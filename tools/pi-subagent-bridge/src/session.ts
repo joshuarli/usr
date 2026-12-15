@@ -259,12 +259,15 @@ function decodePlan(value: unknown): AdmittedPlan {
       if (fx.executor !== "fx") throw new Error("Invalid persisted FX plan")
       return { kind: "fx-fallback", fx: fx.selection, codex: pin(value.codex), command: pin(value.command), pi: piList(piSelections(value.pi)) }
     }
-    case "codex-last":
+    case "codex-last": {
       if (value.bridgeCommand !== undefined && value.bridgeCommand !== true)
         throw new Error("Invalid persisted worker plan")
+      const commandId = value.commandId === undefined ? undefined : requiredText(value.commandId, "persisted command route id", 64)
       return { kind: "codex-last", command: pin(value.command),
+        ...(commandId === undefined ? {} : { commandId }),
         ...(value.bridgeCommand === true ? { bridgeCommand: true as const } : {}),
         pi: piList(piSelections(value.pi)), codex: pin(value.codex) }
+    }
     case "pi-only":
       return { kind: "pi-only", pi: piList(piSelections(value.pi)) }
     case "fallback":

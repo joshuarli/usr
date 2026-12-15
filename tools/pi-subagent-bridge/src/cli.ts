@@ -75,9 +75,9 @@ async function printHelp(selected?: string): Promise<void> {
   for (const name of COMMAND_NAMES) {
     const command = COMMANDS[name], plain = usage(name).replace("usage: pi-subagent-bridge ", "")
     const line = command.cli + "|" + command.tool + plain.slice(command.cli.length)
-    const detailFields = name === "start" ? [...command.fields, "model" as const] : command.fields
+    const detailFields = name === "start" ? [...command.fields, "route" as const] : command.fields
     entries[command.cli] = { usage: line, description: command.description,
-      details: detailFields.map(field => ({ cwd: "CWD", title: "TITLE", tier: "TIER", scope: "SCOPE_JSON_FILE", brief: "BRIEF_FILE", model: "ROUTE", session_id: "SESSION_ID", feedback: "FEEDBACK_FILE", note: "NOTE_FILE", question_id: "QUESTION_ID", message: "REPLY_FILE" })[field]).map(label => label + "  " + fieldHelp[label]).concat(name === "resume" ? ["--extend-attempts N --reason TEXT  Add one or two reviewed attempts, with a reason."] : []), example: commandExamples[command.cli] }
+      details: detailFields.map(field => ({ cwd: "CWD", title: "TITLE", tier: "TIER", scope: "SCOPE_JSON_FILE", brief: "BRIEF_FILE", route: "ROUTE", session_id: "SESSION_ID", feedback: "FEEDBACK_FILE", note: "NOTE_FILE", question_id: "QUESTION_ID", message: "REPLY_FILE" })[field]).map(label => label + "  " + fieldHelp[label]).concat(name === "resume" ? ["--extend-attempts N --reason TEXT  Add one or two reviewed attempts, with a reason."] : []), example: commandExamples[command.cli] }
   }
   const keys = selected ? Object.keys(entries).filter(key => key === selected || key.startsWith(selected + " ")) : Object.keys(entries)
   const blocks = keys.map(key => {

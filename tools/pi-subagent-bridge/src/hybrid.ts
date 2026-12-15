@@ -140,12 +140,12 @@ async function withSessionLock<T>(cwd: unknown, id: unknown, work: (session: Ses
     lock.release()
   }
 }
-function cmdAvailable(switches?: HarnessSwitches): boolean {
+function cmdAvailable(switches?: HarnessSwitches, bridgeAdmitted = false): boolean {
   if (!bridgeDelegationEnabled(switches)) return false
   try {
     // A PATH shim can exist before its underlying executable is installed. The leaf marker lets the
     // managed shim run a bridge-admitted Command Code route while the top-level harness stays off.
-    execFileSync("cmd", ["--version"], { timeout: 5000, stdio: "ignore", env: commandEnvironment() })
+    execFileSync("cmd", ["--version"], { timeout: 5000, stdio: "ignore", env: bridgeAdmitted ? commandEnvironment() : workerEnvironment() })
     return true
   } catch { return false }
 }
@@ -270,9 +270,9 @@ export function makeHybridBridge(api: PiAdapter, command = {
   function targetAvailable(target: ProcessTarget, plan?: ExecutionPlan | AdmittedPlan): boolean {
     if (!targetEnabled(target, plan)) return false
     if (target.executor === "fx") return fx?.available(target.selection) === true
-    return target.executor === "codex" ? codex.available(switches) : command.available(switches)
+    return target.executor === "codex" ? codex.available(switches) : command.available(switches, commandAdmittedByBridge(plan))
   }
-  type RouteChoice = { readonly id: string; readonly default: boolean; readonly target: Target }
+  type RouteChoice = { readonly id: string; readonly default: boolean; readonly optIn?: true; readonly target: Target }
   function sameTarget(a: Target, b: Target): boolean {
     if (a.executor !== b.executor) return false
     if (a.executor === "pi" && b.executor === "pi")
@@ -290,7 +290,8 @@ export function makeHybridBridge(api: PiAdapter, command = {
   }
   function planChoices(plan: ExecutionPlan | AdmittedPlan): RouteChoice[] {
     if (plan.kind === "codex-last" || plan.kind === "pi-only")
-      return selectableRoutes(plan, switches).map(route => ({ id: route.id, default: route.default, target: targetOfSelectable(route) }))
+      return selectableRoutes(plan, switches).map(route => ({ id: route.id, default: route.default,
+        ...(route.optIn ? { optIn: true as const } : {}), target: targetOfSelectable(route) }))
     const choices: RouteChoice[] = []
     const add = (id: string, target: Target) => choices.push({ id, target, default: choices.length === 0 })
     if (plan.kind === "leaf") {
@@ -383,6 +384,8 @@ export function makeHybridBridge(api: PiAdapter, command = {
     clearHarnessState(s.cwd)
     ensureWorktree(stateDir(s.cwd), s.cwd, s.id)
     transition(s, target)
+    const routeId = targetRouteId(s.plan, target)
+    if (routeId !== undefined) s.route_id = routeId
     s.fallback_reason = reason
     if (detail !== undefined) s.fallback_detail = (typeof detail === "string" ? detail : JSON.stringify(detail)).slice(0, 2000)
     s.attempts = 1
@@ -446,6 +449,8 @@ export function makeHybridBridge(api: PiAdapter, command = {
       next = available.next
       const worker = api(selection)
       transition(s, { executor: "pi", selection }, true)
+      const routeId = targetRouteId(s.plan, { executor: "pi", selection })
+      if (routeId !== undefined) s.route_id = routeId
       s.fallback_reason = reason
       if (detail !== undefined)
         s.fallback_detail = (typeof detail === "string" ? detail : JSON.stringify(detail)).slice(0, 2000)
@@ -669,16 +674,19 @@ export function makeHybridBridge(api: PiAdapter, command = {
       const selectableFor = (commandAvailable: boolean, commandIssue: string | null,
         codexAvailable: boolean, codexIssue: string | null) =>
         (plan.kind === "codex-last" || plan.kind === "pi-only" ? selectableRoutes(plan, switches) : []).map(route => {
-          const common = { id: route.id, default: route.default, backend: route.executor, effort: route.effort }
+          const common = { id: route.id, default: route.default, ...(route.optIn ? { optIn: true } : {}), backend: route.executor, effort: route.effort }
           if (route.executor === "pi") {
             const model = { providerID: route.providerID, id: route.model, variant: route.effort }
             const devinRoute = route.providerID === "devin"
             const issue = devinRoute ? DEVIN_BRIDGE_DISABLED : goIssue
             return { ...common, model, available: devinRoute ? false : goAvailable, ...(issue ? { issue } : {}) }
           }
-          if (route.executor === "command-code")
+          if (route.executor === "command-code") {
+            if (route.optIn === true)
+              return { ...common, model: route.model, available: false, issue: "Opt-in route: admitted only when explicitly selected" }
             return { ...common, model: route.model, available: commandAvailable,
               ...(commandAvailable ? {} : commandIssue ? { issue: commandIssue } : {}) }
+          }
           return { ...common, model: route.model, available: codexAvailable,
             ...(codexAvailable ? {} : codexIssue ? { issue: codexIssue } : {}) }
         })
@@ -709,37 +717,32 @@ export function makeHybridBridge(api: PiAdapter, command = {
         command_code: commandLane, codex: codexLane, pi_fallback: piLane,
         opencode_go: goModel ? { backend: "pi", model: goModel, available: goAvailable, issue: goIssue } : null,
         devin,
-        selectable: selectableFor(commandAvailable, commandAvailable ? null : "Command Code CLI is unavailable",
+        selectable: selectableFor(commandEnabled && commandAvailable, commandEnabled && !commandAvailable ? "Command Code CLI is unavailable" : null,
           codexAvailable, codexAvailable ? null : "Codex subscription unavailable"),
       }
     },
-    async start(cwd: unknown, title: unknown, tierInput: unknown, scopeInput: unknown, brief: unknown, modelInput?: unknown) {
+    async start(cwd: unknown, title: unknown, tierInput: unknown, scopeInput: unknown, brief: unknown, routeInput?: unknown) {
       assertBridgeEnabled(switches)
       const dir = checkedWorktree(cwd, true)
       if (!isBridgeTier(tierInput)) throw new Error("Unknown bridge tier")
       if (git(dir, "status", "--porcelain", "--untracked-files=all")) throw new Error("Worker worktree must start clean")
       const task = required(brief, "brief", 32000)
       const admitting_parent = admittingParentFrom(process.env)
-      const plan = resolvePolicy(tierInput)
-      if (!planEnabled(plan)) throw new Error("No enabled routes for this tier in harnesses.json")
-      const requestedRoute = modelInput === undefined ? undefined : required(modelInput, "route", 64)
-      const selected = requestedRoute === undefined ? undefined : findChoice(plan, requestedRoute)
-      if (selected) {
-        const availability = await choiceAvailability(selected, plan, dir)
+      const basePlan = resolvePolicy(tierInput)
+      const requestedRoute = routeInput === undefined ? undefined : required(routeInput, "route", 64)
+      const selected = requestedRoute === undefined ? undefined : findChoice(basePlan, requestedRoute)
+      if (selected === undefined && !planEnabled(basePlan)) throw new Error("No enabled routes for this tier in harnesses.json")
+      if (selected && selected.target.executor !== "command-code") {
+        const availability = await choiceAvailability(selected, basePlan, dir)
         if (!availability.available)
           throw new Error(`Selected route ${selected.id} (${describeChoice(selected)}) is unavailable` +
             (availability.issue ? ": " + availability.issue : "") + "; admission failed without fallback.")
         assertBridgeEnabled(switches)
-      }
-      if (selected) {
         const leaseDir = stateDir(dir)
         if (activeWorktreeOwner(leaseDir, dir)) throw new Error("Worktree already has an active worker")
-        const selectedPlan: ExecutionPlan = plan.kind === "codex-last" && selected.target.executor === "command-code"
-          ? { ...plan, command: { model: selected.target.selection.model, effort: selected.target.selection.effort } }
-          : plan
         const s: Session = { id: "usrw_" + randomUUID(), cwd: dir, tier: tierInput,
           title: required(title, "title", 100), scope: scopeFor(scopeInput, tierInput, dir),
-          task, lane_branch: currentBranch(dir), plan: selectedPlan, execution: { kind: "transition", to: selected.target }, attempts: 0,
+          task, lane_branch: currentBranch(dir), plan: basePlan, execution: { kind: "transition", to: selected.target }, attempts: 0,
           route_id: selected.id, ...(admitting_parent === undefined ? {} : { admitting_parent }) }
         await claimAdmission(s, leaseDir)
         if (selected.target.executor === "pi") {
@@ -763,6 +766,10 @@ export function makeHybridBridge(api: PiAdapter, command = {
         }
         return admission(s)
       }
+      const plan: ExecutionPlan = selected && basePlan.kind === "codex-last" && selected.target.executor === "command-code"
+        ? { ...basePlan, command: { model: selected.target.selection.model, effort: selected.target.selection.effort },
+            commandId: selected.id, ...(selected.optIn ? { bridgeCommand: true as const } : {}) }
+        : basePlan
       if (plan.kind === "leaf") {
         if (activeWorktreeOwner(stateDir(dir), dir)) throw new Error("Worktree already has an active worker")
         const target: ProcessTarget = plan.target

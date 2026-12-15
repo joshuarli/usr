@@ -1,10 +1,10 @@
-import { ROOT_PLANS, routesOf, selectableRoutes } from "./policy.ts"
+import { ROOT_PLANS, routesOf } from "./policy.ts"
 import { BRIDGE_TIERS, isBridgeTier, type BridgeTier } from "./tier-policy.ts"
 import { SCOPE_SCHEMA, isRecord, parseScope, requiredText, type Scope } from "./scope.ts"
 
 export type Command =
   | { readonly name: "model_check"; readonly cwd: string; readonly tier: BridgeTier }
-  | { readonly name: "start"; readonly cwd: string; readonly title: string; readonly tier: BridgeTier; readonly scope: Scope; readonly brief: string; readonly model?: string }
+  | { readonly name: "start"; readonly cwd: string; readonly title: string; readonly tier: BridgeTier; readonly scope: Scope; readonly brief: string; readonly route?: string }
   | { readonly name: "status"; readonly cwd: string; readonly session_id: string }
   | { readonly name: "resume"; readonly cwd: string; readonly session_id: string; readonly feedback: string; readonly extension?: { extend_attempts: number; extension_reason: string } }
   | { readonly name: "steer"; readonly cwd: string; readonly session_id: string; readonly note: string }
@@ -14,7 +14,7 @@ export type Command =
 export type CommandName = Command["name"]
 export const COMMAND_NAMES = ["model_check", "start", "status", "resume", "steer", "reply", "handoff", "cancel"] as const satisfies readonly CommandName[]
 
-type Field = "cwd" | "title" | "tier" | "scope" | "brief" | "model" | "session_id" | "feedback" | "note" | "question_id" | "message"
+type Field = "cwd" | "title" | "tier" | "scope" | "brief" | "route" | "session_id" | "feedback" | "note" | "question_id" | "message"
 function textField(label: string, name: string, maxLength: number, description?: string, file?: "text") {
   const minLength = 1
   return { label, file, schema: { type: "string", minLength, maxLength, ...(description ? { description } : {}) },
@@ -27,26 +27,18 @@ const FIELDS = {
     decode: (value: unknown): BridgeTier => { if (!isBridgeTier(value)) throw new Error("Unknown bridge tier"); return value } },
   scope: { label: "SCOPE_JSON_FILE", file: "json" as const, schema: SCOPE_SCHEMA },
   brief: textField("BRIEF_FILE", "brief", 32000, "One bounded outcome and only the context needed", "text"),
-  model: textField("ROUTE", "model", 64, "Optional route id from worker_model_check.selectable (or a full admitted model id); default uses the tier's first enabled route"),
+  route: textField("ROUTE", "route", 64, "Optional route id from worker_model_check.selectable (or a full admitted model id); default uses the tier's first enabled route"),
   session_id: textField("SESSION_ID", "session_id", 64, "usrw_ session ID returned by worker_start; never guess another session."),
   feedback: textField("FEEDBACK_FILE", "feedback", 32000, undefined, "text"),
   note: textField("NOTE_FILE", "note", 32000, undefined, "text"),
   question_id: textField("QUESTION_ID", "question_id", 128, "Pending question ID from worker_status.pending_questions; never guess."),
   message: textField("REPLY_FILE", "message", 65536, "Explicit answer to the worker's pending question", "text"),
 } satisfies Record<Field, { readonly schema: object; readonly label: string; readonly file?: "text" | "json"; readonly decode?: (value: unknown) => unknown }>
-const OPTIONAL_FIELDS: Partial<Record<CommandName, readonly Field[]>> = { start: ["model"] }
+const OPTIONAL_FIELDS: Partial<Record<CommandName, readonly Field[]>> = { start: ["route"] }
 
 const routingSummary = BRIDGE_TIERS.map(name => {
   const routes = routesOf(ROOT_PLANS[name])
-  const selectable = selectableRoutes(ROOT_PLANS[name])
-  const commandIds = selectable.filter(route => route.executor === "command-code").map(route => route.id)
-  const defaultCommand = selectable.find(route => route.executor === "command-code" && route.default)?.id ?? commandIds[0]
-  const labels = routes.map(route => route.executor === "command-code"
-    ? (commandIds.length > 1 && defaultCommand
-      ? `${defaultCommand} (or ${commandIds.filter(id => id !== defaultCommand).join(", ")})`
-      : defaultCommand ?? "command-code")
-    : route.executor)
-  return `${name}: ${labels.join(" then ") || "disabled"}${routes.length === 1 ? ", no fallback" : ""}`
+  return `${name}: ${routes.map(route => route.executor).join(" then ") || "disabled"}${routes.length === 1 ? ", no fallback" : ""}`
 }).join("; ")
 
 export const COMMANDS: Record<CommandName, {
@@ -58,7 +50,7 @@ export const COMMANDS: Record<CommandName, {
   },
   start: {
     tool: "worker_start", cli: "start", fields: ["cwd", "title", "tier", "scope", "brief"],
-    description: `Delegate a scoped task using policy routes (${routingSummary}). Pass model to select one route the tier already admits; unavailable selected routes fail admission instead of running another model. Never start a duplicate. Admission is not completion: run the returned watch command as a background task to learn when the worker ends. run_deadline_ms and run_step_limit expose the admitted wall-clock and step budgets; each is null when the backend has no such cap.`,
+    description: `Delegate a scoped task using policy routes (${routingSummary}). Pass route to select one named route the tier admits; an unknown or unadmitted route fails admission, and an explicitly selected route follows the tier fallback rules only before edits. Never start a duplicate. Admission is not completion: run the returned watch command as a background task to learn when the worker ends. run_deadline_ms and run_step_limit expose the admitted wall-clock and step budgets; each is null when the backend has no such cap.`,
   },
   status: {
     tool: "worker_status", cli: "status", fields: ["cwd", "session_id"],
@@ -98,7 +90,7 @@ export function toolSchema(name: CommandName) {
 export function usage(name: CommandName): string {
   const { cli, fields } = COMMANDS[name]
   return "usage: pi-subagent-bridge " + [cli, ...fields.map(field => FIELDS[field].label)].join(" ") +
-    (name === "start" ? " [--model ROUTE]" : "") +
+    (name === "start" ? " [--route ROUTE]" : "") +
     (name === "resume" ? " [--extend-attempts N --reason TEXT]" : "")
 }
 
@@ -127,10 +119,10 @@ export function decodeCommand(name: CommandName, args: unknown): Command {
     case "model_check": return { name, cwd: dir, tier: FIELDS.tier.decode(args.tier) }
     case "start": {
       const requested = FIELDS.tier.decode(args.tier)
-      const model = args.model === undefined ? undefined : FIELDS.model.decode(args.model)
+      const route = args.route === undefined ? undefined : FIELDS.route.decode(args.route)
       return { name, cwd: dir, title: FIELDS.title.decode(args.title), tier: requested,
         scope: parseScope(objectArgument(args.scope), requested), brief: FIELDS.brief.decode(args.brief),
-        ...(model === undefined ? {} : { model }) }
+        ...(route === undefined ? {} : { route }) }
     }
     case "status": return { name, cwd: dir, session_id: FIELDS.session_id.decode(args.session_id) }
     case "resume": {
@@ -169,20 +161,22 @@ export function cliArguments(name: CommandName, rest: readonly string[], read: (
   }
   if (name === "start") {
     let values = rest
-    let model: string | undefined
-    if (rest.length === 7 && (rest[5] === "--model" || rest[5] === "--route")) {
+    let route: string | undefined
+    const flag = (token: string) => token === "--route" || token === "--model"
+    const assigned = (token: string) => token.startsWith("--route=") || token.startsWith("--model=")
+    if (rest.length === 7 && flag(rest[5])) {
       values = rest.slice(0, 5)
-      model = rest[6]
-    } else if (rest.length === 6 && (rest[5].startsWith("--model=") || rest[5].startsWith("--route="))) {
+      route = rest[6]
+    } else if (rest.length === 6 && assigned(rest[5])) {
       values = rest.slice(0, 5)
-      model = rest[5].slice(rest[5].indexOf("=") + 1)
-    } else if (rest.length > 5 && (rest[5] === "--model" || rest[5] === "--route" || rest[5].startsWith("--model=") || rest[5].startsWith("--route="))) {
+      route = rest[5].slice(rest[5].indexOf("=") + 1)
+    } else if (rest.length > 5 && (flag(rest[5]) || assigned(rest[5]))) {
       throw new Error(usage(name))
     }
     const args = positionalArguments(name, values, read)
-    if (model === undefined) return args
-    if (!model) throw new Error(usage(name))
-    return { ...args, model: FIELDS.model.decode(model) }
+    if (route === undefined) return args
+    if (!route) throw new Error(usage(name))
+    return { ...args, route: FIELDS.route.decode(route) }
   }
   return positionalArguments(name, rest, read)
 }

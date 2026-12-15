@@ -54,10 +54,10 @@ export function routingTable(policy: Policy): string {
     const [primary, ...fallback] = policy.rootRoutes[tier]
     return `| ${tier} | ${primary ? routeLabel(primary) : "**Blocked. No enabled route.**"} | ${fallback.length ? fallback.map(routeLabel).join("; ") : "**None. Fail closed.**"} |`
   })
-  const selectableRows = policy.tiers.flatMap(tier => (policy.selectableRoutes[tier] ?? []).map(route =>
-    `| ${tier} | ${code(route.id)}${route.default ? " (default)" : ""} | ${routeLabel(route)} |`))
-  const selectable = selectableRows.length
-    ? ["Selectable per-lane routes (`start --model ROUTE`):", "", "| Tier | Route id | Route |", "| --- | --- | --- |", ...selectableRows].join("\n")
+  const selectableLines = policy.tiers.flatMap(tier => (policy.selectableRoutes[tier] ?? []).map(route =>
+    `- ${tier} ${code(route.id)}${route.default ? " (default)" : route.optIn ? " (opt-in)" : ""}: ${routeLabel(route)}`))
+  const selectable = selectableLines.length
+    ? ["Selectable per-lane routes (`start --route ROUTE`):", ...selectableLines].join("\n")
     : ""
   return ["| Tier | Primary | Fallback (in order) |", "| --- | --- | --- |", ...rows].join("\n") + (selectable ? "\n\n" + selectable : "")
 }
@@ -449,6 +449,7 @@ function validatePolicy(policy: Policy): ReturnType<typeof profiles> {
     const ids = new Set<string>()
     for (const route of policy.selectableRoutes[tier] ?? []) {
       code(route.id); validateModel(route.model); code(route.effort)
+      if (route.optIn !== undefined && route.optIn !== true) throw new Error(`Invalid selectable route opt-in flag for ${tier}: ${route.id}`)
       if (ids.has(route.id)) throw new Error(`Duplicate selectable route id for ${tier}: ${route.id}`)
       ids.add(route.id)
     }

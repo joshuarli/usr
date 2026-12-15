@@ -307,7 +307,7 @@ test("Codex native and lower fallback pins cannot drift or silently omit a role"
 type Pin = { providerID: string; id: string; variant: string }
 type MutablePolicy = {
   rootRoutes: Record<string, Array<{ executor: string; providerID?: string; model: string; effort: string }>>
-  selectableRoutes: Record<string, Array<{ id: string; executor: string; providerID?: string; model: string; effort: string; default: boolean }>>
+  selectableRoutes: Record<string, Array<{ id: string; executor: string; providerID?: string; model: string; effort: string; default: boolean; optIn?: boolean }>>
   nativePi: {
     goModels: Record<string, Pin>
     delegation: Record<string, string[]>; tools: Record<string, string[]>
@@ -338,12 +338,13 @@ const dimensions: Dimension[] = [
   { name: "command mechanic effort", mutate: p => { p.rootRoutes.mechanic[0].effort = "low" } },
   { name: "command worker model", mutate: p => { p.rootRoutes.worker[0].model = FIXTURE_MODEL } },
   { name: "command worker effort", mutate: p => { p.rootRoutes.worker[0].effort = "low" } },
-  { name: "selectable worker ember model", mutate: p => { p.selectableRoutes.worker[1].model = FIXTURE_MODEL } },
-  { name: "selectable worker ember effort", mutate: p => { p.selectableRoutes.worker[1].effort = "low" } },
-  { name: "selectable worker route id", mutate: p => { p.selectableRoutes.worker[1].id = "fixture-route" } },
+  { name: "selectable worker ember model", mutate: p => { p.selectableRoutes.worker[3].model = FIXTURE_MODEL } },
+  { name: "selectable worker ember effort", mutate: p => { p.selectableRoutes.worker[3].effort = "low" } },
+  { name: "selectable worker ember route id", mutate: p => { p.selectableRoutes.worker[3].id = "fixture-route" } },
+  { name: "selectable worker ember opt-in flag", mutate: p => { p.selectableRoutes.worker[3].optIn = false }, rejects: /Invalid selectable route opt-in flag/ },
   { name: "selectable route default flag", mutate: p => { p.selectableRoutes.worker[0].default = false } },
-  { name: "selectable banned model", mutate: p => { p.selectableRoutes.worker[1].model = "gemini-4-carbon-high" }, rejects: /Prohibited model in active policy/ },
-  { name: "duplicate selectable route id", mutate: p => { p.selectableRoutes.worker[1].id = p.selectableRoutes.worker[0].id }, rejects: /Duplicate selectable route id/ },
+  { name: "selectable banned model", mutate: p => { p.selectableRoutes.worker[3].model = "gemini-4-carbon-high" }, rejects: /Prohibited model in active policy/ },
+  { name: "selectable route id collision", mutate: p => { p.selectableRoutes.worker[3].id = p.selectableRoutes.worker[0].id }, rejects: /Duplicate selectable route id/ },
 
   { name: "pi scout model", mutate: p => { p.rootRoutes.scout[1].model = FIXTURE_MODEL } },
   { name: "pi scout provider", mutate: p => { p.rootRoutes.scout[1].providerID = "fixture-provider" } },

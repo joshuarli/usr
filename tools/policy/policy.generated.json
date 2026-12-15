@@ -51,11 +51,6 @@
     ],
     "worker": [
       {
-        "executor": "command-code",
-        "model": "deepseek/deepseek-v4.1-flash",
-        "effort": "high"
-      },
-      {
         "executor": "pi",
         "providerID": "opencode-go",
         "model": "deepseek-v4.1-flash",
@@ -113,26 +108,12 @@
     ],
     "worker": [
       {
-        "executor": "command-code",
-        "model": "deepseek/deepseek-v4.1-flash",
-        "effort": "high",
-        "id": "deepseek",
-        "default": true
-      },
-      {
-        "executor": "command-code",
-        "model": "meta/muse-ember",
-        "effort": "max",
-        "id": "ember",
-        "default": false
-      },
-      {
         "executor": "pi",
         "providerID": "opencode-go",
         "model": "deepseek-v4.1-flash",
         "effort": "high",
         "id": "pi",
-        "default": false
+        "default": true
       },
       {
         "executor": "codex",
@@ -140,6 +121,14 @@
         "effort": "medium",
         "id": "codex",
         "default": false
+      },
+      {
+        "executor": "command-code",
+        "model": "meta/muse-ember",
+        "effort": "max",
+        "id": "ember",
+        "default": false,
+        "optIn": true
       }
     ],
     "expert": [
