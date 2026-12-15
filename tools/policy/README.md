@@ -59,7 +59,11 @@ Root admission plans and native exceptions are authored in
 `RootPlan` per admitted bridge tier (`scout`, `mechanic`, `worker`: Codex,
 Command Code and an ordered Pi list), and `routesOf` derives the ordered route
 list that the JSON export, the tables and the MCP summary share after applying
-the harness switches. `expert` has one configured SDK route and no provider
+the harness switches. `commandRoutes` lists named Command Code pins selectable
+by `worker_start(..., model)`, and `bridgeCommand: true` admits the worker
+Command Code route through the bridge switch while the top-level Command Code
+harness stays off; `selectableRoutes` projects each tier's selectable ids and
+default route. `expert` has one configured SDK route and no provider
 fallback; native parents keep their own expert lanes. Nested Pi pins, tool sets and
 descendant ceilings are authored in
 [`tier-policy.ts`](../pi-subagent-bridge/src/tier-policy.ts). The first module

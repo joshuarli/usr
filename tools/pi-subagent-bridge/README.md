@@ -43,8 +43,22 @@ Bridge tiers: `scout`, `mechanic`, `worker`, `expert`. The `expert` tier admits 
 | --- | --- | --- |
 | scout | Pi `opencode-go/muse-spark-1.3-contributor` (`medium`) | Codex `gpt-6-luna` (`medium`) |
 | mechanic | Pi `opencode-go/muse-spark-1.3-contributor` (`high`) | Codex `gpt-6-luna` (`high`) |
-| worker | Pi `opencode-go/deepseek-v4.1-flash` (`high`) | Codex `gpt-6.2-sol` (`medium`) |
+| worker | Command Code `deepseek/deepseek-v4.1-flash` (`high`) | Pi `opencode-go/deepseek-v4.1-flash` (`high`); Codex `gpt-6.2-sol` (`medium`) |
 | expert | Pi `devin/swe-2.1` (`max`) | **None. Fail closed.** |
+
+Selectable per-lane routes (`start --model ROUTE`):
+
+| Tier | Route id | Route |
+| --- | --- | --- |
+| scout | `pi` (default) | Pi `opencode-go/muse-spark-1.3-contributor` (`medium`) |
+| scout | `codex` | Codex `gpt-6-luna` (`medium`) |
+| mechanic | `pi` (default) | Pi `opencode-go/muse-spark-1.3-contributor` (`high`) |
+| mechanic | `codex` | Codex `gpt-6-luna` (`high`) |
+| worker | `deepseek` (default) | Command Code `deepseek/deepseek-v4.1-flash` (`high`) |
+| worker | `ember` | Command Code `meta/muse-ember` (`max`) |
+| worker | `pi` | Pi `opencode-go/deepseek-v4.1-flash` (`high`) |
+| worker | `codex` | Codex `gpt-6.2-sol` (`medium`) |
+| expert | `pi` (default) | Pi `devin/swe-2.1` (`max`) |
 <!-- policy:end routing-summary -->
 
 Parents with native-only delegation use their prescribed native agents and check scope directly. Bridge-capable parents may use local scope registration for their native expert/fallback lanes, including sessions with `USR_DELEGATION=native`: `scope-check CWD SCOPE_JSON_FILE [BRANCH] --register TITLE` records a native lane, and `scope-check --lane ID` from its repository records its latest Git scope check. `campaign list` includes these lanes. This bookkeeping does not probe providers or admit a bridge worker (see `pi-subagent-bridge scope-check -h`).
@@ -156,9 +170,9 @@ The Pi fallback is a real subagent runtime, not a prompt-only coordination promi
 
 ## MCP tools
 
-`worker_model_check(cwd, tier)` reports the approved routes and current availability for the requested tier. `make policy` exports the approved policy offline without probing account availability.
+`worker_model_check(cwd, tier)` reports the approved routes, each tier's selectable route ids (`selectable`), and current availability. `make policy` exports the approved policy offline without probing account availability. The worker tier admits `meta/muse-ember` at `max` as the selectable `ember` route alongside the default `deepseek` Command Code route; the bridge `pi-subagent-bridge` switch admits the worker Command Code route even while the top-level Command Code harness switch is off, while scout and mechanic keep their existing routing.
 
-`worker_start(cwd, title, tier, scope, brief)` admits exactly one scoped assignment in a **clean linked worktree** at `<repo>/.work/wt/<name>`. It returns `usrw_*`; this means **admitted**, not complete. Its scope:
+`worker_start(cwd, title, tier, scope, brief, model?)` admits exactly one scoped assignment in a **clean linked worktree** at `<repo>/.work/wt/<name>`. The optional `model` selects one route that the tier's admission plan already admits (for example worker `ember` or `deepseek`); an unavailable selection fails admission with no fallback to another model, and the selected route id is recorded in the session as `route_id`. It returns `usrw_*`; this means **admitted**, not complete. Its scope:
 
 - `base_revision`: exact 40-character HEAD.
 - `writable_paths`: no more than 20 exact relative files/prefixes; empty only for a read-only scout.
@@ -198,7 +212,7 @@ Identical actions are available to harnesses without MCP:
 pi-subagent-bridge mcp
 pi-subagent-bridge policy
 pi-subagent-bridge model-check CWD TIER
-pi-subagent-bridge start CWD TITLE TIER SCOPE_JSON_FILE BRIEF_FILE
+pi-subagent-bridge start CWD TITLE TIER SCOPE_JSON_FILE BRIEF_FILE [--model ROUTE]
 pi-subagent-bridge status CWD SESSION_ID
 pi-subagent-bridge resume CWD SESSION_ID FEEDBACK_FILE [--extend-attempts N --reason TEXT]
 pi-subagent-bridge steer CWD SESSION_ID NOTE_FILE
@@ -246,9 +260,9 @@ pi-subagents silently defaults an unset run deadline to 30 minutes; the bridge n
 
 ### Typed state
 
-The routing policy is one `RootPlan` per tier (`ROOT_PLANS` in `src/policy.ts`): `{ kind: "fallback", codex, command, pi }` with a non-empty ordered Pi list whose entries all carry an effort. `routesOf(plan)` is the one ordered view used by the policy export, the generated tables and the MCP routing summary. An unsupported arrangement does not type-check, so admission performs no route-order validation. The banned-model rule is a test over every plan and a generation-time check.
+The routing policy is one `RootPlan` per tier (`ROOT_PLANS` in `src/policy.ts`): `{ kind: "codex-last", command, commandRoutes?, bridgeCommand?, pi, codex }` with a non-empty ordered Pi list whose entries all carry an effort. `commandRoutes` names the Command Code pins a per-lane `worker_start(..., model)` selection may use (with `command` as the default); `bridgeCommand: true` admits that route through the bridge switch while the top-level Command Code harness stays off. `routesOf(plan)` and `selectableRoutes(plan)` are the one ordered views used by the policy export, the generated tables, `worker_model_check` and the MCP routing summary. An unsupported arrangement does not type-check, so admission performs no route-order validation. The banned-model rule is a test over every plan and a generation-time check.
 
-A session persists that plan snapshot next to an `Execution`. Every active state holds its selection: `process` (Codex or Command Code with a `CliPin` and its run), `pi` (a `PiSelection`, effort required, and the Pi session) or `transition` (the destination executor and selection, plus the previous run or Pi session it must keep as evidence). Adapters receive one `LaunchRequest` per start (`src/launch.ts`): directory, log directory, prompt, the selection, a closed access union (`read-only` or `write`) and an optional resume token. Status, resume, steering and fallback read the selection from the execution and the destinations from the snapshot, never from current policy.
+A session persists that plan snapshot next to an `Execution`, plus the selected route id (`route_id`), and a selected `command-code` route writes its exact pin into the plan snapshot's `command` field. Every active state holds its selection: `process` (Codex or Command Code with a `CliPin` and its run), `pi` (a `PiSelection`, effort required, and the Pi session) or `transition` (the destination executor and selection, plus the previous run or Pi session it must keep as evidence). Adapters receive one `LaunchRequest` per start (`src/launch.ts`): directory, log directory, prompt, the selection, a closed access union (`read-only` or `write`), an optional resume token and the bridge-admitted leaf marker used by the managed `cmd` shim. Status, resume, steering and fallback read the selection from the execution and the destinations from the snapshot, never from current policy.
 
 `schema_version: 4` is the current record and is written for `codex-last` plans; leaf and FX plans write 3 and the earlier plans write 2, so an older bridge refuses a record it cannot follow. The optional `admitting_parent` is additive and keeps the version: older bridges ignore it (and drop it if they rewrite the record), and absence already means unknown. The top-level `backend`, `command_run` and `pi_id` fields remain as derived projections for outside readers; decoding ignores them. Decoding converts `schema_version: 1` and unversioned records whenever the execution has its own selection. The session's plan is the arrangement the record admitted: the root plans, plus the legacy `fallback-unresolved-pi` (Codex and Command Code pins but no exact Pi snapshot, such as symbolic Muse/Go destinations), `command-first` and `command-first-unresolved-pi` (no Codex lane) and `pi-first` (no execution order: Pi falls back to Command Code and Command Code is terminal). Only a plan with resolved Pi destinations can start the Pi fallback; from an unresolved plan that attempt alone fails with the "Legacy Pi fallback has no exact model snapshot; manual reconciliation required" diagnostic, and observation, resume, steering and cancellation work as before. Symbolic destinations are never resolved against current policy. Records that cannot be converted without guessing fail with a manual reconciliation diagnostic and are never replayed: a missing pin for the executor the record is on, a missing Command Code pin on a Codex or Pi record, a Pi pin without an effort, an `expert` or otherwise unknown tier, or a prohibited model. CLI continuations preserve complete snapshots. Native Pi still validates its installed capability policy: a retired native model may be refused on continuation or pending fallback, never replaced with the current pin. Unknown scope fields are rejected, matching the published schema.
 

@@ -51,6 +51,11 @@
     ],
     "worker": [
       {
+        "executor": "command-code",
+        "model": "deepseek/deepseek-v4.1-flash",
+        "effort": "high"
+      },
+      {
         "executor": "pi",
         "providerID": "opencode-go",
         "model": "deepseek-v4.1-flash",
@@ -68,6 +73,83 @@
         "providerID": "devin",
         "model": "swe-2.1",
         "effort": "max"
+      }
+    ]
+  },
+  "selectableRoutes": {
+    "scout": [
+      {
+        "executor": "pi",
+        "providerID": "opencode-go",
+        "model": "muse-spark-1.3-contributor",
+        "effort": "medium",
+        "id": "pi",
+        "default": true
+      },
+      {
+        "executor": "codex",
+        "model": "gpt-6-luna",
+        "effort": "medium",
+        "id": "codex",
+        "default": false
+      }
+    ],
+    "mechanic": [
+      {
+        "executor": "pi",
+        "providerID": "opencode-go",
+        "model": "muse-spark-1.3-contributor",
+        "effort": "high",
+        "id": "pi",
+        "default": true
+      },
+      {
+        "executor": "codex",
+        "model": "gpt-6-luna",
+        "effort": "high",
+        "id": "codex",
+        "default": false
+      }
+    ],
+    "worker": [
+      {
+        "executor": "command-code",
+        "model": "deepseek/deepseek-v4.1-flash",
+        "effort": "high",
+        "id": "deepseek",
+        "default": true
+      },
+      {
+        "executor": "command-code",
+        "model": "meta/muse-ember",
+        "effort": "max",
+        "id": "ember",
+        "default": false
+      },
+      {
+        "executor": "pi",
+        "providerID": "opencode-go",
+        "model": "deepseek-v4.1-flash",
+        "effort": "high",
+        "id": "pi",
+        "default": false
+      },
+      {
+        "executor": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "id": "codex",
+        "default": false
+      }
+    ],
+    "expert": [
+      {
+        "executor": "pi",
+        "providerID": "devin",
+        "model": "swe-2.1",
+        "effort": "max",
+        "id": "pi",
+        "default": true
       }
     ]
   },

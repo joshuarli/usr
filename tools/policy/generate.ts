@@ -54,7 +54,12 @@ export function routingTable(policy: Policy): string {
     const [primary, ...fallback] = policy.rootRoutes[tier]
     return `| ${tier} | ${primary ? routeLabel(primary) : "**Blocked. No enabled route.**"} | ${fallback.length ? fallback.map(routeLabel).join("; ") : "**None. Fail closed.**"} |`
   })
-  return ["| Tier | Primary | Fallback (in order) |", "| --- | --- | --- |", ...rows].join("\n")
+  const selectableRows = policy.tiers.flatMap(tier => (policy.selectableRoutes[tier] ?? []).map(route =>
+    `| ${tier} | ${code(route.id)}${route.default ? " (default)" : ""} | ${routeLabel(route)} |`))
+  const selectable = selectableRows.length
+    ? ["Selectable per-lane routes (`start --model ROUTE`):", "", "| Tier | Route id | Route |", "| --- | --- | --- |", ...selectableRows].join("\n")
+    : ""
+  return ["| Tier | Primary | Fallback (in order) |", "| --- | --- | --- |", ...rows].join("\n") + (selectable ? "\n\n" + selectable : "")
 }
 
 const NATIVE_DESCRIPTIONS: Record<typeof NATIVE_PARENTS[number], (policy: Policy) => string> = {
@@ -441,6 +446,12 @@ function validatePolicy(policy: Policy): ReturnType<typeof profiles> {
   for (const tier of policy.tiers) {
     code(tier)
     for (const route of policy.rootRoutes[tier]) { validateModel(route.model); code(route.effort) }
+    const ids = new Set<string>()
+    for (const route of policy.selectableRoutes[tier] ?? []) {
+      code(route.id); validateModel(route.model); code(route.effort)
+      if (ids.has(route.id)) throw new Error(`Duplicate selectable route id for ${tier}: ${route.id}`)
+      ids.add(route.id)
+    }
   }
   const nativeProfiles = profiles(policy)
   for (const profile of nativeProfiles) {

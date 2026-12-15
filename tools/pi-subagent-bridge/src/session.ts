@@ -92,6 +92,7 @@ export function admittingParentFrom(env: Readonly<Record<string, string | undefi
 export type Session = {
   id: string; cwd: string; title: string; tier: BridgeTier; scope: Scope; task: string
   plan: AdmittedPlan; execution: Execution; attempts: number
+  route_id?: string
   owner?: SessionOwner
   admitting_parent?: string
   lane_branch?: string | null
@@ -259,7 +260,11 @@ function decodePlan(value: unknown): AdmittedPlan {
       return { kind: "fx-fallback", fx: fx.selection, codex: pin(value.codex), command: pin(value.command), pi: piList(piSelections(value.pi)) }
     }
     case "codex-last":
-      return { kind: "codex-last", command: pin(value.command), pi: piList(piSelections(value.pi)), codex: pin(value.codex) }
+      if (value.bridgeCommand !== undefined && value.bridgeCommand !== true)
+        throw new Error("Invalid persisted worker plan")
+      return { kind: "codex-last", command: pin(value.command),
+        ...(value.bridgeCommand === true ? { bridgeCommand: true as const } : {}),
+        pi: piList(piSelections(value.pi)), codex: pin(value.codex) }
     case "pi-only":
       return { kind: "pi-only", pi: piList(piSelections(value.pi)) }
     case "fallback":
@@ -412,6 +417,7 @@ export function decodeSession(value: unknown, cwd: string, id: string): Session 
     id, cwd, tier: value.tier, title: requiredText(value.title, "title", 100), task: requiredText(value.task, "task", 32000),
     scope: parseScope(withoutRetiredScopeFields(value.scope), value.tier), plan, execution, attempts: counter(value.attempts, "attempts"),
   }
+  if (value.route_id !== undefined) s.route_id = requiredText(value.route_id, "persisted route id", 64)
   if (value.lane_branch !== undefined) {
     s.lane_branch = value.lane_branch === null ? null : requiredText(value.lane_branch, "persisted lane branch", 1024)
   }

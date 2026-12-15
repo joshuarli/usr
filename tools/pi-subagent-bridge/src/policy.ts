@@ -17,10 +17,21 @@ export type Route =
   | (CliPin & { readonly executor: Exclude<CliExecutor, "fx"> })
   | (CliPin & { readonly executor: "pi"; readonly providerID: string })
 
-/** Command Code first, then the Pi ladder, then Codex as the final route. */
+/** A named Command Code route admitted for per-lane selection. */
+export type CommandRoute = CliPin & { readonly id: string }
+
+/**
+ * Command Code first, then the Pi ladder, then Codex as the final route.
+ * `bridgeCommand` admits the Command Code route through the bridge switch even
+ * while the top-level Command Code harness is disabled; `commandRoutes` lists
+ * the named Command Code pins an explicit lane may select, with `command` as
+ * the default. The plan's `command` pin is always admitted.
+ */
 export type RootPlan = {
   readonly kind: "codex-last"
   readonly command: CliPin
+  readonly commandRoutes?: readonly CommandRoute[]
+  readonly bridgeCommand?: true
   readonly pi: PiDestinations
   readonly codex: CliPin
 }
@@ -94,6 +105,8 @@ export const COPILOT_NATIVE = {
 
 export const COMMAND_MODEL = "deepseek/deepseek-v4.1-flash"
 export const COMMAND_EMBER_MODEL = "meta/muse-ember"
+/** Command Code 1.93.3 advertises Muse Ember with low/medium/high/xhigh/max reasoning efforts; max is the highest admitted. */
+export const COMMAND_WORKER_EMBER = { model: COMMAND_EMBER_MODEL, effort: "max" } as const satisfies CliPin
 export const COMMAND_TIER_MODELS = {
   scout: { model: COMMAND_EMBER_MODEL, effort: "medium" },
   mechanic: { model: COMMAND_EMBER_MODEL, effort: "xhigh" },
@@ -108,14 +121,20 @@ export const COMMAND_TIER_MODELS = {
 export const ROOT_PLANS = {
   scout: {
     kind: "codex-last", command: COMMAND_TIER_MODELS.scout,
+    commandRoutes: [{ id: "ember", ...COMMAND_TIER_MODELS.scout }],
     pi: [GO_TIER_MODELS.scout], codex: CODEX_TIER_MODELS.scout,
   },
   mechanic: {
     kind: "codex-last", command: COMMAND_TIER_MODELS.mechanic,
+    commandRoutes: [{ id: "ember", ...COMMAND_TIER_MODELS.mechanic }],
     pi: [GO_TIER_MODELS.mechanic], codex: CODEX_TIER_MODELS.mechanic,
   },
   worker: {
-    kind: "codex-last", command: COMMAND_TIER_MODELS.worker,
+    kind: "codex-last", command: COMMAND_TIER_MODELS.worker, bridgeCommand: true,
+    commandRoutes: [
+      { id: "deepseek", ...COMMAND_TIER_MODELS.worker },
+      { id: "ember", ...COMMAND_WORKER_EMBER },
+    ],
     pi: [GO_TIER_MODELS.worker], codex: CODEX_TIER_MODELS.worker,
   },
   expert: { kind: "pi-only", pi: [DEVIN_TIER_MODELS.expert] },
@@ -124,16 +143,59 @@ export const ROOT_PLANS = {
 function piRoute(pin: PiSelection) {
   return { executor: "pi", providerID: pin.providerID, model: pin.id, effort: pin.variant } as const
 }
+/** Whether this plan's Command Code route is admitted by the current switches. */
+export function commandRouteAdmitted(plan: AdmissionPlan | RootPlan, switches: HarnessSwitches = HARNESS_SWITCHES): boolean {
+  if (!bridgeEnabled(switches) || plan.kind !== "codex-last") return false
+  return plan.bridgeCommand === true || harnessEnabled("command-code", switches)
+}
 export function routesOf(plan: AdmissionPlan, switches: HarnessSwitches = HARNESS_SWITCHES): readonly Route[] {
   if (!bridgeEnabled(switches)) return []
+  const commandEnabled = commandRouteAdmitted(plan, switches)
   const configured: Route[] = plan.kind === "pi-only" ? plan.pi.map(piRoute) : [
-    { executor: "command-code", ...plan.command },
+    ...(commandEnabled ? [{ executor: "command-code" as const, ...plan.command }] : []),
     ...plan.pi.map(piRoute),
     { executor: "codex", ...plan.codex },
   ]
   return configured.filter(route => route.executor === "pi"
     ? piProviderEnabled(route.providerID, switches)
-    : harnessEnabled(route.executor, switches))
+    : route.executor === "command-code" ? commandEnabled : harnessEnabled(route.executor, switches))
+}
+export type SelectableRoute = Route & { readonly id: string; readonly default: boolean }
+function sameRoute(a: Route, b: Route): boolean {
+  return a.executor === b.executor && a.model === b.model && a.effort === b.effort &&
+    (a.executor !== "pi" || (b.executor === "pi" && a.providerID === b.providerID))
+}
+/**
+ * Ordered selectable route ids for a tier. The default route is the same first
+ * enabled route as routesOf(); Command Code alternatives are ordered with the
+ * plan's default pin first, then the other admitted named routes.
+ */
+export function selectableRoutes(plan: AdmissionPlan, switches: HarnessSwitches = HARNESS_SWITCHES): readonly SelectableRoute[] {
+  if (!bridgeEnabled(switches)) return []
+  const entries: { id: string; route: Route }[] = []
+  if (plan.kind === "pi-only") {
+    for (const pin of plan.pi) if (piProviderEnabled(pin.providerID, switches))
+      entries.push({ id: "pi", route: piRoute(pin) })
+  } else {
+    const commandEnabled = commandRouteAdmitted(plan, switches)
+    if (commandEnabled) {
+      const choices = plan.commandRoutes ?? []
+      const defaultChoice = choices.find(choice => choice.model === plan.command.model && choice.effort === plan.command.effort)
+      entries.push({ id: defaultChoice?.id ?? "command-code", route: { executor: "command-code", ...plan.command } })
+      for (const choice of choices) {
+        if (defaultChoice ? choice.id === defaultChoice.id : choice.model === plan.command.model && choice.effort === plan.command.effort) continue
+        entries.push({ id: choice.id, route: { executor: "command-code", model: choice.model, effort: choice.effort } })
+      }
+    }
+    const enabledPi = plan.pi.filter(pin => piProviderEnabled(pin.providerID, switches))
+    enabledPi.forEach((pin, index) => entries.push({
+      id: index === 0 ? "pi" : `pi:${pin.providerID}/${pin.id}`,
+      route: piRoute(pin),
+    }))
+    if (harnessEnabled("codex", switches)) entries.push({ id: "codex", route: { executor: "codex", ...plan.codex } })
+  }
+  const defaultRoute = routesOf(plan, switches)[0]
+  return entries.map(({ id, route }) => ({ ...route, id, default: defaultRoute !== undefined && sameRoute(route, defaultRoute) }))
 }
 
 export const OPENCODE_NATIVE = {
@@ -186,6 +248,12 @@ export function policyForHarnesses(harnesses: HarnessSwitches) {
       mechanic: routesOf(ROOT_PLANS.mechanic, harnesses),
       worker: routesOf(ROOT_PLANS.worker, harnesses),
       expert: routesOf(ROOT_PLANS.expert, harnesses),
+    },
+    selectableRoutes: {
+      scout: selectableRoutes(ROOT_PLANS.scout, harnesses),
+      mechanic: selectableRoutes(ROOT_PLANS.mechanic, harnesses),
+      worker: selectableRoutes(ROOT_PLANS.worker, harnesses),
+      expert: selectableRoutes(ROOT_PLANS.expert, harnesses),
     },
     nativePi: {
       goModels: GO_TIER_MODELS,

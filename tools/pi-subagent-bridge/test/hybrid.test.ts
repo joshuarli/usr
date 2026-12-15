@@ -387,6 +387,74 @@ test("Command Code scout and mechanic use Ember medium and xhigh, even when Go h
   }
 })
 
+test("model-check lists selectable routes per tier and keeps scout/mechanic off disabled Command Code", async () => {
+  const f = fixture()
+  try {
+    const m = fake(f.cwd)
+    const switches = { ...ALL_HARNESSES, "command-code": false }
+    const bridge = makeRuntimeBridge(piAdapter(m.api), m.command, noCodex, undefined, undefined, switches)
+    const expected = {
+      scout: [["pi", true], ["codex", false]],
+      mechanic: [["pi", true], ["codex", false]],
+      worker: [["deepseek", true], ["ember", false], ["pi", false], ["codex", false]],
+      expert: [["pi", true]],
+    } as const
+    for (const [tier, routes] of Object.entries(expected)) {
+      const check = await bridge.modelCheck(f.cwd, tier)
+      assert.deepEqual(check.selectable.map((route: { id: string; default: boolean }) => [route.id, route.default]), routes, tier)
+    }
+    const worker = await bridge.modelCheck(f.cwd, "worker")
+    const ember = worker.selectable.find((route: { id: string }) => route.id === "ember")
+    assert.equal(ember?.model, "meta/muse-ember")
+    assert.equal(ember?.effort, "max")
+    assert.equal(ember?.available, true)
+  } finally { f.close() }
+})
+
+test("worker route selection admits Ember at max, records it, and keeps DeepSeek as default", async () => {
+  const f = fixture()
+  try {
+    const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command, noCodex)
+    const started = await bridge.start(f.cwd, "ember lane", "worker", f.scope, "Edit README", "ember")
+    assert.equal(started.backend, "command-code")
+    assert.equal(started.route_id, "ember")
+    const launches = commandCalls(m.calls)
+    assert.equal(launches.length, 1)
+    assert.equal(launches[0].model, "meta/muse-ember")
+    assert.equal(launches[0].effort, "max")
+    m.done()
+    const status = await bridge.status(f.cwd, started.session_id)
+    assert.equal(status.model, "meta/muse-ember")
+    assert.equal(status.effort, "max")
+    assert.equal(status.route_id, "ember")
+    const saved = JSON.parse(readFileSync(join(stateDir(f.cwd), started.session_id + ".json"), "utf8"))
+    assert.equal(saved.route_id, "ember")
+    assert.deepEqual(saved.plan.command, { model: "meta/muse-ember", effort: "max" })
+    assert.equal(saved.plan.bridgeCommand, true)
+    await bridge.resume(f.cwd, started.session_id, "Refine the same proof")
+    const resumed = commandCalls(m.calls)
+    assert.equal(resumed.length, 2)
+    assert.equal(resumed[1].model, "meta/muse-ember")
+    assert.equal(resumed[1].effort, "max")
+  } finally { f.close() }
+})
+
+test("a selected route that is unavailable fails worker admission without running another model", async () => {
+  const f = fixture()
+  try {
+    const m = fake(f.cwd)
+    m.noCommand()
+    const bridge = makeHybridBridge(piAdapter(m.api), m.command, recordingCodex(m))
+    await assert.rejects(bridge.start(f.cwd, "ember lane", "worker", f.scope, "Edit README", "ember"),
+      /Selected route ember \(meta\/muse-ember \(max\)\) is unavailable: Command Code CLI is unavailable; admission failed without fallback\./)
+    assert.equal(commandCalls(m.calls).length, 0)
+    assert.equal(piCreates(m.calls).length, 0)
+    assert.equal(codexCalls(m.calls).length, 0)
+    await assert.rejects(bridge.start(f.cwd, "bad route", "worker", f.scope, "Edit README", "gpt-6.3-astra"),
+      /not admitted for this tier plan; selectable routes: deepseek, ember, pi, codex/)
+  } finally { f.close() }
+})
+
 test("missing Command Code starts exactly the pinned Contributor fallback", async () => {
   for (const [tier, variant] of [["scout", "medium"], ["mechanic", "high"]] as const) {
     const f = fixture()
@@ -2227,27 +2295,50 @@ test("provider fallback remains blocked after an in-scope commit", async () => {
 })
 
 
-test("an enabled bridge never probes or launches disabled Command Code and selects Pi", async () => {
+test("the bridge admits Command Code for worker even while the top-level harness switch is false", async () => {
   const f = fixture()
   try {
     const m = fake(f.cwd)
-    const denied = () => { throw new Error("Disabled Command Code was called") }
-    const command = { ...m.command, available: denied, start: denied }
-    const bridge = makeRuntimeBridge(piAdapter(m.api), command, recordingCodex(m), undefined, undefined, { ...ALL_HARNESSES, "command-code": false })
+    const bridge = makeRuntimeBridge(piAdapter(m.api), m.command, recordingCodex(m), undefined, undefined, { ...ALL_HARNESSES, "command-code": false })
     const check = await bridge.modelCheck(f.cwd, "worker")
-    assert.equal(check.command_code, null)
-    assert.equal(check.primary.backend, "pi")
+    assert.equal(check.command_code?.available, true)
+    assert.equal(check.primary.backend, "command-code")
+    assert.deepEqual(check.selectable.map((route: { id: string; default: boolean }) => [route.id, route.default]), [
+      ["deepseek", true], ["ember", false], ["pi", false], ["codex", false],
+    ])
     const started = await bridge.start(f.cwd, "enabled route", "worker", f.scope, "Provide proof")
-    assert.equal(started.backend, "pi")
-    assert.doesNotMatch(started.fallback_reason ?? "", /Command Code/i)
-    assert.equal(commandCalls(m.calls).length, 0)
-    assert.equal(piCreates(m.calls).length, 1)
-    m.failPi("provider quota exceeded")
-    const status = await bridge.status(f.cwd, started.session_id)
-    assert.equal(status.backend, "codex")
-    assert.equal(codexCalls(m.calls).length, 1)
-    assert.equal(commandCalls(m.calls).length, 0)
+    assert.equal(started.backend, "command-code")
+    assert.equal(started.route_id, "deepseek")
+    assert.equal(commandCalls(m.calls).length, 1)
+    assert.equal(commandCalls(m.calls)[0].model, "deepseek/deepseek-v4.1-flash")
+    assert.equal(commandCalls(m.calls)[0].effort, "high")
   } finally { f.close() }
+})
+
+test("an enabled bridge never probes or launches disabled Command Code for scout or mechanic", async () => {
+  for (const tier of ["scout", "mechanic"] as const) {
+    const f = fixture()
+    try {
+      const m = fake(f.cwd)
+      const denied = () => { throw new Error("Disabled Command Code was called") }
+      const command = { ...m.command, available: denied, start: denied }
+      const bridge = makeRuntimeBridge(piAdapter(m.api), command, recordingCodex(m), undefined, undefined, { ...ALL_HARNESSES, "command-code": false })
+      const check = await bridge.modelCheck(f.cwd, tier)
+      assert.equal(check.command_code, null)
+      assert.equal(check.primary.backend, "pi")
+      const scope = tier === "scout" ? { ...f.scope, writable_paths: [] } : f.scope
+      const started = await bridge.start(f.cwd, "enabled route", tier, scope, "Provide proof")
+      assert.equal(started.backend, "pi")
+      assert.doesNotMatch(started.fallback_reason ?? "", /Command Code/i)
+      assert.equal(commandCalls(m.calls).length, 0)
+      assert.equal(piCreates(m.calls).length, 1)
+      m.failPi("provider quota exceeded")
+      const status = await bridge.status(f.cwd, started.session_id)
+      assert.equal(status.backend, "codex")
+      assert.equal(codexCalls(m.calls).length, 1)
+      assert.equal(commandCalls(m.calls).length, 0)
+    } finally { f.close() }
+  }
 })
 
 for (const disabled of ["pi", "opencode-go"] as const) {
@@ -2258,10 +2349,10 @@ for (const disabled of ["pi", "opencode-go"] as const) {
       const denied = () => { throw new Error("Disabled adapter was called") }
       const switches = { ...ALL_HARNESSES, "command-code": false, [disabled]: false }
       const bridge = makeRuntimeBridge(denied, { ...m.command, available: denied, start: denied }, recordingCodex(m), undefined, undefined, switches)
-      const check = await bridge.modelCheck(f.cwd, "worker")
+      const check = await bridge.modelCheck(f.cwd, "mechanic")
       assert.equal(check.pi_fallback, null)
       assert.equal(check.primary.backend, "codex")
-      assert.equal((await bridge.start(f.cwd, "enabled route", "worker", f.scope, "Provide proof")).backend, "codex")
+      assert.equal((await bridge.start(f.cwd, "enabled route", "mechanic", f.scope, "Provide proof")).backend, "codex")
       assert.equal(codexCalls(m.calls).length, 1)
     } finally { f.close() }
   })
@@ -2274,7 +2365,7 @@ test("disabling an admitted executor refuses resume and steer before effects but
     let cancels = 0
     const command = { ...m.command, cancel: () => { cancels++; return true } }
     const bridge = makeRuntimeBridge(piAdapter(m.api), command, noCodex, undefined, undefined, switches)
-    const started = await bridge.start(f.cwd, "old session", "worker", f.scope, "Provide proof")
+    const started = await bridge.start(f.cwd, "old session", "mechanic", f.scope, "Provide proof")
     switches["command-code"] = false
     const file = join(stateDir(f.cwd), started.session_id + ".json")
     const before = readFileSync(file, "utf8")
@@ -2296,8 +2387,8 @@ test("all disabled routes fail before a provider probe or session lease is creat
     const m = fake(f.cwd), denied = () => { throw new Error("Disabled adapter was called") }
     const bridge = makeRuntimeBridge(denied, { ...m.command, available: denied, start: denied },
       { ...noCodex, available: denied, start: denied }, undefined, undefined, NO_HARNESSES)
-    assert.equal((await bridge.modelCheck(f.cwd, "worker")).primary.available, false)
-    await assert.rejects(bridge.start(f.cwd, "disabled", "worker", f.scope, "Provide proof"), /No enabled routes/)
+    assert.equal((await bridge.modelCheck(f.cwd, "scout")).primary.available, false)
+    await assert.rejects(bridge.start(f.cwd, "disabled", "scout", { ...f.scope, writable_paths: [] }, "Provide proof"), /No enabled routes/)
     assert.equal(existsSync(readStateDir(f.cwd)), false)
   } finally { f.close() }
 })
@@ -2401,8 +2492,8 @@ test("disabled Codex is neither probed nor used when an enabled Pi route fails",
     const switches = { ...ALL_HARNESSES, "command-code": false, codex: false }
     const bridge = makeRuntimeBridge(piAdapter(m.api), m.command,
       { ...noCodex, available: denied, start: denied }, undefined, undefined, switches)
-    assert.equal((await bridge.modelCheck(f.cwd, "worker")).codex, null)
-    const started = await bridge.start(f.cwd, "enabled Pi", "worker", f.scope, "Provide proof")
+    assert.equal((await bridge.modelCheck(f.cwd, "mechanic")).codex, null)
+    const started = await bridge.start(f.cwd, "enabled Pi", "mechanic", f.scope, "Provide proof")
     m.failPi("provider quota exceeded")
     const status = await bridge.status(f.cwd, started.session_id)
     assert.equal(status.backend, "pi")

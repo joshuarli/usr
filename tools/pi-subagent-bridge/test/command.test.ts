@@ -1,11 +1,11 @@
-import { startCommand } from "./harness-fixtures.ts"
+import { ALL_HARNESSES, startCommand } from "./harness-fixtures.ts"
 import test from "node:test"
 import assert from "node:assert/strict"
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, realpathSync } from "node:fs"
 import { spawn } from "node:child_process"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { COMMAND_EMBER_MODEL, COMMAND_MODEL, cancelCommand, commandResult, commandSession, processStartTime } from "../src/command.ts"
+import { COMMAND_EMBER_MODEL, COMMAND_MODEL, cancelCommand, commandResult, commandSession, processStartTime, startCommand as startRuntimeCommand } from "../src/command.ts"
 import { codexResult } from "../src/codex.ts"
 import type { LaunchRequest } from "../src/launch.ts"
 
@@ -52,6 +52,32 @@ test("Command Code headless pins DeepSeek 4.1 Flash and resumes the same session
     for (let i = 0; i < 100 && !retainedResult.result; i++) { await delay(10); retainedResult = commandResult(retained) }
     assert.equal(retainedResult.state, "succeeded")
     assert.match(readFileSync(argsFile, "utf8"), /--model\nfixture\/historical-command\n--effort\nlow/)
+  } finally {
+    process.env.PATH = oldPath
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test("a bridge-admitted Command Code leaf runs while the top-level harness is off and marks the shim", async () => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "cmd-bridge-admit-")))
+  const bin = join(root, "bin"), logs = join(root, "logs"), oldPath = process.env.PATH
+  mkdirSync(bin); mkdirSync(logs)
+  try {
+    const switches = { ...ALL_HARNESSES, "command-code": false }
+    assert.throws(() => startRuntimeCommand(request(root, logs), switches), /Command Code is disabled in harnesses.json/)
+    const argsFile = join(root, "args")
+    writeFileSync(join(bin, "cmd"), '#!/bin/sh\nprintf "%s\\n" "leaf=$USR_BRIDGE_LEAF" "$@" >> ' + JSON.stringify(argsFile) +
+      '\nprintf \'{"type":"result","subtype":"success","sessionId":"cmd-session","finalText":"proof"}\\n\'\n', { mode: 0o755 })
+    process.env.PATH = bin + ":" + oldPath
+    const run = startRuntimeCommand(request(root, logs, {
+      selection: { model: COMMAND_EMBER_MODEL, effort: "max" }, bridgeAdmitted: true,
+    }), switches)
+    let output = commandResult(run)
+    for (let i = 0; i < 100 && !output.result; i++) { await delay(10); output = commandResult(run) }
+    assert.equal(output.state, "succeeded")
+    const args = readFileSync(argsFile, "utf8")
+    assert.match(args, /leaf=command-code/)
+    assert.match(args, /--model\nmeta\/muse-ember\n--effort\nmax/)
   } finally {
     process.env.PATH = oldPath
     rmSync(root, { recursive: true, force: true })

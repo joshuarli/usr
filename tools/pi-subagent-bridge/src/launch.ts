@@ -13,6 +13,8 @@ export type LaunchRequest<A extends Access = Access> = {
   readonly access: A
   readonly resume?: string
   readonly planned_run?: PlannedRun
+  /** The bridge's admission policy (not the top-level harness switch) admitted this Command Code leaf. */
+  readonly bridgeAdmitted?: true
 }
 
 export function plannedCommand(executable: string, args: string[], planned?: PlannedRun): { executable: string; args: string[] } {

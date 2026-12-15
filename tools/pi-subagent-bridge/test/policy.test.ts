@@ -1,8 +1,9 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import {
-  ANTIGRAVITY_DIRECT, BANNED_MODELS, CLAUDE_NATIVE, CODEX_NATIVE, CODEX_TIER_MODELS, COMMAND_TIER_MODELS,
-  NATIVE_FALLBACK, OPENCODE_NATIVE, POLICY, ROOT_PLANS, isBannedModel, routesOf, policyForHarnesses,
+  ANTIGRAVITY_DIRECT, BANNED_MODELS, CLAUDE_NATIVE, CODEX_NATIVE, CODEX_TIER_MODELS, COMMAND_EMBER_MODEL,
+  COMMAND_MODEL, COMMAND_TIER_MODELS, COMMAND_WORKER_EMBER, NATIVE_FALLBACK, OPENCODE_NATIVE, POLICY,
+  ROOT_PLANS, commandRouteAdmitted, isBannedModel, routesOf, policyForHarnesses, selectableRoutes,
 } from "../src/policy.ts"
 import { HARNESS_SWITCHES } from "../src/harnesses.ts"
 import { GO_TIER_MODELS, PI_MODEL_ALLOWLIST, TIER_TOOLS, isTier, BRIDGE_TIERS } from "../src/tier-policy.ts"
@@ -27,10 +28,13 @@ test("root admission keeps ordered lower-tier fallback and gives expert only the
 test("disabled routes disappear without losing configured pins or changing unrelated providers", () => {
   const enabled = { ...HARNESS_SWITCHES, "pi-subagent-bridge": true, "command-code": false }
   const policy = policyForHarnesses(enabled)
-  for (const tier of ["scout", "mechanic", "worker"] as const) {
+  for (const tier of ["scout", "mechanic"] as const) {
+    assert.equal(commandRouteAdmitted(ROOT_PLANS[tier], enabled), false)
     assert.deepEqual(policy.rootRoutes[tier].map(route => route.executor), ["pi", "codex"])
+    assert.deepEqual(policy.selectableRoutes[tier].map(route => route.id), ["pi", "codex"])
     const restored = policyForHarnesses({ ...enabled, "command-code": true })
     assert.deepEqual(restored.rootRoutes[tier][0], { executor: "command-code", ...COMMAND_TIER_MODELS[tier] })
+    assert.deepEqual(restored.selectableRoutes[tier].map(route => route.id), ["ember", "pi", "codex"])
     const nativeOpenCodeOff = policyForHarnesses({ ...enabled, opencode: false })
     assert.deepEqual(nativeOpenCodeOff.rootRoutes[tier], policy.rootRoutes[tier])
     const goOff = policyForHarnesses({ ...enabled, "opencode-go": false })
@@ -39,6 +43,21 @@ test("disabled routes disappear without losing configured pins or changing unrel
     assert.deepEqual(noExecutors.rootRoutes[tier], [])
     assert.deepEqual(noExecutors.rootRoutes.expert, [])
   }
+  // Worker is bridge-admitted to Command Code even while the top-level harness switch stays off.
+  assert.equal(commandRouteAdmitted(ROOT_PLANS.worker, enabled), true)
+  assert.deepEqual(policy.rootRoutes.worker.map(route => route.executor), ["command-code", "pi", "codex"])
+  assert.deepEqual(policy.selectableRoutes.worker.map(route => [route.id, route.executor, route.model, route.effort]), [
+    ["deepseek", "command-code", COMMAND_MODEL, "high"],
+    ["ember", "command-code", COMMAND_EMBER_MODEL, "max"],
+    ["pi", "pi", "deepseek-v4.1-flash", "high"],
+    ["codex", "codex", "gpt-6.2-sol", "medium"],
+  ])
+  assert.deepEqual(policy.selectableRoutes.worker.filter(route => route.default).map(route => route.id), ["deepseek"])
+  const goOff = policyForHarnesses({ ...enabled, "opencode-go": false })
+  assert.deepEqual(goOff.rootRoutes.worker.map(route => route.executor), ["command-code", "codex"])
+  const noExecutors = policyForHarnesses({ ...enabled, pi: false, codex: false })
+  assert.deepEqual(noExecutors.rootRoutes.worker.map(route => route.executor), ["command-code"])
+  assert.deepEqual(noExecutors.selectableRoutes.worker.map(route => route.id), ["deepseek", "ember"])
 })
 
 test("the disabled bridge exports no routes while native tier pins remain available", () => {
@@ -98,10 +117,18 @@ test("the plans are the pins the bridge admits, and the exported routes derive f
   assert.equal(ROOT_PLANS.worker.kind, "codex-last")
   assert.deepEqual(ROOT_PLANS.worker.codex, { model: "gpt-6.2-sol", effort: "medium" })
   assert.deepEqual(ROOT_PLANS.worker.command, { model: "deepseek/deepseek-v4.1-flash", effort: "high" })
+  assert.deepEqual(COMMAND_WORKER_EMBER, { model: "meta/muse-ember", effort: "max" })
+  assert.deepEqual(ROOT_PLANS.worker.commandRoutes, [
+    { id: "deepseek", model: "deepseek/deepseek-v4.1-flash", effort: "high" },
+    { id: "ember", model: "meta/muse-ember", effort: "max" },
+  ])
   for (const bridge of [true, false]) {
     const switches = { ...HARNESS_SWITCHES, "pi-subagent-bridge": bridge }
     const policy = policyForHarnesses(switches)
-    for (const tier of BRIDGE_TIERS) assert.deepEqual(policy.rootRoutes[tier], routesOf(ROOT_PLANS[tier], switches))
+    for (const tier of BRIDGE_TIERS) {
+      assert.deepEqual(policy.rootRoutes[tier], routesOf(ROOT_PLANS[tier], switches))
+      assert.deepEqual(policy.selectableRoutes[tier], selectableRoutes(ROOT_PLANS[tier], switches))
+    }
   }
 })
 

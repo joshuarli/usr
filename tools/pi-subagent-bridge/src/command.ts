@@ -21,10 +21,16 @@ export type CommandResult = {
 
 const children = new Map<number, ChildProcess>()
 const MAX_TURNS = 100_000
+/** Marker read by the managed cmd shim so a bridge-admitted leaf runs while the top-level harness is off. */
+export const BRIDGE_LEAF_ENV = "USR_BRIDGE_LEAF"
+export const BRIDGE_LEAF_COMMAND_CODE = "command-code"
+export function commandEnvironment(source: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+  return { ...workerEnvironment(source), [BRIDGE_LEAF_ENV]: BRIDGE_LEAF_COMMAND_CODE }
+}
 
 export function startCommand(request: LaunchRequest, switches?: HarnessSwitches): CommandRun {
   assertBridgeEnabled(switches)
-  assertHarnessEnabled("command-code", switches)
+  if (request.bridgeAdmitted !== true) assertHarnessEnabled("command-code", switches)
   const { directory, logDirectory, prompt: text, resume, selection: { model, effort }, access } = request
   if (isBannedModel(model)) throw new Error("Prohibited Command Code model: " + model)
   const suffix = randomUUID()
@@ -47,7 +53,7 @@ export function startCommand(request: LaunchRequest, switches?: HarnessSwitches)
     const invocation = plannedCommand("cmd", args, request.planned_run)
     const child = spawn(invocation.executable, invocation.args, {
       cwd: directory, detached: true,
-      env: workerEnvironment(),
+      env: commandEnvironment(),
       stdio: ["ignore", stdout, stderr],
     })
     const pid = child.pid
