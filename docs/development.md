@@ -64,7 +64,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | Devin native bridge guard | `sh dotfiles/xsh-test.sh devin-guard` |
 | `ghostty-fda-check` | `sh dotfiles/ghostty-fda-test.sh` and `shellcheck -s sh dotfiles/base/.local/bin/ghostty-fda-check dotfiles/ghostty-fda-test.sh` |
 | `drive-artifacts` Drive-staged artifact registry | `sh dotfiles/drive-artifacts-test.sh` and `shellcheck -s sh dotfiles/base/.local/bin/drive-artifacts dotfiles/drive-artifacts-test.sh` |
-| a skill or agent definition | `node tools/skills/skills.ts check`, `node tools/skills/skills.ts check --root .agents/skills`, `node --test tools/skills/skills.test.ts`, and `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh skills-campaign`; `node tools/skills/skills.ts generate` refreshes invocation adapters; use the focused check for other agent configuration |
+| a skill or agent definition | `sh tools/skills/skills.sh check`, `sh tools/skills/skills.sh check --root .agents/skills`, `sh dotfiles/xsh-test.sh skills-tool`, and `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh skills-campaign`; `sh tools/skills/skills.sh generate` refreshes invocation adapters; use the focused check for other agent configuration |
 | coding standards or the `standards` selector | `TMPDIR="$PWD/.work/tmp" dotfiles/base/.local/bin/standards check`, `TMPDIR="$PWD/.work/tmp" dotfiles/base/.local/bin/standards manifest --check`, `sh tools/standards/reference-corpus.sh check`, and `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh standards-native` |
 | model routes, native Pi policy, or generated policy blocks | `node tools/policy/generate.ts --check`, `node --test tools/policy/generate.test.ts tools/policy/capabilities.test.ts tools/policy/toggle-pi-subagent-bridge.test.ts tools/policy/toggle-pi-code-mode.test.ts tools/policy/claim.test.ts`, `node tools/policy/subagent-visualization.ts --check`, and `node --test tools/policy/subagent-visualization.test.ts`; use `make generate` to refresh projections |
 | `orchestrate` skill | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh orchestrate` |
@@ -172,6 +172,8 @@ Do not run an entire campaign suite only because a campaign skill changed. Reuse
 After changing Markdown, choose the `mdtool` check that matches the edit: use `links PATH...` for links, headings, or anchors; `refs PATH...` for command and path references; and `router PATH...` for changes to the documentation router. Use `check PATH...` when the change can affect several of those checks. Add `--untracked` for new files. `check` and `consumers` read all tracked text files; path filters limit reported findings, not the files read. Stop once the relevant checks pass and references are current.
 
 ## Conventions
+
+Skill IDs and their directory names match `^[a-z0-9][a-z0-9-]*$`. The skills checker lists IDs in code-point order, independent of the host locale.
 
 Model policy edits (`tools/pi-subagent-bridge/src/policy.ts`, `tier-policy.ts` and their projections) are serialized across every worktree of the checkout by a lightweight shared claim: run `make policy-claim` before editing, `make policy-claims` to inspect the holder, and `make policy-release` when done. Write-mode `make generate` refuses to run over another live session's claim; see `tools/policy/README.md` for the claim design. `make check-generated` is read-only and never blocked.
 
