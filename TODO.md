@@ -90,15 +90,6 @@ Next: 221
 - **Effort:** L
 - **Blocked by:** external: authorized provider accounts for bounded live requests across decide and usage and bridge providers
 
-### USR-219 · P3 · Uninstall leaves unrecorded installer residue (muse payload, runtime locks, empty cache parents)
-
-- **Area:** Sync · uninstall
-- **Where:** tools/sync sync_app_tools muse installer; tools/sync/sync_uninstall.xsh
-- **Problem:** Post-uninstall residue in the 2026-12-16 live Linux arm64 lifecycle (docs/verification/xsh-live-linux-arm64-2026-12-16.md): unrecorded muse files including a 447 MB muse-bin payload and .muse-release-info/.muse-version, ~/.local/lib/kache, zero-byte ~/.local/state/sync/dl-owned.lock and ~/.local/share/pi-runtime.install.lock, and empty buildlib cache parent directories. Uninstall removes only recorded paths, so installer payloads never claimed in the ownership record survive forever.
-- **Recommendation:** Claim every file an installer creates (muse payload/version/release-info files first) so uninstall removes them, and record or sweep the runtime lock files and empty buildlib cache parents. Acceptance: post-uninstall snapshot in the live runner shows no sync-created unrecorded residue beyond runtime caches and the checkout itself.
-- **Fix with:** durable-state
-- **Effort:** M
-
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
 
 - **Area:** Skills
