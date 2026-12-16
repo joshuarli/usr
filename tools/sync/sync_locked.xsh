@@ -218,6 +218,22 @@ proc bins(site: Site, activation: Activation, fetch: tool_install.Fetch) -> Resu
   }
 }
 
+## Remove launcher staging a killed writer left in `directory` as `.<name>.<random>.tmp`; the caller holds the writer lease.
+export proc discard_stale_stages(directory: Path) -> Result[List[Path], Error] {
+  return Ok([]) when !(directory.is_dir() ?? false) or (directory.is_symlink() ?? false)
+  let shape = regex.compile("^\\.[A-Za-z0-9_.-]+\\.[A-Za-z0-9_]{4,}\\.tmp$")?
+  var removed: List[Path] = []
+  let entries = fs.children(directory)? |> collect()
+  for entry in entries {
+    if !shape.matches(entry.name) { continue }
+    let stat = fs.stat(entry.path, follow_symlinks: false)?
+    if stat.kind == "dir" { continue }
+    entry.path.remove()?
+    removed = removed.push(entry.path)
+  }
+  Ok(removed)
+}
+
 ## Replace a path with a symlink in one rename.
 export proc link_symlink(link: Path, target: Str) -> Result[Unit, Error] {
   sync_ownership.discard_temporaries(link.parent(), link.name())?
