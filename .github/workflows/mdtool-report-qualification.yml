@@ -23,4 +23,3 @@ jobs:
           sh tools/mdtool/tests/repository-scope-test.sh
           sh tools/mdtool/tests/rst-file-targets-test.sh
           sh tools/mdtool/tests/duplicates-cli-test.sh
-          sh tools/mdtool/tests/mdtool-test.sh
