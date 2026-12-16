@@ -76,7 +76,7 @@ if ! isolated sh "$fixture/sync" links --json > "$run_dir/repeat.out" 2>&1; then
     fail 'sync links rejected an idempotent repeat'
 fi
 tee -a "$evidence" < "$run_dir/repeat.out"
-jaq -e '[.tasks[] | [.name, .state]] == [["links", "current"]]' "$run_dir/repeat.out" >/dev/null ||
+python3 -c 'import json, sys; data = json.load(open(sys.argv[1])); sys.exit(0 if [[t["name"], t["state"]] for t in data["tasks"]] == [["links", "current"]] else 1)' "$run_dir/repeat.out" >/dev/null ||
     fail 'the repeat run was not current'
 [ "$(readlink "$link")" = '../../dotfiles/base/.config/app.conf' ] &&
     [ "$(cat "$link")" = 'fixture setting' ] || fail 'the repeat changed the link'
