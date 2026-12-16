@@ -103,7 +103,7 @@ jobs:
 
   macos:
     name: macOS
-    runs-on: xcode-27
+    runs-on: ${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'push') && github.ref == 'refs/heads/main' && 'smol-macos-arm64-xcode27' || 'xcode-27' }}
     timeout-minutes: 30
     permissions:
       contents: read
@@ -116,7 +116,10 @@ jobs:
         run: |
           brew=/opt/homebrew/bin/brew
           [[ -x "$brew" ]] || brew=/usr/local/bin/brew
-          [[ -x "$brew" ]]
+          if [[ ! -x "$brew" ]]; then
+            echo "brew not present on this runner; nothing to remove"
+            exit 0
+          fi
           while IFS= read -r package; do
             if "$brew" list --formula --versions "$package" >/dev/null 2>&1; then
               "$brew" uninstall --force --ignore-dependencies --formula "$package"
