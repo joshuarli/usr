@@ -10,11 +10,10 @@ use source
 use metadata
 use git_history
 use report
+use findings_policy as policy
 
 const ROOT_DOC = rx"(?i)^readme\.(?:md|mdx|markdown|rst)$"
 type Read = {findings: List[links.Finding], unavailable: List[links.Finding], count: Int}
-
-pure identity(row: links.Finding) -> Str { row.code + "\0" + row.file + "\0" + row.target }
 
 proc inspect(ctx: repository_scope.Scope, opts: cli_options.Options, snapshot: git_history.Tree?) -> Result[Read, Error] {
   let all = [name for name in ctx.names if name not in ctx.sparse]
@@ -37,8 +36,7 @@ proc inspect(ctx: repository_scope.Scope, opts: cli_options.Options, snapshot: g
     } else {
       let read = source.read(ctx.root, ctx.base, file) ?? {
         |_error|
-        let message = if name in selected { "file is missing or unreadable" } else { "context file is missing or unreadable; analysis may be incomplete" }
-        unavailable += [links.Finding(file: name, line: 1, col: 1, code: "IO01", severity: "note", message:, target: name)]
+        unavailable += [policy.unreadable(name, name in selected)]
         continue
       }
       if let bytes = read {
@@ -76,9 +74,9 @@ export proc execute(opts: cli_options.Options) -> Result[Int, Error] {
   if let revision = opts.since {
     let tree = git_history.open(ctx.base, revision)?
     let prior = repository_scope.Scope(base: ctx.base, root: ctx.root, names: tree.names, git: true, sparse: [])
-    for row in inspect(prior, opts, tree)?.findings { baseline = baseline.set(identity(row), true) }
+    for row in inspect(prior, opts, tree)?.findings { baseline = baseline.set(policy.identity(row), true) }
   }
-  let chosen = [row for row in current.findings + current.unavailable if identity(row) not in baseline and row.code not in opts.ignore]
+  let chosen = policy.finalize(ctx, current.findings, current.unavailable, baseline, opts.ignore)
   let extra = if opts.command == "consumers" { "; runtime-built paths cannot be resolved" } else { "" }
   report.emit_with_summary(chosen, current.count, report.Options(quiet: opts.quiet, verbose: opts.verbose, json_lines: opts.json_lines), extra)
 }
