@@ -122,7 +122,7 @@ export const OPENCODE_NATIVE = {
     worker: "opencode-go/deepseek-v4.1-flash",
     expert: "opencode-go/deepseek-v4.1-flash",
   },
-  efforts: { scout: "high", mechanic: "high", worker: "high", expert: "high" },
+  efforts: { scout: "high", mechanic: "high", worker: "high", expert: "max" },
 } as const satisfies { models: Record<Tier, string>; efforts: Record<Tier, Effort> }
 export const NATIVE_FALLBACK = {
   tiers: ["scout", "mechanic", "worker"],
@@ -138,12 +138,13 @@ export const NATIVE_FALLBACK = {
     worker: CODEX_TIER_MODELS.worker.effort,
   },
 } as const
-/** Claude Code native pins: the fallback tiers' models, plus expert pinned to Opus at xhigh. Tiers without an effort use the harness default. */
+/** Claude Code native pins: fallback tiers, Opus medium expert and explicit Opus xhigh god. Tiers without an effort use the harness default. */
 export const CLAUDE_NATIVE = {
   scout: { model: NATIVE_FALLBACK.claudeModels.scout },
   mechanic: { model: NATIVE_FALLBACK.claudeModels.mechanic },
   worker: { model: NATIVE_FALLBACK.claudeModels.worker },
-  expert: { model: "opus", effort: "xhigh" },
+  expert: { model: "opus", effort: "medium" },
+  god: { model: "opus", effort: "xhigh" },
 } as const
 /** Family prefixes are prohibited, including all effort-suffixed variants. */
 export const BANNED_MODELS = [

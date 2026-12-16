@@ -808,8 +808,8 @@ proc test_claude_tiers_and_record(launcher: Path, scratch: Path) -> Result[Unit,
   assert_eq_int("claude expert run exit", res2.code, 0)?
   let rec2 = wait_json(launcher, r, out2, {})?
   assert_eq_str("claude expert model from policy", str_at(map_at(rec2, "requested")?, "model")?, "opus")?
-  assert_eq_str("claude expert effort from policy", opt_str_at(map_at(rec2, "requested")?, "effort")? ?? "", "xhigh")?
-  assert_true("claude expert argv", "[--model][opus][--effort][xhigh]" in r.claude_log.read_text()?)?
+  assert_eq_str("claude expert effort from policy", opt_str_at(map_at(rec2, "requested")?, "effort")? ?? "", "medium")?
+  assert_true("claude expert argv", "[--model][opus][--effort][medium]" in r.claude_log.read_text()?)?
 
   let out3 = fp"{r.root}/run3"
   r.claude_log.write("")?
