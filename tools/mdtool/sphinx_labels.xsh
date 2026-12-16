@@ -160,6 +160,148 @@ proc tracked_documents(root: FsRoot, names: List[Str], prefix: Str, patterns: Li
   Ok(result)
 }
 
+
+const RST_DIRECTIVE = rx"(?u)^(\s*)\.\.\s+([\w:.+-]+)::(.*)$"
+const MYST_TREE = rx"""(?u)^\s{0,3}(`{3,}|:{3,})\{toctree\}"""
+const MYST_INCLUDE = rx"""(?u)^\s{0,3}(?:`{3,}|:{3,})\{include\}\s+(\S+)"""
+const TREE_OPTION = rx"(?u)^[\w-]+:\s"
+const INDENT = rx"(?u)^\s*"
+const SCHEME = rx"^[A-Za-z][A-Za-z0-9+.-]*:"
+const ANGLED = rx"^.*<([^<>]+)>$"
+const STAR = rx"[*?\[]"
+const ORPHAN_RST = rx"(?mu)^:orphan:\s*$"
+const ORPHAN_MYST = rx"(?mu)\A---\s*\n(?:.*\n)*?orphan:\s*true\s*\n"
+const OPAQUE = ["sphinx_external_toc", "ablog", "sphinx_gallery.gen_gallery", "jupyter_book",
+                "sphinx_click", "sphinx_click.ext", "autoapi.extension"]
+
+type Tree = {entries: List[Str], expands: Bool}
+
+pure indentation(line: Str) -> Int {
+  let leading = INDENT.find(line)[0].text
+  SCALAR.find(leading).len()
+}
+
+proc trees(doc: Document) -> List[Tree] {
+  let lines = (if doc.is_rst { doc.clean } else { doc.text }).lines()
+  var cursor = 0
+  collect {
+    while cursor < lines.len() {
+      let line = lines[cursor]
+      cursor += 1
+      let directive = if doc.is_rst { RST_DIRECTIVE.captures(line) } else { MYST_TREE.captures(line) }
+      if directive.len() < 2 { continue }
+      if doc.is_rst and (directive.len() < 3 or directive[2].lower() != "toctree") { continue }
+      var entries: List[Str] = []
+      var expands = false
+      let base = indentation(line)
+      let fence = directive[1]
+      while cursor < lines.len() {
+        let raw = lines[cursor]
+        let entry = raw.trim()
+        if doc.is_rst {
+          if entry != "" and indentation(raw) <= base { break }
+        } else if entry.starts_with(fence) { break }
+        cursor += 1
+        if entry == "" { continue }
+        let option = entry.starts_with(":") or (!doc.is_rst and (entry == "---" or (entries.is_empty() and TREE_OPTION.matches(entry))))
+        if option {
+          expands = expands or entry.starts_with(":glob:") or (!doc.is_rst and entry.starts_with("glob:"))
+        } else {
+          entries = entries + [entry]
+        }
+      }
+      yield Tree(entries:, expands:)
+    }
+  }
+}
+
+pure relative_doc(doc: Str, target: Str) -> Str? {
+  var chunks = if target.starts_with("/") { [] } else { doc.split("/")[..-1] }
+  for part in target.split("/") {
+    if part in ["", "."] { continue }
+    if part == ".." {
+      if chunks.is_empty() { return null }
+      chunks = chunks[..-1]
+    } else {
+      chunks = chunks + [part]
+    }
+  }
+  chunks.join("/")
+}
+
+proc includes(doc: Document) -> List[Str] {
+  collect {
+    for line in (if doc.is_rst { doc.clean } else { doc.text }).lines() {
+      let fields = if doc.is_rst { RST_DIRECTIVE.captures(line) } else { MYST_INCLUDE.captures(line) }
+      if doc.is_rst {
+        if fields.len() >= 4 and fields[2].lower() in ["include", "literalinclude"] { yield fields[3].trim() }
+      } else if fields.len() >= 2 {
+        yield fields[1]
+      }
+    }
+  }
+}
+
+proc navigation(project: metadata.SphinxProject, docs: List[Document], prefix: Str, opaque: Bool, scopes: List[Str]) -> Result[List[links.Finding], Error] {
+  if opaque { return Ok([]) }
+  var by_name: Map[Bool] = {}
+  for doc in docs { by_name = by_name.set(doc.name, true) }
+  var children: Map[List[Str]] = {}
+  var included_files: Map[Bool] = {}
+  for doc in docs {
+    for target in includes(doc) {
+      if let normalized = relative_doc(doc.name, target) {
+        included_files = included_files.set(prefix + normalized, true)
+      }
+    }
+    var next: List[Str] = []
+    for tree in trees(doc) {
+      for entry in tree.entries {
+        let titled = ANGLED.captures(entry)
+        let name = (if titled.len() >= 2 { titled[1] } else { entry }).trim()
+        if name == "self" or SCHEME.matches(name) { continue }
+        guard let normalized = relative_doc(doc.name, name) else { continue }
+        var target = normalized
+        for ending in [".rst", ".md", ".txt"] {
+          if !target.ends_with(ending) { continue }
+          let stem = target.byte_slice(0, length: target.byte_len() - ending.byte_len())
+          if stem in by_name {
+            target = stem
+            break
+          }
+        }
+        if tree.expands and STAR.matches(name) {
+          let pattern = glob(target)?
+          next = next + [key for key in by_name.keys() if pattern.matches(key)]
+        } else if target in by_name {
+          next = next + [target]
+        }
+      }
+    }
+    children = children.set(doc.name, next)
+  }
+  var pending = [project.root_doc]
+  var reached: Map[Bool] = {}
+  while !pending.is_empty() {
+    let name = pending[-1]
+    pending = pending[..-1]
+    if name in reached { continue }
+    reached = reached.set(name, true)
+    pending = pending + (children.get(name) ?? [])
+  }
+  var out: List[links.Finding] = []
+  for doc in docs {
+    if doc.name in reached or doc.file_path in included_files { continue }
+    if [scope for scope in scopes if included(doc.file_path, scope)].is_empty() { continue }
+    let lines = doc.text.lines()
+    let head = lines[..if lines.len() > 30 { 30 } else { lines.len() }].join("\n")
+    if ORPHAN_RST.matches(head) or ORPHAN_MYST.matches(doc.text) { continue }
+    out = out + [links.Finding(file: doc.file_path, line: 1, col: 1, code: "L008", severity: "warn",
+                               message: "document is not in any toctree; add it to one or mark it :orphan:", target: doc.name)]
+  }
+  Ok(out)
+}
+
 ## Audit mixed RST/MyST project namespaces declared by explicit metadata.
 ## Only the selected documents produce findings, while unselected project docs supply labels.
 export proc check(root: FsRoot, declared: metadata.Metadata, scopes: List[Str], tracked: List[Str]?) -> Result[List[links.Finding], Error] {
@@ -183,6 +325,12 @@ export proc check(root: FsRoot, declared: metadata.Metadata, scopes: List[Str], 
     }
     if [doc for doc in docs if doc.name == project.root_doc].is_empty() { continue }
     let known = labels(project, docs)
+    let toc = prefix + "_toc.yml"
+    let external = if let names = tracked { toc in names } else {
+      if let Ok(info) = root.stat(Path(toc).require(RelPath)?, follow_symlinks: false) { info.kind == "file" } else { false }
+    }
+    let opaque = external or ![extension for extension in project.extensions if extension in OPAQUE].is_empty()
+    result = result + navigation(project, docs, prefix, opaque, scopes)?
     for doc in docs {
       if [scope for scope in scopes if included(doc.file_path, scope)].is_empty() { continue }
       result = result + findings(doc, known, INTERSPHINX in project.extensions)
