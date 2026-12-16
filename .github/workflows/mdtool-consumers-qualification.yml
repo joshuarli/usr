@@ -57,7 +57,7 @@ jobs:
               "docs/usage.rst": "Usage", "README.md": "# readme", "LICENSE.md": "legal", "llms.txt": "inventory", ".md": "# not a doc",
           }
           paths = [os.fsdecode(n) for n in subprocess.check_output(["git","ls-files","-z"]).split(b"\0") if n]
-          corpus = mdtool.read_set(Path.cwd(), paths)
+          corpus, unreadable = mdtool.read_set(Path.cwd(), paths)
           cases = [
               (fixture, list(fixture)),
               (fixture, ["docs/guide.md", "docs/usage.rst", "README.md"]),

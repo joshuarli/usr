@@ -72,12 +72,8 @@ pure find_in_file(file: Str, source: Str, inventory: Index) -> List[links.Findin
       let literal = hit.text
       let beside = relative_target(parent, literal)
       let from_root = if literal.starts_with("./") { literal.byte_slice(2) } else { literal }
-      let resolved =
-        if beside in inventory.docs { beside }
-        else if ("/" in literal or parent.is_empty() or config_file) and from_root in inventory.docs { from_root }
-        else { "" }
-      let target =
-        if resolved != "" {
+      let resolved = if beside in inventory.docs { beside } else if ("/" in literal or parent.is_empty() or config_file) and from_root in inventory.docs { from_root } else { "" }
+      let target = if resolved != "" {
           if resolved not in inventory.targets { continue }
           resolved
         } else {
@@ -88,10 +84,7 @@ pure find_in_file(file: Str, source: Str, inventory: Index) -> List[links.Findin
         }
       if code == "C003" and target in seen { continue }
       seen = seen.set(target, true)
-      let message =
-        if code == "C001" { "embedded documentation can affect built output" }
-        else if code == "C002" { "read documentation can affect a check" }
-        else { "literal consumer may affect generated data" }
+      let message = if code == "C001" { "embedded documentation can affect built output" } else if code == "C002" { "read documentation can affect a check" } else { "literal consumer may affect generated data" }
       findings += [links.Finding(file:, line: item.index + 1, col: column + 1, code:,
         severity: if code == "C003" { "note" } else { "warn" }, message:, target:)]
     }
