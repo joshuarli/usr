@@ -19,3 +19,4 @@ jobs:
           sh tools/mdtool/tests/links-test.sh
           sh tools/mdtool/tests/metadata-test.sh
           sh tools/mdtool/tests/sphinx-labels-test.sh
+          sh tools/mdtool/tests/pointer-docs-test.sh
