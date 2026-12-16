@@ -216,11 +216,11 @@ proc trees(doc: Document) -> List[Tree] {
 }
 
 pure relative_doc(doc: Str, target: Str) -> Str? {
-  var chunks = if target.starts_with("/") { [] } else { doc.split("/")[..-1] }
+  var chunks: List[Str] = if target.starts_with("/") { [] } else { doc.split("/")[..-1] }
   for part in target.split("/") {
     if part in ["", "."] { continue }
     if part == ".." {
-      if chunks.is_empty() { return null }
+      if chunks.len() == 0 { return null }
       chunks = chunks[..-1]
     } else {
       chunks = chunks + [part]
@@ -280,9 +280,9 @@ proc navigation(project: metadata.SphinxProject, docs: List[Document], prefix: S
     }
     children = children.set(doc.name, next)
   }
-  var pending = [project.root_doc]
+  var pending: List[Str] = [project.root_doc]
   var reached: Map[Bool] = {}
-  while !pending.is_empty() {
+  while pending.len() > 0 {
     let name = pending[-1]
     pending = pending[..-1]
     if name in reached { continue }
