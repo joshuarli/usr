@@ -1,5 +1,6 @@
 ##! Remove the objects sync's ownership records prove it installed, refusing to touch anything else, as Python sync's `uninstall` does.
 
+use sync_locked
 use sync_ownership
 
 ## A refusal or failed removal, carrying Python sync's message.
@@ -17,7 +18,7 @@ pure record_key(item: Entry) -> Str {
 
 ## The record lines in `ownership`, deduplicated and ordered by kind then path, as Python's `records` reads them.
 export proc records(ownership: Path) -> Result[List[Entry], Error] {
-  return Ok([]) when !(ownership.is_file() ?? false)
+  return Ok([]) when !sync_locked.followed_file(ownership)
   var seen: Set[Str] = set.empty()
   var found: List[Entry] = []
   for line in ownership.read_text()?.lines() {
@@ -159,7 +160,7 @@ export proc clear_stale_intents(ownership: Path) -> Result[List[Entry], Error] {
   var stale: List[Entry] = []
   for pair in manifest {
     let location = Path(pair.key)
-    if sync_ownership.intended(pair.value) and !(location.exists() ?? false) {
+    if sync_ownership.intended(pair.value) and !(sync_locked.followed_file(location) or sync_locked.followed_dir(location)) {
       stale = stale.push(Entry(kind: pair.value.kind, path: location))
     }
   }
