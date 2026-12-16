@@ -45,6 +45,7 @@ Next: 218
 - **Recommendation:** Capture a crashing link (RUSTC_LOG or -Clink-arg=-v plus a core dump) to tell a mold crash from a clang driver crash, then report upstream or pin a mold release; meanwhile document deleting the target directory after a crashed link.
 - **Fix with:** A reproduced crash with a core or backtrace and the mold/clang versions
 - **Effort:** M
+- **Blocked by:** hardware: Linux host with clang 23.1.3 and mold 3.0.0 under load to reproduce the link segfault and capture a core/backtrace; not reproducible on this Mac
 
 ### USR-87 · P3 · FX ACP worker has no live-inference proof on the intended Go DeepSeek route
 
@@ -54,6 +55,7 @@ Next: 218
 - **Recommendation:** After the Go reset run npm run spike:fx -- --live opencode-go (ACP transport, bounded six jobs plus one correction), independently check results, record usage including compaction, then the Contributor Spark scout/mechanic cells.
 - **Fix with:** none
 - **Effort:** M
+- **Blocked by:** external: bounded live FX run on the OpenCode Go DeepSeek route needs the Go monthly allowance reset and spend approval; roadmap Phase 2 is parked
 
 ### USR-88 · P3 · FX 0.0.17 built-in web_fetch cannot be prevented, giving read-only FX tiers public-URL egress
 
@@ -63,6 +65,7 @@ Next: 218
 - **Recommendation:** Before routing any read-only tier to FX, requalify a newer FX release that honors a deny rule for web_fetch, or contain FX network egress at the OS level to the provider endpoint; keep the detection stop either way.
 - **Fix with:** security
 - **Effort:** M
+- **Blocked by:** external: a newer FX release that honors a deny rule for web_fetch or an owner-approved OS-level egress containment design for FX
 
 ### USR-89 · P3 · FX pin carries workarounds for three 0.0.17 upstream defects that need requalification on upgrade
 
@@ -72,6 +75,7 @@ Next: 218
 - **Recommendation:** When adopting a newer FX release, update pin.json per target, rerun npm run spike:fx -- --local plus experiment/fx/linux.sh arm64 and amd64, and drop each workaround only with a reproduction showing it is fixed.
 - **Fix with:** none
 - **Effort:** M
+- **Blocked by:** external: a newer FX release exists to requalify the pin against (spike:fx local plus linux arm64/amd64); none adopted yet
 
 ### USR-141 · P3 · Verify su-exec privilege transition behavior
 
@@ -81,6 +85,7 @@ Next: 218
 - **Recommendation:** Exercise named and numeric identities, explicit groups, exec and failure paths in an isolated privileged environment.
 - **Fix with:** none
 - **Effort:** M
+- **Blocked by:** hardware: an isolated privileged (root) environment to exercise su-exec uid/gid/group/HOME transitions and failure paths
 
 ### USR-142 · P3 · Verify tailnet policy operations in an isolated environment
 
@@ -90,6 +95,7 @@ Next: 218
 - **Recommendation:** Qualify fetch, conditional apply and error handling against a disposable tailnet with authorized credentials.
 - **Fix with:** none
 - **Effort:** M
+- **Blocked by:** external: a disposable tailnet with authorized credentials for fetch/conditional-apply/error-path qualification
 
 ### USR-143 · P3 · Qualify external GitHub and download integrations
 
@@ -99,6 +105,7 @@ Next: 218
 - **Recommendation:** Run bounded checks against disposable GitHub resources and authorized download endpoints, preserving destructive-operation safeguards.
 - **Fix with:** none
 - **Effort:** M
+- **Blocked by:** external: disposable GitHub resources and authorized download endpoints for bounded live installer/branch-operation checks
 
 ### USR-144 · P3 · Qualify live provider and usage integrations
 
@@ -108,6 +115,7 @@ Next: 218
 - **Recommendation:** Exercise each supported integration with authorized accounts and bounded requests, distinguishing provider failures from fixture regressions.
 - **Fix with:** none
 - **Effort:** L
+- **Blocked by:** external: authorized provider accounts for bounded live requests across decide and usage and bridge providers
 
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
 
@@ -117,6 +125,7 @@ Next: 218
 - **Recommendation:** On separate requests, apply the skill to stats (with refactor-dashboard-ui owning metrics and trends), stuff (keep canvas rendering and its performance invariants), and discover (evidence and provenance hierarchy, mobile reading). Follow the roadmap's Later entry, and after the second product delete or move rules that turned out to be agentctl-specific.
 - **Fix with:** none
 - **Effort:** L
+- **Blocked by:** owner: apply refactor-web-ui to stats and stuff and discover each on a separate owner request for those products
 
 ### USR-74 · P4 · Designed UIs lack the required make preview and shared golden dataset
 
@@ -126,6 +135,7 @@ Next: 218
 - **Recommendation:** Per repo, on its own request: extract the fixture its browser tests seed into one dataset module, serve it with `make preview`, and add a semantic golden over the same dataset. For stats, check that preview and tests share one dataset before changing anything.
 - **Fix with:** none
 - **Effort:** M
+- **Blocked by:** owner: per-repo make preview and shared golden dataset work in discover and niceforge and laputa-ui-dashboard and stats on their own requests
 
 ### USR-90 · P4 · Muse and Devin Pi routes have no FX-side replacement design
 
@@ -135,6 +145,7 @@ Next: 218
 - **Recommendation:** Decide in an RFC whether to add a native Devin (or Muse) ACP executor reusing the FX ACP supervisor, or keep Pi for these routes permanently; Pi stays until then.
 - **Fix with:** architect
 - **Effort:** L
+- **Blocked by:** owner: RFC decision whether Muse/Devin routes get a native ACP executor reusing the FX supervisor or Pi stays permanently
 
 ### USR-91 · P4 · FX worker budgets remain at experiment caps of 15 minutes and 20 steps
 
@@ -144,6 +155,7 @@ Next: 218
 - **Recommendation:** If FX is promoted, choose production wall and step budgets, make the cap an admitted policy value rather than a constant, and qualify a long real task under it.
 - **Fix with:** none
 - **Effort:** S
+- **Blocked by:** owner: approved production FX wall and step budgets if FX is promoted after live proof in USR-87 and USR-88
 
 ### USR-92 · P4 · Retiring pi-build would still leave the pinned Pi runtime without a producer
 
@@ -153,6 +165,7 @@ Next: 218
 - **Recommendation:** Before any pi-build retirement, move runtime packaging, provenance and pinning to another pinned release source, and verify sh sync tools pi installs and the bridge links to that closure unchanged.
 - **Fix with:** none
 - **Effort:** M
+- **Blocked by:** owner: decision and a pinned replacement producer for the Pi runtime closure before any pi-build retirement
 
 ### USR-93 · P4 · Pi-lane and FX workers lack the planned pinned research tools (pi-web-access MCP)
 
@@ -162,6 +175,7 @@ Next: 218
 - **Recommendation:** If wanted, package pi-web-access through a pinned release, re-verify its source revision, grant it per-tool to approved roles through the typed tool allowlist and Pi child extensions on Pi lanes and through a scoped ACP mcp_servers entry on FX lanes, and prove search, fetch, citation and restart offline before any live check.
 - **Fix with:** none
 - **Effort:** L
+- **Blocked by:** owner: decide whether pi-web-access is wanted and provide search credentials; packaging plus per-lane grants is an L effort
 
 ### USR-147 · P4 · Verify macOS setup mutations on a disposable host
 
@@ -171,6 +185,7 @@ Next: 218
 - **Recommendation:** Exercise the supported setup and preference changes on a disposable macOS host and verify their resulting state and recovery.
 - **Fix with:** none
 - **Effort:** M
+- **Blocked by:** hardware: a disposable macOS host to exercise setup/preference mutations and verify resulting state and recovery
 
 ### USR-194 · P4 · Codex node_repl MCP entry sits in the shared base layer with macOS paths
 
@@ -180,6 +195,7 @@ Next: 218
 - **Recommendation:** Decide how platform-specific Codex config is produced (a generated per-platform block or a layer-merge feature), then move node_repl to darwin and derive its paths from HOME. Acceptance: a Linux scratch-home links a Codex config with no node_repl entry.
 - **Fix with:** single-source-of-truth
 - **Effort:** S
+- **Blocked by:** owner: decide generated per-platform Codex config block versus a sync layer-merge feature for single-file configs
 
 ### USR-201 · P4 · mail.py has a type defect that needs a usr-hook release to fix
 
