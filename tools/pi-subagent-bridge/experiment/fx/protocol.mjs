@@ -3,6 +3,7 @@ import { createServer } from 'node:http'
 import { spawn, execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, existsSync, watch, rmSync } from 'node:fs'
 import { resolve, join } from 'node:path'
+import { FX_DEFAULT_MAX_STEPS } from '../../src/fx.ts'
 
 export async function protocolPilot(binary, scratch) {
   const root = mkdtempSync(join(scratch, 'fx-protocol-'))
@@ -34,7 +35,7 @@ export async function protocolPilot(binary, scratch) {
   })
   await new Promise(r => server.listen(0, '127.0.0.1', r))
   const settings = {
-    auto_upgrade: false, cache_warming: false, session_titles: false, max_agent_steps: 20,
+    auto_upgrade: false, cache_warming: false, session_titles: false, max_agent_steps: FX_DEFAULT_MAX_STEPS,
     provider: 'fixture', models: { fixture: 'fixture-model' },
     providers: { fixture: { protocol: 'openai-chat-completions', base_url: `http://127.0.0.1:${server.address().port}/v1`, auth: { type: 'none' }, model_metadata: { 'fixture-model': { context_window: 32768, max_output_tokens: 2048, supports_tool_use: true, reasoning_efforts: { high: { reasoning_effort: 'high' } } } } } },
     permission: { '*': 'deny', read: 'allow', edit: 'allow', bash: { 'python3 check.py fixed': 'allow', 'python3 check.py corrected': 'allow', 'python3 slow.py': 'allow' }, shell: { 'python3 check.py fixed': 'allow', 'python3 check.py corrected': 'allow', 'python3 slow.py': 'allow' }, subagent: 'deny' },
@@ -48,7 +49,7 @@ export async function protocolPilot(binary, scratch) {
     let ready
     const requestReady = new Promise(r => { ready = r })
     scenario = { calls: [...calls], hold: cancelWhen === 'request', ready }
-    const args = ['ask', '--json', '--provider', 'fixture', '--model', 'fixture-model', '--effort', 'high', '--config', 'max_agent_steps=20', ...(mode ? ['--permission-mode', mode] : []), ...(resume ? ['--resume', resume] : []), '--', name]
+    const args = ['ask', '--json', '--provider', 'fixture', '--model', 'fixture-model', '--effort', 'high', '--config', 'max_agent_steps=' + FX_DEFAULT_MAX_STEPS, ...(mode ? ['--permission-mode', mode] : []), ...(resume ? ['--resume', resume] : []), '--', name]
     const child = spawn(binary, args, { cwd, env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] })
     let stdout = '', stderr = '', limit = false, toolPid, toolIdentity, idleRssKiB, sampledPeakRssKiB = null
     const stop = signal => { try { process.kill(-child.pid, signal) } catch (e) { if (e.code !== 'ESRCH') throw e } }
