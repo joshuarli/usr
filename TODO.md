@@ -18,6 +18,7 @@ Next: 218
 - **Recommendation:** Once buildlib has a verify and repair mode for an installed cache entry (BLIB-12), have sync doctor report entries that fail it and repair them on request. Acceptance: the journey's phase 5a corruption is reported and repaired, and phase 5a passes.
 - **Fix with:** durable-state
 - **Effort:** M
+- **Blocked by:** owner: publish a laputa-buildlib release containing BLIB-12 verify and repair and update bootstrap/xsh-library.lock to it
 
 ### USR-176 · P2 · SIGKILL during `sync tools` leaks staging that no later run reclaims
 
