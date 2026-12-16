@@ -23,7 +23,7 @@ pure ignored_key(row: links.Finding) -> Str? {
   } else if row.code in ["L001", "T004"] and !URL.matches(row.target) {
     let path = row.target.split("#")[0].percent_decode() ?? { |_error| return null }
     if path == "" { return null }
-    links.normalized(row.file, path) ?? { return null }
+    links.normalized(row.file, path) ?? ""
   } else { return null }
   let path = TRAIL.replace(key, with: "")
   if path == "" or path.starts_with("..") or path.starts_with("/") or "\0" in path { null } else { path }
