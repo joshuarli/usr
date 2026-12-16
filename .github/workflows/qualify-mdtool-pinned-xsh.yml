@@ -1,0 +1,34 @@
+name: Verify mdtool on the pinned XSH release (disposable)
+on:
+  push:
+    branches: [qualification/mdtool-pinned-xsh-20261216]
+permissions:
+  contents: read
+jobs:
+  pinned:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: 5078be021c9baadb3e4a6f8d25b9d74d02d566e6
+      - name: Check the exact released runtime and its mdtool capabilities
+        shell: bash -euo pipefail {0}
+        run: |
+          test "$(git rev-parse HEAD)" = 5078be021c9baadb3e4a6f8d25b9d74d02d566e6
+          test "$(uname -s):$(uname -m)" = Linux:x86_64
+          export XSH_BOOTSTRAP_CACHE="$RUNNER_TEMP/mdtool-xsh"
+          cat > "$RUNNER_TEMP/mdtool-capabilities.xsh" <<'XSH'
+          assert "Crème Brûlée".nfkd().remove_combining() == "Creme Brulee"
+          assert "appel".close_matches(["ape", "apple", "peach", "puppy"]) == ["apple", "ape"]
+          assert rx"(?u)(?<!\w)(\w+) \1(?=!)".captures("été été!") == ["été été", "été"]
+          print "verified pinned normalization, close matches and Unicode backtracking regex"
+          XSH
+          sh bootstrap/xsh-run x86_64-unknown-linux-musl bootstrap/xsh-runtime.lock "$RUNNER_TEMP/mdtool-capabilities.xsh"
+      - name: Run existing draft fixtures under the same runtime pin
+        shell: bash -euo pipefail {0}
+        run: |
+          export XSH_BOOTSTRAP_CACHE="$RUNNER_TEMP/mdtool-xsh"
+          sh tools/mdtool/tests/metadata-test.sh
+          sh tools/mdtool/tests/links-test.sh
