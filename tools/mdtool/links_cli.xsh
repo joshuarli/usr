@@ -7,6 +7,7 @@ use metadata
 use git_history
 use repository_scope
 use sphinx_labels
+use site_routes
 
 error UsageError = Invalid(message: Str)
 
@@ -63,13 +64,15 @@ proc main() -> Result[Int, Error] {
   if since != null and !context.git { return Err(UsageError.Invalid("--since requires a Git repository")) }
   let declared = metadata.load(root)?
   var sphinx_scopes: List[Str] = []
+  let names = [name for name in context.names if name not in context.sparse]
+  let inventory = links.context(declared.sites, names, selected)
   var findings: List[links.Finding] = []
   for raw in selected {
     let relative = Path(raw).require(RelPath)?
     let file = relative.display()
     let name = file.lower()
     let sphinx = sphinx_labels.covers(declared, file)
-    let ordinary = name.ends_with(".md") or name.ends_with(".markdown")
+    let ordinary = name.ends_with(".md") or name.ends_with(".markdown") or name.ends_with(".mdx")
     if !ordinary and !sphinx {
       if name.ends_with(".rst") or name.ends_with(".mdx") {
         return Err(UsageError.Invalid(f"not a supported Markdown or declared Sphinx file: {file}"))
@@ -79,7 +82,7 @@ proc main() -> Result[Int, Error] {
     if sphinx { sphinx_scopes = sphinx_scopes + [file] }
     if ordinary {
       let content = source.read(root, base, relative)?
-      if let bytes = content { findings = findings + links.check(root, base, file, bytes.utf8()?, null)? }
+      if let bytes = content { findings = findings + links.check(root, base, file, bytes.utf8()?, null, inventory)? }
     }
   }
   if !sphinx_scopes.is_empty() {
@@ -89,20 +92,21 @@ proc main() -> Result[Int, Error] {
     let snapshot = git_history.open(base, revision)?
     let prior = repository_scope.Scope(base:, root:, git: true, names: snapshot.names, sparse: [])
     let old_files = repository_scope.select(prior, paths, false, false)?
+    let old_metadata = git_history.blob_text(snapshot, p"mdtool.json")?
+    let prior_declaration = if let text = old_metadata { metadata.decode(text)? } else { metadata.empty() }
+    let old_inventory = links.context(prior_declaration.sites, snapshot.names, old_files)
     var baseline: Map[Bool] = {}
     for file in old_files {
       let name = file.lower()
-      if !name.ends_with(".md") and !name.ends_with(".markdown") { continue }
+      if !name.ends_with(".md") and !name.ends_with(".markdown") and !name.ends_with(".mdx") { continue }
       let entry = Path(file).require(RelPath)?
       if let text = git_history.blob_text(snapshot, entry)? {
-        for finding in links.check(root, base, file, text, snapshot)? {
+        for finding in links.check(root, base, file, text, snapshot, old_inventory)? {
           baseline = baseline.set(identity(finding), true)
         }
       }
     }
-    let old_metadata = git_history.blob_text(snapshot, p"mdtool.json")?
-    if let text = old_metadata {
-      let prior_declaration = metadata.decode(text)?
+    if old_metadata != null {
       for finding in sphinx_labels.check(root, prior_declaration, old_files, snapshot.names, snapshot)? {
         baseline = baseline.set(identity(finding), true)
       }
@@ -113,6 +117,14 @@ proc main() -> Result[Int, Error] {
         let conf = if project.source == "." { "conf.py" } else { project.source + "/conf.py" }
         if conf in snapshot.names {
           return Err(UsageError.Invalid(f"historical Sphinx project needs explicit mdtool.json; not reading {conf}"))
+        }
+      }
+    }
+    if old_metadata == null {
+      for site in declared.sites {
+        if [file for file in selected if site_routes.contains(site, file)].is_empty() { continue }
+        if ![file for file in snapshot.names if site_routes.legacy_marker(site, file)].is_empty() {
+          return Err(UsageError.Invalid(f"historical site needs explicit mdtool.json: {site.root}"))
         }
       }
     }

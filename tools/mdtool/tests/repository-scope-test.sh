@@ -130,3 +130,43 @@ test "$status" -eq 2
 test ! -s "$tmp/legacy-out"
 grep -F 'historical Sphinx project needs explicit mdtool.json; not reading docs/conf.py' "$tmp/legacy-error" >/dev/null
 printf 'mdtool historical Sphinx findings parity passed\n'
+
+site_checkout="$tmp/site-routes"
+mkdir -p "$site_checkout/web/docs" "$site_checkout/web/static"
+printf 'export default {}\n' > "$site_checkout/web/docusaurus.config.js"
+printf '%s\n' '{"version":1,"sites":[{"root":"web","kind":"docusaurus"}]}' > "$site_checkout/mdtool.json"
+printf '# Known\n\n## Other\n' > "$site_checkout/web/docs/guide.md"
+printf '<svg/>\n' > "$site_checkout/web/static/asset.svg"
+printf '# Outside\n' > "$site_checkout/sibling.md"
+cat > "$site_checkout/web/docs/index.md" <<'MARKDOWN'
+# Start
+
+[Absolute](/guide#known)
+[Relative](guide.html#known)
+[Asset](/asset.svg)
+[Case mismatch](Guide.md)
+[Case fragment](/guide#Known)
+[Missing anchor](/guide#formerly-missing)
+[No GitHub top shortcut](/guide#top)
+[No inferred untracked route](/unstaged#thing)
+MARKDOWN
+git -C "$site_checkout" init -q
+git -C "$site_checkout" add .
+git -C "$site_checkout" -c user.name=Test -c user.email=test@example.invalid commit -qm 'declared site'
+printf '# Thing\n' > "$site_checkout/web/docs/unstaged.md"
+compare "$site_checkout" links --json --quiet web/docs
+test "$(wc -l < "$tmp/new")" -eq 5
+grep -F '"code": "L003"' "$tmp/new" >/dev/null
+compare "$site_checkout" links --json --quiet --untracked web/docs
+test "$(wc -l < "$tmp/new")" -eq 4
+printf '# Changed\n\n## Other\n' > "$site_checkout/web/docs/guide.md"
+compare "$site_checkout" links --since HEAD --json --quiet web/docs
+test "$(wc -l < "$tmp/new")" -eq 2
+grep -F '"target": "/guide#known"' "$tmp/new" >/dev/null
+printf '\n[Other site](/sibling#outside)\n' >> "$site_checkout/web/docs/index.md"
+status=0
+sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$root/tools/mdtool/links_cli.xsh" -- \
+    --root "$site_checkout" --json --quiet web/docs > "$tmp/site" || status=$?
+test "$status" -eq 1
+grep -F '"code": "L001"' "$tmp/site" | grep -F '"target": "/sibling#outside"' >/dev/null
+printf 'mdtool declared site route and historical findings parity passed\n'

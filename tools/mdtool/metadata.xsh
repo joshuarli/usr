@@ -13,8 +13,10 @@ export type SphinxProject = {
 }
 ## A sourced pointer explicitly supplied for a Python docstring.
 export type Docstring = {path: Str, line: Int, text: Str}
+## A static site’s framework and repository-relative root (or '.' for the checkout).
+export type Site = {root: Str, kind: Str}
 ## Root-scoped metadata for the audit.
-export type Metadata = {sphinx: List[SphinxProject], docstrings: List[Docstring]}
+export type Metadata = {sphinx: List[SphinxProject], docstrings: List[Docstring], sites: List[Site]}
 
 ## Optional filename relative to the audited root.
 export const FILE = "mdtool.json"
@@ -94,13 +96,13 @@ pure docstring(input: Any) -> Result[Docstring, Error] {
 
 ## Default when the audited root has no metadata file.
 export pure empty() -> Metadata {
-  Metadata(sphinx: [], docstrings: [])
+  Metadata(sphinx: [], docstrings: [], sites: [])
 }
 
 ## Decode the optional repository metadata; this never opens or executes a source file.
 export proc decode(text: Str) -> Result[Metadata, Error] {
   let raw = json.decode(text) ?? { |error| return Err(invalid(error.message)) }
-  let m = object(raw, ["version", "sphinx", "docstrings"], "metadata")?
+  let m = object(raw, ["version", "sphinx", "docstrings", "sites"], "metadata")?
   let version = (m.get("version") ?? null).require(Int) ?? { |_error| return Err(invalid("version must be 1")) }
   if version != 1 { return Err(invalid("version must be 1")) }
   var sphinx: List[SphinxProject] = []
@@ -120,7 +122,21 @@ export proc decode(text: Str) -> Result[Metadata, Error] {
     locations = locations + [location]
     docstrings = docstrings + [found]
   }
-  Ok(Metadata(sphinx: sphinx, docstrings: docstrings))
+  var sites: List[Site] = []
+  var roots: List[Str] = []
+  for item in array(m.get("sites") ?? [], "sites")? {
+    let fields = object(item, ["root", "kind"], "site")?
+    let root = string(fields.get("root") ?? null, "site root")?
+    if root != "." and !relative(root) { return Err(invalid("site root must be repository-relative or '.'")) }
+    let kind = string(fields.get("kind") ?? null, "site kind")?
+    if kind not in ["vitepress", "vuepress", "docusaurus", "astro", "mkdocs", "mdbook"] {
+      return Err(invalid(f"unknown site kind: {kind}"))
+    }
+    if root in roots { return Err(invalid(f"duplicate site root: {root}")) }
+    roots = roots + [root]
+    sites = sites + [Site(root:, kind:)]
+  }
+  Ok(Metadata(sphinx: sphinx, docstrings: docstrings, sites: sites))
 }
 
 ## Read optional explicit metadata from a held checkout root. Missing metadata

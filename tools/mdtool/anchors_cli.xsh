@@ -3,6 +3,8 @@
 use markdown_anchors as markdown
 use rst_anchors as rst
 use source
+use metadata
+use site_routes
 use repository_scope
 
 error UsageError = Invalid(message: Str)
@@ -80,6 +82,7 @@ proc execute(opts: Options) -> Result[Unit, Error] {
   let root = context.root
   let selected = repository_scope.select(context, opts.paths, true, false)?
   let styles = sites(context.names)
+  let declared_sites = metadata.load(root)?.sites
   for name in selected {
     let rel = Path(name).require(RelPath)?
     let read = source.read(root, base, rel) ?? {
@@ -96,7 +99,11 @@ proc execute(opts: Options) -> Result[Unit, Error] {
       let suffix = name.lower()
       let found = if suffix.ends_with(".rst") {
         rst.headings(text)
-      } else { markdown.scan(text, suffix.ends_with(".mdx"), site_style(name, styles)) }
+      } else {
+        let explicit_site = site_routes.containing(declared_sites, name)
+        let style = if let own = explicit_site { own.kind } else { site_style(name, styles) }
+        markdown.scan(text, suffix.ends_with(".mdx"), style)
+      }
       for row in found.headings {
         print f"{name}:{row.line}\t{row.level}\t{row.slug}\t{row.title}"
       }

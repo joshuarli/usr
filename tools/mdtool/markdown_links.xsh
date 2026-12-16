@@ -3,6 +3,8 @@
 use markdown_anchors as anchors
 use source
 use git_history
+use metadata
+use site_routes
 
 ## One local Markdown finding, in source order.
 export type Finding = {file: Str, line: Int, col: Int, code: Str, severity: Str, message: Str, target: Str}
@@ -42,7 +44,7 @@ pure spans(text: Str) -> List[Link] {
 }
 
 pure normalized(file: Str, path: Str) -> Str? {
-  var parts = file.split("/")[..-1]
+  var parts: List[Str] = if path.starts_with("/") { [] } else { file.split("/")[..-1] }
   for part in path.split("/") {
     if part in ["", "."] { continue }
     if part == ".." {
@@ -59,33 +61,67 @@ pure finding(file: Str, link: Link, code: Str, severity: Str, message: Str) -> F
   Finding(file:, line: link.line, col: link.col, code:, severity:, message:, target: link.target)
 }
 
-## Check inline relative links and fragments in ordinary Markdown.
-## Site routes, references, RST/MDX, and non-local destinations are not audited here.
-export proc check(root: FsRoot, base: Path, file: Str, text: Str, snapshot: git_history.Tree?) -> Result[List[Finding], Error] {
+## Project paths used for inferred routes and case diagnostics.
+export type Context = {sites: List[metadata.Site], known: Map[Bool], folded: Map[Bool]}
+
+## Build a context once for the current or exact historical inventory.
+export pure context(sites: List[metadata.Site], names: List[Str], selected: List[Str]) -> Context {
+  var known: Map[Bool] = {}
+  var folded: Map[Bool] = {}
+  for label in names { known = known.set(label, true) }
+  for label in selected { folded = folded.set(label.lower(), true) }
+  Context(sites:, known:, folded:)
+}
+
+proc kind(root: FsRoot, base: Path, name: Str, snapshot: git_history.Tree?) -> Result[Str, Error] {
+  let relative = Path(name).require(RelPath)?
+  if let tree = snapshot { return git_history.kind(tree, root, base, relative) }
+  source.kind(root, base, relative)
+}
+
+## Check inline Markdown links and fragments, including declared site routes.
+export proc check(root: FsRoot, base: Path, file: Str, text: Str, snapshot: git_history.Tree?, inventory: Context) -> Result[List[Finding], Error] {
   var findings: List[Finding] = []
   var cache: Map[List[Str]] = {}
+  let site = site_routes.containing(inventory.sites, file)
+  let mdx = file.lower().ends_with(".mdx")
   for link in spans(text) {
-    if link.target.starts_with("/") or SCHEME.matches(link.target) or PLACEHOLDER.matches(link.target) { continue }
+    if link.target.starts_with("//") or (mdx and link.target.starts_with("/")) or SCHEME.matches(link.target) or PLACEHOLDER.matches(link.target) { continue }
     let parts = link.target.split("#")
     let path = parts[0].percent_decode() ?? { |_error| continue }
     let fragment = parts[1..].join("#").percent_decode() ?? { |_error| continue }
-    if path.starts_with("/") { continue }
     let target = if path == "" { file } else { normalized(file, path) }
-    if let name = target {
-      let relative = Path(name).require(RelPath)?
-      let classified = if let tree = snapshot { git_history.kind(tree, root, base, relative) } else { source.kind(root, base, relative) }
-      let kind = classified ?? {
-        |_error|
+    if let spelling = target {
+      let absolute = path.starts_with("/")
+      let permitted = if let own = site { !absolute or site_routes.contains(own, spelling) } else { true }
+      if permitted and spelling not in inventory.known and spelling.lower() in inventory.folded {
+        findings = findings + [finding(file, link, "L003", "error", "path differs only by letter case")]
+        continue
+      }
+      var name = spelling
+      var classification = if permitted { kind(root, base, name, snapshot) ?? "" } else { "" }
+      if classification == "" {
+        if let own = site {
+          if let routed = site_routes.target(own, spelling, absolute, inventory.known) {
+            name = routed
+            classification = kind(root, base, name, snapshot) ?? ""
+          }
+        }
+      }
+      if classification == "" {
         findings = findings + [finding(file, link, "L001", "error", "destination does not exist or escapes root")]
         continue
       }
+      let relative = Path(name).require(RelPath)?
       if fragment == "" { continue }
-      if kind == "dir" {
+      if classification == "dir" {
         findings = findings + [finding(file, link, "L002", "error", "directory has no fragment")]
         continue
       }
-      if GITHUB_LINE.matches(fragment) { continue }
-      if !name.lower().ends_with(".md") and !name.lower().ends_with(".markdown") { continue }
+      let destination_site = site_routes.containing(inventory.sites, name)
+      if destination_site == null and !mdx and GITHUB_LINE.matches(fragment) { continue }
+      let lower_name = name.lower()
+      if !lower_name.ends_with(".md") and !lower_name.ends_with(".markdown") and !lower_name.ends_with(".mdx") { continue }
       let known = if let Ok(existing) = cache.get(name) {
         existing
       } else {
@@ -99,7 +135,8 @@ export proc check(root: FsRoot, base: Path, file: Str, text: Str, snapshot: git_
             if let bytes = read { bytes.utf8() ?? { |_error| continue } } else { continue }
           }
         }
-        let scanned = anchors.scan(content, false, "")
+        let style = if let owner = destination_site { owner.kind } else { "" }
+        let scanned = anchors.scan(content, lower_name.ends_with(".mdx"), style)
         var unique: Map[Bool] = {}
         for anchor in [heading.slug for heading in scanned.headings] + scanned.extra { unique = unique.set(anchor, true) }
         let found = unique.keys() |> sort()
