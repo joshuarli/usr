@@ -83,11 +83,13 @@ jobs:
                   if not (p.is_file() and not p.is_symlink() and (mdtool.markdown(n) or p.name in {"package.json","Makefile","makefile","GNUmakefile"} or n.endswith((".mk","Cargo.toml")))):continue
                   content[n]=p.read_text()
               files=[n for n in tracked if n in content and mdtool.markdown(n)]
-              docs=[]
+              docs=[]; observed_names=set()
               def trace(frame,event,arg):
                   if event=="call" and frame.f_code is not mdtool.ref_findings.__code__:return None
                   if event=="line" and frame.f_lineno==line:
                       v=frame.f_locals; name=v["file"]
+                      if name in observed_names:return trace
+                      observed_names.add(name)
                       docs.append({"name":name,"source":content[name],"foreign":v["foreign"],"reader":v["reader_page"]})
                   return trace
               sys.settrace(trace)
@@ -138,7 +140,7 @@ jobs:
           a,b,inputs=(json.loads((tmp/name).read_text()) for name in ("old","current","input"))
           assert len(a)==len(b)==len(inputs)
           for label,old,new,context in zip(("focused","tracked"),a,b,inputs):
-              assert len(old)==len(new)==len(context["docs"])
+              assert len(old)==len(new)==len(context["docs"])=={"focused":2,"tracked":246}[label]
               count=0
               for doc,earlier,later in zip(context["docs"],old,new):
                   assert earlier==later,(doc["name"],[r for r in earlier if r not in later][:3],[r for r in later if r not in earlier][:3])
