@@ -59,17 +59,24 @@ export pure sanitize_session(raw: Str) -> Str {
   f"agent-run-{capped}"
 }
 
-# How long a run-directory lock is waited for, in seconds.
-const LOCK_WAIT_SECONDS = 120
+# How long a run-directory lock is waited for, in seconds. A remote resume holds the lock
+# across its ssh calls (about 195s worst case), so the wait must exceed the longest hold.
+const LOCK_WAIT_SECONDS = 300
 
 ## Take the run directory's lock (a `.lock` directory holding the owner's pid), waiting for another launcher to release it.
-## A lock whose owner is gone is taken over. Lost updates to run.json are prevented only for callers that hold it.
+## A lock whose owner is gone is taken over by renaming it aside (only one waiter wins the
+## rename), rechecking the pid inside the renamed directory before deleting it, and putting a
+## live owner's lock back. A pid-less lock is stale only once it is older than the grace a
+## just-started holder needs to write its pid. Lost updates to run.json are prevented only for
+## callers that hold it.
 export proc lock_run(run_dir: Path) -> Result[Unit, Error] {
   let pid = process.current_pid()?
   let lock = sh_quote(f"{run_dir.display()}/.lock")
   let script = f"i=0; while ! mkdir {lock} 2>/dev/null; do " +
-    f"p=$(cat {lock}/pid 2>/dev/null); " +
-    r"""if [ -n "$p" ] && ! kill -0 "$p" 2>/dev/null; then rm -rf """ + lock + r"""; continue; fi; """ +
+    f"p=$(cat {lock}/pid 2>/dev/null); stale=; " +
+    r"""if [ -n "$p" ] && ! kill -0 "$p" 2>/dev/null; then stale=1; """ +
+    r"""elif [ -z "$p" ]; then m=$(stat -c %Y """ + lock + r""" 2>/dev/null || stat -f %m """ + lock + r""" 2>/dev/null || echo 0); if [ $(( $(date +%s) - m )) -gt 5 ]; then stale=1; fi; fi; """ +
+    r"""if [ -n "$stale" ] && mv """ + lock + r""" """ + lock + r""".stale.$$ 2>/dev/null; then p2=$(cat """ + lock + r""".stale.$$/pid 2>/dev/null); if [ -n "$p2" ] && kill -0 "$p2" 2>/dev/null; then mv """ + lock + r""".stale.$$ """ + lock + r""" 2>/dev/null || rm -rf """ + lock + r""".stale.$$; else rm -rf """ + lock + r""".stale.$$; fi; continue; fi; """ +
     f"i=$((i + 1)); if [ \"$i\" -ge {LOCK_WAIT_SECONDS * 5} ]; then echo 'run directory is locked by another agent-run: remove ' {lock} ' if no agent-run is using it' >&2; exit 1; fi; sleep 0.2; done; " +
     f"printf '%s\\n' {pid} > {lock}/pid"
   let held = ssh_run("localhost", script, p"/dev/null", LOCK_WAIT_SECONDS + 30)?

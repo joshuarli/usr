@@ -1114,6 +1114,48 @@ proc real_tmux_binary() -> Result[Str?, Error] {
 }
 
 # Two waiters auto-continuing the same waiting lane must not both start the next turn.
+# Two waiters over a lock whose owner crashed (dead pid, never released) must still continue once.
+proc test_claude_concurrent_waiters_reclaim_dead_lock(launcher: Path, scratch: Path) -> Result[Unit, Error] {
+  let r = rig(scratch, "claude_concurrent_dead_lock")?
+  let out = fp"{r.root}/lane"
+  let gate = fp"{r.root}/gate-2"
+  defer { let _ = gate.write("") }
+  let modes = fp"{r.root}/modes"
+  modes.write(f"waiting\nsuccess@{gate.display()}\n")?
+  let env_m: Map[Str] = {FAKE_CLAUDE_MODES: modes.display()}
+  let _ = run_claude(launcher, r, ["--tier", "worker", "--out", out.display()], env_m)?
+  let first = wait_json(launcher, r, out, env_m)?
+  assert_eq_str("turn 1 is waiting", exec_status(first)?, "ended-with-background-work")?
+  mkdir_p(fp"{out}/.lock")?
+  fp"{out}/.lock/pid".write("2147483000\n")?
+  r.claude_log.write("")?
+  r.tmux_log.write("")?
+  let w1 = fp"{r.root}/w1.json"
+  let w2 = fp"{r.root}/w2.json"
+  let c1 = fp"{r.root}/c1"
+  let c2 = fp"{r.root}/c2"
+  let one = shell_quote(launcher.display()) + " wait " + shell_quote(out.display()) + " --timeout 60 --auto-continue 2 --json"
+  let command = one + " > " + shell_quote(w1.display()) + " & p1=$!; " +
+    one + " > " + shell_quote(w2.display()) + " & p2=$!; sleep 3; : > " + shell_quote(gate.display()) +
+    "; wait $p1; echo $? > " + shell_quote(c1.display()) +
+    "; wait $p2; echo $? > " + shell_quote(c2.display())
+  let racers = invoke(p"/bin/sh", ["-c", command], rig_env(r, env_m))?
+  assert_eq_int("the waiter shell exits", racers.code, 0)?
+  assert_eq_str("first waiter exits 0", c1.read_text()?.trim(), "0")?
+  assert_eq_str("second waiter exits 0", c2.read_text()?.trim(), "0")?
+  let rec1 = read_json_map(w1)?
+  let rec2 = read_json_map(w2)?
+  assert_eq_int("one turn was continued", int_at(rec1, "turns")?, 2)?
+  assert_eq_int("the other waiter saw the same lane", int_at(rec2, "turns")?, 2)?
+  assert_eq_int("one continue is counted", int_at(map_at(rec1, "turn_guard")?, "continues")?, 1)?
+  let calls = r.claude_log.read_text()?.split("ARGS=").len() - 1
+  assert_eq_int("claude ran once for the continued turn", calls, 1)?
+  let starts = r.tmux_log.read_text()?.split("NEW_SESSION=agent-run-lane-t2").len() - 1
+  assert_eq_int("one tmux session was started for the continued turn", starts, 1)?
+  assert_true("the reclaimed lock is released", !fp"{out}/.lock".exists()?)?
+  assert_eq_int("no reclaim leftovers", [entry.name for entry in fs.children(out)? if entry.name.starts_with(".lock.stale.")].len(), 0)
+}
+
 proc test_claude_concurrent_auto_continue(launcher: Path, scratch: Path) -> Result[Unit, Error] {
   let r = rig(scratch, "claude_concurrent")?
   let out = fp"{r.root}/lane"
@@ -1232,6 +1274,8 @@ proc test_claude_real_tmux_resume(launcher: Path, scratch: Path) -> Result[Unit,
   }
   let real_tmux = found_tmux ?? ""
   let r = rig(scratch, "claude_real_resume")?
+  let real_flock = process.which("flock") is Ok(_)
+  if real_flock { fp"{r.fake_bin}/flock".unlink()? }
   let tmx = private_tmux_dir()?
   let sock = private_tmux_socket(tmx)?
   install_private_tmux(r.fake_bin, real_tmux, sock)?
@@ -1263,7 +1307,11 @@ proc test_claude_real_tmux_resume(launcher: Path, scratch: Path) -> Result[Unit,
   let rec_mid = json.decode(mid.stdout)?.require(Map[Any])?
   assert_eq_str("turn 2 is running, not the finished turn 1", str_at(map_at(map_at(rec_mid, "completion")?, "transport")?, "state")?, "running")?
   assert_eq_str("running execution", exec_status(rec_mid)?, "running")?
-  assert_eq_str("turn 2 takes the lane's slot again once turn 1 released it", opt_str_at(map_at(rec_mid, "slot")?, "id")? ?? "", "1")?
+  if real_flock {
+    assert_eq_str("turn 2 takes slot 2: turn 1's background process inherited the real flock", opt_str_at(map_at(rec_mid, "slot")?, "id")? ?? "", "2")?
+  } else {
+    assert_eq_str("turn 2 takes the lane's slot again once turn 1 released it (fake flock)", opt_str_at(map_at(rec_mid, "slot")?, "id")? ?? "", "1")?
+  }
   gate2.write("")?
   let done = wait_json(launcher, r, out, env_all)?
   assert_eq_int("two turns ran", int_at(done, "turns")?, 2)?
@@ -2326,6 +2374,8 @@ proc run_suite(argv: List[Str]) -> Result[Unit, Error] {
   print "ok: claude long run names keep distinct sessions"
   test_claude_concurrent_auto_continue(launcher, scratch)?
   print "ok: concurrent waiters continue a waiting lane once"
+  test_claude_concurrent_waiters_reclaim_dead_lock(launcher, scratch)?
+  print "ok: concurrent waiters reclaim a dead owner's lock and continue once"
   test_claude_flag_hygiene(launcher, scratch)?
   print "ok: claude and codex refuse flags they would ignore"
   test_claude_real_tmux_resume(launcher, scratch)?
