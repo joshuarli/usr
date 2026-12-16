@@ -4,7 +4,7 @@ root=$(CDPATH='' cd -- "$(dirname -- "$0")/../../.." && pwd -P)
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT HUP INT TERM
 repo="$scratch/git"
-mkdir "$repo"
+mkdir -p "$repo/vendor"
 cat > "$repo/a.py" <<'PY'
 """Refer to chapter 11 and CUSTOM."""
 value = """Not a docstring: section 50"""
@@ -25,14 +25,23 @@ let quote = '"'; // See section 4.
 fn borrow<'a>(x: &'a str) {}
 /* RFC 7523 (§2.1); it implements §2.2. */
 RUST
+cat > "$repo/c.sh" <<'SH'
+echo don't # See section 5.
+echo "# section 42" # see section 7
+SH
+cat > "$repo/d.html" <<'HTML'
+<!-- Local section 8. -->
+<section>chapter 18</section>
+HTML
+printf '%s\n' '// chapter 99 and CUSTOM' > "$repo/vendor/lib.js"
 git -C "$repo" init -q
 git -C "$repo" add .
 sh "$root/bootstrap/xsh-run" x86_64-unknown-linux-musl "$root/bootstrap/xsh-runtime.lock" --startup
 export XSH_MODULE_PATH="$root/tools/mdtool"
 old=0
-python3 "$root/tools/mdtool/src/mdtool.py" pointers --root "$repo" --json --quiet --label CUSTOM --label 'Phase\s+2' a.py b.rs >"$scratch/old" 2>"$scratch/old.err" || old=$?
+python3 "$root/tools/mdtool/src/mdtool.py" pointers --root "$repo" --json --quiet --label CUSTOM --label 'Phase\s+2' a.py b.rs c.sh d.html vendor/lib.js >"$scratch/old" 2>"$scratch/old.err" || old=$?
 new=0
-sh "$root/bootstrap/xsh-run" x86_64-unknown-linux-musl "$root/bootstrap/xsh-runtime.lock" "$root/tools/mdtool/tests/prose-pointer-driver.xsh" >"$scratch/new" 2>"$scratch/new.err" || new=$?
+sh "$root/bootstrap/xsh-run" x86_64-unknown-linux-musl "$root/bootstrap/xsh-runtime.lock" "$root/tools/mdtool/tests/prose-pointer-driver.xsh" -- "$repo" a.py b.rs c.sh d.html vendor/lib.js >"$scratch/new" 2>"$scratch/new.err" || new=$?
 if test "$old" -ne 0 || test "$new" -ne 0 || test -s "$scratch/old.err" || test -s "$scratch/new.err"; then
   printf 'status old=%s new=%s\n' "$old" "$new" >&2
   head -n 60 "$scratch/old" "$scratch/new" "$scratch/old.err" "$scratch/new.err" >&2
