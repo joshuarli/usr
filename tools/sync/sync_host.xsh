@@ -10,8 +10,8 @@ const KACHE_FEED = "https://github.com/joshuarli/kache/releases.atom"
 ## A host or kache task failure, carrying Python sync's `Class: message` detail.
 export error HostError = Failed
 
-## Where a task runs: the usr checkout, the target home, and the sync ownership record.
-export type Context = {root: Path, home: Path, ownership: Path, platform: Str}
+## Where a task runs: the usr checkout, the target home, and the sync ownership record. `progress_stderr` sends setup-script progress to stderr so `--json` stdout stays a single JSON document.
+export type Context = {root: Path, home: Path, ownership: Path, platform: Str, progress_stderr: Bool}
 
 proc on_path(name: Str) -> Result[Path?, Error] {
   for directory in env.get_or("PATH", "")?.split(":") {
@@ -32,6 +32,8 @@ proc command(context: Context, argv: List[Str], capture: Bool) -> Result[Int, Er
   let variables = {HOME: context.home.display(), TMPDIR: if scratch == "" { fp"{context.root}/.work/tmp".display() } else { scratch }}
   let plan = if capture {
     process.command_argv(program.display(), argv, cwd: context.root, env: variables, stdout: p"/dev/null", stderr: p"/dev/null")
+  } else if context.progress_stderr {
+    process.command_argv(program.display(), argv, cwd: context.root, env: variables, stdout: p"/dev/stderr")
   } else {
     process.command_argv(program.display(), argv, cwd: context.root, env: variables)
   }
@@ -211,7 +213,7 @@ export proc kache_apply(context: Context) -> Result[Unit, Error] {
       return Err(HostError.Failed(f"RuntimeError: refusing to adopt pre-existing or modified kache: {binary}"))
     }
   }
-  required(command(context, ["sh", fp"{context.root}/dotfiles/base/.local/bin/setup-kache".display()], false)?, "kache setup")
+  required(command(context, ["sh", fp"{context.root}/dotfiles/base/.local/bin/setup-kache".display(), "--nightly", "default"], false)?, "kache setup")
   if !regular(binary) or (binary.is_symlink() ?? false) or !sync_inventory.runnable(binary) {
     return Err(HostError.Failed(f"RuntimeError: kache setup did not install a regular executable: {binary}"))
   }

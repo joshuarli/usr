@@ -116,7 +116,11 @@ proc launch(site: sync_locked.Site, argv: List[Str], extra: Map[Bytes], capture:
   }
   let overrides = extra.set("PATH", bytes.from_text(search))
   if !capture {
-    let status = process.run(process.command_argv(program.display(), argv, env: overrides))?
+    let status = if site.progress_stderr {
+      process.run(process.command_argv(program.display(), argv, env: overrides, stdout: p"/dev/stderr"))?
+    } else {
+      process.run(process.command_argv(program.display(), argv, env: overrides))?
+    }
     return Err(spawn_failure(program)) when !status.exited() and !status.signaled()
     return Ok(Ran(ok: status.exited_with(0), out: ""))
   }

@@ -193,6 +193,13 @@ proc explicit_toolchain_beats_the_checkout_pin(rig: Rig) -> Result[Unit, Error] 
   xsh_test.has("stdout", run_in(rig, cwd, [], xsh_test.single("KACHE_NIGHTLY", "nightly-2026-08-02"))?.out, "verified under nightly-2026-08-02")
 }
 
+proc default_nightly_flag_ignores_the_checkout_pin(rig: Rig) -> Result[Unit, Error] {
+  let cwd = checkout(rig, "[toolchain]\nchannel = \"nightly-2026-10-20\"\n", true)?
+  let flagged = run_in(rig, cwd, ["--nightly", "default"])?
+  xsh_test.has("stdout", flagged.out, "verified under nightly-2026-11-09")?
+  same_words("runs", distinct(flagged.runs), ["doctor:nightly-2026-11-09", "probe:nightly-2026-11-09"])
+}
+
 proc default_is_the_current_pin_without_a_checkout_pin(rig: Rig) -> Result[Unit, Error] {
   let cwd = checkout(rig, "", false)?
   let outcome = run_in(rig, cwd)?
@@ -370,6 +377,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "verifies-under-the-channel-the-checkout-pins" => verifies_under_the_channel_the_checkout_pins(rig)
     "pin-in-single-quotes-is-read" => pin_in_single_quotes_is_read(rig)
     "explicit-toolchain-beats-the-checkout-pin" => explicit_toolchain_beats_the_checkout_pin(rig)
+    "default-nightly-flag-ignores-the-checkout-pin" => default_nightly_flag_ignores_the_checkout_pin(rig)
     "default-is-the-current-pin-without-a-checkout-pin" => default_is_the_current_pin_without_a_checkout_pin(rig)
     "failed-release-feed-is-not-accepted" => failed_release_feed_is_not_accepted(rig)
     "failed-installed-version-does-not-publish-record" => failed_installed_version_does_not_publish_record(rig)
@@ -389,7 +397,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
 
 let cases = if args.len() > 0 { args } else {[
   "verifies-under-the-channel-the-checkout-pins", "pin-in-single-quotes-is-read", "explicit-toolchain-beats-the-checkout-pin",
-  "default-is-the-current-pin-without-a-checkout-pin", "failed-release-feed-is-not-accepted",
+  "default-nightly-flag-ignores-the-checkout-pin", "default-is-the-current-pin-without-a-checkout-pin", "failed-release-feed-is-not-accepted",
   "failed-installed-version-does-not-publish-record", "failed-later-version-calls-stop-setup", "failed-key-insertion-stops-setup",
   "failed-version-does-not-remove-binary", "failed-checksum-does-not-publish-record",
   "failed-strip-preserves-config-and-reports-failure", "strip-preserves-unrelated-config", "help-examples",

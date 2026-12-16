@@ -71,6 +71,9 @@ proc capture(search: Str, program: Path, argv: List[Str], extra: Map[Str]) -> Re
 
 proc passthrough(search: Str, program: Path, argv: List[Str]) -> Result[Int, Error] {
   let env_map = overlay(search, {})
+  if env.get_or("SYNC_JSON_PROGRESS", "")? != "" {
+    return exit_of(process.run(process.command_argv(program.display(), argv, env: env_map, stdout: p"/dev/stderr"))?)
+  }
   exit_of(process.run(process.command_argv(program.display(), argv, env: env_map))?)
 }
 

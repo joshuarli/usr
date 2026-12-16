@@ -155,6 +155,13 @@ case $runner in
     ;;
 esac
 
+for _arg in "$@"; do
+  if [ "$_arg" = "--json" ]; then
+    SYNC_JSON_PROGRESS=1
+    export SYNC_JSON_PROGRESS
+    break
+  fi
+done
 xsh_triple
 if [ -n "${SYNC_XSH_LOCK:-}${SYNC_XSH_BUILDLIB:-}${SYNC_FD_XSH:-}${SYNC_FD_XSH_ENTRY:-}" ]; then
   if [ -n "${SYNC_XSH_LOCK:-}${SYNC_XSH_BUILDLIB:-}" ]; then

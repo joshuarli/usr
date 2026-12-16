@@ -92,15 +92,6 @@ proc parse_json(text: Str) -> Result[Any, Error] {
   }
 }
 
-proc last_json(text: Str) -> Result[Any, Error] {
-  let lines = [line for line in text.lines() if line.trim() != ""]
-  oracle.expect(!lines.is_empty(), "no output")?
-  match json.decode(lines[lines.len() - 1]) {
-    Ok(value) => Ok(value)
-    Err(failure) => Err(oracle.BenchError.Invalid(f"last output line is not JSON: {failure.message}"))
-  }
-}
-
 proc object_of(value: Any, what: Str) -> Result[Map[Any], Error] {
   match value.require(Map[Any]) {
     Ok(object) => Ok(object)
@@ -371,7 +362,7 @@ proc linked_home(f: Fixture) -> Result[Path, Error] {
   empty.mkdir()?
   let plan = execute(f, sync_call(f, empty, ["plan", "--json"])?)?
   expect_exit(plan, 0)?
-  let report = object_of(last_json(plan.stdout)?, "plan report")?
+  let report = object_of(parse_json(plan.stdout)?, "plan report")?
   let counts = object_of(member(report, "counts"), "plan counts")?
   oracle.expect(int_of(member(counts, "conflict")) == 0, "sync plan of an empty home reports conflicts")?
   var links: Map[Any] = {}
@@ -499,7 +490,7 @@ export proc prepare(f: Fixture, row: Row) -> Result[Prepared, Error] {
 proc task_states(outcome: Outcome) -> Result[Map[Str], Error] {
   expect_exit(outcome, 0)?
   var found: Map[Str] = {}
-  for task in member(object_of(last_json(outcome.stdout)?, "sync report")?, "tasks").require(List[Map[Any]]) ?? [] {
+  for task in member(object_of(parse_json(outcome.stdout)?, "sync report")?, "tasks").require(List[Map[Any]]) ?? [] {
     found = found.set(text_of(member(task, "name")) ?? "", text_of(member(task, "state")) ?? "")
   }
   Ok(found)
@@ -531,7 +522,7 @@ export proc validate(f: Fixture, row: Row, prepared: Prepared, outcome: Outcome)
     }
     SyncLinksConverged => {
       oracle.expect(task_states(outcome)? == single("links", "current"), f"sync links on a linked home: {tail(outcome.stdout, 300)}")?
-      check_links(f, prepared.home, oracle.PLAN_STATE_DIRS)?
+      check_links(f, prepared.home, [])?
       oracle.check_unchanged(prepared.before, oracle.identities(prepared.home)?)
     }
     SyncToolsWarm => {
@@ -544,7 +535,7 @@ export proc validate(f: Fixture, row: Row, prepared: Prepared, outcome: Outcome)
     }
     SyncPlan => {
       expect_exit(outcome, 0)?
-      oracle.check_plan(last_json(outcome.stdout)?, plan_wanted(f)?)
+      oracle.check_plan(parse_json(outcome.stdout)?, plan_wanted(f)?)
     }
     Mdtool => {
       expect_exit(outcome, 1)?

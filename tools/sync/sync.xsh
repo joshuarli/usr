@@ -227,7 +227,7 @@ proc tools() -> Result[Int, Error] {
 }
 
 proc host_context() -> Result[sync_host.Context, Error] {
-  Ok(sync_host.Context(root: root, home: home()?, ownership: ownership_file()?, platform: platform))
+  Ok(sync_host.Context(root: root, home: home()?, ownership: ownership_file()?, platform: platform, progress_stderr: "--json" in arguments))
 }
 
 proc opencode_env() -> Result[sync_bridges.OpencodeEnv, Error] {
@@ -278,7 +278,7 @@ proc with_claims(name: Str) -> Result[Unit, Error] {
   let lease = fs.lock(sync_tools.claims_lease(ownership_file()?, process.current_pid()?))?
   defer { fs.unlock(lease)? }
   if name == "links" {
-    match reconcile_links(false) {
+    match reconcile_links("--json" in arguments) {
       Ok(_) => Ok()
       Err(failure) => Err(DispatchError.Failed(f"{python_class(failure)}: {failure.message}"))
     }

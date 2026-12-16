@@ -313,9 +313,9 @@ proc an_empty_state_directory_is_tolerated_only_where_declared() -> Result[Unit,
   let home = links_home(fresh("state")?, links())?
   fp"{home}/.local/state/dl".mkdir(true)?
   rejects(check_links(home, links(), []), "an undeclared empty directory")?
-  check_links(home, links(), oracle.PLAN_STATE_DIRS)?
+  check_links(home, links(), [".local/state/dl"])?
   fp"{home}/.local/state/dl/leftover".write("x")?
-  rejects(check_links(home, links(), oracle.PLAN_STATE_DIRS), "a declared directory holding a file")
+  rejects(check_links(home, links(), [".local/state/dl"]), "a declared directory holding a file")
 }
 
 proc a_modified_converged_home_is_rejected() -> Result[Unit, Error] {

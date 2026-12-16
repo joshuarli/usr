@@ -17,7 +17,7 @@ export error InstallError = Skip
 
 ## Where sync installs, selects and records tools for one home.
 export type Site = {home: Path, dest: Path, state: Path, cache: Path, data: Path, lock: Path, ownership: Path, triple: Str, platform: Str,
-                    verbose: Bool, color: Bool}
+                    verbose: Bool, color: Bool, progress_stderr: Bool}
 
 ## How sync selects one locked tool.
 export type Activation = {tool: Str, lock_tool: Str, state: Str, launchers: List[Str], program: Str, home: Path?}
@@ -41,20 +41,26 @@ export proc site(home: Path, lock: Path, triple: Str, ownership: Path) -> Result
   let verbose = env.get_or("SYNC_VERBOSE", "")?.lower() in ["1", "true", "yes", "on"]
   let setting = env.get_or("DL_COLOR", "auto")?
   let color = setting in ["1", "true", "yes", "always"] or (setting == "auto" and env.get("NO_COLOR") is Err(_) and unix.isatty(1))
+  let progress_stderr = env.get_or("SYNC_JSON_PROGRESS", "")? != ""
   Ok(Site(home: home, dest: fp"{home}/.local/bin", state: fp"{state_home}/dl", cache: fp"{data}/buildlib/cache", data: data,
           lock: if custom_lock == "" { lock } else { Path(custom_lock) }, ownership: ownership, triple: triple,
-          platform: if triple.ends_with("-apple-darwin") { "darwin" } else { "linux" }, verbose: verbose, color: color))
+          platform: if triple.ends_with("-apple-darwin") { "darwin" } else { "linux" }, verbose: verbose, color: color,
+          progress_stderr: progress_stderr))
 }
 
 proc paint(site: Site, code: Str, text: Str) -> Str {
   if site.color { f"\u{1b}[{code}m{text}\u{1b}[0m" } else { text }
 }
 
+proc progress(site: Site, line: Str) {
+  if site.progress_stderr { eprint $line } else { print $line }
+}
+
 ## Print a verbose success line.
 export proc ok(site: Site, message: Str) {
   if site.verbose {
     let line = paint(site, "32", f"✓ {message}")
-    print $line
+    progress(site, line)
   }
 }
 
@@ -66,13 +72,13 @@ export proc current(site: Site, message: Str) {
 ## Print a dimmed informational line.
 export proc note(site: Site, message: Str) {
   let line = paint(site, "2", f"· {message}")
-  print $line
+  progress(site, line)
 }
 
 ## Print a download progress line.
 export proc fetching(site: Site, message: Str) {
   let line = paint(site, "34", f"↓ {message}")
-  print $line
+  progress(site, line)
 }
 
 ## Print a warning to stderr.
