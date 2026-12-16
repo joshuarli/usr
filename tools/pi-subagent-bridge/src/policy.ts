@@ -173,7 +173,20 @@ export const FX_NATIVE = {
     "-c",
     "token=$(opencode auth export opencode | jaq -er 'first(.[] | select(.active) | .value.access)') || exit 1\n" +
       "[ -n \"$token\" ] || exit 1\n" +
-      "session=$(uuidgen 2>/dev/null || cat /proc/sys/kernel/random/uuid 2>/dev/null || od -An -N16 -tx1 /dev/urandom | tr -d ' \\n') || exit 1\n" +
+      "session=\"${FX_OPENCODE_SESSION:-}\"\n" +
+      "if [ -z \"$session\" ]; then\n" +
+      "session_file=\"${FX_HOME:-$HOME/.fx}/.opencode-session\"\n" +
+      "session=$(cat \"$session_file\" 2>/dev/null) || session=\"\"\n" +
+      "if [ -z \"$session\" ]; then\n" +
+      "candidate=$(uuidgen 2>/dev/null || cat /proc/sys/kernel/random/uuid 2>/dev/null || od -An -N16 -tx1 /dev/urandom | tr -d ' \\n') || exit 1\n" +
+      "[ -n \"$candidate\" ] || exit 1\n" +
+      "tmp=\"$session_file.$$\"\n" +
+      "(umask 077; printf '%s\\n' \"$candidate\" > \"$tmp\" && ln \"$tmp\" \"$session_file\") 2>/dev/null\n" +
+      "rm -f \"$tmp\"\n" +
+      "session=$(cat \"$session_file\" 2>/dev/null) || session=\"\"\n" +
+      "[ -n \"$session\" ] || session=\"$candidate\"\n" +
+      "fi\n" +
+      "fi\n" +
       "[ -n \"$session\" ] || exit 1\n" +
       "printf '%s\\n%s\\n' \"$token\" \"$session\" | jaq -Rsc 'split(\"\\n\") | {token: .[0], headers: {\"x-opencode-session\": .[1]}}'",
   ] as readonly string[],

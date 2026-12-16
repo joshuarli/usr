@@ -321,7 +321,7 @@
     "authCommand": [
       "/bin/sh",
       "-c",
-      "token=$(opencode auth export opencode | jaq -er 'first(.[] | select(.active) | .value.access)') || exit 1\n[ -n \"$token\" ] || exit 1\nsession=$(uuidgen 2>/dev/null || cat /proc/sys/kernel/random/uuid 2>/dev/null || od -An -N16 -tx1 /dev/urandom | tr -d ' \\n') || exit 1\n[ -n \"$session\" ] || exit 1\nprintf '%s\\n%s\\n' \"$token\" \"$session\" | jaq -Rsc 'split(\"\\n\") | {token: .[0], headers: {\"x-opencode-session\": .[1]}}'"
+      "token=$(opencode auth export opencode | jaq -er 'first(.[] | select(.active) | .value.access)') || exit 1\n[ -n \"$token\" ] || exit 1\nsession=\"${FX_OPENCODE_SESSION:-}\"\nif [ -z \"$session\" ]; then\nsession_file=\"${FX_HOME:-$HOME/.fx}/.opencode-session\"\nsession=$(cat \"$session_file\" 2>/dev/null) || session=\"\"\nif [ -z \"$session\" ]; then\ncandidate=$(uuidgen 2>/dev/null || cat /proc/sys/kernel/random/uuid 2>/dev/null || od -An -N16 -tx1 /dev/urandom | tr -d ' \\n') || exit 1\n[ -n \"$candidate\" ] || exit 1\ntmp=\"$session_file.$$\"\n(umask 077; printf '%s\\n' \"$candidate\" > \"$tmp\" && ln \"$tmp\" \"$session_file\") 2>/dev/null\nrm -f \"$tmp\"\nsession=$(cat \"$session_file\" 2>/dev/null) || session=\"\"\n[ -n \"$session\" ] || session=\"$candidate\"\nfi\nfi\n[ -n \"$session\" ] || exit 1\nprintf '%s\\n%s\\n' \"$token\" \"$session\" | jaq -Rsc 'split(\"\\n\") | {token: .[0], headers: {\"x-opencode-session\": .[1]}}'"
     ],
     "reasoningEfforts": {
       "off": {
