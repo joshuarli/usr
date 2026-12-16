@@ -90,6 +90,26 @@ export proc markdown(root: FsRoot, base: Path, file: Str, text: Str, snapshot: g
   Ok(scan.missing + line_rows + destinations + scan.unused)
 }
 
+## Decline a legacy-only historical project touched by the current report scope.
+## Filenames are markers only: they never supply site or Sphinx policy.
+export proc require_historical_declarations(declared: metadata.Metadata, selected: List[Str], old_names: List[Str]) -> Result[Unit, Error] {
+  if [file for file in selected if sphinx_labels.covers(declared, file)].len() > 0 {
+    for project in declared.sphinx {
+      let conf = if project.source == "." { "conf.py" } else { project.source + "/conf.py" }
+      if conf in old_names {
+        return Err(UsageError.Invalid(f"historical Sphinx project needs explicit mdtool.json; not reading {conf}"))
+      }
+    }
+  }
+  for site in declared.sites {
+    if [file for file in selected if site_routes.contains(site, file)].is_empty() { continue }
+    if ![file for file in old_names if site_routes.legacy_marker(site, file)].is_empty() {
+      return Err(UsageError.Invalid(f"historical site needs explicit mdtool.json: {site.root}"))
+    }
+  }
+  Ok(())
+}
+
 ## Run one of the shared links or duplicate audits with validated flags.
 export proc execute(opts: cli_options.Options) -> Result[Int, Error] {
   let duplicate = opts.command == "dups"
@@ -180,21 +200,8 @@ export proc execute(opts: cli_options.Options) -> Result[Int, Error] {
       }
     } else if "mdtool.json" in snapshot.names {
       return Err(UsageError.Invalid("historical mdtool.json is not readable"))
-    } else if !sphinx_scopes.is_empty() {
-      for project in declared.sphinx {
-        let conf = if project.source == "." { "conf.py" } else { project.source + "/conf.py" }
-        if conf in snapshot.names {
-          return Err(UsageError.Invalid(f"historical Sphinx project needs explicit mdtool.json; not reading {conf}"))
-        }
-      }
-    }
-    if old_metadata == null {
-      for site in declared.sites {
-        if [file for file in selected if site_routes.contains(site, file)].is_empty() { continue }
-        if ![file for file in snapshot.names if site_routes.legacy_marker(site, file)].is_empty() {
-          return Err(UsageError.Invalid(f"historical site needs explicit mdtool.json: {site.root}"))
-        }
-      }
+    } else {
+      require_historical_declarations(declared, selected, snapshot.names)?
     }
   }
   report.emit(policy.finalize(context, findings, unreadable, baseline, ignored), selected.len(), report.Options(quiet:, verbose:, json_lines:))

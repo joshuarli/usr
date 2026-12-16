@@ -21,7 +21,7 @@ use report
 
 const DOC = rx"(?i)\.(?:md|markdown|mdx|rst)$|(?:^|/)llms(?:-full)?\.txt$"
 const GITHUB = rx"(?i)github\.com[/:]([\w.-]+/[\w.-]+?)(?:\.git)?(?:[/?#)\s]|$)"
-type Batch = {rows: List[links.Finding], unavailable: List[links.Finding], count: Int, config: Str}
+type Batch = {rows: List[links.Finding], unavailable: List[links.Finding], count: Int, config: Str, declared: metadata.Metadata, selected: List[Str]}
 
 proc origin(repo: scope.Scope) -> Str? {
   if !repo.git { return null }
@@ -58,7 +58,8 @@ proc inspect(repo: scope.Scope, opts: cli_options.Options, old: git_history.Tree
   let declared = if let Ok(raw) = content.get("mdtool.json") {
     metadata.decode(raw)?
   } else if "mdtool.json" in names {
-    return Err(cli_options.UsageError.Invalid("mdtool.json is not readable"))
+    let message = if old == null { "mdtool.json is not readable" } else { "historical mdtool.json is not readable" }
+    return Err(cli_options.UsageError.Invalid(message))
   } else if old == null and "mdtool.json" not in repo.names {
     # Explicit project metadata can be supplied before it is staged, just as in
     # standalone audits. This path was not part of the inventory above.
@@ -85,7 +86,7 @@ proc inspect(repo: scope.Scope, opts: cli_options.Options, old: git_history.Tree
   let router_rows = router.findings(names, content, names, [item.root for item in declared.sites] + [item.source for item in declared.sphinx], opts.max_lines ?? 150)
   let rows = composite.combine(composite.Checks(links: link_rows, refs: ref_rows, consumers: consumer_rows,
     pointers: pointer_rows, dups: dup_rows, router: router_rows), selected, docs, requested)
-  Ok(Batch(rows:, unavailable: unreadable, count: names.len(), config: content.get("agents.toml") ?? ""))
+  Ok(Batch(rows:, unavailable: unreadable, count: names.len(), config: content.get("agents.toml") ?? "", declared:, selected:))
 }
 
 ## Dispatch explicit or default check through current and historical shared input maps.
@@ -101,6 +102,9 @@ export proc execute(opts: cli_options.Options) -> Result[Int, Error] {
   var baseline: Map[Bool] = {}
   if let revision = opts.since {
     let tree = git_history.open(repo.base, revision)?
+    if "mdtool.json" not in tree.names {
+      links_cli.require_historical_declarations(current.declared, current.selected, tree.names)?
+    }
     let old = scope.Scope(base: repo.base, root: repo.root, git: true, names: tree.names, sparse: [])
     for row in inspect(old, opts, tree, aliases, origin_name, requested)?.rows {
       baseline = baseline.set(policy.identity(row), true)
