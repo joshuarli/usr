@@ -479,7 +479,7 @@ function validatePolicy(policy: Policy): ReturnType<typeof profiles> {
   }
   code(policy.antigravityDirect.manualCarbon)
   for (const value of Object.values(policy.opencode.models)) validateModel(value)
-  const openCodeTierNames = new Set(openCodeTiers(policy))
+  const openCodeTierNames = new Set<string>(openCodeTiers(policy))
   const openCodeFailoverAgents = new Set<string>()
   for (const [name, pin] of Object.entries(policy.opencode.failover)) {
     const tier = policyTier(name)
