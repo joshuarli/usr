@@ -519,7 +519,7 @@ proc activate(site: sync_locked.Site, zig: Zig, bundle: Path, state: Str, reused
     Err(_) => { return Err(sync_locked.skip(site, "zig", f"could not switch {zig.current}")) }
   }
   let recorded = sync_locked.write_state(site, "zig", state)?
-  var discarded = sync_locked.retain(zig.releases, "^release-[0-9a-f]{40}-[a-z0-9-]+$", [bundle.basename()], 1) ?? []
+  var discarded = sync_locked.retain(zig.releases, "^release-[0-9a-f]{40}-[a-z0-9_-]+$", [bundle.basename()], 1) ?? []
   for prune in discarded {
     let receipt = fp"{zig.releases}/.{prune.basename()}.json"
     if (receipt.exists() ?? false) and !(receipt.is_symlink() ?? false) {
