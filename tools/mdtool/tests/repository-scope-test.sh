@@ -155,18 +155,23 @@ git -C "$site_checkout" add .
 git -C "$site_checkout" -c user.name=Test -c user.email=test@example.invalid commit -qm 'declared site'
 printf '# Thing\n' > "$site_checkout/web/docs/unstaged.md"
 compare "$site_checkout" links --json --quiet web/docs
-test "$(wc -l < "$tmp/new")" -eq 5
+if test "$(wc -l < "$tmp/new")" -ne 5; then cat "$tmp/new" >&2; exit 1; fi
 grep -F '"code": "L003"' "$tmp/new" >/dev/null
 compare "$site_checkout" links --json --quiet --untracked web/docs
-test "$(wc -l < "$tmp/new")" -eq 4
+if test "$(wc -l < "$tmp/new")" -ne 4; then cat "$tmp/new" >&2; exit 1; fi
 printf '# Changed\n\n## Other\n' > "$site_checkout/web/docs/guide.md"
 compare "$site_checkout" links --since HEAD --json --quiet web/docs
-test "$(wc -l < "$tmp/new")" -eq 2
+if test "$(wc -l < "$tmp/new")" -ne 3; then cat "$tmp/new" >&2; exit 1; fi
 grep -F '"target": "/guide#known"' "$tmp/new" >/dev/null
-printf '\n[Other site](/sibling#outside)\n' >> "$site_checkout/web/docs/index.md"
+mkdir -p "$site_checkout/web/docs/sub"
+printf '# Nested target\n' > "$site_checkout/web/docs/sub/page.md"
+git -C "$site_checkout" add web/docs/sub/page.md
+printf '%s\n' '{"version":1,"sites":[{"root":"web","kind":"docusaurus"},{"root":"web/docs/sub","kind":"vitepress"}]}' > "$site_checkout/mdtool.json"
+printf '\n[Other site](/sibling#outside)\n[Nested site](/sub/page#nested-target)\n' >> "$site_checkout/web/docs/index.md"
 status=0
 sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$root/tools/mdtool/links_cli.xsh" -- \
     --root "$site_checkout" --json --quiet web/docs > "$tmp/site" || status=$?
 test "$status" -eq 1
 grep -F '"code": "L001"' "$tmp/site" | grep -F '"target": "/sibling#outside"' >/dev/null
+grep -F '"code": "L001"' "$tmp/site" | grep -F '"target": "/sub/page#nested-target"' >/dev/null
 printf 'mdtool declared site route and historical findings parity passed\n'

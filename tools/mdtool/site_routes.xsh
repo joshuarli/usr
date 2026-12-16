@@ -51,18 +51,26 @@ pure bases(kind: Str) -> List[Str] {
   }
 }
 
+## A generated route must stay in the same nearest declared site.
+export pure owns(site: metadata.Site, sites: List[metadata.Site], file_path: Str) -> Bool {
+  if let owner = containing(sites, file_path) { return owner.root == site.root }
+  false
+}
+
 ## Resolve an already normalized destination by the nearest site's framework
 ## bases. Only inventory members are considered for inferred routes.
-export pure target(site: metadata.Site, normalized: Str, absolute: Bool, known: Map[Bool]) -> Str? {
+export pure target(site: metadata.Site, normalized: Str, absolute: Bool, known: Map[Bool], sites: List[metadata.Site]) -> Str? {
   if absolute {
     let route = if normalized == "." { "" } else { normalized }
     for base in bases(site.kind) {
       if let found = page(join(join(site.root, base), route), known) {
-        if contains(site, found) { return found }
+        if owns(site, sites, found) { return found }
       }
     }
   } else if site.kind != "mkdocs" and contains(site, normalized) {
-    return page(normalized, known)
+    if let found = page(normalized, known) {
+      if owns(site, sites, found) { return found }
+    }
   }
   null
 }

@@ -93,7 +93,7 @@ export proc check(root: FsRoot, base: Path, file: Str, text: Str, snapshot: git_
     let target = if path == "" { file } else { normalized(file, path) }
     if let spelling = target {
       let absolute = path.starts_with("/")
-      let permitted = if let own = site { !absolute or site_routes.contains(own, spelling) } else { true }
+      let permitted = if let own = site { !absolute or site_routes.owns(own, inventory.sites, spelling) } else { true }
       if permitted and spelling not in inventory.known and spelling.lower() in inventory.folded {
         findings = findings + [finding(file, link, "L003", "error", "path differs only by letter case")]
         continue
@@ -102,7 +102,7 @@ export proc check(root: FsRoot, base: Path, file: Str, text: Str, snapshot: git_
       var classification = if permitted { kind(root, base, name, snapshot) ?? "" } else { "" }
       if classification == "" {
         if let own = site {
-          if let routed = site_routes.target(own, spelling, absolute, inventory.known) {
+          if let routed = site_routes.target(own, spelling, absolute, inventory.known, inventory.sites) {
             name = routed
             classification = kind(root, base, name, snapshot) ?? ""
           }
