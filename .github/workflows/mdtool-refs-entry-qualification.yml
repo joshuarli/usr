@@ -1,7 +1,7 @@
 name: Scoped mdtool refs entry parity
 on:
   push:
-    branches: [qualification/mdtool-refs-entry-20261216]
+    branches: [qualification/mdtool-refs-entry-warm-20261216]
 permissions:
   contents: read
 jobs:
@@ -101,6 +101,8 @@ jobs:
             }
           }
           XSH
+          printf 'print "mdtool fixture runtime ready"\n' > "$tmp/prewarm.xsh"
+          sh bootstrap/xsh-run x86_64-unknown-linux-musl bootstrap/xsh-runtime.lock "$tmp/prewarm.xsh"
           check() {
             local name="$1" requested="$2" revision="$3" ignored="$4" location="$5" quiet="$6"
             local args=() legacy_status=0 native_status=0 expected=0
