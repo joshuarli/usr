@@ -1,6 +1,7 @@
-##! Draft links command: ordinary Markdown plus declared Sphinx labels and navigation.
+##! Draft native audit dispatcher for links and duplicate-document checks.
 
 use markdown_links as links
+use duplicate_blocks as duplicates
 use source
 use report
 use metadata
@@ -15,7 +16,78 @@ pure identity(finding: links.Finding) -> Str {
   finding.code + "\0" + finding.file + "\0" + finding.target
 }
 
+const DOC = rx"(?i)(?:^|/)[^/]+\.(?:md|markdown|mdx|rst)$|(?:^|/)llms(?:-full)?\.txt$"
+const IGNORE_CODE = rx"^(?:L00[1-9]|R00[1-6]|C00[1-3]|P00[1-4]|D001|T00[0-5]|IO01)$"
+
+proc duplicate_aliases(context: repository_scope.Scope) -> Map[Bool] {
+  var known: Map[Bool] = {}
+  for name in context.names { known = known.set(name, true) }
+  var aliases: Map[Bool] = {}
+  for file in context.names {
+    if !DOC.matches(file) { continue }
+    let entry = Path(file).require(RelPath) ?? { |_error| continue }
+    let info = context.root.stat(entry, follow_symlinks: false) ?? { |_error| continue }
+    if info.kind != "symlink" { continue }
+    let target = fp"{context.base}/{entry}".resolve() ?? { |_error| continue }
+    let relative = target.relative_to(context.base).require(RelPath) ?? { |_error| continue }
+    let name = relative.display()
+    if name != file and name in known { aliases = aliases.set(file, true) }
+  }
+  aliases
+}
+
+proc unreadable_duplicate_input(context: repository_scope.Scope, entry: RelPath) -> Bool {
+  let kind = source.kind(context.root, context.base, entry) ?? ""
+  if kind == "dir" { return false }
+  let raw = context.root.stat(entry, follow_symlinks: false) ?? { |_error| return true }
+  raw.kind != "symlink" or DOC.matches(entry.display())
+}
+
+proc duplicates_report(context: repository_scope.Scope, selected: List[Str], paths: List[Str], since: Str?, code: Bool, ignored: List[Str], output: report.Options) -> Result[Int, Error] {
+  let aliases = duplicate_aliases(context)
+  var content: Map[Str] = {}
+  var unreadable: List[links.Finding] = []
+  for file in selected {
+    let entry = Path(file).require(RelPath)?
+    let got = source.read(context.root, context.base, entry) ?? {
+      |_error|
+      if unreadable_duplicate_input(context, entry) {
+        unreadable += [{file, line: 1, col: 1, code: "IO01", severity: "note", message: "file is missing or unreadable", target: file}]
+      }
+      continue
+    }
+    if let bytes = got {
+      if let Ok(text) = bytes.utf8() { content = content.set(file, text) }
+    }
+  }
+  let requested = [file for file in selected if file not in aliases]
+  var findings = duplicates.findings(requested, content, code) + unreadable
+  if let revision = since {
+    let snapshot = git_history.open(context.base, revision)?
+    let prior = repository_scope.Scope(base: context.base, root: context.root, git: true, names: snapshot.names, sparse: [])
+    let old_files = repository_scope.select(prior, paths, false, false)?
+    let old_docs = [file for file in old_files if file not in aliases and DOC.matches(file)]
+    var old_content: Map[Str] = {}
+    for file in old_docs {
+      let entry = Path(file).require(RelPath)?
+      if let text = git_history.blob_text(snapshot, entry)? {
+        old_content = old_content.set(file, text)
+      }
+    }
+    var baseline: Map[Bool] = {}
+    for finding in duplicates.findings(old_docs, old_content, code) {
+      baseline = baseline.set(identity(finding), true)
+    }
+    findings = [finding for finding in findings if identity(finding) not in baseline]
+  }
+  report.emit([finding for finding in findings if finding.code not in ignored], selected.len(), output)
+}
+
 proc main() -> Result[Int, Error] {
+  let duplicate = args.len() > 0 and args[0] == "dups"
+  let explicit_links = args.len() > 0 and args[0] == "links"
+  var code = false
+  var ignored: List[Str] = []
   var home: Str? = null
   var untracked = false
   var since: Str? = null
@@ -24,7 +96,7 @@ proc main() -> Result[Int, Error] {
   var quiet = false
   var json_lines = false
   var pos = false
-  var i = 0
+  var i = if duplicate or explicit_links { 1 } else { 0 }
   while i < args.len() {
     let word = args[i]
     i += 1
@@ -44,6 +116,14 @@ proc main() -> Result[Int, Error] {
       i += 1
     } else if !pos and word.starts_with("--since=") {
       since = word.byte_slice(8)
+    } else if !pos and duplicate and word == "--code" {
+      code = true
+    } else if !pos and duplicate and word == "--ignore" {
+      if i >= args.len() { return Err(UsageError.Invalid("--ignore requires a code")) }
+      ignored += [args[i]]
+      i += 1
+    } else if !pos and duplicate and word.starts_with("--ignore=") {
+      ignored += [word.byte_slice(9)]
     } else if !pos and word == "--verbose" {
       verbose = true
     } else if !pos and word == "--json" {
@@ -62,6 +142,12 @@ proc main() -> Result[Int, Error] {
   let base = context.base
   let root = context.root
   if since != null and !context.git { return Err(UsageError.Invalid("--since requires a Git repository")) }
+  if duplicate {
+    let invalid = [item for item in ignored if !IGNORE_CODE.matches(item)] |> sort()
+    if !invalid.is_empty() { return Err(UsageError.Invalid("unknown ignore code: " + invalid.join(", "))) }
+    let docs = if paths.is_empty() { [file for file in selected if DOC.matches(file)] } else { selected }
+    return duplicates_report(context, docs, paths, since, code, ignored, report.Options(quiet:, verbose:, json_lines:))
+  }
   let declared = metadata.load(root)?
   var sphinx_scopes: List[Str] = []
   let names = [name for name in context.names if name not in context.sparse]

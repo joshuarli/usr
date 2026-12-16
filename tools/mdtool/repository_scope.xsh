@@ -4,7 +4,7 @@ use repository_inventory
 use source
 
 error ScopeError = Invalid(message: Str)
-const DOC = rx"(?i)\.(?:md|markdown|mdx|rst)$"
+const DOC = rx"(?i)\.(?:md|markdown|mdx|rst)$|(?:^|/)llms(?:-full)?\.txt$"
 
 ## The root capability and canonical path used by every audit read.
 export type Scope = {
