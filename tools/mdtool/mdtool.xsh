@@ -1,4 +1,4 @@
-##! Native mdtool command line. The installed launcher still uses Python.
+##! Native command line for the installed mdtool launcher.
 
 use cli_options
 use selftest
@@ -82,8 +82,7 @@ proc dispatch(opts: cli_options.Options) -> Result[Int, Error] {
   }
   if opts.command in ["consumers", "router", "pointers", "refs"] { return context_audits.execute(opts) }
   if opts.command == "check" { return aggregate_check.execute(opts) }
-  # The branch remains additive. Adapters join this table as they qualify.
-  Err(cli_options.UsageError.Invalid(f"native {opts.command} is not implemented in this draft"))
+  Err(cli_options.UsageError.Invalid(f"unsupported audit command: {opts.command}"))
 }
 
 match cli_options.parse(args) {

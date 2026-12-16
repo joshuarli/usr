@@ -14,3 +14,4 @@ for test in anchors check-findings consumers duplicates markdown-references meta
     sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$here/$test-test.xsh"
 done
 sh "$here/metadata-test.sh"
+sh "$here/composite-cli-test.sh"

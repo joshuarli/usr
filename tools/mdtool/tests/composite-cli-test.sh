@@ -1,6 +1,6 @@
 #!/bin/sh
 # Integration contract: omitting the flag requires both installed and native check to work.
-# --oracle-only witnesses the fixture before the dispatcher gains composite check.
+# Native acceptance is self-contained. An externally supplied frozen shim enables raw differential.
 set -eu
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/../../.." && pwd -P)
 mode=''
@@ -9,9 +9,10 @@ case $# in
     1) test "$1" = --oracle-only; mode=oracle ;;
     *) exit 2 ;;
 esac
-legacy=${MDTOOL_LEGACY:?set MDTOOL_LEGACY to the absolute installed shim in an independently frozen legacy checkout}
+legacy=${MDTOOL_LEGACY:-}
+test "$mode" != oracle || test -n "$legacy"
 native=${MDTOOL_NATIVE:-}
-case "$legacy" in /*) ;; *) echo 'MDTOOL_LEGACY must be an absolute path' >&2; exit 2 ;; esac
+case "$legacy" in ''|/*) ;; *) echo 'MDTOOL_LEGACY must be an absolute path' >&2; exit 2 ;; esac
 case "$native" in ''|/*) ;; *) echo 'MDTOOL_NATIVE must be an absolute path' >&2; exit 2 ;; esac
 case "$(uname -sm)" in
     Darwin\ arm64) triple=aarch64-apple-darwin ;;
@@ -102,8 +103,7 @@ run_native() {
     if test -n "$native"; then
         "$native" "$@"
     else
-        sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" \
-            "$root/tools/mdtool/mdtool.xsh" -- "$@"
+        "$root/dotfiles/base/.local/bin/mdtool" "$@"
     fi
 }
 capture() {
@@ -111,12 +111,14 @@ capture() {
     want=$2
     shift 2
     if test "$name" != default; then set -- check "$@"; fi
-    old=0
-    (cd "$repo" && "$legacy" "$@") > "$tmp/$name.old.out" 2> "$tmp/$name.old.err" || old=$?
-    if test "$old" -ne "$want"; then
-        printf 'legacy check case %s: expected status %s, got %s\n' "$name" "$want" "$old" >&2
-        cat "$tmp/$name.old.out" "$tmp/$name.old.err" >&2
-        exit 1
+    if test -n "$legacy"; then
+        old=0
+        (cd "$repo" && "$legacy" "$@") > "$tmp/$name.old.out" 2> "$tmp/$name.old.err" || old=$?
+        if test "$old" -ne "$want"; then
+            printf 'legacy check case %s: expected status %s, got %s\n' "$name" "$want" "$old" >&2
+            cat "$tmp/$name.old.out" "$tmp/$name.old.err" >&2
+            exit 1
+        fi
     fi
     if test "$mode" = oracle; then return; fi
     new=0
@@ -126,51 +128,53 @@ capture() {
         cat "$tmp/$name.new.out" "$tmp/$name.new.err" >&2
         exit 1
     fi
-    diff -u "$tmp/$name.old.out" "$tmp/$name.new.out"
-    diff -u "$tmp/$name.old.err" "$tmp/$name.new.err"
+    if test -n "$legacy"; then
+        diff -u "$tmp/$name.old.out" "$tmp/$name.new.out"
+        diff -u "$tmp/$name.old.err" "$tmp/$name.new.err"
+    fi
 }
 capture full 1 --json --max-lines 2
 capture default 1 --json --max-lines 2
-cmp "$tmp/full.old.out" "$tmp/default.old.out"
-cmp "$tmp/full.old.err" "$tmp/default.old.err"
+proof=new
+if test "$mode" = oracle; then proof=old; fi
+cmp "$tmp/full.$proof.out" "$tmp/default.$proof.out"
+cmp "$tmp/full.$proof.err" "$tmp/default.$proof.err"
 capture scope 0 --json --quiet docs/guide-copy.md
 capture history 1 --json --quiet --since HEAD^
 capture grouped 1 --max-lines 2
 capture verbose 1 --verbose --quiet --max-lines 2
 capture bad-scope 2 --quiet docs/does-not-exist.md
 
-# Frozen semantic witnesses keep a shared regression from passing the differential.
-python3 - "$tmp" <<'PYTHON'
-import json
-import sys
-from pathlib import Path
-
-root = Path(sys.argv[1])
-def lines(name):
-    return [json.loads(line) for line in (root / f"{name}.old.out").read_text().splitlines()]
-
-full = lines("full")
-codes = {f["code"] for f in full}
-assert {"L001", "L002", "L007", "R002", "C001", "T002", "T004", "P001", "P002", "D001"} <= codes, full
-assert any(f["code"] == "L001" and f["file"] == "AGENTS.md" and f["line"] == 4 and f["target"] == "docs/gone.md" for f in full), full
-assert not any(f["code"] == "T004" and f["file"] == "AGENTS.md" and f["line"] == 4 and f["target"] == "docs/gone.md" for f in full), full
-assert any(f["code"] == "T004" and f["target"] == "docs/router-only.md" for f in full), full
-assert not any(f["file"].startswith("web/") and f["code"].startswith("L") for f in full), full
-scope = lines("scope")
-assert any(f["code"] == "C001" and f["file"] == "src/main.rs" and f["target"] == "docs/guide-copy.md" for f in scope), scope
-assert any(f["code"] == "P001" and f["file"] == "src/consumer.py" and f["target"] == "docs/guide-copy.md" for f in scope), scope
-assert [(f["file"], f["target"]) for f in scope if f["code"] == "D001"] == [("a-copy.md", "docs/guide-copy.md:1-1")], scope
-assert not any(f["severity"] == "error" or "000-alias" in f["target"] for f in scope), scope
-assert any(f["code"] == "IO01" and f["file"] == "src/absent.rs" and f["message"] == "file is missing or unreadable" for f in full), full
-assert any(f["code"] == "IO01" and f["file"] == "src/absent.rs" and "context file" in f["message"] for f in scope), scope
-history = lines("history")
-assert { (f["code"], f["file"]) for f in history } == {("L002", "docs/guide.md"), ("P002", "src/consumer.py"), ("IO01", "src/absent.rs")}, history
-assert (root / "full.old.err").read_text().count("files checked:") == 1
-assert "error L001" in (root / "grouped.old.out").read_text()
-assert "AGENTS.md:4:" in (root / "verbose.old.out").read_text()
-assert (root / "bad-scope.old.out").stat().st_size == 0
-assert "scope matches no files: docs/does-not-exist.md" in (root / "bad-scope.old.err").read_text()
-PYTHON
+# Assert stable observations independently of the legacy shim.
+full="$tmp/full.$proof.out"
+scope="$tmp/scope.$proof.out"
+history="$tmp/history.$proof.out"
+for code in L001 L002 L007 R002 C001 T002 T004 P001 P002 D001 IO01; do
+    grep -F "\"code\": \"$code\"" "$full" >/dev/null
+done
+grep -F '"code": "L001"' "$full" | grep -F '"file": "AGENTS.md", "line": 4,' | grep -F '"target": "docs/gone.md"' >/dev/null
+if grep -F '"code": "T004"' "$full" | grep -F '"file": "AGENTS.md", "line": 4,' | grep -F '"target": "docs/gone.md"'; then exit 1; fi
+grep -F '"code": "T004"' "$full" | grep -F '"target": "docs/router-only.md"' >/dev/null
+if grep -E '"code": "L[0-9]+' "$full" | grep -F '"file": "web/'; then exit 1; fi
+grep -F '"code": "C001"' "$scope" | grep -F '"file": "src/main.rs"' | grep -F '"target": "docs/guide-copy.md"' >/dev/null
+grep -F '"code": "P001"' "$scope" | grep -F '"file": "src/consumer.py"' | grep -F '"target": "docs/guide-copy.md"' >/dev/null
+test "$(grep -c '"code": "D001"' "$scope")" -eq 1
+grep -F '"code": "D001"' "$scope" | grep -F '"file": "a-copy.md"' | grep -F '"target": "docs/guide-copy.md:1-1"' >/dev/null
+if grep -E '"severity": "error"|000-alias' "$scope"; then exit 1; fi
+grep -F '"code": "IO01"' "$full" | grep -F '"file": "src/absent.rs"' | grep -F '"message": "file is missing or unreadable"' >/dev/null
+grep -F '"code": "IO01"' "$scope" | grep -F '"file": "src/absent.rs"' | grep -F 'context file' >/dev/null
+# Match exact history identities in unified file order, not just family membership.
+sed -n 's/^{"code": "\([^"]*\)", "severity": "[^"]*", "file": "\([^"]*\)".*/\1 \2/p' "$history" > "$tmp/history-actual"
+printf '%s\n' 'L002 docs/guide.md' 'IO01 src/absent.rs' 'P002 src/consumer.py' > "$tmp/history-expected"
+diff -u "$tmp/history-expected" "$tmp/history-actual"
+test "$(wc -l < "$history")" -eq 3
+test "$(grep -c 'files checked:' "$tmp/full.$proof.err")" -eq 1
+test ! -s "$tmp/scope.$proof.err"
+test ! -s "$tmp/history.$proof.err"
+grep -F 'error L001' "$tmp/grouped.$proof.out" >/dev/null
+grep -F 'AGENTS.md:4:' "$tmp/verbose.$proof.out" >/dev/null
+test ! -s "$tmp/bad-scope.$proof.out"
+grep -F 'scope matches no files: docs/does-not-exist.md' "$tmp/bad-scope.$proof.err" >/dev/null
 test "$(g rev-parse HEAD)" = "$before_head"
 test "$(g status --porcelain=v1)" = "$before_status"
 test "$(g worktree list --porcelain)" = "$before_worktrees"
