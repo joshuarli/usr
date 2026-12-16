@@ -502,6 +502,7 @@
     "E\t<root>/home/.cache/usr",
     "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/pi",
+    "F\t<root>/home/.local/share/pi-runtime.install.lock",
     "F\t<root>/home/.local/share/pi-runtime/current",
     "F\t<root>/home/.local/state/dl/pi"
    ],
@@ -518,6 +519,10 @@
      "<root>/home/.local/share/pi-runtime": {
       "fingerprint": "current",
       "kind": "D"
+     },
+     "<root>/home/.local/share/pi-runtime.install.lock": {
+      "fingerprint": "current",
+      "kind": "F"
      },
      "<root>/home/.local/share/pi-runtime/current": {
       "fingerprint": "current",

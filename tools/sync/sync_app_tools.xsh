@@ -248,8 +248,21 @@ proc install_muse(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
   }
   let record = fp"{site.state}/muse"
   if sync_locked.lexists(record) { record.unlink()? }
+  var claims = [sync_locked.owned("F", launcher)]
+  let version_file = fp"{site.dest}/.muse-version"
+  let version = match version_file.read_text() {
+    Ok(found) => found.trim(),
+    Err(_) => ""
+  }
+  if regex.compile("^[0-9]+\\.[0-9]+\\.[0-9]+-R[0-9]+(\\.[0-9]+)?$")?.matches(version) {
+    let payload = fp"{site.dest}/muse-bin-{version}"
+    if sync_locked.followed_file(payload) { claims = claims.push(sync_locked.owned("F", payload)) }
+  }
+  for sidecar in [version_file, fp"{site.dest}/.muse-release-info.json"] {
+    if sync_locked.followed_file(sidecar) { claims = claims.push(sync_locked.owned("F", sidecar)) }
+  }
   sync_locked.ok(site, f"Installed Muse Code launcher ({site.dest}/muse)")
-  Ok(sync_locked.Effect(claims: [sync_locked.owned("F", launcher)], removed: [], changed: true))
+  Ok(sync_locked.Effect(claims: claims, removed: [], changed: true))
 }
 
 pure fx_platform(platform: Str, arch: Str) -> Str {

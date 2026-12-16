@@ -15,6 +15,7 @@
     "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/pi",
     "F\t<root>/home/.local/state/dl/pi",
+    "F\t<root>/home/odd data/it's/pi-runtime.install.lock",
     "F\t<root>/home/odd data/it's/pi-runtime/current"
    ],
    {
@@ -34,6 +35,10 @@
      "<root>/home/odd data/it's/pi-runtime": {
       "fingerprint": "current",
       "kind": "D"
+     },
+     "<root>/home/odd data/it's/pi-runtime.install.lock": {
+      "fingerprint": "current",
+      "kind": "F"
      },
      "<root>/home/odd data/it's/pi-runtime/current": {
       "fingerprint": "current",
