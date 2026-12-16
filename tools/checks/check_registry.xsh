@@ -83,7 +83,7 @@ const PK = Area(label: "`pk` process picker")
 const SPKILL = Area(label: "`spkill` safe pkill")
 const DSH = Area(label: "DeepSeek launcher")
 const CLAUDE_API = Area(label: "Claude API launcher")
-const CLAUDE_GATEWAYS = Area(label: "Claude gateway launchers (`claude-or`, `claude-ds`)")
+const CLAUDE_GATEWAYS = Area(label: "Claude gateway launcher (`claude-ds`)")
 const CODEX_API = Area(label: "Codex API launcher")
 const PI_CODEX_API = Area(label: "Pi direct OpenAI API launcher")
 const CLI_STATUS = Area(label: "CLI failure propagation")
@@ -324,8 +324,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("claude-api", [CLAUDE_API], ["sh", "dotfiles/claude-api-test.sh"], ["dotfiles/base/.local/bin/claude-api", "dotfiles/claude-api-test.sh"]),
     chk("claude-api-shellcheck", [CLAUDE_API], ["shellcheck", "-s", "sh", "dotfiles/base/.local/bin/claude-api", "dotfiles/claude-api-test.sh"],
       ["dotfiles/base/.local/bin/claude-api", "dotfiles/claude-api-test.sh"], needs: ["shellcheck"]),
-    chk("claude-gateways", [CLAUDE_GATEWAYS], ["sh", "dotfiles/claude-gateways-test.sh"], ["dotfiles/base/.local/bin/claude-or",
-      "dotfiles/base/.local/bin/claude-ds", "dotfiles/claude-gateways-test.sh"]),
+    chk("claude-gateways", [CLAUDE_GATEWAYS], ["sh", "dotfiles/claude-gateways-test.sh"], ["dotfiles/base/.local/bin/claude-ds", "dotfiles/claude-gateways-test.sh"]),
     chk("codex-api", [CODEX_API], xt("codex-api", []), ["dotfiles/base/.local/bin/codex-api", "dotfiles/codex-api-test.xsh", @XSH_TEST,
       "tools/api-launchers/", "tools/policy/policy.generated.json", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"], tmpdir: true),
     chk("pi-codex-api", [PI_CODEX_API], xt("pi-codex-api", []), ["dotfiles/base/.local/bin/pi-codex-api", "dotfiles/pi-codex-api-test.xsh",

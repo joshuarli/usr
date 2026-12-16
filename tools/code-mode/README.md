@@ -38,7 +38,7 @@ The toggle owns one value: `env.CLAUDE_CODE_EXPERIMENTAL_CODE_MODE` in the track
 | --- | --- | --- |
 | `claude` (harness shim) | interactive native CLI | supported; the shim passes the variable through unchanged (`tests/test_toggle.xsh`) |
 | `claude-api` | print mode (`claude -p`) with an API key | unsupported: Code Mode is interactive-only |
-| `claude-ds`, `claude-or` | `ANTHROPIC_BASE_URL` gateways | unsupported: upstream refuses gateways and proxies |
+| `claude-ds` | `ANTHROPIC_BASE_URL` gateways | unsupported: upstream refuses gateways and proxies |
 
 On an unsupported path Claude Code prints why and runs with the ordinary tools; it never switches provider. The same rule means a loopback provider (the `tools/hook-fastpath` fixture) cannot admit Code Mode, so no offline fixture can stand in for the native `REPL` runtime.
 

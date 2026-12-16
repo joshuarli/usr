@@ -61,8 +61,8 @@ reenter the bridge. See [bridge runtime session
 restrictions](../tools/pi-subagent-bridge/README.md) for the distinct
 `USR_DELEGATION=native` recovery and bookkeeping policy.
 
-`codex-or`, `claude-or` and `claude-ds` inherit these defaults when they
-resolve the underlying command through that PATH. Direct invocation of a
+`claude-ds` inherits these defaults when it
+resolves the underlying command through that PATH. Direct invocation of a
 native launcher bypasses only its shim; tracked configuration still applies.
 The Copilot pilot requires the manual installation and qualification described
 in [Copilot setup](copilot-native.md); sync currently installs only its configuration and shim.
