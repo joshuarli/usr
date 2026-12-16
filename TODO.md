@@ -50,24 +50,6 @@ Next: 220
 - **Fix with:** none
 - **Effort:** M
 
-### USR-88 · P3 · FX 0.0.17 built-in web_fetch cannot be prevented, giving read-only FX tiers public-URL egress
-
-- **Area:** Delegation
-- **Where:** tools/pi-subagent-bridge/src/fx.ts (FX_UNGATED_TOOLS); tools/pi-subagent-bridge/src/fx-acp-supervisor.ts (policy stop); docs/roadmap.md (Campaign: Runtime-independent worker bridge and FX) (egress defect)
-- **Problem:** web_fetch runs for public URLs under a deny-all permission set in auto and ask modes, and still runs when hidden by tool_placement or called through a denied toolbox; the bridge only detects and stops the run after the call may have executed, unlike Pi scouts which have no network tool.
-- **Recommendation:** Before routing any read-only tier to FX, requalify a newer FX release that honors a deny rule for web_fetch, or contain FX network egress at the OS level to the provider endpoint; keep the detection stop either way.
-- **Fix with:** security
-- **Effort:** M
-
-### USR-89 · P3 · FX pin carries workarounds for three 0.0.17 upstream defects that need requalification on upgrade
-
-- **Area:** Delegation
-- **Where:** tools/pi-subagent-bridge/experiment/fx/pin.json; tools/pi-subagent-bridge/src/fx.ts (ACP args, shell option, tool_placement)
-- **Problem:** FX 0.0.17 fails ACP session/new with -32603 whenever --provider is passed, its shell tool cannot snapshot busybox ash on Alpine, and web_fetch is ungated; the adapter works around each, and a release upgrade could change any of them silently.
-- **Recommendation:** When adopting a newer FX release, update pin.json per target, rerun npm run spike:fx -- --local plus experiment/fx/linux.sh arm64 and amd64, and drop each workaround only with a reproduction showing it is fixed.
-- **Fix with:** none
-- **Effort:** M
-
 ### USR-141 · P3 · Verify su-exec privilege transition behavior
 
 - **Area:** Tests · privilege transitions
