@@ -10,18 +10,24 @@ type AcpJob = {
   mcp_servers?: Array<{ name: string; command: string; args: string[]; env: Array<{ name: string; value: string }> }>
 }
 type Reason = "end_turn" | "step_limit" | "refused" | "max_tokens" | "max_turn_requests" | "cancelled" | "deadline" | "exhausted"
-  | "permission" | "policy" | "pin_mismatch" | "protocol" | "crash" | "spawn" | "supervision"
+  | "permission" | "policy" | "pin_mismatch" | "stream_error" | "protocol" | "crash" | "spawn" | "supervision"
+const PROVIDER_STREAM_ERROR = "ConflictingIdentity"
+function namedProviderStreamError(error: unknown): string | null {
+  if (typeof error !== "object" || error === null) return null
+  const rpc = error as { code?: unknown; message?: unknown }
+  return rpc.code === -32603 && rpc.message === PROVIDER_STREAM_ERROR ? PROVIDER_STREAM_ERROR : null
+}
 
 const job = JSON.parse(readFileSync(process.argv[2]!, "utf8")) as AcpJob
 const MAX_LINE = 8_388_608, MAX_FINAL = 1_048_576, MAX_EVENTS = 16_777_216, MAX_STDERR = 65_536
 const CANCEL_WAIT_MS = 5000, EXIT_WAIT_MS = 2000
 let reason: Reason | null = null, stopReason: string | null = null, sessionId: string | null = null
 let finalText = "", usage: unknown = null, stderr = "", eventBytes = 0, permissionRequests = 0, finished = false
-let policyViolation: string | null = null
+let policyViolation: string | null = null, streamError: string | null = null
 
 function receipt(termination: "verified" | "unverified", childPid: number | null) {
   writeReceipt(job.output, { schema: 2, transport: "acp", nonce: job.nonce, supervisor_pid: process.pid, child_pid: childPid, session_id: sessionId,
-    reason, stop_reason: stopReason, final_text: finalText, usage, termination, permission_requests: permissionRequests, policy_violation: policyViolation, stderr: stderr.slice(-4096) })
+    reason, stop_reason: stopReason, stream_error: streamError, final_text: finalText, usage, termination, permission_requests: permissionRequests, policy_violation: policyViolation, stderr: stderr.slice(-4096) })
 }
 
 try { assertBridgeEnabled(); assertHarnessEnabled("fx") } catch (error) {
@@ -204,7 +210,15 @@ async function run(): Promise<void> {
   const response = await promptCall
   finished = true
   const outcome = response.result as { stopReason?: unknown; usage?: unknown } | undefined
-  if (!outcome || typeof outcome.stopReason !== "string") { stderr += "ACP prompt failed: " + JSON.stringify(response.error ?? response).slice(0, 500); return stop("protocol") }
+  if (!outcome || typeof outcome.stopReason !== "string") {
+    stderr += "ACP prompt failed: " + JSON.stringify(response.error ?? response).slice(0, 500)
+    const named = namedProviderStreamError(response.error)
+    if (named) {
+      streamError = named
+      return stop("stream_error")
+    }
+    return stop("protocol")
+  }
   stopReason = outcome.stopReason; usage = outcome.usage ?? null
   // FX 0.0.20 reports stopReason max_turn_requests at max_agent_steps; 0.0.17 used refused with outcome_kind=step_limit.
   if (stopReason === "max_turn_requests" || stopReason === "refused" && /outcome_kind=step_limit/.test(logSince(offset))) return stop("step_limit")
