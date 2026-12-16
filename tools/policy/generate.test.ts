@@ -278,7 +278,7 @@ test("Codex native pins render in both bridge states and disappear when Codex is
       assert.match(native, /Pass both on every spawn/)
       assert.equal(native.includes("`USR_DELEGATION=native`"), bridge)
       if (bridge) assert.match(native, /`expert` and `god` assignments always use these native lanes/)
-      assert.match(skill, /`god` tier is Codex-native only and never a bridge tier/)
+      assert.match(skill, /`god` tier is native to Codex and Claude Code only and never a bridge tier/)
       const disabled = renderOutputs(f.root, policyForHarnesses({ ...policy.harnesses, codex: false }))
       const disabledPins = disabled.find(output => output.path === "dotfiles/base/.agents/skills/orchestrate/references/pins.md")!.content
       assert.doesNotMatch(disabledPins, /Codex native subagents|gpt-6\.2-(astra|sol)|gpt-6\.1-terra/)
@@ -396,6 +396,10 @@ const dimensions: Dimension[] = [
   { name: "Claude native expert without effort", mutate: p => { Reflect.deleteProperty(p.claudeNative.expert, "effort") }, rejects: /Claude native expert pin requires an effort/ },
   { name: "Claude native expert effort undefined", mutate: p => { p.claudeNative.expert.effort = undefined }, rejects: /Claude native expert pin requires an effort/ },
   { name: "Claude native missing expert", mutate: p => { Reflect.deleteProperty(p.claudeNative, "expert") }, rejects: /Claude native pins must cover/ },
+  { name: "Claude native missing god", mutate: p => { Reflect.deleteProperty(p.claudeNative, "god") }, rejects: /Claude native pins must cover/ },
+  { name: "Claude native god without effort", mutate: p => { Reflect.deleteProperty(p.claudeNative.god, "effort") }, rejects: /Claude native god pin requires an effort/ },
+  { name: "Claude native god effort", mutate: p => { p.claudeNative.god.effort = "high" } },
+  { name: "Claude native god model", mutate: p => { p.claudeNative.god.model = FIXTURE_MODEL } },
   ...(["scout", "mechanic", "worker"] as const).flatMap(tier => [
     { name: "native fallback Codex " + tier + " model drift", mutate: (p: MutablePolicy) => { p.nativeFallback.codexModels[tier] = FIXTURE_MODEL }, rejects: /Codex native and fallback pins disagree/ },
     { name: "native fallback Codex " + tier + " effort drift", mutate: (p: MutablePolicy) => { p.nativeFallback.codexEfforts[tier] = "low" }, rejects: /Codex native and fallback pins disagree/ },
