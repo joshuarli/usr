@@ -1,0 +1,137 @@
+name: Scoped mdtool refs entry parity
+on:
+  push:
+    branches: [qualification/mdtool-refs-entry-20261216]
+permissions:
+  contents: read
+jobs:
+  refs:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Compare pinned native refs adapter with the legacy CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          export XSH_MODULE_PATH="$PWD/tools/mdtool"
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          root="$tmp/checkout"
+          mkdir -p "$root"/{docs,scripts,site/.vitepress}
+          git -C "$root" init -q
+          git -C "$root" remote add origin https://github.com/ours/project
+          printf 'Old `make gone` and `docs/old.md`.\n' > "$root/docs/one.md"
+          printf 'Independent `cargo test -p unknown`.\n' > "$root/docs/two.md"
+          printf '' > "$root/docs/known.md"
+          printf 'Read `docs/site-missing.md`.\n' > "$root/site/guide.md"
+          printf '' > "$root/site/.vitepress/config.ts"
+          printf 'true\n' > "$root/scripts/owned.sh"
+          printf '.PHONY: check\ncheck:\n' > "$root/Makefile"
+          printf '[package]\nname = "local"\n' > "$root/Cargo.toml"
+          printf '{"scripts":{"lint":"echo ok"}}\n' > "$root/package.json"
+          printf '{"version":1,"sites":[{"root":"site","kind":"vitepress"}]}\n' > "$root/mdtool.json"
+          ln -s one.md "$root/docs/read-alias.md"
+          git -C "$root" add .
+          git -C "$root" -c user.name=fixture -c user.email=fixture@example.invalid commit -qm base
+          printf 'outside\n' > "$tmp/outside.sh"
+          ln -s "$tmp/outside.sh" "$root/scripts/escape.sh"
+          ln -s owned.sh "$root/scripts/inside.sh"
+          cat > "$root/docs/one.md" <<'DOC'
+          
+          Moved old `make gone` and `docs/old.md`.
+          New `npm run lnit` and `docs/new.md`.
+          
+          ```sh
+          sh scripts/inside.sh
+          sh scripts/escape.sh
+          ```
+          DOC
+          cat > "$tmp/driver.xsh" <<'XSH'
+          use git_history
+          use markdown_links as links
+          use metadata
+          use reference_entry as entry
+          use report
+          use repository_scope as scope
+          use source
+          
+          proc text(repo: scope.Scope, names: List[Str], prior: git_history.Tree?) -> Result[Map[Str], Error] {
+            var values: Map[Str] = {}
+            for name in names {
+              let rel = Path(name).require(RelPath)?
+              if let old = prior {
+                if let found = git_history.blob_text(old, rel)? { values = values.set(name, found) }
+              } else {
+                if let found = source.read(repo.root, repo.base, rel)? { values = values.set(name, found.utf8()?) }
+              }
+            }
+            Ok(values)
+          }
+          
+          pure key(found: links.Finding) -> Str { found.code + "\0" + found.file + "\0" + found.target }
+          
+          proc compare(home: Str, chosen: Str, rev: Str, ignore: Str, quiet: Str) -> Result[Int, Error] {
+            let repo = scope.open(home, false)?
+            let raw = if chosen == "" { [] } else { [chosen] }
+            let selected = scope.select(repo, raw, false, true)?
+            let names = entry.read_names(repo, selected)
+            let declared = metadata.load(repo.root)?
+            let batch = entry.Batch(names: repo.names, selected:, contents: text(repo, names, null)?, sites: declared.sites, origin: "ours/project")
+            let current = entry.findings(repo, batch)
+            var old_keys: Map[Bool] = {}
+            if rev != "" {
+              let old = git_history.open(repo.base, rev)?
+              let old_repo = scope.Scope(base: repo.base, root: repo.root, git: true, names: old.names, sparse: [])
+              let old_selected = scope.select(old_repo, raw, false, false)?
+              let old_names = entry.read_names(old_repo, old_selected)
+              let old_batch = entry.Batch(names: old.names, selected: old_selected, contents: text(repo, old_names, old)?, sites: declared.sites, origin: "ours/project")
+              for row in entry.findings(repo, old_batch) { old_keys = old_keys.set(key(row), true) }
+            }
+            let keep = [row for row in current if key(row) not in old_keys and row.code != ignore]
+            report.emit(keep, names.len(), report.Options(quiet: quiet == "quiet", verbose: false, json_lines: true))
+          }
+          
+          proc main(home: Str, chosen: Str, rev: Str, ignore: Str, quiet: Str) -> Int {
+            match compare(home, chosen, rev, ignore, quiet) {
+              Ok(code) => return code
+              Err(problem) => { eprint f"mdtool: {problem.message}"; return 2 }
+            }
+          }
+          XSH
+          check() {
+            local name="$1" requested="$2" revision="$3" ignored="$4" location="$5" quiet="$6"
+            local args=() legacy_status=0 native_status=0 expected=0
+            if [[ -n "$revision" ]]; then args+=(--since "$revision"); fi
+            if [[ -n "$ignored" ]]; then args+=(--ignore "$ignored"); fi
+            if [[ -n "$requested" ]]; then args+=("$requested"); fi
+            if [[ "$quiet" == quiet ]]; then args+=(--quiet); fi
+            PYTHONDONTWRITEBYTECODE=1 python3 tools/mdtool/src/mdtool.py refs --root "$location" --json "${args[@]}" > "$tmp/$name.old" 2> "$tmp/$name.olderr" || legacy_status=$?
+            sh bootstrap/xsh-run x86_64-unknown-linux-musl bootstrap/xsh-runtime.lock "$tmp/driver.xsh" -- "$location" "$requested" "$revision" "$ignored" "$quiet" > "$tmp/$name.new" 2> "$tmp/$name.newerr" || native_status=$?
+            if [[ "$name" == invalid-* ]]; then expected=2; fi
+            if [[ "$legacy_status" != "$native_status" || "$native_status" != "$expected" ]]; then
+              cat "$tmp/$name.olderr" "$tmp/$name.newerr" >&2
+              printf '%s: expected %s, got legacy %s and native %s\n' "$name" "$expected" "$legacy_status" "$native_status" >&2; return 1
+            fi
+            diff -u "$tmp/$name.old" "$tmp/$name.new"
+            if [[ "$name" != invalid-* ]]; then diff -u "$tmp/$name.olderr" "$tmp/$name.newerr"; fi
+            printf '%s: status %s, %s findings, matched JSON and applicable summary\n' "$name" "$native_status" "$(wc -l < "$tmp/$name.new")"
+          }
+          check selected docs/one.md "" "" "$root" summary
+          grep '"target": "scripts/escape.sh"' "$tmp/selected.new"
+          ! grep 'scripts/inside.sh' "$tmp/selected.new"
+          ! grep 'docs/two.md' "$tmp/selected.new"
+          check alias docs/read-alias.md "" "" "$root" quiet
+          grep '"file": "docs/read-alias.md"' "$tmp/alias.new"
+          check reader site/guide.md "" "" "$root" quiet
+          grep '"severity": "note".*docs/site-missing.md' "$tmp/reader.new"
+          check since docs/one.md HEAD "" "$root" summary
+          ! grep 'docs/old.md\|make target is not declared' "$tmp/since.new"
+          grep 'docs/new.md' "$tmp/since.new"
+          check ignore docs/one.md "" R006 "$root" quiet
+          ! grep R006 "$tmp/ignore.new"
+          check invalid-path ../outside.sh "" "" "$root" quiet
+          check invalid-root "" "" "" "$tmp/absent" quiet
+          
