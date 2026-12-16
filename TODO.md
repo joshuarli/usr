@@ -90,15 +90,6 @@ Next: 221
 - **Effort:** L
 - **Blocked by:** external: authorized provider accounts for bounded live requests across decide and usage and bridge providers
 
-### USR-218 · P3 · Declared gluon launcher does not exist (inventory mismatch found by live doctor)
-
-- **Area:** Sync · tools and doctor
-- **Where:** tools/sync/sync_inventory.xsh (TOOL_EXECUTABLES); tools/sync/sync_locked.xsh (GLUON_COMMANDS)
-- **Problem:** The 2026-12-16 live Linux arm64 lifecycle (docs/verification/xsh-live-linux-arm64-2026-12-16.md) ended with doctor rc 1: missing default launcher ~/.local/bin/gluon. The gluon installer activation installs meson, ninja and gluon-build in ~/.local/bin, but the declared launcher inventory has no gluon mapping, so doctor and launcher smokes expect a `gluon` binary that is never installed.
-- **Recommendation:** Map the gluon tool to the executables its installer actually activates in TOOL_EXECUTABLES (or add the intended `gluon` launcher if one should exist), and add an inventory/doctor fixture case that would have caught the mismatch. Acceptance: live doctor exits 0 after apply and every declared launcher exists.
-- **Fix with:** none
-- **Effort:** S
-
 ### USR-219 · P3 · Uninstall leaves unrecorded installer residue (muse payload, runtime locks, empty cache parents)
 
 - **Area:** Sync · uninstall
