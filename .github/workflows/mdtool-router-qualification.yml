@@ -1,0 +1,81 @@
+name: Scoped mdtool router parity
+on:
+  push:
+    branches: [qualification/mdtool-router-native-20261216]
+permissions:
+  contents: read
+jobs:
+  router:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - shell: bash
+        run: |
+          set -euo pipefail
+          export XSH_MODULE_PATH="$PWD/tools/mdtool"
+          run_xsh() { sh bootstrap/xsh-run x86_64-unknown-linux-musl bootstrap/xsh-runtime.lock "$@"; }
+          run_xsh tools/mdtool/tests/router-test.xsh
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          cat > "$tmp/router.xsh" <<'XSH'
+          use router
+          type Input = {files: List[Str], content: Map[Str], tracked: List[Str], sites: List[Str], limit: Int}
+          proc main(file: Path) -> Result[Unit] {
+            let p = json.read(file)?.require(Input)?
+            let payload = json.encode(router.findings(p.files, p.content, p.tracked, p.sites, p.limit))?
+            print $payload
+          }
+          XSH
+          export ROUTER_TMP="$tmp"
+          python3 - <<'PY'
+          import dataclasses, json, os, subprocess, sys
+          from pathlib import Path
+          sys.path.insert(0,"tools/mdtool/src")
+          import mdtool
+          out=Path(os.environ["ROUTER_TMP"])
+          fixtures={
+              "missing": ({}, [], [], 150),
+              "route": ({
+                  "AGENTS.md": "# Router\n\n[doc](docs/guide.rst)\n[missing](docs/missing.md)\n[tracked-only](docs/tracked.md)\n",
+                  "README.md": "# Testing\n\n```text\nmake ci\n```\n",
+                  "docs/guide.rst": "Guide\n=====\n\n.. toctree::\n\n   Page <reached>\n",
+                  "docs/reached.md": "# Reached",
+                  "docs/site/docusaurus.config.ts": "",
+                  "docs/site/docs/start.md": "# Site page",
+                  "docs/NEWS.md": "# Not a route requirement",
+                  **{f"docs/many/{i}.md": f"# Document {i}" for i in range(7)},
+              }, ["docs/tracked.md"], ["docs/site/docs"], 3),
+              "nested": ({
+                  "pkg/AGENTS.md": "# Heading\n\n## Architecture\n"+("body\n"*35)+"\n## Map and layout\n"+("body\n"*35)+"\n",
+                  "pkg/deep/AGENTS.md":"# Other",
+                  "README.rst": "Title\n=====\n\nTesting\n-------\n\n`see <docs/not-there.rst>`_\n",
+                  "docs/gap.md":"# Unlinked",
+              }, [], [], 150),
+          }
+          files=[p for p in subprocess.check_output(["git","ls-files","--cached","-z"]).decode().split("\0") if p]
+          content={p:Path(p).read_text(errors="replace") for p in files if mdtool.markdown(p) and Path(p).is_file() and not Path(p).is_symlink()}
+          fixtures["corpus"]=(content,files,[],150)
+          for name,(rows,tracked,sites,limit) in fixtures.items():
+              files=sorted(rows)
+              (out/f"{name}.input").write_text(json.dumps(dict(files=files,content=rows,tracked=tracked,sites=sites,limit=limit)))
+              (out/f"{name}.old").write_text(json.dumps([dataclasses.asdict(f) for f in mdtool.router_findings(files,rows,limit,tracked)]))
+          PY
+          for suite in missing route nested corpus; do
+            run_xsh "$tmp/router.xsh" -- "$tmp/$suite.input" > "$tmp/$suite.native"
+          done
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          p=Path(os.environ["ROUTER_TMP"])
+          key=lambda f: (f["file"], f["line"], f["col"], f["code"], f["target"])
+          for suite in ("missing","route","nested","corpus"):
+              a=sorted(json.loads((p/f"{suite}.old").read_text()),key=key)
+              b=sorted(json.loads((p/f"{suite}.native").read_text()),key=key)
+              if a!=b:
+                  print(suite, "legacy only", [f for f in a if f not in b][:12], "native only", [f for f in b if f not in a][:12])
+              assert a==b, (suite,len(a),len(b))
+              print(suite,len(a),"exact findings in report order")
+          PY
