@@ -1,0 +1,40 @@
+name: mdtool cutover staging
+on:
+  push:
+    branches: [qualification/mdtool-refresh-fixture-stage-20261216]
+permissions:
+  contents: read
+jobs:
+  accept:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 3d5b648b703970c4cb7c9b84e35d96d6bc6f06b6
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: .work/oracle
+          ref: 1bd378fd6f3823f9de9c9a91005cfcedd58018ce
+          persist-credentials: false
+      - name: Exercise installed native boundary and frozen comparative fixtures
+        run: |
+          test "$(git rev-parse HEAD)" = "3d5b648b703970c4cb7c9b84e35d96d6bc6f06b6"
+          test "$(git -C .work/oracle rev-parse HEAD)" = 1bd378fd6f3823f9de9c9a91005cfcedd58018ce
+          export MDTOOL_LEGACY="$PWD/.work/oracle/dotfiles/base/.local/bin/mdtool"
+          sh bootstrap/xsh-run x86_64-unknown-linux-musl bootstrap/xsh-runtime.lock --startup
+          mkdir -p "$RUNNER_TEMP/mdtool-bin"
+          ln -s "$PWD/dotfiles/base/.local/bin/mdtool" "$RUNNER_TEMP/mdtool-bin/mdtool"
+          export MDTOOL_NATIVE="$RUNNER_TEMP/mdtool-bin/mdtool"
+          mkdir -p .work/tmp
+          export TMPDIR="$PWD/.work/tmp"
+          sh tools/mdtool/tests/mdtool-test.sh
+          for test in composite-cli duplicates-cli links sphinx-labels repository-scope pointer-docs context-audits prose-pointers rst-file-targets markdown-reference-cli findings-policy references-cli historical-metadata; do
+            sh "tools/mdtool/tests/$test-test.sh"
+          done
+          sh tools/python-allowlist/check.sh
+          printf '%s\n' '/.work/' >> .git/info/exclude
+          sh sync check docs --check
+          if git grep -lE 'tools/mdtool/src/mdtool[.]py|tools/mdtool/pyproject[.]toml|python3 (-I )?dotfiles/base/[.]local/bin/mdtool' -- . ':!tools/todo/tests/fixtures/replay.json'; then exit 1; fi
+          XSH_MODULE_PATH="$PWD/tools/sync:$PWD/dotfiles" sh bootstrap/xsh-run x86_64-unknown-linux-musl bootstrap/xsh-runtime.lock dotfiles/skills-campaign-test.xsh
