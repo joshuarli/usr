@@ -363,6 +363,8 @@ export proc run_lane(root: Path, opts: arguments.RunOptions) -> Result[runner.La
     turns: 1,
     slot: if let spec = opts.slot_pool { record.Slot(pool: spec, id: null, lock: null) } else { null },
     turn_guard: record.TurnGuard(auto_continue_max: opts.auto_continue ?? 0, continues: 0),
+    claim: null,
+    accept: null,
   )
   # The record is written before the lane starts, so a launcher that dies after tmux started still leaves a record that names the lane.
   record.save(run_dir, rec)?

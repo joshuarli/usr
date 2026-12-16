@@ -119,7 +119,7 @@ Apply these only when bringing a whole repository up to this standard with `/sta
 
 Keep these decisions: pnpm owns packages; Node.js owns execution; tsrs owns type checking; Oxlint owns linting and uses tsrs-lint from that same `tsrs` package for type-aware rules; Vite owns frontend compilation; Solid owns UI reactivity; Effect owns I/O and typed failures; Vitest and Playwright own tests. Pure computation stays ordinary TypeScript. Apply only relevant layers: a server needs no Solid, a library no application server.
 
-Target these majors: TypeScript 7, Vite 8, Solid 2, Effect 4, and Vitest 5. For participating fleet repositories, use Stuff's `fleet/policy/typescript-tools.toml` for Node/pnpm and `fleet/policy/frontend-toolchain.toml` for shared frontend package pins. Resolve proposed upgrades from registries and validate the coupled set before updating that authority and its consumers. Outside that baseline, use latest stable Node.js and pnpm when migrating. Solid 2's release-candidate channel and tsrs's prerelease channel are intentional choices while they remain prerelease. Do not silently downgrade the stack, switch to other prereleases, or reinterpret latest stable as latest LTS.
+For new projects without a different policy, target TypeScript 7, Vite 8, Solid 2, Effect 4 and Vitest 5. Resolve Node, pnpm and shared package pins from the project or its declared policy; do not upgrade them as a side effect.
 
 For version-sensitive work, use installed declarations/exports and official versioned guidance. Check releases before changing pins; unversioned examples may target another major. If upstream is unavailable, use installed evidence and identify uncertainty. Do not invent APIs or upgrade blindly.
 
@@ -133,7 +133,7 @@ When in scope, migrate packages and commands using the sections below. Replace e
 
 - Pin the verified pnpm version in project metadata. Declare dependencies in the package that imports them; repair phantom dependencies rather than enabling hoisting. Add workspace structure only when needed.
 - Follow current [pnpm configuration](https://pnpm.io/configuring): non-auth settings belong in `pnpm-workspace.yaml` where applicable, including in a single-package project. Do not retain obsolete `package.json#pnpm` or non-auth `.npmrc` settings. Keep credentials outside committed configuration.
-- For participating fleet repositories, pin Node.js and pnpm from Stuff's `fleet/policy/typescript-tools.toml`; pin shared frontend dependencies from `fleet/policy/frontend-toolchain.toml`. These files own versions; this standard owns responsibilities and migration guidance. Outside the baseline, use latest non-prerelease [Node.js](https://nodejs.org/en/about/previous-releases) for an in-scope runtime migration. Pin the runtime reproducibly with the project's mechanism.
+- Use the project's Node, pnpm and shared frontend pins. Its chosen version source owns numbers; this standard owns responsibilities and migration order.
 - Use native ESM, explicit package boundaries, and Web/Node built-ins where they fit. Preserve actual deployment/browser requirements during migrations. Native Node type stripping is not a build pipeline for Solid TSX or published libraries.
 
 ### Compiler, lint, and build

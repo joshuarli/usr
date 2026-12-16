@@ -4,6 +4,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { once } from "node:events";
 import guardModel, { assertDirectModel, assertSelection, credentialPlaceholder, effort, guardResponses, modelId, provider, readCredential } from "./codex-api-guard.mjs";
 
+delete process.env.OSC7577_TOKEN;
 const [runtime, agentDir, mode, ...extra] = process.argv.slice(2);
 const checkOnly = mode === "--check";
 const roleName = "pi-codex-api-worker";

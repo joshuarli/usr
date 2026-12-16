@@ -16,9 +16,9 @@ Prove that a newcomer with a fresh Linux box, a clone and the repository's own d
 
 **Trace the branches a fresh host takes.** Build files often pick a target, toolchain or wrapper from the host: a `Makefile` that turns a glibc host into a musl target, or that uses a wrapper only when one is on `PATH`. Note which branch the capsule's distribution takes, and whether CI ever runs that branch. A default path that CI never runs is the likeliest to be broken. Check that dependency sources, including registry mirrors and source replacements, are reachable without credentials, or that the docs say how to get them. Confirm each link on the newcomer path, such as the README's contributing link, resolves.
 
-**Pick the capsule.** Capsules cover the supported hosts in the `platform` standard and nothing older. Run two by default: Alpine at the fleet's pinned musl base (`fleet/policy/musl-toolchain.toml` in laputa-systems/stuff), the musl-native host, and `ubuntu:26.04`, the hosted-runner distribution where glibc only runs static musl binaries. Add the distributions the owner names. Do not run older distributions or add fallbacks for them. Run the native architecture. A second architecture runs on native hardware too: emulation below the CPU floor, such as amd64 under Rosetta on Apple silicon, is not a supported host and proves nothing.
+**Pick the capsule.** Choose pristine distributions and architectures within the project's declared support set, one for each materially different setup path. Use a base the project names when applicable. Do not infer support from the agent's tools; label emulation separately from native qualification.
 
-**Give the capsule Docker.** Supported development hosts run a Docker daemon, so a repository's Docker-based builds and tests belong on the default path and are not optional extras. Run the capsule `--privileged`, have the bootstrap install the distribution's Docker engine, and start `dockerd` inside it. Do not mount the host's Docker socket instead: the host daemon resolves bind mounts against host paths, so a nested `docker run -v` of the clone inside the capsule mounts the wrong directory or nothing. Images the repository pulls or builds count toward the cold cost.
+**Container-dependent projects.** If the documented development path requires an engine, use the project's engine in an authorized disposable nested environment. Do not mount the host engine socket. Report the gate as unverified if the required isolation or privileges are unavailable.
 
 ## Run it
 
@@ -36,7 +36,7 @@ Prove that a newcomer with a fresh Linux box, a clone and the repository's own d
 
 **Make the path one command.** Add or update a small idempotent bootstrap script, such as `scripts/setup-dev`. It installs the distribution packages for the verified families, the pinned toolchain, and the locked dependencies, and it fails clearly on an unverified distribution. Write a short development doc with the bootstrap command, a package table with each package's consumer, the measured cold-build cost, and the optional tools with how to obtain them. Link the doc from the README.
 
-**Bootstrap Python through buildlib** when the build needs Python newer than the distribution ships or the repository uses buildlib: [procedure](references/buildlib.md).
+If the project pins Python through Buildlib, use its documented bootstrap and verify the selected interpreter. Otherwise use the project's declared setup.
 
 **Rerun until green, then once cold.** Each fix gets a new commit and a rerun of the failing step. When everything passes, run the final cold capsule from a fresh clone of the final commit.
 

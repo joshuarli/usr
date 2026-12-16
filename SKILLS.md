@@ -21,7 +21,7 @@ You rarely need to name a skill. Auto skills load from an ordinary request. Name
 
 | Skill | Mode | Use it to |
 | --- | --- | --- |
-| `p` | Explicit; inline procedure for long owner messages | Refine a rough request into a self-contained expert prompt without changing intent or authority: `/p <task>` or bare `/p` for the preceding task. Use `$p` in Codex or fx, `/skill:p` in Pi. The shared >2,048 UTF-8 byte rule instead uses the inline procedure and `simplify` in the original task, without emitting a draft. |
+| `p` | Explicit | Refine a rough request into a self-contained expert prompt without changing intent or authority: `/p <task>` or bare `/p` for the preceding task. Use `$p` in Codex or fx, `/skill:p` in Pi. The shared >2,048 UTF-8 byte rule instead uses the inline procedure for long owner messages and `simplify` in the original task, without emitting a draft. |
 | `eli5` | Explicit | Give a short, simple, technically correct version of the topic, or of your last reply, without dumbing it down. |
 | `yea` | Explicit | Approve everything in the agent's last reply: it continues, does every recommendation in full, and settles each open question as it recommended. Nothing the reply did not name is approved. |
 | `hurry-up` | Explicit | Tell the agent to finish and cut verification. Run it with `/hurry-up`. |
@@ -111,7 +111,7 @@ Repo upkeep and getting work merged.
 
 | Skill | Mode | Use it to |
 | --- | --- | --- |
-| `audit-jstack` | Explicit | Improve the agent system from evidence: audit instructions, judge from sessions whether each skill earns its place, and make repeated mistakes impossible (architecture, then types, then a lint, then a test, docs last). `/audit-jstack past 2h` reads recent sessions; `/audit-jstack <repo>` targets the mistakes agents repeat in that repo, for example after you correct the same one twice. |
+| `audit-jstack` | Explicit | Reduce tokens and friction per verified task. Trace Code Mode, agent-first CLIs and harness overhead, judge skills and instructions, and prevent repeated failures. `/audit-jstack past 2h` samples recent sessions and `/audit-jstack <repo>` targets one repo. |
 | `create-verification-skill` | Explicit | Write or refresh a repo-local skill that checks a project's real user-facing behavior. `do` looks for one. |
 | `todo` | Auto | Save work for later as a `TODO.md` ticket (P1 to P4) or an RFC. Ask for "save this as a todo". |
 

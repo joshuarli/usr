@@ -4,14 +4,76 @@ use xsh_test
 type Options = {prompt: Str, print: Bool}
 type Capture = {argv: List[Str], env: Map[Str], options: Options}
 
+const RESUME_TOKEN = "fixture-osc7577-token-0123456789"
+const RESUME_SEQUENCE = rx"\x1b\]7577;([^\x1b]*):mac=([0-9a-f]{64})\x1b\\"
+const CONTROL = rx"[\x00-\x1f\x7f\u{80}-\x{9f}]"
+
 let source = p".".resolve()?
 let launcher = fp"{env.get_or("PI_CODEX_API_SOURCE_ROOT", f"{source}")?}/dotfiles/base/.local/bin/pi-codex-api-interactive"
+
+proc pairs(body: Str) -> Map[Str] {
+  var fields: Map[Str] = {}
+  for part in body.split(":") {
+    if let at = part.find("=") {
+      fields = fields.set(part.byte_slice(0, length: at), part.byte_slice(at + 1))
+    }
+  }
+  fields
+}
+
+proc resume_reports(text: Str, label: Str) -> Result[List[Map[Str]], Error] {
+  var found: List[Map[Str]] = []
+  let now = time.now() / 1000
+  for hit in RESUME_SEQUENCE.find(text) {
+    xsh_test.expect(hit.text.byte_len() <= 2048, f"{label}: report exceeds 2048 bytes")?
+    let parts = RESUME_SEQUENCE.captures(hit.text)
+    xsh_test.same_int(f"{label}: captures", parts.len(), 3)?
+    let body = parts[1]
+    let mac = parts[2]
+    xsh_test.same(f"{label}: mac", bytes.from_text(body + ":" + RESUME_TOKEN).sha256().hex(), mac)?
+    let fields = pairs(body)
+    let stamp = (fields.get("time") ?? "").parse_int() ?? 0
+    xsh_test.expect(stamp <= now + 1 and now - stamp <= 60, f"{label}: timestamp is stale or in the future")?
+    xsh_test.expect("pid" in fields, f"{label}: report has no pid")?
+    found = found + [fields]
+  }
+  Ok(found)
+}
+
+proc decode_text(encoded: Str, label: Str) -> Result[Str, Error] {
+  let raw = match encoded.base64_decode() {
+    Ok(value) => value
+    Err(_) => { return Err(xsh_test.TestError.Failed(f"{label}: invalid base64")) }
+  }
+  let text = match raw.utf8() {
+    Ok(value) => value
+    Err(_) => { return Err(xsh_test.TestError.Failed(f"{label}: invalid UTF-8")) }
+  }
+  xsh_test.expect(!CONTROL.matches(text), f"{label}: decoded text contains a control character")?
+  Ok(text)
+}
+
+proc check_resume_report(fields: Map[Str], pid: Int, cwd: Str, label: Str) -> Result[Unit, Error] {
+  xsh_test.same_int(f"{label}: pid", (fields.get("pid") ?? "").parse_int() ?? 0, pid)?
+  xsh_test.expect("argv" in fields and "cwd" in fields and "clear" not in fields, f"{label}: report fields")?
+  let encoded = (fields.get("argv") ?? "").split(",")
+  let argv = [decode_text(part, f"{label}: argv")? for part in encoded]
+  xsh_test.expect(argv == ["pi-codex-api-interactive", "--continue"], f"{label}: argv is {json.encode(argv)?}")?
+  xsh_test.same(f"{label}: cwd", decode_text(fields.get("cwd") ?? "", f"{label}: cwd")?, cwd)
+}
+
+proc check_clear(fields: Map[Str], pid: Int, label: Str) -> Result[Unit, Error] {
+  xsh_test.same_int(f"{label}: pid", (fields.get("pid") ?? "").parse_int() ?? 0, pid)?
+  xsh_test.expect((fields.get("clear") ?? "") == "1" and "argv" not in fields and "cwd" not in fields, f"{label}: clear fields")?
+  Ok()
+}
 let node_source = r"""
 import json, os, signal, sys
 from pathlib import Path
 assert "OPENAI_API_KEY" not in os.environ
 assert "CODEX_API_KEY" not in os.environ
 assert "NODE_OPTIONS" not in os.environ
+assert "OSC7577_TOKEN" not in os.environ
 if "--check" in sys.argv:
     assert "PI_CODEX_API_KEY_FD" not in os.environ
     if os.environ.get("FIXTURE_PREFLIGHT") == "fail":
@@ -41,13 +103,16 @@ proc no_vault(label: Str, rig: pi_launcher.Rig) -> Result[Unit, Error] {
 }
 
 proc print_credential_pipe_and_failure_status(rig: pi_launcher.Rig) -> Result[Unit, Error] {
-  let result = pi_launcher.invoke(rig, launcher, ["--print", "fixture prompt"], {FIXTURE_EXIT: "7"})?
+  let result = pi_launcher.invoke(rig, launcher, ["--print", "fixture prompt"],
+                                  {FIXTURE_EXIT: "7", OSC7577_TOKEN: RESUME_TOKEN})?
   xsh_test.same_int(result.err, result.code, 7)?
   let text = fp"{rig.root}/capture.json".read_text()?
   let capture = json.decode(text)?.require(Capture)?
   xsh_test.same("prompt", capture.options.prompt, "fixture prompt")?
   xsh_test.expect(capture.options.print, "print option was not set")?
   xsh_test.lacks("capture", text, pi_launcher.secret())?
+  xsh_test.same("PI_PROGRAM_STATUS", capture.env.get("PI_PROGRAM_STATUS")?, "1")?
+  xsh_test.lacks("resume report", result.out + result.err, "\x1b]7577;")?
   xsh_test.expect(json.decode(fp"{rig.root}/vault-call.json".read_text()?)?.require(List[Str])? == ["get", "CODEX_API_KEY"], "vault arguments differ")?
   xsh_test.expect(!Path(capture.argv[2]).exists()?, "profile directory was kept")?
   xsh_test.expect(Path(capture.argv[3]).is_dir()?, "work directory is missing")
@@ -101,7 +166,7 @@ proc terminal_session_restores_the_terminal_and_hints_resume(rig: pi_launcher.Ri
   let pty = unix.open_pty()?
   defer { unix.close_fd(pty.master)? }
   let command = process.command_argv("/bin/sh", ["/bin/sh", launcher.display()], cwd: rig.repo,
-                                     env: {key: bytes.from_text(value) for {key, value} in pi_launcher.environment(rig, {FIXTURE_EXIT: "3"})})
+                                     env: {key: bytes.from_text(value) for {key, value} in pi_launcher.environment(rig, {FIXTURE_EXIT: "3", OSC7577_TOKEN: RESUME_TOKEN})})
   let child = unix.spawn_with_tty(command, pty.name)?
   unix.close_fd(pty.replica)?
   let rest = xsh_test.pty_read(pty.master, "", 300)?
@@ -117,8 +182,17 @@ proc terminal_session_restores_the_terminal_and_hints_resume(rig: pi_launcher.Ri
   xsh_test.has("terminal backstop", rest.text, "\u{1b}[?25h")?
   xsh_test.has("resume hint", rest.text, "Resume this API profile with: pi-codex-api-interactive --continue")?
   xsh_test.lacks("terminal output", rest.text, pi_launcher.secret())?
+  xsh_test.lacks("resume token", rest.text, RESUME_TOKEN)?
+  let reports = resume_reports(rest.text, "terminal session")?
+  xsh_test.same_int("program resume sequences", reports.len(), 2)?
+  check_resume_report(reports[0], child.pid, rig.repo.resolve()?.display(), "resume report")?
+  check_clear(reports[1], child.pid, "resume clear")?
+  let report_at = rest.text.find(":argv=") ?? -1
+  let clear_at = rest.text.find(":clear=1") ?? -1
+  xsh_test.expect(report_at >= 0 and clear_at > report_at, "resume report did not precede clear")?
   let capture = json.decode(fp"{rig.root}/capture.json".read_text()?)?.require(Capture)?
-  xsh_test.expect(!capture.options.print, "print option was set")
+  xsh_test.expect(!capture.options.print, "print option was set")?
+  xsh_test.expect("OSC7577_TOKEN" not in capture.env, "resume token reached the job")
 }
 
 proc help_and_version_are_offline_and_do_not_unlock(rig: pi_launcher.Rig) -> Result[Unit, Error] {

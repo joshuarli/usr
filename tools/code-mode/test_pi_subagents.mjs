@@ -157,8 +157,8 @@ async function run({ steps, agents = {}, prompt = "Run the fixture.", experiment
 }
 
 const contract = {
-  scout: { model: "muse-spark-1.3-contributor", tools: ["find", "grep", "ls", "read", "subagent", "subagent_supervisor"], allowedAgents: ["scout"] },
-  mechanic: { model: "muse-spark-1.3-contributor", tools: ["bash", "edit", "find", "grep", "ls", "read", "subagent", "subagent_supervisor", "write"], allowedAgents: ["mechanic", "scout"] },
+  scout: { model: "deepseek-v4.1-flash", tools: ["find", "grep", "ls", "read", "subagent", "subagent_supervisor"], allowedAgents: ["scout"] },
+  mechanic: { model: "deepseek-v4.1-flash", tools: ["bash", "edit", "find", "grep", "ls", "read", "subagent", "subagent_supervisor", "write"], allowedAgents: ["mechanic", "scout"] },
   worker: { model: "deepseek-v4.1-flash", tools: ["bash", "edit", "find", "grep", "ls", "read", "subagent", "subagent_supervisor", "write"], allowedAgents: ["mechanic", "scout", "worker"] },
   expert: { model: "deepseek-v4.1-flash", tools: ["bash", "edit", "find", "grep", "ls", "read", "subagent", "subagent_supervisor", "write"], allowedAgents: ["expert", "mechanic", "scout", "worker"] },
 };
@@ -303,7 +303,7 @@ const hostPath = join(source, "tools/pi/codex-api-interactive.mjs");
 const apiKey = "sk-fixture-only";
 const apiRoles = {
   "pi-codex-api-scout": { model: "gpt-6-luna", tools: ["find", "grep", "ls", "read"] },
-  "pi-codex-api-mechanic": { model: "gpt-6-luna", tools: ["bash", "edit", "find", "grep", "ls", "read", "write"] },
+  "pi-codex-api-mechanic": { model: "gpt-6-luna", tools: ["bash", "codemode", "edit", "find", "grep", "ls", "read", "write"] },
   "pi-codex-api-worker": { model: "gpt-6.2-sol", tools: ["bash", "codemode", "edit", "find", "grep", "ls", "read", "write"] },
   "pi-codex-api-expert": { model: "gpt-6.2-sol", tools: ["bash", "codemode", "edit", "find", "grep", "ls", "read", "write"] },
 };
@@ -393,7 +393,7 @@ const apiOutputs = body => body.input.filter(item => item.type === "function_cal
   for (const [name, options] of Object.entries({ luna: { model: "gpt-6-luna" }, "sol-high": { thinking: "high" } })) {
     const ordinary = await runApi(name, [{ text: "done" }], { options });
     assert.equal(ordinary.status, 0, ordinary.stderr);
-    assert.deepEqual(apiTools(ordinary.bodies[0]), apiTools(parent.bodies[0]).filter(tool => tool !== "codemode"), name);
+    assert.deepEqual(apiTools(ordinary.bodies[0]), apiTools(parent.bodies[0]), name + " parent offers codemode");
   }
   const disabled = await runApi("codemode-off", [
     { call: "subagent", args: { agent: "pi-codex-api-worker", task: "Probe rollback.", async: false } },

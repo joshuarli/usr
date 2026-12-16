@@ -248,7 +248,7 @@ export proc parse(prog: Str, specs: List[Spec], argv: List[Str]) -> Result[Parse
 }
 
 ## The environment names a launcher sets for Pi itself; they are never stripped.
-export const OWN_ENVIRONMENT = ["PI_CODING_AGENT_DIR", "PI_OFFLINE", "PI_SKIP_VERSION_CHECK"]
+export const OWN_ENVIRONMENT = ["PI_CODING_AGENT_DIR", "PI_OFFLINE", "PI_PROGRAM_STATUS", "PI_SKIP_VERSION_CHECK"]
 
 ## A verified Pi release: its directory and the builder revision of the pin that selected it.
 export type Runtime = {path: Path, builder: Str}
@@ -270,14 +270,14 @@ export proc runtime(root: Path) -> Result[Runtime, Error] {
   Ok(Runtime(path: selected.resolve()?, builder: pin.builder_revision))
 }
 
-## The environment names to strip from a Pi child: inherited OpenAI, Codex, Pi and Azure settings and Node preload paths, except the keep names.
+## The environment names to strip from a Pi child: inherited OpenAI, Codex, Pi and Azure settings, Node preload paths and the terminal resume token, except the keep names.
 export proc ignored_names(keep: List[Str]) -> Result[List[Str], Error] {
   var names: List[Str] = []
   for entry in env.entries()? {
     match entry.name.utf8() {
       Ok(name) => {
         let prefixed = name.starts_with("OPENAI_") or name.starts_with("CODEX_") or name.starts_with("PI_") or name.starts_with("AZURE_OPENAI_")
-        if (prefixed or name in ["NODE_OPTIONS", "NODE_PATH"]) and name not in keep { names = names + [name] }
+        if (prefixed or name in ["NODE_OPTIONS", "NODE_PATH", "OSC7577_TOKEN"]) and name not in keep { names = names + [name] }
       }
       Err(_) => {}
     }
@@ -285,9 +285,9 @@ export proc ignored_names(keep: List[Str]) -> Result[List[Str], Error] {
   Ok(names)
 }
 
-## The environment the launcher itself gives Pi: a private agent directory, offline mode and no version check.
+## The environment the launcher itself gives Pi: a private agent directory, offline mode, forced status reports and no version check.
 export pure agent_overlay(private: Path) -> Map[Bytes] {
-  {PI_CODING_AGENT_DIR: bytes.from_text(private.display()), PI_OFFLINE: bytes.from_text("1"), PI_SKIP_VERSION_CHECK: bytes.from_text("1")}
+  {PI_CODING_AGENT_DIR: bytes.from_text(private.display()), PI_OFFLINE: bytes.from_text("1"), PI_PROGRAM_STATUS: bytes.from_text("1"), PI_SKIP_VERSION_CHECK: bytes.from_text("1")}
 }
 
 ## argv run with every ignored inherited name stripped, keeping the names in keep.

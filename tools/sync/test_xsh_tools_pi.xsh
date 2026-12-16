@@ -726,7 +726,7 @@ proc receipt_and_launcher_bytes(c: xp.Case) -> Result[Unit, Error] {
   xp.has("receipt files", receipt_bytes.utf8()?, "\"files\": {\"bin/pi\": {\"mode\": 493, \"sha256\": \"")?
   xp.same_json("receipt pin", receipt.get("pin")?, json.decode(part(c, "pin")?)?)?
   xp.expect(launcher.starts_with("#!/bin/sh\n# Bundled in usr;"), "the launcher does not start with the bundled header")?
-  xp.has("launcher", launcher, "export PI_OFFLINE=1 PI_SKIP_VERSION_CHECK=1\n")?
+  xp.has("launcher", launcher, "export PI_OFFLINE=1 PI_SKIP_VERSION_CHECK=1 PI_PROGRAM_STATUS=1\n")?
   xp.has("launcher", launcher, " \"$@\"\nfi\nexec node ")
 }
 

@@ -8,11 +8,11 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { PiPort } from "../src/bridge.ts"
 import { codexResult } from "../src/codex.ts"
-import { commandResult } from "../src/command.ts"
 import type { InspectionDeps } from "../src/inspect.ts"
-import { decodeSession, encodeSession } from "../src/session.ts"
+import { decodeSession, encodeSession, type Session } from "../src/session.ts"
+import type { PiSelection } from "../src/policy.ts"
 
-export const PI_MODEL = { providerID: "opencode-go", id: "deepseek-v4.1-flash", variant: "high" }
+export const PI_MODEL: PiSelection = { providerID: "opencode-go", id: "deepseek-v4.1-flash", variant: "high" }
 export const PI_ID = "ses_0123456789abcdef0123456789abcdef"
 
 export function git(cwd: string, ...args: string[]): string {
@@ -89,20 +89,31 @@ export function runFor(repo: Repo, name: string, pid: number, extra: Record<stri
   }
 }
 
+export const CODEX_PIN = { model: "gpt-6.1-terra", effort: "high" } as const
+
+const SESSION_FIELDS = ["cwd", "title", "task", "tier", "scope", "attempts", "lane_branch", "admitting_parent",
+  "continuations", "steers", "cancel_requested", "fallback_reason", "fallback_detail", "fallback_blocked",
+  "attempt_extensions", "pending_steer", "last_steer", "owner"] as const
+
 export function writeSession(repo: Repo, n: number, fields: Record<string, unknown> = {}): string {
   const id = sessionId(n)
-  const record = {
-    schema_version: 1, id, cwd: repo.cwd, title: "Lane " + n, task: "Do the task", tier: "worker",
+  const run = fields.command_run ?? runFor(repo, "lane-" + n, 1)
+  const session: Session = {
+    id, cwd: repo.cwd, title: "Lane " + n, task: "Do the task", tier: "worker",
     scope: { base_revision: repo.base, writable_paths: ["README"], acceptance_proof: "Run the check", attempt_limit: 2, stop_on: "Scope change" },
-    attempts: 1, backend: "command-code", command_model: "deepseek/deepseek-v4.1-flash", command_effort: "high",
-    codex_model: "gpt-6.2-sol", codex_effort: "medium", execution_order: "codex-first", pi_candidates: [PI_MODEL],
-    ...fields,
+    plan: { kind: "codex-last", pi: [PI_MODEL], codex: CODEX_PIN },
+    execution: { kind: "process", executor: "codex", selection: CODEX_PIN, run: run as never },
+    attempts: 1,
   }
-  writeFileSync(join(repo.directory, id + ".json"), JSON.stringify(record))
+  if (fields.plan !== undefined) session.plan = fields.plan as Session["plan"]
+  if (fields.execution !== undefined) session.execution = fields.execution as Session["execution"]
+  for (const key of SESSION_FIELDS) if (fields[key] !== undefined) (session as unknown as Record<string, unknown>)[key] = fields[key]
+  const encoded: Record<string, unknown> = { ...encodeSession(session) }
+  if (fields.schema_version !== undefined) encoded.schema_version = fields.schema_version
+  writeFileSync(join(repo.directory, id + ".json"), JSON.stringify(encoded))
   return id
 }
 
-/** Rewrite a stored v1 record in the current format, exactly as the bridge would save it. */
 export function migrate(repo: Repo, id: string): string {
   const path = join(repo.directory, id + ".json")
   const session = decodeSession(JSON.parse(readFileSync(path, "utf8")), repo.cwd, id)
@@ -110,11 +121,12 @@ export function migrate(repo: Repo, id: string): string {
   return id
 }
 
-export function writeLog(path: string, lines: Array<string | Record<string, unknown>>): void {
-  writeFileSync(path, lines.map((line) => (typeof line === "string" ? line : JSON.stringify(line)) + "\n").join(""))
+export function writeLog(path: string, lines: Array<string | Record<string, unknown> | Array<string | Record<string, unknown>>>): void {
+  const flat = lines.flatMap((line) => Array.isArray(line) ? line : [line])
+  writeFileSync(path, flat.map((line) => (typeof line === "string" ? line : JSON.stringify(line)) + "\n").join(""))
 }
 
-export function commandLane(repo: Repo, n: number, pid: number, lines: Array<string | Record<string, unknown>>,
+export function codexLane(repo: Repo, n: number, pid: number, lines: Array<string | Record<string, unknown> | Array<string | Record<string, unknown>>>,
   fields: Record<string, unknown> = {}): string {
   const run = runFor(repo, "lane-" + n, pid)
   writeLog(run.output, lines)
@@ -123,8 +135,13 @@ export function commandLane(repo: Repo, n: number, pid: number, lines: Array<str
 
 export const toolQueued = (description: string) =>
   ({ type: "event", event: { type: "tool_queued", toolName: "shell_command", input: { description } } })
-export const commandResultLine = (subtype: string, extra: Record<string, unknown> = {}) =>
-  ({ type: "result", subtype, ...extra })
+export const codexResultLines = (subtype: string, extra: Record<string, unknown> = {}) => [
+  { type: "thread.started", thread_id: (extra.sessionId as string | undefined) ?? "codex-session-1" },
+  ...(extra.finalText === undefined ? [] : [{ type: "item.completed", item: { type: "agent_message", text: extra.finalText as string } }]),
+  subtype === "success"
+    ? { type: "turn.completed", usage: extra.usage }
+    : { type: "turn.failed", error: subtype === "max_turns" ? "turn limit reached" : extra.error, usage: extra.usage },
+]
 
 export function writePiChild(repo: Repo, pid: number, result?: Record<string, unknown>): { output: string; errors: string } {
   const output = join(repo.directory, "pi.result.json"), errors = join(repo.directory, "pi.stderr")
@@ -142,7 +159,7 @@ export function writePiChild(repo: Repo, pid: number, result?: Record<string, un
 
 export function piSession(repo: Repo, n: number, fields: Record<string, unknown> = {}): string {
   return writeSession(repo, n, {
-    backend: "pi", pi_id: PI_ID, primary_model: PI_MODEL, pi_candidates: [], ...fields,
+    execution: { kind: "pi", selection: PI_MODEL, session_id: PI_ID }, ...fields,
   })
 }
 
@@ -154,7 +171,7 @@ export function unusedApi(): PiPort {
 }
 
 export function realDeps(api: PiAdapter = piAdapter(unusedApi())): InspectionDeps {
-  return { api, command: { status: commandResult }, codex: { status: codexResult } }
+  return { api, codex: { status: codexResult } }
 }
 
 export function collect() {

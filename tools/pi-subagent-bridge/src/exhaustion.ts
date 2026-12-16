@@ -8,7 +8,7 @@ export const ACCOUNT_EXHAUSTION_MS = 24 * 60 * 60 * 1000
 export const MAX_EXHAUSTION_MS = 30 * 24 * 60 * 60 * 1000
 
 export type RouteRef =
-  | { readonly executor: "command-code" | "codex"; readonly model: string }
+  | { readonly executor: "codex"; readonly model: string }
   | { readonly executor: "pi"; readonly providerID: string; readonly id: string }
 
 export type ExhaustedRoute = { readonly until: number; readonly reason: string; readonly recorded_at: string }

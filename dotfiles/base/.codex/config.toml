@@ -64,12 +64,6 @@ gpt-6-astra = 4
 "gpt-6.1-sol" = 4
 "gpt-6.2-sol" = 4
 
-[model_providers.openrouter]
-name = "openrouter"
-base_url = "https://openrouter.ai/api/v1"
-env_key = "OPENROUTER_API_KEY"
-wire_api = "responses"
-
 [notice]
 hide_rate_limit_model_nudge = true
 
@@ -287,6 +281,9 @@ trust_level = "trusted"
 trust_level = "trusted"
 
 [projects."/home/josh/repos/laputa-systems/manganese"]
+trust_level = "trusted"
+
+[projects."/Users/josh/repos/iac"]
 trust_level = "trusted"
 
 [[hooks.SessionStart]]

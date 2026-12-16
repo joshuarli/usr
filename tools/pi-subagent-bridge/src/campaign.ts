@@ -3,7 +3,8 @@ import { homedir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { readStateDir } from "./git.ts"
 import { inspectStored, sessionPath, type InspectionDeps, type Snapshot } from "./inspect.ts"
-import { isSessionId } from "./session.ts"
+import { isRecord } from "./scope.ts"
+import { STEER_LIMIT, TURN_LIMIT_CONTINUATIONS, isSessionId } from "./session.ts"
 import { systemClock, type Clock } from "./watch.ts"
 import { isNativeId, type NativeLane } from "./scope-check.ts"
 
@@ -67,6 +68,48 @@ function stateDirectories(arguments_: string[], context: CampaignContext): strin
 }
 
 type Entry = { snapshot: Snapshot; record: string }
+
+/** A snapshot that stays listed after its recorded worktree was removed. Only read-only
+ *  campaign commands use it; mutating commands still refuse a missing worktree. */
+type CampaignSnapshot = Snapshot & { worktree_missing?: boolean }
+
+function worktreeMissing(snapshot: Snapshot): boolean {
+  return (snapshot as CampaignSnapshot).worktree_missing === true
+}
+
+/** Rebuild the listing for a stored session whose recorded worktree is gone, so one
+ *  stale session cannot break listing or waiting for the rest. Returns null when the
+ *  worktree still exists, so unrelated inspection failures keep throwing. */
+function missingWorktreeSnapshot(directory: string, id: string, error: unknown): CampaignSnapshot | null {
+  const reason = error instanceof Error ? error.message : String(error)
+  let raw: unknown
+  try {
+    raw = JSON.parse(readFileSync(sessionPath(directory, id), "utf8"))
+  } catch {
+    return null
+  }
+  if (!isRecord(raw) || typeof raw.cwd !== "string") return null
+  try {
+    realpathSync(raw.cwd)
+    return null
+  } catch {
+    /* The recorded worktree is gone; report the stale session instead of throwing. */
+  }
+  const text = (value: unknown): string => (typeof value === "string" && value ? value : "unknown")
+  return {
+    observed_at: new Date().toISOString(), id, admitting_parent: "unknown", title: text(raw.title), tier: "unknown",
+    worktree: raw.cwd, base_revision: "unknown", head: "unknown", backend: text(raw.backend), model: "unknown",
+    effort: "unknown", execution_state: "unknown", attention: "unknown", last_assistant_text: "unknown",
+    error: reason, usage: "unknown", pid: "unknown", last_activity: "unknown", last_event: "unknown", tool: null,
+    pending_questions: [], changed_paths: "unknown", out_of_scope_paths: "unknown", head_unchanged: "unknown",
+    head_on_lane: "unknown", commits_since_base: "unknown", acceptance_claim: "unknown", stopped_on: "unknown",
+    stop_condition_valid: "unknown", incomplete_reason: null, continuations: "unknown", attempt_extensions: "unknown",
+    continuation_limit: TURN_LIMIT_CONTINUATIONS, steers: "unknown", steer_limit: STEER_LIMIT, pending_steer: null,
+    last_steer: null, fallback_reason: "unknown", fallback_notice: "unknown", fallback_detail: "unknown", reason,
+    owner_id: null, owner_generation: null, owner_active: "unknown", worktree_missing: true,
+  }
+}
+
 async function discover(directories: string[], deps: InspectionDeps): Promise<Entry[]> {
   const seen = new Set<string>(), entries: Entry[] = []
   for (const directory of directories) {
@@ -76,7 +119,15 @@ async function discover(directories: string[], deps: InspectionDeps): Promise<En
       const id = name.slice(0, -".json".length)
       if (!name.endsWith(".json") || !isSessionId(id) || seen.has(id)) continue
       seen.add(id)
-      entries.push({ snapshot: await inspectStored(directory, id, deps), record: sessionPath(directory, id) })
+      let snapshot: Snapshot
+      try {
+        snapshot = await inspectStored(directory, id, deps)
+      } catch (error) {
+        const stale = missingWorktreeSnapshot(directory, id, error)
+        if (!stale) throw error
+        snapshot = stale
+      }
+      entries.push({ snapshot, record: sessionPath(directory, id) })
     }
   }
   return entries
@@ -111,7 +162,7 @@ async function wait(arguments_: string[], context: CampaignContext): Promise<num
     const finished = pending.filter(({ snapshot }) => snapshot.attention !== "active")
     if (finished.length) {
       for (const { snapshot } of finished)
-        context.stdout([snapshot.id, snapshot.execution_state, snapshot.worktree, cell(snapshot.title)].join(" ") + "\n")
+        context.stdout([snapshot.id, snapshot.execution_state, snapshot.worktree, cell(snapshot.title)].join(" ") + (worktreeMissing(snapshot) ? " worktree-missing" : "") + "\n")
       return 0
     }
     let nap = pollMs
@@ -154,7 +205,7 @@ async function list(arguments_: string[], context: CampaignContext): Promise<num
       typeof snapshot.continuations === "number" && snapshot.continuations > 0 ? " continuations=" + snapshot.continuations : "",
       typeof snapshot.steers === "number" && snapshot.steers > 0 ? " steers=" + snapshot.steers : "",
     ].join("")
-    context.stdout(snapshot.id + " " + snapshot.execution_state + " " + humanAge(age) + " " + snapshot.worktree + budgets + "\n")
+    context.stdout(snapshot.id + " " + snapshot.execution_state + " " + humanAge(age) + " " + snapshot.worktree + budgets + (worktreeMissing(snapshot) ? " worktree-missing" : "") + "\n")
   }
   for (const lane of native) context.stdout(lane.id + " native " + lane.cwd + " " + cell(lane.title) + " scope=" + (lane.last_scope_check ? (lane.last_scope_check.in_scope ? "in" : "out") : "unchecked") + "\n")
   return 0

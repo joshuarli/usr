@@ -53,7 +53,7 @@
     "expert": {
       "description": "Deep reasoning for hard, ambiguous, or high-risk slices",
       "mode": "subagent",
-      "model": "opencode-go/deepseek-v4.1-flash#high"
+      "model": "opencode-go/deepseek-v4.1-flash#max"
     }
   },
   "mcp": {
@@ -64,6 +64,10 @@
           "agent-mail",
           "mcp"
         ]
+      },
+      "sentry": {
+        "type": "remote",
+        "url": "https://mcp.sentry.dev/mcp"
       }
     }
   }

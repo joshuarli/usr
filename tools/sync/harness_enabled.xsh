@@ -13,7 +13,7 @@ usage: harness-enabled [-h] [--version] [--auth-export | --launch ...]
 Check the current usr checkout's harness switches without starting or probing clients.
 
 positional arguments:
-  HARNESS        switch ID: antigravity, claude, codex, command-code, copilot,
+  HARNESS        switch ID: antigravity, claude, codex, copilot,
                  deepseek, devin, devin-free, fx, muse, opencode, opencode-go,
                  pi, pi-subagent-bridge; aliases listed below
 
@@ -26,7 +26,7 @@ options:
                  selected model
 
 Aliases:
-  cmd = command-code; agy = antigravity; dsh = deepseek.
+  agy = antigravity; dsh = deepseek.
 
 Inputs:
   The current checkout's harnesses.json is the only enable/disable source.
@@ -42,7 +42,7 @@ Exit status:
   2  Invalid arguments or malformed/unreadable configuration.
 
 Examples:
-  harness-enabled cmd
+  harness-enabled codex
   harness-enabled opencode --auth-export
   harness-enabled pi --launch --provider devin --model MODEL
   harness-enabled pi --launch -- --literal-prompt

@@ -9,7 +9,7 @@ paths = [
   "/tools/checks/check_registry.xsh",
   "/tools/hook-fastpath/",
   "/tools/standards/",
-  "/tools/skills/skills.ts",
+  "/tools/skills/",
   "/tools/pi-subagent-bridge/src/policy.ts",
   "/tools/pi-subagent-bridge/src/tier-policy.ts",
   "/harnesses.json",

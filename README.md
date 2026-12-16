@@ -7,7 +7,7 @@ This repository installs my home configuration, personal commands, and machine s
 [`harnesses.json`](harnesses.json) is the single on/off configuration for every
 harness, provider and the shared subagent bridge. Change one boolean, then run `make generate` to refresh
 the checked-in agent instructions, routing summaries and visualization.
-`make check-generated` checks that they agree. Command Code is off; the
+`make check-generated` checks that they agree. The
 previously disabled DeepSeek Harness also remains off.
 
 The shared bridge is off with `"pi-subagent-bridge": false`; every enabled

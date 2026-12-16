@@ -15,12 +15,12 @@ A slice is one capability with one acceptance command that runs locally in minut
 - **Owner requirements versus tactics.** Record deliverables, contracts, required proof, and allowed effects. Ordering, width, and batching are the agent's to revise.
 - **Measure the loop once.** Time the acceptance commands for the first slice. Build missing proof only for that slice, and expand only after a real slice has passed.
 - **One roadmap.** Every repository has exactly one active plan, `docs/roadmap.md`, holding all current and future work, and its `AGENTS.md` links to it. The file always exists: a repository with no current or planned work has a roadmap containing only its header. Each campaign is a section in it, and its items are sequenced and interleaved with other campaigns' items in the roadmap's one **Sequence**. Never create a separate campaign doc, status file, or handoff file. The roadmap follows [preflight's shape](../../campaign-preflight/references/procedure.md#shape-of-the-final-doc). Git history is the log. Never append checkpoints, handoffs, or rulings as new sections: rewrite **Status** in place.
-- **Fleet catalog.** The roadmap holds the plan; the fleet catalog (`fleet/catalog.toml` in `laputa-systems/stuff`) holds each campaign's disposition (`proposed`, `active`, `paused`, `retired`), `next`, assignment and pause. When you prepare, resume, pause or close a campaign, read its record from the stuff checkout (`uv run fleet show OWNER/REPO --freshness offline --json`) and change it in the same session with `uv run fleet api` (`op: apply`; see `docs/fleet.md` there), then commit it through a stuff pull request.
+- **Portfolio policy, when declared.** Use the project's documented catalog, holds, ownership and claims if it adopts them. Reconcile that record with the project plan when authorized. Otherwise use the project's own roadmap and assignments; no external checkout is required.
 - **Migrate legacy plans.** When you touch a repository that still has `docs/CAMPAIGN-*.md` or another standalone plan or handoff file, move its live content into the roadmap, repoint its links, and delete it in the same change. A completed campaign is rolled up as [Close or pause](#close-or-pause) describes, not migrated.
 
 ## Resume
 
-"Resume the roadmap" and "resume the campaign" mean the same thing: continue from the roadmap's **Status**. First read the campaign's fleet catalog record: a `paused` campaign resumes only on a new owner instruction, recorded there as a `decision` when you clear the pause. Read **Status**, reconcile it with `git worktree list`, `git branch --no-merged`, and the integration branch's checks, run the [steering checkpoint](#parent-steering-checkpoint), then start the next slice **Status** names. A named campaign narrows which **Sequence** items you pick; it does not have a separate handoff.
+"Resume the roadmap" and "resume the campaign" mean the same thing: continue from the roadmap's **Status**. Honor recorded owner holds and any portfolio pause the project declares; resume a paused campaign only on a new owner instruction. Read **Status**, reconcile it with `git worktree list`, `git branch --no-merged`, and the integration branch's checks, run the [steering checkpoint](#parent-steering-checkpoint), then start the next slice **Status** names. A named campaign narrows which **Sequence** items you pick; it does not have a separate handoff.
 
 ## Parent steering checkpoint
 
@@ -64,7 +64,7 @@ Choose checks from the diff and the affected consumers. Import, registration, sc
 - Batch independent reads, searches, and edits into one turn. A slice that takes over a hundred turns is mis-sized or mis-briefed. Stop and report.
 - Report the changed files, the exact commands and their results, and what is left for integration. The parent checks the evidence, not the claim.
 - Shared files have one writer. Manifests, lockfiles, and registries need coordinator review. Dependencies need authorization.
-- Claim a fleet issue or pull request before working it: `uv run fleet claim acquire OWNER/REPO#N --as NAME --branch BRANCH --summary TEXT` from the Stuff checkout. Exit 3 means another claimant holds it: stop and report. Renew while working and release at handoff. See [claiming](https://github.com/laputa-systems/stuff/blob/main/docs/fleet.md#claiming-issues-and-pull-requests).
+- Use the project's declared claim or assignment mechanism. A competing claim blocks the lane. Renew and release your own lease through that mechanism; a project without one still needs disjoint assignments.
 
 ## Close or pause
 
@@ -72,4 +72,4 @@ Close a campaign when every local deliverable's acceptance passes. **Needs envir
 
 In Codex, use [`codex-campaign-closeout`](codex-closeout.md) before retiring lanes.
 
-To pause, use `campaign-winddown`. It pauses the whole roadmap. To pause one campaign, set its catalog record to `paused` with a `pause` (scope, reason, source, resume condition) and say so in its roadmap **Status** heading.
+Use campaign-winddown for the whole roadmap. For one campaign, record scope, reason, source, and resume condition in roadmap Status and in its declared portfolio record, if any.

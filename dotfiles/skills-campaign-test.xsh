@@ -5,7 +5,7 @@ type Scoring = {repo: Path, baseline: Str}
 type Mutation = {name: Str}
 
 let root = p".".resolve()?
-let checker = fp"{root}/tools/skills/skills.ts"
+let checker = fp"{root}/tools/skills/skills.sh"
 let mdtool = fp"{root}/dotfiles/base/.local/bin/mdtool"
 let fixture_tool = fp"{root}/dotfiles/skill-evals/fixtures.sh"
 let verify_skill = fp"{root}/.agents/skills/verify-usr"
@@ -233,7 +233,7 @@ proc global_instruction_adapters_resolve_to_their_selected_entry_points() -> Res
   let base = fp"{root}/dotfiles/base"
   let canonical = fp"{base}/.agents/instructions/AGENTS.md"
   let adapters = [fp"{base}/.config/devin/AGENTS.md", fp"{base}/.config/muse/AGENTS.md", fp"{base}/.dsh/AGENTS.md",
-                  fp"{base}/.commandcode/AGENTS.md", fp"{base}/.copilot/copilot-instructions.md", fp"{base}/.config/opencode/AGENTS.md",
+                  fp"{base}/.copilot/copilot-instructions.md", fp"{base}/.config/opencode/AGENTS.md",
                   fp"{base}/.pi/agent/AGENTS.md", fp"{base}/.gemini/config/AGENTS.md"]
   for adapter in adapters {
     xsh_test.expect(!adapter.is_symlink()?, f"adapter {adapter} is a symlink")?
@@ -273,13 +273,13 @@ proc claude_finds_no_nested_skills_directory_in_this_repo() -> Result[Unit, Erro
 
 proc known_global_and_local_skill_trees_pass() -> Result[Unit, Error] {
   for skills in [skills_source, fp"{root}/.agents/skills"] {
-    ok(cmd(["node", checker.display(), "check", "--root", skills.display()])?, skills.display())?
+    ok(cmd(["sh", checker.display(), "check", "--root", skills.display()])?, skills.display())?
   }
   Ok()
 }
 
 proc check_skills(skills: Path) -> Result[xsh_test.Run, Error] {
-  cmd(["node", checker.display(), "check", "--root", skills.display()])
+  cmd(["sh", checker.display(), "check", "--root", skills.display()])
 }
 
 proc skill_checker_rejects_name_drift_and_missing_invocation_flag(work: Path) -> Result[Unit, Error] {
@@ -330,7 +330,7 @@ proc skill_checker_follows_source_links_in_installed_layout(work: Path) -> Resul
   for name in names {
     let _ = must(["ln", "-s", fp"{skills_source}/{name}".display(), fp"{skills}/{name}".display()])?
   }
-  let listed = cmd(["node", checker.display(), "list", "--json", "--root", skills.display()])?
+  let listed = cmd(["sh", checker.display(), "list", "--json", "--root", skills.display()])?
   ok(listed, "list")?
   var ids: List[Str] = []
   for record in json.decode(listed.out)?.require(List[Any])? {

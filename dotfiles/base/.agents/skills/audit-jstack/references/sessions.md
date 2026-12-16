@@ -1,31 +1,39 @@
 # Session evidence
 
-Read this for stage 2, and for the session sources stage 3 uses. A skill that reads well proves nothing; sessions show whether it fires and whether the work was better or cheaper for it. A skill earns its place by supplying necessary knowledge, preserving a required contract, improving the result, or lowering its cost. Run no new experiments, and edit no skill until each decision has counts and outcomes.
+Use existing traces only. Start with up to five sessions per question. Expand for a repeated or costly signal. Record outcomes before recommending a change.
+
+## Code Mode and CLI evidence
+
+1. Split by host, harness, model, profile and parent or child. Check rollout revisions against actual calls. Distinguish available, used, unavailable and unknown. A toggle cannot establish what a resumed session saw.
+2. Trace one useful result. Pair calls and returns by ID. Separate model turns, Code Mode cells, nested operations and waits. Count independent reads batched, dependent steps chained, results filtered locally, retries, truncation, repeated reads and human interventions. A single direct call can be optimal.
+3. Charge the whole path including injected schemas, skills, generated code, results and children. Use recorded token deltas, separating cached input and output. Otherwise label byte or character proxies and missing costs. Report verified completions, failures and unknowns separately. Never infer savings from adoption or compare unlike tasks as a speedup.
+4. Contrast a compact success with a costly trace. Could one cell discover inputs, fan out independent reads, join or filter records and return only a verdict plus actionable exceptions? Look for old model workarounds such as duplicate wrappers, verbose defaults and mandatory round trips. Preserve checks, authorization and useful error detail.
+5. Locate the first obstacle. Can code discover a noninteractive command, pass stable IDs between bounded structured results, distinguish failure from empty success and verify final state? Check whether the harness preserves stdout, diagnostics and exit status separately. Trace a retry through help and the next action. Propose the smallest deletion, CLI or harness change and describe how to replay recorded inputs offline to verify the outcome and context cost.
 
 ## Data (all read-only)
 
 The audit reads these stores and never deletes from them; `cleanup-sessions AGE` prunes the same stores, so any sessions it removed are absent from the window.
 
-- `usage.py` reads Claude `~/.claude/projects/*/*.jsonl`, Codex `~/.codex/sessions/**/*.jsonl`, OpenCode `~/.local/share/opencode/opencode.db`, Devin `~/.local/share/devin/cli/sessions.db`, Pi `~/.pi/agent/sessions/*/*.jsonl`, and Antigravity `~/.gemini/antigravity-cli/brain/<id>/.system_generated/logs/transcript_full.jsonl` (a conversation is a child when another conversation's `subagents/*.json` names it or its first step is not `USER_INPUT`).
-- Not read: Muse keeps transcripts as `sessions/YYYY/MM/DD/<id>/.session.jsonl`, but no sample survives `cleanup-sessions` to decode against; `session-index.db` and `.msp-view-*` hold only indexes and projections. Command Code `-p` runs (all of its bridge lanes) save only the user prompt. FX keeps no session store under `~/.fx`.
+- Read Claude `~/.claude/projects/*/*.jsonl`, Codex `~/.codex/sessions/**/*.jsonl`, OpenCode `~/.local/share/opencode/opencode.db`, Devin `~/.local/share/devin/cli/sessions.db`, Pi `~/.pi/agent/sessions/*/*.jsonl`, and Antigravity `~/.gemini/antigravity-cli/brain/<id>/.system_generated/logs/transcript_full.jsonl` (a conversation is a child when another conversation's `subagents/*.json` names it or its first step is not `USER_INPUT`).
+- Not read: Muse keeps transcripts as `sessions/YYYY/MM/DD/<id>/.session.jsonl`, but no sample survives `cleanup-sessions` to decode against; `session-index.db` and `.msp-view-*` hold only indexes and projections. FX keeps no session store under `~/.fx`.
 - List candidates in a window with `fd -I -H --changed-within <window>`. Bridge state and qualification logs live under `.work/`, which is gitignored, so `-I` is required for those trees.
 - Bridge state: `<repo>/.work/worker-bridge/usrw_*.json` (`tier`, `attempts`, `execution.selection`, `cancel_requested`) with sibling `*.codex.ndjson` / `*.codex.stderr`. Live qualification writes `.work/tmp/bridge-live-run*.log`.
 - Filed friction: `rg -n 'USR-[0-9]+ ' TODO.md` and `git log --grep` in the owning repo.
 
 ## Fleet hosts
 
-Each host keeps its own session stores, and a host whose agents run in other repositories or harnesses can change a verdict. Run the same commands on every host in the `hosts` map of `~/usr/tailscale/policy.json`, for example `ssh -o BatchMode=yes <host> 'cd ~/usr && python3 -I tools/skills/usage.py loads --days 14 --json'`, and merge the rows. Hosts can run an older `usr`, so record each host's revision; a counting fix on this host does not reach a host that has not pulled it. Sample sessions on the host that holds them; keep the same privacy rules, and never write or prune on a remote host during the audit.
+Record `git -C ~/usr rev-parse --short HEAD` and inventory stores on each host over read-only SSH with the contract PATH. Run the same window filters locally on each host. Merge aggregate counts only. Never write or prune remotely. For individual traces use `session-inspect inspect HARNESS ID --json` where available. Filter its private JSON on the source host before returning evidence.
 
 Use recorded parent identifiers where the harness supplies them. Codex native children can share the parent's cwd. Worktree paths identify older workers when lineage is absent. The window uses each event's timestamp where available. Events without timestamps use their session's recency. Earlier user turns can establish run-until-done authority without contributing loads, commands, or nudges to the window.
 
 ## Skill usage
 
-Count with `python3 -I ~/usr/tools/skills/usage.py loads --days 14` (`--json` for rows) before writing any ad hoc scan. The report excludes child sessions. Claude counts native `Skill` calls; Codex, Devin, Pi and Antigravity count tool reads of `skills/<name>/SKILL.md`; OpenCode counts those reads and native `skill` calls. Skill listings in prompts do not count. Explicit invocations also count. Explicit-only skills are never listed, so their numbers measure use, not firing. A low rate is expected for a narrow skill; rate alone decides nothing.
+Count distinct parent sessions per harness with a recorded load or explicit invocation. Use `jaq` on JSONL and read-only SQLite queries on databases. Count native skill calls and tool reads of `skills/<name>/SKILL.md`. Exclude injected listings and quoted examples. Explicit-only skills measure use. Report listing eligibility as unknown when absent from the trace.
 
-`usage.py stalls` counts completed Codex turns with a continuation request and no assistant reply or tool call separately from approval nudges. The count measures the recorded turn outcome. Finding the cause requires inspecting the turn lifecycle.
+Separate completed Codex continuation turns without a reply or tool call from approval nudges. Inspect the turn lifecycle before attributing a cause.
 
 1. **Frame.** Name the skills in question (default: the auto-triggered ones) and the window.
-2. **Count.** Read the tool's counts against the session totals; an auto skill is listed in every parent session. Under about 20 sessions is too little for a verdict.
+2. **Count.** Compare loads with eligible parent sessions. Under about 20 sessions is too little for a verdict.
 3. **Read the loads.** Sample up to 5 per skill. Note date, harness, project, and how it loaded, and classify each as right (the task matched the description), wrong, or forced (a slash command or a brief that named it).
 4. **Read the skips.** Search the session directories with `rg -l` for phrases from the skill's description, and find sessions where the situation occurred, the skill was listed, and it did not load. Sample up to 5. Classify each as a costly miss (the work lacked knowledge or a contract the skill holds, produced a worse result, or spent avoidable effort) or a harmless skip (the work reached a sound result without it). Only costly misses are under-triggering.
 5. **Check outcomes.** For a sample of loads, read what the session did next. A skill that loads and is ignored needs a rewrite, not a better description. A skill that loads and is followed without improving the result or its cost is a fold or demote candidate.

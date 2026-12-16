@@ -4,7 +4,6 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, 
 import { spawnSync } from "node:child_process"
 import { join } from "node:path"
 import { tmpdir } from "node:os"
-import { startCommand } from "../src/command.ts"
 import { codexAvailable, startCodex } from "../src/codex.ts"
 import { makeFxAdapter } from "../src/fx.ts"
 import { optionalPiPort, diagnoseGoModel, piInstalled } from "../src/optional-pi.ts"
@@ -20,7 +19,6 @@ const request: LaunchRequest = { directory: "/absent", logDirectory: "/absent", 
   selection: { model: "fixture", effort: "high" }, access: { kind: "write" } }
 
 test("disabled direct process launchers fail before opening output or probing executables", () => {
-  assert.throws(() => startCommand(request, NO_HARNESSES), /Command Code is disabled in harnesses.json/)
   assert.equal(codexAvailable(NO_HARNESSES), false)
   assert.throws(() => startCodex(request, NO_HARNESSES), /Codex is disabled in harnesses.json/)
   const root = mkdtempSync(join(tmpdir(), "disabled-fx-"))
@@ -63,7 +61,6 @@ test("global bridge switch blocks direct adapters while native harnesses and pro
   const switches = { ...ALL_HARNESSES, "pi-subagent-bridge": false }
   assert.equal(codexAvailable(switches), false)
   assert.throws(() => startCodex(request, switches), /pi-subagent-bridge is disabled/)
-  assert.throws(() => startCommand(request, switches), /pi-subagent-bridge is disabled/)
   const denied = async () => { throw new Error("Disabled Pi port was called") }
   const port: PiPort = { models: denied, create: denied, prompt: denied, steer: denied,
     get: denied, active: denied, inbox: denied, messages: denied, interrupt: denied }

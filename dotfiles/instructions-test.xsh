@@ -209,11 +209,13 @@ proc payload_paths_and_text_cannot_select_or_modify_a_contract() -> Result[Unit,
   xsh_test.lacks("output", result.out + result.err, "PRIVATE_PAYLOAD")
 }
 
-proc invalid_input_is_bounded_and_does_not_echo_private_payloads() -> Result[Unit, Error] {
+proc invalid_input_is_bounded_and_does_not_echo_private_payloads(work: Path) -> Result[Unit, Error] {
   let sources = ["printf '%s' '{\"PRIVATE_PAYLOAD\":'", "printf null", "printf '[]'", "printf '\"PRIVATE_PAYLOAD\"'",
                  "head -c 2000 /dev/zero | tr '\\000' '['", "head -c 1048577 /dev/zero | tr '\\000' ' '", "printf '\\377'"]
   for feed in sources {
-    let result = shell(f"{feed} | {hook.display()} claude")?
+    let input = fp"{work}/invalid-hook-input"
+    let command = f"""({feed}) > "$1" && exec "$2" claude < "$1" """
+    let result = xsh_test.exec(["sh", "-c", command, "sh", input.display(), hook.display()], source)?
     xsh_test.same_int(feed, result.code, 1)?
     xsh_test.same(f"{feed} stdout", result.out, "")?
     xsh_test.same(f"{feed} stderr", result.err, "agent-instructions: invalid hook input\n")?
@@ -358,7 +360,7 @@ proc present(label: Str, text: Str, needle: Str, wanted: Bool) -> Result[Unit, E
 }
 
 proc each_harness_contract_is_the_normal_source_with_only_its_own_delegation_rules() -> Result[Unit, Error] {
-  let adapters = [Adapter(harness: "command-code", relative: ".commandcode/AGENTS.md"), Adapter(harness: "muse", relative: ".config/muse/AGENTS.md"),
+  let adapters = [Adapter(harness: "muse", relative: ".config/muse/AGENTS.md"),
                   Adapter(harness: "opencode", relative: ".config/opencode/AGENTS.md"), Adapter(harness: "devin", relative: ".config/devin/AGENTS.md"),
                   Adapter(harness: "deepseek", relative: ".dsh/AGENTS.md"), Adapter(harness: "fx", relative: ".fx/AGENTS.md"),
                   Adapter(harness: "pi", relative: ".pi/agent/AGENTS.md"), Adapter(harness: "antigravity", relative: ".gemini/config/AGENTS.md"),
@@ -368,8 +370,9 @@ proc each_harness_contract_is_the_normal_source_with_only_its_own_delegation_rul
   let enabled = json.get(switches, ["pi-subagent-bridge"], false).require(Bool)?
   let claude_rule = if enabled { "Claude Code expert work" } else { "Use the Claude Code native tier mappings" }
   let rules = [Rule(owner: "opencode", text: "A top-level OpenCode session"), Rule(owner: "devin", text: "A top-level Devin session"),
-               Rule(owner: "command-code", text: "A top-level Command Code session"), Rule(owner: "antigravity", text: "A top-level Antigravity CLI session"),
-               Rule(owner: "copilot", text: "A top-level Copilot CLI session"), Rule(owner: "claude", text: claude_rule)]
+               Rule(owner: "antigravity", text: "A top-level Antigravity CLI session"),
+               Rule(owner: "copilot", text: "A top-level Copilot CLI session"), Rule(owner: "muse", text: "A top-level Muse session"),
+               Rule(owner: "claude", text: claude_rule)]
   let reference = blocks_removed(normal.read_text()?)
   for adapter in adapters {
     let harness = adapter.harness
@@ -388,7 +391,7 @@ proc each_harness_contract_is_the_normal_source_with_only_its_own_delegation_rul
       xsh_test.lacks(harness, text, "`pi-subagent-bridge` by default")?
       xsh_test.lacks(harness, text, "`USR_DELEGATION=native`")?
       xsh_test.expect(!rx"(?:^|\W)worker_(?:model_check|start|status|resume)(?:\W|$)".matches(text), f"{harness}: a bridge worker tool is named")?
-    } else if harness not in ["opencode", "devin", "command-code", "antigravity", "copilot"] {
+    } else if harness not in ["opencode", "devin", "antigravity", "copilot", "muse"] {
       xsh_test.has(harness, text, "`pi-subagent-bridge` by default")?
     }
     for each in rules {
@@ -429,7 +432,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "long-prompt-notice-uses-decoded-utf8-bytes" => long_prompt_notice_uses_decoded_utf8_bytes()
     "child-selection-uses-its-own-reported-model-not-parent-or-tier" => child_selection_uses_its_own_reported_model_not_parent_or_tier()
     "payload-paths-and-text-cannot-select-or-modify-a-contract" => payload_paths_and_text_cannot_select_or_modify_a_contract()
-    "invalid-input-is-bounded-and-does-not-echo-private-payloads" => invalid_input_is_bounded_and_does_not_echo_private_payloads()
+    "invalid-input-is-bounded-and-does-not-echo-private-payloads" => invalid_input_is_bounded_and_does_not_echo_private_payloads(work)
     "unknown-harness-is-rejected" => unknown_harness_is_rejected()
     "missing-empty-oversized-and-non-utf8-contracts-fail-without-partial-output" => missing_empty_oversized_and_non_utf8_contracts_fail_without_partial_output(work)
     "installed-symlink-resolves-tracked-sources-not-user-input-or-home" => installed_symlink_resolves_tracked_sources_not_user_input_or_home(work)

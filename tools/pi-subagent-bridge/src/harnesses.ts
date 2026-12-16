@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs"
 
 export const HARNESS_IDS = [
-  "claude", "codex", "command-code", "pi", "opencode", "opencode-go",
+  "claude", "codex", "pi", "opencode", "opencode-go",
   "devin", "antigravity", "copilot", "fx", "muse", "deepseek",
 ] as const
 export type HarnessId = (typeof HARNESS_IDS)[number]
@@ -11,7 +11,7 @@ export type SwitchId = (typeof SWITCH_IDS)[number]
 export type HarnessSwitches = Readonly<Record<SwitchId, boolean>>
 
 export const HARNESS_LABELS: Readonly<Record<HarnessId, string>> = {
-  claude: "Claude Code", codex: "Codex", "command-code": "Command Code", pi: "Pi",
+  claude: "Claude Code", codex: "Codex", pi: "Pi",
   opencode: "OpenCode", "opencode-go": "OpenCode Go", devin: "Devin",
   antigravity: "Antigravity", copilot: "Copilot CLI", fx: "FX", muse: "Muse", deepseek: "DeepSeek Harness",
 }
@@ -93,6 +93,13 @@ export function assertBridgeOwnerAccess(method: unknown): void {
 /** Pi is a harness; its subscription backends can be disabled independently. */
 export function piProviderEnabled(providerID: string, switches: HarnessSwitches = readHarnessSwitches()): boolean {
   return switches.pi && (providerID === "opencode-go" || providerID === "devin") && switches[providerID]
+}
+
+export const OPENCODE_BRIDGE_DISABLED =
+  "OpenCode Go bridge lanes are disabled for now; the bridge does not route to opencode-go regardless of its switch, while native Pi use is unchanged"
+
+export function bridgePiProviderEnabled(providerID: string, switches: HarnessSwitches = readHarnessSwitches()): boolean {
+  return providerID !== "opencode-go" && piProviderEnabled(providerID, switches)
 }
 
 export function assertHarnessEnabled(id: HarnessId, switches?: HarnessSwitches): void {

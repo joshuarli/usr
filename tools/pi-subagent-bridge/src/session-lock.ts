@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto"
 import { linkSync, readFileSync, renameSync, rmSync, unlinkSync, writeFileSync } from "node:fs"
-import { processStartTime } from "./command.ts"
+import { processStartTime } from "./process-run.ts"
 
 type Holder = { pid: number; proc_start: string | null; token: string }
 export type SessionLock =

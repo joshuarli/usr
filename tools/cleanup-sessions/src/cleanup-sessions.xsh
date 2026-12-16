@@ -3,7 +3,7 @@
 const HELP = """usage: cleanup-sessions [-h] [-n] [--json] [AGE]
 
 Remove session transcripts and per-session state from Claude, Codex, Pi, Muse,
-Command Code, Antigravity, FX and OpenCode when last modified before AGE ago.
+Antigravity, FX and OpenCode when last modified before AGE ago.
 
 positional arguments:
   AGE            minimum age such as 30m, 12h, 7d or 2w (default 7d)
@@ -21,7 +21,7 @@ const AGE_PATTERN = rx"^([1-9][0-9]*)([mhdw])$"
 const NEGATIVE_NUMBER = rx"^-[0-9]"
 const DEFAULT_AGE = 604800
 const OPENCODE_DB = ".local/share/opencode/opencode.db"
-const HARNESSES = ["claude", "codex", "pi", "muse", "command-code", "antigravity", "fx", "opencode"]
+const HARNESSES = ["claude", "codex", "pi", "muse", "antigravity", "fx", "opencode"]
 const LONG_OPTIONS = ["--help", "--dry-run", "--json"]
 const NANOSECONDS = 1000000000
 
@@ -51,8 +51,6 @@ pure trees() -> List[Tree] {
     tree("pi", ".pi/agent/sessions", "*/*.jsonl"),
     tree("muse", ".local/share/muse/sessions", "*/*/*/*/"),
     tree("muse", ".local/share/muse/sessions", ".msp-view-*/*/"),
-    tree("command-code", ".commandcode/projects", "*/*"),
-    tree("command-code", ".commandcode/file-history", "*/"),
     tree("antigravity", ".gemini/antigravity-cli/conversations", "*.db"),
     tree("fx", ".fx/sessions", "*"),
     tree("fx", ".fx/sessions", "*/"),

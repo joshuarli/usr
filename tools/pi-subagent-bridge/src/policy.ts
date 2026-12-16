@@ -4,11 +4,11 @@ import {
   DEVIN_TIER_MODELS, DEVIN_AGENT_NAMES, DEVIN_DELEGATION,
   PI_MODEL_ALLOWLIST, TIER_TOOLS, BRIDGE_TIERS, type Effort, type Tier, type BridgeTier,
 } from "./tier-policy.ts"
-import { HARNESS_SWITCHES, bridgeEnabled, harnessEnabled, piProviderEnabled, type HarnessSwitches } from "./harnesses.ts"
+import { HARNESS_SWITCHES, bridgeEnabled, bridgePiProviderEnabled, harnessEnabled, type HarnessSwitches } from "./harnesses.ts"
 import { CAPABILITIES } from "./capabilities.ts"
 
 export type { Effort } from "./tier-policy.ts"
-export type Executor = "codex" | "command-code" | "pi" | "fx"
+export type Executor = "codex" | "pi" | "fx"
 export type CliExecutor = Exclude<Executor, "pi">
 export type CliPin = { readonly model: string; readonly effort: Effort }
 export type PiSelection = { readonly providerID: string; readonly id: string; readonly variant: Effort }
@@ -17,17 +17,15 @@ export type Route =
   | (CliPin & { readonly executor: Exclude<CliExecutor, "fx"> })
   | (CliPin & { readonly executor: "pi"; readonly providerID: string })
 
-/** Command Code first, then the Pi ladder, then Codex as the final route. */
 export type RootPlan = {
   readonly kind: "codex-last"
-  readonly command: CliPin
   readonly pi: PiDestinations
   readonly codex: CliPin
 }
 
 /**
  * A pi-only plan admits exactly its ordered Pi destinations and nothing else:
- * no Command Code, Codex or FX route exists, so an unavailable provider blocks
+ * no Codex or FX route exists, so an unavailable provider blocks
  * admission and an execution-time provider failure never falls back.
  */
 export type PiOnlyPlan = {
@@ -52,11 +50,11 @@ export const ANTIGRAVITY_DIRECT = {
   manualCarbon: "gemini-4-carbon-high",
 } as const
 
-const codexModels = { small: "gpt-6-luna", coding: "gpt-6.2-sol" } as const
+const codexModels = { small: "gpt-6-luna", coding: "gpt-6.1-terra" } as const
 export const CODEX_TIER_MODELS = {
   scout: { model: codexModels.small, effort: "medium" },
   mechanic: { model: codexModels.small, effort: "high" },
-  worker: { model: codexModels.coding, effort: "medium" },
+  worker: { model: codexModels.coding, effort: "high" },
 } as const satisfies Record<LadderTier, CliPin>
 
 export const CODEX_NATIVE = {
@@ -64,16 +62,6 @@ export const CODEX_NATIVE = {
   expert: { model: "gpt-6.3-astra", effort: "medium" },
   god: { model: "gpt-6.3-astra", effort: "high" },
 } as const satisfies Record<Tier | "god", CliPin>
-
-/** Native Command Code parent agents; HY4 medium is an explicit comparison lane. */
-export const COMMAND_NATIVE = {
-  scout: { name: "usr-scout", model: "thinkingmachines/inkling-2-small:free" },
-  mechanic: { name: "usr-mechanic", model: "tencent/hy4-flash", effort: "high" },
-  worker: { name: "usr-worker", model: "deepseek/deepseek-v4.1-flash", effort: "high" },
-  expert: { name: "usr-expert", model: "tencent/hy4", effort: "high" },
-  pilot: { name: "usr-worker-hy4", model: "tencent/hy4", effort: "medium" },
-} as const
-
 
 export const DEVIN_FREE_MODEL = "swe-2-1-max"
 /** Native CLI family selector; Devin resolves its recommended lead/sidekick pairing. */
@@ -92,14 +80,6 @@ export const COPILOT_NATIVE = {
   expert: { name: "usr-expert", model: "mai-code-2", effort: "high" },
 } as const satisfies Record<Tier, CliPin & { name: string }>
 
-export const COMMAND_MODEL = "deepseek/deepseek-v4.1-flash"
-export const COMMAND_EMBER_MODEL = "meta/muse-ember"
-export const COMMAND_TIER_MODELS = {
-  scout: { model: COMMAND_EMBER_MODEL, effort: "medium" },
-  mechanic: { model: COMMAND_EMBER_MODEL, effort: "xhigh" },
-  worker: { model: COMMAND_MODEL, effort: "high" },
-} as const satisfies Record<LadderTier, CliPin>
-
 /**
  * Ordered admission plan per admitted bridge tier. The lower tiers climb the
  * codex-last ladder without Devin; expert is pi-only on the pinned Devin SWE-2.1
@@ -107,15 +87,15 @@ export const COMMAND_TIER_MODELS = {
  */
 export const ROOT_PLANS = {
   scout: {
-    kind: "codex-last", command: COMMAND_TIER_MODELS.scout,
+    kind: "codex-last",
     pi: [GO_TIER_MODELS.scout], codex: CODEX_TIER_MODELS.scout,
   },
   mechanic: {
-    kind: "codex-last", command: COMMAND_TIER_MODELS.mechanic,
+    kind: "codex-last",
     pi: [GO_TIER_MODELS.mechanic], codex: CODEX_TIER_MODELS.mechanic,
   },
   worker: {
-    kind: "codex-last", command: COMMAND_TIER_MODELS.worker,
+    kind: "codex-last",
     pi: [GO_TIER_MODELS.worker], codex: CODEX_TIER_MODELS.worker,
   },
   expert: { kind: "pi-only", pi: [DEVIN_TIER_MODELS.expert] },
@@ -127,12 +107,11 @@ function piRoute(pin: PiSelection) {
 export function routesOf(plan: AdmissionPlan, switches: HarnessSwitches = HARNESS_SWITCHES): readonly Route[] {
   if (!bridgeEnabled(switches)) return []
   const configured: Route[] = plan.kind === "pi-only" ? plan.pi.map(piRoute) : [
-    { executor: "command-code", ...plan.command },
     ...plan.pi.map(piRoute),
     { executor: "codex", ...plan.codex },
   ]
   return configured.filter(route => route.executor === "pi"
-    ? piProviderEnabled(route.providerID, switches)
+    ? bridgePiProviderEnabled(route.providerID, switches)
     : harnessEnabled(route.executor, switches))
 }
 
@@ -143,7 +122,7 @@ export const OPENCODE_NATIVE = {
     worker: "opencode-go/deepseek-v4.1-flash",
     expert: "opencode-go/deepseek-v4.1-flash",
   },
-  efforts: { scout: "high", mechanic: "high", worker: "high", expert: "high" },
+  efforts: { scout: "high", mechanic: "high", worker: "high", expert: "max" },
 } as const satisfies { models: Record<Tier, string>; efforts: Record<Tier, Effort> }
 export const NATIVE_FALLBACK = {
   tiers: ["scout", "mechanic", "worker"],
@@ -159,16 +138,17 @@ export const NATIVE_FALLBACK = {
     worker: CODEX_TIER_MODELS.worker.effort,
   },
 } as const
-/** Claude Code native pins: the fallback tiers' models, plus expert pinned to Opus at xhigh. Tiers without an effort use the harness default. */
+/** Claude Code native pins: fallback tiers, Opus medium expert and explicit Opus xhigh god. Tiers without an effort use the harness default. */
 export const CLAUDE_NATIVE = {
   scout: { model: NATIVE_FALLBACK.claudeModels.scout },
   mechanic: { model: NATIVE_FALLBACK.claudeModels.mechanic },
   worker: { model: NATIVE_FALLBACK.claudeModels.worker },
-  expert: { model: "opus", effort: "xhigh" },
+  expert: { model: "opus", effort: "medium" },
+  god: { model: "opus", effort: "xhigh" },
 } as const
 /** Family prefixes are prohibited, including all effort-suffixed variants. */
 export const BANNED_MODELS = [
-  "gemini-4-carbon", "gpt-6-astra", "gpt-6.1-astra", "gpt-6.2-astra", "gpt-6.1-terra", "claude-fable", "fable",
+  "gemini-4-carbon", "gpt-6-astra", "gpt-6.1-astra", "gpt-6.2-astra", "claude-fable", "fable",
 ] as const
 export function isBannedModel(model: string, families: readonly string[] = BANNED_MODELS): boolean {
   const id = model.slice(model.lastIndexOf("/") + 1)
@@ -198,7 +178,6 @@ export function policyForHarnesses(harnesses: HarnessSwitches) {
       modelAllowlist: PI_MODEL_ALLOWLIST,
     },
     opencode: OPENCODE_NATIVE,
-    commandNative: COMMAND_NATIVE,
     devinSession: harnesses["devin-free"]
       ? { mode: "free", model: DEVIN_FREE_MODEL, subagentModel: DEVIN_FREE_MODEL } as const
       : { mode: "fusion", model: DEVIN_FUSION_MODEL, subagentModel: null } as const,

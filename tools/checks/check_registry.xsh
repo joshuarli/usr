@@ -83,7 +83,7 @@ const PK = Area(label: "`pk` process picker")
 const SPKILL = Area(label: "`spkill` safe pkill")
 const DSH = Area(label: "DeepSeek launcher")
 const CLAUDE_API = Area(label: "Claude API launcher")
-const CLAUDE_GATEWAYS = Area(label: "Claude gateway launchers (`claude-or`, `claude-ds`)")
+const CLAUDE_GATEWAYS = Area(label: "Claude gateway launcher (`claude-ds`)")
 const CODEX_API = Area(label: "Codex API launcher")
 const PI_CODEX_API = Area(label: "Pi direct OpenAI API launcher")
 const CLI_STATUS = Area(label: "CLI failure propagation")
@@ -95,7 +95,7 @@ const SESSION_SUPERVISOR = Area(label: "`session-supervisor`")
 const DRIVE_ARTIFACTS = Area(label: "`drive-artifacts` Drive-staged artifact registry")
 const SWEEP = Area(label: "`sweep`")
 const SKILLS = Area(label: "a skill or agent definition",
-  note: "`node tools/skills/skills.ts generate` refreshes invocation adapters; use the focused check for other agent configuration")
+  note: "`sh tools/skills/skills.sh generate` refreshes invocation adapters; use the focused check for other agent configuration")
 const POLICY = Area(label: "model routes, native Pi policy, or generated policy blocks", note: "use `make generate` to refresh projections")
 const ORCHESTRATE = Area(label: "`orchestrate` skill")
 const INSTRUCTIONS = Area(label: "instruction profiles and their harness adapters")
@@ -124,6 +124,7 @@ const SESSION = Area(label: "`tools/session` session inspector")
 const TODO = Area(label: "`todo` backlog tool (`tools/todo`)")
 const AGENT_RUN = Area(label: "`agent-run` lane launcher (`tools/agent-run`)")
 const USAGE_TOOL = Area(label: "`usage` quota reader (`tools/usage`)")
+const INSTABOX_SETUP = Area(label: "instabox setup (`tools/instabox`)")
 const CLOSE_STALE_PRS = Area(label: "`close-stale-prs`")
 const STANDARDS = Area(label: "coding standards or the `standards` selector")
 const WORKFLOW_SCRIPTS = Area(label: "`actions/github-script` modules (`.github/scripts`)")
@@ -138,14 +139,14 @@ const MARKDOWN = Area(label: "Markdown", note: "see below for `mdtool refs`, `ro
 const XSH = Area(label: "XSH `sync` executor (`tools/sync/*.xsh`), its runtime pins or its test environment",
   note: "a check is skipped when the pinned XSH runtime cannot be obtained, and `--changed` names a slow one instead of running it: run those before merging an executor change")
 const SKILL_PATHS = ["dotfiles/base/.agents/skills/", ".agents/skills/", "tools/skills/", "SKILLS.md"]
-const CONTRACT_PROJECTIONS = ["dotfiles/base/.commandcode/AGENTS.md", "dotfiles/base/.copilot/copilot-instructions.md",
+const CONTRACT_PROJECTIONS = ["dotfiles/base/.copilot/copilot-instructions.md",
   "dotfiles/base/.config/devin/AGENTS.md", "dotfiles/base/.config/muse/AGENTS.md", "dotfiles/base/.config/opencode/AGENTS.md",
   "dotfiles/base/.dsh/AGENTS.md", "dotfiles/base/.fx/AGENTS.md", "dotfiles/base/.gemini/config/AGENTS.md", "dotfiles/base/.pi/agent/AGENTS.md"]
 const CONTRACTS = ["dotfiles/base/.agents/instructions/", "dotfiles/base/.codex/AGENTS.override.md", "dotfiles/base/.claude/CLAUDE.md",
   @CONTRACT_PROJECTIONS]
 const GENERATED_POLICY = [@CONTRACT_PROJECTIONS, "dotfiles/base/.agents/instructions/lean.md", "dotfiles/base/.agents/instructions/lean.claude.md",
   "dotfiles/base/.agents/instructions/normal.claude.md", "dotfiles/base/.agents/instructions/AGENTS.md",
-  "dotfiles/base/.agents/skills/orchestrate/SKILL.md", "dotfiles/base/.copilot/agents/", "dotfiles/base/.commandcode/agents/",
+  "dotfiles/base/.agents/skills/orchestrate/SKILL.md", "dotfiles/base/.copilot/agents/",
   "dotfiles/base/.config/devin/agents/", "dotfiles/base/.gemini/config/agents/", "dotfiles/base/.pi/agent/", "dotfiles/base/.codex/config.toml",
   "dotfiles/base/.config/devin/config.json", "dotfiles/base/.config/opencode/opencode.json", "tools/pi-subagent-bridge/README.md", "docs/pi.md",
   "docs/agent-setup.md"]
@@ -324,16 +325,16 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("claude-api", [CLAUDE_API], ["sh", "dotfiles/claude-api-test.sh"], ["dotfiles/base/.local/bin/claude-api", "dotfiles/claude-api-test.sh"]),
     chk("claude-api-shellcheck", [CLAUDE_API], ["shellcheck", "-s", "sh", "dotfiles/base/.local/bin/claude-api", "dotfiles/claude-api-test.sh"],
       ["dotfiles/base/.local/bin/claude-api", "dotfiles/claude-api-test.sh"], needs: ["shellcheck"]),
-    chk("claude-gateways", [CLAUDE_GATEWAYS], ["sh", "dotfiles/claude-gateways-test.sh"], ["dotfiles/base/.local/bin/claude-or",
-      "dotfiles/base/.local/bin/claude-ds", "dotfiles/claude-gateways-test.sh"]),
+    chk("claude-gateways", [CLAUDE_GATEWAYS], ["sh", "dotfiles/claude-gateways-test.sh"], ["dotfiles/base/.local/bin/claude-ds", "dotfiles/claude-gateways-test.sh"]),
     chk("codex-api", [CODEX_API], xt("codex-api", []), ["dotfiles/base/.local/bin/codex-api", "dotfiles/codex-api-test.xsh", @XSH_TEST,
       "tools/api-launchers/", "tools/policy/policy.generated.json", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"], tmpdir: true),
     chk("pi-codex-api", [PI_CODEX_API], xt("pi-codex-api", []), ["dotfiles/base/.local/bin/pi-codex-api", "dotfiles/pi-codex-api-test.xsh",
       "dotfiles/pi_launcher.xsh", @XSH_TEST, "tools/pi/runtime.pin.json", "tools/pi/codex-api*.mjs", "tools/api-launchers/",
-      "tools/sync/*.xsh", "bootstrap/xsh-library-run", "bootstrap/xsh-library.lock", "harnesses.json"], tmpdir: true),
+      "tools/program-resume/", "tools/sync/*.xsh", "bootstrap/xsh-library-run", "bootstrap/xsh-library.lock", "harnesses.json"], tmpdir: true),
     chk("pi-codex-api-interactive", [PI_CODEX_API], xt("pi-codex-api-interactive", []), ["dotfiles/base/.local/bin/pi-codex-api*",
       "dotfiles/pi-codex-api-interactive-test.xsh", "dotfiles/pi_launcher.xsh", @XSH_TEST, "tools/pi/runtime.pin.json", "tools/pi/codex-api*.mjs",
-      "tools/api-launchers/", "tools/sync/*.xsh", "bootstrap/xsh-library-run", "bootstrap/xsh-library.lock", "harnesses.json"], tmpdir: true),
+      "tools/api-launchers/", "tools/program-resume/", "tools/sync/*.xsh", "bootstrap/xsh-library-run", "bootstrap/xsh-library.lock",
+      "harnesses.json"], tmpdir: true),
     chk("cli-status", [CLI_STATUS], xt("cli-status", []), ["dotfiles/cli-status-test.xsh", @XSH_TEST, "dotfiles/base/.local/bin/ecount",
       "dotfiles/base/.local/bin/encode", "dotfiles/base/.local/bin/stream", "dotfiles/base/.local/bin/memtop", "dotfiles/base/.local/bin/git-bench",
       "dotfiles/base/.local/bin/optimize-epub", "dotfiles/base/.local/bin/git-review", "dotfiles/base/.local/bin/git-branch-consolidation",
@@ -352,9 +353,9 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       "dotfiles/drive-artifacts-test.sh"]),
     chk("drive-artifacts-shellcheck", [DRIVE_ARTIFACTS], ["shellcheck", "-s", "sh", "dotfiles/base/.local/bin/drive-artifacts",
       "dotfiles/drive-artifacts-test.sh"], ["dotfiles/base/.local/bin/drive-artifacts", "dotfiles/drive-artifacts-test.sh"], needs: ["shellcheck"]),
-    chk("skills", [SKILLS], ["node", "tools/skills/skills.ts", "check"], SKILL_PATHS, needs: ["node"]),
-    chk("project-skills", [SKILLS], ["node", "tools/skills/skills.ts", "check", "--root", ".agents/skills"], SKILL_PATHS, needs: ["node"]),
-    chk("skills-tool", [SKILLS], ["node", "--test", "tools/skills/skills.test.ts"], ["tools/skills/"], needs: ["node"]),
+    chk("skills", [SKILLS], ["sh", "tools/skills/skills.sh", "check"], SKILL_PATHS),
+    chk("project-skills", [SKILLS], ["sh", "tools/skills/skills.sh", "check", "--root", ".agents/skills"], SKILL_PATHS),
+    chk("skills-tool", [SKILLS], xt("skills-tool", []), ["tools/skills/", "dotfiles/skills-tool-test.xsh"]),
     chk("skills-campaign", [SKILLS], xt("skills-campaign", []), [@SKILL_PATHS, @CONTRACTS, "dotfiles/skills-campaign-test.xsh",
       "dotfiles/skill_fixtures.xsh", "dotfiles/skill-evals/", "dotfiles/scratch-check.sh", @XSH_TEST], tmpdir: true),
     chk("standards", [STANDARDS], ["dotfiles/base/.local/bin/standards", "check"], STANDARDS_INPUTS, tmpdir: true),
@@ -375,7 +376,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       "tools/pi-subagent-bridge/src/harnesses.ts", "tools/policy/subagent-visualization.ts", "tools/policy/subagent-visualization.test.ts",
       "tools/pi-subagent-bridge/src/policy.ts", "tools/pi-subagent-bridge/src/tier-policy.ts"], needs: ["node"]),
     chk("orchestrate", [ORCHESTRATE], xt("orchestrate", []), ["dotfiles/base/.agents/skills/orchestrate/", "dotfiles/orchestrate-test.xsh", @XSH_TEST,
-      @CONTRACTS, "tools/policy/policy.generated.json", "dotfiles/base/.copilot/", "dotfiles/base/.commandcode/agents/",
+      @CONTRACTS, "tools/policy/policy.generated.json", "dotfiles/base/.copilot/",
       "dotfiles/base/.codex/config.toml", "dotfiles/base/.claude/settings.json", "dotfiles/base/.config/opencode/opencode.json",
       "dotfiles/base/.config/devin/"], tmpdir: true),
     chk("instructions", [INSTRUCTIONS], xt("instructions", []), [@CONTRACTS, "tools/agent-instructions/", "dotfiles/base/.local/bin/agent-instructions",
@@ -402,6 +403,10 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("campaign-closeout", [HOOKS], ["sh", "dotfiles/codex-campaign-closeout-test.sh"], ["dotfiles/base/.local/bin/codex-campaign-closeout",
       "dotfiles/base/.local/bin/codex_campaign_closeout.xsh", "dotfiles/codex-campaign-closeout-test.sh", "dotfiles/codex-campaign-closeout-test.xsh",
       "tools/sync/sync_json_text.xsh", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"], tmpdir: true),
+    chk("claude-osc7577", [HOOKS], xt("claude-osc7577", []), ["dotfiles/base/.local/bin/claude-osc7577", "dotfiles/claude-osc7577-test.xsh",
+      "tools/program-resume/", "dotfiles/base/.claude/settings.json", @XSH_TEST], tmpdir: true),
+    chk("claude-osc7577-shellcheck", [HOOKS], ["shellcheck", "-s", "sh", "dotfiles/base/.local/bin/claude-osc7577"],
+      ["dotfiles/base/.local/bin/claude-osc7577"], needs: ["shellcheck"]),
     chk("sh-shim", [SH_SHIM], ["sh", "dotfiles/sh-shim-test.sh"], ["dotfiles/base/.local/bin/sh", "dotfiles/base/.config/sh/config.sh",
       "dotfiles/sh-shim-test.sh", "dotfiles/dsh-launcher-test.sh", "dotfiles/base/.local/bin/dsh"]),
     chk("zshenv", [ZSH], ["sh", "zshenv-test.sh"], ["dotfiles/base/.zshenv", "dotfiles/base/.zprofile", "dotfiles/base/.config/sh/config.sh",
@@ -436,6 +441,9 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       ["dotfiles/linux/.local/bin/power-policy", "dotfiles/power-policy-test.sh"], needs: ["shellcheck"]),
     chk("shellcheck", [SHELL], ["shellcheck", "-S", "warning", "-e", "SC3013", "-s", "sh", "{file}"], ["*"], needs: ["shellcheck"], per_file: true,
       sh_shebang: true),
+    chk("instabox-deps-shellcheck", [SHELL], ["shellcheck", "-S", "warning", "-e", "SC3013", "-s", "bash",
+      "dotfiles/base/.agents/skills/instabox-move-repo/scripts/deps.sh"],
+      ["dotfiles/base/.agents/skills/instabox-move-repo/scripts/deps.sh"], needs: ["shellcheck"]),
     chk("ruff", [PYTHON], ["uvx", RUFF, "check", "{file}"], ["*.py"], needs: ["uvx"], per_file: true, lint: true),
     chk("ty", [PYTHON], ["uvx", TY, "check", "{file}"], ["*.py"], needs: ["uvx"], per_file: true, lint: true),
     chk("markdown-links", [MARKDOWN], py(["dotfiles/base/.local/bin/mdtool", "links", "--untracked", "{file}"]), ["*.md"], per_file: true),
@@ -465,6 +473,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("agent-run", [AGENT_RUN], ["sh", "tools/agent-run/tests/test.sh"], ["tools/agent-run/", "dotfiles/base/.local/bin/agent-run", "bootstrap/xsh-run",
       "bootstrap/xsh-runtime.lock", "tools/sync/sync_json_text.xsh", "tools/policy/policy.generated.json"], tmpdir: true),
     chk("usage", [USAGE_TOOL], xt("usage", []), ["tools/usage/", "dotfiles/base/.local/bin/usage", "dotfiles/usage-test.xsh", @XSH_TEST], tmpdir: true),
+    chk("instabox-setup", [INSTABOX_SETUP], xt("instabox", []), ["tools/instabox/", "dotfiles/instabox-test.xsh", @XSH_TEST], tmpdir: true),
     chk("close-stale-prs", [CLOSE_STALE_PRS], xt("close-stale-prs", []), ["tools/close-stale-prs/", "dotfiles/base/.local/bin/close-stale-prs",
       "dotfiles/close-stale-prs-test.xsh", @XSH_TEST], tmpdir: true),
     chk("bench", [BENCH], ["sh", "tools/bench/tests/test.sh"], ["tools/bench/", "tools/sync/sync_inventory.xsh", "tools/sync/sync_links.xsh",
@@ -492,6 +501,6 @@ export const SUITE = [
   "xsh-bridge-worker", "xsh-auth", "xsh-pi-tasks", "xsh-host", "xsh-rollback", "pi-git-guard", "actions-lock", "workflow-lint-parity",
   "workflow-lint", "pi-profile", "policy-generated", "policy-generator", "policy-visualization-test", "devin-provider", "orchestrate",
   "instructions", "sbx", "reset-agents", "pre-push", "pre-push-checks", "python-allowlist", "python-allowlist-test", "xsh-fs-lint",
-  "xsh-fs-lint-test", "worktree-remove", "disk-pressure", "pi-disk-pressure", "campaign-closeout", "zsh-shim", "zshenv", "mdtool-suite", "decide",
+  "xsh-fs-lint-test", "worktree-remove", "disk-pressure", "pi-disk-pressure", "campaign-closeout", "claude-osc7577", "zsh-shim", "zshenv", "mdtool-suite", "decide",
   "session", "skills", "project-skills", "standards", "wol", "wifi",
 ]

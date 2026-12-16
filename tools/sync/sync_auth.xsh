@@ -3,7 +3,7 @@
 use sync_inventory
 use sync_report
 
-const HARNESSES = ["agy", "claude", "cmd", "codex", "devin", "fx", "muse", "opencode", "pi"]
+const HARNESSES = ["agy", "claude", "codex", "devin", "fx", "muse", "opencode", "pi"]
 const MAX_JSON_BYTES = 1000000
 
 type Answer = {current: Bool, detail: Str}
@@ -141,15 +141,6 @@ proc devin(home: Path) -> Answer {
   if present { answer(true, "signed in") } else { answer(false, "not signed in — devin auth login") }
 }
 
-proc cmd(home: Path) -> Answer {
-  if let data = read_object(fp"{home}/.commandcode/auth.json") {
-    if let text = text_field(data, "apiKey") {
-      return answer(true, "signed in") when text.trim() != ""
-    }
-  }
-  answer(false, "not signed in — cmd login")
-}
-
 proc pi(home: Path) -> Answer {
   var agent = base_dir("PI_CODING_AGENT_DIR", fp"{home}/.pi/agent")
   if !agent.starts_with(p"/") { agent = fp"{home}/.pi/agent" }
@@ -208,7 +199,6 @@ proc probe(request: Request) -> sync_report.TaskLine {
   let found = match request.name {
     "agy" => agy(home)
     "claude" => claude(home)
-    "cmd" => cmd(home)
     "codex" => signed_out(launch(home, fp"{home}/.local/bin/codex", ["login", "status"], 6s), "codex login")
     "devin" => devin(home)
     "fx" => fx(home)

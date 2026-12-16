@@ -10,6 +10,7 @@ agent-run resume <run-dir> (--brief FILE | --continue) [--timeout DUR]
 agent-run status <run-dir> [--json]
 agent-run wait <run-dir> [--timeout S] [--auto-continue N] [--json]
 agent-run list [dir...] [--active] [--json]
+agent-run accept <run-dir> --pr OWNER/REPO#N [--ignore-check NAME]... [--allow-no-checks] [--json] [--dry-run]
 ```
 
 - `--tier` resolves the harness's configured model and effort from `tools/policy/policy.generated.json`. `--tier` and `--model` are mutually exclusive.
@@ -81,6 +82,22 @@ So **the waiting-phrase check is the primary signal** for a lane that ended whil
 ## Listing runs
 
 `agent-run list [dir...] [--active] [--json]` projects the existing `run.json` records under each directory (a directory of run directories, or one run directory; default `.work/tmp/agent-run` under the current directory and `agent-run` under `$TMPDIR`). It keeps no index. A record still marked running is refreshed first: a local launcher through its PID, a lane host through its single batched call; a host that cannot be reached is tried once and its runs keep their stored state, marked `unreachable`. Each row (`--json` prints an array) has `run_dir`, `harness`, `tier`, `host`, `requested_model`, `observed_model`, `effort`, `transport`, `execution`, `exit_code`, `turns`, `slot`, `session`, `detail`, and `state_source` (`live`, `stored` or `unreachable`).
+
+## Accepting a run (`agent-run accept`)
+
+`agent-run accept RUN --pr OWNER/REPO#N [--ignore-check NAME]... [--allow-no-checks] [--json] [--dry-run]` performs the closeout a coordinator does by hand after a lane reports done. Every check runs before any mutation:
+
+1. The run is terminal and succeeded: no live tmux session or lane process, exit code 0, and not `ended-with-background-work`.
+2. The lane worktree (`cwd` in `run.json`) is clean: no modified, staged or untracked paths. Ignored files are reported, not blocking.
+3. The PR head and base SHAs are validated as object IDs. The lane branch is checked out and its local HEAD equals the PR head SHA and origin's exact `refs/heads/<branch>` ref as reported by `git ls-remote`. The lane worktree's origin URL must name the PR's repository, the PR must not be a cross-repository PR, and the head branch must not equal the PR base or the repository default branch.
+4. The PR base is fetched when its commit is not local yet, then `git diff --check` over `baseRefOid...headRefOid` must be clean.
+5. The PR is open, not draft, and `MERGEABLE` (`UNKNOWN` is retryable with exit code 5). Every check on the head SHA must have concluded success, skipped or neutral. `--ignore-check NAME` ignores one check by exact, case-sensitive name (repeatable), for deferred jobs such as macOS builds. No checks reported is pending unless `--allow-no-checks` is given. Pending checks refuse with exit code 5 so a caller can wait.
+
+If every check passes, `accept` runs `gh pr merge --repo OWNER/REPO --merge --match-head-commit <checked head SHA>` (never squash or rebase), so a head that moved after the checks is refused by `gh`. It then re-reads the PR even when the merge call failed or timed out: a `MERGED` PR continues to closeout only if its `headRefOid` still equals the checked head SHA; an `OPEN` PR (for example auto-merge or a merge queue left pending) is reported distinctly and nothing is retired. On a verified merge it records the merge commit, fetches `origin`, deletes the remote branch with a lease (`git push --force-with-lease=refs/heads/<branch>:<head_sha> origin --delete refs/heads/<branch>`) so a later push is not deleted, treats a remote ref already gone after a merge as already deleted, and retires the worktree with `worktree-retire <wt> --into <merge-sha> --discard-ignored`. If retirement is blocked by paths owned by another uid (container output), the paths and the exact remediation command from `worktree-retire` are reported and neither `sudo` nor `docker` is run. The outcome (`accept.merge_sha`, `accept.checks`, `accept.retire`, and `accept.claim`) is written to `run.json`; a check refusal or `--dry-run` mutates nothing. A failure after the merge still prints the human summary with the merge SHA.
+
+For `--host` runs the worktree checks and retirement run on that host through the same bounded `ssh` helpers used by `status` and `wait`. If the run record has a `claim` object (`{"target": "...", "name": "..."}`), `accept` releases it with `fleet claim release TARGET --as NAME` when `fleet` is on `PATH`; otherwise it reports `claim not released` without failing.
+
+`--dry-run` performs every check and prints the plan without mutating the PR, worktree or `run.json`. `--json` prints one result object. Exit codes: 0 accepted (or dry run passed), 2 usage, 3 refused by a check, 5 retryable (pending checks, mergeable `UNKNOWN`, or no checks), 1 a command or post-merge step failed.
 
 ## Run record (`run.json`)
 

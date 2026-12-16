@@ -4,6 +4,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { credentialPlaceholder, effort, modelId, provider, readCredential } from "./codex-api-guard.mjs";
 import { allowedModel, assertLaneCatalog, assertParent, childModelScope, codemodeEnabled, codingTools, guardInteractiveResponses, policyExtension, roles, useCodemode } from "./codex-api-interactive-guard.mjs";
 
+delete process.env.OSC7577_TOKEN;
 const [runtimeDir, agentDir, sessionDir, optionsJson, mode, ...extra] = process.argv.slice(2);
 const checkOnly = mode === "--check";
 const repo = fileURLToPath(new URL("../../", import.meta.url));
@@ -80,7 +81,7 @@ async function run() {
         PI_CODING_AGENT_DIR: agentDir, PI_CODING_AGENT_SESSION_DIR: sessionDir,
         PI_SUBAGENTS_PI_CODING_AGENT_PACKAGE_ROOT: piRoot,
         PI_SUBAGENTS_TEMP_ROOT: join(agentDir, "tmp"),
-        PI_OFFLINE: "1", PI_SKIP_VERSION_CHECK: "1", OPENAI_API_KEY: credentialPlaceholder,
+        PI_OFFLINE: "1", PI_PROGRAM_STATUS: "1", PI_SKIP_VERSION_CHECK: "1", OPENAI_API_KEY: credentialPlaceholder,
     });
     prepareProfile(options);
     const importFile = async path => {

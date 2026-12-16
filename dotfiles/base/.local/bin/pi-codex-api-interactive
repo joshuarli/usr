@@ -21,7 +21,7 @@ case "$host" in
     *) printf 'pi-codex-api-interactive: unsupported XSH host: %s\n' "$host" >&2; exit 2 ;;
 esac
 library=$(sh "$root/bootstrap/xsh-library-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$root/bootstrap/xsh-library.lock" "$root/tools/api-launchers/library_path.xsh")
-XSH_MODULE_PATH=$library:$root/tools/sync:$root/tools/api-launchers
+XSH_MODULE_PATH=$library:$root/tools/sync:$root/tools/api-launchers:$root/tools/program-resume
 export XSH_MODULE_PATH
 umask 077
 exec /bin/sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$root/tools/api-launchers/pi_codex_api_interactive.xsh" -- "$@"

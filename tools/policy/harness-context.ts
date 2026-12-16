@@ -1,7 +1,7 @@
 import { harnessEnabled, type HarnessId, type HarnessSwitches } from "../pi-subagent-bridge/src/harnesses.ts"
 
 /** Native-only parents, in the order used by policy prose and its decision graph. */
-export const NATIVE_PARENTS = ["opencode", "devin", "command-code", "antigravity", "copilot", "muse"] as const satisfies readonly HarnessId[]
+export const NATIVE_PARENTS = ["opencode", "devin", "antigravity", "copilot", "muse"] as const satisfies readonly HarnessId[]
 
 type Entry = readonly [HarnessId, string]
 
@@ -11,7 +11,6 @@ const COMMANDS: readonly Entry[] = [
   ["muse", "| Muse Code | `muse resume <ID>` |"],
   ["opencode", "| OpenCode | `opencode --session <ID>` |"],
   ["pi", "| Pi | `pi --session <ID>` |"],
-  ["command-code", "| Command Code | `cmd --session <ID>` |"],
   ["antigravity", "| Antigravity CLI | `agy --conversation <ID>` |"],
   ["deepseek", "| DeepSeek Harness | `dsh tui --resume <ID>` |"],
   ["fx", "| fx | `fx resume <ID>` |"],
@@ -24,7 +23,6 @@ const LOCATIONS: readonly Entry[] = [
   ["muse", "| Muse Code | `muse`, `muse-code` | `$XDG_DATA_HOME/muse/sessions` (default `~/.local/share/muse/sessions`). Each session is a directory holding `session.jsonl`; the ID is the directory name. |"],
   ["opencode", "| OpenCode | `opencode` | `$XDG_DATA_HOME/opencode` (default `~/.local/share/opencode`) holds the SQLite database `opencode.db`. The session is a `session_v2` row, its ID is that row's `id`, and its messages are `session_message` rows ordered by `seq`. |"],
   ["pi", "| Pi | `pi` | `$PI_CODING_AGENT_SESSION_DIR` (default under `$PI_CODING_AGENT_DIR/sessions`, then `~/.pi/agent/sessions`). Files are `<timestamp>_<id>.jsonl`; the ID is the first session record's `id`, or the filename suffix. |"],
-  ["command-code", "| Command Code | `cmd`, `command`, `command-code` | `$COMMANDCODE_HOME/projects` (default `~/.commandcode/projects`). Session files are `.jsonl`, excluding `.checkpoints.jsonl`; the ID is the first record's `session.id`, falling back to the file stem. |"],
   ["antigravity", "| Antigravity CLI | `agy`, `antigravity` | `$ANTIGRAVITY_HOME/brain` (default `~/.gemini/antigravity-cli/brain`). A conversation's transcript is `transcript.jsonl` or `transcript_full.jsonl`; the ID is the conversation directory three levels above the file. |"],
   ["devin", "| Devin | `devin`, `devin-cli` | `$XDG_DATA_HOME/devin/cli/transcripts/<ID>.json` (default `~/.local/share/devin/cli/transcripts`), or under `DEVIN_SESSIONS_DIR` when set. The ID is the root `session_id` and the file stem. |"],
   ["deepseek", "| DeepSeek Harness | `dsh`, `deepseek` | `$DSH_HOME/sessions` (default `~/.dsh/sessions`). The exact ID names the session; stored JSONL is commonly compressed, so decode it before reading. |"],

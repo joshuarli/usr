@@ -28,7 +28,6 @@ Proactive cleanup uses [disk-pressure events](agent-disk-pressure.md) and runs o
 | Antigravity CLI | `~/.gemini/config/AGENTS.md` | `~/.agents/skills/` (CLI 1.5.16+) |
 | DeepSeek Harness | `${DSH_HOME:-~/.dsh}/AGENTS.md` | `${DSH_AGENTS_HOME:-~/.agents}/skills/` |
 | Pi | `~/.pi/agent/AGENTS.md` | `~/.agents/skills/` |
-| Command Code (`cmd`) | `~/.commandcode/AGENTS.md` | `~/.agents/skills/` |
 | Copilot CLI (pilot) | `~/.copilot/copilot-instructions.md` | `~/.agents/skills/` |
 | Vercel fx (opt-in) | `~/.fx/AGENTS.md` | `~/.agents/skills/` |
 
@@ -38,7 +37,7 @@ Proactive cleanup uses [disk-pressure events](agent-disk-pressure.md) and runs o
 
 <!-- policy:begin routing-summary -->
 <!-- Generated from tools/pi-subagent-bridge/src/policy.ts; run make generate. -->
-Bridge tiers: `scout`, `mechanic`, `worker`, `expert`. The `expert` tier admits only Pi `devin/swe-2.1` (`max`) and has no fallback; unavailable or exhausted capacity blocks the lane. Devin bridge lanes are currently blocked by free-tier throttling. Claude Code expert assignments use native subagents pinned to `opus` at `xhigh`. Top-level OpenCode, Devin, Antigravity, Copilot CLI and Muse parents keep their native expert agents. The `god` tier is Codex-native only and never a bridge tier. The model families `gemini-4-carbon` and `gpt-6-astra` and `gpt-6.1-astra` and `gpt-6.2-astra` and `gpt-6.1-terra` and `claude-fable` and `fable` are prohibited, including every effort variant.
+Bridge tiers: `scout`, `mechanic`, `worker`, `expert`. The `expert` tier admits only Pi `devin/swe-2.1` (`max`) and has no fallback; unavailable or exhausted capacity blocks the lane. Devin bridge lanes are currently blocked by free-tier throttling. Claude Code expert assignments use native subagents pinned to `opus` at `medium`. Top-level OpenCode, Devin, Antigravity, Copilot CLI and Muse parents keep their native expert agents. The `god` tier is native to Codex and Claude Code only and never a bridge tier. The model families `gemini-4-carbon` and `gpt-6-astra` and `gpt-6.1-astra` and `gpt-6.2-astra` and `claude-fable` and `fable` are prohibited, including every effort variant.
 <!-- policy:end routing-summary -->
 
 ## Harness lifecycle capabilities
@@ -64,7 +63,6 @@ An enabled switch means configuration and routing participation, not that every 
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Claude Code | on | verified | verified | manual | manual | verified | verified | verified | verified | verified |
 | Codex | on | verified | verified | manual | manual | verified | verified | verified | verified | manual |
-| Command Code | off | manual | unsupported | unverified | manual | unsupported | unsupported | unsupported | manual | manual |
 | Pi | on | manual | verified | verified | manual | verified | verified | verified | verified | manual |
 | OpenCode | on | manual | unsupported | manual | manual | unsupported | unsupported | unsupported | verified | manual |
 | OpenCode Go | on | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported |
@@ -73,7 +71,7 @@ An enabled switch means configuration and routing participation, not that every 
 | Copilot CLI | on | manual | unsupported | manual | manual | unsupported | unsupported | unsupported | unsupported | manual |
 | FX | on | manual | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | manual | manual |
 | Muse | on | manual | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | manual | manual |
-| DeepSeek Harness | off | manual | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | manual | manual |
+| DeepSeek Harness | off | manual | unsupported | unverified | unsupported | unsupported | unsupported | unsupported | manual | manual |
 <!-- policy:end capability-matrix -->
 
 <!-- policy:begin capability-evidence -->
@@ -140,9 +138,9 @@ relying on them, and record the observed child model and effort.
 
 After updating `usr`, review `sh sync plan`, then use `sh sync` and `sh sync doctor` to apply and inspect home configuration.
 
-Install Node.js 26.14.0 and its distribution-bundled npm (without an npm registry query) with `sh sync tools nodejs` on macOS arm64 or Linux x86_64 and arm64. No-argument `sync tools` also installs Node.js on those platforms, preferring the sync-managed runtime over any `node` earlier on `PATH` when it exists. Harness installation follows the root [`harnesses.json`](../harnesses.json) switches. Command Code is disabled; set `"command-code": true` and run `make generate` to restore its context and routes. When enabled, `sh sync` (or `sh sync tools cmd`) installs it into `~/.local/share/command-code` (or `$XDG_DATA_HOME/command-code`); it requires Node.js 26.12.0+. Sync the tracked configuration with `sh sync`, then run `cmd login` yourself. The installer never touches Command's `~/.commandcode` credentials or sessions.
+Install Node.js 26.14.0 and its distribution-bundled npm (without an npm registry query) with `sh sync tools nodejs` on macOS arm64 or Linux x86_64 and arm64. No-argument `sync tools` also installs Node.js on those platforms, preferring the sync-managed runtime over any `node` earlier on `PATH` when it exists. Harness installation follows the root [`harnesses.json`](../harnesses.json) switches. Sync the tracked configuration with `sh sync`.
 
-Command reads its projection of the canonical global instructions and discovers `~/.agents/skills/` without duplication. Its settings start in unrestricted `yolo` mode and omit the default commit co-author trailer. Taste learning is off per host via `cmd config set taste-learning false --scope user`, persisted in the untracked `~/.commandcode/config.json`; `/taste` re-enables it, and a project can override with `taste-learning-project`. This keeps it from creating `.commandcode/taste/` in every repository. Use `/skill:<name>` if a built-in command shadows a skill. Command sessions retain the pinned `deepseek/deepseek-v4.1-flash` parent model at `max` effort. Top-level Command Code sessions delegate only to the tracked `usr-*` native agents in `~/.commandcode/agents/` (individual links installed by `sh sync`); they do not launch the Pi bridge. See [Command Code native tiers](command-code-delegation.md) for the model roster, HY4-medium pilot, quota caveats, and host qualification checks. Antigravity CLI uses [Neon/Hydrogen native tiers](antigravity-native.md) exclusively: its documented `flash`/`pro` custom-agent selectors do not enforce exact model or effort pins.
+Antigravity CLI uses [Neon/Hydrogen native tiers](antigravity-native.md) exclusively: its documented `flash`/`pro` custom-agent selectors do not enforce exact model or effort pins.
 
 fx is opt-in via `sh sync tools fx` (pinned, checksum-verified native Vercel Labs release for macOS or Linux on arm64/x86_64). The tracked `~/.fx/AGENTS.md` is fx's projection of the canonical instructions. fx reads settings only from a regular file, never through a symlink, so `sh sync tools fx` merges `tools/sync/fx-settings.json` into `~/.fx/settings.json` (mode 0600, keeping keys fx saved itself); it selects Vercel AI Gateway's `meta/muse-spark-1.3-contributor` for main sessions. With the shared bridge disabled and no configured native FX tier roster, the parent handles the work. When the bridge is enabled, delegated work follows the generated routing policy. No secrets, sessions, or auth tokens are checked into Git. Authenticate interactively with `fx login vercel` or `fx setup`; then use `fx`, `fx ask --json "task"`, `/skills`, and `$orchestrate`. Meta's Contributor tier permits training on prompts and outputs: do not use it for code or data that cannot be shared under those terms.
 
@@ -150,7 +148,7 @@ fx uses `auto` permissions with Contributor for permission reviews (instead of i
 
 When enabled, the [Pi SDK + pi-subagents bridge](../tools/pi-subagent-bridge/README.md) owns approved routes, durable worker state and typed native Pi nesting. Parents retain worktree scope, independent proof, diff review and integration. The CLI executors are leaves. Muse Contributor routes allow Meta to use prompts, code and outputs for training. [Pi setup](pi.md) covers pinned release installation and authentication; [agent mail](mail.md) covers cross-session and cross-host coordination.
 
-`cleanup-sessions [AGE]` (default `7d`) removes session transcripts and per-session state last modified before AGE ago from Claude, Codex, Pi, Muse, Command Code, Antigravity, FX and OpenCode (whole sessions from `opencode.db`, with their messages). It never follows symlinks, leaves settings, credentials, memory and indexes alone, and does not cover Devin or the Copilot pilot. Preview with `--dry-run`; `--json` reports per-harness counts and unsupported harnesses.
+`cleanup-sessions [AGE]` (default `7d`) removes session transcripts and per-session state last modified before AGE ago from Claude, Codex, Pi, Muse, Antigravity, FX and OpenCode (whole sessions from `opencode.db`, with their messages). It never follows symlinks, leaves settings, credentials, memory and indexes alone, and does not cover Devin or the Copilot pilot. Preview with `--dry-run`; `--json` reports per-harness counts and unsupported harnesses.
 
 For cross-harness continuation, `/resume-session <agent> <session-id>` recovers a named local transcript and continues work in the **current** agent; it does not reopen the old agent's native process. For Claude, Codex, Pi, OpenCode, Devin, and Antigravity, `session-inspect inspect <agent> <ID> --json` verifies the exact ID and returns ordered events, workspace, lineage, read extent, and explicit unknowns; `session-inspect handoff` renders the private Markdown draft from that record. Other harnesses still use the documented transcript paths manually. See [the session inspector](../tools/session/README.md). It reads supported harnesses' local transcripts directly; DeepSeek TUI, fx and Devin use their local files when readable. For Devin, `/resume-session devin <ID>` reads `~/.local/share/devin/cli/transcripts/<ID>.json` read-only, while `devin --resume <ID>` reopens the original conversation natively. Copilot named-session recovery, reset and quota reporting remain [pilot qualification work](copilot-native.md). In Pi, invoke it as `/skill:resume-session <agent> <session-id>`; in Codex, use `$resume-session <agent> <session-id>`.
 
@@ -191,7 +189,7 @@ Codex native memories are enabled for advisory cross-session hints. Native extra
 
 Antigravity CLI reads skill descriptions and may activate eligible skills automatically, and its skill frontmatter allows only `name` and `description`. Keep explicit-only workflows out of its automatic selection; the user requests one in plain language or with `/<skill-name>`.
 
-Harnesses use native skill metadata and discovery paths. The checker at [`skills.ts`](../tools/skills/skills.ts) validates tracked skill metadata. See [the skills guide](../SKILLS.md) for invocation rules.
+Harnesses use native skill metadata and discovery paths. The checker at [`skills.xsh`](../tools/skills/skills.xsh) validates tracked skill metadata. See [the skills guide](../SKILLS.md) for invocation rules.
 
 ### Coding standards
 
@@ -205,9 +203,17 @@ Codex's default model and effort are in its tracked [`config.toml`](../dotfiles/
 
 The tracked configs are under [`dotfiles/base`](../dotfiles/base/). Review changes after a harness writes its own config. Claude may rewrite `settings.json`, Codex may append trusted projects to `config.toml`. Antigravity CLI owns `~/.gemini/antigravity-cli/settings.json` outright, rewriting model selection and `trustedWorkspaces` on launch, so that file is untracked and left in place. Direct Antigravity model selection follows the approved policy in `orchestrate` and requires a successful `agy models` check. OpenCode restores its `cli.json` when missing, so install its tracked symlink while the client is stopped.
 
-The configured harnesses allow unrestricted actions. Claude disables sandboxing and uses `bypassPermissions`; Codex sets `approval_policy = "never"` and `sandbox_mode = "danger-full-access"`; Muse uses `:unrestricted`; OpenCode has an allow-all permissions rule; Command Code defaults to `yolo`. fx uses `auto` permissions with the Contributor reviewer instead of the default higher-priced reviewer. See the tracked configs for hook and notification details.
+The configured harnesses allow unrestricted actions. Claude disables sandboxing and uses `bypassPermissions`; Codex sets `approval_policy = "never"` and `sandbox_mode = "danger-full-access"`; Muse uses `:unrestricted`; OpenCode has an allow-all permissions rule. fx uses `auto` permissions with the Contributor reviewer instead of the default higher-priced reviewer. See the tracked configs for hook and notification details.
 
 `reset-agents` clears Claude, Codex, Muse, and OpenCode state under `$HOME`; pass one harness name to reset only that harness. It keeps dotfiles-managed files and `.credentials.json`, `auth.json`, and `mcp_credentials.json`. It rejects paths outside the resolved home and paths with symlinked components. Run it only when you intend to reset state. See its [implementation](../dotfiles/base/.local/bin/reset-agents) for supported paths.
+
+### Terminal program status and resume
+
+Programs report activity to supporting terminals with OSC 7501 Program Status and offer authenticated resume commands with OSC 7577 Program Resume. Pi's wrapper and the Pi API launchers set `PI_PROGRAM_STATUS=1` so status reports do not depend on the terminal answering Pi's capability query. `ish` reports `idle` at its prompt and `working` while a command runs; Claude Code reports its own status after the terminal replies to its query.
+
+A terminal that supports resume supplies `OSC7577_TOKEN` to the program it starts. The token is 22 to 64 URL-safe characters; programs use it to sign a report naming their PID, start time, working directory and argv, and must remove it before starting children. The Claude Code hook `claude-osc7577` runs on `SessionStart` and `SessionEnd`, finds Claude's TTY through its ancestor process, and writes reports directly to that TTY rather than standard output. It reports `claude --resume <session-id>` in the hook's `cwd` and clears the record on `clear`, `resume`, `logout` or `prompt_input_exit`. Missing tokens or TTYs are silent; an unencodable start report clears the record instead of publishing unsafe bytes.
+
+Pi's native terminal UI consumes the token itself. The `pi-codex-api-interactive` launcher strips it from Pi's environment and publishes its own report for `pi-codex-api-interactive --continue` with the launcher PID, clearing it on an ordinary exit while retaining it after a signal death. Print, list, version and `--no-session` modes report nothing. `pi-codex-api` print mode also strips the token and never reports.
 
 ### Codex API batch runs
 

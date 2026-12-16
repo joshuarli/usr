@@ -21,7 +21,6 @@ function statuses(defaultStatus: CapabilityStatus, overrides: Partial<Record<Har
 }
 
 const BRIDGE_PARENTS = { claude: "verified", codex: "verified", pi: "verified" } as const
-const NATIVE_ONLY = { "command-code": "unverified" } as const
 
 /**
  * A status describes demonstrated behavior, not configuration presence.
@@ -53,15 +52,15 @@ export const CAPABILITIES: readonly Capability[] = [
   {
     id: "native", label: "Native",
     detail: "Has a pinned native child path with model and effort mapping.",
-    status: statuses("unsupported", { ...NATIVE_ONLY, claude: "manual", codex: "manual", opencode: "manual",
-      devin: "manual", antigravity: "manual", copilot: "manual", pi: "verified" }),
+    status: statuses("unsupported", { claude: "manual", codex: "manual", opencode: "manual",
+      devin: "manual", antigravity: "manual", copilot: "manual", pi: "verified", deepseek: "unverified" }),
     evidence: { pi: "tools/pi-subagent-bridge/test/native-delegation.test.ts" },
   },
   {
     id: "lane", label: "Lane",
     detail: "Registers a durable lane and records its final acceptance check.",
-    status: statuses("unsupported", { ...NATIVE_ONLY, claude: "manual", codex: "manual", pi: "manual",
-      opencode: "manual", devin: "manual", "command-code": "manual", antigravity: "manual", copilot: "manual" }),
+    status: statuses("unsupported", { claude: "manual", codex: "manual", pi: "manual",
+      opencode: "manual", devin: "manual", antigravity: "manual", copilot: "manual" }),
     evidence: {},
   },
   {

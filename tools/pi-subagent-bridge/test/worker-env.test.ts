@@ -5,7 +5,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import test from "node:test"
 import { workerEnvironment, contributorAllowed, contributorModel } from "../src/worker-env.ts"
-import { startCodex, startCommand } from "./harness-fixtures.ts"
+import { startCodex } from "./harness-fixtures.ts"
 import { ADMITTING_PARENT_ENV, admittingParentFrom } from "../src/session.ts"
 
 test("a scoped worker process receives provider settings but no coordinator authority", () => {
@@ -46,13 +46,12 @@ test("every CLI worker launcher actually strips coordinator authority before exe
   const previous = Object.fromEntries(Object.keys(values).map((key) => [key, process.env[key]]))
   try {
     Object.assign(process.env, values)
-    for (const name of ["codex", "cmd"]) {
+    for (const name of ["codex"]) {
       writeFileSync(join(bin, name), `#!${process.execPath}\n` +
         `require("node:fs").writeFileSync(process.env.USR_ENV_REPORT, JSON.stringify(Object.fromEntries(Object.entries(process.env).filter(([key]) => key === ${JSON.stringify(ADMITTING_PARENT_ENV)} || key === "USR_SCOPED_WORKER"))))\n`, { mode: 0o700 })
     }
     const cases = [
-      { launch: startCodex, model: "gpt-6.2-sol" },
-      { launch: startCommand, model: "deepseek/deepseek-v4.1-flash" },
+      { launch: startCodex, model: "gpt-6.1-terra" },
     ]
     for (const [index, { launch, model }] of cases.entries()) {
       const report = join(root, `report-${index}.json`)

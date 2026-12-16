@@ -106,8 +106,9 @@ SESSION_HOOKS = {
     '"$HOME/.local/bin/agent-instructions" claude',
     '"$HOME/.local/bin/agent-instructions" codex',
     '"$HOME/.local/bin/codex-campaign-closeout" hook',
+    '"$HOME/.local/bin/claude-osc7577"',
 }
-SESSION_EVENTS = {"SessionStart", "SubagentStart", "WorktreeCreate", "WorktreeRemove", "Stop", "UserPromptSubmit"}
+SESSION_EVENTS = {"SessionStart", "SessionEnd", "SubagentStart", "WorktreeCreate", "WorktreeRemove", "Stop", "UserPromptSubmit"}
 
 
 def classify(command: str, event: str) -> str:
@@ -166,7 +167,7 @@ HOOK_CONFIGS = {
     "devin-free": "dotfiles/base/.config/devin/config.json",
 }
 IN_PROCESS = {"pi": ("dotfiles/base/.pi/agent/extensions/git-execution-guard.js", "dotfiles/base/.pi/agent/extensions/disk-pressure.js", "dotfiles/base/.pi/agent/extensions/agent-mail.js")}
-NO_HOOKS = {"opencode", "opencode-go", "antigravity", "copilot", "fx", "muse"}
+NO_HOOKS = {"opencode", "opencode-go", "antigravity", "copilot", "fx", "muse", "pi-subagent-bridge"}
 
 
 CODEX_CONFIG = "dotfiles/base/.codex/config.toml"

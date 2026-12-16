@@ -18,9 +18,9 @@ Cut the time a change waits for a green pipeline. The wall clock runs from the d
 - **Build the critical path.** Slowest required gate, its slowest step, and what that step serializes, from the dependency graph and timestamps. Use elapsed time from the trigger to the last required gate. Decompose it into prerequisite waiting, runner waiting, setup, execution, and downstream completion. Mark unavailable components as unknown. Account for overlaps and dependencies.
 - **Defer measurement rules.** Baseline, representative workload, and fair comparison come from [make-it-fast](../make-it-fast/SKILL.md); vet every number with [benchmark-checklist](../benchmark-checklist/SKILL.md).
 
-## Choose the target across the fleet
+## Choose among repositories
 
-When the work covers several repositories, rank them before choosing: [fleet reference](references/fleet.md).
+When the work covers several repositories, rank them before choosing: [portfolio triage](references/fleet.md).
 
 ## Remove work without dropping coverage
 

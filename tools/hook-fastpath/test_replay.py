@@ -98,6 +98,15 @@ class ReplayTests(unittest.TestCase):
         with self.assertRaises(replay.Invalid):
             replay.classify("worktree-create", "PostToolUse")
 
+    def test_claude_resume_hook_is_in_the_session_inventory(self):
+        command = '"$HOME/.local/bin/claude-osc7577"'
+        self.assertEqual(replay.classify(command, "SessionStart"), "session")
+        self.assertEqual(replay.classify(command, "SessionEnd"), "session")
+        with self.assertRaises(replay.Invalid):
+            replay.classify(command, "PostToolUse")
+        found = [(r.harness, r.event) for r in replay.subprocess_hooks("claude") if r.command == command]
+        self.assertEqual(found, [("claude", "SessionStart"), ("claude", "SessionEnd")])
+
 
 if __name__ == "__main__":
     unittest.main()

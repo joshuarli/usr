@@ -38,7 +38,7 @@ test("a root route pin change propagates to the README table and JSON export, le
     const changed = outputs.filter(output => output.content !== output.previous)
     assert.deepEqual(changed.map(output => output.path), ["tools/pi-subagent-bridge/README.md", JSON_PATH])
     const table = changed.find(output => output.path === "tools/pi-subagent-bridge/README.md")!
-    assert.ok(table.content.includes("| worker | Command Code `fixture-worker-model` (`high`) |"))
+    assert.ok(table.content.includes("| worker | Codex `fixture-worker-model` (`high`) |"))
     const exported = JSON.parse(changed.find(output => output.path === JSON_PATH)!.content)
     assert.equal(exported.rootRoutes.worker[0].model, "fixture-worker-model")
     assert.deepEqual(exported.nativePi, ENABLED_POLICY.nativePi)
@@ -65,7 +65,7 @@ test("writer lane publication renders in native and bridge worker contracts", ()
   } finally { f.close() }
 })
 
-test("the orchestrate skill forbids a child above its parent in both bridge states", () => {
+test("both bridge states allow higher effort only on a weaker child model", () => {
   const f = fixture(ENABLED_POLICY)
   try {
     for (const bridge of [false, true]) {
@@ -73,8 +73,22 @@ test("the orchestrate skill forbids a child above its parent in both bridge stat
         .find(output => output.path === "dotfiles/base/.agents/skills/orchestrate/SKILL.md")!.content
       const block = skill.split("<!-- policy:begin pin-check -->")[1]!.split("<!-- policy:end pin-check -->")[0]!
       assert.ok(block.includes(CHILD_CEILING), `bridge ${bridge}`)
+      assert.match(block, /Never launch a stronger model/)
+      assert.match(block, /A weaker model may use higher reasoning effort/)
+      assert.match(block, /On the same model, cap reasoning effort at the parent's level/)
+      assert.doesNotMatch(block, /no higher reasoning effort than this session/)
     }
   } finally { f.close() }
+})
+
+test("managed Pi interactive default matches the owner-selected OpenCode Go High profile", () => {
+  const authored = JSON.parse(readFileSync(join(ROOT, TEMPLATE_PATHS[0]), "utf8"))
+  const generated = JSON.parse(readFileSync(join(ROOT, "dotfiles/base/.pi/agent/settings.json"), "utf8"))
+  for (const settings of [authored, generated]) {
+    assert.equal(settings.defaultProvider, "opencode-go")
+    assert.equal(settings.defaultModel, "deepseek-v4.1-flash")
+    assert.equal(settings.defaultThinkingLevel, "high")
+  }
 })
 
 test("check mode detects stale generated content without repairing or rewriting any file", () => {
@@ -274,10 +288,10 @@ test("Codex native pins render in both bridge states and disappear when Codex is
       assert.match(native, /Pass both on every spawn/)
       assert.equal(native.includes("`USR_DELEGATION=native`"), bridge)
       if (bridge) assert.match(native, /`expert` and `god` assignments always use these native lanes/)
-      assert.match(skill, /`god` tier is Codex-native only and never a bridge tier/)
+      assert.match(skill, /`god` tier is native to Codex and Claude Code only and never a bridge tier/)
       const disabled = renderOutputs(f.root, policyForHarnesses({ ...policy.harnesses, codex: false }))
       const disabledPins = disabled.find(output => output.path === "dotfiles/base/.agents/skills/orchestrate/references/pins.md")!.content
-      assert.doesNotMatch(disabledPins, /Codex native subagents|gpt-6\.2-(astra|sol)/)
+      assert.doesNotMatch(disabledPins, /Codex native subagents|gpt-6\.2-(astra|sol)|gpt-6\.1-terra/)
     }
   } finally { f.close() }
 })
@@ -331,22 +345,12 @@ const dimensions: Dimension[] = [
   { name: "Devin session model", mutate: p => { p.devinSession.model = FIXTURE_MODEL }, rejects: /Devin session policy disagrees/ },
   { name: "Devin session mode", mutate: p => { p.devinSession.mode = "fusion" }, rejects: /Devin session policy disagrees/ },
   { name: "Devin subagent model", mutate: p => { p.devinSession.subagentModel = null }, rejects: /Devin session policy disagrees/ },
-  { name: "command scout model", mutate: p => { p.rootRoutes.scout[0].model = FIXTURE_MODEL } },
-  { name: "command scout effort", mutate: p => { p.rootRoutes.scout[0].effort = "low" } },
-  { name: "command mechanic model", mutate: p => { p.rootRoutes.mechanic[0].model = FIXTURE_MODEL } },
-  { name: "command mechanic effort", mutate: p => { p.rootRoutes.mechanic[0].effort = "low" } },
-  { name: "command worker model", mutate: p => { p.rootRoutes.worker[0].model = FIXTURE_MODEL } },
-  { name: "command worker effort", mutate: p => { p.rootRoutes.worker[0].effort = "low" } },
-
-  { name: "pi scout model", mutate: p => { p.rootRoutes.scout[1].model = FIXTURE_MODEL } },
-  { name: "pi scout provider", mutate: p => { p.rootRoutes.scout[1].providerID = "fixture-provider" } },
-  { name: "pi scout effort", mutate: p => { p.rootRoutes.scout[1].effort = "low" } },
-  { name: "pi mechanic model", mutate: p => { p.rootRoutes.mechanic[1].model = FIXTURE_MODEL } },
-  { name: "pi mechanic effort", mutate: p => { p.rootRoutes.mechanic[1].effort = "low" } },
-  { name: "pi worker first model", mutate: p => { p.rootRoutes.worker[1].model = FIXTURE_MODEL } },
-  { name: "pi worker second effort", mutate: p => { p.rootRoutes.worker[2].effort = "low" } },
-  { name: "pi worker order", mutate: p => { p.rootRoutes.worker.splice(2, 0, ...p.rootRoutes.worker.splice(1, 1)) } },
-  { name: "pi worker list length", mutate: p => { p.rootRoutes.worker.splice(1, 1) } },
+  { name: "bridge codex scout model", mutate: p => { p.rootRoutes.scout[0].model = FIXTURE_MODEL } },
+  { name: "bridge codex scout effort", mutate: p => { p.rootRoutes.scout[0].effort = "low" } },
+  { name: "bridge codex mechanic model", mutate: p => { p.rootRoutes.mechanic[0].model = FIXTURE_MODEL } },
+  { name: "bridge codex mechanic effort", mutate: p => { p.rootRoutes.mechanic[0].effort = "low" } },
+  { name: "bridge codex worker model", mutate: p => { p.rootRoutes.worker[0].model = FIXTURE_MODEL } },
+  { name: "bridge codex worker effort", mutate: p => { p.rootRoutes.worker[0].effort = "low" } },
   { name: "expert Devin route model", mutate: p => { p.rootRoutes.expert[0].model = FIXTURE_MODEL } },
   { name: "expert Devin route effort", mutate: p => { p.rootRoutes.expert[0].effort = "xhigh" } },
 
@@ -370,7 +374,7 @@ const dimensions: Dimension[] = [
   ]),
   { name: "Codex native banned model", mutate: p => { p.codexNative.god.model = "gpt-6.1-astra-high" }, rejects: /Prohibited model in active policy/ },
   { name: "Codex native banned retired Astra 6.2", mutate: p => { p.codexNative.god.model = "gpt-6.2-astra-high" }, rejects: /Prohibited model in active policy/ },
-  { name: "Codex native banned Terra 6.1", mutate: p => { p.codexNative.worker.model = "gpt-6.1-terra-high" }, rejects: /Prohibited model in active policy/ },
+  { name: "Codex native banned Astra 6", mutate: p => { p.codexNative.worker.model = "gpt-6-astra-high" }, rejects: /Prohibited model in active policy/ },
 
   ...(["scout", "mechanic", "worker", "expert"] as const).flatMap(tier => [
     { name: "Copilot " + tier + " model", mutate: (p: MutablePolicy) => { p.copilotNative[tier].model = FIXTURE_MODEL } },
@@ -380,16 +384,6 @@ const dimensions: Dimension[] = [
   { name: "Copilot Auto model", mutate: p => { p.copilotNative.scout.model = "auto" }, rejects: /cannot use Auto/ },
   { name: "Copilot uppercase Auto model", mutate: p => { p.copilotNative.scout.model = "Auto" }, rejects: /cannot use Auto/ },
   { name: "Copilot case-insensitive banned model", mutate: p => { p.copilotNative.worker.model = "Anthropic/Claude-Fable-5-2" }, rejects: /Prohibited model in active policy/ },
-  { name: "command native scout model", mutate: p => { p.commandNative.scout.model = FIXTURE_MODEL } },
-  { name: "command native mechanic model", mutate: p => { p.commandNative.mechanic.model = FIXTURE_MODEL } },
-  { name: "command native mechanic effort", mutate: p => { p.commandNative.mechanic.effort = "low" } },
-  { name: "command native worker model", mutate: p => { p.commandNative.worker.model = FIXTURE_MODEL } },
-  { name: "command native worker effort", mutate: p => { p.commandNative.worker.effort = "medium" } },
-  { name: "command native expert model", mutate: p => { p.commandNative.expert.model = FIXTURE_MODEL } },
-  { name: "command native expert effort", mutate: p => { p.commandNative.expert.effort = "medium" } },
-  { name: "command native HY4 pilot model", mutate: p => { p.commandNative.pilot.model = FIXTURE_MODEL } },
-  { name: "command native HY4 pilot effort", mutate: p => { p.commandNative.pilot.effort = "high" } },
-  { name: "command native banned model", mutate: p => { p.commandNative.worker.model = "gemini-4-carbon-high" }, rejects: /Prohibited model in active policy/ },
   ...(["scout", "mechanic", "worker", "expert"] as const).flatMap(tier => [
     { name: "Devin native " + tier + " model", mutate: (p: MutablePolicy) => { p.devinNative[tier].model = FIXTURE_MODEL }, rejects: /does not pin the matching SWE-2\.1 variant/ },
     { name: "Devin native " + tier + " effort", mutate: (p: MutablePolicy) => { p.devinNative[tier].effort = otherEffort(p.devinNative[tier].effort) }, rejects: /does not pin the matching SWE-2\.1 variant/ },
@@ -412,6 +406,10 @@ const dimensions: Dimension[] = [
   { name: "Claude native expert without effort", mutate: p => { Reflect.deleteProperty(p.claudeNative.expert, "effort") }, rejects: /Claude native expert pin requires an effort/ },
   { name: "Claude native expert effort undefined", mutate: p => { p.claudeNative.expert.effort = undefined }, rejects: /Claude native expert pin requires an effort/ },
   { name: "Claude native missing expert", mutate: p => { Reflect.deleteProperty(p.claudeNative, "expert") }, rejects: /Claude native pins must cover/ },
+  { name: "Claude native missing god", mutate: p => { Reflect.deleteProperty(p.claudeNative, "god") }, rejects: /Claude native pins must cover/ },
+  { name: "Claude native god without effort", mutate: p => { Reflect.deleteProperty(p.claudeNative.god, "effort") }, rejects: /Claude native god pin requires an effort/ },
+  { name: "Claude native god effort", mutate: p => { p.claudeNative.god.effort = "high" } },
+  { name: "Claude native god model", mutate: p => { p.claudeNative.god.model = FIXTURE_MODEL } },
   ...(["scout", "mechanic", "worker"] as const).flatMap(tier => [
     { name: "native fallback Codex " + tier + " model drift", mutate: (p: MutablePolicy) => { p.nativeFallback.codexModels[tier] = FIXTURE_MODEL }, rejects: /Codex native and fallback pins disagree/ },
     { name: "native fallback Codex " + tier + " effort drift", mutate: (p: MutablePolicy) => { p.nativeFallback.codexEfforts[tier] = "low" }, rejects: /Codex native and fallback pins disagree/ },
@@ -430,7 +428,7 @@ const dimensions: Dimension[] = [
 
   { name: "banned family list", mutate: p => { p.bannedModels = ["gemini-4-carbon"] } },
   { name: "banned family covering the direct Antigravity model", mutate: p => { p.bannedModels.push("gemini-4-hydrogen") }, rejects: /Prohibited model in active policy/ },
-  { name: "banned family covering a Pi route", mutate: p => { p.bannedModels.push("muse-spark-1.3-contributor") }, rejects: /Prohibited model in active policy/ },
+  { name: "banned family covering a Pi route", mutate: p => { p.bannedModels.push("deepseek-v4.1-flash") }, rejects: /Prohibited model in active policy/ },
 
   { name: "native scout model", mutate: p => { p.nativePi.goModels.scout.id = FIXTURE_MODEL } },
   { name: "native scout provider", mutate: p => { p.nativePi.goModels.scout.providerID = "fixture-provider" } },
@@ -486,7 +484,6 @@ const HISTORY_PATH = "dotfiles/base/.agents/skills/resume-session/references/loc
 const HARNESS_TEXT = {
   claude: /Claude Code/,
   codex: /\bCodex\b/,
-  "command-code": /Command Code|cmd --|COMMANDCODE_HOME/,
   pi: /\bPi\b/,
   opencode: /OpenCode(?! Go)/,
   "opencode-go": /OpenCode Go/,
@@ -558,14 +555,6 @@ test("all harnesses can be disabled without a missing-route crash or implicit fa
   } finally { f.close() }
 })
 
-test("the shipped disabled Command Code switch removes all of its active context", () => {
-  assert.equal(POLICY.harnesses["command-code"], false)
-  const outputs = renderOutputs(ROOT)
-  assert.doesNotMatch(context(outputs), HARNESS_TEXT["command-code"])
-  assert.match(context(renderOutputs(ROOT, ENABLED_POLICY)), /Command Code/)
-  assert.ok(CONTEXT_PATHS.every(path => outputs.some(output => output.path === path)))
-})
-
 test("disabled Pi providers leave no missing-profile settings and preserve authored extras on reenable", () => {
   const f = fixture(ENABLED_POLICY)
   try {
@@ -603,7 +592,7 @@ test("native-only writer profiles keep native scope guards in either bridge mode
   for (const bridge of [false, true]) {
     const policy = policyForHarnesses({ ...ALL_ENABLED, "pi-subagent-bridge": bridge })
     const agents = renderOutputs(ROOT, policy).filter(output => /\/agents\/usr-[a-z0-9-]+(\.agent)?\.md$/.test(output.path) && !output.path.includes(".pi/"))
-    assert.ok(agents.length >= 16)
+    assert.ok(agents.length >= 12)
     for (const agent of agents) {
       const scout = agent.path.includes("usr-scout")
       assert.equal(agent.content.includes(NATIVE_LANE_GUARD), !scout, agent.path)
@@ -620,9 +609,9 @@ test("native-only parents keep direct scope checks when bridge procedures are av
     const skill = rendered.find(output => output.path === "dotfiles/base/.agents/skills/orchestrate/SKILL.md")!.content
     const pins = rendered.find(output => output.path === "dotfiles/base/.agents/skills/orchestrate/references/pins.md")!.content
     const block = (name: string, text = skill) => text.split(`<!-- policy:begin ${name} -->`)[1]!.split(`<!-- policy:end ${name} -->`)[0]!
-    const command = block("native-parents", pins).split("**Command Code exception:**")[1]!.split("\n\n**")[0]!
-    assert.match(command, /parent checks each writer's branch, changed paths and acceptance proof directly/)
-    assert.doesNotMatch(command, /scope-check/)
+    const devin = block("native-parents", pins).split("**Devin exception:**")[1]!.split("\n\n**")[0]!
+    assert.match(devin, /parent supplies the native lane worktree, written scope, acceptance proof and independent review/)
+    assert.doesNotMatch(devin, /scope-check/)
     const scope = block("native-scope")
     const native = scope.split("**Bridge-capable parents:**")[0]!
     for (const field of ["assigned worktree", "base revision", "writable paths", "acceptance proof", "stop conditions"])
@@ -686,6 +675,7 @@ test("normal and lean contracts render the shared rules from one source and carr
   for (const path of paths) {
     const text = content(path)
     assert.equal(text.split(SHARED_RULES).length, 2, path)
+    assert.doesNotMatch(text, /laputa-systems\/stuff|fleet\/policy\/|repomod tools substitute|Docker is ctrs/, path)
     assert.doesNotMatch(text, /policy:begin direct-models/, path)
   }
   assert.match(content(NORMAL_CONTRACTS.antigravity!), /Antigravity main:/)

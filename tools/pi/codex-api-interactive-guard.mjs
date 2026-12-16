@@ -4,7 +4,7 @@ import codemodePolicy from "./codemode-policy.json" with { type: "json" };
 export const codingTools = ["read", "bash", "edit", "write", "grep", "find", "ls"];
 export const codemodeEnabled = codemodePolicy.enabled === true;
 export function useCodemode(model, thinking) {
-    return codemodeEnabled && typeof thinking === "string" && thinking === codemodePolicy.hybrid[`${provider}/${model}`];
+    return codemodeEnabled && typeof thinking === "string";
 }
 const codingRole = (model, thinking) => ({
     model, thinking, tools: useCodemode(model, thinking) ? [...codingTools, "codemode"] : codingTools,
@@ -164,7 +164,7 @@ export function policyExtension({ stockProvider, registerRequiredChildExtensions
         });
         pi.on("tool_call", (event, ctx) => {
             if (event.toolName === "codemode" && !useCodemode(ctx.model?.id, ctx.thinkingLevel)) {
-                return { block: true, reason: "Code Mode is disabled for this Pi model and reasoning level." };
+                return { block: true, reason: "Code Mode is disabled for this Pi profile." };
             }
             if (event.toolName === "subagent" && (!state.ready || !allowedDelegation(event.input))) {
                 return { block: true, reason: "Use a pi-codex-api scout/mechanic/worker/expert with a task. Only foreground native Pi jobs without launch overrides are allowed." };

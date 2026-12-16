@@ -21,7 +21,7 @@ options:
   --rw DIR     additional read/write host directory (repeatable; default:
                none)
   --offline    deny network access
-  --no-skills  do not expose tracked usr agent skills/instructions
+  --no-skills  do not expose tracked usr agent skills, instructions or PR template
   --explain    print grants and native enforcement plan without executing
 
 Examples:

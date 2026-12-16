@@ -125,7 +125,7 @@
    ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npm": [
     "file",
     493,
-    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+    "d978ca2bf81aeee461d24ea088400314db69d795774c3a81a78cc5a277294914"
    ],
    ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npx": [
     "file",
@@ -174,7 +174,7 @@
    ".local/share/pi-runtime/releases/c57b964ca13412ff49279b2c34cc11615df57445e096e302295689be11ad3c88/bin/pi": [
     "file",
     493,
-    "9939de7c5777b166eb7351404b9eb7db99234f291ec231f9e5794a88b2891923"
+    "9ead017acb6898e23c0652d90423b17987f4edc404fe5ee323d264a9434db557"
    ],
    ".local/share/pi-runtime/releases/c57b964ca13412ff49279b2c34cc11615df57445e096e302295689be11ad3c88/node_modules": [
     "dir",

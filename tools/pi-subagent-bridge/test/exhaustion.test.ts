@@ -20,7 +20,7 @@ test("a stated provider reset becomes an absolute deadline, and no reset gets a 
   const dir = mkdtempSync(join(tmpdir(), "exhaustion-"))
   try {
     const go = { executor: "pi" as const, providerID: "opencode-go", id: "deepseek-v4.1-flash" }
-    const command = { executor: "command-code" as const, model: "deepseek/deepseek-v4.1-flash" }
+    const command = { executor: "codex" as const, model: "deepseek/deepseek-v4.1-flash" }
     const now = () => NOW
     const store = new ExhaustionStore(dir, now)
     // A hintless rate-limit or quota error keeps the bounded per-model backoff;
@@ -69,8 +69,8 @@ test("credit and billing errors without a reset hint are recorded for 24 hours, 
     const store = new ExhaustionStore(dir, () => NOW)
     const cases = [
       {
-        route: { executor: "command-code" as const, model: "meta/muse-ember" },
-        message: "Error: Insufficient credits for Command Code.\nBuy extra usage (pay-as-you-go at API cost, zero markup) or upgrade: https://commandcode.ai/billing",
+        route: { executor: "codex" as const, model: "meta/muse-ember" },
+        message: "Error: Insufficient credits for Codex.\nBuy extra usage (pay-as-you-go at API cost, zero markup) or upgrade: https://example.invalid/billing",
       },
       { route: { executor: "codex" as const, model: "gpt-6.2-sol" }, message: "credits exhausted" },
       {
@@ -85,37 +85,34 @@ test("credit and billing errors without a reset hint are recorded for 24 hours, 
       assert.equal(store.activeRoute(route)?.until, NOW + ACCOUNT_EXHAUSTION_MS)
       assert.equal(store.active(routeKey(route)), null)
     }
-    assert.equal(resetDurationMs("Error: Insufficient credits for Command Code. Buy extra usage"), null)
+    assert.equal(resetDurationMs("Error: Insufficient credits for Codex. Buy extra usage"), null)
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
-test("credit exhaustion on one Command Code model exhausts every Command Code model through the admission lookup", async () => {
+test("credit exhaustion on one Codex model exhausts every Codex model through the admission lookup", async () => {
   const dir = mkdtempSync(join(tmpdir(), "exhaustion-account-"))
   try {
     const store = new ExhaustionStore(dir, () => NOW)
-    const ember = { executor: "command-code" as const, model: "meta/muse-ember" }
-    const deepseek = { executor: "command-code" as const, model: "deepseek/deepseek-v4.1-flash" }
-    await store.record(ember, "Error: Insufficient credits for Command Code. Buy extra usage")
+    const sol = { executor: "codex" as const, model: "gpt-6.2-sol" }
+    const luna = { executor: "codex" as const, model: "gpt-6-luna" }
+    await store.record(sol, "Error: Insufficient credits. Buy extra usage")
 
-    assert.equal(store.activeRoute(ember)?.until, NOW + ACCOUNT_EXHAUSTION_MS)
-    assert.equal(store.activeRoute(deepseek)?.until, NOW + ACCOUNT_EXHAUSTION_MS)
-    assert.equal(store.activeRoute({ executor: "command-code" as const, model: "tencent/hy4" })?.until, NOW + ACCOUNT_EXHAUSTION_MS)
-    // The account key must never block another executor or a Pi provider.
-    assert.equal(store.activeRoute({ executor: "codex" as const, model: "gpt-6.2-sol" }), null)
+    assert.equal(store.activeRoute(sol)?.until, NOW + ACCOUNT_EXHAUSTION_MS)
+    assert.equal(store.activeRoute(luna)?.until, NOW + ACCOUNT_EXHAUSTION_MS)
     assert.equal(store.activeRoute({ executor: "pi" as const, providerID: "opencode-go", id: "deepseek-v4.1-flash" }), null)
     // The per-model key alone does not report the account exhaustion; the dual-key lookup does.
-    assert.equal(store.active(routeKey(deepseek)), null)
-    assert.ok(store.active(accountKey(ember)))
+    assert.equal(store.active(routeKey(luna)), null)
+    assert.ok(store.active(accountKey(sol)))
 
     const pi = { executor: "pi" as const, providerID: "opencode-go", id: "deepseek-v4.1-flash" }
     await store.record(pi, "credits exhausted")
-    assert.equal(store.activeRoute({ executor: "pi" as const, providerID: "opencode-go", id: "muse-spark-1.3-contributor" })?.until, NOW + ACCOUNT_EXHAUSTION_MS)
+    assert.equal(store.activeRoute({ executor: "pi" as const, providerID: "opencode-go", id: "deepseek-v4-flash" })?.until, NOW + ACCOUNT_EXHAUSTION_MS)
     assert.equal(store.activeRoute({ executor: "pi" as const, providerID: "devin", id: "swe-2.1" }), null)
 
     const beforeExpiry = new ExhaustionStore(dir, () => NOW + ACCOUNT_EXHAUSTION_MS - 1)
-    assert.ok(beforeExpiry.activeRoute(deepseek))
+    assert.ok(beforeExpiry.activeRoute(luna))
     const afterExpiry = new ExhaustionStore(dir, () => NOW + ACCOUNT_EXHAUSTION_MS + 1)
-    assert.equal(afterExpiry.activeRoute(deepseek), null)
+    assert.equal(afterExpiry.activeRoute(luna), null)
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
@@ -123,8 +120,8 @@ test("a rate-limit 429 with a reset hint keeps the hinted duration and stays per
   const dir = mkdtempSync(join(tmpdir(), "exhaustion-ratelimit-"))
   try {
     const store = new ExhaustionStore(dir, () => NOW)
-    const ember = { executor: "command-code" as const, model: "meta/muse-ember" }
-    const deepseek = { executor: "command-code" as const, model: "deepseek/deepseek-v4.1-flash" }
+    const ember = { executor: "codex" as const, model: "meta/muse-ember" }
+    const deepseek = { executor: "codex" as const, model: "deepseek/deepseek-v4.1-flash" }
     await store.record(ember, "429 rate limited; retry_after_s: 45")
     assert.equal(store.activeRoute(ember)?.until, NOW + 45_000)
     assert.equal(store.activeRoute(deepseek), null)

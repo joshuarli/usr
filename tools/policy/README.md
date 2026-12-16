@@ -23,7 +23,7 @@ or cancellation of existing work remain available for recovery.
 The Devin parent ban is stricter: it rejects every bridge CLI and MCP entry,
 including help and recovery, independently of this global switch.
 
-Rules both instruction contracts state alike (fleet stack, third-party posting, scratch and `.work`, commit format, disk pressure, shell safety) live once in [`contract-rules.ts`](contract-rules.ts) and render into the `shared-rules` block of every normal and lean contract. Native pin tables render into the orchestrate skill's `references/pins.md`, not `SKILL.md`.
+Rules both instruction contracts state alike (project tool selection, third-party posting, scratch and `.work`, commit format, disk pressure, shell safety) live once in [`contract-rules.ts`](contract-rules.ts) and render into the `shared-rules` block of every normal and lean contract. Native pin tables render into the orchestrate skill's `references/pins.md`, not `SKILL.md`.
 
 `make toggle-pi-subagent-bridge` flips only this boolean, regenerates policy and
 the visualization, and stages exactly those changes. It honors the policy
@@ -41,13 +41,14 @@ family and removes the default subagent override. Both modes bypass the shared
 is enabled globally. This switch changes no other harness or Pi provider.
 See [Devin modes](../../docs/agent-setup.md#devin-free-and-fusion-modes).
 
-[Pi Code Mode policy](../pi/codemode-policy.json) enables hybrid tools for the
-interactive OpenAI API profile's Sol 6.2 medium sessions.
-The profile checks the selected model and reasoning level at session start and
-before each prompt, including after resume. Its Luna scout and mechanic use
-direct tools, as do ordinary Pi, its OpenCode Go and Devin lanes, and batch
-`pi-codex-api`. The managed Pi agent-mail registration uses direct MCP
-exposure. Explicit Pi experiments can still opt in with `--tools +codemode`.
+[Pi Code Mode policy](../pi/codemode-policy.json) enables hybrid tools for
+every session in the interactive OpenAI API profile, whatever model and
+reasoning level is selected. The profile checks the selected model at session
+start and before each prompt, including after resume. Its read-only scout
+keeps direct read tools only, as do ordinary Pi, its OpenCode Go and Devin
+lanes, and batch `pi-codex-api`. The managed Pi agent-mail registration uses
+direct MCP exposure. Explicit Pi experiments can still opt in with
+`--tools +codemode`.
 
 `make toggle-pi-code-mode` flips and stages the `enabled` field in that policy.
 With the switch off, new interactive API sessions and their native children
@@ -55,8 +56,7 @@ use direct tools. Restart the interactive API process to load a change.
 
 Root admission plans and native exceptions are authored in
 [`policy.ts`](../pi-subagent-bridge/src/policy.ts): `ROOT_PLANS` holds one typed
-`RootPlan` per admitted bridge tier (`scout`, `mechanic`, `worker`: Codex,
-Command Code and an ordered Pi list), and `routesOf` derives the ordered route
+`RootPlan` per admitted bridge tier (`scout`, `mechanic`, `worker`: an ordered Pi list then Codex), and `routesOf` derives the ordered route
 list that the JSON export, the tables and the MCP summary share after applying
 the harness switches. `expert` has one configured SDK route and no provider
 fallback; native parents keep their own expert lanes. Nested Pi pins, tool sets and
@@ -80,7 +80,7 @@ make subagent-visualization
 ```
 
 `generate` renders checked-in policy tables, bounded instruction blocks, native
-Pi profile fields, Pi subagent settings, OpenCode tier models, Command Code native agent model/effort pins, and
+Pi profile fields, Pi subagent settings, OpenCode tier models, and
 Antigravity native agent tier selectors, Copilot native pilot agent pins, plus synchronized global instructions.
 `policy.generated.json` is the same deterministic export for Python consumers.
 `policy` prints that JSON without reading credentials or probing providers.
@@ -200,12 +200,11 @@ The generator tests prove reproduction, ownership and propagation. They disable
 each switch independently, disable every harness together, and restore the
 original instructions byte-for-byte after reenabling; repeated generation in
 either state is a no-op. One
-hand-written list names every remaining policy dimension (Codex and
-Command Code pins per lower tier, the Pi fallback list, OpenCode, native
+hand-written list names every remaining policy dimension (Codex
+pins per lower tier, the Pi fallback list, OpenCode, native
 fallback, direct Antigravity models, banned families and each native Pi field);
 each entry must change a rendered projection other than the JSON export or be
-rejected. Command Code top-level parents use native `usr-*` agents; Command CLI
-rows in bridge `rootRoutes` remain leaf fallback executors for other parents. Add a line there when a dimension is added. The native-fallback
+rejected. Add a line there when a dimension is added. The native-fallback
 reasons, the OpenCode bridge and free-parent rules and the direct-model
 availability check have fixed meaning and are stated in the renderer prose, not
 exported. Independent

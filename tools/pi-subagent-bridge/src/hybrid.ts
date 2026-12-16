@@ -4,21 +4,21 @@ import { randomUUID } from "node:crypto"
 import { execFileSync } from "node:child_process"
 import { existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
-import { PreAdmissionError, checkedWorktree } from "./bridge.ts"
+import { PreAdmissionError, checkedRepositoryPath, checkedWorktree } from "./bridge.ts"
 import { LANE_PUSH_PERMISSION } from "./lane-contract.ts"
-import { cancelCommand, commandResult, commandSession, processStartTime, startCommand, type CommandRun } from "./command.ts"
+import { processStartTime, type CommandRun } from "./process-run.ts"
 import { codexAvailable, codexResult, codexSession, cancelCodex, startCodex } from "./codex.ts"
 import { activeWorktreeOwner, claimWorktree, ensureWorktree, releaseWorktree } from "./worktree-lease.ts"
 import { releaseOwnTerminalLease } from "./inspect.ts"
 import { acquireLock } from "./session-lock.ts"
+import { resolveSessionLocation, type SessionLocation } from "./session-location.ts"
 
 import { DELEGATION, DEVIN_BRIDGE_DISABLED, isBridgeTier, type BridgeTier } from "./tier-policy.ts"
-import { diagnoseGoModel } from "./optional-pi.ts"
 import { devinPreflight } from "./devin-provider.ts"
-import { changes, clearHarnessState, currentBranch, git, laneHead, outside, readStateDir, stateDir } from "./git.ts"
+import { changes, currentBranch, git, laneHead, outside, readStateDir, stateDir } from "./git.ts"
 import {
-  attentionOf, fallbackNotice, fallbackSource, inspectSession, observeExecution, piSteerReceipt, quota, runnerStatus, settledState,
-  type Inspection, type InspectionDeps, type Known,
+  acceptanceClaim, attentionOf, fallbackNotice, fallbackSource, incompleteContinuation, inspectSession, observeExecution, piSteerReceipt, quota,
+  runnerStatus, settledState, type Inspection, type InspectionDeps, type Known,
 } from "./inspect.ts"
 import { ExhaustionStore, type ExhaustedRoute, type RouteRef } from "./exhaustion.ts"
 import {
@@ -28,7 +28,7 @@ import {
 } from "./session.ts"
 import { PI_RUN_DEADLINE_MS } from "./tier-policy.ts"
 import type { Access, PlannedRun } from "./launch.ts"
-import { assertBridgeEnabled, assertBridgeParent, bridgeDelegationEnabled, assertHarnessEnabled, harnessEnabled, piProviderEnabled, type HarnessSwitches } from "./harnesses.ts"
+import { assertBridgeEnabled, assertBridgeParent, bridgeDelegationEnabled, assertHarnessEnabled, bridgePiProviderEnabled, harnessEnabled, OPENCODE_BRIDGE_DISABLED, type HarnessSwitches } from "./harnesses.ts"
 import { ROOT_PLANS, type CliExecutor, type CliPin, type PiSelection, type RootPlan } from "./policy.ts"
 import { parseScope, requiredText as required, type Scope } from "./scope.ts"
 import { beforeDeadline, deadlineTimeout, steerCleanup, steerDeadline, SteerDeadlineError } from "./steer-deadline.ts"
@@ -79,11 +79,14 @@ function save(s: Session): void {
     rmSync(tmp, { force: true })
   }
 }
+function decodeAt(location: SessionLocation, sessionId: string): Session {
+  const raw: unknown = JSON.parse(readFileSync(join(location.stateDirectory, sessionId + ".json"), "utf8"))
+  return decodeSession(raw, location.worktree, sessionId)
+}
 function load(cwd: unknown, id: unknown): Session {
-  const dir = checkedWorktree(cwd)
+  const location = resolveSessionLocation(cwd, id, { mutating: false })
   const sessionId = required(id, "session_id", 64)
-  const raw: unknown = JSON.parse(readFileSync(pathFor(dir, sessionId), "utf8"))
-  return decodeSession(raw, dir, sessionId)
+  return decodeAt(location, sessionId)
 }
 function callerAlive(pid: number): boolean {
   try { process.kill(pid, 0); return true } catch (error) { return (error as NodeJS.ErrnoException).code !== "ESRCH" }
@@ -119,29 +122,29 @@ function recoveredRun(planned: PlannedRun): CommandRun | null {
   return { ...planned, pid, proc_start: processStartTime(pid) }
 }
 
-async function withSessionLock<T>(cwd: unknown, id: unknown, work: (session: Session) => Promise<T>): Promise<T> {
-  const directory = checkedWorktree(cwd)
+async function withSessionLock<T>(cwd: unknown, id: unknown, work: (session: Session) => Promise<T>, options?: { mutating?: boolean }): Promise<T> {
+  const location = resolveSessionLocation(cwd, id, { mutating: options?.mutating ?? true })
   const sessionID = required(id, "session_id", 64)
-  const lock = acquireLock(pathFor(directory, sessionID) + ".lock")
+  const recordPath = join(location.stateDirectory, sessionID + ".json")
+  const lock = acquireLock(recordPath + ".lock")
   if (lock.kind === "busy") {
     if (lock.holder === "unverified")
-      throw new Error("Worker session lock has no recorded holder; remove " + pathFor(directory, sessionID) + ".lock once no bridge process is running")
-    if (load(directory, sessionID).pending_steer) throw new Error("A steer is already pending for this session")
+      throw new Error("Worker session lock has no recorded holder; remove " + recordPath + ".lock once no bridge process is running")
+    if (decodeAt(location, sessionID).pending_steer) throw new Error("A steer is already pending for this session")
     throw new Error("Worker session transition in progress or interrupted; inspect and retry safely")
   }
   try {
-    return await work(load(directory, sessionID))
+    return await work(decodeAt(location, sessionID))
   } finally {
     lock.release()
   }
 }
-function cmdAvailable(switches?: HarnessSwitches): boolean {
-  if (!bridgeDelegationEnabled(switches) || !harnessEnabled("command-code", switches)) return false
-  try {
-    // A PATH shim can exist before its underlying executable is installed.
-    execFileSync("cmd", ["--version"], { timeout: 5000, stdio: "ignore", env: workerEnvironment() })
-    return true
-  } catch { return false }
+function admittedAttribution(s: Session): string {
+  const target = targetOf(s)
+  if (target.executor === "pi") return target.selection.providerID + "/" + target.selection.id
+  if (target.executor === "fx") return target.selection.provider + "/" + target.selection.model
+  if (target.executor === "codex") return "openai/" + target.selection.model
+  throw new Error("Unknown executor")
 }
 function prompt(s: Session): string {
   return [
@@ -159,6 +162,7 @@ function prompt(s: Session): string {
     ...(s.tier !== "scout" && executorOf(s) === "codex" ? ["Before other work, call create_goal with the required acceptance proof as its objective. Mark the goal complete only when that proof is met; a listed stop condition ends the run with the goal still active."] : []),
     s.tier === "scout" ? "Do not commit, switch branches, merge, push, add dependencies, or edit outside writable paths." :
       `You may commit your work on the current branch of this worktree (Conventional Commits, explaining why) and ${LANE_PUSH_PERMISSION}; do not amend or rewrite commits that existed at admission, merge, rebase, switch branches, add dependencies, or edit outside writable paths.`,
+    "When committing, add a Co-Authored-By trailer naming exactly the admitted provider/model id from this record: \"Co-Authored-By: " + admittedAttribution(s) + "\". Never substitute a self-described model name.",
     "The brief's acceptance proof is the goal: keep working until it is met or a listed stop condition truly applies. Resolve ambiguity from the brief, code, or repository conventions; that ambiguity is not a stop condition. A needed commit, missing scratch directory, slow command, or recoverable tool error is not a blocker. Stopping early without a named stop condition from the brief counts as an incomplete run.",
     "Stop if blocked or if the requirements demand more scope. Do not broaden the task.",
     "A slow or still-running required command is not a blocker: run it detached, poll its log until it exits, and never end your turn while a required command is still running.",
@@ -206,21 +210,18 @@ export function hybridOwnerOps(bridge: object): HybridOwnerOps | undefined {
   return ownerOpsRegistry.get(bridge)
 }
 
-export function makeHybridBridge(api: PiAdapter, command = {
-  start: startCommand, status: commandResult, cancel: cancelCommand, available: cmdAvailable,
-}, codex = { start: startCodex, status: codexResult, cancel: cancelCodex, available: codexAvailable, session: codexSession },
+export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, status: codexResult, cancel: cancelCodex, available: codexAvailable, session: codexSession },
   resolvePolicy: (tier: BridgeTier) => ExecutionPlan = tier => ROOT_PLANS[tier], fx?: FxAdapter, switches?: HarnessSwitches) {
-  const inspection: InspectionDeps = { api, command, codex, fx: { status: fxResult } }
+  const inspection: InspectionDeps = { api, codex, fx: { status: fxResult } }
   let ownerResolver: OwnerResolver | undefined
   function runnerFor(executor: CliExecutor) {
     switch (executor) {
       case "fx": { if (!fx) throw new Error("FX adapter unavailable"); return fx }
       case "codex": return codex
-      case "command-code": return command
     }
   }
   function targetEnabled(target: ExhaustibleTarget): boolean {
-    return bridgeDelegationEnabled(switches) && (target.executor === "pi" ? piProviderEnabled(target.selection.providerID, switches) : harnessEnabled(target.executor, switches))
+    return bridgeDelegationEnabled(switches) && (target.executor === "pi" ? bridgePiProviderEnabled(target.selection.providerID, switches) : harnessEnabled(target.executor, switches))
   }
   function assertTargetEnabled(target: ExhaustibleTarget): void {
     assertBridgeEnabled(switches)
@@ -231,13 +232,13 @@ export function makeHybridBridge(api: PiAdapter, command = {
     if (!bridgeDelegationEnabled(switches)) return false
     if (plan.kind === "leaf") return targetEnabled(plan.target)
     return plan.pi.some(selection => targetEnabled({ executor: "pi", selection })) ||
-      (plan.kind !== "pi-only" && (harnessEnabled("command-code", switches) || harnessEnabled("codex", switches) ||
+      (plan.kind !== "pi-only" && (harnessEnabled("codex", switches) ||
         (plan.kind === "fx-fallback" && harnessEnabled("fx", switches))))
   }
   function targetAvailable(target: ProcessTarget): boolean {
     if (!targetEnabled(target)) return false
     if (target.executor === "fx") return fx?.available(target.selection) === true
-    return target.executor === "codex" ? codex.available(switches) : command.available(switches)
+    return codex.available(switches)
   }
   function observe(execution: ProcessExecution) {
     return runnerStatus(inspection, execution)
@@ -263,13 +264,11 @@ export function makeHybridBridge(api: PiAdapter, command = {
     switch (target.executor) {
       case "fx": { if (!fx) throw new Error("FX adapter unavailable"); return fx.start({ ...request, selection: target.selection, access: accessFor(s), delegation: { selections: childPins(s.tier) } }) }
       case "codex": return codex.start({ ...request, access: accessFor(s) }, switches)
-      case "command-code": return command.start({ ...request, access: accessFor(s) }, switches)
     }
   }
   function fallbackToProcess(s: Session, target: ProcessTarget, reason: string, detail?: unknown): Session {
     if (!targetAvailable(target)) throw new Error(reason + "; " + target.executor + " unavailable")
     if (!untouched(s)) throw new Error("Fallback forbidden after partial edits; inspect the worktree")
-    clearHarnessState(s.cwd)
     ensureWorktree(stateDir(s.cwd), s.cwd, s.id)
     transition(s, target)
     s.fallback_reason = reason
@@ -280,16 +279,13 @@ export function makeHybridBridge(api: PiAdapter, command = {
     save(s)
     return s
   }
-  function fallbackToCommand(s: Session, pin: CliPin, reason: string, detail?: unknown): Session {
-    return fallbackToProcess(s, { executor: "command-code", selection: pin }, reason, detail)
-  }
   async function availablePi(plan: PiFallbackPlan, from: number, cwd: string, skipped: string[] = []): Promise<{ selection: PiSelection; next: number } | null> {
     assertBridgeEnabled(switches)
     const store = new ExhaustionStore(stateDir(cwd))
     for (let index = from; index < plan.pi.length; index++) {
       assertBridgeEnabled(switches)
       const candidate = plan.pi[index]
-      if (!piProviderEnabled(candidate.providerID, switches)) continue
+      if (!bridgePiProviderEnabled(candidate.providerID, switches)) continue
       if (candidate.providerID === "devin") continue // Existing bridge restriction is independent of the global switch.
       if (contributorModel(candidate.providerID, candidate.id) && !contributorAllowed(cwd)) continue
       const target = { executor: "pi" as const, selection: candidate }
@@ -320,11 +316,8 @@ export function makeHybridBridge(api: PiAdapter, command = {
   async function fallbackToPi(s: Session, plan: PiFallbackPlan, reason: string, detail?: unknown, skipped: string[] = []): Promise<Session> {
     assertBridgeEnabled(switches)
     if (!untouched(s)) throw new Error("Fallback forbidden after partial edits; inspect the worktree")
-    // An in-flight, interrupted, or ambiguous Command Code process must never be duplicated.
-    const previousRun = processRun(s)
-    if (previousRun && command.status(previousRun).state !== "failed")
+    if (s.execution.kind === "process" && observe(s.execution).state !== "failed")
       throw new Error("Worker process is not known terminal; Pi fallback refused")
-    clearHarnessState(s.cwd)
     ensureWorktree(stateDir(s.cwd), s.cwd, s.id)
     let next = 0
     for (;;) {
@@ -347,7 +340,7 @@ export function makeHybridBridge(api: PiAdapter, command = {
         return s
       } catch (error) {
         if (error instanceof PreAdmissionError && next < plan.pi.length) {
-          transition(s, { executor: "command-code", selection: plan.command })
+          transition(s, { executor: "codex", selection: plan.codex })
           save(s)
           continue
         }
@@ -378,7 +371,7 @@ export function makeHybridBridge(api: PiAdapter, command = {
       throw error
     }
   }
-  async function advance(cwd: unknown, id: unknown, reconcileDetached = false): Promise<{ session: Session; known?: Known }> {
+  async function advance(cwd: unknown, id: unknown, reconcileDetached = false, options?: { mutating?: boolean }): Promise<{ session: Session; known?: Known }> {
     assertBridgeEnabled(switches)
     return withSessionLock(cwd, id, async (s) => {
       if (s.pending_steer && (!callerAlive(s.pending_steer.caller_pid) || (reconcileDetached && s.pending_steer.phase === "relaunching"))) {
@@ -409,12 +402,7 @@ export function makeHybridBridge(api: PiAdapter, command = {
       const clean = source === null || untouched(s)
       let state = settledState(s, observation, clean).state
       let known: Known | undefined = { observation }
-      if (source?.kind === "pi" && clean && source.plan.kind === "pi-first" &&
-          targetAvailable({ executor: "command-code", selection: source.plan.command })) {
-        fallbackToCommand(s, source.plan.command, "Primary Pi runner unavailable during execution (provider usage limit); no edits existed, so the task continued on Command Code.", observation.error)
-        state = "running"
-        known = undefined
-      } else if (source?.kind === "pi" && clean && source.plan.kind === "codex-last" && targetAvailable({ executor: "codex", selection: source.plan.codex })) {
+      if (source?.kind === "pi" && clean && source.plan.kind === "codex-last" && targetAvailable({ executor: "codex", selection: source.plan.codex })) {
         try {
           fallbackToCodex(s, source.plan, "Pi provider/model unavailable during execution; no edits existed, so the task continued on Codex, the final approved route.", observation.error)
           state = "running"
@@ -431,7 +419,6 @@ export function makeHybridBridge(api: PiAdapter, command = {
           save(s)
           const codexTarget: ProcessTarget = { executor: "codex", selection: source.plan.codex }
           if (targetAvailable(codexTarget)) fallbackToProcess(s, codexTarget, "FX provider/model exhausted or unavailable; continued on Codex before edits.", observation.error)
-          else if (targetAvailable({ executor: "command-code", selection: source.plan.command })) fallbackToCommand(s, source.plan.command, "FX provider/model exhausted or unavailable and Codex is unavailable; continued on Command Code before edits.", observation.error)
           else await fallbackToPi(s, source.plan, "Earlier enabled routes unavailable; continued on an approved Pi provider.", observation.error)
           state = "running"
           known = undefined
@@ -443,10 +430,7 @@ export function makeHybridBridge(api: PiAdapter, command = {
         }
       } else if (source?.kind === "codex" && clean) {
         try {
-          transition(s, source.from)
-          save(s)
-          if (targetAvailable({ executor: "command-code", selection: source.plan.command })) fallbackToCommand(s, source.plan.command, "Codex provider/model unavailable; continued on Command Code before edits.", observation.error)
-          else await fallbackToPi(s, piFallbackPlan(source.plan), "Earlier enabled routes unavailable; continued on an approved Pi provider.", observation.error)
+          await fallbackToPi(s, piFallbackPlan(source.plan), "Codex provider/model unavailable; continued on an approved Pi provider before edits.", observation.error)
           state = "running"
           known = undefined
         } catch (fallbackError) {
@@ -455,38 +439,29 @@ export function makeHybridBridge(api: PiAdapter, command = {
           state = s.execution.kind === "transition" ? "blocked_admission" : "blocked_fallback"
           known = { observation, blocked: { state, notice: s.fallback_blocked } }
         }
-      } else if (source?.kind === "command-code" && clean) {
-        try {
-          await fallbackToPiThenCodex(s, piFallbackPlan(source.plan),
-            "Primary Command Code provider/model unavailable; continued on an approved Pi provider before edits.", observation.error)
-          state = "running"
-          known = undefined
-        } catch (fallbackError) {
-          s.fallback_blocked = "Pi fallback blocked: " + String(fallbackError)
-          save(s)
-          state = s.execution.kind === "transition" && s.execution.to.executor === "pi" ? "blocked_admission" : "blocked_fallback"
-          known = { observation, blocked: { state, notice: s.fallback_blocked } }
-        }
       }
       releaseOwnTerminalLease(stateDir(s.cwd), s, state)
       return { session: s, ...(known ? { known } : {}) }
-    })
+    }, options)
   }
-  function statusResponse(i: Inspection) {
+  function statusResponse(i: Inspection, stateDirectory: string) {
     const s = i.session
-    if (i.worktree.kind !== "read") throw new Error(i.worktree.kind === "unreadable" ? i.worktree.reason : "Worktree inspection omitted")
-    const { head, changed_paths, out_of_scope_paths } = i.worktree
-    const head_unchanged = head === s.scope.base_revision
-    const { head_on_lane, commits_since_base } = laneHead(s)
+    if (i.worktree.kind === "omitted") throw new Error("Worktree inspection omitted")
+    const read = i.worktree.kind === "read" ? i.worktree : null
+    const head_unchanged = read ? read.head === s.scope.base_revision : "unknown"
+    const lane = read ? laneHead(s) : { head_on_lane: "unknown" as const, commits_since_base: "unknown" as const }
     const last_assistant_text = i.observation.final_text?.slice(-5000) ?? null
     const state = i.state === "succeeded" && i.acceptance_claim !== "met" ? "incomplete" : i.state
+    const changed_paths = read ? read.changed_paths : "unknown"
+    const out_of_scope_paths = read ? read.out_of_scope_paths : "unknown"
     return {
       session_id: s.id, backend: backendOf(s), tier: s.tier, model: i.route.model, effort: i.route.effort,
       state, last_assistant_text, error: i.observation.error, usage: i.observation.usage,
       ...runBudget(s),
       children_active: s.execution.kind === "process" && s.execution.executor === "fx" ? fxChildren(s.execution.run).active : [],
-      changed_paths, out_of_scope_paths, head_unchanged, head_on_lane, commits_since_base,
+      changed_paths, out_of_scope_paths, head_unchanged, head_on_lane: lane.head_on_lane, commits_since_base: lane.commits_since_base,
       acceptance_claim: i.acceptance_claim, stopped_on: i.stopped_on, stop_condition_valid: i.stop_condition_valid,
+      incomplete_reason: i.incomplete_reason,
       attention: i.observation.pending_questions.length ? "needs_attention" : attentionOf(state),
       pending_questions: i.observation.pending_questions,
       tool: i.observation.tool,
@@ -495,7 +470,7 @@ export function makeHybridBridge(api: PiAdapter, command = {
       last_event: i.observation.last_event,
       reason: questionNotice(i.observation.pending_questions) ??
         (i.notice === "stopped without a listed stop condition" ? i.notice : null),
-      acceptance_blocked: !head_on_lane || out_of_scope_paths.length > 0 || i.acceptance_claim !== "met",
+      acceptance_blocked: !read || lane.head_on_lane !== true || (typeof out_of_scope_paths === "string" ? out_of_scope_paths === "unknown" : out_of_scope_paths.length > 0) || i.acceptance_claim !== "met",
       continuations: s.continuations ?? 0, continuation_limit: TURN_LIMIT_CONTINUATIONS,
       attempt_extensions: (s.attempt_extensions ?? []).reduce((sum, entry) => sum + entry.added, 0),
       steers: s.steers ?? 0, steer_limit: STEER_LIMIT, pending_steer: s.pending_steer ?? null, last_steer: s.last_steer ?? null,
@@ -504,7 +479,7 @@ export function makeHybridBridge(api: PiAdapter, command = {
       fallback_detail: s.fallback_detail ?? null,
       owner_id: s.owner?.owner_id ?? null,
       owner_generation: s.owner?.owner_generation ?? null,
-      owner_active: s.owner ? ownerRecordStatus(stateDir(s.cwd), s.owner.owner_id).alive : null,
+      owner_active: s.owner ? ownerRecordStatus(stateDirectory, s.owner.owner_id).alive : null,
       note: "Proof must be checked independently. Review the diff once before integration.",
     }
   }
@@ -519,48 +494,35 @@ export function makeHybridBridge(api: PiAdapter, command = {
   const bridge = {
     async modelCheck(cwd: unknown, tierInput: unknown) {
       assertBridgeEnabled(switches)
-      const dir = checkedWorktree(cwd)
+      const dir = checkedRepositoryPath(cwd)
       if (!isBridgeTier(tierInput)) throw new Error("Unknown bridge tier")
       const plan = resolvePolicy(tierInput)
       if (plan.kind === "leaf") return { primary: targetEnabled(plan.target)
         ? { backend: plan.target.executor, ...plan.target.selection, available: targetAvailable(plan.target) }
         : { backend: "none", model: null, available: false, issue: "No enabled routes for this tier in harnesses.json" }, fallback: null }
-      const enabledPi = plan.pi.filter(pin => piProviderEnabled(pin.providerID, switches))
-      const goModel = enabledPi.find(pin => pin.providerID === "opencode-go")
+      const enabledPi = plan.pi.filter(pin => bridgePiProviderEnabled(pin.providerID, switches))
       const devinModel = enabledPi.find(pin => pin.providerID === "devin")
-      let goAvailable = false, goIssue: string | null = null
-      if (goModel && contributorModel(goModel.providerID, goModel.id) && !contributorAllowed(dir))
-        goIssue = "Contributor models disallowed by repository or environment policy"
-      else if (goModel) {
-        try { goAvailable = (await api(goModel).modelCheck(dir)).available }
-        catch (e) { goIssue = String(e) }
-      }
-      assertBridgeEnabled(switches)
-      if (goModel && !goAvailable && !goIssue) goIssue = await diagnoseGoModel(goModel, switches)
       const piLanes = enabledPi.map(model => ({ backend: "pi", model,
-        available: model.providerID === "devin" ? false : goAvailable,
-        issue: model.providerID === "devin" ? DEVIN_BRIDGE_DISABLED : goIssue }))
+        available: false,
+        issue: model.providerID === "devin" ? DEVIN_BRIDGE_DISABLED : OPENCODE_BRIDGE_DISABLED }))
       const piLane = piLanes[0] ?? null
       const none = { backend: "none", model: null, available: false, issue: "No enabled routes for this tier in harnesses.json" }
       const devin = devinModel ? { backend: "pi", model: devinModel, available: false, issue: DEVIN_BRIDGE_DISABLED } : null
       if (plan.kind === "pi-only") return {
-        primary: piLane ?? none, fallback: null, command_code: null, codex: null,
-        pi_fallback: null, opencode_go: null, devin,
+        primary: piLane ?? none, fallback: null, codex: null,
+        pi_fallback: null, devin,
         note: "The expert lane admits only its pinned provider; when it is disabled or unavailable, admission is blocked without fallback.",
       }
-      const commandLane = harnessEnabled("command-code", switches)
-        ? { backend: "command-code", ...plan.command, available: targetAvailable({ executor: "command-code", selection: plan.command }) } : null
       const codexLane = harnessEnabled("codex", switches)
         ? { backend: "codex", ...plan.codex, available: targetAvailable({ executor: "codex", selection: plan.codex }) } : null
       const fxLane = plan.kind === "fx-fallback" && harnessEnabled("fx", switches)
         ? { backend: "fx", ...plan.fx, available: targetAvailable({ executor: "fx", selection: plan.fx }) } : null
-      const lanes = (plan.kind === "fx-fallback" ? [fxLane, codexLane, commandLane, ...piLanes]
-        : plan.kind === "codex-last" ? [commandLane, ...piLanes, codexLane] : [codexLane, commandLane, ...piLanes])
+      const lanes = (plan.kind === "fx-fallback" ? [fxLane, ...piLanes, codexLane]
+        : plan.kind === "codex-last" ? [...piLanes, codexLane] : [codexLane, ...piLanes])
         .filter(lane => lane !== null)
       return {
         primary: lanes[0] ?? none, fallback: lanes[1] ?? null,
-        command_code: commandLane, codex: codexLane, pi_fallback: piLane,
-        opencode_go: goModel ? { backend: "pi", model: goModel, available: goAvailable, issue: goIssue } : null,
+        codex: codexLane, pi_fallback: piLane,
         devin,
       }
     },
@@ -590,9 +552,6 @@ export function makeHybridBridge(api: PiAdapter, command = {
         return admission(s)
       }
       if (plan.kind === "pi-only") {
-        // The expert lane admits exactly its pinned Pi destinations and nothing else.
-        // An unavailable or exhausted provider blocks admission outright: there is no
-        // Command Code, OpenCode Go, Codex or FX route to fall back to, before or after edits.
         const leaseDir = stateDir(dir)
         if (activeWorktreeOwner(leaseDir, dir)) throw new Error("Worktree already has an active worker")
         const store = new ExhaustionStore(leaseDir)
@@ -644,32 +603,13 @@ export function makeHybridBridge(api: PiAdapter, command = {
         return admission(s)
       }
       if (plan.kind === "codex-last") {
-        const commandTarget: ProcessTarget = { executor: "command-code", selection: plan.command }
         const s: Session = { id: "usrw_" + randomUUID(), cwd: dir, tier: tierInput,
           title: required(title, "title", 100), scope: scopeFor(scopeInput, tierInput, dir),
-          task, lane_branch: currentBranch(dir), plan, execution: { kind: "transition", to: commandTarget }, attempts: 0,
+          task, lane_branch: currentBranch(dir), plan, execution: { kind: "transition", to: { executor: "pi", selection: plan.pi[0] } }, attempts: 0,
           ...(admitting_parent === undefined ? {} : { admitting_parent }) }
         const leaseDir = stateDir(dir)
         await claimAdmission(s, leaseDir)
-        const store = new ExhaustionStore(leaseDir)
-        const skipped: string[] = []
-        const commandExhausted = targetEnabled(commandTarget) ? store.activeRoute(routeRef(commandTarget)!) : null
-        if (commandExhausted) skipped.push(exhaustionLabel(commandTarget, commandExhausted))
-        if (!commandExhausted && targetAvailable(commandTarget)) {
-          activateProcess(s, commandTarget, launch(s, commandTarget, prompt(s)))
-          s.attempts = 1
-          save(s)
-          return admission(s)
-        }
-        const reason = skipped.length
-          ? "Exhausted routes skipped at admission: " + skipped.join("; ") + "."
-          : harnessEnabled("command-code", switches) ? "Command Code CLI is unavailable; continued on an approved Pi provider." : "Selected the first enabled route."
-        await fallbackToPiThenCodex(s, plan, reason, skipped.length ? skipped.join("; ") : undefined, skipped)
-        if (skipped.length) {
-          const notice = "Exhausted routes skipped at admission: " + skipped.join("; ") + "."
-          s.fallback_reason = notice + " " + (s.fallback_reason ?? "")
-          save(s)
-        }
+        await fallbackToPiThenCodex(s, plan, "Selected the first enabled route.")
         return admission(s)
       }
       const codexTarget: ProcessTarget = { executor: "codex", selection: plan.codex }
@@ -690,8 +630,7 @@ export function makeHybridBridge(api: PiAdapter, command = {
       s.fallback_reason = fxTarget
         ? "Pinned FX runtime/provider unavailable; continued on the next approved provider."
         : "Codex subscription unavailable; continued on the next approved provider."
-      const commandTarget: ProcessTarget = { executor: "command-code", selection: plan.command }
-      for (const target of fxTarget ? [codexTarget, commandTarget] : [commandTarget]) {
+      for (const target of fxTarget ? [codexTarget] : []) {
         if (!targetAvailable(target)) continue
         transition(s, target)
         save(s)
@@ -708,13 +647,21 @@ export function makeHybridBridge(api: PiAdapter, command = {
     },
     async status(cwd: unknown, id: unknown) {
       assertBridgeEnabled(switches)
-      const current = load(cwd, id)
+      const location = resolveSessionLocation(cwd, id, { mutating: false })
+      const sessionID = required(id, "session_id", 64)
+      const current = decodeAt(location, sessionID)
       const alive = current.pending_steer && callerAlive(current.pending_steer.caller_pid)
-      const unlocked = !existsSync(pathFor(current.cwd, current.id) + ".lock")
+      const unlocked = !existsSync(join(location.stateDirectory, current.id + ".json.lock"))
       const detached = alive && unlocked && (current.pending_steer?.phase === "relaunching" || current.pending_steer?.request_id !== undefined)
-      if (alive && !detached) return statusResponse(await inspectSession(current, readStateDir(current.cwd), inspection))
-      const advanced = await advance(cwd, id, !!detached)
-      return statusResponse(await inspectSession(advanced.session, readStateDir(advanced.session.cwd), inspection, advanced.known))
+      if (alive && !detached) return statusResponse(await inspectSession(current, location.stateDirectory, inspection), location.stateDirectory)
+      if (!location.worktreeExists) {
+        const inspected = await inspectSession(current, location.stateDirectory, inspection)
+        releaseOwnTerminalLease(location.stateDirectory, current, inspected.state)
+        return statusResponse(inspected, location.stateDirectory)
+      }
+      const advanced = await advance(cwd, id, !!detached, { mutating: false })
+      const stateDirectory = readStateDir(advanced.session.cwd)
+      return statusResponse(await inspectSession(advanced.session, stateDirectory, inspection, advanced.known), stateDirectory)
     },
     async resume(cwd: unknown, id: unknown, feedback: unknown, extension?: { extend_attempts: number; extension_reason: string }) {
       return runResume(cwd, id, feedback, undefined, extension)
@@ -767,24 +714,41 @@ export function makeHybridBridge(api: PiAdapter, command = {
       if (extension && (added !== 1 && added !== 2)) throw new Error("extend_attempts must be 1 or 2")
       const reason = extension ? required(extension.extension_reason, "extension_reason", 2000) : undefined
       const total = (s.attempt_extensions ?? []).reduce((sum, entry) => sum + entry.added, 0)
-      if (total + added > 2) throw new Error("Attempt extension limit reached")
-      const continuation = s.execution.kind === "process" && observe(s.execution).state === "turn_limit"
-      if (continuation && (s.continuations ?? 0) >= TURN_LIMIT_CONTINUATIONS)
+      let observedState = "unknown", observedText: string | null = null
+      if (s.execution.kind === "process") {
+        const status = observe(s.execution)
+        observedState = status.state
+        observedText = status.result?.finalText ?? null
+      } else if (s.execution.kind === "pi") {
+        const observation = await observeExecution(s, stateDir(s.cwd), inspection)
+        observedState = observation.state
+        observedText = observation.final_text
+      }
+      const turnLimit = observedState === "turn_limit"
+      const incompleteTurn = observedState === "succeeded" && incompleteContinuation(observedText)
+      if (turnLimit && (s.continuations ?? 0) >= TURN_LIMIT_CONTINUATIONS)
         throw new Error("Turn-limit continuation limit reached")
+      const continuation = turnLimit || (incompleteTurn && (s.continuations ?? 0) < TURN_LIMIT_CONTINUATIONS)
+      if (!continuation && total + added > 2) throw new Error("Attempt extension limit reached")
       if (!laneHead(s).head_on_lane ||
         outside(changes(s.cwd, s.scope.base_revision), s.scope.writable_paths).length)
         throw new Error("Cannot resume changed HEAD or out-of-scope work: " + describeDrift(s))
       if (s.execution.kind === "transition" || s.fallback_blocked)
         throw new Error("Worker transition interrupted; inspect session before resuming")
       if (!continuation && s.attempts >= s.scope.attempt_limit + total + added) throw new Error("Task attempt limit reached")
+      const useExtension = extension !== undefined && !continuation
       if (s.execution.kind === "pi") {
         const { selection, session_id: sessionId } = s.execution
-        const dispatch = await api(selection).preflightResume(s.cwd, sessionId, "Same-scope correction only: " + correction)
+        const feedbackPrefix = continuation
+          ? (turnLimit ? "Turn-limit continuation; same scope and write boundaries: " : "Continue after the turn ended without an acceptance line; same scope and write boundaries: ")
+          : "Same-scope correction only: "
+        const dispatch = await api(selection).preflightResume(s.cwd, sessionId, feedbackPrefix + correction)
         await admitEffect?.()
         assertTargetEnabled({ executor: "pi", selection })
         ensureWorktree(stateDir(s.cwd), s.cwd, s.id)
-        if (reason) s.attempt_extensions = [...s.attempt_extensions ?? [], { added, reason, at: new Date().toISOString() }]
-        s.attempts++
+        if (useExtension && reason) s.attempt_extensions = [...s.attempt_extensions ?? [], { added, reason, at: new Date().toISOString() }]
+        if (continuation) s.continuations = (s.continuations ?? 0) + 1
+        else s.attempts++
         transition(s, { executor: "pi", selection }, true)
         save(s)
         await dispatch()
@@ -803,19 +767,27 @@ export function makeHybridBridge(api: PiAdapter, command = {
         }
         await admitEffect?.()
         ensureWorktree(stateDir(s.cwd), s.cwd, s.id)
-        if (reason) s.attempt_extensions = [...s.attempt_extensions ?? [], { added, reason, at: new Date().toISOString() }]
+        if (useExtension && reason) s.attempt_extensions = [...s.attempt_extensions ?? [], { added, reason, at: new Date().toISOString() }]
         if (continuation) s.continuations = (s.continuations ?? 0) + 1
         else s.attempts++
         const target: ProcessTarget = processTarget(execution)
         transition(s, target)
         s.cancel_requested = false
         save(s)
-        const text = prompt(s) + (continuation ? "\nCONTINUE THE SAME TASK FROM WHERE THE TURN LIMIT STOPPED IT: " :
-          "\nSAME-SCOPE CORRECTION ONLY: ") + correction
+        const continuationText = turnLimit
+          ? "\nCONTINUE THE SAME TASK FROM WHERE THE TURN LIMIT STOPPED IT: "
+          : "\nCONTINUE THE SAME TASK FROM WHERE THE PREVIOUS TURN ENDED WITHOUT AN ACCEPTANCE LINE: "
+        const text = prompt(s) + (continuation ? continuationText : "\nSAME-SCOPE CORRECTION ONLY: ") + correction
         activateProcess(s, target, launch(s, target, text, previous.result.sessionId))
         save(s)
       }
-      return { session_id: s.id, backend: backendOf(s), status: "admitted", watch: watchCommand(s) }
+      return {
+        session_id: s.id, backend: backendOf(s), status: "admitted", watch: watchCommand(s),
+        ...(extension === undefined ? {} : {
+          extension_used: useExtension,
+          ...(useExtension ? {} : { extension_note: "Attempt extension was not used because this resume is a free continuation." }),
+        }),
+      }
     })
   }
   async function runCancel(cwd: unknown, id: unknown, ownerMode: boolean, admitEffect?: OwnerEffectAdmit) {
@@ -915,7 +887,7 @@ export function makeHybridBridge(api: PiAdapter, command = {
       if (previous.state !== "running")
         throw new Error("Worker run is not running (state " + previous.state +
           "); use worker_resume for a finished session")
-      const sessionId = execution.executor === "fx" ? fx?.session(run, execution.selection) : backend === "command-code" ? commandSession(run) : codex.session(run)
+      const sessionId = execution.executor === "fx" ? fx?.session(run, execution.selection) : codex.session(run)
       if (!sessionId)
         throw new Error(execution.executor === "fx" ? "FX native session identity is not bound; steering is unavailable until it is recorded" : "Worker session identity is not recorded; cannot restart after steering")
       if (execution.executor === "fx") fx?.preflightResume({ directory: s.cwd, logDirectory: stateDir(s.cwd), selection: execution.selection, access: accessFor(s), resume: sessionId })

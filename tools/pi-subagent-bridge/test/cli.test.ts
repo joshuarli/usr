@@ -37,7 +37,7 @@ test("sticky native parents reject bridge entrypoints even in scoped worker proc
   for (const enabled of [false, true]) {
     const fixture = bridgeFixture({ ...HARNESS_SWITCHES, "pi-subagent-bridge": enabled })
     try {
-      for (const parent of ["opencode", "devin", "command-code", "antigravity", "copilot", "unknown-parent"]) {
+      for (const parent of ["opencode", "devin", "antigravity", "copilot", "unknown-parent"]) {
         const env = { ...process.env, USR_NATIVE_PARENT: parent, USR_SCOPED_WORKER: "1" }
         for (const args of [["--help"], ["inspect"], ["cancel"], ["mcp"], ["--bridge-schemas"], ["--bridge-dispatch", "not json"]]) {
           const result = spawnSync(process.execPath, [fixture.cli, ...args], { env, encoding: "utf8", timeout: 2000 })
@@ -197,11 +197,12 @@ test("help is a complete reference with examples and the owned footer", () => {
   }
 })
 
-test("watch help reports the 45 minute default", () => {
+test("watch help reports the 45 minute default and exit codes", () => {
   const cli = runtime.cli
   const result = spawnSync(process.execPath, ["--experimental-strip-types", cli, "watch", "--help"], { encoding: "utf8" })
   assert.equal(result.status, 0, result.stderr)
   assert.match(result.stdout, /default: 45/)
+  assert.match(result.stdout, /Exit codes: 0 finished, 2 stalled, 3 exited without a terminal result, 4 uninspectable, 5 pending question/)
 })
 
 test("scope-check reports a native lane's changed paths, out-of-scope paths and lane drift", () => {

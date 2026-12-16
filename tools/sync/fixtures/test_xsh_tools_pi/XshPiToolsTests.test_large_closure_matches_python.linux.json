@@ -125,7 +125,7 @@
    ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npm": [
     "file",
     493,
-    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+    "d978ca2bf81aeee461d24ea088400314db69d795774c3a81a78cc5a277294914"
    ],
    ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npx": [
     "file",
@@ -174,7 +174,7 @@
    ".local/share/pi-runtime/releases/ccdb59485bbb38e125a0aeec71a01c57b9179ee001dee523b387833c8cb0a6a8/bin/pi": [
     "file",
     493,
-    "db69ffb50c19c2350a323bb2719124c01026eb3a0a88a70c7a66499b61ff00b1"
+    "000036eb765aa54d98ca159fc1dec6149f3e6f5d1dc306980fb8bd145ac22f68"
    ],
    ".local/share/pi-runtime/releases/ccdb59485bbb38e125a0aeec71a01c57b9179ee001dee523b387833c8cb0a6a8/node_modules": [
     "dir",
@@ -20573,7 +20573,7 @@
    ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npm": [
     "file",
     493,
-    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+    "d978ca2bf81aeee461d24ea088400314db69d795774c3a81a78cc5a277294914"
    ],
    ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npx": [
     "file",
@@ -20622,7 +20622,7 @@
    ".local/share/pi-runtime/releases/ccdb59485bbb38e125a0aeec71a01c57b9179ee001dee523b387833c8cb0a6a8/bin/pi": [
     "file",
     493,
-    "db69ffb50c19c2350a323bb2719124c01026eb3a0a88a70c7a66499b61ff00b1"
+    "000036eb765aa54d98ca159fc1dec6149f3e6f5d1dc306980fb8bd145ac22f68"
    ],
    ".local/share/pi-runtime/releases/ccdb59485bbb38e125a0aeec71a01c57b9179ee001dee523b387833c8cb0a6a8/node_modules": [
     "dir",

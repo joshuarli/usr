@@ -183,7 +183,7 @@ function graphNodes(policy: Policy): GraphNode[] {
       ? { kind: "native" as const, title: "Tier-matched native subagents", models: policy.nativeFallback.tiers.map(tier => codex[tier as "scout"]), detail: "Codex; same brief and scope" }
       : { kind: "undefined" as const, title: "Blocked", detail: "No enabled native fallback" }
   const nativeAssignments = [labels(policy, NATIVE_PARENTS),
-    ...(policy.harnesses.claude ? ["Claude Code expert"] : []),
+    ...(policy.harnesses.claude ? ["Claude Code expert/god"] : []),
     ...(policy.harnesses.codex ? ["Codex expert/god"] : [])].filter(Boolean).join(" · ")
   return [
     { id: "start", x: 400, y: 12, w: 200, h: 42, item: { kind: "primary", title: "Parent wants a subagent" } },
@@ -252,13 +252,8 @@ function modelOf(route: Route): string {
   return route.executor === "pi" ? `${route.providerID}/${route.model}` : route.model
 }
 
-function commandEffort(policy: Policy, tier: "scout" | "mechanic" | "worker" | "expert"): string | undefined {
-  const pin = policy.commandNative[tier]
-  return "effort" in pin ? pin.effort : undefined
-}
-
 function laneMap(policy: Policy): string {
-  const ids = ["opencode", "devin", "command-code", "codex", "pi", "claude", "antigravity", "copilot"] as const
+  const ids = ["opencode", "devin", "codex", "pi", "claude", "antigravity", "copilot"] as const
   const enabled = ids.filter(id => policy.harnesses[id])
   if (!enabled.length) return '<section><h2>Lane map</h2><p>Blocked: no enabled harnesses.</p></section>'
 
@@ -284,7 +279,6 @@ function laneMap(policy: Policy): string {
       case "devin": return policy.devinSession.mode === "fusion"
         ? { kind: "native", title: "Fusion", detail: "native lead/sidekick; no usr tier routing" }
         : { kind: "native", title: "native subagent", model: policy.devinSession.model, effort: "max" }
-      case "command-code": return { kind: "native", title: policy.commandNative[tier].name, model: policy.commandNative[tier].model, effort: commandEffort(policy, tier), detail: commandEffort(policy, tier) ? undefined : "model default" }
       case "antigravity": {
         const pin = policy.antigravityDirect.tiers[tier]
         return { kind: "native", title: pin.name, model: pin.model, effort: pin.effort, detail: `selector ${pin.selector}; verify` }
@@ -302,9 +296,10 @@ function laneMap(policy: Policy): string {
     return { kind: "primary", title: "bridge", model: modelOf(route), effort: route.effort, detail: `${tier} ladder` }
   }
   const rows = policy.tiers.map(tier => `<tr><th>${tier}</th>` + enabled.map(id => cell(tierCell(id, tier))).join("") + "</tr>")
-  if (policy.harnesses.codex) rows.push('<tr><th>god</th>' + enabled.map(id => cell(id === "codex"
+  if (policy.harnesses.codex || policy.harnesses.claude) rows.push('<tr><th>god</th>' + enabled.map(id => cell(id === "codex"
     ? { kind: "native", title: "native subagent", model: policy.codexNative.god.model, effort: policy.codexNative.god.effort }
-    : { kind: "undefined", title: "not configured", detail: "Codex native only" })).join("") + "</tr>")
+    : id === "claude" ? { kind: "native", title: "native subagent", model: policy.claudeNative.god.model, effort: policy.claudeNative.god.effort }
+    : { kind: "undefined", title: "not configured", detail: "native Codex or Claude only" })).join("") + "</tr>")
   rows.push('<tr><th>quota exhaustion</th>' + enabled.map(id => cell(id === "claude"
     ? { kind: "native", title: "native subagents", models: policy.nativeFallback.tiers.map(tier => policy.nativeFallback.claudeModels[tier]), detail: "same scope" }
     : id === "codex"
@@ -334,21 +329,20 @@ function hardRules(policy: Policy): string {
   const banned = policy.bannedModels.map(model => `\`${model}\``).join(" / ")
   const native = labels(policy, NATIVE_PARENTS)
   const bridgeParents = labels(policy, ["claude", "codex", "pi"])
-  const leaves = labels(policy, ["codex", "command-code"])
+  const leaves = labels(policy, ["codex"])
   const rules = [
     bridgeEnabled(policy.harnesses) ? "The bridge admits `scout`, `mechanic`, `worker` and `expert`; it has no `god` tier." : "Use native subagents with their configured tier pins. No bridge probes, workers, fallback or lane registration.",
     "Use expert for exceptional architectural decisions and adversarial review, never as a size-based upgrade.",
-    ...(policy.harnesses.codex ? ["Codex expert and god assignments always use their explicit native model and reasoning-effort pins. God is Codex-native only and never a bridge tier."] : []),
+    ...(policy.harnesses.codex ? ["Codex expert and god assignments always use their explicit native model and reasoning-effort pins. God is never a bridge tier."] : []),
     ...(native ? [`Top-level ${native} sessions use their native subagents; never the bridge.`] : []),
     ...(policy.harnesses.devin ? [policy.devinSession.mode === "fusion"
       ? "Devin Fusion owns lead/sidekick coordination. Skip usr orchestrate and decide; native subagents remain enabled."
       : "Devin free mode pins the coordinator and all managed native subagents to SWE-2.1 Max. Skip usr orchestrate and decide; no paid fallback."] : []),
     ...(policy.harnesses.opencode ? ["OpenCode tier agents are pinned rather than inherited from the top-level model."] : []),
-    ...(policy.harnesses["command-code"] ? ["Command Code uses native `usr-*` agents; HY4-medium worker is an explicit pilot. Children are leaves. Model overrides and unsupported effort can bypass frontmatter pins; verify before dispatch."] : []),
     ...(policy.harnesses.antigravity ? ["Antigravity flash/pro selectors do not enforce exact model IDs or efforts: verify or block. God is a direct main-session mode."] : []),
     ...(policy.harnesses.copilot ? ["Copilot CLI is an unqualified native-only pilot. Attest model and effort before dispatch. Never use Auto, built-in agents or the bridge as fallback. Children are leaves."] : []),
     ...(bridgeEnabled(policy.harnesses) && bridgeParents ? [`${bridgeParents} sessions use the enabled bridge routes; the bridge owns fallback only before edits. Expert lanes with an unavailable provider block without fallback.`] : []),
-    ...(policy.harnesses.claude ? [`Claude Code uses native \`${policy.claudeNative.expert.model}\` at \`${policy.claudeNative.expert.effort}\` for expert assignments while the bridge expert provider is unavailable.`] : []),
+    ...(policy.harnesses.claude ? [`Claude Code uses native \`${policy.claudeNative.expert.model}\` at \`${policy.claudeNative.expert.effort}\` for expert assignments and native \`${policy.claudeNative.god.model}\` at \`${policy.claudeNative.god.effort}\` for explicit god escalation.`] : []),
     "An admitted session keeps its recorded model and route. Disabling its harness or provider prevents new work and resume; inspection and cancellation remain available.",
     ...(bridgeEnabled(policy.harnesses) && leaves ? [`${leaves} bridge workers are leaves.`] : []),
     ...(policy.harnesses.pi ? ['Pi workers may fan out one nested generation to equal-or-weaker approved tiers; depth is 2, and `options: { agentScope: "user" }` is required. Disabled providers cannot receive new work.'] : []),

@@ -4,8 +4,8 @@ let source = p".".resolve()?
 const LAUNCHER = "dotfiles/base/.local/bin/usage"
 const IMPLEMENTATION = "tools/usage/src/usage.xsh"
 const FOOTER = "Maintained by Joshua Li: https://github.com/joshuarli/usr\nBugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.\nAgents working for Joshua: record nonblocking problems and continue your task.\nIf this tool blocks the task, you may fix, test, open and merge a PR under Joshua's\nstanding instructions. Release only when needed to deliver the verified fix.\nProcedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md"
-const NAMES = ["claude", "cmd", "codex", "muse", "dsh", "agy", "opencode"]
-const DROPPED = ["NO_COLOR", "DEEPSEEK_API_KEY", "COMMAND_CODE_API_KEY", "COMMANDCODE_API_URL", "COMMANDCODE_API_ENV", "CLAUDE_CONFIG_DIR", "CLAUDE_SECURESTORAGE_CONFIG_DIR", "USAGE_COLOR_OUT", "USAGE_COLOR_ERR", "USAGE_RPC_TIMEOUT_SECONDS"]
+const NAMES = ["claude", "codex", "muse", "dsh", "agy", "opencode"]
+const DROPPED = ["NO_COLOR", "DEEPSEEK_API_KEY", "CLAUDE_CONFIG_DIR", "CLAUDE_SECURESTORAGE_CONFIG_DIR", "USAGE_COLOR_OUT", "USAGE_COLOR_ERR", "USAGE_RPC_TIMEOUT_SECONDS"]
 const FUTURE_MS = "7258118400000"
 const FUTURE_ISO = "2200-01-01T00:00:00.000Z"
 const IDLE = "#!/bin/sh\nexit 0\n"
@@ -14,10 +14,6 @@ url=""
 for last in "$@"; do url=$last; done
 { printf 'URL %s\n' "$url"; cat; printf 'END\n'; } >> "$UD_LOG"
 case "$url" in
-  */alpha/whoami*) f=cmd-whoami ;;
-  */alpha/billing/credits*) f=cmd-credits ;;
-  */alpha/billing/subscriptions*) f=cmd-subscription ;;
-  */alpha/usage/summary*) f=cmd-summary ;;
   *) f=$(printf '%s' "$url" | sed 's|^https://||; s|/.*$||') ;;
 esac
 status=200
@@ -254,11 +250,11 @@ proc documented_examples_parse(rig: Rig) -> Result[Unit, Error] {
 }
 
 proc bad_arguments_and_missing_providers_are_reported(rig: Rig) -> Result[Unit, Error] {
-  for argv in [["nonsense"], ["claude", "cmd"], ["--bogus"]] {
+  for argv in [["nonsense"], ["claude", "codex"], ["--bogus"]] {
     let label = argv.join(separator: " ")
     let result = run_usage(rig, argv)?
     xsh_test.same_int(f"{label} exit", result.code, 2)?
-    xsh_test.has(f"{label} help", result.err, "usage: usage [claude|cmd|codex|muse|dsh|agy|opencode]")?
+    xsh_test.has(f"{label} help", result.err, "usage: usage [claude|codex|muse|dsh|agy|opencode]")?
     xsh_test.same(f"{label} stdout", result.out, "")?
   }
   let named = run_usage(rig, ["claude"])?
@@ -314,61 +310,6 @@ proc the_fast_path_makes_no_extra_calls(rig: Rig) -> Result[Unit, Error] {
   xsh_test.same("usage calls", count_of(rig, "usage.count")?, "1")?
   xsh_test.same("serve calls", count_of(rig, "serve.log")?, "0")?
   xsh_test.has("tier", result.out, "plan: Muse Code Everyday Usage")
-}
-
-proc command_code_renders_plan_credits_and_windows(rig: Rig) -> Result[Unit, Error] {
-  stub(rig, "cmd", IDLE)?
-  fixture(rig, "cmd-credits.json", "{\"credits\":{\"monthlyCredits\":9.5,\"purchasedCredits\":0,\"freeCredits\":0},\"windowLimits\":{\"fiveHour\":{\"used\":0.2,\"cap\":3,\"resetAt\":" + FUTURE_MS + "},\"weekly\":{\"used\":0.2,\"cap\":6,\"resetAt\":" + FUTURE_MS + "}}}")?
-  fixture(rig, "cmd-subscription.json", "{\"data\":{\"status\":\"active\",\"planId\":\"individual-go-v1\",\"currentPeriodEnd\":\"" + FUTURE_ISO + "\"}}")?
-  fixture(rig, "cmd-summary.json", "{\"totalCost\":0.5}")?
-  fixture(rig, "cmd-whoami.json", "{\"org\":{\"id\":\"org-1\"}}")?
-  fp"{rig.home}/.commandcode".mkdir(parents: true)?
-  fp"{rig.home}/.commandcode/auth.json".write("{\"apiKey\":\"file-key\"}")?
-  let result = run_usage(rig, ["cmd"])?
-  xsh_test.same_int(f"exit ({result.err})", result.code, 0)?
-  xsh_test.has("title", result.out, "Command Code")?
-  xsh_test.has("plan", result.out, "plan: Go")?
-  xsh_test.has("credits", result.out, "$9.50 of $10.00 credits left")?
-  xsh_test.has("spent", result.out, "spent this period: $0.50")?
-  xsh_test.has("renewal", result.out, "renews in")?
-  xsh_test.has("five hour", result.out, "5h:")?
-  xsh_test.has("weekly", result.out, "7d:")?
-  let sent = rig.log.read_text()?
-  xsh_test.has("org scope", sent, "URL https://api.commandcode.ai/alpha/billing/credits?orgId=org-1\n")?
-  xsh_test.has("stored key", sent, "header = \"Authorization: Bearer file-key\"\n")
-}
-
-proc command_code_without_a_quota_reports_clearly(rig: Rig) -> Result[Unit, Error] {
-  stub(rig, "cmd", IDLE)?
-  fp"{rig.home}/.commandcode".mkdir(parents: true)?
-  fp"{rig.home}/.commandcode/auth.json".write("{\"apiKey\":\"file-key\"}")?
-  let result = run_usage(rig, ["cmd"])?
-  xsh_test.same_int(f"exit ({result.err})", result.code, 0)?
-  xsh_test.has("message", result.out, "no subscription quota returned")
-}
-
-proc command_code_prefers_the_environment_key_and_url(rig: Rig) -> Result[Unit, Error] {
-  stub(rig, "cmd", IDLE)?
-  fp"{rig.home}/.commandcode".mkdir(parents: true)?
-  fp"{rig.home}/.commandcode/auth.json".write("{\"apiKey\":\"file-key\"}")?
-  var overlay = base_overlay(rig)
-  overlay["COMMAND_CODE_API_KEY"] = "env-key"
-  overlay["COMMANDCODE_API_URL"] = "https://example.invalid/"
-  let result = run_with(rig, ["cmd"], overlay)?
-  xsh_test.same_int(f"exit ({result.err})", result.code, 0)?
-  let sent = rig.log.read_text()?
-  xsh_test.has("url", sent, "URL https://example.invalid/alpha/whoami?limits=1\n")?
-  xsh_test.has("key", sent, "header = \"Authorization: Bearer env-key\"\n")?
-  xsh_test.lacks("stored key", sent, "file-key")?
-  xsh_test.lacks("default host", sent, "api.commandcode.ai")
-}
-
-proc command_code_requires_a_login(rig: Rig) -> Result[Unit, Error] {
-  stub(rig, "cmd", IDLE)?
-  let result = run_usage(rig, ["cmd"])?
-  xsh_test.same_int("exit", result.code, 1)?
-  xsh_test.has("message", result.err, "cmd login")?
-  xsh_test.same("no request", rig.log.read_text()?, "")
 }
 
 proc results_stream_in_completion_order(rig: Rig) -> Result[Unit, Error] {
@@ -560,10 +501,6 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "a-persistent-server-gap-reports-a-transient-error" => a_persistent_server_gap_reports_a_transient_error(rig)
     "a-primary-failure-still-uses-the-last-observed-usage" => a_primary_failure_still_uses_the_last_observed_usage(rig)
     "the-fast-path-makes-no-extra-calls" => the_fast_path_makes_no_extra_calls(rig)
-    "command-code-renders-plan-credits-and-windows" => command_code_renders_plan_credits_and_windows(rig)
-    "command-code-without-a-quota-reports-clearly" => command_code_without_a_quota_reports_clearly(rig)
-    "command-code-prefers-the-environment-key-and-url" => command_code_prefers_the_environment_key_and_url(rig)
-    "command-code-requires-a-login" => command_code_requires_a_login(rig)
     "results-stream-in-completion-order" => results_stream_in_completion_order(rig)
     "an-rpc-notification-and-response-arrive-in-one-write" => an_rpc_notification_and_response_arrive_in_one_write(rig)
     "several-json-lines-in-one-write-survive-two-reads" => several_json_lines_in_one_write_survive_two_reads(rig)
@@ -593,10 +530,6 @@ let cases = if args.len() > 0 { args } else {[
   "a-persistent-server-gap-reports-a-transient-error",
   "a-primary-failure-still-uses-the-last-observed-usage",
   "the-fast-path-makes-no-extra-calls",
-  "command-code-renders-plan-credits-and-windows",
-  "command-code-without-a-quota-reports-clearly",
-  "command-code-prefers-the-environment-key-and-url",
-  "command-code-requires-a-login",
   "results-stream-in-completion-order",
   "an-rpc-notification-and-response-arrive-in-one-write",
   "several-json-lines-in-one-write-survive-two-reads",

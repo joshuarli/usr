@@ -39,7 +39,7 @@ proc facts_for(request: Request) -> Result[Facts, Error] {
     facts.grants = [GrantFact(path: grant.path, writable: grant.writable) for grant in plan.grants]
     let sources = plan.sources
     if sources != null {
-      let found = sources ?? sbx.Sources(skills: "", agent_instructions: "", instructions: "", claude_agents: null)
+      let found = sources ?? sbx.Sources(skills: "", agent_instructions: "", instructions: "", pr_template: "", claude_agents: null)
       facts.has_sources = true
       facts.skills = found.skills
       facts.agent_instructions = found.agent_instructions
@@ -49,7 +49,7 @@ proc facts_for(request: Request) -> Result[Facts, Error] {
   } else if request.op == "linux" {
     facts.argv = sbx.linux_command(plan, if request.which == "" { null } else { request.which })?
   } else if request.op == "bindings" {
-    let found = plan.sources ?? sbx.Sources(skills: "", agent_instructions: "", instructions: "", claude_agents: null)
+    let found = plan.sources ?? sbx.Sources(skills: "", agent_instructions: "", instructions: "", pr_template: "", claude_agents: null)
     facts.bindings = [[binding.source, binding.destination] for binding in sbx.skill_bindings(found, request.home)]
   } else if request.op == "mac" {
     facts.profile = sbx.macos_profile(plan, request.scratch)?
@@ -111,6 +111,7 @@ proc make_sources(f: Fixture) -> Result[Path, Error] {
   fp"{base}/.agents/instructions".mkdir(parents: true)?
   fp"{base}/.agents/instructions/owned-tools.md".write("procedure")?
   fp"{base}/.agents/instructions/AGENTS.md".write("instructions")?
+  fp"{base}/.agents/pr.md".write("pr template")?
   fp"{base}/.claude/agents".mkdir(parents: true)?
   fp"{base}/.claude/agents/worker.md".write("worker")?
   Ok(base)
@@ -254,6 +255,13 @@ proc broken_or_external_skill_source_rejected(f: Fixture) -> Result[Unit, Error]
   link(fp"{f.ro}/secret", fp"{base}/.agents/instructions/AGENTS.md")?
   fp"{f.ro}/secret".write("nope")?
   rejected(f, [], "outside usr")
+  fp"{base}/.agents/instructions/AGENTS.md".remove()?
+  fp"{base}/.agents/instructions/AGENTS.md".write("instructions")?
+  fp"{base}/.agents/pr.md".remove()?
+  link(fp"{f.ro}/secret", fp"{base}/.agents/pr.md")?
+  rejected(f, [], "outside usr")?
+  fp"{base}/.agents/pr.md".remove()?
+  rejected(f, [], "No such file or directory")
 }
 
 proc sanitized_environment(f: Fixture) -> Result[Unit, Error] {
@@ -420,6 +428,7 @@ proc private_home_symlinks_reach_tracked_sources(f: Fixture) -> Result[Unit, Err
   let home = prepared(f)?
   xsh_test.same("skill", fp"{home}/.claude/skills/review/SKILL.md".read_text()?, "skill")?
   xsh_test.same("instructions", fp"{home}/.config/muse/AGENTS.md".read_text()?, "instructions")?
+  xsh_test.same("pr template", fp"{home}/.agents/pr.md".read_text()?, "pr template")?
   xsh_test.same("worker", fp"{home}/.claude/agents/worker.md".read_text()?, "worker")?
   xsh_test.same("procedure", fp"{home}/.agents/instructions/owned-tools.md".read_text()?, "procedure")
 }
@@ -429,11 +438,12 @@ proc installed_contracts_reach_every_referenced_instruction(f: Fixture) -> Resul
   let home = prepared(f)?
   var references: List[Str] = []
   for contract in [fp"{home}/.codex/AGENTS.md", fp"{home}/.agents/instructions/AGENTS.md", fp"{home}/.agents/instructions/lean.md"] {
-    for found in rx"~/\.agents/instructions/[\w.-]+\.md".find(contract.read_text()?) {
+    for found in rx"~/\.agents/[\w./-]+\.md".find(contract.read_text()?) {
       references = references + [found.text[2..found.text.byte_len()]]
     }
   }
   xsh_test.expect(".agents/instructions/owned-tools.md" in references, "owned-tools.md is not referenced")?
+  xsh_test.expect(".agents/pr.md" in references, "pr.md is not referenced")?
   for reference in references {
     xsh_test.expect(fp"{home}/{reference}".exists()?, f"{reference} is not reachable from the private home")?
   }

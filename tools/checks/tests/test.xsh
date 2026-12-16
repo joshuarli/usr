@@ -17,6 +17,8 @@ const HEADS: Map[Str] = {
   "dotfiles/base/.local/bin/pyshim": "#!/usr/bin/env python3\n",
   ".githooks/pre-push": "#!/bin/sh\n",
   "b/two.sh": "#!/bin/sh\n",
+  "c/three.sh": "#!/usr/bin/env bash\n",
+  "dotfiles/base/.agents/skills/instabox-move-repo/scripts/deps.sh": "#!/usr/bin/env bash\n",
   "tools/x/notes": "plain text\n",
 }
 
@@ -213,14 +215,13 @@ proc native_agent_and_adapter_changes_select_their_validators() -> Result[Unit, 
     Pin(path: "tools/checks/tests/test.xsh", ids: ["sync-checks"]),
     Pin(path: "dotfiles/base/.copilot/settings.json", ids: ["orchestrate"]),
     Pin(path: "dotfiles/base/.copilot/agents/usr-scout.agent.md", ids: ["policy-generated", "orchestrate"]),
-    Pin(path: "dotfiles/base/.commandcode/agents/usr-scout.md", ids: ["policy-generated", "orchestrate"]),
     Pin(path: "dotfiles/base/.gemini/config/agents/usr-scout.md", ids: ["policy-generated"]),
     Pin(path: "tools/policy/policy.generated.json", ids: ["orchestrate"]),
     Pin(path: "tools/pi-subagent-bridge/src/capabilities.ts", ids: ["policy-generated", "policy-generator", "xsh-capabilities"]),
     Pin(path: "docs/subagents.html", ids: ["policy-visualization"]),
     Pin(path: "tools/policy/subagent-visualization.ts", ids: ["policy-visualization", "policy-visualization-test"]),
   ]
-  for location in ["dotfiles/base/.commandcode/AGENTS.md", "dotfiles/base/.copilot/copilot-instructions.md", "dotfiles/base/.config/devin/AGENTS.md",
+  for location in ["dotfiles/base/.copilot/copilot-instructions.md", "dotfiles/base/.config/devin/AGENTS.md",
                    "dotfiles/base/.config/muse/AGENTS.md", "dotfiles/base/.config/opencode/AGENTS.md", "dotfiles/base/.dsh/AGENTS.md", "dotfiles/base/.fx/AGENTS.md",
                    "dotfiles/base/.gemini/config/AGENTS.md", "dotfiles/base/.pi/agent/AGENTS.md"] {
     pins = pins.push(Pin(path: location, ids: ["decide", "skills-campaign", "policy-generated", "orchestrate", "instructions"]))
@@ -373,7 +374,8 @@ proc xsh_checks_are_unrunnable_without_the_runtime_and_slow_ones_never_resolve_i
 }
 
 proc per_file_checks_expand_once_per_changed_script() -> Result[Unit, Error] {
-  let result = driver.plan(changes_of(["a/one.sh", "dotfiles/base/.local/bin/pk", "dotfiles/base/.local/bin/pyshim", ".githooks/pre-push", "b/two.sh", "tools/x/notes"]),
+  let result = driver.plan(changes_of(["a/one.sh", "dotfiles/base/.local/bin/pk", "dotfiles/base/.local/bin/pyshim", ".githooks/pre-push", "b/two.sh", "c/three.sh",
+                                       "dotfiles/base/.agents/skills/instabox-move-repo/scripts/deps.sh", "tools/x/notes"]),
                            linux_host, head_of, registry)?
   let found = [item.argv.join(separator: " ") for item in result.checks if item.check.id == "shellcheck"] |> sort() |> collect()
   xsh_test.expect(found == [
@@ -382,6 +384,9 @@ proc per_file_checks_expand_once_per_changed_script() -> Result[Unit, Error] {
     "shellcheck -S warning -e SC3013 -s sh b/two.sh",
     "shellcheck -S warning -e SC3013 -s sh dotfiles/base/.local/bin/pk",
   ], f"shellcheck ran as {listed(found)}")
+  let deps = [item.argv.join(separator: " ") for item in result.checks if item.check.id == "instabox-deps-shellcheck"]
+  xsh_test.expect(deps == ["shellcheck -S warning -e SC3013 -s bash dotfiles/base/.agents/skills/instabox-move-repo/scripts/deps.sh"],
+    f"instabox deps shellcheck ran as {listed(deps)}")
 }
 
 proc glob_patterns_follow_fnmatch() -> Result[Unit, Error] {

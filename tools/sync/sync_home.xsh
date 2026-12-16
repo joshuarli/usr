@@ -10,7 +10,7 @@ export type Home = {declared: List[Str], needs: Map[List[Str]], resources: Map[L
 export type Shape = {platform: Str, alpine: Bool, switches: Map[Bool]}
 
 const BRIDGE = "pi-subagent-bridge"
-const FIXED_TOOLS = ["uv", "nodejs", "claude", "opencode", "cmd", "pi"]
+const FIXED_TOOLS = ["uv", "nodejs", "claude", "opencode", "pi"]
 
 proc add(home: Home, name: Str, needs: List[Str], resources: List[Str], reconcile: Bool) -> Home {
   Home(declared: home.declared.push(name), needs: home.needs.set(name, needs), resources: home.resources.set(name, resources),
@@ -51,7 +51,7 @@ export proc declare(shape: Shape, names: List[Str], setup: Bool, tools_only: Boo
 export proc bridge_goals(switches: Map[Bool]) -> Result[List[Str], Error] {
   let active = switches.get(BRIDGE)?
   var goals: List[Str] = if active { [] } else { ["claude-mcp", "pi-mcp", "opencode-mcp"] }
-  let lane = switches.get("codex")? or switches.get("command-code")? or (switches.get("pi")? and (switches.get("opencode-go")? or switches.get("devin")?))
+  let lane = switches.get("codex")? or (switches.get("pi")? and (switches.get("opencode-go")? or switches.get("devin")?))
   if active and switches.get("claude")? and lane { goals = goals.push("claude-mcp") }
   if switches.get("pi")? {
     if active { goals = goals.push("pi-mcp") }

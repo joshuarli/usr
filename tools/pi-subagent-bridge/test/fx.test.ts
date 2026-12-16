@@ -12,7 +12,7 @@ import { classifyJobBlock, classifyProbeResponse, pilotVerdict, renameEvidenceOk
 import { ALL_HARNESSES, makeHybridBridge } from "./harness-fixtures.ts"
 import { piAdapter } from "./harness-fixtures.ts"
 import { decodeSession, encodeSession, type ExecutionPlan, type FxFallbackPlan } from "../src/session.ts"
-import type { CommandRun } from "../src/command.ts"
+import type { CommandRun } from "../src/process-run.ts"
 
 const runtime = bridgeFixture()
 after(() => runtime.close())
@@ -128,7 +128,7 @@ for (const behavior of ["hold", "oversized", "early-json"] as const) {
 
 test("a mismatched FX native session remains unknown and retains the shared worktree lease", async t => {
   const f = fixture(t, "mismatch"), policy: ExecutionPlan = { kind: "leaf", target: { executor: "fx", selection } }
-  const bridge = makeHybridBridge(piAdapter(unusedApi()), undefined, undefined, () => policy, f.fx)
+  const bridge = makeHybridBridge(piAdapter(unusedApi()), undefined, () => policy, f.fx)
   const scope = { base_revision: f.repo.base, writable_paths: ["README"], acceptance_proof: "fixture proof", attempt_limit: 2, stop_on: "scope expansion" }
   const admitted = await bridge.start(f.repo.cwd, "fixture", "worker", scope, "task")
   const path = join(f.repo.directory, admitted.session_id + ".json")
@@ -175,7 +175,7 @@ function currentRun(f: ReturnType<typeof fixture>, id: string): CommandRun {
 
 test("an FX run stopped at its wall deadline reports timed_out with its budget and resumes the same native session", async t => {
   const f = fixture(t, "hold-once", 1000), policy: ExecutionPlan = { kind: "leaf", target: { executor: "fx", selection } }
-  const bridge = makeHybridBridge(piAdapter(unusedApi()), undefined, undefined, () => policy, f.fx)
+  const bridge = makeHybridBridge(piAdapter(unusedApi()), undefined, () => policy, f.fx)
   const admitted = await bridge.start(f.repo.cwd, "fixture", "worker", recoveryScope(f), "task")
   assert.equal(admitted.run_deadline_ms, 1000)
   assert.equal(admitted.run_step_limit, 20)
@@ -191,7 +191,7 @@ test("an FX run stopped at its wall deadline reports timed_out with its budget a
 
 test("a verified FX cancellation resumes the same native session without replaying the attempt budget", async t => {
   const f = fixture(t, "hold-once"), policy: ExecutionPlan = { kind: "leaf", target: { executor: "fx", selection } }
-  const bridge = makeHybridBridge(piAdapter(unusedApi()), undefined, undefined, () => policy, f.fx)
+  const bridge = makeHybridBridge(piAdapter(unusedApi()), undefined, () => policy, f.fx)
   const admitted = await bridge.start(f.repo.cwd, "fixture", "worker", recoveryScope(f), "task")
   await ready(currentRun(f, admitted.session_id).output + ".native.json")
   assert.equal((await bridge.cancel(f.repo.cwd, admitted.session_id)).interrupted, true)
@@ -203,7 +203,7 @@ test("a verified FX cancellation resumes the same native session without replayi
 
 test("an FX run without a verified termination receipt cannot be resumed", async t => {
   const f = fixture(t, "mismatch"), policy: ExecutionPlan = { kind: "leaf", target: { executor: "fx", selection } }
-  const bridge = makeHybridBridge(piAdapter(unusedApi()), undefined, undefined, () => policy, f.fx)
+  const bridge = makeHybridBridge(piAdapter(unusedApi()), undefined, () => policy, f.fx)
   const admitted = await bridge.start(f.repo.cwd, "fixture", "worker", recoveryScope(f), "task")
   await ended(currentRun(f, admitted.session_id))
   await assert.rejects(() => bridge.resume(f.repo.cwd, admitted.session_id, "continue"), /not known complete/)
@@ -221,7 +221,7 @@ async function ready(path: string): Promise<void> {
 
 test("missing optional FX composition refuses control before changing attempts or history", async t => {
   const f = fixture(t), policy: ExecutionPlan = { kind: "leaf", target: { executor: "fx", selection } }
-  const bridge = makeHybridBridge(piAdapter(unusedApi()), undefined, undefined, () => policy, f.fx)
+  const bridge = makeHybridBridge(piAdapter(unusedApi()), undefined, () => policy, f.fx)
   const scope = { base_revision: f.repo.base, writable_paths: ["README"], acceptance_proof: "fixture proof", attempt_limit: 2, stop_on: "scope expansion" }
   const admitted = await bridge.start(f.repo.cwd, "fixture", "worker", scope, "task")
   const path = join(f.repo.directory, admitted.session_id + ".json")
@@ -230,7 +230,7 @@ test("missing optional FX composition refuses control before changing attempts o
   assert.equal((await ended(session.execution.run)).state, "succeeded")
   await bridge.status(f.repo.cwd, admitted.session_id)
   const before = readFileSync(path, "utf8")
-  const withoutFx = makeHybridBridge(piAdapter(unusedApi()), undefined, undefined, () => policy)
+  const withoutFx = makeHybridBridge(piAdapter(unusedApi()), undefined, () => policy)
   await assert.rejects(() => withoutFx.resume(f.repo.cwd, admitted.session_id, "same scope"), /FX adapter unavailable/)
   assert.equal(readFileSync(path, "utf8"), before)
   await assert.rejects(() => withoutFx.cancel(f.repo.cwd, admitted.session_id), /FX adapter unavailable/)
@@ -418,8 +418,7 @@ test("a provider retry hint inside the job bound does not count as exhaustion", 
 const FX_LADDER: FxFallbackPlan = {
   kind: "fx-fallback",
   fx: selection,
-  codex: { model: "gpt-6.2-sol", effort: "medium" },
-  command: { model: "deepseek/deepseek-v4.1-flash", effort: "high" },
+  codex: { model: "gpt-6.1-terra", effort: "high" },
   pi: [{ providerID: "opencode-go", id: "muse-spark-1.3-contributor", variant: "high" }],
 }
 
@@ -431,10 +430,11 @@ function commandLane(available = true) {
       available: () => available,
       start: (request: { selection: { model: string; effort: string } }) => {
         launches.push(request.selection)
-        return { pid: 4242, output: "cmd-out", errors: "cmd-err", started_at: "2026-11-15T00:00:00Z" }
+        return { pid: 4242, output: "codex-out", errors: "codex-err", started_at: "2026-11-15T00:00:00Z" }
       },
-      status: () => ({ state: "succeeded" as const, result: { subtype: "success" as const, sessionId: "cmd-session", finalText: "PROOF\nACCEPTANCE: met" }, stderr: null }),
+      status: () => ({ state: "succeeded" as const, result: { subtype: "success" as const, sessionId: "codex-session", finalText: "PROOF\nACCEPTANCE: met" }, stderr: null }),
       cancel: () => true,
+      session: () => "codex-session",
     },
   }
 }
@@ -470,13 +470,13 @@ function ladderScope(f: ReturnType<typeof fixture>) {
   return { base_revision: f.repo.base, writable_paths: ["README"], acceptance_proof: "fixture proof", attempt_limit: 2, stop_on: "scope expansion" }
 }
 
-test("FX quota exhaustion advances exactly once to Command Code on a clean worktree", async t => {
+test("FX quota exhaustion advances exactly once to Codex on a clean worktree", async t => {
   const f = fixture(t, "exhaust", 20000)
-  const cmd = commandLane(), codex = codexLane(false)
-  const bridge = makeHybridBridge(piAdapter(unusedApi()), cmd.runner, codex.runner, () => FX_LADDER, f.fx)
+  const cmd = commandLane()
+  const bridge = makeHybridBridge(piAdapter(unusedApi()), cmd.runner, () => FX_LADDER, f.fx)
   const admitted = await bridge.start(f.repo.cwd, "fx-fallback", "worker", ladderScope(f), "task")
   const status = await settle(bridge, f.repo.cwd, admitted.session_id)
-  assert.equal(status.backend, "command-code")
+  assert.equal(status.backend, "codex")
   assert.equal(status.state, "succeeded")
   assert.match(status.fallback_reason ?? "", /FX provider\/model exhausted/)
   assert.equal(cmd.launches.length, 1)
@@ -487,49 +487,48 @@ test("FX quota exhaustion advances exactly once to Command Code on a clean workt
   assert.equal(cmd.launches.length, 1)
 })
 
-test("FX exhaustion prefers Codex over Command Code when both lanes are approved", async t => {
+test("FX exhaustion advances to Codex when it is approved", async t => {
   const f = fixture(t, "exhaust", 20000)
-  const cmd = commandLane(), codex = codexLane(true)
-  const bridge = makeHybridBridge(piAdapter(unusedApi()), cmd.runner, codex.runner, () => FX_LADDER, f.fx)
+  const codex = codexLane(true)
+  const bridge = makeHybridBridge(piAdapter(unusedApi()), codex.runner, () => FX_LADDER, f.fx)
   const admitted = await bridge.start(f.repo.cwd, "fx-fallback", "worker", ladderScope(f), "task")
   const status = await settle(bridge, f.repo.cwd, admitted.session_id)
   assert.equal(status.backend, "codex")
   assert.equal(status.state, "succeeded")
   assert.equal(codex.launches.length, 1)
-  assert.equal(cmd.launches.length, 0)
 })
 
 test("FX exhaustion after edits blocks fallback instead of replaying partial work", async t => {
   const f = fixture(t, "exhaust", 20000)
-  const cmd = commandLane(), codex = codexLane(true)
-  const bridge = makeHybridBridge(piAdapter(unusedApi()), cmd.runner, codex.runner, () => FX_LADDER, f.fx)
+  const codex = codexLane(true)
+  const bridge = makeHybridBridge(piAdapter(unusedApi()), codex.runner, () => FX_LADDER, f.fx)
   const admitted = await bridge.start(f.repo.cwd, "fx-fallback", "worker", ladderScope(f), "task")
   writeFileSync(join(f.repo.cwd, "README"), "partial\n")
   const status = await settle(bridge, f.repo.cwd, admitted.session_id)
   assert.equal(status.state, "blocked_partial_work")
-  assert.equal(cmd.launches.length + codex.launches.length, 0)
+  assert.equal(codex.launches.length, 0)
 })
 
 test("FX exhaustion with every fallback lane unavailable ends blocked, never replayed", async t => {
   const f = fixture(t, "exhaust", 20000)
-  const cmd = commandLane(false), codex = codexLane(false)
-  const bridge = makeHybridBridge(piAdapter(unusedApi()), cmd.runner, codex.runner, () => FX_LADDER, f.fx)
+  const codex = codexLane(false)
+  const bridge = makeHybridBridge(piAdapter(unusedApi()), codex.runner, () => FX_LADDER, f.fx)
   const admitted = await bridge.start(f.repo.cwd, "fx-fallback", "worker", ladderScope(f), "task")
   const status = await settle(bridge, f.repo.cwd, admitted.session_id)
   assert.match(status.state, /^blocked_/)
-  assert.equal(cmd.launches.length + codex.launches.length, 0)
+  assert.equal(codex.launches.length, 0)
 })
 
 test("an unavailable FX primary admits the next approved lane with a recorded reason", async t => {
   const f = fixture(t, "success")
-  const cmd = commandLane(), codex = codexLane(false)
+  const cmd = commandLane()
   const foreign: FxSelection = { ...selection, provider: "other-provider" }
   const plan = { ...FX_LADDER, fx: foreign }
-  const bridge = makeHybridBridge(piAdapter(unusedApi()), cmd.runner, codex.runner, () => plan, f.fx)
+  const bridge = makeHybridBridge(piAdapter(unusedApi()), cmd.runner, () => plan, f.fx)
   const admitted = await bridge.start(f.repo.cwd, "fx-fallback", "worker", ladderScope(f), "task")
   assert.match(admitted.fallback_reason ?? "", /FX runtime\/provider unavailable/)
   const status = await settle(bridge, f.repo.cwd, admitted.session_id)
-  assert.equal(status.backend, "command-code")
+  assert.equal(status.backend, "codex")
   assert.equal(cmd.launches.length, 1)
 })
 
@@ -574,7 +573,7 @@ function handle(m){
   mkdirSync(repo.directory, { recursive: true })
   const policy: ExecutionPlan = { kind: "leaf", target: { executor: "fx", selection } }
   const resolve = (tier: string): ExecutionPlan => { if (tier === "mechanic") throw new Error("no mechanic route"); return policy }
-  const bridge = makeHybridBridge(piAdapter(unusedApi()), undefined, undefined, resolve, fx)
+  const bridge = makeHybridBridge(piAdapter(unusedApi()), undefined, resolve, fx)
   const scope = { base_revision: repo.base, writable_paths: ["README"], acceptance_proof: "fixture proof", attempt_limit: 2, stop_on: "scope expansion" }
   return { scratch, repo, fx, request, bridge, scope }
 }

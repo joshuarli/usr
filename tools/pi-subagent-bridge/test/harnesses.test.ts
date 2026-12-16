@@ -8,10 +8,10 @@ import { snapshotSource, sourceChanged } from "../src/source-manifest.ts"
 
 test("invalid switches fail closed instead of treating typos or strings as enabled", () => {
   for (const value of [null, [], true, { ...HARNESS_SWITCHES, cmd: true },
-    { ...HARNESS_SWITCHES, "command-code": "false" }, { pi: true }])
+    { ...HARNESS_SWITCHES, codex: "false" }, { pi: true }])
     assert.throws(() => parseHarnessSwitches(value), /harnesses.json/)
-  assert.throws(() => assertHarnessEnabled("command-code"), /Command Code is disabled in harnesses.json/)
-  assert.doesNotThrow(() => assertHarnessEnabled("command-code", { ...HARNESS_SWITCHES, "command-code": true }))
+  assert.throws(() => assertHarnessEnabled("deepseek"), /DeepSeek Harness is disabled in harnesses.json/)
+  assert.doesNotThrow(() => assertHarnessEnabled("deepseek", { ...HARNESS_SWITCHES, deepseek: true }))
 })
 
 test("Pi providers require the harness and their own switch, independently of native OpenCode", () => {
@@ -66,7 +66,7 @@ test("sticky native parent markers cannot enter the bridge, including scoped wor
   const previous = process.env.USR_NATIVE_PARENT
   const scoped = process.env.USR_SCOPED_WORKER
   try {
-    for (const parent of ["opencode", "devin", "command-code", "antigravity", "copilot", "unknown-parent"])
+    for (const parent of ["opencode", "devin", "antigravity", "copilot", "unknown-parent"])
       for (const worker of [undefined, "1"]) {
         process.env.USR_NATIVE_PARENT = parent
         if (worker === undefined) delete process.env.USR_SCOPED_WORKER
@@ -108,7 +108,7 @@ test("long-running server source snapshots detect a root switch change", () => {
     writeFileSync(config, JSON.stringify(HARNESS_SWITCHES))
     const before = snapshotSource(src)
     assert.equal(sourceChanged(before, src), null)
-    writeFileSync(config, JSON.stringify({ ...HARNESS_SWITCHES, "command-code": true }))
+    writeFileSync(config, JSON.stringify({ ...HARNESS_SWITCHES, deepseek: true }))
     assert.equal(sourceChanged(before, src), "../../../harnesses.json")
   } finally { rmSync(root, { recursive: true, force: true }) }
 })

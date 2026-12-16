@@ -26,17 +26,17 @@ let readme_path = "tools/pi-subagent-bridge/README.md"
 
 pure native_labels() -> List[Label] {
   [Label(harness: "opencode", label: "OpenCode"), Label(harness: "devin", label: "Devin"),
-   Label(harness: "command-code", label: "Command Code"), Label(harness: "antigravity", label: "Antigravity"),
-   Label(harness: "copilot", label: "Copilot CLI")]
+   Label(harness: "antigravity", label: "Antigravity"),
+   Label(harness: "copilot", label: "Copilot CLI"), Label(harness: "muse", label: "Muse")]
 }
 
 pure native_contract(name: Str) -> Str {
   match name {
     "opencode" => "dotfiles/base/.config/opencode/AGENTS.md"
     "devin" => "dotfiles/base/.config/devin/AGENTS.md"
-    "command-code" => "dotfiles/base/.commandcode/AGENTS.md"
     "antigravity" => "dotfiles/base/.gemini/config/AGENTS.md"
-    else => "dotfiles/base/.copilot/copilot-instructions.md"
+    "copilot" => "dotfiles/base/.copilot/copilot-instructions.md"
+    else => "dotfiles/base/.config/muse/AGENTS.md"
   }
 }
 
@@ -241,7 +241,7 @@ proc route_segments(text: Str) -> Result[List[Segment], Error] {
   var segments: List[Segment] = []
   for part in text.split(";") {
     let words = part.split("`")
-    let valid = words.len() == 5 and words[2] == "(" and words[4].trim() == ")" and words[4].starts_with(")") and !words[0].trim().is_empty()
+    let valid = words.len() == 5 and words[2].trim() == "(" and words[4].trim() == ")" and words[4].starts_with(")") and !words[0].trim().is_empty()
     return Err(xsh_test.TestError.Failed(f"malformed generated route: {part}")) when !valid
     segments = segments + [Segment(label: words[0].trim().lower().replace(" ", with: "-"), model: words[1], effort: words[3])]
   }
@@ -371,7 +371,7 @@ proc summary_identifiers(text: Str, bridge_identifier: Bool) -> Result[Unit, Err
       expected = expected + [segment_of(expert[0]).model, expert[0].effort]
     }
     if harness["claude"] {
-      expected = expected + ["opus", "xhigh"]
+      expected = expected + ["opus", "medium"]
     }
     expected = expected + banned
     if bridge_identifier {
@@ -436,9 +436,6 @@ proc generated_policy_blocks_exist_exactly_once(fx: Fixture) -> Result[Unit, Err
   }
   for pin in pins_at(["copilotNative"])?.values() {
     paths = paths + ["dotfiles/base/.copilot/agents/" + pin.name + ".agent.md"]
-  }
-  for pin in pins_at(["commandNative"])?.values() {
-    paths = paths + ["dotfiles/base/.commandcode/agents/" + pin.name + ".md"]
   }
   for pin in pins_at(["devinNative"])?.values() {
     paths = paths + ["dotfiles/base/.config/devin/agents/" + pin.name + ".md"]
@@ -663,7 +660,7 @@ proc native_subagents_cover_claude_code(fx: Fixture) -> Result[Unit, Error] {
     } else {
       xsh_test.has("claude", claude, "Use tier-matched native subagents directly")?
       xsh_test.has("claude", claude, "no bridge lane registration is needed")?
-      xsh_test.has("claude", claude, "`opus` with `xhigh` effort")?
+      xsh_test.has("claude", claude, "`opus` with `medium` effort")?
       xsh_test.lacks("claude", claude, "USR_DELEGATION")?
     }
     for relative in contract_paths {
@@ -873,59 +870,6 @@ proc copilot_native_pilot_has_required_pins_and_leaf_tools(fx: Fixture) -> Resul
   }
 }
 
-proc command_code_native_agents_are_pinned(fx: Fixture) -> Result[Unit, Error] {
-  let section = block(fx, "command-code")?
-  let config = pins_at(["commandNative"])?
-  same_set("commandNative", config.keys(), tiers + ["pilot"])?
-  if !harness["command-code"] {
-    xsh_test.same("command-code block", section, "")?
-    xsh_test.lacks("skill", fx.text, "Command Code")?
-    for pin in config.values() {
-      var expected: Map[Str] = {model: pin.model}
-      if pin.has_effort {
-        expected["reasoningEffort"] = pin.effort
-      }
-      let content = yaml_blocks("dotfiles/base/.commandcode/agents/" + pin.name + ".md")?
-      scalars_are(pin.name, fields_of(body(content, "native-agent", pin.name)?)?, expected)?
-    }
-    Ok()
-  } else {
-    let found = markdown_tables(section)?
-    xsh_test.same_int("tables", found.len(), 1)?
-    let rows = found[0].rows
-    same_set("columns", rows[0].keys(), ["Tier", "Native agent", "Model", "Effort"])?
-    xsh_test.same_int("rows", rows.len(), config.keys().len())?
-    for row in rows {
-      let label = cell(row, "Tier")?
-      let tier = if "pilot" in label { "pilot" } else { label.trim().split(" ")[0] }
-      xsh_test.expect(tier in config.keys(), f"{tier} is not a pinned tier")?
-      let pin = config[tier]
-      xsh_test.same("native agent", plain(cell(row, "Native agent")?), pin.name)?
-      xsh_test.same("model", plain(cell(row, "Model")?), pin.model)?
-      var expected: Map[Str] = {model: pin.model}
-      if pin.has_effort {
-        xsh_test.same("effort", plain(cell(row, "Effort")?), pin.effort)?
-        expected["reasoningEffort"] = pin.effort
-      } else {
-        xsh_test.expect(inline_code(cell(row, "Effort")?).len() == 0, "an unpinned effort names code")?
-      }
-      let content = yaml_blocks("dotfiles/base/.commandcode/agents/" + pin.name + ".md")?
-      scalars_are(pin.name, fields_of(body(content, "native-agent", pin.name)?)?, expected)?
-    }
-    let scout = read("dotfiles/base/.commandcode/agents/" + config["scout"].name + ".md")?
-    let lines = [line for line in scout.lines() if line.starts_with("tools:") and line.byte_len() > 6]
-    xsh_test.expect(lines.len() > 0, "missing Command Code scout tools")?
-    let tools = [tool.trim() for tool in lines[0][6..lines[0].byte_len()].trim().split(",")]
-    xsh_test.expect(tools == ["read_file", "read_directory", "grep", "glob"], f"unexpected scout tools {json.encode(tools)?}")?
-    xsh_test.expect("shell_command" not in tools, "scout has shell_command")?
-    xsh_test.expect("edit_file" not in tools, "scout has edit_file")?
-    for identifier in ["agent", "pi-subagent-bridge", "cmd --list-models", "/model", "agent_output"] {
-      xsh_test.has("command-code block", section, "`" + identifier + "`")?
-    }
-    xsh_test.expect("`scope-check --lane`" in section == bridge, "the scope-check lane command does not follow the bridge switch")
-  }
-}
-
 proc global_rule(fx: Fixture) -> Result[Unit, Error] {
   for relative in global_paths {
     let generated = body(html_blocks(relative)?, "delegation", relative)?
@@ -973,7 +917,6 @@ proc native_only_writer_scope_guards_ignore_the_bridge_switch(fx: Fixture) -> Re
   let groups = [
     PinGroup(directory: "dotfiles/base/.gemini/config/agents", extension: ".md", pins: pins_at(["antigravityDirect", "tiers"])?),
     PinGroup(directory: "dotfiles/base/.copilot/agents", extension: ".agent.md", pins: pins_at(["copilotNative"])?),
-    PinGroup(directory: "dotfiles/base/.commandcode/agents", extension: ".md", pins: pins_at(["commandNative"])?),
     PinGroup(directory: "dotfiles/base/.config/devin/agents", extension: ".md", pins: pins_at(["devinNative"])?),
   ]
   for entry in groups {
@@ -1060,7 +1003,6 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "opencode-exception" => opencode_exception(fx)
     "devin-native-agents-pin-swe21-variants" => devin_native_agents_pin_swe21_variants(fx)
     "copilot-native-pilot-has-required-pins-and-leaf-tools" => copilot_native_pilot_has_required_pins_and_leaf_tools(fx)
-    "command-code-native-agents-are-pinned" => command_code_native_agents_are_pinned(fx)
     "global-rule" => global_rule(fx)
     "native-only-writer-scope-guards-ignore-the-bridge-switch" => native_only_writer_scope_guards_ignore_the_bridge_switch(fx)
     "policy-claim-guidance" => policy_claim_guidance(fx)
@@ -1074,7 +1016,7 @@ let cases = if args.len() > 0 { args } else {[
   "generated-policy-has-distinct-root-and-native-domains", "direct-antigravity-models-require-an-availability-check",
   "orchestrate-uses-the-active-pin-check", "no-old-mcp-registration", "native-subagents-cover-claude-code",
   "native-subagents-cover-codex", "opencode-exception", "devin-native-agents-pin-swe21-variants",
-  "copilot-native-pilot-has-required-pins-and-leaf-tools", "command-code-native-agents-are-pinned", "global-rule",
+  "copilot-native-pilot-has-required-pins-and-leaf-tools", "global-rule",
   "native-only-writer-scope-guards-ignore-the-bridge-switch", "policy-claim-guidance", "coordinator-headless-lanes-routing",
 ]}
 var failures = 0

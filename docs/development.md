@@ -56,7 +56,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | `spkill` safe pkill | `sh dotfiles/xsh-test.sh spkill` |
 | DeepSeek launcher | `sh dotfiles/dsh-launcher-test.sh` and `shellcheck -s sh dotfiles/base/.local/bin/dsh dotfiles/dsh-launcher-test.sh` |
 | Claude API launcher | `sh dotfiles/claude-api-test.sh` and `shellcheck -s sh dotfiles/base/.local/bin/claude-api dotfiles/claude-api-test.sh` |
-| Claude gateway launchers (`claude-or`, `claude-ds`) | `sh dotfiles/claude-gateways-test.sh` |
+| Claude gateway launcher (`claude-ds`) | `sh dotfiles/claude-gateways-test.sh` |
 | Codex API launcher | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh codex-api` |
 | Pi direct OpenAI API launcher | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh pi-codex-api` and `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh pi-codex-api-interactive` |
 | CLI failure propagation | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh cli-status` |
@@ -64,12 +64,12 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | Devin native bridge guard | `sh dotfiles/xsh-test.sh devin-guard` |
 | `ghostty-fda-check` | `sh dotfiles/ghostty-fda-test.sh` and `shellcheck -s sh dotfiles/base/.local/bin/ghostty-fda-check dotfiles/ghostty-fda-test.sh` |
 | `drive-artifacts` Drive-staged artifact registry | `sh dotfiles/drive-artifacts-test.sh` and `shellcheck -s sh dotfiles/base/.local/bin/drive-artifacts dotfiles/drive-artifacts-test.sh` |
-| a skill or agent definition | `node tools/skills/skills.ts check`, `node tools/skills/skills.ts check --root .agents/skills`, `node --test tools/skills/skills.test.ts`, and `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh skills-campaign`; `node tools/skills/skills.ts generate` refreshes invocation adapters; use the focused check for other agent configuration |
+| a skill or agent definition | `sh tools/skills/skills.sh check`, `sh tools/skills/skills.sh check --root .agents/skills`, `sh dotfiles/xsh-test.sh skills-tool`, and `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh skills-campaign`; `sh tools/skills/skills.sh generate` refreshes invocation adapters; use the focused check for other agent configuration |
 | coding standards or the `standards` selector | `TMPDIR="$PWD/.work/tmp" dotfiles/base/.local/bin/standards check`, `TMPDIR="$PWD/.work/tmp" dotfiles/base/.local/bin/standards manifest --check`, `sh tools/standards/reference-corpus.sh check`, `TMPDIR="$PWD/.work/tmp" sh tools/standards/declared-test.sh`, and `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh standards-native` |
 | model routes, native Pi policy, or generated policy blocks | `node tools/policy/generate.ts --check`, `node --test tools/policy/generate.test.ts tools/policy/capabilities.test.ts tools/policy/toggle-pi-subagent-bridge.test.ts tools/policy/toggle-pi-code-mode.test.ts tools/policy/claim.test.ts`, `node tools/policy/subagent-visualization.ts --check`, and `node --test tools/policy/subagent-visualization.test.ts`; use `make generate` to refresh projections |
 | `orchestrate` skill | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh orchestrate` |
 | instruction profiles and their harness adapters | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh instructions` |
-| git hooks and worktree helpers | `sh dotfiles/reset-agents-test.sh`, `(cd dotfiles && sh pre-push-test.sh)`, `(cd dotfiles && sh worktree-remove-test.sh)`, `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh worktree-retire`, `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh worktree-prepare`, `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh disk-pressure`, `node dotfiles/pi-disk-pressure-test.mjs`, and `TMPDIR="$PWD/.work/tmp" sh dotfiles/codex-campaign-closeout-test.sh` |
+| git hooks and worktree helpers | `sh dotfiles/reset-agents-test.sh`, `(cd dotfiles && sh pre-push-test.sh)`, `(cd dotfiles && sh worktree-remove-test.sh)`, `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh worktree-retire`, `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh worktree-prepare`, `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh disk-pressure`, `node dotfiles/pi-disk-pressure-test.mjs`, `TMPDIR="$PWD/.work/tmp" sh dotfiles/codex-campaign-closeout-test.sh`, `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh claude-osc7577`, and `shellcheck -s sh dotfiles/base/.local/bin/claude-osc7577` |
 | the repository pre-push hook (`.githooks`) | `TMPDIR="$PWD/.work/tmp" sh .githooks/pre-push-test.sh` |
 | a Python file or the Python allowlist (`tools/python-allowlist`) | `sh tools/python-allowlist/check.sh` and `TMPDIR="$PWD/.work/tmp" sh tools/python-allowlist/check-test.sh` |
 | an XSH file under `tools/sync` or the file-system lint baseline (`tools/xsh-fs-lint`) | `sh tools/xsh-fs-lint/check.sh` and `TMPDIR="$PWD/.work/tmp" sh tools/xsh-fs-lint/check-test.sh` |
@@ -83,7 +83,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | `host/setup-linux` | `sh host/setup-linux-test.sh` and `shellcheck -s sh host/setup-linux host/setup-linux-test.sh` |
 | macOS sync side effects | `TMPDIR="$PWD/.work/tmp" sh host/macos/test.sh sync-test.xsh` |
 | Linux `power-policy` or its test harness | `sh dotfiles/power-policy-test.sh`, `dash dotfiles/power-policy-test.sh`, `busybox ash dotfiles/power-policy-test.sh`, and `shellcheck -s sh dotfiles/linux/.local/bin/power-policy dotfiles/power-policy-test.sh` |
-| a shell script | `shellcheck -S warning -e SC3013 -s sh FILE` for each changed match |
+| a shell script | `shellcheck -S warning -e SC3013 -s sh FILE` for each changed match and `shellcheck -S warning -e SC3013 -s bash dotfiles/base/.agents/skills/instabox-move-repo/scripts/deps.sh` |
 | a Python script | `uvx ruff@0.17.7 check FILE` for each changed match and `uvx ty@1.4.0 check FILE` for each changed match; both read `ruff.toml` and `ty.toml`; `bootstrap/python-lint.pin` pins their versions for these checks and `./lint` |
 | Markdown | `python3 -I dotfiles/base/.local/bin/mdtool links --untracked FILE` for each changed match; see below for `mdtool refs`, `router`, and `check` |
 | tool-call hooks or their replay oracle (`tools/hook-fastpath`) | `TMPDIR="$PWD/.work/tmp" python3 -I tools/hook-fastpath/test_replay.py`; run `python3 -I tools/hook-fastpath/replay.py bench --reference` for a timed run |
@@ -93,6 +93,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | `todo` backlog tool (`tools/todo`) | `TMPDIR="$PWD/.work/tmp" sh tools/todo/tests/parity.sh` |
 | `agent-run` lane launcher (`tools/agent-run`) | `TMPDIR="$PWD/.work/tmp" sh tools/agent-run/tests/test.sh` |
 | `usage` quota reader (`tools/usage`) | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh usage` |
+| instabox setup (`tools/instabox`) | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh instabox` |
 | `close-stale-prs` | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh close-stale-prs` |
 | `make bench` workloads (`tools/bench`) | `TMPDIR="$PWD/.work/tmp" sh tools/bench/tests/test.sh`; run `make bench` for a timed run |
 | `tools/experiment` candidate-versus-accepted runner | `TMPDIR="$PWD/.work/tmp" sh tools/experiment/tests/test.sh`; run `experiment run --hypothesis TEXT` |
@@ -171,6 +172,8 @@ Do not run an entire campaign suite only because a campaign skill changed. Reuse
 After changing Markdown, choose the `mdtool` check that matches the edit: use `links PATH...` for links, headings, or anchors; `refs PATH...` for command and path references; and `router PATH...` for changes to the documentation router. Use `check PATH...` when the change can affect several of those checks. Add `--untracked` for new files. `check` and `consumers` read all tracked text files; path filters limit reported findings, not the files read. Stop once the relevant checks pass and references are current.
 
 ## Conventions
+
+Skill IDs and their directory names match `^[a-z0-9][a-z0-9-]*$`. The skills checker lists IDs in code-point order, independent of the host locale.
 
 Model policy edits (`tools/pi-subagent-bridge/src/policy.ts`, `tier-policy.ts` and their projections) are serialized across every worktree of the checkout by a lightweight shared claim: run `make policy-claim` before editing, `make policy-claims` to inspect the holder, and `make policy-release` when done. Write-mode `make generate` refuses to run over another live session's claim; see `tools/policy/README.md` for the claim design. `make check-generated` is read-only and never blocked.
 

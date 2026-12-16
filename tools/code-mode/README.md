@@ -2,6 +2,25 @@
 
 [Code Mode](https://code.claude.com/docs/en/code-mode) is Claude Code's experimental mode in which Claude writes JavaScript that calls its tools through one `REPL` tool. This directory holds the usr toggle for it and the qualification probe. The [campaign closeout](../../docs/roadmap.md#campaign-code-mode-qualification) records the Claude Opus pilot and the qualified Pi hybrid profiles.
 
+## Short queries across harnesses
+
+When the harness merges stderr into stdout, run a short UTF-8 query through
+`~/usr/tools/code-mode/capture gh pr view 195 --json number,state`. The launcher
+uses the pinned XSH runtime. It passes arguments literally and runs the command
+once in the current directory. Use the same permissions as for the direct call.
+
+Parse the returned JSON record inside Code Mode. Check `exit_code` first, then
+parse `stdout` only for a successful JSON command. Keep `stderr` for diagnostics.
+Return just the decision and relevant evidence to the model. A child failure
+preserves its exit status (128 plus the signal number for a signal). Without a
+record, check the launcher diagnostic. Usage exits 2 and capture errors such as
+a missing executable, invalid UTF-8 or a 30-second timeout exit 1.
+
+Each stream over 4096 JSON-encoded bytes becomes `null`. The original sizes
+remain in `stdout_bytes` and `stderr_bytes`. Empty streams are empty strings.
+Capture buffers output before applying this limit. Select fields and limit rows
+at the source. Narrow oversized reads and never blindly repeat a write.
+
 ## Toggle
 
 ```sh
@@ -19,7 +38,7 @@ The toggle owns one value: `env.CLAUDE_CODE_EXPERIMENTAL_CODE_MODE` in the track
 | --- | --- | --- |
 | `claude` (harness shim) | interactive native CLI | supported; the shim passes the variable through unchanged (`tests/test_toggle.xsh`) |
 | `claude-api` | print mode (`claude -p`) with an API key | unsupported: Code Mode is interactive-only |
-| `claude-ds`, `claude-or` | `ANTHROPIC_BASE_URL` gateways | unsupported: upstream refuses gateways and proxies |
+| `claude-ds` | `ANTHROPIC_BASE_URL` gateways | unsupported: upstream refuses gateways and proxies |
 
 On an unsupported path Claude Code prints why and runs with the ordinary tools; it never switches provider. The same rule means a loopback provider (the `tools/hook-fastpath` fixture) cannot admit Code Mode, so no offline fixture can stand in for the native `REPL` runtime.
 
@@ -35,7 +54,7 @@ sh tools/code-mode/probe check --claude --native   # real interactive startup
 
 ## Pi
 
-Pi 1.10.0 has its own `codemode` tool: model-written JavaScript runs in a QuickJS WASM worker and calls other tools through Pi's tool pipeline, so validation and `tool_call`/`tool_result` hooks apply to nested calls too. Explicit `--tools +codemode`, profile policy, or a Code Mode-exposed MCP server can activate it. `codemode.mode` is `on` (ordinary tools stay declared) or `only` (the model is offered just `codemode`). `make toggle-pi-code-mode` turns hybrid mode on or off for qualified interactive API sessions through the [profile policy](../policy/README.md).
+Pi 1.10.0 has its own `codemode` tool: model-written JavaScript runs in a QuickJS WASM worker and calls other tools through Pi's tool pipeline, so validation and `tool_call`/`tool_result` hooks apply to nested calls too. Explicit `--tools +codemode`, profile policy, or a Code Mode-exposed MCP server can activate it. `codemode.mode` is `on` (ordinary tools stay declared) or `only` (the model is offered just `codemode`). `make toggle-pi-code-mode` turns hybrid mode on or off for interactive API sessions through the [profile policy](../policy/README.md); when on, every model in that profile gets it.
 
 ```sh
 sh tools/code-mode/probe check --pi   # installed runtime; USR_PI_RUNTIME_DIR selects another
@@ -60,7 +79,7 @@ CI runs `check --pi` as a regression gate on the pinned runtime ([workflow](../.
   - Model pins, capability ceilings and the depth limit hold.
   - In the parent, scripts cannot spawn a child: `subagent` is model-only, and `subagent_launch` only records an approval and starts nothing. `bg_wait` only waits on existing work.
   - Script model admission: the pinned pi-build runtime lets a `codemode` script run only classifier and image models listed in `codemode.admittedModels` of the global agent settings, and usr lists none. In every lane, `models.classify` is refused before any request, and no classifier request reaches the fixture provider. `modelScope` governs only subagent chat models, so this setting is the control for script inference.
-  - `pi-codex-api-interactive` offers hybrid tools to Sol medium. The Luna lanes use direct tools. The fixture checks the toggle-off parent and child tool lists and confirms ambient MCP stays isolated. Parent scripts get no `models` global. Qualified child scripts reach their declared tools and their `classify` calls are refused because the profile admits no script model.
+  - `pi-codex-api-interactive` offers hybrid tools to every parent model and to its mechanic, worker and expert roles; the read-only scout keeps direct read tools. The fixture checks the toggle-off parent and child tool lists and confirms ambient MCP stays isolated. Parent scripts get no `models` global. Child scripts reach their declared tools and their `classify` calls are refused because the profile admits no script model.
 
 - `test_bench_pi.mjs` (PCM-4) checks the benchmark below.
   - Every workload passes its oracle in each arm, and the arms do the same underlying operations.
