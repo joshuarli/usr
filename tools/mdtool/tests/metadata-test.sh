@@ -56,3 +56,27 @@ printf 'unicode.md:1\t1\ti\314\207stanbul\tİstanbul\nunicode.md:2\t1\tοσ\tΟ�
 run_anchors --root "$scratch/plain" unicode.md > "$scratch/actual"
 cmp "$scratch/expected" "$scratch/actual"
 printf 'mdtool ordinary Unicode slug parity passed\n'
+
+# Metadata input is optional, but never silently skipped when malformed,
+# a symlink, a FIFO or over the bounded read limit.
+mkdir "$scratch/metadata"
+run_metadata() {
+    sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" \
+      "$here/metadata-source-test.xsh" -- "$scratch/metadata" "$1"
+}
+run_metadata empty
+printf '%s\n' '{"version":1,"sphinx":[{"source":"docs"}],"docstrings":[{"path":"a.py","line":7,"text":"See docs/index.rst"}]}' > "$scratch/metadata/mdtool.json"
+run_metadata valid
+printf '{' > "$scratch/metadata/mdtool.json"
+run_metadata refused
+rm "$scratch/metadata/mdtool.json"
+printf '%s\n' '{"version":1}' > "$scratch/outside.json"
+ln -s ../outside.json "$scratch/metadata/mdtool.json"
+run_metadata refused
+rm "$scratch/metadata/mdtool.json"
+mkfifo "$scratch/metadata/mdtool.json"
+run_metadata refused
+rm "$scratch/metadata/mdtool.json"
+dd if=/dev/zero of="$scratch/metadata/mdtool.json" bs=1048576 count=3 2>/dev/null
+run_metadata refused
+printf 'mdtool bounded metadata reads passed\n'

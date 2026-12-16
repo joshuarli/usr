@@ -122,3 +122,16 @@ export proc decode(text: Str) -> Result[Metadata, Error] {
   }
   Ok(Metadata(sphinx: sphinx, docstrings: docstrings))
 }
+
+## Read optional explicit metadata from a held checkout root. Missing metadata
+## means no projects or docstrings; unreadable, oversized and symlinked inputs fail.
+export proc load(root: FsRoot) -> Result[Metadata, Error] {
+  let listing = root.children(p".")?
+  if !listing.enumeration_succeeded or listing.state != "complete" {
+    return Err(invalid("cannot determine whether metadata exists"))
+  }
+  let names = [entry.name() for entry in listing.children]
+  if FILE not in names { return Ok(empty()) }
+  let file = root.read_regular(p"mdtool.json", max_bytes: 2 * 1024 * 1024)?
+  decode(file.data.utf8()?)
+}
