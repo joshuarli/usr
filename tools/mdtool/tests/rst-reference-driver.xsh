@@ -14,7 +14,7 @@ proc main() -> Result[Int, Error] {
 match main() {
   Ok(code) => exit code
   Err(error) => {
-    eprint error.message
+    eprint f"{error.message}"
     exit 2
   }
 }
