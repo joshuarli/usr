@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 220
+Next: 221
 
 ### USR-175 · P2 · A corrupted installed tool payload is reported current and never repaired
 
@@ -30,6 +30,15 @@ Next: 220
 - **Fix with:** none
 - **Effort:** M
 - **Blocked by:** hardware: disposable macOS arm64 host or VM for the macOS apply lifecycle since a scratch-HOME run mutates the real brew prefix and launchd session
+
+### USR-220 · P2 · FX multi-file acceptance and provider-stream reliability remain unproven live
+
+- **Area:** Delegation
+- **Where:** docs/verification/fx-live-qualification-2026-12-16.md; tools/pi-subagent-bridge experiment/fx live pilot
+- **Problem:** USR-87 closed on the 2026-12-16 pilot, but that evidence is mixed: scout and focused fix passed live, while the multi-file job hit upstream ConflictingIdentity (now classified as a named stream_error) and its protocol-clean retry still failed task acceptance on output quality (same failure shape as the Pi diagnostic run). FX can do useful live work; it has not yet demonstrated reliable substitution for Pi on multi-file tasks, and the original conflicting SSE field was not captured.
+- **Recommendation:** Run a narrow reliability pass: repeated bounded live multi-file jobs on both harnesses with identical tasks, recording protocol-clean rate, acceptance pass rate, and any stream-error recurrence with full SSE capture for upstream reporting. Acceptance: a recorded multi-file FX success rate over at least 5 bounded jobs plus a same-session continuation success, or a precise upstream-pattern finding with reproductions filed in evidence.
+- **Fix with:** root-cause
+- **Effort:** M
 
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
 
