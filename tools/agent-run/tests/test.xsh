@@ -122,7 +122,7 @@ done
 
 mode="${FAKE_CODEX_MODE:-success}"
 tid="${FAKE_CODEX_THREAD:-thread-codex-1}"
-model_ev="${FAKE_CODEX_RESOLVED_MODEL:-gpt-6.2-sol}"
+model_ev="${FAKE_CODEX_RESOLVED_MODEL:-gpt-6.1-terra}"
 effort_ev="${FAKE_CODEX_RESOLVED_EFFORT:-medium}"
 
 if [ "${FAKE_CODEX_WRITE_ROLLOUT:-1}" = "1" ]; then
@@ -286,8 +286,8 @@ proc test_codex_tier_and_config_bypass(launcher: Path, scratch: Path) -> Result[
   assert_eq_int("codex worker exit", res1.code, 0)?
   let logged1 = log.read_text()?
   assert_true("codex -C cwd", f"[-C][{work_dir.resolve()?.display()}]" in logged1)?
-  assert_true("codex worker model from policy", "[-m][gpt-6.2-sol]" in logged1)?
-  assert_true("codex worker effort from policy", "[-c][model_reasoning_effort=medium]" in logged1)?
+  assert_true("codex worker model from policy", "[-m][gpt-6.1-terra]" in logged1)?
+  assert_true("codex worker effort from policy", "[-c][model_reasoning_effort=high]" in logged1)?
   assert_true("codex omits bypass when config is trusted", !("--dangerously-bypass-approvals-and-sandbox" in logged1))?
   assert_true("codex reads stdin -", "[--json][-o]" in logged1 and "[-]\n" in logged1)?
   assert_true("codex received brief on stdin", "STDIN=implement feature x" in logged1)?
@@ -295,12 +295,12 @@ proc test_codex_tier_and_config_bypass(launcher: Path, scratch: Path) -> Result[
   let rec1 = read_json_map(fp"{out1}/run.json")?
   assert_eq_str("harness", str_at(rec1, "harness")?, "codex")?
   assert_eq_str("tier", opt_str_at(rec1, "tier")? ?? "", "worker")?
-  assert_eq_str("requested.model", str_at(map_at(rec1, "requested")?, "model")?, "gpt-6.2-sol")?
-  assert_eq_str("requested.effort", opt_str_at(map_at(rec1, "requested")?, "effort")? ?? "", "medium")?
+  assert_eq_str("requested.model", str_at(map_at(rec1, "requested")?, "model")?, "gpt-6.1-terra")?
+  assert_eq_str("requested.effort", opt_str_at(map_at(rec1, "requested")?, "effort")? ?? "", "high")?
   assert_eq_str("ids.thread_id", opt_str_at(map_at(rec1, "ids")?, "thread_id")? ?? "", "thread-codex-1")?
   let ev1 = map_at(rec1, "model_evidence")?
   assert_eq_str("model_evidence.level", str_at(ev1, "level")?, "resolved")?
-  assert_eq_str("model_evidence.resolved", opt_str_at(ev1, "resolved")? ?? "", "gpt-6.2-sol")?
+  assert_eq_str("model_evidence.resolved", opt_str_at(ev1, "resolved")? ?? "", "gpt-6.1-terra")?
   let comp1 = map_at(rec1, "completion")?
   assert_eq_str("transport.state", str_at(map_at(comp1, "transport")?, "state")?, "exited")?
   assert_eq_str("transport.terminal_event", opt_str_at(map_at(comp1, "transport")?, "terminal_event")? ?? "", "turn.completed")?
@@ -516,7 +516,7 @@ proc test_policy_prohibitions_and_validation(launcher: Path, scratch: Path) -> R
   brief.write("hi")?
   let env0 = base_env(fake_bin, home_dir, {})
 
-  for banned in ["gemini-4-carbon", "gemini-4-carbon-high", "gpt-6-astra", "gpt-6.1-astra", "gpt-6.2-astra", "gpt-6.1-terra", "claude-fable", "fable"] {
+  for banned in ["gemini-4-carbon", "gemini-4-carbon-high", "gpt-6-astra", "gpt-6.1-astra", "gpt-6.2-astra", "claude-fable", "fable"] {
     let harness = if "gemini" in banned { "agy" } else { "codex" }
     let res = invoke(launcher, ["run", harness, "--model", banned, "--cwd", work_dir.display(), "--brief", brief.display()], env0)?
     assert_eq_int(f"banned model {banned} refused", res.code, 2)?

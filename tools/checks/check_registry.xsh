@@ -502,5 +502,5 @@ export const SUITE = [
   "workflow-lint", "pi-profile", "policy-generated", "policy-generator", "policy-visualization-test", "devin-provider", "orchestrate",
   "instructions", "sbx", "reset-agents", "pre-push", "pre-push-checks", "python-allowlist", "python-allowlist-test", "xsh-fs-lint",
   "xsh-fs-lint-test", "worktree-remove", "disk-pressure", "pi-disk-pressure", "campaign-closeout", "claude-osc7577", "zsh-shim", "zshenv", "mdtool-suite", "decide",
-  "session", "skills", "project-skills", "standards", "wol", "wifi",
+  "session", "agent-run", "skills", "project-skills", "standards", "wol", "wifi",
 ]
