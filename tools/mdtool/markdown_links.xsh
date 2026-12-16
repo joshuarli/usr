@@ -36,7 +36,12 @@ pure finding(file: Str, link: Link, code: Str, severity: Str, message: Str) -> F
 }
 
 ## Project paths used for inferred routes and case diagnostics.
-export type Context = {sites: List[metadata.Site], known: Map[Bool], folded: Map[Bool]}
+export type Context = {sites: List[metadata.Site], known: Map[Bool], folded: Map[Bool], contents: Map[Str]?}
+
+## Attach already checked document and source text to a composite scan.
+export pure with_contents(context: Context, content: Map[Str]) -> Context {
+  Context(sites: context.sites, known: context.known, folded: context.folded, contents: content)
+}
 
 ## Build a context once for the current or exact historical inventory.
 export pure context(sites: List[metadata.Site], names: List[Str], selected: List[Str]) -> Context {
@@ -44,7 +49,7 @@ export pure context(sites: List[metadata.Site], names: List[Str], selected: List
   var folded: Map[Bool] = {}
   for label in names { known = known.set(label, true) }
   for label in selected { folded = folded.set(label.lower(), true) }
-  Context(sites:, known:, folded:)
+  Context(sites:, known:, folded:, contents: null)
 }
 
 proc kind(root: FsRoot, base: Path, name: Str, snapshot: git_history.Tree?) -> Result[Str, Error] {
@@ -99,7 +104,9 @@ export proc check_targets(root: FsRoot, base: Path, file: Str, text: Str, snapsh
       let known = if let Ok(existing) = cache.get(name) {
         existing
       } else {
-        let content = if name == file { text } else {
+        let content = if name == file { text } else if let supplied = inventory.contents {
+          supplied.get(name) ?? { |_error| continue }
+        } else {
           if let tree = snapshot {
             let target_text = git_history.target_text(tree, root, base, relative) ?? { |_error| continue }
             guard let found = target_text else { continue }
@@ -161,12 +168,14 @@ export proc line_references(root: FsRoot, base: Path, file: Str, text: Str, snap
       for at in LINE_REF.find(body) {
         let parts = LINE_REF.captures(at.text)
         let name = parts[1]
-        if name not in inventory.known or !DOCUMENT.matches(name) { continue }
+        if name not in inventory.known or (inventory.contents == null and !DOCUMENT.matches(name)) { continue }
         let lo = ZEROES.replace(parts[2], with: "")
         let hi = if parts.len() >= 4 and parts[3] != "" { ZEROES.replace(parts[3], with: "") } else { lo }
         let count = if let Ok(n) = lengths.get(name) { n } else {
           let rel = Path(name).require(RelPath) ?? { |_error| continue }
-          let target = if name == file { text } else if let tree = snapshot {
+          let target = if name == file { text } else if let supplied = inventory.contents {
+            supplied.get(name) ?? { |_error| continue }
+          } else if let tree = snapshot {
             guard let found = (git_history.target_text(tree, root, base, rel) ?? { |_error| continue }) else { continue }
             found
           } else {

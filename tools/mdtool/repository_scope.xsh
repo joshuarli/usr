@@ -15,7 +15,8 @@ export type Scope = {
   sparse: List[Str],
 }
 
-pure normalize(raw: Str) -> Result[Str, Error] {
+## Canonicalize a user-provided repository scope.
+export pure normalize(raw: Str) -> Result[Str, Error] {
   var segments: List[Str] = []
   if raw.starts_with("/") { return Err(ScopeError.Invalid(f"scope must be repo-relative and stay inside the root: {raw}")) }
   for component in raw.split("/") {

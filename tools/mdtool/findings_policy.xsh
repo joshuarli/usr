@@ -55,8 +55,16 @@ proc managed(ctx: repository_scope.Scope) -> List[policy.ManagedSkill] {
 
 ## Apply current ignore/demotion policy, then historical and explicit code filtering.
 export proc finalize(ctx: repository_scope.Scope, rows: List[links.Finding], unavailable: List[links.Finding], baseline: Map[Bool], codes: List[Str]) -> List[links.Finding] {
+  finalize_rules(ctx, rows, unavailable, baseline, codes, managed(ctx))
+}
+
+## Finalize using the tracked configuration already in the aggregate input map.
+export proc finalize_with_config(ctx: repository_scope.Scope, rows: List[links.Finding], unavailable: List[links.Finding], baseline: Map[Bool], codes: List[Str], config: Str) -> List[links.Finding] {
+  finalize_rules(ctx, rows, unavailable, baseline, codes, policy.managed_skills(config))
+}
+
+proc finalize_rules(ctx: repository_scope.Scope, rows: List[links.Finding], unavailable: List[links.Finding], baseline: Map[Bool], codes: List[Str], sources: List[policy.ManagedSkill]) -> List[links.Finding] {
   let excluded = ignored(ctx, rows)
-  let sources = managed(ctx)
   let findings = [row for row in rows if (ignored_key(row) ?? "") not in excluded]
   policy.finish_indexed(findings, unavailable, sources, baseline, codes)
 }

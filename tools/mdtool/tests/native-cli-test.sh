@@ -110,8 +110,6 @@ expect_status 2 '--json and --verbose are mutually exclusive' links --json --ver
 expect_status 2 '--code is only valid for dups or check' links --code
 expect_status 2 '--max-lines must be positive' router --max-lines 0
 expect_status 2 'argument --root: expected one argument' links --root
-expect_status 2 'native refs is not implemented in this draft' refs
-expect_status 2 'native check is not implemented in this draft'
 mkdir "$tmp/repo"
 printf '# Good\n' > "$tmp/repo/topic.md"
 printf '[missing](absent.md)\n' > "$tmp/repo/index.md"
