@@ -493,6 +493,11 @@ proc listed(root: Path, tree: Bool) -> Result[List[Change], Error] {
   Ok(changes)
 }
 
+proc gitlink(root: Path, rev: Str, name: Str) -> Result[Bool, Error] {
+  let entry = git_text(root, ["ls-tree", "-z", rev, "--", name])?
+  Ok(entry.starts_with("160000 "))
+}
+
 proc from_diff(root: Path, base: Str, head: Str?) -> Result[List[Change], Error] {
   let revisions = if let rev = head { [base, rev] } else { [base] }
   let options = ["--no-renames", "--no-ext-diff", "--no-textconv"] + revisions + ["--"]
@@ -533,7 +538,9 @@ proc from_diff(root: Path, base: Str, head: Str?) -> Result[List[Change], Error]
       changes = changes.push(Change(file: name, first: "", text: "", deleted: true))
       continue
     }
-    let text = if let rev = head { decode(git(root, ["cat-file", "blob", f"{rev}:{name}"])?) } else { read(fp"{root}/{name}")? }
+    let text = if let rev = head {
+      if gitlink(root, rev, name)? { "" } else { decode(git(root, ["cat-file", "blob", f"{rev}:{name}"])?) }
+    } else { read(fp"{root}/{name}")? }
     if fields[i * 2] == "T" { at += 1 }
     changes = changes.push(Change(file: name, first: text.split("\n")[0], text: sections[at], deleted: false))
     at += 1

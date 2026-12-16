@@ -890,6 +890,22 @@ proc shallow_clone_skips_the_reference_corpus() -> Result[Unit, Error] {
   xsh_test.expect(!("SKIP" in replayed.out), f"full clone skipped: {replayed.out}")
 }
 
+proc gitlink_pointer_change_gates_offline() -> Result[Unit, Error] {
+  let dir = fs.tempdir()?
+  defer { dir.close()? }
+  let scratch = dir.host_path()?
+  let rules = fp"{scratch}/rules"
+  rules.mkdir(parents: true)?
+  fp"{rules}/rusty.md".write(synthetic_standard("rusty", ["*.rs"], [])?)?
+  let git = "git -c user.email=a@b -c user.name=n -c protocol.file.allow=always"
+  let made = xsh_test.exec(["sh", "-c", f"set -e; {git} init -q inner; cd inner; echo one > v.txt; {git} add .; {git} commit -qm one; echo two > v.txt; {git} commit -qam two; cd ..; {git} init -q repo; cd repo; {git} -c protocol.file.allow=always submodule add -q ../inner sub; echo code > main.rs; {git} add .; {git} commit -qm base; git -C sub checkout -q HEAD~1; {git} add sub; echo more >> main.rs; {git} commit -qam 'pointer and code'; rm -rf sub ../inner"], scratch)?
+  xsh_test.expect(made.code == 0, f"fixture setup: {made.err}")?
+  let gate = xsh_test.exec([wrapper.display(), "--dir", rules.display(), "gate", "--base", "HEAD^", "--json"], fp"{scratch}/repo")?
+  xsh_test.expect(gate.code == 0, f"gitlink gate: {gate.err}")?
+  let result = json.decode(gate.out)?.require(Map[Any])?
+  xsh_test.same("gate standards", result["standards"].require(List[Str])?.join(separator: ","), "rusty")
+}
+
 proc deletion_review_is_opt_in() -> Result[Unit, Error] {
   let dir = fs.tempdir()?
   defer { dir.close()? }
@@ -965,6 +981,7 @@ proc deletion_review_is_opt_in() -> Result[Unit, Error] {
 proc run_case(name: Str, binary: Path, scratch: Path, probe: Probe, repo: Path) -> Result[Unit, Error] {
   match name {
     "deletion-review-is-opt-in" => deletion_review_is_opt_in()
+    "gitlink-pointer-change-gates-offline" => gitlink_pointer_change_gates_offline()
     "shallow-clone-skips-the-reference-corpus" => shallow_clone_skips_the_reference_corpus()
     "unusable-toolchain-skips-binary-cases" => unusable_toolchain_skips_binary_cases()
     "failing-build-still-fails" => failing_build_still_fails()
@@ -1002,7 +1019,7 @@ let cases = if args.len() > 0 { args } else { [
   "globs-select-what-xsh-selects", "contents-select-what-xsh-selects", "unproven-rules-run-the-reference",
   "unsupported-patterns-fail-before-writing-state-or-manifest", "unavailable-standards-remain-silent-for-hook",
   "manifest-matches-the-standards-directory", "unusable-toolchain-skips-binary-cases", "failing-build-still-fails",
-  "shallow-clone-skips-the-reference-corpus", "deletion-review-is-opt-in",
+  "shallow-clone-skips-the-reference-corpus", "deletion-review-is-opt-in", "gitlink-pointer-change-gates-offline",
 ] }
 const NEEDS_BINARY = [
   "every-tracked-file-selects-what-xsh-selects", "every-standards-example-selects-what-xsh-selects",

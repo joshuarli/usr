@@ -217,15 +217,6 @@ Next: 218
 - **Fix with:** mechanic
 - **Effort:** S
 
-### USR-217 · P3 · standards gate treats a changed gitlink as a blob
-
-- **Area:** standards
-- **Where:** tools/standards/standards.xsh:401
-- **Problem:** On macOS with ~/.local/bin/standards linked to usr 02688e3b, run standards gate --base HEAD~1 after bumping a mode 160000 submodule pointer. git cat-file blob HEAD:path fails with bad file and may try fetching a foreign commit. This blocked preparing a combined review for the SmolVM port and required separate manual pin verification.
-- **Recommendation:** Recognize gitlinks before reading blobs. Keep the pointer diff and include adjacent source changes in the brief. Test with a changed gitlink whose target is absent from the parent object store and require successful offline gate preparation.
-- **Fix with:** The next standards gate change.
-- **Effort:** S
-
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
 
 - **Area:** Skills
