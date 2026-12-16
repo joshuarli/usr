@@ -1,0 +1,19 @@
+name: mdtool report parity qualification
+on:
+  push:
+    branches: [qualification/mdtool-report-20261216]
+permissions:
+  contents: read
+jobs:
+  parity:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: dd65b72b63c65cce684de63240de920feb3e6051
+      - name: Check all ordinary Markdown link report modes on the pinned release
+        run: |
+          test "$(git rev-parse HEAD)" = "dd65b72b63c65cce684de63240de920feb3e6051"
+          sh tools/mdtool/tests/links-test.sh
