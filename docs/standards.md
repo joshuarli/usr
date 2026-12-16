@@ -6,7 +6,7 @@ The [standards gate](../dotfiles/base/.agents/instructions/coding-standards.md) 
 
 A standard's body splits into `## Code`, which the gate applies to touched code and contracts, and `## Adoption`, repository-wide work that only an explicit `/standardize` run performs. `/standardize` selects standards with `standards select --tree` and owns the shared process: scope, contract inspection, ordered passes, and verification.
 
-The `executable-contracts` standard applies to touched behavioral contracts, including agent-facing prose, formal specifications, schemas, conformance checks and verification wiring. It uses the same gate; routine explanatory or editorial changes need no migration. An explicit `/standardize executable-contracts` inventories and migrates first-party contracts across a repository. Prove the replacement rejects a violation before removing written rules.
+The `executable-contracts` standard applies to touched behavioral contracts, including agent-facing prose, formal specifications, schemas, conformance checks and verification wiring. It uses the same gate; routine explanatory or editorial changes need no migration. An explicit `/standardize executable-contracts` inventories and migrates first-party contracts across a repository. Path selection is a review lead, not proof of complete contract coverage; an adoption run must inspect actual requirements and verification entrypoints. Prove the replacement rejects a violation before removing written rules.
 
 ## Adding a standard
 
@@ -15,6 +15,8 @@ Write `dotfiles/base/.agents/standards/<name>.md`. The file opens with TOML fron
 ```toml
 name = "<name>"                 # the file name
 summary = "One line."
+
+review_deletions = true         # optional; removed paths can select path-only triggers
 
 [[trigger]]                     # a standard fires when any trigger fires
 paths = ["*.py", "!*_pb2.py"]   # gitignore rules: last match wins, "/" anchors, "**" spans directories, a trailing "/" means a directory
@@ -26,6 +28,8 @@ skip = ["gen/a_pb2.py", "README.md"]
 ```
 
 Use [trigger syntax shared by XSH and Rust](../tools/standards/README.md) for `content` and `shebang`. Look-around and backreferences fail validation. Regenerate `tools/standards/hook-manifest.json` with `standards manifest` after any standard edit and verify it with `standards manifest --check`.
+
+`review_deletions` defaults to false. When true, `select` and `gate` include deleted paths (including the old side of a rename) for path-only triggers; removed content is not treated as added lines, and edit hooks still inspect existing files. Other standards keep their existing behavior.
 
 `content` regexes run in multiline mode over a file's added lines (its whole text for untracked files and `--tree`), so `^` and `$` anchor at line boundaries; prefer `[ \t]` over `\s` where a match must not cross a line break. `paths` are matched against the repository-relative path. A broad code trigger should exclude data files (`!*.json`, `!*.jsonl`, `!*.log`, and similar) so fixtures and logs do not select it.
 
