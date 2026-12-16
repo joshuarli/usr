@@ -1,8 +1,8 @@
 ##! Markdown link locations and named-reference diagnostics in legacy report order.
-##
-## Keep link targets separate from diagnostics so the caller can use its one
-## rooted destination resolver. The legacy report places L005 with other
-## per-line findings, then destination findings, then L006.
+#
+# Keep link targets separate from diagnostics so the caller can use its one
+# rooted destination resolver. The legacy report places L005 with other
+# per-line findings, then destination findings, then L006.
 
 use markdown_links as links
 
