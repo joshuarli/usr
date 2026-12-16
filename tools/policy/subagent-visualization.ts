@@ -249,7 +249,8 @@ function graph(policy: Policy): string {
 }
 
 function modelOf(route: Route): string {
-  return route.executor === "pi" ? `${route.providerID}/${route.model}` : route.model
+  return route.executor === "pi" ? `${route.providerID}/${route.model}`
+    : route.executor === "fx" ? `${route.provider}/${route.model}` : route.model
 }
 
 function laneMap(policy: Policy): string {

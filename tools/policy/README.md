@@ -11,6 +11,11 @@ stays recoverable after a harness is switched off. Runtime launch and probe
 guards read the switches directly. `opencode-go` controls the headless provider
 independently of the native `opencode` harness, while `pi` disables all SDK lanes.
 No enabled route means a blocked tier; generation never invents a replacement.
+`fx-worker` is an independent opt-in feature switch for the FX worker runtime:
+it requires both `fx` and `fx-worker` to add an FX route after Codex and before
+the terminal OpenRouter route on `scout`, `mechanic` and `worker`. With the
+default `fx-worker: false`, generated routes match the Codex/Pi ladder and
+`expert` remains unchanged.
 
 `pi-subagent-bridge` is an independent feature switch. When false, it
 removes bridge routes and Codex MCP registration, makes Claude/Pi sync remove
@@ -56,7 +61,7 @@ use direct tools. Restart the interactive API process to load a change.
 
 Root admission plans and native exceptions are authored in
 [`policy.ts`](../pi-subagent-bridge/src/policy.ts): `ROOT_PLANS` holds one typed
-`RootPlan` per admitted bridge tier (`scout`, `mechanic`, `worker`: an ordered Pi list then Codex), and `routesOf` derives the ordered route
+`RootPlan` per admitted bridge tier (`scout`, `mechanic`, `worker`: an ordered Pi list, Codex, the optional `fx-worker` route, and the terminal OpenRouter route), and `routesOf` derives the ordered route
 list that the JSON export, the tables and the MCP summary share after applying
 the harness switches. `expert` has one configured SDK route and no provider
 fallback; native parents keep their own expert lanes. Nested Pi pins, tool sets and

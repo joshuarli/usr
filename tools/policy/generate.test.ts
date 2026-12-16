@@ -154,6 +154,33 @@ test("FX interactive settings and native profiles derive from the shared Go pin 
   } finally { f.close() }
 })
 
+test("the enabled FX worker route appears between Codex and the terminal route with its pinned runtime", () => {
+  const f = fixture(ENABLED_POLICY)
+  try {
+    const outputs = renderOutputs(f.root, ENABLED_POLICY)
+    const readme = outputs.find(output => output.path === "tools/pi-subagent-bridge/README.md")!.content
+    for (const tier of ["scout", "mechanic", "worker"] as const) {
+      const routes = ENABLED_POLICY.rootRoutes[tier]
+      assert.deepEqual(routes.map(route => route.executor), ["codex", "fx", "pi"])
+      const fx = routes[1]!
+      assert.deepEqual(fx, {
+        executor: "fx", provider: "opencode-go", model: "deepseek-v4.1-flash",
+        effort: { scout: "medium", mechanic: "high", worker: "high" }[tier], runtimeVersion: "0.0.20",
+      })
+      assert.ok(readme.includes(`FX \`opencode-go/deepseek-v4.1-flash\` (\`${fx.effort}\`, runtime \`0.0.20\`)`), tier)
+    }
+    assert.match(readme, /The opt-in FX worker runtime adds an FX route on scout, mechanic and worker before the terminal route/)
+    assert.deepEqual(ENABLED_POLICY.rootRoutes.expert.map(route => route.executor), ["pi", "pi"])
+    const json = JSON.parse(outputs.find(output => output.path === JSON_PATH)!.content)
+    assert.deepEqual(json.rootRoutes.worker[1], ENABLED_POLICY.rootRoutes.worker[1])
+    assert.deepEqual(json.fxWorker.targets, POLICY.fxWorker.targets)
+    const disabledOutputs = renderOutputs(f.root, POLICY)
+    const disabledReadme = disabledOutputs.find(output => output.path === "tools/pi-subagent-bridge/README.md")!.content
+    assert.doesNotMatch(disabledReadme, /FX \`/)
+    assert.doesNotMatch(disabledReadme, /opt-in FX worker runtime/)
+  } finally { f.close() }
+})
+
 test("check mode detects stale generated content without repairing or rewriting any file", () => {
   const f = fixture()
   try {
@@ -439,7 +466,7 @@ test("Codex native and lower fallback pins cannot drift or silently omit a role"
 
 type Pin = { providerID: string; id: string; variant: string }
 type MutablePolicy = {
-  rootRoutes: Record<string, Array<{ executor: string; providerID?: string; model: string; effort: string }>>
+  rootRoutes: Record<string, Array<{ executor: string; providerID?: string; provider?: string; model: string; effort: string; runtimeVersion?: string }>>
   nativePi: {
     goModels: Record<string, Pin>
     delegation: Record<string, string[]>; tools: Record<string, string[]>
@@ -605,6 +632,21 @@ const dimensions: Dimension[] = [
   { name: "openrouter delegation", mutate: p => { p.nativePi.openRouterDelegation.worker.pop() } },
   { name: "openrouter routing weakened", mutate: p => { p.nativePi.openRouterRouting.zdr = false }, rejects: /OpenRouter routing/ },
 
+  ...(["scout", "mechanic", "worker"] as const).flatMap(tier => [
+    { name: "FX " + tier + " worker route model", mutate: (p: MutablePolicy) => {
+      p.rootRoutes[tier].find(route => route.executor === "fx")!.model = FIXTURE_MODEL
+    } },
+    { name: "FX " + tier + " worker route effort", mutate: (p: MutablePolicy) => {
+      const route = p.rootRoutes[tier].find(candidate => candidate.executor === "fx")!
+      route.effort = otherEffort(route.effort)
+    } },
+    { name: "FX " + tier + " worker route provider", mutate: (p: MutablePolicy) => {
+      p.rootRoutes[tier].find(route => route.executor === "fx")!.provider = "fixture-provider"
+    } },
+    { name: "FX " + tier + " worker route runtime", mutate: (p: MutablePolicy) => {
+      p.rootRoutes[tier].find(route => route.executor === "fx")!.runtimeVersion = "0.0.21"
+    } },
+  ]),
   { name: "FX protocol", mutate: p => { p.fx.protocol = "invalid-protocol" }, rejects: /Invalid FX protocol/ },
   { name: "FX base URL", mutate: p => { p.fx.baseUrl = "https://fixture.example/v1" } },
   { name: "FX base URL gateway", mutate: p => { p.fx.baseUrl = "https://gateway.example/v1" }, rejects: /Invalid FX connection URL/ },

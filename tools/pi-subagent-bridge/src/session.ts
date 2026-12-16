@@ -3,7 +3,7 @@ import type { FxSelection } from "./fx.ts"
 import type { CommandRun } from "./process-run.ts"
 import type { PlannedRun } from "./launch.ts"
 import {
-  isBannedModel, type CliExecutor, type CliPin, type Executor, type PiDestinations, type PiOnlyPlan, type PiSelection,
+  isBannedModel, type CliExecutor, type CliPin, type Executor, type FxWorkerPin, type PiDestinations, type PiOnlyPlan, type PiSelection,
   type RootPlan,
 } from "./policy.ts"
 import { isRecord, parseScope, requiredText, type Scope } from "./scope.ts"
@@ -168,6 +168,15 @@ function pin(value: unknown): CliPin {
   if (!isRecord(value)) throw new Error("Invalid persisted model pin")
   return { model: model(value.model), effort: effort(value.effort) }
 }
+function fxPin(value: unknown): FxSelection {
+  if (!isRecord(value) || value.runtimeVersion !== "0.0.20") throw new Error("Unsupported persisted FX version")
+  return { ...pin(value), provider: requiredText(value.provider, "FX provider", 128), runtimeVersion: "0.0.20" }
+}
+function workerFxPin(value: unknown): FxWorkerPin {
+  const selection = fxPin(value)
+  if (selection.provider !== "opencode-go") throw new Error("Unsupported persisted FX worker provider")
+  return { ...selection, provider: "opencode-go" }
+}
 function piSelection(value: unknown): PiSelection {
   if (!isRecord(value)) throw new Error("Invalid persisted Pi model")
   if (value.variant === undefined) throw new Error("Missing admitted Pi effort; manual reconciliation required")
@@ -219,6 +228,7 @@ function coherent(plan: AdmittedPlan, to: Target): boolean {
         (plan.terminal !== undefined && samePi(plan.terminal, to.selection)))
     case "codex-last":
       return to.executor === "codex" ? samePin(to.selection, plan.codex) :
+        to.executor === "fx" ? plan.fx !== undefined && sameFx(to.selection, plan.fx) :
         to.executor === "pi" && (plan.pi.some(candidate => samePi(candidate, to.selection)) ||
           (plan.terminal !== undefined && samePi(plan.terminal, to.selection)))
   }
@@ -241,6 +251,7 @@ function decodePlan(value: unknown): AdmittedPlan {
     case "codex-last":
       if ("command" in value) throw new Error("Persisted retired executor plan; manual reconciliation required")
       return { kind: "codex-last", pi: piList(piSelections(value.pi)), codex: pin(value.codex),
+        ...(value.fx === undefined ? {} : { fx: workerFxPin(value.fx) }),
         ...(value.terminal === undefined ? {} : { terminal: piSelection(value.terminal) }) }
     case "pi-only":
       return { kind: "pi-only", pi: piList(piSelections(value.pi)),
@@ -250,10 +261,7 @@ function decodePlan(value: unknown): AdmittedPlan {
 }
 function decodeTarget(value: unknown): Target {
   if (!isRecord(value)) throw new Error("Invalid persisted worker lifecycle; manual reconciliation required")
-  if (value.executor === "fx") {
-    if (!isRecord(value.selection) || value.selection.runtimeVersion !== "0.0.20") throw new Error("Unsupported persisted FX version")
-    return { executor: "fx", selection: { ...pin(value.selection), provider: requiredText(value.selection.provider, "FX provider", 128), runtimeVersion: "0.0.20" } }
-  }
+  if (value.executor === "fx") return { executor: "fx", selection: fxPin(value.selection) }
   if (value.executor === "pi")
     return { executor: "pi", selection: piSelection(value.selection), ...(value.admitting === true ? { admitting: true } : {}) }
   return { executor: cliExecutor(value.executor), selection: pin(value.selection) }

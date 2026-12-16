@@ -26,7 +26,7 @@ type Ledger = {path: Path, entries: Set[Str], proofs: Map[sync_ownership.Claim]}
 
 ## The harness and bridge switches `harnesses.json` must name exactly.
 export const SWITCH_IDS = ["antigravity", "claude", "codex", "copilot", "deepseek", "devin", "devin-free",
-                    "fx", "muse", "opencode", "opencode-go", "openrouter", "pi", "pi-subagent-bridge"]
+                    "fx", "fx-worker", "muse", "opencode", "opencode-go", "openrouter", "pi", "pi-subagent-bridge"]
 ## Each home context prefix beside the harness switch that owns it.
 export const CONTEXT_HARNESSES = [
   [".claude", "claude"], [".codex", "codex"], [".pi", "pi"],

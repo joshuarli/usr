@@ -132,6 +132,16 @@ test("OpenCode lane map names paid failover agents and the relaunch rule", () =>
   assert.match(html, /relaunch the same brief at the same tier and effort/)
 })
 
+test("the opt-in FX worker route appears in the visualization only when enabled", () => {
+  const disabled = renderHtml(policyForHarnesses({ ...HARNESS_SWITCHES, "pi-subagent-bridge": true, "fx-worker": false }))
+  const enabled = renderHtml(policyForHarnesses({ ...HARNESS_SWITCHES, "pi-subagent-bridge": true, "fx-worker": true }))
+  assert.doesNotMatch(disabled, /opencode-go\/deepseek-v4\.1-flash/)
+  assert.match(enabled, /opencode-go\/deepseek-v4\.1-flash/)
+  const graph = enabled.match(/<svg[\s\S]*?<\/svg>/)![0]
+  assert.match(graph, /opencode-go\/deepseek-v4\.1-flash/)
+  assert.doesNotMatch(disabled.match(/<svg[\s\S]*?<\/svg>/)![0], /opencode-go\/deepseek-v4\.1-flash/)
+})
+
 test("visualization removes disabled native lanes and renders an entirely blocked configuration", () => {
   assert.doesNotMatch(renderHtml(), /Command Code|thinkingmachines\/inkling|usr-worker-hy4/)
   for (const [id, label] of [["claude", "Claude Code"], ["codex", "Codex"],

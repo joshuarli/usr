@@ -12,6 +12,7 @@
     "antigravity": true,
     "copilot": true,
     "fx": true,
+    "fx-worker": false,
     "muse": true,
     "deepseek": false,
     "openrouter": true
@@ -414,6 +415,55 @@
     "openRouter": {
       "projected": false,
       "reason": "FX profiles cannot select a provider connection: their model and effort use the session provider, so OpenRouter profiles cannot coexist with the OpenCode Go main provider. All five OpenRouter constraints (zdr, data_collection, require_parameters, allow_fallbacks, max_price) are expressible in a custom connection's request fragment, but that fragment applies only to the configured connection and does not bind a profile to OpenRouter. FX also has no fail-closed ZDR endpoint or key-budget admission preflight."
+    }
+  },
+  "fxWorker": {
+    "runtimeVersion": "0.0.20",
+    "targets": {
+      "darwin-arm64": {
+        "binarySha256": "76a259490ded4102280618a0b710cfc16224197c29ca22c68afc24f070a8201c",
+        "shell": "/bin/sh"
+      },
+      "linux-arm64": {
+        "binarySha256": "7fc84ae39b590d58d2a4d6f854aec90b6a048c164fc2ff0279d93a68d2d57c56",
+        "shell": "/bin/bash"
+      },
+      "linux-x64": {
+        "binarySha256": "8856f021ef2800962296f8771951b0582644b57d58dc7d32d4df8d0d2c66572d",
+        "shell": "/bin/bash"
+      }
+    },
+    "allowedCommands": [
+      "python3",
+      "python3 *",
+      "node",
+      "node *",
+      "cargo",
+      "cargo *",
+      "git status*",
+      "git diff*",
+      "git log*",
+      "git show*"
+    ],
+    "tiers": {
+      "scout": {
+        "provider": "opencode-go",
+        "model": "deepseek-v4.1-flash",
+        "effort": "medium",
+        "runtimeVersion": "0.0.20"
+      },
+      "mechanic": {
+        "provider": "opencode-go",
+        "model": "deepseek-v4.1-flash",
+        "effort": "high",
+        "runtimeVersion": "0.0.20"
+      },
+      "worker": {
+        "provider": "opencode-go",
+        "model": "deepseek-v4.1-flash",
+        "effort": "high",
+        "runtimeVersion": "0.0.20"
+      }
     }
   },
   "devinSession": {
