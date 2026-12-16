@@ -1,8 +1,8 @@
-import { readFileSync, writeFileSync, renameSync, unlinkSync, lstatSync, realpathSync } from "node:fs"
+import { readFileSync, writeFileSync, renameSync, unlinkSync, lstatSync, realpathSync, mkdirSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { POLICY, DEVIN_FREE_MODEL, DEVIN_FUSION_MODEL, isBannedModel, type Route } from "../pi-subagent-bridge/src/policy.ts"
-import { isTier, PI_RUN_DEADLINE_MS, DEVIN_BRIDGE_DISABLED, type Tier, type BridgeTier } from "../pi-subagent-bridge/src/tier-policy.ts"
+import { isTier, PI_RUN_DEADLINE_MS, DEVIN_BRIDGE_DISABLED, FX_TOOL_NAMES, type Tier, type BridgeTier } from "../pi-subagent-bridge/src/tier-policy.ts"
 import { gateGenerate } from "./claim.ts"
 import { HARNESS_IDS, bridgeEnabled as bridgeSwitchEnabled, harnessEnabled, HARNESS_LABELS, piProviderEnabled, type HarnessId } from "../pi-subagent-bridge/src/harnesses.ts"
 import { CAPABILITY_STATUSES, capabilityDefinitions, capabilityEvidenceTable, capabilityTable } from "../pi-subagent-bridge/src/capabilities.ts"
@@ -26,6 +26,8 @@ const NOTICE = `<!-- Generated from ${SOURCE}; run make generate. -->`
 const RULES_SOURCE = "tools/policy/contract-rules.ts"
 const RULES_NOTICE = `<!-- Generated from ${RULES_SOURCE}; run make generate. -->`
 const JSON_PATH = "tools/policy/policy.generated.json"
+const FX_SETTINGS_PATH = "tools/sync/fx-settings.json"
+const FX_PROFILE = "dotfiles/base/.fx/agents"
 const PROFILE = "dotfiles/base/.pi/agent"
 export const TEMPLATE_PATHS = ["tools/policy/templates/pi-settings.json"] as const
 const [PI_SETTINGS_SOURCE] = TEMPLATE_PATHS
@@ -439,6 +441,117 @@ function profiles(policy: Policy) {
   ]
 }
 
+function validateFx(policy: Policy): void {
+  const fx = policy.fx
+  if (!["openai-chat-completions", "openai-responses", "anthropic-messages"].includes(fx.protocol))
+    throw new Error(`Invalid FX protocol: ${fx.protocol}`)
+  if (!/^https:\/\/[^\s]+$/.test(fx.baseUrl) || /gateway|spark/i.test(fx.baseUrl))
+    throw new Error(`Invalid FX connection URL: ${fx.baseUrl}`)
+  if (!Number.isSafeInteger(fx.contextWindow) || fx.contextWindow < 1) throw new Error("Invalid FX context window")
+  if (!Number.isSafeInteger(fx.maxOutputTokens) || fx.maxOutputTokens < 1 || fx.maxOutputTokens >= fx.contextWindow)
+    throw new Error("Invalid FX max output tokens")
+  if (typeof fx.supportsToolUse !== "boolean" || typeof fx.supportsVision !== "boolean")
+    throw new Error("FX model capability flags must be boolean")
+  if (!Array.isArray(fx.authCommand) || fx.authCommand.length === 0 || fx.authCommand.length > 16 ||
+      fx.authCommand.some(argument => typeof argument !== "string" || argument.length === 0 || argument.length > 1024))
+    throw new Error("Invalid FX auth command")
+  code(fx.interactiveEffort)
+  if (!Object.hasOwn(fx.reasoningEfforts, fx.interactiveEffort))
+    throw new Error(`Missing FX reasoning effort: ${fx.interactiveEffort}`)
+  for (const [effort, fields] of Object.entries(fx.reasoningEfforts)) {
+    code(effort)
+    if (!fields || typeof fields !== "object" || Array.isArray(fields))
+      throw new Error(`Invalid FX reasoning effort fields: ${effort}`)
+  }
+  if (fx.openRouter.projected !== false || typeof fx.openRouter.reason !== "string" || !fx.openRouter.reason.trim())
+    throw new Error("FX OpenRouter profiles must stay omitted with a recorded reason")
+  if (!Array.isArray(fx.profileMcpServers) || new Set(fx.profileMcpServers).size !== fx.profileMcpServers.length ||
+      fx.profileMcpServers.some(server => typeof server !== "string" || !server))
+    throw new Error("Invalid FX profile MCP server list")
+  const pins = Object.values(policy.nativePi.goModels)
+  if (pins.length === 0) throw new Error("FX requires model pins")
+  const provider = pins[0].providerID
+  if (!/^[a-z][a-z0-9-]*$/.test(provider) || ["gateway", "codex", "grok", "google"].includes(provider) ||
+      /gateway|spark/i.test(provider))
+    throw new Error(`FX provider must be a configured connection: ${provider}`)
+  for (const pin of pins) {
+    if (pin.providerID !== provider) throw new Error(`FX profiles share one provider connection: ${pin.providerID}`)
+    if (/gateway|spark/i.test(pin.id) || isBannedModel(pin.id, policy.bannedModels))
+      throw new Error(`Prohibited FX model: ${pin.id}`)
+    if (!Object.hasOwn(fx.reasoningEfforts, pin.variant))
+      throw new Error(`Missing FX reasoning effort: ${pin.variant}`)
+  }
+  const validTools = new Set<string>(FX_TOOL_NAMES)
+  for (const name of Object.keys(fx.profiles))
+    if (!(policy.tiers as readonly string[]).includes(name))
+      throw new Error(`FX profile has no configured tier: ${name}`)
+  for (const tier of policy.tiers) {
+    if (!policy.nativePi.goModels[tier]) throw new Error(`Missing FX model pin: ${tier}`)
+    const profile = fx.profiles[tier]
+    if (!profile) throw new Error(`Missing FX profile: ${tier}`)
+    if (typeof profile.description !== "string" || !profile.description.trim())
+      throw new Error(`Missing FX profile description: ${tier}`)
+    if (!Array.isArray(profile.tools) || profile.tools.length === 0)
+      throw new Error(`Missing FX profile tools: ${tier}`)
+    if (new Set(profile.tools).size !== profile.tools.length)
+      throw new Error(`Duplicate FX profile tool: ${tier}`)
+    for (const tool of profile.tools) if (!validTools.has(tool)) throw new Error(`Unknown FX tool: ${tool}`)
+    if (!profile.tools.includes("toolbox"))
+      throw new Error(`FX profile must allow toolbox for skills: ${tier}`)
+    if (tier === "scout" && profile.tools.some(tool => tool === "shell" || tool === "edit_file" || tool === "write_file"))
+      throw new Error("FX scout profile must stay read-only")
+  }
+}
+
+function fxSettings(policy: Policy): string {
+  const fx = policy.fx
+  const pins = Object.values(policy.nativePi.goModels)
+  const main = policy.nativePi.goModels.worker
+  const models = [...new Set(pins.map(pin => pin.id))]
+  const efforts = [...new Set([...pins.map(pin => pin.variant), fx.interactiveEffort])]
+  const reasoning_efforts = Object.fromEntries(efforts.map(effort => {
+    if (!Object.hasOwn(fx.reasoningEfforts, effort)) throw new Error(`Missing FX reasoning effort: ${effort}`)
+    return [effort, fx.reasoningEfforts[effort as keyof typeof fx.reasoningEfforts]]
+  }))
+  const model_metadata = Object.fromEntries(models.map(id => [id, {
+    context_window: fx.contextWindow,
+    max_output_tokens: fx.maxOutputTokens,
+    supports_tool_use: fx.supportsToolUse,
+    supports_vision: fx.supportsVision,
+    reasoning_efforts,
+  }]))
+  return JSON.stringify({
+    provider: main.providerID,
+    providers: {
+      [main.providerID]: {
+        protocol: fx.protocol,
+        base_url: fx.baseUrl,
+        auth: { type: "command", command: [...fx.authCommand] },
+        model_metadata,
+      },
+    },
+    models: { [main.providerID]: main.id },
+    effort: fx.interactiveEffort,
+    permission_mode: "auto",
+    auto_upgrade: false,
+    session_titles: false,
+    context: true,
+  }, null, 2) + "\n"
+}
+
+function fxProfile(policy: Policy, tier: Tier): string {
+  const pin = policy.nativePi.goModels[tier]
+  const profile = policy.fx.profiles[tier]
+  if (!pin || !profile) throw new Error(`Missing FX profile: ${tier}`)
+  return JSON.stringify({
+    description: profile.description,
+    model: pin.id,
+    effort: pin.variant,
+    tools: [...profile.tools],
+    mcp_servers: [...policy.fx.profileMcpServers],
+  }, null, 2) + "\n"
+}
+
 function validatePolicy(policy: Policy): ReturnType<typeof profiles> {
   if (new Set(policy.tiers).size !== policy.tiers.length) throw new Error("Duplicate policy tier")
   if (!Number.isSafeInteger(policy.nativePi.maxSubagentDepth) || policy.nativePi.maxSubagentDepth < 1)
@@ -531,6 +644,7 @@ function validatePolicy(policy: Policy): ReturnType<typeof profiles> {
     if (pin.model !== policy.nativeFallback.codexModels[tier] || pin.effort !== policy.nativeFallback.codexEfforts[tier])
       throw new Error(`Codex native and fallback pins disagree for ${tier}`)
   }
+  validateFx(policy)
   return nativeProfiles
 }
 
@@ -558,9 +672,23 @@ function validateCapabilities(policy: Policy): void {
 
 function destination(root: string, path: string): string {
   const full = resolve(root, path)
-  const parent = realpathSync(dirname(full))
   const base = realpathSync(root)
-  if (parent !== base && !parent.startsWith(base + "/")) throw new Error(`Generated destination escapes repository: ${path}`)
+  let ancestor = dirname(full)
+  while (true) {
+    try {
+      const parent = realpathSync(ancestor)
+      if (parent !== base && !parent.startsWith(base + "/")) throw new Error(`Generated destination escapes repository: ${path}`)
+      break
+    } catch (error) {
+      if (error instanceof Error && "code" in error && error.code === "ENOENT") {
+        const next = dirname(ancestor)
+        if (next === ancestor) throw error
+        ancestor = next
+        continue
+      }
+      throw error
+    }
+  }
   try {
     if (lstatSync(full).isSymbolicLink()) throw new Error(`Generated destination is a symlink: ${path}`)
   } catch (error) {
@@ -578,6 +706,12 @@ export function renderOutputs(root: string, policy: Policy = POLICY, sources: Re
   function read(path: string): string {
     if (!inputs.has(path)) inputs.set(path, sources.get(path) ?? readFileSync(destination(root, path), "utf8"))
     return inputs.get(path)!
+  }
+  function optionalRead(path: string): string | null {
+    try { return read(path) } catch (error) {
+      if (error instanceof Error && "code" in error && error.code === "ENOENT") return null
+      throw error
+    }
   }
   function emit(path: string, content: string, previous: string | null): void {
     if (outputs.some(output => output.path === path)) throw new Error(`Duplicate generated destination: ${path}`)
@@ -617,6 +751,10 @@ export function renderOutputs(root: string, policy: Policy = POLICY, sources: Re
       ...Object.values(object(native.agentNames ?? {}, "previous agentNames")),
       ...Object.values(object(native.devinAgentNames ?? {}, "previous devinAgentNames")),
       ...Object.values(object(native.openRouterAgentNames ?? {}, "previous openRouterAgentNames"))]
+    const previousFx = previous.fx === undefined ? null : object(previous.fx, "previous fx")
+    const oldFxNames = previousFx === null ? [] : Object.keys(object(previousFx.profiles, "previous FX profiles"))
+    if (oldFxNames.some(name => !/^[a-z][a-z0-9-]*$/.test(name)))
+      throw new Error("Invalid previous policy profile membership")
     const previousOpenCode = object(previous.opencode, "previous opencode")
     const oldOpenCode = Object.keys(object(previousOpenCode.efforts, "previous OpenCode efforts"))
     const oldOpenCodeFailover = Object.values(object(previousOpenCode.failover ?? {}, "previous OpenCode failover"))
@@ -653,6 +791,16 @@ export function renderOutputs(root: string, policy: Policy = POLICY, sources: Re
     for (const name of oldOpenCodeFailover)
       if (!currentFailover.has(name) && name in agents)
         throw new Error(`Retired OpenCode failover agent ${name}: explicitly remove its managed agents entry, then regenerate`)
+    const currentFx = new Set<string>(policy.tiers)
+    for (const name of oldFxNames) {
+      if (currentFx.has(name)) continue
+      const path = `${FX_PROFILE}/${name}/profile.json`
+      let present = false
+      try { read(path); present = true } catch (error) {
+        if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error
+      }
+      if (present) throw new Error(`Retired FX native profile ${name}: explicitly remove ${path}, then regenerate`)
+    }
   }
   const table = routingTable(policy)
   const direct = directModels(policy)
@@ -767,6 +915,12 @@ export function renderOutputs(root: string, policy: Policy = POLICY, sources: Re
       agents[fallback.agent] = inherited
     }
   })
+  emit(FX_SETTINGS_PATH, fxSettings(policy), optionalRead(FX_SETTINGS_PATH))
+  for (const name of policy.tiers) {
+    const tier = policyTier(name)
+    const path = `${FX_PROFILE}/${tier}/profile.json`
+    emit(path, fxProfile(policy, tier), optionalRead(path))
+  }
   emit(JSON_PATH, JSON.stringify(policy, null, 2) + "\n", previousPolicy)
   return outputs.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0)
 }
@@ -774,9 +928,11 @@ export function renderOutputs(root: string, policy: Policy = POLICY, sources: Re
 export function writeOutputs(root: string, outputs: readonly Output[]): string[] {
   const changed = outputs.filter(output => output.content !== output.previous)
   for (const output of outputs) {
-    const full = destination(root, output.path)
     let actual: string | null = null
-    try { actual = readFileSync(full, "utf8") } catch (error) {
+    try {
+      const full = destination(root, output.path)
+      actual = readFileSync(full, "utf8")
+    } catch (error) {
       if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error
     }
     if (actual !== output.previous) throw new Error(`Generated input changed while rendering: ${output.path}`)
@@ -784,6 +940,10 @@ export function writeOutputs(root: string, outputs: readonly Output[]): string[]
   const staged: { path: string; destination: string }[] = []
   try {
     for (const output of changed) {
+      const lexicalRoot = resolve(root)
+      const full = resolve(lexicalRoot, output.path)
+      if (full === lexicalRoot || !full.startsWith(lexicalRoot + "/")) throw new Error(`Generated destination escapes repository: ${output.path}`)
+      mkdirSync(dirname(full), { recursive: true })
       const target = destination(root, output.path)
       const path = target + ".policy-tmp"
       writeFileSync(path, output.content, { flag: "wx", mode: 0o644 })

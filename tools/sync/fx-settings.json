@@ -1,10 +1,53 @@
 {
-  "provider": "gateway",
-  "models": {
-    "gateway": "meta/muse-spark-1.3-contributor"
+  "provider": "opencode-go",
+  "providers": {
+    "opencode-go": {
+      "protocol": "openai-chat-completions",
+      "base_url": "https://opencode.ai/inference/go/openai/v1",
+      "auth": {
+        "type": "command",
+        "command": [
+          "/bin/sh",
+          "-c",
+          "token=$(opencode auth export opencode | jaq -er 'first(.[] | select(.active) | .value.access)') || exit 1\n[ -n \"$token\" ] || exit 1\nsession=$(uuidgen 2>/dev/null || cat /proc/sys/kernel/random/uuid 2>/dev/null || od -An -N16 -tx1 /dev/urandom | tr -d ' \\n') || exit 1\n[ -n \"$session\" ] || exit 1\nprintf '%s\\n%s\\n' \"$token\" \"$session\" | jaq -Rsc 'split(\"\\n\") | {token: .[0], headers: {\"x-opencode-session\": .[1]}}'"
+        ]
+      },
+      "model_metadata": {
+        "deepseek-v4.1-flash": {
+          "context_window": 1000000,
+          "max_output_tokens": 384000,
+          "supports_tool_use": true,
+          "supports_vision": true,
+          "reasoning_efforts": {
+            "medium": {
+              "thinking": {
+                "type": "enabled"
+              },
+              "reasoning_effort": "medium"
+            },
+            "high": {
+              "thinking": {
+                "type": "enabled"
+              },
+              "reasoning_effort": "high"
+            },
+            "max": {
+              "thinking": {
+                "type": "enabled"
+              },
+              "reasoning_effort": "max"
+            }
+          }
+        }
+      }
+    }
   },
-  "review_model": "meta/muse-spark-1.3-contributor",
+  "models": {
+    "opencode-go": "deepseek-v4.1-flash"
+  },
+  "effort": "high",
   "permission_mode": "auto",
   "auto_upgrade": false,
-  "session_titles": false
+  "session_titles": false,
+  "context": true
 }

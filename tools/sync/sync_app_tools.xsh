@@ -350,6 +350,8 @@ pure same_tokens(left: List[sync_json_text.Token], right: List[sync_json_text.To
   true
 }
 
+const RETIRED_FX_CONTRIBUTOR = "meta/muse-spark-1.3-contributor"
+
 proc merge_settings(found: List[sync_json_text.Token], desired: List[sync_json_text.Token]) -> Result[Merged, Error] {
   var merged = found
   var changed = false
@@ -376,6 +378,22 @@ proc merge_settings(found: List[sync_json_text.Token], desired: List[sync_json_t
         changed = true
       }
       merged = sync_json_text.set_member(merged, 0, member.key, value)
+    }
+  }
+  if let review = sync_json_text.lookup(merged, 0, "review_model") {
+    if merged[review].kind == "str" and merged[review].text == RETIRED_FX_CONTRIBUTOR {
+      merged = sync_json_text.remove_member(merged, 0, "review_model")
+      changed = true
+    }
+  }
+  if let models = sync_json_text.lookup(merged, 0, "models") {
+    if merged[models].kind == "{" {
+      if let gateway = sync_json_text.lookup(merged, models, "gateway") {
+        if merged[gateway].kind == "str" and merged[gateway].text == RETIRED_FX_CONTRIBUTOR {
+          merged = sync_json_text.remove_member(merged, models, "gateway")
+          changed = true
+        }
+      }
     }
   }
   Ok(Merged(found: merged, changed: changed))

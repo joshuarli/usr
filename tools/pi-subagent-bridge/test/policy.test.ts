@@ -2,10 +2,10 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import {
   ANTIGRAVITY_DIRECT, BANNED_MODELS, CLAUDE_NATIVE, CODEX_NATIVE, CODEX_TIER_MODELS,
-  NATIVE_FALLBACK, OPENCODE_NATIVE, POLICY, ROOT_PLANS, isBannedModel, routesOf, policyForHarnesses,
+  FX_NATIVE, NATIVE_FALLBACK, OPENCODE_NATIVE, POLICY, ROOT_PLANS, isBannedModel, routesOf, policyForHarnesses,
 } from "../src/policy.ts"
 import { HARNESS_SWITCHES } from "../src/harnesses.ts"
-import { GO_TIER_MODELS, PI_MODEL_ALLOWLIST, TIER_TOOLS, isTier, BRIDGE_TIERS } from "../src/tier-policy.ts"
+import { GO_TIER_MODELS, FX_TIER_TOOLS, FX_TOOL_NAMES, PI_MODEL_ALLOWLIST, TIER_TOOLS, isTier, BRIDGE_TIERS } from "../src/tier-policy.ts"
 
 test("root admission keeps ordered lower-tier fallback and gives expert the Devin max route plus the OpenRouter terminal", () => {
   const enabled = { ...HARNESS_SWITCHES, "pi-subagent-bridge": true }
@@ -175,6 +175,45 @@ test("no Muse model is admitted by the bridge", () => {
     assert.ok(!model.includes("muse-spark"))
   }
   for (const pin of Object.values(GO_TIER_MODELS)) assert.ok(!pin.id.includes("muse-spark"))
+})
+
+test("FX native policy derives Go DeepSeek tiers and scoped tools without Gateway or Spark", () => {
+  assert.equal(FX_NATIVE.protocol, "openai-chat-completions")
+  assert.equal(FX_NATIVE.baseUrl, "https://opencode.ai/inference/go/openai/v1")
+  assert.equal(FX_NATIVE.interactiveEffort, "high")
+  assert.equal(FX_NATIVE.contextWindow, 1000000)
+  assert.equal(FX_NATIVE.maxOutputTokens, 384000)
+  assert.equal(FX_NATIVE.supportsToolUse, true)
+  assert.equal(FX_NATIVE.supportsVision, true)
+  assert.deepEqual(FX_NATIVE.profileMcpServers, [])
+  assert.equal(FX_NATIVE.openRouter.projected, false)
+  assert.match(FX_NATIVE.openRouter.reason, /provider connection/)
+  assert.match(FX_NATIVE.openRouter.reason, /zdr/)
+  assert.match(FX_NATIVE.openRouter.reason, /data_collection/)
+  assert.match(FX_NATIVE.openRouter.reason, /require_parameters/)
+  assert.match(FX_NATIVE.openRouter.reason, /allow_fallbacks/)
+  assert.match(FX_NATIVE.openRouter.reason, /max_price/)
+  assert.match(FX_NATIVE.openRouter.reason, /preflight/)
+  assert.deepEqual(FX_NATIVE.authCommand, ["/bin/sh", "-c", FX_NATIVE.authCommand[2]])
+  assert.match(FX_NATIVE.authCommand[2], /opencode auth export opencode/)
+  assert.match(FX_NATIVE.authCommand[2], /x-opencode-session/)
+  assert.doesNotMatch(FX_NATIVE.authCommand[2], /Bearer|sk-[A-Za-z0-9]/)
+  assert.deepEqual(FX_NATIVE.profiles.scout.tools, FX_TIER_TOOLS.scout)
+  assert.deepEqual(FX_TIER_TOOLS.scout, ["toolbox", "read_file", "grep_files", "glob_files", "subagent"])
+  for (const tier of ["mechanic", "worker", "expert"] as const) {
+    assert.deepEqual(FX_NATIVE.profiles[tier].tools, FX_TIER_TOOLS[tier])
+    assert.deepEqual(FX_TIER_TOOLS[tier], ["toolbox", "read_file", "shell", "edit_file", "write_file", "grep_files", "glob_files", "subagent"])
+  }
+  assert.deepEqual(new Set(FX_TOOL_NAMES), new Set(["read_file", "glob_files", "grep_files", "edit_file", "write_file", "shell", "toolbox", "subagent"]))
+  for (const tier of ["scout", "mechanic", "worker", "expert"] as const)
+    for (const tool of ["shell", "edit_file", "write_file"])
+      assert.equal((FX_TIER_TOOLS.scout as readonly string[]).includes(tool), false, tier + " " + tool)
+  for (const pin of Object.values(GO_TIER_MODELS)) {
+    assert.equal(pin.providerID, "opencode-go")
+    assert.equal(pin.id, "deepseek-v4.1-flash")
+    assert.ok(Object.hasOwn(FX_NATIVE.reasoningEfforts, pin.variant))
+  }
+  assert.ok(!/gateway|spark/i.test(JSON.stringify(FX_NATIVE)))
 })
 
 test("Antigravity uses native-only Neon and Hydrogen tiers", () => {

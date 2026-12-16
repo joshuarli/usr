@@ -53,7 +53,7 @@ On macOS, `sh sync tools ghostty` or `sh sync tools ghostty-custom` installs the
 
 **Ghostty shader reload:** After `git pull`, run `sh sync links` to link any new shader file. Ghostty only rebuilds a shader on config reload when the configured shader path changes; editing GLSL at the same path alone may leave an existing terminal using cached code. Open a new Ghostty window or fully quit and relaunch for source-only changes.
 
-`sh sync tools fx` is an optional native install; the default `sh sync` run does not install fx. The `~/.fx/AGENTS.md` and `~/.fx/settings.json` files are dotfiles-managed links; fx credentials, sessions, and all other mutable state stay local. fx auto-updates are disabled in the tracked profile.
+`sh sync tools fx` is an optional native install; the default `sh sync` run does not install fx. `~/.fx/AGENTS.md` and the generated `~/.fx/agents/*/profile.json` files are dotfiles-managed links; `~/.fx/settings.json` is a regular file merged from generated `tools/sync/fx-settings.json` (mode 0600, keeping keys fx saved itself and dropping only the exact retired Gateway and Contributor defaults), never a symlink. fx credentials, sessions, and all other mutable state stay local. fx auto-updates are disabled in the tracked settings.
 
 The `host/macos/` directory is not part of the layer sync.
 
