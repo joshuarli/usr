@@ -23,7 +23,7 @@ const NON_ASCII = rx"[^\x00-\x7f]"
 
 # Full default casefold differs from lowercase for these Unicode 16.0.0
 # scalars (CaseFolding.txt C/F entries against scalar lowercase).
-# © 2024 Unicode, Inc. Unicode-3.0: https://www.unicode.org/license.txt
+# © 2024 Unicode, Inc. Unicode-3.0: see UNICODE-LICENSE.txt
 const CASEFOLD: Map[Str] = {
   "µ": "μ", "ß": "ss", "ŉ": "ʼn", "ſ": "s", "ǰ": "ǰ", "ͅ": "ι",
   "ΐ": "ΐ", "ΰ": "ΰ", "ς": "σ", "ϐ": "β", "ϑ": "θ", "ϕ": "φ",
