@@ -12,8 +12,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          ref: 8f9f3510efc9a2f6541502f97de14808ebd47a16
+          ref: aa1020d49ba74c5edc48f6336b6bc3593d44958d
       - name: Check all ordinary Markdown link report modes on the pinned release
         run: |
-          test "$(git rev-parse HEAD)" = "8f9f3510efc9a2f6541502f97de14808ebd47a16"
+          test "$(git rev-parse HEAD)" = "aa1020d49ba74c5edc48f6336b6bc3593d44958d"
           sh tools/mdtool/tests/links-test.sh
