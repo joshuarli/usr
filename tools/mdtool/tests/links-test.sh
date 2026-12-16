@@ -36,6 +36,8 @@ printf '[valid](docs/target.md#known)\n' > "$scratch/repo/valid.md"
 printf '[warning](docs/target.md#Known)\n' > "$scratch/repo/warning.md"
 git -C "$scratch/repo" init -q
 git -C "$scratch/repo" add docs start.md valid.md warning.md
+# Bootstrap before recording stderr; a cold download is not mdtool output.
+sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" --startup
 run_links() {
     XSH_MODULE_PATH="$root/tools/mdtool" sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" \
         "$root/tools/mdtool/links_cli.xsh" -- --root "$scratch/repo" --verbose --quiet "$@"
@@ -52,7 +54,7 @@ status=0
 run_links start.md > "$scratch/actual" 2> "$scratch/stderr" || status=$?
 if test "$status" -ne 1; then cat "$scratch/stderr" >&2; exit 1; fi
 cmp "$scratch/expected" "$scratch/actual"
-test ! -s "$scratch/stderr"
+if test -s "$scratch/stderr"; then cat "$scratch/stderr" >&2; exit 1; fi
 run_links valid.md > "$scratch/actual"
 test ! -s "$scratch/actual"
 printf 'warning.md:1:1: warn L009 fragment matches a heading only when case is ignored: docs/target.md#Known\n' > "$scratch/expected"
