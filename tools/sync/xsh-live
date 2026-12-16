@@ -151,7 +151,7 @@ while IFS= read -r line; do
   names=${line#"$tool"}
   for name in $names; do
     smoke_out=$out/smoke-launcher-$name.out
-    if as_q su q -s /bin/sh -c 'cd "$HOME/usr" && timeout 15 "$1" --version < /dev/null' sh "$home/.local/bin/$name" > "$smoke_out" 2>&1; then
+    if as_q su q -s /bin/sh -c 'cd "$HOME/usr" && PATH="$HOME/.local/bin:$PATH" timeout 15 "$1" --version < /dev/null' sh "$home/.local/bin/$name" > "$smoke_out" 2>&1; then
       smoke_rc=0
     else
       smoke_rc=$?
