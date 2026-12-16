@@ -1,0 +1,26 @@
+name: mdtool native dispatcher qualification
+on:
+  push:
+    branches: [qualification/mdtool-dispatch-integrated-20261216]
+permissions:
+  contents: read
+jobs:
+  parity:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: 7dcfeb0a92ffce4b01108b21d06d837195a34ce5
+      - name: Run native CLI contract and every current native fixture
+        run: |
+          test "$(git rev-parse HEAD)" = "7dcfeb0a92ffce4b01108b21d06d837195a34ce5"
+          sh tools/mdtool/tests/native-cli-test.sh
+          sh tools/mdtool/tests/links-test.sh
+          sh tools/mdtool/tests/metadata-test.sh
+          sh tools/mdtool/tests/sphinx-labels-test.sh
+          sh tools/mdtool/tests/pointer-docs-test.sh
+          sh tools/mdtool/tests/repository-scope-test.sh
+          sh tools/mdtool/tests/duplicates-cli-test.sh
+          sh tools/mdtool/tests/rst-file-targets-test.sh
