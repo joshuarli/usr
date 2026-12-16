@@ -1,0 +1,42 @@
+name: mdtool native selftest qualification
+on:
+  push:
+    branches: [qualification/mdtool-selftest-integrated-20261216]
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: d7680b4fee382d8352bb31af93a86a3dfe3faf74
+      - name: Check exact dispatcher and cumulative native contracts
+        run: |
+          test "$(git rev-parse HEAD)" = "d7680b4fee382d8352bb31af93a86a3dfe3faf74"
+          export XSH_MODULE_PATH="$PWD/tools/mdtool"
+          sh bootstrap/xsh-run x86_64-unknown-linux-musl bootstrap/xsh-runtime.lock tools/mdtool/mdtool.xsh -- selftest
+          sh tools/mdtool/tests/native-cli-test.sh
+          sh tools/mdtool/tests/links-test.sh
+          sh tools/mdtool/tests/metadata-test.sh
+          sh tools/mdtool/tests/sphinx-labels-test.sh
+          sh tools/mdtool/tests/pointer-docs-test.sh
+          sh tools/mdtool/tests/repository-scope-test.sh
+          sh tools/mdtool/tests/duplicates-cli-test.sh
+          sh tools/mdtool/tests/rst-file-targets-test.sh
+          sh tools/mdtool/tests/context-audits-test.sh
+          sh tools/mdtool/tests/prose-pointers-test.sh
+      - name: Check failure is actually surfaced
+        run: |
+          export XSH_MODULE_PATH="$PWD/tools/mdtool"
+          scratch=$(mktemp -d)
+          trap 'rm -rf "$scratch"' EXIT
+          sed -i 's/1:repeat"/1:wrong"/' tools/mdtool/selftest.xsh
+          status=0
+          sh bootstrap/xsh-run x86_64-unknown-linux-musl bootstrap/xsh-runtime.lock tools/mdtool/mdtool.xsh -- selftest > "$scratch/out" 2> "$scratch/err" || status=$?
+          test "$status" -eq 1
+          test ! -s "$scratch/out"
+          printf '%s\n' 'mdtool selftest: FAIL Markdown heading order and fenced-code exclusion' 'mdtool selftest: 6/7 checks passed' > "$scratch/expected"
+          diff -u "$scratch/expected" "$scratch/err"
