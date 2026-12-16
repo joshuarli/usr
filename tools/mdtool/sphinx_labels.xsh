@@ -18,13 +18,13 @@ const INTERSPHINX = "sphinx.ext.intersphinx"
 
 error ProjectError = Invalid(message: Str)
 
-pure included(path: Str, scope: Str) -> Bool {
-  scope == "." or path == scope or path.starts_with(scope + "/")
+pure included(file_path: Str, scope: Str) -> Bool {
+  scope == "." or file_path == scope or file_path.starts_with(scope + "/")
 }
 
-proc excluded(patterns: List[Regex], path: Str) -> Bool {
+proc excluded(patterns: List[Regex], file_path: Str) -> Bool {
   var prefix = ""
-  for name in path.split("/") {
+  for name in file_path.split("/") {
     prefix = if prefix == "" { name } else { prefix + "/" + name }
     if ![pattern for pattern in patterns if pattern.matches(prefix)].is_empty() { return true }
   }
@@ -46,7 +46,7 @@ proc glob(pattern: Str) -> Result[Regex, Error] {
   regex.compile(expr + r"\z")
 }
 
-type Document = {name: Str, path: Str, text: Str, clean: Str}
+type Document = {name: Str, file_path: Str, text: Str, clean: Str}
 
 proc documents(root: FsRoot, directory: RelPath, prefix: Str, patterns: List[Regex]) -> Result[List[Document], Error] {
   let listing = root.children(directory)?
@@ -57,8 +57,8 @@ proc documents(root: FsRoot, directory: RelPath, prefix: Str, patterns: List[Reg
   for entry in listing.children {
     let name = entry.name()
     if name == ".git" { continue }
-    let path = entry.display()
-    let relative = path.byte_slice(prefix.byte_len())
+    let file_path = entry.display()
+    let relative = file_path.byte_slice(prefix.byte_len())
     if excluded(patterns, relative) { continue }
     let kind = root.stat(entry, follow_symlinks: false)?.kind
     if kind == "dir" {
@@ -67,7 +67,7 @@ proc documents(root: FsRoot, directory: RelPath, prefix: Str, patterns: List[Reg
       let content = root.read_regular(entry, max_bytes: 2 * 1024 * 1024)?
       let text = content.data.utf8()?
       let name = relative.byte_slice(0, length: relative.byte_len() - 4)
-      view = view + [{name:, path:, text:, clean: rst.scan(text).clean.join("\n")}]
+      view = view + [{name: name, file_path: file_path, text: text, clean: rst.scan(text).clean.join("\n")}]
     }
   }
   Ok(view)
@@ -113,7 +113,7 @@ proc findings(doc: Document, known: Map[Bool], intersphinx: Bool) -> List[links.
       let matches = key.close_matches(choices, limit: 1)
       let qualifier = if intersphinx { "; intersphinx may resolve it" } else { "" }
       let suggestion = if matches.is_empty() { "" } else { f"; did you mean {matches[0]}?" }
-      yield links.Finding(file: doc.path, line:, col:, code: "L007", severity: if intersphinx { "note" } else { "error" },
+      yield links.Finding(file: doc.file_path, line:, col:, code: "L007", severity: if intersphinx { "note" } else { "error" },
                           message: "Sphinx label is not defined" + qualifier + suggestion, target: label)
     }
   }
@@ -139,7 +139,7 @@ export proc check(root: FsRoot, declared: metadata.Metadata, scopes: List[Str]) 
     if [doc for doc in docs if doc.name == project.root_doc].is_empty() { continue }
     let known = labels(project, docs)
     for doc in docs {
-      if [scope for scope in scopes if included(doc.path, scope)].is_empty() { continue }
+      if [scope for scope in scopes if included(doc.file_path, scope)].is_empty() { continue }
       result = result + findings(doc, known, INTERSPHINX in project.extensions)
     }
   }
