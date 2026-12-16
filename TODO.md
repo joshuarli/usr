@@ -118,15 +118,6 @@ Next: 218
 - **Fix with:** none
 - **Effort:** S
 
-### USR-174 · P3 · A transient name-resolution failure fails a tool install
-
-- **Area:** Sync · downloads
-- **Where:** buildlib `xsh/install.xsh` `fetch_release` and tools/sync/sync_fetch.xsh `download` (XSH `net.download`, one attempt)
-- **Problem:** The XSH executor does not retry a lookup or connect failure, so one EAI_AGAIN fails the tool (`buildlib install failed: failed to lookup address information: Try again`); the since-retired Python executor gave the same `urlopen` error in the task detail. In an alpine:edge linux/arm64 container on the busy macOS host's engine (resolver 172.17.0.1), a sampler fetching the same GitHub release URL every few seconds during a qualification run saw, over 84 samples from 18:58 to 19:29 UTC on 2026-12-05, 5 XSH failures, 6 busybox `nslookup` failures and 5 `curl` resolution failures, mostly together in one window; two journey runs lost phases 2 and 7 to such windows. On lisa (real network, 240 attempts across the same five clients) and in a fresh container at 18:44 (560 attempts) nothing failed. The cause is the container's resolver under load, not the sync executor. After the engine's 21:15 UTC restart that day (an offline repair of a data disk with recorded ext4 errors), the same sampler in a fresh linux/arm64 alpine:edge container on the same resolver, running beside a full journey from 21:21 to 21:30 UTC, saw 0 failures in 90 samples for each of `nslookup`, `curl` and XSH, so the disk errors may account for the earlier windows.
-- **Recommendation:** Decide whether sync should ride out short resolver outages. If so, give sync's downloads a small bounded retry for lookup and connect failures only, never after bytes reached a destination and never around a size or digest mismatch; test it with a loopback fixture that fails the first attempt.
-- **Fix with:** none
-- **Effort:** S
-
 ### USR-185 · P3 · Move repeated skill shell procedures into owned XSH commands
 
 - **Area:** Skills · tooling

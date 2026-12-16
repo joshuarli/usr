@@ -1,5 +1,6 @@
 ##! The XSH Node.js, npm, pnpm, agent-browser and dsh installers on disposable homes, replayed against fixtures recorded from Python sync.
 
+use sync_fetch
 use sync_ownership
 use xsh_prepared as xp
 use xsh_tools_kit as kit
@@ -1413,7 +1414,20 @@ proc cases() -> Result[List[Str], Error] {
   found = found.push("XshNodeToolsTests.test_dsh_refusals_match_python")
   found = found.push("XshFetchAuthorizationTests.test_the_token_is_sent_only_where_python_sends_it")
   found = found.push("XshFetchAuthorizationTests.test_the_header_is_present_on_api_github_com_and_absent_elsewhere")
+  found = found.push("XshFetchAuthorizationTests.test_lookup_and_connect_failures_retry_then_fail")
   Ok(found)
+}
+
+proc lookup_and_connect_failures_retry_then_fail(c: xp.Case) -> Result[Unit, Error] {
+  for url in ["http://nonexistent.invalid/", "http://127.0.0.1:9/"] {
+    let started = time.now()
+    match sync_fetch.get(url, 1024) {
+      Ok(_) => xp.fail(f"{url}: unexpected success")?
+      Err(failure) => xp.expect(sync_fetch.retryable(failure), f"{url}: failure is not a lookup or connect failure")?
+    }
+    xp.expect(time.now() - started >= 2000, f"{url}: fetch did not retry a lookup or connect failure")?
+  }
+  Ok()
 }
 
 proc dispatch(c: xp.Case) -> Result[Unit, Error] {
@@ -1442,6 +1456,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "XshNodeToolsTests.test_dsh_refusals_match_python" => dsh_refusals(c)
     "XshFetchAuthorizationTests.test_the_token_is_sent_only_where_python_sends_it" => the_token_is_sent_only_where_python_sends_it(c)
     "XshFetchAuthorizationTests.test_the_header_is_present_on_api_github_com_and_absent_elsewhere" => the_header_is_present_on_api_github_com_and_absent_elsewhere(c)
+    "XshFetchAuthorizationTests.test_lookup_and_connect_failures_retry_then_fail" => lookup_and_connect_failures_retry_then_fail(c)
     else => xp.fail(f"unknown case: {c.name}")
   }
 }

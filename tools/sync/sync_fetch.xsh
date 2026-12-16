@@ -13,6 +13,17 @@ export error FetchError = Status | Offline
 
 const PROBE_BODY_BYTES = 65536
 const HTTPS_REDIRECTS = 3
+const DOWNLOAD_ATTEMPTS = 3
+
+## Whether a fetch failure happened before any response bytes, so trying again cannot repeat a partial transfer: name resolution, a refused connection or a connect timeout.
+export pure retryable(failure: Error) -> Bool {
+  failure is NetError.Dns or failure is NetError.Connect or failure is NetError.ConnectTimeout
+}
+
+proc retry_pause(tries: Int) -> Result[Unit, Error] {
+  if tries == 1 { return time.sleep(1s) }
+  time.sleep(2s)
+}
 
 type Served = {target: Str, entry: Map[Any], status: Int}
 
@@ -101,14 +112,26 @@ proc request(url: Str, max_body_bytes: Int, ranged: Bool, method: Str) -> Result
   var sent = [agent]
   if authorization != "" { sent = sent.push({name: "Authorization", value: authorization}) }
   if ranged { sent = sent.push(range) }
-  let response: NetResponse = net.request({url: url, method: method, max_body_bytes: max_body_bytes, fail_status: true, headers: sent})?
+  var tries = 0
+  var response: NetResponse? = null
+  while response == null {
+    tries += 1
+    match net.request({url: url, method: method, max_body_bytes: max_body_bytes, fail_status: true, headers: sent}) {
+      Ok(found) => { response = found }
+      Err(failure) => {
+        if tries >= DOWNLOAD_ATTEMPTS or !retryable(failure) { return Err(failure) }
+        retry_pause(tries)?
+      }
+    }
+  }
+  let final_response = if let found = response { found } else { return Err(FetchError.Offline("retry produced no response")) }
   var headers: List[Header] = []
   var etag = ""
-  for header in response.headers {
+  for header in final_response.headers {
     headers = headers.push(Header(name: header.name, value: header.value))
     if etag == "" and header.name.lower() == "etag" { etag = header.value.trim() }
   }
-  Ok(Response(status: response.status, body: response.body, url: response.effective_url, etag: etag, headers: headers))
+  Ok(Response(status: final_response.status, body: final_response.body, url: final_response.effective_url, etag: etag, headers: headers))
 }
 
 ## GET a URL, following redirects, and fail on a non-2xx status or a body over the limit.
@@ -151,8 +174,21 @@ export proc download(url: Str, max_body_bytes: Int, dest: Path) -> Result[Unit, 
   return offline_download(url, Path(fixture_map), max_body_bytes, dest, authorization) when fixture_map != ""
   var sent = [{name: "User-Agent", value: "usr-sync"}]
   if authorization != "" { sent = sent.push({name: "Authorization", value: authorization}) }
-  let _ = net.download({url: url, dest: dest, max_body_bytes: max_body_bytes, fail_status: true, headers: sent})?
-  Ok()
+  var tries = 0
+  while true {
+    tries += 1
+    match net.download({url: url, dest: dest, max_body_bytes: max_body_bytes, fail_status: true, headers: sent}) {
+      Ok(_) => return Ok()
+      Err(failure) => {
+        if tries >= DOWNLOAD_ATTEMPTS or !retryable(failure) { return Err(failure) }
+        match dest.remove() {
+          Ok(_) => {}
+          Err(_) => {}
+        }
+        retry_pause(tries)?
+      }
+    }
+  }
 }
 
 proc https_location(from: Str, location: Str) -> Result[Str, Error] {
@@ -173,12 +209,26 @@ export proc download_https(url: Str, max_body_bytes: Int, dest: Path, timeout: D
   var target = url
   var hops = 0
   while true {
-    let response = net.download({url: target, dest: dest, overwrite: true, max_body_bytes: max_body_bytes, fail_status: true,
-                                 redirects: 0, redirect_limit: "return", timeout: timeout, body_idle_timeout: idle,
-                                 headers: [{name: "User-Agent", value: "usr-sync"}]})?
-    return Ok() when response.status < 300 or response.status >= 400
+    var tries = 0
+    var status = -1
+    var locations: List[Str] = []
+    while status < 0 {
+      tries += 1
+      match net.download({url: target, dest: dest, overwrite: true, max_body_bytes: max_body_bytes, fail_status: true,
+                          redirects: 0, redirect_limit: "return", timeout: timeout, body_idle_timeout: idle,
+                          headers: [{name: "User-Agent", value: "usr-sync"}]}) {
+        Ok(found) => {
+          status = found.status
+          locations = [header.value for header in found.headers if header.name.lower() == "location"]
+        }
+        Err(failure) => {
+          if tries >= DOWNLOAD_ATTEMPTS or !retryable(failure) { return Err(failure) }
+          retry_pause(tries)?
+        }
+      }
+    }
+    return Ok() when status < 300 or status >= 400
     return Err(FetchError.Status(f"more than {HTTPS_REDIRECTS} redirects from {url}")) when hops == HTTPS_REDIRECTS
-    let locations = [header.value for header in response.headers if header.name.lower() == "location"]
     return Err(FetchError.Status(f"redirect from {target} names no location")) when locations.len() != 1
     target = https_location(target, locations[0])?
     hops += 1
