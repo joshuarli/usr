@@ -199,6 +199,9 @@ function acpResult(run: CommandRun, job: Job, receipt: unknown): Status {
     case "permission": return stopped("failed", "FX requested interactive permission; the request was denied and the run stopped as blocked")
     case "policy": return stopped("failed", `FX attempted the built-in tool ${String(receipt.policy_violation)}; the run was stopped by the policy detection stop`)
     case "pin_mismatch": return stopped("failed", "FX effective provider/model/effort differed from the admitted pins; stopped before prompting")
+    case "stream_error":
+      if (typeof receipt.stream_error !== "string" || !receipt.stream_error) throw new Error("Invalid FX ACP termination receipt")
+      return stopped("failed", `FX provider stream error: ${receipt.stream_error}`)
     default: return stopped("failed", `${receipt.reason}: FX ACP run ended without completing (stop reason ${String(receipt.stop_reason)})`)
   }
 }

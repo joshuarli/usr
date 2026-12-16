@@ -624,6 +624,7 @@ function handle(m){
     if(mode==='child-hold'&&child)return;
     if(mode==='child-hold'){const gate=setInterval(()=>{if(fs.existsSync(process.env.FIXTURE_GATE)){clearInterval(gate);send({method:'session/update',params:{sessionId:sid,update:{sessionUpdate:'agent_message_chunk',content:{type:'text',text:'PROOF root\\nACCEPTANCE: met'}}}});send({id:m.id,result:{stopReason:'end_turn'}})}},50);return}
     if(mode==='webfetch')return send({method:'session/update',params:{sessionId:sid,update:{sessionUpdate:'tool_call',toolCallId:'w1',name:'web_fetch',status:'pending'}}});
+    if(mode==='stream-conflict')return send({id:m.id,error:{code:-32603,message:'ConflictingIdentity'}});
     if(mode==='permission')return send({id:'perm-1',method:'session/request_permission',params:{sessionId:sid,toolCall:{toolCallId:'t1'},options:[]}});
     if(mode==='steps')return send({id:m.id,result:{stopReason:'max_turn_requests'}})
     send({method:'session/update',params:{sessionId:sid,update:{sessionUpdate:'tool_call',toolCallId:'t0',name:'read_file',status:'pending'}}});
@@ -677,6 +678,19 @@ test("an ACP worker whose effective pins differ from admission stops before prom
   const done = await acpSettled(f.bridge, f.repo.cwd, admitted.session_id)
   assert.equal(done.state, "failed")
   assert.match(String(done.error), /differed from the admitted pins/)
+})
+
+test("an ACP provider stream ConflictingIdentity surfaces as a named failed run", async t => {
+  const f = acpFixture(t, "stream-conflict")
+  const admitted = await f.bridge.start(f.repo.cwd, "fixture", "worker", f.scope, "task")
+  const done = await acpSettled(f.bridge, f.repo.cwd, admitted.session_id)
+  assert.equal(done.state, "failed")
+  assert.match(String(done.error), /FX provider stream error: ConflictingIdentity/)
+  const run = acpRun(f, admitted.session_id)
+  const receipt = JSON.parse(readFileSync(run.output, "utf8"))
+  assert.equal(receipt.reason, "stream_error")
+  assert.equal(receipt.stream_error, "ConflictingIdentity")
+  assert.equal(receipt.termination, "verified")
 })
 
 test("an ACP permission request is denied and surfaces as a blocked failure", async t => {

@@ -26,7 +26,7 @@ const FX_BINARY = join(root, '.work/tmp/fx-spike', FX_TARGET, 'installed-home/.l
 
 const fxPin = (model, effort, provider) => ({ model, effort, provider, runtimeVersion: '0.0.20' })
 
-const PROFILES = {
+export const PROFILES = {
   codex: {
     provider: 'codex',
     connection: null,
@@ -57,7 +57,7 @@ const PROFILES = {
   },
 }
 
-function toolchainPath() {
+export function toolchainPath() {
   const dirs = []
   const rustupCargo = spawnSync('rustup', ['which', 'cargo'], { encoding: 'utf8', timeout: 10000 })
   if (rustupCargo.status === 0 && rustupCargo.stdout.trim()) dirs.push(dirname(rustupCargo.stdout.trim().split('\n')[0]))
@@ -69,7 +69,7 @@ function toolchainPath() {
   return unique.length ? unique.join(':') + ':/usr/bin:/bin' : '/usr/bin:/bin'
 }
 
-function provisionRepo(repo) {
+export function provisionRepo(repo) {
   const git = (...args) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8', timeout: 10000 }).trim()
   mkdirSync(repo, { recursive: true })
   git('init', '-q'); git('config', 'user.name', 'Live Fixture'); git('config', 'user.email', 'live@example.com')
@@ -183,7 +183,7 @@ function testsUntouched(wt) {
   assert.equal(diff.trim(), '', 'acceptance tests must not be edited')
 }
 
-const TASKS = [
+export const TASKS = [
   {
     key: 'scout', tier: 'scout',
     prompt: 'The Python acceptance check fails in this repository. Investigate python/ and report the exact file and line that causes the wrong result, with a one-sentence explanation. Do not modify any files and do not run shell commands.',
@@ -235,7 +235,7 @@ function exportOpenCodeToken() {
   } catch { return null }
 }
 
-function profileAuth(profile, runRoot) {
+export function profileAuth(profile, runRoot) {
   if (profile.auth.kind === 'fx-login') {
     return existsSync(profile.auth.credential) && readFileSync(profile.auth.credential, 'utf8').length > 0
       ? { ready: true } : { ready: false, setup: profile.auth.setup }
@@ -270,7 +270,7 @@ function profileAuth(profile, runRoot) {
   return { ready: true, secretEnvFiles: { [profile.auth.envName]: tokenPath, LIVE_PROVIDER_SESSION: sessionPath }, refresh, secretDir, probe }
 }
 
-function liveBridge(fx, selections) {
+export function liveBridge(fx, selections) {
   const resolvePolicy = tier => {
     if (tier !== 'scout' && tier !== 'worker') throw new Error('live pilot supports only scout and worker')
     const tail = ROOT_PLANS[tier]
@@ -289,7 +289,7 @@ function codexBridge(selections) {
   return makeHybridBridge(optionalPiAdapter(), undefined, resolvePolicy)
 }
 
-async function waitJob(bridge, cwd, id, deadlineMs = 960000) {
+export async function waitJob(bridge, cwd, id, deadlineMs = 960000) {
   const deadline = Date.now() + deadlineMs
   for (;;) {
     const result = await dispatch(bridge, { name: 'status', cwd, session_id: id })
@@ -330,7 +330,7 @@ async function waitTerminal(bridge, cwd, id, timeoutMs) {
   }
 }
 
-async function runBridgeJob(bridge, repo, wtName, task, base) {
+export async function runBridgeJob(bridge, repo, wtName, task, base) {
   const wt = join(repo, '.work', 'wt', wtName)
   execFileSync('git', ['-C', repo, 'worktree', 'add', '-qb', wtName, wt, base], { encoding: 'utf8', timeout: 10000 })
   const scope = { base_revision: base, ...task.scope }
@@ -399,7 +399,7 @@ function nativeSessionIds(fxHome) {
   } catch { return [] }
 }
 
-async function runContinuation(bridge, owner, repo, wt, multi) {
+export async function runContinuation(bridge, owner, repo, wt, multi) {
   const record = { attempted: false, nativeSession: false }
   try {
     const sessionPath = join(repo, '.work', 'worker-bridge', multi.session_id + '.json')
