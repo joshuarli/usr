@@ -17,11 +17,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ...",
    "✗ Skipping zig: invalid identity.json"
   ],
-  "stdout": [
-   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/share/zig": "dir 755",
@@ -47,11 +46,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ...",
    "✗ Skipping zig: invalid identity.json"
   ],
-  "stdout": [
-   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/share/zig": "dir 755",
@@ -77,11 +75,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ...",
    "✗ Skipping zig: invalid identity.json"
   ],
-  "stdout": [
-   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/share/zig": "dir 755",
@@ -107,11 +104,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ...",
    "✗ Skipping zig: invalid identity.json"
   ],
-  "stdout": [
-   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/share/zig": "dir 755",
@@ -137,11 +133,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ...",
    "✗ Skipping zig: invalid identity.json"
   ],
-  "stdout": [
-   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/share/zig": "dir 755",
@@ -167,11 +162,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ...",
    "✗ Skipping zig: invalid identity.json or toolchain"
   ],
-  "stdout": [
-   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/share/zig": "dir 755",
@@ -201,11 +195,11 @@
     "state": "applied"
    }
   ],
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ...",
    "✓ Installed $ROOT/home/.local/bin/zig (release-cccccccccccccccccccccccccccccccccccccccc)"
   ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/bin/zig": "link $ROOT/home/.local/share/zig/current/bin/zig",
@@ -248,11 +242,11 @@
     "state": "applied"
    }
   ],
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ...",
    "✓ Installed $ROOT/home/.local/bin/zig (release-cccccccccccccccccccccccccccccccccccccccc)"
   ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/bin/zig": "link $ROOT/home/.local/share/zig/current/bin/zig",
@@ -291,11 +285,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ...",
    "✗ Skipping zig: invalid identity.json or toolchain"
   ],
-  "stdout": [
-   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/share/zig": "dir 755",
@@ -321,11 +314,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ...",
    "✗ Skipping zig: invalid identity.json"
   ],
-  "stdout": [
-   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/share/zig": "dir 755",
@@ -351,11 +343,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ...",
    "✗ Skipping zig: invalid identity.json"
   ],
-  "stdout": [
-   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/share/zig": "dir 755",
@@ -381,11 +372,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ...",
    "✗ Skipping zig: invalid identity.json"
   ],
-  "stdout": [
-   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/share/zig": "dir 755",
@@ -411,11 +401,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ...",
    "✗ Skipping zig: invalid identity.json or toolchain"
   ],
-  "stdout": [
-   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/share/zig": "dir 755",
@@ -441,11 +430,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ...",
    "✗ Skipping zig: invalid identity.json"
   ],
-  "stdout": [
-   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/share/zig": "dir 755",
@@ -471,11 +459,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ...",
    "✗ Skipping zig: invalid identity.json or toolchain"
   ],
-  "stdout": [
-   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/share/zig": "dir 755",
@@ -501,11 +488,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ...",
    "✗ Skipping zig: invalid identity.json or toolchain"
   ],
-  "stdout": [
-   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/share/zig": "dir 755",
@@ -531,11 +517,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ...",
    "✗ Skipping zig: invalid identity.json"
   ],
-  "stdout": [
-   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/share/zig": "dir 755",
@@ -561,11 +546,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ...",
    "✗ Skipping zig: invalid identity.json or toolchain"
   ],
-  "stdout": [
-   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/share/zig": "dir 755",
@@ -591,11 +575,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ...",
    "✗ Skipping zig: invalid identity.json"
   ],
-  "stdout": [
-   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/share/zig": "dir 755",
@@ -621,11 +604,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ...",
    "✗ Skipping zig: invalid identity.json or toolchain"
   ],
-  "stdout": [
-   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/share/zig": "dir 755",
@@ -651,11 +633,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ...",
    "✗ Skipping zig: invalid identity.json or toolchain"
   ],
-  "stdout": [
-   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/share/zig": "dir 755",
@@ -681,11 +662,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ...",
    "✗ Skipping zig: invalid identity.json"
   ],
-  "stdout": [
-   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/share/zig": "dir 755",
@@ -711,11 +691,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ...",
    "✗ Skipping zig: invalid identity.json or toolchain"
   ],
-  "stdout": [
-   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/share/zig": "dir 755",
@@ -741,11 +720,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ...",
    "✗ Skipping zig: invalid identity.json or toolchain"
   ],
-  "stdout": [
-   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/share/zig": "dir 755",
@@ -771,11 +749,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ...",
    "✗ Skipping zig: invalid identity.json or toolchain"
   ],
-  "stdout": [
-   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/share/zig": "dir 755",
@@ -801,11 +778,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ...",
    "✗ Skipping zig: invalid identity.json"
   ],
-  "stdout": [
-   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/share/zig": "dir 755",
@@ -831,11 +807,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ...",
    "✗ Skipping zig: invalid identity.json or toolchain"
   ],
-  "stdout": [
-   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/share/zig": "dir 755",
@@ -861,11 +836,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ...",
    "✗ Skipping zig: invalid identity.json"
   ],
-  "stdout": [
-   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/share/zig": "dir 755",
@@ -891,11 +865,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ...",
    "✗ Skipping zig: invalid identity.json"
   ],
-  "stdout": [
-   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/share/zig": "dir 755",
@@ -921,11 +894,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ...",
    "✗ Skipping zig: invalid identity.json or toolchain"
   ],
-  "stdout": [
-   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/share/zig": "dir 755",
@@ -951,11 +923,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ...",
    "✗ Skipping zig: invalid identity.json or toolchain"
   ],
-  "stdout": [
-   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/share/zig": "dir 755",
@@ -981,11 +952,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ...",
    "✗ Skipping zig: invalid identity.json or toolchain"
   ],
-  "stdout": [
-   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/share/zig": "dir 755",
@@ -1011,11 +981,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ...",
    "✗ Skipping zig: invalid identity.json or toolchain"
   ],
-  "stdout": [
-   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/share/zig": "dir 755",
@@ -1041,11 +1010,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ...",
    "✗ Skipping zig: staged version or help smoke failed"
   ],
-  "stdout": [
-   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/share/zig": "dir 755",
@@ -1071,11 +1039,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ...",
    "✗ Skipping zig: staged version or help smoke failed"
   ],
-  "stdout": [
-   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/share/zig": "dir 755",
@@ -1101,11 +1068,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ...",
    "✗ Skipping zig: staged version or help smoke failed"
   ],
-  "stdout": [
-   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/share/zig": "dir 755",
@@ -1131,11 +1097,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ...",
    "✗ Skipping zig: staged version or help smoke failed"
   ],
-  "stdout": [
-   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/share/zig": "dir 755",
@@ -1161,11 +1126,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ...",
    "✗ Skipping zig: staged compile/run smoke failed"
   ],
-  "stdout": [
-   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/share/zig": "dir 755",
@@ -1191,11 +1155,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ...",
    "✗ Skipping zig: staged compile/run smoke failed"
   ],
-  "stdout": [
-   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/share/zig": "dir 755",
@@ -1221,11 +1184,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ...",
    "✗ Skipping zig: staged smoke failed: [Errno 8] Exec format error: '$ROOT/home/.local/share/zig/releases/<stage>/bin/zig'"
   ],
-  "stdout": [
-   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/share/zig": "dir 755",
@@ -1251,11 +1213,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ...",
    "✗ Skipping zig: staged smoke failed: [Errno 2] No such file or directory: '$ROOT/home/.local/share/zig/releases/<stage>/bin/zig'"
   ],
-  "stdout": [
-   "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/share/zig": "dir 755",
@@ -1285,11 +1246,11 @@
     "state": "applied"
    }
   ],
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading zig release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ...",
    "✓ Installed $ROOT/home/.local/bin/zig (release-cccccccccccccccccccccccccccccccccccccccc)"
   ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/bin/zig": "link $ROOT/home/.local/share/zig/current/bin/zig",

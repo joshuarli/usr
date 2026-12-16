@@ -24,12 +24,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading ctrs-aarch64-apple-darwin.zip ...",
    "↓ Downloading ctrs-guest.tar.gz ...",
    "✓ Installed $ROOT/home/.local/bin/ctrs (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -74,10 +74,10 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· ctrs is current (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -125,12 +125,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading ctrs-aarch64-apple-darwin.zip ...",
    "↓ Downloading ctrs-guest.tar.gz ...",
    "✓ Installed $ROOT/home/.local/bin/ctrs (release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -178,12 +178,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading ctrs-aarch64-apple-darwin.zip ...",
    "↓ Downloading ctrs-guest.tar.gz ...",
    "✓ Installed $ROOT/home/.local/bin/ctrs (release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -231,12 +231,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading ctrs-aarch64-apple-darwin.zip ...",
    "↓ Downloading ctrs-guest.tar.gz ...",
    "✓ Installed $ROOT/home/.local/bin/ctrs (release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -281,10 +281,10 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· ctrs is current (release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -329,12 +329,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading ctrs-x86_64-unknown-linux-musl.zip ...",
    "↓ Downloading ctrs-init-x86_64-unknown-linux-musl.zip ...",
    "✓ Installed $ROOT/home/.local/bin/ctrs (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -375,10 +375,10 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· ctrs is current (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -419,12 +419,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading ctrs-x86_64-unknown-linux-musl.zip ...",
    "↓ Downloading ctrs-init-x86_64-unknown-linux-musl.zip ...",
    "✓ Installed $ROOT/home/.local/bin/ctrs (release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -465,12 +465,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading ctrs-x86_64-unknown-linux-musl.zip ...",
    "↓ Downloading ctrs-init-x86_64-unknown-linux-musl.zip ...",
    "✓ Installed $ROOT/home/.local/bin/ctrs (release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -511,12 +511,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading ctrs-x86_64-unknown-linux-musl.zip ...",
    "↓ Downloading ctrs-init-x86_64-unknown-linux-musl.zip ...",
    "✓ Installed $ROOT/home/.local/bin/ctrs (release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -557,10 +557,10 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· ctrs is current (release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",

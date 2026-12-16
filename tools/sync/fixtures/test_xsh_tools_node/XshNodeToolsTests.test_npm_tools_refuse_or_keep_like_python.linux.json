@@ -25,11 +25,10 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "✗ Skipping cf: could not resolve the latest cf version"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)"
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -130,11 +129,10 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "✗ Skipping cf: could not resolve the latest cf version"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)"
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -235,11 +233,10 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "✗ Skipping cf: could not resolve the latest cf version"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)"
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -340,11 +337,10 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "✗ Skipping cf: could not resolve the latest cf version"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)"
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -446,12 +442,11 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Cloudflare cf ...",
    "✗ Skipping cf: npm install failed"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Cloudflare cf ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -553,12 +548,11 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Cloudflare cf ...",
    "✗ Skipping cf: npm did not install <root>/home/.local/share/cf.<stage>/bin/cf"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Cloudflare cf ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -660,12 +654,11 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Cloudflare cf ...",
    "✗ Skipping cf: <root>/home/.local/share/cf appeared during install"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Cloudflare cf ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -770,11 +763,10 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "✗ Skipping cf: <root>/home/.local/bin/cf already exists outside dl management"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)"
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -880,11 +872,10 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "✗ Skipping cf: <root>/home/.local/bin/cf already exists outside dl management"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)"
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -989,11 +980,10 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "✗ Skipping cf: <root>/home/.local/share/cf already exists without dl install records"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)"
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -1096,11 +1086,10 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "✗ Skipping cf: <root>/home/.local/share/cf already exists without dl install records"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)"
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -1208,11 +1197,10 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "✗ Skipping cf: <root>/home/.local/share/cf already exists without dl install records"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)"
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -1321,11 +1309,10 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "✗ Skipping cf: <root>/home/.local/bin/cf already exists outside dl management"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)"
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -1433,11 +1420,10 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "! Warning: keeping installed cf (could not resolve the latest cf version; will retry next run)"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)"
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -1559,12 +1545,11 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Cloudflare cf ...",
    "! Warning: keeping installed cf (npm install failed; will retry next run)"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Cloudflare cf ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",

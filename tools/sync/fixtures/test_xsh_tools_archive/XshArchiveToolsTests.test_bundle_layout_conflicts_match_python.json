@@ -513,11 +513,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ssh-1.2.3-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping ssh: $ROOT/home/.local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl already exists"
   ],
-  "stdout": [
-   "↓ Downloading ssh-1.2.3-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -558,11 +557,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ssh-1.2.3-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping ssh: $ROOT/home/.local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl already exists"
   ],
-  "stdout": [
-   "↓ Downloading ssh-1.2.3-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -602,11 +600,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ssh-1.2.3-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping ssh: $ROOT/home/.local/share/ssh/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl already exists"
   ],
-  "stdout": [
-   "↓ Downloading ssh-1.2.3-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -645,11 +642,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading ssh-1.2.3-x86_64-unknown-linux-musl.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ssh"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -705,11 +702,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading ssh-1.2.3-x86_64-unknown-linux-musl.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ssh"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -763,11 +760,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading ssh-1.2.3-x86_64-unknown-linux-musl.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ssh"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -821,11 +818,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading ssh-1.2.3-x86_64-unknown-linux-musl.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ssh"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -879,11 +876,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading ssh-1.2.3-x86_64-unknown-linux-musl.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ssh"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -937,11 +934,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading ssh-1.2.3-x86_64-unknown-linux-musl.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ssh"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",

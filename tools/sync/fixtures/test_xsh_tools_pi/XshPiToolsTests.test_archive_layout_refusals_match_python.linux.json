@@ -26,12 +26,11 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ...",
    "✗ Skipping pi: unsafe Pi release archive member: other/file"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
-  ],
+  "stdout": [],
   "tree": {
    ".cache": [
     "dir",
@@ -168,12 +167,11 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ...",
    "✗ Skipping pi: unsafe Pi release archive member: stray"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
-  ],
+  "stdout": [],
   "tree": {
    ".cache": [
     "dir",
@@ -310,12 +308,11 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ...",
    "✗ Skipping pi: unsafe Pi release archive member: node_modules/dup"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
-  ],
+  "stdout": [],
   "tree": {
    ".cache": [
     "dir",
@@ -452,12 +449,11 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ...",
    "✗ Skipping pi: unsafe Pi release archive member: node_modules/h"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
-  ],
+  "stdout": [],
   "tree": {
    ".cache": [
     "dir",
@@ -594,12 +590,11 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ...",
    "✗ Skipping pi: unsafe Pi release archive: unsafe archive member path: '../x'"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
-  ],
+  "stdout": [],
   "tree": {
    ".cache": [
     "dir",
@@ -736,12 +731,11 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ...",
    "✗ Skipping pi: unsafe Pi release archive: unsafe archive member path: '/etc/x'"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
-  ],
+  "stdout": [],
   "tree": {
    ".cache": [
     "dir",
@@ -878,12 +872,11 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ...",
    "✗ Skipping pi: unsafe Pi release archive: unsafe archive member path: 'node_modules/../x'"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
-  ],
+  "stdout": [],
   "tree": {
    ".cache": [
     "dir",
@@ -1020,12 +1013,11 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ...",
    "✗ Skipping pi: unsafe Pi release archive: unsafe archive link target: '/etc/passwd'"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
-  ],
+  "stdout": [],
   "tree": {
    ".cache": [
     "dir",
@@ -1162,12 +1154,11 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ...",
    "✗ Skipping pi: unsafe Pi release archive: archive link escapes the root: '../../x'"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
-  ],
+  "stdout": [],
   "tree": {
    ".cache": [
     "dir",
@@ -1304,12 +1295,11 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ...",
    "✗ Skipping pi: unsafe Pi release archive: unsafe archive link target: ''"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
-  ],
+  "stdout": [],
   "tree": {
    ".cache": [
     "dir",
@@ -1446,12 +1436,11 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ...",
    "✗ Skipping pi: unsafe or chained Pi archive link: node_modules/l"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
-  ],
+  "stdout": [],
   "tree": {
    ".cache": [
     "dir",
@@ -1588,12 +1577,11 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ...",
    "✗ Skipping pi: unsafe or chained Pi archive link: node_modules/l"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
-  ],
+  "stdout": [],
   "tree": {
    ".cache": [
     "dir",
@@ -1730,12 +1718,11 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ...",
    "✗ Skipping pi: unsafe or chained Pi archive link: node_modules/a"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
-  ],
+  "stdout": [],
   "tree": {
    ".cache": [
     "dir",
@@ -1872,12 +1859,11 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ...",
    "✗ Skipping pi: Pi archive traverses a link: node_modules/l/x"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
-  ],
+  "stdout": [],
   "tree": {
    ".cache": [
     "dir",
@@ -2014,12 +2000,11 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ...",
    "✗ Skipping pi: Pi archive traverses a link: node_modules/f/g"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
-  ],
+  "stdout": [],
   "tree": {
    ".cache": [
     "dir",
@@ -2156,12 +2141,11 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ...",
    "✗ Skipping pi: unsafe Pi release archive: 2336bd6d461fc537b6459586a62450a4f7c9deb8bed4ec7fb14a1b2f65b67043.tar.xz: unsupported member type b'6' in 'node_modules/q'"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
-  ],
+  "stdout": [],
   "tree": {
    ".cache": [
     "dir",
@@ -2298,12 +2282,11 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ...",
    "✗ Skipping pi: Pi release missing required runtime packages"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
-  ],
+  "stdout": [],
   "tree": {
    ".cache": [
     "dir",
@@ -2440,12 +2423,11 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ...",
    "✗ Skipping pi: Pi release missing required runtime packages"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
-  ],
+  "stdout": [],
   "tree": {
    ".cache": [
     "dir",
@@ -2582,12 +2564,11 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ...",
    "✗ Skipping pi: Pi release missing required runtime packages"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
-  ],
+  "stdout": [],
   "tree": {
    ".cache": [
     "dir",
@@ -2724,12 +2705,11 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ...",
    "✗ Skipping pi: Pi release missing required runtime packages"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
-  ],
+  "stdout": [],
   "tree": {
    ".cache": [
     "dir",
@@ -2866,12 +2846,11 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ...",
    "✗ Skipping pi: Pi release missing required runtime packages"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
-  ],
+  "stdout": [],
   "tree": {
    ".cache": [
     "dir",
@@ -3008,12 +2987,11 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ...",
    "✗ Skipping pi: Pi release missing required runtime packages"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
-  ],
+  "stdout": [],
   "tree": {
    ".cache": [
     "dir",
@@ -3150,12 +3128,11 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ...",
    "✗ Skipping pi: Pi release missing required runtime packages"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
-  ],
+  "stdout": [],
   "tree": {
    ".cache": [
     "dir",
@@ -3292,12 +3269,11 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ...",
    "✗ Skipping pi: Pi release missing required runtime packages"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
-  ],
+  "stdout": [],
   "tree": {
    ".cache": [
     "dir",
@@ -3434,12 +3410,11 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ...",
    "✗ Skipping pi: Pi release missing required runtime packages"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
-  ],
+  "stdout": [],
   "tree": {
    ".cache": [
     "dir",

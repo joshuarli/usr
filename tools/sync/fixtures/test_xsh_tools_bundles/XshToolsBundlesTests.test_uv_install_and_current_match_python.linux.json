@@ -19,12 +19,12 @@
      "state": "applied"
     }
    ],
-   "stderr": [],
-   "stdout": [
+   "stderr": [
     "↓ Downloading uv-x86_64-unknown-linux-musl.tar.gz ...",
     "✓ Installed $ROOT/home/.local/bin/uv",
     "✓ Installed $ROOT/home/.local/bin/uvx"
    ],
+   "stdout": [],
    "tree": {
     ".local/bin": "dir 755",
     ".local/bin/uv": "file 711 text:#!/bin/sh\necho uv 0.9.0\n",
@@ -53,10 +53,10 @@
      "state": "current"
     }
    ],
-   "stderr": [],
-   "stdout": [
+   "stderr": [
     "· uv is current (0.9.0)"
    ],
+   "stdout": [],
    "tree": {
     ".local/bin": "dir 755",
     ".local/bin/uv": "file 711 text:#!/bin/sh\necho uv 0.9.0\n",
@@ -85,12 +85,12 @@
      "state": "applied"
     }
    ],
-   "stderr": [],
-   "stdout": [
+   "stderr": [
     "↓ Downloading uv-x86_64-unknown-linux-musl.tar.gz ...",
     "✓ Installed $ROOT/home/.local/bin/uv",
     "✓ Installed $ROOT/home/.local/bin/uvx"
    ],
+   "stdout": [],
    "tree": {
     ".local/bin": "dir 755",
     ".local/bin/uv": "file 711 text:#!/bin/sh\necho uv 0.9.0\n",
@@ -119,12 +119,12 @@
      "state": "applied"
     }
    ],
-   "stderr": [],
-   "stdout": [
+   "stderr": [
     "↓ Downloading uv-x86_64-unknown-linux-musl.tar.gz ...",
     "✓ Installed $ROOT/home/.local/bin/uv",
     "✓ Installed $ROOT/home/.local/bin/uvx"
    ],
+   "stdout": [],
    "tree": {
     ".local/bin": "dir 755",
     ".local/bin/uv": "file 711 text:#!/bin/sh\necho uv 0.9.0\n",
@@ -153,12 +153,12 @@
      "state": "applied"
     }
    ],
-   "stderr": [],
-   "stdout": [
+   "stderr": [
     "↓ Downloading uv-x86_64-unknown-linux-musl.tar.gz ...",
     "✓ Installed $ROOT/home/.local/bin/uv",
     "✓ Installed $ROOT/home/.local/bin/uvx"
    ],
+   "stdout": [],
    "tree": {
     ".local/bin": "dir 755",
     ".local/bin/uv": "file 711 text:#!/bin/sh\necho uv 0.9.0\n",

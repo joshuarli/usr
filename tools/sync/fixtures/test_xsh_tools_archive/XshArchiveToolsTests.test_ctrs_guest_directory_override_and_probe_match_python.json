@@ -24,12 +24,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading ctrs-aarch64-apple-darwin.zip ...",
    "↓ Downloading ctrs-guest.tar.gz ...",
    "✓ Installed $ROOT/home/.local/bin/ctrs (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -69,10 +69,10 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· ctrs is current (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -115,12 +115,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading ctrs-aarch64-apple-darwin.zip ...",
    "↓ Downloading ctrs-guest.tar.gz ...",
    "✓ Installed $ROOT/home/.local/bin/ctrs (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",

@@ -21,11 +21,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading ssh-1.2.3-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ssh"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -118,11 +118,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading ssh-1.2.3-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ssh"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",

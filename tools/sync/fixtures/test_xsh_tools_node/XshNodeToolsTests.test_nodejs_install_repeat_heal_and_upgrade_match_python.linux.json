@@ -49,11 +49,11 @@
     "state": "applied"
    }
   ],
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading Node.js 26.14.0 (linux-x64-musl) ...",
    "✓ Installed <root>/home/.local/bin/node (26.14.0, npm 11.1.0)"
   ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -189,10 +189,10 @@
     "state": "current"
    }
   ],
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)"
   ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -328,10 +328,10 @@
     "state": "applied"
    }
   ],
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)"
   ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -470,11 +470,11 @@
     "state": "applied"
    }
   ],
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading Node.js 26.14.0 (linux-x64-musl) ...",
    "✓ Installed <root>/home/.local/bin/node (26.14.0, npm 11.1.0)"
   ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",

@@ -19,11 +19,11 @@
      "state": "applied"
     }
    ],
-   "stderr": [],
-   "stdout": [
+   "stderr": [
     "↓ Downloading node-build release-cccccccccccccccccccccccccccccccccccccccc (x86_64-unknown-linux-musl) ...",
     "✓ Installed $ROOT/home/.local/bin/node-build"
    ],
+   "stdout": [],
    "tree": {
     ".local/bin": "dir 755",
     ".local/bin/node-build": "link $ROOT/home/.local/share/node-build/release-cccccccccccccccccccccccccccccccccccccccc/node/bin/node",

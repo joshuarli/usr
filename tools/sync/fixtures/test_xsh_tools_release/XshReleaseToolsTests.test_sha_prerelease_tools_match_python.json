@@ -44,13 +44,12 @@
   "stderr": [
    "xattr: No such xattr: com.apple.quarantine",
    "xattr: No such xattr: com.apple.quarantine",
-   "xattr: No such xattr: com.apple.quarantine"
-  ],
-  "stdout": [
+   "xattr: No such xattr: com.apple.quarantine",
    "✓ Installed $ROOT/home/.local/bin/cargo-mutants",
    "✓ Installed $ROOT/home/.local/bin/img",
    "✓ Installed $ROOT/home/.local/bin/less"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -103,12 +102,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· cargo-mutants is current (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)",
    "· img is current (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)",
    "· less is current (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -170,13 +169,12 @@
   },
   "stderr": [
    "xattr: No such xattr: com.apple.quarantine",
-   "xattr: No such xattr: com.apple.quarantine"
-  ],
-  "stdout": [
+   "xattr: No such xattr: com.apple.quarantine",
    "✓ Installed $ROOT/home/.local/bin/cargo-mutants",
    "✓ Installed $ROOT/home/.local/bin/img",
    "· less is current (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -536,11 +534,10 @@
    ]
   },
   "stderr": [
-   "xattr: No such xattr: com.apple.quarantine"
-  ],
-  "stdout": [
+   "xattr: No such xattr: com.apple.quarantine",
    "✓ Installed $ROOT/home/.local/bin/img"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -626,11 +623,10 @@
    ]
   },
   "stderr": [
-   "xattr: No such xattr: com.apple.quarantine"
-  ],
-  "stdout": [
+   "xattr: No such xattr: com.apple.quarantine",
    "✓ Installed $ROOT/home/.local/bin/img"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -716,11 +712,10 @@
    ]
   },
   "stderr": [
-   "xattr: No such xattr: com.apple.quarantine"
-  ],
-  "stdout": [
+   "xattr: No such xattr: com.apple.quarantine",
    "✓ Installed $ROOT/home/.local/bin/img"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -811,12 +806,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "✓ Installed $ROOT/home/.local/bin/cargo-mutants",
    "✓ Installed $ROOT/home/.local/bin/img",
    "✓ Installed $ROOT/home/.local/bin/less"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -869,12 +864,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· cargo-mutants is current (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)",
    "· img is current (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)",
    "· less is current (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -927,12 +922,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "✓ Installed $ROOT/home/.local/bin/cargo-mutants",
    "✓ Installed $ROOT/home/.local/bin/img",
    "· less is current (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1287,10 +1282,10 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "✓ Installed $ROOT/home/.local/bin/img"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1371,10 +1366,10 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "✓ Installed $ROOT/home/.local/bin/img"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1455,10 +1450,10 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "✓ Installed $ROOT/home/.local/bin/img"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",

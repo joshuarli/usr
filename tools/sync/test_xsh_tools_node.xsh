@@ -228,11 +228,11 @@ proc nodejs_install_repeat_heal_and_upgrade(c: xp.Case) -> Result[Unit, Error] {
   let current = steps[1]
   let healed = steps[2]
   xp.same_json("states", kit.states(installed.report)? + kit.states(current.report)? + kit.states(healed.report)?, ["applied", "current", "applied"])?
-  xp.same_json("installed stdout", installed.stdout, [f"↓ Downloading Node.js {version} ({target}) ...", f"✓ Installed <root>/home/.local/bin/node ({version}, npm 11.1.0)"])?
+  xp.same_json("installed stderr", installed.stderr, [f"↓ Downloading Node.js {version} ({target}) ...", f"✓ Installed <root>/home/.local/bin/node ({version}, npm 11.1.0)"])?
   xp.same_json("release mode", kit.entry(installed, new)?, kit.dir_of(0o700))?
   xp.same_json("share mode", kit.entry(installed, f"{new}/share")?, kit.dir_of(0o755))?
   xp.same("staged npm", installed.log[1], "npm --version | <root>/home/.local/share/nodejs/.nodejs.<stage>/bin")?
-  xp.same_json("current stdout", current.stdout, [f"· nodejs is current ({version}, npm 11.1.0 bundled)"])?
+  xp.same_json("current stderr", current.stderr, [f"· nodejs is current ({version}, npm 11.1.0 bundled)"])?
   xp.same("current npm", current.log[0], f"npm --version | {kit.NODE_PATH}")?
   xp.same_json("healed link", kit.entry(healed, ".local/bin/npx")?, kit.link_of("<root>/home/.local/share/nodejs/current/bin/npx"))?
   xp.expect(f"D\t<root>/home/{new}" in kit.owned_lines(installed)?, "the release directory is not claimed")?
@@ -285,11 +285,11 @@ proc nodejs_heals_replaces_and_reuses_managed_layouts(c: xp.Case) -> Result[Unit
   let _ = kit.node_archive(c)?
   let healed = kit.journey(c, doer, [kit.go(NODE)], [kit.act("relative_link")])?[0]
   xp.has("heal warning", healed.stderr.join(separator: "\n"), "! Warning: healing Node.js current link")?
-  xp.has("heal stdout", healed.stdout.join(separator: "\n"), "nodejs is current")?
+  xp.has("heal stderr", healed.stderr.join(separator: "\n"), "nodejs is current")?
   let replaced = kit.journey(c, doer, [kit.go(NODE)], [kit.act("dangling_link")])?[0]
   xp.has("replace warning", replaced.stderr.join(separator: "\n"), "replacing stale Node.js current link")?
   let reused = kit.journey(c, doer, [kit.go(NODE)], [kit.act("reusable_copy")])?[0]
-  xp.lacks("reuse stdout", reused.stdout.join(separator: "\n"), "Downloading")?
+  xp.lacks("reuse stderr", reused.stderr.join(separator: "\n"), "Downloading")?
   let listed = regex.compile(r"^\.local/share/nodejs/[^/]+$")?
   var releases: List[Str] = []
   for name in reused.tree.keys() {
@@ -353,8 +353,8 @@ proc npm_tools_install_repeat_and_upgrade(c: xp.Case) -> Result[Unit, Error] {
     let upgraded = steps[2]
     let label = if tool == "cmd" { "Installing Command Code ..." } else { "Installing Cloudflare cf ..." }
     let ended = if tool == "cf" { " (2.0.0)" } else { "" }
-    xp.same_json(f"{tool} stdout", [line for line in installed.stdout if "nodejs" not in line], [f"↓ {label}", f"✓ Installed <root>/home/.local/bin/{tool}{ended}"])?
-    xp.same(f"{tool} current", current.stdout[current.stdout.len() - 1], f"· {tool} is current (2.0.0)")?
+    xp.same_json(f"{tool} stderr", [line for line in installed.stderr if "nodejs" not in line], [f"↓ {label}", f"✓ Installed <root>/home/.local/bin/{tool}{ended}"])?
+    xp.same(f"{tool} current", current.stderr[current.stderr.len() - 1], f"· {tool} is current (2.0.0)")?
     xp.same_json(f"{tool} data", kit.entry(installed, f".local/share/{root}")?, kit.dir_of(0o700))?
     xp.same_json(f"{tool} launcher", kit.entry(installed, f".local/bin/{tool}")?, kit.link_of(f"<root>/home/.local/share/{root}/bin/{tool}"))?
     xp.expect(f"D\t<root>/home/.local/share/{root}" in kit.owned_lines(installed)?, f"{tool} data is not claimed")?
@@ -1064,9 +1064,9 @@ proc pnpm_install_repeat_upgrade_and_npm_retirement(c: xp.Case) -> Result[Unit, 
   let installed = steps[0]
   let current = steps[1]
   let upgraded = steps[2]
-  xp.same_json("installed stdout", installed.stdout, [f"↓ Downloading pnpm 10.1.0 ({asset}) ...", "✓ Installed pnpm 10.1.0 (v10.1.0)"])?
-  xp.same_json("current stdout", current.stdout, ["· pnpm is current (10.1.0)"])?
-  xp.same("upgraded stdout", upgraded.stdout[upgraded.stdout.len() - 1], "✓ Installed pnpm 10.2.0 (v10.2.0)")?
+  xp.same_json("installed stderr", installed.stderr, [f"↓ Downloading pnpm 10.1.0 ({asset}) ...", "✓ Installed pnpm 10.1.0 (v10.1.0)"])?
+  xp.same_json("current stderr", current.stderr, ["· pnpm is current (10.1.0)"])?
+  xp.same("upgraded stderr", upgraded.stderr[upgraded.stderr.len() - 1], "✓ Installed pnpm 10.2.0 (v10.2.0)")?
   xp.same_json("launcher", kit.entry(installed, ".local/bin/pnpm")?, kit.link_of("<root>/home/.local/share/pnpm-native/bin/pnpm"))?
   xp.same("native link", kit.str_of(kit.entry(installed, ".local/share/pnpm-native/bin/pnpm")?[0])?, "link")?
   let release = browser_release_name(installed, "pnpm-native", "v10\\.1\\.0")?
@@ -1074,7 +1074,7 @@ proc pnpm_install_repeat_upgrade_and_npm_retirement(c: xp.Case) -> Result[Unit, 
   xp.same_int("binary mode", kit.entry(installed, f"{release}/pnpm")?[1].require(Int)?, 0o755)?
   xp.same("state", kit.str_of(kit.entry(installed, ".local/state/dl/pnpm")?[0])?, "file")?
   let retired = kit.journey(c, doer, [kit.go(pnpm)], [kit.act("pnpm_serve", NONE), kit.act("pnpm_legacy", NONE)])?[0]
-  xp.same_json("retired stdout", retired.stdout[retired.stdout.len() - 2..retired.stdout.len()], ["✓ Removed the previous npm install at <root>/home/.local/share/pnpm-npm", "✓ Installed pnpm 10.1.0 (v10.1.0)"])?
+  xp.same_json("retired stderr", retired.stderr[retired.stderr.len() - 2..retired.stderr.len()], ["✓ Removed the previous npm install at <root>/home/.local/share/pnpm-npm", "✓ Installed pnpm 10.1.0 (v10.1.0)"])?
   kit.absent(retired, ".local/share/pnpm-npm")?
   let kept = kit.journey(c, doer, [kit.go(pnpm)], [kit.act("pnpm_serve", NONE), kit.act("pnpm_legacy", opts("extra", "yes"))])?[0]
   xp.has("kept warning", kept.stderr.join(separator: "\n"), "Warning: leaving <root>/home/.local/share/pnpm-npm; it holds files the npm install did not create")?
@@ -1085,7 +1085,7 @@ proc pnpm_install_repeat_upgrade_and_npm_retirement(c: xp.Case) -> Result[Unit, 
 proc legacy_layouts_reached_through_symlinks(c: xp.Case) -> Result[Unit, Error] {
   let linked = opts("linked", "yes")
   let retired = kit.journey(c, doer, [kit.go(["pnpm"])], [kit.act("pnpm_serve", NONE), kit.act("pnpm_legacy", linked)])?[0]
-  xp.has("legacy pnpm", json.encode(retired.stdout)? + json.encode(retired.tree.keys() |> sort() |> collect())?, "pnpm-npm")?
+  xp.has("legacy pnpm", json.encode(retired.stderr)? + json.encode(retired.tree.keys() |> sort() |> collect())?, "pnpm-npm")?
   let _ = kit.journey(c, doer, [kit.go(["agent-browser"])], [kit.act("browser_serve", NONE), kit.act("browser_legacy", linked)])?
   let _ = kit.journey(c, doer, [kit.go(["dsh"], 1)], dsh_installed_steps(NONE) + [kit.act("dsh_legacy", linked)])?
   Ok()
@@ -1120,7 +1120,7 @@ proc pnpm_sends_the_github_token_to_the_metadata_api_only(c: xp.Case) -> Result[
   kit.home_at(c, ".local/bin").mkdir(parents: true)?
   kit.set_env(c, "GITHUB_TOKEN", "tok-a")?
   let installed = kit.sync_with(c, ["tools", "pnpm", "--json"])?
-  xp.has("installed", installed.out, "Installed pnpm 10.1.0")?
+  xp.has("installed", installed.out + installed.err, "Installed pnpm 10.1.0")?
   kit.reset_home(c)?
   kit.home_at(c, ".local/bin").mkdir(parents: true)?
   kit.drop_env(c, "GITHUB_TOKEN")?
@@ -1158,9 +1158,9 @@ proc agent_browser_install_repeat_upgrade_and_npm_retirement(c: xp.Case) -> Resu
   let installed = steps[0]
   let current = steps[1]
   let upgraded = steps[2]
-  xp.same_json("installed stdout", installed.stdout, [f"↓ Downloading agent-browser v0.50.0 ({asset}) ...", "✓ Installed agent-browser v0.50.0 with verified skills"])?
-  xp.same_json("current stdout", current.stdout, ["· agent-browser is current (v0.50.0, with skills)"])?
-  xp.same("upgraded stdout", upgraded.stdout[upgraded.stdout.len() - 1], "✓ Installed agent-browser v0.51.0 with verified skills")?
+  xp.same_json("installed stderr", installed.stderr, [f"↓ Downloading agent-browser v0.50.0 ({asset}) ...", "✓ Installed agent-browser v0.50.0 with verified skills"])?
+  xp.same_json("current stderr", current.stderr, ["· agent-browser is current (v0.50.0, with skills)"])?
+  xp.same("upgraded stderr", upgraded.stderr[upgraded.stderr.len() - 1], "✓ Installed agent-browser v0.51.0 with verified skills")?
   let release = browser_release_name(installed, "agent-browser-native", "v0\\.50\\.0")?
   xp.same_json("release mode", kit.entry(installed, release)?, kit.dir_of(0o700))?
   let reference = kit.entry(installed, f"{release}/skill-data/core/refs/a.md")?
@@ -1173,7 +1173,7 @@ proc agent_browser_install_repeat_upgrade_and_npm_retirement(c: xp.Case) -> Resu
   let prefix = "agent-browser skills get core | <root>/home/.local/share/agent-browser-native/releases/.agent-browser.<stage>/skill-data"
   xp.expect([line for line in installed.log if line.starts_with(prefix)].len() > 0, "no skills get core command was logged")?
   let retired = kit.journey(c, doer, [kit.go(tool)], [kit.act("browser_serve", NONE), kit.act("browser_legacy", NONE)])?[0]
-  xp.expect("✓ Removed the previous npm install at <root>/home/.local/share/agent-browser" in retired.stdout, "the previous npm install was not removed")?
+  xp.expect("✓ Removed the previous npm install at <root>/home/.local/share/agent-browser" in retired.stderr, "the previous npm install was not removed")?
   kit.absent(retired, ".local/share/agent-browser")?
   let kept = kit.journey(c, doer, [kit.go(tool)], [kit.act("browser_serve", NONE), kit.act("browser_legacy", opts("extra", "yes"))])?[0]
   xp.has("kept warning", kept.stderr.join(separator: "\n"), "Warning: leaving <root>/home/.local/share/agent-browser; it holds files the npm install did not create")
@@ -1259,9 +1259,9 @@ proc dsh_install_repeat_and_upgrade(c: xp.Case) -> Result[Unit, Error] {
   let installed = steps[0]
   let current = steps[1]
   let upgraded = steps[2]
-  xp.same_json("installed dsh lines", [line for line in installed.stdout if "dsh" in line], ["↓ Installing dsh (1.0.0) and dsh-tui (2.0.0) ...", "✓ Removed dsh-tui's stale tool-ralph patch row", "✓ Installed dsh and dsh-tui under <root>/home/.local/share/dsh"])?
-  xp.same("current stdout", current.stdout[current.stdout.len() - 1], "· dsh and dsh-tui are current (1.0.0, 2.0.0)")?
-  xp.same("upgraded stdout", [line for line in upgraded.stdout if "dsh" in line][0], "↓ Installing dsh (1.0.0) and dsh-tui (2.1.0) ...")?
+  xp.same_json("installed dsh lines", [line for line in installed.stderr if "dsh" in line], ["↓ Installing dsh (1.0.0) and dsh-tui (2.0.0) ...", "✓ Removed dsh-tui's stale tool-ralph patch row", "✓ Installed dsh and dsh-tui under <root>/home/.local/share/dsh"])?
+  xp.same("current stderr", current.stderr[current.stderr.len() - 1], "· dsh and dsh-tui are current (1.0.0, 2.0.0)")?
+  xp.same("upgraded stderr", [line for line in upgraded.stderr if "dsh" in line][0], "↓ Installing dsh (1.0.0) and dsh-tui (2.1.0) ...")?
   let packages = "@deepseek-ai/dsh@1.0.0 @deepseek-harness-tui/dsh-tui@2.0.0"
   xp.same_json("install log", [line for line in installed.log if line.starts_with("npm install")], [f"npm install --global --prefix <root>/home/.local/share/dsh {packages} | {kit.NODE_PATH}"])?
   xp.same("dsh record", kit.str_of(kit.entry(installed, ".local/state/dl/dsh")?[0])?, "file")?
@@ -1272,7 +1272,7 @@ proc dsh_install_repeat_and_upgrade(c: xp.Case) -> Result[Unit, Error] {
   xp.expect("F\t<root>/home/.local/state/dl/dsh-tui" in kit.owned_lines(installed)?, "the dsh-tui record is not claimed")?
   xp.same_json("current install log", [line for line in current.log if line.starts_with("npm install")], [])?
   let repaired = kit.journey(c, doer, [kit.go(tool)], [kit.act("dsh_ready", opts("patch", "clean"))])?[0]
-  xp.same("clean patch stdout", repaired.stdout[repaired.stdout.len() - 1], "✓ Installed dsh and dsh-tui under <root>/home/.local/share/dsh")
+  xp.same("clean patch stderr", repaired.stderr[repaired.stderr.len() - 1], "✓ Installed dsh and dsh-tui under <root>/home/.local/share/dsh")
 }
 
 proc legacy_steps(o: Map[Str]) -> List[kit.Step] {
@@ -1282,7 +1282,7 @@ proc legacy_steps(o: Map[Str]) -> List[kit.Step] {
 proc dsh_repairs_the_patch_and_retires_the_legacy_package(c: xp.Case) -> Result[Unit, Error] {
   let tool = ["dsh"]
   let repaired = kit.journey(c, doer, [kit.go(tool)], dsh_installed_steps(NONE) + [kit.act("dsh_stale", NONE)])?[0]
-  xp.same_json("repaired stdout", repaired.stdout[repaired.stdout.len() - 2..repaired.stdout.len()], ["✓ Removed dsh-tui's stale tool-ralph patch row", "· dsh and dsh-tui are current (1.0.0, 2.0.0)"])?
+  xp.same_json("repaired stderr", repaired.stderr[repaired.stderr.len() - 2..repaired.stderr.len()], ["✓ Removed dsh-tui's stale tool-ralph patch row", "· dsh and dsh-tui are current (1.0.0, 2.0.0)"])?
   let mended = kit.entry(repaired, ".local/share/dsh/lib/node_modules/@deepseek-harness-tui/dsh-tui/cordis.patch.yml")?
   xp.same("patch kind", kit.str_of(mended[0])?, "file")?
   xp.same_int("patch mode", mended[1].require(Int)?, 0o640)?
@@ -1296,7 +1296,7 @@ proc dsh_repairs_the_patch_and_retires_the_legacy_package(c: xp.Case) -> Result[
     let status = if row[2] == "1" { 1 } else { 0 }
     let kept = kit.journey(c, doer, [kit.go(tool, status)], legacy_steps(opts(row[0], row[1])))?[0]
     let _ = kit.entry(kept, ".local/lib/node_modules/@deepseek-ai/dsh/lib/bin.js")?
-    xp.expect("· Keeping existing dsh launcher at <root>/home/.local/bin/dsh; leaving the previous npm package installed" in kept.stdout, "the launcher was not kept")?
+    xp.expect("· Keeping existing dsh launcher at <root>/home/.local/bin/dsh; leaving the previous npm package installed" in kept.stderr, "the launcher was not kept")?
     xp.same_json("uninstall log", [line for line in kept.log if line.starts_with("npm uninstall")], [])?
   }
   Ok()

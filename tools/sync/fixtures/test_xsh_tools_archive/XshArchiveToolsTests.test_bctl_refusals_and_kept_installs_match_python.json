@@ -27,11 +27,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping bctl: bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz checksum mismatch"
   ],
-  "stdout": [
-   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -75,11 +74,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping bctl: bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz checksum mismatch"
   ],
-  "stdout": [
-   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -206,11 +204,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping bctl: bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz download failed"
   ],
-  "stdout": [
-   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -254,11 +251,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping bctl: bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz contains an invalid path"
   ],
-  "stdout": [
-   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -302,11 +298,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping bctl: bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz could not be extracted"
   ],
-  "stdout": [
-   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -350,11 +345,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping bctl: bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz is missing the bctl bundle"
   ],
-  "stdout": [
-   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -398,11 +392,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping bctl: bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz is missing the bctl bundle"
   ],
-  "stdout": [
-   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -446,11 +439,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping bctl: bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz is missing the bctl bundle"
   ],
-  "stdout": [
-   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -494,11 +486,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping bctl: bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz is missing the bctl bundle"
   ],
-  "stdout": [
-   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -542,11 +533,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping bctl: bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz is missing the bctl bundle"
   ],
-  "stdout": [
-   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -591,13 +581,12 @@
    ]
   },
   "stderr": [
+   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ...",
+   "↓ Downloading base-image-x86_64-unknown-linux-musl.zip ...",
    "! base-image-x86_64-unknown-linux-musl.zip download failed; keeping the installed release",
    "✗ Skipping bctl: bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz is missing the bctl bundle"
   ],
-  "stdout": [
-   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ...",
-   "↓ Downloading base-image-x86_64-unknown-linux-musl.zip ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -644,13 +633,12 @@
    ]
   },
   "stderr": [
+   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ...",
+   "↓ Downloading base-image-x86_64-unknown-linux-musl.zip ...",
    "! bctl image failed for release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; keeping the installed release",
    "✗ Skipping bctl: bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz is missing the bctl bundle"
   ],
-  "stdout": [
-   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ...",
-   "↓ Downloading base-image-x86_64-unknown-linux-musl.zip ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -698,13 +686,12 @@
    ]
   },
   "stderr": [
+   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ...",
+   "↓ Downloading base-image-x86_64-unknown-linux-musl.zip ...",
    "! bctl doctor failed for release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; keeping the installed release",
    "✗ Skipping bctl: bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz is missing the bctl bundle"
   ],
-  "stdout": [
-   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ...",
-   "↓ Downloading base-image-x86_64-unknown-linux-musl.zip ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -833,12 +820,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ...",
    "↓ Downloading base-image-x86_64-unknown-linux-musl.zip ...",
    "✓ Installed $ROOT/home/.local/bin/bctl (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -946,12 +933,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ...",
    "↓ Downloading base-image-x86_64-unknown-linux-musl.zip ...",
    "✓ Installed $ROOT/home/.local/bin/bctl (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1059,12 +1046,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ...",
    "↓ Downloading base-image-x86_64-unknown-linux-musl.zip ...",
    "✓ Installed $ROOT/home/.local/bin/bctl (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1173,12 +1160,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ...",
    "↓ Downloading base-image-x86_64-unknown-linux-musl.zip ...",
    "✓ Installed $ROOT/home/.local/bin/bctl (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1370,13 +1357,12 @@
    ]
   },
   "stderr": [
+   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ...",
+   "↓ Downloading base-image-x86_64-unknown-linux-musl.zip ...",
    "! bctl image failed for release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; keeping the installed release",
    "✗ Skipping bctl: bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz is missing the bctl bundle"
   ],
-  "stdout": [
-   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ...",
-   "↓ Downloading base-image-x86_64-unknown-linux-musl.zip ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",

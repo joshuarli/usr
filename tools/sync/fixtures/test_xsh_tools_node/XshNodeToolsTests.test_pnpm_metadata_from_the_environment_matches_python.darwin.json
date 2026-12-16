@@ -40,11 +40,11 @@
     "state": "applied"
    }
   ],
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading pnpm 10.1.0 (pnpm-darwin-arm64.tar.gz) ...",
    "✓ Installed pnpm 10.1.0 (v10.1.0)"
   ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",

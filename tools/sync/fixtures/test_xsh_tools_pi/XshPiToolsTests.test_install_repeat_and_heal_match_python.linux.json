@@ -49,12 +49,12 @@
     "state": "applied"
    }
   ],
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ...",
    "✓ Installed Pi CLI, SDK and subagents from the pinned release (no npm)"
   ],
+  "stdout": [],
   "tree": {
    ".cache": [
     "dir",
@@ -334,11 +334,11 @@
     "state": "current"
    }
   ],
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "· pi is current (pinned release; no npm)"
   ],
+  "stdout": [],
   "tree": {
    ".cache": [
     "dir",
@@ -618,12 +618,12 @@
     "state": "applied"
    }
   ],
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ...",
    "✓ Installed Pi CLI, SDK and subagents from the pinned release (no npm)"
   ],
+  "stdout": [],
   "tree": {
    ".cache": [
     "dir",

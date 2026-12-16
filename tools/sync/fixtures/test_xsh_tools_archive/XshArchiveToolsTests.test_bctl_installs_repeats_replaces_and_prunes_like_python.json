@@ -30,12 +30,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading bctl-1.0.0-aarch64-apple-darwin.tar.xz ...",
    "↓ Downloading base-image-aarch64-apple-darwin.zip ...",
    "✓ Installed $ROOT/home/.local/bin/bctl (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -86,10 +86,10 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· bctl is current (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -146,12 +146,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading bctl-2.0.0-aarch64-apple-darwin.tar.xz ...",
    "↓ Downloading base-image-aarch64-apple-darwin.zip ...",
    "✓ Installed $ROOT/home/.local/bin/bctl (release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -208,12 +208,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading bctl-2.0.0-aarch64-apple-darwin.tar.xz ...",
    "↓ Downloading base-image-aarch64-apple-darwin.zip ...",
    "✓ Installed $ROOT/home/.local/bin/bctl (release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -270,12 +270,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ...",
    "↓ Downloading base-image-x86_64-unknown-linux-musl.zip ...",
    "✓ Installed $ROOT/home/.local/bin/bctl (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -326,10 +326,10 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· bctl is current (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -386,12 +386,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading bctl-2.0.0-x86_64-unknown-linux-musl.tar.xz ...",
    "↓ Downloading base-image-x86_64-unknown-linux-musl.zip ...",
    "✓ Installed $ROOT/home/.local/bin/bctl (release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -448,12 +448,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading bctl-2.0.0-x86_64-unknown-linux-musl.tar.xz ...",
    "↓ Downloading base-image-x86_64-unknown-linux-musl.zip ...",
    "✓ Installed $ROOT/home/.local/bin/bctl (release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",

@@ -65,12 +65,11 @@
    ]
   },
   "stderr": [
-   "xattr: No such xattr: com.apple.quarantine"
-  ],
-  "stdout": [
+   "xattr: No such xattr: com.apple.quarantine",
    "↓ Downloading fastermod-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/fastermod"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -195,12 +194,11 @@
    ]
   },
   "stderr": [
-   "xattr: No such xattr: com.apple.quarantine"
-  ],
-  "stdout": [
+   "xattr: No such xattr: com.apple.quarantine",
    "↓ Downloading fastermod-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/fastermod"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -282,11 +280,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading fastermod-aarch64-apple-darwin.tar.xz ...",
    "✗ Skipping fastermod: fastermod-aarch64-apple-darwin.tar.xz is not available in v1"
   ],
-  "stdout": [
-   "↓ Downloading fastermod-aarch64-apple-darwin.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -327,12 +324,11 @@
    ]
   },
   "stderr": [
-   "xattr: No such xattr: com.apple.quarantine"
-  ],
-  "stdout": [
+   "xattr: No such xattr: com.apple.quarantine",
    "↓ Downloading fastermod-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/fastermod"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -372,11 +368,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading fastermod-aarch64-apple-darwin.tar.xz ...",
    "✗ Skipping fastermod: fastermod-aarch64-apple-darwin.tar.xz is not available in v1"
   ],
-  "stdout": [
-   "↓ Downloading fastermod-aarch64-apple-darwin.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -416,11 +411,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading fastermod-aarch64-apple-darwin.tar.xz ...",
    "✗ Skipping fastermod: fastermod-aarch64-apple-darwin.tar.xz does not contain fastermod-aarch64-apple-darwin"
   ],
-  "stdout": [
-   "↓ Downloading fastermod-aarch64-apple-darwin.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -461,12 +455,11 @@
    ]
   },
   "stderr": [
-   "xattr: No such xattr: com.apple.quarantine"
-  ],
-  "stdout": [
+   "xattr: No such xattr: com.apple.quarantine",
    "↓ Downloading fastermod-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/fastermod"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -506,11 +499,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading fastermod-aarch64-apple-darwin.tar.xz ...",
    "✗ Skipping fastermod: fastermod-aarch64-apple-darwin.tar.xz does not contain fastermod-aarch64-apple-darwin"
   ],
-  "stdout": [
-   "↓ Downloading fastermod-aarch64-apple-darwin.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -550,11 +542,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading fastermod-aarch64-apple-darwin.tar.xz ...",
    "✗ Skipping fastermod: fastermod-aarch64-apple-darwin.tar.xz does not contain fastermod-aarch64-apple-darwin"
   ],
-  "stdout": [
-   "↓ Downloading fastermod-aarch64-apple-darwin.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -595,12 +586,11 @@
    ]
   },
   "stderr": [
-   "xattr: No such xattr: com.apple.quarantine"
-  ],
-  "stdout": [
+   "xattr: No such xattr: com.apple.quarantine",
    "↓ Downloading fastermod-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/fastermod"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -640,11 +630,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading fastermod-aarch64-apple-darwin.tar.xz ...",
    "✗ Skipping fastermod: fastermod-aarch64-apple-darwin.tar.xz does not contain fastermod-aarch64-apple-darwin"
   ],
-  "stdout": [
-   "↓ Downloading fastermod-aarch64-apple-darwin.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -722,11 +711,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading fastermod-x86_64-unknown-linux-musl.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/fastermod"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -846,11 +835,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading fastermod-x86_64-unknown-linux-musl.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/fastermod"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -932,11 +921,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading fastermod-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping fastermod: fastermod-x86_64-unknown-linux-musl.tar.xz is not available in v1"
   ],
-  "stdout": [
-   "↓ Downloading fastermod-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -972,11 +960,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading fastermod-x86_64-unknown-linux-musl.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/fastermod"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1016,11 +1004,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading fastermod-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping fastermod: fastermod-x86_64-unknown-linux-musl.tar.xz is not available in v1"
   ],
-  "stdout": [
-   "↓ Downloading fastermod-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1060,11 +1047,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading fastermod-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping fastermod: fastermod-x86_64-unknown-linux-musl.tar.xz does not contain fastermod-x86_64-unknown-linux-musl"
   ],
-  "stdout": [
-   "↓ Downloading fastermod-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1100,11 +1086,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading fastermod-x86_64-unknown-linux-musl.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/fastermod"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1144,11 +1130,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading fastermod-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping fastermod: fastermod-x86_64-unknown-linux-musl.tar.xz does not contain fastermod-x86_64-unknown-linux-musl"
   ],
-  "stdout": [
-   "↓ Downloading fastermod-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1188,11 +1173,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading fastermod-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping fastermod: fastermod-x86_64-unknown-linux-musl.tar.xz does not contain fastermod-x86_64-unknown-linux-musl"
   ],
-  "stdout": [
-   "↓ Downloading fastermod-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1228,11 +1212,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading fastermod-x86_64-unknown-linux-musl.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/fastermod"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1272,11 +1256,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading fastermod-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping fastermod: fastermod-x86_64-unknown-linux-musl.tar.xz does not contain fastermod-x86_64-unknown-linux-musl"
   ],
-  "stdout": [
-   "↓ Downloading fastermod-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",

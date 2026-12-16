@@ -42,13 +42,12 @@
   },
   "stderr": [
    "xattr: No such xattr: com.apple.quarantine",
-   "✗ Skipping player: the release does not declare its FFmpeg runtime as <ffmpeg>+release-<commit>"
-  ],
-  "stdout": [
    "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
-   "↓ Downloading Player-aarch64-apple-darwin.zip ..."
+   "↓ Downloading Player-aarch64-apple-darwin.zip ...",
+   "✗ Skipping player: the release does not declare its FFmpeg runtime as <ffmpeg>+release-<commit>"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -142,13 +141,12 @@
   },
   "stderr": [
    "xattr: No such xattr: com.apple.quarantine",
-   "✗ Skipping player: the release does not declare its FFmpeg runtime as <ffmpeg>+release-<commit>"
-  ],
-  "stdout": [
    "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
-   "↓ Downloading Player-aarch64-apple-darwin.zip ..."
+   "↓ Downloading Player-aarch64-apple-darwin.zip ...",
+   "✗ Skipping player: the release does not declare its FFmpeg runtime as <ffmpeg>+release-<commit>"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -242,13 +240,12 @@
   },
   "stderr": [
    "xattr: No such xattr: com.apple.quarantine",
-   "✗ Skipping player: the release does not declare its FFmpeg runtime as <ffmpeg>+release-<commit>"
-  ],
-  "stdout": [
    "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
-   "↓ Downloading Player-aarch64-apple-darwin.zip ..."
+   "↓ Downloading Player-aarch64-apple-darwin.zip ...",
+   "✗ Skipping player: the release does not declare its FFmpeg runtime as <ffmpeg>+release-<commit>"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -342,13 +339,12 @@
   },
   "stderr": [
    "xattr: No such xattr: com.apple.quarantine",
-   "✗ Skipping player: the release does not declare its FFmpeg runtime as <ffmpeg>+release-<commit>"
-  ],
-  "stdout": [
    "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
-   "↓ Downloading Player-aarch64-apple-darwin.zip ..."
+   "↓ Downloading Player-aarch64-apple-darwin.zip ...",
+   "✗ Skipping player: the release does not declare its FFmpeg runtime as <ffmpeg>+release-<commit>"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -442,13 +438,12 @@
   },
   "stderr": [
    "xattr: No such xattr: com.apple.quarantine",
-   "✗ Skipping player: the release does not declare its FFmpeg runtime as <ffmpeg>+release-<commit>"
-  ],
-  "stdout": [
    "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
-   "↓ Downloading Player-aarch64-apple-darwin.zip ..."
+   "↓ Downloading Player-aarch64-apple-darwin.zip ...",
+   "✗ Skipping player: the release does not declare its FFmpeg runtime as <ffmpeg>+release-<commit>"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -542,13 +537,12 @@
   },
   "stderr": [
    "xattr: No such xattr: com.apple.quarantine",
-   "✗ Skipping player: SHA256SUMS is unavailable in 20250101"
-  ],
-  "stdout": [
    "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
-   "↓ Downloading Player-aarch64-apple-darwin.zip ..."
+   "↓ Downloading Player-aarch64-apple-darwin.zip ...",
+   "✗ Skipping player: SHA256SUMS is unavailable in 20250101"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -642,13 +636,12 @@
   },
   "stderr": [
    "xattr: No such xattr: com.apple.quarantine",
-   "✗ Skipping player: the aarch64-apple-darwin runtime archive is not listed in release-9999999999999999999999999999999999999999"
-  ],
-  "stdout": [
    "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
-   "↓ Downloading Player-aarch64-apple-darwin.zip ..."
+   "↓ Downloading Player-aarch64-apple-darwin.zip ...",
+   "✗ Skipping player: the aarch64-apple-darwin runtime archive is not listed in release-9999999999999999999999999999999999999999"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -739,13 +732,12 @@
    ]
   },
   "stderr": [
-   "✗ Skipping player: Player-aarch64-apple-darwin.zip checksum mismatch"
-  ],
-  "stdout": [
    "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
-   "↓ Downloading Player-aarch64-apple-darwin.zip ..."
+   "↓ Downloading Player-aarch64-apple-darwin.zip ...",
+   "✗ Skipping player: Player-aarch64-apple-darwin.zip checksum mismatch"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -835,13 +827,12 @@
    ]
   },
   "stderr": [
-   "✗ Skipping player: SHA256SUMS download failed"
-  ],
-  "stdout": [
    "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
-   "↓ Downloading Player-aarch64-apple-darwin.zip ..."
+   "↓ Downloading Player-aarch64-apple-darwin.zip ...",
+   "✗ Skipping player: SHA256SUMS download failed"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -931,13 +922,12 @@
    ]
   },
   "stderr": [
-   "✗ Skipping player: Player-aarch64-apple-darwin.zip download failed"
-  ],
-  "stdout": [
    "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
-   "↓ Downloading Player-aarch64-apple-darwin.zip ..."
+   "↓ Downloading Player-aarch64-apple-darwin.zip ...",
+   "✗ Skipping player: Player-aarch64-apple-darwin.zip download failed"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1027,12 +1017,11 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
    "✗ Skipping player: '-v1' is not a usable release tag"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
-   "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)"
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1139,13 +1128,12 @@
   },
   "stderr": [
    "xattr: No such xattr: com.apple.quarantine",
-   "✗ Skipping player: the release does not run: no display"
-  ],
-  "stdout": [
    "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
-   "↓ Downloading Player-aarch64-apple-darwin.zip ..."
+   "↓ Downloading Player-aarch64-apple-darwin.zip ...",
+   "✗ Skipping player: the release does not run: no display"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1255,13 +1243,12 @@
   },
   "stderr": [
    "xattr: No such xattr: com.apple.quarantine",
-   "✗ Skipping player: the release does not run: 4"
-  ],
-  "stdout": [
    "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
-   "↓ Downloading Player-aarch64-apple-darwin.zip ..."
+   "↓ Downloading Player-aarch64-apple-darwin.zip ...",
+   "✗ Skipping player: the release does not run: 4"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1342,11 +1329,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz: lib/libswscale.10.1.102.dylib is missing or not a regular file"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1402,13 +1388,12 @@
    ]
   },
   "stderr": [
-   "✗ Skipping player: release archive is invalid"
-  ],
-  "stdout": [
    "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
-   "↓ Downloading Player-aarch64-apple-darwin.zip ..."
+   "↓ Downloading Player-aarch64-apple-darwin.zip ...",
+   "✗ Skipping player: release archive is invalid"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1499,13 +1484,12 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
+   "↓ Downloading Player-aarch64-apple-darwin.zip ...",
    "✗ Skipping player: release archive is invalid"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
-   "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
-   "↓ Downloading Player-aarch64-apple-darwin.zip ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1599,13 +1583,12 @@
   },
   "stderr": [
    "xattr: No such xattr: com.apple.quarantine",
-   "✗ Skipping player: Info.plist is unreadable"
-  ],
-  "stdout": [
    "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
-   "↓ Downloading Player-aarch64-apple-darwin.zip ..."
+   "↓ Downloading Player-aarch64-apple-darwin.zip ...",
+   "✗ Skipping player: Info.plist is unreadable"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1699,13 +1682,12 @@
   },
   "stderr": [
    "xattr: No such xattr: com.apple.quarantine",
+   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
+   "↓ Downloading Player-aarch64-apple-darwin.zip ...",
    "✗ Skipping player: Info.plist is unreadable"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
-   "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
-   "↓ Downloading Player-aarch64-apple-darwin.zip ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1799,13 +1781,12 @@
   },
   "stderr": [
    "xattr: No such xattr: com.apple.quarantine",
-   "✗ Skipping player: the release does not declare its FFmpeg runtime as <ffmpeg>+release-<commit>"
-  ],
-  "stdout": [
    "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
-   "↓ Downloading Player-aarch64-apple-darwin.zip ..."
+   "↓ Downloading Player-aarch64-apple-darwin.zip ...",
+   "✗ Skipping player: the release does not declare its FFmpeg runtime as <ffmpeg>+release-<commit>"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1899,13 +1880,12 @@
   },
   "stderr": [
    "xattr: No such xattr: com.apple.quarantine",
-   "✗ Skipping player: the release does not declare its FFmpeg runtime as <ffmpeg>+release-<commit>"
-  ],
-  "stdout": [
    "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
-   "↓ Downloading Player-aarch64-apple-darwin.zip ..."
+   "↓ Downloading Player-aarch64-apple-darwin.zip ...",
+   "✗ Skipping player: the release does not declare its FFmpeg runtime as <ffmpeg>+release-<commit>"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1997,13 +1977,12 @@
    ]
   },
   "stderr": [
-   "✗ Skipping player: signature verification failed"
-  ],
-  "stdout": [
    "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
-   "↓ Downloading Player-aarch64-apple-darwin.zip ..."
+   "↓ Downloading Player-aarch64-apple-darwin.zip ...",
+   "✗ Skipping player: signature verification failed"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -2110,13 +2089,12 @@
   },
   "stderr": [
    "xattr: No such xattr: com.apple.quarantine",
-   "✗ Skipping player: signing the app with the FFmpeg runtime path failed"
-  ],
-  "stdout": [
    "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
-   "↓ Downloading Player-aarch64-apple-darwin.zip ..."
+   "↓ Downloading Player-aarch64-apple-darwin.zip ...",
+   "✗ Skipping player: signing the app with the FFmpeg runtime path failed"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -2224,13 +2202,12 @@
   },
   "stderr": [
    "xattr: No such xattr: com.apple.quarantine",
-   "✗ Skipping player: could not add the FFmpeg runtime to the app's library path"
-  ],
-  "stdout": [
    "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
-   "↓ Downloading Player-aarch64-apple-darwin.zip ..."
+   "↓ Downloading Player-aarch64-apple-darwin.zip ...",
+   "✗ Skipping player: could not add the FFmpeg runtime to the app's library path"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -2323,12 +2300,11 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
    "✗ Skipping player: existing $ROOT/home/Applications/Player.app is not managed by dl"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
-   "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)"
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -2420,12 +2396,11 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
    "✗ Skipping player: existing $ROOT/home/Applications/Player.app is not managed by dl"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
-   "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)"
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -2517,12 +2492,11 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
    "✗ Skipping player: existing $ROOT/home/.local/bin/player is not managed by dl"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
-   "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)"
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -2604,13 +2578,12 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
+   "↓ Downloading player-x86_64-linux-musl.tar.gz ...",
    "✗ Skipping player: player-x86_64-linux-musl.tar.gz README must declare exactly one FFmpeg runtime"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
-   "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
-   "↓ Downloading player-x86_64-linux-musl.tar.gz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -2691,13 +2664,12 @@
    ]
   },
   "stderr": [
-   "✗ Skipping player: the release does not declare its FFmpeg runtime as <ffmpeg>+release-<commit>"
-  ],
-  "stdout": [
    "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
-   "↓ Downloading player-x86_64-linux-musl.tar.gz ..."
+   "↓ Downloading player-x86_64-linux-musl.tar.gz ...",
+   "✗ Skipping player: the release does not declare its FFmpeg runtime as <ffmpeg>+release-<commit>"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -2778,13 +2750,12 @@
    ]
   },
   "stderr": [
-   "✗ Skipping player: the release does not declare its FFmpeg runtime as <ffmpeg>+release-<commit>"
-  ],
-  "stdout": [
    "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
-   "↓ Downloading player-x86_64-linux-musl.tar.gz ..."
+   "↓ Downloading player-x86_64-linux-musl.tar.gz ...",
+   "✗ Skipping player: the release does not declare its FFmpeg runtime as <ffmpeg>+release-<commit>"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -2865,13 +2836,12 @@
    ]
   },
   "stderr": [
-   "✗ Skipping player: the release does not declare its FFmpeg runtime as <ffmpeg>+release-<commit>"
-  ],
-  "stdout": [
    "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
-   "↓ Downloading player-x86_64-linux-musl.tar.gz ..."
+   "↓ Downloading player-x86_64-linux-musl.tar.gz ...",
+   "✗ Skipping player: the release does not declare its FFmpeg runtime as <ffmpeg>+release-<commit>"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -2952,13 +2922,12 @@
    ]
   },
   "stderr": [
-   "✗ Skipping player: the release does not declare its FFmpeg runtime as <ffmpeg>+release-<commit>"
-  ],
-  "stdout": [
    "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
-   "↓ Downloading player-x86_64-linux-musl.tar.gz ..."
+   "↓ Downloading player-x86_64-linux-musl.tar.gz ...",
+   "✗ Skipping player: the release does not declare its FFmpeg runtime as <ffmpeg>+release-<commit>"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -3039,13 +3008,12 @@
    ]
   },
   "stderr": [
-   "✗ Skipping player: SHA256SUMS is unavailable in 20250101"
-  ],
-  "stdout": [
    "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
-   "↓ Downloading player-x86_64-linux-musl.tar.gz ..."
+   "↓ Downloading player-x86_64-linux-musl.tar.gz ...",
+   "✗ Skipping player: SHA256SUMS is unavailable in 20250101"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -3126,13 +3094,12 @@
    ]
   },
   "stderr": [
-   "✗ Skipping player: the x86_64-unknown-linux-musl runtime archive is not listed in release-9999999999999999999999999999999999999999"
-  ],
-  "stdout": [
    "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
-   "↓ Downloading player-x86_64-linux-musl.tar.gz ..."
+   "↓ Downloading player-x86_64-linux-musl.tar.gz ...",
+   "✗ Skipping player: the x86_64-unknown-linux-musl runtime archive is not listed in release-9999999999999999999999999999999999999999"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -3213,13 +3180,12 @@
    ]
   },
   "stderr": [
-   "✗ Skipping player: player-x86_64-linux-musl.tar.gz checksum mismatch"
-  ],
-  "stdout": [
    "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
-   "↓ Downloading player-x86_64-linux-musl.tar.gz ..."
+   "↓ Downloading player-x86_64-linux-musl.tar.gz ...",
+   "✗ Skipping player: player-x86_64-linux-musl.tar.gz checksum mismatch"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -3300,13 +3266,12 @@
    ]
   },
   "stderr": [
-   "✗ Skipping player: SHA256SUMS download failed"
-  ],
-  "stdout": [
    "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
-   "↓ Downloading player-x86_64-linux-musl.tar.gz ..."
+   "↓ Downloading player-x86_64-linux-musl.tar.gz ...",
+   "✗ Skipping player: SHA256SUMS download failed"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -3387,13 +3352,12 @@
    ]
   },
   "stderr": [
-   "✗ Skipping player: player-x86_64-linux-musl.tar.gz download failed"
-  ],
-  "stdout": [
    "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
-   "↓ Downloading player-x86_64-linux-musl.tar.gz ..."
+   "↓ Downloading player-x86_64-linux-musl.tar.gz ...",
+   "✗ Skipping player: player-x86_64-linux-musl.tar.gz download failed"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -3474,12 +3438,11 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
    "✗ Skipping player: '-v1' is not a usable release tag"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
-   "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)"
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -3562,13 +3525,12 @@
    ]
   },
   "stderr": [
-   "✗ Skipping player: the release does not run: no display"
-  ],
-  "stdout": [
    "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
-   "↓ Downloading player-x86_64-linux-musl.tar.gz ..."
+   "↓ Downloading player-x86_64-linux-musl.tar.gz ...",
+   "✗ Skipping player: the release does not run: no display"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -3655,13 +3617,12 @@
    ]
   },
   "stderr": [
-   "✗ Skipping player: the release does not run: 4"
-  ],
-  "stdout": [
    "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
-   "↓ Downloading player-x86_64-linux-musl.tar.gz ..."
+   "↓ Downloading player-x86_64-linux-musl.tar.gz ...",
+   "✗ Skipping player: the release does not run: 4"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -3743,11 +3704,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz: lib/libswscale.so.10.1.102 is missing or not a regular file"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -3794,13 +3754,12 @@
    ]
   },
   "stderr": [
-   "✗ Skipping player: player-x86_64-linux-musl.tar.gz must contain exactly one player binary and one README"
-  ],
-  "stdout": [
    "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
-   "↓ Downloading player-x86_64-linux-musl.tar.gz ..."
+   "↓ Downloading player-x86_64-linux-musl.tar.gz ...",
+   "✗ Skipping player: player-x86_64-linux-musl.tar.gz must contain exactly one player binary and one README"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -3881,13 +3840,12 @@
    ]
   },
   "stderr": [
-   "✗ Skipping player: player-x86_64-linux-musl.tar.gz must contain exactly one player binary and one README"
-  ],
-  "stdout": [
    "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
-   "↓ Downloading player-x86_64-linux-musl.tar.gz ..."
+   "↓ Downloading player-x86_64-linux-musl.tar.gz ...",
+   "✗ Skipping player: player-x86_64-linux-musl.tar.gz must contain exactly one player binary and one README"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -3968,13 +3926,12 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
+   "↓ Downloading player-x86_64-linux-musl.tar.gz ...",
    "✗ Skipping player: player-x86_64-linux-musl.tar.gz could not extract player"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
-   "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
-   "↓ Downloading player-x86_64-linux-musl.tar.gz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -4055,13 +4012,12 @@
    ]
   },
   "stderr": [
-   "✗ Skipping player: player-x86_64-linux-musl.tar.gz README must declare exactly one FFmpeg runtime"
-  ],
-  "stdout": [
    "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
-   "↓ Downloading player-x86_64-linux-musl.tar.gz ..."
+   "↓ Downloading player-x86_64-linux-musl.tar.gz ...",
+   "✗ Skipping player: player-x86_64-linux-musl.tar.gz README must declare exactly one FFmpeg runtime"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -4142,13 +4098,12 @@
    ]
   },
   "stderr": [
-   "✗ Skipping player: player-x86_64-linux-musl.tar.gz README must declare exactly one FFmpeg runtime"
-  ],
-  "stdout": [
    "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
-   "↓ Downloading player-x86_64-linux-musl.tar.gz ..."
+   "↓ Downloading player-x86_64-linux-musl.tar.gz ...",
+   "✗ Skipping player: player-x86_64-linux-musl.tar.gz README must declare exactly one FFmpeg runtime"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -4229,13 +4184,12 @@
    ]
   },
   "stderr": [
-   "✗ Skipping player: player-x86_64-linux-musl.tar.gz README must declare exactly one FFmpeg runtime"
-  ],
-  "stdout": [
    "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
-   "↓ Downloading player-x86_64-linux-musl.tar.gz ..."
+   "↓ Downloading player-x86_64-linux-musl.tar.gz ...",
+   "✗ Skipping player: player-x86_64-linux-musl.tar.gz README must declare exactly one FFmpeg runtime"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -4316,13 +4270,12 @@
    ]
   },
   "stderr": [
-   "✗ Skipping player: player-x86_64-linux-musl.tar.gz README must declare exactly one FFmpeg runtime"
-  ],
-  "stdout": [
    "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
-   "↓ Downloading player-x86_64-linux-musl.tar.gz ..."
+   "↓ Downloading player-x86_64-linux-musl.tar.gz ...",
+   "✗ Skipping player: player-x86_64-linux-musl.tar.gz README must declare exactly one FFmpeg runtime"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -4403,12 +4356,11 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
    "✗ Skipping player: existing $ROOT/home/.local/bin/player is not managed by dl"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
-   "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)"
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -4490,12 +4442,11 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
    "✗ Skipping player: $ROOT/home/.local/share/player/current is not a dl-managed symlink"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
-   "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)"
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -4580,13 +4531,12 @@
    ]
   },
   "stderr": [
-   "✗ Skipping player: $ROOT/home/.local/share/player/releases is not a directory"
-  ],
-  "stdout": [
    "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
-   "↓ Downloading player-x86_64-linux-musl.tar.gz ..."
+   "↓ Downloading player-x86_64-linux-musl.tar.gz ...",
+   "✗ Skipping player: $ROOT/home/.local/share/player/releases is not a directory"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",

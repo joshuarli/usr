@@ -26,12 +26,11 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ...",
    "✗ Skipping pi: refusing foreign Pi release prefix: <root>/home/.local/share/pi-runtime"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -146,12 +145,11 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ...",
    "✗ Skipping pi: refusing foreign Pi release prefix: <root>/home/.local/share/pi-runtime"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -262,12 +260,11 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ...",
    "✗ Skipping pi: refusing foreign symlink in Pi release prefix"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -382,12 +379,11 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ...",
    "✗ Skipping pi: refusing foreign symlink in Pi release prefix"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -502,12 +498,11 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ...",
    "✗ Skipping pi: refusing foreign Pi selection"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -631,12 +626,11 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ...",
    "✗ Skipping pi: existing Pi release is modified; preserve and inspect before retry"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
-  ],
+  "stdout": [],
   "tree": {
    ".cache": [
     "dir",
@@ -782,12 +776,11 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ...",
    "✗ Skipping pi: existing Pi release is modified; preserve and inspect before retry"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
-  ],
+  "stdout": [],
   "tree": {
    ".cache": [
     "dir",
@@ -933,12 +926,11 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ...",
    "✗ Skipping pi: existing Pi release is modified; preserve and inspect before retry"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
-  ],
+  "stdout": [],
   "tree": {
    ".cache": [
     "dir",
@@ -1080,12 +1072,11 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
+   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ...",
    "✗ Skipping pi: refusing foreign Pi release prefix: <root>/home/.local/share/pi-runtime"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
-   "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",

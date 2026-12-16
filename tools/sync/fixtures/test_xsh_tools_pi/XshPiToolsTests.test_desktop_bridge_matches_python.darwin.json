@@ -85,10 +85,8 @@
    }
   ],
   "stderr": [
-   "sync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)"
-  ],
-  "stdout": [
    "LINK: <root>/home/.pi/agent/settings.json -> ../../../dotfiles/base/.pi/agent/settings.json",
+   "sync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)",
    "sync: registered agent-mail MCP server for Claude Code",
    "sync: registered agent-mail MCP server for Pi",
    "sync: registered pi-subagent-bridge for Claude Code",
@@ -97,6 +95,7 @@
    "↓ Installing Pi runtime pi-headless-usr-1.10.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ...",
    "✓ Installed Pi CLI, SDK and subagents from the pinned release (no npm)"
   ],
+  "stdout": [],
   "tree": {
    ".cache": [
     "dir",
@@ -443,11 +442,11 @@
     "state": "current"
    }
   ],
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "· pi is current (pinned release; no npm)"
   ],
+  "stdout": [],
   "tree": {
    ".cache": [
     "dir",
@@ -753,13 +752,12 @@
    }
   ],
   "stderr": [
-   "sync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)"
-  ],
-  "stdout": [
    "LINK: <root>/home/.pi/agent/settings.json -> ../../../dotfiles/base/.pi/agent/settings.json",
+   "sync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)",
    "sync: registered agent-mail MCP server for Claude Code",
    "sync: registered agent-mail MCP server for Pi"
   ],
+  "stdout": [],
   "tree": {
    ".claude.json": [
     "file",
@@ -1028,13 +1026,12 @@
    }
   ],
   "stderr": [
-   "sync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)"
-  ],
-  "stdout": [
+   "sync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)",
    "sync: registered agent-mail MCP server for Claude Code",
    "sync: registered pi-subagent-bridge for Claude Code",
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)"
   ],
+  "stdout": [],
   "tree": {
    ".claude.json": [
     "file",
@@ -1165,10 +1162,10 @@
     "state": "current"
    }
   ],
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)"
   ],
+  "stdout": [],
   "tree": {
    ".claude.json": [
     "file",

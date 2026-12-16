@@ -135,11 +135,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading uv-x86_64-unknown-linux-musl.tar.gz ...",
    "✗ Skipping uv: checksum download failed"
   ],
-  "stdout": [
-   "↓ Downloading uv-x86_64-unknown-linux-musl.tar.gz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/state/dl": "dir 755"
@@ -161,11 +160,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading uv-x86_64-unknown-linux-musl.tar.gz ...",
    "✗ Skipping uv: checksum mismatch"
   ],
-  "stdout": [
-   "↓ Downloading uv-x86_64-unknown-linux-musl.tar.gz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/state/dl": "dir 755"
@@ -187,11 +185,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading uv-x86_64-unknown-linux-musl.tar.gz ...",
    "✗ Skipping uv: checksum mismatch"
   ],
-  "stdout": [
-   "↓ Downloading uv-x86_64-unknown-linux-musl.tar.gz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/state/dl": "dir 755"
@@ -213,11 +210,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading uv-x86_64-unknown-linux-musl.tar.gz ...",
    "✗ Skipping uv: checksum mismatch"
   ],
-  "stdout": [
-   "↓ Downloading uv-x86_64-unknown-linux-musl.tar.gz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/state/dl": "dir 755"
@@ -239,11 +235,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading uv-x86_64-unknown-linux-musl.tar.gz ...",
    "✗ Skipping uv: checksum mismatch"
   ],
-  "stdout": [
-   "↓ Downloading uv-x86_64-unknown-linux-musl.tar.gz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/state/dl": "dir 755"
@@ -265,11 +260,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading uv-x86_64-unknown-linux-musl.tar.gz ...",
    "✗ Skipping uv: uv-x86_64-unknown-linux-musl.tar.gz does not contain uv"
   ],
-  "stdout": [
-   "↓ Downloading uv-x86_64-unknown-linux-musl.tar.gz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/state/dl": "dir 755"
@@ -291,12 +285,11 @@
    }
   ],
   "stderr": [
+   "↓ Downloading uv-x86_64-unknown-linux-musl.tar.gz ...",
+   "✓ Installed $ROOT/home/.local/bin/uv",
    "✗ Skipping uv: uv-x86_64-unknown-linux-musl.tar.gz does not contain uvx"
   ],
-  "stdout": [
-   "↓ Downloading uv-x86_64-unknown-linux-musl.tar.gz ...",
-   "✓ Installed $ROOT/home/.local/bin/uv"
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/bin/uv": "file 711 text:#!/bin/sh\necho uv 0.9.0\n",
@@ -320,12 +313,11 @@
    }
   ],
   "stderr": [
+   "↓ Downloading uv-x86_64-unknown-linux-musl.tar.gz ...",
+   "✓ Installed $ROOT/home/.local/bin/uv",
    "✗ Skipping uv: uv-x86_64-unknown-linux-musl.tar.gz does not contain uvx"
   ],
-  "stdout": [
-   "↓ Downloading uv-x86_64-unknown-linux-musl.tar.gz ...",
-   "✓ Installed $ROOT/home/.local/bin/uv"
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/bin/uv": "file 711 text:#!/bin/sh\necho uv 0.9.0\n",
@@ -349,11 +341,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading uv-x86_64-unknown-linux-musl.tar.gz ...",
    "✗ Skipping uv: uv-x86_64-unknown-linux-musl.tar.gz does not contain uv"
   ],
-  "stdout": [
-   "↓ Downloading uv-x86_64-unknown-linux-musl.tar.gz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/state/dl": "dir 755"

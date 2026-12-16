@@ -107,9 +107,7 @@
    "xattr: No such xattr: com.apple.quarantine",
    "xattr: No such xattr: com.apple.quarantine",
    "xattr: No such xattr: com.apple.quarantine",
-   "xattr: No such xattr: com.apple.quarantine"
-  ],
-  "stdout": [
+   "xattr: No such xattr: com.apple.quarantine",
    "↓ Downloading bylaws-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/bylaws",
    "↓ Downloading e-aarch64-apple-darwin.tar.xz ...",
@@ -131,6 +129,7 @@
    "↓ Downloading vault-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/vault"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -233,8 +232,7 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· bylaws is current (v1)",
    "· e is current (v1)",
    "· fastermod is current (v1)",
@@ -246,6 +244,7 @@
    "· tm is current (v1)",
    "· vault is current (release-3)"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -361,9 +360,7 @@
   "stderr": [
    "xattr: No such xattr: com.apple.quarantine",
    "xattr: No such xattr: com.apple.quarantine",
-   "xattr: No such xattr: com.apple.quarantine"
-  ],
-  "stdout": [
+   "xattr: No such xattr: com.apple.quarantine",
    "· bylaws is current (v1)",
    "· e is current (v1)",
    "↓ Downloading fastermod-aarch64-apple-darwin.tar.xz ...",
@@ -378,6 +375,7 @@
    "· tm is current (v1)",
    "· vault is current (release-3)"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -485,9 +483,7 @@
    ]
   },
   "stderr": [
-   "xattr: No such xattr: com.apple.quarantine"
-  ],
-  "stdout": [
+   "xattr: No such xattr: com.apple.quarantine",
    "· bylaws is current (v1)",
    "· e is current (v1)",
    "· fastermod is current (v2)",
@@ -500,6 +496,7 @@
    "· tm is current (v1)",
    "· vault is current (release-3)"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -597,8 +594,7 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading e-x86_64-unknown-linux-musl.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/e",
    "↓ Downloading fastermod-x86_64-unknown-linux-musl.tar.xz ...",
@@ -618,6 +614,7 @@
    "↓ Downloading vault-x86_64-unknown-linux-musl.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/vault"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -713,8 +710,7 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· e is current (v1)",
    "· fastermod is current (v1)",
    "· fz is current (v1)",
@@ -725,6 +721,7 @@
    "· tm is current (v1)",
    "· vault is current (release-3)"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -820,8 +817,7 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· e is current (v1)",
    "↓ Downloading fastermod-x86_64-unknown-linux-musl.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/fastermod",
@@ -835,6 +831,7 @@
    "· tm is current (v1)",
    "· vault is current (release-3)"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -930,8 +927,7 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· e is current (v1)",
    "· fastermod is current (v2)",
    "↓ Downloading fz-x86_64-unknown-linux-musl-static.tar.xz ...",
@@ -943,6 +939,7 @@
    "· tm is current (v1)",
    "· vault is current (release-3)"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",

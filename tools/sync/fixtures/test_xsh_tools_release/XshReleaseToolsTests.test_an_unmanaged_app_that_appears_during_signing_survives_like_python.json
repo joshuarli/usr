@@ -31,13 +31,12 @@
   "stderr": [
    "xattr: No such xattr: com.apple.quarantine",
    "xattr: No such xattr: com.apple.quarantine",
-   "✗ Skipping mactop: existing $ROOT/home/Applications/mactop.app is not managed by sync"
-  ],
-  "stdout": [
    "↓ Downloading mactop-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/mactop",
-   "↓ Installing $ROOT/home/Applications/mactop.app ..."
+   "↓ Installing $ROOT/home/Applications/mactop.app ...",
+   "✗ Skipping mactop: existing $ROOT/home/Applications/mactop.app is not managed by sync"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -91,15 +90,14 @@
   },
   "stderr": [
    "xattr: No such xattr: com.apple.quarantine",
-   "xattr: No such xattr: com.apple.quarantine"
-  ],
-  "stdout": [
+   "xattr: No such xattr: com.apple.quarantine",
    "↓ Downloading mactop-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/mactop",
    "↓ Installing $ROOT/home/Applications/mactop.app ...",
    "✓ Installed $ROOT/home/Applications/mactop.app",
    "✓ Loaded $ROOT/home/Library/LaunchAgents/com.mactop.plist"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -157,13 +155,12 @@
   "stderr": [
    "xattr: No such xattr: com.apple.quarantine",
    "xattr: No such xattr: com.apple.quarantine",
-   "✗ Skipping mactop: existing $ROOT/home/Applications/mactop.app is not managed by sync"
-  ],
-  "stdout": [
    "↓ Downloading mactop-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/mactop",
-   "↓ Installing $ROOT/home/Applications/mactop.app ..."
+   "↓ Installing $ROOT/home/Applications/mactop.app ...",
+   "✗ Skipping mactop: existing $ROOT/home/Applications/mactop.app is not managed by sync"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -219,13 +216,12 @@
   "stderr": [
    "xattr: No such xattr: com.apple.quarantine",
    "xattr: No such xattr: com.apple.quarantine",
-   "✗ Skipping mactop: existing $ROOT/home/Library/LaunchAgents/com.mactop.plist is not managed by sync"
-  ],
-  "stdout": [
    "↓ Downloading mactop-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/mactop",
-   "↓ Installing $ROOT/home/Applications/mactop.app ..."
+   "↓ Installing $ROOT/home/Applications/mactop.app ...",
+   "✗ Skipping mactop: existing $ROOT/home/Library/LaunchAgents/com.mactop.plist is not managed by sync"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",

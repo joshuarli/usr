@@ -50,8 +50,7 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
    "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ...",
@@ -62,6 +61,7 @@
    "↓ Downloading ssh-1.2.3-x86_64-unknown-linux-musl.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ssh"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",

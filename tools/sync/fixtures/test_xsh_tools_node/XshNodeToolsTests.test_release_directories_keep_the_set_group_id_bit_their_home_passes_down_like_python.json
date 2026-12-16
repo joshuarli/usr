@@ -75,13 +75,13 @@
     "state": "applied"
    }
   ],
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading Node.js 26.14.0 (linux-x64-musl) ...",
    "✓ Installed <root>/home/.local/bin/node (26.14.0, npm 11.1.0)",
    "↓ Downloading pnpm 10.1.0 (pnpm-linux-x64-musl.tar.gz) ...",
    "✓ Installed pnpm 10.1.0 (v10.1.0)"
   ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",

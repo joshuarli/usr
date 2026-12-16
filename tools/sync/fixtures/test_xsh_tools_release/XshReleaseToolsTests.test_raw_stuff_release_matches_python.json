@@ -26,12 +26,11 @@
    ]
   },
   "stderr": [
-   "xattr: No such xattr: com.apple.quarantine"
-  ],
-  "stdout": [
+   "xattr: No such xattr: com.apple.quarantine",
    "↓ Downloading stuff-aarch64-apple-darwin ...",
    "✓ Installed $ROOT/home/.local/bin/stuff"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -70,10 +69,10 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· stuff is current (v1)"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -117,12 +116,11 @@
    ]
   },
   "stderr": [
-   "xattr: No such xattr: com.apple.quarantine"
-  ],
-  "stdout": [
+   "xattr: No such xattr: com.apple.quarantine",
    "↓ Downloading stuff-aarch64-apple-darwin ...",
    "✓ Installed $ROOT/home/.local/bin/stuff"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -162,11 +160,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading stuff-aarch64-apple-darwin ...",
    "✗ Skipping stuff: SHA256SUMS download failed"
   ],
-  "stdout": [
-   "↓ Downloading stuff-aarch64-apple-darwin ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -203,11 +200,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading stuff-aarch64-apple-darwin ...",
    "✗ Skipping stuff: stuff-aarch64-apple-darwin is not listed in SHA256SUMS"
   ],
-  "stdout": [
-   "↓ Downloading stuff-aarch64-apple-darwin ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -244,11 +240,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading stuff-aarch64-apple-darwin ...",
    "✗ Skipping stuff: stuff-aarch64-apple-darwin checksum mismatch"
   ],
-  "stdout": [
-   "↓ Downloading stuff-aarch64-apple-darwin ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -285,11 +280,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading stuff-aarch64-apple-darwin ...",
    "✗ Skipping stuff: stuff-aarch64-apple-darwin is not available in v1"
   ],
-  "stdout": [
-   "↓ Downloading stuff-aarch64-apple-darwin ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -369,12 +363,11 @@
    ]
   },
   "stderr": [
-   "xattr: No such xattr: com.apple.quarantine"
-  ],
-  "stdout": [
+   "xattr: No such xattr: com.apple.quarantine",
    "↓ Downloading stuff-aarch64-apple-darwin ...",
    "✓ Installed $ROOT/home/.local/bin/stuff"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -499,12 +492,11 @@
    ]
   },
   "stderr": [
-   "xattr: No such xattr: com.apple.quarantine"
-  ],
-  "stdout": [
+   "xattr: No such xattr: com.apple.quarantine",
    "↓ Downloading stuff-aarch64-apple-darwin ...",
    "✓ Installed $ROOT/home/.local/bin/stuff"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -585,11 +577,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading stuff-x86_64-unknown-linux-musl ...",
    "✓ Installed $ROOT/home/.local/bin/stuff"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -628,10 +620,10 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· stuff is current (v1)"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -670,11 +662,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading stuff-x86_64-unknown-linux-musl ...",
    "✓ Installed $ROOT/home/.local/bin/stuff"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -714,11 +706,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading stuff-x86_64-unknown-linux-musl ...",
    "✗ Skipping stuff: SHA256SUMS download failed"
   ],
-  "stdout": [
-   "↓ Downloading stuff-x86_64-unknown-linux-musl ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -755,11 +746,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading stuff-x86_64-unknown-linux-musl ...",
    "✗ Skipping stuff: stuff-x86_64-unknown-linux-musl is not listed in SHA256SUMS"
   ],
-  "stdout": [
-   "↓ Downloading stuff-x86_64-unknown-linux-musl ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -796,11 +786,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading stuff-x86_64-unknown-linux-musl ...",
    "✗ Skipping stuff: stuff-x86_64-unknown-linux-musl checksum mismatch"
   ],
-  "stdout": [
-   "↓ Downloading stuff-x86_64-unknown-linux-musl ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -837,11 +826,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading stuff-x86_64-unknown-linux-musl ...",
    "✗ Skipping stuff: stuff-x86_64-unknown-linux-musl is not available in v1"
   ],
-  "stdout": [
-   "↓ Downloading stuff-x86_64-unknown-linux-musl ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -916,11 +904,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading stuff-x86_64-unknown-linux-musl ...",
    "✓ Installed $ROOT/home/.local/bin/stuff"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1040,11 +1028,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading stuff-x86_64-unknown-linux-musl ...",
    "✓ Installed $ROOT/home/.local/bin/stuff"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",

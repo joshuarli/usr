@@ -26,11 +26,10 @@
    ]
   },
   "stderr": [
-   "xattr: No such xattr: com.apple.quarantine"
-  ],
-  "stdout": [
+   "xattr: No such xattr: com.apple.quarantine",
    "↓ Downloading fastermod-aarch64-apple-darwin.tar.xz ..."
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",

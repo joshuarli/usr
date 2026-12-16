@@ -1192,11 +1192,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ctrs-x86_64-unknown-linux-musl.zip ...",
    "✗ Skipping ctrs: ctrs-x86_64-unknown-linux-musl.zip download failed"
   ],
-  "stdout": [
-   "↓ Downloading ctrs-x86_64-unknown-linux-musl.zip ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1233,11 +1232,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ctrs-x86_64-unknown-linux-musl.zip ...",
    "✗ Skipping ctrs: ctrs-x86_64-unknown-linux-musl.zip download failed"
   ],
-  "stdout": [
-   "↓ Downloading ctrs-x86_64-unknown-linux-musl.zip ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1274,11 +1272,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ctrs-x86_64-unknown-linux-musl.zip ...",
    "✗ Skipping ctrs: ctrs-x86_64-unknown-linux-musl.zip does not match the digest in the ctrs release pin"
   ],
-  "stdout": [
-   "↓ Downloading ctrs-x86_64-unknown-linux-musl.zip ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1315,12 +1312,11 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ctrs-x86_64-unknown-linux-musl.zip ...",
+   "↓ Downloading ctrs-init-x86_64-unknown-linux-musl.zip ...",
    "✗ Skipping ctrs: ctrs-x86_64-unknown-linux-musl.zip does not contain ctrs-x86_64-unknown-linux-musl"
   ],
-  "stdout": [
-   "↓ Downloading ctrs-x86_64-unknown-linux-musl.zip ...",
-   "↓ Downloading ctrs-init-x86_64-unknown-linux-musl.zip ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1357,12 +1353,11 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ctrs-x86_64-unknown-linux-musl.zip ...",
+   "↓ Downloading ctrs-init-x86_64-unknown-linux-musl.zip ...",
    "✗ Skipping ctrs: ctrs-x86_64-unknown-linux-musl.zip does not contain ctrs-x86_64-unknown-linux-musl"
   ],
-  "stdout": [
-   "↓ Downloading ctrs-x86_64-unknown-linux-musl.zip ...",
-   "↓ Downloading ctrs-init-x86_64-unknown-linux-musl.zip ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",

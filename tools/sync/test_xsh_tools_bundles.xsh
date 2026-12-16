@@ -331,11 +331,11 @@ proc zig_install_cached_reuse_and_unverified_refusal(c: xp.Case) -> Result[Unit,
   let refused = run_tool(c, "zig", 1)?
   xp.check(c.fixture, maps([fresh, repeat, reused, refused]))?
   xp.same_json("states", states_of([fresh, repeat, reused, refused])?, ["applied", "current", "applied", "failed"])?
-  xp.same_json("repeat stdout", repeat.stdout, [f"· zig is current ({TAG})"])?
+  xp.same_json("repeat stderr", repeat.stderr, [f"· zig is current ({TAG})"])?
   let installed = f"✓ Installed {zig_launcher(c)} ({TAG})"
-  xp.expect(installed in fresh.stdout, "the fresh run did not report the install")?
-  xp.expect(installed in reused.stdout, "the reuse did not report the install")?
-  xp.same_int("reused downloads", count_downloads(reused.stdout), 0)?
+  xp.expect(installed in fresh.stderr, "the fresh run did not report the install")?
+  xp.expect(installed in reused.stderr, "the reuse did not report the install")?
+  xp.same_int("reused downloads", count_downloads(reused.stderr), 0)?
   xp.has("refusal", detail(refused)?, "is not a verified cached release")?
   xp.same("current absent", xp.kind_at(home(c, ".local/share/zig/current")), "")?
   let receipt = json.read(receipt_slot(c)?)?.require(Map[Any])?
@@ -356,7 +356,7 @@ proc zig_reuse_reselects(c: xp.Case) -> Result[Unit, Error] {
     }
     let outcome = run_tool(c, "zig")?
     xp.check(c.fixture, as_map(outcome))?
-    xp.same_json(f"{which} stdout", outcome.stdout, [f"✓ Installed {zig_launcher(c)} ({TAG})"])?
+    xp.same_json(f"{which} stderr", outcome.stderr, [f"✓ Installed {zig_launcher(c)} ({TAG})"])?
     xp.same(f"{which} current", home(c, ".local/share/zig/current").readlink()?.display(), release_slot(c)?.display())?
   }
   Ok()
@@ -370,7 +370,7 @@ proc zig_reinstall_over_current_links(c: xp.Case) -> Result[Unit, Error] {
   receipt_slot(c)?.unlink()?
   let outcome = run_tool(c, "zig")?
   xp.check(c.fixture, as_map(outcome))?
-  xp.same("last line", outcome.stdout[outcome.stdout.len() - 1], f"✓ Installed {zig_launcher(c)} ({TAG})")?
+  xp.same("last line", outcome.stderr[outcome.stderr.len() - 1], f"✓ Installed {zig_launcher(c)} ({TAG})")?
   xp.expect(xp.has_file(receipt_slot(c)?), "the receipt was not rewritten")
 }
 
@@ -887,9 +887,9 @@ proc node_build_install_and_reuse(c: xp.Case) -> Result[Unit, Error] {
   let reused = run_tool(c, "node-build")?
   xp.check(c.fixture, maps([fresh, repeat, reused]))?
   xp.same_json("states", states_of([fresh, repeat, reused])?, ["applied", "current", "applied"])?
-  xp.expect(f"↓ Downloading node-build {TAG} ({triple()?}) ..." in fresh.stdout, "the fresh run did not announce the download")?
-  xp.same_json("repeat stdout", repeat.stdout, [f"· node-build is current ({TAG})"])?
-  xp.same_int("reused downloads", [each for each in reused.stdout if each.starts_with("↓")].len(), 0)?
+  xp.expect(f"↓ Downloading node-build {TAG} ({triple()?}) ..." in fresh.stderr, "the fresh run did not announce the download")?
+  xp.same_json("repeat stderr", repeat.stderr, [f"· node-build is current ({TAG})"])?
+  xp.same_int("reused downloads", [each for each in reused.stderr if each.starts_with("↓")].len(), 0)?
   xp.same("installed binary", xp.kind_at(fp"{release_dir}/node/bin/node"), "file")?
   xp.same("launcher", home(c, ".local/bin/node-build").readlink()?.display(), f"{release_dir}/node/bin/node")
 }
@@ -1083,17 +1083,17 @@ proc uv_install_and_current(c: xp.Case) -> Result[Unit, Error] {
   let refreshed = run_tool(c, "uv")?
   xp.check(c.fixture, maps([fresh, repeat, reinstalled, restored, refreshed]))?
   xp.same_json("states", states_of([fresh, repeat, reinstalled, restored, refreshed])?, ["applied", "current", "applied", "applied", "applied"])?
-  xp.same_json("installed", [each for each in fresh.stdout if each.starts_with("✓ Installed ")],
+  xp.same_json("installed", [each for each in fresh.stderr if each.starts_with("✓ Installed ")],
                [f"✓ Installed {home(c, ".local/bin/uv")}", f"✓ Installed {home(c, ".local/bin/uvx")}"])?
   xp.same("uv launcher", fresh.tree.get(".local/bin/uv")?, f"file 711 text:{UV}")?
   xp.same("uvx launcher", fresh.tree.get(".local/bin/uvx")?, f"file 711 text:{uvx}")?
   xp.same("uv record", fresh.tree.get(".local/state/dl/uv")?, "file 644 text:\"abc123\"\n")?
   xp.same("uvx record", fresh.tree.get(".local/state/dl/uvx")?, "file 644 text:\"abc123\"\n")?
   let download = f"↓ Downloading uv-{uv_target()?}.tar.gz ..."
-  xp.same("restored", restored.stdout[0], download)?
-  xp.same("refreshed", refreshed.stdout[0], download)?
-  xp.same_json("repeat", repeat.stdout, ["· uv is current (0.9.0)"])?
-  xp.same("reinstalled", reinstalled.stdout[0], download)?
+  xp.same("restored", restored.stderr[0], download)?
+  xp.same("refreshed", refreshed.stderr[0], download)?
+  xp.same_json("repeat", repeat.stderr, ["· uv is current (0.9.0)"])?
+  xp.same("reinstalled", reinstalled.stderr[0], download)?
   xp.same("record", home(c, ".local/state/dl/uv").read_text()?, "\"abc123\"\n")?
   xp.same_int("launcher mode", xp.mode_at(home(c, ".local/bin/uv"))?, 0o711)
 }
@@ -1109,7 +1109,7 @@ proc uv_partial_install_with_unusable_second_member(c: xp.Case) -> Result[Unit, 
     let outcome = run_tool(c, "uv", 1)?
     let label = kit.str_of(row[0])?
     xp.has(label, detail(outcome)?, "does not contain uvx")?
-    xp.same(f"{label} installed", outcome.stdout[outcome.stdout.len() - 1], f"✓ Installed {home(c, ".local/bin/uv")}")?
+    xp.expect(f"✓ Installed {home(c, ".local/bin/uv")}" in outcome.stderr, f"{label}: uv was not installed")?
     xp.same(f"{label} binary", home(c, ".local/bin/uv").read_text()?, UV)?
     xp.same(f"{label} record", home(c, ".local/state/dl/uv").read_text()?, "\"abc123\"\n")?
     xp.expect(".local/bin/uvx" not in outcome.tree, f"{label}: uvx was installed")?
@@ -1308,7 +1308,7 @@ proc uv_identity_ignores_the_body_of_a_server_that_ignores_range(c: xp.Case) -> 
   }
   put(c, url, bundle, {ETag: "\"abc123\""})?
   xp.check(c.fixture, maps(runs))?
-  for repeat in runs[1..] { xp.same_json("repeat", repeat.stdout, ["· uv is current (0.9.0)"])? }
+  for repeat in runs[1..] { xp.same_json("repeat", repeat.stderr, ["· uv is current (0.9.0)"])? }
   Ok()
 }
 

@@ -30,12 +30,11 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-unknown-linux-musl.tar.xz ...",
+   "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
    "✗ Skipping player: no Player release for linux/aarch64"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-unknown-linux-musl.tar.xz ...",
-   "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)"
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",

@@ -31,13 +31,7 @@
    ]
   },
   "stderr": [],
-  "stdout": [
-   "↓ Downloading mactop-aarch64-apple-darwin.tar.xz ...",
-   "✓ Installed $ROOT/home/.local/bin/mactop",
-   "↓ Installing $ROOT/home/Applications/mactop.app ...",
-   "✓ Installed $ROOT/home/Applications/mactop.app",
-   "✓ Loaded $ROOT/home/Library/LaunchAgents/com.mactop.plist"
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -96,12 +90,7 @@
    ]
   },
   "stderr": [],
-  "stdout": [
-   "↓ Downloading mactop-aarch64-apple-darwin.tar.xz ...",
-   "✓ Installed $ROOT/home/.local/bin/mactop",
-   "↓ Installing $ROOT/home/Applications/mactop.app ...",
-   "✓ Installed $ROOT/home/Applications/mactop.app"
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",

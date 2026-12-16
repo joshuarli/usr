@@ -46,9 +46,7 @@
    "xattr: No such xattr: com.apple.quarantine",
    "xattr: No such xattr: com.apple.quarantine",
    "xattr: No such xattr: com.apple.quarantine",
-   "xattr: No such xattr: com.apple.quarantine"
-  ],
-  "stdout": [
+   "xattr: No such xattr: com.apple.quarantine",
    "↓ Downloading mactop-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/mactop",
    "↓ Installing $ROOT/home/Applications/mactop.app ...",
@@ -59,6 +57,7 @@
    "↓ Installing $ROOT/home/Applications/View.app ...",
    "✓ Installed $ROOT/home/Applications/View.app"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -138,9 +137,7 @@
    "xattr: No such xattr: com.apple.quarantine",
    "xattr: No such xattr: com.apple.quarantine",
    "xattr: No such xattr: com.apple.quarantine",
-   "xattr: No such xattr: com.apple.quarantine"
-  ],
-  "stdout": [
+   "xattr: No such xattr: com.apple.quarantine",
    "↓ Downloading mactop-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/mactop",
    "↓ Installing $ROOT/home/Applications/mactop.app ...",
@@ -151,6 +148,7 @@
    "↓ Installing $ROOT/home/Applications/View.app ...",
    "✓ Installed $ROOT/home/Applications/View.app"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -217,15 +215,14 @@
   },
   "stderr": [
    "xattr: No such xattr: com.apple.quarantine",
-   "xattr: No such xattr: com.apple.quarantine"
-  ],
-  "stdout": [
+   "xattr: No such xattr: com.apple.quarantine",
    "↓ Downloading mactop-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/mactop",
    "↓ Installing $ROOT/home/Applications/mactop.app ...",
    "✓ Installed $ROOT/home/Applications/mactop.app",
    "✓ Loaded $ROOT/home/Library/LaunchAgents/com.mactop.plist"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -337,15 +334,14 @@
   },
   "stderr": [
    "xattr: No such xattr: com.apple.quarantine",
-   "xattr: No such xattr: com.apple.quarantine"
-  ],
-  "stdout": [
+   "xattr: No such xattr: com.apple.quarantine",
    "↓ Downloading mactop-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/mactop",
    "↓ Installing $ROOT/home/Applications/mactop.app ...",
    "✓ Installed $ROOT/home/Applications/mactop.app",
    "✓ Loaded $ROOT/home/Library/LaunchAgents/com.mactop.plist"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",

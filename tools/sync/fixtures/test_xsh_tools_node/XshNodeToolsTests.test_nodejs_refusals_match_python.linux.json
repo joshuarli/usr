@@ -16,11 +16,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading Node.js 26.14.0 (linux-x64-musl) ...",
    "✗ Skipping nodejs: node-v26.14.0-linux-x64-musl.tar.xz checksum mismatch"
   ],
-  "stdout": [
-   "↓ Downloading Node.js 26.14.0 (linux-x64-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -73,11 +72,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading Node.js 26.14.0 (linux-x64-musl) ...",
    "✗ Skipping nodejs: node-v26.14.0-linux-x64-musl.tar.xz download failed"
   ],
-  "stdout": [
-   "↓ Downloading Node.js 26.14.0 (linux-x64-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -130,11 +128,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading Node.js 26.14.0 (linux-x64-musl) ...",
    "✗ Skipping nodejs: node-v26.14.0-linux-x64-musl.tar.xz download failed"
   ],
-  "stdout": [
-   "↓ Downloading Node.js 26.14.0 (linux-x64-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -187,11 +184,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading Node.js 26.14.0 (linux-x64-musl) ...",
    "✗ Skipping nodejs: node-v26.14.0-linux-x64-musl.tar.xz could not be extracted"
   ],
-  "stdout": [
-   "↓ Downloading Node.js 26.14.0 (linux-x64-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -244,11 +240,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading Node.js 26.14.0 (linux-x64-musl) ...",
    "✗ Skipping nodejs: Node.js archive is missing node or npm"
   ],
-  "stdout": [
-   "↓ Downloading Node.js 26.14.0 (linux-x64-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -301,11 +296,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading Node.js 26.14.0 (linux-x64-musl) ...",
    "✗ Skipping nodejs: Node.js archive is missing node or npm"
   ],
-  "stdout": [
-   "↓ Downloading Node.js 26.14.0 (linux-x64-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -358,11 +352,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading Node.js 26.14.0 (linux-x64-musl) ...",
    "✗ Skipping nodejs: Node.js does not start: libatomic.so.1 missing; install libatomic1"
   ],
-  "stdout": [
-   "↓ Downloading Node.js 26.14.0 (linux-x64-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -415,11 +408,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading Node.js 26.14.0 (linux-x64-musl) ...",
    "✗ Skipping nodejs: Node.js does not start"
   ],
-  "stdout": [
-   "↓ Downloading Node.js 26.14.0 (linux-x64-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -472,11 +464,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading Node.js 26.14.0 (linux-x64-musl) ...",
    "✗ Skipping nodejs: Node.js does not start: last"
   ],
-  "stdout": [
-   "↓ Downloading Node.js 26.14.0 (linux-x64-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -531,11 +522,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading Node.js 26.14.0 (linux-x64-musl) ...",
    "✗ Skipping nodejs: Node.js archive does not contain a working bundled npm"
   ],
-  "stdout": [
-   "↓ Downloading Node.js 26.14.0 (linux-x64-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -593,11 +583,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading Node.js 26.14.0 (linux-x64-musl) ...",
    "✗ Skipping nodejs: staged Node.js or npm version does not match the requested version"
   ],
-  "stdout": [
-   "↓ Downloading Node.js 26.14.0 (linux-x64-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -825,11 +814,10 @@
   ],
   "stderr": [
    "! Warning: replacing stale Node.js current link <root>/home/.local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl after a managed release validates",
+   "↓ Downloading Node.js 26.14.0 (linux-x64-musl) ...",
    "✗ Skipping nodejs: <root>/home/.local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl already exists without a matching Node.js install"
   ],
-  "stdout": [
-   "↓ Downloading Node.js 26.14.0 (linux-x64-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -1123,11 +1111,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading Node.js 26.14.0 (linux-x64-musl) ...",
    "✗ Skipping nodejs: <root>/home/.local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl already exists without a matching Node.js install"
   ],
-  "stdout": [
-   "↓ Downloading Node.js 26.14.0 (linux-x64-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -1248,11 +1235,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading Node.js 26.14.0 (linux-x64-musl) ...",
    "✗ Skipping nodejs: <root>/home/.local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl already exists without a matching Node.js install"
   ],
-  "stdout": [
-   "↓ Downloading Node.js 26.14.0 (linux-x64-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",

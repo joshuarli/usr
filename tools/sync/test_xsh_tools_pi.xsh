@@ -633,8 +633,8 @@ proc owns(found: kit.Obs, line: Str) -> Result[Unit, Error] {
   xp.expect(line in kit.owned_lines(found)?, f"the ownership record lacks {line}")
 }
 
-proc stdout_has(found: kit.Obs, line: Str) -> Result[Unit, Error] {
-  xp.expect(line in found.stdout, f"stdout lacks {line}")
+proc progress_has(found: kit.Obs, line: Str) -> Result[Unit, Error] {
+  xp.expect(line in found.stderr, f"progress lacks {line}")
 }
 
 proc kind_of(found: kit.Obs, name: Str) -> Result[Str, Error] {
@@ -664,10 +664,10 @@ proc install_repeat_and_heal(c: xp.Case) -> Result[Unit, Error] {
   var states: List[Str] = []
   for found in runs { states = states + state_list(found, "tool:pi")? }
   xp.same_json("pi states", states, ["applied", "current", "applied"])?
-  xp.same_json("installed lines", [line for line in installed.stdout if "Pi" in line],
+  xp.same_json("installed lines", [line for line in installed.stderr if "Pi" in line],
                [f"↓ Installing Pi runtime {asset} from {URL} ...", "✓ Installed Pi CLI, SDK and subagents from the pinned release (no npm)"])?
-  xp.same_json("installed stderr", installed.stderr, [])?
-  stdout_has(current, "· pi is current (pinned release; no npm)")?
+  xp.same_json("installed stdout", installed.stdout, [])?
+  progress_has(current, "· pi is current (pinned release; no npm)")?
   let release = release_dir(sha)
   xp.same_json("launcher link", kit.entry(installed, ".local/bin/pi")?, kit.link_of("<root>/home/.local/share/pi-runtime/current/bin/pi"))?
   xp.same_json("current link", kit.entry(installed, ".local/share/pi-runtime/current")?, kit.link_of(f"releases/{sha}"))?
@@ -1100,7 +1100,7 @@ proc legacy_runtime_is_kept_and_reported(c: xp.Case) -> Result[Unit, Error] {
   owns(outcome, "D\t<root>/home/.local/share/pi")?
   xp.same_json("launcher link", kit.entry(outcome, ".local/bin/pi")?, kit.link_of("<root>/home/.local/share/pi-runtime/current/bin/pi"))?
   let incomplete = journey(c, [kit.go(PI)], [ready(), kit.act("legacy_runtime", opts("stamp", "no"))])?[0]
-  xp.same_json("incomplete stderr", incomplete.stderr, [])?
+  xp.same_json("incomplete warnings", [line for line in incomplete.stderr if line.starts_with("!")], [])?
   xp.expect("D\t<root>/home/.local/share/pi" not in kit.owned_lines(incomplete)?, "the incomplete legacy runtime is owned")
 }
 

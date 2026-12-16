@@ -44,12 +44,12 @@
     "state": "applied"
    }
   ],
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "↓ Installing Cloudflare cf ...",
    "✓ Installed <root>/home/.local/bin/cf (2.0.0)"
   ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -210,11 +210,11 @@
     "state": "current"
    }
   ],
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "· cf is current (2.0.0)"
   ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -376,12 +376,12 @@
     "state": "applied"
    }
   ],
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "↓ Installing Cloudflare cf ...",
    "✓ Installed <root>/home/.local/bin/cf (2.1.0)"
   ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",

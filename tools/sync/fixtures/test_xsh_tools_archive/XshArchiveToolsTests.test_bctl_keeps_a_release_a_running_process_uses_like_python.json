@@ -30,13 +30,13 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ...",
    "↓ Downloading base-image-x86_64-unknown-linux-musl.zip ...",
    "✓ Installed $ROOT/home/.local/bin/bctl (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)",
    "· keeping release-dddddddddddddddddddddddddddddddddddddddd-x86_64-unknown-linux-musl: a running bctl process uses it"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",

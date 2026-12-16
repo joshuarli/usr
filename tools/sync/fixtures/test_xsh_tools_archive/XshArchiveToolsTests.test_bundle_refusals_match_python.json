@@ -412,11 +412,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ssh-1.2.3-aarch64-apple-darwin.tar.xz ...",
    "✗ Skipping ssh: ssh-1.2.3-aarch64-apple-darwin.tar.xz download failed"
   ],
-  "stdout": [
-   "↓ Downloading ssh-1.2.3-aarch64-apple-darwin.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -494,11 +493,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ssh-1.2.3-aarch64-apple-darwin.tar.xz ...",
    "✗ Skipping ssh: ssh-1.2.3-aarch64-apple-darwin.tar.xz checksum mismatch"
   ],
-  "stdout": [
-   "↓ Downloading ssh-1.2.3-aarch64-apple-darwin.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -537,11 +535,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ssh-1.2.3-aarch64-apple-darwin.tar.xz ...",
    "✗ Skipping ssh: ssh-1.2.3-aarch64-apple-darwin.tar.xz contains an invalid path"
   ],
-  "stdout": [
-   "↓ Downloading ssh-1.2.3-aarch64-apple-darwin.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -580,11 +577,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ssh-1.2.3-aarch64-apple-darwin.tar.xz ...",
    "✗ Skipping ssh: ssh-1.2.3-aarch64-apple-darwin.tar.xz contains an invalid path"
   ],
-  "stdout": [
-   "↓ Downloading ssh-1.2.3-aarch64-apple-darwin.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -623,11 +619,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ssh-1.2.3-aarch64-apple-darwin.tar.xz ...",
    "✗ Skipping ssh: ssh-1.2.3-aarch64-apple-darwin.tar.xz contains an invalid path"
   ],
-  "stdout": [
-   "↓ Downloading ssh-1.2.3-aarch64-apple-darwin.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -666,11 +661,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ssh-1.2.3-aarch64-apple-darwin.tar.xz ...",
    "✗ Skipping ssh: ssh-1.2.3-aarch64-apple-darwin.tar.xz could not be extracted"
   ],
-  "stdout": [
-   "↓ Downloading ssh-1.2.3-aarch64-apple-darwin.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -709,11 +703,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ssh-1.2.3-aarch64-apple-darwin.tar.xz ...",
    "✗ Skipping ssh: ssh-1.2.3-aarch64-apple-darwin.tar.xz could not be extracted"
   ],
-  "stdout": [
-   "↓ Downloading ssh-1.2.3-aarch64-apple-darwin.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -752,11 +745,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ssh-1.2.3-aarch64-apple-darwin.tar.xz ...",
    "✗ Skipping ssh: ssh-1.2.3-aarch64-apple-darwin.tar.xz is missing the ssh bundle"
   ],
-  "stdout": [
-   "↓ Downloading ssh-1.2.3-aarch64-apple-darwin.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -795,11 +787,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ssh-1.2.3-aarch64-apple-darwin.tar.xz ...",
    "✗ Skipping ssh: ssh-1.2.3-aarch64-apple-darwin.tar.xz is missing the ssh bundle"
   ],
-  "stdout": [
-   "↓ Downloading ssh-1.2.3-aarch64-apple-darwin.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -837,11 +828,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading ssh-1.2.3-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ssh"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -952,11 +943,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading ssh-1.2.3-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ssh"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1011,11 +1002,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ssh-1.2.3-aarch64-apple-darwin.tar.xz ...",
    "✗ Skipping ssh: ssh-1.2.3-aarch64-apple-darwin.tar.xz download failed"
   ],
-  "stdout": [
-   "↓ Downloading ssh-1.2.3-aarch64-apple-darwin.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1460,11 +1450,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ssh-1.2.3-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping ssh: ssh-1.2.3-x86_64-unknown-linux-musl.tar.xz download failed"
   ],
-  "stdout": [
-   "↓ Downloading ssh-1.2.3-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1542,11 +1531,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ssh-1.2.3-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping ssh: ssh-1.2.3-x86_64-unknown-linux-musl.tar.xz checksum mismatch"
   ],
-  "stdout": [
-   "↓ Downloading ssh-1.2.3-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1585,11 +1573,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ssh-1.2.3-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping ssh: ssh-1.2.3-x86_64-unknown-linux-musl.tar.xz contains an invalid path"
   ],
-  "stdout": [
-   "↓ Downloading ssh-1.2.3-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1628,11 +1615,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ssh-1.2.3-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping ssh: ssh-1.2.3-x86_64-unknown-linux-musl.tar.xz contains an invalid path"
   ],
-  "stdout": [
-   "↓ Downloading ssh-1.2.3-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1671,11 +1657,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ssh-1.2.3-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping ssh: ssh-1.2.3-x86_64-unknown-linux-musl.tar.xz contains an invalid path"
   ],
-  "stdout": [
-   "↓ Downloading ssh-1.2.3-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1714,11 +1699,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ssh-1.2.3-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping ssh: ssh-1.2.3-x86_64-unknown-linux-musl.tar.xz could not be extracted"
   ],
-  "stdout": [
-   "↓ Downloading ssh-1.2.3-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1757,11 +1741,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ssh-1.2.3-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping ssh: ssh-1.2.3-x86_64-unknown-linux-musl.tar.xz could not be extracted"
   ],
-  "stdout": [
-   "↓ Downloading ssh-1.2.3-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1800,11 +1783,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ssh-1.2.3-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping ssh: ssh-1.2.3-x86_64-unknown-linux-musl.tar.xz is missing the ssh bundle"
   ],
-  "stdout": [
-   "↓ Downloading ssh-1.2.3-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1843,11 +1825,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ssh-1.2.3-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping ssh: ssh-1.2.3-x86_64-unknown-linux-musl.tar.xz is missing the ssh bundle"
   ],
-  "stdout": [
-   "↓ Downloading ssh-1.2.3-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1885,11 +1866,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading ssh-1.2.3-x86_64-unknown-linux-musl.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ssh"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -2000,11 +1981,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading ssh-1.2.3-x86_64-unknown-linux-musl.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ssh"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -2059,11 +2040,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ssh-1.2.3-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping ssh: ssh-1.2.3-x86_64-unknown-linux-musl.tar.xz download failed"
   ],
-  "stdout": [
-   "↓ Downloading ssh-1.2.3-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",

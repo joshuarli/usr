@@ -18,11 +18,11 @@
     "state": "applied"
    }
   ],
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading node-build release-1111111111111111111111111111111111111111 (aarch64-apple-darwin) ...",
    "✓ Installed $ROOT/home/.local/bin/node-build"
   ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/bin/node-build": "link $ROOT/home/.local/share/node-build/release-1111111111111111111111111111111111111111/node/bin/node",

@@ -21,10 +21,10 @@
     "state": "failed"
    }
   ],
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading agent-browser v0.50.0 (agent-browser-darwin-arm64) ..."
   ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",

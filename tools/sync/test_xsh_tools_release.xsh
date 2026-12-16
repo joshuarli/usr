@@ -296,7 +296,7 @@ proc entry_of(step: Step, name: Str) -> Result[List[Any], Error] {
 }
 
 proc fresh_lines(step: Step, prefix: Str) -> List[Str] {
-  [each for each in step.stdout if each.starts_with(prefix)]
+  [each for each in step.stderr if each.starts_with(prefix)]
 }
 
 proc same_home(label: Str, got: Step, want: Step) -> Result[Unit, Error] {
@@ -376,8 +376,8 @@ proc generic_release_tools_on(c: xp.Case, platform: Str) -> Result[Unit, Error] 
   xp.same_json(f"{platform} fz", entry_of(steps[3], ".local/bin/fz")?, entry_of(steps[0], ".local/bin/fz")?)?
   xp.same_json(f"{platform} states", states(steps[0])?, [each for each in ["applied" for _ in tools]])?
   xp.same_int(f"{platform} installed", fresh_lines(steps[0], "✓ Installed ").len(), tools.len())?
-  xp.same_int(f"{platform} current", count_of(steps[1].stdout, " is current ("), tools.len())?
-  xp.same_json(f"{platform} repeat", [each for each in steps[1].stdout if each.starts_with("✓") or each.starts_with("↓")], [])?
+  xp.same_int(f"{platform} current", count_of(steps[1].stderr, " is current ("), tools.len())?
+  xp.same_json(f"{platform} repeat", [each for each in steps[1].stderr if each.starts_with("✓") or each.starts_with("↓")], [])?
   let upgraded = [last_word(each) for each in fresh_lines(steps[2], "✓ Installed ")] |> sort() |> collect()
   xp.same_json(f"{platform} upgraded", upgraded, [f"{bin}/fastermod", f"{bin}/ish", f"{bin}/rage"] |> sort() |> collect())?
   let home_map = steps[0].home
@@ -391,7 +391,7 @@ proc generic_release_tools_on(c: xp.Case, platform: Str) -> Result[Unit, Error] 
   xp.same("fastermod v2", steps[2].home.get(".local/bin/fastermod")?[2].require(Str)?, fingerprint("fastermod", "v2"))?
   xp.same_json("fastermod record", steps[2].home.get(".local/state/dl/fastermod")?, file_row(0o644, digest(bytes_of("\"two\"\n"))))?
   xp.same_json(f"{platform} commands", steps[0].commands == [], platform == "linux")?
-  xp.expect(f"↓ Downloading tm-{target(c, "tm")?}.zip ..." in steps[0].stdout, f"{platform}: no tm download")
+  xp.expect(f"↓ Downloading tm-{target(c, "tm")?}.zip ..." in steps[0].stderr, f"{platform}: no tm download")
 }
 
 proc archive_damage(c: xp.Case, name: Str) -> Result[Unit, Error] {
@@ -530,8 +530,8 @@ proc raw_stuff_release_on(c: xp.Case, platform: Str) -> Result[Unit, Error] {
   let asset = f"stuff-{target(c, "stuff")?}"
   let steps = compare(c, doer, ["stuff"], [plan("raw"), plan("raw"), plan("raw", 0, {tag: "v2", etag: "\"two\""})])?
   xp.same_json(platform, states(steps[0])?, ["applied"])?
-  xp.same("download", steps[0].stdout[0], f"↓ Downloading {asset} ...")?
-  xp.has("current", steps[1].stdout.join(separator: "\n"), " is current (v1)")?
+  xp.expect(f"↓ Downloading {asset} ..." in steps[0].stderr, f"{platform}: no download announced")?
+  xp.has("current", steps[1].stderr.join(separator: "\n"), " is current (v1)")?
   xp.same_json("v2", entry_of(steps[2], ".local/bin/stuff")?, file_row(0o711, fingerprint("stuff", "v2")))?
   xp.same("record", entry_of(steps[2], ".local/state/dl/stuff")?[0].require(Str)?, "file")?
   let refusals: List[List[Any]] = [["sums missing", {sums: "none"}, "SHA256SUMS download failed"], ["sums unlisted", {sums: "unlisted"}, f"{asset} is not listed in SHA256SUMS"],
@@ -623,10 +623,10 @@ proc sha_prerelease_tools_on(c: xp.Case, platform: Str) -> Result[Unit, Error] {
   xp.same_json(platform, states(steps[0])?, ["applied", "applied", "applied"])?
   xp.same("less record", entry_of(steps[0], ".local/state/dl/less")?[0].require(Str)?, "file")?
   xp.same_int("less mode", entry_of(steps[0], ".local/bin/less")?[1].require(Int)?, 0o711)?
-  xp.same_int(f"{platform} current", count_of(steps[1].stdout, " is current (release-"), 3)?
+  xp.same_int(f"{platform} current", count_of(steps[1].stderr, " is current (release-"), 3)?
   let bin = f"{c.root}/home/.local/bin"
-  xp.expect(f"✓ Installed {bin}/img" in steps[2].stdout, "img was not upgraded")?
-  xp.expect(f"✓ Installed {bin}/less" not in steps[2].stdout, "less was reinstalled")?
+  xp.expect(f"✓ Installed {bin}/img" in steps[2].stderr, "img was not upgraded")?
+  xp.expect(f"✓ Installed {bin}/less" not in steps[2].stderr, "less was reinstalled")?
   xp.same_json("img record", entry_of(steps[2], ".local/state/dl/img")?, file_row(0o644, digest(bytes_of(f"release-{OTHER_SHA}:\"two\"\n"))))?
   let stem = img_stem(c)?
   let base = f"https://github.com/joshuarli/img/releases/download/release-{SHA}"
@@ -670,7 +670,7 @@ proc zzz(c: xp.Case) -> Result[Unit, Error] {
   let stem = "zzz-linux-musl-static-x86_64"
   let steps = compare(c, doer, ["zzz"], [plan("zzz_served"), plan("zzz_served"), plan("zzz_served", 0, {tag: "release-2", etag: "\"two\"", extension: "zip"})])?
   xp.same_json("zzz", entry_of(steps[0], ".local/bin/zzz")?, file_row(0o711, fingerprint("zzz", "release-1")))?
-  xp.expect("· zzz is current (release-1)" in steps[1].stdout, "the repeat did not report current")?
+  xp.expect("· zzz is current (release-1)" in steps[1].stderr, "the repeat did not report current")?
   xp.same("record", entry_of(steps[2], ".local/state/dl/zzz")?[0].require(Str)?, "file")?
   let rows: List[List[Any]] = [[{feed: false}, "no release found"], [{digest: ONES}, "release checksum mismatch"], [{sums: false}, f"{stem}.tar.xz is not listed in SHA256SUMS"],
                                [{status_unranged: 500}, f"{stem}.tar.xz download failed"], [{members: "other"}, f"{stem}.tar.xz does not contain {stem}"]]
@@ -705,10 +705,10 @@ proc cargo_llvm_cov_on(c: xp.Case, platform: Str) -> Result[Unit, Error] {
   let name = if platform == "darwin" { f"{arch}-apple-darwin" } else { f"{arch}-unknown-linux-musl" }
   let asset = f"cargo-llvm-cov-{name}.tar.gz"
   let current = compare(c, doer, ["cargo-llvm-cov"], [plan("llvm_installed")])?
-  xp.expect("· cargo-llvm-cov is current (0.9.2)" in current[0].stdout, f"{platform}: not current")?
+  xp.expect("· cargo-llvm-cov is current (0.9.2)" in current[0].stderr, f"{platform}: not current")?
   let mismatch = compare(c, doer, ["cargo-llvm-cov"], [plan("llvm_replaced", 1, f"https://github.com/taiki-e/cargo-llvm-cov/releases/download/v0.9.2/{asset}")])?
   expect_failure(mismatch[0], [f"{asset} checksum mismatch"])?
-  xp.same("download", mismatch[0].stdout[0], f"↓ Downloading {asset} ...")?
+  xp.same("download", mismatch[0].stderr[0], f"↓ Downloading {asset} ...")?
   let absent = compare(c, doer, ["cargo-llvm-cov"], [plan("noop", 1)])?
   expect_failure(absent[0], [f"{asset} download failed"])
 }
@@ -849,17 +849,17 @@ proc mactop_and_view_install_their_apps(c: xp.Case) -> Result[Unit, Error] {
   xp.same_int("mactop signing", [each for each in commands if each == f"codesign --force --sign - {apps}/.mactop.<stage>"].len(), 1)?
   xp.same_int("view quarantine", [each for each in commands if each == f"xattr -dr com.apple.quarantine {apps}/.view.<stage>"].len(), 1)?
   xp.same_json("launchctl", launchctl_lines(fresh), launches)?
-  xp.expect(f"↓ Installing {apps}/mactop.app ..." in fresh.stdout, "mactop was not announced")?
-  xp.expect(f"✓ Installed {apps}/View.app" in fresh.stdout, "View was not installed")?
-  xp.expect(f"✓ Loaded {agent}" in fresh.stdout, "the agent was not loaded")?
+  xp.expect(f"↓ Installing {apps}/mactop.app ..." in fresh.stderr, "mactop was not announced")?
+  xp.expect(f"✓ Installed {apps}/View.app" in fresh.stderr, "View was not installed")?
+  xp.expect(f"✓ Loaded {agent}" in fresh.stderr, "the agent was not loaded")?
 
   xp.same_json("repeat commands", repeat.commands, [])?
-  xp.lacks("repeat", repeat.stdout.join(separator: "\n"), "Installing")?
+  xp.lacks("repeat", repeat.stderr.join(separator: "\n"), "Installing")?
   same_home("repeat home", repeat, fresh)?
 
   xp.same_json("reinstalled record", entry_of(reinstalled, OWNED_RECORD)?, entry_of(fresh, OWNED_RECORD)?)?
-  xp.expect(f"↓ Installing {apps}/mactop.app ..." in reinstalled.stdout, "mactop was not reinstalled")?
-  xp.expect("· mactop is current (v1)" in reinstalled.stdout, "mactop was not current")?
+  xp.expect(f"↓ Installing {apps}/mactop.app ..." in reinstalled.stderr, "mactop was not reinstalled")?
+  xp.expect("· mactop is current (v1)" in reinstalled.stderr, "mactop was not current")?
   xp.same_int("reinstalled launchctl", launchctl_lines(reinstalled).len(), 3)?
   xp.same_json("reinstalled binary", entry_of(reinstalled, "Applications/mactop.app/Contents/MacOS/mactop")?, entry_of(fresh, "Applications/mactop.app/Contents/MacOS/mactop")?)?
 
@@ -1130,7 +1130,7 @@ proc app_failures_clean_up_restore_and_retry(c: xp.Case) -> Result[Unit, Error] 
       let recorded_lines = strings(entry_of(step, OWNED_RECORD)?[2].require(List[Any])?)?
       xp.same_json(f"{tool} {name} claims", [each for each in recorded_lines if !each.starts_with("E\t")], [])?
       xp.expect(f"E\t{c.root}/home/.local/state/dl" in recorded_lines, "the state directory is not claimed")?
-      xp.expect(f"↓ Installing {apps}/{name_app} ..." in step.stdout, f"{tool}: not announced")?
+      xp.expect(f"↓ Installing {apps}/{name_app} ..." in step.stderr, f"{tool}: not announced")?
     }
     if name == "bootstrap" {
       xp.same_json("first launchctl", launchctl_lines(steps[0]), [f"launchctl bootout {domain} {agent}", f"launchctl bootstrap {domain} {agent}", f"launchctl bootout {domain}/com.mactop"])?
@@ -1138,7 +1138,7 @@ proc app_failures_clean_up_restore_and_retry(c: xp.Case) -> Result[Unit, Error] 
     xp.same_json(f"{tool} {name} app", entry_of(steps[2], f"Applications/{name_app}")?, dir_row(0o700))?
     xp.same_json(f"{tool} {name} retried", states(steps[2])?, ["applied"])?
     xp.same_json(f"{tool} {name} retried hidden", hidden(steps[2]), [])?
-    xp.expect(f"· {tool} is current (v1)" in steps[3].stdout, f"{tool}: not current")?
+    xp.expect(f"· {tool} is current (v1)" in steps[3].stderr, f"{tool}: not current")?
     xp.same_json(f"{tool} {name} repeat commands", steps[3].commands, [])?
 
     let upgrade: Map[Any] = {tool: tool, flag: found[2], code: found[3], once: name == "bootstrap"}
@@ -1159,8 +1159,8 @@ proc app_failures_clean_up_restore_and_retry(c: xp.Case) -> Result[Unit, Error] 
     xp.same_json(f"{tool} {name} retry", states(retried)?, ["applied"])?
     xp.same_json(f"{tool} {name} retry hidden", hidden(retried), [])?
     xp.same(f"{tool} {name} retried bundle", entry_of(retried, f"Applications/{name_app}/Contents/MacOS/{tool}")?[2].require(Str)?, fingerprint(tool, "v2"))?
-    xp.expect(f"· {tool} is current (v2)" in repeated.stdout, f"{tool}: v2 not current")?
-    xp.expect(f"↓ Installing {apps}/{name_app} ..." not in repeated.stdout, f"{tool}: reinstalled")?
+    xp.expect(f"· {tool} is current (v2)" in repeated.stderr, f"{tool}: v2 not current")?
+    xp.expect(f"↓ Installing {apps}/{name_app} ..." not in repeated.stderr, f"{tool}: reinstalled")?
     xp.same_json(f"{tool} {name} final commands", repeated.commands, [])?
   }
   Ok()
