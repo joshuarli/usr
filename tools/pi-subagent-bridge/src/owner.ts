@@ -267,9 +267,8 @@ function parseTextField(value: unknown, field: string): string {
 function mapHybridRefusal(error: unknown, method: "steer" | "interrupt" | "resume"): string {
   if (error instanceof OwnerPrecheckError) return error.reason
   const message = error instanceof Error ? error.message : String(error)
-  if (method === "interrupt") return "not-running"
   if (message.includes("is not running") || message.includes("not known complete")) {
-    return method === "steer" ? "not-running" : "already-running"
+    return method === "steer" || method === "interrupt" ? "not-running" : "already-running"
   }
   if (message.includes("still running")) return "already-running"
   if (message.includes("Steer limit reached")) return "steer-limit"
@@ -285,7 +284,7 @@ function mapHybridRefusal(error: unknown, method: "steer" | "interrupt" | "resum
   if (message.includes("Worktree already has an active worker")) return "worktree-busy"
   if (message.includes("transition in progress")) return "lock-conflict"
   if (message.includes("not known terminal")) return "already-running"
-  return "rejected"
+  return method === "interrupt" ? "failed: " + message.slice(0, 240) : "rejected"
 }
 
 function hashCommandRequest(method: string, target: OwnerTarget, payload?: string): string {
