@@ -11,10 +11,22 @@ import { isBannedModel, type CliPin } from "./policy.ts"
 import { contributorAllowed, contributorModel } from "./worker-env.ts"
 import { deadlineTimeout } from "./steer-deadline.ts"
 import { CHILD_SERVER, CHILD_TOOLS, cancelChildRun, childConfigPath, childTerminal, childrenQuiescent, readChildLedger, type FxChildConfig, type FxChildLimits } from "./fx-children.ts"
-import type { BridgeTier } from "./tier-policy.ts"
+import { PI_RUN_DEADLINE_MS, type BridgeTier } from "./tier-policy.ts"
 
 export const FX_CAPABILITIES = { steering: "interrupt-resume", resume: "bound native session and worktree", nativeNesting: "denied", readOnly: "tool permission prevention", hostContainment: false } as const
+/** Production FX budget aligned with Pi workers: the four-hour worker deadline. */
+export const FX_DEFAULT_WALL_MS = PI_RUN_DEADLINE_MS
+export const FX_MAX_WALL_MS = PI_RUN_DEADLINE_MS
+/** Pi workers have no model-step cap; FX needs a finite safety bound. 1000 steps approximates a four-hour run at ~14s/step. */
+export const FX_DEFAULT_MAX_STEPS = 1000
+export const FX_MAX_STEPS = 2000
 
+type FxBudget = { readonly wallMs?: number; readonly maxSteps?: number }
+function budgetLimit(value: unknown, name: string, max: number): number {
+  if (!Number.isSafeInteger(value) || (value as number) < 1 || (value as number) > max)
+    throw new Error(`Invalid FX ${name} budget: must be an integer between 1 and ${String(max)}`)
+  return value as number
+}
 export type FxSelection = CliPin & { readonly provider: string; readonly runtimeVersion: "0.0.20" }
 export type FxLaunch = Omit<LaunchRequest, "selection"> & {
   readonly selection: FxSelection
@@ -22,6 +34,8 @@ export type FxLaunch = Omit<LaunchRequest, "selection"> & {
   readonly delegation?: { readonly selections: Partial<Record<BridgeTier, FxSelection>> }
   /** A child run never outlives its root: its wall budget is capped at this epoch-millisecond deadline. */
   readonly deadlineAt?: number
+  /** Per-job budget override bounded by the hard safety ceilings; omitted fields use the adapter policy. */
+  readonly budget?: FxBudget
   /** Launch the supervisor outside the caller's process tree, so the caller's termination sweep cannot kill it. */
   readonly orphan?: boolean
 }
@@ -34,7 +48,7 @@ export type FxOptions = {
   shell: string
   /** Custom connection settings; omit for FX built-in providers (gateway, codex, grok). */
   connection?: object | null
-  allowedCommands: string[]; wallMs?: number
+  allowedCommands: string[]; wallMs?: number; maxSteps?: number
   /** Extra PATH entries for the qualified toolchain; defaults to the minimal fixture PATH. */
   pathEnv?: string
   /** Environment variables delivered through 0600 files so job records never serialize secrets. */
@@ -46,8 +60,7 @@ export type FxOptions = {
   /** Enables controlled one-generation children for ACP roots admitted with child pins. */
   delegation?: FxChildLimits
 }
-type Job = { transport: FxTransport; nonce: string; cwd: string; fxHome: string; selection: FxSelection; output: string; errors: string; resume?: string }
-export const FX_PILOT_MAX_STEPS = 20
+type Job = { transport: FxTransport; nonce: string; cwd: string; fxHome: string; selection: FxSelection; output: string; errors: string; resume?: string; maxSteps?: number }
 /**
  * Built-in web tools kept as a detection stop: FX 0.0.20 honors deny rules before execution for web_fetch in ask,
  * auto, tool_placement-hidden and toolbox-denied paths (USR-88 requalified), but a reported call still stops the run.
@@ -91,7 +104,7 @@ function boundSession(job: Job, id: string): string | null {
   } catch { return null }
 }
 function token(job: Job, id: string): string {
-  return "fx:0.0.20:" + Buffer.from(JSON.stringify({ cwd: job.cwd, fxHome: job.fxHome, selection: job.selection, id })).toString("base64url")
+  return "fx:0.0.20:" + Buffer.from(JSON.stringify({ cwd: job.cwd, fxHome: job.fxHome, selection: job.selection, ...(job.maxSteps === undefined ? {} : { maxSteps: job.maxSteps }), id })).toString("base64url")
 }
 /** The ACP supervisor publishes the session it opened; only that exact identity is ever used. */
 function acpSession(run: CommandRun, job: Job): string | null {
@@ -191,8 +204,16 @@ function acpResult(run: CommandRun, job: Job, receipt: unknown): Status {
 }
 export function makeFxAdapter(options: FxOptions, switches?: HarnessSwitches) {
   if (options.transport !== "cli" && options.transport !== "acp") throw new Error("Unknown FX transport")
-  const home = realpathSync(options.home), wallMs = options.wallMs ?? 900000
-  if (!isAbsolute(options.binary) || !Number.isSafeInteger(wallMs) || wallMs < 1 || wallMs > 900000) throw new Error("Invalid FX qualification configuration")
+  const home = realpathSync(options.home)
+  if (!isAbsolute(options.binary)) throw new Error("Invalid FX qualification configuration")
+  const policyWallMs = budgetLimit(options.wallMs ?? FX_DEFAULT_WALL_MS, "wall", FX_MAX_WALL_MS)
+  const policyMaxSteps = budgetLimit(options.maxSteps ?? FX_DEFAULT_MAX_STEPS, "step", FX_MAX_STEPS)
+  function jobBudget(request: Omit<FxLaunch, "prompt">, stepsOverride?: number): { wallMs: number; maxSteps: number } {
+    return {
+      wallMs: budgetLimit(request.budget?.wallMs ?? policyWallMs, "wall", FX_MAX_WALL_MS),
+      maxSteps: budgetLimit(stepsOverride ?? request.budget?.maxSteps ?? policyMaxSteps, "step", FX_MAX_STEPS),
+    }
+  }
   if (!isAbsolute(options.shell)) throw new Error("FX shell must be an absolute path")
   const pathEnv = options.pathEnv ?? "/usr/bin:/bin"
   if (!pathEnv.split(":").every(part => isAbsolute(part))) throw new Error("FX PATH entries must be absolute")
@@ -205,7 +226,7 @@ export function makeFxAdapter(options: FxOptions, switches?: HarnessSwitches) {
   for (const name of Object.keys(options.extraEnv ?? {})) {
     if (invalidEnvName(name)) throw new Error("Invalid FX extra env name: " + name)
   }
-  const env: NodeJS.ProcessEnv = { HOME: home, PATH: pathEnv, SHELL: options.shell, FX_AUTO_UPGRADE: "0", FX_DISABLE_KEYCHAIN: "1", FX_HERDR: "0", FX_SOUND: "off", FX_MAX_AGENT_STEPS: String(FX_PILOT_MAX_STEPS), USR_SCOPED_WORKER: "1", ...options.extraEnv }
+  const env: NodeJS.ProcessEnv = { HOME: home, PATH: pathEnv, SHELL: options.shell, FX_AUTO_UPGRADE: "0", FX_DISABLE_KEYCHAIN: "1", FX_HERDR: "0", FX_SOUND: "off", FX_MAX_AGENT_STEPS: String(policyMaxSteps), USR_SCOPED_WORKER: "1", ...options.extraEnv }
   for (const name of Object.keys(secretEnvFiles)) {
     if (name in env || name === "FX_HOME" || name === "TMPDIR") throw new Error("FX secret env name collides with the qualified environment: " + name)
   }
@@ -214,7 +235,7 @@ export function makeFxAdapter(options: FxOptions, switches?: HarnessSwitches) {
     if (isBannedModel(selection.model) || selection.provider !== options.provider || selection.runtimeVersion !== "0.0.20") return false
     try { return createHash("sha256").update(readFileSync(options.binary)).digest("hex") === options.binarySha256 && execFileSync(options.binary, ["--version"], { env, encoding: "utf8", timeout: deadlineTimeout(5000) }).trim() === selection.runtimeVersion } catch { return false }
   }
-  function admitted(request: Omit<FxLaunch, "prompt">, delegating: boolean): { cwd: string; settings: string } {
+  function admitted(request: Omit<FxLaunch, "prompt">, delegating: boolean, stepsOverride?: number): { cwd: string; settings: string; maxSteps: number } {
     if (!available(request.selection)) throw new Error("Pinned FX binary/provider unavailable")
     if (contributorModel(request.selection.provider, request.selection.model) && !contributorAllowed(request.directory))
       throw new Error("Contributor-model data-use policy forbids this FX worker")
@@ -222,24 +243,30 @@ export function makeFxAdapter(options: FxOptions, switches?: HarnessSwitches) {
     if (!underHome || underHome.startsWith("..") || isAbsolute(underHome)) throw new Error("FX qualification worktree must be beneath its private HOME")
     const readOnly = request.access.kind === "read-only"
     const connection = options.connection == null ? {} : { providers: { [options.provider]: options.connection } }
+    const maxSteps = jobBudget(request, stepsOverride).maxSteps
     // FX 0.0.20 hides the shell tool when a global deny has no later shell rule, while bash rules gate each command.
     const shell = readOnly ? "deny" : Object.fromEntries(options.allowedCommands.map(command => [command, "allow"]))
-    const settings = JSON.stringify({ auto_upgrade: false, cache_warming: false, session_titles: false, max_agent_steps: FX_PILOT_MAX_STEPS, provider: options.provider, models: { [options.provider]: request.selection.model }, ...connection, permission: { "*": "deny", read: "allow", glob: "allow", grep: "allow", edit: readOnly ? "deny" : "allow", bash: shell, shell, subagent: "deny", toolbox: "deny", web_fetch: "deny", web_search: "deny", ...(delegating ? Object.fromEntries(CHILD_TOOLS.map(tool => [`mcp_${CHILD_SERVER}_${tool}`, "allow"])) : {}) }, workspaces: { [cwd]: { enableAllProjectMcpServers: false } } })
-    return { cwd, settings }
+    const settings = JSON.stringify({ auto_upgrade: false, cache_warming: false, session_titles: false, max_agent_steps: maxSteps, provider: options.provider, models: { [options.provider]: request.selection.model }, ...connection, permission: { "*": "deny", read: "allow", glob: "allow", grep: "allow", edit: readOnly ? "deny" : "allow", bash: shell, shell, subagent: "deny", toolbox: "deny", web_fetch: "deny", web_search: "deny", ...(delegating ? Object.fromEntries(CHILD_TOOLS.map(tool => [`mcp_${CHILD_SERVER}_${tool}`, "allow"])) : {}) }, workspaces: { [cwd]: { enableAllProjectMcpServers: false } } })
+    return { cwd, settings, maxSteps }
   }
   /** Validates a continuation without effects: token, worktree, pins and the saved private configuration. */
-  function preflightResume(request: Omit<FxLaunch, "prompt"> & { resume: string }): { cwd: string; settings: string; fxHome: string; resume: string } {
+  function preflightResume(request: Omit<FxLaunch, "prompt"> & { resume: string }): { cwd: string; settings: string; fxHome: string; resume: string; maxSteps: number } {
     assertBridgeEnabled(switches)
     assertHarnessEnabled("fx", switches)
     if (!request.resume.startsWith("fx:0.0.20:")) throw new Error("Unsupported FX resume token")
     const saved: unknown = JSON.parse(Buffer.from(request.resume.slice("fx:0.0.20:".length), "base64url").toString("utf8"))
     const savedHome = isRecord(saved) && typeof saved.fxHome === "string" && saved.fxHome.startsWith(request.logDirectory + "/") ? saved.fxHome : null
-    const { cwd, settings } = admitted(request, savedHome !== null && existsSync(childConfigPath(savedHome)))
+    const tokenSteps = isRecord(saved) && saved.maxSteps !== undefined ? budgetLimit(saved.maxSteps, "step", FX_MAX_STEPS) : undefined
+    const requestedSteps = request.budget?.maxSteps === undefined ? undefined : budgetLimit(request.budget.maxSteps, "step", FX_MAX_STEPS)
+    if (requestedSteps !== undefined && tokenSteps !== undefined && requestedSteps !== tokenSteps)
+      throw new Error("FX saved connection/control configuration changed; refusing to resume")
+    const stepsForSettings = requestedSteps ?? tokenSteps ?? policyMaxSteps
+    const { cwd, settings, maxSteps } = admitted(request, savedHome !== null && existsSync(childConfigPath(savedHome)), stepsForSettings)
     if (!isRecord(saved) || saved.cwd !== cwd || (!isRecord(saved.selection) || saved.selection.model !== request.selection.model || saved.selection.effort !== request.selection.effort || saved.selection.provider !== request.selection.provider || saved.selection.runtimeVersion !== request.selection.runtimeVersion) || typeof saved.id !== "string" || !SESSION_ID.test(saved.id) || typeof saved.fxHome !== "string" || !saved.fxHome.startsWith(request.logDirectory + "/")) throw new Error("FX resume identity/worktree/pin mismatch")
     let current: string
     try { current = readFileSync(join(saved.fxHome, "settings.json"), "utf8") } catch { throw new Error("FX saved configuration is missing; refusing to resume") }
     if (current !== settings) throw new Error("FX saved connection/control configuration changed; refusing to resume")
-    return { cwd, settings, fxHome: saved.fxHome, resume: saved.id }
+    return { cwd, settings, fxHome: saved.fxHome, resume: saved.id, maxSteps }
   }
   function start(request: FxLaunch): CommandRun {
     assertBridgeEnabled(switches)
@@ -247,8 +274,10 @@ export function makeFxAdapter(options: FxOptions, switches?: HarnessSwitches) {
     const continued = request.resume ? preflightResume({ ...request, resume: request.resume }) : null
     const selections = request.delegation?.selections ?? {}
     const delegating = options.transport === "acp" && options.delegation !== undefined && Object.keys(selections).length > 0
-    const { cwd, settings } = continued ?? admitted(request, delegating)
-    const admittedAt = Date.now(), runWall = request.deadlineAt === undefined ? wallMs : Math.min(wallMs, request.deadlineAt - admittedAt)
+    const admission = continued ?? admitted(request, delegating)
+    const { cwd, settings } = admission, maxSteps = admission.maxSteps
+    const budget = jobBudget(request, maxSteps)
+    const admittedAt = Date.now(), runWall = request.deadlineAt === undefined ? budget.wallMs : Math.min(budget.wallMs, request.deadlineAt - admittedAt)
     if (request.deadlineAt !== undefined && runWall < 1000) throw new Error("The root's remaining wall time is exhausted; no child can be admitted")
     const nonce = randomUUID(), output = request.planned_run?.output ?? join(request.logDirectory, nonce + ".fx.json"), errors = request.planned_run?.errors ?? output + ".stderr"
     const fxHome = continued?.fxHome ?? join(request.logDirectory, nonce + ".fx-home"), resume = continued?.resume
@@ -276,10 +305,11 @@ export function makeFxAdapter(options: FxOptions, switches?: HarnessSwitches) {
     // FX 0.0.20 honors `acp --provider <configured name> --model <id>` in session/new (0.0.17 failed with -32603);
     // the supervisor still verifies the effective provider/model/effort from session configOptions before prompting.
     const acp = { args: ["acp", "--provider", request.selection.provider, "--model", request.selection.model, "--effort", request.selection.effort, "--log-file", acpLog], prompt: request.prompt, acp_log: acpLog, events: output + ".events.ndjson", ungated_tools: FX_UNGATED_TOOLS, mcp_servers: mcpServers }
-    const cliArgs = ["ask", "--json", "--provider", request.selection.provider, "--model", request.selection.model, "--effort", request.selection.effort, "--config", "max_agent_steps=" + FX_PILOT_MAX_STEPS, ...(resume ? ["--resume", resume] : []), "--", request.prompt]
+    const cliArgs = ["ask", "--json", "--provider", request.selection.provider, "--model", request.selection.model, "--effort", request.selection.effort, "--config", "max_agent_steps=" + String(maxSteps), ...(resume ? ["--resume", resume] : []), "--", request.prompt]
+    const jobEnv = { ...env, FX_HOME: fxHome, TMPDIR: request.logDirectory, FX_MAX_AGENT_STEPS: String(maxSteps) }
     const jobPath = output + ".job.json"
     const transport = options.transport === "acp" ? acp : { args: cliArgs }
-    writeFileSync(jobPath, JSON.stringify({ ...job, ...transport, executable: options.binary, env: { ...env, FX_HOME: fxHome, TMPDIR: request.logDirectory }, env_files: secretEnvFiles, wallMs: runWall, deadlineAt: admittedAt + runWall, maxSteps: FX_PILOT_MAX_STEPS, exhaustion: { dir: join(fxHome, "sessions/v2"), retry_after_seconds: Math.max(1, Math.floor(runWall / 1000)) } }), { mode: 0o600 })
+    writeFileSync(jobPath, JSON.stringify({ ...job, ...transport, executable: options.binary, env: jobEnv, env_files: secretEnvFiles, wallMs: runWall, deadlineAt: admittedAt + runWall, maxSteps, exhaustion: { dir: join(fxHome, "sessions/v2"), retry_after_seconds: Math.max(1, Math.floor(runWall / 1000)) } }), { mode: 0o600 })
     const invocation = plannedCommand(process.execPath, [fileURLToPath(new URL(options.transport === "acp" ? "./fx-acp-supervisor.ts" : "./process-supervisor.ts", import.meta.url)), jobPath], request.planned_run)
     if (request.orphan) {
       const launched = spawnSync(process.execPath, [fileURLToPath(new URL("./fx-orphan-launcher.ts", import.meta.url)), invocation.executable, ...invocation.args], { cwd, env: { ...env, PATH: process.env.PATH }, encoding: "utf8", timeout: deadlineTimeout(10000) })

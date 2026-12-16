@@ -13,10 +13,11 @@ import { ALL_HARNESSES, makeHybridBridge } from "./harness-fixtures.ts"
 import { piAdapter } from "./harness-fixtures.ts"
 import { decodeSession, encodeSession, type ExecutionPlan, type FxFallbackPlan } from "../src/session.ts"
 import type { CommandRun } from "../src/process-run.ts"
+import { PI_RUN_DEADLINE_MS } from "../src/tier-policy.ts"
 
 const runtime = bridgeFixture()
 after(() => runtime.close())
-const { makeFxAdapter, fxResult, cancelFxChildren }: typeof import("../src/fx.ts") = await import(pathToFileURL(join(runtime.source, "fx.ts")).href)
+const { makeFxAdapter, fxResult, fxBudget, cancelFxChildren, FX_DEFAULT_WALL_MS, FX_DEFAULT_MAX_STEPS, FX_MAX_WALL_MS, FX_MAX_STEPS }: typeof import("../src/fx.ts") = await import(pathToFileURL(join(runtime.source, "fx.ts")).href)
 
 test("Scratch.close ends its children and removes the tree they are still writing into", async () => {
   const scratch = new Scratch()
@@ -34,7 +35,7 @@ test("Scratch.close ends its children and removes the tree they are still writin
 })
 
 const selection: FxSelection = { model: "fixture-model", effort: "high", provider: "fixture", runtimeVersion: "0.0.20" }
-function fixture(t: TestContext, behavior = "success", wallMs = 5000) {
+function fixture(t: TestContext, behavior = "success", wallMs: number | null = 5000, maxSteps?: number) {
   const scratch = new Scratch()
   t.after(() => scratch.close())
   const repo = scratch.repo(), binary = join(scratch.path, "fake-fx")
@@ -56,10 +57,10 @@ if(['exhaust','quotafail','smallretry'].includes(mode))setTimeout(()=>{
 if(['hold','oversized','early-json','exhaust','quotafail','smallretry'].includes(mode))setInterval(()=>{},1000);
 `
   writeFileSync(binary, source, { mode: 0o755 })
-  const fx = makeFxAdapter({ transport: "cli", shell: "/bin/sh", binary, binarySha256: createHash("sha256").update(source).digest("hex"), home: scratch.path, provider: "fixture", connection: {}, allowedCommands: [], wallMs })
+  const fx = makeFxAdapter({ transport: "cli", shell: "/bin/sh", binary, binarySha256: createHash("sha256").update(source).digest("hex"), home: scratch.path, provider: "fixture", connection: {}, allowedCommands: [], ...(wallMs === null ? {} : { wallMs }), ...(maxSteps === undefined ? {} : { maxSteps }) })
   const request = { directory: repo.cwd, logDirectory: repo.directory, prompt: "fixture task", selection, access: { kind: "write" as const } }
   mkdirSync(repo.directory, { recursive: true })
-  return { repo, fx, request }
+  return { repo, fx, request, binary, scratch }
 }
 async function ended(run: CommandRun) {
   const deadline = Date.now() + 10000
@@ -178,15 +179,56 @@ test("an FX run stopped at its wall deadline reports timed_out with its budget a
   const bridge = makeHybridBridge(piAdapter(unusedApi()), undefined, () => policy, f.fx)
   const admitted = await bridge.start(f.repo.cwd, "fixture", "worker", recoveryScope(f), "task")
   assert.equal(admitted.run_deadline_ms, 1000)
-  assert.equal(admitted.run_step_limit, 20)
+  assert.equal(admitted.run_step_limit, FX_DEFAULT_MAX_STEPS)
   const stopped = await settledStatus(bridge, f.repo.cwd, admitted.session_id)
   assert.equal(stopped.state, "timed_out")
   assert.equal(stopped.run_deadline_ms, 1000)
-  assert.equal(stopped.run_step_limit, 20)
+  assert.equal(stopped.run_step_limit, FX_DEFAULT_MAX_STEPS)
   assert.equal((await bridge.resume(f.repo.cwd, admitted.session_id, "continue")).status, "admitted")
   const job = JSON.parse(readFileSync(currentRun(f, admitted.session_id).output + ".job.json", "utf8"))
   assert.deepEqual(job.args.slice(job.args.indexOf("--resume"), job.args.indexOf("--resume") + 2), ["--resume", "native-fixture"])
   assert.equal((await settledStatus(bridge, f.repo.cwd, admitted.session_id)).state, "succeeded")
+})
+
+test("FX production budgets default to the Pi worker deadline and honor admitted per-job overrides", async t => {
+  assert.equal(FX_DEFAULT_WALL_MS, PI_RUN_DEADLINE_MS)
+  assert.equal(FX_DEFAULT_WALL_MS, 14_400_000)
+  assert.equal(FX_MAX_WALL_MS, PI_RUN_DEADLINE_MS)
+  assert.ok(FX_DEFAULT_MAX_STEPS > 20)
+  assert.ok(FX_MAX_STEPS >= FX_DEFAULT_MAX_STEPS)
+  const defaults = fixture(t, "success", null), run = defaults.fx.start(defaults.request)
+  assert.equal((await ended(run)).state, "succeeded")
+  assert.deepEqual(fxBudget(run), { run_deadline_ms: FX_DEFAULT_WALL_MS, run_step_limit: FX_DEFAULT_MAX_STEPS })
+  const job = JSON.parse(readFileSync(run.output + ".job.json", "utf8"))
+  assert.equal(job.maxSteps, FX_DEFAULT_MAX_STEPS)
+  assert.equal(job.env.FX_MAX_AGENT_STEPS, String(FX_DEFAULT_MAX_STEPS))
+  assert.equal(job.args[job.args.indexOf("--config") + 1], "max_agent_steps=" + FX_DEFAULT_MAX_STEPS)
+  assert.equal(JSON.parse(readFileSync(join(job.fxHome, "settings.json"), "utf8")).max_agent_steps, FX_DEFAULT_MAX_STEPS)
+  const override = fixture(t, "success", 1234, 7), overRun = override.fx.start(override.request)
+  assert.equal((await ended(overRun)).state, "succeeded")
+  assert.deepEqual(fxBudget(overRun), { run_deadline_ms: 1234, run_step_limit: 7 })
+  const overJob = JSON.parse(readFileSync(overRun.output + ".job.json", "utf8"))
+  assert.equal(overJob.maxSteps, 7)
+  assert.equal(overJob.env.FX_MAX_AGENT_STEPS, "7")
+  assert.equal(overJob.args[overJob.args.indexOf("--config") + 1], "max_agent_steps=7")
+  assert.equal(JSON.parse(readFileSync(join(overJob.fxHome, "settings.json"), "utf8")).max_agent_steps, 7)
+  const perJob = fixture(t, "success", null)
+  const first = await ended(perJob.fx.start({ ...perJob.request, deadlineAt: Date.now() + 60_000, budget: { wallMs: 4321, maxSteps: 11 } }))
+  assert.equal(first.state, "succeeded")
+  const resumed = perJob.fx.start({ ...perJob.request, resume: first.result!.sessionId! })
+  assert.equal((await ended(resumed)).state, "succeeded")
+  assert.deepEqual(fxBudget(resumed), { run_deadline_ms: FX_DEFAULT_WALL_MS, run_step_limit: 11 })
+  const resumedJob = JSON.parse(readFileSync(resumed.output + ".job.json", "utf8"))
+  assert.equal(resumedJob.maxSteps, 11)
+  assert.equal(resumedJob.env.FX_MAX_AGENT_STEPS, "11")
+  assert.equal(JSON.parse(readFileSync(join(resumedJob.fxHome, "settings.json"), "utf8")).max_agent_steps, 11)
+  assert.throws(() => perJob.fx.start({ ...perJob.request, resume: first.result!.sessionId!, budget: { maxSteps: 12 } }), /configuration changed/)
+  const sha = createHash("sha256").update(readFileSync(defaults.binary)).digest("hex")
+  const base = { transport: "cli" as const, shell: "/bin/sh", binary: defaults.binary, binarySha256: sha, home: defaults.scratch.path, provider: "fixture", connection: {}, allowedCommands: [] }
+  for (const invalid of [{ wallMs: FX_MAX_WALL_MS + 1 }, { maxSteps: FX_MAX_STEPS + 1 }, { wallMs: 0 }, { maxSteps: 0 }])
+    assert.throws(() => makeFxAdapter({ ...base, ...invalid }), /Invalid FX (wall|step) budget/)
+  assert.throws(() => defaults.fx.start({ ...defaults.request, budget: { wallMs: FX_MAX_WALL_MS + 1 } }), /Invalid FX wall budget/)
+  assert.throws(() => defaults.fx.start({ ...defaults.request, budget: { maxSteps: FX_MAX_STEPS + 1 } }), /Invalid FX step budget/)
 })
 
 test("a verified FX cancellation resumes the same native session without replaying the attempt budget", async t => {
@@ -651,7 +693,7 @@ test("ACP step exhaustion reports turn_limit and continues without consuming an 
   const admitted = await f.bridge.start(f.repo.cwd, "fixture", "worker", f.scope, "task")
   const done = await acpSettled(f.bridge, f.repo.cwd, admitted.session_id)
   assert.equal(done.state, "turn_limit")
-  assert.equal(done.run_step_limit, 20)
+  assert.equal(done.run_step_limit, FX_DEFAULT_MAX_STEPS)
   assert.equal((await f.bridge.resume(f.repo.cwd, admitted.session_id, "continue")).status, "admitted")
   const session = decodeSession(JSON.parse(readFileSync(join(f.repo.directory, admitted.session_id + ".json"), "utf8")), f.repo.cwd, admitted.session_id)
   assert.equal(session.attempts, 1)
@@ -686,7 +728,7 @@ test("a changed saved FX configuration refuses resumption before any attempt or 
   await acpSettled(f.bridge, f.repo.cwd, admitted.session_id)
   const job = JSON.parse(readFileSync(acpRun(f, admitted.session_id).output + ".job.json", "utf8"))
   const settings = join(job.fxHome, "settings.json")
-  writeFileSync(settings, readFileSync(settings, "utf8").replace('"max_agent_steps":20', '"max_agent_steps":21'))
+  writeFileSync(settings, readFileSync(settings, "utf8").replace(`"max_agent_steps":${FX_DEFAULT_MAX_STEPS}`, `"max_agent_steps":${FX_DEFAULT_MAX_STEPS + 1}`))
   const path = join(f.repo.directory, admitted.session_id + ".json"), before = readFileSync(path, "utf8")
   await assert.rejects(() => f.bridge.resume(f.repo.cwd, admitted.session_id, "continue"), /configuration changed/)
   assert.equal(readFileSync(path, "utf8"), before)

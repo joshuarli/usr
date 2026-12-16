@@ -274,10 +274,10 @@ function liveBridge(fx, selections) {
   const resolvePolicy = tier => {
     if (tier !== 'scout' && tier !== 'worker') throw new Error('live pilot supports only scout and worker')
     const tail = ROOT_PLANS[tier]
-    if (tail.kind !== 'fallback') throw new Error('live pilot requires a fallback root plan for ' + tier)
-    return { kind: 'fx-fallback', fx: selections[tier], codex: tail.codex, command: tail.command, pi: tail.pi }
+    if (tail.kind !== 'codex-last') throw new Error('live pilot requires a codex-last root plan for ' + tier)
+    return { kind: 'fx-fallback', fx: selections[tier], codex: tail.codex, pi: tail.pi }
   }
-  return makeHybridBridge(optionalPiAdapter(), undefined, undefined, resolvePolicy, fx)
+  return makeHybridBridge(optionalPiAdapter(), undefined, resolvePolicy, fx)
 }
 
 function codexBridge(selections) {
@@ -286,7 +286,7 @@ function codexBridge(selections) {
     const pin = selections[tier]
     return { kind: 'leaf', target: { executor: 'codex', selection: { model: pin.model, effort: pin.effort } } }
   }
-  return makeHybridBridge(optionalPiAdapter(), undefined, undefined, resolvePolicy)
+  return makeHybridBridge(optionalPiAdapter(), undefined, resolvePolicy)
 }
 
 async function waitJob(bridge, cwd, id, deadlineMs = 960000) {
@@ -475,7 +475,7 @@ export async function livePilot(binary, scratch, requested) {
     const fx = makeFxAdapter({
       transport: LIVE_TRANSPORT, shell: pin.shell, binary, binarySha256: pin.binary_sha256, home, provider: profile.provider, connection: profile.connection,
       allowedCommands: ['python3', 'python3 *', 'node', 'node *', 'cargo', 'cargo *', 'git status*', 'git diff*', 'git log*', 'git show*'],
-      wallMs: BOUNDS.wall_ms_per_job, pathEnv: toolchainPath(),
+      wallMs: BOUNDS.wall_ms_per_job, maxSteps: BOUNDS.max_model_steps, pathEnv: toolchainPath(),
       secretEnvFiles: auth.secretEnvFiles ?? {},
       authFiles: profile.auth.kind === 'fx-login' ? [profile.auth.credential] : [],
       extraEnv: { CARGO_HOME: join(LIVE_BASE, 'cargo-home') },
