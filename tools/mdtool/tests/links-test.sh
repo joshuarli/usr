@@ -40,7 +40,7 @@ git -C "$scratch/repo" add docs start.md valid.md warning.md
 sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" --startup
 run_links() {
     XSH_MODULE_PATH="$root/tools/mdtool" sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" \
-        "$root/tools/mdtool/links_cli.xsh" -- --root "$scratch/repo" --verbose --quiet "$@"
+        "$root/tools/mdtool/mdtool.xsh" -- links --root "$scratch/repo" --verbose --quiet "$@"
 }
 cat > "$scratch/expected" <<'FINDINGS'
 start.md:7:1: error L001 destination does not exist or escapes root: not-here.md
@@ -80,7 +80,7 @@ for mode in grouped verbose json; do
         > "$scratch/old-out" 2> "$scratch/old-err" || old_status=$?
     new_status=0
     XSH_MODULE_PATH="$root/tools/mdtool" sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" \
-        "$root/tools/mdtool/links_cli.xsh" -- --root "$scratch/report" report.md "$@" \
+        "$root/tools/mdtool/mdtool.xsh" -- links --root "$scratch/report" report.md "$@" \
         > "$scratch/new-out" 2> "$scratch/new-err" || new_status=$?
     if test "$old_status" -ne 1 || test "$new_status" -ne 1; then
         cat "$scratch/old-err" "$scratch/new-err" >&2

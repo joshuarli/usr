@@ -61,7 +61,7 @@ compare() {
     python3 "$root/tools/mdtool/src/mdtool.py" links --root "$repo" --json --quiet "$@" docs \
         > "$tmp/old" 2> "$tmp/old-err" || old=$?
     new=0
-    sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$root/tools/mdtool/links_cli.xsh" -- \
+    sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$root/tools/mdtool/mdtool.xsh" -- links \
         --root "$repo" --json --quiet "$@" docs > "$tmp/new" 2> "$tmp/new-err" || new=$?
     if test "$old" -ne "$new"; then cat "$tmp/old-err" "$tmp/new-err" "$tmp/old" "$tmp/new" >&2; exit 1; fi
     diff -u "$tmp/old-err" "$tmp/new-err"

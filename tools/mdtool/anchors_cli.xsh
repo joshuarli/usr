@@ -1,5 +1,6 @@
 ##! Draft native anchors command. The installed mdtool launcher remains unchanged.
 
+use cli_options
 use markdown_anchors as markdown
 use rst_anchors as rst
 use source
@@ -7,47 +8,12 @@ use metadata
 use site_routes
 use repository_scope
 
-error UsageError = Invalid(message: Str)
-type Options = {root: Str?, untracked: Bool, paths: List[Str]}
-
 const VITEPRESS = rx"(?:^|/)\.vitepress/config\.[cm]?[jt]s$"
 const VUEPRESS = rx"(?:^|/)\.vuepress/config\.[cm]?[jt]s$"
 const DOCUSAURUS = rx"(?:^|/)docusaurus\.config\.[cm]?[jt]s$"
 const ASTRO = rx"(?:^|/)astro\.config\.[cm]?[jt]s$"
 const MKDOCS = rx"(?:^|/)mkdocs\.ya?ml$"
 const MDBOOK = rx"(?:^|/)book\.toml$"
-
-pure options(words: List[Str]) -> Result[Options, Error] {
-  var home: Str? = null
-  var untracked = false
-  var positional_only = false
-  var names: List[Str] = []
-  var i = 0
-  while i < words.len() {
-    let word = words[i]
-    i += 1
-    if !positional_only and word == "--" {
-      positional_only = true
-    } else if !positional_only and word == "--untracked" {
-      untracked = true
-    } else if !positional_only and word == "--quiet" {
-      # The anchors format has no summary.
-      continue
-    } else if !positional_only and word == "--root" {
-      if i >= words.len() { return Err(UsageError.Invalid("--root requires a value")) }
-      home = words[i]
-      i += 1
-    } else if !positional_only and word.starts_with("--root=") {
-      home = word.byte_slice(7)
-    } else if !positional_only and word.starts_with("-") {
-      return Err(UsageError.Invalid(f"unsupported anchors option: {word}"))
-    } else {
-      names = names + [word]
-    }
-  }
-  if names.is_empty() { return Err(UsageError.Invalid("anchors requires at least one path")) }
-  Ok(Options(root: home, untracked: untracked, paths: names))
-}
 
 pure sites(names: List[Str]) -> Map[Str] {
   var result: Map[Str] = {}
@@ -76,7 +42,8 @@ pure site_style(file: Str, choices: Map[Str]) -> Str {
   ""
 }
 
-proc execute(opts: Options) -> Result[Unit, Error] {
+## Run native anchors on its validated repository scope.
+export proc execute(opts: cli_options.Options) -> Result[Unit, Error] {
   let context = repository_scope.open(opts.root, opts.untracked)?
   let base = context.base
   let root = context.root
@@ -110,16 +77,4 @@ proc execute(opts: Options) -> Result[Unit, Error] {
     }
   }
   Ok()
-}
-
-proc main() -> Result[Unit, Error] {
-  execute(options(args)?)
-}
-
-match main() {
-  Ok(_) => exit 0
-  Err(error) => {
-    eprint f"mdtool: {error.message}"
-    exit 2
-  }
 }

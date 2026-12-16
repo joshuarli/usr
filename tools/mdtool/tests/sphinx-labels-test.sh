@@ -106,7 +106,7 @@ old=0
 python3 "$root/tools/mdtool/src/mdtool.py" links --root "$checkout" --json --quiet docs/index.rst other/index.rst docs/topic.md docs/deep/leaf.rst docs/included.rst docs/additional.rst docs/lost.rst docs/orphan.md plain.md \
     > "$scratch/old" 2> "$scratch/old-err" || old=$?
 new=0
-sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$root/tools/mdtool/links_cli.xsh" -- \
+sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$root/tools/mdtool/mdtool.xsh" -- links \
     --root "$checkout" --json --quiet docs/index.rst other/index.rst docs/topic.md docs/deep/leaf.rst docs/included.rst docs/additional.rst docs/lost.rst docs/orphan.md plain.md > "$scratch/new" 2> "$scratch/new-err" || new=$?
 if test "$old" -ne 1 || test "$new" -ne 1; then cat "$scratch/old-err" "$scratch/new-err" >&2; exit 1; fi
 test ! -s "$scratch/old-err"

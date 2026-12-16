@@ -26,7 +26,7 @@ ln -s ../outside.md "$scratch/root/outside.md"
 mkfifo "$scratch/root/pipe.md"
 sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$here/source-test.xsh" -- "$scratch/root"
 run_anchors() {
-    sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$root/tools/mdtool/anchors_cli.xsh" -- "$@"
+    sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$root/tools/mdtool/mdtool.xsh" -- anchors "$@"
 }
 mkdir -p "$scratch/checkout/.vitepress" "$scratch/checkout/target"
 : > "$scratch/checkout/.vitepress/config.ts"
