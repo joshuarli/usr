@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: b4dadd99b755634de87ec1624827f1341222677f
+          ref: 2f23404ffa72f3ea18e94566bb2c3e67c1c2c64b
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -20,7 +20,7 @@ jobs:
           persist-credentials: false
       - name: Exercise installed native boundary and frozen comparative fixtures
         run: |
-          test "$(git rev-parse HEAD)" = "b4dadd99b755634de87ec1624827f1341222677f"
+          test "$(git rev-parse HEAD)" = "2f23404ffa72f3ea18e94566bb2c3e67c1c2c64b"
           test "$(git -C .work/oracle rev-parse HEAD)" = 1ae64590bc4931c6986cebe43a179ea91b5974bf
           export MDTOOL_LEGACY="$PWD/.work/oracle/dotfiles/base/.local/bin/mdtool"
           sh bootstrap/xsh-run x86_64-unknown-linux-musl bootstrap/xsh-runtime.lock --startup
