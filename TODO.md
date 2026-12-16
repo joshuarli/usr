@@ -199,15 +199,6 @@ Next: 218
 - **Fix with:** worker
 - **Effort:** M
 
-### USR-216 · P3 · cpu-slot run stops interactive children
-
-- **Area:** cpu-slot
-- **Where:** tools/cpu-slot/main.xsh (child spawn near 405, process group handling near 330-365)
-- **Problem:** `cpu-slot run` starts its child in a new process group and never makes it the terminal's foreground group. On threadripper on 2026-12-14, `flock ... cpu-slot run --cpus 8 -- sh -c 'make asterinas-boot'` in a tmux pane left `make`, `viability.sh` and Firecracker stopped in `do_signal_stop` (`T`) as soon as Firecracker read `</dev/tty`. `taskset` in place of `cpu-slot` booted the guest and accepted input. (A separate cause in the same session, `ish -c` keeping the foreground group, is joshuarli/ish#87.)
-- **Recommendation:** When stdin is a terminal, hand the child's process group the terminal with `tcsetpgrp` and restore it on exit, or keep the child in the caller's group and signal it by pid. Acceptance: `cpu-slot run --cpus 2 -- bash -ic 'read x; echo $x'` in a real pty reads a line, and the group-kill cleanup tests still pass.
-- **Fix with:** mechanic
-- **Effort:** S
-
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
 
 - **Area:** Skills

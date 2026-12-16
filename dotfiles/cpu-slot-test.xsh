@@ -280,6 +280,19 @@ proc timeout_message_names_the_label_and_limit(setup: Setup) -> Result[Unit, Err
   xsh_test.same_int("held", held(setup)?.len(), 0)
 }
 
+proc interactive_child_reads_the_terminal(setup: Setup) -> Result[Unit, Error] {
+  let probe = xsh_test.exec(["sh", "-c", "command -v script"], source)?
+  if probe.code != 0 { return Ok() }
+  var words: List[Str] = []
+  for word in slot_env(setup) + [tool.display()] + ["run", "--cpus", "1", "--", "sh", "-c", "read x; echo got:$x"] {
+    words = words.push("'" + word.replace("'", with: "'\\''") + "'")
+  }
+  let inner = words.join(separator: " ")
+  let ran = xsh_test.exec(["sh", "-c", "printf 'hello\\n' | script -qec '" + inner.replace("'", with: "'\\''") + "' /dev/null"], source, limit: 20s)?
+  xsh_test.same_int("pty exit", ran.code, 0)?
+  xsh_test.has("terminal line", ran.out, "got:hello")
+}
+
 proc run_case(name: Str) -> Result[Unit, Error] {
   let temp = fs.tempdir()?
   defer { temp.close()? }
@@ -303,6 +316,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "child-does-not-inherit-the-lock-descriptors" => child_does_not_inherit_the_lock_descriptors(setup)
     "status-json-lists-the-whole-pool" => status_json_lists_the_whole_pool(setup)
     "timeout-message-names-the-label-and-limit" => timeout_message_names_the_label_and_limit(setup)
+    "interactive-child-reads-the-terminal" => interactive_child_reads_the_terminal(setup)
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
   }
 }
@@ -315,6 +329,7 @@ const LINUX = [
   "status-lists-holders-and-ignores-stale-metadata", "unknown-command-exits-127-and-frees-the-cpus",
   "signal-death-exits-128-plus-the-signal", "child-does-not-inherit-the-lock-descriptors",
   "status-json-lists-the-whole-pool", "timeout-message-names-the-label-and-limit",
+  "interactive-child-reads-the-terminal",
 ]
 let kernel = xsh_test.exec(["uname", "-s"], source)?.out.trim()
 let capable = supported()?
