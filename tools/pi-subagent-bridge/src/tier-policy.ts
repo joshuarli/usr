@@ -39,7 +39,7 @@ const PI_MODELS = {
 export const PI_MODEL_ALLOWLIST = Object.values(PI_MODELS).map(({ providerID, id }) => `${providerID}/${id}`)
 
 export const GO_TIER_MODELS = {
-  scout: { ...PI_MODELS.goDeepSeek, variant: "medium" },
+  scout: { ...PI_MODELS.goDeepSeek, variant: "low" },
   mechanic: { ...PI_MODELS.goDeepSeek, variant: "high" },
   worker: { ...PI_MODELS.goDeepSeek, variant: "high" },
   expert: { ...PI_MODELS.goDeepSeek, variant: "max" },

@@ -82,7 +82,7 @@
       "scout": {
         "providerID": "opencode-go",
         "id": "deepseek-v4.1-flash",
-        "variant": "medium"
+        "variant": "low"
       },
       "mechanic": {
         "providerID": "opencode-go",

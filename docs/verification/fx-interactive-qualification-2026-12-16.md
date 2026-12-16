@@ -321,3 +321,12 @@ node tools/pi-subagent-bridge/experiment/fx/provider-contract-check.mjs         
 
 `provider-contract-check.mjs` reads the provider credential through the generated helper and prints
 only header names/counts, never the token.
+
+## Addendum, 2026-12-16: item 6 defect fixed at the shared pin
+
+The Go pin's scout variant changed from `medium` to `low` at the single source
+(`GO_TIER_MODELS.scout` in tier-policy), so the generated FX settings now declare exactly the
+provider-advertised `low/high/max` set and the FX scout profile uses `low`. Pi scout uses the same
+pin. Regeneration is clean (`make check-generated` exit 0), policy suites pass (66/66), and the
+bridge policy test passes (11/11). Item 6's live metadata observation stands as recorded above;
+the generated contract now matches it.

@@ -4,7 +4,7 @@ description: Read-only inventory and evidence gathering.
 # policy:begin native-profile
 # Generated from tools/pi-subagent-bridge/src/policy.ts; run make generate.
 model: opencode-go/deepseek-v4.1-flash
-thinking: medium
+thinking: low
 tools:
   - read
   - grep

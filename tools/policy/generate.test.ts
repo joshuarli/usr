@@ -119,7 +119,7 @@ test("FX interactive settings and native profiles derive from the shared Go pin 
       supports_tool_use: true,
       supports_vision: true,
       reasoning_efforts: {
-        medium: { thinking: { type: "enabled" }, reasoning_effort: "medium" },
+        low: { thinking: { type: "enabled" }, reasoning_effort: "low" },
         high: { thinking: { type: "enabled" }, reasoning_effort: "high" },
         max: { thinking: { type: "enabled" }, reasoning_effort: "max" },
       },
@@ -578,7 +578,7 @@ const dimensions: Dimension[] = [
 
   { name: "native scout model", mutate: p => { p.nativePi.goModels.scout.id = FIXTURE_MODEL } },
   { name: "native scout provider", mutate: p => { p.nativePi.goModels.scout.providerID = "fixture-provider" }, rejects: /FX profiles share one provider connection/ },
-  { name: "native scout variant", mutate: p => { p.nativePi.goModels.scout.variant = "low" } },
+  { name: "native scout variant", mutate: p => { p.nativePi.goModels.scout.variant = "high" } },
   { name: "native mechanic model", mutate: p => { p.nativePi.goModels.mechanic.id = FIXTURE_MODEL } },
   { name: "native mechanic variant", mutate: p => { p.nativePi.goModels.mechanic.variant = "low" } },
   { name: "native worker model", mutate: p => { p.nativePi.goModels.worker.id = FIXTURE_MODEL } },

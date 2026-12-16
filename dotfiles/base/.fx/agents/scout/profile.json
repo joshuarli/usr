@@ -1,7 +1,7 @@
 {
   "description": "Read-only inventory and evidence gathering.",
   "model": "deepseek-v4.1-flash",
-  "effort": "medium",
+  "effort": "low",
   "tools": [
     "toolbox",
     "read_file",
