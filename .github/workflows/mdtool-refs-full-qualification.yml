@@ -1,0 +1,147 @@
+name: Scoped complete mdtool references parity
+on:
+  push:
+    branches: [qualification/mdtool-refs-full-20261216]
+permissions:
+  contents: read
+jobs:
+  refs:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Compare complete planned native reference findings
+        shell: bash
+        run: |
+          set -euo pipefail
+          export XSH_MODULE_PATH="$PWD/tools/mdtool"
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          export MD_REFS_TMP="$tmp"
+          run_xsh() { sh bootstrap/xsh-run x86_64-unknown-linux-musl bootstrap/xsh-runtime.lock "$@"; }
+          for fixture in spans commands audit; do
+            run_xsh "tools/mdtool/tests/references-$fixture-test.xsh"
+          done
+          cat > "$tmp/audit.xsh" <<'XSH'
+          use reference_audit as refs
+          use reference_commands as commands
+          use reference_paths as paths
+          
+          type Document = {name: Str, source: Str, foreign: Bool, reader: Bool}
+          type Corpus = {tracked: List[Str], docs: List[Document], deps: List[Str], origin: Str?, commands: commands.Inventory}
+          proc plans(input: Corpus) -> List[refs.Plan] {
+            let paths_value = paths.index(input.tracked, input.deps)
+            var results = []
+            for doc in input.docs {
+              let context = refs.Context(paths: paths_value, commands: input.commands, own_origin: input.origin, foreign_skill: doc.foreign, reader_page: doc.reader)
+              results += [refs.prepare(doc.name, doc.source, context)]
+            }
+            results
+          }
+          proc main(mode: Str, input: Path, disk: Path) -> Result[Unit] {
+            let sets = json.read(input)?.require(List[Corpus])?
+            let results = [plans(set) for set in sets]
+            if mode == "probe" {
+              print json.encode([[plan.disk_candidates for plan in group] for group in results])?
+            } else {
+              let safe = json.read(disk)?.require(List[Map[Str, Bool]])?
+              var verified = []
+              for i in range(0, results.len()) {
+                verified += [[refs.finish(plan, safe[i]) for plan in results[i]]]
+              }
+              print json.encode(verified)?
+            }
+          }
+          XSH
+          python3 - <<'PY'
+          import dataclasses,inspect,json,os,re,subprocess,sys
+          from pathlib import Path
+          sys.path.insert(0,"tools/mdtool/src")
+          import mdtool
+          tmp=Path(os.environ["MD_REFS_TMP"])
+          root=Path.cwd()
+          fixture=tmp/"repo"; (fixture/"docs").mkdir(parents=True); (fixture/"scripts").mkdir()
+          (fixture/"docs/run.md").write_text("Run `docs/missing.md` then `make bad` and `./scripts/missing.sh`.\nCreate `docs/create.md`.\nOther repo: `docs/upstream.md`\n\n```sh\nsh scripts/live.sh\ncargo test -p absent\n```\n")
+          (fixture/"docs/readme.md").write_text("# Readme\n")
+          (fixture/"scripts/existing.sh").write_text("true\n")
+          (fixture/"scripts/live.sh").write_text("true\n")
+          (fixture/"Makefile").write_text(".PHONY: good\n")
+          (fixture/"Cargo.toml").write_text('[package]\nname="local"\n')
+          (fixture/"package.json").write_text('{"scripts":{"lint":"echo ok"}}')
+          tracked_fixture=["docs/run.md","docs/readme.md","scripts/existing.sh","Makefile","Cargo.toml","package.json"]
+          tracked_all=[n for n in subprocess.check_output(["git","ls-files","-z"]).decode().split("\0") if n]
+          sets=[]; expected=[]; roots=[]
+          src,first=inspect.getsourcelines(mdtool.ref_findings)
+          line=first+next(i for i,v in enumerate(src) if "out[start:] =" in v)
+          for checkout,tracked in ((fixture,tracked_fixture),(root,tracked_all)):
+              roots.append(str(checkout))
+              content={}
+              for n in tracked:
+                  p=checkout/n
+                  if not (p.is_file() and not p.is_symlink() and (mdtool.markdown(n) or p.name in {"package.json","Makefile","makefile","GNUmakefile"} or n.endswith((".mk","Cargo.toml")))):continue
+                  content[n]=p.read_text()
+              files=[n for n in tracked if n in content and mdtool.markdown(n)]
+              docs=[]
+              def trace(frame,event,arg):
+                  if event=="call" and frame.f_code is not mdtool.ref_findings.__code__:return None
+                  if event=="line" and frame.f_lineno==line:
+                      v=frame.f_locals; name=v["file"]
+                      docs.append({"name":name,"source":content[name],"foreign":v["foreign"],"reader":v["reader_page"]})
+                  return trace
+              sys.settrace(trace)
+              try: findings=mdtool.ref_findings(files,content,tracked=tracked,root=checkout)
+              finally: sys.settrace(None)
+              group={doc["name"]:[] for doc in docs}
+              for row in findings: group[row.file].append(dataclasses.asdict(row))
+              expected.append([group[doc["name"]] for doc in docs])
+              make=[text for n,text in content.items() if Path(n).name in {"Makefile","makefile","GNUmakefile"} or n.endswith(".mk")]
+              has,scripts,runnable=mdtool.package_names(content)
+              cargo={m.group(1) for n,text in content.items() if n.endswith("Cargo.toml") and (m:=re.search(r"(?m)^\s*name\s*=\s*['\"]([^'\"]+)",text.split("[dependencies]")[0]))}
+              deps=set()
+              for n,text in content.items():
+                  if Path(n).name!="package.json":continue
+                  try: data=json.loads(text)
+                  except ValueError:continue
+                  if isinstance(data,dict):
+                      for field in ("dependencies","devDependencies","peerDependencies","optionalDependencies"):
+                          if isinstance(data.get(field),dict):deps.update(data[field])
+              sets.append({"tracked":tracked,"docs":docs,"deps":sorted(deps),"origin":mdtool.origin_repo(checkout),"commands":{"has_makefile":bool(make),
+                  "make_targets":dict.fromkeys((n for body in make for n in mdtool.make_targets_of(body)),True),"has_package":has,"scripts":dict.fromkeys(scripts,True),
+                  "runnable":dict.fromkeys(runnable,True),"cargo_packages":dict.fromkeys(cargo,True)}})
+          for name,value in (("roots",roots),("input",sets),("old",expected)):
+              (tmp/name).write_text(json.dumps(value))
+          PY
+          run_xsh "$tmp/audit.xsh" -- probe "$tmp/input" "$tmp/safe" > "$tmp/probes"
+          python3 - <<'PY'
+          import json,os
+          from pathlib import Path
+          tmp=Path(os.environ["MD_REFS_TMP"])
+          checked=[]
+          for root,listing in zip(json.loads((tmp/"roots").read_text()),json.loads((tmp/"probes").read_text())):
+              root=Path(root).resolve()
+              found={}
+              for candidate in {item for names in listing for item in names}:
+                  assert not candidate.startswith("/")
+                  try:(root/candidate).resolve(strict=True).relative_to(root)
+                  except (OSError,ValueError):continue
+                  found[candidate]=True
+              checked.append(found)
+          (tmp/"safe").write_text(json.dumps(checked))
+          PY
+          run_xsh "$tmp/audit.xsh" -- finish "$tmp/input" "$tmp/safe" > "$tmp/current"
+          python3 - <<'PY'
+          import json,os
+          from pathlib import Path
+          tmp=Path(os.environ["MD_REFS_TMP"])
+          a,b,inputs=(json.loads((tmp/name).read_text()) for name in ("old","current","input"))
+          assert len(a)==len(b)==len(inputs)
+          for label,old,new,context in zip(("focused","tracked"),a,b,inputs):
+              assert len(old)==len(new)==len(context["docs"])
+              count=0
+              for doc,earlier,later in zip(context["docs"],old,new):
+                  assert earlier==later,(doc["name"],[r for r in earlier if r not in later][:3],[r for r in later if r not in earlier][:3])
+                  count+=len(later)
+              print(label,len(old),"documents;",count,"ordered full reference records match")
+          PY
