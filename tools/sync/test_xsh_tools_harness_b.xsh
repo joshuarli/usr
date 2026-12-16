@@ -1071,6 +1071,21 @@ proc desktop_version(c: xp.Case, version: Str) -> Result[Unit, Error] {
   Ok()
 }
 
+proc agent_desktop_retains_two_releases(c: xp.Case) -> Result[Unit, Error] {
+  start(c)?
+  begin(c)?
+  desktop_default(c)?
+  let first = step_unchecked(c, ["agent-desktop"], 0)?
+  desktop_version(c, "1.3.2")?
+  let second = step_unchecked(c, ["agent-desktop"], 0)?
+  desktop_version(c, "1.3.3")?
+  let third = step_unchecked(c, ["agent-desktop"], 0)?
+  xp.same_json("states", rig.states(first)? + rig.states(second)? + rig.states(third)?, ["applied", "applied", "applied"])?
+  let releases = regex.compile("^\\.local/share/agent-desktop-native/releases/v[\\d.]+-\\w+\x24")?
+  xp.same_int("releases", [name for name in third.home.keys() if releases.matches(name)].len(), 2)?
+  xp.expect([name for name in third.home.keys() if releases.matches(name) and "v1.3.1-" in name].len() == 0, "the oldest agent-desktop release was not pruned")
+}
+
 proc agent_desktop_installs_repeats_and_upgrades(c: xp.Case) -> Result[Unit, Error] {
   start(c)?
   begin(c)?
@@ -1454,6 +1469,10 @@ const RECORDED = [
 
 const LINUX_ONLY = "test_fx_folder_keeps_the_set_group_id_bit_its_home_passes_down_like_python"
 
+const UNRECORDED = [
+  "test_agent_desktop_retains_two_releases",
+]
+
 proc recorded_cases() -> Result[List[Str], Error] {
   let on_linux = system.uname()?.sysname == "Linux"
   Ok([OWNER + name for name in RECORDED if on_linux or name != LINUX_ONLY])
@@ -1478,6 +1497,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "test_ghostty_custom_refusals_match_python" => ghostty_custom_refusals(c)
     "test_ghostty_custom_unmanaged_application_and_launcher_match_python" => ghostty_custom_unmanaged_application_and_launcher(c)
     "test_ghostty_custom_platform_refusal_and_redirected_skip" => ghostty_custom_platform_refusal_and_redirected_skip(c)
+    "test_agent_desktop_retains_two_releases" => agent_desktop_retains_two_releases(c)
     "test_agent_desktop_installs_repeats_and_upgrades_like_python" => agent_desktop_installs_repeats_and_upgrades(c)
     "test_agent_desktop_release_discovery_refusals_match_python" => agent_desktop_release_discovery_refusals(c)
     "test_agent_desktop_archive_and_bundle_refusals_match_python" => agent_desktop_archive_and_bundle_refusals(c)
@@ -1489,4 +1509,4 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
   }
 }
 
-exit xp.suite(MODULE, recorded_cases()?, [OWNER + "test_a_corrupted_fixture_fails_the_replay"], dispatch, args)
+exit xp.suite(MODULE, recorded_cases()?, [OWNER + name for name in UNRECORDED] + [OWNER + "test_a_corrupted_fixture_fails_the_replay"], dispatch, args)

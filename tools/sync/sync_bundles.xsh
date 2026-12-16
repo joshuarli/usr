@@ -226,8 +226,9 @@ proc install_nodebuild(site: sync_locked.Site) -> Result[sync_locked.Effect, Err
     if sync_locked.followed_file(existing) and sync_inventory.runnable(existing) and capture(site, existing, ["--version"])?.code == 0 {
       sync_locked.link_symlink(launcher, existing.display())?
       let recorded = sync_locked.write_state(site, tool, expected)?
+      let discarded = sync_locked.retain(root, "^release-[0-9a-f]{40}$", [tag], 1) ?? []
       sync_locked.ok(site, f"Installed {site.dest}/node-build")
-      return Ok(sync_locked.Effect(claims: [sync_locked.owned("F", launcher), recorded], removed: [], changed: true))
+      return Ok(sync_locked.Effect(claims: [sync_locked.owned("F", launcher), recorded], removed: discarded, changed: true))
     }
     return Err(sync_locked.skip(site, tool, f"{release_dir} already exists"))
   }
@@ -257,9 +258,10 @@ proc install_nodebuild(site: sync_locked.Site) -> Result[sync_locked.Effect, Err
   let target = fp"{release_dir}/node/bin/node"
   sync_locked.link_symlink(launcher, target.display())?
   let recorded = sync_locked.write_state(site, tool, expected)?
+  let discarded = sync_locked.retain(root, "^release-[0-9a-f]{40}$", [tag], 1) ?? []
   sync_locked.ok(site, f"Installed {site.dest}/node-build")
   Ok(sync_locked.Effect(claims: claims + [sync_locked.owned("D", release_dir), sync_locked.owned("F", launcher), recorded],
-                        removed: [], changed: true))
+                        removed: discarded, changed: true))
 }
 
 proc read_lock(site: sync_locked.Site, tool: Str, triple: Str) -> Result[Locked, Error] {
@@ -517,10 +519,20 @@ proc activate(site: sync_locked.Site, zig: Zig, bundle: Path, state: Str, reused
     Err(_) => { return Err(sync_locked.skip(site, "zig", f"could not switch {zig.current}")) }
   }
   let recorded = sync_locked.write_state(site, "zig", state)?
+  var discarded = sync_locked.retain(zig.releases, "^release-[0-9a-f]{40}-[a-z0-9-]+$", [bundle.basename()], 1) ?? []
+  for prune in discarded {
+    let receipt = fp"{zig.releases}/.{prune.basename()}.json"
+    if (receipt.exists() ?? false) and !(receipt.is_symlink() ?? false) {
+      match receipt.remove() {
+        Ok(_) => discarded = discarded.push(receipt)
+        Err(_) => {}
+      }
+    }
+  }
   sync_locked.ok(site, f"Installed {zig.launcher} ({zig.tag})")
   Ok(sync_locked.Effect(claims: claims + [sync_locked.owned("D", bundle), sync_locked.owned("F", zig.receipt),
                                           sync_locked.owned("F", zig.launcher), sync_locked.owned("F", zig.current), recorded],
-                        removed: [], changed: true))
+                        removed: discarded, changed: true))
 }
 
 proc managed_directory(location: Path) -> Bool {

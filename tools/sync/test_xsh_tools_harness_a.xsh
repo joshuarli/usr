@@ -317,6 +317,26 @@ proc codex_default(c: xp.Case) -> Result[Unit, Error] {
   Ok()
 }
 
+proc codex_retains_two_releases(c: xp.Case) -> Result[Unit, Error] {
+  start(c)?
+  rig.use_platform(c, .Linux)?
+  begin(c)?
+  codex_default(c)?
+  let target = codex_target(.Linux)
+  let base = rig.home(c, ".codex/packages/standalone/releases")
+  var seeded: List[Path] = []
+  for version in ["0.160.0", "0.165.0", "0.168.0"] {
+    let dir = fp"{base.display()}/{version}-{target}"
+    dir.mkdir(parents: true)?
+    seeded = seeded.push(dir)
+  }
+  let installed = step_unchecked(c, ["codex"], 0)?
+  xp.same_json("state", rig.states(installed)?, ["applied"])?
+  xp.expect(xp.kind_at(seeded[0]) == "", "the oldest codex release was not pruned")?
+  xp.expect(xp.kind_at(seeded[1]) == "", "the second-oldest codex release was not pruned")?
+  xp.expect(xp.kind_at(seeded[2]) == "dir", "the newest previous codex release was not kept")
+}
+
 proc codex_install_repeat_and_legacy_reinstall(c: xp.Case) -> Result[Unit, Error] {
   start(c)?
   for platform in platforms() {
@@ -1388,6 +1408,7 @@ proc recorded_cases() -> Result[List[Str], Error] {
 }
 
 const UNRECORDED = [
+  "test_codex_retains_two_releases",
   "test_latest_harness_replaces_identified_older_installs",
   "test_latest_harness_keeps_old_install_on_bad_digest",
   "test_latest_harness_does_not_download_current_asset",
@@ -1402,6 +1423,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "test_claude_installer_failures_match_python" => claude_installer_failures(c)
     "test_claude_without_bash_fails_like_python" => claude_without_bash(c)
     "test_a_missing_file_command_warns_about_kept_launchers_like_python" => a_missing_file_command_warns_about_kept_launchers(c)
+    "test_codex_retains_two_releases" => codex_retains_two_releases(c)
     "test_codex_install_repeat_and_legacy_reinstall_match_python" => codex_install_repeat_and_legacy_reinstall(c)
     "test_current_codex_keeps_its_record" => current_codex_keeps_its_record(c)
     "test_a_symlinked_directory_launcher_is_replaced_like_python" => a_symlinked_directory_launcher_is_replaced(c)

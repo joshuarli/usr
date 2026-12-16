@@ -527,8 +527,9 @@ proc install_codex(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] 
     claims = claims.push(sync_locked.owned("F", host))
   }
   claims = claims.push(sync_locked.write_state(site, "codex", record)?)
+  let discarded = sync_locked.retain(releases, f"^{VERSION_CORE}(-[A-Za-z0-9.-]+)?-{target}$", [release_dir.basename()], 1) ?? []
   sync_locked.ok(site, f"Installed {launcher}")
-  Ok(sync_locked.Effect(claims: claims, removed: [], changed: true))
+  Ok(sync_locked.Effect(claims: claims, removed: discarded, changed: true))
 }
 
 pure json_class(encoded: Str) -> Str {

@@ -73,15 +73,6 @@ Next: 218
 - **Fix with:** none
 - **Effort:** M
 
-### USR-120 · P3 · Installed runtime generations accumulate with no retention
-
-- **Area:** Sync · operability
-- **Where:** tools/sync XSH installers for zig, node-build, codex and agent-desktop; tools/sync/sync_locked.xsh (retain); docs/sync.md
-- **Problem:** Only some versioned installers prune old releases. sync_locked.retain now keeps the selected tree plus one previous for the locked buildlib payloads (python3, git), Pi, ssh, oxish, pnpm and agent-browser, and Node keeps only the selected release; player removes its other release trees (f1986190), ghostty replaces a single app, and bctl and ffmpeg already pruned. zig, node-build, codex and agent-desktop still accumulate every installed release, and trees from older syncs are reclaimed only on that tool's next install.
-- **Recommendation:** Apply sync_locked.retain in each remaining versioned installer. Acceptance: after two upgrades each remaining tool's release directory holds at most two trees, with a test per installer.
-- **Fix with:** single-source-of-truth
-- **Effort:** S
-
 ### USR-141 · P3 · Verify su-exec privilege transition behavior
 
 - **Area:** Tests · privilege transitions

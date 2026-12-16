@@ -1243,6 +1243,35 @@ proc commands_run_with_the_managed_node_on_the_path(c: xp.Case) -> Result[Unit, 
   xp.expect([each for each in paths if inert.display() in each].len() == 0, "an inert node reached the path")
 }
 
+proc zig_and_node_build_retain_two_releases(c: xp.Case) -> Result[Unit, Error] {
+  let _ = zig(c)?
+  let _ = node(c)?
+  fresh_home(c)?
+  let releases = home(c, ".local/share/zig/releases")
+  var seeded: List[Path] = []
+  for letter in ["a", "b", "d"] {
+    let dir = fp"{releases}/release-{repeated(letter, 40)}-{triple()?}"
+    dir.mkdir(parents: true)?
+    seeded = seeded.push(dir)
+  }
+  let installed = run_tool(c, "zig")?
+  xp.same_json("zig state", states_of([installed])?, ["applied"])?
+  xp.expect(xp.kind_at(seeded[0]) == "", "the oldest zig release was not pruned")?
+  xp.expect(xp.kind_at(seeded[1]) == "", "the second-oldest zig release was not pruned")?
+  xp.expect(xp.kind_at(seeded[2]) == "dir", "the newest previous zig release was not kept")?
+  let node_root = home(c, ".local/share/node-build")
+  var old: List[Path] = []
+  for letter in ["a", "b", "d"] {
+    let dir = fp"{node_root}/release-{repeated(letter, 40)}"
+    dir.mkdir(parents: true)?
+    old = old.push(dir)
+  }
+  let built = run_tool(c, "node-build")?
+  xp.same_json("node-build state", states_of([built])?, ["applied"])?
+  xp.expect(xp.kind_at(old[0]) == "" and xp.kind_at(old[1]) == "", "old node-build releases were not pruned")?
+  xp.expect(xp.kind_at(old[2]) == "dir", "the newest previous node-build release was not kept")
+}
+
 proc tool_children_do_not_inherit_provisioning_secrets(c: xp.Case) -> Result[Unit, Error] {
   let recorder = r"""#!/bin/sh
 printf '%s/%s\n' "${TS_AUTHKEY-unset}" "${GH_TOKEN-unset}" >> "$HOME/../seen"
@@ -1402,6 +1431,7 @@ proc cases() -> Result[List[Str], Error] {
   if !hosted { found = found.push("XshToolsBundlesTests.test_uv_codesign_failure_matches_python") }
   if released { found = found.push("XshToolsBundlesTests.test_commands_run_with_the_managed_node_on_the_path_like_python") }
   if released { found = found.push("XshToolsBundlesTests.test_tool_children_do_not_inherit_provisioning_secrets") }
+  if released { found = found.push("XshToolsBundlesTests.test_zig_and_node_build_retain_two_releases") }
   found = found.push("XshToolsBundlesTests.test_uv_record_is_the_stripped_etag_like_python")
   found = found.push("XshToolsBundlesTests.test_uv_identity_ignores_the_body_of_a_server_that_ignores_range")
   found = found.push("XshToolsBundlesTests.test_probe_reads_a_bounded_body_and_falls_back_to_head_past_it")
@@ -1441,6 +1471,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "XshToolsBundlesTests.test_uv_codesign_failure_matches_python" => uv_codesign_failure(c)
     "XshToolsBundlesTests.test_commands_run_with_the_managed_node_on_the_path_like_python" => commands_run_with_the_managed_node_on_the_path(c)
     "XshToolsBundlesTests.test_tool_children_do_not_inherit_provisioning_secrets" => tool_children_do_not_inherit_provisioning_secrets(c)
+    "XshToolsBundlesTests.test_zig_and_node_build_retain_two_releases" => zig_and_node_build_retain_two_releases(c)
     "XshToolsBundlesTests.test_uv_record_is_the_stripped_etag_like_python" => uv_record_is_the_stripped_etag(c)
     "XshToolsBundlesTests.test_a_corrupted_fixture_fails_the_replay" => a_corrupted_fixture_fails_the_replay(c)
     "XshToolsBundlesTests.test_uv_identity_ignores_the_body_of_a_server_that_ignores_range" => uv_identity_ignores_the_body_of_a_server_that_ignores_range(c)

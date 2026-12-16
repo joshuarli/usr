@@ -931,9 +931,10 @@ proc install_desktop(site: sync_locked.Site) -> Result[sync_locked.Effect, Error
     }
   }
   let recorded = desktop_record(site)?
+  let discarded = sync_locked.retain(releases, "^v[0-9]+\\.[0-9]+\\.[0-9]+-[0-9a-f]{12}$", [release_dir.basename()], 1) ?? []
   sync_locked.ok(site, f"Installed agent-desktop {tag} with macOS helper")
   sync_locked.warn(site, "Warning: grant Accessibility and Screen Recording to the launching app in System Settings: run agent-desktop permissions --guide")
-  Ok(sync_locked.Effect(claims: data_claims + tree_claims + recorded.claims, removed: [], changed: true))
+  Ok(sync_locked.Effect(claims: data_claims + tree_claims + recorded.claims, removed: discarded, changed: true))
 }
 
 ## Install one tool; the caller merges the effect's claims under the writer lease when it changed.
