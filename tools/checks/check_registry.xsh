@@ -447,7 +447,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("ruff", [PYTHON], ["uvx", RUFF, "check", "{file}"], ["*.py"], needs: ["uvx"], per_file: true, lint: true),
     chk("ty", [PYTHON], ["uvx", TY, "check", "{file}"], ["*.py"], needs: ["uvx"], per_file: true, lint: true),
     chk("markdown-links", [MARKDOWN], py(["dotfiles/base/.local/bin/mdtool", "links", "--untracked", "{file}"]), ["*.md"], per_file: true),
-    chk("hook-fastpath", [HOOK_FASTPATH], py(["tools/hook-fastpath/test_replay.py"]), ["tools/hook-fastpath/", "harnesses.json",
+    chk("hook-fastpath", [HOOK_FASTPATH], py(["tools/hook-fastpath/test_replay.py", "tools/hook-fastpath/test_shell.py"]), ["tools/hook-fastpath/", "harnesses.json",
       "dotfiles/base/.claude/settings.json", "dotfiles/base/.codex/config.toml", "dotfiles/base/.config/devin/",
       "dotfiles/base/.local/bin/agent-disk-pressure", "dotfiles/base/.local/bin/standards", "dotfiles/base/.local/bin/agent-mail",
       "tools/mail/mail.py", "tools/standards/", "dotfiles/base/.agents/standards/"], tmpdir: true),

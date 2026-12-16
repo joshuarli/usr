@@ -358,6 +358,28 @@ proc a_replayed_module_follows_its_fixtures() -> Result[Unit, Error] {
   Ok()
 }
 
+# Tracked Python test files with no registered check, each with its reason. Empty today.
+const PY_TEST_EXCLUSIONS: List[Str] = []
+
+proc every_python_test_file_is_registered() -> Result[Unit, Error] {
+  let tracked = cd (source) { run.text git ls-files "*test_*.py" "*-test.py" }?
+  for file in tracked.lines() {
+    if file in PY_TEST_EXCLUSIONS { continue }
+    let parent = Path(file).parent().display()
+    var found = false
+    for check in registry {
+      if file in check.argv { found = true }
+      if !found {
+        for index in range(check.argv.len()) {
+          if check.argv[index] == parent and index > 0 and check.argv[index - 1] in ["discover", "-s"] { found = true }
+        }
+      }
+    }
+    xsh_test.expect(found, f"{file} is not run by any registered check")?
+  }
+  Ok()
+}
+
 proc xsh_checks_are_unrunnable_without_the_runtime_and_slow_ones_never_resolve_it() -> Result[Unit, Error] {
   let directory = fresh("asked")?
   let host = driver.Host(platform: .Linux, commands: ALL_COMMANDS, xsh_unavailable: asking, has_actions_lock: no_lock)
@@ -952,6 +974,7 @@ proc dispatch(name: Str) -> Result[Unit, Error] {
     "each-xsh-test-module-selects-its-own-check" => each_xsh_test_module_selects_its_own_check()
     "an-xsh-hosted-test-module-follows-its-launcher-harness-and-recordings" => an_xsh_hosted_test_module_follows_its_launcher_harness_and_recordings()
     "a-replayed-module-follows-its-fixtures" => a_replayed_module_follows_its_fixtures()
+    "every-python-test-file-is-registered" => every_python_test_file_is_registered()
     "xsh-checks-are-unrunnable-without-the-runtime-and-slow-ones-never-resolve-it" => xsh_checks_are_unrunnable_without_the_runtime_and_slow_ones_never_resolve_it()
     "per-file-checks-expand-once-per-changed-script" => per_file_checks_expand_once_per_changed_script()
     "glob-patterns-follow-fnmatch" => glob_patterns_follow_fnmatch()
@@ -1013,6 +1036,7 @@ const CASES = ["workflow-lint-checks-follow-sources-and-workflow-changes",
          "each-xsh-test-module-selects-its-own-check",
          "an-xsh-hosted-test-module-follows-its-launcher-harness-and-recordings",
          "a-replayed-module-follows-its-fixtures",
+         "every-python-test-file-is-registered",
          "xsh-checks-are-unrunnable-without-the-runtime-and-slow-ones-never-resolve-it",
          "per-file-checks-expand-once-per-changed-script",
          "glob-patterns-follow-fnmatch",

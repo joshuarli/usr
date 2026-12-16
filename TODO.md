@@ -325,15 +325,6 @@ Next: 218
 - **Fix with:** single-source-of-truth
 - **Effort:** S
 
-### USR-199 · P4 · Test files exist that no registered check runs
-
-- **Area:** Tests · registry
-- **Where:** tools/hook-fastpath/test_shell.py; tools/checks/check_registry.xsh
-- **Problem:** One test file passes when run directly (2 tests) but no check in tools/checks/check_registry.xsh runs it, so changes to its subject are never tested. tools/sync/test_xsh_tools_journey.xsh is excluded deliberately as a live check.
-- **Recommendation:** Register it with covers for its subject, and add an invariant to tools/checks/tests/test.xsh that every tracked *-test.py and test_*.py is registered or listed as deliberately excluded. Acceptance: the invariant passes and fails when a new unregistered test file is added.
-- **Fix with:** single-source-of-truth
-- **Effort:** S
-
 ### USR-201 · P4 · mail.py has a type defect that needs a usr-hook release to fix
 
 - **Area:** agent-mail · types
