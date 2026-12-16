@@ -17,7 +17,7 @@ Planning only: it turns a goal into a draft campaign in `docs/roadmap.md` worth 
 - **An approved artifact is the spec.** If earlier work left owner-approved output (reviewed mocks, a frozen baseline, a reference), the campaign reproduces it. It does not reinterpret it.
 - **Every deliverable has runnable proof** with an explicit threshold. Build the minimum missing gate for the first edit class and schedule one real end-to-end pilot before expanding the harness. Give each infrastructure item an exit test and the delivery it must unblock.
 - **Read the roadmap** (`docs/roadmap.md`), its **Later** entries, the git history of its past campaigns, and `DECISIONS.md`. Reuse their house style, sequence the new items against the ones already planned, and design out why the weak ones fell short (a goal judged by words, not artifacts).
-- **Settle what the evidence settles.** Technical blockers go in the plan as parent work. Do not ask the owner about them; preflight asks the one batch of owner decisions, so do not run a second round.
+- **Settle what the evidence settles.** Prescribe the selected donor, revision, tools and architecture where the evidence warrants them. Carry forward existing research and its conclusions; do not assign another selection survey to implementers. Technical blockers go in the plan as parent work. Do not ask the owner about them; preflight asks the one batch of owner decisions, so do not run a second round.
 - **No code.** Write the roadmap and the files it needs to be executable, nothing else. Commit only the roadmap.
 
 ## Steps

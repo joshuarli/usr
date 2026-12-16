@@ -1,6 +1,6 @@
 ---
 name: campaign-preflight
-description: "Use for /campaign-preflight on a draft campaign in docs/roadmap.md: turn it into a final, sequenced plan an agent can execute unattended, with every major decision answered, feature and test parity before optimization, and a fast verification loop: ultrareview for a roadmap campaign."
+description: "Use for /campaign-preflight on a draft campaign in docs/roadmap.md: turn it into a final, sequenced plan an agent can execute unattended, with every major decision answered, early end-to-end parity and correctness-gated optimization, and a fast verification loop: ultrareview for a roadmap campaign."
 disable-model-invocation: true
 metadata:
   opencode/autoinvoke: "false"
@@ -13,7 +13,7 @@ The roadmap, `docs/roadmap.md`, is the only thing the executing agent has once t
 ## The bar
 
 - **Unattended.** No question is left for runtime. Every decision is made in the doc, or delegated with a bound and a tie-break, so the executor has judgment inside the bounds and nothing to wait for. It stops only when every local deliverable is met or every remaining item is parked behind a hard stop. Proof that needs hardware, hosts, or services the executor lacks goes on a **Needs environment** list and does not hold the campaign open.
-- **Parity first, optimization last.** Feature-completeness and test parity come first, because a campaign that polishes before it works is too slow. Optimization, size, and polish items are the final phases, and until then product-performance budgets are measured and logged, not gating unless the owner requires them. Repairs to the execution loop may happen earlier when needed for useful delivery, with a bounded exit test.
+- **Parity before optimization of the affected behavior, not a global barrier.** Deliver an end-to-end slice early. Start independent conformance, profiling, benchmarks and formal proof where useful as soon as inputs are stable. Optimize a measured bottleneck once its behavior has a reference and executable acceptance; it need not wait for unrelated feature parity. Defer broad optimization, size work and polish that would impede delivery. Product-performance budgets gate when the owner or the contract requires them.
 - **Autonomy with a floor.** The executor makes the judgment calls and records only those a later slice depends on. It also fixes anything egregiously slow or plainly broken that it meets, to thresholds the doc states in numbers.
 - **Checkable.** Every deliverable has a proof an agent can run, and "done" never waits on the owner.
 - **Delivered in slices.** Each item is a slice with one local acceptance command that runs in minutes. Slices that own disjoint files run in parallel by default; slices that share files run serially. The doc invokes the [parent steering checkpoint](../orchestrate/references/campaigns.md#parent-steering-checkpoint) after each accepted slice.
