@@ -2,6 +2,7 @@
 
 use markdown_anchors as anchors
 use source
+use git_history
 
 ## One local Markdown finding, in source order.
 export type Finding = {file: Str, line: Int, col: Int, code: Str, severity: Str, message: Str, target: Str}
@@ -60,7 +61,7 @@ pure finding(file: Str, link: Link, code: Str, severity: Str, message: Str) -> F
 
 ## Check inline relative links and fragments in ordinary Markdown.
 ## Site routes, references, RST/MDX, and non-local destinations are not audited here.
-export proc check(root: FsRoot, base: Path, file: Str, text: Str) -> Result[List[Finding], Error] {
+export proc check(root: FsRoot, base: Path, file: Str, text: Str, snapshot: git_history.Tree?) -> Result[List[Finding], Error] {
   var findings: List[Finding] = []
   var cache: Map[List[Str]] = {}
   for link in spans(text) {
@@ -72,7 +73,8 @@ export proc check(root: FsRoot, base: Path, file: Str, text: Str) -> Result[List
     let target = if path == "" { file } else { normalized(file, path) }
     if let name = target {
       let relative = Path(name).require(RelPath)?
-      let kind = source.kind(root, base, relative) ?? {
+      let classified = if let tree = snapshot { git_history.kind(tree, root, base, relative) } else { source.kind(root, base, relative) }
+      let kind = classified ?? {
         |_error|
         findings = findings + [finding(file, link, "L001", "error", "destination does not exist or escapes root")]
         continue
@@ -88,8 +90,14 @@ export proc check(root: FsRoot, base: Path, file: Str, text: Str) -> Result[List
         existing
       } else {
         let content = if name == file { text } else {
-          let read = source.read(root, base, relative) ?? { |_error| continue }
-          if let bytes = read { bytes.utf8() ?? { |_error| continue } } else { continue }
+          if let tree = snapshot {
+            let target_text = git_history.target_text(tree, root, base, relative) ?? { |_error| continue }
+            guard let found = target_text else { continue }
+            found
+          } else {
+            let read = source.read(root, base, relative) ?? { |_error| continue }
+            if let bytes = read { bytes.utf8() ?? { |_error| continue } } else { continue }
+          }
         }
         let scanned = anchors.scan(content, false, "")
         var unique: Map[Bool] = {}

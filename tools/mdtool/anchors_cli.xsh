@@ -78,7 +78,7 @@ proc execute(opts: Options) -> Result[Unit, Error] {
   let context = repository_scope.open(opts.root, opts.untracked)?
   let base = context.base
   let root = context.root
-  let selected = repository_scope.select(context, opts.paths, true)?
+  let selected = repository_scope.select(context, opts.paths, true, false)?
   let styles = sites(context.names)
   for name in selected {
     let rel = Path(name).require(RelPath)?

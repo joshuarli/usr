@@ -49,3 +49,28 @@ compare "$repo/docs/nested" links --quiet --json docs/sparse.md
 compare "$repo/docs/nested" links --quiet --json ../../escape
 compare "$repo/docs/nested" links --root "$repo/README.md" --quiet --json .
 printf 'mdtool shared repository scope parity passed\n'
+
+history="$tmp/history"
+mkdir -p "$history/docs"
+printf '# Unchanged\n[anchor](target.md#kept)\n' > "$history/docs/untouched.md"
+printf '# Kept\n' > "$history/docs/target.md"
+printf '[moved old issue](already-missing.md)\n' > "$history/docs/moved.md"
+printf '[old issue fixed](fixed-missing.md)\n' > "$history/docs/fixed.md"
+git -C "$history" init -q
+git -C "$history" add .
+git -C "$history" -c user.name=Test -c user.email=test@example.invalid commit -qm base
+printf '# Different heading\n' > "$history/docs/target.md"
+printf '# Moved existing issue\n\n[moved old issue](already-missing.md)\n' > "$history/docs/moved.md"
+printf '# Fixed\n' > "$history/docs/fixed.md"
+printf '[new issue](untracked-missing.md)\n' > "$history/docs/new.md"
+zero=$(git -C "$history" status --porcelain=v1)
+compare "$history/docs" links --since HEAD --quiet --json docs
+test "$(wc -l < "$tmp/new")" -eq 1
+grep -F 'docs/untouched.md' "$tmp/new" >/dev/null
+compare "$history/docs" links --since=HEAD --untracked --quiet --json docs
+test "$(wc -l < "$tmp/new")" -eq 2
+grep -F 'docs/new.md' "$tmp/new" >/dev/null
+test "$(git -C "$history" status --porcelain=v1)" = "$zero"
+mkdir "$tmp/standalone"
+compare "$tmp/standalone" links --since HEAD --quiet --json
+printf 'mdtool historical findings selection parity passed\n'

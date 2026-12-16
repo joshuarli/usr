@@ -72,10 +72,10 @@ export proc open(home: Str?, untracked: Bool) -> Result[Scope, Error] {
 
 ## Resolve ordered scope once. Only anchors may include an explicit untracked file
 ## without widening the project inventory; its ancestors are never inferred.
-export proc select(context: Scope, raw: List[Str], anchors: Bool) -> Result[List[Str], Error] {
+export proc select(context: Scope, raw: List[Str], anchors: Bool, require_matches: Bool) -> Result[List[Str], Error] {
   var options: List[Str] = []
   for value in raw { options = options + [normalize(value)?] }
-  if !anchors {
+  if require_matches {
     for option in options {
       if option != "." and [name for name in context.names if includes(name, option)].is_empty() {
         return Err(ScopeError.Invalid(f"scope matches no files: {option}; use --untracked for new files"))

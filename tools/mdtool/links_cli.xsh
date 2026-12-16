@@ -4,14 +4,20 @@ use markdown_links as links
 use source
 use report
 use metadata
+use git_history
 use repository_scope
 use sphinx_labels
 
 error UsageError = Invalid(message: Str)
 
+pure identity(finding: links.Finding) -> Str {
+  finding.code + "\0" + finding.file + "\0" + finding.target
+}
+
 proc main() -> Result[Int, Error] {
   var home: Str? = null
   var untracked = false
+  var since: Str? = null
   var paths: List[Str] = []
   var verbose = false
   var quiet = false
@@ -31,6 +37,12 @@ proc main() -> Result[Int, Error] {
       home = word.byte_slice(7)
     } else if !pos and word == "--untracked" {
       untracked = true
+    } else if !pos and word == "--since" {
+      if i >= args.len() { return Err(UsageError.Invalid("--since requires a revision")) }
+      since = args[i]
+      i += 1
+    } else if !pos and word.starts_with("--since=") {
+      since = word.byte_slice(8)
     } else if !pos and word == "--verbose" {
       verbose = true
     } else if !pos and word == "--json" {
@@ -45,9 +57,10 @@ proc main() -> Result[Int, Error] {
   }
   if json_lines and verbose { return Err(UsageError.Invalid("--json and --verbose are mutually exclusive")) }
   let context = repository_scope.open(home, untracked)?
-  let selected = repository_scope.select(context, paths, false)?
+  let selected = repository_scope.select(context, paths, false, true)?
   let base = context.base
   let root = context.root
+  if since != null and !context.git { return Err(UsageError.Invalid("--since requires a Git repository")) }
   let declared = metadata.load(root)?
   var sphinx_scopes: List[Str] = []
   var findings: List[links.Finding] = []
@@ -66,11 +79,29 @@ proc main() -> Result[Int, Error] {
     if sphinx { sphinx_scopes = sphinx_scopes + [file] }
     if ordinary {
       let content = source.read(root, base, relative)?
-      if let bytes = content { findings = findings + links.check(root, base, file, bytes.utf8()?)? }
+      if let bytes = content { findings = findings + links.check(root, base, file, bytes.utf8()?, null)? }
     }
   }
   if !sphinx_scopes.is_empty() {
+    if since != null { return Err(UsageError.Invalid("--since is not yet supported for Sphinx links")) }
     findings = findings + sphinx_labels.check(root, declared, sphinx_scopes, if context.git { [name for name in context.names if name not in context.sparse] } else { null })?
+  }
+  if let revision = since {
+    let snapshot = git_history.open(base, revision)?
+    let prior = repository_scope.Scope(base:, root:, git: true, names: snapshot.names, sparse: [])
+    let old_files = repository_scope.select(prior, paths, false, false)?
+    var baseline: Map[Bool] = {}
+    for file in old_files {
+      let name = file.lower()
+      if !name.ends_with(".md") and !name.ends_with(".markdown") { continue }
+      let entry = Path(file).require(RelPath)?
+      if let text = git_history.blob_text(snapshot, entry)? {
+        for finding in links.check(root, base, file, text, snapshot)? {
+          baseline = baseline.set(identity(finding), true)
+        }
+      }
+    }
+    findings = [finding for finding in findings if identity(finding) not in baseline]
   }
   report.emit(findings, selected.len(), report.Options(quiet:, verbose:, json_lines:))
 }
