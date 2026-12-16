@@ -15,16 +15,16 @@ pure severity_rank(severity: Str) -> Int {
   if severity == "error" { 0 } else if severity == "warn" { 1 } else { 2 }
 }
 
-type Group = {severity: Str, code: Str, message: Str, targets: Map[List[links.Finding]], count: Int}
+type FindingGroup = {severity: Str, code: Str, message: Str, targets: Map[List[links.Finding]], count: Int}
 
 type GroupKey = {a_severity: Int, b_code: Str, c_message: Str}
 
-pure group_key(row: Group) -> GroupKey {
+pure group_key(row: FindingGroup) -> GroupKey {
   {a_severity: severity_rank(row.severity), b_code: row.code, c_message: row.message}
 }
 
 proc grouped(findings: List[links.Finding]) {
-  var groups: Map[Group] = {}
+  var groups: Map[FindingGroup] = {}
   for item in findings {
     let id = item.severity + "\0" + item.code + "\0" + item.message
     var group = groups.get(id) ?? {severity: item.severity, code: item.code, message: item.message, targets: {}, count: 0}
