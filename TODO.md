@@ -57,7 +57,6 @@ Next: 218
 - **Recommendation:** After the Go reset run npm run spike:fx -- --live opencode-go (ACP transport, bounded six jobs plus one correction), independently check results, record usage including compaction, then the Contributor Spark scout/mechanic cells.
 - **Fix with:** none
 - **Effort:** M
-- **Blocked by:** external: bounded live FX run on the OpenCode Go DeepSeek route needs the Go monthly allowance reset and spend approval; roadmap Phase 2 is parked
 
 ### USR-88 · P3 · FX 0.0.17 built-in web_fetch cannot be prevented, giving read-only FX tiers public-URL egress
 
@@ -67,7 +66,6 @@ Next: 218
 - **Recommendation:** Before routing any read-only tier to FX, requalify a newer FX release that honors a deny rule for web_fetch, or contain FX network egress at the OS level to the provider endpoint; keep the detection stop either way.
 - **Fix with:** security
 - **Effort:** M
-- **Blocked by:** external: a newer FX release that honors a deny rule for web_fetch or an owner-approved OS-level egress containment design for FX
 
 ### USR-89 · P3 · FX pin carries workarounds for three 0.0.17 upstream defects that need requalification on upgrade
 
@@ -77,7 +75,6 @@ Next: 218
 - **Recommendation:** When adopting a newer FX release, update pin.json per target, rerun npm run spike:fx -- --local plus experiment/fx/linux.sh arm64 and amd64, and drop each workaround only with a reproduction showing it is fixed.
 - **Fix with:** none
 - **Effort:** M
-- **Blocked by:** external: a newer FX release exists to requalify the pin against (spike:fx local plus linux arm64/amd64); none adopted yet
 
 ### USR-141 · P3 · Verify su-exec privilege transition behavior
 
@@ -157,7 +154,6 @@ Next: 218
 - **Recommendation:** If FX is promoted, choose production wall and step budgets, make the cap an admitted policy value rather than a constant, and qualify a long real task under it.
 - **Fix with:** none
 - **Effort:** S
-- **Blocked by:** owner: approved production FX wall and step budgets if FX is promoted after live proof in USR-87 and USR-88
 
 ### USR-92 · P4 · Retiring pi-build would still leave the pinned Pi runtime without a producer
 
