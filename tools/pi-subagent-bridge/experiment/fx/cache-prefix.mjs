@@ -5,6 +5,9 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { join } from 'node:path'
 import { pathToFileURL, fileURLToPath } from 'node:url'
 import { FX_TARGET, pin } from './pin.mjs'
+import { installSignalGuard } from './cache-runtime.mjs'
+
+let activeGuard = null
 
 export const PREFIX_BOUNDARY = Object.freeze({
   definition: 'Exact raw request bytes up to the messages array + all contiguous leading system messages (in order) + every top-level field after messages (tools, tool_choice, parallel_tool_calls, max_tokens, effort/request fields), excluding conversation messages after the leading system prefix.',
@@ -340,7 +343,12 @@ function makeSse(record, action) {
 
 function spawnFx(binary, args, { cwd, env }) {
   return new Promise(resolve => {
+    if (activeGuard?.interrupted) {
+      resolve({ code: null, signal: activeGuard.interrupted, stdout: '', stderr: 'interrupted', json: null, timedOut: false })
+      return
+    }
     const child = spawn(binary, args, { cwd, env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] })
+    activeGuard?.track(child)
     let stdout = '', stderr = '', timedOut = false
     child.stdout.on('data', chunk => { stdout += chunk; if (stdout.length > 4 * 1024 * 1024) killGroup(child.pid, 'SIGKILL') })
     child.stderr.on('data', chunk => { stderr += chunk; if (stderr.length > 1024 * 1024) killGroup(child.pid, 'SIGKILL') })
@@ -491,6 +499,8 @@ export async function runCachePrefixCheck(options = {}) {
     }
   }
 
+  const guard = installSignalGuard('cache-prefix')
+  activeGuard = guard
   try {
     const baselinePrompt = 'cache-prefix baseline session'
     registerScript('same_session_multi_turn', baselinePrompt, [
@@ -691,6 +701,8 @@ export async function runCachePrefixCheck(options = {}) {
   } finally {
     server.closeAllConnections()
     await new Promise(resolve => server.close(resolve))
+    activeGuard = null
+    guard.finish()
   }
 
   const report = {
@@ -710,12 +722,37 @@ export async function runCachePrefixCheck(options = {}) {
   return report
 }
 
+const USAGE = `Usage: node tools/pi-subagent-bridge/experiment/fx/cache-prefix.mjs [--output path]
+
+Run deterministic FX prompt-prefix checks against the pinned loopback fixture.
+
+Options:
+  --output path  Write the JSON report to path
+  -h, --help     Show this help
+
+Example:
+  TMPDIR="$PWD/.work/tmp" node tools/pi-subagent-bridge/experiment/fx/cache-prefix.mjs`
+
 async function main() {
   const args = process.argv.slice(2)
+  if (args.includes('-h') || args.includes('--help')) {
+    console.log(USAGE)
+    return
+  }
   let output
   for (let index = 0; index < args.length; index++) {
-    if (args[index] === '--output') output = args[++index]
-    else throw new Error('usage: cache-prefix.mjs [--output path]')
+    if (args[index] === '--output') {
+      output = args[++index]
+      if (!output || output.startsWith('--')) {
+        console.error('cache-prefix.mjs: --output requires a path\n\n' + USAGE)
+        process.exitCode = 2
+        return
+      }
+    } else {
+      console.error(`cache-prefix.mjs: unknown argument ${args[index]}\n\n` + USAGE)
+      process.exitCode = 2
+      return
+    }
   }
   const report = await runCachePrefixCheck({ output })
   const summary = {

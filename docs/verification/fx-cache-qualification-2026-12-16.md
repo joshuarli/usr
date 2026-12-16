@@ -62,8 +62,9 @@ and live concurrency >4 as open qualification items.
 
 ## Outcome 1: deterministic prefix byte stability
 
-Scripts added: `experiment/fx/cache-prefix.mjs` and
-`experiment/fx/cache-prefix.test.mjs`.
+Scripts added: `experiment/fx/cache-prefix.mjs`,
+`experiment/fx/cache-prefix.test.mjs`, shared `experiment/fx/cache-runtime.mjs`
+and CLI/signal tests in `experiment/fx/cache-cli.test.mjs`.
 
 **Prefix boundary.** The checker operates on exact raw request bytes, not
 re-serialized JSON. It hashes the bytes before `messages`, all contiguous
@@ -73,15 +74,15 @@ leading system prefix. Component hashes are reported alongside a composite
 `prefix_sha256`. OpenAI Chat Completions prompt caching matches this stable
 prefix region.
 
-**Baseline component hashes (run root `.work/tmp/fx-cache-prefix-RulQDZ`):**
+**Baseline component hashes (run root `.work/tmp/fx-cache-prefix-nXNr3Y`):**
 
 | Component | Bytes | SHA-256 |
 | --- | ---: | --- |
 | head (before `messages`) | 90 | `dc25239ce0f8533f512f8a2bff7a1004e4a6de062662052eb92e561e1a4a40be` |
-| leading system messages | 10,050 | `10cd26bac514b61494f1cf1a15afbda428f8cb08ccc833296471f3cfa79e4b84` |
+| leading system messages | 10,050 | `e663bd2826b7ec21f270d7603271fa3027a30a71fe13b901024b20632b02d12e` |
 | tools field | 3,269 | `1dfe99b20d4a1c1710451b1da4e8f7c4bd32b519eff3146d36a627322b2030b1` |
 | tail fields after `messages` | 3,321 | `93d86579cbbfa584bb413028a3d7dcd7aee8bc71e8032cd1b67f29bb6def0145` |
-| **composite prefix** | **13,461** | **`83a2095a68b0f8dcbf239d5d024f27ba34a49b518805e8b81d030701202dc608`** |
+| **composite prefix** | **13,461** | **`73d70f61e77723c706c5cb8df8d3cacb5d4555fb737c7ce033fed49d7337051e`** |
 
 The workspace absolute path is part of the turn-context system message, so
 these hashes are specific to the recorded run root; the stability invariant was
@@ -89,12 +90,12 @@ checked inside each run.
 
 | Scenario | Requests | Sessions | Prefix hash | Result |
 | --- | ---: | --- | --- | --- |
-| Same-session multi-turn | 3 | `ypbjFpisA7X7` | `83a2095a…c608` on all 3 | Pass: 0 prefix diff across growing history |
-| Fresh session, same profile | 3 | `03uxvWM7EtSu` (distinct from baseline) | `83a2095a…c608` on all 3 | Pass: identical prefix to baseline and within session |
-| Four concurrent sessions | 8 (2 each) | `lVOjF_c-snZe`, `kPtANjvdsdOA`, `JRKXBkIl2WJq`, `5x34gfJgOC8W` | `83a2095a…c608` on all 8 | Pass: all sessions identical |
-| Resume after adding skill `gamma` | 2 | Original `ypbjFpisA7X7` retained and returned | `83a2095a…c608` on both | Pass: prefix unchanged; gamma not in fixed menu; toolbox change note appended to user message content |
-| Fresh sessions after adding `gamma` | 4 (2 sessions × 2 turns) | `WGmdIm3ECK6k`, second session | `c4e0815dd0b8d099be6371efacca568eae2364dcf5ea7e4ba1fa3c1e64b146e2` on all 4 | Pass: deterministic sorted menu `alpha, gamma, middle, zeta` |
-| `--tool-placement web_fetch=toolbox` toggle | 4 (2 sessions × 2 turns) | `EVg3kvzy7m-z`, `i3G6yaSfsELP` | `c6ad50f95c02489b049b7d422ae659949f52647843aa44b53dbe7bd9f8b1fc68` on all 4 | Pass: deterministic within and across sessions; expected prefix change |
+| Same-session multi-turn | 3 | `lVfQpinssl7-` | `73d70f61…051e` on all 3 | Pass: 0 prefix diff across growing history |
+| Fresh session, same profile | 3 | `5fbr7UgPWRks` (distinct from baseline) | `73d70f61…051e` on all 3 | Pass: identical prefix to baseline and within session |
+| Four concurrent sessions | 8 (2 each) | `5cG7emxO5aTf`, `6hoF7Z6ufEKD`, `hrYnssc7VZoR`, `5wqxXcLCYGYL` | `73d70f61…051e` on all 8 | Pass: all sessions identical |
+| Resume after adding skill `gamma` | 2 | Original `lVfQpinssl7-` retained and returned | `73d70f61…051e` on both | Pass: prefix unchanged; gamma not in fixed menu; toolbox change note appended to user message content |
+| Fresh sessions after adding `gamma` | 4 (2 sessions × 2 turns) | `gFhlpboJ33tz`, `9r9aFFskUmNh` | `e84eb770df7576c16a7f29e52a557794a08618ed1d71207dea77a21f6a5fdcfd` on all 4 | Pass: deterministic sorted menu `alpha, gamma, middle, zeta` |
+| `--tool-placement web_fetch=toolbox` toggle | 4 (2 sessions × 2 turns) | `9Gd1vPnyX4pM`, `JGAPiuhRi9p9` | `8360f8520f08aa4683613c08c1af8bfbe5a85efb610e3bcd0ab4bdb6a82327a2` on all 4 | Pass: deterministic within and across sessions; expected prefix change |
 
 **Observed diffs (recorded as intended behavior checks):**
 
@@ -124,7 +125,8 @@ TMPDIR="$PWD/.work/tmp" node --test tools/pi-subagent-bridge/experiment/fx/cache
 ## Outcome 2: session-affinity investigation and helper fix proposal
 
 Scripts added: `experiment/fx/cache-affinity.mjs` and
-`experiment/fx/cache-affinity.test.mjs`.
+`experiment/fx/cache-affinity.test.mjs` (with the shared signal/child cleanup
+helper and CLI tests described under Outcome 1).
 
 **Source findings.** In pinned FX source:
 `src/core/auth/command_auth.zig` caches one command-auth token and its headers
@@ -144,7 +146,7 @@ reuses the saved `fxHome` (`fx.ts` `preflightResume` returns `saved.fxHome` and
 generated helper does not preserve its affinity header.
 
 **Deterministic loopback evidence (pinned FX, exit 0, run root
-`.work/tmp/fx-cache-affinity-x9hY3c`):**
+`.work/tmp/fx-cache-affinity-7dnZtv`):**
 
 | Case | Helper invocations | Request headers | Finding |
 | --- | ---: | --- | --- |
@@ -152,7 +154,7 @@ generated helper does not preserve its affinity header.
 | Fresh process | 1 | `fixture-session-2` on both | New header; differs from baseline |
 | Resume in new process (`--resume`) | 1 | `fixture-session-3` on both; native session id retained | Stable within resumed process, but changed from baseline |
 | ACP: 2 sessions, 3 prompts, one process | 1 | `fixture-session-4` on all 3 | Header shared across ACP sessions/prompts in one process |
-| Direct generated helper probe, 2 invocations | n/a | `E5AB3BEC-4512-45E1-8A10-7E1B509298C9`, then `E1554729-3A66-4DE3-B5EE-25191E102E4B` | Fresh UUID per invocation; token hash identical (`57acf38d…`) |
+| Direct generated helper probe, 2 invocations | n/a | `2ADCF178-603C-429E-8892-EC1C9A44CF9E`, then `230F6F21-477D-48EB-8FB9-C3493C6A955C` | Fresh UUID per invocation; token hash identical (`57acf38d…`) |
 
 The loopback report verdict is `pass` with all six invariants true:
 `within_process_turns_stable`, `helper_cached_per_fx_process`,
@@ -382,13 +384,20 @@ recomputation, and the recomputation is idempotent under the new unit test.
 ```sh
 TMPDIR="$PWD/.work/tmp" node tools/pi-subagent-bridge/experiment/fx/cache-affinity.mjs
 # exit 0; verdict=pass; all 6 affinity invariants true
-TMPDIR="$PWD/.work/tmp" node --test tools/pi-subagent-bridge/experiment/fx/cache-affinity.test.mjs
-# exit 0; 1/1 test passed
+TMPDIR="$PWD/.work/tmp" node --test tools/pi-subagent-bridge/experiment/fx/cache-*.test.mjs
+# exit 0; 14/14 tests passed across prefix, affinity, live and CLI/signal suites
+node --check tools/pi-subagent-bridge/experiment/fx/cache-runtime.mjs
 node --check tools/pi-subagent-bridge/experiment/fx/cache-prefix.mjs
 node --check tools/pi-subagent-bridge/experiment/fx/cache-affinity.mjs
 node --check tools/pi-subagent-bridge/experiment/fx/cache-live.mjs
 # exit 0 each
 ```
+
+The experiment CLIs expose `-h/--help` with examples and reject unknown or
+missing option values with exit 2. Shared `cache-runtime.mjs` tracks detached
+children and re-raises SIGINT/SIGTERM after killing them so an interrupted
+experiment does not leave FX/Pi child processes running; `cache-cli.test.mjs`
+covers help/usage and a real SIGINT smoke test.
 
 ## Promotion-gate verdict table
 

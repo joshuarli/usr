@@ -6,9 +6,11 @@ import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSyn
 import { join } from 'node:path'
 import { pathToFileURL, fileURLToPath } from 'node:url'
 import { extractRequestPrefix } from './cache-prefix.mjs'
+import { installSignalGuard } from './cache-runtime.mjs'
 import { FX_TARGET, pin } from './pin.mjs'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
+let activeGuard = null
 const scratchRoot = join(root, '.work/tmp')
 const FX_BINARY = process.env.FX_BIN ?? join(root, '.work/tmp/fx-spike', FX_TARGET, 'installed-home/.local/bin/fx')
 const PI_BINARY = process.env.PI_BIN ?? '/Users/josh/.local/bin/pi'
@@ -196,8 +198,13 @@ function startProxy() {
 
 function runChild({ binary, args, cwd, env, timeoutMs = 300000, onQuota }) {
   return new Promise(resolve => {
+    if (activeGuard?.interrupted) {
+      resolve({ code: null, signal: activeGuard.interrupted, stdout: '', stderr: 'interrupted', timedOut: false, quotaKilled: false, elapsedMs: 0 })
+      return
+    }
     const startedAt = performance.now()
     const child = spawn(binary, args, { cwd, env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] })
+    activeGuard?.track(child)
     let stdout = '', stderr = '', timedOut = false, quotaKilled = false
     const stop = () => {
       quotaKilled = true
@@ -801,6 +808,8 @@ export async function runCacheLiveCheck(options = {}) {
     }
     return hit
   }
+  const guard = installSignalGuard('cache-live')
+  activeGuard = guard
   try {
     const token = exportOpenCodeToken()
     const secretDir = ensureDir(join(runRoot, 'secrets'))
@@ -1064,6 +1073,8 @@ exit 1
     writeFileSync(join(runRoot, 'proxy-captures.json'), JSON.stringify(proxy.records.map(record => ({ ...record, raw: record.raw, response_text: record.response_text })), null, 2))
   } finally {
     await proxy.close()
+    activeGuard = null
+    guard.finish()
   }
   report.finished_at = new Date().toISOString()
   const outputPath = options.output ?? join(scratchRoot, 'fx-cache-live.json')
@@ -1098,14 +1109,44 @@ function printSummary(report) {
   }, null, 2))
 }
 
+const USAGE = `Usage: node tools/pi-subagent-bridge/experiment/fx/cache-live.mjs [--output path]
+       node tools/pi-subagent-bridge/experiment/fx/cache-live.mjs --analyze-report report.json [--output path]
+
+Run or recompute the bounded live FX-vs-Pi cache comparison.
+
+Options:
+  --output path         Write the JSON report to path
+  --analyze-report file Recompute from a saved report without provider calls
+  -h, --help            Show this help
+
+Examples:
+  TMPDIR="$PWD/.work/tmp" node tools/pi-subagent-bridge/experiment/fx/cache-live.mjs
+  node tools/pi-subagent-bridge/experiment/fx/cache-live.mjs --analyze-report .work/tmp/fx-cache-live-raw-initial.json --output .work/tmp/fx-cache-live.json`
+
 async function main() {
   const args = process.argv.slice(2)
+  if (args.includes('-h') || args.includes('--help')) {
+    console.log(USAGE)
+    return
+  }
   let output
   let analyzeReport
   for (let index = 0; index < args.length; index++) {
-    if (args[index] === '--output') output = args[++index]
-    else if (args[index] === '--analyze-report') analyzeReport = args[++index]
-    else throw new Error('usage: cache-live.mjs [--output path] | --analyze-report report.json [--output path]')
+    if (args[index] === '--output' || args[index] === '--analyze-report') {
+      const option = args[index]
+      const value = args[++index]
+      if (!value || value.startsWith('--')) {
+        console.error(`cache-live.mjs: ${option} requires a path\n\n` + USAGE)
+        process.exitCode = 2
+        return
+      }
+      if (option === '--output') output = value
+      else analyzeReport = value
+    } else {
+      console.error(`cache-live.mjs: unknown argument ${args[index]}\n\n` + USAGE)
+      process.exitCode = 2
+      return
+    }
   }
   if (analyzeReport) {
     const report = recomputeLiveReport(JSON.parse(readFileSync(analyzeReport, 'utf8')))

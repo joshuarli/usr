@@ -5,8 +5,10 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileS
 import { join } from 'node:path'
 import { pathToFileURL, fileURLToPath } from 'node:url'
 import { FX_TARGET, pin } from './pin.mjs'
+import { installSignalGuard } from './cache-runtime.mjs'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
+let activeGuard = null
 
 function sha256(value) {
   return createHash('sha256').update(value).digest('hex')
@@ -39,7 +41,12 @@ function lastUserContent(body) {
 
 function spawnFx(binary, args, { cwd, env }) {
   return new Promise(resolve => {
+    if (activeGuard?.interrupted) {
+      resolve({ code: null, signal: activeGuard.interrupted, stdout: '', stderr: 'interrupted', json: null, timedOut: false })
+      return
+    }
     const child = spawn(binary, args, { cwd, env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] })
+    activeGuard?.track(child)
     let stdout = '', stderr = '', timedOut = false
     child.stdout.on('data', chunk => { stdout += chunk; if (stdout.length > 4 * 1024 * 1024) killGroup(child.pid, 'SIGKILL') })
     child.stderr.on('data', chunk => { stderr += chunk; if (stderr.length > 1024 * 1024) killGroup(child.pid, 'SIGKILL') })
@@ -59,9 +66,17 @@ function killGroup(pid, signal) {
 }
 
 async function runAcp(binary, env, cwd, port) {
+  if (activeGuard?.interrupted) return { error: 'interrupted' }
   const child = spawn(binary, ['acp', '--provider', 'fixture', '--model', 'fixture-model', '--effort', 'high'], { cwd, env, detached: true, stdio: ['pipe', 'pipe', 'pipe'] })
+  activeGuard?.track(child)
   let buffer = '', nextId = 0, stderr = ''
   const pending = new Map()
+  child.once('close', (code, signal) => {
+    for (const [id, resolve] of pending) {
+      pending.delete(id)
+      resolve({ id, error: { code: -32000, message: `ACP process exited ${code ?? signal}` } })
+    }
+  })
   child.stderr.setEncoding('utf8')
   child.stderr.on('data', chunk => { stderr += chunk })
   child.stdout.setEncoding('utf8')
@@ -221,6 +236,8 @@ printf '{"token":"fixture-token","headers":{"x-opencode-session":"fixture-sessio
     verdict: null,
   }
   function fail(message) { report.failures.push(message) }
+  const guard = installSignalGuard('cache-affinity')
+  activeGuard = guard
   try {
     const baseline = await run('baseline', 'affinity baseline session')
     const baselineHeader = baseline.records[0]?.headers['x-opencode-session'] ?? null
@@ -290,6 +307,8 @@ printf '{"token":"fixture-token","headers":{"x-opencode-session":"fixture-sessio
   } finally {
     server.closeAllConnections()
     await new Promise(resolve => server.close(resolve))
+    activeGuard = null
+    guard.finish()
   }
 
   const settingsPath = join(root, 'tools/sync/fx-settings.json')
@@ -334,12 +353,37 @@ printf '{"token":"fixture-token","headers":{"x-opencode-session":"fixture-sessio
   return report
 }
 
+const USAGE = `Usage: node tools/pi-subagent-bridge/experiment/fx/cache-affinity.mjs [--output path]
+
+Run loopback FX command-auth session-affinity checks against the pinned fixture.
+
+Options:
+  --output path  Write the JSON report to path
+  -h, --help     Show this help
+
+Example:
+  TMPDIR="$PWD/.work/tmp" node tools/pi-subagent-bridge/experiment/fx/cache-affinity.mjs`
+
 async function main() {
   const args = process.argv.slice(2)
+  if (args.includes('-h') || args.includes('--help')) {
+    console.log(USAGE)
+    return
+  }
   let output
   for (let index = 0; index < args.length; index++) {
-    if (args[index] === '--output') output = args[++index]
-    else throw new Error('usage: cache-affinity.mjs [--output path]')
+    if (args[index] === '--output') {
+      output = args[++index]
+      if (!output || output.startsWith('--')) {
+        console.error('cache-affinity.mjs: --output requires a path\n\n' + USAGE)
+        process.exitCode = 2
+        return
+      }
+    } else {
+      console.error(`cache-affinity.mjs: unknown argument ${args[index]}\n\n` + USAGE)
+      process.exitCode = 2
+      return
+    }
   }
   const report = await runCacheAffinityCheck({ output })
   console.log(JSON.stringify({ verdict: report.verdict, output: report.output_path, finding: report.finding, failures: report.failures }, null, 2))
