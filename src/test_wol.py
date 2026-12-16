@@ -5,7 +5,6 @@ from io import StringIO
 from pathlib import Path
 from unittest import mock
 import importlib.util
-import io
 import socket
 import subprocess
 import sys
