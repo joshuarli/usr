@@ -203,7 +203,7 @@
       "scout": "high",
       "mechanic": "high",
       "worker": "high",
-      "expert": "high"
+      "expert": "max"
     }
   },
   "devinSession": {
@@ -310,6 +310,10 @@
       "model": "sonnet"
     },
     "expert": {
+      "model": "opus",
+      "effort": "medium"
+    },
+    "god": {
       "model": "opus",
       "effort": "xhigh"
     }

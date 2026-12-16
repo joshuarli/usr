@@ -1,0 +1,18 @@
+[[select]]
+standard = "executable-contracts"
+paths = [
+  "/tools/usr-hook/src/shellrule.rs",
+  "/tools/usr-hook/src/guard.rs",
+  "/tools/python-allowlist/",
+  "/tools/xsh-fs-lint/",
+  "/tools/workflow-lint/",
+  "/tools/checks/check_registry.xsh",
+  "/tools/hook-fastpath/",
+  "/tools/standards/",
+  "/tools/skills/",
+  "/tools/pi-subagent-bridge/src/policy.ts",
+  "/tools/pi-subagent-bridge/src/tier-policy.ts",
+  "/harnesses.json",
+  "/Makefile",
+  "/lint",
+]

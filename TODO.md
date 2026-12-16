@@ -208,6 +208,15 @@ Next: 218
 - **Fix with:** none
 - **Effort:** S
 
+### USR-214 · P3 · decide's stalled-server test reports network_error under make test load
+
+- **Area:** decide · tests
+- **Where:** tools/decide/tests/test.sh (case "stalled server")
+- **Problem:** On macOS arm64, `make test` at 2026-12-14 failed the `decide` suite with `FAIL stalled server: a silent server is a timeout: expected timeout, got network_error`. Rerunning `sh tools/decide/tests/test.sh` alone immediately afterwards passed all 48 cases. The case is timing-sensitive when the suite runs beside the other checks with as many jobs as the host has CPUs.
+- **Recommendation:** Make the stalled-server case independent of host load: have the fixture server accept the connection before the client deadline starts, or assert on a deadline the client measures rather than on wall time. Acceptance: the case passes in 20 consecutive `make test` runs on a loaded host and still fails when the client treats a silent server as a network error.
+- **Fix with:** root-cause
+- **Effort:** S
+
 ### USR-215 · P3 · agent-run accept follow-ups from the #138 re-review
 
 - **Area:** agent-run accept
@@ -432,4 +441,3 @@ Next: 218
 - **Recommendation:** Record a file intent at each file write in those installers. Acceptance: an interrupted-install test per installer shows the partial file is claimed.
 - **Fix with:** single-source-of-truth
 - **Effort:** S
-

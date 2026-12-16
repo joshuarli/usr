@@ -97,6 +97,8 @@ jobs:
           HOME: ${{ github.workspace }}/.work/ci-home
           XDG_CONFIG_HOME: ${{ github.workspace }}/.work/ci-home/.config
           TMPDIR: ${{ github.workspace }}/.work/tmp
+          RUSTUP_HOME: /home/runner/.rustup
+          CARGO_HOME: /home/runner/.cargo
         run: sh sync check --changed --base HEAD^1
 
   macos:

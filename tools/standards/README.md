@@ -12,8 +12,10 @@ and backreferences are no longer supported. There is no Python fallback.
 and name the standard and pattern if compilation fails. Valid patterns outside
 the native fast path still run through XSH.
 
-Run `standards check` to test the current examples, then `standards manifest`
-after changing a standard. The registered `standards-manifest` check verifies
+Run `standards check` to test the current examples and, inside a repository,
+its `.agents/standards.toml` declarations ([repository declarations](../../docs/standards.md#repository-declarations)),
+then `standards manifest` after changing a standard. `sh tools/standards/declared-test.sh`
+tests how declarations select standards. The registered `standards-manifest` check verifies
 the checked-in manifest even on hosts without Cargo. Run
 `sh dotfiles/xsh-test.sh standards-native` to compare the native binary with
 the XSH CLI and test invalid patterns. The cases that need the native binary
