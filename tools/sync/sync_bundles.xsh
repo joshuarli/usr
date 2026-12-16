@@ -437,9 +437,7 @@ proc validate(site: sync_locked.Site, zig: Zig, bundle: Path) -> Result[Str, Err
 }
 
 proc fingerprint_of(location: Path, kind: Str) -> Result[Str?, Error] {
-  let scratch = fs.tempdir()?
-  defer { scratch.close()? }
-  sync_ownership.fingerprint(location, kind, scratch.host_path()?)
+  sync_ownership.fingerprint(location, kind)
 }
 
 proc proved(proofs: Map[sync_ownership.Claim], location: Path, kind: Str) -> Result[Bool, Error] {

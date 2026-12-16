@@ -127,15 +127,6 @@ Next: 218
 - **Fix with:** none
 - **Effort:** S
 
-### USR-173 · P3 · The ownership fingerprint spools every header and file body to scratch before hashing
-
-- **Area:** Sync, hashing
-- **Where:** tools/sync/sync_ownership.xsh (spool file, header scratch file, two `copy_file` calls per entry, the `scratch` parameter)
-- **Problem:** The XSH fingerprint writes each header and file body into a scratch spool and hashes the spool, so it writes scratch equal to the logical input; the Python predecessor updated one hash incrementally. Measured on a rewritten copy with XSH's `dev/performance/fingerprint.py` (2026-12-05, verification build): the spool wrote 157 MB of scratch for 150 MiB of payload, and on 2,400 files of 64 KiB took 0.77 s of CPU against 0.48 s for a streamed digest. XSH master now has `hash.digest_stream(chunks: Stream[Bytes], algorithm)` and `FsRoot.read_chunks(path)` (XSH `487ddec75`); neither is in the pinned runtime yet.
-- **Recommendation:** After the pinned XSH carries both calls, replace the spool with a `stream` producer that yields each header and `yield @root.read_chunks(rel)?`, hashed by one `hash.digest_stream` call, and drop the spool, the header scratch file and the `scratch` parameter. A read failure partway through returns an error and no digest. Check the fingerprint against the independent fixture oracle on the metadata fixture and both payload shapes (one 150 MiB file; 2,400 files of 64 KiB).
-- **Fix with:** none
-- **Effort:** S
-
 ### USR-174 · P3 · A transient name-resolution failure fails a tool install
 
 - **Area:** Sync · downloads
@@ -286,15 +277,6 @@ Next: 218
 - **Where:** tools/sync/sync_doctor.xsh (proofs_row); tools/sync/sync_uninstall.xsh (audit, judged); tools/sync/sync_ownership.xsh (fingerprint_input)
 - **Problem:** The uninstall-blocker row added for USR-100 fingerprints every recorded D tree on each doctor run, spooling file contents through TMPDIR and hashing drifted trees twice. Node, Python, Pi and app bundles can make doctor slow and use hundreds of MB of temporary disk; this was not measured.
 - **Recommendation:** Measure doctor on a populated home, then cache proofs by stat identity or hash once per tree. Acceptance: a recorded doctor timing on a full home, and no tree hashed twice per run.
-- **Fix with:** root-cause
-- **Effort:** S
-
-### USR-210 · P4 · Ownership proofs: pycache exclusion is global and dropped-tool intents linger
-
-- **Area:** Sync · ownership
-- **Where:** tools/sync/sync_ownership.xsh (fingerprint_input); tools/sync/sync_locked.xsh (intend); tools/sync/sync_uninstall.xsh
-- **Problem:** Review of the USR-100/177/178 change left two P3s. The __pycache__ exclusion applies to every D proof, not only Python trees, so drift inside any __pycache__ is invisible. An intent recorded for a tool that is later dropped from the plan stays in the ledger; uninstall skips it, leaving the path in place, and doctor keeps warning that unproven intents remain.
-- **Recommendation:** Scope the exclusion to Python runtime trees, and have prove or doctor offer to clear intents for tools no longer planned. Acceptance: tests for drift under __pycache__ in a non-Python tree and for a stale intent after a tool is dropped.
 - **Fix with:** root-cause
 - **Effort:** S
 

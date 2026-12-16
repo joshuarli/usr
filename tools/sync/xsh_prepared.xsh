@@ -491,7 +491,16 @@ proc sorted_lines(data: Bytes) -> Result[Bytes, Error] {
 ## What an ownership claim covers: a whole file, a directory tree, a key file, or a file's mode and size.
 export enum ClaimKind: Str { File = "F", Directory = "D", Key = "K", Shape = "S" }
 
-proc visit(item: Path, label: Str, kind: ClaimKind, exact: Bool) -> Result[List[Bytes], Error] {
+proc has_python(item: Path) -> Result[Bool, Error] {
+  for child in fs.children(item)? |> collect() {
+    if child.name == "python" or child.name.starts_with("python3") { return Ok(true) }
+    if child.kind == "file" and (child.name.ends_with(".py") or child.name == "pyvenv.cfg") { return Ok(true) }
+    if child.kind == "dir" and child.name != "__pycache__" and has_python(child.path)? { return Ok(true) }
+  }
+  Ok(false)
+}
+
+proc visit(item: Path, label: Str, kind: ClaimKind, prune: Bool) -> Result[List[Bytes], Error] {
   let found = fs.stat(item)?
   let mode = octal(found.mode.bit_and(4095))
   if found.kind == "symlink" { return Ok([bytes.from_text(f"L {label} {mode} {item.readlink()?.display()}\n")]) }
@@ -503,21 +512,22 @@ proc visit(item: Path, label: Str, kind: ClaimKind, exact: Bool) -> Result[List[
   var chunks = [bytes.from_text(f"D {label} {mode}\n")]
   let children = fs.children(item)? |> sort-by { |entry| entry.name } |> collect()
   for child in children {
-    continue when kind == .Directory and !exact and child.name == "__pycache__" and child.kind == "dir"
-    chunks = chunks + visit(child.path, f"{label}/{child.name}", kind, exact)?
+    continue when prune and child.name == "__pycache__" and child.kind == "dir"
+    chunks = chunks + visit(child.path, f"{label}/{child.name}", kind, prune)?
   }
   Ok(chunks)
 }
 
 ## The fingerprint the ownership manifest records for location claimed as kind: the test's reference for that format.
 ##
-## It covers content, modes, relative paths and symlink destinations without following links; an "S" claim covers a file's mode and size, never its content, and a "D" claim leaves out `__pycache__` directories unless exact counts them, as proofs recorded before that did. Null when the location is absent or of the wrong kind.
+## It covers content, modes, relative paths and symlink destinations without following links; an "S" claim covers a file's mode and size, never its content, and a "D" claim over a Python tree leaves out `__pycache__` directories unless exact counts them, as proofs recorded before that did. Null when the location is absent or of the wrong kind.
 export proc fingerprint(location: Path, kind: ClaimKind, exact: Bool = false) -> Result[Str?, Error] {
   let present = kind_at(location)
   return Ok(null) when present == ""
   return Ok(null) when kind == .Directory and present != "dir"
   return Ok(null) when kind != .Directory and present == "dir"
-  Ok(hash.sha256(bytes.concat(visit(location, ".", kind, exact)?)).hex())
+  let prune = kind == .Directory and !exact and has_python(location)?
+  Ok(hash.sha256(bytes.concat(visit(location, ".", kind, prune)?)).hex())
 }
 
 proc text_field(table: Map[Any], name: Str) -> Str {

@@ -228,6 +228,7 @@ proc fingerprints_follow_their_claim_kind(c: xp.Case) -> Result[Unit, Error] {
   let directory = fp"{c.root}/claims"
   fp"{directory}/__pycache__".mkdir(parents: true)?
   fp"{directory}/a.txt".write("one", mode: 0o644)?
+  fp"{directory}/mod.py".write("# module\n", mode: 0o644)?
   fp"{directory}/__pycache__/a.pyc".write("cache", mode: 0o644)?
   xp.expect(xp.fingerprint(fp"{directory}/missing", .File)? == null, "an absent path has a fingerprint")?
   xp.expect(xp.fingerprint(directory, .File)? == null, "a directory has a file fingerprint")?
@@ -241,7 +242,15 @@ proc fingerprints_follow_their_claim_kind(c: xp.Case) -> Result[Unit, Error] {
   let sized = xp.fingerprint(fp"{directory}/a.txt", .Shape)? ?? ""
   fp"{directory}/a.txt".write("two", mode: 0o644)?
   xp.expect((xp.fingerprint(fp"{directory}/a.txt", .File)? ?? "") != file, "a file fingerprint ignores content")?
-  xp.same("size claim", xp.fingerprint(fp"{directory}/a.txt", .Shape)? ?? "", sized)
+  xp.same("size claim", xp.fingerprint(fp"{directory}/a.txt", .Shape)? ?? "", sized)?
+  let counted_tree = fp"{c.root}/claims-counted"
+  fp"{counted_tree}/__pycache__".mkdir(parents: true)?
+  fp"{counted_tree}/data.bin".write("one", mode: 0o644)?
+  fp"{counted_tree}/__pycache__/data.pyc".write("cache", mode: 0o644)?
+  let counted = sync_ownership.fingerprint(counted_tree, "D")? ?? ""
+  xp.expect(counted != "" and counted == (xp.fingerprint(counted_tree, .Directory)? ?? ""), "a non-Python tree fingerprint disagrees with the oracle")?
+  fp"{counted_tree}/__pycache__/data.pyc".write("changed", mode: 0o644)?
+  xp.expect((sync_ownership.fingerprint(counted_tree, "D")? ?? "") != counted, "drift under __pycache__ in a non-Python tree is invisible")
 }
 
 proc fixture_update_preserves_inputs_and_replays_staged_observations(c: xp.Case) -> Result[Unit, Error] {
