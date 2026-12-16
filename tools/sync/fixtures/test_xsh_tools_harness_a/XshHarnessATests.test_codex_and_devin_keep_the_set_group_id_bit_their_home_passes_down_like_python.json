@@ -67,12 +67,12 @@
    ]
   },
   "status": 0,
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "✓ Installed $ROOT/home/.local/bin/codex",
    "↓ Downloading devin 1.2.3 ...",
    "✓ Installed $ROOT/home/.local/bin/devin"
-  ]
+  ],
+  "stdout": []
  },
  {
   ".codex/packages/standalone/releases/0.169.0-x86_64-unknown-linux-musl": "0o2700",
@@ -155,12 +155,12 @@
    ]
   },
   "status": 0,
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· codex is current (0.169.0)",
    "↓ Downloading devin 1.2.4 ...",
    "✓ Installed $ROOT/home/.local/bin/devin"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -231,10 +231,10 @@
    ]
   },
   "status": 0,
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "✓ Installed $ROOT/home/.local/bin/devin"
-  ]
+  ],
+  "stdout": []
  },
  []
 ]

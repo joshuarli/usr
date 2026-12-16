@@ -34,10 +34,9 @@
    ]
   },
   "stderr": [
-   "! Warning: file is required to identify the existing Muse launcher; keeping it"
-  ],
-  "stdout": [
+   "! Warning: file is required to identify the existing Muse launcher; keeping it",
    "· muse is installed"
-  ]
+  ],
+  "stdout": []
  }
 ]

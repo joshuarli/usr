@@ -33,11 +33,10 @@
    ]
   },
   "stderr": [
+   "↓ Installing Muse Code launcher ...",
    "✗ Skipping muse: the mirror installer is unavailable"
   ],
-  "stdout": [
-   "↓ Installing Muse Code launcher ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -73,11 +72,10 @@
    ]
   },
   "stderr": [
+   "↓ Installing Muse Code launcher ...",
    "✗ Skipping muse: official installer failed"
   ],
-  "stdout": [
-   "↓ Installing Muse Code launcher ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [
@@ -115,11 +113,10 @@
    ]
   },
   "stderr": [
+   "↓ Installing Muse Code launcher ...",
    "✗ Skipping muse: official installer did not install $ROOT/home/.local/bin/muse"
   ],
-  "stdout": [
-   "↓ Installing Muse Code launcher ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -155,10 +152,9 @@
    ]
   },
   "stderr": [
+   "↓ Installing Muse Code launcher ...",
    "✗ Skipping muse: the mirror installer checksum mismatch"
   ],
-  "stdout": [
-   "↓ Installing Muse Code launcher ..."
-  ]
+  "stdout": []
  }
 ]

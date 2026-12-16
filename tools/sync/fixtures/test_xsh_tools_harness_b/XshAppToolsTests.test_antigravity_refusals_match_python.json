@@ -33,11 +33,10 @@
    ]
   },
   "stderr": [
+   "↓ Installing Antigravity CLI ...",
    "✗ Skipping antigravity: the mirror installer is unavailable"
   ],
-  "stdout": [
-   "↓ Installing Antigravity CLI ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -73,11 +72,10 @@
    ]
   },
   "stderr": [
+   "↓ Installing Antigravity CLI ...",
    "✗ Skipping antigravity: the mirror installer is unavailable"
   ],
-  "stdout": [
-   "↓ Installing Antigravity CLI ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -113,11 +111,10 @@
    ]
   },
   "stderr": [
+   "↓ Installing Antigravity CLI ...",
    "✗ Skipping antigravity: the mirror installer checksum mismatch"
   ],
-  "stdout": [
-   "↓ Installing Antigravity CLI ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -153,11 +150,10 @@
    ]
   },
   "stderr": [
+   "↓ Installing Antigravity CLI ...",
    "✗ Skipping antigravity: the mirror installer archive is missing install.sh"
   ],
-  "stdout": [
-   "↓ Installing Antigravity CLI ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -193,11 +189,10 @@
    ]
   },
   "stderr": [
+   "↓ Installing Antigravity CLI ...",
    "✗ Skipping antigravity: official installer failed"
   ],
-  "stdout": [
-   "↓ Installing Antigravity CLI ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [
@@ -235,11 +230,10 @@
    ]
   },
   "stderr": [
+   "↓ Installing Antigravity CLI ...",
    "✗ Skipping antigravity: official installer did not install $ROOT/home/.local/bin/agy"
   ],
-  "stdout": [
-   "↓ Installing Antigravity CLI ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [
@@ -279,11 +273,10 @@
    ]
   },
   "stderr": [
+   "↓ Installing Antigravity CLI ...",
    "✗ Skipping antigravity: official setup failed"
   ],
-  "stdout": [
-   "↓ Installing Antigravity CLI ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [
@@ -323,10 +316,9 @@
    ]
   },
   "stderr": [
+   "↓ Installing Antigravity CLI ...",
    "✗ Skipping antigravity: official setup failed"
   ],
-  "stdout": [
-   "↓ Installing Antigravity CLI ..."
-  ]
+  "stdout": []
  }
 ]

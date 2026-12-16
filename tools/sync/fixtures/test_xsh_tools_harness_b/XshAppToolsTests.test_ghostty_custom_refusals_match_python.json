@@ -86,11 +86,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✓ Installed $ROOT/home/Applications/Ghostty Custom.app (release-1)"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -228,11 +228,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✓ Installed $ROOT/home/Applications/Ghostty Custom.app (release-1)"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -317,11 +317,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✗ Skipping ghostty-custom: download failed"
   ],
-  "stdout": [
-   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [
@@ -372,11 +371,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✓ Installed $ROOT/home/Applications/Ghostty Custom.app (release-1)"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -423,11 +422,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✗ Skipping ghostty-custom: download failed"
   ],
-  "stdout": [
-   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -463,11 +461,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✗ Skipping ghostty-custom: SHA256SUMS download failed"
   ],
-  "stdout": [
-   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [
@@ -518,11 +515,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✓ Installed $ROOT/home/Applications/Ghostty Custom.app (release-1)"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -569,11 +566,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✗ Skipping ghostty-custom: SHA256SUMS download failed"
   ],
-  "stdout": [
-   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -609,11 +605,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✗ Skipping ghostty-custom: checksum mismatch"
   ],
-  "stdout": [
-   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [
@@ -664,11 +659,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✓ Installed $ROOT/home/Applications/Ghostty Custom.app (release-1)"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -715,11 +710,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✗ Skipping ghostty-custom: checksum mismatch"
   ],
-  "stdout": [
-   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -755,11 +749,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✗ Skipping ghostty-custom: checksum mismatch"
   ],
-  "stdout": [
-   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [
@@ -810,11 +803,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✓ Installed $ROOT/home/Applications/Ghostty Custom.app (release-1)"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -861,11 +854,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✗ Skipping ghostty-custom: checksum mismatch"
   ],
-  "stdout": [
-   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [
@@ -906,11 +898,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✗ Skipping ghostty-custom: release image is invalid"
   ],
-  "stdout": [
-   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [
@@ -961,11 +952,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✓ Installed $ROOT/home/Applications/Ghostty Custom.app (release-1)"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [
@@ -1016,11 +1007,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✗ Skipping ghostty-custom: release image is invalid"
   ],
-  "stdout": [
-   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [
@@ -1062,11 +1052,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✗ Skipping ghostty-custom: release archive is invalid"
   ],
-  "stdout": [
-   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [
@@ -1117,11 +1106,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✓ Installed $ROOT/home/Applications/Ghostty Custom.app (release-1)"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [
@@ -1173,11 +1162,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✗ Skipping ghostty-custom: release archive is invalid"
   ],
-  "stdout": [
-   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [
@@ -1225,11 +1213,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✗ Skipping ghostty-custom: release archive is invalid"
   ],
-  "stdout": [
-   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [
@@ -1280,11 +1267,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✓ Installed $ROOT/home/Applications/Ghostty Custom.app (release-1)"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [
@@ -1342,11 +1329,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✗ Skipping ghostty-custom: release archive is invalid"
   ],
-  "stdout": [
-   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [
@@ -1396,11 +1382,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✗ Skipping ghostty-custom: bundle id com.example.other does not match com.joshuarli.ghostty-custom"
   ],
-  "stdout": [
-   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [
@@ -1451,11 +1436,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✓ Installed $ROOT/home/Applications/Ghostty Custom.app (release-1)"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [
@@ -1515,11 +1500,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✗ Skipping ghostty-custom: bundle id com.example.other does not match com.joshuarli.ghostty-custom"
   ],
-  "stdout": [
-   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [
@@ -1569,11 +1553,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✗ Skipping ghostty-custom: bundle id unknown does not match com.joshuarli.ghostty-custom"
   ],
-  "stdout": [
-   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [
@@ -1624,11 +1607,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✓ Installed $ROOT/home/Applications/Ghostty Custom.app (release-1)"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [
@@ -1688,10 +1671,9 @@
    ]
   },
   "stderr": [
+   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✗ Skipping ghostty-custom: bundle id unknown does not match com.joshuarli.ghostty-custom"
   ],
-  "stdout": [
-   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ..."
-  ]
+  "stdout": []
  }
 ]

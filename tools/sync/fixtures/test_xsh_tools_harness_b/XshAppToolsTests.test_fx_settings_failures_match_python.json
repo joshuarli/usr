@@ -35,11 +35,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading fx v1 (linux-x86_64) ...",
    "✓ Installed $ROOT/home/.local/bin/fx (v1)"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -79,10 +79,10 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading fx v1 (linux-x86_64) ...",
    "✓ Installed $ROOT/home/.local/bin/fx (v1)"
-  ]
+  ],
+  "stdout": []
  }
 ]

@@ -35,11 +35,10 @@
   },
   "status": 0,
   "stderr": [
-   "! Warning: file is required to identify the existing Claude launcher; keeping it"
-  ],
-  "stdout": [
+   "! Warning: file is required to identify the existing Claude launcher; keeping it",
    "· claude is installed"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -77,10 +76,9 @@
   },
   "status": 0,
   "stderr": [
-   "! Warning: file is required to identify the existing OpenCode launcher; keeping it"
-  ],
-  "stdout": [
+   "! Warning: file is required to identify the existing OpenCode launcher; keeping it",
    "· opencode is installed"
-  ]
+  ],
+  "stdout": []
  }
 ]

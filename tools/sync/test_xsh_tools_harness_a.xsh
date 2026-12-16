@@ -191,19 +191,19 @@ proc claude_install_repeat_and_legacy_reinstall(c: xp.Case) -> Result[Unit, Erro
   rig.link(c, ".local/bin/claude", rig.home(c, "elsewhere/claude").display())?
   rig.write(c, ".local/state/dl/claude", "claude-1.0.0\n", 0o644)?
   let sixth = step(c, ["claude"], 0)?
-  same("foreign link", sixth.stdout, ["· claude is installed"])?
+  same("foreign link", sixth.stderr, ["· claude is installed"])?
   same("applied", rig.states(first)?, ["applied"])?
-  xp.same("installing", first.stdout[0], "↓ Installing Claude Code with the native installer ...")?
-  xp.same("installed", first.stdout[first.stdout.len() - 1], f"✓ Installed Claude Code ({launcher})")?
+  xp.same("installing", first.stderr[0], "↓ Installing Claude Code with the native installer ...")?
+  xp.same("installed", first.stderr[first.stderr.len() - 1], f"✓ Installed Claude Code ({launcher})")?
   same("script", first.commands[0..2], ["script latest", "base claude.install"])?
   xp.expect(first.commands[3].starts_with(f"path {c.root}/home/.local/bin:"), "the installer did not run with the home bin first on PATH")?
-  same("repeat", second.stdout, ["· claude is installed"])?
+  same("repeat", second.stderr, ["· claude is installed"])?
   same("repeat commands", second.commands, [])?
   for seen in [third, fourth] {
-    xp.same("legacy reinstall", seen.stdout[0], "↓ Installing Claude Code with the native installer ...")?
+    xp.same("legacy reinstall", seen.stderr[0], "↓ Installing Claude Code with the native installer ...")?
     xp.lacks("legacy record", json.encode(seen.home.keys())?, ".local/state/dl/claude")?
   }
-  same("own binary", fifth.stdout, ["· claude is installed"])?
+  same("own binary", fifth.stderr, ["· claude is installed"])?
   xp.expect(fifth.home.get(".local/state/dl/claude")?.starts_with("file "), "the record of an own binary was removed")?
   same("owned", rig.owned(first.home)?, [f"E\t{c.root}/home/.local/bin", f"E\t{c.root}/home/.local/state/dl", f"F\t{launcher}", f"F\t{c.root}/home/{versions}/2.0.0"])
 }
@@ -272,7 +272,7 @@ proc claude_installer_failures(c: xp.Case) -> Result[Unit, Error] {
   begin(c)?
   damage_claude(c, .Failing)?
   let failed = step(c, ["claude"], 1)?
-  same("failing installer", failed.stderr, ["partial outputfailing", "✗ Skipping claude: official installer failed"])
+  same("failing installer", failed.stderr, ["↓ Installing Claude Code with the native installer ...", "partial outputfailing", "✗ Skipping claude: official installer failed"])
 }
 
 proc claude_without_bash(c: xp.Case) -> Result[Unit, Error] {
@@ -294,8 +294,7 @@ proc a_missing_file_command_warns_about_kept_launchers(c: xp.Case) -> Result[Uni
     rig.write(c, f".local/bin/{row[0]}", "#!/bin/sh\n")?
     rig.write(c, f".local/state/dl/{row[0]}", "recorded\n", 0o644)?
     let seen = step(c, [row[0]], 0)?
-    same(row[0], seen.stderr, [f"! Warning: file is required to identify the existing {row[1]} launcher; keeping it"])?
-    same(row[0], seen.stdout, [f"· {row[0]} is installed"])?
+    same(row[0], seen.stderr, [f"! Warning: file is required to identify the existing {row[1]} launcher; keeping it", f"· {row[0]} is installed"])?
   }
   Ok()
 }
@@ -357,10 +356,10 @@ proc codex_install_repeat_and_legacy_reinstall(c: xp.Case) -> Result[Unit, Error
     rig.write(c, ".local/state/dl/codex", f"codex-{CODEX_VERSION}-{target}\n", 0o644)?
     rig.home(c, release).remove()?
     let fourth = step(c, ["codex"], 0)?
-    same("legacy with a current record", fourth.stdout, [installed])?
+    same("legacy with a current record", fourth.stderr, [installed])?
     same("applied", rig.states(first)?, ["applied"])?
-    same("first", first.stdout, [installed])?
-    same("repeat", second.stdout, [f"· codex is current ({CODEX_VERSION})"])?
+    same("first", first.stderr, [installed])?
+    same("repeat", second.stderr, [f"· codex is current ({CODEX_VERSION})"])?
     let home = first.home
     xp.same("codex launcher", home.get(".local/bin/codex")?, f"link {c.root}/home/{release}/bin/codex")?
     xp.expect(".local/bin/codex-code-mode-host" in home == (platform == .Darwin), f"{label(platform)}: the code mode host launcher is wrong")?
@@ -369,7 +368,7 @@ proc codex_install_repeat_and_legacy_reinstall(c: xp.Case) -> Result[Unit, Error
     xp.same_int("hard link mode", rig.mode_of(home.get(f"{release}/codex-path/rg2")?), 0o755)?
     xp.same("alias", home.get(f"{release}/bin/alias")?, "link codex")?
     xp.same("record", rig.content_of(home.get(".local/state/dl/codex")?), f"codex-{CODEX_VERSION}-{target}\n")?
-    same("legacy", third.stdout, [installed])?
+    same("legacy", third.stderr, [installed])?
   }
   Ok()
 }
@@ -397,7 +396,7 @@ proc current_codex_keeps_its_record(c: xp.Case) -> Result[Unit, Error] {
   rig.home(c, ".local/bin/codex").remove()?
   rig.link(c, ".local/bin/codex", rig.home(c, ".nowhere").display())?
   let second = step(c, ["codex"], 1)?
-  same("current", first.stdout, [f"· codex is current ({CODEX_VERSION})"])?
+  same("current", first.stderr, [f"· codex is current ({CODEX_VERSION})"])?
   rig.expect_failure(second, [f"{release} already exists"])
 }
 
@@ -589,11 +588,11 @@ proc devin_install_upgrade_and_reuse(c: xp.Case) -> Result[Unit, Error] {
     devin_version(c, "1.2.3")?
     let fifth = step(c, ["devin"], 0)?
     same("applied", rig.states(first)?, ["applied"])?
-    same("first", first.stdout, ["↓ Downloading devin 1.2.3 ...", f"✓ Installed {launcher}"])?
-    same("reuse", second.stdout, ["· devin is current (1.2.3)"])?
-    same("upgrade", third.stdout, ["↓ Downloading devin 1.2.4 ...", f"✓ Installed {launcher}"])?
-    same("downgrade", fourth.stdout, [f"✓ Installed {launcher}"])?
-    same("stale", fifth.stdout, [f"✓ Installed {launcher}"])?
+    same("first", first.stderr, ["↓ Downloading devin 1.2.3 ...", f"✓ Installed {launcher}"])?
+    same("reuse", second.stderr, ["· devin is current (1.2.3)"])?
+    same("upgrade", third.stderr, ["↓ Downloading devin 1.2.4 ...", f"✓ Installed {launcher}"])?
+    same("downgrade", fourth.stderr, [f"✓ Installed {launcher}"])?
+    same("stale", fifth.stderr, [f"✓ Installed {launcher}"])?
     let home = first.home
     xp.same("launcher", home.get(".local/bin/devin")?, f"link {c.root}/home/{versions}/current/bin/devin")?
     xp.same("current", home.get(f"{versions}/current")?, f"link {c.root}/home/{versions}/1.2.3")?
@@ -619,7 +618,7 @@ proc codex_and_devin_keep_the_set_group_id_bit_their_home_passes_down(c: xp.Case
                     rig.text_file("codex-path/rg", PROGRAM), rig.text_file("share/doc/note", "x")])?
   devin_default(c)?
   let first = step(c, ["codex", "devin"], 0)?
-  xp.expect(first.stdout.len() > 0, "the first install printed nothing")?
+  xp.expect(first.stderr.len() > 0, "the first install printed nothing")?
   let directories = [release, f"{release}/bin", f"{release}/share/doc", f"{versions}/1.2.3", f"{versions}/1.2.3/lib"]
   var modes: Map[Str] = {}
   for name in directories { modes = modes.set(name, rig.oct_text(xp.mode_at(rig.home(c, name))?)) }
@@ -633,10 +632,10 @@ proc codex_and_devin_keep_the_set_group_id_bit_their_home_passes_down(c: xp.Case
   xp.same_json("modes", modes, want)?
   devin_version(c, "1.2.4")?
   let upgraded = step(c, ["codex", "devin"], 0)?
-  same("upgraded", upgraded.stdout, [f"· codex is current ({CODEX_VERSION})", "↓ Downloading devin 1.2.4 ...", f"✓ Installed {c.root}/home/.local/bin/devin"])?
+  same("upgraded", upgraded.stderr, [f"· codex is current ({CODEX_VERSION})", "↓ Downloading devin 1.2.4 ...", f"✓ Installed {c.root}/home/.local/bin/devin"])?
   devin_version(c, "1.2.3")?
   let downgraded = step(c, ["devin"], 0)?
-  same("downgraded", downgraded.stdout, [f"✓ Installed {c.root}/home/.local/bin/devin"])?
+  same("downgraded", downgraded.stderr, [f"✓ Installed {c.root}/home/.local/bin/devin"])?
   let uninstall = rig.sync(c, ["uninstall"], 0)?
   let left = [name for name in rig.listing(c, normalize)?.keys() if name.starts_with(release) or name.starts_with(f"{versions}/1.2.")]
   xp.check(c.fixture, left)?
@@ -722,7 +721,7 @@ proc devin_relative_current_and_foreign_links(c: xp.Case) -> Result[Unit, Error]
   lay_out_devin(c, .RelativeCurrent, versions, target)?
   let current = step(c, ["devin"], 0)?
   same("current", rig.states(current)?, ["current"])?
-  same("current stdout", current.stdout, ["· devin is current (1.2.3)"])?
+  same("current stderr", current.stderr, ["· devin is current (1.2.3)"])?
   begin(c)?
   lay_out_devin(c, .ManagedElsewhere, versions, target)?
   same("managed elsewhere", rig.states(step(c, ["devin"], 0)?)?, ["applied"])?
@@ -810,7 +809,7 @@ proc devin_manifest_and_download_failures(c: xp.Case) -> Result[Unit, Error] {
     damage_devin(c, row)?
     let seen = step(c, ["devin"], 1)?
     rig.expect_failure(seen, [f"RuntimeError: install devin skipped: {row.reason}"])?
-    same(row.name, seen.stderr, [f"✗ Skipping devin: {row.reason}"])?
+    xp.expect(f"✗ Skipping devin: {row.reason}" in seen.stderr, f"{row.name}: skip line missing")?
     xp.expect(".local/state/dl/devin" not in seen.home, f"{row.name}: a record was written")?
   }
   Ok()
@@ -881,18 +880,18 @@ proc opencode_install_repeat_and_upgrade(c: xp.Case) -> Result[Unit, Error] {
     let _ = opencode(c, bytes.from_text("#!/bin/sh\necho newer\n"))?
     let fifth = step(c, ["opencode"], 0)?
     same("applied", rig.states(first)?, ["applied"])?
-    same("first", first.stdout, ["↓ Downloading opencode ...", f"✓ Installed {launcher}"])?
+    same("first", first.stderr, ["↓ Downloading opencode ...", f"✓ Installed {launcher}"])?
     let home = first.home
     xp.same("shim", home.get(".local/bin/opencode")?, f"file 755 text:{SHIM_TEXT}\n")?
     xp.same("binary", home.get(".opencode/bin/opencode")?, f"file 711 text:{PROGRAM}")?
     xp.same("record", rig.content_of(home.get(".local/state/dl/opencode")?), f"opencode-{OPENCODE_VERSION}-{target}\n")?
-    same("repeat", second.stdout, ["· opencode is current"])?
+    same("repeat", second.stderr, ["· opencode is current"])?
     xp.same_json("repeat home", second.home, home)?
-    same("drifted shim", third.stdout, ["· opencode is installed"])?
+    same("drifted shim", third.stderr, ["· opencode is installed"])?
     xp.expect(third.home.get(".local/bin/opencode")? != home.get(".local/bin/opencode")?, "the drifted shim was not kept")?
-    same("link launcher", fourth.stdout, ["· opencode is current"])?
+    same("link launcher", fourth.stderr, ["· opencode is current"])?
     xp.same("link launcher shim", fourth.home.get(".local/bin/opencode")?, home.get(".local/bin/opencode")?)?
-    same("newer", fifth.stdout, ["· opencode is current"])?
+    same("newer", fifth.stderr, ["· opencode is current"])?
     xp.same_json("newer home", fifth.home, fourth.home)?
     xp.expect((first.commands.len() > 0) == (platform == .Darwin), f"{label(platform)}: signing commands are wrong")?
     if platform == .Darwin {
@@ -988,7 +987,7 @@ proc opencode_launcher_states(c: xp.Case) -> Result[Unit, Error] {
     lay_out_opencode(c, row.layout, record)?
     let seen = step(c, ["opencode"], row.status)?
     xp.has(row.name, rig.details(seen)?[0], row.detail)?
-    same(row.name, seen.stdout[0..if row.first == "" { 0 } else { 1 }], if row.first == "" { [] } else { [row.first] })?
+    same(row.name, seen.stderr[0..if row.first == "" { 0 } else { 1 }], if row.first == "" { [] } else { [row.first] })?
   }
   Ok()
 }
@@ -1094,7 +1093,7 @@ proc opencode_retires_the_alias(c: xp.Case) -> Result[Unit, Error] {
   begin(c)?
   lay_out_alias(c, .PromotedCurrent, record)?
   let promoted = step(c, ["opencode"], 0)?
-  same("promoted", promoted.stdout, ["· opencode is current"])?
+  same("promoted", promoted.stderr, ["· opencode is current"])?
   xp.expect(".local/state/dl/opencode2" not in promoted.home, "the promoted alias record stayed")?
   xp.same("promoted record", rig.content_of(promoted.home.get(".local/state/dl/opencode")?), f"{record}\n")?
   begin(c)?
@@ -1175,7 +1174,7 @@ proc opencode_refusals(c: xp.Case) -> Result[Unit, Error] {
       damage_opencode(c, row.fault, platform)?
       let seen = step(c, ["opencode"], 1)?
       rig.expect_failure(seen, [f"RuntimeError: install opencode skipped: {row.reason}"])?
-      same(f"{label(platform)} {row.name}", seen.stderr, [f"✗ Skipping opencode: {row.reason}"])?
+      xp.expect(f"✗ Skipping opencode: {row.reason}" in seen.stderr, f"{label(platform)} {row.name}: skip line missing")?
       xp.expect(".local/state/dl/opencode" not in seen.home and ".local/bin/opencode" not in seen.home, f"{label(platform)} {row.name}: something was installed")?
       same(f"{label(platform)} {row.name} stages", stage_names_of(seen.home, ".opencode.<stage>"), [])?
     }
@@ -1217,7 +1216,7 @@ proc commands_run_with_the_managed_nodejs_first_on_path(c: xp.Case) -> Result[Un
   opencode_default(c)?
   let seen = step(c, ["opencode"], 0)?
   same("managed codesign", [line for line in seen.commands if "codesign" in line], ["managed codesign"])?
-  xp.same("download", seen.stdout[0], "↓ Downloading opencode ...")
+  xp.same("download", seen.stderr[0], "↓ Downloading opencode ...")
 }
 
 proc plan_reports_harness_release_status(c: xp.Case) -> Result[Unit, Error] {
@@ -1315,7 +1314,7 @@ proc check_latest_harness(c: xp.Case, tool: Str, recorded: Bool, outcome: Str) -
     xp.same("new launcher", if is_codex { installed_text } else { rig.home(c, old).read_text()? }, new_body)?
     xp.expect(xp.has_file(rig.home(c, launcher)), "the launcher is not a file")?
     xp.same("new record", rig.content_of(seen.home.get(state)?), f"{tool}-{latest}-{target}\n")?
-    if outcome == "current" { xp.has("current", seen.stdout.join(separator: "\n"), f"{tool} is current")? }
+    if outcome == "current" { xp.has("current", seen.stderr.join(separator: "\n"), f"{tool} is current")? }
   }
   Ok()
 }

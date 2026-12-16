@@ -34,10 +34,10 @@
    ]
   },
   "status": 0,
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· opencode is installed"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -74,10 +74,10 @@
    ]
   },
   "status": 0,
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· opencode is installed"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [
@@ -122,11 +122,11 @@
    ]
   },
   "status": 0,
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading opencode ...",
    "✓ Installed $ROOT/home/.local/bin/opencode"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [
@@ -171,11 +171,11 @@
    ]
   },
   "status": 0,
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading opencode ...",
    "✓ Installed $ROOT/home/.local/bin/opencode"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [
@@ -220,11 +220,11 @@
    ]
   },
   "status": 0,
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading opencode ...",
    "✓ Installed $ROOT/home/.local/bin/opencode"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -306,10 +306,10 @@
    ]
   },
   "status": 0,
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· opencode is installed"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -392,10 +392,10 @@
    ]
   },
   "status": 1,
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· opencode is installed"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -481,9 +481,9 @@
    ]
   },
   "status": 1,
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading opencode ..."
-  ]
+  ],
+  "stdout": []
  }
 ]

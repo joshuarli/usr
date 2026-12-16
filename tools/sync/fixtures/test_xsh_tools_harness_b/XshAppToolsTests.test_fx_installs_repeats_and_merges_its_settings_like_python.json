@@ -40,12 +40,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading fx v1 (macos-aarch64) ...",
    "✓ Installed $ROOT/home/.local/bin/fx (v1)",
    "✓ Wrote $ROOT/home/.fx/settings.json"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -85,10 +85,10 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· fx is current (v1)"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [
@@ -131,11 +131,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading fx v2 (macos-aarch64) ...",
    "✓ Installed $ROOT/home/.local/bin/fx (v2)"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -175,11 +175,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· fx is current (v2)",
    "✓ Wrote $ROOT/home/.fx/settings.json"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -219,10 +219,10 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· fx is current (v2)"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -262,12 +262,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading fx v1 (linux-x86_64) ...",
    "✓ Installed $ROOT/home/.local/bin/fx (v1)",
    "✓ Wrote $ROOT/home/.fx/settings.json"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -307,10 +307,10 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· fx is current (v1)"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -350,11 +350,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading fx v2 (linux-x86_64) ...",
    "✓ Installed $ROOT/home/.local/bin/fx (v2)"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -394,11 +394,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· fx is current (v2)",
    "✓ Wrote $ROOT/home/.fx/settings.json"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -438,9 +438,9 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· fx is current (v2)"
-  ]
+  ],
+  "stdout": []
  }
 ]

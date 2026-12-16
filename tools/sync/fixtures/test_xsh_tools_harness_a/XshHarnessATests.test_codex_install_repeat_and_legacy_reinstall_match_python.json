@@ -52,10 +52,10 @@
    ]
   },
   "status": 0,
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "✓ Installed $ROOT/home/.local/bin/codex"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -110,10 +110,10 @@
    ]
   },
   "status": 0,
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· codex is current (0.169.0)"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -168,10 +168,10 @@
    ]
   },
   "status": 0,
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "✓ Installed $ROOT/home/.local/bin/codex"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -226,10 +226,10 @@
    ]
   },
   "status": 0,
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "✓ Installed $ROOT/home/.local/bin/codex"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -283,10 +283,10 @@
    ]
   },
   "status": 0,
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "✓ Installed $ROOT/home/.local/bin/codex"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -340,10 +340,10 @@
    ]
   },
   "status": 0,
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· codex is current (0.169.0)"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -397,10 +397,10 @@
    ]
   },
   "status": 0,
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "✓ Installed $ROOT/home/.local/bin/codex"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -454,9 +454,9 @@
    ]
   },
   "status": 0,
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "✓ Installed $ROOT/home/.local/bin/codex"
-  ]
+  ],
+  "stdout": []
  }
 ]

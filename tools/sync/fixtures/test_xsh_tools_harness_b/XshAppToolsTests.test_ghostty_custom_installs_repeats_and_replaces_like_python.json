@@ -48,11 +48,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✓ Installed $ROOT/home/Applications/Ghostty Custom.app (release-1)"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -98,10 +98,10 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· ghostty-custom is current (release-1)"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [
@@ -152,11 +152,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-2) ...",
    "✓ Installed $ROOT/home/Applications/Ghostty Custom.app (release-2)"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [
@@ -207,11 +207,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-2) ...",
    "✓ Installed $ROOT/home/Applications/Ghostty Custom.app (release-2)"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -257,10 +257,10 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· ghostty-custom is current (release-2)"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [
@@ -311,10 +311,10 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-2) ...",
    "✓ Installed $ROOT/home/Applications/Ghostty Custom.app (release-2)"
-  ]
+  ],
+  "stdout": []
  }
 ]

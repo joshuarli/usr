@@ -43,11 +43,11 @@
    ]
   },
   "status": 0,
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Installing Claude Code with the native installer ...",
    "✓ Installed Claude Code ($ROOT/home/.local/bin/claude)"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -88,10 +88,10 @@
    ]
   },
   "status": 0,
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· claude is installed"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [
@@ -138,11 +138,11 @@
    ]
   },
   "status": 0,
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Installing Claude Code with the native installer ...",
    "✓ Installed Claude Code ($ROOT/home/.local/bin/claude)"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [
@@ -189,11 +189,11 @@
    ]
   },
   "status": 0,
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Installing Claude Code with the native installer ...",
    "✓ Installed Claude Code ($ROOT/home/.local/bin/claude)"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -236,10 +236,10 @@
    ]
   },
   "status": 0,
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· claude is installed"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -284,9 +284,9 @@
    ]
   },
   "status": 0,
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· claude is installed"
-  ]
+  ],
+  "stdout": []
  }
 ]

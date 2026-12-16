@@ -38,12 +38,11 @@
    ]
   },
   "stderr": [
+   "↓ Downloading fx v1 (linux-x86_64) ...",
+   "✓ Installed $ROOT/home/.local/bin/fx (v1)",
    "! Warning: $ROOT/home/.fx/settings.json is not valid JSON; fx settings left unchanged"
   ],
-  "stdout": [
-   "↓ Downloading fx v1 (linux-x86_64) ...",
-   "✓ Installed $ROOT/home/.local/bin/fx (v1)"
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -84,12 +83,11 @@
    ]
   },
   "stderr": [
+   "↓ Downloading fx v1 (linux-x86_64) ...",
+   "✓ Installed $ROOT/home/.local/bin/fx (v1)",
    "! Warning: $ROOT/home/.fx/settings.json is not valid JSON; fx settings left unchanged"
   ],
-  "stdout": [
-   "↓ Downloading fx v1 (linux-x86_64) ...",
-   "✓ Installed $ROOT/home/.local/bin/fx (v1)"
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -129,12 +127,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading fx v1 (linux-x86_64) ...",
    "✓ Installed $ROOT/home/.local/bin/fx (v1)",
    "✓ Wrote $ROOT/home/.fx/settings.json"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -174,11 +172,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading fx v1 (linux-x86_64) ...",
    "✓ Installed $ROOT/home/.local/bin/fx (v1)"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -218,11 +216,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading fx v1 (linux-x86_64) ...",
    "✓ Installed $ROOT/home/.local/bin/fx (v1)"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -262,12 +260,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading fx v1 (linux-x86_64) ...",
    "✓ Installed $ROOT/home/.local/bin/fx (v1)",
    "✓ Wrote $ROOT/home/.fx/settings.json"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -307,12 +305,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading fx v1 (linux-x86_64) ...",
    "✓ Installed $ROOT/home/.local/bin/fx (v1)",
    "✓ Wrote $ROOT/home/.fx/settings.json"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -352,12 +350,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading fx v1 (linux-x86_64) ...",
    "✓ Installed $ROOT/home/.local/bin/fx (v1)",
    "✓ Wrote $ROOT/home/.fx/settings.json"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -397,12 +395,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading fx v1 (linux-x86_64) ...",
    "✓ Installed $ROOT/home/.local/bin/fx (v1)",
    "✓ Wrote $ROOT/home/.fx/settings.json"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -422,11 +420,11 @@
    ".local/state/sync/dl-owned.lock": "file 600 text:"
   },
   "report": null,
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading fx v1 (linux-x86_64) ...",
    "✓ Installed $ROOT/home/.local/bin/fx (v1)"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -446,11 +444,11 @@
    ".local/state/sync/dl-owned.lock": "file 600 text:"
   },
   "report": null,
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading fx v1 (linux-x86_64) ...",
    "✓ Installed $ROOT/home/.local/bin/fx (v1)"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -470,11 +468,11 @@
    ".local/state/sync/dl-owned.lock": "file 600 text:"
   },
   "report": null,
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading fx v1 (linux-x86_64) ...",
    "✓ Installed $ROOT/home/.local/bin/fx (v1)"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -514,12 +512,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading fx v1 (linux-x86_64) ...",
    "✓ Installed $ROOT/home/.local/bin/fx (v1)",
    "✓ Wrote $ROOT/home/.fx/settings.json"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -559,11 +557,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading fx v1 (linux-x86_64) ...",
    "✓ Installed $ROOT/home/.local/bin/fx (v1)",
    "✓ Wrote $ROOT/home/.fx/settings.json"
-  ]
+  ],
+  "stdout": []
  }
 ]

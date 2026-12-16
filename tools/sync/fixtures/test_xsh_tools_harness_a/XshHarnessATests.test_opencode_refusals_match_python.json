@@ -73,11 +73,10 @@
   },
   "status": 1,
   "stderr": [
+   "↓ Downloading opencode ...",
    "✗ Skipping opencode: download failed"
   ],
-  "stdout": [
-   "↓ Downloading opencode ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -114,11 +113,10 @@
   },
   "status": 1,
   "stderr": [
+   "↓ Downloading opencode ...",
    "✗ Skipping opencode: download failed"
   ],
-  "stdout": [
-   "↓ Downloading opencode ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -155,11 +153,10 @@
   },
   "status": 1,
   "stderr": [
+   "↓ Downloading opencode ...",
    "✗ Skipping opencode: checksum mismatch"
   ],
-  "stdout": [
-   "↓ Downloading opencode ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -196,11 +193,10 @@
   },
   "status": 1,
   "stderr": [
+   "↓ Downloading opencode ...",
    "✗ Skipping opencode: opencode-darwin-arm64.zip is missing the opencode binary"
   ],
-  "stdout": [
-   "↓ Downloading opencode ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -237,11 +233,10 @@
   },
   "status": 1,
   "stderr": [
+   "↓ Downloading opencode ...",
    "✗ Skipping opencode: opencode-darwin-arm64.zip is missing the opencode binary"
   ],
-  "stdout": [
-   "↓ Downloading opencode ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -278,11 +273,10 @@
   },
   "status": 1,
   "stderr": [
+   "↓ Downloading opencode ...",
    "✗ Skipping opencode: opencode-darwin-arm64.zip is missing the opencode binary"
   ],
-  "stdout": [
-   "↓ Downloading opencode ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -319,11 +313,10 @@
   },
   "status": 1,
   "stderr": [
+   "↓ Downloading opencode ...",
    "✗ Skipping opencode: opencode-darwin-arm64.zip is missing the opencode binary"
   ],
-  "stdout": [
-   "↓ Downloading opencode ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -360,11 +353,10 @@
   },
   "status": 1,
   "stderr": [
+   "↓ Downloading opencode ...",
    "✗ Skipping opencode: opencode-darwin-arm64.zip is missing the opencode binary"
   ],
-  "stdout": [
-   "↓ Downloading opencode ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -401,11 +393,10 @@
   },
   "status": 1,
   "stderr": [
+   "↓ Downloading opencode ...",
    "✗ Skipping opencode: opencode-darwin-arm64.zip is missing the opencode binary"
   ],
-  "stdout": [
-   "↓ Downloading opencode ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -481,11 +472,10 @@
   },
   "status": 1,
   "stderr": [
+   "↓ Downloading opencode ...",
    "✗ Skipping opencode: download failed"
   ],
-  "stdout": [
-   "↓ Downloading opencode ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -522,11 +512,10 @@
   },
   "status": 1,
   "stderr": [
+   "↓ Downloading opencode ...",
    "✗ Skipping opencode: download failed"
   ],
-  "stdout": [
-   "↓ Downloading opencode ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -563,11 +552,10 @@
   },
   "status": 1,
   "stderr": [
+   "↓ Downloading opencode ...",
    "✗ Skipping opencode: checksum mismatch"
   ],
-  "stdout": [
-   "↓ Downloading opencode ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -604,11 +592,10 @@
   },
   "status": 1,
   "stderr": [
+   "↓ Downloading opencode ...",
    "✗ Skipping opencode: opencode-linux-x64.tar.gz is missing the opencode binary"
   ],
-  "stdout": [
-   "↓ Downloading opencode ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -645,11 +632,10 @@
   },
   "status": 1,
   "stderr": [
+   "↓ Downloading opencode ...",
    "✗ Skipping opencode: opencode-linux-x64.tar.gz is missing the opencode binary"
   ],
-  "stdout": [
-   "↓ Downloading opencode ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -686,11 +672,10 @@
   },
   "status": 1,
   "stderr": [
+   "↓ Downloading opencode ...",
    "✗ Skipping opencode: opencode-linux-x64.tar.gz is missing the opencode binary"
   ],
-  "stdout": [
-   "↓ Downloading opencode ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -727,11 +712,10 @@
   },
   "status": 1,
   "stderr": [
+   "↓ Downloading opencode ...",
    "✗ Skipping opencode: opencode-linux-x64.tar.gz is missing the opencode binary"
   ],
-  "stdout": [
-   "↓ Downloading opencode ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -768,11 +752,10 @@
   },
   "status": 1,
   "stderr": [
+   "↓ Downloading opencode ...",
    "✗ Skipping opencode: opencode-linux-x64.tar.gz is missing the opencode binary"
   ],
-  "stdout": [
-   "↓ Downloading opencode ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -809,10 +792,9 @@
   },
   "status": 1,
   "stderr": [
+   "↓ Downloading opencode ...",
    "✗ Skipping opencode: opencode-linux-x64.tar.gz is missing the opencode binary"
   ],
-  "stdout": [
-   "↓ Downloading opencode ..."
-  ]
+  "stdout": []
  }
 ]

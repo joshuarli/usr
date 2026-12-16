@@ -33,9 +33,9 @@
    ]
   },
   "status": 1,
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Installing Claude Code with the native installer ..."
-  ]
+  ],
+  "stdout": []
  }
 ]

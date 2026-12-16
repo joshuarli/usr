@@ -34,11 +34,10 @@
   },
   "status": 1,
   "stderr": [
+   "↓ Installing Claude Code with the native installer ...",
    "✗ Skipping claude: the mirror installer is unavailable"
   ],
-  "stdout": [
-   "↓ Installing Claude Code with the native installer ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -75,11 +74,10 @@
   },
   "status": 1,
   "stderr": [
+   "↓ Installing Claude Code with the native installer ...",
    "✗ Skipping claude: the mirror installer is unavailable"
   ],
-  "stdout": [
-   "↓ Installing Claude Code with the native installer ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -116,11 +114,10 @@
   },
   "status": 1,
   "stderr": [
+   "↓ Installing Claude Code with the native installer ...",
    "✗ Skipping claude: the mirror installer checksum mismatch"
   ],
-  "stdout": [
-   "↓ Installing Claude Code with the native installer ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -157,11 +154,10 @@
   },
   "status": 1,
   "stderr": [
+   "↓ Installing Claude Code with the native installer ...",
    "✗ Skipping claude: the mirror installer archive is missing install.sh"
   ],
-  "stdout": [
-   "↓ Installing Claude Code with the native installer ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [
@@ -203,12 +199,11 @@
   },
   "status": 1,
   "stderr": [
+   "↓ Installing Claude Code with the native installer ...",
    "partial outputfailing",
    "✗ Skipping claude: official installer failed"
   ],
-  "stdout": [
-   "↓ Installing Claude Code with the native installer ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [
@@ -250,11 +245,10 @@
   },
   "status": 1,
   "stderr": [
+   "↓ Installing Claude Code with the native installer ...",
    "✗ Skipping claude: official installer did not install $ROOT/home/.local/bin/claude"
   ],
-  "stdout": [
-   "↓ Installing Claude Code with the native installer ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [
@@ -296,11 +290,10 @@
   },
   "status": 1,
   "stderr": [
+   "↓ Installing Claude Code with the native installer ...",
    "partial outputfailing",
    "✗ Skipping claude: official installer failed"
   ],
-  "stdout": [
-   "↓ Installing Claude Code with the native installer ..."
-  ]
+  "stdout": []
  }
 ]

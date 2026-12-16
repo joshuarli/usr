@@ -48,9 +48,9 @@
    ]
   },
   "status": 0,
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "✓ Installed $ROOT/home/.local/bin/codex"
-  ]
+  ],
+  "stdout": []
  }
 ]

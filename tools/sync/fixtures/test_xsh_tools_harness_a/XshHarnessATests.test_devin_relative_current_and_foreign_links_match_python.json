@@ -41,10 +41,10 @@
    ]
   },
   "status": 0,
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· devin is current (1.2.3)"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -96,11 +96,11 @@
    ]
   },
   "status": 0,
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading devin 1.2.3 ...",
    "✓ Installed $ROOT/home/.local/bin/devin"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -237,11 +237,11 @@
    ]
   },
   "status": 0,
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading devin 1.2.3 ...",
    "✓ Installed $ROOT/home/.local/bin/devin"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],

@@ -704,12 +704,11 @@
    ]
   },
   "stderr": [
+   "↓ Downloading agent-desktop v1.3.1 (agent-desktop-v1.3.1-aarch64-apple-darwin.tar.gz) ...",
+   "✓ Installed agent-desktop v1.3.1 with macOS helper",
    "! Warning: grant Accessibility and Screen Recording to the launching app in System Settings: run agent-desktop permissions --guide"
   ],
-  "stdout": [
-   "↓ Downloading agent-desktop v1.3.1 (agent-desktop-v1.3.1-aarch64-apple-darwin.tar.gz) ...",
-   "✓ Installed agent-desktop v1.3.1 with macOS helper"
-  ]
+  "stdout": []
  },
  {
   "commands": [
@@ -759,12 +758,11 @@
    ]
   },
   "stderr": [
+   "↓ Downloading agent-desktop v1.3.1 (agent-desktop-v1.3.1-aarch64-apple-darwin.tar.gz) ...",
+   "✓ Installed agent-desktop v1.3.1 with macOS helper",
    "! Warning: grant Accessibility and Screen Recording to the launching app in System Settings: run agent-desktop permissions --guide"
   ],
-  "stdout": [
-   "↓ Downloading agent-desktop v1.3.1 (agent-desktop-v1.3.1-aarch64-apple-darwin.tar.gz) ...",
-   "✓ Installed agent-desktop v1.3.1 with macOS helper"
-  ]
+  "stdout": []
  },
  {
   "commands": [
@@ -814,12 +812,11 @@
    ]
   },
   "stderr": [
+   "↓ Downloading agent-desktop v1.3.1 (agent-desktop-v1.3.1-aarch64-apple-darwin.tar.gz) ...",
+   "✓ Installed agent-desktop v1.3.1 with macOS helper",
    "! Warning: grant Accessibility and Screen Recording to the launching app in System Settings: run agent-desktop permissions --guide"
   ],
-  "stdout": [
-   "↓ Downloading agent-desktop v1.3.1 (agent-desktop-v1.3.1-aarch64-apple-darwin.tar.gz) ...",
-   "✓ Installed agent-desktop v1.3.1 with macOS helper"
-  ]
+  "stdout": []
  },
  {
   "commands": [
@@ -869,11 +866,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading agent-desktop v1.3.1 (agent-desktop-v1.3.1-aarch64-apple-darwin.tar.gz) ...",
+   "✓ Installed agent-desktop v1.3.1 with macOS helper",
    "! Warning: grant Accessibility and Screen Recording to the launching app in System Settings: run agent-desktop permissions --guide"
   ],
-  "stdout": [
-   "↓ Downloading agent-desktop v1.3.1 (agent-desktop-v1.3.1-aarch64-apple-darwin.tar.gz) ...",
-   "✓ Installed agent-desktop v1.3.1 with macOS helper"
-  ]
+  "stdout": []
  }
 ]
