@@ -199,15 +199,6 @@ Next: 218
 - **Fix with:** none
 - **Effort:** L
 
-### USR-125 · P4 · check-parallel is a second full runner with different coverage
-
-- **Area:** Tests · tier shape
-- **Where:** sync (check-parallel); docs/development.md
-- **Problem:** sh sync check-parallel runs pytest over tools, dotfiles and host/macos through uvx with a pinned plugin and Python 3.15; it covers Python only but picks up suites the registry omits, and no Makefile target or CI job uses it, so the repository has two disagreeing definitions of the full suite. Unproven: not run.
-- **Recommendation:** Decide whether check-parallel becomes the documented full tier or is removed once the registry covers every suite. Acceptance: one documented full-suite entrypoint.
-- **Fix with:** simplify
-- **Effort:** S
-
 ### USR-147 · P4 · Verify macOS setup mutations on a disposable host
 
 - **Area:** Tests · macOS setup

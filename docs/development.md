@@ -2,7 +2,7 @@
 
 ## Run checks
 
-Run the narrowest check that covers the change. `sh sync check-parallel` runs the Python files in parallel across `tools`, `dotfiles`, and `host/macos` via pytest and joshuarli-pytest-parallel (see `pytest.ini`). The table lists the per-file runner for each area. Run checks with `TMPDIR="$PWD/.work/tmp"` and Python 3.11 or newer.
+Run the narrowest check that covers the change. The table lists the per-file runner for each area. Run checks with `TMPDIR="$PWD/.work/tmp"` and Python 3.11 or newer.
 
 Local tests cover CLI and filesystem behavior with fixtures. Network services, provider accounts, privileged operations, and actual host mutations require separate verification. The Alpine VM journey exercises provisioning in a disposable VM.
 

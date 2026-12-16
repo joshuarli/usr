@@ -39,8 +39,6 @@ Commands:
                include only paths that differ from every REV.
   sh sync check docs [--check]
     Generate the development checks table; --check verifies it instead.
-  sh sync check-parallel
-    Run the Python checks in parallel.
   sh sync layers
     Check the active layers for duplicate link owners.
   sh sync hosts [pull|plan|doctor|apply] [HOST...] [--all] [--show-all]
@@ -98,7 +96,6 @@ Examples:
   sh sync check --plan --base HEAD
   sh sync check --changed --json
   sh sync check docs --check
-  sh sync check-parallel
   sh sync layers
   sh sync hosts
   sh sync hosts pull
@@ -109,7 +106,7 @@ EOF
 }
 case ${1:-} in
   help|--help|-h) show_help; exit 0 ;;
-  apply|plan|doctor|links|tools|bridge|list|launchers|uninstall|prove|check|check-parallel|layers|hosts)
+  apply|plan|doctor|links|tools|bridge|list|launchers|uninstall|prove|check|layers|hosts)
     for arg do
       case $arg in -h|--help) show_help; exit 0 ;; esac
     done
@@ -138,7 +135,7 @@ if [ -n "${SYNC_EXECUTOR:-}" ]; then
 fi
 
 runner=
-case ${1:-} in check|check-parallel) runner=$1 ;; esac
+case ${1:-} in check) runner=$1 ;; esac
 for arg do
   [ "$arg" != --all ] || runner=
 done
@@ -148,10 +145,6 @@ case $runner in
     shift
     xsh_triple
     exec sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$root/tools/checks/checks.xsh" -- "$@"
-    ;;
-  check-parallel)
-    : "${HOME:?HOME is required}"
-    exec uvx --python 3.15 --with joshuarli-pytest-parallel==0.4.0 pytest tools dotfiles host/macos
     ;;
 esac
 
