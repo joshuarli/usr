@@ -1,0 +1,36 @@
+name: mdtool composite acceptance fixture qualification
+on:
+  push:
+    branches: [qualification/mdtool-composite-contract-20261216]
+permissions:
+  contents: read
+jobs:
+  witness:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: 7e05dd085c5c487f51c66f987a9e9583a6dc8575
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          path: .work/frozen-mdtool
+          ref: 1ae64590bc4931c6986cebe43a179ea91b5974bf
+      - name: Verify fixture against the frozen installed legacy launcher
+        run: |
+          test "$(git rev-parse HEAD)" = "7e05dd085c5c487f51c66f987a9e9583a6dc8575"
+          test "$(git -C .work/frozen-mdtool rev-parse HEAD)" = "1ae64590bc4931c6986cebe43a179ea91b5974bf"
+          export MDTOOL_LEGACY="$PWD/.work/frozen-mdtool/dotfiles/base/.local/bin/mdtool"
+          sh tools/mdtool/tests/composite-cli-test.sh --oracle-only
+      - name: Confirm the same acceptance fixture fails on the unported native check
+        run: |
+          export MDTOOL_LEGACY="$PWD/.work/frozen-mdtool/dotfiles/base/.local/bin/mdtool"
+          if sh tools/mdtool/tests/composite-cli-test.sh > native.log 2>&1; then
+            cat native.log >&2
+            exit 1
+          fi
+          cat native.log
+          grep -F 'native check case full: expected status 1, got 2' native.log
+          grep -F 'native check is not implemented in this draft' native.log
