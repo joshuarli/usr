@@ -159,3 +159,113 @@ No changes were made to `policy.ts`, `tier-policy.ts`, generated projections, or
   claimed here; the Pi CLI rows above are provider-diagnostic only.
 - **Long-run qualification under the production budget** (USR-91 recommendation) has not been run;
   the live pilot stayed at 900000 ms / 20 steps, and production activation is not claimed.
+
+## Addendum: ConflictingIdentity root cause and bounded follow-up (2026-12-16)
+
+This addendum records the follow-up on the `multi` failure and compaction accounting. FX remains
+`0.0.20` (`1da8221c...`, binary sha256 `76a25949...`). No policy, tier-policy, generated projection or
+`fx-settings.json` files were changed.
+
+### Hypothesis table
+
+| Hypothesis | Verdict | Evidence |
+| --- | --- | --- |
+| Delegation child pins | Ruled out | Live jobs used `makeFxAdapter` without `delegation`; no `children.json`, no child MCP server, and `settings.permission.subagent=deny`. The failure occurred at step 1 before any tool call. |
+| MCP children server identity | Ruled out | `mcp_servers` is empty without a child config, and `ConflictingIdentity` is not emitted anywhere in the bridge or MCP host; pinned FX emits it only from gateway stream reducers. |
+| Workspace/settings identity | Ruled out | Scout, fix and multi used the same adapter settings and `workspaces` map; scout and fix succeeded and `session/new` configOptions matched admitted pins (no `pin_mismatch`). |
+| Provider/model configOptions vs `--provider`/`--model` args | Ruled out | Supervisor verifies `provider`, `model`, `effort` configOptions before prompting; original jobs matched and the deterministic wrong-pin fixture reports `pin_mismatch`, not `ConflictingIdentity`. |
+| Resume token identity | Ruled out | The original `multi` turn failed without a resume token; the accepted continuation retained the exact native session and failed at the same step-1 SSE reducer error; deterministic `session/resume` tests pass. |
+| Upstream FX 0.0.20 provider SSE identity conflict | Confirmed | `src/gateway/chat_completions_protocol.zig`: `accept_identity` (response id/model, lines 862-869), `accept_tool_id` (line 878), duplicate tool index in one delta (line 903), and decreasing/conflicting usage (line 971) return `error.ConflictingIdentity`. Pinned binary repro below reproduces the exact ACP `{"code":-32603,"message":"ConflictingIdentity"}`. Original logs show `stream_error err=ConflictingIdentity`, `saw_content=true`, `saw_tool_start=false`, `partial_assistant_bytes=137` (turn) and `213` (continuation); the original SSE chunks were not captured, so the specific field among id/model/usage is unrecoverable. Live retry SSE captures were clean (one id/model per response, unique tool-call indices, one monotonic usage trailer per response). |
+
+### Deterministic reproduction against pinned FX 0.0.20
+
+Added `tools/pi-subagent-bridge/experiment/fx/stream-conflict-repro.mjs` (loopback fixture provider,
+no live calls). Command:
+
+```sh
+node tools/pi-subagent-bridge/experiment/fx/stream-conflict-repro.mjs /Users/josh/usr/.work/tmp/fx20/fx
+```
+
+Exit `0`; the pinned binary (`76a25949...`) reported `ConflictingIdentity` for each conflict case
+(`exit_code: 1`, `partial: true` for content-phase conflicts):
+
+- `changed-response-model` (chunk 2 changes `model`): CLI `error=ConflictingIdentity`; ACP
+  `session/prompt` error `{"code":-32603,"message":"ConflictingIdentity"}`, `stopReason=null`.
+- `changed-response-id` (chunk 2 changes `id`): CLI `error=ConflictingIdentity`, partial text.
+- `changed-tool-call-id`, `duplicate-tool-call-index`, `decreased-usage-count`: CLI
+  `error=ConflictingIdentity`.
+- `clean-stream` control: exit `0`, final output present.
+
+### Safe bridge classification (contract change)
+
+`src/fx-acp-supervisor.ts` now records `stream_error` and classifies an ACP `-32603` prompt error
+whose message is `ConflictingIdentity` as receipt reason `stream_error` (receipt schema 2 gains
+`stream_error: string | null`). `src/fx.ts` returns the named failed state
+`FX provider stream error: ConflictingIdentity` instead of generic `protocol: ... (stop reason null)`.
+The run terminates as a verified failed receipt; it does not hang or become `unknown_or_interrupted`.
+
+Regression test: `an ACP provider stream ConflictingIdentity surfaces as a named failed run`
+(`tools/pi-subagent-bridge/test/fx.test.ts`). Before the change the targeted command exited `1` with
+actual error `protocol: FX ACP run ended without completing (stop reason null)`; after the change it
+exits `0` and asserts `state=failed`, error contains `FX provider stream error: ConflictingIdentity`,
+receipt `reason=stream_error`, `stream_error=ConflictingIdentity`, and `termination=verified`.
+
+### Bounded live follow-up
+
+Added `tools/pi-subagent-bridge/experiment/fx/live-followup.mjs` (single-job modes with a recording
+HTTP forwarder for the multi retry; exported helper functions from `live-pilot.mjs`). Two live FX
+jobs were used, both on the included OpenCode Go allowance; no Extra Usage purchases and no Pi CLI
+diagnostic jobs. A continuation was not needed and was not run.
+
+1. **Multi retry** — command:
+
+   ```sh
+   env -u USR_NATIVE_PARENT TMPDIR="$PWD/.work/tmp" node \
+     tools/pi-subagent-bridge/experiment/fx/live-followup.mjs \
+     /Users/josh/usr/.work/tmp/fx20/fx multi
+   ```
+
+   Exit `0` for the harness; report `.work/tmp/fx-followup-multi-Hq5CV6/report.json`. The FX run made
+   4 provider requests (`200`, recorded at `.work/tmp/fx-followup-multi-Hq5CV6/proxy-captures.json`),
+   ended with receipt `reason=end_turn`, `stop_reason=end_turn`, `termination=verified`, session
+   `sLs4siHa0817`, and native usage `inputTokens=25193, outputTokens=2981, cacheReadTokens=18944,
+   reasoningTokens=684` (`wall_ms=26475`; normalized `cache_read_tokens` remains `null` per the
+   existing usage-record mapping gap). No `ConflictingIdentity` occurred. Bridge state was `incomplete`
+   with `acceptance_claim=not_met` because the model's edits failed the task checks (it renamed TS to
+   camelCase `settledBalance` instead of `settled_balance`, and the fixture's Python debit bug was
+   still present); this is a task-quality result, not a provider-stream failure.
+
+2. **Automatic compaction and usage accounting** — command:
+
+   ```sh
+   env -u USR_NATIVE_PARENT TMPDIR="$PWD/.work/tmp" node \
+     tools/pi-subagent-bridge/experiment/fx/live-followup.mjs \
+     /Users/josh/usr/.work/tmp/fx20/fx compaction
+   ```
+
+   Exit `0` for the harness; report `.work/tmp/fx-followup-compaction-r2wblX/report.json`. One FX ACP
+   session (`Zw6uOGPtwbw4`) ran with provider/model/effort `opencode-go` / `deepseek-v4.1-flash` /
+   `high`, `auto_compact_percent=10`, metadata `context_window=20000`, `max_output_tokens=4096`.
+   Automatic compaction committed 5 times (`origin=automatic`); the turn stopped with
+   `stopReason=max_tokens` after 11 model calls (6 `purpose=turn`, 5 `purpose=compaction`).
+   ACP-reported usage was `inputTokens=24998, outputTokens=6391, cacheReadTokens=14336,
+   reasoningTokens=5990`. Per-step session-log `model_call` rows reconcile exactly:
+   `purpose=turn` six calls sum `input_tokens=24998`, `output_tokens=6391` (matches ACP usage);
+   `purpose=compaction` five calls sum `input_tokens=30287`, `output_tokens=5579` (excluded);
+   all calls sum `input_tokens=55285`, `output_tokens=11970`. Compaction trace lines report
+   `cache_read_tokens` sum `20224` > ACP `cacheReadTokens=14336`, so cache-read compaction usage is
+   also excluded. Verdict: **automatic compaction usage is not included in ACP `session/prompt`
+   reported automatic-turn usage**, confirming the pinned-source finding; manual `/compact` is
+   separate and its usage is added to `usage_total` in `src/acp/prompt.zig` (not exercised live).
+
+### Verification
+
+- `env -u USR_NATIVE_PARENT TMPDIR="$PWD/.work/tmp" node --test --test-name-pattern='ConflictingIdentity' tools/pi-subagent-bridge/test/fx.test.ts` -> before fix exit `1`, after fix exit `0`.
+- `env -u USR_NATIVE_PARENT TMPDIR="$PWD/.work/tmp" npm --prefix tools/pi-subagent-bridge run test:fx` -> exit `0`, 43/43 tests passed.
+- `TMPDIR="$PWD/.work/tmp" npm --prefix tools/pi-subagent-bridge run typecheck` -> exit `0`.
+- Live budget used: 2 of 3 allowed FX jobs (multi retry, compaction); continuation not run.
+
+### Acceptance
+
+- ConflictingIdentity root-caused: **Y** — upstream FX 0.0.20 `chat_completions_protocol` reducer rejects conflicting provider SSE identity; bridge classification now names it `stream_error` / `FX provider stream error: ConflictingIdentity`. The original failed stream's specific conflicting field was not captured and cannot be reconstructed.
+- Compaction verdict obtained: **Y** — 5 live automatic compactions ran; ACP-reported usage matches turn-only rows and excludes compaction helper usage.

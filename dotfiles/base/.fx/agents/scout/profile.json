@@ -1,0 +1,13 @@
+{
+  "description": "Read-only inventory and evidence gathering.",
+  "model": "deepseek-v4.1-flash",
+  "effort": "medium",
+  "tools": [
+    "toolbox",
+    "read_file",
+    "grep_files",
+    "glob_files",
+    "subagent"
+  ],
+  "mcp_servers": []
+}

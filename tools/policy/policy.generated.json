@@ -309,6 +309,113 @@
       }
     }
   },
+  "fx": {
+    "protocol": "openai-chat-completions",
+    "baseUrl": "https://opencode.ai/inference/go/openai/v1",
+    "contextWindow": 1000000,
+    "maxOutputTokens": 384000,
+    "supportsToolUse": true,
+    "supportsVision": true,
+    "interactiveEffort": "high",
+    "authCommand": [
+      "/bin/sh",
+      "-c",
+      "token=$(opencode auth export opencode | jaq -er 'first(.[] | select(.active) | .value.access)') || exit 1\n[ -n \"$token\" ] || exit 1\nsession=$(uuidgen 2>/dev/null || cat /proc/sys/kernel/random/uuid 2>/dev/null || od -An -N16 -tx1 /dev/urandom | tr -d ' \\n') || exit 1\n[ -n \"$session\" ] || exit 1\nprintf '%s\\n%s\\n' \"$token\" \"$session\" | jaq -Rsc 'split(\"\\n\") | {token: .[0], headers: {\"x-opencode-session\": .[1]}}'"
+    ],
+    "reasoningEfforts": {
+      "off": {
+        "thinking": {
+          "type": "disabled"
+        }
+      },
+      "low": {
+        "thinking": {
+          "type": "enabled"
+        },
+        "reasoning_effort": "low"
+      },
+      "medium": {
+        "thinking": {
+          "type": "enabled"
+        },
+        "reasoning_effort": "medium"
+      },
+      "high": {
+        "thinking": {
+          "type": "enabled"
+        },
+        "reasoning_effort": "high"
+      },
+      "xhigh": {
+        "thinking": {
+          "type": "enabled"
+        },
+        "reasoning_effort": "xhigh"
+      },
+      "max": {
+        "thinking": {
+          "type": "enabled"
+        },
+        "reasoning_effort": "max"
+      }
+    },
+    "profileMcpServers": [],
+    "profiles": {
+      "scout": {
+        "description": "Read-only inventory and evidence gathering.",
+        "tools": [
+          "toolbox",
+          "read_file",
+          "grep_files",
+          "glob_files",
+          "subagent"
+        ]
+      },
+      "mechanic": {
+        "description": "Mechanical implementation with specified acceptance.",
+        "tools": [
+          "toolbox",
+          "read_file",
+          "shell",
+          "edit_file",
+          "write_file",
+          "grep_files",
+          "glob_files",
+          "subagent"
+        ]
+      },
+      "worker": {
+        "description": "Scoped coding and debugging with proof.",
+        "tools": [
+          "toolbox",
+          "read_file",
+          "shell",
+          "edit_file",
+          "write_file",
+          "grep_files",
+          "glob_files",
+          "subagent"
+        ]
+      },
+      "expert": {
+        "description": "Difficult scoped debugging and architectural investigation.",
+        "tools": [
+          "toolbox",
+          "read_file",
+          "shell",
+          "edit_file",
+          "write_file",
+          "grep_files",
+          "glob_files",
+          "subagent"
+        ]
+      }
+    },
+    "openRouter": {
+      "projected": false,
+      "reason": "FX profiles cannot select a provider connection: their model and effort use the session provider, so OpenRouter profiles cannot coexist with the OpenCode Go main provider. All five OpenRouter constraints (zdr, data_collection, require_parameters, allow_fallbacks, max_price) are expressible in a custom connection's request fragment, but that fragment applies only to the configured connection and does not bind a profile to OpenRouter. FX also has no fail-closed ZDR endpoint or key-budget admission preflight."
+    }
+  },
   "devinSession": {
     "mode": "free",
     "model": "swe-2-1-max",

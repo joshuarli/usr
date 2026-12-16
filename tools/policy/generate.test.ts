@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, unlinkSync, wri
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { POLICY, policyForHarnesses } from "../pi-subagent-bridge/src/policy.ts"
+import { GO_TIER_MODELS, FX_TIER_TOOLS } from "../pi-subagent-bridge/src/tier-policy.ts"
 import { HARNESS_IDS, SWITCH_IDS, type HarnessSwitches } from "../pi-subagent-bridge/src/harnesses.ts"
 import { main, renderOutputs, replaceBlocks, writeOutputs, CHILD_CEILING, LEAN_CONTRACTS, NATIVE_LANE_GUARD, NORMAL_CONTRACTS, TEMPLATE_PATHS, type Policy } from "./generate.ts"
 import { SHARED_RULES } from "./contract-rules.ts"
@@ -89,6 +90,68 @@ test("managed Pi interactive default matches the owner-selected OpenCode Go High
     assert.equal(settings.defaultModel, "deepseek-v4.1-flash")
     assert.equal(settings.defaultThinkingLevel, "high")
   }
+})
+
+test("FX interactive settings and native profiles derive from the shared Go pin policy", () => {
+  const f = fixture()
+  try {
+    const outputs = renderOutputs(f.root)
+    const byPath = new Map(outputs.map(output => [output.path, output.content]))
+    const settingsPath = "tools/sync/fx-settings.json"
+    const settingsText = byPath.get(settingsPath)!
+    const settings = JSON.parse(settingsText)
+    assert.equal(settings.provider, "opencode-go")
+    assert.deepEqual(settings.models, { "opencode-go": "deepseek-v4.1-flash" })
+    assert.equal(settings.effort, "high")
+    assert.equal(settings.permission_mode, "auto")
+    assert.equal(settings.auto_upgrade, false)
+    assert.equal(settings.session_titles, false)
+    assert.equal(settings.context, true)
+    assert.equal("review_model" in settings, false)
+    assert.deepEqual(Object.keys(settings.providers), ["opencode-go"])
+    const connection = settings.providers["opencode-go"]
+    assert.equal(connection.protocol, "openai-chat-completions")
+    assert.equal(connection.base_url, "https://opencode.ai/inference/go/openai/v1")
+    assert.deepEqual(connection.auth, { type: "command", command: [...POLICY.fx.authCommand] })
+    assert.deepEqual(connection.model_metadata["deepseek-v4.1-flash"], {
+      context_window: 1000000,
+      max_output_tokens: 384000,
+      supports_tool_use: true,
+      supports_vision: true,
+      reasoning_efforts: {
+        medium: { thinking: { type: "enabled" }, reasoning_effort: "medium" },
+        high: { thinking: { type: "enabled" }, reasoning_effort: "high" },
+        max: { thinking: { type: "enabled" }, reasoning_effort: "max" },
+      },
+    })
+    assert.doesNotMatch(settingsText, /gateway|spark|openrouter/i)
+    assert.doesNotMatch(settingsText, /sk-[A-Za-z0-9]/)
+    assert.deepEqual(outputs.filter(output => output.path.startsWith("dotfiles/base/.fx/agents/")).map(output => output.path), [
+      "dotfiles/base/.fx/agents/expert/profile.json",
+      "dotfiles/base/.fx/agents/mechanic/profile.json",
+      "dotfiles/base/.fx/agents/scout/profile.json",
+      "dotfiles/base/.fx/agents/worker/profile.json",
+    ])
+    for (const tier of ["scout", "mechanic", "worker", "expert"] as const) {
+      const profileText = byPath.get(`dotfiles/base/.fx/agents/${tier}/profile.json`)!
+      const profile = JSON.parse(profileText)
+      assert.equal(profile.description, POLICY.fx.profiles[tier].description)
+      assert.equal(profile.model, GO_TIER_MODELS[tier].id)
+      assert.equal(profile.effort, GO_TIER_MODELS[tier].variant)
+      assert.deepEqual(profile.tools, FX_TIER_TOOLS[tier])
+      assert.deepEqual(profile.mcp_servers, [])
+      assert.ok(profile.tools.includes("toolbox"), tier)
+      assert.equal(profile.tools.includes("shell"), tier !== "scout")
+      assert.equal(profile.tools.includes("edit_file"), tier !== "scout")
+      assert.equal(profile.tools.includes("write_file"), tier !== "scout")
+      assert.doesNotMatch(profileText, /gateway|spark|openrouter/i)
+    }
+    assert.equal(POLICY.fx.openRouter.projected, false)
+    assert.match(POLICY.fx.openRouter.reason, /provider connection/)
+    for (const constraint of ["zdr", "data_collection", "require_parameters", "allow_fallbacks", "max_price"])
+      assert.match(POLICY.fx.openRouter.reason, new RegExp(constraint))
+    assert.match(POLICY.fx.openRouter.reason, /preflight/)
+  } finally { f.close() }
 })
 
 test("check mode detects stale generated content without repairing or rewriting any file", () => {
@@ -245,7 +308,7 @@ test("retired roles cannot silently survive in native profiles or harness config
       policy.nativePi.devinDelegation, policy.nativePi.openRouterModels, policy.nativePi.openRouterAgentNames,
       policy.nativePi.openRouterDelegation, policy.opencode.models, policy.opencode.efforts, policy.opencode.failover,
       policy.nativeFallback.claudeModels, policy.nativeFallback.codexModels, policy.nativeFallback.codexEfforts,
-      policy.codexNative, policy.claudeNative])
+      policy.codexNative, policy.claudeNative, policy.fx.profiles])
       Reflect.deleteProperty(record, "mechanic")
     for (const record of [policy.nativePi.delegation, policy.nativePi.devinDelegation, policy.nativePi.openRouterDelegation])
       for (const [tier, children] of Object.entries(record))
@@ -274,8 +337,11 @@ test("retired roles cannot silently survive in native profiles or harness config
     assert.throws(() => renderOutputs(f.root, policy), /Retired OpenCode failover agent mechanic-paid: explicitly remove/)
     delete openCode.agents["mechanic-paid"]
     writeFileSync(openCodePath, JSON.stringify(openCode, null, 2) + "\n")
+    assert.throws(() => renderOutputs(f.root, policy), /Retired FX native profile mechanic: explicitly remove dotfiles\/base\/\.fx\/agents\/mechanic\/profile\.json/)
+    unlinkSync(join(f.root, "dotfiles/base/.fx/agents/mechanic/profile.json"))
     const outputs = renderOutputs(f.root, policy)
     assert.ok(!outputs.some(output => output.path.endsWith("agents/mechanic.md")))
+    assert.ok(!outputs.some(output => output.path.includes("/.fx/agents/mechanic/")))
     for (const output of outputs) {
       if (output.path === "dotfiles/base/.agents/skills/orchestrate/references/pins.md") {
         assert.ok(output.content.includes("| mechanic | `usr-mechanic` |"))
@@ -395,6 +461,20 @@ type MutablePolicy = {
   claudeNative: Record<string, { model: string; effort?: string }>
   nativeFallback: { tiers: string[]; claudeModels: Record<string, string>; codexModels: Record<string, string>; codexEfforts: Record<string, string> }
   antigravityDirect: { models: string[]; main: { model: string; effort: string }; god: { model: string; effort: string }; tiers: Record<string, { name: string; model: string; effort: string; selector: string }>; manualCarbon: string }
+  fx: {
+    protocol: string
+    baseUrl: string
+    contextWindow: number
+    maxOutputTokens: number
+    supportsToolUse: boolean
+    supportsVision: boolean
+    interactiveEffort: string
+    authCommand: string[]
+    reasoningEfforts: Record<string, Record<string, unknown>>
+    profileMcpServers: string[]
+    profiles: Record<string, { description: string; tools: string[] }>
+    openRouter: { projected: boolean; reason: string }
+  }
   bannedModels: string[]
 }
 type Dimension = { name: string; mutate: (policy: MutablePolicy) => void; rejects?: RegExp }
@@ -497,7 +577,7 @@ const dimensions: Dimension[] = [
   { name: "banned family covering a Pi route", mutate: p => { p.bannedModels.push("deepseek-v4.1-flash") }, rejects: /Prohibited model in active policy/ },
 
   { name: "native scout model", mutate: p => { p.nativePi.goModels.scout.id = FIXTURE_MODEL } },
-  { name: "native scout provider", mutate: p => { p.nativePi.goModels.scout.providerID = "fixture-provider" } },
+  { name: "native scout provider", mutate: p => { p.nativePi.goModels.scout.providerID = "fixture-provider" }, rejects: /FX profiles share one provider connection/ },
   { name: "native scout variant", mutate: p => { p.nativePi.goModels.scout.variant = "low" } },
   { name: "native mechanic model", mutate: p => { p.nativePi.goModels.mechanic.id = FIXTURE_MODEL } },
   { name: "native mechanic variant", mutate: p => { p.nativePi.goModels.mechanic.variant = "low" } },
@@ -524,6 +604,30 @@ const dimensions: Dimension[] = [
   { name: "openrouter worker variant", mutate: p => { p.nativePi.openRouterModels.worker.variant = "low" } },
   { name: "openrouter delegation", mutate: p => { p.nativePi.openRouterDelegation.worker.pop() } },
   { name: "openrouter routing weakened", mutate: p => { p.nativePi.openRouterRouting.zdr = false }, rejects: /OpenRouter routing/ },
+
+  { name: "FX protocol", mutate: p => { p.fx.protocol = "invalid-protocol" }, rejects: /Invalid FX protocol/ },
+  { name: "FX base URL", mutate: p => { p.fx.baseUrl = "https://fixture.example/v1" } },
+  { name: "FX base URL gateway", mutate: p => { p.fx.baseUrl = "https://gateway.example/v1" }, rejects: /Invalid FX connection URL/ },
+  { name: "FX context window", mutate: p => { p.fx.contextWindow = 2000000 } },
+  { name: "FX max output tokens", mutate: p => { p.fx.maxOutputTokens = 128000 } },
+  { name: "FX max output tokens beyond context", mutate: p => { p.fx.maxOutputTokens = p.fx.contextWindow }, rejects: /Invalid FX max output tokens/ },
+  { name: "FX tool use capability", mutate: p => { p.fx.supportsToolUse = false } },
+  { name: "FX vision capability", mutate: p => { p.fx.supportsVision = false } },
+  { name: "FX interactive effort", mutate: p => { p.fx.interactiveEffort = "low" } },
+  { name: "FX auth command", mutate: p => { p.fx.authCommand[2] += " " } },
+  { name: "FX reasoning effort fields", mutate: p => { p.fx.reasoningEfforts.high.reasoning_effort = "fixture" } },
+  { name: "FX reasoning effort malformed", mutate: p => { Reflect.set(p.fx.reasoningEfforts, "high", "fixture") }, rejects: /Invalid FX reasoning effort fields/ },
+  { name: "FX profile MCP servers", mutate: p => { p.fx.profileMcpServers.push("fixture-server") } },
+  { name: "FX scout profile description", mutate: p => { p.fx.profiles.scout.description = "Fixture scout." } },
+  { name: "FX worker profile without toolbox", mutate: p => { p.fx.profiles.worker.tools = p.fx.profiles.worker.tools.filter(tool => tool !== "toolbox") }, rejects: /must allow toolbox for skills/ },
+  { name: "FX scout profile write tool", mutate: p => { p.fx.profiles.scout.tools.push("shell") }, rejects: /FX scout profile must stay read-only/ },
+  { name: "FX profile unknown tool", mutate: p => { p.fx.profiles.scout.tools.push("fixture-tool") }, rejects: /Unknown FX tool/ },
+  { name: "FX profile missing", mutate: p => { Reflect.deleteProperty(p.fx.profiles, "worker") }, rejects: /Missing FX profile: worker/ },
+  { name: "FX profile without configured tier", mutate: p => { p.fx.profiles.stray = { description: "Stray", tools: ["toolbox"] } }, rejects: /FX profile has no configured tier/ },
+  { name: "FX OpenRouter projected", mutate: p => { p.fx.openRouter.projected = true }, rejects: /FX OpenRouter profiles must stay omitted/ },
+  { name: "FX OpenRouter reason missing", mutate: p => { p.fx.openRouter.reason = "" }, rejects: /FX OpenRouter profiles must stay omitted/ },
+  { name: "FX provider gateway", mutate: p => { for (const pin of Object.values(p.nativePi.goModels)) pin.providerID = "gateway" }, rejects: /FX provider must be a configured connection/ },
+  { name: "FX model Muse Spark", mutate: p => { p.nativePi.goModels.worker.id = "meta/muse-spark-1.3-contributor" }, rejects: /Prohibited FX model/ },
 ]
 
 test("every policy dimension reaches a rendered output or is rejected before generation", () => {
