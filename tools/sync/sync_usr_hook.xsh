@@ -357,7 +357,7 @@ export proc install(site: sync_locked.Site, root: Path, ownership: Path, fetch: 
       }
     }
   }
-  sync_locked.link_symlink(launcher, fp"{selected}/usr-hook".display())?
+  sync_locked.link_claimed(site, launcher, fp"{selected}/usr-hook".display())?
   let recorded = sync_locked.write_state(site, "usr-hook", asset.sha256)?
   sync_locked.ok(site, f"Installed {launcher} ({pin.tag})")
   Ok(sync_locked.Effect(claims: [sync_locked.owned("F", launcher), recorded, sync_locked.owned("D", selected)], removed: [], changed: true))

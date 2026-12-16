@@ -273,9 +273,10 @@
   "owned": [
    [
     "E\t$ROOT/home/.local/bin",
-    "E\t$ROOT/home/.local/state/dl"
+    "E\t$ROOT/home/.local/state/dl",
+    "F\t$ROOT/home/.local/state/dl/uv"
    ],
-   null
+   "file 600 text:{\"entries\": {\"$ROOT/home/.local/state/dl/uv\": {\"fingerprint\": \"stale\", \"kind\": \"F\"}}, \"schema\": 1}"
   ],
   "report": [
    {
@@ -301,9 +302,10 @@
   "owned": [
    [
     "E\t$ROOT/home/.local/bin",
-    "E\t$ROOT/home/.local/state/dl"
+    "E\t$ROOT/home/.local/state/dl",
+    "F\t$ROOT/home/.local/state/dl/uv"
    ],
-   null
+   "file 600 text:{\"entries\": {\"$ROOT/home/.local/state/dl/uv\": {\"fingerprint\": \"stale\", \"kind\": \"F\"}}, \"schema\": 1}"
   ],
   "report": [
    {

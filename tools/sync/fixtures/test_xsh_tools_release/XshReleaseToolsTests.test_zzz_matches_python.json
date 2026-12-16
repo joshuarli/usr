@@ -75,7 +75,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/zzz": "file 644 text:\"one\"\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/zzz\nF\t$ROOT/home/.local/state/dl/zzz\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/state/dl/zzz\nF\t$ROOT/home/.local/bin/zzz\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/zzz\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/zzz\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }
@@ -117,7 +117,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/zzz": "file 644 text:\"one\"\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/zzz\nF\t$ROOT/home/.local/state/dl/zzz\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/state/dl/zzz\nF\t$ROOT/home/.local/bin/zzz\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/zzz\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/zzz\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }
@@ -159,7 +159,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/zzz": "file 644 text:\"two\"\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/zzz\nF\t$ROOT/home/.local/state/dl/zzz\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/state/dl/zzz\nF\t$ROOT/home/.local/bin/zzz\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/zzz\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/zzz\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }
@@ -396,7 +396,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/zzz": "file 644 text:\"one\"\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/zzz\nF\t$ROOT/home/.local/state/dl/zzz\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/state/dl/zzz\nF\t$ROOT/home/.local/bin/zzz\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/zzz\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/zzz\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }
@@ -438,7 +438,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/zzz": "file 644 text:\"one\"\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/zzz\nF\t$ROOT/home/.local/state/dl/zzz\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/state/dl/zzz\nF\t$ROOT/home/.local/bin/zzz\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/zzz\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/zzz\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }

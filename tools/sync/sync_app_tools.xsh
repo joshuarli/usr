@@ -314,6 +314,7 @@ proc fx_binary(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
     }
   }
   staged.chmod(457)?
+  sync_locked.intend(site, [sync_locked.owned("F", fx)])?
   staged.rename(to: fx, overwrite: true)?
   let recorded = sync_locked.write_state(site, "fx", record)?
   sync_locked.ok(site, f"Installed {fx} ({tag})")
@@ -532,7 +533,7 @@ proc install_ghostty(site: sync_locked.Site) -> Result[sync_locked.Effect, Error
       Err(_) => {}
     }
   }
-  if !linked { sync_locked.link_symlink(launcher, executable.display())? }
+  if !linked { sync_locked.link_claimed(site, launcher, executable.display())? }
   let recorded = sync_locked.write_state(site, tool, record)?
   sync_locked.ok(site, f"Installed {app} ({tag})")
   claims = claims + [sync_locked.owned("D", app), sync_locked.owned("F", launcher), recorded]
@@ -713,11 +714,11 @@ proc restore(prior: Prior) -> Result[Unit, Error] {
 }
 
 proc switch_links(site: sync_locked.Site, plan: Plan, launcher: Path) -> Result[Unit, Error] {
-  match sync_locked.link_symlink(plan.current, plan.release_dir.display()) {
+  match sync_locked.link_claimed(site, plan.current, plan.release_dir.display()) {
     Ok(_) => {}
     Err(_) => { return Err(AppError.Value(f"could not switch {plan.current}")) }
   }
-  sync_locked.link_symlink(launcher, fp"{plan.current}/bin/agent-desktop".display())?
+  sync_locked.link_claimed(site, launcher, fp"{plan.current}/bin/agent-desktop".display())?
   let _ = sync_locked.write_state(site, "agent-desktop", plan.record)?
   Ok()
 }

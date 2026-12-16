@@ -416,8 +416,9 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/fx": "file 644 text:v1:865c2c54b35de49bf23768ce8022d8b3beeba897b73f8be4622136ac83995ad8\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\n",
-   ".local/state/sync/dl-owned.lock": "file 600 text:"
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/fx\": {\"fingerprint\": \"stale\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/fx\": {\"fingerprint\": \"stale\", \"kind\": \"F\"}}, \"schema\": 1}"
   },
   "report": null,
   "stderr": [
@@ -440,8 +441,9 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/fx": "file 644 text:v1:865c2c54b35de49bf23768ce8022d8b3beeba897b73f8be4622136ac83995ad8\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\n",
-   ".local/state/sync/dl-owned.lock": "file 600 text:"
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/fx\": {\"fingerprint\": \"stale\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/fx\": {\"fingerprint\": \"stale\", \"kind\": \"F\"}}, \"schema\": 1}"
   },
   "report": null,
   "stderr": [
@@ -464,8 +466,9 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/fx": "file 644 text:v1:865c2c54b35de49bf23768ce8022d8b3beeba897b73f8be4622136ac83995ad8\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\n",
-   ".local/state/sync/dl-owned.lock": "file 600 text:"
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
+   ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/fx\": {\"fingerprint\": \"stale\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/fx\": {\"fingerprint\": \"stale\", \"kind\": \"F\"}}, \"schema\": 1}"
   },
   "report": null,
   "stderr": [

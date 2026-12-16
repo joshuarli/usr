@@ -1128,7 +1128,7 @@ proc app_failures_clean_up_restore_and_retry(c: xp.Case) -> Result[Unit, Error] 
       xp.same_json(f"{tool} {name} files", sorted_names([key for key in app_files(step).keys() if key != "Applications" and key != "Library" and key != "Library/LaunchAgents"]), [])?
       xp.same(f"{tool} {name} launcher", xp.followed_kind(fp"{c.root}/home/.local/bin/{tool}"), "file")?
       let recorded_lines = strings(entry_of(step, OWNED_RECORD)?[2].require(List[Any])?)?
-      xp.same_json(f"{tool} {name} claims", [each for each in recorded_lines if !each.starts_with("E\t")], [])?
+      xp.same_json(f"{tool} {name} claims", [each for each in recorded_lines if !each.starts_with("E\t")], [f"F\t{c.root}/home/.local/state/dl/{tool}"])?
       xp.expect(f"E\t{c.root}/home/.local/state/dl" in recorded_lines, "the state directory is not claimed")?
       xp.expect(f"↓ Installing {apps}/{name_app} ..." in step.stderr, f"{tool}: not announced")?
     }

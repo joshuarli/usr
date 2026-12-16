@@ -230,6 +230,7 @@ export proc link_symlink(link: Path, target: Str) -> Result[Unit, Error] {
 ## Record a tool's selected release and claim the record.
 export proc write_state(site: Site, name: Str, value: Str) -> Result[sync_ownership.Owned, Error] {
   let location = fp"{site.state}/{name}"
+  intend(site, [owned("F", location)])?
   location.write_atomic(value + "\n", durability: .Barrier)?
   fs.fsync(site.state, durability: .Barrier)?
   Ok(sync_ownership.Owned(kind: "F", path: location))
@@ -321,6 +322,12 @@ export proc claim_dirs(site: Site, location: Path) -> Result[List[sync_ownership
   Ok(claims)
 }
 
+## Replace a path with a symlink, recording the file intent first so a killed run leaves the launcher claimed.
+export proc link_claimed(site: Site, link: Path, target: Str) -> Result[Unit, Error] {
+  intend(site, [owned("F", link)])?
+  link_symlink(link, target)
+}
+
 ## An install that changed nothing.
 export const UNCHANGED = Effect(claims: [], removed: [], changed: false)
 
@@ -339,7 +346,7 @@ proc install_command(site: Site, activation: Activation, fetch: tool_install.Fet
     return Err(skip(site, activation.tool, f"the buildlib payload has no {command}"))
   }
   intend(site, [owned("D", payload(found.bindir)), owned("F", launcher), owned("F", state)])?
-  link_symlink(launcher, target.display())?
+  link_claimed(site, launcher, target.display())?
   let recorded = write_state(site, activation.state, found.record)?
   ok(site, f"Installed {launcher}")
   Ok(Effect(claims: [owned("F", launcher), recorded, owned("D", payload(found.bindir))], removed: [], changed: true))
@@ -384,7 +391,7 @@ proc install_python3(site: Site, activation: Activation, fetch: tool_install.Fet
   }
   intend(site, [owned("D", payload(found.bindir))] + [owned("F", item) for item in launchers] + [owned("F", fp"{site.state}/python3")])?
   for item in launchers {
-    link_symlink(item, interpreter.display())?
+    link_claimed(site, item, interpreter.display())?
   }
   let recorded = write_state(site, "python3", found.record)?
   ok(site, f"Installed {site.dest}/python3")
@@ -422,13 +429,13 @@ proc install_bundle(site: Site, activation: Activation, fetch: tool_install.Fetc
   var claims = claim_dirs(site, home)?
   intend(site, [owned("D", payload(found.bindir)), owned("F", current_link), owned("F", fp"{site.state}/{activation.state}")] + launchers)?
   home.mkdir(parents: true)?
-  match link_symlink(current_link, payload(found.bindir).display()) {
+  match link_claimed(site, current_link, payload(found.bindir).display()) {
     Ok(_) => {}
     Err(_) => { return Err(skip(site, tool, f"could not switch {current_link}")) }
   }
   claims = claims.push(owned("F", current_link))
   for name in activation.launchers {
-    link_symlink(fp"{site.dest}/{name}", wants.get(name)?)?
+    link_claimed(site, fp"{site.dest}/{name}", wants.get(name)?)?
   }
   claims = claims + launchers
   var removed: List[Path] = []

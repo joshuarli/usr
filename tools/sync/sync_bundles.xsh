@@ -224,7 +224,7 @@ proc install_nodebuild(site: sync_locked.Site) -> Result[sync_locked.Effect, Err
   if sync_locked.lexists(release_dir) {
     let existing = fp"{release_dir}/node/bin/node"
     if sync_locked.followed_file(existing) and sync_inventory.runnable(existing) and capture(site, existing, ["--version"])?.code == 0 {
-      sync_locked.link_symlink(launcher, existing.display())?
+      sync_locked.link_claimed(site, launcher, existing.display())?
       let recorded = sync_locked.write_state(site, tool, expected)?
       let discarded = sync_locked.retain(root, "^release-[0-9a-f]{40}$", [tag], 1) ?? []
       sync_locked.ok(site, f"Installed {site.dest}/node-build")
@@ -256,7 +256,7 @@ proc install_nodebuild(site: sync_locked.Site) -> Result[sync_locked.Effect, Err
   }
   staged.rename(to: release_dir, overwrite: true)?
   let target = fp"{release_dir}/node/bin/node"
-  sync_locked.link_symlink(launcher, target.display())?
+  sync_locked.link_claimed(site, launcher, target.display())?
   let recorded = sync_locked.write_state(site, tool, expected)?
   let discarded = sync_locked.retain(root, "^release-[0-9a-f]{40}$", [tag], 1) ?? []
   sync_locked.ok(site, f"Installed {site.dest}/node-build")
@@ -512,9 +512,9 @@ proc activate(site: sync_locked.Site, zig: Zig, bundle: Path, state: Str, reused
     zig.receipt.write(f"{{\"sha256\": {json_string(zig.expected)}, \"fingerprint\": {shown}}}\n")?
   }
   if !(zig.launcher.is_symlink() ?? false) {
-    sync_locked.link_symlink(zig.launcher, current_target)?
+    sync_locked.link_claimed(site, zig.launcher, current_target)?
   }
-  match sync_locked.link_symlink(zig.current, bundle.display()) {
+  match sync_locked.link_claimed(site, zig.current, bundle.display()) {
     Ok(_) => {}
     Err(_) => { return Err(sync_locked.skip(site, "zig", f"could not switch {zig.current}")) }
   }

@@ -12,7 +12,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/codex": "file 644 text:codex-0.169.0-aarch64-apple-darwin\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/custom-codex\nE\t$ROOT/custom-codex/packages\nE\t$ROOT/custom-codex/packages/standalone\nE\t$ROOT/custom-codex/packages/standalone/releases\nD\t$ROOT/custom-codex/packages/standalone/releases/0.169.0-aarch64-apple-darwin\nF\t$ROOT/home/.local/bin/codex\nF\t$ROOT/home/.local/bin/codex-code-mode-host\nF\t$ROOT/home/.local/state/dl/codex\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/custom-codex\nE\t$ROOT/custom-codex/packages\nE\t$ROOT/custom-codex/packages/standalone\nE\t$ROOT/custom-codex/packages/standalone/releases\nF\t$ROOT/home/.local/bin/codex\nF\t$ROOT/home/.local/bin/codex-code-mode-host\nF\t$ROOT/home/.local/state/dl/codex\nD\t$ROOT/custom-codex/packages/standalone/releases/0.169.0-aarch64-apple-darwin\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/custom-codex/packages/standalone/releases/0.169.0-aarch64-apple-darwin\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/bin/codex\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/codex-code-mode-host\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/codex\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   },
@@ -66,7 +66,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/codex": "file 644 text:codex-0.169.0-aarch64-apple-darwin\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.codex\nE\t$ROOT/home/.codex/packages\nE\t$ROOT/home/.codex/packages/standalone\nE\t$ROOT/home/.codex/packages/standalone/releases\nD\t$ROOT/home/.codex/packages/standalone/releases/0.169.0-aarch64-apple-darwin\nF\t$ROOT/home/.local/bin/codex\nF\t$ROOT/home/.local/bin/codex-code-mode-host\nF\t$ROOT/home/.local/state/dl/codex\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.codex\nE\t$ROOT/home/.codex/packages\nE\t$ROOT/home/.codex/packages/standalone\nE\t$ROOT/home/.codex/packages/standalone/releases\nF\t$ROOT/home/.local/bin/codex\nF\t$ROOT/home/.local/bin/codex-code-mode-host\nF\t$ROOT/home/.local/state/dl/codex\nD\t$ROOT/home/.codex/packages/standalone/releases/0.169.0-aarch64-apple-darwin\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.codex/packages/standalone/releases/0.169.0-aarch64-apple-darwin\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/bin/codex\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/codex-code-mode-host\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/codex\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   },

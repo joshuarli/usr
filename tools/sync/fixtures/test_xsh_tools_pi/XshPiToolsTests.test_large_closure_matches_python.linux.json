@@ -9,10 +9,12 @@
    [
     "D\t<root>/home/.cache/usr/pi-releases",
     "D\t<root>/home/.local/share/pi-runtime",
+    "D\t<root>/home/.local/share/pi-runtime/releases/ccdb59485bbb38e125a0aeec71a01c57b9179ee001dee523b387833c8cb0a6a8",
     "E\t<root>/home/.cache",
     "E\t<root>/home/.cache/usr",
     "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/pi",
+    "F\t<root>/home/.local/share/pi-runtime/current",
     "F\t<root>/home/.local/state/dl/pi"
    ],
    {
@@ -26,6 +28,14 @@
       "kind": "F"
      },
      "<root>/home/.local/share/pi-runtime": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/share/pi-runtime/current": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/pi-runtime/releases/ccdb59485bbb38e125a0aeec71a01c57b9179ee001dee523b387833c8cb0a6a8": {
       "fingerprint": "current",
       "kind": "D"
      },
@@ -20458,10 +20468,12 @@
    [
     "D\t<root>/home/.cache/usr/pi-releases",
     "D\t<root>/home/.local/share/pi-runtime",
+    "D\t<root>/home/.local/share/pi-runtime/releases/ccdb59485bbb38e125a0aeec71a01c57b9179ee001dee523b387833c8cb0a6a8",
     "E\t<root>/home/.cache",
     "E\t<root>/home/.cache/usr",
     "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/pi",
+    "F\t<root>/home/.local/share/pi-runtime/current",
     "F\t<root>/home/.local/state/dl/pi"
    ],
    {
@@ -20475,6 +20487,14 @@
       "kind": "F"
      },
      "<root>/home/.local/share/pi-runtime": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/share/pi-runtime/current": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/pi-runtime/releases/ccdb59485bbb38e125a0aeec71a01c57b9179ee001dee523b387833c8cb0a6a8": {
       "fingerprint": "current",
       "kind": "D"
      },

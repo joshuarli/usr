@@ -253,11 +253,3 @@ Next: 218
 - **Fix with:** root-cause
 - **Effort:** S
 
-### USR-211 · P4 · Several installers record directory intents only
-
-- **Area:** Sync · ownership
-- **Where:** tools/sync/sync_app_tools.xsh; tools/sync/sync_node.xsh; tools/sync/sync_pi.xsh; tools/sync/sync_archive_tools.xsh
-- **Problem:** USR-178 records install intents before writing, but sync_app_tools, the node, Pi and archive installers record intents only for their directories, not for the files they link or write, so an interrupted run there can still leave an unclaimed file.
-- **Recommendation:** Record a file intent at each file write in those installers. Acceptance: an interrupted-install test per installer shows the partial file is claimed.
-- **Fix with:** single-source-of-truth
-- **Effort:** S

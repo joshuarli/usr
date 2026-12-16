@@ -520,10 +520,10 @@ proc install_codex(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] 
   }
   staged.rename(to: release_dir, overwrite: false)?
   claims = claims.push(sync_locked.owned("D", release_dir))
-  sync_locked.link_symlink(launcher, fp"{release_dir}/bin/codex".display())?
+  sync_locked.link_claimed(site, launcher, fp"{release_dir}/bin/codex".display())?
   claims = claims.push(sync_locked.owned("F", launcher))
   if site.platform == "darwin" {
-    sync_locked.link_symlink(host, fp"{release_dir}/bin/codex-code-mode-host".display())?
+    sync_locked.link_claimed(site, host, fp"{release_dir}/bin/codex-code-mode-host".display())?
     claims = claims.push(sync_locked.owned("F", host))
   }
   claims = claims.push(sync_locked.write_state(site, "codex", record)?)
@@ -678,11 +678,11 @@ proc install_devin(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] 
   let distribution = fp"{version_dir}/distribution"
   distribution.write("curl-bash\n")?
   claims = claims.push(sync_locked.owned("F", distribution))
-  match sync_locked.link_symlink(current, version_dir.display()) {
+  match sync_locked.link_claimed(site, current, version_dir.display()) {
     Ok(_) => {}
     Err(_) => { return Err(sync_locked.skip(site, "devin", f"could not switch {current}")) }
   }
-  sync_locked.link_symlink(launcher, fp"{current}/bin/devin".display())?
+  sync_locked.link_claimed(site, launcher, fp"{current}/bin/devin".display())?
   claims = claims.push(sync_locked.owned("F", launcher))
   claims = claims.push(sync_locked.write_state(site, "devin", record)?)
   sync_locked.ok(site, f"Installed {launcher}")

@@ -219,7 +219,7 @@ proc ensure_bundle_link(site: sync_locked.Site, spec: Spec, command: Str) -> Res
   } else if link.exists() ?? false {
     return Err(sync_locked.skip(site, spec.tool, f"{link} is not a dl-managed symlink"))
   }
-  sync_locked.link_symlink(link, want.display())?
+  sync_locked.link_claimed(site, link, want.display())?
   Ok(claims + [sync_locked.owned("F", link)])
 }
 
@@ -390,7 +390,7 @@ proc bundle(site: sync_locked.Site, spec: Spec) -> Result[sync_locked.Effect, Er
     staged.rename(to: spec.release_dir, overwrite: false)?
   }
   claims = claims + [sync_locked.owned("D", spec.release_dir)]
-  match sync_locked.link_symlink(current, spec.release_dir.display()) {
+  match sync_locked.link_claimed(site, current, spec.release_dir.display()) {
     Ok(_) => {}
     Err(_) => { return Err(sync_locked.skip(site, spec.tool, f"could not switch {current}")) }
   }
@@ -910,7 +910,7 @@ proc finish_ctrs(site: sync_locked.Site, tag: Str, record: Str, needed: List[Nee
     claims = claims.push(sync_locked.owned("F", fp"{site.dest}/{item.name}"))
   }
   let client = fp"{site.dest}/ctrs-client"
-  sync_locked.link_symlink(client, "ctrs")?
+  sync_locked.link_claimed(site, client, "ctrs")?
   claims = claims.push(sync_locked.owned("F", client))
   if let stage_dir = staging {
     for name in CTRS_GUEST_FILES {
@@ -1648,7 +1648,7 @@ proc activate_ffmpeg_release(site: sync_locked.Site, home: Path, release_dir: Pa
     return Ok(sync_locked.Effect(claims: claims, removed: [], changed: false))
   }
   if pointed != release_dir.display() {
-    match sync_locked.link_symlink(current, release_dir.display()) {
+    match sync_locked.link_claimed(site, current, release_dir.display()) {
       Ok(_) => {}
       Err(_) => { return Err(sync_locked.skip(site, "ffmpeg", f"could not switch {current}")) }
     }
@@ -1722,6 +1722,7 @@ proc write_ffmpeg_pin(site: sync_locked.Site, home: Path, tool: Str, tags: List[
     pins.mkdir(parents: true)?
     var text = ""
     for tag in tags { text += tag + "\n" }
+    sync_locked.intend(site, [sync_locked.owned("F", pin)])?
     pin.write_atomic(text)?
     pin.chmod(384)?
     changed = true
@@ -1964,7 +1965,7 @@ proc install_player_app(site: sync_locked.Site, archive_path: Path, tag: Str, re
   }
   if let aside = previous { let _ = aside.remove(missing_ok: true) }
   if launcher_target != executable_path.display() {
-    sync_locked.link_symlink(launcher, executable_path.display())?
+    sync_locked.link_claimed(site, launcher, executable_path.display())?
   }
   claims = claims + runtime.claims + [sync_locked.owned("D", app_path), sync_locked.owned("F", launcher)]
   claims = claims.push(sync_locked.write_state(site, "player", record)?)
@@ -2036,11 +2037,11 @@ proc install_player_tarball(site: sync_locked.Site, archive_path: Path, asset: S
   player_smoke(site, fp"{staged}/bin/player")?
   replace_directory(site, "player", staged, release_dir)?
   let current_link = fp"{player_home}/current"
-  match sync_locked.link_symlink(current_link, release_dir.display()) {
+  match sync_locked.link_claimed(site, current_link, release_dir.display()) {
     Ok(_) => {}
     Err(_) => { return Err(sync_locked.skip(site, "player", f"could not switch {current_link}")) }
   }
-  sync_locked.link_symlink(launcher, f"{current_link}/bin/player")?
+  sync_locked.link_claimed(site, launcher, f"{current_link}/bin/player")?
   claims = claims + runtime.claims + [sync_locked.owned("D", release_dir), sync_locked.owned("F", current_link), sync_locked.owned("F", launcher)]
   claims = claims.push(sync_locked.write_state(site, "player", record)?)
   var removed: List[Path] = []
@@ -2098,7 +2099,7 @@ proc install_player(site: sync_locked.Site) -> Result[sync_locked.Effect, Error]
          (executable.is_file() ?? false) and (fs.access(executable, execute: true) ?? false) {
         var changed = false
         if launcher_target != executable.display() {
-          sync_locked.link_symlink(launcher, executable.display())?
+          sync_locked.link_claimed(site, launcher, executable.display())?
           changed = true
         }
         sync_locked.current(site, f"player is current ({tag})")
