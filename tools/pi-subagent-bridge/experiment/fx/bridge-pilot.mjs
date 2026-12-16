@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { join } from 'node:path'
 import { qualificationBridge } from './bridge.ts'
 import { requirePin } from './pin.mjs'
-import { makeFxAdapter } from '../../src/fx.ts'
+import { FX_DEFAULT_MAX_STEPS, makeFxAdapter } from '../../src/fx.ts'
 import { dispatch } from '../../src/server.ts'
 import { OwnerManager } from '../../src/owner.ts'
 import { ownerJobs, ownerResume, ownerSteer, ownerInterrupt } from '../../src/owner-client.ts'
@@ -132,7 +132,7 @@ export async function bridgePilot(binary, scratch, options = {}) {
     const shortBridge = qualificationBridge(shortFx)
     const timed = await admit('deadline fixture', 'worker', scope, shortBridge)
     const timedOut = await settled(timed.session_id, shortBridge)
-    assert.equal(timedOut.state, 'timed_out'); assert.equal(timedOut.run_deadline_ms, 3000); assert.equal(timedOut.run_step_limit, 20)
+    assert.equal(timedOut.state, 'timed_out'); assert.equal(timedOut.run_deadline_ms, 3000); assert.equal(timedOut.run_step_limit, FX_DEFAULT_MAX_STEPS)
     const timedNative = nativeId(timed.session_id)
     holdAt = 0; requests = []; calls = [['write_file', { path: 'arithmetic.py', content: 'def add(a, b):\n    return a + b\n' }], ['shell', { action: 'run', command: 'python3 check.py numbers' }]]; final = 'PROOF: resumed after deadline; python3 check.py numbers exited 0'
     assert.equal((await dispatch(shortBridge, { name: 'resume', cwd, session_id: timed.session_id, feedback: 'Continue after the deadline.' })).status, 'admitted')
