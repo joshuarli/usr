@@ -29,6 +29,16 @@ The subscription fee is already committed within the billing period. This does *
 
 **DeepSeek Flash baseline (owner decision 2026-12-14):** Adopt [DeepSeek-V4.1-Flash-1214](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214) in every existing DeepSeek Flash role, without changing providers, effort, tiers, or subscription terms. The [official API](https://api-docs.deepseek.com/) now serves 1214 under `deepseek-flash` (including the Claude Code launcher); [OpenCode Go's catalog](https://models.opencode.ai/providers/opencode-go/) maps `deepseek-v4.1-flash` to 1214, so native Pi and OpenCode, their defaults, and dormant bridge Go routes retain their existing wire IDs. Do not append `-1214` to those aliases. Do not silently dispatch to an older checkpoint or switch to metered OpenRouter/Vercel (where the explicit ID is `deepseek/deepseek-v4.1-flash-1214`). The separate optional Zen free alias is not an active pin; verify its checkpoint and supported effort before considering it. Existing historical benchmark receipts retain their original model names. Public catalog evidence is not authenticated runtime attestation. The [release notes](https://api-docs.deepseek.com/news/news261214/) report improved long-horizon coding and parallel tool calls at unchanged official pricing; measure accepted work and wall time on the existing routes before changing tier allocations.
 
+**Allocation decision (2026-12-16; ordinary software development):** The [roadmap](roadmap.md#campaign-openrouter-zdr-and-free-first-subagents) supersedes the December 14 no-tier-change decision for future qualified pins. Prefer Ember 1.1 low/medium below worker, DeepSeek 1214 high for worker and max for expert, and approved frontier models for coordination or exceptional expert escalation. Native-only harnesses keep supported pins until qualification; this is not an activation receipt. No new paid route or change to OpenRouter ZDR policy is authorized by this comparison.
+
+| Official API rate (USD/MTok, 2026-12-16) | Ember 1.1 | DeepSeek 1214 off-peak | DeepSeek 1214 peak |
+| --- | ---: | ---: | ---: |
+| Cached input | 0.002 | 0.003 | 0.006 |
+| Uncached input | 0.07 | 0.15 | 0.30 |
+| Output | 0.35 | 0.60 | 1.20 |
+
+Sources: [Meta](https://research.meta.ai/blog/muse-ember-1-1), [DeepSeek](https://api-docs.deepseek.com/quick_start/pricing/). Ember's introductory free offer ended December 15 at 23:59 PST; independent included allowances are separate and require verification. These are direct API rates, not OpenRouter quotes or subscriber allowance debits. DeepSeek High versus Ember Max is a hypothesis: compare cost per accepted change, including reasoning tokens, retries, wall time and subscriber debits on matched tasks. DeepSeek's 1.71× off-peak output price is not a 1.71× per-task cost.
+
 **Multiplier meaning:** $100 model-specific monthly credit / $10 GOAT monthly subscription = 10× *nominal credit face value relative to subscription fee*, **not** a 10× token discount. Credit exhaustion, rate multipliers, peak windows, overage settings and plan-wide caps may change the real work capacity. A model that burns $1 of its $15 bucket may be a worse default than one that burns $2 of a mostly untouched $100 bucket, depending on accepted-work throughput and renewal horizons.
 
 ## Measurement and accounting protocol
