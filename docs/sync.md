@@ -340,6 +340,10 @@ SYNC_XSH_LOCK="$PWD/bootstrap/xsh-runtime.lock" SYNC_XSH_BUILDLIB=/absolute/buil
 
 The journey compares homes by entry, mode, normalized link target and content digest. It replaces the home path with `~`, sorts ownership record lines (tasks finish in any order), compares the verified manifest as sorted entries with the fingerprint of a symlink whose target lies in the home marked home-dependent, ignores directory modification times (each `tools` run creates and removes its claims lease), and compares `plan` and `doctor` output as sorted lines without elapsed-time suffixes. The XSH prepared-program cache and the runtime cache live in the scratch directory, outside the homes.
 
+#### Live Alpine lifecycle
+
+`tools/sync/xsh-live` runs one `sh sync` lifecycle on a fresh, disposable Alpine host: `plan`, traced `apply` (at most three attempts, each logged with its exit status), `plan`, `doctor`, `bridge`, `plan`, snapshots of the home, ownership record, apk world and Unbound state, `uninstall`, and a final snapshot. The XSH runtime and buildlib modules come from the checkout's pinned locks as plain `sh sync` resolves them; `DL_PROFILE`, when set, selects the profile, and `GH_TOKEN` or `GITHUB_TOKEN`, when set, is forwarded to sync and never written to OUT. Run it as root in a throwaway container or VM with `XSH_LIVE_DISPOSABLE=yes sh tools/sync/xsh-live OUT REPOSITORY REVISION`, where OUT is an empty absolute directory; the host needs the privileges to replace a bind-mounted `/etc/resolv.conf` and run OpenRC services.
+
 ### Safe uninstall provenance
 
 The leaf installer declares changed objects before sync fingerprints them. `sync uninstall` preflights recorded files and directories against those fingerprints before removing registrations. Unknown legacy path-only records and modified recorded objects cause refusal. Reinstalling or upgrading through sync can establish fresh provenance.
