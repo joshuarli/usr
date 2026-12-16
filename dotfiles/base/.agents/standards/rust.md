@@ -115,6 +115,16 @@ Keep platform rules scoped:
 - Prefer [`format!`/`write!`](https://google.github.io/styleguide/rustguide.html#prefer-format-or-write) for combining more than two strings or substituting into a literal template. Do not interpret this as a reason to replace every efficient buffer append.
 - Preserve arithmetic and conversion policy, including checked, wrapping, saturating, truncating, and panic behavior. Do not introduce `unsafe`, unchecked indexing, lossy casts, `unwrap`, or silent defaults to satisfy a type/lint/performance preference. Strengthened validation or a new error path needs an established, authorized contract.
 
+### Explicit SIMD
+
+Follow the repository's SIMD policy. For new hot kernels, compare the
+autovectorized baseline with a portable implementation such as
+[Fearless SIMD](https://github.com/linebender/fearless_simd) and available
+native paths. Preserve competitive implementations. Test dispatch and
+compare every output lane against an independent oracle, including tails,
+overflow, masks and floating-point edge cases where relevant. Check generated
+code and measure the caller with the complete result consumed.
+
 ### Refactor without changing the product
 
 - Do not apply Chromium's crate layout, import macro, async/thread restrictions, or Google's platform-specific test frameworks to an ordinary Cargo project. Apply a platform rule only in that platform's codebase.
