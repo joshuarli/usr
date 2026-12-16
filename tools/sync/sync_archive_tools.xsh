@@ -710,9 +710,13 @@ proc ctrs_triple(platform: Str, arch: Str) -> Str {
   }
 }
 
-proc guest_directory(site: sync_locked.Site) -> Result[Path, Error] {
+proc guest_path(data: Path) -> Result[Path, Error] {
   let configured = env.get_or("CTRS_GUEST_DIR", "")?
-  Ok(if configured == "" { fp"{site.data}/ctrs/guest" } else { Path(configured) })
+  Ok(if configured == "" { fp"{data}/ctrs/guest" } else { Path(configured) })
+}
+
+proc guest_directory(site: sync_locked.Site) -> Result[Path, Error] {
+  guest_path(site.data)
 }
 
 proc ctrs_current(site: sync_locked.Site, needed: List[Needed], record: Str) -> Result[Bool, Error] {
@@ -911,6 +915,27 @@ proc finish_ctrs(site: sync_locked.Site, tag: Str, record: Str, needed: List[Nee
   claims = claims.push(sync_locked.write_state(site, "ctrs", record)?)
   sync_locked.ok(site, f"Installed {site.dest}/ctrs ({tag})")
   Ok(sync_locked.Effect(claims: claims, removed: [], changed: true))
+}
+
+## Remove staged ctrs guest extractions a killed installer left beside the guest directory; the caller holds the writer lease.
+export proc discard_stale_staging(home: Path) -> Result[List[Path], Error] {
+  let data = env.path("XDG_DATA_HOME", fallback: fp"{home}/.local/share")?
+  let parent = guest_path(data)?.parent()
+  return Ok([]) when (parent.is_symlink() ?? false) or !sync_locked.followed_dir(parent)
+  let shape = regex.compile("^\\.tmp[A-Za-z0-9_]{4,}$")?
+  var removed: List[Path] = []
+  let entries = fs.children(parent)? |> collect()
+  for entry in entries {
+    if !shape.matches(entry.name) { continue }
+    let kind = match fs.stat(entry.path, follow_symlinks: false) {
+      Ok(found) => found.kind
+      Err(_) => ""
+    }
+    if kind != "dir" { continue }
+    entry.path.remove()?
+    removed = removed.push(entry.path)
+  }
+  Ok(removed)
 }
 
 ## The launchers and guest files Python sync's probe also requires of a ctrs install, or empty when all are present.
