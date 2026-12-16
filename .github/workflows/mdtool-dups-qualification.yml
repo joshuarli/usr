@@ -1,0 +1,94 @@
+name: Scoped mdtool duplicate-block parity
+on:
+  push:
+    branches: [qualification/mdtool-dups-native-20261216]
+permissions:
+  contents: read
+jobs:
+  dups:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Compare the pinned native module against the legacy D001 oracle
+        shell: bash
+        run: |
+          set -euo pipefail
+          export XSH_MODULE_PATH="$PWD/tools/mdtool"
+          run_xsh() { sh bootstrap/xsh-run x86_64-unknown-linux-musl bootstrap/xsh-runtime.lock "$@"; }
+          run_xsh tools/mdtool/tests/duplicates-test.xsh
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          cat > "$tmp/compare.xsh" <<'XSH'
+          use duplicate_blocks as duplicates
+          
+          type Input = {files: List[Str], content: Map[Str, Str]}
+          
+          proc main(file: Path) -> Result[Unit] {
+            let probed = json.read(file)?.require(Input)?
+            print json.encode({
+              prose: duplicates.findings(probed.files, probed.content, false),
+              code: duplicates.findings(probed.files, probed.content, true),
+            })?
+          }
+          XSH
+          export MD_DUPS_TMP="$tmp"
+          python3 - <<'PY'
+          import dataclasses, json, os, subprocess, sys
+          from pathlib import Path
+          sys.path.insert(0,"tools/mdtool/src")
+          import mdtool
+          tmp=Path(os.environ["MD_DUPS_TMP"])
+          files=[n for n in subprocess.check_output(["git","ls-files","--cached","-z"]).decode().split("\0") if n and mdtool.markdown(n)]
+          content={}
+          for n in files:
+              p=Path(n)
+              if not p.is_file() or p.is_symlink(): continue
+              content[n]=p.read_text()
+          docs = [n for n in files if n in content]
+          paragraph = " ".join(f"Élan_{i} ﬁle" for i in range(45))
+          tabla = "|Name|Kind|\n|---|---|\n|One|file|\n|Two|tree|\n"
+          rst = ".. code-block:: text\n\n   "+paragraph+"\n"
+          base = [f"token{i}" for i in range(80)]
+          near = base.copy(); near[40]="variant"
+          off = base.copy(); off[20]="other20"; off[60]="other60"
+          fixtures = {
+            "bundles": {
+              "a.md": paragraph+"\n\n"+tabla+"\n```text\n"+paragraph+"\n```",
+              "b.md": paragraph+"\n\n"+tabla+"\n```text\n"+paragraph+"\n```",
+              "c.md": paragraph,
+              "d.md": paragraph.replace("Élan","Élan"),
+              ".md": paragraph,
+              "LICENSE.md": paragraph,
+              "NEWS.md": paragraph,
+              "generated.md": "<!-- DO NOT EDIT -->\n\n"+paragraph,
+            },
+            "rst": {"a.rst": rst, "b.rst": rst},
+            "near": {"a.md":" ".join(base),"b.md":" ".join(near),"c.md":" ".join(off)},
+            "corpus": {name:content[name] for name in docs},
+          }
+          for name, rows in fixtures.items():
+              names = [n for n in rows if mdtool.markdown(n)]
+              (tmp / f"{name}.input").write_text(json.dumps({"files":list(rows),"content":rows}))
+              (tmp / f"{name}.old").write_text(json.dumps({
+                  key:[dataclasses.asdict(f) for f in mdtool.dup_findings(names,rows,mode)]
+                  for key,mode in [("prose",False),("code",True)]
+              }))
+              print(name, len(rows), "documents")
+          PY
+          for suite in bundles rst near corpus; do
+            run_xsh "$tmp/compare.xsh" -- "$tmp/$suite.input" > "$tmp/$suite.native"
+          done
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          tmp=Path(os.environ["MD_DUPS_TMP"])
+          for suite in ("bundles","rst","near","corpus"):
+              legacy=json.loads((tmp/f"{suite}.old").read_text())
+              native=json.loads((tmp/f"{suite}.native").read_text())
+              for mode in ("prose","code"):
+                  assert legacy[mode]==native[mode], (suite,mode,legacy[mode][:4],native[mode][:4])
+                  print(suite,mode,len(native[mode]),"ordered full findings match")
+          PY
