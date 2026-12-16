@@ -49,7 +49,8 @@ Full reference: mdtool -h
 Exit status is 0 for no errors, 1 for error findings, and 2 for usage, root, or Git failure."""
 
 proc show_help() {
-  print USAGE + "\n\n" + OPTIONS + "\n\nCommands:\n" + cli_options.command_help() + "\n\n" + EXAMPLES + "\n\n" + FOOTER
+  let text = USAGE + "\n\n" + OPTIONS + "\n\nCommands:\n" + cli_options.command_help() + "\n\n" + EXAMPLES + "\n\n" + FOOTER
+  print $text
 }
 
 proc dispatch(opts: cli_options.Options) -> Result[Int, Error] {
@@ -59,7 +60,7 @@ proc dispatch(opts: cli_options.Options) -> Result[Int, Error] {
   }
   if opts.version or opts.command == "version" {
     print f"mdtool {VERSION} (source tree)"
-    if unix.isatty(1) { print "\n" + FOOTER }
+    if unix.isatty(1) { print f"\n{FOOTER}" }
     return Ok(0)
   }
   if opts.command == "commands" {
@@ -79,7 +80,7 @@ proc dispatch(opts: cli_options.Options) -> Result[Int, Error] {
 
 match cli_options.parse(args) {
   Err(error) => {
-    eprint USAGE + "\nmdtool: error: " + error.message
+    eprint f"{USAGE}\nmdtool: error: {error.message}"
     exit 2
   }
   Ok(opts) => {

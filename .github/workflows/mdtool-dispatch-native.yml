@@ -12,10 +12,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          ref: 121b9af869d657f05f60305bdc4a6a85852ce509
+          ref: 935e4244a5d9292d53d1c0530b4fdb8618dc8492
       - name: Run native CLI contract and every current native fixture
         run: |
-          test "$(git rev-parse HEAD)" = "121b9af869d657f05f60305bdc4a6a85852ce509"
+          test "$(git rev-parse HEAD)" = "935e4244a5d9292d53d1c0530b4fdb8618dc8492"
           XSH_MODULE_PATH="$PWD/tools/mdtool" sh bootstrap/xsh-run x86_64-unknown-linux-musl bootstrap/xsh-runtime.lock tools/mdtool/mdtool.xsh -- commands
           sh -x tools/mdtool/tests/native-cli-test.sh
           sh tools/mdtool/tests/links-test.sh

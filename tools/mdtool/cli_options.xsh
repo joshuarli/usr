@@ -10,8 +10,8 @@ export type Options = {
   code: Bool, max_lines: Int?, help: Bool, version: Bool,
 }
 
-type Command = {name: Str, synopsis: Str, description: Str}
-const AUDITS: List[Command] = [
+type AuditCommand = {name: Str, synopsis: Str, description: Str}
+const AUDITS: List[AuditCommand] = [
   {name: "links", synopsis: "[OPTIONS] [PATH ...]", description: "Check local links."},
   {name: "anchors", synopsis: "PATH [PATH ...]", description: "Inspect anchors in the given paths."},
   {name: "refs", synopsis: "[OPTIONS] [PATH ...]", description: "Check references."},
@@ -21,7 +21,7 @@ const AUDITS: List[Command] = [
   {name: "router", synopsis: "[OPTIONS] [PATH ...]", description: "Check agent instruction routers."},
   {name: "check", synopsis: "[OPTIONS] [PATH ...]", description: "Run all checks."},
 ]
-const META: List[Command] = [
+const META: List[AuditCommand] = [
   {name: "commands", synopsis: "", description: "Print check names; no options."},
   {name: "selftest", synopsis: "", description: "Run embedded tests; no options."},
   {name: "version", synopsis: "", description: "Print the name and version; on a terminal also the maintainer footer; no options."},
