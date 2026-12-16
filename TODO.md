@@ -41,15 +41,6 @@ Next: 220
 - **Effort:** M
 - **Blocked by:** hardware: Linux host with clang 23.1.3 and mold 3.0.0 under load to reproduce the link segfault and capture a core/backtrace; not reproducible on this Mac
 
-### USR-87 · P3 · FX ACP worker has no live-inference proof on the intended Go DeepSeek route
-
-- **Area:** Delegation
-- **Where:** tools/pi-subagent-bridge/experiment/fx/live-pilot.mjs; docs/roadmap.md (Campaign: Runtime-independent worker bridge and FX) (Phase 2 parked)
-- **Problem:** Every FX qualification used a scripted loopback provider; the 2026-11-19 recheck hit the OpenCode Go monthly limit (429 GoUsageLimitError), so FX prompts and tools have never produced useful work on a real model, and whether compaction helper calls are counted in reported usage is unverified.
-- **Recommendation:** After the Go reset run npm run spike:fx -- --live opencode-go (ACP transport, bounded six jobs plus one correction), independently check results, record usage including compaction, then the Contributor Spark scout/mechanic cells.
-- **Fix with:** none
-- **Effort:** M
-
 ### USR-141 · P3 · Verify su-exec privilege transition behavior
 
 - **Area:** Tests · privilege transitions
