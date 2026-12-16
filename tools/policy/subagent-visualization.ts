@@ -275,7 +275,11 @@ function laneMap(policy: Policy): string {
       }
     }
     switch (id) {
-      case "opencode": return { kind: "native", title: "native tier agent", model: policy.opencode.models[tier], effort: policy.opencode.efforts[tier] }
+      case "opencode": {
+        const fallback = Object.entries(policy.opencode.failover).find(([name]) => name === tier)?.[1]
+        return { kind: "native", title: "native tier agent", model: policy.opencode.models[tier], effort: policy.opencode.efforts[tier],
+          ...(fallback ? { detail: `${fallback.agent} paid on free limit` } : {}) }
+      }
       case "devin": return policy.devinSession.mode === "fusion"
         ? { kind: "native", title: "Fusion", detail: "native lead/sidekick; no usr tier routing" }
         : { kind: "native", title: "native subagent", model: policy.devinSession.model, effort: "max" }
@@ -305,10 +309,14 @@ function laneMap(policy: Policy): string {
       : id === "claude" ? { kind: "native", title: "native subagent", model: policy.claudeNative.god.model, effort: policy.claudeNative.god.effort }
       : { kind: "undefined", title: "not configured", detail: `native ${nativeOnly} only` })).join("") + "</tr>")
   }
+  const openCodeFailover = Object.entries(policy.opencode.failover)
   rows.push('<tr><th>quota exhaustion</th>' + enabled.map(id => cell(id === "claude"
     ? { kind: "native", title: "native subagents", models: policy.nativeFallback.tiers.map(tier => policy.nativeFallback.claudeModels[tier]), detail: "same scope" }
     : id === "codex"
       ? { kind: "native", title: "native subagents", models: policy.nativeFallback.tiers.map(tier => policy.nativeFallback.codexModels[tier]), detail: "same scope" }
+      : id === "opencode" && openCodeFailover.length
+        ? { kind: "native", title: "paid same-model agents", model: openCodeFailover[0]![1].model,
+          detail: `${openCodeFailover.map(([tier, pin]) => `${tier} → ${pin.agent}`).join(", ")}; same effort, free limit before work` }
       : { kind: "undefined", title: "blocked", detail: "no bridge fallback" })).join("") + "</tr>")
   const headers = ["Assignment", ...enabled.map(id => id === "copilot" ? "Copilot (unqualified pilot)" : HARNESS_LABELS[id])]
   return '<section><h2>Lane map</h2><div class="table-scroll"><table><thead><tr>' +
@@ -343,7 +351,9 @@ function hardRules(policy: Policy): string {
     ...(policy.harnesses.devin ? [policy.devinSession.mode === "fusion"
       ? "Devin Fusion owns lead/sidekick coordination. Skip usr orchestrate and decide; native subagents remain enabled."
       : "Devin free mode pins the coordinator and all managed native subagents to SWE-2.1 Max. Skip usr orchestrate and decide; no paid fallback."] : []),
-    ...(policy.harnesses.opencode ? ["OpenCode tier agents are pinned rather than inherited from the top-level model."] : []),
+    ...(policy.harnesses.opencode ? [Object.keys(policy.opencode.failover).length
+      ? "OpenCode tier agents are pinned rather than inherited from the top-level model. When a scout or mechanic free launch fails before any work with a free usage limit, relaunch the same brief at the same tier and effort on its generated paid same-model agent; never improvise another model or harness."
+      : "OpenCode tier agents are pinned rather than inherited from the top-level model."] : []),
     ...(policy.harnesses.antigravity ? ["Antigravity flash/pro selectors do not enforce exact model IDs or efforts: verify or block. God is a direct main-session mode."] : []),
     ...(policy.harnesses.copilot ? ["Copilot CLI is an unqualified native-only pilot. Attest model and effort before dispatch. Never use Auto, built-in agents or the bridge as fallback. Children are leaves."] : []),
     ...(bridgeEnabled(policy.harnesses) && bridgeParents ? [`${bridgeParents} sessions use the enabled bridge routes; the bridge owns fallback only before edits. Expert lanes with an unavailable provider block without fallback.`] : []),

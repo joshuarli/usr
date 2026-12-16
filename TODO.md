@@ -18,6 +18,7 @@ Next: 218
 - **Recommendation:** Once buildlib has a verify and repair mode for an installed cache entry (BLIB-12), have sync doctor report entries that fail it and repair them on request. Acceptance: the journey's phase 5a corruption is reported and repaired, and phase 5a passes.
 - **Fix with:** durable-state
 - **Effort:** M
+- **Blocked by:** owner: publish a laputa-buildlib release containing BLIB-12 verify and repair and update bootstrap/xsh-library.lock to it
 
 ### USR-176 · P2 · SIGKILL during `sync tools` leaks staging that no later run reclaims
 
@@ -27,6 +28,7 @@ Next: 218
 - **Recommendation:** Reclaim stale staging under the writer lease at the start of the next XSH run: buildlib's cache staging (BLIB-13) and sync's installer staging. The next install already removes stale stages for a launcher, current link or single-binary release tool, and ffmpeg prunes its .ffmpeg.* stages. Acceptance: journey phase 6 passes with no staging left after the rerun.
 - **Fix with:** durable-state
 - **Effort:** M
+- **Blocked by:** owner: publish a laputa-buildlib release containing BLIB-13 stale-staging reclaim and update bootstrap/xsh-library.lock to it
 
 ### USR-183 · P2 · Live XSH qualification covers only links and four tools, not apply, bridge or the default tool set
 
@@ -36,6 +38,7 @@ Next: 218
 - **Recommendation:** Run sh sync apply, bridge, and uninstall on a disposable host per platform with the pinned runtime. Capture the home and ownership record and verify the declared tool inventory, registrations, and removal. Acceptance: dated evidence of an XSH apply of every default tool on macOS arm64, Linux x86-64 musl and Linux arm64 musl, followed by a clean XSH uninstall.
 - **Fix with:** none
 - **Effort:** M
+- **Blocked by:** hardware: disposable macOS arm64 host or VM for the macOS apply lifecycle since a scratch-HOME run mutates the real brew prefix and launchd session
 
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
 
@@ -55,7 +58,6 @@ Next: 218
 - **Recommendation:** After the Go reset run npm run spike:fx -- --live opencode-go (ACP transport, bounded six jobs plus one correction), independently check results, record usage including compaction, then the Contributor Spark scout/mechanic cells.
 - **Fix with:** none
 - **Effort:** M
-- **Blocked by:** external: bounded live FX run on the OpenCode Go DeepSeek route needs the Go monthly allowance reset and spend approval; roadmap Phase 2 is parked
 
 ### USR-88 · P3 · FX 0.0.17 built-in web_fetch cannot be prevented, giving read-only FX tiers public-URL egress
 
@@ -65,7 +67,6 @@ Next: 218
 - **Recommendation:** Before routing any read-only tier to FX, requalify a newer FX release that honors a deny rule for web_fetch, or contain FX network egress at the OS level to the provider endpoint; keep the detection stop either way.
 - **Fix with:** security
 - **Effort:** M
-- **Blocked by:** external: a newer FX release that honors a deny rule for web_fetch or an owner-approved OS-level egress containment design for FX
 
 ### USR-89 · P3 · FX pin carries workarounds for three 0.0.17 upstream defects that need requalification on upgrade
 
@@ -75,7 +76,6 @@ Next: 218
 - **Recommendation:** When adopting a newer FX release, update pin.json per target, rerun npm run spike:fx -- --local plus experiment/fx/linux.sh arm64 and amd64, and drop each workaround only with a reproduction showing it is fixed.
 - **Fix with:** none
 - **Effort:** M
-- **Blocked by:** external: a newer FX release exists to requalify the pin against (spike:fx local plus linux arm64/amd64); none adopted yet
 
 ### USR-141 · P3 · Verify su-exec privilege transition behavior
 
@@ -155,7 +155,6 @@ Next: 218
 - **Recommendation:** If FX is promoted, choose production wall and step budgets, make the cap an admitted policy value rather than a constant, and qualify a long real task under it.
 - **Fix with:** none
 - **Effort:** S
-- **Blocked by:** owner: approved production FX wall and step budgets if FX is promoted after live proof in USR-87 and USR-88
 
 ### USR-92 · P4 · Retiring pi-build would still leave the pinned Pi runtime without a producer
 

@@ -630,6 +630,24 @@ proc ctrs_installs_repeats_and_replaces(c: xp.Case) -> Result[Unit, Error] {
   ctrs_install_steps(c, "linux")
 }
 
+proc stale_ctrs_and_launcher_staging_is_reclaimed(c: xp.Case) -> Result[Unit, Error] {
+  let steps = compare(c, ["ctrs"], [plan("ctrs_stale_staging")])?
+  let step = steps[0]
+  xp.same_json("states", states(step)?, ["applied"])?
+  xp.has("installed", join_err(step), f"✓ Installed {c.root}/home/.local/bin/ctrs (release-{SHA})")?
+  absent(step, ".local/share/ctrs/.tmpAb12Cd")?
+  absent(step, ".local/bin/.ctrs.Ab12Cd.tmp")?
+  absent(step, ".local/bin/.old-link.Xy12Z9.tmp")?
+  present(step, ".local/share/ctrs/notes")?
+  present(step, ".local/share/ctrs/.tmpABC")?
+  present(step, ".local/share/ctrs/.tmpNotes")?
+  present(step, ".local/bin/.foreign.tmp")?
+  present(step, ".local/bin/.foreign.123.top")?
+  present(step, ".local/bin/.tmpNotes")?
+  present(step, ".local/bin/.directory.Stage1.tmp")?
+  Ok()
+}
+
 proc ctrs_installs_tar_xz(c: xp.Case) -> Result[Unit, Error] {
   for platform in ["darwin", "linux"] {
     use_platform(c, platform)?
@@ -1479,6 +1497,28 @@ proc ctrs_acts(c: xp.Case, name: Str, arg: Any) -> Result[Unit, Error] {
       ctrs_release(c)
     }
     "ctrs_lose_override_image" => fp"{c.root}/guest-elsewhere/Image".unlink()
+    "ctrs_stale_staging" => {
+      ctrs_codesign(c)?
+      ctrs_release(c)?
+      let share = home(c, ".local/share/ctrs")
+      let staging = fp"{share}/.tmpAb12Cd"
+      fp"{staging}/nested".mkdir(parents: true)?
+      let image = fp"{staging}/data.img"
+      image.write("")?
+      image.truncate(1024 * 1024 * 1024 * 1024)?
+      file_at(fp"{staging}/nested/partial", "partial")?
+      file_at(fp"{share}/notes", "keep")?
+      fp"{share}/.tmpABC".mkdir(parents: true)?
+      file_at(fp"{share}/.tmpNotes", "keep")?
+      let bin = home(c, ".local/bin")
+      file_at(fp"{bin}/.ctrs.Ab12Cd.tmp", "partial")?
+      link_at(fp"{bin}/.old-link.Xy12Z9.tmp", fp"{c.root}/partial-target")?
+      file_at(fp"{bin}/.foreign.tmp", "keep")?
+      file_at(fp"{bin}/.foreign.123.top", "keep")?
+      file_at(fp"{bin}/.tmpNotes", "keep")?
+      fp"{bin}/.directory.Stage1.tmp".mkdir(parents: true)?
+      Ok()
+    }
     else => ffmpeg_acts(c, name, arg)
   }
 }
@@ -2135,6 +2175,7 @@ proc cases() -> Result[List[Str], Error] {
     "bctl_without_gh_is_unchecked_like_python",
     "a_corrupted_fixture_fails_the_replay",
     "ctrs_installs_repeats_and_replaces_like_python",
+    "stale_ctrs_and_launcher_staging_is_reclaimed",
     "ctrs_installs_tar_xz_like_python",
     "ctrs_pin_and_release_refusals_match_python",
     "ctrs_darwin_guest_and_signature_refusals_match_python",
@@ -2180,6 +2221,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "bctl_without_gh_is_unchecked_like_python" => bctl_without_gh_is_unchecked(c)
     "a_corrupted_fixture_fails_the_replay" => a_corrupted_fixture_fails_the_replay(c)
     "ctrs_installs_repeats_and_replaces_like_python" => ctrs_installs_repeats_and_replaces(c)
+    "stale_ctrs_and_launcher_staging_is_reclaimed" => stale_ctrs_and_launcher_staging_is_reclaimed(c)
     "ctrs_installs_tar_xz_like_python" => ctrs_installs_tar_xz(c)
     "ctrs_pin_and_release_refusals_match_python" => ctrs_pin_and_release_refusals(c)
     "ctrs_darwin_guest_and_signature_refusals_match_python" => ctrs_darwin_guest_and_signature_refusals(c)

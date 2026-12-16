@@ -108,12 +108,21 @@ function summary(policy: Policy): string {
 
 function openCode(policy: Policy): string {
   if (!enabled(policy, "opencode")) return ""
+  const failover = Object.entries(policy.opencode.failover)
+  const failoverRule = failover.length
+    ? "Scout and mechanic prefer their free pins. If a free-tier launch fails before any work with `FreeUsageLimitError` (`Free usage limit reached`), relaunch the same brief at the same tier and effort on the generated paid same-model agent instead of improvising another model or harness: " +
+      failover.map(([name, pin]) => {
+        const tier = policyTier(name)
+        return `${code(tier)} uses ${code(pin.agent)} (${code(pin.model)} at ${code(policy.opencode.efforts[tier])})`
+      }).join("; ") +
+      ". Never use a paid fallback agent proactively or switch tiers, models, or harnesses; preserve any partial work before relaunching.\n\n"
+    : ""
   return "**OpenCode exception:** A top-level OpenCode session never uses `pi-subagent-bridge`, at any tier or as a fallback. " +
     "Delegate only through its configured native agents or built-in `general`/`explore`. Tier pins are fixed, so a free top-level model does not relax them. " +
     "The configured tier agents use these pins regardless of the top-level model:\n\n" +
     ["| Tier | Model | Effort |", "| --- | --- | --- |", ...openCodeTiers(policy).map(tier =>
       `| ${tier}${tier === "scout" ? " (read-only: no `shell`, no `edit`)" : ""} | ${code(policy.opencode.models[tier])} | ${policy.opencode.efforts[tier]} |`)].join("\n") +
-    "\n\nBridge pins, fallbacks, and nesting rules do not apply on this path."
+    "\n\n" + failoverRule + "Bridge pins, fallbacks, and nesting rules do not apply on this path."
 }
 
 function devin(policy: Policy): string {
@@ -184,7 +193,7 @@ function muse(policy: Policy): string {
 }
 
 const NATIVE_RULES: Readonly<Record<typeof NATIVE_PARENTS[number], string>> = {
-  opencode: "A top-level OpenCode session delegates only through OpenCode native subagents with fixed tier pins.",
+  opencode: "A top-level OpenCode session delegates only through OpenCode native subagents with fixed tier pins. If a scout or mechanic free-pin launch fails before any work with a free usage limit, relaunch the same brief at the same tier and effort on the generated paid same-model fallback agent in `orchestrate`; never improvise another model or harness.",
   devin: "A top-level Devin session delegates only through Devin native subagents.",
   antigravity: "A top-level Antigravity CLI session delegates only through native `usr-*` subagents. Carbon is never a fallback; a manual Carbon session requires the owner's explicit request.",
   copilot: "A top-level Copilot CLI session is a native-only pilot: use the named `usr-*` agents after live model/effort attestation; block otherwise, never use Auto or the bridge.",
@@ -470,6 +479,17 @@ function validatePolicy(policy: Policy): ReturnType<typeof profiles> {
   }
   code(policy.antigravityDirect.manualCarbon)
   for (const value of Object.values(policy.opencode.models)) validateModel(value)
+  const openCodeTierNames = new Set(openCodeTiers(policy))
+  const openCodeFailoverAgents = new Set<string>()
+  for (const [name, pin] of Object.entries(policy.opencode.failover)) {
+    const tier = policyTier(name)
+    if (!openCodeTierNames.has(tier)) throw new Error(`OpenCode failover has no configured tier: ${name}`)
+    if (!/^[a-z][a-z0-9-]*$/.test(pin.agent)) throw new Error(`Invalid OpenCode failover agent name: ${pin.agent}`)
+    if (openCodeTierNames.has(pin.agent)) throw new Error(`OpenCode failover agent collides with tier agent: ${pin.agent}`)
+    if (openCodeFailoverAgents.has(pin.agent)) throw new Error(`Duplicate OpenCode failover agent name: ${pin.agent}`)
+    openCodeFailoverAgents.add(pin.agent)
+    validateModel(pin.model)
+  }
   for (const [tier, pin] of Object.entries(policy.devinNative)) {
     if (pin.name !== `usr-${tier}`) throw new Error(`Invalid Devin native agent name: ${pin.name}`)
     validateModel(pin.model)
@@ -597,9 +617,18 @@ export function renderOutputs(root: string, policy: Policy = POLICY, sources: Re
       ...Object.values(object(native.agentNames ?? {}, "previous agentNames")),
       ...Object.values(object(native.devinAgentNames ?? {}, "previous devinAgentNames")),
       ...Object.values(object(native.openRouterAgentNames ?? {}, "previous openRouterAgentNames"))]
-    const oldOpenCode = Object.keys(object(object(previous.opencode, "previous opencode").efforts, "previous OpenCode efforts"))
+    const previousOpenCode = object(previous.opencode, "previous opencode")
+    const oldOpenCode = Object.keys(object(previousOpenCode.efforts, "previous OpenCode efforts"))
+    const oldOpenCodeFailover = Object.values(object(previousOpenCode.failover ?? {}, "previous OpenCode failover"))
+      .map(pin => {
+        const agent = object(pin, "previous OpenCode failover pin").agent
+        if (typeof agent !== "string" || !/^[a-z][a-z0-9-]*$/.test(agent))
+          throw new Error("Invalid previous policy profile membership")
+        return agent
+      })
     if (oldNames.some(name => typeof name !== "string" || !/^[a-z][a-z0-9-]*$/.test(name)) ||
-        oldOpenCode.some(name => !/^[a-z][a-z0-9-]*$/.test(name))) throw new Error("Invalid previous policy profile membership")
+        oldOpenCode.some(name => !/^[a-z][a-z0-9-]*$/.test(name)))
+      throw new Error("Invalid previous policy profile membership")
     const names = new Set(nativeProfiles.map(profile => profile.name))
     const settings = object(JSON.parse(read(`${PROFILE}/settings.json`)) as Json, "Pi settings")
     const sub = object(settings.subagents, "Pi subagents")
@@ -620,6 +649,10 @@ export function renderOutputs(root: string, policy: Policy = POLICY, sources: Re
     for (const name of oldOpenCode)
       if (!current.has(name) && name in agents)
         throw new Error(`Retired OpenCode tier ${name}: explicitly remove its managed agents entry, then regenerate`)
+    const currentFailover = new Set<string>(Object.values(policy.opencode.failover).map(pin => pin.agent))
+    for (const name of oldOpenCodeFailover)
+      if (!currentFailover.has(name) && name in agents)
+        throw new Error(`Retired OpenCode failover agent ${name}: explicitly remove its managed agents entry, then regenerate`)
   }
   const table = routingTable(policy)
   const direct = directModels(policy)
@@ -726,6 +759,13 @@ export function renderOutputs(root: string, policy: Policy = POLICY, sources: Re
     const agents = object(settings.agents, "OpenCode agents")
     for (const tier of openCodeTiers(policy))
       object(agents[tier], `OpenCode agents.${tier}`).model = `${policy.opencode.models[tier]}#${policy.opencode.efforts[tier]}`
+    for (const [name, fallback] of Object.entries(policy.opencode.failover)) {
+      const tier = policyTier(name)
+      const inherited = JSON.parse(JSON.stringify(object(agents[tier], `OpenCode agents.${tier}`))) as JsonObject
+      inherited.description = `Paid fallback for the ${tier} tier after the free model's usage limit; same brief, tier and effort`
+      inherited.model = `${fallback.model}#${policy.opencode.efforts[tier]}`
+      agents[fallback.agent] = inherited
+    }
   })
   emit(JSON_PATH, JSON.stringify(policy, null, 2) + "\n", previousPolicy)
   return outputs.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0)

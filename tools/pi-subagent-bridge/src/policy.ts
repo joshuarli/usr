@@ -132,7 +132,15 @@ export const OPENCODE_NATIVE = {
     expert: "opencode-go/deepseek-v4.1-flash",
   },
   efforts: { scout: "high", mechanic: "high", worker: "high", expert: "max" },
-} as const satisfies { models: Record<Tier, string>; efforts: Record<Tier, Effort> }
+  failover: {
+    scout: { agent: "scout-paid", model: "opencode-go/hy4-flash" },
+    mechanic: { agent: "mechanic-paid", model: "opencode-go/hy4-flash" },
+  },
+} as const satisfies {
+  models: Record<Tier, string>
+  efforts: Record<Tier, Effort>
+  failover: Partial<Record<Tier, { readonly agent: string; readonly model: string }>>
+}
 export const NATIVE_FALLBACK = {
   tiers: ["scout", "mechanic", "worker"],
   claudeModels: { scout: "haiku", mechanic: "sonnet", worker: "sonnet" },

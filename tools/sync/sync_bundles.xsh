@@ -413,7 +413,7 @@ proc identity_state(site: sync_locked.Site, zig: Zig, bundle: Path) -> Result[St
     Ok(found) => found
     Err(failure) => { return Err(refused(site, "invalid identity.json")) }
   }
-  if !verdict.valid or !(fp"{bundle}/lib".is_dir() ?? false) {
+  if !verdict.valid or !sync_locked.followed_dir(fp"{bundle}/lib") {
     return Err(refused(site, "invalid identity.json or toolchain"))
   }
   Ok(verdict.state)
@@ -505,7 +505,7 @@ proc cached(zig: Zig, bundle: Path, ownership: Path) -> Result[Bool, Error] {
   }
   return Ok(false) when actual != identity
   let manifest = Path(ownership.display() + ".verified.json")
-  if manifest.exists() ?? false {
+  if sync_locked.followed_file(manifest) {
     let proofs = match sync_ownership.load(ownership) {
       Ok(found) => found
       Err(_) => { return Ok(false) }
@@ -539,7 +539,7 @@ proc activate(site: sync_locked.Site, zig: Zig, bundle: Path, state: Str, reused
   var discarded = sync_locked.retain(zig.releases, "^release-[0-9a-f]{40}-[a-z0-9_-]+$", [bundle.basename()], 1) ?? []
   for prune in discarded {
     let receipt = fp"{zig.releases}/.{prune.basename()}.json"
-    if (receipt.exists() ?? false) and !(receipt.is_symlink() ?? false) {
+    if sync_locked.followed_file(receipt) and !(receipt.is_symlink() ?? false) {
       match receipt.remove() {
         Ok(_) => discarded = discarded.push(receipt)
         Err(_) => {}
@@ -553,7 +553,7 @@ proc activate(site: sync_locked.Site, zig: Zig, bundle: Path, state: Str, reused
 }
 
 proc managed_directory(location: Path) -> Bool {
-  !(location.is_symlink() ?? false) and !(sync_locked.lexists(location) and !(location.is_dir() ?? false))
+  !(location.is_symlink() ?? false) and !(sync_locked.lexists(location) and !sync_locked.followed_dir(location))
 }
 
 proc install_zig(site: sync_locked.Site, ownership: Path) -> Result[sync_locked.Effect, Error] {

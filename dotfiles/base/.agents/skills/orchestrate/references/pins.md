@@ -13,6 +13,8 @@ Read only the section for the harness you are running in.
 | worker | `opencode-go/deepseek-v4.1-flash` | high |
 | expert | `opencode-go/deepseek-v4.1-flash` | max |
 
+Scout and mechanic prefer their free pins. If a free-tier launch fails before any work with `FreeUsageLimitError` (`Free usage limit reached`), relaunch the same brief at the same tier and effort on the generated paid same-model agent instead of improvising another model or harness: `scout` uses `scout-paid` (`opencode-go/hy4-flash` at `high`); `mechanic` uses `mechanic-paid` (`opencode-go/hy4-flash` at `high`). Never use a paid fallback agent proactively or switch tiers, models, or harnesses; preserve any partial work before relaunching.
+
 Bridge pins, fallbacks, and nesting rules do not apply on this path.
 
 **Devin exception:** A top-level Devin session never uses `pi-subagent-bridge`, at any tier or as a fallback. Use native `run_subagent` subagents with SWE-2.1 Max only. Both the main model and default subagent model are pinned, so built-in `subagent_explore` and `subagent_general` are available. Skip the shared tier router and `decide`; the optional named profiles below also use the same model. Block unavailable capacity instead of choosing a paid model.

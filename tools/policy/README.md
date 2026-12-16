@@ -80,7 +80,7 @@ make subagent-visualization
 ```
 
 `generate` renders checked-in policy tables, bounded instruction blocks, native
-Pi profile fields, Pi subagent settings, OpenCode tier models, and
+Pi profile fields, Pi subagent settings, OpenCode tier models and generated paid failover agents, and
 Antigravity native agent tier selectors, Copilot native pilot agent pins, plus synchronized global instructions.
 `policy.generated.json` is the same deterministic export for Python consumers.
 `policy` prints that JSON without reading credentials or probing providers.
@@ -201,7 +201,7 @@ each switch independently, disable every harness together, and restore the
 original instructions byte-for-byte after reenabling; repeated generation in
 either state is a no-op. One
 hand-written list names every remaining policy dimension (Codex
-pins per lower tier, the Pi fallback list, OpenCode, native
+pins per lower tier, the Pi fallback list, OpenCode tiers and failover, native
 fallback, direct Antigravity models, banned families and each native Pi field);
 each entry must change a rendered projection other than the JSON export or be
 rejected. Add a line there when a dimension is added. The native-fallback

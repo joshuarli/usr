@@ -75,8 +75,8 @@ export proc lock_run(run_dir: Path) -> Result[Unit, Error] {
   let script = f"i=0; while ! mkdir {lock} 2>/dev/null; do " +
     f"p=$(cat {lock}/pid 2>/dev/null); stale=; " +
     r"""if [ -n "$p" ] && ! kill -0 "$p" 2>/dev/null; then stale=1; """ +
-    r"""elif [ -z "$p" ]; then m=$(stat -c %Y """ + lock + r""" 2>/dev/null || stat -f %m """ + lock + r""" 2>/dev/null || echo 0); if [ $(( $(date +%s) - m )) -gt 60 ]; then stale=1; fi; fi; """ +
-    r"""if [ -n "$stale" ] && mv """ + lock + r""" """ + lock + r""".stale.$$ 2>/dev/null; then p2=$(cat """ + lock + r""".stale.$$/pid 2>/dev/null); if [ -n "$p2" ] && kill -0 "$p2" 2>/dev/null; then mv """ + lock + r""".stale.$$ """ + lock + r""" 2>/dev/null || rm -rf """ + lock + r""".stale.$$; elif [ -z "$p2" ]; then m2=$(stat -c %Y """ + lock + r""".stale.$$ 2>/dev/null || stat -f %m """ + lock + r""".stale.$$ 2>/dev/null || echo 0); if [ $(( $(date +%s) - m2 )) -le 60 ]; then mv """ + lock + r""".stale.$$ """ + lock + r""" 2>/dev/null || rm -rf """ + lock + r""".stale.$$; else rm -rf """ + lock + r""".stale.$$; fi; else rm -rf """ + lock + r""".stale.$$; fi; continue; fi; """ +
+    r"""elif [ -z "$p" ]; then m=$(stat -c %Y """ + lock + r""" 2>/dev/null || stat -f %m """ + lock + r""" 2>/dev/null || echo 0); case "$m" in ''|*[!0-9]*) m=$(date +%s);; esac; if [ $(( $(date +%s) - m )) -gt 60 ]; then stale=1; fi; fi; """ +
+    r"""if [ -n "$stale" ] && mv """ + lock + r""" """ + lock + r""".stale.$$ 2>/dev/null; then p2=$(cat """ + lock + r""".stale.$$/pid 2>/dev/null); if [ -n "$p2" ] && kill -0 "$p2" 2>/dev/null; then mv """ + lock + r""".stale.$$ """ + lock + r""" 2>/dev/null || rm -rf """ + lock + r""".stale.$$; elif [ -z "$p2" ]; then m2=$(stat -c %Y """ + lock + r""".stale.$$ 2>/dev/null || stat -f %m """ + lock + r""".stale.$$ 2>/dev/null || echo 0); case "$m2" in ''|*[!0-9]*) m2=$(date +%s);; esac; if [ $(( $(date +%s) - m2 )) -le 60 ]; then mv """ + lock + r""".stale.$$ """ + lock + r""" 2>/dev/null || rm -rf """ + lock + r""".stale.$$; else rm -rf """ + lock + r""".stale.$$; fi; else rm -rf """ + lock + r""".stale.$$; fi; continue; fi; """ +
     f"i=$((i + 1)); if [ \"$i\" -ge {LOCK_WAIT_SECONDS * 5} ]; then echo 'run directory is locked by another agent-run: remove ' {lock} ' if no agent-run is using it' >&2; exit 1; fi; sleep 0.2; done; " +
     f"printf '%s\\n' {pid} > {lock}/pid"
   let held = ssh_run("localhost", script, p"/dev/null", LOCK_WAIT_SECONDS + 30)?
@@ -89,9 +89,12 @@ export proc lock_run(run_dir: Path) -> Result[Unit, Error] {
 ## Release the run directory's lock. A lock that is already gone is not an error.
 export proc unlock_run(run_dir: Path) {
   let pid_file = fp"{run_dir}/.lock/pid"
-  if pid_file.exists() ?? false { let _ = pid_file.remove() }
-  let lock = fp"{run_dir}/.lock"
-  if lock.exists() ?? false { let _ = lock.remove() }
+  let pid = process.current_pid() ?? -1
+  if (pid_file.read_text() ?? "").trim() == f"{pid}" {
+    let _ = pid_file.remove()
+    let lock = fp"{run_dir}/.lock"
+    if lock.exists() ?? false { let _ = lock.remove() }
+  }
 }
 
 ## Resolve raw against the working directory and normalize it.
