@@ -67,12 +67,26 @@ expect () {
 quiet_vm='10 10 1000 1000'
 state 0 0 0 1 "$quiet_vm" "$quiet_vm"
 expect 0 'an idle GPU with normal memory is quiet' ''
-state 0 500000000 0 1 "$quiet_vm" "$quiet_vm"
-expect 75 'another process using half the GPU window is contended' 'other processes used 50.0% GPU time'
-state 0 500000000 0 1 "$quiet_vm" "$quiet_vm"
+state 0 500000000 10 1 "$quiet_vm" "$quiet_vm"
+expect 75 'another process using half the GPU window above the utilization floor is contended' 'other processes used 50.0% GPU time'
+state 0 500000000 10 1 "$quiet_vm" "$quiet_vm"
 expect 75 'the GPU user is named' 'renderer pid=200 50.0%'
-state 0 500000000 0 1 "$quiet_vm" "$quiet_vm"
+state 0 500000000 10 1 "$quiet_vm" "$quiet_vm"
 expect 0 'an ignored pid does not count' '' GPU_GATE_IGNORE_PIDS=200
+state 0 500000000 5 1 "$quiet_vm" "$quiet_vm"
+expect 0 'GPU time at the utilization floor is discounted' ''
+state 0 500000000 6 1 "$quiet_vm" "$quiet_vm"
+expect 75 'GPU time above the utilization floor counts' 'above the 5% floor'
+
+desktop_state () {
+    rm -f "$scratch/clients.n" "$scratch/vm.n"
+    { client 100 WindowServer 5000000000; client 300 ghostty 1000000000; } > "$scratch/clients.before"
+    { client 100 WindowServer 5168000000; client 300 ghostty 1087000000; } > "$scratch/clients.after"
+    echo 0 > "$scratch/util"; echo 1 > "$scratch/pressure"
+    echo "$quiet_vm" > "$scratch/vm.before"; echo "$quiet_vm" > "$scratch/vm.after"
+}
+desktop_state
+expect 0 'an idle desktop compositor and terminal are discounted at zero utilization' ''
 state 0 0 40 1 "$quiet_vm" "$quiet_vm"
 expect 75 'high device utilization is contended' 'device utilization 40%'
 state 0 0 40 1 "$quiet_vm" "$quiet_vm"
@@ -99,9 +113,13 @@ expect 0 'no GPU clients is a valid quiet sample' ''
 out=$(env PATH="$bin:/usr/bin:/bin" GG="$scratch" sh "$script" --help 2>&1)
 case "$out" in *'usage: gpu-gate-ready'*Examples:*) printf 'ok: help\n' ;; *) printf 'FAIL: help (%s)\n' "$out"; nfailed=$((nfailed + 1)) ;; esac
 
-state 0 500000000 0 1 "$quiet_vm" "$quiet_vm"
+state 0 500000000 10 1 "$quiet_vm" "$quiet_vm"
 out=$(env PATH="$bin:/usr/bin:/bin" GG="$scratch" sh "$script" -s 2>&1)
 case "$?:$out" in 0:*'gpu_other=50.0%'*'renderer pid=200'*) printf 'ok: status reports figures and users\n' ;; *) printf 'FAIL: status (%s)\n' "$out"; nfailed=$((nfailed + 1)) ;; esac
+
+desktop_state
+out=$(env PATH="$bin:/usr/bin:/bin" GG="$scratch" sh "$script" -s 2>&1)
+case "$?:$out" in 0:*'gpu_other=25.5%'*'gpu-time-discounted-below-util-floor'*) printf 'ok: status names the discount rule\n' ;; *) printf 'FAIL: status discount (%s)\n' "$out"; nfailed=$((nfailed + 1)) ;; esac
 
 [ "$nfailed" = 0 ] || { printf '%s failed\n' "$nfailed"; exit 1; }
 printf 'all passed\n'

@@ -17,6 +17,9 @@ Environment:
   GPU_GATE_ATTEMPTS        maximum checks (default: 3)
   GPU_GATE_WAIT            seconds between checks (default: 1)
   GPU_GATE_MAX_GPU_PCT     maximum GPU time other processes used, percent of the window (default: 5)
+  GPU_GATE_MIN_UTIL_PCT    other-process GPU time counts only above this device utilization percent
+                           at either sample (default: 5); at or below it the device is idle and
+                           accumulatedGPUTime overstates load, so the GPU-time verdict is discounted
   GPU_GATE_MAX_UTIL_PCT    maximum device utilization percent at either sample (default: 15)
   GPU_GATE_MAX_PRESSURE    maximum memory pressure level: 1 normal, 2 warn, 4 critical (default: 1)
   GPU_GATE_MAX_SWAP_S      maximum swapins plus swapouts per second (default: 100)
@@ -42,7 +45,11 @@ esac
 # GPU work and, on unified memory, by memory contention, so one check samples both over a
 # window:
 #   - GPU time: every Metal client's accumulatedGPUTime (ns) from AGXDeviceUserClient, read
-#     before and after the window; the processes that used GPU time are named.
+#     before and after the window; the processes that used GPU time are named. accumulatedGPUTime
+#     counts submission time that overlaps other work, so on an idle device (utilization at the
+#     floor) a compositor and terminal alone can read ~25% while utilization is 0%; the GPU-time
+#     verdict therefore counts only when utilization is above GPU_GATE_MIN_UTIL_PCT, and the
+#     summary says when the discount decided.
 #   - Device utilization: IOAccelerator's "Device Utilization %" at both ends of the window.
 #   - Memory: the kernel's pressure level, and swapins, swapouts, compressions and
 #     decompressions from vm_stat over the window. Swap activity during a GPU run stalls it.
@@ -68,6 +75,7 @@ sample_s="${GPU_GATE_SAMPLE_S:-1}"
 attempts="${GPU_GATE_ATTEMPTS:-3}"
 wait_s="${GPU_GATE_WAIT:-1}"
 max_gpu="${GPU_GATE_MAX_GPU_PCT:-5}"
+min_util="${GPU_GATE_MIN_UTIL_PCT:-5}"
 max_util="${GPU_GATE_MAX_UTIL_PCT:-15}"
 max_pressure="${GPU_GATE_MAX_PRESSURE:-1}"
 max_swap="${GPU_GATE_MAX_SWAP_S:-100}"
@@ -77,6 +85,7 @@ whole GPU_GATE_SAMPLE_S "$sample_s"
 whole GPU_GATE_ATTEMPTS "$attempts"
 number GPU_GATE_WAIT "$wait_s"
 number GPU_GATE_MAX_GPU_PCT "$max_gpu"
+number GPU_GATE_MIN_UTIL_PCT "$min_util"
 number GPU_GATE_MAX_UTIL_PCT "$max_util"
 number GPU_GATE_MAX_PRESSURE "$max_pressure"
 number GPU_GATE_MAX_SWAP_S "$max_swap"
@@ -139,7 +148,7 @@ check () {
 	[ -n "$util0" ] && [ -n "$util1" ] && [ -n "$level" ] || return 1
 	printf '%s\n--\n%s\n' "$clients0" "$clients1" | awk -F '\t' \
 		-v s="$sample_s" -v ignore=" $ignore " -v u0="$util0" -v u1="$util1" -v level="$level" \
-		-v vm0="$vm0" -v vm1="$vm1" -v max_gpu="$max_gpu" -v max_util="$max_util" \
+		-v vm0="$vm0" -v vm1="$vm1" -v max_gpu="$max_gpu" -v min_util="$min_util" -v max_util="$max_util" \
 		-v max_pressure="$max_pressure" -v max_swap="$max_swap" -v max_compress="$max_compress" '
 		$0 == "--" { second = 1; next }
 		NF == 3 { if (second) { after[$1] = $3; name[$1] = $2 } else before[$1] = $3 }
@@ -157,13 +166,15 @@ check () {
 			swap_s = ((b[1] - a[1]) + (b[2] - a[2])) / s
 			compress_s = ((b[3] - a[3]) + (b[4] - a[4])) / s
 			util = u0 > u1 ? u0 : u1
-			if (gpu_pct > max_gpu) reasons = reasons sprintf("other processes used %.1f%% GPU time (limit %s); ", gpu_pct, max_gpu)
+			counted_gpu = (util > min_util) ? gpu_pct : 0
+			discounted = (util <= min_util && gpu_pct > max_gpu) ? " gpu-time-discounted-below-util-floor" : ""
+			if (counted_gpu > max_gpu) reasons = reasons sprintf("other processes used %.1f%% GPU time (limit %s; utilization %d%% above the %s%% floor); ", gpu_pct, max_gpu, util, min_util)
 			if (util > max_util && ignore == "  ") reasons = reasons sprintf("device utilization %d%% (limit %s); ", util, max_util)
 			if (level > max_pressure) reasons = reasons sprintf("memory pressure level %d (limit %s); ", level, max_pressure)
 			if (swap_s > max_swap) reasons = reasons sprintf("swapping %.0f pages/s (limit %s); ", swap_s, max_swap)
 			if (compress_s > max_compress) reasons = reasons sprintf("compressor %.0f pages/s (limit %s); ", compress_s, max_compress)
-			printf "%s\tgpu_other=%.1f%% util=%d%%/%d%% pressure=%d swap=%.0f/s compressor=%.0f/s window=%ss\t%s\t%s\n",
-				(reasons == "" ? "quiet" : "contended"), gpu_pct, u0, u1, level, swap_s, compress_s, s, reasons, users
+			printf "%s\tgpu_other=%.1f%% util=%d%%/%d%% pressure=%d swap=%.0f/s compressor=%.0f/s window=%ss floor=%s%%%s\t%s\t%s\n",
+				(reasons == "" ? "quiet" : "contended"), gpu_pct, u0, u1, level, swap_s, compress_s, s, min_util, discounted, reasons, users
 		}'
 }
 
