@@ -83,8 +83,7 @@ proc main() -> Result[Int, Error] {
     }
   }
   if !sphinx_scopes.is_empty() {
-    if since != null { return Err(UsageError.Invalid("--since is not yet supported for Sphinx links")) }
-    findings = findings + sphinx_labels.check(root, declared, sphinx_scopes, if context.git { [name for name in context.names if name not in context.sparse] } else { null })?
+    findings = findings + sphinx_labels.check(root, declared, sphinx_scopes, if context.git { [name for name in context.names if name not in context.sparse] } else { null }, null)?
   }
   if let revision = since {
     let snapshot = git_history.open(base, revision)?
@@ -98,6 +97,22 @@ proc main() -> Result[Int, Error] {
       if let text = git_history.blob_text(snapshot, entry)? {
         for finding in links.check(root, base, file, text, snapshot)? {
           baseline = baseline.set(identity(finding), true)
+        }
+      }
+    }
+    let old_metadata = git_history.blob_text(snapshot, p"mdtool.json")?
+    if let text = old_metadata {
+      let prior_declaration = metadata.decode(text)?
+      for finding in sphinx_labels.check(root, prior_declaration, old_files, snapshot.names, snapshot)? {
+        baseline = baseline.set(identity(finding), true)
+      }
+    } else if "mdtool.json" in snapshot.names {
+      return Err(UsageError.Invalid("historical mdtool.json is not readable"))
+    } else if !sphinx_scopes.is_empty() {
+      for project in declared.sphinx {
+        let conf = if project.source == "." { "conf.py" } else { project.source + "/conf.py" }
+        if conf in snapshot.names {
+          return Err(UsageError.Invalid(f"historical Sphinx project needs explicit mdtool.json; not reading {conf}"))
         }
       }
     }

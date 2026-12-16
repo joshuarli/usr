@@ -1,6 +1,7 @@
 ##! Resolve RST Sphinx label references from explicit, rooted project metadata.
 
 use metadata
+use git_history
 use rst_anchors as rst
 use markdown_anchors as markdown
 use myst_labels as myst
@@ -57,13 +58,11 @@ pure suffix_for(name: Str, suffixes: List[Str]) -> Str? {
   null
 }
 
-proc document(root: FsRoot, entry: RelPath, relative: Str, ending: Str) -> Result[Document, Error] {
-  let content = root.read_regular(entry, max_bytes: 2 * 1024 * 1024)?
-  let text = content.data.utf8()?
+proc document(entry: RelPath, relative: Str, ending: Str, text: Str) -> Document {
   let name = relative.byte_slice(0, length: relative.byte_len() - ending.byte_len())
   let is_rst = ending == ".rst"
   let clean = if is_rst { rst.scan(text).clean.join("\n") } else { myst.references(text) }
-  Ok(Document(name:, file_path: entry.display(), text:, clean:, is_rst:))
+  Document(name:, file_path: entry.display(), text:, clean:, is_rst:)
 }
 
 proc documents(root: FsRoot, directory: RelPath, prefix: Str, patterns: List[Regex], suffixes: List[Str]) -> Result[List[Document], Error] {
@@ -83,7 +82,8 @@ proc documents(root: FsRoot, directory: RelPath, prefix: Str, patterns: List[Reg
       view = view + documents(root, entry, prefix, patterns, suffixes)?
     } else if kind == "file" {
       if let ending = suffix_for(relative, suffixes) {
-        view = view + [document(root, entry, relative, ending)?]
+        let content = root.read_regular(entry, max_bytes: 2 * 1024 * 1024)?
+        view = view + [document(entry, relative, ending, content.data.utf8()?)]
       }
     }
   }
@@ -143,7 +143,7 @@ proc findings(doc: Document, known: Map[Bool], intersphinx: Bool) -> List[links.
   }
 }
 
-proc tracked_documents(root: FsRoot, names: List[Str], prefix: Str, patterns: List[Regex], suffixes: List[Str]) -> Result[List[Document], Error] {
+proc tracked_documents(root: FsRoot, names: List[Str], prefix: Str, patterns: List[Regex], suffixes: List[Str], snapshot: git_history.Tree?) -> Result[List[Document], Error] {
   var result: List[Document] = []
   var seen: Map[Bool] = {}
   for file_path in names {
@@ -151,9 +151,16 @@ proc tracked_documents(root: FsRoot, names: List[Str], prefix: Str, patterns: Li
     let relative = file_path.byte_slice(prefix.byte_len())
     if excluded(patterns, relative) { continue }
     let entry = Path(file_path).require(RelPath)?
-    if root.stat(entry, follow_symlinks: false)?.kind != "file" { continue }
     if let ending = suffix_for(relative, suffixes) {
-      result = result + [document(root, entry, relative, ending)?]
+      if let tree = snapshot {
+        if let text = git_history.blob_text(tree, entry)? {
+          result = result + [document(entry, relative, ending, text)]
+        }
+      } else {
+        if root.stat(entry, follow_symlinks: false)?.kind != "file" { continue }
+        let content = root.read_regular(entry, max_bytes: 2 * 1024 * 1024)?
+        result = result + [document(entry, relative, ending, content.data.utf8()?)]
+      }
     }
     seen = seen.set(file_path, true)
   }
@@ -312,7 +319,7 @@ export pure covers(declared: metadata.Metadata, file_path: Str) -> Bool {
 
 ## Audit mixed RST/MyST project namespaces declared by explicit metadata.
 ## Only the selected documents produce findings, while unselected project docs supply labels.
-export proc check(root: FsRoot, declared: metadata.Metadata, scopes: List[Str], tracked: List[Str]?) -> Result[List[links.Finding], Error] {
+export proc check(root: FsRoot, declared: metadata.Metadata, scopes: List[Str], tracked: List[Str]?, snapshot: git_history.Tree?) -> Result[List[links.Finding], Error] {
   var result: List[links.Finding] = []
   for project in declared.sphinx {
     if [scope for scope in scopes if included(scope, project.source) or included(project.source, scope)].is_empty() { continue }
@@ -321,13 +328,13 @@ export proc check(root: FsRoot, declared: metadata.Metadata, scopes: List[Str], 
     }
     let prefix = if project.source == "." { "" } else { project.source + "/" }
     let start = Path(project.source).require(RelPath)?
-    if root.stat(start, follow_symlinks: false)?.kind != "dir" {
+    if snapshot == null and root.stat(start, follow_symlinks: false)?.kind != "dir" {
       return Err(ProjectError.Invalid(f"Sphinx source must be a non-symlink directory: {project.source}"))
     }
     var patterns: List[Regex] = []
     for entry in project.exclude + ["_build"] { patterns = patterns + [glob(entry)?] }
     let docs = if let names = tracked {
-      tracked_documents(root, names, prefix, patterns, project.suffixes)?
+      tracked_documents(root, names, prefix, patterns, project.suffixes, snapshot)?
     } else {
       documents(root, start, prefix, patterns, project.suffixes)?
     }

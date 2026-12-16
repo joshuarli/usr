@@ -74,3 +74,59 @@ test "$(git -C "$history" status --porcelain=v1)" = "$zero"
 mkdir "$tmp/standalone"
 compare "$tmp/standalone" links --since HEAD --quiet --json
 printf 'mdtool historical findings selection parity passed\n'
+
+sphinx_history="$tmp/sphinx-history"
+mkdir -p "$sphinx_history/docs"
+printf 'project = "fixture"\n' > "$sphinx_history/docs/conf.py"
+cat > "$sphinx_history/docs/index.rst" <<'RST'
+Index
+=====
+
+.. toctree::
+
+   start
+   labels
+
+.. include:: /included.rst
+RST
+cat > "$sphinx_history/docs/start.rst" <<'RST'
+Start
+=====
+
+See :ref:`known-before` and :ref:`always-missing`.
+RST
+printf '.. _known-before:\n\nLabels\n======\n' > "$sphinx_history/docs/labels.rst"
+printf 'Included only\n=============\n' > "$sphinx_history/docs/included.rst"
+printf 'Reached later\n=============\n' > "$sphinx_history/docs/reached-later.rst"
+printf 'Persistent orphan\n=================\n' > "$sphinx_history/docs/persistent-orphan.rst"
+git -C "$sphinx_history" init -q
+git -C "$sphinx_history" add .
+git -C "$sphinx_history" -c user.name=Test -c user.email=test@example.invalid commit -qm 'legacy metadata'
+printf '%s\n' '{"version":1,"sphinx":[{"source":"docs"}]}' > "$sphinx_history/mdtool.json"
+git -C "$sphinx_history" add mdtool.json
+git -C "$sphinx_history" -c user.name=Test -c user.email=test@example.invalid commit -qm 'explicit metadata'
+cat > "$sphinx_history/docs/index.rst" <<'RST'
+Index
+=====
+
+.. toctree::
+
+   start
+   labels
+   reached-later
+RST
+printf '.. _new-label:\n\nLabels\n======\n' > "$sphinx_history/docs/labels.rst"
+sphinx_before=$(git -C "$sphinx_history" status --porcelain=v1)
+compare "$sphinx_history/docs" links --since HEAD --quiet --json docs
+test "$(wc -l < "$tmp/new")" -eq 2
+grep -F 'docs/start.rst' "$tmp/new" >/dev/null
+grep -F 'docs/included.rst' "$tmp/new" >/dev/null
+test "$(git -C "$sphinx_history" status --porcelain=v1)" = "$sphinx_before"
+status=0
+sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" \
+    "$root/tools/mdtool/links_cli.xsh" -- --root "$sphinx_history" --since HEAD^ --json --quiet docs \
+    > "$tmp/legacy-out" 2> "$tmp/legacy-error" || status=$?
+test "$status" -eq 2
+test ! -s "$tmp/legacy-out"
+grep -F 'historical Sphinx project needs explicit mdtool.json; not reading docs/conf.py' "$tmp/legacy-error" >/dev/null
+printf 'mdtool historical Sphinx findings parity passed\n'
