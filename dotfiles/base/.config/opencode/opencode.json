@@ -54,6 +54,28 @@
       "description": "Deep reasoning for hard, ambiguous, or high-risk slices",
       "mode": "subagent",
       "model": "opencode-go/deepseek-v4.1-flash#max"
+    },
+    "scout-paid": {
+      "description": "Paid fallback for the scout tier after the free model's usage limit; same brief, tier and effort",
+      "mode": "subagent",
+      "model": "opencode-go/hy4-flash#high",
+      "permissions": [
+        {
+          "action": "shell",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*",
+          "effect": "deny"
+        }
+      ]
+    },
+    "mechanic-paid": {
+      "description": "Paid fallback for the mechanic tier after the free model's usage limit; same brief, tier and effort",
+      "mode": "subagent",
+      "model": "opencode-go/hy4-flash#high"
     }
   },
   "mcp": {

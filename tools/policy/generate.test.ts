@@ -139,6 +139,51 @@ test("generation preserves authored prose, profile descriptions and unrelated JS
   } finally { f.close() }
 })
 
+test("OpenCode paid failover agents mirror primary tier settings and pins document the relaunch rule", () => {
+  const f = fixture(ENABLED_POLICY)
+  try {
+    const output = (root: string, policy: Policy, path: string) =>
+      renderOutputs(root, policy).find(candidate => candidate.path === path)!.content
+    const openCode = JSON.parse(output(f.root, ENABLED_POLICY, "dotfiles/base/.config/opencode/opencode.json"))
+    for (const [tier, pin] of Object.entries(ENABLED_POLICY.opencode.failover)) {
+      const primary = openCode.agents[tier]
+      const paid = openCode.agents[pin.agent]
+      assert.equal(paid.model, `${pin.model}#${ENABLED_POLICY.opencode.efforts[tier as keyof typeof ENABLED_POLICY.opencode.efforts]}`)
+      assert.equal(paid.mode, primary.mode)
+      assert.deepEqual(paid.permissions, primary.permissions)
+      assert.match(paid.description, new RegExp(`Paid fallback for the ${tier} tier`))
+      assert.notEqual(paid.model, primary.model)
+    }
+    assert.equal(openCode.agents.worker.model, `${ENABLED_POLICY.opencode.models.worker}#${ENABLED_POLICY.opencode.efforts.worker}`)
+    assert.equal(openCode.agents.expert.model, `${ENABLED_POLICY.opencode.models.expert}#${ENABLED_POLICY.opencode.efforts.expert}`)
+    assert.equal("worker-paid" in openCode.agents, false)
+    assert.equal("expert-paid" in openCode.agents, false)
+    for (const bridge of [false, true]) {
+      const policy = policyForHarnesses({ ...ALL_ENABLED, "pi-subagent-bridge": bridge })
+      const pins = output(f.root, policy, "dotfiles/base/.agents/skills/orchestrate/references/pins.md")
+      assert.match(pins, /FreeUsageLimitError/)
+      assert.match(pins, /Free usage limit reached/)
+      assert.match(pins, /relaunch the same brief at the same tier and effort/)
+      for (const [tier, pin] of Object.entries(policy.opencode.failover)) {
+        const effort = policy.opencode.efforts[tier as keyof typeof policy.opencode.efforts]
+        assert.ok(pins.includes(`\`${tier}\` uses \`${pin.agent}\` (\`${pin.model}\` at \`${effort}\`)`), `${bridge}: ${tier}`)
+      }
+      const instructions = output(f.root, policy, "dotfiles/base/.config/opencode/AGENTS.md")
+      assert.match(instructions, /If a scout or mechanic free-pin launch fails before any work/)
+    }
+    const disabledPins = output(f.root, policyForHarnesses({ ...ALL_ENABLED, opencode: false }),
+      "dotfiles/base/.agents/skills/orchestrate/references/pins.md")
+    assert.doesNotMatch(disabledPins, /scout-paid|mechanic-paid|OpenCode exception/)
+    const openCodePath = join(f.root, "dotfiles/base/.config/opencode/opencode.json")
+    const native = JSON.parse(readFileSync(openCodePath, "utf8"))
+    delete native.agents["scout-paid"]
+    writeFileSync(openCodePath, JSON.stringify(native, null, 2) + "\n")
+    const rebuilt = JSON.parse(output(f.root, ENABLED_POLICY, "dotfiles/base/.config/opencode/opencode.json"))
+    assert.equal(rebuilt.agents["scout-paid"].model, "opencode-go/hy4-flash#high")
+    assert.deepEqual(rebuilt.agents["scout-paid"].permissions, rebuilt.agents.scout.permissions)
+  } finally { f.close() }
+})
+
 test("all markers validate before any output is written", () => {
   const f = fixture()
   try {
@@ -198,8 +243,9 @@ test("retired roles cannot silently survive in native profiles or harness config
     for (const record of [policy.rootRoutes, policy.nativePi.goModels, policy.nativePi.tools,
       policy.nativePi.delegation, policy.nativePi.devinModels, policy.nativePi.devinAgentNames,
       policy.nativePi.devinDelegation, policy.nativePi.openRouterModels, policy.nativePi.openRouterAgentNames,
-      policy.nativePi.openRouterDelegation, policy.opencode.models, policy.opencode.efforts, policy.nativeFallback.claudeModels,
-      policy.nativeFallback.codexModels, policy.nativeFallback.codexEfforts, policy.codexNative, policy.claudeNative])
+      policy.nativePi.openRouterDelegation, policy.opencode.models, policy.opencode.efforts, policy.opencode.failover,
+      policy.nativeFallback.claudeModels, policy.nativeFallback.codexModels, policy.nativeFallback.codexEfforts,
+      policy.codexNative, policy.claudeNative])
       Reflect.deleteProperty(record, "mechanic")
     for (const record of [policy.nativePi.delegation, policy.nativePi.devinDelegation, policy.nativePi.openRouterDelegation])
       for (const [tier, children] of Object.entries(record))
@@ -224,6 +270,9 @@ test("retired roles cannot silently survive in native profiles or harness config
     const openCodePath = join(f.root, "dotfiles/base/.config/opencode/opencode.json")
     const openCode = JSON.parse(readFileSync(openCodePath, "utf8"))
     delete openCode.agents.mechanic
+    writeFileSync(openCodePath, JSON.stringify(openCode, null, 2) + "\n")
+    assert.throws(() => renderOutputs(f.root, policy), /Retired OpenCode failover agent mechanic-paid: explicitly remove/)
+    delete openCode.agents["mechanic-paid"]
     writeFileSync(openCodePath, JSON.stringify(openCode, null, 2) + "\n")
     const outputs = renderOutputs(f.root, policy)
     assert.ok(!outputs.some(output => output.path.endsWith("agents/mechanic.md")))
@@ -333,7 +382,11 @@ type MutablePolicy = {
     openRouterDelegation: Record<string, string[]>
     openRouterRouting: { zdr: boolean; data_collection: string; require_parameters: boolean; allow_fallbacks: boolean; max_price: { prompt: string; completion: string } }
   }
-  opencode: { models: Record<string, string>; efforts: Record<string, string> }
+  opencode: {
+    models: Record<string, string>
+    efforts: Record<string, string>
+    failover: Record<string, { agent: string; model: string }>
+  }
   commandNative: Record<string, { name: string; model: string; effort?: string }>
   devinNative: Record<string, { name: string; model: string; effort: string }>
   devinSession: { mode: string; model: string; subagentModel: string | null }
@@ -402,6 +455,12 @@ const dimensions: Dimension[] = [
   { name: "opencode mechanic effort", mutate: p => { p.opencode.efforts.mechanic = otherEffort(p.opencode.efforts.mechanic) } },
   { name: "opencode worker effort", mutate: p => { p.opencode.efforts.worker = otherEffort(p.opencode.efforts.worker) } },
   { name: "opencode expert effort", mutate: p => { p.opencode.efforts.expert = otherEffort(p.opencode.efforts.expert) } },
+  { name: "opencode scout failover agent", mutate: p => { p.opencode.failover.scout.agent = "scout-paid-alt" }, rejects: /Retired OpenCode failover agent scout-paid/ },
+  { name: "opencode scout failover model", mutate: p => { p.opencode.failover.scout.model = "opencode-go/fixture-paid" } },
+  { name: "opencode scout failover banned model", mutate: p => { p.opencode.failover.scout.model = "gemini-4-carbon-high" }, rejects: /Prohibited model in active policy/ },
+  { name: "opencode scout failover tier collision", mutate: p => { p.opencode.failover.scout.agent = "scout" }, rejects: /collides with tier agent/ },
+  { name: "opencode scout failover duplicate agent", mutate: p => { p.opencode.failover.mechanic.agent = p.opencode.failover.scout.agent }, rejects: /Duplicate OpenCode failover agent name/ },
+  { name: "opencode mechanic failover model", mutate: p => { p.opencode.failover.mechanic.model = "opencode-go/fixture-paid" } },
 
   { name: "native fallback order", mutate: p => { p.nativeFallback.tiers = ["worker", "scout", "mechanic"] } },
   { name: "native fallback scout Claude model", mutate: p => { p.nativeFallback.claudeModels.scout = "opus" } },

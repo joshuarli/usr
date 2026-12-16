@@ -124,6 +124,14 @@ test("Codex expert and god stay native in either bridge state without adding ano
   }
 })
 
+test("OpenCode lane map names paid failover agents and the relaunch rule", () => {
+  const html = renderHtml(policyForHarnesses({ ...HARNESS_SWITCHES, opencode: true, "pi-subagent-bridge": true }))
+  for (const [tier, pin] of Object.entries(POLICY.opencode.failover))
+    assert.ok(html.includes(`${pin.agent} paid on free limit`), tier)
+  assert.match(html, /paid same-model agents/)
+  assert.match(html, /relaunch the same brief at the same tier and effort/)
+})
+
 test("visualization removes disabled native lanes and renders an entirely blocked configuration", () => {
   assert.doesNotMatch(renderHtml(), /Command Code|thinkingmachines\/inkling|usr-worker-hy4/)
   for (const [id, label] of [["claude", "Claude Code"], ["codex", "Codex"],
