@@ -138,15 +138,6 @@ Next: 220
 - **Effort:** L
 - **Blocked by:** owner: RFC decision whether Muse/Devin routes get a native ACP executor reusing the FX supervisor or Pi stays permanently
 
-### USR-91 · P4 · FX worker budgets remain at experiment caps of 15 minutes and 20 steps
-
-- **Area:** Delegation
-- **Where:** tools/pi-subagent-bridge/src/fx.ts (FX_PILOT_MAX_STEPS, wallMs cap 900000)
-- **Problem:** Pi workers get a four-hour deadline while FX is capped at 15 minutes and 20 model steps, so FX cannot run the same long tasks; raising the caps needs an approved production budget and long-run evidence.
-- **Recommendation:** If FX is promoted, choose production wall and step budgets, make the cap an admitted policy value rather than a constant, and qualify a long real task under it.
-- **Fix with:** none
-- **Effort:** S
-
 ### USR-92 · P4 · Retiring pi-build would still leave the pinned Pi runtime without a producer
 
 - **Area:** Sync
