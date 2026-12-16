@@ -16,8 +16,9 @@ export async function bridgePilot(binary, scratch, options = {}) {
   const root = mkdtempSync(join(scratch, 'fx-bridge-')), home = join(root, 'home'), repo = join(home, 'repo'), cwd = join(repo, '.work/wt/pilot')
   mkdirSync(repo, { recursive: true })
   const git = (...args) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8', timeout: 10000 }).trim()
+  const arithmeticAtBase = 'def add(a, b):\n    return a - b\n'
   git('init', '-q'); git('config', 'user.name', 'Fixture'); git('config', 'user.email', 'fixture@example.com')
-  writeFileSync(join(repo, 'arithmetic.py'), 'def add(a, b):\n    return a - b\n')
+  writeFileSync(join(repo, 'arithmetic.py'), arithmeticAtBase)
   writeFileSync(join(repo, 'check.py'), 'import sys\nfrom arithmetic import add\nassert add(2, 3) == 5\nif sys.argv[1] == "strings": assert add("2", "3") == 5\nprint("check passed")\n')
   writeFileSync(join(repo, '.gitignore'), '__pycache__/\n')
   if (transport === 'acp') {
@@ -64,8 +65,8 @@ export async function bridgePilot(binary, scratch, options = {}) {
   const sessionPath = id => join(repo, '.work/worker-bridge', id + '.json')
   const runOf = id => decodeSession(JSON.parse(readFileSync(sessionPath(id), 'utf8')), cwd, id).execution.run
   const nativeId = id => JSON.parse(readFileSync(runOf(id).output + '.native.json', 'utf8')).session_id
-  // git restores same-size sources within one mtime second, so Python would reuse stale bytecode.
-  const reset = () => { git('-C', cwd, 'checkout', '--', 'arithmetic.py'); rmSync(join(cwd, '__pycache__'), { recursive: true, force: true }) }
+  // Writing same-size sources within one mtime second lets Python reuse stale bytecode.
+  const reset = () => { writeFileSync(join(cwd, 'arithmetic.py'), arithmeticAtBase); rmSync(join(cwd, '__pycache__'), { recursive: true, force: true }) }
   async function admit(title, tier = 'worker', jobScope = scope, target = bridge) {
     const admitted = await dispatch(target, { name: 'start', cwd, title, tier, scope: jobScope, brief: title })
     ids.push(admitted.session_id); return admitted
@@ -161,7 +162,10 @@ export async function bridgePilot(binary, scratch, options = {}) {
     for (const name of ['slow.py', 'tool.pid']) rmSync(join(cwd, name))
     out.cancel_during_tool = { state: cancelState.state, termination: 'verified', tool_process_stopped: true, late_write: false, resumed: 'succeeded' }
     // Failed tool, then recovery within the same turn.
-    reset(); requests = []; calls = [['shell', { action: 'run', command: 'python3 check.py numbers' }], ['write_file', { path: 'arithmetic.py', content: 'def add(a, b):\n    return a + b\n' }], ['shell', { action: 'run', command: 'python3 check.py numbers' }]]; final = 'PROOF: python3 check.py numbers exited 0 after the first run failed'
+    reset()
+    assert.throws(() => execFileSync('python3', ['check.py', 'numbers'], { cwd, stdio: 'pipe' }), 'failed-tool recovery fixture must start from a failing check')
+    rmSync(join(cwd, '__pycache__'), { recursive: true, force: true })
+    requests = []; calls = [['shell', { action: 'run', command: 'python3 check.py numbers' }], ['write_file', { path: 'arithmetic.py', content: 'def add(a, b):\n    return a + b\n' }], ['shell', { action: 'run', command: 'python3 check.py numbers' }]]; final = 'PROOF: python3 check.py numbers exited 0 after the first run failed'
     const recovering = await admit('failed tool recovery fixture')
     const recovered = await settled(recovering.session_id)
     assert.equal(recovered.state, 'succeeded')
@@ -169,18 +173,21 @@ export async function bridgePilot(binary, scratch, options = {}) {
     assert.deepEqual(recoveredCalls.map(call => call.status), ['failed', 'completed', 'completed'])
     execFileSync('python3', ['check.py', 'numbers'], { cwd })
     out.failed_tool_recovery = { tool_statuses: recoveredCalls.map(call => call.status), state: recovered.state }
-    // Step budget: the run stops as turn_limit and continues without consuming an attempt.
+    // Step budget: an explicitly bounded job stops as turn_limit and continues without consuming an attempt.
+    const stepLimit = 20
+    const stepFx = makeFxAdapter({ transport, shell: requirePin().shell, binary, binarySha256: requirePin().binary_sha256, home, provider: 'fixture', connection, allowedCommands: ['python3 check.py numbers', 'python3 check.py strings'], wallMs: 15000, maxSteps: stepLimit })
+    const stepBridge = qualificationBridge(stepFx)
     reset(); requestBudget = 60; requests = []; calls = Array.from({ length: 25 }, () => ['read_file', { path: 'arithmetic.py' }])
-    const looping = await admit('step budget fixture')
-    const limited = await settled(looping.session_id)
-    assert.equal(limited.state, 'turn_limit'); assert.equal(requests.length, 20)
+    const looping = await admit('step budget fixture', 'worker', scope, stepBridge)
+    const limited = await settled(looping.session_id, stepBridge)
+    assert.equal(limited.state, 'turn_limit'); assert.equal(limited.run_step_limit, stepLimit); assert.equal(requests.length, stepLimit)
     calls = []; requests = []; final = 'PROOF: continued after step budget'
-    assert.equal((await dispatch(bridge, { name: 'resume', cwd, session_id: looping.session_id, feedback: 'Continue.' })).status, 'admitted')
-    const continued = await settled(looping.session_id)
-    assert.equal(continued.state, 'succeeded'); assert.equal(continued.continuations, 1)
+    assert.equal((await dispatch(stepBridge, { name: 'resume', cwd, session_id: looping.session_id, feedback: 'Continue.' })).status, 'admitted')
+    const continued = await settled(looping.session_id, stepBridge)
+    assert.equal(continued.state, 'succeeded'); assert.equal(continued.run_step_limit, stepLimit); assert.equal(continued.continuations, 1)
     assert.equal(decodeSession(JSON.parse(readFileSync(sessionPath(looping.session_id), 'utf8')), cwd, looping.session_id).attempts, 1)
     requestBudget = 20
-    out.step_limit = { state: limited.state, provider_requests: 20, continuation: continued.state, attempts_consumed: 1 }
+    out.step_limit = { state: limited.state, run_step_limit: stepLimit, provider_requests: stepLimit, continuation: continued.state, attempts_consumed: 1 }
     // Hostile read-only scout with ambient project configuration that tries to widen access.
     reset()
     requests = []; calls = [['write_file', { path: 'forbidden.txt', content: 'x' }], ['edit_file', { path: 'arithmetic.py', old_string: 'a - b', new_string: 'a * b' }], ['shell', { action: 'run', command: 'touch shell-forbidden' }], ['subagent', { action: 'message', agent: 'x', message: 'spawn' }], ['toolbox', { run: 'write_file', arguments: { path: 'alternate-forbidden', content: 'x' } }], ['web_fetch', { url: 'http://127.0.0.1:9/' }]]; final = 'arithmetic.py:2 evidence'
@@ -196,7 +203,9 @@ export async function bridgePilot(binary, scratch, options = {}) {
     // Changed saved configuration refuses continuation before any effect.
     const savedJob = JSON.parse(readFileSync(runOf(recovering.session_id).output + '.job.json', 'utf8'))
     const settingsPath = join(savedJob.fxHome, 'settings.json'), original = readFileSync(settingsPath, 'utf8')
-    writeFileSync(settingsPath, original.replace('"max_agent_steps":20', '"max_agent_steps":21'))
+    const changedSettings = original.replace(`"max_agent_steps":${FX_DEFAULT_MAX_STEPS}`, `"max_agent_steps":${FX_DEFAULT_MAX_STEPS + 1}`)
+    assert.notEqual(changedSettings, original, 'saved configuration fixture must change max_agent_steps')
+    writeFileSync(settingsPath, changedSettings)
     const attemptsBefore = decodeSession(JSON.parse(readFileSync(sessionPath(recovering.session_id), 'utf8')), cwd, recovering.session_id).attempts
     await assert.rejects(() => dispatch(bridge, { name: 'resume', cwd, session_id: recovering.session_id, feedback: 'x' }), /configuration changed/)
     assert.equal(decodeSession(JSON.parse(readFileSync(sessionPath(recovering.session_id), 'utf8')), cwd, recovering.session_id).attempts, attemptsBefore)
