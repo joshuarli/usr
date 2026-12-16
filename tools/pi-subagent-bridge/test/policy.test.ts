@@ -59,13 +59,14 @@ test("bridge fallback covers only the lower tiers and native expert lanes are se
   assert.equal("claudeEffort" in NATIVE_FALLBACK, false)
   assert.deepEqual(CLAUDE_NATIVE, {
     scout: { model: "haiku" }, mechanic: { model: "sonnet" }, worker: { model: "sonnet" },
-    expert: { model: "opus", effort: "xhigh" },
+    expert: { model: "opus", effort: "medium" },
+    god: { model: "opus", effort: "xhigh" },
   })
   assert.deepEqual(OPENCODE_NATIVE.models, {
     scout: "opencode/hy4-flash-free", mechanic: "opencode/hy4-flash-free",
     worker: "opencode-go/deepseek-v4.1-flash", expert: "opencode-go/deepseek-v4.1-flash",
   })
-  assert.deepEqual(OPENCODE_NATIVE.efforts, { scout: "high", mechanic: "high", worker: "high", expert: "high" })
+  assert.deepEqual(OPENCODE_NATIVE.efforts, { scout: "high", mechanic: "high", worker: "high", expert: "max" })
 })
 
 test("Codex native expert and god pins do not widen bridge admission or other harness tiers", () => {
