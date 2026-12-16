@@ -1,7 +1,8 @@
-##! Draft links command: explicit ordinary Markdown files, verbose quiet text output.
+##! Draft links command: explicit ordinary Markdown files.
 
 use markdown_links as links
 use source
+use report
 
 error UsageError = Invalid(message: Str)
 
@@ -10,6 +11,7 @@ proc main() -> Result[Int, Error] {
   var paths: List[Str] = []
   var verbose = false
   var quiet = false
+  var json_lines = false
   var pos = false
   var i = 0
   while i < args.len() {
@@ -23,6 +25,8 @@ proc main() -> Result[Int, Error] {
       i += 1
     } else if !pos and word == "--verbose" {
       verbose = true
+    } else if !pos and word == "--json" {
+      json_lines = true
     } else if !pos and word == "--quiet" {
       quiet = true
     } else if !pos and word.starts_with("-") {
@@ -31,9 +35,8 @@ proc main() -> Result[Int, Error] {
       paths = paths + [word]
     }
   }
-  if !verbose or !quiet or paths.is_empty() {
-    return Err(UsageError.Invalid("draft links needs --verbose --quiet and explicit ordinary Markdown files"))
-  }
+  if json_lines and verbose { return Err(UsageError.Invalid("--json and --verbose are mutually exclusive")) }
+  if paths.is_empty() { return Err(UsageError.Invalid("draft links needs explicit ordinary Markdown files")) }
   let base = Path(home).resolve()?
   let root = fs.open_root(base)?
   var visited: Map[Bool] = {}
@@ -50,12 +53,7 @@ proc main() -> Result[Int, Error] {
     let content = source.read(root, base, relative)?
     if let bytes = content { findings = findings + links.check(root, base, file, bytes.utf8()?)? }
   }
-  var failed = false
-  for item in findings {
-    print f"{item.file}:{item.line}:{item.col}: {item.severity} {item.code} {item.message}: {item.target}"
-    if item.severity == "error" { failed = true }
-  }
-  Ok(if failed { 1 } else { 0 })
+  report.emit(findings, visited.len(), report.Options(quiet:, verbose:, json_lines:))
 }
 
 match main() {

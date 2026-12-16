@@ -59,3 +59,29 @@ printf 'warning.md:1:1: warn L009 fragment matches a heading only when case is i
 run_links warning.md > "$scratch/actual"
 cmp "$scratch/expected" "$scratch/actual"
 printf 'mdtool ordinary Markdown links CLI passed\n'
+
+# Isolate outputs from repository-wide context while verifying all formats.
+mkdir "$scratch/report"
+git -C "$scratch/report" init -q
+for n in 1 2 3 4 5 6 7 8 9 10; do
+    printf '[missing](missing-é.md)\n'
+done > "$scratch/report/report.md"
+git -C "$scratch/report" add report.md
+for mode in grouped verbose json; do
+    set --
+    case "$mode" in
+        verbose) set -- --verbose ;;
+        json) set -- --json ;;
+    esac
+    old_status=0
+    python3 "$root/tools/mdtool/src/mdtool.py" links --root "$scratch/report" report.md "$@" \
+        > "$scratch/old-out" 2> "$scratch/old-err" || old_status=$?
+    new_status=0
+    XSH_MODULE_PATH="$root/tools/mdtool" sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" \
+        "$root/tools/mdtool/links_cli.xsh" -- --root "$scratch/report" report.md "$@" \
+        > "$scratch/new-out" 2> "$scratch/new-err" || new_status=$?
+    test "$old_status" -eq 1 && test "$new_status" -eq 1
+    cmp "$scratch/old-out" "$scratch/new-out"
+    cmp "$scratch/old-err" "$scratch/new-err"
+done
+printf 'mdtool ordinary Markdown report formats passed\n'
