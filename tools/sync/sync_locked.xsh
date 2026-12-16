@@ -337,10 +337,14 @@ proc install_mold(site: Site, activation: Activation, fetch: tool_install.Fetch)
     return Ok(effect)
   }
   let ld_mold = fp"{site.dest}/ld.mold"
+  let claims = effect.claims.push(owned("F", ld_mold))
+  if link_text(ld_mold) == "mold" {
+    return Ok(Effect(claims: claims, removed: effect.removed, changed: effect.changed))
+  }
   intend(site, [owned("F", ld_mold)])?
   if lexists(ld_mold) { ld_mold.remove()? }
   ld_mold.symlink(to: p"mold")?
-  Ok(Effect(claims: effect.claims.push(owned("F", ld_mold)), removed: effect.removed, changed: true))
+  Ok(Effect(claims: claims, removed: effect.removed, changed: true))
 }
 
 proc install_python3(site: Site, activation: Activation, fetch: tool_install.Fetch) -> Result[Effect, Error] {

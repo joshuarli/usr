@@ -417,7 +417,7 @@ proc mold_installs_its_locked_tar_xz_release(c: xp.Case) -> Result[Unit, Error] 
   let steps = compare(c, ["mold"], [plan("mold_served"), plan("noop")])?
   let body = mold_body(c)?
   let sum = b.digest(body)
-  xp.same_json("states", [states(each)? for each in steps], [["applied"], ["applied"]])?
+  xp.same_json("states", [states(each)? for each in steps], [["applied"], ["current"]])?
   xp.same_json("details", details(steps[1])?, [f"mold {sum[0..12]} is current"])?
   let cache = f"{c.root}/home/.local/share/buildlib/cache/mold/{sum}/bin"
   xp.same_json("mold", entry_of(steps[0], ".local/bin/mold")?, kit.link_of(f"{cache}/mold"))?

@@ -1,112 +1,112 @@
 [
- {
-  "commands": [],
-  "report": {
-   "command": "tools",
-   "counts": {
-    "applied": 1,
-    "blocked": 0,
-    "current": 0,
-    "failed": 0,
-    "login": 0,
-    "tolerated": 0
-   },
-   "host": "$HOST",
-   "schema": 1,
-   "tasks": [
-    {
-     "detail": "mold 08f9f099d3de is current",
-     "name": "tool:mold",
-     "state": "applied"
+  {
+    "commands": [],
+    "report": {
+      "command": "tools",
+      "counts": {
+        "applied": 1,
+        "blocked": 0,
+        "current": 0,
+        "failed": 0,
+        "login": 0,
+        "tolerated": 0
+      },
+      "host": "$HOST",
+      "schema": 1,
+      "tasks": [
+        {
+          "detail": "mold 08f9f099d3de is current",
+          "name": "tool:mold",
+          "state": "applied"
+        }
+      ]
+    },
+    "stderr": [],
+    "stdout": [
+      "\u2713 Installed $ROOT/home/.local/bin/mold"
+    ],
+    "tree": {
+      ".local": "dir 755",
+      ".local/bin": "dir 755",
+      ".local/bin/ld.mold": "link mold",
+      ".local/bin/mold": "link $ROOT/home/.local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9/bin/mold",
+      ".local/share": "dir 755",
+      ".local/share/buildlib": "dir 755",
+      ".local/share/buildlib/cache": "dir 755",
+      ".local/share/buildlib/cache/mold": "dir 755",
+      ".local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9": "dir 755",
+      ".local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9/bin": "dir 755",
+      ".local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9/bin/ld.mold": "link mold",
+      ".local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9/bin/mold": "file 755 text:#!/bin/sh\nprintf '%s\\n' 'mold 3.0.0'\n",
+      ".local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9/libexec": "dir 755",
+      ".local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9/libexec/mold": "dir 755",
+      ".local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9/libexec/mold/ld": "link ../../bin/mold",
+      ".local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9/share": "dir 755",
+      ".local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9/share/doc": "dir 755",
+      ".local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9/share/doc/mold": "dir 755",
+      ".local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9/share/doc/mold/LICENSE": "file 644 text:license\n",
+      ".local/state": "dir 755",
+      ".local/state/dl": "dir 755",
+      ".local/state/dl/mold": "file 644 text:08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9\n",
+      ".local/state/sync": "dir 755",
+      ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nD\t$ROOT/home/.local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9\nF\t$ROOT/home/.local/bin/mold\nF\t$ROOT/home/.local/state/dl/mold\nF\t$ROOT/home/.local/bin/ld.mold\n",
+      ".local/state/sync/dl-owned.lock": "file 600 text:",
+      ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/ld.mold\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/mold\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/mold\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
     }
-   ]
   },
-  "stderr": [],
-  "stdout": [
-   "✓ Installed $ROOT/home/.local/bin/mold"
-  ],
-  "tree": {
-   ".local": "dir 755",
-   ".local/bin": "dir 755",
-   ".local/bin/ld.mold": "link mold",
-   ".local/bin/mold": "link $ROOT/home/.local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9/bin/mold",
-   ".local/share": "dir 755",
-   ".local/share/buildlib": "dir 755",
-   ".local/share/buildlib/cache": "dir 755",
-   ".local/share/buildlib/cache/mold": "dir 755",
-   ".local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9": "dir 755",
-   ".local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9/bin": "dir 755",
-   ".local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9/bin/ld.mold": "link mold",
-   ".local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9/bin/mold": "file 755 text:#!/bin/sh\nprintf '%s\\n' 'mold 3.0.0'\n",
-   ".local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9/libexec": "dir 755",
-   ".local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9/libexec/mold": "dir 755",
-   ".local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9/libexec/mold/ld": "link ../../bin/mold",
-   ".local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9/share": "dir 755",
-   ".local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9/share/doc": "dir 755",
-   ".local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9/share/doc/mold": "dir 755",
-   ".local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9/share/doc/mold/LICENSE": "file 644 text:license\n",
-   ".local/state": "dir 755",
-   ".local/state/dl": "dir 755",
-   ".local/state/dl/mold": "file 644 text:08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9\n",
-   ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nD\t$ROOT/home/.local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9\nF\t$ROOT/home/.local/bin/mold\nF\t$ROOT/home/.local/state/dl/mold\nF\t$ROOT/home/.local/bin/ld.mold\n",
-   ".local/state/sync/dl-owned.lock": "file 600 text:",
-   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/ld.mold\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/mold\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/mold\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
-  }
- },
- {
-  "commands": [],
-  "report": {
-   "command": "tools",
-   "counts": {
-    "applied": 1,
-    "blocked": 0,
-    "current": 0,
-    "failed": 0,
-    "login": 0,
-    "tolerated": 0
-   },
-   "host": "$HOST",
-   "schema": 1,
-   "tasks": [
-    {
-     "detail": "mold 08f9f099d3de is current",
-     "name": "tool:mold",
-     "state": "applied"
+  {
+    "commands": [],
+    "report": {
+      "command": "tools",
+      "counts": {
+        "applied": 0,
+        "blocked": 0,
+        "current": 1,
+        "failed": 0,
+        "login": 0,
+        "tolerated": 0
+      },
+      "host": "$HOST",
+      "schema": 1,
+      "tasks": [
+        {
+          "detail": "mold 08f9f099d3de is current",
+          "name": "tool:mold",
+          "state": "current"
+        }
+      ]
+    },
+    "stderr": [],
+    "stdout": [
+      "\u00b7 mold is current"
+    ],
+    "tree": {
+      ".local": "dir 755",
+      ".local/bin": "dir 755",
+      ".local/bin/ld.mold": "link mold",
+      ".local/bin/mold": "link $ROOT/home/.local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9/bin/mold",
+      ".local/share": "dir 755",
+      ".local/share/buildlib": "dir 755",
+      ".local/share/buildlib/cache": "dir 755",
+      ".local/share/buildlib/cache/mold": "dir 755",
+      ".local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9": "dir 755",
+      ".local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9/bin": "dir 755",
+      ".local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9/bin/ld.mold": "link mold",
+      ".local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9/bin/mold": "file 755 text:#!/bin/sh\nprintf '%s\\n' 'mold 3.0.0'\n",
+      ".local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9/libexec": "dir 755",
+      ".local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9/libexec/mold": "dir 755",
+      ".local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9/libexec/mold/ld": "link ../../bin/mold",
+      ".local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9/share": "dir 755",
+      ".local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9/share/doc": "dir 755",
+      ".local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9/share/doc/mold": "dir 755",
+      ".local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9/share/doc/mold/LICENSE": "file 644 text:license\n",
+      ".local/state": "dir 755",
+      ".local/state/dl": "dir 755",
+      ".local/state/dl/mold": "file 644 text:08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9\n",
+      ".local/state/sync": "dir 755",
+      ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nD\t$ROOT/home/.local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9\nF\t$ROOT/home/.local/bin/mold\nF\t$ROOT/home/.local/state/dl/mold\nF\t$ROOT/home/.local/bin/ld.mold\n",
+      ".local/state/sync/dl-owned.lock": "file 600 text:",
+      ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/ld.mold\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/mold\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/mold\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
     }
-   ]
-  },
-  "stderr": [],
-  "stdout": [
-   "· mold is current"
-  ],
-  "tree": {
-   ".local": "dir 755",
-   ".local/bin": "dir 755",
-   ".local/bin/ld.mold": "link mold",
-   ".local/bin/mold": "link $ROOT/home/.local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9/bin/mold",
-   ".local/share": "dir 755",
-   ".local/share/buildlib": "dir 755",
-   ".local/share/buildlib/cache": "dir 755",
-   ".local/share/buildlib/cache/mold": "dir 755",
-   ".local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9": "dir 755",
-   ".local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9/bin": "dir 755",
-   ".local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9/bin/ld.mold": "link mold",
-   ".local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9/bin/mold": "file 755 text:#!/bin/sh\nprintf '%s\\n' 'mold 3.0.0'\n",
-   ".local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9/libexec": "dir 755",
-   ".local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9/libexec/mold": "dir 755",
-   ".local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9/libexec/mold/ld": "link ../../bin/mold",
-   ".local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9/share": "dir 755",
-   ".local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9/share/doc": "dir 755",
-   ".local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9/share/doc/mold": "dir 755",
-   ".local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9/share/doc/mold/LICENSE": "file 644 text:license\n",
-   ".local/state": "dir 755",
-   ".local/state/dl": "dir 755",
-   ".local/state/dl/mold": "file 644 text:08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9\n",
-   ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nD\t$ROOT/home/.local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9\nF\t$ROOT/home/.local/bin/mold\nF\t$ROOT/home/.local/state/dl/mold\nF\t$ROOT/home/.local/bin/ld.mold\n",
-   ".local/state/sync/dl-owned.lock": "file 600 text:",
-   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/ld.mold\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/mold\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/mold\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }
- }
 ]
