@@ -26,7 +26,8 @@ pure key(left: Str, right: Str) -> Str { f"{left.byte_len()}:{left}{right}" }
 
 pure key_for_link(f: policy.Finding) -> Str { key(f.file, key(f"{f.line}", f.target)) }
 
-pure identity(f: policy.Finding) -> Str {
+## Stable finding key for an indexed historical baseline.
+export pure identity(f: policy.Finding) -> Str {
   let target = if f.code == "D001" { D001_RANGES.replace(f.target, with: "") } else { f.target }
   key(f.code, key(f.file, target))
 }
@@ -115,11 +116,17 @@ pure demote(f: policy.Finding, managed: List[ManagedSkill]) -> policy.Finding {
 export pure finish(current: List[policy.Finding], ignored_by_git: List[policy.Finding], unreadable: List[Str], selected: List[Str], managed: List[ManagedSkill], historical: List[policy.Finding], ignore_codes: List[Str]) -> List[policy.Finding] {
   var old: Map[Bool] = {}
   for f in historical { old = old.set(identity(f), true) }
-  let active = [demote(f, managed) for f in current if !(f in ignored_by_git)]
+  let active = [f for f in current if !(f in ignored_by_git)]
   let io = [policy.Finding(
     file: path, line: 1, col: 1, code: "IO01", severity: "note",
     message: if path in selected { "file is missing or unreadable" } else { "context file is missing or unreadable; analysis may be incomplete" },
     target: path,
   ) for path in unreadable]
+  finish_indexed(active, io, managed, old, ignore_codes)
+}
+
+## Apply the same final policy to already-bounded current rows and indexed history.
+export pure finish_indexed(current: List[policy.Finding], io: List[policy.Finding], managed: List[ManagedSkill], old: Map[Bool], ignore_codes: List[Str]) -> List[policy.Finding] {
+  let active = [demote(f, managed) for f in current]
   [f for f in active + io if !(identity(f) in old) and !(f.code in ignore_codes)]
 }
