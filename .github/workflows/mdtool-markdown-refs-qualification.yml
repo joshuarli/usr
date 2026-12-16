@@ -1,0 +1,78 @@
+name: Scoped Markdown reference parity
+on:
+  push:
+    branches: [qualification/mdtool-markdown-refs-20261216]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Compare Markdown diagnostics and positioned links on pinned XSH
+        shell: bash
+        run: |
+          set -euo pipefail
+          export XSH_MODULE_PATH="$PWD/tools/mdtool"
+          export MDREF_TMP="$(mktemp -d)"
+          trap 'rm -rf "$MDREF_TMP"' EXIT
+          run_xsh() { sh bootstrap/xsh-run x86_64-unknown-linux-musl bootstrap/xsh-runtime.lock "$@"; }
+          run_xsh tools/mdtool/tests/markdown-references-test.xsh
+          cat > "$MDREF_TMP/probe.xsh" <<'XSH'
+          use markdown_references as refs
+          type Input = {file: Str, text: Str}
+          proc main(file: Path) -> Result[Unit] {
+            let cases = json.read(file)?.require(List[Input])?
+            var found: List[refs.Scan] = []
+            for item in cases { found += [refs.scan(item.file, item.text)] }
+            print json.encode(found)?
+          }
+          XSH
+          python3 - <<'PY'
+          import dataclasses, json, os, subprocess, sys
+          from pathlib import Path
+          sys.path.insert(0, "tools/mdtool/src")
+          import mdtool
+          tmp=Path(os.environ["MDREF_TMP"])
+          fixtures={
+              "mixed.md": "[text][ STRASSE ] [x][] [bad][unknown] [short] [short](same.md)\n\n[straße]: old.md\n[STRASSE]: new.md\n[x]: <space encoded.md>\n[short]: seen.md\n[unused]:\n  <unused.md> 'title'\n[multi line]: multi.md\n\n[multi\nline]\n<a href='attr.md'> [html](inline.md) <https://github.com/>\n",
+              "masked.md": "é \x60[x][in-code]\x60 [bad][outside]\n\n~~~md\n[not][fenced]\n[hidden]: secret.md\n~~~\n    [not][indented]\n\n[^note]: [text][note-missing]\n    [child][note-child]\n\t[x][tabbed]\n\n\x60\x60x\n[x][crossline]\x60\x60\n",
+              "unusual.md": "[a][µ] [b][Μ] [c][Σ] [d][ς] [ﬃ][] [e][ffI]\r\n[μ]: one.md\r\n[σ]: two.md\u2028[FFI]: three.md\u2029[unused]:\r\n<>",
+          }
+          paths=[os.fsdecode(n) for n in subprocess.check_output(["git","ls-files","-z"]).split(b"\0") if n]
+          corpus,_=mdtool.read_set(Path.cwd(),[n for n in paths if mdtool.markdown(n) and not mdtool.rst(n)])
+          corpus={**fixtures, **corpus}
+          positions={}
+          def capture(out,root,file,spans,*_):
+              positions[file]=[{"line":n,"col":col,"target":target} for n,col,target in spans]
+          mdtool.check_destinations=capture
+          findings=mdtool.link_findings(Path.cwd(),list(corpus),corpus)
+          def records(file,code):
+              return [dataclasses.asdict(row) for row in findings if row.file==file and row.code==code]
+          (tmp/"inputs").write_text(json.dumps([{"file":n,"text":v} for n,v in corpus.items()]))
+          (tmp/"oracle").write_text(json.dumps([
+              {"targets":positions[n],"missing":records(n,"L005"),"unused":records(n,"L006")} for n in corpus]))
+          PY
+          run_xsh "$MDREF_TMP/probe.xsh" -- "$MDREF_TMP/inputs" > "$MDREF_TMP/native"
+          python3 - <<'PY'
+          import itertools, json, os
+          from pathlib import Path
+          tmp=Path(os.environ["MDREF_TMP"])
+          old=json.loads((tmp/"oracle").read_text()); new=json.loads((tmp/"native").read_text())
+          files=[row["file"] for row in json.loads((tmp/"inputs").read_text())]
+          assert len(old)==len(new)==len(files)>200
+          errors=[]
+          for file,a,b in zip(files,old,new):
+              if a==b: continue
+              errors.append(file)
+              if len(errors)>12: continue
+              for k in a:
+                  if a[k]!=b[k]:
+                      print(file,k,"counts",len(a[k]),len(b[k]),"first mismatch",next(v for v in itertools.zip_longest(a[k],b[k]) if v[0]!=v[1]))
+          print("exact documents",len(files)-len(errors),"/",len(files))
+          print("oracle records", {k:sum(len(d[k]) for d in old) for k in old[0]})
+          assert not errors
+          PY
