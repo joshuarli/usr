@@ -8,7 +8,7 @@ const MAX_BYTES = 2 * 1024 * 1024
 
 type Blob = {oid: Str, size: Int}
 
-## Historical tree paths and blob addresses, with directory membership cached.
+## Historical tree paths and blob addresses, read lazily by blob ID.
 export type Tree = {base: Path, names: List[Str], blobs: Map[Blob]}
 
 proc git(base: Path, argv: List[Str]) -> Result[Str, Error] {
@@ -41,7 +41,7 @@ export proc open(base: Path, revision: Str) -> Result[Tree, Error] {
 
 ## Read an old blob only after checking its size in the immutable tree.
 export proc blob_text(snapshot: Tree, entry: RelPath) -> Result[Str?, Error] {
-  guard let Ok(blob) = snapshot.blobs.get(entry.display()) else { return Ok(null) }
+  let blob = snapshot.blobs.get(entry.display()) ?? { |_error| return Ok(null) }
   if blob.size > MAX_BYTES { return Ok(null) }
   let found = git(snapshot.base, ["cat-file", "blob", blob.oid])?
   if found.byte_len() != blob.size { return Err(HistoryError.Invalid("Git blob size changed while reading")) }
