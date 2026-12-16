@@ -1,5 +1,6 @@
 #!/bin/sh
 set -eu
+: "${MDTOOL_LEGACY:?set MDTOOL_LEGACY to the absolute installed shim in an independently frozen legacy checkout}"
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/../../.." && pwd -P)
 case "$(uname -sm)" in
   Darwin\ arm64) triple=aarch64-apple-darwin ;;
@@ -24,7 +25,7 @@ new() { sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock
 sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" --startup
 compare() {
     a=0; b=0
-    python3 "$root/tools/mdtool/src/mdtool.py" --root "$repo" --json "$@" > "$tmp/old" 2> "$tmp/olderr" || a=$?
+    "$MDTOOL_LEGACY" --root "$repo" --json "$@" > "$tmp/old" 2> "$tmp/olderr" || a=$?
     new --root "$repo" --json "$@" > "$tmp/new" 2> "$tmp/newerr" || b=$?
     if test "$a" -ne "$b"; then cat "$tmp/olderr" "$tmp/newerr" >&2; exit 1; fi
     diff -u "$tmp/old" "$tmp/new"

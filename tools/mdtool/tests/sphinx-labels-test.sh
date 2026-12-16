@@ -1,5 +1,6 @@
 #!/bin/sh
 set -eu
+: "${MDTOOL_LEGACY:?set MDTOOL_LEGACY to the absolute installed shim in an independently frozen legacy checkout}"
 here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
 root=$(CDPATH='' cd -- "$here/../../.." && pwd -P)
 case "$(uname -sm)" in
@@ -103,7 +104,7 @@ printf '.. toctree::\n\n   lost\n' > "$checkout/docs/decoy.rst"
 export XSH_MODULE_PATH="$root/tools/mdtool"
 sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" --startup
 old=0
-python3 "$root/tools/mdtool/src/mdtool.py" links --root "$checkout" --json --quiet docs/index.rst other/index.rst docs/topic.md docs/deep/leaf.rst docs/included.rst docs/additional.rst docs/lost.rst docs/orphan.md plain.md \
+"$MDTOOL_LEGACY" links --root "$checkout" --json --quiet docs/index.rst other/index.rst docs/topic.md docs/deep/leaf.rst docs/included.rst docs/additional.rst docs/lost.rst docs/orphan.md plain.md \
     > "$scratch/old" 2> "$scratch/old-err" || old=$?
 new=0
 sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$root/tools/mdtool/mdtool.xsh" -- links \

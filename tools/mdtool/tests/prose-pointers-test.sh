@@ -1,5 +1,6 @@
 #!/bin/sh
 set -eu
+: "${MDTOOL_LEGACY:?set MDTOOL_LEGACY to the absolute installed shim in an independently frozen legacy checkout}"
 case "$(uname -sm)" in
   Darwin\ arm64) triple=aarch64-apple-darwin ;;
   Linux\ x86_64) triple=x86_64-unknown-linux-musl ;;
@@ -49,7 +50,7 @@ git -C "$repo" add .
 sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" --startup
 export XSH_MODULE_PATH="$root/tools/mdtool"
 old=0
-python3 "$root/tools/mdtool/src/mdtool.py" pointers --root "$repo" --json --quiet --label CUSTOM --label 'Phase\s+2'  >"$scratch/old" 2>"$scratch/old.err" || old=$?
+"$MDTOOL_LEGACY" pointers --root "$repo" --json --quiet --label CUSTOM --label 'Phase\s+2'  >"$scratch/old" 2>"$scratch/old.err" || old=$?
 new=0
 sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$root/tools/mdtool/mdtool.xsh" -- pointers --root "$repo" --json --quiet --label CUSTOM --label 'Phase\s+2' >"$scratch/new" 2>"$scratch/new.err" || new=$?
 if test "$old" -ne 0 || test "$new" -ne 0 || test -s "$scratch/old.err" || test -s "$scratch/new.err"; then
@@ -63,7 +64,7 @@ grep -F '"code": "P003"' "$scratch/new"
 grep -F '"code": "P001"' "$scratch/new"
 grep -F '"code": "P004"' "$scratch/new"
 old_bad=0
-python3 "$root/tools/mdtool/src/mdtool.py" pointers --root "$repo" --json --quiet --label '[' >"$scratch/bad-old" 2>"$scratch/bad-old.err" || old_bad=$?
+"$MDTOOL_LEGACY" pointers --root "$repo" --json --quiet --label '[' >"$scratch/bad-old" 2>"$scratch/bad-old.err" || old_bad=$?
 new_bad=0
 sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$root/tools/mdtool/mdtool.xsh" -- pointers --root "$repo" --json --quiet --label '[' >"$scratch/bad-new" 2>"$scratch/bad-new.err" || new_bad=$?
 if test "$old_bad" -ne 2 || test "$new_bad" -ne 2 || test -s "$scratch/bad-old" || test -s "$scratch/bad-new"; then

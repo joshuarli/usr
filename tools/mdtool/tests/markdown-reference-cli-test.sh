@@ -1,5 +1,6 @@
 #!/bin/sh
 set -eu
+: "${MDTOOL_LEGACY:?set MDTOOL_LEGACY to the absolute installed shim in an independently frozen legacy checkout}"
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/../../.." && pwd -P)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT HUP INT TERM
@@ -35,7 +36,7 @@ export XSH_MODULE_PATH="$root/tools/mdtool"
 sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" --startup
 compare() {
   a=0; b=0
-  python3 "$root/tools/mdtool/src/mdtool.py" links --root "$repo" --json --quiet "$@" docs >"$tmp/old" 2>"$tmp/olderr" || a=$?
+  "$MDTOOL_LEGACY" links --root "$repo" --json --quiet "$@" docs >"$tmp/old" 2>"$tmp/olderr" || a=$?
   sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$root/tools/mdtool/mdtool.xsh" -- links --root "$repo" --json --quiet "$@" docs >"$tmp/new" 2>"$tmp/newerr" || b=$?
   diff -u "$tmp/old" "$tmp/new"
   diff -u "$tmp/olderr" "$tmp/newerr"

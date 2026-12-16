@@ -1,5 +1,6 @@
 #!/bin/sh
 set -eu
+: "${MDTOOL_LEGACY:?set MDTOOL_LEGACY to an independently frozen legacy checkout}"
 cd "$(dirname -- "$0")/../../.."
 case "$(uname -sm)" in
   Darwin\ arm64) triple=aarch64-apple-darwin ;;
@@ -48,7 +49,7 @@ check() {
   if test -n "$ignored"; then set -- "$@" --ignore "$ignored"; fi
   if test -n "$requested"; then set -- "$@" "$requested"; fi
   if test "$quiet" = quiet; then set -- "$@" --quiet; fi
-  PYTHONDONTWRITEBYTECODE=1 python3 tools/mdtool/src/mdtool.py refs --root "$location" --json "$@" > "$tmp/$name.old" 2> "$tmp/$name.olderr" || legacy_status=$?
+  PYTHONDONTWRITEBYTECODE=1 "$MDTOOL_LEGACY" refs --root "$location" --json "$@" > "$tmp/$name.old" 2> "$tmp/$name.olderr" || legacy_status=$?
   sh bootstrap/xsh-run "$triple" bootstrap/xsh-runtime.lock tools/mdtool/mdtool.xsh -- refs --root "$location" --json "$@" > "$tmp/$name.new" 2> "$tmp/$name.newerr" || native_status=$?
   case "$name" in invalid-*) expected=2;; esac
   if test "$legacy_status" != "$native_status" || test "$native_status" != "$expected"; then

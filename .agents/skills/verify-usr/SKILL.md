@@ -48,7 +48,7 @@ sh sync check --plan
 sh sync check --changed
 ```
 
-The plan names each selected check, the changed paths that selected it, checks this host cannot run, and changed paths no check covers. The results record each check's exit code against the tested HEAD and tree; they prove only what each check exercises. Use `python3 -I dotfiles/base/.local/bin/mdtool check --untracked` for a whole-repository Markdown audit.
+The plan names each selected check, the changed paths that selected it, checks this host cannot run, and changed paths no check covers. The results record each check's exit code against the tested HEAD and tree; they prove only what each check exercises. Use `dotfiles/base/.local/bin/mdtool check --untracked` for a whole-repository Markdown audit.
 
 ## Evidence and cleanup
 

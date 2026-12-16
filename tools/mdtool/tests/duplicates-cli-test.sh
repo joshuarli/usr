@@ -1,5 +1,6 @@
 #!/bin/sh
 set -eu
+: "${MDTOOL_LEGACY:?set MDTOOL_LEGACY to the absolute installed shim in an independently frozen legacy checkout}"
 here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
 root=$(CDPATH='' cd -- "$here/../../.." && pwd -P)
 case "$(uname -sm)" in
@@ -46,7 +47,7 @@ compare() {
     want=$1
     shift
     old=0
-    (cd "$repo/docs/nested" && python3 "$root/tools/mdtool/src/mdtool.py" dups "$@") \
+    (cd "$repo/docs/nested" && "$MDTOOL_LEGACY" dups "$@") \
         > "$tmp/old-out" 2> "$tmp/old-err" || old=$?
     new=0
     (cd "$repo/docs/nested" && sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" \

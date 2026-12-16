@@ -1,5 +1,6 @@
 #!/bin/sh
 set -eu
+: "${MDTOOL_LEGACY:?set MDTOOL_LEGACY to the absolute installed shim in an independently frozen legacy checkout}"
 here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
 root=$(CDPATH='' cd -- "$here/../../.." && pwd -P)
 case "$(uname -sm)" in
@@ -76,7 +77,7 @@ for mode in grouped verbose json; do
         json) set -- --json ;;
     esac
     old_status=0
-    python3 "$root/tools/mdtool/src/mdtool.py" links --root "$scratch/report" report.md "$@" \
+    "$MDTOOL_LEGACY" links --root "$scratch/report" report.md "$@" \
         > "$scratch/old-out" 2> "$scratch/old-err" || old_status=$?
     new_status=0
     XSH_MODULE_PATH="$root/tools/mdtool" sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" \

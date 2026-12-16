@@ -9,8 +9,7 @@ case $# in
     1) test "$1" = --oracle-only; mode=oracle ;;
     *) exit 2 ;;
 esac
-legacy=$root/dotfiles/base/.local/bin/mdtool
-if test -n "${MDTOOL_LEGACY:-}"; then legacy=$MDTOOL_LEGACY; fi
+legacy=${MDTOOL_LEGACY:?set MDTOOL_LEGACY to the absolute installed shim in an independently frozen legacy checkout}
 native=${MDTOOL_NATIVE:-}
 case "$legacy" in /*) ;; *) echo 'MDTOOL_LEGACY must be an absolute path' >&2; exit 2 ;; esac
 case "$native" in ''|/*) ;; *) echo 'MDTOOL_NATIVE must be an absolute path' >&2; exit 2 ;; esac

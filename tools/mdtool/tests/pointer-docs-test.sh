@@ -1,5 +1,6 @@
 #!/bin/sh
 set -eu
+: "${MDTOOL_LEGACY:?set MDTOOL_LEGACY to the absolute installed shim in an independently frozen legacy checkout}"
 here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
 root=$(CDPATH='' cd -- "$here/../../.." && pwd -P)
 case "$(uname -sm)" in
@@ -31,7 +32,7 @@ run_native() {
     sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" \
       "$root/tools/mdtool/pointer_docs_cli.xsh" -- "$repo" "$@"
 }
-python3 "$root/tools/mdtool/src/mdtool.py" pointers --root "$repo" --json --quiet . > "$tmp/old"
+"$MDTOOL_LEGACY" pointers --root "$repo" --json --quiet . > "$tmp/old"
 run_native . > "$tmp/new"
 diff -u "$tmp/old" "$tmp/new"
 test "$(wc -l < "$tmp/new")" -eq 3

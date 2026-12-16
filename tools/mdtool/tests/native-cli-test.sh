@@ -13,9 +13,9 @@ trap 'rm -rf "$tmp"' EXIT HUP INT TERM
 export XSH_MODULE_PATH="$root/tools/mdtool"
 runner="$root/bootstrap/xsh-run"
 lock="$root/bootstrap/xsh-runtime.lock"
-entry="$root/tools/mdtool/mdtool.xsh"
+entry="$root/dotfiles/base/.local/bin/mdtool"
 sh "$runner" "$triple" "$lock" --startup
-mdtool() { sh "$runner" "$triple" "$lock" "$entry" -- "$@"; }
+mdtool() { "$entry" "$@"; }
 expect_status() {
     expected=$1
     phrase=$2
@@ -52,7 +52,7 @@ while IFS= read -r command; do
     mdtool "$command" -h > "$tmp/out"
     diff -u "$tmp/help" "$tmp/out"
 done < "$tmp/order"
-version=$(sed -n 's/^version = "\(.*\)"$/\1/p' "$root/tools/mdtool/pyproject.toml")
+version=0.1.0
 footer=$(sed -n '/^Maintained by Joshua Li:/,$p' "$tmp/help")
 test -n "$footer"
 python3 - "$version" "$footer" "$runner" "$triple" "$lock" "$entry" <<'PTYTEST'
@@ -63,7 +63,7 @@ import subprocess
 import sys
 
 version, footer, runner, target, lock, entry = sys.argv[1:]
-prefix = ["sh", runner, target, lock, entry, "--"]
+prefix = [entry]
 line = f"mdtool {version} (source tree)\n"
 for arg in ("--version", "version"):
     cmd = prefix + [arg]
