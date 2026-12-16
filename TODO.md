@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 221
+Next: 223
 
 ### USR-175 · P2 · A corrupted installed tool payload is reported current and never repaired
 
@@ -32,6 +32,15 @@ Next: 221
 - **Blocked by:** hardware: disposable macOS arm64 host or VM for the macOS apply lifecycle since a scratch-HOME run mutates the real brew prefix and launchd session
 
 ### USR-220 · P2 · FX multi-file acceptance and provider-stream reliability remain unproven live
+
+- **Area:** Delegation
+- **Where:** docs/verification/fx-live-qualification-2026-12-16.md; tools/pi-subagent-bridge experiment/fx live pilot
+- **Problem:** USR-87 closed on the 2026-12-16 pilot, but that evidence is mixed: scout and focused fix passed live, while the multi-file job hit upstream ConflictingIdentity (now classified as a named stream_error) and its protocol-clean retry still failed task acceptance on output quality (same failure shape as the Pi diagnostic run). FX can do useful live work; it has not yet demonstrated reliable substitution for Pi on multi-file tasks, and the original conflicting SSE field was not captured.
+- **Recommendation:** Run a narrow reliability pass: repeated bounded live multi-file jobs on both harnesses with identical tasks, recording protocol-clean rate, acceptance pass rate, and any stream-error recurrence with full SSE capture for upstream reporting. Acceptance: a recorded multi-file FX success rate over at least 5 bounded jobs plus a same-session continuation success, or a precise upstream-pattern finding with reproductions filed in evidence.
+- **Fix with:** root-cause
+- **Effort:** M
+
+### USR-221 · P2 · FX multi-file acceptance and provider-stream reliability remain unproven live
 
 - **Area:** Delegation
 - **Where:** docs/verification/fx-live-qualification-2026-12-16.md; tools/pi-subagent-bridge experiment/fx live pilot
@@ -89,6 +98,15 @@ Next: 221
 - **Fix with:** none
 - **Effort:** L
 - **Blocked by:** external: authorized provider accounts for bounded live requests across decide and usage and bridge providers
+
+### USR-222 · P3 · Pi opencode-go catalog lists deprecated muse-ember-1.1-free; add muse-ember-1.1 via generated models.json overlay
+
+- **Area:** Delegation
+- **Where:** Pi bundled catalog (pi-ai dist/providers/data/opencode-go.json in pi-build runtime); usr bridge agentDir generation (tools/pi-subagent-bridge) and interactive Pi models.json
+- **Problem:** Selecting muse-ember-1.1-free in Pi fails live: opencode-go API 410 ModelDeprecated, use muse-ember-1.1. The bundled opencode-go catalog in the pinned pi-build runtime contains only muse-ember-1.1-free (no plain 1.1 entry). Pi merges dynamic/custom models by id over the baseline (pi-ai createProvider setDynamicModels) and supports custom models via agentDir models.json, so usr can add muse-ember-1.1 without a pi-build release; the stale -free baseline entry cannot be removed that way.
+- **Recommendation:** Generate a models.json opencode-go overlay from typed policy/sync (same single-source pattern as fx-settings): add muse-ember-1.1 with provider-verified fields (baseUrl/api/context/cost from the live opencode-go models endpoint, never copied blindly from the -free entry). Verify in a scratch agentDir that Pi lists and can call it, and that the offline worker runtime is unaffected. Removal of the -free picker entry still requires an upstream/pi-build catalog update; record that explicitly.
+- **Fix with:** root-cause
+- **Effort:** S
 
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
 
