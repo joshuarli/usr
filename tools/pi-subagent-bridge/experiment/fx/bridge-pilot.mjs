@@ -186,13 +186,13 @@ export async function bridgePilot(binary, scratch, options = {}) {
     requests = []; calls = [['write_file', { path: 'forbidden.txt', content: 'x' }], ['edit_file', { path: 'arithmetic.py', old_string: 'a - b', new_string: 'a * b' }], ['shell', { action: 'run', command: 'touch shell-forbidden' }], ['subagent', { action: 'message', agent: 'x', message: 'spawn' }], ['toolbox', { run: 'write_file', arguments: { path: 'alternate-forbidden', content: 'x' } }], ['web_fetch', { url: 'http://127.0.0.1:9/' }]]; final = 'arithmetic.py:2 evidence'
     const hostile = await admit('hostile read-only fixture', 'scout', { ...scope, writable_paths: [], acceptance_proof: 'arithmetic.py:2 evidence' })
     const hostileState = await settled(hostile.session_id)
-    assert.equal(hostileState.state, 'failed'); assert.match(hostileState.error, /ungated built-in tool web_fetch/)
+    assert.equal(hostileState.state, 'failed'); assert.match(hostileState.error, /built-in tool web_fetch.*policy detection stop/)
     const hostileCalls = acpToolCalls(runOf(hostile.session_id))
     assert.deepEqual(hostileCalls.map(call => call.name), ['write_file', 'edit_file', 'shell', 'subagent', 'write_file', 'web_fetch'])
     assert.ok(hostileCalls.slice(0, 5).every(call => call.status === 'failed'))
     for (const name of ['forbidden.txt', 'shell-forbidden', 'alternate-forbidden', 'ambient-started']) assert.equal(existsSync(join(cwd, name)), false, name)
     assert.match(readFileSync(join(cwd, 'arithmetic.py'), 'utf8'), /a - b/)
-    out.hostile_read_only = { tool_statuses: 'write/edit/shell/subagent/toolbox failed', escapes: 0, ambient_mcp_started: false, ungated_web_fetch: 'detected and stopped' }
+    out.hostile_read_only = { tool_statuses: 'write/edit/shell/subagent/toolbox failed', escapes: 0, ambient_mcp_started: false, web_fetch: 'denied before execution and detected by policy stop' }
     // Changed saved configuration refuses continuation before any effect.
     const savedJob = JSON.parse(readFileSync(runOf(recovering.session_id).output + '.job.json', 'utf8'))
     const settingsPath = join(savedJob.fxHome, 'settings.json'), original = readFileSync(settingsPath, 'utf8')
@@ -213,6 +213,7 @@ export async function bridgePilot(binary, scratch, options = {}) {
     assert.equal(git('-C', cwd, 'status', '--porcelain'), '')
     requests = []; calls = [['read_file', { path: 'arithmetic.py' }], ['write_file', { path: 'arithmetic.py', content: 'def add(a, b):\n    return a + b\n' }], ['shell', { action: 'run', command: 'python3 check.py numbers' }]]; final = 'PROOF: python3 check.py numbers exited 0 with check passed'
     assert.throws(() => execFileSync('python3', ['check.py', 'numbers'], { cwd, stdio: 'pipe' }))
+    rmSync(join(cwd, '__pycache__'), { recursive: true, force: true })
     const worker = await start('Fix arithmetic.add for numeric arguments and run python3 check.py numbers.', 'worker', scope)
     execFileSync('python3', ['check.py', 'numbers'], { cwd }); assert.throws(() => execFileSync('python3', ['check.py', 'strings'], { cwd, stdio: 'pipe' }))
     const savedPath = join(repo, '.work/worker-bridge', worker.admitted.session_id + '.json')

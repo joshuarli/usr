@@ -33,14 +33,14 @@ test("Scratch.close ends its children and removes the tree they are still writin
   }
 })
 
-const selection: FxSelection = { model: "fixture-model", effort: "high", provider: "fixture", runtimeVersion: "0.0.17" }
+const selection: FxSelection = { model: "fixture-model", effort: "high", provider: "fixture", runtimeVersion: "0.0.20" }
 function fixture(t: TestContext, behavior = "success", wallMs = 5000) {
   const scratch = new Scratch()
   t.after(() => scratch.close())
   const repo = scratch.repo(), binary = join(scratch.path, "fake-fx")
   const source = `#!${process.execPath}
 const fs=require('node:fs'),p=require('node:path');
-if(process.argv.includes('--version')){console.log('0.0.17');process.exit(0)}
+if(process.argv.includes('--version')){console.log('0.0.20');process.exit(0)}
 const args=process.argv.slice(2),id='native-fixture',dir=p.join(process.env.FX_HOME,'sessions/v2',id);
 fs.mkdirSync(p.join(process.env.FX_HOME,'sessions/v2/.tmp'),{recursive:true});fs.writeFileSync(p.join(process.env.FX_HOME,'sessions/v2/index.jsonl'),'');fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(p.join(dir,'log.jsonl'),JSON.stringify({v:1,kind:'session_created',id,workspace:process.cwd(),role:'root'})+'\\n');
 const mode=${JSON.stringify(behavior)}==='hold-once'&&args.includes('--resume')?'success':${JSON.stringify(behavior)}==='hold-once'?'hold':${JSON.stringify(behavior)};
@@ -78,7 +78,7 @@ test("native delegation suppresses the FX version subprocess", t => {
   t.after(() => scratch.close())
   try {
     const binary = join(scratch.path, "fake-fx"), marker = join(scratch.path, "version-probed")
-    const source = `#!/bin/sh\nprintf probed > '${marker}'\nprintf '0.0.17\\n'\n`
+    const source = `#!/bin/sh\nprintf probed > '${marker}'\nprintf '0.0.20\\n'\n`
     writeFileSync(binary, source, { mode: 0o755 })
     const fx = makeFxAdapter({ transport: "cli", shell: "/bin/sh", binary,
       binarySha256: createHash("sha256").update(source).digest("hex"), home: scratch.path,
@@ -101,7 +101,7 @@ test("FX supervision binds final JSON to actual exit and resumes only the record
   const result = await ended(run)
   assert.equal(result.state, "succeeded")
   const resume = result.result!.sessionId!
-  assert.match(resume, /^fx:0\.0\.17:/)
+  assert.match(resume, /^fx:0\.0\.20:/)
   assert.throws(() => f.fx.start({ ...f.request, directory: f.repo.root, resume }), /worktree\/pin mismatch/)
   assert.throws(() => f.fx.start({ ...f.request, selection: { ...selection, effort: "low" }, resume }), /pin mismatch/)
   const next = f.fx.start({ ...f.request, resume })
@@ -250,7 +250,7 @@ function envProbeFixture(t: TestContext, configure?: (scratch: Scratch) => Parti
   const repo = scratch.repo(), binary = join(scratch.path, "fake-fx")
   const source = `#!${process.execPath}
 const fs=require('node:fs'),p=require('node:path');
-if(process.argv.includes('--version')){console.log('0.0.17');process.exit(0)}
+if(process.argv.includes('--version')){console.log('0.0.20');process.exit(0)}
 const id='native-fixture',dir=p.join(process.env.FX_HOME,'sessions/v2',id);
 fs.mkdirSync(p.join(process.env.FX_HOME,'sessions/v2/.tmp'),{recursive:true});fs.writeFileSync(p.join(process.env.FX_HOME,'sessions/v2/index.jsonl'),'');fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(p.join(dir,'log.jsonl'),JSON.stringify({v:1,kind:'session_created',id,workspace:process.cwd(),role:'root'})+'\\n');
 fs.writeFileSync(p.join(process.env.FX_HOME,'probe.json'),JSON.stringify({path:process.env.PATH,secret:process.env.PILOT_TEST_SECRET??null,scoped:process.env.USR_SCOPED_WORKER??null}));
@@ -346,6 +346,30 @@ test("FX auth files seed a fresh profile home and survive resume", async t => {
   assert.equal(readFileSync(join(nextJob.fxHome, "cred.json"), "utf8"), JSON.stringify({ token: "refreshed" }))
 })
 
+test("FX qualification pin matches the installer build pin", () => {
+  const release = JSON.parse(readFileSync(new URL("../experiment/fx/pin.json", import.meta.url), "utf8"))
+  const build = JSON.parse(readFileSync(new URL("../../sync/build.pin.json", import.meta.url), "utf8")).tools.fx
+  const targets = {
+    "darwin-arm64": "aarch64-apple-darwin",
+    "linux-arm64": "aarch64-unknown-linux-musl",
+    "linux-x64": "x86_64-unknown-linux-musl",
+  } as const
+  assert.equal(release.tag, build.tag)
+  assert.equal(release.version, build.tag.replace(/^v/, ""))
+  assert.deepEqual(Object.keys(release.targets).sort(), Object.keys(targets).sort())
+  assert.match(release.source_revision, /^[0-9a-f]{40}$/)
+  for (const [target, triple] of Object.entries(targets)) {
+    const asset = build.assets[triple]
+    assert.ok(asset, "build.pin.json lacks " + triple)
+    assert.equal(release.targets[target].asset, asset.name, target)
+    assert.equal(release.targets[target].sha256, asset.sha256, target)
+    assert.match(release.targets[target].binary_sha256, /^[0-9a-f]{64}$/, target)
+  }
+  assert.equal(release.targets["darwin-arm64"].shell, "/bin/sh")
+  assert.equal(release.targets["linux-arm64"].shell, "/bin/bash")
+  assert.equal(release.targets["linux-x64"].shell, "/bin/bash")
+})
+
 test("FX live pilot verdict distinguishes passed, blocked and failed", () => {
   const okTask = { state: "succeeded", checks: true }
   const contOk = { attempted: true, accepted: true, identity: true, checks: true, nativeSession: true }
@@ -419,7 +443,7 @@ const FX_LADDER: FxFallbackPlan = {
   kind: "fx-fallback",
   fx: selection,
   codex: { model: "gpt-6.1-terra", effort: "high" },
-  pi: [{ providerID: "opencode-go", id: "muse-spark-1.3-contributor", variant: "high" }],
+  pi: [{ providerID: "opencode-go", id: "deepseek-v4.1-flash", variant: "high" }],
 }
 
 function commandLane(available = true) {
@@ -538,7 +562,7 @@ function acpFixture(t: TestContext, behavior: string, wallMs = 5000, delegation?
   const repo = scratch.repo(), binary = join(scratch.path, "fake-fx-acp")
   const source = `#!${process.execPath}
 const fs=require('node:fs'),p=require('node:path');
-if(process.argv.includes('--version')){console.log('0.0.17');process.exit(0)}
+if(process.argv.includes('--version')){console.log('0.0.20');process.exit(0)}
 const mode=${JSON.stringify(behavior)},home=process.env.FX_HOME,args=process.argv.slice(2);
 const model=args[args.indexOf('--model')+1],effort=args[args.indexOf('--effort')+1];
 const send=m=>process.stdout.write(JSON.stringify({jsonrpc:'2.0',...m})+'\\n');
@@ -549,7 +573,7 @@ function open(id){sid=id;const dir=p.join(home,'sessions/v2',id);fs.mkdirSync(di
 function config(){return[{id:'provider',currentValue:'fixture'},{id:'model',currentValue:mode==='wrong-pin'?'other-model':model},{id:'effort',currentValue:effort}]}
 let prompt=null;
 function handle(m){
-  if(m.method==='initialize')return send({id:m.id,result:{protocolVersion:1,agentInfo:{name:'fx',version:'0.0.17'}}});
+  if(m.method==='initialize')return send({id:m.id,result:{protocolVersion:1,agentInfo:{name:'fx',version:'0.0.20'}}});
   if(m.method==='session/new'){open('acp-native');return send({id:m.id,result:{sessionId:'acp-native',configOptions:config()}})}
   if(m.method==='session/resume'){if(!fs.existsSync(p.join(home,'sessions/v2',m.params.sessionId)))return send({id:m.id,error:{code:-32602,message:'Session not found'}});open(m.params.sessionId);return send({id:m.id,result:{configOptions:config()}})}
   if(m.method==='session/prompt'){prompt=m.id;
@@ -559,7 +583,7 @@ function handle(m){
     if(mode==='child-hold'){const gate=setInterval(()=>{if(fs.existsSync(process.env.FIXTURE_GATE)){clearInterval(gate);send({method:'session/update',params:{sessionId:sid,update:{sessionUpdate:'agent_message_chunk',content:{type:'text',text:'PROOF root\\nACCEPTANCE: met'}}}});send({id:m.id,result:{stopReason:'end_turn'}})}},50);return}
     if(mode==='webfetch')return send({method:'session/update',params:{sessionId:sid,update:{sessionUpdate:'tool_call',toolCallId:'w1',name:'web_fetch',status:'pending'}}});
     if(mode==='permission')return send({id:'perm-1',method:'session/request_permission',params:{sessionId:sid,toolCall:{toolCallId:'t1'},options:[]}});
-    if(mode==='steps'){fs.appendFileSync(args[args.indexOf('--log-file')+1],'step limit reached outcome_kind=step_limit\\n');return send({id:m.id,result:{stopReason:'refused'}})}
+    if(mode==='steps')return send({id:m.id,result:{stopReason:'max_turn_requests'}})
     send({method:'session/update',params:{sessionId:sid,update:{sessionUpdate:'tool_call',toolCallId:'t0',name:'read_file',status:'pending'}}});
     send({method:'session/update',params:{sessionId:sid,update:{sessionUpdate:'agent_message_chunk',content:{type:'text',text:'PROOF fixture\\nACCEPTANCE: met'}}}});
     return send({id:m.id,result:{stopReason:'end_turn',usage:{inputTokens:1,outputTokens:1}}})}
@@ -602,7 +626,7 @@ test("an ACP worker publishes its exact native session at admission and complete
   assert.equal(JSON.parse(readFileSync(run.output + ".native.json", "utf8")).session_id, "acp-native")
   assert.equal(JSON.parse(readFileSync(run.output, "utf8")).termination, "verified")
   const job = JSON.parse(readFileSync(run.output + ".job.json", "utf8"))
-  assert.ok(!job.args.includes("--provider"), "the provider is selected through private settings, never the failing CLI override")
+  assert.deepEqual(job.args.slice(job.args.indexOf("--provider"), job.args.indexOf("--provider") + 2), ["--provider", "fixture"])
 })
 
 test("an ACP worker whose effective pins differ from admission stops before prompting and cannot be resumed as success", async t => {
@@ -668,21 +692,24 @@ test("a changed saved FX configuration refuses resumption before any attempt or 
   assert.equal(readFileSync(path, "utf8"), before)
 })
 
-test("an ACP worker that calls the ungated FX web_fetch built-in is stopped and reported as a detected policy violation", async t => {
+test("an ACP worker that calls the restricted FX web_fetch built-in is stopped and reported as a detected policy violation", async t => {
   const f = acpFixture(t, "webfetch")
   const admitted = await f.bridge.start(f.repo.cwd, "fixture", "worker", f.scope, "task")
   const done = await acpSettled(f.bridge, f.repo.cwd, admitted.session_id)
   assert.equal(done.state, "failed")
-  assert.match(String(done.error), /ungated built-in tool web_fetch.*detection, not prevention/)
+  assert.match(String(done.error), /built-in tool web_fetch.*policy detection stop/)
   const job = JSON.parse(readFileSync(acpRun(f, admitted.session_id).output + ".job.json", "utf8"))
-  assert.deepEqual(JSON.parse(readFileSync(join(job.fxHome, "settings.json"), "utf8")).tool_placement, { web_fetch: "toolbox", web_search: "toolbox" })
+  const settings = JSON.parse(readFileSync(join(job.fxHome, "settings.json"), "utf8"))
+  assert.equal(settings.tool_placement, undefined)
+  assert.equal(settings.permission.web_fetch, "deny")
+  assert.deepEqual(settings.permission.shell, settings.permission.bash)
 })
 
-test("a CLI FX result that used an ungated web built-in is not accepted", async t => {
+test("a CLI FX result that used a restricted web built-in is not accepted", async t => {
   const f = fixture(t, "webfetch"), run = f.fx.start(f.request)
   const result = await ended(run)
   assert.equal(result.state, "failed")
-  assert.match(JSON.stringify(result.result), /ungated built-in tool web_fetch/)
+  assert.match(JSON.stringify(result.result), /built-in tool web_fetch/)
 })
 
 function childController(configPath: string, jobPath: string) {

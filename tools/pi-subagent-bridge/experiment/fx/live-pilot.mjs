@@ -24,7 +24,7 @@ const LIVE_BASE = join(root, '.work/tmp/fx-live')
 const LOGIN_HOME = join(LIVE_BASE, 'fx-profile')
 const FX_BINARY = join(root, '.work/tmp/fx-spike', FX_TARGET, 'installed-home/.local/bin/fx')
 
-const fxPin = (model, effort, provider) => ({ model, effort, provider, runtimeVersion: '0.0.17' })
+const fxPin = (model, effort, provider) => ({ model, effort, provider, runtimeVersion: '0.0.20' })
 
 const PROFILES = {
   codex: {

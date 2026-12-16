@@ -251,8 +251,8 @@ function decodePlan(value: unknown): AdmittedPlan {
 function decodeTarget(value: unknown): Target {
   if (!isRecord(value)) throw new Error("Invalid persisted worker lifecycle; manual reconciliation required")
   if (value.executor === "fx") {
-    if (!isRecord(value.selection) || value.selection.runtimeVersion !== "0.0.17") throw new Error("Unsupported persisted FX version")
-    return { executor: "fx", selection: { ...pin(value.selection), provider: requiredText(value.selection.provider, "FX provider", 128), runtimeVersion: "0.0.17" } }
+    if (!isRecord(value.selection) || value.selection.runtimeVersion !== "0.0.20") throw new Error("Unsupported persisted FX version")
+    return { executor: "fx", selection: { ...pin(value.selection), provider: requiredText(value.selection.provider, "FX provider", 128), runtimeVersion: "0.0.20" } }
   }
   if (value.executor === "pi")
     return { executor: "pi", selection: piSelection(value.selection), ...(value.admitting === true ? { admitting: true } : {}) }

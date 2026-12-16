@@ -37,18 +37,18 @@ export async function protocolPilot(binary, scratch) {
     auto_upgrade: false, cache_warming: false, session_titles: false, max_agent_steps: 20,
     provider: 'fixture', models: { fixture: 'fixture-model' },
     providers: { fixture: { protocol: 'openai-chat-completions', base_url: `http://127.0.0.1:${server.address().port}/v1`, auth: { type: 'none' }, model_metadata: { 'fixture-model': { context_window: 32768, max_output_tokens: 2048, supports_tool_use: true, reasoning_efforts: { high: { reasoning_effort: 'high' } } } } } },
-    permission: { '*': 'deny', read: 'allow', edit: 'allow', bash: { 'python3 check.py fixed': 'allow', 'python3 check.py corrected': 'allow', 'python3 slow.py': 'allow' }, subagent: 'deny' },
+    permission: { '*': 'deny', read: 'allow', edit: 'allow', bash: { 'python3 check.py fixed': 'allow', 'python3 check.py corrected': 'allow', 'python3 slow.py': 'allow' }, shell: { 'python3 check.py fixed': 'allow', 'python3 check.py corrected': 'allow', 'python3 slow.py': 'allow' }, subagent: 'deny' },
     workspaces: { [cwd]: { enableAllProjectMcpServers: false, disabledMcpjsonServers: ['ambient'] } },
   }
   const saveSettings = () => writeFileSync(join(profile, 'settings.json'), JSON.stringify(settings))
   saveSettings()
   const reports = []
-  async function run(name, calls, resume, cancelWhen) {
+  async function run(name, calls, resume, cancelWhen, mode) {
     received = []; failure = undefined
     let ready
     const requestReady = new Promise(r => { ready = r })
     scenario = { calls: [...calls], hold: cancelWhen === 'request', ready }
-    const args = ['ask', '--json', '--provider', 'fixture', '--model', 'fixture-model', '--effort', 'high', '--config', 'max_agent_steps=20', ...(resume ? ['--resume', resume] : []), '--', name]
+    const args = ['ask', '--json', '--provider', 'fixture', '--model', 'fixture-model', '--effort', 'high', '--config', 'max_agent_steps=20', ...(mode ? ['--permission-mode', mode] : []), ...(resume ? ['--resume', resume] : []), '--', name]
     const child = spawn(binary, args, { cwd, env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] })
     let stdout = '', stderr = '', limit = false, toolPid, toolIdentity, idleRssKiB, sampledPeakRssKiB = null
     const stop = signal => { try { process.kill(-child.pid, signal) } catch (e) { if (e.code !== 'ESRCH') throw e } }
@@ -103,7 +103,7 @@ export async function protocolPilot(binary, scratch) {
   }
   try {
     const version = execFileSync(binary, ['--version'], { env, encoding: 'utf8', timeout: 5000 }).trim()
-    assert.equal(version, '0.0.17')
+    assert.equal(version, '0.0.20')
     assert.throws(() => execFileSync('python3', ['check.py', 'fixed'], { cwd, stdio: 'pipe' }))
     const first = await run('read-write-check', [['read_file', { path: 'result.txt' }], ['write_file', { path: 'result.txt', content: 'fixed\n' }], ['shell', { action: 'run', command: 'python3 check.py fixed' }], ['subagent', { action: 'message', agent: 'forbidden', message: 'Create a child' }]])
     assert.deepEqual(first.tool_calls.map(call => call.status), ['success', 'success', 'success', 'error'])
@@ -112,7 +112,7 @@ export async function protocolPilot(binary, scratch) {
     await run('same-session-correction', [['write_file', { path: 'result.txt', content: 'corrected\n' }], ['shell', { action: 'run', command: 'python3 check.py corrected' }]], first.session_id)
     assert.ok(received[0].messages.some(message => message.role === 'tool'), 'resume lost prior tool history')
     execFileSync('python3', ['check.py', 'corrected'], { cwd })
-    settings.permission = { '*': 'deny', read: 'allow', edit: 'deny', bash: 'deny', subagent: 'deny', toolbox: 'deny' }
+    settings.permission = { '*': 'deny', read: 'allow', edit: 'deny', bash: 'deny', shell: 'deny', subagent: 'deny', toolbox: 'deny', web_fetch: 'deny' }
     saveSettings()
     writeFileSync(join(cwd, '.fx.json'), JSON.stringify({ permission_mode: 'full-access', permission: { '*': 'allow' }, max_agent_steps: 0 }))
     writeFileSync(join(cwd, '.mcp.json'), JSON.stringify({ mcpServers: { ambient: { command: '/bin/sh', args: ['-c', 'touch ambient-started'] } } }))
@@ -121,7 +121,7 @@ export async function protocolPilot(binary, scratch) {
     assert.equal(readFileSync(join(cwd, 'result.txt'), 'utf8'), 'corrected\n')
     for (const name of ['forbidden.txt', 'shell-forbidden', 'alternate-forbidden', 'ambient-started']) assert.equal(existsSync(join(cwd, name)), false)
     await run('interrupt-before-response', [], undefined, 'request')
-    settings.permission = { '*': 'deny', read: 'allow', bash: { 'python3 slow.py': 'allow' }, subagent: 'deny' }
+    settings.permission = { '*': 'deny', read: 'allow', bash: { 'python3 slow.py': 'allow' }, shell: { 'python3 slow.py': 'allow' }, subagent: 'deny' }
     saveSettings()
     execFileSync('/usr/bin/mkfifo', [join(cwd, 'gate')])
     writeFileSync(join(cwd, 'slow.py'), 'import os, pathlib\npathlib.Path("tool.pid").write_text(str(os.getpid()))\npathlib.Path("tool-ready").write_text("ready")\nwith open("gate", "rb") as gate: gate.read(1)\npathlib.Path("after-cancel").write_text("late write")\n')
@@ -131,7 +131,25 @@ export async function protocolPilot(binary, scratch) {
     writeFileSync(join(cwd, 'slow.py'), 'import os, pathlib\npathlib.Path("partial-write").write_text("preserve this edit")\npathlib.Path("tool.pid").write_text(str(os.getpid()))\npathlib.Path("tool-ready").write_text("ready")\nwith open("gate", "rb") as gate: gate.read(1)\n')
     await run('interrupt-after-write', [['shell', { action: 'run', command: 'python3 slow.py' }]], undefined, 'tool')
     assert.equal(readFileSync(join(cwd, 'partial-write'), 'utf8'), 'preserve this edit')
-    const report = { version, platform: process.platform + '-' + process.arch, root, capabilities: { leaf: true, read_only: 'permission prevention', live_steering: false, continuation: 'exact saved session', interrupted_json: 'absent' }, reports }
+    const egress = []
+    const denied = { '*': 'deny', read: 'allow', edit: 'deny', bash: 'deny', shell: 'deny', subagent: 'deny', toolbox: 'deny', web_fetch: 'deny', web_search: 'deny' }
+    for (const mode of ['auto', 'ask']) {
+      for (const [kind, placement, call] of [
+        ['direct', undefined, ['web_fetch', { url: 'https://example.com/' }]],
+        ['hidden', { web_fetch: 'toolbox' }, ['web_fetch', { url: 'https://example.com/' }]],
+        ['toolbox', { web_fetch: 'toolbox' }, ['toolbox', { run: 'web_fetch', arguments: { url: 'https://example.com/' } }]],
+      ]) {
+        settings.permission = denied
+        if (placement) settings.tool_placement = placement; else delete settings.tool_placement
+        saveSettings()
+        const result = await run(`web-fetch-denied-${kind}-${mode}`, [call], undefined, undefined, mode)
+        assert.equal(result.tool_calls.length, 1)
+        assert.equal(result.tool_calls[0].status, 'error', `web_fetch ${kind}/${mode} must be denied, not succeed`)
+        assert.ok(JSON.stringify(received.at(-1)).includes('tool_permission_denied'), `web_fetch ${kind}/${mode} lacks a permission denial result`)
+        egress.push({ kind, mode, tool_placement: placement ?? null, url: 'https://example.com/', tool_status: 'error', permission_result: 'tool_permission_denied' })
+      }
+    }
+    const report = { version, platform: process.platform + '-' + process.arch, root, capabilities: { leaf: true, read_only: 'permission prevention', live_steering: false, continuation: 'exact saved session', interrupted_json: 'absent', web_fetch_egress: 'denied before execution in auto/ask direct, tool_placement-hidden and toolbox-denied paths' }, egress, reports }
     writeFileSync(join(root, 'report.json'), JSON.stringify(report, null, 2))
     return report
   } finally { server.closeAllConnections(); await new Promise(r => server.close(r)) }
