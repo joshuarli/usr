@@ -4,13 +4,14 @@ use markdown_links as links
 use source
 use report
 use metadata
-use repository_inventory
+use repository_scope
 use sphinx_labels
 
 error UsageError = Invalid(message: Str)
 
 proc main() -> Result[Int, Error] {
-  var home = "."
+  var home: Str? = null
+  var untracked = false
   var paths: List[Str] = []
   var verbose = false
   var quiet = false
@@ -26,6 +27,10 @@ proc main() -> Result[Int, Error] {
       if i >= args.len() { return Err(UsageError.Invalid("--root requires a value")) }
       home = args[i]
       i += 1
+    } else if !pos and word.starts_with("--root=") {
+      home = word.byte_slice(7)
+    } else if !pos and word == "--untracked" {
+      untracked = true
     } else if !pos and word == "--verbose" {
       verbose = true
     } else if !pos and word == "--json" {
@@ -39,23 +44,24 @@ proc main() -> Result[Int, Error] {
     }
   }
   if json_lines and verbose { return Err(UsageError.Invalid("--json and --verbose are mutually exclusive")) }
-  if paths.is_empty() { return Err(UsageError.Invalid("draft links needs explicit documentation paths")) }
-  let base = Path(home).resolve()?
-  let root = fs.open_root(base)?
+  let context = repository_scope.open(home, untracked)?
+  let selected = repository_scope.select(context, paths, false)?
+  let base = context.base
+  let root = context.root
   let declared = metadata.load(root)?
-  var visited: Map[Bool] = {}
   var sphinx_scopes: List[Str] = []
   var findings: List[links.Finding] = []
-  for raw in paths |> sort() {
+  for raw in selected {
     let relative = Path(raw).require(RelPath)?
     let file = relative.display()
     let name = file.lower()
-    if file in visited { continue }
-    visited = visited.set(file, true)
     let sphinx = sphinx_labels.covers(declared, file)
     let ordinary = name.ends_with(".md") or name.ends_with(".markdown")
     if !ordinary and !sphinx {
-      return Err(UsageError.Invalid(f"not a supported Markdown or declared Sphinx file: {file}"))
+      if name.ends_with(".rst") or name.ends_with(".mdx") {
+        return Err(UsageError.Invalid(f"not a supported Markdown or declared Sphinx file: {file}"))
+      }
+      continue
     }
     if sphinx { sphinx_scopes = sphinx_scopes + [file] }
     if ordinary {
@@ -64,9 +70,9 @@ proc main() -> Result[Int, Error] {
     }
   }
   if !sphinx_scopes.is_empty() {
-    findings = findings + sphinx_labels.check(root, declared, sphinx_scopes, repository_inventory.tracked(base)?)?
+    findings = findings + sphinx_labels.check(root, declared, sphinx_scopes, if context.git { [name for name in context.names if name not in context.sparse] } else { null })?
   }
-  report.emit(findings, visited.len(), report.Options(quiet:, verbose:, json_lines:))
+  report.emit(findings, selected.len(), report.Options(quiet:, verbose:, json_lines:))
 }
 
 match main() {
