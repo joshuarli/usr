@@ -50,7 +50,7 @@ start.md:15:1: error L001 destination escapes root: ../outside.md
 FINDINGS
 status=0
 run_links start.md > "$scratch/actual" 2> "$scratch/stderr" || status=$?
-test "$status" -eq 1
+if test "$status" -ne 1; then cat "$scratch/stderr" >&2; exit 1; fi
 cmp "$scratch/expected" "$scratch/actual"
 test ! -s "$scratch/stderr"
 run_links valid.md > "$scratch/actual"
@@ -80,8 +80,11 @@ for mode in grouped verbose json; do
     XSH_MODULE_PATH="$root/tools/mdtool" sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" \
         "$root/tools/mdtool/links_cli.xsh" -- --root "$scratch/report" report.md "$@" \
         > "$scratch/new-out" 2> "$scratch/new-err" || new_status=$?
-    test "$old_status" -eq 1 && test "$new_status" -eq 1
-    cmp "$scratch/old-out" "$scratch/new-out"
-    cmp "$scratch/old-err" "$scratch/new-err"
+    if test "$old_status" -ne 1 || test "$new_status" -ne 1; then
+        cat "$scratch/old-err" "$scratch/new-err" >&2
+        exit 1
+    fi
+    diff -u "$scratch/old-out" "$scratch/new-out"
+    diff -u "$scratch/old-err" "$scratch/new-err"
 done
 printf 'mdtool ordinary Markdown report formats passed\n'
