@@ -28,6 +28,7 @@ Next: 218
 - **Recommendation:** Reclaim stale staging under the writer lease at the start of the next XSH run: buildlib's cache staging (BLIB-13) and sync's installer staging. The next install already removes stale stages for a launcher, current link or single-binary release tool, and ffmpeg prunes its .ffmpeg.* stages. Acceptance: journey phase 6 passes with no staging left after the rerun.
 - **Fix with:** durable-state
 - **Effort:** M
+- **Blocked by:** owner: publish a laputa-buildlib release containing BLIB-13 stale-staging reclaim and update bootstrap/xsh-library.lock to it
 
 ### USR-183 · P2 · Live XSH qualification covers only links and four tools, not apply, bridge or the default tool set
 
