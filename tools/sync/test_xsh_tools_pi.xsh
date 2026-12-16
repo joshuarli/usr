@@ -683,6 +683,7 @@ proc install_repeat_and_heal(c: xp.Case) -> Result[Unit, Error] {
     owns(found, "D\t<root>/home/.local/share/pi-runtime")?
     owns(found, "F\t<root>/home/.local/bin/pi")?
     owns(found, "F\t<root>/home/.local/state/dl/pi")?
+    owns(found, "F\t<root>/home/.local/share/pi-runtime.install.lock")?
   }
   owns(installed, "D\t<root>/home/.cache/usr/pi-releases")
 }
@@ -757,6 +758,8 @@ proc uninstall_removes_every_managed_path(c: xp.Case) -> Result[Unit, Error] {
   }
   xp.expect(["D", cache.display()] in recorded, "the cache is not recorded as owned")?
   xp.expect(["D", payload.display()] in recorded, "the python payload is not recorded as owned")?
+  let install_lock = kit.home_at(c, ".local/share/pi-runtime.install.lock")
+  xp.expect(["F", install_lock.display()] in recorded, "the Pi install lock is not recorded as owned")?
   xp.verify(kit.env_of(c)?, c.root)?
   let doctor = xp.exec(["/bin/sh", fp"{c.root}/sync".display(), "doctor"], kit.env_of(c)?, c.root, limit: 300s)?
   xp.has("doctor", doctor.out, "ok: uninstall would remove every recorded path (0 drifted, 0 unverified)")?
@@ -766,6 +769,7 @@ proc uninstall_removes_every_managed_path(c: xp.Case) -> Result[Unit, Error] {
     if pair[0] != "E" and xp.kind_at(Path(pair[1])) != "" { left = left.push(pair[1]) }
   }
   xp.same_json("paths left after uninstall", left, [])?
+  xp.expect(!xp.has_entry(install_lock), "uninstall left the Pi install lock")?
   xp.same("ownership record", xp.kind_at(owned), "")
 }
 

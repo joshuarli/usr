@@ -212,9 +212,11 @@ export proc kache_apply(context: Context) -> Result[Unit, Error] {
       return Err(HostError.Failed(f"RuntimeError: refusing to adopt pre-existing or modified kache: {binary}"))
     }
   }
+  let created = sync_locked.missing_dirs(fp"{context.home}/.local/lib/kache")
+  sync_ownership.intend(context.ownership, created)?
   required(command(context, ["sh", fp"{context.root}/dotfiles/base/.local/bin/setup-kache".display(), "--nightly", "default"], false)?, "kache setup")
   if !regular(binary) or (binary.is_symlink() ?? false) or !sync_inventory.runnable(binary) {
     return Err(HostError.Failed(f"RuntimeError: kache setup did not install a regular executable: {binary}"))
   }
-  sync_ownership.merge(context.ownership, [sync_ownership.Owned(kind: "K", path: binary)], [])
+  sync_ownership.merge(context.ownership, created + [sync_ownership.Owned(kind: "K", path: binary)], [])
 }

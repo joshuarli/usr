@@ -8,6 +8,7 @@ const MODULE = "test_xsh_tools_harness_b"
 const OWNER = "XshAppToolsTests."
 const SOURCE_FILE = "sync_app_tools.xsh"
 const MIRROR = "https://mirror.17166969.xyz/current"
+const MUSE_VERSION = "1.5.0-R11039.1"
 const DESKTOP = "https://api.github.com/repos/vercel-labs/agent-desktop/releases/latest"
 const MINIMAL = ["sh", "dirname", "cat", "mkdir", "mv", "rm", "ls", "env", "cksum", "printf", "uname", "date", "sleep", "tr", "head", "sed", "chmod"]
 const FILE_TYPES = "#!/bin/sh\ncase \"\x24(head -c 5 \"\x242\")\" in MACHO) echo 'Mach-O 64-bit executable arm64' ;; ELFEL) echo 'ELF 64-bit LSB executable' ;; *) echo 'POSIX shell script text executable' ;; esac\n"
@@ -129,6 +130,10 @@ proc muse_script(c: xp.Case) -> Str {
     "mkdir -p \"\x24MUSE_INSTALL_DIR\"",
     "printf '#!/bin/sh\\necho muse\\n' > \"\x24MUSE_INSTALL_DIR/muse\"",
     "chmod 755 \"\x24MUSE_INSTALL_DIR/muse\"",
+    "printf '#!/bin/sh\\necho muse-bin\\n' > \"\x24MUSE_INSTALL_DIR/muse-bin-" + MUSE_VERSION + "\"",
+    "chmod 755 \"\x24MUSE_INSTALL_DIR/muse-bin-" + MUSE_VERSION + "\"",
+    "printf '" + MUSE_VERSION + "\\n' > \"\x24MUSE_INSTALL_DIR/.muse-version\"",
+    "printf '{\"version\": \"" + MUSE_VERSION + "\"}\\n' > \"\x24MUSE_INSTALL_DIR/.muse-release-info.json\"",
   ].join(separator: "\n") + "\n"
 }
 
@@ -288,6 +293,11 @@ proc muse_installs_keeps_and_replaces_a_legacy_binary(c: xp.Case) -> Result[Unit
   same("applied", rig.states(first)?, ["applied"])?
   same("commands", first.commands, [f"muse-install dir={c.root}/home/.local/bin modify=1 home=real"])?
   xp.expect(has_line(first.stderr, f"✓ Installed Muse Code launcher ({c.root}/home/.local/bin/muse)"), "the install was not reported")?
+  let owned_first = owned_of(first)?
+  for item in [f"{c.root}/home/.local/bin/muse-bin-{MUSE_VERSION}", f"{c.root}/home/.local/bin/.muse-version",
+               f"{c.root}/home/.local/bin/.muse-release-info.json"] {
+    xp.expect(has_line(owned_first, f"F\t{item}"), f"the install does not own {item}")?
+  }
   same("repeat", second.stderr, ["· muse is installed"])?
   same("legacy commands", third.commands, first.commands)?
   xp.expect(record not in third.home, "the legacy record stayed")?
@@ -331,6 +341,35 @@ proc muse_refusals(c: xp.Case) -> Result[Unit, Error] {
     xp.expect(".local/bin/muse" not in seen.home, f"{row.name}: a launcher was installed")?
   }
   Ok()
+}
+
+proc muse_claims_payload_and_sidecars_for_uninstall(c: xp.Case) -> Result[Unit, Error] {
+  start(c)?
+  let bin = f"{c.root}/home/.local/bin"
+  let payload = f"{bin}/muse-bin-{MUSE_VERSION}"
+  let version = f"{bin}/.muse-version"
+  let info = f"{bin}/.muse-release-info.json"
+  let stamp = f"{bin}/.muse-update-checked-at"
+  begin(c)?
+  muse_default(c)?
+  let installed = step(c, ["muse"], 0)?
+  let owned = owned_of(installed)?
+  for item in [f"{bin}/muse", payload, version, info] {
+    xp.expect(has_line(owned, f"F\t{item}"), f"the install does not own {item}")?
+  }
+  xp.expect(!has_line(owned, f"F\t{stamp}"), "the runtime update stamp is claimed")?
+  rig.write(c, ".local/bin/mine", "foreign\n", 0o644)?
+  fp"{stamp}".write("1700000000\n")?
+  let _ = rig.sync(c, ["uninstall"])?
+  let after = rig.listing(c, normalize)?
+  for item in [".local/bin/muse", f".local/bin/muse-bin-{MUSE_VERSION}", ".local/bin/.muse-version", ".local/bin/.muse-release-info.json"] {
+    xp.expect(item not in after, f"uninstall left {item}")?
+  }
+  xp.expect(".local/bin/mine" in after, "uninstall removed a foreign file")?
+  xp.expect(".local/bin/.muse-update-checked-at" in after, "uninstall removed a runtime-created stamp")?
+  xp.expect(".local/state/sync/dl-owned" not in after, "uninstall left the ownership record")?
+  xp.expect(".local/state/sync/dl-owned.lock" in after, "uninstall removed the writer lease")?
+  xp.check(c.fixture, after)
 }
 
 const GZ_FX_V1: List[Int] = [
@@ -1490,6 +1529,7 @@ const RECORDED = [
   "test_muse_installs_keeps_and_replaces_a_legacy_binary_like_python",
   "test_muse_without_the_file_tool_keeps_a_recorded_launcher_with_a_warning",
   "test_muse_refusals_match_python",
+  "test_muse_claims_payload_and_sidecars_for_uninstall",
   "test_fx_installs_repeats_and_merges_its_settings_like_python",
   "test_fx_folder_keeps_the_set_group_id_bit_its_home_passes_down_like_python",
   "test_fx_settings_edge_cases_match_python",
@@ -1573,6 +1613,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "test_muse_installs_keeps_and_replaces_a_legacy_binary_like_python" => muse_installs_keeps_and_replaces_a_legacy_binary(c)
     "test_muse_without_the_file_tool_keeps_a_recorded_launcher_with_a_warning" => muse_without_the_file_tool_keeps_a_recorded_launcher_with_a_warning(c)
     "test_muse_refusals_match_python" => muse_refusals(c)
+    "test_muse_claims_payload_and_sidecars_for_uninstall" => muse_claims_payload_and_sidecars_for_uninstall(c)
     "test_fx_installs_repeats_and_merges_its_settings_like_python" => fx_installs_and_merges(c)
     "test_fx_folder_keeps_the_set_group_id_bit_its_home_passes_down_like_python" => fx_folder_keeps_the_set_group_id_bit(c)
     "test_fx_settings_edge_cases_match_python" => fx_settings_edge_cases(c)

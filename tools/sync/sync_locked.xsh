@@ -28,7 +28,7 @@ export type Observation = {state: Str, detail: Str, record: Str, bindir: Path?}
 ## What one install changed and claimed.
 export type Effect = {claims: List[sync_ownership.Owned], removed: List[Path], changed: Bool}
 
-type Bins = {bindir: Path, record: Str}
+type Bins = {bindir: Path, record: Str, claims: List[sync_ownership.Owned]}
 
 ## The tools this module installs.
 export const TOOLS = ["ast-grep", "bun", "fd", "git", "gluon", "jaq", "mold", "python3", "rg"]
@@ -206,8 +206,9 @@ proc bins(site: Site, activation: Activation, fetch: tool_install.Fetch) -> Resu
   if record == "" {
     return Err(skip(site, activation.tool, f"tools.lock.json has no {activation.lock_tool} asset for {site.triple}"))
   }
+  let cache_claims = claim_dirs(site, fp"{site.cache}/{activation.lock_tool}")?
   match tool_install.install(site.lock, activation.lock_tool, site.cache, site.triple, fetch) {
-    Ok(bindir) => Ok(Bins(bindir: bindir, record: record))
+    Ok(bindir) => Ok(Bins(bindir: bindir, record: record, claims: cache_claims))
     Err(failure) => {
       if observe(site, activation)?.state != "missing" {
         warn(site, f"Warning: keeping installed {activation.lock_tool} ({failure.message}; will retry next run)")
@@ -388,7 +389,7 @@ proc install_command(site: Site, activation: Activation, fetch: tool_install.Fet
   let state = fp"{site.state}/{activation.state}"
   if observe(site, activation)?.state == "current" and followed_file(target) {
     current(site, f"{command} is current")
-    return Ok(Effect(claims: [owned("D", payload(found.bindir)), owned("F", launcher), owned("F", state)], removed: [], changed: false))
+    return Ok(Effect(claims: found.claims + [owned("D", payload(found.bindir)), owned("F", launcher), owned("F", state)], removed: [], changed: false))
   }
   if !followed_file(target) {
     return Err(skip(site, activation.tool, f"the buildlib payload has no {command}"))
@@ -397,7 +398,7 @@ proc install_command(site: Site, activation: Activation, fetch: tool_install.Fet
   link_claimed(site, launcher, target.display())?
   let recorded = write_state(site, activation.state, found.record)?
   ok(site, f"Installed {launcher}")
-  Ok(Effect(claims: [owned("F", launcher), recorded, owned("D", payload(found.bindir))], removed: [], changed: true))
+  Ok(Effect(claims: found.claims + [owned("F", launcher), recorded, owned("D", payload(found.bindir))], removed: [], changed: true))
 }
 
 proc install_mold(site: Site, activation: Activation, fetch: tool_install.Fetch) -> Result[Effect, Error] {
@@ -434,8 +435,8 @@ proc install_python3(site: Site, activation: Activation, fetch: tool_install.Fet
   let launchers = [fp"{site.dest}/python3", fp"{site.dest}/python3.15"]
   if observe(site, activation)?.state == "current" {
     current(site, "python3 is current")
-    return Ok(Effect(claims: [owned("D", payload(found.bindir))] + [owned("F", item) for item in launchers] + [owned("F", fp"{site.state}/python3")],
-                     removed: [], changed: false))
+    return Ok(Effect(claims: found.claims + [owned("D", payload(found.bindir))] + [owned("F", item) for item in launchers] +
+                     [owned("F", fp"{site.state}/python3")], removed: [], changed: false))
   }
   intend(site, [owned("D", payload(found.bindir))] + [owned("F", item) for item in launchers] + [owned("F", fp"{site.state}/python3")])?
   for item in launchers {
@@ -443,7 +444,8 @@ proc install_python3(site: Site, activation: Activation, fetch: tool_install.Fet
   }
   let recorded = write_state(site, "python3", found.record)?
   ok(site, f"Installed {site.dest}/python3")
-  Ok(Effect(claims: [owned("F", item) for item in launchers] + [recorded, owned("D", payload(found.bindir))], removed: [], changed: true))
+  Ok(Effect(claims: found.claims + [owned("F", item) for item in launchers] + [recorded, owned("D", payload(found.bindir))],
+            removed: [], changed: true))
 }
 
 proc install_bundle(site: Site, activation: Activation, fetch: tool_install.Fetch, ok_message: Str, install_message: Str) -> Result[Effect, Error] {
@@ -468,13 +470,13 @@ proc install_bundle(site: Site, activation: Activation, fetch: tool_install.Fetc
   let launchers = [owned("F", fp"{site.dest}/{name}") for name in activation.launchers]
   if observe(site, activation)?.state == "current" {
     current(site, ok_message)
-    return Ok(Effect(claims: [owned("D", payload(found.bindir)), owned("F", current_link), owned("F", fp"{site.state}/{activation.state}")] + launchers,
-                     removed: [], changed: false))
+    return Ok(Effect(claims: found.claims + [owned("D", payload(found.bindir)), owned("F", current_link),
+                     owned("F", fp"{site.state}/{activation.state}")] + launchers, removed: [], changed: false))
   }
   if (home.is_symlink() ?? false) or (lexists(home) and !(home.is_dir() ?? false)) {
     return Err(skip(site, tool, f"{home} is not a directory"))
   }
-  var claims = claim_dirs(site, home)?
+  var claims = found.claims + claim_dirs(site, home)?
   intend(site, [owned("D", payload(found.bindir)), owned("F", current_link), owned("F", fp"{site.state}/{activation.state}")] + launchers)?
   home.mkdir(parents: true)?
   match link_claimed(site, current_link, payload(found.bindir).display()) {
