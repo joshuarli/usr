@@ -6,7 +6,7 @@ Campaign mechanics never expand the authority grant.
 
 ## Default shape: parallel where files are disjoint
 
-Run every ready slice that owns disjoint files at once, each writer in its own worktree, up to `perf-gate-ready -s` headroom and what the parent can review and integrate. Slices that share files, including shared contracts, schemas, indexes, and lockfiles, run serially, however large the backlog. A red integration branch pauses new lanes until it is green. Review and integration bound the width, and a slice parked unaccepted is worth nothing. Finish a started feature before starting another; three half-done features are worth less than one done.
+Run every ready slice that owns disjoint files at once, each writer in its own worktree, up to `perf-gate-ready -s` headroom and what the parent can review and integrate. Slices that share files, including shared contracts, schemas, indexes, and lockfiles, run serially, however large the backlog. A red integration branch pauses new lanes until it is green. Review and integration bound the width, and a slice parked unaccepted is worth nothing. Prefer finishing started features when they compete for capacity; release independent ready slices without waiting for unrelated work. Prioritize the critical path over keeping every lane busy.
 
 A slice is one capability with one acceptance command that runs locally in minutes. If a deliverable's proof needs hardware, hosts, or services that are not available, split it. The local part is a slice. The rest goes on the doc's **Needs environment** list, which never blocks local work or the campaign's local completion.
 

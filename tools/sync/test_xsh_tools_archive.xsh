@@ -443,6 +443,19 @@ proc mold_installs_its_locked_tar_xz_release(c: xp.Case) -> Result[Unit, Error] 
   xp.same_json("repeat home", steps[1].home, steps[0].home)
 }
 
+proc mold_claims_missing_cache_parents_for_uninstall(c: xp.Case) -> Result[Unit, Error] {
+  use_platform(c, "linux")?
+  let steps = compare(c, ["mold"], [plan("mold_served_empty_cache")])?
+  let owned = entry_of(steps[0], ".local/state/sync/dl-owned")?[2].require(List[Str])?
+  let cache = f"{c.root}/home/.local/share/buildlib"
+  for directory in [cache, f"{cache}/cache", f"{cache}/cache/mold"] {
+    xp.expect(f"E\t{directory}" in owned, f"the install does not own {directory}")?
+  }
+  let _ = rig.sync(c, ["uninstall"])?
+  xp.expect(!xp.has_entry(fp"{cache}"), "uninstall left empty buildlib cache parents")?
+  Ok()
+}
+
 proc mold_top(c: xp.Case) -> Result[Str, Error] {
   Ok(f"mold-3.0.0-{b.arch(c)?}-linux-musl")
 }
@@ -1217,6 +1230,10 @@ proc bundle_acts(c: xp.Case, name: Str, arg: Any) -> Result[Unit, Error] {
     }
     "listed_in" => listed_in(c, arg.require(Int)?)
     "mold_served" => mold_served(c)
+    "mold_served_empty_cache" => {
+      fp"{home(c, ".local/share/buildlib")}".remove()?
+      mold_served(c)
+    }
     else => bctl_acts(c, name, arg)
   }
 }
@@ -2168,6 +2185,7 @@ proc cases() -> Result[List[Str], Error] {
     "bundle_archive_shapes_match_python",
     "only_the_five_newest_releases_are_searched_like_python",
     "mold_installs_its_locked_tar_xz_release_like_python",
+    "mold_claims_missing_cache_parents_for_uninstall",
     "bctl_installs_repeats_replaces_and_prunes_like_python",
     "bctl_keeps_a_release_a_running_process_uses_like_python",
     "bctl_refusals_and_kept_installs_match_python",
@@ -2214,6 +2232,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "bundle_archive_shapes_match_python" => bundle_archive_shapes(c)
     "only_the_five_newest_releases_are_searched_like_python" => only_the_five_newest_releases_are_searched(c)
     "mold_installs_its_locked_tar_xz_release_like_python" => mold_installs_its_locked_tar_xz_release(c)
+    "mold_claims_missing_cache_parents_for_uninstall" => mold_claims_missing_cache_parents_for_uninstall(c)
     "bctl_installs_repeats_replaces_and_prunes_like_python" => bctl_installs_repeats_replaces_and_prunes(c)
     "bctl_keeps_a_release_a_running_process_uses_like_python" => bctl_keeps_a_release_a_running_process_uses(c)
     "bctl_refusals_and_kept_installs_match_python" => bctl_refusals_and_kept_installs(c)

@@ -135,6 +135,10 @@ proc kache_installs_records_and_reports_current(c: xp.Case) -> Result[Unit, Erro
   xp.same("installed", step(c, extra, "kache", "status")?, "true kache installed")?
   let manifest = json.read(fp"{c.root}/home/.local/state/sync/dl-owned.verified.json")?.require(Map[Any])?
   xp.same_json("proofs", manifest.get("entries")?.require(Map[Any])?.keys(), [f"{c.root}/home/.cargo/bin/kache"])?
+  let record = fp"{c.root}/home/.local/state/sync/dl-owned".read_text()?
+  for dir in [fp"{c.root}/home/.local/lib", fp"{c.root}/home/.local/lib/kache"] {
+    xp.expect(f"E\t{dir}" in record, f"the kache setup does not own {dir}")?
+  }
   xp.same("applied again", step(c, extra, "kache", "apply")?, "ok")?
   xp.same("darwin", step(c, extra, "kache", "status", "darwin")?, "true kache installed")
 }

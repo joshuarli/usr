@@ -23,7 +23,7 @@
     "agentOverrides": {
       "scout": {
         "model": "opencode-go/deepseek-v4.1-flash",
-        "thinking": "medium"
+        "thinking": "low"
       },
       "mechanic": {
         "model": "opencode-go/deepseek-v4.1-flash",

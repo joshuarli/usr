@@ -179,12 +179,9 @@ export pure only_in(first: Set[Str], second: Set[Str]) -> List[Str] {
 
 ## Fingerprint paths the way sync's ownership manifest does, or null for one that is missing or not of its claimed kind.
 export proc fingerprints(claims: Map[Str]) -> Result[Map[Str?], Error] {
-  let scratch = fs.tempdir()?
-  defer { scratch.close()? }
-  let directory = scratch.host_path()?
   var values: Map[Str?] = {}
   for claim in claims {
-    values = values.set(claim.key, sync_ownership.fingerprint(Path(claim.key), claim.value, directory)?)
+    values = values.set(claim.key, sync_ownership.fingerprint(Path(claim.key), claim.value)?)
   }
   Ok(values)
 }

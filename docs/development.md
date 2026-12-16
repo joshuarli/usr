@@ -85,6 +85,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | Linux `power-policy` or its test harness | `sh dotfiles/power-policy-test.sh`, `dash dotfiles/power-policy-test.sh`, `busybox ash dotfiles/power-policy-test.sh`, and `shellcheck -s sh dotfiles/linux/.local/bin/power-policy dotfiles/power-policy-test.sh` |
 | a shell script | `shellcheck -S warning -e SC3013 -s sh FILE` for each changed match and `shellcheck -S warning -e SC3013 -s bash dotfiles/base/.agents/skills/instabox-move-repo/scripts/deps.sh` |
 | a Python script | `uvx ruff@0.17.7 check FILE` for each changed match and `uvx ty@1.4.0 check FILE` for each changed match; both read `ruff.toml` and `ty.toml`; `bootstrap/python-lint.pin` pins their versions for these checks and `./lint` |
+| Python type-checker configuration (`ty.toml`) | `uvx ty@1.4.0 check` |
 | Markdown | `dotfiles/base/.local/bin/mdtool links --untracked FILE` for each changed match; see below for `mdtool refs`, `router`, and `check` |
 | tool-call hooks or their replay oracle (`tools/hook-fastpath`) | `TMPDIR="$PWD/.work/tmp" python3 -I tools/hook-fastpath/test_replay.py tools/hook-fastpath/test_shell.py`; run `python3 -I tools/hook-fastpath/replay.py bench --reference` for a timed run |
 | `actions/github-script` modules (`.github/scripts`) | `node --test .github/scripts/pnpm-release.test.mts .github/scripts/require-green-ci.test.mts` |

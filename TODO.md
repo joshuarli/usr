@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 220
+Next: 223
 
 ### USR-175 · P2 · A corrupted installed tool payload is reported current and never repaired
 
@@ -30,6 +30,24 @@ Next: 220
 - **Fix with:** none
 - **Effort:** M
 - **Blocked by:** hardware: disposable macOS arm64 host or VM for the macOS apply lifecycle since a scratch-HOME run mutates the real brew prefix and launchd session
+
+### USR-220 · P2 · FX multi-file acceptance and provider-stream reliability remain unproven live
+
+- **Area:** Delegation
+- **Where:** docs/verification/fx-live-qualification-2026-12-16.md; tools/pi-subagent-bridge experiment/fx live pilot
+- **Problem:** USR-87 closed on the 2026-12-16 pilot, but that evidence is mixed: scout and focused fix passed live, while the multi-file job hit upstream ConflictingIdentity (now classified as a named stream_error) and its protocol-clean retry still failed task acceptance on output quality (same failure shape as the Pi diagnostic run). FX can do useful live work; it has not yet demonstrated reliable substitution for Pi on multi-file tasks, and the original conflicting SSE field was not captured.
+- **Recommendation:** Run a narrow reliability pass: repeated bounded live multi-file jobs on both harnesses with identical tasks, recording protocol-clean rate, acceptance pass rate, and any stream-error recurrence with full SSE capture for upstream reporting. Acceptance: a recorded multi-file FX success rate over at least 5 bounded jobs plus a same-session continuation success, or a precise upstream-pattern finding with reproductions filed in evidence.
+- **Fix with:** root-cause
+- **Effort:** M
+
+### USR-221 · P2 · FX multi-file acceptance and provider-stream reliability remain unproven live
+
+- **Area:** Delegation
+- **Where:** docs/verification/fx-live-qualification-2026-12-16.md; tools/pi-subagent-bridge experiment/fx live pilot
+- **Problem:** USR-87 closed on the 2026-12-16 pilot, but that evidence is mixed: scout and focused fix passed live, while the multi-file job hit upstream ConflictingIdentity (now classified as a named stream_error) and its protocol-clean retry still failed task acceptance on output quality (same failure shape as the Pi diagnostic run). FX can do useful live work; it has not yet demonstrated reliable substitution for Pi on multi-file tasks, and the original conflicting SSE field was not captured.
+- **Recommendation:** Run a narrow reliability pass: repeated bounded live multi-file jobs on both harnesses with identical tasks, recording protocol-clean rate, acceptance pass rate, and any stream-error recurrence with full SSE capture for upstream reporting. Acceptance: a recorded multi-file FX success rate over at least 5 bounded jobs plus a same-session continuation success, or a precise upstream-pattern finding with reproductions filed in evidence.
+- **Fix with:** root-cause
+- **Effort:** M
 
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
 
@@ -81,23 +99,14 @@ Next: 220
 - **Effort:** L
 - **Blocked by:** external: authorized provider accounts for bounded live requests across decide and usage and bridge providers
 
-### USR-218 · P3 · Declared gluon launcher does not exist (inventory mismatch found by live doctor)
+### USR-222 · P3 · Pi opencode-go catalog lists deprecated muse-ember-1.1-free; add muse-ember-1.1 via generated models.json overlay
 
-- **Area:** Sync · tools and doctor
-- **Where:** tools/sync/sync_inventory.xsh (TOOL_EXECUTABLES); tools/sync/sync_locked.xsh (GLUON_COMMANDS)
-- **Problem:** The 2026-12-16 live Linux arm64 lifecycle (docs/verification/xsh-live-linux-arm64-2026-12-16.md) ended with doctor rc 1: missing default launcher ~/.local/bin/gluon. The gluon installer activation installs meson, ninja and gluon-build in ~/.local/bin, but the declared launcher inventory has no gluon mapping, so doctor and launcher smokes expect a `gluon` binary that is never installed.
-- **Recommendation:** Map the gluon tool to the executables its installer actually activates in TOOL_EXECUTABLES (or add the intended `gluon` launcher if one should exist), and add an inventory/doctor fixture case that would have caught the mismatch. Acceptance: live doctor exits 0 after apply and every declared launcher exists.
-- **Fix with:** none
+- **Area:** Delegation
+- **Where:** Pi bundled catalog (pi-ai dist/providers/data/opencode-go.json in pi-build runtime); usr bridge agentDir generation (tools/pi-subagent-bridge) and interactive Pi models.json
+- **Problem:** Selecting muse-ember-1.1-free in Pi fails live: opencode-go API 410 ModelDeprecated, use muse-ember-1.1. The bundled opencode-go catalog in the pinned pi-build runtime contains only muse-ember-1.1-free (no plain 1.1 entry). Pi merges dynamic/custom models by id over the baseline (pi-ai createProvider setDynamicModels) and supports custom models via agentDir models.json, so usr can add muse-ember-1.1 without a pi-build release; the stale -free baseline entry cannot be removed that way.
+- **Recommendation:** Generate a models.json opencode-go overlay from typed policy/sync (same single-source pattern as fx-settings): add muse-ember-1.1 with provider-verified fields (baseUrl/api/context/cost from the live opencode-go models endpoint, never copied blindly from the -free entry). Verify in a scratch agentDir that Pi lists and can call it, and that the offline worker runtime is unaffected. Removal of the -free picker entry still requires an upstream/pi-build catalog update; record that explicitly.
+- **Fix with:** root-cause
 - **Effort:** S
-
-### USR-219 · P3 · Uninstall leaves unrecorded installer residue (muse payload, runtime locks, empty cache parents)
-
-- **Area:** Sync · uninstall
-- **Where:** tools/sync sync_app_tools muse installer; tools/sync/sync_uninstall.xsh
-- **Problem:** Post-uninstall residue in the 2026-12-16 live Linux arm64 lifecycle (docs/verification/xsh-live-linux-arm64-2026-12-16.md): unrecorded muse files including a 447 MB muse-bin payload and .muse-release-info/.muse-version, ~/.local/lib/kache, zero-byte ~/.local/state/sync/dl-owned.lock and ~/.local/share/pi-runtime.install.lock, and empty buildlib cache parent directories. Uninstall removes only recorded paths, so installer payloads never claimed in the ownership record survive forever.
-- **Recommendation:** Claim every file an installer creates (muse payload/version/release-info files first) so uninstall removes them, and record or sweep the runtime lock files and empty buildlib cache parents. Acceptance: post-uninstall snapshot in the live runner shows no sync-created unrecorded residue beyond runtime caches and the checkout itself.
-- **Fix with:** durable-state
-- **Effort:** M
 
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
 
@@ -158,16 +167,6 @@ Next: 220
 - **Fix with:** none
 - **Effort:** M
 - **Blocked by:** hardware: a disposable macOS host to exercise setup/preference mutations and verify resulting state and recovery
-
-### USR-194 · P4 · Codex node_repl MCP entry sits in the shared base layer with macOS paths
-
-- **Area:** Dotfiles · Codex config
-- **Where:** dotfiles/base/.codex/config.toml (node_repl); docs/harness-lean.md
-- **Problem:** node_repl is configured in the base-layer Codex config with hard-coded /Users/josh paths in its env, so Linux hosts get a broken MCP entry. Codex reads a single config.toml, so a darwin-layer copy would collide with the base link. USR-124 left this part undone.
-- **Recommendation:** Decide how platform-specific Codex config is produced (a generated per-platform block or a layer-merge feature), then move node_repl to darwin and derive its paths from HOME. Acceptance: a Linux scratch-home links a Codex config with no node_repl entry.
-- **Fix with:** single-source-of-truth
-- **Effort:** S
-- **Blocked by:** owner: decide generated per-platform Codex config block versus a sync layer-merge feature for single-file configs
 
 ### USR-201 · P4 · mail.py has a type defect that needs a usr-hook release to fix
 

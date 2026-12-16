@@ -339,9 +339,10 @@ export proc install(site: sync_locked.Site, root: Path, ownership: Path, fetch: 
   let observed = observe(site, root)?
   var selected = payload(site, asset.sha256)
   let record = fp"{site.state}/usr-hook"
+  let cache_claims = sync_locked.claim_dirs(site, fp"{site.cache}/usr-hook")?
   if observed.state == "current" {
     sync_locked.current(site, f"usr-hook is current ({pin.tag})")
-    return Ok(sync_locked.Effect(claims: [sync_locked.owned("D", selected), sync_locked.owned("F", launcher), sync_locked.owned("F", record)],
+    return Ok(sync_locked.Effect(claims: cache_claims + [sync_locked.owned("D", selected), sync_locked.owned("F", launcher), sync_locked.owned("F", record)],
                                  removed: [], changed: false))
   }
   if !sync_locked.followed_file(fp"{selected}/usr-hook") or problem_running(site, fp"{selected}/usr-hook")? != "" {
@@ -360,5 +361,6 @@ export proc install(site: sync_locked.Site, root: Path, ownership: Path, fetch: 
   sync_locked.link_claimed(site, launcher, fp"{selected}/usr-hook".display())?
   let recorded = sync_locked.write_state(site, "usr-hook", asset.sha256)?
   sync_locked.ok(site, f"Installed {launcher} ({pin.tag})")
-  Ok(sync_locked.Effect(claims: [sync_locked.owned("F", launcher), recorded, sync_locked.owned("D", selected)], removed: [], changed: true))
+  Ok(sync_locked.Effect(claims: cache_claims + [sync_locked.owned("F", launcher), recorded, sync_locked.owned("D", selected)], removed: [],
+                        changed: true))
 }

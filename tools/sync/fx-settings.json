@@ -19,11 +19,11 @@
           "supports_tool_use": true,
           "supports_vision": true,
           "reasoning_efforts": {
-            "medium": {
+            "low": {
               "thinking": {
                 "type": "enabled"
               },
-              "reasoning_effort": "medium"
+              "reasoning_effort": "low"
             },
             "high": {
               "thinking": {

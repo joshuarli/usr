@@ -71,7 +71,7 @@ in [Copilot setup](copilot-native.md); sync currently installs only its configur
 
 | Harness | Native configuration and scope |
 | --- | --- |
-| Codex | Enables the native `browser@openai-bundled` plugin and its `node_repl` MCP companion. The plugin framework is on, with `[plugins._default].enabled=false` and other plugin entries explicitly off. Keeps `daemon_auto_start=false`, Apps/remote plugins off, full computer-use plugins and `cua_repl` off, and the Sky notification callback removed. Terminal BEL notifications remain. |
+| Codex | Enables the native `browser@openai-bundled` plugin and, on macOS, its `node_repl` MCP companion. Linux links the shared `config.toml` with no `node_repl` entry; `sh sync links` generates the macOS `config.toml` as a regular file with `node_repl` paths derived from `$HOME`. The plugin framework is on, with `[plugins._default].enabled=false` and other plugin entries explicitly off. Keeps `daemon_auto_start=false`, Apps/remote plugins off, full computer-use plugins and `cua_repl` off, and the Sky notification callback removed. Terminal BEL notifications remain. |
 | Claude Code | `disableBundledSkills=true` removes vendor-bundled skills and model-visible built-in commands while retaining personal/project/plugin skills. Existing Remote Control and Workflows opt-outs remain. Chrome stays off by default through the shim; web search/fetch remain available. |
 | OpenCode v2 | Native browser, web search/fetch, MCP and native subagents remain enabled under the existing permissions. |
 | Devin | `auto_update=false` stops automatic downloads/installation; update checks may still occur. Other harness imports are disabled. Both modes keep native subagents enabled and ban the Pi bridge; see [Devin modes](agent-setup.md#devin-free-and-fusion-modes). |
@@ -94,8 +94,9 @@ Codex marks `browser_use`, `computer_use` and related gates as
 requirements-only. CLI parsing accepts these names, but that does not prove
 they control the desktop integrations. This setup uses the configured
 browser plugin and MCP companion and leaves managed browser requirements
-unchanged. The existing companion paths require the installed ChatGPT
-runtime; configuration validation is not a live browser smoke test.
+unchanged. The macOS-only generated `node_repl` companion paths require the
+installed ChatGPT runtime; Linux links the shared config without that entry,
+and configuration validation is not a live browser smoke test.
 
 ## Apply and check
 

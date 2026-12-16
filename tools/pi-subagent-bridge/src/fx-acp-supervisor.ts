@@ -1,12 +1,13 @@
 import { assertBridgeEnabled, assertHarnessEnabled } from "./harnesses.ts"
 import { spawn, execFileSync } from "node:child_process"
 import { appendFileSync, closeSync, openSync, readFileSync, readSync, statSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
 import { exhaustionWatcher, secretEnvironment, writeReceipt, type ExhaustionWatch } from "./fx-supervision.ts"
 
 type AcpJob = {
   nonce: string; executable: string; args: string[]; cwd: string; env: NodeJS.ProcessEnv; env_files?: Record<string, string>
   wallMs: number; output: string; errors: string; prompt: string; resume?: string; acp_log: string; events: string
-  selection: { provider: string; model: string; effort: string }; exhaustion?: ExhaustionWatch; ungated_tools: string[]
+  fxHome?: string; selection: { provider: string; model: string; effort: string }; exhaustion?: ExhaustionWatch; ungated_tools: string[]
   mcp_servers?: Array<{ name: string; command: string; args: string[]; env: Array<{ name: string; value: string }> }>
 }
 type Reason = "end_turn" | "step_limit" | "refused" | "max_tokens" | "max_turn_requests" | "cancelled" | "deadline" | "exhausted"
@@ -18,16 +19,130 @@ function namedProviderStreamError(error: unknown): string | null {
   return rpc.code === -32603 && rpc.message === PROVIDER_STREAM_ERROR ? PROVIDER_STREAM_ERROR : null
 }
 
+type UsageTotals = {
+  readonly inputTokens: number | null
+  readonly outputTokens: number | null
+  readonly cacheReadTokens: number | null
+  readonly cacheWriteTokens: number | null
+  readonly reasoningTokens: number | null
+}
+type UsageSource = "acp+events" | "events" | "receipt"
+type ModelCallPurpose = "turn" | "auxiliary"
+type ModelCallUsage = { readonly purpose: ModelCallPurpose; readonly tokens: UsageTotals }
+const TOKEN_KEYS: Record<keyof UsageTotals, readonly string[]> = {
+  inputTokens: ["inputTokens", "input_tokens"],
+  outputTokens: ["outputTokens", "output_tokens"],
+  cacheReadTokens: ["cacheReadTokens", "cache_read_tokens"],
+  cacheWriteTokens: ["cacheWriteTokens", "cache_write_tokens"],
+  reasoningTokens: ["reasoningTokens", "reasoning_tokens"],
+}
+const MAX_SESSION_LOG_BYTES = 33_554_432
+function recordValue(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+}
+function usageCount(record: Record<string, unknown>, keys: readonly string[]): number | null {
+  for (const key of keys) {
+    const value = record[key]
+    if (typeof value === "number" && Number.isFinite(value) && value >= 0) return value
+  }
+  return null
+}
+function tokensOf(source: unknown): UsageTotals | null {
+  if (!recordValue(source)) return null
+  const tokens: UsageTotals = {
+    inputTokens: usageCount(source, TOKEN_KEYS.inputTokens),
+    outputTokens: usageCount(source, TOKEN_KEYS.outputTokens),
+    cacheReadTokens: usageCount(source, TOKEN_KEYS.cacheReadTokens),
+    cacheWriteTokens: usageCount(source, TOKEN_KEYS.cacheWriteTokens),
+    reasoningTokens: usageCount(source, TOKEN_KEYS.reasoningTokens),
+  }
+  return Object.values(tokens).some(value => value !== null) ? tokens : null
+}
+function mapTokens(transform: (field: keyof UsageTotals) => number | null): UsageTotals {
+  return {
+    inputTokens: transform("inputTokens"),
+    outputTokens: transform("outputTokens"),
+    cacheReadTokens: transform("cacheReadTokens"),
+    cacheWriteTokens: transform("cacheWriteTokens"),
+    reasoningTokens: transform("reasoningTokens"),
+  }
+}
+function sumTokens(rows: readonly UsageTotals[]): UsageTotals {
+  return mapTokens(field => {
+    let total: number | null = null
+    for (const row of rows) {
+      const value = row[field]
+      if (value !== null) total = (total ?? 0) + value
+    }
+    return total
+  })
+}
+function addTokens(base: UsageTotals, extra: UsageTotals): UsageTotals {
+  return mapTokens(field => {
+    const a = base[field], b = extra[field]
+    return a === null ? b : b === null ? a : a + b
+  })
+}
+function modelCallPurpose(value: unknown): ModelCallPurpose {
+  return value === undefined || value === "turn" ? "turn" : "auxiliary"
+}
+
 const job = JSON.parse(readFileSync(process.argv[2]!, "utf8")) as AcpJob
 const MAX_LINE = 8_388_608, MAX_FINAL = 1_048_576, MAX_EVENTS = 16_777_216, MAX_STDERR = 65_536
 const CANCEL_WAIT_MS = 5000, EXIT_WAIT_MS = 2000
 let reason: Reason | null = null, stopReason: string | null = null, sessionId: string | null = null
 let finalText = "", usage: unknown = null, stderr = "", eventBytes = 0, permissionRequests = 0, finished = false
 let policyViolation: string | null = null, streamError: string | null = null
+let sessionLogPath: string | null = null, sessionLogBaseline: number | null = null
 
+function sessionModelCalls(): ModelCallUsage[] | null {
+  if (!sessionLogPath || sessionLogBaseline === null) return null
+  let size: number
+  try { size = statSync(sessionLogPath).size } catch { return null }
+  const length = size - sessionLogBaseline
+  if (length < 0 || length > MAX_SESSION_LOG_BYTES) return null
+  if (length === 0) return []
+  const bytes = Buffer.alloc(length)
+  let got = 0
+  try {
+    const fd = openSync(sessionLogPath, "r")
+    try { got = readSync(fd, bytes, 0, length, sessionLogBaseline) } finally { closeSync(fd) }
+  } catch { return null }
+  const chunk = bytes.subarray(0, got).toString("utf8")
+  const lastNewline = chunk.lastIndexOf("\n")
+  if (lastNewline < 0) return []
+  const rows: ModelCallUsage[] = []
+  for (const line of chunk.slice(0, lastNewline).split("\n")) {
+    if (!line.trim()) continue
+    let value: unknown
+    try { value = JSON.parse(line) } catch { return null }
+    if (!recordValue(value) || value.type !== "model_call" || !recordValue(value.data)) continue
+    const tokens = tokensOf(value.data)
+    rows.push({ purpose: modelCallPurpose(value.data.purpose), tokens: tokens ?? {
+      inputTokens: null, outputTokens: null, cacheReadTokens: null, cacheWriteTokens: null, reasoningTokens: null,
+    } })
+  }
+  return rows
+}
+function inclusiveUsage(): { inclusive_usage: UsageTotals | null; usage_source: UsageSource } {
+  const rows = sessionModelCalls()
+  if (rows === null || rows.length === 0) return { inclusive_usage: null, usage_source: "receipt" }
+  const acp = tokensOf(usage)
+  if (acp !== null) {
+    const auxiliary = sumTokens(rows.filter(row => row.purpose === "auxiliary").map(row => row.tokens))
+    return { inclusive_usage: addTokens(acp, auxiliary), usage_source: "acp+events" }
+  }
+  const all = sumTokens(rows.map(row => row.tokens))
+  if (Object.values(all).some(value => value !== null)) return { inclusive_usage: all, usage_source: "events" }
+  return { inclusive_usage: null, usage_source: "receipt" }
+}
+function logFileSize(path: string): number {
+  try { return statSync(path).size } catch { return 0 }
+}
 function receipt(termination: "verified" | "unverified", childPid: number | null) {
+  const accounting = inclusiveUsage()
   writeReceipt(job.output, { schema: 2, transport: "acp", nonce: job.nonce, supervisor_pid: process.pid, child_pid: childPid, session_id: sessionId,
-    reason, stop_reason: stopReason, stream_error: streamError, final_text: finalText, usage, termination, permission_requests: permissionRequests, policy_violation: policyViolation, stderr: stderr.slice(-4096) })
+    reason, stop_reason: stopReason, stream_error: streamError, final_text: finalText, usage, ...accounting, termination, permission_requests: permissionRequests, policy_violation: policyViolation, stderr: stderr.slice(-4096) })
 }
 
 try { assertBridgeEnabled(); assertHarnessEnabled("fx") } catch (error) {
@@ -205,6 +320,9 @@ async function run(): Promise<void> {
     stderr += `ACP effective ${key} ${JSON.stringify(effective[key])} differs from admitted ${JSON.stringify(job.selection[key])}`
     return stop("pin_mismatch")
   }
+  const fxHome = typeof job.fxHome === "string" ? job.fxHome : typeof job.env.FX_HOME === "string" ? job.env.FX_HOME : null
+  sessionLogPath = fxHome ? join(fxHome, "sessions/v2", id, "log.jsonl") : null
+  sessionLogBaseline = sessionLogPath ? logFileSize(sessionLogPath) : null
   const offset = logSize()
   promptCall = call("session/prompt", { sessionId: id, prompt: [{ type: "text", text: job.prompt }] })
   const response = await promptCall

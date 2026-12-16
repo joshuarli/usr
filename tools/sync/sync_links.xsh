@@ -5,8 +5,8 @@ use sync_ownership
 ## Unsafe declarations, refused mutations, and invalid harness policy.
 export error LinkError = Invalid | Apply | Policy | Journal
 
-## One declared link, relative to both its layer and the target home.
-export type Spec = {relative: Str, source: Path, layer: Path, directory: Bool, home_text: Str?}
+## One declared link or generated file, relative to both its layer and the target home.
+export type Spec = {relative: Str, source: Path, layer: Path, directory: Bool, home_text: Str?, content: Str?}
 
 ## The ordered declarations found in every active layer.
 export type Discovery = {target: Path, sources: List[Path], desired: List[Spec], disabled: List[Spec]}
@@ -14,8 +14,8 @@ export type Discovery = {target: Path, sources: List[Path], desired: List[Spec],
 ## A no-follow observation; `kind` is absent, symlink, file, directory or special.
 export type Snapshot = {kind: Str, dev: Int, ino: Int, mode: Int, mtime_ns: Int, text: Str?}
 
-## One planned mutation: link, replace, prune or forget.
-export type Action = {kind: Str, path: Path, before: Snapshot, text: Str?}
+## One planned mutation: link, write, prove, replace, prune or forget.
+export type Action = {kind: Str, path: Path, before: Snapshot, text: Str?, content: Str?}
 
 ## A complete plan; `pending` names journaled links awaiting recovery.
 export type Plan = {target: Path, actions: List[Action], conflicts: List[Str], current: Int, pending: List[Path]}
@@ -34,6 +34,8 @@ export const CONTEXT_HARNESSES = [
   [".copilot", "copilot"], [".fx", "fx"], [".config/muse", "muse"], [".config/dsh", "deepseek"], [".dsh", "deepseek"],
 ]
 const CODE_DECLARED_LINKS = [[".claude/skills", ".agents/skills"]]
+const GENERATED_CONFIGS = [[".codex/config.toml", "darwin"]]
+const GENERATED_MODE = 420
 const LEGACY_UNRECORDED_LINKS = [
   [".claude/AGENTS.md", "../.codex/AGENTS.md"],
   [".claude/CLAUDE.md", "../.codex/AGENTS.md"],
@@ -49,6 +51,47 @@ const LEGACY_UNRECORDED_LINKS = [
 const RECORD_KINDS = ["F", "D", "E", "K", "S"]
 const STAGE_NAME = "^\\.sync-link-[0-9a-f]{32}$"
 const ABSENT = Snapshot(kind: "absent", dev: 0, ino: 0, mode: 0, mtime_ns: 0, text: null)
+
+pure toml_quoted(text: Str) -> Str {
+  "\"" + text.replace("\\", with: "\\\\").replace("\"", with: "\\\"") + "\""
+}
+
+proc node_repl_block(home: Str) -> Str {
+  let codex = f"{home}/.codex"
+  let modules = "/Applications/ChatGPT.app/Contents/Resources/cua_node/lib/node_modules"
+  let code_paths = codex + ":" + modules
+  let trusted = "{\"browser\":\"" + codex + "/plugins/cache/openai-bundled/browser/26.1209.32027/scripts/browser-service.mjs\"}"
+  [
+    "[mcp_servers.node_repl]",
+    "args = []",
+    "command = \"/Applications/ChatGPT.app/Contents/Resources/cua_node/bin/node_repl\"",
+    "env_vars = [\"BROWSER_USE_ACCESS_EXECUTOR_ID\", \"BROWSER_USE_ACCESS_PIPE_PATH\", \"BROWSER_USE_ACCESS_VERIFYING_IDENTITY\", \"CODEX_APP_RUNTIME_CLI_PATH\"]",
+    "startup_timeout_sec = 120",
+    "",
+    "[mcp_servers.node_repl.env]",
+    "NODE_REPL_NATIVE_PIPE_CONNECT_TIMEOUT_MS = \"1000\"",
+    f"NODE_REPL_NODE_MODULE_DIRS = {toml_quoted(modules)}",
+    "NODE_REPL_NODE_PATH = \"/Applications/ChatGPT.app/Contents/Resources/cua_node/bin/node\"",
+    "NODE_REPL_TRUSTED_CODE_PATHS = " + toml_quoted(code_paths),
+    f"CODEX_HOME = {toml_quoted(codex)}",
+    "BROWSER_USE_AVAILABLE_BACKENDS = \"chrome,iab,mcpapps\"",
+    "BROWSER_USE_TINYSKY_ENABLED = \"1\"",
+    "NODE_REPL_INSTRUCTIONS_USE_CASE_BROWSER = \"Control the in-app browser in conjunction with the Browser Plugin.\"",
+    "NODE_REPL_INSTRUCTIONS_USE_CASE_CHROME = \"Control the Chrome browser in conjunction with the Chrome Plugin. Prefer this method of controlling Chrome over alternatives (such as Computer Use) unless the user explicitly mentions an alternative.\"",
+    "BROWSER_USE_CODEX_APP_BUILD_FLAVOR = \"prod\"",
+    "BROWSER_USE_CODEX_APP_VERSION = \"26.1209.32027\"",
+    f"NODE_REPL_TRUSTED_SERVICES = {toml_quoted(trusted)}",
+    "CODEX_CLI_PATH = \"/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex\"",
+    "NODE_REPL_LAZY_TRUSTED_WORKER = \"0\"",
+  ].join(separator: "\n") + "\n"
+}
+
+proc generated_config(source: Path, target: Path) -> Result[Str, Error] {
+  let base = source.read_text()?
+  let terminated = if base.ends_with("\n") { base } else { base + "\n" }
+  let relocated = terminated.replace("/Users/josh", with: target.display())
+  Ok(relocated + "\n" + node_repl_block(target.display()))
+}
 
 pure beneath(relative: Str, ancestor: Str) -> Bool {
   ancestor == "." or relative == ancestor or relative.starts_with(ancestor + "/")
@@ -322,14 +365,14 @@ export proc discover(root: Path, target: Path, platform: Str) -> Result[Discover
     for relative in found.markers {
       return Err(LinkError.Invalid("root .sym-dir would replace the target home")) when relative == "."
       safe_relative(relative)?
-      specs = add(specs, Spec(relative: relative, source: fp"{source_root}/{Path(relative)}", layer: source_root, directory: true, home_text: null))?
+      specs = add(specs, Spec(relative: relative, source: fp"{source_root}/{Path(relative)}", layer: source_root, directory: true, home_text: null, content: null))?
     }
     for relative in found.names {
       if [marker for marker in found.markers if beneath(relative, marker)].len() > 0 { continue }
       let location = fp"{layer}/{Path(relative)}"
       if followed_kind(location) != "file" and !is_symlink(location) { continue }
       safe_relative(relative)?
-      specs = add(specs, Spec(relative: relative, source: fp"{source_root}/{Path(relative)}", layer: source_root, directory: false, home_text: null))?
+      specs = add(specs, Spec(relative: relative, source: fp"{source_root}/{Path(relative)}", layer: source_root, directory: false, home_text: null, content: null))?
     }
   }
   for declared in CODE_DECLARED_LINKS {
@@ -341,8 +384,16 @@ export proc discover(root: Path, target: Path, platform: Str) -> Result[Discover
     if declared[1] in specs {
       let home_target = specs.get(declared[1])?
       let text = relpath(Path("/" + declared[1]), Path("/" + parent_of(relative)))
-      specs = specs.set(relative, Spec(relative: relative, source: home_target.source, layer: home_target.layer, directory: false, home_text: text))
+      specs = specs.set(relative, Spec(relative: relative, source: home_target.source, layer: home_target.layer, directory: false, home_text: text, content: null))
     }
+  }
+  for pair in GENERATED_CONFIGS {
+    let relative = pair[0]
+    if platform != pair[1] or relative not in specs { continue }
+    let existing = specs.get(relative)?
+    let content = generated_config(existing.source, target_real)?
+    specs = specs.set(relative, Spec(relative: relative, source: existing.source, layer: existing.layer, directory: false,
+                                     home_text: null, content: content))
   }
   for relative in specs.keys() {
     var parent = parent_of(relative)
@@ -515,6 +566,21 @@ pure action_order(kind: Str) -> Int {
   match kind { "prune" => 0, "forget" => 1, "replace" => 2, else => 3 }
 }
 
+proc proof_matches(location: Path, kind: Str, proofs: Map[sync_ownership.Claim]) -> Result[Bool, Error] {
+  let proof = match proofs.get(location.display()) {
+    Ok(found) => found
+    Err(_) => { return Ok(false) }
+  }
+  if proof.kind != kind { return Ok(false) }
+  let identity = sync_ownership.fingerprint(location, kind)?
+  Ok(identity != null and identity == proof.fingerprint)
+}
+
+proc generated_matches(location: Path, content: Str, before: Snapshot) -> Result[Bool, Error] {
+  if before.kind != "file" or before.mode.bit_and(4095) != GENERATED_MODE { return Ok(false) }
+  Ok(location.read_bytes()? == bytes.from_text(content))
+}
+
 ## Plan the reconciliation of `discovery` against the live target and ownership records, without mutating either.
 export proc plan(discovery: Discovery, ownership: Path) -> Result[Plan, Error] {
   let target = discovery.target
@@ -554,16 +620,42 @@ export proc plan(discovery: Discovery, ownership: Path) -> Result[Plan, Error] {
       continue
     }
     let before = snapshot(location)?
+    if let content = spec.content {
+      if before.kind == "absent" {
+        actions = actions.push(Action(kind: "write", path: location, before: before, text: "generated", content: content))
+      } else if before.kind == "file" {
+        if generated_matches(location, content, before)? {
+          if location in owned_records {
+            if proof_matches(location, "F", proofs)? {
+              correct += 1
+            } else {
+              actions = actions.push(Action(kind: "prove", path: location, before: before, text: "generated", content: null))
+            }
+          } else {
+            correct += 1
+          }
+        } else if location in owned_records and proof_matches(location, "F", proofs)? {
+          actions = actions.push(Action(kind: "replace", path: location, before: before, text: "generated", content: content))
+        } else {
+          conflicts = conflicts.add(f"{location} already exists and is not the declared file")
+        }
+      } else if before.kind == "symlink" and location in owned_links {
+        actions = actions.push(Action(kind: "replace", path: location, before: before, text: "generated", content: content))
+      } else {
+        conflicts = conflicts.add(f"{location} already exists and is not the declared file")
+      }
+      continue
+    }
     let text = desired_text(spec, location)?
     if before.kind == "absent" {
-      actions = actions.push(Action(kind: "link", path: location, before: before, text: text))
+      actions = actions.push(Action(kind: "link", path: location, before: before, text: text, content: null))
     } else if before.kind == "symlink" and already_correct(spec, location, text, projected)? {
       correct += 1
     } else if before.kind == "symlink" and location in owned_links and
               (old_managed_link(location, discovery.sources, target)? or mirror_of_retyped_source(spec, location, discovery.sources, target)?) {
-      actions = actions.push(Action(kind: "replace", path: location, before: before, text: text))
+      actions = actions.push(Action(kind: "replace", path: location, before: before, text: text, content: null))
     } else if before.kind == "symlink" and legacy_text(spec.relative) != null and legacy_text(spec.relative) == before.text {
-      actions = actions.push(Action(kind: "replace", path: location, before: before, text: text))
+      actions = actions.push(Action(kind: "replace", path: location, before: before, text: text, content: null))
     } else {
       conflicts = conflicts.add(f"{location} already exists and is not the declared link")
     }
@@ -572,8 +664,19 @@ export proc plan(discovery: Discovery, ownership: Path) -> Result[Plan, Error] {
     if location in desired or location in reserved { continue }
     let before = snapshot(location)?
     if before.kind == "absent" {
-      actions = actions.push(Action(kind: "forget", path: location, before: before, text: null))
+      actions = actions.push(Action(kind: "forget", path: location, before: before, text: null, content: null))
       continue
+    }
+    if location in disabled {
+      let disabled_spec = disabled.get(location)?
+      if disabled_spec.content != null and before.kind == "file" and proof_matches(location, "F", proofs)? {
+        if !parent_safe(location, discovery)? {
+          conflicts = conflicts.add(f"{location} passes through an unsafe symlinked parent")
+        } else {
+          actions = actions.push(Action(kind: "prune", path: location, before: before, text: null, content: null))
+        }
+        continue
+      }
     }
     if location in owned_links and before.kind == "symlink" {
       let retired = old_managed_link(location, discovery.sources, target)? or (location in disabled and already_correct(disabled.get(location)?, location, desired_text(disabled.get(location)?, location)?, set.empty())?)
@@ -581,7 +684,7 @@ export proc plan(discovery: Discovery, ownership: Path) -> Result[Plan, Error] {
         if !parent_safe(location, discovery)? {
           conflicts = conflicts.add(f"{location} passes through an unsafe symlinked parent")
         } else {
-          actions = actions.push(Action(kind: "prune", path: location, before: before, text: null))
+          actions = actions.push(Action(kind: "prune", path: location, before: before, text: null, content: null))
         }
       }
     }
@@ -601,7 +704,7 @@ export proc plan(discovery: Discovery, ownership: Path) -> Result[Plan, Error] {
       if location in desired or location in seen or location in reserved { continue }
       let before = snapshot(location)?
       if before.kind != "symlink" or !parent_safe(location, discovery)? or !stale_mirror(location, discovery.sources, target)? { continue }
-      actions = actions.push(Action(kind: "prune", path: location, before: before, text: null))
+      actions = actions.push(Action(kind: "prune", path: location, before: before, text: null, content: null))
       seen = seen.add(location)
     }
   }
@@ -611,7 +714,7 @@ export proc plan(discovery: Discovery, ownership: Path) -> Result[Plan, Error] {
     if location in desired or location in reserved or location in planned { continue }
     let before = snapshot(location)?
     if before.kind == "symlink" and before.text == pair[1] and parent_safe(location, discovery)? {
-      actions = actions.push(Action(kind: "prune", path: location, before: before, text: null))
+      actions = actions.push(Action(kind: "prune", path: location, before: before, text: null, content: null))
     }
   }
   let ordered = actions |> sort-by { |action| {order: action_order(action.kind), path: action.path.display()} } |> collect()
@@ -672,6 +775,25 @@ proc save_proofs(owner: Ledger, link: Path) -> Result[Unit, Error] {
   publish(Path(owner.path.display() + ".verified.json"), json.encode({schema: 1, entries: owner.proofs})? + "\n", link)
 }
 
+proc owned_fingerprint(location: Path) -> Result[Str, Error] {
+  if is_symlink(location) { return sync_ownership.link_fingerprint(location) }
+  let identity = sync_ownership.fingerprint(location, "F")?
+  return Err(LinkError.Apply(f"cannot fingerprint {location}")) when identity == null
+  Ok(identity ?? "")
+}
+
+proc claim_intent(owner: Ledger, kind: Str, location: Path) -> Result[Ledger, Error] {
+  let line = f"{kind}\t{location}"
+  return Err(LinkError.Apply("sync ownership paths cannot contain a line break")) when "\n" in line or "\r" in line
+  let recorded = Ledger(path: owner.path, entries: owner.entries.add(line), proofs: owner.proofs)
+  save_records(recorded, location.parent())?
+  if kind != "F" { return Ok(recorded) }
+  let claimed = Ledger(path: owner.path, entries: recorded.entries,
+                         proofs: recorded.proofs.set(location.display(), sync_ownership.Claim(kind: "F", fingerprint: "")))
+  save_proofs(claimed, location.parent())?
+  Ok(claimed)
+}
+
 proc own(owner: Ledger, kind: Str, location: Path) -> Result[Ledger, Error] {
   let line = f"{kind}\t{location}"
   return Err(LinkError.Apply("sync ownership paths cannot contain a line break")) when "\n" in line or "\r" in line
@@ -679,7 +801,7 @@ proc own(owner: Ledger, kind: Str, location: Path) -> Result[Ledger, Error] {
   save_records(recorded, location.parent())?
   if kind != "F" { return Ok(recorded) }
   let proven = Ledger(path: owner.path, entries: recorded.entries,
-                         proofs: recorded.proofs.set(location.display(), sync_ownership.Claim(kind: "F", fingerprint: sync_ownership.link_fingerprint(location)?)))
+                         proofs: recorded.proofs.set(location.display(), sync_ownership.Claim(kind: "F", fingerprint: owned_fingerprint(location)?)))
   save_proofs(proven, location.parent())?
   Ok(proven)
 }
@@ -857,10 +979,32 @@ export proc apply(plan: Plan, ownership: Path) -> Result[List[Str], Error] {
     let observed = rooted_snapshot(root, destination)?
     return Err(LinkError.Apply(f"link changed since planning: {action.path}")) when observed != action.before
     if action.kind == "prune" {
-      return Err(LinkError.Apply(f"refusing to remove non-symlink: {action.path}")) when observed.kind != "symlink"
+      return Err(LinkError.Apply(f"refusing to remove non-symlink: {action.path}")) when observed.kind != "symlink" and observed.kind != "file"
       root.remove(destination)?
       owner = disown(owner, action.path)?
       performed = performed.push(f"PRUNE: {action.path}")
+      continue
+    }
+    if action.kind == "prove" {
+      owner = own(owner, "F", action.path)?
+      performed = performed.push(f"LINK: {action.path} -> generated")
+      continue
+    }
+    if let content = action.content {
+      let payload = bytes.from_text(content)
+      if action.kind == "replace" and observed.kind == "symlink" {
+        root.remove(destination)?
+      }
+      if action.kind == "replace" {
+        root.write_atomic(destination, payload, mode: GENERATED_MODE, replace: "regular_or_absent")?
+      } else if action.kind == "write" {
+        owner = claim_intent(owner, "F", action.path)?
+        root.write_atomic(destination, payload, mode: GENERATED_MODE)?
+      } else {
+        return Err(LinkError.Apply(f"unsupported generated action {action.kind}: {action.path}"))
+      }
+      owner = own(owner, "F", action.path)?
+      performed = performed.push(f"LINK: {action.path} -> generated")
       continue
     }
     return Err(LinkError.Apply(f"missing declared link target: {action.path}")) when action.text == null

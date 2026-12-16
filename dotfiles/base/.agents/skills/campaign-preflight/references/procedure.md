@@ -18,12 +18,12 @@
 ## Sequence
 
 - **Items** have an ID, a size, prerequisites, the files they own, and an acceptance proof. Prerequisites that cross workstreams are written on the item. An item that shares code with another is in the same workstream.
-- **Size for speed.** An item is a slice: a capability a lane delivers end to end, with one local acceptance command that runs in minutes. Merge adjacent increments that touch the same files into one item. Items sharing files run serially. Items with disjoint ownership sets run in parallel by default; state which sets are disjoint.
-- **Order the phases:**
+- **Size for speed and minimize the critical path.** An item is a slice: a capability a lane delivers end to end, with one local acceptance command that runs in minutes. Bootstrap only the shared build and interfaces needed to release lanes; the coordinator owns shared contracts and integration. Merge adjacent increments that touch the same files into one item. Items sharing files run serially. Dependency-ready items with disjoint ownership run in parallel by default; state which sets are disjoint. Use synthetic fixtures or explicit inputs to unblock independent slices when appropriate, then integrate real inputs early. Reassign lanes when prerequisites land; do not wait for a whole phase if the actual dependency is satisfied.
+- **Default delivery order, not global phase barriers:**
   1. *P0, ground:* note the known failures on the baseline (so the executor never mistakes a pre-existing red for its own), and the loop timings, and repair the loop itself if it is the bottleneck.
   2. *Parity and completeness:* every deliverable works end to end, and every behavior of the reference has a test that fails if it is wrong. The reference is the thing being ported, replaced, or specified, and the doc names it. The parity register is built as `reference-parity` describes.
   3. *Hardening:* the cases found along the way, the contract changes written up, the docs updated.
-  4. *Optimization and polish:* only now. An optimization item earlier than this is moved here unless it unblocks a feature.
+  4. *Optimization and polish:* defer broad polish and speculative tuning until feature parity. A measured, independently testable optimization can run earlier when its affected behavior is specified and covered by an executable equivalence check, it has disjoint ownership, and it does not delay the critical path. Start independent baseline measurement, conformance and proof work earlier where applicable.
   5. *Close:* delete what is dead, run `ultrareview`, fix its P1 and P2 findings, write the final report.
 - **The loop has two speeds.** An item ends on its acceptance command and the narrowest affected suite, run on the integrated tree. The full suite runs at named milestones and at the close. Red work never lands on the integration branch.
 - **Time-box a failing item** at a stated number of attempts, then park it on its branch with the cause and a retry condition. A shared environment blocker gets one owner.
@@ -47,7 +47,7 @@ A repository with no current or planned work keeps only the header; the sections
    - Within the owner's execution grant, proceed without waiting for approval. A plan does not provide missing permission. Park an item that needs authority outside the grant.
    - Hard stops are few, and each one parks the item: an irreversible or outside-the-repo action, a boundary the roadmap forbids, or a loop that cannot check anything.
    - Fix egregious problems met on the way, in their own commit, to thresholds stated in numbers. Record anything else and leave it.
-   - Parity before optimization.
+   - Establish parity for the behavior being optimized before changing it; do not wait for unrelated feature parity.
    - Parallel lanes for the disjoint sets named in **Sequence**, serial otherwise, each in a worktree at `.work/wt/<lane>`, following [`orchestrate`'s worktree lifecycle](../../orchestrate/SKILL.md#worktree-lifecycle).
    - Every commit is a Conventional Commit with the workstream as its scope. The item ID belongs in the body. Code comments never cite the roadmap.
 3. **Sequence:** every ready item across campaigns, in execution order, each with ID, campaign, owned files, prerequisites, and acceptance command. State which ownership sets are disjoint.

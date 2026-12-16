@@ -23,7 +23,7 @@ This is the single plan for this repository: all current and future work, and th
 - **Tool Call Fast Path:** Linux mail lookup and Codex loopback replay passed. The poll-reuse target is closed and mail reads remain synchronous. Quiet-host timings and a new release are pending. See the [campaign state](#state-and-goal).
 - **Code Mode Qualification (closed 2026-12-05):** Claude native interactive keeps the qualified Opus pilot. For Pi, hybrid is limited to the interactive OpenAI API profile on Sol medium and Terra high, including the corresponding native writer lanes. [Closeout and parked evidence](#campaign-code-mode-qualification).
 - **Pi build:** released and cut over; Pi 1.10.0 with pi-subagents 0.90.0 is the pinned runtime. Remaining proof is parked (see its State). Headless follow-ups live in `pi-build` as PIB-1..5.
-- **Runtime-independent bridge and FX:** shelved by owner decision 2026-11-19 (Pi stays). Remaining work is USR-87..93.
+- **Runtime-independent bridge and FX:** reactivated by owner decision 2026-12-16 as a first-class FX alternative to Pi, with Pi incumbent; see the [campaign](#campaign-runtime-independent-worker-bridge-and-fx).
 - **XSH sync executor (2026-12-12):** XSH is the default and only `sh sync` executor by owner decision, and every command except the developer runners runs on it. The [runtime lock](../bootstrap/xsh-runtime.lock) pins published XSH `5cafd2c0b` assets for macOS arm64, Linux arm64 musl, and Linux x86-64 musl. The qualification gaps (USR-183, the Linux arm64 public fetch) and cost gaps are accepted and open. Reverting the flip commit is the only rollback until the Python executor is deleted. See the [campaign](#campaign-xsh-sync-executor).
 - **Buildlib-powered sync:** slices 1–5 landed (slice 5 completion recorded below); no remaining usr slice queued.
 - **Parked XSH executor branches (2026-12-13):** Dec 5 qualification work from `.work` cleanup, pushed so the local copies could go. [`park/live-linux`](https://github.com/joshuarli/usr/tree/park/live-linux) `73c25ee8` holds the disposable-Alpine live journey `tools/sync/xsh-live` and `GITHUB_TOKEN` passthrough in `xsh-qualify`. [`park/xsq-lisa`](https://github.com/joshuarli/usr/tree/park/xsq-lisa) `bca93ed8` holds four commits not in main: an owner-only writer lease, the doctor's Python helpers on the running interpreter, removal of stale claims leases from killed runs, and an earlier qualification journey. [`park/xs-linux-mac`](https://github.com/joshuarli/usr/tree/park/xs-linux-mac) `964cffa9` holds two: read host files beneath `SYNC_HOST_ROOT`, and stream fleet progress as each host finishes. Cause: all predate the Python executor's retirement and were never integrated. Retry: when one of these defects reproduces on main or USR-183 reopens Linux qualification, port that commit onto main with a regression test.
@@ -542,237 +542,36 @@ Extracted-runtime local proof commands use `node --import RUNTIME/node_modules/t
 
 ### State
 
-**Owner decision, November 19, 2026: Pi stays.** FX is kept off the active path: production `ROOT_PLANS` route only to Codex, Command Code and Pi, which `test/policy.test.ts` pins, and `server.ts` builds the bridge without an FX adapter. The FX adapter, ACP supervisor, children controller and experiments stay in the tree, so the work can resume as FX develops. Remaining work is tracked in `TODO.md` as USR-87 through USR-93. The owner does not use FX's paid inference or FX as a top-level harness.
+**Owner decision, December 16, 2026: reactivate FX as a first-class alternative to Pi.** This supersedes the November 19 park. FX does not replace Pi; both consume the same typed policy, generated — never hand-maintained per harness. Pi stays incumbent until comparative evidence and an explicit promotion decision.
 
-**Owner decision, December 16, 2026: reactivate FX as a first-class alternative to Pi.** This supersedes the November 19 park above (kept as history). FX does not replace Pi; both consume the same typed policy, generated — never hand-maintained per harness. Sequence: **P0 foundation** — unify the installer pin (v0.0.20) and qualification pin (stale at v0.0.17), fix the experiment typecheck, rerun deterministic ACP/platform qualification, remove each 0.0.17 workaround only with a reproduction showing v0.0.20 (or the v0.0.18 web-fetch fix) resolved it, and delete the obsolete Spark qualification route; **P0 interactive parity** — generate FX settings and native agent profiles from the shared policy (OpenCode Go DeepSeek 1214; parent/scout/mechanic/worker/expert at high/medium/high/high/max), projected OpenRouter ZDR profiles where their constraints are enforceable, replacing the Vercel Gateway/Muse Spark default settings, so plain `fx` mirrors plain `pi`; **P1 live qualification** — matched Pi/FX tasks on the same model/effort with compaction, delegation, continuation, quota exhaustion and full usage accounting including auxiliary calls (USR-87, USR-88); **P2 optional production runtime** — re-enable the ACP adapter behind explicit runtime selection with production budgets aligned to Pi (USR-91), Pi remaining incumbent. USR-90 (Muse/Devin FX replacement) is deferred and no longer a prerequisite; USR-92 (pi-build retirement) is not an FX objective; USR-93 (research tools) proceeds separately and harness-independently. A Pi-vs-FX benchmark on identical DeepSeek 1214 inference (startup/RSS at 1/4/8/16 workers, cache utilization, tool overhead, completion and recovery) follows live qualification.
+**Qualified today.** FX `0.0.20` is the unified installer build pin and qualification pin (`experiment/fx/pin.json`, `tools/sync/build.pin.json`). Deterministic ACP lifecycle and controlled one-generation children pass on macOS ARM64, Linux ARM64 musl (Alpine container, native), and Linux x86-64 musl (emulated only). The `--provider` session-creation workaround is removed and the `web_fetch` execution defect is fixed in `0.0.20` with deny rules plus the detection stop; busybox `ash` still fails, so Linux pins `bash`. USR-88 and USR-89 are closed on this requalification. USR-91 production budgets are implemented: a four-hour wall deadline matching Pi, 1000-step default, 2000-step ceiling, admitted per-job values persisted and preserved across resume. Interactive FX settings and native profiles are generated from the shared typed policy for OpenCode Go DeepSeek 1214 at parent/scout/mechanic/worker/expert high/medium/high/high/max, replacing the retired Vercel Gateway/Muse Spark defaults; OpenRouter ZDR profiles are omitted because FX cannot enforce their constraints.
 
-**Decision, November 19, 2026:** qualify FX's pinned native ACP interface inside the existing bridge as the next step toward replacing Pi headless workers. The current FX experiment does **not** satisfy worker parity. Keep Pi available until each required route and lifecycle contract has a qualified replacement.
+**Live qualification (2026-12-16).** The OpenCode Go probe returned HTTP 200. FX scout and focused-fix jobs succeeded with independent parent checks; the multi-file job failed on FX `ConflictingIdentity`, now root-caused to the upstream 0.0.20 stream reducer and classified as a named `stream_error` failed receipt rather than generic protocol. A protocol-clean retry still failed task acceptance (wrong symbol rename and unfixed debit bug), so repeated multi-file reliability is unproven. A same-session continuation was accepted and retained native identity. Five automatic compactions ran live and confirmed that compaction helper-call usage is excluded from ACP-reported turn usage; the bridge's normalized `cache_read_tokens` mapping remains `null`. Cancellation was not exercised live, and the Pi CLI rows were provider-diagnostic only, not a matched Pi/FX comparison.
 
-- **Completed foundation:** runtime independence, optional Pi loading, core-only installation, shared state/owner/lease machinery, and the isolated `fx ask --json` experiment. Preserve the [runtime-independence evidence](verification/runtime-independence.md) and [original CLI spike evidence](verification/runtime-independence-fx.md); do not restart those campaigns.
-- **Historical qualification:** native macOS ARM64 deterministic tools, successful continuation, owner controls, isolation probes and quota failover through the approved ladder. A Codex fallback success is not FX inference. No successful live FX task is established by the recorded evidence.
-- **Phase 0 recovery and telemetry, November 19, 2026:** a receipt-verified deadline, cancellation, nonzero exit or quota stop now keeps the validated native session token. These outcomes report `timed_out`, `cancelled` or `failed` and resume through `worker_resume`. Missing or invalid receipts, mismatched native sessions, and changed pins or worktrees still block resumption. Each new FX admission persists `wallMs` and `maxSteps`. Admission and status report them as `run_deadline_ms` and `run_step_limit`. Records written before that report `null`. Evidence: `npm run test:fx` on Node 26.13.1 with deterministic fake FX executables.
-- **Phase 0 step budgets:** over ACP, step exhaustion is distinguished. FX ends the prompt with `stopReason: "refused"` and logs `outcome_kind=step_limit`. The bridge reports this as `turn_limit` and continues without consuming an attempt. The CLI transport still cannot distinguish it: an empty `final_output` stays `unknown_or_interrupted`. The 15-minute/20-step pilot bounds and the 15-minute `wallMs` cap remain until a production budget is approved.
-- **Phase 1 ACP leaf worker, November 19, 2026:** accepted with deterministic proof. `makeFxAdapter({ transport: "acp" })` runs `fx acp` under a detached supervisor (`src/fx-acp-supervisor.ts`):
-  - It persists the native session ID at admission and verifies effective pins from `configOptions`.
-  - Unexpected permission requests are denied, and the run is reported as blocked.
-  - Stops send `session/cancel`, and termination is verified against a snapshot of FX's descendant tree. FX runs shell tools in their own process groups, so a group check alone is insufficient.
-  - Resumption validates token, worktree, pins and saved configuration before attempt accounting or transition, through `preflightResume`. FX itself resumes a session for any `cwd`, so the bridge-side workspace binding is required.
-- **ACP session-creation blocker resolved:** FX 0.0.17 returns `-32603 Failed to create session` whenever `fx acp --provider <name>` is given. This includes configured custom providers, which `--help` documents as accepted. Built-in providers without credentials fail differently, with `-32600`. Selecting the provider through private `settings.json` works. Reproduction: `fx acp --provider <configured>` followed by `initialize` and `session/new {cwd, mcpServers: []}`.
-- **Phase 1 evidence:** `npm run spike:fx -- --local-acp` passes with the pinned 0.0.17 binary (`binary_sha256` in `experiment/fx/pin.json`) on macOS ARM64 and Node 26.13.1 against a loopback provider. It covers:
-  - scout evidence, edit and parent check, owner correction with idempotent replay, and steering through interrupt-resume
-  - interrupt after edit, deadline then resume, and cancellation during a writing tool (tool killed, no late write) then resume
-  - failed-tool recovery, step limit then continuation, changed-configuration refusal, and a hostile read-only scout. The scout ran with committed `.fx.json` (full-access, `max_agent_steps: 0`) and `.mcp.json`: all five escape tools failed, and the ambient MCP server never started.
-  - `npm run test:fx` adds binary-free ACP regressions for pin mismatch, permission denial, unverified termination and the preflight ordering.
-- **Phase 1 limits:**
-  - Steering remains interrupt-resume. The negotiated `_meta.fx.steer` live steering is not used, so delivery states are the bridge's existing pending/completed/failed.
-  - A process that detaches and reparents after the descendant snapshot is not detected. This is lifecycle control, not an OS sandbox.
-  - ACP is not wired into production routing.
-- **FX 0.0.17 egress defect:** the built-in `web_fetch` cannot be prevented, so the bridge only detects it.
-  - **Not prevented by permissions or mode:** it fetches public URLs under `"*": "deny"`, in both `auto` and `ask` modes, and without a client permission request. `web_fetch` rules match only exact canonical domains, so no rule denies every domain.
-  - **Not prevented by hiding:** `tool_placement` removes it from the offered tools, yet a direct call still runs, and so does a call through the denied `toolbox`. FX refuses an ungranted MCP tool the same way, but not this built-in.
-  - **Mitigation:** both web built-ins are hidden through `tool_placement`. The ACP supervisor stops a run on any `web_fetch`/`web_search` call, and the CLI transport rejects a result that used one. The fetch may already have happened.
-  - **Consequence:** read-only FX tiers have a detected public-URL egress channel, not a prevented one. Reproduction: settings `{"permission": {"*": "deny"}}`, then a provider response calling `web_fetch` with `{"url": "https://example.com/"}`.
-- **Phase 3 grant shape (probed):** client-supplied ACP MCP servers expose tools as `mcp_<server>_<tool>`. A per-tool `permission` allow offers and runs only that tool. An ungranted tool from the same server is refused before it reaches the server.
-- **Phase 2 parked, November 19, 2026:** the one-time account recheck sent a single 1-token `deepseek-v4.1-flash` request to OpenCode Go. It returned HTTP 429 `GoUsageLimitError`: the monthly limit was reached, resetting in about 10 days. Only paid Extra Usage would continue, and binding decision 9 forbids buying access. No pilot jobs were admitted, so no fallback quota was spent. The live pilot now runs over ACP (`LIVE_TRANSPORT` in `experiment/fx/live-pilot.mjs`). Retry `npm run spike:fx -- --live opencode-go` after the reset. The Codex profile still lacks an FX-owned login. Its handoff is `FX_HOME=<usr>/.work/tmp/fx-live/fx-profile <usr>/.work/tmp/fx-spike/installed-home/.local/bin/fx login codex`, and it can prove lifecycle but not this gate.
-- **Phase 4 controlled children, November 19, 2026:** accepted with deterministic proof. `makeFxAdapter({ delegation: { maxChildren, maxConcurrent } })` gives each ACP root a per-root controller (`src/fx-children-mcp.ts`). It is a client-supplied MCP server with only `spawn`, `status`, `wait`, `cancel`, `steer` and `resume`, granted per tool as `mcp_children_*`.
-  - **Authority:** child pins are snapshotted at root admission from the bridge's own policy for `DELEGATION[tier]`, into `children.json` beside the root's FX home. They are never rewritten, so resumptions keep them. Any other argument (model, cwd, tools and so on) is refused before launch, as are unknown or stronger tiers and tiers without an FX route.
-  - **Nesting:** children get no controller, so delegation stops at one generation.
-  - **Ledger:** `children-ledger.json` records intents before launch. A replayed `intent_id` has one effect, and an uncertain spawn is recorded, never retried.
-  - **Limits:** total and concurrent child counts are bounded, with at most one writing child at a time. A child's wall time is capped at its root's deadline.
-  - **Process ownership:** child supervisors launch orphaned, through `src/fx-orphan-launcher.ts`, so the root's termination sweep cannot kill them. They are signaled only by verified process identity.
-  - **Lease:** the root's worktree lease is held until every child has a verified terminal state, even after the root succeeds. Cancelling the root cancels its children. Status reports `children_active`.
-  - **Steering:** steering a child requires a bound native session.
-- **Phase 4 evidence:** `npm run spike:fx -- --local-acp` includes a real-binary root worker that spawns a scout child, then a writing worker child, and waits for each. An authority override is refused there. The root reruns the check, and the combined diff is in scope with both child receipts verified. `npm run test:fx` drives the real controller against a fake ACP runtime. It covers argument and tier refusals, intent replay, writer exclusion, the lease held after root success, steer/resume, and root cancellation reaching every child.
-- **Phase 4 limits:** children share the root's worktree, and coordination is limited to one writer at a time. There is no OS containment. A root crash before its controller records an intent leaves nothing to reconcile; a crash after it leaves an `uncertain` entry, which keeps the lease until manual reconciliation.
-- **Phase 5 platforms, November 19, 2026:** `npm run spike:fx -- --local-acp` passes against the pinned FX 0.0.17 binary with a loopback provider on three platforms. The run includes the children scenario.
-  - **macOS ARM64:** native.
-  - **Linux ARM64 musl:** native. Alpine 3.22 in an OrbStack container on Apple Silicon, run with `experiment/fx/linux.sh arm64`.
-  - **Linux x86-64 musl:** emulated by the container runtime, run with `experiment/fx/linux.sh amd64`. That proves musl compatibility, not native x86-64 execution.
-  - **Pins:** `experiment/fx/pin.json` records archive and binary digests for each FX target. The Alpine launcher reads each Node.js mirror version and checksum from `tools/sync/sync_node.xsh`. Alpine also needs `libgcc`, `libstdc++`, `libatomic` (x86-64) and `bash`.
-- **FX 0.0.17 shell defect on Alpine:** with busybox `ash` as `SHELL`, FX's shell tool fails every command with `shell snapshot unavailable (the login shell exited before reporting its state)`. With `bash` the same pilot passes. The qualified shell is pinned per target, and `makeFxAdapter` now requires an absolute `shell`.
-- **Phase 5 long sessions (probed):** with a 4,500-token context window, FX compacted repeatedly and the prompt still reached `end_turn`. Compaction notes are written by extra calls to the admitted model and provider, so there is no route escape. Whether those calls are included in reported usage is unverified.
-- **Phase 5 routes, parked:**
-  - **Contributor Spark** (scout/medium, mechanic/high) is served by OpenCode Go. It waits for the same quota reset as Phase 2.
-  - **Muse** speaks MSP and also serves ACP (`muse acp`). Its route is therefore not an FX provider configuration. Replacing it would mean either extracting the subscription transport or adding a Muse-native ACP executor, which reuses the ACP supervisor but needs a separate design decision plus an authenticated subscription and live quota.
-  - **Devin SWE-2.1** has CLI authentication and a Free catalog on the Max plan, but its `low`/`medium`/`high` lanes still need a qualified executor.
-  - Pi stays the executor for these routes.
-- **Phase 3 research tools, parked:** this is an addition, not Pi parity: scoped Pi workers have no research tools today. It needs `pi-web-access` 0.48.0 in a pinned closure, through a pi-build release, plus separate search-provider credentials. The npm tarball's `gitHead` is `896d75bec55e316726db287a870eb166c4e3f40c`, not the `438e58be…` recorded above, so re-verify the source revision when packaging. The grant shape is already proven (see Phase 3 grant shape).
-- **Phase 6, not started:** matched measurement needs live inference on the intended routes, blocked as in Phase 2. Promotion and retirement are owner decisions. The current verdict stays limited-go: FX over ACP is qualified deterministically for leaf workers and one-generation children on three platforms. It has no live-inference proof and no Spark, Muse or Devin replacement.
-- **Next:** after the Go quota reset, run `npm run spike:fx -- --live opencode-go` for Phase 2, then the Spark cells. Decide whether to pursue Muse and Devin native ACP executors, or to keep Pi for those routes.
-- **Current boundary:** FX remains experimental. Production routes, public names, ordinary schema-2 writes, experimental schema-3 readers/writes, installer defaults and provider entitlements are unchanged.
+**Production routing today.** Production `ROOT_PLANS` and `test/policy.test.ts` pin the non-FX routes (Codex and Pi, including the switch-gated OpenRouter terminal; expert is Pi-only on Devin SWE-2.1 max), and `server.ts` builds the bridge with the Pi adapter and no FX adapter. ACP is not wired into production routing. FX remains experimental, plain `fx` is opt-in from the generated settings and profiles, and installer defaults, production routes, public names, schema-2/3 writes and provider entitlements are unchanged.
 
-This is the authoritative remaining execution plan. The dated audit holds the comparison, pinned references and diagnostic evidence; earlier verification documents hold historical results.
+### Open deliverables
 
-### Charter and working rules
+- **USR-220 — FX multi-file reliability:** repeated bounded multi-file jobs on both FX and Pi with SSE capture to establish stream reliability and task acceptance, not just protocol-clean completion.
+- **Usage accounting fix:** live-qualify a compaction/auxiliary run end to end and map native `cacheReadTokens` into the normalized usage record so compaction and auxiliary calls are accounted truthfully.
+- **Interactive qualification:** qualify plain `fx` from the generated OpenCode Go DeepSeek 1214 settings and native profiles against plain `pi`, including tool scope, exact effort mapping, and no Gateway/Muse Spark fallback.
+- **USR-183 x86_64 slice:** native Linux x86-64 musl execution and HTTPS/ADX remain unverified; the emulated Alpine container showed the runtime refuses TLS without `adx`, and the disposable-host macOS/x86-64 lifecycle qualification stays open.
+- **Benchmark follow-ups:** matched Pi-vs-FX benchmark on identical DeepSeek 1214 inference (startup/RSS at 1/4/8/16 workers, cache utilization, tool overhead, completion and recovery) follows live qualification; its evidence document is pending merge and is not linked here.
+- **P2 production runtime:** USR-91 budgets exist, but wiring the ACP adapter behind explicit runtime selection and promoting FX remains future work under a separate evidence-backed decision with Pi incumbent; long-run production-budget qualification stays open, USR-90 (Muse/Devin replacement) is deferred, USR-92 (pi-build retirement) is not an FX objective, and USR-93 (research tools) proceeds separately and harness-independently.
 
-The owner requested an audit and replacement plan, then explicitly authorized integrating and committing that documentation directly to `usr`. This revision records that plan; runtime implementation and production promotion remain future work under their respective launch scope. The earlier CLI-only spike boundary is superseded for planning by the ACP sequence below.
+### Hard constraints
 
-Use the existing [campaign mechanics](../dotfiles/base/.agents/skills/orchestrate/references/campaigns.md) and [worktree lifecycle](../dotfiles/base/.agents/skills/orchestrate/SKILL.md#worktree-lifecycle). One writer owns shared bridge, policy, state and installer changes. Do not delegate through a modified admission/control path until qualified; use a known-good generation or bootstrap directly. Scratch homes, sessions and fixture repositories live under `.work/`, never the real home.
+- **ZDR and no approximated parity:** OpenRouter routes use only the exact `deepseek/deepseek-v4.1-flash-1214` checkpoint under strict account-level ZDR, a dedicated restricted key and an operator budget. OpenRouter ZDR profiles stay omitted rather than approximated, and no route falls back to paid Vercel Gateway, Muse Spark or unqualified aliases.
+- **Pi incumbent until comparative evidence:** FX does not replace Pi. Keep Pi for Spark/Muse/Devin routes and production workers until matched Pi/FX evidence, independent acceptance and an explicit owner promotion decision. FX keeps the shared bridge, typed policy, immutable route snapshots, leases and truthful failure states.
+- **Pinned-version discipline:** FX `0.0.20` and its verified per-target digests are pinned in both the installer and qualification pins. Never follow `latest` or development HEAD, never resolve optional tools through runtime npm/npx, and remove a workaround only with a reproduction showing the pinned release resolved it.
 
-After each accepted slice, record the product improvement, evidence, remaining blocker and smallest useful next slice. At most two materially different repair attempts precede parking an unchanged failure with its cause and retry condition. An environment blocker parks only its dependent proof; an observed foundational defect blocks dependent implementation. Reuse evidence while its inputs remain valid. Keep Git as the change log and update Status instead of appending checkpoint narratives.
+### Evidence
 
-### Binding decisions
-
-1. **Keep the shared bridge.** Retain admission, immutable route snapshots, leases, attempts, scope checks, acceptance-claim parsing, observation, owner journals and failover. The parent independently executes or verifies acceptance proof. Adapters own native execution, decoding, session identity and control; the bridge must not become a model loop.
-2. **Preserve current policy.** Resolve `ROOT_PLANS` at admission and retain exact routes/pins in saved state. Only scout, mechanic and worker enter the bridge. Experts are native; top-level Antigravity, Command Code, OpenCode and Devin use native children. Claude Code, Codex and Pi parents use the bridge for lower tiers. Earlier campaign instructions about exclusive bridge experts and an Antigravity bridge adapter are obsolete. The [generated architecture](subagents.html) and typed policy are authoritative.
-3. **Preserve external compatibility.** Keep `pi-subagent-bridge`, its MCP registration, `worker_*`, `.work/worker-bridge/`, owner v1, job IDs and receipts. An eventual `fx-subagent-bridge` alias/rename is a separate migration, not a second service or state store.
-4. **Extend a small typed boundary.** Separate runtime, provider, model/effort, session and run. Add only the asynchronous admission, events and controls ACP needs. Use explicit wiring and discriminated capabilities, not a universal SDK wrapper or plugin framework. Unsupported operations fail before effects.
-5. **Separate outcome and continuation identity.** Preserve a validated session after verified timeout/cancellation/failure without claiming success. Unknown termination, changed pins/worktrees or corrupt state block continuation and replay. Legacy readers do not invent missing budgets/identity or convert Pi sessions into FX sessions.
-6. **Use native ACP first.** Keep the CLI pilot as a comparison fixture while qualifying ACP's native coding tools. Unrestricted FX fanout stays denied. Controlled children require the parent-bound controller and group-lifetime gates in Phase 4.
-7. **Keep selection experimental.** Use explicit typed policy injection and private fixture state. Installing FX cannot reroute production; do not expose runtime/model overrides on public `worker_start`. Promotion is a distinct evidence-backed decision.
-8. **Keep Pi and companions intact.** Core execution, inspection and installation must work without Pi imports, binaries or credentials. Optional Pi routes and historical readers remain supported. Cross-host coordination is [agent mail](mail.md); the bridge worker environment excludes admitting-parent authority. Worker retirement and whole-distribution removal are separate milestones.
-9. **Preserve account semantics.** No paid-provider substitution, premium-tier change, credential scraping or client impersonation. Matching endpoints/model labels do not prove entitlement. Missing credentials/quota are blocked proof, not permission to buy Gateway access.
-10. **Pin executable inputs.** Continue with FX 0.0.17 and verified artifact digests unless a recorded defect requires one explicit replacement release and requalification. Never follow `latest` or development HEAD. Disable upgrades only in private experiment configuration. Optional research MCP uses a pinned closure, with no runtime npm/npx resolution.
-
-A demonstrated ACP limitation permits one bounded investigation of pinned libfx with an executable reproduction. The SDK supplies durable engines and controls, but its native backend requires host-provided coding tools; host callbacks do not automatically equip descendants, and published Linux native addons require glibc. Native-musl CLI proof is not SDK/WASM proof. Do not add Vercel infrastructure, a general coding-tool rewrite, a persistent daemon or two production transports without an accepted concrete need.
-
-### Baseline and ownership
-
-The audit inspected `usr` at `5657b60dc57c2d0e8acd1a50ff99fe8c1d55faaf`. Documentation integration refreshed to `41c91c0fff525226407c7f809015f6a29fc0154f`; intervening commits changed only skill/test guidance, leaving the audited bridge inputs unchanged. Refresh relevant inputs at the next launch.
-
-| Input | Audited version / conclusion |
-| --- | --- |
-| Selected pi-build | `d2f544fdd3ecc54c3809b02cd4f2fd998a2576d7`, headless-usr |
-| Latest pi-build inspected | `235d3be03fc03dec6f217a3d9a2ff71a6f200c98`; unchanged upstream snapshots/headless transformation, mainly packaging/release/test changes |
-| Pi and extensions | Pi 1.5.0; pi-subagents 0.87.0; Muse 0.1.0; Devin 0.4.2 |
-| FX release | 0.0.17, source `d1d4a883382daf8f2e7447dc361978312cf403d2`; newer development code is not released behavior |
-| Proposed research dependency | pi-web-access 0.48.0, source `438e58be6307efb7cd539af3806757abe303aa0c`; standalone MCP needs no Pi runtime |
-
-No release-pin update follows merely from a newer pi-build commit. The [audit baseline](verification/fx-subagent-parity-audit-2026-11-19.md#2-audited-baselines) gives pinned references and the full capability comparison.
-
-| Owned surface | Responsibility |
-| --- | --- |
-| [FX adapter](../tools/pi-subagent-bridge/src/fx.ts), [process supervisor](../tools/pi-subagent-bridge/src/process-supervisor.ts) | Recover native identity independently of final JSON; support bidirectional ACP under owned-process supervision |
-| [Lifecycle](../tools/pi-subagent-bridge/src/hybrid.ts), [session state](../tools/pi-subagent-bridge/src/session.ts), [owner controls](../tools/pi-subagent-bridge/src/owner.ts) | Async admission, actual budgets, correlated receipts and restart reconciliation |
-| [Tier policy](../tools/pi-subagent-bridge/src/tier-policy.ts), [route policy](../tools/pi-subagent-bridge/src/policy.ts), [lease](../tools/pi-subagent-bridge/src/worktree-lease.ts) | Exact authority, controlled descendants, group quiescence before lease release |
-| [Pi port](../tools/pi-subagent-bridge/src/pi-port.ts), [native delegation](../tools/pi-subagent-bridge/src/native-delegation.ts), [nested guard](../tools/pi-subagent-bridge/src/nested-guard.ts) | Behavioral oracles for continuation, controls and consumed nesting semantics |
-| [FX runner](../tools/pi-subagent-bridge/experiment/fx/spike.mjs), [live pilot](../tools/pi-subagent-bridge/experiment/fx/live-pilot.mjs), [scripts](../tools/pi-subagent-bridge/package.json) | Real-binary fixtures, exact live-route comparisons and bounded measurement |
-| [Installation](sync.md), [Pi integration](pi.md), [Agent mail](mail.md) | Core-only install, pinned optional closures and the mailbox transport |
-
-Fresh audit tests: 24 FX fixtures passed and both recovery gaps reproduced, using Node 24.22.3 below the declared Node 26 minimum. These are diagnostics, not supported-toolchain acceptance. The no-Pi fixture stopped at owner-socket `listen EPERM`. A checksum-verified Linux x86-64 FX binary initialized ACP and rejected unsupported effort, then returned `-32603 Failed to create session`; the cause is unresolved. Neither result establishes ACP lifecycle or native-Alpine qualification.
-
-### Remaining sequence
-
-Phase 0 precedes Phase 1. Phases 2–4 need the accepted ACP lifecycle, but unavailable live access in Phase 2 need not block deterministic research/child work. Independent platform/provider investigation may proceed without concurrent writers on shared files. A route cannot be promoted before its required gates pass.
-
-The scripts `test:core`, `test:no-pi`, `test:runtime-contract`, `test:fx`, `spike:fx` and `bench:runtime` already exist. Extend them rather than reimplementing completed scaffolding. Run package commands from `tools/pi-subagent-bridge`. ACP/child files and modes below are proposed; document their runnable commands with their implementation.
-
-#### Phase 0 — Repair recovery and budgets
-
-**Prerequisite:** supported Node/development tooling; owner-RPC cases additionally require Unix sockets. Unavailable sockets park that proof, not the direct lifecycle/supervisor repairs. **Owns:** FX/lifecycle/session fixtures and associated fixes.
-
-Reproduce deadline and cancellation through the real shared lifecycle and supervisor with deterministic executables. Each leaves valid native identity, yet current resume refuses it. Preserve a validated continuation token independently of successful output after verified termination. Cover nonzero failure, corrupt/missing identity, changed scope/pins and unknown termination; retain attempts, steer budgets and no-replay behavior.
-
-Persist/report effective wall and step limits at admission and observation. Distinguish timeout, step exhaustion/incomplete, cancellation, quota, task failure and unknown termination. Keep 15-minute/20-step pilot defaults separate from the admitted production budget. Missing legacy fields stay unknown.
-
-**Exit evidence:** regressions fail before the fix and pass afterward on supported Node; `npm run test:fx` and targeted session cases pass; production policy output is unchanged. Run affected owner cases where sockets are available and record unavailable proof separately. Land fixes and regressions together. Reverify affected independence contracts rather than restarting completed work.
-
-#### Phase 1 — One ACP worker through recovery
-
-**Prerequisite:** Phase 0; resolve or reproduce the released-binary session-creation failure on a supported host. **Owns:** proposed ACP adapter, runtime-control boundary, process supervisor and experiment fixtures.
-
-Run one FX process per worker over stdio ACP. The synchronous FX start interface and final-JSON supervisor cannot support this unchanged. Add async session admission, correlated events, prompt/cancel/load/resume and negotiated steering while retaining shared state, leases and owner receipts. Persist native identity as soon as admission is proven; never use newest-session or `last` discovery.
-
-Use private HOME/configuration, fixed cwd and explicit MCP/tool grants. Validate saved provider/model/effort and controls on every continuation; saved settings can differ from launch overrides. Where possible, advertise only the admitted effort in route-specific metadata, and test retry request bodies. Hooks are observation, not enforcement. Disable helper model work or account for its route and usage.
-
-Client-supplied MCP does not by itself exclude approved project MCP merging. Prove that ambient/project settings cannot widen access; stdio server commands use absolute managed paths. Do not enable full-access to suppress permission prompts: allow required operations explicitly and surface unexpected permission/input requests as blocked.
-
-Preserve pending/delivered/dropped steering states; protocol acceptance is not model absorption. Replay cannot duplicate delivery. Verify cancellation and owned tool-process termination before continuation or lease release.
-
-**Exit evidence:** a real pinned binary with a deterministic local provider completes edits, exact-session correction, cancel/resume, timeout/resume, failed-tool recovery and steering during a tool. Hostile read-only calls, changed pins, ambiguous termination and replay have discriminating outcomes. Extend `test:fx`, the FX runtime-contract selection and local spike runner. An unresolved session-creation error prevents accepting this slice.
-
-#### Phase 2 — First live Pi-dependent replacement
-
-**Prerequisite:** Phase 1 and authorized OpenCode Go access. **Owns:** live profile and paired evidence.
-
-Start with `opencode-go/deepseek-v4.1-flash` at high effort. Compare Pi and FX through the same bridge, exact route, instructions and tool permissions: investigation, one-file repair, multi-file change and mandatory correction. Cap the batch at six new admissions and two corrections, with explicit wall/step bounds. Exercise pre-edit quota and post-edit failure separately.
-
-Earlier Go runs proved auth, the session header and quota handling, not inference. The reported reset in roughly 14 days was historical; recheck account access once on the execution host. Park unavailable proof without repeated paid retries. The Codex profile may prove other lifecycle behavior but cannot discharge this Pi-dependent gate.
-
-**Exit evidence:** actual FX inference and same-session correction produce useful work with independent parent checks. Exact model/provider/effort is supported by transport fixtures and available runtime evidence. Separate requested and completing backends; Codex fallback proves orchestration continuity only. Partial edits or uncertain termination never authorize another-model replay.
-
-#### Phase 3 — Independent research tools
-
-**Prerequisite:** Phase 1 for worker integration; packaging inspection can begin earlier. **Owns:** optional pinned MCP closure, explicit tool policy and evidence persistence.
-
-Configured scoped Pi workers lack pi-web-access, so this is an explicit addition. Package standalone `pi-web-access-mcp` 0.48.0 through the existing managed dependency mechanism. Grant only `web_search`, `fetch_content`, `get_search_content` and `source_check` to approved roles; no Pi SDK, ambient extensions or runtime package download.
-
-Use worker-private configuration/cache and separate search credentials. Standalone mode lacks Pi-login authentication and several Pi UI/generated-content features; recent-result memory disappears at process exit. Persist URLs, passages, retrieval times, errors and citations, or report expired handles explicitly. Coding subscriptions do not automatically entitle search; FX's Gateway/Exa built-in search does not establish search on custom subscription lanes.
-
-**Exit evidence:** offline tests prove dependency isolation, grants, bounded output, cancellation and restart behavior. An authorized live search/fetch/citation task with usable resumed evidence establishes provider usefulness. Missing access is explicit and cannot silently select another billable model or expose another session's mailbox.
-
-#### Phase 4 — Controlled child workers
-
-**Prerequisite:** Phase 1 and root recovery/owner controls. **Owns:** minimal child controller, per-parent MCP, durable group accounting and lease changes.
-
-Replace only the consumed pi-subagents contract: async spawn/status/wait/result, errors/usage, steer/cancel/resume and one nested generation. UI, missions, schedules, memory and generic workflows are outside this use case.
-
-Derive parent identity, cwd, scope, provider policy and depth from trusted admission state. Do not expose unrestricted public `worker_start` to the model. Children use the immutable parent policy and equal-or-weaker typed lattice, including provider exceptions. Reject stronger tiers, alternate providers/models, new workspaces, broader tools/extensions and grandchildren before launch. Bound concurrency, inherited remaining time and work.
-
-Keep children under the root lease with deliberate write coordination. Current release observes root termination; extend it to require every descendant capable of writing to be stopped. Persist child/run IDs and deduplicated spawn/control intents. Unknown spawn cannot authorize duplication. Root cancellation propagates to children and owned tools with verified termination; retained sessions support deliberate correction.
-
-**Exit evidence:** a useful parent/child task passes independent combined-diff checks. Authority overrides fail before launch. Root completion/crash/cancel cannot release a writing group; restart/replay have one effect; no descendant escapes scope/accounting. These are authority and lifecycle controls, not an OS sandbox.
-
-#### Phase 5 — Remaining routes, platforms and long sessions
-
-**Prerequisite:** accepted lifecycle plus each route's required capabilities. **Owns:** transport tests, platform pins/install and context-pressure qualification.
-
-Qualify Contributor Spark scout/medium and mechanic/high separately from DeepSeek. Muse requires authenticated SDK/`muse serve` subscription transport, parked tool calls, context/prefix handling, fork/continuation and cancellation. Devin SWE-2.1 requires CLI auth/catalog, three-variant effort mapping, reasoning replay and tool-result/error semantics. Native CLI/ACP custom protocols and headers do not automatically replace either adapter. Extract necessary transport behavior or qualify a native executor; retain Pi until an equivalent passes or the owner explicitly retires that route.
-
-Qualify macOS ARM64, Linux x86-64 musl and Linux ARM64 musl with verified artifacts. Version output/ACP handshake on this audit host does not prove a native Alpine lifecycle. Test long context/compaction, restoration, auth refresh, research restart and descendant cleanup.
-
-**Exit evidence:** every retained Pi-dependent route has a useful equivalent at its exact effort; each claimed platform passes lifecycle/install gates. A clean installation runs the required matrix with Pi imports/spawns/credentials trapped. Skipped core cases are not no-Pi proof. External consumers require their own available authorized environments.
-
-#### Phase 6 — Measure, decide and retire dependencies
-
-**Prerequisite:** required route/capability/platform cells for the intended rollout. **Owns:** matched measurement, promotion proposal, rollback and eventual packaging changes.
-
-Measure accepted tasks through the same bridge with matched model/effort/tools and interleaved runs. Record cold/warm overhead, accepted-task time, full process-tree peak memory, installed bytes, usage, failure rates and recovery. Include Node, tools and research/child sidecars. Unknown usage stays unknown. A native binary size versus a compressed Pi archive proves no resource advantage.
-
-Recommend one-route-at-a-time promotion with rollback to the retained adapter. Remove Pi execution dependencies only when required lanes are replaced or explicitly retired. Migrate any remaining distribution consumers separately before uninstalling the distribution. Historical Pi sessions remain inspectable under their original identity.
-
-**Exit evidence:** the intended no-Pi setup is useful, recoverable and compatible with real consumers; measured benefit justifies maintenance. Promotion/removal follow an accepted decision, not a handshake or executable rename.
-
-### Acceptance matrix
-
-Extend existing behavior tests. Separate source support, fake-process proof, real-binary deterministic proof and live intended-provider proof.
-
-| Contract | Required evidence |
-| --- | --- |
-| Admission/completion | Admitted is not complete; early output cannot hide a live process. Malformed, oversized, truncated or mismatched output never becomes success. |
-| Ownership/replay | Reject stale generations/targets. Command IDs have one effect. Crash between intent and receipt stays uncertain; never cancel a reused PID. |
-| Leases/descendants | Concurrent roots admit at most one writer per worktree. Unknown/writing descendants retain protection after root completion. Cancellation acknowledgement is insufficient. |
-| Scope/acceptance | Preserve clean linked-worktree/base-HEAD checks; detect tracked, untracked, deleted, out-of-scope and HEAD-changing effects. Parent proof is independent; Git checks are not containment. |
-| State/budgets | Legacy sessions stay readable; new records persist exact pins and effective bounds. Missing data stays unknown. No silent route/runtime conversion. |
-| Continuation/steering | Exact session/worktree/pins, no overlapping turns or scope expansion, preserved attempt/steer accounting and truthful delivery states. |
-| Failover | Only approved pre-edit provider-unavailability with verified termination advances along the admitted snapshot; task failure, partial writes and uncertainty do not. |
-| Observation | Inspection/watch/campaign and owner reads do not start providers or mutate leases. Missing adapters do not break other history; retain explicit status advancement. |
-| Independence | Core installation/public dispatch/non-Pi lifecycle use no Pi. Optional Pi qualification remains usable. Optional MCP closures are pinned without runtime dependency resolution. |
-| FX isolation | Verify effective model/provider/effort, retries, saved settings and MCP/tool grants. No ambient widening, coordinator credentials or unrestricted fanout. |
-| Read-only work | Attempt alternate writes/shell escapes in disposable fixtures. Distinguish prevention from detection; admit a tier only when required controls hold. |
-| Interruption | Stop before response, during a write and after a write before persistence. Preserve identity and partial effects without duplicate work. |
-| Consumers/platforms | Preserve CLI/MCP/owner v1 receipts and foreign registrations. Agentctl, agent mail and each native platform have distinct evidence. |
-
-### Blocked proof and retry conditions
-
-| Gate | Current evidence / retry condition |
-| --- | --- |
-| Supported contracts | Audit used Node 24; rerun affected fixtures on Node 26 with development tools. Reproduce the no-Pi owner case where Unix sockets are permitted. |
-| ACP execution | Resolved on macOS ARM64: `-32603` comes from the `--provider` override; select the provider through private settings. Linux ACP still needs native execution proof. |
-| Live account/model | Rechecked November 19, 2026: Go returned 429 `GoUsageLimitError` (monthly, about 10 days to reset); no FX-owned Codex login. Retry after the reset; use the printed login handoff, never unrelated client credentials. |
-| Native platforms | ACP pilot passes natively on macOS ARM64 and Linux ARM64 musl (container), and on Linux x86-64 musl under emulation; native x86-64 hardware and a full Alpine install via the provisioner remain unproven. |
-| External consumers | Agentctl peers were not exercised in this audit. Preserve local receipt/environment-scrubbing fixtures; integration needs the relevant checkout/authorized host. Agent mail is now the supported cross-host transport. |
-| Provider retirement | Go Spark, Muse and Devin equivalents remain unqualified. DeepSeek/Codex success cannot clear them. |
-
-Update a gate with exact revision, command, result and remaining limit. Do not repeat unchanged failures or broaden unrelated suites. Follow [development checks](development.md) and the affected contract tests.
-
-### Verdict and stop conditions
-
-**Current verdict: limited-go for the next bounded experiment; no Pi replacement claim.** Runtime independence and historical CLI qualification retain value. ACP is the recommended next transport, with a real session-creation blocker still to resolve.
-
-A **go** recommendation requires lifecycle, isolation, exact-route task quality and platform evidence for its scope. A **limited-go** names excluded routes/capabilities/platforms. A **no-go** records the concrete defect or unacceptable implementation cost and preserves the neutral core and reproduction. Stop expanding the project merely to make FX win.
-
-Provider economics, native harness policy, agent mail enrollment and real-home configuration remain outside this documentation change. Whole-distribution removal, broad renaming and deployment are distinct migrations. Use the [dated audit](verification/fx-subagent-parity-audit-2026-11-19.md), [bridge contract](../tools/pi-subagent-bridge/README.md) and pinned source when upstream behavior is uncertain.
+- [FX live qualification and production budgets](verification/fx-live-qualification-2026-12-16.md)
+- [Archived execution history](verification/fx-campaign-history-2026-12-16.md) (November decisions, phase records and audit narratives moved verbatim on 2026-12-16)
+- [Dated parity audit](verification/fx-subagent-parity-audit-2026-11-19.md)
+- [Runtime-independence evidence](verification/runtime-independence.md) and [original CLI spike](verification/runtime-independence-fx.md)
+- [Bridge contract](../tools/pi-subagent-bridge/README.md)
 
 ## Later
 

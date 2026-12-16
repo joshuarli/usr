@@ -747,6 +747,8 @@ export proc install(site: sync_locked.Site, root: Path) -> Result[sync_locked.Ef
     }
   }
   var claims = outcome.claims + [sync_locked.owned("D", pi_root)]
+  let install_lock = fp"{pi_root.parent()}/{pi_root.basename()}.install.lock"
+  if sync_locked.followed_file(install_lock) { claims = claims.push(sync_locked.owned("F", install_lock)) }
   if sync_locked.followed_dir(cache) and !(cache.is_symlink() ?? false) { claims = claims.push(sync_locked.owned("D", cache)) }
   if is_legacy_runtime(legacy) { claims = claims.push(sync_locked.owned("D", legacy)) }
   let recorded = sync_locked.owned("F", fp"{site.state}/pi")

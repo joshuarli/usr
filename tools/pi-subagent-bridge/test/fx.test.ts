@@ -14,6 +14,7 @@ import { piAdapter } from "./harness-fixtures.ts"
 import { decodeSession, encodeSession, type ExecutionPlan, type FxFallbackPlan } from "../src/session.ts"
 import type { CommandRun } from "../src/process-run.ts"
 import { PI_RUN_DEADLINE_MS } from "../src/tier-policy.ts"
+import { usageRecord } from "../src/usage-record.ts"
 
 const runtime = bridgeFixture()
 after(() => runtime.close())
@@ -612,6 +613,7 @@ let buf='',sid=null;
 process.stdin.on('data',d=>{buf+=d;let i;while((i=buf.indexOf('\\n'))>=0){const line=buf.slice(0,i);buf=buf.slice(i+1);if(line.trim())handle(JSON.parse(line))}});
 process.stdin.on('end',()=>process.exit(0));
 function open(id){sid=id;const dir=p.join(home,'sessions/v2',id);fs.mkdirSync(dir,{recursive:true});if(!fs.existsSync(p.join(dir,'log.jsonl')))fs.writeFileSync(p.join(dir,'log.jsonl'),JSON.stringify({v:1,kind:'session_created',id,workspace:process.cwd(),role:'root'})+'\\n')}
+function appendCalls(rows){const log=p.join(home,'sessions/v2',sid,'log.jsonl');fs.appendFileSync(log,rows.map(data=>JSON.stringify({v:1,seq:2,ts:Date.now(),kind:'item',turn:1,type:'model_call',data})).join('\\n')+'\\n')}
 function config(){return[{id:'provider',currentValue:'fixture'},{id:'model',currentValue:mode==='wrong-pin'?'other-model':model},{id:'effort',currentValue:effort}]}
 let prompt=null;
 function handle(m){
@@ -627,6 +629,23 @@ function handle(m){
     if(mode==='stream-conflict')return send({id:m.id,error:{code:-32603,message:'ConflictingIdentity'}});
     if(mode==='permission')return send({id:'perm-1',method:'session/request_permission',params:{sessionId:sid,toolCall:{toolCallId:'t1'},options:[]}});
     if(mode==='steps')return send({id:m.id,result:{stopReason:'max_turn_requests'}})
+    if(mode==='compaction-heavy'){
+      const turnIn=[4000,4000,4000,4000,4000,4998],turnOut=[1000,1000,1000,1000,1000,1391];
+      const compIn=[6057,6057,6057,6057,6059],compOut=[1115,1115,1115,1115,1119],compCache=[4000,4000,4000,4224,4000],compWrite=[64,0,0,0,0],compReason=[100,100,100,100,10];
+      appendCalls([
+        ...turnIn.map((v,i)=>({purpose:'turn',outcome:'completed',provider:'fixture',model:'fixture-model',input_tokens:v,output_tokens:turnOut[i]})),
+        ...compIn.map((v,i)=>({purpose:'compaction',outcome:'completed',provider:'fixture',model:'fixture-model',input_tokens:v,output_tokens:compOut[i],cache_read_tokens:compCache[i],cache_write_tokens:compWrite[i],reasoning_tokens:compReason[i]})),
+        {purpose:'compaction',outcome:'failed',provider:'fixture',model:'fixture-model',failure:'unavailable',input_tokens:null,output_tokens:null}
+      ]);
+      send({method:'session/update',params:{sessionId:sid,update:{sessionUpdate:'agent_message_chunk',content:{type:'text',text:'PROOF fixture\\nACCEPTANCE: met'}}}});
+      return send({id:m.id,result:{stopReason:'end_turn',usage:{inputTokens:24998,outputTokens:6391,cacheReadTokens:14336,cacheWriteTokens:256,reasoningTokens:5990}}})}
+    if(mode==='turn-only'){
+      appendCalls([
+        {purpose:'turn',outcome:'completed',provider:'fixture',model:'fixture-model',input_tokens:6,output_tokens:2},
+        {purpose:'turn',outcome:'completed',provider:'fixture',model:'fixture-model',input_tokens:4,output_tokens:2}
+      ]);
+      send({method:'session/update',params:{sessionId:sid,update:{sessionUpdate:'agent_message_chunk',content:{type:'text',text:'PROOF fixture\\nACCEPTANCE: met'}}}});
+      return send({id:m.id,result:{stopReason:'end_turn',usage:{inputTokens:10,outputTokens:4,cacheReadTokens:5,cacheWriteTokens:2,reasoningTokens:3}}})}
     send({method:'session/update',params:{sessionId:sid,update:{sessionUpdate:'tool_call',toolCallId:'t0',name:'read_file',status:'pending'}}});
     send({method:'session/update',params:{sessionId:sid,update:{sessionUpdate:'agent_message_chunk',content:{type:'text',text:'PROOF fixture\\nACCEPTANCE: met'}}}});
     return send({id:m.id,result:{stopReason:'end_turn',usage:{inputTokens:1,outputTokens:1}}})}
@@ -667,9 +686,70 @@ test("an ACP worker publishes its exact native session at admission and complete
   assert.equal(done.acceptance_claim, "met")
   const run = acpRun(f, admitted.session_id)
   assert.equal(JSON.parse(readFileSync(run.output + ".native.json", "utf8")).session_id, "acp-native")
-  assert.equal(JSON.parse(readFileSync(run.output, "utf8")).termination, "verified")
+  const receipt = JSON.parse(readFileSync(run.output, "utf8"))
+  assert.equal(receipt.termination, "verified")
+  assert.equal(receipt.usage_source, "receipt")
+  assert.equal(receipt.inclusive_usage, null)
+  const usage = done.usage as Exclude<typeof done.usage, "unknown">
+  assert.equal(usage.tokens?.input_tokens, 1)
+  assert.equal(usage.tokens?.output_tokens, 1)
+  assert.equal((usage.native as Record<string, unknown>).usage_source, "receipt")
   const job = JSON.parse(readFileSync(run.output + ".job.json", "utf8"))
   assert.deepEqual(job.args.slice(job.args.indexOf("--provider"), job.args.indexOf("--provider") + 2), ["--provider", "fixture"])
+})
+
+test("an ACP compaction-heavy run includes compaction model_call usage without double-counting turn rows", async t => {
+  const f = acpFixture(t, "compaction-heavy")
+  const admitted = await f.bridge.start(f.repo.cwd, "fixture", "worker", f.scope, "task")
+  const done = await acpSettled(f.bridge, f.repo.cwd, admitted.session_id)
+  assert.equal(done.state, "succeeded")
+  const run = acpRun(f, admitted.session_id)
+  const receipt = JSON.parse(readFileSync(run.output, "utf8"))
+  assert.deepEqual(receipt.usage, { inputTokens: 24998, outputTokens: 6391, cacheReadTokens: 14336, cacheWriteTokens: 256, reasoningTokens: 5990 })
+  assert.equal(receipt.usage_source, "acp+events")
+  assert.deepEqual(receipt.inclusive_usage, { inputTokens: 55285, outputTokens: 11970, cacheReadTokens: 34560, cacheWriteTokens: 320, reasoningTokens: 6400 })
+  const usage = done.usage as Exclude<typeof done.usage, "unknown">
+  assert.deepEqual(usage.tokens, {
+    input_tokens: 55285, output_tokens: 11970, reasoning_tokens: 6400,
+    cache_read_tokens: 34560, cache_write_tokens: 320, total_tokens: null,
+  })
+  assert.equal(usage.provenance, "reported")
+  const native = usage.native as Record<string, unknown>
+  assert.deepEqual(native.acp_usage, receipt.usage)
+  assert.equal(native.usage_source, "acp+events")
+})
+
+test("an ACP turn-only run keeps receipt turn usage without double-counting turn rows", async t => {
+  const f = acpFixture(t, "turn-only")
+  const admitted = await f.bridge.start(f.repo.cwd, "fixture", "worker", f.scope, "task")
+  const done = await acpSettled(f.bridge, f.repo.cwd, admitted.session_id)
+  assert.equal(done.state, "succeeded")
+  const receipt = JSON.parse(readFileSync(acpRun(f, admitted.session_id).output, "utf8"))
+  assert.deepEqual(receipt.usage, { inputTokens: 10, outputTokens: 4, cacheReadTokens: 5, cacheWriteTokens: 2, reasoningTokens: 3 })
+  assert.equal(receipt.usage_source, "acp+events")
+  assert.deepEqual(receipt.inclusive_usage, receipt.usage)
+  const usage = done.usage as Exclude<typeof done.usage, "unknown">
+  assert.deepEqual(usage.tokens, {
+    input_tokens: 10, output_tokens: 4, reasoning_tokens: 3,
+    cache_read_tokens: 5, cache_write_tokens: 2, total_tokens: null,
+  })
+  assert.deepEqual((usage.native as Record<string, unknown>).acp_usage, receipt.usage)
+})
+
+test("a CLI FX run falls back to receipt usage and marks its source", async t => {
+  const f = fixture(t), run = f.fx.start(f.request)
+  const result = await ended(run)
+  assert.equal(result.state, "succeeded")
+  const raw = result.result?.usage
+  assert.ok(raw !== null && typeof raw === "object")
+  assert.equal((raw as Record<string, unknown>).usage_source, "receipt")
+  const usage = usageRecord(raw, run.started_at, new Date().toISOString())
+  assert.deepEqual(usage.tokens, {
+    input_tokens: 1, output_tokens: 1, reasoning_tokens: null,
+    cache_read_tokens: null, cache_write_tokens: null, total_tokens: null,
+  })
+  assert.equal(usage.provenance, "reported")
+  assert.deepEqual((usage.native as Record<string, unknown>).acp_usage, { input_tokens: 1, output_tokens: 1 })
 })
 
 test("an ACP worker whose effective pins differ from admission stops before prompting and cannot be resumed as success", async t => {

@@ -17,7 +17,7 @@ Planning only: it turns a goal into a draft campaign in `docs/roadmap.md` worth 
 - **An approved artifact is the spec.** If earlier work left owner-approved output (reviewed mocks, a frozen baseline, a reference), the campaign reproduces it. It does not reinterpret it.
 - **Every deliverable has runnable proof** with an explicit threshold. Build the minimum missing gate for the first edit class and schedule one real end-to-end pilot before expanding the harness. Give each infrastructure item an exit test and the delivery it must unblock.
 - **Read the roadmap** (`docs/roadmap.md`), its **Later** entries, the git history of its past campaigns, and `DECISIONS.md`. Reuse their house style, sequence the new items against the ones already planned, and design out why the weak ones fell short (a goal judged by words, not artifacts).
-- **Settle what the evidence settles.** Technical blockers go in the plan as parent work. Do not ask the owner about them; preflight asks the one batch of owner decisions, so do not run a second round.
+- **Settle what the evidence settles.** Prescribe the selected donor, revision, tools and architecture where the evidence warrants them. Carry forward existing research and its conclusions; do not assign another selection survey to implementers. Technical blockers go in the plan as parent work. Do not ask the owner about them; preflight asks the one batch of owner decisions, so do not run a second round.
 - **No code.** Write the roadmap and the files it needs to be executable, nothing else. Commit only the roadmap.
 
 ## Steps
@@ -29,7 +29,7 @@ Planning only: it turns a goal into a draft campaign in `docs/roadmap.md` worth 
    - *Speed, size:* `make-it-fast` and `benchmark-checklist`; a baseline, a noisy-host rule (counts and CPU, medians of interleaved runs), a target.
    - *Looks, layout:* approved images as the spec; browser screenshots diffed against them with `odiff` and a threshold per surface, plus a structural check that no text or datum was lost.
    - *Behavior parity:* `reference-parity`. *Storage, wire formats:* the `durable-state` standard.
-5. **Decompose and phase** per preflight's Sequence rules. Build foundations that every lane needs (shared stylesheet, harness, types) first, by the coordinator or one lane, never in parallel. Name each slice's acceptance command and the milestones that run the full suite.
+5. **Decompose and phase** per preflight's Sequence rules. Build only the shared foundations needed to release the next lanes, with one writer per shared contract. Independent work can start before those foundations finish. Name each slice's acceptance command and the milestones that run the full suite.
 6. **Execution authority.** State which effects execution needs the owner to authorize and forbid the rest. Proof that needs unavailable hardware or hosts goes on **Needs environment**.
 7. **Write** the campaign into `docs/roadmap.md` under the [one-roadmap rule](../orchestrate/references/campaigns.md#prepare) and in [the final doc shape](../campaign-preflight/references/procedure.md#shape-of-the-final-doc), remove its **Later** entry, and commit.
 8. **Preflight it.** Apply `campaign-preflight` to the draft, including the `blast-radius` proof of the foundation. Do not stop at a draft.

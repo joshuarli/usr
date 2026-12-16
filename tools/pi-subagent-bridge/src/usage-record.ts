@@ -29,8 +29,8 @@ const TOKEN_KEYS = {
   input_tokens: ["input_tokens", "input", "prompt_tokens", "inputTokens"],
   output_tokens: ["output_tokens", "output", "completion_tokens", "outputTokens"],
   reasoning_tokens: ["reasoning_tokens", "reasoning", "reasoning_output_tokens", "reasoningTokens"],
-  cache_read_tokens: ["cache_read_tokens", "cache_read", "cached_input_tokens", "cache_read_input_tokens", "cacheRead"],
-  cache_write_tokens: ["cache_write_tokens", "cache_write", "cache_creation_input_tokens", "cacheWrite"],
+  cache_read_tokens: ["cache_read_tokens", "cache_read", "cached_input_tokens", "cache_read_input_tokens", "cacheRead", "cacheReadTokens"],
+  cache_write_tokens: ["cache_write_tokens", "cache_write", "cache_creation_input_tokens", "cacheWrite", "cacheWriteTokens"],
   total_tokens: ["total_tokens", "total", "totalTokens"],
 } as const
 

@@ -53,3 +53,16 @@ test("distinguishes estimated and mixed cost evidence", () => {
   const preference = usageRecord({ cost_reported_usd: 0.3, cost_estimated_usd: 0.2 }, START, END)
   assert.deepEqual(preference.cost, { usd: 0.3, kind: "reported" })
 })
+
+test("normalizes FX ACP and CLI cache and reasoning keys", () => {
+  const acp = usageRecord({ inputTokens: 24998, outputTokens: 6391, cacheReadTokens: 14336,
+    cacheWriteTokens: 256, reasoningTokens: 5990 }, START, END)
+  assert.deepEqual(acp.tokens, {
+    input_tokens: 24998, output_tokens: 6391, reasoning_tokens: 5990,
+    cache_read_tokens: 14336, cache_write_tokens: 256, total_tokens: null,
+  })
+  const cli = usageRecord({ input_tokens: 10, output_tokens: 4, cache_read_tokens: 7,
+    cache_write_tokens: 2 }, START, END)
+  assert.equal(cli.tokens?.cache_read_tokens, 7)
+  assert.equal(cli.tokens?.cache_write_tokens, 2)
+})

@@ -448,6 +448,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       ["dotfiles/base/.agents/skills/instabox-move-repo/scripts/deps.sh"], needs: ["shellcheck"]),
     chk("ruff", [PYTHON], ["uvx", RUFF, "check", "{file}"], ["*.py"], needs: ["uvx"], per_file: true, lint: true),
     chk("ty", [PYTHON], ["uvx", TY, "check", "{file}"], ["*.py"], needs: ["uvx"], per_file: true, lint: true),
+    chk("ty-config", [Area(label: "Python type-checker configuration (`ty.toml`)")], ["uvx", TY, "check"], ["ty.toml"], needs: ["uvx"], lint: true),
     chk("markdown-links", [MARKDOWN], ["dotfiles/base/.local/bin/mdtool", "links", "--untracked", "{file}"], ["*.md"], per_file: true),
     chk("hook-fastpath", [HOOK_FASTPATH], py(["tools/hook-fastpath/test_replay.py", "tools/hook-fastpath/test_shell.py"]), ["tools/hook-fastpath/", "harnesses.json",
       "dotfiles/base/.claude/settings.json", "dotfiles/base/.codex/config.toml", "dotfiles/base/.config/devin/",

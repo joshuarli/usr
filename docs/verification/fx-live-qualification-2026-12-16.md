@@ -269,3 +269,51 @@ diagnostic jobs. A continuation was not needed and was not run.
 
 - ConflictingIdentity root-caused: **Y** — upstream FX 0.0.20 `chat_completions_protocol` reducer rejects conflicting provider SSE identity; bridge classification now names it `stream_error` / `FX provider stream error: ConflictingIdentity`. The original failed stream's specific conflicting field was not captured and cannot be reconstructed.
 - Compaction verdict obtained: **Y** — 5 live automatic compactions ran; ACP-reported usage matches turn-only rows and excludes compaction helper usage.
+
+### Inclusive accounting and upstream compaction defect (2026-12-16)
+
+**Upstream defect (documented only; no upstream issue filed).** FX `0.0.20`
+(`1da8221cafc4df7893d5afd78ede6b93f1413837`) omits automatic-compaction inference
+usage from the ACP `session/prompt` result. In
+`src/core/agent/runtime/orchestrator.zig`, automatic compaction constructs
+`CompactorCaller` without `usage_total`, so `src/core/agent/runtime/text_completion.zig`
+records each compaction request as a session-log `model_call` row with
+`purpose=compaction`, and the row's `input_tokens`/`output_tokens` are excluded from
+`agent.turn_usage`. `src/acp/prompt.zig` reports `agent.turn_usage` from
+`session/prompt`; manual `/compact` is a separate path that tracks `compact_usage`
+and adds it to `usage_total`.
+
+**Reproduction pointers.** `tools/pi-subagent-bridge/experiment/fx/live-followup.mjs`
+mode `compaction` (pinned FX binary `/Users/josh/usr/.work/tmp/fx20/fx`; report
+`.work/tmp/fx-followup-compaction-r2wblX/report.json`; session `Zw6uOGPtwbw4`,
+`auto_compact_percent=10`, `context_window=20000`, `max_output_tokens=4096`).
+ACP reported `inputTokens=24998`, `outputTokens=6391`, `cacheReadTokens=14336`,
+`reasoningTokens=5990` for 6 `purpose=turn` rows; 5 `purpose=compaction` rows held
+`input_tokens=30287`, `output_tokens=5579`, giving inclusive totals
+`input_tokens=55285`, `output_tokens=11970` (54.8% of input omitted from ACP usage).
+Compaction trace lines also report cache-read tokens beyond the ACP
+`cacheReadTokens=14336`.
+
+**Bridge-side accounting fix.** `src/fx-acp-supervisor.ts` records the FX session
+`log.jsonl` byte offset before prompting and, when writing the schema-2 receipt,
+sums the appended `model_call` rows. It carries additive receipt fields
+`inclusive_usage` (ACP turn usage plus every non-`turn` row, never double-counting
+`turn` rows) and `usage_source` (`acp+events` or `events` when event rows are
+available; `receipt` fallback otherwise). `src/fx.ts` passes the inclusive usage
+to normalization while keeping the raw ACP value visible under
+`native.acp_usage` and marking `native.usage_source`; the CLI transport has no
+event stream and falls back to the receipt `usage` marked `usage_source=receipt`.
+`src/usage-record.ts` now maps FX's `cacheReadTokens` and `cacheWriteTokens` keys
+alongside the snake-case CLI and event keys.
+
+**Verification.** New tests use the recorded compaction-heavy input/output totals
+with cache counts on the fixture rows (compaction rows add
+`cache_read_tokens=20224`, giving inclusive `cache_read_tokens=34560`,
+`cache_write_tokens=320`, `reasoning_tokens=6400`), a turn-only fixture (no
+double-counting), and a CLI receipt-fallback fixture. Before the fix the new
+compaction/usage tests failed (ACP usage reported `24998/6391` and normalized
+`cache_read_tokens=null`; `usage_source` absent); after:
+`env -u USR_NATIVE_PARENT TMPDIR="$PWD/.work/tmp" npm --prefix
+tools/pi-subagent-bridge run test:fx` -> exit `0`, 46/46 tests passed;
+`TMPDIR="$PWD/.work/tmp" npm --prefix tools/pi-subagent-bridge run typecheck` ->
+exit `0`.
