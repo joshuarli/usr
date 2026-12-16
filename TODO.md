@@ -159,16 +159,6 @@ Next: 220
 - **Effort:** M
 - **Blocked by:** hardware: a disposable macOS host to exercise setup/preference mutations and verify resulting state and recovery
 
-### USR-194 · P4 · Codex node_repl MCP entry sits in the shared base layer with macOS paths
-
-- **Area:** Dotfiles · Codex config
-- **Where:** dotfiles/base/.codex/config.toml (node_repl); docs/harness-lean.md
-- **Problem:** node_repl is configured in the base-layer Codex config with hard-coded /Users/josh paths in its env, so Linux hosts get a broken MCP entry. Codex reads a single config.toml, so a darwin-layer copy would collide with the base link. USR-124 left this part undone.
-- **Recommendation:** Decide how platform-specific Codex config is produced (a generated per-platform block or a layer-merge feature), then move node_repl to darwin and derive its paths from HOME. Acceptance: a Linux scratch-home links a Codex config with no node_repl entry.
-- **Fix with:** single-source-of-truth
-- **Effort:** S
-- **Blocked by:** owner: decide generated per-platform Codex config block versus a sync layer-merge feature for single-file configs
-
 ### USR-201 · P4 · mail.py has a type defect that needs a usr-hook release to fix
 
 - **Area:** agent-mail · types
