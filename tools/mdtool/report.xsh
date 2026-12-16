@@ -80,6 +80,7 @@ export proc emit(findings: List[links.Finding], total_files: Int, opts: Options)
   emit_with_summary(findings, total_files, opts, "")
 }
 
+## Emit the shared report with an optional command-specific summary suffix.
 export proc emit_with_summary(findings: List[links.Finding], total_files: Int, opts: Options, extra: Str) -> Result[Int, Error] {
   let ordered = findings |> sort-by(finding_key) |> collect()
   if opts.json_lines {

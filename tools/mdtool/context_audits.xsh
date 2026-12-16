@@ -66,6 +66,7 @@ proc inspect(ctx: repository_scope.Scope, opts: cli_options.Options, snapshot: g
   Ok(Read(findings: rows, unavailable:, count: paths.len()))
 }
 
+## Read an audit's current and optional historical repository contexts and emit its report.
 export proc execute(opts: cli_options.Options) -> Result[Int, Error] {
   if opts.command == "pointers" { let _pattern = pointers.label_pattern(opts.labels)? }
   let ctx = repository_scope.open(opts.root, opts.untracked)?
