@@ -24,6 +24,12 @@ proc assert_eq_int(label: Str, got: Int, want: Int) -> Result[Unit, Error] {
   Ok()
 }
 
+proc wait_detail(code_file: Path, err_file: Path, out_file: Path) -> Result[Str, Error] {
+  let code = code_file.read_text()?.trim()
+  return Ok(code) when code == "0"
+  Ok(f"{code} err={err_file.read_text() ?? "?"} out={out_file.read_text() ?? "?"}")
+}
+
 proc assert_true(label: Str, cond: Bool) -> Result[Unit, Error] {
   if !cond {
     return fail(f"{label}: assertion failed")
@@ -1134,15 +1140,17 @@ proc test_claude_concurrent_waiters_reclaim_dead_lock(launcher: Path, scratch: P
   let w2 = fp"{r.root}/w2.json"
   let c1 = fp"{r.root}/c1"
   let c2 = fp"{r.root}/c2"
+  let e1 = fp"{r.root}/e1"
+  let e2 = fp"{r.root}/e2"
   let one = shell_quote(launcher.display()) + " wait " + shell_quote(out.display()) + " --timeout 60 --auto-continue 2 --json"
-  let command = one + " > " + shell_quote(w1.display()) + " & p1=$!; " +
-    one + " > " + shell_quote(w2.display()) + " & p2=$!; sleep 3; : > " + shell_quote(gate.display()) +
+  let command = one + " > " + shell_quote(w1.display()) + " 2> " + shell_quote(e1.display()) + " & p1=$!; " +
+    one + " > " + shell_quote(w2.display()) + " 2> " + shell_quote(e2.display()) + " & p2=$!; sleep 3; : > " + shell_quote(gate.display()) +
     "; wait $p1; echo $? > " + shell_quote(c1.display()) +
     "; wait $p2; echo $? > " + shell_quote(c2.display())
   let racers = invoke(p"/bin/sh", ["-c", command], rig_env(r, env_m))?
   assert_eq_int("the waiter shell exits", racers.code, 0)?
-  assert_eq_str("first waiter exits 0", c1.read_text()?.trim(), "0")?
-  assert_eq_str("second waiter exits 0", c2.read_text()?.trim(), "0")?
+  assert_eq_str("first waiter exits 0", wait_detail(c1, e1, w1)?, "0")?
+  assert_eq_str("second waiter exits 0", wait_detail(c2, e2, w2)?, "0")?
   let rec1 = read_json_map(w1)?
   let rec2 = read_json_map(w2)?
   assert_eq_int("one turn was continued", int_at(rec1, "turns")?, 2)?
@@ -1173,15 +1181,17 @@ proc test_claude_concurrent_auto_continue(launcher: Path, scratch: Path) -> Resu
   let w2 = fp"{r.root}/w2.json"
   let c1 = fp"{r.root}/c1"
   let c2 = fp"{r.root}/c2"
+  let e1 = fp"{r.root}/e1"
+  let e2 = fp"{r.root}/e2"
   let one = shell_quote(launcher.display()) + " wait " + shell_quote(out.display()) + " --timeout 60 --auto-continue 2 --json"
-  let command = one + " > " + shell_quote(w1.display()) + " & p1=$!; " +
-    one + " > " + shell_quote(w2.display()) + " & p2=$!; sleep 3; : > " + shell_quote(gate.display()) +
+  let command = one + " > " + shell_quote(w1.display()) + " 2> " + shell_quote(e1.display()) + " & p1=$!; " +
+    one + " > " + shell_quote(w2.display()) + " 2> " + shell_quote(e2.display()) + " & p2=$!; sleep 3; : > " + shell_quote(gate.display()) +
     "; wait $p1; echo $? > " + shell_quote(c1.display()) +
     "; wait $p2; echo $? > " + shell_quote(c2.display())
   let racers = invoke(p"/bin/sh", ["-c", command], rig_env(r, env_m))?
   assert_eq_int("the waiter shell exits", racers.code, 0)?
-  assert_eq_str("first waiter exits 0", c1.read_text()?.trim(), "0")?
-  assert_eq_str("second waiter exits 0", c2.read_text()?.trim(), "0")?
+  assert_eq_str("first waiter exits 0", wait_detail(c1, e1, w1)?, "0")?
+  assert_eq_str("second waiter exits 0", wait_detail(c2, e2, w2)?, "0")?
   let rec1 = read_json_map(w1)?
   let rec2 = read_json_map(w2)?
   assert_eq_int("one turn was continued", int_at(rec1, "turns")?, 2)?

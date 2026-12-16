@@ -89,9 +89,12 @@ export proc lock_run(run_dir: Path) -> Result[Unit, Error] {
 ## Release the run directory's lock. A lock that is already gone is not an error.
 export proc unlock_run(run_dir: Path) {
   let pid_file = fp"{run_dir}/.lock/pid"
-  if pid_file.exists() ?? false { let _ = pid_file.remove() }
-  let lock = fp"{run_dir}/.lock"
-  if lock.exists() ?? false { let _ = lock.remove() }
+  let pid = process.current_pid() ?? -1
+  if (pid_file.read_text() ?? "").trim() == f"{pid}" {
+    let _ = pid_file.remove()
+    let lock = fp"{run_dir}/.lock"
+    if lock.exists() ?? false { let _ = lock.remove() }
+  }
 }
 
 ## Resolve raw against the working directory and normalize it.
