@@ -13,6 +13,9 @@ export type Inventory = {
   cargo_packages: Map[Str, Bool],
 }
 
+## A prepared span's original command words and quote-stripped command words.
+export type Words = {raw: List[Str], bare: List[Str]}
+
 type Script = {tool: Str, name: Str, explicit: Bool}
 const PLACEHOLDER = rx"""(?u)<[^>]+>|\bNN\b|\{[^}]*\}|\*|\$[A-Za-z_]|\.\.\.|\bpath/to\b|\b(?:owner|org|user)/repo\b|(?:^|[/\s])(?:foo|bar|baz|qux|foobar|xxx|example|your[-_][\w-]*|my[-_][\w-]*|some[-_][\w-]*|[\w-]+-name)(?=[./\s]|$)"""
 const SHELL_COMMENT = rx"(?u)(?:^|\s)#.*$"
@@ -113,16 +116,51 @@ pure make_refs(file: Str, span: spans.Span, foreign: Bool, cmd: List[Str], inven
   out
 }
 
-## Produce command-name findings. The caller still owns path refs and contextual demotions.
-export proc findings(file: Str, span: spans.Span, foreign: Bool, inventory: Inventory) -> List[links.Finding] {
+## Normalize a code span exactly once for both path and command rules.
+export pure words_for(span: spans.Span) -> Words? {
   let token = if span.shell {
     SHELL_COMMENT.replace(span.text, with: "").trim()
   } else {
     DOT_TAIL.replace(TOKEN_EDGES.replace(span.text, with: ""), with: "")
   }
-  return [] when token == "" or (!span.shell and PLACEHOLDER.matches(token))
-  let words = [piece.text for piece in rx"(?u)[^\s\u{1c}-\u{1f}]+".find(token)]
-  let bare = [QUOTE_EDGES.replace(word, with: "") for word in words]
+  return null when token == "" or (!span.shell and PLACEHOLDER.matches(token))
+  let raw = [piece.text for piece in rx"(?u)[^\s\u{1c}-\u{1f}]+".find(token)]
+  let bare = [QUOTE_EDGES.replace(word, with: "") for word in raw]
+  Words(raw:, bare:)
+}
+
+## Apply the shared placeholder rejection used by both command and path rules.
+export pure placeholder(token: Str) -> Bool { PLACEHOLDER.matches(token) }
+
+## Find invoked script arguments without re-tokenizing the span.
+export pure script_targets(lexed: Words, shell: Bool) -> List[Str] {
+  if !shell and lexed.raw.len() == 1 {
+    let one = lexed.raw[0]
+    if one.starts_with("'") or one.starts_with("\"") or rx"(?u)^\./[\w.-]+$".matches(one) { return [] }
+  }
+  var out = []
+  for group in commands(lexed.bare) {
+    let cmd = command_head(group)
+    if cmd.is_empty() { continue }
+    if cmd[0].starts_with("./") or cmd[0].starts_with("scripts/") {
+      out += [cmd[0]]
+    } else if cmd[0] in ["sh", "bash", "zsh", "source", "."] and cmd.len() > 1 and !cmd[1].starts_with("-") {
+      out += [cmd[1]]
+    }
+  }
+  out
+}
+
+## Produce command-name findings. The caller still owns path refs and contextual demotions.
+export proc findings(file: Str, span: spans.Span, foreign: Bool, inventory: Inventory) -> List[links.Finding] {
+  guard let lexed = words_for(span) else { return [] }
+  findings_for(file, span, foreign, inventory, lexed)
+}
+
+## Apply command rules to the same prepared span used by path rules.
+export proc findings_for(file: Str, span: spans.Span, foreign: Bool, inventory: Inventory, lexed: Words) -> List[links.Finding] {
+  let words = lexed.raw
+  let bare = lexed.bare
   var out = []
   for group in commands(bare) {
     let cmd = command_head(group)
@@ -153,3 +191,4 @@ export proc findings(file: Str, span: spans.Span, foreign: Bool, inventory: Inve
   }
   out
 }
+

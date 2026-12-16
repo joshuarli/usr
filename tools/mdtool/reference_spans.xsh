@@ -17,7 +17,8 @@ const SHELLS = ["sh", "bash", "shell", "zsh", "console", "shell-session", "sh-se
 const REQUIRE_PROMPT = ["console", "shell-session", "sh-session", "shellsession", "terminal"]
 const BRACES = rx"^[{}]+|[{}]+$"
 
-pure lines_of(source: Str) -> List[Str] {
+## Split source into Python-compatible logical source lines.
+export pure lines_of(source: Str) -> List[Str] {
   var parts = []
   var offset = 0
   for found in LINE_BREAK.find(source) {
@@ -131,3 +132,4 @@ proc rst_spans(source: Str) -> List[Span] {
 export proc scan(source: Str, restructured: Bool) -> List[Span] {
   if restructured { rst_spans(source) } else { markdown(source) }
 }
+
