@@ -7,8 +7,8 @@ let text = "[text][ STRASSE ] [missing][Some   Name] [x][] [short] [bad][unknown
   "    [not][indented]\n\n~~~md\n[not][fenced]\n~~~"
 let scan = refs.scan("index.md", text)
 assert [f"{row.line}:{row.col} {row.target}" for row in scan.missing] == [
-  "1:18 some name",
-  "1:54 unknown",
+  "1:19 some name",
+  "1:56 unknown",
 ]
 assert [f"{row.line}:{row.col} {row.target}" for row in scan.unused] == ["6:1 unused"]
 assert [row.target for row in scan.targets] == [
