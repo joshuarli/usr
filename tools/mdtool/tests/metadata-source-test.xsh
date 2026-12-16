@@ -10,5 +10,5 @@ match args[1] {
     assert value.docstrings.len() == 1 and value.docstrings[0].line == 7
   }
   "refused" => assert result is Err(_)
-  _ => assert false
+  else => assert false
 }
