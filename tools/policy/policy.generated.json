@@ -297,6 +297,16 @@
       "mechanic": "high",
       "worker": "high",
       "expert": "max"
+    },
+    "failover": {
+      "scout": {
+        "agent": "scout-paid",
+        "model": "opencode-go/hy4-flash"
+      },
+      "mechanic": {
+        "agent": "mechanic-paid",
+        "model": "opencode-go/hy4-flash"
+      }
     }
   },
   "devinSession": {

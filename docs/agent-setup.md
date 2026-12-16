@@ -111,7 +111,7 @@ test. Run it after an OpenCode upgrade or a change to the native agent pins:
 1. Create a scratch checkout containing a `README.md` and a second small text file.
 2. Run `opencode run --standalone --format json "Use the scout subagent to read README.md and <file>, then report exactly what the scout returned."`
 3. Confirm the JSON records a `subagent` tool call and names the child session ID.
-4. Query that child session in the local OpenCode database and confirm `parent_id` is the named session, `agent` is `scout`, and `model` is the configured pin (`opencode/hy4-flash-free` with `high` effort).
+4. Query that child session in the local OpenCode database and confirm `parent_id` is the named session, `agent` is `scout`, and `model` is the configured pin (`opencode/hy4-flash-free` with `high` effort). Confirm the generated paid failover agents `scout-paid` and `mechanic-paid` are configured at `opencode-go/hy4-flash` with `high` effort.
 5. Run `session-inspect inspect opencode <child-ID> --json` and confirm the lineage and ordered read events.
 
 The 2026-11-30 run used the then-configured Beam Free scout, returned both

@@ -80,6 +80,17 @@ test("bridge fallback covers only the lower tiers and native expert lanes are se
     worker: "opencode-go/deepseek-v4.1-flash", expert: "opencode-go/deepseek-v4.1-flash",
   })
   assert.deepEqual(OPENCODE_NATIVE.efforts, { scout: "high", mechanic: "high", worker: "high", expert: "max" })
+  assert.deepEqual(OPENCODE_NATIVE.failover, {
+    scout: { agent: "scout-paid", model: "opencode-go/hy4-flash" },
+    mechanic: { agent: "mechanic-paid", model: "opencode-go/hy4-flash" },
+  })
+  assert.equal("worker" in OPENCODE_NATIVE.failover, false)
+  assert.equal("expert" in OPENCODE_NATIVE.failover, false)
+  for (const pin of Object.values(OPENCODE_NATIVE.failover)) {
+    assert.equal(isBannedModel(pin.model), false)
+    assert.notEqual(pin.model, OPENCODE_NATIVE.models.scout)
+    assert.notEqual(pin.model, OPENCODE_NATIVE.models.mechanic)
+  }
 })
 
 test("Codex native expert and god pins do not widen bridge admission or other harness tiers", () => {
