@@ -5,6 +5,7 @@ use toggle
 
 const GATED = 3
 const PI_TIMEOUT = 300
+const FX_TIMEOUT = 300
 const TOOLS_TIMEOUT = 600
 const USAGE = """    sh tools/code-mode/probe inventory           # read-only facts as JSON
     sh tools/code-mode/probe check --toggle      # toggle and launch-path behavior
@@ -12,8 +13,9 @@ const USAGE = """    sh tools/code-mode/probe inventory           # read-only fa
     sh tools/code-mode/probe check --claude --native  # real interactive startup, no prompt sent
     sh tools/code-mode/probe check --tools       # agent-mail MCP and todo CLI pilots, loopback only
     sh tools/code-mode/probe check --pi          # Pi codemode in the installed runtime, loopback provider
-    sh tools/code-mode/probe check --all         # every offline check except --pi, which needs an installed runtime"""
-const KNOWN_FLAGS = ["--toggle", "--claude", "--native", "--tools", "--pi", "--all"]
+    sh tools/code-mode/probe check --fx          # FX 0.0.20 native composition, pinned binary and loopback provider
+    sh tools/code-mode/probe check --all         # every offline check except --pi and --fx, which need installed runtimes"""
+const KNOWN_FLAGS = ["--toggle", "--claude", "--native", "--tools", "--pi", "--fx", "--all"]
 const PI_CHECKS = [["codemode", "test_pi_codemode.mjs"], ["mail", "test_pi_mail.mjs"], ["subagents", "test_pi_subagents.mjs"], ["bench", "test_bench_pi.mjs"]]
 const MAIL_TEST = ["python3", "-m", "unittest", "discover", "-s", "tools/mail"]
 const BRIDGE_TEST = ["sh", "tools/sync/run-xsh.sh", "test_xsh_bridges"]
@@ -27,6 +29,9 @@ export type Outcome = {status: Int, report: Any}
 type Verdict = {ok: Bool, detail: Str}
 
 type Launcher = {name: Str, route: Str, verdict: Str}
+
+type FxAsset = {asset: Str, sha256: Str, binary_sha256: Str}
+type FxRelease = {version: Str, tag: Str, source_revision: Str, targets: Map[FxAsset]}
 
 const LAUNCHERS = [
   Launcher(name: "claude", route: "interactive native CLI through the harness shim", verdict: "supported surface"),
@@ -145,6 +150,78 @@ proc check_pi(root: Path) -> Result[Outcome, Error] {
   Ok(Outcome(status: 0, report: reports))
 }
 
+proc fx_target() -> Result[Str?, Error] {
+  let kernel = (run.text uname -s).trim()
+  let machine = (run.text uname -m).trim()
+  match [kernel, machine] {
+    ["Darwin", "arm64"] => Ok("darwin-arm64")
+    ["Linux", "x86_64"] => Ok("linux-x64")
+    ["Linux", "aarch64"] => Ok("linux-arm64")
+    else => Ok(null)
+  }
+}
+
+proc check_fx(root: Path) -> Result[Outcome, Error] {
+  let located = process.which("node")
+  let node = match located {
+    Ok(found) => found
+    Err(_) => { return Ok(Outcome(status: GATED, report: {gate: "node is not on PATH"})) }
+  }
+  let target_option = fx_target()?
+  guard let target = target_option else {
+    return Ok(Outcome(status: GATED, report: {gate: "no pinned FX artifact for this host"}))
+  }
+  let release = json.decode(fp"{root}/tools/pi-subagent-bridge/experiment/fx/pin.json".read_text()?)?.require(FxRelease)?
+  let pin = match release.targets.get(target) {
+    Ok(value) => value
+    Err(_) => { return Ok(Outcome(status: GATED, report: {gate: f"no pinned FX {release.version} artifact for {target}"})) }
+  }
+  let override = env.get("USR_FX_BINARY") ?? ""
+  let candidates: List[Str] = if override != "" {
+    [override]
+  } else {
+    [fp"{home()?}/.local/bin/fx".display(), fp"{root}/.work/tmp/fx-spike/{target}/installed-home/.local/bin/fx".display()]
+  }
+  var chosen: Str? = null
+  var checked: List[Str] = []
+  for candidate in candidates {
+    let path = Path(candidate)
+    if path.exists() ?? false {
+      let digest = hash.sha256(path)?.hex()
+      if digest == pin.binary_sha256 {
+        chosen = path.resolve()?.display()
+      } else {
+        checked = checked.push(f"{candidate} sha256={digest}")
+      }
+    } else {
+      checked = checked.push(f"{candidate} missing")
+    }
+  }
+  guard let binary = chosen else {
+    let gate = if override != "" {
+      f"USR_FX_BINARY does not match pinned FX {release.version} binary sha256 {pin.binary_sha256}: {checked.join("; ")}"
+    } else {
+      f"no pinned FX {release.version} binary for {target} matched sha256 {pin.binary_sha256} ({checked.join("; ")}); run: TMPDIR=\"$PWD/.work/tmp\" node tools/pi-subagent-bridge/experiment/fx/spike.mjs --setup"
+    }
+    return Ok(Outcome(status: GATED, report: {gate: gate, version: release.version, tag: release.tag, target: target, expected_sha256: pin.binary_sha256}))
+  }
+  let overlay = scratch_overlay(root)?
+  let ran = bounded([node.display(), f"{root}/tools/code-mode/fx_checks.mjs", binary, root.display()], overlay, FX_TIMEOUT)?
+  guard let result = ran else {
+    return Ok(Outcome(status: 1, report: {check: "fx", binary: binary, detail: f"fx_checks.mjs exceeded {FX_TIMEOUT} s"}))
+  }
+  let lines = result.stdout.trim().lines()
+  if lines.len() > 0 {
+    let last = lines[lines.len() - 1]
+    match json.decode(last) {
+      Ok(value) => { return Ok(Outcome(status: if result.code == 0 { 0 } else { 1 }, report: value)) }
+      Err(_) => {}
+    }
+  }
+  Ok(Outcome(status: 1, report: {check: "fx", binary: binary, exit: result.code,
+    detail: tail_chars((result.stdout + result.stderr).trim(), 4000)}))
+}
+
 proc check_native(root: Path) -> Result[Outcome, Error] {
   let shim = fp"{home()?}/.local/lib/harness-shims/claude"
   if !(fs.access(shim, execute: true) ?? false) {
@@ -231,6 +308,11 @@ proc run_checks(flags: List[Str], root: Path) -> Result[Int, Error] {
     print (json.encode(outcome.report)?)
     return Ok(outcome.status)
   }
+  if "--fx" in flags {
+    let outcome = check_fx(root)?
+    print (json.encode(outcome.report)?)
+    return Ok(outcome.status)
+  }
   if "--native" in flags {
     let outcome = check_native(root)?
     print (json.encode(outcome.report)?)
@@ -270,9 +352,9 @@ export proc run_cli(argv: List[Str], root: Path) -> Result[Int, Error] {
   let flags = argv[1..] |> unique-by .
   var unknown = false
   for flag in flags { if flag not in KNOWN_FLAGS { unknown = true } }
-  let bad = flags.len() == 0 or unknown or ("--native" in flags and !same_flags(flags, ["--claude", "--native"])) or ("--pi" in flags and !same_flags(flags, ["--pi"]))
+  let bad = flags.len() == 0 or unknown or ("--native" in flags and !same_flags(flags, ["--claude", "--native"])) or ("--pi" in flags and !same_flags(flags, ["--pi"])) or ("--fx" in flags and !same_flags(flags, ["--fx"]))
   if bad {
-    return Ok(usage_failure("usage: probe check --toggle | --claude [--native] | --tools | --pi | --all"))
+    return Ok(usage_failure("usage: probe check --toggle | --claude [--native] | --tools | --pi | --fx | --all"))
   }
   run_checks(flags, root)
 }
