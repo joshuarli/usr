@@ -8,7 +8,7 @@
 - **Tests that wait.** Production timeouts, retries, sleeps. [test-audit](../../test-audit/SKILL.md) owns the repair; never delete a test to win time.
 - **Queueing and fan-out.** Shared concurrency groups, too many tiny jobs whose setup dominates, runner classes that queue.
 
-## Apply the fleet test standards
+## Apply the project's test standards
 
 These cut time and flakiness together; apply them in the repository's own test commands, not only in CI:
 - **Python:**

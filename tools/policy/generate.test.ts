@@ -665,6 +665,7 @@ test("normal and lean contracts render the shared rules from one source and carr
   for (const path of paths) {
     const text = content(path)
     assert.equal(text.split(SHARED_RULES).length, 2, path)
+    assert.doesNotMatch(text, /laputa-systems\/stuff|fleet\/policy\/|repomod tools substitute|Docker is ctrs/, path)
     assert.doesNotMatch(text, /policy:begin direct-models/, path)
   }
   assert.match(content(NORMAL_CONTRACTS.antigravity!), /Antigravity main:/)
