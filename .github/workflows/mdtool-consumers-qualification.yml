@@ -1,0 +1,90 @@
+name: Scoped mdtool consumers parity
+on:
+  push:
+    branches: [qualification/mdtool-consumers-native-20261216]
+permissions:
+  contents: read
+jobs:
+  consumers:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Compare pinned native consumer findings against the legacy oracle
+        shell: bash
+        run: |
+          set -euo pipefail
+          export XSH_MODULE_PATH="$PWD/tools/mdtool"
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          export MD_CONSUMERS_TMP="$tmp"
+          run_xsh() { sh bootstrap/xsh-run x86_64-unknown-linux-musl bootstrap/xsh-runtime.lock "$@"; }
+          run_xsh tools/mdtool/tests/consumers-test.xsh
+          cat > "$tmp/probe.xsh" <<'XSH'
+          use consumer_findings as consumers
+          use markdown_links as links
+          type Input = {selected: List[Str], order: List[Str], content: Map[Str, Str]}
+          proc main(file: Path) -> Result[Unit] {
+            let cases = json.read(file)?.require(List[Input])?
+            var output: List[List[links.Finding]] = []
+            for input in cases {
+              output += [consumers.findings(input.selected, input.order, input.content)]
+            }
+            print json.encode(output)?
+          }
+          XSH
+          python3 - <<'PY'
+          import dataclasses, json, os, subprocess, sys
+          from pathlib import Path
+          sys.path.insert(0, "tools/mdtool/src")
+          import mdtool
+          here = Path(os.environ["MD_CONSUMERS_TMP"])
+          fixture = {
+              "src/α.rs": '日 include_str!("../docs/guide.md");\ninclude_bytes!("../docs/guide.md");\nlet v = "docs/guide.md";\ninclude_str!("../LICENSE.md");',
+              "src/b.go": '//go:embed ../docs/usage.rst\n//go:embedder ../docs/guide.md',
+              "src/b.js": 'open_doc("usage.rst"); let p = "docs/guide.md"; let q = "docs/guide.md";',
+              "src/c.c": '# include "../docs/usage.rst"',
+              ".github/workflows/ci.yml": "name: README.md\nother: docs/../docs/guide.md",
+              "pkg/pyproject.toml": 'readme = "README.md"',
+              "src/d.rs": 'include_str!("GUIDE.MD");',
+              "src/long.rs": 'read("' + 'é' * 76 + ' usage.rst\nread("' + 'é' * 79 + ' usage.rst',
+              "src/shadow.rs": 'include_str!("guide.md"); open("manual/guide.md");',
+              "src/up.rs": 'read("../other/../../docs/usage.rst");',
+              "src/dotted.rs": 'open("../.md"); read("README.md"); include_str!("../llms.txt");',
+              "docs/guide.md": "# guide", "manual/guide.md": "# other",
+              "docs/usage.rst": "Usage", "README.md": "# readme", "LICENSE.md": "legal", "llms.txt": "inventory", ".md": "# not a doc",
+          }
+          paths = [os.fsdecode(n) for n in subprocess.check_output(["git","ls-files","-z"]).split(b"\0") if n]
+          corpus = mdtool.read_set(Path.cwd(), paths)
+          cases = [
+              (fixture, list(fixture)),
+              (fixture, ["docs/guide.md", "docs/usage.rst", "README.md"]),
+              (dict(reversed(list(fixture.items()))), ["docs/guide.md", "docs/usage.rst", "README.md"]),
+              (corpus, paths),
+          ]
+          print("tracked paths",len(paths),"decoded files",len(corpus))
+          (here / "inputs.json").write_text(json.dumps(
+              [{"selected": selected, "order": list(content), "content": content} for content, selected in cases]))
+          (here / "old.json").write_text(json.dumps([
+              [dataclasses.asdict(f) for f in mdtool.consumer_findings(selected, content)]
+              for content, selected in cases]))
+          PY
+          run_xsh "$tmp/probe.xsh" -- "$tmp/inputs.json" > "$tmp/new.json"
+          python3 - <<'PY'
+          import collections, itertools, json, os
+          from pathlib import Path
+          here = Path(os.environ["MD_CONSUMERS_TMP"])
+          legacy = json.loads((here / "old.json").read_text())
+          native = json.loads((here / "new.json").read_text())
+          assert len(legacy) == len(native) == 4
+          assert {"C001", "C002", "C003"} <= {f["code"] for f in legacy[0]}
+          assert legacy[-1], "corpus yielded no witness"
+          for i, (before, after) in enumerate(zip(legacy, native)):
+              if before != after:
+                  first = next((pair for pair in itertools.zip_longest(before, after) if pair[0] != pair[1]), None)
+                  print("first mismatch", i, "legacy/native counts", len(before), len(after), first, flush=True)
+                  raise SystemExit(1)
+              print("exact ordered records", i, len(after), dict(collections.Counter(f["code"] for f in after)))
+          PY
