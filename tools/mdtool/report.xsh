@@ -27,22 +27,22 @@ proc grouped(findings: List[links.Finding]) {
   var groups: Map[FindingGroup] = {}
   for item in findings {
     let id = item.severity + "\0" + item.code + "\0" + item.message
-    var group = groups.get(id) ?? {severity: item.severity, code: item.code, message: item.message, targets: {}, count: 0}
-    let items = group.targets.get(item.target) ?? []
-    group.targets = group.targets.set(item.target, items + [item])
-    group.count += 1
-    groups = groups.set(id, group)
+    var bucket = groups.get(id) ?? {severity: item.severity, code: item.code, message: item.message, targets: {}, count: 0}
+    let items = bucket.targets.get(item.target) ?? []
+    bucket.targets = bucket.targets.set(item.target, items + [item])
+    bucket.count += 1
+    groups = groups.set(id, bucket)
   }
 
   var hidden = 0
   let ordered = [groups[id] for id in groups.keys()] |> sort-by(group_key) |> collect()
-  for group in ordered {
-    print f"{group.severity} {group.code} {group.message} ({group.count})"
-    for target in group.targets.keys() |> sort() {
-      let items = group.targets[target]
+  for bucket in ordered {
+    print f"{bucket.severity} {bucket.code} {bucket.message} ({bucket.count})"
+    for target in bucket.targets.keys() |> sort() {
+      let items = bucket.targets[target]
       var files: List[Str] = []
       var locations: Map[List[Str]] = {}
-      for item in items[..(if items.len() > 8 { 8 } else { items.len() })] {
+      for item in items[..if items.len() > 8 { 8 } else { items.len() }] {
         if item.file not in locations { files = files + [item.file] }
         let previous = locations.get(item.file) ?? []
         locations = locations.set(item.file, previous + [f"{item.line}:{item.col}"])
