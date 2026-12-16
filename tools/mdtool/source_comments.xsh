@@ -3,7 +3,7 @@
 use prose_pointers as pointers
 
 const SCALAR = rx"(?su)."
-const ALNUM = rx"(?u)^[\p{L}\p{N}]$"
+const ALNUM = rx"(?u)^[^\W_]$"
 const HEX = rx"^[0-9a-fA-F]+$"
 const HASH = ["py", "sh", "bash", "toml", "yaml", "yml", "mk", "rb"]
 const DASH = ["sql", "lua"]
