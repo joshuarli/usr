@@ -152,7 +152,9 @@ proc tracked_documents(root: FsRoot, names: List[Str], prefix: Str, patterns: Li
     if excluded(patterns, relative) { continue }
     let entry = Path(file_path).require(RelPath)?
     if let ending = suffix_for(relative, suffixes) {
-      if let tree = snapshot {
+      if let supplied = contents {
+        if let Ok(text) = supplied.get(file_path) { result += [document(entry, relative, ending, text)] }
+      } else if let tree = snapshot {
         if let text = git_history.blob_text(tree, entry)? {
           result = result + [document(entry, relative, ending, text)]
         }
@@ -320,6 +322,11 @@ export pure covers(declared: metadata.Metadata, file_path: Str) -> Bool {
 ## Audit mixed RST/MyST project namespaces declared by explicit metadata.
 ## Only the selected documents produce findings, while unselected project docs supply labels.
 export proc check(root: FsRoot, declared: metadata.Metadata, scopes: List[Str], tracked: List[Str]?, snapshot: git_history.Tree?) -> Result[List[links.Finding], Error] {
+  check_from(root, declared, scopes, tracked, snapshot, null)
+}
+
+## Use already-validated bounded documents for the composite audit.
+export proc check_from(root: FsRoot, declared: metadata.Metadata, scopes: List[Str], tracked: List[Str]?, snapshot: git_history.Tree?, contents: Map[Str]?) -> Result[List[links.Finding], Error] {
   var result: List[links.Finding] = []
   for project in declared.sphinx {
     if [scope for scope in scopes if included(scope, project.source) or included(project.source, scope)].is_empty() { continue }
@@ -334,7 +341,7 @@ export proc check(root: FsRoot, declared: metadata.Metadata, scopes: List[Str], 
     var patterns: List[Regex] = []
     for entry in project.exclude + ["_build"] { patterns = patterns + [glob(entry)?] }
     let docs = if let names = tracked {
-      tracked_documents(root, names, prefix, patterns, project.suffixes, snapshot)?
+      tracked_documents(root, names, prefix, patterns, project.suffixes, snapshot, contents)?
     } else {
       documents(root, start, prefix, patterns, project.suffixes)?
     }

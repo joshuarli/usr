@@ -18,7 +18,8 @@ error UsageError = Invalid(message: Str)
 
 const DOC = rx"(?i)(?:^|/)[^/]+\.(?:md|markdown|mdx|rst)$|(?:^|/)llms(?:-full)?\.txt$"
 
-proc duplicate_aliases(context: repository_scope.Scope) -> Map[Bool] {
+## Identify in-root documentation aliases without reading or following them in scans.
+export proc duplicate_aliases(context: repository_scope.Scope) -> Map[Bool] {
   var known: Map[Bool] = {}
   for name in context.names { known = known.set(name, true) }
   var aliases: Map[Bool] = {}
@@ -81,7 +82,8 @@ proc duplicates_report(context: repository_scope.Scope, selected: List[Str], pat
   report.emit(policy.finalize(context, findings, unreadable, baseline, ignored), selected.len(), output)
 }
 
-proc markdown(root: FsRoot, base: Path, file: Str, text: Str, snapshot: git_history.Tree?, inventory: links.Context) -> Result[List[links.Finding], Error] {
+## Evaluate one Markdown document with the shared link target resolver.
+export proc markdown(root: FsRoot, base: Path, file: Str, text: Str, snapshot: git_history.Tree?, inventory: links.Context) -> Result[List[links.Finding], Error] {
   let scan = markdown_references.scan(file, text)
   let line_rows = links.line_references(root, base, file, text, snapshot, inventory, false, scan.definition_lines)?
   let destinations = links.check_targets(root, base, file, text, snapshot, inventory, scan.targets)?

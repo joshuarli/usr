@@ -15,6 +15,21 @@ use findings_policy as policy
 const ROOT_DOC = rx"(?i)^readme\.(?:md|mdx|markdown|rst)$"
 type Read = {findings: List[links.Finding], unavailable: List[links.Finding], count: Int}
 
+## Evaluate pointers once from the caller's bounded source and explicit docstrings.
+export proc pointer_rows(selected: List[Str], paths: List[Str], content: Map[Str, Str], declared: metadata.Metadata, labels: List[Str]) -> Result[List[links.Finding], Error] {
+  var explicit: Map[List[prose.Comment]] = {}
+  for item in declared.docstrings {
+    explicit = explicit.set(item.path, (explicit.get(item.path) ?? []) + [prose.Comment(line: item.line, text: item.text)])
+  }
+  var sources: List[pointers.Source] = []
+  for file in selected {
+    if let Ok(text) = content.get(file) {
+      sources += [pointers.Source(file:, text:, explicit: explicit.get(file) ?? [])]
+    }
+  }
+  pointers.check(sources, paths, labels)
+}
+
 proc inspect(ctx: repository_scope.Scope, opts: cli_options.Options, snapshot: git_history.Tree?) -> Result[Read, Error] {
   let all = [name for name in ctx.names if name not in ctx.sparse]
   let selected = if opts.paths.is_empty() and (opts.command != "router" or snapshot != null) { all } else {
@@ -49,17 +64,7 @@ proc inspect(ctx: repository_scope.Scope, opts: cli_options.Options, snapshot: g
   } else if opts.command == "router" {
     router.findings(paths, content, all, [item.root for item in declared.sites] + [item.source for item in declared.sphinx], opts.max_lines ?? 150)
   } else {
-    var explicit: Map[List[prose.Comment]] = {}
-    for item in declared.docstrings {
-      explicit = explicit.set(item.path, (explicit.get(item.path) ?? []) + [prose.Comment(line: item.line, text: item.text)])
-    }
-    var sources: List[pointers.Source] = []
-    for file in selected {
-      if let Ok(text) = content.get(file) {
-        sources += [pointers.Source(file:, text:, explicit: explicit.get(file) ?? [])]
-      }
-    }
-    pointers.check(sources, paths, opts.labels)?
+    pointer_rows(selected, paths, content, declared, opts.labels)?
   }
   Ok(Read(findings: rows, unavailable:, count: paths.len()))
 }
