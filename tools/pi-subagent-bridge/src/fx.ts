@@ -72,6 +72,12 @@ const RESERVED_ENV_NAMES = new Set(["HOME", "PATH", "SHELL", "TMPDIR", "BASH_ENV
 function invalidEnvName(name: string): boolean {
   return !/^[A-Z_][A-Z0-9_]*$/.test(name) || RESERVED_ENV_PREFIX.test(name) || RESERVED_ENV_NAMES.has(name)
 }
+function fxUsage(raw: unknown, inclusive: unknown, source: unknown): unknown {
+  const base = isRecord(inclusive) ? inclusive : raw
+  if (!isRecord(base)) return base ?? null
+  const origin = typeof source === "string" && source ? source : "receipt"
+  return { ...base, acp_usage: raw ?? null, usage_source: origin }
+}
 const read = (path: string): unknown => {
   if (statSync(path).size > 16_777_216) throw new Error("Oversized FX record")
   return JSON.parse(readFileSync(path, "utf8"))
@@ -172,7 +178,7 @@ export function fxResult(run: CommandRun, expected: FxSelection): Status {
     if (isRecord(ungated)) return stopped("failed", `FX used the built-in tool ${String(ungated.name)}; the run is not accepted`)
     const id = nativeSession(job)
     if (!isRecord(value) || value.exit_code !== receipt.code || value.model !== job.selection.model || !id || value.session_id !== id || (job.resume !== undefined && job.resume !== id) || typeof value.final_output !== "string" || !value.final_output.trim()) throw new Error("FX result/native session mismatch or missing final response")
-    const result: CommandResult = { subtype: "success", sessionId: token(job, id), finalText: value.final_output, usage: value.usage }
+    const result: CommandResult = { subtype: "success", sessionId: token(job, id), finalText: value.final_output, usage: fxUsage(value.usage, null, "receipt") }
     return { state: "succeeded", result, stderr: receipt.stderr }
   } catch (error) { return { state: "unknown_or_interrupted", result: null, stderr: String(error) } }
 }
@@ -181,18 +187,25 @@ function acpResult(run: CommandRun, job: Job, receipt: unknown): Status {
   if (!isRecord(receipt) || receipt.schema !== 2 || receipt.transport !== "acp" || receipt.nonce !== job.nonce || receipt.supervisor_pid !== run.pid || typeof receipt.final_text !== "string" || typeof receipt.stderr !== "string" || typeof receipt.reason !== "string")
     throw new Error("Invalid FX ACP termination receipt")
   const stderr = receipt.stderr
+  if (receipt.inclusive_usage !== undefined && receipt.inclusive_usage !== null && !isRecord(receipt.inclusive_usage)) throw new Error("Invalid FX ACP termination receipt")
+  if (receipt.usage_source !== undefined && receipt.usage_source !== "acp+events" && receipt.usage_source !== "events" && receipt.usage_source !== "receipt") throw new Error("Invalid FX ACP termination receipt")
   if (receipt.termination !== "verified") return { state: "unknown_or_interrupted", result: null, stderr: "FX process tree termination unverified; inspect before resuming. " + stderr }
   const id = continuation(run, job)
   if (receipt.session_id !== null && (typeof receipt.session_id !== "string" || (id !== undefined && receipt.session_id !== ownSession(run, job))))
     throw new Error("FX ACP receipt names a different native session")
   const withSession = (result: CommandResult): CommandResult => id ? { ...result, sessionId: id } : result
-  const stopped = (state: string, error: string): Status => ({ state, result: withSession({ subtype: "error", error, finalText: receipt.final_text as string }), stderr })
+  const receiptUsage = fxUsage(receipt.usage, receipt.inclusive_usage, receipt.usage_source)
+  const stopped = (state: string, error: string): Status => {
+    const result: CommandResult = { subtype: "error", error, finalText: receipt.final_text as string }
+    if (receiptUsage !== null) result.usage = receiptUsage
+    return { state, result: withSession(result), stderr }
+  }
   const steps = fxBudget(run).run_step_limit
   switch (receipt.reason) {
     case "end_turn":
       if (!id) throw new Error("FX ACP completed without a bound native session")
-      return { state: "succeeded", result: withSession({ subtype: "success", finalText: receipt.final_text, usage: receipt.usage }), stderr }
-    case "step_limit": return { state: "turn_limit", result: withSession({ subtype: "max_turns", error: `FX reached its ${String(steps)}-step budget before finishing`, finalText: receipt.final_text, usage: receipt.usage }), stderr }
+      return { state: "succeeded", result: withSession({ subtype: "success", finalText: receipt.final_text, usage: receiptUsage }), stderr }
+    case "step_limit": return { state: "turn_limit", result: withSession({ subtype: "max_turns", error: `FX reached its ${String(steps)}-step budget before finishing`, finalText: receipt.final_text, usage: receiptUsage }), stderr }
     case "cancelled": return stopped("cancelled", "FX run cancelled; supervisor verified termination")
     case "deadline": return stopped("timed_out", `FX run reached its ${String(fxBudget(run).run_deadline_ms)} ms wall deadline and was stopped`)
     case "exhausted": return stopped("failed", "provider quota exhaustion: FX reported a quota failure or a retry delay beyond this job's bound; terminated early")
