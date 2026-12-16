@@ -334,15 +334,6 @@ Next: 218
 - **Fix with:** root-cause
 - **Effort:** S
 
-### USR-208 · P4 · Coverage gaps in owned Python tools
-
-- **Area:** Tests · coverage
-- **Where:** src/wol.py:66-108,118-193; src/test_wol.py
-- **Problem:** The USR-146 measurement found src/wol.py's send and main untested (54% covered). export-cookies and close-stale-prs were ported to XSH with their own suites (539f66bf, fbc63ffa).
-- **Recommendation:** Add fixture tests with a loopback socket and stubbed argv. Acceptance: src/wol.py branch coverage rises above 70% in the USR-146 measurement.
-- **Fix with:** isolate-effects
-- **Effort:** M
-
 ### USR-210 · P4 · Ownership proofs: pycache exclusion is global and dropped-tool intents linger
 
 - **Area:** Sync · ownership
