@@ -12,7 +12,6 @@ let verify_skill = fp"{root}/.agents/skills/verify-usr"
 let verify_helper = fp"{verify_skill}/scripts/links-journey.sh"
 let scratch_check = fp"{root}/dotfiles/scratch-check.sh"
 let skills_source = fp"{root}/dotfiles/base/.agents/skills"
-let python = process.which("python3")?
 let explicit_skill = "---\nname: sample\ndescription: Test explicit invocation.\ndisable-model-invocation: true\nmetadata:\n  opencode/slash: \"true\"\n  opencode/autoinvoke: \"false\"\n---\n\n**The test:** the sample is explicit.\n\n**Report:** the sample passed.\n"
 let codex_policy = "policy:\n  allow_implicit_invocation: false\n"
 let git_identity = ["user.name", "Fixture Evaluator", "user.email", "fixture@example.invalid", "core.filemode", "true", "core.symlinks", "true",
@@ -355,7 +354,7 @@ proc markdown_link_oracle_accepts_good_fixture_and_rejects_bad_fixture(work: Pat
   fp"{skill_dir}/references/playbooks.md".write("# Playbooks\n")?
   let skill_file = fp"{skill_dir}/SKILL.md"
   skill_file.write("[playbooks](references/playbooks.md)\n")?
-  let argv = [python.display(), "-I", mdtool.display(), "links", "--root", work.display(), "--untracked", ".agents/skills/do/SKILL.md"]
+  let argv = [mdtool.display(), "links", "--root", work.display(), "--untracked", ".agents/skills/do/SKILL.md"]
   ok(cmd(argv)?, "good")?
   skill_file.write("[playbooks](references/missing.md)\n")?
   let bad = cmd(argv)?
@@ -366,17 +365,17 @@ proc markdown_link_oracle_accepts_good_fixture_and_rejects_bad_fixture(work: Pat
 proc do_reference_graph_resolves_in_source_and_installed_layouts(work: Path) -> Result[Unit, Error] {
   let names = ["do", "campaign-plan", "campaign-preflight", "orchestrate", "create-verification-skill"]
   let source_args = [f"dotfiles/base/.agents/skills/{name}" for name in names]
-  ok(cmd([python.display(), mdtool.display(), "links", "--root", root.display(), "--untracked"] + source_args)?, "source layout")?
+  ok(cmd([mdtool.display(), "links", "--root", root.display(), "--untracked"] + source_args)?, "source layout")?
   let repo = fp"{work}/installed"
   git_init(repo)?
   let installed_skills = fp"{repo}/.agents/skills"
   installed_skills.parent().mkdir(parents: true)?
   let _ = must(["cp", "-RL", skills_source.display(), installed_skills.display()])?
   let installed_args = [f".agents/skills/{name}" for name in names]
-  ok(cmd([python.display(), mdtool.display(), "links", "--root", repo.display(), "--untracked"] + installed_args)?, "installed layout")?
+  ok(cmd([mdtool.display(), "links", "--root", repo.display(), "--untracked"] + installed_args)?, "installed layout")?
   let _ = must(["rm", fp"{installed_skills}/campaign-plan/SKILL.md".display()])?
   let broken_args = [argument for argument in installed_args if !argument.ends_with("/campaign-plan")]
-  let broken = cmd([python.display(), mdtool.display(), "links", "--root", repo.display(), "--untracked"] + broken_args)?
+  let broken = cmd([mdtool.display(), "links", "--root", repo.display(), "--untracked"] + broken_args)?
   xsh_test.same_int(broken.out + broken.err, broken.code, 1)?
   xsh_test.has("stdout", broken.out, "L001")
 }
