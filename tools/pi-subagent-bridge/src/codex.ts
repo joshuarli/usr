@@ -1,6 +1,6 @@
 import { readBoundedLog } from "./bounded-log.ts"
 import { spawnSync, spawn, type ChildProcess } from "node:child_process"
-import { appendFileSync, closeSync, openSync } from "node:fs"
+import { appendFileSync, closeSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { randomUUID } from "node:crypto"
 import { workerAlive, processStartTime, verifiedSignal, type CommandResult, type CommandRun } from "./process-run.ts"
 import { plannedCommand, type LaunchRequest } from "./launch.ts"
@@ -9,6 +9,36 @@ import { isBannedModel } from "./policy.ts"
 import { assertBridgeEnabled, bridgeDelegationEnabled, assertHarnessEnabled, harnessEnabled, type HarnessSwitches } from "./harnesses.ts"
 import { workerEnvironment } from "./worker-env.ts"
 const children = new Map<number, ChildProcess>()
+type ExitStatus = { pid: number; code: number | null; signal: NodeJS.Signals | null }
+const CRASH_SIGNALS = new Set(["SIGABRT", "SIGBUS", "SIGFPE", "SIGILL", "SIGSEGV", "SIGSYS", "SIGTRAP", "SIGXCPU", "SIGXFSZ"])
+function exitStatusPath(output: string): string { return output + ".exit.json" }
+function recordExit(output: string, pid: number, code: number | null, signal: NodeJS.Signals | null): void {
+  if (code === null && signal === null) return
+  const path = exitStatusPath(output), temporary = path + "." + process.pid + ".tmp"
+  try {
+    writeFileSync(temporary, JSON.stringify({ pid, code, signal }), { mode: 0o600 })
+    renameSync(temporary, path)
+  } catch {
+    try { rmSync(temporary, { force: true }) } catch { /* best-effort diagnostic */ }
+  }
+}
+function recordedExit(run: CommandRun): ExitStatus | null {
+  try {
+    const value: unknown = JSON.parse(readFileSync(exitStatusPath(run.output), "utf8"))
+    if (!value || typeof value !== "object") return null
+    const { pid, code, signal } = value as Record<string, unknown>
+    if (typeof pid !== "number" || pid !== run.pid) return null
+    if (code !== null && (typeof code !== "number" || !Number.isInteger(code))) return null
+    if (signal !== null && typeof signal !== "string") return null
+    if (code === null && signal === null) return null
+    return { pid, code: code as number | null, signal: signal as NodeJS.Signals | null }
+  } catch { return null }
+}
+function silentExitError(exit: ExitStatus): string {
+  return exit.code !== null
+    ? "Codex exited with status " + exit.code + " without a terminal event"
+    : "Codex exited on " + exit.signal + " without a terminal event"
+}
 export function codexAvailable(switches?: HarnessSwitches): boolean {
   if (!bridgeDelegationEnabled(switches) || !harnessEnabled("codex", switches)) return false
   try {
@@ -51,7 +81,11 @@ export function startCodex(request: LaunchRequest, switches?: HarnessSwitches): 
       if (pid !== undefined) children.delete(pid)
       appendFileSync(errors, "spawn error: " + error.message + "\n")
     })
-    child.on("close", () => { if (pid !== undefined) children.delete(pid) })
+    child.on("close", (code, signal) => {
+      if (pid === undefined) return
+      recordExit(output, pid, code, signal)
+      children.delete(pid)
+    })
     if (pid === undefined) throw new Error("Cannot start Codex")
     children.set(pid, child)
     child.unref()
@@ -75,8 +109,15 @@ export function codexSession(run: CommandRun): string | null {
 export function codexResult(run: CommandRun): { state: string; result: CommandResult | null; stderr: string | null } {
   if (workerAlive(run, children.has(run.pid))) return { state: "running", result: null, stderr: null }
   const stream = events(run), terminal = stream.findLast((event) => event.type === "turn.completed" || event.type === "turn.failed")
-  if (!terminal) return { state: "interrupted", result: null, stderr: null }
   const sessionId = stream.find((event) => event.type === "thread.started")?.thread_id
+  if (!terminal) {
+    const exit = recordedExit(run)
+    if (exit !== null && (exit.code !== null || CRASH_SIGNALS.has(exit.signal ?? ""))) {
+      const result: CommandResult = { subtype: "error", ...(sessionId ? { sessionId } : {}), error: silentExitError(exit) }
+      return { state: "failed", result, stderr: null }
+    }
+    return { state: "interrupted", result: null, stderr: null }
+  }
   if (!sessionId) return { state: "interrupted", result: null, stderr: null }
   const finalText = stream.findLast((event) => event.type === "item.completed" && event.item?.type === "agent_message")?.item?.text
   const success = terminal.type === "turn.completed"
