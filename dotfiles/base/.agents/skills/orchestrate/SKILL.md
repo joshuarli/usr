@@ -21,6 +21,18 @@ Before editing model policy (`tools/pi-subagent-bridge/src/policy.ts` or `tier-p
 
 The parent keeps task framing, orchestration, integration, and independent verification. Delegate only when context isolation, cost, parallelism, or independent scrutiny beats the overhead. No worker may broaden its scope.
 
+## Tier economics
+
+Optimize for accepted work per dollar and scarce subscription allowance, including failed attempts, reasoning tokens, and parent review time. Modern inexpensive open-weight coding models are the default even for expert work; reserve premium frontier capacity for coordination and exceptional god escalation. A tier describes the task's reasoning demands, not the prestige or price of its model.
+
+- Scout: read-only discovery and evidence gathering; use the cheapest reliable lane.
+- Mechanic: tightly specified mechanical changes with clear acceptance checks; keep effort low.
+- Worker: substantive scoped implementation and debugging; default for ordinary coding.
+- Expert: difficult reasoning, architecture and independent review; use a capable inexpensive model at higher effort before considering frontier escalation.
+- God: exceptional native escalation only after an evidenced expert reasoning limitation, never a routine reviewer, quota fallback, or response to a safety refusal.
+
+Prefer qualified free or already-included capacity before metered routes; preserve data-use constraints, exact model/effort pins and spend limits. Do simple work directly. The preferred allocation is a design goal, not permission to bypass current pins: use the generated mappings until the cheaper route is qualified. See the usr repository's `docs/model-economics.md` for evaluation and migration details.
+
 ## Pinned tiers
 
 <!-- policy:begin pin-check -->
