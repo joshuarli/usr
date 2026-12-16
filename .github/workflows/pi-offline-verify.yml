@@ -47,7 +47,7 @@ jobs:
           mkdir -p .work/tmp
           # Exercise the native agent-browser installer and skill adapters first,
           # even when an unrelated Pi acceptance gate fails later.
-          sh bootstrap/buildlib-run -- -P -s tools/sync/test_installer.py
+          TMPDIR="$PWD/.work/tmp" sh tools/sync/run-xsh.sh test_xsh_tools_node
           sh tools/skills/skills.sh check
           TMPDIR="$PWD/.work/tmp" sh tools/sync/run-xsh.sh test_pi_release_install
           TMPDIR="$PWD/.work/tmp" sh tools/pi/tests/test.sh offline
