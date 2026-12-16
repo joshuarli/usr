@@ -37,15 +37,6 @@ Next: 218
 - **Fix with:** none
 - **Effort:** M
 
-### USR-197 · P2 · Pi offline CI workflow runs the deleted tools/sync/test_installer.py
-
-- **Area:** CI · Pi offline workflow
-- **Where:** .github/workflows (Verify Pi offline setup and bridge, Offline Pi package and sync acceptance step)
-- **Problem:** The workflow step runs sh bootstrap/buildlib-run -- -P -s tools/sync/test_installer.py, which was deleted with the Python sync executor, so every push to main fails it at once with "can't open file ... test_installer.py" (runs on d7ca8257, c155c033 and da4ccf95 on 2026-12-13). Nothing after that line runs, so the Pi offline, bridge and worker acceptance in that job has not run in CI since.
-- **Recommendation:** Replace the step with the XSH installer suites that cover the agent-browser installer, or remove it, then run gh actions-lock. Acceptance: the workflow passes on main and still runs the Pi offline, sync bridge and worker acceptance steps.
-- **Fix with:** root-cause
-- **Effort:** S
-
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
 
 - **Area:** rust toolchain
@@ -343,15 +334,6 @@ Next: 218
 - **Fix with:** root-cause
 - **Effort:** S
 
-### USR-196 · P4 · mold installer always reports changed, so tool:mold stays applied on repeat runs
-
-- **Area:** Sync · tools
-- **Where:** tools/sync mold installer effect
-- **Problem:** After USR-163 an unchanged tool task reports current, but the mold installer returns changed: true on every run, so a converged home still lists tool:mold as applied. Other installers may under- or over-report the same way; the footprint guard covers launcher and state files only.
-- **Recommendation:** Return changed only when the mold install or its launcher changed. Acceptance: a repeat apply in a scratch home reports tool:mold current.
-- **Fix with:** root-cause
-- **Effort:** S
-
 ### USR-199 · P4 · Test files exist that no registered check runs
 
 - **Area:** Tests · registry
@@ -414,15 +396,6 @@ Next: 218
 - **Recommendation:** Add fixture tests with a loopback socket and stubbed argv. Acceptance: src/wol.py branch coverage rises above 70% in the USR-146 measurement.
 - **Fix with:** isolate-effects
 - **Effort:** M
-
-### USR-209 · P4 · harness_b test has a vacuous assertion
-
-- **Area:** Tests · sync harness
-- **Where:** tools/sync/test_xsh_tools_harness_b.xsh:791
-- **Problem:** The assertion at line 791 filters the home to names containing `fx` and `dl-owned` and then asserts that `.local/state/sync/dl-owned` (a name without `fx`) is absent from that list, so it holds whatever the installer does and the case cannot fail on the behaviour it names. Found during the USR-140 dead-code pass.
-- **Recommendation:** Assert the observable outcome the case names (that no dl-owned record was written), and confirm the test fails against a broken installer. Acceptance: mutating the installer behaviour makes the case fail.
-- **Fix with:** test-audit
-- **Effort:** S
 
 ### USR-210 · P4 · Ownership proofs: pycache exclusion is global and dropped-tool intents linger
 
