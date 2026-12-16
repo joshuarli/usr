@@ -23,6 +23,7 @@ import { processStartTime, type CommandRun } from "../src/process-run.ts"
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync("git", ["-C", cwd, ...args], { encoding: "utf8" }).trim()
+const shellQuote = (value: string) => "'" + value.replaceAll("'", "'\\''") + "'"
 
 function fixture() {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "usr-hybrid-")))
@@ -1420,6 +1421,55 @@ test("a real Codex refusal stream fails the run and blocks before edits when no 
     assert.equal(status.state, "blocked_fallback")
     assert.match(status.fallback_notice ?? "", /Fallback blocked/)
     assert.equal(commandCalls(m.calls).length, 0)
+    assert.equal(piCreates(m.calls).length, 0)
+  } finally { process.env.PATH = oldPath; f.close() }
+})
+
+test("a silent Codex exit before edits continues on the terminal route with its recorded status", async () => {
+  const f = fixture(), bin = join(f.root, ".work", "codex-bin"), oldPath = process.env.PATH
+  try {
+    mkdirSync(bin, { recursive: true })
+    const events = [
+      { type: "thread.started", thread_id: "thread-silent" },
+      { type: "item.completed", item: { type: "agent_message", text: "partial reasoning" } },
+    ]
+    writeFileSync(join(bin, "codex"), "#!/bin/sh\nprintf '%s\\n' " + events.map((event) => shellQuote(JSON.stringify(event))).join(" ") + "\nexit 0\n", { mode: 0o755 })
+    process.env.PATH = bin + ":" + oldPath
+    const m = fake(f.cwd); m.withOpenRouter()
+    const codex = { ...noCodex, available: () => true }
+    const bridge = makeHybridBridge(piAdapter(m.api), codex, undefined, undefined, undefined, gateOpen)
+    const started = await bridge.start(f.cwd, "silent-exit", "worker", f.scope, "Do scoped work")
+    assert.equal(started.backend, "codex")
+    let status = await bridge.status(f.cwd, started.session_id)
+    for (let i = 0; i < 300 && status.backend === "codex" && status.state === "running"; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      status = await bridge.status(f.cwd, started.session_id)
+    }
+    assert.equal(status.backend, "pi")
+    assert.equal(typeof status.model === "object" ? status.model.providerID : null, "openrouter")
+    assert.match(status.fallback_detail ?? "", /Codex exited with status 0 without a terminal event/)
+    assert.equal(piCreates(m.calls).length, 1)
+  } finally { process.env.PATH = oldPath; f.close() }
+})
+
+test("a silent Codex exit after edits blocks partial work without fallback", async () => {
+  const f = fixture(), bin = join(f.root, ".work", "codex-bin"), oldPath = process.env.PATH
+  try {
+    mkdirSync(bin, { recursive: true })
+    writeFileSync(join(bin, "codex"), '#!/bin/sh\nprintf \'{"type":"thread.started","thread_id":"thread-silent"}\\n\'\nprintf partial\\n > README\nexit 0\n', { mode: 0o755 })
+    process.env.PATH = bin + ":" + oldPath
+    const m = fake(f.cwd); m.withOpenRouter()
+    const codex = { ...noCodex, available: () => true }
+    const bridge = makeHybridBridge(piAdapter(m.api), codex, undefined, undefined, undefined, gateOpen)
+    const started = await bridge.start(f.cwd, "silent-exit-edited", "worker", f.scope, "Do scoped work")
+    let status = await bridge.status(f.cwd, started.session_id)
+    for (let i = 0; i < 300 && status.state === "running"; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      status = await bridge.status(f.cwd, started.session_id)
+    }
+    assert.equal(status.backend, "codex")
+    assert.equal(status.state, "blocked_partial_work")
+    assert.match(String(status.error), /Codex exited with status 0 without a terminal event/)
     assert.equal(piCreates(m.calls).length, 0)
   } finally { process.env.PATH = oldPath; f.close() }
 })

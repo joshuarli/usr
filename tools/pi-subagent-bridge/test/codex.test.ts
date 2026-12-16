@@ -99,6 +99,33 @@ test("an unreceipted exit is interrupted, never a provider failure", () => {
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
 
+test("a silent Codex exit fails with its recorded wait status instead of interrupting", async () => {
+  const stream = (lines: object[]) => "#!/bin/sh\nprintf '%s\\n' " + lines.map((line) => "'" + JSON.stringify(line) + "'").join(" ") + "\n"
+  const cases = [
+    { script: stream([{ type: "thread.started", thread_id: "thread-silent" },
+      { type: "item.completed", item: { type: "agent_message", text: "working" } }]) + "exit 0\n",
+      pattern: /Codex exited with status 0 without a terminal event/, sessionId: "thread-silent" },
+    { script: stream([{ type: "thread.started", thread_id: "thread-crash" }]) + "kill -ABRT $$\n",
+      pattern: /Codex exited on SIGABRT without a terminal event/, sessionId: "thread-crash" },
+  ]
+  for (const item of cases) {
+    const root = mkdtempSync(join(tmpdir(), "codex-silent-")), bin = join(root, "bin")
+    mkdirSync(bin)
+    const oldPath = process.env.PATH
+    try {
+      writeFileSync(join(bin, "codex"), item.script, { mode: 0o755 })
+      process.env.PATH = bin + ":" + oldPath
+      const run = startCodex(request(root))
+      let result = codexResult(run)
+      for (let i = 0; i < 200 && result.state === "running"; i++) { await delay(); result = codexResult(run) }
+      assert.equal(result.state, "failed")
+      assert.equal(result.result?.sessionId, item.sessionId)
+      assert.match(String(result.result?.error), item.pattern)
+      assert.match(readFileSync(run.output + ".exit.json", "utf8"), new RegExp('"pid":' + run.pid))
+    } finally { process.env.PATH = oldPath; rmSync(root, { recursive: true, force: true }) }
+  }
+})
+
 test("scout exposes only read-only file tools and bounds file reads", async () => {
   const { spawn } = await import("node:child_process")
   const root = mkdtempSync(join(tmpdir(), "codex-scout-"))
