@@ -20,6 +20,12 @@ Normalize the agent name, but never guess the session ID:
 
 Accept an ID only when it matches the requested harness and the exact file. A supplied `harness:ID` prefix must agree with the requested agent; use the source format's exact session ID. A missing or mismatched ID is a failure, not permission to substitute a similarly named session.
 
+## Latest in the current directory
+
+`resume-session <agent> latest` is the only workflow that accepts `latest`; `session-handoff` takes an explicit ID. When `session-inspect inspect --help` lists the harness, run `session-inspect inspect <agent> latest --json` (or `handoff <agent> latest` directly). The tool is the authority for resolution: it matches the session's own recorded workspace against the directory's physical path (`pwd -P`), accepts only root sessions, ranks by last recorded event timestamp with transcript modification time only when the matching set records no timestamps, and fails on no match, mixed or missing timestamps, or a tie. `--dir DIR` targets another directory; Antigravity transcripts record no workspace and always require an exact ID. Each resolved ID still goes through exact-ID verification.
+
+For harnesses without a `session-inspect` reader (Muse, DeepSeek, fx), apply those same rules manually from their local metadata before exact-ID handoff. Never infer workspace from a project folder name, a global recency list, or the session's last shell directory; on no match, missing workspace, or tied or unorderable activity, report the candidates or limitation and ask for an exact ID.
+
 <!-- policy:begin resume-details -->
 <!-- Generated from tools/pi-subagent-bridge/src/policy.ts; run make generate. -->
 Read only the exact local session's files:

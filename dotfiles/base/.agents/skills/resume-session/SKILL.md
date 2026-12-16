@@ -1,6 +1,6 @@
 ---
 name: resume-session
-description: "Use for /resume-session <agent> <session-id>: continue a specific local coding-agent session's work in the current harness by recovering its evidence and checking the working tree."
+description: "Use for /resume-session <agent> <session-id|latest>: continue a specific local coding-agent session's work, or the latest session in the current directory, in the current harness by recovering its evidence and checking the working tree."
 disable-model-invocation: true
 metadata:
   opencode/slash: "true"
@@ -9,13 +9,16 @@ metadata:
 
 # Resume Session
 
-`/resume-session <agent> <session-id>` is a **cross-agent work handoff**, not a way to replace this process or import another agent's private conversation state. Recover the source conversation, reconcile it with the actual repository, and continue the unfinished task **here**. Do not launch or resume the source CLI, clone its authentication, import its permissions, or create a transcript copy in Git. Native reopening is a separate option below.
+`/resume-session <agent> <session-id|latest>` is a **cross-agent work handoff**, not a way to replace this process or import another agent's private conversation state. Recover the source conversation, reconcile it with the actual repository, and continue the unfinished task **here**. Do not launch or resume the source CLI, clone its authentication, import its permissions, or create a transcript copy in Git. Native reopening is a separate option below.
 
 **Resume the objectives, not just the context.** Recovering the session is preparation for continuing its authorized work. Carry forward every unfinished original objective and its acceptance criteria, including dependent verification and integration. Do not end the turn merely because the handoff is reconstructed, one slice lands, or remaining work has been listed. Keep working toward those objectives until they are complete, the user explicitly pauses or changes them, or a concrete blocker prevents further authorized progress. A progress report is not a stopping condition; if one objective is blocked, continue independent authorized work on the others.
 
 ## Locate the exact session
 
-Both arguments are required. Normalize the agent name, but never guess the session ID. When `session-inspect inspect --help` lists the source harness, start with `session-inspect inspect <agent> <ID> --json`; it verifies the exact ID and returns ordered events, workspace, lineage, read extent, and explicit unknowns. For any other harness, or when the inspector reports a missing or ambiguous source, follow [the per-harness locations and ID rules](references/locate.md). A missing or mismatched ID is a failure, not permission to substitute a similarly named session.
+Both arguments are required. Pass either an exact session ID or the literal `latest`.
+
+- **Exact ID:** Normalize the agent name, but never guess the session ID. When `session-inspect inspect --help` lists the source harness, start with `session-inspect inspect <agent> <ID> --json`; it verifies the exact ID and returns ordered events, workspace, lineage, read extent, and explicit unknowns. For any other harness, or when the inspector reports a missing or ambiguous source, follow [the per-harness locations and ID rules](references/locate.md). A missing or mismatched ID is a failure, not permission to substitute a similarly named session.
+- **`latest`:** When `session-inspect inspect --help` lists the source harness, run `session-inspect inspect <agent> latest --json` (or `handoff <agent> latest`) so the tool resolves the most recently active root session whose recorded workspace is the current directory, then run the exact-ID checks with the resolved ID. The resolver excludes subagent and child sessions and fails on no match, mixed or missing timestamps, or a tie. For any other harness, resolve `latest` by the same rules from [the per-harness location rules](references/locate.md) before exact-ID handoff; stop and report the situation or candidates instead of substituting another session.
 
 ## Reconstruct and continue
 
@@ -44,6 +47,6 @@ If the user explicitly wants to reopen the original agent, provide the correct h
 
 These commands require the relevant CLI, its own surviving session data/service, and often the original workspace. Do not try to run an interactive nested agent through a non-interactive shell tool.
 
-**The test:** the named session is identified unambiguously; the work and next step agree with source evidence *and* current repository state; unfinished objectives are actively pursued rather than left as a handoff report; no completed step is blindly replayed and no other harness's authority is inherited.
+**The test:** the named or resolved session is identified unambiguously; the work and next step agree with source evidence *and* current repository state; unfinished objectives are actively pursued rather than left as a handoff report; no completed step is blindly replayed and no other harness's authority is inherited.
 
-**Report:** source harness and exact session ID, verified project/worktree, recovered goal and progress, what you continued (or why it cannot continue), checks, and any missing transcript coverage. Report these as progress while work remains actionable; reserve the final reply for completion or a concrete blocker after independent work is exhausted. Never claim the original native session ID was resumed inside this harness.
+**Report:** source harness and exact session ID (including the ID resolved from `latest`), verified project/worktree, recovered goal and progress, what you continued (or why it cannot continue), checks, and any missing transcript coverage. Report these as progress while work remains actionable; reserve the final reply for completion or a concrete blocker after independent work is exhausted. Never claim the original native session ID was resumed inside this harness.
