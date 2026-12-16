@@ -10,7 +10,7 @@ const CLI_HARNESSES = [
 const TOOL_EXECUTABLES = [
   ["nodejs", "node", "npm"], ["ffmpeg", "ffmpeg", "ffprobe"], ["shuck", "shellcheck"], ["opencode", "opencode"],
   ["lz", "less"], ["ghostty", "ghostty-custom"], ["ghostty-custom", "ghostty-custom"], ["player", "player"],
-  ["antigravity", "agy"], ["bctl", "bctl"], ["ssh", "ssh"],
+  ["antigravity", "agy"], ["bctl", "bctl"], ["ssh", "ssh"], ["gluon", "meson", "ninja", "gluon-build"],
 ]
 const DESKTOP_HOSTS = [["darwin", "aarch64"], ["linux", "x86_64"], ["linux", "aarch64"]]
 

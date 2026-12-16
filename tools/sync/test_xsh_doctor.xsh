@@ -1,5 +1,7 @@
 ##! sync doctor through the XSH executor, checked against recordings on a disposable home, with Python unavailable to the XSH run.
 
+use sync_inventory
+use sync_locked
 use xsh_prepared as xp
 use xsh_tools_rig as rig
 
@@ -37,6 +39,7 @@ const DRIFTED = "XshDoctorTests.test_a_drifted_path_alone_does_not_offer_the_pla
 const INTENTS = "XshDoctorTests.test_unproven_install_intents_are_listed_apart_and_never_offered_to_prove"
 const VERSIONS = "XshDoctorTests.test_doctor_reports_recorded_harness_versions_without_a_release_lookup"
 const LAUNCHERS = "XshDoctorTests.test_default_tool_launchers_missing_partial_and_complete"
+const GLUON = "XshDoctorTests.test_desktop_gluon_launchers_match_the_activated_commands"
 const UNREADABLE = "XshDoctorTests.test_unreadable_tool_list_and_launchers"
 const SWITCHES = "XshDoctorTests.test_bridge_switches_with_and_without_launchers"
 const REGISTERED = "XshDoctorTests.test_registered_bridge_is_configured_and_a_disabled_one_is_stale"
@@ -437,6 +440,29 @@ proc default_tool_launchers_missing_partial_and_complete(c: xp.Case) -> Result[U
   says("complete", compare(c)?, "ok: default tool launchers exist")
 }
 
+proc desktop_gluon_launchers_match_the_activated_commands(c: xp.Case) -> Result[Unit, Error] {
+  start(c)?
+  setenv(c, "DL_PROFILE", "desktop")?
+  let site = sync_locked.Site(home: fp"{c.root}/home", dest: fp"{c.root}/home/.local/bin", state: fp"{c.root}/home/.local/state/dl",
+                              cache: fp"{c.root}/home/.local/share/buildlib/cache", data: fp"{c.root}/home/.local/share",
+                              lock: fp"{c.root}/tools.lock.json", ownership: fp"{c.root}/home/.local/state/sync/dl-owned",
+                              triple: host_triple()?, platform: if darwin()? { "darwin" } else { "linux" }, verbose: false, color: false,
+                              progress_stderr: false)
+  let activated = sync_locked.activation(site, "gluon")?
+  let declared = sync_inventory.executables("gluon")
+  xp.same_json("activated launchers", if let found = activated { found.launchers } else { [] }, declared)?
+  let listing = words(sync_run(c, ["launchers", "gluon"])?.out)
+  xp.expect(listing.len() > 1 and listing[0] == "gluon", f"launchers line: {listing.join(separator: " ")}")?
+  xp.same_json("launchers line", listing[1..listing.len()], declared)?
+  let seen = observe(c, true)?
+  let stdout = lined(seen.stdout)
+  var missing: List[Str] = []
+  for line in seen.stdout { if line.starts_with("missing: gluon ") { missing = missing.push(line) } }
+  xp.check(c.fixture, {declared: declared, listing: listing, missing: missing})?
+  for launcher in declared { xp.has(f"missing {launcher}", stdout, f"missing: gluon (~/.local/bin/{launcher})")? }
+  xp.lacks("bare gluon", stdout, "missing: gluon (~/.local/bin/gluon)")
+}
+
 proc launcher_reply(c: xp.Case, text: Str, status: Int) -> Result[Unit, Error] {
   let file = put(c, "fake-launchers", text)?
   setenv(c, "FAKE_LAUNCHERS", file.display())?
@@ -680,7 +706,7 @@ proc alpine_dns_reads_the_host_root_not_the_real_etc(c: xp.Case) -> Result[Unit,
 }
 
 proc cases() -> Result[List[Str], Error] {
-  let found = [HEALTHY, DEFAULT_HOME, LINK_PLAN, PLAN_COUNTS, OWNED, BLOCKERS, DRIFTED, INTENTS, VERSIONS, LAUNCHERS, UNREADABLE, SWITCHES, REGISTERED, CORE,
+  let found = [HEALTHY, DEFAULT_HOME, LINK_PLAN, PLAN_COUNTS, OWNED, BLOCKERS, DRIFTED, INTENTS, VERSIONS, LAUNCHERS, GLUON, UNREADABLE, SWITCHES, REGISTERED, CORE,
                TABLES, CODEX_LAUNCHER, MAIL, OPENCODE, CAPABILITIES, INSTRUCTIONS, SYMLINKED, HOMEBREW]
   Ok(if darwin()? { found } else { found + [ALPINE] })
 }
@@ -700,6 +726,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "XshDoctorTests.test_unproven_install_intents_are_listed_apart_and_never_offered_to_prove" => unproven_install_intents_are_listed_apart_and_never_offered_to_prove(c)
     "XshDoctorTests.test_doctor_reports_recorded_harness_versions_without_a_release_lookup" => doctor_reports_recorded_harness_versions_without_a_release_lookup(c)
     "XshDoctorTests.test_default_tool_launchers_missing_partial_and_complete" => default_tool_launchers_missing_partial_and_complete(c)
+    "XshDoctorTests.test_desktop_gluon_launchers_match_the_activated_commands" => desktop_gluon_launchers_match_the_activated_commands(c)
     "XshDoctorTests.test_unreadable_tool_list_and_launchers" => unreadable_tool_list_and_launchers(c)
     "XshDoctorTests.test_bridge_switches_with_and_without_launchers" => bridge_switches_with_and_without_launchers(c)
     "XshDoctorTests.test_registered_bridge_is_configured_and_a_disabled_one_is_stale" => registered_bridge_is_configured_and_a_disabled_one_is_stale(c)
