@@ -139,7 +139,7 @@ proc tracked_documents(root: FsRoot, names: List[Str], prefix: Str, patterns: Li
 
 ## Audit explicit RST project namespaces; mixed MyST/RST sources are not supported by this slice.
 ## Only the selected documents produce findings, while unselected project docs supply labels.
-export proc check(root: FsRoot, declared: metadata.Metadata, scopes: List[Str]) -> Result[List[links.Finding], Error] {
+export proc check(root: FsRoot, declared: metadata.Metadata, scopes: List[Str], tracked: List[Str]?) -> Result[List[links.Finding], Error] {
   var result: List[links.Finding] = []
   for project in declared.sphinx {
     if [scope for scope in scopes if included(scope, project.source) or included(project.source, scope)].is_empty() { continue }
