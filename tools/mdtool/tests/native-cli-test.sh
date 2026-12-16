@@ -94,6 +94,14 @@ PTYTEST
 expect_status 2 'version takes no options' version extra
 expect_status 2 'commands takes no options' commands --quiet
 expect_status 2 'selftest takes no options' selftest extra
+expect_status 2 'selftest takes no options' selftest --root .
+mkdir "$tmp/selftest"
+printf '{invalid metadata\n' > "$tmp/selftest/mdtool.json"
+(cd "$tmp/selftest" && mdtool selftest > "$tmp/out" 2> "$tmp/err") || { cat "$tmp/err" >&2; exit 1; }
+test ! -s "$tmp/out"
+printf 'mdtool selftest: 7/7 checks passed\n' > "$tmp/selftest-expected"
+diff -u "$tmp/selftest-expected" "$tmp/err"
+test "$(ls -A "$tmp/selftest")" = mdtool.json
 expect_status 2 'anchors requires at least one path' anchors
 expect_status 2 'unknown ignore code: ZZZ' links --ignore ZZZ
 expect_status 2 'invalid choice' not-a-command

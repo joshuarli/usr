@@ -1,6 +1,7 @@
 ##! Native mdtool command line. The installed launcher still uses Python.
 
 use cli_options
+use selftest
 use anchors_cli as anchors
 use links_cli as links
 use context_audits
@@ -67,6 +68,9 @@ proc dispatch(opts: cli_options.Options) -> Result[Int, Error] {
   if opts.command == "commands" {
     print cli_options.commands().join("\n")
     return Ok(0)
+  }
+  if opts.command == "selftest" {
+    return Ok(selftest.smoke())
   }
   if opts.command == "anchors" {
     anchors.execute(opts)?
