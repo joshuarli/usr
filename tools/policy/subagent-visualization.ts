@@ -296,10 +296,15 @@ function laneMap(policy: Policy): string {
     return { kind: "primary", title: "bridge", model: modelOf(route), effort: route.effort, detail: `${tier} ladder` }
   }
   const rows = policy.tiers.map(tier => `<tr><th>${tier}</th>` + enabled.map(id => cell(tierCell(id, tier))).join("") + "</tr>")
-  if (policy.harnesses.codex || policy.harnesses.claude) rows.push('<tr><th>god</th>' + enabled.map(id => cell(id === "codex"
-    ? { kind: "native", title: "native subagent", model: policy.codexNative.god.model, effort: policy.codexNative.god.effort }
-    : id === "claude" ? { kind: "native", title: "native subagent", model: policy.claudeNative.god.model, effort: policy.claudeNative.god.effort }
-    : { kind: "undefined", title: "not configured", detail: "native Codex or Claude only" })).join("") + "</tr>")
+  if (policy.harnesses.codex || policy.harnesses.claude) {
+    const shortNames = { codex: "Codex", claude: "Claude" } as const
+    const nativeOnly = (["codex", "claude"] as const).filter(id => policy.harnesses[id])
+      .map(id => shortNames[id]).join(" or ")
+    rows.push('<tr><th>god</th>' + enabled.map(id => cell(id === "codex"
+      ? { kind: "native", title: "native subagent", model: policy.codexNative.god.model, effort: policy.codexNative.god.effort }
+      : id === "claude" ? { kind: "native", title: "native subagent", model: policy.claudeNative.god.model, effort: policy.claudeNative.god.effort }
+      : { kind: "undefined", title: "not configured", detail: `native ${nativeOnly} only` })).join("") + "</tr>")
+  }
   rows.push('<tr><th>quota exhaustion</th>' + enabled.map(id => cell(id === "claude"
     ? { kind: "native", title: "native subagents", models: policy.nativeFallback.tiers.map(tier => policy.nativeFallback.claudeModels[tier]), detail: "same scope" }
     : id === "codex"

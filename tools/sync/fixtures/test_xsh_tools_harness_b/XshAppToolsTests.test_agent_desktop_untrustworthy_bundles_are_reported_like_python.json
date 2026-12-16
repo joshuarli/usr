@@ -22,7 +22,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/agent-desktop": "file 644 text:v1.3.1:c1b0c42a9118b09d80fb33f8fc19a65a56c923d5a6ce8c54071fa573db0a12dd\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/state/dl/agent-desktop\nD\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\n",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\nE\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/state/dl/agent-desktop\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   },
@@ -72,7 +72,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/agent-desktop": "file 644 text:v1.3.1:c1b0c42a9118b09d80fb33f8fc19a65a56c923d5a6ce8c54071fa573db0a12dd\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/state/dl/agent-desktop\nD\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\n",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\nE\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/state/dl/agent-desktop\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\": {\"fingerprint\": \"stale\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   },
@@ -124,7 +124,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/agent-desktop": "file 644 text:v1.3.1:c1b0c42a9118b09d80fb33f8fc19a65a56c923d5a6ce8c54071fa573db0a12dd\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/state/dl/agent-desktop\nD\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\n",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\nE\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/state/dl/agent-desktop\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   },
@@ -174,7 +174,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/agent-desktop": "file 644 text:v1.3.1:c1b0c42a9118b09d80fb33f8fc19a65a56c923d5a6ce8c54071fa573db0a12dd\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/state/dl/agent-desktop\nD\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\n",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\nE\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/state/dl/agent-desktop\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\": {\"fingerprint\": \"stale\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   },
@@ -226,7 +226,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/agent-desktop": "file 644 text:v1.3.1:c1b0c42a9118b09d80fb33f8fc19a65a56c923d5a6ce8c54071fa573db0a12dd\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/state/dl/agent-desktop\nD\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\n",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\nE\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/state/dl/agent-desktop\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   },
@@ -276,7 +276,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/agent-desktop": "file 644 text:v1.3.1:c1b0c42a9118b09d80fb33f8fc19a65a56c923d5a6ce8c54071fa573db0a12dd\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/state/dl/agent-desktop\nD\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\n",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\nE\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/state/dl/agent-desktop\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\": {\"fingerprint\": \"stale\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   },
@@ -328,7 +328,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/agent-desktop": "file 644 text:v1.3.1:c1b0c42a9118b09d80fb33f8fc19a65a56c923d5a6ce8c54071fa573db0a12dd\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/state/dl/agent-desktop\nD\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\n",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\nE\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/state/dl/agent-desktop\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   },
@@ -378,7 +378,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/agent-desktop": "file 644 text:v1.3.1:c1b0c42a9118b09d80fb33f8fc19a65a56c923d5a6ce8c54071fa573db0a12dd\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/state/dl/agent-desktop\nD\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\n",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\nE\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/state/dl/agent-desktop\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\": {\"fingerprint\": \"stale\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   },
@@ -430,7 +430,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/agent-desktop": "file 644 text:v1.3.1:c1b0c42a9118b09d80fb33f8fc19a65a56c923d5a6ce8c54071fa573db0a12dd\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/state/dl/agent-desktop\nD\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\n",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\nE\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/state/dl/agent-desktop\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   },
@@ -480,7 +480,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/agent-desktop": "file 644 text:v1.3.1:c1b0c42a9118b09d80fb33f8fc19a65a56c923d5a6ce8c54071fa573db0a12dd\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/state/dl/agent-desktop\nD\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\n",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\nE\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/state/dl/agent-desktop\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\": {\"fingerprint\": \"stale\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   },
@@ -532,7 +532,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/agent-desktop": "file 644 text:v1.3.1:c1b0c42a9118b09d80fb33f8fc19a65a56c923d5a6ce8c54071fa573db0a12dd\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/state/dl/agent-desktop\nD\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\n",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\nE\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/state/dl/agent-desktop\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   },
@@ -582,7 +582,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/agent-desktop": "file 644 text:v1.3.1:c1b0c42a9118b09d80fb33f8fc19a65a56c923d5a6ce8c54071fa573db0a12dd\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/state/dl/agent-desktop\nD\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\n",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\nE\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/state/dl/agent-desktop\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\": {\"fingerprint\": \"stale\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   },
@@ -634,7 +634,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/agent-desktop": "file 644 text:v1.3.1:c1b0c42a9118b09d80fb33f8fc19a65a56c923d5a6ce8c54071fa573db0a12dd\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/state/dl/agent-desktop\nD\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\n",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\nE\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/state/dl/agent-desktop\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   },
@@ -684,7 +684,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/agent-desktop": "file 644 text:v1.3.1:c1b0c42a9118b09d80fb33f8fc19a65a56c923d5a6ce8c54071fa573db0a12dd\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/state/dl/agent-desktop\nD\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\n",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\nE\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/state/dl/agent-desktop\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}",
    "hard": "file 755 text:#!/bin/sh\n# packaged helper\nexit 0\n"
@@ -737,7 +737,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/agent-desktop": "file 644 text:v1.3.1:c1b0c42a9118b09d80fb33f8fc19a65a56c923d5a6ce8c54071fa573db0a12dd\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/state/dl/agent-desktop\nD\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\n",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\nE\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/state/dl/agent-desktop\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   },
@@ -787,7 +787,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/agent-desktop": "file 644 text:v1.3.1:c1b0c42a9118b09d80fb33f8fc19a65a56c923d5a6ce8c54071fa573db0a12dd\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/state/dl/agent-desktop\nD\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\n",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\nE\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/state/dl/agent-desktop\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}",
    "hard": "file 755 text:#!/bin/sh\n# packaged helper\nexit 0\n"
@@ -840,7 +840,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/agent-desktop": "file 644 text:v1.3.1:c1b0c42a9118b09d80fb33f8fc19a65a56c923d5a6ce8c54071fa573db0a12dd\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/state/dl/agent-desktop\nD\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\n",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\nE\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/state/dl/agent-desktop\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   },
@@ -891,7 +891,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/agent-desktop": "file 644 text:v1.3.1:c1b0c42a9118b09d80fb33f8fc19a65a56c923d5a6ce8c54071fa573db0a12dd\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/state/dl/agent-desktop\nD\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\n",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\nE\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/state/dl/agent-desktop\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\": {\"fingerprint\": \"stale\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   },
@@ -943,7 +943,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/agent-desktop": "file 644 text:v1.3.1:c1b0c42a9118b09d80fb33f8fc19a65a56c923d5a6ce8c54071fa573db0a12dd\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/state/dl/agent-desktop\nD\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\n",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\nE\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/state/dl/agent-desktop\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   },
@@ -994,7 +994,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/agent-desktop": "file 644 text:v1.3.1:c1b0c42a9118b09d80fb33f8fc19a65a56c923d5a6ce8c54071fa573db0a12dd\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/state/dl/agent-desktop\nD\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\n",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\nE\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/state/dl/agent-desktop\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\": {\"fingerprint\": \"stale\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   },
@@ -1046,7 +1046,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/agent-desktop": "file 644 text:v1.3.1:c1b0c42a9118b09d80fb33f8fc19a65a56c923d5a6ce8c54071fa573db0a12dd\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/state/dl/agent-desktop\nD\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\n",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\nE\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/state/dl/agent-desktop\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   },
@@ -1096,7 +1096,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/agent-desktop": "file 644 text:v1.3.1:c1b0c42a9118b09d80fb33f8fc19a65a56c923d5a6ce8c54071fa573db0a12dd\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/state/dl/agent-desktop\nD\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\n",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\nE\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/state/dl/agent-desktop\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\": {\"fingerprint\": \"stale\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   },
@@ -1148,7 +1148,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/agent-desktop": "file 644 text:v1.3.1:c1b0c42a9118b09d80fb33f8fc19a65a56c923d5a6ce8c54071fa573db0a12dd\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/state/dl/agent-desktop\nD\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\n",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\nE\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/state/dl/agent-desktop\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   },
@@ -1198,7 +1198,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/agent-desktop": "file 644 text:v1.3.1:c1b0c42a9118b09d80fb33f8fc19a65a56c923d5a6ce8c54071fa573db0a12dd\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/state/dl/agent-desktop\nD\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\n",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\nE\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/state/dl/agent-desktop\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\": {\"fingerprint\": \"stale\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   },
@@ -1250,7 +1250,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/agent-desktop": "file 644 text:v1.3.1:c1b0c42a9118b09d80fb33f8fc19a65a56c923d5a6ce8c54071fa573db0a12dd\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/state/dl/agent-desktop\nD\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\n",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\nE\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/state/dl/agent-desktop\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   },
@@ -1300,7 +1300,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/agent-desktop": "file 644 text:v1.3.1:c1b0c42a9118b09d80fb33f8fc19a65a56c923d5a6ce8c54071fa573db0a12dd\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/state/dl/agent-desktop\nD\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\n",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\nE\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/state/dl/agent-desktop\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   },
@@ -1352,7 +1352,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/agent-desktop": "file 644 text:v1.3.1:c1b0c42a9118b09d80fb33f8fc19a65a56c923d5a6ce8c54071fa573db0a12dd\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/state/dl/agent-desktop\nD\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\n",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\nE\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/state/dl/agent-desktop\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   },
@@ -1402,7 +1402,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/agent-desktop": "file 644 text:v1.3.1:c1b0c42a9118b09d80fb33f8fc19a65a56c923d5a6ce8c54071fa573db0a12dd\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/state/dl/agent-desktop\nD\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\n",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\nE\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/state/dl/agent-desktop\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   },
@@ -1454,7 +1454,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/agent-desktop": "file 644 text:v1.3.1:c1b0c42a9118b09d80fb33f8fc19a65a56c923d5a6ce8c54071fa573db0a12dd\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/state/dl/agent-desktop\nD\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\n",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\nE\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/state/dl/agent-desktop\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   },
@@ -1503,7 +1503,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/agent-desktop": "file 644 text:v1.3.1:c1b0c42a9118b09d80fb33f8fc19a65a56c923d5a6ce8c54071fa573db0a12dd\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/state/dl/agent-desktop\nD\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\n",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\nE\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/state/dl/agent-desktop\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\": {\"fingerprint\": \"stale\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   },
@@ -1555,7 +1555,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/agent-desktop": "file 644 text:v1.3.1:c1b0c42a9118b09d80fb33f8fc19a65a56c923d5a6ce8c54071fa573db0a12dd\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/state/dl/agent-desktop\nD\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\n",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\nE\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/state/dl/agent-desktop\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   },
@@ -1604,7 +1604,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/agent-desktop": "file 644 text:v1.3.1:c1b0c42a9118b09d80fb33f8fc19a65a56c923d5a6ce8c54071fa573db0a12dd\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/state/dl/agent-desktop\nD\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\n",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\nE\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/agent-desktop-native\nE\t$ROOT/home/.local/share/agent-desktop-native/releases\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/agent-desktop\nF\t$ROOT/home/.local/share/agent-desktop-native/current\nF\t$ROOT/home/.local/state/dl/agent-desktop\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/agent-desktop-native/releases/v1.3.1-c1b0c42a9118\": {\"fingerprint\": \"stale\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/agent-desktop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   },

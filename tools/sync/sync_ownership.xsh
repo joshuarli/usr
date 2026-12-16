@@ -579,7 +579,7 @@ proc record_lines_added(ownership: Path, valid: List[Owned], dropped: Set[Str]) 
   if changed {
     ownership.parent().mkdir(parents: true)?
     let mode = if ownership.exists()? { (fs.stat(ownership)?).mode.bit_and(4095) } else { 420 }
-    publish(ownership, [line + "\n" for line in kept + additions].join(separator: ""), mode)?
+    publish(ownership, [line + "\n" for line in (kept + additions) |> sort].join(separator: ""), mode)?
   }
   Ok(existing)
 }

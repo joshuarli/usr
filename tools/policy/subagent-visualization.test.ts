@@ -99,6 +99,8 @@ test("Codex expert and god stay native in either bridge state without adding ano
     const headers = html.match(/<thead><tr>(.*?)<\/tr><\/thead>/)![1]
     const codex = [...headers.matchAll(/<th>(.*?)<\/th>/g)].map(match => match[1]).indexOf("Codex") - 1
     assert.ok(codex >= 0)
+    const claude = [...headers.matchAll(/<th>(.*?)<\/th>/g)].map(match => match[1]).indexOf("Claude Code") - 1
+    assert.ok(claude >= 0)
     for (const tier of ["expert", "god"] as const) {
       const row = html.match(new RegExp(`<tr><th>${tier}</th>(.*?)</tr>`))![1]
       const cells = [...row.matchAll(/<td>(.*?)<\/td>/g)].map(match => match[1]!)
@@ -106,11 +108,18 @@ test("Codex expert and god stay native in either bridge state without adding ano
       for (const value of ["native subagent", pin.model, pin.effort])
         assert.ok(cells[codex]!.includes(value), `${bridge}: ${tier} missing ${value}`)
       if (tier === "god")
-        for (const [index, cell] of cells.entries())
-          if (index !== codex) assert.match(cell, /not configured[\s\S]*Codex native only/)
+        for (const [index, cell] of cells.entries()) {
+          if (index === codex) continue
+          if (index === claude) {
+            const pin = policy.claudeNative.god
+            for (const value of ["native subagent", pin.model, pin.effort])
+              assert.ok(cell.includes(value), `${bridge}: god claude missing ${value}`)
+          } else assert.match(cell, /not configured[\s\S]*native Codex or Claude only/)
+        }
     }
     const disabled = renderHtml(policyForHarnesses({ ...policy.harnesses, codex: false }))
-    assert.doesNotMatch(disabled, /<tr><th>god<\/th>/)
+    const godRow = disabled.match(/<tr><th>god<\/th>(.*?)<\/tr>/)![1]
+    assert.ok(godRow.includes(policy.claudeNative.god.model), `${bridge}: god row without codex must stay on Claude`)
     for (const pin of Object.values(policy.codexNative)) assert.equal(disabled.includes(pin.model), false, pin.model)
   }
 })

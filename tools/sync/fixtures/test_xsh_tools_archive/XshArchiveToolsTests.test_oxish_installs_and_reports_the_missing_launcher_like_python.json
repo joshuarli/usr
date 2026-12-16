@@ -45,7 +45,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/oxish-server": "file 644 text:\"one\"\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/oxish\nE\t$ROOT/home/.local/share/oxish/releases\nF\t$ROOT/home/.local/share/oxish/current\nF\t$ROOT/home/.local/bin/oxish-server\nF\t$ROOT/home/.local/bin/oxish-session\nF\t$ROOT/home/.local/state/dl/oxish-server\nD\t$ROOT/home/.local/share/oxish/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-aarch64-apple-darwin\n",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/oxish/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-aarch64-apple-darwin\nE\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/oxish\nE\t$ROOT/home/.local/share/oxish/releases\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/oxish-server\nF\t$ROOT/home/.local/bin/oxish-session\nF\t$ROOT/home/.local/share/oxish/current\nF\t$ROOT/home/.local/state/dl/oxish-server\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/oxish-server\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/oxish-session\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/oxish/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/oxish/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-aarch64-apple-darwin\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/oxish-server\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }
@@ -95,7 +95,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/oxish-server": "file 644 text:\"one\"\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/oxish\nE\t$ROOT/home/.local/share/oxish/releases\nF\t$ROOT/home/.local/share/oxish/current\nF\t$ROOT/home/.local/bin/oxish-server\nF\t$ROOT/home/.local/bin/oxish-session\nF\t$ROOT/home/.local/state/dl/oxish-server\nD\t$ROOT/home/.local/share/oxish/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-aarch64-apple-darwin\n",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/oxish/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-aarch64-apple-darwin\nE\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/oxish\nE\t$ROOT/home/.local/share/oxish/releases\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/oxish-server\nF\t$ROOT/home/.local/bin/oxish-session\nF\t$ROOT/home/.local/share/oxish/current\nF\t$ROOT/home/.local/state/dl/oxish-server\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/oxish-server\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/oxish-session\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/oxish/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/oxish/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-aarch64-apple-darwin\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/oxish-server\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }
@@ -146,7 +146,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/oxish-server": "file 644 text:\"one\"\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/oxish\nE\t$ROOT/home/.local/share/oxish/releases\nF\t$ROOT/home/.local/share/oxish/current\nF\t$ROOT/home/.local/bin/oxish-server\nF\t$ROOT/home/.local/bin/oxish-session\nF\t$ROOT/home/.local/state/dl/oxish-server\nD\t$ROOT/home/.local/share/oxish/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\n",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/oxish/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\nE\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/oxish\nE\t$ROOT/home/.local/share/oxish/releases\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/oxish-server\nF\t$ROOT/home/.local/bin/oxish-session\nF\t$ROOT/home/.local/share/oxish/current\nF\t$ROOT/home/.local/state/dl/oxish-server\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/oxish-server\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/oxish-session\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/oxish/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/oxish/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/oxish-server\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }
@@ -196,7 +196,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/oxish-server": "file 644 text:\"one\"\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/oxish\nE\t$ROOT/home/.local/share/oxish/releases\nF\t$ROOT/home/.local/share/oxish/current\nF\t$ROOT/home/.local/bin/oxish-server\nF\t$ROOT/home/.local/bin/oxish-session\nF\t$ROOT/home/.local/state/dl/oxish-server\nD\t$ROOT/home/.local/share/oxish/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\n",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/oxish/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\nE\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/oxish\nE\t$ROOT/home/.local/share/oxish/releases\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/oxish-server\nF\t$ROOT/home/.local/bin/oxish-session\nF\t$ROOT/home/.local/share/oxish/current\nF\t$ROOT/home/.local/state/dl/oxish-server\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/oxish-server\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/oxish-session\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/oxish/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/oxish/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/oxish-server\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }

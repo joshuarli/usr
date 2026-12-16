@@ -355,8 +355,8 @@ export proc claim_dirs(site: Site, location: Path) -> Result[List[sync_ownership
 }
 
 ## Replace a path with a symlink, recording the file intent first so a killed run leaves the launcher claimed.
-export proc link_claimed(site: Site, link: Path, target: Str) -> Result[Unit, Error] {
-  intend(site, [owned("F", link)])?
+export proc link_claimed(site: Site, link: Path, target: Str, kind: Str = "F") -> Result[Unit, Error] {
+  intend(site, [owned(kind, link)])?
   link_symlink(link, target)
 }
 
