@@ -978,6 +978,20 @@ proc deletion_review_is_opt_in() -> Result[Unit, Error] {
   Ok()
 }
 
+proc codex_apply_patch_live_shape(probe: Probe) -> Result[Unit, Error] {
+  let patch = "*** Begin Patch\n*** Add File: tools/mdtool/tests/mdtool-test.sh\n+#!/bin/sh\necho hi\n*** End Patch"
+  let response = "Exit code: 0\nWall time: 0.1 seconds\nOutput:\nSuccess. Updated the following files:\nA tools/mdtool/tests/mdtool-test.sh\n"
+  let event = json.encode({hook_event_name: "PostToolUse", session_id: "codex-live-shape", turn_id: "01live", transcript_path: null, cwd: root.display(), model: "gpt-live", permission_mode: "bypassPermissions", tool_name: "apply_patch", tool_input: {command: patch}, tool_response: response, tool_use_id: "exec-live", tool_target_is_remote: false})?
+  let first = observe(probe, [probe.binary.display(), "standards"], event, "n-codex-live", true)?
+  let names = announced(first.stdout)?
+  xsh_test.expect("shell" in names, f"live Codex apply_patch shape did not announce shell: {json.encode(names)?}: {first.stdout}")?
+  let reference = observe(probe, [fp"{probe.home}/.local/bin/standards".display(), "hook"], event, "r-codex-live", false)?
+  xsh_test.expect(reference.stdout == first.stdout, "XSH reference differs on the live Codex apply_patch shape")?
+  let repeat = observe(probe, [probe.binary.display(), "standards"], event, "n-codex-live", true)?
+  xsh_test.expect(repeat.stdout == "", f"repeat live event announced again: {repeat.stdout}")?
+  Ok()
+}
+
 proc run_case(name: Str, binary: Path, scratch: Path, probe: Probe, repo: Path) -> Result[Unit, Error] {
   match name {
     "deletion-review-is-opt-in" => deletion_review_is_opt_in()
@@ -997,6 +1011,7 @@ proc run_case(name: Str, binary: Path, scratch: Path, probe: Probe, repo: Path) 
     "globs-select-what-xsh-selects" => test_globs(binary, scratch)
     "contents-select-what-xsh-selects" => test_contents(binary, scratch)
     "unproven-rules-run-the-reference" => unproven_rules_run_the_reference(binary, scratch)
+    "codex-apply-patch-live-shape" => codex_apply_patch_live_shape(probe)
     "unsupported-patterns-fail-before-writing-state-or-manifest" => unsupported_patterns_fail_before_writing_state_or_manifest()
     "unavailable-standards-remain-silent-for-hook" => unavailable_standards_remain_silent_for_hook()
     "manifest-matches-the-standards-directory" => manifest_matches_the_standards_directory()
@@ -1020,6 +1035,7 @@ let cases = if args.len() > 0 { args } else { [
   "unsupported-patterns-fail-before-writing-state-or-manifest", "unavailable-standards-remain-silent-for-hook",
   "manifest-matches-the-standards-directory", "unusable-toolchain-skips-binary-cases", "failing-build-still-fails",
   "shallow-clone-skips-the-reference-corpus", "deletion-review-is-opt-in", "gitlink-pointer-change-gates-offline",
+  "codex-apply-patch-live-shape",
 ] }
 const NEEDS_BINARY = [
   "every-tracked-file-selects-what-xsh-selects", "every-standards-example-selects-what-xsh-selects",
@@ -1027,6 +1043,7 @@ const NEEDS_BINARY = [
   "paths-alone-select-what-xsh-selects", "random-texts-select-what-xsh-selects", "relative-paths-and-nested-directories",
   "concurrent-sessions-keep-separate-state", "same-session-race-leaves-a-whole-state-file",
   "globs-select-what-xsh-selects", "contents-select-what-xsh-selects", "unproven-rules-run-the-reference",
+  "codex-apply-patch-live-shape",
 ]
 var failures = 0
 var skipped = 0
