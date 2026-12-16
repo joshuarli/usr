@@ -90,7 +90,7 @@ status=0
 isolated sh "$fixture/sync" links > "$run_dir/conflict.out" 2>&1 || status=$?
 tee -a "$evidence" < "$run_dir/conflict.out"
 [ "$status" -eq 1 ] || fail "sync links returned $status for a conflicting destination"
-rg -q 'CONFLICT: .*home/\.config/blocked\.conf already exists' "$run_dir/conflict.out" || fail 'linker did not report the destination conflict'
+grep -Eq 'CONFLICT: .*home/\.config/blocked\.conf already exists' "$run_dir/conflict.out" || fail 'linker did not report the destination conflict'
 [ "$(cat "$fixture/home/.config/blocked.conf")" = 'owner data' ] || fail 'the conflicting destination changed'
 [ -L "$link" ] && [ "$(cat "$link")" = 'fixture setting' ] || fail 'the existing valid link changed'
 [ -f "$fixture/dotfiles/base/.config/blocked.conf" ] || fail 'the source fixture was removed'

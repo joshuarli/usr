@@ -367,8 +367,15 @@ proc summary_identifiers(text: Str, bridge_identifier: Bool) -> Result[Unit, Err
   } else {
     var expected = tiers + ["expert", "god"]
     let expert = routes_for("expert")?
-    if expert.len() > 0 {
-      expected = expected + [segment_of(expert[0]).model, expert[0].effort]
+    for route in expert {
+      expected = expected + [segment_of(route).model, route.effort]
+    }
+    if harness["pi"] and harness["openrouter"] {
+      for route in routes_for("scout")? {
+        if route.executor == "pi" and route.provider == "openrouter" {
+          expected = expected + [route.model]
+        }
+      }
     }
     if harness["claude"] {
       expected = expected + ["opus", "medium"]
@@ -504,7 +511,8 @@ proc generated_policy_has_distinct_root_and_native_domains(fx: Fixture) -> Resul
       }
     }
   }
-  xsh_test.expect(routes_for("expert")?.len() <= 1, "more than one expert route")?
+  let expert_routes = routes_for("expert")?
+  xsh_test.expect(expert_routes.len() <= 1 or (expert_routes.len() == 2 and expert_routes[1].provider == "openrouter" and expert_routes[1].executor == "pi"), "more than one expert route")?
   xsh_test.expect("antigravity" not in executors, "antigravity is a root route")?
   xsh_test.expect("god" not in pmap(policy, ["rootRoutes"])?.keys(), "god is a root route")?
   route_table()?
