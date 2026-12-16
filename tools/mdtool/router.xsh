@@ -11,7 +11,7 @@ const RST_LINK = rx"(?mu)\x60[^\x60<]*<([^<>\x60#]+)(?:#[^<>\x60]*)?>\x60__?|^\s
 const DIRECTIVE = rx"(?iu)^(\s*)\.\.\s+toctree::"
 const TITLED = rx"^.*<([^<>]+)>$"
 const SKIP = rx"[*?\[<>{}]"
-const HOST = rx"(?i)^(?:[a-z0-9-]+\.)+(?:com|org|net|io|dev|sh|app|ai|co|so|cloud|fence_token|page|site|xyz)/"
+const HOST = rx"(?i)^(?:[a-z0-9-]+\.)+(?:com|org|net|io|dev|sh|app|ai|co|so|cloud|run|page|site|xyz)/"
 const CHANGELOG = rx"(?i)(?:^|/)(?:CHANGELOG|CHANGES|HISTORY|NEWS|RELEASES?|RELEASE[-_]NOTES)(?:[-_.][^/]*)?\.(?:mdx?|rst|txt)$|(?:^|/)(?:changelogs?|release[-_]notes)/"
 const DOC = rx"(?i)\.(?:md|markdown|mdx|rst)$"
 const STUB = rx"(?mu)^\s*#.*$|\[[^]]*\]\([^)]*\)|\x60[^\x60]*\x60|\s+"
@@ -103,7 +103,11 @@ pure candidates(source: Str, text: Str) -> List[Target] {
   result
 }
 
-pure indent(line: Str) -> Int { SCALAR.find(line).len() - SCALAR.find(line.trim_start()).len() }
+const INDENT = rx"(?u)^\s*"
+pure indent(line: Str) -> Int {
+  let leading = INDENT.find(line)
+  if leading.is_empty() { 0 } else { SCALAR.find(leading[0].text).len() }
+}
 
 proc toctree(text: Str) -> List[Str] {
   let lines = rst.scan(text).clean
