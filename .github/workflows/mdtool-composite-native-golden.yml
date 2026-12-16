@@ -1,0 +1,26 @@
+name: mdtool durable composite native qualification
+on:
+  push:
+    branches: [qualification/mdtool-composite-native-golden-20261216]
+permissions:
+  contents: read
+jobs:
+  accept:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 65fe78767cf4ee05d259ddd1c1e0192bfe97bfb0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 1ae64590bc4931c6986cebe43a179ea91b5974bf
+          path: .work/oracle
+          persist-credentials: false
+      - name: Prove ordinary registration and optional exact differential
+        run: |
+          test "$(git rev-parse HEAD)" = "65fe78767cf4ee05d259ddd1c1e0192bfe97bfb0"
+          test "$(git -C .work/oracle rev-parse HEAD)" = 1ae64590bc4931c6986cebe43a179ea91b5974bf
+          sh tools/mdtool/tests/mdtool-test.sh
+          MDTOOL_LEGACY="$PWD/.work/oracle/dotfiles/base/.local/bin/mdtool" sh tools/mdtool/tests/composite-cli-test.sh
