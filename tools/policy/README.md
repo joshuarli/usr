@@ -80,8 +80,18 @@ make subagent-visualization
 ```
 
 `generate` renders checked-in policy tables, bounded instruction blocks, native
-Pi profile fields, Pi subagent settings, OpenCode tier models and generated paid failover agents, and
-Antigravity native agent tier selectors, Copilot native pilot agent pins, plus synchronized global instructions.
+Pi profile fields, Pi subagent settings, OpenCode tier models and generated paid failover agents,
+Antigravity native agent tier selectors, Copilot native pilot agent pins, synchronized global instructions,
+FX interactive settings (`tools/sync/fx-settings.json`) and native FX profiles under
+`dotfiles/base/.fx/agents/`. The FX projection derives the OpenCode Go DeepSeek 1214 connection,
+command credential helper, interactive effort and per-tier profiles from the same typed Go pins and
+FX tool scope. Profiles include `toolbox` so shared skills remain available, deny MCP servers, and
+reject Gateway or Muse Spark defaults. OpenRouter ZDR profiles stay omitted because FX profiles
+cannot select a provider connection: all five request constraints (`zdr`, `data_collection`,
+`require_parameters`, `allow_fallbacks`, `max_price`) can live in a custom connection's request
+fragment, but that applies only to the configured connection and does not bind a profile to
+OpenRouter. FX also has no fail-closed ZDR endpoint or key-budget admission preflight;
+`POLICY.fx.openRouter` records the reason.
 `policy.generated.json` is the same deterministic export for Python consumers.
 `policy` prints that JSON without reading credentials or probing providers.
 Live availability belongs to `worker_model_check`.
@@ -129,7 +139,7 @@ perform installation. It requires neither the Pi SDK nor npm packages.
 
 When a role is removed, the previous JSON export identifies formerly managed
 entries only to detect leftovers. Generation refuses to proceed while a retired
-native profile or harness entry remains and names the exact removal required.
+Pi, FX or OpenCode profile or harness entry remains and names the exact removal required.
 It never deletes a profile body, custom agent or configuration object based on
 that snapshot. Remove the retired entries explicitly and regenerate. Malformed
 snapshots fail before any output is changed.

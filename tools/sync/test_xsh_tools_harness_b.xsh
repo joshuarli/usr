@@ -1,5 +1,6 @@
 ##! The XSH Antigravity, Muse, fx, agent-desktop and Ghostty Custom installers over served mirrors and releases, offline, replayed against fixtures recorded from Python sync.
 
+use sync_json_text
 use xsh_prepared as xp
 use xsh_tools_rig as rig
 
@@ -509,39 +510,74 @@ proc top_level_keys(text: Str) -> List[Str] {
 const EDITED = "{\"provider\": \"other\", \"models\": {\"gateway\": \"mine\", \"extra\": \"kept\"}, \"custom\": {\"deep\": [1, 2.5, \"\\u00e9\"]}, \"auto_upgrade\": true}"
 
 proc expected_settings(tracked_text: Str) -> Result[Str, Error] {
-  let tracked = json.decode(tracked_text)?.require(Map[Any])?
-  var models = [Entry(key: "gateway", text: "\"mine\""), Entry(key: "extra", text: "\"kept\"")]
-  var entries = [Entry(key: "provider", text: "\"other\""), Entry(key: "models", text: render(models, 1)?),
-                 Entry(key: "custom", text: "{\n    \"deep\": [\n      1,\n      2.5,\n      \"\\u00e9\"\n    ]\n  }"), Entry(key: "auto_upgrade", text: "true")]
-  for key in top_level_keys(tracked_text) {
-    let value = tracked.get(key)?
-    match value.require(Map[Any]) {
-      Ok(nested) => {
-        let names = nested.keys() |> sort() |> collect()
-        for name in names { models = with_entry(models, name, json.encode(nested.get(name)?)?) }
-        entries = with_entry(entries, key, render(models, 1)?)
+  let edited = sync_json_text.tokens(EDITED)?
+  let tracked = sync_json_text.tokens(tracked_text)?
+  var out = edited
+  for member in sync_json_text.members(tracked, 0) {
+    let value = tracked[member.value..member.end]
+    let existing = sync_json_text.lookup(out, 0, member.key)
+    let nested = if let at = existing { out[at].kind == "{" and tracked[member.value].kind == "{" } else { false }
+    if nested {
+      let at = existing ?? 0
+      for inner in sync_json_text.members(tracked, member.value) {
+        out = sync_json_text.set_member(out, at, inner.key, tracked[inner.value..inner.end])
       }
-      Err(_) => { entries = with_entry(entries, key, json.encode(value)?) }
+    } else {
+      out = sync_json_text.set_member(out, 0, member.key, value)
     }
   }
-  Ok(render(entries, 0)? + "\n")
+  Ok(sync_json_text.render(out, true)? + "\n")
 }
 
 proc compact_of(text: Str) -> Str {
-  text.replace("\n", with: "").replace(" ", with: "")
+  var out = ""
+  var in_string = false
+  var escaped = false
+  for char in text.split("") {
+    if in_string {
+      out += char
+      if escaped {
+        escaped = false
+      } else if char == "\\" {
+        escaped = true
+      } else if char == "\"" {
+        in_string = false
+      }
+    } else if char == "\"" {
+      in_string = true
+      out += char
+    } else if char != " " and char != "\n" and char != "\r" and char != "\t" {
+      out += char
+    }
+  }
+  out
 }
 
 proc spaced_of(tracked_text: Str) -> Result[Str, Error] {
-  let tracked = json.decode(tracked_text)?.require(Map[Any])?
-  let models = tracked.get("models")?.require(Map[Any])?
-  var inner: List[Str] = []
-  let names = models.keys() |> sort() |> collect()
-  for name in names { inner = inner.push(json.encode(name)? + ": " + json.encode(models.get(name)?)?) }
-  var parts = ["\"models\": {" + inner.join(separator: ", ") + "}"]
-  for key in top_level_keys(tracked_text) {
-    if key != "models" { parts = parts.push(json.encode(key)? + ": " + json.encode(tracked.get(key)?)?) }
+  let flat = sync_json_text.render_flat(sync_json_text.tokens(tracked_text)?, true)?
+  var out = ""
+  var in_string = false
+  var escaped = false
+  for char in flat.split("") {
+    if in_string {
+      out += char
+      if escaped {
+        escaped = false
+      } else if char == "\\" {
+        escaped = true
+      } else if char == "\"" {
+        in_string = false
+      }
+    } else if char == "\"" {
+      in_string = true
+      out += char
+    } else if char == "," or char == ":" {
+      out += char + " "
+    } else {
+      out += char
+    }
   }
-  Ok("{" + parts.join(separator: ", ") + "}")
+  out
 }
 
 proc tracked_text(c: xp.Case) -> Result[Str, Error] {
@@ -639,6 +675,7 @@ proc fx_settings_edge_cases(c: xp.Case) -> Result[Unit, Error] {
     SettingsRow(name: "duplicate", text: "{\"provider\": \"a\", \"x\": 1, \"provider\": \"b\"}"),
     SettingsRow(name: "object-models-string", text: "{\"models\": \"text\"}"),
     SettingsRow(name: "string-provider-object", text: "{\"provider\": {\"a\": 1}}"),
+    SettingsRow(name: "retired-defaults", text: "{\"provider\": \"gateway\", \"models\": {\"gateway\": \"meta/muse-spark-1.3-contributor\", \"custom\": \"kept\"}, \"review_model\": \"meta/muse-spark-1.3-contributor\", \"custom_keep\": true}"),
   ]
   for row in rows {
     begin(c)?
@@ -646,6 +683,11 @@ proc fx_settings_edge_cases(c: xp.Case) -> Result[Unit, Error] {
     let seen = step(c, ["fx"], 0)?
     if row.name == "invalid" {
       xp.expect(has_line(seen.stderr, f"! Warning: {settings_path(c)} is not valid JSON; fx settings left unchanged"), "the invalid JSON warning is missing")?
+    }
+    if row.name == "retired-defaults" {
+      let after = settings_path(c).read_text()?
+      xp.expect("muse-spark" not in after and "\"gateway\"" not in after, "the retired Gateway and Contributor defaults survived")?
+      xp.expect("\"custom\": \"kept\"" in after and "\"custom_keep\": true" in after, "unrelated user settings were not preserved")?
     }
   }
   for row in [SettingsRow(name: "list", text: "[1]"), SettingsRow(name: "null", text: "null"), SettingsRow(name: "number", text: "7")] {

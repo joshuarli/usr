@@ -3,7 +3,7 @@ import {
   DELEGATION, GO_TIER_MODELS, MAX_SUBAGENT_DEPTH,
   DEVIN_TIER_MODELS, DEVIN_AGENT_NAMES, DEVIN_DELEGATION,
   OPENROUTER_TIER_MODELS, OPENROUTER_AGENT_NAMES, OPENROUTER_DELEGATION, OPENROUTER_ROUTING, OPENROUTER_THINKING_LEVEL_MAP,
-  PI_MODEL_ALLOWLIST, TIER_TOOLS, BRIDGE_TIERS, type Effort, type Tier, type BridgeTier,
+  PI_MODEL_ALLOWLIST, TIER_TOOLS, FX_TIER_TOOLS, BRIDGE_TIERS, type Effort, type Tier, type BridgeTier,
 } from "./tier-policy.ts"
 import { HARNESS_SWITCHES, bridgeEnabled, bridgePiProviderEnabled, harnessEnabled, type HarnessSwitches } from "./harnesses.ts"
 import { CAPABILITIES } from "./capabilities.ts"
@@ -141,6 +141,57 @@ export const OPENCODE_NATIVE = {
   efforts: Record<Tier, Effort>
   failover: Partial<Record<Tier, { readonly agent: string; readonly model: string }>>
 }
+export const FX_REASONING_EFFORTS = {
+  off: { thinking: { type: "disabled" } },
+  low: { thinking: { type: "enabled" }, reasoning_effort: "low" },
+  medium: { thinking: { type: "enabled" }, reasoning_effort: "medium" },
+  high: { thinking: { type: "enabled" }, reasoning_effort: "high" },
+  xhigh: { thinking: { type: "enabled" }, reasoning_effort: "xhigh" },
+  max: { thinking: { type: "enabled" }, reasoning_effort: "max" },
+} as const satisfies Record<Effort, Record<string, unknown>>
+export const FX_NATIVE = {
+  protocol: "openai-chat-completions",
+  baseUrl: "https://opencode.ai/inference/go/openai/v1",
+  contextWindow: 1000000,
+  maxOutputTokens: 384000,
+  supportsToolUse: true,
+  supportsVision: true,
+  interactiveEffort: "high",
+  authCommand: [
+    "/bin/sh",
+    "-c",
+    "token=$(opencode auth export opencode | jaq -er 'first(.[] | select(.active) | .value.access)') || exit 1\n" +
+      "[ -n \"$token\" ] || exit 1\n" +
+      "session=$(uuidgen 2>/dev/null || cat /proc/sys/kernel/random/uuid 2>/dev/null || od -An -N16 -tx1 /dev/urandom | tr -d ' \\n') || exit 1\n" +
+      "[ -n \"$session\" ] || exit 1\n" +
+      "printf '%s\\n%s\\n' \"$token\" \"$session\" | jaq -Rsc 'split(\"\\n\") | {token: .[0], headers: {\"x-opencode-session\": .[1]}}'",
+  ],
+  reasoningEfforts: FX_REASONING_EFFORTS,
+  profileMcpServers: [] as readonly string[],
+  profiles: {
+    scout: { description: "Read-only inventory and evidence gathering.", tools: FX_TIER_TOOLS.scout },
+    mechanic: { description: "Mechanical implementation with specified acceptance.", tools: FX_TIER_TOOLS.mechanic },
+    worker: { description: "Scoped coding and debugging with proof.", tools: FX_TIER_TOOLS.worker },
+    expert: { description: "Difficult scoped debugging and architectural investigation.", tools: FX_TIER_TOOLS.expert },
+  },
+  openRouter: {
+    projected: false,
+    reason: "FX profiles cannot select a provider connection: their model and effort use the session provider, so OpenRouter profiles cannot coexist with the OpenCode Go main provider. All five OpenRouter constraints (zdr, data_collection, require_parameters, allow_fallbacks, max_price) are expressible in a custom connection's request fragment, but that fragment applies only to the configured connection and does not bind a profile to OpenRouter. FX also has no fail-closed ZDR endpoint or key-budget admission preflight.",
+  },
+} as const satisfies {
+  protocol: "openai-chat-completions" | "openai-responses" | "anthropic-messages"
+  baseUrl: string
+  contextWindow: number
+  maxOutputTokens: number
+  supportsToolUse: boolean
+  supportsVision: boolean
+  interactiveEffort: Effort
+  authCommand: readonly string[]
+  reasoningEfforts: Record<Effort, Record<string, unknown>>
+  profileMcpServers: readonly string[]
+  profiles: Record<Tier, { readonly description: string; readonly tools: readonly string[] }>
+  openRouter: { readonly projected: false; readonly reason: string }
+}
 export const NATIVE_FALLBACK = {
   tiers: ["scout", "mechanic", "worker"],
   claudeModels: { scout: "haiku", mechanic: "sonnet", worker: "sonnet" },
@@ -200,6 +251,7 @@ export function policyForHarnesses(harnesses: HarnessSwitches) {
       modelAllowlist: PI_MODEL_ALLOWLIST,
     },
     opencode: OPENCODE_NATIVE,
+    fx: FX_NATIVE,
     devinSession: harnesses["devin-free"]
       ? { mode: "free", model: DEVIN_FREE_MODEL, subagentModel: DEVIN_FREE_MODEL } as const
       : { mode: "fusion", model: DEVIN_FUSION_MODEL, subagentModel: null } as const,

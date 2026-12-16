@@ -145,6 +145,32 @@ export const TIER_TOOLS = {
   expert: WRITER_TOOLS,
 } as const satisfies { readonly [P in Tier]: readonly string[] }
 
+export const FX_TOOL_NAMES = [
+  "read_file", "glob_files", "grep_files", "edit_file", "write_file", "shell", "toolbox", "subagent",
+] as const
+export type FxTool = (typeof FX_TOOL_NAMES)[number]
+type PiTierTool = (typeof TIER_TOOLS)[Tier][number]
+const FX_TOOL_FOR_PI_TOOL: Readonly<Record<PiTierTool, FxTool>> = {
+  read: "read_file",
+  bash: "shell",
+  edit: "edit_file",
+  write: "write_file",
+  grep: "grep_files",
+  find: "glob_files",
+  ls: "glob_files",
+  subagent: "subagent",
+  subagent_supervisor: "subagent",
+}
+function fxTools(tools: readonly PiTierTool[]): readonly FxTool[] {
+  return ["toolbox", ...[...new Set(tools.map(tool => FX_TOOL_FOR_PI_TOOL[tool]))]]
+}
+export const FX_TIER_TOOLS = {
+  scout: fxTools(TIER_TOOLS.scout),
+  mechanic: fxTools(TIER_TOOLS.mechanic),
+  worker: fxTools(TIER_TOOLS.worker),
+  expert: fxTools(TIER_TOOLS.expert),
+} as const satisfies { readonly [P in Tier]: readonly FxTool[] }
+
 export function isTier(value: unknown): value is Tier {
   return typeof value === "string" && TIERS.some((tier) => tier === value)
 }
