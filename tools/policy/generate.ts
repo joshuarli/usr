@@ -36,7 +36,7 @@ function code(value: string): string {
   return "`" + value + "`"
 }
 
-/** The Claude Code expert pin as prose, for example `opus` at `xhigh`. */
+/** The Claude Code expert pin as prose. */
 function claudeExpert(policy: Policy): string {
   return `${code(policy.claudeNative.expert.model)} at ${code(policy.claudeNative.expert.effort)}`
 }
@@ -84,8 +84,9 @@ function expertSummary(policy: Policy): string {
 }
 
 function godScope(policy: Policy): string {
-  return enabled(policy, "codex")
-    ? `The ${code("god")} tier is Codex-native only and never a bridge tier. `
+  const parents = [enabled(policy, "codex") ? "Codex" : "", enabled(policy, "claude") ? "Claude Code" : ""].filter(Boolean)
+  return parents.length
+    ? `The ${code("god")} tier is native to ${conjunction(parents)} only and never a bridge tier. `
     : `There is no enabled ${code("god")} subagent tier. `
 }
 
@@ -150,8 +151,9 @@ function nativeFallback(policy: Policy): string {
   if (!enabled(policy, "claude")) return ""
   const tiers = policy.nativeFallback.tiers.join("/")
   const mappings = policy.nativeFallback.tiers.map(tier => `${tier}: ${code(policy.nativeFallback.claudeModels[tier])}`).join("; ")
-  if (!bridgeSwitchEnabled(policy.harnesses)) return `**Claude Code native subagents:** Use tier-matched native subagents directly: ${mappings}. ${code("expert")} uses ${code(policy.claudeNative.expert.model)} with ${code(policy.claudeNative.expert.effort)} effort. Keep the same brief, worktree, scope and independent parent verification; no bridge lane registration is needed. No hook gates native subagents. If a configured model is unavailable, keep the task with the parent instead of substituting another provider.`
-  return `**Claude Code native subagents:** ${code("expert")} assignments use native subagents pinned to ${code(policy.claudeNative.expert.model)} with ${code(policy.claudeNative.expert.effort)} effort; if that model is unavailable the expert lane is blocked, never substituted. ` +
+  const god = ` ${code("god")} uses ${code(policy.claudeNative.god.model)} with ${code(policy.claudeNative.god.effort)} effort only for an explicit, evidenced reasoning escalation after expert; observe the parent model and effort ceiling. Never use god for capacity fallback.`
+  if (!bridgeSwitchEnabled(policy.harnesses)) return `**Claude Code native subagents:** Use tier-matched native subagents directly: ${mappings}. ${code("expert")} uses ${code(policy.claudeNative.expert.model)} with ${code(policy.claudeNative.expert.effort)} effort.${god} Keep the same brief, worktree, scope and independent parent verification; no bridge lane registration is needed. No hook gates native subagents. If a configured model is unavailable, keep the task with the parent instead of substituting another provider.`
+  return `**Claude Code native subagents:** ${code("expert")} assignments use native subagents pinned to ${code(policy.claudeNative.expert.model)} with ${code(policy.claudeNative.expert.effort)} effort; if that model is unavailable the expert lane is blocked, never substituted.${god} ` +
     `When no approved bridge backend can run because it is unavailable or exhausted, ${tiers} use tier-matched native subagents with the same brief, worktree, scope, and independent verification: ${mappings}. ` +
     "A host or session whose environment sets `USR_DELEGATION=native`, such as a cloud environment without bridge providers, uses these native subagents directly; the runtime blocks bridge workers and provider probes while retaining local scope registration. " +
     "Preserve partial work before relaunch. Register native lanes with `scope-check --register` and record their final check with `scope-check --lane`. No hook gates native subagents. Return to the bridge when capacity recovers, unless `USR_DELEGATION=native` is set."
@@ -217,7 +219,7 @@ function delegation(policy: Policy, lean: boolean, parent: HarnessId): string {
     parts.push(parent === "codex"
       ? "Codex scout/mechanic/worker coding subagents use `pi-subagent-bridge` by default."
       : "All scout/mechanic/worker/expert coding subagents use `pi-subagent-bridge` by default.")
-    if (claude) parts.push(`Claude Code expert work uses native ${claudeExpert(policy)}. Only ${policy.nativeFallback.tiers.join("/")} may use tier-matched native subagents after bridge quota/backend exhaustion or when the environment sets \`USR_DELEGATION=native\`, with the same scope, worktree and independent parent review.`)
+    if (claude) parts.push(`Claude Code expert work uses native ${claudeExpert(policy)}; explicit god escalation uses the native mapping in \`orchestrate\` subject to its escalation and parent-effort rules. Only ${policy.nativeFallback.tiers.join("/")} may use tier-matched native subagents after bridge quota/backend exhaustion or when the environment sets \`USR_DELEGATION=native\`, with the same scope, worktree and independent parent review.`)
     else if (parent === "codex" && enabled(policy, "codex")) {
       parts.push("Codex native subagents always handle expert and god assignments; lower tiers use native subagents after bridge exhaustion or when `USR_DELEGATION=native` is set. Use the explicit per-tier model and reasoning-effort mappings in `orchestrate`; never rely on the unspecified-child defaults.")
     }
@@ -227,6 +229,7 @@ function delegation(policy: Policy, lean: boolean, parent: HarnessId): string {
     : "Delegation is blocked: no harness lane is enabled.")
   parts.push(parent === "codex" && enabled(policy, "codex")
     ? `The ${code("god")} tier is available only through Codex native subagents.`
+    : claude ? `The ${code("god")} tier is available only through Claude Code native subagents, never the bridge.`
     : `No ${code("god")} subagent tier exists in this harness.`)
   parts.push(`Never route to ${policy.bannedModels.map(code).join(" or ")}.`)
   parts.push(lean ? "With verified, safely shareable evidence and meaningful tier uncertainty, consult `decide`; unavailable advice does not block." : "The parent scopes, verifies, reviews and integrates.")
@@ -469,11 +472,12 @@ function validatePolicy(policy: Policy): ReturnType<typeof profiles> {
     code(pin.effort)
   }
   for (const value of Object.values(policy.nativeFallback.claudeModels)) validateModel(value)
-  const claudeTiers = [...policy.nativeFallback.tiers, "expert"]
+  const claudeTiers = [...policy.nativeFallback.tiers, "expert", "god"]
   if (Object.keys(policy.claudeNative).length !== claudeTiers.length ||
       claudeTiers.some(tier => !Object.hasOwn(policy.claudeNative, tier)))
-    throw new Error("Claude native pins must cover the fallback tiers and expert")
+    throw new Error("Claude native pins must cover the fallback tiers, expert and god")
   if (typeof policy.claudeNative.expert.effort !== "string") throw new Error("Claude native expert pin requires an effort")
+  if (typeof policy.claudeNative.god.effort !== "string") throw new Error("Claude native god pin requires an effort")
   for (const pin of Object.values(policy.claudeNative)) { validateModel(pin.model); if ("effort" in pin) code(pin.effort) }
   if (Object.keys(policy.nativeFallback.codexModels).length !== policy.nativeFallback.tiers.length ||
       Object.keys(policy.nativeFallback.codexEfforts).length !== policy.nativeFallback.tiers.length)
