@@ -1,0 +1,151 @@
+name: Scoped mdtool references parity
+on:
+  push:
+    branches: [qualification/mdtool-refs-native-20261216]
+permissions:
+  contents: read
+jobs:
+  refs:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Compare pinned native reference spans and command findings against legacy
+        shell: bash
+        run: |
+          set -euo pipefail
+          export XSH_MODULE_PATH="$PWD/tools/mdtool"
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          export MD_REFS_TMP="$tmp"
+          run_xsh() { sh bootstrap/xsh-run x86_64-unknown-linux-musl bootstrap/xsh-runtime.lock "$@"; }
+          run_xsh tools/mdtool/tests/references-spans-test.xsh
+          run_xsh tools/mdtool/tests/references-commands-test.xsh
+          cat > "${tmp}/spans-probe.xsh" <<'XSH'
+          use reference_spans as refs
+          type Input = {body: Str, rst: Bool}
+          proc main(file: Path) -> Result[Unit] {
+            let cases = json.read(file)?.require(Map[Str, Input])?
+            var seen: Map[Str, List[refs.Span]] = {}
+            for name in cases.keys() {
+              let row = cases[name]
+              seen = seen.set(name, refs.scan(row.body, row.rst))
+            }
+            print json.encode(seen)?
+          }
+          XSH
+          python3 - <<'PY'
+          import inspect,sys,subprocess,json
+          from pathlib import Path
+          sys.path.insert(0,"tools/mdtool/src")
+          import mdtool
+          files=[n for n in subprocess.check_output(["git","ls-files","-z"]).decode().split("\0") if n and mdtool.markdown(n) and not mdtool.CHANGELOG.search(n)]
+          content={n:Path(n).read_text() for n in files if Path(n).is_file() and not Path(n).is_symlink()}
+          lines, origin=inspect.getsourcelines(mdtool.ref_findings)
+          line=origin+next(i for i,value in enumerate(lines) if "foreign = shipped_skill(file)" in value)
+          observed={}
+          def gather(frame, event, arg):
+              if event=="call" and frame.f_code is not mdtool.ref_findings.__code__: return None
+              if event=="line" and frame.f_lineno==line:
+                  l=frame.f_locals
+                  observed[l["file"]]=[{"line": n, "col": col, "text": tok, "shell": shell, "elsewhere": l["elsewhere"].get(n) if shell else None} for n,col,tok,shell in l["spans"]]
+              return gather
+          sys.settrace(gather)
+          try: mdtool.ref_findings(list(content),content,tracked=list(content))
+          finally: sys.settrace(None)
+          (Path(__import__("os").environ["MD_REFS_TMP"])/"spans-old.json").write_text(json.dumps(observed))
+          (Path(__import__("os").environ["MD_REFS_TMP"])/"spans-probe.json").write_text(json.dumps({n:{"body":body,"rst":mdtool.rst(n)} for n,body in content.items()}))
+          PY
+          XSH_MODULE_PATH="$PWD/tools/mdtool" sh bootstrap/xsh-run x86_64-unknown-linux-musl bootstrap/xsh-runtime.lock "${tmp}/spans-probe.xsh" -- "$tmp/spans-probe.json" > "$tmp/spans-new.json"
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          a=json.loads((Path(__import__("os").environ["MD_REFS_TMP"])/"spans-old.json").read_text()); b=json.loads((Path(__import__("os").environ["MD_REFS_TMP"])/"spans-new.json").read_text())
+          different=[]
+          for n,old in a.items():
+              new=b[n]
+              if old==new: continue
+              different.append(n)
+              if len(different)<=4: print(n, "counts",len(old),len(new), "first difference",next(((x,y) for x,y in zip(old,new) if x!=y),None))
+          print("exact documents:",len(a)-len(different),"/",len(a), "old spans:",sum(map(len,a.values())),"new spans:",sum(map(len,b.values())))
+          assert not different
+          PY
+          cat > "$tmp/commands-probe.xsh" <<'XSH'
+          use reference_commands as commands
+          use reference_spans as refs
+          use markdown_links as links
+          
+          type Input = {file: Str, body: Str, rst: Bool, foreign: Bool, inventory: commands.Inventory}
+          
+          proc one(case: Input) -> List[links.Finding] {
+            var seen: List[links.Finding] = []
+            let parsed = refs.scan(case.body, case.rst)
+            for span in parsed {
+              let hits = commands.findings(case.file, span, case.foreign, case.inventory)
+              seen += hits
+            }
+            seen
+          }
+          
+          proc main(file: Path) -> Result[Unit] {
+            let cases = json.read(file)?.require(List[Input])?
+            print json.encode([one(case) for case in cases])?
+          }
+          XSH
+          python3 - <<'PY'
+          import dataclasses, inspect, json, os, re, subprocess, sys
+          from pathlib import Path
+          sys.path.insert(0,"tools/mdtool/src")
+          import mdtool
+          tmp=Path(os.environ["MD_REFS_TMP"])
+          focus = {
+              "docs/focus.md": "`make -j 2 check absent && npm run lnit ; cargo test -p local -p absent`\n`npm run --if-present absent` `pnpm vitest` `yarn workspace a run absent`\n`make -C elsewhere absent` `bun run ./absent.ts` `npm -w workspace test`",
+              "Makefile": ".PHONY: check\ncheck:\n",
+              "package.json": '{"scripts":{"lint":"echo ok","test":"echo ok"}}',
+              "Cargo.toml": '[package]\nname = "local"\n',
+          }
+          paths=subprocess.check_output(["git","ls-files","-z"]).decode().split("\0")
+          corpus={}
+          for n in paths:
+              if not n or not (mdtool.markdown(n) or Path(n).name in {"package.json","Makefile","makefile","GNUmakefile"} or n.endswith((".mk","Cargo.toml"))): continue
+              p=Path(n)
+              if p.is_file() and not p.is_symlink(): corpus[n]=p.read_text()
+          def inventory(content):
+              make=[text for p,text in content.items() if Path(p).name in {"Makefile","makefile","GNUmakefile"} or p.endswith(".mk")]
+              has_pkg, scripts, runnable=mdtool.package_names(content)
+              cargo=[m.group(1) for p,text in content.items() if p.endswith("Cargo.toml") and (m:=re.search(r"(?m)^\s*name\s*=\s*['\"]([^'\"]+)",text.split("[dependencies]")[0]))]
+              return {"has_makefile":bool(make),"make_targets":dict.fromkeys((n for body in make for n in mdtool.make_targets_of(body)),True),"has_package":has_pkg,
+                      "scripts":dict.fromkeys(scripts,True),"runnable":dict.fromkeys(runnable,True),"cargo_packages":dict.fromkeys(cargo,True)}
+          lines, first=inspect.getsourcelines(mdtool.ref_findings)
+          line=first+next(i for i,txt in enumerate(lines) if "reader_page = reader_facing(file)" in txt)
+          all_in=[]
+          all_out=[]
+          for content in (focus,corpus):
+              inv=inventory(content)
+              def trace(frame,event,arg):
+                  if event=="call" and frame.f_code is not mdtool.ref_findings.__code__: return None
+                  if event=="line" and frame.f_lineno==line:
+                      local=frame.f_locals
+                      n=local["file"]
+                      all_in.append({"file":n,"body":content[n],"rst":mdtool.rst(n),"foreign":local["foreign"],"inventory":inv})
+                      all_out.append([dataclasses.asdict(f) for f in local["out"][local["start"]:] if f.code in {"R002","R003","R006"}])
+                  return trace
+              sys.settrace(trace)
+              try: mdtool.ref_findings(list(content),content,tracked=list(content))
+              finally: sys.settrace(None)
+          (tmp/"command-input").write_text(json.dumps(all_in))
+          (tmp/"command-old").write_text(json.dumps(all_out))
+          PY
+          run_xsh "$tmp/commands-probe.xsh" -- "$tmp/command-input" > "$tmp/command-new"
+          python3 - <<'PY'
+          import json,os
+          from pathlib import Path
+          tmp=Path(os.environ["MD_REFS_TMP"])
+          a,b,inputs=(json.loads((tmp/name).read_text()) for name in ("command-old","command-new","command-input"))
+          assert len(a)==len(b)
+          for i,(old,new) in enumerate(zip(a,b)):
+              assert old==new,(inputs[i]["file"],old[:6],new[:6])
+          print("exact native command records:",sum(map(len,a)),"across",len(a),"focused+tracked docs")
+          PY
