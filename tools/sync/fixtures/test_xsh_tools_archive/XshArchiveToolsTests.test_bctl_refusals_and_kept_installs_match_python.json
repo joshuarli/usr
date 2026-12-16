@@ -27,11 +27,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping bctl: bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz checksum mismatch"
   ],
-  "stdout": [
-   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -75,11 +74,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping bctl: bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz checksum mismatch"
   ],
-  "stdout": [
-   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -206,11 +204,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping bctl: bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz download failed"
   ],
-  "stdout": [
-   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -254,11 +251,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping bctl: bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz contains an invalid path"
   ],
-  "stdout": [
-   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -302,11 +298,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping bctl: bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz could not be extracted"
   ],
-  "stdout": [
-   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -350,11 +345,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping bctl: bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz is missing the bctl bundle"
   ],
-  "stdout": [
-   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -398,11 +392,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping bctl: bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz is missing the bctl bundle"
   ],
-  "stdout": [
-   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -446,11 +439,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping bctl: bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz is missing the bctl bundle"
   ],
-  "stdout": [
-   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -494,11 +486,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping bctl: bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz is missing the bctl bundle"
   ],
-  "stdout": [
-   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -542,11 +533,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping bctl: bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz is missing the bctl bundle"
   ],
-  "stdout": [
-   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -591,13 +581,12 @@
    ]
   },
   "stderr": [
+   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ...",
+   "↓ Downloading base-image-x86_64-unknown-linux-musl.zip ...",
    "! base-image-x86_64-unknown-linux-musl.zip download failed; keeping the installed release",
    "✗ Skipping bctl: bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz is missing the bctl bundle"
   ],
-  "stdout": [
-   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ...",
-   "↓ Downloading base-image-x86_64-unknown-linux-musl.zip ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -644,13 +633,12 @@
    ]
   },
   "stderr": [
+   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ...",
+   "↓ Downloading base-image-x86_64-unknown-linux-musl.zip ...",
    "! bctl image failed for release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; keeping the installed release",
    "✗ Skipping bctl: bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz is missing the bctl bundle"
   ],
-  "stdout": [
-   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ...",
-   "↓ Downloading base-image-x86_64-unknown-linux-musl.zip ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -698,13 +686,12 @@
    ]
   },
   "stderr": [
+   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ...",
+   "↓ Downloading base-image-x86_64-unknown-linux-musl.zip ...",
    "! bctl doctor failed for release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; keeping the installed release",
    "✗ Skipping bctl: bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz is missing the bctl bundle"
   ],
-  "stdout": [
-   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ...",
-   "↓ Downloading base-image-x86_64-unknown-linux-musl.zip ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -833,12 +820,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ...",
    "↓ Downloading base-image-x86_64-unknown-linux-musl.zip ...",
    "✓ Installed $ROOT/home/.local/bin/bctl (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -858,7 +845,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/bctl": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\nD\t$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\nF\t$ROOT/home/.local/bin/bctl\nF\t$ROOT/home/.local/share/bctl/current\nF\t$ROOT/home/.local/state/dl/bctl\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\nF\t$ROOT/home/.local/share/bctl/current\nF\t$ROOT/home/.local/bin/bctl\nF\t$ROOT/home/.local/state/dl/bctl\nD\t$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/bctl\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/bctl/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/bctl\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }
@@ -910,7 +897,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/bctl": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\nD\t$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\nF\t$ROOT/home/.local/bin/bctl\nF\t$ROOT/home/.local/share/bctl/current\nF\t$ROOT/home/.local/state/dl/bctl\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\nF\t$ROOT/home/.local/share/bctl/current\nF\t$ROOT/home/.local/bin/bctl\nF\t$ROOT/home/.local/state/dl/bctl\nD\t$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/bctl\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/bctl/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/bctl\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }
@@ -946,12 +933,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ...",
    "↓ Downloading base-image-x86_64-unknown-linux-musl.zip ...",
    "✓ Installed $ROOT/home/.local/bin/bctl (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -971,7 +958,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/bctl": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\nD\t$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\nF\t$ROOT/home/.local/bin/bctl\nF\t$ROOT/home/.local/share/bctl/current\nF\t$ROOT/home/.local/state/dl/bctl\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\nF\t$ROOT/home/.local/share/bctl/current\nF\t$ROOT/home/.local/bin/bctl\nF\t$ROOT/home/.local/state/dl/bctl\nD\t$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/bctl\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/bctl/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/bctl\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }
@@ -1023,7 +1010,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/bctl": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\nD\t$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\nF\t$ROOT/home/.local/bin/bctl\nF\t$ROOT/home/.local/share/bctl/current\nF\t$ROOT/home/.local/state/dl/bctl\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\nF\t$ROOT/home/.local/share/bctl/current\nF\t$ROOT/home/.local/bin/bctl\nF\t$ROOT/home/.local/state/dl/bctl\nD\t$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/bctl\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/bctl/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/bctl\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }
@@ -1059,12 +1046,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ...",
    "↓ Downloading base-image-x86_64-unknown-linux-musl.zip ...",
    "✓ Installed $ROOT/home/.local/bin/bctl (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1084,7 +1071,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/bctl": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\nD\t$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\nF\t$ROOT/home/.local/bin/bctl\nF\t$ROOT/home/.local/share/bctl/current\nF\t$ROOT/home/.local/state/dl/bctl\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\nF\t$ROOT/home/.local/share/bctl/current\nF\t$ROOT/home/.local/bin/bctl\nF\t$ROOT/home/.local/state/dl/bctl\nD\t$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/bctl\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/bctl/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/bctl\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }
@@ -1137,7 +1124,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/bctl": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\nD\t$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\nF\t$ROOT/home/.local/bin/bctl\nF\t$ROOT/home/.local/share/bctl/current\nF\t$ROOT/home/.local/state/dl/bctl\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\nF\t$ROOT/home/.local/share/bctl/current\nF\t$ROOT/home/.local/bin/bctl\nF\t$ROOT/home/.local/state/dl/bctl\nD\t$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/bctl\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/bctl/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/bctl\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }
@@ -1173,12 +1160,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ...",
    "↓ Downloading base-image-x86_64-unknown-linux-musl.zip ...",
    "✓ Installed $ROOT/home/.local/bin/bctl (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1198,7 +1185,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/bctl": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\nD\t$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\nF\t$ROOT/home/.local/bin/bctl\nF\t$ROOT/home/.local/share/bctl/current\nF\t$ROOT/home/.local/state/dl/bctl\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\nF\t$ROOT/home/.local/share/bctl/current\nF\t$ROOT/home/.local/bin/bctl\nF\t$ROOT/home/.local/state/dl/bctl\nD\t$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/bctl\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/bctl/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/bctl\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }
@@ -1251,7 +1238,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/bctl": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\nD\t$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\nF\t$ROOT/home/.local/bin/bctl\nF\t$ROOT/home/.local/share/bctl/current\nF\t$ROOT/home/.local/state/dl/bctl\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\nF\t$ROOT/home/.local/share/bctl/current\nF\t$ROOT/home/.local/bin/bctl\nF\t$ROOT/home/.local/state/dl/bctl\nD\t$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/bctl\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/bctl/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/bctl\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }
@@ -1370,13 +1357,12 @@
    ]
   },
   "stderr": [
+   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ...",
+   "↓ Downloading base-image-x86_64-unknown-linux-musl.zip ...",
    "! bctl image failed for release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; keeping the installed release",
    "✗ Skipping bctl: bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz is missing the bctl bundle"
   ],
-  "stdout": [
-   "↓ Downloading bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz ...",
-   "↓ Downloading base-image-x86_64-unknown-linux-musl.zip ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",

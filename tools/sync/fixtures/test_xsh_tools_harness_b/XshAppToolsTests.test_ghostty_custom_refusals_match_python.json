@@ -54,7 +54,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/ghostty-custom": "file 644 text:\"one\"\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/Applications\nD\t$ROOT/home/Applications/Ghostty Custom.app\nF\t$ROOT/home/.local/bin/ghostty-custom\nF\t$ROOT/home/.local/state/dl/ghostty-custom\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/Applications\nF\t$ROOT/home/.local/bin/ghostty-custom\nF\t$ROOT/home/.local/state/dl/ghostty-custom\nD\t$ROOT/home/Applications/Ghostty Custom.app\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/Applications/Ghostty Custom.app\": {\"fingerprint\": \"current\", \"kind\": \"D\"}}, \"schema\": 1}",
    "Applications": "dir 755",
@@ -86,11 +86,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✓ Installed $ROOT/home/Applications/Ghostty Custom.app (release-1)"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -104,7 +104,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/ghostty-custom": "file 644 text:\"one\"\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/Applications\nD\t$ROOT/home/Applications/Ghostty Custom.app\nF\t$ROOT/home/.local/bin/ghostty-custom\nF\t$ROOT/home/.local/state/dl/ghostty-custom\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/Applications\nF\t$ROOT/home/.local/bin/ghostty-custom\nF\t$ROOT/home/.local/state/dl/ghostty-custom\nD\t$ROOT/home/Applications/Ghostty Custom.app\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/Applications/Ghostty Custom.app\": {\"fingerprint\": \"current\", \"kind\": \"D\"}}, \"schema\": 1}",
    "Applications": "dir 755",
@@ -196,7 +196,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/ghostty-custom": "file 644 text:\"one\"\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/Applications\nD\t$ROOT/home/Applications/Ghostty Custom.app\nF\t$ROOT/home/.local/bin/ghostty-custom\nF\t$ROOT/home/.local/state/dl/ghostty-custom\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/Applications\nF\t$ROOT/home/.local/bin/ghostty-custom\nF\t$ROOT/home/.local/state/dl/ghostty-custom\nD\t$ROOT/home/Applications/Ghostty Custom.app\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/Applications/Ghostty Custom.app\": {\"fingerprint\": \"current\", \"kind\": \"D\"}}, \"schema\": 1}",
    "Applications": "dir 755",
@@ -228,11 +228,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✓ Installed $ROOT/home/Applications/Ghostty Custom.app (release-1)"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -246,7 +246,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/ghostty-custom": "file 644 text:\"one\"\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/Applications\nD\t$ROOT/home/Applications/Ghostty Custom.app\nF\t$ROOT/home/.local/bin/ghostty-custom\nF\t$ROOT/home/.local/state/dl/ghostty-custom\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/Applications\nF\t$ROOT/home/.local/bin/ghostty-custom\nF\t$ROOT/home/.local/state/dl/ghostty-custom\nD\t$ROOT/home/Applications/Ghostty Custom.app\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/Applications/Ghostty Custom.app\": {\"fingerprint\": \"current\", \"kind\": \"D\"}}, \"schema\": 1}",
    "Applications": "dir 755",
@@ -317,11 +317,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✗ Skipping ghostty-custom: download failed"
   ],
-  "stdout": [
-   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [
@@ -340,7 +339,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/ghostty-custom": "file 644 text:\"one\"\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/Applications\nD\t$ROOT/home/Applications/Ghostty Custom.app\nF\t$ROOT/home/.local/bin/ghostty-custom\nF\t$ROOT/home/.local/state/dl/ghostty-custom\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/Applications\nF\t$ROOT/home/.local/bin/ghostty-custom\nF\t$ROOT/home/.local/state/dl/ghostty-custom\nD\t$ROOT/home/Applications/Ghostty Custom.app\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/Applications/Ghostty Custom.app\": {\"fingerprint\": \"current\", \"kind\": \"D\"}}, \"schema\": 1}",
    "Applications": "dir 755",
@@ -372,11 +371,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✓ Installed $ROOT/home/Applications/Ghostty Custom.app (release-1)"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -390,7 +389,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/ghostty-custom": "file 644 text:\"one\"\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/Applications\nD\t$ROOT/home/Applications/Ghostty Custom.app\nF\t$ROOT/home/.local/bin/ghostty-custom\nF\t$ROOT/home/.local/state/dl/ghostty-custom\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/Applications\nF\t$ROOT/home/.local/bin/ghostty-custom\nF\t$ROOT/home/.local/state/dl/ghostty-custom\nD\t$ROOT/home/Applications/Ghostty Custom.app\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/Applications/Ghostty Custom.app\": {\"fingerprint\": \"current\", \"kind\": \"D\"}}, \"schema\": 1}",
    "Applications": "dir 755",
@@ -423,11 +422,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✗ Skipping ghostty-custom: download failed"
   ],
-  "stdout": [
-   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -463,11 +461,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✗ Skipping ghostty-custom: SHA256SUMS download failed"
   ],
-  "stdout": [
-   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [
@@ -486,7 +483,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/ghostty-custom": "file 644 text:\"one\"\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/Applications\nD\t$ROOT/home/Applications/Ghostty Custom.app\nF\t$ROOT/home/.local/bin/ghostty-custom\nF\t$ROOT/home/.local/state/dl/ghostty-custom\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/Applications\nF\t$ROOT/home/.local/bin/ghostty-custom\nF\t$ROOT/home/.local/state/dl/ghostty-custom\nD\t$ROOT/home/Applications/Ghostty Custom.app\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/Applications/Ghostty Custom.app\": {\"fingerprint\": \"current\", \"kind\": \"D\"}}, \"schema\": 1}",
    "Applications": "dir 755",
@@ -518,11 +515,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✓ Installed $ROOT/home/Applications/Ghostty Custom.app (release-1)"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -536,7 +533,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/ghostty-custom": "file 644 text:\"one\"\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/Applications\nD\t$ROOT/home/Applications/Ghostty Custom.app\nF\t$ROOT/home/.local/bin/ghostty-custom\nF\t$ROOT/home/.local/state/dl/ghostty-custom\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/Applications\nF\t$ROOT/home/.local/bin/ghostty-custom\nF\t$ROOT/home/.local/state/dl/ghostty-custom\nD\t$ROOT/home/Applications/Ghostty Custom.app\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/Applications/Ghostty Custom.app\": {\"fingerprint\": \"current\", \"kind\": \"D\"}}, \"schema\": 1}",
    "Applications": "dir 755",
@@ -569,11 +566,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✗ Skipping ghostty-custom: SHA256SUMS download failed"
   ],
-  "stdout": [
-   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -609,11 +605,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✗ Skipping ghostty-custom: checksum mismatch"
   ],
-  "stdout": [
-   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [
@@ -632,7 +627,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/ghostty-custom": "file 644 text:\"one\"\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/Applications\nD\t$ROOT/home/Applications/Ghostty Custom.app\nF\t$ROOT/home/.local/bin/ghostty-custom\nF\t$ROOT/home/.local/state/dl/ghostty-custom\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/Applications\nF\t$ROOT/home/.local/bin/ghostty-custom\nF\t$ROOT/home/.local/state/dl/ghostty-custom\nD\t$ROOT/home/Applications/Ghostty Custom.app\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/Applications/Ghostty Custom.app\": {\"fingerprint\": \"current\", \"kind\": \"D\"}}, \"schema\": 1}",
    "Applications": "dir 755",
@@ -664,11 +659,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✓ Installed $ROOT/home/Applications/Ghostty Custom.app (release-1)"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -682,7 +677,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/ghostty-custom": "file 644 text:\"one\"\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/Applications\nD\t$ROOT/home/Applications/Ghostty Custom.app\nF\t$ROOT/home/.local/bin/ghostty-custom\nF\t$ROOT/home/.local/state/dl/ghostty-custom\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/Applications\nF\t$ROOT/home/.local/bin/ghostty-custom\nF\t$ROOT/home/.local/state/dl/ghostty-custom\nD\t$ROOT/home/Applications/Ghostty Custom.app\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/Applications/Ghostty Custom.app\": {\"fingerprint\": \"current\", \"kind\": \"D\"}}, \"schema\": 1}",
    "Applications": "dir 755",
@@ -715,11 +710,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✗ Skipping ghostty-custom: checksum mismatch"
   ],
-  "stdout": [
-   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -755,11 +749,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✗ Skipping ghostty-custom: checksum mismatch"
   ],
-  "stdout": [
-   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [
@@ -778,7 +771,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/ghostty-custom": "file 644 text:\"one\"\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/Applications\nD\t$ROOT/home/Applications/Ghostty Custom.app\nF\t$ROOT/home/.local/bin/ghostty-custom\nF\t$ROOT/home/.local/state/dl/ghostty-custom\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/Applications\nF\t$ROOT/home/.local/bin/ghostty-custom\nF\t$ROOT/home/.local/state/dl/ghostty-custom\nD\t$ROOT/home/Applications/Ghostty Custom.app\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/Applications/Ghostty Custom.app\": {\"fingerprint\": \"current\", \"kind\": \"D\"}}, \"schema\": 1}",
    "Applications": "dir 755",
@@ -810,11 +803,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✓ Installed $ROOT/home/Applications/Ghostty Custom.app (release-1)"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -828,7 +821,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/ghostty-custom": "file 644 text:\"one\"\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/Applications\nD\t$ROOT/home/Applications/Ghostty Custom.app\nF\t$ROOT/home/.local/bin/ghostty-custom\nF\t$ROOT/home/.local/state/dl/ghostty-custom\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/Applications\nF\t$ROOT/home/.local/bin/ghostty-custom\nF\t$ROOT/home/.local/state/dl/ghostty-custom\nD\t$ROOT/home/Applications/Ghostty Custom.app\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/Applications/Ghostty Custom.app\": {\"fingerprint\": \"current\", \"kind\": \"D\"}}, \"schema\": 1}",
    "Applications": "dir 755",
@@ -861,11 +854,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✗ Skipping ghostty-custom: checksum mismatch"
   ],
-  "stdout": [
-   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [
@@ -906,11 +898,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✗ Skipping ghostty-custom: release image is invalid"
   ],
-  "stdout": [
-   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [
@@ -929,7 +920,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/ghostty-custom": "file 644 text:\"one\"\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/Applications\nD\t$ROOT/home/Applications/Ghostty Custom.app\nF\t$ROOT/home/.local/bin/ghostty-custom\nF\t$ROOT/home/.local/state/dl/ghostty-custom\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/Applications\nF\t$ROOT/home/.local/bin/ghostty-custom\nF\t$ROOT/home/.local/state/dl/ghostty-custom\nD\t$ROOT/home/Applications/Ghostty Custom.app\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/Applications/Ghostty Custom.app\": {\"fingerprint\": \"current\", \"kind\": \"D\"}}, \"schema\": 1}",
    "Applications": "dir 755",
@@ -961,11 +952,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✓ Installed $ROOT/home/Applications/Ghostty Custom.app (release-1)"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [
@@ -982,7 +973,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/ghostty-custom": "file 644 text:\"one\"\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/Applications\nD\t$ROOT/home/Applications/Ghostty Custom.app\nF\t$ROOT/home/.local/bin/ghostty-custom\nF\t$ROOT/home/.local/state/dl/ghostty-custom\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/Applications\nF\t$ROOT/home/.local/bin/ghostty-custom\nF\t$ROOT/home/.local/state/dl/ghostty-custom\nD\t$ROOT/home/Applications/Ghostty Custom.app\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/Applications/Ghostty Custom.app\": {\"fingerprint\": \"current\", \"kind\": \"D\"}}, \"schema\": 1}",
    "Applications": "dir 755",
@@ -1016,11 +1007,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✗ Skipping ghostty-custom: release image is invalid"
   ],
-  "stdout": [
-   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [
@@ -1062,11 +1052,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✗ Skipping ghostty-custom: release archive is invalid"
   ],
-  "stdout": [
-   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [
@@ -1085,7 +1074,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/ghostty-custom": "file 644 text:\"one\"\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/Applications\nD\t$ROOT/home/Applications/Ghostty Custom.app\nF\t$ROOT/home/.local/bin/ghostty-custom\nF\t$ROOT/home/.local/state/dl/ghostty-custom\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/Applications\nF\t$ROOT/home/.local/bin/ghostty-custom\nF\t$ROOT/home/.local/state/dl/ghostty-custom\nD\t$ROOT/home/Applications/Ghostty Custom.app\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/Applications/Ghostty Custom.app\": {\"fingerprint\": \"current\", \"kind\": \"D\"}}, \"schema\": 1}",
    "Applications": "dir 755",
@@ -1117,11 +1106,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✓ Installed $ROOT/home/Applications/Ghostty Custom.app (release-1)"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [
@@ -1139,7 +1128,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/ghostty-custom": "file 644 text:\"one\"\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/Applications\nD\t$ROOT/home/Applications/Ghostty Custom.app\nF\t$ROOT/home/.local/bin/ghostty-custom\nF\t$ROOT/home/.local/state/dl/ghostty-custom\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/Applications\nF\t$ROOT/home/.local/bin/ghostty-custom\nF\t$ROOT/home/.local/state/dl/ghostty-custom\nD\t$ROOT/home/Applications/Ghostty Custom.app\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/Applications/Ghostty Custom.app\": {\"fingerprint\": \"current\", \"kind\": \"D\"}}, \"schema\": 1}",
    "Applications": "dir 755",
@@ -1173,11 +1162,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✗ Skipping ghostty-custom: release archive is invalid"
   ],
-  "stdout": [
-   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [
@@ -1225,11 +1213,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✗ Skipping ghostty-custom: release archive is invalid"
   ],
-  "stdout": [
-   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [
@@ -1248,7 +1235,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/ghostty-custom": "file 644 text:\"one\"\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/Applications\nD\t$ROOT/home/Applications/Ghostty Custom.app\nF\t$ROOT/home/.local/bin/ghostty-custom\nF\t$ROOT/home/.local/state/dl/ghostty-custom\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/Applications\nF\t$ROOT/home/.local/bin/ghostty-custom\nF\t$ROOT/home/.local/state/dl/ghostty-custom\nD\t$ROOT/home/Applications/Ghostty Custom.app\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/Applications/Ghostty Custom.app\": {\"fingerprint\": \"current\", \"kind\": \"D\"}}, \"schema\": 1}",
    "Applications": "dir 755",
@@ -1280,11 +1267,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✓ Installed $ROOT/home/Applications/Ghostty Custom.app (release-1)"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [
@@ -1302,7 +1289,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/ghostty-custom": "file 644 text:\"one\"\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/Applications\nD\t$ROOT/home/Applications/Ghostty Custom.app\nF\t$ROOT/home/.local/bin/ghostty-custom\nF\t$ROOT/home/.local/state/dl/ghostty-custom\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/Applications\nF\t$ROOT/home/.local/bin/ghostty-custom\nF\t$ROOT/home/.local/state/dl/ghostty-custom\nD\t$ROOT/home/Applications/Ghostty Custom.app\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/Applications/Ghostty Custom.app\": {\"fingerprint\": \"current\", \"kind\": \"D\"}}, \"schema\": 1}",
    "Applications": "dir 755",
@@ -1342,11 +1329,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✗ Skipping ghostty-custom: release archive is invalid"
   ],
-  "stdout": [
-   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [
@@ -1396,11 +1382,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✗ Skipping ghostty-custom: bundle id com.example.other does not match com.joshuarli.ghostty-custom"
   ],
-  "stdout": [
-   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [
@@ -1419,7 +1404,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/ghostty-custom": "file 644 text:\"one\"\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/Applications\nD\t$ROOT/home/Applications/Ghostty Custom.app\nF\t$ROOT/home/.local/bin/ghostty-custom\nF\t$ROOT/home/.local/state/dl/ghostty-custom\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/Applications\nF\t$ROOT/home/.local/bin/ghostty-custom\nF\t$ROOT/home/.local/state/dl/ghostty-custom\nD\t$ROOT/home/Applications/Ghostty Custom.app\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/Applications/Ghostty Custom.app\": {\"fingerprint\": \"current\", \"kind\": \"D\"}}, \"schema\": 1}",
    "Applications": "dir 755",
@@ -1451,11 +1436,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✓ Installed $ROOT/home/Applications/Ghostty Custom.app (release-1)"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [
@@ -1474,7 +1459,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/ghostty-custom": "file 644 text:\"one\"\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/Applications\nD\t$ROOT/home/Applications/Ghostty Custom.app\nF\t$ROOT/home/.local/bin/ghostty-custom\nF\t$ROOT/home/.local/state/dl/ghostty-custom\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/Applications\nF\t$ROOT/home/.local/bin/ghostty-custom\nF\t$ROOT/home/.local/state/dl/ghostty-custom\nD\t$ROOT/home/Applications/Ghostty Custom.app\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/Applications/Ghostty Custom.app\": {\"fingerprint\": \"current\", \"kind\": \"D\"}}, \"schema\": 1}",
    "Applications": "dir 755",
@@ -1515,11 +1500,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✗ Skipping ghostty-custom: bundle id com.example.other does not match com.joshuarli.ghostty-custom"
   ],
-  "stdout": [
-   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [
@@ -1569,11 +1553,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✗ Skipping ghostty-custom: bundle id unknown does not match com.joshuarli.ghostty-custom"
   ],
-  "stdout": [
-   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [
@@ -1592,7 +1575,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/ghostty-custom": "file 644 text:\"one\"\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/Applications\nD\t$ROOT/home/Applications/Ghostty Custom.app\nF\t$ROOT/home/.local/bin/ghostty-custom\nF\t$ROOT/home/.local/state/dl/ghostty-custom\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/Applications\nF\t$ROOT/home/.local/bin/ghostty-custom\nF\t$ROOT/home/.local/state/dl/ghostty-custom\nD\t$ROOT/home/Applications/Ghostty Custom.app\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/Applications/Ghostty Custom.app\": {\"fingerprint\": \"current\", \"kind\": \"D\"}}, \"schema\": 1}",
    "Applications": "dir 755",
@@ -1624,11 +1607,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✓ Installed $ROOT/home/Applications/Ghostty Custom.app (release-1)"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [
@@ -1647,7 +1630,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/ghostty-custom": "file 644 text:\"one\"\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/Applications\nD\t$ROOT/home/Applications/Ghostty Custom.app\nF\t$ROOT/home/.local/bin/ghostty-custom\nF\t$ROOT/home/.local/state/dl/ghostty-custom\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/Applications\nF\t$ROOT/home/.local/bin/ghostty-custom\nF\t$ROOT/home/.local/state/dl/ghostty-custom\nD\t$ROOT/home/Applications/Ghostty Custom.app\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ghostty-custom\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/Applications/Ghostty Custom.app\": {\"fingerprint\": \"current\", \"kind\": \"D\"}}, \"schema\": 1}",
    "Applications": "dir 755",
@@ -1688,10 +1671,9 @@
    ]
   },
   "stderr": [
+   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ...",
    "✗ Skipping ghostty-custom: bundle id unknown does not match com.joshuarli.ghostty-custom"
   ],
-  "stdout": [
-   "↓ Downloading Ghostty-Custom-aarch64-apple-darwin.dmg (release-1) ..."
-  ]
+  "stdout": []
  }
 ]

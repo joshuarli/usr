@@ -76,7 +76,7 @@ if ! isolated sh "$fixture/sync" links --json > "$run_dir/repeat.out" 2>&1; then
     fail 'sync links rejected an idempotent repeat'
 fi
 tee -a "$evidence" < "$run_dir/repeat.out"
-jaq -e '[.tasks[] | [.name, .state]] == [["links", "current"]]' "$run_dir/repeat.out" >/dev/null ||
+python3 -c 'import json, sys; data = json.load(open(sys.argv[1])); sys.exit(0 if [[t["name"], t["state"]] for t in data["tasks"]] == [["links", "current"]] else 1)' "$run_dir/repeat.out" >/dev/null ||
     fail 'the repeat run was not current'
 [ "$(readlink "$link")" = '../../dotfiles/base/.config/app.conf' ] &&
     [ "$(cat "$link")" = 'fixture setting' ] || fail 'the repeat changed the link'
@@ -90,7 +90,7 @@ status=0
 isolated sh "$fixture/sync" links > "$run_dir/conflict.out" 2>&1 || status=$?
 tee -a "$evidence" < "$run_dir/conflict.out"
 [ "$status" -eq 1 ] || fail "sync links returned $status for a conflicting destination"
-rg -q 'CONFLICT: .*home/\.config/blocked\.conf already exists' "$run_dir/conflict.out" || fail 'linker did not report the destination conflict'
+grep -Eq 'CONFLICT: .*home/\.config/blocked\.conf already exists' "$run_dir/conflict.out" || fail 'linker did not report the destination conflict'
 [ "$(cat "$fixture/home/.config/blocked.conf")" = 'owner data' ] || fail 'the conflicting destination changed'
 [ -L "$link" ] && [ "$(cat "$link")" = 'fixture setting' ] || fail 'the existing valid link changed'
 [ -f "$fixture/dotfiles/base/.config/blocked.conf" ] || fail 'the source fixture was removed'

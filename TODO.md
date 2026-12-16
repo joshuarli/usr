@@ -1,23 +1,5 @@
 Prefix: USR
-Next: 217
-
-### USR-215 · P3 · agent-run accept follow-ups from the #138 re-review
-
-- **Area:** agent-run accept
-- **Where:** tools/agent-run/src/accept.xsh (GH_VIEW_FIELDS, PR repository read, merge failure re-read, origin_slug, exact ls-remote match); tools/agent-run/tests/test.xsh
-- **Problem:** `accept` reads `baseRepository` from `gh pr view`, but `GH_VIEW_FIELDS` does not request it (and `gh` has no such view field), so production always falls back to the `--pr` repository and the base-repository test only exercises the fake `gh`. After a failed merge, accept re-reads the PR but cannot tell auto-merge or a merge queue from other failures (exit 1 either way), and rerunning accept on a queued PR that has since merged exits 3 because the PR must be open. `origin_slug` compares owner and repository but not host. The exact `ls-remote` ref match has no test.
-- **Recommendation:** Drop the `baseRepository` read and test the real fallback; query `autoMergeRequest` and the merge queue state and give a pending merge its own exit code; let a rerun close out a PR that merged at the checked head; compare host in `origin_slug`; add a test where `ls-remote` returns a prefix-matching ref.
-- **Fix with:** worker
-- **Effort:** M
-
-### USR-216 · P3 · cpu-slot run stops interactive children
-
-- **Area:** cpu-slot
-- **Where:** tools/cpu-slot/main.xsh (child spawn near 405, process group handling near 330-365)
-- **Problem:** `cpu-slot run` starts its child in a new process group and never makes it the terminal's foreground group. On threadripper on 2026-12-14, `flock ... cpu-slot run --cpus 8 -- sh -c 'make asterinas-boot'` in a tmux pane left `make`, `viability.sh` and Firecracker stopped in `do_signal_stop` (`T`) as soon as Firecracker read `</dev/tty`. `taskset` in place of `cpu-slot` booted the guest and accepted input. (A separate cause in the same session, `ish -c` keeping the foreground group, is joshuarli/ish#87.)
-- **Recommendation:** When stdin is a terminal, hand the child's process group the terminal with `tcsetpgrp` and restore it on exit, or keep the child in the caller's group and signal it by pid. Acceptance: `cpu-slot run --cpus 2 -- bash -ic 'read x; echo $x'` in a real pty reads a line, and the group-kill cleanup tests still pass.
-- **Fix with:** mechanic
-- **Effort:** S
+Next: 218
 
 ### USR-127 · P2 · Live Codex bridge workers die silently on this Mac
 
@@ -55,15 +37,6 @@ Next: 217
 - **Fix with:** none
 - **Effort:** M
 
-### USR-197 · P2 · Pi offline CI workflow runs the deleted tools/sync/test_installer.py
-
-- **Area:** CI · Pi offline workflow
-- **Where:** .github/workflows (Verify Pi offline setup and bridge, Offline Pi package and sync acceptance step)
-- **Problem:** The workflow step runs sh bootstrap/buildlib-run -- -P -s tools/sync/test_installer.py, which was deleted with the Python sync executor, so every push to main fails it at once with "can't open file ... test_installer.py" (runs on d7ca8257, c155c033 and da4ccf95 on 2026-12-13). Nothing after that line runs, so the Pi offline, bridge and worker acceptance in that job has not run in CI since.
-- **Recommendation:** Replace the step with the XSH installer suites that cover the agent-browser installer, or remove it, then run gh actions-lock. Acceptance: the workflow passes on main and still runs the Pi offline, sync bridge and worker acceptance steps.
-- **Fix with:** root-cause
-- **Effort:** S
-
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
 
 - **Area:** rust toolchain
@@ -72,6 +45,7 @@ Next: 217
 - **Recommendation:** Capture a crashing link (RUSTC_LOG or -Clink-arg=-v plus a core dump) to tell a mold crash from a clang driver crash, then report upstream or pin a mold release; meanwhile document deleting the target directory after a crashed link.
 - **Fix with:** A reproduced crash with a core or backtrace and the mold/clang versions
 - **Effort:** M
+- **Blocked by:** hardware: Linux host with clang 23.1.3 and mold 3.0.0 under load to reproduce the link segfault and capture a core/backtrace; not reproducible on this Mac
 
 ### USR-87 · P3 · FX ACP worker has no live-inference proof on the intended Go DeepSeek route
 
@@ -81,6 +55,7 @@ Next: 217
 - **Recommendation:** After the Go reset run npm run spike:fx -- --live opencode-go (ACP transport, bounded six jobs plus one correction), independently check results, record usage including compaction, then the Contributor Spark scout/mechanic cells.
 - **Fix with:** none
 - **Effort:** M
+- **Blocked by:** external: bounded live FX run on the OpenCode Go DeepSeek route needs the Go monthly allowance reset and spend approval; roadmap Phase 2 is parked
 
 ### USR-88 · P3 · FX 0.0.17 built-in web_fetch cannot be prevented, giving read-only FX tiers public-URL egress
 
@@ -90,6 +65,7 @@ Next: 217
 - **Recommendation:** Before routing any read-only tier to FX, requalify a newer FX release that honors a deny rule for web_fetch, or contain FX network egress at the OS level to the provider endpoint; keep the detection stop either way.
 - **Fix with:** security
 - **Effort:** M
+- **Blocked by:** external: a newer FX release that honors a deny rule for web_fetch or an owner-approved OS-level egress containment design for FX
 
 ### USR-89 · P3 · FX pin carries workarounds for three 0.0.17 upstream defects that need requalification on upgrade
 
@@ -99,24 +75,7 @@ Next: 217
 - **Recommendation:** When adopting a newer FX release, update pin.json per target, rerun npm run spike:fx -- --local plus experiment/fx/linux.sh arm64 and amd64, and drop each workaround only with a reproduction showing it is fixed.
 - **Fix with:** none
 - **Effort:** M
-
-### USR-120 · P3 · Installed runtime generations accumulate with no retention
-
-- **Area:** Sync · operability
-- **Where:** tools/sync XSH installers for zig, node-build, codex and agent-desktop; tools/sync/sync_locked.xsh (retain); docs/sync.md
-- **Problem:** Only some versioned installers prune old releases. sync_locked.retain now keeps the selected tree plus one previous for the locked buildlib payloads (python3, git), Pi, ssh, oxish, pnpm and agent-browser, and Node keeps only the selected release; player removes its other release trees (f1986190), ghostty replaces a single app, and bctl and ffmpeg already pruned. zig, node-build, codex and agent-desktop still accumulate every installed release, and trees from older syncs are reclaimed only on that tool's next install.
-- **Recommendation:** Apply sync_locked.retain in each remaining versioned installer. Acceptance: after two upgrades each remaining tool's release directory holds at most two trees, with a test per installer.
-- **Fix with:** single-source-of-truth
-- **Effort:** S
-
-### USR-134 · P3 · gpu-gate-ready counts an idle desktop's compositor as GPU contention
-
-- **Area:** Dotfiles · gpu-gate-ready
-- **Where:** dotfiles/base/.local/bin/gpu-gate-ready (check, the other-process GPU-time criterion)
-- **Problem:** On the M5 Max with a normal desktop session, ghostty (16.8%) and WindowServer (8.7%) alone accumulate about 25% of a 3 s window in AGXDeviceUserClient accumulatedGPUTime while IOAccelerator device utilization reads 0%. The default 5% limit therefore reports contended for 30+ minutes on an otherwise idle host, and a TensorFold benchmark lane gave up on it. accumulatedGPUTime appears to count submission time that overlaps other work, so it overstates the load from tiny render jobs.
-- **Recommendation:** Judge other-process GPU time against device utilization: count a process's share only when utilization is above a small floor, or use a per-process limit that discounts known compositor and terminal clients, and print which rule decided. Acceptance: on an idle desktop with only the terminal and WindowServer active, `gpu-gate-ready -1` exits 0, and it still exits 75 while another process runs a GPU benchmark.
-- **Fix with:** none
-- **Effort:** S
+- **Blocked by:** external: a newer FX release exists to requalify the pin against (spike:fx local plus linux arm64/amd64); none adopted yet
 
 ### USR-141 · P3 · Verify su-exec privilege transition behavior
 
@@ -126,6 +85,7 @@ Next: 217
 - **Recommendation:** Exercise named and numeric identities, explicit groups, exec and failure paths in an isolated privileged environment.
 - **Fix with:** none
 - **Effort:** M
+- **Blocked by:** hardware: an isolated privileged (root) environment to exercise su-exec uid/gid/group/HOME transitions and failure paths
 
 ### USR-142 · P3 · Verify tailnet policy operations in an isolated environment
 
@@ -135,6 +95,7 @@ Next: 217
 - **Recommendation:** Qualify fetch, conditional apply and error handling against a disposable tailnet with authorized credentials.
 - **Fix with:** none
 - **Effort:** M
+- **Blocked by:** external: a disposable tailnet with authorized credentials for fetch/conditional-apply/error-path qualification
 
 ### USR-143 · P3 · Qualify external GitHub and download integrations
 
@@ -144,6 +105,7 @@ Next: 217
 - **Recommendation:** Run bounded checks against disposable GitHub resources and authorized download endpoints, preserving destructive-operation safeguards.
 - **Fix with:** none
 - **Effort:** M
+- **Blocked by:** external: disposable GitHub resources and authorized download endpoints for bounded live installer/branch-operation checks
 
 ### USR-144 · P3 · Qualify live provider and usage integrations
 
@@ -153,78 +115,7 @@ Next: 217
 - **Recommendation:** Exercise each supported integration with authorized accounts and bounded requests, distinguishing provider failures from fixture regressions.
 - **Fix with:** none
 - **Effort:** L
-
-### USR-149 · P3 · standards hook is unverified against live Codex apply_patch events
-
-- **Area:** Agent setup
-- **Where:** tools/standards/standards.xsh (edited); tools/usr-hook/src/standards.rs (edited_paths); dotfiles/base/.codex/config.toml PostToolUse standards hook
-- **Problem:** The standards PostToolUse hook finds edited files from tool_input.file_path and from apply_patch "*** Add/Update File:" headers in any string field of tool_input. Tests feed a synthetic event with the patch in a command field; no live Codex PostToolUse event for apply_patch has been captured, so the field that carries the patch and the presence of session_id and cwd in Codex events are assumed from Claude Code's schema.
-- **Recommendation:** Capture one real Codex PostToolUse event for apply_patch (for example with a temporary hook that writes stdin to .work/tmp), add it as a fixture in dotfiles/standards-native-test.xsh or the standards reference corpus, and adjust edited_paths if the shape differs. Acceptance: the fixture test passes and a fresh Codex session editing a shell script receives the shell standard announcement once.
-- **Fix with:** none
-- **Effort:** S
-
-### USR-173 · P3 · The ownership fingerprint spools every header and file body to scratch before hashing
-
-- **Area:** Sync, hashing
-- **Where:** tools/sync/sync_ownership.xsh (spool file, header scratch file, two `copy_file` calls per entry, the `scratch` parameter)
-- **Problem:** The XSH fingerprint writes each header and file body into a scratch spool and hashes the spool, so it writes scratch equal to the logical input; the Python predecessor updated one hash incrementally. Measured on a rewritten copy with XSH's `dev/performance/fingerprint.py` (2026-12-05, verification build): the spool wrote 157 MB of scratch for 150 MiB of payload, and on 2,400 files of 64 KiB took 0.77 s of CPU against 0.48 s for a streamed digest. XSH master now has `hash.digest_stream(chunks: Stream[Bytes], algorithm)` and `FsRoot.read_chunks(path)` (XSH `487ddec75`); neither is in the pinned runtime yet.
-- **Recommendation:** After the pinned XSH carries both calls, replace the spool with a `stream` producer that yields each header and `yield @root.read_chunks(rel)?`, hashed by one `hash.digest_stream` call, and drop the spool, the header scratch file and the `scratch` parameter. A read failure partway through returns an error and no digest. Check the fingerprint against the independent fixture oracle on the metadata fixture and both payload shapes (one 150 MiB file; 2,400 files of 64 KiB).
-- **Fix with:** none
-- **Effort:** S
-
-### USR-174 · P3 · A transient name-resolution failure fails a tool install
-
-- **Area:** Sync · downloads
-- **Where:** buildlib `xsh/install.xsh` `fetch_release` and tools/sync/sync_fetch.xsh `download` (XSH `net.download`, one attempt)
-- **Problem:** The XSH executor does not retry a lookup or connect failure, so one EAI_AGAIN fails the tool (`buildlib install failed: failed to lookup address information: Try again`); the since-retired Python executor gave the same `urlopen` error in the task detail. In an alpine:edge linux/arm64 container on the busy macOS host's engine (resolver 172.17.0.1), a sampler fetching the same GitHub release URL every few seconds during a qualification run saw, over 84 samples from 18:58 to 19:29 UTC on 2026-12-05, 5 XSH failures, 6 busybox `nslookup` failures and 5 `curl` resolution failures, mostly together in one window; two journey runs lost phases 2 and 7 to such windows. On lisa (real network, 240 attempts across the same five clients) and in a fresh container at 18:44 (560 attempts) nothing failed. The cause is the container's resolver under load, not the sync executor. After the engine's 21:15 UTC restart that day (an offline repair of a data disk with recorded ext4 errors), the same sampler in a fresh linux/arm64 alpine:edge container on the same resolver, running beside a full journey from 21:21 to 21:30 UTC, saw 0 failures in 90 samples for each of `nslookup`, `curl` and XSH, so the disk errors may account for the earlier windows.
-- **Recommendation:** Decide whether sync should ride out short resolver outages. If so, give sync's downloads a small bounded retry for lookup and connect failures only, never after bytes reached a destination and never around a size or digest mismatch; test it with a loopback fixture that fails the first attempt.
-- **Fix with:** none
-- **Effort:** S
-
-### USR-185 · P3 · Move repeated skill shell procedures into owned XSH commands
-
-- **Area:** Skills · tooling
-- **Where:** dotfiles/base/.agents/skills/green/SKILL.md:49 (review-thread reply and resolve), bug-report (PR watch), status (repo status), vacation/SKILL.md:45 (archive branch)
-- **Problem:** The 2026-12-12 jstack audit found agents re-typing multi-step gh GraphQL and git plumbing from these skills, and getting IDs, quoting or ordering wrong. Owned XSH commands now ship as POSIX sh launchers over bootstrap/xsh-run in dotfiles/*/.local/bin (for example standards and usage), but these four procedures have no command yet.
-- **Recommendation:** Add four commands following that launcher convention: gh-thread reply/resolve/react, pr-watch, repo-status and archive-branch. Cut each skill to the judgment its command cannot make. Acceptance: each skill names its command, and a fixture test drives each command against a fake gh or a scratch repository.
-- **Fix with:** none
-- **Effort:** M
-
-### USR-191 · P3 · XSH sync children inherit TS_AUTHKEY and other caller secrets
-
-- **Area:** Sync · secrets
-- **Where:** tools/sync/*.xsh child spawns (process.command_argv with an env map overlays the inherited environment); host/alpine/prov_sys.xsh child environment scrubbing
-- **Problem:** A child spawned with process.command_argv(..., env: {PATH: ...}) overlays the inherited environment instead of replacing it. A scratch probe with the cached XSH runtime and TS_AUTHKEY=SECRETKEY exported showed the key in the child env output, so a manual sh sync tools hands provisioning secrets to npm and vendor installers. USR-102 strips it only for provisioner-started runs.
-- **Recommendation:** Drop a fixed set of provisioning secrets (TS_AUTHKEY, GH_TOKEN) from every sync child environment in one place. Acceptance: a fixture that exports TS_AUTHKEY and runs a tool install records no TS_AUTHKEY in the installer child environment.
-- **Fix with:** isolate-effects
-- **Effort:** S
-
-### USR-192 · P3 · setup.sh passes TS_AUTHKEY as an env argument visible in ps
-
-- **Area:** Alpine provisioner · secrets
-- **Where:** host/setup.sh setup_alpine (as_root env NAME=VALUE ... sh install.sh)
-- **Problem:** setup_alpine still runs as_root env "TS_AUTHKEY=..." under doas, sudo or root, so the reusable auth key is on the argv of env and visible to other local users through ps while install.sh runs. USR-102 removed it only from provisioner children and the tailscale argv.
-- **Recommendation:** Carry the key to install.sh through a mode 0600 file or stdin instead of argv. Acceptance: host/setup-test.sh records the as_root argv and asserts it carries no key.
-- **Fix with:** isolate-effects
-- **Effort:** S
-
-### USR-206 · P3 · node-build, uv and several app installers still follow the newest release
-
-- **Area:** Sync · installers and release trust
-- **Where:** tools/sync/sync_bundles.xsh (node-build, uv); bctl, ghostty, fx, agent-desktop and player installers; tools/sync/tools.lock.json (unused node entry)
-- **Problem:** USR-114 pinned ssh, oxish and ffmpeg in tools/sync/build.pin.json, but node-build and uv still install the newest of five tags and bctl, ghostty, fx, agent-desktop and player follow a releases feed or latest with no pin or hold. tools.lock.json carries a node entry no installer reads.
-- **Recommendation:** Extend build.pin.json (or the lock) to these tools, and drop the unused lock entry. Acceptance: each tool installs its pinned digest and a test shows a newer release is ignored.
-- **Fix with:** single-source-of-truth
-- **Effort:** M
-
-### USR-213 · P3 · agent-run's run-directory lock can be taken twice, never reclaimed, or abandoned while live
-
-- **Area:** agent-run · Claude lanes
-- **Where:** tools/agent-run/src/runner.xsh:67-90 (lock_run, unlock_run); tools/agent-run/src/claude.xsh:279-284,385-407; tools/agent-run/tests/test.xsh:1266
-- **Problem:** The independent review of PR #137 (merge 3c421d1d) found four non-blocking gaps. (1) Two waiters that both find the holder dead each delete the lock and take it, so a crashed `resume` followed by two concurrent waiters can still auto-resume twice. (2) A crash between `mkdir` and writing the pid, or between the two removals in `unlock_run`, leaves a lock with no pid that is never reclaimed. (3) A remote `resume` can hold the lock for about 195 s (five 30 s ssh calls plus slot wait) while `wait`/`status` give up at 120 s and suggest deleting a live lock. (4) The real-tmux resume test asserts turn 2 retakes slot 1, which holds only under the fake `flock`: real util-linux `flock` passes the lock descriptor to the background `sleep`, so turn 2 takes slot 2, as docs/agent-run.md itself says.
-- **Recommendation:** Reclaim a stale lock by renaming it to a unique name and rechecking the pid after `mkdir`; treat a pid-less lock older than a short grace period as stale; make the wait bound exceed the longest hold. Run the real-tmux resume test with real `flock` on Linux and assert the documented slot. Acceptance: a test with two concurrent waiters over a dead holder resumes once, and the resume test passes with real `flock` on Threadripper.
-- **Fix with:** none
-- **Effort:** S
+- **Blocked by:** external: authorized provider accounts for bounded live requests across decide and usage and bridge providers
 
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
 
@@ -234,6 +125,7 @@ Next: 217
 - **Recommendation:** On separate requests, apply the skill to stats (with refactor-dashboard-ui owning metrics and trends), stuff (keep canvas rendering and its performance invariants), and discover (evidence and provenance hierarchy, mobile reading). Follow the roadmap's Later entry, and after the second product delete or move rules that turned out to be agentctl-specific.
 - **Fix with:** none
 - **Effort:** L
+- **Blocked by:** owner: apply refactor-web-ui to stats and stuff and discover each on a separate owner request for those products
 
 ### USR-74 · P4 · Designed UIs lack the required make preview and shared golden dataset
 
@@ -243,6 +135,7 @@ Next: 217
 - **Recommendation:** Per repo, on its own request: extract the fixture its browser tests seed into one dataset module, serve it with `make preview`, and add a semantic golden over the same dataset. For stats, check that preview and tests share one dataset before changing anything.
 - **Fix with:** none
 - **Effort:** M
+- **Blocked by:** owner: per-repo make preview and shared golden dataset work in discover and niceforge and laputa-ui-dashboard and stats on their own requests
 
 ### USR-90 · P4 · Muse and Devin Pi routes have no FX-side replacement design
 
@@ -252,6 +145,7 @@ Next: 217
 - **Recommendation:** Decide in an RFC whether to add a native Devin (or Muse) ACP executor reusing the FX ACP supervisor, or keep Pi for these routes permanently; Pi stays until then.
 - **Fix with:** architect
 - **Effort:** L
+- **Blocked by:** owner: RFC decision whether Muse/Devin routes get a native ACP executor reusing the FX supervisor or Pi stays permanently
 
 ### USR-91 · P4 · FX worker budgets remain at experiment caps of 15 minutes and 20 steps
 
@@ -261,6 +155,7 @@ Next: 217
 - **Recommendation:** If FX is promoted, choose production wall and step budgets, make the cap an admitted policy value rather than a constant, and qualify a long real task under it.
 - **Fix with:** none
 - **Effort:** S
+- **Blocked by:** owner: approved production FX wall and step budgets if FX is promoted after live proof in USR-87 and USR-88
 
 ### USR-92 · P4 · Retiring pi-build would still leave the pinned Pi runtime without a producer
 
@@ -270,6 +165,7 @@ Next: 217
 - **Recommendation:** Before any pi-build retirement, move runtime packaging, provenance and pinning to another pinned release source, and verify sh sync tools pi installs and the bridge links to that closure unchanged.
 - **Fix with:** none
 - **Effort:** M
+- **Blocked by:** owner: decision and a pinned replacement producer for the Pi runtime closure before any pi-build retirement
 
 ### USR-93 · P4 · Pi-lane and FX workers lack the planned pinned research tools (pi-web-access MCP)
 
@@ -279,15 +175,7 @@ Next: 217
 - **Recommendation:** If wanted, package pi-web-access through a pinned release, re-verify its source revision, grant it per-tool to approved roles through the typed tool allowlist and Pi child extensions on Pi lanes and through a scoped ACP mcp_servers entry on FX lanes, and prove search, fetch, citation and restart offline before any live check.
 - **Fix with:** none
 - **Effort:** L
-
-### USR-125 · P4 · check-parallel is a second full runner with different coverage
-
-- **Area:** Tests · tier shape
-- **Where:** sync (check-parallel); docs/development.md
-- **Problem:** sh sync check-parallel runs pytest over tools, dotfiles and host/macos through uvx with a pinned plugin and Python 3.15; it covers Python only but picks up suites the registry omits, and no Makefile target or CI job uses it, so the repository has two disagreeing definitions of the full suite. Unproven: not run.
-- **Recommendation:** Decide whether check-parallel becomes the documented full tier or is removed once the registry covers every suite. Acceptance: one documented full-suite entrypoint.
-- **Fix with:** simplify
-- **Effort:** S
+- **Blocked by:** owner: decide whether pi-web-access is wanted and provide search credentials; packaging plus per-lane grants is an L effort
 
 ### USR-147 · P4 · Verify macOS setup mutations on a disposable host
 
@@ -297,15 +185,7 @@ Next: 217
 - **Recommendation:** Exercise the supported setup and preference changes on a disposable macOS host and verify their resulting state and recovery.
 - **Fix with:** none
 - **Effort:** M
-
-### USR-193 · P4 · setup-kache reads the toolchain pin from whatever directory sync runs in
-
-- **Area:** Dotfiles · setup-kache
-- **Where:** dotfiles/base/.local/bin/setup-kache (rust-toolchain.toml lookup from $PWD); tools/sync/sync_host.xsh kache_apply
-- **Problem:** USR-136 made setup-kache verify under the nearest rust-toolchain.toml at or above $PWD. When sync runs it, $PWD is wherever sync was started, so the verified channel depends on the caller directory rather than on any declared target.
-- **Recommendation:** Have kache_apply run setup-kache from a fixed directory or pass --nightly explicitly. Acceptance: a sync_host fixture started inside a checkout pinning another nightly still verifies under the default.
-- **Fix with:** isolate-effects
-- **Effort:** S
+- **Blocked by:** hardware: a disposable macOS host to exercise setup/preference mutations and verify resulting state and recovery
 
 ### USR-194 · P4 · Codex node_repl MCP entry sits in the shared base layer with macOS paths
 
@@ -315,33 +195,7 @@ Next: 217
 - **Recommendation:** Decide how platform-specific Codex config is produced (a generated per-platform block or a layer-merge feature), then move node_repl to darwin and derive its paths from HOME. Acceptance: a Linux scratch-home links a Codex config with no node_repl entry.
 - **Fix with:** single-source-of-truth
 - **Effort:** S
-
-### USR-195 · P4 · sync apply --json still prints LINK lines before its JSON
-
-- **Area:** Sync · CLI output
-- **Where:** tools/sync/sync.xsh (apply --json)
-- **Problem:** USR-126 moved LINK progress to stderr for links --json only. apply --json still prints LINK lines on stdout ahead of the JSON document, and tools/bench/workload.xsh still keeps its last_json workaround and tolerates .local/state/dl through PLAN_STATE_DIRS, which USR-179 made unnecessary; docs/development.md still says plan creates that directory.
-- **Recommendation:** Send progress to stderr under apply --json, then drop the bench workarounds and the stale development.md sentence. Acceptance: stdout of sh sync apply --json into a scratch home parses as one JSON value and bench runs without last_json.
-- **Fix with:** root-cause
-- **Effort:** S
-
-### USR-196 · P4 · mold installer always reports changed, so tool:mold stays applied on repeat runs
-
-- **Area:** Sync · tools
-- **Where:** tools/sync mold installer effect
-- **Problem:** After USR-163 an unchanged tool task reports current, but the mold installer returns changed: true on every run, so a converged home still lists tool:mold as applied. Other installers may under- or over-report the same way; the footprint guard covers launcher and state files only.
-- **Recommendation:** Return changed only when the mold install or its launcher changed. Acceptance: a repeat apply in a scratch home reports tool:mold current.
-- **Fix with:** root-cause
-- **Effort:** S
-
-### USR-199 · P4 · Test files exist that no registered check runs
-
-- **Area:** Tests · registry
-- **Where:** tools/hook-fastpath/test_shell.py; tools/checks/check_registry.xsh
-- **Problem:** One test file passes when run directly (2 tests) but no check in tools/checks/check_registry.xsh runs it, so changes to its subject are never tested. tools/sync/test_xsh_tools_journey.xsh is excluded deliberately as a live check.
-- **Recommendation:** Register it with covers for its subject, and add an invariant to tools/checks/tests/test.xsh that every tracked *-test.py and test_*.py is registered or listed as deliberately excluded. Acceptance: the invariant passes and fails when a new unregistered test file is added.
-- **Fix with:** single-source-of-truth
-- **Effort:** S
+- **Blocked by:** owner: decide generated per-platform Codex config block versus a sync layer-merge feature for single-file configs
 
 ### USR-201 · P4 · mail.py has a type defect that needs a usr-hook release to fix
 
@@ -350,77 +204,5 @@ Next: 217
 - **Problem:** self.server_name, self.server_port = self.server_address[:2] assigns str | bytes | bytearray to str, so the registered ty check fails whenever mail.py changes. The usr-hook binary embeds mail.py and test_usr_hook_release requires the pinned release to match, so any mail.py edit needs a new usr-hook release and pin bump.
 - **Recommendation:** Assign host first and set self.server_name = str(host), then publish usr-hook and bump the pin in the same change. Acceptance: uvx ty check tools/mail/mail.py passes and test_usr_hook_release passes at the new pin.
 - **Fix with:** root-cause
-- **Effort:** S
-
-### USR-202 · P4 · ty results depend on the host platform
-
-- **Area:** Types · configuration
-- **Where:** ty.toml
-- **Problem:** ty.toml sets no python-platform, so macOS and Linux hosts report different diagnostics. The share/fonts fontTools diagnostics and host/macos/macos-test.py LoaderProtocol suppression recorded here are gone with those files.
-- **Recommendation:** Pin python-platform (or check both). Acceptance: uvx ty check over first-party Python reports the same result on macOS and Linux.
-- **Fix with:** single-source-of-truth
-- **Effort:** S
-
-### USR-204 · P4 · Bridge owner interrupt reports any failure as rejected/not-running
-
-- **Area:** pi-subagent-bridge · owner protocol
-- **Where:** tools/pi-subagent-bridge/src/owner.ts:270 (mapHybridRefusal)
-- **Problem:** Any non-precheck error from interrupt is mapped to rejected/not-running, which hides the real cause; this made the USR-111 owner end-to-end failure hard to diagnose.
-- **Recommendation:** Map only the precheck refusals and surface other errors as failures with their message. Acceptance: a test where interrupt throws an unexpected error reports that error.
-- **Fix with:** root-cause
-- **Effort:** S
-
-### USR-205 · P4 · Bridge experiment typecheck fails on missing Pi declarations
-
-- **Area:** pi-subagent-bridge · types
-- **Where:** tools/pi-subagent-bridge/tsconfig.experiment.json; src/pi-port.ts:395, 531
-- **Problem:** tsrs -p tsconfig.experiment.json --noEmit (the test:fx typecheck) fails at base with two TS7016 errors: no declaration file for @earendil-works/pi-coding-agent. The main tsconfig.json is clean.
-- **Recommendation:** Provide declarations or route the experiment config through the same path mapping as the main config. Acceptance: the experiment typecheck exits 0.
-- **Fix with:** root-cause
-- **Effort:** S
-
-### USR-207 · P4 · Doctor fingerprints every recorded tree on each run
-
-- **Area:** Sync · doctor cost
-- **Where:** tools/sync/sync_doctor.xsh (proofs_row); tools/sync/sync_uninstall.xsh (audit, judged); tools/sync/sync_ownership.xsh (fingerprint_input)
-- **Problem:** The uninstall-blocker row added for USR-100 fingerprints every recorded D tree on each doctor run, spooling file contents through TMPDIR and hashing drifted trees twice. Node, Python, Pi and app bundles can make doctor slow and use hundreds of MB of temporary disk; this was not measured.
-- **Recommendation:** Measure doctor on a populated home, then cache proofs by stat identity or hash once per tree. Acceptance: a recorded doctor timing on a full home, and no tree hashed twice per run.
-- **Fix with:** root-cause
-- **Effort:** S
-
-### USR-208 · P4 · Coverage gaps in owned Python tools
-
-- **Area:** Tests · coverage
-- **Where:** src/wol.py:66-108,118-193; src/test_wol.py
-- **Problem:** The USR-146 measurement found src/wol.py's send and main untested (54% covered). export-cookies and close-stale-prs were ported to XSH with their own suites (539f66bf, fbc63ffa).
-- **Recommendation:** Add fixture tests with a loopback socket and stubbed argv. Acceptance: src/wol.py branch coverage rises above 70% in the USR-146 measurement.
-- **Fix with:** isolate-effects
-- **Effort:** M
-
-### USR-209 · P4 · harness_b test has a vacuous assertion
-
-- **Area:** Tests · sync harness
-- **Where:** tools/sync/test_xsh_tools_harness_b.xsh:791
-- **Problem:** The assertion at line 791 filters the home to names containing `fx` and `dl-owned` and then asserts that `.local/state/sync/dl-owned` (a name without `fx`) is absent from that list, so it holds whatever the installer does and the case cannot fail on the behaviour it names. Found during the USR-140 dead-code pass.
-- **Recommendation:** Assert the observable outcome the case names (that no dl-owned record was written), and confirm the test fails against a broken installer. Acceptance: mutating the installer behaviour makes the case fail.
-- **Fix with:** test-audit
-- **Effort:** S
-
-### USR-210 · P4 · Ownership proofs: pycache exclusion is global and dropped-tool intents linger
-
-- **Area:** Sync · ownership
-- **Where:** tools/sync/sync_ownership.xsh (fingerprint_input); tools/sync/sync_locked.xsh (intend); tools/sync/sync_uninstall.xsh
-- **Problem:** Review of the USR-100/177/178 change left two P3s. The __pycache__ exclusion applies to every D proof, not only Python trees, so drift inside any __pycache__ is invisible. An intent recorded for a tool that is later dropped from the plan stays in the ledger; uninstall skips it, leaving the path in place, and doctor keeps warning that unproven intents remain.
-- **Recommendation:** Scope the exclusion to Python runtime trees, and have prove or doctor offer to clear intents for tools no longer planned. Acceptance: tests for drift under __pycache__ in a non-Python tree and for a stale intent after a tool is dropped.
-- **Fix with:** root-cause
-- **Effort:** S
-
-### USR-211 · P4 · Several installers record directory intents only
-
-- **Area:** Sync · ownership
-- **Where:** tools/sync/sync_app_tools.xsh; tools/sync/sync_node.xsh; tools/sync/sync_pi.xsh; tools/sync/sync_archive_tools.xsh
-- **Problem:** USR-178 records install intents before writing, but sync_app_tools, the node, Pi and archive installers record intents only for their directories, not for the files they link or write, so an interrupted run there can still leave an unclaimed file.
-- **Recommendation:** Record a file intent at each file write in those installers. Acceptance: an interrupted-install test per installer shows the partial file is claimed.
-- **Fix with:** single-source-of-truth
 - **Effort:** S
 

@@ -34,7 +34,8 @@ OWNED_HELP
 # binaries and the release tag file.
 #
 # Env overrides: KACHE_VERSION (release tag; empty means newest release-*),
-# KACHE_NIGHTLY. --nightly beats KACHE_NIGHTLY, which beats the checkout's pin.
+# KACHE_NIGHTLY. --nightly beats KACHE_NIGHTLY, which beats the checkout's pin;
+# --nightly default selects the built-in default and ignores any pin.
 # Only linux and macos on aarch64/x86_64 are supported. Published triples are
 # aarch64-apple-darwin, aarch64-unknown-linux-musl-static, and
 # x86_64-unknown-linux-musl-static; other combinations fail at the
@@ -61,13 +62,14 @@ purge=0
 die() { printf '%s: %s\n' "$prog" "$*" >&2; exit 1; }
 help_usage() {
     cat <<'HELP'
-Usage: setup-kache [--version TAG] [--nightly TOOLCHAIN] [--force]
+Usage: setup-kache [--version TAG] [--nightly TOOLCHAIN|default] [--force]
        setup-kache uninstall [--purge]
 
 Install and configure Kache, or uninstall its managed files.
   --version TAG       Release tag (default: KACHE_VERSION or newest release)
   --nightly TOOLCHAIN  Rust toolchain (default: KACHE_NIGHTLY, else the channel the
-                      working directory's rust-toolchain.toml pins, else nightly-2026-11-09)
+                      working directory's rust-toolchain.toml pins, else nightly-2026-11-09;
+                      "default" means nightly-2026-11-09 ignoring any pin)
   --force             Reinstall even when current
   -h, --help          Show this help
 
@@ -348,6 +350,9 @@ fi
 
 if [ "$nightly_flag" -eq 1 ] && [ -z "$nightly" ]; then
     die "empty nightly toolchain"
+fi
+if [ "$nightly" = "default" ]; then
+    nightly=$default_nightly
 fi
 if [ -z "$nightly" ]; then
     nightly=$(pinned_channel) || die "cannot read the toolchain pin"

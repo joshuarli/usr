@@ -115,7 +115,7 @@ proc capture(search: Str, program: Path, argv: List[Str]) -> Result[Captured, Er
   defer { scratch.close()? }
   let out = fp"{scratch.host_path()?}/stdout"
   let err = fp"{scratch.host_path()?}/stderr"
-  let status = process.run(process.command_argv(program.display(), argv, env: {PATH: search}, stdout: out, stderr: err))?
+  let status = process.run(process.command_argv(sync_locked.ENV_PROGRAM, [sync_locked.ENV_PROGRAM, @sync_locked.scrub_argv(argv)], env: {PATH: search}, stdout: out, stderr: err))?
   let code = if status.signaled() { 0 - status.signal_number()? } else { status.exit_code()? }
   Ok(Captured(code: code, out: out.read_text() ?? "", err: err.read_text() ?? ""))
 }
@@ -123,7 +123,7 @@ proc capture(search: Str, program: Path, argv: List[Str]) -> Result[Captured, Er
 proc run_checked(site: sync_locked.Site, argv: List[Str], check: Bool) -> Result[Unit, Error] {
   let search = path_env(site)?
   let program = if let found = on_path(search, argv[0]) { found } else { return Err(missing_program(argv[0])) }
-  let status = process.run(process.command_argv(program.display(), argv, env: {PATH: search}))?
+  let status = process.run(process.command_argv(sync_locked.ENV_PROGRAM, [sync_locked.ENV_PROGRAM, @sync_locked.scrub_argv(argv)], env: {PATH: search}))?
   if check and !status.exited_with(0) {
     let code = if status.signaled() { 0 - status.signal_number()? } else { status.exit_code()? }
     return Err(sync_release_tools.ReleaseError.Command(f"command failed ({code}): {argv.join(separator: " ")}"))
@@ -520,15 +520,16 @@ proc install_codex(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] 
   }
   staged.rename(to: release_dir, overwrite: false)?
   claims = claims.push(sync_locked.owned("D", release_dir))
-  sync_locked.link_symlink(launcher, fp"{release_dir}/bin/codex".display())?
+  sync_locked.link_claimed(site, launcher, fp"{release_dir}/bin/codex".display())?
   claims = claims.push(sync_locked.owned("F", launcher))
   if site.platform == "darwin" {
-    sync_locked.link_symlink(host, fp"{release_dir}/bin/codex-code-mode-host".display())?
+    sync_locked.link_claimed(site, host, fp"{release_dir}/bin/codex-code-mode-host".display())?
     claims = claims.push(sync_locked.owned("F", host))
   }
   claims = claims.push(sync_locked.write_state(site, "codex", record)?)
+  let discarded = sync_locked.retain(releases, f"^{VERSION_CORE}(-[A-Za-z0-9.-]+)?-{target}$", [release_dir.basename()], 1) ?? []
   sync_locked.ok(site, f"Installed {launcher}")
-  Ok(sync_locked.Effect(claims: claims, removed: [], changed: true))
+  Ok(sync_locked.Effect(claims: claims, removed: discarded, changed: true))
 }
 
 pure json_class(encoded: Str) -> Str {
@@ -677,11 +678,11 @@ proc install_devin(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] 
   let distribution = fp"{version_dir}/distribution"
   distribution.write("curl-bash\n")?
   claims = claims.push(sync_locked.owned("F", distribution))
-  match sync_locked.link_symlink(current, version_dir.display()) {
+  match sync_locked.link_claimed(site, current, version_dir.display()) {
     Ok(_) => {}
     Err(_) => { return Err(sync_locked.skip(site, "devin", f"could not switch {current}")) }
   }
-  sync_locked.link_symlink(launcher, fp"{current}/bin/devin".display())?
+  sync_locked.link_claimed(site, launcher, fp"{current}/bin/devin".display())?
   claims = claims.push(sync_locked.owned("F", launcher))
   claims = claims.push(sync_locked.write_state(site, "devin", record)?)
   sync_locked.ok(site, f"Installed {launcher}")

@@ -10,9 +10,7 @@
    ".local/state/sync/dl-owned.lock": "file 600 text:"
   },
   "stdout": [
-   [
-    "sync: registered agent-mail MCP server for Claude Code"
-   ],
+   [],
    {
     "command": "bridge",
     "counts": {

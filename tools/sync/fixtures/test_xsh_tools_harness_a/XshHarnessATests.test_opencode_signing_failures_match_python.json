@@ -39,10 +39,10 @@
    ]
   },
   "status": 1,
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading opencode ..."
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -81,9 +81,9 @@
    ]
   },
   "status": 1,
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading opencode ..."
-  ]
+  ],
+  "stdout": []
  }
 ]

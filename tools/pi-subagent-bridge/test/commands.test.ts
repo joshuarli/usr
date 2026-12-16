@@ -71,7 +71,7 @@ function startDescription(switches: typeof ALL_HARNESSES): string {
 }
 
 test("start routes are listed from the enabled switches and read as disabled when the bridge is off", () => {
-  assert.match(startDescription(ALL_HARNESSES), /scout: codex, no fallback; mechanic: codex, no fallback; worker: codex, no fallback; expert: pi, no fallback\)/)
+  assert.match(startDescription(ALL_HARNESSES), /scout: codex then pi; mechanic: codex then pi; worker: codex then pi; expert: pi then pi\)/)
   assert.match(startDescription({ ...ALL_HARNESSES, "pi-subagent-bridge": false }),
     /\(scout: disabled; mechanic: disabled; worker: disabled; expert: disabled\)/)
 })
@@ -85,7 +85,7 @@ test("MCP input schemas are derived from the shared field list", () => {
   assert.equal(start.additionalProperties, false)
   assert.deepEqual(start.properties.scope, SCOPE_SCHEMA)
   assert.deepEqual(start.properties.tier, { type: "string", minLength: 1, maxLength: 8, enum: BRIDGE_TIERS })
-  assert.match(startDescription(ALL_HARNESSES), /scout: codex, no fallback; mechanic: codex, no fallback; worker: codex, no fallback; expert: pi, no fallback\)/)
+  assert.match(startDescription(ALL_HARNESSES), /scout: codex then pi; mechanic: codex then pi; worker: codex then pi; expert: pi then pi\)/)
   assert.deepEqual(toolSchema("steer").required, ["cwd", "session_id", "note"])
   for (const name of COMMAND_NAMES) {
     const sample = { cwd: "/w", title: "t", tier: "scout", scope: { ...scope, writable_paths: [] }, brief: "b", session_id, feedback: "f", note: "n", question_id: "q", message: "answer" }

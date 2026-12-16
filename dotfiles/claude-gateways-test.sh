@@ -12,7 +12,6 @@ trap 'exit 1' HUP INT TERM
 bin="$work/bin"
 store="$work/store"
 mkdir -p "$bin" "$store"
-printf '%s' or-secret > "$store/OPENROUTER_API_KEY"
 printf '%s' ds-secret > "$store/DEEPSEEK_API_KEY"
 printf '%s' shared-secret > "$store/ANTHROPIC_AUTH_TOKEN"
 
@@ -66,8 +65,6 @@ check() {
 	fi
 }
 
-check 'claude-or requests only its own key and forwards arguments' claude-or OPENROUTER_API_KEY or-secret https://openrouter.ai/api --resume 'two words' -p
-check 'claude-or runs without arguments' claude-or OPENROUTER_API_KEY or-secret https://openrouter.ai/api
 check 'claude-ds requests only its own key and forwards arguments' claude-ds DEEPSEEK_API_KEY ds-secret https://api.deepseek.com/anthropic --resume 'two words' -p
 check 'claude-ds runs without arguments' claude-ds DEEPSEEK_API_KEY ds-secret https://api.deepseek.com/anthropic
 

@@ -72,7 +72,7 @@ proc test_inventory_reports_the_launchers(root: Str, source: Path) -> Result[Uni
   let facts = json.decode(ran.out)?.require(Map[Any])?
   let launchers: Any = facts.get("launchers") ?? null
   let table = launchers.require(Map[Any])?
-  for name in ["claude", "claude-api", "claude-ds", "claude-or"] {
+  for name in ["claude", "claude-api", "claude-ds"] {
     xsh_test.expect(name in table, f"inventory lists {name}")?
   }
   let mode: Any = facts.get("toggle") ?? null

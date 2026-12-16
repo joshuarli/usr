@@ -69,14 +69,14 @@
     "state": "applied"
    }
   ],
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "↓ Downloading pnpm 10.1.0 (pnpm-darwin-arm64.tar.gz) ...",
    "✓ Installed pnpm 10.1.0 (v10.1.0)",
    "✓ Removed dsh-tui's stale tool-ralph patch row",
    "· dsh and dsh-tui are current (1.0.0, 2.0.0)"
   ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -314,14 +314,14 @@
     "state": "failed"
    }
   ],
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "↓ Downloading pnpm 10.1.0 (pnpm-darwin-arm64.tar.gz) ...",
    "✓ Installed pnpm 10.1.0 (v10.1.0)",
    "✓ Removed dsh-tui's stale tool-ralph patch row",
    "· dsh and dsh-tui are current (1.0.0, 2.0.0)"
   ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -571,14 +571,14 @@
     "state": "failed"
    }
   ],
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "↓ Downloading pnpm 10.1.0 (pnpm-darwin-arm64.tar.gz) ...",
    "✓ Installed pnpm 10.1.0 (v10.1.0)",
    "✓ Removed dsh-tui's stale tool-ralph patch row",
    "· dsh and dsh-tui are current (1.0.0, 2.0.0)"
   ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -828,14 +828,14 @@
     "state": "failed"
    }
   ],
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "↓ Downloading pnpm 10.1.0 (pnpm-darwin-arm64.tar.gz) ...",
    "✓ Installed pnpm 10.1.0 (v10.1.0)",
    "✓ Removed dsh-tui's stale tool-ralph patch row",
    "· dsh and dsh-tui are current (1.0.0, 2.0.0)"
   ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -1080,8 +1080,7 @@
     "state": "failed"
    }
   ],
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "↓ Downloading pnpm 10.1.0 (pnpm-darwin-arm64.tar.gz) ...",
    "✓ Installed pnpm 10.1.0 (v10.1.0)",
@@ -1089,6 +1088,7 @@
    "· Keeping existing dsh launcher at <root>/home/.local/bin/dsh; leaving the previous npm package installed",
    "· dsh and dsh-tui are current (1.0.0, 2.0.0)"
   ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -1350,8 +1350,7 @@
     "state": "applied"
    }
   ],
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "↓ Downloading pnpm 10.1.0 (pnpm-darwin-arm64.tar.gz) ...",
    "✓ Installed pnpm 10.1.0 (v10.1.0)",
@@ -1359,6 +1358,7 @@
    "· Keeping existing dsh launcher at <root>/home/.local/bin/dsh; leaving the previous npm package installed",
    "· dsh and dsh-tui are current (1.0.0, 2.0.0)"
   ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",

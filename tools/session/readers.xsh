@@ -1,5 +1,6 @@
 ##! One reader per harness: find the session by exact ID and normalize its events.
 
+use instant
 use transcript
 use view
 
@@ -362,6 +363,29 @@ proc query(database: Path, sql: Str, parameter: Str) -> Result[List[Map[Any]], E
   }
 }
 
+proc query_all(database: Path, sql: Str) -> Result[List[Map[Any]], Error] {
+  match read_all_rows(database, sql) {
+    Ok(rows) => Ok(rows)
+    Err(error) => Err(failed(f"cannot read session state: {error.message}"))
+  }
+}
+
+proc read_all_rows(database: Path, sql: Str) -> Result[List[Map[Any]], Error] {
+  with db = sqlite.open(database, mode: .ReadOnly)? {
+    let result = db.query(sql, [])?
+    var cells_list: List[Map[Any]] = []
+    for row in result.rows {
+      var cells: Map[Any] = {}
+      for index in range(result.columns.len()) {
+        let cell: Any = row[index]
+        cells = cells.set(result.columns[index], cell)
+      }
+      cells_list = cells_list + [cells]
+    }
+    cells_list
+  }?
+}
+
 proc opencode_parts(messages: List[Map[Any]], database: Path, identifier: Str) -> Result[Map[List[Part]], Error] {
   var grouped: Map[List[Part]] = {}
   let rows = query(database, "select message_id,type,data from session_part where message_id in (select id from session_message where session_id=?) order by message_id, ordinal", identifier)?
@@ -497,10 +521,8 @@ proc devin_from_transcript(root: Path, identifier: Str, file: Path) -> Result[tr
       Ok(rows) => {
         if !rows.is_empty() {
           let stored = rows[0]
-          workspace = first_truthy([workspace, view.member(stored, "working_directory")])
-          if parent == null or parent == "" {
-            parent = view.string(first_truthy([view.member(stored, "parent_id"), view.member(stored, "parent_session_id")]))
-          }
+          workspace = first_truthy([workspace, devin_stored_workspace(stored)])
+          if parent == null or parent == "" { parent = devin_stored_parent(stored) }
         }
       }
       Err(_) => { metadata_error = true }
@@ -519,9 +541,9 @@ proc devin_database(database: Path, identifier: Str) -> Result[transcript.Transc
   let found = query(database, "select * from sessions where id=?", identifier)?
   return Err(failed(f"no devin session {identifier} was found")) when found.is_empty()
   let stored = found[0]
-  let workspace = view.text_member(stored, "working_directory")
-  let parent_value = first_truthy([view.member(stored, "parent_id"), view.member(stored, "parent_session_id")])
-  let parent = view.string(parent_value)
+  let workspace = devin_stored_workspace(stored)
+  let parent_value = devin_stored_parent(stored)
+  let parent = parent_value
   var nodes: Map[Node] = {}
   var order: List[Int] = []
   for row in query(database, "select node_id,parent_node_id,chat_message from message_nodes where session_id=? order by node_id", identifier)? {
@@ -631,6 +653,298 @@ export proc antigravity(root: Path, identifier: Str) -> Result[transcript.Transc
   let relation: transcript.Relation = if parent == null { .Root } else { .Subagent }
   Ok(transcript.finish(.Antigravity, identifier, file.display(), null, parent, relation, events, read.extent,
                        ["workspace not recorded"] + (if parent == null { ["parent session not recorded"] } else { [] })))
+}
+
+type Latest = {id: Str, workspace: Str?, relation: transcript.Relation, stamp: Int?, mtime_ns: Int}
+type Ranked = {item: Latest, key: Int}
+
+const TAIL_LIMIT = 65536
+
+proc resolved_workspace(value: Str?) -> Str? {
+  if let text = value {
+    if text == "" { return null }
+    match Path(text).resolve() {
+      Ok(found) => { return found.display() }
+      Err(_) => {}
+    }
+    match path.absolute(Path(text)) {
+      Ok(found) => { return found.display() }
+      Err(_) => {}
+    }
+    return text
+  }
+  null
+}
+
+proc normalized_directory(value: Str) -> Result[Str, Error] {
+  if value == "" { return Err(failed("empty directory path")) }
+  match Path(value).resolve() {
+    Ok(found) => Ok(found.display())
+    Err(_) => match path.absolute(Path(value)) {
+      Ok(found) => Ok(found.display())
+      Err(error) => Err(failed(f"cannot resolve {value}: {error.message}"))
+    }
+  }
+}
+
+proc file_mtime(entry: Path) -> Int {
+  match fs.stat(entry, true) {
+    Ok(info) => info.mtime_ns
+    Err(_) => 0
+  }
+}
+
+proc tail_lines(entry: Path, limit: Int) -> List[Str] {
+  let info = match fs.stat(entry, true) {
+    Ok(found) => found
+    Err(_) => { return [] }
+  }
+  if info.kind != "file" or info.size == 0 { return [] }
+  let start = if info.size > limit { info.size - limit } else { 0 }
+  let data = match bytes.read_at(entry, start, info.size - start) {
+    Ok(found) => found
+    Err(_) => { return [] }
+  }
+  let text = match data.utf8() {
+    Ok(found) => found
+    Err(_) => { return [] }
+  }
+  let lines = text.split("\n")
+  if start > 0 and lines.len() > 0 { lines[1..lines.len()] } else { lines }
+}
+
+proc record_stamp(harness: transcript.Harness, record: Map[Any]) -> Str? {
+  let raw = match harness {
+    transcript.Claude => view.string(record.get("timestamp") ?? null)
+    transcript.Codex => view.string(view.member(record.get("payload") ?? null, "timestamp"))
+    transcript.Pi => view.string(record.get("timestamp") ?? null)
+    transcript.Antigravity => view.string(record.get("created_at") ?? null)
+    else => null
+  }
+  nonempty(raw)
+}
+
+proc last_stamp(entry: Path, harness: transcript.Harness) -> Result[Int?, Error] {
+  let lines = tail_lines(entry, TAIL_LIMIT)
+  var index = lines.len()
+  while index > 0 {
+    index -= 1
+    let text = lines[index].trim()
+    if text == "" { continue }
+    let decoded = match json.decode(text) {
+      Ok(value) => value
+      Err(_) => { continue }
+    }
+    if let record = view.fields(decoded) {
+      if let stamp = record_stamp(harness, record) { return Ok(instant.parse_timestamp(stamp)?) }
+    }
+  }
+  Ok(null)
+}
+
+proc claude_latest(root: Path) -> Result[List[Latest], Error] {
+  let project = fp"{environment_path("CLAUDE_CONFIG_DIR", fp"{root}/.claude")}/projects"
+  var rows: List[Latest] = []
+  for entry in matches(project, "*/*.jsonl")? + matches(project, "*/*/subagents/*.jsonl")? {
+    if !is_file(entry) { continue }
+    if let first = first_record(entry) {
+      let session = stem(entry)
+      let relation: transcript.Relation = if entry.dirname().basename() == "subagents" { .Subagent } else { .Root }
+      let stamp = last_stamp(entry, .Claude)?
+      rows = rows + [Latest(id: session, workspace: view.text_member(first, "cwd"), relation: relation,
+                            stamp: stamp, mtime_ns: file_mtime(entry))]
+    }
+  }
+  Ok(rows)
+}
+
+proc codex_latest(root: Path) -> Result[List[Latest], Error] {
+  let base = environment_path("CODEX_HOME", fp"{root}/.codex")
+  var rows: List[Latest] = []
+  for entry in matches(base, "sessions/**/*.jsonl")? + matches(base, "archived_sessions/**/*.jsonl")? {
+    if !is_file(entry) { continue }
+    if let first = first_record(entry) {
+      if let meta = session_meta(first) {
+        let identifier = either(nonempty(view.string(meta.get("id") ?? null)), nonempty(view.string(meta.get("session_id") ?? null)))
+        if let session = identifier {
+          let parent = view.string(meta.get("parent_thread_id") ?? null)
+          let stamp = last_stamp(entry, .Codex)?
+          rows = rows + [Latest(id: session, workspace: view.string(meta.get("cwd") ?? null), relation: relation_of(parent),
+                                stamp: stamp, mtime_ns: file_mtime(entry))]
+        }
+      }
+    }
+  }
+  Ok(rows)
+}
+
+proc pi_latest(root: Path) -> Result[List[Latest], Error] {
+  let configured = environment_path("PI_CODING_AGENT_DIR", fp"{root}/.pi/agent")
+  let base = environment_path("PI_CODING_AGENT_SESSION_DIR", fp"{configured}/sessions")
+  var rows: List[Latest] = []
+  for entry in matches(base, "**/*.jsonl")? {
+    if !is_file(entry) { continue }
+    if let first = first_record(entry) {
+      if view.text_member(first, "type") == "session" {
+        let pieces = stem(entry).split("_")
+        let identifier = either(nonempty(view.text_member(first, "id")), pieces[pieces.len() - 1])
+        if let session = identifier {
+          let parent = view.string(first.get("parentSession") ?? null)
+          let stamp = last_stamp(entry, .Pi)?
+          rows = rows + [Latest(id: session, workspace: view.string(first.get("cwd") ?? null), relation: relation_of(parent),
+                                stamp: stamp, mtime_ns: file_mtime(entry))]
+        }
+      }
+    }
+  }
+  Ok(rows)
+}
+
+proc opencode_latest(root: Path) -> Result[List[Latest], Error] {
+  let data = environment_path("XDG_DATA_HOME", fp"{root}/.local/share")
+  let database = fp"{data}/opencode/opencode.db"
+  return Err(failed(f"opencode database is missing: {database.display()}")) when !is_file(database)
+  let rows = query_all(database, "select id,directory,parent_id,time_updated from session_v2")?
+  var found: List[Latest] = []
+  let mtime = file_mtime(database)
+  for row in rows {
+    let identifier = view.text_member(row, "id")
+    if identifier == null { continue }
+    let parent = view.text_member(row, "parent_id")
+    let activity = view.integer(view.member(row, "time_updated"))
+    let stamp: Int? = if let tick = activity { instant.millis_to_micros(tick) } else { null }
+    found = found + [Latest(id: identifier ?? "", workspace: view.text_member(row, "directory"), relation: relation_of(parent),
+                            stamp: stamp, mtime_ns: mtime)]
+  }
+  Ok(found)
+}
+
+proc json_last_stamp(document: Any) -> Result[Int?, Error] {
+  let steps = view.elements(view.member(document, "steps"))
+  var index = steps.len()
+  while index > 0 {
+    index -= 1
+    if let stamp = nonempty(view.text_member(steps[index], "timestamp")) {
+      return Ok(instant.parse_timestamp(stamp)?)
+    }
+  }
+  Ok(null)
+}
+
+proc devin_stored_parent(row: Map[Any]) -> Str? {
+  view.string(first_truthy([view.member(row, "parent_id"), view.member(row, "parent_session_id")]))
+}
+
+proc devin_stored_workspace(row: Map[Any]) -> Str? {
+  view.string(first_truthy([view.member(row, "working_directory"), view.member(row, "workspace")]))
+}
+
+proc devin_stored_stamp(row: Map[Any]) -> Int? {
+  let activity = view.integer(first_truthy([view.member(row, "last_activity_at"), view.member(row, "time_updated")]))
+  if let tick = activity { return instant.millis_to_micros(tick) }
+  null
+}
+
+proc devin_stored_row(rows: List[Map[Any]], identifier: Str) -> Map[Any]? {
+  for row in rows {
+    if view.text_member(row, "id") == identifier { return row }
+  }
+  null
+}
+
+proc devin_latest(root: Path) -> Result[List[Latest], Error] {
+  let directory = devin_directory(root)
+  let database = fp"{directory}/sessions.db"
+  var stored: List[Map[Any]] = []
+  if is_file(database) { stored = query_all(database, "select * from sessions")? }
+  var rows: List[Latest] = []
+  var seen: List[Str] = []
+  for entry in matches(directory, "transcripts/*.json")? + matches(directory, "*.json")? {
+    if !is_file(entry) { continue }
+    let document = match read_json(entry) {
+      Ok(value) => value
+      Err(_) => { continue }
+    }
+    let identifier = view.text_member(document, "session_id")
+    if identifier == null { continue }
+    let session = identifier ?? ""
+    if session in seen { continue }
+    seen = seen + [session]
+    let stored_row = devin_stored_row(stored, session)
+    var parent = view.text_member(document, "parent_session_id")
+    var workspace = view.string(first_truthy([view.member(document, "workspace"), view.member(document, "working_directory")]))
+    var stamp = json_last_stamp(document)?
+    if let row = stored_row {
+      if parent == null or parent == "" { parent = devin_stored_parent(row) }
+      if workspace == null { workspace = devin_stored_workspace(row) }
+      if stamp == null { stamp = devin_stored_stamp(row) }
+    }
+    rows = rows + [Latest(id: session, workspace: workspace, relation: relation_of(parent), stamp: stamp, mtime_ns: file_mtime(entry))]
+  }
+  for row in stored {
+    let identifier = view.text_member(row, "id")
+    if identifier == null { continue }
+    let session = identifier ?? ""
+    if session in seen { continue }
+    seen = seen + [session]
+    let parent = devin_stored_parent(row)
+    let mtime = if let file = devin_transcript(root, session) { file_mtime(file) } else { file_mtime(database) }
+    rows = rows + [Latest(id: session, workspace: devin_stored_workspace(row), relation: relation_of(parent),
+                          stamp: devin_stored_stamp(row), mtime_ns: mtime)]
+  }
+  Ok(rows)
+}
+
+proc latest_candidates(harness: transcript.Harness, root: Path) -> Result[List[Latest], Error] {
+  match harness {
+    transcript.Claude => claude_latest(root)
+    transcript.Codex => codex_latest(root)
+    transcript.Pi => pi_latest(root)
+    transcript.Opencode => opencode_latest(root)
+    transcript.Devin => devin_latest(root)
+    transcript.Antigravity => Ok([])
+  }
+}
+
+proc in_workspace(item: Latest, target: Str) -> Bool {
+  if let place = resolved_workspace(item.workspace) { place == target } else { false }
+}
+
+proc is_root(item: Latest) -> Bool {
+  match item.relation {
+    transcript.Root => true
+    else => false
+  }
+}
+
+## Resolve the most recently active root session recording the given directory.
+export proc latest(harness: transcript.Harness, root: Path, directory: Str) -> Result[Str, Error] {
+  if harness == .Antigravity {
+    return Err(failed("antigravity transcripts do not record a workspace; an exact session ID is required"))
+  }
+  let target = normalized_directory(directory)?
+  let candidates = latest_candidates(harness, root)?
+  let matching = [item for item in candidates if is_root(item) and in_workspace(item, target)]
+  if matching.is_empty() {
+    return Err(failed(f"no {transcript.harness_name(harness)} session records workspace {target}"))
+  }
+  let stamped = [item for item in matching if item.stamp != null]
+  var ranked: List[Ranked] = []
+  if stamped.len() == matching.len() {
+    for item in matching { ranked = ranked + [Ranked(item: item, key: item.stamp ?? 0)] }
+  } else if stamped.is_empty() {
+    for item in matching { ranked = ranked + [Ranked(item: item, key: item.mtime_ns / 1000)] }
+  } else {
+    return Err(failed(f"cannot order {transcript.harness_name(harness)} sessions in {target}: some lack event timestamps"))
+  }
+  var newest = ranked[0].key
+  for entry in ranked { if entry.key > newest { newest = entry.key } }
+  let top = [entry for entry in ranked if entry.key == newest]
+  if top.len() > 1 {
+    let ids = [entry.item.id for entry in top] |> sort()
+    return Err(failed(f"latest {transcript.harness_name(harness)} session in {target} is ambiguous: " + ids.join(separator: ", ")))
+  }
+  Ok(top[0].item.id)
 }
 
 ## Read one session of the harness by its exact ID.

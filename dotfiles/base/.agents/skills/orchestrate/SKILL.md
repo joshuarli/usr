@@ -12,7 +12,7 @@ description: "Route coding subagents through native harness lanes; scope and ver
 
 <!-- policy:begin routing-intro -->
 <!-- Generated from tools/pi-subagent-bridge/src/policy.ts; run make generate. -->
-**All scout/mechanic/worker/expert coding subagents use `pi-subagent-bridge` by default**, except top-level OpenCode, Devin, Antigravity, Copilot CLI and Muse native parents described below. Bridge tiers: `scout`, `mechanic`, `worker`, `expert`. The `expert` tier admits only Pi `devin/swe-2.1` (`max`) and has no fallback; unavailable or exhausted capacity blocks the lane. Devin bridge lanes are currently blocked by free-tier throttling. Claude Code expert assignments use native subagents pinned to `opus` at `xhigh`. Top-level OpenCode, Devin, Antigravity, Copilot CLI and Muse parents keep their native expert agents. The `god` tier is Codex-native only and never a bridge tier. The model families `gemini-4-carbon` and `gpt-6-astra` and `gpt-6.1-astra` and `gpt-6.2-astra` and `gpt-6.1-terra` and `claude-fable` and `fable` are prohibited, including every effort variant.
+**All scout/mechanic/worker/expert coding subagents use `pi-subagent-bridge` by default**, except top-level OpenCode, Devin, Antigravity, Copilot CLI and Muse native parents described below. Bridge tiers: `scout`, `mechanic`, `worker`, `expert`. The `expert` tier admits only Pi `devin/swe-2.1` (`max`), plus the terminal OpenRouter route Pi `openrouter/deepseek/deepseek-v4.1-flash-1214` (`max`) when the pinned lane cannot be admitted; unavailable or exhausted capacity blocks the lane. Devin bridge lanes are currently blocked by free-tier throttling. The OpenRouter terminal route admits only `deepseek/deepseek-v4.1-flash-1214` at each tier's pinned effort, after every included route, under strict ZDR and spend gates that fail closed. Claude Code expert assignments use native subagents pinned to `opus` at `medium`. Top-level OpenCode, Devin, Antigravity, Copilot CLI and Muse parents keep their native expert agents. The `god` tier is native to Codex and Claude Code only and never a bridge tier. The model families `gemini-4-carbon` and `gpt-6-astra` and `gpt-6.1-astra` and `gpt-6.2-astra` and `claude-fable` and `fable` are prohibited, including every effort variant.
 <!-- policy:end routing-intro -->
 
 Native pins (agent names, models, efforts) and the per-harness exception rules are in [references/pins.md](references/pins.md). Read only the section for the harness you are running in.
@@ -21,13 +21,25 @@ Before editing model policy (`tools/pi-subagent-bridge/src/policy.ts` or `tier-p
 
 The parent keeps task framing, orchestration, integration, and independent verification. Delegate only when context isolation, cost, parallelism, or independent scrutiny beats the overhead. No worker may broaden its scope.
 
+## Tier economics
+
+Optimize for accepted work per dollar and scarce subscription allowance, including failed attempts, reasoning tokens, and parent review time. Modern inexpensive open-weight coding models are the default even for expert work; reserve premium frontier capacity for coordination and exceptional god escalation. A tier describes the task's reasoning demands, not the prestige or price of its model.
+
+- Scout: read-only discovery and evidence gathering; use the cheapest reliable lane.
+- Mechanic: tightly specified mechanical changes with clear acceptance checks; keep effort low.
+- Worker: substantive scoped implementation and debugging; default for ordinary coding.
+- Expert: difficult reasoning, architecture and independent review; use a capable inexpensive model at higher effort before considering frontier escalation.
+- God: exceptional native escalation only after an evidenced expert reasoning limitation, never a routine reviewer, quota fallback, or response to a safety refusal.
+
+Prefer qualified free or already-included capacity before metered routes; preserve data-use constraints, exact model/effort pins and spend limits. OpenRouter is a terminal fallback only: its sole eligible model is `deepseek/deepseek-v4.1-flash-1214` with scout/mechanic/worker/expert targeting none/low/high/max respectively. No other model, alias, automatic router, coordinator or god tier is eligible there. Until the exact effort, ZDR and spend gates are implemented and verified, do not dispatch through OpenRouter. Do simple work directly. Before delegating, compare the expected benefit of context isolation, parallelism or independent judgment against the extra inference and review cost. Do not decompose work merely to utilize available agents. A capable interactive parent is a valid execution path. The existing same-model effort ceiling remains binding: a High parent cannot dispatch a Max/XHigh child; do not silently raise the parent's effort or substitute a stronger model. The preferred allocation is a design goal, not permission to bypass current pins: use the generated mappings until the cheaper route is qualified. See the usr repository's `docs/model-economics.md` for evaluation and migration details.
+
 ## Pinned tiers
 
 <!-- policy:begin pin-check -->
 <!-- Generated from tools/pi-subagent-bridge/src/policy.ts; run make generate. -->
 On the bridge path, call `worker_model_check` for the tier you are about to assign: it returns the exact pins, efforts, fallback order and availability. The full table is in `tools/pi-subagent-bridge/README.md`.
 
-**Never launch a child above yourself:** no stronger model and no higher reasoning effort than this session's own. Run a tier pinned higher on your own model and effort, or do the work yourself.
+**Compare models first.** Never launch a stronger model. A weaker model may use higher reasoning effort. On the same model, cap reasoning effort at the parent's level. If the pinned tier exceeds these limits, use your own model and effort or do the work yourself.
 <!-- policy:end pin-check -->
 
 <!-- policy:begin go-boundary -->
@@ -37,7 +49,7 @@ On the bridge path, call `worker_model_check` for the tier you are about to assi
 
 <!-- policy:begin expert-guidance -->
 <!-- Generated from tools/pi-subagent-bridge/src/policy.ts; run make generate. -->
-**Expert assignments:** The `expert` tier admits only Pi `devin/swe-2.1` (`max`) and has no fallback; unavailable or exhausted capacity blocks the lane. Claude Code parents use native `opus` at `xhigh` for expert work. Codex expert work uses its native pin; Codex also has a native `god` lane above expert. Native-only OpenCode, Devin, Antigravity, Copilot CLI and Muse parents keep their configured expert agent. Reserve the lane for exceptional architectural decisions and independent adversarial review. There is no bridge tier above expert. Never substitute a weaker model for a blocked expert lane.
+**Expert assignments:** The `expert` tier admits only Pi `devin/swe-2.1` (`max`), plus the terminal OpenRouter route Pi `openrouter/deepseek/deepseek-v4.1-flash-1214` (`max`) when the pinned lane cannot be admitted; unavailable or exhausted capacity blocks the lane. Claude Code parents use native `opus` at `medium` for expert work. Codex expert work uses its native pin; Codex also has a native `god` lane above expert. Native-only OpenCode, Devin, Antigravity, Copilot CLI and Muse parents keep their configured expert agent. Reserve the lane for exceptional architectural decisions and independent adversarial review. There is no bridge tier above expert. When the pinned lane cannot be admitted before any edit, its terminal OpenRouter route (the same preferred DeepSeek 1214 at max effort) may start the lane instead; never substitute any other model for a blocked expert lane.
 <!-- policy:end expert-guidance -->
 
 <!-- policy:begin coordinator-lanes -->

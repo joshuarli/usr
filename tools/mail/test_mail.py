@@ -35,7 +35,7 @@ WAKEUP = {
     'fx': 'unregistered',
     'muse': 'unregistered',
 }
-NOT_HARNESSES = {'pi-subagent-bridge', 'opencode-go', 'devin-free'}
+NOT_HARNESSES = {'pi-subagent-bridge', 'opencode-go', 'devin-free', 'deepseek', 'openrouter'}
 
 
 class ServerTests(unittest.TestCase):

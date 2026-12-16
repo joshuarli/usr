@@ -22,11 +22,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz checksum mismatch"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -65,11 +64,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz download failed"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -147,11 +145,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz: share/ffmpeg-build/manifest.json producer.commit is 'ffffffffffffffffffffffffffffffffffffffff', expected '1111111111111111111111111111111111111111'"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -190,11 +187,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz: share/ffmpeg-build/manifest.json release.archive is 'other', expected 'ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz'"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -233,11 +229,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz: share/ffmpeg-build/manifest.json sources.ffmpeg.version is '9.0.1', expected '9.0.2'"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -276,11 +271,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz: share/ffmpeg-build/manifest.json sources.ffmpeg.version is None, expected '9.0.2'"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -319,11 +313,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz: share/ffmpeg-build/manifest.json target is 'other', expected 'aarch64-apple-darwin'"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -362,11 +355,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz: share/ffmpeg-build/manifest.json profile is 'full', expected 'runtime'"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -405,11 +397,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz: lib/libswscale.10.1.102.dylib is missing or not a regular file"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -448,11 +439,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz: libavutil: library reports install_name '@rpath/libavutil.99.dylib', expected '@rpath/libavutil.61.dylib'"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -491,11 +481,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz: libavcodec: sha256 does not match the manifest"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -534,11 +523,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz: libavformat: sha256 does not match the manifest"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -577,11 +565,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz: bin/ffprobe is missing or not a regular file"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -639,11 +626,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz: ffmpeg does not run: libva.so.2: not found"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -702,11 +688,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz: ffprobe does not run: exit status 4"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -745,11 +730,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz: share/ffmpeg-build/manifest.json libraries must be exactly libavcodec, libavdevice, libavfilter, libavformat, libavutil, libswresample, libswscale"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -788,11 +772,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz: symlink 'ffmpeg-runtime-9.0.2-aarch64-apple-darwin/lib/evil' target '../bin/ffmpeg' is not a sibling filename"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -831,11 +814,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz: unsafe archive link target: '/etc/passwd'"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -874,11 +856,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz: archive link escapes the root: '../../../../x'"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -917,11 +898,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz: symlink 'ffmpeg-runtime-9.0.2-aarch64-apple-darwin/lib/evil' is dangling"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -960,11 +940,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz: symlink 'ffmpeg-runtime-9.0.2-aarch64-apple-darwin/lib/a' is cyclic"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1003,11 +982,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz: symlink 'ffmpeg-runtime-9.0.2-aarch64-apple-darwin/bin/evil' is not directly in lib/"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1046,11 +1024,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz: member 'ffmpeg-runtime-9.0.2-aarch64-apple-darwin/lib/hard' is neither a file, a directory, nor a symlink"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1089,11 +1066,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz: <archive>: unsupported member type b'6' in 'ffmpeg-runtime-9.0.2-aarch64-apple-darwin/lib/pipe'"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1132,11 +1108,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz: unsafe archive member path: '../escape'"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1175,11 +1150,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz: unsafe archive member path: '/abs/escape'"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1218,11 +1192,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz: member 'other/x' is outside ffmpeg-runtime-9.0.2-aarch64-apple-darwin/"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1261,11 +1234,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz: duplicate member 'ffmpeg-runtime-9.0.2-aarch64-apple-darwin/bin/ffmpeg'"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1304,11 +1276,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz: member 'ffmpeg-runtime-9.0.2-aarch64-apple-darwin/bin/ffmpeg/inner' lies below non-directory 'ffmpeg-runtime-9.0.2-aarch64-apple-darwin/bin/ffmpeg'"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1347,11 +1318,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz checksum mismatch"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1390,11 +1360,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz download failed"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1472,11 +1441,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz: share/ffmpeg-build/manifest.json producer.commit is 'ffffffffffffffffffffffffffffffffffffffff', expected '1111111111111111111111111111111111111111'"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1515,11 +1483,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz: share/ffmpeg-build/manifest.json release.archive is 'other', expected 'ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz'"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1558,11 +1525,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz: share/ffmpeg-build/manifest.json sources.ffmpeg.version is '9.0.1', expected '9.0.2'"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1601,11 +1567,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz: share/ffmpeg-build/manifest.json sources.ffmpeg.version is None, expected '9.0.2'"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1644,11 +1609,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz: share/ffmpeg-build/manifest.json target is 'other', expected 'x86_64-unknown-linux-musl'"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1687,11 +1651,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz: share/ffmpeg-build/manifest.json profile is 'full', expected 'runtime'"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1730,11 +1693,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz: lib/libswscale.so.10.1.102 is missing or not a regular file"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1773,11 +1735,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz: libavutil: library reports soname 'libavutil.so.99', expected 'libavutil.so.61'"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1816,11 +1777,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz: libavcodec: sha256 does not match the manifest"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1859,11 +1819,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz: libavformat: sha256 does not match the manifest"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1902,11 +1861,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz: bin/ffprobe is missing or not a regular file"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1945,11 +1903,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz: ffmpeg does not run: libva.so.2: not found; ffmpeg needs the system libva and libva-drm (Alpine: apk add libva)"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -1990,11 +1947,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz: ffprobe does not run: exit status 4"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -2033,11 +1989,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz: share/ffmpeg-build/manifest.json libraries must be exactly libavcodec, libavdevice, libavfilter, libavformat, libavutil, libswresample, libswscale, optionally with both libva and libva-drm"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -2076,11 +2031,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz: symlink 'ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl/lib/evil' target '../bin/ffmpeg' is not a sibling filename"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -2119,11 +2073,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz: unsafe archive link target: '/etc/passwd'"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -2162,11 +2115,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz: archive link escapes the root: '../../../../x'"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -2205,11 +2157,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz: symlink 'ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl/lib/evil' is dangling"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -2248,11 +2199,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz: symlink 'ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl/lib/a' is cyclic"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -2291,11 +2241,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz: symlink 'ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl/bin/evil' is not directly in lib/"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -2334,11 +2283,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz: member 'ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl/lib/hard' is neither a file, a directory, nor a symlink"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -2377,11 +2325,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz: <archive>: unsupported member type b'6' in 'ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl/lib/pipe'"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -2420,11 +2367,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz: unsafe archive member path: '../escape'"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -2463,11 +2409,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz: unsafe archive member path: '/abs/escape'"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -2506,11 +2451,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz: member 'other/x' is outside ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl/"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -2549,11 +2493,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz: duplicate member 'ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl/bin/ffmpeg'"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -2592,11 +2535,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
    "✗ Skipping ffmpeg: ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz: member 'ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl/bin/ffmpeg/inner' lies below non-directory 'ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl/bin/ffmpeg'"
   ],
-  "stdout": [
-   "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",

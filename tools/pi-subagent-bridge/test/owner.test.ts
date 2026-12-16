@@ -87,6 +87,7 @@ type FakeCmdBehavior = {
   error?: string
   sessionId?: string
   cancelReturns?: boolean
+  statusThrows?: string
   onCancel?: () => void
   onStart?: () => void
 }
@@ -124,6 +125,7 @@ function makeFakeCommand(initial?: Partial<FakeCmdBehavior>) {
       }
     },
     status: (_run: CommandRun) => {
+      if (behavior.statusThrows) throw new Error(behavior.statusThrows)
       if (behavior.state === "running") {
         return { state: "running" as const, result: null, stderr: null }
       }
@@ -749,6 +751,25 @@ test("h: interrupt on blocked_partial_work returns rejected: not-running and pre
   assert.equal(existsSync(leaseOwnerFile), true)
   assert.equal(readFileSync(leaseOwnerFile).equals(leaseBefore), true)
   assert.equal(readFileSync(join(sDir, `${started.session_id}.json`)).equals(sessionBefore), true)
+  assert.equal(cmd.counts().cancels, 0)
+})
+
+test("interrupt surfaces an unexpected precheck failure instead of reporting not-running", async (t) => {
+  const scratch = makeScratch(t)
+  const repo = makeRepo(scratch)
+  const cmd = makeFakeCommand()
+  const bridge = makeHybridBridge(piAdapter(makeFakePiPort().port), cmd.runner)
+  const manager = new OwnerManager(bridge)
+  t.after(async () => manager.close())
+
+  await bridge.start(repo, "job-int-fail", "worker", scopeFor(repo), "task int-fail")
+  const [job] = await ownerJobs(repo, manager.ownerId)
+  const target = { job_id: job.job_id, run_id: job.run_id, owner_generation: job.owner_generation }
+
+  cmd.behavior.statusThrows = "status backend exploded"
+  const interrupted = await ownerInterrupt(repo, manager.ownerId, { target, command_id: "int-unexpected" })
+  assert.equal(interrupted.receipt, "rejected")
+  assert.match(interrupted.reason ?? "", /^failed: status backend exploded/)
   assert.equal(cmd.counts().cancels, 0)
 })
 

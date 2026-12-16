@@ -10,6 +10,7 @@ import { renderOutputs } from "../../policy/generate.ts"
 import {
   assertDelegation, canDelegate, DELEGATION, GO_TIER_MODELS,
   DEVIN_TIER_MODELS, DEVIN_AGENT_NAMES, DEVIN_DELEGATION,
+  OPENROUTER_TIER_MODELS, OPENROUTER_AGENT_NAMES, OPENROUTER_DELEGATION,
   MAX_SUBAGENT_DEPTH, PI_MODEL_ALLOWLIST, PI_RUN_DEADLINE_MS,
   TIER_TOOLS, TIERS, tierForModel, type ChildOf, type Tier,
 } from "../src/tier-policy.ts"
@@ -42,12 +43,12 @@ if (false) {
   typechecked("expert", "god")
 }
 
-function profile(tier: Tier, family: "go" | "devin" = "go"): string {
+function profile(tier: Tier, family: "go" | "devin" | "openrouter" = "go"): string {
   const devin = family === "devin"
   const devinTier = tier as keyof typeof DEVIN_TIER_MODELS
-  const pin = devin ? DEVIN_TIER_MODELS[devinTier] : GO_TIER_MODELS[tier]
-  const name = devin ? DEVIN_AGENT_NAMES[devinTier] : tier
-  const children = devin ? DEVIN_DELEGATION[devinTier] : DELEGATION[tier]
+  const pin = devin ? DEVIN_TIER_MODELS[devinTier] : family === "openrouter" ? OPENROUTER_TIER_MODELS[tier] : GO_TIER_MODELS[tier]
+  const name = devin ? DEVIN_AGENT_NAMES[devinTier] : family === "openrouter" ? OPENROUTER_AGENT_NAMES[tier] : tier
+  const children = devin ? DEVIN_DELEGATION[devinTier] : family === "openrouter" ? OPENROUTER_DELEGATION[tier] : DELEGATION[tier]
   return [
     "---", "name: " + name, "description: Fixed profile",
     "model: " + pin.providerID + "/" + pin.id,
@@ -68,6 +69,9 @@ function profileSettings(): object {
       ...Object.entries(DEVIN_TIER_MODELS).map(([tier, pin]) => [
         DEVIN_AGENT_NAMES[tier as keyof typeof DEVIN_AGENT_NAMES],
         { model: pin.providerID + "/" + pin.id, thinking: pin.variant }]),
+      ...Object.entries(OPENROUTER_TIER_MODELS).map(([tier, pin]) => [
+        OPENROUTER_AGENT_NAMES[tier as keyof typeof OPENROUTER_AGENT_NAMES],
+        { model: pin.providerID + "/" + pin.id, thinking: pin.variant }]),
     ]),
     modelScope: { enforce: true, strict: true,
       allow: [...PI_MODEL_ALLOWLIST],
@@ -75,6 +79,9 @@ function profileSettings(): object {
         ...TIERS.map((tier) => [tier, { allow: [GO_TIER_MODELS[tier].providerID + "/" + GO_TIER_MODELS[tier].id] }]),
         ...Object.entries(DEVIN_TIER_MODELS).map(([tier, pin]) => [
           DEVIN_AGENT_NAMES[tier as keyof typeof DEVIN_AGENT_NAMES],
+          { allow: [pin.providerID + "/" + pin.id] }]),
+        ...Object.entries(OPENROUTER_TIER_MODELS).map(([tier, pin]) => [
+          OPENROUTER_AGENT_NAMES[tier as keyof typeof OPENROUTER_AGENT_NAMES],
           { allow: [pin.providerID + "/" + pin.id] }]),
       ]),
     },
@@ -164,6 +171,8 @@ test("profile checks enforce one exact pinned scope and one max depth", () => {
     for (const tier of TIERS) writeFileSync(join(agentDir, tier + ".md"), profile(tier))
     for (const tier of Object.keys(DEVIN_TIER_MODELS) as (keyof typeof DEVIN_TIER_MODELS)[])
       writeFileSync(join(agentDir, DEVIN_AGENT_NAMES[tier] + ".md"), profile(tier, "devin"))
+    for (const tier of TIERS)
+      writeFileSync(join(agentDir, OPENROUTER_AGENT_NAMES[tier] + ".md"), profile(tier, "openrouter"))
     const settings = profileSettings()
     writeFileSync(join(home, "settings.json"), JSON.stringify(settings))
     mkdirSync(join(home, "extensions", "subagent"), { recursive: true })
@@ -176,6 +185,33 @@ test("profile checks enforce one exact pinned scope and one max depth", () => {
     writeFileSync(join(home, "settings.json"), JSON.stringify(settings))
     writeFileSync(join(home, "extensions", "subagent", "config.json"), JSON.stringify({ maxSubagentDepth: 3 }))
     assert.throws(() => assertTierProfiles(home), /depth\/model/)
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test("a host not yet synced with OpenRouter profiles keeps its other lanes; a partial sync fails closed", () => {
+  const home = mkdtempSync(join(tmpdir(), "usr-tier-policy-unsynced-"))
+  const agentDir = join(home, "agents")
+  mkdirSync(agentDir)
+  try {
+    for (const tier of TIERS) writeFileSync(join(agentDir, tier + ".md"), profile(tier))
+    for (const tier of Object.keys(DEVIN_TIER_MODELS) as (keyof typeof DEVIN_TIER_MODELS)[])
+      writeFileSync(join(agentDir, DEVIN_AGENT_NAMES[tier] + ".md"), profile(tier, "devin"))
+    mkdirSync(join(home, "extensions", "subagent"), { recursive: true })
+    writeFileSync(join(home, "extensions", "subagent", "config.json"), JSON.stringify({ maxSubagentDepth: 2 }))
+    const unsynced = profileSettings() as { subagents: { agentOverrides: Record<string, unknown>; modelScope: { allow: string[]; agents: Record<string, unknown> } } }
+    unsynced.subagents.modelScope.allow = unsynced.subagents.modelScope.allow.filter(model => !model.startsWith("openrouter/"))
+    for (const name of Object.values(OPENROUTER_AGENT_NAMES)) {
+      delete unsynced.subagents.agentOverrides[name]
+      delete unsynced.subagents.modelScope.agents[name]
+    }
+    writeFileSync(join(home, "settings.json"), JSON.stringify(unsynced))
+    assert.doesNotThrow(() => assertTierProfiles(home))
+    const partial = structuredClone(unsynced) as typeof unsynced
+    partial.subagents.modelScope.allow.push("openrouter/deepseek/deepseek-v4.1-flash-1214")
+    writeFileSync(join(home, "settings.json"), JSON.stringify(partial))
+    assert.throws(() => assertTierProfiles(home), /ENOENT|Unapproved/)
   } finally {
     rmSync(home, { recursive: true, force: true })
   }
@@ -241,13 +277,52 @@ test("Devin pins SWE-2.1 thinking by tier; escapes fail closed", () => {
 })
 
 
+test("OpenRouter pins the exact 1214 model at none/low/high/max semantics; every other variant or id fails closed", () => {
+  assert.deepEqual(OPENROUTER_TIER_MODELS, {
+    scout: { providerID: "openrouter", id: "deepseek/deepseek-v4.1-flash-1214", variant: "off" },
+    mechanic: { providerID: "openrouter", id: "deepseek/deepseek-v4.1-flash-1214", variant: "low" },
+    worker: { providerID: "openrouter", id: "deepseek/deepseek-v4.1-flash-1214", variant: "high" },
+    expert: { providerID: "openrouter", id: "deepseek/deepseek-v4.1-flash-1214", variant: "max" },
+  })
+  for (const tier of TIERS) {
+    const pin = OPENROUTER_TIER_MODELS[tier]
+    assert.equal(tierForModel(pin, tier === "scout"), tier)
+    assert.throws(() => tierForModel(pin, tier !== "scout"), /Unapproved/)
+    assert.ok(existsSync(tierGuardPath(tier, { providerID: "openrouter" })))
+    assertTierProfile(tier, profile(tier, "openrouter"), "openrouter")
+    for (const variant of ["none", "minimal", "medium", "xhigh"])
+      assert.throws(() => tierForModel({ ...pin, variant }, tier === "scout"), /Unapproved/, `${tier} ${variant}`)
+    for (const id of ["deepseek/deepseek-v4.1-flash", "deepseek/deepseek-v4.1-flash-1214:free", "deepseek/deepseek-v4.1-flash-latest", "openai/gpt-6.1-terra"])
+      assert.throws(() => tierForModel({ ...pin, id }, tier === "scout"), /Unapproved/, `${tier} ${id}`)
+  }
+  assert.equal(nestedCallRefusal("worker", "subagent", {
+    agent: "openrouter-worker", task: "Implement", options: { agentScope: "user" },
+  }, "openrouter"), undefined)
+  assert.equal(nestedCallRefusal("expert", "subagent", {
+    agent: "openrouter-expert", task: "Review", options: { agentScope: "user" },
+  }, "openrouter"), undefined)
+  assert.ok(nestedCallRefusal("worker", "subagent", {
+    agent: "openrouter-expert", task: "Escalate", options: { agentScope: "user" },
+  }, "openrouter"))
+  assert.ok(nestedCallRefusal("scout", "subagent", {
+    agent: "openrouter-mechanic", task: "Escalate", options: { agentScope: "user" },
+  }, "openrouter"))
+  assert.ok(nestedCallRefusal("worker", "subagent", {
+    agent: "openrouter-worker", task: "Escalate from free", options: { agentScope: "user" },
+  }, "go"))
+  assert.match(nestedCallRefusal("worker", "subagent", {
+    agent: "openrouter-worker", task: "Implement", options: { agentScope: "user" },
+  }, "openrouter", { ...ALL_HARNESSES, openrouter: false }) ?? "", /disabled/)
+})
+
 test("generated Pi settings and profile validation agree for independently disabled providers", () => {
   const repository = fileURLToPath(new URL("../../..", import.meta.url))
   const prefix = "dotfiles/base/.pi/agent/"
   const scenarios = [
-    { name: "both", switches: ALL_HARNESSES, names: [...TIERS, ...Object.values(DEVIN_AGENT_NAMES)] },
-    { name: "Go only", switches: { ...ALL_HARNESSES, devin: false }, names: [...TIERS] },
-    { name: "Devin only", switches: { ...ALL_HARNESSES, "opencode-go": false }, names: [...Object.values(DEVIN_AGENT_NAMES)] },
+    { name: "both", switches: ALL_HARNESSES, names: [...TIERS, ...Object.values(DEVIN_AGENT_NAMES), ...Object.values(OPENROUTER_AGENT_NAMES)] },
+    { name: "Go only", switches: { ...ALL_HARNESSES, devin: false }, names: [...TIERS, ...Object.values(OPENROUTER_AGENT_NAMES)] },
+    { name: "Devin only", switches: { ...ALL_HARNESSES, "opencode-go": false }, names: [...Object.values(DEVIN_AGENT_NAMES), ...Object.values(OPENROUTER_AGENT_NAMES)] },
+    { name: "OpenRouter only", switches: { ...ALL_HARNESSES, devin: false, "opencode-go": false }, names: [...Object.values(OPENROUTER_AGENT_NAMES)] },
     { name: "none", switches: NO_HARNESSES, names: [] },
   ]
   for (const scenario of scenarios) {

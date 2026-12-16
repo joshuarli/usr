@@ -9,10 +9,12 @@
    [
     "D\t<root>/home/.cache/usr/pi-releases",
     "D\t<root>/home/.local/share/pi-runtime",
+    "D\t<root>/home/.local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03",
     "E\t<root>/home/.cache",
     "E\t<root>/home/.cache/usr",
     "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/pi",
+    "F\t<root>/home/.local/share/pi-runtime/current",
     "F\t<root>/home/.local/state/dl/pi"
    ],
    {
@@ -26,6 +28,14 @@
       "kind": "F"
      },
      "<root>/home/.local/share/pi-runtime": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/share/pi-runtime/current": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03": {
       "fingerprint": "current",
       "kind": "D"
      },
@@ -49,12 +59,12 @@
     "state": "applied"
    }
   ],
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ...",
    "✓ Installed Pi CLI, SDK and subagents from the pinned release (no npm)"
   ],
+  "stdout": [],
   "tree": {
    ".cache": [
     "dir",
@@ -125,7 +135,7 @@
    ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npm": [
     "file",
     493,
-    "37936a45b1c7cbce7f43b8f71c89412cbf2b1159a708b5a0b95d5ffe25e2abd6"
+    "d978ca2bf81aeee461d24ea088400314db69d795774c3a81a78cc5a277294914"
    ],
    ".local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl/bin/npx": [
     "file",

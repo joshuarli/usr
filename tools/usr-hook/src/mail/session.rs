@@ -2,7 +2,7 @@
 
 use sha2::{Digest, Sha256};
 
-pub const AGENTS: [&str; 11] =
+pub const AGENTS: [&str; 9] =
     ["claude", "codex", "pi", "opencode", "devin", "agy", "dsh", "fx", "muse"];
 
 /// One row of the reference's `ps` table.

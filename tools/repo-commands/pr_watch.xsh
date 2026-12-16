@@ -1,0 +1,133 @@
+##! Print the reviews, review comments, issue comments and checks a pull request collected, optionally only those created at or after a timestamp, so watch loops poll one command instead of retyping four gh calls (USR-185).
+
+error WatchError = Usage | Command
+
+type Ran = {code: Int, out: Str, err: Str}
+
+const USAGE = """
+usage: pr-watch OWNER/REPO#N [--since YYYY-MM-DDTHH:MM:SSZ]
+
+Prints one JSON object with reviews, review_comments, issue_comments and checks.
+With --since, only items created at or after the timestamp are printed.
+"""
+
+proc usage(detail: Str) -> Error {
+  WatchError.Usage(f"{detail}\n{USAGE}")
+}
+
+proc run_capture(argv: List[Str]) -> Result[Ran, Error] {
+  let scratch = fs.tempdir()?
+  defer { scratch.close()? }
+  let out = fp"{scratch.host_path()?}/out"
+  let err = fp"{scratch.host_path()?}/err"
+  let status = process.run(process.command_argv(argv[0], argv, stdout: out, stderr: err))?
+  Ok(Ran(code: status.exit_code() ?? 1, out: out.read_text() ?? "", err: err.read_text() ?? ""))
+}
+
+proc gh_json(argv: List[Str]) -> Result[Any, Error] {
+  let ran = run_capture(["gh"] + argv)?
+  if ran.code != 0 {
+    return Err(WatchError.Command(f"gh {argv.join(separator: " ")} failed ({ran.code}): {ran.err.trim()}"))
+  }
+  json.decode(ran.out)
+}
+
+proc table(value: Any) -> List[Map[Any]] {
+  match value.require(List[Any]) {
+    Ok(items) => [item.require(Map[Any]) ?? {} for item in items]
+    Err(_) => []
+  }
+}
+
+proc field(item: Map[Any], key: Str) -> Any {
+  item.get(key) ?? null
+}
+
+proc text_field(item: Map[Any], key: Str) -> Str {
+  match field(item, key).require(Str) {
+    Ok(found) => found
+    Err(_) => ""
+  }
+}
+
+proc author_of(item: Map[Any]) -> Str {
+  match field(item, "user").require(Map[Any]) {
+    Ok(user) => text_field(user, "login")
+    Err(_) => ""
+  }
+}
+
+proc since_ok(item: Map[Any], since: Str) -> Bool {
+  if since == "" { return true }
+  var created = text_field(item, "created_at")
+  if created == "" { created = text_field(item, "submitted_at") }
+  created == "" or created >= since
+}
+
+proc review_rows(items: List[Map[Any]], since: Str) -> List[Any] {
+  var rows: List[Any] = []
+  for item in items {
+    if !since_ok(item, since) { continue }
+    rows = rows.push({id: field(item, "id"), author: author_of(item), state: field(item, "state"), submitted_at: field(item, "submitted_at"), url: field(item, "html_url")})
+  }
+  rows
+}
+
+proc comment_rows(items: List[Map[Any]], since: Str) -> List[Any] {
+  var rows: List[Any] = []
+  for item in items {
+    if !since_ok(item, since) { continue }
+    rows = rows.push({id: field(item, "id"), author: author_of(item), created_at: field(item, "created_at"), url: field(item, "html_url")})
+  }
+  rows
+}
+
+proc check_rows(pr: Str, repo: Str, since: Str) -> Result[List[Any], Error] {
+  let checks = gh_json(["pr", "checks", pr, "--repo", repo, "--json", "name,state,conclusion,startedAt,completedAt,detailsUrl"])?
+  var rows: List[Any] = []
+  for item in table(checks) {
+    let started = text_field(item, "startedAt")
+    if since != "" and started != "" and started < since { continue }
+    rows = rows.push({name: field(item, "name"), state: field(item, "state"), conclusion: field(item, "conclusion"), started_at: field(item, "startedAt"), url: field(item, "detailsUrl")})
+  }
+  Ok(rows)
+}
+
+proc dispatch(argv: List[Str]) -> Result[Int, Error] {
+  if argv.len() < 1 { return Err(usage("OWNER/REPO#N is required")) }
+  let spec = argv[0]
+  let parts = spec.split("#")
+  if parts.len() != 2 or parts[0].split("/").len() != 2 or parts[0].split("/")[0] == "" or parts[0].split("/")[1] == "" {
+    return Err(usage(f"invalid PR spec {spec}: expected OWNER/REPO#N"))
+  }
+  var since = ""
+  var index = 1
+  while index < argv.len() {
+    if argv[index] == "--since" {
+      if index + 1 >= argv.len() { return Err(usage("--since requires a timestamp")) }
+      since = argv[index + 1]
+      index += 1
+    } else {
+      return Err(usage(f"unknown argument {argv[index]}"))
+    }
+    index += 1
+  }
+  let repo = parts[0]
+  let number = parts[1]
+  let base = f"repos/{repo}/pulls/{number}"
+  let reviews = review_rows(table(gh_json(["api", base + "/reviews"])?), since)
+  let review_comments = comment_rows(table(gh_json(["api", base + "/comments"])?), since)
+  let issue_comments = comment_rows(table(gh_json(["api", f"repos/{repo}/issues/{number}/comments"])?), since)
+  let checks = check_rows(number, repo, since)?
+  print json.encode({pr: spec, reviews: reviews, review_comments: review_comments, issue_comments: issue_comments, checks: checks})?
+  Ok(0)
+}
+
+match dispatch(args) {
+  Ok(code) => exit code
+  Err(failure) => {
+    eprint f"pr-watch: {failure.message}"
+    exit 2 when failure is WatchError.Usage
+    exit 1
+  }
+}

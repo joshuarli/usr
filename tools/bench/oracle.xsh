@@ -26,9 +26,6 @@ export const CACHE = ".local/share/buildlib/cache"
 export const OWNED = ".local/state/sync/dl-owned"
 ## The tools the tools rows install.
 export const TOOLS = ["fd", "git", "gluon", "python3"]
-## Empty directories that sync plan may leave in a home.
-export const PLAN_STATE_DIRS = [".local/state/dl"]
-
 const STATE_FILES = [OWNED, OWNED + ".lock", OWNED + ".verified.json"]
 const RETIRED_SERVER_ENTRIES = ["fs"]
 const BRIDGE_CLEANUP_TASKS = ["claude-mcp", "pi-mcp", "opencode-mcp"]

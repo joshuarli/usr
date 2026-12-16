@@ -9,10 +9,12 @@
    [
     "D\t<root>/home/.cache/usr/pi-releases",
     "D\t<root>/home/.local/share/pi-runtime",
+    "D\t<root>/home/.local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03",
     "E\t<root>/home/.cache",
     "E\t<root>/home/.cache/usr",
     "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/pi",
+    "F\t<root>/home/.local/share/pi-runtime/current",
     "F\t<root>/home/.local/state/dl/pi",
     "F\t<root>/home/.pi/agent/settings.json"
    ],
@@ -27,6 +29,14 @@
       "kind": "F"
      },
      "<root>/home/.local/share/pi-runtime": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/share/pi-runtime/current": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03": {
       "fingerprint": "current",
       "kind": "D"
      },
@@ -85,10 +95,8 @@
    }
   ],
   "stderr": [
-   "sync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)"
-  ],
-  "stdout": [
    "LINK: <root>/home/.pi/agent/settings.json -> ../../../dotfiles/base/.pi/agent/settings.json",
+   "sync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)",
    "sync: registered agent-mail MCP server for Claude Code",
    "sync: registered agent-mail MCP server for Pi",
    "sync: registered pi-subagent-bridge for Claude Code",
@@ -97,6 +105,7 @@
    "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ...",
    "✓ Installed Pi CLI, SDK and subagents from the pinned release (no npm)"
   ],
+  "stdout": [],
   "tree": {
    ".cache": [
     "dir",
@@ -368,10 +377,12 @@
    [
     "D\t<root>/home/.cache/usr/pi-releases",
     "D\t<root>/home/.local/share/pi-runtime",
+    "D\t<root>/home/.local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03",
     "E\t<root>/home/.cache",
     "E\t<root>/home/.cache/usr",
     "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/pi",
+    "F\t<root>/home/.local/share/pi-runtime/current",
     "F\t<root>/home/.local/state/dl/pi",
     "F\t<root>/home/.pi/agent/settings.json"
    ],
@@ -386,6 +397,14 @@
       "kind": "F"
      },
      "<root>/home/.local/share/pi-runtime": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/share/pi-runtime/current": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03": {
       "fingerprint": "current",
       "kind": "D"
      },
@@ -443,11 +462,11 @@
     "state": "current"
    }
   ],
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "· pi is current (pinned release; no npm)"
   ],
+  "stdout": [],
   "tree": {
    ".cache": [
     "dir",
@@ -753,13 +772,12 @@
    }
   ],
   "stderr": [
-   "sync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)"
-  ],
-  "stdout": [
    "LINK: <root>/home/.pi/agent/settings.json -> ../../../dotfiles/base/.pi/agent/settings.json",
+   "sync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)",
    "sync: registered agent-mail MCP server for Claude Code",
    "sync: registered agent-mail MCP server for Pi"
   ],
+  "stdout": [],
   "tree": {
    ".claude.json": [
     "file",
@@ -1028,13 +1046,12 @@
    }
   ],
   "stderr": [
-   "sync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)"
-  ],
-  "stdout": [
+   "sync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)",
    "sync: registered agent-mail MCP server for Claude Code",
    "sync: registered pi-subagent-bridge for Claude Code",
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)"
   ],
+  "stdout": [],
   "tree": {
    ".claude.json": [
     "file",
@@ -1165,10 +1182,10 @@
     "state": "current"
    }
   ],
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)"
   ],
+  "stdout": [],
   "tree": {
    ".claude.json": [
     "file",

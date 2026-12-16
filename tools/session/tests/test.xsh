@@ -270,6 +270,158 @@ proc trailing_blank_lines_do_not_hide_a_malformed_final_record() -> Result[Unit,
   expect(view.is_true(view.member(extent, "trailing_incomplete")), "trailing_incomplete")
 }
 
+
+proc latest_resolves_by_recorded_workspace_and_timestamps() -> Result[Unit, Error] {
+  let home = fresh("latest-claude")?
+  let repo = fresh("latest-repo")?
+  let other = fresh("latest-other")?
+  let dir = repo.display()
+  let elsewhere = other.display()
+  jsonl(fp"{home}/.claude/projects/p/old.jsonl", [
+    f"""{{"type": "user", "sessionId": "old", "cwd": "{dir}", "timestamp": "2026-01-01T00:00:00Z", "message": {{"role": "user", "content": "old"}}}}"""
+  ])?
+  jsonl(fp"{home}/.claude/projects/p/fresh.jsonl", [
+    f"""{{"type": "user", "sessionId": "fresh", "cwd": "{dir}", "timestamp": "2026-02-01T00:00:00Z", "message": {{"role": "user", "content": "new"}}}}"""
+  ])?
+  jsonl(fp"{home}/.claude/projects/p/newer-elsewhere.jsonl", [
+    f"""{{"type": "user", "sessionId": "newer-elsewhere", "cwd": "{elsewhere}", "timestamp": "2026-03-01T00:00:00Z", "message": {{"role": "user", "content": "other"}}}}"""
+  ])?
+  jsonl(fp"{home}/.claude/projects/p/fresh/subagents/child.jsonl", [
+    f"""{{"type": "user", "sessionId": "fresh", "cwd": "{dir}", "agentId": "child", "isSidechain": true, "timestamp": "2026-04-01T00:00:00Z", "message": {{"role": "user", "content": "child"}}}}"""
+  ])?
+  let found = tool(home, ["inspect", "claude", "latest", "--dir", dir, "--json"])?
+  expect(found.code == 0, f"latest: {found.code} {found.err}")?
+  expect(view.text_member(view.member(json.decode(found.out)?, "session"), "id") == "fresh", "latest id")?
+  let in_dir = cd (repo) { run.capture --text env @UNSET HOME=$home sh $launcher inspect claude latest --json }?
+  expect(in_dir.status.exit_code()? == 0 and view.text_member(view.member(json.decode(in_dir.stdout)?, "session"), "id") == "fresh",
+         f"cwd default: {in_dir.stderr} {in_dir.stdout}")?
+  let draft = tool(home, ["handoff", "claude", "latest", "--dir", dir])?
+  expect(draft.code == 0 and "# Session handoff: claude fresh" in draft.out, f"handoff latest: {draft.code} {draft.err}")?
+  let missing = tool(home, ["inspect", "claude", "latest", "--dir", fp"{home}/empty".display(), "--json"])?
+  expect(missing.code == 1 and "no claude session records workspace" in missing.err, f"missing workspace: {missing.code} {missing.err}")?
+  let wrong = tool(home, ["inspect", "claude", "fresh", "--dir", dir])?
+  expect(wrong.code == 2 and "--dir is only valid with latest" in wrong.err, f"dir without latest: {wrong.code} {wrong.err}")?
+  let unrecorded = tool(home, ["inspect", "antigravity", "latest", "--dir", dir])?
+  expect(unrecorded.code == 1 and "do not record a workspace" in unrecorded.err, f"antigravity: {unrecorded.code} {unrecorded.err}")
+}
+
+proc latest_fails_on_tied_activity_and_uses_mtime_when_no_timestamps() -> Result[Unit, Error] {
+  let home = fresh("latest-tie")?
+  let repo = fresh("latest-tie-repo")?
+  let dir = repo.display()
+  jsonl(fp"{home}/.claude/projects/p/one.jsonl", [
+    f"""{{"type": "user", "sessionId": "one", "cwd": "{dir}", "timestamp": "2026-01-01T00:00:00Z", "message": {{"role": "user", "content": "one"}}}}"""
+  ])?
+  jsonl(fp"{home}/.claude/projects/p/two.jsonl", [
+    f"""{{"type": "user", "sessionId": "two", "cwd": "{dir}", "timestamp": "2026-01-01T00:00:00Z", "message": {{"role": "user", "content": "two"}}}}"""
+  ])?
+  let tied = tool(home, ["inspect", "claude", "latest", "--dir", dir])?
+  expect(tied.code == 1 and "ambiguous: one, two" in tied.err, f"tie: {tied.code} {tied.err}")?
+  let mixed = fresh("latest-mixed")?
+  jsonl(fp"{mixed}/.claude/projects/p/stamped.jsonl", [
+    f"""{{"type": "user", "sessionId": "stamped", "cwd": "{dir}", "timestamp": "2026-01-01T00:00:00Z", "message": {{"role": "user", "content": "one"}}}}"""
+  ])?
+  jsonl(fp"{mixed}/.claude/projects/p/plain.jsonl", [
+    f"""{{"type": "user", "sessionId": "plain", "cwd": "{dir}", "message": {{"role": "user", "content": "two"}}}}"""
+  ])?
+  let mixed_run = tool(mixed, ["inspect", "claude", "latest", "--dir", dir])?
+  expect(mixed_run.code == 1 and "some lack event timestamps" in mixed_run.err, f"mixed: {mixed_run.code} {mixed_run.err}")?
+  let broken = fresh("latest-broken")?
+  jsonl(fp"{broken}/.claude/projects/p/bad.jsonl", [
+    f"""{{"type": "user", "sessionId": "bad", "cwd": "{dir}", "timestamp": "not-a-date", "message": {{"role": "user", "content": "bad"}}}}"""
+  ])?
+  let invalid = tool(broken, ["inspect", "claude", "latest", "--dir", dir])?
+  expect(invalid.code == 1 and "invalid event timestamp: not-a-date" in invalid.err, f"invalid stamp: {invalid.code} {invalid.err}")?
+  let fallback = fresh("latest-mtime")?
+  let old = fp"{fallback}/.claude/projects/p/older.jsonl"
+  let fresh_file = fp"{fallback}/.claude/projects/p/mtime.jsonl"
+  jsonl(old, [f"""{{"type": "user", "sessionId": "older", "cwd": "{dir}", "message": {{"role": "user", "content": "old"}}}}"""])?
+  jsonl(fresh_file, [f"""{{"type": "user", "sessionId": "mtime", "cwd": "{dir}", "message": {{"role": "user", "content": "new"}}}}"""])?
+  fs.set_times(old, atime_ns: 1000000000, mtime_ns: 1000000000)?
+  fs.set_times(fresh_file, atime_ns: 2000000000, mtime_ns: 2000000000)?
+  let found = tool(fallback, ["inspect", "claude", "latest", "--dir", dir, "--json"])?
+  expect(found.code == 0, f"mtime latest: {found.code} {found.err}")?
+  expect(view.text_member(view.member(json.decode(found.out)?, "session"), "id") == "mtime", "mtime latest id")
+}
+
+proc latest_resolves_opencode_and_excludes_child_sessions() -> Result[Unit, Error] {
+  let home = fresh("latest-opencode")?
+  let repo = fresh("latest-opencode-repo")?
+  let other = fresh("latest-opencode-other")?
+  let dir = repo.display()
+  let elsewhere = other.display()
+  database(fp"{home}/.local/share/opencode/opencode.db", [
+    r"""create table session_v2(id text, directory text, parent_id text, time_updated integer)""",
+    r"""create table session_message(id text, session_id text, type text, seq integer, data text)""",
+    r"""create table session_part(message_id text, ordinal integer, type text, data text)""",
+    f"""insert into session_v2 values('main', '{dir}', null, 100)""",
+    f"""insert into session_v2 values('child', '{dir}', 'main', 300)""",
+    f"""insert into session_v2 values('elsewhere', '{elsewhere}', null, 400)""",
+    r"""insert into session_message values('m1', 'main', 'user', 1, '{"text": "Fix"}')"""
+  ])?
+  let found = tool(home, ["inspect", "opencode", "latest", "--dir", dir, "--json"])?
+  expect(found.code == 0, f"opencode latest: {found.code} {found.err}")?
+  expect(view.text_member(view.member(json.decode(found.out)?, "session"), "id") == "main", "opencode latest id")
+}
+
+
+proc latest_resolves_codex_pi_and_devin() -> Result[Unit, Error] {
+  let home = fresh("latest-more")?
+  let repo = fresh("latest-more-repo")?
+  let dir = repo.display()
+  jsonl(fp"{home}/.codex/sessions/2026/01/01/rollout-old.jsonl", [
+    f"""{{"type": "session_meta", "payload": {{"id": "codex-old", "session_id": "codex-old", "cwd": "{dir}", "parent_thread_id": null}}}}""",
+    r"""{"type": "response_item", "payload": {"type": "message", "role": "user", "content": "old", "timestamp": "2026-01-01T00:00:00Z"}}"""
+  ])?
+  jsonl(fp"{home}/.codex/sessions/2026/01/01/rollout-new.jsonl", [
+    f"""{{"type": "session_meta", "payload": {{"id": "codex-new", "session_id": "codex-new", "cwd": "{dir}", "parent_thread_id": null}}}}""",
+    r"""{"type": "response_item", "payload": {"type": "message", "role": "user", "content": "new", "timestamp": "2026-02-01T00:00:00Z"}}"""
+  ])?
+  jsonl(fp"{home}/.codex/sessions/2026/01/01/rollout-child.jsonl", [
+    f"""{{"type": "session_meta", "payload": {{"id": "codex-child", "session_id": "codex-child", "cwd": "{dir}", "parent_thread_id": "codex-new"}}}}""",
+    r"""{"type": "response_item", "payload": {"type": "message", "role": "user", "content": "child", "timestamp": "2026-03-01T00:00:00Z"}}"""
+  ])?
+  let codex = tool(home, ["inspect", "codex", "latest", "--dir", dir, "--json"])?
+  expect(codex.code == 0 and view.text_member(view.member(json.decode(codex.out)?, "session"), "id") == "codex-new",
+         f"codex latest: {codex.code} {codex.err} {codex.out}")?
+  jsonl(fp"{home}/.pi/agent/sessions/p/2026-01-01_pi-old.jsonl", [
+    f"""{{"type": "session", "id": "pi-old", "cwd": "{dir}", "parentSession": null}}""",
+    r"""{"type": "message", "timestamp": "2026-01-01T00:00:00Z", "message": {"role": "user", "content": [{"type": "text", "text": "old"}]}}"""
+  ])?
+  jsonl(fp"{home}/.pi/agent/sessions/p/2026-01-01_pi-new.jsonl", [
+    f"""{{"type": "session", "id": "pi-new", "cwd": "{dir}", "parentSession": null}}""",
+    r"""{"type": "message", "timestamp": "2026-02-01T00:00:00Z", "message": {"role": "user", "content": [{"type": "text", "text": "new"}]}}"""
+  ])?
+  jsonl(fp"{home}/.pi/agent/sessions/p/2026-01-01_pi-child.jsonl", [
+    f"""{{"type": "session", "id": "pi-child", "cwd": "{dir}", "parentSession": "pi-new"}}""",
+    r"""{"type": "message", "timestamp": "2026-03-01T00:00:00Z", "message": {"role": "user", "content": [{"type": "text", "text": "child"}]}}"""
+  ])?
+  jsonl(fp"{home}/.pi/agent/sessions/p/2026-01-01_pi-empty.jsonl", [
+    f"""{{"type": "session", "id": "pi-empty", "cwd": "{dir}", "parentSession": ""}}""",
+    r"""{"type": "message", "timestamp": "2026-04-01T00:00:00Z", "message": {"role": "user", "content": [{"type": "text", "text": "empty parent"}]}}"""
+  ])?
+  let pi = tool(home, ["inspect", "pi", "latest", "--dir", dir, "--json"])?
+  expect(pi.code == 0 and view.text_member(view.member(json.decode(pi.out)?, "session"), "id") == "pi-new",
+         f"pi latest: {pi.code} {pi.err} {pi.out}")?
+  database(fp"{home}/.local/share/devin/cli/sessions.db", [
+    r"""create table sessions(id text, working_directory text, last_activity_at integer, parent_id text)""",
+    f"""insert into sessions values('devin-old', '{dir}', 100, null)""",
+    f"""insert into sessions values('devin-new', '{dir}', 200, null)""",
+    f"""insert into sessions values('devin-child', '{dir}', 300, 'devin-new')"""
+  ])?
+  for session in ["devin-old", "devin-new", "devin-child"] {
+    let transcript = fp"{home}/.local/share/devin/cli/transcripts/{session}.json"
+    transcript.parent().mkdir(true)?
+    let stamp = if session == "devin-old" { "2026-01-01T00:00:00Z" } else if session == "devin-new" {
+      "2026-02-01T00:00:00Z"
+    } else { "2026-03-01T00:00:00Z" }
+    transcript.write(f"""{{"session_id": "{session}", "workspace": "{dir}", "steps": [{{"source": "user", "message": "hello", "timestamp": "{stamp}"}}]}}""")?
+  }
+  let devin = tool(home, ["inspect", "devin", "latest", "--dir", dir, "--json"])?
+  expect(devin.code == 0 and view.text_member(view.member(json.decode(devin.out)?, "session"), "id") == "devin-new",
+         f"devin latest: {devin.code} {devin.err} {devin.out}")
+}
+
 proc missing_mismatched_and_invalid_ids_fail_explicitly() -> Result[Unit, Error] {
   let home = fresh("ids")?
   let _ = claude(home)?
@@ -353,6 +505,10 @@ let results = [
   report("antigravity reads transcript and subagent registry", antigravity_reads_transcript_and_subagent_registry()),
   report("trailing blank lines do not hide a malformed final record", trailing_blank_lines_do_not_hide_a_malformed_final_record()),
   report("missing mismatched and invalid ids fail explicitly", missing_mismatched_and_invalid_ids_fail_explicitly()),
+  report("latest resolves by recorded workspace and timestamps", latest_resolves_by_recorded_workspace_and_timestamps()),
+  report("latest fails on tied activity and uses mtime when no timestamps", latest_fails_on_tied_activity_and_uses_mtime_when_no_timestamps()),
+  report("latest resolves opencode and excludes child sessions", latest_resolves_opencode_and_excludes_child_sessions()),
+  report("latest resolves codex pi and devin", latest_resolves_codex_pi_and_devin()),
   report("malformed database fails without a traceback", malformed_database_fails_without_a_traceback()),
   report("handoff redacts and writes a private new file", handoff_redacts_and_writes_a_private_new_file()),
   report("help and version carry the owned footer", help_and_version_carry_the_owned_footer())

@@ -23,12 +23,11 @@
   },
   "stderr": [
    "<tar: guest files>",
+   "↓ Downloading ctrs-aarch64-apple-darwin.zip ...",
+   "↓ Downloading ctrs-guest.tar.gz ...",
    "✗ Skipping ctrs: ctrs-guest.tar.gz does not hold Image, initramfs.cpio, data.img"
   ],
-  "stdout": [
-   "↓ Downloading ctrs-aarch64-apple-darwin.zip ...",
-   "↓ Downloading ctrs-guest.tar.gz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -68,12 +67,11 @@
   },
   "stderr": [
    "<tar: guest not a tarball>",
+   "↓ Downloading ctrs-aarch64-apple-darwin.zip ...",
+   "↓ Downloading ctrs-guest.tar.gz ...",
    "✗ Skipping ctrs: ctrs-guest.tar.gz does not hold Image, initramfs.cpio, data.img"
   ],
-  "stdout": [
-   "↓ Downloading ctrs-aarch64-apple-darwin.zip ...",
-   "↓ Downloading ctrs-guest.tar.gz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -114,12 +112,11 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ctrs-aarch64-apple-darwin.zip ...",
+   "↓ Downloading ctrs-guest.tar.gz ...",
    "✗ Skipping ctrs: the release binary's signature does not verify"
   ],
-  "stdout": [
-   "↓ Downloading ctrs-aarch64-apple-darwin.zip ...",
-   "↓ Downloading ctrs-guest.tar.gz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -161,12 +158,11 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ctrs-aarch64-apple-darwin.zip ...",
+   "↓ Downloading ctrs-guest.tar.gz ...",
    "✗ Skipping ctrs: the release binary lacks the com.apple.security.virtualization entitlement"
   ],
-  "stdout": [
-   "↓ Downloading ctrs-aarch64-apple-darwin.zip ...",
-   "↓ Downloading ctrs-guest.tar.gz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -208,12 +204,11 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ctrs-aarch64-apple-darwin.zip ...",
+   "↓ Downloading ctrs-guest.tar.gz ...",
    "✗ Skipping ctrs: the release binary lacks the com.apple.security.virtualization entitlement"
   ],
-  "stdout": [
-   "↓ Downloading ctrs-aarch64-apple-darwin.zip ...",
-   "↓ Downloading ctrs-guest.tar.gz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -252,12 +247,11 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ctrs-aarch64-apple-darwin.zip ...",
+   "↓ Downloading ctrs-guest.tar.gz ...",
    "✗ Skipping ctrs: ctrs-aarch64-apple-darwin.zip does not contain ctrs-aarch64-apple-darwin"
   ],
-  "stdout": [
-   "↓ Downloading ctrs-aarch64-apple-darwin.zip ...",
-   "↓ Downloading ctrs-guest.tar.gz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -294,12 +288,11 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ctrs-aarch64-apple-darwin.zip ...",
+   "↓ Downloading ctrs-guest.tar.gz ...",
    "✗ Skipping ctrs: codesign is required to verify the signed release binary"
   ],
-  "stdout": [
-   "↓ Downloading ctrs-aarch64-apple-darwin.zip ...",
-   "↓ Downloading ctrs-guest.tar.gz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -338,12 +331,11 @@
    ]
   },
   "stderr": [
+   "↓ Downloading ctrs-aarch64-apple-darwin.zip ...",
+   "↓ Downloading ctrs-guest.tar.gz ...",
    "✗ Skipping ctrs: ctrs-guest.tar.gz does not hold Image, initramfs.cpio, data.img"
   ],
-  "stdout": [
-   "↓ Downloading ctrs-aarch64-apple-darwin.zip ...",
-   "↓ Downloading ctrs-guest.tar.gz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",

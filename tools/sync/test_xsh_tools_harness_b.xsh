@@ -156,10 +156,10 @@ proc antigravity_installs_keeps_and_refuses(c: xp.Case) -> Result[Unit, Error] {
   antigravity_default(c)?
   let second = step(c, ["agy"], 0)?
   same("applied", rig.states(first)?, ["applied"])?
-  xp.same("installing", first.stdout[0], "↓ Installing Antigravity CLI ...")?
-  xp.expect(has_line(first.stdout, f"✓ Installed Antigravity CLI ({bin}/agy)"), "the install was not reported")?
+  xp.same("installing", first.stderr[0], "↓ Installing Antigravity CLI ...")?
+  xp.expect(has_line(first.stderr, f"✓ Installed Antigravity CLI ({bin}/agy)"), "the install was not reported")?
   same("commands", first.commands, [f"agy-install home=private args=--dir {bin}", f"agy install --dir {bin} --skip-aliases --skip-path"])?
-  same("repeat", second.stdout, ["· agy is installed"])?
+  same("repeat", second.stderr, ["· agy is installed"])?
   same("repeat commands", second.commands, [])?
   xp.same_json("repeat home", second.home, first.home)?
   xp.expect(has_line(owned_of(first)?, f"F\t{bin}/agy"), "the launcher is not owned")?
@@ -286,8 +286,8 @@ proc muse_installs_keeps_and_replaces_a_legacy_binary(c: xp.Case) -> Result[Unit
   let fifth = step(c, ["muse"], 0)?
   same("applied", rig.states(first)?, ["applied"])?
   same("commands", first.commands, [f"muse-install dir={c.root}/home/.local/bin modify=1 home=real"])?
-  xp.expect(has_line(first.stdout, f"✓ Installed Muse Code launcher ({c.root}/home/.local/bin/muse)"), "the install was not reported")?
-  same("repeat", second.stdout, ["· muse is installed"])?
+  xp.expect(has_line(first.stderr, f"✓ Installed Muse Code launcher ({c.root}/home/.local/bin/muse)"), "the install was not reported")?
+  same("repeat", second.stderr, ["· muse is installed"])?
   same("legacy commands", third.commands, first.commands)?
   xp.expect(record not in third.home, "the legacy record stayed")?
   same("elf commands", fourth.commands, first.commands)?
@@ -306,7 +306,7 @@ proc muse_without_the_file_tool_keeps_a_recorded_launcher_with_a_warning(c: xp.C
   muse_default(c)?
   let seen = step(c, ["muse"], 0)?
   xp.expect(has_line(seen.stderr, "! Warning: file is required to identify the existing Muse launcher; keeping it"), "the warning is missing")?
-  same("stdout", seen.stdout, ["· muse is installed"])
+  xp.expect(has_line(seen.stderr, "· muse is installed"), "the install line is missing")
 }
 
 enum MuseFault { MuseUnavailable, MuseInstaller, MuseSilent, MuseChecksum }
@@ -567,20 +567,20 @@ proc fx_installs_and_merges(c: xp.Case) -> Result[Unit, Error] {
     let fourth = step(c, ["fx"], 0)?
     let fifth = step(c, ["fx"], 0)?
     same(label, rig.states(first)?, ["applied"])?
-    xp.same(label, first.stdout[0], f"↓ Downloading fx v1 ({target}) ...")?
-    xp.expect(has_line(first.stdout, f"✓ Wrote {settings_path(c)}"), "the settings write was not reported")?
+    xp.same(label, first.stderr[0], f"↓ Downloading fx v1 ({target}) ...")?
+    xp.expect(has_line(first.stderr, f"✓ Wrote {settings_path(c)}"), "the settings write was not reported")?
     let home = first.home
     xp.same(label, home.get(".fx")?, "dir 700")?
     xp.same_int(label, rig.mode_of(home.get(".fx/settings.json")?), 0o600)?
     xp.same_int(label, rig.mode_of(home.get(".local/bin/fx")?), 0o711)?
     xp.expect(home.get(".local/state/dl/fx")?.starts_with("file "), "the record is not a file")?
     xp.expect(has_line(owned_of(first)?, f"F\t{launcher}"), "the launcher is not owned")?
-    same(label, second.stdout, ["· fx is current (v1)"])?
+    same(label, second.stderr, ["· fx is current (v1)"])?
     xp.same_json(label, second.home, first.home)?
-    xp.same(label, third.stdout[third.stdout.len() - 1], f"✓ Installed {launcher} (v2)")?
-    xp.lacks(label, third.stdout.join(separator: "\n"), "Wrote")?
-    same(label, fourth.stdout, ["· fx is current (v2)", f"✓ Wrote {settings_path(c)}"])?
-    same(label, fifth.stdout, ["· fx is current (v2)"])?
+    xp.same(label, third.stderr[third.stderr.len() - 1], f"✓ Installed {launcher} (v2)")?
+    xp.lacks(label, third.stderr.join(separator: "\n"), "Wrote")?
+    same(label, fourth.stderr, ["· fx is current (v2)", f"✓ Wrote {settings_path(c)}"])?
+    same(label, fifth.stderr, ["· fx is current (v2)"])?
     xp.same_json(label, fifth.home, fourth.home)?
     let merged = fourth.home.get(".fx/settings.json")?
     xp.same_int(label, rig.mode_of(merged), 0o600)?
@@ -787,8 +787,8 @@ proc fx_ownership_and_signing_failures(c: xp.Case) -> Result[Unit, Error] {
     }
     let seen = step(c, ["fx"], 1)?
     rig.expect_failure(seen, [fragment])?
-    let claimed = [name for name in seen.home.keys() if "fx" in name and "dl-owned" in name]
-    xp.expect(".local/state/sync/dl-owned" not in claimed, "the ownership record was claimed")?
+    let claimed = if ".local/state/sync/dl-owned" in seen.home { rig.owned(seen.home)? } else { [] }
+    xp.expect([line for line in claimed if "/fx" in line].len() == 0, "the ownership record claimed fx")?
   }
   Ok()
 }
@@ -867,7 +867,7 @@ proc ghostty_custom_installs_repeats_and_replaces(c: xp.Case) -> Result[Unit, Er
   rig.change_mode(c, "644", rig.home(c, "Applications/Ghostty Custom.app/Contents/MacOS/ghostty"))?
   let sixth = step(c, ["ghostty"], 0)?
   same("applied", rig.states(first)?, ["applied"])?
-  same("first", first.stdout, [f"↓ Downloading {GHOSTTY_ASSET} (release-1) ...", f"✓ Installed {apps}/Ghostty Custom.app (release-1)"])?
+  same("first", first.stderr, [f"↓ Downloading {GHOSTTY_ASSET} (release-1) ...", f"✓ Installed {apps}/Ghostty Custom.app (release-1)"])?
   same("commands", first.commands, ["hdiutil attach", "ditto", "hdiutil detach", "plutil CFBundleIdentifier"])?
   let home = first.home
   xp.same("launcher", home.get(".local/bin/ghostty-custom")?, f"link {apps}/Ghostty Custom.app/Contents/MacOS/ghostty")?
@@ -875,15 +875,15 @@ proc ghostty_custom_installs_repeats_and_replaces(c: xp.Case) -> Result[Unit, Er
   xp.expect(home.get("Applications/Ghostty Custom.app/Contents/Resources/payload")?.starts_with("file "), "the payload is not a file")?
   xp.expect(has_line(owned_of(first)?, f"E\t{apps}"), "the applications directory is not owned")?
   xp.expect(has_line(owned_of(first)?, f"D\t{apps}/Ghostty Custom.app"), "the application is not owned")?
-  same("repeat", second.stdout, ["· ghostty-custom is current (release-1)"])?
+  same("repeat", second.stderr, ["· ghostty-custom is current (release-1)"])?
   same("repeat commands", second.commands, [])?
   xp.same_json("repeat home", second.home, home)?
   xp.same("replaced", rig.content_of(third.home.get("Applications/Ghostty Custom.app/Contents/Resources/payload")?), "v2\n")?
   xp.expect([name for name in third.home.keys() if name.starts_with("Applications/.")].len() == 0, "a staged application was left behind")?
-  xp.has("relinked", fourth.stdout[fourth.stdout.len() - 1], "✓ Installed")?
+  xp.has("relinked", fourth.stderr[fourth.stderr.len() - 1], "✓ Installed")?
   xp.same("relinked launcher", fourth.home.get(".local/bin/ghostty-custom")?, home.get(".local/bin/ghostty-custom")?)?
-  same("current", fifth.stdout, ["· ghostty-custom is current (release-2)"])?
-  xp.same("repaired", sixth.stdout[sixth.stdout.len() - 1], f"✓ Installed {apps}/Ghostty Custom.app (release-2)")?
+  same("current", fifth.stderr, ["· ghostty-custom is current (release-2)"])?
+  xp.same("repaired", sixth.stderr[sixth.stderr.len() - 1], f"✓ Installed {apps}/Ghostty Custom.app (release-2)")?
   xp.same_int("mode", rig.mode_of(sixth.home.get("Applications/Ghostty Custom.app/Contents/MacOS/ghostty")?), 0o755)
 }
 
@@ -1071,6 +1071,21 @@ proc desktop_version(c: xp.Case, version: Str) -> Result[Unit, Error] {
   Ok()
 }
 
+proc agent_desktop_retains_two_releases(c: xp.Case) -> Result[Unit, Error] {
+  start(c)?
+  begin(c)?
+  desktop_default(c)?
+  let first = step_unchecked(c, ["agent-desktop"], 0)?
+  desktop_version(c, "1.3.2")?
+  let second = step_unchecked(c, ["agent-desktop"], 0)?
+  desktop_version(c, "1.3.3")?
+  let third = step_unchecked(c, ["agent-desktop"], 0)?
+  xp.same_json("states", rig.states(first)? + rig.states(second)? + rig.states(third)?, ["applied", "applied", "applied"])?
+  let releases = regex.compile("^\\.local/share/agent-desktop-native/releases/v[\\d.]+-\\w+\x24")?
+  xp.same_int("releases", [name for name in third.home.keys() if releases.matches(name)].len(), 2)?
+  xp.expect([name for name in third.home.keys() if releases.matches(name) and "v1.3.1-" in name].len() == 0, "the oldest agent-desktop release was not pruned")
+}
+
 proc agent_desktop_installs_repeats_and_upgrades(c: xp.Case) -> Result[Unit, Error] {
   start(c)?
   begin(c)?
@@ -1085,9 +1100,9 @@ proc agent_desktop_installs_repeats_and_upgrades(c: xp.Case) -> Result[Unit, Err
   let fourth = step(c, ["agent-desktop"], 0)?
   same("applied", rig.states(first)?, ["applied"])?
   let launcher = f"{c.root}/home/.local/bin/agent-desktop"
-  xp.same("download", first.stdout[0], "↓ Downloading agent-desktop v1.3.1 (" + DESKTOP_ASSET + ") ...")?
-  xp.same("installed", first.stdout[first.stdout.len() - 1], "✓ Installed agent-desktop v1.3.1 with macOS helper")?
-  same("warning", first.stderr, ["! Warning: grant Accessibility and Screen Recording to the launching app in System Settings: run agent-desktop permissions --guide"])?
+  xp.same("download", first.stderr[0], "↓ Downloading agent-desktop v1.3.1 (" + DESKTOP_ASSET + ") ...")?
+  xp.expect("✓ Installed agent-desktop v1.3.1 with macOS helper" in first.stderr, "the install was not reported")?
+  xp.expect("! Warning: grant Accessibility and Screen Recording to the launching app in System Settings: run agent-desktop permissions --guide" in first.stderr, "the permission warning is missing")?
   same("commands", first.commands, ["agent-desktop version", "agent-desktop skills get desktop", "agent-desktop skills get platform"])?
   let packed = gzipped(c, bundle_of(desktop_payload()))?
   let record = "v1.3.1:" + rig.digest(packed)
@@ -1103,13 +1118,13 @@ proc agent_desktop_installs_repeats_and_upgrades(c: xp.Case) -> Result[Unit, Err
   for claim in [f"D\t{release_dir}", f"F\t{launcher}", f"F\t{data}/agent-desktop-native/current", f"E\t{data}/agent-desktop-native", f"E\t{data}/agent-desktop-native/releases"] {
     xp.expect(has_line(claimed, claim), f"{claim} is not owned")?
   }
-  same("current again", second.stdout, ["· agent-desktop is current (v1.3.1, with macOS helper)"])?
-  same("quiet", second.stderr, [])?
+  same("current again", second.stderr, ["· agent-desktop is current (v1.3.1, with macOS helper)"])?
+  same("quiet", [line for line in second.stderr if line.starts_with("!")], [])?
   xp.same_json("unchanged", second.home, home)?
-  xp.same("upgraded", third.stdout[third.stdout.len() - 1], "✓ Installed agent-desktop v1.3.2 with macOS helper")?
+  xp.expect("✓ Installed agent-desktop v1.3.2 with macOS helper" in third.stderr, "the upgrade was not reported")?
   let releases = regex.compile("^\\.local/share/agent-desktop-native/releases/v[\\d.]+-\\w+\x24")?
   xp.same_int("releases", [name for name in third.home.keys() if releases.matches(name)].len(), 2)?
-  same("upgraded current", fourth.stdout, ["· agent-desktop is current (v1.3.2, with macOS helper)"])
+  same("upgraded current", fourth.stderr, ["· agent-desktop is current (v1.3.2, with macOS helper)"])
 }
 
 enum DdDiscovery { DdUnserved, DdNotJson, DdList, DdNoTag, DdBareTag, DdShortTag, DdNumericTag, DdNoAssets, DdAssetsObject, DdOtherAsset, DdUnnamedFirst,
@@ -1454,9 +1469,57 @@ const RECORDED = [
 
 const LINUX_ONLY = "test_fx_folder_keeps_the_set_group_id_bit_its_home_passes_down_like_python"
 
+const UNRECORDED = [
+  "test_agent_desktop_retains_two_releases",
+  "test_pins_ignore_newer_releases",
+]
+
 proc recorded_cases() -> Result[List[Str], Error] {
   let on_linux = system.uname()?.sysname == "Linux"
   Ok([OWNER + name for name in RECORDED if on_linux or name != LINUX_ONLY])
+}
+
+proc pin_tool(c: xp.Case, tool: Str, repository: Str, tag: Str, asset: Str, sha256: Str) -> Result[Unit, Error] {
+  let location = fp"{c.root}/build.pin.json"
+  var document: Map[Any] = {schema: 1, tools: {}}
+  if xp.has_file(location) { document = json.read(location)?.require(Map[Any])? }
+  var tools = document.get("tools")?.require(Map[Any])?
+  var assets: Map[Any] = {}
+  assets = assets.set("aarch64-apple-darwin", {name: asset, sha256: sha256})
+  tools = tools.set(tool, {repository: repository, tag: tag, assets: assets})
+  json.write(location, document.set("tools", tools))?
+  Ok()
+}
+
+proc pins_ignore_newer_releases(c: xp.Case) -> Result[Unit, Error] {
+  start(c)?
+  begin(c)?
+  let fx_asset = fx_release(c, "v1")?
+  let fx_packed = gzipped(c, [rig.text_file("fx", fx_program("v1"), 0o644)])?
+  pin_tool(c, "fx", "vercel-labs/fx", "v1", fx_asset, rig.digest(fx_packed))?
+  let _ = fx_release(c, "v2")?
+  let fx_seen = step_unchecked(c, ["fx"], 0)?
+  xp.expect(rig.content_of(fx_seen.home.get(".local/state/dl/fx")?).starts_with("v1:"), "a newer fx release was installed over the pin")?
+
+  begin(c)?
+  ghostty_setup(c)?
+  ghostty_release(c, "release-1")?
+  let ghostty_image = bytes.from_text(f"bundle={BUNDLE_ID}\nexec=yes\npayload=v1\n")
+  pin_tool(c, "ghostty-custom", "joshuarli/ghostty", "release-1", GHOSTTY_ASSET, rig.digest(ghostty_image))?
+  ghostty_release(c, "release-2", payload: "v2")?
+  let _ = step_unchecked(c, ["ghostty"], 0)?
+  xp.expect(fp"{c.root}/home/Applications/Ghostty Custom.app/Contents/Resources/payload".read_text()?.starts_with("v1"), "a newer ghostty-custom release was installed over the pin")?
+
+  begin(c)?
+  let _ = desktop_release(c)?
+  let desktop_packed = gzipped(c, bundle_of(desktop_payload("1.3.1", false, "aarch64", "macos", "", "")))?
+  let desktop_digest = rig.digest(desktop_packed)
+  pin_tool(c, "agent-desktop", "vercel-labs/agent-desktop", "v1.3.1", DESKTOP_ASSET, desktop_digest)?
+  rig.put_text(c, "https://api.github.com/repos/vercel-labs/agent-desktop/releases/tags/v1.3.1", release_text("[" + named_asset("\"sha256:" + desktop_digest + "\"") + "]"))?
+  desktop_version(c, "1.3.2")?
+  let desktop_seen = step_unchecked(c, ["agent-desktop"], 0)?
+  xp.expect("Downloading agent-desktop v1.3.1" in desktop_seen.stderr.join(separator: "\n"), "a newer agent-desktop release was installed over the pin")?
+  Ok()
 }
 
 proc dispatch(c: xp.Case) -> Result[Unit, Error] {
@@ -1478,6 +1541,8 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "test_ghostty_custom_refusals_match_python" => ghostty_custom_refusals(c)
     "test_ghostty_custom_unmanaged_application_and_launcher_match_python" => ghostty_custom_unmanaged_application_and_launcher(c)
     "test_ghostty_custom_platform_refusal_and_redirected_skip" => ghostty_custom_platform_refusal_and_redirected_skip(c)
+    "test_agent_desktop_retains_two_releases" => agent_desktop_retains_two_releases(c)
+    "test_pins_ignore_newer_releases" => pins_ignore_newer_releases(c)
     "test_agent_desktop_installs_repeats_and_upgrades_like_python" => agent_desktop_installs_repeats_and_upgrades(c)
     "test_agent_desktop_release_discovery_refusals_match_python" => agent_desktop_release_discovery_refusals(c)
     "test_agent_desktop_archive_and_bundle_refusals_match_python" => agent_desktop_archive_and_bundle_refusals(c)
@@ -1489,4 +1554,4 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
   }
 }
 
-exit xp.suite(MODULE, recorded_cases()?, [OWNER + "test_a_corrupted_fixture_fails_the_replay"], dispatch, args)
+exit xp.suite(MODULE, recorded_cases()?, [OWNER + name for name in UNRECORDED] + [OWNER + "test_a_corrupted_fixture_fails_the_replay"], dispatch, args)

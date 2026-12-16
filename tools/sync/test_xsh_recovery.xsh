@@ -7,11 +7,13 @@ use xsh_tools_builds as b
 use xsh_tools_rig as rig
 use xsh_tools_recovery as rc
 use xsh_home_capture as hc
+use sync_locked
+use sync_ownership
 
 const MODULE = "test_xsh_recovery"
 const CLASS = "XshRecoveryTests"
 const MATRIX = ["bundle_download", "bundle_staged", "binary_staged_before_activation", "launchers_mid_activation", "ownership_record_write", "links_mid_apply", "links_journal_write"]
-const OTHERS = ["malformed_snapshot_keeps_the_existing_home", "tools_sweeps_beside_records_under_state_home"]
+const OTHERS = ["malformed_snapshot_keeps_the_existing_home", "tools_sweeps_beside_records_under_state_home", "file_intents_claim_writes_before_proof"]
 const REPLAY_CASES = ["XshRecoveryTests.test_a_corrupted_recording_fails_the_replay"]
 
 ## What a gated command is expected to do once recovered.
@@ -73,7 +75,7 @@ proc arm_binary_staged(c: xp.Case) -> Result[Str, Error] {
 
 proc arm_launchers(c: xp.Case) -> Result[Str, Error] {
   let _ = rc.gate(c, "launcher")?
-  rc.inject(c, "sync_locked.xsh", "link_symlink(fp\"{site.dest}/{name}\", wants.get(name)?)?", "launcher", only: "name == activation.launchers[0]")?
+  rc.inject(c, "sync_locked.xsh", "link_claimed(site, fp\"{site.dest}/{name}\", wants.get(name)?)?", "launcher", only: "name == activation.launchers[0]")?
   Ok("launcher")
 }
 
@@ -256,11 +258,34 @@ proc tools_sweeps_beside_records_under_state_home(c: xp.Case) -> Result[Unit, Er
   xp.expect([line for line in lines if line.ends_with("/.local/bin/fd")].len() > 0, "the record names no fd launcher")
 }
 
+proc file_intents_claim_writes_before_proof(c: xp.Case) -> Result[Unit, Error] {
+  rc.reset_home(c)?
+  let home = fp"{c.root}/home"
+  let dest = fp"{home}/.local/bin"
+  let state = fp"{home}/.local/state/dl"
+  dest.mkdir(parents: true)?
+  state.mkdir(parents: true)?
+  fp"{home}/.local/state/sync".mkdir(parents: true)?
+  let ownership = fp"{home}/.local/state/sync/dl-owned"
+  let site = sync_locked.Site(home: home, dest: dest, state: state, cache: fp"{home}/.cache", data: fp"{home}/.local/share",
+                              lock: fp"{c.root}/tools.lock.json", ownership: ownership, triple: "aarch64-apple-darwin",
+                              platform: "darwin", verbose: false, color: false, progress_stderr: true)
+  let payload = fp"{home}/payload-widget"
+  payload.write("widget-bytes")?
+  sync_locked.link_claimed(site, fp"{dest}/widget", payload.display())?
+  let recorded = sync_locked.write_state(site, "widget", "v1")?
+  let proofs = sync_ownership.load(ownership)?
+  xp.expect(sync_ownership.intended(proofs.get(fp"{dest}/widget".display())?), "the launcher file intent is not recorded")?
+  xp.expect(sync_ownership.intended(proofs.get(recorded.path.display())?), "the state file intent is not recorded")?
+  Ok()
+}
+
 proc body(c: xp.Case, scene: Str) -> Result[Unit, Error] {
   if scene in MATRIX { return interrupted(c, scene) }
   match scene {
     "malformed_snapshot_keeps_the_existing_home" => malformed_snapshot_keeps_the_existing_home(c)
     "tools_sweeps_beside_records_under_state_home" => tools_sweeps_beside_records_under_state_home(c)
+    "file_intents_claim_writes_before_proof" => file_intents_claim_writes_before_proof(c)
     "a_corrupted_recording_fails_the_replay" => a_corrupted_recording_fails_the_replay(c)
     else => xp.fail(f"unknown case: {c.name}")
   }

@@ -54,7 +54,7 @@ body remains runnable and understandable after removing every hyperlink.
 
 ## After opening a pull request
 
-Watch it for about an hour after opening it, and again after each push, so automated reviewers (Bugbot, Copilot, CodeRabbit, CI) can post. Poll its reviews, review comments, issue comments and checks every few minutes (`gh api repos/OWNER/REPO/pulls/N/reviews`, `.../pulls/N/comments`, `.../issues/N/comments`, `gh pr checks N`) rather than sleeping through the hour.
+Watch it for about an hour after opening it, and again after each push, so automated reviewers (Bugbot, Copilot, CodeRabbit, CI) can post. Poll its reviews, review comments, issue comments and checks every few minutes with `pr-watch OWNER/REPO#N --since <last-seen timestamp>`, which prints only what is new as JSON, rather than sleeping through the hour.
 
 For each comment, verify the claim against the code before acting:
 

@@ -3,13 +3,13 @@ use manifest
 use sync_json_text
 
 error StandardError = Invalid | Usage | InvalidPattern
-type Change = {file: Str, first: Str, text: Str}
+type Change = {file: Str, first: Str, text: Str, deleted: Bool = false}
 type Pattern = {source: Str, compiled: Regex}
-type Trigger = {rule: manifest.Rule, paths: List[Pattern], shebang: List[Pattern], content: List[Pattern]}
+type Trigger = {rule: manifest.Rule, paths: List[Pattern], shebang: List[Pattern], content: List[Pattern], declared: Bool = false}
 type Example = {change: Change, positive: Bool}
-type Standard = {name: Str, location: Path, summary: Str, triggers: List[Trigger], examples: List[Example], digest: Str}
+type Standard = {name: Str, location: Path, summary: Str, triggers: List[Trigger], examples: List[Example], digest: Str, review_deletions: Bool}
 type Condition = {kind: Str, pattern: Str?}
-type Reason = {file: Str, trigger: Int, conditions: List[Condition]}
+type Reason = {file: Str, trigger: Int, conditions: List[Condition], declared: Bool = false, deleted: Bool = false}
 type Selected = {standard: Standard, reasons: List[Reason]}
 
 proc invalid(detail: Str) -> Error {
@@ -22,7 +22,7 @@ proc string_field(table: Map[Any], key: Str) -> Str {
 }
 
 proc whole(file: Str, text: Str) -> Change {
-  Change(file: file, first: text.split("\n")[0], text: text)
+  Change(file: file, first: text.split("\n")[0], text: text, deleted: false)
 }
 
 proc literal(char: Str) -> Str {
@@ -66,9 +66,36 @@ proc strings(table: Map[Any], key: Str, context: Str) -> Result[List[Str], Error
   Ok(items)
 }
 
+proc unsupported_pattern(source: Str) -> Str? {
+  var index = 0
+  var in_class = false
+  let length = source.count_chars()
+  while index < length {
+    let char = source[index..index + 1]
+    if char == "\\" and index + 1 < length {
+      let next = source[index + 1..index + 2]
+      return "backreference" when !in_class and next in ["1", "2", "3", "4", "5", "6", "7", "8", "9"]
+      index += 2
+    } else {
+      if char == "[" and !in_class {
+        in_class = true
+      } else if char == "]" and in_class {
+        in_class = false
+      } else if char == "(" and !in_class and index + 2 < length and source[index + 1..index + 2] == "?" {
+        let rest = source[index + 2..]
+        return "look-around" when rest.starts_with("=") or rest.starts_with("!") or rest.starts_with("<=") or rest.starts_with("<!")
+      }
+      index += 1
+    }
+  }
+  null
+}
+
 proc patterns(sources: List[Str], context: Str) -> Result[List[Pattern], Error] {
   var result: List[Pattern] = []
   for source in sources {
+    let unsupported = unsupported_pattern(source)
+    return Err(StandardError.InvalidPattern(f"{context} regex '{source}': unsupported {unsupported}")) when unsupported != null
     let compiled = regex.compile("(?m)" + source) ?? {
       return Err(StandardError.InvalidPattern(f"{context} regex '{source}': {.message}"))
     }
@@ -146,11 +173,14 @@ proc load_one(location: Path) -> Result[Standard, Error] {
   let header = lines[1..end].join(separator: "\n")
   let decoded = toml.decode(header) ?? { return Err(invalid(f"{location}: invalid TOML frontmatter: {.message}")) }
   let data = decoded.require(Map[Any])?
-  let keys = [k for k in data.keys() if !(k in ["name", "summary", "trigger", "examples"])]
+  let keys = [k for k in data.keys() if !(k in ["name", "summary", "trigger", "examples", "review_deletions"])]
   if keys.len() > 0 {
     let names = keys.join(separator: "', '")
-    return Err(invalid(f"{location}: unknown frontmatter keys ['{names}']; allowed: examples, name, summary, trigger"))
+    return Err(invalid(f"{location}: unknown frontmatter keys ['{names}']; allowed: examples, name, review_deletions, summary, trigger"))
   }
+  let review_deletions = if "review_deletions" in data {
+    data["review_deletions"].require(Bool) ?? { |_| return Err(invalid(f"{location}: review_deletions must be a boolean")) }
+  } else { false }
   let name = string_field(data, "name")
   let stem = location.name()[0..location.name().count_chars() - 3]
   if name != stem or !regex.compile("^[a-z0-9]+(-[a-z0-9]+)*$")?.matches(name) {
@@ -165,13 +195,96 @@ proc load_one(location: Path) -> Result[Standard, Error] {
   if !("## Code" in [line.trim() for line in lines[end + 1..]]) {
     return Err(invalid(f"{location}: body needs a '## Code' section"))
   }
-  Ok(Standard(name: name, location: location, summary: summary, triggers: triggers, examples: tests, digest: raw.sha256().hex()))
+  Ok(Standard(name: name, location: location, summary: summary, triggers: triggers, examples: tests, digest: raw.sha256().hex(), review_deletions: review_deletions))
 }
 
 proc load(directory: Path) -> Result[List[Standard], Error] {
   let names = [file.display() for file in directory.glob("*.md")?] |> sort()
   return Err(invalid(f"{directory}: no standards found")) when names.len() == 0
   Ok([load_one(Path(name))? for name in names])
+}
+
+const DECLARATION = ".agents/standards.toml"
+
+proc declared_paths(text: Str, origin: Str, standards: List[Standard]) -> Result[Map[List[Str]], Error] {
+  let decoded = toml.decode(text) ?? { return Err(invalid(f"{origin}: invalid TOML: {.message}")) }
+  let data = decoded.require(Map[Any]) ?? { |_| return Err(invalid(f"{origin}: must be a TOML table")) }
+  let extra = [key for key in data.keys() if key != "select"]
+  return Err(invalid(f"{origin}: unknown keys ['{extra.join(separator: "', '")}']; allowed: select")) when extra.len() > 0
+  let entries = if "select" in data { data["select"].require(List[Any]) ?? { |_| return Err(invalid(f"{origin}: select must be an array of tables")) } } else { [] }
+  let names = [s.name for s in standards]
+  var result: Map[List[Str]] = {}
+  for i in range(entries.len()) {
+    let context = f"{origin}: select {i + 1}"
+    let table = entries[i].require(Map[Any]) ?? { |_| return Err(invalid(f"{context} must be a table")) }
+    let keys = [key for key in table.keys() if !(key in ["standard", "paths"])]
+    return Err(invalid(f"{context} has unknown keys ['{keys.join(separator: "', '")}']; allowed: standard, paths")) when keys.len() > 0
+    let name = string_field(table, "standard")
+    return Err(invalid(f"{context}: unknown standard '{name}'")) when !(name in names)
+    let paths = strings(table, "paths", context)?
+    return Err(invalid(f"{context} needs a non-empty paths list")) when paths.len() == 0
+    let known = result.get(name) ?? []
+    result = result.set(name, known + [p for p in paths if !(p in known)])
+  }
+  Ok(result)
+}
+
+proc declaration_at(root: Path, revision: Str?) -> Result[Str?, Error] {
+  if let rev = revision {
+    let listed = git_text(root, ["ls-tree", "--name-only", rev, "--", DECLARATION])?
+    return Ok(null) when listed.trim() == ""
+    return Ok(git_text(root, ["cat-file", "blob", f"{rev}:{DECLARATION}"])?)
+  }
+  let location = fp"{root}/{DECLARATION}"
+  return Ok(null) when !(location.is_file() ?? false)
+  Ok(location.read_text()?)
+}
+
+proc declare(root: Path, standards: List[Standard], revisions: List[Str], worktree: Bool) -> Result[List[Standard], Error] {
+  var merged: Map[List[Str]] = {}
+  let sources: List[Str?] = [r for r in revisions] + (if worktree { [null] } else { [] })
+  for source in sources {
+    guard let text = declaration_at(root, source)? else { continue }
+    let origin = if let rev = source { f"{rev}:{DECLARATION}" } else { DECLARATION }
+    let found = declared_paths(text, origin, standards)?
+    for name in found.keys() {
+      let known = merged.get(name) ?? []
+      merged = merged.set(name, known + [p for p in found[name] if !(p in known)])
+    }
+  }
+  return Ok(standards) when merged.len() == 0
+  var result: List[Standard] = []
+  for s in standards {
+    var triggers = s.triggers
+    if s.name in merged {
+      let built = trigger(Path(DECLARATION), triggers.len() + 1, {paths: merged[s.name] + [DECLARATION]})?
+      triggers = triggers.push(Trigger(rule: built.rule, paths: built.paths, shebang: built.shebang, content: built.content, declared: true))
+    }
+    result = result.push(Standard(name: s.name, location: s.location, summary: s.summary, triggers: triggers, examples: s.examples, digest: s.digest, review_deletions: s.review_deletions))
+  }
+  Ok(result)
+}
+
+proc stale_declarations(root: Path, standards: List[Standard]) -> Result[List[Str], Error] {
+  guard let text = declaration_at(root, null)? else { return Ok([]) }
+  let found = declared_paths(text, DECLARATION, standards)?
+  let tracked = [name for name in git_text(root, ["ls-files", "-z", "--cached"])?.split(" ") if name != ""]
+  var problems: List[Str] = []
+  for name in found.keys() {
+    for source in found[name] {
+      if source.starts_with("!") { continue }
+      let built = trigger(Path(DECLARATION), 1, {paths: [source]})?
+      var hit = false
+      for file in tracked {
+        if built.paths[0].compiled.matches(file) {
+          hit = true
+          break
+        }
+      }
+      if !hit { problems = problems.push(f"{DECLARATION}: {name}: '{source}' matches no tracked file") }
+    }
+  }
+  Ok(problems)
 }
 
 proc first_hit(patterns: List[Pattern], text: Str) -> Str? {
@@ -206,15 +319,23 @@ proc evaluate(rule: Trigger, change: Change, explain: Bool) -> List[Condition] {
   conditions
 }
 
+pure scratch(file: Str) -> Bool {
+  file == ".work" or file.starts_with(".work/")
+}
+
 proc select(standards: List[Standard], changes: List[Change], first: Bool) -> List[Selected] {
   var selected: List[Selected] = []
   for standard in standards {
     var reasons: List[Reason] = []
     for change in changes {
+      if scratch(change.file) { continue }
       for i in range(standard.triggers.len()) {
-        let conditions = evaluate(standard.triggers[i], change, false)
+        let trigger = standard.triggers[i]
+        if change.deleted and !standard.review_deletions and !trigger.declared { continue }
+        if change.deleted and (trigger.paths.len() == 0 or trigger.content.len() > 0 or trigger.shebang.len() > 0) { continue }
+        let conditions = evaluate(trigger, change, false)
         if conditions.len() > 0 {
-          reasons = reasons.push(Reason(file: change.file, trigger: i + 1, conditions: conditions))
+          reasons = reasons.push(Reason(file: change.file, trigger: i + 1, conditions: conditions, declared: standard.triggers[i].declared, deleted: change.deleted))
           if first { break }
         }
       }
@@ -225,8 +346,9 @@ proc select(standards: List[Standard], changes: List[Change], first: Bool) -> Li
   selected
 }
 
-proc check(standards: List[Standard]) -> Int {
-  var failed = false
+proc check(standards: List[Standard], problems: List[Str]) -> Int {
+  var failed = problems.len() > 0
+  for problem in problems { eprint f"standards: {problem}" }
   for standard in standards {
     for example in standard.examples {
       let hit = select([standard], [example.change], true).len() > 0
@@ -270,12 +392,17 @@ proc describe(conditions: List[Condition]) -> Str {
 proc explain(standards: List[Standard], changes: List[Change]) {
   for change in changes {
     print $change.file
+    if scratch(change.file) {
+      print "  .work/ is disposable scratch: no standard applies"
+      continue
+    }
     for standard in standards {
       for i in range(standard.triggers.len()) {
         let conditions = evaluate(standard.triggers[i], change, true)
         let misses = [c.kind for c in conditions if c.pattern == null]
         let verdict = if misses.len() == 0 { "selects" } else { "misses" }
-        print f"  {standard.name} trigger {i + 1}: {verdict} ({describe(conditions)})"
+        let origin = if standard.triggers[i].declared { f" (declared in {DECLARATION})" } else { "" }
+        print f"  {standard.name} trigger {i + 1}{origin}: {verdict} ({describe(conditions)})"
       }
     }
   }
@@ -295,7 +422,8 @@ proc render(items: List[Selected], as_json: Bool) -> Result[Unit, Error] {
       if item.reasons.len() > 0 {
         var reasons: List[Str] = []
         for reason in item.reasons {
-          reasons = reasons.push("{\"file\":" + json.encode(reason.file)? + ",\"trigger\":" + json.encode(reason.trigger)? + ",\"conditions\":" + json.encode(reason.conditions)? + "}")
+          let marks = (if reason.declared { ",\"declared\":true" } else { "" }) + (if reason.deleted { ",\"deleted\":true" } else { "" })
+          reasons = reasons.push("{\"file\":" + json.encode(reason.file)? + ",\"trigger\":" + json.encode(reason.trigger)? + ",\"conditions\":" + json.encode(reason.conditions)? + marks + "}")
         }
         row += ",\"reasons\":[" + reasons.join(separator: ",") + "]"
       }
@@ -305,7 +433,9 @@ proc render(items: List[Selected], as_json: Bool) -> Result[Unit, Error] {
     } else {
       let first = item.reasons[0]
       let extra = if item.reasons.len() > 1 { f" (+{item.reasons.len() - 1} more)" } else { "" }
-      print f"{s.name}\t{s.location}\t{first.file}: trigger {first.trigger}: {describe(first.conditions)}{extra}"
+      let gone = if first.deleted { " (deleted)" } else { "" }
+      let origin = if first.declared { f" (declared in {DECLARATION})" } else { "" }
+      print f"{s.name}\t{s.location}\t{first.file}{gone}: trigger {first.trigger}{origin}: {describe(first.conditions)}{extra}"
     }
   }
   if as_json { pretty("[" + rows.join(separator: ",") + "]")? }
@@ -363,12 +493,17 @@ proc listed(root: Path, tree: Bool) -> Result[List[Change], Error] {
   Ok(changes)
 }
 
+proc gitlink(root: Path, rev: Str, name: Str) -> Result[Bool, Error] {
+  let entry = git_text(root, ["ls-tree", "-z", rev, "--", name])?
+  Ok(entry.starts_with("160000 "))
+}
+
 proc from_diff(root: Path, base: Str, head: Str?) -> Result[List[Change], Error] {
   let revisions = if let rev = head { [base, rev] } else { [base] }
-  let options = ["--no-renames", "--diff-filter=d", "--no-ext-diff", "--no-textconv"] + revisions + ["--"]
+  let options = ["--no-renames", "--no-ext-diff", "--no-textconv"] + revisions + ["--"]
   let status = git_text(root, ["diff", "--name-status", "-z"] + options)?
   let fields = [field for field in status.split("\u{0}") if field != ""]
-  let patch_text = git_text(root, ["diff", "-U0", "--no-color"] + options)?
+  let patch_text = git_text(root, ["diff", "-U0", "--no-color", "--diff-filter=d"] + options)?
   var sections: List[Str] = []
   var lines: List[Str] = []
   var hunk = false
@@ -390,6 +525,7 @@ proc from_diff(root: Path, base: Str, head: Str?) -> Result[List[Change], Error]
   var expected = count
   for i in range(count) {
     if fields[i * 2] == "T" { expected += 1 }
+    if fields[i * 2] == "D" { expected -= 1 }
   }
   if expected != sections.len() {
     return Err(invalid(f"git diff listed {count} files ({expected} patches) but printed {sections.len()} patches"))
@@ -398,9 +534,15 @@ proc from_diff(root: Path, base: Str, head: Str?) -> Result[List[Change], Error]
   var at = 0
   for i in range(count) {
     let name = fields[i * 2 + 1]
-    let text = if let rev = head { decode(git(root, ["cat-file", "blob", f"{rev}:{name}"])?) } else { read(fp"{root}/{name}")? }
+    if fields[i * 2] == "D" {
+      changes = changes.push(Change(file: name, first: "", text: "", deleted: true))
+      continue
+    }
+    let text = if let rev = head {
+      if gitlink(root, rev, name)? { "" } else { decode(git(root, ["cat-file", "blob", f"{rev}:{name}"])?) }
+    } else { read(fp"{root}/{name}")? }
     if fields[i * 2] == "T" { at += 1 }
-    changes = changes.push(Change(file: name, first: text.split("\n")[0], text: sections[at]))
+    changes = changes.push(Change(file: name, first: text.split("\n")[0], text: sections[at], deleted: false))
     at += 1
   }
   if head == null { changes = changes + listed(root, false)? }
@@ -528,6 +670,14 @@ Return findings only, each with `file:line`, the rule it breaks, and one class:
 - **consider:** a subjective improvement, or a violation in nearby code the change did not touch.
 - **skip:** the rule does not apply here, with the reason.
 """
+  var has_removal = false
+  for item in selected {
+    if item.standard.review_deletions { has_removal = true }
+    for reason in item.reasons { if reason.deleted { has_removal = true } }
+  }
+  if has_removal {
+    brief += "\nReview removed contracts and weakened or removed enforcement as well as added lines. Cite the old path and line for a deletion; missing replacement evidence is a review gap.\n"
+  }
   for item in selected {
     let s = item.standard
     let text = s.location.read_text()?
@@ -551,8 +701,9 @@ proc gate(pending: Path, root: Path, standards: List[Standard], base: Str, as_js
   let merge = git_text(root, ["merge-base", revision, head]) ?? { |_| return Err(problem) }
   let start = merge.trim()
   return Err(invalid(f"no commits in {base}..HEAD; commit the work to review first")) when start == head
-  let selected = select(standards, from_diff(root, start, head)?, false)
-  let dirty = select(standards, from_diff(root, "HEAD", null)?, false)
+  let declared = declare(root, standards, [start, head], false)?
+  let selected = select(declared, from_diff(root, start, head)?, false)
+  let dirty = select(declared, from_diff(root, "HEAD", null)?, false)
   var unreviewed: List[Str] = []
   for item in dirty {
     for reason in item.reasons {
@@ -582,6 +733,18 @@ proc gate(pending: Path, root: Path, standards: List[Standard], base: Str, as_js
     print (retire ?? "")
   }
   Ok()
+}
+
+proc repository() -> Result[Path?, Error] {
+  let result = cd (p".") { run.capture --text git rev-parse --show-toplevel }?
+  return Ok(Path(result.stdout.trim())) when result.status.ok
+  return Ok(null) when "not a git repository" in result.stderr
+  Err(invalid(f"git rev-parse --show-toplevel: {result.stderr.trim()}"))
+}
+
+proc declare_here(standards: List[Standard]) -> Result[List[Standard], Error] {
+  guard let top = repository()? else { return Ok(standards) }
+  declare(top, standards, [], true)
 }
 
 proc usage(command: Str, detail: Str) -> Error {
@@ -671,13 +834,17 @@ proc dispatch(pending: Path, argv: List[Str]) -> Result[Int, Error] {
     let _ = hook(standards)
     return Ok(0)
   } else if command == "check" {
-    return Ok(check(standards))
+    var problems: List[Str] = []
+    if let top = repository()? {
+      problems = stale_declarations(top, standards) ?? { |failure| [failure.message] }
+    }
+    return Ok(check(standards, problems))
   } else if command == "manifest" {
     return write_manifest(standards, directory, output, verify)
   } else if command == "list" {
     render([Selected(standard: s, reasons: []) for s in standards], as_json)?
   } else if command == "explain" {
-    explain(standards, explicit(files)?)
+    explain(declare_here(standards)?, explicit(files)?)
   } else if files.len() > 0 {
     render(select(standards, explicit(files)?, false), as_json)?
   } else {
@@ -685,8 +852,13 @@ proc dispatch(pending: Path, argv: List[Str]) -> Result[Int, Error] {
     if command == "gate" {
       gate(pending, root, standards, base ?? "", as_json)?
     } else {
-      let changes = if tree { listed(root, true)? } else { from_diff(root, base ?? "HEAD", null)? }
-      render(select(standards, changes, tree), as_json)?
+      if tree {
+        render(select(declare(root, standards, [], true)?, listed(root, true)?, true), as_json)?
+      } else {
+        let revision = base ?? "HEAD"
+        let declared = declare(root, standards, [revision], true)?
+        render(select(declared, from_diff(root, revision, null)?, false), as_json)?
+      }
     }
   }
   Ok(0)

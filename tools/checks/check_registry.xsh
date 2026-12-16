@@ -83,7 +83,7 @@ const PK = Area(label: "`pk` process picker")
 const SPKILL = Area(label: "`spkill` safe pkill")
 const DSH = Area(label: "DeepSeek launcher")
 const CLAUDE_API = Area(label: "Claude API launcher")
-const CLAUDE_GATEWAYS = Area(label: "Claude gateway launchers (`claude-or`, `claude-ds`)")
+const CLAUDE_GATEWAYS = Area(label: "Claude gateway launcher (`claude-ds`)")
 const CODEX_API = Area(label: "Codex API launcher")
 const PI_CODEX_API = Area(label: "Pi direct OpenAI API launcher")
 const CLI_STATUS = Area(label: "CLI failure propagation")
@@ -95,7 +95,7 @@ const SESSION_SUPERVISOR = Area(label: "`session-supervisor`")
 const DRIVE_ARTIFACTS = Area(label: "`drive-artifacts` Drive-staged artifact registry")
 const SWEEP = Area(label: "`sweep`")
 const SKILLS = Area(label: "a skill or agent definition",
-  note: "`node tools/skills/skills.ts generate` refreshes invocation adapters; use the focused check for other agent configuration")
+  note: "`sh tools/skills/skills.sh generate` refreshes invocation adapters; use the focused check for other agent configuration")
 const POLICY = Area(label: "model routes, native Pi policy, or generated policy blocks", note: "use `make generate` to refresh projections")
 const ORCHESTRATE = Area(label: "`orchestrate` skill")
 const INSTRUCTIONS = Area(label: "instruction profiles and their harness adapters")
@@ -154,7 +154,8 @@ const HARNESS_SWITCHES = ["harnesses.json", "tools/sync/harnesses.xsh", "tools/s
                           "dotfiles/base/.local/bin/harness-enabled"]
 const DEVIN_GUARD = Area(label: "Devin native bridge guard")
 const STANDARDS_INPUTS = ["tools/standards/", "dotfiles/base/.local/bin/standards", "dotfiles/base/.agents/standards/",
-  "dotfiles/base/.agents/instructions/coding-standards.md", "tools/sync/sync_json_text.xsh", "bootstrap/xsh-runtime.lock", "bootstrap/xsh-run"]
+  "dotfiles/base/.agents/instructions/coding-standards.md", "tools/sync/sync_json_text.xsh", "bootstrap/xsh-runtime.lock", "bootstrap/xsh-run",
+  ".agents/standards.toml"]
 const BOOTSTRAP = ["bootstrap/buildlib-run", "bootstrap/python.lock"]
 const WORKER_REG = ["tools/pi/sync_bridge.py"]
 const XSH_RUNTIME = ["bootstrap/xsh-runtime.lock", "bootstrap/xsh-library.lock", "bootstrap/xsh-run", "bootstrap/xsh-library-run",
@@ -324,8 +325,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("claude-api", [CLAUDE_API], ["sh", "dotfiles/claude-api-test.sh"], ["dotfiles/base/.local/bin/claude-api", "dotfiles/claude-api-test.sh"]),
     chk("claude-api-shellcheck", [CLAUDE_API], ["shellcheck", "-s", "sh", "dotfiles/base/.local/bin/claude-api", "dotfiles/claude-api-test.sh"],
       ["dotfiles/base/.local/bin/claude-api", "dotfiles/claude-api-test.sh"], needs: ["shellcheck"]),
-    chk("claude-gateways", [CLAUDE_GATEWAYS], ["sh", "dotfiles/claude-gateways-test.sh"], ["dotfiles/base/.local/bin/claude-or",
-      "dotfiles/base/.local/bin/claude-ds", "dotfiles/claude-gateways-test.sh"]),
+    chk("claude-gateways", [CLAUDE_GATEWAYS], ["sh", "dotfiles/claude-gateways-test.sh"], ["dotfiles/base/.local/bin/claude-ds", "dotfiles/claude-gateways-test.sh"]),
     chk("codex-api", [CODEX_API], xt("codex-api", []), ["dotfiles/base/.local/bin/codex-api", "dotfiles/codex-api-test.xsh", @XSH_TEST,
       "tools/api-launchers/", "tools/policy/policy.generated.json", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"], tmpdir: true),
     chk("pi-codex-api", [PI_CODEX_API], xt("pi-codex-api", []), ["dotfiles/base/.local/bin/pi-codex-api", "dotfiles/pi-codex-api-test.xsh",
@@ -353,14 +353,18 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       "dotfiles/drive-artifacts-test.sh"]),
     chk("drive-artifacts-shellcheck", [DRIVE_ARTIFACTS], ["shellcheck", "-s", "sh", "dotfiles/base/.local/bin/drive-artifacts",
       "dotfiles/drive-artifacts-test.sh"], ["dotfiles/base/.local/bin/drive-artifacts", "dotfiles/drive-artifacts-test.sh"], needs: ["shellcheck"]),
-    chk("skills", [SKILLS], ["node", "tools/skills/skills.ts", "check"], SKILL_PATHS, needs: ["node"]),
-    chk("project-skills", [SKILLS], ["node", "tools/skills/skills.ts", "check", "--root", ".agents/skills"], SKILL_PATHS, needs: ["node"]),
-    chk("skills-tool", [SKILLS], ["node", "--test", "tools/skills/skills.test.ts"], ["tools/skills/"], needs: ["node"]),
+    chk("skills", [SKILLS], ["sh", "tools/skills/skills.sh", "check"], SKILL_PATHS),
+    chk("project-skills", [SKILLS], ["sh", "tools/skills/skills.sh", "check", "--root", ".agents/skills"], SKILL_PATHS),
+    chk("skills-tool", [SKILLS], xt("skills-tool", []), ["tools/skills/", "dotfiles/skills-tool-test.xsh"]),
     chk("skills-campaign", [SKILLS], xt("skills-campaign", []), [@SKILL_PATHS, @CONTRACTS, "dotfiles/skills-campaign-test.xsh",
       "dotfiles/skill_fixtures.xsh", "dotfiles/skill-evals/", "dotfiles/scratch-check.sh", @XSH_TEST], tmpdir: true),
+    chk("repo-commands", [SKILLS], xt("repo-commands", []), ["tools/repo-commands/", "dotfiles/base/.local/bin/gh-thread",
+      "dotfiles/base/.local/bin/pr-watch", "dotfiles/base/.local/bin/repo-status", "dotfiles/base/.local/bin/archive-branch",
+      "dotfiles/repo-commands-test.xsh", @XSH_TEST], tmpdir: true),
     chk("standards", [STANDARDS], ["dotfiles/base/.local/bin/standards", "check"], STANDARDS_INPUTS, tmpdir: true),
     chk("standards-manifest", [STANDARDS], ["dotfiles/base/.local/bin/standards", "manifest", "--check"], STANDARDS_INPUTS, tmpdir: true),
     chk("standards-xsh", [STANDARDS], ["sh", "tools/standards/reference-corpus.sh", "check"], STANDARDS_INPUTS),
+    chk("standards-declared", [STANDARDS], ["sh", "tools/standards/declared-test.sh"], STANDARDS_INPUTS, tmpdir: true),
     chk("policy-generated", [POLICY], ["node", "tools/policy/generate.ts", "--check"], ["harnesses.json", "tools/pi-subagent-bridge/src/harnesses.ts",
       "tools/policy/", "tools/pi-subagent-bridge/src/policy.ts", "tools/pi-subagent-bridge/src/capabilities.ts",
       "tools/pi-subagent-bridge/src/tier-policy.ts", @GENERATED_POLICY], needs: ["node"]),
@@ -446,7 +450,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("ruff", [PYTHON], ["uvx", RUFF, "check", "{file}"], ["*.py"], needs: ["uvx"], per_file: true, lint: true),
     chk("ty", [PYTHON], ["uvx", TY, "check", "{file}"], ["*.py"], needs: ["uvx"], per_file: true, lint: true),
     chk("markdown-links", [MARKDOWN], py(["dotfiles/base/.local/bin/mdtool", "links", "--untracked", "{file}"]), ["*.md"], per_file: true),
-    chk("hook-fastpath", [HOOK_FASTPATH], py(["tools/hook-fastpath/test_replay.py"]), ["tools/hook-fastpath/", "harnesses.json",
+    chk("hook-fastpath", [HOOK_FASTPATH], py(["tools/hook-fastpath/test_replay.py", "tools/hook-fastpath/test_shell.py"]), ["tools/hook-fastpath/", "harnesses.json",
       "dotfiles/base/.claude/settings.json", "dotfiles/base/.codex/config.toml", "dotfiles/base/.config/devin/",
       "dotfiles/base/.local/bin/agent-disk-pressure", "dotfiles/base/.local/bin/standards", "dotfiles/base/.local/bin/agent-mail",
       "tools/mail/mail.py", "tools/standards/", "dotfiles/base/.agents/standards/"], tmpdir: true),
@@ -495,11 +499,11 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
 export const SUITE = [
   "ci-campaign", "xsh-tools-pi", "xsh-tools-harness-b", "xsh-tools-bundles", "xsh-tools-harness-a", "xsh-tools-node", "xsh-acquire",
   "xsh-tools-release", "experiment", "xsh-recovery", "pi-offline", "xsh-fleet", "mail", "xsh-links", "xsh-ownership", "skills-campaign",
-  "xsh-uninstall", "xsh-integration", "xsh-concurrency", "worktree-retire", "harness-lean", "pi-sync-bridge-offline", "pi-release-install",
+  "xsh-uninstall", "xsh-integration", "xsh-concurrency", "worktree-retire", "harness-lean", "pi-sync-bridge-offline", "pi-release-install", "repo-commands",
   "pk-sh-syntax", "pk", "export-cookies", "pi-runtime-profiles", "macos-sync", "xsh-json-text", "xsh-lock", "xsh-prepared", "xsh-capabilities",
   "xsh-bridge-worker", "xsh-auth", "xsh-pi-tasks", "xsh-host", "xsh-rollback", "pi-git-guard", "actions-lock", "workflow-lint-parity",
   "workflow-lint", "pi-profile", "policy-generated", "policy-generator", "policy-visualization-test", "devin-provider", "orchestrate",
   "instructions", "sbx", "reset-agents", "pre-push", "pre-push-checks", "python-allowlist", "python-allowlist-test", "xsh-fs-lint",
   "xsh-fs-lint-test", "worktree-remove", "disk-pressure", "pi-disk-pressure", "campaign-closeout", "claude-osc7577", "zsh-shim", "zshenv", "mdtool-suite", "decide",
-  "session", "skills", "project-skills", "wol", "wifi",
+  "session", "agent-run", "skills", "project-skills", "standards", "wol", "wifi",
 ]

@@ -31,13 +31,12 @@
   "stderr": [
    "xattr: No such xattr: com.apple.quarantine",
    "xattr: No such xattr: com.apple.quarantine",
-   "✗ Skipping mactop: existing $ROOT/home/Applications/mactop.app is not managed by sync"
-  ],
-  "stdout": [
    "↓ Downloading mactop-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/mactop",
-   "↓ Installing $ROOT/home/Applications/mactop.app ..."
+   "↓ Installing $ROOT/home/Applications/mactop.app ...",
+   "✗ Skipping mactop: existing $ROOT/home/Applications/mactop.app is not managed by sync"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -49,8 +48,9 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/mactop": "file 644 text:\"one\"\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/state/dl/mactop\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/state/dl/mactop\": {\"fingerprint\": \"stale\", \"kind\": \"F\"}}, \"schema\": 1}",
    "Applications": "dir 755",
    "Applications/mactop.app": "dir 755",
    "Applications/mactop.app/Contents": "dir 755",
@@ -91,15 +91,14 @@
   },
   "stderr": [
    "xattr: No such xattr: com.apple.quarantine",
-   "xattr: No such xattr: com.apple.quarantine"
-  ],
-  "stdout": [
+   "xattr: No such xattr: com.apple.quarantine",
    "↓ Downloading mactop-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/mactop",
    "↓ Installing $ROOT/home/Applications/mactop.app ...",
    "✓ Installed $ROOT/home/Applications/mactop.app",
    "✓ Loaded $ROOT/home/Library/LaunchAgents/com.mactop.plist"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -111,7 +110,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/mactop": "file 644 text:\"one\"\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/Library\nE\t$ROOT/home/Library/LaunchAgents\nD\t$ROOT/home/Applications/mactop.app\nF\t$ROOT/home/.local/bin/mactop\nF\t$ROOT/home/.local/state/dl/mactop\nF\t$ROOT/home/Library/LaunchAgents/com.mactop.plist\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/state/dl/mactop\nE\t$ROOT/home/Library\nE\t$ROOT/home/Library/LaunchAgents\nD\t$ROOT/home/Applications/mactop.app\nF\t$ROOT/home/.local/bin/mactop\nF\t$ROOT/home/Library/LaunchAgents/com.mactop.plist\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/mactop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/mactop\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/Applications/mactop.app\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/Library/LaunchAgents/com.mactop.plist\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}",
    "Applications": "dir 755",
@@ -157,13 +156,12 @@
   "stderr": [
    "xattr: No such xattr: com.apple.quarantine",
    "xattr: No such xattr: com.apple.quarantine",
-   "✗ Skipping mactop: existing $ROOT/home/Applications/mactop.app is not managed by sync"
-  ],
-  "stdout": [
    "↓ Downloading mactop-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/mactop",
-   "↓ Installing $ROOT/home/Applications/mactop.app ..."
+   "↓ Installing $ROOT/home/Applications/mactop.app ...",
+   "✗ Skipping mactop: existing $ROOT/home/Applications/mactop.app is not managed by sync"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -175,7 +173,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/mactop": "file 644 text:\"two\"\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/Library\nE\t$ROOT/home/Library/LaunchAgents\nD\t$ROOT/home/Applications/mactop.app\nF\t$ROOT/home/.local/bin/mactop\nF\t$ROOT/home/.local/state/dl/mactop\nF\t$ROOT/home/Library/LaunchAgents/com.mactop.plist\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/state/dl/mactop\nE\t$ROOT/home/Library\nE\t$ROOT/home/Library/LaunchAgents\nD\t$ROOT/home/Applications/mactop.app\nF\t$ROOT/home/.local/bin/mactop\nF\t$ROOT/home/Library/LaunchAgents/com.mactop.plist\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/mactop\": {\"fingerprint\": \"stale\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/mactop\": {\"fingerprint\": \"stale\", \"kind\": \"F\"}, \"$ROOT/home/Applications/mactop.app\": {\"fingerprint\": \"stale\", \"kind\": \"D\"}, \"$ROOT/home/Library/LaunchAgents/com.mactop.plist\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}",
    "Applications": "dir 755",
@@ -219,13 +217,12 @@
   "stderr": [
    "xattr: No such xattr: com.apple.quarantine",
    "xattr: No such xattr: com.apple.quarantine",
-   "✗ Skipping mactop: existing $ROOT/home/Library/LaunchAgents/com.mactop.plist is not managed by sync"
-  ],
-  "stdout": [
    "↓ Downloading mactop-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/mactop",
-   "↓ Installing $ROOT/home/Applications/mactop.app ..."
+   "↓ Installing $ROOT/home/Applications/mactop.app ...",
+   "✗ Skipping mactop: existing $ROOT/home/Library/LaunchAgents/com.mactop.plist is not managed by sync"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -237,8 +234,9 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/mactop": "file 644 text:\"one\"\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/state/dl/mactop\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/state/dl/mactop\": {\"fingerprint\": \"stale\", \"kind\": \"F\"}}, \"schema\": 1}",
    "Applications": "dir 755",
    "Library": "dir 755",
    "Library/LaunchAgents": "dir 755",

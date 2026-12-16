@@ -14,10 +14,10 @@
     "state": "failed"
    }
   ],
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading uv-aarch64-apple-darwin.tar.gz ..."
   ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/bin/<stage>": "file 600 sha256:2f99c4d4063af3fb7196d57fa78f99987874389683e5b0528d865b8ac44424ba",

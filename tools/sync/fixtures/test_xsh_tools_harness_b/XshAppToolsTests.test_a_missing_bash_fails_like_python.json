@@ -32,9 +32,9 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Installing Antigravity CLI ..."
-  ]
+  ],
+  "stdout": []
  }
 ]

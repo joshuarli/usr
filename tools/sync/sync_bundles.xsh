@@ -47,13 +47,39 @@ proc spawn_failure(program: Path) -> Error {
   BundleError.Format(f"[Errno 8] Exec format error: '{quoted}'")
 }
 
+# env's execvp falls back to /bin/sh on ENOEXEC and exits 127 for a missing interpreter, so a
+# program the kernel would refuse to start must be refused here, with spawn_failure's detail,
+# before the scrubbed spawn can mask the failure as an ordinary nonzero exit.
+proc interpreter_missing(head: Bytes) -> Bool {
+  let text = head.utf8() ?? ""
+  let first = text.split(separator: "\n")[0]
+  let line = first[2..first.byte_len()].trim()
+  let field = line.split(separator: " ")[0].split(separator: "\t")[0]
+  field.starts_with("/") and !sync_locked.lexists(Path(field))
+}
+
+proc cannot_start(program: Path) -> Result[Bool, Error] {
+  if !sync_locked.lexists(program) or !sync_inventory.runnable(program) { return Ok(true) }
+  let head = match program.read_bytes() {
+    Ok(found) => found.slice(0, 256)
+    Err(_) => b""
+  }
+  if head.starts_with(bytes.from_text("#!")) { return Ok(interpreter_missing(head)) }
+  for magic in [[127, 69, 76, 70], [254, 237, 250, 206], [206, 250, 237, 254], [254, 237, 250, 207],
+                [207, 250, 237, 254], [202, 254, 186, 190], [202, 254, 186, 191]] {
+    if head.starts_with(bytes.from_ints(magic)?) { return Ok(false) }
+  }
+  Ok(true)
+}
+
 proc capture(site: sync_locked.Site, program: Path, arguments: List[Str]) -> Result[Captured, Error] {
+  return Err(spawn_failure(program)) when cannot_start(program)?
   let scratch = fs.tempdir()?
   defer { scratch.close()? }
   let out = fp"{scratch.host_path()?}/stdout"
   let err = fp"{scratch.host_path()?}/stderr"
   let argv = [program.display()] + arguments
-  let status = process.run(process.command_argv(program.display(), argv, env: {PATH: path_env(site)?},
+  let status = process.run(process.command_argv(sync_locked.ENV_PROGRAM, [sync_locked.ENV_PROGRAM, @sync_locked.scrub_argv(argv)], env: {PATH: path_env(site)?},
                                                 stdin: p"/dev/null", stdout: out, stderr: err))?
   return Err(spawn_failure(program)) when !status.exited() and !status.signaled()
   Ok(Captured(code: if status.exited_with(0) { 0 } else { 1 }, out: out.read_text() ?? "", err: err.read_text() ?? ""))
@@ -157,7 +183,24 @@ proc finish_extra(site: sync_locked.Site, tool: Str, root: Path, staged: Path, r
   Err(sync_locked.skip(site, tool, reason))
 }
 
-proc build_release(repository: Str, product: Str, triple: Str) -> Result[Candidate?, Error] {
+proc build_release(site: sync_locked.Site, tool: Str, repository: Str, product: Str, triple: Str) -> Result[Candidate?, Error] {
+  if let held = sync_locked.pinned_release(site, tool)? {
+    if held.repository != repository {
+      return Err(sync_locked.skip(site, tool, f"build.pin.json pins {tool} to {held.repository}, not {repository}"))
+    }
+    let wanted = match held.assets.get(triple) {
+      Ok(found) => found
+      Err(_) => { return Err(sync_locked.skip(site, tool, f"build.pin.json pins no {triple} asset for {tool}")) }
+    }
+    let base = f"https://github.com/{repository}/releases/download/{held.tag}"
+    let listing = if let found = sync_release.release_listing(base, product, triple, "")? { found } else {
+      return Ok(null)
+    }
+    if listing.asset != wanted.name or listing.sha256 != wanted.sha256 {
+      return Err(sync_locked.skip(site, tool, f"pinned {tool} release {held.tag} lists {listing.asset} with sha256 {listing.sha256}, not the pinned {wanted.name} with sha256 {wanted.sha256}"))
+    }
+    return Ok(Candidate(tag: held.tag, base: base, listing: listing))
+  }
   let tags = sync_release.release_tags(f"https://github.com/{repository}/releases.atom", "release-", "")?
   var index = 0
   while index < tags.len() and index < BUILD_RELEASE_CANDIDATES {
@@ -177,7 +220,7 @@ proc install_nodebuild(site: sync_locked.Site) -> Result[sync_locked.Effect, Err
     return Err(sync_locked.skip(site, tool, f"no node-build release for {site.platform}/{arch_of(site)}"))
   }
   let triple = site.triple
-  let found = if let value = build_release(NODE_BUILD_REPOSITORY, "node", triple)? { value } else {
+  let found = if let value = build_release(site, tool, NODE_BUILD_REPOSITORY, "node", triple)? { value } else {
     return unchecked(site, tool, "no release found")
   }
   let tag = found.tag
@@ -198,10 +241,11 @@ proc install_nodebuild(site: sync_locked.Site) -> Result[sync_locked.Effect, Err
   if sync_locked.lexists(release_dir) {
     let existing = fp"{release_dir}/node/bin/node"
     if sync_locked.followed_file(existing) and sync_inventory.runnable(existing) and capture(site, existing, ["--version"])?.code == 0 {
-      sync_locked.link_symlink(launcher, existing.display())?
+      sync_locked.link_claimed(site, launcher, existing.display())?
       let recorded = sync_locked.write_state(site, tool, expected)?
+      let discarded = sync_locked.retain(root, "^release-[0-9a-f]{40}$", [tag], 1) ?? []
       sync_locked.ok(site, f"Installed {site.dest}/node-build")
-      return Ok(sync_locked.Effect(claims: [sync_locked.owned("F", launcher), recorded], removed: [], changed: true))
+      return Ok(sync_locked.Effect(claims: [sync_locked.owned("F", launcher), recorded], removed: discarded, changed: true))
     }
     return Err(sync_locked.skip(site, tool, f"{release_dir} already exists"))
   }
@@ -229,11 +273,12 @@ proc install_nodebuild(site: sync_locked.Site) -> Result[sync_locked.Effect, Err
   }
   staged.rename(to: release_dir, overwrite: true)?
   let target = fp"{release_dir}/node/bin/node"
-  sync_locked.link_symlink(launcher, target.display())?
+  sync_locked.link_claimed(site, launcher, target.display())?
   let recorded = sync_locked.write_state(site, tool, expected)?
+  let discarded = sync_locked.retain(root, "^release-[0-9a-f]{40}$", [tag], 1) ?? []
   sync_locked.ok(site, f"Installed {site.dest}/node-build")
   Ok(sync_locked.Effect(claims: claims + [sync_locked.owned("D", release_dir), sync_locked.owned("F", launcher), recorded],
-                        removed: [], changed: true))
+                        removed: discarded, changed: true))
 }
 
 proc read_lock(site: sync_locked.Site, tool: Str, triple: Str) -> Result[Locked, Error] {
@@ -411,9 +456,7 @@ proc validate(site: sync_locked.Site, zig: Zig, bundle: Path) -> Result[Str, Err
 }
 
 proc fingerprint_of(location: Path, kind: Str) -> Result[Str?, Error] {
-  let scratch = fs.tempdir()?
-  defer { scratch.close()? }
-  sync_ownership.fingerprint(location, kind, scratch.host_path()?)
+  sync_ownership.fingerprint(location, kind)
 }
 
 proc proved(proofs: Map[sync_ownership.Claim], location: Path, kind: Str) -> Result[Bool, Error] {
@@ -486,17 +529,27 @@ proc activate(site: sync_locked.Site, zig: Zig, bundle: Path, state: Str, reused
     zig.receipt.write(f"{{\"sha256\": {json_string(zig.expected)}, \"fingerprint\": {shown}}}\n")?
   }
   if !(zig.launcher.is_symlink() ?? false) {
-    sync_locked.link_symlink(zig.launcher, current_target)?
+    sync_locked.link_claimed(site, zig.launcher, current_target)?
   }
-  match sync_locked.link_symlink(zig.current, bundle.display()) {
+  match sync_locked.link_claimed(site, zig.current, bundle.display()) {
     Ok(_) => {}
     Err(_) => { return Err(sync_locked.skip(site, "zig", f"could not switch {zig.current}")) }
   }
   let recorded = sync_locked.write_state(site, "zig", state)?
+  var discarded = sync_locked.retain(zig.releases, "^release-[0-9a-f]{40}-[a-z0-9_-]+$", [bundle.basename()], 1) ?? []
+  for prune in discarded {
+    let receipt = fp"{zig.releases}/.{prune.basename()}.json"
+    if (receipt.exists() ?? false) and !(receipt.is_symlink() ?? false) {
+      match receipt.remove() {
+        Ok(_) => discarded = discarded.push(receipt)
+        Err(_) => {}
+      }
+    }
+  }
   sync_locked.ok(site, f"Installed {zig.launcher} ({zig.tag})")
   Ok(sync_locked.Effect(claims: claims + [sync_locked.owned("D", bundle), sync_locked.owned("F", zig.receipt),
                                           sync_locked.owned("F", zig.launcher), sync_locked.owned("F", zig.current), recorded],
-                        removed: [], changed: true))
+                        removed: discarded, changed: true))
 }
 
 proc managed_directory(location: Path) -> Bool {
@@ -664,12 +717,29 @@ proc install_uv(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
   if site.triple not in RELEASE_TRIPLES {
     return Err(sync_locked.skip(site, tool, f"no upstream release for {site.platform}/{arch_of(site)}"))
   }
-  let tags = sync_release.release_tags(UV_FEED, "", "")?
-  if tags.len() == 0 {
-    return unchecked(site, tool, "no release found")
-  }
-  let tag = tags[0]
   let asset = f"uv-{target}"
+  var pinned_sha = ""
+  var tag = ""
+  if let held = sync_locked.pinned_release(site, tool)? {
+    if held.repository != "astral-sh/uv" {
+      return Err(sync_locked.skip(site, tool, f"build.pin.json pins uv to {held.repository}, not astral-sh/uv"))
+    }
+    let wanted = match held.assets.get(site.triple) {
+      Ok(found) => found
+      Err(_) => { return Err(sync_locked.skip(site, tool, f"build.pin.json pins no {site.triple} asset for uv")) }
+    }
+    if wanted.name != f"{asset}.tar.gz" {
+      return Err(sync_locked.skip(site, tool, f"pinned uv release {held.tag} lists {wanted.name}, not {asset}.tar.gz"))
+    }
+    pinned_sha = wanted.sha256
+    tag = held.tag
+  } else {
+    let tags = sync_release.release_tags(UV_FEED, "", "")?
+    if tags.len() == 0 {
+      return unchecked(site, tool, "no release found")
+    }
+    tag = tags[0]
+  }
   let url = f"https://github.com/astral-sh/uv/releases/download/{tag}/{asset}.tar.gz"
   let record = asset_id(url)
   if record == "" {
@@ -694,11 +764,13 @@ proc install_uv(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
     Ok(_) => {}
     Err(_) => { return Err(sync_locked.skip(site, tool, "download failed")) }
   }
-  let sums = match sync_fetch.get(url + ".sha256", UNLIMITED) {
-    Ok(response) => response.body.utf8() ?? ""
-    Err(_) => { return Err(sync_locked.skip(site, tool, "checksum download failed")) }
+  var expected = pinned_sha
+  if expected == "" {
+    match sync_fetch.get(url + ".sha256", UNLIMITED) {
+      Ok(response) => { expected = sync_release.sums_for(response.body.utf8() ?? "", f"{asset}.tar.gz") }
+      Err(_) => { return Err(sync_locked.skip(site, tool, "checksum download failed")) }
+    }
   }
-  let expected = sync_release.sums_for(sums, f"{asset}.tar.gz")
   if expected.count_chars() != 64 or hash.sha256(file)?.hex() != expected {
     return Err(sync_locked.skip(site, tool, "checksum mismatch"))
   }

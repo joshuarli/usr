@@ -18,11 +18,10 @@
    }
   ],
   "stderr": [
-   "! Warning: healing Node.js current link to <root>/home/.local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl"
-  ],
-  "stdout": [
+   "! Warning: healing Node.js current link to <root>/home/.local/share/nodejs/26.14.0-npm11.1.0-linux-x64-musl",
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)"
   ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -147,12 +146,11 @@
    }
   ],
   "stderr": [
-   "! Warning: replacing stale Node.js current link <root>/home/.local/share/nodejs/gone after a managed release validates"
-  ],
-  "stdout": [
+   "! Warning: replacing stale Node.js current link <root>/home/.local/share/nodejs/gone after a managed release validates",
    "↓ Downloading Node.js 26.14.0 (linux-x64-musl) ...",
    "✓ Installed <root>/home/.local/bin/node (26.14.0, npm 11.1.0)"
   ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -291,10 +289,10 @@
     "state": "applied"
    }
   ],
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "✓ Installed <root>/home/.local/bin/node (26.14.0, npm 10.5.0)"
   ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",

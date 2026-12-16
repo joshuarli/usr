@@ -19,28 +19,33 @@ proc octal(mode: Int) -> Str {
 
 const RUNTIME_CACHE = "__pycache__"
 
-proc fingerprint_input(item: Path, label: Str, sparse: Bool, prune: Bool, spool: Path, header: Path, offset: Int) -> Result[Int, Error] {
+# Every header and file body of one fingerprint, in the order the spool wrote them, hashed by one
+# digest_stream call: no scratch spool of the payload. A read failure partway fails the stream
+# and no digest is produced.
+stream fingerprint_chunks(item: Path, label: Str, sparse: Bool, prune: Bool) -> Stream[Bytes] {
   let stat = fs.stat(item, follow_symlinks: false)?
   let mode = octal(stat.mode)
-  let line = match stat.kind {
-    "symlink" => f"L {label} {mode} {item.readlink()?}\n"
-    "dir" => f"D {label} {mode}\n"
-    "file" => f"F {label} {mode} {stat.size}\n"
-    else => { return Err(OwnershipError.Invalid(f"unverifiable special file: {item}")) }
+  var line = ""
+  if stat.kind == "symlink" {
+    line = f"L {label} {mode} {item.readlink()?}\n"
+  } else if stat.kind == "dir" {
+    line = f"D {label} {mode}\n"
+  } else if stat.kind == "file" {
+    line = f"F {label} {mode} {stat.size}\n"
+  } else {
+    let failed: Result[Unit, OwnershipError] = Err(OwnershipError.Invalid(f"unverifiable special file: {item}"))
+    failed?
   }
-  header.write(line)?
-  let copied = bytes.copy_file(header, spool, dest_offset: offset, truncate: false)?
-  var end = offset + copied.bytes
+  yield bytes.from_text(line)
   if stat.kind == "dir" {
     for child in fs.children(item, ordered: true)? {
       if prune and child.name == RUNTIME_CACHE and entry_kind(child.path)? == "dir" { continue }
-      end = fingerprint_input(child.path, f"{label}/{child.name}", sparse, prune, spool, header, end)?
+      yield @fingerprint_chunks(child.path, f"{label}/{child.name}", sparse, prune)
     }
   } else if stat.kind == "file" and !sparse {
-    let body = bytes.copy_file(item, spool, dest_offset: end, truncate: false)?
-    end += body.bytes
+    let root = fs.open_root(item.parent())?
+    yield @root.read_chunks(Path(item.name).require(RelPath)?)?
   }
-  Ok(end)
 }
 
 ## Fingerprint one symlink exactly as Python sync's ownership manifest does.
@@ -50,18 +55,32 @@ export proc link_fingerprint(item: Path) -> Result[Str, Error] {
   Ok(bytes.from_text(f"L . {octal(stat.mode)} {item.readlink()?}\n").sha256().hex())
 }
 
-## Fingerprint a path as Python sync's manifest does, or null when it is missing or not of the claimed kind. A directory claim leaves out
-## the `__pycache__` directories running an interpreter writes into its release tree, so that use does not change the proof.
-export proc fingerprint(item: Path, kind: Str, scratch: Path) -> Result[Str?, Error] {
-  fingerprint_tree(item, kind, scratch, kind == "D")
+# Whether the tree holds Python source or a venv marker, outside runtime caches. Only such
+# trees may leave __pycache__ out of a directory proof: an interpreter writes those caches into
+# its own release trees, and drift inside any other tree's __pycache__ must stay visible.
+proc tree_has_python(item: Path) -> Result[Bool, Error] {
+  if entry_kind(item)? != "dir" { return Ok(false) }
+  for child in fs.children(item, ordered: true)? {
+    if child.name == "python" or child.name.starts_with("python3") { return Ok(true) }
+    let kind = entry_kind(child.path)?
+    if kind == "file" and (child.name.ends_with(".py") or child.name == "pyvenv.cfg") { return Ok(true) }
+    if kind == "dir" and child.name != RUNTIME_CACHE and tree_has_python(child.path)? { return Ok(true) }
+  }
+  Ok(false)
+}
+
+## Fingerprint a path as Python sync's manifest does, or null when it is missing or not of the claimed kind. A directory claim over a
+## Python tree leaves out the `__pycache__` directories running an interpreter writes into it, so that use does not change the proof.
+export proc fingerprint(item: Path, kind: Str) -> Result[Str?, Error] {
+  fingerprint_tree(item, kind, kind == "D")
 }
 
 ## The fingerprint of a path with every entry counted, as proofs recorded before `fingerprint` left runtime caches out hold it.
-export proc exact_fingerprint(item: Path, kind: Str, scratch: Path) -> Result[Str?, Error] {
-  fingerprint_tree(item, kind, scratch, false)
+export proc exact_fingerprint(item: Path, kind: Str) -> Result[Str?, Error] {
+  fingerprint_tree(item, kind, false)
 }
 
-proc fingerprint_tree(item: Path, kind: Str, scratch: Path, prune: Bool) -> Result[Str?, Error] {
+proc fingerprint_tree(item: Path, kind: Str, prune: Bool) -> Result[Str?, Error] {
   let stat = match fs.stat(item, follow_symlinks: false) {
     Ok(found) => found
     Err(failure) => {
@@ -71,10 +90,8 @@ proc fingerprint_tree(item: Path, kind: Str, scratch: Path, prune: Bool) -> Resu
   }
   return Ok(null) when kind == "D" and stat.kind != "dir"
   return Ok(null) when kind != "D" and stat.kind == "dir"
-  let spool = fp"{scratch}/fingerprint"
-  spool.write("")?
-  let _ = fingerprint_input(item, ".", kind == "S", prune, spool, fp"{scratch}/header", 0)?
-  Ok((hash.sha256(spool)?).hex())
+  let pruned = prune and stat.kind == "dir" and tree_has_python(item)?
+  Ok((hash.digest_stream(fingerprint_chunks(item, ".", kind == "S", pruned), "sha256")?).hex())
 }
 
 ## Create the writer lease owner-only, as Python sync does, or narrow an existing one in place so a holder's lock keeps its inode.
@@ -361,9 +378,7 @@ export proc owns(ownership: Path, kind: Str, location: Path) -> Result[Bool, Err
     Ok(found) => found
     Err(_) => { return Ok(true) }
   }
-  let scratch = fs.tempdir()?
-  defer { scratch.close()? }
-  let identity = match fingerprint(location, kind, scratch.host_path()?) {
+  let identity = match fingerprint(location, kind) {
     Ok(found) => found
     Err(_) => { return Ok(false) }
   }
@@ -480,6 +495,30 @@ export pure intended(claim: Claim) -> Bool {
   claim.fingerprint == ""
 }
 
+## Drop intent proofs and ledger lines for the given paths, leaving proved claims untouched, so
+## an intent no install will finish (its tool left the plan, or its path is gone) stops warning
+## in doctor and blocking nothing: the path becomes unrecorded, as if sync had never intended it.
+export proc clear_intents(ownership: Path, locations: List[Path]) -> Result[Unit, Error] {
+  if locations.len() == 0 { return Ok() }
+  let names = [location.display() for location in locations].to_set()
+  var manifest = load(ownership)?
+  var changed = false
+  for name in names {
+    match manifest.get(name) {
+      Ok(claim) => if intended(claim) {
+        manifest = manifest.remove(name)
+        changed = true
+      }
+      Err(_) => {}
+    }
+  }
+  if changed {
+    publish(manifest_path(ownership), json.encode(Manifest(schema: 1, entries: manifest))? + "\n", 384)?
+  }
+  let _ = record_lines_added(ownership, [], names)?
+  Ok()
+}
+
 proc lacks_proof(proofs: Map[Claim], key: Str) -> Bool {
   match proofs.get(key) {
     Ok(found) => intended(found)
@@ -503,14 +542,11 @@ export proc merge(ownership: Path, claimed: List[Owned], removed: List[Path]) ->
   let wanted = [record_line(item.kind, item.path) for item in valid].to_set()
   var manifest = load(ownership)?
   var proved = false
-  let scratch = fs.temp_sibling(ownership)?
-  defer { let _ = scratch.remove() }
-  scratch.mkdir()?
   let recorded = [line for line in wanted.to_list() if line not in existing or line.split("\t", maxsplit: 1)[1] not in dropped]
   for line in recorded |> sort {
     let parts = line.split("\t", maxsplit: 1)
     if parts[0] in ["F", "D", "K", "S"] {
-      if let identity = fingerprint(Path(parts[1]), parts[0], scratch)? {
+      if let identity = fingerprint(Path(parts[1]), parts[0])? {
         manifest = manifest.set(Path(parts[1]).display(), Claim(kind: parts[0], fingerprint: identity))
         proved = true
       }

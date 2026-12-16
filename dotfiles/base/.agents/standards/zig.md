@@ -86,7 +86,7 @@ The lint and verification guidance also draws on reviewed [ziglint](https://gith
 
 Apply these only when bringing a whole repository up to this standard with `/standardize`, not at the completion gate.
 
-- Bring the repository to the fleet Zig project standard (Z1 to Z6) first; it owns every configuration and CI requirement.
+- Apply the project's declared Zig policy before adding CI enforcement.
 - Then work in passes: unhandled or discarded errors and missing `errdefer`; assertions at module boundaries; bounds on input-driven loops and buffers; doc-comment ownership statements. Do not run a renaming sweep.
 
 ### Opinionated lint, with a verified gate
@@ -98,4 +98,4 @@ Evaluate `baskingspot/ziglint` as an additional static check behind the existing
 3. Make the wrapper fail closed. Supply a verified standard-library path, check every requested path, and prove a nonempty selection of owned `.zig` files; exclude generated, vendored and cache trees. In nonverbose mode, require exit zero and no diagnostics. The reviewed v0.9.0 can exit zero for missing/unreadable input and fall back to defaults after an invalid config, so exit status alone is insufficient. Prove rejection of a missing input, malformed config and a known violation, plus acceptance of a clean fixture.
 4. Keep rule choices and justified exclusions in version control. A local `// ziglint-ignore: Z026` needs an adjacent explanation of why losing that error is allowed. Triage existing findings without a mass rewrite; do not silence a rule globally for one legitimate exception or run all upstream defaults blindly. Report unavailable or incompatible tooling as unverified, never as a passed gate.
 
-**Report:** fleet requirements met or open; ownership/error/bound changes by module; lint revision, exact rule set and checked scope; test reachability and the limits of any measurements.
+**Report:** project requirements met or open; ownership/error/bound changes by module; lint revision, exact rule set and checked scope; test reachability and the limits of any measurements.

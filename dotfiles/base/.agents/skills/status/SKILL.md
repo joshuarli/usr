@@ -20,12 +20,10 @@ Produce a read-only operator status report that explains progress toward the own
 
 Run the checks; never infer health.
 
-1. `git status --short --branch` — branch, dirty paths, ahead/behind against the upstream when one is configured.
+1. Run `repo-status [PATH]` for the mechanical evidence: branch, HEAD, upstream ahead/behind, dirty paths, worktrees with per-worktree unique-commit counts against the base (the origin default branch, or local `master`/`main` — the report names the base it used), unmerged and `parked/**` branches, submodule state, and `.work/` size. It prints one JSON object; state which base it used. Branches fully merged or patch-equivalent need no action; mark unique-work lanes.
 2. `git log --oneline -5`; compare HEAD to the upstream.
-3. `git worktree list --porcelain`. For each non-primary checkout, run `git cherry <base> <head>` to split integrated work from lanes holding unique commits (`+`). Branches fully merged or patch-equivalent need no action; mark unique-work lanes. State which base you used (origin's default branch, or local `master`/`main`).
-4. `git branch --no-merged <base>`, plus `parked/**` branches — note which hold unique commits.
-5. Campaign and roadmap records when present: `docs/roadmap.md` (its **Status** is the canonical handoff), `TODO.md`, `docs/TODO*.md`, and legacy campaign/status files (for example `docs/CAMPAIGN-*.md`, `STATUS.md`, `PLAN.md`, `*-closeout.md`), which you report as unmigrated. `.work/` is disposable scratch, never the canonical handoff or resume record. Read the latest durable result summaries and acceptance matrix needed to explain the material gaps. Record open ticket IDs with their priorities, the roadmap's current milestone, and blockers/deferred items — one line each.
-6. Hazards: dirty or unpinned submodules; stale or zero-byte lock files under `.work/` when it exists; live processes or runs referencing the repo (`ps`, read-only) when a campaign may be active; `.work/` size and `df -h /`.
+3. Campaign and roadmap records when present: `docs/roadmap.md` (its **Status** is the canonical handoff), `TODO.md`, `docs/TODO*.md`, and legacy campaign/status files (for example `docs/CAMPAIGN-*.md`, `STATUS.md`, `PLAN.md`, `*-closeout.md`), which you report as unmigrated. `.work/` is disposable scratch, never the canonical handoff or resume record. Read the latest durable result summaries and acceptance matrix needed to explain the material gaps. Record open ticket IDs with their priorities, the roadmap's current milestone, and blockers/deferred items — one line each.
+4. Hazards beyond the command's evidence: stale or zero-byte lock files under `.work/` when it exists; live processes or runs referencing the repo (`ps`, read-only) when a campaign may be active; `df -h /`.
 7. If a claim cannot be established, write `unknown` — never guess.
 
 ## Explain the outcome and gaps

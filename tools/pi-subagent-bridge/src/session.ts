@@ -155,7 +155,7 @@ function counter(value: unknown, name: string): number {
   return value
 }
 function effort(value: unknown): Effort {
-  if (value !== "low" && value !== "medium" && value !== "high" && value !== "xhigh" && value !== "max")
+  if (value !== "off" && value !== "low" && value !== "medium" && value !== "high" && value !== "xhigh" && value !== "max")
     throw new Error("Invalid persisted effort")
   return value
 }
@@ -215,10 +215,12 @@ function coherent(plan: AdmittedPlan, to: Target): boolean {
       return to.executor === "codex" ? samePin(to.selection, plan.codex) :
         to.executor === "pi" && plan.pi.some(candidate => samePi(candidate, to.selection))
     case "pi-only":
-      return to.executor === "pi" && plan.pi.some(candidate => samePi(candidate, to.selection))
+      return to.executor === "pi" && (plan.pi.some(candidate => samePi(candidate, to.selection)) ||
+        (plan.terminal !== undefined && samePi(plan.terminal, to.selection)))
     case "codex-last":
       return to.executor === "codex" ? samePin(to.selection, plan.codex) :
-        to.executor === "pi" && plan.pi.some(candidate => samePi(candidate, to.selection))
+        to.executor === "pi" && (plan.pi.some(candidate => samePi(candidate, to.selection)) ||
+          (plan.terminal !== undefined && samePi(plan.terminal, to.selection)))
   }
 }
 
@@ -238,9 +240,11 @@ function decodePlan(value: unknown): AdmittedPlan {
     }
     case "codex-last":
       if ("command" in value) throw new Error("Persisted retired executor plan; manual reconciliation required")
-      return { kind: "codex-last", pi: piList(piSelections(value.pi)), codex: pin(value.codex) }
+      return { kind: "codex-last", pi: piList(piSelections(value.pi)), codex: pin(value.codex),
+        ...(value.terminal === undefined ? {} : { terminal: piSelection(value.terminal) }) }
     case "pi-only":
-      return { kind: "pi-only", pi: piList(piSelections(value.pi)) }
+      return { kind: "pi-only", pi: piList(piSelections(value.pi)),
+        ...(value.terminal === undefined ? {} : { terminal: piSelection(value.terminal) }) }
     default: throw new Error("Invalid persisted worker plan")
   }
 }

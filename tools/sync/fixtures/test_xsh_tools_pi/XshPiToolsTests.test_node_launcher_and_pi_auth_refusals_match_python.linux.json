@@ -24,11 +24,10 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "✗ Skipping pi: <root>/home/.local/bin/pi already exists outside dl management"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)"
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -131,11 +130,10 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "✗ Skipping pi: <root>/home/.local/bin/pi already exists outside dl management"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)"
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -244,11 +242,10 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "✗ Skipping pi: <root>/home/.local/bin/pi already exists outside dl management"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)"
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -349,11 +346,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading Node.js 26.14.0 (linux-x64-musl) ...",
    "✗ Skipping nodejs: node-v26.14.0-linux-x64-musl.tar.xz download failed"
   ],
-  "stdout": [
-   "↓ Downloading Node.js 26.14.0 (linux-x64-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -413,11 +409,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading Node.js 26.14.0 (linux-x64-musl) ...",
    "✗ Skipping nodejs: node-v26.14.0-linux-x64-musl.tar.xz download failed"
   ],
-  "stdout": [
-   "↓ Downloading Node.js 26.14.0 (linux-x64-musl) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -502,10 +497,12 @@
    [
     "D\t<root>/home/.cache/usr/pi-releases",
     "D\t<root>/home/.local/share/pi-runtime",
+    "D\t<root>/home/.local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03",
     "E\t<root>/home/.cache",
     "E\t<root>/home/.cache/usr",
     "E\t<root>/home/.local/state/dl",
     "F\t<root>/home/.local/bin/pi",
+    "F\t<root>/home/.local/share/pi-runtime/current",
     "F\t<root>/home/.local/state/dl/pi"
    ],
    {
@@ -519,6 +516,14 @@
       "kind": "F"
      },
      "<root>/home/.local/share/pi-runtime": {
+      "fingerprint": "current",
+      "kind": "D"
+     },
+     "<root>/home/.local/share/pi-runtime/current": {
+      "fingerprint": "current",
+      "kind": "F"
+     },
+     "<root>/home/.local/share/pi-runtime/releases/265b32ec8eea52db531d2d6d890c3077bbbcfa4065353344673547e3b2eede03": {
       "fingerprint": "current",
       "kind": "D"
      },
@@ -547,12 +552,12 @@
     "state": "applied"
    }
   ],
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ...",
    "✓ Installed Pi CLI, SDK and subagents from the pinned release (no npm)"
   ],
+  "stdout": [],
   "tree": {
    ".cache": [
     "dir",

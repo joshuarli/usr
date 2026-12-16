@@ -65,13 +65,16 @@ proc capture(search: Str, program: Path, argv: List[Str], extra: Map[Str]) -> Re
   let out = fp"{scratch.host_path()?}/out"
   let err = fp"{scratch.host_path()?}/err"
   let env_map = overlay(search, extra)
-  let status = process.run(process.command_argv(program.display(), argv, env: env_map, stdout: out, stderr: err))?
+  let status = process.run(process.command_argv(sync_locked.ENV_PROGRAM, [sync_locked.ENV_PROGRAM, @sync_locked.scrub_argv(argv)], env: env_map, stdout: out, stderr: err))?
   Ok(Ran(code: exit_of(status)?, out: out.read_text() ?? "", err: err.read_text() ?? ""))
 }
 
 proc passthrough(search: Str, program: Path, argv: List[Str]) -> Result[Int, Error] {
   let env_map = overlay(search, {})
-  exit_of(process.run(process.command_argv(program.display(), argv, env: env_map))?)
+  if env.get_or("SYNC_JSON_PROGRESS", "")? != "" {
+    return exit_of(process.run(process.command_argv(sync_locked.ENV_PROGRAM, [sync_locked.ENV_PROGRAM, @sync_locked.scrub_argv(argv)], env: env_map, stdout: p"/dev/stderr"))?)
+  }
+  exit_of(process.run(process.command_argv(sync_locked.ENV_PROGRAM, [sync_locked.ENV_PROGRAM, @sync_locked.scrub_argv(argv)], env: env_map))?)
 }
 
 proc named(search: Str, name: Str, argv: List[Str], extra: Map[Str]) -> Result[Ran, Error] {
@@ -147,8 +150,8 @@ proc unchecked(site: sync_locked.Site, tool: Str, reason: Str) -> Result[sync_lo
   Err(sync_locked.skip(site, tool, reason))
 }
 
-proc switch_symlink(target: Path, link: Path) -> Bool {
-  match sync_locked.link_symlink(link, target.display()) {
+proc switch_symlink(site: sync_locked.Site, target: Path, link: Path) -> Bool {
+  match sync_locked.link_claimed(site, link, target.display()) {
     Ok(_) => true
     Err(_) => false
   }
@@ -290,7 +293,7 @@ proc install_nodejs(site: sync_locked.Site) -> Result[sync_locked.Effect, Error]
       managed = true
       if current_target != previous_dir.display() {
         sync_locked.warn(site, f"Warning: healing Node.js current link to {previous_dir}")
-        if !switch_symlink(previous_dir, current_path) {
+        if !switch_symlink(site, previous_dir, current_path) {
           return Err(sync_locked.skip(site, "nodejs", f"could not switch {root}/current"))
         }
         claims = claims.push(sync_locked.owned("F", current_path))
@@ -329,7 +332,7 @@ proc install_nodejs(site: sync_locked.Site) -> Result[sync_locked.Effect, Error]
       for command in commands {
         let launcher = fp"{site.dest}/{command}"
         if !sync_locked.lexists(launcher) {
-          sync_locked.link_symlink(launcher, fp"{root}/current/bin/{command}".display())?
+          sync_locked.link_claimed(site, launcher, fp"{root}/current/bin/{command}".display())?
           relinked = true
         }
         claims = claims.push(sync_locked.owned("F", launcher))
@@ -397,12 +400,12 @@ proc install_nodejs(site: sync_locked.Site) -> Result[sync_locked.Effect, Error]
     staged.rename(to: release_dir)?
   }
   claims = claims.push(sync_locked.owned("D", release_dir))
-  if !switch_symlink(release_dir, current_path) {
+  if !switch_symlink(site, release_dir, current_path) {
     return Err(sync_locked.skip(site, "nodejs", f"could not switch {root}/current"))
   }
   claims = claims.push(sync_locked.owned("F", current_path))
   for command in commands {
-    sync_locked.link_symlink(fp"{site.dest}/{command}", fp"{root}/current/bin/{command}".display())?
+    sync_locked.link_claimed(site, fp"{site.dest}/{command}", fp"{root}/current/bin/{command}".display())?
     claims = claims.push(sync_locked.owned("F", fp"{site.dest}/{command}"))
   }
   var removed: List[Path] = []
@@ -474,7 +477,7 @@ proc npm_tool(site: sync_locked.Site, tool: Str, root: Path, package: Str, bin_n
     staged = null
   }
   claims = claims.push(sync_locked.owned("D", root))
-  sync_locked.link_symlink(launcher, binary_path.display())?
+  sync_locked.link_claimed(site, launcher, binary_path.display())?
   claims = claims.push(sync_locked.owned("F", launcher))
   claims = claims.push(sync_locked.write_state(site, tool, version)?)
   if tool == "cf" {
@@ -711,9 +714,9 @@ proc install_pnpm(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
   unpacked.rename(to: release_dir)?
   claims = claims.push(sync_locked.owned("D", root))
   link.parent().mkdir(parents: true)?
-  sync_locked.link_symlink(link, binary.display())?
+  sync_locked.link_claimed(site, link, binary.display())?
   claims = claims.push(sync_locked.owned("F", link))
-  sync_locked.link_symlink(launcher, link.display())?
+  sync_locked.link_claimed(site, launcher, link.display())?
   claims = claims.push(sync_locked.owned("F", launcher))
   claims = claims.push(sync_locked.write_state(site, "pnpm", record)?)
   let removed = remove_npm_pnpm(site)?
@@ -947,11 +950,11 @@ proc install_agent_browser(site: sync_locked.Site) -> Result[sync_locked.Effect,
   code_sign(site, search, binary)?
   staged.rename(to: release_dir)?
   claims = claims.push(sync_locked.owned("D", release_dir))
-  if !switch_symlink(release_dir, current) {
+  if !switch_symlink(site, release_dir, current) {
     return Err(sync_locked.skip(site, "agent-browser", f"could not switch {current}"))
   }
   claims = claims.push(sync_locked.owned("F", current))
-  sync_locked.link_symlink(launcher, target.display())?
+  sync_locked.link_claimed(site, launcher, target.display())?
   claims = claims.push(sync_locked.owned("F", launcher))
   claims = claims.push(sync_locked.write_state(site, "agent-browser", record)?)
   remove_npm_agent_browser(site)?

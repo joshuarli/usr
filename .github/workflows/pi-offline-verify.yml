@@ -29,13 +29,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-26.04-arm, ubuntu-26.04-arm, xcode-27]
+        os: [ubuntu-26.04, xcode-27]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: laputa-systems/buildlib/setup@v0.13.0
+      - uses: laputa-systems/buildlib/setup@v0.15.0
         with:
           tools: node
           lock: tools/sync/tools.lock.json
@@ -47,8 +48,8 @@ jobs:
           mkdir -p .work/tmp
           # Exercise the native agent-browser installer and skill adapters first,
           # even when an unrelated Pi acceptance gate fails later.
-          sh bootstrap/buildlib-run -- -P -s tools/sync/test_installer.py
-          node tools/skills/skills.ts check
+          TMPDIR="$PWD/.work/tmp" sh tools/sync/run-xsh.sh test_xsh_tools_node
+          sh tools/skills/skills.sh check
           TMPDIR="$PWD/.work/tmp" sh tools/sync/run-xsh.sh test_pi_release_install
           TMPDIR="$PWD/.work/tmp" sh tools/pi/tests/test.sh offline
           TMPDIR="$PWD/.work/tmp" sh tools/sync/run-xsh.sh test_pi_bridge_offline

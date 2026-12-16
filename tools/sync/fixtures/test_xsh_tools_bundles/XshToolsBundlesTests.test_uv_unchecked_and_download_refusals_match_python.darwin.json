@@ -135,11 +135,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading uv-aarch64-apple-darwin.tar.gz ...",
    "✗ Skipping uv: checksum download failed"
   ],
-  "stdout": [
-   "↓ Downloading uv-aarch64-apple-darwin.tar.gz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/state/dl": "dir 755"
@@ -161,11 +160,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading uv-aarch64-apple-darwin.tar.gz ...",
    "✗ Skipping uv: checksum mismatch"
   ],
-  "stdout": [
-   "↓ Downloading uv-aarch64-apple-darwin.tar.gz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/state/dl": "dir 755"
@@ -187,11 +185,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading uv-aarch64-apple-darwin.tar.gz ...",
    "✗ Skipping uv: checksum mismatch"
   ],
-  "stdout": [
-   "↓ Downloading uv-aarch64-apple-darwin.tar.gz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/state/dl": "dir 755"
@@ -213,11 +210,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading uv-aarch64-apple-darwin.tar.gz ...",
    "✗ Skipping uv: checksum mismatch"
   ],
-  "stdout": [
-   "↓ Downloading uv-aarch64-apple-darwin.tar.gz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/state/dl": "dir 755"
@@ -239,11 +235,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading uv-aarch64-apple-darwin.tar.gz ...",
    "✗ Skipping uv: checksum mismatch"
   ],
-  "stdout": [
-   "↓ Downloading uv-aarch64-apple-darwin.tar.gz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/state/dl": "dir 755"
@@ -265,11 +260,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading uv-aarch64-apple-darwin.tar.gz ...",
    "✗ Skipping uv: uv-aarch64-apple-darwin.tar.gz does not contain uv"
   ],
-  "stdout": [
-   "↓ Downloading uv-aarch64-apple-darwin.tar.gz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/state/dl": "dir 755"
@@ -279,9 +273,10 @@
   "owned": [
    [
     "E\t$ROOT/home/.local/bin",
-    "E\t$ROOT/home/.local/state/dl"
+    "E\t$ROOT/home/.local/state/dl",
+    "F\t$ROOT/home/.local/state/dl/uv"
    ],
-   null
+   "file 600 text:{\"entries\": {\"$ROOT/home/.local/state/dl/uv\": {\"fingerprint\": \"stale\", \"kind\": \"F\"}}, \"schema\": 1}"
   ],
   "report": [
    {
@@ -291,12 +286,11 @@
    }
   ],
   "stderr": [
+   "↓ Downloading uv-aarch64-apple-darwin.tar.gz ...",
+   "✓ Installed $ROOT/home/.local/bin/uv",
    "✗ Skipping uv: uv-aarch64-apple-darwin.tar.gz does not contain uvx"
   ],
-  "stdout": [
-   "↓ Downloading uv-aarch64-apple-darwin.tar.gz ...",
-   "✓ Installed $ROOT/home/.local/bin/uv"
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/bin/uv": "file 711 text:#!/bin/sh\necho uv 0.9.0\n",
@@ -308,9 +302,10 @@
   "owned": [
    [
     "E\t$ROOT/home/.local/bin",
-    "E\t$ROOT/home/.local/state/dl"
+    "E\t$ROOT/home/.local/state/dl",
+    "F\t$ROOT/home/.local/state/dl/uv"
    ],
-   null
+   "file 600 text:{\"entries\": {\"$ROOT/home/.local/state/dl/uv\": {\"fingerprint\": \"stale\", \"kind\": \"F\"}}, \"schema\": 1}"
   ],
   "report": [
    {
@@ -320,12 +315,11 @@
    }
   ],
   "stderr": [
+   "↓ Downloading uv-aarch64-apple-darwin.tar.gz ...",
+   "✓ Installed $ROOT/home/.local/bin/uv",
    "✗ Skipping uv: uv-aarch64-apple-darwin.tar.gz does not contain uvx"
   ],
-  "stdout": [
-   "↓ Downloading uv-aarch64-apple-darwin.tar.gz ...",
-   "✓ Installed $ROOT/home/.local/bin/uv"
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/bin/uv": "file 711 text:#!/bin/sh\necho uv 0.9.0\n",
@@ -349,11 +343,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading uv-aarch64-apple-darwin.tar.gz ...",
    "✗ Skipping uv: uv-aarch64-apple-darwin.tar.gz does not contain uv"
   ],
-  "stdout": [
-   "↓ Downloading uv-aarch64-apple-darwin.tar.gz ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local/bin": "dir 755",
    ".local/state/dl": "dir 755"

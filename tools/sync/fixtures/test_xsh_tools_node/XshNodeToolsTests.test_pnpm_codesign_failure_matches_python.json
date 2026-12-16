@@ -14,10 +14,10 @@
     "state": "failed"
    }
   ],
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading pnpm 10.1.0 (pnpm-darwin-arm64.tar.gz) ..."
   ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",

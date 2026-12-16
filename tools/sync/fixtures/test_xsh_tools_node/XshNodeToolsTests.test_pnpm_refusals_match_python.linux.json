@@ -1065,11 +1065,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading pnpm 10.1.0 (pnpm-linux-x64-musl.tar.gz) ...",
    "✗ Skipping pnpm: pnpm-linux-x64-musl.tar.gz download failed"
   ],
-  "stdout": [
-   "↓ Downloading pnpm 10.1.0 (pnpm-linux-x64-musl.tar.gz) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -1117,11 +1116,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading pnpm 10.1.0 (pnpm-linux-x64-musl.tar.gz) ...",
    "✗ Skipping pnpm: pnpm-linux-x64-musl.tar.gz checksum mismatch"
   ],
-  "stdout": [
-   "↓ Downloading pnpm 10.1.0 (pnpm-linux-x64-musl.tar.gz) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -1169,11 +1167,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading pnpm 10.1.0 (pnpm-linux-x64-musl.tar.gz) ...",
    "✗ Skipping pnpm: pnpm-linux-x64-musl.tar.gz could not be extracted"
   ],
-  "stdout": [
-   "↓ Downloading pnpm 10.1.0 (pnpm-linux-x64-musl.tar.gz) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -1221,11 +1218,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading pnpm 10.1.0 (pnpm-linux-x64-musl.tar.gz) ...",
    "✗ Skipping pnpm: pnpm-linux-x64-musl.tar.gz does not contain a pnpm binary"
   ],
-  "stdout": [
-   "↓ Downloading pnpm 10.1.0 (pnpm-linux-x64-musl.tar.gz) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -1273,11 +1269,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading pnpm 10.1.0 (pnpm-linux-x64-musl.tar.gz) ...",
    "✗ Skipping pnpm: pnpm-linux-x64-musl.tar.gz does not contain a pnpm binary"
   ],
-  "stdout": [
-   "↓ Downloading pnpm 10.1.0 (pnpm-linux-x64-musl.tar.gz) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -1327,11 +1322,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading pnpm 10.1.0 (pnpm-linux-x64-musl.tar.gz) ...",
    "✗ Skipping pnpm: pnpm-linux-x64-musl.tar.gz does not report version 10.1.0"
   ],
-  "stdout": [
-   "↓ Downloading pnpm 10.1.0 (pnpm-linux-x64-musl.tar.gz) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -1379,11 +1373,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading pnpm 10.1.0 (pnpm-linux-x64-musl.tar.gz) ...",
    "✗ Skipping pnpm: pnpm-linux-x64-musl.tar.gz does not report version 10.1.0"
   ],
-  "stdout": [
-   "↓ Downloading pnpm 10.1.0 (pnpm-linux-x64-musl.tar.gz) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -1818,11 +1811,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading pnpm 10.1.0 (pnpm-linux-x64-musl.tar.gz) ...",
    "✗ Skipping pnpm: pnpm-linux-x64-musl.tar.gz does not report version 10.1.0"
   ],
-  "stdout": [
-   "↓ Downloading pnpm 10.1.0 (pnpm-linux-x64-musl.tar.gz) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",

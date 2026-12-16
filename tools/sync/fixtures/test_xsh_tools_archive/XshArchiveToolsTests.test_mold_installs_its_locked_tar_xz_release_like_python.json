@@ -21,10 +21,10 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "✓ Installed $ROOT/home/.local/bin/mold"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -59,9 +59,9 @@
   "report": {
    "command": "tools",
    "counts": {
-    "applied": 1,
+    "applied": 0,
     "blocked": 0,
-    "current": 0,
+    "current": 1,
     "failed": 0,
     "login": 0,
     "tolerated": 0
@@ -72,14 +72,14 @@
     {
      "detail": "mold 08f9f099d3de is current",
      "name": "tool:mold",
-     "state": "applied"
+     "state": "current"
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· mold is current"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",

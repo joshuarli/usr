@@ -1,7 +1,7 @@
 import { bridgeEnabled, BRIDGE_DISABLED, piProviderEnabled, type HarnessSwitches } from "./harnesses.ts"
 import { registerSubagentCapabilityCeiling, type SubagentCapabilityCeilingHandle } from "pi-subagents/capability-ceiling"
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent"
-import { DELEGATION, isDevinTier, DEVIN_DELEGATION, type Tier } from "./tier-policy.ts"
+import { DELEGATION, isDevinTier, providerForPiAgent, DEVIN_DELEGATION, OPENROUTER_DELEGATION, type Tier } from "./tier-policy.ts"
 
 type Block = { block: true; reason: string }
 const DENIED_FIELDS = new Set([
@@ -17,7 +17,7 @@ const CONTROL_FIELDS = new Set(["action", "id", "index", "message", "mode", "vie
 const START_FIELDS = new Set(["agent", "task", "async", "options"])
 
 /** Reject model-controlled attempts to escape the typed tier graph or reconfigure a nested launch. */
-export type GuardFamily = "go" | "devin"
+export type GuardFamily = "go" | "devin" | "openrouter"
 export function nestedCallRefusal(parent: Tier, toolName: string, input: unknown, family: GuardFamily = "go", switches?: HarnessSwitches): string | undefined {
   if (toolName === "subagent_launch") return "Nested workflow scripts are not permitted by usr tier policy"
   if (toolName !== "subagent") return undefined
@@ -32,7 +32,7 @@ export function nestedCallRefusal(parent: Tier, toolName: string, input: unknown
       return "Nested delegation permits only read/control actions and explicit single-child starts"
     if (request.action === "resume" || request.action === "steer") {
       if (!bridgeEnabled(switches)) return BRIDGE_DISABLED
-      if (!piProviderEnabled(family === "devin" ? "devin" : "opencode-go", switches))
+      if (!piProviderEnabled(family === "devin" ? "devin" : family === "openrouter" ? "openrouter" : "opencode-go", switches))
         return "This Pi provider is disabled in harnesses.json"
     }
     return undefined
@@ -49,10 +49,11 @@ export function nestedCallRefusal(parent: Tier, toolName: string, input: unknown
     return "Nested delegation requires a nonempty bounded task"
   const allowed: readonly string[] = family === "devin"
     ? (isDevinTier(parent) ? DEVIN_DELEGATION[parent] : [])
+    : family === "openrouter" ? OPENROUTER_DELEGATION[parent]
     : DELEGATION[parent]
   if (typeof request.agent !== "string" || !allowed.includes(request.agent))
     return `Tier ${parent} cannot delegate to ${String(request.agent)}`
-  if (!piProviderEnabled(request.agent.startsWith("devin-") ? "devin" : "opencode-go", switches))
+  if (!piProviderEnabled(providerForPiAgent(request.agent), switches))
     return "The requested Pi provider is disabled in harnesses.json"
   return undefined
 }
@@ -64,9 +65,11 @@ export function nestedCallRefusal(parent: Tier, toolName: string, input: unknown
  */
 export function registerTierGuard(parent: Tier, family: GuardFamily = "go", switches?: HarnessSwitches): (pi: ExtensionAPI) => void {
   const special = family === "devin" ? isDevinTier(parent) : false
-  if (family !== "go" && !special) throw new Error("Special provider cannot execute this tier")
+  if (family === "devin" && !special) throw new Error("Special provider cannot execute this tier")
   const children: readonly string[] = family === "devin"
-    ? (isDevinTier(parent) ? DEVIN_DELEGATION[parent] : []) : DELEGATION[parent]
+    ? (isDevinTier(parent) ? DEVIN_DELEGATION[parent] : [])
+    : family === "openrouter" ? OPENROUTER_DELEGATION[parent]
+    : DELEGATION[parent]
   return (pi: ExtensionAPI) => {
     let ceiling: SubagentCapabilityCeilingHandle | undefined
     pi.on("session_start", (_event, ctx) => {
@@ -74,7 +77,7 @@ export function registerTierGuard(parent: Tier, family: GuardFamily = "go", swit
       ceiling = registerSubagentCapabilityCeiling({
         sessionId: ctx.sessionManager.getSessionId(),
         source: "usr-bridge-" + family + "-" + parent,
-        ceiling: { allowedAgents: bridgeEnabled(switches) ? children.filter(name => piProviderEnabled(name.startsWith("devin-") ? "devin" : "opencode-go", switches)) : [] },
+        ceiling: { allowedAgents: bridgeEnabled(switches) ? children.filter(name => piProviderEnabled(providerForPiAgent(name), switches)) : [] },
       })
     })
     pi.on("session_shutdown", () => {

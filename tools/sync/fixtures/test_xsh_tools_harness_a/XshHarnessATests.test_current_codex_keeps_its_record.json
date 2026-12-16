@@ -42,10 +42,10 @@
    ]
   },
   "status": 0,
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· codex is current (0.169.0)"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],

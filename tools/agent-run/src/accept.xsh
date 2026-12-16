@@ -45,8 +45,9 @@ type PrInfo = {
   is_cross_repository: Bool,
   head_repo: Str?,
   base_repo: Str?,
+  merge_commit: Str?,
 }
-type MergedInfo = {state: Str, merge_sha: Str?, head_sha: Str?, url: Str?}
+type MergedInfo = {state: Str, merge_sha: Str?, head_sha: Str?, url: Str?, auto_merge: Bool}
 
 const GH_VIEW_FIELDS = "state,isDraft,mergeable,headRefName,headRefOid,baseRefName,baseRefOid,statusCheckRollup,mergeCommit,url,isCrossRepository,headRepository"
 const HEX_OID = rx"^([0-9a-f]{40}|[0-9a-f]{64})$"
@@ -257,7 +258,6 @@ proc parse_pr_info(text: Str, spec_repo: Str) -> Result[PrInfo, Error] {
     return Err(fail("gh pr view returned incomplete pull request data"))
   }
   let checks = list_of(member(decoded, "statusCheckRollup")) ?? []
-  let base_repo_field = text_of(member(member(decoded, "baseRepository"), "nameWithOwner"))
   let head_repo = text_of(member(member(decoded, "headRepository"), "nameWithOwner"))
   Ok(PrInfo(
     state: state,
@@ -271,7 +271,8 @@ proc parse_pr_info(text: Str, spec_repo: Str) -> Result[PrInfo, Error] {
     checks: checks,
     is_cross_repository: cross ?? false,
     head_repo: head_repo,
-    base_repo: if let found = base_repo_field { found } else { spec_repo },
+    base_repo: spec_repo,
+    merge_commit: text_of(member(member(decoded, "mergeCommit"), "oid")),
   ))
 }
 
@@ -287,6 +288,7 @@ proc parse_merged_info(text: Str) -> Result[MergedInfo, Error] {
     merge_sha: merge_sha,
     head_sha: text_of(member(decoded, "headRefOid")),
     url: text_of(member(decoded, "url")),
+    auto_merge: member(decoded, "autoMergeRequest") != null,
   ))
 }
 
@@ -305,6 +307,22 @@ proc repo_metadata(spec: arguments.PrSpec) -> Result[RepoMeta, Error] {
     default_branch: text_of(member(member(decoded, "defaultBranchRef"), "name")),
     name_with_owner: text_of(member(decoded, "nameWithOwner")),
   ))
+}
+
+proc origin_host(url: Str) -> Str {
+  let text = url.trim()
+  if "://" in text {
+    var hostport = text.split("://")[1].split("/")[0]
+    let ats = hostport.split("@")
+    hostport = ats[ats.len() - 1]
+    return hostport.split(":")[0].lower()
+  }
+  if "@" in text {
+    let ats = text.split("@")
+    let rest = ats[ats.len() - 1]
+    if ":" in rest { return rest.split(":")[0].lower() }
+  }
+  ""
 }
 
 proc origin_slug(url: Str) -> Str? {
@@ -714,6 +732,10 @@ proc accept_held(run_dir: Path, opts: arguments.AcceptOptions) -> Result[AcceptO
 
     let origin_url = first_trimmed(sections, "origin") ?? ""
     let origin = origin_slug(origin_url)
+    let found_host = origin_host(origin_url)
+    if found_host != "" and found_host != "github.com" {
+      errors = errors.push(f"check 3 (repository matches PR and origin): origin host {found_host} is not github.com, which OWNER/REPO#N addresses")
+    }
     if pr.is_cross_repository {
       errors = errors.push("check 3 (repository matches PR and origin): cross-repository pull requests are refused")
     }
@@ -761,16 +783,20 @@ proc accept_held(run_dir: Path, opts: arguments.AcceptOptions) -> Result[AcceptO
   }
 
   let checks = derive_checks(pr.checks, opts.ignore_checks)
-  if pr.state != "OPEN" {
+  let already_merged = pr.state == "MERGED"
+  if already_merged and !HEX_OID.matches(pr.merge_commit ?? "") {
+    errors = errors.push("check 5 (PR open, not draft, mergeable, checks green): PR is MERGED but reports no valid merge commit")
+  }
+  if !already_merged and pr.state != "OPEN" {
     errors = errors.push(f"check 5 (PR open, not draft, mergeable, checks green): PR is {pr.state}, expected OPEN")
   }
-  if pr.is_draft {
+  if pr.is_draft and !already_merged {
     errors = errors.push("check 5 (PR open, not draft, mergeable, checks green): PR is a draft")
   }
   var pending_notes: List[Str] = []
-  if pr.mergeable == "UNKNOWN" {
+  if !already_merged and pr.mergeable == "UNKNOWN" {
     pending_notes = pending_notes.push("mergeable is UNKNOWN; retry when GitHub reports a mergeability decision")
-  } else if pr.mergeable != "MERGEABLE" {
+  } else if !already_merged and pr.mergeable != "MERGEABLE" {
     errors = errors.push(f"check 5 (PR open, not draft, mergeable, checks green): PR mergeable is {pr.mergeable}, expected MERGEABLE")
   }
   var pending_names: List[Str] = []
@@ -783,13 +809,13 @@ proc accept_held(run_dir: Path, opts: arguments.AcceptOptions) -> Result[AcceptO
       failed_names = add_unique(failed_names, check.name)
     }
   }
-  if failed_names.len() > 0 {
+  if !already_merged and failed_names.len() > 0 {
     errors = errors.push("check 5 (PR open, not draft, mergeable, checks green): checks failed: " + failed_names.join(separator: ", "))
   }
-  if pending_names.len() > 0 {
+  if !already_merged and pending_names.len() > 0 {
     pending_notes = pending_notes.push("checks pending: " + pending_names.join(separator: ", "))
   }
-  if checks.len() == 0 and !opts.allow_no_checks {
+  if !already_merged and checks.len() == 0 and !opts.allow_no_checks {
     pending_notes = pending_notes.push("checks pending: no checks were reported (pass --allow-no-checks to accept without checks)")
   }
   let hard_error = errors.len() > 0
@@ -837,21 +863,23 @@ proc accept_held(run_dir: Path, opts: arguments.AcceptOptions) -> Result[AcceptO
   let merge_argv = ["pr", "merge", f"{spec.number}", "--repo", spec.repo, "--merge", "--match-head-commit", pr.head_sha]
   var merge_failed = false
   var merge_detail = ""
-  match gh_run(merge_argv) {
-    Ok(merge_res) => {
-      if merge_res.code != 0 {
-        merge_failed = true
-        let detail = if merge_res.err.trim() != "" { merge_res.err.trim() } else { merge_res.out.trim() }
-        merge_detail = f"exit {merge_res.code}: {detail}"
+  if !already_merged {
+    match gh_run(merge_argv) {
+      Ok(merge_res) => {
+        if merge_res.code != 0 {
+          merge_failed = true
+          let detail = if merge_res.err.trim() != "" { merge_res.err.trim() } else { merge_res.out.trim() }
+          merge_detail = f"exit {merge_res.code}: {detail}"
+        }
       }
-    }
-    Err(failure) => {
-      merge_failed = true
-      merge_detail = failure.message
+      Err(failure) => {
+        merge_failed = true
+        merge_detail = failure.message
+      }
     }
   }
 
-  let post_view_text = match gh_view(spec, "state,mergeCommit,url,headRefOid") {
+  let post_view_text = match gh_view(spec, "state,mergeCommit,url,headRefOid,autoMergeRequest") {
     Ok(found) => found
     Err(failure) => {
       let message = if merge_failed {
@@ -879,7 +907,10 @@ proc accept_held(run_dir: Path, opts: arguments.AcceptOptions) -> Result[AcceptO
   }
   let merged = parse_merged_info(post_view_text)?
   if merged.state != "MERGED" {
-    let message = if merged.state == "OPEN" {
+    let pending_merge = merged.state == "OPEN" and merged.auto_merge
+    let message = if pending_merge {
+      f"PR is still OPEN with auto-merge pending (merge queue or scheduled auto-merge); rerun accept when it merges, nothing was retired"
+    } else if merged.state == "OPEN" {
       let suffix = if merge_failed { f" ({merge_detail})" } else { "" }
       f"gh pr merge {spec.number} --merge did not complete: PR is still OPEN, not merged{suffix}; auto-merge or a merge queue may be pending, nothing was retired"
     } else if merge_failed {
@@ -887,9 +918,10 @@ proc accept_held(run_dir: Path, opts: arguments.AcceptOptions) -> Result[AcceptO
     } else {
       f"PR state after merge is {merged.state}, expected MERGED"
     }
-    return Ok(AcceptOutcome(code: 1, report: Report(
+    let outcome_code = if pending_merge { 5 } else { 1 }
+    return Ok(AcceptOutcome(code: outcome_code, report: Report(
       ok: false,
-      exit_code: 1,
+      exit_code: outcome_code,
       dry_run: false,
       run_dir: run_dir.display(),
       pr: pr_label,

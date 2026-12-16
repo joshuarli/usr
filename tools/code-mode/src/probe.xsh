@@ -32,7 +32,6 @@ const LAUNCHERS = [
   Launcher(name: "claude", route: "interactive native CLI through the harness shim", verdict: "supported surface"),
   Launcher(name: "claude-api", route: "print mode (claude -p) with an API key", verdict: "unsupported: Code Mode is interactive-only"),
   Launcher(name: "claude-ds", route: "DeepSeek through ANTHROPIC_BASE_URL", verdict: "unsupported: gateway or proxy"),
-  Launcher(name: "claude-or", route: "OpenRouter through ANTHROPIC_BASE_URL", verdict: "unsupported: gateway or proxy"),
 ]
 
 pure last_line(text: Str) -> Str {

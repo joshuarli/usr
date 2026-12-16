@@ -1,4 +1,4 @@
 {
-  "extends": "./tsconfig.core.json",
+  "extends": "./tsconfig.json",
   "include": ["src/*.ts", "test/*.test.ts", "test/worker-fixtures.ts", "experiment/fx/*.ts", "../policy/*.ts"]
 }

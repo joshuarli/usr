@@ -595,8 +595,13 @@ proc update_selection(release: Path, pin: Pin) -> Result[Unit, Error] {
   sync_directory(release)
 }
 
-proc select(prefix: Path, entry: Artifact) -> Result[Unit, Error] {
-  sync_locked.link_symlink(fp"{prefix}/current", "releases/" + entry.sha256)?
+proc select(prefix: Path, entry: Artifact, site: sync_locked.Site? = null) -> Result[Unit, Error] {
+  let pointer = fp"{prefix}/current"
+  if let found_site = site {
+    sync_locked.link_claimed(found_site, pointer, "releases/" + entry.sha256)?
+  } else {
+    sync_locked.link_symlink(pointer, "releases/" + entry.sha256)?
+  }
   sync_directory(prefix)?
   sync_directory(prefix.parent())
 }
@@ -623,7 +628,7 @@ proc extract_release(archive_path: Path, stage: Path) -> Result[Unit, Error] {
 }
 
 ## Install the pinned release for one target under a prefix and return its release directory.
-export proc install_release(prefix: Path, pin: Pin, target: Str, cache: Path) -> Result[Path, Error] {
+export proc install_release(prefix: Path, pin: Pin, target: Str, cache: Path, site: sync_locked.Site? = null) -> Result[Path, Error] {
   let entry = pin_entry(pin, target)?
   prefix.parent().mkdir(parents: true)?
   let lock = fs.lock(fp"{prefix.parent()}/{prefix.basename()}.install.lock")?
@@ -643,7 +648,7 @@ export proc install_release(prefix: Path, pin: Pin, target: Str, cache: Path) ->
   let destination = fp"{releases}/{entry.sha256}"
   if generation(destination, pin, target)? {
     update_selection(destination, pin)?
-    select(prefix, entry)?
+    select(prefix, entry, site)?
     return Ok(destination)
   }
   let archive_path = acquire(pin, target, cache)?
@@ -666,9 +671,12 @@ export proc install_release(prefix: Path, pin: Pin, target: Str, cache: Path) ->
   fp"{stage}/{RECEIPT}".write(receipt_text(document)?)?
   return Err(refused("existing Pi release is modified; preserve and inspect before retry")) when sync_locked.lexists(destination)
   sync_tree(stage)?
+  if let found_site = site {
+    sync_locked.intend(found_site, [sync_locked.owned("D", destination)])?
+  }
   stage.rename(to: destination)?
   sync_directory(releases)?
-  select(prefix, entry)?
+  select(prefix, entry, site)?
   Ok(destination)
 }
 
@@ -698,8 +706,8 @@ proc reconcile_pin(site: sync_locked.Site, root: Path, pi_root: Path, cache: Pat
   if !unchanged {
     claims = sync_locked.claim_dirs(site, pi_root.parent())? + sync_locked.claim_dirs(site, cache.parent())?
     sync_locked.fetching(site, f"Installing Pi runtime {entry.archive} from {pin.release_url} ...")
-    match install_release(pi_root, pin, key, cache) {
-      Ok(_) => {}
+    match install_release(pi_root, pin, key, cache, site) {
+      Ok(found) => { claims = claims + [sync_locked.owned("D", found), sync_locked.owned("F", fp"{pi_root}/current")] }
       Err(failure) => {
         if failure is PiError.Network {
           return Err(sync_locked.skip(site, "pi", f"cannot download the pinned Pi release from {pin.release_url} ({failure.message}); the existing Pi installation is unchanged"))
@@ -746,7 +754,7 @@ export proc install(site: sync_locked.Site, root: Path) -> Result[sync_locked.Ef
     sync_locked.current(site, "pi is current (pinned release; no npm)")
     return Ok(sync_locked.Effect(claims: claims + [sync_locked.owned("F", launcher), recorded], removed: [], changed: false))
   }
-  sync_locked.link_symlink(launcher, target)?
+  sync_locked.link_claimed(site, launcher, target)?
   claims = claims + [sync_locked.owned("F", launcher), sync_locked.write_state(site, "pi", outcome.wanted)?]
   sync_locked.ok(site, "Installed Pi CLI, SDK and subagents from the pinned release (no npm)")
   if is_legacy_runtime(legacy) {

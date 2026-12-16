@@ -24,11 +24,10 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "✗ Skipping pi: cannot read Pi release pin <root>/pin.json: [Errno 2] No such file or directory: '<root>/pin.json'"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)"
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -128,11 +127,10 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "✗ Skipping pi: cannot read Pi release pin <root>/pin.json: [Errno 21] Is a directory: '<root>/pin.json'"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)"
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -232,11 +230,10 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "✗ Skipping pi: cannot read Pi release pin <root>/pin.json: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)"
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -336,11 +333,10 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "✗ Skipping pi: cannot read Pi release pin <root>/pin.json: Expecting value: line 1 column 1 (char 0)"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)"
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -440,11 +436,10 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "✗ Skipping pi: invalid Pi release pin: <root>/pin.json"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)"
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -544,11 +539,10 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "✗ Skipping pi: USR_PI_RUNTIME_PIN must be absolute"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)"
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -648,11 +642,10 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "✗ Skipping pi: invalid Pi release pin: invalid identity"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)"
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -752,11 +745,10 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "✗ Skipping pi: invalid Pi release pin: <root>/pin.json"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)"
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -856,11 +848,10 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "✗ Skipping pi: invalid Pi release pin: <root>/pin.json"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)"
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -960,11 +951,10 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "✗ Skipping pi: invalid Pi release pin: invalid identity"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)"
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -1064,11 +1054,10 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "✗ Skipping pi: invalid Pi release pin: invalid identity"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)"
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -1168,11 +1157,10 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "✗ Skipping pi: invalid Pi release pin: invalid identity"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)"
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -1272,11 +1260,10 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "✗ Skipping pi: invalid Pi release pin: invalid identity"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)"
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -1376,11 +1363,10 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "✗ Skipping pi: invalid Pi release pin: invalid identity"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)"
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -1480,11 +1466,10 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "✗ Skipping pi: invalid Pi release pin: invalid identity"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)"
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -1584,11 +1569,10 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "✗ Skipping pi: invalid Pi release pin: invalid identity"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)"
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -1688,11 +1672,10 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "✗ Skipping pi: invalid Pi release pin: invalid identity"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)"
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -1792,11 +1775,10 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "✗ Skipping pi: invalid Pi release pin: invalid identity"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)"
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -1896,11 +1878,10 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "✗ Skipping pi: invalid Pi release pin: invalid identity"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)"
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -2000,11 +1981,10 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "✗ Skipping pi: invalid Pi release pin: invalid identity"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)"
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -2104,11 +2084,10 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "✗ Skipping pi: invalid Pi release pin: Invalid IPv6 URL"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)"
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -2208,11 +2187,10 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "✗ Skipping pi: invalid Pi release pin: 'linux-x64'"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)"
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -2312,11 +2290,10 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "✗ Skipping pi: invalid Pi release pin: invalid identity"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)"
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -2416,11 +2393,10 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "✗ Skipping pi: invalid Pi release pin: invalid identity"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)"
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -2520,11 +2496,10 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "✗ Skipping pi: invalid Pi release pin: invalid identity"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)"
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -2624,11 +2599,10 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "✗ Skipping pi: invalid Pi release pin: <root>/pin.json"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)"
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -2728,11 +2702,10 @@
    }
   ],
   "stderr": [
+   "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "✗ Skipping pi: invalid Pi release pin: <root>/pin.json"
   ],
-  "stdout": [
-   "· nodejs is current (26.14.0, npm 11.1.0 bundled)"
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",

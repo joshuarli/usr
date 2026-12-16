@@ -116,7 +116,11 @@ proc launch(site: sync_locked.Site, argv: List[Str], extra: Map[Bytes], capture:
   }
   let overrides = extra.set("PATH", bytes.from_text(search))
   if !capture {
-    let status = process.run(process.command_argv(program.display(), argv, env: overrides))?
+    let status = if site.progress_stderr {
+      process.run(process.command_argv(sync_locked.ENV_PROGRAM, [sync_locked.ENV_PROGRAM, @sync_locked.scrub_argv(argv)], env: overrides, stdout: p"/dev/stderr"))?
+    } else {
+      process.run(process.command_argv(sync_locked.ENV_PROGRAM, [sync_locked.ENV_PROGRAM, @sync_locked.scrub_argv(argv)], env: overrides))?
+    }
     return Err(spawn_failure(program)) when !status.exited() and !status.signaled()
     return Ok(Ran(ok: status.exited_with(0), out: ""))
   }
@@ -124,7 +128,7 @@ proc launch(site: sync_locked.Site, argv: List[Str], extra: Map[Bytes], capture:
   defer { scratch.close()? }
   let out = fp"{scratch.host_path()?}/stdout"
   let err = fp"{scratch.host_path()?}/stderr"
-  let status = process.run(process.command_argv(program.display(), argv, env: overrides, stdout: out, stderr: err))?
+  let status = process.run(process.command_argv(sync_locked.ENV_PROGRAM, [sync_locked.ENV_PROGRAM, @sync_locked.scrub_argv(argv)], env: overrides, stdout: out, stderr: err))?
   return Err(spawn_failure(program)) when !status.exited() and !status.signaled()
   Ok(Ran(ok: status.exited_with(0), out: out.read_text() ?? ""))
 }
@@ -267,15 +271,34 @@ proc fx_binary(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
       return Err(sync_locked.skip(site, "fx", f"{fx} already exists outside dl management"))
     }
   }
-  let tag = latest_tag("https://github.com/vercel-labs/fx/releases.atom", "")?
-  return unchecked(site, "fx", "no release found") when tag == ""
   let asset = f"fx-{target}.tar.gz"
-  let base = f"https://github.com/vercel-labs/fx/releases/download/{tag}"
-  let sums = if let found = download(f"{base}/{asset}.sha256") { found } else {
-    return unchecked(site, "fx", f"{asset}.sha256 is unavailable")
+  var pinned_tag = ""
+  var pinned_sha = ""
+  if let held = sync_locked.pinned_release(site, "fx")? {
+    if held.repository != "vercel-labs/fx" {
+      return Err(sync_locked.skip(site, "fx", f"build.pin.json pins fx to {held.repository}, not vercel-labs/fx"))
+    }
+    let wanted = match held.assets.get(site.triple) {
+      Ok(found) => found
+      Err(_) => { return Err(sync_locked.skip(site, "fx", f"build.pin.json pins no {site.triple} asset for fx")) }
+    }
+    if wanted.name != asset {
+      return Err(sync_locked.skip(site, "fx", f"pinned fx release {held.tag} lists {wanted.name}, not {asset}"))
+    }
+    pinned_tag = held.tag
+    pinned_sha = wanted.sha256
   }
-  let fields = (sums.utf8() ?? "").words()
-  let expected = if fields.len() > 0 { fields[0] } else { "" }
+  let tag = if pinned_tag != "" { pinned_tag } else { latest_tag("https://github.com/vercel-labs/fx/releases.atom", "")? }
+  return unchecked(site, "fx", "no release found") when tag == ""
+  let base = f"https://github.com/vercel-labs/fx/releases/download/{tag}"
+  var expected = pinned_sha
+  if expected == "" {
+    let sums = if let found = download(f"{base}/{asset}.sha256") { found } else {
+      return unchecked(site, "fx", f"{asset}.sha256 is unavailable")
+    }
+    let fields = (sums.utf8() ?? "").words()
+    expected = if fields.len() > 0 { fields[0] } else { "" }
+  }
   if expected.count_chars() != 64 or !regex.compile("^[0-9a-fA-F]*$")?.matches(expected) {
     return unchecked(site, "fx", f"{asset}.sha256 is invalid")
   }
@@ -310,6 +333,7 @@ proc fx_binary(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
     }
   }
   staged.chmod(457)?
+  sync_locked.intend(site, [sync_locked.owned("F", fx)])?
   staged.rename(to: fx, overwrite: true)?
   let recorded = sync_locked.write_state(site, "fx", record)?
   sync_locked.ok(site, f"Installed {fx} ({tag})")
@@ -429,7 +453,23 @@ proc install_ghostty(site: sync_locked.Site) -> Result[sync_locked.Effect, Error
   let tool = "ghostty-custom"
   if site.platform != "darwin" { return Err(sync_locked.skip(site, tool, "macOS only")) }
   if arch_of(site) != "aarch64" { return Err(sync_locked.skip(site, tool, "only aarch64 prereleases are published")) }
-  let tag = latest_tag("https://github.com/joshuarli/ghostty/releases.atom", "release-")?
+  var pinned_tag = ""
+  var pinned_sha = ""
+  if let held = sync_locked.pinned_release(site, tool)? {
+    if held.repository != "joshuarli/ghostty" {
+      return Err(sync_locked.skip(site, tool, f"build.pin.json pins ghostty-custom to {held.repository}, not joshuarli/ghostty"))
+    }
+    let wanted = match held.assets.get(site.triple) {
+      Ok(found) => found
+      Err(_) => { return Err(sync_locked.skip(site, tool, f"build.pin.json pins no {site.triple} asset for ghostty-custom")) }
+    }
+    if wanted.name != GHOSTTY_ASSET {
+      return Err(sync_locked.skip(site, tool, f"pinned ghostty-custom release {held.tag} lists {wanted.name}, not {GHOSTTY_ASSET}"))
+    }
+    pinned_tag = held.tag
+    pinned_sha = wanted.sha256
+  }
+  let tag = if pinned_tag != "" { pinned_tag } else { latest_tag("https://github.com/joshuarli/ghostty/releases.atom", "release-")? }
   return unchecked(site, tool, "no prerelease found") when tag == ""
   let base = f"https://github.com/joshuarli/ghostty/releases/download/{tag}"
   let url = f"{base}/{GHOSTTY_ASSET}"
@@ -459,10 +499,13 @@ proc install_ghostty(site: sync_locked.Site) -> Result[sync_locked.Effect, Error
   let scratch = fs.tempdir_in(Path(if temporary == "" { "/tmp" } else { temporary }))?
   let image = fp"{scratch.host_path()?}/ghostty-custom.dmg"
   if !download_file(url, image) { return Err(sync_locked.skip(site, tool, "download failed")) }
-  let sums = if let found = download(f"{base}/SHA256SUMS") { found } else {
-    return Err(sync_locked.skip(site, tool, "SHA256SUMS download failed"))
+  var expected = pinned_sha
+  if expected == "" {
+    let sums = if let found = download(f"{base}/SHA256SUMS") { found } else {
+      return Err(sync_locked.skip(site, tool, "SHA256SUMS download failed"))
+    }
+    expected = sync_release.sums_for(sums.utf8() ?? "", GHOSTTY_ASSET)
   }
-  let expected = sync_release.sums_for(sums.utf8() ?? "", GHOSTTY_ASSET)
   if expected.count_chars() != 64 or hash.sha256(image)?.hex() != expected { return Err(sync_locked.skip(site, tool, "checksum mismatch")) }
   var claims = sync_locked.claim_dirs(site, apps)?
   apps.mkdir(parents: true)?
@@ -528,7 +571,7 @@ proc install_ghostty(site: sync_locked.Site) -> Result[sync_locked.Effect, Error
       Err(_) => {}
     }
   }
-  if !linked { sync_locked.link_symlink(launcher, executable.display())? }
+  if !linked { sync_locked.link_claimed(site, launcher, executable.display())? }
   let recorded = sync_locked.write_state(site, tool, record)?
   sync_locked.ok(site, f"Installed {app} ({tag})")
   claims = claims + [sync_locked.owned("D", app), sync_locked.owned("F", launcher), recorded]
@@ -648,8 +691,27 @@ proc listed_asset(document: Map[Any], wanted: Str) -> Result[Str?, Error] {
   Err(sync_locked.InstallError.Skip("no matching asset"))
 }
 
-proc desktop_release(arch: Str) -> Result[Release?, Error] {
-  let decoded = match json.decode(sync_release.fetch_text("https://api.github.com/repos/vercel-labs/agent-desktop/releases/latest")) {
+proc desktop_release(site: sync_locked.Site, arch: Str) -> Result[Release?, Error] {
+  var pinned_tag = ""
+  var pinned_sha = ""
+  if let held = sync_locked.pinned_release(site, "agent-desktop")? {
+    if held.repository != "vercel-labs/agent-desktop" {
+      return Err(sync_locked.skip(site, "agent-desktop", f"build.pin.json pins agent-desktop to {held.repository}, not vercel-labs/agent-desktop"))
+    }
+    let wanted = match held.assets.get(site.triple) {
+      Ok(found) => found
+      Err(_) => { return Err(sync_locked.skip(site, "agent-desktop", f"build.pin.json pins no {site.triple} asset for agent-desktop")) }
+    }
+    pinned_tag = held.tag
+    pinned_sha = wanted.sha256
+  }
+  let release_url = if pinned_tag != "" {
+    f"https://api.github.com/repos/vercel-labs/agent-desktop/releases/tags/{pinned_tag}"
+  } else {
+    "https://api.github.com/repos/vercel-labs/agent-desktop/releases/latest"
+  }
+  let fetched_text = sync_release.fetch_text(release_url)
+  let decoded = match json.decode(fetched_text) {
     Ok(found) => found
     Err(_) => { return Ok(null) }
   }
@@ -669,6 +731,9 @@ proc desktop_release(arch: Str) -> Result[Release?, Error] {
   let at = if let found = digest.find(":") { found } else { return Ok(null) }
   let expected = digest[at + 1..digest.count_chars()]
   return Ok(null) when digest[0..at] != "sha256" or !regex.compile("^[0-9a-f]{64}$")?.matches(expected)
+  if pinned_sha != "" and expected != pinned_sha {
+    return Err(sync_locked.skip(site, "agent-desktop", f"pinned agent-desktop release {tag} lists a digest other than the pinned asset"))
+  }
   Ok(Release(tag: tag, expected: expected))
 }
 
@@ -709,11 +774,11 @@ proc restore(prior: Prior) -> Result[Unit, Error] {
 }
 
 proc switch_links(site: sync_locked.Site, plan: Plan, launcher: Path) -> Result[Unit, Error] {
-  match sync_locked.link_symlink(plan.current, plan.release_dir.display()) {
+  match sync_locked.link_claimed(site, plan.current, plan.release_dir.display()) {
     Ok(_) => {}
     Err(_) => { return Err(AppError.Value(f"could not switch {plan.current}")) }
   }
-  sync_locked.link_symlink(launcher, fp"{plan.current}/bin/agent-desktop".display())?
+  sync_locked.link_claimed(site, launcher, fp"{plan.current}/bin/agent-desktop".display())?
   let _ = sync_locked.write_state(site, "agent-desktop", plan.record)?
   Ok()
 }
@@ -890,7 +955,7 @@ proc install_desktop(site: sync_locked.Site) -> Result[sync_locked.Effect, Error
     return Err(sync_locked.skip(site, tool, f"{current} is not a managed link"))
   }
   let managed = desktop_record(site)?
-  let found = if let release = desktop_release(arch)? { release } else {
+  let found = if let release = desktop_release(site, arch)? { release } else {
     return unchecked(site, tool, "no stable macOS release with a usable SHA-256 digest")
   }
   let tag = found.tag
@@ -927,9 +992,10 @@ proc install_desktop(site: sync_locked.Site) -> Result[sync_locked.Effect, Error
     }
   }
   let recorded = desktop_record(site)?
+  let discarded = sync_locked.retain(releases, "^v[0-9]+\\.[0-9]+\\.[0-9]+-[0-9a-f]{12}$", [release_dir.basename()], 1) ?? []
   sync_locked.ok(site, f"Installed agent-desktop {tag} with macOS helper")
   sync_locked.warn(site, "Warning: grant Accessibility and Screen Recording to the launching app in System Settings: run agent-desktop permissions --guide")
-  Ok(sync_locked.Effect(claims: data_claims + tree_claims + recorded.claims, removed: [], changed: true))
+  Ok(sync_locked.Effect(claims: data_claims + tree_claims + recorded.claims, removed: discarded, changed: true))
 }
 
 ## Install one tool; the caller merges the effect's claims under the writer lease when it changed.

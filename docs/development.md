@@ -2,7 +2,7 @@
 
 ## Run checks
 
-Run the narrowest check that covers the change. `sh sync check-parallel` runs the Python files in parallel across `tools`, `dotfiles`, and `host/macos` via pytest and joshuarli-pytest-parallel (see `pytest.ini`). The table lists the per-file runner for each area. Run checks with `TMPDIR="$PWD/.work/tmp"` and Python 3.11 or newer.
+Run the narrowest check that covers the change. The table lists the per-file runner for each area. Run checks with `TMPDIR="$PWD/.work/tmp"` and Python 3.11 or newer.
 
 Local tests cover CLI and filesystem behavior with fixtures. Network services, provider accounts, privileged operations, and actual host mutations require separate verification. The Alpine VM journey exercises provisioning in a disposable VM.
 
@@ -56,7 +56,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | `spkill` safe pkill | `sh dotfiles/xsh-test.sh spkill` |
 | DeepSeek launcher | `sh dotfiles/dsh-launcher-test.sh` and `shellcheck -s sh dotfiles/base/.local/bin/dsh dotfiles/dsh-launcher-test.sh` |
 | Claude API launcher | `sh dotfiles/claude-api-test.sh` and `shellcheck -s sh dotfiles/base/.local/bin/claude-api dotfiles/claude-api-test.sh` |
-| Claude gateway launchers (`claude-or`, `claude-ds`) | `sh dotfiles/claude-gateways-test.sh` |
+| Claude gateway launcher (`claude-ds`) | `sh dotfiles/claude-gateways-test.sh` |
 | Codex API launcher | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh codex-api` |
 | Pi direct OpenAI API launcher | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh pi-codex-api` and `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh pi-codex-api-interactive` |
 | CLI failure propagation | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh cli-status` |
@@ -64,8 +64,8 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | Devin native bridge guard | `sh dotfiles/xsh-test.sh devin-guard` |
 | `ghostty-fda-check` | `sh dotfiles/ghostty-fda-test.sh` and `shellcheck -s sh dotfiles/base/.local/bin/ghostty-fda-check dotfiles/ghostty-fda-test.sh` |
 | `drive-artifacts` Drive-staged artifact registry | `sh dotfiles/drive-artifacts-test.sh` and `shellcheck -s sh dotfiles/base/.local/bin/drive-artifacts dotfiles/drive-artifacts-test.sh` |
-| a skill or agent definition | `node tools/skills/skills.ts check`, `node tools/skills/skills.ts check --root .agents/skills`, `node --test tools/skills/skills.test.ts`, and `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh skills-campaign`; `node tools/skills/skills.ts generate` refreshes invocation adapters; use the focused check for other agent configuration |
-| coding standards or the `standards` selector | `TMPDIR="$PWD/.work/tmp" dotfiles/base/.local/bin/standards check`, `TMPDIR="$PWD/.work/tmp" dotfiles/base/.local/bin/standards manifest --check`, `sh tools/standards/reference-corpus.sh check`, and `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh standards-native` |
+| a skill or agent definition | `sh tools/skills/skills.sh check`, `sh tools/skills/skills.sh check --root .agents/skills`, `sh dotfiles/xsh-test.sh skills-tool`, `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh skills-campaign`, and `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh repo-commands`; `sh tools/skills/skills.sh generate` refreshes invocation adapters; use the focused check for other agent configuration |
+| coding standards or the `standards` selector | `TMPDIR="$PWD/.work/tmp" dotfiles/base/.local/bin/standards check`, `TMPDIR="$PWD/.work/tmp" dotfiles/base/.local/bin/standards manifest --check`, `sh tools/standards/reference-corpus.sh check`, `TMPDIR="$PWD/.work/tmp" sh tools/standards/declared-test.sh`, and `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh standards-native` |
 | model routes, native Pi policy, or generated policy blocks | `node tools/policy/generate.ts --check`, `node --test tools/policy/generate.test.ts tools/policy/capabilities.test.ts tools/policy/toggle-pi-subagent-bridge.test.ts tools/policy/toggle-pi-code-mode.test.ts tools/policy/claim.test.ts`, `node tools/policy/subagent-visualization.ts --check`, and `node --test tools/policy/subagent-visualization.test.ts`; use `make generate` to refresh projections |
 | `orchestrate` skill | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh orchestrate` |
 | instruction profiles and their harness adapters | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh instructions` |
@@ -86,7 +86,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | a shell script | `shellcheck -S warning -e SC3013 -s sh FILE` for each changed match and `shellcheck -S warning -e SC3013 -s bash dotfiles/base/.agents/skills/instabox-move-repo/scripts/deps.sh` |
 | a Python script | `uvx ruff@0.17.7 check FILE` for each changed match and `uvx ty@1.4.0 check FILE` for each changed match; both read `ruff.toml` and `ty.toml`; `bootstrap/python-lint.pin` pins their versions for these checks and `./lint` |
 | Markdown | `python3 -I dotfiles/base/.local/bin/mdtool links --untracked FILE` for each changed match; see below for `mdtool refs`, `router`, and `check` |
-| tool-call hooks or their replay oracle (`tools/hook-fastpath`) | `TMPDIR="$PWD/.work/tmp" python3 -I tools/hook-fastpath/test_replay.py`; run `python3 -I tools/hook-fastpath/replay.py bench --reference` for a timed run |
+| tool-call hooks or their replay oracle (`tools/hook-fastpath`) | `TMPDIR="$PWD/.work/tmp" python3 -I tools/hook-fastpath/test_replay.py tools/hook-fastpath/test_shell.py`; run `python3 -I tools/hook-fastpath/replay.py bench --reference` for a timed run |
 | `actions/github-script` modules (`.github/scripts`) | `node --test .github/scripts/pnpm-release.test.mts .github/scripts/require-green-ci.test.mts` |
 | `usr-hook` native hooks (`tools/usr-hook`) | `env CARGO_TARGET_DIR=.work/target-usr-hook-test cargo test --quiet --release --locked --manifest-path tools/usr-hook/Cargo.toml`, `TMPDIR="$PWD/.work/tmp" python3 -I tools/usr-hook/test_notices.py`, and `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh standards-native` |
 | Claude Code Mode toggle or qualification probe (`tools/code-mode`) | `TMPDIR="$PWD/.work/tmp" sh tools/code-mode/tests/test.sh toggle`, `TMPDIR="$PWD/.work/tmp" sh tools/code-mode/tests/test.sh admission`, `TMPDIR="$PWD/.work/tmp" sh tools/code-mode/tests/test.sh probe`, `TMPDIR="$PWD/.work/tmp" sh tools/code-mode/tests/test.sh journey`, `TMPDIR="$PWD/.work/tmp" sh tools/code-mode/tests/test.sh lifecycle`, `TMPDIR="$PWD/.work/tmp" sh tools/code-mode/tests/test.sh matrix`, and `TMPDIR="$PWD/.work/tmp" sh tools/code-mode/tests/test.sh tools`; run `sh tools/code-mode/probe check --claude --native` for the real interactive startup; `sh tools/code-mode/ci-pi.sh host` (or `linux/arm64`, which needs docker) installs the pinned Pi runtime and runs `check --pi` as CI does |
@@ -150,7 +150,7 @@ The [Alpine VM journey](../host/alpine/tests/vm.sh) requires `qemu-system-<arch>
 | `mdtool-check` | `mdtool check --json` over a Git copy of the tracked tree with one added note containing a broken link | it exits 1, reports `L001` for that link, and checked files |
 | `todo-list`, `todo-check`, `todo-add` | `todo list --json`, `todo check --json`, and `todo add` on a 200-ticket backlog built from the ticket bodies in `TODO.md` | they return all 200 tickets, report no errors, and write the new ticket with `Next` advanced |
 
-Each sync row is checked after the timed run, outside the timer, against an expectation built from the fixture and its declared inputs, never from another run's output. Hosts differ only where declared: `host:alpine` and `host:mac-packages` states, and the empty `.local/state/dl` directory that `sync plan` creates. `tools/bench/tests/test.sh` fails if a row named for an executor does not launch that executor's runtime.
+Each sync row is checked after the timed run, outside the timer, against an expectation built from the fixture and its declared inputs, never from another run's output. Hosts differ only where declared: `host:alpine` and `host:mac-packages` states. `tools/bench/tests/test.sh` fails if a row named for an executor does not launch that executor's runtime.
 
 Fixture construction and per-round setup stay outside the timed region, and the fixture inputs are checked before timing starts. Each round runs every selected workload once, rotating the order between rounds. The report gives the median and range of wall time, median CPU time (user plus system of the whole process tree), and the largest peak RSS of any single process in the tree. Wall time is the monotonic time around the launched command; CPU time and peak RSS come from the system `time` program (`/usr/bin/time -l` on macOS, `-v` elsewhere), which reports CPU in 10 ms steps on macOS and adds a few milliseconds of wrapper start-up to every wall time. An invalid run stops the benchmark with exit 1 and prints no timings.
 
@@ -172,6 +172,8 @@ Do not run an entire campaign suite only because a campaign skill changed. Reuse
 After changing Markdown, choose the `mdtool` check that matches the edit: use `links PATH...` for links, headings, or anchors; `refs PATH...` for command and path references; and `router PATH...` for changes to the documentation router. Use `check PATH...` when the change can affect several of those checks. Add `--untracked` for new files. `check` and `consumers` read all tracked text files; path filters limit reported findings, not the files read. Stop once the relevant checks pass and references are current.
 
 ## Conventions
+
+Skill IDs and their directory names match `^[a-z0-9][a-z0-9-]*$`. The skills checker lists IDs in code-point order, independent of the host locale.
 
 Model policy edits (`tools/pi-subagent-bridge/src/policy.ts`, `tier-policy.ts` and their projections) are serialized across every worktree of the checkout by a lightweight shared claim: run `make policy-claim` before editing, `make policy-claims` to inspect the holder, and `make policy-release` when done. Write-mode `make generate` refuses to run over another live session's claim; see `tools/policy/README.md` for the claim design. `make check-generated` is read-only and never blocked.
 

@@ -697,11 +697,10 @@
   },
   "status": 1,
   "stderr": [
+   "↓ Downloading devin 1.2.3 ...",
    "✗ Skipping devin: release download failed"
   ],
-  "stdout": [
-   "↓ Downloading devin 1.2.3 ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -738,11 +737,10 @@
   },
   "status": 1,
   "stderr": [
+   "↓ Downloading devin 1.2.3 ...",
    "✗ Skipping devin: release checksum mismatch"
   ],
-  "stdout": [
-   "↓ Downloading devin 1.2.3 ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -782,11 +780,10 @@
   },
   "status": 1,
   "stderr": [
+   "↓ Downloading devin 1.2.3 ...",
    "✗ Skipping devin: release archive could not be extracted"
   ],
-  "stdout": [
-   "↓ Downloading devin 1.2.3 ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -826,11 +823,10 @@
   },
   "status": 1,
   "stderr": [
+   "↓ Downloading devin 1.2.3 ...",
    "✗ Skipping devin: release archive could not be extracted"
   ],
-  "stdout": [
-   "↓ Downloading devin 1.2.3 ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -870,11 +866,10 @@
   },
   "status": 1,
   "stderr": [
+   "↓ Downloading devin 1.2.3 ...",
    "✗ Skipping devin: release archive could not be extracted"
   ],
-  "stdout": [
-   "↓ Downloading devin 1.2.3 ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -914,10 +909,9 @@
   },
   "status": 1,
   "stderr": [
+   "↓ Downloading devin 1.2.3 ...",
    "✗ Skipping devin: release archive could not be extracted"
   ],
-  "stdout": [
-   "↓ Downloading devin 1.2.3 ..."
-  ]
+  "stdout": []
  }
 ]

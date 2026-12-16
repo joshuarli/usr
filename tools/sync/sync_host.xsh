@@ -2,6 +2,7 @@
 
 use check_graph
 use sync_inventory
+use sync_locked
 use sync_ownership
 use sync_release
 
@@ -10,8 +11,8 @@ const KACHE_FEED = "https://github.com/joshuarli/kache/releases.atom"
 ## A host or kache task failure, carrying Python sync's `Class: message` detail.
 export error HostError = Failed
 
-## Where a task runs: the usr checkout, the target home, and the sync ownership record.
-export type Context = {root: Path, home: Path, ownership: Path, platform: Str}
+## Where a task runs: the usr checkout, the target home, and the sync ownership record. `progress_stderr` sends setup-script progress to stderr so `--json` stdout stays a single JSON document.
+export type Context = {root: Path, home: Path, ownership: Path, platform: Str, progress_stderr: Bool}
 
 proc on_path(name: Str) -> Result[Path?, Error] {
   for directory in env.get_or("PATH", "")?.split(":") {
@@ -31,9 +32,11 @@ proc command(context: Context, argv: List[Str], capture: Bool) -> Result[Int, Er
   let scratch = env.get_or("TMPDIR", "")?
   let variables = {HOME: context.home.display(), TMPDIR: if scratch == "" { fp"{context.root}/.work/tmp".display() } else { scratch }}
   let plan = if capture {
-    process.command_argv(program.display(), argv, cwd: context.root, env: variables, stdout: p"/dev/null", stderr: p"/dev/null")
+    process.command_argv(sync_locked.ENV_PROGRAM, [sync_locked.ENV_PROGRAM, @sync_locked.scrub_argv(argv)], cwd: context.root, env: variables, stdout: p"/dev/null", stderr: p"/dev/null")
+  } else if context.progress_stderr {
+    process.command_argv(sync_locked.ENV_PROGRAM, [sync_locked.ENV_PROGRAM, @sync_locked.scrub_argv(argv)], cwd: context.root, env: variables, stdout: p"/dev/stderr")
   } else {
-    process.command_argv(program.display(), argv, cwd: context.root, env: variables)
+    process.command_argv(sync_locked.ENV_PROGRAM, [sync_locked.ENV_PROGRAM, @sync_locked.scrub_argv(argv)], cwd: context.root, env: variables)
   }
   let status = process.run(plan)?
   Ok(if status.signaled() { 0 - status.signal_number()? } else { status.exit_code()? })
@@ -150,9 +153,7 @@ proc proved(context: Context, binary: Path) -> Result[Bool, Error] {
   let key = binary.display()
   return Ok(false) when key not in manifest
   let claim = manifest.get(key)?
-  let stage = fs.tempdir()?
-  defer { let _ = stage.close() }
-  let identity = sync_ownership.fingerprint(binary, "K", stage.host_path()?)?
+  let identity = sync_ownership.fingerprint(binary, "K")?
   Ok(claim.kind == "K" and identity != null and claim.fingerprint == (identity ?? ""))
 }
 
@@ -211,7 +212,7 @@ export proc kache_apply(context: Context) -> Result[Unit, Error] {
       return Err(HostError.Failed(f"RuntimeError: refusing to adopt pre-existing or modified kache: {binary}"))
     }
   }
-  required(command(context, ["sh", fp"{context.root}/dotfiles/base/.local/bin/setup-kache".display()], false)?, "kache setup")
+  required(command(context, ["sh", fp"{context.root}/dotfiles/base/.local/bin/setup-kache".display(), "--nightly", "default"], false)?, "kache setup")
   if !regular(binary) or (binary.is_symlink() ?? false) or !sync_inventory.runnable(binary) {
     return Err(HostError.Failed(f"RuntimeError: kache setup did not install a regular executable: {binary}"))
   }

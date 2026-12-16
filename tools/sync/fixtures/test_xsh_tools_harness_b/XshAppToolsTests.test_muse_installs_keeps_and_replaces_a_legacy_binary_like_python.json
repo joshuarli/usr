@@ -36,11 +36,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Installing Muse Code launcher ...",
    "✓ Installed Muse Code launcher ($ROOT/home/.local/bin/muse)"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -77,10 +77,10 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· muse is installed"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [
@@ -119,11 +119,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Installing Muse Code launcher ...",
    "✓ Installed Muse Code launcher ($ROOT/home/.local/bin/muse)"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [
@@ -162,11 +162,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Installing Muse Code launcher ...",
    "✓ Installed Muse Code launcher ($ROOT/home/.local/bin/muse)"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -204,9 +204,9 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· muse is installed"
-  ]
+  ],
+  "stdout": []
  }
 ]

@@ -7,9 +7,7 @@
     "state": "applied"
    }
   ],
-  [
-   "↓ Downloading usr-hook-<target>.tar.xz (usr-hook-release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb) ..."
-  ],
+  [],
   {
    "<pinned-sha256>": "dir 755",
    "<pinned-sha256>/THIRD-PARTY-NOTICES.txt": "file 644 text:notices\n",
@@ -24,9 +22,7 @@
     "state": "failed"
    }
   ],
-  [
-   "↓ Downloading usr-hook-<target>.tar.xz (usr-hook-release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb) ..."
-  ],
+  [],
   {}
  ],
  [
@@ -37,9 +33,7 @@
     "state": "failed"
    }
   ],
-  [
-   "↓ Downloading usr-hook-<target>.tar.xz (usr-hook-release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb) ..."
-  ],
+  [],
   {}
  ],
  [
@@ -50,9 +44,7 @@
     "state": "failed"
    }
   ],
-  [
-   "↓ Downloading usr-hook-<target>.tar.xz (usr-hook-release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb) ..."
-  ],
+  [],
   {}
  ],
  [
@@ -63,9 +55,7 @@
     "state": "failed"
    }
   ],
-  [
-   "↓ Downloading usr-hook-<target>.tar.xz (usr-hook-release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb) ..."
-  ],
+  [],
   {}
  ],
  [
@@ -76,9 +66,7 @@
     "state": "failed"
    }
   ],
-  [
-   "↓ Downloading usr-hook-<target>.tar.xz (usr-hook-release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb) ..."
-  ],
+  [],
   {}
  ]
 ]

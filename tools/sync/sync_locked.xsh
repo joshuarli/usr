@@ -17,7 +17,7 @@ export error InstallError = Skip
 
 ## Where sync installs, selects and records tools for one home.
 export type Site = {home: Path, dest: Path, state: Path, cache: Path, data: Path, lock: Path, ownership: Path, triple: Str, platform: Str,
-                    verbose: Bool, color: Bool}
+                    verbose: Bool, color: Bool, progress_stderr: Bool}
 
 ## How sync selects one locked tool.
 export type Activation = {tool: Str, lock_tool: Str, state: Str, launchers: List[Str], program: Str, home: Path?}
@@ -41,20 +41,37 @@ export proc site(home: Path, lock: Path, triple: Str, ownership: Path) -> Result
   let verbose = env.get_or("SYNC_VERBOSE", "")?.lower() in ["1", "true", "yes", "on"]
   let setting = env.get_or("DL_COLOR", "auto")?
   let color = setting in ["1", "true", "yes", "always"] or (setting == "auto" and env.get("NO_COLOR") is Err(_) and unix.isatty(1))
+  let progress_stderr = env.get_or("SYNC_JSON_PROGRESS", "")? != ""
   Ok(Site(home: home, dest: fp"{home}/.local/bin", state: fp"{state_home}/dl", cache: fp"{data}/buildlib/cache", data: data,
           lock: if custom_lock == "" { lock } else { Path(custom_lock) }, ownership: ownership, triple: triple,
-          platform: if triple.ends_with("-apple-darwin") { "darwin" } else { "linux" }, verbose: verbose, color: color))
+          platform: if triple.ends_with("-apple-darwin") { "darwin" } else { "linux" }, verbose: verbose, color: color,
+          progress_stderr: progress_stderr))
+}
+
+## Provisioning secrets no sync child process may inherit, whatever the caller exported.
+export const SECRET_ENV_VARS = ["TS_AUTHKEY", "GH_TOKEN"]
+
+## Absolute so a scrubbed spawn never depends on the child PATH carrying an env program.
+export const ENV_PROGRAM = "/usr/bin/env"
+
+## The `env -u` prefix dropping SECRET_ENV_VARS, for use as `process.command_argv(ENV_PROGRAM, [ENV_PROGRAM, @scrub_argv(argv)], ...)`.
+export pure scrub_argv(argv: List[Str]) -> List[Str] {
+  ["-u", "TS_AUTHKEY", "-u", "GH_TOKEN", @argv]
 }
 
 proc paint(site: Site, code: Str, text: Str) -> Str {
   if site.color { f"\u{1b}[{code}m{text}\u{1b}[0m" } else { text }
 }
 
+proc progress(site: Site, line: Str) {
+  if site.progress_stderr { eprint $line } else { print $line }
+}
+
 ## Print a verbose success line.
 export proc ok(site: Site, message: Str) {
   if site.verbose {
     let line = paint(site, "32", f"✓ {message}")
-    print $line
+    progress(site, line)
   }
 }
 
@@ -66,13 +83,13 @@ export proc current(site: Site, message: Str) {
 ## Print a dimmed informational line.
 export proc note(site: Site, message: Str) {
   let line = paint(site, "2", f"· {message}")
-  print $line
+  progress(site, line)
 }
 
 ## Print a download progress line.
 export proc fetching(site: Site, message: Str) {
   let line = paint(site, "34", f"↓ {message}")
-  print $line
+  progress(site, line)
 }
 
 ## Print a warning to stderr.
@@ -213,6 +230,7 @@ export proc link_symlink(link: Path, target: Str) -> Result[Unit, Error] {
 ## Record a tool's selected release and claim the record.
 export proc write_state(site: Site, name: Str, value: Str) -> Result[sync_ownership.Owned, Error] {
   let location = fp"{site.state}/{name}"
+  intend(site, [owned("F", location)])?
   location.write_atomic(value + "\n", durability: .Barrier)?
   fs.fsync(site.state, durability: .Barrier)?
   Ok(sync_ownership.Owned(kind: "F", path: location))
@@ -221,6 +239,38 @@ export proc write_state(site: Site, name: Str, value: Str) -> Result[sync_owners
 ## A claim of one path.
 export pure owned(kind: Str, location: Path) -> sync_ownership.Owned {
   sync_ownership.Owned(kind: kind, path: location)
+}
+
+## One pinned release asset in build.pin.json.
+export type PinnedAsset = {name: Str, sha256: Str}
+## One pinned release in build.pin.json: its repository, exact tag, and assets by install triple.
+export type PinnedRelease = {repository: Str, tag: Str, assets: Map[PinnedAsset]}
+type BuildPin = {schema: Int, tools: Map[PinnedRelease]}
+
+## The build.pin.json entry pinning `tool`, beside the tools lock file, or null when the file or entry is absent.
+export proc pinned_release(site: Site, tool: Str) -> Result[PinnedRelease?, Error] {
+  let location = fp"{site.lock.parent()}/build.pin.json"
+  let text = match location.read_text() {
+    Ok(found) => found
+    Err(failure) => {
+      return Ok(null) when failure.errno == 2
+      return Err(skip(site, tool, f"cannot read {location}: {failure.message}"))
+    }
+  }
+  let invalid = f"{location} is not valid: it needs schema 1 and a tools map of repository, tag and assets"
+  let decoded = match json.decode(text) {
+    Ok(found) => found
+    Err(_) => { return Err(skip(site, tool, invalid)) }
+  }
+  let pin = match decoded.require(BuildPin) {
+    Ok(found) => found
+    Err(_) => { return Err(skip(site, tool, invalid)) }
+  }
+  return Err(skip(site, tool, invalid)) when pin.schema != 1
+  match pin.tools.get(tool) {
+    Ok(found) => Ok(found)
+    Err(_) => Ok(null)
+  }
 }
 
 ## Whether a path names a directory after following symlinks, as Python's `Path.is_dir` does.
@@ -304,6 +354,12 @@ export proc claim_dirs(site: Site, location: Path) -> Result[List[sync_ownership
   Ok(claims)
 }
 
+## Replace a path with a symlink, recording the file intent first so a killed run leaves the launcher claimed.
+export proc link_claimed(site: Site, link: Path, target: Str) -> Result[Unit, Error] {
+  intend(site, [owned("F", link)])?
+  link_symlink(link, target)
+}
+
 ## An install that changed nothing.
 export const UNCHANGED = Effect(claims: [], removed: [], changed: false)
 
@@ -322,7 +378,7 @@ proc install_command(site: Site, activation: Activation, fetch: tool_install.Fet
     return Err(skip(site, activation.tool, f"the buildlib payload has no {command}"))
   }
   intend(site, [owned("D", payload(found.bindir)), owned("F", launcher), owned("F", state)])?
-  link_symlink(launcher, target.display())?
+  link_claimed(site, launcher, target.display())?
   let recorded = write_state(site, activation.state, found.record)?
   ok(site, f"Installed {launcher}")
   Ok(Effect(claims: [owned("F", launcher), recorded, owned("D", payload(found.bindir))], removed: [], changed: true))
@@ -337,10 +393,14 @@ proc install_mold(site: Site, activation: Activation, fetch: tool_install.Fetch)
     return Ok(effect)
   }
   let ld_mold = fp"{site.dest}/ld.mold"
+  let claims = effect.claims.push(owned("F", ld_mold))
+  if link_text(ld_mold) == "mold" {
+    return Ok(Effect(claims: claims, removed: effect.removed, changed: effect.changed))
+  }
   intend(site, [owned("F", ld_mold)])?
   if lexists(ld_mold) { ld_mold.remove()? }
   ld_mold.symlink(to: p"mold")?
-  Ok(Effect(claims: effect.claims.push(owned("F", ld_mold)), removed: effect.removed, changed: true))
+  Ok(Effect(claims: claims, removed: effect.removed, changed: true))
 }
 
 proc install_python3(site: Site, activation: Activation, fetch: tool_install.Fetch) -> Result[Effect, Error] {
@@ -363,7 +423,7 @@ proc install_python3(site: Site, activation: Activation, fetch: tool_install.Fet
   }
   intend(site, [owned("D", payload(found.bindir))] + [owned("F", item) for item in launchers] + [owned("F", fp"{site.state}/python3")])?
   for item in launchers {
-    link_symlink(item, interpreter.display())?
+    link_claimed(site, item, interpreter.display())?
   }
   let recorded = write_state(site, "python3", found.record)?
   ok(site, f"Installed {site.dest}/python3")
@@ -401,13 +461,13 @@ proc install_bundle(site: Site, activation: Activation, fetch: tool_install.Fetc
   var claims = claim_dirs(site, home)?
   intend(site, [owned("D", payload(found.bindir)), owned("F", current_link), owned("F", fp"{site.state}/{activation.state}")] + launchers)?
   home.mkdir(parents: true)?
-  match link_symlink(current_link, payload(found.bindir).display()) {
+  match link_claimed(site, current_link, payload(found.bindir).display()) {
     Ok(_) => {}
     Err(_) => { return Err(skip(site, tool, f"could not switch {current_link}")) }
   }
   claims = claims.push(owned("F", current_link))
   for name in activation.launchers {
-    link_symlink(fp"{site.dest}/{name}", wants.get(name)?)?
+    link_claimed(site, fp"{site.dest}/{name}", wants.get(name)?)?
   }
   claims = claims + launchers
   var removed: List[Path] = []

@@ -12,14 +12,20 @@ and backreferences are no longer supported. There is no Python fallback.
 and name the standard and pattern if compilation fails. Valid patterns outside
 the native fast path still run through XSH.
 
-Run `standards check` to test the current examples, then `standards manifest`
-after changing a standard. The registered `standards-manifest` check verifies
+Run `standards check` to test the current examples and, inside a repository,
+its `.agents/standards.toml` declarations ([repository declarations](../../docs/standards.md#repository-declarations)),
+then `standards manifest` after changing a standard. `sh tools/standards/declared-test.sh`
+tests how declarations select standards. The registered `standards-manifest` check verifies
 the checked-in manifest even on hosts without Cargo. Run
 `sh dotfiles/xsh-test.sh standards-native` to compare the native binary with
 the XSH CLI and test invalid patterns. The cases that need the native binary
 are skipped, with the reason printed, when `USR_HOOK_BIN` is unset and
 `cargo --version` fails because the host has no usable toolchain; a usable
 cargo whose build fails still fails the suite.
+
+## Deletion review
+
+Standards may opt in with `review_deletions = true` in their frontmatter. `select` and `gate` match deleted paths against their path-only triggers, without reading removed blobs or treating deleted lines as added content. The edit hook and native manifest retain their existing-file semantics. The gate includes the committed deletion in its normal diff evidence. Other standards retain their historical selection behavior.
 
 ## Reference corpus
 

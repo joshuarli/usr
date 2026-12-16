@@ -190,9 +190,7 @@ proc proofs_row(ctx: Context, log: Log) -> Result[Log, Error] {
     Ok(found) => found
     Err(failure) => { return Ok(warn(log, f"uninstall cannot read the ownership proofs: {failure.message}")) }
   }
-  let scratch = fs.tempdir()?
-  defer { scratch.close()? }
-  let findings = match sync_uninstall.audit(inventory, manifest, sync_uninstall.releases_cache(env.path("HOME")?)?, scratch.host_path()?) {
+  let findings = match sync_uninstall.audit(inventory, manifest, sync_uninstall.releases_cache(env.path("HOME")?)?) {
     Ok(found) => found
     Err(failure) => { return Ok(warn(log, f"uninstall cannot check the ownership proofs: {failure.message}")) }
   }

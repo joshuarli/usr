@@ -71,8 +71,7 @@
     "state": "applied"
    }
   ],
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "↓ Downloading pnpm 10.1.0 (pnpm-darwin-arm64.tar.gz) ...",
    "✓ Installed pnpm 10.1.0 (v10.1.0)",
@@ -80,6 +79,7 @@
    "✓ Removed dsh-tui's stale tool-ralph patch row",
    "✓ Installed dsh and dsh-tui under <root>/home/.local/share/dsh"
   ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -340,12 +340,12 @@
     "state": "current"
    }
   ],
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "· pnpm is current (10.1.0)",
    "· dsh and dsh-tui are current (1.0.0, 2.0.0)"
   ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -607,14 +607,14 @@
     "state": "applied"
    }
   ],
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "· pnpm is current (10.1.0)",
    "↓ Installing dsh (1.0.0) and dsh-tui (2.1.0) ...",
    "✓ Removed dsh-tui's stale tool-ralph patch row",
    "✓ Installed dsh and dsh-tui under <root>/home/.local/share/dsh"
   ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -877,14 +877,14 @@
     "state": "applied"
    }
   ],
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "↓ Downloading pnpm 10.1.0 (pnpm-darwin-arm64.tar.gz) ...",
    "✓ Installed pnpm 10.1.0 (v10.1.0)",
    "↓ Installing dsh (1.0.0) and dsh-tui (2.0.0) ...",
    "✓ Installed dsh and dsh-tui under <root>/home/.local/share/dsh"
   ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",

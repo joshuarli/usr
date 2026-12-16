@@ -265,7 +265,11 @@ proc try_lock(target: Path) -> Result[FsLock?, Error] {
 
 proc pending_signal() -> Result[Int?, Error] {
   let pending = unix.take_signals()?
-  Ok(if pending.len() > 0 { signal_number(pending[0]) } else { null })
+  for name in pending {
+    let bare = if name.starts_with("SIG") { name[3..name.byte_len()] } else { name }
+    if bare != "TTOU" { return Ok(signal_number(name)) }
+  }
+  Ok(null)
 }
 
 proc sleep_checked(total: Duration) -> Result[Unit, Error] {
@@ -390,6 +394,43 @@ proc missing(name: Str) -> Bool {
   process.which(name) is Err(_)
 }
 
+# The child leads its own process group, so it starts in the background and any terminal read
+# stops it with SIGTTIN. Hand it the terminal: stop it before it can run, make its group the
+# foreground group, then continue it. Returns the previous foreground group for restore, or
+# null when stdin is not a terminal or the handoff failed (the child then runs backgrounded,
+# as it did before terminal handoff existed).
+proc hand_over(child: ProcessHandle) -> Result[Int?, Error] {
+  var original: Int? = null
+  match unix.foreground_group() {
+    Ok(pgid) => original = pgid
+    Err(_) => return Ok(null)
+  }
+  match process.kill(child.pid, "STOP") {
+    Ok(_) => {}
+    Err(_) => {}
+  }
+  let handed = unix.set_foreground_group(child.pid)
+  match process.kill(child.pid, "CONT") {
+    Ok(_) => {}
+    Err(_) => {}
+  }
+  match handed {
+    Ok(_) => Ok(original)
+    Err(_) => Ok(null)
+  }
+}
+
+# Restoring makes this process a background group, so the kernel sends it SIGTTOU; TTOU is
+# captured by signal_setup and filtered by pending_signal, so the tcsetpgrp still happens.
+proc restore_terminal(original: Int?) {
+  if let pgid = original {
+    match unix.set_foreground_group(pgid) {
+      Ok(_) => {}
+      Err(_) => {}
+    }
+  }
+}
+
 proc launch(options: Options, held: List[Held], label: Str) -> Result[Int, Error] {
   let name = options.command[0]
   if missing(name) {
@@ -406,11 +447,13 @@ proc launch(options: Options, held: List[Held], label: Str) -> Result[Int, Error
   process.set_affinity(0, original)?
   match started {
     Ok(child) => {
+      let original_fg = hand_over(child)?
       let outcome = watch(child, options, label)
       let done = match outcome {
         Ok(seen) => seen
         Err(_) => Outcome(code: 1, exited: false)
       }
+      restore_terminal(original_fg)
       end_group(child, done.exited, options.grace)?
       Ok(done.code)
     }
@@ -425,7 +468,7 @@ proc run_job(options: Options) -> Result[Int, Error] {
   if options.command.len() == 0 { return Err(SlotError.Usage("expected a command after --")) }
   if system.uname()?.sysname != "Linux" { return Err(SlotError.Usage("cpu-slot needs Linux sched_setaffinity")) }
   let label = options.name ?? Path(options.command[0]).name()
-  unix.signal_setup(["INT", "TERM", "HUP"])?
+  unix.signal_setup(["INT", "TERM", "HUP", "TTOU"])?
   match acquire(options.cpus ?? 0, options.reserve, label) {
     Ok(held) => {
       let result = launch(options, held, label)

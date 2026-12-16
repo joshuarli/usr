@@ -39,6 +39,16 @@ proc die(message: Str) -> Error {
   BridgeError.Die(message)
 }
 
+# Progress line: stderr while SYNC_JSON_PROGRESS is set (sync --json), stdout otherwise.
+proc note(line: Str) -> Result[Unit, Error] {
+  if env.get_or("SYNC_JSON_PROGRESS", "")? != "" {
+    eprint $line
+  } else {
+    print $line
+  }
+  Ok()
+}
+
 proc prefixed(prefix: Str, failure: Error) -> Error {
   return failure when failure is BridgeError.Crash
   BridgeError.Die(prefix + failure.message)
@@ -410,7 +420,7 @@ proc update_configuration(ctx: OpencodeEnv, found: List[sync_json_text.Token], o
 }
 
 proc service_is_running(binary: Str) -> Result[Bool, Error] {
-  let result = run.capture --text --timeout=60s $binary service status
+  let result = run.capture --text --timeout=60s /usr/bin/env -u TS_AUTHKEY -u GH_TOKEN $binary service status
   if !result.status.ok {
     let reason = result.stderr.trim()
     return Err(die("cannot check OpenCode service status: " + failure_reason(reason)))
@@ -420,21 +430,21 @@ proc service_is_running(binary: Str) -> Result[Bool, Error] {
 
 proc restart_opencode_service(ctx: OpencodeEnv) -> Result[Unit, Error] {
   if ctx.session {
-    print "sync: OpenCode registration changed; not restarting the service from inside an OpenCode session; run `opencode service restart`"
+    note("sync: OpenCode registration changed; not restarting the service from inside an OpenCode session; run `opencode service restart`")?
     return Ok()
   }
   let located = if let found = which("opencode", ctx.path) { found } else { return Ok() }
   let binary = located.display()
   if !service_is_running(binary)? {
-    print "sync: OpenCode service not running; MCP registration takes effect when opencode next starts"
+    note("sync: OpenCode service not running; MCP registration takes effect when opencode next starts")?
     return Ok()
   }
-  let result = run.capture --text --timeout=120s $binary service restart
+  let result = run.capture --text --timeout=120s /usr/bin/env -u TS_AUTHKEY -u GH_TOKEN $binary service restart
   if !result.status.ok {
     let reason = result.stderr.trim()
     return Err(die("OpenCode service restart failed: " + failure_reason(reason) + "; run `opencode service restart` manually"))
   }
-  print "sync: restarted opencode service to pick up the new MCP registration"
+  note("sync: restarted opencode service to pick up the new MCP registration")?
   Ok()
 }
 
@@ -457,7 +467,7 @@ proc remove_inner(ctx: OpencodeEnv) -> Result[Unit, Error] {
   if names.len() > 0 {
     update_configuration(ctx, found, document.original)?
     let joined = names.join(", ")
-    print f"sync: unregistered {joined}"
+    note(f"sync: unregistered {joined}")?
     restart_opencode_service(ctx)?
   }
   remove_file(Path(owner_path(ctx)))
@@ -835,16 +845,16 @@ proc remove_legacy_opencode(ctx: MailEnv) -> Result[Bool, Error] {
 proc install_inner(ctx: MailEnv) -> Result[Unit, Error] {
   if ctx.claude {
     let result = sync_servers(claude_config(ctx)?, "Claude", CLAUDE_ENTRY, "install")?
-    if result == "registered" { print "sync: registered agent-mail MCP server for Claude Code" }
+    if result == "registered" { note("sync: registered agent-mail MCP server for Claude Code")? }
   }
   if ctx.pi {
     let result = sync_servers(pi_config(ctx)?, "Pi", PI_ENTRY, "install")?
-    if result == "registered" { print "sync: registered agent-mail MCP server for Pi" }
+    if result == "registered" { note("sync: registered agent-mail MCP server for Pi")? }
   }
-  for launcher in remove_shims(ctx)? { print f"sync: removed retired Intercom launcher {launcher}" }
+  for launcher in remove_shims(ctx)? { note(f"sync: removed retired Intercom launcher {launcher}")? }
   remove_legacy_trees(ctx)?
   remove_legacy_pi(ctx)?
-  if remove_legacy_opencode(ctx)? { print "sync: removed retired OpenCode Intercom plugin registration" }
+  if remove_legacy_opencode(ctx)? { note("sync: removed retired OpenCode Intercom plugin registration")? }
   if !enrolled(ctx)? {
     eprint "sync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)"
   }
@@ -866,17 +876,17 @@ proc check_inner(ctx: MailEnv) -> Result[Unit, Error] {
 }
 
 proc remove_inner_mail(ctx: MailEnv) -> Result[Unit, Error] {
-  for launcher in remove_shims(ctx)? { print f"sync: removed retired Intercom launcher {launcher}" }
+  for launcher in remove_shims(ctx)? { note(f"sync: removed retired Intercom launcher {launcher}")? }
   remove_legacy_trees(ctx)?
   remove_legacy_pi(ctx)?
   let _ = remove_legacy_opencode(ctx)?
   let claude = claude_config(ctx)?
   let pi = pi_config(ctx)?
   if sync_servers(claude, "Claude", CLAUDE_ENTRY, "remove")? == "removed" {
-    print f"sync: unregistered agent-mail MCP server from {claude}"
+    note(f"sync: unregistered agent-mail MCP server from {claude}")?
   }
   if sync_servers(pi, "Pi", PI_ENTRY, "remove")? == "removed" {
-    print f"sync: unregistered agent-mail MCP server from {pi}"
+    note(f"sync: unregistered agent-mail MCP server from {pi}")?
   }
   Ok()
 }
@@ -1080,7 +1090,7 @@ proc worker_run(ctx: WorkerEnv, worker: Worker, requested: Str, core: Bool) -> R
   if action != "remove" and !ctx.enabled {
     let pending = previous != null or legacy != null or exists_following(worker_owner(ctx, worker))
     if action == "plan" {
-      if pending { print f"MCP: unregister disabled {PI_BRIDGE}" }
+      if pending { note(f"MCP: unregister disabled {PI_BRIDGE}")? }
       return Ok()
     }
     if action == "check" {
@@ -1091,12 +1101,12 @@ proc worker_run(ctx: WorkerEnv, worker: Worker, requested: Str, core: Bool) -> R
   }
   let current = if let at = previous { matches_desired(found, at, worker, node ?? "node", server) } else { false }
   if action == "plan" {
-    if legacy != null { print f"MCP: migrate owned {LEGACY_BRIDGE} to {PI_BRIDGE}" }
-    if !core and !dependency_current(ctx)? { print "OFFLINE: link vendored Pi SDK and extensions" }
+    if legacy != null { note(f"MCP: migrate owned {LEGACY_BRIDGE} to {PI_BRIDGE}")? }
+    if !core and !dependency_current(ctx)? { note("OFFLINE: link vendored Pi SDK and extensions")? }
     if !current or legacy != null {
-      print f"MCP: register {PI_BRIDGE} with {worker.label} user scope"
+      note(f"MCP: register {PI_BRIDGE} with {worker.label} user scope")?
     } else if worker_owner_record(ctx, worker)? != fingerprint_of(desired)? {
-      print f"MCP: record ownership of {PI_BRIDGE}"
+      note(f"MCP: record ownership of {PI_BRIDGE}")?
     }
     return Ok()
   }
@@ -1111,7 +1121,7 @@ proc worker_run(ctx: WorkerEnv, worker: Worker, requested: Str, core: Bool) -> R
     if previous != null { found = sync_json_text.remove_member(found, sync_json_text.lookup(found, 0, "mcpServers") ?? 0, PI_BRIDGE) }
     if previous != null or legacy != null {
       worker_update(ctx, worker, found, document.original)?
-      print f"sync: unregistered {PI_BRIDGE}"
+      note(f"sync: unregistered {PI_BRIDGE}")?
     }
     return remove_file(worker_owner(ctx, worker))
   }
@@ -1130,7 +1140,7 @@ proc worker_run(ctx: WorkerEnv, worker: Worker, requested: Str, core: Bool) -> R
       found = sync_json_text.set_member(found, 0, "mcpServers", wrapped)
     }
     worker_update(ctx, worker, found, document.original)?
-    print f"sync: registered {PI_BRIDGE} for {worker.registered}"
+    note(f"sync: registered {PI_BRIDGE} for {worker.registered}")?
   }
   save_owner(ctx, worker, entry)
 }

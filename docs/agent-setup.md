@@ -37,7 +37,7 @@ Proactive cleanup uses [disk-pressure events](agent-disk-pressure.md) and runs o
 
 <!-- policy:begin routing-summary -->
 <!-- Generated from tools/pi-subagent-bridge/src/policy.ts; run make generate. -->
-Bridge tiers: `scout`, `mechanic`, `worker`, `expert`. The `expert` tier admits only Pi `devin/swe-2.1` (`max`) and has no fallback; unavailable or exhausted capacity blocks the lane. Devin bridge lanes are currently blocked by free-tier throttling. Claude Code expert assignments use native subagents pinned to `opus` at `xhigh`. Top-level OpenCode, Devin, Antigravity, Copilot CLI and Muse parents keep their native expert agents. The `god` tier is Codex-native only and never a bridge tier. The model families `gemini-4-carbon` and `gpt-6-astra` and `gpt-6.1-astra` and `gpt-6.2-astra` and `gpt-6.1-terra` and `claude-fable` and `fable` are prohibited, including every effort variant.
+Bridge tiers: `scout`, `mechanic`, `worker`, `expert`. The `expert` tier admits only Pi `devin/swe-2.1` (`max`), plus the terminal OpenRouter route Pi `openrouter/deepseek/deepseek-v4.1-flash-1214` (`max`) when the pinned lane cannot be admitted; unavailable or exhausted capacity blocks the lane. Devin bridge lanes are currently blocked by free-tier throttling. The OpenRouter terminal route admits only `deepseek/deepseek-v4.1-flash-1214` at each tier's pinned effort, after every included route, under strict ZDR and spend gates that fail closed. Claude Code expert assignments use native subagents pinned to `opus` at `medium`. Top-level OpenCode, Devin, Antigravity, Copilot CLI and Muse parents keep their native expert agents. The `god` tier is native to Codex and Claude Code only and never a bridge tier. The model families `gemini-4-carbon` and `gpt-6-astra` and `gpt-6.1-astra` and `gpt-6.2-astra` and `claude-fable` and `fable` are prohibited, including every effort variant.
 <!-- policy:end routing-summary -->
 
 ## Harness lifecycle capabilities
@@ -72,6 +72,7 @@ An enabled switch means configuration and routing participation, not that every 
 | FX | on | manual | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | manual | manual |
 | Muse | on | manual | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | manual | manual |
 | DeepSeek Harness | off | manual | unsupported | unverified | unsupported | unsupported | unsupported | unsupported | manual | manual |
+| OpenRouter | on | manual | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | manual | manual |
 <!-- policy:end capability-matrix -->
 
 <!-- policy:begin capability-evidence -->
@@ -150,7 +151,7 @@ When enabled, the [Pi SDK + pi-subagents bridge](../tools/pi-subagent-bridge/REA
 
 `cleanup-sessions [AGE]` (default `7d`) removes session transcripts and per-session state last modified before AGE ago from Claude, Codex, Pi, Muse, Antigravity, FX and OpenCode (whole sessions from `opencode.db`, with their messages). It never follows symlinks, leaves settings, credentials, memory and indexes alone, and does not cover Devin or the Copilot pilot. Preview with `--dry-run`; `--json` reports per-harness counts and unsupported harnesses.
 
-For cross-harness continuation, `/resume-session <agent> <session-id>` recovers a named local transcript and continues work in the **current** agent; it does not reopen the old agent's native process. For Claude, Codex, Pi, OpenCode, Devin, and Antigravity, `session-inspect inspect <agent> <ID> --json` verifies the exact ID and returns ordered events, workspace, lineage, read extent, and explicit unknowns; `session-inspect handoff` renders the private Markdown draft from that record. Other harnesses still use the documented transcript paths manually. See [the session inspector](../tools/session/README.md). It reads supported harnesses' local transcripts directly; DeepSeek TUI, fx and Devin use their local files when readable. For Devin, `/resume-session devin <ID>` reads `~/.local/share/devin/cli/transcripts/<ID>.json` read-only, while `devin --resume <ID>` reopens the original conversation natively. Copilot named-session recovery, reset and quota reporting remain [pilot qualification work](copilot-native.md). In Pi, invoke it as `/skill:resume-session <agent> <session-id>`; in Codex, use `$resume-session <agent> <session-id>`.
+For cross-harness continuation, `/resume-session <agent> <session-id|latest>` recovers a named local transcript, or the most recently active session for that agent whose recorded workspace is the current directory, and continues work in the **current** agent; it does not reopen the old agent's native process. For Claude, Codex, Pi, OpenCode, Devin, and Antigravity, `session-inspect inspect <agent> <ID> --json` verifies the exact ID and returns ordered events, workspace, lineage, read extent, and explicit unknowns; `inspect <agent> latest` resolves the most recently active root session recording the current directory for the readers that know their workspace (not Antigravity), and `session-inspect handoff` renders the private Markdown draft from that record. Other harnesses still use the documented transcript paths manually. See [the session inspector](../tools/session/README.md). It reads supported harnesses' local transcripts directly; DeepSeek TUI, fx and Devin use their local files when readable. For Devin, `/resume-session devin <ID>` reads `~/.local/share/devin/cli/transcripts/<ID>.json` read-only, while `devin --resume <ID>` reopens the original conversation natively. Copilot named-session recovery, reset and quota reporting remain [pilot qualification work](copilot-native.md). In Pi, invoke it as `/skill:resume-session <agent> <session-id|latest>`; in Codex, use `$resume-session <agent> <session-id|latest>`.
 
 ### Native macOS desktop use
 
@@ -189,7 +190,7 @@ Codex native memories are enabled for advisory cross-session hints. Native extra
 
 Antigravity CLI reads skill descriptions and may activate eligible skills automatically, and its skill frontmatter allows only `name` and `description`. Keep explicit-only workflows out of its automatic selection; the user requests one in plain language or with `/<skill-name>`.
 
-Harnesses use native skill metadata and discovery paths. The checker at [`skills.ts`](../tools/skills/skills.ts) validates tracked skill metadata. See [the skills guide](../SKILLS.md) for invocation rules.
+Harnesses use native skill metadata and discovery paths. The checker at [`skills.xsh`](../tools/skills/skills.xsh) validates tracked skill metadata. See [the skills guide](../SKILLS.md) for invocation rules.
 
 ### Coding standards
 

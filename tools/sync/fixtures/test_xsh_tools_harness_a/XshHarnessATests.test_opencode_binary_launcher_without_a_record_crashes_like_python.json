@@ -452,9 +452,9 @@
    ]
   },
   "status": 0,
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· opencode is installed"
-  ]
+  ],
+  "stdout": []
  }
 ]

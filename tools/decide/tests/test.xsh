@@ -424,6 +424,22 @@ proc test_transport_failures_map_to_stable_reasons_without_details() -> Result[U
   }
 }
 
+# A refused connection (network_error) means the one-shot listener is not bound yet, which under
+# load can outlast any fixed wait; retry only those. A client that maps its own deadline expiry to
+# network_error keeps returning it after the server accepts, exhausts the attempts, and fails below.
+proc post_when_bound(url: Str, timeout: Duration) -> Result[Str, Error] {
+  var reason = "network_error"
+  for _ in range(25) {
+    reason = match provider.post(url, [], b"{}", timeout) {
+      Ok(_) => "answered"
+      Err(failure) => provider.net_reason(failure)
+    }
+    if reason != "network_error" { return Ok(reason) }
+    let _ = try run.capture --text sleep 0.1
+  }
+  Ok(reason)
+}
+
 proc test_stalled_server_is_a_timeout_and_garbage_over_tls_is_a_tls_error(scratch: Path) -> Result[Unit, Error] {
   let port = free_port() + 2
   let record = fp"{scratch}/stalled.txt"
@@ -432,22 +448,14 @@ proc test_stalled_server_is_a_timeout_and_garbage_over_tls_is_a_tls_error(scratc
     let _ = stop(silent)
   }
   expect("the stalled listener started", ready(port)?)?
-  let stalled = match provider.post(f"http://127.0.0.1:{port}/run", [], b"{}", 400ms) {
-    Ok(_) => "answered"
-    Err(failure) => provider.net_reason(failure)
-  }
-  expect_str("a silent server is a timeout", stalled, "timeout")?
+  expect_str("a silent server is a timeout", post_when_bound(f"http://127.0.0.1:{port}/run", 400ms)?, "timeout")?
   let tls_port = port + 1
   let garbage = serve_once(tls_port, "HTTP/1.1 200 OK\\r\\n\\r\\nnot tls", fp"{scratch}/tls.txt")?
   defer {
     let _ = stop(garbage)
   }
   expect("the garbage listener started", ready(tls_port)?)?
-  let garbled = match provider.post(f"https://127.0.0.1:{tls_port}/run", [], b"{}", 2s) {
-    Ok(_) => "answered"
-    Err(failure) => provider.net_reason(failure)
-  }
-  expect_str("garbage over TLS is a tls_error", garbled, "tls_error")
+  expect_str("garbage over TLS is a tls_error", post_when_bound(f"https://127.0.0.1:{tls_port}/run", 2s)?, "tls_error")
 }
 
 proc test_http_and_cloudflare_errors_map_auth_quota_capacity_and_provider_failure() -> Result[Unit, Error] {

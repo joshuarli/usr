@@ -22,7 +22,11 @@ provision_args() {
         ensure_edge() { :; }
         bootstrap_git() { :; }
         setup_github_ssh_key() { :; }
-        as_root() { printf '%s\n' "$@"; }
+        as_root() {
+            printf '%s\n' "$@"
+            IFS= read -r _k || true
+            if [ -n "${_k:-}" ]; then printf 'stdin-key-present\n'; fi
+        }
         setup_alpine
     ) </dev/null 2>/dev/null
 }
@@ -36,12 +40,23 @@ case $args in
 *) fail "bootstrap did not reach install.sh: $args" ;;
 esac
 args=$(provision_args USER_NAME=ada INSTALL_MODE=server TS_AUTHKEY=tskey-test)
-for want in USER_NAME=ada INSTALL_MODE=server TS_AUTHKEY=tskey-test; do
+for want in USER_NAME=ada INSTALL_MODE=server; do
     case $args in
     *"$want"*) ;;
     *) fail "bootstrap dropped $want: $args" ;;
     esac
 done
+case $args in
+*"TS_AUTHKEY="*) fail "bootstrap put TS_AUTHKEY on the as_root argv: $args" ;;
+esac
+case $args in
+*"stdin-key-present"*) ;;
+*) fail "bootstrap did not deliver TS_AUTHKEY on stdin: $args" ;;
+esac
+case $args in
+*install.sh*) ;;
+*) fail "bootstrap did not reach install.sh: $args" ;;
+esac
 
 mkdir -p "$tmp/ghhome/.local/bin" "$tmp/ghhome/.ssh"
 : >"$tmp/ghhome/.ssh/github.pub"

@@ -7,7 +7,7 @@ export const HARNESS_IDS = ["antigravity", "claude", "codex", "copilot", "deepse
 export const BRIDGE_ID = "pi-subagent-bridge"
 ## Every switch harnesses.json must name, and nothing else.
 export const SWITCH_IDS = ["antigravity", "claude", "codex", "copilot", "deepseek", "devin", "devin-free", "fx", "muse",
-                           "opencode", "opencode-go", "pi", "pi-subagent-bridge"]
+                           "opencode", "opencode-go", "openrouter", "pi", "pi-subagent-bridge"]
 ## The command names harness-enabled accepts beside the switch IDs, each with the switch it means.
 export const CLI_HARNESSES = [["claude", "claude"], ["codex", "codex"], ["pi", "pi"], ["opencode", "opencode"],
                               ["devin", "devin"], ["agy", "antigravity"], ["antigravity", "antigravity"], ["copilot", "copilot"],
@@ -21,7 +21,7 @@ export pure canonical(name: Str) -> Str {
   name
 }
 
-const PI_PROVIDERS = ["opencode-go", "devin"]
+const PI_PROVIDERS = ["opencode-go", "devin", "openrouter"]
 const PI_MAINTENANCE_COMMANDS = ["auth", "install", "remove", "update", "list", "config", "mcp"]
 const PI_MAINTENANCE_FLAGS = ["--help", "-h", "--version", "-v", "--list-models"]
 const PI_NO_EXTENSIONS = ["--no-extensions", "-ne"]

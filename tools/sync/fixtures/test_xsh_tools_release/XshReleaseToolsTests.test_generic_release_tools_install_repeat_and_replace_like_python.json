@@ -107,9 +107,7 @@
    "xattr: No such xattr: com.apple.quarantine",
    "xattr: No such xattr: com.apple.quarantine",
    "xattr: No such xattr: com.apple.quarantine",
-   "xattr: No such xattr: com.apple.quarantine"
-  ],
-  "stdout": [
+   "xattr: No such xattr: com.apple.quarantine",
    "↓ Downloading bylaws-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/bylaws",
    "↓ Downloading e-aarch64-apple-darwin.tar.xz ...",
@@ -131,6 +129,7 @@
    "↓ Downloading vault-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/vault"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -161,7 +160,7 @@
    ".local/state/dl/tm": "file 644 text:\"one\"\n",
    ".local/state/dl/vault": "file 644 text:\"one\"\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/bylaws\nF\t$ROOT/home/.local/state/dl/bylaws\nF\t$ROOT/home/.local/bin/e\nF\t$ROOT/home/.local/state/dl/e\nF\t$ROOT/home/.local/bin/fastermod\nF\t$ROOT/home/.local/state/dl/fastermod\nF\t$ROOT/home/.local/bin/fz\nF\t$ROOT/home/.local/state/dl/fz\nF\t$ROOT/home/.local/bin/gh\nF\t$ROOT/home/.local/state/dl/gh\nF\t$ROOT/home/.local/bin/ish\nF\t$ROOT/home/.local/state/dl/ish\nF\t$ROOT/home/.local/bin/rage\nF\t$ROOT/home/.local/bin/rage-keygen\nF\t$ROOT/home/.local/state/dl/rage\nF\t$ROOT/home/.local/bin/shellcheck\nF\t$ROOT/home/.local/state/dl/shellcheck\nF\t$ROOT/home/.local/bin/tm\nF\t$ROOT/home/.local/state/dl/tm\nF\t$ROOT/home/.local/bin/vault\nF\t$ROOT/home/.local/state/dl/vault\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/state/dl/bylaws\nF\t$ROOT/home/.local/bin/bylaws\nF\t$ROOT/home/.local/state/dl/e\nF\t$ROOT/home/.local/bin/e\nF\t$ROOT/home/.local/state/dl/fastermod\nF\t$ROOT/home/.local/bin/fastermod\nF\t$ROOT/home/.local/state/dl/fz\nF\t$ROOT/home/.local/bin/fz\nF\t$ROOT/home/.local/state/dl/gh\nF\t$ROOT/home/.local/bin/gh\nF\t$ROOT/home/.local/state/dl/ish\nF\t$ROOT/home/.local/bin/ish\nF\t$ROOT/home/.local/state/dl/rage\nF\t$ROOT/home/.local/bin/rage\nF\t$ROOT/home/.local/bin/rage-keygen\nF\t$ROOT/home/.local/state/dl/shellcheck\nF\t$ROOT/home/.local/bin/shellcheck\nF\t$ROOT/home/.local/state/dl/tm\nF\t$ROOT/home/.local/bin/tm\nF\t$ROOT/home/.local/state/dl/vault\nF\t$ROOT/home/.local/bin/vault\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/bylaws\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/e\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/fastermod\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/fz\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/gh\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ish\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/rage\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/rage-keygen\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/shellcheck\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/tm\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/vault\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/bylaws\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/e\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/fastermod\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/fz\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/gh\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ish\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/rage\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/shellcheck\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/tm\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/vault\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }
@@ -233,8 +232,7 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· bylaws is current (v1)",
    "· e is current (v1)",
    "· fastermod is current (v1)",
@@ -246,6 +244,7 @@
    "· tm is current (v1)",
    "· vault is current (release-3)"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -276,7 +275,7 @@
    ".local/state/dl/tm": "file 644 text:\"one\"\n",
    ".local/state/dl/vault": "file 644 text:\"one\"\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/bylaws\nF\t$ROOT/home/.local/state/dl/bylaws\nF\t$ROOT/home/.local/bin/e\nF\t$ROOT/home/.local/state/dl/e\nF\t$ROOT/home/.local/bin/fastermod\nF\t$ROOT/home/.local/state/dl/fastermod\nF\t$ROOT/home/.local/bin/fz\nF\t$ROOT/home/.local/state/dl/fz\nF\t$ROOT/home/.local/bin/gh\nF\t$ROOT/home/.local/state/dl/gh\nF\t$ROOT/home/.local/bin/ish\nF\t$ROOT/home/.local/state/dl/ish\nF\t$ROOT/home/.local/bin/rage\nF\t$ROOT/home/.local/bin/rage-keygen\nF\t$ROOT/home/.local/state/dl/rage\nF\t$ROOT/home/.local/bin/shellcheck\nF\t$ROOT/home/.local/state/dl/shellcheck\nF\t$ROOT/home/.local/bin/tm\nF\t$ROOT/home/.local/state/dl/tm\nF\t$ROOT/home/.local/bin/vault\nF\t$ROOT/home/.local/state/dl/vault\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/state/dl/bylaws\nF\t$ROOT/home/.local/bin/bylaws\nF\t$ROOT/home/.local/state/dl/e\nF\t$ROOT/home/.local/bin/e\nF\t$ROOT/home/.local/state/dl/fastermod\nF\t$ROOT/home/.local/bin/fastermod\nF\t$ROOT/home/.local/state/dl/fz\nF\t$ROOT/home/.local/bin/fz\nF\t$ROOT/home/.local/state/dl/gh\nF\t$ROOT/home/.local/bin/gh\nF\t$ROOT/home/.local/state/dl/ish\nF\t$ROOT/home/.local/bin/ish\nF\t$ROOT/home/.local/state/dl/rage\nF\t$ROOT/home/.local/bin/rage\nF\t$ROOT/home/.local/bin/rage-keygen\nF\t$ROOT/home/.local/state/dl/shellcheck\nF\t$ROOT/home/.local/bin/shellcheck\nF\t$ROOT/home/.local/state/dl/tm\nF\t$ROOT/home/.local/bin/tm\nF\t$ROOT/home/.local/state/dl/vault\nF\t$ROOT/home/.local/bin/vault\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/bylaws\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/e\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/fastermod\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/fz\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/gh\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ish\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/rage\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/rage-keygen\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/shellcheck\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/tm\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/vault\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/bylaws\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/e\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/fastermod\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/fz\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/gh\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ish\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/rage\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/shellcheck\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/tm\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/vault\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }
@@ -361,9 +360,7 @@
   "stderr": [
    "xattr: No such xattr: com.apple.quarantine",
    "xattr: No such xattr: com.apple.quarantine",
-   "xattr: No such xattr: com.apple.quarantine"
-  ],
-  "stdout": [
+   "xattr: No such xattr: com.apple.quarantine",
    "· bylaws is current (v1)",
    "· e is current (v1)",
    "↓ Downloading fastermod-aarch64-apple-darwin.tar.xz ...",
@@ -378,6 +375,7 @@
    "· tm is current (v1)",
    "· vault is current (release-3)"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -408,7 +406,7 @@
    ".local/state/dl/tm": "file 644 text:\"one\"\n",
    ".local/state/dl/vault": "file 644 text:\"one\"\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/bylaws\nF\t$ROOT/home/.local/state/dl/bylaws\nF\t$ROOT/home/.local/bin/e\nF\t$ROOT/home/.local/state/dl/e\nF\t$ROOT/home/.local/bin/fastermod\nF\t$ROOT/home/.local/state/dl/fastermod\nF\t$ROOT/home/.local/bin/fz\nF\t$ROOT/home/.local/state/dl/fz\nF\t$ROOT/home/.local/bin/gh\nF\t$ROOT/home/.local/state/dl/gh\nF\t$ROOT/home/.local/bin/ish\nF\t$ROOT/home/.local/state/dl/ish\nF\t$ROOT/home/.local/bin/rage\nF\t$ROOT/home/.local/bin/rage-keygen\nF\t$ROOT/home/.local/state/dl/rage\nF\t$ROOT/home/.local/bin/shellcheck\nF\t$ROOT/home/.local/state/dl/shellcheck\nF\t$ROOT/home/.local/bin/tm\nF\t$ROOT/home/.local/state/dl/tm\nF\t$ROOT/home/.local/bin/vault\nF\t$ROOT/home/.local/state/dl/vault\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/state/dl/bylaws\nF\t$ROOT/home/.local/bin/bylaws\nF\t$ROOT/home/.local/state/dl/e\nF\t$ROOT/home/.local/bin/e\nF\t$ROOT/home/.local/state/dl/fastermod\nF\t$ROOT/home/.local/bin/fastermod\nF\t$ROOT/home/.local/state/dl/fz\nF\t$ROOT/home/.local/bin/fz\nF\t$ROOT/home/.local/state/dl/gh\nF\t$ROOT/home/.local/bin/gh\nF\t$ROOT/home/.local/state/dl/ish\nF\t$ROOT/home/.local/bin/ish\nF\t$ROOT/home/.local/state/dl/rage\nF\t$ROOT/home/.local/bin/rage\nF\t$ROOT/home/.local/bin/rage-keygen\nF\t$ROOT/home/.local/state/dl/shellcheck\nF\t$ROOT/home/.local/bin/shellcheck\nF\t$ROOT/home/.local/state/dl/tm\nF\t$ROOT/home/.local/bin/tm\nF\t$ROOT/home/.local/state/dl/vault\nF\t$ROOT/home/.local/bin/vault\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/bylaws\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/e\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/fastermod\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/fz\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/gh\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ish\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/rage\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/rage-keygen\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/shellcheck\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/tm\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/vault\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/bylaws\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/e\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/fastermod\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/fz\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/gh\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ish\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/rage\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/shellcheck\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/tm\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/vault\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }
@@ -485,9 +483,7 @@
    ]
   },
   "stderr": [
-   "xattr: No such xattr: com.apple.quarantine"
-  ],
-  "stdout": [
+   "xattr: No such xattr: com.apple.quarantine",
    "· bylaws is current (v1)",
    "· e is current (v1)",
    "· fastermod is current (v2)",
@@ -500,6 +496,7 @@
    "· tm is current (v1)",
    "· vault is current (release-3)"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -530,7 +527,7 @@
    ".local/state/dl/tm": "file 644 text:\"one\"\n",
    ".local/state/dl/vault": "file 644 text:\"one\"\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/bylaws\nF\t$ROOT/home/.local/state/dl/bylaws\nF\t$ROOT/home/.local/bin/e\nF\t$ROOT/home/.local/state/dl/e\nF\t$ROOT/home/.local/bin/fastermod\nF\t$ROOT/home/.local/state/dl/fastermod\nF\t$ROOT/home/.local/bin/fz\nF\t$ROOT/home/.local/state/dl/fz\nF\t$ROOT/home/.local/bin/gh\nF\t$ROOT/home/.local/state/dl/gh\nF\t$ROOT/home/.local/bin/ish\nF\t$ROOT/home/.local/state/dl/ish\nF\t$ROOT/home/.local/bin/rage\nF\t$ROOT/home/.local/bin/rage-keygen\nF\t$ROOT/home/.local/state/dl/rage\nF\t$ROOT/home/.local/bin/shellcheck\nF\t$ROOT/home/.local/state/dl/shellcheck\nF\t$ROOT/home/.local/bin/tm\nF\t$ROOT/home/.local/state/dl/tm\nF\t$ROOT/home/.local/bin/vault\nF\t$ROOT/home/.local/state/dl/vault\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/state/dl/bylaws\nF\t$ROOT/home/.local/bin/bylaws\nF\t$ROOT/home/.local/state/dl/e\nF\t$ROOT/home/.local/bin/e\nF\t$ROOT/home/.local/state/dl/fastermod\nF\t$ROOT/home/.local/bin/fastermod\nF\t$ROOT/home/.local/state/dl/fz\nF\t$ROOT/home/.local/bin/fz\nF\t$ROOT/home/.local/state/dl/gh\nF\t$ROOT/home/.local/bin/gh\nF\t$ROOT/home/.local/state/dl/ish\nF\t$ROOT/home/.local/bin/ish\nF\t$ROOT/home/.local/state/dl/rage\nF\t$ROOT/home/.local/bin/rage\nF\t$ROOT/home/.local/bin/rage-keygen\nF\t$ROOT/home/.local/state/dl/shellcheck\nF\t$ROOT/home/.local/bin/shellcheck\nF\t$ROOT/home/.local/state/dl/tm\nF\t$ROOT/home/.local/bin/tm\nF\t$ROOT/home/.local/state/dl/vault\nF\t$ROOT/home/.local/bin/vault\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/bylaws\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/e\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/fastermod\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/fz\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/gh\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ish\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/rage\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/rage-keygen\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/shellcheck\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/tm\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/vault\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/bylaws\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/e\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/fastermod\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/fz\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/gh\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ish\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/rage\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/shellcheck\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/tm\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/vault\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }
@@ -597,8 +594,7 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading e-x86_64-unknown-linux-musl.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/e",
    "↓ Downloading fastermod-x86_64-unknown-linux-musl.tar.xz ...",
@@ -618,6 +614,7 @@
    "↓ Downloading vault-x86_64-unknown-linux-musl.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/vault"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -646,7 +643,7 @@
    ".local/state/dl/tm": "file 644 text:\"one\"\n",
    ".local/state/dl/vault": "file 644 text:\"one\"\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/e\nF\t$ROOT/home/.local/state/dl/e\nF\t$ROOT/home/.local/bin/fastermod\nF\t$ROOT/home/.local/state/dl/fastermod\nF\t$ROOT/home/.local/bin/fz\nF\t$ROOT/home/.local/state/dl/fz\nF\t$ROOT/home/.local/bin/gh\nF\t$ROOT/home/.local/state/dl/gh\nF\t$ROOT/home/.local/bin/ish\nF\t$ROOT/home/.local/state/dl/ish\nF\t$ROOT/home/.local/bin/rage\nF\t$ROOT/home/.local/bin/rage-keygen\nF\t$ROOT/home/.local/state/dl/rage\nF\t$ROOT/home/.local/bin/shellcheck\nF\t$ROOT/home/.local/state/dl/shellcheck\nF\t$ROOT/home/.local/bin/tm\nF\t$ROOT/home/.local/state/dl/tm\nF\t$ROOT/home/.local/bin/vault\nF\t$ROOT/home/.local/state/dl/vault\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/state/dl/e\nF\t$ROOT/home/.local/bin/e\nF\t$ROOT/home/.local/state/dl/fastermod\nF\t$ROOT/home/.local/bin/fastermod\nF\t$ROOT/home/.local/state/dl/fz\nF\t$ROOT/home/.local/bin/fz\nF\t$ROOT/home/.local/state/dl/gh\nF\t$ROOT/home/.local/bin/gh\nF\t$ROOT/home/.local/state/dl/ish\nF\t$ROOT/home/.local/bin/ish\nF\t$ROOT/home/.local/state/dl/rage\nF\t$ROOT/home/.local/bin/rage\nF\t$ROOT/home/.local/bin/rage-keygen\nF\t$ROOT/home/.local/state/dl/shellcheck\nF\t$ROOT/home/.local/bin/shellcheck\nF\t$ROOT/home/.local/state/dl/tm\nF\t$ROOT/home/.local/bin/tm\nF\t$ROOT/home/.local/state/dl/vault\nF\t$ROOT/home/.local/bin/vault\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/e\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/fastermod\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/fz\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/gh\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ish\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/rage\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/rage-keygen\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/shellcheck\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/tm\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/vault\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/e\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/fastermod\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/fz\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/gh\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ish\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/rage\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/shellcheck\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/tm\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/vault\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }
@@ -713,8 +710,7 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· e is current (v1)",
    "· fastermod is current (v1)",
    "· fz is current (v1)",
@@ -725,6 +721,7 @@
    "· tm is current (v1)",
    "· vault is current (release-3)"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -753,7 +750,7 @@
    ".local/state/dl/tm": "file 644 text:\"one\"\n",
    ".local/state/dl/vault": "file 644 text:\"one\"\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/e\nF\t$ROOT/home/.local/state/dl/e\nF\t$ROOT/home/.local/bin/fastermod\nF\t$ROOT/home/.local/state/dl/fastermod\nF\t$ROOT/home/.local/bin/fz\nF\t$ROOT/home/.local/state/dl/fz\nF\t$ROOT/home/.local/bin/gh\nF\t$ROOT/home/.local/state/dl/gh\nF\t$ROOT/home/.local/bin/ish\nF\t$ROOT/home/.local/state/dl/ish\nF\t$ROOT/home/.local/bin/rage\nF\t$ROOT/home/.local/bin/rage-keygen\nF\t$ROOT/home/.local/state/dl/rage\nF\t$ROOT/home/.local/bin/shellcheck\nF\t$ROOT/home/.local/state/dl/shellcheck\nF\t$ROOT/home/.local/bin/tm\nF\t$ROOT/home/.local/state/dl/tm\nF\t$ROOT/home/.local/bin/vault\nF\t$ROOT/home/.local/state/dl/vault\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/state/dl/e\nF\t$ROOT/home/.local/bin/e\nF\t$ROOT/home/.local/state/dl/fastermod\nF\t$ROOT/home/.local/bin/fastermod\nF\t$ROOT/home/.local/state/dl/fz\nF\t$ROOT/home/.local/bin/fz\nF\t$ROOT/home/.local/state/dl/gh\nF\t$ROOT/home/.local/bin/gh\nF\t$ROOT/home/.local/state/dl/ish\nF\t$ROOT/home/.local/bin/ish\nF\t$ROOT/home/.local/state/dl/rage\nF\t$ROOT/home/.local/bin/rage\nF\t$ROOT/home/.local/bin/rage-keygen\nF\t$ROOT/home/.local/state/dl/shellcheck\nF\t$ROOT/home/.local/bin/shellcheck\nF\t$ROOT/home/.local/state/dl/tm\nF\t$ROOT/home/.local/bin/tm\nF\t$ROOT/home/.local/state/dl/vault\nF\t$ROOT/home/.local/bin/vault\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/e\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/fastermod\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/fz\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/gh\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ish\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/rage\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/rage-keygen\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/shellcheck\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/tm\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/vault\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/e\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/fastermod\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/fz\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/gh\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ish\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/rage\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/shellcheck\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/tm\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/vault\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }
@@ -820,8 +817,7 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· e is current (v1)",
    "↓ Downloading fastermod-x86_64-unknown-linux-musl.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/fastermod",
@@ -835,6 +831,7 @@
    "· tm is current (v1)",
    "· vault is current (release-3)"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -863,7 +860,7 @@
    ".local/state/dl/tm": "file 644 text:\"one\"\n",
    ".local/state/dl/vault": "file 644 text:\"one\"\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/e\nF\t$ROOT/home/.local/state/dl/e\nF\t$ROOT/home/.local/bin/fastermod\nF\t$ROOT/home/.local/state/dl/fastermod\nF\t$ROOT/home/.local/bin/fz\nF\t$ROOT/home/.local/state/dl/fz\nF\t$ROOT/home/.local/bin/gh\nF\t$ROOT/home/.local/state/dl/gh\nF\t$ROOT/home/.local/bin/ish\nF\t$ROOT/home/.local/state/dl/ish\nF\t$ROOT/home/.local/bin/rage\nF\t$ROOT/home/.local/bin/rage-keygen\nF\t$ROOT/home/.local/state/dl/rage\nF\t$ROOT/home/.local/bin/shellcheck\nF\t$ROOT/home/.local/state/dl/shellcheck\nF\t$ROOT/home/.local/bin/tm\nF\t$ROOT/home/.local/state/dl/tm\nF\t$ROOT/home/.local/bin/vault\nF\t$ROOT/home/.local/state/dl/vault\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/state/dl/e\nF\t$ROOT/home/.local/bin/e\nF\t$ROOT/home/.local/state/dl/fastermod\nF\t$ROOT/home/.local/bin/fastermod\nF\t$ROOT/home/.local/state/dl/fz\nF\t$ROOT/home/.local/bin/fz\nF\t$ROOT/home/.local/state/dl/gh\nF\t$ROOT/home/.local/bin/gh\nF\t$ROOT/home/.local/state/dl/ish\nF\t$ROOT/home/.local/bin/ish\nF\t$ROOT/home/.local/state/dl/rage\nF\t$ROOT/home/.local/bin/rage\nF\t$ROOT/home/.local/bin/rage-keygen\nF\t$ROOT/home/.local/state/dl/shellcheck\nF\t$ROOT/home/.local/bin/shellcheck\nF\t$ROOT/home/.local/state/dl/tm\nF\t$ROOT/home/.local/bin/tm\nF\t$ROOT/home/.local/state/dl/vault\nF\t$ROOT/home/.local/bin/vault\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/e\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/fastermod\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/fz\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/gh\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ish\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/rage\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/rage-keygen\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/shellcheck\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/tm\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/vault\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/e\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/fastermod\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/fz\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/gh\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ish\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/rage\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/shellcheck\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/tm\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/vault\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }
@@ -930,8 +927,7 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· e is current (v1)",
    "· fastermod is current (v2)",
    "↓ Downloading fz-x86_64-unknown-linux-musl-static.tar.xz ...",
@@ -943,6 +939,7 @@
    "· tm is current (v1)",
    "· vault is current (release-3)"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -971,7 +968,7 @@
    ".local/state/dl/tm": "file 644 text:\"one\"\n",
    ".local/state/dl/vault": "file 644 text:\"one\"\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/e\nF\t$ROOT/home/.local/state/dl/e\nF\t$ROOT/home/.local/bin/fastermod\nF\t$ROOT/home/.local/state/dl/fastermod\nF\t$ROOT/home/.local/bin/fz\nF\t$ROOT/home/.local/state/dl/fz\nF\t$ROOT/home/.local/bin/gh\nF\t$ROOT/home/.local/state/dl/gh\nF\t$ROOT/home/.local/bin/ish\nF\t$ROOT/home/.local/state/dl/ish\nF\t$ROOT/home/.local/bin/rage\nF\t$ROOT/home/.local/bin/rage-keygen\nF\t$ROOT/home/.local/state/dl/rage\nF\t$ROOT/home/.local/bin/shellcheck\nF\t$ROOT/home/.local/state/dl/shellcheck\nF\t$ROOT/home/.local/bin/tm\nF\t$ROOT/home/.local/state/dl/tm\nF\t$ROOT/home/.local/bin/vault\nF\t$ROOT/home/.local/state/dl/vault\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/state/dl/e\nF\t$ROOT/home/.local/bin/e\nF\t$ROOT/home/.local/state/dl/fastermod\nF\t$ROOT/home/.local/bin/fastermod\nF\t$ROOT/home/.local/state/dl/fz\nF\t$ROOT/home/.local/bin/fz\nF\t$ROOT/home/.local/state/dl/gh\nF\t$ROOT/home/.local/bin/gh\nF\t$ROOT/home/.local/state/dl/ish\nF\t$ROOT/home/.local/bin/ish\nF\t$ROOT/home/.local/state/dl/rage\nF\t$ROOT/home/.local/bin/rage\nF\t$ROOT/home/.local/bin/rage-keygen\nF\t$ROOT/home/.local/state/dl/shellcheck\nF\t$ROOT/home/.local/bin/shellcheck\nF\t$ROOT/home/.local/state/dl/tm\nF\t$ROOT/home/.local/bin/tm\nF\t$ROOT/home/.local/state/dl/vault\nF\t$ROOT/home/.local/bin/vault\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/e\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/fastermod\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/fz\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/gh\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ish\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/rage\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/rage-keygen\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/shellcheck\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/tm\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/vault\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/e\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/fastermod\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/fz\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/gh\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ish\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/rage\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/shellcheck\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/tm\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/vault\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }

@@ -7,7 +7,16 @@ export type Tier = (typeof TIERS)[number]
 /** The bridge admits only these tiers. Expert is pi-only: its single route is the pinned Devin max lane. */
 export const BRIDGE_TIERS = ["scout", "mechanic", "worker", "expert"] as const
 export type BridgeTier = (typeof BRIDGE_TIERS)[number]
-export type Effort = "low" | "medium" | "high" | "xhigh" | "max"
+export type Effort = "off" | "low" | "medium" | "high" | "xhigh" | "max"
+
+/** Pi thinking level for a pinned variant. Unknown variants throw instead of silently clamping to a default. */
+export function thinkingLevelForVariant(variant: string): Effort {
+  switch (variant) {
+    case "off": case "low": case "medium": case "high": case "xhigh": case "max":
+      return variant
+    default: throw new Error(`Unapproved Pi thinking level: ${variant}`)
+  }
+}
 
 export const MAX_SUBAGENT_DEPTH = 2 as const
 // pi-subagents silently defaults an unset run to 30 minutes; the deadline is explicit instead.
@@ -25,6 +34,7 @@ export type AllowedChild = { readonly [P in Tier]: ChildOf<P> }
 const PI_MODELS = {
   goDeepSeek: { providerID: "opencode-go", id: "deepseek-v4.1-flash" },
   devinSwe21: { providerID: "devin", id: "swe-2.1" },
+  openRouterDeepSeek1214: { providerID: "openrouter", id: "deepseek/deepseek-v4.1-flash-1214" },
 } as const
 export const PI_MODEL_ALLOWLIST = Object.values(PI_MODELS).map(({ providerID, id }) => `${providerID}/${id}`)
 
@@ -52,6 +62,55 @@ export const DEVIN_TIER_MODELS = {
   readonly expert: { readonly providerID: "devin"; readonly id: "swe-2.1"; readonly variant: "max" }
 }
 export type DevinTier = keyof typeof DEVIN_TIER_MODELS
+
+export const OPENROUTER_PROVIDER_ID = "openrouter" as const
+export const OPENROUTER_MODEL_ID = "deepseek/deepseek-v4.1-flash-1214" as const
+/** Outbound OpenRouter routing constraints for every admitted request on this provider. */
+export const OPENROUTER_ROUTING = {
+  zdr: true,
+  data_collection: "deny",
+  require_parameters: true,
+  allow_fallbacks: false,
+  max_price: { prompt: "0.15", completion: "0.60" },
+} as const
+/** Pi thinking levels mapped to OpenRouter reasoning efforts for the sole eligible model. Unsupported levels stay null so admission fails closed instead of clamping. */
+export const OPENROUTER_THINKING_LEVEL_MAP = {
+  off: "none", minimal: null, low: "low", medium: null, high: "high", xhigh: null, max: "max",
+} as const satisfies Readonly<Record<string, string | null>>
+
+/** The sole eligible OpenRouter model at each tier's exact semantic effort. */
+export const OPENROUTER_TIER_MODELS = {
+  scout: { ...PI_MODELS.openRouterDeepSeek1214, variant: "off" },
+  mechanic: { ...PI_MODELS.openRouterDeepSeek1214, variant: "low" },
+  worker: { ...PI_MODELS.openRouterDeepSeek1214, variant: "high" },
+  expert: { ...PI_MODELS.openRouterDeepSeek1214, variant: "max" },
+} as const satisfies { readonly [P in Tier]: {
+  readonly providerID: "openrouter"
+  readonly id: "deepseek/deepseek-v4.1-flash-1214"
+  readonly variant: Effort
+} }
+export type OpenRouterTier = keyof typeof OPENROUTER_TIER_MODELS
+export const OPENROUTER_AGENT_NAMES = {
+  scout: "openrouter-scout",
+  mechanic: "openrouter-mechanic",
+  worker: "openrouter-worker",
+  expert: "openrouter-expert",
+} as const satisfies Record<Tier, string>
+export const OPENROUTER_DELEGATION = {
+  scout: DELEGATION.scout.map(tier => tier === "scout" ? OPENROUTER_AGENT_NAMES.scout : tier),
+  mechanic: DELEGATION.mechanic.map(tier => tier === "mechanic" ? OPENROUTER_AGENT_NAMES.mechanic : tier),
+  worker: DELEGATION.worker.map(tier => tier === "worker" ? OPENROUTER_AGENT_NAMES.worker : tier),
+  expert: DELEGATION.expert.map(tier => tier === "expert" ? OPENROUTER_AGENT_NAMES.expert : tier),
+} as const satisfies Record<Tier, readonly string[]>
+export function isOpenRouterTier(tier: Tier): tier is OpenRouterTier {
+  return tier in OPENROUTER_TIER_MODELS
+}
+/** The Pi provider a named tier agent belongs to. */
+export function providerForPiAgent(name: string): string {
+  if (name.startsWith("devin-")) return "devin"
+  if (name.startsWith("openrouter-")) return "openrouter"
+  return "opencode-go"
+}
 /**
  * Devin's free tier admits about one concurrent lane and throttles mid-run with
  * short resets, stopping lanes that already have edits. Until that changes, no
@@ -105,6 +164,13 @@ export function assertDelegation<P extends Tier>(parent: P, child: unknown): ass
 /** Exact pins admitted for nested spawns, per tier. */
 export type GoModelRef = { providerID: string; id: string; variant?: string }
 export function tierForModel(model: GoModelRef, readOnly: boolean): Tier {
+  const openRouterTier = (Object.keys(OPENROUTER_TIER_MODELS) as OpenRouterTier[]).find((candidate) => {
+    const expected = OPENROUTER_TIER_MODELS[candidate]
+    return model.providerID === expected.providerID &&
+      model.id === expected.id && model.variant === expected.variant &&
+      readOnly === (candidate === "scout")
+  })
+  if (openRouterTier) return openRouterTier
   const devinTier = (Object.keys(DEVIN_TIER_MODELS) as DevinTier[]).find((candidate) => {
     const expected = DEVIN_TIER_MODELS[candidate]
     return model.providerID === expected.providerID &&

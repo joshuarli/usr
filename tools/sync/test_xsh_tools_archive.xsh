@@ -125,8 +125,8 @@ proc present(step: Step, name: Str) -> Result[Unit, Error] {
   xp.expect(name in step.home, f"missing home entry {name}")
 }
 
-proc stdout_lines(step: Step, prefix: Str) -> List[Str] {
-  [each for each in step.stdout if each.starts_with(prefix)]
+proc progress_lines(step: Step, prefix: Str) -> List[Str] {
+  [each for each in step.stderr if each.starts_with(prefix)]
 }
 
 proc join_err(step: Step) -> Str {
@@ -172,11 +172,11 @@ proc ssh_installs_repeats_and_replaces(c: xp.Case) -> Result[Unit, Error] {
     xp.same_json("release dir", found.get(f"{data}/ssh/releases/release-{SHA}-{host}")?, kit.dir_of(kit.made(c, 0o700)?))?
     xp.same_json("release ssh", found.get(f"{data}/ssh/releases/release-{SHA}-{host}/ssh")?, kit.file_of(0o755, b.digest(b.program("ssh", "1.2.3"))))?
     xp.same_json("record", found.get(".local/state/dl/ssh")?, rig.record_row("\"one\"\n"))?
-    xp.has("installed", steps[0].stdout.join(separator: "\n"), f"✓ Installed {c.root}/home/.local/bin/ssh")?
-    xp.has("download", steps[0].stdout.join(separator: "\n"), f"↓ Downloading ssh-1.2.3-{host}.tar.xz ...")?
+    xp.has("installed", steps[0].stderr.join(separator: "\n"), f"✓ Installed {c.root}/home/.local/bin/ssh")?
+    xp.has("download", steps[0].stderr.join(separator: "\n"), f"↓ Downloading ssh-1.2.3-{host}.tar.xz ...")?
     xp.same_json("repeat home", steps[1].home, found)?
-    xp.has("current", steps[1].stdout.join(separator: "\n"), f"· ssh is current (release-{SHA})")?
-    xp.same_json("repeat output", [each for each in steps[1].stdout if each.starts_with("✓") or each.starts_with("↓")], [])?
+    xp.has("current", steps[1].stderr.join(separator: "\n"), f"· ssh is current (release-{SHA})")?
+    xp.same_json("repeat output", [each for each in steps[1].stderr if each.starts_with("✓") or each.starts_with("↓")], [])?
     xp.same_json("newer current", steps[2].home.get(f"{data}/ssh/current")?, kit.link_of(f"{c.root}/home/{data}/ssh/releases/{second}-{host}"))?
     present(steps[2], f"{data}/ssh/releases/release-{SHA}-{host}")?
     xp.same_json("retagged record", steps[3].home.get(".local/state/dl/ssh")?, rig.record_row("\"three\"\n"))?
@@ -196,8 +196,8 @@ proc oxish_installs_and_reports_the_missing_launcher(c: xp.Case) -> Result[Unit,
     xp.same_json("server", found.get(".local/bin/oxish-server")?, kit.link_of(f"{root}/current/bin/oxish-server"))?
     xp.same_json("session", found.get(".local/bin/oxish-session")?, kit.link_of(f"{root}/current/bin/oxish-session"))?
     xp.same_json("record", found.get(".local/state/dl/oxish-server")?, rig.record_row("\"one\"\n"))?
-    xp.has("installed", steps[0].stdout.join(separator: "\n"), f"✓ Installed {c.root}/home/.local/bin/oxish-server")?
-    xp.has("current", steps[1].stdout.join(separator: "\n"), f"· oxish is current (release-{SHA})")?
+    xp.has("installed", steps[0].stderr.join(separator: "\n"), f"✓ Installed {c.root}/home/.local/bin/oxish-server")?
+    xp.has("current", steps[1].stderr.join(separator: "\n"), f"· oxish is current (release-{SHA})")?
   }
   Ok()
 }
@@ -216,6 +216,24 @@ proc pin_build(c: xp.Case, tool: Str, tag: Str, asset: Str, sha256: Str, reposit
   assets = assets.set(triple(c)?, {name: asset, sha256: sha256})
   tools = tools.set(tool, {repository: repository, tag: tag, assets: assets})
   json.write(location, document.set("tools", tools))?
+  Ok()
+}
+
+proc pinned_bctl_and_player_releases_are_installed_and_newer_ignored(c: xp.Case) -> Result[Unit, Error] {
+  for platform in ["darwin", "linux"] {
+    use_platform(c, platform)?
+    let host = triple(c)?
+    let bctl_steps = trace(c, ["bctl"], [plan("pin_bctl_held"), plan("noop")])?
+    xp.same_json("bctl states", states(bctl_steps[0])?, ["applied"])?
+    xp.same("bctl held release", entry_of(bctl_steps[0], f".local/share/bctl/releases/release-{SHA}-{host}")?[0].require(Str)?, "dir")?
+    absent(bctl_steps[0], f".local/share/bctl/releases/release-{OTHER}-{host}")?
+    xp.same_json("bctl current", states(bctl_steps[1])?, ["current"])?
+    player_host(c, platform)?
+    let player_steps = trace(c, ["player"], [plan("pin_player_held"), plan("noop")])?
+    xp.same_json("player states", states(player_steps[0])?, ["applied", "applied"])?
+    xp.has("player held", player_steps[1].stderr.join(separator: "\n"), "player is current (v1)")?
+    xp.same_json("player current", states(player_steps[1])?, ["current", "current"])?
+  }
   Ok()
 }
 
@@ -250,9 +268,9 @@ proc pinned_build_release_is_installed_and_a_newer_release_is_ignored(c: xp.Case
       xp.same_json("held", entry_of(steps[0], f".local/share/{product}/current")?, kit.link_of(f"{base}/releases/{held}-{host}"))?
       absent(steps[0], f".local/share/{product}/releases/{newer}-{host}")?
       xp.same_json("record", entry_of(steps[0], record)?, rig.record_row("\"one\"\n"))?
-      xp.lacks("newer output", steps[0].stdout.join(separator: ""), "1.3.0")?
+      xp.lacks("newer output", steps[0].stderr.join(separator: ""), "1.3.0")?
       xp.same_json("repeat home", steps[1].home, steps[0].home)?
-      xp.has("current", steps[1].stdout.join(separator: "\n"), f"{product} is current ({held})")?
+      xp.has("current", steps[1].stderr.join(separator: "\n"), f"{product} is current ({held})")?
       xp.same_json("newer", entry_of(steps[2], f".local/share/{product}/current")?, kit.link_of(f"{base}/releases/{newer}-{host}"))?
       xp.same_json("newer record", entry_of(steps[2], record)?, rig.record_row("\"two\"\n"))?
     }
@@ -379,7 +397,7 @@ proc bundle_layout_conflicts(c: xp.Case) -> Result[Unit, Error] {
   }
   let same_release = compare(c, ["ssh"], [plan("ssh_fresh"), plan("ssh_reinstall")])?
   xp.same_json("reinstall home", same_release[1].home, same_release[0].home)?
-  xp.has("reinstalled", same_release[1].stdout.join(separator: "\n"), f"✓ Installed {c.root}/home/.local/bin/ssh")
+  xp.has("reinstalled", same_release[1].stderr.join(separator: "\n"), f"✓ Installed {c.root}/home/.local/bin/ssh")
 }
 
 proc bundle_archive_shapes(c: xp.Case) -> Result[Unit, Error] {
@@ -393,7 +411,7 @@ proc bundle_archive_shapes(c: xp.Case) -> Result[Unit, Error] {
     }
     let zipped = compare(c, ["ssh"], [plan("ssh_zip")])?
     xp.same_json("zip states", states(zipped[0])?, ["applied"])?
-    xp.has("zip download", zipped[0].stdout.join(separator: "\n"), f"↓ Downloading ssh-1.2.3-{triple(c)?}.zip ...")?
+    xp.has("zip download", zipped[0].stderr.join(separator: "\n"), f"↓ Downloading ssh-1.2.3-{triple(c)?}.zip ...")?
   }
   Ok()
 }
@@ -417,7 +435,7 @@ proc mold_installs_its_locked_tar_xz_release(c: xp.Case) -> Result[Unit, Error] 
   let steps = compare(c, ["mold"], [plan("mold_served"), plan("noop")])?
   let body = mold_body(c)?
   let sum = b.digest(body)
-  xp.same_json("states", [states(each)? for each in steps], [["applied"], ["applied"]])?
+  xp.same_json("states", [states(each)? for each in steps], [["applied"], ["current"]])?
   xp.same_json("details", details(steps[1])?, [f"mold {sum[0..12]} is current"])?
   let cache = f"{c.root}/home/.local/share/buildlib/cache/mold/{sum}/bin"
   xp.same_json("mold", entry_of(steps[0], ".local/bin/mold")?, kit.link_of(f"{cache}/mold"))?
@@ -458,16 +476,16 @@ proc bctl_installs_repeats_replaces_and_prunes(c: xp.Case) -> Result[Unit, Error
     absent(steps[0], ".local/share/bctl/releases/.bctl.stale")?
     absent(steps[0], f".local/share/bctl/releases/release-{b.repeated("c", 40)}-{host}")?
     present(steps[0], ".local/share/bctl/releases/notes")?
-    xp.has("installed", steps[0].stdout.join(separator: "\n"), f"✓ Installed {c.root}/home/.local/bin/bctl (release-{SHA})")?
-    xp.has("image download", steps[0].stdout.join(separator: "\n"), f"↓ Downloading base-image-{host}.zip ...")?
+    xp.has("installed", steps[0].stderr.join(separator: "\n"), f"✓ Installed {c.root}/home/.local/bin/bctl (release-{SHA})")?
+    xp.has("image download", steps[0].stderr.join(separator: "\n"), f"↓ Downloading base-image-{host}.zip ...")?
     xp.expect([each for each in steps[0].commands if each.starts_with("bctl image pull base-image --archive ")].len() > 0, "no image pull")?
     xp.expect("bctl doctor" in steps[0].commands, "no doctor run")?
     xp.same_json("repeat home", steps[1].home, found)?
-    xp.has("current", steps[1].stdout.join(separator: "\n"), f"· bctl is current (release-{SHA})")?
+    xp.has("current", steps[1].stderr.join(separator: "\n"), f"· bctl is current (release-{SHA})")?
     xp.same_json("repeat commands", [each for each in steps[1].commands if each.starts_with("bctl ")], [])?
     xp.same_json("newer", steps[2].home.get(".local/share/bctl/current")?, kit.link_of(f"{data}/releases/{second}-{host}"))?
     absent(steps[2], f".local/share/bctl/releases/release-{SHA}-{host}")?
-    xp.has("newer installed", steps[2].stdout.join(separator: "\n"), f"✓ Installed {c.root}/home/.local/bin/bctl ({second})")?
+    xp.has("newer installed", steps[2].stderr.join(separator: "\n"), f"✓ Installed {c.root}/home/.local/bin/bctl ({second})")?
     xp.same_json("forgotten", steps[3].home, steps[2].home)?
   }
   Ok()
@@ -495,7 +513,7 @@ proc bctl_keeps_a_release_a_running_process_uses(c: xp.Case) -> Result[Unit, Err
   let steps = outcome?
   present(steps[0], f".local/share/bctl/releases/release-{b.repeated("d", 40)}-{host}")?
   absent(steps[0], f".local/share/bctl/releases/release-{b.repeated("e", 40)}-{host}")?
-  xp.has("kept", steps[0].stdout.join(separator: "\n"), f"· keeping release-{b.repeated("d", 40)}-{host}: a running bctl process uses it")?
+  xp.has("kept", steps[0].stderr.join(separator: "\n"), f"· keeping release-{b.repeated("d", 40)}-{host}: a running bctl process uses it")?
   xp.expect(f"D\t{busy}" in entry_of(steps[0], ".local/state/sync/dl-owned")?[2].require(List[Str])?, "the busy release is not recorded")
 }
 
@@ -585,12 +603,12 @@ proc ctrs_install_steps(c: xp.Case, platform: Str) -> Result[Unit, Error] {
   xp.same_json(f"{platform} states", states(steps[0])?, ["applied"])?
   xp.same_json("client", first.get(".local/bin/ctrs-client")?, kit.link_of("ctrs"))?
   xp.same_json("ctrs", first.get(".local/bin/ctrs")?, kit.file_of(0o755, b.digest(b.program("ctrs", f"release-{SHA}"))))?
-  xp.has("installed", steps[0].stdout.join(separator: "\n"), f"✓ Installed {base}/.local/bin/ctrs (release-{SHA})")?
-  xp.has("download", steps[0].stdout.join(separator: "\n"), f"↓ Downloading ctrs-{host}.zip ...")?
+  xp.has("installed", steps[0].stderr.join(separator: "\n"), f"✓ Installed {base}/.local/bin/ctrs (release-{SHA})")?
+  xp.has("download", steps[0].stderr.join(separator: "\n"), f"↓ Downloading ctrs-{host}.zip ...")?
   xp.expect(first.get(".local/state/dl/ctrs")?[1].require(Str)?.starts_with(f"release-{SHA}:{host}:ctrs-{host}.zip="), "the ctrs record names no archive")?
   if platform == "darwin" {
     for name in ["Image", "initramfs.cpio", "data.img"] { xp.same(name, first.get(f".local/share/ctrs/guest/{name}")?[0].require(Str)?, "file")? }
-    xp.has("guest download", steps[0].stdout.join(separator: "\n"), "↓ Downloading ctrs-guest.tar.gz ...")?
+    xp.has("guest download", steps[0].stderr.join(separator: "\n"), "↓ Downloading ctrs-guest.tar.gz ...")?
     xp.expect([each for each in steps[0].commands if each.starts_with("codesign --verify --strict ")].len() > 0, "no signature check")?
     xp.expect([each for each in steps[0].commands if each.starts_with("codesign -d --entitlements :- ")].len() > 0, "no entitlement check")?
     absent(steps[0], ".local/bin/ctrs-init")?
@@ -600,9 +618,9 @@ proc ctrs_install_steps(c: xp.Case, platform: Str) -> Result[Unit, Error] {
     absent(steps[0], ".local/share/ctrs")?
   }
   xp.same_json("repeat home", steps[1].home, first)?
-  xp.has("current", steps[1].stdout.join(separator: "\n"), f"· ctrs is current (release-{SHA})")?
-  xp.same_json("repeat output", [each for each in steps[1].stdout if each.starts_with("✓") or each.starts_with("↓")], [])?
-  xp.has("newer", steps[2].stdout.join(separator: "\n"), f"✓ Installed {base}/.local/bin/ctrs ({second})")?
+  xp.has("current", steps[1].stderr.join(separator: "\n"), f"· ctrs is current (release-{SHA})")?
+  xp.same_json("repeat output", [each for each in steps[1].stderr if each.starts_with("✓") or each.starts_with("↓")], [])?
+  xp.has("newer", steps[2].stderr.join(separator: "\n"), f"✓ Installed {base}/.local/bin/ctrs ({second})")?
   xp.same_json("client", steps[4].home.get(".local/bin/ctrs-client")?, kit.link_of("ctrs"))?
   xp.same_json("settled", steps[5].home, steps[4].home)
 }
@@ -617,7 +635,7 @@ proc ctrs_installs_tar_xz(c: xp.Case) -> Result[Unit, Error] {
     use_platform(c, platform)?
     let installed = compare(c, ["ctrs"], [plan("ctrs_tar_xz")])?[0]
     xp.same_json("states", states(installed)?, ["applied"])?
-    xp.has("download", installed.stdout.join(separator: "\n"), f"↓ Downloading ctrs-{triple(c)?}.tar.xz ...")?
+    xp.has("download", installed.stderr.join(separator: "\n"), f"↓ Downloading ctrs-{triple(c)?}.tar.xz ...")?
   }
   Ok()
 }
@@ -712,7 +730,7 @@ proc ffmpeg_installs_steps(c: xp.Case, platform: Str) -> Result[Unit, Error] {
   let host = triple(c)?
   let steps = compare(c, ["ffmpeg"], [plan("ffmpeg_fresh"), plan("noop"), plan("ffmpeg_newer"), plan("ffmpeg_damaged"), plan("ffmpeg_forgotten")])?
   xp.same_json(f"{platform} states", states(steps[0])?, ["applied"])?
-  xp.same_json("repeat output", steps[1].stdout, [f"· ffmpeg is current ({b.R1})"])?
+  xp.same_json("repeat output", steps[1].stderr, [f"· ffmpeg is current ({b.R1})"])?
   present(steps[0], f".local/share/ffmpeg/releases/{b.R1}-{host}-runtime/bin/ffprobe")?
   xp.same_json("newer states", states(steps[2])?, ["applied"])?
   let names = [entry.name for entry in fs.children(fp"{c.root}/home/.local/share/ffmpeg/releases")? |> collect()]
@@ -804,8 +822,8 @@ proc ffmpeg_darwin_signatures_are_checked(c: xp.Case) -> Result[Unit, Error] {
 proc player_installs_steps(c: xp.Case, platform: Str) -> Result[Unit, Error] {
   player_host(c, platform)?
   let steps = compare(c, ["player"], [plan("player_fresh"), plan("noop"), plan("player_newer"), plan("player_retagged"), plan("player_damaged"), plan("player_forgotten", if platform == "darwin" { 1 } else { 0 })])?
-  xp.expect(steps[0].stdout[steps[0].stdout.len() - 1].starts_with("✓ Installed"), "the first run did not end with an install")?
-  xp.same("repeat", steps[1].stdout[steps[1].stdout.len() - 1], "· player is current (v1)")?
+  xp.expect(steps[0].stderr[steps[0].stderr.len() - 1].starts_with("✓ Installed"), "the first run did not end with an install")?
+  xp.same("repeat", steps[1].stderr[steps[1].stderr.len() - 1], "· player is current (v1)")?
   present(steps[2], ".local/share/ffmpeg/pins/player")
 }
 
@@ -1256,6 +1274,14 @@ proc bctl_acts(c: xp.Case, name: Str, arg: Any) -> Result[Unit, Error] {
       b.bctl_release(c, b.Bctl(tag: second, version: "2.0.0", tags: [second, f"release-{SHA}"]))
     }
     "bctl_forgotten" => home(c, ".local/state/dl/bctl").unlink()
+    "pin_bctl_held" => {
+      let held = f"release-{SHA}"
+      let newer = f"release-{OTHER}"
+      b.bctl_release(c, b.Bctl(tag: held))?
+      b.bctl_release(c, b.Bctl(tag: newer, version: "2.0.0", tags: [newer, held]))?
+      let asset = f"bctl-1.0.0-{host}.tar.xz"
+      pin_build(c, "bctl", held, asset, b.digest(fp"{c.root}/gh-served/{held}/{asset}".read_bytes()?), "joshuarli/bctl")
+    }
     "bctl_default" => b.bctl_release(c)
     "bctl_gh_only" => b.fake_gh(c, [f"release-{SHA}"])
     "bctl_refusal" => bctl_refusal(c, kit.str_of(arg)?)
@@ -1948,6 +1974,13 @@ proc player_acts(c: xp.Case, name: Str, arg: Any) -> Result[Unit, Error] {
   let second = f"{b.R2}"
   match name {
     "player_fresh" => served_player(c)
+    "pin_player_held" => {
+      let _ = b.ffmpeg_with(c, b.runtime(platform_name_of(c)?, b.R1, "9.0.2"), b.Ffmpeg())?
+      let _ = player_release(c, Player(tag: "v1"))?
+      let _ = player_release(c, Player(tag: "v2", pin: f"9.0.2+{b.R2}", tags: [["v2", "2026-03-02T00:00:00Z"], ["v1", "2026-01-02T00:00:00Z"]], etag: "\"two\""))?
+      let asset = if darwin { "Player-aarch64-apple-darwin.zip" } else { "player-x86_64-linux-musl.tar.gz" }
+      pin_build(c, "player", "v1", asset, served_digest(c, "v1", asset, "joshuarli/play")?, "joshuarli/play")
+    }
     "player_aarch64" => served_player(c, Player(), b.runtime("linux-aarch64", b.R1, "9.0.2"))
     "player_newer" => {
       let _ = b.ffmpeg_release(c, b.Ffmpeg(tag: b.R2, tags: both_tags(b.R2)))?
@@ -2085,6 +2118,7 @@ proc cases() -> Result[List[Str], Error] {
     "ssh_installs_repeats_and_replaces_like_python",
     "oxish_installs_and_reports_the_missing_launcher_like_python",
     "a_pinned_ffmpeg_release_is_installed_and_a_newer_release_is_ignored",
+    "pinned_bctl_and_player_releases_are_installed_and_newer_ignored",
     "a_pinned_build_release_is_installed_and_a_newer_release_is_ignored",
     "old_build_releases_are_pruned_to_the_current_and_one_previous",
     "a_pinned_build_release_that_differs_from_its_pin_is_refused",
@@ -2129,6 +2163,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "ssh_installs_repeats_and_replaces_like_python" => ssh_installs_repeats_and_replaces(c)
     "oxish_installs_and_reports_the_missing_launcher_like_python" => oxish_installs_and_reports_the_missing_launcher(c)
     "a_pinned_ffmpeg_release_is_installed_and_a_newer_release_is_ignored" => pinned_ffmpeg_release_is_installed_and_a_newer_release_is_ignored(c)
+    "pinned_bctl_and_player_releases_are_installed_and_newer_ignored" => pinned_bctl_and_player_releases_are_installed_and_newer_ignored(c)
     "a_pinned_build_release_is_installed_and_a_newer_release_is_ignored" => pinned_build_release_is_installed_and_a_newer_release_is_ignored(c)
     "old_build_releases_are_pruned_to_the_current_and_one_previous" => old_build_releases_are_pruned_to_the_current_and_one_previous(c)
     "a_pinned_build_release_that_differs_from_its_pin_is_refused" => a_pinned_build_release_that_differs_from_its_pin_is_refused(c)

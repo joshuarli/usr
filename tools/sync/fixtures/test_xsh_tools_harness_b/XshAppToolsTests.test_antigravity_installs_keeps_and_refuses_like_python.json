@@ -37,11 +37,11 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Installing Antigravity CLI ...",
    "✓ Installed Antigravity CLI ($ROOT/home/.local/bin/agy)"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -78,10 +78,10 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· agy is installed"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [
@@ -121,10 +121,10 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Installing Antigravity CLI ...",
    "✓ Installed Antigravity CLI ($ROOT/home/.local/bin/agy)"
-  ]
+  ],
+  "stdout": []
  }
 ]

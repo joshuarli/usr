@@ -36,11 +36,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading fx v1 (macos-aarch64) ...",
    "✗ Skipping fx: fx-macos-aarch64.tar.gz signature verification failed"
   ],
-  "stdout": [
-   "↓ Downloading fx v1 (macos-aarch64) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -79,11 +78,10 @@
    ]
   },
   "stderr": [
-   "✗ Skipping fx: $ROOT/home/.local/bin/fx already exists outside dl management"
-  ],
-  "stdout": [
+   "✗ Skipping fx: $ROOT/home/.local/bin/fx already exists outside dl management",
    "✓ Wrote $ROOT/home/.fx/settings.json"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -122,11 +120,10 @@
    ]
   },
   "stderr": [
-   "✗ Skipping fx: $ROOT/home/.local/bin/fx already exists outside dl management"
-  ],
-  "stdout": [
+   "✗ Skipping fx: $ROOT/home/.local/bin/fx already exists outside dl management",
    "✓ Wrote $ROOT/home/.fx/settings.json"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],

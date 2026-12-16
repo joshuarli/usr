@@ -32,13 +32,13 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
    "↓ Downloading player-x86_64-linux-musl.tar.gz ...",
    "✓ Installed $ROOT/home/.local/bin/player (v1)"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -94,7 +94,7 @@
    ".local/state/dl/ffmpeg": "file 644 text:release-1111111111111111111111111111111111111111\n",
    ".local/state/dl/player": "file 644 text:v1:\"one\"\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/share/ffmpeg\nE\t$ROOT/home/.local/share/ffmpeg/releases\nD\t$ROOT/home/.local/share/ffmpeg/releases/release-1111111111111111111111111111111111111111-x86_64-unknown-linux-musl-runtime\nF\t$ROOT/home/.local/bin/ffmpeg\nF\t$ROOT/home/.local/bin/ffprobe\nF\t$ROOT/home/.local/share/ffmpeg/current\nF\t$ROOT/home/.local/state/dl/ffmpeg\nE\t$ROOT/home/.local/share/ffmpeg/pins\nE\t$ROOT/home/.local/share/player\nE\t$ROOT/home/.local/share/player/releases\nD\t$ROOT/home/.local/share/player/releases/v1-54cf1f9ac146\nF\t$ROOT/home/.local/bin/player\nF\t$ROOT/home/.local/share/ffmpeg/pins/player\nF\t$ROOT/home/.local/share/player/current\nF\t$ROOT/home/.local/state/dl/player\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/share/ffmpeg\nE\t$ROOT/home/.local/share/ffmpeg/releases\nF\t$ROOT/home/.local/share/ffmpeg/current\nF\t$ROOT/home/.local/state/dl/ffmpeg\nF\t$ROOT/home/.local/bin/ffmpeg\nF\t$ROOT/home/.local/bin/ffprobe\nD\t$ROOT/home/.local/share/ffmpeg/releases/release-1111111111111111111111111111111111111111-x86_64-unknown-linux-musl-runtime\nE\t$ROOT/home/.local/share/ffmpeg/pins\nF\t$ROOT/home/.local/share/ffmpeg/pins/player\nE\t$ROOT/home/.local/share/player\nE\t$ROOT/home/.local/share/player/releases\nF\t$ROOT/home/.local/share/player/current\nD\t$ROOT/home/.local/share/player/releases/v1-54cf1f9ac146\nF\t$ROOT/home/.local/bin/player\nF\t$ROOT/home/.local/state/dl/player\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/ffmpeg\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ffprobe\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/player\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/ffmpeg/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/ffmpeg/pins/player\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/ffmpeg/releases/release-1111111111111111111111111111111111111111-x86_64-unknown-linux-musl-runtime\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/share/player/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/player/releases/v1-54cf1f9ac146\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/ffmpeg\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/player\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }
@@ -132,13 +132,13 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
    "↓ Downloading player-x86_64-linux-musl.tar.gz ...",
    "✓ Installed $ROOT/home/.local/bin/player (v1)"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -195,7 +195,7 @@
    ".local/state/dl/ffmpeg": "file 644 text:release-1111111111111111111111111111111111111111\n",
    ".local/state/dl/player": "file 644 text:v1:\"one\"\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/ffmpeg\nE\t$ROOT/home/.local/share/ffmpeg/releases\nD\t$ROOT/home/.local/share/ffmpeg/releases/release-1111111111111111111111111111111111111111-x86_64-unknown-linux-musl-runtime\nF\t$ROOT/home/.local/bin/ffmpeg\nF\t$ROOT/home/.local/bin/ffprobe\nF\t$ROOT/home/.local/share/ffmpeg/current\nF\t$ROOT/home/.local/state/dl/ffmpeg\nE\t$ROOT/home/.local/share/ffmpeg/pins\nD\t$ROOT/home/.local/share/player/releases/v1-54cf1f9ac146\nF\t$ROOT/home/.local/bin/player\nF\t$ROOT/home/.local/share/ffmpeg/pins/player\nF\t$ROOT/home/.local/share/player/current\nF\t$ROOT/home/.local/state/dl/player\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/ffmpeg\nE\t$ROOT/home/.local/share/ffmpeg/releases\nF\t$ROOT/home/.local/share/ffmpeg/current\nF\t$ROOT/home/.local/state/dl/ffmpeg\nF\t$ROOT/home/.local/bin/ffmpeg\nF\t$ROOT/home/.local/bin/ffprobe\nD\t$ROOT/home/.local/share/ffmpeg/releases/release-1111111111111111111111111111111111111111-x86_64-unknown-linux-musl-runtime\nE\t$ROOT/home/.local/share/ffmpeg/pins\nF\t$ROOT/home/.local/share/ffmpeg/pins/player\nF\t$ROOT/home/.local/share/player/current\nF\t$ROOT/home/.local/bin/player\nF\t$ROOT/home/.local/state/dl/player\nD\t$ROOT/home/.local/share/player/releases/v1-54cf1f9ac146\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/ffmpeg\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ffprobe\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/player\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/ffmpeg/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/ffmpeg/pins/player\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/ffmpeg/releases/release-1111111111111111111111111111111111111111-x86_64-unknown-linux-musl-runtime\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/share/player/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/player/releases/v1-54cf1f9ac146\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/ffmpeg\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/player\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }
@@ -233,13 +233,13 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
    "↓ Downloading player-x86_64-linux-musl.tar.gz ...",
    "✓ Installed $ROOT/home/.local/bin/player (v1)"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -295,7 +295,7 @@
    ".local/state/dl/ffmpeg": "file 644 text:release-1111111111111111111111111111111111111111\n",
    ".local/state/dl/player": "file 644 text:v1:\"one\"\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/ffmpeg\nE\t$ROOT/home/.local/share/ffmpeg/releases\nD\t$ROOT/home/.local/share/ffmpeg/releases/release-1111111111111111111111111111111111111111-x86_64-unknown-linux-musl-runtime\nF\t$ROOT/home/.local/bin/ffmpeg\nF\t$ROOT/home/.local/bin/ffprobe\nF\t$ROOT/home/.local/share/ffmpeg/current\nF\t$ROOT/home/.local/state/dl/ffmpeg\nE\t$ROOT/home/.local/share/ffmpeg/pins\nE\t$ROOT/home/.local/share/player/releases\nD\t$ROOT/home/.local/share/player/releases/v1-54cf1f9ac146\nF\t$ROOT/home/.local/bin/player\nF\t$ROOT/home/.local/share/ffmpeg/pins/player\nF\t$ROOT/home/.local/share/player/current\nF\t$ROOT/home/.local/state/dl/player\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/ffmpeg\nE\t$ROOT/home/.local/share/ffmpeg/releases\nF\t$ROOT/home/.local/share/ffmpeg/current\nF\t$ROOT/home/.local/state/dl/ffmpeg\nF\t$ROOT/home/.local/bin/ffmpeg\nF\t$ROOT/home/.local/bin/ffprobe\nD\t$ROOT/home/.local/share/ffmpeg/releases/release-1111111111111111111111111111111111111111-x86_64-unknown-linux-musl-runtime\nE\t$ROOT/home/.local/share/ffmpeg/pins\nF\t$ROOT/home/.local/share/ffmpeg/pins/player\nE\t$ROOT/home/.local/share/player/releases\nF\t$ROOT/home/.local/bin/player\nF\t$ROOT/home/.local/state/dl/player\nD\t$ROOT/home/.local/share/player/releases/v1-54cf1f9ac146\nF\t$ROOT/home/.local/share/player/current\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/ffmpeg\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ffprobe\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/player\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/ffmpeg/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/ffmpeg/pins/player\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/ffmpeg/releases/release-1111111111111111111111111111111111111111-x86_64-unknown-linux-musl-runtime\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/share/player/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/player/releases/v1-54cf1f9ac146\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/ffmpeg\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/player\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }
@@ -333,13 +333,13 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
    "↓ Downloading player-x86_64-linux-musl.tar.gz ...",
    "✓ Installed $ROOT/home/.local/bin/player (v1)"
   ],
+  "stdout": [],
   "tree": {
    ".local": "dir 755",
    ".local/bin": "dir 755",
@@ -396,7 +396,7 @@
    ".local/state/dl/ffmpeg": "file 644 text:release-1111111111111111111111111111111111111111\n",
    ".local/state/dl/player": "file 644 text:v1:\"one\"\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/ffmpeg\nE\t$ROOT/home/.local/share/ffmpeg/releases\nD\t$ROOT/home/.local/share/ffmpeg/releases/release-1111111111111111111111111111111111111111-x86_64-unknown-linux-musl-runtime\nF\t$ROOT/home/.local/bin/ffmpeg\nF\t$ROOT/home/.local/bin/ffprobe\nF\t$ROOT/home/.local/share/ffmpeg/current\nF\t$ROOT/home/.local/state/dl/ffmpeg\nE\t$ROOT/home/.local/share/ffmpeg/pins\nD\t$ROOT/home/.local/share/player/releases/v1-54cf1f9ac146\nF\t$ROOT/home/.local/bin/player\nF\t$ROOT/home/.local/share/ffmpeg/pins/player\nF\t$ROOT/home/.local/share/player/current\nF\t$ROOT/home/.local/state/dl/player\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/ffmpeg\nE\t$ROOT/home/.local/share/ffmpeg/releases\nF\t$ROOT/home/.local/share/ffmpeg/current\nF\t$ROOT/home/.local/state/dl/ffmpeg\nF\t$ROOT/home/.local/bin/ffmpeg\nF\t$ROOT/home/.local/bin/ffprobe\nD\t$ROOT/home/.local/share/ffmpeg/releases/release-1111111111111111111111111111111111111111-x86_64-unknown-linux-musl-runtime\nE\t$ROOT/home/.local/share/ffmpeg/pins\nF\t$ROOT/home/.local/share/ffmpeg/pins/player\nF\t$ROOT/home/.local/share/player/current\nF\t$ROOT/home/.local/bin/player\nF\t$ROOT/home/.local/state/dl/player\nD\t$ROOT/home/.local/share/player/releases/v1-54cf1f9ac146\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/ffmpeg\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ffprobe\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/player\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/ffmpeg/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/ffmpeg/pins/player\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/ffmpeg/releases/release-1111111111111111111111111111111111111111-x86_64-unknown-linux-musl-runtime\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/share/player/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/player/releases/v1-54cf1f9ac146\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/ffmpeg\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/player\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }

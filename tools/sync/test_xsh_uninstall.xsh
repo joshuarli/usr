@@ -24,6 +24,7 @@ const PROVE = "XshUninstallTests.test_prove_records_the_proofs_older_records_lac
 const DRIFTED = "XshUninstallTests.test_prove_accepts_a_drifted_path_only_when_asked"
 const FAILED = "XshUninstallTests.test_a_failed_install_never_lets_prove_and_uninstall_delete_a_users_launcher"
 const INTENT = "XshUninstallTests.test_prove_leaves_an_install_intent_alone_and_the_next_install_proves_it"
+const STALE = "XshUninstallTests.test_prove_clears_a_stale_intent_whose_path_is_gone"
 const SYMLINKED = "XshUninstallTests.test_a_cache_directory_through_a_symlinked_parent_keeps_its_tree"
 const OTHER_CACHE = "XshUninstallTests.test_a_changed_directory_under_the_cache_other_than_pi_releases_is_refused"
 const TARGET = "XshUninstallTests.test_refuses_a_target_other_than_home"
@@ -378,6 +379,33 @@ proc a_failed_install_never_lets_prove_and_uninstall_delete_a_users_launcher(c: 
   xp.same("launcher", launcher.read_text()?, "the user's own fd\n")
 }
 
+proc prove_clears_a_stale_intent_whose_path_is_gone(c: xp.Case) -> Result[Unit, Error] {
+  rig.setup(c, true)?
+  let _ = interrupted_install(c, false)?
+  var lines: List[Str] = []
+  for line in owned_lines(c)? {
+    if line.starts_with("D\t") or line.starts_with("F\t") { lines = lines.push(line) }
+  }
+  xp.expect(lines.len() > 0, "the interrupted install recorded no intent")?
+  var gone: List[Str] = []
+  var present: List[Str] = []
+  for line in lines {
+    let item = Path(line.split("\t", maxsplit: 1)[1])
+    if xp.has_entry(item) { present = present.push(line) } else { gone = gone.push(line) }
+  }
+  xp.expect(gone.len() > 0, "no intent path is absent")?
+  xp.expect(present.len() > 0, "no intent path exists")?
+  let proved = sync(c, ["prove"])?
+  xp.same_int("prove exit", proved.code, 0)?
+  for line in gone { xp.has("cleared", proved.out, f"cleared stale intent: {line.split("\t", maxsplit: 1)[1]}")? }
+  for line in present { xp.has("intent", proved.out, f"intent: {line.split("\t", maxsplit: 1)[1]}")? }
+  let after = owned_lines(c)?
+  for line in gone { xp.expect(line not in after, f"stale intent still recorded: {line}")? }
+  for line in present { xp.expect(line in after, f"present intent dropped: {line}")? }
+  let again = sync(c, ["prove"])?
+  xp.lacks("second prove", again.out, "cleared stale intent")
+}
+
 proc prove_leaves_an_install_intent_alone_and_the_next_install_proves_it(c: xp.Case) -> Result[Unit, Error] {
   rig.setup(c, true)?
   let launcher = interrupted_install(c, false)?
@@ -492,7 +520,7 @@ proc a_corrupted_fixture_fails_the_replay(c: xp.Case) -> Result[Unit, Error] {
   Ok()
 }
 
-const CASES = [REMOVES, MODIFIED, FOREIGN, OUTSIDE, DIRECTORIES, CHANGED, KACHE, PYCACHE, COUNTED, PRUNED, SHARED, OUTSIDE_CACHE, PROVE, DRIFTED, FAILED, INTENT,
+const CASES = [REMOVES, MODIFIED, FOREIGN, OUTSIDE, DIRECTORIES, CHANGED, KACHE, PYCACHE, COUNTED, PRUNED, SHARED, OUTSIDE_CACHE, PROVE, DRIFTED, FAILED, INTENT, STALE,
                SYMLINKED, OTHER_CACHE, TARGET]
 const REPLAY_CASES = [CORRUPTED]
 
@@ -514,6 +542,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "XshUninstallTests.test_prove_accepts_a_drifted_path_only_when_asked" => prove_accepts_a_drifted_path_only_when_asked(c)
     "XshUninstallTests.test_a_failed_install_never_lets_prove_and_uninstall_delete_a_users_launcher" => a_failed_install_never_lets_prove_and_uninstall_delete_a_users_launcher(c)
     "XshUninstallTests.test_prove_leaves_an_install_intent_alone_and_the_next_install_proves_it" => prove_leaves_an_install_intent_alone_and_the_next_install_proves_it(c)
+    "XshUninstallTests.test_prove_clears_a_stale_intent_whose_path_is_gone" => prove_clears_a_stale_intent_whose_path_is_gone(c)
     "XshUninstallTests.test_a_cache_directory_through_a_symlinked_parent_keeps_its_tree" => a_cache_directory_through_a_symlinked_parent_keeps_its_tree(c)
     "XshUninstallTests.test_a_changed_directory_under_the_cache_other_than_pi_releases_is_refused" => a_changed_directory_under_the_cache_other_than_pi_releases_is_refused(c)
     "XshUninstallTests.test_refuses_a_target_other_than_home" => refuses_a_target_other_than_home(c)

@@ -25,11 +25,11 @@
     "state": "failed"
    }
   ],
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "↓ Installing Pi runtime pi-headless-usr-1.10.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ..."
   ],
+  "stdout": [],
   "tree": {
    ".cache": [
     "dir",

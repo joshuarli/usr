@@ -122,7 +122,7 @@ done
 
 mode="${FAKE_CODEX_MODE:-success}"
 tid="${FAKE_CODEX_THREAD:-thread-codex-1}"
-model_ev="${FAKE_CODEX_RESOLVED_MODEL:-gpt-6.2-sol}"
+model_ev="${FAKE_CODEX_RESOLVED_MODEL:-gpt-6.1-terra}"
 effort_ev="${FAKE_CODEX_RESOLVED_EFFORT:-medium}"
 
 if [ "${FAKE_CODEX_WRITE_ROLLOUT:-1}" = "1" ]; then
@@ -286,8 +286,8 @@ proc test_codex_tier_and_config_bypass(launcher: Path, scratch: Path) -> Result[
   assert_eq_int("codex worker exit", res1.code, 0)?
   let logged1 = log.read_text()?
   assert_true("codex -C cwd", f"[-C][{work_dir.resolve()?.display()}]" in logged1)?
-  assert_true("codex worker model from policy", "[-m][gpt-6.2-sol]" in logged1)?
-  assert_true("codex worker effort from policy", "[-c][model_reasoning_effort=medium]" in logged1)?
+  assert_true("codex worker model from policy", "[-m][gpt-6.1-terra]" in logged1)?
+  assert_true("codex worker effort from policy", "[-c][model_reasoning_effort=high]" in logged1)?
   assert_true("codex omits bypass when config is trusted", !("--dangerously-bypass-approvals-and-sandbox" in logged1))?
   assert_true("codex reads stdin -", "[--json][-o]" in logged1 and "[-]\n" in logged1)?
   assert_true("codex received brief on stdin", "STDIN=implement feature x" in logged1)?
@@ -295,12 +295,12 @@ proc test_codex_tier_and_config_bypass(launcher: Path, scratch: Path) -> Result[
   let rec1 = read_json_map(fp"{out1}/run.json")?
   assert_eq_str("harness", str_at(rec1, "harness")?, "codex")?
   assert_eq_str("tier", opt_str_at(rec1, "tier")? ?? "", "worker")?
-  assert_eq_str("requested.model", str_at(map_at(rec1, "requested")?, "model")?, "gpt-6.2-sol")?
-  assert_eq_str("requested.effort", opt_str_at(map_at(rec1, "requested")?, "effort")? ?? "", "medium")?
+  assert_eq_str("requested.model", str_at(map_at(rec1, "requested")?, "model")?, "gpt-6.1-terra")?
+  assert_eq_str("requested.effort", opt_str_at(map_at(rec1, "requested")?, "effort")? ?? "", "high")?
   assert_eq_str("ids.thread_id", opt_str_at(map_at(rec1, "ids")?, "thread_id")? ?? "", "thread-codex-1")?
   let ev1 = map_at(rec1, "model_evidence")?
   assert_eq_str("model_evidence.level", str_at(ev1, "level")?, "resolved")?
-  assert_eq_str("model_evidence.resolved", opt_str_at(ev1, "resolved")? ?? "", "gpt-6.2-sol")?
+  assert_eq_str("model_evidence.resolved", opt_str_at(ev1, "resolved")? ?? "", "gpt-6.1-terra")?
   let comp1 = map_at(rec1, "completion")?
   assert_eq_str("transport.state", str_at(map_at(comp1, "transport")?, "state")?, "exited")?
   assert_eq_str("transport.terminal_event", opt_str_at(map_at(comp1, "transport")?, "terminal_event")? ?? "", "turn.completed")?
@@ -516,7 +516,7 @@ proc test_policy_prohibitions_and_validation(launcher: Path, scratch: Path) -> R
   brief.write("hi")?
   let env0 = base_env(fake_bin, home_dir, {})
 
-  for banned in ["gemini-4-carbon", "gemini-4-carbon-high", "gpt-6-astra", "gpt-6.1-astra", "gpt-6.2-astra", "gpt-6.1-terra", "claude-fable", "fable"] {
+  for banned in ["gemini-4-carbon", "gemini-4-carbon-high", "gpt-6-astra", "gpt-6.1-astra", "gpt-6.2-astra", "claude-fable", "fable"] {
     let harness = if "gemini" in banned { "agy" } else { "codex" }
     let res = invoke(launcher, ["run", harness, "--model", banned, "--cwd", work_dir.display(), "--brief", brief.display()], env0)?
     assert_eq_int(f"banned model {banned} refused", res.code, 2)?
@@ -808,8 +808,8 @@ proc test_claude_tiers_and_record(launcher: Path, scratch: Path) -> Result[Unit,
   assert_eq_int("claude expert run exit", res2.code, 0)?
   let rec2 = wait_json(launcher, r, out2, {})?
   assert_eq_str("claude expert model from policy", str_at(map_at(rec2, "requested")?, "model")?, "opus")?
-  assert_eq_str("claude expert effort from policy", opt_str_at(map_at(rec2, "requested")?, "effort")? ?? "", "xhigh")?
-  assert_true("claude expert argv", "[--model][opus][--effort][xhigh]" in r.claude_log.read_text()?)?
+  assert_eq_str("claude expert effort from policy", opt_str_at(map_at(rec2, "requested")?, "effort")? ?? "", "medium")?
+  assert_true("claude expert argv", "[--model][opus][--effort][medium]" in r.claude_log.read_text()?)?
 
   let out3 = fp"{r.root}/run3"
   r.claude_log.write("")?
@@ -1114,6 +1114,48 @@ proc real_tmux_binary() -> Result[Str?, Error] {
 }
 
 # Two waiters auto-continuing the same waiting lane must not both start the next turn.
+# Two waiters over a lock whose owner crashed (dead pid, never released) must still continue once.
+proc test_claude_concurrent_waiters_reclaim_dead_lock(launcher: Path, scratch: Path) -> Result[Unit, Error] {
+  let r = rig(scratch, "claude_concurrent_dead_lock")?
+  let out = fp"{r.root}/lane"
+  let gate = fp"{r.root}/gate-2"
+  defer { let _ = gate.write("") }
+  let modes = fp"{r.root}/modes"
+  modes.write(f"waiting\nsuccess@{gate.display()}\n")?
+  let env_m: Map[Str] = {FAKE_CLAUDE_MODES: modes.display()}
+  let _ = run_claude(launcher, r, ["--tier", "worker", "--out", out.display()], env_m)?
+  let first = wait_json(launcher, r, out, env_m)?
+  assert_eq_str("turn 1 is waiting", exec_status(first)?, "ended-with-background-work")?
+  mkdir_p(fp"{out}/.lock")?
+  fp"{out}/.lock/pid".write("2147483000\n")?
+  r.claude_log.write("")?
+  r.tmux_log.write("")?
+  let w1 = fp"{r.root}/w1.json"
+  let w2 = fp"{r.root}/w2.json"
+  let c1 = fp"{r.root}/c1"
+  let c2 = fp"{r.root}/c2"
+  let one = shell_quote(launcher.display()) + " wait " + shell_quote(out.display()) + " --timeout 60 --auto-continue 2 --json"
+  let command = one + " > " + shell_quote(w1.display()) + " & p1=$!; " +
+    one + " > " + shell_quote(w2.display()) + " & p2=$!; sleep 3; : > " + shell_quote(gate.display()) +
+    "; wait $p1; echo $? > " + shell_quote(c1.display()) +
+    "; wait $p2; echo $? > " + shell_quote(c2.display())
+  let racers = invoke(p"/bin/sh", ["-c", command], rig_env(r, env_m))?
+  assert_eq_int("the waiter shell exits", racers.code, 0)?
+  assert_eq_str("first waiter exits 0", c1.read_text()?.trim(), "0")?
+  assert_eq_str("second waiter exits 0", c2.read_text()?.trim(), "0")?
+  let rec1 = read_json_map(w1)?
+  let rec2 = read_json_map(w2)?
+  assert_eq_int("one turn was continued", int_at(rec1, "turns")?, 2)?
+  assert_eq_int("the other waiter saw the same lane", int_at(rec2, "turns")?, 2)?
+  assert_eq_int("one continue is counted", int_at(map_at(rec1, "turn_guard")?, "continues")?, 1)?
+  let calls = r.claude_log.read_text()?.split("ARGS=").len() - 1
+  assert_eq_int("claude ran once for the continued turn", calls, 1)?
+  let starts = r.tmux_log.read_text()?.split("NEW_SESSION=agent-run-lane-t2").len() - 1
+  assert_eq_int("one tmux session was started for the continued turn", starts, 1)?
+  assert_true("the reclaimed lock is released", !fp"{out}/.lock".exists()?)?
+  assert_eq_int("no reclaim leftovers", [entry.name for entry in fs.children(out)? if entry.name.starts_with(".lock.stale.")].len(), 0)
+}
+
 proc test_claude_concurrent_auto_continue(launcher: Path, scratch: Path) -> Result[Unit, Error] {
   let r = rig(scratch, "claude_concurrent")?
   let out = fp"{r.root}/lane"
@@ -1232,6 +1274,8 @@ proc test_claude_real_tmux_resume(launcher: Path, scratch: Path) -> Result[Unit,
   }
   let real_tmux = found_tmux ?? ""
   let r = rig(scratch, "claude_real_resume")?
+  let real_flock = process.which("flock") is Ok(_)
+  if real_flock { fp"{r.fake_bin}/flock".unlink()? }
   let tmx = private_tmux_dir()?
   let sock = private_tmux_socket(tmx)?
   install_private_tmux(r.fake_bin, real_tmux, sock)?
@@ -1263,7 +1307,11 @@ proc test_claude_real_tmux_resume(launcher: Path, scratch: Path) -> Result[Unit,
   let rec_mid = json.decode(mid.stdout)?.require(Map[Any])?
   assert_eq_str("turn 2 is running, not the finished turn 1", str_at(map_at(map_at(rec_mid, "completion")?, "transport")?, "state")?, "running")?
   assert_eq_str("running execution", exec_status(rec_mid)?, "running")?
-  assert_eq_str("turn 2 takes the lane's slot again once turn 1 released it", opt_str_at(map_at(rec_mid, "slot")?, "id")? ?? "", "1")?
+  if real_flock {
+    assert_eq_str("turn 2 takes slot 2: turn 1's background process inherited the real flock", opt_str_at(map_at(rec_mid, "slot")?, "id")? ?? "", "2")?
+  } else {
+    assert_eq_str("turn 2 takes the lane's slot again once turn 1 released it (fake flock)", opt_str_at(map_at(rec_mid, "slot")?, "id")? ?? "", "1")?
+  }
   gate2.write("")?
   let done = wait_json(launcher, r, out, env_all)?
   assert_eq_int("two turns ran", int_at(done, "turns")?, 2)?
@@ -1715,15 +1763,14 @@ proc accept_fixture(scratch: Path, name: Str, usr_root: Path) -> Result[AcceptRi
 
 proc write_gh_files_full(
   r: AcceptRig, head_sha: Str, base_sha: Str, state: Str, draft: Bool, mergeable: Str,
-  checks_json: Str, head_ref: Str, is_cross: Bool, head_repo: Str, base_repo: Str, base_ref: Str,
+  checks_json: Str, head_ref: Str, is_cross: Bool, head_repo: Str, base_ref: Str,
 ) -> Result[Unit, Error] {
   let url = "https://github.com/owner/repo/pull/7"
   let draft_text = if draft { "true" } else { "false" }
   let cross_text = if is_cross { "true" } else { "false" }
   let repo_fields = "\"baseRefName\":" + json.encode(base_ref)? +
     ",\"isCrossRepository\":" + cross_text +
-    ",\"headRepository\":{\"nameWithOwner\":" + json.encode(head_repo)? + "}" +
-    ",\"baseRepository\":{\"nameWithOwner\":" + json.encode(base_repo)? + "}"
+    ",\"headRepository\":{\"nameWithOwner\":" + json.encode(head_repo)? + "}"
   let open_body = "{\"state\":" + json.encode(state)? + ",\"isDraft\":" + draft_text +
     ",\"mergeable\":" + json.encode(mergeable)? + ",\"headRefName\":" + json.encode(head_ref)? +
     ",\"headRefOid\":" + json.encode(head_sha)? + ",\"baseRefOid\":" + json.encode(base_sha)? +
@@ -1742,7 +1789,7 @@ proc write_gh_files_full(
 proc write_gh_files(
   r: AcceptRig, head_sha: Str, state: Str, draft: Bool, mergeable: Str, checks_json: Str,
 ) -> Result[Unit, Error] {
-  write_gh_files_full(r, head_sha, r.base_sha, state, draft, mergeable, checks_json, r.branch, false, "owner/repo", "owner/repo", "main")
+  write_gh_files_full(r, head_sha, r.base_sha, state, draft, mergeable, checks_json, r.branch, false, "owner/repo", "main")
 }
 
 proc write_default_view(r: AcceptRig) -> Result[Unit, Error] {
@@ -1991,6 +2038,46 @@ proc test_accept_dry_run_mutates_nothing(launcher: Path, scratch: Path) -> Resul
   Ok()
 }
 
+proc test_accept_pending_merge_and_reruns(launcher: Path, scratch: Path) -> Result[Unit, Error] {
+  let usr_root = launcher.parent().parent().parent().parent().parent()
+  let r_pending = accept_fixture(scratch, "accept_pending_merge", usr_root)?
+  write_default_view(r_pending)?
+  write_succeeded_local_run(r_pending)?
+  patch_file(fp"{r_pending.gh_dir}/view.json", "\"mergeCommit\":null}", "\"mergeCommit\":null,\"autoMergeRequest\":{}}")?
+  let pending = run_accept(launcher, r_pending, [], {FAKE_GH_MERGE_RESULT: "fail-open"})?
+  assert_eq_int("a pending auto-merge exits 5", pending.code, 5)?
+  assert_true("pending merge is named", "auto-merge pending" in pending.stderr)?
+  assert_true("pending merge retires nothing", r_pending.lane.is_dir() ?? false)?
+
+  let r_merged = accept_fixture(scratch, "accept_already_merged", usr_root)?
+  write_default_view(r_merged)?
+  write_succeeded_local_run(r_merged)?
+  let env_merged = accept_rig_env(r_merged, {})
+  let merge_script = "set -e; old=$(git --git-dir=" + shell_quote(r_merged.origin.display()) + " rev-parse refs/heads/main); " +
+    "head=$(git --git-dir=" + shell_quote(r_merged.origin.display()) + " rev-parse refs/heads/feat/lane); " +
+    "tree=$(git --git-dir=" + shell_quote(r_merged.origin.display()) + " rev-parse \"$head^{tree}\"); " +
+    "sha=$(printf 'merge pr\\n' | GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.com GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.com git --git-dir=" + shell_quote(r_merged.origin.display()) + " commit-tree \"$tree\" -p \"$old\" -p \"$head\"); " +
+    "git --git-dir=" + shell_quote(r_merged.origin.display()) + " update-ref refs/heads/main \"$sha\" \"$old\"; printf '%s' \"$sha\""
+  let merged_run = invoke(p"/bin/sh", ["-c", merge_script], env_merged)?
+  assert_eq_int("fixture merge runs", merged_run.code, 0)?
+  let merge_sha = merged_run.stdout.trim()
+  patch_file(fp"{r_merged.gh_dir}/view.json", "\"state\":\"OPEN\"", "\"state\":\"MERGED\"")?
+  patch_file(fp"{r_merged.gh_dir}/view.json", "\"mergeCommit\":null}", "\"mergeCommit\":{\"oid\":\"" + merge_sha + "\"}}")?
+  let rerun = run_accept(launcher, r_merged, [], {})?
+  assert_eq_int("a rerun on an already-merged PR closes out", rerun.code, 0)?
+  assert_true("rerun retires the worktree", !r_merged.lane.exists()?)?
+  let rec_merged = read_json_map(fp"{r_merged.run_dir}/run.json")?
+  assert_eq_str("rerun records the merge sha", str_at(map_at(rec_merged, "accept")?, "merge_sha")?, merge_sha)?
+
+  let r_sibling = accept_fixture(scratch, "accept_sibling_branch", usr_root)?
+  write_default_view(r_sibling)?
+  write_succeeded_local_run(r_sibling)?
+  let _ = git_checked(accept_rig_env(r_sibling, {}), ["--git-dir=" + r_sibling.origin.display(), "update-ref", "refs/heads/feat/lane-extra", r_sibling.base_sha])?
+  let sibling = run_accept(launcher, r_sibling, [], {})?
+  assert_eq_int("a prefix sibling branch does not shadow the exact ref", sibling.code, 0)?
+  assert_true("sibling accept retires the worktree", !r_sibling.lane.exists()?)
+}
+
 proc test_accept_success_path(launcher: Path, scratch: Path) -> Result[Unit, Error] {
   let r = accept_fixture(scratch, "accept_success", launcher.parent().parent().parent().parent().parent())?
   install_fake_fleet(r.fake_bin)?
@@ -2095,36 +2182,38 @@ proc test_accept_repo_and_branch_safety(launcher: Path, scratch: Path) -> Result
   assert_true("detached HEAD is named", "detached HEAD" in detached.stderr)?
   let _ = git_checked(git_env, ["-C", r.lane.display(), "checkout", "-q", "feat/lane"])?
 
-  write_gh_files_full(r, r.head_sha, r.base_sha, "OPEN", false, "MERGEABLE", ACCEPT_PASSING_CHECKS, "feat/other", false, "owner/repo", "owner/repo", "main")?
+  write_gh_files_full(r, r.head_sha, r.base_sha, "OPEN", false, "MERGEABLE", ACCEPT_PASSING_CHECKS, "feat/other", false, "owner/repo", "main")?
   let branch_mismatch = run_accept(launcher, r, [], {})?
   assert_eq_int("accept refuses a branch name mismatch", branch_mismatch.code, 3)?
   assert_true("branch mismatch is named", "does not match PR head branch feat/other" in branch_mismatch.stderr)?
 
-  write_gh_files_full(r, r.head_sha, r.base_sha, "OPEN", false, "MERGEABLE", ACCEPT_PASSING_CHECKS, r.branch, true, "owner/repo", "owner/repo", "main")?
+  write_gh_files_full(r, r.head_sha, r.base_sha, "OPEN", false, "MERGEABLE", ACCEPT_PASSING_CHECKS, r.branch, true, "owner/repo", "main")?
   let cross = run_accept(launcher, r, [], {})?
   assert_eq_int("accept refuses a cross-repository PR", cross.code, 3)?
   assert_true("cross-repository refusal is named", "cross-repository" in cross.stderr)?
 
-  write_gh_files_full(r, r.head_sha, r.base_sha, "OPEN", false, "MERGEABLE", ACCEPT_PASSING_CHECKS, r.branch, false, "fork/repo", "owner/repo", "main")?
+  write_gh_files_full(r, r.head_sha, r.base_sha, "OPEN", false, "MERGEABLE", ACCEPT_PASSING_CHECKS, r.branch, false, "fork/repo", "main")?
   let head_repo = run_accept(launcher, r, [], {})?
   assert_eq_int("accept refuses a head repository mismatch", head_repo.code, 3)?
   assert_true("head repository mismatch is named", "PR head repository fork/repo does not match origin owner/repo" in head_repo.stderr)?
 
-  write_gh_files_full(r, r.head_sha, r.base_sha, "OPEN", false, "MERGEABLE", ACCEPT_PASSING_CHECKS, r.branch, false, "owner/repo", "other/repo", "main")?
-  let base_repo = run_accept(launcher, r, [], {})?
-  assert_eq_int("accept refuses a base repository mismatch", base_repo.code, 3)?
-  assert_true("base repository mismatch is named", "PR base repository other/repo does not match origin owner/repo" in base_repo.stderr)?
+  let _ = git_checked(git_env, ["-C", r.lane.display(), "remote", "set-url", "origin", "https://example.com/owner/repo.git"])?
+  let _ = git_checked(git_env, ["-C", r.lane.display(), "config", "url." + r.origin.display() + ".insteadOf", "https://example.com/owner/repo.git"])?
+  let wrong_host = run_accept(launcher, r, [], {})?
+  assert_eq_int("accept refuses an origin on another host", wrong_host.code, 3)?
+  assert_true("origin host mismatch is named", "origin host example.com is not github.com" in wrong_host.stderr)?
+  let _ = git_checked(git_env, ["-C", r.lane.display(), "remote", "set-url", "origin", "https://github.com/owner/repo.git"])?
 
-  write_gh_files_full(r, r.head_sha, r.base_sha, "OPEN", false, "MERGEABLE", ACCEPT_PASSING_CHECKS, r.branch, false, "owner/repo", "owner/repo", "feat/lane")?
+  write_gh_files_full(r, r.head_sha, r.base_sha, "OPEN", false, "MERGEABLE", ACCEPT_PASSING_CHECKS, r.branch, false, "owner/repo", "feat/lane")?
   let base_branch = run_accept(launcher, r, [], {})?
   assert_eq_int("accept refuses to delete the PR base branch", base_branch.code, 3)?
   assert_true("base branch refusal is named", "PR base branch" in base_branch.stderr)?
 
-  write_gh_files_full(r, "not-a-sha", r.base_sha, "OPEN", false, "MERGEABLE", ACCEPT_PASSING_CHECKS, r.branch, false, "owner/repo", "owner/repo", "main")?
+  write_gh_files_full(r, "not-a-sha", r.base_sha, "OPEN", false, "MERGEABLE", ACCEPT_PASSING_CHECKS, r.branch, false, "owner/repo", "main")?
   let bad_head = run_accept(launcher, r, [], {})?
   assert_eq_int("accept refuses a non-object-id PR head SHA", bad_head.code, 3)?
   assert_true("invalid head SHA is named", "PR head SHA is not a valid object id" in bad_head.stderr)?
-  write_gh_files_full(r, r.head_sha, "not-a-sha", "OPEN", false, "MERGEABLE", ACCEPT_PASSING_CHECKS, r.branch, false, "owner/repo", "owner/repo", "main")?
+  write_gh_files_full(r, r.head_sha, "not-a-sha", "OPEN", false, "MERGEABLE", ACCEPT_PASSING_CHECKS, r.branch, false, "owner/repo", "main")?
   let bad_base = run_accept(launcher, r, [], {})?
   assert_eq_int("accept refuses a non-object-id PR base SHA", bad_base.code, 3)?
   assert_true("invalid base SHA is named", "PR base SHA is not a valid object id" in bad_base.stderr)?
@@ -2262,7 +2351,7 @@ proc test_accept_merge_race_and_failure_paths(launcher: Path, scratch: Path) -> 
   let _ = git_checked(git_env_base, ["-C", seed.display(), "commit", "-q", "-m", "moved base"])?
   let _ = git_checked(git_env_base, ["-C", seed.display(), "push", "-q", "origin", "main"])?
   let new_base = git_checked(git_env_base, ["-C", seed.display(), "rev-parse", "HEAD"])?
-  write_gh_files_full(r_base, r_base.head_sha, new_base, "OPEN", false, "MERGEABLE", ACCEPT_PASSING_CHECKS, r_base.branch, false, "owner/repo", "owner/repo", "main")?
+  write_gh_files_full(r_base, r_base.head_sha, new_base, "OPEN", false, "MERGEABLE", ACCEPT_PASSING_CHECKS, r_base.branch, false, "owner/repo", "main")?
   let base_before = invoke(p"/bin/sh", ["-c", "git -C " + shell_quote(r_base.lane.display()) + " cat-file -e " + shell_quote(new_base + "^{commit}")], git_env_base)?
   assert_true("moved base starts absent from the lane clone", base_before.code != 0)?
   let moved_base = run_accept(launcher, r_base, ["--dry-run"], {})?
@@ -2276,7 +2365,7 @@ proc test_accept_merge_race_and_failure_paths(launcher: Path, scratch: Path) -> 
   let placeholder_branch = "feat/@DIFF_RANGE@"
   let _ = git_checked(git_env_ph, ["-C", r_placeholder.lane.display(), "branch", "-m", placeholder_branch])?
   let _ = git_checked(git_env_ph, ["-C", r_placeholder.lane.display(), "push", "-q", "origin", placeholder_branch])?
-  write_gh_files_full(r_placeholder, r_placeholder.head_sha, r_placeholder.base_sha, "OPEN", false, "MERGEABLE", ACCEPT_PASSING_CHECKS, placeholder_branch, false, "owner/repo", "owner/repo", "main")?
+  write_gh_files_full(r_placeholder, r_placeholder.head_sha, r_placeholder.base_sha, "OPEN", false, "MERGEABLE", ACCEPT_PASSING_CHECKS, placeholder_branch, false, "owner/repo", "main")?
   let placeholder = run_accept(launcher, r_placeholder, ["--dry-run"], {})?
   assert_eq_int("placeholder-like branch text is substituted in one pass", placeholder.code, 0)?
   Ok()
@@ -2326,6 +2415,8 @@ proc run_suite(argv: List[Str]) -> Result[Unit, Error] {
   print "ok: claude long run names keep distinct sessions"
   test_claude_concurrent_auto_continue(launcher, scratch)?
   print "ok: concurrent waiters continue a waiting lane once"
+  test_claude_concurrent_waiters_reclaim_dead_lock(launcher, scratch)?
+  print "ok: concurrent waiters reclaim a dead owner's lock and continue once"
   test_claude_flag_hygiene(launcher, scratch)?
   print "ok: claude and codex refuse flags they would ignore"
   test_claude_real_tmux_resume(launcher, scratch)?
@@ -2346,6 +2437,8 @@ proc run_suite(argv: List[Str]) -> Result[Unit, Error] {
   print "ok: accept refuses PR state, draft, conflicts, failed and pending checks, and honors ignore-check"
   test_accept_dry_run_mutates_nothing(launcher, scratch)?
   print "ok: accept --dry-run checks and plans without mutation"
+  test_accept_pending_merge_and_reruns(launcher, scratch)?
+  print "ok: accept exits 5 on a pending auto-merge, closes out an already-merged PR, and ignores prefix sibling branches"
   test_accept_success_path(launcher, scratch)?
   print "ok: accept merges with --merge, retires the worktree, deletes the branch, and records run.json"
   test_accept_claim_missing_and_retire_failure(launcher, scratch)?

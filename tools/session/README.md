@@ -14,6 +14,7 @@ paths manually until a tested reader exists.
 ```sh
 session-inspect inspect claude <ID>
 session-inspect inspect codex <ID> --json
+session-inspect inspect pi latest --dir /repo --json
 session-inspect handoff pi <ID> --output ~/handoff.md
 ```
 
@@ -21,6 +22,15 @@ session-inspect handoff pi <ID> --output ~/handoff.md
 mismatched ID exits 1, an invalid ID or unknown harness exits 2, and a match in
 more than one location is refused rather than guessed. `--home DIR` reads
 harness state under another home directory.
+
+A session ID of `latest` (for `inspect` or `handoff`) resolves the most recently
+active root session whose own recorded workspace matches the directory, using
+`pwd -P` by default or `--dir DIR`. Subagent and child sessions are excluded;
+matching sessions rank by their last recorded event timestamp, falling back to
+transcript modification time only when the matching set records no timestamps.
+No match, missing or mixed timestamps, and tied newest activity exit 1 rather
+than choosing. Antigravity transcripts record no workspace, so `latest` fails
+for that harness.
 
 `inspect --json` is raw local evidence: transcript text is not redacted. Do
 not paste it into a shared channel; use `handoff` for the redacted draft.

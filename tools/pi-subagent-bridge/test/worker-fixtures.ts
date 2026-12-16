@@ -89,7 +89,7 @@ export function runFor(repo: Repo, name: string, pid: number, extra: Record<stri
   }
 }
 
-export const CODEX_PIN = { model: "gpt-6.2-sol", effort: "medium" } as const
+export const CODEX_PIN = { model: "gpt-6.1-terra", effort: "high" } as const
 
 const SESSION_FIELDS = ["cwd", "title", "task", "tier", "scope", "attempts", "lane_branch", "admitting_parent",
   "continuations", "steers", "cancel_requested", "fallback_reason", "fallback_detail", "fallback_blocked",

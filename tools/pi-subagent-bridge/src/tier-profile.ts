@@ -3,8 +3,9 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { parseDocument } from "yaml"
 import {
-  DELEGATION, GO_TIER_MODELS, isDevinTier,
+  DELEGATION, GO_TIER_MODELS, isDevinTier, providerForPiAgent,
   DEVIN_AGENT_NAMES, DEVIN_DELEGATION, DEVIN_TIER_MODELS,
+  OPENROUTER_AGENT_NAMES, OPENROUTER_DELEGATION, OPENROUTER_TIER_MODELS,
   MAX_SUBAGENT_DEPTH, PI_MODEL_ALLOWLIST, PI_RUN_DEADLINE_MS, TIER_TOOLS, TIERS, type Tier,
 } from "./tier-policy.ts"
 
@@ -21,11 +22,18 @@ const DEVIN_GUARDS = {
   worker: new URL("./guards/devin-worker.ts", import.meta.url),
   expert: new URL("./guards/devin-expert.ts", import.meta.url),
 } as const satisfies Record<keyof typeof DEVIN_TIER_MODELS, URL>
+const OPENROUTER_GUARDS = {
+  scout: new URL("./guards/openrouter-scout.ts", import.meta.url),
+  mechanic: new URL("./guards/openrouter-mechanic.ts", import.meta.url),
+  worker: new URL("./guards/openrouter-worker.ts", import.meta.url),
+  expert: new URL("./guards/openrouter-expert.ts", import.meta.url),
+} as const satisfies Record<keyof typeof OPENROUTER_TIER_MODELS, URL>
 export function tierGuardPath(tier: Tier, model?: { providerID: string }): URL {
   if (model?.providerID === "devin") {
     if (!isDevinTier(tier)) throw new Error("Devin cannot execute this tier")
     return DEVIN_GUARDS[tier]
   }
+  if (model?.providerID === "openrouter") return OPENROUTER_GUARDS[tier]
   return TIER_GUARDS[tier]
 }
 
@@ -46,7 +54,7 @@ function exactList(value: unknown, expected: readonly string[], description: str
  * Validate the parsed YAML against the code-owned tier graph before admitting
  * a new root worker. A locally edited/synced profile cannot widen authority.
  */
-export function assertTierProfile(tier: Tier, markdown: string, family: "go" | "devin" = "go", switches?: HarnessSwitches): void {
+export function assertTierProfile(tier: Tier, markdown: string, family: "go" | "devin" | "openrouter" = "go", switches?: HarnessSwitches): void {
   const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(markdown)
   if (!match) throw new Error(`Missing Pi agent frontmatter: ${tier}`)
   const parsed = parseDocument(match[1]!, { uniqueKeys: true })
@@ -59,6 +67,10 @@ export function assertTierProfile(tier: Tier, markdown: string, family: "go" | "
     pinned = DEVIN_TIER_MODELS[tier]
     name = DEVIN_AGENT_NAMES[tier]
     children = DEVIN_DELEGATION[tier]
+  } else if (family === "openrouter") {
+    pinned = OPENROUTER_TIER_MODELS[tier]
+    name = OPENROUTER_AGENT_NAMES[tier]
+    children = OPENROUTER_DELEGATION[tier]
   } else {
     if (family !== "go") throw new Error("Unapproved special provider tier")
     pinned = GO_TIER_MODELS[tier]
@@ -66,7 +78,7 @@ export function assertTierProfile(tier: Tier, markdown: string, family: "go" | "
     children = DELEGATION[tier]
   }
   if (!piProviderEnabled(pinned.providerID, switches)) throw new Error(`Pi provider ${pinned.providerID} is disabled in harnesses.json`)
-  children = children.filter(name => piProviderEnabled(name.startsWith("devin-") ? "devin" : "opencode-go", switches))
+  children = children.filter(name => piProviderEnabled(providerForPiAgent(name), switches))
   if (config.name !== name ||
       config.model !== pinned.providerID + "/" + pinned.id ||
       config.thinking !== pinned.variant ||
@@ -94,9 +106,14 @@ export function assertTierProfiles(agentDir: string, switches?: HarnessSwitches)
   if (extensionConfig.maxSubagentDepth !== MAX_SUBAGENT_DEPTH ||
       modelScope.enforce !== true || modelScope.strict !== true)
     throw new Error("Pi subagent depth/model scope must be enforced")
-  exactList(modelScope.allow, PI_MODEL_ALLOWLIST.filter(model => piProviderEnabled(model.split("/")[0]!, switches)), "global.modelScope.allow")
   const overrides = record(sub.agentOverrides)
   const agents = record(modelScope.agents)
+  const openRouterSynced = (modelScope.allow as string[]).some(model => model.startsWith("openrouter/")) ||
+    Object.values(OPENROUTER_AGENT_NAMES).some(name => name in overrides || name in agents)
+  exactList(modelScope.allow, PI_MODEL_ALLOWLIST.filter(model => {
+    const provider = model.split("/")[0]!
+    return piProviderEnabled(provider, switches) && (provider !== "openrouter" || openRouterSynced)
+  }), "global.modelScope.allow")
   for (const tier of TIERS) {
     if (!piProviderEnabled("opencode-go", switches)) continue
     assertTierProfile(tier, readFileSync(join(agentDir, "agents", tier + ".md"), "utf8"), "go", switches)
@@ -120,9 +137,24 @@ export function assertTierProfiles(agentDir: string, switches?: HarnessSwitches)
     exactList(record(agents[devinName]).allow, [devinPin.providerID + "/" + devinPin.id],
       devinName + ".modelScope.allow")
   }
+  // A host whose settings predate the OpenRouter profiles has no OpenRouter allow entry, so pi-subagents
+  // already blocks every OpenRouter spawn there; skipping keeps synced-out hosts' other lanes working.
+  for (const tier of TIERS) {
+    if (!piProviderEnabled("openrouter", switches) || !openRouterSynced) continue
+    const orName = OPENROUTER_AGENT_NAMES[tier]
+    assertTierProfile(tier, readFileSync(join(agentDir, "agents", orName + ".md"), "utf8"), "openrouter", switches)
+    const orPin = OPENROUTER_TIER_MODELS[tier]
+    const orOverride = record(overrides[orName])
+    if (orOverride.model !== orPin.providerID + "/" + orPin.id ||
+        orOverride.thinking !== orPin.variant)
+      throw new Error(`Unapproved OpenRouter model override for ${orName}`)
+    exactList(record(agents[orName]).allow, [orPin.providerID + "/" + orPin.id],
+      `${orName}.modelScope.allow`)
+  }
   const allowedNames: readonly string[] = [
     ...(piProviderEnabled("opencode-go", switches) ? TIERS : []),
     ...(piProviderEnabled("devin", switches) ? Object.values(DEVIN_AGENT_NAMES) : []),
+    ...(piProviderEnabled("openrouter", switches) && openRouterSynced ? Object.values(OPENROUTER_AGENT_NAMES) : []),
   ]
   if (Object.keys(overrides).some(name => !allowedNames.includes(name)) ||
       Object.keys(agents).some(name => !allowedNames.includes(name)))

@@ -15,7 +15,7 @@ Check the current usr checkout's harness switches without starting or probing cl
 positional arguments:
   HARNESS        switch ID: antigravity, claude, codex, copilot,
                  deepseek, devin, devin-free, fx, muse, opencode, opencode-go,
-                 pi, pi-subagent-bridge; aliases listed below
+                 openrouter, pi, pi-subagent-bridge; aliases listed below
 
 options:
   -h, --help     show this help message and exit

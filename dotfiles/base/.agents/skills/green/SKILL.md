@@ -43,12 +43,12 @@ State the chosen target and mode before the first change.
 4. Work the unresolved bot threads per the rules, push fixes, then reply, resolve, and react as below. Re-watch CI after each push.
 5. Wait for required checks per the rules, then re-read mergeable state. Code and checks are ready when there are no conflicts, required checks are green, and every bot thread has been answered, resolved, and reacted to. A missing human approval means the PR is not mergeable yet; report that approval as outstanding and stop. If a push was blocked, report that local fixes are not on the PR head and give the exact push action.
 
-An inline thread id looks like `PRRT_...`. `COMMENT_ID` is the bot comment's numeric id. `<sha>` is the head commit that contains the fix. Use `-1` instead of `+1` when you rejected the comment.
+An inline thread id looks like `PRRT_...`. `COMMENT_ID` is the bot comment's numeric id. `<sha>` is the head commit that contains the fix. Use `-1` instead of `+1` when you rejected the comment. The `gh-thread` command runs the reply, resolve, and reaction plumbing:
 
 ```bash
-gh api graphql -f query='mutation($id:ID!,$body:String!){addPullRequestReviewThreadReply(input:{pullRequestReviewThreadId:$id,body:$body}){comment{id}}}' -f id='PRRT_...' -f body='Fixed in <sha>. <one sentence>.'
-gh api graphql -f query='mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{isResolved}}}' -f id='PRRT_...'
-gh api -X POST repos/<owner>/<repo>/pulls/comments/COMMENT_ID/reactions -f content='+1'
+gh-thread reply PRRT_... --body 'Fixed in <sha>. <one sentence>.'
+gh-thread resolve PRRT_...
+gh-thread react COMMENT_ID --content +1
 ```
 
 A bot note that is not a review thread has nothing to resolve. Reply with `gh pr comment <n> --body '...'`, then react: `issues/comments/COMMENT_ID/reactions` for a conversation comment, `pulls/<n>/reviews/<review_id>/reactions` for a review body.

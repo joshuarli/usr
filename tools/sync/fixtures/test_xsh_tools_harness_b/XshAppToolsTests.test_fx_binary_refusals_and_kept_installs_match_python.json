@@ -78,12 +78,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading fx v1 (macos-aarch64) ...",
    "✓ Installed $ROOT/home/.local/bin/fx (v1)",
    "✓ Wrote $ROOT/home/.fx/settings.json"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -207,12 +207,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading fx v1 (macos-aarch64) ...",
    "✓ Installed $ROOT/home/.local/bin/fx (v1)",
    "✓ Wrote $ROOT/home/.fx/settings.json"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -336,12 +336,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading fx v1 (macos-aarch64) ...",
    "✓ Installed $ROOT/home/.local/bin/fx (v1)",
    "✓ Wrote $ROOT/home/.fx/settings.json"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -465,12 +465,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading fx v1 (macos-aarch64) ...",
    "✓ Installed $ROOT/home/.local/bin/fx (v1)",
    "✓ Wrote $ROOT/home/.fx/settings.json"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -594,12 +594,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading fx v1 (macos-aarch64) ...",
    "✓ Installed $ROOT/home/.local/bin/fx (v1)",
    "✓ Wrote $ROOT/home/.fx/settings.json"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -678,11 +678,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading fx v1 (macos-aarch64) ...",
    "✗ Skipping fx: fx-macos-aarch64.tar.gz checksum mismatch"
   ],
-  "stdout": [
-   "↓ Downloading fx v1 (macos-aarch64) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [
@@ -725,12 +724,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading fx v1 (macos-aarch64) ...",
    "✓ Installed $ROOT/home/.local/bin/fx (v1)",
    "✓ Wrote $ROOT/home/.fx/settings.json"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -771,11 +770,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading fx v2 (macos-aarch64) ...",
    "✗ Skipping fx: fx-macos-aarch64.tar.gz checksum mismatch"
   ],
-  "stdout": [
-   "↓ Downloading fx v2 (macos-aarch64) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -811,11 +809,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading fx v1 (macos-aarch64) ...",
    "✗ Skipping fx: fx-macos-aarch64.tar.gz checksum mismatch"
   ],
-  "stdout": [
-   "↓ Downloading fx v1 (macos-aarch64) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [
@@ -858,12 +855,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading fx v1 (macos-aarch64) ...",
    "✓ Installed $ROOT/home/.local/bin/fx (v1)",
    "✓ Wrote $ROOT/home/.fx/settings.json"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -904,11 +901,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading fx v2 (macos-aarch64) ...",
    "✗ Skipping fx: fx-macos-aarch64.tar.gz checksum mismatch"
   ],
-  "stdout": [
-   "↓ Downloading fx v2 (macos-aarch64) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -944,11 +940,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading fx v1 (macos-aarch64) ...",
    "✗ Skipping fx: fx-macos-aarch64.tar.gz download failed"
   ],
-  "stdout": [
-   "↓ Downloading fx v1 (macos-aarch64) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [
@@ -991,12 +986,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading fx v1 (macos-aarch64) ...",
    "✓ Installed $ROOT/home/.local/bin/fx (v1)",
    "✓ Wrote $ROOT/home/.fx/settings.json"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -1037,11 +1032,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading fx v2 (macos-aarch64) ...",
    "✗ Skipping fx: fx-macos-aarch64.tar.gz download failed"
   ],
-  "stdout": [
-   "↓ Downloading fx v2 (macos-aarch64) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -1077,11 +1071,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading fx v1 (macos-aarch64) ...",
    "✗ Skipping fx: fx-macos-aarch64.tar.gz does not contain exactly one fx binary"
   ],
-  "stdout": [
-   "↓ Downloading fx v1 (macos-aarch64) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [
@@ -1124,12 +1117,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading fx v1 (macos-aarch64) ...",
    "✓ Installed $ROOT/home/.local/bin/fx (v1)",
    "✓ Wrote $ROOT/home/.fx/settings.json"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -1170,11 +1163,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading fx v2 (macos-aarch64) ...",
    "✗ Skipping fx: fx-macos-aarch64.tar.gz does not contain exactly one fx binary"
   ],
-  "stdout": [
-   "↓ Downloading fx v2 (macos-aarch64) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -1210,11 +1202,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading fx v1 (macos-aarch64) ...",
    "✗ Skipping fx: fx-macos-aarch64.tar.gz does not contain exactly one fx binary"
   ],
-  "stdout": [
-   "↓ Downloading fx v1 (macos-aarch64) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [
@@ -1257,12 +1248,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading fx v1 (macos-aarch64) ...",
    "✓ Installed $ROOT/home/.local/bin/fx (v1)",
    "✓ Wrote $ROOT/home/.fx/settings.json"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -1303,11 +1294,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading fx v2 (macos-aarch64) ...",
    "✗ Skipping fx: fx-macos-aarch64.tar.gz does not contain exactly one fx binary"
   ],
-  "stdout": [
-   "↓ Downloading fx v2 (macos-aarch64) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -1343,11 +1333,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading fx v1 (macos-aarch64) ...",
    "✗ Skipping fx: fx-macos-aarch64.tar.gz does not contain exactly one fx binary"
   ],
-  "stdout": [
-   "↓ Downloading fx v1 (macos-aarch64) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [
@@ -1390,12 +1379,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading fx v1 (macos-aarch64) ...",
    "✓ Installed $ROOT/home/.local/bin/fx (v1)",
    "✓ Wrote $ROOT/home/.fx/settings.json"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -1436,11 +1425,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading fx v2 (macos-aarch64) ...",
    "✗ Skipping fx: fx-macos-aarch64.tar.gz does not contain exactly one fx binary"
   ],
-  "stdout": [
-   "↓ Downloading fx v2 (macos-aarch64) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -1476,11 +1464,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading fx v1 (macos-aarch64) ...",
    "✗ Skipping fx: fx-macos-aarch64.tar.gz could not extract fx"
   ],
-  "stdout": [
-   "↓ Downloading fx v1 (macos-aarch64) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [
@@ -1523,12 +1510,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading fx v1 (macos-aarch64) ...",
    "✓ Installed $ROOT/home/.local/bin/fx (v1)",
    "✓ Wrote $ROOT/home/.fx/settings.json"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -1569,11 +1556,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading fx v2 (macos-aarch64) ...",
    "✗ Skipping fx: fx-macos-aarch64.tar.gz could not extract fx"
   ],
-  "stdout": [
-   "↓ Downloading fx v2 (macos-aarch64) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -1651,12 +1637,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading fx v1 (linux-x86_64) ...",
    "✓ Installed $ROOT/home/.local/bin/fx (v1)",
    "✓ Wrote $ROOT/home/.fx/settings.json"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -1777,12 +1763,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading fx v1 (linux-x86_64) ...",
    "✓ Installed $ROOT/home/.local/bin/fx (v1)",
    "✓ Wrote $ROOT/home/.fx/settings.json"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -1903,12 +1889,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading fx v1 (linux-x86_64) ...",
    "✓ Installed $ROOT/home/.local/bin/fx (v1)",
    "✓ Wrote $ROOT/home/.fx/settings.json"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -2029,12 +2015,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading fx v1 (linux-x86_64) ...",
    "✓ Installed $ROOT/home/.local/bin/fx (v1)",
    "✓ Wrote $ROOT/home/.fx/settings.json"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -2155,12 +2141,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading fx v1 (linux-x86_64) ...",
    "✓ Installed $ROOT/home/.local/bin/fx (v1)",
    "✓ Wrote $ROOT/home/.fx/settings.json"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -2239,11 +2225,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading fx v1 (linux-x86_64) ...",
    "✗ Skipping fx: fx-linux-x86_64.tar.gz checksum mismatch"
   ],
-  "stdout": [
-   "↓ Downloading fx v1 (linux-x86_64) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -2283,12 +2268,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading fx v1 (linux-x86_64) ...",
    "✓ Installed $ROOT/home/.local/bin/fx (v1)",
    "✓ Wrote $ROOT/home/.fx/settings.json"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -2329,11 +2314,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading fx v2 (linux-x86_64) ...",
    "✗ Skipping fx: fx-linux-x86_64.tar.gz checksum mismatch"
   ],
-  "stdout": [
-   "↓ Downloading fx v2 (linux-x86_64) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -2369,11 +2353,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading fx v1 (linux-x86_64) ...",
    "✗ Skipping fx: fx-linux-x86_64.tar.gz checksum mismatch"
   ],
-  "stdout": [
-   "↓ Downloading fx v1 (linux-x86_64) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -2413,12 +2396,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading fx v1 (linux-x86_64) ...",
    "✓ Installed $ROOT/home/.local/bin/fx (v1)",
    "✓ Wrote $ROOT/home/.fx/settings.json"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -2459,11 +2442,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading fx v2 (linux-x86_64) ...",
    "✗ Skipping fx: fx-linux-x86_64.tar.gz checksum mismatch"
   ],
-  "stdout": [
-   "↓ Downloading fx v2 (linux-x86_64) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -2499,11 +2481,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading fx v1 (linux-x86_64) ...",
    "✗ Skipping fx: fx-linux-x86_64.tar.gz download failed"
   ],
-  "stdout": [
-   "↓ Downloading fx v1 (linux-x86_64) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -2543,12 +2524,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading fx v1 (linux-x86_64) ...",
    "✓ Installed $ROOT/home/.local/bin/fx (v1)",
    "✓ Wrote $ROOT/home/.fx/settings.json"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -2589,11 +2570,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading fx v2 (linux-x86_64) ...",
    "✗ Skipping fx: fx-linux-x86_64.tar.gz download failed"
   ],
-  "stdout": [
-   "↓ Downloading fx v2 (linux-x86_64) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -2629,11 +2609,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading fx v1 (linux-x86_64) ...",
    "✗ Skipping fx: fx-linux-x86_64.tar.gz does not contain exactly one fx binary"
   ],
-  "stdout": [
-   "↓ Downloading fx v1 (linux-x86_64) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -2673,12 +2652,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading fx v1 (linux-x86_64) ...",
    "✓ Installed $ROOT/home/.local/bin/fx (v1)",
    "✓ Wrote $ROOT/home/.fx/settings.json"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -2719,11 +2698,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading fx v2 (linux-x86_64) ...",
    "✗ Skipping fx: fx-linux-x86_64.tar.gz does not contain exactly one fx binary"
   ],
-  "stdout": [
-   "↓ Downloading fx v2 (linux-x86_64) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -2759,11 +2737,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading fx v1 (linux-x86_64) ...",
    "✗ Skipping fx: fx-linux-x86_64.tar.gz does not contain exactly one fx binary"
   ],
-  "stdout": [
-   "↓ Downloading fx v1 (linux-x86_64) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -2803,12 +2780,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading fx v1 (linux-x86_64) ...",
    "✓ Installed $ROOT/home/.local/bin/fx (v1)",
    "✓ Wrote $ROOT/home/.fx/settings.json"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -2849,11 +2826,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading fx v2 (linux-x86_64) ...",
    "✗ Skipping fx: fx-linux-x86_64.tar.gz does not contain exactly one fx binary"
   ],
-  "stdout": [
-   "↓ Downloading fx v2 (linux-x86_64) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -2889,11 +2865,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading fx v1 (linux-x86_64) ...",
    "✗ Skipping fx: fx-linux-x86_64.tar.gz does not contain exactly one fx binary"
   ],
-  "stdout": [
-   "↓ Downloading fx v1 (linux-x86_64) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -2933,12 +2908,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading fx v1 (linux-x86_64) ...",
    "✓ Installed $ROOT/home/.local/bin/fx (v1)",
    "✓ Wrote $ROOT/home/.fx/settings.json"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -2979,11 +2954,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading fx v2 (linux-x86_64) ...",
    "✗ Skipping fx: fx-linux-x86_64.tar.gz does not contain exactly one fx binary"
   ],
-  "stdout": [
-   "↓ Downloading fx v2 (linux-x86_64) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -3019,11 +2993,10 @@
    ]
   },
   "stderr": [
+   "↓ Downloading fx v1 (linux-x86_64) ...",
    "✗ Skipping fx: fx-linux-x86_64.tar.gz could not extract fx"
   ],
-  "stdout": [
-   "↓ Downloading fx v1 (linux-x86_64) ..."
-  ]
+  "stdout": []
  },
  {
   "commands": [],
@@ -3063,12 +3036,12 @@
     }
    ]
   },
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading fx v1 (linux-x86_64) ...",
    "✓ Installed $ROOT/home/.local/bin/fx (v1)",
    "✓ Wrote $ROOT/home/.fx/settings.json"
-  ]
+  ],
+  "stdout": []
  },
  {
   "commands": [],
@@ -3109,10 +3082,9 @@
    ]
   },
   "stderr": [
+   "↓ Downloading fx v2 (linux-x86_64) ...",
    "✗ Skipping fx: fx-linux-x86_64.tar.gz could not extract fx"
   ],
-  "stdout": [
-   "↓ Downloading fx v2 (linux-x86_64) ..."
-  ]
+  "stdout": []
  }
 ]

@@ -7,8 +7,9 @@ use transcript
 
 ## What the command line asks for.
 enum Action { Inspect, Handoff }
+enum Target { Latest, Exact(Str) }
 
-type Invocation = {command: Action, harness: transcript.Harness, identifier: Str, home: Str?, as_json: Bool, output: Str?}
+type Invocation = {command: Action, harness: transcript.Harness, target: Target, home: Str?, directory: Str?, as_json: Bool, output: Str?}
 
 ## The outcome of parsing: text to show, a usage error, or a request to run.
 enum Parsed { Show(Str), Usage(Str, Str), Run(Invocation) }
@@ -52,6 +53,7 @@ pure abbreviates(word: Str, option: Str) -> Bool {
 proc parse_command(command: Action, words: List[Str]) -> Parsed {
   var positionals: List[Str] = []
   var home: Str? = null
+  var directory: Str? = null
   var as_json = false
   var output: Str? = null
   var literal = false
@@ -75,9 +77,11 @@ proc parse_command(command: Action, words: List[Str]) -> Parsed {
     if word == "-h" or abbreviates(flag, "--help") {
       return Show(help_of(command))
     }
-    let takes_value = abbreviates(flag, "--home") or (command == Handoff and abbreviates(flag, "--output"))
-    if takes_value {
-      let name = if abbreviates(flag, "--home") { "--home" } else { "--output" }
+    let home_flag = abbreviates(flag, "--home")
+    let dir_flag = abbreviates(flag, "--dir")
+    let output_flag = command == Handoff and abbreviates(flag, "--output")
+    if home_flag or dir_flag or output_flag {
+      let name = if home_flag { "--home" } else if dir_flag { "--dir" } else { "--output" }
       let value = if let given = attached { given } else {
         if index >= words.len() or (words[index].starts_with("-") and words[index] != "-") {
           return Usage(usage_of(command), f"argument {name}: expected one argument")
@@ -85,7 +89,7 @@ proc parse_command(command: Action, words: List[Str]) -> Parsed {
         index += 1
         words[index - 1]
       }
-      if name == "--home" { home = value } else { output = value }
+      if name == "--home" { home = value } else if name == "--dir" { directory = value } else { output = value }
       continue
     }
     if command == Inspect and abbreviates(flag, "--json") {
@@ -107,7 +111,23 @@ proc parse_command(command: Action, words: List[Str]) -> Parsed {
   if !leftover.is_empty() {
     return Usage(help.USAGE, "unrecognized arguments: " + leftover.join(separator: " "))
   }
-  Run(Invocation(command: command, harness: harness ?? transcript.Claude, identifier: positionals[1], home: home, as_json: as_json, output: output))
+  let raw = positionals[1]
+  let target: Target = if raw == "latest" {
+    Latest
+  } else {
+    if !SESSION_ID.matches(raw) or ".." in raw {
+      return Usage(usage_of(command), f"invalid session ID: {raw}")
+    }
+    Exact(raw)
+  }
+  if directory != null {
+    match target {
+      Exact(_) => return Usage(usage_of(command), "argument --dir is only valid with latest")
+      Latest => {}
+    }
+  }
+  Run(Invocation(command: command, harness: harness ?? transcript.Claude, target: target, home: home,
+                  directory: directory, as_json: as_json, output: output))
 }
 
 proc parse(words: List[Str]) -> Parsed {
@@ -163,8 +183,20 @@ proc show(session: transcript.Transcript) -> Result[Unit, Error] {
 }
 
 proc execute(invocation: Invocation) -> Result[Unit, Error] {
-  let identifier = session_id(invocation.identifier)?
-  let session = readers.read(invocation.harness, home_of(invocation.home)?, identifier)?
+  let root = home_of(invocation.home)?
+  let identifier = match invocation.target {
+    Latest => {
+      let directory = if let given = invocation.directory { given } else {
+        match fs.cwd() {
+          Ok(found) => found.display()
+          Err(error) => { return Err(transcript.SessionError.Failed(f"cannot read current directory: {error.message}")) }
+        }
+      }
+      session_id(readers.latest(invocation.harness, root, directory)?)?
+    }
+    Exact(value) => session_id(value)?
+  }
+  let session = readers.read(invocation.harness, root, identifier)?
   if invocation.command == Inspect {
     if invocation.as_json { return io.write_stdout(transcript.render(session)? + "\n") }
     return show(session)

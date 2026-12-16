@@ -45,11 +45,11 @@
     "state": "applied"
    }
   ],
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ...",
    "✓ Installed agent-browser v0.50.0 with verified skills"
   ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -227,10 +227,10 @@
     "state": "current"
    }
   ],
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· agent-browser is current (v0.50.0, with skills)"
   ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -418,11 +418,11 @@
     "state": "applied"
    }
   ],
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading agent-browser v0.51.0 (agent-browser-linux-musl-x64) ...",
    "✓ Installed agent-browser v0.51.0 with verified skills"
   ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -688,12 +688,12 @@
     "state": "applied"
    }
   ],
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ...",
    "✓ Removed the previous npm install at <root>/home/.local/share/agent-browser",
    "✓ Installed agent-browser v0.50.0 with verified skills"
   ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -876,12 +876,11 @@
    }
   ],
   "stderr": [
-   "! Warning: leaving <root>/home/.local/share/agent-browser; it holds files the npm install did not create"
-  ],
-  "stdout": [
    "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ...",
+   "! Warning: leaving <root>/home/.local/share/agent-browser; it holds files the npm install did not create",
    "✓ Installed agent-browser v0.50.0 with verified skills"
   ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",

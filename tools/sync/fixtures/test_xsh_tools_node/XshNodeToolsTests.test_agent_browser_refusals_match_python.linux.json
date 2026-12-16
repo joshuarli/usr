@@ -913,11 +913,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ...",
    "✗ Skipping agent-browser: agent-browser-linux-musl-x64 download failed"
   ],
-  "stdout": [
-   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -975,11 +974,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ...",
    "✗ Skipping agent-browser: agent-browser-linux-musl-x64 checksum mismatch"
   ],
-  "stdout": [
-   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -1039,11 +1037,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ...",
    "✗ Skipping agent-browser: agent-browser-linux-musl-x64 does not report version 0.50.0"
   ],
-  "stdout": [
-   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -1101,11 +1098,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ...",
    "✗ Skipping agent-browser: agent-browser-linux-musl-x64 does not report version 0.50.0"
   ],
-  "stdout": [
-   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -1165,11 +1161,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ...",
    "✗ Skipping agent-browser: no trustworthy skill bundle for v0.50.0"
   ],
-  "stdout": [
-   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -1229,11 +1224,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ...",
    "✗ Skipping agent-browser: no trustworthy skill bundle for v0.50.0"
   ],
-  "stdout": [
-   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -1293,11 +1287,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ...",
    "✗ Skipping agent-browser: no trustworthy skill bundle for v0.50.0"
   ],
-  "stdout": [
-   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -1357,11 +1350,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ...",
    "✗ Skipping agent-browser: no trustworthy skill bundle for v0.50.0"
   ],
-  "stdout": [
-   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -1421,11 +1413,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ...",
    "✗ Skipping agent-browser: no trustworthy skill bundle for v0.50.0"
   ],
-  "stdout": [
-   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -1485,11 +1476,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ...",
    "✗ Skipping agent-browser: no trustworthy skill bundle for v0.50.0"
   ],
-  "stdout": [
-   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -1549,11 +1539,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ...",
    "✗ Skipping agent-browser: no trustworthy skill bundle for v0.50.0"
   ],
-  "stdout": [
-   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -1613,11 +1602,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ...",
    "✗ Skipping agent-browser: no trustworthy skill bundle for v0.50.0"
   ],
-  "stdout": [
-   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -1677,11 +1665,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ...",
    "✗ Skipping agent-browser: no trustworthy skill bundle for v0.50.0"
   ],
-  "stdout": [
-   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -1741,11 +1728,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ...",
    "✗ Skipping agent-browser: no trustworthy skill bundle for v0.50.0"
   ],
-  "stdout": [
-   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -1805,11 +1791,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ...",
    "✗ Skipping agent-browser: no trustworthy skill bundle for v0.50.0"
   ],
-  "stdout": [
-   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -1869,11 +1854,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ...",
    "✗ Skipping agent-browser: no trustworthy skill bundle for v0.50.0"
   ],
-  "stdout": [
-   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -1933,11 +1917,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ...",
    "✗ Skipping agent-browser: no trustworthy skill bundle for v0.50.0"
   ],
-  "stdout": [
-   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -1997,11 +1980,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ...",
    "✗ Skipping agent-browser: v0.50.0 skill bundle download failed"
   ],
-  "stdout": [
-   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -2061,11 +2043,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ...",
    "✗ Skipping agent-browser: v0.50.0 skill bundle checksum mismatch"
   ],
-  "stdout": [
-   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -2125,11 +2106,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ...",
    "✗ Skipping agent-browser: v0.50.0 skill bundle is invalid"
   ],
-  "stdout": [
-   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -2189,11 +2169,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ...",
    "✗ Skipping agent-browser: v0.50.0 skill bundle is invalid"
   ],
-  "stdout": [
-   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -2253,11 +2232,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ...",
    "✗ Skipping agent-browser: v0.50.0 skill bundle is invalid"
   ],
-  "stdout": [
-   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -2317,11 +2295,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ...",
    "✗ Skipping agent-browser: v0.50.0 skill bundle is invalid"
   ],
-  "stdout": [
-   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -2381,11 +2358,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ...",
    "✗ Skipping agent-browser: v0.50.0 skill bundle is invalid"
   ],
-  "stdout": [
-   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -2445,11 +2421,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ...",
    "✗ Skipping agent-browser: v0.50.0 skill bundle is invalid"
   ],
-  "stdout": [
-   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -2509,11 +2484,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ...",
    "✗ Skipping agent-browser: v0.50.0 skill bundle is invalid"
   ],
-  "stdout": [
-   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -2573,11 +2547,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ...",
    "✗ Skipping agent-browser: v0.50.0 skill bundle is invalid"
   ],
-  "stdout": [
-   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -2637,11 +2610,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ...",
    "✗ Skipping agent-browser: v0.50.0 skill bundle is invalid"
   ],
-  "stdout": [
-   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -2701,11 +2673,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ...",
    "✗ Skipping agent-browser: v0.50.0 skill bundle is invalid"
   ],
-  "stdout": [
-   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -2763,11 +2734,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ...",
    "✗ Skipping agent-browser: agent-browser-linux-musl-x64 does not report version 0.50.0"
   ],
-  "stdout": [
-   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -2825,11 +2795,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ...",
    "✗ Skipping agent-browser: v0.50.0 does not load core from its bundle"
   ],
-  "stdout": [
-   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -2887,11 +2856,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ...",
    "✗ Skipping agent-browser: v0.50.0 does not load core from its bundle"
   ],
-  "stdout": [
-   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -2949,11 +2917,10 @@
    }
   ],
   "stderr": [
+   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ...",
    "✗ Skipping agent-browser: v0.50.0 does not load webmcp-gen from its bundle"
   ],
-  "stdout": [
-   "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ..."
-  ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -3625,11 +3592,11 @@
     "state": "applied"
    }
   ],
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading agent-browser v0.50.0 (agent-browser-linux-musl-x64) ...",
    "✓ Installed agent-browser v0.50.0 with verified skills"
   ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",

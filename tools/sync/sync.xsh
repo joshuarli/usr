@@ -227,7 +227,7 @@ proc tools() -> Result[Int, Error] {
 }
 
 proc host_context() -> Result[sync_host.Context, Error] {
-  Ok(sync_host.Context(root: root, home: home()?, ownership: ownership_file()?, platform: platform))
+  Ok(sync_host.Context(root: root, home: home()?, ownership: ownership_file()?, platform: platform, progress_stderr: "--json" in arguments))
 }
 
 proc opencode_env() -> Result[sync_bridges.OpencodeEnv, Error] {
@@ -278,7 +278,7 @@ proc with_claims(name: Str) -> Result[Unit, Error] {
   let lease = fs.lock(sync_tools.claims_lease(ownership_file()?, process.current_pid()?))?
   defer { fs.unlock(lease)? }
   if name == "links" {
-    match reconcile_links(false) {
+    match reconcile_links("--json" in arguments) {
       Ok(_) => Ok()
       Err(failure) => Err(DispatchError.Failed(f"{python_class(failure)}: {failure.message}"))
     }
@@ -436,16 +436,13 @@ proc uninstall() -> Result[Int, Error] {
   sync_ownership.discard_abandoned(state)?
   let manifest = sync_ownership.load(state)?
   let inventory = sync_uninstall.records(state)?
-  let stage = fs.tempdir()?
-  defer { stage.close()? }
-  let scratch = stage.host_path()?
   let kache = if [item for item in inventory if item.kind == "K"].len() > 0 { managed_kache()? } else { home()? }
-  sync_uninstall.verify(home()?, kache, inventory, manifest, scratch)?
+  sync_uninstall.verify(home()?, kache, inventory, manifest)?
   bridge_removal(sync_bridges.claude_run(worker_env()?, "remove", false), "Claude MCP removal")?
   bridge_removal(sync_bridges.pi_run(worker_env()?, "remove", false), "Pi MCP removal")?
   bridge_removal(sync_bridges.opencode_remove(opencode_env()?), "OpenCode MCP removal")?
   bridge_removal(sync_bridges.mail_remove(mail_env()?), "agent-mail and Intercom removal")?
-  sync_uninstall.remove(state, sync_ownership.manifest_path(state), inventory, manifest, scratch, sync_uninstall.releases_cache(home()?)?, remove_kache)?
+  sync_uninstall.remove(state, sync_ownership.manifest_path(state), inventory, manifest, sync_uninstall.releases_cache(home()?)?, remove_kache)?
   Ok(0)
 }
 
@@ -467,18 +464,20 @@ proc prove() -> Result[Int, Error] {
   sync_ownership.discard_abandoned(state)?
   let manifest = sync_ownership.load(state)?
   let inventory = sync_uninstall.records(state)?
-  let stage = fs.tempdir()?
-  defer { stage.close()? }
   let kache = if [item for item in inventory if item.kind == "K"].len() > 0 { managed_kache()? } else { home()? }
   sync_uninstall.screened(home()?, kache, inventory)?
-  let findings = sync_uninstall.audit(inventory, manifest, sync_uninstall.releases_cache(home()?)?, stage.host_path()?)?
+  let findings = sync_uninstall.audit(inventory, manifest, sync_uninstall.releases_cache(home()?)?)?
   let accepting = "--drifted" in arguments
   let chosen = sync_uninstall.prove(state, findings, accepting)?
   for item in chosen {
     print f"proved: {item.path.display()}"
   }
+  let cleared = sync_uninstall.clear_stale_intents(state)?
+  for item in cleared {
+    print f"cleared stale intent: {item.path.display()}"
+  }
   for found in findings {
-    if found.item not in chosen { print f"{found.state}: {found.item.path.display()}" }
+    if found.item not in chosen and found.item not in cleared { print f"{found.state}: {found.item.path.display()}" }
   }
   Ok(0)
 }

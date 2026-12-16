@@ -40,11 +40,11 @@
     "state": "applied"
    }
   ],
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading pnpm 10.1.0 (pnpm-linux-x64-musl.tar.gz) ...",
    "✓ Installed pnpm 10.1.0 (v10.1.0)"
   ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -154,10 +154,10 @@
     "state": "current"
    }
   ],
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "· pnpm is current (10.1.0)"
   ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -269,11 +269,11 @@
     "state": "applied"
    }
   ],
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading pnpm 10.2.0 (pnpm-linux-x64-musl.tar.gz) ...",
    "✓ Installed pnpm 10.2.0 (v10.2.0)"
   ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -399,12 +399,12 @@
     "state": "applied"
    }
   ],
-  "stderr": [],
-  "stdout": [
+  "stderr": [
    "↓ Downloading pnpm 10.1.0 (pnpm-linux-x64-musl.tar.gz) ...",
    "✓ Removed the previous npm install at <root>/home/.local/share/pnpm-npm",
    "✓ Installed pnpm 10.1.0 (v10.1.0)"
   ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
@@ -517,12 +517,11 @@
    }
   ],
   "stderr": [
-   "! Warning: leaving <root>/home/.local/share/pnpm-npm; it holds files the npm install did not create"
-  ],
-  "stdout": [
    "↓ Downloading pnpm 10.1.0 (pnpm-linux-x64-musl.tar.gz) ...",
+   "! Warning: leaving <root>/home/.local/share/pnpm-npm; it holds files the npm install did not create",
    "✓ Installed pnpm 10.1.0 (v10.1.0)"
   ],
+  "stdout": [],
   "tree": {
    ".local": [
     "dir",
