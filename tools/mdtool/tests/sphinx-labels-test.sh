@@ -54,6 +54,8 @@ Independent project
 RST
 git -C "$checkout" init -q
 git -C "$checkout" add .
+# A Git-scoped audit must not pick up labels from arbitrary untracked inputs.
+printf '.. _gone label:\n' > "$checkout/docs/untracked.rst"
 export XSH_MODULE_PATH="$root/tools/mdtool"
 sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" --startup
 old=0

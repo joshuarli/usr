@@ -119,6 +119,24 @@ proc findings(doc: Document, known: Map[Bool], intersphinx: Bool) -> List[links.
   }
 }
 
+proc tracked_documents(root: FsRoot, names: List[Str], prefix: Str, patterns: List[Regex]) -> Result[List[Document], Error] {
+  var result: List[Document] = []
+  var seen: Map[Bool] = {}
+  for file_path in names {
+    if !file_path.starts_with(prefix) or !file_path.ends_with(".rst") or file_path in seen { continue }
+    let relative = file_path.byte_slice(prefix.byte_len())
+    if excluded(patterns, relative) { continue }
+    let entry = Path(file_path).require(RelPath)?
+    if root.stat(entry, follow_symlinks: false)?.kind != "file" { continue }
+    let content = root.read_regular(entry, max_bytes: 2 * 1024 * 1024)?
+    let text = content.data.utf8()?
+    let name = relative.byte_slice(0, length: relative.byte_len() - 4)
+    result = result + [{name: name, file_path: file_path, text: text, clean: rst.scan(text).clean.join("\n")}]
+    seen = seen.set(file_path, true)
+  }
+  Ok(result)
+}
+
 ## Audit explicit RST project namespaces; mixed MyST/RST sources are not supported by this slice.
 ## Only the selected documents produce findings, while unselected project docs supply labels.
 export proc check(root: FsRoot, declared: metadata.Metadata, scopes: List[Str]) -> Result[List[links.Finding], Error] {
@@ -135,7 +153,11 @@ export proc check(root: FsRoot, declared: metadata.Metadata, scopes: List[Str]) 
     }
     var patterns: List[Regex] = []
     for entry in project.exclude + ["_build"] { patterns = patterns + [glob(entry)?] }
-    let docs = documents(root, start, prefix, patterns)?
+    let docs = if let names = tracked {
+      tracked_documents(root, names, prefix, patterns)?
+    } else {
+      documents(root, start, prefix, patterns)?
+    }
     if [doc for doc in docs if doc.name == project.root_doc].is_empty() { continue }
     let known = labels(project, docs)
     for doc in docs {
