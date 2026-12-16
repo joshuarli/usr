@@ -235,12 +235,3 @@ Next: 218
 - **Fix with:** root-cause
 - **Effort:** S
 
-### USR-207 · P4 · Doctor fingerprints every recorded tree on each run
-
-- **Area:** Sync · doctor cost
-- **Where:** tools/sync/sync_doctor.xsh (proofs_row); tools/sync/sync_uninstall.xsh (audit, judged); tools/sync/sync_ownership.xsh (fingerprint_input)
-- **Problem:** The uninstall-blocker row added for USR-100 fingerprints every recorded D tree on each doctor run, spooling file contents through TMPDIR and hashing drifted trees twice. Node, Python, Pi and app bundles can make doctor slow and use hundreds of MB of temporary disk; this was not measured.
-- **Recommendation:** Measure doctor on a populated home, then cache proofs by stat identity or hash once per tree. Acceptance: a recorded doctor timing on a full home, and no tree hashed twice per run.
-- **Fix with:** root-cause
-- **Effort:** S
-

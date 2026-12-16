@@ -74,6 +74,13 @@ proc disposable(item: Entry, cache: Path?) -> Bool {
   if let releases = cache { item.kind == "D" and item.path == releases } else { false }
 }
 
+proc present(item: Entry) -> Bool {
+  match fs.stat(item.path, follow_symlinks: false) {
+    Ok(stat) => if item.kind == "D" { stat.kind == "dir" } else { stat.kind != "dir" }
+    Err(_) => false
+  }
+}
+
 proc judged(manifest: Map[sync_ownership.Claim], item: Entry, identity: Str, cache: Path?) -> Result[Str, Error] {
   return Ok("ok") when disposable(item, cache)
   let key = item.path.display()
@@ -94,6 +101,15 @@ export proc audit(inventory: List[Entry], manifest: Map[sync_ownership.Claim], c
   var found: List[Finding] = []
   for item in inventory {
     if item.kind == "E" or disposable(item, cache) { continue }
+    let key = item.path.display()
+    if key not in manifest.keys() {
+      if present(item) { found = found.push(Finding(item: item, state: "unverified")) }
+      continue
+    }
+    if sync_ownership.intended(manifest.get(key)?) {
+      if present(item) { found = found.push(Finding(item: item, state: "intent")) }
+      continue
+    }
     if let identity = sync_ownership.fingerprint(item.path, item.kind)? {
       let state = judged(manifest, item, identity, cache)?
       if state != "ok" { found = found.push(Finding(item: item, state: state)) }
@@ -158,6 +174,14 @@ export proc verify(home: Path, kache: Path, inventory: List[Entry], manifest: Ma
   for item in inventory {
     screen(home, resolved_home, kache, item)?
     if item.kind == "E" or disposable(item, cache) { continue }
+    let key = item.path.display()
+    if key not in manifest.keys() {
+      if present(item) {
+        return Err(UninstallError.Refused(f"unverified or modified managed path: {item.path.display()}; preserving all files"))
+      }
+      continue
+    }
+    if sync_ownership.intended(manifest.get(key)?) { continue }
     if let identity = sync_ownership.fingerprint(item.path, item.kind)? {
       let state = judged(manifest, item, identity, cache)?
       if state != "ok" and state != "intent" {
