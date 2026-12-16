@@ -358,6 +358,9 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("skills-tool", [SKILLS], xt("skills-tool", []), ["tools/skills/", "dotfiles/skills-tool-test.xsh"]),
     chk("skills-campaign", [SKILLS], xt("skills-campaign", []), [@SKILL_PATHS, @CONTRACTS, "dotfiles/skills-campaign-test.xsh",
       "dotfiles/skill_fixtures.xsh", "dotfiles/skill-evals/", "dotfiles/scratch-check.sh", @XSH_TEST], tmpdir: true),
+    chk("repo-commands", [SKILLS], xt("repo-commands", []), ["tools/repo-commands/", "dotfiles/base/.local/bin/gh-thread",
+      "dotfiles/base/.local/bin/pr-watch", "dotfiles/base/.local/bin/repo-status", "dotfiles/base/.local/bin/archive-branch",
+      "dotfiles/repo-commands-test.xsh", @XSH_TEST], tmpdir: true),
     chk("standards", [STANDARDS], ["dotfiles/base/.local/bin/standards", "check"], STANDARDS_INPUTS, tmpdir: true),
     chk("standards-manifest", [STANDARDS], ["dotfiles/base/.local/bin/standards", "manifest", "--check"], STANDARDS_INPUTS, tmpdir: true),
     chk("standards-xsh", [STANDARDS], ["sh", "tools/standards/reference-corpus.sh", "check"], STANDARDS_INPUTS),
@@ -496,7 +499,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
 export const SUITE = [
   "ci-campaign", "xsh-tools-pi", "xsh-tools-harness-b", "xsh-tools-bundles", "xsh-tools-harness-a", "xsh-tools-node", "xsh-acquire",
   "xsh-tools-release", "experiment", "xsh-recovery", "pi-offline", "xsh-fleet", "mail", "xsh-links", "xsh-ownership", "skills-campaign",
-  "xsh-uninstall", "xsh-integration", "xsh-concurrency", "worktree-retire", "harness-lean", "pi-sync-bridge-offline", "pi-release-install",
+  "xsh-uninstall", "xsh-integration", "xsh-concurrency", "worktree-retire", "harness-lean", "pi-sync-bridge-offline", "pi-release-install", "repo-commands",
   "pk-sh-syntax", "pk", "export-cookies", "pi-runtime-profiles", "macos-sync", "xsh-json-text", "xsh-lock", "xsh-prepared", "xsh-capabilities",
   "xsh-bridge-worker", "xsh-auth", "xsh-pi-tasks", "xsh-host", "xsh-rollback", "pi-git-guard", "actions-lock", "workflow-lint-parity",
   "workflow-lint", "pi-profile", "policy-generated", "policy-generator", "policy-visualization-test", "devin-provider", "orchestrate",

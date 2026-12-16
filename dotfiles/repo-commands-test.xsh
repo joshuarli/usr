@@ -1,0 +1,171 @@
+##! The repo-commands launchers (gh-thread, pr-watch, repo-status, archive-branch) against a fake gh and scratch repositories.
+
+use xsh_test
+
+let root = p".".resolve()?
+let scratch = fs.tempdir_in(fp"{root}/.work/tmp")?
+let base_path = env.get_or("PATH", "/usr/bin:/bin")?
+let cache = env.get_or("SYNC_XSH_CACHE", fp"{root}/.work/tmp/repo-commands-xsh-cache".display())?
+
+proc launcher(name: Str) -> Path {
+  fp"{root}/dotfiles/base/.local/bin/{name}"
+}
+
+proc run_tool(name: Str, args: List[Str], dir: Path, overlay: Map[Str]) -> Result[xsh_test.Run, Error] {
+  var env_overlay: Map[Str] = {PATH: base_path, SYNC_XSH_CACHE: cache}
+  for {key, value} in overlay {
+    env_overlay = env_overlay.set(key, value)
+  }
+  xsh_test.exec([launcher(name).display()] + args, dir, overlay: env_overlay, limit: 180s)
+}
+
+proc write_fake_gh() -> Result[Path, Error] {
+  let bin = fp"{scratch.host_path()?}/bin"
+  bin.mkdir(parents: true)?
+  let script = r"""#!/bin/sh
+printf '%s\n' "$*" >> "$GH_LOG"
+case "$1 $2" in
+  "api graphql") printf '{"data":{}}\n'; exit 0 ;;
+  "api -X") printf '{}\n'; exit 0 ;;
+  "api repos/owner/repo/pulls/7/reviews") printf '[{"id":1,"user":{"login":"bot"},"state":"COMMENTED","submitted_at":"2026-01-01T00:00:00Z","html_url":"https://example.test/r1"},{"id":2,"user":{"login":"bot"},"state":"COMMENTED","submitted_at":"2026-06-01T00:00:00Z","html_url":"https://example.test/r2"}]\n'; exit 0 ;;
+  "api repos/owner/repo/pulls/7/comments") printf '[{"id":11,"user":{"login":"copilot"},"created_at":"2026-01-02T00:00:00Z","html_url":"https://example.test/c1"},{"id":12,"user":{"login":"copilot"},"created_at":"2026-06-02T00:00:00Z","html_url":"https://example.test/c2"}]\n'; exit 0 ;;
+  "api repos/owner/repo/issues/7/comments") printf '[{"id":21,"user":{"login":"bot"},"created_at":"2026-06-03T00:00:00Z","html_url":"https://example.test/i1"}]\n'; exit 0 ;;
+  "pr checks") printf '[{"name":"ci","state":"FAILURE","conclusion":"failure","startedAt":"2026-01-03T00:00:00Z","detailsUrl":"https://example.test/ch1"},{"name":"lint","state":"SUCCESS","conclusion":"success","startedAt":"2026-06-04T00:00:00Z","detailsUrl":"https://example.test/ch2"}]\n'; exit 0 ;;
+esac
+printf 'fake gh: unhandled %s\n' "$*" >&2
+exit 3
+"""
+  xsh_test.write_exec(fp"{bin}/gh", script)?
+  Ok(bin)
+}
+
+proc gh_thread_case() -> Result[Unit, Error] {
+  let bin = write_fake_gh()?
+  let log = fp"{scratch.host_path()?}/gh.log"
+  let overlay: Map[Str] = {PATH: f"{bin.display()}:{base_path}", GH_LOG: log.display()}
+  let dir = scratch.host_path()?
+  let replied = run_tool("gh-thread", ["reply", "PRRT_1", "--body", "Fixed in abc. Done."], dir, overlay)?
+  xsh_test.expect(replied.code == 0, f"reply exit {replied.code}: {replied.err}")?
+  let resolved = run_tool("gh-thread", ["resolve", "PRRT_1"], dir, overlay)?
+  xsh_test.expect(resolved.code == 0, f"resolve exit {resolved.code}: {resolved.err}")?
+  let reacted = run_tool("gh-thread", ["react", "42", "--content", "+1"], dir, overlay)?
+  xsh_test.expect(reacted.code == 0, f"react exit {reacted.code}: {reacted.err}")?
+  let calls = log.read_text()?
+  xsh_test.has("log", calls, "addPullRequestReviewThreadReply")?
+  xsh_test.has("log", calls, "resolveReviewThread")?
+  xsh_test.has("log", calls, "pulls/comments/42/reactions")?
+  let bad = run_tool("gh-thread", ["react", "42", "--content", "bogus"], dir, overlay)?
+  xsh_test.expect(bad.code == 2, f"bad reaction exit {bad.code}")?
+  let unknown = run_tool("gh-thread", ["frobnicate"], dir, overlay)?
+  xsh_test.expect(unknown.code == 2, f"unknown command exit {unknown.code}")?
+  Ok()
+}
+
+proc pr_watch_case() -> Result[Unit, Error] {
+  let bin = write_fake_gh()?
+  let log = fp"{scratch.host_path()?}/gh2.log"
+  let overlay: Map[Str] = {PATH: f"{bin.display()}:{base_path}", GH_LOG: log.display()}
+  let dir = scratch.host_path()?
+  let all = run_tool("pr-watch", ["owner/repo#7"], dir, overlay)?
+  xsh_test.expect(all.code == 0, f"pr-watch exit {all.code}: {all.err}")?
+  xsh_test.has("all reviews", all.out, "https://example.test/r1")?
+  xsh_test.has("all comments", all.out, "https://example.test/c1")?
+  let since = run_tool("pr-watch", ["owner/repo#7", "--since", "2026-05-01T00:00:00Z"], dir, overlay)?
+  xsh_test.expect(since.code == 0, f"pr-watch since exit {since.code}: {since.err}")?
+  xsh_test.has("new review", since.out, "https://example.test/r2")?
+  xsh_test.lacks("old review", since.out, "https://example.test/r1")?
+  xsh_test.lacks("old comment", since.out, "https://example.test/c1")?
+  xsh_test.has("new check", since.out, "lint")?
+  xsh_test.lacks("old check", since.out, "\"ci\"")?
+  let bad = run_tool("pr-watch", ["bogus"], dir, overlay)?
+  xsh_test.expect(bad.code == 2, f"bad spec exit {bad.code}")?
+  Ok()
+}
+
+proc git(repo: Path, args: List[Str]) -> Result[xsh_test.Run, Error] {
+  xsh_test.exec(["git", "-C", repo.display()] + args, repo, overlay: {PATH: base_path}, limit: 60s)
+}
+
+proc git_ok(repo: Path, args: List[Str]) -> Result[Str, Error] {
+  let ran = git(repo, args)?
+  xsh_test.expect(ran.code == 0, f"git {args.join(separator: " ")} failed: {ran.err}")?
+  Ok(ran.out.trim())
+}
+
+proc scratch_repo(name: Str) -> Result[Path, Error] {
+  let repo = fp"{scratch.host_path()?}/{name}"
+  repo.mkdir(parents: true)?
+  let _ = git_ok(repo, ["init", "-q", "-b", "main"])?
+  let _ = git_ok(repo, ["config", "user.name", "Test"])?
+  let _ = git_ok(repo, ["config", "user.email", "test@example.com"])?
+  fp"{repo}/tracked.txt".write("one\n")?
+  let _ = git_ok(repo, ["add", "tracked.txt"])?
+  let _ = git_ok(repo, ["commit", "-q", "-m", "init"])?
+  Ok(repo)
+}
+
+proc repo_status_case() -> Result[Unit, Error] {
+  let repo = scratch_repo("status")?
+  let _ = git_ok(repo, ["checkout", "-q", "-b", "feature"])?
+  fp"{repo}/feature.txt".write("feature\n")?
+  let _ = git_ok(repo, ["add", "feature.txt"])?
+  let _ = git_ok(repo, ["commit", "-q", "-m", "feature"])?
+  let _ = git_ok(repo, ["checkout", "-q", "main"])?
+  fp"{repo}/dirty.txt".write("dirty\n")?
+  let ran = run_tool("repo-status", [repo.display()], repo, {})?
+  xsh_test.expect(ran.code == 0, f"repo-status exit {ran.code}: {ran.err}")?
+  let report = json.decode(ran.out)?.require(Map[Any])?
+  xsh_test.same("branch", report.get("branch")?.require(Str) ?? "", "main")?
+  xsh_test.expect((report.get("head")?.require(Str) ?? "") != "", "head is empty")?
+  let dirty = report.get("dirty")?.require(List[Any])?
+  xsh_test.expect([line for line in dirty if (line.require(Str) ?? "") == "?? dirty.txt"].len() == 1, f"dirty paths: {json.encode(dirty)?}")?
+  let unmerged = report.get("unmerged_branches")?.require(List[Any])?
+  xsh_test.expect([line for line in unmerged if (line.require(Str) ?? "") == "feature"].len() == 1, f"unmerged: {json.encode(unmerged)?}")?
+  let worktrees = report.get("worktrees")?.require(List[Any])?
+  xsh_test.expect(worktrees.len() == 1, f"worktrees: {json.encode(worktrees)?}")?
+  Ok()
+}
+
+proc archive_branch_case() -> Result[Unit, Error] {
+  let repo = scratch_repo("archive")?
+  fp"{repo}/.work".mkdir(parents: true)?
+  fp"{repo}/.work/notes.txt".write("probe results\n")?
+  fp"{repo}/.work/secret.txt".write("token=abc123\n")?
+  let overlay: Map[Str] = {PATH: base_path}
+  let refused = run_tool("archive-branch", ["archive/test-scratch", ".work/notes.txt", ".work/secret.txt"], repo, overlay)?
+  xsh_test.expect(refused.code == 1, f"secret refusal exit {refused.code}: {refused.err}")?
+  let missing = git(repo, ["rev-parse", "--verify", "--quiet", "refs/heads/archive/test-scratch"])?
+  xsh_test.expect(missing.code != 0, "the refused run created the archive branch")?
+  fp"{repo}/.work/secret.txt".remove()?
+  let done = run_tool("archive-branch", ["archive/test-scratch", "--readme", "Probe results live in .work/notes.txt.", ".work/notes.txt"], repo, overlay)?
+  xsh_test.expect(done.code == 0, f"archive-branch exit {done.code}: {done.err}")?
+  let tree = git_ok(repo, ["ls-tree", "-r", "--name-only", "archive/test-scratch"])?
+  xsh_test.has("tree", tree, ".work/notes.txt")?
+  xsh_test.has("tree", tree, "README.md")?
+  let head = git_ok(repo, ["branch", "--show-current"])?
+  xsh_test.same("checkout branch", head, "main")?
+  let status = git_ok(repo, ["status", "--short"])?
+  xsh_test.lacks("checkout untouched", status, "notes.txt")?
+  Ok()
+}
+
+proc run_case(name: Str) -> Result[Unit, Error] {
+  match name {
+    "gh-thread-reply-resolve-react" => gh_thread_case()
+    "pr-watch-filters-since" => pr_watch_case()
+    "repo-status-evidence" => repo_status_case()
+    "archive-branch-roundtrip-and-secret-refusal" => archive_branch_case()
+    else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
+  }
+}
+
+let cases = if args.len() > 0 { args } else { [
+  "gh-thread-reply-resolve-react", "pr-watch-filters-since", "repo-status-evidence", "archive-branch-roundtrip-and-secret-refusal",
+] }
+var failures = 0
+for name in cases {
+  if !xsh_test.report(name, run_case(name)) { failures += 1 }
+}
+scratch.close()?
+exit 1 when failures > 0
+print f"{cases.len()} cases passed"

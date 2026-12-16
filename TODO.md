@@ -118,15 +118,6 @@ Next: 218
 - **Fix with:** none
 - **Effort:** S
 
-### USR-185 · P3 · Move repeated skill shell procedures into owned XSH commands
-
-- **Area:** Skills · tooling
-- **Where:** dotfiles/base/.agents/skills/green/SKILL.md:49 (review-thread reply and resolve), bug-report (PR watch), status (repo status), vacation/SKILL.md:45 (archive branch)
-- **Problem:** The 2026-12-12 jstack audit found agents re-typing multi-step gh GraphQL and git plumbing from these skills, and getting IDs, quoting or ordering wrong. Owned XSH commands now ship as POSIX sh launchers over bootstrap/xsh-run in dotfiles/*/.local/bin (for example standards and usage), but these four procedures have no command yet.
-- **Recommendation:** Add four commands following that launcher convention: gh-thread reply/resolve/react, pr-watch, repo-status and archive-branch. Cut each skill to the judgment its command cannot make. Acceptance: each skill names its command, and a fixture test drives each command against a fake gh or a scratch repository.
-- **Fix with:** none
-- **Effort:** M
-
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
 
 - **Area:** Skills
