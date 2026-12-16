@@ -15,6 +15,7 @@ import { STEER_LIMIT, TURN_LIMIT_CONTINUATIONS, type ExecutionPlan } from "../sr
 import { startCodex, codexAvailable, codexResult, cancelCodex, codexSession } from "../src/codex.ts"
 import type { LaunchRequest } from "../src/launch.ts"
 import { ROOT_PLANS, type CliPin, type RootPlan } from "../src/policy.ts"
+import { FX_CAPABILITIES, type FxAdapter } from "../src/fx.ts"
 import { PI_RUN_DEADLINE_MS } from "../src/tier-policy.ts"
 import type { PiPort } from "../src/bridge.ts"
 import { activeWorktreeOwner, claimWorktree } from "../src/worktree-lease.ts"
@@ -1356,9 +1357,10 @@ test("Codex is first for standard tiers and Codex is never admitted while it is 
       const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command)
       const check = await bridge.modelCheck(f.cwd, tier)
       assert.equal(check.primary.backend, "codex")
-      assert.equal(check.fallback?.backend, "pi")
-      assert.match(JSON.stringify(check.fallback?.model), /"providerID":"openrouter"/)
-      assert.equal(check.fallback?.available, false)
+      assert.deepEqual(check.fallback, { backend: "fx", ...ROOT_PLANS[tier].fx, available: false })
+      assert.equal(check.terminal?.backend, "pi")
+      assert.match(JSON.stringify(check.terminal?.model), /"providerID":"openrouter"/)
+      assert.equal(check.terminal?.available, false)
       const scope = tier === "scout" ? { ...f.scope, writable_paths: [] } : f.scope
       const started = await bridge.start(f.cwd, tier, tier, scope, "Do scoped work")
       assert.equal(started.backend, "codex")
@@ -1366,6 +1368,47 @@ test("Codex is first for standard tiers and Codex is never admitted while it is 
       assert.equal(codexCalls(m.calls).length, 0)
     } finally { f.close() }
   }
+})
+
+test("the FX worker route is opt-in between Codex and the terminal route and expert has no FX lane", async () => {
+  const f = fixture()
+  try {
+    const m = fake(f.cwd)
+    m.withOpenRouter()
+    let probes = 0
+    const stub: FxAdapter = {
+      capabilities: FX_CAPABILITIES,
+      available: selection => {
+        probes++
+        return selection.provider === "opencode-go" && selection.runtimeVersion === "0.0.20"
+      },
+      preflightResume: () => { throw new Error("FX preflight is not expected in model checks") },
+      start: () => { throw new Error("FX start is not expected in model checks") },
+      status: () => ({ state: "failed", result: null, stderr: null }),
+      session: () => null,
+      cancel: () => false,
+    }
+    for (const tier of ["scout", "mechanic", "worker"] as const) {
+      const offBridge = makeRuntimeBridge(piAdapter(m.api), m.command, undefined, stub, { ...ALL_HARNESSES, "fx-worker": false }, gateOpen)
+      const off = await offBridge.modelCheck(f.cwd, tier)
+      assert.equal(off.fx, null)
+      assert.equal(off.fallback?.backend, "pi")
+      assert.match(JSON.stringify(off.fallback?.model), /"providerID":"openrouter"/)
+      const before = probes
+      const fxOff = makeRuntimeBridge(piAdapter(m.api), m.command, undefined, stub, { ...ALL_HARNESSES, fx: false, "fx-worker": true }, gateOpen)
+      assert.equal((await fxOff.modelCheck(f.cwd, tier)).fx, null)
+      assert.equal(probes, before)
+      const on = await makeRuntimeBridge(piAdapter(m.api), m.command, undefined, stub, { ...ALL_HARNESSES, "fx-worker": true }, gateOpen).modelCheck(f.cwd, tier)
+      assert.equal(on.primary.backend, "codex")
+      assert.deepEqual(on.fallback, { backend: "fx", ...ROOT_PLANS[tier].fx, available: true })
+      assert.equal(on.terminal?.backend, "pi")
+      assert.match(JSON.stringify(on.terminal?.model), /"providerID":"openrouter"/)
+    }
+    const expert = await makeRuntimeBridge(piAdapter(m.api), m.command, undefined, stub, { ...ALL_HARNESSES, "fx-worker": true }, gateOpen).modelCheck(f.cwd, "expert")
+    assert.equal("fx" in expert, false)
+    assert.deepEqual(expert.primary.model, { providerID: "devin", id: "swe-2.1", variant: "max" })
+    assert.deepEqual(expert.fallback?.model, { providerID: "openrouter", id: "deepseek/deepseek-v4.1-flash-1214", variant: "max" })
+  } finally { f.close() }
 })
 
 test("admission reaches Codex while the Pi providers are unavailable to the bridge", async () => {

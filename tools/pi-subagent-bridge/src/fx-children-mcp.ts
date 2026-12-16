@@ -1,4 +1,4 @@
-import { assertBridgeEnabled, assertBridgeParent, bridgeDelegationEnabled, assertHarnessEnabled } from "./harnesses.ts"
+import { assertBridgeEnabled, assertBridgeParent, bridgeDelegationEnabled, assertFxWorkerEnabled } from "./harnesses.ts"
 import { readFileSync } from "node:fs"
 import { dirname } from "node:path"
 import { randomUUID } from "node:crypto"
@@ -94,7 +94,7 @@ async function call(tool: string, raw: unknown): Promise<unknown> {
   const name = tool as keyof typeof SCHEMAS, args = exact(raw, name)
   if (name === "spawn" || name === "resume" || name === "steer") {
     assertBridgeEnabled()
-    assertHarnessEnabled("fx")
+    assertFxWorkerEnabled()
   }
   switch (name) {
     case "spawn": {

@@ -11,6 +11,7 @@ export const PROBE_LEASE_MS = 2 * 60 * 1000
 
 export type RouteRef =
   | { readonly executor: "codex"; readonly model: string }
+  | { readonly executor: "fx"; readonly provider: string; readonly model: string }
   | { readonly executor: "pi"; readonly providerID: string; readonly id: string }
 
 export type ExhaustedRoute = { readonly until: number; readonly reason: string; readonly recorded_at: string }
@@ -34,7 +35,9 @@ const UNIT_MS: Record<string, number> = {
 }
 
 export function routeKey(route: RouteRef): string {
-  return route.executor === "pi" ? `pi:${route.providerID}/${route.id}` : `${route.executor}:${route.model}`
+  if (route.executor === "pi") return `pi:${route.providerID}/${route.id}`
+  if (route.executor === "fx") return `fx:${route.provider}/${route.model}`
+  return `codex:${route.model}`
 }
 
 /**
@@ -44,7 +47,9 @@ export function routeKey(route: RouteRef): string {
  * same executor or provider consults it.
  */
 export function accountKey(route: RouteRef): string {
-  return route.executor === "pi" ? `pi:${route.providerID}/*` : `${route.executor}:*`
+  if (route.executor === "pi") return `pi:${route.providerID}/*`
+  if (route.executor === "fx") return `fx:${route.provider}/*`
+  return `codex:*`
 }
 
 /** The shared free-tier quota pool for an OpenRouter route, or null for other routes. */

@@ -1,13 +1,15 @@
 import test, { after } from "node:test"
 import assert from "node:assert/strict"
 import { spawn, spawnSync } from "node:child_process"
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
-import { tmpdir } from "node:os"
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, unlinkSync, writeFileSync } from "node:fs"
+import { homedir, tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { BRIDGE_TIERS } from "../src/tier-policy.ts"
 import { SCOPE_SCHEMA } from "../src/scope.ts"
 import { HARNESS_SWITCHES } from "../src/harnesses.ts"
+import { FX_TIER_MODELS, FX_WORKER_ALLOWED_COMMANDS, FX_WORKER_TARGETS } from "../src/policy.ts"
+import { productionFxOptions } from "../src/server.ts"
 import { bridgeFixture } from "./bridge-fixture.ts"
 
 const runtime = bridgeFixture()
@@ -219,5 +221,79 @@ test("MCP discovery shares policy schemas and rejects malformed scopes before lo
     }
   } finally {
     rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test("production FX adapter options bind the synced binary, target digest, shell and tier pin", () => {
+  for (const [platform, target] of Object.entries(FX_WORKER_TARGETS)) {
+    const options = productionFxOptions({ PATH: "/usr/bin:/bin" }, platform)
+    assert.ok(options, platform)
+    assert.equal(options.transport, "acp")
+    assert.equal(options.binary, join(homedir(), ".local/bin/fx"))
+    assert.equal(options.binarySha256, target.binarySha256)
+    assert.equal(options.home, realpathSync(homedir()))
+    assert.equal(options.provider, FX_TIER_MODELS.worker.provider)
+    assert.equal(options.shell, target.shell)
+    assert.deepEqual(options.allowedCommands, [...FX_WORKER_ALLOWED_COMMANDS])
+    assert.equal(options.pathEnv, "/usr/bin:/bin")
+    const connection = options.connection as {
+      base_url: string
+      model_metadata: Record<string, { context_window: number; reasoning_efforts: Record<string, unknown> }>
+    }
+    assert.equal(connection.base_url, "https://opencode.ai/inference/go/openai/v1")
+    const metadata = connection.model_metadata["deepseek-v4.1-flash"]!
+    assert.equal(metadata.context_window, 1000000)
+    assert.deepEqual(Object.keys(metadata.reasoning_efforts), ["medium", "high", "max"])
+  }
+  assert.equal(productionFxOptions({ PATH: "/usr/bin:/bin" }, "win32-x64"), null)
+  assert.equal(productionFxOptions({ PATH: "" }, "darwin-arm64"), null)
+})
+
+test("server FX wiring fails closed when the synced binary is missing or digest-mismatched", async () => {
+  const fixture = bridgeFixture({ ...HARNESS_SWITCHES, "pi-subagent-bridge": true, fx: true, "fx-worker": true })
+  const home = mkdtempSync(join(tmpdir(), "usr-server-fx-home-"))
+  try {
+    const bin = join(home, ".local/bin")
+    mkdirSync(bin, { recursive: true })
+    const binary = join(bin, "fx")
+    writeFileSync(binary, "#!/bin/sh\nprintf '0.0.20\\n'\n", { mode: 0o755 })
+    const env: NodeJS.ProcessEnv = { ...process.env, HOME: home, PATH: `${bin}:/usr/bin:/bin`, USR_OPENCODE_WORKER_TEST: "" }
+    delete env.USR_NATIVE_PARENT
+    delete env.OPENCODE_SESSION_ID
+    delete env.USR_DELEGATION
+    const child = spawn(process.execPath, ["--experimental-strip-types", fixture.server], { cwd: fixture.root, env, stdio: ["pipe", "pipe", "pipe"] })
+    let output = "", errors = ""
+    child.stdout.setEncoding("utf8")
+    child.stdout.on("data", chunk => { output += chunk })
+    child.stderr.setEncoding("utf8")
+    child.stderr.on("data", chunk => { errors += chunk })
+    const call = async (id: number, method: string, params?: object) => {
+      child.stdin.write(JSON.stringify({ jsonrpc: "2.0", id, method, params }) + "\n")
+      for (let i = 0; i < 500; i++) {
+        const reply = output.split("\n").filter(Boolean).map(line => { try { return JSON.parse(line) } catch { return null } }).find(item => item?.id === id)
+        if (reply) return reply
+        await new Promise(resolve => setTimeout(resolve, 20))
+      }
+      throw new Error("no MCP reply: " + output + errors)
+    }
+    try {
+      const cwd = fileURLToPath(new URL("../../..", import.meta.url))
+      await call(1, "initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } })
+      const mismatched = JSON.parse((await call(2, "tools/call", { name: "worker_model_check", arguments: { cwd, tier: "worker" } })).result.content[0].text)
+      assert.equal(mismatched.fx.backend, "fx")
+      assert.equal(mismatched.fx.provider, "opencode-go")
+      assert.equal(mismatched.fx.model, "deepseek-v4.1-flash")
+      assert.equal(mismatched.fx.runtimeVersion, "0.0.20")
+      assert.equal(mismatched.fx.available, false)
+      unlinkSync(binary)
+      const missing = JSON.parse((await call(3, "tools/call", { name: "worker_model_check", arguments: { cwd, tier: "worker" } })).result.content[0].text)
+      assert.equal(missing.fx.available, false)
+    } finally {
+      child.stdin.end()
+      await new Promise<void>(resolve => { child.on("close", () => resolve()); child.kill() })
+    }
+  } finally {
+    fixture.close()
+    rmSync(home, { recursive: true, force: true })
   }
 })

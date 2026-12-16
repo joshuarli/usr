@@ -6,7 +6,7 @@ export const HARNESS_IDS = [
   "devin", "antigravity", "copilot", "fx", "muse", "deepseek", "openrouter",
 ] as const
 export type HarnessId = (typeof HARNESS_IDS)[number]
-export const SWITCH_IDS = [...HARNESS_IDS, "pi-subagent-bridge", "devin-free"] as const
+export const SWITCH_IDS = [...HARNESS_IDS, "pi-subagent-bridge", "devin-free", "fx-worker"] as const
 export type SwitchId = (typeof SWITCH_IDS)[number]
 export type HarnessSwitches = Readonly<Record<SwitchId, boolean>>
 
@@ -40,6 +40,10 @@ export const HARNESS_SWITCHES: HarnessSwitches = readHarnessSwitches()
 
 export function harnessEnabled(id: HarnessId, switches: HarnessSwitches = readHarnessSwitches()): boolean {
   return switches[id]
+}
+
+export function fxWorkerEnabled(switches: HarnessSwitches = readHarnessSwitches()): boolean {
+  return switches.fx && switches["fx-worker"]
 }
 
 export const BRIDGE_DISABLED = "pi-subagent-bridge is disabled in harnesses.json; use the current harness's native subagents"
@@ -109,4 +113,9 @@ export function bridgePiProviderEnabled(providerID: string, switches: HarnessSwi
 
 export function assertHarnessEnabled(id: HarnessId, switches?: HarnessSwitches): void {
   if (!harnessEnabled(id, switches)) throw new Error(`${HARNESS_LABELS[id]} is disabled in harnesses.json`)
+}
+
+export function assertFxWorkerEnabled(switches?: HarnessSwitches): void {
+  assertHarnessEnabled("fx", switches)
+  if (!fxWorkerEnabled(switches)) throw new Error("FX worker runtime is disabled in harnesses.json")
 }

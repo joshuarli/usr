@@ -29,7 +29,7 @@ import {
 } from "./session.ts"
 import { PI_RUN_DEADLINE_MS } from "./tier-policy.ts"
 import type { Access, PlannedRun } from "./launch.ts"
-import { assertBridgeEnabled, assertBridgeParent, bridgeDelegationEnabled, assertHarnessEnabled, bridgePiProviderEnabled, harnessEnabled, OPENCODE_BRIDGE_DISABLED, type HarnessSwitches } from "./harnesses.ts"
+import { assertBridgeEnabled, assertBridgeParent, assertFxWorkerEnabled, bridgeDelegationEnabled, assertHarnessEnabled, bridgePiProviderEnabled, fxWorkerEnabled, harnessEnabled, OPENCODE_BRIDGE_DISABLED, type HarnessSwitches } from "./harnesses.ts"
 import { ROOT_PLANS, type CliExecutor, type CliPin, type PiSelection, type RootPlan } from "./policy.ts"
 import { parseScope, requiredText as required, type Scope } from "./scope.ts"
 import { beforeDeadline, deadlineTimeout, steerCleanup, steerDeadline, SteerDeadlineError } from "./steer-deadline.ts"
@@ -58,7 +58,7 @@ function pathFor(cwd: string, id: string): string {
 }
 type ExhaustibleTarget = ProcessTarget | { readonly executor: "pi"; readonly selection: PiSelection }
 function routeRef(target: ExhaustibleTarget): RouteRef | null {
-  if (target.executor === "fx") return null
+  if (target.executor === "fx") return { executor: "fx", provider: target.selection.provider, model: target.selection.model }
   if (target.executor === "pi") return { executor: "pi", providerID: target.selection.providerID, id: target.selection.id }
   return { executor: target.executor, model: target.selection.model }
 }
@@ -67,7 +67,8 @@ function activeExhaustion(cwd: string, target: ExhaustibleTarget): ExhaustedRout
   return ref ? new ExhaustionStore(stateDir(cwd)).activeRoute(ref) : null
 }
 function exhaustionLabel(target: ExhaustibleTarget, entry: ExhaustedRoute): string {
-  const name = target.executor === "pi" ? target.selection.providerID + "/" + target.selection.id : target.executor
+  const name = target.executor === "pi" ? target.selection.providerID + "/" + target.selection.id
+    : target.executor === "fx" ? target.selection.provider + "/" + target.selection.model : target.executor
   const reason = entry.reason.split("\n", 1)[0].slice(0, 120)
   return name + " (exhausted until " + new Date(entry.until).toISOString() + (reason ? ": " + reason : "") + ")"
 }
@@ -223,12 +224,18 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
     }
   }
   function targetEnabled(target: ExhaustibleTarget): boolean {
-    return bridgeDelegationEnabled(switches) && (target.executor === "pi" ? bridgePiProviderEnabled(target.selection.providerID, switches) : harnessEnabled(target.executor, switches))
+    return bridgeDelegationEnabled(switches) && (target.executor === "pi" ? bridgePiProviderEnabled(target.selection.providerID, switches)
+      : target.executor === "fx" ? fxWorkerEnabled(switches) : harnessEnabled(target.executor, switches))
   }
   function assertTargetEnabled(target: ExhaustibleTarget): void {
     assertBridgeEnabled(switches)
+    if (target.executor === "fx") { assertFxWorkerEnabled(switches); return }
     if (target.executor !== "pi") { assertHarnessEnabled(target.executor, switches); return }
     if (!targetEnabled(target)) throw new Error(`Pi provider ${target.selection.providerID} is disabled in harnesses.json`)
+  }
+  function fxTargetFor(plan: RootPlan): ProcessTarget | undefined {
+    if (plan.fx === undefined || !fxWorkerEnabled(switches)) return undefined
+    return { executor: "fx", selection: plan.fx }
   }
   function planEnabled(plan: ExecutionPlan): boolean {
     if (!bridgeDelegationEnabled(switches)) return false
@@ -236,7 +243,8 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
     return plan.pi.some(selection => targetEnabled({ executor: "pi", selection })) ||
       ("terminal" in plan && plan.terminal !== undefined && targetEnabled({ executor: "pi", selection: plan.terminal })) ||
       (plan.kind !== "pi-only" && (harnessEnabled("codex", switches) ||
-        (plan.kind === "fx-fallback" && harnessEnabled("fx", switches))))
+        (plan.kind === "fx-fallback" && fxWorkerEnabled(switches)) ||
+        (plan.kind === "codex-last" && fxTargetFor(plan) !== undefined)))
   }
   async function openRouterGate(): Promise<string | null> {
     if (gates.openRouter) return gates.openRouter()
@@ -272,7 +280,9 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
       if (!isBridgeTier(child)) continue
       let plan: ExecutionPlan
       try { plan = resolvePolicy(child) } catch { continue }
-      const selection = plan.kind === "leaf" && plan.target.executor === "fx" ? plan.target.selection : plan.kind === "fx-fallback" ? plan.fx : undefined
+      const selection = plan.kind === "leaf" && plan.target.executor === "fx" ? plan.target.selection
+        : plan.kind === "fx-fallback" ? plan.fx
+        : plan.kind === "codex-last" && plan.fx !== undefined && fxWorkerEnabled(switches) ? plan.fx : undefined
       if (selection) pins[child] = selection
     }
     return pins
@@ -333,20 +343,37 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
     if (exhausted) throw new Error("Codex is " + exhaustionLabel(target, exhausted) + "; no unexhausted bridge route remains")
     return fallbackToProcess(s, target, reason, detail)
   }
-  /** Continue on Codex, or on the terminal OpenRouter route when Codex is unavailable or exhausted. Pre-edits only; fallbackToPi/fallbackToProcess enforce that. */
+  function fallbackToFx(s: Session, target: ProcessTarget, reason: string, detail?: unknown): Session {
+    const exhausted = activeExhaustion(s.cwd, target)
+    if (exhausted) throw new Error("FX is " + exhaustionLabel(target, exhausted) + "; no unexhausted bridge route remains")
+    return fallbackToProcess(s, target, reason, detail)
+  }
+  /** Continue on Codex, then FX when opted in, or on the terminal OpenRouter route when earlier routes are unavailable. Pre-edits only; fallbackToPi/fallbackToProcess enforce that. */
   async function continueAfterPiUnavailable(s: Session, plan: RootPlan, reason: string, detail?: unknown, skipped: string[] = []): Promise<Session> {
     const codexTarget: ProcessTarget = { executor: "codex", selection: plan.codex }
     if (targetAvailable(codexTarget) && !activeExhaustion(s.cwd, codexTarget))
       return fallbackToCodex(s, plan, reason, detail)
+    const fxTarget = fxTargetFor(plan)
+    const fxExhausted = fxTarget ? activeExhaustion(s.cwd, fxTarget) : null
+    if (fxTarget && !fxExhausted && targetAvailable(fxTarget))
+      return fallbackToFx(s, fxTarget, reason.includes("continued on Codex") ? reason.replace("continued on Codex", "continued on FX") : "Earlier enabled routes are unavailable; continued on FX before edits.", detail)
+    if (fxTarget && fxExhausted) skipped.push(exhaustionLabel(fxTarget, fxExhausted))
+    const codexExhausted = activeExhaustion(s.cwd, codexTarget)
+    const fxReason = fxTarget ? (fxExhausted ? exhaustionLabel(fxTarget, fxExhausted) : "is unavailable") : null
     if (plan.terminal && bridgePiProviderEnabled(plan.terminal.providerID, switches)) {
       try {
         return await fallbackToPi(s, plan, "Earlier enabled routes are unavailable; continued on the terminal OpenRouter route before edits.", detail, skipped, [plan.terminal])
       } catch (error) {
         if (!(error instanceof PiUnavailableError)) throw error
-        const exhausted = activeExhaustion(s.cwd, codexTarget)
-        throw new Error("Codex route " + (exhausted ? exhaustionLabel(codexTarget, exhausted) : "is unavailable") +
-          "; terminal OpenRouter route also unavailable: " + error.message)
+        const routes = ["Codex route " + (codexExhausted ? exhaustionLabel(codexTarget, codexExhausted) : "is unavailable")]
+        if (fxReason !== null) routes.push("FX route " + fxReason)
+        throw new Error(routes.join("; ") + "; terminal OpenRouter route also unavailable: " + error.message)
       }
+    }
+    if (fxTarget) {
+      const routes = ["Codex route " + (codexExhausted ? exhaustionLabel(codexTarget, codexExhausted) : "is unavailable")]
+      if (fxReason !== null) routes.push("FX route " + fxReason)
+      throw new Error(routes.join("; ") + "; no unexhausted bridge route remains")
     }
     return fallbackToCodex(s, plan, reason, detail)
   }
@@ -454,6 +481,7 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
       let known: Known | undefined = { observation }
       if (source?.kind === "pi" && clean && source.plan.kind === "codex-last" &&
           (targetAvailable({ executor: "codex", selection: source.plan.codex }) ||
+           fxTargetFor(source.plan) !== undefined ||
            (source.plan.terminal !== undefined && targetEnabled({ executor: "pi", selection: source.plan.terminal })))) {
         try {
           await continueAfterPiUnavailable(s, source.plan, "Pi provider/model unavailable during execution; no edits existed, so the task continued on an approved route.", observation.error)
@@ -469,9 +497,20 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
         try {
           transition(s, source.from)
           save(s)
-          const codexTarget: ProcessTarget = { executor: "codex", selection: source.plan.codex }
-          if (targetAvailable(codexTarget)) fallbackToProcess(s, codexTarget, "FX provider/model exhausted or unavailable; continued on Codex before edits.", observation.error)
-          else await fallbackToPi(s, source.plan, "Earlier enabled routes unavailable; continued on an approved Pi provider.", observation.error)
+          if (source.plan.kind === "fx-fallback") {
+            const codexTarget: ProcessTarget = { executor: "codex", selection: source.plan.codex }
+            if (targetAvailable(codexTarget)) fallbackToProcess(s, codexTarget, "FX provider/model exhausted or unavailable; continued on Codex before edits.", observation.error)
+            else await fallbackToPi(s, source.plan, "Earlier enabled routes unavailable; continued on an approved Pi provider.", observation.error)
+          } else if (source.plan.terminal && bridgePiProviderEnabled(source.plan.terminal.providerID, switches)) {
+            try {
+              await fallbackToPi(s, source.plan, "FX provider/model exhausted or unavailable; continued on the terminal OpenRouter route before edits.", observation.error, [], [source.plan.terminal])
+            } catch (error) {
+              if (!(error instanceof PiUnavailableError)) throw error
+              throw new Error("FX route exhausted or unavailable; terminal OpenRouter route also unavailable: " + error.message)
+            }
+          } else {
+            throw new Error("FX provider/model exhausted or unavailable; no approved fallback route remains")
+          }
           state = "running"
           known = undefined
         } catch (fallbackError) {
@@ -482,12 +521,23 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
         }
       } else if (source?.kind === "codex" && clean) {
         try {
-          const plan = piFallbackPlan(source.plan)
-          try {
-            await fallbackToPi(s, plan, "Codex provider/model unavailable; continued on an approved Pi provider before edits.", observation.error)
-          } catch (error) {
-            if (!(error instanceof PiUnavailableError) || !("terminal" in plan) || plan.terminal === undefined) throw error
-            await fallbackToPi(s, plan, "Earlier enabled routes are unavailable; continued on the terminal OpenRouter route before edits.", observation.error, [], [plan.terminal])
+          const plan = source.plan
+          const fxTarget = plan.kind === "codex-last" ? fxTargetFor(plan) : undefined
+          if (fxTarget && !activeExhaustion(s.cwd, fxTarget) && targetAvailable(fxTarget)) {
+            fallbackToFx(s, fxTarget, "Codex provider/model unavailable; continued on FX before edits.", observation.error)
+          } else {
+            try {
+              await fallbackToPi(s, piFallbackPlan(plan), "Codex provider/model unavailable; continued on an approved Pi provider before edits.", observation.error)
+            } catch (error) {
+              if (!(error instanceof PiUnavailableError) || !("terminal" in plan) || plan.terminal === undefined) throw error
+              try {
+                await fallbackToPi(s, plan, "Earlier enabled routes are unavailable; continued on the terminal OpenRouter route before edits.", observation.error, [], [plan.terminal])
+              } catch (terminalError) {
+                if (!(terminalError instanceof PiUnavailableError) || !fxTarget) throw terminalError
+                const exhausted = activeExhaustion(s.cwd, fxTarget)
+                throw new Error(terminalError.message + " (FX route " + (exhausted ? exhaustionLabel(fxTarget, exhausted) : "is unavailable") + ")")
+              }
+            }
           }
           state = "running"
           known = undefined
@@ -580,14 +630,16 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
       }
       const codexLane = harnessEnabled("codex", switches)
         ? { backend: "codex", ...plan.codex, available: targetAvailable({ executor: "codex", selection: plan.codex }) } : null
-      const fxLane = plan.kind === "fx-fallback" && harnessEnabled("fx", switches)
-        ? { backend: "fx", ...plan.fx, available: targetAvailable({ executor: "fx", selection: plan.fx }) } : null
+      const fxTarget = plan.kind === "fx-fallback" ? { executor: "fx" as const, selection: plan.fx }
+        : fxTargetFor(plan)
+      const fxLane = fxTarget
+        ? { backend: "fx", ...fxTarget.selection, available: targetAvailable(fxTarget) } : null
       const lanes = (plan.kind === "fx-fallback" ? [fxLane, ...piLanes, codexLane]
-        : plan.kind === "codex-last" ? [...piLanes, codexLane, terminalLane] : [codexLane, ...piLanes])
+        : plan.kind === "codex-last" ? [...piLanes, codexLane, fxLane, terminalLane] : [codexLane, ...piLanes])
         .filter(lane => lane !== null)
       return {
         primary: lanes[0] ?? none, fallback: lanes[1] ?? null,
-        codex: codexLane, pi_fallback: piLane,
+        codex: codexLane, fx: fxLane, pi_fallback: piLane,
         devin, terminal: terminalLane,
       }
     },

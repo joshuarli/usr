@@ -5,23 +5,27 @@ import {
   OPENROUTER_TIER_MODELS, OPENROUTER_AGENT_NAMES, OPENROUTER_DELEGATION, OPENROUTER_ROUTING, OPENROUTER_THINKING_LEVEL_MAP,
   PI_MODEL_ALLOWLIST, TIER_TOOLS, FX_TIER_TOOLS, BRIDGE_TIERS, type Effort, type Tier, type BridgeTier,
 } from "./tier-policy.ts"
-import { HARNESS_SWITCHES, bridgeEnabled, bridgePiProviderEnabled, harnessEnabled, type HarnessSwitches } from "./harnesses.ts"
+import { HARNESS_SWITCHES, bridgeEnabled, bridgePiProviderEnabled, fxWorkerEnabled, harnessEnabled, type HarnessSwitches } from "./harnesses.ts"
 import { CAPABILITIES } from "./capabilities.ts"
 
 export type { Effort } from "./tier-policy.ts"
 export type Executor = "codex" | "pi" | "fx"
 export type CliExecutor = Exclude<Executor, "pi">
 export type CliPin = { readonly model: string; readonly effort: Effort }
+export const FX_WORKER_RUNTIME_VERSION = "0.0.20" as const
+export type FxWorkerPin = CliPin & { readonly provider: "opencode-go"; readonly runtimeVersion: typeof FX_WORKER_RUNTIME_VERSION }
 export type PiSelection = { readonly providerID: string; readonly id: string; readonly variant: Effort }
 export type PiDestinations = readonly [PiSelection, ...PiSelection[]]
 export type Route =
   | (CliPin & { readonly executor: Exclude<CliExecutor, "fx"> })
+  | (FxWorkerPin & { readonly executor: "fx" })
   | (CliPin & { readonly executor: "pi"; readonly providerID: string })
 
 export type RootPlan = {
   readonly kind: "codex-last"
   readonly pi: PiDestinations
   readonly codex: CliPin
+  readonly fx?: FxWorkerPin
   /** Terminal paid route, attempted only after every included route is unavailable and before any edit. */
   readonly terminal?: PiSelection
 }
@@ -62,6 +66,12 @@ export const CODEX_TIER_MODELS = {
   worker: { model: codexModels.coding, effort: "high" },
 } as const satisfies Record<LadderTier, CliPin>
 
+export const FX_TIER_MODELS = {
+  scout: { provider: "opencode-go", model: GO_TIER_MODELS.scout.id, effort: GO_TIER_MODELS.scout.variant, runtimeVersion: FX_WORKER_RUNTIME_VERSION },
+  mechanic: { provider: "opencode-go", model: GO_TIER_MODELS.mechanic.id, effort: GO_TIER_MODELS.mechanic.variant, runtimeVersion: FX_WORKER_RUNTIME_VERSION },
+  worker: { provider: "opencode-go", model: GO_TIER_MODELS.worker.id, effort: GO_TIER_MODELS.worker.variant, runtimeVersion: FX_WORKER_RUNTIME_VERSION },
+} as const satisfies Record<LadderTier, FxWorkerPin>
+
 export const CODEX_NATIVE = {
   ...CODEX_TIER_MODELS,
   expert: { model: "gpt-6.3-astra", effort: "medium" },
@@ -93,17 +103,17 @@ export const COPILOT_NATIVE = {
 export const ROOT_PLANS = {
   scout: {
     kind: "codex-last",
-    pi: [GO_TIER_MODELS.scout], codex: CODEX_TIER_MODELS.scout,
+    pi: [GO_TIER_MODELS.scout], codex: CODEX_TIER_MODELS.scout, fx: FX_TIER_MODELS.scout,
     terminal: OPENROUTER_TIER_MODELS.scout,
   },
   mechanic: {
     kind: "codex-last",
-    pi: [GO_TIER_MODELS.mechanic], codex: CODEX_TIER_MODELS.mechanic,
+    pi: [GO_TIER_MODELS.mechanic], codex: CODEX_TIER_MODELS.mechanic, fx: FX_TIER_MODELS.mechanic,
     terminal: OPENROUTER_TIER_MODELS.mechanic,
   },
   worker: {
     kind: "codex-last",
-    pi: [GO_TIER_MODELS.worker], codex: CODEX_TIER_MODELS.worker,
+    pi: [GO_TIER_MODELS.worker], codex: CODEX_TIER_MODELS.worker, fx: FX_TIER_MODELS.worker,
     terminal: OPENROUTER_TIER_MODELS.worker,
   },
   expert: { kind: "pi-only", pi: [DEVIN_TIER_MODELS.expert], terminal: OPENROUTER_TIER_MODELS.expert },
@@ -117,11 +127,12 @@ export function routesOf(plan: AdmissionPlan, switches: HarnessSwitches = HARNES
   const configured: Route[] = plan.kind === "pi-only" ? plan.pi.map(piRoute) : [
     ...plan.pi.map(piRoute),
     { executor: "codex", ...plan.codex },
+    ...(plan.fx ? [{ executor: "fx" as const, ...plan.fx }] : []),
   ]
   if (plan.terminal) configured.push(piRoute(plan.terminal))
   return configured.filter(route => route.executor === "pi"
     ? bridgePiProviderEnabled(route.providerID, switches)
-    : harnessEnabled(route.executor, switches))
+    : route.executor === "fx" ? fxWorkerEnabled(switches) : harnessEnabled(route.executor, switches))
 }
 
 export const OPENCODE_NATIVE = {
@@ -192,6 +203,59 @@ export const FX_NATIVE = {
   profiles: Record<Tier, { readonly description: string; readonly tools: readonly string[] }>
   openRouter: { readonly projected: false; readonly reason: string }
 }
+export const FX_WORKER_TARGETS = {
+  "darwin-arm64": {
+    binarySha256: "76a259490ded4102280618a0b710cfc16224197c29ca22c68afc24f070a8201c",
+    shell: "/bin/sh",
+  },
+  "linux-arm64": {
+    binarySha256: "7fc84ae39b590d58d2a4d6f854aec90b6a048c164fc2ff0279d93a68d2d57c56",
+    shell: "/bin/bash",
+  },
+  "linux-x64": {
+    binarySha256: "8856f021ef2800962296f8771951b0582644b57d58dc7d32d4df8d0d2c66572d",
+    shell: "/bin/bash",
+  },
+} as const
+export type FxWorkerTarget = keyof typeof FX_WORKER_TARGETS
+export const FX_WORKER_ALLOWED_COMMANDS = [
+  "python3", "python3 *", "node", "node *", "cargo", "cargo *",
+  "git status*", "git diff*", "git log*", "git show*",
+] as const
+
+type FxConnectionProfile = {
+  readonly protocol: "openai-chat-completions" | "openai-responses" | "anthropic-messages"
+  readonly baseUrl: string
+  readonly contextWindow: number
+  readonly maxOutputTokens: number
+  readonly supportsToolUse: boolean
+  readonly supportsVision: boolean
+  readonly interactiveEffort: Effort
+  readonly authCommand: readonly string[]
+  readonly reasoningEfforts: Readonly<Record<string, Record<string, unknown>>>
+}
+export function fxConnection(model: string = FX_TIER_MODELS.worker.model, fx: FxConnectionProfile = FX_NATIVE,
+  models: readonly string[] = [model], tiers: readonly { readonly variant: Effort }[] = Object.values(GO_TIER_MODELS)) {
+  const efforts = [...new Set([...tiers.map(pin => pin.variant), fx.interactiveEffort])]
+  const reasoning_efforts = Object.fromEntries(efforts.map(effort => {
+    const fields = fx.reasoningEfforts[effort]
+    if (!fields) throw new Error(`Missing FX reasoning effort: ${effort}`)
+    return [effort, fields]
+  }))
+  return {
+    protocol: fx.protocol,
+    base_url: fx.baseUrl,
+    auth: { type: "command", command: [...fx.authCommand] },
+    model_metadata: Object.fromEntries([...new Set(models)].map(id => [id, {
+      context_window: fx.contextWindow,
+      max_output_tokens: fx.maxOutputTokens,
+      supports_tool_use: fx.supportsToolUse,
+      supports_vision: fx.supportsVision,
+      reasoning_efforts,
+    }])),
+  }
+}
+
 export const NATIVE_FALLBACK = {
   tiers: ["scout", "mechanic", "worker"],
   claudeModels: { scout: "haiku", mechanic: "sonnet", worker: "sonnet" },
@@ -252,6 +316,12 @@ export function policyForHarnesses(harnesses: HarnessSwitches) {
     },
     opencode: OPENCODE_NATIVE,
     fx: FX_NATIVE,
+    fxWorker: {
+      runtimeVersion: FX_WORKER_RUNTIME_VERSION,
+      targets: FX_WORKER_TARGETS,
+      allowedCommands: FX_WORKER_ALLOWED_COMMANDS,
+      tiers: FX_TIER_MODELS,
+    },
     devinSession: harnesses["devin-free"]
       ? { mode: "free", model: DEVIN_FREE_MODEL, subagentModel: DEVIN_FREE_MODEL } as const
       : { mode: "fusion", model: DEVIN_FUSION_MODEL, subagentModel: null } as const,

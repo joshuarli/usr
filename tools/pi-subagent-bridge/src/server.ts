@@ -1,4 +1,5 @@
 #!/usr/bin/env -S node --experimental-strip-types
+import { realpathSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
 import { createInterface } from "node:readline"
@@ -9,6 +10,8 @@ import { COMMANDS, COMMAND_NAMES, decodeCommand, toolSchema, type Command } from
 import { isRecord } from "./scope.ts"
 import { snapshotSource, sourceChanged, type SourceSnapshot } from "./source-manifest.ts"
 import { assertBridgeEnabled, assertBridgeParent, bridgeDelegationEnabled } from "./harnesses.ts"
+import { FX_TIER_MODELS, FX_WORKER_ALLOWED_COMMANDS, FX_WORKER_TARGETS, fxConnection } from "./policy.ts"
+import type { FxOptions } from "./fx.ts"
 
 const VERSION = "0.3.0"
 const PROTOCOL = "2025-06-18"
@@ -27,6 +30,29 @@ async function fresh(args: string[], env?: NodeJS.ProcessEnv): Promise<unknown> 
 export type Bridge = ReturnType<typeof import("./hybrid.ts").makeHybridBridge>
 type Message = { jsonrpc: "2.0"; id?: string | number | null; method?: string; params?: unknown }
 
+export function productionFxOptions(env: NodeJS.ProcessEnv = process.env, platform = `${process.platform}-${process.arch}`): FxOptions | null {
+  const key = platform === "darwin-arm64" || platform === "linux-arm64" || platform === "linux-x64" ? platform : null
+  if (key === null) return null
+  const target = FX_WORKER_TARGETS[key]
+  const homeDirectory = homedir()
+  let home: string
+  try { home = realpathSync(homeDirectory) } catch { return null }
+  const pathParts = (env.PATH ?? "").split(":").filter(Boolean)
+  if (!pathParts.length || !pathParts.every(part => part.startsWith("/"))) return null
+  const pathEnv = pathParts.join(":")
+  return {
+    transport: "acp",
+    binary: join(homeDirectory, ".local/bin/fx"),
+    binarySha256: target.binarySha256,
+    home,
+    provider: FX_TIER_MODELS.worker.provider,
+    shell: target.shell,
+    connection: fxConnection(FX_TIER_MODELS.worker.model),
+    allowedCommands: [...FX_WORKER_ALLOWED_COMMANDS],
+    pathEnv,
+  }
+}
+
 export async function connect(options?: { recovery?: boolean }): Promise<Bridge> {
   assertBridgeParent()
   if (!options?.recovery) assertBridgeEnabled()
@@ -35,8 +61,12 @@ export async function connect(options?: { recovery?: boolean }): Promise<Bridge>
     if (!paths.includes(path)) paths.push(path)
   }
   process.env.PATH = paths.join(":")
-  const [{ optionalPiAdapter }, { makeHybridBridge, hybridOwnerOps }] = await Promise.all([import("./optional-pi.ts"), import("./hybrid.ts")])
-  const bridge = makeHybridBridge(optionalPiAdapter())
+  const fxOptions = productionFxOptions()
+  const [{ optionalPiAdapter }, { makeHybridBridge, hybridOwnerOps }, fxModule] = await Promise.all([
+    import("./optional-pi.ts"), import("./hybrid.ts"), fxOptions === null ? Promise.resolve(null) : import("./fx.ts"),
+  ])
+  const fx = fxOptions !== null && fxModule !== null ? fxModule.makeFxAdapter(fxOptions) : undefined
+  const bridge = makeHybridBridge(optionalPiAdapter(), undefined, undefined, fx)
   const ownerId = process.env.USR_BRIDGE_OWNER_ID?.trim()
   const generation = Number(process.env.USR_BRIDGE_OWNER_GENERATION)
   if (ownerId && Number.isSafeInteger(generation) && generation > 0) {

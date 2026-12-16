@@ -1,4 +1,4 @@
-import { assertBridgeEnabled, assertHarnessEnabled } from "./harnesses.ts"
+import { assertBridgeEnabled, assertFxWorkerEnabled } from "./harnesses.ts"
 import { spawn, execFileSync } from "node:child_process"
 import { appendFileSync, closeSync, openSync, readFileSync, readSync, statSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
@@ -145,7 +145,7 @@ function receipt(termination: "verified" | "unverified", childPid: number | null
     reason, stop_reason: stopReason, stream_error: streamError, final_text: finalText, usage, ...accounting, termination, permission_requests: permissionRequests, policy_violation: policyViolation, stderr: stderr.slice(-4096) })
 }
 
-try { assertBridgeEnabled(); assertHarnessEnabled("fx") } catch (error) {
+try { assertBridgeEnabled(); assertFxWorkerEnabled() } catch (error) {
   reason = "spawn"; stderr = String(error)
   receipt("verified", null); process.exit(1)
 }
