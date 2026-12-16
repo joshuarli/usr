@@ -11,7 +11,7 @@ use metadata
 use git_history
 use report
 
-const ROOT_DOC = rx"(?i)^readme\\.(?:md|mdx|markdown|rst)$"
+const ROOT_DOC = rx"(?i)^readme\.(?:md|mdx|markdown|rst)$"
 type Read = {findings: List[links.Finding], unavailable: List[links.Finding], count: Int}
 
 pure identity(row: links.Finding) -> Str { row.code + "\0" + row.file + "\0" + row.target }
