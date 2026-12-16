@@ -12,10 +12,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          ref: e3a110174cf9f632195e47db6965950d63dd937f
-      - name: Check all native mdtool previews and standalone duplicate parity
+          ref: 4678c2a6041975d72b8ac217573748b79641ee9d
+      - name: Check all ordinary Markdown link report modes on the pinned release
         run: |
-          test "$(git rev-parse HEAD)" = "e3a110174cf9f632195e47db6965950d63dd937f"
+          test "$(git rev-parse HEAD)" = "4678c2a6041975d72b8ac217573748b79641ee9d"
           sh tools/mdtool/tests/links-test.sh
           sh tools/mdtool/tests/metadata-test.sh
           sh tools/mdtool/tests/sphinx-labels-test.sh

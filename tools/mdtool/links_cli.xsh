@@ -13,7 +13,8 @@ use site_routes
 error UsageError = Invalid(message: Str)
 
 pure identity(finding: links.Finding) -> Str {
-  finding.code + "\0" + finding.file + "\0" + finding.target
+  let target = if finding.code == "D001" { rx":\d+-\d+".replace(finding.target, with: "") } else { finding.target }
+  finding.code + "\0" + finding.file + "\0" + target
 }
 
 const DOC = rx"(?i)(?:^|/)[^/]+\.(?:md|markdown|mdx|rst)$|(?:^|/)llms(?:-full)?\.txt$"
