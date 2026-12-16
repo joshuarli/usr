@@ -24,10 +24,10 @@ proc assert_eq_int(label: Str, got: Int, want: Int) -> Result[Unit, Error] {
   Ok()
 }
 
-proc wait_detail(code_file: Path, err_file: Path, out_file: Path) -> Result[Str, Error] {
+proc wait_detail(code_file: Path, err_file: Path, out_file: Path, extra: Str) -> Result[Str, Error] {
   let code = code_file.read_text()?.trim()
   return Ok(code) when code == "0"
-  Ok(f"{code} err={err_file.read_text() ?? "?"} out={out_file.read_text() ?? "?"}")
+  Ok(f"{code} err={err_file.read_text() ?? "?"} out={out_file.read_text() ?? "?"} {extra}")
 }
 
 proc assert_true(label: Str, cond: Bool) -> Result[Unit, Error] {
@@ -1149,8 +1149,9 @@ proc test_claude_concurrent_waiters_reclaim_dead_lock(launcher: Path, scratch: P
     "; wait $p2; echo $? > " + shell_quote(c2.display())
   let racers = invoke(p"/bin/sh", ["-c", command], rig_env(r, env_m))?
   assert_eq_int("the waiter shell exits", racers.code, 0)?
-  assert_eq_str("first waiter exits 0", wait_detail(c1, e1, w1)?, "0")?
-  assert_eq_str("second waiter exits 0", wait_detail(c2, e2, w2)?, "0")?
+  let logs = f"claudelog={r.claude_log.read_text() ?? "?"} tmuxlog={r.tmux_log.read_text() ?? "?"}"
+  assert_eq_str("first waiter exits 0", wait_detail(c1, e1, w1, logs)?, "0")?
+  assert_eq_str("second waiter exits 0", wait_detail(c2, e2, w2, logs)?, "0")?
   let rec1 = read_json_map(w1)?
   let rec2 = read_json_map(w2)?
   assert_eq_int("one turn was continued", int_at(rec1, "turns")?, 2)?
@@ -1190,8 +1191,9 @@ proc test_claude_concurrent_auto_continue(launcher: Path, scratch: Path) -> Resu
     "; wait $p2; echo $? > " + shell_quote(c2.display())
   let racers = invoke(p"/bin/sh", ["-c", command], rig_env(r, env_m))?
   assert_eq_int("the waiter shell exits", racers.code, 0)?
-  assert_eq_str("first waiter exits 0", wait_detail(c1, e1, w1)?, "0")?
-  assert_eq_str("second waiter exits 0", wait_detail(c2, e2, w2)?, "0")?
+  let logs = f"claudelog={r.claude_log.read_text() ?? "?"} tmuxlog={r.tmux_log.read_text() ?? "?"}"
+  assert_eq_str("first waiter exits 0", wait_detail(c1, e1, w1, logs)?, "0")?
+  assert_eq_str("second waiter exits 0", wait_detail(c2, e2, w2, logs)?, "0")?
   let rec1 = read_json_map(w1)?
   let rec2 = read_json_map(w2)?
   assert_eq_int("one turn was continued", int_at(rec1, "turns")?, 2)?
