@@ -1,0 +1,171 @@
+#!/bin/sh
+## Usage: XSH_LIVE_DISPOSABLE=yes sh xsh-live OUT REPOSITORY REVISION
+##
+## Run one live XSH sync lifecycle on a fresh, disposable Alpine host and record
+## the home and host state it leaves. Run it as root inside a throwaway container
+## or VM: it installs git and curl, creates the user q, installs the provisioned
+## host's packages from host/alpine/packages.txt except tailscale, links Alpine's
+## mold as /usr/local/libexec/mold/ld for the cargo configuration, gives q rustup
+## in ~/.cargo, grants q
+## password-less doas, marks OpenRC started,
+## replaces a bind-mounted /etc/resolv.conf with a regular file, and lets
+## `apply` install packages and rewrite /etc as host/setup-linux does.
+##
+## As q, in a clone of REPOSITORY at REVISION, it runs `sh sync list`, `plan`,
+## `apply` (repeated up to three times while it fails, as a user would rerun
+## it; every attempt is logged, each under strace, which detaches from daemons
+## such as kache-engine once sync exits), `plan`, `doctor` as JSON and text,
+## `bridge`, `plan`, smokes every declared launcher with `--version` under a
+## 15-second timeout, then snapshots the state, runs `sh sync uninstall` and
+## snapshots again. Every step's output, status and JSON report land in OUT;
+## `STEP` lines summarize them.
+##
+## The XSH runtime and buildlib modules come from the checkout's pinned
+## bootstrap/xsh-runtime.lock and bootstrap/xsh-library.lock exactly as plain
+## `sh sync` reads them; no runtime environment variables are required.
+## DL_PROFILE, when set, selects the profile; GH_TOKEN or GITHUB_TOKEN, when
+## set, is passed to sync and never written to OUT. Alpine's `adduser -D` gives
+## q a set-group-ID home (2755); XSH_LIVE_CLEAR_SETGID=yes clears that bit
+## before the first sync.
+set -u
+
+die() { printf 'xsh-live: %s\n' "$*" >&2; exit 2; }
+
+[ "$#" -eq 3 ] || die 'usage: XSH_LIVE_DISPOSABLE=yes sh xsh-live OUT REPOSITORY REVISION'
+[ "${XSH_LIVE_DISPOSABLE:-}" = yes ] || die 'set XSH_LIVE_DISPOSABLE=yes to confirm this host is disposable'
+[ "$(id -u)" = 0 ] || die 'run as root'
+grep -qx 'ID=alpine' /etc/os-release || die 'Alpine only'
+! id q >/dev/null 2>&1 || die 'user q already exists; use a fresh host'
+out=$1 repository=$2 revision=$3
+case $out in /*) ;; *) die 'OUT must be absolute' ;; esac
+mkdir -p "$out" || die "cannot create $out"
+[ -z "$(ls -A "$out")" ] || die "OUT is not empty: $out"
+
+if grep -q ' /etc/resolv.conf ' /proc/mounts; then
+  cp /etc/resolv.conf /root/resolv.conf && umount /etc/resolv.conf && install -m 644 /root/resolv.conf /etc/resolv.conf || die 'cannot replace the mounted /etc/resolv.conf'
+fi
+apk add -q git curl strace doas openrc e2fsprogs-extra > "$out/prepare.log" 2>&1 || die "cannot install the harness packages (see $out/prepare.log)"
+adduser -D q || die 'cannot create q'
+[ "${XSH_LIVE_CLEAR_SETGID:-}" != yes ] || chmod g-s /home/q || die 'cannot clear the set-group-ID bit on /home/q'
+printf 'permit nopass q\n' > /etc/doas.d/xsh-live.conf
+mkdir -p /run/openrc && touch /run/openrc/softlevel
+home=/home/q
+chown q:q "$out"
+
+profile=${DL_PROFILE:+DL_PROFILE=$DL_PROFILE}
+github_token=${GITHUB_TOKEN:-}
+gh_token=${GH_TOKEN:-}
+unset GITHUB_TOKEN GH_TOKEN
+
+as_q() {
+  env -i HOME="$home" USER=q LOGNAME=q PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+    TMPDIR="$home/usr/.work/tmp" ${github_token:+GITHUB_TOKEN="$github_token"} ${gh_token:+GH_TOKEN="$gh_token"} \
+    $profile "$@"
+}
+
+su q -c "git -c safe.directory='*' clone -q '$repository' '$home/usr' && git -C '$home/usr' -c advice.detachedHead=false checkout -q '$revision' && mkdir -p '$home/usr/.work/tmp'" ||
+  die "cannot clone $repository at $revision"
+grep -vx tailscale "$home/usr/host/alpine/packages.txt" | xargs apk add -q >> "$out/prepare.log" 2>&1 ||
+  die "cannot install host/alpine/packages.txt (see $out/prepare.log)"
+apk add -q mold >> "$out/prepare.log" 2>&1 && mkdir -p /usr/local/libexec/mold && ln -sf /usr/bin/mold /usr/local/libexec/mold/ld ||
+  die "cannot provide /usr/local/libexec/mold/ld (see $out/prepare.log)"
+su q -c 'rustup-init -y -q --profile minimal --default-toolchain none --no-modify-path' > "$out/rustup.log" 2>&1 || die "cannot install rustup (see $out/rustup.log)"
+printf 'usr %s\n' "$(git -c safe.directory='*' -C "$home/usr" rev-parse HEAD)" > "$out/revisions"
+
+step() {
+  st_name=$1 st_trace=$2
+  shift 2
+  set -- env "$@"
+  if [ "$st_trace" = trace ]; then
+    as_q strace -u q -f -qq -e trace=execve,execveat -o "$out/$st_name.strace" \
+      sh -c 'cd "$HOME/usr" && "$@"; echo "$?" > "$0"' "$out/$st_name.status" "$@" > "$out/$st_name.out" 2> "$out/$st_name.err" &
+    st_tracer=$!
+    until [ -s "$out/$st_name.status" ] || ! kill -0 "$st_tracer" 2>/dev/null; do sleep 2; done
+    kill "$st_tracer" 2>/dev/null
+    wait "$st_tracer"
+    st_rc=$(cat "$out/$st_name.status" 2>/dev/null || echo 125)
+  else
+    as_q su q -s /bin/sh -c "cd \"\$HOME/usr\" && exec $*" > "$out/$st_name.out" 2> "$out/$st_name.err"
+    st_rc=$?
+  fi
+  printf '%s\n' "$st_rc" > "$out/$st_name.rc"
+  st_summary=$(tail -n 1 "$out/$st_name.out" | grep -o '"counts": *{[^}]*}' || :)
+  printf 'STEP %s rc=%s %s\n' "$st_name" "$st_rc" "$st_summary"
+}
+
+snapshot() {
+  sn_dir=$out/$1
+  mkdir -p "$sn_dir"
+  find "$home" -path "$home/usr" -prune -o -print | LC_ALL=C sort | while IFS= read -r path; do
+    rel=${path#"$home"}
+    owner=$(stat -c '%U:%G' "$path")
+    if [ -L "$path" ]; then
+      printf 'L %s %s -> %s\n' "$rel" "$owner" "$(readlink "$path")"
+    elif [ -d "$path" ]; then
+      printf 'D %s %s %s\n' "$rel" "$owner" "$(stat -c %a "$path")"
+    else
+      printf 'F %s %s %s %s %s\n' "$rel" "$owner" "$(stat -c %a "$path")" "$(stat -c %s "$path")" "$(sha256sum "$path" | cut -d ' ' -f 1)"
+    fi
+  done > "$sn_dir/home"
+  record=$home/.local/state/sync/dl-owned
+  if [ -f "$record" ]; then LC_ALL=C sort "$record" > "$sn_dir/ownership"; else printf 'absent\n' > "$sn_dir/ownership"; fi
+  LC_ALL=C sort /etc/apk/world > "$sn_dir/apk-world"
+  apk info -v 2>/dev/null | LC_ALL=C sort > "$sn_dir/apk-installed"
+  for file in /etc/unbound/unbound.conf /etc/resolv.conf /etc/runlevels/default/unbound /etc/passwd /etc/group; do
+    if [ -e "$file" ] || [ -L "$file" ]; then
+      printf '%s %s %s %s\n' "$file" "$(stat -c '%U:%G %a' "$file")" "$(readlink "$file" || :)" "$(sha256sum "$file" | cut -d ' ' -f 1)"
+    else
+      printf '%s absent\n' "$file"
+    fi
+  done > "$sn_dir/etc"
+  rc-service unbound status > "$sn_dir/unbound" 2>&1
+  printf 'unbound status rc=%s\n' "$?" >> "$sn_dir/unbound"
+}
+
+snapshot before
+step list plain sh sync list
+step plan-1 plain sh sync plan --json
+attempt=1
+apply_first_rc=''
+while :; do
+  step "apply-$attempt" trace sh sync apply --json
+  [ -n "$apply_first_rc" ] || apply_first_rc=$st_rc
+  [ "$st_rc" != 0 ] && [ "$attempt" -lt 3 ] || break
+  attempt=$((attempt + 1))
+done
+printf 'STEP apply-attempts attempts=%s first_rc=%s\n' "$attempt" "$apply_first_rc"
+bootstrap_cache=$([ ! -e "$home/.cache/laputa-buildlib" ] || printf yes)
+step plan-2 plain sh sync plan --json
+step doctor plain sh sync doctor --json
+step doctor-text plain sh sync doctor
+step bridge plain sh sync bridge --json
+step plan-3 plain sh sync plan --json
+snapshot applied
+as_q su q -s /bin/sh -c 'cd "$HOME/usr" && sh sync launchers $(cat "$0")' "$out/list.out" > "$out/launchers.out" 2> "$out/launchers.err"
+printf '%s\n' "$?" > "$out/launchers.rc"
+printf 'STEP launchers rc=%s\n' "$(cat "$out/launchers.rc")"
+: > "$out/smoke.tsv"
+while IFS= read -r line; do
+  [ -n "$line" ] || continue
+  tool=${line%% *}
+  names=${line#"$tool"}
+  for name in $names; do
+    smoke_out=$out/smoke-launcher-$name.out
+    if as_q su q -s /bin/sh -c 'cd "$HOME/usr" && PATH="$HOME/.local/bin:$PATH" timeout 15 "$1" --version < /dev/null' sh "$home/.local/bin/$name" > "$smoke_out" 2>&1; then
+      smoke_rc=0
+    else
+      smoke_rc=$?
+    fi
+    printf '%s\t%s\t%s\t%s\n' "$tool" "$name" "$smoke_rc" "$(head -n 1 "$smoke_out" | tr '\t' ' ')" >> "$out/smoke.tsv"
+  done
+done < "$out/launchers.out"
+printf 'STEP smoke launchers=%s failed=%s\n' "$(wc -l < "$out/smoke.tsv" | tr -d ' ')" "$(awk -F '\t' '$3 != 0 { n++ } END { print n + 0 }' "$out/smoke.tsv")"
+step uninstall plain sh sync uninstall
+snapshot uninstalled
+cat "$out"/apply-*.strace | awk -F'"' '/execve/ { print $2 }' | LC_ALL=C sort | uniq -c | LC_ALL=C sort -k2 > "$out/apply.programs"
+grep -Ei 'python|buildlib-run' "$out/apply.programs" > "$out/apply.python" || :
+[ -z "$bootstrap_cache" ] || printf 'bootstrap cache %s\n' "$home/.cache/laputa-buildlib" >> "$out/apply.python"
+if [ -s "$out/apply.python" ]; then python_free=no; else python_free=yes; fi
+printf 'STEP python-free %s, %s programs, Python-like: %s\n' "$python_free" "$(wc -l < "$out/apply.programs" | tr -d ' ')" "$(awk '{ print $NF }' "$out/apply.python" | tr '\n' ' ')"
+chown -R q:q "$out" 2>/dev/null
+chmod -R a+rX "$out"
