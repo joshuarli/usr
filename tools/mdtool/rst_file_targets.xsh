@@ -131,5 +131,5 @@ export proc check(root: FsRoot, base: Path, file: Str, text: Str, snapshot: git_
     let message = if item.role == "toctree" { "toctree entry does not exist" } else { "destination does not exist or escapes root" }
     findings = findings + [links.Finding(file:, line: item.line, col: item.col, target: item.target, code: "L001", severity: "error", message:)]
   }
-  Ok(findings + rst_references.check(file, rst.scan(text).clean, [heading.title for heading in rst.headings(text).headings]))
+  Ok(findings + rst_references.check(file, rst.scan(text).clean, [heading.title for heading in rst.headings(text).headings]) + links.line_references(root, base, file, text, snapshot, inventory, true)?)
 }

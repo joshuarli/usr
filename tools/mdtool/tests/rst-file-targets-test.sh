@@ -12,8 +12,9 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT HUP INT TERM
 repo="$tmp/rst"
 mkdir -p "$repo/docs/assets"
-printf '# Present\n' > "$repo/docs/present.md"
+printf '# Present\nextra\n' > "$repo/docs/present.md"
 printf 'asset\n' > "$repo/docs/assets/ok.txt"
+printf 'See `docs/present.md:2`.\n' > "$repo/docs/source.md"
 cat > "$repo/docs/index.rst" <<'RST'
 Index
 =====
@@ -31,6 +32,8 @@ linked-image_
 .. _unused-native-fixture: present.md
 
 `missing named`_
+
+é See ``docs/present.md:2``, ``docs/present.md:9-12``, and ``../outside.md:999``.
 
 .. image:: assets/ok.txt
 .. figure:: missing-figure.svg
@@ -71,6 +74,7 @@ grep -F '"code": "L006"' "$tmp/new" >/dev/null
 grep -F 'toctree entry does not exist' "$tmp/new" >/dev/null
 printf '# Changed\n' > "$repo/docs/present.md"
 compare --since HEAD
-test "$(wc -l < "$tmp/new")" -eq 1
+test "$(wc -l < "$tmp/new")" -eq 3
+test "$(grep -Fc '"code": "L004"' "$tmp/new")" -eq 2
 grep -F '"target": "present.md#present"' "$tmp/new" >/dev/null
 printf 'mdtool generic RST file destinations parity passed\n'

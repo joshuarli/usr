@@ -166,7 +166,66 @@ export proc check_targets(root: FsRoot, base: Path, file: Str, text: Str, snapsh
   Ok(findings)
 }
 
+const MD_LITERAL = rx"(?<!\x60)\x60([^\x60]+)\x60(?!\x60)"
+const RST_LITERAL = rx"(?<!\x60)\x60\x60([^\x60]+)\x60\x60(?!\x60)"
+const LINE_REF = rx"(?u)([^\s:]+):([0-9]+)(?:-([0-9]+))?"
+const ZEROES = rx"^0+(?=[0-9])"
+const DOCUMENT = rx"(?i)\.(?:md|markdown|mdx|rst)$|(?:^|/)llms(?:-full)?\.txt$"
+
+## A prose line range is rooted in an admitted documentation input, not relative to its citer.
+export proc line_references(root: FsRoot, base: Path, file: Str, text: Str, snapshot: git_history.Tree?, inventory: Context, is_rst: Bool) -> Result[List[Finding], Error] {
+  let rst_view = if is_rst { rst_anchors.scan(text).clean } else { [] }
+  var fence = ""
+  var lengths: Map[Int] = {}
+  var out: List[Finding] = []
+  for item in text.lines() |> enumerate() {
+    let line = item.value
+    if is_rst {
+      if rst_view[item.index] == "" { continue }
+    } else {
+      let fenced = FENCE.captures(line)
+      if fenced.len() >= 2 {
+        let token = fenced[1]
+        if fence == "" { fence = token } else if token.starts_with(fence) { fence = "" }
+        continue
+      }
+      if fence != "" or line.starts_with("    ") or line.starts_with("\t") { continue }
+    }
+    let literal = if is_rst { RST_LITERAL } else { MD_LITERAL }
+    let shift = if is_rst { 2 } else { 1 }
+    for hit in literal.find(line) {
+      let body = literal.captures(hit.text)[1]
+      for at in LINE_REF.find(body) {
+        let parts = LINE_REF.captures(at.text)
+        let name = parts[1]
+        if name not in inventory.known or !DOCUMENT.matches(name) { continue }
+        let lo = ZEROES.replace(parts[2], with: "")
+        let hi = if parts.len() >= 4 and parts[3] != "" { ZEROES.replace(parts[3], with: "") } else { lo }
+        let count = if let Ok(n) = lengths.get(name) { n } else {
+          let rel = Path(name).require(RelPath) ?? { |_error| continue }
+          let target = if name == file { text } else if let tree = snapshot {
+            guard let found = (git_history.target_text(tree, root, base, rel) ?? { |_error| continue }) else { continue }
+            found
+          } else {
+            let bytes = source.read(root, base, rel) ?? { |_error| continue }
+            guard let read = bytes else { continue }
+            read.utf8() ?? { |_error| continue }
+          }
+          let n = target.lines().len()
+          lengths = lengths.set(name, n)
+          n
+        }
+        let limit = f"{count}"
+        if hi.byte_len() < limit.byte_len() or (hi.byte_len() == limit.byte_len() and ([hi, limit] |> sort())[1] == limit) { continue }
+        let col = line.byte_slice(0, length: hit.start + shift - 1 + at.start).count_chars() + 1
+        out += [Finding(file:, line: item.index + 1, col:, code: "L004", severity: "error", message: "line reference exceeds target", target: f"{name}:{lo}-{hi}")]
+      }
+    }
+  }
+  Ok(out)
+}
+
 ## Check inline Markdown links and fragments, including declared site routes.
 export proc check(root: FsRoot, base: Path, file: Str, text: Str, snapshot: git_history.Tree?, inventory: Context) -> Result[List[Finding], Error] {
-  check_targets(root, base, file, text, snapshot, inventory, spans(text))
+  Ok(check_targets(root, base, file, text, snapshot, inventory, spans(text))? + line_references(root, base, file, text, snapshot, inventory, false)?)
 }
