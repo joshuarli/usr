@@ -192,7 +192,6 @@ export proc line_references(root: FsRoot, base: Path, file: Str, text: Str, snap
       if fence != "" or line.starts_with("    ") or line.starts_with("\t") { continue }
     }
     let literal = if is_rst { RST_LITERAL } else { MD_LITERAL }
-    let shift = if is_rst { 2 } else { 1 }
     for hit in literal.find(line) {
       let body = literal.captures(hit.text)[1]
       for at in LINE_REF.find(body) {
@@ -217,7 +216,7 @@ export proc line_references(root: FsRoot, base: Path, file: Str, text: Str, snap
         }
         let limit = f"{count}"
         if hi.byte_len() < limit.byte_len() or (hi.byte_len() == limit.byte_len() and ([hi, limit] |> sort())[1] == limit) { continue }
-        let col = line.byte_slice(0, length: hit.start + shift - 1 + at.start).count_chars() + 1
+        let col = line.byte_slice(0, length: hit.start + at.start).count_chars() + 1
         out += [Finding(file:, line: item.index + 1, col:, code: "L004", severity: "error", message: "line reference exceeds target", target: f"{name}:{lo}-{hi}")]
       }
     }
