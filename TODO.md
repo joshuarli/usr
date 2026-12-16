@@ -181,15 +181,6 @@ Next: 218
 - **Fix with:** none
 - **Effort:** M
 
-### USR-193 · P4 · setup-kache reads the toolchain pin from whatever directory sync runs in
-
-- **Area:** Dotfiles · setup-kache
-- **Where:** dotfiles/base/.local/bin/setup-kache (rust-toolchain.toml lookup from $PWD); tools/sync/sync_host.xsh kache_apply
-- **Problem:** USR-136 made setup-kache verify under the nearest rust-toolchain.toml at or above $PWD. When sync runs it, $PWD is wherever sync was started, so the verified channel depends on the caller directory rather than on any declared target.
-- **Recommendation:** Have kache_apply run setup-kache from a fixed directory or pass --nightly explicitly. Acceptance: a sync_host fixture started inside a checkout pinning another nightly still verifies under the default.
-- **Fix with:** isolate-effects
-- **Effort:** S
-
 ### USR-194 · P4 · Codex node_repl MCP entry sits in the shared base layer with macOS paths
 
 - **Area:** Dotfiles · Codex config

@@ -139,6 +139,21 @@ proc kache_installs_records_and_reports_current(c: xp.Case) -> Result[Unit, Erro
   xp.same("darwin", step(c, extra, "kache", "status", "darwin")?, "true kache installed")
 }
 
+proc kache_verifies_under_the_default_nightly_from_any_caller_directory(c: xp.Case) -> Result[Unit, Error] {
+  let extra = prepare(c)?
+  rustup(c)?
+  let recording = SETUP_KACHE.replace("echo \"setup-kache $FAKE_KACHE\"", with: "printf '%s|%s\\n' \"$PWD\" \"$*\" > \"$HOME/kache-invocation\"")?
+  install_script(c, "dotfiles/base/.local/bin/setup-kache", recording)?
+  let foreign = fp"{c.root}/foreign"
+  foreign.mkdir(parents: true)?
+  fp"{foreign}/rust-toolchain.toml".write("[toolchain]\nchannel = \"nightly-2099-01-01\"\n")?
+  fp"{c.root}/usr/rust-toolchain.toml".write("[toolchain]\nchannel = \"nightly-2099-01-01\"\n")?
+  xp.same("applied", step(c, extra, "kache", "apply")?, "ok")?
+  let invocation = fp"{c.root}/home/kache-invocation".read_text()?.trim()
+  xp.same("invocation", invocation, f"{c.root}/usr|--nightly default")?
+  Ok()
+}
+
 proc kache_moves_to_a_newer_release(c: xp.Case) -> Result[Unit, Error] {
   let extra = prepare(c)?
   rustup(c)?
@@ -367,13 +382,15 @@ proc a_corrupted_fixture_fails_the_replay(c: xp.Case) -> Result[Unit, Error] {
   Ok()
 }
 
-const CASES = [INSTALLS, NEWER_CASE, STAYS, VOUCH, FOREIGN, PROOF, EXECUTABLE, FAILURES, OVERRIDES, SCRIPTS, BREW, RELATIVE]
+const CASES = [INSTALLS, NEWER_CASE, STAYS, VOUCH, FOREIGN, PROOF, EXECUTABLE, FAILURES, OVERRIDES, SCRIPTS, BREW, RELATIVE,
+  "HostTaskTests.test_kache_verifies_under_the_default_nightly_from_any_caller_directory"]
 const REPLAY_CASES = [CORRUPTED]
 
 proc dispatch(c: xp.Case) -> Result[Unit, Error] {
   match c.name {
     "HostTaskTests.test_kache_installs_records_and_reports_current" => kache_installs_records_and_reports_current(c)
     "HostTaskTests.test_kache_moves_to_a_newer_release" => kache_moves_to_a_newer_release(c)
+    "HostTaskTests.test_kache_verifies_under_the_default_nightly_from_any_caller_directory" => kache_verifies_under_the_default_nightly_from_any_caller_directory(c)
     "HostTaskTests.test_kache_stays_current_unless_the_release_feed_names_another_release" => kache_stays_current_unless_the_release_feed_names_another_release(c)
     "HostTaskTests.test_kache_release_record_must_vouch_for_both_binaries" => kache_release_record_must_vouch_for_both_binaries(c)
     "HostTaskTests.test_kache_refuses_a_foreign_or_modified_binary" => kache_refuses_a_foreign_or_modified_binary(c)
