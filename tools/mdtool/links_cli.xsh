@@ -2,6 +2,7 @@
 
 use cli_options
 use markdown_links as links
+use markdown_references
 use rst_file_targets
 use duplicate_blocks as duplicates
 use source
@@ -80,6 +81,13 @@ proc duplicates_report(context: repository_scope.Scope, selected: List[Str], pat
   report.emit(policy.finalize(context, findings, unreadable, baseline, ignored), selected.len(), output)
 }
 
+proc markdown(root: FsRoot, base: Path, file: Str, text: Str, snapshot: git_history.Tree?, inventory: links.Context) -> Result[List[links.Finding], Error] {
+  let scan = markdown_references.scan(file, text)
+  let line_rows = links.line_references(root, base, file, text, snapshot, inventory, false, scan.definition_lines)?
+  let destinations = links.check_targets(root, base, file, text, snapshot, inventory, scan.targets)?
+  Ok(scan.missing + line_rows + destinations + scan.unused)
+}
+
 ## Run one of the shared links or duplicate audits with validated flags.
 export proc execute(opts: cli_options.Options) -> Result[Int, Error] {
   let duplicate = opts.command == "dups"
@@ -133,7 +141,7 @@ export proc execute(opts: cli_options.Options) -> Result[Int, Error] {
         let rows = if is_rst {
           rst_file_targets.check(root, base, file, text, null, inventory)?
         } else {
-          links.check(root, base, file, text, null, inventory)?
+          markdown(root, base, file, text, null, inventory)?
         }
         findings = findings + rows
       }
@@ -157,7 +165,7 @@ export proc execute(opts: cli_options.Options) -> Result[Int, Error] {
         let rows = if name.ends_with(".rst") {
           rst_file_targets.check(root, base, file, text, snapshot, old_inventory)?
         } else {
-          links.check(root, base, file, text, snapshot, old_inventory)?
+          markdown(root, base, file, text, snapshot, old_inventory)?
         }
         for finding in rows {
           baseline = baseline.set(policy.identity(finding), true)

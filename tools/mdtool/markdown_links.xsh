@@ -12,38 +12,9 @@ export type Finding = {file: Str, line: Int, col: Int, code: Str, severity: Str,
 ## A positioned local destination from an input syntax.
 export type Link = {line: Int, col: Int, target: Str}
 
-const FENCE = rx"(?u)^\s{0,3}(`{3,}|~{3,})"
-const CODE = rx"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)"
-const INLINE = rx"""!?\[[^]]*\]\((?:<([^>]+)>|([^\s)]+))(?:\s+['"][^'"]*['"])?\)"""
 const SCHEME = rx"(?i)^[a-z][a-z0-9+.-]*:"
 const PLACEHOLDER = rx"(?i)^(?:url|link|path|href|target|\.\.\.|<[^>]*>|\{[^}]*\})$"
 const GITHUB_LINE = rx"^(?:top|L[0-9]+(?:C[0-9]+)?(?:-L[0-9]+(?:C[0-9]+)?)?)$"
-const SCALAR = rx"(?u)."
-
-pure spans(text: Str) -> List[Link] {
-  var fence = ""
-  collect {
-    for item in text.lines() |> enumerate() {
-      let line = item.value
-      let fenced = FENCE.captures(line)
-      if fenced.len() >= 2 {
-        let token = fenced[1]
-        if fence == "" { fence = token } else if token.starts_with(fence) { fence = "" }
-        continue
-      }
-      if fence != "" or line.starts_with("    ") or line.starts_with("\t") { continue }
-      let code = CODE.find(line)
-      for found in INLINE.find(line) {
-        if ![area for area in code if found.start < area.end and area.start < found.end].is_empty() { continue }
-        let parts = INLINE.captures(found.text)
-        let target = if parts[1] == "" { parts[2] } else { parts[1] }
-        let prefix = line.byte_slice(0, length: found.start)
-        let col = SCALAR.find(prefix).len() + 1
-        yield Link(line: item.index + 1, col:, target:)
-      }
-    }
-  }
-}
 
 ## Normalize an explicit file destination without escaping the checkout.
 export pure normalized(file: Str, path: Str) -> Str? {
@@ -173,23 +144,16 @@ const ZEROES = rx"^0+(?=[0-9])"
 const DOCUMENT = rx"(?i)\.(?:md|markdown|mdx|rst)$|(?:^|/)llms(?:-full)?\.txt$"
 
 ## A prose line range is rooted in an admitted documentation input, not relative to its citer.
-export proc line_references(root: FsRoot, base: Path, file: Str, text: Str, snapshot: git_history.Tree?, inventory: Context, is_rst: Bool) -> Result[List[Finding], Error] {
+export proc line_references(root: FsRoot, base: Path, file: Str, text: Str, snapshot: git_history.Tree?, inventory: Context, is_rst: Bool, definition_lines: List[Int]) -> Result[List[Finding], Error] {
   let rst_view = if is_rst { rst_anchors.scan(text).clean } else { [] }
-  var fence = ""
   var lengths: Map[Int] = {}
   var out: List[Finding] = []
   for item in text.lines() |> enumerate() {
     let line = item.value
     if is_rst {
       if rst_view[item.index] == "" { continue }
-    } else {
-      let fenced = FENCE.captures(line)
-      if fenced.len() >= 2 {
-        let token = fenced[1]
-        if fence == "" { fence = token } else if token.starts_with(fence) { fence = "" }
-        continue
-      }
-      if fence != "" or line.starts_with("    ") or line.starts_with("\t") { continue }
+    } else if item.index + 1 in definition_lines {
+      continue
     }
     let literal = if is_rst { RST_LITERAL } else { MD_LITERAL }
     for hit in literal.find(line) {
@@ -224,7 +188,3 @@ export proc line_references(root: FsRoot, base: Path, file: Str, text: Str, snap
   Ok(out)
 }
 
-## Check inline Markdown links and fragments, including declared site routes.
-export proc check(root: FsRoot, base: Path, file: Str, text: Str, snapshot: git_history.Tree?, inventory: Context) -> Result[List[Finding], Error] {
-  Ok(check_targets(root, base, file, text, snapshot, inventory, spans(text))? + line_references(root, base, file, text, snapshot, inventory, false)?)
-}
