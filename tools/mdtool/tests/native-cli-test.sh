@@ -110,7 +110,15 @@ expect_status 2 '--json and --verbose are mutually exclusive' links --json --ver
 expect_status 2 '--code is only valid for dups or check' links --code
 expect_status 2 '--max-lines must be positive' router --max-lines 0
 expect_status 2 'argument --root: expected one argument' links --root
+(
+# The plain-directory fixture must not inherit a checkout-local TMPDIR's Git root.
+GIT_CEILING_DIRECTORIES=$(CDPATH='' cd -- "$tmp" && pwd -P)
+export GIT_CEILING_DIRECTORIES
 mkdir "$tmp/repo"
+if git -C "$tmp/repo" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    echo 'non-Git mdtool fixture unexpectedly inherited a checkout' >&2
+    exit 1
+fi
 printf '# Good\n' > "$tmp/repo/topic.md"
 printf '[missing](absent.md)\n' > "$tmp/repo/index.md"
 printf '# Dash\n' > "$tmp/repo/-dash.md"
@@ -118,4 +126,11 @@ mdtool --quiet anchors --root="$tmp/repo" -- -dash.md > "$tmp/out"
 grep -F -- '-dash.md:1' "$tmp/out" >/dev/null
 mdtool --root "$tmp/repo" links index.md --ignore=L001 --json --quiet > "$tmp/out"
 test ! -s "$tmp/out"
+
+# In an actual Git root, explicit untracked paths still need an opt-in.
+git -C "$tmp/repo" init -q
+expect_status 2 'scope matches no files: index.md' links --root "$tmp/repo" index.md --ignore=L001 --json --quiet
+mdtool --root "$tmp/repo" links --untracked index.md --ignore=L001 --json --quiet > "$tmp/out"
+test ! -s "$tmp/out"
+)
 printf 'mdtool native dispatcher/help/version contract passed\n'
