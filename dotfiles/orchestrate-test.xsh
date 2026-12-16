@@ -371,7 +371,7 @@ proc summary_identifiers(text: Str, bridge_identifier: Bool) -> Result[Unit, Err
       expected = expected + [segment_of(expert[0]).model, expert[0].effort]
     }
     if harness["claude"] {
-      expected = expected + ["opus", "xhigh"]
+      expected = expected + ["opus", "medium"]
     }
     expected = expected + banned
     if bridge_identifier {
@@ -660,7 +660,7 @@ proc native_subagents_cover_claude_code(fx: Fixture) -> Result[Unit, Error] {
     } else {
       xsh_test.has("claude", claude, "Use tier-matched native subagents directly")?
       xsh_test.has("claude", claude, "no bridge lane registration is needed")?
-      xsh_test.has("claude", claude, "`opus` with `xhigh` effort")?
+      xsh_test.has("claude", claude, "`opus` with `medium` effort")?
       xsh_test.lacks("claude", claude, "USR_DELEGATION")?
     }
     for relative in contract_paths {
