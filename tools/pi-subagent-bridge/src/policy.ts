@@ -165,7 +165,7 @@ export const FX_NATIVE = {
       "session=$(uuidgen 2>/dev/null || cat /proc/sys/kernel/random/uuid 2>/dev/null || od -An -N16 -tx1 /dev/urandom | tr -d ' \\n') || exit 1\n" +
       "[ -n \"$session\" ] || exit 1\n" +
       "printf '%s\\n%s\\n' \"$token\" \"$session\" | jaq -Rsc 'split(\"\\n\") | {token: .[0], headers: {\"x-opencode-session\": .[1]}}'",
-  ],
+  ] as readonly string[],
   reasoningEfforts: FX_REASONING_EFFORTS,
   profileMcpServers: [] as readonly string[],
   profiles: {
