@@ -94,6 +94,7 @@ printf 'Included\n========\n' > "$checkout/docs/included.rst"
 printf 'Included from MyST\n==================\n' > "$checkout/docs/additional.rst"
 printf 'Lost\n====\n' > "$checkout/docs/lost.rst"
 printf '%s\n' '---' 'orphan: true' '---' '# Orphan' > "$checkout/docs/orphan.md"
+printf '[missing](missing-page.md)\n' > "$checkout/plain.md"
 git -C "$checkout" init -q
 git -C "$checkout" add .
 # A Git-scoped audit must not pick up labels from arbitrary untracked inputs.
@@ -102,14 +103,14 @@ printf '.. toctree::\n\n   lost\n' > "$checkout/docs/decoy.rst"
 export XSH_MODULE_PATH="$root/tools/mdtool"
 sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" --startup
 old=0
-python3 "$root/tools/mdtool/src/mdtool.py" links --root "$checkout" --json --quiet docs/index.rst other/index.rst docs/topic.md docs/deep/leaf.rst docs/included.rst docs/additional.rst docs/lost.rst docs/orphan.md \
+python3 "$root/tools/mdtool/src/mdtool.py" links --root "$checkout" --json --quiet docs/index.rst other/index.rst docs/topic.md docs/deep/leaf.rst docs/included.rst docs/additional.rst docs/lost.rst docs/orphan.md plain.md \
     > "$scratch/old" 2> "$scratch/old-err" || old=$?
 new=0
-sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$root/tools/mdtool/sphinx_labels_cli.xsh" -- \
-    "$checkout" docs/index.rst other/index.rst docs/topic.md docs/deep/leaf.rst docs/included.rst docs/additional.rst docs/lost.rst docs/orphan.md > "$scratch/new" 2> "$scratch/new-err" || new=$?
+sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$root/tools/mdtool/links_cli.xsh" -- \
+    --root "$checkout" --json --quiet docs/index.rst other/index.rst docs/topic.md docs/deep/leaf.rst docs/included.rst docs/additional.rst docs/lost.rst docs/orphan.md plain.md > "$scratch/new" 2> "$scratch/new-err" || new=$?
 if test "$old" -ne 1 || test "$new" -ne 1; then cat "$scratch/old-err" "$scratch/new-err" >&2; exit 1; fi
 test ! -s "$scratch/old-err"
 test ! -s "$scratch/new-err"
 diff -u "$scratch/old" "$scratch/new"
-test "$(wc -l < "$scratch/new")" -eq 6
-printf 'mdtool explicit RST/MyST Sphinx labels and toctree parity passed\n'
+test "$(wc -l < "$scratch/new")" -eq 7
+printf 'mdtool unified links: ordinary Markdown plus Sphinx labels and toctree parity passed\n'

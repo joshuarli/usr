@@ -302,6 +302,14 @@ proc navigation(project: metadata.SphinxProject, docs: List[Document], prefix: S
   Ok(out)
 }
 
+## Identify selected files for which the explicit Sphinx audit owns labels and navigation.
+export pure covers(declared: metadata.Metadata, file_path: Str) -> Bool {
+  for project in declared.sphinx {
+    if included(file_path, project.source) and suffix_for(file_path, project.suffixes) != null { return true }
+  }
+  false
+}
+
 ## Audit mixed RST/MyST project namespaces declared by explicit metadata.
 ## Only the selected documents produce findings, while unselected project docs supply labels.
 export proc check(root: FsRoot, declared: metadata.Metadata, scopes: List[Str], tracked: List[Str]?) -> Result[List[links.Finding], Error] {
