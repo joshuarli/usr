@@ -12,10 +12,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          ref: c4c61876a098d1e9045d14f257d61c93008a877b
+          ref: af34c843237facb2e87a25945d2eb1e4049060c3
       - name: Check all ordinary Markdown link report modes on the pinned release
         run: |
-          test "$(git rev-parse HEAD)" = "c4c61876a098d1e9045d14f257d61c93008a877b"
+          test "$(git rev-parse HEAD)" = "af34c843237facb2e87a25945d2eb1e4049060c3"
           sh tools/mdtool/tests/links-test.sh
           sh tools/mdtool/tests/metadata-test.sh
           sh tools/mdtool/tests/sphinx-labels-test.sh
