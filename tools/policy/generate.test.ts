@@ -81,6 +81,16 @@ test("both bridge states allow higher effort only on a weaker child model", () =
   } finally { f.close() }
 })
 
+test("managed Pi interactive default matches the owner-selected OpenCode Go High profile", () => {
+  const authored = JSON.parse(readFileSync(join(ROOT, TEMPLATE_PATHS[0]), "utf8"))
+  const generated = JSON.parse(readFileSync(join(ROOT, "dotfiles/base/.pi/agent/settings.json"), "utf8"))
+  for (const settings of [authored, generated]) {
+    assert.equal(settings.defaultProvider, "opencode-go")
+    assert.equal(settings.defaultModel, "deepseek-v4.1-flash")
+    assert.equal(settings.defaultThinkingLevel, "high")
+  }
+})
+
 test("check mode detects stale generated content without repairing or rewriting any file", () => {
   const f = fixture()
   try {

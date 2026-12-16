@@ -57,6 +57,10 @@ Avoid naive multiplication of API cost by the nominal plan multiplier. When a pr
 
 Use `model-attest < receipt.json` after obtaining a **real** runtime receipt from an authenticated host; this is an offline field validator, not a probe. Banned families must fail closed. A repo may track `.agents/no-contributor` or set `USR_CONTRIBUTOR_MODE=deny` to suppress Contributor-backed Pi and FX worker routes. Other native clients must be controlled separately.
 
+## Lightweight review summary
+
+Reuse existing normalized usage records and independent acceptance evidence; no new billing daemon, scheduler or mandatory per-agent paperwork. For a completed batch of ordinary coding tasks, summarize accepted/attempted assignments by tier, wall time, retries, known tokens, reported metered charges separately from estimated API-equivalent costs, and the count and stated reasons for frontier escalations. Leave unreported costs, subscription debits and acceptance unknown rather than treating them as zero or inferring acceptance from completion. Count each attempt once, excluding nested totals already included in parent totals. Compare against direct interactive work where appropriate. Use this evidence before changing defaults.
+
 ## Controlled next shootout (opt-in, no automatic promotion)
 
 1. **Mechanic:** existing Muse Ember/Contributor Spark lanes, matching edit scope and tool set. Only run on shareable code for Contributor routes.
