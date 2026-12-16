@@ -5,7 +5,9 @@ use markdown_links as links
 ## Output controls shared by the ordinary Markdown links pilot.
 export type Options = {quiet: Bool, verbose: Bool, json_lines: Bool}
 
-pure finding_key(item: links.Finding) -> {a_file: Str, b_line: Int, c_col: Int, d_code: Str, e_target: Str} {
+type FindingKey = {a_file: Str, b_line: Int, c_col: Int, d_code: Str, e_target: Str}
+
+pure finding_key(item: links.Finding) -> FindingKey {
   {a_file: item.file, b_line: item.line, c_col: item.col, d_code: item.code, e_target: item.target}
 }
 
@@ -15,7 +17,9 @@ pure severity_rank(severity: Str) -> Int {
 
 type Group = {severity: Str, code: Str, message: Str, targets: Map[List[links.Finding]], count: Int}
 
-pure group_key(row: Group) -> {a_severity: Int, b_code: Str, c_message: Str} {
+type GroupKey = {a_severity: Int, b_code: Str, c_message: Str}
+
+pure group_key(row: Group) -> GroupKey {
   {a_severity: severity_rank(row.severity), b_code: row.code, c_message: row.message}
 }
 
