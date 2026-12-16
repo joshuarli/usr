@@ -55,6 +55,8 @@ jobs:
               "src/dotted.rs": 'open("../.md"); read("README.md"); include_str!("../llms.txt");',
               "docs/guide.md": "# guide", "manual/guide.md": "# other",
               "docs/usage.rst": "Usage", "README.md": "# readme", "LICENSE.md": "legal", "llms.txt": "inventory", ".md": "# not a doc",
+              "docs/déjà.md": "composed", "docs/二.rst": "nonlatin",
+              "src/unicode.rs": 'include_str!("../docs/déjà.md"); open("../docs/二.rst");',
           }
           paths = [os.fsdecode(n) for n in subprocess.check_output(["git","ls-files","-z"]).split(b"\0") if n]
           corpus, unreadable = mdtool.read_set(Path.cwd(), paths)
