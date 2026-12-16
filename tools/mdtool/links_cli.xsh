@@ -1,5 +1,6 @@
 ##! Draft native audit dispatcher for links and duplicate-document checks.
 
+use cli_options
 use markdown_links as links
 use duplicate_blocks as duplicates
 use source
@@ -18,7 +19,6 @@ pure identity(finding: links.Finding) -> Str {
 }
 
 const DOC = rx"(?i)(?:^|/)[^/]+\.(?:md|markdown|mdx|rst)$|(?:^|/)llms(?:-full)?\.txt$"
-const IGNORE_CODE = rx"^(?:L00[1-9]|R00[1-6]|C00[1-3]|P00[1-4]|D001|T00[0-5]|IO01)$"
 
 proc duplicate_aliases(context: repository_scope.Scope) -> Map[Bool] {
   var known: Map[Bool] = {}
@@ -84,68 +84,24 @@ proc duplicates_report(context: repository_scope.Scope, selected: List[Str], pat
   report.emit([finding for finding in findings if finding.code not in ignored], selected.len(), output)
 }
 
-proc main() -> Result[Int, Error] {
-  let duplicate = args.len() > 0 and args[0] == "dups"
-  let explicit_links = args.len() > 0 and args[0] == "links"
-  var code = false
-  var ignored: List[Str] = []
-  var home: Str? = null
-  var untracked = false
-  var since: Str? = null
-  var paths: List[Str] = []
-  var verbose = false
-  var quiet = false
-  var json_lines = false
-  var pos = false
-  var i = if duplicate or explicit_links { 1 } else { 0 }
-  while i < args.len() {
-    let word = args[i]
-    i += 1
-    if !pos and word == "--" {
-      pos = true
-    } else if !pos and word == "--root" {
-      if i >= args.len() { return Err(UsageError.Invalid("--root requires a value")) }
-      home = args[i]
-      i += 1
-    } else if !pos and word.starts_with("--root=") {
-      home = word.byte_slice(7)
-    } else if !pos and word == "--untracked" {
-      untracked = true
-    } else if !pos and word == "--since" {
-      if i >= args.len() { return Err(UsageError.Invalid("--since requires a revision")) }
-      since = args[i]
-      i += 1
-    } else if !pos and word.starts_with("--since=") {
-      since = word.byte_slice(8)
-    } else if !pos and duplicate and word == "--code" {
-      code = true
-    } else if !pos and duplicate and word == "--ignore" {
-      if i >= args.len() { return Err(UsageError.Invalid("--ignore requires a code")) }
-      ignored += [args[i]]
-      i += 1
-    } else if !pos and duplicate and word.starts_with("--ignore=") {
-      ignored += [word.byte_slice(9)]
-    } else if !pos and word == "--verbose" {
-      verbose = true
-    } else if !pos and word == "--json" {
-      json_lines = true
-    } else if !pos and word == "--quiet" {
-      quiet = true
-    } else if !pos and word.starts_with("-") {
-      return Err(UsageError.Invalid(f"unsupported draft links option: {word}"))
-    } else {
-      paths = paths + [word]
-    }
-  }
-  if json_lines and verbose { return Err(UsageError.Invalid("--json and --verbose are mutually exclusive")) }
+## Run one of the shared links or duplicate audits with validated flags.
+export proc execute(opts: cli_options.Options) -> Result[Int, Error] {
+  let duplicate = opts.command == "dups"
+  let home = opts.root
+  let untracked = opts.untracked
+  let since = opts.since
+  let paths = opts.paths
+  let code = opts.code
+  let ignored = opts.ignore
+  let verbose = opts.verbose
+  let quiet = opts.quiet
+  let json_lines = opts.json_lines
   let context = repository_scope.open(home, untracked)?
   let selected = repository_scope.select(context, paths, false, true)?
   let base = context.base
   let root = context.root
   if since != null and !context.git { return Err(UsageError.Invalid("--since requires a Git repository")) }
   if duplicate {
-    let invalid = [item for item in ignored if !IGNORE_CODE.matches(item)] |> sort()
-    if !invalid.is_empty() { return Err(UsageError.Invalid("unknown ignore code: " + invalid.join(", "))) }
     let docs = if paths.is_empty() { [file for file in selected if DOC.matches(file)] } else { selected }
     return duplicates_report(context, docs, paths, since, code, ignored, report.Options(quiet:, verbose:, json_lines:))
   }
@@ -217,13 +173,5 @@ proc main() -> Result[Int, Error] {
     }
     findings = [finding for finding in findings if identity(finding) not in baseline]
   }
-  report.emit(findings, selected.len(), report.Options(quiet:, verbose:, json_lines:))
-}
-
-match main() {
-  Ok(code) => exit code
-  Err(error) => {
-    eprint f"mdtool: {error.message}"
-    exit 2
-  }
+  report.emit([finding for finding in findings if finding.code not in ignored], selected.len(), report.Options(quiet:, verbose:, json_lines:))
 }

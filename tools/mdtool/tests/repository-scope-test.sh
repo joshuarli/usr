@@ -33,7 +33,7 @@ compare() {
         > "$tmp/old" 2> "$tmp/old-err" || old=$?
     new=0
     (cd "$workdir" && sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" \
-        "$root/tools/mdtool/${command}_cli.xsh" -- "$@") \
+        "$root/tools/mdtool/mdtool.xsh" -- "$command" "$@") \
         > "$tmp/new" 2> "$tmp/new-err" || new=$?
     if test "$old" -ne "$new"; then cat "$tmp/old-err" "$tmp/new-err" >&2; exit 1; fi
     diff -u "$tmp/old" "$tmp/new"
@@ -124,7 +124,7 @@ grep -F 'docs/included.rst' "$tmp/new" >/dev/null
 test "$(git -C "$sphinx_history" status --porcelain=v1)" = "$sphinx_before"
 status=0
 sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" \
-    "$root/tools/mdtool/links_cli.xsh" -- --root "$sphinx_history" --since HEAD^ --json --quiet docs \
+    "$root/tools/mdtool/mdtool.xsh" -- links --root "$sphinx_history" --since HEAD^ --json --quiet docs \
     > "$tmp/legacy-out" 2> "$tmp/legacy-error" || status=$?
 test "$status" -eq 2
 test ! -s "$tmp/legacy-out"
@@ -169,7 +169,7 @@ git -C "$site_checkout" add web/docs/sub/page.md
 printf '%s\n' '{"version":1,"sites":[{"root":"web","kind":"docusaurus"},{"root":"web/docs/sub","kind":"vitepress"}]}' > "$site_checkout/mdtool.json"
 printf '\n[Other site](/sibling#outside)\n[Nested site](/sub/page#nested-target)\n' >> "$site_checkout/web/docs/index.md"
 status=0
-sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$root/tools/mdtool/links_cli.xsh" -- \
+sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$root/tools/mdtool/mdtool.xsh" -- links \
     --root "$site_checkout" --json --quiet web/docs > "$tmp/site" || status=$?
 test "$status" -eq 1
 grep -F '"code": "L001"' "$tmp/site" | grep -F '"target": "/sibling#outside"' >/dev/null

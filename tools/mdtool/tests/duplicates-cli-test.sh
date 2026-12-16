@@ -50,7 +50,7 @@ compare() {
         > "$tmp/old-out" 2> "$tmp/old-err" || old=$?
     new=0
     (cd "$repo/docs/nested" && sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" \
-        "$root/tools/mdtool/links_cli.xsh" -- dups "$@") \
+        "$root/tools/mdtool/mdtool.xsh" -- dups "$@") \
         > "$tmp/new-out" 2> "$tmp/new-err" || new=$?
     if test "$old" -ne "$want" || test "$new" -ne "$want"; then
         printf 'expected %s, Python status %s, XSH status %s\n' "$want" "$old" "$new" >&2
