@@ -1,14 +1,5 @@
 Prefix: USR
-Next: 218
-
-### USR-127 · P2 · Live Codex bridge workers die silently on this Mac
-
-- **Area:** pi-subagent-bridge · test isolation
-- **Where:** tools/pi-subagent-bridge/test/ (npm test); test/codex.test.ts:130-182; test/command.test.ts:181-274
-- **Problem:** On 2026-11-20 on this Mac, Codex bridge workers started after about 18:02 local exited mid-run with no turn.completed, turn.failed or error event and stderr only Reading additional input from stdin; the bridge reported interrupted with no fallback. Affected: usrw_de2f41eb, usrw_ae450e43, usrw_b0273670, usrw_593cd847 and usrw_47289e45 in another checkout, and usrw_ff4bc30e and usrw_32520f9d here. The first deaths overlapped a bridge test run (pid 25124), but usrw_47289e45 died at about 02:08:50Z after 21 completed items with no node --test process running, no jetsam or memorystatus log entries, 71% free memory and 686 of 8000 user processes. Workers started before 18:02 ran for an hour. The cause is unestablished: candidates include a test or tool signalling a process group it did not create, an external reaper, and Codex CLI itself exiting.
-- **Recommendation:** Reproduce with a long Codex worker while recording the exit status and signal of the codex process (for example by having the bridge launcher record wait status) and process accounting around the exit, then fix the killer or, if Codex exits on its own, classify a silent exit before edits as a provider failure eligible for fallback. Acceptance: a recorded death names its signal or exit status, and a regression check keeps an unrelated detached worker process group alive across the full bridge test suite.
-- **Fix with:** root-cause
-- **Effort:** M
+Next: 220
 
 ### USR-175 · P2 · A corrupted installed tool payload is reported current and never repaired
 
@@ -116,6 +107,24 @@ Next: 218
 - **Fix with:** none
 - **Effort:** L
 - **Blocked by:** external: authorized provider accounts for bounded live requests across decide and usage and bridge providers
+
+### USR-218 · P3 · Declared gluon launcher does not exist (inventory mismatch found by live doctor)
+
+- **Area:** Sync · tools and doctor
+- **Where:** tools/sync/sync_inventory.xsh (TOOL_EXECUTABLES); tools/sync/sync_locked.xsh (GLUON_COMMANDS)
+- **Problem:** The 2026-12-16 live Linux arm64 lifecycle (docs/verification/xsh-live-linux-arm64-2026-12-16.md) ended with doctor rc 1: missing default launcher ~/.local/bin/gluon. The gluon installer activation installs meson, ninja and gluon-build in ~/.local/bin, but the declared launcher inventory has no gluon mapping, so doctor and launcher smokes expect a `gluon` binary that is never installed.
+- **Recommendation:** Map the gluon tool to the executables its installer actually activates in TOOL_EXECUTABLES (or add the intended `gluon` launcher if one should exist), and add an inventory/doctor fixture case that would have caught the mismatch. Acceptance: live doctor exits 0 after apply and every declared launcher exists.
+- **Fix with:** none
+- **Effort:** S
+
+### USR-219 · P3 · Uninstall leaves unrecorded installer residue (muse payload, runtime locks, empty cache parents)
+
+- **Area:** Sync · uninstall
+- **Where:** tools/sync sync_app_tools muse installer; tools/sync/sync_uninstall.xsh
+- **Problem:** Post-uninstall residue in the 2026-12-16 live Linux arm64 lifecycle (docs/verification/xsh-live-linux-arm64-2026-12-16.md): unrecorded muse files including a 447 MB muse-bin payload and .muse-release-info/.muse-version, ~/.local/lib/kache, zero-byte ~/.local/state/sync/dl-owned.lock and ~/.local/share/pi-runtime.install.lock, and empty buildlib cache parent directories. Uninstall removes only recorded paths, so installer payloads never claimed in the ownership record survive forever.
+- **Recommendation:** Claim every file an installer creates (muse payload/version/release-info files first) so uninstall removes them, and record or sweep the runtime lock files and empty buildlib cache parents. Acceptance: post-uninstall snapshot in the live runner shows no sync-created unrecorded residue beyond runtime caches and the checkout itself.
+- **Fix with:** durable-state
+- **Effort:** M
 
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
 
