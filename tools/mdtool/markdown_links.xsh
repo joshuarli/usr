@@ -5,10 +5,12 @@ use source
 use git_history
 use metadata
 use site_routes
+use rst_anchors
 
 ## One local Markdown finding, in source order.
 export type Finding = {file: Str, line: Int, col: Int, code: Str, severity: Str, message: Str, target: Str}
-type Link = {line: Int, col: Int, target: Str}
+## A positioned local destination from an input syntax.
+export type Link = {line: Int, col: Int, target: Str}
 
 const FENCE = rx"(?u)^\s{0,3}(`{3,}|~{3,})"
 const CODE = rx"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)"
@@ -43,7 +45,8 @@ pure spans(text: Str) -> List[Link] {
   }
 }
 
-pure normalized(file: Str, path: Str) -> Str? {
+## Normalize an explicit file destination without escaping the checkout.
+export pure normalized(file: Str, path: Str) -> Str? {
   var parts: List[Str] = if path.starts_with("/") { [] } else { file.split("/")[..-1] }
   for part in path.split("/") {
     if part in ["", "."] { continue }
@@ -79,13 +82,13 @@ proc kind(root: FsRoot, base: Path, name: Str, snapshot: git_history.Tree?) -> R
   source.kind(root, base, relative)
 }
 
-## Check inline Markdown links and fragments, including declared site routes.
-export proc check(root: FsRoot, base: Path, file: Str, text: Str, snapshot: git_history.Tree?, inventory: Context) -> Result[List[Finding], Error] {
+## Check positioned links using the shared rooted path, case and fragment resolver.
+export proc check_targets(root: FsRoot, base: Path, file: Str, text: Str, snapshot: git_history.Tree?, inventory: Context, targets: List[Link]) -> Result[List[Finding], Error] {
   var findings: List[Finding] = []
   var cache: Map[List[Str]] = {}
   let site = site_routes.containing(inventory.sites, file)
   let mdx = file.lower().ends_with(".mdx")
-  for link in spans(text) {
+  for link in targets {
     if link.target.starts_with("//") or (mdx and link.target.starts_with("/")) or SCHEME.matches(link.target) or PLACEHOLDER.matches(link.target) { continue }
     let parts = link.target.split("#")
     let path = parts[0].percent_decode() ?? { |_error| continue }
@@ -119,9 +122,9 @@ export proc check(root: FsRoot, base: Path, file: Str, text: Str, snapshot: git_
         continue
       }
       let destination_site = site_routes.containing(inventory.sites, name)
-      if destination_site == null and !mdx and GITHUB_LINE.matches(fragment) { continue }
+      if destination_site == null and !mdx and !name.lower().ends_with(".rst") and GITHUB_LINE.matches(fragment) { continue }
       let lower_name = name.lower()
-      if !lower_name.ends_with(".md") and !lower_name.ends_with(".markdown") and !lower_name.ends_with(".mdx") { continue }
+      if !lower_name.ends_with(".md") and !lower_name.ends_with(".markdown") and !lower_name.ends_with(".mdx") and !lower_name.ends_with(".rst") { continue }
       let known = if let Ok(existing) = cache.get(name) {
         existing
       } else {
@@ -136,7 +139,7 @@ export proc check(root: FsRoot, base: Path, file: Str, text: Str, snapshot: git_
           }
         }
         let style = if let owner = destination_site { owner.kind } else { "" }
-        let scanned = anchors.scan(content, lower_name.ends_with(".mdx"), style)
+        let scanned = if lower_name.ends_with(".rst") { rst_anchors.headings(content) } else { anchors.scan(content, lower_name.ends_with(".mdx"), style) }
         var unique: Map[Bool] = {}
         for anchor in [heading.slug for heading in scanned.headings] + scanned.extra { unique = unique.set(anchor, true) }
         let found = unique.keys() |> sort()
@@ -161,4 +164,9 @@ export proc check(root: FsRoot, base: Path, file: Str, text: Str, snapshot: git_
     }
   }
   Ok(findings)
+}
+
+## Check inline Markdown links and fragments, including declared site routes.
+export proc check(root: FsRoot, base: Path, file: Str, text: Str, snapshot: git_history.Tree?, inventory: Context) -> Result[List[Finding], Error] {
+  check_targets(root, base, file, text, snapshot, inventory, spans(text))
 }
