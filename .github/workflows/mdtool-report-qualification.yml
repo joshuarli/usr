@@ -12,10 +12,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          ref: 159acb73bd94843b3e1deec3af672668f2c4076a
+          ref: a877083711b7e7f70db785676db57c1713f40bfe
       - name: Check all ordinary Markdown link report modes on the pinned release
         run: |
-          test "$(git rev-parse HEAD)" = "159acb73bd94843b3e1deec3af672668f2c4076a"
+          test "$(git rev-parse HEAD)" = "a877083711b7e7f70db785676db57c1713f40bfe"
           sh tools/mdtool/tests/links-test.sh
           sh tools/mdtool/tests/metadata-test.sh
           sh tools/mdtool/tests/sphinx-labels-test.sh
@@ -32,3 +32,7 @@ jobs:
           XSH_MODULE_PATH="$PWD/tools/mdtool" sh bootstrap/xsh-run x86_64-unknown-linux-musl bootstrap/xsh-runtime.lock tools/mdtool/tests/markdown-references-test.xsh
           sh tools/mdtool/tests/composite-cli-test.sh
           sh tools/mdtool/tests/historical-metadata-test.sh
+          sh tools/mdtool/tests/references-cli-test.sh
+          XSH_MODULE_PATH="$PWD/tools/mdtool" sh bootstrap/xsh-run x86_64-unknown-linux-musl bootstrap/xsh-runtime.lock tools/mdtool/tests/references-audit-test.xsh
+          XSH_MODULE_PATH="$PWD/tools/mdtool" sh bootstrap/xsh-run x86_64-unknown-linux-musl bootstrap/xsh-runtime.lock tools/mdtool/tests/references-commands-test.xsh
+          XSH_MODULE_PATH="$PWD/tools/mdtool" sh bootstrap/xsh-run x86_64-unknown-linux-musl bootstrap/xsh-runtime.lock tools/mdtool/tests/references-spans-test.xsh
