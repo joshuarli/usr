@@ -15,6 +15,7 @@ const STOP = rx"(?s)(?=\. |\.\n|\n\n)"
 ## A decoded source comment or explicit docstring, with its source starting line.
 export type Comment = {line: Int, text: Str}
 
+## Whether this source file is in the pointer audit scope.
 export pure eligible(file: Str) -> Bool {
   EXTENSION.matches(file) and !VENDORED.matches(file)
 }
