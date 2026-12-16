@@ -66,8 +66,10 @@ printf 'mdtool ordinary Markdown links CLI passed\n'
 # Isolate outputs from repository-wide context while verifying all formats.
 mkdir "$scratch/report"
 git -C "$scratch/report" init -q
-for n in 1 2 3 4 5 6 7 8 9 10; do
+n=10
+while [ "$n" -gt 0 ]; do
     printf '[missing](missing-é.md)\n'
+    n=$((n - 1))
 done > "$scratch/report/report.md"
 git -C "$scratch/report" add report.md
 for mode in grouped verbose json; do

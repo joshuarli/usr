@@ -184,7 +184,7 @@ function logSince(offset: number): string {
 async function run(): Promise<void> {
   const init = await call("initialize", { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false } })
   const info = (init.result as { agentInfo?: { version?: unknown } } | undefined)?.agentInfo
-  if (info?.version !== "0.0.17") { stderr += "unexpected ACP agent: " + JSON.stringify(init).slice(0, 500); return stop("protocol") }
+  if (info?.version !== "0.0.20") { stderr += "unexpected ACP agent: " + JSON.stringify(init).slice(0, 500); return stop("protocol") }
   const opened = job.resume
     ? await call("session/resume", { sessionId: job.resume, cwd: job.cwd, mcpServers: job.mcp_servers ?? [] })
     : await call("session/new", { cwd: job.cwd, mcpServers: job.mcp_servers ?? [] })
@@ -206,8 +206,9 @@ async function run(): Promise<void> {
   const outcome = response.result as { stopReason?: unknown; usage?: unknown } | undefined
   if (!outcome || typeof outcome.stopReason !== "string") { stderr += "ACP prompt failed: " + JSON.stringify(response.error ?? response).slice(0, 500); return stop("protocol") }
   stopReason = outcome.stopReason; usage = outcome.usage ?? null
-  if (stopReason === "refused" && /outcome_kind=step_limit/.test(logSince(offset))) return stop("step_limit")
-  const known: Record<string, Reason> = { end_turn: "end_turn", refused: "refused", max_tokens: "max_tokens", max_turn_requests: "max_turn_requests", cancelled: "cancelled" }
+  // FX 0.0.20 reports stopReason max_turn_requests at max_agent_steps; 0.0.17 used refused with outcome_kind=step_limit.
+  if (stopReason === "max_turn_requests" || stopReason === "refused" && /outcome_kind=step_limit/.test(logSince(offset))) return stop("step_limit")
+  const known: Record<string, Reason> = { end_turn: "end_turn", refused: "refused", max_tokens: "max_tokens", cancelled: "cancelled" }
   return stop(known[stopReason] ?? "protocol")
 }
 run().catch(error => { stderr += String(error); void stop("supervision") })
