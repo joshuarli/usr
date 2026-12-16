@@ -11,13 +11,14 @@
 ## replaces a bind-mounted /etc/resolv.conf with a regular file, and lets
 ## `apply` install packages and rewrite /etc as host/setup-linux does.
 ##
-## As q, in a clone of REPOSITORY at REVISION, it runs `sh sync plan`, `apply`
-## (repeated up to three times while it fails, as a user would rerun it; every
-## attempt is logged, each under strace, which detaches from daemons such as
-## kache-engine once sync exits), `plan`,
-## `doctor`, `bridge`, then snapshots the state, runs `sh sync uninstall` and
-## snapshots again. Every step's
-## output, status and JSON report land in OUT; `STEP` lines summarize them.
+## As q, in a clone of REPOSITORY at REVISION, it runs `sh sync list`, `plan`,
+## `apply` (repeated up to three times while it fails, as a user would rerun
+## it; every attempt is logged, each under strace, which detaches from daemons
+## such as kache-engine once sync exits), `plan`, `doctor` as JSON and text,
+## `bridge`, `plan`, smokes every declared launcher with `--version` under a
+## 15-second timeout, then snapshots the state, runs `sh sync uninstall` and
+## snapshots again. Every step's output, status and JSON report land in OUT;
+## `STEP` lines summarize them.
 ##
 ## The XSH runtime and buildlib modules come from the checkout's pinned
 ## bootstrap/xsh-runtime.lock and bootstrap/xsh-library.lock exactly as plain
@@ -122,6 +123,7 @@ snapshot() {
 }
 
 snapshot before
+step list plain sh sync list
 step plan-1 plain sh sync plan --json
 attempt=1
 apply_first_rc=''
@@ -135,9 +137,29 @@ printf 'STEP apply-attempts attempts=%s first_rc=%s\n' "$attempt" "$apply_first_
 bootstrap_cache=$([ ! -e "$home/.cache/laputa-buildlib" ] || printf yes)
 step plan-2 plain sh sync plan --json
 step doctor plain sh sync doctor --json
+step doctor-text plain sh sync doctor
 step bridge plain sh sync bridge --json
 step plan-3 plain sh sync plan --json
 snapshot applied
+as_q su q -s /bin/sh -c 'cd "$HOME/usr" && sh sync launchers $(cat "$0")' "$out/list.out" > "$out/launchers.out" 2> "$out/launchers.err"
+printf '%s\n' "$?" > "$out/launchers.rc"
+printf 'STEP launchers rc=%s\n' "$(cat "$out/launchers.rc")"
+: > "$out/smoke.tsv"
+while IFS= read -r line; do
+  [ -n "$line" ] || continue
+  tool=${line%% *}
+  names=${line#"$tool"}
+  for name in $names; do
+    smoke_out=$out/smoke-launcher-$name.out
+    if as_q su q -s /bin/sh -c 'cd "$HOME/usr" && timeout 15 "$1" --version < /dev/null' sh "$home/.local/bin/$name" > "$smoke_out" 2>&1; then
+      smoke_rc=0
+    else
+      smoke_rc=$?
+    fi
+    printf '%s\t%s\t%s\t%s\n' "$tool" "$name" "$smoke_rc" "$(head -n 1 "$smoke_out" | tr '\t' ' ')" >> "$out/smoke.tsv"
+  done
+done < "$out/launchers.out"
+printf 'STEP smoke launchers=%s failed=%s\n' "$(wc -l < "$out/smoke.tsv" | tr -d ' ')" "$(awk -F '\t' '$3 != 0 { n++ } END { print n + 0 }' "$out/smoke.tsv")"
 step uninstall plain sh sync uninstall
 snapshot uninstalled
 cat "$out"/apply-*.strace | awk -F'"' '/execve/ { print $2 }' | LC_ALL=C sort | uniq -c | LC_ALL=C sort -k2 > "$out/apply.programs"
