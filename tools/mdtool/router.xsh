@@ -11,7 +11,7 @@ const RST_LINK = rx"(?mu)\x60[^\x60<]*<([^<>\x60#]+)(?:#[^<>\x60]*)?>\x60__?|^\s
 const DIRECTIVE = rx"(?iu)^(\s*)\.\.\s+toctree::"
 const TITLED = rx"^.*<([^<>]+)>$"
 const SKIP = rx"[*?\[<>{}]"
-const HOST = rx"(?i)^(?:[a-z0-9-]+\.)+(?:com|org|net|io|dev|sh|app|ai|co|so|cloud|run|page|site|xyz)/"
+const HOST = rx"(?i)^(?:[a-z0-9-]+\.)+(?:com|org|net|io|dev|sh|app|ai|co|so|cloud|fence_token|page|site|xyz)/"
 const CHANGELOG = rx"(?i)(?:^|/)(?:CHANGELOG|CHANGES|HISTORY|NEWS|RELEASES?|RELEASE[-_]NOTES)(?:[-_.][^/]*)?\.(?:mdx?|rst|txt)$|(?:^|/)(?:changelogs?|release[-_]notes)/"
 const DOC = rx"(?i)\.(?:md|markdown|mdx|rst)$"
 const STUB = rx"(?mu)^\s*#.*$|\[[^]]*\]\([^)]*\)|\x60[^\x60]*\x60|\s+"
@@ -58,8 +58,8 @@ pure visible(lines: List[Str]) -> List[Str] {
     for line in lines {
       let parts = FENCE.captures(line)
       if parts.len() >= 2 {
-        let run = parts[1]
-        if fence == "" { fence = run } else if run.starts_with(fence) { fence = "" }
+        let fence_token = parts[1]
+        if fence == "" { fence = fence_token } else if fence_token.starts_with(fence) { fence = "" }
         yield ""
       } else if fence != "" or line.starts_with("    ") or line.starts_with("\t") {
         yield ""
