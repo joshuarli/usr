@@ -1,6 +1,7 @@
 ##! Draft native audit dispatcher for links and duplicate-document checks.
 
 use markdown_links as links
+use rst_file_targets
 use duplicate_blocks as duplicates
 use source
 use report
@@ -160,16 +161,25 @@ proc main() -> Result[Int, Error] {
     let name = file.lower()
     let sphinx = sphinx_labels.covers(declared, file)
     let ordinary = name.ends_with(".md") or name.ends_with(".markdown") or name.ends_with(".mdx")
-    if !ordinary and !sphinx {
-      if name.ends_with(".rst") or name.ends_with(".mdx") {
+    let is_rst = name.ends_with(".rst")
+    if !ordinary and !is_rst and !sphinx {
+      if name.ends_with(".mdx") {
         return Err(UsageError.Invalid(f"not a supported Markdown or declared Sphinx file: {file}"))
       }
       continue
     }
     if sphinx { sphinx_scopes = sphinx_scopes + [file] }
-    if ordinary {
+    if ordinary or is_rst {
       let content = source.read(root, base, relative)?
-      if let bytes = content { findings = findings + links.check(root, base, file, bytes.utf8()?, null, inventory)? }
+      if let bytes = content {
+        let text = bytes.utf8()?
+        let rows = if is_rst {
+          rst_file_targets.check(root, base, file, text, null, inventory)?
+        } else {
+          links.check(root, base, file, text, null, inventory)?
+        }
+        findings = findings + rows
+      }
     }
   }
   if !sphinx_scopes.is_empty() {
@@ -185,10 +195,15 @@ proc main() -> Result[Int, Error] {
     var baseline: Map[Bool] = {}
     for file in old_files {
       let name = file.lower()
-      if !name.ends_with(".md") and !name.ends_with(".markdown") and !name.ends_with(".mdx") { continue }
+      if !name.ends_with(".md") and !name.ends_with(".markdown") and !name.ends_with(".mdx") and !name.ends_with(".rst") { continue }
       let entry = Path(file).require(RelPath)?
       if let text = git_history.blob_text(snapshot, entry)? {
-        for finding in links.check(root, base, file, text, snapshot, old_inventory)? {
+        let rows = if name.ends_with(".rst") {
+          rst_file_targets.check(root, base, file, text, snapshot, old_inventory)?
+        } else {
+          links.check(root, base, file, text, snapshot, old_inventory)?
+        }
+        for finding in rows {
           baseline = baseline.set(identity(finding), true)
         }
       }
