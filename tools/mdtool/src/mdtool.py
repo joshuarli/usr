@@ -1953,7 +1953,13 @@ def emit(findings, total_files, quiet=False, json_mode=False, extra="", verbose=
 def build_parser():
     class Root(argparse.ArgumentParser):
         def format_help(self, formatter=None):
-            text = super().format_help(formatter)
+            if formatter is None:
+                text = super().format_help()
+            else:
+                try:
+                    text = super().format_help(formatter)
+                except TypeError:
+                    text = super().format_help()
             descriptions = {
                 "links": "Check local links.", "anchors": "Inspect anchors in the given paths.",
                 "refs": "Check references.", "consumers": "Find consumers of documents.",
