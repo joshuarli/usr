@@ -11,13 +11,9 @@ use git_history
 use repository_scope
 use sphinx_labels
 use site_routes
+use findings_policy as policy
 
 error UsageError = Invalid(message: Str)
-
-pure identity(finding: links.Finding) -> Str {
-  let target = if finding.code == "D001" { rx":\d+-\d+".replace(finding.target, with: "") } else { finding.target }
-  finding.code + "\0" + finding.file + "\0" + target
-}
 
 const DOC = rx"(?i)(?:^|/)[^/]+\.(?:md|markdown|mdx|rst)$|(?:^|/)llms(?:-full)?\.txt$"
 
@@ -54,7 +50,7 @@ proc duplicates_report(context: repository_scope.Scope, selected: List[Str], pat
     let got = source.read(context.root, context.base, entry) ?? {
       |_error|
       if unreadable_duplicate_input(context, entry) {
-        unreadable += [{file, line: 1, col: 1, code: "IO01", severity: "note", message: "file is missing or unreadable", target: file}]
+        unreadable += [policy.unreadable(file, true)]
       }
       continue
     }
@@ -63,7 +59,8 @@ proc duplicates_report(context: repository_scope.Scope, selected: List[Str], pat
     }
   }
   let requested = [file for file in selected if file not in aliases]
-  var findings = duplicates.findings(requested, content, code) + unreadable
+  let findings = duplicates.findings(requested, content, code)
+  var baseline: Map[Bool] = {}
   if let revision = since {
     let snapshot = git_history.open(context.base, revision)?
     let prior = repository_scope.Scope(base: context.base, root: context.root, git: true, names: snapshot.names, sparse: [])
@@ -76,13 +73,11 @@ proc duplicates_report(context: repository_scope.Scope, selected: List[Str], pat
         old_content = old_content.set(file, text)
       }
     }
-    var baseline: Map[Bool] = {}
     for finding in duplicates.findings(old_docs, old_content, code) {
-      baseline = baseline.set(identity(finding), true)
+      baseline = baseline.set(policy.identity(finding), true)
     }
-    findings = [finding for finding in findings if identity(finding) not in baseline]
   }
-  report.emit([finding for finding in findings if finding.code not in ignored], selected.len(), output)
+  report.emit(policy.finalize(context, findings, unreadable, baseline, ignored), selected.len(), output)
 }
 
 ## Run one of the shared links or duplicate audits with validated flags.
@@ -111,6 +106,8 @@ export proc execute(opts: cli_options.Options) -> Result[Int, Error] {
   let names = [name for name in context.names if name not in context.sparse]
   let inventory = links.context(declared.sites, names, selected)
   var findings: List[links.Finding] = []
+  var unreadable: List[links.Finding] = []
+  var baseline: Map[Bool] = {}
   for raw in selected {
     let relative = Path(raw).require(RelPath)?
     let file = relative.display()
@@ -126,7 +123,11 @@ export proc execute(opts: cli_options.Options) -> Result[Int, Error] {
     }
     if sphinx { sphinx_scopes = sphinx_scopes + [file] }
     if ordinary or is_rst {
-      let content = source.read(root, base, relative)?
+      let content = source.read(root, base, relative) ?? {
+        |_error|
+        unreadable += [policy.unreadable(file, true)]
+        continue
+      }
       if let bytes = content {
         let text = bytes.utf8()?
         let rows = if is_rst {
@@ -148,7 +149,6 @@ export proc execute(opts: cli_options.Options) -> Result[Int, Error] {
     let old_metadata = git_history.blob_text(snapshot, p"mdtool.json")?
     let prior_declaration = if let text = old_metadata { metadata.decode(text)? } else { metadata.empty() }
     let old_inventory = links.context(prior_declaration.sites, snapshot.names, old_files)
-    var baseline: Map[Bool] = {}
     for file in old_files {
       let name = file.lower()
       if !name.ends_with(".md") and !name.ends_with(".markdown") and !name.ends_with(".mdx") and !name.ends_with(".rst") { continue }
@@ -160,13 +160,13 @@ export proc execute(opts: cli_options.Options) -> Result[Int, Error] {
           links.check(root, base, file, text, snapshot, old_inventory)?
         }
         for finding in rows {
-          baseline = baseline.set(identity(finding), true)
+          baseline = baseline.set(policy.identity(finding), true)
         }
       }
     }
     if old_metadata != null {
       for finding in sphinx_labels.check(root, prior_declaration, old_files, snapshot.names, snapshot)? {
-        baseline = baseline.set(identity(finding), true)
+        baseline = baseline.set(policy.identity(finding), true)
       }
     } else if "mdtool.json" in snapshot.names {
       return Err(UsageError.Invalid("historical mdtool.json is not readable"))
@@ -186,7 +186,6 @@ export proc execute(opts: cli_options.Options) -> Result[Int, Error] {
         }
       }
     }
-    findings = [finding for finding in findings if identity(finding) not in baseline]
   }
-  report.emit([finding for finding in findings if finding.code not in ignored], selected.len(), report.Options(quiet:, verbose:, json_lines:))
+  report.emit(policy.finalize(context, findings, unreadable, baseline, ignored), selected.len(), report.Options(quiet:, verbose:, json_lines:))
 }
