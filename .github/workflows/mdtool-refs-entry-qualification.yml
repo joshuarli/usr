@@ -119,6 +119,8 @@ jobs:
             if [[ "$name" != invalid-* ]]; then diff -u "$tmp/$name.olderr" "$tmp/$name.newerr"; fi
             printf '%s: status %s, %s findings, matched JSON and applicable summary\n' "$name" "$native_status" "$(wc -l < "$tmp/$name.new")"
           }
+          printf 'print "pinned bootstrap ready"\n' > "$tmp/warm.xsh"
+          sh bootstrap/xsh-run x86_64-unknown-linux-musl bootstrap/xsh-runtime.lock "$tmp/warm.xsh"
           check selected docs/one.md "" "" "$root" summary
           grep '"target": "scripts/escape.sh"' "$tmp/selected.new"
           ! grep 'scripts/inside.sh' "$tmp/selected.new"
