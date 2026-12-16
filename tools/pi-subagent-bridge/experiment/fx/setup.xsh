@@ -50,6 +50,16 @@ proc install(repo: Path, target: Str) -> Result[Unit, Error] {
   let url = f"{base}/download/{tag}/{pin.asset}"
   feed.write(f"<feed><entry><updated>2026-01-02T00:00:00Z</updated><link rel=\"alternate\" href=\"{base}/tag/{tag}\"/></entry></feed>")?
   checksum.write(pin.sha256 + "\n")?
+  let library_lock = fp"{repo}/bootstrap/xsh-library.lock".read_text()?
+  let library_pin = regex.compile("(?m)^wheel (https://[^\\s]+) [0-9]+ ([0-9a-f]{64})$")?.captures(library_lock)
+  if library_pin.len() != 3 {
+    return Err(SetupError.Invalid("xsh-library.lock has no wheel pin"))
+  }
+  let buildlib_wheel = fp"{dir}/buildlib.whl"
+  let _ = net.download({url: library_pin[1], dest: buildlib_wheel, max_body_bytes: 67108864, fail_status: true})?
+  if hash.sha256(buildlib_wheel)?.hex() != library_pin[2] {
+    return Err(SetupError.Invalid("buildlib wheel does not match xsh-library.lock"))
+  }
   if !current {
     let _ = net.download({url: url, dest: archive_path, max_body_bytes: 268435456, fail_status: true})?
     if hash.sha256(archive_path)?.hex() != pin.sha256 {
@@ -66,7 +76,7 @@ proc install(repo: Path, target: Str) -> Result[Unit, Error] {
   let cache = env.get_or("SYNC_XSH_CACHE", fp"{scratch}/fx-xsh-runtime".display())?
   let sync = fp"{repo}/sync"
   let status = process.run(process.command_argv("env", ["env", "-i", f"PATH={search}", f"HOME={home}", f"TARGET={home}",
-    f"TMPDIR={dir}", f"SYNC_XSH_CACHE={cache}", f"SYNC_XSH_OFFLINE_URLS={routes}", "XSH_PREPARED_CACHE=off", "sh", sync, "tools", "fx"]))?
+    f"TMPDIR={dir}", f"SYNC_XSH_CACHE={cache}", f"SYNC_XSH_LIBRARY_ASSET={buildlib_wheel}", f"SYNC_XSH_OFFLINE_URLS={routes}", "XSH_PREPARED_CACHE=off", "sh", sync, "tools", "fx"]))?
   if !status.exited_with(0) or receipt.read_text()?.trim() != record {
     return Err(SetupError.Invalid("pinned FX installation was not verified"))
   }

@@ -4,7 +4,7 @@ import type { FxAdapter, FxSelection } from "../../src/fx.ts"
 import type { ExecutionPlan } from "../../src/session.ts"
 import type { Tier } from "../../src/tier-policy.ts"
 
-export const FIXTURE_SELECTION: FxSelection = { model: "fixture-model", effort: "high", provider: "fixture", runtimeVersion: "0.0.17" }
+export const FIXTURE_SELECTION: FxSelection = { model: "fixture-model", effort: "high", provider: "fixture", runtimeVersion: "0.0.20" }
 
 export function qualificationBridge(fx: FxAdapter) {
   const resolvePolicy = (tier: Tier): ExecutionPlan => {

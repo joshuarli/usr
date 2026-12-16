@@ -131,7 +131,7 @@ const piCreates = (calls: unknown[]) =>
 const admissionPlans: ExecutionPlan[] = [
   { kind: "leaf", target: { executor: "codex", selection: ROOT_PLANS.worker.codex } },
   ROOT_PLANS.worker,
-  { ...ROOT_PLANS.worker, kind: "fx-fallback", fx: { provider: "fixture", model: "fixture", effort: "high", runtimeVersion: "0.0.17" } },
+  { ...ROOT_PLANS.worker, kind: "fx-fallback", fx: { provider: "fixture", model: "fixture", effort: "high", runtimeVersion: "0.0.20" } },
 ]
 for (const plan of admissionPlans) {
   for (const outcome of ["owner failure", "save failure", "launch failure", "success"] as const) {
@@ -1408,7 +1408,7 @@ test("a real Codex refusal stream fails the run and blocks before edits when no 
     process.env.PATH = bin + ":" + oldPath
     const m = fake(f.cwd)
     const codex = { ...noCodex, available: () => true }
-    const plan: ExecutionPlan = { ...ROOT_PLANS.worker, kind: "fx-fallback", fx: { provider: "fixture", model: "fixture", effort: "high", runtimeVersion: "0.0.17" } }
+    const plan: ExecutionPlan = { ...ROOT_PLANS.worker, kind: "fx-fallback", fx: { provider: "fixture", model: "fixture", effort: "high", runtimeVersion: "0.0.20" } }
     const bridge = makeHybridBridge(piAdapter(m.api), codex, () => plan)
     const started = await bridge.start(f.cwd, "repair", "worker", f.scope, "Do scoped work")
     assert.equal(started.backend, "codex")

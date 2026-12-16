@@ -19,9 +19,14 @@ pins=$(sh "$here/run-xsh.sh" node-mirror.xsh "$node_target")
 $pins
 EOF
 
-docker run --rm --platform "linux/$arch" \
+set -- docker run --rm --platform "linux/$arch" \
   -e NODE_ASSET="$node_asset" -e NODE_URL="$node_url" -e NODE_SHA="$node_sha" \
-  -v "$repo:/usr-repo" -w /usr-repo/tools/pi-subagent-bridge alpine:3.22 sh -euc '
+  -v "$repo:/usr-repo" --tmpfs /usr-repo/.work/tmp:rw,exec -w /usr-repo/tools/pi-subagent-bridge
+if [ -f "$repo/.git" ]; then
+    common=$(git -C "$repo" rev-parse --path-format=absolute --git-common-dir)
+    set -- "$@" -v "$repo:$repo" -v "$common:$common"
+fi
+"$@" alpine:3.22 sh -euc '
     apk add --no-cache git python3 bash xz curl ca-certificates libgcc libstdc++ libatomic >/dev/null
     mkdir -p /opt/node && cd /opt/node
     curl -fsSL -o "$NODE_ASSET" "$NODE_URL"
