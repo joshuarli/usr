@@ -65,16 +65,16 @@ proc capture(search: Str, program: Path, argv: List[Str], extra: Map[Str]) -> Re
   let out = fp"{scratch.host_path()?}/out"
   let err = fp"{scratch.host_path()?}/err"
   let env_map = overlay(search, extra)
-  let status = process.run(process.command_argv(program.display(), argv, env: env_map, stdout: out, stderr: err))?
+  let status = process.run(process.command_argv(sync_locked.ENV_PROGRAM, [sync_locked.ENV_PROGRAM, @sync_locked.scrub_argv(argv)], env: env_map, stdout: out, stderr: err))?
   Ok(Ran(code: exit_of(status)?, out: out.read_text() ?? "", err: err.read_text() ?? ""))
 }
 
 proc passthrough(search: Str, program: Path, argv: List[Str]) -> Result[Int, Error] {
   let env_map = overlay(search, {})
   if env.get_or("SYNC_JSON_PROGRESS", "")? != "" {
-    return exit_of(process.run(process.command_argv(program.display(), argv, env: env_map, stdout: p"/dev/stderr"))?)
+    return exit_of(process.run(process.command_argv(sync_locked.ENV_PROGRAM, [sync_locked.ENV_PROGRAM, @sync_locked.scrub_argv(argv)], env: env_map, stdout: p"/dev/stderr"))?)
   }
-  exit_of(process.run(process.command_argv(program.display(), argv, env: env_map))?)
+  exit_of(process.run(process.command_argv(sync_locked.ENV_PROGRAM, [sync_locked.ENV_PROGRAM, @sync_locked.scrub_argv(argv)], env: env_map))?)
 }
 
 proc named(search: Str, name: Str, argv: List[Str], extra: Map[Str]) -> Result[Ran, Error] {

@@ -47,13 +47,39 @@ proc spawn_failure(program: Path) -> Error {
   BundleError.Format(f"[Errno 8] Exec format error: '{quoted}'")
 }
 
+# env's execvp falls back to /bin/sh on ENOEXEC and exits 127 for a missing interpreter, so a
+# program the kernel would refuse to start must be refused here, with spawn_failure's detail,
+# before the scrubbed spawn can mask the failure as an ordinary nonzero exit.
+proc interpreter_missing(head: Bytes) -> Bool {
+  let text = head.utf8() ?? ""
+  let first = text.split(separator: "\n")[0]
+  let line = first[2..first.byte_len()].trim()
+  let field = line.split(separator: " ")[0].split(separator: "\t")[0]
+  field.starts_with("/") and !sync_locked.lexists(Path(field))
+}
+
+proc cannot_start(program: Path) -> Result[Bool, Error] {
+  if !sync_locked.lexists(program) or !sync_inventory.runnable(program) { return Ok(true) }
+  let head = match program.read_bytes() {
+    Ok(found) => found.slice(0, 256)
+    Err(_) => b""
+  }
+  if head.starts_with(bytes.from_text("#!")) { return Ok(interpreter_missing(head)) }
+  for magic in [[127, 69, 76, 70], [254, 237, 250, 206], [206, 250, 237, 254], [254, 237, 250, 207],
+                [207, 250, 237, 254], [202, 254, 186, 190], [202, 254, 186, 191]] {
+    if head.starts_with(bytes.from_ints(magic)?) { return Ok(false) }
+  }
+  Ok(true)
+}
+
 proc capture(site: sync_locked.Site, program: Path, arguments: List[Str]) -> Result[Captured, Error] {
+  return Err(spawn_failure(program)) when cannot_start(program)?
   let scratch = fs.tempdir()?
   defer { scratch.close()? }
   let out = fp"{scratch.host_path()?}/stdout"
   let err = fp"{scratch.host_path()?}/stderr"
   let argv = [program.display()] + arguments
-  let status = process.run(process.command_argv(program.display(), argv, env: {PATH: path_env(site)?},
+  let status = process.run(process.command_argv(sync_locked.ENV_PROGRAM, [sync_locked.ENV_PROGRAM, @sync_locked.scrub_argv(argv)], env: {PATH: path_env(site)?},
                                                 stdin: p"/dev/null", stdout: out, stderr: err))?
   return Err(spawn_failure(program)) when !status.exited() and !status.signaled()
   Ok(Captured(code: if status.exited_with(0) { 0 } else { 1 }, out: out.read_text() ?? "", err: err.read_text() ?? ""))

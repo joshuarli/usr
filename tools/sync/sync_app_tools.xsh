@@ -117,9 +117,9 @@ proc launch(site: sync_locked.Site, argv: List[Str], extra: Map[Bytes], capture:
   let overrides = extra.set("PATH", bytes.from_text(search))
   if !capture {
     let status = if site.progress_stderr {
-      process.run(process.command_argv(program.display(), argv, env: overrides, stdout: p"/dev/stderr"))?
+      process.run(process.command_argv(sync_locked.ENV_PROGRAM, [sync_locked.ENV_PROGRAM, @sync_locked.scrub_argv(argv)], env: overrides, stdout: p"/dev/stderr"))?
     } else {
-      process.run(process.command_argv(program.display(), argv, env: overrides))?
+      process.run(process.command_argv(sync_locked.ENV_PROGRAM, [sync_locked.ENV_PROGRAM, @sync_locked.scrub_argv(argv)], env: overrides))?
     }
     return Err(spawn_failure(program)) when !status.exited() and !status.signaled()
     return Ok(Ran(ok: status.exited_with(0), out: ""))
@@ -128,7 +128,7 @@ proc launch(site: sync_locked.Site, argv: List[Str], extra: Map[Bytes], capture:
   defer { scratch.close()? }
   let out = fp"{scratch.host_path()?}/stdout"
   let err = fp"{scratch.host_path()?}/stderr"
-  let status = process.run(process.command_argv(program.display(), argv, env: overrides, stdout: out, stderr: err))?
+  let status = process.run(process.command_argv(sync_locked.ENV_PROGRAM, [sync_locked.ENV_PROGRAM, @sync_locked.scrub_argv(argv)], env: overrides, stdout: out, stderr: err))?
   return Err(spawn_failure(program)) when !status.exited() and !status.signaled()
   Ok(Ran(ok: status.exited_with(0), out: out.read_text() ?? ""))
 }

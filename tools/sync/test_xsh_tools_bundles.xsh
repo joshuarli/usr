@@ -1243,6 +1243,21 @@ proc commands_run_with_the_managed_node_on_the_path(c: xp.Case) -> Result[Unit, 
   xp.expect([each for each in paths if inert.display() in each].len() == 0, "an inert node reached the path")
 }
 
+proc tool_children_do_not_inherit_provisioning_secrets(c: xp.Case) -> Result[Unit, Error] {
+  let recorder = r"""#!/bin/sh
+printf '%s/%s\n' "${TS_AUTHKEY-unset}" "${GH_TOKEN-unset}" >> "$HOME/../seen"
+"""
+  let _ = node(c, [kit.file("node/bin/node", bytes_of(NODE.replace("#!/bin/sh\n", with: recorder)), 0o755)])?
+  kit.set_env(c, "TS_AUTHKEY", "ts-secret")?
+  kit.set_env(c, "GH_TOKEN", "gh-secret")?
+  fresh_home(c)?
+  let outcome = run_tool(c, "node-build")?
+  xp.same_json("state", states_of([outcome])?, ["applied"])?
+  let seen = kit.lines_of(fp"{c.root}/seen".read_text()?)
+  xp.expect(seen.len() > 0, "the installer child did not run")
+  xp.same_json("child secrets", [each for each in seen if each != "unset/unset"], [])
+}
+
 proc uv_record_is_the_stripped_etag(c: xp.Case) -> Result[Unit, Error] {
   let _ = uv(c, null, UvShape(etag: "  \"padded\"  "))?
   let _ = single(c, "uv", 0)?
@@ -1386,6 +1401,7 @@ proc cases() -> Result[List[Str], Error] {
   found = found.push("XshToolsBundlesTests.test_uv_unchecked_and_download_refusals_match_python")
   if !hosted { found = found.push("XshToolsBundlesTests.test_uv_codesign_failure_matches_python") }
   if released { found = found.push("XshToolsBundlesTests.test_commands_run_with_the_managed_node_on_the_path_like_python") }
+  if released { found = found.push("XshToolsBundlesTests.test_tool_children_do_not_inherit_provisioning_secrets") }
   found = found.push("XshToolsBundlesTests.test_uv_record_is_the_stripped_etag_like_python")
   found = found.push("XshToolsBundlesTests.test_uv_identity_ignores_the_body_of_a_server_that_ignores_range")
   found = found.push("XshToolsBundlesTests.test_probe_reads_a_bounded_body_and_falls_back_to_head_past_it")
@@ -1424,6 +1440,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "XshToolsBundlesTests.test_uv_unchecked_and_download_refusals_match_python" => uv_unchecked_and_download_refusals(c)
     "XshToolsBundlesTests.test_uv_codesign_failure_matches_python" => uv_codesign_failure(c)
     "XshToolsBundlesTests.test_commands_run_with_the_managed_node_on_the_path_like_python" => commands_run_with_the_managed_node_on_the_path(c)
+    "XshToolsBundlesTests.test_tool_children_do_not_inherit_provisioning_secrets" => tool_children_do_not_inherit_provisioning_secrets(c)
     "XshToolsBundlesTests.test_uv_record_is_the_stripped_etag_like_python" => uv_record_is_the_stripped_etag(c)
     "XshToolsBundlesTests.test_a_corrupted_fixture_fails_the_replay" => a_corrupted_fixture_fails_the_replay(c)
     "XshToolsBundlesTests.test_uv_identity_ignores_the_body_of_a_server_that_ignores_range" => uv_identity_ignores_the_body_of_a_server_that_ignores_range(c)

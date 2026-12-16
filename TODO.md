@@ -154,24 +154,6 @@ Next: 218
 - **Fix with:** none
 - **Effort:** M
 
-### USR-191 · P3 · XSH sync children inherit TS_AUTHKEY and other caller secrets
-
-- **Area:** Sync · secrets
-- **Where:** tools/sync/*.xsh child spawns (process.command_argv with an env map overlays the inherited environment); host/alpine/prov_sys.xsh child environment scrubbing
-- **Problem:** A child spawned with process.command_argv(..., env: {PATH: ...}) overlays the inherited environment instead of replacing it. A scratch probe with the cached XSH runtime and TS_AUTHKEY=SECRETKEY exported showed the key in the child env output, so a manual sh sync tools hands provisioning secrets to npm and vendor installers. USR-102 strips it only for provisioner-started runs.
-- **Recommendation:** Drop a fixed set of provisioning secrets (TS_AUTHKEY, GH_TOKEN) from every sync child environment in one place. Acceptance: a fixture that exports TS_AUTHKEY and runs a tool install records no TS_AUTHKEY in the installer child environment.
-- **Fix with:** isolate-effects
-- **Effort:** S
-
-### USR-192 · P3 · setup.sh passes TS_AUTHKEY as an env argument visible in ps
-
-- **Area:** Alpine provisioner · secrets
-- **Where:** host/setup.sh setup_alpine (as_root env NAME=VALUE ... sh install.sh)
-- **Problem:** setup_alpine still runs as_root env "TS_AUTHKEY=..." under doas, sudo or root, so the reusable auth key is on the argv of env and visible to other local users through ps while install.sh runs. USR-102 removed it only from provisioner children and the tailscale argv.
-- **Recommendation:** Carry the key to install.sh through a mode 0600 file or stdin instead of argv. Acceptance: host/setup-test.sh records the as_root argv and asserts it carries no key.
-- **Fix with:** isolate-effects
-- **Effort:** S
-
 ### USR-206 · P3 · node-build, uv and several app installers still follow the newest release
 
 - **Area:** Sync · installers and release trust

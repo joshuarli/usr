@@ -420,7 +420,7 @@ proc update_configuration(ctx: OpencodeEnv, found: List[sync_json_text.Token], o
 }
 
 proc service_is_running(binary: Str) -> Result[Bool, Error] {
-  let result = run.capture --text --timeout=60s $binary service status
+  let result = run.capture --text --timeout=60s /usr/bin/env -u TS_AUTHKEY -u GH_TOKEN $binary service status
   if !result.status.ok {
     let reason = result.stderr.trim()
     return Err(die("cannot check OpenCode service status: " + failure_reason(reason)))
@@ -439,7 +439,7 @@ proc restart_opencode_service(ctx: OpencodeEnv) -> Result[Unit, Error] {
     note("sync: OpenCode service not running; MCP registration takes effect when opencode next starts")?
     return Ok()
   }
-  let result = run.capture --text --timeout=120s $binary service restart
+  let result = run.capture --text --timeout=120s /usr/bin/env -u TS_AUTHKEY -u GH_TOKEN $binary service restart
   if !result.status.ok {
     let reason = result.stderr.trim()
     return Err(die("OpenCode service restart failed: " + failure_reason(reason) + "; run `opencode service restart` manually"))

@@ -115,7 +115,7 @@ proc capture(search: Str, program: Path, argv: List[Str]) -> Result[Captured, Er
   defer { scratch.close()? }
   let out = fp"{scratch.host_path()?}/stdout"
   let err = fp"{scratch.host_path()?}/stderr"
-  let status = process.run(process.command_argv(program.display(), argv, env: {PATH: search}, stdout: out, stderr: err))?
+  let status = process.run(process.command_argv(sync_locked.ENV_PROGRAM, [sync_locked.ENV_PROGRAM, @sync_locked.scrub_argv(argv)], env: {PATH: search}, stdout: out, stderr: err))?
   let code = if status.signaled() { 0 - status.signal_number()? } else { status.exit_code()? }
   Ok(Captured(code: code, out: out.read_text() ?? "", err: err.read_text() ?? ""))
 }
@@ -123,7 +123,7 @@ proc capture(search: Str, program: Path, argv: List[Str]) -> Result[Captured, Er
 proc run_checked(site: sync_locked.Site, argv: List[Str], check: Bool) -> Result[Unit, Error] {
   let search = path_env(site)?
   let program = if let found = on_path(search, argv[0]) { found } else { return Err(missing_program(argv[0])) }
-  let status = process.run(process.command_argv(program.display(), argv, env: {PATH: search}))?
+  let status = process.run(process.command_argv(sync_locked.ENV_PROGRAM, [sync_locked.ENV_PROGRAM, @sync_locked.scrub_argv(argv)], env: {PATH: search}))?
   if check and !status.exited_with(0) {
     let code = if status.signaled() { 0 - status.signal_number()? } else { status.exit_code()? }
     return Err(sync_release_tools.ReleaseError.Command(f"command failed ({code}): {argv.join(separator: " ")}"))

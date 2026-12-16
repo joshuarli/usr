@@ -48,6 +48,17 @@ export proc site(home: Path, lock: Path, triple: Str, ownership: Path) -> Result
           progress_stderr: progress_stderr))
 }
 
+## Provisioning secrets no sync child process may inherit, whatever the caller exported.
+export const SECRET_ENV_VARS = ["TS_AUTHKEY", "GH_TOKEN"]
+
+## Absolute so a scrubbed spawn never depends on the child PATH carrying an env program.
+export const ENV_PROGRAM = "/usr/bin/env"
+
+## The `env -u` prefix dropping SECRET_ENV_VARS, for use as `process.command_argv(ENV_PROGRAM, [ENV_PROGRAM, @scrub_argv(argv)], ...)`.
+export pure scrub_argv(argv: List[Str]) -> List[Str] {
+  ["-u", "TS_AUTHKEY", "-u", "GH_TOKEN", @argv]
+}
+
 proc paint(site: Site, code: Str, text: Str) -> Str {
   if site.color { f"\u{1b}[{code}m{text}\u{1b}[0m" } else { text }
 }

@@ -2,6 +2,7 @@
 
 use check_graph
 use sync_inventory
+use sync_locked
 use sync_ownership
 use sync_release
 
@@ -31,11 +32,11 @@ proc command(context: Context, argv: List[Str], capture: Bool) -> Result[Int, Er
   let scratch = env.get_or("TMPDIR", "")?
   let variables = {HOME: context.home.display(), TMPDIR: if scratch == "" { fp"{context.root}/.work/tmp".display() } else { scratch }}
   let plan = if capture {
-    process.command_argv(program.display(), argv, cwd: context.root, env: variables, stdout: p"/dev/null", stderr: p"/dev/null")
+    process.command_argv(sync_locked.ENV_PROGRAM, [sync_locked.ENV_PROGRAM, @sync_locked.scrub_argv(argv)], cwd: context.root, env: variables, stdout: p"/dev/null", stderr: p"/dev/null")
   } else if context.progress_stderr {
-    process.command_argv(program.display(), argv, cwd: context.root, env: variables, stdout: p"/dev/stderr")
+    process.command_argv(sync_locked.ENV_PROGRAM, [sync_locked.ENV_PROGRAM, @sync_locked.scrub_argv(argv)], cwd: context.root, env: variables, stdout: p"/dev/stderr")
   } else {
-    process.command_argv(program.display(), argv, cwd: context.root, env: variables)
+    process.command_argv(sync_locked.ENV_PROGRAM, [sync_locked.ENV_PROGRAM, @sync_locked.scrub_argv(argv)], cwd: context.root, env: variables)
   }
   let status = process.run(plan)?
   Ok(if status.signaled() { 0 - status.signal_number()? } else { status.exit_code()? })
