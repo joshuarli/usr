@@ -57,8 +57,9 @@ proc inspect(ctx: repository_scope.Scope, opts: cli_options.Options, snapshot: g
     }
     var sources: List[pointers.Source] = []
     for file in selected {
-      guard let Ok(text) = content.get(file) else { continue }
-      sources += [pointers.Source(file:, text:, explicit: explicit.get(file) ?? [])]
+      if let Ok(text) = content.get(file) {
+        sources += [pointers.Source(file:, text:, explicit: explicit.get(file) ?? [])]
+      }
     }
     pointers.check(sources, paths, opts.labels)?
   }
