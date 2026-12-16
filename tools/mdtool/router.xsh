@@ -3,6 +3,9 @@
 use markdown_links as links
 use rst_anchors as rst
 
+const HEAD_PREFIX = rx"(?u)^(#{1,6})\s+"
+const INLINE_CODE = rx"(?<!\x60)(\x60+)(?!\x60)((?:(?!\n[ \t]*\n)[\s\S])+?)(?<!\x60)\1(?!\x60)"
+const NOT_LF = rx"(?u)[^\n]"
 const HEAD = rx"(?u)^(#{1,6})\s+(.+)"
 const FENCE = rx"(?u)^\s{0,3}(\x60{3,}|~{3,})"
 const MAP = rx"(?iu)\b(map|layout)\b"
@@ -13,7 +16,7 @@ const TITLED = rx"^.*<([^<>]+)>$"
 const SKIP = rx"[*?\[<>{}]"
 const HOST = rx"(?i)^(?:[a-z0-9-]+\.)+(?:com|org|net|io|dev|sh|app|ai|co|so|cloud|run|page|site|xyz)/"
 const CHANGELOG = rx"(?i)(?:^|/)(?:CHANGELOG|CHANGES|HISTORY|NEWS|RELEASES?|RELEASE[-_]NOTES)(?:[-_.][^/]*)?\.(?:mdx?|rst|txt)$|(?:^|/)(?:changelogs?|release[-_]notes)/"
-const DOC = rx"(?i)\.(?:md|markdown|mdx|rst)$"
+const DOC = rx"(?i)(?:^|/)[^/]+\.(?:md|markdown|mdx|rst)$|(?:^|/)llms(?:-full)?\.txt$"
 const STUB = rx"(?mu)^\s*#.*$|\[[^]]*\]\([^)]*\)|\x60[^\x60]*\x60|\s+"
 const TOPIC = rx"(?iu)\b(build|develop|contribut|architecture|layout|internals|invariant|testing)\b"
 const README_HEAD = rx"(?miu)^#{1,6}\s+.*\b(build|develop|contribut|architecture|layout|internals|invariant|testing)\b"
@@ -54,7 +57,7 @@ pure split_lines(text: Str) -> List[Str] {
 
 pure visible(lines: List[Str]) -> List[Str] {
   var fence = ""
-  collect {
+  let shown = collect {
     for line in lines {
       let parts = FENCE.captures(line)
       if parts.len() >= 2 {
@@ -68,6 +71,15 @@ pure visible(lines: List[Str]) -> List[Str] {
       }
     }
   }
+  if shown.is_empty() { return [] }
+  let joined = shown.join("\n")
+  var masked = ""
+  var start = 0
+  for hit in INLINE_CODE.find(joined) {
+    masked += joined.byte_slice(start, length: hit.start - start) + NOT_LF.replace(hit.text, with: "\0")
+    start = hit.end
+  }
+  (masked + joined.byte_slice(start)).split("\n")
 }
 
 pure normalize(file: Str, target: Str) -> Str? {
@@ -156,13 +168,13 @@ export proc findings(files: List[Str], content: Map[Str], tracked: List[Str], si
   var out: List[links.Finding] = []
   if lines.len() > max_lines { out += [row(agents, max_lines + 1, "T002", "note", "AGENTS.md exceeds the line limit", f"{lines.len()}")] }
   let shown = visible(lines)
-  let title_count = [item for item in shown if (HEAD.captures(item).get(1) ?? "") == "#"].len()
+  let title_count = [item for item in shown if (HEAD_PREFIX.captures(item).get(1) ?? "") == "#"].len()
   for item in shown |> enumerate() {
     let head = HEAD.captures(item.value)
     if head.len() < 3 or MAP.matches(head[2]) or (head[1] == "#" and title_count == 1) { continue }
     var end = item.index + 1
     while end < shown.len() {
-      let next = HEAD.captures(shown[end]).get(1) ?? ""
+      let next = HEAD_PREFIX.captures(shown[end]).get(1) ?? ""
       if next != "" and next.byte_len() <= head[1].byte_len() { break }
       end += 1
     }
