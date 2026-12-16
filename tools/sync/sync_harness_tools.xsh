@@ -678,10 +678,11 @@ proc install_devin(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] 
   let distribution = fp"{version_dir}/distribution"
   distribution.write("curl-bash\n")?
   claims = claims.push(sync_locked.owned("F", distribution))
-  match sync_locked.link_claimed(site, current, version_dir.display()) {
+  match sync_locked.link_claimed(site, current, version_dir.display(), "S") {
     Ok(_) => {}
     Err(_) => { return Err(sync_locked.skip(site, "devin", f"could not switch {current}")) }
   }
+  claims = claims.push(sync_locked.owned("S", current))
   sync_locked.link_claimed(site, launcher, fp"{current}/bin/devin".display())?
   claims = claims.push(sync_locked.owned("F", launcher))
   claims = claims.push(sync_locked.write_state(site, "devin", record)?)

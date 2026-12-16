@@ -42,7 +42,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\nE\t$ROOT/home/.local/state/dl\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:"
   }
  },
@@ -89,7 +89,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\nE\t$ROOT/home/.local/state/dl\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:"
   }
  },
@@ -219,7 +219,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\nE\t$ROOT/home/.local/state/dl\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:"
   }
  },
@@ -266,7 +266,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\nE\t$ROOT/home/.local/state/dl\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:"
   }
  },
@@ -313,7 +313,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\nE\t$ROOT/home/.local/state/dl\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:"
   }
  },
@@ -360,7 +360,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\nE\t$ROOT/home/.local/state/dl\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:"
   }
  },
@@ -407,7 +407,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\nE\t$ROOT/home/.local/state/dl\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:"
   }
  },
@@ -454,7 +454,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\nE\t$ROOT/home/.local/state/dl\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:"
   }
  },
@@ -501,7 +501,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\nE\t$ROOT/home/.local/state/dl\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:"
   }
  },
@@ -548,7 +548,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\nE\t$ROOT/home/.local/state/dl\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:"
   }
  },
@@ -598,7 +598,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\nE\t$ROOT/home/.local/state/dl\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:"
   }
  },
@@ -650,7 +650,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\nE\t$ROOT/home/.local/state/dl\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:"
   }
  },
@@ -703,7 +703,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\nE\t$ROOT/home/.local/state/dl\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:"
   }
  },
@@ -845,7 +845,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/bctl": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\nF\t$ROOT/home/.local/share/bctl/current\nF\t$ROOT/home/.local/bin/bctl\nF\t$ROOT/home/.local/state/dl/bctl\nD\t$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\n",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\nE\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/bctl\nF\t$ROOT/home/.local/share/bctl/current\nF\t$ROOT/home/.local/state/dl/bctl\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/bctl\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/bctl/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/bctl\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }
@@ -897,7 +897,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/bctl": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\nF\t$ROOT/home/.local/share/bctl/current\nF\t$ROOT/home/.local/bin/bctl\nF\t$ROOT/home/.local/state/dl/bctl\nD\t$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\n",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\nE\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/bctl\nF\t$ROOT/home/.local/share/bctl/current\nF\t$ROOT/home/.local/state/dl/bctl\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/bctl\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/bctl/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/bctl\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }
@@ -958,7 +958,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/bctl": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\nF\t$ROOT/home/.local/share/bctl/current\nF\t$ROOT/home/.local/bin/bctl\nF\t$ROOT/home/.local/state/dl/bctl\nD\t$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\n",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\nE\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/bctl\nF\t$ROOT/home/.local/share/bctl/current\nF\t$ROOT/home/.local/state/dl/bctl\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/bctl\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/bctl/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/bctl\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }
@@ -1010,7 +1010,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/bctl": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\nF\t$ROOT/home/.local/share/bctl/current\nF\t$ROOT/home/.local/bin/bctl\nF\t$ROOT/home/.local/state/dl/bctl\nD\t$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\n",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\nE\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/bctl\nF\t$ROOT/home/.local/share/bctl/current\nF\t$ROOT/home/.local/state/dl/bctl\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/bctl\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/bctl/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/bctl\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }
@@ -1071,7 +1071,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/bctl": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\nF\t$ROOT/home/.local/share/bctl/current\nF\t$ROOT/home/.local/bin/bctl\nF\t$ROOT/home/.local/state/dl/bctl\nD\t$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\n",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\nE\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/bctl\nF\t$ROOT/home/.local/share/bctl/current\nF\t$ROOT/home/.local/state/dl/bctl\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/bctl\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/bctl/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/bctl\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }
@@ -1124,7 +1124,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/bctl": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\nF\t$ROOT/home/.local/share/bctl/current\nF\t$ROOT/home/.local/bin/bctl\nF\t$ROOT/home/.local/state/dl/bctl\nD\t$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\n",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\nE\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/bctl\nF\t$ROOT/home/.local/share/bctl/current\nF\t$ROOT/home/.local/state/dl/bctl\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/bctl\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/bctl/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/bctl\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }
@@ -1185,7 +1185,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/bctl": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\nF\t$ROOT/home/.local/share/bctl/current\nF\t$ROOT/home/.local/bin/bctl\nF\t$ROOT/home/.local/state/dl/bctl\nD\t$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\n",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\nE\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/bctl\nF\t$ROOT/home/.local/share/bctl/current\nF\t$ROOT/home/.local/state/dl/bctl\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/bctl\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/bctl/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/bctl\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }
@@ -1238,7 +1238,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/bctl": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/bctl-1.0.0-x86_64-unknown-linux-musl.tar.xz\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\nF\t$ROOT/home/.local/share/bctl/current\nF\t$ROOT/home/.local/bin/bctl\nF\t$ROOT/home/.local/state/dl/bctl\nD\t$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\n",
+   ".local/state/sync/dl-owned": "file 644 text:D\t$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\nE\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/bctl\nF\t$ROOT/home/.local/share/bctl/current\nF\t$ROOT/home/.local/state/dl/bctl\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/bctl\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/bctl/current\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/bctl/releases/release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-x86_64-unknown-linux-musl\": {\"fingerprint\": \"current\", \"kind\": \"D\"}, \"$ROOT/home/.local/state/dl/bctl\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }
@@ -1374,7 +1374,7 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/bctl\nE\t$ROOT/home/.local/share/bctl/releases\nE\t$ROOT/home/.local/state/dl\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:"
   }
  }

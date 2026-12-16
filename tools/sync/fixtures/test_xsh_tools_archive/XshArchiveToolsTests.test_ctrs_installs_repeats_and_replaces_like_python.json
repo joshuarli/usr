@@ -47,7 +47,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/ctrs": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:aarch64-apple-darwin:ctrs-aarch64-apple-darwin.zip=375991eb79eab926d73b51c9874136ab13a1a055bb503b27bf20773b6e4aab4b,ctrs-guest.tar.gz=29099e5c4d6b7afae5ecee4dcf18a180bd20dbc25836d29fbe3964fa0b70017a\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/ctrs\nE\t$ROOT/home/.local/share/ctrs/guest\nF\t$ROOT/home/.local/bin/ctrs-client\nF\t$ROOT/home/.local/state/dl/ctrs\nF\t$ROOT/home/.local/bin/ctrs\nF\t$ROOT/home/.local/share/ctrs/guest/Image\nF\t$ROOT/home/.local/share/ctrs/guest/initramfs.cpio\nS\t$ROOT/home/.local/share/ctrs/guest/data.img\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/ctrs\nE\t$ROOT/home/.local/share/ctrs/guest\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/ctrs\nF\t$ROOT/home/.local/bin/ctrs-client\nF\t$ROOT/home/.local/share/ctrs/guest/Image\nF\t$ROOT/home/.local/share/ctrs/guest/initramfs.cpio\nF\t$ROOT/home/.local/state/dl/ctrs\nS\t$ROOT/home/.local/share/ctrs/guest/data.img\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/ctrs\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ctrs-client\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/ctrs/guest/Image\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/ctrs/guest/data.img\": {\"fingerprint\": \"current\", \"kind\": \"S\"}, \"$ROOT/home/.local/share/ctrs/guest/initramfs.cpio\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ctrs\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }
@@ -95,7 +95,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/ctrs": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:aarch64-apple-darwin:ctrs-aarch64-apple-darwin.zip=375991eb79eab926d73b51c9874136ab13a1a055bb503b27bf20773b6e4aab4b,ctrs-guest.tar.gz=29099e5c4d6b7afae5ecee4dcf18a180bd20dbc25836d29fbe3964fa0b70017a\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/ctrs\nE\t$ROOT/home/.local/share/ctrs/guest\nF\t$ROOT/home/.local/bin/ctrs-client\nF\t$ROOT/home/.local/state/dl/ctrs\nF\t$ROOT/home/.local/bin/ctrs\nF\t$ROOT/home/.local/share/ctrs/guest/Image\nF\t$ROOT/home/.local/share/ctrs/guest/initramfs.cpio\nS\t$ROOT/home/.local/share/ctrs/guest/data.img\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/ctrs\nE\t$ROOT/home/.local/share/ctrs/guest\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/ctrs\nF\t$ROOT/home/.local/bin/ctrs-client\nF\t$ROOT/home/.local/share/ctrs/guest/Image\nF\t$ROOT/home/.local/share/ctrs/guest/initramfs.cpio\nF\t$ROOT/home/.local/state/dl/ctrs\nS\t$ROOT/home/.local/share/ctrs/guest/data.img\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/ctrs\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ctrs-client\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/ctrs/guest/Image\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/ctrs/guest/data.img\": {\"fingerprint\": \"current\", \"kind\": \"S\"}, \"$ROOT/home/.local/share/ctrs/guest/initramfs.cpio\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ctrs\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }
@@ -148,7 +148,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/ctrs": "file 644 text:release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb:aarch64-apple-darwin:ctrs-aarch64-apple-darwin.zip=272db5d38380611484f5b28fe918834e16832a838f61ff9cf180c159078e7f44,ctrs-guest.tar.gz=29099e5c4d6b7afae5ecee4dcf18a180bd20dbc25836d29fbe3964fa0b70017a\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/ctrs\nE\t$ROOT/home/.local/share/ctrs/guest\nF\t$ROOT/home/.local/bin/ctrs-client\nF\t$ROOT/home/.local/state/dl/ctrs\nF\t$ROOT/home/.local/bin/ctrs\nF\t$ROOT/home/.local/share/ctrs/guest/Image\nF\t$ROOT/home/.local/share/ctrs/guest/initramfs.cpio\nS\t$ROOT/home/.local/share/ctrs/guest/data.img\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/ctrs\nE\t$ROOT/home/.local/share/ctrs/guest\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/ctrs\nF\t$ROOT/home/.local/bin/ctrs-client\nF\t$ROOT/home/.local/share/ctrs/guest/Image\nF\t$ROOT/home/.local/share/ctrs/guest/initramfs.cpio\nF\t$ROOT/home/.local/state/dl/ctrs\nS\t$ROOT/home/.local/share/ctrs/guest/data.img\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/ctrs\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ctrs-client\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/ctrs/guest/Image\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/ctrs/guest/data.img\": {\"fingerprint\": \"current\", \"kind\": \"S\"}, \"$ROOT/home/.local/share/ctrs/guest/initramfs.cpio\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ctrs\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }
@@ -201,7 +201,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/ctrs": "file 644 text:release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb:aarch64-apple-darwin:ctrs-aarch64-apple-darwin.zip=272db5d38380611484f5b28fe918834e16832a838f61ff9cf180c159078e7f44,ctrs-guest.tar.gz=29099e5c4d6b7afae5ecee4dcf18a180bd20dbc25836d29fbe3964fa0b70017a\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/ctrs\nE\t$ROOT/home/.local/share/ctrs/guest\nF\t$ROOT/home/.local/bin/ctrs-client\nF\t$ROOT/home/.local/state/dl/ctrs\nF\t$ROOT/home/.local/bin/ctrs\nF\t$ROOT/home/.local/share/ctrs/guest/Image\nF\t$ROOT/home/.local/share/ctrs/guest/initramfs.cpio\nS\t$ROOT/home/.local/share/ctrs/guest/data.img\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/ctrs\nE\t$ROOT/home/.local/share/ctrs/guest\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/ctrs\nF\t$ROOT/home/.local/bin/ctrs-client\nF\t$ROOT/home/.local/share/ctrs/guest/Image\nF\t$ROOT/home/.local/share/ctrs/guest/initramfs.cpio\nF\t$ROOT/home/.local/state/dl/ctrs\nS\t$ROOT/home/.local/share/ctrs/guest/data.img\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/ctrs\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ctrs-client\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/ctrs/guest/Image\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/ctrs/guest/data.img\": {\"fingerprint\": \"current\", \"kind\": \"S\"}, \"$ROOT/home/.local/share/ctrs/guest/initramfs.cpio\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ctrs\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }
@@ -254,7 +254,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/ctrs": "file 644 text:release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb:aarch64-apple-darwin:ctrs-aarch64-apple-darwin.zip=272db5d38380611484f5b28fe918834e16832a838f61ff9cf180c159078e7f44,ctrs-guest.tar.gz=29099e5c4d6b7afae5ecee4dcf18a180bd20dbc25836d29fbe3964fa0b70017a\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/ctrs\nE\t$ROOT/home/.local/share/ctrs/guest\nF\t$ROOT/home/.local/bin/ctrs-client\nF\t$ROOT/home/.local/state/dl/ctrs\nF\t$ROOT/home/.local/bin/ctrs\nF\t$ROOT/home/.local/share/ctrs/guest/Image\nF\t$ROOT/home/.local/share/ctrs/guest/initramfs.cpio\nS\t$ROOT/home/.local/share/ctrs/guest/data.img\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/ctrs\nE\t$ROOT/home/.local/share/ctrs/guest\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/ctrs\nF\t$ROOT/home/.local/bin/ctrs-client\nF\t$ROOT/home/.local/share/ctrs/guest/Image\nF\t$ROOT/home/.local/share/ctrs/guest/initramfs.cpio\nF\t$ROOT/home/.local/state/dl/ctrs\nS\t$ROOT/home/.local/share/ctrs/guest/data.img\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/ctrs\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ctrs-client\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/ctrs/guest/Image\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/ctrs/guest/data.img\": {\"fingerprint\": \"current\", \"kind\": \"S\"}, \"$ROOT/home/.local/share/ctrs/guest/initramfs.cpio\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ctrs\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }
@@ -302,7 +302,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/ctrs": "file 644 text:release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb:aarch64-apple-darwin:ctrs-aarch64-apple-darwin.zip=272db5d38380611484f5b28fe918834e16832a838f61ff9cf180c159078e7f44,ctrs-guest.tar.gz=29099e5c4d6b7afae5ecee4dcf18a180bd20dbc25836d29fbe3964fa0b70017a\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nE\t$ROOT/home/.local/share/ctrs\nE\t$ROOT/home/.local/share/ctrs/guest\nF\t$ROOT/home/.local/bin/ctrs-client\nF\t$ROOT/home/.local/state/dl/ctrs\nF\t$ROOT/home/.local/bin/ctrs\nF\t$ROOT/home/.local/share/ctrs/guest/Image\nF\t$ROOT/home/.local/share/ctrs/guest/initramfs.cpio\nS\t$ROOT/home/.local/share/ctrs/guest/data.img\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/share/ctrs\nE\t$ROOT/home/.local/share/ctrs/guest\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/ctrs\nF\t$ROOT/home/.local/bin/ctrs-client\nF\t$ROOT/home/.local/share/ctrs/guest/Image\nF\t$ROOT/home/.local/share/ctrs/guest/initramfs.cpio\nF\t$ROOT/home/.local/state/dl/ctrs\nS\t$ROOT/home/.local/share/ctrs/guest/data.img\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/ctrs\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ctrs-client\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/ctrs/guest/Image\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/share/ctrs/guest/data.img\": {\"fingerprint\": \"current\", \"kind\": \"S\"}, \"$ROOT/home/.local/share/ctrs/guest/initramfs.cpio\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ctrs\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }
@@ -348,7 +348,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/ctrs": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:x86_64-unknown-linux-musl:ctrs-x86_64-unknown-linux-musl.zip=4165a35437d98954a658826e59bbcad8f5f5fa3adad3f78203eae33867af0536,ctrs-init-x86_64-unknown-linux-musl.zip=a186ef07564f2df4c3dc51677b2faf85755413a03696c67e11672b311432a600\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/ctrs-client\nF\t$ROOT/home/.local/state/dl/ctrs\nF\t$ROOT/home/.local/bin/ctrs\nF\t$ROOT/home/.local/bin/ctrs-init\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/ctrs\nF\t$ROOT/home/.local/bin/ctrs-client\nF\t$ROOT/home/.local/bin/ctrs-init\nF\t$ROOT/home/.local/state/dl/ctrs\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/ctrs\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ctrs-client\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ctrs-init\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ctrs\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }
@@ -392,7 +392,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/ctrs": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:x86_64-unknown-linux-musl:ctrs-x86_64-unknown-linux-musl.zip=4165a35437d98954a658826e59bbcad8f5f5fa3adad3f78203eae33867af0536,ctrs-init-x86_64-unknown-linux-musl.zip=a186ef07564f2df4c3dc51677b2faf85755413a03696c67e11672b311432a600\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/ctrs-client\nF\t$ROOT/home/.local/state/dl/ctrs\nF\t$ROOT/home/.local/bin/ctrs\nF\t$ROOT/home/.local/bin/ctrs-init\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/ctrs\nF\t$ROOT/home/.local/bin/ctrs-client\nF\t$ROOT/home/.local/bin/ctrs-init\nF\t$ROOT/home/.local/state/dl/ctrs\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/ctrs\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ctrs-client\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ctrs-init\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ctrs\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }
@@ -438,7 +438,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/ctrs": "file 644 text:release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb:x86_64-unknown-linux-musl:ctrs-x86_64-unknown-linux-musl.zip=37b9e2abf96fd90973ede9c9189372e9b8f79f7922c55d392c4e03c97a1c6d62,ctrs-init-x86_64-unknown-linux-musl.zip=fb592b36a23b0fa1a20e1f3222c9ec6b6f450d43f7c22b2b0e56d4a59a75131a\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/ctrs-client\nF\t$ROOT/home/.local/state/dl/ctrs\nF\t$ROOT/home/.local/bin/ctrs\nF\t$ROOT/home/.local/bin/ctrs-init\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/ctrs\nF\t$ROOT/home/.local/bin/ctrs-client\nF\t$ROOT/home/.local/bin/ctrs-init\nF\t$ROOT/home/.local/state/dl/ctrs\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/ctrs\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ctrs-client\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ctrs-init\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ctrs\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }
@@ -484,7 +484,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/ctrs": "file 644 text:release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb:x86_64-unknown-linux-musl:ctrs-x86_64-unknown-linux-musl.zip=37b9e2abf96fd90973ede9c9189372e9b8f79f7922c55d392c4e03c97a1c6d62,ctrs-init-x86_64-unknown-linux-musl.zip=fb592b36a23b0fa1a20e1f3222c9ec6b6f450d43f7c22b2b0e56d4a59a75131a\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/ctrs-client\nF\t$ROOT/home/.local/state/dl/ctrs\nF\t$ROOT/home/.local/bin/ctrs\nF\t$ROOT/home/.local/bin/ctrs-init\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/ctrs\nF\t$ROOT/home/.local/bin/ctrs-client\nF\t$ROOT/home/.local/bin/ctrs-init\nF\t$ROOT/home/.local/state/dl/ctrs\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/ctrs\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ctrs-client\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ctrs-init\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ctrs\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }
@@ -530,7 +530,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/ctrs": "file 644 text:release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb:x86_64-unknown-linux-musl:ctrs-x86_64-unknown-linux-musl.zip=37b9e2abf96fd90973ede9c9189372e9b8f79f7922c55d392c4e03c97a1c6d62,ctrs-init-x86_64-unknown-linux-musl.zip=fb592b36a23b0fa1a20e1f3222c9ec6b6f450d43f7c22b2b0e56d4a59a75131a\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/ctrs-client\nF\t$ROOT/home/.local/state/dl/ctrs\nF\t$ROOT/home/.local/bin/ctrs\nF\t$ROOT/home/.local/bin/ctrs-init\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/ctrs\nF\t$ROOT/home/.local/bin/ctrs-client\nF\t$ROOT/home/.local/bin/ctrs-init\nF\t$ROOT/home/.local/state/dl/ctrs\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/ctrs\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ctrs-client\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ctrs-init\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ctrs\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }
@@ -574,7 +574,7 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/ctrs": "file 644 text:release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb:x86_64-unknown-linux-musl:ctrs-x86_64-unknown-linux-musl.zip=37b9e2abf96fd90973ede9c9189372e9b8f79f7922c55d392c4e03c97a1c6d62,ctrs-init-x86_64-unknown-linux-musl.zip=fb592b36a23b0fa1a20e1f3222c9ec6b6f450d43f7c22b2b0e56d4a59a75131a\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/ctrs-client\nF\t$ROOT/home/.local/state/dl/ctrs\nF\t$ROOT/home/.local/bin/ctrs\nF\t$ROOT/home/.local/bin/ctrs-init\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/ctrs\nF\t$ROOT/home/.local/bin/ctrs-client\nF\t$ROOT/home/.local/bin/ctrs-init\nF\t$ROOT/home/.local/state/dl/ctrs\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
    ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/ctrs\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ctrs-client\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/ctrs-init\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/ctrs\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }
