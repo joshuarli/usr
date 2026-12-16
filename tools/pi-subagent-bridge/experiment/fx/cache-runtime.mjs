@@ -14,6 +14,7 @@ export function installSignalGuard(label) {
   }
   const handler = signal => {
     if (interrupted) {
+      signalChildren('SIGKILL')
       process.removeListener('SIGINT', handler)
       process.removeListener('SIGTERM', handler)
       process.kill(process.pid, signal)

@@ -1119,6 +1119,8 @@ Options:
   --analyze-report file Recompute from a saved report without provider calls
   -h, --help            Show this help
 
+Signals: SIGINT/SIGTERM stop active children, clean up, and die by the signal (shell exit 130); a second signal forces exit.
+
 Examples:
   TMPDIR="$PWD/.work/tmp" node tools/pi-subagent-bridge/experiment/fx/cache-live.mjs
   node tools/pi-subagent-bridge/experiment/fx/cache-live.mjs --analyze-report .work/tmp/fx-cache-live-raw-initial.json --output .work/tmp/fx-cache-live.json`

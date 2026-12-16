@@ -12,6 +12,7 @@ for (const script of ['cache-prefix.mjs', 'cache-affinity.mjs', 'cache-live.mjs'
     const help = spawnSync(process.execPath, [path, '--help'], { encoding: 'utf8', timeout: 10000 })
     assert.equal(help.status, 0, help.stderr)
     assert.match(help.stdout, /^Usage:/)
+    assert.match(help.stdout, /SIGINT\/SIGTERM/)
     assert.match(help.stdout, /Example/)
     const bad = spawnSync(process.execPath, [path, '--not-an-option'], { encoding: 'utf8', timeout: 10000 })
     assert.equal(bad.status, 2)

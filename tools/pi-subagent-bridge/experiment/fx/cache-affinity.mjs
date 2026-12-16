@@ -361,6 +361,8 @@ Options:
   --output path  Write the JSON report to path
   -h, --help     Show this help
 
+Signals: SIGINT/SIGTERM stop active children, clean up, and die by the signal (shell exit 130); a second signal forces exit.
+
 Example:
   TMPDIR="$PWD/.work/tmp" node tools/pi-subagent-bridge/experiment/fx/cache-affinity.mjs`
 
