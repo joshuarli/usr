@@ -1471,11 +1471,55 @@ const LINUX_ONLY = "test_fx_folder_keeps_the_set_group_id_bit_its_home_passes_do
 
 const UNRECORDED = [
   "test_agent_desktop_retains_two_releases",
+  "test_pins_ignore_newer_releases",
 ]
 
 proc recorded_cases() -> Result[List[Str], Error] {
   let on_linux = system.uname()?.sysname == "Linux"
   Ok([OWNER + name for name in RECORDED if on_linux or name != LINUX_ONLY])
+}
+
+proc pin_tool(c: xp.Case, tool: Str, repository: Str, tag: Str, asset: Str, sha256: Str) -> Result[Unit, Error] {
+  let location = fp"{c.root}/build.pin.json"
+  var document: Map[Any] = {schema: 1, tools: {}}
+  if xp.has_file(location) { document = json.read(location)?.require(Map[Any])? }
+  var tools = document.get("tools")?.require(Map[Any])?
+  var assets: Map[Any] = {}
+  assets = assets.set("aarch64-apple-darwin", {name: asset, sha256: sha256})
+  tools = tools.set(tool, {repository: repository, tag: tag, assets: assets})
+  json.write(location, document.set("tools", tools))?
+  Ok()
+}
+
+proc pins_ignore_newer_releases(c: xp.Case) -> Result[Unit, Error] {
+  start(c)?
+  begin(c)?
+  let fx_asset = fx_release(c, "v1")?
+  let fx_packed = gzipped(c, [rig.text_file("fx", fx_program("v1"), 0o644)])?
+  pin_tool(c, "fx", "vercel-labs/fx", "v1", fx_asset, rig.digest(fx_packed))?
+  let _ = fx_release(c, "v2")?
+  let fx_seen = step_unchecked(c, ["fx"], 0)?
+  xp.expect(rig.content_of(fx_seen.home.get(".local/state/dl/fx")?).starts_with("v1:"), "a newer fx release was installed over the pin")?
+
+  begin(c)?
+  ghostty_setup(c)?
+  ghostty_release(c, "release-1")?
+  let ghostty_image = bytes.from_text(f"bundle={BUNDLE_ID}\nexec=yes\npayload=v1\n")
+  pin_tool(c, "ghostty-custom", "joshuarli/ghostty", "release-1", GHOSTTY_ASSET, rig.digest(ghostty_image))?
+  ghostty_release(c, "release-2", payload: "v2")?
+  let _ = step_unchecked(c, ["ghostty"], 0)?
+  xp.expect(fp"{c.root}/home/Applications/Ghostty Custom.app/Contents/Resources/payload".read_text()?.starts_with("v1"), "a newer ghostty-custom release was installed over the pin")?
+
+  begin(c)?
+  let _ = desktop_release(c)?
+  let desktop_packed = gzipped(c, bundle_of(desktop_payload("1.3.1", false, "aarch64", "macos", "", "")))?
+  let desktop_digest = rig.digest(desktop_packed)
+  pin_tool(c, "agent-desktop", "vercel-labs/agent-desktop", "v1.3.1", DESKTOP_ASSET, desktop_digest)?
+  rig.put_text(c, "https://api.github.com/repos/vercel-labs/agent-desktop/releases/tags/v1.3.1", release_text("[" + named_asset("\"sha256:" + desktop_digest + "\"") + "]"))?
+  desktop_version(c, "1.3.2")?
+  let desktop_seen = step_unchecked(c, ["agent-desktop"], 0)?
+  xp.expect("Downloading agent-desktop v1.3.1" in desktop_seen.stderr.join(separator: "\n"), "a newer agent-desktop release was installed over the pin")?
+  Ok()
 }
 
 proc dispatch(c: xp.Case) -> Result[Unit, Error] {
@@ -1498,6 +1542,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "test_ghostty_custom_unmanaged_application_and_launcher_match_python" => ghostty_custom_unmanaged_application_and_launcher(c)
     "test_ghostty_custom_platform_refusal_and_redirected_skip" => ghostty_custom_platform_refusal_and_redirected_skip(c)
     "test_agent_desktop_retains_two_releases" => agent_desktop_retains_two_releases(c)
+    "test_pins_ignore_newer_releases" => pins_ignore_newer_releases(c)
     "test_agent_desktop_installs_repeats_and_upgrades_like_python" => agent_desktop_installs_repeats_and_upgrades(c)
     "test_agent_desktop_release_discovery_refusals_match_python" => agent_desktop_release_discovery_refusals(c)
     "test_agent_desktop_archive_and_bundle_refusals_match_python" => agent_desktop_archive_and_bundle_refusals(c)

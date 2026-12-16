@@ -54,6 +54,120 @@
           "sha256": "ad09afefb9962a70d133fb16c38eb386fc217b3c981160769ac57f8d82de0b10"
         }
       }
+    },
+    "node-build": {
+      "repository": "laputa-systems/node-build",
+      "tag": "release-e82f968ba3a93a6979a9099b9448ced6dc10cc81",
+      "assets": {
+        "aarch64-apple-darwin": {
+          "name": "node-26.14.0-aarch64-apple-darwin.tar.xz",
+          "sha256": "fec6ba6d6bcfd14524fa5350d6033600733d182b8fdeba2c9b9ab5e713af6f9d"
+        },
+        "aarch64-unknown-linux-musl": {
+          "name": "node-26.14.0-aarch64-unknown-linux-musl.tar.xz",
+          "sha256": "808cd0c86b101c4254fb1859a2d1222f1ad5a9b406e80cc49e68a7a5e764731a"
+        },
+        "x86_64-unknown-linux-musl": {
+          "name": "node-26.14.0-x86_64-unknown-linux-musl.tar.xz",
+          "sha256": "c05f4617182ab56c699da60e8c633d75427ab73fe9f1c2ad7c1b0a06f05c8537"
+        }
+      }
+    },
+    "uv": {
+      "repository": "astral-sh/uv",
+      "tag": "0.13.16",
+      "assets": {
+        "aarch64-apple-darwin": {
+          "name": "uv-aarch64-apple-darwin.tar.gz",
+          "sha256": "6705a3fdf9d789910aeb02bcd0b5aa865c62e7a524c5ef997599f263d98ec94c"
+        },
+        "x86_64-apple-darwin": {
+          "name": "uv-x86_64-apple-darwin.tar.gz",
+          "sha256": "e76e05d64074f93886ea529d35cbadea6e416761c901912ccf2e921529b51ef2"
+        },
+        "aarch64-unknown-linux-musl": {
+          "name": "uv-aarch64-unknown-linux-musl.tar.gz",
+          "sha256": "c77507dc9736990c165d85d770dd71429145adbca18e26e08a0576d095521511"
+        },
+        "x86_64-unknown-linux-musl": {
+          "name": "uv-x86_64-unknown-linux-musl.tar.gz",
+          "sha256": "c8fea3319e17287db480499fc84d24047001f5d556415e119101efefa16b1121"
+        }
+      }
+    },
+    "bctl": {
+      "repository": "joshuarli/bctl",
+      "tag": "release-445499b0c97da2a376c0bb5b4b94f7b570095b0e",
+      "assets": {
+        "aarch64-apple-darwin": {
+          "name": "bctl-0.1.0-445499b0c97d-aarch64-apple-darwin.tar.xz",
+          "sha256": "c7c65e1014e1ab3447b0505d684a2591c2655a5003be2432c6b96a1545b8985d"
+        },
+        "x86_64-unknown-linux-musl": {
+          "name": "bctl-0.1.0-445499b0c97d-x86_64-unknown-linux-musl.tar.xz",
+          "sha256": "c93a8a6fb59050154a5854491f0ca48fbcc5a0ecbeddff285f198cccf828ae98"
+        }
+      }
+    },
+    "fx": {
+      "repository": "vercel-labs/fx",
+      "tag": "v0.0.20",
+      "assets": {
+        "aarch64-apple-darwin": {
+          "name": "fx-macos-aarch64.tar.gz",
+          "sha256": "b0a2a869349ddbbefd6d1002e2a80f14ee89ab9e9d4c310a400fbd6a23260b65"
+        },
+        "x86_64-apple-darwin": {
+          "name": "fx-macos-x86_64.tar.gz",
+          "sha256": "d79075bcc168e15dcb79463dd4b067e1202809f927507f36f980a57962f76ec6"
+        },
+        "aarch64-unknown-linux-musl": {
+          "name": "fx-linux-aarch64.tar.gz",
+          "sha256": "cbe0e41a57e031d841f333a83ca18acc3dd0a33943ecbe91a428420a6adb72c8"
+        },
+        "x86_64-unknown-linux-musl": {
+          "name": "fx-linux-x86_64.tar.gz",
+          "sha256": "20bd61ac3d0558344d540f114d05088fc9f9f4cfeacfed394e785c9ac5af684a"
+        }
+      }
+    },
+    "ghostty-custom": {
+      "repository": "joshuarli/ghostty",
+      "tag": "release-4bdd99c4e85b10eb496437eb5bf67d8d7a44d1be",
+      "assets": {
+        "aarch64-apple-darwin": {
+          "name": "Ghostty-Custom-aarch64-apple-darwin.dmg",
+          "sha256": "219fc11efbace1c7c406150143157468363b6c5582773be993a7391d77537eff"
+        }
+      }
+    },
+    "agent-desktop": {
+      "repository": "vercel-labs/agent-desktop",
+      "tag": "v1.4.1",
+      "assets": {
+        "aarch64-apple-darwin": {
+          "name": "agent-desktop-v1.4.1-aarch64-apple-darwin.tar.gz",
+          "sha256": "2954c39e95c9091092f3a7422be3c996cb272022dcc4e1bbe4ebb2263f61c038"
+        },
+        "x86_64-apple-darwin": {
+          "name": "agent-desktop-v1.4.1-x86_64-apple-darwin.tar.gz",
+          "sha256": "d8d0b4705f353ac666c4ce775c72d2d196c16d63514aa75a36b6a903b9f77710"
+        }
+      }
+    },
+    "player": {
+      "repository": "joshuarli/play",
+      "tag": "v0.43.3",
+      "assets": {
+        "aarch64-apple-darwin": {
+          "name": "Player-aarch64-apple-darwin.tar.xz",
+          "sha256": "a1905239727744b74a4208e6afb86a4f59e982404ef7ba65c8c62aab015f46fe"
+        },
+        "x86_64-unknown-linux-musl": {
+          "name": "player-x86_64-linux-musl.tar.xz",
+          "sha256": "0cef8c8227b34648b2e25e11a0aa9a8fad9505e6fb65fb9f6fff2ff7e66f1eba"
+        }
+      }
     }
   }
 }

@@ -241,6 +241,38 @@ export pure owned(kind: Str, location: Path) -> sync_ownership.Owned {
   sync_ownership.Owned(kind: kind, path: location)
 }
 
+## One pinned release asset in build.pin.json.
+export type PinnedAsset = {name: Str, sha256: Str}
+## One pinned release in build.pin.json: its repository, exact tag, and assets by install triple.
+export type PinnedRelease = {repository: Str, tag: Str, assets: Map[PinnedAsset]}
+type BuildPin = {schema: Int, tools: Map[PinnedRelease]}
+
+## The build.pin.json entry pinning `tool`, beside the tools lock file, or null when the file or entry is absent.
+export proc pinned_release(site: Site, tool: Str) -> Result[PinnedRelease?, Error] {
+  let location = fp"{site.lock.parent()}/build.pin.json"
+  let text = match location.read_text() {
+    Ok(found) => found
+    Err(failure) => {
+      return Ok(null) when failure.errno == 2
+      return Err(skip(site, tool, f"cannot read {location}: {failure.message}"))
+    }
+  }
+  let invalid = f"{location} is not valid: it needs schema 1 and a tools map of repository, tag and assets"
+  let decoded = match json.decode(text) {
+    Ok(found) => found
+    Err(_) => { return Err(skip(site, tool, invalid)) }
+  }
+  let pin = match decoded.require(BuildPin) {
+    Ok(found) => found
+    Err(_) => { return Err(skip(site, tool, invalid)) }
+  }
+  return Err(skip(site, tool, invalid)) when pin.schema != 1
+  match pin.tools.get(tool) {
+    Ok(found) => Ok(found)
+    Err(_) => Ok(null)
+  }
+}
+
 ## Whether a path names a directory after following symlinks, as Python's `Path.is_dir` does.
 export proc followed_dir(location: Path) -> Bool {
   match fs.stat(location, follow_symlinks: true) {

@@ -219,6 +219,24 @@ proc pin_build(c: xp.Case, tool: Str, tag: Str, asset: Str, sha256: Str, reposit
   Ok()
 }
 
+proc pinned_bctl_and_player_releases_are_installed_and_newer_ignored(c: xp.Case) -> Result[Unit, Error] {
+  for platform in ["darwin", "linux"] {
+    use_platform(c, platform)?
+    let host = triple(c)?
+    let bctl_steps = trace(c, ["bctl"], [plan("pin_bctl_held"), plan("noop")])?
+    xp.same_json("bctl states", states(bctl_steps[0])?, ["applied"])?
+    xp.same("bctl held release", entry_of(bctl_steps[0], f".local/share/bctl/releases/release-{SHA}-{host}")?[0].require(Str)?, "dir")?
+    absent(bctl_steps[0], f".local/share/bctl/releases/release-{OTHER}-{host}")?
+    xp.same_json("bctl current", states(bctl_steps[1])?, ["current"])?
+    player_host(c, platform)?
+    let player_steps = trace(c, ["player"], [plan("pin_player_held"), plan("noop")])?
+    xp.same_json("player states", states(player_steps[0])?, ["applied", "applied"])?
+    xp.has("player held", player_steps[1].stderr.join(separator: "\n"), "player is current (v1)")?
+    xp.same_json("player current", states(player_steps[1])?, ["current", "current"])?
+  }
+  Ok()
+}
+
 proc pinned_ffmpeg_release_is_installed_and_a_newer_release_is_ignored(c: xp.Case) -> Result[Unit, Error] {
   for platform in ["darwin", "linux"] {
     use_platform(c, platform)?
@@ -1256,6 +1274,14 @@ proc bctl_acts(c: xp.Case, name: Str, arg: Any) -> Result[Unit, Error] {
       b.bctl_release(c, b.Bctl(tag: second, version: "2.0.0", tags: [second, f"release-{SHA}"]))
     }
     "bctl_forgotten" => home(c, ".local/state/dl/bctl").unlink()
+    "pin_bctl_held" => {
+      let held = f"release-{SHA}"
+      let newer = f"release-{OTHER}"
+      b.bctl_release(c, b.Bctl(tag: held))?
+      b.bctl_release(c, b.Bctl(tag: newer, version: "2.0.0", tags: [newer, held]))?
+      let asset = f"bctl-1.0.0-{host}.tar.xz"
+      pin_build(c, "bctl", held, asset, b.digest(fp"{c.root}/gh-served/{held}/{asset}".read_bytes()?), "joshuarli/bctl")
+    }
     "bctl_default" => b.bctl_release(c)
     "bctl_gh_only" => b.fake_gh(c, [f"release-{SHA}"])
     "bctl_refusal" => bctl_refusal(c, kit.str_of(arg)?)
@@ -1948,6 +1974,13 @@ proc player_acts(c: xp.Case, name: Str, arg: Any) -> Result[Unit, Error] {
   let second = f"{b.R2}"
   match name {
     "player_fresh" => served_player(c)
+    "pin_player_held" => {
+      let _ = b.ffmpeg_with(c, b.runtime(platform_name_of(c)?, b.R1, "9.0.2"), b.Ffmpeg())?
+      let _ = player_release(c, Player(tag: "v1"))?
+      let _ = player_release(c, Player(tag: "v2", pin: f"9.0.2+{b.R2}", tags: [["v2", "2026-03-02T00:00:00Z"], ["v1", "2026-01-02T00:00:00Z"]], etag: "\"two\""))?
+      let asset = if darwin { "Player-aarch64-apple-darwin.zip" } else { "player-x86_64-linux-musl.tar.gz" }
+      pin_build(c, "player", "v1", asset, served_digest(c, "v1", asset, "joshuarli/play")?, "joshuarli/play")
+    }
     "player_aarch64" => served_player(c, Player(), b.runtime("linux-aarch64", b.R1, "9.0.2"))
     "player_newer" => {
       let _ = b.ffmpeg_release(c, b.Ffmpeg(tag: b.R2, tags: both_tags(b.R2)))?
@@ -2085,6 +2118,7 @@ proc cases() -> Result[List[Str], Error] {
     "ssh_installs_repeats_and_replaces_like_python",
     "oxish_installs_and_reports_the_missing_launcher_like_python",
     "a_pinned_ffmpeg_release_is_installed_and_a_newer_release_is_ignored",
+    "pinned_bctl_and_player_releases_are_installed_and_newer_ignored",
     "a_pinned_build_release_is_installed_and_a_newer_release_is_ignored",
     "old_build_releases_are_pruned_to_the_current_and_one_previous",
     "a_pinned_build_release_that_differs_from_its_pin_is_refused",
@@ -2129,6 +2163,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "ssh_installs_repeats_and_replaces_like_python" => ssh_installs_repeats_and_replaces(c)
     "oxish_installs_and_reports_the_missing_launcher_like_python" => oxish_installs_and_reports_the_missing_launcher(c)
     "a_pinned_ffmpeg_release_is_installed_and_a_newer_release_is_ignored" => pinned_ffmpeg_release_is_installed_and_a_newer_release_is_ignored(c)
+    "pinned_bctl_and_player_releases_are_installed_and_newer_ignored" => pinned_bctl_and_player_releases_are_installed_and_newer_ignored(c)
     "a_pinned_build_release_is_installed_and_a_newer_release_is_ignored" => pinned_build_release_is_installed_and_a_newer_release_is_ignored(c)
     "old_build_releases_are_pruned_to_the_current_and_one_previous" => old_build_releases_are_pruned_to_the_current_and_one_previous(c)
     "a_pinned_build_release_that_differs_from_its_pin_is_refused" => a_pinned_build_release_that_differs_from_its_pin_is_refused(c)

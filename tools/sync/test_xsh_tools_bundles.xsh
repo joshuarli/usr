@@ -1243,6 +1243,44 @@ proc commands_run_with_the_managed_node_on_the_path(c: xp.Case) -> Result[Unit, 
   xp.expect([each for each in paths if inert.display() in each].len() == 0, "an inert node reached the path")
 }
 
+proc pin_tool(c: xp.Case, tool: Str, repository: Str, tag: Str, asset: Str, sha256: Str) -> Result[Unit, Error] {
+  let location = fp"{c.root}/build.pin.json"
+  var document: Map[Any] = {schema: 1, tools: {}}
+  if xp.has_file(location) { document = json.read(location)?.require(Map[Any])? }
+  var tools = document.get("tools")?.require(Map[Any])?
+  var assets: Map[Any] = {}
+  assets = assets.set(triple()?, {name: asset, sha256: sha256})
+  tools = tools.set(tool, {repository: repository, tag: tag, assets: assets})
+  json.write(location, document.set("tools", tools))?
+  Ok()
+}
+
+proc node_build_and_uv_pins_ignore_newer_releases(c: xp.Case) -> Result[Unit, Error] {
+  let held = node(c)?
+  let newer_members = [kit.file("node/bin/node", bytes_of(NODE + "# newer\n"), 0o755), kit.file("node/LICENSE", bytes_of("license\n"))]
+  let _ = release(c, "laputa-systems/node-build", "node", "20.1.0", packed(c, newer_members)?, Served(tag: OTHER_TAG))?
+  node_feed(c, [OTHER_TAG, TAG])?
+  pin_tool(c, "node-build", "laputa-systems/node-build", TAG, held.name, held.sha256)?
+  fresh_home(c)?
+  let installed = run_tool(c, "node-build")?
+  xp.same_json("node-build state", states_of([installed])?, ["applied"])?
+  xp.expect(xp.kind_at(home(c, f".local/share/node-build/{TAG}")) == "dir", "the pinned node-build release was not installed")?
+  xp.expect(xp.kind_at(home(c, f".local/share/node-build/{OTHER_TAG}")) == "", "a newer node-build release was installed over the pin")?
+
+  let old_bundle = uv(c)?
+  let asset = f"uv-{uv_target()?}"
+  let newer_pair = packed(c, uv_pair(asset, UV + "# newer\n"), "gz")?
+  put(c, UV_FEED, atom("astral-sh/uv", ["0.9.1", "0.9.0"]))?
+  put(c, uv_url("0.9.1")?, newer_pair, {ETag: "\"def456\""})?
+  put(c, uv_url("0.9.1")? + ".sha256", bytes_of(f"{digest(newer_pair)}  {asset}.tar.gz\n"))?
+  pin_tool(c, "uv", "astral-sh/uv", "0.9.0", f"{asset}.tar.gz", digest(old_bundle))?
+  fresh_home(c)?
+  let uv_installed = run_tool(c, "uv")?
+  xp.same_json("uv state", states_of([uv_installed])?, ["applied"])?
+  xp.expect(home(c, ".local/bin/uv").read_text()?.starts_with(UV), "a newer uv release was installed over the pin")?
+  Ok()
+}
+
 proc zig_and_node_build_retain_two_releases(c: xp.Case) -> Result[Unit, Error] {
   let _ = zig(c)?
   let _ = node(c)?
@@ -1432,6 +1470,7 @@ proc cases() -> Result[List[Str], Error] {
   if released { found = found.push("XshToolsBundlesTests.test_commands_run_with_the_managed_node_on_the_path_like_python") }
   if released { found = found.push("XshToolsBundlesTests.test_tool_children_do_not_inherit_provisioning_secrets") }
   if released { found = found.push("XshToolsBundlesTests.test_zig_and_node_build_retain_two_releases") }
+  if released { found = found.push("XshToolsBundlesTests.test_node_build_and_uv_pins_ignore_newer_releases") }
   found = found.push("XshToolsBundlesTests.test_uv_record_is_the_stripped_etag_like_python")
   found = found.push("XshToolsBundlesTests.test_uv_identity_ignores_the_body_of_a_server_that_ignores_range")
   found = found.push("XshToolsBundlesTests.test_probe_reads_a_bounded_body_and_falls_back_to_head_past_it")
@@ -1472,6 +1511,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "XshToolsBundlesTests.test_commands_run_with_the_managed_node_on_the_path_like_python" => commands_run_with_the_managed_node_on_the_path(c)
     "XshToolsBundlesTests.test_tool_children_do_not_inherit_provisioning_secrets" => tool_children_do_not_inherit_provisioning_secrets(c)
     "XshToolsBundlesTests.test_zig_and_node_build_retain_two_releases" => zig_and_node_build_retain_two_releases(c)
+    "XshToolsBundlesTests.test_node_build_and_uv_pins_ignore_newer_releases" => node_build_and_uv_pins_ignore_newer_releases(c)
     "XshToolsBundlesTests.test_uv_record_is_the_stripped_etag_like_python" => uv_record_is_the_stripped_etag(c)
     "XshToolsBundlesTests.test_a_corrupted_fixture_fails_the_replay" => a_corrupted_fixture_fails_the_replay(c)
     "XshToolsBundlesTests.test_uv_identity_ignores_the_body_of_a_server_that_ignores_range" => uv_identity_ignores_the_body_of_a_server_that_ignores_range(c)

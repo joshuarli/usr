@@ -183,7 +183,24 @@ proc finish_extra(site: sync_locked.Site, tool: Str, root: Path, staged: Path, r
   Err(sync_locked.skip(site, tool, reason))
 }
 
-proc build_release(repository: Str, product: Str, triple: Str) -> Result[Candidate?, Error] {
+proc build_release(site: sync_locked.Site, tool: Str, repository: Str, product: Str, triple: Str) -> Result[Candidate?, Error] {
+  if let held = sync_locked.pinned_release(site, tool)? {
+    if held.repository != repository {
+      return Err(sync_locked.skip(site, tool, f"build.pin.json pins {tool} to {held.repository}, not {repository}"))
+    }
+    let wanted = match held.assets.get(triple) {
+      Ok(found) => found
+      Err(_) => { return Err(sync_locked.skip(site, tool, f"build.pin.json pins no {triple} asset for {tool}")) }
+    }
+    let base = f"https://github.com/{repository}/releases/download/{held.tag}"
+    let listing = if let found = sync_release.release_listing(base, product, triple, "")? { found } else {
+      return Ok(null)
+    }
+    if listing.asset != wanted.name or listing.sha256 != wanted.sha256 {
+      return Err(sync_locked.skip(site, tool, f"pinned {tool} release {held.tag} lists {listing.asset} with sha256 {listing.sha256}, not the pinned {wanted.name} with sha256 {wanted.sha256}"))
+    }
+    return Ok(Candidate(tag: held.tag, base: base, listing: listing))
+  }
   let tags = sync_release.release_tags(f"https://github.com/{repository}/releases.atom", "release-", "")?
   var index = 0
   while index < tags.len() and index < BUILD_RELEASE_CANDIDATES {
@@ -203,7 +220,7 @@ proc install_nodebuild(site: sync_locked.Site) -> Result[sync_locked.Effect, Err
     return Err(sync_locked.skip(site, tool, f"no node-build release for {site.platform}/{arch_of(site)}"))
   }
   let triple = site.triple
-  let found = if let value = build_release(NODE_BUILD_REPOSITORY, "node", triple)? { value } else {
+  let found = if let value = build_release(site, tool, NODE_BUILD_REPOSITORY, "node", triple)? { value } else {
     return unchecked(site, tool, "no release found")
   }
   let tag = found.tag
@@ -700,12 +717,29 @@ proc install_uv(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
   if site.triple not in RELEASE_TRIPLES {
     return Err(sync_locked.skip(site, tool, f"no upstream release for {site.platform}/{arch_of(site)}"))
   }
-  let tags = sync_release.release_tags(UV_FEED, "", "")?
-  if tags.len() == 0 {
-    return unchecked(site, tool, "no release found")
-  }
-  let tag = tags[0]
   let asset = f"uv-{target}"
+  var pinned_sha = ""
+  var tag = ""
+  if let held = sync_locked.pinned_release(site, tool)? {
+    if held.repository != "astral-sh/uv" {
+      return Err(sync_locked.skip(site, tool, f"build.pin.json pins uv to {held.repository}, not astral-sh/uv"))
+    }
+    let wanted = match held.assets.get(site.triple) {
+      Ok(found) => found
+      Err(_) => { return Err(sync_locked.skip(site, tool, f"build.pin.json pins no {site.triple} asset for uv")) }
+    }
+    if wanted.name != f"{asset}.tar.gz" {
+      return Err(sync_locked.skip(site, tool, f"pinned uv release {held.tag} lists {wanted.name}, not {asset}.tar.gz"))
+    }
+    pinned_sha = wanted.sha256
+    tag = held.tag
+  } else {
+    let tags = sync_release.release_tags(UV_FEED, "", "")?
+    if tags.len() == 0 {
+      return unchecked(site, tool, "no release found")
+    }
+    tag = tags[0]
+  }
   let url = f"https://github.com/astral-sh/uv/releases/download/{tag}/{asset}.tar.gz"
   let record = asset_id(url)
   if record == "" {
@@ -730,11 +764,13 @@ proc install_uv(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
     Ok(_) => {}
     Err(_) => { return Err(sync_locked.skip(site, tool, "download failed")) }
   }
-  let sums = match sync_fetch.get(url + ".sha256", UNLIMITED) {
-    Ok(response) => response.body.utf8() ?? ""
-    Err(_) => { return Err(sync_locked.skip(site, tool, "checksum download failed")) }
+  var expected = pinned_sha
+  if expected == "" {
+    match sync_fetch.get(url + ".sha256", UNLIMITED) {
+      Ok(response) => { expected = sync_release.sums_for(response.body.utf8() ?? "", f"{asset}.tar.gz") }
+      Err(_) => { return Err(sync_locked.skip(site, tool, "checksum download failed")) }
+    }
   }
-  let expected = sync_release.sums_for(sums, f"{asset}.tar.gz")
   if expected.count_chars() != 64 or hash.sha256(file)?.hex() != expected {
     return Err(sync_locked.skip(site, tool, "checksum mismatch"))
   }

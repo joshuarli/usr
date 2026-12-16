@@ -127,15 +127,6 @@ Next: 218
 - **Fix with:** none
 - **Effort:** M
 
-### USR-206 · P3 · node-build, uv and several app installers still follow the newest release
-
-- **Area:** Sync · installers and release trust
-- **Where:** tools/sync/sync_bundles.xsh (node-build, uv); bctl, ghostty, fx, agent-desktop and player installers; tools/sync/tools.lock.json (unused node entry)
-- **Problem:** USR-114 pinned ssh, oxish and ffmpeg in tools/sync/build.pin.json, but node-build and uv still install the newest of five tags and bctl, ghostty, fx, agent-desktop and player follow a releases feed or latest with no pin or hold. tools.lock.json carries a node entry no installer reads.
-- **Recommendation:** Extend build.pin.json (or the lock) to these tools, and drop the unused lock entry. Acceptance: each tool installs its pinned digest and a test shows a newer release is ignored.
-- **Fix with:** single-source-of-truth
-- **Effort:** M
-
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
 
 - **Area:** Skills
