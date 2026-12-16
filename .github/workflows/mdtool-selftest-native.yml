@@ -12,10 +12,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          ref: 1f2270beff50af37f40a891bc345c9f0d665fb9b
+          ref: 0dc508f8b7d4852b0d3a3384f658acff26bb8a87
       - name: Check exact dispatcher and cumulative native contracts
         run: |
-          test "$(git rev-parse HEAD)" = "1f2270beff50af37f40a891bc345c9f0d665fb9b"
+          test "$(git rev-parse HEAD)" = "0dc508f8b7d4852b0d3a3384f658acff26bb8a87"
           export XSH_MODULE_PATH="$PWD/tools/mdtool"
           sh bootstrap/xsh-run x86_64-unknown-linux-musl bootstrap/xsh-runtime.lock tools/mdtool/mdtool.xsh -- selftest
           sh tools/mdtool/tests/native-cli-test.sh

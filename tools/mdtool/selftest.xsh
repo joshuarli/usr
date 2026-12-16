@@ -44,7 +44,7 @@ proc checks() -> List[Check] {
 }
 
 ## Return 1 on a failed native smoke check, otherwise 0. This is not the CI suite.
-export proc run() -> Int {
+export proc smoke() -> Int {
   let rows = checks()
   let failures = [row.name for row in rows if !row.ok]
   for name in failures { eprint f"mdtool selftest: FAIL {name}" }
