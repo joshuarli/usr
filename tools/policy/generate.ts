@@ -78,9 +78,9 @@ function bridgeEnabled(policy: Policy): boolean {
 }
 
 function expertSummary(policy: Policy): string {
-  const [expert] = policy.rootRoutes.expert
-  return expert ? `The ${code("expert")} tier admits only ${routeLabel(expert)} and has no fallback; unavailable or exhausted capacity blocks the lane. ` :
-    `The ${code("expert")} bridge tier has no enabled route and is blocked. `
+  const [expert, terminal] = policy.rootRoutes.expert
+  if (!expert) return `The ${code("expert")} bridge tier has no enabled route and is blocked. `
+  return `The ${code("expert")} tier admits only ${routeLabel(expert)}${terminal ? `, plus the terminal OpenRouter route ${routeLabel(terminal)} when the pinned lane cannot be admitted` : ""}; unavailable or exhausted capacity blocks the lane. `
 }
 
 function godScope(policy: Policy): string {
@@ -97,6 +97,8 @@ function summary(policy: Policy): string {
   return `Bridge tiers: ${policy.tiers.map(code).join(", ")}. ` + expertSummary(policy) +
     (enabled(policy, "pi") && enabled(policy, "devin") && DEVIN_BRIDGE_DISABLED ?
       "Devin bridge lanes are currently blocked by free-tier throttling. " : "") +
+    (enabled(policy, "pi") && enabled(policy, "openrouter") && policy.rootRoutes.scout.some(route => route.executor === "pi" && route.providerID === "openrouter") ?
+      "The OpenRouter terminal route admits only `deepseek/deepseek-v4.1-flash-1214` at each tier's pinned effort, after every included route, under strict ZDR and spend gates that fail closed. " : "") +
     (enabled(policy, "claude") ? `Claude Code expert assignments use native subagents pinned to ${claudeExpert(policy)}. ` : "") +
     (parents.length ? `Top-level ${conjunction(parents)} parents keep their native expert agents. ` : "") +
     (!bridgeEnabled(policy) ? "No bridge routes are enabled. " : "") +
@@ -256,6 +258,7 @@ export const NORMAL_CONTRACTS: Readonly<Record<HarnessId, string | null>> = {
   fx: "dotfiles/base/.fx/AGENTS.md",
   muse: "dotfiles/base/.config/muse/AGENTS.md",
   deepseek: "dotfiles/base/.dsh/AGENTS.md",
+  openrouter: null,
 }
 export const LEAN_CONTRACTS = {
   codex: LEAN_SOURCE,
@@ -286,7 +289,10 @@ function expertGuidance(policy: Policy): string {
     (enabled(policy, "claude") ? `Claude Code parents use native ${claudeExpert(policy)} for expert work. ` : "") +
     codex +
     (parents.length ? `Native-only ${conjunction(parents)} parents keep their configured expert agent. ` : "") +
-    "Reserve the lane for exceptional architectural decisions and independent adversarial review. There is no bridge tier above expert. Never substitute a weaker model for a blocked expert lane."
+    "Reserve the lane for exceptional architectural decisions and independent adversarial review. There is no bridge tier above expert. " +
+    (policy.rootRoutes.expert.length > 1
+      ? "When the pinned lane cannot be admitted before any edit, its terminal OpenRouter route (the same preferred DeepSeek 1214 at max effort) may start the lane instead; never substitute any other model for a blocked expert lane."
+      : "Never substitute a weaker model for a blocked expert lane.")
 }
 
 function coordinatorLanesSummary(policy: Policy): string {
@@ -414,6 +420,13 @@ function profiles(policy: Policy) {
       if (!name || !allowed) throw new Error(`Missing Devin profile mapping: ${tier}`)
       return { name, tier, pin, allowed }
     }),
+    ...Object.entries(policy.nativePi.openRouterModels).map(([key, pin]) => {
+      const tier = policyTier(key)
+      const name = (policy.nativePi.openRouterAgentNames as Readonly<Record<string, string>>)[tier]
+      const allowed = (policy.nativePi.openRouterDelegation as Readonly<Record<string, readonly string[]>>)[tier]
+      if (!name || !allowed) throw new Error(`Missing OpenRouter profile mapping: ${tier}`)
+      return { name, tier, pin, allowed }
+    }),
   ]
 }
 
@@ -442,6 +455,10 @@ function validatePolicy(policy: Policy): ReturnType<typeof profiles> {
   const profileNames = new Set(nativeProfiles.map(profile => profile.name))
   for (const profile of nativeProfiles)
     if (profile.allowed.some(name => !profileNames.has(name))) throw new Error(`Unknown descendant in ${profile.name}`)
+  const routing = policy.nativePi.openRouterRouting as { zdr?: unknown; data_collection?: unknown; require_parameters?: unknown; allow_fallbacks?: unknown; max_price?: { prompt?: unknown; completion?: unknown } }
+  if (!routing || routing.zdr !== true || routing.data_collection !== "deny" || routing.require_parameters !== true ||
+      routing.allow_fallbacks !== false || routing.max_price?.prompt !== "0.15" || routing.max_price?.completion !== "0.60")
+    throw new Error("OpenRouter routing must stay strict ZDR with data_collection deny, require_parameters, no fallbacks and the pinned price caps")
   for (const value of policy.antigravityDirect.models) validateModel(value)
   validateModel(policy.antigravityDirect.main.model)
   validateModel(policy.antigravityDirect.god.model)
@@ -578,7 +595,8 @@ export function renderOutputs(root: string, policy: Policy = POLICY, sources: Re
     const native = object(previous.nativePi, "previous nativePi")
     const oldNames = [...Object.keys(object(native.goModels, "previous goModels")),
       ...Object.values(object(native.agentNames ?? {}, "previous agentNames")),
-      ...Object.values(object(native.devinAgentNames ?? {}, "previous devinAgentNames"))]
+      ...Object.values(object(native.devinAgentNames ?? {}, "previous devinAgentNames")),
+      ...Object.values(object(native.openRouterAgentNames ?? {}, "previous openRouterAgentNames"))]
     const oldOpenCode = Object.keys(object(object(previous.opencode, "previous opencode").efforts, "previous OpenCode efforts"))
     if (oldNames.some(name => typeof name !== "string" || !/^[a-z][a-z0-9-]*$/.test(name)) ||
         oldOpenCode.some(name => !/^[a-z][a-z0-9-]*$/.test(name))) throw new Error("Invalid previous policy profile membership")

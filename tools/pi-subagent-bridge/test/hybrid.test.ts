@@ -54,6 +54,7 @@ function fake(cwd: string) {
   let piState = "succeeded", piError: unknown = null
   let variants = ["low", "medium", "high", "xhigh", "max"]
   let devin = false
+  let openRouter = false
   let commandAvailable = true, commandDone = false, commandFailure: string | null = null
   let commandFinalText: string | null = null
   let piText = "PROOF: test exit 0\nACCEPTANCE: met"
@@ -79,8 +80,10 @@ function fake(cwd: string) {
       { id: "muse-spark-1.3-contributor", providerID: "opencode-go" },
       { id: "deepseek-v4.1-flash", providerID: "opencode-go" },
       ...(devin ? [{ id: "swe-2.1", providerID: "devin" }] : []),
+      ...(openRouter ? [{ id: "deepseek/deepseek-v4.1-flash-1214", providerID: "openrouter" }] : []),
     ].map(({ id, providerID }) => ({
-      id, providerID, variants: variants.map((variant) => ({ id: variant })),
+      id, providerID,
+      variants: (providerID === "openrouter" ? ["off", "low", "high", "max"] : variants).map((variant) => ({ id: variant })),
       enabled: true, status: "active",
     })),
   }
@@ -108,6 +111,7 @@ function fake(cwd: string) {
     omitGo: () => { variants = [] },
     steerUnacknowledged: (requestId: string) => { steerData = { request_id: requestId, accepted: false, delivery_status: "pending" } },
     withDevin: () => { devin = true },
+    withOpenRouter: () => { openRouter = true },
     noCommand: () => { commandAvailable = false },
     failCommand: (error: string, finalText?: string) => {
       commandFailure = error; commandFinalText = finalText ?? null
@@ -116,6 +120,8 @@ function fake(cwd: string) {
   }
 }
 const noCodex = { available: () => false, start: startCodex, status: codexResult, cancel: cancelCodex, session: codexSession }
+const gateOpen = { openRouter: async (): Promise<string | null> => null }
+const gateClosed = { openRouter: async (): Promise<string | null> => "test gate closed" }
 const commandCalls = (calls: unknown[]) =>
   calls.filter((value): value is ReturnType<typeof recorded> => !!value && typeof value === "object" && "command" in value)
 const piCreates = (calls: unknown[]) =>
@@ -230,13 +236,16 @@ test("expert stays on its Devin SWE-2.1 max route and is blocked while Devin bri
   const devinMax = { providerID: "devin", id: "swe-2.1", variant: "max" }
   const f = fixture()
   try {
-    const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command)
+    const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command, undefined, undefined, undefined, gateClosed)
     m.withDevin()
     const check = await bridge.modelCheck(f.cwd, "expert")
     assert.deepEqual(check.primary.model, devinMax)
     assert.equal(check.primary.available, false)
     assert.match(JSON.stringify(check.primary), /Devin free-tier bridge lanes are disabled/)
-    assert.equal(check.fallback, null)
+    assert.equal(check.fallback?.backend, "pi")
+    assert.deepEqual(check.fallback?.model, { providerID: "openrouter", id: "deepseek/deepseek-v4.1-flash-1214", variant: "max" })
+    assert.equal(check.fallback?.available, false)
+    assert.match(JSON.stringify(check.fallback), /ZDR\/budget preflight/)
     assert.equal(check.codex, null)
     await assert.rejects(bridge.start(f.cwd, "escalate", "expert", f.scope, "Work"), /blocked.*Devin free-tier bridge lanes are disabled/s)
     assert.equal(m.calls.length, 0)
@@ -312,7 +321,7 @@ test("a quota-blocked session stays blocked after restart under a changed policy
     m.failCommand("quota exhausted")
     const changedPlan: RootPlan = ROOT_PLANS.scout
     const after = makeHybridBridge(piAdapter(m.api), m.command,
-      () => ({ ...changedPlan, pi: [{ providerID: "opencode-go", id: "unavailable-new-model", variant: "high" }] }))
+      () => ({ ...changedPlan, pi: [{ providerID: "opencode-go", id: "unavailable-new-model", variant: "high" }] }), undefined, undefined, gateClosed)
     const status = await after.status(f.cwd, task.session_id)
     assert.equal(status.backend, "codex")
     assert.equal(status.state, "blocked_fallback")
@@ -389,7 +398,7 @@ test("a known-exhausted Codex route fails the next admission without launching",
   const second = join(f.root, ".work", "wt", "b")
   git(f.root, "worktree", "add", "-qb", "lane-b", second)
   try {
-    const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command)
+    const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command, undefined, undefined, undefined, gateClosed)
     const first = await bridge.start(f.cwd, "edit", "worker", f.scope, "Do scoped work")
     assert.equal(first.backend, "codex")
 
@@ -409,7 +418,7 @@ test("a credit failure is recorded account-wide and skips every Codex model at t
   const second = join(f.root, ".work", "wt", "b")
   git(f.root, "worktree", "add", "-qb", "lane-b", second)
   try {
-    const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command)
+    const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command, undefined, undefined, undefined, gateClosed)
     const first = await bridge.start(f.cwd, "edit", "worker", f.scope, "Do scoped work")
     assert.equal(first.backend, "codex")
 
@@ -430,10 +439,89 @@ test("a credit failure is recorded account-wide and skips every Codex model at t
   } finally { f.close() }
 })
 
+test("the terminal OpenRouter route admits only after every included route is unavailable", async () => {
+  const f = fixture()
+  try {
+    let gateCalls = 0
+    const m = fake(f.cwd)
+    m.withOpenRouter()
+    m.noCommand()
+    const bridge = makeHybridBridge(piAdapter(m.api), m.command, undefined, undefined, undefined,
+      { openRouter: async () => { gateCalls++; return null } })
+    const started = await bridge.start(f.cwd, "terminal", "worker", f.scope, "Do scoped work")
+    assert.equal(started.backend, "pi")
+    const terminalStatus = await bridge.status(f.cwd, started.session_id)
+    assert.deepEqual(terminalStatus.model, { providerID: "openrouter", id: "deepseek/deepseek-v4.1-flash-1214", variant: "high" })
+    assert.match(started.fallback_reason ?? "", /terminal OpenRouter route/)
+    assert.equal(gateCalls, 1)
+    assert.equal(piCreates(m.calls).length, 1)
+    assert.equal(commandCalls(m.calls).length, 0)
+  } finally { f.close() }
+})
+
+test("no paid request is attempted while an included route can serve", async () => {
+  const f = fixture()
+  try {
+    let gateCalls = 0
+    const m = fake(f.cwd)
+    m.withOpenRouter()
+    const bridge = makeHybridBridge(piAdapter(m.api), m.command, undefined, undefined, undefined,
+      { openRouter: async () => { gateCalls++; return null } })
+    const started = await bridge.start(f.cwd, "included-first", "worker", f.scope, "Do scoped work")
+    assert.equal(started.backend, "codex")
+    assert.equal(gateCalls, 0)
+    assert.equal(piCreates(m.calls).length, 0)
+  } finally { f.close() }
+})
+
+test("a closed OpenRouter gate blocks the terminal route without launching Pi", async () => {
+  const f = fixture()
+  try {
+    const m = fake(f.cwd)
+    m.withOpenRouter()
+    m.noCommand()
+    const bridge = makeHybridBridge(piAdapter(m.api), m.command, undefined, undefined, undefined, gateClosed)
+    await assert.rejects(bridge.start(f.cwd, "gated", "worker", f.scope, "Do scoped work"),
+      /terminal OpenRouter route also unavailable.*test gate closed/)
+    assert.equal(piCreates(m.calls).length, 0)
+    assert.equal(commandCalls(m.calls).length, 0)
+  } finally { f.close() }
+})
+
+test("expert admits the terminal OpenRouter route when Devin cannot start", async () => {
+  const f = fixture()
+  try {
+    const m = fake(f.cwd)
+    m.withOpenRouter()
+    const bridge = makeHybridBridge(piAdapter(m.api), m.command, undefined, undefined, undefined, gateOpen)
+    const started = await bridge.start(f.cwd, "expert-terminal", "expert", f.scope, "Hard work")
+    assert.equal(started.backend, "pi")
+    assert.deepEqual((await bridge.status(f.cwd, started.session_id)).model,
+      { providerID: "openrouter", id: "deepseek/deepseek-v4.1-flash-1214", variant: "max" })
+    assert.equal(piCreates(m.calls).length, 1)
+  } finally { f.close() }
+})
+
+test("a pre-edit Codex failure continues on the terminal route without edits", async () => {
+  const f = fixture()
+  try {
+    const m = fake(f.cwd)
+    m.withOpenRouter()
+    const bridge = makeHybridBridge(piAdapter(m.api), m.command, undefined, undefined, undefined, gateOpen)
+    const started = await bridge.start(f.cwd, "mid-run-terminal", "worker", f.scope, "Do scoped work")
+    assert.equal(started.backend, "codex")
+    m.failCommand("quota exhausted")
+    const status = await bridge.status(f.cwd, started.session_id)
+    assert.equal(status.backend, "pi")
+    assert.equal(typeof status.model === "object" ? status.model.providerID : null, "openrouter")
+    assert.equal(piCreates(m.calls).length, 1)
+  } finally { f.close() }
+})
+
 test("an explicit model-not-found error blocks without another enabled route", async () => {
   const f = fixture()
   try {
-    const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command)
+    const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command, undefined, undefined, undefined, gateClosed)
     const task = await bridge.start(f.cwd, "read", "scout", { ...f.scope, writable_paths: [] }, "Locate evidence")
     m.failCommand("model not found")
     const status = await bridge.status(f.cwd, task.session_id)
@@ -490,7 +578,7 @@ test("an untracked file beside a credit failure blocks fallback as partial work"
 test("cancel releases a blocked_partial_work lease after the parent preserves the work", async () => {
   const f = fixture()
   try {
-    const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command)
+    const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command, undefined, undefined, undefined, gateClosed)
     const task = await bridge.start(f.cwd, "fix", "worker", f.scope, "Edit README")
     writeFileSync(join(f.cwd, "README"), "partial\n")
     m.failCommand("rate limit exceeded")
@@ -1267,7 +1355,9 @@ test("Codex is first for standard tiers and Codex is never admitted while it is 
       const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command)
       const check = await bridge.modelCheck(f.cwd, tier)
       assert.equal(check.primary.backend, "codex")
-      assert.equal(check.fallback, null)
+      assert.equal(check.fallback?.backend, "pi")
+      assert.match(JSON.stringify(check.fallback?.model), /"providerID":"openrouter"/)
+      assert.equal(check.fallback?.available, false)
       const scope = tier === "scout" ? { ...f.scope, writable_paths: [] } : f.scope
       const started = await bridge.start(f.cwd, tier, tier, scope, "Do scoped work")
       assert.equal(started.backend, "codex")
@@ -1761,10 +1851,10 @@ test("a disabled Codex is neither probed nor launched and admission fails withou
     const m = fake(f.cwd)
     const denied = () => { throw new Error("Disabled Codex was called") }
     const bridge = makeRuntimeBridge(piAdapter(m.api), { ...m.command, available: denied, start: denied },
-      undefined, undefined, { ...ALL_HARNESSES, codex: false })
+      undefined, undefined, { ...ALL_HARNESSES, codex: false }, gateClosed)
     const check = await bridge.modelCheck(f.cwd, "worker")
     assert.equal(check.primary.available, false)
-    await assert.rejects(bridge.start(f.cwd, "enabled route", "worker", f.scope, "Provide proof"), /No enabled routes/)
+    await assert.rejects(bridge.start(f.cwd, "enabled route", "worker", f.scope, "Provide proof"), /terminal OpenRouter route also unavailable/)
     assert.equal(commandCalls(m.calls).length, 0)
     assert.equal(piCreates(m.calls).length, 0)
   } finally { f.close() }
@@ -1920,9 +2010,9 @@ test("disabled Codex is neither probed nor used and admission fails", async () =
     const m = fake(f.cwd), denied = () => { throw new Error("Disabled Codex was called") }
     const switches = { ...ALL_HARNESSES, codex: false }
     const bridge = makeRuntimeBridge(piAdapter(m.api), { ...m.command, available: denied, start: denied },
-      undefined, undefined, switches)
+      undefined, undefined, switches, gateClosed)
     assert.equal((await bridge.modelCheck(f.cwd, "worker")).codex, null)
-    await assert.rejects(bridge.start(f.cwd, "enabled Pi", "worker", f.scope, "Provide proof"), /No enabled routes/)
+    await assert.rejects(bridge.start(f.cwd, "enabled Pi", "worker", f.scope, "Provide proof"), /terminal OpenRouter route also unavailable/)
     assert.equal(piCreates(m.calls).length, 0)
     assert.equal(commandCalls(m.calls).length, 0)
   } finally { f.close() }

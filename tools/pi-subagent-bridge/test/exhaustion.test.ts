@@ -4,7 +4,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import {
-  ACCOUNT_EXHAUSTION_MS, DEFAULT_EXHAUSTION_MS, ExhaustionStore, accountKey, resetDurationMs, routeKey,
+  ACCOUNT_EXHAUSTION_MS, DEFAULT_EXHAUSTION_MS, TRANSIENT_EXHAUSTION_MS, ExhaustionStore, accountKey,
+  freePoolKey, limitSource, rateLimitResetUntil, resetDurationMs, retryAfterMs, routeKey,
 } from "../src/exhaustion.ts"
 
 const NOW = Date.parse("2026-11-24T00:00:00.000Z")
@@ -136,6 +137,99 @@ test("a rate-limit 429 with a reset hint keeps the hinted duration and stays per
     await store.record(codex, "429 too many requests")
     assert.equal(store.activeRoute(codex)?.until, NOW + DEFAULT_EXHAUSTION_MS)
     assert.equal(store.activeRoute({ executor: "codex" as const, model: "gpt-6-luna" }), null)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test("structured OpenRouter limit sources classify into free-pool, route, transient and account pools", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "exhaustion-or-"))
+  try {
+    const or = { executor: "pi" as const, providerID: "openrouter", id: "deepseek/deepseek-v4.1-flash-1214" }
+    const orOther = { executor: "pi" as const, providerID: "openrouter", id: "some/other-model" }
+    const go = { executor: "pi" as const, providerID: "opencode-go", id: "deepseek-v4.1-flash" }
+    const store = new ExhaustionStore(dir, () => NOW)
+    const daily = JSON.stringify({ error: { message: "free daily limit", metadata: { limit_source: "openrouter_free_tier_daily" } } })
+    assert.equal(limitSource(daily), "openrouter_free_tier_daily")
+    await store.record(or, daily)
+    assert.equal(store.active(freePoolKey(or)!)?.until, NOW + DAY)
+    assert.ok(store.activeRoute(or))
+    assert.ok(store.activeRoute(orOther))
+    assert.equal(store.activeRoute(go), null)
+    assert.equal(store.active(accountKey(or)), null)
+
+    const dir2 = mkdtempSync(join(tmpdir(), "exhaustion-or2-"))
+    try {
+      const store2 = new ExhaustionStore(dir2, () => NOW)
+      await store2.record(or, "HTTP 429\nRetry-After: 120\n" + JSON.stringify({ metadata: { limit_source: "openrouter_free_tier_per_minute" } }))
+      assert.equal(store2.active(freePoolKey(or)!)?.until, NOW + 120_000)
+      const upstream = JSON.stringify({ metadata: { limit_source: "upstream_provider_shared_pool" } })
+      await store2.record(orOther, upstream)
+      assert.equal(store2.active(routeKey(orOther))?.until, NOW + DEFAULT_EXHAUSTION_MS)
+      const inflight = JSON.stringify({ error: { message: "insufficient credits right now", metadata: { limit_source: "openrouter_in_flight_budget" } } })
+      const orThird = { executor: "pi" as const, providerID: "openrouter", id: "third/model" }
+      await store2.record(orThird, inflight)
+      assert.equal(store2.active(routeKey(orThird))?.until, NOW + TRANSIENT_EXHAUSTION_MS)
+      assert.equal(store2.active(accountKey(orThird)), null)
+      const keyLimit = JSON.stringify({ metadata: { limit_source: "openrouter_key_limit" } })
+      const orFourth = { executor: "pi" as const, providerID: "openrouter", id: "fourth/model" }
+      await store2.record(orFourth, keyLimit)
+      assert.equal(store2.active(accountKey(orFourth))?.until, NOW + ACCOUNT_EXHAUSTION_MS)
+    } finally { rmSync(dir2, { recursive: true, force: true }) }
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test("Retry-After HTTP dates and X-RateLimit-Reset epochs become absolute deadlines", async () => {
+  const date = new Date(NOW + 90_000).toUTCString()
+  assert.equal(retryAfterMs(`Retry-After: ${date}`, NOW), 90_000)
+  assert.equal(retryAfterMs("Retry-After: 30", NOW), 30_000)
+  assert.equal(rateLimitResetUntil(`x-ratelimit-reset: ${NOW + 42_000}`), NOW + 42_000)
+  const dir = mkdtempSync(join(tmpdir(), "exhaustion-or3-"))
+  try {
+    const store = new ExhaustionStore(dir, () => NOW)
+    const route = { executor: "pi" as const, providerID: "openrouter", id: "deepseek/deepseek-v4.1-flash-1214" }
+    await store.record(route, `429\nRetry-After: ${date}`)
+    assert.equal(store.active(routeKey(route))?.until, NOW + 90_000)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test("half-open probe leases admit one prober, expire safely, and release for the next", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "exhaustion-probe-"))
+  try {
+    let now = NOW
+    const store = new ExhaustionStore(dir, () => now)
+    const route = { executor: "pi" as const, providerID: "openrouter", id: "deepseek/deepseek-v4.1-flash-1214" }
+    await store.record(route, "429 resets in 1h")
+    assert.equal(store.expiredEntry(route), null)
+    now = NOW + 3_600_000 + 1
+    assert.ok(store.expiredEntry(route))
+    assert.equal(await store.acquireProbe(accountKey(route)), true)
+    assert.equal(await store.acquireProbe(accountKey(route)), false)
+    await store.releaseProbe(accountKey(route))
+    assert.equal(await store.acquireProbe(accountKey(route)), true)
+    now += 120_001
+    assert.equal(await store.acquireProbe(accountKey(route)), true)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test("a lock whose holder has not published a pid yet is waited on, then reclaimed after the grace window", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "exhaustion-pubrace-"))
+  try {
+    const lock = join(dir, "exhaustion.lock")
+    mkdirSync(lock)
+    const store = new ExhaustionStore(dir)
+    const started = Date.now()
+    await store.record({ executor: "codex", model: "gpt-6.2-sol" }, "429 quota, resets in 1h")
+    assert.ok(Date.now() - started >= 200)
+    assert.ok(store.active(routeKey({ executor: "codex", model: "gpt-6.2-sol" })))
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test("concurrent records from many processes' worth of callers keep one consistent store", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "exhaustion-conc-"))
+  try {
+    const store = new ExhaustionStore(dir, () => NOW)
+    await Promise.all(Array.from({ length: 12 }, (_, index) =>
+      store.record({ executor: "codex", model: "model-" + index }, "429 resets in 1h")))
+    assert.equal(store.activeRoutes().length, 12)
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 

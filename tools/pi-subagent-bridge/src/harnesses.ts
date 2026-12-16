@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs"
 
 export const HARNESS_IDS = [
   "claude", "codex", "pi", "opencode", "opencode-go",
-  "devin", "antigravity", "copilot", "fx", "muse", "deepseek",
+  "devin", "antigravity", "copilot", "fx", "muse", "deepseek", "openrouter",
 ] as const
 export type HarnessId = (typeof HARNESS_IDS)[number]
 export const SWITCH_IDS = [...HARNESS_IDS, "pi-subagent-bridge", "devin-free"] as const
@@ -14,6 +14,7 @@ export const HARNESS_LABELS: Readonly<Record<HarnessId, string>> = {
   claude: "Claude Code", codex: "Codex", pi: "Pi",
   opencode: "OpenCode", "opencode-go": "OpenCode Go", devin: "Devin",
   antigravity: "Antigravity", copilot: "Copilot CLI", fx: "FX", muse: "Muse", deepseek: "DeepSeek Harness",
+  openrouter: "OpenRouter",
 }
 export const HARNESS_CONFIG = new URL("../../../harnesses.json", import.meta.url)
 
@@ -92,7 +93,11 @@ export function assertBridgeOwnerAccess(method: unknown): void {
 
 /** Pi is a harness; its subscription backends can be disabled independently. */
 export function piProviderEnabled(providerID: string, switches: HarnessSwitches = readHarnessSwitches()): boolean {
-  return switches.pi && (providerID === "opencode-go" || providerID === "devin") && switches[providerID]
+  if (!switches.pi) return false
+  if (providerID === "opencode-go") return switches["opencode-go"]
+  if (providerID === "devin") return switches.devin
+  if (providerID === "openrouter") return switches.openrouter
+  return false
 }
 
 export const OPENCODE_BRIDGE_DISABLED =

@@ -1,13 +1,14 @@
 import { assertBridgeEnabled, bridgeEnabled, bridgePiProviderEnabled } from "./harnesses.ts"
 import { randomUUID } from "node:crypto"
-import { appendFileSync, readFileSync } from "node:fs"
+import { appendFileSync, mkdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { createRequire } from "node:module"
 import { REQUEST, REPLY, COMPLETE, record, string, role, steerNative, unwrap, runDetails, terminal, deadlineExpiredError, dispatchParams, type Job, type Reply, type Result, type Rpc, artifactResult, executeJob, recordedUsage, type Admission } from "./native-delegation.ts"
 import { writeAdmission } from "./pi-supervisor.ts"
 import { ensureOpenCodeApiKey } from "./opencode-auth.ts"
-import { PI_RUN_DEADLINE_MS } from "./tier-policy.ts"
+import { PI_RUN_DEADLINE_MS, OPENROUTER_PROVIDER_ID, thinkingLevelForVariant } from "./tier-policy.ts"
+import { ensureOpenRouterApiKey, preflightOpenRouter, writeOpenRouterModelsPath, OPENROUTER_MISSING_KEY } from "./openrouter.ts"
 import { DEVIN_PROVIDER, devinExtensionPath, devinPreflight } from "./devin-provider.ts"
 import { contributorAllowed, contributorModel } from "./worker-env.ts"
 
@@ -110,11 +111,21 @@ async function run(job: Job, started: (admission: Admission) => void, dispatchin
   if (contributorModel(job.model.providerID, job.model.id) && !contributorAllowed(job.cwd))
     throw new Error("Contributor-model data-use policy forbids this worker; choose a non-contributor route")
   const devin = job.model.providerID === DEVIN_PROVIDER
+  const openrouter = job.model.providerID === OPENROUTER_PROVIDER_ID
   if (devin) {
     const preflight = devinPreflight()
     if (!preflight.available) throw new Error(preflight.issue ?? "Devin SWE-2.1 is unavailable")
+  } else if (openrouter) {
+    if (!ensureOpenRouterApiKey()) throw new Error(OPENROUTER_MISSING_KEY)
+    await preflightOpenRouter({ key: process.env.OPENROUTER_API_KEY ?? "" })
   } else ensureOpenCodeApiKey()
-  const runtime = await ModelRuntime.create()
+  const runtime = openrouter
+    ? await ModelRuntime.create({
+      modelsPath: writeOpenRouterModelsPath(
+        (() => { mkdirSync(job.sessionDir, { recursive: true, mode: 0o700 }); return job.sessionDir })(),
+        join(getAgentDir(), "models.json")),
+    })
+    : await ModelRuntime.create()
   // Extension providers register when the SDK host binds its extensions; it never calls the model itself.
   const model = devin ? undefined : runtime.getModel(job.model.providerID, job.model.id)
   if (!devin && (!model || !runtime.hasConfiguredAuth(job.model.providerID)))
@@ -169,9 +180,8 @@ async function run(job: Job, started: (admission: Admission) => void, dispatchin
   const errors = loader.getExtensions().errors
   if (errors.length > 0) throw new Error("Pi extension initialization failed: " + errors.map((e) => e.error).join("; "))
   const { session } = await createAgentSession({
-    cwd: job.cwd, agentDir, modelRuntime: runtime, ...(model ? { model } : {}), thinkingLevel: job.model.variant === "max" ? "max" :
-      job.model.variant === "xhigh" ? "xhigh" : job.model.variant === "medium" ? "medium" :
-      job.model.variant === "low" ? "low" : job.model.variant === "minimal" ? "minimal" : "high",
+    cwd: job.cwd, agentDir, modelRuntime: runtime, ...(model ? { model } : {}),
+    thinkingLevel: thinkingLevelForVariant(job.model.variant ?? ""),
     sessionManager: manager, settingsManager: settings, resourceLoader: loader, noTools: "builtin",
   })
   try {
@@ -182,7 +192,7 @@ async function run(job: Job, started: (admission: Admission) => void, dispatchin
           !runtime.hasConfiguredAuth(job.model.providerID))
         throw new Error("Pinned subscription provider failed to register or authenticate in the Pi SDK")
     } else if (session.model?.provider !== job.model.providerID || session.model.id !== job.model.id ||
-               session.thinkingLevel !== job.model.variant) {
+               session.thinkingLevel !== thinkingLevelForVariant(job.model.variant ?? "")) {
       throw new Error("Pi SDK changed or clamped the pinned model/effort")
     }
     const rpc = api.send

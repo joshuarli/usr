@@ -197,24 +197,28 @@ test("retired roles cannot silently survive in native profiles or harness config
     Reflect.set(policy, "tiers", policy.tiers.filter(tier => tier !== "mechanic"))
     for (const record of [policy.rootRoutes, policy.nativePi.goModels, policy.nativePi.tools,
       policy.nativePi.delegation, policy.nativePi.devinModels, policy.nativePi.devinAgentNames,
-      policy.nativePi.devinDelegation, policy.opencode.models, policy.opencode.efforts, policy.nativeFallback.claudeModels,
+      policy.nativePi.devinDelegation, policy.nativePi.openRouterModels, policy.nativePi.openRouterAgentNames,
+      policy.nativePi.openRouterDelegation, policy.opencode.models, policy.opencode.efforts, policy.nativeFallback.claudeModels,
       policy.nativeFallback.codexModels, policy.nativeFallback.codexEfforts, policy.codexNative, policy.claudeNative])
       Reflect.deleteProperty(record, "mechanic")
-    for (const record of [policy.nativePi.delegation, policy.nativePi.devinDelegation])
+    for (const record of [policy.nativePi.delegation, policy.nativePi.devinDelegation, policy.nativePi.openRouterDelegation])
       for (const [tier, children] of Object.entries(record))
-        Reflect.set(record, tier, (children as readonly string[]).filter(child => child !== "mechanic" && child !== "devin-mechanic"))
+        Reflect.set(record, tier, (children as readonly string[]).filter(child => child !== "mechanic" && child !== "devin-mechanic" && child !== "openrouter-mechanic"))
     Reflect.set(policy.nativeFallback, "tiers", policy.nativeFallback.tiers.filter(tier => tier !== "mechanic"))
     const before = f.paths.map(path => readFileSync(join(f.root, path), "utf8"))
     assert.throws(() => renderOutputs(f.root, policy), /Retired native profile mechanic: explicitly remove/)
     assert.deepEqual(f.paths.map(path => readFileSync(join(f.root, path), "utf8")), before)
     unlinkSync(join(f.root, "dotfiles/base/.pi/agent/agents/mechanic.md"))
     unlinkSync(join(f.root, "dotfiles/base/.pi/agent/agents/devin-mechanic.md"))
+    unlinkSync(join(f.root, "dotfiles/base/.pi/agent/agents/openrouter-mechanic.md"))
     const settingsPath = join(f.root, "dotfiles/base/.pi/agent/settings.json")
     const settings = JSON.parse(readFileSync(settingsPath, "utf8"))
     delete settings.subagents.agentOverrides.mechanic
     delete settings.subagents.modelScope.agents.mechanic
     delete settings.subagents.agentOverrides["devin-mechanic"]
     delete settings.subagents.modelScope.agents["devin-mechanic"]
+    delete settings.subagents.agentOverrides["openrouter-mechanic"]
+    delete settings.subagents.modelScope.agents["openrouter-mechanic"]
     writeFileSync(settingsPath, JSON.stringify(settings, null, 2) + "\n")
     assert.throws(() => renderOutputs(f.root, policy), /Retired OpenCode tier mechanic: explicitly remove/)
     const openCodePath = join(f.root, "dotfiles/base/.config/opencode/opencode.json")
@@ -325,6 +329,9 @@ type MutablePolicy = {
     goModels: Record<string, Pin>
     delegation: Record<string, string[]>; tools: Record<string, string[]>
     maxSubagentDepth: number; modelAllowlist: string[]
+    openRouterModels: Record<string, Pin>
+    openRouterDelegation: Record<string, string[]>
+    openRouterRouting: { zdr: boolean; data_collection: string; require_parameters: boolean; allow_fallbacks: boolean; max_price: { prompt: string; completion: string } }
   }
   opencode: { models: Record<string, string>; efforts: Record<string, string> }
   commandNative: Record<string, { name: string; model: string; effort?: string }>
@@ -357,7 +364,7 @@ const dimensions: Dimension[] = [
   { name: "codex scout model", mutate: p => { p.rootRoutes.scout.at(-1)!.model = FIXTURE_MODEL } },
   { name: "codex scout effort", mutate: p => { p.rootRoutes.scout.at(-1)!.effort = "xhigh" } },
   { name: "codex mechanic model", mutate: p => { p.rootRoutes.mechanic.at(-1)!.model = FIXTURE_MODEL } },
-  { name: "codex mechanic effort", mutate: p => { p.rootRoutes.mechanic.at(-1)!.effort = "low" } },
+  { name: "codex mechanic effort", mutate: p => { p.rootRoutes.mechanic.find(route => route.executor === "codex")!.effort = "low" } },
   { name: "codex worker model", mutate: p => { p.rootRoutes.worker.at(-1)!.model = FIXTURE_MODEL } },
   { name: "codex worker effort", mutate: p => { p.rootRoutes.worker.at(-1)!.effort = "max" } },
 
@@ -454,6 +461,10 @@ const dimensions: Dimension[] = [
   { name: "native depth", mutate: p => { p.nativePi.maxSubagentDepth = 3 } },
   { name: "invalid native depth", mutate: p => { p.nativePi.maxSubagentDepth = 0 }, rejects: /Invalid native Pi depth/ },
   { name: "native model allowlist", mutate: p => { p.nativePi.modelAllowlist.push("opencode-go/fixture-model") } },
+  { name: "openrouter scout model", mutate: p => { p.nativePi.openRouterModels.scout.id = FIXTURE_MODEL } },
+  { name: "openrouter worker variant", mutate: p => { p.nativePi.openRouterModels.worker.variant = "low" } },
+  { name: "openrouter delegation", mutate: p => { p.nativePi.openRouterDelegation.worker.pop() } },
+  { name: "openrouter routing weakened", mutate: p => { p.nativePi.openRouterRouting.zdr = false }, rejects: /OpenRouter routing/ },
 ]
 
 test("every policy dimension reaches a rendered output or is rejected before generation", () => {
@@ -493,6 +504,7 @@ const HARNESS_TEXT = {
   fx: /\bfx\b/,
   muse: /Muse Code/,
   deepseek: /DeepSeek (?:Harness|TUI)/,
+  openrouter: /OpenRouter terminal route/,
 } as const
 
 function context(outputs: ReturnType<typeof renderOutputs>): string {

@@ -1,19 +1,26 @@
 import { randomUUID } from "node:crypto"
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { isRecord } from "./scope.ts"
 
 export const DEFAULT_EXHAUSTION_MS = 60 * 60 * 1000
 export const ACCOUNT_EXHAUSTION_MS = 24 * 60 * 60 * 1000
 export const MAX_EXHAUSTION_MS = 30 * 24 * 60 * 60 * 1000
+export const TRANSIENT_EXHAUSTION_MS = 60 * 1000
+export const PROBE_LEASE_MS = 2 * 60 * 1000
 
 export type RouteRef =
   | { readonly executor: "codex"; readonly model: string }
   | { readonly executor: "pi"; readonly providerID: string; readonly id: string }
 
 export type ExhaustedRoute = { readonly until: number; readonly reason: string; readonly recorded_at: string }
+export type ProbeLease = { readonly until: number; readonly holder: string; readonly acquired_at: string }
 
-type StoreFile = { readonly schema_version: 1; readonly routes: Record<string, ExhaustedRoute> }
+type StoreFile = {
+  readonly schema_version: 1
+  readonly routes: Record<string, ExhaustedRoute>
+  readonly probes: Record<string, ProbeLease>
+}
 
 const UNIT = "days?|hours?|minutes?|mins?|seconds?|secs?|d|h|m|s"
 const RESET_PHRASE = new RegExp(`(?:resets?|try again|retry[\\s_-]?after)\\s*(?:in|after|:)?\\s*(?:about\\s+)?((?:\\d+\\s*(?:${UNIT})\\s*){1,6})`, "i")
@@ -38,6 +45,61 @@ export function routeKey(route: RouteRef): string {
  */
 export function accountKey(route: RouteRef): string {
   return route.executor === "pi" ? `pi:${route.providerID}/*` : `${route.executor}:*`
+}
+
+/** The shared free-tier quota pool for an OpenRouter route, or null for other routes. */
+export function freePoolKey(route: RouteRef): string | null {
+  return route.executor === "pi" && route.providerID === "openrouter" ? "pi:openrouter/free-pool" : null
+}
+
+export function poolKeys(route: RouteRef): readonly string[] {
+  const free = freePoolKey(route)
+  return free ? [free] : []
+}
+
+/** Structured OpenRouter limit classification carried in provider error metadata. */
+export function limitSource(error: unknown): string | null {
+  const text = errorText(error)
+  const match = /"limit_source"\s*:\s*"([^"]+)"/.exec(text) ?? /\blimit_source\s*[:=]\s*([a-z0-9_]+)/i.exec(text)
+  return match ? match[1]!.toLowerCase() : null
+}
+
+/** Authoritative Retry-After delay in ms: delta-seconds or HTTP-date header forms. */
+export function retryAfterMs(error: unknown, now: number): number | null {
+  const text = errorText(error)
+  const match = /retry-after\s*:\s*([^\n\r]+)/i.exec(text)
+  if (!match) return null
+  const value = match[1]!.trim()
+  if (/^\d+$/.test(value)) return Math.min(MAX_EXHAUSTION_MS, Math.max(1000, Number(value) * 1000))
+  const date = Date.parse(value)
+  if (Number.isFinite(date) && date > now) return Math.min(MAX_EXHAUSTION_MS, Math.max(1000, date - now))
+  return null
+}
+
+/** X-RateLimit-Reset as an absolute epoch-ms deadline (seconds epochs are scaled up). */
+export function rateLimitResetUntil(error: unknown): number | null {
+  const match = /x-ratelimit-reset\s*:\s*(\d{10,16})/i.exec(errorText(error))
+  if (!match) return null
+  const raw = Number(match[1])
+  const until = match[1]!.length <= 10 ? raw * 1000 : raw
+  return until > 0 && until <= Date.now() + MAX_EXHAUSTION_MS ? until : null
+}
+
+/** The latest authoritative reset deadline stated by any supported hint, or null. */
+export function authoritativeUntil(error: unknown, now: number): number | null {
+  const candidates: number[] = []
+  const retry = retryAfterMs(error, now)
+  if (retry !== null) candidates.push(now + retry)
+  const reset = rateLimitResetUntil(error)
+  if (reset !== null) candidates.push(reset)
+  const phrase = resetDurationMs(error)
+  if (phrase !== null) candidates.push(now + phrase)
+  return candidates.length ? Math.max(...candidates) : null
+}
+
+export function nextUtcMidnight(now: number): number {
+  const date = new Date(now)
+  return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() + 1)
 }
 
 /** Credit or billing exhaustion, which disables the whole provider account rather than one model. */
@@ -76,14 +138,19 @@ function errorText(error: unknown): string {
   return typeof error === "string" ? error : JSON.stringify(error ?? "")
 }
 
-function lockHolderAlive(lock: string): boolean {
+type LockState = "alive" | "dead" | "unknown"
+
+/** A lock whose holder has not published its pid yet is "unknown", never "dead": the publisher may still be between mkdir and write. */
+function lockState(lock: string): LockState {
   let pid: number
   try { pid = Number(readFileSync(join(lock, "pid"), "utf8").trim()) }
-  catch { return false }
-  if (!Number.isSafeInteger(pid) || pid <= 0) return false
-  try { process.kill(pid, 0); return true }
-  catch (error) { return (error as NodeJS.ErrnoException).code !== "ESRCH" }
+  catch { return "unknown" }
+  if (!Number.isSafeInteger(pid) || pid <= 0) return "unknown"
+  try { process.kill(pid, 0); return "alive" }
+  catch (error) { return (error as NodeJS.ErrnoException).code === "ESRCH" ? "dead" : "alive" }
 }
+
+const LOCK_PUBLICATION_GRACE_MS = 250
 
 async function withLock<T>(lock: string, work: () => T): Promise<T> {
   const deadline = Date.now() + 2000
@@ -95,7 +162,13 @@ async function withLock<T>(lock: string, work: () => T): Promise<T> {
       break
     } catch (error) {
       if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) throw error
-      if (!lockHolderAlive(lock)) { rmSync(lock, { recursive: true, force: true }); continue }
+      const state = lockState(lock)
+      if (state === "dead") { rmSync(lock, { recursive: true, force: true }); continue }
+      if (state === "unknown") {
+        let stale = false
+        try { stale = Date.now() - statSync(lock).mtimeMs > LOCK_PUBLICATION_GRACE_MS } catch { stale = true }
+        if (stale) { rmSync(lock, { recursive: true, force: true }); continue }
+      }
       if (Date.now() >= deadline) throw new Error("Provider exhaustion store is locked; inspect and retry safely")
       await new Promise(resolve => setTimeout(resolve, 10))
     }
@@ -117,11 +190,13 @@ export class ExhaustionStore {
     let raw: string
     try { raw = readFileSync(this.file, "utf8") }
     catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return { schema_version: 1, routes: {} }
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return { schema_version: 1, routes: {}, probes: {} }
       throw error
     }
     const value: unknown = JSON.parse(raw)
     if (!isRecord(value) || value.schema_version !== 1 || !isRecord(value.routes))
+      throw new Error("Invalid provider exhaustion store " + this.file + "; remove it to reset")
+    if (value.probes !== undefined && !isRecord(value.probes))
       throw new Error("Invalid provider exhaustion store " + this.file + "; remove it to reset")
     const routes: Record<string, ExhaustedRoute> = {}
     for (const [key, entry] of Object.entries(value.routes)) {
@@ -130,7 +205,14 @@ export class ExhaustionStore {
         throw new Error("Invalid provider exhaustion entry " + key + " in " + this.file)
       routes[key] = { until: entry.until, reason: entry.reason, recorded_at: entry.recorded_at }
     }
-    return { schema_version: 1, routes }
+    const probes: Record<string, ProbeLease> = {}
+    for (const [key, entry] of Object.entries(value.probes ?? {})) {
+      if (!isRecord(entry) || typeof entry.until !== "number" || !Number.isFinite(entry.until) ||
+          typeof entry.holder !== "string" || typeof entry.acquired_at !== "string")
+        throw new Error("Invalid provider exhaustion probe " + key + " in " + this.file)
+      probes[key] = { until: entry.until, holder: entry.holder, acquired_at: entry.acquired_at }
+    }
+    return { schema_version: 1, routes, probes }
   }
 
   private write(data: StoreFile): void {
@@ -148,13 +230,49 @@ export class ExhaustionStore {
     return entry && entry.until > this.clock() ? entry : null
   }
 
-  /** The active exhaustion for a route, consulting both its per-model key and its account-wide key. */
+  /** The active exhaustion for a route, consulting its per-model key, shared pool keys, then its account-wide key. */
   activeRoute(route: RouteRef): ExhaustedRoute | null {
     const routes = this.read().routes, now = this.clock()
-    const own = routes[routeKey(route)]
-    if (own && own.until > now) return own
-    const account = routes[accountKey(route)]
-    return account && account.until > now ? account : null
+    for (const key of [routeKey(route), ...poolKeys(route), accountKey(route)]) {
+      const entry = routes[key]
+      if (entry && entry.until > now) return entry
+    }
+    return null
+  }
+
+  /** The most recent expired entry among the route's keys, for half-open probe decisions. */
+  expiredEntry(route: RouteRef): ExhaustedRoute | null {
+    const routes = this.read().routes, now = this.clock()
+    let found: ExhaustedRoute | null = null
+    for (const key of [routeKey(route), ...poolKeys(route), accountKey(route)]) {
+      const entry = routes[key]
+      if (entry && entry.until <= now && (!found || entry.until > found.until)) found = entry
+    }
+    return found
+  }
+
+  /** Take the single half-open probe lease for a pool key. Leases expire on their own, so a dead holder cannot wedge the pool. */
+  async acquireProbe(key: string, ttlMs: number = PROBE_LEASE_MS): Promise<boolean> {
+    return withLock(this.lock, () => {
+      const data = this.read(), now = this.clock()
+      const existing = data.probes[key]
+      if (existing && existing.until > now) return false
+      data.probes[key] = {
+        until: now + ttlMs, holder: process.pid + ":" + randomUUID(), acquired_at: new Date(now).toISOString(),
+      }
+      this.write(data)
+      return true
+    })
+  }
+
+  async releaseProbe(key: string): Promise<void> {
+    await withLock(this.lock, () => {
+      const data = this.read()
+      if (!(key in data.probes)) return
+      const probes = { ...data.probes }
+      delete probes[key]
+      this.write({ ...data, probes })
+    })
   }
 
   /** All still-active entries, for admission notices; expired entries are ignored, not silently rewritten. */
@@ -167,12 +285,30 @@ export class ExhaustionStore {
   async record(route: RouteRef, error: unknown): Promise<ExhaustedRoute> {
     return withLock(this.lock, () => {
       const data = this.read(), now = this.clock()
-      const credit = creditExhaustion(error)
-      const key = credit ? accountKey(route) : routeKey(route)
+      const source = limitSource(error)
+      const hinted = authoritativeUntil(error, now)
+      let key: string
+      let until: number
+      if (source === "openrouter_free_tier_per_minute" || source === "openrouter_free_tier_daily") {
+        key = freePoolKey(route) ?? routeKey(route)
+        until = source === "openrouter_free_tier_daily"
+          ? Math.min(now + MAX_EXHAUSTION_MS, Math.max(hinted ?? 0, nextUtcMidnight(now)))
+          : hinted ?? now + TRANSIENT_EXHAUSTION_MS
+      } else if (source === "openrouter_in_flight_budget") {
+        key = routeKey(route)
+        until = hinted ?? now + TRANSIENT_EXHAUSTION_MS
+      } else if (source === "openrouter_key_limit" || source === "openrouter_credits" ||
+          (source === null && creditExhaustion(error))) {
+        key = accountKey(route)
+        until = hinted ?? now + ACCOUNT_EXHAUSTION_MS
+      } else {
+        key = routeKey(route)
+        until = hinted ?? exhaustionUntil(error, now)
+      }
       const existing = data.routes[key]
       if (existing && existing.until > now) return existing
       const entry: ExhaustedRoute = {
-        until: credit ? now + (resetDurationMs(error) ?? ACCOUNT_EXHAUSTION_MS) : exhaustionUntil(error, now),
+        until,
         reason: errorText(error).slice(0, 500),
         recorded_at: new Date(now).toISOString(),
       }

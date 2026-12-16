@@ -11,5 +11,6 @@
   "copilot": true,
   "fx": true,
   "muse": true,
-  "deepseek": false
+  "deepseek": false,
+  "openrouter": true
 }

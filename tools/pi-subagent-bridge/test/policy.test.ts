@@ -7,15 +7,26 @@ import {
 import { HARNESS_SWITCHES } from "../src/harnesses.ts"
 import { GO_TIER_MODELS, PI_MODEL_ALLOWLIST, TIER_TOOLS, isTier, BRIDGE_TIERS } from "../src/tier-policy.ts"
 
-test("root admission keeps ordered lower-tier fallback and gives expert only the Devin max route", () => {
+test("root admission keeps ordered lower-tier fallback and gives expert the Devin max route plus the OpenRouter terminal", () => {
   const enabled = { ...HARNESS_SWITCHES, "pi-subagent-bridge": true }
-  assert.deepEqual(routesOf(ROOT_PLANS.scout, enabled).map(route => route.executor), ["codex"])
-  assert.deepEqual(routesOf(ROOT_PLANS.mechanic, enabled).map(route => route.executor), ["codex"])
-  assert.deepEqual(routesOf(ROOT_PLANS.worker, enabled).map(route => route.executor), ["codex"])
-  for (const tier of ["scout", "mechanic", "worker"] as const)
+  assert.deepEqual(routesOf(ROOT_PLANS.scout, enabled).map(route => route.executor), ["codex", "pi"])
+  assert.deepEqual(routesOf(ROOT_PLANS.mechanic, enabled).map(route => route.executor), ["codex", "pi"])
+  assert.deepEqual(routesOf(ROOT_PLANS.worker, enabled).map(route => route.executor), ["codex", "pi"])
+  for (const tier of ["scout", "mechanic", "worker"] as const) {
     assert.deepEqual(ROOT_PLANS[tier].pi.map(pin => pin.providerID), ["opencode-go"])
-  assert.deepEqual(ROOT_PLANS.expert, { kind: "pi-only", pi: [{ providerID: "devin", id: "swe-2.1", variant: "max" }] })
-  assert.deepEqual(policyForHarnesses(enabled).rootRoutes.expert, [{ executor: "pi", providerID: "devin", model: "swe-2.1", effort: "max" }])
+    assert.deepEqual(ROOT_PLANS[tier].terminal, { providerID: "openrouter", id: "deepseek/deepseek-v4.1-flash-1214", variant: { scout: "off", mechanic: "low", worker: "high" }[tier] })
+    const routes = routesOf(ROOT_PLANS[tier], enabled)
+    assert.deepEqual(routes.at(-1), { executor: "pi", providerID: "openrouter", model: "deepseek/deepseek-v4.1-flash-1214", effort: { scout: "off", mechanic: "low", worker: "high" }[tier] })
+    assert.deepEqual(routesOf(ROOT_PLANS[tier], { ...enabled, openrouter: false }).map(route => route.executor), ["codex"])
+  }
+  assert.deepEqual(ROOT_PLANS.expert, { kind: "pi-only", pi: [{ providerID: "devin", id: "swe-2.1", variant: "max" }],
+    terminal: { providerID: "openrouter", id: "deepseek/deepseek-v4.1-flash-1214", variant: "max" } })
+  assert.deepEqual(policyForHarnesses(enabled).rootRoutes.expert, [
+    { executor: "pi", providerID: "devin", model: "swe-2.1", effort: "max" },
+    { executor: "pi", providerID: "openrouter", model: "deepseek/deepseek-v4.1-flash-1214", effort: "max" },
+  ])
+  assert.deepEqual(policyForHarnesses({ ...enabled, openrouter: false }).rootRoutes.expert,
+    [{ executor: "pi", providerID: "devin", model: "swe-2.1", effort: "max" }])
   assert.equal(isTier("god"), false)
   assert.deepEqual([...BRIDGE_TIERS], ["scout", "mechanic", "worker", "expert"])
   for (const tier of ["scout", "mechanic", "worker"] as const) {
@@ -27,11 +38,13 @@ test("disabled routes disappear without losing configured pins or changing unrel
   const enabled = { ...HARNESS_SWITCHES, "pi-subagent-bridge": true }
   const policy = policyForHarnesses(enabled)
   for (const tier of ["scout", "mechanic", "worker"] as const) {
-    assert.deepEqual(policy.rootRoutes[tier].map(route => route.executor), ["codex"])
+    assert.deepEqual(policy.rootRoutes[tier].map(route => route.executor), ["codex", "pi"])
     const nativeOpenCodeOff = policyForHarnesses({ ...enabled, opencode: false })
     assert.deepEqual(nativeOpenCodeOff.rootRoutes[tier], policy.rootRoutes[tier])
     const goOff = policyForHarnesses({ ...enabled, "opencode-go": false })
-    assert.deepEqual(goOff.rootRoutes[tier].map(route => route.executor), ["codex"])
+    assert.deepEqual(goOff.rootRoutes[tier].map(route => route.executor), ["codex", "pi"])
+    const openRouterOff = policyForHarnesses({ ...enabled, openrouter: false })
+    assert.deepEqual(openRouterOff.rootRoutes[tier].map(route => route.executor), ["codex"])
     const noExecutors = policyForHarnesses({ ...enabled, pi: false, codex: false })
     assert.deepEqual(noExecutors.rootRoutes[tier], [])
     assert.deepEqual(noExecutors.rootRoutes.expert, [])
@@ -130,7 +143,7 @@ test("prohibited model families include every effort variant but not unrelated n
 
 test("projection contains each native model once without widening read-only tools", () => {
   assert.deepEqual(PI_MODEL_ALLOWLIST, [
-    "opencode-go/deepseek-v4.1-flash", "devin/swe-2.1",
+    "opencode-go/deepseek-v4.1-flash", "devin/swe-2.1", "openrouter/deepseek/deepseek-v4.1-flash-1214",
   ])
   assert.equal(new Set(PI_MODEL_ALLOWLIST).size, PI_MODEL_ALLOWLIST.length)
   for (const tool of ["bash", "edit", "write"]) assert.equal((TIER_TOOLS.scout as readonly string[]).includes(tool), false)

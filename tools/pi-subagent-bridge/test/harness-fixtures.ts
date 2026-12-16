@@ -10,8 +10,9 @@ export { hybridOwnerOps } from "../src/hybrid.ts"
 
 export const ALL_HARNESSES = parseHarnessSwitches(Object.fromEntries(SWITCH_IDS.map(id => [id, true])))
 export const NO_HARNESSES = parseHarnessSwitches({ ...Object.fromEntries(SWITCH_IDS.map(id => [id, false])), "pi-subagent-bridge": true })
+process.env.OPENROUTER_API_KEY ??= "sk-or-v1-fixture-only-not-a-real-key"
 export function makeHybridBridge(...args: Parameters<typeof makeRuntimeBridge>) {
-  return makeRuntimeBridge(args[0], args[1], args[2], args[3], args[4] ?? ALL_HARNESSES)
+  return makeRuntimeBridge(args[0], args[1], args[2], args[3], args[4] ?? ALL_HARNESSES, args[5])
 }
 export function startCodex(request: LaunchRequest) {
   return startRuntimeCodex(request, ALL_HARNESSES)

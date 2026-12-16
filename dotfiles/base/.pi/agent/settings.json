@@ -52,6 +52,22 @@
       "devin-expert": {
         "model": "devin/swe-2.1",
         "thinking": "max"
+      },
+      "openrouter-scout": {
+        "model": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+        "thinking": "off"
+      },
+      "openrouter-mechanic": {
+        "model": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+        "thinking": "low"
+      },
+      "openrouter-worker": {
+        "model": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+        "thinking": "high"
+      },
+      "openrouter-expert": {
+        "model": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+        "thinking": "max"
       }
     },
     "modelScope": {
@@ -95,13 +111,34 @@
           "allow": [
             "devin/swe-2.1"
           ]
+        },
+        "openrouter-scout": {
+          "allow": [
+            "openrouter/deepseek/deepseek-v4.1-flash-1214"
+          ]
+        },
+        "openrouter-mechanic": {
+          "allow": [
+            "openrouter/deepseek/deepseek-v4.1-flash-1214"
+          ]
+        },
+        "openrouter-worker": {
+          "allow": [
+            "openrouter/deepseek/deepseek-v4.1-flash-1214"
+          ]
+        },
+        "openrouter-expert": {
+          "allow": [
+            "openrouter/deepseek/deepseek-v4.1-flash-1214"
+          ]
         }
       },
       "enforce": true,
       "strict": true,
       "allow": [
         "opencode-go/deepseek-v4.1-flash",
-        "devin/swe-2.1"
+        "devin/swe-2.1",
+        "openrouter/deepseek/deepseek-v4.1-flash-1214"
       ]
     }
   }
