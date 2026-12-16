@@ -69,7 +69,7 @@ proc dispatch(opts: cli_options.Options) -> Result[Int, Error] {
     return Ok(0)
   }
   if opts.command == "selftest" {
-    return Ok(selftest.run())
+    return Ok(selftest.smoke())
   }
   if opts.command == "anchors" {
     anchors.execute(opts)?
