@@ -145,15 +145,6 @@ Next: 218
 - **Fix with:** single-source-of-truth
 - **Effort:** M
 
-### USR-215 · P3 · agent-run accept follow-ups from the #138 re-review
-
-- **Area:** agent-run accept
-- **Where:** tools/agent-run/src/accept.xsh (GH_VIEW_FIELDS, PR repository read, merge failure re-read, origin_slug, exact ls-remote match); tools/agent-run/tests/test.xsh
-- **Problem:** `accept` reads `baseRepository` from `gh pr view`, but `GH_VIEW_FIELDS` does not request it (and `gh` has no such view field), so production always falls back to the `--pr` repository and the base-repository test only exercises the fake `gh`. After a failed merge, accept re-reads the PR but cannot tell auto-merge or a merge queue from other failures (exit 1 either way), and rerunning accept on a queued PR that has since merged exits 3 because the PR must be open. `origin_slug` compares owner and repository but not host. The exact `ls-remote` ref match has no test.
-- **Recommendation:** Drop the `baseRepository` read and test the real fallback; query `autoMergeRequest` and the merge queue state and give a pending merge its own exit code; let a rerun close out a PR that merged at the checked head; compare host in `origin_slug`; add a test where `ls-remote` returns a prefix-matching ref.
-- **Fix with:** worker
-- **Effort:** M
-
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
 
 - **Area:** Skills
