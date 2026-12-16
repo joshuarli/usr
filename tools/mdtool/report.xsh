@@ -77,6 +77,10 @@ proc json_row(item: links.Finding) -> Result[Str, Error] {
 
 ## Render findings and return the established exit status (errors alone fail).
 export proc emit(findings: List[links.Finding], total_files: Int, opts: Options) -> Result[Int, Error] {
+  emit_with_summary(findings, total_files, opts, "")
+}
+
+export proc emit_with_summary(findings: List[links.Finding], total_files: Int, opts: Options, extra: Str) -> Result[Int, Error] {
   let ordered = findings |> sort-by(finding_key) |> collect()
   if opts.json_lines {
     for item in ordered { print json_row(item)? }
@@ -96,7 +100,7 @@ export proc emit(findings: List[links.Finding], total_files: Int, opts: Options)
     if item.severity == "error" { errors += 1 } else if item.severity == "warn" { warnings += 1 } else { notes += 1 }
   }
   if !opts.quiet {
-    eprint f"{ordered.len()} findings ({errors} errors, {warnings} warnings, {notes} notes); files checked: {total_files}, files with findings: {files.len()}"
+    eprint f"{ordered.len()} findings ({errors} errors, {warnings} warnings, {notes} notes); files checked: {total_files}, files with findings: {files.len()}{extra}"
   }
   Ok(if errors > 0 { 1 } else { 0 })
 }

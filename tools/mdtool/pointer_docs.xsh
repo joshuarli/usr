@@ -28,30 +28,41 @@ pure beside(file_path: Str, target: Str) -> Str? {
   if parts.is_empty() { "." } else { parts.join("/") }
 }
 
-type Index = {files: Map[Bool], dirs: Map[Bool], basenames: Map[Int]}
+## A repository path index; all facts come from bounded caller-selected names.
+export type Index = {files: Map[Bool], dirs: Map[Bool], basenames: Map[Int]}
 
-proc index(root: FsRoot, paths: List[Str]) -> Result[Index, Error] {
+## Index already validated, repository-relative paths without a file read.
+export pure index_paths(paths: List[Str]) -> Index {
   var files: Map[Bool] = {}
   var dirs: Map[Bool] = {}
   var basenames: Map[Int] = {}
   for file_path in paths {
     if file_path in files { continue }
-    let entry = Path(file_path).require(RelPath)?
-    let state = root.stat(entry, follow_symlinks: false) ?? { |_error| continue }
-    if state.kind != "file" { continue }
     files = files.set(file_path, true)
-    let name = entry.name()
+    let parts = file_path.split("/")
+    let name = parts[-1]
     basenames = basenames.set(name, (basenames.get(name) ?? 0) + 1)
     var prefix = ""
-    for piece in file_path.split("/")[..-1] {
+    for piece in parts[..-1] {
       prefix = if prefix == "" { piece } else { prefix + "/" + piece }
       dirs = dirs.set(prefix, true)
     }
   }
-  Ok(Index(files:, dirs:, basenames:))
+  Index(files:, dirs:, basenames:)
 }
 
-pure documentation(docstring: metadata.Docstring, inventory: Index) -> List[links.Finding] {
+proc index(root: FsRoot, paths: List[Str]) -> Result[Index, Error] {
+  var validated: List[Str] = []
+  for file_path in paths {
+    let entry = Path(file_path).require(RelPath)?
+    let state = root.stat(entry, follow_symlinks: false) ?? { |_error| continue }
+    if state.kind == "file" { validated = validated + [file_path] }
+  }
+  Ok(index_paths(validated))
+}
+
+## Apply P001/P004 to one already-decoded and positioned comment.
+export pure documentation(docstring: metadata.Docstring, inventory: Index) -> List[links.Finding] {
   collect {
     for match_at in DOC.find(docstring.text) {
       let target = TRAILER.replace(match_at.text, with: "")

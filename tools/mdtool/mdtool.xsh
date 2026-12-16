@@ -3,6 +3,7 @@
 use cli_options
 use anchors_cli as anchors
 use links_cli as links
+use context_audits
 
 const VERSION = "0.1.0"
 const FOOTER = """Maintained by Joshua Li: https://github.com/joshuarli/usr
@@ -74,6 +75,7 @@ proc dispatch(opts: cli_options.Options) -> Result[Int, Error] {
   if opts.command in ["links", "dups"] {
     return links.execute(opts)
   }
+  if opts.command in ["consumers", "router", "pointers"] { return context_audits.execute(opts) }
   # The branch remains additive. Adapters join this table as they qualify.
   Err(cli_options.UsageError.Invalid(f"native {opts.command} is not implemented in this draft"))
 }
