@@ -21,7 +21,7 @@ expect_status() {
 	fi
 }
 
-help_output=$(python3 -I "$tool" --help)
+help_output=$(COLUMNS=200 python3 -I "$tool" --help)
 case "$help_output" in
   *"Examples:"*"  mdtool "*) ;;
   *) printf 'FAIL: examples in help\n'; nfailed=$((nfailed + 1)) ;;
@@ -37,7 +37,7 @@ case "$help_output" in
   *) printf 'FAIL: primary help footer\n'; nfailed=$((nfailed + 1)) ;;
 esac
 
-python3 -I - "$repo/tools/mdtool/src/mdtool.py" <<'PYTEST' || nfailed=$((nfailed + 1))
+COLUMNS=200 python3 -I - "$repo/tools/mdtool/src/mdtool.py" <<'PYTEST' || nfailed=$((nfailed + 1))
 import importlib.util
 import shlex
 import sys
@@ -59,7 +59,7 @@ for line in examples.splitlines():
 PYTEST
 
 for command in links anchors refs consumers pointers dups router check commands selftest version; do
-    command_help=$(python3 -I "$tool" "$command" -h) || nfailed=$((nfailed + 1))
+    command_help=$(COLUMNS=200 python3 -I "$tool" "$command" -h) || nfailed=$((nfailed + 1))
     case "$command_help" in
       *"Full reference: mdtool -h"*) ;;
       *) printf 'FAIL: %s help reference\n' "$command"; nfailed=$((nfailed + 1)) ;;
