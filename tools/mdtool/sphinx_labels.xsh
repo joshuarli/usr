@@ -143,7 +143,7 @@ proc findings(doc: Document, known: Map[Bool], intersphinx: Bool) -> List[links.
   }
 }
 
-proc tracked_documents(root: FsRoot, names: List[Str], prefix: Str, patterns: List[Regex], suffixes: List[Str], snapshot: git_history.Tree?) -> Result[List[Document], Error] {
+proc tracked_documents(root: FsRoot, names: List[Str], prefix: Str, patterns: List[Regex], suffixes: List[Str], snapshot: git_history.Tree?, contents: Map[Str]?) -> Result[List[Document], Error] {
   var result: List[Document] = []
   var seen: Map[Bool] = {}
   for file_path in names {
