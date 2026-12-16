@@ -21,7 +21,7 @@ pure starts(chars: List[Str], at: Int, marker: List[Str]) -> Bool {
   true
 }
 
-pure until(chars: List[Str], start: Int, marker: List[Str]) -> Int {
+pure find_delimiter(chars: List[Str], start: Int, marker: List[Str]) -> Int {
   var i = start
   while i < chars.len() {
     if starts(chars, i, marker) { return i }
@@ -78,11 +78,11 @@ export pure comments(file: Str, text: Str) -> List[pointers.Comment] {
     var next = i + 1
     let ch = chars[i]
     if block and starts(chars, i, ["/", "*"]) {
-      let end = until(chars, i + 2, ["*", "/"])
+      let end = find_delimiter(chars, i + 2, ["*", "/"])
       out = out + [pointers.Comment(line:, text: chars[i + 2..end].join(""))]
       next = if end == chars.len() { end } else { end + 2 }
     } else if starts(chars, i, marker) {
-      let end = until(chars, i + marker.len(), if ext == "html" { ["-", "-", ">"] } else { ["\n"] })
+      let end = find_delimiter(chars, i + marker.len(), if ext == "html" { ["-", "-", ">"] } else { ["\n"] })
       out = out + [pointers.Comment(line:, text: chars[i + marker.len()..end].join(""))]
       next = if end == chars.len() { end } else if ext == "html" { end + 3 } else { end + 1 }
     } else if ext == "rs" and ch == "r" and !(ALNUM.matches(peek(chars, i - 1)) or peek(chars, i - 1) == "_") {
@@ -90,7 +90,7 @@ export pure comments(file: Str, text: Str) -> List[pointers.Comment] {
       while peek(chars, quote) == "#" { quote += 1 }
       if peek(chars, quote) == "\"" {
         let closer = ["\"", @chars[i + 1..quote]]
-        let end = until(chars, quote + 1, closer)
+        let end = find_delimiter(chars, quote + 1, closer)
         next = if end == chars.len() { end } else { end + closer.len() }
       }
     } else if ch == "'" and ext in CHAR_LITERAL {
