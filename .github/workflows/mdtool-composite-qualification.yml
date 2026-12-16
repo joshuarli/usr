@@ -32,7 +32,7 @@ jobs:
             let p = json.read(file)?.require(Input)?
             let combined = check.combine(p.families, p.selected, p.docs, p.requested)
             let finished = check.finish(combined, p.ignored, p.unreadable, p.selected, check.managed_skills(p.registry), p.historical, p.ignore)
-            let result = json.encode({combined:, finished:})?
+            let result = json.encode({combined: combined, finished: finished})?
             print $result
           }
           XSH
@@ -56,7 +56,7 @@ jobs:
           F=lambda c,s,f,l,t: m.Finding(c,s,f,l,1,"original",t)
           families={
             "links":[F("L001","error","AGENTS.md",3,"docs/bad.md"), F("L001","error","index.md",1,"ignored.md"),F("L001","error","NEWS.md",1,"hist.md")],
-            "refs":[F("R001","error","SOURCES.md",1,"source/f.txt"), F("R002","warn",".agents/skills/vendored/SOURCES.md",1,"make other"),F("R002","warn",".agents/skills/local/SKILL.md",1,"make other")],
+            "refs":[F("R001","error","AGENTS.md",3,"docs/bad.md"), F("R001","error","SOURCES.md",1,"source/f.txt"), F("R002","warn",".agents/skills/vendored/SOURCES.md",1,"make other"),F("R002","warn",".agents/skills/local/SKILL.md",1,"make other")],
             "consumers":[F("C002","warn","check.rs",1,"docs/a.md")],
             "pointers":[F("P001","warn","src/a.rs",1,"a.md"),F("P001","warn","src/a.rs",2,"unselected.md"),F("P004","error","src/a.rs",3,"docs/missing.md"),F("P004","error","src/a.rs",4,"docs-else/missing.md"),F("P003","note","src/selected.rs",1,"section 2")],
             "dups":[F("D001","note","unselected.md",2,"keep.md:1-2, docs/a.md:8-12 (+2 more)"),F("D001","note","other.md",1,"also-other.md:3-8")],
