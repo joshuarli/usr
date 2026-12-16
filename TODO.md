@@ -325,15 +325,6 @@ Next: 218
 - **Fix with:** single-source-of-truth
 - **Effort:** S
 
-### USR-195 · P4 · sync apply --json still prints LINK lines before its JSON
-
-- **Area:** Sync · CLI output
-- **Where:** tools/sync/sync.xsh (apply --json)
-- **Problem:** USR-126 moved LINK progress to stderr for links --json only. apply --json still prints LINK lines on stdout ahead of the JSON document, and tools/bench/workload.xsh still keeps its last_json workaround and tolerates .local/state/dl through PLAN_STATE_DIRS, which USR-179 made unnecessary; docs/development.md still says plan creates that directory.
-- **Recommendation:** Send progress to stderr under apply --json, then drop the bench workarounds and the stale development.md sentence. Acceptance: stdout of sh sync apply --json into a scratch home parses as one JSON value and bench runs without last_json.
-- **Fix with:** root-cause
-- **Effort:** S
-
 ### USR-199 · P4 · Test files exist that no registered check runs
 
 - **Area:** Tests · registry
@@ -349,33 +340,6 @@ Next: 218
 - **Where:** tools/mail/mail.py:335; tools/sync/usr-hook.pin.json
 - **Problem:** self.server_name, self.server_port = self.server_address[:2] assigns str | bytes | bytearray to str, so the registered ty check fails whenever mail.py changes. The usr-hook binary embeds mail.py and test_usr_hook_release requires the pinned release to match, so any mail.py edit needs a new usr-hook release and pin bump.
 - **Recommendation:** Assign host first and set self.server_name = str(host), then publish usr-hook and bump the pin in the same change. Acceptance: uvx ty check tools/mail/mail.py passes and test_usr_hook_release passes at the new pin.
-- **Fix with:** root-cause
-- **Effort:** S
-
-### USR-202 · P4 · ty results depend on the host platform
-
-- **Area:** Types · configuration
-- **Where:** ty.toml
-- **Problem:** ty.toml sets no python-platform, so macOS and Linux hosts report different diagnostics. The share/fonts fontTools diagnostics and host/macos/macos-test.py LoaderProtocol suppression recorded here are gone with those files.
-- **Recommendation:** Pin python-platform (or check both). Acceptance: uvx ty check over first-party Python reports the same result on macOS and Linux.
-- **Fix with:** single-source-of-truth
-- **Effort:** S
-
-### USR-204 · P4 · Bridge owner interrupt reports any failure as rejected/not-running
-
-- **Area:** pi-subagent-bridge · owner protocol
-- **Where:** tools/pi-subagent-bridge/src/owner.ts:270 (mapHybridRefusal)
-- **Problem:** Any non-precheck error from interrupt is mapped to rejected/not-running, which hides the real cause; this made the USR-111 owner end-to-end failure hard to diagnose.
-- **Recommendation:** Map only the precheck refusals and surface other errors as failures with their message. Acceptance: a test where interrupt throws an unexpected error reports that error.
-- **Fix with:** root-cause
-- **Effort:** S
-
-### USR-205 · P4 · Bridge experiment typecheck fails on missing Pi declarations
-
-- **Area:** pi-subagent-bridge · types
-- **Where:** tools/pi-subagent-bridge/tsconfig.experiment.json; src/pi-port.ts:395, 531
-- **Problem:** tsrs -p tsconfig.experiment.json --noEmit (the test:fx typecheck) fails at base with two TS7016 errors: no declaration file for @earendil-works/pi-coding-agent. The main tsconfig.json is clean.
-- **Recommendation:** Provide declarations or route the experiment config through the same path mapping as the main config. Acceptance: the experiment typecheck exits 0.
 - **Fix with:** root-cause
 - **Effort:** S
 
