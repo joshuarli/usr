@@ -23,6 +23,7 @@ paragraph() {
 paragraph base > "$repo/docs/a.md"
 cp "$repo/docs/a.md" "$repo/docs/b.md"
 ln -s a.md "$repo/docs/alias.md"
+printf '# Nested\n' > "$repo/docs/nested/note.md"
 printf 'outside\n' > "$tmp/outside.md"
 ln -s "$tmp/outside.md" "$repo/docs/outside.md"
 for file in code-a.md code-b.md; do
@@ -34,6 +35,7 @@ git -C "$repo" init -q
 git -C "$repo" add .
 git -C "$repo" -c user.name=Test -c user.email=test@example.invalid commit -qm baseline
 rm "$repo/docs/removed.md"
+{ printf '# Moved\n\n'; paragraph base; } > "$repo/docs/b.md"
 paragraph additional > "$repo/docs/new-a.md"
 cp "$repo/docs/new-a.md" "$repo/docs/new-b.md"
 cp "$repo/docs/a.md" "$repo/docs/ignored.md"
@@ -59,7 +61,7 @@ compare() {
     diff -u "$tmp/old-err" "$tmp/new-err"
 }
 compare 0 docs ./docs/nested
-grep -F 'docs/b.md:1-1' "$tmp/new-out" >/dev/null
+grep -F 'docs/b.md:3-3' "$tmp/new-out" >/dev/null
 if grep -F 'copies' "$tmp/new-out"; then exit 1; fi
 compare 0 --json --quiet --code docs
 test "$(grep -c '"code": "D001"' "$tmp/new-out")" -eq 2
