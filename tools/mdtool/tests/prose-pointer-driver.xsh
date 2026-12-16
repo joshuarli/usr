@@ -1,24 +1,26 @@
-##! Disposable differential driver; Python docstrings are explicit fixture metadata.
-use source_comments as lexical
-use prose_pointers as pointers
-use markdown_links as links
+##! Disposable full-pointer differential driver.
+use pointer_audit as pointers
+use prose_pointers as prose
 use report
 
 proc main() -> Result[Int, Error] {
   let root = Path(args[0])
-  var findings: List[links.Finding] = []
-  for file in args[1..] {
+  let labels = if args[1] == "invalid" { ["["] } else { ["CUSTOM", r"Phase\s+2"] }
+  var sources: List[pointers.Source] = []
+  for file in args[2..] {
+    if !prose.eligible(file) { continue }
     let text = fp"{root}/{file}".read_text()?
-    let explicit = if file == "a.py" { [pointers.Comment(line: 1, text: "Refer to chapter 11 and CUSTOM.")] } else { [] }
-    findings = findings + pointers.check(file, lexical.comments(file, text) + explicit, rx"(?iu)\b(?:CUSTOM|Phase\s+2)\b")
+    let explicit = if file == "a.py" { [prose.Comment(line: 1, text: "Refer to docs/guide.rst chapter 11 and CUSTOM.")] } else { [] }
+    sources = sources + [pointers.Source(file:, text:, explicit:)]
   }
-  report.emit(findings, args.len() - 1, report.Options(quiet: true, verbose: false, json_lines: true))
+  report.emit(pointers.check(sources, args[2..], labels)?, args.len() - 2,
+    report.Options(quiet: true, verbose: false, json_lines: true))
 }
 
 match main() {
   Ok(code) => exit code
   Err(error) => {
-    eprint f"{error.message}"
+    eprint f"mdtool: {error.message}"
     exit 2
   }
 }
