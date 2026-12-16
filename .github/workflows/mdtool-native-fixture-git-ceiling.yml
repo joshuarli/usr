@@ -1,0 +1,39 @@
+name: mdtool ordinary TMPDIR fixture qualification
+on:
+  push:
+    branches: [qualification/mdtool-native-fixture-git-ceiling-20261216]
+permissions:
+  contents: read
+jobs:
+  accept:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 3286ce600fea5371ee0c00be84bf2a5ef129f229
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 1ae64590bc4931c6986cebe43a179ea91b5974bf
+          path: .work/oracle
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 65fe78767cf4ee05d259ddd1c1e0192bfe97bfb0
+          path: .work/unfixed
+          persist-credentials: false
+      - name: Reproduce ordinary checkout-local TMPDIR failure on the unfixed fixture
+        run: |
+          mkdir -p .work/unfixed/.work/tmp
+          status=0
+          (cd .work/unfixed && TMPDIR="$PWD/.work/tmp" sh tools/mdtool/tests/mdtool-test.sh) > baseline.log 2>&1 || status=$?
+          test "$status" -eq 2
+          grep -F 'scope matches no files: index.md' baseline.log
+      - name: Run exact registered suite with checkout-local and normal TMPDIR
+        run: |
+          test "$(git rev-parse HEAD)" = "3286ce600fea5371ee0c00be84bf2a5ef129f229"
+          mkdir -p .work/tmp
+          TMPDIR="$PWD/.work/tmp" sh tools/mdtool/tests/mdtool-test.sh
+          env -u TMPDIR sh tools/mdtool/tests/mdtool-test.sh
+          MDTOOL_LEGACY="$PWD/.work/oracle/dotfiles/base/.local/bin/mdtool" TMPDIR="$PWD/.work/tmp" sh tools/mdtool/tests/composite-cli-test.sh
