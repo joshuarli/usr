@@ -2,6 +2,8 @@
 
 use metadata
 use rst_anchors as rst
+use markdown_anchors as markdown
+use myst_labels as myst
 use markdown_links as links
 
 const TARGET = rx"""(?u)^\s*\.\.\s+_(`[^`]+`|[^:`][^:]*):(?:\s+(.*))?$"""
@@ -46,9 +48,25 @@ proc glob(pattern: Str) -> Result[Regex, Error] {
   regex.compile(expr + r"\z")
 }
 
-type Document = {name: Str, file_path: Str, text: Str, clean: Str}
+type Document = {name: Str, file_path: Str, text: Str, clean: Str, is_rst: Bool}
 
-proc documents(root: FsRoot, directory: RelPath, prefix: Str, patterns: List[Regex]) -> Result[List[Document], Error] {
+pure suffix_for(name: Str, suffixes: List[Str]) -> Str? {
+  for ending in suffixes {
+    if name.ends_with(ending) { return ending }
+  }
+  null
+}
+
+proc document(root: FsRoot, entry: RelPath, relative: Str, ending: Str) -> Result[Document, Error] {
+  let content = root.read_regular(entry, max_bytes: 2 * 1024 * 1024)?
+  let text = content.data.utf8()?
+  let name = relative.byte_slice(0, length: relative.byte_len() - ending.byte_len())
+  let is_rst = ending == ".rst"
+  let clean = if is_rst { rst.scan(text).clean.join("\n") } else { myst.references(text) }
+  Ok(Document(name:, file_path: entry.display(), text:, clean:, is_rst:))
+}
+
+proc documents(root: FsRoot, directory: RelPath, prefix: Str, patterns: List[Regex], suffixes: List[Str]) -> Result[List[Document], Error] {
   let listing = root.children(directory)?
   if !listing.enumeration_succeeded or listing.state != "complete" {
     return Err(ProjectError.Invalid(f"cannot enumerate Sphinx project directory: {directory}"))
@@ -62,12 +80,11 @@ proc documents(root: FsRoot, directory: RelPath, prefix: Str, patterns: List[Reg
     if excluded(patterns, relative) { continue }
     let kind = root.stat(entry, follow_symlinks: false)?.kind
     if kind == "dir" {
-      view = view + documents(root, entry, prefix, patterns)?
-    } else if kind == "file" and relative.ends_with(".rst") {
-      let content = root.read_regular(entry, max_bytes: 2 * 1024 * 1024)?
-      let text = content.data.utf8()?
-      let name = relative.byte_slice(0, length: relative.byte_len() - 4)
-      view = view + [{name: name, file_path: file_path, text: text, clean: rst.scan(text).clean.join("\n")}]
+      view = view + documents(root, entry, prefix, patterns, suffixes)?
+    } else if kind == "file" {
+      if let ending = suffix_for(relative, suffixes) {
+        view = view + [document(root, entry, relative, ending)?]
+      }
     }
   }
   Ok(view)
@@ -77,18 +94,24 @@ proc labels(project: metadata.SphinxProject, docs: List[Document]) -> Map[Bool] 
   var names: Map[Bool] = {}
   for item in BUILTINS { names = names.set(item, true) }
   for doc in docs {
-    for line in doc.clean.lines() {
-      let fields = TARGET.captures(line)
-      if fields.len() >= 2 and (fields.len() < 3 or fields[2].trim() == "") {
-        names = names.set(rst.name(fields[1]), true)
+    if doc.is_rst {
+      for line in doc.clean.lines() {
+        let fields = TARGET.captures(line)
+        if fields.len() >= 2 and (fields.len() < 3 or fields[2].trim() == "") {
+          names = names.set(rst.name(fields[1]), true)
+        }
       }
+    } else {
+      for name in myst.labels(doc.text) { names = names.set(rst.name(name), true) }
     }
-    for entry in NAMED.find(doc.text) {
-      let fields = NAMED.captures(entry.text)
+    let explicit = if doc.is_rst { NAMED } else { rx"(?m)^:name:\s+(.+?)\s*$" }
+    for entry in explicit.find(doc.text) {
+      let fields = explicit.captures(entry.text)
       names = names.set(rst.name(fields[1]), true)
     }
     if AUTO in project.extensions {
-      for heading in rst.headings(doc.text).headings {
+      let headings = if doc.is_rst { rst.headings(doc.text).headings } else { markdown.scan(doc.text, doc.file_path.ends_with(".mdx"), "").headings }
+      for heading in headings {
         let value = if project.autosectionlabel_prefix_document { doc.name + ":" + heading.title } else { heading.title }
         names = names.set(rst.name(value), true)
       }
@@ -100,8 +123,9 @@ proc labels(project: metadata.SphinxProject, docs: List[Document]) -> Map[Bool] 
 proc findings(doc: Document, known: Map[Bool], intersphinx: Bool) -> List[links.Finding] {
   let choices = [key for key in known.keys() if key not in BUILTINS] |> sort()
   collect {
-    for hit in ROLE.find(doc.clean) {
-      let fields = ROLE.captures(hit.text)
+    let role = if doc.is_rst { ROLE } else { myst.role() }
+    for hit in role.find(doc.clean) {
+      let fields = role.captures(hit.text)
       let normalized = SPACE.replace(fields[1].trim(), with: " ")
       let explicit = EXPLICIT.captures(normalized)
       let label = if explicit.len() >= 3 { explicit[2].trim() } else { normalized }
@@ -119,32 +143,31 @@ proc findings(doc: Document, known: Map[Bool], intersphinx: Bool) -> List[links.
   }
 }
 
-proc tracked_documents(root: FsRoot, names: List[Str], prefix: Str, patterns: List[Regex]) -> Result[List[Document], Error] {
+proc tracked_documents(root: FsRoot, names: List[Str], prefix: Str, patterns: List[Regex], suffixes: List[Str]) -> Result[List[Document], Error] {
   var result: List[Document] = []
   var seen: Map[Bool] = {}
   for file_path in names {
-    if !file_path.starts_with(prefix) or !file_path.ends_with(".rst") or file_path in seen { continue }
+    if !file_path.starts_with(prefix) or file_path in seen { continue }
     let relative = file_path.byte_slice(prefix.byte_len())
     if excluded(patterns, relative) { continue }
     let entry = Path(file_path).require(RelPath)?
     if root.stat(entry, follow_symlinks: false)?.kind != "file" { continue }
-    let content = root.read_regular(entry, max_bytes: 2 * 1024 * 1024)?
-    let text = content.data.utf8()?
-    let name = relative.byte_slice(0, length: relative.byte_len() - 4)
-    result = result + [{name: name, file_path: file_path, text: text, clean: rst.scan(text).clean.join("\n")}]
+    if let ending = suffix_for(relative, suffixes) {
+      result = result + [document(root, entry, relative, ending)?]
+    }
     seen = seen.set(file_path, true)
   }
   Ok(result)
 }
 
-## Audit explicit RST project namespaces; mixed MyST/RST sources are not supported by this slice.
+## Audit mixed RST/MyST project namespaces declared by explicit metadata.
 ## Only the selected documents produce findings, while unselected project docs supply labels.
 export proc check(root: FsRoot, declared: metadata.Metadata, scopes: List[Str], tracked: List[Str]?) -> Result[List[links.Finding], Error] {
   var result: List[links.Finding] = []
   for project in declared.sphinx {
     if [scope for scope in scopes if included(scope, project.source) or included(project.source, scope)].is_empty() { continue }
-    if project.suffixes != [".rst"] {
-      return Err(ProjectError.Invalid(f"Sphinx label preview requires an RST-only source: {project.source}"))
+    if ![ending for ending in project.suffixes if ending not in [".rst", ".md", ".mdx", ".markdown"]].is_empty() {
+      return Err(ProjectError.Invalid(f"unsupported Sphinx label source suffix: {project.source}"))
     }
     let prefix = if project.source == "." { "" } else { project.source + "/" }
     let start = Path(project.source).require(RelPath)?
@@ -154,9 +177,9 @@ export proc check(root: FsRoot, declared: metadata.Metadata, scopes: List[Str], 
     var patterns: List[Regex] = []
     for entry in project.exclude + ["_build"] { patterns = patterns + [glob(entry)?] }
     let docs = if let names = tracked {
-      tracked_documents(root, names, prefix, patterns)?
+      tracked_documents(root, names, prefix, patterns, project.suffixes)?
     } else {
-      documents(root, start, prefix, patterns)?
+      documents(root, start, prefix, patterns, project.suffixes)?
     }
     if [doc for doc in docs if doc.name == project.root_doc].is_empty() { continue }
     let known = labels(project, docs)
