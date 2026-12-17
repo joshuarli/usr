@@ -12,6 +12,8 @@ import { HISTORICAL_SOURCES } from "./harness-context.ts"
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..")
 const JSON_PATH = "tools/policy/policy.generated.json"
+const PI_MODELS_PATH = "dotfiles/base/.pi/agent/models.json"
+const PI_MODELS_TEMPLATE = "tools/policy/templates/pi-models.json"
 
 const ALL_ENABLED = Object.fromEntries(SWITCH_IDS.map(id => [id, true])) as HarnessSwitches
 const ENABLED_POLICY = policyForHarnesses(ALL_ENABLED)
@@ -90,6 +92,73 @@ test("managed Pi interactive default matches the owner-selected OpenCode Go High
     assert.equal(settings.defaultModel, "deepseek-v4.1-flash")
     assert.equal(settings.defaultThinkingLevel, "high")
   }
+})
+
+test("Pi models overlay adds provider-verified muse-ember-1.1 without credentials or baseline overrides", () => {
+  const f = fixture()
+  try {
+    const outputs = renderOutputs(f.root)
+    const byPath = new Map(outputs.map(output => [output.path, output.content]))
+    const text = byPath.get(PI_MODELS_PATH)!
+    assert.equal(text, byPath.get(PI_MODELS_TEMPLATE))
+    const config = JSON.parse(text)
+    assert.deepEqual(Object.keys(config), ["$schema", "providers"])
+    assert.equal(config.$schema, "https://pi.dev/schemas/models.schema.json")
+    assert.deepEqual(Object.keys(config.providers), ["opencode-go"])
+    const provider = config.providers["opencode-go"]
+    assert.deepEqual(Object.keys(provider), ["models"])
+    assert.deepEqual(provider.models, [{
+      id: "muse-ember-1.1",
+      name: "Muse Ember 1.1",
+      api: "openai-responses",
+      baseUrl: "https://opencode.ai/inference/go/openai/v1",
+      reasoning: true,
+      input: ["text", "image"],
+      cost: { input: 0.07, output: 0.35, cacheRead: 0.002, cacheWrite: 0 },
+      contextWindow: 1048576,
+      maxTokens: 270000,
+      thinkingLevelMap: { off: null, minimal: "minimal", low: "low", medium: "medium", high: "high", xhigh: "xhigh", max: "max" },
+    }])
+    assert.doesNotMatch(text, /apiKey|headers|sk-[A-Za-z0-9]|-free/)
+    assert.deepEqual(writeOutputs(f.root, outputs), [])
+  } finally { f.close() }
+})
+
+test("malformed Pi models overlays fail closed before writing projections", () => {
+  const f = fixture()
+  try {
+    const templatePath = join(f.root, PI_MODELS_TEMPLATE)
+    const modelsPath = join(f.root, PI_MODELS_PATH)
+    type OverlayModel = { cost: Record<string, number>; thinkingLevelMap: Record<string, string | null>; [key: string]: unknown }
+    type OverlayConfig = { providers: Record<string, { models: OverlayModel[]; [key: string]: unknown }> }
+    const valid = JSON.parse(readFileSync(templatePath, "utf8")) as OverlayConfig
+    const model = (config: OverlayConfig) => config.providers["opencode-go"].models[0]
+    const provider = (config: OverlayConfig) => config.providers["opencode-go"]
+    const scenarios: [string, (config: OverlayConfig) => void][] = [
+      ["provider credentials", config => { Reflect.set(provider(config), "apiKey", "fixture-only") }],
+      ["provider base URL", config => { Reflect.set(provider(config), "baseUrl", "https://gateway.example/v1") }],
+      ["model credentials", config => { Reflect.set(model(config), "apiKey", "sk-fixture") }],
+      ["model headers", config => { Reflect.set(model(config), "headers", { Authorization: "Bearer fixture" }) }],
+      ["unexpected provider", config => { config.providers.opencode = { models: [] } }],
+      ["unexpected model", config => { Reflect.set(model(config), "id", "muse-ember-1.1-free") }],
+      ["wrong API", config => { Reflect.set(model(config), "api", "openai-completions") }],
+      ["wrong base URL", config => { Reflect.set(model(config), "baseUrl", "https://gateway.example/v1") }],
+      ["zero cost", config => { model(config).cost = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } }],
+      ["invalid input", config => { Reflect.set(model(config), "input", ["text"]) }],
+      ["invalid limits", config => { Reflect.set(model(config), "maxTokens", model(config).contextWindow) }],
+      ["missing field", config => { Reflect.deleteProperty(model(config), "maxTokens") }],
+      ["extra field", config => { Reflect.set(model(config), "compat", { sessionAffinityFormat: "openai-nosession" }) }],
+      ["hidden supported effort", config => { model(config).thinkingLevelMap.max = null }],
+    ]
+    for (const [name, mutate] of scenarios) {
+      const config = structuredClone(valid)
+      mutate(config)
+      writeFileSync(templatePath, JSON.stringify(config, null, 2) + "\n")
+      const before = readFileSync(modelsPath, "utf8")
+      assert.throws(() => renderOutputs(f.root), /Invalid Pi models overlay/, name)
+      assert.equal(readFileSync(modelsPath, "utf8"), before, name)
+    }
+  } finally { f.close() }
 })
 
 test("FX interactive settings and native profiles derive from the shared Go pin policy", () => {
