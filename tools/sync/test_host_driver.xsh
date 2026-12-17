@@ -2,7 +2,8 @@
 
 use sync_host
 
-let context = sync_host.Context(root: Path(args[0]), home: env.path("HOME")?, ownership: Path(args[1]), platform: args[2], progress_stderr: false)
+let progress_stderr = args.len() > 5
+let context = sync_host.Context(root: Path(args[0]), home: env.path("HOME")?, ownership: Path(args[1]), platform: args[2], progress_stderr: progress_stderr)
 let task = args[3]
 let action = args[4]
 if action == "status" {

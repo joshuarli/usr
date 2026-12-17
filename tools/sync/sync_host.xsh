@@ -34,7 +34,7 @@ proc command(context: Context, argv: List[Str], capture: Bool) -> Result[Int, Er
   let plan = if capture {
     process.command_argv(sync_locked.ENV_PROGRAM, [sync_locked.ENV_PROGRAM, @sync_locked.scrub_argv(argv)], cwd: context.root, env: variables, stdout: p"/dev/null", stderr: p"/dev/null")
   } else if context.progress_stderr {
-    process.command_argv(sync_locked.ENV_PROGRAM, [sync_locked.ENV_PROGRAM, @sync_locked.scrub_argv(argv)], cwd: context.root, env: variables, stdout: p"/dev/stderr")
+    process.command_argv("/bin/sh", sync_locked.stderr_redirect_argv(argv), cwd: context.root, env: variables)
   } else {
     process.command_argv(sync_locked.ENV_PROGRAM, [sync_locked.ENV_PROGRAM, @sync_locked.scrub_argv(argv)], cwd: context.root, env: variables)
   }

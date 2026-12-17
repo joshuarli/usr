@@ -59,6 +59,11 @@ export pure scrub_argv(argv: List[Str]) -> List[Str] {
   ["-u", "TS_AUTHKEY", "-u", "GH_TOKEN", @argv]
 }
 
+## The `/bin/sh` argv that dups stdout onto stderr and execs the scrubbed `argv`; opening `/dev/stderr` is denied on Linux when stderr is a pipe.
+export pure stderr_redirect_argv(argv: List[Str]) -> List[Str] {
+  ["sh", "-c", "exec 1>&2; exec \"$@\"", "sh", ENV_PROGRAM, ENV_PROGRAM] + scrub_argv(argv)
+}
+
 proc paint(site: Site, code: Str, text: Str) -> Str {
   if site.color { f"\u{1b}[{code}m{text}\u{1b}[0m" } else { text }
 }

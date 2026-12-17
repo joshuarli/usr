@@ -72,7 +72,7 @@ proc capture(search: Str, program: Path, argv: List[Str], extra: Map[Str]) -> Re
 proc passthrough(search: Str, program: Path, argv: List[Str]) -> Result[Int, Error] {
   let env_map = overlay(search, {})
   if env.get_or("SYNC_JSON_PROGRESS", "")? != "" {
-    return exit_of(process.run(process.command_argv(sync_locked.ENV_PROGRAM, [sync_locked.ENV_PROGRAM, @sync_locked.scrub_argv(argv)], env: env_map, stdout: p"/dev/stderr"))?)
+    return exit_of(process.run(process.command_argv("/bin/sh", sync_locked.stderr_redirect_argv(argv), env: env_map))?)
   }
   exit_of(process.run(process.command_argv(sync_locked.ENV_PROGRAM, [sync_locked.ENV_PROGRAM, @sync_locked.scrub_argv(argv)], env: env_map))?)
 }

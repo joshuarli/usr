@@ -117,7 +117,7 @@ proc launch(site: sync_locked.Site, argv: List[Str], extra: Map[Bytes], capture:
   let overrides = extra.set("PATH", bytes.from_text(search))
   if !capture {
     let status = if site.progress_stderr {
-      process.run(process.command_argv(sync_locked.ENV_PROGRAM, [sync_locked.ENV_PROGRAM, @sync_locked.scrub_argv(argv)], env: overrides, stdout: p"/dev/stderr"))?
+      process.run(process.command_argv("/bin/sh", sync_locked.stderr_redirect_argv(argv), env: overrides))?
     } else {
       process.run(process.command_argv(sync_locked.ENV_PROGRAM, [sync_locked.ENV_PROGRAM, @sync_locked.scrub_argv(argv)], env: overrides))?
     }
