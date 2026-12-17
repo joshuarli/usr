@@ -49,5 +49,8 @@
   "permission_mode": "auto",
   "auto_upgrade": false,
   "session_titles": false,
-  "context": true
+  "context": true,
+  "experimental": {
+    "hooks": true
+  }
 }

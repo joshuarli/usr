@@ -524,6 +524,7 @@ function fxSettings(policy: Policy): string {
     auto_upgrade: false,
     session_titles: false,
     context: true,
+    experimental: { hooks: true },
   }, null, 2) + "\n"
 }
 

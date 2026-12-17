@@ -11,7 +11,7 @@ const roleName = "pi-codex-api-worker";
 const codingTools = ["read", "bash", "edit", "write", "grep", "find", "ls"];
 const guardPath = fileURLToPath(new URL("./codex-api-guard.mjs", import.meta.url));
 const repo = fileURLToPath(new URL("../../", import.meta.url));
-const codingGuards = ["git-execution-guard.js", "disk-pressure.js"].map(name =>
+const codingGuards = ["git-execution-guard.js", "shell-rule.js", "disk-pressure.js"].map(name =>
     join(repo, "dotfiles/base/.pi/agent/extensions", name));
 const emptyUsage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 let usage = emptyUsage;

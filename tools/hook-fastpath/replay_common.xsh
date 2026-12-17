@@ -74,9 +74,9 @@ export const SESSION_HOOKS = ["worktree-create", "worktree-remove", "\"$HOME/.lo
 ## Events on which session hooks are allowed.
 export const SESSION_EVENTS = ["SessionStart", "SessionEnd", "SubagentStart", "WorktreeCreate", "WorktreeRemove", "Stop", "UserPromptSubmit"]
 ## Harness configuration files with subprocess hooks.
-export const HOOK_CONFIGS: Map[Str] = {claude: "dotfiles/base/.claude/settings.json", codex: "dotfiles/base/.codex/config.toml", devin: "dotfiles/base/.config/devin/config.json", "devin-free": "dotfiles/base/.config/devin/config.json"}
+export const HOOK_CONFIGS: Map[Str] = {claude: "dotfiles/base/.claude/settings.json", codex: "dotfiles/base/.codex/config.toml", devin: "dotfiles/base/.config/devin/config.json", "devin-free": "dotfiles/base/.config/devin/config.json", fx: "dotfiles/base/.fx/hooks.json"}
 ## In-process extension sources per harness.
-export const IN_PROCESS: Map[List[Str]] = {pi: ["dotfiles/base/.pi/agent/extensions/git-execution-guard.js", "dotfiles/base/.pi/agent/extensions/disk-pressure.js", "dotfiles/base/.pi/agent/extensions/agent-mail.js"]}
+export const IN_PROCESS: Map[List[Str]] = {pi: ["dotfiles/base/.pi/agent/extensions/git-execution-guard.js", "dotfiles/base/.pi/agent/extensions/shell-rule.js", "dotfiles/base/.pi/agent/extensions/disk-pressure.js", "dotfiles/base/.pi/agent/extensions/agent-mail.js"]}
 ## Harnesses with no hooks.
 export const NO_HOOKS = ["opencode", "opencode-go", "antigravity", "copilot", "fx", "muse", "openrouter", "pi-subagent-bridge"]
 ## Codex config path relative to the repository root.

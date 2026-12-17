@@ -1,21 +1,32 @@
-//! The shell-command rule for Claude Code and Codex PreToolUse: a Bash command whose first command
-//! word is grep, egrep, fgrep, find or jq is denied with the replacement named, and so is `pkill`
-//! with `-f` or `--full`, which spkill replaces. Pipe filters (`... | grep -c x`), words inside
-//! quotes and arguments of other tools are allowed.
-//! There is no Python reference; input that is not a Bash command event is allowed.
+//! The shell-command rule for the PreToolUse hooks of Claude Code, Codex, Devin, FX and the Pi
+//! extension: a shell command whose first command word is grep, egrep, fgrep, find or jq is denied
+//! with the replacement named; so are `pkill` with `-f` or `--full`, which spkill replaces, and
+//! in-place file edits through `sed -i`, `perl -i` or a Python string replace that writes a file,
+//! which the harness's edit tool replaces. Pipe filters (`... | grep -c x`), words inside quotes and
+//! arguments of other tools are allowed.
+//! FX runs commands in /bin/zsh without the darwin shim, so an allowed FX `run` comes back with its
+//! command wrapped to execute under zsh's sh emulation.
+//! There is no Python reference; input that is not a shell command event is allowed.
 
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use crate::guard::{LexError, Rule, Scope, basename, scan};
 use crate::input::Input;
 
 const REPLACEMENTS: [(&str, &str); 5] = [("grep", "rg"), ("egrep", "rg"), ("fgrep", "rg"), ("find", "fd"), ("jq", "jaq")];
 const PKILL_VALUE_OPTIONS: &str = "FGPUgtu";
+const SED_VALUE_OPTIONS: &str = "efl";
+const PERL_VALUE_OPTIONS: &str = "eEIMmxlCdDF0";
+const SHELL_TOOLS: [&str; 4] = ["Bash", "bash", "shell", "exec"];
+const COMMAND_FIELDS: [&str; 2] = ["command", "cmd"];
+const FX_SHELL_TOOL: &str = "shell";
+const DEVIN_SHELL_TOOL: &str = "exec";
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Denial {
     Replaced { name: &'static str, instead: &'static str },
     FullCommandLineKill,
+    InPlaceEdit { name: &'static str },
 }
 
 fn is_signal(cluster: &str) -> bool {
@@ -54,10 +65,46 @@ fn kills_by_full_command_line(arguments: &[String]) -> bool {
     false
 }
 
+fn edits_in_place(arguments: &[String], value_options: &str) -> bool {
+    let mut skip_value = false;
+    for argument in arguments {
+        if skip_value {
+            skip_value = false;
+            continue;
+        }
+        if argument == "--" {
+            return false;
+        }
+        if argument == "--in-place" || argument.starts_with("--in-place=") {
+            return true;
+        }
+        if argument.starts_with("--") || !argument.starts_with('-') || argument == "-" {
+            continue;
+        }
+        let cluster = &argument[1..];
+        for (index, option) in cluster.char_indices() {
+            if option == 'i' {
+                return true;
+            }
+            if value_options.contains(option) {
+                skip_value = index + option.len_utf8() == cluster.len();
+                break;
+            }
+        }
+    }
+    false
+}
+
 fn denial(word: &str, arguments: &[String]) -> Option<Denial> {
     let base = basename(word);
     if base == "pkill" && kills_by_full_command_line(arguments) {
         return Some(Denial::FullCommandLineKill);
+    }
+    if base == "sed" && edits_in_place(arguments, SED_VALUE_OPTIONS) {
+        return Some(Denial::InPlaceEdit { name: "sed -i" });
+    }
+    if base == "perl" && edits_in_place(arguments, PERL_VALUE_OPTIONS) {
+        return Some(Denial::InPlaceEdit { name: "perl -i" });
     }
     REPLACEMENTS.iter().find(|(name, _)| *name == base).map(|&(name, instead)| Denial::Replaced { name, instead })
 }
@@ -68,6 +115,11 @@ fn reason(denial: Denial) -> String {
             "Use {instead} instead of {name}: a command that starts with grep, egrep, fgrep, find or jq is rejected (use rg, fd and jaq). \
              A pipe filter such as `cmd | {name} ...` is allowed."
         ),
+        Denial::InPlaceEdit { name } => format!(
+            "Use your edit tool (Edit, apply_patch or edit_file) instead of {name}: an in-place rewrite succeeds even when \
+             its pattern matches nothing, while the edit tool fails on a missing or ambiguous match. For a rename across \
+             files use fastermod."
+        ),
         Denial::FullCommandLineKill => "Use spkill PATTERN instead of pkill -f: pkill -f signals every process whose command line \
              contains the pattern, including the shell running it and other sessions' processes. spkill matches the same way but \
              signals only your own processes, never itself or its ancestors (spkill --list previews the matches)."
@@ -75,26 +127,78 @@ fn reason(denial: Denial) -> String {
     }
 }
 
-fn deny(denial: Denial) -> Vec<u8> {
-    let output = json!({"hookSpecificOutput": {
+fn deny(tool: &str, denial: Denial) -> Vec<u8> {
+    let output = if tool == DEVIN_SHELL_TOOL {
+        json!({"decision": "block", "reason": reason(denial)})
+    } else {
+        json!({"hookSpecificOutput": {
         "hookEventName": "PreToolUse",
         "permissionDecision": "deny",
         "permissionDecisionReason": reason(denial),
-    }});
+    }})
+    };
+    let mut stdout = serde_json::to_vec(&output).unwrap_or_default();
+    stdout.push(b'\n');
+    stdout
+}
+
+fn is_python(word: &str, _arguments: &[String]) -> Option<()> {
+    basename(word).starts_with("python").then_some(())
+}
+
+fn python_string_edit(command: &str) -> Option<Denial> {
+    let writes = command.contains(".write(") || command.contains("write_text(");
+    if !(command.contains(".replace(") && writes) {
+        return None;
+    }
+    let rule = Rule { hit: &is_python, scope: Scope::Invocations };
+    match scan(command, 0, &rule) {
+        Ok(Some(())) => Some(Denial::InPlaceEdit { name: "a Python string replace" }),
+        Ok(None) | Err(LexError) => None,
+    }
+}
+
+fn single_quoted(text: &str) -> String {
+    format!("'{}'", text.replace('\'', "'\\''"))
+}
+
+fn sh_emulated(command: &str) -> String {
+    format!(
+        "__usr_agent_cmd={}; if [ -n \"${{ZSH_VERSION-}}\" ]; then emulate sh -c \"unset __usr_agent_cmd; $__usr_agent_cmd\"; \
+         else eval \"unset __usr_agent_cmd; $__usr_agent_cmd\"; fi",
+        single_quoted(command)
+    )
+}
+
+fn rewrite(input: &Map<String, Value>, field: &str, command: &str) -> Vec<u8> {
+    let mut updated = input.clone();
+    updated.insert(field.to_string(), Value::String(sh_emulated(command)));
+    let output = json!({"hookSpecificOutput": {"hookEventName": "PreToolUse", "updatedInput": updated}});
     let mut stdout = serde_json::to_vec(&output).unwrap_or_default();
     stdout.push(b'\n');
     stdout
 }
 
 fn decide(data: &Value) -> Vec<u8> {
-    let tool = data.get("tool_name").and_then(Value::as_str);
-    let command = data.get("tool_input").and_then(|input| input.get("command")).and_then(Value::as_str);
-    let (Some("Bash"), Some(command)) = (tool, command) else { return Vec::new() };
-    let rule = Rule { hit: &denial, scope: Scope::Invocations };
-    match scan(command, 0, &rule) {
-        Ok(Some(found)) => deny(found),
-        Ok(None) | Err(LexError) => Vec::new(),
+    let Some(tool) = data.get("tool_name").and_then(Value::as_str) else { return Vec::new() };
+    if !SHELL_TOOLS.contains(&tool) {
+        return Vec::new();
     }
+    let Some(input) = data.get("tool_input").and_then(Value::as_object) else { return Vec::new() };
+    let Some((field, command)) =
+        COMMAND_FIELDS.iter().find_map(|field| input.get(*field).and_then(Value::as_str).map(|command| (*field, command)))
+    else {
+        return Vec::new();
+    };
+    let rule = Rule { hit: &denial, scope: Scope::Invocations };
+    if let Ok(Some(found)) = scan(command, 0, &rule) {
+        return deny(tool, found);
+    }
+    if let Some(found) = python_string_edit(command) {
+        return deny(tool, found);
+    }
+    let fx_run = tool == FX_SHELL_TOOL && input.get("action").and_then(Value::as_str) == Some("run");
+    if fx_run && !command.trim().is_empty() { rewrite(input, field, command) } else { Vec::new() }
 }
 
 pub fn hook(input: &mut Input) -> Vec<u8> {
@@ -265,6 +369,103 @@ mod tests {
             json!([]),
         ] {
             assert!(decide(&event).is_empty(), "{event}");
+        }
+    }
+
+    #[test]
+    fn in_place_edits_are_denied_in_favor_of_the_edit_tool() {
+        let rejected = [
+            "sed -i 's/a/b/' file",
+            "sed -i.bak '/x/d' file",
+            "sed -i '' 's/a/b/' file",
+            "sed -Ei 's/a/b/' file",
+            "sed --in-place 's/a/b/' file",
+            "sed -e 's/a/b/' -i file",
+            "cd x && sed -i 's/a/b/' file",
+            "perl -pi -e 's/a/b/' file",
+            "perl -i.bak -pe 's/a/b/' file",
+            "perl -pie 's/a/b/' file",
+            "python3 - <<'PY'\np='f';s=open(p).read().replace('a','b');open(p,'w').write(s)\nPY",
+            "python3 -c \"from pathlib import Path; p=Path('f'); p.write_text(p.read_text().replace('a','b'))\"",
+        ];
+        for command in rejected {
+            let found = verdict(command).unwrap_or_else(|| panic!("{command:?} was allowed"));
+            assert!(found.starts_with("Use your edit tool"), "{command:?}: {found}");
+        }
+    }
+
+    #[test]
+    fn reading_with_sed_perl_and_python_is_allowed() {
+        let allowed = [
+            "sed -n '10,20p' file",
+            "sed 's/a/b/' file > out",
+            "sed -e 's/i/I/' file",
+            "sed -f script.sed file",
+            "sed -l 5 's/a/b/' file",
+            "perl -ne 'print if /i/' file",
+            "perl -e 'print 1'",
+            "perl -I lib -e 'print 1'",
+            "python3 -c \"print('a'.replace('a','b'))\"",
+            "python3 - <<'PY'\nimport json\nopen('out','w').write(json.dumps({}))\nPY",
+            "echo \"sed -i 's/a/b/' file\"",
+            "rg 'sed -i' docs",
+        ];
+        for command in allowed {
+            assert_eq!(verdict(command), None, "{command:?}");
+        }
+    }
+
+    fn output(event: Value) -> Value {
+        serde_json::from_slice(&decide(&event)).unwrap()
+    }
+
+    #[test]
+    fn every_harness_shell_tool_is_checked() {
+        for event in [
+            json!({"tool_name": "bash", "tool_input": {"command": "grep foo file"}}),
+            json!({"tool_name": "shell", "tool_input": {"action": "run", "command": "sed -i s/a/b/ f"}}),
+        ] {
+            assert_eq!(output(event.clone())["hookSpecificOutput"]["permissionDecision"], "deny", "{event}");
+        }
+        for event in [
+            json!({"tool_name": "exec", "tool_input": {"command": "find ."}}),
+            json!({"tool_name": "exec", "tool_input": {"cmd": "jq . f"}}),
+        ] {
+            let devin = output(event.clone());
+            assert_eq!(devin["decision"], "block", "{event}");
+            assert!(devin["reason"].as_str().unwrap().starts_with("Use "), "{event}");
+        }
+    }
+
+    #[test]
+    fn an_allowed_fx_run_is_rewritten_to_run_under_sh_emulation() {
+        let event = json!({"tool_name": "shell", "tool_input": {"action": "run", "command": "echo it's", "timeout": 5}});
+        let hook = &output(event)["hookSpecificOutput"];
+        assert_eq!(hook["hookEventName"], "PreToolUse");
+        assert!(hook.get("permissionDecision").is_none(), "{hook}");
+        assert_eq!(hook["updatedInput"]["action"], "run");
+        assert_eq!(hook["updatedInput"]["timeout"], 5);
+        assert_eq!(hook["updatedInput"]["command"], sh_emulated("echo it's"));
+        for event in [
+            json!({"tool_name": "shell", "tool_input": {"action": "interact", "command": "q"}}),
+            json!({"tool_name": "shell", "tool_input": {"action": "run", "command": "  "}}),
+            json!({"tool_name": "Bash", "tool_input": {"command": "echo ok"}}),
+        ] {
+            assert!(decide(&event).is_empty(), "{event}");
+        }
+    }
+
+    #[test]
+    fn the_fx_wrapper_runs_the_command_unchanged_in_sh_and_without_zsh_parsing_in_zsh() {
+        let command = "b=ref/x; echo \"$b:t it's\" nm:*.zzqq; echo \"$0 $#\"";
+        for shell in ["/bin/sh", "/bin/zsh"] {
+            if !std::path::Path::new(shell).exists() {
+                continue;
+            }
+            let out = std::process::Command::new(shell).args(["-f", "-c", &sh_emulated(command)]).output().unwrap();
+            assert!(out.status.success(), "{shell}: {out:?}");
+            let text = String::from_utf8(out.stdout).unwrap();
+            assert!(text.starts_with("ref/x:t it's nm:*.zzqq\n"), "{shell}: {text:?}");
         }
     }
 }

@@ -145,7 +145,7 @@ const GENERATED_POLICY = [@CONTRACT_PROJECTIONS, "dotfiles/base/.agents/instruct
   "dotfiles/base/.agents/skills/orchestrate/SKILL.md", "dotfiles/base/.copilot/agents/",
   "dotfiles/base/.config/devin/agents/", "dotfiles/base/.gemini/config/agents/", "dotfiles/base/.pi/agent/", "dotfiles/base/.codex/config.toml",
   "dotfiles/base/.config/devin/config.json", "dotfiles/base/.config/opencode/opencode.json", "tools/pi-subagent-bridge/README.md", "docs/pi.md",
-  "docs/agent-setup.md"]
+  "docs/agent-setup.md", "tools/sync/fx-settings.json"]
 const HARNESS_SWITCHES = ["harnesses.json", "tools/sync/harnesses.xsh", "tools/sync/harness_enabled.xsh",
                           "dotfiles/base/.local/bin/harness-enabled"]
 const DEVIN_GUARD = Area(label: "Devin native bridge guard")
@@ -204,7 +204,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       "bootstrap/xsh-runtime.lock", "tools/sync/sync_json_text.xsh", @CONTRACTS, "dotfiles/base/.agents/skills/do/",
       "dotfiles/base/.agents/skills/orchestrate/"], tmpdir: true),
     chk("pi-git-guard", [GUARD], ["node", "dotfiles/pi-git-guard-test.mjs"], ["dotfiles/pi-git-guard-test.mjs",
-      "dotfiles/base/.pi/agent/extensions/git-guard"], needs: ["node"], note: "no Pi login or network"),
+      "dotfiles/base/.pi/agent/extensions/git-execution-guard.js", "dotfiles/base/.pi/agent/extensions/shell-rule.js"], needs: ["node"], note: "no Pi login or network"),
     chk("pi-release-install", [PI_RELEASE], xs("tools/sync/test_pi_release_install.xsh", []), ["tools/pi/", "sync", @XSH_RUNTIME, "tools/sync/*.xsh",
       "tools/sync/run-xsh.sh"], tmpdir: true),
     chk("pi-offline", [PI_RELEASE], ["sh", "tools/pi/tests/test.sh", "offline"], ["tools/pi/", "tools/sync/sync_*.xsh", @XSH_TEST, @XSH_RUNTIME],
@@ -448,7 +448,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("markdown-links", [MARKDOWN], ["dotfiles/base/.local/bin/mdtool", "links", "--untracked", "{file}"], ["*.md"], per_file: true),
     chk("hook-fastpath", [HOOK_FASTPATH], ["sh", "tools/hook-fastpath/tests/test.sh"], ["tools/hook-fastpath/", "harnesses.json",
       "dotfiles/base/.claude/settings.json", "dotfiles/base/.codex/config.toml", "dotfiles/base/.config/devin/",
-      "dotfiles/base/.local/bin/agent-disk-pressure", "dotfiles/base/.local/bin/standards", "dotfiles/base/.local/bin/agent-mail",
+      "dotfiles/base/.fx/hooks.json", "dotfiles/base/.local/bin/agent-disk-pressure", "dotfiles/base/.local/bin/standards", "dotfiles/base/.local/bin/agent-mail",
       "tools/mail/", "tools/standards/", "dotfiles/base/.agents/standards/"], tmpdir: true, xsh: true),
     chk("workflow-scripts", [WORKFLOW_SCRIPTS], ["node", "--test", ".github/scripts/pnpm-release.test.mts", ".github/scripts/require-green-ci.test.mts"],
       [".github/scripts/"], needs: ["node"]),

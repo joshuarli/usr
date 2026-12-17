@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
+import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import guard, { checkGitCommand } from './base/.pi/agent/extensions/git-execution-guard.js';
+import shellRuleExtension, { shellRule } from './base/.pi/agent/extensions/shell-rule.js';
 
 assert.deepEqual(checkGitCommand('echo hello'), { command: 'echo hello' });
 assert.deepEqual(checkGitCommand('cat .git/config'), { command: 'cat .git/config' });
@@ -19,4 +22,16 @@ assert.match(bash.input.command, /^export GIT_EDITOR=:/);
 const blocked = { toolName: 'bash', input: { command: 'git commit --no-verify' } };
 assert.equal(callback(blocked).block, true);
 assert.equal(blocked.input.command, 'git commit --no-verify');
-console.log('pi git guard: tests passed');
+const scratch = mkdtempSync(join(process.env.TMPDIR ?? '/tmp', 'pi-shell-rule-'));
+const fakeHook = join(scratch, 'usr-hook');
+writeFileSync(fakeHook, '#!/bin/sh\nread -r event\ncase $event in *grep*) printf \'%s\\n\' \'{"hookSpecificOutput":{"permissionDecision":"deny","permissionDecisionReason":"Use rg"}}\' ;; esac\n');
+chmodSync(fakeHook, 0o755);
+assert.equal(shellRule('grep x f', fakeHook), 'Use rg');
+assert.equal(shellRule('rg x f', fakeHook), null);
+assert.equal(shellRule('grep x f', join(scratch, 'missing')), null);
+process.env.HOME = join(scratch, 'home');
+let rule;
+shellRuleExtension({ on(event, handler) { assert.equal(event, 'tool_call'); rule = handler; } });
+assert.equal(rule({ toolName: 'read', input: { command: 'grep x' } }), undefined);
+assert.equal(rule({ toolName: 'bash', input: { command: 'grep x' } }), undefined);
+console.log('pi git guard and shell rule: tests passed');
