@@ -187,11 +187,11 @@ export function streamStep(response, body, step, id) {
   response.end("data: [DONE]\n\n");
 }
 
-export async function createHarness(runtime, { scratchBase = process.env.TMPDIR ?? tmpdir() } = {}) {
+export async function createHarness(runtime, { scratchBase = process.env.TMPDIR ?? tmpdir(), installSignals = true } = {}) {
   const pi = await loadPi(runtime);
   const root = mkdtempSync(join(scratchBase, "pi-bench-"));
   const restoreFetch = denyForeignNetwork();
-  const releaseSignals = installSignalCleanup("pi-bench", () => [root]);
+  const releaseSignals = installSignals ? installSignalCleanup("pi-bench", () => [root]) : () => {};
   const saved = {};
   const environment = { HOME: root, XDG_CONFIG_HOME: join(root, "config"), XDG_DATA_HOME: join(root, "data"), XDG_STATE_HOME: join(root, "state"),
     PI_OFFLINE: "1", PI_SKIP_VERSION_CHECK: "1" };

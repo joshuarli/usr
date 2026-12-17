@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync, renameSync, unlinkSync, lstatSync, realpathSync, mkdirSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
-import { POLICY, DEVIN_FREE_MODEL, DEVIN_FUSION_MODEL, isBannedModel, type Route } from "../pi-subagent-bridge/src/policy.ts"
+import { POLICY, DEVIN_FREE_MODEL, DEVIN_FUSION_MODEL, isBannedModel, fxConnection, type Route } from "../pi-subagent-bridge/src/policy.ts"
 import { isTier, PI_RUN_DEADLINE_MS, DEVIN_BRIDGE_DISABLED, FX_TOOL_NAMES, type Tier, type BridgeTier } from "../pi-subagent-bridge/src/tier-policy.ts"
 import { gateGenerate } from "./claim.ts"
 import { HARNESS_IDS, bridgeEnabled as bridgeSwitchEnabled, harnessEnabled, HARNESS_LABELS, piProviderEnabled, type HarnessId } from "../pi-subagent-bridge/src/harnesses.ts"
@@ -31,7 +31,7 @@ const FX_PROFILE = "dotfiles/base/.fx/agents"
 const PROFILE = "dotfiles/base/.pi/agent"
 export const TEMPLATE_PATHS = ["tools/policy/templates/pi-settings.json"] as const
 const [PI_SETTINGS_SOURCE] = TEMPLATE_PATHS
-const LABELS = { codex: "Codex", pi: "Pi" } as const
+const LABELS = { codex: "Codex", pi: "Pi", fx: "FX" } as const
 
 function code(value: string): string {
   if (typeof value !== "string" || !/^[a-zA-Z0-9_./#:-]+$/.test(value)) throw new Error(`Invalid policy identifier: ${value}`)
@@ -44,11 +44,14 @@ function claudeExpert(policy: Policy): string {
 }
 
 function model(route: Route): string {
-  return route.executor === "pi" ? `${route.providerID}/${route.model}` : route.model
+  return route.executor === "pi" ? `${route.providerID}/${route.model}`
+    : route.executor === "fx" ? `${route.provider}/${route.model}` : route.model
 }
 
 function routeLabel(route: Route): string {
-  return `${LABELS[route.executor]} ${code(model(route))} (${code(route.effort)})`
+  return route.executor === "fx"
+    ? `${LABELS[route.executor]} ${code(model(route))} (${code(route.effort)}, runtime ${code(route.runtimeVersion)})`
+    : `${LABELS[route.executor]} ${code(model(route))} (${code(route.effort)})`
 }
 
 export function routingTable(policy: Policy): string {
@@ -101,6 +104,8 @@ function summary(policy: Policy): string {
       "Devin bridge lanes are currently blocked by free-tier throttling. " : "") +
     (enabled(policy, "pi") && enabled(policy, "openrouter") && policy.rootRoutes.scout.some(route => route.executor === "pi" && route.providerID === "openrouter") ?
       "The OpenRouter terminal route admits only `deepseek/deepseek-v4.1-flash-1214` at each tier's pinned effort, after every included route, under strict ZDR and spend gates that fail closed. " : "") +
+    (enabled(policy, "fx") && policy.harnesses["fx-worker"] && policy.rootRoutes.scout.some(route => route.executor === "fx") ?
+      "The opt-in FX worker runtime adds an FX route on scout, mechanic and worker before the terminal route; it fails closed when its pinned binary is unavailable or mismatched, and expert has no FX route. " : "") +
     (enabled(policy, "claude") ? `Claude Code expert assignments use native subagents pinned to ${claudeExpert(policy)}. ` : "") +
     (parents.length ? `Top-level ${conjunction(parents)} parents keep their native expert agents. ` : "") +
     (!bridgeEnabled(policy) ? "No bridge routes are enabled. " : "") +
@@ -507,28 +512,10 @@ function fxSettings(policy: Policy): string {
   const fx = policy.fx
   const pins = Object.values(policy.nativePi.goModels)
   const main = policy.nativePi.goModels.worker
-  const models = [...new Set(pins.map(pin => pin.id))]
-  const efforts = [...new Set([...pins.map(pin => pin.variant), fx.interactiveEffort])]
-  const reasoning_efforts = Object.fromEntries(efforts.map(effort => {
-    if (!Object.hasOwn(fx.reasoningEfforts, effort)) throw new Error(`Missing FX reasoning effort: ${effort}`)
-    return [effort, fx.reasoningEfforts[effort as keyof typeof fx.reasoningEfforts]]
-  }))
-  const model_metadata = Object.fromEntries(models.map(id => [id, {
-    context_window: fx.contextWindow,
-    max_output_tokens: fx.maxOutputTokens,
-    supports_tool_use: fx.supportsToolUse,
-    supports_vision: fx.supportsVision,
-    reasoning_efforts,
-  }]))
   return JSON.stringify({
     provider: main.providerID,
     providers: {
-      [main.providerID]: {
-        protocol: fx.protocol,
-        base_url: fx.baseUrl,
-        auth: { type: "command", command: [...fx.authCommand] },
-        model_metadata,
-      },
+      [main.providerID]: fxConnection(main.id, fx, pins.map(pin => pin.id), pins),
     },
     models: { [main.providerID]: main.id },
     effort: fx.interactiveEffort,
@@ -563,7 +550,11 @@ function validatePolicy(policy: Policy): ReturnType<typeof profiles> {
   }
   for (const tier of policy.tiers) {
     code(tier)
-    for (const route of policy.rootRoutes[tier]) { validateModel(route.model); code(route.effort) }
+    for (const route of policy.rootRoutes[tier]) {
+      validateModel(route.model)
+      code(route.effort)
+      if (route.executor === "fx") { code(route.provider); code(route.runtimeVersion) }
+    }
   }
   const nativeProfiles = profiles(policy)
   for (const profile of nativeProfiles) {

@@ -2,7 +2,8 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import {
   ANTIGRAVITY_DIRECT, BANNED_MODELS, CLAUDE_NATIVE, CODEX_NATIVE, CODEX_TIER_MODELS,
-  FX_NATIVE, NATIVE_FALLBACK, OPENCODE_NATIVE, POLICY, ROOT_PLANS, isBannedModel, routesOf, policyForHarnesses,
+  FX_NATIVE, FX_TIER_MODELS, FX_WORKER_ALLOWED_COMMANDS, FX_WORKER_RUNTIME_VERSION, FX_WORKER_TARGETS,
+  NATIVE_FALLBACK, OPENCODE_NATIVE, POLICY, ROOT_PLANS, fxConnection, isBannedModel, routesOf, policyForHarnesses,
 } from "../src/policy.ts"
 import { HARNESS_SWITCHES } from "../src/harnesses.ts"
 import { GO_TIER_MODELS, FX_TIER_TOOLS, FX_TOOL_NAMES, PI_MODEL_ALLOWLIST, TIER_TOOLS, isTier, BRIDGE_TIERS } from "../src/tier-policy.ts"
@@ -32,6 +33,44 @@ test("root admission keeps ordered lower-tier fallback and gives expert the Devi
   for (const tier of ["scout", "mechanic", "worker"] as const) {
     assert.deepEqual(ROOT_PLANS[tier].codex, CODEX_TIER_MODELS[tier])
   }
+})
+
+test("FX worker routes stay off unless both FX and fx-worker are enabled and sit after Codex before the terminal route", () => {
+  const base = { ...HARNESS_SWITCHES, "pi-subagent-bridge": true }
+  const enabled = { ...base, "fx-worker": true }
+  const expectedEffort = { scout: "medium", mechanic: "high", worker: "high" } as const
+  for (const tier of ["scout", "mechanic", "worker"] as const) {
+    assert.deepEqual(routesOf(ROOT_PLANS[tier], base).map(route => route.executor), ["codex", "pi"])
+    assert.deepEqual(routesOf(ROOT_PLANS[tier], { ...base, fx: false, "fx-worker": true }).map(route => route.executor), ["codex", "pi"])
+    const routes = routesOf(ROOT_PLANS[tier], enabled)
+    assert.deepEqual(routes.map(route => route.executor), ["codex", "fx", "pi"])
+    assert.deepEqual(routes[1], {
+      executor: "fx", provider: "opencode-go", model: "deepseek-v4.1-flash",
+      effort: expectedEffort[tier], runtimeVersion: "0.0.20",
+    })
+    assert.deepEqual(routes[2], { executor: "pi", providerID: "openrouter", model: "deepseek/deepseek-v4.1-flash-1214", effort: { scout: "off", mechanic: "low", worker: "high" }[tier] })
+    assert.deepEqual(policyForHarnesses(enabled).rootRoutes[tier], routes)
+  }
+  for (const switches of [base, enabled]) {
+    assert.deepEqual(routesOf(ROOT_PLANS.expert, switches).map(route => route.executor), ["pi", "pi"])
+    assert.ok(!routesOf(ROOT_PLANS.expert, switches).some(route => route.executor === "fx"))
+  }
+  assert.deepEqual(FX_TIER_MODELS, {
+    scout: { provider: "opencode-go", model: "deepseek-v4.1-flash", effort: "medium", runtimeVersion: "0.0.20" },
+    mechanic: { provider: "opencode-go", model: "deepseek-v4.1-flash", effort: "high", runtimeVersion: "0.0.20" },
+    worker: { provider: "opencode-go", model: "deepseek-v4.1-flash", effort: "high", runtimeVersion: "0.0.20" },
+  })
+  assert.equal(FX_WORKER_RUNTIME_VERSION, "0.0.20")
+  assert.deepEqual(FX_WORKER_ALLOWED_COMMANDS, [
+    "python3", "python3 *", "node", "node *", "cargo", "cargo *",
+    "git status*", "git diff*", "git log*", "git show*",
+  ])
+  assert.deepEqual(Object.keys(FX_WORKER_TARGETS), ["darwin-arm64", "linux-arm64", "linux-x64"])
+  const connection = fxConnection("deepseek-v4.1-flash")
+  assert.equal(connection.protocol, "openai-chat-completions")
+  assert.equal(connection.base_url, FX_NATIVE.baseUrl)
+  assert.deepEqual(connection.auth, { type: "command", command: [...FX_NATIVE.authCommand] })
+  assert.deepEqual(Object.keys(connection.model_metadata["deepseek-v4.1-flash"].reasoning_efforts), ["medium", "high", "max"])
 })
 
 test("disabled routes disappear without losing configured pins or changing unrelated providers", () => {

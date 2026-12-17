@@ -3,7 +3,7 @@
 use sync_json_text
 
 const STATUSES = ["verified", "manual", "unverified", "unsupported"]
-const FEATURE_SWITCHES = ["pi-subagent-bridge", "devin-free"]
+const FEATURE_SWITCHES = ["pi-subagent-bridge", "devin-free", "fx-worker"]
 
 ## An inventory the doctor refuses to read.
 export error CapabilityError = Invalid

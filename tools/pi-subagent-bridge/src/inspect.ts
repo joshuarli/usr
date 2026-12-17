@@ -113,8 +113,9 @@ export type Observation = {
   pending_questions: PendingQuestion[]
 }
 export type Claim = "met" | "not_met" | "missing"
+export type FxRoutePlan = FxFallbackPlan | (RootPlan & { readonly fx: NonNullable<RootPlan["fx"]> })
 export type FallbackSource =
-  | { readonly kind: "fx"; readonly from: ProcessTarget; readonly plan: FxFallbackPlan }
+  | { readonly kind: "fx"; readonly from: ProcessTarget; readonly plan: FxRoutePlan }
   | { readonly kind: "codex"; readonly from: ProcessTarget; readonly plan: FxFallbackPlan | RootPlan }
   | { readonly kind: "pi"; readonly plan: RootPlan }
 export type Known = { observation: Observation; blocked?: { state: string; notice: string } }
@@ -366,8 +367,11 @@ export function fallbackSource(s: Session, observation: Observation): FallbackSo
   if (execution.kind !== "process" || s.fallback_blocked) return null
   if (observation.state !== "failed" || !(quota(observation.error) || providerUnavailable(observation.error))) return null
   const from: ProcessTarget = processTarget(execution)
-  if (execution.executor === "fx")
-    return plan.kind === "fx-fallback" ? { kind: "fx", from, plan } : null
+  if (execution.executor === "fx") {
+    if (plan.kind === "fx-fallback") return { kind: "fx", from, plan }
+    if (plan.kind === "codex-last" && plan.fx !== undefined) return { kind: "fx", from, plan: { ...plan, fx: plan.fx } }
+    return null
+  }
   if (execution.executor === "codex")
     return plan.kind === "codex-last" || plan.kind === "fx-fallback" ? { kind: "codex", from, plan } : null
   return null

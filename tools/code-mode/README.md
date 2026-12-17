@@ -114,6 +114,27 @@ The live runner records a per-session JSON line and a summary.
 - **Failures:** each failed session records oracle reasons and a tool trace with names, nesting and error flags. Tool arguments and results are excluded from the trace.
 - **Multi-edit:** the handlers start with a valid legacy import alias. The oracle requires a direct import of the replacement and an updated reference in each handler, allows import formatting changes and rejects unrelated edits.
 
+### FX native composition
+
+FX 0.0.20 is pinned in [`tools/pi-subagent-bridge/experiment/fx/pin.json`](../pi-subagent-bridge/experiment/fx/pin.json). `check --fx` uses a verified binary only:
+
+- `$HOME/.local/bin/fx` when its SHA-256 matches the pin (the sync-installed path);
+- otherwise `.work/tmp/fx-spike/<target>/installed-home/.local/bin/fx`, installed by `TMPDIR="$PWD/.work/tmp" node tools/pi-subagent-bridge/experiment/fx/spike.mjs --setup`.
+
+`USR_FX_BINARY` selects one path, which must still match the pinned digest and version. The check is separate like `--pi` and is not in `--all`; a missing or mismatched binary exits 3 with a `gate` naming the setup command.
+
+```sh
+sh tools/code-mode/probe check --fx
+```
+
+The check uses a loopback provider and a stdio fixture MCP server only. It verifies toolbox progressive discovery (initial declarations and the model-visible toolbox menu), shell-composed MCP filtering through `fx mcp call` and `jaq`, a shell pipeline invoking the XSH-backed `tools/code-mode/capture` CLI, nested permission refusals for direct-denied and toolbox-hidden MCP tools (before any server `tools/call`), a scout profile with no shell or MCP access, SIGINT cancellation of a nested shell process tree with a PID-tree oracle, and session resume after a composed call retaining identity and history. See the [2026-12-16 qualification](../../docs/verification/fx-code-mode-qualification-2026-12-16.md) for measured evidence.
+
+```sh
+node tools/code-mode/bench/fx_bench.mjs FX_BINARY [--pi-runtime RUNTIME] [--reps N] [--only ID,...] [--raw]
+```
+
+`fx_bench.mjs` runs the four-arm replay benchmark on the same `pi_workloads.mjs` workloads and oracles: Pi conventional, Pi hybrid Code Mode, FX conventional, and FX shell-composed (MCP and XSH CLI/jaq filtering). It verifies the FX pin and version, defaults `--pi-runtime` to `USR_PI_RUNTIME_DIR` or `~/.local/share/pi-runtime/current`, and defaults `--reps` to 8 (a multiple of the four arms). All arms use scripted loopback providers; the report measures requests, tool-result bytes, underlying operations, wall time, setup time and local overhead. Scripted replay reports no model token usage, and live inference is never mixed into replay rows.
+
 ## Live lifecycle journey (CM-1)
 
 ```sh

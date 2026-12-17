@@ -7,6 +7,7 @@ import { join, dirname } from "node:path"
 import { pathToFileURL } from "node:url"
 import { Scratch, git, unusedApi } from "./worker-fixtures.ts"
 import type { FxSelection } from "../src/fx.ts"
+import { FX_TIER_MODELS, FX_WORKER_ALLOWED_COMMANDS, FX_WORKER_RUNTIME_VERSION, FX_WORKER_TARGETS, ROOT_PLANS } from "../src/policy.ts"
 import { bridgeFixture } from "./bridge-fixture.ts"
 import { classifyJobBlock, classifyProbeResponse, pilotVerdict, renameEvidenceOk, scoutFindingOk } from "../experiment/fx/pilot.ts"
 import { ALL_HARNESSES, makeHybridBridge } from "./harness-fixtures.ts"
@@ -15,8 +16,9 @@ import { decodeSession, encodeSession, type ExecutionPlan, type FxFallbackPlan }
 import type { CommandRun } from "../src/process-run.ts"
 import { PI_RUN_DEADLINE_MS } from "../src/tier-policy.ts"
 import { usageRecord } from "../src/usage-record.ts"
+import { stateDir } from "../src/git.ts"
 
-const runtime = bridgeFixture()
+const runtime = bridgeFixture(ALL_HARNESSES)
 after(() => runtime.close())
 const { makeFxAdapter, fxResult, fxBudget, cancelFxChildren, FX_DEFAULT_WALL_MS, FX_DEFAULT_MAX_STEPS, FX_MAX_WALL_MS, FX_MAX_STEPS }: typeof import("../src/fx.ts") = await import(pathToFileURL(join(runtime.source, "fx.ts")).href)
 
@@ -36,9 +38,11 @@ test("Scratch.close ends its children and removes the tree they are still writin
 })
 
 const selection: FxSelection = { model: "fixture-model", effort: "high", provider: "fixture", runtimeVersion: "0.0.20" }
-function fixture(t: TestContext, behavior = "success", wallMs: number | null = 5000, maxSteps?: number) {
+function fixture(t: TestContext, behavior = "success", wallMs: number | null = 5000, maxSteps?: number,
+  overrides?: { pin?: FxSelection; binarySha256?: string }) {
   const scratch = new Scratch()
   t.after(() => scratch.close())
+  const pin = overrides?.pin ?? selection
   const repo = scratch.repo(), binary = join(scratch.path, "fake-fx")
   const source = `#!${process.execPath}
 const fs=require('node:fs'),p=require('node:path');
@@ -48,7 +52,7 @@ fs.mkdirSync(p.join(process.env.FX_HOME,'sessions/v2/.tmp'),{recursive:true});fs
 const mode=${JSON.stringify(behavior)}==='hold-once'&&args.includes('--resume')?'success':${JSON.stringify(behavior)}==='hold-once'?'hold':${JSON.stringify(behavior)};
 if(mode==='oversized')process.stdout.write('x'.repeat(1100000));
 else if(mode==='malformed')process.stdout.write('{\"exit_code\":');
-else if(!['hold','exhaust','quotafail','smallretry'].includes(mode))console.log(JSON.stringify({exit_code:0,model:'fixture-model',session_id:mode==='mismatch'?'foreign-session':id,final_output:mode==='empty'?'':'PROOF fixture\\nACCEPTANCE: met',usage:{input_tokens:1,output_tokens:1},tool_calls:mode==='webfetch'?[{name:'web_fetch',status:'success'}]:[]}));
+else if(!['hold','exhaust','quotafail','smallretry'].includes(mode))console.log(JSON.stringify({exit_code:0,model:${JSON.stringify(pin.model)},session_id:mode==='mismatch'?'foreign-session':id,final_output:mode==='empty'?'':'PROOF fixture\\nACCEPTANCE: met',usage:{input_tokens:1,output_tokens:1},tool_calls:mode==='webfetch'?[{name:'web_fetch',status:'success'}]:[]}));
 if(['exhaust','quotafail','smallretry'].includes(mode))setTimeout(()=>{
   const rec=mode==='exhaust'?{v:1,seq:2,ts:Date.now(),kind:'item',turn:1,type:'model_call',data:{outcome:'failed',failure:'rate_limited',retry_after_s:999999}}
     :mode==='quotafail'?{v:1,seq:2,ts:Date.now(),kind:'item',turn:1,type:'model_call',data:{outcome:'failed',failure:'quota'}}
@@ -58,15 +62,18 @@ if(['exhaust','quotafail','smallretry'].includes(mode))setTimeout(()=>{
 if(['hold','oversized','early-json','exhaust','quotafail','smallretry'].includes(mode))setInterval(()=>{},1000);
 `
   writeFileSync(binary, source, { mode: 0o755 })
-  const fx = makeFxAdapter({ transport: "cli", shell: "/bin/sh", binary, binarySha256: createHash("sha256").update(source).digest("hex"), home: scratch.path, provider: "fixture", connection: {}, allowedCommands: [], ...(wallMs === null ? {} : { wallMs }), ...(maxSteps === undefined ? {} : { maxSteps }) })
-  const request = { directory: repo.cwd, logDirectory: repo.directory, prompt: "fixture task", selection, access: { kind: "write" as const } }
+  const fx = makeFxAdapter({ transport: "cli", shell: "/bin/sh", binary,
+    binarySha256: overrides?.binarySha256 ?? createHash("sha256").update(source).digest("hex"),
+    home: scratch.path, provider: pin.provider, connection: {}, allowedCommands: [],
+    ...(wallMs === null ? {} : { wallMs }), ...(maxSteps === undefined ? {} : { maxSteps }) })
+  const request = { directory: repo.cwd, logDirectory: repo.directory, prompt: "fixture task", selection: pin, access: { kind: "write" as const } }
   mkdirSync(repo.directory, { recursive: true })
-  return { repo, fx, request, binary, scratch }
+  return { repo, fx, request, binary, scratch, pin }
 }
-async function ended(run: CommandRun) {
+async function ended(run: CommandRun, expected: FxSelection = selection) {
   const deadline = Date.now() + 10000
   while (Date.now() < deadline) {
-    const result = fxResult(run, selection)
+    const result = fxResult(run, expected)
     if (result.state !== "running" && result.state !== "unknown_or_interrupted") return result
     if (result.state === "unknown_or_interrupted" && readReceipt(run)) return result
     await new Promise<void>(resolve => setImmediate(resolve))
@@ -411,6 +418,18 @@ test("FX qualification pin matches the installer build pin", () => {
   assert.equal(release.targets["darwin-arm64"].shell, "/bin/sh")
   assert.equal(release.targets["linux-arm64"].shell, "/bin/bash")
   assert.equal(release.targets["linux-x64"].shell, "/bin/bash")
+  assert.equal(release.version, FX_WORKER_RUNTIME_VERSION)
+  assert.deepEqual(FX_WORKER_TARGETS, Object.fromEntries(Object.entries(release.targets).map(([target, fields]) => {
+    const entry = fields as { binary_sha256: string; shell: string }
+    return [target, { binarySha256: entry.binary_sha256, shell: entry.shell }]
+  })))
+  assert.deepEqual(FX_TIER_MODELS.worker, {
+    provider: "opencode-go", model: "deepseek-v4.1-flash", effort: "high", runtimeVersion: FX_WORKER_RUNTIME_VERSION,
+  })
+  assert.deepEqual(FX_WORKER_ALLOWED_COMMANDS, [
+    "python3", "python3 *", "node", "node *", "cargo", "cargo *",
+    "git status*", "git diff*", "git log*", "git show*",
+  ])
 })
 
 test("FX live pilot verdict distinguishes passed, blocked and failed", () => {
@@ -597,6 +616,88 @@ test("an unavailable FX primary admits the next approved lane with a recorded re
   const status = await settle(bridge, f.repo.cwd, admitted.session_id)
   assert.equal(status.backend, "codex")
   assert.equal(cmd.launches.length, 1)
+})
+
+const WORKER_PIN: FxSelection = { ...FX_TIER_MODELS.worker }
+
+function terminalPi(launches: string[]) {
+  const pin = { providerID: "openrouter", id: "deepseek/deepseek-v4.1-flash-1214", variant: "high" }
+  const port = {
+    models: async () => [{ id: pin.id, providerID: pin.providerID, variants: ["off", "low", "high", "max"].map(id => ({ id })), enabled: true, status: "active" }],
+    create: async (input: { model: { providerID: string; id: string } }) => {
+      launches.push(input.model.providerID + "/" + input.model.id)
+      return { id: "ses_terminal" }
+    },
+    prompt: async () => {},
+    steer: async () => ({ delivered: true, deliveryStatus: "delivered" }),
+    get: async ({ cwd }: { cwd?: string }) => ({ id: "ses_terminal", cwd: cwd ?? "", model: pin, outcome: "succeeded", error: null }),
+    active: async () => [],
+    inbox: async () => 0,
+    messages: async () => ({ text: "PROOF fixture\nACCEPTANCE: met", error: null }),
+    interrupt: async () => ({ interrupted: true }),
+  }
+  return piAdapter(port)
+}
+
+test("the production FX worker route is admitted after Codex is unavailable and before the terminal route", async t => {
+  const f = fixture(t, "success", 5000, undefined, { pin: WORKER_PIN })
+  const codex = codexLane(false)
+  let gateCalls = 0
+  const bridge = makeHybridBridge(piAdapter(unusedApi()), codex.runner, () => ROOT_PLANS.worker, f.fx, ALL_HARNESSES,
+    { openRouter: async () => { gateCalls++; return "terminal route must not be reached" } })
+  const admitted = await bridge.start(f.repo.cwd, "fx-route", "worker", ladderScope(f), "task")
+  assert.equal(admitted.backend, "fx")
+  assert.match(admitted.fallback_reason ?? "", /continued on FX/)
+  const status = await settle(bridge, f.repo.cwd, admitted.session_id)
+  assert.equal(status.backend, "fx")
+  assert.equal(status.state, "succeeded")
+  assert.equal(gateCalls, 0)
+  assert.deepEqual(codex.launches, [])
+})
+
+test("a digest-mismatched FX worker binary is not admitted and does not substitute another model", async t => {
+  const f = fixture(t, "success", 5000, undefined, { pin: WORKER_PIN, binarySha256: "0".repeat(64) })
+  const codex = codexLane(false)
+  let starts = 0
+  const fx = { ...f.fx, start: (request: Parameters<typeof f.fx.start>[0]) => { starts++; return f.fx.start(request) } }
+  const bridge = makeHybridBridge(piAdapter(unusedApi()), codex.runner, () => ROOT_PLANS.worker, fx, ALL_HARNESSES,
+    { openRouter: async () => "test gate closed" })
+  assert.equal(f.fx.available(WORKER_PIN), false)
+  const check = await bridge.modelCheck(f.repo.cwd, "worker")
+  assert.equal(check.fx?.available, false)
+  await assert.rejects(bridge.start(f.repo.cwd, "fx-mismatch", "worker", ladderScope(f), "task"),
+    /FX route is unavailable; terminal OpenRouter route also unavailable/)
+  assert.equal(starts, 0)
+  assert.deepEqual(codex.launches, [])
+})
+
+test("FX quota exhaustion in the production ladder records the route and advances to the terminal route once", async t => {
+  const f = fixture(t, "exhaust", 20000, undefined, { pin: WORKER_PIN })
+  const codex = codexLane(false)
+  let starts = 0
+  const fx = { ...f.fx, start: (request: Parameters<typeof f.fx.start>[0]) => { starts++; return f.fx.start(request) } }
+  const launches: string[] = []
+  let gateOpen = true
+  const bridge = makeHybridBridge(terminalPi(launches), codex.runner, () => ROOT_PLANS.worker, fx, ALL_HARNESSES,
+    { openRouter: async () => gateOpen ? null : "test gate closed" })
+  const admitted = await bridge.start(f.repo.cwd, "fx-exhaust", "worker", ladderScope(f), "task")
+  assert.equal(admitted.backend, "fx")
+  const status = await settle(bridge, f.repo.cwd, admitted.session_id)
+  assert.equal(status.backend, "pi")
+  assert.equal(status.state, "succeeded")
+  assert.match(status.fallback_reason ?? "", /FX provider\/model exhausted or unavailable; continued on the terminal OpenRouter route/)
+  assert.deepEqual(launches, ["openrouter/deepseek/deepseek-v4.1-flash-1214"])
+  assert.equal(starts, 1)
+  const stored = JSON.parse(readFileSync(join(stateDir(f.repo.cwd), "exhaustion.json"), "utf8")) as { routes: Record<string, { reason: string }> }
+  assert.match(stored.routes["fx:opencode-go/deepseek-v4.1-flash"]?.reason ?? "", /provider quota exhaustion/)
+  gateOpen = false
+  const second = join(f.repo.root, ".work", "wt", "b")
+  git(f.repo.root, "worktree", "add", "-qb", "lane-b", second)
+  const base = git(second, "rev-parse", "HEAD")
+  await assert.rejects(bridge.start(second, "fx-skip", "worker", { ...ladderScope(f), base_revision: base }, "task"),
+    /FX route opencode-go\/deepseek-v4\.1-flash \(exhausted until .*terminal OpenRouter route also unavailable/)
+  assert.equal(starts, 1)
+  assert.equal(launches.length, 1)
 })
 
 function acpFixture(t: TestContext, behavior: string, wallMs = 5000, delegation?: { maxChildren: number; maxConcurrent: number }) {
