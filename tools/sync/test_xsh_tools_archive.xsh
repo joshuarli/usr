@@ -931,6 +931,9 @@ proc player_kept_installs_failed_upgrades_and_hosts(c: xp.Case) -> Result[Unit, 
     }
     let failed = compare(c, ["player"], [plan("player_fresh"), plan("player_failing_upgrade", 1)])?
     xp.has("failed upgrade", details(failed[1])?[details(failed[1])?.len() - 1], "the release does not run")?
+    let host = triple(c)?
+    absent(failed[1], f".local/share/ffmpeg/releases/{b.R2}-{host}-runtime")?
+    xp.same_json("failed upgrade home", failed[1].home, failed[0].home)?
     xp.same_json("pin kept", entry_of(failed[1], ".local/share/ffmpeg/pins/player")?[2], entry_of(failed[0], ".local/share/ffmpeg/pins/player")?[2])?
     let restored = compare(c, ["player"], [plan("player_pinned_before", 1)])?
     xp.same("pin restored", entry_of(restored[0], ".local/share/ffmpeg/pins/player")?[0].require(Str)?, "file")?
@@ -2070,7 +2073,7 @@ proc player_acts(c: xp.Case, name: Str, arg: Any) -> Result[Unit, Error] {
       }
     }
     "player_failing_upgrade" => {
-      let _ = b.ffmpeg_release(c, b.Ffmpeg(tag: b.R2, tags: both_tags(b.R2)))?
+      let _ = b.ffmpeg_release(c, b.Ffmpeg(tag: b.R2, feed: false))?
       let _ = player_release(c, Player(tag: "v2", pin: f"9.0.2+{b.R2}", tags: [["v2", "2026-03-02T00:00:00Z"], ["v1", "2026-01-02T00:00:00Z"]], etag: "\"two\"", program: "#!/bin/sh\nexit 5\n"))?
       Ok()
     }
