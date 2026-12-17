@@ -20,7 +20,7 @@ export type Failure = {case_name: Str, reason: Str}
 ## The result of a shim conformance check.
 export type Report = {cases: Int, failures: List[Failure], skipped: List[Str], chains: List[Str], elapsed_s: Float}
 
-type Chain = {name: Str, shim: Str, real: Str, env: Map[Bytes], prefix: List[Str], fallback: Bool}
+type Chain = {name: Str, shim: Str, real: Str, env: Map[Bytes], prefix: List[Str], agent_wrap: Bool, fallback: Bool}
 
 type Fixture = {source_root: Path, root: Path, home: Path, bin: Path, work: Path, tools: Path, repo: Path, alpine_home: Path, base_env: Map[Bytes]}
 
@@ -387,11 +387,12 @@ proc build_chains(fixture: Fixture) -> Result[ChainList, Error] {
     }
     var environment = fixture.base_env
     var prefix: List[Str] = []
-    if name == "zsh" {
+    let agent_wrap = name == "zsh"
+    if agent_wrap {
       environment = env_set(environment, "CLAUDECODE", "1")
       prefix = ["-o", "SH_WORD_SPLIT"]
     }
-    chains = chains.push(Chain(name: name, shim: shim.display(), real: real ?? "", env: environment, prefix: prefix, fallback: false))
+    chains = chains.push(Chain(name: name, shim: shim.display(), real: real ?? "", env: environment, prefix: prefix, agent_wrap: agent_wrap, fallback: false))
   }
   let bash_shim = fp"{fixture.alpine_home}/.local/bin/bash"
   if path_is_symlink(bash_shim) and path_exists(Path("/bin/sh")) {
@@ -400,7 +401,7 @@ proc build_chains(fixture: Fixture) -> Result[ChainList, Error] {
     alpine_env = alpine_env.set("PATH", bytes.from_text([fp"{fixture.alpine_home}/.local/bin".display(), fixture.tools.display()].join(separator: ":")))
     let path = post_config_path(fixture, alpine_env, fixture.alpine_home.display())?
     if resolve_real("bash", path, fixture.alpine_home.display(), bash_shim.parent().display()) == null {
-      chains = chains.push(Chain(name: "bash-no-bash", shim: bash_shim.display(), real: "/bin/sh", env: alpine_env, prefix: [], fallback: true))
+      chains = chains.push(Chain(name: "bash-no-bash", shim: bash_shim.display(), real: "/bin/sh", env: alpine_env, prefix: [], agent_wrap: false, fallback: true))
     } else {
       skipped = skipped.push("bash-no-bash: a bash is reachable from the emulated PATH")
     }
@@ -541,9 +542,27 @@ proc direct_env(fixture: Fixture, chain: Chain, environment: Map[Bytes]) -> Resu
   Ok(result)
 }
 
+# The darwin zsh shim runs an agent's -c command through this wrapper under zsh's sh emulation; it mirrors `wrap` in dotfiles/darwin/.local/bin/zsh.
+const AGENT_WRAP = "__usr_agent_cmd=\$1; shift; __usr_agent_opts=; for __usr_agent_opt in errexit nounset pipefail xtrace verbose noglob noexec; do [[ -o \$__usr_agent_opt ]] && __usr_agent_opts=\"\$__usr_agent_opts -o \$__usr_agent_opt\"; done; emulate sh -c \"unset __usr_agent_cmd __usr_agent_opts __usr_agent_opt; \${__usr_agent_opts:+set\$__usr_agent_opts;} \$__usr_agent_cmd\""
+
+pure takes_command(flags: List[Str]) -> Bool {
+  for flag in flags {
+    if flag.starts_with("-") and !flag.starts_with("--") and "c" in flag { return true }
+  }
+  false
+}
+
+pure modeled_argv(chain: Chain, flags: List[Str], script: Str, rest: List[Str]) -> List[Str] {
+  if chain.agent_wrap and takes_command(flags) {
+    let tail = if rest.len() == 0 { ["zsh", script] } else { [rest[0], script] + rest[1..] }
+    return [chain.real] + flags + [AGENT_WRAP] + tail
+  }
+  [chain.real] + chain.prefix + flags + [script] + rest
+}
+
 proc direct_argv(chain: Chain, flags: List[Str], case: Case) -> List[Str] {
   let effective = if chain.fallback { rewrite_alpine(flags) } else { flags }
-  [chain.real] + chain.prefix + effective + [case.script] + case.args
+  modeled_argv(chain, effective, case.script, case.args)
 }
 
 proc run_program(argv: List[Str], environment: Map[Bytes], cwd: Path, stdin: Bytes?, timeout_seconds: Int, ignore: List[Int]) -> Result[Outcome, Error] {
@@ -903,7 +922,7 @@ proc check_case(fixture: Fixture, chain: Chain, case: Case, flags: List[Str]) ->
 
 proc check_missing_config(fixture: Fixture, chain: Chain) -> Result[List[Failure], Error] {
   let environment = chain.env.set("XDG_CONFIG_HOME", bytes.from_text(f"{fixture.root}/nowhere"))
-  let direct = run_program([chain.real] + chain.prefix + ["-c", "printf '<%s>' \"$@\"", "n", "a b"], environment, fixture.work, b"", SHELL_TIMEOUT, [])?
+  let direct = run_program(modeled_argv(chain, ["-c"], "printf '<%s>' \"$@\"", ["n", "a b"]), environment, fixture.work, b"", SHELL_TIMEOUT, [])?
   let shim = run_program([chain.shim, "-c", "printf '<%s>' \"$@\"", "n", "a b"], environment, fixture.work, b"", SHELL_TIMEOUT, [])?
   var failures: List[Failure] = []
   if shim.status != direct.status or shim.out != direct.out {
@@ -1159,7 +1178,7 @@ proc arm_argv(arm: Arm, script: Str?) -> List[Str] {
   if arm.via_shim {
     [arm.chain.shim] + arm.flags + [body]
   } else {
-    [arm.chain.real] + arm.chain.prefix + arm.flags + [body]
+    modeled_argv(arm.chain, arm.flags, body, [])
   }
 }
 
