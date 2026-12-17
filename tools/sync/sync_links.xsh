@@ -95,7 +95,6 @@ proc generated_config(base: Str, target: Path) -> Str {
   relocated + "\n" + node_repl_block(target.display())
 }
 
-## Project the tracked Codex MCP tables, leaving every unrelated table unchanged.
 proc work_codex_config(base: Str, work: Bool) -> Str? {
   var output: List[Str] = []
   var dropping = false
@@ -111,7 +110,6 @@ proc work_codex_config(base: Str, work: Bool) -> Str? {
   if !changed { null } else if work { base } else { output.join(separator: "\n") }
 }
 
-## Project only managed work integrations; the source and other settings stay unchanged.
 proc work_json_config(base: Str, relative: Str, work: Bool) -> Result[Str?, Error] {
   let parent = match relative {
     ".claude/settings.json" => "enabledPlugins"
