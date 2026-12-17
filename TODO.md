@@ -28,6 +28,7 @@ Next: 228
 - **Recommendation:** Determine whether the x86_64-linux-musl player asset fails to bundle librust_fontconfig (fix in the player release build -> new pin) or usr selects the wrong asset/lib path. Acceptance: fresh x86_64 guest apply rc0 with player launcher present and smoke rc0; failed-install residue either claimed for uninstall or removed on failure rollback.
 - **Fix with:** root-cause
 - **Effort:** S
+- **Blocked by:** external: joshuarli/play publishes a Linux x86_64 release from main after v0.43.3 carrying the bundled librust_fontconfig.so.5.0.2 library and then usr updates the player pin
 
 ### USR-224 · P2 · The pinned git release omits the merge strategy helpers, breaking octopus merge replay
 
@@ -37,6 +38,7 @@ Next: 228
 - **Recommendation:** In laputa-systems/git-build, install the full libexec/git-core payload (or establish why the helpers are absent and stop stripping them), publish a release, and update the git pin in tools/sync. Acceptance: `~/.local/bin/git merge-octopus -h` prints usage instead of the unknown-command error, and a test rebase replaying an octopus merge completes with the pinned git.
 - **Fix with:** root-cause
 - **Effort:** S
+- **Blocked by:** external: laputa-systems/git-build publishes a release including the git merge-octopus and merge-resolve helpers and then usr updates the git pin
 
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
 
