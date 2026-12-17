@@ -20,3 +20,4 @@ chmod tools/sync/sync_pi.xsh 2
 chmod tools/sync/sync_pi_tasks.xsh 1
 chmod tools/sync/sync_release_tools.xsh 2
 chmod tools/sync/sync_usr_hook.xsh 1
+chmod tools/sync/test_xsh_acquire.xsh 7
