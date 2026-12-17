@@ -24,8 +24,10 @@ while [ -n "$rest" ]; do
         "${HOME:-}""/.local/bin/"*|"${self%/*}/"*) continue ;;
     esac
     if [ -x "$candidate" ] && [ ! -d "$candidate" ]; then
-        rc=0
-        grep -q 'no system shell found' "$candidate" 2>/dev/null || rc=$?
+        rc=1
+        case "$(dd if="$candidate" bs=2 count=1 2>/dev/null)" in
+            '#!') rc=0; grep -q 'no system shell found' "$candidate" 2>/dev/null || rc=$? ;;
+        esac
         if [ "$rc" -eq 0 ]; then continue; fi
         if [ "$rc" -gt 1 ] && cmp -s "$candidate" "$self" 2>/dev/null; then continue; fi
         real=$candidate
