@@ -386,22 +386,28 @@ proc a_corrupted_fixture_fails_the_replay(c: xp.Case) -> Result[Unit, Error] {
   Ok()
 }
 
-const PROGRESS = "HostTaskTests.test_host_setup_progress_with_piped_stderr"
+const PROGRESS = "HostTaskTests.test_host_setup_progress_does_not_reopen_stderr"
 
-proc host_setup_progress_with_piped_stderr(c: xp.Case) -> Result[Unit, Error] {
+proc host_setup_progress_does_not_reopen_stderr(c: xp.Case) -> Result[Unit, Error] {
   let _ = prepare(c)?
   let variables: Map[Str] = {SYNC_HOST_ROOT: f"{c.root}/host", XSH_MODULE_PATH: xp.module_path()?}
   let found = xp.environment(c.root, variables, search: [fp"{c.root}/bin"])?
   let ownership = f"{c.root}/home/.local/state/sync/dl-owned"
   let codefile = fp"{c.root}/driver-code"
-  let shell = r"""exec 3>&1
-{ "$1" "$2" -- "$3" "$4" "$5" "$6" "$7" progress 2>&1 1>&3; echo $? > "$8"; } | cat >&2
+  let progress = fp"{c.root}/driver-progress"
+  let shell = r""": > "$8"
+exec 4>"$8"
+chmod 000 "$8"
+"$1" "$2" -- "$3" "$4" "$5" "$6" "$7" progress 2>&4
+code=$?
+chmod 644 "$8"
+printf '%s\n' "$code" > "$9"
 """
   let ran = xp.exec(["/bin/sh", "-c", shell, "sh", xp.runtime()?.exe, fp"{xp.source()?}/test_host_driver.xsh".display(), f"{c.root}/usr", ownership,
-                     "linux", "alpine", "apply", codefile.display()], found, c.root, limit: 60s)?
+                     "linux", "alpine", "apply", progress.display(), codefile.display()], found, c.root, limit: 60s)?
   xp.same("driver output", ran.out, "ok\n")?
   xp.same("driver status", codefile.read_text()?, "0\n")?
-  xp.has("progress on stderr", ran.err, "/usr/host/setup-linux ")
+  xp.has("progress on stderr", progress.read_text()?, "/usr/host/setup-linux ")
 }
 
 const CASES = [INSTALLS, NEWER_CASE, STAYS, VOUCH, FOREIGN, PROOF, EXECUTABLE, FAILURES, OVERRIDES, SCRIPTS, BREW, RELATIVE, PROGRESS,
@@ -423,7 +429,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "HostTaskTests.test_host_setup_scripts" => host_setup_scripts(c)
     "HostTaskTests.test_homebrew_is_looked_up_beneath_the_host_root_then_on_path" => homebrew_is_looked_up_beneath_the_host_root_then_on_path(c)
     "HostTaskTests.test_relative_host_root_is_refused_without_the_launcher" => relative_host_root_is_refused_without_the_launcher(c)
-    "HostTaskTests.test_host_setup_progress_with_piped_stderr" => host_setup_progress_with_piped_stderr(c)
+    "HostTaskTests.test_host_setup_progress_does_not_reopen_stderr" => host_setup_progress_does_not_reopen_stderr(c)
     "HostTaskTests.test_a_corrupted_fixture_fails_the_replay" => a_corrupted_fixture_fails_the_replay(c)
     else => xp.fail(f"unknown case: {c.name}")
   }

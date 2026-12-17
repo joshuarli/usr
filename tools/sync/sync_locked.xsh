@@ -59,7 +59,7 @@ export pure scrub_argv(argv: List[Str]) -> List[Str] {
   ["-u", "TS_AUTHKEY", "-u", "GH_TOKEN", @argv]
 }
 
-## The `/bin/sh` argv that dups stdout onto stderr and execs the scrubbed `argv`; opening `/dev/stderr` is denied on Linux when stderr is a pipe.
+## The `/bin/sh` argv that dups stdout onto stderr and execs the scrubbed `argv`; opening `/dev/stderr` is denied on Linux when `/proc/self/fd/2` cannot be reopened, as with an sshd-owned pipe.
 export pure stderr_redirect_argv(argv: List[Str]) -> List[Str] {
   ["sh", "-c", "exec 1>&2; exec \"$@\"", "sh", ENV_PROGRAM, ENV_PROGRAM] + scrub_argv(argv)
 }
