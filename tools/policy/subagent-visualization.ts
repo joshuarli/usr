@@ -297,7 +297,6 @@ function laneMap(policy: Policy): string {
     }
     const route = policy.rootRoutes[tier][0]
     if (!route) return { kind: "undefined", title: "blocked", detail: "no enabled route" }
-    if (tier === "expert") return { kind: "undefined", title: "blocked", detail: "provider lane unavailable; no fallback" }
     return { kind: "primary", title: "bridge", model: modelOf(route), effort: route.effort, detail: `${tier} ladder` }
   }
   const rows = policy.tiers.map(tier => `<tr><th>${tier}</th>` + enabled.map(id => cell(tierCell(id, tier))).join("") + "</tr>")
@@ -343,7 +342,7 @@ function hardRules(policy: Policy): string {
   const banned = policy.bannedModels.map(model => `\`${model}\``).join(" / ")
   const native = labels(policy, NATIVE_PARENTS)
   const bridgeParents = labels(policy, ["claude", "codex", "pi"])
-  const leaves = labels(policy, ["codex"])
+  const leaves = policy.harnesses["codex-bridge-worker"] ? labels(policy, ["codex"]) : ""
   const rules = [
     bridgeEnabled(policy.harnesses) ? "The bridge admits `scout`, `mechanic`, `worker` and `expert`; it has no `god` tier." : "Use native subagents with their configured tier pins. No bridge probes, workers, fallback or lane registration.",
     "Use expert for exceptional architectural decisions and adversarial review, never as a size-based upgrade.",
