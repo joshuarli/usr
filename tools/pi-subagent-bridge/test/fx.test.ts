@@ -404,14 +404,17 @@ test("FX qualification pin matches the installer build pin", () => {
     "linux-arm64": "aarch64-unknown-linux-musl",
     "linux-x64": "x86_64-unknown-linux-musl",
   } as const
+  assert.equal(build.repository, "laputa-systems/fx")
   assert.equal(release.tag, build.tag)
-  assert.equal(release.version, build.tag.replace(/^v/, ""))
-  assert.deepEqual(Object.keys(release.targets).sort(), Object.keys(targets).sort())
+  assert.match(release.tag, /^release-[0-9a-f]{40}$/)
   assert.match(release.source_revision, /^[0-9a-f]{40}$/)
+  assert.equal(release.tag, "release-" + release.source_revision)
+  assert.deepEqual(Object.keys(release.targets).sort(), Object.keys(targets).sort())
   for (const [target, triple] of Object.entries(targets)) {
     const asset = build.assets[triple]
     assert.ok(asset, "build.pin.json lacks " + triple)
     assert.equal(release.targets[target].asset, asset.name, target)
+    assert.equal(release.targets[target].asset, `fx-${release.version}-${triple}.tar.xz`, target)
     assert.equal(release.targets[target].sha256, asset.sha256, target)
     assert.match(release.targets[target].binary_sha256, /^[0-9a-f]{64}$/, target)
   }

@@ -218,15 +218,15 @@ export const FX_NATIVE = {
 }
 export const FX_WORKER_TARGETS = {
   "darwin-arm64": {
-    binarySha256: "76a259490ded4102280618a0b710cfc16224197c29ca22c68afc24f070a8201c",
+    binarySha256: "088d22ce3fd2491be7087876bdfc80cc41654a188a6e38b1f5562ad873b12d90",
     shell: "/bin/sh",
   },
   "linux-arm64": {
-    binarySha256: "7fc84ae39b590d58d2a4d6f854aec90b6a048c164fc2ff0279d93a68d2d57c56",
+    binarySha256: "8aead99da8f59fb36839771da7f70526b6fb95564f2c76e1afd916acbc865e64",
     shell: "/bin/bash",
   },
   "linux-x64": {
-    binarySha256: "8856f021ef2800962296f8771951b0582644b57d58dc7d32d4df8d0d2c66572d",
+    binarySha256: "329701abb6f82df8f4ceae04ec6f58a1903b045e19a76385c295e9938c80d30e",
     shell: "/bin/bash",
   },
 } as const

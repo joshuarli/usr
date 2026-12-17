@@ -372,24 +372,6 @@ proc muse_claims_payload_and_sidecars_for_uninstall(c: xp.Case) -> Result[Unit, 
   xp.check(c.fixture, after)
 }
 
-const GZ_FX_V1: List[Int] = [
-  31, 139, 8, 0, 0, 0, 0, 0, 0, 255, 237, 206, 177, 14, 64, 48, 20, 133, 225, 206,
-  158, 162, 34, 210, 81, 73, 195, 203, 88, 24, 26, 150, 70, 20, 241, 248, 26, 147, 136, 181,
-  24, 254, 111, 57, 55, 119, 57, 199, 238, 34, 58, 29, 212, 198, 156, 25, 220, 83, 107, 115,
-  185, 207, 127, 93, 53, 141, 144, 58, 254, 52, 33, 86, 191, 116, 115, 168, 124, 163, 235, 135,
-  178, 180, 232, 71, 87, 248, 33, 153, 230, 209, 45, 86, 170, 220, 183, 78, 73, 101, 119, 185,
-  149, 42, 249, 122, 31, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 224, 217,
-  1, 27, 89, 203, 105, 0, 40, 0, 0
-]
-const GZ_FX_V2: List[Int] = [
-  31, 139, 8, 0, 0, 0, 0, 0, 0, 255, 237, 206, 59, 10, 128, 48, 20, 68, 209, 212,
-  174, 34, 34, 146, 210, 32, 193, 108, 198, 70, 139, 160, 77, 16, 163, 146, 229, 27, 172, 68,
-  108, 253, 20, 247, 52, 243, 120, 205, 140, 139, 226, 113, 58, 105, 140, 57, 50, 185, 166, 214,
-  230, 116, 31, 255, 166, 182, 86, 72, 253, 252, 52, 33, 214, 176, 116, 115, 170, 124, 163, 235,
-  135, 138, 188, 234, 71, 95, 133, 33, 155, 230, 209, 47, 78, 170, 50, 180, 94, 73, 229, 162,
-  220, 106, 149, 125, 189, 15, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 112,
-  111, 7, 43, 225, 12, 79, 0, 40, 0, 0
-]
 const GZ_DESKTOP_131: List[Int] = [
   31, 139, 8, 0, 0, 0, 0, 0, 0, 255, 237, 212, 207, 107, 194, 48, 20, 7, 112, 207,
   253, 43, 222, 226, 70, 81, 86, 173, 90, 28, 40, 120, 25, 99, 151, 177, 29, 244, 50, 16,
@@ -456,8 +438,6 @@ const GZ_DESKTOP_1100: List[Int] = [
 
 proc gzip_pins() -> Map[List[Int]] {
   var pins: Map[List[Int]] = {}
-  pins = pins.set("b5f1bec6fcd2fd003c171f37a092517e6be84a53207bdc662999cf4a4f89e1b4", GZ_FX_V1)
-  pins = pins.set("57c3f94ec6798ff7d3168e5f1576e8e85db2a149d6c6936d42f06918ccdf0a1e", GZ_FX_V2)
   pins = pins.set("f50848b202612e99f2cc4e28005365cb3d0603266ea2d80342586a39fbbadd10", GZ_DESKTOP_131)
   pins = pins.set("3f020331e488c8ac9f67772493bd81282c941516ef3b5b1669b6460a1e01ae22", GZ_DESKTOP_132)
   pins = pins.set("9bf44ccdba52c44a69f3f24c7fb78104487485479803398e36c421d58f690bd1", GZ_DESKTOP_1100)
@@ -472,21 +452,40 @@ proc gzipped(c: xp.Case, members: List[rig.Member]) -> Result[Bytes, Error] {
   rig.compressed(c, whole, "gzip", 9)
 }
 
-const FX_FEED = "https://github.com/vercel-labs/fx/releases.atom"
-const FX_BASE = "https://github.com/vercel-labs/fx/releases/download"
+const FX_FEED = "https://github.com/laputa-systems/fx/releases.atom"
+const FX_BASE = "https://github.com/laputa-systems/fx/releases/download"
 
 proc current_tag(c: xp.Case) -> Result[Str, Error] {
   let place = fp"{c.root}/fx-tag"
-  if xp.has_file(place) { Ok(place.read_text()?) } else { Ok("v1") }
+  if xp.has_file(place) { Ok(place.read_text()?) } else { Ok("release-1") }
+}
+
+pure fx_triple(platform: rig.Platform) -> Str {
+  if platform == .Darwin { "aarch64-apple-darwin" } else { "x86_64-unknown-linux-musl" }
 }
 
 proc fx_asset(c: xp.Case) -> Result[Str, Error] {
-  let name = if rig.platform_of(c)? == .Darwin { "macos-aarch64" } else { "linux-x86_64" }
-  Ok(f"fx-{name}.tar.gz")
+  Ok(f"fx-0.0.20-{fx_triple(rig.platform_of(c)?)}.tar.xz")
+}
+
+proc fx_stem(c: xp.Case) -> Result[Str, Error] {
+  let asset = fx_asset(c)?
+  Ok(asset[0..asset.count_chars() - 7])
 }
 
 proc fx_program(tag: Str) -> Str {
   f"#!/bin/sh\nprintf '%s\\n' 'fx {tag}'\n"
+}
+
+proc fx_members(c: xp.Case, tag: Str) -> Result[List[rig.Member], Error] {
+  let stem = fx_stem(c)?
+  Ok([rig.text_file(f"{stem}/LICENSE", "license\n", 0o644),
+      rig.text_file(f"{stem}/THIRD_PARTY_NOTICES.md", "notices\n", 0o644),
+      rig.text_file(f"{stem}/bin/fx", fx_program(tag), 0o644)])
+}
+
+proc fx_pack(c: xp.Case, tag: Str) -> Result[Bytes, Error] {
+  rig.packed(c, fx_members(c, tag)?, .Xz)
 }
 
 enum FxSums { SumsOk, SumsBare, SumsShort, SumsNonHex, SumsEmpty, SumsUpper, SumsWrong, SumsMissing }
@@ -496,18 +495,19 @@ proc fx_release(c: xp.Case, tag: Str = "", sums: FxSums = .SumsOk, members: List
   let chosen = if tag != "" { tag } else { current_tag(c)? }
   let asset = fx_asset(c)?
   let base = f"{FX_BASE}/{chosen}"
-  if feed { rig.feed(c, "vercel-labs/fx", [[chosen, "2026-01-02T00:00:00Z"]])? }
-  let packed = if let given = body { given } else { gzipped(c, members ?? [rig.text_file("fx", fx_program(chosen), 0o644)])? }
+  if feed { rig.feed(c, "laputa-systems/fx", [[chosen, "2026-01-02T00:00:00Z"]])? }
+  let picked = if let given = members { given } else { fx_members(c, chosen)? }
+  let packed = if let given = body { given } else { rig.packed(c, picked, .Xz)? }
   rig.put(c, f"{base}/{asset}", packed, extra)?
-  rig.unserve(c, f"{base}/{asset}.sha256")?
+  rig.unserve(c, f"{base}/SHA256SUMS")?
   let digest = rig.digest(packed)
-  if sums == .SumsOk { rig.put_text(c, f"{base}/{asset}.sha256", f"{digest}  {asset}\n")? }
-  if sums == .SumsBare { rig.put_text(c, f"{base}/{asset}.sha256", digest)? }
-  if sums == .SumsShort { rig.put_text(c, f"{base}/{asset}.sha256", "abc  x\n")? }
-  if sums == .SumsNonHex { rig.put_text(c, f"{base}/{asset}.sha256", "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz  x\n")? }
-  if sums == .SumsEmpty { rig.put_text(c, f"{base}/{asset}.sha256", "\n")? }
-  if sums == .SumsUpper { rig.put_text(c, f"{base}/{asset}.sha256", f"{digest.upper()}  {asset}\n")? }
-  if sums == .SumsWrong { rig.put_text(c, f"{base}/{asset}.sha256", f"1111111111111111111111111111111111111111111111111111111111111111  {asset}\n")? }
+  if sums == .SumsOk { rig.put_text(c, f"{base}/SHA256SUMS", f"{digest}  {asset}\n")? }
+  if sums == .SumsBare { rig.put_text(c, f"{base}/SHA256SUMS", digest)? }
+  if sums == .SumsShort { rig.put_text(c, f"{base}/SHA256SUMS", "abc  x\n")? }
+  if sums == .SumsNonHex { rig.put_text(c, f"{base}/SHA256SUMS", "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz  " + asset + "\n")? }
+  if sums == .SumsEmpty { rig.put_text(c, f"{base}/SHA256SUMS", "\n")? }
+  if sums == .SumsUpper { rig.put_text(c, f"{base}/SHA256SUMS", f"{digest.upper()}  {asset}\n")? }
+  if sums == .SumsWrong { rig.put_text(c, f"{base}/SHA256SUMS", f"1111111111111111111111111111111111111111111111111111111111111111  {asset}\n")? }
   Ok(asset)
 }
 
@@ -629,20 +629,20 @@ proc fx_installs_and_merges(c: xp.Case) -> Result[Unit, Error] {
   for platform in platforms() {
     rig.use_platform(c, platform)?
     let label = json.encode(platform)?
-    let target = if platform == .Darwin { "macos-aarch64" } else { "linux-x86_64" }
+    let target = fx_triple(platform)
     let launcher = f"{c.root}/home/.local/bin/fx"
     begin(c)?
     fx_default(c)?
     let first = step(c, ["fx"], 0)?
     fx_default(c)?
     let second = step(c, ["fx"], 0)?
-    let _ = fx_release(c, "v2")?
+    let _ = fx_release(c, "release-2")?
     let third = step(c, ["fx"], 0)?
     settings_path(c).write(EDITED, 0o644)?
     let fourth = step(c, ["fx"], 0)?
     let fifth = step(c, ["fx"], 0)?
     same(label, rig.states(first)?, ["applied"])?
-    xp.same(label, first.stderr[0], f"↓ Downloading fx v1 ({target}) ...")?
+    xp.same(label, first.stderr[0], f"↓ Downloading fx release-1 ({target}) ...")?
     xp.expect(has_line(first.stderr, f"✓ Wrote {settings_path(c)}"), "the settings write was not reported")?
     let home = first.home
     xp.same(label, home.get(".fx")?, "dir 700")?
@@ -650,12 +650,12 @@ proc fx_installs_and_merges(c: xp.Case) -> Result[Unit, Error] {
     xp.same_int(label, rig.mode_of(home.get(".local/bin/fx")?), 0o711)?
     xp.expect(home.get(".local/state/dl/fx")?.starts_with("file "), "the record is not a file")?
     xp.expect(has_line(owned_of(first)?, f"F\t{launcher}"), "the launcher is not owned")?
-    same(label, second.stderr, ["· fx is current (v1)"])?
+    same(label, second.stderr, ["· fx is current (release-1)"])?
     xp.same_json(label, second.home, first.home)?
-    xp.same(label, third.stderr[third.stderr.len() - 1], f"✓ Installed {launcher} (v2)")?
+    xp.same(label, third.stderr[third.stderr.len() - 1], f"✓ Installed {launcher} (release-2)")?
     xp.lacks(label, third.stderr.join(separator: "\n"), "Wrote")?
-    same(label, fourth.stderr, ["· fx is current (v2)", f"✓ Wrote {settings_path(c)}"])?
-    same(label, fifth.stderr, ["· fx is current (v2)"])?
+    same(label, fourth.stderr, ["· fx is current (release-2)", f"✓ Wrote {settings_path(c)}"])?
+    same(label, fifth.stderr, ["· fx is current (release-2)"])?
     xp.same_json(label, fifth.home, fourth.home)?
     let merged = fourth.home.get(".fx/settings.json")?
     xp.same_int(label, rig.mode_of(merged), 0o600)?
@@ -783,9 +783,15 @@ proc damage_fx(c: xp.Case, fault: FxFault) -> Result[Unit, Error] {
     let _ = fx_release(c, extra: given)?
   }
   if fault == .FxNoMember { let _ = fx_release(c, members: [rig.text_file("other", "x", 0o644)])? }
-  if fault == .FxTwoMembers { let _ = fx_release(c, members: [rig.text_file("fx", "one", 0o644), rig.sym("fx", "other", 0o644)])? }
+  if fault == .FxTwoMembers {
+    let member = f"{fx_stem(c)?}/bin/fx"
+    let _ = fx_release(c, members: [rig.text_file(member, "one", 0o644), rig.sym(member, "other", 0o644)])?
+  }
   if fault == .FxNotArchive { let _ = fx_release(c, body: bytes.from_text("plain"))? }
-  if fault == .FxEmptyMember { let _ = fx_release(c, members: [rig.text_file("fx", "", 0o644)])? }
+  if fault == .FxEmptyMember {
+    let member = f"{fx_stem(c)?}/bin/fx"
+    let _ = fx_release(c, members: [rig.text_file(member, "", 0o644)])?
+  }
   Ok()
 }
 
@@ -802,10 +808,10 @@ proc fx_binary_refusals_and_kept_installs(c: xp.Case) -> Result[Unit, Error] {
     let asset = fx_asset(c)?
     let rows = [
       FxRefusal(name: "no release", fault: .FxNoRelease, fragment: "no release found", kept: true),
-      FxRefusal(name: "no checksum", fault: .FxNoChecksum, fragment: f"{asset}.sha256 is unavailable", kept: true),
-      FxRefusal(name: "short checksum", fault: .FxShort, fragment: f"{asset}.sha256 is invalid", kept: true),
-      FxRefusal(name: "non-hex checksum", fault: .FxNonHex, fragment: f"{asset}.sha256 is invalid", kept: true),
-      FxRefusal(name: "empty checksum", fault: .FxEmptySum, fragment: f"{asset}.sha256 is invalid", kept: true),
+      FxRefusal(name: "no checksum", fault: .FxNoChecksum, fragment: "SHA256SUMS download failed", kept: true),
+      FxRefusal(name: "short checksum", fault: .FxShort, fragment: f"{asset} checksum is invalid", kept: true),
+      FxRefusal(name: "non-hex checksum", fault: .FxNonHex, fragment: f"{asset} checksum is invalid", kept: true),
+      FxRefusal(name: "empty checksum", fault: .FxEmptySum, fragment: f"{asset} checksum is invalid", kept: true),
       FxRefusal(name: "wrong checksum", fault: .FxWrong, fragment: f"{asset} checksum mismatch", kept: false),
       FxRefusal(name: "upper checksum", fault: .FxUpper, fragment: f"{asset} checksum mismatch", kept: false),
       FxRefusal(name: "download", fault: .FxDownload, fragment: f"{asset} download failed", kept: false),
@@ -825,9 +831,9 @@ proc fx_binary_refusals_and_kept_installs(c: xp.Case) -> Result[Unit, Error] {
       begin(c)?
       fx_default(c)?
       let installed = step(c, ["fx"], 0)?
-      fp"{c.root}/fx-tag".write("v2")?
+      fp"{c.root}/fx-tag".write("release-2")?
       broken_fx(c, row.fault)?
-      fp"{c.root}/fx-tag".write("v1")?
+      fp"{c.root}/fx-tag".write("release-1")?
       let upgraded = step(c, ["fx"], if row.kept { 0 } else { 1 })?
       if row.kept {
         xp.has(where, upgraded.stderr.join(separator: "\n"), "! Warning: keeping installed fx (")?
@@ -847,7 +853,7 @@ proc fx_ownership_and_signing_failures(c: xp.Case) -> Result[Unit, Error] {
   fx_default(c)?
   fp"{c.root}/signing-status".write("9")?
   let signed = step(c, ["fx"], 1)?
-  rig.expect_failure(signed, ["fx-macos-aarch64.tar.gz signature verification failed"])?
+  rig.expect_failure(signed, [f"{fx_asset(c)?} signature verification failed"])?
   xp.expect(".local/bin/fx" not in signed.home, "a binary was installed")?
   xp.expect([name for name in signed.home.keys() if name.starts_with(".local/bin/.fx")].len() == 0, "a staged binary was left behind")?
   rig.use_platform(c, .Linux)?
@@ -1576,12 +1582,12 @@ proc pin_tool(c: xp.Case, tool: Str, repository: Str, tag: Str, asset: Str, sha2
 proc pins_ignore_newer_releases(c: xp.Case) -> Result[Unit, Error] {
   start(c)?
   begin(c)?
-  let fx_asset = fx_release(c, "v1")?
-  let fx_packed = gzipped(c, [rig.text_file("fx", fx_program("v1"), 0o644)])?
-  pin_tool(c, "fx", "vercel-labs/fx", "v1", fx_asset, rig.digest(fx_packed))?
-  let _ = fx_release(c, "v2")?
+  let fx_asset = fx_release(c, "release-1")?
+  let fx_packed = fx_pack(c, "release-1")?
+  pin_tool(c, "fx", "laputa-systems/fx", "release-1", fx_asset, rig.digest(fx_packed))?
+  let _ = fx_release(c, "release-2")?
   let fx_seen = step_unchecked(c, ["fx"], 0)?
-  xp.expect(rig.content_of(fx_seen.home.get(".local/state/dl/fx")?).starts_with("v1:"), "a newer fx release was installed over the pin")?
+  xp.expect(rig.content_of(fx_seen.home.get(".local/state/dl/fx")?).starts_with("release-1:"), "a newer fx release was installed over the pin")?
 
   begin(c)?
   ghostty_setup(c)?
