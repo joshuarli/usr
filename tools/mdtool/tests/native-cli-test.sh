@@ -54,7 +54,7 @@ while IFS= read -r command; do
 done < "$tmp/order"
 version=0.1.0
 footer=$(sed -n '/^Maintained by Joshua Li:/,$p' "$tmp/help")
-test -n "$footer"
+test "$(printf '%s\n' "$footer" | head -n 1)" = 'Maintained by Joshua Li: https://github.com/joshuarli/usr'
 python3 - "$version" "$footer" "$runner" "$triple" "$lock" "$entry" <<'PTYTEST'
 import errno
 import os
