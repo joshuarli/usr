@@ -108,7 +108,8 @@
         "url": "https://mcp.slack.com/mcp",
         "oauth": {
           "client_id": "1601185624273.8899143856786",
-          "callback_port": 3118
+          "callback_port": 3118,
+          "redirect_uri": "http://localhost:3118/callback"
         }
       }
     }
