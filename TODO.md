@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 223
+Next: 224
 
 ### USR-175 · P2 · A corrupted installed tool payload is reported current and never repaired
 
@@ -29,7 +29,7 @@ Next: 223
 - **Recommendation:** Run sh sync apply, bridge, and uninstall on a disposable host per platform with the pinned runtime. Capture the home and ownership record and verify the declared tool inventory, registrations, and removal. Acceptance: dated evidence of an XSH apply of every default tool on macOS arm64, Linux x86-64 musl and Linux arm64 musl, followed by a clean XSH uninstall.
 - **Fix with:** none
 - **Effort:** M
-- **Blocked by:** hardware: disposable macOS arm64 host or VM for the macOS apply lifecycle since a scratch-HOME run mutates the real brew prefix and launchd session
+- **Blocked by:** hardware: disposable macOS arm64 host or VM for the macOS apply lifecycle since a scratch-HOME run mutates the real brew prefix and launchd session; USR-223: player x86_64 release defect blocks the Linux x86-64 slice (arm64 slice qualified 2026-12-16, docs/verification/xsh-live-linux-arm64-2026-12-16.md; x86_64 evidence docs/verification/xsh-live-linux-x86_64-2026-12-16.md)
 
 ### USR-220 · P2 · FX multi-file acceptance and provider-stream reliability remain unproven live
 
@@ -48,6 +48,15 @@ Next: 223
 - **Recommendation:** Run a narrow reliability pass: repeated bounded live multi-file jobs on both harnesses with identical tasks, recording protocol-clean rate, acceptance pass rate, and any stream-error recurrence with full SSE capture for upstream reporting. Acceptance: a recorded multi-file FX success rate over at least 5 bounded jobs plus a same-session continuation success, or a precise upstream-pattern finding with reproductions filed in evidence.
 - **Fix with:** root-cause
 - **Effort:** M
+
+### USR-223 · P2 · player linux x86_64 release does not run: missing librust_fontconfig.so.5.0.2
+
+- **Area:** Sync
+- **Where:** tools/sync/build.pin.json player x86_64-linux-musl asset; player release (laputa); evidence docs/verification/xsh-live-linux-x86_64-2026-12-16.md
+- **Problem:** Native Linux x86_64 QEMU lifecycle (2026-12-16): tool:player is an x86_64-only default tool and fails all 3 apply attempts with 'Error loading shared library librust_fontconfig.so.5.0.2: No such file or directory (needed by .../player/releases/.tmp.../bin/player)'. apply rc1, doctor rc1 (player launcher missing) on every attempt; Linux x86_64 therefore not qualified. arm64 never installs player, so the defect was invisible. The failed install also leaves a 213-entry unrecorded FFmpeg runtime release dir (claims happen only on success).
+- **Recommendation:** Determine whether the x86_64-linux-musl player asset fails to bundle librust_fontconfig (fix in the player release build -> new pin) or usr selects the wrong asset/lib path. Acceptance: fresh x86_64 guest apply rc0 with player launcher present and smoke rc0; failed-install residue either claimed for uninstall or removed on failure rollback.
+- **Fix with:** root-cause
+- **Effort:** S
 
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
 
