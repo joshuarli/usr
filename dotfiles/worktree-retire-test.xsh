@@ -369,6 +369,35 @@ proc another_detached_checkout_cannot_anchor_detached_lane_history(rig: Rig) -> 
   present(checkout, "lane")
 }
 
+proc rebased_detached_lane(rig: Rig, name: Str) -> Result[Path, Error] {
+  let branch = lane(rig, name)?
+  commit(rig, branch, "feature", "x\n")?
+  let old_head = git(rig, branch, ["rev-parse", "HEAD"])?
+  let checkout = fp"{rig.repo}/.work/wt/review-{name}"
+  let _ = gitr(rig, ["worktree", "add", "-q", "--detach", checkout.display(), old_head])?
+  commit(rig, rig.repo, "other", "y\n")?
+  let _ = git(rig, branch, ["rebase", "main"])?
+  xsh_test.expect(git(rig, branch, ["rev-parse", "HEAD"])? != old_head, "the rebase did not rewrite the lane commit")?
+  Ok(checkout)
+}
+
+proc detached_lane_orphaned_by_rebase_retires(rig: Rig) -> Result[Unit, Error] {
+  let checkout = rebased_detached_lane(rig, "rebased")?
+  let rewritten = gitr(rig, ["rev-parse", "rebased"])?
+  let result = retire_from(rig, checkout, rewritten, rig.repo, ["--discard-ignored"])?
+  ok(result)?
+  absent(checkout, "detached lane")?
+  xsh_test.has("stdout", result.out, "patch-equivalent")?
+  listed(rig, branches(rig)?, "rebased", true)
+}
+
+proc unintegrated_rebased_detached_lane_is_kept(rig: Rig) -> Result[Unit, Error] {
+  let checkout = rebased_detached_lane(rig, "detached-open")?
+  let result = retire_from(rig, checkout, "main", rig.repo)?
+  kept(result, "not integrated")?
+  present(checkout, "detached lane")
+}
+
 proc primary_checkout_cannot_be_retired(rig: Rig) -> Result[Unit, Error] {
   kept(retire(rig, rig.repo)?, "primary checkout")?
   present(rig.repo, "primary checkout")
@@ -835,6 +864,8 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "own-branch-or-unique-sha-cannot-be-the-integration-target" => own_branch_or_unique_sha_cannot_be_the_integration_target(rig)
     "detached-integration-checkout-survives-with-lane-branch" => detached_integration_checkout_survives_with_lane_branch(rig)
     "another-detached-checkout-cannot-anchor-detached-lane-history" => another_detached_checkout_cannot_anchor_detached_lane_history(rig)
+    "detached-lane-orphaned-by-rebase-retires" => detached_lane_orphaned_by_rebase_retires(rig)
+    "unintegrated-rebased-detached-lane-is-kept" => unintegrated_rebased_detached_lane_is_kept(rig)
     "primary-checkout-cannot-be-retired" => primary_checkout_cannot_be_retired(rig)
     "unintegrated-lane-is-kept" => unintegrated_lane_is_kept(rig)
     "dirty-lane-is-kept" => dirty_lane_is_kept(rig)
@@ -875,6 +906,7 @@ let cases = if args.len() > 0 { args } else {[
   "reverted-or-overwritten-patch-does-not-integrate-lane", "net-empty-lane-requires-ancestry",
   "cannot-retire-the-current-checkout-into-head", "own-branch-or-unique-sha-cannot-be-the-integration-target",
   "detached-integration-checkout-survives-with-lane-branch", "another-detached-checkout-cannot-anchor-detached-lane-history",
+  "detached-lane-orphaned-by-rebase-retires", "unintegrated-rebased-detached-lane-is-kept",
   "primary-checkout-cannot-be-retired", "unintegrated-lane-is-kept", "dirty-lane-is-kept", "ignored-files-need-explicit-discard",
   "locked-lane-is-kept", "active-or-unknown-bridge-lease-keeps-lane", "linked-submodule-lane-retires-and-dry-run-reports-submodule",
   "unpopulated-submodule-lane-retires", "dirty-submodule-keeps-both", "detached-submodule-without-surviving-ref-keeps-both",

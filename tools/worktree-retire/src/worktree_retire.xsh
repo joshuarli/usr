@@ -521,9 +521,9 @@ export proc retire_lane(request: Str, into: Str?, discard_ignored: Bool, dry_run
   let ignored = ignored_paths(lane_path)?
   let head = entry.get("HEAD") ?? ""
   let branch = entry.get("branch") ?? ""
-  if branch == "" and surviving_ref(primary, head, branch)? == null {
-    return Err(keep(f"kept {lane_path}: detached HEAD {head[0..12]} has no surviving branch, tag or remote-tracking ref"))
-  }
+  let detached_keep = f"kept {lane_path}: detached HEAD {head[0..12]} has no surviving branch, tag or remote-tracking ref"
+  let orphaned_detached = branch == "" and surviving_ref(primary, head, branch)? == null
+  if into == null and orphaned_detached { return Err(keep(detached_keep)) }
   var into_rev = ""
   var verdict: Str? = null
   var detail = ""
@@ -548,6 +548,9 @@ export proc retire_lane(request: Str, into: Str?, discard_ignored: Bool, dry_run
       into_rev = git_out(into_base, ["rev-parse", "--verify", "--end-of-options", f"{revision}^{{commit}}"])?.trim()
       verdict = integrated(lane_path, head, into_rev)?
       guard let kind = verdict else { return Err(keep(f"kept {lane_path}: {head[0..12]} is not integrated into {revision}")) }
+      if orphaned_detached and surviving_ref(primary, into_rev, branch)? == null {
+        return Err(keep(detached_keep))
+      }
       if !survives_removal(primary, lane_path, into_rev, branch)? {
         return Err(keep(f"kept {lane_path}: integration revision {revision} has no surviving ref or checkout"))
       }
