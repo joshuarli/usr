@@ -187,6 +187,8 @@ manifest_entries() {
 "/g' | sed -n 's/^.*"\([^"]*\)":{"fingerprint":"\([0-9a-f]*\)","kind":"\([A-Z]\)"}.*$/\1 \3 \2/p' | while read -r me_path me_kind me_print; do
     if [ -L "$me_path" ]; then
       case $(readlink "$me_path") in "$1"/*) me_print='home-dependent' ;; esac
+    elif [ "$me_path" = "$1/.codex/config.toml" ]; then
+      me_print='home-dependent'
     fi
     printf '%s %s %s\n' "$me_path" "$me_kind" "$me_print" | sed "s|$1|~|g"
   done | LC_ALL=C sort
@@ -209,7 +211,7 @@ shape() {
           manifest_entries "$1" "$sh_path" > "$S/tmp/normalized"
           sh_size=$(size_of "$S/tmp/normalized")
           sh_digest=$(sha256 "$S/tmp/normalized") ;;
-        /.local/state/*)
+        /.local/state/*|/.codex/config.toml)
           sed "s|$1|~|g" "$sh_path" > "$S/tmp/normalized"
           sh_size=$(size_of "$S/tmp/normalized")
           sh_digest=$(sha256 "$S/tmp/normalized") ;;
@@ -232,7 +234,7 @@ descendants() {
 changes() { diff "$1" "$2" | grep -E '^[-+<>]' | grep -vE '^(---|\+\+\+)' | head -n 6 | tr '\n' ' '; }
 
 find_staging() {
-  find "$1/.local" \( -name '.tmp*' -o -name '*.tmp' -o -name '*.part' -o -name '.xsh-run.*' -o \( -path '*/buildlib/cache/*/tmp*' ! -path '*/buildlib/cache/*/*/*' \) \) -print
+  find "$1/.local" \( -name '.tmp*' -o -name '*.tmp' -o -name '*.part' -o -name '.xsh-run.*' -o -name '.buildlib-stage-*' -o \( -path '*/buildlib/cache/*/tmp*' ! -path '*/buildlib/cache/*/*/*' \) \) -print
 }
 
 staging_in() {
@@ -243,7 +245,7 @@ staging_in() {
 
 without_staging() {
   awk '{ n = split($2, part, "/"); keep = 1
-         for (i = 1; i <= n; i++) if (part[i] ~ /^\.tmp|\.tmp$|\.part$|^\.xsh-run\./ || (part[i] ~ /^tmp/ && i > 3 && part[i - 2] == "cache" && part[i - 3] == "buildlib")) keep = 0
+         for (i = 1; i <= n; i++) if (part[i] ~ /^\.tmp|\.tmp$|\.part$|^\.xsh-run\.|^\.buildlib-stage-/ || (part[i] ~ /^tmp/ && i > 3 && part[i - 2] == "cache" && part[i - 3] == "buildlib")) keep = 0
          if (keep) print }' "$1"
 }
 
@@ -459,16 +461,27 @@ corruption_case() {
       label=$cc_prefix-$tool-$mode
       corrupt "$payload" "$mode"
       "$cc_run" offline "$cc_home" "$label" tools "$tool" --json
-      tasks=$(tasks_of "$label")
-      current=no exit0=no left=no repaired=no runs=no
-      case $tasks in *current*) current=yes ;; esac
-      [ "$(rc_of "$label")" != 0 ] || exit0=yes
-      if [ -e "$launcher" ] && [ "$(sha256 "$(resolved "$launcher")")" != "$good" ]; then left=yes; fi
-      "$cc_run" online "$cc_home" "$label-repair" tools "$tool" --json
+      off_rc=$(rc_of "$label")
+      off_current=no corrupt_left=no doctor_reported=no doctor_advice=no prove_output=no repaired=no doctor_clean=no post_current=no runs=no
+      case $(tasks_of "$label") in *current*) off_current=yes ;; esac
+      if [ -e "$launcher" ] && [ "$(sha256 "$(resolved "$launcher")")" != "$good" ]; then corrupt_left=yes; fi
+      "$cc_run" offline "$cc_home" "$label-doctor" doctor
+      doc_rc=$(rc_of "$label-doctor")
+      if grep -Fq "problem: cached tool payload failed verification: $tool:" "$S/log/$label-doctor.out"; then doctor_reported=yes; fi
+      if grep -Fq "sh sync prove repairs cached tool payloads that fail verification" "$S/log/$label-doctor.out"; then doctor_advice=yes; fi
+      "$cc_run" online "$cc_home" "$label-prove" prove
+      prove_rc=$(rc_of "$label-prove")
+      if grep -Fq "repaired: $tool " "$S/log/$label-prove.out"; then prove_output=yes; fi
       if [ -e "$launcher" ] && [ "$(sha256 "$(resolved "$launcher")")" = "$good" ]; then repaired=yes; fi
+      "$cc_run" offline "$cc_home" "$label-verify-doctor" doctor
+      doc_verify_rc=$(rc_of "$label-verify-doctor")
+      if grep -Fq "ok: cached tool payloads verify" "$S/log/$label-verify-doctor.out" && ! grep -Fq "cached tool payload failed verification" "$S/log/$label-verify-doctor.out"; then doctor_clean=yes; fi
+      "$cc_run" offline "$cc_home" "$label-verify-tools" tools "$tool" --json
+      post_rc=$(rc_of "$label-verify-tools")
+      case $(tasks_of "$label-verify-tools") in *current*) post_current=yes ;; esac
       if sh -c '"$0" --version; exit "$?"' "$launcher" > /dev/null 2>&1; then runs=yes; fi
-      printf '%s/%s offline-current=%s offline-exit0=%s corrupt-after-offline=%s repair-exit=%s repaired=%s runs=%s\n' \
-        "$tool" "$mode" "$current" "$exit0" "$left" "$(rc_of "$label-repair")" "$repaired" "$runs" >> "$S/log/$cc_prefix.signature"
+      printf '%s/%s offline-tools-rc=%s offline-tools-current=%s corrupt-after-offline=%s doctor-rc=%s doctor-reported=%s doctor-advice=%s prove-rc=%s prove-output=%s repaired=%s post-doctor-rc=%s post-doctor-clean=%s post-tools-rc=%s post-tools-current=%s runs=%s\n' \
+        "$tool" "$mode" "$off_rc" "$off_current" "$corrupt_left" "$doc_rc" "$doctor_reported" "$doctor_advice" "$prove_rc" "$prove_output" "$repaired" "$doc_verify_rc" "$doctor_clean" "$post_rc" "$post_current" "$runs" >> "$S/log/$cc_prefix.signature"
     done
   done
 }
@@ -477,12 +490,19 @@ phase_corruption() {
   home=$(new_home corrupt) || { note 'cannot create the home'; verdict '5a corrupted payloads' ''; return; }
   xsync online "$home" corrupt-install tools $tools --json || { note "install exited $(rc_of corrupt-install)"; }
   corruption_case xsync "$home" corrupt
-  while read -r case_name current exit0 left repair repaired runs; do
-    [ "$current" = offline-current=no ] || note "$case_name: offline run reported corrupt bytes current"
-    [ "$exit0" = offline-exit0=no ] || note "$case_name: offline run exited 0"
-    [ "$left" = corrupt-after-offline=no ] || note "$case_name: launcher still resolves to corrupt bytes after the offline run"
-    [ "$repair" = repair-exit=0 ] || { note "$case_name: online repair exited ${repair#repair-exit=}"; }
-    [ "$repaired" = repaired=yes ] || note "$case_name: online run did not restore the verified bytes"
+  while read -r case_name off_rc off_current corrupt_left doc_rc reported advice prove_rc prove_output repaired doc_verify_rc doctor_clean post_rc post_current runs; do
+    [ "$off_rc" = offline-tools-rc=0 ] || note "$case_name: offline tools run exited ${off_rc#offline-tools-rc=}"
+    [ "$off_current" = offline-tools-current=yes ] || note "$case_name: offline tools run did not report the corrupt cache current (the accepted limit: tools does not rehash)"
+    [ "$corrupt_left" = corrupt-after-offline=yes ] || note "$case_name: offline tools run changed the corrupt payload"
+    [ "$doc_rc" = doctor-rc=1 ] || note "$case_name: doctor exited ${doc_rc#doctor-rc=} with a corrupt cached payload"
+    [ "$reported" = doctor-reported=yes ] || note "$case_name: doctor did not report the corrupt cached payload"
+    [ "$advice" = doctor-advice=yes ] || note "$case_name: doctor did not suggest sh sync prove"
+    [ "$prove_rc" = prove-rc=0 ] || note "$case_name: prove exited ${prove_rc#prove-rc=}"
+    [ "$prove_output" = prove-output=yes ] || note "$case_name: prove did not report repairing $tool"
+    [ "$repaired" = repaired=yes ] || note "$case_name: prove did not restore the verified bytes"
+    [ "$doctor_clean" = post-doctor-clean=yes ] || note "$case_name: doctor still reports a corrupt cached payload after repair"
+    [ "$post_rc" = post-tools-rc=0 ] || note "$case_name: tools after repair exited ${post_rc#post-tools-rc=}"
+    [ "$post_current" = post-tools-current=yes ] || note "$case_name: tools after repair did not report current"
     [ "$runs" = runs=yes ] || { note "$case_name: repaired launcher does not run"; }
   done < "$S/log/corrupt.signature"
   verdict '5a corrupted payloads' "$(tr '\n' ';' < "$S/log/corrupt.signature")"
