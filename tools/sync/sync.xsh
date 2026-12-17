@@ -334,7 +334,7 @@ proc auth_lines() -> List[sync_report.TaskLine] {
 }
 
 proc doctor_context() -> Result[sync_doctor.Context, Error] {
-  Ok(sync_doctor.Context(root: root, target: link_target()?, owned: link_state()?, platform: platform, switches: sync_links.read_switches(root)?,
+  Ok(sync_doctor.Context(root: root, target: link_target()?, owned: link_state()?, platform: platform, triple: triple, switches: sync_links.read_switches(root)?,
                          worker: worker_env()?, mail: mail_env()?, opencode: opencode_env()?))
 }
 
@@ -446,6 +446,41 @@ proc uninstall() -> Result[Int, Error] {
   Ok(0)
 }
 
+proc repair_cached_tools() -> Result[Unit, Error] {
+  let site = sync_locked.site(home()?, tools_lock, triple, ownership_file()?)?
+  let installed = sync_locked.installed_locked(site)?
+  if installed.len() == 0 { return Ok(()) }
+  var names: List[Str] = []
+  var labels: Map[Str] = {}
+  for entry in installed {
+    names = names.push(entry.lock_tool)
+    labels = labels.set(entry.lock_tool, entry.tool)
+  }
+  let verified = sync_locked.run_tool_check(root, site, "verify", names)?
+  if verified.code != 0 and verified.lines.len() == 0 {
+    let reason = if verified.err != "" { verified.err } else { "verify failed" }
+    return Err(DispatchError.Failed(f"could not verify cached tool payloads: {reason}"))
+  }
+  var failed: List[Str] = []
+  for line in verified.lines {
+    if line.status == .Failed { failed = failed.push(line.tool) }
+  }
+  if failed.len() == 0 { return Ok(()) }
+  let repaired = sync_locked.run_tool_check(root, site, "repair", failed)?
+  if repaired.code != 0 {
+    let shown = [f"{line.tool} {line.detail}" for line in repaired.lines]
+    let reason = if repaired.err != "" { repaired.err } else if shown.len() > 0 { shown.join(separator: "; ") } else { "repair failed" }
+    return Err(DispatchError.Failed(f"repairing cached tools failed: {reason}"))
+  }
+  for line in repaired.lines {
+    let label = labels.get(line.tool) ?? line.tool
+    if line.status == .Repaired or line.status == .Verified {
+      print f"repaired: {label} {line.detail}"
+    }
+  }
+  Ok(())
+}
+
 proc prove() -> Result[Int, Error] {
   for location in [home()?, link_target()?] {
     return Err(DispatchError.Failed("HOME and TARGET must be absolute paths")) when !location.starts_with(p"/")
@@ -462,6 +497,7 @@ proc prove() -> Result[Int, Error] {
   let lease = fs.lock(lease_path)?
   defer { fs.unlock(lease)? }
   sync_ownership.discard_abandoned(state)?
+  repair_cached_tools()?
   let manifest = sync_ownership.load(state)?
   let inventory = sync_uninstall.records(state)?
   let kache = if [item for item in inventory if item.kind == "K"].len() > 0 { managed_kache()? } else { home()? }

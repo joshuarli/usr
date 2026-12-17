@@ -35,6 +35,7 @@
    ".local/share/buildlib/cache": "dir 755",
    ".local/share/buildlib/cache/mold": "dir 755",
    ".local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9": "dir 755",
+   ".local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9/.buildlib-manifest": "file 644 text:buildlib-manifest 1\nl - - mold bin/ld.mold\nf 0755 37 2b20043f3ca712f73deb528ddc5d53929351d04e284b972cc50df73a259a0d38 bin/mold\nl - - ../../bin/mold libexec/mold/ld\nf 0644 8 c0c56958ef8be5c1979366896b7e0c7206949a5aa2b23f51429c7f56b10990d3 share/doc/mold/LICENSE\nend 4\n",
    ".local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9/bin": "dir 755",
    ".local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9/bin/ld.mold": "link mold",
    ".local/share/buildlib/cache/mold/08f9f099d3de68502bb36adfd094aeac4ddadcc30af571d56d6af32c7ba54ad9/bin/mold": "file 755 text:#!/bin/sh\nprintf '%s\\n' 'mold 3.0.0'\n",

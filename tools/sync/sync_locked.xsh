@@ -235,6 +235,121 @@ export proc discard_stale_stages(directory: Path) -> Result[List[Path], Error] {
   Ok(removed)
 }
 
+proc stage_owner_gone(name: Str, host: Str) -> Bool {
+  let owner = regex.compile("^\\.buildlib-stage-([0-9a-f]{64})-([1-9][0-9]{0,9})-[0-9a-f]{32}$")?.captures(name) ?? []
+  if owner.len() != 3 or owner[1] != host { return false }
+  let process_id = match owner[2].parse_int() {
+    Ok(value) => value
+    Err(_) => 0
+  }
+  if process_id < 1 or process_id > 2147483647 { return false }
+  match process.kill(process_id, signal: "0") {
+    Err(failure) => failure.errno == 3
+    Ok(_) => false
+  }
+}
+
+## Remove buildlib cache staging left by a killed install for this host with a dead owner pid; the caller holds the writer lease.
+export proc discard_stale_cache_stages(cache: Path) -> Result[List[Path], Error] {
+  return Ok([]) when (cache.is_symlink() ?? false) or !followed_dir(cache)
+  let host = hash.sha256(bytes.from_text(system.hostname()?)).hex()
+  let uid = unix.id()?.euid
+  var removed: List[Path] = []
+  let tools = fs.children(cache)? |> collect()
+  for tool_entry in tools {
+    let tool_kind = match fs.stat(tool_entry.path, follow_symlinks: false) {
+      Ok(found) => found.kind
+      Err(_) => ""
+    }
+    if tool_kind != "dir" { continue }
+    let entries = match fs.children(tool_entry.path) {
+      Ok(found) => found |> collect()
+      Err(_) => []
+    }
+    for entry in entries {
+      if !stage_owner_gone(entry.name, host) { continue }
+      let info = fs.stat(entry.path, follow_symlinks: false)
+      let kind = match info { Ok(found) => found.kind, Err(_) => "" }
+      let mode = match info { Ok(found) => found.mode.bit_and(0o777), Err(_) => 0 }
+      let owner = match info { Ok(found) => found.uid, Err(_) => 0 }
+      if kind != "dir" or mode != 0o700 or owner != uid { continue }
+      entry.path.remove()?
+      removed = removed.push(entry.path)
+    }
+  }
+  Ok(removed)
+}
+
+## One cached locked tool sync has selected in its state record.
+export type InstalledTool = {tool: Str, lock_tool: Str}
+
+## What buildlib's manifest checker reported for one cache entry.
+export enum ToolCheckStatus { Verified, Repaired, Unverifiable, Failed }
+
+## One parsed line of buildlib's manifest checker output.
+export type ToolCheckLine = {tool: Str, status: ToolCheckStatus, detail: Str}
+
+## The output of one buildlib manifest check or repair child.
+export type CachedCheck = {code: Int, lines: List[ToolCheckLine], err: Str}
+
+proc tool_check_status(token: Str) -> Result[ToolCheckStatus, Error] {
+  match token {
+    "verified" => Ok(.Verified)
+    "repaired" => Ok(.Repaired)
+    "unverifiable" => Ok(.Unverifiable)
+    "failed" => Ok(.Failed)
+    else => Err(tool_cache.CacheError.Invalid(f"unexpected buildlib check status: {token}"))
+  }
+}
+
+## Convert one line of buildlib's manifest checker output into a typed result, refusing unrecognized text.
+export proc parse_tool_check_line(line: Str) -> Result[ToolCheckLine, Error] {
+  let found = regex.compile("^([A-Za-z0-9][A-Za-z0-9_.-]*) (verified|repaired|unverifiable|failed) (.+)$")?.captures(line) ?? []
+  if found.len() != 4 {
+    return Err(tool_cache.CacheError.Invalid(f"unexpected buildlib check output: {line}"))
+  }
+  Ok(ToolCheckLine(tool: found[1], status: tool_check_status(found[2])?, detail: found[3]))
+}
+
+## The locked tools whose state record names the pinned release, as buildlib cache entries to verify.
+export proc installed_locked(site: Site) -> Result[List[InstalledTool], Error] {
+  var found: List[InstalledTool] = []
+  var seen: Map[Bool] = {}
+  for tool in TOOLS {
+    guard let selected = activation(site, tool)? else { continue }
+    if selected.lock_tool in seen { continue }
+    let record = pinned_digest(site, selected.lock_tool) ?? ""
+    if record == "" { continue }
+    if state_text(site, selected.state) == record {
+      seen = seen.set(selected.lock_tool, true)
+      found = found.push(InstalledTool(tool: tool, lock_tool: selected.lock_tool))
+    }
+  }
+  Ok(found)
+}
+
+## Run buildlib's manifest verify or repair for tools in the sync process runtime.
+export proc run_tool_check(root: Path, site: Site, action: Str, tools: List[Str]) -> Result[CachedCheck, Error] {
+  let script = fp"{root}/tools/sync/sync_tool_check.xsh"
+  if !followed_file(script) {
+    return Err(tool_cache.CacheError.Invalid(f"missing {script}"))
+  }
+  let exe = applet.current_exe()?
+  let scratch = fs.tempdir()?
+  defer { scratch.close()? }
+  let out = fp"{scratch.host_path()?}/out"
+  let errfile = fp"{scratch.host_path()?}/err"
+  let argv = [exe.display(), script.display(), action, site.lock.display(), site.cache.display(), site.triple] + tools
+  let status = process.run(process.command_argv(exe.display(), argv, stdin: p"/dev/null", stdout: out, stderr: errfile))?
+  let code = if status.signaled() { 0 - status.signal_number()? } else { status.exit_code() ?? 1 }
+  var lines: List[ToolCheckLine] = []
+  for line in (out.read_text() ?? "").lines() {
+    let trimmed = line.trim()
+    if trimmed != "" { lines = lines.push(parse_tool_check_line(trimmed)?) }
+  }
+  Ok(CachedCheck(code: code, lines: lines, err: (errfile.read_text() ?? "").trim()))
+}
+
 ## Replace a path with a symlink in one rename.
 export proc link_symlink(link: Path, target: Str) -> Result[Unit, Error] {
   sync_ownership.discard_temporaries(link.parent(), link.name())?

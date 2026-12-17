@@ -4,6 +4,7 @@ use sync_bridges
 use sync_capabilities
 use sync_host
 use sync_inventory
+use sync_locked
 use sync_ownership
 use sync_uninstall
 
@@ -13,7 +14,7 @@ const MAIL_TABLE = "^\\[mcp_servers.agent-mail\\]"
 const UNBOUND_DIRECTORIES = ["/usr/local/sbin", "/usr/local/bin", "/usr/sbin", "/usr/bin", "/sbin", "/bin"]
 
 ## What doctor inspects: the checkout, the link target, the ownership record, the host platform, the harness switches, and the helper environments sync already builds.
-export type Context = {root: Path, target: Path, owned: Path, platform: Str, switches: Map[Bool], worker: sync_bridges.WorkerEnv,
+export type Context = {root: Path, target: Path, owned: Path, platform: Str, triple: Str, switches: Map[Bool], worker: sync_bridges.WorkerEnv,
                        mail: sync_bridges.MailEnv, opencode: sync_bridges.OpencodeEnv}
 
 type Log = {out: List[Str], err: List[Str], issues: Int, shown: Int}
@@ -243,6 +244,50 @@ proc tools_section(ctx: Context, log: Log, scratch: Path) -> Result[Log, Error] 
   Ok(if missing == 0 { ok(next, "default tool launchers exist") } else { problem(next, f"{missing} default tool launchers are missing") })
 }
 
+proc cached_tools_section(ctx: Context, log: Log) -> Result[Log, Error] {
+  let site = match sync_locked.site(ctx.target, fp"{ctx.root}/tools/sync/tools.lock.json", ctx.triple, ctx.owned) {
+    Ok(found) => found
+    Err(failure) => { return Ok(warn(log, f"could not inspect cached tools: {failure.message}")) }
+  }
+  let installed = match sync_locked.installed_locked(site) {
+    Ok(found) => found
+    Err(failure) => { return Ok(warn(log, f"could not inspect cached tools: {failure.message}")) }
+  }
+  return Ok(log) when installed.len() == 0
+  var names: List[Str] = []
+  var labels: Map[Str] = {}
+  for entry in installed {
+    names = names.push(entry.lock_tool)
+    labels = labels.set(entry.lock_tool, entry.tool)
+  }
+  let checked = match sync_locked.run_tool_check(ctx.root, site, "verify", names) {
+    Ok(found) => found
+    Err(failure) => { return Ok(problem(log, f"could not verify cached tool payloads: {failure.message}")) }
+  }
+  var next = say(log, "cached tools:")
+  if checked.err != "" { next = say(next, checked.err) }
+  var failures = 0
+  var unverifiable = 0
+  for line in checked.lines {
+    let label = labels.get(line.tool) ?? line.tool
+    if line.status == .Failed {
+      next = problem(next, f"cached tool payload failed verification: {label}: {line.detail}")
+      failures += 1
+    } else if line.status == .Unverifiable {
+      next = warn(next, f"cached tool payload cannot be verified: {label}: {line.detail}")
+      unverifiable += 1
+    }
+  }
+  if checked.code != 0 and failures == 0 and unverifiable == 0 {
+    next = problem(next, if checked.err != "" { f"could not verify cached tool payloads: {checked.err}" } else { "cached tool verification failed" })
+  }
+  if failures == 0 and unverifiable == 0 and checked.code == 0 and checked.err == "" {
+    return Ok(ok(next, "cached tool payloads verify"))
+  }
+  if failures > 0 { next = say(next, "sh sync prove repairs cached tool payloads that fail verification") }
+  Ok(next)
+}
+
 proc bridge_wanted(ctx: Context, harness: Str) -> Bool {
   !enabled(ctx, BRIDGE) or (enabled(ctx, harness) and executable(fp"{ctx.target}/.local/bin/{harness}"))
 }
@@ -394,6 +439,7 @@ proc inspect(ctx: Context, scratch: Path, quiet: Bool) -> Result[Log, Error] {
   log = show(links_section(ctx, log, scratch)?, quiet)
   log = show(owned_section(ctx, log)?, quiet)
   log = show(tools_section(ctx, log, scratch)?, quiet)
+  log = show(cached_tools_section(ctx, log)?, quiet)
   log = show(agent_section(ctx, log)?, quiet)
   if ctx.platform == "darwin" {
     log = macos_section(ctx, log, scratch, quiet)?
