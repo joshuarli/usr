@@ -367,3 +367,53 @@ tools/pi-subagent-bridge run test:fx` -> exit `0`, 51/51 tests passed;
 `TMPDIR="$PWD/.work/tmp" npm --prefix tools/pi-subagent-bridge run typecheck`
 -> exit `0`; `env -u USR_NATIVE_PARENT TMPDIR="$PWD/.work/tmp" node --test
 tools/pi-subagent-bridge/test/usage-record.test.ts` -> exit `0`, 5/5 passed.
+
+## Addendum: repeated multi-file pass (2026-12-17)
+
+This pass closes USR-220's remaining acceptance: five bounded multi-file jobs
+and one same-session continuation on the fork release binary carried into usr
+by `release-5c344d9a264d415147260e62868f3bed5cb5f0e3`. Binary
+`/Users/josh/.local/bin/fx` sha256
+`088d22ce3fd2491be7087876bdfc80cc41654a188a6e38b1f5562ad873b12d90`; working
+tree base `53bef089` (`backlog-2026-12-17`) plus the `--direct` runner change
+below. Provider/model/effort stayed `opencode-go` / `deepseek-v4.1-flash` /
+`high`; the job budget stayed bounded at 900000 ms wall and 20 model steps.
+`harnesses.json` temporarily set `fx-worker: true` for the experimental
+direct bridge and was restored to the committed `false` after the run.
+
+Command per job (first job added `--continuation`; later jobs ran without it):
+
+```sh
+TMPDIR="$PWD/.work/tmp" node tools/pi-subagent-bridge/experiment/fx/live-followup.mjs \
+  /Users/josh/.local/bin/fx multi --direct
+```
+
+`live-followup.mjs` gained `--direct` because the fork fleet profile admits
+only the exact approved OpenCode Go base URL and rejects the recording loopback
+proxy with `FleetEndpointNotApproved`; direct runs use
+`https://opencode.ai/inference/go/openai/v1` and therefore do not record SSE
+bodies. No `stream_error` occurred in this pass, so no recurrence capture was
+triggered; capturing a recurrence through a proxy remains unavailable under the
+current fleet profile.
+
+| Job | State | ACCEPTANCE line | Parent checks | Wall ms | Input/output tokens | Failure |
+| --- | --- | --- | --- | ---: | --- | --- |
+| 1 | succeeded | met | pass | 120016 | 137685 / 6760 | none |
+| 2 | succeeded | met | fail | 127497 | 140775 / 7927 | ts lacks `settled_balance` |
+| 3 | incomplete | not_met | fail | 75795 | 46792 / 6372 | ts lacks `settled_balance` |
+| 4 | incomplete | not_met | fail | 69886 | 23181 / 7149 | ts lacks `settled_balance` |
+| 5 | incomplete | not_met | fail | 54523 | 60210 / 5336 | Python `test_balance` failed |
+
+Protocol-clean rate: **5/5** (no ACP protocol failure, no `stream_error`, no
+`ConflictingIdentity`). Parent acceptance rate: **1/5**. Every job modified the
+five fixture files; no job failed at the provider stream boundary.
+
+Same-session continuation (job 1): attempted, accepted, native session identity
+retained, resumed state `succeeded`, parent checks passed, `identity_retained:
+true`. It consumed the planned single continuation; no extra live jobs or
+continuations were run.
+
+Conclusion: provider-stream protocol reliability is established on the pinned
+fork binary (5/5 protocol-clean), while multi-file task acceptance remains low
+(1/5 parent-accepted; the common failure is a wrong TS rename plus one Python
+assertion failure). FX production promotion is not approved by this evidence.

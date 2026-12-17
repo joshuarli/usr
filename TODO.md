@@ -11,15 +11,6 @@ Next: 228
 - **Effort:** M
 - **Blocked by:** hardware: disposable macOS arm64 host or VM for the macOS apply lifecycle since a scratch-HOME run mutates the real brew prefix and launchd session, external: joshuarli/play publishes a linux x86_64 release bundling librust_fontconfig.so.5.0.2 (usr-side failed-install residue fixed 2026-12-16; asset defect root-caused in play scripts/release-linux.sh)
 
-### USR-220 · P2 · FX multi-file acceptance and provider-stream reliability remain unproven live
-
-- **Area:** Delegation
-- **Where:** docs/verification/fx-live-qualification-2026-12-16.md; tools/pi-subagent-bridge experiment/fx live pilot
-- **Problem:** USR-87 closed on the 2026-12-16 pilot, but that evidence is mixed: scout and focused fix passed live, while the multi-file job hit upstream ConflictingIdentity (now classified as a named stream_error) and its protocol-clean retry still failed task acceptance on output quality (same failure shape as the Pi diagnostic run). FX can do useful live work; it has not yet demonstrated reliable substitution for Pi on multi-file tasks, and the original conflicting SSE field was not captured.
-- **Recommendation:** OpenRouter ZDR route is gated-unavailable (no ZDR endpoint for deepseek-v4.1-flash-1214), so matched live runs use the Go route only. Remaining acceptance: the repeated bounded multi-file pass (≥5 jobs + same-session continuation) on the fork release binary carried into usr by the release-5c344d9a pin, recording protocol-clean rate, acceptance rate, and SSE capture on any stream_error recurrence. Landed meanwhile: fork F2 classified ConflictingIdentity as typed ACP -32002 (no reducer false positive demonstrated across 20 fixtures + 3 clean live jobs), accounting reconciled live fork-side and bridge-side, final cache measurement 99.598% steady-state on the release binary (fx repo docs/verification/fx-final-cache-measurement-2026-12-16.md).
-- **Fix with:** root-cause
-- **Effort:** M
-
 ### USR-223 · P2 · player linux x86_64 release does not run: missing librust_fontconfig.so.5.0.2
 
 - **Area:** Sync
