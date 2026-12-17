@@ -1,6 +1,7 @@
 ##! Discover, plan, and apply declared dotfile links with Python sync's ownership and journal formats.
 
 use sync_ownership
+use sync_json_text
 
 ## Unsafe declarations, refused mutations, and invalid harness policy.
 export error LinkError = Invalid | Apply | Policy | Journal
@@ -34,7 +35,9 @@ export const CONTEXT_HARNESSES = [
   [".copilot", "copilot"], [".fx", "fx"], [".config/muse", "muse"], [".config/dsh", "deepseek"], [".dsh", "deepseek"],
 ]
 const CODE_DECLARED_LINKS = [[".claude/skills", ".agents/skills"]]
-const GENERATED_CONFIGS = [[".codex/config.toml", "darwin"]]
+const GENERATED_CONFIGS = [".codex/config.toml", ".claude/settings.json", ".config/muse/settings.json", ".config/opencode/opencode.json"]
+const WORK_MCPS = ["devinfra-mcp", "gocd", "hex", "linear", "notion", "sentry", "slack"]
+const WORK_PLUGIN = "slack@claude-plugins-official"
 const GENERATED_MODE = 420
 const LEGACY_UNRECORDED_LINKS = [
   [".claude/AGENTS.md", "../.codex/AGENTS.md"],
@@ -86,11 +89,55 @@ proc node_repl_block(home: Str) -> Str {
   ].join(separator: "\n") + "\n"
 }
 
-proc generated_config(source: Path, target: Path) -> Result[Str, Error] {
-  let base = source.read_text()?
+proc generated_config(base: Str, target: Path) -> Str {
   let terminated = if base.ends_with("\n") { base } else { base + "\n" }
   let relocated = terminated.replace("/Users/josh", with: target.display())
-  Ok(relocated + "\n" + node_repl_block(target.display()))
+  relocated + "\n" + node_repl_block(target.display())
+}
+
+## Project the tracked Codex MCP tables, leaving every unrelated table unchanged.
+proc work_codex_config(base: Str, work: Bool) -> Str? {
+  var output: List[Str] = []
+  var dropping = false
+  var changed = false
+  for line in base.split("\n") {
+    let header = line.trim()
+    if header.starts_with("[") {
+      dropping = [name for name in WORK_MCPS if header == f"[mcp_servers.{name}]" or header.starts_with(f"[mcp_servers.{name}.")].len() > 0
+      if dropping { changed = true }
+    }
+    if !dropping { output = output.push(line) }
+  }
+  if !changed { null } else if work { base } else { output.join(separator: "\n") }
+}
+
+## Project only managed work integrations; the source and other settings stay unchanged.
+proc work_json_config(base: Str, relative: Str, work: Bool) -> Result[Str?, Error] {
+  let parent = match relative {
+    ".claude/settings.json" => "enabledPlugins"
+    ".config/muse/settings.json" => "mcpServers"
+    else => "mcp"
+  }
+  return Ok(null) when !("\"" + parent + "\"" in base)
+  var found = sync_json_text.tokens(base)?
+  let container = if let at = sync_json_text.lookup(found, 0, parent) { at } else { return Ok(null) }
+  return Err(LinkError.Policy(f"{relative}: expected {parent} object")) when found[container].kind != "{"
+  let servers = if relative == ".config/opencode/opencode.json" {
+    if let at = sync_json_text.lookup(found, container, "servers") { at } else { return Ok(null) }
+  } else { container }
+  return Err(LinkError.Policy(f"{relative}: expected MCP/plugin object")) when found[servers].kind != "{"
+  let names = if relative == ".claude/settings.json" { [WORK_PLUGIN] } else { WORK_MCPS }
+  let present = [name for name in names if sync_json_text.lookup(found, servers, name) != null]
+  return Ok(null) when present.len() == 0
+  return Ok(base) when work
+  for name in present {
+    if relative == ".claude/settings.json" {
+      found = sync_json_text.set_member(found, servers, name, sync_json_text.tokens("false")?)
+    } else {
+      found = sync_json_text.remove_member(found, servers, name)
+    }
+  }
+  Ok(sync_json_text.render(found, false)? + "\n")
 }
 
 pure beneath(relative: Str, ancestor: Str) -> Bool {
@@ -340,7 +387,7 @@ proc add(specs: Map[Spec], spec: Spec) -> Result[Map[Spec], Error] {
 }
 
 ## Discover every declared link across the base and platform layers without touching the target.
-export proc discover(root: Path, target: Path, platform: Str) -> Result[Discovery, Error] {
+export proc discover(root: Path, target: Path, platform: Str, host: Str = "") -> Result[Discovery, Error] {
   if followed_kind(target) != "dir" {
     return Err(LinkError.Invalid(f"target directory does not exist: {target}"))
   }
@@ -387,11 +434,17 @@ export proc discover(root: Path, target: Path, platform: Str) -> Result[Discover
       specs = specs.set(relative, Spec(relative: relative, source: home_target.source, layer: home_target.layer, directory: false, home_text: text, content: null))
     }
   }
-  for pair in GENERATED_CONFIGS {
-    let relative = pair[0]
-    if platform != pair[1] or relative not in specs { continue }
+  let hostname = if host == "" { system.hostname() ?? "" } else { host }
+  let work = hostname.split(".")[0] == "sentry"
+  for relative in GENERATED_CONFIGS {
+    if relative not in specs { continue }
     let existing = specs.get(relative)?
-    let content = generated_config(existing.source, target_real)?
+    let base = existing.source.read_text()?
+    let projected = if relative == ".codex/config.toml" { work_codex_config(base, work) } else { work_json_config(base, relative, work)? }
+    let content: Str? = if relative == ".codex/config.toml" and platform == "darwin" {
+      generated_config(projected ?? base, target_real)
+    } else { projected }
+    if content == null { continue }
     specs = specs.set(relative, Spec(relative: relative, source: existing.source, layer: existing.layer, directory: false,
                                      home_text: null, content: content))
   }
