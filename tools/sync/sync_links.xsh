@@ -794,6 +794,10 @@ proc claim_intent(owner: Ledger, kind: Str, location: Path) -> Result[Ledger, Er
   Ok(claimed)
 }
 
+proc own_generated(owner: Ledger, location: Path) -> Result[Ledger, Error] {
+  own(owner, "F", location)
+}
+
 proc own(owner: Ledger, kind: Str, location: Path) -> Result[Ledger, Error] {
   let line = f"{kind}\t{location}"
   return Err(LinkError.Apply("sync ownership paths cannot contain a line break")) when "\n" in line or "\r" in line
@@ -986,7 +990,7 @@ export proc apply(plan: Plan, ownership: Path) -> Result[List[Str], Error] {
       continue
     }
     if action.kind == "prove" {
-      owner = own(owner, "F", action.path)?
+      owner = own_generated(owner, action.path)?
       performed = performed.push(f"LINK: {action.path} -> generated")
       continue
     }
@@ -1003,7 +1007,7 @@ export proc apply(plan: Plan, ownership: Path) -> Result[List[Str], Error] {
       } else {
         return Err(LinkError.Apply(f"unsupported generated action {action.kind}: {action.path}"))
       }
-      owner = own(owner, "F", action.path)?
+      owner = own_generated(owner, action.path)?
       performed = performed.push(f"LINK: {action.path} -> generated")
       continue
     }

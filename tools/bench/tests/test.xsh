@@ -469,8 +469,9 @@ proc relative_paths_follow_posixpath() -> Result[Unit, Error] {
 }
 
 proc a_backlog_has_the_requested_tickets_in_priority_order() -> Result[Unit, Error] {
-  let seed = "Prefix: X\nNext: 3\n\n### X-1 · P1 · first title\n\n- **Area:** A\n\n### X-2 · P2 · second title\n\n- **Area:** B\n"
+  let seed = "Prefix: X\nNext: 3\n\n### X-1 · P1 · first title\n\n- **Area:** A\n- **Blocked by:** X-2, other/repo:Y-1\n\n### X-2 · P2 · second title\n\n- **Area:** B\n"
   let made = oracle.backlog(seed, 5, "BEN")?
+  expect("**Blocked by:**" not in made, "source dependency metadata must not follow cloned ticket IDs")?
   let order = [line for line in made.lines() if line.starts_with("### ")]
   expect(order == ["### BEN-4 · P1 · second title", "### BEN-1 · P2 · first title", "### BEN-5 · P2 · first title", "### BEN-2 · P3 · second title", "### BEN-3 · P4 · first title"],
          "ticket order " + order.join(separator: " | "))?
