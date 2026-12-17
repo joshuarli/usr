@@ -5,7 +5,7 @@ and renders the existing Markdown handoff draft from it. It is read-only: it
 never launches the source CLI, resumes a session, imports credentials, or writes
 into the source harness's state.
 
-It currently reads Claude Code, Codex, Pi, OpenCode, Devin, and Antigravity. The
+It currently reads Claude Code, Codex, Pi, OpenCode, Devin, Antigravity, and FX. The
 other harnesses documented in `resume-session` still use their native transcript
 paths manually until a tested reader exists.
 
@@ -84,6 +84,11 @@ guesses.
 | OpenCode | `$XDG_DATA_HOME/opencode/opencode.db` | `session_v2.id` |
 | Devin | `$DEVIN_SESSIONS_DIR` or `$XDG_DATA_HOME/devin/cli/transcripts`; `sessions.db` supplies metadata | root `session_id` |
 | Antigravity | `$ANTIGRAVITY_HOME/brain` (default `~/.gemini/antigravity-cli/brain`) | conversation directory name |
+| FX | `$FX_HOME/sessions/v2` (default `~/.fx/sessions/v2`) | session directory name and first `session_created` record's `id` |
+
+FX logs include only turns with a `turn_committed` record; uncommitted trailing
+events and interrupted turns are skipped. A tool result uses its stored blob from
+`blobs/` when `artifact_ref` names one, falling back to the inline `preview`.
 
 SQLite databases are opened read-only through the runtime's `sqlite` module. JSONL files are read as bytes and parsed
 one record at a time, so a malformed line is counted and skipped instead of

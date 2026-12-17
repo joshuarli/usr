@@ -13,12 +13,12 @@ export const USAGE = "usage: session-inspect [-h] [--version] {inspect,handoff} 
 
 ## The usage text of the inspect command.
 export const INSPECT_USAGE = """usage: session-inspect inspect [-h] [--home HOME] [--dir DIR] [--json]
-                               {claude,codex,pi,opencode,devin,antigravity}
+                               {claude,codex,pi,opencode,devin,antigravity,fx}
                                session_id"""
 
 ## The usage text of the handoff command.
 export const HANDOFF_USAGE = """usage: session-inspect handoff [-h] [--home HOME] [--dir DIR] [--output OUTPUT]
-                               {claude,codex,pi,opencode,devin,antigravity}
+                               {claude,codex,pi,opencode,devin,antigravity,fx}
                                session_id"""
 
 ## The full help of the program.
@@ -50,7 +50,7 @@ Verify an exact session ID, or resolve latest in a directory, and print
 ordered events, workspace, lineage and read extent.
 
 positional arguments:
-  {claude,codex,pi,opencode,devin,antigravity}
+  {claude,codex,pi,opencode,devin,antigravity,fx}
   session_id            exact ID or latest
 
 options:
@@ -70,7 +70,7 @@ Render the session record as a short handoff without resuming the source
 agent.
 
 positional arguments:
-  {claude,codex,pi,opencode,devin,antigravity}
+  {claude,codex,pi,opencode,devin,antigravity,fx}
   session_id            exact ID or latest
 
 options:

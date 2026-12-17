@@ -14,7 +14,7 @@ type Invocation = {command: Action, harness: transcript.Harness, target: Target,
 ## The outcome of parsing: text to show, a usage error, or a request to run.
 enum Parsed { Show(Str), Usage(Str, Str), Run(Invocation) }
 
-const HARNESSES = "'claude', 'codex', 'pi', 'opencode', 'devin', 'antigravity'"
+const HARNESSES = "'claude', 'codex', 'pi', 'opencode', 'devin', 'antigravity', 'fx'"
 const SESSION_ID = rx"^[A-Za-z0-9][A-Za-z0-9._-]*$"
 
 proc harness_of(name: Str) -> transcript.Harness? {
@@ -25,6 +25,7 @@ proc harness_of(name: Str) -> transcript.Harness? {
     "opencode" => transcript.Opencode
     "devin" => transcript.Devin
     "antigravity" => transcript.Antigravity
+    "fx" => transcript.Fx
     else => null
   }
 }

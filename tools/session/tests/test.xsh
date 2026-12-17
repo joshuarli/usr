@@ -7,7 +7,7 @@ error TestError = Failed(message: Str)
 type Run = {code: Int, out: Str, err: Str}
 
 const UNSET = ["-u", "CLAUDE_CONFIG_DIR", "-u", "CODEX_HOME", "-u", "PI_CODING_AGENT_SESSION_DIR", "-u", "PI_CODING_AGENT_DIR",
-               "-u", "XDG_DATA_HOME", "-u", "ANTIGRAVITY_HOME", "-u", "DEVIN_SESSIONS_DIR"]
+               "-u", "XDG_DATA_HOME", "-u", "ANTIGRAVITY_HOME", "-u", "DEVIN_SESSIONS_DIR", "-u", "FX_HOME"]
 
 let source = Path(args[0])
 let launcher = fp"{source}/dotfiles/base/.local/bin/session-inspect"
@@ -260,6 +260,86 @@ proc antigravity_reads_transcript_and_subagent_registry() -> Result[Unit, Error]
   expect("workspace not recorded" in [view.string(item) ?? "" for item in view.elements(view.member(found, "unknowns"))], "unknowns")
 }
 
+proc fx_records_committed_turns_and_full_blob_results() -> Result[Unit, Error] {
+  let home = fresh("fx")?
+  let directory = fp"{home}/.fx/sessions/v2/fxmain"
+  let blob = fp"{directory}/blobs/abcdef0123456789"
+  jsonl(fp"{directory}/log.jsonl", [
+    r"""{"v":1,"seq":1,"ts":1797536115571,"kind":"session_created","id":"fxmain","workspace":"/repo","role":"root","host":"app"}""",
+    r"""{"v":1,"seq":2,"ts":1797536115571,"kind":"turn_started","turn":1}""",
+    r"""{"v":1,"seq":3,"ts":1797536115571,"kind":"item","turn":1,"type":"user","data":{"text":"Fix"}}""",
+    r"""{"v":1,"seq":4,"ts":1797536115572,"kind":"item","turn":1,"type":"assistant_running","data":{"text":"Plan"}}""",
+    r"""{"v":1,"seq":5,"ts":1797536115573,"kind":"item","turn":1,"type":"assistant","data":{"text":"Plan"}}""",
+    r"""{"v":1,"seq":6,"ts":1797536115574,"kind":"item","turn":1,"type":"tool_call","data":{"call_id":"c1","tool_name":"shell","arguments_json":"{\"command\":\"ls\"}"}}""",
+    r"""{"v":1,"seq":7,"ts":1797536115575,"kind":"item","turn":1,"type":"tool_result","data":{"call_id":"c1","tool_name":"shell","status":"success","artifact_ref":"result-abcdef0123456789.txt","preview":"[preview]"}}""",
+    r"""{"v":1,"seq":8,"ts":1797536115576,"kind":"turn_committed","turn":1}""",
+    r"""{"v":1,"seq":9,"ts":1797536115577,"kind":"turn_started","turn":2}""",
+    r"""{"v":1,"seq":10,"ts":1797536115578,"kind":"item","turn":2,"type":"user","data":{"text":"uncommitted"}}""",
+    r"""{"v":1,"seq":11,"ts":1797536115579,"kind":"item","turn":2,"type":"assistant","data":{"text":"later"}}"""
+  ])?
+  blob.parent().mkdir(true)?
+  blob.write("full result text")?
+  let found = inspect(home, "fx", "fxmain")?
+  let session = view.member(found, "session")
+  let extent = view.member(session, "extent")
+  let lineage = view.member(found, "lineage")
+  expect(view.text_member(session, "workspace") == "/repo", "workspace")?
+  expect(view.integer(view.member(extent, "committed_turns")) == 1, "committed turns")?
+  expect(kinds(found) == ["message", "message", "tool_call", "tool_result"], "kinds " + kinds(found).join(separator: ","))?
+  expect(view.text_member(lineage, "relation") == "root" and view.member(lineage, "parent_id") == null, "lineage")?
+  let events = events_of(found)
+  expect(view.text_member(events[0], "timestamp") == "2026-12-17T19:35:15Z", "timestamp")?
+  expect(view.text_member(events[2], "tool") == "shell" and view.text_member(events[2], "text") == "{\"command\": \"ls\"}", "tool call")?
+  expect(view.text_member(events[3], "text") == "full result text" and view.text_member(events[3], "status") == "reported", "blob result")?
+  expect(view.text_member(events[3], "call_id") == "c1", "result call id")?
+  expect([view.text_member(item, "text") ?? "" for item in events if view.text_member(item, "text") == "later" or view.text_member(item, "text") == "uncommitted"].is_empty(), "uncommitted turn skipped")?
+  let draft = tool(home, ["handoff", "fx", "fxmain"])?
+  expect(draft.code == 0 and "# Session handoff: fx fxmain" in draft.out and "full result text" in draft.out, f"handoff: {draft.code} {draft.err}")?
+  jsonl(fp"{home}/.fx/sessions/v2/fxopen/log.jsonl", [
+    r"""{"v":1,"seq":1,"ts":1797536115571,"kind":"session_created","id":"fxopen","workspace":"/repo","role":"root"}""",
+    r"""{"v":1,"seq":2,"ts":1797536115572,"kind":"item","turn":1,"type":"user","data":{"text":"open"}}"""
+  ])?
+  let open = inspect(home, "fx", "fxopen")?
+  expect(events_of(open).is_empty(), "no committed events")?
+  expect("no committed turn recorded" in [view.string(item) ?? "" for item in view.elements(view.member(open, "unknowns"))], "open unknown")
+}
+
+proc fx_child_lineage_and_latest() -> Result[Unit, Error] {
+  let home = fresh("fx-lineage")?
+  let repo = fresh("fx-repo")?
+  let dir = repo.display()
+  let old = fp"{home}/.fx/sessions/v2/fxold"
+  let fresh = fp"{home}/.fx/sessions/v2/fxnew"
+  let child = fp"{home}/.fx/sessions/v2/fxchild"
+  jsonl(fp"{old}/log.jsonl", [
+    f"""{{"v":1,"seq":1,"ts":1700000000000,"kind":"session_created","id":"fxold","workspace":"{dir}","role":"root"}}""",
+    r"""{"v":1,"seq":2,"ts":1700000000000,"kind":"item","turn":1,"type":"user","data":{"text":"old"}}""",
+    r"""{"v":1,"seq":3,"ts":1700000000000,"kind":"turn_committed","turn":1}"""
+  ])?
+  jsonl(fp"{fresh}/log.jsonl", [
+    f"""{{"v":1,"seq":1,"ts":1700000001000,"kind":"session_created","id":"fxnew","workspace":"{dir}","role":"root"}}""",
+    r"""{"v":1,"seq":2,"ts":1700000001000,"kind":"item","turn":1,"type":"user","data":{"text":"new"}}""",
+    r"""{"v":1,"seq":3,"ts":1700000001000,"kind":"turn_committed","turn":1}"""
+  ])?
+  jsonl(fp"{child}/log.jsonl", [
+    f"""{{"v":1,"seq":1,"ts":1700000002000,"kind":"session_created","id":"fxchild","workspace":"{dir}","role":"child","host":"child","parent":"fxnew"}}""",
+    r"""{"v":1,"seq":2,"ts":1700000002000,"kind":"item","turn":1,"type":"user","data":{"text":"child"}}""",
+    r"""{"v":1,"seq":3,"ts":1700000002000,"kind":"turn_committed","turn":1}"""
+  ])?
+  let lineage = view.member(inspect(home, "fx", "fxchild")?, "lineage")
+  expect(view.text_member(lineage, "parent_id") == "fxnew" and view.text_member(lineage, "relation") == "subagent", "child lineage")?
+  let found = tool(home, ["inspect", "fx", "latest", "--dir", dir, "--json"])?
+  expect(found.code == 0, f"latest: {found.code} {found.err}")?
+  expect(view.text_member(view.member(json.decode(found.out)?, "session"), "id") == "fxnew", "latest id")?
+  let missing = tool(home, ["inspect", "fx", "missing"])?
+  expect(missing.code == 1 and "no fx session" in missing.err, f"missing: {missing.code} {missing.err}")?
+  jsonl(fp"{home}/.fx/sessions/v2/other/log.jsonl", [
+    r"""{"v":1,"seq":1,"ts":1700000003000,"kind":"session_created","id":"elsewhere","workspace":"/repo","role":"root"}"""
+  ])?
+  let mismatch = tool(home, ["inspect", "fx", "other"])?
+  expect(mismatch.code == 1 and "records elsewhere, not other" in mismatch.err, f"mismatch: {mismatch.code} {mismatch.err}")
+}
+
 proc trailing_blank_lines_do_not_hide_a_malformed_final_record() -> Result[Unit, Error] {
   let home = fresh("trailing")?
   let main = claude(home)?
@@ -503,6 +583,8 @@ let results = [
   report("devin uses transcript and database metadata", devin_uses_transcript_and_database_metadata()),
   report("devin database follows the main chain", devin_database_follows_the_main_chain()),
   report("antigravity reads transcript and subagent registry", antigravity_reads_transcript_and_subagent_registry()),
+  report("fx records committed turns and full blob results", fx_records_committed_turns_and_full_blob_results()),
+  report("fx child lineage and latest", fx_child_lineage_and_latest()),
   report("trailing blank lines do not hide a malformed final record", trailing_blank_lines_do_not_hide_a_malformed_final_record()),
   report("missing mismatched and invalid ids fail explicitly", missing_mismatched_and_invalid_ids_fail_explicitly()),
   report("latest resolves by recorded workspace and timestamps", latest_resolves_by_recorded_workspace_and_timestamps()),

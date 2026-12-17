@@ -655,6 +655,134 @@ export proc antigravity(root: Path, identifier: Str) -> Result[transcript.Transc
                        ["workspace not recorded"] + (if parent == null { ["parent session not recorded"] } else { [] })))
 }
 
+proc fx_home(root: Path) -> Path {
+  environment_path("FX_HOME", fp"{root}/.fx")
+}
+
+proc fx_relation(role: Str?, parent: Str?) -> transcript.Relation {
+  if parent != null {
+    if role == "child" { .Subagent } else { .Child }
+  } else if role == "child" {
+    .Child
+  } else {
+    .Root
+  }
+}
+
+proc fx_commits(records: List[Map[Any]]) -> Map[Int] {
+  var commits: Map[Int] = {}
+  for record in records {
+    if view.text_member(record, "kind") != "turn_committed" { continue }
+    if let turn = view.integer(record.get("turn") ?? null) {
+      commits = commits.set(f"{turn}", view.integer(record.get("seq") ?? null) ?? 0)
+    }
+  }
+  commits
+}
+
+proc fx_committed(record: Map[Any], commits: Map[Int]) -> Bool {
+  if let turn = view.integer(record.get("turn") ?? null) {
+    let commit_seq = commits.get(f"{turn}") ?? -1
+    if commit_seq >= 0 {
+      let seq = view.integer(record.get("seq") ?? null) ?? 0
+      return seq <= commit_seq
+    }
+  }
+  false
+}
+
+proc fx_timestamp(record: Map[Any]) -> Str? {
+  if let tick = view.integer(record.get("ts") ?? null) {
+    return match time.format(tick * 1000000, "%Y-%m-%dT%H:%M:%SZ", utc: true) {
+      Ok(text) => text
+      Err(_) => null
+    }
+  }
+  null
+}
+
+proc fx_blob_text(entry: Path, reference: Str?) -> Str? {
+  if let artifact = reference {
+    if artifact.starts_with("result-") and artifact.ends_with(".txt") and artifact.byte_len() > 11 {
+      let hash = artifact.byte_slice(7, artifact.byte_len() - 11)
+      let blob = fp"{entry.dirname()}/blobs/{hash}"
+      if is_file(blob) {
+        match blob.read_bytes() {
+          Ok(raw) => match raw.utf8() {
+            Ok(text) => return text
+            Err(_) => {}
+          }
+          Err(_) => {}
+        }
+      }
+    }
+  }
+  null
+}
+
+proc fx_tool_text(entry: Path, data: Any) -> Str {
+  if let stored = fx_blob_text(entry, view.text_member(data, "artifact_ref")) { return stored }
+  view.text_member(data, "preview") ?? ""
+}
+
+proc fx_events(entry: Path, records: List[Map[Any]], commits: Map[Int]) -> Result[List[transcript.Event], Error] {
+  var events: List[transcript.Event] = []
+  for record in records {
+    if view.text_member(record, "kind") != "item" { continue }
+    if !fx_committed(record, commits) { continue }
+    let item_type = view.text_member(record, "type") ?? ""
+    let data = view.member(record, "data")
+    let timestamp = fx_timestamp(record)
+    if item_type == "user" or item_type == "steering" {
+      let text = view.text_member(data, "text") ?? ""
+      if text != "" { events = events + [transcript.event("user", .Message, text, timestamp: timestamp)] }
+    } else if item_type == "assistant" {
+      let text = view.text_member(data, "text") ?? ""
+      if text != "" { events = events + [transcript.event("assistant", .Message, text, timestamp: timestamp)] }
+    } else if item_type == "tool_call" {
+      let name = view.text_member(data, "tool_name") ?? "unknown"
+      events = events + [transcript.event("assistant", .ToolCall, transcript.tool_value(view.member(data, "arguments_json"))?,
+                                          timestamp: timestamp, tool: name, call_id: view.text_member(data, "call_id"))]
+    } else if item_type == "tool_result" {
+      let status = if view.text_member(data, "status") == "failure" { "error" } else { "reported" }
+      events = events + [transcript.event("tool", .ToolResult, fx_tool_text(entry, data), timestamp: timestamp,
+                                          call_id: view.text_member(data, "call_id"), status: status)]
+    }
+  }
+  Ok(events)
+}
+
+## FX sessions are read from their v2 log, including only committed turns.
+export proc fx(root: Path, identifier: Str) -> Result[transcript.Transcript, Error] {
+  let entry = fp"{fx_home(root)}/sessions/v2/{identifier}/log.jsonl"
+  return Err(failed(f"no fx session {identifier} was found")) when !is_file(entry)
+  let read = read_jsonl(entry)?
+  var created: Map[Any] = {}
+  var found = false
+  for record in read.records {
+    if view.text_member(record, "kind") == "session_created" {
+      created = record
+      found = true
+      break
+    }
+  }
+  return Err(failed(f"fx session log {entry.display()} has no session_created record")) when !found
+  let actual = view.text_member(created, "id")
+  if actual != identifier {
+    return Err(failed(f"fx session log {entry.display()} records {actual ?? "None"}, not {identifier}"))
+  }
+  let workspace = nonempty(view.text_member(created, "workspace"))
+  let parent = nonempty(view.text_member(created, "parent"))
+  let role = view.text_member(created, "role")
+  let relation = fx_relation(role, parent)
+  let commits = fx_commits(read.records)
+  let events = fx_events(entry, read.records, commits)?
+  let extent = read.extent + [transcript.number_extent("committed_turns", commits.len())]
+  var unknowns: List[Str] = parent_note(parent)
+  if commits.is_empty() { unknowns = unknowns + ["no committed turn recorded"] }
+  Ok(transcript.finish(.Fx, identifier, entry.display(), workspace, parent, relation, events, extent, unknowns))
+}
+
 type Latest = {id: Str, workspace: Str?, relation: transcript.Relation, stamp: Int?, mtime_ns: Int}
 type Ranked = {item: Latest, key: Int}
 
@@ -895,6 +1023,42 @@ proc devin_latest(root: Path) -> Result[List[Latest], Error] {
   Ok(rows)
 }
 
+proc fx_last_stamp(entry: Path) -> Result[Int?, Error] {
+  let lines = tail_lines(entry, TAIL_LIMIT)
+  var index = lines.len()
+  while index > 0 {
+    index -= 1
+    let text = lines[index].trim()
+    if text == "" { continue }
+    let decoded = match json.decode(text) {
+      Ok(value) => value
+      Err(_) => { continue }
+    }
+    if let record = view.fields(decoded) {
+      if let tick = view.integer(record.get("ts") ?? null) { return Ok(instant.millis_to_micros(tick)) }
+    }
+  }
+  Ok(null)
+}
+
+proc fx_latest(root: Path) -> Result[List[Latest], Error] {
+  let base = fp"{fx_home(root)}/sessions/v2"
+  var rows: List[Latest] = []
+  for entry in matches(base, "*/log.jsonl")? {
+    if !is_file(entry) { continue }
+    let identifier = entry.dirname().basename()
+    if identifier == ".tmp" { continue }
+    if let first = first_record(entry) {
+      if view.text_member(first, "kind") != "session_created" { continue }
+      let parent = nonempty(view.text_member(first, "parent"))
+      let role = view.text_member(first, "role")
+      rows = rows + [Latest(id: identifier, workspace: view.text_member(first, "workspace"),
+                            relation: fx_relation(role, parent), stamp: fx_last_stamp(entry)?, mtime_ns: file_mtime(entry))]
+    }
+  }
+  Ok(rows)
+}
+
 proc latest_candidates(harness: transcript.Harness, root: Path) -> Result[List[Latest], Error] {
   match harness {
     transcript.Claude => claude_latest(root)
@@ -903,6 +1067,7 @@ proc latest_candidates(harness: transcript.Harness, root: Path) -> Result[List[L
     transcript.Opencode => opencode_latest(root)
     transcript.Devin => devin_latest(root)
     transcript.Antigravity => Ok([])
+    transcript.Fx => fx_latest(root)
   }
 }
 
@@ -956,5 +1121,6 @@ export proc read(harness: transcript.Harness, root: Path, identifier: Str) -> Re
     transcript.Opencode => opencode(root, identifier)
     transcript.Devin => devin(root, identifier)
     transcript.Antigravity => antigravity(root, identifier)
+    transcript.Fx => fx(root, identifier)
   }
 }

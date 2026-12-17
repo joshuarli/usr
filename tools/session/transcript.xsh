@@ -19,7 +19,7 @@ export enum Kind: Str { Message = "message", ToolCall = "tool_call", ToolResult 
 export enum Relation: Str { Root = "root", Child = "child", Subagent = "subagent" }
 
 ## The harnesses a reader exists for.
-export enum Harness: Str { Claude = "claude", Codex = "codex", Pi = "pi", Opencode = "opencode", Devin = "devin", Antigravity = "antigravity" }
+export enum Harness: Str { Claude = "claude", Codex = "codex", Pi = "pi", Opencode = "opencode", Devin = "devin", Antigravity = "antigravity", Fx = "fx" }
 
 ## One JSON object member whose value is already encoded.
 export type Member = {name: Str, encoded: Str}
@@ -68,6 +68,7 @@ export pure harness_name(harness: Harness) -> Str {
     Opencode => "opencode"
     Devin => "devin"
     Antigravity => "antigravity"
+    Fx => "fx"
   }
 }
 
