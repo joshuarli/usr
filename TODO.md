@@ -21,16 +21,6 @@ Next: 228
 - **Effort:** S
 - **Blocked by:** external: joshuarli/play publishes a Linux x86_64 release from main after v0.43.3 carrying the bundled librust_fontconfig.so.5.0.2 library and then usr updates the player pin
 
-### USR-224 · P2 · The pinned git release omits the merge strategy helpers, breaking octopus merge replay
-
-- **Area:** Sync · tools
-- **Where:** laputa-systems/git-build release git-2.56.0-aarch64-apple-darwin.tar.xz; installed at ~/.local/share/buildlib/cache/git/6680820aa552fef036da99682bfcde9f71729b539b28477265119ea3d210ce26
-- **Problem:** The installed libexec/git-core holds only 13 entries and none of the merge helpers. `git merge-octopus` fails with "'merge-octopus' is not a git command", so `git rebase --rebase-merges` cannot replay octopus merges with the pinned git. Homebrew git 2.56.1 ships libexec/git-core/git-merge-octopus, and upstream git still installs the merge-octopus and merge-resolve shell helpers, so the release packaging drops them. Found 2026-12-15 when a topology-preserving rebase of devinfra-deployment-service (588 steps, lane octopus merges) failed partway; the rebase was finished with Homebrew git.
-- **Recommendation:** In laputa-systems/git-build, install the full libexec/git-core payload (or establish why the helpers are absent and stop stripping them), publish a release, and update the git pin in tools/sync. Acceptance: `~/.local/bin/git merge-octopus -h` prints usage instead of the unknown-command error, and a test rebase replaying an octopus merge completes with the pinned git.
-- **Fix with:** root-cause
-- **Effort:** S
-- **Blocked by:** external: laputa-systems/git-build publishes a release including the git merge-octopus and merge-resolve helpers and then usr updates the git pin
-
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
 
 - **Area:** rust toolchain
