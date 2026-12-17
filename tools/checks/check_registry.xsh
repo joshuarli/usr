@@ -427,7 +427,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       "dotfiles/gpu-gate-ready-test.sh"]),
     chk("gpu-gate-ready-dash", [GPU_GATE], ["dash", "dotfiles/gpu-gate-ready-test.sh"], ["dotfiles/base/.local/bin/gpu-gate-ready",
       "dotfiles/gpu-gate-ready-test.sh"], needs: ["dash"]),
-    chk("wol", [WOL], py(["src/test_wol.py"]), ["src/wol.py", "src/test_wol.py"], tmpdir: true),
+    chk("wol", [WOL], xt("wol", []), ["src/wol.xsh", "dotfiles/wol-test.xsh", @XSH_TEST], tmpdir: true, xsh: true),
     chk("wifi", [WIFI], xt("wifi", []), ["wifi/bin/", "dotfiles/wifi-test.xsh", @XSH_TEST], tmpdir: true, platform: Darwin),
     chk("setup-linux", [SETUP_LINUX], ["sh", "host/setup-linux-test.sh"], ["host/setup-linux", "host/setup-linux-test.sh"]),
     chk("setup-linux-shellcheck", [SETUP_LINUX], ["shellcheck", "-s", "sh", "host/setup-linux", "host/setup-linux-test.sh"], ["host/setup-linux",

@@ -45,7 +45,7 @@ Some configured commands require separately installed tools:
 | [`stream`](../dotfiles/base/.local/bin/stream) | MPV, selected by `MPV`, `/Applications/mpv.app/Contents/MacOS/mpv`, or `mpv` on `PATH`. `fz` is optional; a numbered menu is available without it. |
 | `du` and `pp` aliases in ish and xshi | `duf` and `procs`, respectively; sync does not install them. |
 | [imv configuration](../dotfiles/linux/.config/imv/config) | A separately installed `imv`; it is absent from the Alpine desktop package list. |
-| xshi's `wol` alias | A separately installed `~/.local/bin/wol`. [`src/wol.py`](../src/wol.py) is available to run directly, but sync does not create that launcher. |
+| xshi's `wol` alias | A separately installed `~/.local/bin/wol`. [`src/wol.xsh`](../src/wol.xsh) is available to run directly, but sync does not create that launcher. |
 
 macOS memory inspection treats Watchman as optional. Linux sandbox prerequisites remain in the [sbx reference](sbx-spec.md#linux-backend-out-of-scope).
 

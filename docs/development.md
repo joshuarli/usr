@@ -78,7 +78,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | a hook or `mdtool` | `dotfiles/base/.local/bin/mdtool selftest` and `sh tools/mdtool/tests/mdtool-test.sh` |
 | `perf-gate-ready` | `sh dotfiles/perf-gate-ready-test.sh` and `dash dotfiles/perf-gate-ready-test.sh` |
 | `gpu-gate-ready` | `sh dotfiles/gpu-gate-ready-test.sh` and `dash dotfiles/gpu-gate-ready-test.sh` |
-| `src/wol.py` | `TMPDIR="$PWD/.work/tmp" python3 -I src/test_wol.py` |
+| `src/wol.py` | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh wol` |
 | `wifi` benchmark and SSID profiles (`wifi/`) | on macOS `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh wifi` |
 | `host/setup-linux` | `sh host/setup-linux-test.sh` and `shellcheck -s sh host/setup-linux host/setup-linux-test.sh` |
 | macOS sync side effects | `TMPDIR="$PWD/.work/tmp" sh host/macos/test.sh sync-test.xsh` |

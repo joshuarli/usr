@@ -1,7 +1,5 @@
 dotfiles/base/.agents/skills/instabox-basic-setup/scripts/install-files.py
 dotfiles/base/.config/devin/hooks/pi-bridge-guard.py
-src/test_wol.py
-src/wol.py
 tools/hook-fastpath/harness.py
 tools/hook-fastpath/replay.py
 tools/hook-fastpath/shell.py
