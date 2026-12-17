@@ -49,7 +49,7 @@ Run this after each accepted slice, on resume, and whenever a slice fails twice.
 ## Run a slice
 
 1. **Brief.** Give the item ID, base revision, owned and forbidden files, expected outcome, acceptance command, attempt limit, and known failed approaches.
-2. **Launch.** A parallel writer gets a parent-owned worktree under `.work/wt/`. Run `perf-gate-ready -s` before adding width.
+2. **Launch.** A parallel writer gets a parent-owned worktree under `.work/wt/`. Run `perf-gate-ready -s` before adding width. Start each slice in a fresh child: a follow-up to a live child carries only review corrections to its own slice, because a child that keeps finished slices rereads their context on every turn.
 3. **Integrate only green work.** Review the diff, merge it, and run the slice's acceptance command and the narrowest affected suite on the integrated tree. Reuse a child's evidence only when integration changed none of its inputs. Red work stays on its branch. It never lands on the integration branch as "provisional".
 4. **Validate in groups when it is cheaper.** Compatible accepted slices can share one wider-suite run at a milestone. If the group fails, bisect, fix or revert the culprit, and rerun.
 5. **Steer, then pick the next slice.** Follow the [worktree lifecycle](../SKILL.md#worktree-lifecycle).
