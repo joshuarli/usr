@@ -144,15 +144,15 @@ Next: 228
 - **Effort:** M
 - **Blocked by:** owner: per-repo make preview and shared golden dataset work in discover and niceforge and laputa-ui-dashboard and stats on their own requests
 
-### USR-90 · P4 · Muse and Devin Pi routes have no FX-side replacement design
+### USR-90 · P4 · Muse Pi route has no FX-side replacement design
 
 - **Area:** Delegation
-- **Where:** tools/pi-subagent-bridge/src/policy.ts (ROOT_PLANS, GO_TIER_MODELS); tools/pi-subagent-bridge/src/tier-policy.ts (DEVIN_TIER_MODELS, DEVIN_BRIDGE_DISABLED); docs/roadmap.md (Campaign: Runtime-independent worker bridge and FX) (Phase 5 routes parked)
-- **Problem:** The Muse SDK worker lane was retired in c1b9c3d2, leaving Muse Spark as an OpenCode Go Pi provider model; Devin needs its own CLI auth and is not an FX provider configuration. The expert tier's only route is Pi on Devin SWE-2.1 (kept blocked by DEVIN_BRIDGE_DISABLED), so retiring Pi or pi-build would drop the Pi-only routes, including the expert tier's only route.
-- **Recommendation:** Decide in an RFC whether to add a native Devin (or Muse) ACP executor reusing the FX ACP supervisor, or keep Pi for these routes permanently; Pi stays until then.
+- **Where:** tools/pi-subagent-bridge/src/policy.ts (GO_TIER_MODELS); tools/pi-subagent-bridge/src/tier-policy.ts; docs/roadmap.md (Campaign: Runtime-independent worker bridge and FX) (Open deliverables)
+- **Problem:** The Muse SDK worker lane was retired in c1b9c3d2, leaving Muse Spark as an OpenCode Go Pi provider model with no FX-side replacement route. Devin is native-only and no longer supplies Pi or bridge workers; the bridge expert tier's route is the terminal OpenRouter DeepSeek 1214 Max route.
+- **Recommendation:** Decide in an RFC whether to add a native Muse ACP executor reusing the FX ACP supervisor, or keep Pi for Muse Spark permanently; Pi stays until then.
 - **Fix with:** architect
 - **Effort:** L
-- **Blocked by:** owner: RFC decision whether Muse/Devin routes get a native ACP executor reusing the FX supervisor or Pi stays permanently
+- **Blocked by:** owner: RFC decision whether the Muse Pi route gets a native ACP executor reusing the FX supervisor or Pi stays permanently
 
 ### USR-92 · P4 · Retiring pi-build would still leave the pinned Pi runtime without a producer
 

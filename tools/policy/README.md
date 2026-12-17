@@ -50,7 +50,7 @@ See [Devin modes](../../docs/agent-setup.md#devin-free-and-fusion-modes).
 every session in the interactive OpenAI API profile, whatever model and
 reasoning level is selected. The profile checks the selected model at session
 start and before each prompt, including after resume. Its read-only scout
-keeps direct read tools only, as do ordinary Pi, its OpenCode Go and Devin
+keeps direct read tools only, as do ordinary Pi, its OpenCode Go
 lanes, and batch `pi-codex-api`. The managed Pi agent-mail registration uses
 direct MCP exposure. Explicit Pi experiments can still opt in with
 `--tools +codemode`.
@@ -112,7 +112,7 @@ Edit the policy, run `make generate`, and review the generated diff. Session
 defaults other than the Devin mode, profile descriptions, unrelated harness settings and authored
 instructions remain outside generator ownership. Native Pi `expert` and the
 bridge's `expert` admission plan are separate allocations. `GO_TIER_MODELS` owns
-the former; `ROOT_PLANS.expert` and the Devin bridge restriction own the latter.
+the former; `ROOT_PLANS.expert` owns the latter.
 
 [`templates/pi-settings.json`](templates/pi-settings.json) is the authored source
 for Pi settings. Edit session defaults and per-profile custom settings there;
