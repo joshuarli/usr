@@ -243,7 +243,7 @@ test("production FX adapter options bind the synced binary, target digest, shell
     assert.equal(connection.base_url, "https://opencode.ai/inference/go/openai/v1")
     const metadata = connection.model_metadata["deepseek-v4.1-flash"]!
     assert.equal(metadata.context_window, 1000000)
-    assert.deepEqual(Object.keys(metadata.reasoning_efforts), ["medium", "high", "max"])
+    assert.deepEqual(Object.keys(metadata.reasoning_efforts), ["low", "high", "max"])
   }
   assert.equal(productionFxOptions({ PATH: "/usr/bin:/bin" }, "win32-x64"), null)
   assert.equal(productionFxOptions({ PATH: "" }, "darwin-arm64"), null)

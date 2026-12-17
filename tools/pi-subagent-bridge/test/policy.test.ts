@@ -36,7 +36,7 @@ test("root admission keeps ordered lower-tier fallback and gives expert only the
 test("FX worker routes stay off unless both FX and fx-worker are enabled and sit after Codex before the terminal route", () => {
   const base = { ...HARNESS_SWITCHES, "pi-subagent-bridge": true, "codex-bridge-worker": true }
   const enabled = { ...base, "fx-worker": true }
-  const expectedEffort = { scout: "medium", mechanic: "high", worker: "high" } as const
+  const expectedEffort = { scout: "low", mechanic: "high", worker: "high" } as const
   for (const tier of ["scout", "mechanic", "worker"] as const) {
     assert.deepEqual(routesOf(ROOT_PLANS[tier], base).map(route => route.executor), ["codex", "pi"])
     assert.deepEqual(routesOf(ROOT_PLANS[tier], { ...base, fx: false, "fx-worker": true }).map(route => route.executor), ["codex", "pi"])
@@ -54,7 +54,7 @@ test("FX worker routes stay off unless both FX and fx-worker are enabled and sit
     assert.ok(!routesOf(ROOT_PLANS.expert, switches).some(route => route.executor === "fx"))
   }
   assert.deepEqual(FX_TIER_MODELS, {
-    scout: { provider: "opencode-go", model: "deepseek-v4.1-flash", effort: "medium", runtimeVersion: "0.0.20" },
+    scout: { provider: "opencode-go", model: "deepseek-v4.1-flash", effort: "low", runtimeVersion: "0.0.20" },
     mechanic: { provider: "opencode-go", model: "deepseek-v4.1-flash", effort: "high", runtimeVersion: "0.0.20" },
     worker: { provider: "opencode-go", model: "deepseek-v4.1-flash", effort: "high", runtimeVersion: "0.0.20" },
   })
@@ -68,7 +68,7 @@ test("FX worker routes stay off unless both FX and fx-worker are enabled and sit
   assert.equal(connection.protocol, "openai-chat-completions")
   assert.equal(connection.base_url, FX_NATIVE.baseUrl)
   assert.deepEqual(connection.auth, { type: "command", command: [...FX_NATIVE.authCommand] })
-  assert.deepEqual(Object.keys(connection.model_metadata["deepseek-v4.1-flash"].reasoning_efforts), ["medium", "high", "max"])
+  assert.deepEqual(Object.keys(connection.model_metadata["deepseek-v4.1-flash"].reasoning_efforts), ["low", "high", "max"])
 })
 
 test("disabled routes disappear without losing configured pins or changing unrelated providers", () => {
