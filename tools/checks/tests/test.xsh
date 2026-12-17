@@ -7,7 +7,7 @@ use xsh_test
 const ALL_COMMANDS = ["node", "npm", "dash", "shellcheck", "uvx", "busybox"]
 const PER_PUSH_XSH = ["xsh-json-text", "xsh-lock", "xsh-prepared", "xsh-capabilities", "xsh-bridge-worker", "xsh-auth", "xsh-pi-tasks", "xsh-host", "xsh-fleet",
                       "xsh-uninstall", "xsh-recovery", "xsh-rollback", "xsh-tools-bundles", "xsh-tools-harness-a", "xsh-tools-harness-b", "xsh-tools-node",
-                      "xsh-tools-pi", "xsh-tools-release", "xsh-ownership", "xsh-concurrency", "xsh-acquire", "xsh-links", "xsh-integration", "wol"]
+                      "xsh-tools-pi", "xsh-tools-release", "xsh-ownership", "xsh-concurrency", "xsh-acquire", "xsh-links", "xsh-integration", "mail", "wol"]
 const SLOW_XSH = ["xsh-bridges", "xsh-doctor", "xsh-tools-archive"]
 const REPLAYED_XSH = ["xsh-auth", "xsh-bridges", "xsh-capabilities", "xsh-concurrency", "xsh-doctor", "xsh-fleet", "xsh-host", "xsh-integration", "xsh-json-text",
                       "xsh-links", "xsh-ownership", "xsh-pi-tasks", "xsh-prepared", "xsh-recovery", "xsh-rollback", "xsh-tools-archive", "xsh-tools-bundles",
@@ -301,17 +301,19 @@ proc platform_and_command_requirements_mark_checks_unrunnable() -> Result[Unit, 
 
 proc xsh_executor_and_runtime_changes_select_every_xsh_suite() -> Result[Unit, Error] {
   let everything = [@PER_PUSH_XSH, @SLOW_XSH]
+  let sync_xsh = [id for id in everything if id.starts_with("xsh-")]
   for location in ["tools/sync/sync_host.xsh", "bootstrap/xsh-runtime.lock", "bootstrap/xsh-library.lock", "bootstrap/xsh-run", "bootstrap/xsh-library-run",
                    "tools/sync/test_runtime_driver.xsh"] {
+    let expected = if location == "bootstrap/xsh-runtime.lock" or location == "bootstrap/xsh-run" { everything } else { sync_xsh }
     let result = planned([location], linux_host)?
-    subset(location, everything, ids_of(result))?
+    subset(location, expected, ids_of(result))?
     xsh_test.expect(result.unmapped.is_empty(), f"{location} is unmapped")?
-    let skipped = [item.check.id for item in result.checks if item.skip != null and item.check.id in everything]
+    let skipped = [item.check.id for item in result.checks if item.skip != null and item.check.id in expected]
     same_set(f"{location}: skipped", skipped, SLOW_XSH)?
   }
   let fixture = ids_of(planned(["tools/sync/test_xsh_acquire.xsh"], linux_host)?)
   xsh_test.expect("xsh-acquire" in fixture, "the acquisition test module did not select its own check")?
-  xsh_test.expect(!("xsh-json-text" in fixture), "the acquisition test module selected every XSH suite")
+  xsh_test.expect("xsh-json-text" in fixture, "the acquisition test module did not select the shared XSH suites")
 }
 
 proc each_xsh_test_module_selects_its_own_check() -> Result[Unit, Error] {

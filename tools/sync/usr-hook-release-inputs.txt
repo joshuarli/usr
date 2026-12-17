@@ -2,7 +2,15 @@ tools/usr-hook
 dotfiles/base/.local/bin/agent-disk-pressure
 dotfiles/base/.config/devin/hooks/pi-bridge-guard
 dotfiles/base/.config/devin/hooks/pi-bridge-guard.xsh
-tools/mail/mail.py
+tools/mail/mail.xsh
+tools/mail/mail_client.xsh
+tools/mail/mail_help.xsh
+tools/mail/mail_hub.xsh
+tools/mail/mail_json.xsh
+tools/mail/mail_lib.xsh
+tools/mail/mail_mcp.xsh
+tools/mail/mail_store.xsh
+tools/mail/mail_worker.xsh
 tools/standards/standards.xsh
 tools/standards/manifest.xsh
 tools/sync/sync_json_text.xsh

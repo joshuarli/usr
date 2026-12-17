@@ -5,7 +5,7 @@
 ## The host operating systems a check can be limited to; `Everywhere` places no limit.
 export enum Platform: Str { Everywhere = "any", Darwin = "darwin", Linux = "linux" }
 
-enum Runner { Bl, Xs, Py }
+enum Runner { Bl, Xs }
 
 ## One row of the generated table in docs/development.md: what changed, and a note appended to the commands that cover it.
 export type Area = {label: Str, note: Str = ""}
@@ -35,10 +35,6 @@ pure chk(id: Str, areas: List[Area], argv: List[Str], covers: List[Str], cwd: St
          slow: Bool = false, note: Str = "") -> Check {
   Check(id: id, areas: areas, argv: argv, covers: covers, cwd: cwd, tmpdir: tmpdir, needs: needs, platform: platform, per_file: per_file,
         sh_shebang: sh_shebang, lint: lint, xsh: xsh, slow: slow, note: note)
-}
-
-pure py(args: List[Str]) -> List[Str] {
-  ["python3", "-I", @args]
 }
 
 pure bl(args: List[Str]) -> List[Str] {
@@ -130,7 +126,7 @@ const STANDARDS = Area(label: "coding standards or the `standards` selector")
 const WORKFLOW_SCRIPTS = Area(label: "`actions/github-script` modules (`.github/scripts`)")
 const USR_HOOK = Area(label: "`usr-hook` native hooks (`tools/usr-hook`)")
 const HOOK_FASTPATH = Area(label: "tool-call hooks or their replay oracle (`tools/hook-fastpath`)",
-  note: "run `python3 -I tools/hook-fastpath/replay.py bench --reference` for a timed run")
+  note: "run `sh tools/hook-fastpath/replay.sh bench --reference` for a timed run")
 const CODE_MODE = Area(label: "Claude Code Mode toggle or qualification probe (`tools/code-mode`)",
   note: "run `sh tools/code-mode/probe check --claude --native` for the real interactive startup; `sh tools/code-mode/ci-pi.sh host` (or `linux/arm64`, which needs docker) installs the pinned Pi runtime and runs `check --pi` as CI does")
 const EXPORT_COOKIES = Area(label: "`export-cookies`")
@@ -170,7 +166,6 @@ pure xsh_check(id: Str, script: Str, tests: List[Str], fixture: List[Str] = [], 
   let argv = match runner {
     Bl => bl([source, @tests])
     Xs => xs(source, tests)
-    Py => py([source, @tests])
   }
   let shared = ["sync", @XSH_RUNTIME, "tools/sync/*.xsh"]
   let launcher = if runner == Xs { [@shared, "tools/sync/run-xsh.sh"] } else { shared }
@@ -218,9 +213,10 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       "tools/sync/sync_*.xsh", @XSH_TEST, @XSH_RUNTIME], tmpdir: true),
     chk("pi-sync-bridge-offline", [PI_BRIDGE_INSTALL], xs("tools/sync/test_pi_bridge_offline.xsh", []), [@WORKER_REG, @HARNESS_SWITCHES, @XSH_RUNTIME,
       "sync", "tools/sync/*.xsh", "tools/sync/run-xsh.sh", "tools/pi/runtime.pin.json"], tmpdir: true, note: "in a disposable checkout"),
-    chk("mail", [MAIL_CLIENT], ["python3", "-m", "unittest", "discover", "-s", "tools/mail"], ["tools/mail/", "dotfiles/base/.local/bin/agent-mail",
+    chk("mail", [MAIL_CLIENT], xt("mail", []), ["tools/mail/", "dotfiles/base/.local/bin/agent-mail",
       "dotfiles/base/.local/bin/agent-mail-check", "docs/mail.md", "dotfiles/base/.pi/agent/extensions/agent-mail.js",
-      "dotfiles/base/.codex/config.toml", "dotfiles/base/.claude/settings.json", "harnesses.json"], tmpdir: true),
+      "dotfiles/mail-test.xsh", "dotfiles/base/.codex/config.toml", "dotfiles/base/.claude/settings.json", "harnesses.json", @XSH_TEST],
+      tmpdir: true, xsh: true),
     chk("worker-env", [BRIDGE], ["node", "--experimental-strip-types", "--test", "tools/pi-subagent-bridge/test/worker-env.test.ts"],
       ["tools/pi-subagent-bridge/src/worker-env.ts", "tools/pi-subagent-bridge/src/pi-port.ts", "tools/pi-subagent-bridge/src/sdk-worker.ts",
       "tools/pi-subagent-bridge/src/codex.ts", "tools/pi-subagent-bridge/src/command.ts", "tools/pi-subagent-bridge/test/worker-env.test.ts"],
@@ -450,10 +446,10 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("ty", [PYTHON], ["uvx", TY, "check", "{file}"], ["*.py"], needs: ["uvx"], per_file: true, lint: true),
     chk("ty-config", [Area(label: "Python type-checker configuration (`ty.toml`)")], ["uvx", TY, "check"], ["ty.toml"], needs: ["uvx"], lint: true),
     chk("markdown-links", [MARKDOWN], ["dotfiles/base/.local/bin/mdtool", "links", "--untracked", "{file}"], ["*.md"], per_file: true),
-    chk("hook-fastpath", [HOOK_FASTPATH], py(["tools/hook-fastpath/test_replay.py", "tools/hook-fastpath/test_shell.py"]), ["tools/hook-fastpath/", "harnesses.json",
+    chk("hook-fastpath", [HOOK_FASTPATH], ["sh", "tools/hook-fastpath/tests/test.sh"], ["tools/hook-fastpath/", "harnesses.json",
       "dotfiles/base/.claude/settings.json", "dotfiles/base/.codex/config.toml", "dotfiles/base/.config/devin/",
       "dotfiles/base/.local/bin/agent-disk-pressure", "dotfiles/base/.local/bin/standards", "dotfiles/base/.local/bin/agent-mail",
-      "tools/mail/mail.py", "tools/standards/", "dotfiles/base/.agents/standards/"], tmpdir: true),
+      "tools/mail/", "tools/standards/", "dotfiles/base/.agents/standards/"], tmpdir: true, xsh: true),
     chk("workflow-scripts", [WORKFLOW_SCRIPTS], ["node", "--test", ".github/scripts/pnpm-release.test.mts", ".github/scripts/require-green-ci.test.mts"],
       [".github/scripts/"], needs: ["node"]),
     chk("usr-hook", [USR_HOOK], ["env", "CARGO_TARGET_DIR=.work/target-usr-hook-test", "cargo", "test", "--quiet", "--release", "--locked",

@@ -837,7 +837,7 @@
         "openrouter": "manual"
       },
       "evidence": {
-        "claude": "tools/mail/test_mail.py"
+        "claude": "dotfiles/mail-test.xsh"
       }
     }
   ]

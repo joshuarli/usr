@@ -1,6 +1,1 @@
 dotfiles/base/.agents/skills/instabox-basic-setup/scripts/install-files.py
-tools/hook-fastpath/harness.py
-tools/hook-fastpath/replay.py
-tools/hook-fastpath/test_replay.py
-tools/mail/mail.py
-tools/mail/test_mail.py

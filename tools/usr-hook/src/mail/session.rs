@@ -1,4 +1,4 @@
-//! The ancestor walk of `session_name()` in tools/mail/mail.py.
+//! The ancestor walk of `session_name()` in tools/mail/mail_lib.xsh.
 
 use sha2::{Digest, Sha256};
 

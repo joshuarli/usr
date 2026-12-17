@@ -759,6 +759,7 @@ export proc run_captured(argv: List[Str], env: Map[Str], cwd: Path, scratch: Pat
 export proc start_mail_hub(scratch: Path) -> Result[Hub, Error] {
   let state = scratch / "hub"
   let hub_home = scratch / "hub-home"
+  (hub_home / "tmp").mkdir(parents: true)?
   let port = free_port()?
   let env = minimal_env(hub_home.display())
   let mail = mail_launcher().display()

@@ -43,7 +43,7 @@ fn argv(reference: Reference) -> Vec<OsString> {
     }
 }
 
-/// Test builds forward replay.py's controlled statvfs counters to the reference.
+/// Test builds forward the replay fixture's controlled statvfs counters to the reference.
 #[cfg(feature = "fixture")]
 fn fixture_prelude() -> Vec<OsString> {
     match std::env::var_os("HOOK_FASTPATH_STATVFS") {

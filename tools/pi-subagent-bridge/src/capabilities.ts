@@ -111,7 +111,7 @@ export const CAPABILITIES: readonly Capability[] = [
     id: "mail", label: "Mail",
     detail: "Receives mail at a turn boundary automatically, or has a documented polling step.",
     status: statuses("manual", { claude: "verified" }),
-    evidence: { claude: "tools/mail/test_mail.py" },
+    evidence: { claude: "dotfiles/mail-test.xsh" },
   },
 ]
 

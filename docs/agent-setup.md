@@ -100,7 +100,7 @@ An enabled switch means configuration and routing participation, not that every 
 | OpenCode | History | `tools/session/tests/test.sh` |
 | Devin | History | `tools/session/tests/test.sh` |
 | Antigravity | History | `tools/session/tests/test.sh` |
-| Claude Code | Mail | `tools/mail/test_mail.py` |
+| Claude Code | Mail | `dotfiles/mail-test.xsh` |
 <!-- policy:end capability-evidence -->
 
 ### OpenCode native delegation qualification
