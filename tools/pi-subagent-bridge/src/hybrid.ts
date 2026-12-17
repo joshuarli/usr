@@ -16,7 +16,7 @@ import { resolveSessionLocation, type SessionLocation } from "./session-location
 import { DELEGATION, isBridgeTier, type BridgeTier } from "./tier-policy.ts"
 import { changes, currentBranch, git, laneHead, outside, readStateDir, stateDir } from "./git.ts"
 import {
-  acceptanceClaim, attentionOf, fallbackNotice, fallbackSource, incompleteContinuation, inspectSession, observeExecution, piSteerReceipt, quota,
+  acceptanceClaim, attentionOf, fallbackNotice, fallbackSource, incompleteContinuation, inspectSession, invalidStopContinuation, observeExecution, piSteerReceipt, quota,
   runnerStatus, settledState, type Inspection, type InspectionDeps, type Known,
 } from "./inspect.ts"
 import { ExhaustionStore, accountKey, type ExhaustedRoute, type RouteRef } from "./exhaustion.ts"
@@ -38,6 +38,7 @@ import { ownerRecordStatus } from "./owner-record.ts"
 export type RoutedTier = BridgeTier
 export type { Scope } from "./scope.ts"
 const TERMINATION_WAIT_MS = 2000
+const INVALID_STOP_CONTINUATION_NOTE = "No listed stop condition applies; continue until the acceptance proof holds or a listed stop condition is established"
 
 function scopeFor(value: unknown, tier: RoutedTier, cwd: string, checkHead = true): Scope {
   return parseScope(value, tier, checkHead ? git(cwd, "rev-parse", "HEAD") : undefined)
@@ -447,7 +448,31 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
       throw error
     }
   }
-  async function advance(cwd: unknown, id: unknown, reconcileDetached = false, options?: { mutating?: boolean }): Promise<{ session: Session; known?: Known }> {
+  async function continuePiInvalidStop(s: Session, selection: PiSelection, sessionId: string): Promise<void> {
+    const dispatch = await api(selection).preflightResume(s.cwd, sessionId, INVALID_STOP_CONTINUATION_NOTE)
+    ensureWorktree(stateDir(s.cwd), s.cwd, s.id)
+    s.continuations = (s.continuations ?? 0) + 1
+    transition(s, { executor: "pi", selection }, true)
+    save(s)
+    await dispatch()
+    activatePi(s, selection, sessionId)
+    save(s)
+  }
+  function continueProcessInvalidStop(s: Session, execution: ProcessExecution, target: ProcessTarget, sessionId: string): void {
+    if (execution.executor === "fx") {
+      if (!fx?.available(execution.selection)) throw new Error("Pinned FX runtime unavailable; cannot continue")
+      fx.preflightResume({ directory: s.cwd, logDirectory: stateDir(s.cwd), selection: execution.selection, access: accessFor(s), resume: sessionId })
+    }
+    ensureWorktree(stateDir(s.cwd), s.cwd, s.id)
+    const text = prompt(s) + "\nCONTINUE THE SAME TASK FROM WHERE THE PREVIOUS TURN ENDED WITHOUT A LISTED STOP CONDITION: " + INVALID_STOP_CONTINUATION_NOTE
+    s.continuations = (s.continuations ?? 0) + 1
+    transition(s, target)
+    s.cancel_requested = false
+    save(s)
+    activateProcess(s, target, launch(s, target, text, sessionId))
+    save(s)
+  }
+  async function advance(cwd: unknown, id: unknown, reconcileDetached = false, options?: { mutating?: boolean; continueInvalidStop?: boolean }): Promise<{ session: Session; known?: Known }> {
     assertBridgeEnabled(switches)
     return withSessionLock(cwd, id, async (s) => {
       if (s.pending_steer && (!callerAlive(s.pending_steer.caller_pid) || (reconcileDetached && s.pending_steer.phase === "relaunching"))) {
@@ -545,6 +570,29 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
           save(s)
           state = s.execution.kind === "transition" ? "blocked_admission" : "blocked_fallback"
           known = { observation, blocked: { state, notice: s.fallback_blocked } }
+        }
+      }
+      if (options?.continueInvalidStop && state === "succeeded" &&
+          invalidStopContinuation(observation.final_text, s.scope.stop_on) && untouched(s) &&
+          (s.continuations ?? 0) < TURN_LIMIT_CONTINUATIONS && observation.pending_questions.length === 0) {
+        const execution = s.execution
+        if (execution.kind === "pi") {
+          if (targetEnabled({ executor: "pi", selection: execution.selection })) {
+            await continuePiInvalidStop(s, execution.selection, execution.session_id)
+            state = "running"
+            known = undefined
+          }
+        } else if (execution.kind === "process") {
+          const target = processTarget(execution)
+          if (targetAvailable(target)) {
+            const sessionId = observation.session_id ?? (execution.executor === "codex"
+              ? codex.session(execution.run) : fx?.session(execution.run, execution.selection) ?? null)
+            if (sessionId) {
+              continueProcessInvalidStop(s, execution, target, sessionId)
+              state = "running"
+              known = undefined
+            }
+          }
         }
       }
       releaseOwnTerminalLease(stateDir(s.cwd), s, state)
@@ -784,7 +832,7 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
         releaseOwnTerminalLease(location.stateDirectory, current, inspected.state)
         return statusResponse(inspected, location.stateDirectory)
       }
-      const advanced = await advance(cwd, id, !!detached, { mutating: false })
+      const advanced = await advance(cwd, id, !!detached, { mutating: false, continueInvalidStop: true })
       const stateDirectory = readStateDir(advanced.session.cwd)
       return statusResponse(await inspectSession(advanced.session, stateDirectory, inspection, advanced.known), stateDirectory)
     },

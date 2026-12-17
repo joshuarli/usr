@@ -111,6 +111,7 @@ export type Observation = {
   last_event: string
   tool: ToolActivity | null
   pending_questions: PendingQuestion[]
+  session_id: string | null
 }
 export type Claim = "met" | "not_met" | "missing"
 export type FxRoutePlan = FxFallbackPlan | (RootPlan & { readonly fx: NonNullable<RootPlan["fx"]> })
@@ -210,6 +211,10 @@ function hasStopCondition(text: string | null): boolean {
 export function incompleteContinuation(finalText: string | null): boolean {
   const tail = finalText?.slice(-5000) ?? null
   return acceptanceClaim(tail) === "missing" && !hasStopCondition(tail)
+}
+export function invalidStopContinuation(finalText: string | null, stopOn: string): boolean {
+  const tail = finalText?.slice(-5000) ?? null
+  return acceptanceClaim(tail) === "not_met" && !stopCondition(tail, stopOn).stop_condition_valid
 }
 function incompleteReason(finalText: string | null, claim: Claim, validStop: boolean, state: string): string | null {
   if (state !== "incomplete" && !(state === "succeeded" && claim !== "met")) return null
@@ -315,7 +320,7 @@ export function piSteerReceipt(directory: string, piId: string, requestId: strin
 }
 function withheld(state: string, error: string, sessionFile: string): Observation {
   return { state, final_text: null, error, usage: usageRecord(null, null, new Date().toISOString()), pid: null,
-    last_activity_ms: modifiedAt(sessionFile), last_event: "", tool: null, pending_questions: [] }
+    last_activity_ms: modifiedAt(sessionFile), last_event: "", tool: null, pending_questions: [], session_id: null }
 }
 
 export async function observeExecution(s: Session, directory: string, deps: InspectionDeps): Promise<Observation> {
@@ -340,6 +345,7 @@ export async function observeExecution(s: Session, directory: string, deps: Insp
       last_event: run?.errors ? readTail(run.errors, PI_LOG_TAIL_BYTES).trimEnd() : "",
       tool: processActivity(run?.pid),
       pending_questions: questionsForSession(directory, execution.session_id),
+      session_id: execution.session_id,
     }
   }
   const { run } = execution
@@ -353,6 +359,7 @@ export async function observeExecution(s: Session, directory: string, deps: Insp
     usage: usageRecord(response.result?.usage ?? null, run.started_at, new Date().toISOString()),
     pid: run.pid, last_activity_ms: lastActivity([run.output, run.errors], sessionFile),
     last_event: lastToolEvent(run.output), tool: processActivity(run.pid), pending_questions: [],
+    session_id: response.result?.sessionId ?? null,
   }
 }
 
