@@ -1,16 +1,15 @@
 #!/bin/sh
 set -eu
-script=$0
-case $script in
-    */*) ;;
-    *) script=$(command -v "$script") ;;
+entry=$(realpath "$0")
+here=${entry%/*}
+root=$(CDPATH='' cd -- "$here/../../../.." && pwd)
+host=$(uname -sm)
+case "$host" in
+    Darwin\ arm64) triple=aarch64-apple-darwin ;;
+    Linux\ x86_64) triple=x86_64-unknown-linux-musl ;;
+    Linux\ aarch64|Linux\ arm64) triple=aarch64-unknown-linux-musl ;;
+    *) printf 'agent-mail: unsupported XSH host: %s\n' "$host" >&2; exit 2 ;;
 esac
-while [ -L "$script" ]; do
-    link=$(readlink "$script")
-    case $link in
-        /*) script=$link ;;
-        *) script=$(dirname "$script")/$link ;;
-    esac
-done
-root=$(CDPATH='' cd -- "$(dirname "$script")/../../../.." && pwd -P)
-exec python3 -I "$root/tools/mail/mail.py" "$@"
+XSH_MODULE_PATH=$root/tools/mail
+export XSH_MODULE_PATH
+exec /bin/sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$root/tools/mail/mail.xsh" "$@"
