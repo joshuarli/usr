@@ -286,6 +286,9 @@ trust_level = "trusted"
 [projects."/Users/josh/repos/iac"]
 trust_level = "trusted"
 
+[projects."/Users/josh/repos/niceforge"]
+trust_level = "trusted"
+
 [[hooks.SessionStart]]
 
 [[hooks.SessionStart.hooks]]
