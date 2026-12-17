@@ -690,8 +690,7 @@ export proc plan(discovery: Discovery, ownership: Path) -> Result[Plan, Error] {
         } else {
           conflicts = conflicts.add(f"{location} already exists and is not the declared file")
         }
-      } else if before.kind == "symlink" and
-                (location in owned_links or (location in owned_records and same_file(location, spec.source))) {
+      } else if before.kind == "symlink" and (location in owned_links or same_file(location, spec.source)) {
         actions = actions.push(Action(kind: "replace", path: location, before: before, text: "generated", content: content))
       } else {
         conflicts = conflicts.add(f"{location} already exists and is not the declared file")

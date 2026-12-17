@@ -1417,6 +1417,20 @@ proc t82_unproved_owned_generated_config_link_migrates(c: xp.Case) -> Result[Uni
   xp.same_json("repeat actions", kinds(plan_in(w, w.root, w.home, "darwin")?), [])
 }
 
+proc t83_unowned_source_symlink_migrates_to_generated_config(c: xp.Case) -> Result[Unit, Error] {
+  let w = world(c)?
+  let source_path = source(w, ".codex/config.toml", "model = \"x\"\n")?
+  let dest = home_file(w, ".codex/config.toml")
+  dest.parent().mkdir(parents: true)?
+  dest.symlink(to: source_path)?
+  let plan = plan_in(w, w.root, w.home, "darwin")?
+  xp.same_json("migrate actions", kinds(plan), ["replace"])?
+  let _ = apply(w, plan)?
+  xp.same("migrated kind", xp.kind_at(dest), "file")?
+  xp.expect(sync_ownership.owns(w.owned, "F", dest)?, "the migrated config proof is stale")?
+  xp.same_json("repeat actions", kinds(plan_in(w, w.root, w.home, "darwin")?), [])
+}
+
 const CASES = [
   "XshLinkTests.test_01_clean_plan_and_no_mutation",
   "XshLinkTests.test_02_foreign_file_conflicts_even_in_plan",
@@ -1498,6 +1512,7 @@ const CASES = [
   "XshLinkTests.test_80_disabled_codex_prunes_only_the_owned_generated_config",
   "XshLinkTests.test_81_work_mcps_are_host_scoped",
   "XshLinkTests.test_82_unproved_owned_generated_config_link_migrates",
+  "XshLinkTests.test_83_unowned_source_symlink_migrates_to_generated_config",
 ]
 const REPLAY_CASES = [CORRUPTED]
 
@@ -1583,6 +1598,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "XshLinkTests.test_80_disabled_codex_prunes_only_the_owned_generated_config" => t80_disabled_codex_prunes_only_the_owned_generated_config(c)
     "XshLinkTests.test_81_work_mcps_are_host_scoped" => t81_work_mcps_are_host_scoped(c)
     "XshLinkTests.test_82_unproved_owned_generated_config_link_migrates" => t82_unproved_owned_generated_config_link_migrates(c)
+    "XshLinkTests.test_83_unowned_source_symlink_migrates_to_generated_config" => t83_unowned_source_symlink_migrates_to_generated_config(c)
     "XshLinkTests.test_a_corrupted_fixture_fails_the_replay" => a_corrupted_fixture_fails_the_replay(c)
     else => xp.fail(f"unknown case: {c.name}")
   }
