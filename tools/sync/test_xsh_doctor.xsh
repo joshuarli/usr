@@ -54,6 +54,7 @@ const SYMLINKED = "XshDoctorTests.test_symlinked_configuration_skills_and_owned_
 const HOMEBREW = "XshDoctorTests.test_homebrew_and_the_posix_shell_selection"
 const ALPINE = "XshDoctorTests.test_alpine_dns_reads_the_host_root_not_the_real_etc"
 const CORRUPT_CACHE = "XshDoctorTests.test_a_corrupted_cached_tool_payload_is_reported_repaired_and_current"
+const DOCKER_CONTEXT = "XshDoctorTests.test_docker_context_divergence_is_reported"
 
 type Seen = {stdout: List[Str], stderr: List[Str], passed: Bool, quiet_stderr: List[Str]?}
 
@@ -759,9 +760,45 @@ proc a_corrupted_cached_tool_payload_is_reported_repaired_and_current(c: xp.Case
   Ok()
 }
 
+proc docker_context_divergence_is_reported(c: xp.Case) -> Result[Unit, Error] {
+  start(c)?
+  healthy(c)?
+  let baseline = doctor(c)?
+  xp.has("baseline passed", baseline.out, "ok: doctor passed")?
+  xp.lacks("baseline quiet", baseline.out, "currentContext")?
+  let config = put(c, "home/.docker/config.json", "{\"currentContext\": \"colima\"}\n")?
+  let divergent = doctor(c)?
+  xp.has("divergent passed", divergent.out, "ok: doctor passed")?
+  xp.same_int("divergent status", divergent.code, baseline.code)?
+  let endpoint = if darwin()? { f"{c.root}/home/.local/share/ctrs/run/docker.sock" } else { "/run/ctrs/docker.sock" }
+  xp.has("context warning", divergent.out,
+         "warn: ~/.docker/config.json sets currentContext \"colima\": the docker launcher targets ctrs for CLI calls while Docker SDK consumers resolve that context; export DOCKER_HOST=unix://")?
+  xp.has("workaround endpoint", divergent.out, f"export DOCKER_HOST=unix://{endpoint} to pin both to ctrs")?
+  let quiet_files: List[List[Str]] = [
+    ["no context", "{\"auths\": {}}\n"],
+    ["empty context", "{\"currentContext\": \"\"}\n"],
+    ["non-string context", "{\"currentContext\": 1}\n"],
+    ["null context", "{\"currentContext\": null}\n"],
+    ["non-object config", "[]\n"],
+    ["malformed config", "{broken\n"],
+  ]
+  for item in quiet_files {
+    let _ = put(c, "home/.docker/config.json", item[1])?
+    let ran = doctor(c)?
+    xp.has(f"{item[0]} passed", ran.out, "ok: doctor passed")?
+    xp.same_int(f"{item[0]} status", ran.code, baseline.code)?
+    xp.lacks(f"{item[0]} quiet", ran.out, "currentContext")?
+  }
+  config.remove()?
+  let absent = doctor(c)?
+  xp.has("absent passed", absent.out, "ok: doctor passed")?
+  xp.same_int("absent status", absent.code, baseline.code)?
+  xp.lacks("absent quiet", absent.out, "currentContext")
+}
+
 proc cases() -> Result[List[Str], Error] {
   let found = [HEALTHY, DEFAULT_HOME, LINK_PLAN, PLAN_COUNTS, OWNED, BLOCKERS, DRIFTED, INTENTS, VERSIONS, LAUNCHERS, GLUON, UNREADABLE, SWITCHES, REGISTERED, CORE,
-               TABLES, CODEX_LAUNCHER, MAIL, OPENCODE, CAPABILITIES, INSTRUCTIONS, SYMLINKED, HOMEBREW, CORRUPT_CACHE]
+               TABLES, CODEX_LAUNCHER, MAIL, OPENCODE, CAPABILITIES, INSTRUCTIONS, SYMLINKED, HOMEBREW, CORRUPT_CACHE, DOCKER_CONTEXT]
   Ok(if darwin()? { found } else { found + [ALPINE] })
 }
 
@@ -795,6 +832,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "XshDoctorTests.test_homebrew_and_the_posix_shell_selection" => homebrew_and_the_posix_shell_selection(c)
     "XshDoctorTests.test_alpine_dns_reads_the_host_root_not_the_real_etc" => alpine_dns_reads_the_host_root_not_the_real_etc(c)
     "XshDoctorTests.test_a_corrupted_cached_tool_payload_is_reported_repaired_and_current" => a_corrupted_cached_tool_payload_is_reported_repaired_and_current(c)
+    "XshDoctorTests.test_docker_context_divergence_is_reported" => docker_context_divergence_is_reported(c)
     else => xp.fail(f"unknown case: {c.name}")
   }
 }
