@@ -15,7 +15,7 @@ const pin = requirePin()
 const scratch = join(root, '.work/tmp')
 const args = process.argv.slice(2)
 const binary = args[0], mode = args[1], flags = new Set(args.slice(2))
-if (!binary || !['multi', 'compaction'].includes(mode)) throw new Error('usage: live-followup.mjs <binary> <multi|compaction> [--continuation]')
+if (!binary || !['multi', 'compaction'].includes(mode)) throw new Error('usage: live-followup.mjs <binary> <multi|compaction> [--continuation] [--direct]')
 const binaryHash = createHash('sha256').update(readFileSync(binary)).digest('hex')
 if (binaryHash !== pin.binary_sha256) throw new Error('FX binary does not match the checked-in release pin')
 
@@ -52,13 +52,14 @@ async function multiFollowup() {
   const auth = profileAuth(profile, runRoot)
   if (!auth.ready) throw new Error('OpenCode Go auth unavailable: ' + auth.setup)
   auth.refresh()
-  const proxy = await proxyStreams(runRoot, 'https://opencode.ai')
+  const direct = flags.has('--direct')
+  const proxy = direct ? null : await proxyStreams(runRoot, 'https://opencode.ai')
   let owner = null
   try {
     const home = join(runRoot, 'home'), repo = join(home, 'repo')
     mkdirSync(home, { recursive: true })
     const base = provisionRepo(repo)
-    const connection = { ...profile.connection, base_url: proxy.base_url }
+    const connection = proxy ? { ...profile.connection, base_url: proxy.base_url } : profile.connection
     const fx = makeFxAdapter({
       transport: 'acp', shell: pin.shell, binary, binarySha256: pin.binary_sha256, home, provider: profile.provider, connection,
       allowedCommands: ['python3', 'python3 *', 'node', 'node *', 'cargo', 'cargo *', 'git status*', 'git diff*', 'git log*', 'git show*'],
@@ -72,12 +73,13 @@ async function multiFollowup() {
     const result = await runBridgeJob(bridge, repo, 'fx-multi', task, base)
     let continuation = null
     if (flags.has('--continuation')) continuation = await runContinuation(bridge, owner, repo, join(repo, '.work', 'wt', 'fx-multi'), result)
-    const report = { mode, root: runRoot, task: 'multi', selection: profile.selections.worker, result, continuation, proxy: proxy.finish() }
+    const captured = proxy ? proxy.finish() : { requests: null, captures: [], direct: true, note: 'fleet profile rejects custom endpoint, so no proxy capture' }
+    const report = { mode, root: runRoot, task: 'multi', selection: profile.selections.worker, result, continuation, proxy: captured }
     writeFileSync(join(runRoot, 'report.json'), JSON.stringify(report, null, 2))
     console.log(JSON.stringify(report, null, 2))
   } finally {
     if (owner) await owner.close().catch(() => {})
-    await proxy.close().catch(() => {})
+    if (proxy) await proxy.close().catch(() => {})
     if (auth.secretDir) rmSync(auth.secretDir, { recursive: true, force: true })
   }
 }

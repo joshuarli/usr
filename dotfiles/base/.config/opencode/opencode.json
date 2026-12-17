@@ -90,6 +90,26 @@
       "sentry": {
         "type": "remote",
         "url": "https://mcp.sentry.dev/mcp"
+      },
+      "gocd": {
+        "type": "remote",
+        "url": "https://gocd-mcp.getsentry.net/mcp"
+      },
+      "linear": {
+        "type": "remote",
+        "url": "https://mcp.linear.app/mcp/readonly"
+      },
+      "notion": {
+        "type": "remote",
+        "url": "https://mcp.notion.com/mcp"
+      },
+      "slack": {
+        "type": "remote",
+        "url": "https://mcp.slack.com/mcp",
+        "oauth": {
+          "client_id": "1601185624273.8899143856786",
+          "callback_port": 3118
+        }
       }
     }
   }
