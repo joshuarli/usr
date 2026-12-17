@@ -4,6 +4,14 @@ This is the single plan for this repository: all current and future work, and th
 
 ## Status
 
+**Owner direction, 2026-12-17: usr is a delivery canary and a shell-track pilot.**
+Under [continuous foundational delivery](https://github.com/laputa-systems/stuff/blob/main/docs/roadmap.md#campaign-continuous-foundational-delivery-approved-2026-12-17), usr is a consumer canary for
+XSH and Buildlib: take their qualified releases promptly and report defects
+upstream rather than working around them. The fleet's shell-to-XSH track starts
+with XSH, then Stuff and Buildlib, then usr; port usr's first-party shell
+automation in that order, keeping POSIX sh only for the bootstrap that acquires
+XSH.
+
 - **DeepSeek 1214-first model economics (2026-12-16, owner priority):** prefer Ember 1.1 low/medium for scout/mechanic and DeepSeek 1214 high/max for worker/expert on qualified routes for ordinary software development. Reserve approved frontier capacity for coordination and exceptional escalation. The Ember launch promotion has expired. OpenRouter is restricted to the exact DeepSeek 1214 checkpoint for all four regular tiers (none/low/high/max); no other model or premium tier. Apply the [qualification gate](#campaign-openrouter-zdr-and-free-first-subagents) before changing executable pins; preserve existing switches and privacy/spend limits. Devin is native-only and never supplies Pi or bridge workers.
 
 - **Python to XSH port (2026-12-13):** owner direction: port every remaining `.py` in usr to XSH and halve `make test` wall time. 15 tracked Python files remain on `tools/python-allowlist/allowlist.txt` (checked 2026-12-16 at `9e3a8043`). Slices and order are in the [campaign](#campaign-python-to-xsh-port); landed slices and remaining gaps are in its status below (USR-173 closed at `d6476b6f`).
