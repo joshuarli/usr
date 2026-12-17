@@ -78,8 +78,8 @@ proc names_in(directory: Path) -> Result[List[Str], Error] {
   Ok([entry.name for entry in fs.children(directory)? |> collect()] |> sort() |> collect())
 }
 
-proc plan_in(w: World, root: Path, target: Path, platform: Str = "linux") -> Result[sync_links.Plan, Error] {
-  let found = env (w.found) { sync_links.discover(root, target, platform)? }?
+proc plan_in(w: World, root: Path, target: Path, platform: Str = "linux", host: Str = "fixture") -> Result[sync_links.Plan, Error] {
+  let found = env (w.found) { sync_links.discover(root, target, platform, host: host)? }?
   Ok(env (w.found) { sync_links.plan(found, w.owned)? }?)
 }
 
@@ -1348,6 +1348,59 @@ proc t80_disabled_codex_prunes_only_the_owned_generated_config(c: xp.Case) -> Re
   xp.same("foreign file", kept.read_text()?, "foreign")
 }
 
+proc t81_work_mcps_are_host_scoped(c: xp.Case) -> Result[Unit, Error] {
+  let w = world(c)?
+  let codex = ".codex/config.toml"
+  let muse = ".config/muse/settings.json"
+  let open = ".config/opencode/opencode.json"
+  let claude = ".claude/settings.json"
+  let work_names = ["devinfra-mcp", "gocd", "hex", "linear", "notion", "sentry", "slack"]
+  let entries = work_names |> map { |name| f"\"{name}\": {{\"url\": \"https://example.invalid/mcp\"}}" } |> collect()
+  let servers = (entries + ["\"agent-mail\": {\"command\": \"agent-mail\"}"]).join(separator: ",")
+  let muse_source = "{\"model\": \"keep\", \"mcpServers\": {" + servers + "}}\n"
+  let open_source = "{\"model\": \"keep\", \"mcp\": {\"servers\": {" + servers + "}}}\n"
+  let claude_source = "{\"enabledPlugins\": {\"slack@claude-plugins-official\": true, \"clangd-lsp@claude-plugins-official\": true}}\n"
+  let codex_source = "model = \"keep\"\n\n[mcp_servers.sentry]\nurl = \"https://example.invalid/mcp\"\n\n[mcp_servers.notion]\nurl = \"https://example.invalid/mcp\"\n\n[mcp_servers.agent-mail]\ncommand = \"agent-mail\"\n"
+  put(w, codex, codex_source)?
+  put(w, muse, muse_source)?
+  put(w, open, open_source)?
+  put(w, claude, claude_source)?
+  track(w)?
+  let plan = plan_in(w, w.root, w.home, "linux", host: "box")?
+  xp.same_json("non-work writes", kinds(plan), ["write", "write", "write", "write"])?
+  let _ = apply(w, plan)?
+  for path in [muse, open] {
+    let text = home_file(w, path).read_text()?
+    for name in work_names {
+      xp.lacks("work server", text, "\"" + name + "\"")?
+    }
+    xp.has("agent mail", text, "\"agent-mail\"")?
+    xp.has("model preserved", text, "\"keep\"")?
+  }
+  let personal_codex = home_file(w, codex).read_text()?
+  xp.lacks("sentry table", personal_codex, "[mcp_servers.sentry]")?
+  xp.lacks("notion table", personal_codex, "[mcp_servers.notion]")?
+  xp.has("agent mail", personal_codex, "[mcp_servers.agent-mail]")?
+  xp.lacks("linux node repl", personal_codex, "[mcp_servers.node_repl]")?
+  let plugins = json.decode(home_file(w, claude).read_text()?)?.require(Map[Any])?.get("enabledPlugins")?.require(Map[Any])?
+  xp.expect(!plugins.get("slack@claude-plugins-official")?.require(Bool)?, "Slack plugin enabled off sentry")?
+  xp.expect(plugins.get("clangd-lsp@claude-plugins-official")?.require(Bool)?, "unrelated plugin disabled")?
+  xp.same_json("repeat actions", kinds(plan_in(w, w.root, w.home, "linux", host: "box")?), [])?
+  let work = plan_in(w, w.root, w.home, "darwin", host: "sentry.local")?
+  let _ = apply(w, work)?
+  xp.same("muse work source", home_file(w, muse).read_text()?, muse_source)?
+  xp.same("opencode work source", home_file(w, open).read_text()?, open_source)?
+  xp.same("claude work source", home_file(w, claude).read_text()?, claude_source)?
+  xp.has("work Codex sentry", home_file(w, codex).read_text()?, "[mcp_servers.sentry]")?
+  xp.has("work Codex node repl", home_file(w, codex).read_text()?, "[mcp_servers.node_repl]")?
+  xp.same_json("work repeat", kinds(plan_in(w, w.root, w.home, "darwin", host: "sentry.local")?), [])?
+  let personal = plan_in(w, w.root, w.home, "darwin", host: "sentry-test")?
+  let _ = apply(w, personal)?
+  xp.lacks("no prefix match", home_file(w, codex).read_text()?, "[mcp_servers.sentry]")?
+  xp.has("personal mac browser retained", home_file(w, codex).read_text()?, "[mcp_servers.node_repl]")?
+  xp.same("tracked muse unchanged", fp"{w.root}/dotfiles/base/{Path(muse)}".read_text()?, muse_source)
+}
+
 const CASES = [
   "XshLinkTests.test_01_clean_plan_and_no_mutation",
   "XshLinkTests.test_02_foreign_file_conflicts_even_in_plan",
@@ -1427,6 +1480,7 @@ const CASES = [
   "XshLinkTests.test_78_generated_config_conflicts_with_a_foreign_file",
   "XshLinkTests.test_79_generated_config_migrates_an_owned_link_and_repairs_a_stale_proof",
   "XshLinkTests.test_80_disabled_codex_prunes_only_the_owned_generated_config",
+  "XshLinkTests.test_81_work_mcps_are_host_scoped",
 ]
 const REPLAY_CASES = [CORRUPTED]
 
@@ -1510,6 +1564,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "XshLinkTests.test_78_generated_config_conflicts_with_a_foreign_file" => t78_generated_config_conflicts_with_a_foreign_file(c)
     "XshLinkTests.test_79_generated_config_migrates_an_owned_link_and_repairs_a_stale_proof" => t79_generated_config_migrates_an_owned_link_and_repairs_a_stale_proof(c)
     "XshLinkTests.test_80_disabled_codex_prunes_only_the_owned_generated_config" => t80_disabled_codex_prunes_only_the_owned_generated_config(c)
+    "XshLinkTests.test_81_work_mcps_are_host_scoped" => t81_work_mcps_are_host_scoped(c)
     "XshLinkTests.test_a_corrupted_fixture_fails_the_replay" => a_corrupted_fixture_fails_the_replay(c)
     else => xp.fail(f"unknown case: {c.name}")
   }
