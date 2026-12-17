@@ -153,15 +153,15 @@
     },
     "player": {
       "repository": "joshuarli/play",
-      "tag": "v0.43.3",
+      "tag": "v0.43.5",
       "assets": {
         "aarch64-apple-darwin": {
           "name": "Player-aarch64-apple-darwin.tar.xz",
-          "sha256": "a1905239727744b74a4208e6afb86a4f59e982404ef7ba65c8c62aab015f46fe"
+          "sha256": "0d17e1087d10b7de822170fa1e4d0144ce00e3e9a59210a6f400be8478ade0ac"
         },
         "x86_64-unknown-linux-musl": {
           "name": "player-x86_64-linux-musl.tar.xz",
-          "sha256": "0cef8c8227b34648b2e25e11a0aa9a8fad9505e6fb65fb9f6fff2ff7e66f1eba"
+          "sha256": "67dbe08d08e010d9ba37861feb297c494df129cf09cfe3a53c42316e8f1b7b57"
         }
       }
     }
