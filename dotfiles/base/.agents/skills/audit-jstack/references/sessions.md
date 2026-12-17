@@ -14,15 +14,15 @@ Use existing traces only. Start with up to five sessions per question. Expand fo
 
 The audit reads these stores and never deletes from them; `cleanup-sessions AGE` prunes the same stores, so any sessions it removed are absent from the window.
 
-- Read Claude `~/.claude/projects/*/*.jsonl`, Codex `~/.codex/sessions/**/*.jsonl`, OpenCode `~/.local/share/opencode/opencode.db`, Devin `~/.local/share/devin/cli/sessions.db`, Pi `~/.pi/agent/sessions/*/*.jsonl`, and Antigravity `~/.gemini/antigravity-cli/brain/<id>/.system_generated/logs/transcript_full.jsonl` (a conversation is a child when another conversation's `subagents/*.json` names it or its first step is not `USER_INPUT`).
-- Not read: Muse keeps transcripts as `sessions/YYYY/MM/DD/<id>/.session.jsonl`, but no sample survives `cleanup-sessions` to decode against; `session-index.db` and `.msp-view-*` hold only indexes and projections. FX keeps no session store under `~/.fx`.
+- Read Claude `~/.claude/projects/*/*.jsonl`, Codex `~/.codex/sessions/**/*.jsonl`, OpenCode `~/.local/share/opencode/opencode.db`, Devin `~/.local/share/devin/cli/sessions.db`, Pi `~/.pi/agent/sessions/*/*.jsonl`, Antigravity `~/.gemini/antigravity-cli/brain/<id>/.system_generated/logs/transcript_full.jsonl` (a conversation is a child when another conversation's `subagents/*.json` names it or its first step is not `USER_INPUT`), and FX `$FX_HOME/sessions/v2/<id>/log.jsonl` (default `~/.fx/sessions/v2`) with sibling `index.jsonl` and content-addressed `blobs/` (committed `turn_committed` turns only; interrupted and uncommitted trailing turns are excluded, and full tool output lives in `blobs/<hash>` named by `artifact_ref`, not in the truncated inline preview).
+- Not read: Muse keeps transcripts as `sessions/YYYY/MM/DD/<id>/.session.jsonl`, but no sample survives `cleanup-sessions` to decode against; `session-index.db` and `.msp-view-*` hold only indexes and projections.
 - List candidates in a window with `fd -I -H --changed-within <window>`. Bridge state and qualification logs live under `.work/`, which is gitignored, so `-I` is required for those trees.
 - Bridge state: `<repo>/.work/worker-bridge/usrw_*.json` (`tier`, `attempts`, `execution.selection`, `cancel_requested`) with sibling `*.codex.ndjson` / `*.codex.stderr`. Live qualification writes `.work/tmp/bridge-live-run*.log`.
 - Filed friction: `rg -n 'USR-[0-9]+ ' TODO.md` and `git log --grep` in the owning repo.
 
 ## Fleet hosts
 
-Record `git -C ~/usr rev-parse --short HEAD` and inventory stores on each host over read-only SSH with the contract PATH. Run the same window filters locally on each host. Merge aggregate counts only. Never write or prune remotely. For individual traces use `session-inspect inspect HARNESS ID --json` where available. Filter its private JSON on the source host before returning evidence.
+Record `git -C ~/usr rev-parse --short HEAD` and inventory stores on each host over read-only SSH with the contract PATH. Run the same window filters locally on each host. Merge aggregate counts only. Never write or prune remotely. For individual traces use `session-inspect inspect HARNESS ID --json` where available (FX included). Filter its private JSON on the source host before returning evidence.
 
 Use recorded parent identifiers where the harness supplies them. Codex native children can share the parent's cwd. Worktree paths identify older workers when lineage is absent. The window uses each event's timestamp where available. Events without timestamps use their session's recency. Earlier user turns can establish run-until-done authority without contributing loads, commands, or nudges to the window.
 
