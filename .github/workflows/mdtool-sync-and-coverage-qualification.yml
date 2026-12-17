@@ -1,0 +1,113 @@
+name: Verify exact mdtool CI blockers
+on:
+  push:
+    branches: [qualification/mdtool-sync-and-coverage-20261217]
+permissions: {}
+defaults:
+  run:
+    shell: bash -euo pipefail {0}
+jobs:
+  qualify:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Clean-main sync suites
+            role: main
+            ref: efd85033f93b74b37db17456d900992f77b04c02
+          - name: Exact draft changed-path prerequisites
+            role: draft
+            ref: 28db2cb6455bf2f9904d04a61431eada7c3a7ac8
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ matrix.ref }}
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Check the exact pristine commit
+        run: |
+          test "$(git rev-parse HEAD)" = "${{ matrix.ref }}"
+          test -z "$(git status --porcelain)"
+      - name: Provide musl from Ubuntu universe
+        run: |
+          loader="/lib/ld-musl-$(uname -m).so.1"
+          if [[ ! -e "$loader" ]]; then
+            source /etc/os-release
+            sources="$RUNNER_TEMP/musl.list"
+            printf 'deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] http://archive.ubuntu.com/ubuntu/ %s universe\n' "$VERSION_CODENAME" > "$sources"
+            apt_sources=(-o "Dir::Etc::sourcelist=$sources" -o Dir::Etc::sourceparts=-)
+            sudo apt-get "${apt_sources[@]}" update -o APT::Update::Error-Mode=any -qq
+            sudo apt-get "${apt_sources[@]}" install -y --no-install-recommends musl
+            test -e "$loader"
+          fi
+
+      - uses: laputa-systems/buildlib/setup@v0.15.0
+        with:
+          tools: node
+          lock: tools/sync/tools.lock.json
+
+      - name: Run sync with a fresh home
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          printf '/.work/\n' >> .git/info/exclude
+          mkdir -p .work/tmp .work/ci-home
+          HOME="$GITHUB_WORKSPACE/.work/ci-home" XDG_CONFIG_HOME="$GITHUB_WORKSPACE/.work/ci-home/.config" TMPDIR="$GITHUB_WORKSPACE/.work/tmp" SYNC_TOLERATE="tool:agent-browser,tool:ffmpeg,tool:python3,tool:zzz,kache" sh sync
+
+      - name: Put the synced tools first on PATH
+        run: printf '%s\n' "$GITHUB_WORKSPACE/.work/ci-home/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Clean-main registered tests
+        if: matrix.role == 'main'
+        env:
+          GIT_AUTHOR_NAME: CI
+          GIT_AUTHOR_EMAIL: ci@example.invalid
+          GIT_COMMITTER_NAME: CI
+          GIT_COMMITTER_EMAIL: ci@example.invalid
+          HOME: ${{ github.workspace }}/.work/ci-home
+          XDG_CONFIG_HOME: ${{ github.workspace }}/.work/ci-home/.config
+          TMPDIR: ${{ github.workspace }}/.work/tmp
+        run: |
+          status=0
+          for suite in test_xsh_tools_harness_b test_xsh_tools_pi test_xsh_recovery test_xsh_concurrency; do
+            rc=0
+            sh tools/sync/run-xsh.sh "$suite" || rc=$?
+            printf '%s exit %s\n' "$suite" "$rc"
+            if [ "$rc" -ne 0 ]; then status=1; fi
+          done
+          exit "$status"
+      - name: Draft benchmark and generated registry documentation
+        if: matrix.role == 'draft'
+        env:
+          GIT_AUTHOR_NAME: CI
+          GIT_AUTHOR_EMAIL: ci@example.invalid
+          GIT_COMMITTER_NAME: CI
+          GIT_COMMITTER_EMAIL: ci@example.invalid
+          HOME: ${{ github.workspace }}/.work/ci-home
+          XDG_CONFIG_HOME: ${{ github.workspace }}/.work/ci-home/.config
+          TMPDIR: ${{ github.workspace }}/.work/tmp
+        run: |
+          rc=0
+          sh tools/bench/tests/test.sh || rc=$?
+          sh sync check docs --check || rc=$?
+          exit "$rc"
+      - name: Draft pinned ty check
+        if: matrix.role == 'draft' && !cancelled()
+        env:
+          GIT_AUTHOR_NAME: CI
+          GIT_AUTHOR_EMAIL: ci@example.invalid
+          GIT_COMMITTER_NAME: CI
+          GIT_COMMITTER_EMAIL: ci@example.invalid
+          HOME: ${{ github.workspace }}/.work/ci-home
+          XDG_CONFIG_HOME: ${{ github.workspace }}/.work/ci-home/.config
+          TMPDIR: ${{ github.workspace }}/.work/tmp
+        run: |
+          version="$(awk '$1 == "ty" { print $2 }' bootstrap/python-lint.pin)"
+          test -n "$version"
+          uvx "ty@$version" check
