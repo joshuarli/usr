@@ -21,9 +21,11 @@ The caller must establish that the lane is finished and quiescent. The checkout
 must be unlocked, clean and free of a bridge lease. Its HEAD must be an ancestor
 of REV, REV must contain the exact net changes of a lane with no unique merge
 commits, or every lane commit must have an equal patch on REV (git cherry) with
-no later REV commit touching the lane's paths; such a lane keeps its branch. The
-integration check runs before the ignored-files check. Before removing anything,
-every path under the checkout must be owned by the caller, with owner rwx on
+no later REV commit touching the lane's paths; such a lane keeps its branch. A
+detached HEAD with no surviving ref is kept unless its patch is integrated into
+a revision retained by a surviving ref. The integration check runs before the
+ignored-files check. Before removing anything, every path under the checkout
+must be owned by the caller, with owner rwx on
 directories; otherwise the lane is kept with the offending paths and the chmod
 or container chown that fixes them. A directory whose Git registration is
 already gone (an interrupted removal) is finished by a rerun, which deletes the

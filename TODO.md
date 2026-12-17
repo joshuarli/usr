@@ -106,15 +106,6 @@ Next: 228
 - **Fix with:** root-cause
 - **Effort:** S
 
-### USR-226 · P3 · worktree-retire keeps detached-HEAD lanes orphaned by rebase even when the patch is integrated
-
-- **Area:** Agent disk pressure · worktree retirement
-- **Where:** tools/worktree-retire/src/worktree_retire.xsh (retire_lane detached-HEAD check); tools/worktree-retire/src/worktree-retire.xsh
-- **Problem:** A lane worktree checked out at a detached commit (for example a standards-gate review checkout) cannot be retired once its commit is rewritten by a rebase, even when the exact patch is present in the integration revision: `git worktree add .work/wt/lane <commit>`, rebase the branch, then `worktree-retire --into <new-main-head> --discard-ignored .work/wt/lane` keeps it with `detached HEAD <commit> has no surviving branch, tag or remote-tracking ref`. The integration check covers ancestor and `git cherry` patch-equivalence for lane commits, but a detached checkout with no unique commits falls through to the surviving-ref test, which the orphaned commit cannot pass. Workaround: `git worktree remove --force` after manually verifying the diff is integrated.
-- **Recommendation:** For a detached HEAD whose commit is orphaned, test whether the worktree HEAD's tree/patch is contained in the integration revision instead of whether the commit object survives. Acceptance: retiring a detached-HEAD lane whose rewritten equivalent patch is in `--into` succeeds, while an unintegrated detached lane is still kept.
-- **Fix with:** root-cause
-- **Effort:** S
-
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
 
 - **Area:** Skills
