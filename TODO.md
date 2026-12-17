@@ -6,20 +6,18 @@ Next: 225
 - **Area:** Sync · tools and doctor
 - **Where:** tools/sync/sync_locked.xsh; tools/sync/sync_doctor.xsh; buildlib xsh/tool_install.xsh
 - **Problem:** The XSH executor treats an existing program directory in buildlib's cache as installed without rehashing it. After a byte flip or truncation of `~/.local/share/buildlib/cache/rg/<digest>/rg`, `sync tools rg` reports `rg … is current` with exit 0, offline and online, the launcher keeps resolving to the corrupt bytes, and nothing repairs them. The XS-5 journey (tools/sync/xsh-qualify, phase 5a) reproduces it for rg, fd, jaq and ctrs on macOS arm64, Alpine x86-64 and Alpine arm64; it produced the same outcome under the since-retired Python executor. Rehashing every installed tree on every run is not an acceptable cost, so this is an accepted limit for the XSH campaign, not a cutover blocker.
-- **Recommendation:** Once buildlib has a verify and repair mode for an installed cache entry (BLIB-12), have sync doctor report entries that fail it and repair them on request. Acceptance: the journey's phase 5a corruption is reported and repaired, and phase 5a passes.
+- **Recommendation:** BLIB-12 is published in laputa-buildlib pre-release release-936cf2c034461f0c8dca628681d57afccf14ead3: buildlib-xsh.zip, 218432 bytes, SHA-256 0ffdbf579a54ec508c1a474da6a59279b1ca89754e77a8e0145c4296c3608c25, module tool_install.xsh SHA-256 6699f188de27498665ad1992f7f91eec7f2cae4305c91b90bdba3886429d7c89 (release-48dfb74caf32a0703128f6e26416df064c8bd805 carries the identical ZIP). No wheel qualifies: the latest wheel 0.15.0 predates buildlib #105 (merge 4c2f8c03). Next usr implementation: add archive-row support to bootstrap/xsh-library-run and tools/sync/sync_xsh_lock.xsh, bump bootstrap/xsh-library.lock to that release, then have sync doctor report entries that fail verify and repair them on request. Acceptance: the journey phase 5a corruption is reported and repaired, and phase 5a passes.
 - **Fix with:** durable-state
 - **Effort:** M
-- **Blocked by:** owner: publish a laputa-buildlib release containing BLIB-12 verify and repair and update bootstrap/xsh-library.lock to it
 
 ### USR-176 · P2 · SIGKILL during `sync tools` leaks staging that no later run reclaims
 
 - **Area:** Sync · tools
 - **Where:** buildlib xsh/tool_install.xsh (`fs.tempdir_in`); the ctrs archive installer's `~/.local/share/ctrs/.tmpXXXX` staging; launcher writes in `~/.local/bin/.NAME.XXXX.tmp`
 - **Problem:** Killing a `tools` run while it stages leaves `~/.local/share/buildlib/cache/<tool>/.tmpXXXX` directories, holding partial archives and extracted trees. Depending on where the kill lands, it also leaves ctrs' staging with its 1 TiB sparse `data.img` and a launcher temporary. The rerun converges but never removes them. Reproduction: the XS-5 journey's phase 6, or in a scratch home run `sh sync tools rg fd jaq`, SIGKILL the run and its children once `find ~/.local -name '.tmp*'` prints, then rerun and list the cache. Reproduced on macOS arm64, Alpine x86-64 and Alpine arm64.
-- **Recommendation:** Reclaim stale staging under the writer lease at the start of the next XSH run: buildlib's cache staging (BLIB-13) and sync's installer staging. The next install already removes stale stages for a launcher, current link or single-binary release tool, and ffmpeg prunes its .ffmpeg.* stages. Acceptance: journey phase 6 passes with no staging left after the rerun.
+- **Recommendation:** Sync-side ctrs and launcher staging reclaim landed at c9166146. Buildlib BLIB-13 is published in laputa-buildlib pre-release release-936cf2c034461f0c8dca628681d57afccf14ead3: buildlib-xsh.zip, 218432 bytes, SHA-256 0ffdbf579a54ec508c1a474da6a59279b1ca89754e77a8e0145c4296c3608c25, module tool_install.xsh SHA-256 6699f188de27498665ad1992f7f91eec7f2cae4305c91b90bdba3886429d7c89 (release-48dfb74caf32a0703128f6e26416df064c8bd805 carries the identical ZIP). No wheel qualifies: the latest wheel 0.15.0 predates buildlib #105 (merge 4c2f8c03). Next usr implementation: add archive-row support to bootstrap/xsh-library-run and tools/sync/sync_xsh_lock.xsh and bump bootstrap/xsh-library.lock to that release. Acceptance: journey phase 6 passes with no staging left after the rerun.
 - **Fix with:** durable-state
 - **Effort:** M
-- **Blocked by:** owner: publish a laputa-buildlib release containing BLIB-13 stale-staging reclaim and update bootstrap/xsh-library.lock to it
 
 ### USR-183 · P2 · Live XSH qualification covers only links and four tools, not apply, bridge or the default tool set
 
