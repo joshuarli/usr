@@ -115,6 +115,8 @@ Size concurrency for accepted progress, not resource headroom. Serial is the def
 
 When a child reports, a merge lands, or a check fails, reassess ready work and the limiting stage. A briefing, environment, or verification failure gets its cause fixed and at most one retry at the same tier with a materially changed approach. Escalate to a stronger tier only for evidenced reasoning limits; where tiers share a model, use fresh context, never a provider switch. Never repeat an unchanged failure. Owner intent, public contracts, required proof, and permissions stay fixed unless the owner changes them.
 
+Recurring failures are feedback about the harness as well as the implementation. When iterations stop producing new evidence or accepted progress, change strategy, narrow scope, or escalate an evidenced reasoning limit; do not buy more of the same iteration. Prefer shorter executable feedback loops and fix recurring failure classes at their source (an existing check, tool, or instruction), not with one-off rules. Treat removal of obsolete machinery as useful work. Add coordination machinery only when existing primitives cannot resolve a demonstrated recurring problem; avoid mandatory new state, reports, or gates for these principles.
+
 A child's final report is not shown to the user: relay what matters.
 
 Carry forward findings and failed approaches. Every child gets:
