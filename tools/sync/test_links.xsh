@@ -1401,6 +1401,22 @@ proc t81_work_mcps_are_host_scoped(c: xp.Case) -> Result[Unit, Error] {
   xp.same("tracked muse unchanged", fp"{w.root}/dotfiles/base/{Path(muse)}".read_text()?, muse_source)
 }
 
+proc t82_unproved_owned_generated_config_link_migrates(c: xp.Case) -> Result[Unit, Error] {
+  let w = world(c)?
+  let source_path = source(w, ".codex/config.toml", "model = \"x\"\n")?
+  let dest = home_file(w, ".codex/config.toml")
+  dest.parent().mkdir(parents: true)?
+  dest.symlink(to: source_path)?
+  w.owned.write(f"F\t{dest}\n")?
+  let plan = plan_in(w, w.root, w.home, "darwin")?
+  xp.same_json("migrate actions", kinds(plan), ["replace"])?
+  let _ = apply(w, plan)?
+  xp.same("migrated kind", xp.kind_at(dest), "file")?
+  xp.has("migrated node_repl", dest.read_text()?, "[mcp_servers.node_repl]")?
+  xp.expect(sync_ownership.owns(w.owned, "F", dest)?, "the migrated config proof is stale")?
+  xp.same_json("repeat actions", kinds(plan_in(w, w.root, w.home, "darwin")?), [])
+}
+
 const CASES = [
   "XshLinkTests.test_01_clean_plan_and_no_mutation",
   "XshLinkTests.test_02_foreign_file_conflicts_even_in_plan",
@@ -1481,6 +1497,7 @@ const CASES = [
   "XshLinkTests.test_79_generated_config_migrates_an_owned_link_and_repairs_a_stale_proof",
   "XshLinkTests.test_80_disabled_codex_prunes_only_the_owned_generated_config",
   "XshLinkTests.test_81_work_mcps_are_host_scoped",
+  "XshLinkTests.test_82_unproved_owned_generated_config_link_migrates",
 ]
 const REPLAY_CASES = [CORRUPTED]
 
@@ -1565,6 +1582,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "XshLinkTests.test_79_generated_config_migrates_an_owned_link_and_repairs_a_stale_proof" => t79_generated_config_migrates_an_owned_link_and_repairs_a_stale_proof(c)
     "XshLinkTests.test_80_disabled_codex_prunes_only_the_owned_generated_config" => t80_disabled_codex_prunes_only_the_owned_generated_config(c)
     "XshLinkTests.test_81_work_mcps_are_host_scoped" => t81_work_mcps_are_host_scoped(c)
+    "XshLinkTests.test_82_unproved_owned_generated_config_link_migrates" => t82_unproved_owned_generated_config_link_migrates(c)
     "XshLinkTests.test_a_corrupted_fixture_fails_the_replay" => a_corrupted_fixture_fails_the_replay(c)
     else => xp.fail(f"unknown case: {c.name}")
   }

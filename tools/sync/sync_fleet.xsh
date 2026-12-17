@@ -149,19 +149,48 @@ proc read_policy(root: Path) -> Result[List[Host], Error] {
   Ok(hosts)
 }
 
-proc local_ips() -> Result[Set[Str], Error] {
-  let tailscale = if let found = on_path("tailscale")? { found } else { return Ok([].to_set()) }
+proc interface_ips() -> Result[Set[Str], Error] {
   let scratch = fs.tempdir()?
   defer { let _ = scratch.close() }
   let directory = scratch.host_path()?
   let out = fp"{directory}/stdout"
-  let plan = process.command_argv(tailscale.display(), ["tailscale", "ip"], stdin: p"/dev/null", stdout: out, stderr: p"/dev/null", timeout: 10s)
+  let plan = process.command_argv("sh", ["sh", "-c", "ifconfig -a 2>/dev/null || /sbin/ifconfig -a 2>/dev/null || ip -o addr show"], stdin: p"/dev/null", stdout: out, stderr: p"/dev/null", timeout: 10s)
   let status = match process.run(plan) {
     Ok(found) => found
     Err(_) => { return Ok([].to_set()) }
   }
   return Ok([].to_set()) when !status.exited() and !status.signaled()
-  Ok([line.trim() for line in out.read_text()?.lines() if line.trim() != ""].to_set())
+  var found: Set[Str] = set.empty()
+  for line in out.read_text()?.lines() {
+    let words = [word for word in line.trim().split(" ") if word != ""]
+    var index = 0
+    while index + 1 < words.len() {
+      if words[index] == "inet" {
+        var address = words[index + 1]
+        if address.starts_with("addr:") { address = address[5..] }
+        if "/" in address { address = address.split("/")[0] }
+        if address != "" { found = found.add(address) }
+      }
+      index = index + 1
+    }
+  }
+  Ok(found)
+}
+
+proc local_ips() -> Result[Set[Str], Error] {
+  if let tailscale = on_path("tailscale")? {
+    let scratch = fs.tempdir()?
+    defer { let _ = scratch.close() }
+    let directory = scratch.host_path()?
+    let out = fp"{directory}/stdout"
+    let plan = process.command_argv(tailscale.display(), ["tailscale", "ip"], stdin: p"/dev/null", stdout: out, stderr: p"/dev/null", timeout: 10s)
+    let found = match process.run(plan) {
+      Ok(status) => if status.exited() { [line.trim() for line in out.read_text()?.lines() if line.trim() != ""] } else { [] },
+      Err(_) => []
+    }
+    if found.len() > 0 { return Ok(found.to_set()) }
+  }
+  interface_ips()
 }
 
 proc select_hosts(policy: List[Host], mine: Set[Str], only: List[Str]) -> Result[List[Host], Error] {
