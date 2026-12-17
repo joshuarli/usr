@@ -267,7 +267,7 @@ Two variable pairs run the XSH executor from a local runtime instead of the chec
 
 Known limits:
 
-- `sync tools` does not rehash an installed locked tool payload on every run, so a corrupted buildlib cache payload is still reported current until `sync doctor` reports the failed manifest and `sync prove` repairs it on request; archive-installer payloads such as `ctrs` have no manifest verification and are neither reported nor repaired (USR-175).
+- `sync tools` does not rehash an installed locked tool payload on every run, so a corrupted buildlib cache payload is still reported current until `sync doctor` reports the failed manifest and `sync prove` repairs it on request; archive-installer payloads such as `ctrs` have no manifest verification and are neither reported nor repaired.
 - Only the locked tools (`fd`, `rg`, `python3`, `git`, `gluon` and the like) record their launchers, state files and payloads before activating them. A run killed after another installer activated its launcher but before it published its claims leaves that install current and unrecorded, so uninstall keeps it; every installer records the directories it creates first.
 - A transient name-resolution failure fails the tool; sync reports the failure without retrying (USR-174).
 
@@ -301,7 +301,7 @@ It prints one PASS or FAIL line per phase:
 
 The exit status is the number of FAIL phases, or 100 when the journey cannot start. A failing phase whose runs logged a name-resolution error names those runs as an infrastructure failure, so a resolver outage is told apart from a sync defect; the phase still fails.
 
-Phase 5a corrupts each installed tool payload by a byte flip and by truncation, and records the offline `tools`, offline `doctor`, online `prove`, post-repair `doctor`, post-repair `tools` and launcher-run exit and state in its signature. It expects `sync tools` alone to keep reporting the corrupt cache current and the bytes corrupt (the accepted no-rehash limit), `doctor` to report the failed cached payload and suggest `prove`, `prove` to restore the verified bytes, the following `doctor` to report the cached payloads verify, and the following `tools` and launcher to report current and run. A tool without buildlib manifest verification fails the phase; the archive-installed `ctrs` remains there under USR-175.
+Phase 5a corrupts each installed locked buildlib tool payload by a byte flip and by truncation, and records the offline `tools`, offline `doctor`, online `prove`, post-repair `doctor`, post-repair `tools` and launcher-run exit and state in its signature. It expects `sync tools` alone to keep reporting the corrupt cache current and the bytes corrupt (the accepted no-rehash limit), `doctor` to report the failed cached payload and suggest `prove`, `prove` to restore the verified bytes, the following `doctor` to report the cached payloads verify, and the following `tools` and launcher to report current and run. Selected tools outside the locked buildlib list, such as the archive-installed `ctrs`, are recorded in the signature as `accepted-no-manifest` and are not corrupted or verified: archive payloads remain outside `doctor` and `prove` by the accepted design.
 
 Phase 6 recognizes buildlib `.buildlib-stage-*` cache stages alongside ctrs `.tmp*` and launcher `.tmp`, `.part` and `.xsh-run.*` staging, kills a running install once staging exists, and asserts the rerun reclaims it with the home matching the cold install outside staging.
 

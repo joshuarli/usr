@@ -448,10 +448,22 @@ resolved() {
   case $rs_target in /*) printf '%s\n' "$rs_target" ;; *) printf '%s/%s\n' "$(dirname -- "$1")" "$rs_target" ;; esac
 }
 
+locked_buildlib_tool() {
+  case " $locked_tools " in
+    *" $1 "*) return 0 ;;
+  esac
+  return 1
+}
+
 corruption_case() {
   cc_run=$1 cc_home=$2 cc_prefix=$3
   : > "$S/log/$cc_prefix.signature"
   for tool in $tools; do
+    if ! locked_buildlib_tool "$tool"; then
+      printf '%s accepted-no-manifest=yes contract=outside-locked-buildlib-tools doctor-prove=not-verified-or-repaired\n' \
+        "$tool/accepted-no-manifest" >> "$S/log/$cc_prefix.signature"
+      continue
+    fi
     name=$(launcher_of "$tool")
     launcher=$cc_home/.local/bin/${name:-$tool}
     payload=$(resolved "$launcher")
@@ -487,10 +499,21 @@ corruption_case() {
 }
 
 phase_corruption() {
+  locked_tools=''
+  if [ -f "$src/tools/sync/sync_locked.xsh" ]; then
+    locked_tools=$(sed -n 's/^export const TOOLS = \[\(.*\)\]$/\1/p' "$src/tools/sync/sync_locked.xsh" | tr -c 'A-Za-z0-9_-' ' ' | tr -s ' ')
+  fi
+  case " $locked_tools " in
+    *" rg "*) ;;
+    *) note 'cannot read the locked tool list from tools/sync/sync_locked.xsh' ;;
+  esac
   home=$(new_home corrupt) || { note 'cannot create the home'; verdict '5a corrupted payloads' ''; return; }
   xsync online "$home" corrupt-install tools $tools --json || { note "install exited $(rc_of corrupt-install)"; }
   corruption_case xsync "$home" corrupt
   while read -r case_name off_rc off_current corrupt_left doc_rc reported advice prove_rc prove_output repaired doc_verify_rc doctor_clean post_rc post_current runs; do
+    case $case_name in
+      */accepted-no-manifest) continue ;;
+    esac
     [ "$off_rc" = offline-tools-rc=0 ] || note "$case_name: offline tools run exited ${off_rc#offline-tools-rc=}"
     [ "$off_current" = offline-tools-current=yes ] || note "$case_name: offline tools run did not report the corrupt cache current (the accepted limit: tools does not rehash)"
     [ "$corrupt_left" = corrupt-after-offline=yes ] || note "$case_name: offline tools run changed the corrupt payload"

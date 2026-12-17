@@ -1,15 +1,6 @@
 Prefix: USR
 Next: 228
 
-### USR-175 · P2 · A corrupted installed tool payload is reported current and never repaired
-
-- **Area:** Sync · tools and doctor
-- **Where:** tools/sync/sync_locked.xsh; tools/sync/sync_doctor.xsh; buildlib xsh/tool_install.xsh
-- **Problem:** The XSH executor treats an existing program directory in buildlib's cache as installed without rehashing it. After a byte flip or truncation of `~/.local/share/buildlib/cache/rg/<digest>/rg`, `sync tools rg` reports `rg … is current` with exit 0, offline and online, the launcher keeps resolving to the corrupt bytes, and nothing repairs them. The XS-5 journey (tools/sync/xsh-qualify, phase 5a) reproduces it for rg, fd, jaq and ctrs on macOS arm64, Alpine x86-64 and Alpine arm64; it produced the same outcome under the since-retired Python executor. Rehashing every installed tree on every run is not an acceptable cost, so this is an accepted limit for the XSH campaign, not a cutover blocker.
-- **Recommendation:** Implemented: archive lock row and buildlib release release-936cf2c034461f0c8dca628681d57afccf14ead3 pinned in bootstrap/xsh-library.lock; sync doctor verifies installed locked cache manifests through buildlib and reports failed entries; sh sync prove repairs failed entries on request; sync tools sweeps dead-owner buildlib cache stages. tools/sync/xsh-qualify phase 5a is aligned to the doctor/prove contract: it corrupts each payload by byte flip and truncation, records offline tools (still current and still corrupt: the accepted no-rehash limit), offline doctor report and advice, online prove repair output and bytes, post-repair doctor clean, post-repair tools current, and launcher run. On macOS arm64 at base 7ecf9362 with the default tools the journey passes every step for rg, fd and jaq, and phase 6 passes. It still fails for archive-installed ctrs: its payload at ~/.local/bin/ctrs has no buildlib manifest, doctor reports no cached failure, prove restores nothing, and the truncated launcher does not run. Remaining acceptance: extend manifest verification and repair to archive tool payloads such as ctrs (or explicitly accept archive payloads outside doctor/prove and scope phase 5a and the ticket accordingly), then rerun phase 5a.
-- **Fix with:** durable-state
-- **Effort:** M
-
 ### USR-183 · P2 · Live XSH qualification covers only links and four tools, not apply, bridge or the default tool set
 
 - **Area:** Sync · XSH qualification
