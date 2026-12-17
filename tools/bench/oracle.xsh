@@ -179,12 +179,9 @@ export pure only_in(first: Set[Str], second: Set[Str]) -> List[Str] {
 
 ## Fingerprint paths the way sync's ownership manifest does, or null for one that is missing or not of its claimed kind.
 export proc fingerprints(claims: Map[Str]) -> Result[Map[Str?], Error] {
-  let scratch = fs.tempdir()?
-  defer { scratch.close()? }
-  let directory = scratch.host_path()?
   var values: Map[Str?] = {}
   for claim in claims {
-    values = values.set(claim.key, sync_ownership.fingerprint(Path(claim.key), claim.value, directory)?)
+    values = values.set(claim.key, sync_ownership.fingerprint(Path(claim.key), claim.value)?)
   }
   Ok(values)
 }
@@ -568,7 +565,7 @@ export proc check_plan(report: Any, wanted: Map[List[Str]]) -> Result[Unit, Erro
   reject(problems, "sync plan")
 }
 
-## A backlog of generated tickets built from the bodies and titles of a real one.
+## A dependency-free generated backlog built from real ticket bodies and titles.
 export proc backlog(source: Str, count: Int, prefix: Str) -> Result[Str, Error] {
   let blocks = source.split("\n### ")
   var bodies: List[Str] = []
@@ -580,7 +577,9 @@ export proc backlog(source: Str, count: Int, prefix: Str) -> Result[Str, Error] 
     if parts.len() == 3 and TICKET_ID.matches(parts[0]) and TICKET_PRIORITY.matches(parts[1]) and parts[2] != "" {
       titles = titles.push(parts[2])
     }
-    bodies = bodies.push(block.split("\n", maxsplit: 1)[1])
+    # The cloned tickets get new IDs; source blockers describe the original backlog, not these copies.
+    let body = block.split("\n", maxsplit: 1)[1]
+    bodies = bodies.push([line for line in body.split("\n") if !line.starts_with("- **Blocked by:**")].join(separator: "\n"))
   }
   expect(!bodies.is_empty() and bodies.len() == titles.len(), "TODO.md has no parseable tickets to seed the backlog fixture")?
   var tickets: List[Ticket] = []

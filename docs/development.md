@@ -75,7 +75,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | an XSH file under `tools/sync` or the file-system lint baseline (`tools/xsh-fs-lint`) | `sh tools/xsh-fs-lint/check.sh` and `TMPDIR="$PWD/.work/tmp" sh tools/xsh-fs-lint/check-test.sh` |
 | `sh` shim and shared shell environment | `sh dotfiles/sh-shim-test.sh` |
 | zsh shim | `(cd dotfiles && sh zshenv-test.sh)` and `(cd dotfiles && sh zsh-shim-test.sh)` |
-| a hook or `mdtool` | `python3 -I tools/mdtool/src/mdtool.py selftest`, `sh tools/mdtool/tests/mdtool-test.sh`, and `sh FILE` for each changed match |
+| a hook or `mdtool` | `dotfiles/base/.local/bin/mdtool selftest` and `sh tools/mdtool/tests/mdtool-test.sh` |
 | `perf-gate-ready` | `sh dotfiles/perf-gate-ready-test.sh` and `dash dotfiles/perf-gate-ready-test.sh` |
 | `gpu-gate-ready` | `sh dotfiles/gpu-gate-ready-test.sh` and `dash dotfiles/gpu-gate-ready-test.sh` |
 | `src/wol.py` | `TMPDIR="$PWD/.work/tmp" python3 -I src/test_wol.py` |
@@ -85,7 +85,8 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | Linux `power-policy` or its test harness | `sh dotfiles/power-policy-test.sh`, `dash dotfiles/power-policy-test.sh`, `busybox ash dotfiles/power-policy-test.sh`, and `shellcheck -s sh dotfiles/linux/.local/bin/power-policy dotfiles/power-policy-test.sh` |
 | a shell script | `shellcheck -S warning -e SC3013 -s sh FILE` for each changed match and `shellcheck -S warning -e SC3013 -s bash dotfiles/base/.agents/skills/instabox-move-repo/scripts/deps.sh` |
 | a Python script | `uvx ruff@0.17.7 check FILE` for each changed match and `uvx ty@1.4.0 check FILE` for each changed match; both read `ruff.toml` and `ty.toml`; `bootstrap/python-lint.pin` pins their versions for these checks and `./lint` |
-| Markdown | `python3 -I dotfiles/base/.local/bin/mdtool links --untracked FILE` for each changed match; see below for `mdtool refs`, `router`, and `check` |
+| Python type-checker configuration (`ty.toml`) | `uvx ty@1.4.0 check` |
+| Markdown | `dotfiles/base/.local/bin/mdtool links --untracked FILE` for each changed match; see below for `mdtool refs`, `router`, and `check` |
 | tool-call hooks or their replay oracle (`tools/hook-fastpath`) | `TMPDIR="$PWD/.work/tmp" python3 -I tools/hook-fastpath/test_replay.py tools/hook-fastpath/test_shell.py`; run `python3 -I tools/hook-fastpath/replay.py bench --reference` for a timed run |
 | `actions/github-script` modules (`.github/scripts`) | `node --test .github/scripts/pnpm-release.test.mts .github/scripts/require-green-ci.test.mts` |
 | `usr-hook` native hooks (`tools/usr-hook`) | `env CARGO_TARGET_DIR=.work/target-usr-hook-test cargo test --quiet --release --locked --manifest-path tools/usr-hook/Cargo.toml`, `TMPDIR="$PWD/.work/tmp" python3 -I tools/usr-hook/test_notices.py`, and `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh standards-native` |

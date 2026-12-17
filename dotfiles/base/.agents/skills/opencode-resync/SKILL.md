@@ -36,7 +36,7 @@ On 2026-12-02, the [upstream catalog](https://github.com/anomalyco/models.dev/bl
 - `node --test tools/policy/generate.test.ts`
 - `node tools/skills/skills.ts check` and `node tools/skills/skills.ts check --root .agents/skills`, plus `python3 -I tools/skills/test_usage.py` and `python3 -I dotfiles/skills-campaign-test.py` when this skill's metadata or index entry changed
 - `python3 -I dotfiles/orchestrate-test.py`
-- `python3 -I dotfiles/base/.local/bin/mdtool check --untracked` on changed Markdown
+- `dotfiles/base/.local/bin/mdtool check --untracked` on changed Markdown
 - Live proof needs a fresh OpenCode session: confirm `/model` shows the new ID and that each native tier agent reports the expected `model#effort`. A catalog entry alone is not proof the lane loads.
 
 **Report:** name the old and new model, which effort variants the model exposes and how tiers map onto them, the rejected alternatives and the evidence behind the choice, checks and results, any stale reference deliberately kept as historical, and whether live OpenCode proof was performed.

@@ -473,7 +473,7 @@ export proc prepare(f: Fixture, row: Row) -> Result[Prepared, Error] {
     }
     Mdtool => {
       let tree = docs_tree(f)?
-      Ok(Prepared(call: tool_call(f, "python3", ["-I", f"{bin(f)}/mdtool", "check", "--json", "--root", tree.display()], tree, null), home: tree, before: {}))
+      Ok(Prepared(call: tool_call(f, f"{bin(f)}/mdtool", ["check", "--json", "--root", tree.display()], tree, null), home: tree, before: {}))
     }
     TodoList => {
       let tree = backlog_tree(f)?

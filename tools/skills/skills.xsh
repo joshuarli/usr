@@ -318,7 +318,7 @@ proc drive(repo: Path, argv: List[Str]) -> Result[Int, Error] {
     return Ok(0)
   }
   let mdtool = fp"{repo}/dotfiles/base/.local/bin/mdtool"
-  let commands = (run.text python3 -I $mdtool commands)?.trim().split("\n")
+  let commands = (run.text $mdtool commands)?.trim().split("\n")
   var known = ids
   if root != fp"{repo}/dotfiles/base/.agents/skills" { known = known + [skill.id for skill in parse(repo, fp"{repo}/dotfiles/base/.agents/skills")?] }
   let pointers = regex.compile(r"(?:\(|;\s)use ([a-z][a-z0-9-]*)")?

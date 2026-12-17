@@ -669,7 +669,7 @@ proc plan_in(root: Path, bases: List[Str], registry: List[reg.Check]) -> Result[
 ## Plans the checks for the changed paths and runs the runnable ones, up to jobs at a time. A check that passed on this exact tree before is not run again. Progress goes to the error sink as each check finishes; the results, in plan order, go to the output sink as text or, with as_json, one JSON document. Returns 1 when any check failed.
 export proc run_changed(root: Path, bases: List[Str], as_json: Bool, registry: List[reg.Check], jobs: Int, sink: Sink) -> Result[Int, Error] {
   let result = plan_in(root, bases, registry)?
-  let typed = [item for item in result.checks if item.check.id == "ty" and item.skip == null]
+  let typed = [item for item in result.checks if (item.check.id == "ty" or item.check.id == "ty-config") and item.skip == null]
   if !typed.is_empty() { unpack_buildlib(root)? }
   let tree = fingerprint(root)?
   let total = result.checks.len()

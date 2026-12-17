@@ -9,7 +9,6 @@ tools/hook-fastpath/test_replay.py
 tools/hook-fastpath/test_shell.py
 tools/mail/mail.py
 tools/mail/test_mail.py
-tools/mdtool/src/mdtool.py
 tools/sync/test_xsh_acquire.py
 tools/sync/xsh_prepared.py
 tools/usr-hook/notices.py

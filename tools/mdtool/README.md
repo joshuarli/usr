@@ -1,6 +1,6 @@
 # mdtool
 
-`mdtool` is a read-only audit of a repository's Markdown, MDX, reStructuredText, and the code that depends on those docs. It is one standard-library Python 3.9+ module (`src/mdtool.py`), installed on `PATH` as `mdtool` via a shim in `dotfiles/base/.local/bin/mdtool`. The docs skills call `mdtool check`, and `sh tools/skills/skills.sh check` rejects a skill that names a subcommand missing from `mdtool commands`.
+`mdtool` is a read-only audit of a repository's Markdown, MDX, reStructuredText, and the code that depends on those docs. It is a native XSH command (`mdtool.xsh`) on the repository's pinned runtime, installed on `PATH` as `mdtool` via a shim in `dotfiles/base/.local/bin/mdtool`. The docs skills call `mdtool check`, and `sh tools/skills/skills.sh check` rejects a skill that names a subcommand missing from `mdtool commands`.
 
 ## Use
 
@@ -74,3 +74,5 @@ Audit commands write nothing and use no network. Their only subprocess is read-o
 | IO01 | note | A tracked file needed for analysis is missing or unreadable. |
 
 Run `consumers` before acting on a `router` finding that suggests moving a doc.
+
+The shim may populate the verified pinned XSH cache on its first run. Warm audits do not fetch inputs. Projects that used implicit Python Sphinx configuration or docstrings should declare that audit metadata in `mdtool.json`; no Python adapter runs.
