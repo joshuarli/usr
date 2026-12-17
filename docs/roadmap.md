@@ -12,6 +12,8 @@ with XSH, then Stuff and Buildlib, then usr; port usr's first-party shell
 automation in that order, keeping POSIX sh only for the bootstrap that acquires
 XSH.
 
+- **Queued: simplify and strengthen agent infrastructure (owner direction 2026-12-17):** after the current release and host-scope rollout, run the [queued campaign](#queued-campaign-simplify-and-strengthen-agent-infrastructure). Do not start ad hoc simplification edits before baseline and sequencing; the campaign targets substantially smaller injected context, less skill/tool exposure and custom orchestration, executable acceptance, structural failure fixes, and measured before/after evidence.
+
 - **DeepSeek 1214-first model economics (2026-12-16, owner priority):** prefer Ember 1.1 low/medium for scout/mechanic and DeepSeek 1214 high/max for worker/expert on qualified routes for ordinary software development. Reserve approved frontier capacity for coordination and exceptional escalation. The Ember launch promotion has expired. OpenRouter is restricted to the exact DeepSeek 1214 checkpoint for all four regular tiers (none/low/high/max); no other model or premium tier. Apply the [qualification gate](#campaign-openrouter-zdr-and-free-first-subagents) before changing executable pins; preserve existing switches and privacy/spend limits. Devin is native-only and never supplies Pi or bridge workers.
 
 - **Python to XSH port (2026-12-13):** owner direction: port every remaining `.py` in usr to XSH and halve `make test` wall time. 15 tracked Python files remain on `tools/python-allowlist/allowlist.txt` (checked 2026-12-16 at `9e3a8043`). Slices and order are in the [campaign](#campaign-python-to-xsh-port); landed slices and remaining gaps are in its status below (USR-173 closed at `d6476b6f`).
@@ -585,6 +587,157 @@ Extracted-runtime local proof commands use `node --import RUNTIME/node_modules/t
 ## Later
 
 - **Transfer the web-UI design method** (USR-73): on separate requests, apply `refactor-web-ui` to stats (with `refactor-dashboard-ui` owning metrics and trends; keep useful analytical charts), stuff (dependency visualization, catalog and forge workflows; keep canvas rendering and its performance invariants), and discover (search and research results, evidence and provenance hierarchy, mobile reading; invent no data relationships to fill a screen). After a second product, decide per rule whether it belongs in the shared skill, the Laputa component library, or a product test, and delete agentctl-specific rules. The agentctl redesign evidence is in agentctl `docs/ui/redesign.md`.
+
+## Queued campaign: simplify and strengthen agent infrastructure
+
+Owner direction (2026-12-17): evolve `joshuarli/usr` toward a substantially
+leaner, more effective, harness-agnostic agent environment. Modern frontier
+models increasingly need less procedural prompting and more reliable execution
+environments, fast feedback and deterministic acceptance criteria;
+reevaluate machinery accumulated when models were less capable. Use
+[rethinking Claude Code best practices](https://claude.dev/blog/rethinking-claude-code-best-practices/)
+as inspiration, evaluated independently against our implementation. Outcome:
+less code, less injected context, less orchestration overhead, stronger
+guarantees, and lower cost and wall-clock time per accepted change. This is not
+a campaign to accumulate new agent infrastructure. Every instruction,
+abstraction, hook, skill, tool and coordination mechanism must earn its
+continued existence through demonstrated utility.
+
+### Baseline
+
+Inspect current `usr` tip, in-flight work, roadmap, instruction profiles,
+skills, generated projections, hooks, native harness integrations,
+orchestration machinery and verification tools. Reuse `docs-refresh` and its
+blinded ablation procedure, `agent-config-refresh`, normal and lean instruction
+profiles, `orchestrate` and campaign acceptance contracts, `agent-run`,
+`create-verification-skill`, `standards`, `usr-hook`, existing experiment,
+session-inspection and hook-replay infrastructure, and `sbx`/existing execution
+isolation. Measure runtime exposure rather than files on disk: injected
+instruction bytes/tokens, advertised skill metadata and tool-schema overhead,
+pre-work context, hook frequency/latency, delegation and lane lifecycle
+overhead, verification latency, cost/quota per accepted change, and
+end-to-end task time/correctness. Use existing session records and runtime
+probes directly; do not estimate what they can measure.
+
+### Slices
+
+1. **Instructions and skills (highest priority).** The previously inspected
+   normal contract was about 14.4 KB and lean about 8.8 KB; both may be
+   unnecessarily large. Run blinded ablation comparing A (normal), B (lean) and
+   C (radically minimal, initially targeting 2–4 KB as exploration, not a
+   quota) on representative real tasks across enabled harnesses and model tiers,
+   including inexpensive workers and frontier coordinators. Begin with a
+   bounded pilot. Measure correctness, acceptance, scope adherence, unnecessary
+   tool calls, intervention frequency, tokens and elapsed time. Audit
+   substantive claims: delete generic advice modern models internalize and
+   restatements of code, types, tool behavior or native harness features;
+   replace mechanically enforceable requirements with existing or minimally
+   extended executable contracts; retain concise owner preferences and
+   irreducible judgment; move specialized knowledge to on-demand resources;
+   consolidate overlapping skills and delete obsolete procedures; trim
+   excessive or overlapping skill descriptions; remove disabled/irrelevant tool
+   exposure where supported instead of prompting around it. Preserve owner
+   requirements, authorization boundaries and security controls; ablation is
+   not permission relaxation. Do not replace prose with an equally bloated rule
+   engine. Prefer one minimal shared contract if evidence supports it, keeping
+   model-specific differences only where they demonstrably help.
+2. **Orchestration and native harness integration.** For every significant
+   component (delegation, routing, lane registration, status tracking, session
+   handoffs, scope verification, generated configuration), establish today's
+   concrete problem, whether native harness capability now solves it
+   adequately, whether it improves accepted-work throughput or merely adds
+   ceremony, and whether it can be deleted, consolidated or removed from the
+   default path. Prefer native delegation where it satisfies actual
+   requirements; keep no cross-harness compatibility machinery without a
+   demonstrated consumer. Preserve explicit model allocation, provider
+   constraints, subscription economics, owner-selected harness policies and
+   disabled infrastructure. Give trivial tasks an extremely short
+   request→implementation→verification path; keep substantial campaign
+   parallelism without administrative overhead.
+3. **Executable acceptance.** Strengthen existing campaign acceptance
+   contracts, lane scopes and parent-owned integration verification rather than
+   building another framework. Investigate executing and validating an
+   explicitly declared lane acceptance command through existing closeout
+   machinery: coordinator defines deliverable and acceptance, worker implements
+   within scope, the authorized check produces a concrete result, and
+   coordinator reviews/integrates and reruns checks when integration
+   invalidates evidence. A worker's assertion that tests passed is not
+   independently observed success. Keep acceptance authority separate from
+   implementation authority; changes to verification criteria, test
+   expectations, benchmark thresholds or acceptance policy need independent
+   scrutiny, while workers may write legitimate regression tests. Reuse valid
+   evidence while relevant inputs are unchanged. Do not add universal Stop-hook
+   testing, unconditional full-suite runs, mandatory review agents or unbounded
+   autonomous retries. Add closeout machinery only if it demonstrably reduces
+   parent effort or improves acceptance reliability without significant
+   overhead; then delete the corresponding procedural instructions.
+4. **Execution isolation.** Review trusted-host execution, native harness
+   permissions, worktree isolation, `sbx` and existing VM facilities. Distinguish
+   filesystem organization, authorization/task scope, process isolation and
+   verification/acceptance; a worktree and model-generated permission judgment
+   are not security boundaries. Preserve the efficient trusted-host workflow.
+   Bound the investigation of whether existing isolation facilities provide a
+   practical path for unattended or less-trusted workloads; do not start a new
+   sandboxing or virtualization campaign without a demonstrated need. Keep
+   `usr` fleet-agnostic and use narrow generic external interfaces where
+   justified.
+5. **Make recurring failures disappear structurally.** Inspect session
+   evidence, review findings, regressions, failed acceptance checks and
+   rework. Eliminate recurring failure classes through better types and API
+   boundaries, more reliable tools/errors, faster and more precise feedback,
+   compiler checks/lints, focused regression tests, execution environment
+   defaults or removal of unnecessary complexity. Prefer fixing the
+   environment over adding instructions not to fail. Add no failure database,
+   review registry, monitoring daemon or administrative workflow without an
+   actual demonstrated requirement existing infrastructure cannot satisfy.
+6. **Improve tools that matter.** Identify concrete real-session friction:
+   slow checks, expensive startup, redundant context acquisition, unreliable
+   navigation, excessive tool output, slow hooks, repeated builds, unnecessary
+   subprocesses and ambiguous failures. Optimize measured bottlenecks. Keep
+   XSH-first implementation using existing XSH/Buildlib facilities; add no
+   Python or unnecessary runtime dependencies; remove superseded paths rather
+   than accumulate fallbacks; improve existing tools instead of adding a
+   bespoke one when sufficient.
+7. **Institutionalize subtraction.** Extend existing `agent-config-refresh` and
+   `docs-refresh` procedures so model/harness upgrades explicitly ask which
+   instructions can be removed, which custom machinery native functionality
+   can replace, which requirements can become executable contracts, and which
+   tools/skills/configuration surfaces no longer earn their cost. Integrate
+   into existing workflows; create no additional skill or periodic process
+   solely for this.
+
+### Execution and acceptance
+
+Be autonomous, empirical and aggressive about simplification. Inspect source
+and settle architectural choices; establish a common baseline, then
+parallelize independent slices with disjoint ownership while keeping shared
+interfaces, policy generation and integration under one coordinator. Begin
+ablation, runtime measurement and independent verification early; do not
+serialize the campaign behind an exhaustive initial audit. Land small,
+coherent, verified changes that each produce a concrete improvement or
+defensible deletion; prefer early end-to-end results over horizontal rewrites;
+reuse existing experiment and verification infrastructure and do not build an
+elaborate evaluation platform. Keep minimum useful campaign state in this
+roadmap and backlog: no status files, heartbeat protocols, dashboards, merge
+queues or redundant documentation. Report blockers precisely and continue
+independent work; do not claim live behavior from static configuration or
+fixture tests. Respect authorization, provider, model, host and security
+policies, and incur no unauthorized metered inference.
+
+Demonstrate with before-and-after evidence: meaningfully smaller default
+injected context; reduced redundant skill and tool exposure; elimination or
+consolidation of obsolete instructions, skills, code and configuration; no
+regression in demonstrated correctness, owner requirements or authorization
+boundaries; equal or improved task completion quality; reduced agent overhead,
+latency, token or quota consumption; stronger executable acceptance where
+justified; no unnecessary new dependencies or administrative machinery; and
+continued harness independence and fleet agnosticism. Report both total
+repository complexity and effective runtime complexity: moving text into
+another file does not inherently simplify anything. Distinguish proven
+improvements, promising experimental results, unverified hypotheses and
+blocked work; do not declare success because an audit completed or
+recommendations were written. Implement and validate the changes that earn
+their place.
 
 ## Campaign: OpenRouter ZDR and free-first subagents
 
