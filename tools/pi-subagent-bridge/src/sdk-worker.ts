@@ -9,7 +9,6 @@ import { writeAdmission } from "./pi-supervisor.ts"
 import { ensureOpenCodeApiKey } from "./opencode-auth.ts"
 import { PI_RUN_DEADLINE_MS, OPENROUTER_PROVIDER_ID, thinkingLevelForVariant } from "./tier-policy.ts"
 import { ensureOpenRouterApiKey, preflightOpenRouter, writeOpenRouterModelsPath, OPENROUTER_MISSING_KEY } from "./openrouter.ts"
-import { DEVIN_PROVIDER, devinExtensionPath, devinPreflight } from "./devin-provider.ts"
 import { contributorAllowed, contributorModel } from "./worker-env.ts"
 
 import { assertTierProfiles, tierGuardPath } from "./tier-profile.ts"
@@ -110,12 +109,8 @@ async function run(job: Job, started: (admission: Admission) => void, dispatchin
   const tier = role(job)
   if (contributorModel(job.model.providerID, job.model.id) && !contributorAllowed(job.cwd))
     throw new Error("Contributor-model data-use policy forbids this worker; choose a non-contributor route")
-  const devin = job.model.providerID === DEVIN_PROVIDER
   const openrouter = job.model.providerID === OPENROUTER_PROVIDER_ID
-  if (devin) {
-    const preflight = devinPreflight()
-    if (!preflight.available) throw new Error(preflight.issue ?? "Devin SWE-2.1 is unavailable")
-  } else if (openrouter) {
+  if (openrouter) {
     if (!ensureOpenRouterApiKey()) throw new Error(OPENROUTER_MISSING_KEY)
     await preflightOpenRouter({ key: process.env.OPENROUTER_API_KEY ?? "" })
   } else ensureOpenCodeApiKey()
@@ -127,8 +122,8 @@ async function run(job: Job, started: (admission: Admission) => void, dispatchin
     })
     : await ModelRuntime.create()
   // Extension providers register when the SDK host binds its extensions; it never calls the model itself.
-  const model = devin ? undefined : runtime.getModel(job.model.providerID, job.model.id)
-  if (!devin && (!model || !runtime.hasConfiguredAuth(job.model.providerID)))
+  const model = runtime.getModel(job.model.providerID, job.model.id)
+  if (!model || !runtime.hasConfiguredAuth(job.model.providerID))
     throw new Error("Pinned Pi provider/model unavailable or credentials not configured")
   const manager = job.priorSessionFile
     ? SessionManager.open(job.priorSessionFile, job.sessionDir, job.cwd)
@@ -140,7 +135,6 @@ async function run(job: Job, started: (admission: Admission) => void, dispatchin
     sessionId,
     extensions: [
       { id: "usr-nested-tier-guard-v1", path: fileURLToPath(tierGuardPath(tier, job.model)) },
-      ...(devin ? [{ id: "usr-devin-local-v1", path: devinExtensionPath() }] : []),
     ],
   })
   const settings = SettingsManager.inMemory({ retry: { enabled: false }, compaction: { enabled: false } })
@@ -172,8 +166,7 @@ async function run(job: Job, started: (admission: Admission) => void, dispatchin
   const loader = new DefaultResourceLoader({
     cwd: job.cwd, agentDir, settingsManager: settings,
     noExtensions: true, noSkills: true, noPromptTemplates: true, noThemes: true, noContextFiles: true,
-    additionalExtensionPaths: [subagentsExtensionPath,
-      ...(devin ? [devinExtensionPath()] : []), requiredExtensionsExtensionPath],
+    additionalExtensionPaths: [subagentsExtensionPath, requiredExtensionsExtensionPath],
     extensionFactories: [rpcExtension],
   })
   await loader.reload()
@@ -186,12 +179,7 @@ async function run(job: Job, started: (admission: Admission) => void, dispatchin
   })
   try {
     await session.bindExtensions({})
-    if (devin) {
-      // Extension-backed providers register only after bindExtensions.
-      if (!runtime.getModel(job.model.providerID, job.model.id) ||
-          !runtime.hasConfiguredAuth(job.model.providerID))
-        throw new Error("Pinned subscription provider failed to register or authenticate in the Pi SDK")
-    } else if (session.model?.provider !== job.model.providerID || session.model.id !== job.model.id ||
+    if (session.model?.provider !== job.model.providerID || session.model.id !== job.model.id ||
                session.thinkingLevel !== thinkingLevelForVariant(job.model.variant ?? "")) {
       throw new Error("Pi SDK changed or clamped the pinned model/effort")
     }
@@ -203,6 +191,7 @@ async function run(job: Job, started: (admission: Admission) => void, dispatchin
     if (!sessionFile) throw new Error("Pi host session is not durable")
     const params = dispatchParams(job)
     assertBridgeEnabled()
+    if (!bridgePiProviderEnabled(job.model.providerID)) throw new Error("Pi provider is disabled in harnesses.json")
     dispatching()
     const reply = await rpc(job.priorRunId ? "resume" : "spawn", params)
     const { runId: id, asyncDir } = runDetails(reply)

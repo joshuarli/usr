@@ -11,7 +11,6 @@ import type { ModelRef, PiModelEntry, PiPort } from "./bridge.ts"
 import { readStateDir, stateDir } from "./git.ts"
 import { ensureOpenCodeApiKey } from "./opencode-auth.ts"
 import { GO_TIER_MODELS, DEVIN_TIER_MODELS, MAX_SUBAGENT_DEPTH } from "./tier-policy.ts"
-import { devinPreflight } from "./devin-provider.ts"
 import { workerEnvironment } from "./worker-env.ts"
 import { processStartTime } from "./process-run.ts"
 
@@ -399,8 +398,6 @@ export function piPort(testHooks: PiPortTestHooks = {}): PiPort {
             })))
         }
       }
-      if (piProviderEnabled("devin", testHooks.switches) && devinPreflight(undefined, undefined, undefined, testHooks.switches).available)
-        available.push(devinModelEntry())
       return available
     },
     async create(input) {

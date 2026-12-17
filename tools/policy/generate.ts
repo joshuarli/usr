@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync, renameSync, unlinkSync, lstatSync, realpat
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { POLICY, DEVIN_FREE_MODEL, DEVIN_FUSION_MODEL, isBannedModel, fxConnection, type Route } from "../pi-subagent-bridge/src/policy.ts"
-import { isTier, PI_RUN_DEADLINE_MS, DEVIN_BRIDGE_DISABLED, FX_TOOL_NAMES, type Tier, type BridgeTier } from "../pi-subagent-bridge/src/tier-policy.ts"
+import { isTier, PI_RUN_DEADLINE_MS, FX_TOOL_NAMES, type Tier, type BridgeTier } from "../pi-subagent-bridge/src/tier-policy.ts"
 import { gateGenerate } from "./claim.ts"
 import { HARNESS_IDS, bridgeEnabled as bridgeSwitchEnabled, harnessEnabled, HARNESS_LABELS, piProviderEnabled, type HarnessId } from "../pi-subagent-bridge/src/harnesses.ts"
 import { CAPABILITY_STATUSES, capabilityDefinitions, capabilityEvidenceTable, capabilityTable } from "../pi-subagent-bridge/src/capabilities.ts"
@@ -100,8 +100,8 @@ function summary(policy: Policy): string {
   if (!bridgeSwitchEnabled(policy.harnesses)) return "The shared bridge is disabled in harnesses.json. All enabled harnesses use their native subagents directly, with their configured tier pins. If a harness has no native subagent capability, the parent does the work. No bridge probes, workers, fallback routes or scope registration are required. " +
     godScope(policy) + `The model families ${policy.bannedModels.map(code).join(" and ")} are prohibited, including every effort variant.`
   return `Bridge tiers: ${policy.tiers.map(code).join(", ")}. ` + expertSummary(policy) +
-    (enabled(policy, "pi") && enabled(policy, "devin") && DEVIN_BRIDGE_DISABLED ?
-      "Devin bridge lanes are currently blocked by free-tier throttling. " : "") +
+    "Devin is native-only and never supplies bridge workers. " +
+    (policy.harnesses.codex && policy.harnesses["codex-bridge-worker"] ? "" : "Codex bridge workers are disabled; native Codex is unaffected. ") +
     (enabled(policy, "pi") && enabled(policy, "openrouter") && policy.rootRoutes.scout.some(route => route.executor === "pi" && route.providerID === "openrouter") ?
       "The OpenRouter terminal route admits only `deepseek/deepseek-v4.1-flash-1214` at each tier's pinned effort, after every included route, under strict ZDR and spend gates that fail closed. " : "") +
     (enabled(policy, "fx") && policy.harnesses["fx-worker"] && policy.rootRoutes.scout.some(route => route.executor === "fx") ?

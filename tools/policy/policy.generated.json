@@ -4,6 +4,7 @@
     "pi-subagent-bridge": true,
     "claude": true,
     "codex": true,
+    "codex-bridge-worker": false,
     "pi": true,
     "opencode": true,
     "opencode-go": true,
@@ -26,11 +27,6 @@
   "rootRoutes": {
     "scout": [
       {
-        "executor": "codex",
-        "model": "gpt-6-luna",
-        "effort": "medium"
-      },
-      {
         "executor": "pi",
         "providerID": "openrouter",
         "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -38,11 +34,6 @@
       }
     ],
     "mechanic": [
-      {
-        "executor": "codex",
-        "model": "gpt-6-luna",
-        "effort": "high"
-      },
       {
         "executor": "pi",
         "providerID": "openrouter",
@@ -52,11 +43,6 @@
     ],
     "worker": [
       {
-        "executor": "codex",
-        "model": "gpt-6.1-terra",
-        "effort": "high"
-      },
-      {
         "executor": "pi",
         "providerID": "openrouter",
         "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -64,12 +50,6 @@
       }
     ],
     "expert": [
-      {
-        "executor": "pi",
-        "providerID": "devin",
-        "model": "swe-2.1",
-        "effort": "max"
-      },
       {
         "executor": "pi",
         "providerID": "openrouter",

@@ -37,22 +37,6 @@
         "model": "opencode-go/deepseek-v4.1-flash",
         "thinking": "max"
       },
-      "devin-scout": {
-        "model": "devin/swe-2.1",
-        "thinking": "low"
-      },
-      "devin-mechanic": {
-        "model": "devin/swe-2.1",
-        "thinking": "medium"
-      },
-      "devin-worker": {
-        "model": "devin/swe-2.1",
-        "thinking": "high"
-      },
-      "devin-expert": {
-        "model": "devin/swe-2.1",
-        "thinking": "max"
-      },
       "openrouter-scout": {
         "model": "openrouter/deepseek/deepseek-v4.1-flash-1214",
         "thinking": "off"
@@ -92,26 +76,6 @@
             "opencode-go/deepseek-v4.1-flash"
           ]
         },
-        "devin-scout": {
-          "allow": [
-            "devin/swe-2.1"
-          ]
-        },
-        "devin-mechanic": {
-          "allow": [
-            "devin/swe-2.1"
-          ]
-        },
-        "devin-worker": {
-          "allow": [
-            "devin/swe-2.1"
-          ]
-        },
-        "devin-expert": {
-          "allow": [
-            "devin/swe-2.1"
-          ]
-        },
         "openrouter-scout": {
           "allow": [
             "openrouter/deepseek/deepseek-v4.1-flash-1214"
@@ -137,7 +101,6 @@
       "strict": true,
       "allow": [
         "opencode-go/deepseek-v4.1-flash",
-        "devin/swe-2.1",
         "openrouter/deepseek/deepseek-v4.1-flash-1214"
       ]
     }
