@@ -1543,7 +1543,7 @@ proc replace_directory(site: sync_locked.Site, tool: Str, staged: Path, target: 
   Ok()
 }
 
-type Runtime = {directory: Path, claims: List[sync_ownership.Owned], changed: Bool}
+type Runtime = {directory: Path, claims: List[sync_ownership.Owned], changed: Bool, created: Bool = false}
 
 proc install_ffmpeg_release(site: sync_locked.Site, home: Path, tool: Str, tag: Str, triple: Str, upstream: Str) -> Result[Runtime, Error] {
   let releases = fp"{home}/releases"
@@ -1593,8 +1593,9 @@ proc install_ffmpeg_release(site: sync_locked.Site, home: Path, tool: Str, tag: 
   sync_ownership.set_directory_mode(staged, 493)?
   let problem = runtime_problem(site, staged)?
   return Err(sync_locked.skip(site, tool, f"{resolved.asset}: {problem}")) when problem != ""
+  sync_locked.intend(site, [sync_locked.owned("D", release_dir)])?
   replace_directory(site, tool, staged, release_dir)?
-  Ok(Runtime(directory: release_dir, claims: claims + [sync_locked.owned("D", release_dir)], changed: true))
+  Ok(Runtime(directory: release_dir, claims: claims + [sync_locked.owned("D", release_dir)], changed: true, created: true))
 }
 
 proc ffmpeg_pinned_tags(site: sync_locked.Site, pin: Path) -> Result[List[Str], Error] {
@@ -1763,7 +1764,7 @@ proc ensure_ffmpeg_runtime(site: sync_locked.Site, home: Path, tool: Str, tag: S
   }
   let pinned = write_ffmpeg_pin(site, home, tool, kept + [tag])?
   Ok(Runtime(directory: installed_release.directory, claims: installed_release.claims + pinned.claims + [sync_locked.owned("D", installed_release.directory)],
-             changed: installed_release.changed or pinned.changed))
+             changed: installed_release.changed or pinned.changed, created: installed_release.created))
 }
 
 proc release_previous_ffmpeg_runtimes(site: sync_locked.Site, home: Path, tool: Str, tag: Str) -> Result[sync_locked.Effect, Error] {
@@ -1931,6 +1932,52 @@ proc player_applications(site: sync_locked.Site) -> Result[Path, Error] {
   Ok(if configured == "" { fp"{site.home}/Applications" } else { Path(configured) })
 }
 
+proc rollback_player_runtime(site: sync_locked.Site, runtime: Runtime) -> Result[Unit, Error] {
+  return Ok() when !runtime.created
+  match runtime.directory.remove() {
+    Ok(_) => {}
+    Err(failure) => {
+      sync_locked.warn(site, f"Warning: could not remove {runtime.directory}: {failure.message}")
+      return Ok()
+    }
+  }
+  var cleared: List[Path] = [runtime.directory]
+  for item in runtime.claims {
+    if item.kind != "E" or !runtime.directory.starts_with(item.path) or item.path == runtime.directory { continue }
+    match item.path.remove_dir() {
+      Ok(_) => { cleared = cleared.push(item.path) }
+      Err(_) => {}
+    }
+  }
+  sync_ownership.clear_intents(site.ownership, cleared)?
+  Ok()
+}
+
+proc restore_player_pin(site: sync_locked.Site, home: Path, before: List[Str], existed: Bool, pins_existed: Bool) -> Result[Unit, Error] {
+  let pin = fp"{home}/pins/player"
+  if before.len() > 0 or existed {
+    let _ = write_ffmpeg_pin(site, home, "player", before)?
+    return Ok()
+  }
+  match pin.remove(missing_ok: true) {
+    Ok(_) => {}
+    Err(failure) => {
+      sync_locked.warn(site, f"Warning: could not remove {pin}: {failure.message}")
+      return Ok()
+    }
+  }
+  let pins = fp"{home}/pins"
+  var cleared: List[Path] = [pin]
+  if !pins_existed {
+    match pins.remove_dir() {
+      Ok(_) => { cleared = cleared.push(pins) }
+      Err(_) => {}
+    }
+  }
+  sync_ownership.clear_intents(site.ownership, cleared)?
+  Ok()
+}
+
 proc install_player_app(site: sync_locked.Site, archive_path: Path, tag: Str, record: Str) -> Result[sync_locked.Effect, Error] {
   let apps = player_applications(site)?
   let app_path = fp"{apps}/Player.app"
@@ -1954,6 +2001,8 @@ proc install_player_app(site: sync_locked.Site, archive_path: Path, tag: Str, re
   let pin = player_runtime_pin(site, declared)?
   let home = home_of(site, "FFMPEG_HOME", "ffmpeg")?
   let runtime = ensure_ffmpeg_runtime(site, home, "player", pin[1], pin[0])?
+  var completed = false
+  defer { if !completed { let _ = rollback_player_runtime(site, runtime) } }
   if run_program(site, ["install_name_tool", "-add_rpath", f"{runtime.directory}/lib", executable.display()], false)?.code != 0 {
     return Err(sync_locked.skip(site, "player", "could not add the FFmpeg runtime to the app's library path"))
   }
@@ -1986,6 +2035,7 @@ proc install_player_app(site: sync_locked.Site, archive_path: Path, tag: Str, re
   claims = claims.push(sync_locked.write_state(site, "player", record)?)
   let released = release_previous_ffmpeg_runtimes(site, home, "player", pin[1])?
   sync_locked.ok(site, f"Installed {app_path} ({tag})")
+  completed = true
   Ok(sync_locked.Effect(claims: claims + released.claims, removed: released.removed, changed: true))
 }
 
@@ -2033,6 +2083,8 @@ proc install_player_tarball(site: sync_locked.Site, archive_path: Path, asset: S
   let pin = player_runtime_pin(site, declared_lines[0][16..])?
   let home = home_of(site, "FFMPEG_HOME", "ffmpeg")?
   let runtime = ensure_ffmpeg_runtime(site, home, "player", pin[1], pin[0])?
+  var completed = false
+  defer { if !completed { let _ = rollback_player_runtime(site, runtime) } }
   let player_home = home_of(site, "PLAYER_HOME", "player")?
   let releases = fp"{player_home}/releases"
   if (releases.is_symlink() ?? false) or (sync_locked.lexists(releases) and !(releases.is_dir() ?? false)) {
@@ -2070,6 +2122,7 @@ proc install_player_tarball(site: sync_locked.Site, archive_path: Path, asset: S
   }
   let released = release_previous_ffmpeg_runtimes(site, home, "player", pin[1])?
   sync_locked.ok(site, f"Installed {launcher} ({tag})")
+  completed = true
   Ok(sync_locked.Effect(claims: claims + released.claims, removed: removed + released.removed, changed: true))
 }
 
@@ -2186,13 +2239,13 @@ proc install_player(site: sync_locked.Site) -> Result[sync_locked.Effect, Error]
     return Err(sync_locked.skip(site, "player", f"{asset} checksum mismatch"))
   }
   let before = ffmpeg_pinned_tags(site, fp"{home}/pins/player")?
+  let had_pin = sync_locked.lexists(fp"{home}/pins/player")
+  let had_pins = sync_locked.lexists(fp"{home}/pins")
   let installed_player = if darwin { install_player_app(site, archive_path, tag, record) } else { install_player_tarball(site, archive_path, asset, tag, record, expected) }
   match installed_player {
     Ok(effect) => Ok(effect)
     Err(failure) => {
-      if failure is sync_locked.InstallError.Skip {
-        let _ = write_ffmpeg_pin(site, home, "player", before)?
-      }
+      let _ = restore_player_pin(site, home, before, had_pin, had_pins)?
       Err(failure)
     }
   }
