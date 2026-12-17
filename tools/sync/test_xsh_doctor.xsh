@@ -6,7 +6,7 @@ use xsh_prepared as xp
 use xsh_tools_rig as rig
 
 const MODULE = "test_xsh_doctor"
-const FEATURES = ["pi-subagent-bridge", "devin-free", "fx-worker"]
+const FEATURES = ["pi-subagent-bridge", "devin-free", "fx-worker", "codex-bridge-worker"]
 const BRIDGE_TABLE = "[mcp_servers.pi-subagent-bridge]\ncommand = 'x'\n"
 const MAIL_TABLE = "[mcp_servers.agent-mail]\ncommand = 'agent-mail'\n"
 const NOISE = r"^sh: .*/\.config/sh/config\.sh not readable, continuing without shared environment$"

@@ -168,7 +168,7 @@ export proc pi_launch_error(root: Path, argv: List[Str], switches: Map[Bool]) ->
     index += 1
   }
   if maintenance { return Ok(null) }
-  let disabled = [name for name in PI_PROVIDERS if !enabled(switches, name)]
+  let disabled = [name for name in PI_PROVIDERS if name == "devin" or !enabled(switches, name)]
   if disabled.is_empty() { return Ok(null) }
   let switchboard = fp"{root}/harnesses.json"
   if no_extensions {

@@ -6,7 +6,7 @@ const MANAGED_PROVIDERS = new Set(['opencode-go', 'devin']);
 
 export function providerBlockReason(provider, switches) {
     if (!switches.pi) return 'Pi is disabled in usr/harnesses.json.';
-    if (MANAGED_PROVIDERS.has(provider) && !switches[provider]) {
+    if (MANAGED_PROVIDERS.has(provider) && (provider === 'devin' || !switches[provider])) {
         return `Pi provider '${provider}' is disabled in usr/harnesses.json. Choose an enabled provider/model with /model or --provider and --model.`;
     }
     return undefined;

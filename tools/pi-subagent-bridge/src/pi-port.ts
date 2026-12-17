@@ -10,7 +10,8 @@ import { fileURLToPath } from "node:url"
 import type { ModelRef, PiModelEntry, PiPort } from "./bridge.ts"
 import { readStateDir, stateDir } from "./git.ts"
 import { ensureOpenCodeApiKey } from "./opencode-auth.ts"
-import { GO_TIER_MODELS, MAX_SUBAGENT_DEPTH } from "./tier-policy.ts"
+import { ensureOpenRouterApiKey } from "./openrouter.ts"
+import { GO_TIER_MODELS, OPENROUTER_TIER_MODELS, MAX_SUBAGENT_DEPTH } from "./tier-policy.ts"
 import { workerEnvironment } from "./worker-env.ts"
 import { processStartTime } from "./process-run.ts"
 
@@ -390,6 +391,12 @@ export function piPort(testHooks: PiPortTestHooks = {}): PiPort {
               variants: [...config.variants].map(id => ({ id })),
             })))
         }
+      }
+      // The actual ZDR and budget preflight is enforced by hybrid admission and again by the SDK worker.
+      if (piProviderEnabled("openrouter", testHooks.switches) && ensureOpenRouterApiKey()) {
+        const { providerID, id } = OPENROUTER_TIER_MODELS.expert
+        available.push({ id, providerID, enabled: true, status: "active",
+          variants: [...new Set(Object.values(OPENROUTER_TIER_MODELS).map(pin => pin.variant))].map(id => ({ id })) })
       }
       return available
     },
