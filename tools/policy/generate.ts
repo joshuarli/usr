@@ -29,8 +29,16 @@ const JSON_PATH = "tools/policy/policy.generated.json"
 const FX_SETTINGS_PATH = "tools/sync/fx-settings.json"
 const FX_PROFILE = "dotfiles/base/.fx/agents"
 const PROFILE = "dotfiles/base/.pi/agent"
-export const TEMPLATE_PATHS = ["tools/policy/templates/pi-settings.json"] as const
-const [PI_SETTINGS_SOURCE] = TEMPLATE_PATHS
+export const TEMPLATE_PATHS = ["tools/policy/templates/pi-settings.json", "tools/policy/templates/pi-models.json"] as const
+const [PI_SETTINGS_SOURCE, PI_MODELS_SOURCE] = TEMPLATE_PATHS
+const PI_MODELS_SCHEMA = "https://pi.dev/schemas/models.schema.json"
+const PI_MODELS_PROVIDER = "opencode-go"
+const PI_MODELS_BASE_URL = "https://opencode.ai/inference/go/openai/v1"
+const PI_MODELS_API = "openai-responses"
+const PI_MODELS_IDS = ["muse-ember-1.1"] as const
+const PI_MODELS_FIELDS = ["id", "name", "api", "baseUrl", "reasoning", "input", "cost", "contextWindow", "maxTokens", "thinkingLevelMap"] as const
+const PI_MODELS_COST_FIELDS = ["input", "output", "cacheRead", "cacheWrite"] as const
+const PI_MODELS_EFFORTS = ["minimal", "low", "medium", "high", "xhigh", "max"] as const
 const LABELS = { codex: "Codex", pi: "Pi", fx: "FX" } as const
 
 function code(value: string): string {
@@ -519,6 +527,64 @@ function fxSettings(policy: Policy): string {
   }, null, 2) + "\n"
 }
 
+function piModels(policy: Policy, source: string): string {
+  const root = object(JSON.parse(source) as Json, "Pi models template")
+  if (Object.keys(root).sort().join(",") !== "$schema,providers" || root.$schema !== PI_MODELS_SCHEMA)
+    throw new Error("Invalid Pi models overlay: template must define only the Pi models schema and providers")
+  const providers = object(root.providers, "Pi models providers")
+  if (Object.keys(providers).join(",") !== PI_MODELS_PROVIDER)
+    throw new Error("Invalid Pi models overlay: only the opencode-go provider overlay is permitted")
+  const provider = object(providers[PI_MODELS_PROVIDER], "Pi models opencode-go provider")
+  if (Object.keys(provider).join(",") !== "models")
+    throw new Error("Invalid Pi models overlay: provider entry may only list models")
+  if (!Array.isArray(provider.models) || provider.models.length !== PI_MODELS_IDS.length)
+    throw new Error("Invalid Pi models overlay: expected the pinned model entries")
+  for (const [index, entry] of provider.models.entries()) {
+    const model = object(entry, "Pi models model")
+    const keys = Object.keys(model)
+    if (keys.length !== PI_MODELS_FIELDS.length || PI_MODELS_FIELDS.some(key => !keys.includes(key)))
+      throw new Error("Invalid Pi models overlay: model fields do not match the permitted schema")
+    const expectedId = PI_MODELS_IDS[index]
+    if (model.id !== expectedId) throw new Error(`Invalid Pi models overlay: unexpected model ${String(model.id)}`)
+    code(expectedId)
+    if (isBannedModel(expectedId, policy.bannedModels)) throw new Error(`Invalid Pi models overlay: prohibited model ${expectedId}`)
+    if (typeof model.name !== "string" || !model.name.trim())
+      throw new Error("Invalid Pi models overlay: model name is required")
+    if (model.api !== PI_MODELS_API) throw new Error("Invalid Pi models overlay: model api must be openai-responses")
+    if (model.baseUrl !== PI_MODELS_BASE_URL)
+      throw new Error("Invalid Pi models overlay: model baseUrl must match the verified OpenCode Go endpoint")
+    if (model.reasoning !== true) throw new Error("Invalid Pi models overlay: reasoning must be true")
+    if (!Array.isArray(model.input) || model.input.length !== 2 || model.input[0] !== "text" || model.input[1] !== "image")
+      throw new Error("Invalid Pi models overlay: model input must be text and image")
+    const cost = object(model.cost, "Pi models cost")
+    if (Object.keys(cost).length !== PI_MODELS_COST_FIELDS.length || PI_MODELS_COST_FIELDS.some(key => !(key in cost)))
+      throw new Error("Invalid Pi models overlay: cost fields must be input, output, cacheRead and cacheWrite")
+    let inputRate = 0
+    let outputRate = 0
+    for (const field of PI_MODELS_COST_FIELDS) {
+      const value = cost[field]
+      if (typeof value !== "number" || !Number.isFinite(value) || value < 0)
+        throw new Error(`Invalid Pi models overlay: invalid cost ${field}`)
+      if (field === "input") inputRate = value
+      if (field === "output") outputRate = value
+    }
+    if (inputRate <= 0 || outputRate <= 0)
+      throw new Error("Invalid Pi models overlay: paid model cost must be positive")
+    const { contextWindow, maxTokens } = model
+    if (typeof contextWindow !== "number" || !Number.isSafeInteger(contextWindow) || contextWindow < 1 ||
+        typeof maxTokens !== "number" || !Number.isSafeInteger(maxTokens) || maxTokens < 1 || maxTokens >= contextWindow)
+      throw new Error("Invalid Pi models overlay: invalid contextWindow or maxTokens")
+    const thinking = object(model.thinkingLevelMap, "Pi models thinkingLevelMap")
+    const levels = Object.keys(thinking)
+    if (levels.length !== PI_MODELS_EFFORTS.length + 1 || !("off" in thinking) || PI_MODELS_EFFORTS.some(level => !(level in thinking)))
+      throw new Error("Invalid Pi models overlay: thinkingLevelMap must cover every Pi level")
+    if (thinking.off !== null) throw new Error("Invalid Pi models overlay: off must be hidden")
+    for (const effort of PI_MODELS_EFFORTS)
+      if (thinking[effort] !== effort) throw new Error(`Invalid Pi models overlay: invalid thinking level ${effort}`)
+  }
+  return JSON.stringify(root, null, 2) + "\n"
+}
+
 function fxProfile(policy: Policy, tier: Tier): string {
   const pin = policy.nativePi.goModels[tier]
   const profile = policy.fx.profiles[tier]
@@ -886,6 +952,7 @@ export function renderOutputs(root: string, policy: Policy = POLICY, sources: Re
       object(agents[profile.name] ??= {}, `modelScope.agents.${profile.name}`).allow = [pin]
     }
   }, PI_SETTINGS_SOURCE)
+  emit(`${PROFILE}/models.json`, piModels(policy, read(PI_MODELS_SOURCE)), optionalRead(`${PROFILE}/models.json`))
   json(`${PROFILE}/extensions/subagent/config.json`, settings => { settings.maxSubagentDepth = policy.nativePi.maxSubagentDepth })
   json("dotfiles/base/.config/opencode/opencode.json", settings => {
     const agents = object(settings.agents, "OpenCode agents")

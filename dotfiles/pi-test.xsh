@@ -181,7 +181,28 @@ proc agree(policy: Policy) -> Result[Unit, Error] {
     xsh_test.expect("god" not in fields.lists.get("allowedAgents")?, f"{entry.name}: delegates to god")?
   }
   xsh_test.expect(!fp"{profile}/agents/muse-worker.md".exists()?, "Muse worker profile is retired")?
-  xsh_test.expect(!fp"{profile}/models.json".exists()?, "No custom OpenCode Zen catalog is permitted for delegated workers")?
+  let model_settings = json.decode(fp"{profile}/models.json".read_text()?)?.require(Map[Any])?
+  let model_providers = model_settings.get("providers")?.require(Map[Any])?
+  xsh_test.same_int("Pi models provider count", model_providers.len(), 1)?
+  xsh_test.expect("opencode-go" in model_providers, "Pi models providers must only overlay opencode-go")?
+  let model_provider = model_providers.get("opencode-go")?.require(Map[Any])?
+  xsh_test.same_int("Pi models provider field count", model_provider.len(), 1)?
+  xsh_test.expect("models" in model_provider, "Pi models provider may only list models")?
+  let model_entries = model_provider.get("models")?.require(List[Any])?
+  xsh_test.same_int("Pi models entries", model_entries.len(), 1)?
+  let model_entry = model_entries[0].require(Map[Any])?
+  xsh_test.same_int("Pi overlay model field count", model_entry.len(), 10)?
+  xsh_test.expect("id" in model_entry and "name" in model_entry and "api" in model_entry and "baseUrl" in model_entry, "Pi overlay model fields differ")?
+  xsh_test.expect("reasoning" in model_entry and "input" in model_entry and "cost" in model_entry and "contextWindow" in model_entry, "Pi overlay model fields differ")?
+  xsh_test.expect("maxTokens" in model_entry and "thinkingLevelMap" in model_entry, "Pi overlay model fields differ")?
+  xsh_test.same("Pi overlay model", model_entry.get("id")?.require(Str)?, "muse-ember-1.1")?
+  xsh_test.same("Pi overlay api", model_entry.get("api")?.require(Str)?, "openai-responses")?
+  xsh_test.same("Pi overlay base URL", model_entry.get("baseUrl")?.require(Str)?, "https://opencode.ai/inference/go/openai/v1")?
+  xsh_test.same_int("Pi overlay context", model_entry.get("contextWindow")?.require(Int)?, 1048576)?
+  xsh_test.same_int("Pi overlay max tokens", model_entry.get("maxTokens")?.require(Int)?, 270000)?
+  let model_cost = model_entry.get("cost")?.require(Map[Any])?
+  xsh_test.same_int("Pi overlay cost field count", model_cost.len(), 4)?
+  xsh_test.expect("input" in model_cost and "output" in model_cost and "cacheRead" in model_cost and "cacheWrite" in model_cost, "Pi overlay cost fields differ")?
   xsh_test.expect("god" not in [key for {key} in sub.agentOverrides], "god has an override")?
   xsh_test.expect(!fp"{profile}/agents/god.md".exists()?, "god profile exists")?
   xsh_test.expect(!fp"{profile}/AGENTS.md".is_symlink()?, "AGENTS.md is a symlink")?
