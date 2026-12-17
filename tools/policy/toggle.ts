@@ -7,7 +7,7 @@ import { gateGenerate } from "./claim.ts"
 import { renderOutputs, writeOutputs, type Output } from "./generate.ts"
 import { html } from "./subagent-visualization.ts"
 
-type ToggleSwitch = "pi-subagent-bridge" | "devin-free"
+type ToggleSwitch = "pi-subagent-bridge" | "devin-free" | "codex-bridge-worker"
 const CONFIG = "harnesses.json"
 const VISUALIZATION = "docs/subagents.html"
 

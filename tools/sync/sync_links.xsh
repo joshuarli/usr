@@ -25,7 +25,7 @@ type Journal = {path: Str, target: Str, stage: Str, text: Str, device: Int, inod
 type Ledger = {path: Path, entries: Set[Str], proofs: Map[sync_ownership.Claim]}
 
 ## The harness and bridge switches `harnesses.json` must name exactly.
-export const SWITCH_IDS = ["antigravity", "claude", "codex", "copilot", "deepseek", "devin", "devin-free",
+export const SWITCH_IDS = ["antigravity", "claude", "codex", "codex-bridge-worker", "copilot", "deepseek", "devin", "devin-free",
                     "fx", "fx-worker", "muse", "opencode", "opencode-go", "openrouter", "pi", "pi-subagent-bridge"]
 ## Each home context prefix beside the harness switch that owns it.
 export const CONTEXT_HARNESSES = [
@@ -271,7 +271,7 @@ export proc context_enabled(relative: Str, switches: Map[Bool]) -> Result[Bool, 
   }
   if relative.starts_with(".pi/agent/agents/") {
     let name = basename(relative)
-    if name.starts_with("devin-") { return switches.get("devin") }
+    if name.starts_with("devin-") { return Ok(false) }
     let dot = name.split(".")
     let stem = if dot.len() > 1 and dot[0] != "" { dot[0..-1].join(separator: ".") } else { name }
     if stem in ["scout", "mechanic", "worker", "expert"] { return switches.get("opencode-go") }
