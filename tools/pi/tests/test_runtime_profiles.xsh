@@ -19,7 +19,7 @@ proc test_launcher_uses_the_selected_profile() -> Result[Unit, Error] {
     xsh_test.has(profile.name, launcher, "\"$@\"")?
     xsh_test.has(profile.name, launcher, "PI_OFFLINE=1")?
     xsh_test.has(profile.name, launcher, "PI_SKIP_VERSION_CHECK=1 PI_PROGRAM_STATUS=1")?
-    xsh_test.expect(!launcher.contains("pi-devin-local"), "Devin must not be loaded by Pi")?
+    xsh_test.lacks(profile.name, launcher, "pi-devin-local")?
     xsh_test.has(profile.name, launcher, "'/runtime with spaces/node_modules/")?
   }
   Ok()

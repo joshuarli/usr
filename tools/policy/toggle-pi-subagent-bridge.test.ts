@@ -11,6 +11,7 @@ import { renderOutputs } from "./generate.ts"
 import { html } from "./subagent-visualization.ts"
 import { main as bridgeMain, toggle as bridgeToggle } from "./toggle-pi-subagent-bridge.ts"
 import { main as devinMain, toggle as devinToggle } from "./toggle-devin-free.ts"
+import { main as codexMain, toggle as codexToggle } from "./toggle-codex-bridge-worker.ts"
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..")
 const CONFIG = "harnesses.json"
@@ -21,7 +22,7 @@ function git(root: string, ...args: string[]): string {
   }).trimEnd()
 }
 
-function createFixture(id: "pi-subagent-bridge" | "devin-free", initial: boolean) {
+function createFixture(id: "pi-subagent-bridge" | "devin-free" | "codex-bridge-worker", initial: boolean) {
   mkdirSync(join(ROOT, ".work/tmp"), { recursive: true })
   const root = mkdtempSync(join(ROOT, ".work/tmp/policy-toggle-"))
   const switches = parseHarnessSwitches({ ...JSON.parse(readFileSync(join(ROOT, CONFIG), "utf8")), [id]: initial })
@@ -53,6 +54,7 @@ function snapshot(root: string, paths: string[]): string[] {
 for (const { id, initial, toggle, main, authoredPath } of [
   { id: "pi-subagent-bridge", initial: false, toggle: bridgeToggle, main: bridgeMain, authoredPath: "tools/pi-subagent-bridge/README.md" },
   { id: "devin-free", initial: true, toggle: devinToggle, main: devinMain, authoredPath: "dotfiles/base/.agents/skills/orchestrate/SKILL.md" },
+  { id: "codex-bridge-worker", initial: true, toggle: codexToggle, main: codexMain, authoredPath: "tools/pi-subagent-bridge/README.md" },
 ] as const) {
 const fixture = () => createFixture(id, initial)
 

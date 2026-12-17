@@ -100,8 +100,8 @@ function summary(policy: Policy): string {
   if (!bridgeSwitchEnabled(policy.harnesses)) return "The shared bridge is disabled in harnesses.json. All enabled harnesses use their native subagents directly, with their configured tier pins. If a harness has no native subagent capability, the parent does the work. No bridge probes, workers, fallback routes or scope registration are required. " +
     godScope(policy) + `The model families ${policy.bannedModels.map(code).join(" and ")} are prohibited, including every effort variant.`
   return `Bridge tiers: ${policy.tiers.map(code).join(", ")}. ` + expertSummary(policy) +
-    "Devin is native-only and never supplies bridge workers. " +
-    (policy.harnesses.codex && policy.harnesses["codex-bridge-worker"] ? "" : "Codex bridge workers are disabled; native Codex is unaffected. ") +
+    (enabled(policy, "devin") ? "Devin is native-only and never supplies bridge workers. " : "") +
+    (enabled(policy, "codex") && !policy.harnesses["codex-bridge-worker"] ? "Codex bridge workers are disabled; native Codex is unaffected. " : "") +
     (enabled(policy, "pi") && enabled(policy, "openrouter") && policy.rootRoutes.scout.some(route => route.executor === "pi" && route.providerID === "openrouter") ?
       "The OpenRouter terminal route admits only `deepseek/deepseek-v4.1-flash-1214` at each tier's pinned effort, after every included route, under strict ZDR and spend gates that fail closed. " : "") +
     (enabled(policy, "fx") && policy.harnesses["fx-worker"] && policy.rootRoutes.scout.some(route => route.executor === "fx") ?
