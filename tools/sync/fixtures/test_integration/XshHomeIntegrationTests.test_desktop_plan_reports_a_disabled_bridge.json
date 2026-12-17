@@ -10,7 +10,7 @@
    {
     "command": "plan",
     "counts": {
-     "apply": 49,
+     "apply": 50,
      "check": 0,
      "conflict": 0,
      "current": 3,
@@ -103,6 +103,11 @@
      {
       "detail": "missing ffmpeg, ffprobe",
       "name": "tool:ffmpeg",
+      "state": "apply"
+     },
+     {
+      "detail": "missing fx",
+      "name": "tool:fx",
       "state": "apply"
      },
      {

@@ -247,7 +247,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("xsh-run", [XSH], ["sh", "bootstrap/xsh-run-test.sh"], ["bootstrap/xsh-run", "bootstrap/xsh-run-test.sh"], tmpdir: true),
     xsh_check("xsh-lock", "test_xsh_lock.xsh", [], runner: Xs),
     chk("sync-launcher", [DAG], xs("tools/sync/test_launcher.xsh", []), ["sync", @BOOTSTRAP, @XSH_RUNTIME, "tools/sync/test_launcher.xsh",
-      "tools/sync/run-xsh.sh", "tools/sync/xsh_prepared.xsh"], tmpdir: true, xsh: true),
+      "tools/sync/sync_inventory.xsh", "tools/sync/run-xsh.sh", "tools/sync/xsh_prepared.xsh"], tmpdir: true, xsh: true),
     xsh_check("xsh-json-text", "test_json_text.xsh", [], runner: Xs, replayed: true),
     xsh_check("xsh-prepared", "test_xsh_prepared.xsh", [], runner: Xs, replayed: true),
     xsh_check("xsh-bridge-worker", "test_xsh_bridge_worker.xsh", [], runner: Xs, fixture: ["harnesses.json", "tools/pi/runtime.pin.json"]),

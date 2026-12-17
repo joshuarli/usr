@@ -96,6 +96,7 @@ proc default_runs_xsh_and_spawns_no_python(c: xp.Case) -> Result[Unit, Error] {
   let ran = sync_run(c, launcher()?, ["list"], found)?
   xp.expect(ran.code == 0, f"sync list exited {ran.code}: {ran.err}")?
   xp.expect("fd" in ran.out.fields(), "sync list does not name fd")?
+  xp.expect("fx" in ran.out.fields(), "sync list does not name fx")?
   xp.expect(!xp.has_entry(log), "sync ran a host python3")?
   xp.expect(!xp.has_entry(forbidden), "sync bootstrapped the buildlib Python")
 }
