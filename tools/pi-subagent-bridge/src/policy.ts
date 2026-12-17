@@ -1,7 +1,6 @@
 /** Operational model policy. Pure data: safe to import in runtime, tests and generators. */
 import {
   DELEGATION, GO_TIER_MODELS, MAX_SUBAGENT_DEPTH,
-  DEVIN_TIER_MODELS, DEVIN_AGENT_NAMES, DEVIN_DELEGATION,
   OPENROUTER_TIER_MODELS, OPENROUTER_AGENT_NAMES, OPENROUTER_DELEGATION, OPENROUTER_ROUTING, OPENROUTER_THINKING_LEVEL_MAP,
   PI_MODEL_ALLOWLIST, TIER_TOOLS, FX_TIER_TOOLS, BRIDGE_TIERS, type Effort, type Tier, type BridgeTier,
 } from "./tier-policy.ts"
@@ -313,10 +312,7 @@ export function policyForHarnesses(harnesses: HarnessSwitches) {
     },
     nativePi: {
       goModels: GO_TIER_MODELS,
-      devinModels: DEVIN_TIER_MODELS,
-      devinAgentNames: DEVIN_AGENT_NAMES,
       delegation: DELEGATION,
-      devinDelegation: DEVIN_DELEGATION,
       openRouterModels: OPENROUTER_TIER_MODELS,
       openRouterAgentNames: OPENROUTER_AGENT_NAMES,
       openRouterDelegation: OPENROUTER_DELEGATION,

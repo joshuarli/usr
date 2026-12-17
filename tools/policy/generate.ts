@@ -429,13 +429,6 @@ function profiles(policy: Policy) {
       const tier = policyTier(name)
       return { name, tier, pin, allowed: policy.nativePi.delegation[tier] }
     }),
-    ...Object.entries(policy.nativePi.devinModels).map(([key, pin]) => {
-      const tier = policyTier(key)
-      const name = (policy.nativePi.devinAgentNames as Readonly<Record<string, string>>)[tier]
-      const allowed = (policy.nativePi.devinDelegation as Readonly<Record<string, readonly string[]>>)[tier]
-      if (!name || !allowed) throw new Error(`Missing Devin profile mapping: ${tier}`)
-      return { name, tier, pin, allowed }
-    }),
     ...Object.entries(policy.nativePi.openRouterModels).map(([key, pin]) => {
       const tier = policyTier(key)
       const name = (policy.nativePi.openRouterAgentNames as Readonly<Record<string, string>>)[tier]

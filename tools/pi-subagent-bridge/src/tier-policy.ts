@@ -4,7 +4,7 @@
  */
 export const TIERS = ["scout", "mechanic", "worker", "expert"] as const
 export type Tier = (typeof TIERS)[number]
-/** The bridge admits only these tiers. Expert is pi-only: its single route is the pinned Devin max lane. */
+/** The bridge admits only these tiers. Expert is pi-only on the pinned OpenRouter Max lane. */
 export const BRIDGE_TIERS = ["scout", "mechanic", "worker", "expert"] as const
 export type BridgeTier = (typeof BRIDGE_TIERS)[number]
 export type Effort = "off" | "low" | "medium" | "high" | "xhigh" | "max"
@@ -33,7 +33,6 @@ export type AllowedChild = { readonly [P in Tier]: ChildOf<P> }
 
 const PI_MODELS = {
   goDeepSeek: { providerID: "opencode-go", id: "deepseek-v4.1-flash" },
-  devinSwe21: { providerID: "devin", id: "swe-2.1" },
   openRouterDeepSeek1214: { providerID: "openrouter", id: "deepseek/deepseek-v4.1-flash-1214" },
 } as const
 export const PI_MODEL_ALLOWLIST = Object.values(PI_MODELS).map(({ providerID, id }) => `${providerID}/${id}`)
@@ -48,20 +47,6 @@ export const GO_TIER_MODELS = {
   readonly id: string
   readonly variant: Effort
 } }
-
-/** Devin Local lanes. Each bridge tier keeps its own free SWE-2.1 thinking level. */
-export const DEVIN_TIER_MODELS = {
-  scout: { ...PI_MODELS.devinSwe21, variant: "low" },
-  mechanic: { ...PI_MODELS.devinSwe21, variant: "medium" },
-  worker: { ...PI_MODELS.devinSwe21, variant: "high" },
-  expert: { ...PI_MODELS.devinSwe21, variant: "max" },
-} as const satisfies {
-  readonly scout: { readonly providerID: "devin"; readonly id: "swe-2.1"; readonly variant: "low" }
-  readonly mechanic: { readonly providerID: "devin"; readonly id: "swe-2.1"; readonly variant: "medium" }
-  readonly worker: { readonly providerID: "devin"; readonly id: "swe-2.1"; readonly variant: "high" }
-  readonly expert: { readonly providerID: "devin"; readonly id: "swe-2.1"; readonly variant: "max" }
-}
-export type DevinTier = keyof typeof DEVIN_TIER_MODELS
 
 export const OPENROUTER_PROVIDER_ID = "openrouter" as const
 export const OPENROUTER_MODEL_ID = "deepseek/deepseek-v4.1-flash-1214" as const
@@ -111,31 +96,6 @@ export function providerForPiAgent(name: string): string {
   if (name.startsWith("openrouter-")) return "openrouter"
   return "opencode-go"
 }
-/**
- * Devin's free tier admits about one concurrent lane and throttles mid-run with
- * short resets, stopping lanes that already have edits. Until that changes, no
- * bridge tier routes to Devin: the lower tiers' ladders omit it and the expert
- * tier, whose only route is Devin, is blocked. Devin stays usable as a
- * top-level native harness.
- */
-export const DEVIN_BRIDGE_DISABLED =
-  "Devin free-tier bridge lanes are disabled: the free tier admits about one concurrent lane and throttles mid-run, stopping lanes with partial edits; use Devin only as a top-level native harness"
-export const DEVIN_AGENT_NAMES = {
-  scout: "devin-scout",
-  mechanic: "devin-mechanic",
-  worker: "devin-worker",
-  expert: "devin-expert",
-} as const satisfies Record<BridgeTier, string>
-export const DEVIN_DELEGATION = {
-  scout: DELEGATION.scout.map(tier => tier === "scout" ? DEVIN_AGENT_NAMES.scout : tier),
-  mechanic: DELEGATION.mechanic.map(tier => tier === "mechanic" ? DEVIN_AGENT_NAMES.mechanic : tier),
-  worker: DELEGATION.worker.map(tier => tier === "worker" ? DEVIN_AGENT_NAMES.worker : tier),
-  expert: DELEGATION.expert.map(tier => tier === "expert" ? DEVIN_AGENT_NAMES.expert : tier),
-} as const satisfies Record<BridgeTier, readonly string[]>
-export function isDevinTier(tier: Tier): tier is DevinTier {
-  return tier in DEVIN_TIER_MODELS
-}
-
 const DISCOVERY_TOOLS = ["grep", "find", "ls", "subagent", "subagent_supervisor"] as const
 const WRITER_TOOLS = ["read", "bash", "edit", "write", ...DISCOVERY_TOOLS] as const
 export const TIER_TOOLS = {
@@ -197,13 +157,6 @@ export function tierForModel(model: GoModelRef, readOnly: boolean): Tier {
       readOnly === (candidate === "scout")
   })
   if (openRouterTier) return openRouterTier
-  const devinTier = (Object.keys(DEVIN_TIER_MODELS) as DevinTier[]).find((candidate) => {
-    const expected = DEVIN_TIER_MODELS[candidate]
-    return model.providerID === expected.providerID &&
-      model.id === expected.id && model.variant === expected.variant &&
-      readOnly === (candidate === "scout")
-  })
-  if (devinTier) return devinTier
   const tier = [...TIERS].reverse().find((candidate) => {
     const expected = GO_TIER_MODELS[candidate]
     return expected.providerID === model.providerID &&

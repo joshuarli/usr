@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url"
 import type { ModelRef, PiModelEntry, PiPort } from "./bridge.ts"
 import { readStateDir, stateDir } from "./git.ts"
 import { ensureOpenCodeApiKey } from "./opencode-auth.ts"
-import { GO_TIER_MODELS, DEVIN_TIER_MODELS, MAX_SUBAGENT_DEPTH } from "./tier-policy.ts"
+import { GO_TIER_MODELS, MAX_SUBAGENT_DEPTH } from "./tier-policy.ts"
 import { workerEnvironment } from "./worker-env.ts"
 import { processStartTime } from "./process-run.ts"
 
@@ -362,13 +362,6 @@ function verifiedSessionPath(s: Stored, value: string | null): string {
   if (!name || name === ".." || name.startsWith("../") || isAbsolute(name) || !name.endsWith(".jsonl"))
     throw new Error("Pi session file is outside the owned state directory")
   return value
-}
-
-/** The Devin model as the bridge's model check sees it: every pinned tier variant, each once. */
-export function devinModelEntry() {
-  const variants = [...new Set(Object.values(DEVIN_TIER_MODELS).map(pin => pin.variant))]
-  return { id: DEVIN_TIER_MODELS.worker.id, providerID: "devin", enabled: true, status: "active",
-    variants: variants.map(id => ({ id })) }
 }
 
 export type PiPortTestHooks = { workerPath?: string; cancel?: PiCancelHooks; switches?: HarnessSwitches }

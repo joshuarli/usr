@@ -81,34 +81,6 @@
         "variant": "max"
       }
     },
-    "devinModels": {
-      "scout": {
-        "providerID": "devin",
-        "id": "swe-2.1",
-        "variant": "low"
-      },
-      "mechanic": {
-        "providerID": "devin",
-        "id": "swe-2.1",
-        "variant": "medium"
-      },
-      "worker": {
-        "providerID": "devin",
-        "id": "swe-2.1",
-        "variant": "high"
-      },
-      "expert": {
-        "providerID": "devin",
-        "id": "swe-2.1",
-        "variant": "max"
-      }
-    },
-    "devinAgentNames": {
-      "scout": "devin-scout",
-      "mechanic": "devin-mechanic",
-      "worker": "devin-worker",
-      "expert": "devin-expert"
-    },
     "delegation": {
       "scout": [
         "scout"
@@ -127,26 +99,6 @@
         "mechanic",
         "worker",
         "expert"
-      ]
-    },
-    "devinDelegation": {
-      "scout": [
-        "devin-scout"
-      ],
-      "mechanic": [
-        "scout",
-        "devin-mechanic"
-      ],
-      "worker": [
-        "scout",
-        "mechanic",
-        "devin-worker"
-      ],
-      "expert": [
-        "scout",
-        "mechanic",
-        "worker",
-        "devin-expert"
       ]
     },
     "openRouterModels": {
@@ -262,7 +214,6 @@
     "maxSubagentDepth": 2,
     "modelAllowlist": [
       "opencode-go/deepseek-v4.1-flash",
-      "devin/swe-2.1",
       "openrouter/deepseek/deepseek-v4.1-flash-1214"
     ]
   },
