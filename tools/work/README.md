@@ -49,7 +49,8 @@ Its [native Linux ARM64 lint run](https://github.com/laputa-systems/stuff/action
 built XSH/XSHT `30a551d1192466e874a650caff8c5e89e2f07189` and checked the two raw v2 exports from usr
 [`861ae6b7`](https://github.com/joshuarli/usr/commit/861ae6b7ecca226b0763070b88682b7322a8670d).
 The usr launcher was checked locally on Linux x86-64 with XSH/XSHT
-`5cafd2c0ba162a51e526c248c71a4af969303784` from `bootstrap/xsh-runtime.lock`.
+`a9b1734fa817c90c79a9cfc93c350408751c9e1e` from `bootstrap/xsh-runtime.lock`
+(pinned in `16a21aef`).
 The v1 outputs matched the [original reader](https://github.com/joshuarli/usr/commit/0d97ca9eef521208d5e2a9eba1a75391faea5042).
 
 Production adoption still requires a fresh owner-approved migration, explicit
