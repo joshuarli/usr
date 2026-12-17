@@ -9,7 +9,6 @@ import { makeFxAdapter } from "../src/fx.ts"
 import { optionalPiPort, diagnoseGoModel, piInstalled } from "../src/optional-pi.ts"
 import { piPort } from "../src/pi-port.ts"
 import { makeWorkerBridge, type PiPort } from "../src/bridge.ts"
-import { devinPreflight } from "../src/devin-provider.ts"
 import type { LaunchRequest } from "../src/launch.ts"
 import { ALL_HARNESSES, NO_HARNESSES } from "./harness-fixtures.ts"
 import type { HarnessSwitches } from "../src/harnesses.ts"
@@ -54,10 +53,6 @@ test("FX worker routes stay off without both FX and the fx-worker switch", () =>
 test("disabled Pi and providers do not load the SDK, resolve extensions, or inspect credentials", async () => {
   assert.equal(piInstalled(NO_HARNESSES), false)
   assert.match(await diagnoseGoModel(model, NO_HARNESSES) ?? "", /disabled in harnesses.json/)
-  const extension = () => { throw new Error("Disabled extension resolver was called") }
-  assert.deepEqual(devinPreflight({}, "/absent", extension, NO_HARNESSES), {
-    available: false, issue: "Pi Devin provider is disabled in harnesses.json",
-  })
   for (const port of [optionalPiPort(NO_HARNESSES), piPort({ switches: NO_HARNESSES })]) {
     assert.deepEqual(await port.models({ cwd: "/absent" }), [])
     await assert.rejects(port.create({ cwd: "/absent", label: "fixture", readOnly: false, model }), /disabled in harnesses.json/)
@@ -189,3 +184,10 @@ for (const { label, switches, message } of [
     } finally { f.close() }
   })
 }
+
+test("Codex worker off rejects new and resumed launch before touching outputs", () => {
+  const switches = { ...ALL_HARNESSES, "codex-bridge-worker": false }
+  assert.equal(codexAvailable(switches), false)
+  assert.throws(() => startCodex(request, switches), /Codex bridge worker is disabled/)
+  assert.throws(() => startCodex({ ...request, resume: "fixture" }, switches), /Codex bridge worker is disabled/)
+})

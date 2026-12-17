@@ -9,7 +9,6 @@ import { policyForHarnesses } from "../src/policy.ts"
 import { renderOutputs } from "../../policy/generate.ts"
 import {
   assertDelegation, canDelegate, DELEGATION, GO_TIER_MODELS,
-  DEVIN_TIER_MODELS, DEVIN_AGENT_NAMES, DEVIN_DELEGATION,
   OPENROUTER_TIER_MODELS, OPENROUTER_AGENT_NAMES, OPENROUTER_DELEGATION,
   MAX_SUBAGENT_DEPTH, PI_MODEL_ALLOWLIST, PI_RUN_DEADLINE_MS,
   TIER_TOOLS, TIERS, tierForModel, type ChildOf, type Tier,
@@ -43,12 +42,10 @@ if (false) {
   typechecked("expert", "god")
 }
 
-function profile(tier: Tier, family: "go" | "devin" | "openrouter" = "go"): string {
-  const devin = family === "devin"
-  const devinTier = tier as keyof typeof DEVIN_TIER_MODELS
-  const pin = devin ? DEVIN_TIER_MODELS[devinTier] : family === "openrouter" ? OPENROUTER_TIER_MODELS[tier] : GO_TIER_MODELS[tier]
-  const name = devin ? DEVIN_AGENT_NAMES[devinTier] : family === "openrouter" ? OPENROUTER_AGENT_NAMES[tier] : tier
-  const children = devin ? DEVIN_DELEGATION[devinTier] : family === "openrouter" ? OPENROUTER_DELEGATION[tier] : DELEGATION[tier]
+function profile(tier: Tier, family: "go" | "openrouter" = "go"): string {
+  const pin = family === "openrouter" ? OPENROUTER_TIER_MODELS[tier] : GO_TIER_MODELS[tier]
+  const name = family === "openrouter" ? OPENROUTER_AGENT_NAMES[tier] : tier
+  const children = family === "openrouter" ? OPENROUTER_DELEGATION[tier] : DELEGATION[tier]
   return [
     "---", "name: " + name, "description: Fixed profile",
     "model: " + pin.providerID + "/" + pin.id,
@@ -66,9 +63,6 @@ function profileSettings(): object {
     agentOverrides: Object.fromEntries([
       ...TIERS.map((tier) => [tier, { model: GO_TIER_MODELS[tier].providerID + "/" + GO_TIER_MODELS[tier].id,
         thinking: GO_TIER_MODELS[tier].variant }]),
-      ...Object.entries(DEVIN_TIER_MODELS).map(([tier, pin]) => [
-        DEVIN_AGENT_NAMES[tier as keyof typeof DEVIN_AGENT_NAMES],
-        { model: pin.providerID + "/" + pin.id, thinking: pin.variant }]),
       ...Object.entries(OPENROUTER_TIER_MODELS).map(([tier, pin]) => [
         OPENROUTER_AGENT_NAMES[tier as keyof typeof OPENROUTER_AGENT_NAMES],
         { model: pin.providerID + "/" + pin.id, thinking: pin.variant }]),
@@ -77,9 +71,6 @@ function profileSettings(): object {
       allow: [...PI_MODEL_ALLOWLIST],
       agents: Object.fromEntries([
         ...TIERS.map((tier) => [tier, { allow: [GO_TIER_MODELS[tier].providerID + "/" + GO_TIER_MODELS[tier].id] }]),
-        ...Object.entries(DEVIN_TIER_MODELS).map(([tier, pin]) => [
-          DEVIN_AGENT_NAMES[tier as keyof typeof DEVIN_AGENT_NAMES],
-          { allow: [pin.providerID + "/" + pin.id] }]),
         ...Object.entries(OPENROUTER_TIER_MODELS).map(([tier, pin]) => [
           OPENROUTER_AGENT_NAMES[tier as keyof typeof OPENROUTER_AGENT_NAMES],
           { allow: [pin.providerID + "/" + pin.id] }]),
@@ -153,14 +144,7 @@ test("real YAML profiles are validated as runtime policy; drift fails before spa
     assert.throws(() => assertTierProfile(tier,
       profile(tier, family).replace("timeoutMs: " + PI_RUN_DEADLINE_MS + "\n", ""), family), /Unapproved/)
   }
-  for (const tier of Object.keys(DEVIN_TIER_MODELS) as (keyof typeof DEVIN_TIER_MODELS)[]) {
-    assertTierProfile(tier, profile(tier, "devin"), "devin")
-    assert.ok(existsSync(tierGuardPath(tier, { providerID: "devin" })))
-    assert.throws(() => assertTierProfile(tier,
-      profile(tier, "devin").replace("thinking: " + DEVIN_TIER_MODELS[tier].variant, "thinking: xhigh"), "devin"), /Unapproved/)
-  }
-  assert.deepEqual(Object.keys(DEVIN_TIER_MODELS), ["scout", "mechanic", "worker", "expert"])
-  assert.throws(() => assertTierProfile("expert", profile("expert"), "devin"), /Unapproved/)
+
 })
 
 test("profile checks enforce one exact pinned scope and one max depth", () => {
@@ -169,8 +153,6 @@ test("profile checks enforce one exact pinned scope and one max depth", () => {
   mkdirSync(agentDir)
   try {
     for (const tier of TIERS) writeFileSync(join(agentDir, tier + ".md"), profile(tier))
-    for (const tier of Object.keys(DEVIN_TIER_MODELS) as (keyof typeof DEVIN_TIER_MODELS)[])
-      writeFileSync(join(agentDir, DEVIN_AGENT_NAMES[tier] + ".md"), profile(tier, "devin"))
     for (const tier of TIERS)
       writeFileSync(join(agentDir, OPENROUTER_AGENT_NAMES[tier] + ".md"), profile(tier, "openrouter"))
     const settings = profileSettings()
@@ -196,8 +178,6 @@ test("a host not yet synced with OpenRouter profiles keeps its other lanes; a pa
   mkdirSync(agentDir)
   try {
     for (const tier of TIERS) writeFileSync(join(agentDir, tier + ".md"), profile(tier))
-    for (const tier of Object.keys(DEVIN_TIER_MODELS) as (keyof typeof DEVIN_TIER_MODELS)[])
-      writeFileSync(join(agentDir, DEVIN_AGENT_NAMES[tier] + ".md"), profile(tier, "devin"))
     mkdirSync(join(home, "extensions", "subagent"), { recursive: true })
     writeFileSync(join(home, "extensions", "subagent", "config.json"), JSON.stringify({ maxSubagentDepth: 2 }))
     const unsynced = profileSettings() as { subagents: { agentOverrides: Record<string, unknown>; modelScope: { allow: string[]; agents: Record<string, unknown> } } }
@@ -243,40 +223,6 @@ test("installed child guard registers a real monotonic capability ceiling", () =
   assert.equal(resolveCurrentSubagentCapabilityCeiling(sessionId), undefined)
 })
 
-test("Devin pins SWE-2.1 thinking by tier; escapes fail closed", () => {
-  for (const tier of Object.keys(DEVIN_TIER_MODELS) as (keyof typeof DEVIN_TIER_MODELS)[]) {
-    const pin = DEVIN_TIER_MODELS[tier]
-    assert.equal(tierForModel(pin, tier === "scout"), tier)
-    assert.throws(() => tierForModel(pin, tier !== "scout"), /Unapproved/)
-    const pinned = Object.values(DEVIN_TIER_MODELS).map(other => other.variant as string)
-    for (const variant of ["off", "minimal", "low", "medium", "high", "xhigh", "max"].filter(v => v !== pin.variant)) {
-      const readOnly = tier === "scout"
-      const owner = (Object.keys(DEVIN_TIER_MODELS) as (keyof typeof DEVIN_TIER_MODELS)[])
-        .find(other => DEVIN_TIER_MODELS[other].variant === variant && (other === "scout") === readOnly)
-      if (!pinned.includes(variant) || !owner)
-        assert.throws(() => tierForModel({ ...pin, variant }, readOnly), /Unapproved/)
-      else
-        assert.equal(tierForModel({ ...pin, variant }, readOnly), owner)
-    }
-    assert.equal(nestedCallRefusal(tier, "subagent", {
-      agent: DEVIN_AGENT_NAMES[tier], task: "Implement", options: { agentScope: "user" },
-    }, "devin"), undefined)
-  }
-  assert.ok(nestedCallRefusal("worker", "subagent", {
-    agent: "worker", task: "Escalate", options: { agentScope: "user" },
-  }, "devin"))
-  assert.ok(nestedCallRefusal("worker", "subagent", {
-    agent: "expert", task: "Escalate", options: { agentScope: "user" },
-  }, "devin"))
-  assert.ok(nestedCallRefusal("scout", "subagent", {
-    agent: "mechanic", task: "Escalate", options: { agentScope: "user" },
-  }, "devin"))
-  assert.ok(nestedCallRefusal("expert", "subagent", {
-    agent: "devin-worker", task: "Escalate", options: { agentScope: "user" },
-  }, "devin"))
-})
-
-
 test("OpenRouter pins the exact 1214 model at none/low/high/max semantics; every other variant or id fails closed", () => {
   assert.deepEqual(OPENROUTER_TIER_MODELS, {
     scout: { providerID: "openrouter", id: "deepseek/deepseek-v4.1-flash-1214", variant: "off" },
@@ -319,9 +265,8 @@ test("generated Pi settings and profile validation agree for independently disab
   const repository = fileURLToPath(new URL("../../..", import.meta.url))
   const prefix = "dotfiles/base/.pi/agent/"
   const scenarios = [
-    { name: "both", switches: ALL_HARNESSES, names: [...TIERS, ...Object.values(DEVIN_AGENT_NAMES), ...Object.values(OPENROUTER_AGENT_NAMES)] },
-    { name: "Go only", switches: { ...ALL_HARNESSES, devin: false }, names: [...TIERS, ...Object.values(OPENROUTER_AGENT_NAMES)] },
-    { name: "Devin only", switches: { ...ALL_HARNESSES, "opencode-go": false }, names: [...Object.values(DEVIN_AGENT_NAMES), ...Object.values(OPENROUTER_AGENT_NAMES)] },
+    { name: "all", switches: ALL_HARNESSES, names: [...TIERS, ...Object.values(OPENROUTER_AGENT_NAMES)] },
+    { name: "Go only", switches: { ...ALL_HARNESSES, openrouter: false }, names: [...TIERS] },
     { name: "OpenRouter only", switches: { ...ALL_HARNESSES, devin: false, "opencode-go": false }, names: [...Object.values(OPENROUTER_AGENT_NAMES)] },
     { name: "none", switches: NO_HARNESSES, names: [] },
   ]
@@ -350,9 +295,9 @@ test("generated Pi settings and profile validation agree for independently disab
 
 test("nested disabled providers reject new work while allowing observation and cancellation", () => {
   const task = { agent: "devin-worker", task: "Implement", options: { agentScope: "user" } }
-  assert.match(nestedCallRefusal("worker", "subagent", task, "devin", { ...ALL_HARNESSES, devin: false }) ?? "", /disabled/)
+  assert.match(nestedCallRefusal("worker", "subagent", task, "go", ALL_HARNESSES) ?? "", /cannot delegate/)
   const goTask = { ...task, agent: "scout" }
-  assert.match(nestedCallRefusal("worker", "subagent", goTask, "devin", { ...ALL_HARNESSES, "opencode-go": false }) ?? "", /disabled/)
+  assert.match(nestedCallRefusal("worker", "subagent", goTask, "go", { ...ALL_HARNESSES, "opencode-go": false }) ?? "", /disabled/)
   for (const action of ["resume", "steer"])
     assert.match(nestedCallRefusal("worker", "subagent", { action, id: "old" }, "go", NO_HARNESSES) ?? "", /disabled/)
   for (const action of ["status", "interrupt"])

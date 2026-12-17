@@ -134,7 +134,7 @@ const HOOK_FASTPATH = Area(label: "tool-call hooks or their replay oracle (`tool
 const CODE_MODE = Area(label: "Claude Code Mode toggle or qualification probe (`tools/code-mode`)",
   note: "run `sh tools/code-mode/probe check --claude --native` for the real interactive startup; `sh tools/code-mode/ci-pi.sh host` (or `linux/arm64`, which needs docker) installs the pinned Pi runtime and runs `check --pi` as CI does")
 const EXPORT_COOKIES = Area(label: "`export-cookies`")
-const DEVIN_PROVIDER = Area(label: "Devin provider preflight (`tools/pi-subagent-bridge/src/devin-provider.ts`)")
+const DEVIN_PROVIDER = Area(label: "Devin native-only provider isolation")
 const MARKDOWN = Area(label: "Markdown", note: "see below for `mdtool refs`, `router`, and `check`")
 const XSH = Area(label: "XSH `sync` executor (`tools/sync/*.xsh`), its runtime pins or its test environment",
   note: "a check is skipped when the pinned XSH runtime cannot be obtained, and `--changed` names a slow one instead of running it: run those before merging an executor change")
@@ -228,7 +228,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("bridge", [BRIDGE], ["npm", "test"], ["tools/pi-subagent-bridge/", @HARNESS_SWITCHES, "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"], cwd: "tools/pi-subagent-bridge", tmpdir: true,
       needs: ["npm"]),
     chk("devin-provider", [DEVIN_PROVIDER], ["node", "--experimental-strip-types", "--test", "tools/pi-subagent-bridge/test/devin-provider.test.ts"],
-      ["harnesses.json", "tools/pi-subagent-bridge/src/devin-provider.ts", "tools/pi-subagent-bridge/src/harnesses.ts",
+      ["harnesses.json", "tools/pi-subagent-bridge/src/harnesses.ts",
       "tools/pi-subagent-bridge/src/tier-policy.ts", "tools/pi-subagent-bridge/test/devin-provider.test.ts"], needs: ["node"]),
     chk("pi-profile", [PI_PROFILE], xt("pi", []), ["dotfiles/base/.pi/", "dotfiles/pi-test.xsh", @XSH_TEST, "tools/policy/policy.generated.json",
       "dotfiles/base/.agents/skills/orchestrate/"]),

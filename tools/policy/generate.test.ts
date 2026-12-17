@@ -170,7 +170,7 @@ test("the enabled FX worker route appears between Codex and the terminal route w
       assert.ok(readme.includes(`FX \`opencode-go/deepseek-v4.1-flash\` (\`${fx.effort}\`, runtime \`0.0.20\`)`), tier)
     }
     assert.match(readme, /The opt-in FX worker runtime adds an FX route on scout, mechanic and worker before the terminal route/)
-    assert.deepEqual(ENABLED_POLICY.rootRoutes.expert.map(route => route.executor), ["pi", "pi"])
+    assert.deepEqual(ENABLED_POLICY.rootRoutes.expert.map(route => route.executor), ["pi"])
     const json = JSON.parse(outputs.find(output => output.path === JSON_PATH)!.content)
     assert.deepEqual(json.rootRoutes.worker[1], ENABLED_POLICY.rootRoutes.worker[1])
     assert.deepEqual(json.fxWorker.targets, POLICY.fxWorker.targets)
@@ -331,28 +331,24 @@ test("retired roles cannot silently survive in native profiles or harness config
     const policy = structuredClone(POLICY)
     Reflect.set(policy, "tiers", policy.tiers.filter(tier => tier !== "mechanic"))
     for (const record of [policy.rootRoutes, policy.nativePi.goModels, policy.nativePi.tools,
-      policy.nativePi.delegation, policy.nativePi.devinModels, policy.nativePi.devinAgentNames,
-      policy.nativePi.devinDelegation, policy.nativePi.openRouterModels, policy.nativePi.openRouterAgentNames,
+      policy.nativePi.delegation, policy.nativePi.openRouterModels, policy.nativePi.openRouterAgentNames,
       policy.nativePi.openRouterDelegation, policy.opencode.models, policy.opencode.efforts, policy.opencode.failover,
       policy.nativeFallback.claudeModels, policy.nativeFallback.codexModels, policy.nativeFallback.codexEfforts,
       policy.codexNative, policy.claudeNative, policy.fx.profiles])
       Reflect.deleteProperty(record, "mechanic")
-    for (const record of [policy.nativePi.delegation, policy.nativePi.devinDelegation, policy.nativePi.openRouterDelegation])
+    for (const record of [policy.nativePi.delegation, policy.nativePi.openRouterDelegation])
       for (const [tier, children] of Object.entries(record))
-        Reflect.set(record, tier, (children as readonly string[]).filter(child => child !== "mechanic" && child !== "devin-mechanic" && child !== "openrouter-mechanic"))
+        Reflect.set(record, tier, (children as readonly string[]).filter(child => child !== "mechanic" && child !== "openrouter-mechanic"))
     Reflect.set(policy.nativeFallback, "tiers", policy.nativeFallback.tiers.filter(tier => tier !== "mechanic"))
     const before = f.paths.map(path => readFileSync(join(f.root, path), "utf8"))
     assert.throws(() => renderOutputs(f.root, policy), /Retired native profile mechanic: explicitly remove/)
     assert.deepEqual(f.paths.map(path => readFileSync(join(f.root, path), "utf8")), before)
     unlinkSync(join(f.root, "dotfiles/base/.pi/agent/agents/mechanic.md"))
-    unlinkSync(join(f.root, "dotfiles/base/.pi/agent/agents/devin-mechanic.md"))
     unlinkSync(join(f.root, "dotfiles/base/.pi/agent/agents/openrouter-mechanic.md"))
     const settingsPath = join(f.root, "dotfiles/base/.pi/agent/settings.json")
     const settings = JSON.parse(readFileSync(settingsPath, "utf8"))
     delete settings.subagents.agentOverrides.mechanic
     delete settings.subagents.modelScope.agents.mechanic
-    delete settings.subagents.agentOverrides["devin-mechanic"]
-    delete settings.subagents.modelScope.agents["devin-mechanic"]
     delete settings.subagents.agentOverrides["openrouter-mechanic"]
     delete settings.subagents.modelScope.agents["openrouter-mechanic"]
     writeFileSync(settingsPath, JSON.stringify(settings, null, 2) + "\n")
@@ -518,8 +514,8 @@ const dimensions: Dimension[] = [
   { name: "bridge codex mechanic effort", mutate: p => { p.rootRoutes.mechanic[0].effort = "low" } },
   { name: "bridge codex worker model", mutate: p => { p.rootRoutes.worker[0].model = FIXTURE_MODEL } },
   { name: "bridge codex worker effort", mutate: p => { p.rootRoutes.worker[0].effort = "low" } },
-  { name: "expert Devin route model", mutate: p => { p.rootRoutes.expert[0].model = FIXTURE_MODEL } },
-  { name: "expert Devin route effort", mutate: p => { p.rootRoutes.expert[0].effort = "xhigh" } },
+  { name: "expert OpenRouter route model", mutate: p => { p.rootRoutes.expert[0].model = FIXTURE_MODEL } },
+  { name: "expert OpenRouter route effort", mutate: p => { p.rootRoutes.expert[0].effort = "xhigh" } },
 
   { name: "codex scout model", mutate: p => { p.rootRoutes.scout.at(-1)!.model = FIXTURE_MODEL } },
   { name: "codex scout effort", mutate: p => { p.rootRoutes.scout.at(-1)!.effort = "xhigh" } },
@@ -778,12 +774,12 @@ test("disabled Pi providers leave no missing-profile settings and preserve autho
     const source = join(f.root, TEMPLATE_PATHS[0])
     const authored = JSON.parse(readFileSync(source, "utf8"))
     authored.subagents.agentOverrides.scout = { extra: "keep-owner-override" }
-    authored.subagents.modelScope.agents["devin-expert"] = { extra: "keep-owner-scope" }
+    authored.subagents.modelScope.agents["openrouter-expert"] = { extra: "keep-owner-scope" }
     writeFileSync(source, JSON.stringify(authored, null, 2) + "\n")
     const baseline = renderOutputs(f.root, ENABLED_POLICY)
     const settingsPath = "dotfiles/base/.pi/agent/settings.json"
     const original = baseline.find(output => output.path === settingsPath)!.content
-    for (const disabled of ["opencode-go", "devin", "pi"] as const) {
+    for (const disabled of ["opencode-go", "openrouter", "pi"] as const) {
       const policy = policyForHarnesses({ ...ALL_ENABLED, [disabled]: false })
       const outputs = renderOutputs(f.root, policy)
       const settings = JSON.parse(outputs.find(output => output.path === settingsPath)!.content)
