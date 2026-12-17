@@ -655,14 +655,55 @@ export proc antigravity(root: Path, identifier: Str) -> Result[transcript.Transc
                        ["workspace not recorded"] + (if parent == null { ["parent session not recorded"] } else { [] })))
 }
 
+enum FxRecordKind: Str { FxCreated = "session_created", FxItem = "item", FxCommittedRecord = "turn_committed", FxUnknownRecord = "other" }
+enum FxItemKind: Str { FxUser = "user", FxSteering = "steering", FxAssistant = "assistant", FxCall = "tool_call", FxResult = "tool_result", FxUnknownItem = "other" }
+enum FxRole: Str { FxRoot = "root", FxChild = "child", FxUnknownRole = "other" }
+enum FxToolStatus: Str { FxSuccess = "success", FxFailure = "failure", FxUnknownStatus = "other" }
+
+proc fx_record_kind(record: Map[Any]) -> FxRecordKind {
+  match view.text_member(record, "kind") ?? "" {
+    "session_created" => .FxCreated
+    "item" => .FxItem
+    "turn_committed" => .FxCommittedRecord
+    else => .FxUnknownRecord
+  }
+}
+
+proc fx_item_kind(record: Map[Any]) -> FxItemKind {
+  match view.text_member(record, "type") ?? "" {
+    "user" => .FxUser
+    "steering" => .FxSteering
+    "assistant" => .FxAssistant
+    "tool_call" => .FxCall
+    "tool_result" => .FxResult
+    else => .FxUnknownItem
+  }
+}
+
+proc fx_role(record: Map[Any]) -> FxRole {
+  match view.text_member(record, "role") ?? "" {
+    "root" => .FxRoot
+    "child" => .FxChild
+    else => .FxUnknownRole
+  }
+}
+
+proc fx_tool_status(data: Any) -> FxToolStatus {
+  match view.text_member(data, "status") ?? "" {
+    "success" => .FxSuccess
+    "failure" => .FxFailure
+    else => .FxUnknownStatus
+  }
+}
+
 proc fx_home(root: Path) -> Path {
   environment_path("FX_HOME", fp"{root}/.fx")
 }
 
-proc fx_relation(role: Str?, parent: Str?) -> transcript.Relation {
+proc fx_relation(role: FxRole, parent: Str?) -> transcript.Relation {
   if parent != null {
-    if role == "child" { .Subagent } else { .Child }
-  } else if role == "child" {
+    if role == .FxChild { .Subagent } else { .Child }
+  } else if role == .FxChild {
     .Child
   } else {
     .Root
@@ -672,7 +713,7 @@ proc fx_relation(role: Str?, parent: Str?) -> transcript.Relation {
 proc fx_commits(records: List[Map[Any]]) -> Map[Int] {
   var commits: Map[Int] = {}
   for record in records {
-    if view.text_member(record, "kind") != "turn_committed" { continue }
+    if fx_record_kind(record) != .FxCommittedRecord { continue }
     if let turn = view.integer(record.get("turn") ?? null) {
       commits = commits.set(f"{turn}", view.integer(record.get("seq") ?? null) ?? 0)
     }
@@ -728,25 +769,38 @@ proc fx_tool_text(entry: Path, data: Any) -> Str {
 proc fx_events(entry: Path, records: List[Map[Any]], commits: Map[Int]) -> Result[List[transcript.Event], Error] {
   var events: List[transcript.Event] = []
   for record in records {
-    if view.text_member(record, "kind") != "item" { continue }
+    if fx_record_kind(record) != .FxItem { continue }
     if !fx_committed(record, commits) { continue }
-    let item_type = view.text_member(record, "type") ?? ""
     let data = view.member(record, "data")
     let timestamp = fx_timestamp(record)
-    if item_type == "user" or item_type == "steering" {
-      let text = view.text_member(data, "text") ?? ""
-      if text != "" { events = events + [transcript.event("user", .Message, text, timestamp: timestamp)] }
-    } else if item_type == "assistant" {
-      let text = view.text_member(data, "text") ?? ""
-      if text != "" { events = events + [transcript.event("assistant", .Message, text, timestamp: timestamp)] }
-    } else if item_type == "tool_call" {
-      let name = view.text_member(data, "tool_name") ?? "unknown"
-      events = events + [transcript.event("assistant", .ToolCall, transcript.tool_value(view.member(data, "arguments_json"))?,
-                                          timestamp: timestamp, tool: name, call_id: view.text_member(data, "call_id"))]
-    } else if item_type == "tool_result" {
-      let status = if view.text_member(data, "status") == "failure" { "error" } else { "reported" }
-      events = events + [transcript.event("tool", .ToolResult, fx_tool_text(entry, data), timestamp: timestamp,
-                                          call_id: view.text_member(data, "call_id"), status: status)]
+    match fx_item_kind(record) {
+      FxUser => {
+        let text = view.text_member(data, "text") ?? ""
+        if text != "" { events = events + [transcript.event("user", .Message, text, timestamp: timestamp)] }
+      }
+      FxSteering => {
+        let text = view.text_member(data, "text") ?? ""
+        if text != "" { events = events + [transcript.event("user", .Message, text, timestamp: timestamp)] }
+      }
+      FxAssistant => {
+        let text = view.text_member(data, "text") ?? ""
+        if text != "" { events = events + [transcript.event("assistant", .Message, text, timestamp: timestamp)] }
+      }
+      FxCall => {
+        let name = view.text_member(data, "tool_name") ?? "unknown"
+        events = events + [transcript.event("assistant", .ToolCall, transcript.tool_value(view.member(data, "arguments_json"))?,
+                                            timestamp: timestamp, tool: name, call_id: view.text_member(data, "call_id"))]
+      }
+      FxResult => {
+        let status = match fx_tool_status(data) {
+          FxFailure => "error"
+          FxSuccess => "reported"
+          FxUnknownStatus => "reported"
+        }
+        events = events + [transcript.event("tool", .ToolResult, fx_tool_text(entry, data), timestamp: timestamp,
+                                            call_id: view.text_member(data, "call_id"), status: status)]
+      }
+      FxUnknownItem => {}
     }
   }
   Ok(events)
@@ -760,7 +814,7 @@ export proc fx(root: Path, identifier: Str) -> Result[transcript.Transcript, Err
   var created: Map[Any] = {}
   var found = false
   for record in read.records {
-    if view.text_member(record, "kind") == "session_created" {
+    if fx_record_kind(record) == .FxCreated {
       created = record
       found = true
       break
@@ -773,8 +827,7 @@ export proc fx(root: Path, identifier: Str) -> Result[transcript.Transcript, Err
   }
   let workspace = nonempty(view.text_member(created, "workspace"))
   let parent = nonempty(view.text_member(created, "parent"))
-  let role = view.text_member(created, "role")
-  let relation = fx_relation(role, parent)
+  let relation = fx_relation(fx_role(created), parent)
   let commits = fx_commits(read.records)
   let events = fx_events(entry, read.records, commits)?
   let extent = read.extent + [transcript.number_extent("committed_turns", commits.len())]
@@ -1049,11 +1102,10 @@ proc fx_latest(root: Path) -> Result[List[Latest], Error] {
     let identifier = entry.dirname().basename()
     if identifier == ".tmp" { continue }
     if let first = first_record(entry) {
-      if view.text_member(first, "kind") != "session_created" { continue }
+      if fx_record_kind(first) != .FxCreated { continue }
       let parent = nonempty(view.text_member(first, "parent"))
-      let role = view.text_member(first, "role")
       rows = rows + [Latest(id: identifier, workspace: view.text_member(first, "workspace"),
-                            relation: fx_relation(role, parent), stamp: fx_last_stamp(entry)?, mtime_ns: file_mtime(entry))]
+                            relation: fx_relation(fx_role(first), parent), stamp: fx_last_stamp(entry)?, mtime_ns: file_mtime(entry))]
     }
   }
   Ok(rows)
