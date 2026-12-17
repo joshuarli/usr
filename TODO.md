@@ -6,16 +6,7 @@ Next: 226
 - **Area:** Sync · tools and doctor
 - **Where:** tools/sync/sync_locked.xsh; tools/sync/sync_doctor.xsh; buildlib xsh/tool_install.xsh
 - **Problem:** The XSH executor treats an existing program directory in buildlib's cache as installed without rehashing it. After a byte flip or truncation of `~/.local/share/buildlib/cache/rg/<digest>/rg`, `sync tools rg` reports `rg … is current` with exit 0, offline and online, the launcher keeps resolving to the corrupt bytes, and nothing repairs them. The XS-5 journey (tools/sync/xsh-qualify, phase 5a) reproduces it for rg, fd, jaq and ctrs on macOS arm64, Alpine x86-64 and Alpine arm64; it produced the same outcome under the since-retired Python executor. Rehashing every installed tree on every run is not an acceptable cost, so this is an accepted limit for the XSH campaign, not a cutover blocker.
-- **Recommendation:** Implemented: bootstrap/xsh-library-run, tools/sync/sync_library.xsh and tools/sync/sync_xsh_lock.xsh accept and generate archive rows while keeping wheel rows readable; bootstrap/xsh-library.lock pins release-936cf2c034461f0c8dca628681d57afccf14ead3 (buildlib-xsh.zip 218432 bytes, SHA-256 0ffdbf579a54ec508c1a474da6a59279b1ca89754e77a8e0145c4296c3608c25, tool_install.xsh SHA-256 6699f188de27498665ad1992f7f91eec7f2cae4305c91b90bdba3886429d7c89). sync doctor verifies installed locked cache manifests through buildlib and reports failed entries, and sh sync prove repairs the failed entries on request. Remaining acceptance: tools/sync/xsh-qualify phase 5a still drives corruption through sync tools alone; align the journey to doctor verification and prove repair, or record the explicit doctor/prove contract, then run phase 5a.
-- **Fix with:** durable-state
-- **Effort:** M
-
-### USR-176 · P2 · SIGKILL during `sync tools` leaks staging that no later run reclaims
-
-- **Area:** Sync · tools
-- **Where:** buildlib xsh/tool_install.xsh (`fs.tempdir_in`); the ctrs archive installer's `~/.local/share/ctrs/.tmpXXXX` staging; launcher writes in `~/.local/bin/.NAME.XXXX.tmp`
-- **Problem:** Killing a `tools` run while it stages leaves `~/.local/share/buildlib/cache/<tool>/.tmpXXXX` directories, holding partial archives and extracted trees. Depending on where the kill lands, it also leaves ctrs' staging with its 1 TiB sparse `data.img` and a launcher temporary. The rerun converges but never removes them. Reproduction: the XS-5 journey's phase 6, or in a scratch home run `sh sync tools rg fd jaq`, SIGKILL the run and its children once `find ~/.local -name '.tmp*'` prints, then rerun and list the cache. Reproduced on macOS arm64, Alpine x86-64 and Alpine arm64.
-- **Recommendation:** Implemented: bootstrap/xsh-library-run, tools/sync/sync_library.xsh and tools/sync/sync_xsh_lock.xsh accept and generate archive rows while keeping wheel rows readable; bootstrap/xsh-library.lock pins release-936cf2c034461f0c8dca628681d57afccf14ead3 (buildlib-xsh.zip 218432 bytes, SHA-256 0ffdbf579a54ec508c1a474da6a59279b1ca89754e77a8e0145c4296c3608c25, tool_install.xsh SHA-256 6699f188de27498665ad1992f7f91eec7f2cae4305c91b90bdba3886429d7c89). sync tools sweeps dead-owner buildlib cache staging directories for this host under the writer lease before reconciling, alongside the earlier ctrs and launcher sweeps, and the pinned buildlib reaps its own stages before each install. Remaining acceptance: tools/sync/xsh-qualify phase 6 still searches for .tmp* staging names; align it to observe and assert .buildlib-stage directories, then run phase 6.
+- **Recommendation:** Implemented: archive lock row and buildlib release release-936cf2c034461f0c8dca628681d57afccf14ead3 pinned in bootstrap/xsh-library.lock; sync doctor verifies installed locked cache manifests through buildlib and reports failed entries; sh sync prove repairs failed entries on request; sync tools sweeps dead-owner buildlib cache stages. tools/sync/xsh-qualify phase 5a is aligned to the doctor/prove contract: it corrupts each payload by byte flip and truncation, records offline tools (still current and still corrupt: the accepted no-rehash limit), offline doctor report and advice, online prove repair output and bytes, post-repair doctor clean, post-repair tools current, and launcher run. On macOS arm64 at base 7ecf9362 with the default tools the journey passes every step for rg, fd and jaq, and phase 6 passes. It still fails for archive-installed ctrs: its payload at ~/.local/bin/ctrs has no buildlib manifest, doctor reports no cached failure, prove restores nothing, and the truncated launcher does not run. Remaining acceptance: extend manifest verification and repair to archive tool payloads such as ctrs (or explicitly accept archive payloads outside doctor/prove and scope phase 5a and the ticket accordingly), then rerun phase 5a.
 - **Fix with:** durable-state
 - **Effort:** M
 
@@ -55,16 +46,6 @@ Next: 226
 - **Recommendation:** In laputa-systems/git-build, install the full libexec/git-core payload (or establish why the helpers are absent and stop stripping them), publish a release, and update the git pin in tools/sync. Acceptance: `~/.local/bin/git merge-octopus -h` prints usage instead of the unknown-command error, and a test rebase replaying an octopus merge completes with the pinned git.
 - **Fix with:** root-cause
 - **Effort:** S
-
-### USR-225 · P3 · docker CLI launcher and docker SDK consumers resolve different engines on one host
-
-- **Area:** Sync · tools
-- **Where:** the ctrs docker launcher (dotfiles base .local/bin/docker, docs/sync.md); `~/.docker/config.json` currentContext
-- **Problem:** On a synced mac the launcher sends `docker` CLI invocations to the ctrs engine, but programs that use the Docker Go SDK (for example minikube) resolve the daemon on their own through the docker config context or default socket paths. Image builds then land in ctrs while the SDK consumer looks them up in colima and reports them "not found", and the failure surfaces far from the cause (a Kubernetes pod image-pull error). Observed 2026-12-16 running minikube v1.39.0 against ctrs with `currentContext: colima` set and colima running; pinning `DOCKER_HOST` to one engine for the whole invocation is the workaround.
-- **Recommendation:** Decide and document the ownership rule for engine resolution on a synced host: whether the launcher should warn when the config context names a different running engine, whether doctor should report the divergence, or whether the answer stays "always export DOCKER_HOST". Acceptance: `sync doctor` or the launcher documents or reports the split before the first confusing failure, and docs/sync.md states the rule.
-- **Fix with:** root-cause
-- **Effort:** S
-
 
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
 
@@ -122,6 +103,15 @@ Next: 226
 - **Where:** Pi bundled catalog (pi-ai dist/providers/data/opencode-go.json in pi-build runtime); usr bridge agentDir generation (tools/pi-subagent-bridge) and interactive Pi models.json
 - **Problem:** Selecting muse-ember-1.1-free in Pi fails live: opencode-go API 410 ModelDeprecated, use muse-ember-1.1. The bundled opencode-go catalog in the pinned pi-build runtime contains only muse-ember-1.1-free (no plain 1.1 entry). Pi merges dynamic/custom models by id over the baseline (pi-ai createProvider setDynamicModels) and supports custom models via agentDir models.json, so usr can add muse-ember-1.1 without a pi-build release; the stale -free baseline entry cannot be removed that way.
 - **Recommendation:** Generate a models.json opencode-go overlay from typed policy/sync (same single-source pattern as fx-settings): add muse-ember-1.1 with provider-verified fields (baseUrl/api/context/cost from the live opencode-go models endpoint, never copied blindly from the -free entry). Verify in a scratch agentDir that Pi lists and can call it, and that the offline worker runtime is unaffected. Removal of the -free picker entry still requires an upstream/pi-build catalog update; record that explicitly.
+- **Fix with:** root-cause
+- **Effort:** S
+
+### USR-225 · P3 · docker CLI launcher and docker SDK consumers resolve different engines on one host
+
+- **Area:** Sync · tools
+- **Where:** the ctrs docker launcher (dotfiles base .local/bin/docker, docs/sync.md); `~/.docker/config.json` currentContext
+- **Problem:** On a synced mac the launcher sends `docker` CLI invocations to the ctrs engine, but programs that use the Docker Go SDK (for example minikube) resolve the daemon on their own through the docker config context or default socket paths. Image builds then land in ctrs while the SDK consumer looks them up in colima and reports them "not found", and the failure surfaces far from the cause (a Kubernetes pod image-pull error). Observed 2026-12-16 running minikube v1.39.0 against ctrs with `currentContext: colima` set and colima running; pinning `DOCKER_HOST` to one engine for the whole invocation is the workaround.
+- **Recommendation:** Decide and document the ownership rule for engine resolution on a synced host: whether the launcher should warn when the config context names a different running engine, whether doctor should report the divergence, or whether the answer stays "always export DOCKER_HOST". Acceptance: `sync doctor` or the launcher documents or reports the split before the first confusing failure, and docs/sync.md states the rule.
 - **Fix with:** root-cause
 - **Effort:** S
 
