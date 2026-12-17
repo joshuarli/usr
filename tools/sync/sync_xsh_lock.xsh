@@ -6,6 +6,7 @@ use sync_fetch
 export error LockError = Refused
 
 const RUNTIME_RELEASES = "https://github.com/laputa-systems/xsh/releases/download"
+const LIBRARY_RELEASES = "https://github.com/laputa-systems/buildlib/releases/download"
 const WHEELS = "https://pypi.17166969.xyz/current/wheels"
 const TARGETS = ["aarch64-apple-darwin", "aarch64-unknown-linux-musl", "x86_64-unknown-linux-musl"]
 const SUFFIXES = ["aarch64-apple-darwin", "aarch64-linux-musl", "x86_64-linux-musl"]
@@ -94,9 +95,50 @@ pure record_digest(content: Bytes) -> Str {
   "sha256=" + hash.sha256(content).base64().replace("+", with: "-").replace("/", with: "_").replace("=", with: "")
 }
 
-## The lock rows pinning the laputa-buildlib wheel of the version and its untested buildlib/xsh modules, each checked against the wheel's RECORD and the modules the sync sources in source import.
-export proc library_rows(version: Str, source: Path) -> Result[List[Str], Error] {
-  return Err(refused(f"not a release version: {version}")) when !regex.compile("^[0-9]+(\\.[0-9]+)*$")?.matches(version)
+enum LibraryRelease { Archive, Wheel }
+
+proc parse_library_release(release: Str) -> Result[LibraryRelease, Error] {
+  return Ok(.Archive) when regex.compile("^release-[0-9a-f]{40}$")?.matches(release)
+  return Err(refused(f"not a release version: {release}")) when !regex.compile("^[0-9]+(\\.[0-9]+)*$")?.matches(release)
+  Ok(.Wheel)
+}
+
+proc archive_library_rows(tag: Str, source: Path) -> Result[List[Str], Error] {
+  let url = f"{LIBRARY_RELEASES}/{tag}/buildlib-xsh.zip"
+  let body = fetch(url)?
+  return Err(refused("the buildlib XSH archive is empty")) when body.is_empty()
+  var members: List[Str] = []
+  for entry in archive.list(body, .Zip)? {
+    let name = entry.path.display()
+    if regex.compile("^[A-Za-z0-9_][A-Za-z0-9_.]*\\.xsh$")?.matches(name) and !name.ends_with("_test.xsh") {
+      members = members.push(name)
+    }
+  }
+  return Err(refused("the buildlib XSH archive holds no modules")) when members.is_empty()
+  let scratch = fs.tempdir()?
+  defer { scratch.close()? }
+  let unpacked = fp"{scratch.host_path()?}/archive"
+  archive.extract(body, unpacked, .Zip, members: [Path(name) for name in members], collision: .Refuse, links: .Refuse, special: .Refuse)?
+  var modules: Map[Str] = {}
+  for name in members {
+    let content = fp"{unpacked}/{name}".read_bytes()?
+    modules = modules.set(name, hash.sha256(content).hex())
+  }
+  let missing = [f"{name}.xsh" for name in imported_buildlib_modules(source)? if f"{name}.xsh" not in modules]
+  return Err(refused("the archive lacks modules sync imports: " + missing.join(separator: " "))) when missing.len() > 0
+  var rows = [f"archive {url} {body.len()} {hash.sha256(body).hex()}"]
+  for name in modules.keys() |> sort() |> collect() { rows = rows.push(f"module {name} {modules.get(name)?}") }
+  Ok(rows)
+}
+
+## The lock rows pinning a laputa-buildlib wheel version or standalone XSH archive release tag, its untested modules and the modules the sync sources in source import. A wheel checks each module against its RECORD; an archive pins its byte count and SHA-256.
+export proc library_rows(release: Str, source: Path) -> Result[List[Str], Error] {
+  let kind = parse_library_release(release)?
+  if kind == .Archive { return archive_library_rows(release, source) }
+  wheel_library_rows(release, source)
+}
+
+proc wheel_library_rows(version: Str, source: Path) -> Result[List[Str], Error] {
   let url = f"{WHEELS}/laputa_buildlib-{version}-py3-none-any.whl"
   let body = fetch(url)?
   let scratch = fs.tempdir()?

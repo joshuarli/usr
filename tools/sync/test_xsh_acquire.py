@@ -35,6 +35,7 @@ import xsh_prepared  # noqa: E402
 
 XSH, XSH_BUILDLIB = xsh_prepared.runtime()
 WHEEL_URL = "https://pypi.invalid/wheels/laputa_buildlib-0-py3-none-any.whl"
+ARCHIVE_URL = "https://github.com/laputa-systems/buildlib/releases/download/release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/buildlib-xsh.zip"
 OPT_IN = ("SYNC_XSH_LOCK", "SYNC_XSH_BUILDLIB", "SYNC_FD_XSH", "SYNC_FD_XSH_ENTRY")
 BUSYBOX_SH = os.path.realpath(shutil.which("sh") or "sh").endswith("busybox")
 SIGNALS = (signal.SIGHUP, signal.SIGINT, signal.SIGQUIT, signal.SIGTERM)
@@ -55,9 +56,9 @@ def wheel(members: dict[str, bytes], links: tuple[str, ...] = (), mode: int = 0o
     return buffer.getvalue()
 
 
-def library_lock(body: bytes, modules: dict[str, bytes], *, size: int | None = None, digest: str | None = None,
+def library_lock(body: bytes, modules: dict[str, bytes], *, kind: str = "wheel", size: int | None = None, digest: str | None = None,
                  url: str = WHEEL_URL) -> str:
-    rows = [f"wheel {url} {len(body) if size is None else size} {digest or sha256(body)}"]
+    rows = [f"{kind} {url} {len(body) if size is None else size} {digest or sha256(body)}"]
     rows += [f"module {name} {sha256(data)}" for name, data in sorted(modules.items())]
     return "".join(row + "\n" for row in rows)
 
@@ -312,6 +313,45 @@ class PinnedXshAcquisitionTests(LauncherCase):
         preseed.write_bytes(self.wheel)
         self.sync("list", SYNC_XSH_LIBRARY_ASSET=str(preseed))
         self.assert_library()
+
+    def test_an_archive_library_lock_acquires_top_level_modules_and_warms(self):
+        archive = wheel(self.modules | {"buildlib/xsh/check_graph_test.xsh": b"unpinned"})
+        self.served.write_bytes(archive)
+        self.serve({ARCHIVE_URL: {"path": str(self.served)}})
+        self.pin(self.runtime_row, library_lock(archive, self.modules, kind="archive", url=ARCHIVE_URL))
+        cold = self.sync("list")
+        self.assert_library()
+        self.assertEqual(cold.stdout, self.reference_list())
+        self.serve({})
+        warm_env = {name: value for name, value in self.env.items() if name != "SYNC_XSH_ASSET"}
+        warm = subprocess.run(["sh", str(self.checkout / "sync"), "list"], env=warm_env, text=True,
+                              capture_output=True, timeout=300)
+        self.assertEqual((warm.returncode, warm.stdout), (0, cold.stdout), warm.stderr)
+        self.assertFalse(self.calls.exists())
+
+    def test_an_archive_with_a_wrong_digest_or_module_is_refused(self):
+        archive = wheel(self.modules)
+        self.served.write_bytes(archive)
+        self.serve({ARCHIVE_URL: {"path": str(self.served)}})
+        self.pin(self.runtime_row, library_lock(archive, self.modules, kind="archive", digest="0" * 64, url=ARCHIVE_URL))
+        self.assert_refused(self.sync("list", status=1), "library size or SHA-256 mismatch")
+        self.pin(self.runtime_row, library_lock(archive, self.modules, kind="archive", url=ARCHIVE_URL))
+        lock = (self.checkout / "bootstrap/xsh-library.lock").read_text()
+        (self.checkout / "bootstrap/xsh-library.lock").write_text(lock.replace(sha256(self.modules["tool_cache.xsh"]), "0" * 64))
+        self.library_key = sha256((self.checkout / "bootstrap/xsh-library.lock").read_text().encode())
+        self.assert_refused(self.sync("list", status=1), "tool_cache.xsh SHA-256 differs from the lock")
+        self.pin(self.runtime_row, library_lock(archive, self.modules, kind="archive", size=len(archive) + 1, url=ARCHIVE_URL))
+        self.assert_refused(self.sync("list", status=1), "library size or SHA-256 mismatch")
+
+
+    def test_an_archive_missing_a_locked_module_is_refused_before_publishing(self):
+        partial = dict(self.modules)
+        partial.pop("tool_cache.xsh")
+        archive = wheel(partial)
+        self.served.write_bytes(archive)
+        self.serve({ARCHIVE_URL: {"path": str(self.served)}})
+        self.pin(self.runtime_row, library_lock(archive, self.modules, kind="archive", url=ARCHIVE_URL))
+        self.assert_refused(self.sync("list", status=1), "modules differ from the lock")
 
     def test_wrong_size_wrong_digest_and_truncated_wheels_are_refused(self):
         cases = {

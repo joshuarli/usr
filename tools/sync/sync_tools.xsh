@@ -223,8 +223,10 @@ export proc execute(command: Str, arguments: List[Str], writer: Path, ownership:
   ownership.parent().mkdir(parents: true)?
   sync_ownership.drop_stale_claims(ownership)?
   let home = env.path("HOME")?
+  let data = env.path("XDG_DATA_HOME", fallback: fp"{home}/.local/share")?
   let _ = sync_locked.discard_stale_stages(fp"{home}/.local/bin")?
   let _ = sync_archive_tools.discard_stale_staging(home)?
+  let _ = sync_locked.discard_stale_cache_stages(fp"{data}/buildlib/cache")?
   let claims = claims_lease(ownership, process.current_pid()?)
   return Err(ToolsError.Invalid(f"symlinked claims lease: {claims}")) when claims.is_symlink() ?? false
   claims.write("")?

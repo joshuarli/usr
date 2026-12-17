@@ -8,8 +8,12 @@ const RUNTIME = "XshLockTests.test_runtime_rows_pin_every_target_from_the_releas
 const SIDECARS = "XshLockTests.test_runtime_refuses_a_sidecar_that_names_another_asset_or_digest"
 const LIBRARY = "XshLockTests.test_library_rows_pin_the_wheel_and_its_untested_modules"
 const REFUSED_WHEELS = "XshLockTests.test_library_refuses_a_wheel_without_sync_modules_or_with_a_wrong_record"
+const ARCHIVE = "XshLockTests.test_library_rows_pin_the_archive_and_its_untested_modules"
+const REFUSED_ARCHIVE = "XshLockTests.test_library_refuses_an_archive_without_sync_modules"
 const REDIRECT = "XshLockTests.test_a_redirect_to_plain_http_is_refused_and_the_old_lock_kept"
 const TAG = "release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+const LIBRARY_TAG = "release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+const LIBRARY_DOWNLOADS = "https://github.com/laputa-systems/buildlib/releases/download"
 const TARGETS = ["aarch64-apple-darwin", "aarch64-unknown-linux-musl", "x86_64-unknown-linux-musl"]
 const SUFFIXES = ["aarch64-apple-darwin", "aarch64-linux-musl", "x86_64-linux-musl"]
 const DOWNLOADS = "https://github.com/laputa-systems/xsh/releases/download"
@@ -168,6 +172,34 @@ proc library_refuses_a_bad_wheel(c: xp.Case) -> Result[Unit, Error] {
   refused_with("a wrong RECORD", tampered, "buildlib/xsh/check_graph.xsh does not match the wheel's RECORD")
 }
 
+proc archive_of(names: List[Str]) -> Result[Bytes, Error] {
+  var bodies: List[Bytes] = []
+  for name in names { bodies = bodies.push(bytes.from_text(name.replace(".xsh", with: "") + "-body")) }
+  zip_of(names, bodies)
+}
+
+proc library_rows_pin_the_archive(c: xp.Case) -> Result[Unit, Error] {
+  let names = SYNC_MODULES + ["readiness.xsh"]
+  let body = archive_of(names)?
+  let url = f"{LIBRARY_DOWNLOADS}/{LIBRARY_TAG}/buildlib-xsh.zip"
+  let ran = run_lock(c, serve(fresh(c), url, body)?, "library", LIBRARY_TAG)?
+  xp.expect(ran.code == 0, f"archive lock exited {ran.code}: {ran.err}")?
+  var expected = [f"archive {url} {body.len()} {hash.sha256(body).hex()}"]
+  for name in names |> sort() |> collect() {
+    expected = expected.push(f"module {name} {hash.sha256(bytes.from_text(name.replace(".xsh", with: "") + "-body")).hex()}")
+  }
+  xp.same_json("archive rows", lines_of(ran.lock)?, expected)
+}
+
+proc library_refuses_a_bad_archive(c: xp.Case) -> Result[Unit, Error] {
+  let url = f"{LIBRARY_DOWNLOADS}/{LIBRARY_TAG}/buildlib-xsh.zip"
+  let lacking = run_lock(c, serve(fresh(c), url, archive_of(["check_graph.xsh"])?)?, "library", LIBRARY_TAG)?
+  refused_with("an archive without modules", lacking, "the archive lacks modules sync imports: tool_cache.xsh tool_install.xsh")?
+  let tests_only = run_lock(c, serve(fresh(c), url, archive_of(["readiness_test.xsh"])?)?, "library", LIBRARY_TAG)?
+  refused_with("a test-only archive", tests_only, "the buildlib XSH archive holds no modules")?
+  refused_with("an invalid release tag", run_lock(c, fresh(c), "library", "release-latest")?, "not a release version: release-latest")
+}
+
 proc a_redirect_to_plain_http_is_refused(c: xp.Case) -> Result[Unit, Error] {
   let modules = modules_of(SYNC_MODULES)
   var offline = serve(fresh(c), "http://mirror.invalid/wheel.whl", wheel(modules)?)?
@@ -188,7 +220,7 @@ proc a_redirect_to_plain_http_is_refused(c: xp.Case) -> Result[Unit, Error] {
   xp.same("a path redirect", sync_xsh_lock.redirect_target(WHEEL, "/other/w")?, "https://pypi.17166969.xyz/other/w")
 }
 
-const CASES = [RUNTIME, SIDECARS, LIBRARY, REFUSED_WHEELS, REDIRECT]
+const CASES = [RUNTIME, SIDECARS, LIBRARY, REFUSED_WHEELS, ARCHIVE, REFUSED_ARCHIVE, REDIRECT]
 
 proc dispatch(c: xp.Case) -> Result[Unit, Error] {
   match c.name {
@@ -196,6 +228,8 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "XshLockTests.test_runtime_refuses_a_sidecar_that_names_another_asset_or_digest" => runtime_refuses_a_bad_sidecar(c)
     "XshLockTests.test_library_rows_pin_the_wheel_and_its_untested_modules" => library_rows_pin_the_wheel(c)
     "XshLockTests.test_library_refuses_a_wheel_without_sync_modules_or_with_a_wrong_record" => library_refuses_a_bad_wheel(c)
+    "XshLockTests.test_library_rows_pin_the_archive_and_its_untested_modules" => library_rows_pin_the_archive(c)
+    "XshLockTests.test_library_refuses_an_archive_without_sync_modules" => library_refuses_a_bad_archive(c)
     "XshLockTests.test_a_redirect_to_plain_http_is_refused_and_the_old_lock_kept" => a_redirect_to_plain_http_is_refused(c)
     else => xp.fail(f"unknown case: {c.name}")
   }

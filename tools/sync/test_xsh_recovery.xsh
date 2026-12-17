@@ -252,8 +252,27 @@ proc tools_sweeps_beside_records_under_state_home(c: xp.Case) -> Result[Unit, Er
   records.mkdir(parents: true)?
   let debris = ["dl-owned.999999.claims", ".dl-owned.Ab12Cd.tmp", ".dl-owned.tmp.999999.1"]
   for name in debris { fp"{records}/{name}".write("")? }
+  let cache = fp"{c.root}/home/.local/share/buildlib/cache/rg"
+  let host = hash.sha256(bytes.from_text(system.hostname()?)).hex()
+  let foreign_host = "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+  let dead = fp"{cache}/.buildlib-stage-{host}-999999-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  let live = fp"{cache}/.buildlib-stage-{host}-{process.current_pid()?}-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  let other_host = fp"{cache}/.buildlib-stage-{foreign_host}-999999-cccccccccccccccccccccccccccccccc"
+  let wrong_mode = fp"{cache}/.buildlib-stage-{host}-999999-dddddddddddddddddddddddddddddddd"
+  for staging in [dead, live, other_host, wrong_mode] {
+    staging.mkdir(parents: true)?
+    fp"{staging}/partial".write("partial")?
+  }
+  for staging in [dead, live, other_host] { sync_ownership.set_directory_mode(staging, 0o700)? }
+  sync_ownership.set_directory_mode(wrong_mode, 0o755)?
+  fp"{cache}/.tmpNotes".write("keep")?
   xp.same("fd", rc.state_of(rc.tasks(c, .Xsh, ["tools", "fd"])?, "tool:fd")?, "applied")?
   xp.same_json("debris left", [name for name in debris if xp.has_entry(fp"{records}/{name}")], [])?
+  xp.expect(!xp.has_entry(dead), "a dead buildlib cache stage survived")?
+  for staging in [live, other_host, wrong_mode] {
+    xp.expect(xp.has_entry(fp"{staging}/partial"), f"a kept buildlib cache stage was removed: {staging}")?
+  }
+  xp.expect(xp.has_entry(fp"{cache}/.tmpNotes"), "an unrelated cache file was removed")?
   let lines = rig.lines_of(fp"{records}/dl-owned".read_text()?)
   xp.expect([line for line in lines if line.ends_with("/.local/bin/fd")].len() > 0, "the record names no fd launcher")
 }

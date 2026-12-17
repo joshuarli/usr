@@ -53,6 +53,7 @@ const INSTRUCTIONS = "XshDoctorTests.test_agent_instructions_and_skills_present_
 const SYMLINKED = "XshDoctorTests.test_symlinked_configuration_skills_and_owned_directories_are_followed"
 const HOMEBREW = "XshDoctorTests.test_homebrew_and_the_posix_shell_selection"
 const ALPINE = "XshDoctorTests.test_alpine_dns_reads_the_host_root_not_the_real_etc"
+const CORRUPT_CACHE = "XshDoctorTests.test_a_corrupted_cached_tool_payload_is_reported_repaired_and_current"
 
 type Seen = {stdout: List[Str], stderr: List[Str], passed: Bool, quiet_stderr: List[Str]?}
 
@@ -705,9 +706,62 @@ proc alpine_dns_reads_the_host_root_not_the_real_etc(c: xp.Case) -> Result[Unit,
   says("output", failed, f"{config}: checked")
 }
 
+proc a_corrupted_cached_tool_payload_is_reported_repaired_and_current(c: xp.Case) -> Result[Unit, Error] {
+  let parsed = sync_locked.parse_tool_check_line("fd failed /cache/fd: sha256 mismatch")?
+  xp.same("check tool", parsed.tool, "fd")?
+  xp.expect(parsed.status == .Failed, "the failed status was not parsed")?
+  match sync_locked.parse_tool_check_line("unexpected output") {
+    Err(_) => {}
+    Ok(_) => xp.fail("the check adapter accepted unrecognized text")?
+  }
+  start(c)?
+  let triple = host_triple()?
+  let name = f"fd-{triple}.tar.xz"
+  let expected = "#!/bin/sh\nprintf '%s\\n' 'fd test'\n"
+  let archive = rig.packed(c, [rig.file(f"fd-{triple}", bytes.from_text(expected), 0o755)], .Xz)?
+  let digest = hash.sha256(archive).hex()
+  let lock = fp"{c.root}/tools.lock.json"
+  let document = json.read(lock)?.require(Map[Any])?
+  let tools = document.get("tools")?.require(Map[Any])?
+  let fd = tools.get("fd")?.require(Map[Any])?
+  var assets: Map[Any] = {}
+  assets = assets.set(triple, {name: name, size: archive.len(), sha256: digest})
+  json.write(lock, document.set("tools", tools.set("fd", fd.set("assets", assets))))?
+  let url = f"https://github.com/laputa-systems/fd/releases/download/release-test/{name}"
+  rig.put(c, url, archive)?
+  let cache = fp"{c.root}/home/.local/share/buildlib/cache/fd"
+  if xp.has_entry(cache) { cache.remove()? }
+  let installed = sync_run(c, ["tools", "fd", "--json"])?
+  let payload = fp"{cache}/{digest}/fd"
+  xp.expect(xp.has_file(payload), f"fd payload missing at {payload}: {installed.out}{installed.err}")?
+  xp.expect(xp.has_file(fp"{cache}/{digest}/.buildlib-manifest"), "the install wrote no manifest")?
+  switch(c, {"pi-subagent-bridge": false, codex: false, claude: false, opencode: false, pi: false})?
+  rig.script(c, "bin/brew", "#!/bin/sh\nexit 0\n")?
+  rig.script(c, "bin/readlink", "#!/bin/sh\n[ \"$1\" != /private/var/select/sh ] || { echo /bin/dash; exit 0; }\nexec /usr/bin/readlink \"$@\"\n")?
+  let names = launchers(c)?
+  stub(c, [name for name in names if name != "fd"])?
+  let healthy_doctor = doctor(c)?
+  xp.has("verified", healthy_doctor.out, "ok: cached tool payloads verify")?
+  xp.lacks("healthy report", healthy_doctor.out, "cached tool payload failed verification")?
+  let mode = fs.stat(payload)?.mode.bit_and(0o777)
+  payload.write(bytes.from_text("corrupted"), mode)?
+  let broken = doctor(c)?
+  xp.has("corrupt report", broken.out, "problem: cached tool payload failed verification: fd:")?
+  xp.has("repair advice", broken.out, "sh sync prove repairs cached tool payloads that fail verification")?
+  let repaired = sync_run(c, ["prove"])?
+  xp.has("repaired", repaired.out, f"repaired: fd {cache}/{digest}")?
+  xp.same("restored payload", payload.read_text()?, expected)?
+  let fixed = doctor(c)?
+  xp.has("verified again", fixed.out, "ok: cached tool payloads verify")?
+  xp.lacks("fixed report", fixed.out, "cached tool payload failed verification")?
+  let current = sync_run(c, ["tools", "fd", "--json"])?
+  xp.has("current detail", current.out, f"\"detail\":\"fd {digest[0..12]} is current\"")?
+  Ok()
+}
+
 proc cases() -> Result[List[Str], Error] {
   let found = [HEALTHY, DEFAULT_HOME, LINK_PLAN, PLAN_COUNTS, OWNED, BLOCKERS, DRIFTED, INTENTS, VERSIONS, LAUNCHERS, GLUON, UNREADABLE, SWITCHES, REGISTERED, CORE,
-               TABLES, CODEX_LAUNCHER, MAIL, OPENCODE, CAPABILITIES, INSTRUCTIONS, SYMLINKED, HOMEBREW]
+               TABLES, CODEX_LAUNCHER, MAIL, OPENCODE, CAPABILITIES, INSTRUCTIONS, SYMLINKED, HOMEBREW, CORRUPT_CACHE]
   Ok(if darwin()? { found } else { found + [ALPINE] })
 }
 
@@ -740,6 +794,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "XshDoctorTests.test_symlinked_configuration_skills_and_owned_directories_are_followed" => symlinked_configuration_skills_and_owned_directories_are_followed(c)
     "XshDoctorTests.test_homebrew_and_the_posix_shell_selection" => homebrew_and_the_posix_shell_selection(c)
     "XshDoctorTests.test_alpine_dns_reads_the_host_root_not_the_real_etc" => alpine_dns_reads_the_host_root_not_the_real_etc(c)
+    "XshDoctorTests.test_a_corrupted_cached_tool_payload_is_reported_repaired_and_current" => a_corrupted_cached_tool_payload_is_reported_repaired_and_current(c)
     else => xp.fail(f"unknown case: {c.name}")
   }
 }
