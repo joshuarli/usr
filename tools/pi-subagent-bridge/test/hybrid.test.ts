@@ -1637,6 +1637,96 @@ test("an unmet acceptance names a listed stop condition", async () => {
   }
 })
 
+test("a worker that ends with an invalid stop is continued once with the fixed note", async () => {
+  const f = fixture()
+  try {
+    const m = fake(f.cwd), launches: LaunchRequest[] = []
+    const codex = { ...noCodex, available: () => true,
+      start: (request: LaunchRequest) => { launches.push(request); return { pid: 123, output: "fake", errors: "fake", started_at: "now" } },
+      status: () => ({ state: "succeeded", result: { subtype: "success" as const, sessionId: "codex-turn",
+        finalText: launches.length === 1 ? "STOPPED_ON: insufficient time\nACCEPTANCE: not met" : "proof\nACCEPTANCE: met" }, stderr: null }) }
+    const bridge = makeHybridBridge(piAdapter(m.api), codex)
+    const task = await bridge.start(f.cwd, "fix", "worker", { ...f.scope, attempt_limit: 1 }, "Edit README")
+    assert.equal(launches.length, 1)
+    const status = await bridge.status(f.cwd, task.session_id)
+    assert.equal(launches.length, 2)
+    assert.equal(status.state, "succeeded")
+    assert.equal(status.acceptance_claim, "met")
+    assert.equal(status.last_assistant_text, "proof\nACCEPTANCE: met")
+    assert.equal(status.continuations, 1)
+    assert.equal(launches[1].resume, "codex-turn")
+    assert.match(launches[1].prompt, /No listed stop condition applies; continue until the acceptance proof holds or a listed stop condition is established/)
+    const saved = JSON.parse(readFileSync(join(f.root, ".work", "worker-bridge", task.session_id + ".json"), "utf8")) as { attempts: number; continuations?: number }
+    assert.equal(saved.attempts, 1)
+    assert.equal(saved.continuations, 1)
+    assert.equal((await bridge.status(f.cwd, task.session_id)).continuations, 1)
+    assert.equal(launches.length, 2)
+  } finally { f.close() }
+})
+
+test("invalid-stop continuations stop at the continuation limit", async () => {
+  const f = fixture()
+  try {
+    const m = fake(f.cwd), launches: LaunchRequest[] = []
+    const codex = { ...noCodex, available: () => true,
+      start: (request: LaunchRequest) => { launches.push(request); return { pid: 123, output: "fake", errors: "fake", started_at: "now" } },
+      status: () => ({ state: "succeeded", result: { subtype: "success" as const, sessionId: "codex-turn",
+        finalText: "STOPPED_ON: insufficient time\nACCEPTANCE: not met" }, stderr: null }) }
+    const bridge = makeHybridBridge(piAdapter(m.api), codex)
+    const task = await bridge.start(f.cwd, "fix", "worker", { ...f.scope, attempt_limit: 1 }, "Edit README")
+    assert.equal((await bridge.status(f.cwd, task.session_id)).continuations, 1)
+    assert.equal((await bridge.status(f.cwd, task.session_id)).continuations, 2)
+    const exhausted = await bridge.status(f.cwd, task.session_id)
+    assert.equal(exhausted.continuations, 2)
+    assert.equal(exhausted.state, "incomplete")
+    assert.equal(exhausted.reason, "stopped without a listed stop condition")
+    assert.equal(launches.length, 3)
+  } finally { f.close() }
+})
+
+test("a Pi worker that ends with an invalid stop is continued in the same session", async () => {
+  const f = fixture()
+  try {
+    const m = fake(f.cwd)
+    m.withOpenRouter(); m.noCommand()
+    m.setPiText("STOPPED_ON: insufficient time\nACCEPTANCE: not met")
+    const bridge = makeHybridBridge(piAdapter(m.api), m.command, undefined, undefined, undefined, gateOpen)
+    const task = await bridge.start(f.cwd, "terminal", "worker", { ...f.scope, attempt_limit: 1 }, "Do scoped work")
+    assert.equal(task.backend, "pi")
+    const status = await bridge.status(f.cwd, task.session_id)
+    assert.equal(status.continuations, 1)
+    assert.equal(status.state, "incomplete")
+    const prompts = m.calls.filter((call): call is { sessionID: string; cwd: string; text: string } =>
+      !!call && typeof call === "object" && "text" in call)
+    assert.equal(prompts.length, 2)
+    assert.equal(prompts[1].sessionID, "ses_fixture")
+    assert.match(prompts[1].text, /No listed stop condition applies; continue until the acceptance proof holds or a listed stop condition is established/)
+  } finally { f.close() }
+})
+
+test("a valid listed stop, met acceptance, or edited worktree is not auto-continued", async () => {
+  for (const [finalText, edited, expectedState] of [
+    ["STOPPED_ON: Unexpected dependencies or contract changes\nACCEPTANCE: not met", false, "incomplete"],
+    ["proof\nACCEPTANCE: met", false, "succeeded"],
+    ["STOPPED_ON: insufficient time\nACCEPTANCE: not met", true, "incomplete"],
+  ] as const) {
+    const f = fixture()
+    try {
+      const m = fake(f.cwd), launches: LaunchRequest[] = []
+      const codex = { ...noCodex, available: () => true,
+        start: (request: LaunchRequest) => { launches.push(request); return { pid: 123, output: "fake", errors: "fake", started_at: "now" } },
+        status: () => ({ state: "succeeded", result: { subtype: "success" as const, sessionId: "codex-turn", finalText }, stderr: null }) }
+      const bridge = makeHybridBridge(piAdapter(m.api), codex)
+      const task = await bridge.start(f.cwd, "fix", "worker", { ...f.scope, attempt_limit: 1 }, "Edit README")
+      if (edited) writeFileSync(join(f.cwd, "README"), "partial\n")
+      const status = await bridge.status(f.cwd, task.session_id)
+      assert.equal(status.state, expectedState, finalText)
+      assert.equal(status.continuations, 0, finalText)
+      assert.equal(launches.length, 1, finalText)
+    } finally { f.close() }
+  }
+})
+
 test("a run without a final ACCEPTANCE line reports incomplete_reason and resumes as a free continuation", async () => {
   const f = fixture()
   try {

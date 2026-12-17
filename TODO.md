@@ -157,12 +157,3 @@ Next: 228
 - **Effort:** M
 - **Blocked by:** hardware: a disposable macOS host to exercise setup/preference mutations and verify resulting state and recovery
 
-### USR-227 · P4 · Continue a Pi worker that stops without a listed stop condition
-
-- **Area:** Delegation · pi-subagent-bridge
-- **Where:** tools/pi-subagent-bridge/src/inspect.ts (stopCondition, incompleteContinuation, incompleteReason); src/hybrid.ts turn loop and continuations; src/bridge.ts
-- **Problem:** Codex worker sessions repeatedly end their first turn early: a few thousand output tokens of research, no edits, no `ACCEPTANCE: met`, and a self-reported `STOPPED_ON` that matches none of the scope's `stop_on` conditions. `worker_status` already classifies this (`reason: "stopped without a listed stop condition"`, `stop_condition_valid: false`), but the session ends as `incomplete` and waits for the parent. Observed three times in a row in one campaign on 2026-11-29 (BPOZ-147, 148 and 150 with 4,302, 7,114 and 7,994 first-turn output tokens) despite briefs that told workers to keep working; one parent `worker_resume` with a plan moved BPOZ-148 to 126,921 tokens and 57 committed paired cases. Earlier lanes on the same route ran to acceptance in one turn, so the brief and scope were not the cause.
-- **Recommendation:** When a run ends with `acceptance_claim` not met and `stop_condition_valid: false`, and no edits or commits establish a stop, continue the same session once with a fixed note ("No listed stop condition applies; continue until the acceptance proof holds or a listed stop condition is established"), counted against `continuation_limit`, before reporting `incomplete`; the parent still sees the continuation in `continuations`. Acceptance: a fake backend that ends its first turn with an invalid stop is continued exactly once and its final status reflects the second turn; a run that ends with a valid listed stop or with `ACCEPTANCE: met` is not continued.
-- **Fix with:** none
-- **Effort:** M
-
