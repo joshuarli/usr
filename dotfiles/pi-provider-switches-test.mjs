@@ -3,10 +3,11 @@ import { SWITCH_IDS } from '../tools/pi-subagent-bridge/src/harnesses.ts';
 import { providerBlockReason, registerProviderSwitches } from './base/.pi/agent/extensions/provider-switches.js';
 
 const switches = Object.fromEntries(SWITCH_IDS.map(id => [id, true]));
-for (const provider of ['opencode-go', 'devin']) {
+for (const provider of ['opencode-go']) {
     assert.equal(providerBlockReason(provider, { ...switches, 'pi-subagent-bridge': false }), undefined,
         'disabling the shared bridge must preserve native Pi providers');
 }
+assert.match(providerBlockReason('devin', switches), /disabled/);
 const handlers = new Map();
 let reads = 0;
 let failure;
@@ -37,14 +38,14 @@ assert.deepEqual(handlers.get('cache_warming_decision')({}, ctx), { action: 'sto
 assert.ok(notifications.every(({ reason, type }) => /opencode-go.*disabled/.test(reason) && type === 'error'));
 
 ctx.model = { provider: 'devin' };
-assert.equal(handlers.get('input')({}, ctx), undefined);
+assert.deepEqual(handlers.get('input')({}, ctx), { action: 'handled' });
 handlers.get('model_select')({ model: { provider: 'opencode-go' } }, ctx);
-assert.equal(aborted, 7, 'model-selection event must check the newly selected provider');
+assert.equal(aborted, 8, 'model-selection event must check the newly selected provider');
 assert.equal(ctx.model.provider, 'devin', 'the guard never substitutes a model');
 switches.devin = false;
 assert.deepEqual(handlers.get('input')({}, ctx), { action: 'handled' });
 switches.devin = true;
-assert.equal(handlers.get('input')({}, ctx), undefined, 'reenabling takes effect without reloading');
+assert.deepEqual(handlers.get('input')({}, ctx), { action: 'handled' }, 'Devin stays native-only even when enabled');
 failure = new Error('bad switchboard');
 assert.deepEqual(handlers.get('input')({}, ctx), { action: 'handled' });
 assert.match(notifications.at(-1).reason, /bad switchboard/);

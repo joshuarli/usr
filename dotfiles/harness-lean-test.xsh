@@ -425,8 +425,8 @@ proc pi_disabled_default_stops_before_native_start_and_accepts_explicit_enabled_
     xsh_test.has(json.encode(args)?, result.err, "default provider 'opencode-go' is disabled")?
     xsh_test.has(json.encode(args)?, result.err, "--provider with --model")?
   }
-  for args in [["--provider", "devin", "--model", "fixture", "prompt"], ["--model", "devin/fixture:high", "prompt"],
-               ["--provider", "opencode-go", "--provider", "devin", "--model", "fixture"], ["--help"], ["--version"], ["--list-models"],
+  for args in [["--provider", "openrouter", "--model", "fixture", "prompt"], ["--model", "openrouter/fixture:high", "prompt"],
+               ["--help"], ["--version"], ["--list-models"],
                ["auth", "login"]] {
     forwarded(rig, rig.scene, "pi", args, args)?
   }
@@ -453,7 +453,8 @@ proc pi_reads_current_settings_without_an_environment_enable_override(rig: Rig) 
   let _ = refused(rig, with_env(rig.scene, xsh_test.single("USR_ENABLE_DEVIN", "1")), "pi", ["prompt"])?
   switches["devin"] = true
   save(rig, switches)?
-  forwarded(rig, rig.scene, "pi", ["prompt"], ["prompt"])
+  let _ = refused(rig, rig.scene, "pi", ["prompt"])?
+  Ok()
 }
 
 proc switch_helper_bare_and_harness_help_share_full_config_independent_help(rig: Rig) -> Result[Unit, Error] {

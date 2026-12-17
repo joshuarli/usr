@@ -65,16 +65,16 @@ try {
     assert.equal(streams, 0, 'custom turns must be aborted before any live provider stream');
     await session.setModel(modelRuntime.getModel('devin', 'fixture'));
     await session.prompt('enabled explicit selection');
-    assert.equal(streams, 1, 'an enabled model must still reach the stream boundary');
+    assert.equal(streams, 0, 'Devin is native-only even while its harness is enabled');
     switches.devin = false;
     save();
     await session.prompt('switch changed while session remained open');
-    assert.equal(streams, 1);
+    assert.equal(streams, 0);
     switches['opencode-go'] = true;
     save();
     await session.setModel(modelRuntime.getModel('opencode-go', 'fixture'));
     await session.prompt('reenabled selection');
-    assert.equal(streams, 2);
+    assert.equal(streams, 1);
     assert.equal(requests, 0);
     console.log('pi provider switches SDK: blocked RPC/custom turns, live changes and enabled selections; zero provider requests');
 } finally {
