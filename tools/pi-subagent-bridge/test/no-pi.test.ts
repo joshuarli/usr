@@ -13,7 +13,7 @@ test("public Codex lifecycle works with a physically Pi-free bridge", async () =
   try {
     const source = join(root, "tools", "pi-subagent-bridge", "src"), bin = join(root, "bin"), home = join(root, "home")
     cpSync(new URL("../src", import.meta.url), source, { recursive: true })
-    writeFileSync(join(root, "harnesses.json"), JSON.stringify({ ...HARNESS_SWITCHES, "pi-subagent-bridge": true }))
+    writeFileSync(join(root, "harnesses.json"), JSON.stringify({ ...HARNESS_SWITCHES, "pi-subagent-bridge": true, "codex-bridge-worker": true }))
     mkdirSync(bin); mkdirSync(home)
     symlinkSync(process.execPath, join(bin, "node"))
     cpSync(new URL("../../sync", import.meta.url), join(root, "tools/sync"), { recursive: true })

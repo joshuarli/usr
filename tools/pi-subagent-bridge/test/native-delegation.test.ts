@@ -9,7 +9,7 @@ function job(id: string, variant: string, readOnly = false, providerID = "openco
 }
 
 test("native Pi roles fail closed on provider, model, thinking and write scope", () => {
-  assert.equal(role(job("deepseek-v4.1-flash", "medium", true, "opencode-go")), "scout")
+  assert.equal(role(job("deepseek-v4.1-flash", "low", true, "opencode-go")), "scout")
   assert.throws(() => role(job("muse-spark-1.3-contributor", "medium", true, "opencode-go")), /Unapproved/)
   assert.throws(() => role(job("muse-spark-1.3-contributor", "high", false, "opencode-go")), /Unapproved/)
   assert.equal(role(job("deepseek-v4.1-flash", "high")), "worker")
