@@ -29,7 +29,7 @@ Next: 224
 - **Recommendation:** Run sh sync apply, bridge, and uninstall on a disposable host per platform with the pinned runtime. Capture the home and ownership record and verify the declared tool inventory, registrations, and removal. Acceptance: dated evidence of an XSH apply of every default tool on macOS arm64, Linux x86-64 musl and Linux arm64 musl, followed by a clean XSH uninstall.
 - **Fix with:** none
 - **Effort:** M
-- **Blocked by:** hardware: disposable macOS arm64 host or VM for the macOS apply lifecycle since a scratch-HOME run mutates the real brew prefix and launchd session; USR-223: player x86_64 release defect blocks the Linux x86-64 slice (arm64 slice qualified 2026-12-16, docs/verification/xsh-live-linux-arm64-2026-12-16.md; x86_64 evidence docs/verification/xsh-live-linux-x86_64-2026-12-16.md)
+- **Blocked by:** hardware: disposable macOS arm64 host or VM for the macOS apply lifecycle since a scratch-HOME run mutates the real brew prefix and launchd session, USR-223
 
 ### USR-220 · P2 · FX multi-file acceptance and provider-stream reliability remain unproven live
 
