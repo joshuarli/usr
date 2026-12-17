@@ -1,0 +1,76 @@
+name: Qualify exact mdtool changed-path checks
+on:
+  push:
+    branches: [qualification/mdtool-final-changed-paths-20261217]
+permissions: {}
+defaults:
+  run:
+    shell: bash -euo pipefail {0}
+jobs:
+  exact:
+    name: Exact draft changed-path checks
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: c67e246c8bde42ed825cc08bcc973cd03752e59a
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify exact clean draft and base
+        run: |
+          test "$(git rev-parse HEAD)" = "c67e246c8bde42ed825cc08bcc973cd03752e59a"
+          git merge-base --is-ancestor "c18fe80bf53af76cdb7facbb70638fe2a4408b35" HEAD
+          test -z "$(git status --porcelain)"
+      - name: Provide musl from Ubuntu universe
+        run: |
+          loader="/lib/ld-musl-$(uname -m).so.1"
+          if [[ ! -e "$loader" ]]; then
+            source /etc/os-release
+            sources="$RUNNER_TEMP/musl.list"
+            printf 'deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] http://archive.ubuntu.com/ubuntu/ %s universe\n' "$VERSION_CODENAME" > "$sources"
+            apt_sources=(-o "Dir::Etc::sourcelist=$sources" -o Dir::Etc::sourceparts=-)
+            sudo apt-get "${apt_sources[@]}" update -o APT::Update::Error-Mode=any -qq
+            sudo apt-get "${apt_sources[@]}" install -y --no-install-recommends musl
+            test -e "$loader"
+          fi
+
+      - uses: laputa-systems/buildlib/setup@v0.15.0
+        with:
+          tools: node
+          lock: tools/sync/tools.lock.json
+
+      - name: Run sync with a fresh home
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          printf '/.work/\n' >> .git/info/exclude
+          mkdir -p .work/tmp .work/ci-home
+          HOME="$GITHUB_WORKSPACE/.work/ci-home" XDG_CONFIG_HOME="$GITHUB_WORKSPACE/.work/ci-home/.config" TMPDIR="$GITHUB_WORKSPACE/.work/tmp" SYNC_TOLERATE="tool:agent-browser,tool:ffmpeg,tool:python3,tool:zzz,kache" sh sync
+
+      - name: Put the synced tools first on PATH
+        run: printf '%s\n' "$GITHUB_WORKSPACE/.work/ci-home/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Install the bridge development tooling
+        env:
+          HOME: ${{ github.workspace }}/.work/ci-home
+          XDG_CONFIG_HOME: ${{ github.workspace }}/.work/ci-home/.config
+          TMPDIR: ${{ github.workspace }}/.work/tmp
+        run: sh tools/pi-subagent-bridge/dev-install.sh
+
+      - name: Run checks for the files this pull request changes
+        env:
+          GIT_AUTHOR_NAME: CI
+          GIT_AUTHOR_EMAIL: ci@example.invalid
+          GIT_COMMITTER_NAME: CI
+          GIT_COMMITTER_EMAIL: ci@example.invalid
+          HOME: ${{ github.workspace }}/.work/ci-home
+          XDG_CONFIG_HOME: ${{ github.workspace }}/.work/ci-home/.config
+          TMPDIR: ${{ github.workspace }}/.work/tmp
+          RUSTUP_HOME: /home/runner/.rustup
+          CARGO_HOME: /home/runner/.cargo
+        run: sh sync check --changed --base c18fe80bf53af76cdb7facbb70638fe2a4408b35
+
