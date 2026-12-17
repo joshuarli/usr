@@ -1,24 +1,24 @@
 {
   "version": "0.0.20",
-  "tag": "v0.0.20",
-  "source_revision": "1da8221cafc4df7893d5afd78ede6b93f1413837",
+  "tag": "release-5c344d9a264d415147260e62868f3bed5cb5f0e3",
+  "source_revision": "5c344d9a264d415147260e62868f3bed5cb5f0e3",
   "targets": {
     "darwin-arm64": {
-      "asset": "fx-macos-aarch64.tar.gz",
-      "sha256": "b0a2a869349ddbbefd6d1002e2a80f14ee89ab9e9d4c310a400fbd6a23260b65",
-      "binary_sha256": "76a259490ded4102280618a0b710cfc16224197c29ca22c68afc24f070a8201c",
+      "asset": "fx-0.0.20-aarch64-apple-darwin.tar.xz",
+      "sha256": "44df672a8da4929b959f4e3fd71a8138373137e75b4595b75676cbfc2d41a054",
+      "binary_sha256": "088d22ce3fd2491be7087876bdfc80cc41654a188a6e38b1f5562ad873b12d90",
       "shell": "/bin/sh"
     },
     "linux-arm64": {
-      "asset": "fx-linux-aarch64.tar.gz",
-      "sha256": "cbe0e41a57e031d841f333a83ca18acc3dd0a33943ecbe91a428420a6adb72c8",
-      "binary_sha256": "7fc84ae39b590d58d2a4d6f854aec90b6a048c164fc2ff0279d93a68d2d57c56",
+      "asset": "fx-0.0.20-aarch64-unknown-linux-musl.tar.xz",
+      "sha256": "f53aebcc58a99465edf0360e1a6d61e1f28fc9d2e1db1776629d9d97db7b09cd",
+      "binary_sha256": "8aead99da8f59fb36839771da7f70526b6fb95564f2c76e1afd916acbc865e64",
       "shell": "/bin/bash"
     },
     "linux-x64": {
-      "asset": "fx-linux-x86_64.tar.gz",
-      "sha256": "20bd61ac3d0558344d540f114d05088fc9f9f4cfeacfed394e785c9ac5af684a",
-      "binary_sha256": "8856f021ef2800962296f8771951b0582644b57d58dc7d32d4df8d0d2c66572d",
+      "asset": "fx-0.0.20-x86_64-unknown-linux-musl.tar.xz",
+      "sha256": "92a854f4f83cddaa97de02d38fcb4e82d35dc0c319db57324c26e90e0b276d38",
+      "binary_sha256": "329701abb6f82df8f4ceae04ec6f58a1903b045e19a76385c295e9938c80d30e",
       "shell": "/bin/bash"
     }
   }

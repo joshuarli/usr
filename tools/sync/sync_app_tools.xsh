@@ -265,11 +265,13 @@ proc install_muse(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
   Ok(sync_locked.Effect(claims: claims, removed: [], changed: true))
 }
 
+const FX_VERSION = "0.0.20"
+
 pure fx_platform(platform: Str, arch: Str) -> Str {
   match f"{platform}/{arch}" {
-    "darwin/aarch64" => "macos-aarch64"
-    "linux/aarch64" => "linux-aarch64"
-    "linux/x86_64" => "linux-x86_64"
+    "darwin/aarch64" => "aarch64-apple-darwin"
+    "linux/aarch64" => "aarch64-unknown-linux-musl"
+    "linux/x86_64" => "x86_64-unknown-linux-musl"
     else => ""
   }
 }
@@ -284,12 +286,12 @@ proc fx_binary(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
       return Err(sync_locked.skip(site, "fx", f"{fx} already exists outside dl management"))
     }
   }
-  let asset = f"fx-{target}.tar.gz"
+  let asset = f"fx-{FX_VERSION}-{target}.tar.xz"
   var pinned_tag = ""
   var pinned_sha = ""
   if let held = sync_locked.pinned_release(site, "fx")? {
-    if held.repository != "vercel-labs/fx" {
-      return Err(sync_locked.skip(site, "fx", f"build.pin.json pins fx to {held.repository}, not vercel-labs/fx"))
+    if held.repository != "laputa-systems/fx" {
+      return Err(sync_locked.skip(site, "fx", f"build.pin.json pins fx to {held.repository}, not laputa-systems/fx"))
     }
     let wanted = match held.assets.get(site.triple) {
       Ok(found) => found
@@ -301,19 +303,18 @@ proc fx_binary(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
     pinned_tag = held.tag
     pinned_sha = wanted.sha256
   }
-  let tag = if pinned_tag != "" { pinned_tag } else { latest_tag("https://github.com/vercel-labs/fx/releases.atom", "")? }
+  let tag = if pinned_tag != "" { pinned_tag } else { latest_tag("https://github.com/laputa-systems/fx/releases.atom", "release-")? }
   return unchecked(site, "fx", "no release found") when tag == ""
-  let base = f"https://github.com/vercel-labs/fx/releases/download/{tag}"
+  let base = f"https://github.com/laputa-systems/fx/releases/download/{tag}"
   var expected = pinned_sha
   if expected == "" {
-    let sums = if let found = download(f"{base}/{asset}.sha256") { found } else {
-      return unchecked(site, "fx", f"{asset}.sha256 is unavailable")
+    let sums = if let found = download(f"{base}/SHA256SUMS") { found } else {
+      return unchecked(site, "fx", "SHA256SUMS download failed")
     }
-    let fields = (sums.utf8() ?? "").words()
-    expected = if fields.len() > 0 { fields[0] } else { "" }
+    expected = sync_release.sums_for(sums.utf8() ?? "", asset)
   }
   if expected.count_chars() != 64 or !regex.compile("^[0-9a-fA-F]*$")?.matches(expected) {
-    return unchecked(site, "fx", f"{asset}.sha256 is invalid")
+    return unchecked(site, "fx", f"{asset} checksum is invalid")
   }
   let record = f"{tag}:{expected}"
   if is_current(site, "fx", record) {
@@ -329,10 +330,12 @@ proc fx_binary(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
   }
   return Err(sync_locked.skip(site, "fx", f"{asset} checksum mismatch")) when hash.sha256(archive_path)?.hex() != expected
   let names = archive_names(archive_path, false) ?? []
-  if [name for name in names if name == "fx"].len() != 1 {
+  let stem = asset[0..asset.count_chars() - 7]
+  let member_name = f"{stem}/bin/fx"
+  if [name for name in names if name == member_name].len() != 1 {
     return Err(sync_locked.skip(site, "fx", f"{asset} does not contain exactly one fx binary"))
   }
-  let member = if let found = member_bytes(archive_path, "fx")? { found } else {
+  let member = if let found = member_bytes(archive_path, member_name)? { found } else {
     return Err(sync_locked.skip(site, "fx", f"{asset} could not extract fx"))
   }
   return Err(sync_locked.skip(site, "fx", f"{asset} could not extract fx")) when member.len() == 0

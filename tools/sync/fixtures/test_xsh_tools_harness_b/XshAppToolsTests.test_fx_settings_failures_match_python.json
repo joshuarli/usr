@@ -5,12 +5,12 @@
    ".fx": "file 644 text:not a folder",
    ".local": "dir 755",
    ".local/bin": "dir 755",
-   ".local/bin/fx": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'fx v1'\n",
+   ".local/bin/fx": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'fx release-1'\n",
    ".local/share": "dir 755",
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:v1:865c2c54b35de49bf23768ce8022d8b3beeba897b73f8be4622136ac83995ad8\n",
+   ".local/state/dl/fx": "file 644 text:release-1:f1608e38e6b13b4b2d8d812aa5e93c6cc1bc7985116bd26351829296cbbac1ad\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -37,8 +37,8 @@
    ]
   },
   "stderr": [
-   "↓ Downloading fx v1 (linux-x86_64) ...",
-   "✓ Installed $ROOT/home/.local/bin/fx (v1)"
+   "↓ Downloading fx release-1 (x86_64-unknown-linux-musl) ...",
+   "✓ Installed $ROOT/home/.local/bin/fx (release-1)"
   ],
   "stdout": []
  },
@@ -50,12 +50,12 @@
    ".fx/settings.json": "dir 755",
    ".local": "dir 755",
    ".local/bin": "dir 755",
-   ".local/bin/fx": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'fx v1'\n",
+   ".local/bin/fx": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'fx release-1'\n",
    ".local/share": "dir 755",
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:v1:865c2c54b35de49bf23768ce8022d8b3beeba897b73f8be4622136ac83995ad8\n",
+   ".local/state/dl/fx": "file 644 text:release-1:f1608e38e6b13b4b2d8d812aa5e93c6cc1bc7985116bd26351829296cbbac1ad\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -82,8 +82,8 @@
    ]
   },
   "stderr": [
-   "↓ Downloading fx v1 (linux-x86_64) ...",
-   "✓ Installed $ROOT/home/.local/bin/fx (v1)"
+   "↓ Downloading fx release-1 (x86_64-unknown-linux-musl) ...",
+   "✓ Installed $ROOT/home/.local/bin/fx (release-1)"
   ],
   "stdout": []
  }

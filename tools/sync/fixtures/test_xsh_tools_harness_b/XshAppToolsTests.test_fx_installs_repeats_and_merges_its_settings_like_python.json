@@ -2,19 +2,19 @@
  {
   "commands": [
    "codesign --verify --strict $ROOT/home/.local/bin/.fx.<stage>",
-   "2249249664 32 $ROOT/home/.local/bin/.fx.<stage>"
+   "2109657296 39 $ROOT/home/.local/bin/.fx.<stage>"
   ],
   "home": {
    ".fx": "dir 700",
    ".fx/settings.json": "file 600 text:{\n  \"provider\": \"opencode-go\",\n  \"providers\": {\n    \"opencode-go\": {\n      \"protocol\": \"openai-chat-completions\",\n      \"base_url\": \"https://opencode.ai/inference/go/openai/v1\",\n      \"auth\": {\n        \"type\": \"command\",\n        \"command\": [\n          \"/bin/sh\",\n          \"-c\",\n          \"token=$(opencode auth export opencode | jaq -er 'first(.[] | select(.active) | .value.access)') || exit 1\\n[ -n \\\"$token\\\" ] || exit 1\\nsession=\\\"${FX_OPENCODE_SESSION:-}\\\"\\nif [ -z \\\"$session\\\" ]; then\\nsession_file=\\\"${FX_HOME:-$HOME/.fx}/.opencode-session\\\"\\nsession=$(cat \\\"$session_file\\\" 2>/dev/null) || session=\\\"\\\"\\nif [ -z \\\"$session\\\" ]; then\\ncandidate=$(uuidgen 2>/dev/null || cat /proc/sys/kernel/random/uuid 2>/dev/null || od -An -N16 -tx1 /dev/urandom | tr -d ' \\\\n') || exit 1\\n[ -n \\\"$candidate\\\" ] || exit 1\\ntmp=\\\"$session_file.$$\\\"\\n(umask 077; printf '%s\\\\n' \\\"$candidate\\\" > \\\"$tmp\\\" && ln \\\"$tmp\\\" \\\"$session_file\\\") 2>/dev/null\\nrm -f \\\"$tmp\\\"\\nsession=$(cat \\\"$session_file\\\" 2>/dev/null) || session=\\\"\\\"\\n[ -n \\\"$session\\\" ] || session=\\\"$candidate\\\"\\nfi\\nfi\\n[ -n \\\"$session\\\" ] || exit 1\\nprintf '%s\\\\n%s\\\\n' \\\"$token\\\" \\\"$session\\\" | jaq -Rsc 'split(\\\"\\\\n\\\") | {token: .[0], headers: {\\\"x-opencode-session\\\": .[1]}}'\"\n        ]\n      },\n      \"model_metadata\": {\n        \"deepseek-v4.1-flash\": {\n          \"context_window\": 1000000,\n          \"max_output_tokens\": 384000,\n          \"supports_tool_use\": true,\n          \"supports_vision\": true,\n          \"reasoning_efforts\": {\n            \"low\": {\n              \"thinking\": {\n                \"type\": \"enabled\"\n              },\n              \"reasoning_effort\": \"low\"\n            },\n            \"high\": {\n              \"thinking\": {\n                \"type\": \"enabled\"\n              },\n              \"reasoning_effort\": \"high\"\n            },\n            \"max\": {\n              \"thinking\": {\n                \"type\": \"enabled\"\n              },\n              \"reasoning_effort\": \"max\"\n            }\n          }\n        }\n      }\n    }\n  },\n  \"models\": {\n    \"opencode-go\": \"deepseek-v4.1-flash\"\n  },\n  \"effort\": \"high\",\n  \"permission_mode\": \"auto\",\n  \"auto_upgrade\": false,\n  \"session_titles\": false,\n  \"context\": true\n}\n",
    ".local": "dir 755",
    ".local/bin": "dir 755",
-   ".local/bin/fx": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'fx v1'\n",
+   ".local/bin/fx": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'fx release-1'\n",
    ".local/share": "dir 755",
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:v1:865c2c54b35de49bf23768ce8022d8b3beeba897b73f8be4622136ac83995ad8\n",
+   ".local/state/dl/fx": "file 644 text:release-1:c9bbf257146f2148d0212bfaa4f349d8f15723ae09cfa5a69ff228aa620aeaf6\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -41,8 +41,8 @@
    ]
   },
   "stderr": [
-   "↓ Downloading fx v1 (macos-aarch64) ...",
-   "✓ Installed $ROOT/home/.local/bin/fx (v1)",
+   "↓ Downloading fx release-1 (aarch64-apple-darwin) ...",
+   "✓ Installed $ROOT/home/.local/bin/fx (release-1)",
    "✓ Wrote $ROOT/home/.fx/settings.json"
   ],
   "stdout": []
@@ -54,12 +54,12 @@
    ".fx/settings.json": "file 600 text:{\n  \"provider\": \"opencode-go\",\n  \"providers\": {\n    \"opencode-go\": {\n      \"protocol\": \"openai-chat-completions\",\n      \"base_url\": \"https://opencode.ai/inference/go/openai/v1\",\n      \"auth\": {\n        \"type\": \"command\",\n        \"command\": [\n          \"/bin/sh\",\n          \"-c\",\n          \"token=$(opencode auth export opencode | jaq -er 'first(.[] | select(.active) | .value.access)') || exit 1\\n[ -n \\\"$token\\\" ] || exit 1\\nsession=\\\"${FX_OPENCODE_SESSION:-}\\\"\\nif [ -z \\\"$session\\\" ]; then\\nsession_file=\\\"${FX_HOME:-$HOME/.fx}/.opencode-session\\\"\\nsession=$(cat \\\"$session_file\\\" 2>/dev/null) || session=\\\"\\\"\\nif [ -z \\\"$session\\\" ]; then\\ncandidate=$(uuidgen 2>/dev/null || cat /proc/sys/kernel/random/uuid 2>/dev/null || od -An -N16 -tx1 /dev/urandom | tr -d ' \\\\n') || exit 1\\n[ -n \\\"$candidate\\\" ] || exit 1\\ntmp=\\\"$session_file.$$\\\"\\n(umask 077; printf '%s\\\\n' \\\"$candidate\\\" > \\\"$tmp\\\" && ln \\\"$tmp\\\" \\\"$session_file\\\") 2>/dev/null\\nrm -f \\\"$tmp\\\"\\nsession=$(cat \\\"$session_file\\\" 2>/dev/null) || session=\\\"\\\"\\n[ -n \\\"$session\\\" ] || session=\\\"$candidate\\\"\\nfi\\nfi\\n[ -n \\\"$session\\\" ] || exit 1\\nprintf '%s\\\\n%s\\\\n' \\\"$token\\\" \\\"$session\\\" | jaq -Rsc 'split(\\\"\\\\n\\\") | {token: .[0], headers: {\\\"x-opencode-session\\\": .[1]}}'\"\n        ]\n      },\n      \"model_metadata\": {\n        \"deepseek-v4.1-flash\": {\n          \"context_window\": 1000000,\n          \"max_output_tokens\": 384000,\n          \"supports_tool_use\": true,\n          \"supports_vision\": true,\n          \"reasoning_efforts\": {\n            \"low\": {\n              \"thinking\": {\n                \"type\": \"enabled\"\n              },\n              \"reasoning_effort\": \"low\"\n            },\n            \"high\": {\n              \"thinking\": {\n                \"type\": \"enabled\"\n              },\n              \"reasoning_effort\": \"high\"\n            },\n            \"max\": {\n              \"thinking\": {\n                \"type\": \"enabled\"\n              },\n              \"reasoning_effort\": \"max\"\n            }\n          }\n        }\n      }\n    }\n  },\n  \"models\": {\n    \"opencode-go\": \"deepseek-v4.1-flash\"\n  },\n  \"effort\": \"high\",\n  \"permission_mode\": \"auto\",\n  \"auto_upgrade\": false,\n  \"session_titles\": false,\n  \"context\": true\n}\n",
    ".local": "dir 755",
    ".local/bin": "dir 755",
-   ".local/bin/fx": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'fx v1'\n",
+   ".local/bin/fx": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'fx release-1'\n",
    ".local/share": "dir 755",
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:v1:865c2c54b35de49bf23768ce8022d8b3beeba897b73f8be4622136ac83995ad8\n",
+   ".local/state/dl/fx": "file 644 text:release-1:c9bbf257146f2148d0212bfaa4f349d8f15723ae09cfa5a69ff228aa620aeaf6\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -86,26 +86,26 @@
    ]
   },
   "stderr": [
-   "· fx is current (v1)"
+   "· fx is current (release-1)"
   ],
   "stdout": []
  },
  {
   "commands": [
    "codesign --verify --strict $ROOT/home/.local/bin/.fx.<stage>",
-   "3865534958 32 $ROOT/home/.local/bin/.fx.<stage>"
+   "499737278 39 $ROOT/home/.local/bin/.fx.<stage>"
   ],
   "home": {
    ".fx": "dir 700",
    ".fx/settings.json": "file 600 text:{\n  \"provider\": \"opencode-go\",\n  \"providers\": {\n    \"opencode-go\": {\n      \"protocol\": \"openai-chat-completions\",\n      \"base_url\": \"https://opencode.ai/inference/go/openai/v1\",\n      \"auth\": {\n        \"type\": \"command\",\n        \"command\": [\n          \"/bin/sh\",\n          \"-c\",\n          \"token=$(opencode auth export opencode | jaq -er 'first(.[] | select(.active) | .value.access)') || exit 1\\n[ -n \\\"$token\\\" ] || exit 1\\nsession=\\\"${FX_OPENCODE_SESSION:-}\\\"\\nif [ -z \\\"$session\\\" ]; then\\nsession_file=\\\"${FX_HOME:-$HOME/.fx}/.opencode-session\\\"\\nsession=$(cat \\\"$session_file\\\" 2>/dev/null) || session=\\\"\\\"\\nif [ -z \\\"$session\\\" ]; then\\ncandidate=$(uuidgen 2>/dev/null || cat /proc/sys/kernel/random/uuid 2>/dev/null || od -An -N16 -tx1 /dev/urandom | tr -d ' \\\\n') || exit 1\\n[ -n \\\"$candidate\\\" ] || exit 1\\ntmp=\\\"$session_file.$$\\\"\\n(umask 077; printf '%s\\\\n' \\\"$candidate\\\" > \\\"$tmp\\\" && ln \\\"$tmp\\\" \\\"$session_file\\\") 2>/dev/null\\nrm -f \\\"$tmp\\\"\\nsession=$(cat \\\"$session_file\\\" 2>/dev/null) || session=\\\"\\\"\\n[ -n \\\"$session\\\" ] || session=\\\"$candidate\\\"\\nfi\\nfi\\n[ -n \\\"$session\\\" ] || exit 1\\nprintf '%s\\\\n%s\\\\n' \\\"$token\\\" \\\"$session\\\" | jaq -Rsc 'split(\\\"\\\\n\\\") | {token: .[0], headers: {\\\"x-opencode-session\\\": .[1]}}'\"\n        ]\n      },\n      \"model_metadata\": {\n        \"deepseek-v4.1-flash\": {\n          \"context_window\": 1000000,\n          \"max_output_tokens\": 384000,\n          \"supports_tool_use\": true,\n          \"supports_vision\": true,\n          \"reasoning_efforts\": {\n            \"low\": {\n              \"thinking\": {\n                \"type\": \"enabled\"\n              },\n              \"reasoning_effort\": \"low\"\n            },\n            \"high\": {\n              \"thinking\": {\n                \"type\": \"enabled\"\n              },\n              \"reasoning_effort\": \"high\"\n            },\n            \"max\": {\n              \"thinking\": {\n                \"type\": \"enabled\"\n              },\n              \"reasoning_effort\": \"max\"\n            }\n          }\n        }\n      }\n    }\n  },\n  \"models\": {\n    \"opencode-go\": \"deepseek-v4.1-flash\"\n  },\n  \"effort\": \"high\",\n  \"permission_mode\": \"auto\",\n  \"auto_upgrade\": false,\n  \"session_titles\": false,\n  \"context\": true\n}\n",
    ".local": "dir 755",
    ".local/bin": "dir 755",
-   ".local/bin/fx": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'fx v2'\n",
+   ".local/bin/fx": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'fx release-2'\n",
    ".local/share": "dir 755",
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:v2:258ffaf8de7789cdb5683774045bebdc40740a5086350831ef6a262a8a08f429\n",
+   ".local/state/dl/fx": "file 644 text:release-2:59133327198c74521af9f6b106a8846464743634fdefabbec3f372c3eb0d0398\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -132,8 +132,8 @@
    ]
   },
   "stderr": [
-   "↓ Downloading fx v2 (macos-aarch64) ...",
-   "✓ Installed $ROOT/home/.local/bin/fx (v2)"
+   "↓ Downloading fx release-2 (aarch64-apple-darwin) ...",
+   "✓ Installed $ROOT/home/.local/bin/fx (release-2)"
   ],
   "stdout": []
  },
@@ -144,12 +144,12 @@
    ".fx/settings.json": "file 600 text:{\n  \"provider\": \"opencode-go\",\n  \"models\": {\n    \"gateway\": \"mine\",\n    \"extra\": \"kept\",\n    \"opencode-go\": \"deepseek-v4.1-flash\"\n  },\n  \"custom\": {\n    \"deep\": [\n      1,\n      2.5,\n      \"\\u00e9\"\n    ]\n  },\n  \"auto_upgrade\": false,\n  \"providers\": {\n    \"opencode-go\": {\n      \"protocol\": \"openai-chat-completions\",\n      \"base_url\": \"https://opencode.ai/inference/go/openai/v1\",\n      \"auth\": {\n        \"type\": \"command\",\n        \"command\": [\n          \"/bin/sh\",\n          \"-c\",\n          \"token=$(opencode auth export opencode | jaq -er 'first(.[] | select(.active) | .value.access)') || exit 1\\n[ -n \\\"$token\\\" ] || exit 1\\nsession=\\\"${FX_OPENCODE_SESSION:-}\\\"\\nif [ -z \\\"$session\\\" ]; then\\nsession_file=\\\"${FX_HOME:-$HOME/.fx}/.opencode-session\\\"\\nsession=$(cat \\\"$session_file\\\" 2>/dev/null) || session=\\\"\\\"\\nif [ -z \\\"$session\\\" ]; then\\ncandidate=$(uuidgen 2>/dev/null || cat /proc/sys/kernel/random/uuid 2>/dev/null || od -An -N16 -tx1 /dev/urandom | tr -d ' \\\\n') || exit 1\\n[ -n \\\"$candidate\\\" ] || exit 1\\ntmp=\\\"$session_file.$$\\\"\\n(umask 077; printf '%s\\\\n' \\\"$candidate\\\" > \\\"$tmp\\\" && ln \\\"$tmp\\\" \\\"$session_file\\\") 2>/dev/null\\nrm -f \\\"$tmp\\\"\\nsession=$(cat \\\"$session_file\\\" 2>/dev/null) || session=\\\"\\\"\\n[ -n \\\"$session\\\" ] || session=\\\"$candidate\\\"\\nfi\\nfi\\n[ -n \\\"$session\\\" ] || exit 1\\nprintf '%s\\\\n%s\\\\n' \\\"$token\\\" \\\"$session\\\" | jaq -Rsc 'split(\\\"\\\\n\\\") | {token: .[0], headers: {\\\"x-opencode-session\\\": .[1]}}'\"\n        ]\n      },\n      \"model_metadata\": {\n        \"deepseek-v4.1-flash\": {\n          \"context_window\": 1000000,\n          \"max_output_tokens\": 384000,\n          \"supports_tool_use\": true,\n          \"supports_vision\": true,\n          \"reasoning_efforts\": {\n            \"low\": {\n              \"thinking\": {\n                \"type\": \"enabled\"\n              },\n              \"reasoning_effort\": \"low\"\n            },\n            \"high\": {\n              \"thinking\": {\n                \"type\": \"enabled\"\n              },\n              \"reasoning_effort\": \"high\"\n            },\n            \"max\": {\n              \"thinking\": {\n                \"type\": \"enabled\"\n              },\n              \"reasoning_effort\": \"max\"\n            }\n          }\n        }\n      }\n    }\n  },\n  \"effort\": \"high\",\n  \"permission_mode\": \"auto\",\n  \"session_titles\": false,\n  \"context\": true\n}\n",
    ".local": "dir 755",
    ".local/bin": "dir 755",
-   ".local/bin/fx": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'fx v2'\n",
+   ".local/bin/fx": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'fx release-2'\n",
    ".local/share": "dir 755",
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:v2:258ffaf8de7789cdb5683774045bebdc40740a5086350831ef6a262a8a08f429\n",
+   ".local/state/dl/fx": "file 644 text:release-2:59133327198c74521af9f6b106a8846464743634fdefabbec3f372c3eb0d0398\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -176,7 +176,7 @@
    ]
   },
   "stderr": [
-   "· fx is current (v2)",
+   "· fx is current (release-2)",
    "✓ Wrote $ROOT/home/.fx/settings.json"
   ],
   "stdout": []
@@ -188,12 +188,12 @@
    ".fx/settings.json": "file 600 text:{\n  \"provider\": \"opencode-go\",\n  \"models\": {\n    \"gateway\": \"mine\",\n    \"extra\": \"kept\",\n    \"opencode-go\": \"deepseek-v4.1-flash\"\n  },\n  \"custom\": {\n    \"deep\": [\n      1,\n      2.5,\n      \"\\u00e9\"\n    ]\n  },\n  \"auto_upgrade\": false,\n  \"providers\": {\n    \"opencode-go\": {\n      \"protocol\": \"openai-chat-completions\",\n      \"base_url\": \"https://opencode.ai/inference/go/openai/v1\",\n      \"auth\": {\n        \"type\": \"command\",\n        \"command\": [\n          \"/bin/sh\",\n          \"-c\",\n          \"token=$(opencode auth export opencode | jaq -er 'first(.[] | select(.active) | .value.access)') || exit 1\\n[ -n \\\"$token\\\" ] || exit 1\\nsession=\\\"${FX_OPENCODE_SESSION:-}\\\"\\nif [ -z \\\"$session\\\" ]; then\\nsession_file=\\\"${FX_HOME:-$HOME/.fx}/.opencode-session\\\"\\nsession=$(cat \\\"$session_file\\\" 2>/dev/null) || session=\\\"\\\"\\nif [ -z \\\"$session\\\" ]; then\\ncandidate=$(uuidgen 2>/dev/null || cat /proc/sys/kernel/random/uuid 2>/dev/null || od -An -N16 -tx1 /dev/urandom | tr -d ' \\\\n') || exit 1\\n[ -n \\\"$candidate\\\" ] || exit 1\\ntmp=\\\"$session_file.$$\\\"\\n(umask 077; printf '%s\\\\n' \\\"$candidate\\\" > \\\"$tmp\\\" && ln \\\"$tmp\\\" \\\"$session_file\\\") 2>/dev/null\\nrm -f \\\"$tmp\\\"\\nsession=$(cat \\\"$session_file\\\" 2>/dev/null) || session=\\\"\\\"\\n[ -n \\\"$session\\\" ] || session=\\\"$candidate\\\"\\nfi\\nfi\\n[ -n \\\"$session\\\" ] || exit 1\\nprintf '%s\\\\n%s\\\\n' \\\"$token\\\" \\\"$session\\\" | jaq -Rsc 'split(\\\"\\\\n\\\") | {token: .[0], headers: {\\\"x-opencode-session\\\": .[1]}}'\"\n        ]\n      },\n      \"model_metadata\": {\n        \"deepseek-v4.1-flash\": {\n          \"context_window\": 1000000,\n          \"max_output_tokens\": 384000,\n          \"supports_tool_use\": true,\n          \"supports_vision\": true,\n          \"reasoning_efforts\": {\n            \"low\": {\n              \"thinking\": {\n                \"type\": \"enabled\"\n              },\n              \"reasoning_effort\": \"low\"\n            },\n            \"high\": {\n              \"thinking\": {\n                \"type\": \"enabled\"\n              },\n              \"reasoning_effort\": \"high\"\n            },\n            \"max\": {\n              \"thinking\": {\n                \"type\": \"enabled\"\n              },\n              \"reasoning_effort\": \"max\"\n            }\n          }\n        }\n      }\n    }\n  },\n  \"effort\": \"high\",\n  \"permission_mode\": \"auto\",\n  \"session_titles\": false,\n  \"context\": true\n}\n",
    ".local": "dir 755",
    ".local/bin": "dir 755",
-   ".local/bin/fx": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'fx v2'\n",
+   ".local/bin/fx": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'fx release-2'\n",
    ".local/share": "dir 755",
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:v2:258ffaf8de7789cdb5683774045bebdc40740a5086350831ef6a262a8a08f429\n",
+   ".local/state/dl/fx": "file 644 text:release-2:59133327198c74521af9f6b106a8846464743634fdefabbec3f372c3eb0d0398\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -220,7 +220,7 @@
    ]
   },
   "stderr": [
-   "· fx is current (v2)"
+   "· fx is current (release-2)"
   ],
   "stdout": []
  },
@@ -231,12 +231,12 @@
    ".fx/settings.json": "file 600 text:{\n  \"provider\": \"opencode-go\",\n  \"providers\": {\n    \"opencode-go\": {\n      \"protocol\": \"openai-chat-completions\",\n      \"base_url\": \"https://opencode.ai/inference/go/openai/v1\",\n      \"auth\": {\n        \"type\": \"command\",\n        \"command\": [\n          \"/bin/sh\",\n          \"-c\",\n          \"token=$(opencode auth export opencode | jaq -er 'first(.[] | select(.active) | .value.access)') || exit 1\\n[ -n \\\"$token\\\" ] || exit 1\\nsession=\\\"${FX_OPENCODE_SESSION:-}\\\"\\nif [ -z \\\"$session\\\" ]; then\\nsession_file=\\\"${FX_HOME:-$HOME/.fx}/.opencode-session\\\"\\nsession=$(cat \\\"$session_file\\\" 2>/dev/null) || session=\\\"\\\"\\nif [ -z \\\"$session\\\" ]; then\\ncandidate=$(uuidgen 2>/dev/null || cat /proc/sys/kernel/random/uuid 2>/dev/null || od -An -N16 -tx1 /dev/urandom | tr -d ' \\\\n') || exit 1\\n[ -n \\\"$candidate\\\" ] || exit 1\\ntmp=\\\"$session_file.$$\\\"\\n(umask 077; printf '%s\\\\n' \\\"$candidate\\\" > \\\"$tmp\\\" && ln \\\"$tmp\\\" \\\"$session_file\\\") 2>/dev/null\\nrm -f \\\"$tmp\\\"\\nsession=$(cat \\\"$session_file\\\" 2>/dev/null) || session=\\\"\\\"\\n[ -n \\\"$session\\\" ] || session=\\\"$candidate\\\"\\nfi\\nfi\\n[ -n \\\"$session\\\" ] || exit 1\\nprintf '%s\\\\n%s\\\\n' \\\"$token\\\" \\\"$session\\\" | jaq -Rsc 'split(\\\"\\\\n\\\") | {token: .[0], headers: {\\\"x-opencode-session\\\": .[1]}}'\"\n        ]\n      },\n      \"model_metadata\": {\n        \"deepseek-v4.1-flash\": {\n          \"context_window\": 1000000,\n          \"max_output_tokens\": 384000,\n          \"supports_tool_use\": true,\n          \"supports_vision\": true,\n          \"reasoning_efforts\": {\n            \"low\": {\n              \"thinking\": {\n                \"type\": \"enabled\"\n              },\n              \"reasoning_effort\": \"low\"\n            },\n            \"high\": {\n              \"thinking\": {\n                \"type\": \"enabled\"\n              },\n              \"reasoning_effort\": \"high\"\n            },\n            \"max\": {\n              \"thinking\": {\n                \"type\": \"enabled\"\n              },\n              \"reasoning_effort\": \"max\"\n            }\n          }\n        }\n      }\n    }\n  },\n  \"models\": {\n    \"opencode-go\": \"deepseek-v4.1-flash\"\n  },\n  \"effort\": \"high\",\n  \"permission_mode\": \"auto\",\n  \"auto_upgrade\": false,\n  \"session_titles\": false,\n  \"context\": true\n}\n",
    ".local": "dir 755",
    ".local/bin": "dir 755",
-   ".local/bin/fx": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'fx v1'\n",
+   ".local/bin/fx": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'fx release-1'\n",
    ".local/share": "dir 755",
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:v1:865c2c54b35de49bf23768ce8022d8b3beeba897b73f8be4622136ac83995ad8\n",
+   ".local/state/dl/fx": "file 644 text:release-1:f1608e38e6b13b4b2d8d812aa5e93c6cc1bc7985116bd26351829296cbbac1ad\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -263,8 +263,8 @@
    ]
   },
   "stderr": [
-   "↓ Downloading fx v1 (linux-x86_64) ...",
-   "✓ Installed $ROOT/home/.local/bin/fx (v1)",
+   "↓ Downloading fx release-1 (x86_64-unknown-linux-musl) ...",
+   "✓ Installed $ROOT/home/.local/bin/fx (release-1)",
    "✓ Wrote $ROOT/home/.fx/settings.json"
   ],
   "stdout": []
@@ -276,12 +276,12 @@
    ".fx/settings.json": "file 600 text:{\n  \"provider\": \"opencode-go\",\n  \"providers\": {\n    \"opencode-go\": {\n      \"protocol\": \"openai-chat-completions\",\n      \"base_url\": \"https://opencode.ai/inference/go/openai/v1\",\n      \"auth\": {\n        \"type\": \"command\",\n        \"command\": [\n          \"/bin/sh\",\n          \"-c\",\n          \"token=$(opencode auth export opencode | jaq -er 'first(.[] | select(.active) | .value.access)') || exit 1\\n[ -n \\\"$token\\\" ] || exit 1\\nsession=\\\"${FX_OPENCODE_SESSION:-}\\\"\\nif [ -z \\\"$session\\\" ]; then\\nsession_file=\\\"${FX_HOME:-$HOME/.fx}/.opencode-session\\\"\\nsession=$(cat \\\"$session_file\\\" 2>/dev/null) || session=\\\"\\\"\\nif [ -z \\\"$session\\\" ]; then\\ncandidate=$(uuidgen 2>/dev/null || cat /proc/sys/kernel/random/uuid 2>/dev/null || od -An -N16 -tx1 /dev/urandom | tr -d ' \\\\n') || exit 1\\n[ -n \\\"$candidate\\\" ] || exit 1\\ntmp=\\\"$session_file.$$\\\"\\n(umask 077; printf '%s\\\\n' \\\"$candidate\\\" > \\\"$tmp\\\" && ln \\\"$tmp\\\" \\\"$session_file\\\") 2>/dev/null\\nrm -f \\\"$tmp\\\"\\nsession=$(cat \\\"$session_file\\\" 2>/dev/null) || session=\\\"\\\"\\n[ -n \\\"$session\\\" ] || session=\\\"$candidate\\\"\\nfi\\nfi\\n[ -n \\\"$session\\\" ] || exit 1\\nprintf '%s\\\\n%s\\\\n' \\\"$token\\\" \\\"$session\\\" | jaq -Rsc 'split(\\\"\\\\n\\\") | {token: .[0], headers: {\\\"x-opencode-session\\\": .[1]}}'\"\n        ]\n      },\n      \"model_metadata\": {\n        \"deepseek-v4.1-flash\": {\n          \"context_window\": 1000000,\n          \"max_output_tokens\": 384000,\n          \"supports_tool_use\": true,\n          \"supports_vision\": true,\n          \"reasoning_efforts\": {\n            \"low\": {\n              \"thinking\": {\n                \"type\": \"enabled\"\n              },\n              \"reasoning_effort\": \"low\"\n            },\n            \"high\": {\n              \"thinking\": {\n                \"type\": \"enabled\"\n              },\n              \"reasoning_effort\": \"high\"\n            },\n            \"max\": {\n              \"thinking\": {\n                \"type\": \"enabled\"\n              },\n              \"reasoning_effort\": \"max\"\n            }\n          }\n        }\n      }\n    }\n  },\n  \"models\": {\n    \"opencode-go\": \"deepseek-v4.1-flash\"\n  },\n  \"effort\": \"high\",\n  \"permission_mode\": \"auto\",\n  \"auto_upgrade\": false,\n  \"session_titles\": false,\n  \"context\": true\n}\n",
    ".local": "dir 755",
    ".local/bin": "dir 755",
-   ".local/bin/fx": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'fx v1'\n",
+   ".local/bin/fx": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'fx release-1'\n",
    ".local/share": "dir 755",
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:v1:865c2c54b35de49bf23768ce8022d8b3beeba897b73f8be4622136ac83995ad8\n",
+   ".local/state/dl/fx": "file 644 text:release-1:f1608e38e6b13b4b2d8d812aa5e93c6cc1bc7985116bd26351829296cbbac1ad\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -308,7 +308,7 @@
    ]
   },
   "stderr": [
-   "· fx is current (v1)"
+   "· fx is current (release-1)"
   ],
   "stdout": []
  },
@@ -319,12 +319,12 @@
    ".fx/settings.json": "file 600 text:{\n  \"provider\": \"opencode-go\",\n  \"providers\": {\n    \"opencode-go\": {\n      \"protocol\": \"openai-chat-completions\",\n      \"base_url\": \"https://opencode.ai/inference/go/openai/v1\",\n      \"auth\": {\n        \"type\": \"command\",\n        \"command\": [\n          \"/bin/sh\",\n          \"-c\",\n          \"token=$(opencode auth export opencode | jaq -er 'first(.[] | select(.active) | .value.access)') || exit 1\\n[ -n \\\"$token\\\" ] || exit 1\\nsession=\\\"${FX_OPENCODE_SESSION:-}\\\"\\nif [ -z \\\"$session\\\" ]; then\\nsession_file=\\\"${FX_HOME:-$HOME/.fx}/.opencode-session\\\"\\nsession=$(cat \\\"$session_file\\\" 2>/dev/null) || session=\\\"\\\"\\nif [ -z \\\"$session\\\" ]; then\\ncandidate=$(uuidgen 2>/dev/null || cat /proc/sys/kernel/random/uuid 2>/dev/null || od -An -N16 -tx1 /dev/urandom | tr -d ' \\\\n') || exit 1\\n[ -n \\\"$candidate\\\" ] || exit 1\\ntmp=\\\"$session_file.$$\\\"\\n(umask 077; printf '%s\\\\n' \\\"$candidate\\\" > \\\"$tmp\\\" && ln \\\"$tmp\\\" \\\"$session_file\\\") 2>/dev/null\\nrm -f \\\"$tmp\\\"\\nsession=$(cat \\\"$session_file\\\" 2>/dev/null) || session=\\\"\\\"\\n[ -n \\\"$session\\\" ] || session=\\\"$candidate\\\"\\nfi\\nfi\\n[ -n \\\"$session\\\" ] || exit 1\\nprintf '%s\\\\n%s\\\\n' \\\"$token\\\" \\\"$session\\\" | jaq -Rsc 'split(\\\"\\\\n\\\") | {token: .[0], headers: {\\\"x-opencode-session\\\": .[1]}}'\"\n        ]\n      },\n      \"model_metadata\": {\n        \"deepseek-v4.1-flash\": {\n          \"context_window\": 1000000,\n          \"max_output_tokens\": 384000,\n          \"supports_tool_use\": true,\n          \"supports_vision\": true,\n          \"reasoning_efforts\": {\n            \"low\": {\n              \"thinking\": {\n                \"type\": \"enabled\"\n              },\n              \"reasoning_effort\": \"low\"\n            },\n            \"high\": {\n              \"thinking\": {\n                \"type\": \"enabled\"\n              },\n              \"reasoning_effort\": \"high\"\n            },\n            \"max\": {\n              \"thinking\": {\n                \"type\": \"enabled\"\n              },\n              \"reasoning_effort\": \"max\"\n            }\n          }\n        }\n      }\n    }\n  },\n  \"models\": {\n    \"opencode-go\": \"deepseek-v4.1-flash\"\n  },\n  \"effort\": \"high\",\n  \"permission_mode\": \"auto\",\n  \"auto_upgrade\": false,\n  \"session_titles\": false,\n  \"context\": true\n}\n",
    ".local": "dir 755",
    ".local/bin": "dir 755",
-   ".local/bin/fx": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'fx v2'\n",
+   ".local/bin/fx": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'fx release-2'\n",
    ".local/share": "dir 755",
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:v2:258ffaf8de7789cdb5683774045bebdc40740a5086350831ef6a262a8a08f429\n",
+   ".local/state/dl/fx": "file 644 text:release-2:f16adb94c445dcfe551c2fbefa2f75c7629c52dc4db5afb36b41194b644461b5\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -351,8 +351,8 @@
    ]
   },
   "stderr": [
-   "↓ Downloading fx v2 (linux-x86_64) ...",
-   "✓ Installed $ROOT/home/.local/bin/fx (v2)"
+   "↓ Downloading fx release-2 (x86_64-unknown-linux-musl) ...",
+   "✓ Installed $ROOT/home/.local/bin/fx (release-2)"
   ],
   "stdout": []
  },
@@ -363,12 +363,12 @@
    ".fx/settings.json": "file 600 text:{\n  \"provider\": \"opencode-go\",\n  \"models\": {\n    \"gateway\": \"mine\",\n    \"extra\": \"kept\",\n    \"opencode-go\": \"deepseek-v4.1-flash\"\n  },\n  \"custom\": {\n    \"deep\": [\n      1,\n      2.5,\n      \"\\u00e9\"\n    ]\n  },\n  \"auto_upgrade\": false,\n  \"providers\": {\n    \"opencode-go\": {\n      \"protocol\": \"openai-chat-completions\",\n      \"base_url\": \"https://opencode.ai/inference/go/openai/v1\",\n      \"auth\": {\n        \"type\": \"command\",\n        \"command\": [\n          \"/bin/sh\",\n          \"-c\",\n          \"token=$(opencode auth export opencode | jaq -er 'first(.[] | select(.active) | .value.access)') || exit 1\\n[ -n \\\"$token\\\" ] || exit 1\\nsession=\\\"${FX_OPENCODE_SESSION:-}\\\"\\nif [ -z \\\"$session\\\" ]; then\\nsession_file=\\\"${FX_HOME:-$HOME/.fx}/.opencode-session\\\"\\nsession=$(cat \\\"$session_file\\\" 2>/dev/null) || session=\\\"\\\"\\nif [ -z \\\"$session\\\" ]; then\\ncandidate=$(uuidgen 2>/dev/null || cat /proc/sys/kernel/random/uuid 2>/dev/null || od -An -N16 -tx1 /dev/urandom | tr -d ' \\\\n') || exit 1\\n[ -n \\\"$candidate\\\" ] || exit 1\\ntmp=\\\"$session_file.$$\\\"\\n(umask 077; printf '%s\\\\n' \\\"$candidate\\\" > \\\"$tmp\\\" && ln \\\"$tmp\\\" \\\"$session_file\\\") 2>/dev/null\\nrm -f \\\"$tmp\\\"\\nsession=$(cat \\\"$session_file\\\" 2>/dev/null) || session=\\\"\\\"\\n[ -n \\\"$session\\\" ] || session=\\\"$candidate\\\"\\nfi\\nfi\\n[ -n \\\"$session\\\" ] || exit 1\\nprintf '%s\\\\n%s\\\\n' \\\"$token\\\" \\\"$session\\\" | jaq -Rsc 'split(\\\"\\\\n\\\") | {token: .[0], headers: {\\\"x-opencode-session\\\": .[1]}}'\"\n        ]\n      },\n      \"model_metadata\": {\n        \"deepseek-v4.1-flash\": {\n          \"context_window\": 1000000,\n          \"max_output_tokens\": 384000,\n          \"supports_tool_use\": true,\n          \"supports_vision\": true,\n          \"reasoning_efforts\": {\n            \"low\": {\n              \"thinking\": {\n                \"type\": \"enabled\"\n              },\n              \"reasoning_effort\": \"low\"\n            },\n            \"high\": {\n              \"thinking\": {\n                \"type\": \"enabled\"\n              },\n              \"reasoning_effort\": \"high\"\n            },\n            \"max\": {\n              \"thinking\": {\n                \"type\": \"enabled\"\n              },\n              \"reasoning_effort\": \"max\"\n            }\n          }\n        }\n      }\n    }\n  },\n  \"effort\": \"high\",\n  \"permission_mode\": \"auto\",\n  \"session_titles\": false,\n  \"context\": true\n}\n",
    ".local": "dir 755",
    ".local/bin": "dir 755",
-   ".local/bin/fx": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'fx v2'\n",
+   ".local/bin/fx": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'fx release-2'\n",
    ".local/share": "dir 755",
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:v2:258ffaf8de7789cdb5683774045bebdc40740a5086350831ef6a262a8a08f429\n",
+   ".local/state/dl/fx": "file 644 text:release-2:f16adb94c445dcfe551c2fbefa2f75c7629c52dc4db5afb36b41194b644461b5\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -395,7 +395,7 @@
    ]
   },
   "stderr": [
-   "· fx is current (v2)",
+   "· fx is current (release-2)",
    "✓ Wrote $ROOT/home/.fx/settings.json"
   ],
   "stdout": []
@@ -407,12 +407,12 @@
    ".fx/settings.json": "file 600 text:{\n  \"provider\": \"opencode-go\",\n  \"models\": {\n    \"gateway\": \"mine\",\n    \"extra\": \"kept\",\n    \"opencode-go\": \"deepseek-v4.1-flash\"\n  },\n  \"custom\": {\n    \"deep\": [\n      1,\n      2.5,\n      \"\\u00e9\"\n    ]\n  },\n  \"auto_upgrade\": false,\n  \"providers\": {\n    \"opencode-go\": {\n      \"protocol\": \"openai-chat-completions\",\n      \"base_url\": \"https://opencode.ai/inference/go/openai/v1\",\n      \"auth\": {\n        \"type\": \"command\",\n        \"command\": [\n          \"/bin/sh\",\n          \"-c\",\n          \"token=$(opencode auth export opencode | jaq -er 'first(.[] | select(.active) | .value.access)') || exit 1\\n[ -n \\\"$token\\\" ] || exit 1\\nsession=\\\"${FX_OPENCODE_SESSION:-}\\\"\\nif [ -z \\\"$session\\\" ]; then\\nsession_file=\\\"${FX_HOME:-$HOME/.fx}/.opencode-session\\\"\\nsession=$(cat \\\"$session_file\\\" 2>/dev/null) || session=\\\"\\\"\\nif [ -z \\\"$session\\\" ]; then\\ncandidate=$(uuidgen 2>/dev/null || cat /proc/sys/kernel/random/uuid 2>/dev/null || od -An -N16 -tx1 /dev/urandom | tr -d ' \\\\n') || exit 1\\n[ -n \\\"$candidate\\\" ] || exit 1\\ntmp=\\\"$session_file.$$\\\"\\n(umask 077; printf '%s\\\\n' \\\"$candidate\\\" > \\\"$tmp\\\" && ln \\\"$tmp\\\" \\\"$session_file\\\") 2>/dev/null\\nrm -f \\\"$tmp\\\"\\nsession=$(cat \\\"$session_file\\\" 2>/dev/null) || session=\\\"\\\"\\n[ -n \\\"$session\\\" ] || session=\\\"$candidate\\\"\\nfi\\nfi\\n[ -n \\\"$session\\\" ] || exit 1\\nprintf '%s\\\\n%s\\\\n' \\\"$token\\\" \\\"$session\\\" | jaq -Rsc 'split(\\\"\\\\n\\\") | {token: .[0], headers: {\\\"x-opencode-session\\\": .[1]}}'\"\n        ]\n      },\n      \"model_metadata\": {\n        \"deepseek-v4.1-flash\": {\n          \"context_window\": 1000000,\n          \"max_output_tokens\": 384000,\n          \"supports_tool_use\": true,\n          \"supports_vision\": true,\n          \"reasoning_efforts\": {\n            \"low\": {\n              \"thinking\": {\n                \"type\": \"enabled\"\n              },\n              \"reasoning_effort\": \"low\"\n            },\n            \"high\": {\n              \"thinking\": {\n                \"type\": \"enabled\"\n              },\n              \"reasoning_effort\": \"high\"\n            },\n            \"max\": {\n              \"thinking\": {\n                \"type\": \"enabled\"\n              },\n              \"reasoning_effort\": \"max\"\n            }\n          }\n        }\n      }\n    }\n  },\n  \"effort\": \"high\",\n  \"permission_mode\": \"auto\",\n  \"session_titles\": false,\n  \"context\": true\n}\n",
    ".local": "dir 755",
    ".local/bin": "dir 755",
-   ".local/bin/fx": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'fx v2'\n",
+   ".local/bin/fx": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'fx release-2'\n",
    ".local/share": "dir 755",
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:v2:258ffaf8de7789cdb5683774045bebdc40740a5086350831ef6a262a8a08f429\n",
+   ".local/state/dl/fx": "file 644 text:release-2:f16adb94c445dcfe551c2fbefa2f75c7629c52dc4db5afb36b41194b644461b5\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -439,7 +439,7 @@
    ]
   },
   "stderr": [
-   "· fx is current (v2)"
+   "· fx is current (release-2)"
   ],
   "stdout": []
  }

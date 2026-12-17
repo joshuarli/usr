@@ -110,24 +110,20 @@
       }
     },
     "fx": {
-      "repository": "vercel-labs/fx",
-      "tag": "v0.0.20",
+      "repository": "laputa-systems/fx",
+      "tag": "release-5c344d9a264d415147260e62868f3bed5cb5f0e3",
       "assets": {
         "aarch64-apple-darwin": {
-          "name": "fx-macos-aarch64.tar.gz",
-          "sha256": "b0a2a869349ddbbefd6d1002e2a80f14ee89ab9e9d4c310a400fbd6a23260b65"
-        },
-        "x86_64-apple-darwin": {
-          "name": "fx-macos-x86_64.tar.gz",
-          "sha256": "d79075bcc168e15dcb79463dd4b067e1202809f927507f36f980a57962f76ec6"
+          "name": "fx-0.0.20-aarch64-apple-darwin.tar.xz",
+          "sha256": "44df672a8da4929b959f4e3fd71a8138373137e75b4595b75676cbfc2d41a054"
         },
         "aarch64-unknown-linux-musl": {
-          "name": "fx-linux-aarch64.tar.gz",
-          "sha256": "cbe0e41a57e031d841f333a83ca18acc3dd0a33943ecbe91a428420a6adb72c8"
+          "name": "fx-0.0.20-aarch64-unknown-linux-musl.tar.xz",
+          "sha256": "f53aebcc58a99465edf0360e1a6d61e1f28fc9d2e1db1776629d9d97db7b09cd"
         },
         "x86_64-unknown-linux-musl": {
-          "name": "fx-linux-x86_64.tar.gz",
-          "sha256": "20bd61ac3d0558344d540f114d05088fc9f9f4cfeacfed394e785c9ac5af684a"
+          "name": "fx-0.0.20-x86_64-unknown-linux-musl.tar.xz",
+          "sha256": "92a854f4f83cddaa97de02d38fcb4e82d35dc0c319db57324c26e90e0b276d38"
         }
       }
     },
