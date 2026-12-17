@@ -277,9 +277,9 @@ proc refresh_loaded(run_dir: Path) -> Result[record.RunRecord, Error] {
 
 # Load, refresh and save a lane's record under the run directory's lock, so concurrent launchers cannot overwrite each other's update.
 proc refresh(run_dir: Path) -> Result[record.RunRecord, Error] {
-  runner.lock_run(run_dir)?
+  let lock = runner.lock_run(run_dir)?
   let result = refresh_loaded(run_dir)
-  runner.unlock_run(run_dir)
+  runner.unlock_run(lock)
   result
 }
 
@@ -386,18 +386,18 @@ export proc run_lane(root: Path, opts: arguments.RunOptions) -> Result[runner.La
 ## Resume a settled claude lane with a follow-up brief or the standard continue prompt.
 export proc resume_lane(root: Path, opts: arguments.ResumeOptions) -> Result[runner.LaneResult, Error] {
   let run_dir = runner.absolute_path(opts.run_dir)?
-  runner.lock_run(run_dir)?
+  let lock = runner.lock_run(run_dir)?
   let result = resume_held(root, run_dir, opts, null)
-  runner.unlock_run(run_dir)
+  runner.unlock_run(lock)
   result
 }
 
 # Resume for wait's auto-continue: another waiter that resumed first has already moved the lane to a later turn, so a lane that is no longer on seen_turns is left alone.
 proc resume_auto(root: Path, run_dir: Path, seen_turns: Int) -> Result[runner.LaneResult, Error] {
-  runner.lock_run(run_dir)?
+  let lock = runner.lock_run(run_dir)?
   let opts = arguments.ResumeOptions(run_dir: run_dir.display(), brief: null, continue_run: true, timeout_seconds: null)
   let result = resume_held(root, run_dir, opts, seen_turns)
-  runner.unlock_run(run_dir)
+  runner.unlock_run(lock)
   result
 }
 

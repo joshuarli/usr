@@ -260,7 +260,7 @@ done
 host="$1"
 shift
 printf 'SSH_HOST=%s\n' "$host" >> "${FAKE_SSH_LOG:?}"
-if [ -n "${FAKE_SSH_REQUIRE_LOCK:-}" ] && [ ! -d "$FAKE_SSH_REQUIRE_LOCK" ]; then
+if [ -n "${FAKE_SSH_REQUIRE_LOCK:-}" ] && perl -MFcntl=:flock -e 'open(my $f, ">>", $ARGV[0]) or exit 1; exit(flock($f, LOCK_EX | LOCK_NB) ? 0 : 1)' "$FAKE_SSH_REQUIRE_LOCK"; then
   echo "run directory lock not held" >&2
   exit 99
 fi
@@ -1120,8 +1120,8 @@ proc real_tmux_binary() -> Result[Str?, Error] {
 }
 
 # Two waiters auto-continuing the same waiting lane must not both start the next turn.
-# Two waiters over a lock whose owner crashed (dead pid, never released) must still continue once.
-proc test_claude_concurrent_waiters_reclaim_dead_lock(launcher: Path, scratch: Path) -> Result[Unit, Error] {
+# Two waiters over the lock file of an owner that crashed must still continue once.
+proc test_claude_concurrent_waiters_after_crashed_owner(launcher: Path, scratch: Path) -> Result[Unit, Error] {
   let r = rig(scratch, "claude_concurrent_dead_lock")?
   let out = fp"{r.root}/lane"
   let gate = fp"{r.root}/gate-2"
@@ -1132,8 +1132,7 @@ proc test_claude_concurrent_waiters_reclaim_dead_lock(launcher: Path, scratch: P
   let _ = run_claude(launcher, r, ["--tier", "worker", "--out", out.display()], env_m)?
   let first = wait_json(launcher, r, out, env_m)?
   assert_eq_str("turn 1 is waiting", exec_status(first)?, "ended-with-background-work")?
-  mkdir_p(fp"{out}/.lock")?
-  fp"{out}/.lock/pid".write("2147483000\n")?
+  fp"{out}/.run.lock".write("")?
   r.claude_log.write("")?
   r.tmux_log.write("")?
   let w1 = fp"{r.root}/w1.json"
@@ -1161,8 +1160,7 @@ proc test_claude_concurrent_waiters_reclaim_dead_lock(launcher: Path, scratch: P
   assert_eq_int("claude ran once for the continued turn", calls, 1)?
   let starts = r.tmux_log.read_text()?.split("NEW_SESSION=agent-run-lane-t2").len() - 1
   assert_eq_int("one tmux session was started for the continued turn", starts, 1)?
-  assert_true("the reclaimed lock is released", !fp"{out}/.lock".exists()?)?
-  assert_eq_int("no reclaim leftovers", [entry.name for entry in fs.children(out)? if entry.name.starts_with(".lock.stale.")].len(), 0)
+  assert_true("the lock is released", !lock_held(fp"{out}/.run.lock")?)
 }
 
 proc test_claude_concurrent_auto_continue(launcher: Path, scratch: Path) -> Result[Unit, Error] {
@@ -1461,25 +1459,33 @@ proc test_claude_record_before_start(launcher: Path, scratch: Path) -> Result[Un
   Ok()
 }
 
+# Whether another process holds the flock(2) lock on path.
+proc lock_held(lock: Path) -> Result[Bool, Error] {
+  let probe = invoke(p"/bin/sh", ["-c", "perl -MFcntl=:flock -e 'open(my $f, \">>\", $ARGV[0]) or exit 2; exit(flock($f, LOCK_EX | LOCK_NB) ? 0 : 1)' \"$1\"", "sh", lock.display()], {})?
+  if probe.code == 2 { return Err(TestError.Failed(f"cannot open {lock.display()}")) }
+  Ok(probe.code == 1)
+}
+
 # Concurrent launchers share one run.json: every ssh call of a status or resume must run under the run directory's lock.
 proc test_claude_run_directory_lock(launcher: Path, scratch: Path) -> Result[Unit, Error] {
   let r = rig(scratch, "claude_lock")?
   let out = fp"{r.root}/lane"
   let _ = run_claude(launcher, r, ["--tier", "scout", "--host", "fakehost", "--out", out.display()], {})?
   let _ = wait_json(launcher, r, out, {})?
-  let guarded: Map[Str] = {FAKE_SSH_REQUIRE_LOCK: f"{out.display()}/.lock"}
+  let guarded: Map[Str] = {FAKE_SSH_REQUIRE_LOCK: f"{out.display()}/.run.lock"}
   let status = invoke(launcher, ["status", out.display(), "--json"], rig_env(r, guarded))?
   assert_eq_int("status reads the lane under the lock", status.code, 0)?
   let resumed = invoke(launcher, ["resume", out.display(), "--continue"], rig_env(r, guarded))?
   assert_eq_int("resume runs under the lock", resumed.code, 0)?
   let waited = invoke(launcher, ["wait", out.display(), "--timeout", "60", "--json"], rig_env(r, guarded))?
   assert_eq_int("wait refreshes under the lock", waited.code, 0)?
-  assert_true("the lock is released", !fp"{out}/.lock".exists()?)?
-  mkdir_p(fp"{out}/.lock")?
-  fp"{out}/.lock/pid".write("2147483000\n")?
-  let stale = invoke(launcher, ["status", out.display(), "--json"], rig_env(r, {}))?
-  assert_eq_int("a lock whose owner is gone is taken over", stale.code, 0)?
-  assert_true("and released", !fp"{out}/.lock".exists()?)?
+  assert_true("the lock is released", !lock_held(fp"{out}/.run.lock")?)?
+  let order = fp"{r.root}/order"
+  let hold = "perl -MFcntl=:flock -e 'open(my $f, \">>\", $ARGV[0]) or die; flock($f, LOCK_EX) or die; open(my $o, \">>\", $ARGV[1]) or die; print $o \"held\\n\"; close $o; sleep 2; open($o, \">>\", $ARGV[1]) or die; print $o \"released\\n\"; close $o' \"$1\" \"$2\" & " +
+    "while ! [ -s \"$2\" ]; do sleep 0.1; done; \"$3\" status \"$4\" --json > /dev/null; echo \"status $?\" >> \"$2\"; wait"
+  let waited_out = invoke(p"/bin/sh", ["-c", hold, "sh", f"{out.display()}/.run.lock", order.display(), launcher.display(), out.display()], rig_env(r, {}))?
+  assert_eq_int("the holder and the waiting status finish", waited_out.code, 0)?
+  assert_eq_str("status waits for a live holder to release the lock", order.read_text()?, "held\nreleased\nstatus 0\n")?
   Ok()
 }
 
@@ -2044,7 +2050,7 @@ proc test_accept_dry_run_mutates_nothing(launcher: Path, scratch: Path) -> Resul
   assert_eq_str("origin refs are untouched", git_checked(git_env, ["--git-dir=" + r.origin.display(), "show-ref"])?, refs_before)?
   assert_eq_str("worktree list is untouched", git_checked(git_env, ["-C", r.repo.display(), "worktree", "list", "--porcelain"])?, worktrees_before)?
   assert_true("worktree directory still exists", r.lane.is_dir() ?? false)?
-  assert_true("no lock was left behind", !fp"{r.run_dir}/.lock".exists()?)?
+  assert_true("dry run takes no lock", !fp"{r.run_dir}/.run.lock".exists()?)?
   let log = r.gh_log.read_text()?
   assert_true("dry run only viewed the PR", !("[pr][merge]" in log))?
   Ok()
@@ -2427,8 +2433,8 @@ proc run_suite(argv: List[Str]) -> Result[Unit, Error] {
   print "ok: claude long run names keep distinct sessions"
   test_claude_concurrent_auto_continue(launcher, scratch)?
   print "ok: concurrent waiters continue a waiting lane once"
-  test_claude_concurrent_waiters_reclaim_dead_lock(launcher, scratch)?
-  print "ok: concurrent waiters reclaim a dead owner's lock and continue once"
+  test_claude_concurrent_waiters_after_crashed_owner(launcher, scratch)?
+  print "ok: concurrent waiters after a crashed lock owner continue once"
   test_claude_flag_hygiene(launcher, scratch)?
   print "ok: claude and codex refuse flags they would ignore"
   test_claude_real_tmux_resume(launcher, scratch)?

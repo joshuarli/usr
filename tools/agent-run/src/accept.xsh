@@ -610,9 +610,9 @@ proc build_plan(run_dir: Path, rec: record.RunRecord, spec: arguments.PrSpec, pr
 export proc accept_run(opts: arguments.AcceptOptions) -> Result[AcceptOutcome, Error] {
   let run_dir = runner.absolute_path(opts.run_dir)?
   if opts.dry_run { return accept_held(run_dir, opts) }
-  runner.lock_run(run_dir)?
+  let lock = runner.lock_run(run_dir)?
   let result = accept_held(run_dir, opts)
-  runner.unlock_run(run_dir)
+  runner.unlock_run(lock)
   result
 }
 

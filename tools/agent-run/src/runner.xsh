@@ -63,38 +63,46 @@ export pure sanitize_session(raw: Str) -> Str {
 # across its ssh calls (about 195s worst case), so the wait must exceed the longest hold.
 const LOCK_WAIT_SECONDS = 300
 
-## Take the run directory's lock (a `.lock` directory holding the owner's pid), waiting for another launcher to release it.
-## A lock whose owner is gone is taken over by renaming it aside (only one waiter wins the
-## rename), rechecking the pid inside the renamed directory before deleting it, and putting a
-## live owner's lock back. A pid-less lock is stale only once it is older than the grace a
-## just-started holder needs to write its pid. Lost updates to run.json are prevented only for
-## callers that hold it.
-export proc lock_run(run_dir: Path) -> Result[Unit, Error] {
-  let pid = process.current_pid()?
-  let lock = sh_quote(f"{run_dir.display()}/.lock")
-  let script = f"i=0; while ! mkdir {lock} 2>/dev/null; do " +
-    f"p=$(cat {lock}/pid 2>/dev/null); stale=; " +
-    r"""if [ -n "$p" ] && ! kill -0 "$p" 2>/dev/null; then stale=1; """ +
-    r"""elif [ -z "$p" ]; then m=$(stat -c %Y """ + lock + r""" 2>/dev/null || stat -f %m """ + lock + r""" 2>/dev/null || echo 0); case "$m" in ''|*[!0-9]*) m=$(date +%s);; esac; if [ $(( $(date +%s) - m )) -gt 60 ]; then stale=1; fi; fi; """ +
-    r"""if [ -n "$stale" ] && mv """ + lock + r""" """ + lock + r""".stale.$$ 2>/dev/null; then p2=$(cat """ + lock + r""".stale.$$/pid 2>/dev/null); if [ -n "$p2" ] && kill -0 "$p2" 2>/dev/null; then mv """ + lock + r""".stale.$$ """ + lock + r""" 2>/dev/null || rm -rf """ + lock + r""".stale.$$; elif [ -z "$p2" ]; then m2=$(stat -c %Y """ + lock + r""".stale.$$ 2>/dev/null || stat -f %m """ + lock + r""".stale.$$ 2>/dev/null || echo 0); case "$m2" in ''|*[!0-9]*) m2=$(date +%s);; esac; if [ $(( $(date +%s) - m2 )) -le 60 ]; then mv """ + lock + r""".stale.$$ """ + lock + r""" 2>/dev/null || rm -rf """ + lock + r""".stale.$$; else rm -rf """ + lock + r""".stale.$$; fi; else rm -rf """ + lock + r""".stale.$$; fi; continue; fi; """ +
-    f"i=$((i + 1)); if [ \"$i\" -ge {LOCK_WAIT_SECONDS * 5} ]; then echo 'run directory is locked by another agent-run: remove ' {lock} ' if no agent-run is using it' >&2; exit 1; fi; sleep 0.2; done; " +
-    f"printf '%s\\n' {pid} > {lock}/pid"
-  let held = ssh_run("localhost", script, p"/dev/null", LOCK_WAIT_SECONDS + 30)?
-  if held.code != 0 {
-    return Err(RunnerError.Failed(held.stderr.trim()))
+## The run directory's lock: a descriptor of this process holding an exclusive flock(2) on
+## `<run-dir>/.run.lock`. The kernel releases it when the descriptor closes, including when the
+## process dies, so a launcher that crashed leaves no stale lock.
+export type RunLock = { fd: Int }
+
+## Take the run directory's lock, waiting for another launcher to release it. Lost updates to
+## run.json are prevented only for callers that hold it.
+export proc lock_run(run_dir: Path) -> Result[RunLock, Error] {
+  # XSH has no lock call, so a child takes the lock on a descriptor it inherits from this
+  # process. Perl ships with macOS, which has no flock(1); flock(1) covers hosts without perl.
+  let inherited = unix.duplicate_fd(0, 10)?
+  unix.redirect_fd(inherited, fp"{run_dir}/.run.lock", true, true)?
+  let script = "if command -v perl >/dev/null 2>&1; then " +
+    r"""exec perl -MFcntl=:flock -e '$SIG{ALRM} = sub { exit 75 }; alarm $ARGV[1]; open(my $f, ">&=", $ARGV[0]) or die "agent-run: lock descriptor: $!\n"; flock($f, LOCK_EX) or die "agent-run: flock: $!\n"' """ +
+    f"{inherited} {LOCK_WAIT_SECONDS}; fi; " +
+    "command -v flock >/dev/null 2>&1 || { echo 'agent-run: neither perl nor flock is installed to lock the run directory' >&2; exit 127; }; " +
+    f"flock -w {LOCK_WAIT_SECONDS} {inherited} || exit 75"
+  let taken = ssh_run("localhost", script, p"/dev/null", LOCK_WAIT_SECONDS + 30)
+  # The lock stays on a close-on-exec copy, so later children (a tmux server) cannot inherit it.
+  let held = unix.duplicate_fd(inherited)
+  let _ = unix.close_fd(inherited)
+  let lock = RunLock(fd: held?)
+  let result = match taken {
+    Ok(found) => found
+    Err(failure) => {
+      unlock_run(lock)
+      return Err(failure)
+    }
   }
-  Ok()
+  if result.code == 0 { return Ok(lock) }
+  unlock_run(lock)
+  if result.code == 75 {
+    return Err(RunnerError.Failed(f"run directory {run_dir.display()} is still locked by another agent-run after {LOCK_WAIT_SECONDS}s"))
+  }
+  Err(RunnerError.Failed(result.stderr.trim()))
 }
 
-## Release the run directory's lock. A lock that is already gone is not an error.
-export proc unlock_run(run_dir: Path) {
-  let pid_file = fp"{run_dir}/.lock/pid"
-  let pid = process.current_pid() ?? -1
-  if (pid_file.read_text() ?? "").trim() == f"{pid}" {
-    let _ = pid_file.remove()
-    let lock = fp"{run_dir}/.lock"
-    if lock.exists() ?? false { let _ = lock.remove() }
-  }
+## Release the run directory's lock.
+export proc unlock_run(lock: RunLock) {
+  let _ = unix.close_fd(lock.fd)
 }
 
 ## Resolve raw against the working directory and normalize it.

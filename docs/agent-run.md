@@ -73,7 +73,7 @@ So **the waiting-phrase check is the primary signal** for a lane that ended whil
 
 ### Concurrent launchers
 
-`run.json` is read, changed and written by `status`, `wait`, `resume` and `list`, so each takes the run directory's lock (`<run-dir>/.lock`, a directory holding the owner's pid, waited for up to 120 seconds) around load, the host call and save. A lock whose owner has died is taken over. `resume` holds it across starting the turn. If `resume` cannot start the turn it puts the settled record back.
+`run.json` is read, changed and written by `status`, `wait`, `resume` and `list`, so each takes the run directory's lock (an exclusive `flock(2)` on `<run-dir>/.run.lock`, waited for up to 300 seconds) around load, the host call and save. The kernel releases the lock when its holder exits or dies, so a crashed launcher leaves none behind. Taking it needs `perl` or `flock` on the launching host. `resume` holds it across starting the turn. If `resume` cannot start the turn it puts the settled record back.
 
 ### Flags a command ignores are refused
 
