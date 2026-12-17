@@ -11,7 +11,7 @@
   "antigravity": true,
   "copilot": true,
   "fx": true,
-  "fx-worker": true,
+  "fx-worker": false,
   "muse": true,
   "deepseek": false,
   "openrouter": true
