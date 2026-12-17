@@ -389,6 +389,36 @@ proc agent_section(ctx: Context, log: Log) -> Result[Log, Error] {
   })
 }
 
+proc docker_current_context(location: Path) -> Str? {
+  return null when !is_file(location)
+  let text = match location.read_text() {
+    Ok(found) => found
+    Err(_) => { return null }
+  }
+  let value = match json.decode(text) {
+    Ok(found) => found
+    Err(_) => { return null }
+  }
+  let object = match value.require(Map[Any]) {
+    Ok(found) => found
+    Err(_) => { return null }
+  }
+  match object.get("currentContext") {
+    Ok(field) => match field.require(Str) {
+      Ok(context) => if context == "" { null } else { context }
+      Err(_) => null
+    }
+    Err(_) => null
+  }
+}
+
+proc docker_section(ctx: Context, log: Log) -> Result[Log, Error] {
+  let context = if let found = docker_current_context(fp"{ctx.target}/.docker/config.json") { found } else { return Ok(log) }
+  let endpoint = if ctx.platform == "darwin" { f"unix://{ctx.target}/.local/share/ctrs/run/docker.sock" } else { "unix:///run/ctrs/docker.sock" }
+  let quoted = json.encode(context) ?? context
+  Ok(warn(log, f"~/.docker/config.json sets currentContext {quoted}: the docker launcher targets ctrs for CLI calls while Docker SDK consumers resolve that context; export DOCKER_HOST={endpoint} to pin both to ctrs"))
+}
+
 proc macos_section(ctx: Context, log: Log, scratch: Path, quiet: Bool) -> Result[Log, Error] {
   var next = show(say(log, "macOS packages:"), quiet)
   match process.which("brew") {
@@ -441,6 +471,7 @@ proc inspect(ctx: Context, scratch: Path, quiet: Bool) -> Result[Log, Error] {
   log = show(tools_section(ctx, log, scratch)?, quiet)
   log = show(cached_tools_section(ctx, log)?, quiet)
   log = show(agent_section(ctx, log)?, quiet)
+  log = show(docker_section(ctx, log)?, quiet)
   if ctx.platform == "darwin" {
     log = macos_section(ctx, log, scratch, quiet)?
   } else {
