@@ -30,6 +30,7 @@ Unless simplification is the requested outcome, use only the relevant parts of t
   | Consequential uncertainty between whole designs | [architect](../architect/SKILL.md) |
   | Redundant or implementation-coupled tests | [test-audit](../test-audit/SKILL.md) |
 
+- **Eliminate before accelerating.** When cost is the concern, count the work the operation performs and remove unnecessary operations, state, dependencies and paths before optimizing what remains, following the [performance guidance](../../instructions/performance.md#fewer-then-faster).
 - **Complete one attributable change at a time.** Include affected callers and remove superseded internal machinery. Keep compatibility only for a supported consumer. Preserve checks at independent execution or trust boundaries even when they share a decision rule. Do not introduce a framework, mutable configuration, generic extension point, or dependency for a hypothetical second case. Skip cosmetic churn and unrelated fixes.
 - **Separate capability cuts.** Removing supported behavior or a guarantee requires authorization for that loss. Report such candidates separately and continue with justified in-scope simplifications. Missing usage evidence alone does not prove a feature unused. Do not change permissions, skip validation, weaken tests, or omit durable work to make the implementation look smaller.
 
