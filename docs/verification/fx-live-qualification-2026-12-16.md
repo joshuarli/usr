@@ -317,3 +317,53 @@ compaction/usage tests failed (ACP usage reported `24998/6391` and normalized
 tools/pi-subagent-bridge run test:fx` -> exit `0`, 46/46 tests passed;
 `TMPDIR="$PWD/.work/tmp" npm --prefix tools/pi-subagent-bridge run typecheck` ->
 exit `0`.
+
+## Addendum: fork accounting landed; supervisor discriminates (2026-12-16)
+
+FX fork F2 (`laputa-systems/fx @52cc33ae9`) now reports inclusive usage natively:
+its ACP `session/prompt` usage includes compaction and auxiliary `model_call`
+rows with provider attribution, and the fork's live proof records ACP usage
+equal to the session-log row totals (`114595` input / `12668` output including
+9 compactions). usr still pins upstream FX `0.0.20`
+(`tools/sync/build.pin.json`, `experiment/fx/pin.json`) until the F4 adoption,
+so the supervisor must account correctly for both binaries.
+
+**Discriminator.** `src/fx-acp-supervisor.ts` sums the appended session-log
+`model_call` rows two ways: all rows and `purpose=turn` rows only. Equality
+against ACP usage is exact-integer on available `inputTokens` and
+`outputTokens` (both must be present on both sides):
+
+1. ACP equals turn-only rows -> upstream shape; add auxiliary (compaction and
+   other non-turn) rows as before, `usage_source: "acp+events"`.
+2. Else ACP equals all rows -> fork shape; use ACP usage as-is,
+   `usage_source: "receipt"`, so compaction/auxiliary rows are not counted
+   twice.
+3. ACP missing with rows present -> sum all rows, `usage_source: "events"`
+   (unchanged).
+4. No usable rows or values -> receipt fallback (unchanged). Any ambiguous or
+   mismatched shape falls back to the current `acp+events` summation, never
+   silently undercounting, with its source recorded.
+
+`UsageTotals` `TOKEN_KEYS` cover snake_case and camelCase cache read/write and
+reasoning fields on both turn and compaction rows; `src/usage-record.ts`
+already maps FX's `cacheReadTokens`/`cacheWriteTokens` aliases, so whichever
+source wins preserves those fields in normalized `UsageRecord.tokens`. No FX
+pin or policy projection changed.
+
+**Regression evidence.** `test/fx.test.ts` gains a fork-shaped compaction
+fixture (same turn + compaction rows, ACP usage already inclusive), an
+events-only fixture, and keeps the upstream compaction-heavy, turn-only and
+CLI receipt-fallback tests. On the fork fixture the previous `acp+events`
+logic double-counted auxiliary rows, summing to inclusive
+`inputTokens=85572, outputTokens=17549, cacheReadTokens=54784,
+cacheWriteTokens=384, reasoningTokens=6810`; the discriminating supervisor
+reports ACP usage exactly: `inputTokens=55285, outputTokens=11970,
+cacheReadTokens=34560, cacheWriteTokens=320, reasoningTokens=6400` with
+`usage_source=receipt` and all five normalized token fields populated. Running
+the new fork test against the old supervisor exits `1` at
+`usage_source` (`acp+events` vs `receipt`); against the new supervisor:
+`env -u USR_NATIVE_PARENT TMPDIR="$PWD/.work/tmp" npm --prefix
+tools/pi-subagent-bridge run test:fx` -> exit `0`, 51/51 tests passed;
+`TMPDIR="$PWD/.work/tmp" npm --prefix tools/pi-subagent-bridge run typecheck`
+-> exit `0`; `env -u USR_NATIVE_PARENT TMPDIR="$PWD/.work/tmp" node --test
+tools/pi-subagent-bridge/test/usage-record.test.ts` -> exit `0`, 5/5 passed.

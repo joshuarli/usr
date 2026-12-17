@@ -747,6 +747,23 @@ function handle(m){
       ]);
       send({method:'session/update',params:{sessionId:sid,update:{sessionUpdate:'agent_message_chunk',content:{type:'text',text:'PROOF fixture\\nACCEPTANCE: met'}}}});
       return send({id:m.id,result:{stopReason:'end_turn',usage:{inputTokens:10,outputTokens:4,cacheReadTokens:5,cacheWriteTokens:2,reasoningTokens:3}}})}
+    if(mode==='fork-compaction'){
+      const turnIn=[4000,4000,4000,4000,4000,4998],turnOut=[1000,1000,1000,1000,1000,1391];
+      const compIn=[6057,6057,6057,6057,6059],compOut=[1115,1115,1115,1115,1119],compCache=[4000,4000,4000,4224,4000],compWrite=[64,0,0,0,0],compReason=[100,100,100,100,10];
+      appendCalls([
+        ...turnIn.map((v,i)=>({purpose:'turn',outcome:'completed',provider:'fixture',model:'fixture-model',input_tokens:v,output_tokens:turnOut[i]})),
+        ...compIn.map((v,i)=>({purpose:'compaction',outcome:'completed',provider:'fixture',model:'fixture-model',input_tokens:v,output_tokens:compOut[i],cache_read_tokens:compCache[i],cache_write_tokens:compWrite[i],reasoning_tokens:compReason[i]})),
+        {purpose:'compaction',outcome:'failed',provider:'fixture',model:'fixture-model',failure:'unavailable',input_tokens:null,output_tokens:null}
+      ]);
+      send({method:'session/update',params:{sessionId:sid,update:{sessionUpdate:'agent_message_chunk',content:{type:'text',text:'PROOF fixture\\nACCEPTANCE: met'}}}});
+      return send({id:m.id,result:{stopReason:'end_turn',usage:{inputTokens:55285,outputTokens:11970,cacheReadTokens:34560,cacheWriteTokens:320,reasoningTokens:6400}}})}
+    if(mode==='events-only'){
+      appendCalls([
+        {purpose:'turn',outcome:'completed',provider:'fixture',model:'fixture-model',input_tokens:100,output_tokens:20},
+        {purpose:'compaction',outcome:'completed',provider:'fixture',model:'fixture-model',input_tokens:300,output_tokens:30,cache_read_tokens:40,cache_write_tokens:5,reasoning_tokens:7}
+      ]);
+      send({method:'session/update',params:{sessionId:sid,update:{sessionUpdate:'agent_message_chunk',content:{type:'text',text:'PROOF fixture\\nACCEPTANCE: met'}}}});
+      return send({id:m.id,result:{stopReason:'end_turn'}})}
     send({method:'session/update',params:{sessionId:sid,update:{sessionUpdate:'tool_call',toolCallId:'t0',name:'read_file',status:'pending'}}});
     send({method:'session/update',params:{sessionId:sid,update:{sessionUpdate:'agent_message_chunk',content:{type:'text',text:'PROOF fixture\\nACCEPTANCE: met'}}}});
     return send({id:m.id,result:{stopReason:'end_turn',usage:{inputTokens:1,outputTokens:1}}})}
@@ -835,6 +852,45 @@ test("an ACP turn-only run keeps receipt turn usage without double-counting turn
     cache_read_tokens: 5, cache_write_tokens: 2, total_tokens: null,
   })
   assert.deepEqual((usage.native as Record<string, unknown>).acp_usage, receipt.usage)
+})
+
+test("an ACP fork-compaction run uses inclusive ACP usage as-is without double-counting compaction rows or dropping cache fields", async t => {
+  const f = acpFixture(t, "fork-compaction")
+  const admitted = await f.bridge.start(f.repo.cwd, "fixture", "worker", f.scope, "task")
+  const done = await acpSettled(f.bridge, f.repo.cwd, admitted.session_id)
+  assert.equal(done.state, "succeeded")
+  const receipt = JSON.parse(readFileSync(acpRun(f, admitted.session_id).output, "utf8"))
+  assert.deepEqual(receipt.usage, { inputTokens: 55285, outputTokens: 11970, cacheReadTokens: 34560, cacheWriteTokens: 320, reasoningTokens: 6400 })
+  assert.equal(receipt.usage_source, "receipt")
+  assert.deepEqual(receipt.inclusive_usage, receipt.usage)
+  const usage = done.usage as Exclude<typeof done.usage, "unknown">
+  assert.deepEqual(usage.tokens, {
+    input_tokens: 55285, output_tokens: 11970, reasoning_tokens: 6400,
+    cache_read_tokens: 34560, cache_write_tokens: 320, total_tokens: null,
+  })
+  assert.equal(usage.provenance, "reported")
+  const native = usage.native as Record<string, unknown>
+  assert.deepEqual(native.acp_usage, receipt.usage)
+  assert.equal(native.usage_source, "receipt")
+})
+
+test("an ACP run without receipt usage falls back to summed model_call rows", async t => {
+  const f = acpFixture(t, "events-only")
+  const admitted = await f.bridge.start(f.repo.cwd, "fixture", "worker", f.scope, "task")
+  const done = await acpSettled(f.bridge, f.repo.cwd, admitted.session_id)
+  assert.equal(done.state, "succeeded")
+  const receipt = JSON.parse(readFileSync(acpRun(f, admitted.session_id).output, "utf8"))
+  assert.equal(receipt.usage, null)
+  assert.equal(receipt.usage_source, "events")
+  assert.deepEqual(receipt.inclusive_usage, { inputTokens: 400, outputTokens: 50, cacheReadTokens: 40, cacheWriteTokens: 5, reasoningTokens: 7 })
+  const usage = done.usage as Exclude<typeof done.usage, "unknown">
+  assert.deepEqual(usage.tokens, {
+    input_tokens: 400, output_tokens: 50, reasoning_tokens: 7,
+    cache_read_tokens: 40, cache_write_tokens: 5, total_tokens: null,
+  })
+  const native = usage.native as Record<string, unknown>
+  assert.equal(native.acp_usage, null)
+  assert.equal(native.usage_source, "events")
 })
 
 test("a CLI FX run falls back to receipt usage and marks its source", async t => {

@@ -124,15 +124,22 @@ function sessionModelCalls(): ModelCallUsage[] | null {
   }
   return rows
 }
+function sameInputOutput(left: UsageTotals, right: UsageTotals): boolean {
+  return left.inputTokens !== null && right.inputTokens !== null && left.outputTokens !== null && right.outputTokens !== null
+    && left.inputTokens === right.inputTokens && left.outputTokens === right.outputTokens
+}
 function inclusiveUsage(): { inclusive_usage: UsageTotals | null; usage_source: UsageSource } {
   const rows = sessionModelCalls()
   if (rows === null || rows.length === 0) return { inclusive_usage: null, usage_source: "receipt" }
   const acp = tokensOf(usage)
+  const auxiliary = sumTokens(rows.filter(row => row.purpose === "auxiliary").map(row => row.tokens))
+  const all = sumTokens(rows.map(row => row.tokens))
   if (acp !== null) {
-    const auxiliary = sumTokens(rows.filter(row => row.purpose === "auxiliary").map(row => row.tokens))
+    const turns = sumTokens(rows.filter(row => row.purpose === "turn").map(row => row.tokens))
+    if (sameInputOutput(acp, turns)) return { inclusive_usage: addTokens(acp, auxiliary), usage_source: "acp+events" }
+    if (sameInputOutput(acp, all)) return { inclusive_usage: acp, usage_source: "receipt" }
     return { inclusive_usage: addTokens(acp, auxiliary), usage_source: "acp+events" }
   }
-  const all = sumTokens(rows.map(row => row.tokens))
   if (Object.values(all).some(value => value !== null)) return { inclusive_usage: all, usage_source: "events" }
   return { inclusive_usage: null, usage_source: "receipt" }
 }
