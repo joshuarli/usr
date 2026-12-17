@@ -2,6 +2,7 @@
   "pi-subagent-bridge": true,
   "claude": true,
   "codex": true,
+  "codex-bridge-worker": false,
   "pi": true,
   "opencode": true,
   "opencode-go": true,

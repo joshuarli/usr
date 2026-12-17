@@ -13,8 +13,7 @@ import { releaseOwnTerminalLease } from "./inspect.ts"
 import { acquireLock } from "./session-lock.ts"
 import { resolveSessionLocation, type SessionLocation } from "./session-location.ts"
 
-import { DELEGATION, DEVIN_BRIDGE_DISABLED, isBridgeTier, type BridgeTier } from "./tier-policy.ts"
-import { devinPreflight } from "./devin-provider.ts"
+import { DELEGATION, isBridgeTier, type BridgeTier } from "./tier-policy.ts"
 import { changes, currentBranch, git, laneHead, outside, readStateDir, stateDir } from "./git.ts"
 import {
   acceptanceClaim, attentionOf, fallbackNotice, fallbackSource, incompleteContinuation, inspectSession, observeExecution, piSteerReceipt, quota,
@@ -29,7 +28,7 @@ import {
 } from "./session.ts"
 import { PI_RUN_DEADLINE_MS } from "./tier-policy.ts"
 import type { Access, PlannedRun } from "./launch.ts"
-import { assertBridgeEnabled, assertBridgeParent, assertFxWorkerEnabled, bridgeDelegationEnabled, assertHarnessEnabled, bridgePiProviderEnabled, fxWorkerEnabled, harnessEnabled, OPENCODE_BRIDGE_DISABLED, type HarnessSwitches } from "./harnesses.ts"
+import { assertBridgeEnabled, assertBridgeParent, assertFxWorkerEnabled, bridgeDelegationEnabled, assertCodexBridgeWorkerEnabled, bridgePiProviderEnabled, codexBridgeWorkerEnabled, fxWorkerEnabled, OPENCODE_BRIDGE_DISABLED, type HarnessSwitches } from "./harnesses.ts"
 import { ROOT_PLANS, type CliExecutor, type CliPin, type PiSelection, type RootPlan } from "./policy.ts"
 import { parseScope, requiredText as required, type Scope } from "./scope.ts"
 import { beforeDeadline, deadlineTimeout, steerCleanup, steerDeadline, SteerDeadlineError } from "./steer-deadline.ts"
@@ -225,12 +224,12 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
   }
   function targetEnabled(target: ExhaustibleTarget): boolean {
     return bridgeDelegationEnabled(switches) && (target.executor === "pi" ? bridgePiProviderEnabled(target.selection.providerID, switches)
-      : target.executor === "fx" ? fxWorkerEnabled(switches) : harnessEnabled(target.executor, switches))
+      : target.executor === "fx" ? fxWorkerEnabled(switches) : codexBridgeWorkerEnabled(switches))
   }
   function assertTargetEnabled(target: ExhaustibleTarget): void {
     assertBridgeEnabled(switches)
     if (target.executor === "fx") { assertFxWorkerEnabled(switches); return }
-    if (target.executor !== "pi") { assertHarnessEnabled(target.executor, switches); return }
+    if (target.executor !== "pi") { assertCodexBridgeWorkerEnabled(switches); return }
     if (!targetEnabled(target)) throw new Error(`Pi provider ${target.selection.providerID} is disabled in harnesses.json`)
   }
   function fxTargetFor(plan: RootPlan): ProcessTarget | undefined {
@@ -242,7 +241,7 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
     if (plan.kind === "leaf") return targetEnabled(plan.target)
     return plan.pi.some(selection => targetEnabled({ executor: "pi", selection })) ||
       ("terminal" in plan && plan.terminal !== undefined && targetEnabled({ executor: "pi", selection: plan.terminal })) ||
-      (plan.kind !== "pi-only" && (harnessEnabled("codex", switches) ||
+      (plan.kind !== "pi-only" && (codexBridgeWorkerEnabled(switches) ||
         (plan.kind === "fx-fallback" && fxWorkerEnabled(switches)) ||
         (plan.kind === "codex-last" && fxTargetFor(plan) !== undefined)))
   }
@@ -315,7 +314,6 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
       assertBridgeEnabled(switches)
       const candidate = candidates[index]
       if (!bridgePiProviderEnabled(candidate.providerID, switches)) continue
-      if (candidate.providerID === "devin") continue // Existing bridge restriction is independent of the global switch.
       if (contributorModel(candidate.providerID, candidate.id) && !contributorAllowed(cwd)) continue
       const target = { executor: "pi" as const, selection: candidate }
       const exhausted = store.activeRoute(routeRef(target)!)
@@ -375,6 +373,7 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
       if (fxReason !== null) routes.push("FX route " + fxReason)
       throw new Error(routes.join("; ") + "; no unexhausted bridge route remains")
     }
+    if (!codexBridgeWorkerEnabled(switches)) throw new Error("No enabled bridge route remains; Codex bridge worker is disabled")
     return fallbackToCodex(s, plan, reason, detail)
   }
   async function fallbackToPiThenCodex(s: Session, plan: PiFallbackPlan, reason: string, detail?: unknown, skipped: string[] = []): Promise<Session> {
@@ -417,7 +416,7 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
         if (selection.providerID === "openrouter")
           await releaseOpenRouterProbe(s.cwd, { executor: "pi", providerID: selection.providerID, id: selection.id })
         if (error instanceof PreAdmissionError && next < candidates.length) {
-          if (plan.kind === "codex-last") transition(s, { executor: "codex", selection: plan.codex })
+          if (plan.kind === "codex-last" && codexBridgeWorkerEnabled(switches)) transition(s, { executor: "codex", selection: plan.codex })
           save(s)
           continue
         }
@@ -609,13 +608,11 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
         ? { backend: plan.target.executor, ...plan.target.selection, available: targetAvailable(plan.target) }
         : { backend: "none", model: null, available: false, issue: "No enabled routes for this tier in harnesses.json" }, fallback: null }
       const enabledPi = plan.pi.filter(pin => bridgePiProviderEnabled(pin.providerID, switches))
-      const devinModel = enabledPi.find(pin => pin.providerID === "devin")
       const piLanes = enabledPi.map(model => ({ backend: "pi", model,
         available: false,
-        issue: model.providerID === "devin" ? DEVIN_BRIDGE_DISABLED : OPENCODE_BRIDGE_DISABLED }))
+        issue: model.providerID === "openrouter" ? "OpenRouter ZDR/budget preflight required at admission" : OPENCODE_BRIDGE_DISABLED }))
       const piLane = piLanes[0] ?? null
       const none = { backend: "none", model: null, available: false, issue: "No enabled routes for this tier in harnesses.json" }
-      const devin = devinModel ? { backend: "pi", model: devinModel, available: false, issue: DEVIN_BRIDGE_DISABLED } : null
       const terminal = "terminal" in plan && plan.terminal !== undefined && bridgePiProviderEnabled(plan.terminal.providerID, switches)
         ? plan.terminal : null
       const terminalLane = terminal ? { backend: "pi", model: terminal,
@@ -623,12 +620,12 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
         issue: "Terminal OpenRouter route: admitted only after every included route, and only when the ZDR/budget preflight passes at admission" } : null
       if (plan.kind === "pi-only") return {
         primary: piLane ?? none, fallback: terminalLane, codex: null,
-        pi_fallback: null, devin, terminal: terminalLane,
+        pi_fallback: null, terminal: terminalLane,
         note: terminal
           ? "The expert lane admits its pinned provider, or the terminal OpenRouter route before any edit when the pinned lane cannot be admitted; no other fallback exists."
           : "The expert lane admits only its pinned provider; when it is disabled or unavailable, admission is blocked without fallback.",
       }
-      const codexLane = harnessEnabled("codex", switches)
+      const codexLane = codexBridgeWorkerEnabled(switches)
         ? { backend: "codex", ...plan.codex, available: targetAvailable({ executor: "codex", selection: plan.codex }) } : null
       const fxTarget = plan.kind === "fx-fallback" ? { executor: "fx" as const, selection: plan.fx }
         : fxTargetFor(plan)
@@ -640,7 +637,7 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
       return {
         primary: lanes[0] ?? none, fallback: lanes[1] ?? null,
         codex: codexLane, fx: fxLane, pi_fallback: piLane,
-        devin, terminal: terminalLane,
+        terminal: terminalLane,
       }
     },
     async start(cwd: unknown, title: unknown, tierInput: unknown, scopeInput: unknown, brief: unknown) {
@@ -678,7 +675,6 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
         for (const candidate of expertCandidates) {
           const target = { executor: "pi" as const, selection: candidate }
           if (!targetEnabled(target)) continue
-          if (candidate.providerID === "devin") { blocked.push("devin/" + candidate.id + " (" + DEVIN_BRIDGE_DISABLED + ")"); continue }
           const exhausted = store.activeRoute(routeRef(target)!)
           if (exhausted) { blocked.push(exhaustionLabel(target, exhausted)); continue }
           if (contributorModel(candidate.providerID, candidate.id) && !contributorAllowed(dir)) {
@@ -696,8 +692,6 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
           let available = false, issue: string | null = null
           try { available = (await api(candidate).modelCheck(dir)).available }
           catch (error) { issue = String(error) }
-          if (!available && !issue && candidate.providerID === "devin")
-            issue = devinPreflight().issue ?? "Devin SWE-2.1 is not authenticated in the Pi SDK"
           if (!available) {
             if (probeHeld) await releaseOpenRouterProbe(dir, routeRef(target)!)
             blocked.push(candidate.providerID + "/" + candidate.id + " variant " + candidate.variant + (issue ? " (" + issue + ")" : " (pinned Pi provider/model unavailable)"))
@@ -1023,6 +1017,7 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
         throw new Error(execution.executor === "fx" ? "FX native session identity is not bound; steering is unavailable until it is recorded" : "Worker session identity is not recorded; cannot restart after steering")
       if (execution.executor === "fx") fx?.preflightResume({ directory: s.cwd, logDirectory: stateDir(s.cwd), selection: execution.selection, access: accessFor(s), resume: sessionId })
       await beforeDeadline(admitEffect?.())
+      assertTargetEnabled(targetOf(s))
       ensureWorktree(stateDir(s.cwd), s.cwd, s.id)
       s.pending_steer = { note: steering, requested_at: new Date().toISOString(), phase: "signaling", caller_pid: process.pid, previous_output: run.output }
       save(s)
