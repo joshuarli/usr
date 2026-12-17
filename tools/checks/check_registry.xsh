@@ -458,7 +458,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       [".github/scripts/"], needs: ["node"]),
     chk("usr-hook", [USR_HOOK], ["env", "CARGO_TARGET_DIR=.work/target-usr-hook-test", "cargo", "test", "--quiet", "--release", "--locked",
       "--manifest-path", "tools/usr-hook/Cargo.toml"], ["tools/usr-hook/"], needs: ["cargo"]),
-    chk("usr-hook-notices", [USR_HOOK], py(["tools/usr-hook/test_notices.py"]), ["tools/usr-hook/"], tmpdir: true, needs: ["cargo"]),
+    chk("usr-hook-notices", [USR_HOOK], xt("notices", []), ["tools/usr-hook/", "dotfiles/notices-test.xsh", @XSH_TEST], tmpdir: true, needs: ["cargo"], xsh: true),
     chk("usr-hook-standards", [USR_HOOK, STANDARDS], xt("standards-native", []), ["tools/usr-hook/", "tools/standards/",
       "dotfiles/base/.local/bin/standards", "dotfiles/base/.agents/standards/", "dotfiles/standards-native-test.xsh", @XSH_TEST], tmpdir: true,
       needs: ["cargo"], xsh: true),
