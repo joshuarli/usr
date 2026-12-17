@@ -223,6 +223,8 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       needs: ["node"]),
     chk("bridge", [BRIDGE], ["npm", "test"], ["tools/pi-subagent-bridge/", @HARNESS_SWITCHES, "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"], cwd: "tools/pi-subagent-bridge", tmpdir: true,
       needs: ["npm"]),
+    chk("bridge-experiment-types", [BRIDGE], ["npm", "run", "typecheck:experiment"], ["tools/pi-subagent-bridge/", "tools/policy/"],
+      cwd: "tools/pi-subagent-bridge", tmpdir: true, needs: ["npm"]),
     chk("devin-provider", [DEVIN_PROVIDER], ["node", "--experimental-strip-types", "--test", "tools/pi-subagent-bridge/test/devin-provider.test.ts"],
       ["harnesses.json", "tools/pi-subagent-bridge/src/harnesses.ts",
       "tools/pi-subagent-bridge/src/tier-policy.ts", "tools/pi-subagent-bridge/test/devin-provider.test.ts"], needs: ["node"]),

@@ -258,7 +258,7 @@ test("a Pi fallback notice names the provider the task continued on", async () =
     assert.match(continued, new RegExp("continues on " + named + " via the Pi SDK"))
     assert.doesNotMatch(continued, new RegExp(other))
     const observation = { state: "failed", final_text: null, error: "429", usage: usageRecord(null, null, new Date().toISOString()),
-      pid: null, last_activity_ms: null, last_event: "", tool: null, pending_questions: [] }
+      pid: null, last_activity_ms: null, last_event: "", tool: null, pending_questions: [], session_id: null }
     const ended = await inspectSession(session, "/absent", realDeps(), { observation })
     assert.match(ended.notice ?? "", new RegExp("admitted to the pinned " + named + " fallback"))
     assert.doesNotMatch(ended.notice ?? "", new RegExp(other))

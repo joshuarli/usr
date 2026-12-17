@@ -20,7 +20,8 @@
     "test:no-pi": "node --test test/no-pi.test.ts",
     "test:runtime-contract": "node test/runtime-contract.mjs",
     "test:core": ".dev/bin/tsrs -p tsconfig.core.json --noEmit && node test/core.mjs",
-    "typecheck": ".dev/bin/tsrs -p tsconfig.json --noEmit"
+    "typecheck": ".dev/bin/tsrs -p tsconfig.json --noEmit",
+    "typecheck:experiment": ".dev/bin/tsrs -p tsconfig.experiment.json --noEmit"
   },
   "devDependencies": {
     "@types/node": "26.6.6",
