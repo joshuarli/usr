@@ -67,11 +67,27 @@ native launcher bypasses only its shim; tracked configuration still applies.
 The Copilot pilot requires the manual installation and qualification described
 in [Copilot setup](copilot-native.md); sync currently installs only its configuration and shim.
 
+## Work MCP scope
+
+`sh sync links` projects tracked work integrations only on the host whose short
+system hostname is exactly `sentry` (including `sentry.local`). On other hosts
+it omits the managed Sentry, Notion, Linear, Slack, GoCD, Devinfra (devinfra-mcp) and Hex MCP
+registrations from Codex, OpenCode and Muse, and explicitly disables Claude's
+Slack plugin. No authentication probes are needed. Agent-mail, native browsing,
+other plugins, models, and unrelated settings are preserved.
+
+The affected configurations are managed generated files; the existing link
+ownership and migration rules apply. This does not edit authentication caches,
+manually registered servers, or project configuration. After pulling this
+change, run `sh sync links` and start fresh harness sessions on each host.
+Schema-token and startup savings depend on the harness's discovery strategy
+and are not claimed without measurement.
+
 ## Configuration by harness
 
 | Harness | Native configuration and scope |
 | --- | --- |
-| Codex | Enables the native `browser@openai-bundled` plugin and, on macOS, its `node_repl` MCP companion. Linux links the shared `config.toml` with no `node_repl` entry; `sh sync links` generates the macOS `config.toml` as a regular file with `node_repl` paths derived from `$HOME`. The plugin framework is on, with `[plugins._default].enabled=false` and other plugin entries explicitly off. Keeps `daemon_auto_start=false`, Apps/remote plugins off, full computer-use plugins and `cua_repl` off, and the Sky notification callback removed. Terminal BEL notifications remain. |
+| Codex | Enables the native `browser@openai-bundled` plugin and, on macOS, its `node_repl` MCP companion. Linux generates the host-scoped `config.toml` with no `node_repl` entry; `sh sync links` generates the macOS `config.toml` as a regular file with `node_repl` paths derived from `$HOME`. The plugin framework is on, with `[plugins._default].enabled=false` and other plugin entries explicitly off. Keeps `daemon_auto_start=false`, Apps/remote plugins off, full computer-use plugins and `cua_repl` off, and the Sky notification callback removed. Terminal BEL notifications remain. |
 | Claude Code | `disableBundledSkills=true` removes vendor-bundled skills and model-visible built-in commands while retaining personal/project/plugin skills. Existing Remote Control and Workflows opt-outs remain. Chrome stays off by default through the shim; web search/fetch remain available. |
 | OpenCode v2 | Native browser, web search/fetch, MCP and native subagents remain enabled under the existing permissions. |
 | Devin | `auto_update=false` stops automatic downloads/installation; update checks may still occur. Other harness imports are disabled. Both modes keep native subagents enabled and ban the Pi bridge; see [Devin modes](agent-setup.md#devin-free-and-fusion-modes). |
