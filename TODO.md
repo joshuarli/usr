@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 225
+Next: 226
 
 ### USR-175 · P2 · A corrupted installed tool payload is reported current and never repaired
 
@@ -55,6 +55,16 @@ Next: 225
 - **Recommendation:** In laputa-systems/git-build, install the full libexec/git-core payload (or establish why the helpers are absent and stop stripping them), publish a release, and update the git pin in tools/sync. Acceptance: `~/.local/bin/git merge-octopus -h` prints usage instead of the unknown-command error, and a test rebase replaying an octopus merge completes with the pinned git.
 - **Fix with:** root-cause
 - **Effort:** S
+
+### USR-225 · P3 · docker CLI launcher and docker SDK consumers resolve different engines on one host
+
+- **Area:** Sync · tools
+- **Where:** the ctrs docker launcher (dotfiles base .local/bin/docker, docs/sync.md); `~/.docker/config.json` currentContext
+- **Problem:** On a synced mac the launcher sends `docker` CLI invocations to the ctrs engine, but programs that use the Docker Go SDK (for example minikube) resolve the daemon on their own through the docker config context or default socket paths. Image builds then land in ctrs while the SDK consumer looks them up in colima and reports them "not found", and the failure surfaces far from the cause (a Kubernetes pod image-pull error). Observed 2026-12-16 running minikube v1.39.0 against ctrs with `currentContext: colima` set and colima running; pinning `DOCKER_HOST` to one engine for the whole invocation is the workaround.
+- **Recommendation:** Decide and document the ownership rule for engine resolution on a synced host: whether the launcher should warn when the config context names a different running engine, whether doctor should report the divergence, or whether the answer stays "always export DOCKER_HOST". Acceptance: `sync doctor` or the launcher documents or reports the split before the first confusing failure, and docs/sync.md states the rule.
+- **Fix with:** root-cause
+- **Effort:** S
+
 
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
 
