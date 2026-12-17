@@ -168,12 +168,3 @@ Next: 224
 - **Effort:** M
 - **Blocked by:** hardware: a disposable macOS host to exercise setup/preference mutations and verify resulting state and recovery
 
-### USR-201 · P4 · mail.py has a type defect that needs a usr-hook release to fix
-
-- **Area:** agent-mail · types
-- **Where:** tools/mail/mail.py:335; tools/sync/usr-hook.pin.json
-- **Problem:** self.server_name, self.server_port = self.server_address[:2] assigns str | bytes | bytearray to str, so the registered ty check fails whenever mail.py changes. The usr-hook binary embeds mail.py and test_usr_hook_release requires the pinned release to match, so any mail.py edit needs a new usr-hook release and pin bump.
-- **Recommendation:** Assign host first and set self.server_name = str(host), then publish usr-hook and bump the pin in the same change. Acceptance: uvx ty check tools/mail/mail.py passes and test_usr_hook_release passes at the new pin.
-- **Fix with:** root-cause
-- **Effort:** S
-

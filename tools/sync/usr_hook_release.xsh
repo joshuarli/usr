@@ -81,7 +81,7 @@ export proc drifted_paths(root: Path, tag: Str, inputs: List[Str]) -> Result[Lis
 }
 
 proc fetch_text(url: Str) -> Result[Str, Error] {
-  let answer = net.request({url: url, timeout: TIMEOUT, headers: [{name: "User-Agent", value: "usr-hook-release"}]})?
+  let answer = net.request({url: url, method: "GET", timeout: TIMEOUT, headers: [{name: "User-Agent", value: "usr-hook-release"}]})?
   return Err(ReleaseError.Invalid(f"{url}: HTTP status {answer.status}")) when answer.status < 200 or answer.status >= 300
   Ok(answer.body.utf8()?)
 }
