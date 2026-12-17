@@ -11,7 +11,8 @@ use std::path::{Path, PathBuf};
 use crate::fallback::Reference;
 
 const DISK: &[u8] = include_bytes!("../../../dotfiles/base/.local/bin/agent-disk-pressure");
-const GUARD: &[u8] = include_bytes!("../../../dotfiles/base/.config/devin/hooks/pi-bridge-guard.py");
+const GUARD_LAUNCHER: &[u8] = include_bytes!("../../../dotfiles/base/.config/devin/hooks/pi-bridge-guard");
+const GUARD_SCRIPT: &[u8] = include_bytes!("../../../dotfiles/base/.config/devin/hooks/pi-bridge-guard.xsh");
 const MAIL_LAUNCHER: &[u8] = include_bytes!("../../../dotfiles/base/.local/bin/agent-mail");
 const MAIL: &[u8] = include_bytes!("../../../tools/mail/mail.py");
 
@@ -30,18 +31,27 @@ fn on_path(path: &OsStr, name: &str) -> Option<PathBuf> {
     })
 }
 
-/// `tools/mail/mail.py` as the `agent-mail` launcher resolves it: follow the launcher's
-/// symlinks, then go four directories up from the final link.
-fn mail_script(launcher: &Path) -> Option<PathBuf> {
+/// Follow a launcher's symlinks to its checkout file, then resolve a path from that checkout root.
+fn script_in_checkout(launcher: &Path, up: &str, relative: &str) -> Option<PathBuf> {
     let mut script = launcher.to_path_buf();
     for _ in 0..40 {
         let Ok(link) = std::fs::read_link(&script) else {
-            let root = script.parent()?.join("../../../..").canonicalize().ok()?;
-            return Some(root.join("tools/mail/mail.py"));
+            let root = script.parent()?.join(up).canonicalize().ok()?;
+            return Some(root.join(relative));
         };
         script = if link.is_absolute() { link } else { script.parent()?.join(link) };
     }
     None
+}
+
+/// `tools/mail/mail.py` as the `agent-mail` launcher resolves it.
+fn mail_script(launcher: &Path) -> Option<PathBuf> {
+    script_in_checkout(launcher, "../../../..", "tools/mail/mail.py")
+}
+
+/// `pi-bridge-guard.xsh` as the guard launcher resolves it.
+fn guard_script(launcher: &Path) -> Option<PathBuf> {
+    script_in_checkout(launcher, "../../../../..", "dotfiles/base/.config/devin/hooks/pi-bridge-guard.xsh")
 }
 
 pub fn current(reference: &Reference) -> bool {
@@ -49,7 +59,10 @@ pub fn current(reference: &Reference) -> bool {
     let home = Path::new(&home);
     match reference {
         Reference::Disk => same(&home.join(".local/bin/agent-disk-pressure"), DISK),
-        Reference::Guard => same(&home.join(".config/devin/hooks/pi-bridge-guard.py"), GUARD),
+        Reference::Guard => {
+            let launcher = home.join(".config/devin/hooks/pi-bridge-guard");
+            same(&launcher, GUARD_LAUNCHER) && guard_script(&launcher).is_some_and(|script| same(&script, GUARD_SCRIPT))
+        }
         Reference::Mail(_) => {
             let Some(launcher) = std::env::var_os("PATH").and_then(|path| on_path(&path, "agent-mail")) else {
                 return false;
@@ -102,14 +115,29 @@ mod tests {
     }
 
     #[test]
+    fn guard_script_follows_relative_links_from_the_final_launcher() {
+        let root = scratch("guard-links");
+        let hooks = root.join("checkout/dotfiles/base/.config/devin/hooks");
+        std::fs::create_dir_all(&hooks).unwrap();
+        std::fs::write(hooks.join("pi-bridge-guard"), GUARD_LAUNCHER).unwrap();
+        std::fs::create_dir_all(root.join("home/.config/devin/hooks")).unwrap();
+        std::os::unix::fs::symlink("../../../../checkout/dotfiles/base/.config/devin/hooks/pi-bridge-guard",
+                                   root.join("home/.config/devin/hooks/pi-bridge-guard")).unwrap();
+        let resolved = guard_script(&root.join("home/.config/devin/hooks/pi-bridge-guard")).unwrap();
+        assert_eq!(resolved,
+                   root.join("checkout").canonicalize().unwrap().join("dotfiles/base/.config/devin/hooks/pi-bridge-guard.xsh"));
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn a_changed_or_unreadable_reference_is_not_current() {
         let root = scratch("same");
-        let file = root.join("guard.py");
-        std::fs::write(&file, GUARD).unwrap();
-        assert!(same(&file, GUARD));
-        std::fs::write(&file, [GUARD, b"\n"].concat()).unwrap();
-        assert!(!same(&file, GUARD));
-        assert!(!same(&root.join("missing"), GUARD));
+        let file = root.join("guard.xsh");
+        std::fs::write(&file, GUARD_SCRIPT).unwrap();
+        assert!(same(&file, GUARD_SCRIPT));
+        std::fs::write(&file, [GUARD_SCRIPT, b"\n"].concat()).unwrap();
+        assert!(!same(&file, GUARD_SCRIPT));
+        assert!(!same(&root.join("missing"), GUARD_SCRIPT));
         std::fs::remove_dir_all(root).unwrap();
     }
 }

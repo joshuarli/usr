@@ -865,7 +865,7 @@ test("Devin free and Fusion modes stay native independently of the global bridge
         assert.equal(config.read_config_from.agents_standard, true)
         for (const source of ["claude", "cloud", "codex", "opencode", "cursor", "windsurf", "copilot", "kiro", "zed"])
           assert.equal(config.read_config_from[source], false, source)
-        assert.match(config.hooks.PreToolUse[0].hooks[0].command, /pi-bridge-guard\.py/)
+        assert.match(config.hooks.PreToolUse[0].hooks[0].command, /pi-bridge-guard"/)
 
         const instructions = content("dotfiles/base/.config/devin/AGENTS.md")
         assert.match(instructions, /Do not load `orchestrate` or call `decide`/)

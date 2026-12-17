@@ -19,25 +19,28 @@ pub enum Reference {
 /// The reference hook command line, as the `sh -c` hook command would run it.
 fn argv(reference: Reference) -> Vec<OsString> {
     let home = std::env::var_os("HOME").unwrap_or_default();
-    let mut path = home;
-    let (program, flags, script, rest): (&str, &[&str], &str, &[&str]) = match &reference {
-        Reference::Disk => ("python3", &["-I", "-S"], "/.local/bin/agent-disk-pressure", &["hook"]),
-        Reference::Standards => {
-            path.push("/.local/bin/standards");
-            return vec![path, "hook".into()];
+    match reference {
+        Reference::Disk => {
+            let mut path = home;
+            path.push("/.local/bin/agent-disk-pressure");
+            let mut argv: Vec<OsString> = vec!["python3".into(), "-I".into(), "-S".into()];
+            argv.extend(fixture_prelude());
+            argv.push(path);
+            argv.push("hook".into());
+            argv
         }
-        Reference::Guard => ("python3", &[], "/.config/devin/hooks/pi-bridge-guard.py", &[]),
-        Reference::Mail(event) => return vec!["agent-mail".into(), "hook".into(), event.into()],
-    };
-    path.push(script);
-    let mut argv: Vec<OsString> = vec![program.into()];
-    argv.extend(flags.iter().map(OsString::from));
-    if matches!(reference, Reference::Disk) {
-        argv.extend(fixture_prelude());
+        Reference::Standards => {
+            let mut path = home;
+            path.push("/.local/bin/standards");
+            vec![path, "hook".into()]
+        }
+        Reference::Guard => {
+            let mut path = home;
+            path.push("/.config/devin/hooks/pi-bridge-guard");
+            vec![path]
+        }
+        Reference::Mail(event) => vec!["agent-mail".into(), "hook".into(), event.into()],
     }
-    argv.push(path);
-    argv.extend(rest.iter().map(OsString::from));
-    argv
 }
 
 /// Test builds forward replay.py's controlled statvfs counters to the reference.

@@ -236,16 +236,16 @@ sh tools/sync/run-xsh.sh xsh_lock runtime release-<40-hex XSH revision>
 sh tools/sync/run-xsh.sh xsh_lock library <laputa-buildlib version>
 ```
 
-Both refuse a download or redirect that leaves HTTPS and replace the lock only whole. `runtime` downloads every target's `xsh-TAG-SUFFIX` asset and requires it to match the release's `.sha256` sidecar. `library` downloads the wheel from the stuff PyPI registry, checks every `buildlib/xsh` module except `*_test.xsh` against the wheel's `RECORD`, and fails unless the wheel holds every buildlib module `tools/sync/*.xsh` imports. `tools/sync/test_xsh_lock.xsh` covers both offline, and `--lock PATH` writes a lock elsewhere to compare it with the committed one. `tools/sync/test_xsh_acquire.py` runs the selector through `sh sync list` on disposable homes, pinning the runtime and modules the tests run (see [Replay tests](#replay-tests)). It covers cold and warm launches, wrong sizes and digests, truncated and oversized wheels, malformed locks, lock changes, symlinked, corrupted and foreign-writable entries, published modes, escaping members, signals during both fetches, concurrent first launches, selector conflicts and unsupported hosts. With `openssl` available it also serves the wheel from an HTTPS loopback server to cover redirects, a refused downgrade to HTTP, error statuses and oversized and stalled bodies. It checks that no Python runs: with `strace` on Linux it traces every `execve`, and elsewhere recording shims sit on `PATH`.
+Both refuse a download or redirect that leaves HTTPS and replace the lock only whole. `runtime` downloads every target's `xsh-TAG-SUFFIX` asset and requires it to match the release's `.sha256` sidecar. `library` downloads the wheel from the stuff PyPI registry, checks every `buildlib/xsh` module except `*_test.xsh` against the wheel's `RECORD`, and fails unless the wheel holds every buildlib module `tools/sync/*.xsh` imports. `tools/sync/test_xsh_lock.xsh` covers both offline, and `--lock PATH` writes a lock elsewhere to compare it with the committed one. `tools/sync/test_xsh_acquire.xsh` runs the selector through `sh sync list` on disposable homes, pinning the runtime and modules the tests run (see [Replay tests](#replay-tests)). It covers cold and warm launches, wrong sizes and digests, truncated and oversized wheels, malformed locks, lock changes, symlinked, corrupted and foreign-writable entries, published modes, escaping members, signals during both fetches, concurrent first launches, selector conflicts and unsupported hosts. With `openssl` available it also serves the wheel from an HTTPS loopback server to cover redirects, a refused downgrade to HTTP, error statuses and oversized and stalled bodies. It checks that no Python runs: with `strace` on Linux it traces every `execve`, and elsewhere recording shims sit on `PATH`.
 
 The module sets `SYNC_HOST_ROOT` to an empty scratch directory, so the real host's `/etc/home/install-mode` does not choose its profile; one case writes `server` there and checks the server profile. Its test CA is signed with SHA-256 by whichever `openssl` is first on `PATH`, including macOS's LibreSSL. For Linux arm64 on a macOS host, run it in Alpine as an unprivileged user, with `openssl` installed so the HTTPS classes run:
 
 ```sh
 docker run --rm --platform linux/arm64 --cap-add SYS_PTRACE -v "$PWD:/src:ro" \
   -v /abs/xsh-arm64-dir:/xsh:ro -v /abs/buildlib/src/buildlib/xsh:/buildlib:ro alpine:edge sh -c '
-    apk add -q python3 strace openssl && adduser -D q && mkdir -p /scratch && chown q /scratch &&
+    apk add -q strace openssl && adduser -D q && mkdir -p /scratch && chown q /scratch &&
     su q -c "cd /src && TMPDIR=/scratch SYNC_LINKS_XSH=/xsh/xsh SYNC_LINKS_XSH_BUILDLIB=/buildlib \
-      python3 -u tools/sync/test_xsh_acquire.py"'
+      sh tools/sync/run-xsh.sh test_xsh_acquire"'
 ```
 
 #### Local runtimes and the verification stamp

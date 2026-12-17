@@ -108,7 +108,7 @@ const SH_SHIM = Area(label: "`sh` shim and shared shell environment")
 const MDTOOL = Area(label: "a hook or `mdtool`")
 const PERF_GATE = Area(label: "`perf-gate-ready`")
 const GPU_GATE = Area(label: "`gpu-gate-ready`")
-const WOL = Area(label: "`src/wol.py`")
+const WOL = Area(label: "`src/wol.xsh`")
 const WIFI = Area(label: "`wifi` benchmark and SSID profiles (`wifi/`)")
 const SETUP_LINUX = Area(label: "`host/setup-linux`")
 const MACOS_SYNC = Area(label: "macOS sync side effects")
@@ -159,7 +159,7 @@ const STANDARDS_INPUTS = ["tools/standards/", "dotfiles/base/.local/bin/standard
 const BOOTSTRAP = ["bootstrap/buildlib-run", "bootstrap/python.lock"]
 const WORKER_REG = ["tools/pi/sync_bridge.py"]
 const XSH_RUNTIME = ["bootstrap/xsh-runtime.lock", "bootstrap/xsh-library.lock", "bootstrap/xsh-run", "bootstrap/xsh-library-run",
-  "tools/sync/xsh_prepared.py", "tools/sync/test_runtime_driver.xsh"]
+  "tools/sync/test_runtime_driver.xsh"]
 const WORKFLOW_LINT_INPUTS = ["tools/workflow-lint/", "dotfiles/base/.local/bin/workflow-lint", "bootstrap/xsh-runtime.lock", "bootstrap/xsh-run"]
 const PI_FIXTURE = ["harnesses.json", "dotfiles/base/.pi/agent/settings.json", "host/alpine/tools-server.txt", "host/macos/Brewfile"]
 const HOME_FIXTURE = ["harnesses.json", "host/alpine/tools-server.txt", "host/macos/Brewfile"]
@@ -272,8 +272,8 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     xsh_check("xsh-tools-release", "test_xsh_tools_release.xsh", [], runner: Xs, fixture: ["harnesses.json"], replayed: true),
     xsh_check("xsh-ownership", "test_xsh_ownership.xsh", [], runner: Xs, replayed: true),
     xsh_check("xsh-concurrency", "test_xsh_concurrency.xsh", [], runner: Xs, fixture: HOME_FIXTURE, replayed: true),
-    xsh_check("xsh-acquire", "test_xsh_acquire.py", [], fixture: ["sync", "harnesses.json", "tools/sync/tools.lock.json", "host/alpine/tools-server.txt"],
-      runner: Py),
+    xsh_check("xsh-acquire", "test_xsh_acquire.xsh", [], fixture: ["sync", "harnesses.json", "tools/sync/tools.lock.json", "host/alpine/tools-server.txt"],
+      runner: Xs),
     xsh_check("xsh-links", "test_links.xsh", [], runner: Xs, replayed: true),
     xsh_check("xsh-integration", "test_integration.xsh", [], runner: Xs, replayed: true),
     xsh_check("xsh-bridges", "test_xsh_bridges.xsh", [], runner: Xs, slow: true, replayed: true),

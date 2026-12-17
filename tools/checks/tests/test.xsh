@@ -7,7 +7,7 @@ use xsh_test
 const ALL_COMMANDS = ["node", "npm", "dash", "shellcheck", "uvx", "busybox"]
 const PER_PUSH_XSH = ["xsh-json-text", "xsh-lock", "xsh-prepared", "xsh-capabilities", "xsh-bridge-worker", "xsh-auth", "xsh-pi-tasks", "xsh-host", "xsh-fleet",
                       "xsh-uninstall", "xsh-recovery", "xsh-rollback", "xsh-tools-bundles", "xsh-tools-harness-a", "xsh-tools-harness-b", "xsh-tools-node",
-                      "xsh-tools-pi", "xsh-tools-release", "xsh-ownership", "xsh-concurrency", "xsh-acquire", "xsh-links", "xsh-integration"]
+                      "xsh-tools-pi", "xsh-tools-release", "xsh-ownership", "xsh-concurrency", "xsh-acquire", "xsh-links", "xsh-integration", "wol"]
 const SLOW_XSH = ["xsh-bridges", "xsh-doctor", "xsh-tools-archive"]
 const REPLAYED_XSH = ["xsh-auth", "xsh-bridges", "xsh-capabilities", "xsh-concurrency", "xsh-doctor", "xsh-fleet", "xsh-host", "xsh-integration", "xsh-json-text",
                       "xsh-links", "xsh-ownership", "xsh-pi-tasks", "xsh-prepared", "xsh-recovery", "xsh-rollback", "xsh-tools-archive", "xsh-tools-bundles",
@@ -302,21 +302,21 @@ proc platform_and_command_requirements_mark_checks_unrunnable() -> Result[Unit, 
 proc xsh_executor_and_runtime_changes_select_every_xsh_suite() -> Result[Unit, Error] {
   let everything = [@PER_PUSH_XSH, @SLOW_XSH]
   for location in ["tools/sync/sync_host.xsh", "bootstrap/xsh-runtime.lock", "bootstrap/xsh-library.lock", "bootstrap/xsh-run", "bootstrap/xsh-library-run",
-                   "tools/sync/xsh_prepared.py", "tools/sync/test_runtime_driver.xsh"] {
+                   "tools/sync/test_runtime_driver.xsh"] {
     let result = planned([location], linux_host)?
     subset(location, everything, ids_of(result))?
     xsh_test.expect(result.unmapped.is_empty(), f"{location} is unmapped")?
     let skipped = [item.check.id for item in result.checks if item.skip != null and item.check.id in everything]
     same_set(f"{location}: skipped", skipped, SLOW_XSH)?
   }
-  let fixture = ids_of(planned(["tools/sync/test_xsh_acquire.py"], linux_host)?)
-  xsh_test.expect("xsh-acquire" in fixture, "a Python XSH test module did not select its own check")?
-  xsh_test.expect(!("xsh-json-text" in fixture), "a Python XSH test module selected every XSH suite")
+  let fixture = ids_of(planned(["tools/sync/test_xsh_acquire.xsh"], linux_host)?)
+  xsh_test.expect("xsh-acquire" in fixture, "the acquisition test module did not select its own check")?
+  xsh_test.expect(!("xsh-json-text" in fixture), "the acquisition test module selected every XSH suite")
 }
 
 proc each_xsh_test_module_selects_its_own_check() -> Result[Unit, Error] {
   for pair in [Pair(path: "test_json_text.xsh", id: "xsh-json-text"), Pair(path: "test_xsh_host.xsh", id: "xsh-host"), Pair(path: "test_xsh_tools_pi.xsh", id: "xsh-tools-pi"),
-               Pair(path: "test_links.xsh", id: "xsh-links"), Pair(path: "test_integration.xsh", id: "xsh-integration"), Pair(path: "test_xsh_acquire.py", id: "xsh-acquire"),
+               Pair(path: "test_links.xsh", id: "xsh-links"), Pair(path: "test_integration.xsh", id: "xsh-integration"), Pair(path: "test_xsh_acquire.xsh", id: "xsh-acquire"),
                Pair(path: "test_xsh_concurrency.xsh", id: "xsh-concurrency"), Pair(path: "test_xsh_bridges.xsh", id: "xsh-bridges")] {
     xsh_test.expect(pair.id in ids_of(planned([f"tools/sync/{pair.path}"], linux_host)?), f"{pair.path} did not select {pair.id}")?
   }
