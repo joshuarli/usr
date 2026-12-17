@@ -850,6 +850,52 @@ proc ffmpeg_darwin_signatures_are_checked(c: xp.Case) -> Result[Unit, Error] {
   xp.expect([each for each in signed[0].commands if each.starts_with("codesign --verify --strict")].len() > 0, "no signature check")
 }
 
+proc player_vendored_releases_install_repeat_and_fail_cleanly(c: xp.Case) -> Result[Unit, Error] {
+  for platform in ["darwin", "linux"] {
+    player_host(c, platform)?
+    let missing_status = if platform == "linux" { 1 } else { 0 }
+    let steps = trace(c, ["player"], [plan("player_vendored_fresh"), plan("player_vendored_noop"), plan("player_vendored_failing_upgrade", 1), plan("player_vendored_upgrade"), plan("player_vendored_noop"), plan("player_vendored_missing_fontconfig", missing_status)])?
+    xp.has(f"{platform} fresh installed", steps[0].stderr.join(separator: "\n"), "✓ Installed")?
+    xp.has(f"{platform} repeat", steps[1].stderr.join(separator: "\n"), "player is current (v1)")?
+    xp.expect(".local/share/ffmpeg/pins/player" not in steps[0].home, f"{platform} fresh created a legacy ffmpeg runtime")?
+    xp.same_json(f"{platform} failed upgrade home", steps[2].home, steps[1].home)?
+    xp.has(f"{platform} upgraded", steps[3].stderr.join(separator: "\n"), "✓ Installed")?
+    xp.has(f"{platform} upgraded repeat", steps[4].stderr.join(separator: "\n"), "player is current (v2)")?
+    if platform == "linux" {
+      xp.same_json("refused upgrade home", steps[5].home, steps[4].home)?
+      let found = details(steps[5])?
+      xp.has("missing fontconfig detail", found[found.len() - 1], "does not bundle librust_fontconfig.so")?
+    } else {
+      xp.expect([each for each in steps[0].commands if each.starts_with("install_name_tool")].len() == 0, "new macOS player should not rewrite its rpath")?
+      xp.expect([each for each in steps[0].commands if each.starts_with("codesign --verify")].len() > 0, "new macOS player should verify its signature")?
+    }
+  }
+  Ok()
+}
+
+proc player_vendored_replaces_legacy_runtime(c: xp.Case) -> Result[Unit, Error] {
+  for platform in ["darwin", "linux"] {
+    player_host(c, platform)?
+    let steps = trace(c, ["player"], [plan("player_fresh"), plan("player_vendored_upgrade"), plan("player_vendored_noop")])?
+    present(steps[0], ".local/share/ffmpeg/pins/player")
+    xp.expect(".local/share/ffmpeg/pins/player" not in steps[1].home, f"{platform} legacy player runtime pin was not removed")?
+    present(steps[1], ".local/share/ffmpeg/current")
+    xp.has(f"{platform} upgraded", steps[1].stderr.join(separator: "\n"), "Installed")?
+    xp.has(f"{platform} repeat", steps[2].stderr.join(separator: "\n"), "player is current (v2)")?
+  }
+  Ok()
+}
+
+proc player_vendored_refuses_missing_fontconfig(c: xp.Case) -> Result[Unit, Error] {
+  player_host(c, "linux")?
+  let steps = trace(c, ["player"], [plan("player_vendored_missing_fontconfig", 1)])?
+  let found = details(steps[0])?
+  xp.has("detail", found[found.len() - 1], "does not bundle librust_fontconfig.so")?
+  let installed = [name for name in steps[0].home.keys() if name.starts_with(".local/share/player/")]
+  xp.same_json("no player residue", installed, [])?
+  Ok()
+}
+
 proc player_installs_steps(c: xp.Case, platform: Str) -> Result[Unit, Error] {
   player_host(c, platform)?
   let steps = compare(c, ["player"], [plan("player_fresh"), plan("noop"), plan("player_newer"), plan("player_retagged"), plan("player_damaged"), plan("player_forgotten", if platform == "darwin" { 1 } else { 0 })])?
@@ -1887,7 +1933,7 @@ proc bplist(entries: List[Entry]) -> Result[Bytes, Error] {
 
 type Player = {tag: Str = "v1", pin: Str = "9.0.2+" + b.R1, declared: Bool = true, etag: Str = "\"one\"", body: Bytes? = null, extension: Str = "", sums_digest: Str = "", sums: Bool = true,
                status: Int = 0, tags: List[List[Str]]? = null, feed: Bool = true, program: Str? = null, members: List[rig.Member]? = null, readme: Str? = null, plist: Bytes? = null,
-               unranged: Int = 0}
+               unranged: Int = 0, vendored: Bool = false}
 
 proc player_runtime(options: Player) -> List[Entry] {
   let name = [p_str("CFBundleName", "Player")]
@@ -1905,17 +1951,22 @@ proc player_release(c: xp.Case, options: Player = Player()) -> Result[Str, Error
   let script = b.bytes_of(options.program ?? "#!/bin/sh\nprintf 'player %s\\n' \"$*\" >> \"$HOME/../commands.log\"\nexit 0\n")
   let darwin = platform_of(c)? == "darwin"
   var stem = "player-x86_64-linux-musl"
-  var kind = if options.extension == "" { "tar.gz" } else { options.extension }
+  var kind = if options.extension == "" { if options.vendored { "tar.xz" } else { "tar.gz" } } else { options.extension }
   var packed = b.bytes_of("")
   if darwin {
     stem = "Player-aarch64-apple-darwin"
-    kind = if options.extension == "" { "zip" } else { options.extension }
+    kind = if options.extension == "" { if options.vendored { "tar.xz" } else { "zip" } } else { options.extension }
     let info = options.plist ?? xml_plist(player_runtime(options))
     let content = options.members ?? [rig.file("Player.app/Contents/MacOS/player", script, 0o755), rig.file("Player.app/Contents/Info.plist", info, 0o644)]
     packed = b.archived(c, content, if kind == "zip" { "zip" } else { "tar.xz" })?
   } else {
     let text = options.readme ?? (if options.declared { f"FFmpeg runtime: {options.pin}\n" } else { "" })
-    let content = options.members ?? [rig.file("player", script, 0o755), rig.file("README", b.bytes_of(text), 0o644)]
+    let content = options.members ?? (if options.vendored {
+      [rig.file("README", b.bytes_of(text), 0o644), rig.file("bin/player", script, 0o755),
+       rig.file("lib/librust_fontconfig.so.5.0.2", b.bytes_of("lib"), 0o644), rig.file("licenses/FFmpeg-COPYING.LGPLv2.1", b.bytes_of("lgpl"), 0o644)]
+    } else {
+      [rig.file("player", script, 0o755), rig.file("README", b.bytes_of(text), 0o644)]
+    })
     if kind == "tar.xz" { packed = b.archived(c, content, "tar.xz")? } else { packed = rig.packed(c, [{...each, mode: 0o644} for each in content], .Gzip)? }
   }
   packed = options.body ?? packed
@@ -2034,6 +2085,23 @@ proc player_acts(c: xp.Case, name: Str, arg: Any) -> Result[Unit, Error] {
   let second = f"{b.R2}"
   match name {
     "player_fresh" => served_player(c)
+    "player_vendored_fresh" => served_player(c, Player(pin: f"9.1+vendored-{b.SHA}", vendored: true))
+    "player_vendored_noop" => Ok()
+    "player_vendored_failing_upgrade" => {
+      let _ = player_release(c, Player(tag: "v2", pin: f"9.1+vendored-{b.OTHER}", vendored: true, tags: [["v2", "2026-03-02T00:00:00Z"], ["v1", "2026-01-02T00:00:00Z"]], etag: "\"two\"", program: "#!/bin/sh\nexit 5\n"))?
+      Ok()
+    }
+    "player_vendored_upgrade" => {
+      let _ = player_release(c, Player(tag: "v2", pin: f"9.1+vendored-{b.OTHER}", vendored: true, tags: [["v2", "2026-03-02T00:00:00Z"], ["v1", "2026-01-02T00:00:00Z"]], etag: "\"two\""))?
+      Ok()
+    }
+    "player_vendored_missing_fontconfig" => {
+      if darwin { return Ok() }
+      let text = f"FFmpeg runtime: 9.1+vendored-{b.SHA}\n"
+      served_player(c, Player(tag: "v3", pin: f"9.1+vendored-{b.SHA}", vendored: true, tags: [["v3", "2026-03-03T00:00:00Z"], ["v2", "2026-03-02T00:00:00Z"], ["v1", "2026-01-02T00:00:00Z"]], etag: "\"three\"",
+        members: [rig.file("README", b.bytes_of(text), 0o644), rig.file("bin/player", b.bytes_of("#!/bin/sh\nexit 0\n"), 0o755),
+                  rig.file("lib/libavformat.so.63", b.bytes_of("lib"), 0o644), rig.file("licenses/FFmpeg-COPYING.LGPLv2.1", b.bytes_of("lgpl"), 0o644)]))
+    }
     "pin_player_held" => {
       let _ = b.ffmpeg_with(c, b.runtime(platform_name_of(c)?, b.R1, "9.0.2"), b.Ffmpeg())?
       let _ = player_release(c, Player(tag: "v1"))?
@@ -2214,7 +2282,10 @@ proc cases() -> Result[List[Str], Error] {
     "player_binary_plists_and_layout_conflicts_match_python",
     "player_linux_layout_conflicts_match_python",
     "player_has_no_release_for_linux_aarch64_like_python",
-    "player_installs_a_dated_runtime_like_python"
+    "player_installs_a_dated_runtime_like_python",
+    "player_vendored_releases_install_repeat_and_fail_cleanly",
+    "player_vendored_replaces_legacy_runtime",
+    "player_vendored_refuses_missing_fontconfig"
   ] { found = found.push(f"{CLASS}.test_{name}") }
   Ok(found)
 }
@@ -2262,6 +2333,9 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "player_linux_layout_conflicts_match_python" => player_linux_layout_conflicts(c)
     "player_has_no_release_for_linux_aarch64_like_python" => player_has_no_release_for_linux_aarch64(c)
     "player_installs_a_dated_runtime_like_python" => player_installs_a_dated_runtime(c)
+    "player_vendored_releases_install_repeat_and_fail_cleanly" => player_vendored_releases_install_repeat_and_fail_cleanly(c)
+    "player_vendored_replaces_legacy_runtime" => player_vendored_replaces_legacy_runtime(c)
+    "player_vendored_refuses_missing_fontconfig" => player_vendored_refuses_missing_fontconfig(c)
     else => xp.fail(f"unknown case: {c.name}")
   }
 }
