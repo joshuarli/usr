@@ -30,7 +30,7 @@ export function optionalPiPort(switches?: HarnessSwitches): PiPort {
     inbox: async input => (await load()).inbox(input),
     messages: async input => (await load()).messages(input),
     interrupt: async input => (await load()).interrupt(input),
-    models: async input => !bridgePiProviderEnabled("opencode-go", switches) && !bridgePiProviderEnabled("devin", switches)
+    models: async input => !bridgePiProviderEnabled("opencode-go", switches) && !bridgePiProviderEnabled("openrouter", switches)
       ? [] : (await load("sdk")).models(input),
   }
 }

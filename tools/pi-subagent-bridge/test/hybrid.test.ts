@@ -234,22 +234,18 @@ test("writer prompts permit publishing only the assigned lane branch", async () 
   } finally { f.close() }
 })
 
-test("expert stays on its Devin SWE-2.1 max route and is blocked while Devin bridge lanes are disabled", async () => {
-  const devinMax = { providerID: "devin", id: "swe-2.1", variant: "max" }
+test("expert stays on its OpenRouter Max route; Devin is never admitted", async () => {
   const f = fixture()
   try {
     const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command, undefined, undefined, undefined, gateClosed)
     m.withDevin()
     const check = await bridge.modelCheck(f.cwd, "expert")
-    assert.deepEqual(check.primary.model, devinMax)
+    assert.deepEqual(check.primary.model, { providerID: "openrouter", id: "deepseek/deepseek-v4.1-flash-1214", variant: "max" })
     assert.equal(check.primary.available, false)
-    assert.match(JSON.stringify(check.primary), /Devin free-tier bridge lanes are disabled/)
-    assert.equal(check.fallback?.backend, "pi")
-    assert.deepEqual(check.fallback?.model, { providerID: "openrouter", id: "deepseek/deepseek-v4.1-flash-1214", variant: "max" })
-    assert.equal(check.fallback?.available, false)
-    assert.match(JSON.stringify(check.fallback), /ZDR\/budget preflight/)
+    assert.match(JSON.stringify(check.primary), /ZDR\/budget preflight/)
+    assert.equal(check.fallback, null)
     assert.equal(check.codex, null)
-    await assert.rejects(bridge.start(f.cwd, "escalate", "expert", f.scope, "Work"), /blocked.*Devin free-tier bridge lanes are disabled/s)
+    await assert.rejects(bridge.start(f.cwd, "escalate", "expert", f.scope, "Work"), /Expert admission blocked/)
     assert.equal(m.calls.length, 0)
   } finally { f.close() }
 })
@@ -490,7 +486,7 @@ test("a closed OpenRouter gate blocks the terminal route without launching Pi", 
   } finally { f.close() }
 })
 
-test("expert admits the terminal OpenRouter route when Devin cannot start", async () => {
+test("expert admits only the pinned OpenRouter Max route", async () => {
   const f = fixture()
   try {
     const m = fake(f.cwd)
@@ -1406,8 +1402,8 @@ test("the FX worker route is opt-in between Codex and the terminal route and exp
     }
     const expert = await makeRuntimeBridge(piAdapter(m.api), m.command, undefined, stub, { ...ALL_HARNESSES, "fx-worker": true }, gateOpen).modelCheck(f.cwd, "expert")
     assert.equal("fx" in expert, false)
-    assert.deepEqual(expert.primary.model, { providerID: "devin", id: "swe-2.1", variant: "max" })
-    assert.deepEqual(expert.fallback?.model, { providerID: "openrouter", id: "deepseek/deepseek-v4.1-flash-1214", variant: "max" })
+    assert.deepEqual(expert.primary.model, { providerID: "openrouter", id: "deepseek/deepseek-v4.1-flash-1214", variant: "max" })
+    assert.equal(expert.fallback, null)
   } finally { f.close() }
 })
 
@@ -2107,6 +2103,21 @@ test("disabled Codex is neither probed nor used and admission fails", async () =
     assert.equal((await bridge.modelCheck(f.cwd, "worker")).codex, null)
     await assert.rejects(bridge.start(f.cwd, "enabled Pi", "worker", f.scope, "Provide proof"), /terminal OpenRouter route also unavailable/)
     assert.equal(piCreates(m.calls).length, 0)
+    assert.equal(commandCalls(m.calls).length, 0)
+  } finally { f.close() }
+})
+
+test("Codex worker disabled skips its probe and launch and uses the existing terminal route", async () => {
+  const f = fixture()
+  try {
+    const m = fake(f.cwd)
+    m.withOpenRouter()
+    const command = { ...m.command, available: () => { throw new Error("disabled Codex probe") }, start: () => { throw new Error("disabled Codex launch") } }
+    const bridge = makeRuntimeBridge(piAdapter(m.api), command, undefined, undefined,
+      { ...ALL_HARNESSES, "codex-bridge-worker": false, "fx-worker": false }, gateOpen)
+    const check = await bridge.modelCheck(f.cwd, "worker")
+    assert.equal(check.codex, null)
+    assert.equal((await bridge.start(f.cwd, "worker-off", "worker", f.scope, "Work")).backend, "pi")
     assert.equal(commandCalls(m.calls).length, 0)
   } finally { f.close() }
 })

@@ -497,14 +497,19 @@ proc generated_policy_has_distinct_root_and_native_domains(fx: Fixture) -> Resul
   xsh_test.expect(tiers.len() == 4, f"unexpected tiers {json.encode(tiers)?}")?
   same_set("rootRoutes", pmap(policy, ["rootRoutes"])?.keys(), tiers)?
   same_set("goModels", pmap(policy, ["nativePi", "goModels"])?.keys(), tiers)?
-  same_set("devinModels", pmap(policy, ["nativePi", "devinModels"])?.keys(), tiers)?
+  same_set("openRouterModels", pmap(policy, ["nativePi", "openRouterModels"])?.keys(), tiers)?
+  xsh_test.expect("devinModels" not in pmap(policy, ["nativePi"])?.keys(), "Devin is native-only")?
   var executors: List[Str] = []
   for tier in tiers {
     for route in routes_for(tier)? {
       executors = executors + [route.executor]
       xsh_test.expect(harness[route.executor], f"{route.executor} is disabled")?
       if route.executor == "pi" {
+        xsh_test.expect(route.provider != "devin", "Devin is native-only")?
         xsh_test.expect(harness[route.provider], f"{route.provider} is disabled")?
+      }
+      if route.executor == "codex" {
+        xsh_test.expect(harness["codex-bridge-worker"], "Codex bridge workers are disabled")?
       }
       for family in banned {
         xsh_test.expect(route.model != family and !route.model.starts_with(family + "-"), f"{route.model} is a banned family")?
@@ -512,7 +517,7 @@ proc generated_policy_has_distinct_root_and_native_domains(fx: Fixture) -> Resul
     }
   }
   let expert_routes = routes_for("expert")?
-  xsh_test.expect(expert_routes.len() <= 1 or (expert_routes.len() == 2 and expert_routes[1].provider == "openrouter" and expert_routes[1].executor == "pi"), "more than one expert route")?
+  xsh_test.expect(expert_routes.len() <= 1 and (expert_routes.is_empty() or (expert_routes[0].provider == "openrouter" and expert_routes[0].executor == "pi")), "more than one expert route")?
   xsh_test.expect("antigravity" not in executors, "antigravity is a root route")?
   xsh_test.expect("god" not in pmap(policy, ["rootRoutes"])?.keys(), "god is a root route")?
   route_table()?

@@ -13,7 +13,7 @@ usage: harness-enabled [-h] [--version] [--auth-export | --launch ...]
 Check the current usr checkout's harness switches without starting or probing clients.
 
 positional arguments:
-  HARNESS        switch ID: antigravity, claude, codex, copilot,
+  HARNESS        switch ID: antigravity, claude, codex, codex-bridge-worker, copilot,
                  deepseek, devin, devin-free, fx, fx-worker, muse, opencode,
                  opencode-go, openrouter, pi, pi-subagent-bridge; aliases listed below
 

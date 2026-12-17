@@ -225,3 +225,5 @@ availability check have fixed meaning and are stated in the renderer prose, not
 exported. Independent
 bridge behavior tests establish approved routing and fallback behavior; matching
 generated representations alone does not establish policy correctness.
+
+`make toggle-codex-bridge-worker` independently controls Codex worker admission through the shared bridge. It defaults to off; native Codex and its ability to consume bridge workers are unchanged. Devin is native-only and has no worker switch.

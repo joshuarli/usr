@@ -6,7 +6,7 @@ export const HARNESS_IDS = ["antigravity", "claude", "codex", "copilot", "deepse
 ## The shared Pi subagent bridge switch; it does not disable any native harness.
 export const BRIDGE_ID = "pi-subagent-bridge"
 ## Every switch harnesses.json must name, and nothing else.
-export const SWITCH_IDS = ["antigravity", "claude", "codex", "copilot", "deepseek", "devin", "devin-free", "fx", "fx-worker",
+export const SWITCH_IDS = ["antigravity", "claude", "codex", "codex-bridge-worker", "copilot", "deepseek", "devin", "devin-free", "fx", "fx-worker",
                            "muse", "opencode", "opencode-go", "openrouter", "pi", "pi-subagent-bridge"]
 ## The command names harness-enabled accepts beside the switch IDs, each with the switch it means.
 export const CLI_HARNESSES = [["claude", "claude"], ["codex", "codex"], ["pi", "pi"], ["opencode", "opencode"],
@@ -168,7 +168,7 @@ export proc pi_launch_error(root: Path, argv: List[Str], switches: Map[Bool]) ->
     index += 1
   }
   if maintenance { return Ok(null) }
-  let disabled = [name for name in PI_PROVIDERS if !enabled(switches, name)]
+  let disabled = [name for name in PI_PROVIDERS if name == "devin" or !enabled(switches, name)]
   if disabled.is_empty() { return Ok(null) }
   let switchboard = fp"{root}/harnesses.json"
   if no_extensions {

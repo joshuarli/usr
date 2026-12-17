@@ -728,7 +728,8 @@ proc receipt_and_launcher_bytes(c: xp.Case) -> Result[Unit, Error] {
   xp.same_json("receipt pin", receipt.get("pin")?, json.decode(part(c, "pin")?)?)?
   xp.expect(launcher.starts_with("#!/bin/sh\n# Bundled in usr;"), "the launcher does not start with the bundled header")?
   xp.has("launcher", launcher, "export PI_OFFLINE=1 PI_SKIP_VERSION_CHECK=1 PI_PROGRAM_STATUS=1\n")?
-  xp.has("launcher", launcher, " \"$@\"\nfi\nexec node ")
+  xp.has("launcher", launcher, "\nesac\nexec node ")?
+  xp.expect("pi-devin-local" not in launcher, "Devin must not load in Pi")
 }
 
 proc uninstall_removes_every_managed_path(c: xp.Case) -> Result[Unit, Error] {

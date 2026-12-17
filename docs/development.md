@@ -31,7 +31,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | Pi bridge installation or MCP registration | `TMPDIR="$PWD/.work/tmp" sh tools/sync/run-xsh.sh test_pi_bridge_offline` (in a disposable checkout) |
 | Agent mail hub, clients, and hooks | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh mail` |
 | `tools/pi-subagent-bridge` | `node --experimental-strip-types --test tools/pi-subagent-bridge/test/worker-env.test.ts` and `(export TMPDIR="$PWD/.work/tmp"; cd tools/pi-subagent-bridge && npm test)`; run `./dev-install.sh` once first |
-| Devin provider preflight (`tools/pi-subagent-bridge/src/devin-provider.ts`) | `node --experimental-strip-types --test tools/pi-subagent-bridge/test/devin-provider.test.ts` |
+| Devin native-only provider isolation | `node --experimental-strip-types --test tools/pi-subagent-bridge/test/devin-provider.test.ts` |
 | Pi profile and extensions | `sh dotfiles/xsh-test.sh pi`, `node dotfiles/pi-provider-switches-test.mjs`, and `node tools/pi/test_provider_switches.mjs` (requires bridge development install; no provider requests) |
 | Alpine provisioner (`host/alpine`) | `TMPDIR="$PWD/.work/tmp" sh host/alpine/tests/static.sh tuning` and `TMPDIR="$PWD/.work/tmp" sh host/alpine/provision.sh --test`; run `sh host/alpine/tests/vm.sh` for behavior changes |
 | `cpu-guard` | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh cpu-guard` |

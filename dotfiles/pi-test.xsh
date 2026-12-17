@@ -1,8 +1,7 @@
 use xsh_test
 
 type Pin = {providerID: Str, id: Str, variant: Str}
-type Native = {goModels: Map[Pin], devinModels: Map[Pin], devinAgentNames: Map[Str], delegation: Map[List[Str]],
-               devinDelegation: Map[List[Str]], openRouterModels: Map[Pin], openRouterAgentNames: Map[Str],
+type Native = {goModels: Map[Pin], delegation: Map[List[Str]], openRouterModels: Map[Pin], openRouterAgentNames: Map[Str],
                openRouterDelegation: Map[List[Str]], tools: Map[List[Str]], maxSubagentDepth: Int, modelAllowlist: List[Str]}
 type Policy = {nativePi: Native, harnesses: Map[Bool]}
 type ScopeAgent = {allow: List[Str]}
@@ -122,9 +121,6 @@ proc expected_profiles(native: Native) -> Result[List[Profile], Error] {
   for {key: tier, value: pin} in native.goModels {
     profiles += [Profile(name: tier, pin: pin, children: native.delegation.get(tier)?, tools: native.tools.get(tier)?)]
   }
-  for {key: tier, value: pin} in native.devinModels {
-    profiles += [Profile(name: native.devinAgentNames.get(tier)?, pin: pin, children: native.devinDelegation.get(tier)?, tools: native.tools.get(tier)?)]
-  }
   for {key: tier, value: pin} in native.openRouterModels {
     profiles += [Profile(name: native.openRouterAgentNames.get(tier)?, pin: pin, children: native.openRouterDelegation.get(tier)?, tools: native.tools.get(tier)?)]
   }
@@ -160,7 +156,7 @@ proc agree(policy: Policy) -> Result[Unit, Error] {
   for model in native.modelAllowlist {
     xsh_test.same_int(f"allowlist {model}", [other for other in native.modelAllowlist if other == model].len(), 1)?
   }
-  let approved = [model_of(pin) for {value: pin} in native.goModels] + [model_of(pin) for {value: pin} in native.devinModels] + [model_of(pin) for {value: pin} in native.openRouterModels]
+  let approved = [model_of(pin) for {value: pin} in native.goModels] + [model_of(pin) for {value: pin} in native.openRouterModels]
   same_set("allowlist", native.modelAllowlist, approved)?
   let expected = expected_profiles(native)?
   let names = [entry.name for entry in expected]

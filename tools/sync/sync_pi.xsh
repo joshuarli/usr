@@ -511,11 +511,10 @@ export pure wrapper(root: Path, profile: Str) -> Str {
   let suffix = if profile == "full" { "ts" } else { "js" }
   let sdk = shell_quote(fp"{root}/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js".display())
   let subagent = shell_quote(fp"{root}/node_modules/pi-subagents/index.{suffix}".display())
-  let devin = shell_quote(fp"{root}/node_modules/pi-devin-local/extensions/index.js".display())
   let all = DOLLAR + "@"
   "#!/bin/sh\n# Bundled in usr; never install or update npm dependencies at runtime.\nset -eu\nexport PI_OFFLINE=1 PI_SKIP_VERSION_CHECK=1 PI_PROGRAM_STATUS=1\n" +
   "case \"" + DOLLAR + "{1:-}\" in\n  install|update) echo \"usr-managed Pi: use /pi-update to change packages\" >&2; exit 64;;\nesac\n" +
-  f"if [ -f {devin} ]; then\n  set -- --extension {devin} \"{all}\"\nfi\nexec node {sdk} --extension {subagent} \"{all}\"\n"
+  f"exec node {sdk} --extension {subagent} \"{all}\"\n"
 }
 
 proc inventory(root: Path) -> Result[Map[Any], Error] {

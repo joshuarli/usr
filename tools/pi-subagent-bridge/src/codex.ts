@@ -6,7 +6,7 @@ import { workerAlive, processStartTime, verifiedSignal, type CommandResult, type
 import { plannedCommand, type LaunchRequest } from "./launch.ts"
 import { fileURLToPath } from "node:url"
 import { isBannedModel } from "./policy.ts"
-import { assertBridgeEnabled, bridgeDelegationEnabled, assertHarnessEnabled, harnessEnabled, type HarnessSwitches } from "./harnesses.ts"
+import { assertBridgeEnabled, bridgeDelegationEnabled, assertCodexBridgeWorkerEnabled, codexBridgeWorkerEnabled, type HarnessSwitches } from "./harnesses.ts"
 import { workerEnvironment } from "./worker-env.ts"
 const children = new Map<number, ChildProcess>()
 type ExitStatus = { pid: number; code: number | null; signal: NodeJS.Signals | null }
@@ -40,7 +40,7 @@ function silentExitError(exit: ExitStatus): string {
     : "Codex exited on " + exit.signal + " without a terminal event"
 }
 export function codexAvailable(switches?: HarnessSwitches): boolean {
-  if (!bridgeDelegationEnabled(switches) || !harnessEnabled("codex", switches)) return false
+  if (!bridgeDelegationEnabled(switches) || !codexBridgeWorkerEnabled(switches)) return false
   try {
     const env = workerEnvironment()
     delete env.OPENAI_API_KEY
@@ -51,7 +51,7 @@ export function codexAvailable(switches?: HarnessSwitches): boolean {
 }
 export function startCodex(request: LaunchRequest, switches?: HarnessSwitches): CommandRun {
   assertBridgeEnabled(switches)
-  assertHarnessEnabled("codex", switches)
+  assertCodexBridgeWorkerEnabled(switches)
   const { directory, logDirectory, prompt: text, resume, selection: { model, effort }, access } = request
   if (isBannedModel(model)) throw new Error("Prohibited Codex model: " + model)
   const readOnly = access.kind === "read-only"

@@ -1,11 +1,10 @@
 /** Operational model policy. Pure data: safe to import in runtime, tests and generators. */
 import {
   DELEGATION, GO_TIER_MODELS, MAX_SUBAGENT_DEPTH,
-  DEVIN_TIER_MODELS, DEVIN_AGENT_NAMES, DEVIN_DELEGATION,
   OPENROUTER_TIER_MODELS, OPENROUTER_AGENT_NAMES, OPENROUTER_DELEGATION, OPENROUTER_ROUTING, OPENROUTER_THINKING_LEVEL_MAP,
   PI_MODEL_ALLOWLIST, TIER_TOOLS, FX_TIER_TOOLS, BRIDGE_TIERS, type Effort, type Tier, type BridgeTier,
 } from "./tier-policy.ts"
-import { HARNESS_SWITCHES, bridgeEnabled, bridgePiProviderEnabled, fxWorkerEnabled, harnessEnabled, type HarnessSwitches } from "./harnesses.ts"
+import { HARNESS_SWITCHES, bridgeEnabled, bridgePiProviderEnabled, codexBridgeWorkerEnabled, fxWorkerEnabled, type HarnessSwitches } from "./harnesses.ts"
 import { CAPABILITIES } from "./capabilities.ts"
 
 export type { Effort } from "./tier-policy.ts"
@@ -97,8 +96,7 @@ export const COPILOT_NATIVE = {
 
 /**
  * Ordered admission plan per admitted bridge tier. The lower tiers climb the
- * codex-last ladder without Devin; expert is pi-only on the pinned Devin SWE-2.1
- * max lane, which DEVIN_BRIDGE_DISABLED keeps blocked.
+ * codex-last ladder; expert admits only the existing ZDR OpenRouter Max route.
  */
 export const ROOT_PLANS = {
   scout: {
@@ -116,7 +114,7 @@ export const ROOT_PLANS = {
     pi: [GO_TIER_MODELS.worker], codex: CODEX_TIER_MODELS.worker, fx: FX_TIER_MODELS.worker,
     terminal: OPENROUTER_TIER_MODELS.worker,
   },
-  expert: { kind: "pi-only", pi: [DEVIN_TIER_MODELS.expert], terminal: OPENROUTER_TIER_MODELS.expert },
+  expert: { kind: "pi-only", pi: [OPENROUTER_TIER_MODELS.expert] },
 } as const satisfies Record<BridgeTier, AdmissionPlan>
 
 function piRoute(pin: PiSelection) {
@@ -132,7 +130,7 @@ export function routesOf(plan: AdmissionPlan, switches: HarnessSwitches = HARNES
   if (plan.terminal) configured.push(piRoute(plan.terminal))
   return configured.filter(route => route.executor === "pi"
     ? bridgePiProviderEnabled(route.providerID, switches)
-    : route.executor === "fx" ? fxWorkerEnabled(switches) : harnessEnabled(route.executor, switches))
+    : route.executor === "fx" ? fxWorkerEnabled(switches) : codexBridgeWorkerEnabled(switches))
 }
 
 export const OPENCODE_NATIVE = {
@@ -314,10 +312,7 @@ export function policyForHarnesses(harnesses: HarnessSwitches) {
     },
     nativePi: {
       goModels: GO_TIER_MODELS,
-      devinModels: DEVIN_TIER_MODELS,
-      devinAgentNames: DEVIN_AGENT_NAMES,
       delegation: DELEGATION,
-      devinDelegation: DEVIN_DELEGATION,
       openRouterModels: OPENROUTER_TIER_MODELS,
       openRouterAgentNames: OPENROUTER_AGENT_NAMES,
       openRouterDelegation: OPENROUTER_DELEGATION,

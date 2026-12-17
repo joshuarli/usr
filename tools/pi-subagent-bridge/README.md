@@ -37,14 +37,14 @@ replace the configured native harness permissions.
 
 <!-- policy:begin routing-summary -->
 <!-- Generated from tools/pi-subagent-bridge/src/policy.ts; run make generate. -->
-Bridge tiers: `scout`, `mechanic`, `worker`, `expert`. The `expert` tier admits only Pi `devin/swe-2.1` (`max`), plus the terminal OpenRouter route Pi `openrouter/deepseek/deepseek-v4.1-flash-1214` (`max`) when the pinned lane cannot be admitted; unavailable or exhausted capacity blocks the lane. Devin bridge lanes are currently blocked by free-tier throttling. The OpenRouter terminal route admits only `deepseek/deepseek-v4.1-flash-1214` at each tier's pinned effort, after every included route, under strict ZDR and spend gates that fail closed. Claude Code expert assignments use native subagents pinned to `opus` at `medium`. Top-level OpenCode, Devin, Antigravity, Copilot CLI and Muse parents keep their native expert agents. The `god` tier is native to Codex and Claude Code only and never a bridge tier. The model families `gemini-4-carbon` and `gpt-6-astra` and `gpt-6.1-astra` and `gpt-6.2-astra` and `claude-fable` and `fable` are prohibited, including every effort variant.
+Bridge tiers: `scout`, `mechanic`, `worker`, `expert`. The `expert` tier admits only Pi `openrouter/deepseek/deepseek-v4.1-flash-1214` (`max`); unavailable or exhausted capacity blocks the lane. Devin is native-only and never supplies bridge workers. Codex bridge workers are disabled; native Codex is unaffected. The OpenRouter terminal route admits only `deepseek/deepseek-v4.1-flash-1214` at each tier's pinned effort, after every included route, under strict ZDR and spend gates that fail closed. Claude Code expert assignments use native subagents pinned to `opus` at `medium`. Top-level OpenCode, Devin, Antigravity, Copilot CLI and Muse parents keep their native expert agents. The `god` tier is native to Codex and Claude Code only and never a bridge tier. The model families `gemini-4-carbon` and `gpt-6-astra` and `gpt-6.1-astra` and `gpt-6.2-astra` and `claude-fable` and `fable` are prohibited, including every effort variant.
 
 | Tier | Primary | Fallback (in order) |
 | --- | --- | --- |
-| scout | Codex `gpt-6-luna` (`medium`) | Pi `openrouter/deepseek/deepseek-v4.1-flash-1214` (`off`) |
-| mechanic | Codex `gpt-6-luna` (`high`) | Pi `openrouter/deepseek/deepseek-v4.1-flash-1214` (`low`) |
-| worker | Codex `gpt-6.1-terra` (`high`) | Pi `openrouter/deepseek/deepseek-v4.1-flash-1214` (`high`) |
-| expert | Pi `devin/swe-2.1` (`max`) | Pi `openrouter/deepseek/deepseek-v4.1-flash-1214` (`max`) |
+| scout | Pi `openrouter/deepseek/deepseek-v4.1-flash-1214` (`off`) | **None. Fail closed.** |
+| mechanic | Pi `openrouter/deepseek/deepseek-v4.1-flash-1214` (`low`) | **None. Fail closed.** |
+| worker | Pi `openrouter/deepseek/deepseek-v4.1-flash-1214` (`high`) | **None. Fail closed.** |
+| expert | Pi `openrouter/deepseek/deepseek-v4.1-flash-1214` (`max`) | **None. Fail closed.** |
 <!-- policy:end routing-summary -->
 
 Parents with native-only delegation use their prescribed native agents and check scope directly. Bridge-capable parents may use local scope registration for their native expert/fallback lanes, including sessions with `USR_DELEGATION=native`: `scope-check CWD SCOPE_JSON_FILE [BRANCH] --register TITLE` records a native lane, and `scope-check --lane ID` from its repository records its latest Git scope check. `campaign list` includes these lanes. This bookkeeping does not probe providers or admit a bridge worker (see `pi-subagent-bridge scope-check -h`).
@@ -56,7 +56,7 @@ Installation and MCP registration follow [`harnesses.json`](../../harnesses.json
 `sh sync plan`
 `sh sync doctor`
 
-The explicit CLI shim is installed at `~/.local/bin/pi-subagent-bridge`. No OpenCode service or `pi -p` is needed. A scoped SDK host loads only pi-subagents and calls its `spawn`/`resume` RPC. The package owns detached child execution, session continuation, and completion artifacts. Interactive Pi loads the locally bundled subagents extension through its managed launcher; no `pi install`, `pi update`, npm or npx runs on the Pi setup path. The scoped SDK bridge continues to load only subagents and (when needed) the Devin provider, never unrestricted Pi extension tools.
+The explicit CLI shim is installed at `~/.local/bin/pi-subagent-bridge`. No OpenCode service or `pi -p` is needed. A scoped SDK host loads only pi-subagents and calls its `spawn`/`resume` RPC. The package owns detached child execution, session continuation, and completion artifacts. Interactive Pi loads the locally bundled subagents extension through its managed launcher; no `pi install`, `pi update`, npm or npx runs on the Pi setup path. The scoped SDK bridge continues to load only subagents and the required scoped extensions, never unrestricted Pi extension tools.
 
 ## Core-only installation and checks
 
@@ -96,47 +96,9 @@ The [FX migration campaign](../../docs/roadmap.md#campaign-runtime-independent-w
 
 New ordinary sessions write schema 4 (`codex-last`); sessions admitted under the earlier codex-first plan keep schema-2 writes, and experimental leaf sessions use schema 3. Versions 1 to 3 remain readable. FX resume tokens are runtime-tagged and bound to the original worktree, native session, model/provider/effort and private connection/control settings.
 
-## Devin SWE-2.1
+## Native-only Devin
 
-`devin/swe-2.1` is an explicitly pinned **last** Pi fallback for every bridge
-tier, each at its own free thinking level: `low` for `devin-scout`, `medium`
-for `devin-mechanic`, `high` for `devin-worker` and `max` for `devin-expert`.
-The default Codex/Command/OpenCode routes and the other Pi routes are
-unchanged. The provider is supplied by a hash-verified `pi-build` release,
-never a local `pi install`. See [pi-build PR #5](https://github.com/joshuarli/pi-build/pull/5).
-Only the four admitted variants are allowed by the typed tier policy; the
-free-but-not-pinned `xhigh` and the metered `-lightning` variants are not
-admitted. Unavailability cannot authorize another effort level or tier.
-
-On the target machine, `sh sync` installs the Devin CLI (`sh sync tools
-devin`) and the pinned `pi-build` runtime that bundles `pi-devin-local`.
-Sign in once with `devin auth login`, then seed Pi's credential store and
-model catalog without the interactive `/login` flow: run the bundled
-`pi-devin-local` extension through the Pi SDK with `PI_OFFLINE` unset
-(a single `-p` prompt is enough — extension startup refreshes
-`~/.cache/pi-devin/models.json`), and store the CLI `windsurf_api_key`
-as the provider's `oauth` entry in `~/.pi/agent/auth.json`. Verify that
-`swe-2-1-low`, `swe-2-1-medium` and `swe-2-1-high` appear in the catalog.
-`devin models` and `devin models list --format json` report the SWE-2.1 family
-with `cost_tier: "Free"` and no `cost_summary` on the current Max plan;
-`devin auth status` reports the plan. A catalog entry alone does not prove
-entitlement. For an explicit experiment, launch a native `devin-*` profile
-through the Pi subagent tool. Scoped bridge workers start `PI_OFFLINE=1`,
-so no live catalog bootstrap is attempted; missing credentials/cache fail
-before admission. No tokens or account data are copied into the repo.
-
-Offline fixture checks do not prove free entitlement, streaming or tool
-loops; the owner must run an actual SWE-2.1 tool-and-resume test.
-
-The retired SWE-2 Flash lane was observed in production (2026-11-24, stuff and
-buildlib) to meet narrow, well-specified acceptance proofs with sound code and
-behaviour tests, but under a mutation gate it deleted an archive path-escape
-check and other defensive code to kill surviving mutants, and its tests
-assumed the macOS host triple, failing on Linux runners. That observation is
-about the retired model, not evidence for SWE-2.1; brief and review Devin work
-as the
-[orchestrate skill](../../dotfiles/base/.agents/skills/orchestrate/SKILL.md)
-describes.
+Devin never supplies Pi or bridge workers. Its launcher, native agents, and free/Fusion switch remain independent. Existing bridge records can be inspected but cannot relaunch Devin.
 
 ## Bounded native Pi nesting
 

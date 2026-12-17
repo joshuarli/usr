@@ -1,7 +1,6 @@
 import { basename, join } from "node:path"
 import { existsSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
-import { tierForModel, PI_RUN_DEADLINE_MS, DEVIN_AGENT_NAMES, OPENROUTER_AGENT_NAMES, OPENROUTER_PROVIDER_ID, isDevinTier, type Tier } from "./tier-policy.ts"
-import { DEVIN_PROVIDER } from "./devin-provider.ts"
+import { tierForModel, PI_RUN_DEADLINE_MS, OPENROUTER_AGENT_NAMES, OPENROUTER_PROVIDER_ID, type Tier } from "./tier-policy.ts"
 
 export type Job = {
   cwd: string
@@ -156,11 +155,11 @@ export function artifactResult(sessionDir: string, asyncDir: string | null, runI
 
 
 export function dispatchParams(job: Job): Record<string, unknown> {
+  if (job.model.providerID === "devin") throw new Error("Devin is native-only")
   const deadline = { timeoutMs: PI_RUN_DEADLINE_MS }
   if (job.priorRunId) return { id: job.priorRunId, message: job.prompt, ...deadline }
   const tier = role(job)
   let agent: string = tier
-  if (job.model.providerID === DEVIN_PROVIDER && isDevinTier(tier)) agent = DEVIN_AGENT_NAMES[tier]
   if (job.model.providerID === OPENROUTER_PROVIDER_ID) agent = OPENROUTER_AGENT_NAMES[tier]
   return {
     agent, task: job.prompt, async: true, cwd: job.cwd, worktree: false,

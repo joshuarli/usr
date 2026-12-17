@@ -6,7 +6,7 @@ export const HARNESS_IDS = [
   "devin", "antigravity", "copilot", "fx", "muse", "deepseek", "openrouter",
 ] as const
 export type HarnessId = (typeof HARNESS_IDS)[number]
-export const SWITCH_IDS = [...HARNESS_IDS, "pi-subagent-bridge", "devin-free", "fx-worker"] as const
+export const SWITCH_IDS = [...HARNESS_IDS, "pi-subagent-bridge", "devin-free", "fx-worker", "codex-bridge-worker"] as const
 export type SwitchId = (typeof SWITCH_IDS)[number]
 export type HarnessSwitches = Readonly<Record<SwitchId, boolean>>
 
@@ -40,6 +40,15 @@ export const HARNESS_SWITCHES: HarnessSwitches = readHarnessSwitches()
 
 export function harnessEnabled(id: HarnessId, switches: HarnessSwitches = readHarnessSwitches()): boolean {
   return switches[id]
+}
+
+export function codexBridgeWorkerEnabled(switches: HarnessSwitches = readHarnessSwitches()): boolean {
+  return switches.codex && switches["codex-bridge-worker"]
+}
+
+export function assertCodexBridgeWorkerEnabled(switches?: HarnessSwitches): void {
+  assertHarnessEnabled("codex", switches)
+  if (!codexBridgeWorkerEnabled(switches)) throw new Error("Codex bridge worker is disabled in harnesses.json")
 }
 
 export function fxWorkerEnabled(switches: HarnessSwitches = readHarnessSwitches()): boolean {
@@ -99,7 +108,8 @@ export function assertBridgeOwnerAccess(method: unknown): void {
 export function piProviderEnabled(providerID: string, switches: HarnessSwitches = readHarnessSwitches()): boolean {
   if (!switches.pi) return false
   if (providerID === "opencode-go") return switches["opencode-go"]
-  if (providerID === "devin") return switches.devin
+  // Devin belongs exclusively to its native harness.
+  if (providerID === "devin") return false
   if (providerID === "openrouter") return switches.openrouter
   return false
 }
