@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 224
+Next: 225
 
 ### USR-175 · P2 · A corrupted installed tool payload is reported current and never repaired
 
@@ -46,6 +46,15 @@ Next: 224
 - **Where:** tools/sync/build.pin.json player x86_64-linux-musl asset; player release (laputa); evidence docs/verification/xsh-live-linux-x86_64-2026-12-16.md
 - **Problem:** Native Linux x86_64 QEMU lifecycle (2026-12-16): tool:player is an x86_64-only default tool and fails all 3 apply attempts with 'Error loading shared library librust_fontconfig.so.5.0.2: No such file or directory (needed by .../player/releases/.tmp.../bin/player)'. apply rc1, doctor rc1 (player launcher missing) on every attempt; Linux x86_64 therefore not qualified. arm64 never installs player, so the defect was invisible. The failed install also leaves a 213-entry unrecorded FFmpeg runtime release dir (claims happen only on success).
 - **Recommendation:** Determine whether the x86_64-linux-musl player asset fails to bundle librust_fontconfig (fix in the player release build -> new pin) or usr selects the wrong asset/lib path. Acceptance: fresh x86_64 guest apply rc0 with player launcher present and smoke rc0; failed-install residue either claimed for uninstall or removed on failure rollback.
+- **Fix with:** root-cause
+- **Effort:** S
+
+### USR-224 · P2 · The pinned git release omits the merge strategy helpers, breaking octopus merge replay
+
+- **Area:** Sync · tools
+- **Where:** laputa-systems/git-build release git-2.56.0-aarch64-apple-darwin.tar.xz; installed at ~/.local/share/buildlib/cache/git/6680820aa552fef036da99682bfcde9f71729b539b28477265119ea3d210ce26
+- **Problem:** The installed libexec/git-core holds only 13 entries and none of the merge helpers. `git merge-octopus` fails with "'merge-octopus' is not a git command", so `git rebase --rebase-merges` cannot replay octopus merges with the pinned git. Homebrew git 2.56.1 ships libexec/git-core/git-merge-octopus, and upstream git still installs the merge-octopus and merge-resolve shell helpers, so the release packaging drops them. Found 2026-12-15 when a topology-preserving rebase of devinfra-deployment-service (588 steps, lane octopus merges) failed partway; the rebase was finished with Homebrew git.
+- **Recommendation:** In laputa-systems/git-build, install the full libexec/git-core payload (or establish why the helpers are absent and stop stripping them), publish a release, and update the git pin in tools/sync. Acceptance: `~/.local/bin/git merge-octopus -h` prints usage instead of the unknown-command error, and a test rebase replaying an octopus merge completes with the pinned git.
 - **Fix with:** root-cause
 - **Effort:** S
 
