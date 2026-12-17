@@ -84,7 +84,10 @@ function addTokens(base: UsageTotals, extra: UsageTotals): UsageTotals {
   })
 }
 function modelCallPurpose(value: unknown): ModelCallPurpose {
-  return value === undefined || value === "turn" ? "turn" : "auxiliary"
+  if (value === undefined || value === "turn") return "turn"
+  if (value === "compaction" || value === "cache_warming" || value === "auxiliary") return "auxiliary"
+  accountingNote(`unknown model_call purpose ${JSON.stringify(value)} counted as auxiliary`)
+  return "auxiliary"
 }
 
 const job = JSON.parse(readFileSync(process.argv[2]!, "utf8")) as AcpJob
@@ -98,16 +101,16 @@ let sessionLogPath: string | null = null, sessionLogBaseline: number | null = nu
 function sessionModelCalls(): ModelCallUsage[] | null {
   if (!sessionLogPath || sessionLogBaseline === null) return null
   let size: number
-  try { size = statSync(sessionLogPath).size } catch { return null }
+  try { size = statSync(sessionLogPath).size } catch (failure) { accountingNote(`session log unreadable (${failure instanceof Error ? failure.message : String(failure)})`); return null }
   const length = size - sessionLogBaseline
-  if (length < 0 || length > MAX_SESSION_LOG_BYTES) return null
+  if (length < 0 || length > MAX_SESSION_LOG_BYTES) { accountingNote(`session log delta ${length} outside accounting bounds`); return null }
   if (length === 0) return []
   const bytes = Buffer.alloc(length)
   let got = 0
   try {
     const fd = openSync(sessionLogPath, "r")
     try { got = readSync(fd, bytes, 0, length, sessionLogBaseline) } finally { closeSync(fd) }
-  } catch { return null }
+  } catch (failure) { accountingNote(`session log read failed (${failure instanceof Error ? failure.message : String(failure)})`); return null }
   const chunk = bytes.subarray(0, got).toString("utf8")
   const lastNewline = chunk.lastIndexOf("\n")
   if (lastNewline < 0) return []
@@ -115,7 +118,7 @@ function sessionModelCalls(): ModelCallUsage[] | null {
   for (const line of chunk.slice(0, lastNewline).split("\n")) {
     if (!line.trim()) continue
     let value: unknown
-    try { value = JSON.parse(line) } catch { return null }
+    try { value = JSON.parse(line) } catch (failure) { accountingNote(`session log line unparseable (${failure instanceof Error ? failure.message : String(failure)})`); return null }
     if (!recordValue(value) || value.type !== "model_call" || !recordValue(value.data)) continue
     const tokens = tokensOf(value.data)
     rows.push({ purpose: modelCallPurpose(value.data.purpose), tokens: tokens ?? {
@@ -128,6 +131,17 @@ function sameInputOutput(left: UsageTotals, right: UsageTotals): boolean {
   return left.inputTokens !== null && right.inputTokens !== null && left.outputTokens !== null && right.outputTokens !== null
     && left.inputTokens === right.inputTokens && left.outputTokens === right.outputTokens
 }
+function addAuxiliaryUnlessInclusive(acp: UsageTotals, all: UsageTotals, auxiliary: UsageTotals): UsageTotals {
+  return mapTokens(field => {
+    const base = acp[field], total = all[field], extra = auxiliary[field]
+    if (extra === null) return base
+    if (base === null) return extra
+    return base === total ? base : base + extra
+  })
+}
+function accountingNote(message: string): void {
+  stderr += `accounting: ${message}; `
+}
 function inclusiveUsage(): { inclusive_usage: UsageTotals | null; usage_source: UsageSource } {
   const rows = sessionModelCalls()
   if (rows === null || rows.length === 0) return { inclusive_usage: null, usage_source: "receipt" }
@@ -136,9 +150,9 @@ function inclusiveUsage(): { inclusive_usage: UsageTotals | null; usage_source: 
   const all = sumTokens(rows.map(row => row.tokens))
   if (acp !== null) {
     const turns = sumTokens(rows.filter(row => row.purpose === "turn").map(row => row.tokens))
-    if (sameInputOutput(acp, turns)) return { inclusive_usage: addTokens(acp, auxiliary), usage_source: "acp+events" }
+    if (sameInputOutput(acp, turns)) return { inclusive_usage: addAuxiliaryUnlessInclusive(acp, all, auxiliary), usage_source: "acp+events" }
     if (sameInputOutput(acp, all)) return { inclusive_usage: acp, usage_source: "receipt" }
-    return { inclusive_usage: addTokens(acp, auxiliary), usage_source: "acp+events" }
+    return { inclusive_usage: addAuxiliaryUnlessInclusive(acp, all, auxiliary), usage_source: "acp+events" }
   }
   if (Object.values(all).some(value => value !== null)) return { inclusive_usage: all, usage_source: "events" }
   return { inclusive_usage: null, usage_source: "receipt" }
