@@ -186,7 +186,7 @@ else
         [ -f "$SYNC_XSH_ASSET" ] || fail 'preseeded XSH asset is not a regular file'
         cp "$SYNC_XSH_ASSET" "$candidate"
     else
-        curl -sS --fail --location --max-time 120 --proto '=https' --proto-redir '=https' \
+        curl -sS --fail --location --connect-timeout 10 --retry 3 --retry-connrefused --max-time 120 --proto '=https' --proto-redir '=https' \
             --max-filesize "$size" --output "$candidate" "$url" &
         fetching=$!
         wait "$fetching"

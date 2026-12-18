@@ -71,7 +71,7 @@ acquire() {
 }
 release() { rm -f "$lock"; lock=''; }
 download() {
-    curl -sS --fail --location --retry 3 --proto '=https' --proto-redir '=https' -o "$tmp/download" "$1"
+    curl -sS --fail --location --connect-timeout 10 --retry 3 --retry-connrefused --proto '=https' --proto-redir '=https' -o "$tmp/download" "$1"
     if [ -n "$2" ]; then
         actual_size=$(wc -c < "$tmp/download" | tr -d ' ')
         [ "$actual_size" = "$2" ] || fail "archive size mismatch: $actual_size != $2"
