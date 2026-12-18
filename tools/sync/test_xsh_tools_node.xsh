@@ -1428,7 +1428,7 @@ proc lookup_and_connect_failures_retry_then_fail(c: xp.Case) -> Result[Unit, Err
     }
     xp.expect(time.now() - started >= 2000, f"{url}: fetch did not retry a lookup or connect failure")?
   }
-  match sync_fetch.download_https("https://192.0.2.1/", 1024, fp"{c.root}/unroutable", 60s, 30s) {
+  match sync_fetch.download_https("https://192.0.2.1/", 1024, fp"{c.root}/unroutable", 60s, 30s, connect: 1s) {
     Ok(_) => xp.fail("unroutable address: unexpected success")?
     Err(failure) => xp.expect(sync_fetch.retryable(failure), "unroutable address: the connection used the whole request timeout")?
   }
@@ -1438,7 +1438,7 @@ proc lookup_and_connect_failures_retry_then_fail(c: xp.Case) -> Result[Unit, Err
 proc a_silent_server_times_out_and_is_retried() -> Result[Unit, Error] {
   let listener = net.listen("127.0.0.1", 0)?
   defer { let _ = listener.close() }
-  match sync_fetch.get(f"http://127.0.0.1:{listener.port}/", 1024) {
+  match sync_fetch.get(f"http://127.0.0.1:{listener.port}/", 1024, timeout: 2s) {
     Ok(_) => xp.fail("silent server: unexpected success")?
     Err(failure) => xp.expect(failure is NetError.Timeout, f"silent server: {failure.message}")?
   }
