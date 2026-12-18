@@ -226,10 +226,12 @@ function shellDecision(params: unknown): ShellDecision | null {
   if (!job.approve_shell || !recordValue(params) || !recordValue(params.toolCall)) return null
   const { name, rawInput } = params.toolCall
   if (name !== "shell" || !recordValue(rawInput)) return null
-  if (rawInput.action === "interact" || rawInput.action === "stop") return { optionId: "allow_once" }
-  if (rawInput.action !== "run" || typeof rawInput.command !== "string") return null
+  const { action } = rawInput
+  if (action === "stop" || (action === "interact" && rawInput.chars == null)) return { optionId: "allow_once" }
+  const text = action === "run" ? rawInput.command : action === "interact" ? rawInput.chars : undefined
+  if (typeof text !== "string") return null
   try {
-    const reason = shellRule(rawInput.command)
+    const reason = shellRule(text)
     return reason === null ? { optionId: "allow_once" } : { optionId: "reject_once", reason }
   } catch (error) { return { optionId: "reject_once", reason: "shell rule failed: " + String(error) } }
 }

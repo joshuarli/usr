@@ -503,9 +503,15 @@ No static setting gives Pi's permissions and keeps deny rules. FX writers now us
 `ask`, and the ACP supervisor answers each shell request with the `shell-rule.js`
 guard Pi bridge children load. Scouts keep `deny`.
 
+FX checks `interact` and `stop` on a running command under a separate `terminal`
+permission. With only `shell` and `bash` set, the catch-all `deny` refused both, so
+a writer could not follow a command that outlived its first wait. `terminal` now
+has the same setting as `shell`, and the shell rule also checks typed input.
+
 `npm run spike:fx -- --local-acp` now includes a writer that runs its check and
 commits in one compound command, pushes the lane to a bare remote, and has one
-command rejected by the shell rule without ending the run. The hostile read-only
+command rejected by the shell rule without ending the run. Another writer polls a
+long command to completion, types into a second one and stops it. The hostile read-only
 scout still gets no edit, shell, subagent or toolbox access.
 
 The live runners now write their records to the primary checkout's `.work/tmp`,

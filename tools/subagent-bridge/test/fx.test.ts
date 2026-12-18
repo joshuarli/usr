@@ -758,6 +758,7 @@ function handle(m){
     if(mode==='webfetch')return send({method:'session/update',params:{sessionId:sid,update:{sessionUpdate:'tool_call',toolCallId:'w1',name:'web_fetch',status:'pending'}}});
     if(mode==='stream-conflict')return send({id:m.id,error:{code:-32603,message:'ConflictingIdentity'}});
     if(mode.startsWith('shell:'))return send({id:'shell-1',method:'session/request_permission',params:{sessionId:sid,toolCall:{toolCallId:'s1',name:'shell',kind:'execute',status:'pending',rawInput:{action:'run',command:mode.slice(6)}},options:[]}});
+    if(mode.startsWith('session:'))return send({id:'shell-1',method:'session/request_permission',params:{sessionId:sid,toolCall:{toolCallId:'s1',name:'shell',kind:'execute',status:'pending',rawInput:JSON.parse(mode.slice(8))},options:[]}});
     if(mode==='permission')return send({id:'perm-1',method:'session/request_permission',params:{sessionId:sid,toolCall:{toolCallId:'t1'},options:[]}});
     if(mode==='steps')return send({id:m.id,result:{stopReason:'max_turn_requests'}})
     if(mode==='compaction-heavy'){
@@ -985,7 +986,7 @@ for (const [name, hook, option] of [
   assert.match(done.last_assistant_text ?? "", new RegExp("PROOF " + option))
   const job = JSON.parse(readFileSync(acpRun(f, admitted.session_id).output + ".job.json", "utf8"))
   const { permission } = JSON.parse(readFileSync(join(job.fxHome, "settings.json"), "utf8"))
-  assert.deepEqual([permission["*"], permission.bash, permission.shell, permission.subagent, permission.toolbox], ["deny", "ask", "ask", "deny", "deny"])
+  assert.deepEqual([permission["*"], permission.bash, permission.shell, permission.terminal, permission.subagent, permission.toolbox], ["deny", "ask", "ask", "ask", "deny", "deny"])
 })
 
 test("a read-only FX scout has no shell and the supervisor refuses a shell request from it", async t => {
@@ -996,7 +997,21 @@ test("a read-only FX scout has no shell and the supervisor refuses a shell reque
   assert.match(String(done.error), /interactive permission/)
   const job = JSON.parse(readFileSync(acpRun(f, admitted.session_id).output + ".job.json", "utf8"))
   const { permission } = JSON.parse(readFileSync(join(job.fxHome, "settings.json"), "utf8"))
-  assert.deepEqual([permission.edit, permission.bash, permission.shell], ["deny", "deny", "deny"])
+  assert.deepEqual([permission.edit, permission.bash, permission.shell, permission.terminal], ["deny", "deny", "deny", "deny"])
+})
+
+for (const [name, input, option] of [
+  ["approves polling a running command", { action: "interact", session_id: "shell-1" }, "allow_once"],
+  ["approves stopping a running command", { action: "stop", session_id: "shell-1" }, "allow_once"],
+  ["applies the shared shell rule to text typed into a running command", { action: "interact", session_id: "shell-1", chars: "grep x .\n" }, "reject_once"],
+] as const) test(`the ACP supervisor ${name}`, async t => {
+  const f = acpFixture(t, "session:" + JSON.stringify(input))
+  mkdirSync(join(f.scratch.path, ".local/bin"), { recursive: true })
+  writeFileSync(join(f.scratch.path, ".local/bin/usr-hook"), `#!/bin/sh\nprintf '%s' '{"hookSpecificOutput":{"permissionDecision":"deny","permissionDecisionReason":"use rg"}}'\n`, { mode: 0o755 })
+  const admitted = await f.bridge.start(f.repo.cwd, "fixture", "worker", f.scope, "task")
+  const done = await acpSettled(f.bridge, f.repo.cwd, admitted.session_id)
+  assert.equal(done.state, "succeeded", JSON.stringify(done))
+  assert.match(done.last_assistant_text ?? "", new RegExp("PROOF " + option))
 })
 
 test("ACP step exhaustion reports turn_limit and continues without consuming an attempt", async t => {
@@ -1056,6 +1071,7 @@ test("an ACP worker that calls the restricted FX web_fetch built-in is stopped a
   assert.equal(settings.tool_placement, undefined)
   assert.equal(settings.permission.web_fetch, "deny")
   assert.deepEqual(settings.permission.shell, settings.permission.bash)
+  assert.deepEqual(settings.permission.terminal, settings.permission.bash)
 })
 
 test("a CLI FX result that used a restricted web built-in is not accepted", async t => {

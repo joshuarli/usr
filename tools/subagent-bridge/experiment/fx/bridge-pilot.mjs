@@ -194,6 +194,28 @@ export async function bridgePilot(binary, scratch, options = {}) {
     assert.equal(pushed, git('-C', cwd, 'rev-parse', 'HEAD')); assert.notEqual(pushed, base)
     git('-C', cwd, 'reset', '-q', '--hard', base); rmSync(hook)
     out.writer_handoff = { compound_command: 'completed', commit: 'completed', push: 'completed', shell_rule: 'rejected' }
+    // Long commands: a writer polls one to completion, types into one, and stops it.
+    reset(); requests = []
+    router = body => {
+      const results = body.messages.filter(m => m.role === 'tool').map(m => typeof m.content === 'string' ? m.content : JSON.stringify(m.content))
+      const session_id = /session_id\\?":\\?"([\w-]+)/.exec(results.at(-1) ?? '')?.[1]
+      return [
+        { call: ['shell', { action: 'run', command: 'sleep 2; echo polled', yield_time_ms: 300 }] },
+        { call: ['shell', { action: 'interact', session_id, yield_time_ms: 10000 }] },
+        { call: ['shell', { action: 'run', command: 'read line; echo "got:$line"; sleep 60', tty: true, yield_time_ms: 500 }] },
+        { call: ['shell', { action: 'interact', session_id, chars: 'typed\n', yield_time_ms: 1000 }] },
+        { call: ['shell', { action: 'stop', session_id }] },
+      ][results.length] ?? { final: 'PROOF: polled, typed into and stopped long commands' }
+    }
+    try {
+      const long = await admit('long command fixture')
+      assert.equal((await settled(long.session_id)).state, 'succeeded')
+      const longCalls = acpToolCalls(runOf(long.session_id))
+      assert.deepEqual(longCalls.map(call => call.input.action), ['run', 'interact', 'run', 'interact', 'stop'])
+      const results = requests.at(-1).messages.filter(m => m.role === 'tool').map(m => JSON.stringify(m.content))
+      assert.match(results[1], /completed.*polled/); assert.match(results[3], /got:typed/); assert.match(results[4], /stopped/)
+    } finally { router = null }
+    out.long_commands = { poll: 'completed', input: 'delivered', stop: 'stopped' }
     // Step budget: an explicitly bounded job stops as turn_limit and continues without consuming an attempt.
     const stepLimit = 20
     const stepFx = makeFxAdapter({ transport, shell: requirePin().shell, binary, binarySha256: requirePin().binary_sha256, home, provider: FIXTURE_SELECTION.provider, connection, wallMs: 15000, maxSteps: stepLimit })

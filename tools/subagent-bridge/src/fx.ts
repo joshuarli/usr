@@ -262,8 +262,9 @@ export function makeFxAdapter(options: FxOptions, switches?: HarnessSwitches) {
     const maxSteps = jobBudget(request, stepsOverride).maxSteps
     // FX 0.0.20 allow rules match only single static commands, and full-access mode ignores deny rules. An ask rule
     // matches every command, so the ACP supervisor decides each writer call. `fx ask` has no client to ask.
+    // FX checks polling, typing into and stopping a running command under `terminal`, not `shell`.
     const shell = readOnly ? "deny" : options.transport === "acp" ? "ask" : "allow"
-    const settings = JSON.stringify({ auto_upgrade: false, cache_warming: false, session_titles: false, max_agent_steps: maxSteps, provider: options.provider, models: { [options.provider]: request.selection.model }, ...connection, permission: { "*": "deny", read: "allow", glob: "allow", grep: "allow", edit: readOnly ? "deny" : "allow", bash: shell, shell, subagent: "deny", toolbox: "deny", web_fetch: "deny", web_search: "deny", ...(delegating ? Object.fromEntries(CHILD_TOOLS.map(tool => [`mcp_${CHILD_SERVER}_${tool}`, "allow"])) : {}) }, workspaces: { [cwd]: { enableAllProjectMcpServers: false } } })
+    const settings = JSON.stringify({ auto_upgrade: false, cache_warming: false, session_titles: false, max_agent_steps: maxSteps, provider: options.provider, models: { [options.provider]: request.selection.model }, ...connection, permission: { "*": "deny", read: "allow", glob: "allow", grep: "allow", edit: readOnly ? "deny" : "allow", bash: shell, shell, terminal: shell, subagent: "deny", toolbox: "deny", web_fetch: "deny", web_search: "deny", ...(delegating ? Object.fromEntries(CHILD_TOOLS.map(tool => [`mcp_${CHILD_SERVER}_${tool}`, "allow"])) : {}) }, workspaces: { [cwd]: { enableAllProjectMcpServers: false } } })
     return { cwd, settings, maxSteps }
   }
   /** Validates a continuation without effects: token, worktree, pins and the saved private configuration. */
