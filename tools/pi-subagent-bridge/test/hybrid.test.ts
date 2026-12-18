@@ -1,5 +1,5 @@
 import { makeHybridBridge as makeRuntimeBridge } from "../src/hybrid.ts"
-import { ALL_HARNESSES, NO_HARNESSES } from "./harness-fixtures.ts"
+import { ALL_HARNESSES, FX_OFF, GO_OFF, NO_HARNESSES } from "./harness-fixtures.ts"
 import { piAdapter } from "./harness-fixtures.ts"
 import test from "node:test"
 import assert from "node:assert/strict"
@@ -199,10 +199,10 @@ function steerable(f: ReturnType<typeof fixture>, m: ReturnType<typeof fake>) {
   return { command, control }
 }
 
-test("model check reports Codex primary with its tier pins", async () => {
+test("model check reports Codex primary with its tier pins when OpenCode Go is off", async () => {
   const f = fixture()
   try {
-    const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command)
+    const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command, undefined, undefined, GO_OFF)
     const expected = [
       ["scout", "gpt-6-luna", "medium"],
       ["mechanic", "gpt-6-luna", "high"],
@@ -294,11 +294,11 @@ test("a restarted codex retains its admitted pair after a policy change", async 
       const plan: RootPlan = ROOT_PLANS.worker
       const withPin = (pin: CliPin): RootPlan => ({ ...plan, codex: pin })
       const m = fake(f.cwd)
-      const before = makeHybridBridge(piAdapter(m.api), m.command, () => withPin(oldPin))
+      const before = makeHybridBridge(piAdapter(m.api), m.command, () => withPin(oldPin), undefined, GO_OFF)
       const task = await before.start(f.cwd, "snapshot", "worker", f.scope, "Verify the pin")
       assert.equal(task.backend, "codex")
       m.done()
-      const after = makeHybridBridge(piAdapter(m.api), m.command, () => withPin(newPin))
+      const after = makeHybridBridge(piAdapter(m.api), m.command, () => withPin(newPin), undefined, GO_OFF)
       assert.equal((await after.status(f.cwd, task.session_id)).model, "fixture-before")
       await after.resume(f.cwd, task.session_id, "Recheck the same work")
       const launches = commandCalls(m.calls)
@@ -314,12 +314,12 @@ test("a quota-blocked session stays blocked after restart under a changed policy
   const f = fixture()
   try {
     const m = fake(f.cwd)
-    const before = makeHybridBridge(piAdapter(m.api), m.command)
+    const before = makeHybridBridge(piAdapter(m.api), m.command, undefined, undefined, GO_OFF)
     const task = await before.start(f.cwd, "snapshot", "scout", { ...f.scope, writable_paths: [] }, "Inspect README")
     m.failCommand("quota exhausted")
     const changedPlan: RootPlan = ROOT_PLANS.scout
     const after = makeHybridBridge(piAdapter(m.api), m.command,
-      () => ({ ...changedPlan, pi: [{ providerID: "opencode-go", id: "unavailable-new-model", variant: "high" }] }), undefined, undefined, gateClosed)
+      () => ({ ...changedPlan, pi: [{ providerID: "opencode-go", id: "unavailable-new-model", variant: "high" }] }), undefined, GO_OFF, gateClosed)
     const status = await after.status(f.cwd, task.session_id)
     assert.equal(status.backend, "codex")
     assert.equal(status.state, "blocked_fallback")
@@ -344,7 +344,7 @@ test("scout and mechanic use the pinned Codex models even when Go has no models"
   for (const [tier, effort] of [["scout", "medium"], ["mechanic", "high"]] as const) {
     const f = fixture()
     try {
-      const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command)
+      const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command, undefined, undefined, FX_OFF)
       m.omitGo()
       const scope = tier === "scout" ? { ...f.scope, writable_paths: [] } : f.scope
       const started = await bridge.start(f.cwd, tier, tier, scope, "Provide evidence")
@@ -362,11 +362,11 @@ test("scout and mechanic use the pinned Codex models even when Go has no models"
   }
 })
 
-test("missing Codex with OpenCode Go disabled for the bridge fails admission", async () => {
+test("missing Codex with OpenCode Go disabled fails admission", async () => {
   for (const tier of ["scout", "mechanic"] as const) {
     const f = fixture()
     try {
-      const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command)
+      const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command, undefined, undefined, GO_OFF)
       m.noCommand()
       const scope = tier === "scout" ? { ...f.scope, writable_paths: [] } : f.scope
       await assert.rejects(bridge.start(f.cwd, tier, tier, scope, "Find proof"), /unavailable/)
@@ -379,7 +379,7 @@ test("missing Codex with OpenCode Go disabled for the bridge fails admission", a
 test("a quota failure on a clean worktree blocks when no other route is enabled", async () => {
   const f = fixture()
   try {
-    const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command)
+    const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command, undefined, undefined, GO_OFF)
     const started = await bridge.start(f.cwd, "fix", "worker", f.scope, "Edit README")
     m.failCommand("quota exceeded, allowance exhausted")
     const result = await bridge.status(f.cwd, started.session_id)
@@ -396,7 +396,7 @@ test("a known-exhausted Codex route fails the next admission without launching",
   const second = join(f.root, ".work", "wt", "b")
   git(f.root, "worktree", "add", "-qb", "lane-b", second)
   try {
-    const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command, undefined, undefined, undefined, gateClosed)
+    const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command, undefined, undefined, GO_OFF, gateClosed)
     const first = await bridge.start(f.cwd, "edit", "worker", f.scope, "Do scoped work")
     assert.equal(first.backend, "codex")
 
@@ -416,7 +416,7 @@ test("a credit failure is recorded account-wide and skips every Codex model at t
   const second = join(f.root, ".work", "wt", "b")
   git(f.root, "worktree", "add", "-qb", "lane-b", second)
   try {
-    const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command, undefined, undefined, undefined, gateClosed)
+    const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command, undefined, undefined, GO_OFF, gateClosed)
     const first = await bridge.start(f.cwd, "edit", "worker", f.scope, "Do scoped work")
     assert.equal(first.backend, "codex")
 
@@ -444,7 +444,7 @@ test("the terminal OpenRouter route admits only after every included route is un
     const m = fake(f.cwd)
     m.withOpenRouter()
     m.noCommand()
-    const bridge = makeHybridBridge(piAdapter(m.api), m.command, undefined, undefined, undefined,
+    const bridge = makeHybridBridge(piAdapter(m.api), m.command, undefined, undefined, GO_OFF,
       { openRouter: async () => { gateCalls++; return null } })
     const started = await bridge.start(f.cwd, "terminal", "worker", f.scope, "Do scoped work")
     assert.equal(started.backend, "pi")
@@ -478,7 +478,7 @@ test("a closed OpenRouter gate blocks the terminal route without launching Pi", 
     const m = fake(f.cwd)
     m.withOpenRouter()
     m.noCommand()
-    const bridge = makeHybridBridge(piAdapter(m.api), m.command, undefined, undefined, undefined, gateClosed)
+    const bridge = makeHybridBridge(piAdapter(m.api), m.command, undefined, undefined, GO_OFF, gateClosed)
     await assert.rejects(bridge.start(f.cwd, "gated", "worker", f.scope, "Do scoped work"),
       /terminal OpenRouter route also unavailable.*test gate closed/)
     assert.equal(piCreates(m.calls).length, 0)
@@ -505,7 +505,7 @@ test("a pre-edit Codex failure continues on the terminal route without edits", a
   try {
     const m = fake(f.cwd)
     m.withOpenRouter()
-    const bridge = makeHybridBridge(piAdapter(m.api), m.command, undefined, undefined, undefined, gateOpen)
+    const bridge = makeHybridBridge(piAdapter(m.api), m.command, undefined, undefined, GO_OFF, gateOpen)
     const started = await bridge.start(f.cwd, "mid-run-terminal", "worker", f.scope, "Do scoped work")
     assert.equal(started.backend, "codex")
     m.failCommand("quota exhausted")
@@ -519,7 +519,7 @@ test("a pre-edit Codex failure continues on the terminal route without edits", a
 test("an explicit model-not-found error blocks without another enabled route", async () => {
   const f = fixture()
   try {
-    const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command, undefined, undefined, undefined, gateClosed)
+    const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command, undefined, undefined, GO_OFF, gateClosed)
     const task = await bridge.start(f.cwd, "read", "scout", { ...f.scope, writable_paths: [] }, "Locate evidence")
     m.failCommand("model not found")
     const status = await bridge.status(f.cwd, task.session_id)
@@ -532,7 +532,7 @@ test("an explicit model-not-found error blocks without another enabled route", a
 test("quota in task prose is not a provider error and never causes fallback", async () => {
   const f = fixture()
   try {
-    const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command)
+    const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command, undefined, undefined, GO_OFF)
     const task = await bridge.start(f.cwd, "fix", "worker", f.scope, "Edit README")
     m.failCommand("ordinary task failure", "The project's quota assertion failed")
     const status = await bridge.status(f.cwd, task.session_id)
@@ -576,7 +576,7 @@ test("an untracked file beside a credit failure blocks fallback as partial work"
 test("cancel releases a blocked_partial_work lease after the parent preserves the work", async () => {
   const f = fixture()
   try {
-    const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command, undefined, undefined, undefined, gateClosed)
+    const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command, undefined, undefined, GO_OFF, gateClosed)
     const task = await bridge.start(f.cwd, "fix", "worker", f.scope, "Edit README")
     writeFileSync(join(f.cwd, "README"), "partial\n")
     m.failCommand("rate limit exceeded")
@@ -615,7 +615,7 @@ test("unavailable Go fallback blocks and stays blocked without polling retries",
 test("a quota failure on the final route never restarts the worker", async () => {
   const f = fixture()
   try {
-    const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command)
+    const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command, undefined, undefined, GO_OFF)
     const task = await bridge.start(f.cwd, "fix", "worker", f.scope, "Edit README")
     m.failCommand("quota exceeded")
     const result = await bridge.status(f.cwd, task.session_id)
@@ -645,7 +645,7 @@ test("uncertain Command termination must not start another provider", async () =
 test("two overlapping status requests cannot duplicate a blocked fallback", async () => {
   const f = fixture()
   try {
-    const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command)
+    const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command, undefined, undefined, GO_OFF)
     const task = await bridge.start(f.cwd, "fix", "worker", f.scope, "Edit README")
     m.failCommand("quota exhausted")
     const results = await Promise.allSettled([
@@ -1310,10 +1310,10 @@ test("cancel acknowledgement cannot release a lease until a terminal backend res
   } finally { f.close() }
 })
 
-test("scout model check reports the Codex primary with no Pi fallback lane", async () => {
+test("scout model check reports the Codex primary with no Pi fallback lane when OpenCode Go is off", async () => {
   const f = fixture()
   try {
-    const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command)
+    const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command, undefined, undefined, GO_OFF)
     const check = await bridge.modelCheck(f.cwd, "scout")
     assert.equal(check.primary.backend, "codex")
     assert.equal(check.pi_fallback, null)
@@ -1346,27 +1346,32 @@ function recordingCodex(m: ReturnType<typeof fake>, failed: () => boolean = () =
 }
 const codexCalls = (calls: unknown[]) => calls.filter((value) => !!value && typeof value === "object" && "codex" in value)
 
-test("Codex is first for standard tiers and Codex is never admitted while it is available", async () => {
+test("Pi Go is first for standard tiers, then Codex, and Codex is never admitted while Go can serve", async () => {
   for (const tier of ["scout", "mechanic", "worker"] as const) {
     const f = fixture()
     try {
-      const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command)
+      const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command, undefined, undefined, FX_OFF)
       const check = await bridge.modelCheck(f.cwd, tier)
-      assert.equal(check.primary.backend, "codex")
-      assert.deepEqual(check.fallback, { backend: "fx", ...ROOT_PLANS[tier].fx, available: false })
+      assert.equal(check.primary.backend, "pi")
+      assert.match(JSON.stringify(check.primary.model), /"providerID":"opencode-go"/)
+      assert.equal(check.primary.available, true)
+      assert.equal(check.fallback?.backend, "codex")
+      assert.equal(check.codex?.available, true)
+      assert.equal(check.fx, null)
       assert.equal(check.terminal?.backend, "pi")
       assert.match(JSON.stringify(check.terminal?.model), /"providerID":"openrouter"/)
       assert.equal(check.terminal?.available, false)
       const scope = tier === "scout" ? { ...f.scope, writable_paths: [] } : f.scope
       const started = await bridge.start(f.cwd, tier, tier, scope, "Do scoped work")
-      assert.equal(started.backend, "codex")
-      assert.equal(commandCalls(m.calls).length, 1)
+      assert.equal(started.backend, "pi")
+      assert.equal(piCreates(m.calls).length, 1)
+      assert.equal(commandCalls(m.calls).length, 0)
       assert.equal(codexCalls(m.calls).length, 0)
     } finally { f.close() }
   }
 })
 
-test("the FX worker route is opt-in between Codex and the terminal route and expert has no FX lane", async () => {
+test("the FX worker route is opt-in ahead of Codex, Pi Go and the terminal route and expert has no FX lane", async () => {
   const f = fixture()
   try {
     const m = fake(f.cwd)
@@ -1388,17 +1393,25 @@ test("the FX worker route is opt-in between Codex and the terminal route and exp
       const offBridge = makeRuntimeBridge(piAdapter(m.api), m.command, undefined, stub, { ...ALL_HARNESSES, "fx-worker": false }, gateOpen)
       const off = await offBridge.modelCheck(f.cwd, tier)
       assert.equal(off.fx, null)
-      assert.equal(off.fallback?.backend, "pi")
-      assert.match(JSON.stringify(off.fallback?.model), /"providerID":"openrouter"/)
+      assert.equal(off.primary.backend, "pi")
+      assert.match(JSON.stringify(off.primary.model), /"providerID":"opencode-go"/)
+      assert.equal(off.fallback?.backend, "codex")
+      assert.equal(off.terminal?.backend, "pi")
+      assert.match(JSON.stringify(off.terminal?.model), /"providerID":"openrouter"/)
       const before = probes
       const fxOff = makeRuntimeBridge(piAdapter(m.api), m.command, undefined, stub, { ...ALL_HARNESSES, fx: false, "fx-worker": true }, gateOpen)
       assert.equal((await fxOff.modelCheck(f.cwd, tier)).fx, null)
+      const goOff = makeRuntimeBridge(piAdapter(m.api), m.command, undefined, stub, { ...ALL_HARNESSES, "opencode-go": false, "fx-worker": true }, gateOpen)
+      const goOffCheck = await goOff.modelCheck(f.cwd, tier)
+      assert.equal(goOffCheck.fx, null)
+      assert.equal(goOffCheck.primary.backend, "codex")
       assert.equal(probes, before)
       const on = await makeRuntimeBridge(piAdapter(m.api), m.command, undefined, stub, { ...ALL_HARNESSES, "fx-worker": true }, gateOpen).modelCheck(f.cwd, tier)
-      assert.equal(on.primary.backend, "codex")
-      assert.deepEqual(on.fallback, { backend: "fx", ...ROOT_PLANS[tier].fx, available: true })
-      assert.equal(on.terminal?.backend, "pi")
-      assert.match(JSON.stringify(on.terminal?.model), /"providerID":"openrouter"/)
+      assert.deepEqual(on.primary, { backend: "fx", ...ROOT_PLANS[tier].fx, available: true })
+      assert.deepEqual(on.fx, on.primary)
+      assert.equal(on.fallback?.backend, "codex")
+      assert.equal(on.pi_fallback?.backend, "pi")
+      assert.match(JSON.stringify(on.pi_fallback?.model), /"providerID":"opencode-go"/)
     }
     const expert = await makeRuntimeBridge(piAdapter(m.api), m.command, undefined, stub, { ...ALL_HARNESSES, "fx-worker": true }, gateOpen).modelCheck(f.cwd, "expert")
     assert.equal("fx" in expert, false)
@@ -1407,10 +1420,151 @@ test("the FX worker route is opt-in between Codex and the terminal route and exp
   } finally { f.close() }
 })
 
+test("with Go enabled and the Codex bridge worker disabled, admission starts on Pi Go and reaches OpenRouter only after Go is unavailable", async () => {
+  const switches = { ...ALL_HARNESSES, "fx-worker": false, "codex-bridge-worker": false }
+  const denied = () => { throw new Error("disabled Codex was called") }
+  const guarded = (m: ReturnType<typeof fake>) => ({ ...m.command, available: denied, start: denied })
+  const served = fixture()
+  try {
+    let gateCalls = 0
+    const m = fake(served.cwd)
+    m.withOpenRouter()
+    const bridge = makeRuntimeBridge(piAdapter(m.api), guarded(m), undefined, undefined, switches,
+      { openRouter: async () => { gateCalls++; return null } })
+    const check = await bridge.modelCheck(served.cwd, "worker")
+    assert.equal(check.codex, null)
+    assert.equal(check.primary.backend, "pi")
+    assert.match(JSON.stringify(check.primary.model), /"providerID":"opencode-go"/)
+    assert.equal(check.fallback?.backend, "pi")
+    assert.match(JSON.stringify(check.fallback?.model), /"providerID":"openrouter"/)
+    const started = await bridge.start(served.cwd, "go-first", "worker", served.scope, "Do scoped work")
+    assert.equal(started.backend, "pi")
+    assert.match(JSON.stringify((await bridge.status(served.cwd, started.session_id)).model), /"providerID":"opencode-go"/)
+    assert.equal(gateCalls, 0)
+    assert.equal(piCreates(m.calls).length, 1)
+    assert.equal(commandCalls(m.calls).length, 0)
+  } finally { served.close() }
+
+  const terminal = fixture()
+  try {
+    let gateCalls = 0
+    const m = fake(terminal.cwd)
+    m.withOpenRouter()
+    m.omitGo()
+    const bridge = makeRuntimeBridge(piAdapter(m.api), guarded(m), undefined, undefined, switches,
+      { openRouter: async () => { gateCalls++; return null } })
+    const started = await bridge.start(terminal.cwd, "terminal-after-go", "worker", terminal.scope, "Do scoped work")
+    assert.equal(started.backend, "pi")
+    assert.deepEqual((await bridge.status(terminal.cwd, started.session_id)).model,
+      { providerID: "openrouter", id: "deepseek/deepseek-v4.1-flash-1214", variant: "high" })
+    assert.match(started.fallback_reason ?? "", /terminal OpenRouter route/)
+    assert.equal(gateCalls, 1)
+    assert.equal(piCreates(m.calls).length, 1)
+    assert.equal(commandCalls(m.calls).length, 0)
+  } finally { terminal.close() }
+
+  const closed = fixture()
+  try {
+    const m = fake(closed.cwd)
+    m.withOpenRouter()
+    m.omitGo()
+    const bridge = makeRuntimeBridge(piAdapter(m.api), guarded(m), undefined, undefined, switches, gateClosed)
+    await assert.rejects(bridge.start(closed.cwd, "terminal-closed", "worker", closed.scope, "Do scoped work"),
+      /terminal OpenRouter route also unavailable.*test gate closed/)
+    assert.equal(piCreates(m.calls).length, 0)
+    assert.equal(commandCalls(m.calls).length, 0)
+  } finally { closed.close() }
+})
+
+test("with the FX worker enabled, model check lists FX then Codex then Pi Go and admission starts on FX, continuing on Codex, Pi Go and OpenRouter in order", async () => {
+  const switches = { ...ALL_HARNESSES, "fx-worker": true }
+  function fxStub(up: { fx: boolean }, calls: unknown[]): FxAdapter {
+    return {
+      capabilities: FX_CAPABILITIES,
+      available: selection => up.fx && selection.provider === "opencode-go" && selection.runtimeVersion === "0.0.20",
+      preflightResume: () => { throw new Error("FX preflight is not expected") },
+      start: (request): CommandRun => { calls.push({ fx: request }); return { pid: 124, output: "fake", errors: "fake", started_at: "now" } },
+      status: () => ({ state: "running", result: null, stderr: null }),
+      session: () => null,
+      cancel: () => true,
+    }
+  }
+  const fxCalls = (calls: unknown[]) => calls.filter((value) => !!value && typeof value === "object" && "fx" in value)
+
+  const listed = fixture()
+  try {
+    const m = fake(listed.cwd)
+    m.withOpenRouter()
+    const check = await makeRuntimeBridge(piAdapter(m.api), m.command, undefined, fxStub({ fx: true }, m.calls), switches, gateOpen)
+      .modelCheck(listed.cwd, "worker")
+    assert.deepEqual(check.primary, { backend: "fx", ...ROOT_PLANS.worker.fx, available: true })
+    assert.equal(check.fallback?.backend, "codex")
+    assert.equal(check.fallback?.available, true)
+    assert.equal(check.pi_fallback?.backend, "pi")
+    assert.match(JSON.stringify(check.pi_fallback?.model), /"providerID":"opencode-go"/)
+  } finally { listed.close() }
+
+  const onFx = fixture()
+  try {
+    const m = fake(onFx.cwd)
+    m.withOpenRouter()
+    const bridge = makeRuntimeBridge(piAdapter(m.api), m.command, undefined, fxStub({ fx: true }, m.calls), switches, gateOpen)
+    const started = await bridge.start(onFx.cwd, "fx-first", "worker", onFx.scope, "Do scoped work")
+    assert.equal(started.backend, "fx")
+    assert.equal(fxCalls(m.calls).length, 1)
+    assert.equal(commandCalls(m.calls).length, 0)
+    assert.equal(piCreates(m.calls).length, 0)
+  } finally { onFx.close() }
+
+  const onCodex = fixture()
+  try {
+    const m = fake(onCodex.cwd)
+    m.withOpenRouter()
+    const bridge = makeRuntimeBridge(piAdapter(m.api), m.command, undefined, fxStub({ fx: false }, m.calls), switches, gateOpen)
+    const started = await bridge.start(onCodex.cwd, "fx-down", "worker", onCodex.scope, "Do scoped work")
+    assert.equal(started.backend, "codex")
+    assert.match(started.fallback_reason ?? "", /Pinned FX runtime\/provider unavailable/)
+    assert.equal(fxCalls(m.calls).length, 0)
+    assert.equal(commandCalls(m.calls).length, 1)
+    assert.equal(piCreates(m.calls).length, 0)
+  } finally { onCodex.close() }
+
+  const onGo = fixture()
+  try {
+    const m = fake(onGo.cwd)
+    m.withOpenRouter()
+    m.noCommand()
+    let gateCalls = 0
+    const bridge = makeRuntimeBridge(piAdapter(m.api), m.command, undefined, fxStub({ fx: false }, m.calls), switches,
+      { openRouter: async () => { gateCalls++; return null } })
+    const started = await bridge.start(onGo.cwd, "fx-codex-down", "worker", onGo.scope, "Do scoped work")
+    assert.equal(started.backend, "pi")
+    assert.match(JSON.stringify((await bridge.status(onGo.cwd, started.session_id)).model), /"providerID":"opencode-go"/)
+    assert.equal(gateCalls, 0)
+    assert.equal(fxCalls(m.calls).length, 0)
+    assert.equal(commandCalls(m.calls).length, 0)
+  } finally { onGo.close() }
+
+  const onOpenRouter = fixture()
+  try {
+    const m = fake(onOpenRouter.cwd)
+    m.withOpenRouter()
+    m.noCommand()
+    m.omitGo()
+    const bridge = makeRuntimeBridge(piAdapter(m.api), m.command, undefined, fxStub({ fx: false }, m.calls), switches, gateOpen)
+    const started = await bridge.start(onOpenRouter.cwd, "all-down", "worker", onOpenRouter.scope, "Do scoped work")
+    assert.equal(started.backend, "pi")
+    assert.deepEqual((await bridge.status(onOpenRouter.cwd, started.session_id)).model,
+      { providerID: "openrouter", id: "deepseek/deepseek-v4.1-flash-1214", variant: "high" })
+    assert.equal(fxCalls(m.calls).length, 0)
+    assert.equal(commandCalls(m.calls).length, 0)
+  } finally { onOpenRouter.close() }
+})
+
 test("admission reaches Codex while the Pi providers are unavailable to the bridge", async () => {
   const f = fixture()
   try {
-    const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command)
+    const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command, undefined, undefined, GO_OFF)
     const started = await bridge.start(f.cwd, "read", "scout", { ...f.scope, writable_paths: [] }, "Provide evidence")
     assert.equal(started.backend, "codex")
     assert.match(started.fallback_reason ?? "", /continued on Codex/)
@@ -1422,7 +1576,7 @@ test("admission reaches Codex while the Pi providers are unavailable to the brid
 test("a pre-edit Codex failure blocks when the Pi fallback is disabled for the bridge", async () => {
   const f = fixture()
   try {
-    const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command)
+    const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command, undefined, undefined, GO_OFF)
     const started = await bridge.start(f.cwd, "edit", "worker", f.scope, "Do scoped work")
     m.failCommand("quota exhausted")
     const status = await bridge.status(f.cwd, started.session_id)
@@ -1448,7 +1602,7 @@ test("a real Codex refusal stream fails the run and blocks before edits when no 
     const m = fake(f.cwd)
     const codex = { ...noCodex, available: () => true }
     const plan: ExecutionPlan = { ...ROOT_PLANS.worker, kind: "fx-fallback", fx: { provider: "fixture", model: "fixture", effort: "high", runtimeVersion: "0.0.20" } }
-    const bridge = makeHybridBridge(piAdapter(m.api), codex, () => plan)
+    const bridge = makeHybridBridge(piAdapter(m.api), codex, () => plan, undefined, GO_OFF)
     const started = await bridge.start(f.cwd, "repair", "worker", f.scope, "Do scoped work")
     assert.equal(started.backend, "codex")
     let status = await bridge.status(f.cwd, started.session_id)
@@ -1476,7 +1630,7 @@ test("a silent Codex exit before edits continues on the terminal route with its 
     process.env.PATH = bin + ":" + oldPath
     const m = fake(f.cwd); m.withOpenRouter()
     const codex = { ...noCodex, available: () => true }
-    const bridge = makeHybridBridge(piAdapter(m.api), codex, undefined, undefined, undefined, gateOpen)
+    const bridge = makeHybridBridge(piAdapter(m.api), codex, undefined, undefined, GO_OFF, gateOpen)
     const started = await bridge.start(f.cwd, "silent-exit", "worker", f.scope, "Do scoped work")
     assert.equal(started.backend, "codex")
     let status = await bridge.status(f.cwd, started.session_id)
@@ -2030,7 +2184,7 @@ test("a disabled Codex is neither probed nor launched and admission fails withou
     const m = fake(f.cwd)
     const denied = () => { throw new Error("Disabled Codex was called") }
     const bridge = makeRuntimeBridge(piAdapter(m.api), { ...m.command, available: denied, start: denied },
-      undefined, undefined, { ...ALL_HARNESSES, codex: false }, gateClosed)
+      undefined, undefined, { ...GO_OFF, codex: false }, gateClosed)
     const check = await bridge.modelCheck(f.cwd, "worker")
     assert.equal(check.primary.available, false)
     await assert.rejects(bridge.start(f.cwd, "enabled route", "worker", f.scope, "Provide proof"), /terminal OpenRouter route also unavailable/)
@@ -2045,7 +2199,7 @@ for (const disabled of ["pi", "opencode-go"] as const) {
     try {
       const m = fake(f.cwd)
       const denied = () => { throw new Error("Disabled adapter was called") }
-      const switches = { ...ALL_HARNESSES, [disabled]: false }
+      const switches = { ...ALL_HARNESSES, "fx-worker": false, [disabled]: false }
       const bridge = makeRuntimeBridge(denied, m.command, undefined, undefined, switches)
       const check = await bridge.modelCheck(f.cwd, "worker")
       assert.equal(check.pi_fallback, null)
@@ -2187,7 +2341,7 @@ test("disabled Codex is neither probed nor used and admission fails", async () =
   const f = fixture()
   try {
     const m = fake(f.cwd), denied = () => { throw new Error("Disabled Codex was called") }
-    const switches = { ...ALL_HARNESSES, codex: false }
+    const switches = { ...GO_OFF, codex: false }
     const bridge = makeRuntimeBridge(piAdapter(m.api), { ...m.command, available: denied, start: denied },
       undefined, undefined, switches, gateClosed)
     assert.equal((await bridge.modelCheck(f.cwd, "worker")).codex, null)
@@ -2204,7 +2358,7 @@ test("Codex worker disabled skips its probe and launch and uses the existing ter
     m.withOpenRouter()
     const command = { ...m.command, available: () => { throw new Error("disabled Codex probe") }, start: () => { throw new Error("disabled Codex launch") } }
     const bridge = makeRuntimeBridge(piAdapter(m.api), command, undefined, undefined,
-      { ...ALL_HARNESSES, "codex-bridge-worker": false, "fx-worker": false }, gateOpen)
+      { ...ALL_HARNESSES, "codex-bridge-worker": false, "opencode-go": false }, gateOpen)
     const check = await bridge.modelCheck(f.cwd, "worker")
     assert.equal(check.codex, null)
     assert.equal((await bridge.start(f.cwd, "worker-off", "worker", f.scope, "Work")).backend, "pi")
