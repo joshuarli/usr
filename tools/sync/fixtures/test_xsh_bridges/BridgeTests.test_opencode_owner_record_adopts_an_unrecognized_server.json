@@ -9,7 +9,7 @@
     ".local": "dir 755",
     ".local/state": "dir 755",
     ".local/state/sync": "dir 755",
-    ".local/state/sync/opencode-mcp-owner.json": "file 644 text:{\n  \"schema\": 1,\n  \"fingerprint\": \"fd696950c26571cf9de7802aa8d5d83c08d3a5fbd528868993f41f0bae5c9624\"\n}\n",
+    ".local/state/sync/opencode-mcp-owner.json": "file 644 text:{\n  \"schema\": 1,\n  \"fingerprint\": \"47af8bb579a0d31497e58970a69a43c40502c9e57e60374e422af67f6a9fc00d\"\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
@@ -59,7 +59,7 @@
     ".local": "dir 755",
     ".local/state": "dir 755",
     ".local/state/sync": "dir 755",
-    ".local/state/sync/opencode-mcp-owner.json": "file 644 text:{\n  \"schema\": 1.0,\n  \"fingerprint\": \"fd696950c26571cf9de7802aa8d5d83c08d3a5fbd528868993f41f0bae5c9624\"\n}\n",
+    ".local/state/sync/opencode-mcp-owner.json": "file 644 text:{\n  \"schema\": 1.0,\n  \"fingerprint\": \"47af8bb579a0d31497e58970a69a43c40502c9e57e60374e422af67f6a9fc00d\"\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
@@ -109,7 +109,7 @@
     ".local": "dir 755",
     ".local/state": "dir 755",
     ".local/state/sync": "dir 755",
-    ".local/state/sync/opencode-mcp-owner.json": "file 644 text:{\n  \"schema\": true,\n  \"fingerprint\": \"fd696950c26571cf9de7802aa8d5d83c08d3a5fbd528868993f41f0bae5c9624\"\n}\n",
+    ".local/state/sync/opencode-mcp-owner.json": "file 644 text:{\n  \"schema\": true,\n  \"fingerprint\": \"47af8bb579a0d31497e58970a69a43c40502c9e57e60374e422af67f6a9fc00d\"\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
@@ -255,7 +255,7 @@
     ".local": "dir 755",
     ".local/state": "dir 755",
     ".local/state/sync": "dir 755",
-    ".local/state/sync/opencode-mcp-owner.json": "file 644 text:{\n  \"schema\": 2,\n  \"fingerprint\": \"fd696950c26571cf9de7802aa8d5d83c08d3a5fbd528868993f41f0bae5c9624\"\n}\n",
+    ".local/state/sync/opencode-mcp-owner.json": "file 644 text:{\n  \"schema\": 2,\n  \"fingerprint\": \"47af8bb579a0d31497e58970a69a43c40502c9e57e60374e422af67f6a9fc00d\"\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
@@ -271,7 +271,7 @@
     ".local": "dir 755",
     ".local/state": "dir 755",
     ".local/state/sync": "dir 755",
-    ".local/state/sync/opencode-mcp-owner.json": "file 644 text:{\n  \"schema\": 2,\n  \"fingerprint\": \"fd696950c26571cf9de7802aa8d5d83c08d3a5fbd528868993f41f0bae5c9624\"\n}\n",
+    ".local/state/sync/opencode-mcp-owner.json": "file 644 text:{\n  \"schema\": 2,\n  \"fingerprint\": \"47af8bb579a0d31497e58970a69a43c40502c9e57e60374e422af67f6a9fc00d\"\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
@@ -287,7 +287,7 @@
     ".local": "dir 755",
     ".local/state": "dir 755",
     ".local/state/sync": "dir 755",
-    ".local/state/sync/opencode-mcp-owner.json": "file 644 text:{\n  \"schema\": 2,\n  \"fingerprint\": \"fd696950c26571cf9de7802aa8d5d83c08d3a5fbd528868993f41f0bae5c9624\"\n}\n",
+    ".local/state/sync/opencode-mcp-owner.json": "file 644 text:{\n  \"schema\": 2,\n  \"fingerprint\": \"47af8bb579a0d31497e58970a69a43c40502c9e57e60374e422af67f6a9fc00d\"\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
@@ -305,7 +305,7 @@
     ".local": "dir 755",
     ".local/state": "dir 755",
     ".local/state/sync": "dir 755",
-    ".local/state/sync/opencode-mcp-owner.json": "file 644 text:{\n  \"fingerprint\": \"fd696950c26571cf9de7802aa8d5d83c08d3a5fbd528868993f41f0bae5c9624\"\n}\n",
+    ".local/state/sync/opencode-mcp-owner.json": "file 644 text:{\n  \"fingerprint\": \"47af8bb579a0d31497e58970a69a43c40502c9e57e60374e422af67f6a9fc00d\"\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
@@ -321,7 +321,7 @@
     ".local": "dir 755",
     ".local/state": "dir 755",
     ".local/state/sync": "dir 755",
-    ".local/state/sync/opencode-mcp-owner.json": "file 644 text:{\n  \"fingerprint\": \"fd696950c26571cf9de7802aa8d5d83c08d3a5fbd528868993f41f0bae5c9624\"\n}\n",
+    ".local/state/sync/opencode-mcp-owner.json": "file 644 text:{\n  \"fingerprint\": \"47af8bb579a0d31497e58970a69a43c40502c9e57e60374e422af67f6a9fc00d\"\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
@@ -337,7 +337,7 @@
     ".local": "dir 755",
     ".local/state": "dir 755",
     ".local/state/sync": "dir 755",
-    ".local/state/sync/opencode-mcp-owner.json": "file 644 text:{\n  \"fingerprint\": \"fd696950c26571cf9de7802aa8d5d83c08d3a5fbd528868993f41f0bae5c9624\"\n}\n",
+    ".local/state/sync/opencode-mcp-owner.json": "file 644 text:{\n  \"fingerprint\": \"47af8bb579a0d31497e58970a69a43c40502c9e57e60374e422af67f6a9fc00d\"\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
@@ -405,7 +405,7 @@
     ".local": "dir 755",
     ".local/state": "dir 755",
     ".local/state/sync": "dir 755",
-    ".local/state/sync/opencode-mcp-owner.json": "file 644 text:{\n  \"schema\": 1,\n  \"fingerprint\": \"FD696950C26571CF9DE7802AA8D5D83C08D3A5FBD528868993F41F0BAE5C9624\"\n}\n",
+    ".local/state/sync/opencode-mcp-owner.json": "file 644 text:{\n  \"schema\": 1,\n  \"fingerprint\": \"47AF8BB579A0D31497E58970A69A43C40502C9E57E60374E422AF67F6A9FC00D\"\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
@@ -421,7 +421,7 @@
     ".local": "dir 755",
     ".local/state": "dir 755",
     ".local/state/sync": "dir 755",
-    ".local/state/sync/opencode-mcp-owner.json": "file 644 text:{\n  \"schema\": 1,\n  \"fingerprint\": \"FD696950C26571CF9DE7802AA8D5D83C08D3A5FBD528868993F41F0BAE5C9624\"\n}\n",
+    ".local/state/sync/opencode-mcp-owner.json": "file 644 text:{\n  \"schema\": 1,\n  \"fingerprint\": \"47AF8BB579A0D31497E58970A69A43C40502C9E57E60374E422AF67F6A9FC00D\"\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
@@ -437,7 +437,7 @@
     ".local": "dir 755",
     ".local/state": "dir 755",
     ".local/state/sync": "dir 755",
-    ".local/state/sync/opencode-mcp-owner.json": "file 644 text:{\n  \"schema\": 1,\n  \"fingerprint\": \"FD696950C26571CF9DE7802AA8D5D83C08D3A5FBD528868993F41F0BAE5C9624\"\n}\n",
+    ".local/state/sync/opencode-mcp-owner.json": "file 644 text:{\n  \"schema\": 1,\n  \"fingerprint\": \"47AF8BB579A0D31497E58970A69A43C40502C9E57E60374E422AF67F6A9FC00D\"\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
