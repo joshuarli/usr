@@ -18,7 +18,7 @@ pure basename(word: Str) -> Str {
 }
 
 pure is_invocation(word: Str) -> Bool {
-  basename(word) == "pi-subagent-bridge"
+  basename(word) in ["pi-subagent-bridge", "subagent-bridge"]
 }
 
 pure shell_command_option(argument: Str) -> Bool {
