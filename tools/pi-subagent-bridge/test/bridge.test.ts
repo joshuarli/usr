@@ -7,7 +7,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { checkedRepositoryPath, checkedWorktree, type PiPort } from "../src/bridge.ts"
 
-const MODEL = { providerID: "devin", id: "swe-2.1", variant: "max" }
+const MODEL = { providerID: "openrouter", id: "deepseek/deepseek-v4.1-flash-1214", variant: "high" }
 
 function git(cwd: string, ...args: string[]): string {
   return execFileSync("git", ["-C", cwd, ...args], { encoding: "utf8" }).trim()
@@ -40,7 +40,7 @@ function fake(cwd: string) {
     inbox: async () => queued,
     messages: async () => ({ text: "Done; ran tests", error: null }),
     interrupt: async (input) => { calls.push({ op: "interrupt", input }); return { interrupted: active } },
-    models: async () => [{ providerID: "devin", id: "swe-2.1", variants: [{ id: "max" }], enabled: true, status: "active" }],
+    models: async () => [{ providerID: MODEL.providerID, id: MODEL.id, variants: [{ id: MODEL.variant }], enabled: true, status: "active" }],
   }
   return { api, calls, setActive: (value: boolean) => { active = value }, setQueued: (value: number) => { queued = value }, info }
 }
@@ -134,7 +134,7 @@ test("worker session is admitted, observable, resumable, interruptible; model an
     const admission = mock.calls.find((c) => c.op === "prompt")?.input as { text?: string }
     assert.match(String(admission?.text), /must push the reviewed lane branch before terminal handoff/)
     assert.doesNotMatch(String(admission?.text), /switch branches, push/)
-    assert.match(String(admission?.text), /Co-Authored-By: devin\/swe-2\.1/)
+    assert.match(String(admission?.text), /Co-Authored-By: openrouter\/deepseek\/deepseek-v4\.1-flash-1214/)
     assert.doesNotMatch(String(admission?.text), /Co-Authored-By: DeepSeek/)
     assert.deepEqual((mock.calls.find((c) => c.op === "create")?.input as { model: unknown }).model, MODEL)
     const status = await bridge.status(f.cwd, "ses_fixture")
