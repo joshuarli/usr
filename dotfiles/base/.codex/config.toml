@@ -516,5 +516,7 @@ url = "https://mcp.linear.app/mcp/readonly"
 
 [mcp_servers.slack]
 url = "https://mcp.slack.com/mcp"
-oauth_client_id = "1601185624273.8899143856786"
-oauth_callback_url = "http://localhost:3118/callback"
+
+[mcp_servers.slack.oauth]
+client_id = "1601185624273.8899143856786"
+callback_url = "http://localhost:3118/callback"
