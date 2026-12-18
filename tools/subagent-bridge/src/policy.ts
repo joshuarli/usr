@@ -46,12 +46,12 @@ export type LadderTier = Exclude<BridgeTier, "expert">
 
 /** Antigravity CLI native target allocation. The custom-agent schema only admits flash/pro tier hints. */
 export const ANTIGRAVITY_DIRECT = {
-  models: ["gemini-4-neon-high", "gemini-4-neon-medium", "gemini-4-neon-low", "gemini-4-hydrogen-low"],
+  models: ["gemini-4-neon-high", "gemini-4-neon-medium", "gemini-4-neon-low", "gemini-helium-low"],
   main: { model: "gemini-4-neon-high", effort: "high" },
   god: { model: "gemini-4-neon-high", effort: "high" },
   tiers: {
-    scout: { name: "usr-scout", model: "gemini-4-hydrogen-low", effort: "low", selector: "flash" },
-    mechanic: { name: "usr-mechanic", model: "gemini-4-hydrogen-low", effort: "low", selector: "flash" },
+    scout: { name: "usr-scout", model: "gemini-helium-low", effort: "low", selector: "flash" },
+    mechanic: { name: "usr-mechanic", model: "gemini-helium-low", effort: "low", selector: "flash" },
     worker: { name: "usr-worker", model: "gemini-4-neon-low", effort: "low", selector: "pro" },
     expert: { name: "usr-expert", model: "gemini-4-neon-medium", effort: "medium", selector: "pro" },
   },

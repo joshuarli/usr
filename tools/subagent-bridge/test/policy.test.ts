@@ -253,12 +253,12 @@ test("FX native policy derives Go DeepSeek tiers and scoped tools without Gatewa
   assert.ok(!/gateway|spark/i.test(JSON.stringify(FX_NATIVE)))
 })
 
-test("Antigravity uses native-only Neon and Hydrogen tiers", () => {
+test("Antigravity uses native-only Neon and Helium tiers", () => {
   assert.deepEqual(ANTIGRAVITY_DIRECT.main, { model: "gemini-4-neon-high", effort: "high" })
   assert.deepEqual(ANTIGRAVITY_DIRECT.god, { model: "gemini-4-neon-high", effort: "high" })
   assert.deepEqual(ANTIGRAVITY_DIRECT.tiers, {
-    scout: { name: "usr-scout", model: "gemini-4-hydrogen-low", effort: "low", selector: "flash" },
-    mechanic: { name: "usr-mechanic", model: "gemini-4-hydrogen-low", effort: "low", selector: "flash" },
+    scout: { name: "usr-scout", model: "gemini-helium-low", effort: "low", selector: "flash" },
+    mechanic: { name: "usr-mechanic", model: "gemini-helium-low", effort: "low", selector: "flash" },
     worker: { name: "usr-worker", model: "gemini-4-neon-low", effort: "low", selector: "pro" },
     expert: { name: "usr-expert", model: "gemini-4-neon-medium", effort: "medium", selector: "pro" },
   })
@@ -267,7 +267,7 @@ test("Antigravity uses native-only Neon and Hydrogen tiers", () => {
     ...Object.values(ANTIGRAVITY_DIRECT.tiers).map(pin => pin.model),
   ]))
   const policy = policyForHarnesses({ ...HARNESS_SWITCHES, "subagent-bridge": true, "codex-bridge-worker": true })
-  assert.ok(Object.values(policy.rootRoutes).flat().every(route => !route.model.startsWith("gemini-4-neon-") && !route.model.startsWith("gemini-4-hydrogen-")))
+  assert.ok(Object.values(policy.rootRoutes).flat().every(route => !route.model.startsWith("gemini-4-neon-") && !route.model.startsWith("gemini-4-hydrogen-") && !route.model.startsWith("gemini-helium-")))
   assert.equal(isBannedModel(ANTIGRAVITY_DIRECT.manualCarbon), true)
   assert.ok(!(ANTIGRAVITY_DIRECT.models as readonly string[]).includes(ANTIGRAVITY_DIRECT.manualCarbon))
 })

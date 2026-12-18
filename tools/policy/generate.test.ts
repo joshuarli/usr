@@ -670,7 +670,7 @@ const dimensions: Dimension[] = [
   { name: "antigravity invalid selector", mutate: p => { p.antigravityDirect.tiers.worker.selector = "invalid" }, rejects: /Invalid Antigravity CLI model selector/ },
 
   { name: "banned family list", mutate: p => { p.bannedModels = ["gemini-4-carbon"] } },
-  { name: "banned family covering the direct Antigravity model", mutate: p => { p.bannedModels.push("gemini-4-hydrogen") }, rejects: /Prohibited model in active policy/ },
+  { name: "banned family covering the direct Antigravity model", mutate: p => { p.bannedModels.push("gemini-helium") }, rejects: /Prohibited model in active policy/ },
   { name: "banned family covering a Pi route", mutate: p => { p.bannedModels.push("deepseek-v4.1-flash") }, rejects: /Prohibited model in active policy/ },
 
   { name: "native scout model", mutate: p => { p.nativePi.goModels.scout.id = FIXTURE_MODEL } },

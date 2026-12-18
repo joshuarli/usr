@@ -57,6 +57,15 @@ proc run_case(name: Str) -> Result[Unit, Error] {
       }
       Ok()
     }
+    "helium-scout-exact-model-and-effort" => {
+      let helium = sample.replace("gemini-4-neon-low", with: "gemini-helium-low")
+      passes("helium low", helium, "{}")?
+      for change in [r"""{"observed_model": "gemini-4-hydrogen-low"}""", r"""{"observed_model": "gemini-helium-high"}""",
+                     r"""{"observed_effort": "medium"}"""] {
+        blocked("helium scout", helium, change)?
+      }
+      Ok()
+    }
     "worker-blocks-wrong-model-and-effort" => {
       for change in [r"""{"observed_model": "gemini-4-hydrogen-high"}""", r"""{"observed_model": "gemini-4-neon-high"}""",
                      r"""{"observed_effort": "high"}"""] {
@@ -115,7 +124,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
 }
 
 let cases = if args.len() > 0 { args } else {[
-  "exact-match", "unobservable-and-alias-are-blocked", "worker-blocks-wrong-model-and-effort", "banned-families",
+  "exact-match", "unobservable-and-alias-are-blocked", "helium-scout-exact-model-and-effort", "worker-blocks-wrong-model-and-effort", "banned-families",
   "astra-63-receipts-still-require-exact-model-and-effort", "cli-fail-closed", "reports-every-reason-in-order-as-sorted-json",
   "invalid-input-and-usage-fail-closed",
 ]}
