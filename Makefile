@@ -4,7 +4,7 @@ SHELL := /bin/sh
 CF ?= cf
 NODE ?= node
 
-.PHONY: help deploy-setup.sh generate check-generated toggle-pi-subagent-bridge toggle-codex-bridge-worker toggle-devin-free toggle-claude-code-mode toggle-pi-code-mode policy policy-claim policy-release policy-claims subagent-visualization skills-check skills-generate test lint bench
+.PHONY: help deploy-setup.sh generate check-generated toggle-subagent-bridge toggle-pi-subagent-bridge bridge-use-fx bridge-use-pi toggle-codex-bridge-worker toggle-devin-free toggle-claude-code-mode toggle-pi-code-mode policy policy-claim policy-release policy-claims subagent-visualization skills-check skills-generate test lint bench
 
 help: ## List targets
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z][a-z0-9.-]*:.*## / {printf "%-16s %s\n", $$1, $$2}' $(MAKEFILE_LIST) | sort
@@ -20,8 +20,17 @@ check-generated: ## Check policy projections without changing files
 	@$(NODE) tools/policy/generate.ts --check
 	@$(NODE) tools/policy/subagent-visualization.ts --check
 
-toggle-pi-subagent-bridge: ## Flip the bridge switch, regenerate policy, and stage its changes
+toggle-subagent-bridge: ## Flip the bridge switch, regenerate policy, and stage its changes
 	@$(NODE) tools/policy/toggle-pi-subagent-bridge.ts
+
+# Compatibility for existing invocations; do not toggle twice when both targets are requested.
+toggle-pi-subagent-bridge: toggle-subagent-bridge
+
+bridge-use-fx: ## Opt in to qualified FX bridge routes; keep native harnesses unchanged
+	@$(NODE) tools/policy/bridge-runtime.ts fx
+
+bridge-use-pi: ## Disable new FX bridge routes and return to the existing Pi policy
+	@$(NODE) tools/policy/bridge-runtime.ts pi
 
 toggle-codex-bridge-worker: ## Flip Codex bridge worker admission without changing native Codex
 	@$(NODE) tools/policy/toggle-codex-bridge-worker.ts

@@ -1,15 +1,19 @@
-# pi-subagent-bridge
+# subagent-bridge
 
 One shared delegation bridge for coding assignments. The generated policy below and [orchestrate](../../dotfiles/base/.agents/skills/orchestrate/SKILL.md) define the enabled routes and each parent's native delegation rules. Parents own scoping, worktrees, verification, integration and cleanup. The MCP and CLI expose the same durable session state.
 
+Use the runtime-neutral `subagent-bridge` and `subagent-bridge-reload` launchers. The old command names, MCP registration, internal package path and persisted state identifiers remain compatible during the migration.
+
 The root `harnesses.json` switch `pi-subagent-bridge` controls this entire bridge,
-independently of native Pi and other harnesses. `make toggle-pi-subagent-bridge`
+independently of native Pi and other harnesses. `make toggle-subagent-bridge` (legacy alias `make toggle-pi-subagent-bridge`)
 flips it, regenerates the affected configuration and instructions, and stages
 the changes. When disabled, use native subagents directly: no bridge provider
 probes, launches, resumes, fallback or scope registration. Existing MCP servers
 list no worker tools. Help, `policy`, `inspect`, `watch` and `cancel` remain
 available to recover existing work without starting replacements. The bridge
 procedures below apply only while the switch is enabled.
+
+Select the existing opt-in FX route with `make bridge-use-fx`, or restore the current Pi-based policy with `make bridge-use-pi`. Both commands regenerate and stage policy projections; repeating the same selection is a no-op. They do not enable disabled harnesses or providers, change model/effort pins, or remove the terminal ZDR route. FX is still an opt-in for qualified routes, not a universal substitute for Pi; the existing route order and continuation checks remain in force. Drain active FX sessions before switching back to Pi: disabling `fx-worker` prevents FX continuation until re-enabled. The canonical MCP/config/path rename and independent admission versus continuation policy remain follow-up work.
 
 Runtime session restrictions apply before any provider probe or worker launch:
 

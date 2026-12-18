@@ -120,8 +120,20 @@ export const ROOT_PLANS = {
 function piRoute(pin: PiSelection) {
   return { executor: "pi", providerID: pin.providerID, model: pin.id, effort: pin.variant } as const
 }
+/** Snapshot the selected runtime order at admission using the existing FX-first plan. */
+export function selectedPlan(plan: AdmissionPlan, switches: HarnessSwitches = HARNESS_SWITCHES) {
+  if (plan.kind !== "codex-last" || !plan.fx || !fxWorkerEnabled(switches)) return plan
+  const pi: PiDestinations = [plan.pi[0], ...plan.pi.slice(1), ...(plan.terminal ? [plan.terminal] : [])]
+  return { kind: "fx-fallback" as const, fx: plan.fx, codex: plan.codex, pi }
+}
+
 export function routesOf(plan: AdmissionPlan, switches: HarnessSwitches = HARNESS_SWITCHES): readonly Route[] {
   if (!bridgeEnabled(switches)) return []
+  const selected = selectedPlan(plan, switches)
+  if (selected.kind === "fx-fallback") return ([
+    { executor: "fx", ...selected.fx }, { executor: "codex", ...selected.codex }, ...selected.pi.map(piRoute),
+  ] satisfies Route[]).filter(route => route.executor === "pi" ? bridgePiProviderEnabled(route.providerID, switches)
+    : route.executor === "fx" ? fxWorkerEnabled(switches) : codexBridgeWorkerEnabled(switches))
   const configured: Route[] = plan.kind === "pi-only" ? plan.pi.map(piRoute) : [
     ...plan.pi.map(piRoute),
     { executor: "codex", ...plan.codex },
