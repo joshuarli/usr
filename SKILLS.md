@@ -113,7 +113,7 @@ Repo upkeep and getting work merged.
 | --- | --- | --- |
 | `audit-jstack` | Explicit | Reduce tokens and friction per verified task. Trace Code Mode, agent-first CLIs and harness overhead, judge skills and instructions, and prevent repeated failures. `/audit-jstack past 2h` samples recent sessions and `/audit-jstack <repo>` targets one repo. |
 | `create-verification-skill` | Explicit | Write or refresh a repo-local skill that checks a project's real user-facing behavior. `do` looks for one. |
-| `todo` | Auto | Save work for later as a `TODO.md` ticket (P1 to P4) or an RFC. Ask for "save this as a todo". |
+| `todo` | Auto | Save work for later as a `TODO.md` ticket (P0 to P4) or an RFC. Ask for "save this as a todo". |
 
 ## Not listed
 

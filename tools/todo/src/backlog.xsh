@@ -5,7 +5,7 @@ export error TodoError = Invalid
 
 const TICKET_ID = "[A-Z]{3,4}-[1-9][0-9]*"
 ## Supported priorities in sort order.
-export const PRIORITIES = ["P1", "P2", "P3", "P4"]
+export const PRIORITIES = ["P0", "P1", "P2", "P3", "P4"]
 ## Supported efforts in display order.
 export const EFFORTS = ["S", "M", "L"]
 const LABELS = ["Area", "Where", "Problem", "Recommendation", "Fix with", "Effort", "Design", "Blocked by"]
@@ -25,7 +25,7 @@ type Syntax = {heading: Regex, field: Regex, field_start: Regex}
 
 ## Match complete ticket headings.
 export proc ticket_pattern() -> Result[Regex, Error] {
-  regex.compile(f"(?m)^### ({TICKET_ID}) · (P[1-4]) · (.+)\n")
+  regex.compile(f"(?m)^### ({TICKET_ID}) · (P[0-4]) · (.+)\n")
 }
 
 ## Match the initial Prefix and Next lines.

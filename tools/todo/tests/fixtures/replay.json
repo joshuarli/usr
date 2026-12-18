@@ -8143,7 +8143,7 @@
         "REPOMOD_ROOT": "<root>/repos",
         "GIT_CEILING_DIRECTORIES": "<tmp>"
       },
-      "stdin": "{\"priority\": \"P0\", \"title\": \"A problem\", \"area\": \"Delegation\", \"where\": \"`a:1`\", \"problem\": \"Broken\", \"recommendation\": \"Fix it\", \"fix_with\": \"none\", \"effort\": \"S\"}",
+      "stdin": "{\"priority\": \"P5\", \"title\": \"A problem\", \"area\": \"Delegation\", \"where\": \"`a:1`\", \"problem\": \"Broken\", \"recommendation\": \"Fix it\", \"fix_with\": \"none\", \"effort\": \"S\"}",
       "before": {
         ".todo.lock": {
           "dir": null,
@@ -8170,7 +8170,7 @@
       },
       "exit": 1,
       "stdout": "",
-      "stderr": "todo: priority: 'P0' is not one of P1, P2, P3, P4\n"
+      "stderr": "todo: priority: 'P5' is not one of P0, P1, P2, P3, P4\n"
     },
     {
       "argv": [

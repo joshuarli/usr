@@ -1,6 +1,6 @@
 ---
 name: todo
-description: "Apply when asked to save, defer, or ticket something for later (\"save this as a todo\"), or to keep a review's findings: file ABC-123 tickets with a P1 to P4 priority, and RFCs for designs. Skip work being done now and TODO comments in code."
+description: "Apply when asked to save, defer, or ticket something for later (\"save this as a todo\"), or to keep a review's findings: file ABC-123 tickets with a P0 to P4 priority, and RFCs for designs. Skip work being done now and TODO comments in code."
 ---
 
 # Todo
@@ -15,6 +15,7 @@ Each ticket needs a problem title, area, evidence locations, problem and impact,
 
 Rate by impact times likelihood, never by effort.
 
+- **P0, before everything else:** only when the owner declares it; it outranks all other open work until it is done.
 - **P1, fix now:** data loss or corruption, a security exposure, silently wrong results, or a broken build, release, or recovery path, on a reachable path.
 - **P2, fix soon:** a real defect or structural risk that will cause incidents or tax every change, likely but not yet hit.
 - **P3, plan:** a clear payoff at scale and no urgency.

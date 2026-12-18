@@ -68,6 +68,14 @@ printf 'Prefix: TST\nNext: 1\n' > "$project/TODO.md"
 {"priority":"P2","title":"Standalone fixture","area":"Workspace","where":"README","problem":"Fixture","recommendation":"Test the declared root","fix_with":"none","effort":"S"}
 JSON
 )
+# P0 is the top priority: it is accepted, sorts first, and round-trips through check.
+(cd "$project" && "$launcher" add --json - >/dev/null <<'JSON'
+{"priority":"P0","title":"Owner priority fixture","area":"Workspace","where":"README","problem":"Fixture","recommendation":"Sort it first","fix_with":"none","effort":"S"}
+JSON
+)
+(cd "$project" && "$launcher" check && "$launcher" fmt --check && "$launcher" list --json) > "$workspace/p0"
+first=$(sed -n 's/.*"id": *"\([A-Z]*-[0-9]*\)".*/\1/p' "$workspace/p0" | head -n 1)
+[ "$first" = TST-2 ] || { printf 'todo parity: P0 did not sort first: %s\n' "$first" >&2; exit 1; }
 (
   cd "$workspace/empty"
   export HOME="$workspace/home"
