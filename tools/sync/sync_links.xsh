@@ -627,6 +627,13 @@ proc proof_matches(location: Path, kind: Str, proofs: Map[sync_ownership.Claim])
   Ok(identity != null and identity == proof.fingerprint)
 }
 
+proc completed_file_claim(location: Path, proofs: Map[sync_ownership.Claim]) -> Bool {
+  match proofs.get(location.display()) {
+    Ok(claim) => claim.kind == "F" and !sync_ownership.intended(claim)
+    Err(_) => false
+  }
+}
+
 proc generated_matches(location: Path, content: Str, before: Snapshot) -> Result[Bool, Error] {
   if before.kind != "file" or before.mode.bit_and(4095) != GENERATED_MODE { return Ok(false) }
   Ok(location.read_bytes()? == bytes.from_text(content))
@@ -685,7 +692,10 @@ export proc plan(discovery: Discovery, ownership: Path) -> Result[Plan, Error] {
           } else {
             correct += 1
           }
-        } else if location in owned_records and proof_matches(location, "F", proofs)? {
+        } else if location in owned_records and (
+          proof_matches(location, "F", proofs)? or
+          (spec.relative == ".codex/config.toml" and completed_file_claim(location, proofs))
+        ) {
           actions = actions.push(Action(kind: "replace", path: location, before: before, text: "generated", content: content))
         } else {
           conflicts = conflicts.add(f"{location} already exists and is not the declared file")
