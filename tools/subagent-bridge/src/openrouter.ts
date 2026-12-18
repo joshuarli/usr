@@ -96,11 +96,10 @@ export function writeOpenRouterModelsPath(dir: string, existingPath?: string): s
 export type OpenRouterEligibility = { readonly zdrEndpoints: number }
 export function openRouterZdrEligibility(payload: unknown): OpenRouterEligibility {
   const data = isRecord(payload) ? payload.data : undefined
-  if (!Array.isArray(data)) throw new Error("OpenRouter ZDR inventory response is malformed; admission refused")
-  const model = data.find(entry => isRecord(entry) && entry.id === OPENROUTER_MODEL_ID)
-  if (!isRecord(model) || !Array.isArray(model.endpoints)) return { zdrEndpoints: 0 }
-  const eligible = model.endpoints.filter(endpoint =>
-    isRecord(endpoint) && endpoint.safety_retention === false)
+  if (!Array.isArray(data) || !data.every(endpoint => isRecord(endpoint) && typeof endpoint.model_id === "string"))
+    throw new Error("OpenRouter ZDR inventory response is malformed; admission refused")
+  const eligible = data.filter(endpoint =>
+    isRecord(endpoint) && endpoint.model_id === OPENROUTER_MODEL_ID && endpoint.safety_retention === false)
   return { zdrEndpoints: eligible.length }
 }
 
