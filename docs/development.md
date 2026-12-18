@@ -88,7 +88,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | Python type-checker configuration (`ty.toml`) | `uvx ty@1.4.0 check` |
 | Markdown | `dotfiles/base/.local/bin/mdtool links --untracked FILE` for each changed match; see below for `mdtool refs`, `router`, and `check` |
 | tool-call hooks or their replay oracle (`tools/hook-fastpath`) | `TMPDIR="$PWD/.work/tmp" sh tools/hook-fastpath/tests/test.sh`; run `sh tools/hook-fastpath/replay.sh bench --reference` for a timed run |
-| `actions/github-script` modules (`.github/scripts`) | `node --test .github/scripts/pnpm-release.test.mts .github/scripts/require-green-ci.test.mts` |
+| `actions/github-script` modules (`.github/scripts`) | `node --test .github/scripts/pnpm-release.test.mts .github/scripts/usr-hook-release.test.mts` |
 | `usr-hook` native hooks (`tools/usr-hook`) | `env CARGO_TARGET_DIR=.work/target-usr-hook-test cargo test --quiet --release --locked --manifest-path tools/usr-hook/Cargo.toml`, `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh notices`, and `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh standards-native` |
 | Claude Code Mode toggle or qualification probe (`tools/code-mode`) | `TMPDIR="$PWD/.work/tmp" sh tools/code-mode/tests/test.sh toggle`, `TMPDIR="$PWD/.work/tmp" sh tools/code-mode/tests/test.sh admission`, `TMPDIR="$PWD/.work/tmp" sh tools/code-mode/tests/test.sh probe`, `TMPDIR="$PWD/.work/tmp" sh tools/code-mode/tests/test.sh journey`, `TMPDIR="$PWD/.work/tmp" sh tools/code-mode/tests/test.sh lifecycle`, `TMPDIR="$PWD/.work/tmp" sh tools/code-mode/tests/test.sh matrix`, and `TMPDIR="$PWD/.work/tmp" sh tools/code-mode/tests/test.sh tools`; run `sh tools/code-mode/probe check --claude --native` for the real interactive startup; `sh tools/code-mode/ci-pi.sh host` (or `linux/arm64`, which needs docker) installs the pinned Pi runtime and runs `check --pi` as CI does |
 | `todo` backlog tool (`tools/todo`) | `TMPDIR="$PWD/.work/tmp" sh tools/todo/tests/parity.sh` |
@@ -186,3 +186,13 @@ Use `TODO.md` for deferred work and create an RFC under `docs/rfc/` when a desig
 
 `sh tools/pi/tests/test.sh offline` reports each runtime case it skips as `SKIP` when Node is absent or below major 26. `test_pi_bridge_offline` runs `sh sync bridge` twice with a scratch home, a seeded Pi release cache, and a matching Node release from the pin in `tools/sync/sync_node.xsh`. It can create and remove an ignored bridge dependency link in the checkout and skips the journey if an installation already exists or the Node version differs from the pin, and prints `SKIPPED test_sync_bridge_offline: REASON` to stderr so `make test` shows the skip. Run it in a disposable checkout for end-to-end coverage.
 `XshLinkTests.test_57_deleted_stage_with_journal_finishes_owned_destination` in `tools/sync/test_links.xsh` replays the interrupted link journal. `tools/sync/test_xsh_tools_pi.xsh` covers offline Pi installation and repeat, the retained vendored runtime, foreign launchers and prefixes, and refusal of an old Node runtime. `dotfiles/pi-test.py` checks the local profiles against the runtime pin and generated policy. Live provider checks require local account authentication and remain separate from fixture proof.
+
+## CI toolchains
+
+Workflows use the same tooling the fleet ships, so CI exercises it:
+
+- Rust: commit a `rust-toolchain.toml` beside the crate and run `rustup toolchain install` from that directory. `rustup show` no longer installs a pinned toolchain. `tools/usr-hook/rust-toolchain.toml` pins the macOS release build. It stays out of the repository root because the musl toolchain image mounts the root and uses its own nightly.
+- Linux release binaries: the pinned `ghcr.io/joshuarli/musl-toolchain` image and its `musl-cargo` and `verify-static-elf`.
+- Other tools: `laputa-systems/buildlib/setup` with a tools lock.
+
+Do not add third-party toolchain-setup actions such as `dtolnay/rust-toolchain`. If the fleet's path lacks something a workflow needs, file it against the owning tool, following `~/.agents/instructions/owned-tools.md`.

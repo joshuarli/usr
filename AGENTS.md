@@ -17,6 +17,8 @@ shrinking allowlist until ported; when you rework one, port it and remove the Py
 point once no caller needs it. The sync operational path runs no Python, but do not call the
 bootstrap packaging-free while it fetches the buildlib wheel.
 
+CI dogfoods the fleet's tooling as well, although usr sits outside the fleet. Workflows install toolchains through the fleet's own paths: `rustup toolchain install` reading a committed `rust-toolchain.toml`, `laputa-systems/buildlib/setup`, and the pinned musl toolchain image. Never use a third-party setup action such as `dtolnay/rust-toolchain`; see [CI toolchains](docs/development.md#ci-toolchains).
+
 Each path belongs to one sync layer (see [sync](docs/sync.md)). Do not `cat` or `rg` binaries in `~/.local/bin`; use `git ls-files dotfiles/*/.local/bin` to list repository scripts.
 
 ## Where things are

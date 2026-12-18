@@ -2,8 +2,8 @@
   "assets": {
     "aarch64-apple-darwin": {
       "name": "usr-hook-aarch64-apple-darwin.tar.xz",
-      "sha256": "6faf340edc21cf6f2b57fde4dade4e62e8a7d70d1edf1669590b0881893c9929",
-      "size": 389592
+      "sha256": "5a2a1d596f6b3002b3b75d6991b2205c032ad7e26d5bd0b17d07f09d9778d34a",
+      "size": 389676
     },
     "aarch64-unknown-linux-musl": {
       "name": "usr-hook-aarch64-unknown-linux-musl.tar.xz",
@@ -18,5 +18,5 @@
   },
   "repository": "joshuarli/usr",
   "schema": 1,
-  "tag": "usr-hook-release-d361e6def6a18b1219c2bec75afcbf8c403ea6a1"
+  "tag": "usr-hook-release-c5b35920b43ca3ec23951539efd599e739e818e4"
 }
