@@ -5,23 +5,14 @@ import { parseHarnessSwitches } from "../pi-subagent-bridge/src/harnesses.ts"
 import { policyForHarnesses } from "../pi-subagent-bridge/src/policy.ts"
 import { gateGenerate } from "./claim.ts"
 import { renderOutputs, writeOutputs, type Output } from "./generate.ts"
-import { html } from "./subagent-visualization.ts"
 
 type ToggleSwitch = "pi-subagent-bridge" | "devin-free" | "codex-bridge-worker"
 const CONFIG = "harnesses.json"
-const VISUALIZATION = "docs/subagents.html"
 
 function git(root: string, ...args: string[]): string {
   return execFileSync("git", ["--literal-pathspecs", "-C", root, ...args], {
     encoding: "utf8", timeout: 10_000, stdio: ["ignore", "pipe", "pipe"],
   })
-}
-
-function projections(root: string, policy: ReturnType<typeof policyForHarnesses>, sources?: ReadonlyMap<string, string>): Output[] {
-  return [...renderOutputs(root, policy, sources), {
-    path: VISUALIZATION, content: html(policy),
-    previous: readFileSync(join(root, VISUALIZATION), "utf8"),
-  }]
 }
 
 /** Refuse under a conflicting policy claim or stale projections; return the current harness switches. */
@@ -31,7 +22,7 @@ function currentSwitches(root: string): { config: string; switches: ReturnType<t
   for (const notice of gate.notices) process.stderr.write(`policy toggle: ${notice}\n`)
   const config = readFileSync(join(root, CONFIG), "utf8")
   const switches = parseHarnessSwitches(JSON.parse(config))
-  const stale = projections(root, policyForHarnesses(switches)).filter(output => output.content !== output.previous)
+  const stale = renderOutputs(root, policyForHarnesses(switches)).filter(output => output.content !== output.previous)
   if (stale.length) throw new Error(`Stale policy outputs; run make generate, review and stage the outputs before toggling:\n${stale.map(output => output.path).join("\n")}`)
   return { config, switches }
 }
@@ -57,7 +48,7 @@ export function toggleSwitch(root: string, id: ToggleSwitch): { enabled: boolean
   if ([...previous.matchAll(pattern)].length !== 1) throw new Error(`harnesses.json must contain one ${id} boolean`)
   const content = previous.replace(pattern, `$1${enabled}`)
   const outputs: Output[] = [{ path: CONFIG, previous, content },
-    ...projections(root, policyForHarnesses({ ...switches, [id]: enabled }))]
+    ...renderOutputs(root, policyForHarnesses({ ...switches, [id]: enabled }))]
   return { enabled, paths: stage(root, outputs) }
 }
 

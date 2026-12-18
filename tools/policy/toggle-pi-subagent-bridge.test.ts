@@ -8,7 +8,6 @@ import { parseHarnessSwitches } from "../pi-subagent-bridge/src/harnesses.ts"
 import { policyForHarnesses } from "../pi-subagent-bridge/src/policy.ts"
 import { acquire } from "./claim.ts"
 import { renderOutputs } from "./generate.ts"
-import { html } from "./subagent-visualization.ts"
 import { main as bridgeMain, toggle as bridgeToggle } from "./toggle-pi-subagent-bridge.ts"
 import { main as devinMain, toggle as devinToggle } from "./toggle-devin-free.ts"
 import { main as codexMain, toggle as codexToggle } from "./toggle-codex-bridge-worker.ts"
@@ -32,7 +31,6 @@ function createFixture(id: "pi-subagent-bridge" | "devin-free" | "codex-bridge-w
     mkdirSync(dirname(join(root, output.path)), { recursive: true })
     writeFileSync(join(root, output.path), output.content)
   }
-  writeFileSync(join(root, "docs/subagents.html"), html(policy))
   // Deliberately unusual whitespace proves the toggle does not reformat JSON.
   writeFileSync(join(root, CONFIG), JSON.stringify(switches, null, 4) + "\n")
   writeFileSync(join(root, ".gitignore"), ".work/\n")
@@ -43,7 +41,7 @@ function createFixture(id: "pi-subagent-bridge" | "devin-free" | "codex-bridge-w
   git(root, "config", "user.email", "toggle-test@example.invalid")
   git(root, "add", ".")
   git(root, "-c", "core.hooksPath=/dev/null", "commit", "-qm", "fixture")
-  const paths = [...outputs.map(output => output.path), "docs/subagents.html", CONFIG]
+  const paths = [...outputs.map(output => output.path), CONFIG]
   return { root, paths, close: () => rmSync(root, { recursive: true, force: true }) }
 }
 
@@ -68,7 +66,6 @@ test(`${id}: two toggles restore files and the index byte-for-byte without an in
     assert.equal(on.enabled, !initial)
     assert.equal(readFileSync(join(f.root, CONFIG), "utf8"), originalConfig.replace(`"${id}": ${initial}`, `"${id}": ${!initial}`))
     assert.ok(on.paths.includes(CONFIG))
-    assert.ok(on.paths.includes("docs/subagents.html"))
     assert.ok(on.paths.includes("dotfiles/base/.agents/skills/orchestrate/SKILL.md"))
     assert.deepEqual(git(f.root, "diff", "--cached", "--name-only").split("\n").sort(), [...on.paths].sort())
     assert.equal(git(f.root, "diff", "--name-only"), "")
@@ -136,15 +133,15 @@ test(`${id}: staged authored edits in affected projections survive both directio
 test(`${id}: stale projections and a conflicting policy claim refuse the toggle without writes`, () => {
   const f = fixture()
   try {
-    const visualization = join(f.root, "docs/subagents.html")
-    const current = readFileSync(visualization, "utf8")
-    writeFileSync(visualization, "stale visualization\n")
+    const projection = join(f.root, "tools/policy/policy.generated.json")
+    const current = readFileSync(projection, "utf8")
+    writeFileSync(projection, current + "\n")
     const before = snapshot(f.root, f.paths)
     const index = git(f.root, "write-tree")
     assert.throws(() => toggle(f.root), /Stale policy outputs/)
     assert.deepEqual(snapshot(f.root, f.paths), before)
     assert.equal(git(f.root, "write-tree"), index)
-    writeFileSync(visualization, current)
+    writeFileSync(projection, current)
 
     const other = join(f.root, ".work/other")
     git(f.root, "worktree", "add", "--detach", other)

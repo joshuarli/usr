@@ -7,7 +7,6 @@ import { fileURLToPath } from "node:url"
 import { parseHarnessSwitches } from "../pi-subagent-bridge/src/harnesses.ts"
 import { policyForHarnesses } from "../pi-subagent-bridge/src/policy.ts"
 import { renderOutputs } from "./generate.ts"
-import { html } from "./subagent-visualization.ts"
 import { main, toggle, UsageError } from "./toggle-pi-code-mode.ts"
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..")
@@ -29,8 +28,6 @@ function fixture(configContent = current) {
     mkdirSync(dirname(join(root, output.path)), { recursive: true })
     writeFileSync(join(root, output.path), output.content)
   }
-  mkdirSync(join(root, "docs"), { recursive: true })
-  writeFileSync(join(root, "docs/subagents.html"), html(policy))
   writeFileSync(join(root, "harnesses.json"), config)
   mkdirSync(dirname(join(root, CONFIG)), { recursive: true })
   writeFileSync(join(root, CONFIG), configContent)
