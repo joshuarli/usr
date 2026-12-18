@@ -208,3 +208,4 @@ else
 fi
 umask "$saved_umask"
 exec "$product" "$@"
+# measurement only
