@@ -99,7 +99,7 @@ proc test_cli_manifest_and_idempotence(world: World) -> Result[Unit, Error] {
 
 proc test_bridge_single_closure_and_foreign_preservation(world: World) -> Result[Unit, Error] {
   let legacy = fp"{world.home}/legacy-pi"
-  let project = fp"{world.home}/project/tools/pi-subagent-bridge"
+  let project = fp"{world.home}/project/tools/subagent-bridge"
   xsh_test.expect(sync_pi.link_bridge(project, world.prefix, legacy)?, "the first link did not change the bridge")?
   xsh_test.expect(sync_pi.bridge_current(project, world.prefix), "the bridge does not follow the selected closure")?
   xsh_test.expect(!sync_pi.link_bridge(project, world.prefix, legacy)?, "the second link changed the bridge")?
@@ -237,8 +237,8 @@ proc test_real_muse_msp_host_opens_scoped_workspace_before_turn(world: World) ->
 }
 
 proc test_delegated_sdk_workers_inherit_no_package_network_mode(world: World) -> Result[Unit, Error] {
-  let port = fp"{world.root}/tools/pi-subagent-bridge/src/pi-port.ts".read_text()?
-  let sdk = fp"{world.root}/tools/pi-subagent-bridge/src/sdk-worker.ts".read_text()?
+  let port = fp"{world.root}/tools/subagent-bridge/src/pi-port.ts".read_text()?
+  let sdk = fp"{world.root}/tools/subagent-bridge/src/sdk-worker.ts".read_text()?
   xsh_test.has("pi-port", port, "PI_OFFLINE: \"1\"")?
   xsh_test.has("pi-port", port, "PI_SKIP_VERSION_CHECK: \"1\"")?
   xsh_test.has("sdk-worker", sdk, "process.env.PI_OFFLINE = \"1\"")

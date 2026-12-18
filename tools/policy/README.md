@@ -19,7 +19,7 @@ default `fx-worker: false`, generated routes match the Codex/Pi ladder and
 `expert` remains unchanged. `fx-worker` governs admission only: admitted FX
 sessions resume, steer and continue while `fx` and `opencode-go` stay enabled.
 
-`pi-subagent-bridge` is an independent feature switch. When false, it
+`subagent-bridge` is an independent feature switch. When false, it
 removes bridge routes and Codex MCP registration, makes Claude/Pi sync remove
 owned bridge registrations, and projects native delegation and scope checks
 into every harness's instructions. Native Pi profiles, provider switches and
@@ -32,7 +32,7 @@ including help and recovery, independently of this global switch.
 
 Rules both instruction contracts state alike (project tool selection, third-party posting, scratch and `.work`, commit format, disk pressure, shell safety) live once in [`contract-rules.ts`](contract-rules.ts) and render into the `shared-rules` block of every normal and lean contract. Native pin tables render into the orchestrate skill's `references/pins.md`, not `SKILL.md`.
 
-`make toggle-pi-subagent-bridge` flips only this boolean, regenerates policy,
+`make toggle-subagent-bridge` flips only this boolean, regenerates policy,
 and stages exactly those changes. It honors the policy
 claim and refuses stale projections or unstaged edits to affected files before
 writing. Already staged edits and unrelated work are preserved, so two toggles
@@ -62,17 +62,17 @@ With the switch off, new interactive API sessions and their native children
 use direct tools. Restart the interactive API process to load a change.
 
 Root admission plans and native exceptions are authored in
-[`policy.ts`](../pi-subagent-bridge/src/policy.ts): `ROOT_PLANS` holds one typed
+[`policy.ts`](../subagent-bridge/src/policy.ts): `ROOT_PLANS` holds one typed
 `RootPlan` per admitted bridge tier (`scout`, `mechanic`, `worker`: an ordered Pi list, Codex, the optional `fx-worker` route, and the terminal OpenRouter route), and `routesOf` derives the ordered route
 list that the JSON export, the tables and the MCP summary share after applying
 the harness switches. `expert` has one configured SDK route and no provider
 fallback; native parents keep their own expert lanes. Nested Pi pins, tool sets and
 descendant ceilings are authored in
-[`tier-policy.ts`](../pi-subagent-bridge/src/tier-policy.ts). The first module
+[`tier-policy.ts`](../subagent-bridge/src/tier-policy.ts). The first module
 composes both domains into one pure `POLICY` value. Runtime code imports these
 typed sources; it never imports generated JSON or parses Markdown.
 
-The [bridge safety contract](../pi-subagent-bridge/README.md#safety-and-durability)
+The [bridge safety contract](../subagent-bridge/README.md#safety-and-durability)
 owns admitted model snapshots, legacy decoding, request validation and worktree
 leases. Policy changes preserve those contracts. Session defaults other than the Devin mode and
 instruction-profile selection remain outside the policy generator's ownership.
@@ -101,7 +101,7 @@ OpenRouter. FX also has no fail-closed ZDR endpoint or key-budget admission pref
 `policy.generated.json` is the same deterministic export for Python consumers.
 `policy` prints that JSON without reading credentials or probing providers.
 Live availability belongs to `worker_model_check`.
-The installed `pi-subagent-bridge policy` command exposes the same pure export.
+The installed `subagent-bridge policy` command exposes the same pure export.
 `check-generated` verifies the projections stay current.
 
 Edit the policy, run `make generate`, and review the generated diff. Session

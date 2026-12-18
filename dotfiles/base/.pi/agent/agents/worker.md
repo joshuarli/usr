@@ -2,7 +2,7 @@
 name: worker
 description: Scoped coding and debugging with proof.
 # policy:begin native-profile
-# Generated from tools/pi-subagent-bridge/src/policy.ts; run make generate.
+# Generated from tools/subagent-bridge/src/policy.ts; run make generate.
 model: opencode-go/deepseek-v4.1-flash
 thinking: high
 tools:

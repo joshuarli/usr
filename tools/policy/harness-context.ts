@@ -1,4 +1,4 @@
-import { harnessEnabled, type HarnessId, type HarnessSwitches } from "../pi-subagent-bridge/src/harnesses.ts"
+import { harnessEnabled, type HarnessId, type HarnessSwitches } from "../subagent-bridge/src/harnesses.ts"
 
 /** Native-only parents, in the order used by policy prose. */
 export const NATIVE_PARENTS = ["opencode", "devin", "antigravity", "copilot", "muse"] as const satisfies readonly HarnessId[]

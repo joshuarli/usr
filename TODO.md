@@ -14,7 +14,7 @@ Next: 231
 ### USR-229 · P2 · Fix the CI flakes that fail bridge PRs on Ubuntu
 
 - **Area:** CI reliability
-- **Where:** dotfiles/mail-test.xsh:722; tools/pi-subagent-bridge/test/pi-supervisor.test.ts:84 and src/inspect.ts processActivity; tools/pi-subagent-bridge/test/fx.test.ts (controlled FX children lease); tools/agent-run/tests/test.xsh:1057
+- **Where:** dotfiles/mail-test.xsh:722; tools/subagent-bridge/test/pi-supervisor.test.ts:84 and src/inspect.ts processActivity; tools/subagent-bridge/test/fx.test.ts (controlled FX children lease); tools/agent-run/tests/test.xsh:1057
 - **Problem:** PR #213 (2026-12-17) failed Ubuntu on four of five runs over unchanged code, each time on a different timing test: mail retry accept counts read after a fixed 50 ms sleep; processActivity reported a '[dd] <defunct>' zombie as the live descendant; the FX children admission-lease test; and agent-run's orphaned-lane count. Each rerun costs about 8-10 minutes, and the bridge cases only run on PRs that touch the bridge, so main never shows them.
 - **Recommendation:** Replace the mail sleep with a wait on the logged accept count, as done for ci-campaign surface.xsh; make processActivity skip zombie (state Z) rows, which is also the correct product behavior since a zombie is not a running tool; reproduce the FX lease and agent-run cases under `sh sync check --changed` with 9 workers on Linux before changing them. Prove each fix against a forced-delay negative control.
 - **Fix with:** root-cause
@@ -63,7 +63,7 @@ Next: 231
 ### USR-144 · P3 · Qualify live provider and usage integrations
 
 - **Area:** Tests · providers
-- **Where:** tools/decide/tests/test.xsh; dotfiles/usage-test.xsh; tools/pi-subagent-bridge/test/
+- **Where:** tools/decide/tests/test.xsh; dotfiles/usage-test.xsh; tools/subagent-bridge/test/
 - **Problem:** Fixture coverage does not establish live provider requests, account usage responses or bridge provider behavior.
 - **Recommendation:** Exercise each supported integration with authorized accounts and bounded requests, distinguishing provider failures from fixture regressions.
 - **Fix with:** none
@@ -102,7 +102,7 @@ Next: 231
 ### USR-90 · P4 · Muse Pi route has no FX-side replacement design
 
 - **Area:** Delegation
-- **Where:** tools/pi-subagent-bridge/src/policy.ts (GO_TIER_MODELS); tools/pi-subagent-bridge/src/tier-policy.ts; docs/roadmap.md (Campaign: Runtime-independent worker bridge and FX) (Open deliverables)
+- **Where:** tools/subagent-bridge/src/policy.ts (GO_TIER_MODELS); tools/subagent-bridge/src/tier-policy.ts; docs/roadmap.md (Campaign: Runtime-independent worker bridge and FX) (Open deliverables)
 - **Problem:** The Muse SDK worker lane was retired in c1b9c3d2, leaving Muse Spark as an OpenCode Go Pi provider model with no FX-side replacement route. Devin is native-only and no longer supplies Pi or bridge workers; the bridge expert tier's route is the terminal OpenRouter DeepSeek 1214 Max route.
 - **Recommendation:** Decide in an RFC whether to add a native Muse ACP executor reusing the FX ACP supervisor, or keep Pi for Muse Spark permanently; Pi stays until then.
 - **Fix with:** architect
@@ -122,7 +122,7 @@ Next: 231
 ### USR-93 · P4 · Pi-lane and FX workers lack the planned pinned research tools (pi-web-access MCP)
 
 - **Area:** Delegation
-- **Where:** docs/roadmap.md (Campaign: Runtime-independent worker bridge and FX) (Phase 3 parked, grant shape); docs/verification/fx-subagent-parity-audit-2026-11-19.md (tool inventory); tools/pi-subagent-bridge/src/tier-policy.ts (TIER_TOOLS); tools/pi-subagent-bridge/src/fx-acp-supervisor.ts (mcp_servers); dotfiles/base/.pi/agent/settings.json (defaultExtensions)
+- **Where:** docs/roadmap.md (Campaign: Runtime-independent worker bridge and FX) (Phase 3 parked, grant shape); docs/verification/fx-subagent-parity-audit-2026-11-19.md (tool inventory); tools/subagent-bridge/src/tier-policy.ts (TIER_TOOLS); tools/subagent-bridge/src/fx-acp-supervisor.ts (mcp_servers); dotfiles/base/.pi/agent/settings.json (defaultExtensions)
 - **Problem:** Scoped workers have no managed web tools on either lane: TIER_TOOLS grants only local discovery, coding and subagent tools, Pi child defaults carry no web extension, and FX built-ins are ungated by permissions. Phase 3 needs pi-web-access 0.48.0 in a pinned closure plus separate search credentials; the npm tarball gitHead 896d75be differs from the campaign record 438e58be, and nothing packages it yet. It is an addition, not parity.
 - **Recommendation:** If wanted, package pi-web-access through a pinned release, re-verify its source revision, grant it per-tool to approved roles through the typed tool allowlist and Pi child extensions on Pi lanes and through a scoped ACP mcp_servers entry on FX lanes, and prove search, fetch, citation and restart offline before any live check.
 - **Fix with:** none

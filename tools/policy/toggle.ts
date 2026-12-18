@@ -1,12 +1,12 @@
 import { execFileSync } from "node:child_process"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
-import { parseHarnessSwitches } from "../pi-subagent-bridge/src/harnesses.ts"
-import { policyForHarnesses } from "../pi-subagent-bridge/src/policy.ts"
+import { parseHarnessSwitches } from "../subagent-bridge/src/harnesses.ts"
+import { policyForHarnesses } from "../subagent-bridge/src/policy.ts"
 import { gateGenerate } from "./claim.ts"
 import { renderOutputs, writeOutputs, type Output } from "./generate.ts"
 
-type ToggleSwitch = "pi-subagent-bridge" | "devin-free" | "codex-bridge-worker" | "fx-worker"
+type ToggleSwitch = "subagent-bridge" | "devin-free" | "codex-bridge-worker" | "fx-worker"
 const CONFIG = "harnesses.json"
 
 function git(root: string, ...args: string[]): string {

@@ -15,7 +15,7 @@
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "MCP: register pi-subagent-bridge with Claude user scope\n"
+   "stdout": "MCP: register subagent-bridge with Claude user scope\n"
   },
   {
    "exit": 1,
@@ -31,13 +31,13 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: pi-subagent-bridge MCP registration is missing, unowned, or outdated\n",
+   "stderr": "sync: Claude worker bridge: subagent-bridge MCP registration is missing, unowned, or outdated\n",
    "stdout": ""
   },
   {
    "exit": 0,
    "state": {
-    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/.local/share/nodejs/current/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/.local/share/nodejs/current/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     ".local": "dir 755",
     ".local/share": "dir 755",
     ".local/share/nodejs": "dir 755",
@@ -46,19 +46,19 @@
     ".local/share/nodejs/current/bin/node": "file 755 text:#!/bin/sh\n",
     ".local/state": "dir 755",
     ".local/state/sync": "dir 755",
-    ".local/state/sync/claude-mcp-owner.json": "file 600 text:{\"fingerprint\": \"3a6b3e279ab0658f8fdf8a8d9a278f0554212abe37830ee50f2c05a8b950a766\", \"schema\": 1}\n",
+    ".local/state/sync/claude-mcp-owner.json": "file 600 text:{\"fingerprint\": \"88b02c8735f931f15b56ad25f6ece8bd89421a6017d9131fe2ae545a26f3f86c\", \"schema\": 1}\n",
     "bin": "dir 755",
     "bin/node": "file 755 text:#!/bin/sh\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "sync: registered pi-subagent-bridge for Claude Code\n"
+   "stdout": "sync: registered subagent-bridge for Claude Code\n"
   },
   {
    "exit": 0,
    "state": {
-    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/.local/share/nodejs/current/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/.local/share/nodejs/current/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     ".local": "dir 755",
     ".local/share": "dir 755",
     ".local/share/nodejs": "dir 755",
@@ -67,19 +67,19 @@
     ".local/share/nodejs/current/bin/node": "file 755 text:#!/bin/sh\n",
     ".local/state": "dir 755",
     ".local/state/sync": "dir 755",
-    ".local/state/sync/claude-mcp-owner.json": "file 600 text:{\"fingerprint\": \"3a6b3e279ab0658f8fdf8a8d9a278f0554212abe37830ee50f2c05a8b950a766\", \"schema\": 1}\n",
+    ".local/state/sync/claude-mcp-owner.json": "file 600 text:{\"fingerprint\": \"88b02c8735f931f15b56ad25f6ece8bd89421a6017d9131fe2ae545a26f3f86c\", \"schema\": 1}\n",
     "bin": "dir 755",
     "bin/node": "file 755 text:#!/bin/sh\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "ok: pi-subagent-bridge MCP and dependency current\n"
+   "stdout": "ok: subagent-bridge MCP and dependency current\n"
   },
   {
    "exit": 0,
    "state": {
-    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/.local/share/nodejs/current/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/.local/share/nodejs/current/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     ".local": "dir 755",
     ".local/share": "dir 755",
     ".local/share/nodejs": "dir 755",
@@ -88,7 +88,7 @@
     ".local/share/nodejs/current/bin/node": "file 755 text:#!/bin/sh\n",
     ".local/state": "dir 755",
     ".local/state/sync": "dir 755",
-    ".local/state/sync/claude-mcp-owner.json": "file 600 text:{\"fingerprint\": \"3a6b3e279ab0658f8fdf8a8d9a278f0554212abe37830ee50f2c05a8b950a766\", \"schema\": 1}\n",
+    ".local/state/sync/claude-mcp-owner.json": "file 600 text:{\"fingerprint\": \"88b02c8735f931f15b56ad25f6ece8bd89421a6017d9131fe2ae545a26f3f86c\", \"schema\": 1}\n",
     "bin": "dir 755",
     "bin/node": "file 755 text:#!/bin/sh\n",
     "usr/src": "dir 755",
@@ -114,7 +114,7 @@
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "MCP: register pi-subagent-bridge with Claude user scope\n"
+   "stdout": "MCP: register subagent-bridge with Claude user scope\n"
   },
   {
    "exit": 1,
@@ -130,13 +130,13 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: pi-subagent-bridge MCP registration is missing, unowned, or outdated\n",
+   "stderr": "sync: Claude worker bridge: subagent-bridge MCP registration is missing, unowned, or outdated\n",
    "stdout": ""
   },
   {
    "exit": 0,
    "state": {
-    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     ".local": "dir 755",
     ".local/share": "dir 755",
     ".local/share/nodejs": "dir 755",
@@ -145,19 +145,19 @@
     ".local/share/nodejs/current/bin/node": "file 644 text:#!/bin/sh\n",
     ".local/state": "dir 755",
     ".local/state/sync": "dir 755",
-    ".local/state/sync/claude-mcp-owner.json": "file 600 text:{\"fingerprint\": \"ec18a3a32c6cfde7bae4137312effed1439b5f8da7488a96190735e15956d5be\", \"schema\": 1}\n",
+    ".local/state/sync/claude-mcp-owner.json": "file 600 text:{\"fingerprint\": \"8e82f0a1a19ba2719bd78e34b48300beb4b52322d37d05ac7b13c0431814a136\", \"schema\": 1}\n",
     "bin": "dir 755",
     "bin/node": "file 755 text:#!/bin/sh\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "sync: registered pi-subagent-bridge for Claude Code\n"
+   "stdout": "sync: registered subagent-bridge for Claude Code\n"
   },
   {
    "exit": 0,
    "state": {
-    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     ".local": "dir 755",
     ".local/share": "dir 755",
     ".local/share/nodejs": "dir 755",
@@ -166,19 +166,19 @@
     ".local/share/nodejs/current/bin/node": "file 644 text:#!/bin/sh\n",
     ".local/state": "dir 755",
     ".local/state/sync": "dir 755",
-    ".local/state/sync/claude-mcp-owner.json": "file 600 text:{\"fingerprint\": \"ec18a3a32c6cfde7bae4137312effed1439b5f8da7488a96190735e15956d5be\", \"schema\": 1}\n",
+    ".local/state/sync/claude-mcp-owner.json": "file 600 text:{\"fingerprint\": \"8e82f0a1a19ba2719bd78e34b48300beb4b52322d37d05ac7b13c0431814a136\", \"schema\": 1}\n",
     "bin": "dir 755",
     "bin/node": "file 755 text:#!/bin/sh\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "ok: pi-subagent-bridge MCP and dependency current\n"
+   "stdout": "ok: subagent-bridge MCP and dependency current\n"
   },
   {
    "exit": 0,
    "state": {
-    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     ".local": "dir 755",
     ".local/share": "dir 755",
     ".local/share/nodejs": "dir 755",
@@ -187,7 +187,7 @@
     ".local/share/nodejs/current/bin/node": "file 644 text:#!/bin/sh\n",
     ".local/state": "dir 755",
     ".local/state/sync": "dir 755",
-    ".local/state/sync/claude-mcp-owner.json": "file 600 text:{\"fingerprint\": \"ec18a3a32c6cfde7bae4137312effed1439b5f8da7488a96190735e15956d5be\", \"schema\": 1}\n",
+    ".local/state/sync/claude-mcp-owner.json": "file 600 text:{\"fingerprint\": \"8e82f0a1a19ba2719bd78e34b48300beb4b52322d37d05ac7b13c0431814a136\", \"schema\": 1}\n",
     "bin": "dir 755",
     "bin/node": "file 755 text:#!/bin/sh\n",
     "usr/src": "dir 755",
@@ -213,7 +213,7 @@
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "MCP: register pi-subagent-bridge with Claude user scope\n"
+   "stdout": "MCP: register subagent-bridge with Claude user scope\n"
   },
   {
    "exit": 1,
@@ -229,13 +229,13 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: pi-subagent-bridge MCP registration is missing, unowned, or outdated\n",
+   "stderr": "sync: Claude worker bridge: subagent-bridge MCP registration is missing, unowned, or outdated\n",
    "stdout": ""
   },
   {
    "exit": 0,
    "state": {
-    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     ".local": "dir 755",
     ".local/share": "dir 755",
     ".local/share/nodejs": "dir 755",
@@ -244,19 +244,19 @@
     ".local/share/nodejs/current/bin/node": "dir 755",
     ".local/state": "dir 755",
     ".local/state/sync": "dir 755",
-    ".local/state/sync/claude-mcp-owner.json": "file 600 text:{\"fingerprint\": \"ec18a3a32c6cfde7bae4137312effed1439b5f8da7488a96190735e15956d5be\", \"schema\": 1}\n",
+    ".local/state/sync/claude-mcp-owner.json": "file 600 text:{\"fingerprint\": \"8e82f0a1a19ba2719bd78e34b48300beb4b52322d37d05ac7b13c0431814a136\", \"schema\": 1}\n",
     "bin": "dir 755",
     "bin/node": "file 755 text:#!/bin/sh\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "sync: registered pi-subagent-bridge for Claude Code\n"
+   "stdout": "sync: registered subagent-bridge for Claude Code\n"
   },
   {
    "exit": 0,
    "state": {
-    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     ".local": "dir 755",
     ".local/share": "dir 755",
     ".local/share/nodejs": "dir 755",
@@ -265,19 +265,19 @@
     ".local/share/nodejs/current/bin/node": "dir 755",
     ".local/state": "dir 755",
     ".local/state/sync": "dir 755",
-    ".local/state/sync/claude-mcp-owner.json": "file 600 text:{\"fingerprint\": \"ec18a3a32c6cfde7bae4137312effed1439b5f8da7488a96190735e15956d5be\", \"schema\": 1}\n",
+    ".local/state/sync/claude-mcp-owner.json": "file 600 text:{\"fingerprint\": \"8e82f0a1a19ba2719bd78e34b48300beb4b52322d37d05ac7b13c0431814a136\", \"schema\": 1}\n",
     "bin": "dir 755",
     "bin/node": "file 755 text:#!/bin/sh\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "ok: pi-subagent-bridge MCP and dependency current\n"
+   "stdout": "ok: subagent-bridge MCP and dependency current\n"
   },
   {
    "exit": 0,
    "state": {
-    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     ".local": "dir 755",
     ".local/share": "dir 755",
     ".local/share/nodejs": "dir 755",
@@ -286,7 +286,7 @@
     ".local/share/nodejs/current/bin/node": "dir 755",
     ".local/state": "dir 755",
     ".local/state/sync": "dir 755",
-    ".local/state/sync/claude-mcp-owner.json": "file 600 text:{\"fingerprint\": \"ec18a3a32c6cfde7bae4137312effed1439b5f8da7488a96190735e15956d5be\", \"schema\": 1}\n",
+    ".local/state/sync/claude-mcp-owner.json": "file 600 text:{\"fingerprint\": \"8e82f0a1a19ba2719bd78e34b48300beb4b52322d37d05ac7b13c0431814a136\", \"schema\": 1}\n",
     "bin": "dir 755",
     "bin/node": "file 755 text:#!/bin/sh\n",
     "usr/src": "dir 755",
@@ -306,7 +306,7 @@
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "MCP: register pi-subagent-bridge with Claude user scope\n"
+   "stdout": "MCP: register subagent-bridge with Claude user scope\n"
   },
   {
    "exit": 1,
@@ -316,49 +316,49 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: pi-subagent-bridge MCP registration is missing, unowned, or outdated\n",
+   "stderr": "sync: Claude worker bridge: subagent-bridge MCP registration is missing, unowned, or outdated\n",
    "stdout": ""
   },
   {
    "exit": 0,
    "state": {
-    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     ".local": "dir 755",
     ".local/state": "dir 755",
     ".local/state/sync": "dir 755",
-    ".local/state/sync/claude-mcp-owner.json": "file 600 text:{\"fingerprint\": \"ec18a3a32c6cfde7bae4137312effed1439b5f8da7488a96190735e15956d5be\", \"schema\": 1}\n",
+    ".local/state/sync/claude-mcp-owner.json": "file 600 text:{\"fingerprint\": \"8e82f0a1a19ba2719bd78e34b48300beb4b52322d37d05ac7b13c0431814a136\", \"schema\": 1}\n",
     "bin": "dir 755",
     "bin/node": "file 755 text:#!/bin/sh\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "sync: registered pi-subagent-bridge for Claude Code\n"
+   "stdout": "sync: registered subagent-bridge for Claude Code\n"
   },
   {
    "exit": 0,
    "state": {
-    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     ".local": "dir 755",
     ".local/state": "dir 755",
     ".local/state/sync": "dir 755",
-    ".local/state/sync/claude-mcp-owner.json": "file 600 text:{\"fingerprint\": \"ec18a3a32c6cfde7bae4137312effed1439b5f8da7488a96190735e15956d5be\", \"schema\": 1}\n",
+    ".local/state/sync/claude-mcp-owner.json": "file 600 text:{\"fingerprint\": \"8e82f0a1a19ba2719bd78e34b48300beb4b52322d37d05ac7b13c0431814a136\", \"schema\": 1}\n",
     "bin": "dir 755",
     "bin/node": "file 755 text:#!/bin/sh\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "ok: pi-subagent-bridge MCP and dependency current\n"
+   "stdout": "ok: subagent-bridge MCP and dependency current\n"
   },
   {
    "exit": 0,
    "state": {
-    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     ".local": "dir 755",
     ".local/state": "dir 755",
     ".local/state/sync": "dir 755",
-    ".local/state/sync/claude-mcp-owner.json": "file 600 text:{\"fingerprint\": \"ec18a3a32c6cfde7bae4137312effed1439b5f8da7488a96190735e15956d5be\", \"schema\": 1}\n",
+    ".local/state/sync/claude-mcp-owner.json": "file 600 text:{\"fingerprint\": \"8e82f0a1a19ba2719bd78e34b48300beb4b52322d37d05ac7b13c0431814a136\", \"schema\": 1}\n",
     "bin": "dir 755",
     "bin/node": "file 755 text:#!/bin/sh\n",
     "usr/src": "dir 755",
@@ -372,149 +372,67 @@
   {
    "exit": 0,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"/old/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"/old/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/node": "file 755 text:#!/bin/sh\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "MCP: register pi-subagent-bridge with Claude user scope\n"
+   "stdout": "MCP: register subagent-bridge with Claude user scope\n"
   },
   {
    "exit": 1,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"/old/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"/old/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/node": "file 755 text:#!/bin/sh\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: pi-subagent-bridge MCP registration is missing, unowned, or outdated\n",
+   "stderr": "sync: Claude worker bridge: subagent-bridge MCP registration is missing, unowned, or outdated\n",
    "stdout": ""
   },
   {
    "exit": 0,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     ".local": "dir 755",
     ".local/state": "dir 755",
     ".local/state/sync": "dir 755",
-    ".local/state/sync/claude-mcp-owner.json": "file 600 text:{\"fingerprint\": \"ec18a3a32c6cfde7bae4137312effed1439b5f8da7488a96190735e15956d5be\", \"schema\": 1}\n",
+    ".local/state/sync/claude-mcp-owner.json": "file 600 text:{\"fingerprint\": \"8e82f0a1a19ba2719bd78e34b48300beb4b52322d37d05ac7b13c0431814a136\", \"schema\": 1}\n",
     "bin": "dir 755",
     "bin/node": "file 755 text:#!/bin/sh\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "sync: registered pi-subagent-bridge for Claude Code\n"
+   "stdout": "sync: registered subagent-bridge for Claude Code\n"
   },
   {
    "exit": 0,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     ".local": "dir 755",
     ".local/state": "dir 755",
     ".local/state/sync": "dir 755",
-    ".local/state/sync/claude-mcp-owner.json": "file 600 text:{\"fingerprint\": \"ec18a3a32c6cfde7bae4137312effed1439b5f8da7488a96190735e15956d5be\", \"schema\": 1}\n",
+    ".local/state/sync/claude-mcp-owner.json": "file 600 text:{\"fingerprint\": \"8e82f0a1a19ba2719bd78e34b48300beb4b52322d37d05ac7b13c0431814a136\", \"schema\": 1}\n",
     "bin": "dir 755",
     "bin/node": "file 755 text:#!/bin/sh\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "ok: pi-subagent-bridge MCP and dependency current\n"
+   "stdout": "ok: subagent-bridge MCP and dependency current\n"
   },
   {
    "exit": 0,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     ".local": "dir 755",
     ".local/state": "dir 755",
     ".local/state/sync": "dir 755",
-    ".local/state/sync/claude-mcp-owner.json": "file 600 text:{\"fingerprint\": \"ec18a3a32c6cfde7bae4137312effed1439b5f8da7488a96190735e15956d5be\", \"schema\": 1}\n",
-    "bin": "dir 755",
-    "bin/node": "file 755 text:#!/bin/sh\n",
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "",
-   "stdout": ""
-  }
- ],
- [
-  {
-   "exit": 0,
-   "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
-    ".local": "dir 755",
-    ".local/state": "dir 755",
-    ".local/state/sync": "dir 755",
-    ".local/state/sync/claude-mcp-owner.json": "file 644 text:{\n  \"schema\": 1,\n  \"fingerprint\": \"ec18a3a32c6cfde7bae4137312effed1439b5f8da7488a96190735e15956d5be\"\n}\n",
-    "bin": "dir 755",
-    "bin/node": "file 755 text:#!/bin/sh\n",
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "",
-   "stdout": ""
-  },
-  {
-   "exit": 0,
-   "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
-    ".local": "dir 755",
-    ".local/state": "dir 755",
-    ".local/state/sync": "dir 755",
-    ".local/state/sync/claude-mcp-owner.json": "file 644 text:{\n  \"schema\": 1,\n  \"fingerprint\": \"ec18a3a32c6cfde7bae4137312effed1439b5f8da7488a96190735e15956d5be\"\n}\n",
-    "bin": "dir 755",
-    "bin/node": "file 755 text:#!/bin/sh\n",
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "",
-   "stdout": "ok: pi-subagent-bridge MCP and dependency current\n"
-  },
-  {
-   "exit": 0,
-   "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
-    ".local": "dir 755",
-    ".local/state": "dir 755",
-    ".local/state/sync": "dir 755",
-    ".local/state/sync/claude-mcp-owner.json": "file 600 text:{\"fingerprint\": \"ec18a3a32c6cfde7bae4137312effed1439b5f8da7488a96190735e15956d5be\", \"schema\": 1}\n",
-    "bin": "dir 755",
-    "bin/node": "file 755 text:#!/bin/sh\n",
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "",
-   "stdout": ""
-  },
-  {
-   "exit": 0,
-   "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
-    ".local": "dir 755",
-    ".local/state": "dir 755",
-    ".local/state/sync": "dir 755",
-    ".local/state/sync/claude-mcp-owner.json": "file 600 text:{\"fingerprint\": \"ec18a3a32c6cfde7bae4137312effed1439b5f8da7488a96190735e15956d5be\", \"schema\": 1}\n",
-    "bin": "dir 755",
-    "bin/node": "file 755 text:#!/bin/sh\n",
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "",
-   "stdout": "ok: pi-subagent-bridge MCP and dependency current\n"
-  },
-  {
-   "exit": 0,
-   "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
-    ".local": "dir 755",
-    ".local/state": "dir 755",
-    ".local/state/sync": "dir 755",
-    ".local/state/sync/claude-mcp-owner.json": "file 600 text:{\"fingerprint\": \"ec18a3a32c6cfde7bae4137312effed1439b5f8da7488a96190735e15956d5be\", \"schema\": 1}\n",
+    ".local/state/sync/claude-mcp-owner.json": "file 600 text:{\"fingerprint\": \"8e82f0a1a19ba2719bd78e34b48300beb4b52322d37d05ac7b13c0431814a136\", \"schema\": 1}\n",
     "bin": "dir 755",
     "bin/node": "file 755 text:#!/bin/sh\n",
     "usr/src": "dir 755",
@@ -528,22 +446,87 @@
   {
    "exit": 0,
    "state": {
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     ".local": "dir 755",
-    ".local/share": "dir 755",
-    ".local/share/nodejs": "dir 755",
-    ".local/share/nodejs/current": "dir 755",
-    ".local/share/nodejs/current/bin": "dir 755",
-    ".local/share/nodejs/current/bin/node": "file 755 text:#!/bin/sh\n",
+    ".local/state": "dir 755",
+    ".local/state/sync": "dir 755",
+    ".local/state/sync/claude-mcp-owner.json": "file 644 text:{\n  \"schema\": 1,\n  \"fingerprint\": \"8e82f0a1a19ba2719bd78e34b48300beb4b52322d37d05ac7b13c0431814a136\"\n}\n",
     "bin": "dir 755",
     "bin/node": "file 755 text:#!/bin/sh\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "MCP: register pi-subagent-bridge with Pi user scope\n"
+   "stdout": ""
   },
   {
-   "exit": 1,
+   "exit": 0,
+   "state": {
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".local": "dir 755",
+    ".local/state": "dir 755",
+    ".local/state/sync": "dir 755",
+    ".local/state/sync/claude-mcp-owner.json": "file 644 text:{\n  \"schema\": 1,\n  \"fingerprint\": \"8e82f0a1a19ba2719bd78e34b48300beb4b52322d37d05ac7b13c0431814a136\"\n}\n",
+    "bin": "dir 755",
+    "bin/node": "file 755 text:#!/bin/sh\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "",
+   "stdout": "ok: subagent-bridge MCP and dependency current\n"
+  },
+  {
+   "exit": 0,
+   "state": {
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".local": "dir 755",
+    ".local/state": "dir 755",
+    ".local/state/sync": "dir 755",
+    ".local/state/sync/claude-mcp-owner.json": "file 600 text:{\"fingerprint\": \"8e82f0a1a19ba2719bd78e34b48300beb4b52322d37d05ac7b13c0431814a136\", \"schema\": 1}\n",
+    "bin": "dir 755",
+    "bin/node": "file 755 text:#!/bin/sh\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "",
+   "stdout": ""
+  },
+  {
+   "exit": 0,
+   "state": {
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".local": "dir 755",
+    ".local/state": "dir 755",
+    ".local/state/sync": "dir 755",
+    ".local/state/sync/claude-mcp-owner.json": "file 600 text:{\"fingerprint\": \"8e82f0a1a19ba2719bd78e34b48300beb4b52322d37d05ac7b13c0431814a136\", \"schema\": 1}\n",
+    "bin": "dir 755",
+    "bin/node": "file 755 text:#!/bin/sh\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "",
+   "stdout": "ok: subagent-bridge MCP and dependency current\n"
+  },
+  {
+   "exit": 0,
+   "state": {
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".local": "dir 755",
+    ".local/state": "dir 755",
+    ".local/state/sync": "dir 755",
+    ".local/state/sync/claude-mcp-owner.json": "file 600 text:{\"fingerprint\": \"8e82f0a1a19ba2719bd78e34b48300beb4b52322d37d05ac7b13c0431814a136\", \"schema\": 1}\n",
+    "bin": "dir 755",
+    "bin/node": "file 755 text:#!/bin/sh\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 0,
    "state": {
     ".local": "dir 755",
     ".local/share": "dir 755",
@@ -556,7 +539,24 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: pi-subagent-bridge MCP registration is missing, unowned, or outdated\n",
+   "stderr": "",
+   "stdout": "MCP: register subagent-bridge with Pi user scope\n"
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".local": "dir 755",
+    ".local/share": "dir 755",
+    ".local/share/nodejs": "dir 755",
+    ".local/share/nodejs/current": "dir 755",
+    ".local/share/nodejs/current/bin": "dir 755",
+    ".local/share/nodejs/current/bin/node": "file 755 text:#!/bin/sh\n",
+    "bin": "dir 755",
+    "bin/node": "file 755 text:#!/bin/sh\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: subagent-bridge MCP registration is missing, unowned, or outdated\n",
    "stdout": ""
   },
   {
@@ -570,17 +570,17 @@
     ".local/share/nodejs/current/bin/node": "file 755 text:#!/bin/sh\n",
     ".local/state": "dir 755",
     ".local/state/sync": "dir 755",
-    ".local/state/sync/pi-mcp-owner.json": "file 600 text:{\"fingerprint\": \"c87d4a0bcaa9a4471cbe50a679e3f49a7ffee5d780f95361f83364ac9f3609f7\", \"schema\": 1}\n",
+    ".local/state/sync/pi-mcp-owner.json": "file 600 text:{\"fingerprint\": \"6c4986e41f08ce1c133d88cfacbbb29d146a6286624989ca9465b511fbd44e8e\", \"schema\": 1}\n",
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"<HOME>/.local/share/nodejs/current/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"<HOME>/.local/share/nodejs/current/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/node": "file 755 text:#!/bin/sh\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "sync: registered pi-subagent-bridge for Pi\n"
+   "stdout": "sync: registered subagent-bridge for Pi\n"
   },
   {
    "exit": 0,
@@ -593,17 +593,17 @@
     ".local/share/nodejs/current/bin/node": "file 755 text:#!/bin/sh\n",
     ".local/state": "dir 755",
     ".local/state/sync": "dir 755",
-    ".local/state/sync/pi-mcp-owner.json": "file 600 text:{\"fingerprint\": \"c87d4a0bcaa9a4471cbe50a679e3f49a7ffee5d780f95361f83364ac9f3609f7\", \"schema\": 1}\n",
+    ".local/state/sync/pi-mcp-owner.json": "file 600 text:{\"fingerprint\": \"6c4986e41f08ce1c133d88cfacbbb29d146a6286624989ca9465b511fbd44e8e\", \"schema\": 1}\n",
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"<HOME>/.local/share/nodejs/current/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"<HOME>/.local/share/nodejs/current/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/node": "file 755 text:#!/bin/sh\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "ok: pi-subagent-bridge MCP and dependency current\n"
+   "stdout": "ok: subagent-bridge MCP and dependency current\n"
   },
   {
    "exit": 0,
@@ -616,10 +616,10 @@
     ".local/share/nodejs/current/bin/node": "file 755 text:#!/bin/sh\n",
     ".local/state": "dir 755",
     ".local/state/sync": "dir 755",
-    ".local/state/sync/pi-mcp-owner.json": "file 600 text:{\"fingerprint\": \"c87d4a0bcaa9a4471cbe50a679e3f49a7ffee5d780f95361f83364ac9f3609f7\", \"schema\": 1}\n",
+    ".local/state/sync/pi-mcp-owner.json": "file 600 text:{\"fingerprint\": \"6c4986e41f08ce1c133d88cfacbbb29d146a6286624989ca9465b511fbd44e8e\", \"schema\": 1}\n",
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"<HOME>/.local/share/nodejs/current/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"<HOME>/.local/share/nodejs/current/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/node": "file 755 text:#!/bin/sh\n",
     "usr/src": "dir 755",
@@ -645,7 +645,7 @@
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "MCP: register pi-subagent-bridge with Pi user scope\n"
+   "stdout": "MCP: register subagent-bridge with Pi user scope\n"
   },
   {
    "exit": 1,
@@ -661,7 +661,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: pi-subagent-bridge MCP registration is missing, unowned, or outdated\n",
+   "stderr": "sync: Pi worker bridge: subagent-bridge MCP registration is missing, unowned, or outdated\n",
    "stdout": ""
   },
   {
@@ -675,17 +675,17 @@
     ".local/share/nodejs/current/bin/node": "file 644 text:#!/bin/sh\n",
     ".local/state": "dir 755",
     ".local/state/sync": "dir 755",
-    ".local/state/sync/pi-mcp-owner.json": "file 600 text:{\"fingerprint\": \"012154c3d5f00d36cfcbbe28437c1fe8774ffb405435e91a1f0d528b8c4503b3\", \"schema\": 1}\n",
+    ".local/state/sync/pi-mcp-owner.json": "file 600 text:{\"fingerprint\": \"4ea617ea88e9cb85b020fa9d4600f7135b70674784e5a61cae3f494723b1ef1f\", \"schema\": 1}\n",
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/node": "file 755 text:#!/bin/sh\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "sync: registered pi-subagent-bridge for Pi\n"
+   "stdout": "sync: registered subagent-bridge for Pi\n"
   },
   {
    "exit": 0,
@@ -698,17 +698,17 @@
     ".local/share/nodejs/current/bin/node": "file 644 text:#!/bin/sh\n",
     ".local/state": "dir 755",
     ".local/state/sync": "dir 755",
-    ".local/state/sync/pi-mcp-owner.json": "file 600 text:{\"fingerprint\": \"012154c3d5f00d36cfcbbe28437c1fe8774ffb405435e91a1f0d528b8c4503b3\", \"schema\": 1}\n",
+    ".local/state/sync/pi-mcp-owner.json": "file 600 text:{\"fingerprint\": \"4ea617ea88e9cb85b020fa9d4600f7135b70674784e5a61cae3f494723b1ef1f\", \"schema\": 1}\n",
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/node": "file 755 text:#!/bin/sh\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "ok: pi-subagent-bridge MCP and dependency current\n"
+   "stdout": "ok: subagent-bridge MCP and dependency current\n"
   },
   {
    "exit": 0,
@@ -721,10 +721,10 @@
     ".local/share/nodejs/current/bin/node": "file 644 text:#!/bin/sh\n",
     ".local/state": "dir 755",
     ".local/state/sync": "dir 755",
-    ".local/state/sync/pi-mcp-owner.json": "file 600 text:{\"fingerprint\": \"012154c3d5f00d36cfcbbe28437c1fe8774ffb405435e91a1f0d528b8c4503b3\", \"schema\": 1}\n",
+    ".local/state/sync/pi-mcp-owner.json": "file 600 text:{\"fingerprint\": \"4ea617ea88e9cb85b020fa9d4600f7135b70674784e5a61cae3f494723b1ef1f\", \"schema\": 1}\n",
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/node": "file 755 text:#!/bin/sh\n",
     "usr/src": "dir 755",
@@ -750,7 +750,7 @@
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "MCP: register pi-subagent-bridge with Pi user scope\n"
+   "stdout": "MCP: register subagent-bridge with Pi user scope\n"
   },
   {
    "exit": 1,
@@ -766,7 +766,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: pi-subagent-bridge MCP registration is missing, unowned, or outdated\n",
+   "stderr": "sync: Pi worker bridge: subagent-bridge MCP registration is missing, unowned, or outdated\n",
    "stdout": ""
   },
   {
@@ -780,17 +780,17 @@
     ".local/share/nodejs/current/bin/node": "dir 755",
     ".local/state": "dir 755",
     ".local/state/sync": "dir 755",
-    ".local/state/sync/pi-mcp-owner.json": "file 600 text:{\"fingerprint\": \"012154c3d5f00d36cfcbbe28437c1fe8774ffb405435e91a1f0d528b8c4503b3\", \"schema\": 1}\n",
+    ".local/state/sync/pi-mcp-owner.json": "file 600 text:{\"fingerprint\": \"4ea617ea88e9cb85b020fa9d4600f7135b70674784e5a61cae3f494723b1ef1f\", \"schema\": 1}\n",
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/node": "file 755 text:#!/bin/sh\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "sync: registered pi-subagent-bridge for Pi\n"
+   "stdout": "sync: registered subagent-bridge for Pi\n"
   },
   {
    "exit": 0,
@@ -803,17 +803,17 @@
     ".local/share/nodejs/current/bin/node": "dir 755",
     ".local/state": "dir 755",
     ".local/state/sync": "dir 755",
-    ".local/state/sync/pi-mcp-owner.json": "file 600 text:{\"fingerprint\": \"012154c3d5f00d36cfcbbe28437c1fe8774ffb405435e91a1f0d528b8c4503b3\", \"schema\": 1}\n",
+    ".local/state/sync/pi-mcp-owner.json": "file 600 text:{\"fingerprint\": \"4ea617ea88e9cb85b020fa9d4600f7135b70674784e5a61cae3f494723b1ef1f\", \"schema\": 1}\n",
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/node": "file 755 text:#!/bin/sh\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "ok: pi-subagent-bridge MCP and dependency current\n"
+   "stdout": "ok: subagent-bridge MCP and dependency current\n"
   },
   {
    "exit": 0,
@@ -826,10 +826,10 @@
     ".local/share/nodejs/current/bin/node": "dir 755",
     ".local/state": "dir 755",
     ".local/state/sync": "dir 755",
-    ".local/state/sync/pi-mcp-owner.json": "file 600 text:{\"fingerprint\": \"012154c3d5f00d36cfcbbe28437c1fe8774ffb405435e91a1f0d528b8c4503b3\", \"schema\": 1}\n",
+    ".local/state/sync/pi-mcp-owner.json": "file 600 text:{\"fingerprint\": \"4ea617ea88e9cb85b020fa9d4600f7135b70674784e5a61cae3f494723b1ef1f\", \"schema\": 1}\n",
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/node": "file 755 text:#!/bin/sh\n",
     "usr/src": "dir 755",
@@ -849,7 +849,7 @@
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "MCP: register pi-subagent-bridge with Pi user scope\n"
+   "stdout": "MCP: register subagent-bridge with Pi user scope\n"
   },
   {
    "exit": 1,
@@ -859,7 +859,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: pi-subagent-bridge MCP registration is missing, unowned, or outdated\n",
+   "stderr": "sync: Pi worker bridge: subagent-bridge MCP registration is missing, unowned, or outdated\n",
    "stdout": ""
   },
   {
@@ -868,17 +868,17 @@
     ".local": "dir 755",
     ".local/state": "dir 755",
     ".local/state/sync": "dir 755",
-    ".local/state/sync/pi-mcp-owner.json": "file 600 text:{\"fingerprint\": \"012154c3d5f00d36cfcbbe28437c1fe8774ffb405435e91a1f0d528b8c4503b3\", \"schema\": 1}\n",
+    ".local/state/sync/pi-mcp-owner.json": "file 600 text:{\"fingerprint\": \"4ea617ea88e9cb85b020fa9d4600f7135b70674784e5a61cae3f494723b1ef1f\", \"schema\": 1}\n",
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/node": "file 755 text:#!/bin/sh\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "sync: registered pi-subagent-bridge for Pi\n"
+   "stdout": "sync: registered subagent-bridge for Pi\n"
   },
   {
    "exit": 0,
@@ -886,17 +886,17 @@
     ".local": "dir 755",
     ".local/state": "dir 755",
     ".local/state/sync": "dir 755",
-    ".local/state/sync/pi-mcp-owner.json": "file 600 text:{\"fingerprint\": \"012154c3d5f00d36cfcbbe28437c1fe8774ffb405435e91a1f0d528b8c4503b3\", \"schema\": 1}\n",
+    ".local/state/sync/pi-mcp-owner.json": "file 600 text:{\"fingerprint\": \"4ea617ea88e9cb85b020fa9d4600f7135b70674784e5a61cae3f494723b1ef1f\", \"schema\": 1}\n",
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/node": "file 755 text:#!/bin/sh\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "ok: pi-subagent-bridge MCP and dependency current\n"
+   "stdout": "ok: subagent-bridge MCP and dependency current\n"
   },
   {
    "exit": 0,
@@ -904,10 +904,10 @@
     ".local": "dir 755",
     ".local/state": "dir 755",
     ".local/state/sync": "dir 755",
-    ".local/state/sync/pi-mcp-owner.json": "file 600 text:{\"fingerprint\": \"012154c3d5f00d36cfcbbe28437c1fe8774ffb405435e91a1f0d528b8c4503b3\", \"schema\": 1}\n",
+    ".local/state/sync/pi-mcp-owner.json": "file 600 text:{\"fingerprint\": \"4ea617ea88e9cb85b020fa9d4600f7135b70674784e5a61cae3f494723b1ef1f\", \"schema\": 1}\n",
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/node": "file 755 text:#!/bin/sh\n",
     "usr/src": "dir 755",
@@ -923,27 +923,27 @@
    "state": {
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"/old/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"/old/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/node": "file 755 text:#!/bin/sh\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "MCP: register pi-subagent-bridge with Pi user scope\n"
+   "stdout": "MCP: register subagent-bridge with Pi user scope\n"
   },
   {
    "exit": 1,
    "state": {
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"/old/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"/old/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/node": "file 755 text:#!/bin/sh\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: pi-subagent-bridge MCP registration is missing, unowned, or outdated\n",
+   "stderr": "sync: Pi worker bridge: subagent-bridge MCP registration is missing, unowned, or outdated\n",
    "stdout": ""
   },
   {
@@ -952,17 +952,17 @@
     ".local": "dir 755",
     ".local/state": "dir 755",
     ".local/state/sync": "dir 755",
-    ".local/state/sync/pi-mcp-owner.json": "file 600 text:{\"fingerprint\": \"012154c3d5f00d36cfcbbe28437c1fe8774ffb405435e91a1f0d528b8c4503b3\", \"schema\": 1}\n",
+    ".local/state/sync/pi-mcp-owner.json": "file 600 text:{\"fingerprint\": \"4ea617ea88e9cb85b020fa9d4600f7135b70674784e5a61cae3f494723b1ef1f\", \"schema\": 1}\n",
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/node": "file 755 text:#!/bin/sh\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "sync: registered pi-subagent-bridge for Pi\n"
+   "stdout": "sync: registered subagent-bridge for Pi\n"
   },
   {
    "exit": 0,
@@ -970,17 +970,17 @@
     ".local": "dir 755",
     ".local/state": "dir 755",
     ".local/state/sync": "dir 755",
-    ".local/state/sync/pi-mcp-owner.json": "file 600 text:{\"fingerprint\": \"012154c3d5f00d36cfcbbe28437c1fe8774ffb405435e91a1f0d528b8c4503b3\", \"schema\": 1}\n",
+    ".local/state/sync/pi-mcp-owner.json": "file 600 text:{\"fingerprint\": \"4ea617ea88e9cb85b020fa9d4600f7135b70674784e5a61cae3f494723b1ef1f\", \"schema\": 1}\n",
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/node": "file 755 text:#!/bin/sh\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "ok: pi-subagent-bridge MCP and dependency current\n"
+   "stdout": "ok: subagent-bridge MCP and dependency current\n"
   },
   {
    "exit": 0,
@@ -988,10 +988,10 @@
     ".local": "dir 755",
     ".local/state": "dir 755",
     ".local/state/sync": "dir 755",
-    ".local/state/sync/pi-mcp-owner.json": "file 600 text:{\"fingerprint\": \"012154c3d5f00d36cfcbbe28437c1fe8774ffb405435e91a1f0d528b8c4503b3\", \"schema\": 1}\n",
+    ".local/state/sync/pi-mcp-owner.json": "file 600 text:{\"fingerprint\": \"4ea617ea88e9cb85b020fa9d4600f7135b70674784e5a61cae3f494723b1ef1f\", \"schema\": 1}\n",
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/node": "file 755 text:#!/bin/sh\n",
     "usr/src": "dir 755",
@@ -1008,10 +1008,10 @@
     ".local": "dir 755",
     ".local/state": "dir 755",
     ".local/state/sync": "dir 755",
-    ".local/state/sync/pi-mcp-owner.json": "file 644 text:{\n  \"schema\": 1,\n  \"fingerprint\": \"012154c3d5f00d36cfcbbe28437c1fe8774ffb405435e91a1f0d528b8c4503b3\"\n}\n",
+    ".local/state/sync/pi-mcp-owner.json": "file 644 text:{\n  \"schema\": 1,\n  \"fingerprint\": \"4ea617ea88e9cb85b020fa9d4600f7135b70674784e5a61cae3f494723b1ef1f\"\n}\n",
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/node": "file 755 text:#!/bin/sh\n",
     "usr/src": "dir 755",
@@ -1026,17 +1026,17 @@
     ".local": "dir 755",
     ".local/state": "dir 755",
     ".local/state/sync": "dir 755",
-    ".local/state/sync/pi-mcp-owner.json": "file 644 text:{\n  \"schema\": 1,\n  \"fingerprint\": \"012154c3d5f00d36cfcbbe28437c1fe8774ffb405435e91a1f0d528b8c4503b3\"\n}\n",
+    ".local/state/sync/pi-mcp-owner.json": "file 644 text:{\n  \"schema\": 1,\n  \"fingerprint\": \"4ea617ea88e9cb85b020fa9d4600f7135b70674784e5a61cae3f494723b1ef1f\"\n}\n",
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/node": "file 755 text:#!/bin/sh\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "ok: pi-subagent-bridge MCP and dependency current\n"
+   "stdout": "ok: subagent-bridge MCP and dependency current\n"
   },
   {
    "exit": 0,
@@ -1044,10 +1044,10 @@
     ".local": "dir 755",
     ".local/state": "dir 755",
     ".local/state/sync": "dir 755",
-    ".local/state/sync/pi-mcp-owner.json": "file 600 text:{\"fingerprint\": \"012154c3d5f00d36cfcbbe28437c1fe8774ffb405435e91a1f0d528b8c4503b3\", \"schema\": 1}\n",
+    ".local/state/sync/pi-mcp-owner.json": "file 600 text:{\"fingerprint\": \"4ea617ea88e9cb85b020fa9d4600f7135b70674784e5a61cae3f494723b1ef1f\", \"schema\": 1}\n",
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/node": "file 755 text:#!/bin/sh\n",
     "usr/src": "dir 755",
@@ -1062,17 +1062,17 @@
     ".local": "dir 755",
     ".local/state": "dir 755",
     ".local/state/sync": "dir 755",
-    ".local/state/sync/pi-mcp-owner.json": "file 600 text:{\"fingerprint\": \"012154c3d5f00d36cfcbbe28437c1fe8774ffb405435e91a1f0d528b8c4503b3\", \"schema\": 1}\n",
+    ".local/state/sync/pi-mcp-owner.json": "file 600 text:{\"fingerprint\": \"4ea617ea88e9cb85b020fa9d4600f7135b70674784e5a61cae3f494723b1ef1f\", \"schema\": 1}\n",
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/node": "file 755 text:#!/bin/sh\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "ok: pi-subagent-bridge MCP and dependency current\n"
+   "stdout": "ok: subagent-bridge MCP and dependency current\n"
   },
   {
    "exit": 0,
@@ -1080,10 +1080,10 @@
     ".local": "dir 755",
     ".local/state": "dir 755",
     ".local/state/sync": "dir 755",
-    ".local/state/sync/pi-mcp-owner.json": "file 600 text:{\"fingerprint\": \"012154c3d5f00d36cfcbbe28437c1fe8774ffb405435e91a1f0d528b8c4503b3\", \"schema\": 1}\n",
+    ".local/state/sync/pi-mcp-owner.json": "file 600 text:{\"fingerprint\": \"4ea617ea88e9cb85b020fa9d4600f7135b70674784e5a61cae3f494723b1ef1f\", \"schema\": 1}\n",
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/node": "file 755 text:#!/bin/sh\n",
     "usr/src": "dir 755",

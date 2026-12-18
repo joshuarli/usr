@@ -6,8 +6,8 @@ use xsh_prepared as xp
 use xsh_tools_rig as rig
 
 const MODULE = "test_xsh_doctor"
-const FEATURES = ["pi-subagent-bridge", "devin-free", "fx-worker", "codex-bridge-worker"]
-const BRIDGE_TABLE = "[mcp_servers.pi-subagent-bridge]\ncommand = 'x'\n"
+const FEATURES = ["subagent-bridge", "devin-free", "fx-worker", "codex-bridge-worker"]
+const BRIDGE_TABLE = "[mcp_servers.subagent-bridge]\ncommand = 'x'\n"
 const MAIL_TABLE = "[mcp_servers.agent-mail]\ncommand = 'agent-mail'\n"
 const NOISE = r"^sh: .*/\.config/sh/config\.sh not readable, continuing without shared environment$"
 const OPENCODE_TARGETS: Map[Str] = {"aarch64-apple-darwin": "darwin-arm64", "x86_64-unknown-linux-musl": "linux-x64", "aarch64-unknown-linux-musl": "linux-arm64"}
@@ -96,7 +96,7 @@ proc harness_names(c: xp.Case) -> Result[List[Str], Error] {
 proc only(c: xp.Case, changes: Map[Bool]) -> Result[Unit, Error] {
   var found: Map[Bool] = {}
   for name in harness_names(c)? { found = found.set(name, true) }
-  found = found.set("pi-subagent-bridge", false)
+  found = found.set("subagent-bridge", false)
   for pair in changes { found = found.set(pair.key, pair.value) }
   rig.switch(c, found)
 }
@@ -107,7 +107,7 @@ proc start(c: xp.Case) -> Result[Unit, Error] {
   rig.script(c, "sync", FAKE_SYNC)?
   rig.script(c, "python-stub/python3", PYTHON_STUB)?
   git(c, ["init", "-q", c.root.display()])?
-  switch(c, {"pi-subagent-bridge": false})
+  switch(c, {"subagent-bridge": false})
 }
 
 proc setenv(c: xp.Case, name: Str, value: Str) -> Result[Unit, Error] {
@@ -153,7 +153,7 @@ proc install_claude_core(c: xp.Case) -> Result[Unit, Error] {
 }
 
 proc healthy(c: xp.Case) -> Result[Unit, Error] {
-  switch(c, {"pi-subagent-bridge": false, codex: false, claude: false, opencode: false, pi: false})?
+  switch(c, {"subagent-bridge": false, codex: false, claude: false, opencode: false, pi: false})?
   rig.script(c, "bin/brew", "#!/bin/sh\nexit 0\n")?
   rig.script(c, "bin/readlink", "#!/bin/sh\n[ \"$1\" != /private/var/select/sh ] || { echo /bin/dash; exit 0; }\nexec /usr/bin/readlink \"$@\"\n")?
   stub(c, launchers(c)?)
@@ -505,31 +505,31 @@ proc bridge_switches_with_and_without_launchers(c: xp.Case) -> Result[Unit, Erro
   let claude = "MCP bridge configuration is stale"
   let pi = "Pi MCP bridge configuration is stale"
   let opencode = "OpenCode MCP bridge"
-  bridge_case(c, {"pi-subagent-bridge": false}, [], ["ok: Claude bridge is disabled and unregistered", "ok: Pi bridge is disabled and unregistered", "ok: OpenCode bridge is not registered"], [])?
-  bridge_case(c, {"pi-subagent-bridge": false, pi: false}, [], ["ok: Pi bridge is disabled and unregistered"], [])?
-  bridge_case(c, {"pi-subagent-bridge": true}, [], [], ["Claude", "Pi bridge", "OpenCode"])?
-  bridge_case(c, {"pi-subagent-bridge": true}, stubs, ["problem: Claude " + claude, pi, "ok: OpenCode bridge is not registered"], [])?
-  bridge_case(c, {"pi-subagent-bridge": true, pi: false}, stubs, ["problem: Claude " + claude], ["Pi bridge", "Pi MCP"])?
-  bridge_case(c, {"pi-subagent-bridge": true, claude: false, opencode: false}, stubs, [pi], ["Claude", opencode])?
-  bridge_case(c, {"pi-subagent-bridge": true}, ["pi"], [pi], ["Claude", "OpenCode"])
+  bridge_case(c, {"subagent-bridge": false}, [], ["ok: Claude bridge is disabled and unregistered", "ok: Pi bridge is disabled and unregistered", "ok: OpenCode bridge is not registered"], [])?
+  bridge_case(c, {"subagent-bridge": false, pi: false}, [], ["ok: Pi bridge is disabled and unregistered"], [])?
+  bridge_case(c, {"subagent-bridge": true}, [], [], ["Claude", "Pi bridge", "OpenCode"])?
+  bridge_case(c, {"subagent-bridge": true}, stubs, ["problem: Claude " + claude, pi, "ok: OpenCode bridge is not registered"], [])?
+  bridge_case(c, {"subagent-bridge": true, pi: false}, stubs, ["problem: Claude " + claude], ["Pi bridge", "Pi MCP"])?
+  bridge_case(c, {"subagent-bridge": true, claude: false, opencode: false}, stubs, [pi], ["Claude", opencode])?
+  bridge_case(c, {"subagent-bridge": true}, ["pi"], [pi], ["Claude", "OpenCode"])
 }
 
 proc registered_bridge_is_configured_and_a_disabled_one_is_stale(c: xp.Case) -> Result[Unit, Error] {
   start(c)?
-  only(c, {"pi-subagent-bridge": true, pi: false})?
+  only(c, {"subagent-bridge": true, pi: false})?
   stub(c, ["claude"])?
   rig.script(c, "bin/node", "#!/bin/sh\nexit 0\n")?
   install_claude_core(c)?
   says("configured", compare(c, true)?, "ok: Claude bridge is configured")?
-  switch(c, {"pi-subagent-bridge": false})?
+  switch(c, {"subagent-bridge": false})?
   let ran = compare(c)?
   says("stale", ran, "problem: Claude MCP bridge configuration is stale")?
-  says("registration", ran, "disabled pi-subagent-bridge MCP registration or ownership record is still present")
+  says("registration", ran, "disabled subagent-bridge MCP registration or ownership record is still present")
 }
 
 proc core_follows_the_pi_switch(c: xp.Case) -> Result[Unit, Error] {
   start(c)?
-  switch(c, {"pi-subagent-bridge": true, pi: true, codex: false})?
+  switch(c, {"subagent-bridge": true, pi: true, codex: false})?
   stub(c, ["claude", "pi"])?
   says("dependency", compare(c)?, "Pi SDK worker dependency is not installed")?
   switch(c, {pi: false})?
@@ -541,13 +541,13 @@ proc core_follows_the_pi_switch(c: xp.Case) -> Result[Unit, Error] {
 proc codex_configuration_tables(c: xp.Case) -> Result[Unit, Error] {
   start(c)?
   let tables: List[List[Str]] = [["none", ""], ["bridge", BRIDGE_TABLE], ["mail", MAIL_TABLE], ["both", BRIDGE_TABLE + MAIL_TABLE],
-                                 ["wildcard", "[mcp_serversXpi-subagent-bridge]\n[mcp_servers_agent-mail]\n"],
-                                 ["indented", "  [mcp_servers.pi-subagent-bridge]\n [mcp_servers.agent-mail]\n"],
-                                 ["no trailing newline", "[mcp_servers.agent-mail]"], ["other", "[mcp_servers.pi-subagent-bridge-two]\n"]]
+                                 ["wildcard", "[mcp_serversXsubagent-bridge]\n[mcp_servers_agent-mail]\n"],
+                                 ["indented", "  [mcp_servers.subagent-bridge]\n [mcp_servers.agent-mail]\n"],
+                                 ["no trailing newline", "[mcp_servers.agent-mail]"], ["other", "[mcp_servers.subagent-bridge-two]\n"]]
   let bridges: List[Bool] = [true, false]
   for bridge in bridges {
     for table in tables {
-      switch(c, {"pi-subagent-bridge": bridge, codex: true})?
+      switch(c, {"subagent-bridge": bridge, codex: true})?
       let _ = put(c, "home/.codex/config.toml", table[1])?
       says(f"codex {table[0]}", compare(c)?, "Codex")?
     }
@@ -561,13 +561,13 @@ proc codex_configuration_tables(c: xp.Case) -> Result[Unit, Error] {
 
 proc codex_bridge_needs_its_launcher(c: xp.Case) -> Result[Unit, Error] {
   start(c)?
-  only(c, {"pi-subagent-bridge": true, claude: false, opencode: false, pi: false})?
+  only(c, {"subagent-bridge": true, claude: false, opencode: false, pi: false})?
   let _ = put(c, "home/.codex/config.toml", BRIDGE_TABLE + MAIL_TABLE)?
   let absent = compare(c)?
   xp.same_int("status", absent.code, 1)?
-  says("missing launcher", absent, "problem: Codex MCP bridge launcher pi-subagent-bridge is missing or not executable (~/.local/bin/pi-subagent-bridge)")?
+  says("missing launcher", absent, "problem: Codex MCP bridge launcher subagent-bridge is missing or not executable (~/.local/bin/subagent-bridge)")?
   xp.lacks("configured", absent.out, "ok: Codex bridge is configured")?
-  stub(c, ["pi-subagent-bridge"])?
+  stub(c, ["subagent-bridge"])?
   let present = compare(c)?
   says("configured", present, "ok: Codex bridge is configured")?
   xp.lacks("launcher", present.out, "Codex MCP bridge launcher")
@@ -587,17 +587,17 @@ proc mail_registered_and_unregistered(c: xp.Case) -> Result[Unit, Error] {
 
 proc opencode_bridge_registered_and_absent(c: xp.Case) -> Result[Unit, Error] {
   start(c)?
-  switch(c, {"pi-subagent-bridge": true, pi: false, claude: false, codex: false})?
+  switch(c, {"subagent-bridge": true, pi: false, claude: false, codex: false})?
   stub(c, ["opencode"])?
   says("not registered", compare(c)?, "ok: OpenCode bridge is not registered")?
-  let config = "{\"mcp\": {\"servers\": {\"pi-subagent-bridge\": {\"type\": \"local\", \"command\": [\"pi-subagent-bridge\", \"mcp\"]}}}}"
+  let config = "{\"mcp\": {\"servers\": {\"subagent-bridge\": {\"type\": \"local\", \"command\": [\"subagent-bridge\", \"mcp\"]}}}}"
   let _ = put(c, "home/.config/opencode/opencode.json", config)?
   says("registered", compare(c, true)?, "problem: OpenCode MCP bridge is registered")?
   let _ = put(c, "home/.config/opencode/opencode.json", "{broken")?
   says("broken", compare(c)?, "problem: OpenCode MCP bridge is registered")?
   fp"{c.root}/home/.local/bin/opencode".remove()?
   xp.lacks("no launcher", compare(c)?.out, "OpenCode")?
-  switch(c, {"pi-subagent-bridge": false})?
+  switch(c, {"subagent-bridge": false})?
   says("stale", compare(c)?, "OpenCode MCP bridge is registered")
 }
 
@@ -736,7 +736,7 @@ proc a_corrupted_cached_tool_payload_is_reported_repaired_and_current(c: xp.Case
   let payload = fp"{cache}/{digest}/fd"
   xp.expect(xp.has_file(payload), f"fd payload missing at {payload}: {installed.out}{installed.err}")?
   xp.expect(xp.has_file(fp"{cache}/{digest}/.buildlib-manifest"), "the install wrote no manifest")?
-  switch(c, {"pi-subagent-bridge": false, codex: false, claude: false, opencode: false, pi: false})?
+  switch(c, {"subagent-bridge": false, codex: false, claude: false, opencode: false, pi: false})?
   rig.script(c, "bin/brew", "#!/bin/sh\nexit 0\n")?
   rig.script(c, "bin/readlink", "#!/bin/sh\n[ \"$1\" != /private/var/select/sh ] || { echo /bin/dash; exit 0; }\nexec /usr/bin/readlink \"$@\"\n")?
   let names = launchers(c)?

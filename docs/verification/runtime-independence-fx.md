@@ -43,7 +43,7 @@ Permission controls and Git scope checks do not provide an OS sandbox. Ignored-f
 
 ## Verification
 
-Commands run from `tools/pi-subagent-bridge`, using managed Node 26.13.1:
+Commands run from `tools/subagent-bridge`, using managed Node 26.13.1:
 
 | Command | Evidence |
 | --- | --- |

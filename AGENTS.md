@@ -77,7 +77,7 @@ Each bullet names its tier. *Suite* checks run in `make test` (`SUITE` in `tools
 - GitHub Actions dependency pins: run `gh actions-lock` after changing a workflow or its action dependencies, and commit `.github/workflows/actions.lock` with the changes. Run `gh actions-lock --verify-local --fail-on-warning` offline (suite) and `gh actions-lock --verify` with GitHub authentication (CI).
 - `mdtool` CLI and Markdown formats: `tools/mdtool/tests/mdtool-test.sh` (suite); `decide` CLI and JSON: `tools/decide/tests/test.sh` (suite).
 - Changed-only: about 90 registered checks, including `tools/todo/tests/parity.sh`, `dotfiles/dsh-launcher-test.sh`, the `dotfiles/*-test.py` and `*-test.sh` launcher tests, and the skills, standards and power-policy checks. `sh sync check --plan` lists the ones a change selects.
-- Pi bridge CLI, provider processes and session records: `tools/pi-subagent-bridge/test/` (changed-only); full suite requires its documented development install.
+- Pi bridge CLI, provider processes and session records: `tools/subagent-bridge/test/` (changed-only); full suite requires its documented development install.
 - Session inspector readers and handoff: `tools/session/tests/test.sh` (suite).
 - Pi release and runtime formats: `tools/sync/test_pi_release_install.xsh`, `tools/pi/tests/test_offline.xsh`, `tools/pi/tests/test_runtime_profiles.xsh` (suite).
 - Policy generation and projections: `tools/policy/generate.test.ts` (suite); skills metadata: `dotfiles/skills-tool-test.xsh` (changed-only).
@@ -85,5 +85,5 @@ Each bullet names its tier. *Suite* checks run in `make test` (`SUITE` in `tools
 - macOS setup sequence: `host/macos/sync-test.xsh` through `host/macos/test.sh` (suite); macOS utilities: `host/macos/macos-test.xsh`, `lean-test.xsh` through `host/macos/test.sh` (changed-only).
 - `src/wol.xsh` CLI: `dotfiles/wol-test.xsh` (suite); `src/su-exec.c`: none.
 - Network endpoints and live provider behavior: none; fixture checks do not establish live service behavior.
-- Performance workloads: `make bench` times validated `sync links`, `sync plan`, `mdtool` and `todo` journeys on scratch fixtures under `.work/bench` (see [benchmarks](docs/development.md#benchmarks)); `cd tools/pi-subagent-bridge && npm run bench:runtime` compares local adapter/bridge samples.
+- Performance workloads: `make bench` times validated `sync links`, `sync plan`, `mdtool` and `todo` journeys on scratch fixtures under `.work/bench` (see [benchmarks](docs/development.md#benchmarks)); `cd tools/subagent-bridge && npm run bench:runtime` compares local adapter/bridge samples.
 - Further component commands, platform prerequisites and fixture limits: `docs/development.md`.

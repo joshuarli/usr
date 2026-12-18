@@ -3,7 +3,7 @@ use xsh_test
 type Call = {tool: Str, values: Map[Str]}
 
 let source = p".".resolve()?
-let hook = fp"{source}/dotfiles/base/.config/devin/hooks/pi-bridge-guard"
+let hook = fp"{source}/dotfiles/base/.config/devin/hooks/subagent-bridge-guard"
 let guard_path = "/usr/bin:/bin:/usr/sbin:/sbin"
 
 proc invoke(call: Call) -> Result[Map[Str], Error] {
@@ -31,45 +31,42 @@ proc exec_call(command: Str) -> Call {
 
 proc bridge_attempts() -> Result[Unit, Error] {
   for command in [
-    "pi-subagent-bridge run --tier worker",
     "subagent-bridge run --tier worker",
     "~/.local/bin/subagent-bridge run",
     "sh -lc 'subagent-bridge run'",
-    "~/.local/bin/pi-subagent-bridge run",
-    "'/a path/not installed/pi-subagent-bridge' run",
-    "PATH=/somewhere pi-subagent-bridge run",
-    "command -- pi-subagent-bridge run",
-    "env -i PATH=/somewhere pi-subagent-bridge run",
-    "env -i sh -lc 'pi-subagent-bridge run'",
-    "sudo -u user -- pi-subagent-bridge run",
-    "sh -lc 'pi-subagent-bridge run'",
-    "bash -c 'echo ready; pi-subagent-bridge run'",
-    "echo `pi-subagent-bridge --help`",
-    "env -S 'pi-subagent-bridge --help'",
-    "env --split-string='pi-subagent-bridge --help'",
-    "env -S'pi-subagent-bridge --help'",
-    "true && pi-subagent-bridge run",
-    "echo ready\npi-subagent-bridge run",
-    "pi-subagent-\"bridge\" status",
-    "sh -c pi-subagent-bridge",
-    "sh -x -c 'pi-subagent-bridge run'",
-    "sh -ec 'pi-subagent-bridge run'",
-    "xargs -I {} pi-subagent-bridge run",
-    "sudo -u root -g wheel -- pi-subagent-bridge run",
-    "doas -u root pi-subagent-bridge",
-    "nice -n 5 pi-subagent-bridge",
-    "stdbuf -o L pi-subagent-bridge",
-    "builtin pi-subagent-bridge",
-    "eval pi-subagent-bridge",
-    "if pi-subagent-bridge; then true; fi",
-    "true || pi-subagent-bridge run",
-    "(pi-subagent-bridge)",
-    "env --split-string 'pi-subagent-bridge --help'",
-    "FOO=bar; pi-subagent-bridge run",
-    "command -v pi-subagent-bridge",
-    "PATH=/a env -i sh -lc 'x=1 pi-subagent-bridge'",
-    "echo start\nenv -S 'sh -c \"pi-subagent-bridge\"'",
-    "pi-subagent-bridge run; 'unterminated",
+    "'/a path/not installed/subagent-bridge' run",
+    "PATH=/somewhere subagent-bridge run",
+    "command -- subagent-bridge run",
+    "env -i PATH=/somewhere subagent-bridge run",
+    "env -i sh -lc 'subagent-bridge run'",
+    "sudo -u user -- subagent-bridge run",
+    "bash -c 'echo ready; subagent-bridge run'",
+    "echo `subagent-bridge --help`",
+    "env -S 'subagent-bridge --help'",
+    "env --split-string='subagent-bridge --help'",
+    "env -S'subagent-bridge --help'",
+    "true && subagent-bridge run",
+    "echo ready\nsubagent-bridge run",
+    "subagent-\"bridge\" status",
+    "sh -c subagent-bridge",
+    "sh -x -c 'subagent-bridge run'",
+    "sh -ec 'subagent-bridge run'",
+    "xargs -I {} subagent-bridge run",
+    "sudo -u root -g wheel -- subagent-bridge run",
+    "doas -u root subagent-bridge",
+    "nice -n 5 subagent-bridge",
+    "stdbuf -o L subagent-bridge",
+    "builtin subagent-bridge",
+    "eval subagent-bridge",
+    "if subagent-bridge; then true; fi",
+    "true || subagent-bridge run",
+    "(subagent-bridge)",
+    "env --split-string 'subagent-bridge --help'",
+    "FOO=bar; subagent-bridge run",
+    "command -v subagent-bridge",
+    "PATH=/a env -i sh -lc 'x=1 subagent-bridge'",
+    "echo start\nenv -S 'sh -c \"subagent-bridge\"'",
+    "subagent-bridge run; 'unterminated",
   ] {
     blocked(exec_call(command))?
   }
@@ -78,22 +75,22 @@ proc bridge_attempts() -> Result[Unit, Error] {
 
 proc process_input() -> Result[Unit, Error] {
   for field in ["text_input", "bytes_input"] {
-    blocked(Call(tool: "write_to_process", values: xsh_test.single(field, "pi-subagent-bridge run\n")))?
+    blocked(Call(tool: "write_to_process", values: xsh_test.single(field, "subagent-bridge run\n")))?
   }
   Ok()
 }
 
 proc mcp_calls() -> Result[Unit, Error] {
   for call in [
-    Call(tool: "mcp__pi-subagent-bridge__worker_run", values: {}),
-    Call(tool: "mcp__pi_subagent_bridge__worker_model_check", values: {}),
-    Call(tool: "mcp_call_tool", values: {server_name: "pi-subagent-bridge", tool_name: "worker_run"}),
-    Call(tool: "mcp_call_tool", values: {name: "mcp__pi-subagent-bridge__worker_run"}),
-    Call(tool: "pi-subagent-bridge", values: {}),
-    Call(tool: "pi-subagent-bridge\n", values: {}),
-    Call(tool: "mcp_call_tool", values: {server: "pi-subagent-bridge"}),
-    Call(tool: "mcp_call_tool", values: {tool: "mcp__pi_subagent_bridge__worker_run"}),
-    Call(tool: "mcp_call_tool", values: {tool_name: "pi-subagent-bridge"}),
+    Call(tool: "mcp__subagent-bridge__worker_run", values: {}),
+    Call(tool: "mcp__subagent_bridge__worker_model_check", values: {}),
+    Call(tool: "mcp_call_tool", values: {server_name: "subagent-bridge", tool_name: "worker_run"}),
+    Call(tool: "mcp_call_tool", values: {name: "mcp__subagent-bridge__worker_run"}),
+    Call(tool: "subagent-bridge", values: {}),
+    Call(tool: "subagent-bridge\n", values: {}),
+    Call(tool: "mcp_call_tool", values: {server: "subagent-bridge"}),
+    Call(tool: "mcp_call_tool", values: {tool: "mcp__subagent_bridge__worker_run"}),
+    Call(tool: "mcp_call_tool", values: {tool_name: "subagent-bridge"}),
   ] {
     blocked(call)?
   }
@@ -102,27 +99,27 @@ proc mcp_calls() -> Result[Unit, Error] {
 
 proc native_stays_available() -> Result[Unit, Error] {
   for call in [
-    Call(tool: "run_subagent", values: {prompt: "Inspect pi-subagent-bridge without running it"}),
-    exec_call("rg pi-subagent-bridge tools"),
-    exec_call("grep -c 'pi-subagent-bridge' README.md"),
-    exec_call("cd tools/pi-subagent-bridge && git diff"),
-    exec_call("echo 'pi-subagent-bridge; pi-subagent-bridge'"),
-    exec_call("echo '`pi-subagent-bridge --help`'"),
-    exec_call("env -S 'rg pi-subagent-bridge tools'"),
-    exec_call("sh -lc 'rg pi-subagent-bridge tools'"),
-    exec_call("FOO=pi-subagent-bridge echo ok"),
-    exec_call("echo pi-subagent-bridge # comment"),
-    exec_call("echo hi # comment\npi-subagent-bridge run"),
-    exec_call("sh -x script.sh pi-subagent-bridge"),
-    exec_call("sh -c 'echo pi-subagent-bridge'"),
-    exec_call("env -S 'echo pi-subagent-bridge'"),
-    exec_call("printf '%s\\n' pi-subagent-bridge"),
+    Call(tool: "run_subagent", values: {prompt: "Inspect subagent-bridge without running it"}),
+    exec_call("rg subagent-bridge tools"),
+    exec_call("grep -c 'subagent-bridge' README.md"),
+    exec_call("cd tools/subagent-bridge && git diff"),
+    exec_call("echo 'subagent-bridge; subagent-bridge'"),
+    exec_call("echo '`subagent-bridge --help`'"),
+    exec_call("env -S 'rg subagent-bridge tools'"),
+    exec_call("sh -lc 'rg subagent-bridge tools'"),
+    exec_call("FOO=subagent-bridge echo ok"),
+    exec_call("echo subagent-bridge # comment"),
+    exec_call("echo hi # comment\nsubagent-bridge run"),
+    exec_call("sh -x script.sh subagent-bridge"),
+    exec_call("sh -c 'echo subagent-bridge'"),
+    exec_call("env -S 'echo subagent-bridge'"),
+    exec_call("printf '%s\\n' subagent-bridge"),
     exec_call("echo 'unterminated"),
-    exec_call("echo 'pi-subagent-bridge"),
-    exec_call("'unterminated; pi-subagent-bridge run"),
-    Call(tool: "mcp__agent_mail__send_message", values: {body: "pi-subagent-bridge is banned"}),
+    exec_call("echo 'subagent-bridge"),
+    exec_call("'unterminated; subagent-bridge run"),
+    Call(tool: "mcp__agent_mail__send_message", values: {body: "subagent-bridge is banned"}),
     Call(tool: "mcp_call_tool", values: {server_name: "agent_mail", tool_name: "send_message"}),
-    Call(tool: "pi-subagent-bridge\n\n", values: {}),
+    Call(tool: "subagent-bridge\n\n", values: {}),
   ] {
     allowed(call)?
   }
@@ -136,9 +133,9 @@ proc malformed_events_are_silent() -> Result[Unit, Error] {
     "null",
     "[]",
     "\"text\"",
-    "{\"tool_name\":123,\"tool_input\":{\"command\":\"pi-subagent-bridge run\"}}",
-    "{\"tool_name\":\"exec\",\"tool_input\":\"pi-subagent-bridge run\"}",
-    "{\"tool_name\":\"exec\",\"tool_input\":{\"command\":\"'unterminated\",\"text_input\":\"pi-subagent-bridge run\"}}",
+    "{\"tool_name\":123,\"tool_input\":{\"command\":\"subagent-bridge run\"}}",
+    "{\"tool_name\":\"exec\",\"tool_input\":\"subagent-bridge run\"}",
+    "{\"tool_name\":\"exec\",\"tool_input\":{\"command\":\"'unterminated\",\"text_input\":\"subagent-bridge run\"}}",
   ] {
     let ran = xsh_test.exec([hook.display()], source, overlay: {PATH: guard_path}, input: payload, limit: 5s)?
     xsh_test.same_int(f"{payload} exit", ran.code, 0)?

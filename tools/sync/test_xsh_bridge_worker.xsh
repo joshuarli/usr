@@ -5,8 +5,8 @@ use xsh_tools_rig as rig
 
 const MODULE = "test_xsh_bridge_worker"
 const OWNER = "WorkerTests."
-const BRIDGE = "pi-subagent-bridge"
-const LEGACY = "usr-opencode-worker"
+const BRIDGE = "subagent-bridge"
+const LEGACY = "pi-subagent-bridge"
 const SHA = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 const HELPERS = ["claude", "pi"]
 
@@ -46,7 +46,7 @@ proc stub(root: Path, name: Str, text: Str) -> Result[Unit, Error] {
 proc setup(c: xp.Case, helper: Str) -> Result[Setup, Error] {
   let root = fp"{c.root}/{helper}"
   let home = fp"{root}/home"
-  let project = fp"{root}/tools/pi-subagent-bridge"
+  let project = fp"{root}/tools/subagent-bridge"
   fp"{project}/src".mkdir(parents: true)?
   fp"{root}/bin".mkdir(parents: true)?
   home.mkdir(parents: true)?
@@ -152,7 +152,7 @@ proc foreign_bridge_dependency_directory_is_preserved(s: Setup) -> Result[Unit, 
 }
 
 proc foreign_registration_is_preserved(s: Setup) -> Result[Unit, Error] {
-  let given = r"""{"mcpServers": {"pi-subagent-bridge": {"command": "another", "args": ["different"]}}}"""
+  let given = r"""{"mcpServers": {"subagent-bridge": {"command": "another", "args": ["different"]}}}"""
   s.config.parent().mkdir(parents: true)?
   s.config.write(given)?
   let _ = action(s, ["install"], success: false)?
@@ -196,7 +196,7 @@ proc disabled_bridge_reconciles_owned_entries_without_runtime(s: Setup) -> Resul
 
 proc disabled_bridge_preserves_foreign_registration(s: Setup) -> Result[Unit, Error] {
   enable(s, false)?
-  let given = r"""{"mcpServers": {"pi-subagent-bridge": {"command": "foreign", "args": []}}}"""
+  let given = r"""{"mcpServers": {"subagent-bridge": {"command": "foreign", "args": []}}}"""
   s.config.parent().mkdir(parents: true)?
   s.config.write(given)?
   let _ = action(s, ["install"], success: false)?
@@ -250,11 +250,11 @@ proc the_launcher_runs_the_worker_on_the_named_checkout(c: xp.Case) -> Result[Un
   xp.has("unregistered", missing.err, "MCP registration is missing, unowned, or outdated")?
   let installed = launched(s, ["install", "--core"])?
   xp.same_int("install exit", installed.code, 0)?
-  xp.has("install", installed.out, "sync: registered pi-subagent-bridge for Pi")?
+  xp.has("install", installed.out, "sync: registered subagent-bridge for Pi")?
   xp.expect(xp.has_file(s.config), "the registration was not written under the named home")?
   let current = launched(s, ["check", "--core"])?
   xp.same_int("check exit", current.code, 0)?
-  xp.same("check", current.out, "ok: pi-subagent-bridge MCP and dependency current\n")
+  xp.same("check", current.out, "ok: subagent-bridge MCP and dependency current\n")
 }
 
 proc dispatch(c: xp.Case) -> Result[Unit, Error] {

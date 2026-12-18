@@ -11,7 +11,7 @@ The installed references are symlinks into the checkout, so a `git pull` can cha
 | --- | --- |
 | `usr-hook disk` | `python3 -I -S "$HOME/.local/bin/agent-disk-pressure" hook` |
 | `usr-hook standards` | `"$HOME/.local/bin/standards" hook` |
-| `usr-hook guard` | `"$HOME/.config/devin/hooks/pi-bridge-guard"` |
+| `usr-hook guard` | `"$HOME/.config/devin/hooks/subagent-bridge-guard"` |
 | `usr-hook mail EVENT` | `agent-mail hook EVENT` (`PostToolUse`, `UserPromptSubmit`, `Stop`) |
 | `usr-hook shellrule` | none: native only, allows when the binary is missing (`exec true`) |
 

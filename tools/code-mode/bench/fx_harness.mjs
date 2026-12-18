@@ -7,7 +7,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { installSignalCleanup, measureRequests, messageText, toolMessages } from "./pi_harness.mjs";
 
-const pinUrl = new URL("../../pi-subagent-bridge/experiment/fx/pin.json", import.meta.url);
+const pinUrl = new URL("../../subagent-bridge/experiment/fx/pin.json", import.meta.url);
 const userHome = homedir();
 const fixturePath = fileURLToPath(new URL("./fx_mcp_fixture.mjs", import.meta.url));
 const FOUR_ARM_NAMES = ["pi-conventional", "pi-hybrid", "fx-conventional", "fx-shell-composed"];

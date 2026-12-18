@@ -43,7 +43,7 @@ One policy-generator follow-up remains: retired-profile refusal currently covers
 
 ```sh
 node --input-type=module -e '
-import { POLICY } from "./tools/pi-subagent-bridge/src/policy.ts";
+import { POLICY } from "./tools/subagent-bridge/src/policy.ts";
 import { renderOutputs } from "./tools/policy/generate.ts";
 import { existsSync } from "node:fs";
 const policy = structuredClone(POLICY);

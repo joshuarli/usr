@@ -8,7 +8,7 @@ const NATIVE_VARIANTS = ["native", "missing-binary"]
 const HOOKC_REVISION = "07c7fc3f5470f5fb64ce4912ba4d57f8f92da812"
 const HOOKC_CASES = ["guard/ordinary", "guard/wrapped-shell"]
 const COMPARE_CASES = ["disk/healthy", "standards/no-match", "standards/announced-repeat", "standards/first-match", "mail/unconfigured", "mail/empty", "guard/ordinary", "guard/wrapped-shell", "guard/mcp-tool-name"]
-const HOOKC_CONFIG = "[guard]\nevent = \"PreToolUse\"\ntools = [\"exec\"]\nfield = \"command\"\ncontains = [\"pi-subagent-bridge\", \"'\", '\"', '\\\\']\n"
+const HOOKC_CONFIG = "[guard]\nevent = \"PreToolUse\"\ntools = [\"exec\"]\nfield = \"command\"\ncontains = [\"subagent-bridge\", \"'\", '\"', '\\\\']\n"
 
 ## One benchmark arm summary.
 export type ArmSummary = {arm: Str, kind: Str, samples: Int, wall_ms_p50: Float, wall_ms_p95: Float, wall_ms_p99: Float, cpu_ms_p50: Float, input_bytes: Int, hub_requests_per_call: Float?}

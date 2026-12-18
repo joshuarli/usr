@@ -11,8 +11,8 @@ use std::path::{Path, PathBuf};
 use crate::fallback::Reference;
 
 const DISK: &[u8] = include_bytes!("../../../dotfiles/base/.local/bin/agent-disk-pressure");
-const GUARD_LAUNCHER: &[u8] = include_bytes!("../../../dotfiles/base/.config/devin/hooks/pi-bridge-guard");
-const GUARD_SCRIPT: &[u8] = include_bytes!("../../../dotfiles/base/.config/devin/hooks/pi-bridge-guard.xsh");
+const GUARD_LAUNCHER: &[u8] = include_bytes!("../../../dotfiles/base/.config/devin/hooks/subagent-bridge-guard");
+const GUARD_SCRIPT: &[u8] = include_bytes!("../../../dotfiles/base/.config/devin/hooks/subagent-bridge-guard.xsh");
 const MAIL_LAUNCHER: &[u8] = include_bytes!("../../../dotfiles/base/.local/bin/agent-mail");
 const MAIL_MODULES: &[(&str, &[u8])] = &[
     ("mail.xsh", include_bytes!("../../../tools/mail/mail.xsh")),
@@ -65,9 +65,9 @@ fn mail_current(launcher: &Path) -> bool {
     MAIL_MODULES.iter().all(|(name, expected)| same(&directory.join(name), expected))
 }
 
-/// `pi-bridge-guard.xsh` as the guard launcher resolves it.
+/// `subagent-bridge-guard.xsh` as the guard launcher resolves it.
 fn guard_script(launcher: &Path) -> Option<PathBuf> {
-    script_in_checkout(launcher, "../../../../..", "dotfiles/base/.config/devin/hooks/pi-bridge-guard.xsh")
+    script_in_checkout(launcher, "../../../../..", "dotfiles/base/.config/devin/hooks/subagent-bridge-guard.xsh")
 }
 
 pub fn current(reference: &Reference) -> bool {
@@ -76,7 +76,7 @@ pub fn current(reference: &Reference) -> bool {
     match reference {
         Reference::Disk => same(&home.join(".local/bin/agent-disk-pressure"), DISK),
         Reference::Guard => {
-            let launcher = home.join(".config/devin/hooks/pi-bridge-guard");
+            let launcher = home.join(".config/devin/hooks/subagent-bridge-guard");
             same(&launcher, GUARD_LAUNCHER) && guard_script(&launcher).is_some_and(|script| same(&script, GUARD_SCRIPT))
         }
         Reference::Mail(_) => {
@@ -144,13 +144,13 @@ mod tests {
         let root = scratch("guard-links");
         let hooks = root.join("checkout/dotfiles/base/.config/devin/hooks");
         std::fs::create_dir_all(&hooks).unwrap();
-        std::fs::write(hooks.join("pi-bridge-guard"), GUARD_LAUNCHER).unwrap();
+        std::fs::write(hooks.join("subagent-bridge-guard"), GUARD_LAUNCHER).unwrap();
         std::fs::create_dir_all(root.join("home/.config/devin/hooks")).unwrap();
-        std::os::unix::fs::symlink("../../../../checkout/dotfiles/base/.config/devin/hooks/pi-bridge-guard",
-                                   root.join("home/.config/devin/hooks/pi-bridge-guard")).unwrap();
-        let resolved = guard_script(&root.join("home/.config/devin/hooks/pi-bridge-guard")).unwrap();
+        std::os::unix::fs::symlink("../../../../checkout/dotfiles/base/.config/devin/hooks/subagent-bridge-guard",
+                                   root.join("home/.config/devin/hooks/subagent-bridge-guard")).unwrap();
+        let resolved = guard_script(&root.join("home/.config/devin/hooks/subagent-bridge-guard")).unwrap();
         assert_eq!(resolved,
-                   root.join("checkout").canonicalize().unwrap().join("dotfiles/base/.config/devin/hooks/pi-bridge-guard.xsh"));
+                   root.join("checkout").canonicalize().unwrap().join("dotfiles/base/.config/devin/hooks/subagent-bridge-guard.xsh"));
         std::fs::remove_dir_all(root).unwrap();
     }
 

@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "harnesses": {
-    "pi-subagent-bridge": true,
+    "subagent-bridge": true,
     "claude": true,
     "codex": true,
     "codex-bridge-worker": false,
@@ -621,9 +621,9 @@
         "openrouter": "unsupported"
       },
       "evidence": {
-        "claude": "tools/pi-subagent-bridge/test/server.test.ts",
-        "codex": "tools/pi-subagent-bridge/test/server.test.ts",
-        "pi": "tools/pi-subagent-bridge/test/server.test.ts"
+        "claude": "tools/subagent-bridge/test/server.test.ts",
+        "codex": "tools/subagent-bridge/test/server.test.ts",
+        "pi": "tools/subagent-bridge/test/server.test.ts"
       }
     },
     {
@@ -645,7 +645,7 @@
         "openrouter": "unsupported"
       },
       "evidence": {
-        "pi": "tools/pi-subagent-bridge/test/native-delegation.test.ts"
+        "pi": "tools/subagent-bridge/test/native-delegation.test.ts"
       }
     },
     {
@@ -687,9 +687,9 @@
         "openrouter": "unsupported"
       },
       "evidence": {
-        "claude": "tools/pi-subagent-bridge/test/pi-supervisor.test.ts",
-        "codex": "tools/pi-subagent-bridge/test/pi-supervisor.test.ts",
-        "pi": "tools/pi-subagent-bridge/test/pi-supervisor.test.ts"
+        "claude": "tools/subagent-bridge/test/pi-supervisor.test.ts",
+        "codex": "tools/subagent-bridge/test/pi-supervisor.test.ts",
+        "pi": "tools/subagent-bridge/test/pi-supervisor.test.ts"
       }
     },
     {
@@ -711,9 +711,9 @@
         "openrouter": "unsupported"
       },
       "evidence": {
-        "claude": "tools/pi-subagent-bridge/test/hybrid.test.ts",
-        "codex": "tools/pi-subagent-bridge/test/hybrid.test.ts",
-        "pi": "tools/pi-subagent-bridge/test/hybrid.test.ts"
+        "claude": "tools/subagent-bridge/test/hybrid.test.ts",
+        "codex": "tools/subagent-bridge/test/hybrid.test.ts",
+        "pi": "tools/subagent-bridge/test/hybrid.test.ts"
       }
     },
     {
@@ -735,9 +735,9 @@
         "openrouter": "unsupported"
       },
       "evidence": {
-        "claude": "tools/pi-subagent-bridge/test/owner.test.ts",
-        "codex": "tools/pi-subagent-bridge/test/owner.test.ts",
-        "pi": "tools/pi-subagent-bridge/test/owner.test.ts"
+        "claude": "tools/subagent-bridge/test/owner.test.ts",
+        "codex": "tools/subagent-bridge/test/owner.test.ts",
+        "pi": "tools/subagent-bridge/test/owner.test.ts"
       }
     },
     {

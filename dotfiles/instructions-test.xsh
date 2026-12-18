@@ -367,7 +367,7 @@ proc each_harness_contract_is_the_normal_source_with_only_its_own_delegation_rul
                   Adapter(harness: "copilot", relative: ".copilot/copilot-instructions.md"),
                   Adapter(harness: "claude", relative: ".agents/instructions/normal.claude.md"), Adapter(harness: "codex", relative: ".agents/instructions/AGENTS.md")]
   let switches = json.decode(fp"{source}/harnesses.json".read_text()?)?
-  let enabled = json.get(switches, ["pi-subagent-bridge"], false).require(Bool)?
+  let enabled = json.get(switches, ["subagent-bridge"], false).require(Bool)?
   let claude_rule = if enabled { "Claude Code expert work" } else { "Use the Claude Code native tier mappings" }
   let rules = [Rule(owner: "opencode", text: "A top-level OpenCode session"), Rule(owner: "devin", text: "A top-level Devin session"),
                Rule(owner: "antigravity", text: "A top-level Antigravity CLI session"),
@@ -388,11 +388,11 @@ proc each_harness_contract_is_the_normal_source_with_only_its_own_delegation_rul
     } else if !enabled {
       xsh_test.has(harness, text, "native subagents directly")?
       xsh_test.has(harness, text, "without bridge probes, fallback or lane registration")?
-      xsh_test.lacks(harness, text, "`pi-subagent-bridge` by default")?
+      xsh_test.lacks(harness, text, "`subagent-bridge` by default")?
       xsh_test.lacks(harness, text, "`USR_DELEGATION=native`")?
       xsh_test.expect(!rx"(?:^|\W)worker_(?:model_check|start|status|resume)(?:\W|$)".matches(text), f"{harness}: a bridge worker tool is named")?
     } else if harness not in ["opencode", "devin", "antigravity", "copilot", "muse"] {
-      xsh_test.has(harness, text, "`pi-subagent-bridge` by default")?
+      xsh_test.has(harness, text, "`subagent-bridge` by default")?
     }
     for each in rules {
       present(f"{harness} {each.owner}", text, each.text, each.owner == harness and active)?
@@ -406,7 +406,7 @@ proc each_harness_contract_is_the_normal_source_with_only_its_own_delegation_rul
     if !json.get(switches, [harness], false).require(Bool)? {
       xsh_test.has(harness, text, "this harness is disabled in harnesses.json")?
     } else if enabled {
-      xsh_test.has(harness, text, "`pi-subagent-bridge` by default")?
+      xsh_test.has(harness, text, "`subagent-bridge` by default")?
       xsh_test.has(harness, text, "`USR_DELEGATION=native`")?
     } else {
       xsh_test.has(harness, text, "native subagents directly")?

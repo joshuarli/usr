@@ -31,21 +31,21 @@ Proactive cleanup uses [disk-pressure events](agent-disk-pressure.md) and runs o
 | Copilot CLI (pilot) | `~/.copilot/copilot-instructions.md` | `~/.agents/skills/` |
 | Vercel fx | `~/.fx/AGENTS.md` | `~/.fx/skills/`, `~/.agents/skills/` |
 
-**Native delegation:** when the root `harnesses.json` switch `pi-subagent-bridge` is false, all enabled harnesses use native subagents directly. `make toggle-pi-subagent-bridge` flips that one switch, regenerates instructions and MCP configuration, and stages the changes. When the bridge is enabled globally, `USR_DELEGATION=native` still selects native delegation for a host or session; it cannot reenable a globally disabled bridge. Claude and Codex retain their explicit native tier mappings. Native writers receive worktree, base revision, writable paths and acceptance proof in their brief, with no bridge registration prerequisite while disabled.
+**Native delegation:** when the root `harnesses.json` switch `subagent-bridge` is false, all enabled harnesses use native subagents directly. `make toggle-subagent-bridge` flips that one switch, regenerates instructions and MCP configuration, and stages the changes. When the bridge is enabled globally, `USR_DELEGATION=native` still selects native delegation for a host or session; it cannot reenable a globally disabled bridge. Claude and Codex retain their explicit native tier mappings. Native writers receive worktree, base revision, writable paths and acceptance proof in their brief, with no bridge registration prerequisite while disabled.
 
 **Routing coverage:** instruction profiles and enabled harnesses share [orchestrate](../dotfiles/base/.agents/skills/orchestrate/SKILL.md), except Devin, which uses its native orchestration in both free and Fusion modes. The skill exits early in Devin; its generated routes and native-parent rules govern the other harnesses. This is instruction policy, not an interception hook. `decide` is advisory only and is not part of Devin delegation.
 
 <!-- policy:begin routing-summary -->
-<!-- Generated from tools/pi-subagent-bridge/src/policy.ts; run make generate. -->
+<!-- Generated from tools/subagent-bridge/src/policy.ts; run make generate. -->
 Bridge tiers: `scout`, `mechanic`, `worker`, `expert`. The `expert` tier admits only Pi `openrouter/deepseek/deepseek-v4.1-flash-1214` (`max`); unavailable or exhausted capacity blocks the lane. Devin is native-only and never supplies bridge workers. Codex bridge workers are disabled; native Codex is unaffected. The OpenRouter terminal route admits only `deepseek/deepseek-v4.1-flash-1214` at each tier's pinned effort, after every included route, under strict ZDR and spend gates that fail closed. Claude Code expert assignments use native subagents pinned to `opus` at `medium`. Top-level OpenCode, Devin, Antigravity, Copilot CLI and Muse parents keep their native expert agents. The `god` tier is native to Codex and Claude Code only and never a bridge tier. The model families `gemini-4-carbon` and `gpt-6-astra` and `gpt-6.1-astra` and `gpt-6.2-astra` and `claude-fable` and `fable` are prohibited, including every effort variant.
 <!-- policy:end routing-summary -->
 
 ## Harness lifecycle capabilities
 
-An enabled switch means configuration and routing participation, not that every lifecycle operation was exercised on that harness. The inventory below records what was demonstrated, what is only documented, what is configured without evidence, and what has no path. It is generated from [`capabilities.ts`](../tools/pi-subagent-bridge/src/capabilities.ts); `sh sync doctor` reports enabled harnesses whose cells are still `unverified`. `verified` always names the automated check that exercises the operation, and never follows from a file being present.
+An enabled switch means configuration and routing participation, not that every lifecycle operation was exercised on that harness. The inventory below records what was demonstrated, what is only documented, what is configured without evidence, and what has no path. It is generated from [`capabilities.ts`](../tools/subagent-bridge/src/capabilities.ts); `sh sync doctor` reports enabled harnesses whose cells are still `unverified`. `verified` always names the automated check that exercises the operation, and never follows from a file being present.
 
 <!-- policy:begin capability-definitions -->
-<!-- Generated from tools/pi-subagent-bridge/src/policy.ts; run make generate. -->
+<!-- Generated from tools/subagent-bridge/src/policy.ts; run make generate. -->
 - **Contract:** Loads a generated instruction projection at session start.
 - **Bridge:** Delegates through the shared MCP bridge instead of a native-only path.
 - **Native:** Has a pinned native child path with model and effort mapping.
@@ -58,7 +58,7 @@ An enabled switch means configuration and routing participation, not that every 
 <!-- policy:end capability-definitions -->
 
 <!-- policy:begin capability-matrix -->
-<!-- Generated from tools/pi-subagent-bridge/src/policy.ts; run make generate. -->
+<!-- Generated from tools/subagent-bridge/src/policy.ts; run make generate. -->
 | Harness | Switch | Contract | Bridge | Native | Lane | Supervision | Control | Handoff | History | Mail |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Claude Code | on | verified | verified | manual | manual | verified | verified | verified | verified | verified |
@@ -76,24 +76,24 @@ An enabled switch means configuration and routing participation, not that every 
 <!-- policy:end capability-matrix -->
 
 <!-- policy:begin capability-evidence -->
-<!-- Generated from tools/pi-subagent-bridge/src/policy.ts; run make generate. -->
+<!-- Generated from tools/subagent-bridge/src/policy.ts; run make generate. -->
 | Harness | Capability | Named check |
 | --- | --- | --- |
 | Claude Code | Contract | `dotfiles/instructions-test.xsh` |
 | Codex | Contract | `dotfiles/instructions-test.xsh` |
-| Claude Code | Bridge | `tools/pi-subagent-bridge/test/server.test.ts` |
-| Codex | Bridge | `tools/pi-subagent-bridge/test/server.test.ts` |
-| Pi | Bridge | `tools/pi-subagent-bridge/test/server.test.ts` |
-| Pi | Native | `tools/pi-subagent-bridge/test/native-delegation.test.ts` |
-| Claude Code | Supervision | `tools/pi-subagent-bridge/test/pi-supervisor.test.ts` |
-| Codex | Supervision | `tools/pi-subagent-bridge/test/pi-supervisor.test.ts` |
-| Pi | Supervision | `tools/pi-subagent-bridge/test/pi-supervisor.test.ts` |
-| Claude Code | Control | `tools/pi-subagent-bridge/test/hybrid.test.ts` |
-| Codex | Control | `tools/pi-subagent-bridge/test/hybrid.test.ts` |
-| Pi | Control | `tools/pi-subagent-bridge/test/hybrid.test.ts` |
-| Claude Code | Handoff | `tools/pi-subagent-bridge/test/owner.test.ts` |
-| Codex | Handoff | `tools/pi-subagent-bridge/test/owner.test.ts` |
-| Pi | Handoff | `tools/pi-subagent-bridge/test/owner.test.ts` |
+| Claude Code | Bridge | `tools/subagent-bridge/test/server.test.ts` |
+| Codex | Bridge | `tools/subagent-bridge/test/server.test.ts` |
+| Pi | Bridge | `tools/subagent-bridge/test/server.test.ts` |
+| Pi | Native | `tools/subagent-bridge/test/native-delegation.test.ts` |
+| Claude Code | Supervision | `tools/subagent-bridge/test/pi-supervisor.test.ts` |
+| Codex | Supervision | `tools/subagent-bridge/test/pi-supervisor.test.ts` |
+| Pi | Supervision | `tools/subagent-bridge/test/pi-supervisor.test.ts` |
+| Claude Code | Control | `tools/subagent-bridge/test/hybrid.test.ts` |
+| Codex | Control | `tools/subagent-bridge/test/hybrid.test.ts` |
+| Pi | Control | `tools/subagent-bridge/test/hybrid.test.ts` |
+| Claude Code | Handoff | `tools/subagent-bridge/test/owner.test.ts` |
+| Codex | Handoff | `tools/subagent-bridge/test/owner.test.ts` |
+| Pi | Handoff | `tools/subagent-bridge/test/owner.test.ts` |
 | Claude Code | History | `tools/session/tests/test.sh` |
 | Codex | History | `tools/session/tests/test.sh` |
 | Pi | History | `tools/session/tests/test.sh` |
@@ -147,7 +147,7 @@ fx is installed by default (or alone via `sh sync tools fx`) from the pinned, ch
 
 fx uses `auto` permissions; the custom connection has no separate Gateway reviewer pin, so permission reviews use the selected `deepseek-v4.1-flash` model. It loads project instructions, disables generated titles and binary auto-upgrades, and uses no Vercel AI Gateway or Muse Spark defaults; `docs/mail.md` covers its lack of `agent-mail` registration. This is not a sandbox: verify fx's state/auth access before placing it in `sbx`. `~/.fx/sessions/` and credentials remain local. `/resume-session fx <ID>` does an exact, read-only file handoff where possible, while `fx resume <ID>` resumes the original conversation. Use `fx status --json`, `fx doctor`, and `fx usage` for diagnosis and bills.
 
-When enabled, the [Pi SDK + pi-subagents bridge](../tools/pi-subagent-bridge/README.md) owns approved routes, durable worker state and typed native Pi nesting. Parents retain worktree scope, independent proof, diff review and integration. The CLI executors are leaves. Muse Contributor routes allow Meta to use prompts, code and outputs for training. [Pi setup](pi.md) covers pinned release installation and authentication; [agent mail](mail.md) covers cross-session and cross-host coordination.
+When enabled, the [Pi SDK + pi-subagents bridge](../tools/subagent-bridge/README.md) owns approved routes, durable worker state and typed native Pi nesting. Parents retain worktree scope, independent proof, diff review and integration. The CLI executors are leaves. Muse Contributor routes allow Meta to use prompts, code and outputs for training. [Pi setup](pi.md) covers pinned release installation and authentication; [agent mail](mail.md) covers cross-session and cross-host coordination.
 
 `cleanup-sessions [--before TIME | AGE]` removes session transcripts and per-session state last modified before a cutoff (AGE ago, a UTC TIME, or by default the end of the last completed `/audit-jstack` window recorded in `~/.local/state/audit-jstack/last-audit`, else 7 days ago) from Claude, Codex, Pi, Muse, Antigravity, FX and OpenCode (whole sessions from `opencode.db`, with their messages). It never follows symlinks, leaves settings, credentials, memory and indexes alone, and does not cover Devin or the Copilot pilot. Preview with `--dry-run`; `--json` reports per-harness counts and unsupported harnesses.
 
@@ -393,7 +393,7 @@ request. It does not verify the API key, account entitlement, or real credit use
 | `devin-free: true` | `swe-2-1-max` | Configures the explore default and all managed `usr-*` profiles for SWE-2.1 Max. The general profile inherits the parent. Repository policy forbids paid fallback. |
 | `devin-free: false` | Native `fusion` family selector | Fusion owns its lead/sidekick pairing and coordination; the free-mode subagent override is removed. Native subagents remain enabled. |
 
-Both modes bypass `orchestrate` and `decide` routing. `pi-subagent-bridge` is always banned for Devin, regardless of the global bridge switch. The native `pi-bridge-guard` hook rejects bridge MCP calls and direct or wrapped bridge commands. The bridge refuses Devin at CLI and MCP entry, including help and recovery commands, using the launcher's `USR_DEVIN_NATIVE=1`, Devin's `AI_AGENT`, or the compatibility marker `DEVIN_SESSION_ID`. The launcher marker covers Devin preserving another harness's inherited `AI_AGENT`. Managed Devin writer profiles never request bridge lane registration. Devin reads shared AGENTS/skills with other harness imports disabled. Its user config and hook are dotfiles-managed links, and existing bypass permissions remain selected.
+Both modes bypass `orchestrate` and `decide` routing. `subagent-bridge` is always banned for Devin, regardless of the global bridge switch. The native `subagent-bridge-guard` hook rejects bridge MCP calls and direct or wrapped bridge commands. The bridge refuses Devin at CLI and MCP entry, including help and recovery commands, using the launcher's `USR_DEVIN_NATIVE=1`, Devin's `AI_AGENT`, or the compatibility marker `DEVIN_SESSION_ID`. The launcher marker covers Devin preserving another harness's inherited `AI_AGENT`. Managed Devin writer profiles never request bridge lane registration. Devin reads shared AGENTS/skills with other harness imports disabled. Its user config and hook are dotfiles-managed links, and existing bypass permissions remain selected.
 
 The managed launcher exports the selected `DEVIN_MODEL`. Free mode clears inherited refusal fallbacks and rejects conflicting model, fallback, config and cloud overrides before starting Devin. These local policy checks are not a provider billing control: an absolute native-launcher path, interactive model changes or custom project profiles can bypass local defaults. Keep free sessions on the pinned model; use the toggle for Fusion. There is no date-based expiry gate.
 

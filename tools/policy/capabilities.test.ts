@@ -3,8 +3,8 @@ import assert from "node:assert/strict"
 import { existsSync } from "node:fs"
 import { dirname, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
-import { HARNESS_IDS, SWITCH_IDS, HARNESS_LABELS, type HarnessSwitches } from "../pi-subagent-bridge/src/harnesses.ts"
-import { CAPABILITIES, CAPABILITY_STATUSES, capabilityEvidenceTable, capabilityGaps, capabilityTable } from "../pi-subagent-bridge/src/capabilities.ts"
+import { HARNESS_IDS, SWITCH_IDS, HARNESS_LABELS, type HarnessSwitches } from "../subagent-bridge/src/harnesses.ts"
+import { CAPABILITIES, CAPABILITY_STATUSES, capabilityEvidenceTable, capabilityGaps, capabilityTable } from "../subagent-bridge/src/capabilities.ts"
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..")
 const ALL_ENABLED = Object.fromEntries(SWITCH_IDS.map(id => [id, true])) as HarnessSwitches

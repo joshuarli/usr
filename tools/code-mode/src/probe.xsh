@@ -171,7 +171,7 @@ proc check_fx(root: Path) -> Result[Outcome, Error] {
   guard let target = target_option else {
     return Ok(Outcome(status: GATED, report: {gate: "no pinned FX artifact for this host"}))
   }
-  let release = json.decode(fp"{root}/tools/pi-subagent-bridge/experiment/fx/pin.json".read_text()?)?.require(FxRelease)?
+  let release = json.decode(fp"{root}/tools/subagent-bridge/experiment/fx/pin.json".read_text()?)?.require(FxRelease)?
   let pin = match release.targets.get(target) {
     Ok(value) => value
     Err(_) => { return Ok(Outcome(status: GATED, report: {gate: f"no pinned FX {release.version} artifact for {target}"})) }
@@ -201,7 +201,7 @@ proc check_fx(root: Path) -> Result[Outcome, Error] {
     let gate = if override != "" {
       f"USR_FX_BINARY does not match pinned FX {release.version} binary sha256 {pin.binary_sha256}: {checked.join("; ")}"
     } else {
-      f"no pinned FX {release.version} binary for {target} matched sha256 {pin.binary_sha256} ({checked.join("; ")}); run: TMPDIR=\"$PWD/.work/tmp\" node tools/pi-subagent-bridge/experiment/fx/spike.mjs --setup"
+      f"no pinned FX {release.version} binary for {target} matched sha256 {pin.binary_sha256} ({checked.join("; ")}); run: TMPDIR=\"$PWD/.work/tmp\" node tools/subagent-bridge/experiment/fx/spike.mjs --setup"
     }
     return Ok(Outcome(status: GATED, report: {gate: gate, version: release.version, tag: release.tag, target: target, expected_sha256: pin.binary_sha256}))
   }

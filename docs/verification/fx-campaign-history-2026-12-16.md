@@ -106,11 +106,11 @@ No release-pin update follows merely from a newer pi-build commit. The [audit ba
 
 | Owned surface | Responsibility |
 | --- | --- |
-| [FX adapter](../../tools/pi-subagent-bridge/src/fx.ts), [process supervisor](../../tools/pi-subagent-bridge/src/process-supervisor.ts) | Recover native identity independently of final JSON; support bidirectional ACP under owned-process supervision |
-| [Lifecycle](../../tools/pi-subagent-bridge/src/hybrid.ts), [session state](../../tools/pi-subagent-bridge/src/session.ts), [owner controls](../../tools/pi-subagent-bridge/src/owner.ts) | Async admission, actual budgets, correlated receipts and restart reconciliation |
-| [Tier policy](../../tools/pi-subagent-bridge/src/tier-policy.ts), [route policy](../../tools/pi-subagent-bridge/src/policy.ts), [lease](../../tools/pi-subagent-bridge/src/worktree-lease.ts) | Exact authority, controlled descendants, group quiescence before lease release |
-| [Pi port](../../tools/pi-subagent-bridge/src/pi-port.ts), [native delegation](../../tools/pi-subagent-bridge/src/native-delegation.ts), [nested guard](../../tools/pi-subagent-bridge/src/nested-guard.ts) | Behavioral oracles for continuation, controls and consumed nesting semantics |
-| [FX runner](../../tools/pi-subagent-bridge/experiment/fx/spike.mjs), [live pilot](../../tools/pi-subagent-bridge/experiment/fx/live-pilot.mjs), [scripts](../../tools/pi-subagent-bridge/package.json) | Real-binary fixtures, exact live-route comparisons and bounded measurement |
+| [FX adapter](../../tools/subagent-bridge/src/fx.ts), [process supervisor](../../tools/subagent-bridge/src/process-supervisor.ts) | Recover native identity independently of final JSON; support bidirectional ACP under owned-process supervision |
+| [Lifecycle](../../tools/subagent-bridge/src/hybrid.ts), [session state](../../tools/subagent-bridge/src/session.ts), [owner controls](../../tools/subagent-bridge/src/owner.ts) | Async admission, actual budgets, correlated receipts and restart reconciliation |
+| [Tier policy](../../tools/subagent-bridge/src/tier-policy.ts), [route policy](../../tools/subagent-bridge/src/policy.ts), [lease](../../tools/subagent-bridge/src/worktree-lease.ts) | Exact authority, controlled descendants, group quiescence before lease release |
+| [Pi port](../../tools/subagent-bridge/src/pi-port.ts), [native delegation](../../tools/subagent-bridge/src/native-delegation.ts), [nested guard](../../tools/subagent-bridge/src/nested-guard.ts) | Behavioral oracles for continuation, controls and consumed nesting semantics |
+| [FX runner](../../tools/subagent-bridge/experiment/fx/spike.mjs), [live pilot](../../tools/subagent-bridge/experiment/fx/live-pilot.mjs), [scripts](../../tools/subagent-bridge/package.json) | Real-binary fixtures, exact live-route comparisons and bounded measurement |
 | [Installation](../sync.md), [Pi integration](../pi.md), [Agent mail](../mail.md) | Core-only install, pinned optional closures and the mailbox transport |
 
 Fresh audit tests: 24 FX fixtures passed and both recovery gaps reproduced, using Node 24.22.3 below the declared Node 26 minimum. These are diagnostics, not supported-toolchain acceptance. The no-Pi fixture stopped at owner-socket `listen EPERM`. A checksum-verified Linux x86-64 FX binary initialized ACP and rejected unsupported effort, then returned `-32603 Failed to create session`; the cause is unresolved. Neither result establishes ACP lifecycle or native-Alpine qualification.
@@ -119,7 +119,7 @@ Fresh audit tests: 24 FX fixtures passed and both recovery gaps reproduced, usin
 
 Phase 0 precedes Phase 1. Phases 2–4 need the accepted ACP lifecycle, but unavailable live access in Phase 2 need not block deterministic research/child work. Independent platform/provider investigation may proceed without concurrent writers on shared files. A route cannot be promoted before its required gates pass.
 
-The scripts `test:core`, `test:no-pi`, `test:runtime-contract`, `test:fx`, `spike:fx` and `bench:runtime` already exist. Extend them rather than reimplementing completed scaffolding. Run package commands from `tools/pi-subagent-bridge`. ACP/child files and modes below are proposed; document their runnable commands with their implementation.
+The scripts `test:core`, `test:no-pi`, `test:runtime-contract`, `test:fx`, `spike:fx` and `bench:runtime` already exist. Extend them rather than reimplementing completed scaffolding. Run package commands from `tools/subagent-bridge`. ACP/child files and modes below are proposed; document their runnable commands with their implementation.
 
 #### Phase 0 — Repair recovery and budgets
 
@@ -236,4 +236,4 @@ Update a gate with exact revision, command, result and remaining limit. Do not r
 
 A **go** recommendation requires lifecycle, isolation, exact-route task quality and platform evidence for its scope. A **limited-go** names excluded routes/capabilities/platforms. A **no-go** records the concrete defect or unacceptable implementation cost and preserves the neutral core and reproduction. Stop expanding the project merely to make FX win.
 
-Provider economics, native harness policy, agent mail enrollment and real-home configuration remain outside this documentation change. Whole-distribution removal, broad renaming and deployment are distinct migrations. Use the [dated audit](fx-subagent-parity-audit-2026-11-19.md), [bridge contract](../../tools/pi-subagent-bridge/README.md) and pinned source when upstream behavior is uncertain.
+Provider economics, native harness policy, agent mail enrollment and real-home configuration remain outside this documentation change. Whole-distribution removal, broad renaming and deployment are distinct migrations. Use the [dated audit](fx-subagent-parity-audit-2026-11-19.md), [bridge contract](../../tools/subagent-bridge/README.md) and pinned source when upstream behavior is uncertain.

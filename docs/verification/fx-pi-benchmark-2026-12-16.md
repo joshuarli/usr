@@ -5,7 +5,7 @@
 `high` effort for live tasks, and deterministic loopback fixtures for local measurements. Measurements
 in this file are labelled **measured** (run in this lane), **recorded** (existing evidence cited
 without re-spending live quota), or **unmeasured**. No production routing, policy or source files were
-changed; benchmark scripts were added under `tools/pi-subagent-bridge/experiment/fx/` only.
+changed; benchmark scripts were added under `tools/subagent-bridge/experiment/fx/` only.
 
 **Bottom line.** FX wins harness overhead decisively: **7.7–15.4× faster time-to-first-event** and
 **~33× lower aggregate RSS** at 1–16 workers, with a ~51× smaller steady physical footprint
@@ -44,16 +44,16 @@ efficiency alone from this evidence.
 
 ### Files added (benchmark scripts only)
 
-- `tools/pi-subagent-bridge/experiment/fx/bench-lib.mjs` — loopback OpenAI Chat Completions fixture
+- `tools/subagent-bridge/experiment/fx/bench-lib.mjs` — loopback OpenAI Chat Completions fixture
   server (SSE with usage), private FX (`FX_HOME`) and Pi (`--agent-dir`) fixture setup, process-tree
   `ps`/`footprint` sampling and `runWorker` timing/line capture.
-- `tools/pi-subagent-bridge/experiment/fx/bench-startup.mjs` — cold startup latency and aggregate
+- `tools/subagent-bridge/experiment/fx/bench-startup.mjs` — cold startup latency and aggregate
   RSS at concurrency 1/4/8/16.
-- `tools/pi-subagent-bridge/experiment/fx/bench-workload.mjs` — identical repeated 3-tool scripted
+- `tools/subagent-bridge/experiment/fx/bench-workload.mjs` — identical repeated 3-tool scripted
   workload for tool duration, event bytes and persisted session bytes.
-- `tools/pi-subagent-bridge/experiment/fx/bench-recovery.mjs` — deterministic cancellation,
+- `tools/subagent-bridge/experiment/fx/bench-recovery.mjs` — deterministic cancellation,
   SIGKILL/process-death and 429 provider-exhaustion scenarios.
-- `tools/pi-subagent-bridge/experiment/fx/live-pi-tokens.mjs` — bounded new live Pi jobs with JSON
+- `tools/subagent-bridge/experiment/fx/live-pi-tokens.mjs` — bounded new live Pi jobs with JSON
   event usage accounting on the same pilot task shapes.
 
 ### Deterministic loopback fixture (metrics 1 and 3)
@@ -150,7 +150,7 @@ scenarios) with 20 ms polling barriers. "Graceful exit" allows 2 seconds after `
 
 ```sh
 cd /Users/josh/usr/.work/wt/usr-fx-bench
-TMPDIR="$PWD/.work/tmp" node tools/pi-subagent-bridge/experiment/fx/bench-startup.mjs \
+TMPDIR="$PWD/.work/tmp" node tools/subagent-bridge/experiment/fx/bench-startup.mjs \
   --rounds 3 --concurrency 1,4,8,16
 ```
 
@@ -196,7 +196,7 @@ the aggregate scaling is near-linear for both harnesses through 16 workers.
 ```sh
 cd /Users/josh/usr/.work/wt/usr-fx-bench
 env -u USR_NATIVE_PARENT TMPDIR="$PWD/.work/tmp" node \
-  tools/pi-subagent-bridge/experiment/fx/live-pi-tokens.mjs --tasks scout,fix,multi
+  tools/subagent-bridge/experiment/fx/live-pi-tokens.mjs --tasks scout,fix,multi
 ```
 
 Report: `.work/tmp/fx-bench/fx-bench-live-pi.json` (raw per-job stdout/stderr under the run root
@@ -255,7 +255,7 @@ recorded rows was prior-session evidence, not spent by this lane.
 
 ```sh
 cd /Users/josh/usr/.work/wt/usr-fx-bench
-TMPDIR="$PWD/.work/tmp" node tools/pi-subagent-bridge/experiment/fx/bench-workload.mjs \
+TMPDIR="$PWD/.work/tmp" node tools/subagent-bridge/experiment/fx/bench-workload.mjs \
   --rounds 3 --cycles 0,1,2
 ```
 
@@ -293,7 +293,7 @@ fake provider latency is zero; timestamps are ms resolution; event-span echoes p
 
 ```sh
 cd /Users/josh/usr/.work/wt/usr-fx-bench
-TMPDIR="$PWD/.work/tmp" node tools/pi-subagent-bridge/experiment/fx/bench-recovery.mjs
+TMPDIR="$PWD/.work/tmp" node tools/subagent-bridge/experiment/fx/bench-recovery.mjs
 ```
 
 Report: `.work/tmp/fx-bench/fx-bench-recovery.json`.
@@ -374,13 +374,13 @@ the commands are reproducible without live spend except the explicitly labelled 
 | # | Command | Exit | Key raw result |
 | ---: | --- | ---: | --- |
 | 1 | `shasum -a 256 .work/tmp/fx-spike/darwin-arm64/installed-home/.local/bin/fx && .work/tmp/fx-spike/darwin-arm64/installed-home/.local/bin/fx --version` | 0 | `76a259490ded4102280618a0b710cfc16224197c29ca22c68afc24f070a8201c`, `0.0.20` |
-| 2 | `cd tools/pi-subagent-bridge && env -u USR_NATIVE_PARENT TMPDIR="$PWD/../../.work/tmp" node experiment/fx/spike.mjs --local-protocol` | 0 | `{"status":"passed", ...}` protocol reports sampled peaks 6,944–8,688 KiB; interrupt-before/during/after-write exits `SIGTERM` with no final result |
-| 3 | `cd tools/pi-subagent-bridge && env -u USR_NATIVE_PARENT TMPDIR="$PWD/../../.work/tmp" node experiment/fx/spike.mjs --local` and `--local-acp` | **1** (both) | Existing baseline fixture drift: `--local` failed `bridge-pilot.mjs:169` (`['completed','completed','completed']` vs expected first `'failed'`, failed-tool recovery fixture); `--local-acp` failed `bridge-pilot.mjs:176` (`'succeeded'` vs `'turn_limit'`; fixture expects 20-step limit while current production FX default is 1000 steps). No tracked source was changed; benchmark scripts use the independent loopback fixture and passed. |
-| 4 | `TMPDIR="$PWD/.work/tmp" node tools/pi-subagent-bridge/experiment/fx/bench-startup.mjs --rounds 3 --concurrency 1,4,8,16` | 0 | `.work/tmp/fx-bench/fx-bench-startup.json`: tables above; `gate_before: 0`, `gate_after: 75`, all workers ok |
-| 5 | `TMPDIR="$PWD/.work/tmp" node tools/pi-subagent-bridge/experiment/fx/bench-workload.mjs --rounds 3 --cycles 0,1,2` | 0 | `.work/tmp/fx-bench/fx-bench-workload.json`: table above; `direct_python_check.median_ms: 27.23`, `gate_after: 0`, all 18 runs verified |
-| 6 | `TMPDIR="$PWD/.work/tmp" node tools/pi-subagent-bridge/experiment/fx/bench-recovery.mjs` | 0 | `.work/tmp/fx-bench/fx-bench-recovery.json`: all 8 scenarios `ok: true`; table above |
-| 7 | `env -u USR_NATIVE_PARENT TMPDIR="$PWD/.work/tmp" node tools/pi-subagent-bridge/experiment/fx/live-pi-tokens.mjs --tasks scout,fix,multi` | 0 | `.work/tmp/fx-bench/fx-bench-live-pi.json`: `jobs_run: 3`, `stopped_by_quota: false`, `total_tokens` = uncached `22196`, cache read `81152`, prompt total `103348`, output `6460`, reasoning `1944`; per-job table above |
-| 8 | `for f in bench-lib.mjs bench-startup.mjs bench-workload.mjs bench-recovery.mjs live-pi-tokens.mjs; do node --check tools/pi-subagent-bridge/experiment/fx/$f; done` | 0 | all syntax checks passed |
+| 2 | `cd tools/subagent-bridge && env -u USR_NATIVE_PARENT TMPDIR="$PWD/../../.work/tmp" node experiment/fx/spike.mjs --local-protocol` | 0 | `{"status":"passed", ...}` protocol reports sampled peaks 6,944–8,688 KiB; interrupt-before/during/after-write exits `SIGTERM` with no final result |
+| 3 | `cd tools/subagent-bridge && env -u USR_NATIVE_PARENT TMPDIR="$PWD/../../.work/tmp" node experiment/fx/spike.mjs --local` and `--local-acp` | **1** (both) | Existing baseline fixture drift: `--local` failed `bridge-pilot.mjs:169` (`['completed','completed','completed']` vs expected first `'failed'`, failed-tool recovery fixture); `--local-acp` failed `bridge-pilot.mjs:176` (`'succeeded'` vs `'turn_limit'`; fixture expects 20-step limit while current production FX default is 1000 steps). No tracked source was changed; benchmark scripts use the independent loopback fixture and passed. |
+| 4 | `TMPDIR="$PWD/.work/tmp" node tools/subagent-bridge/experiment/fx/bench-startup.mjs --rounds 3 --concurrency 1,4,8,16` | 0 | `.work/tmp/fx-bench/fx-bench-startup.json`: tables above; `gate_before: 0`, `gate_after: 75`, all workers ok |
+| 5 | `TMPDIR="$PWD/.work/tmp" node tools/subagent-bridge/experiment/fx/bench-workload.mjs --rounds 3 --cycles 0,1,2` | 0 | `.work/tmp/fx-bench/fx-bench-workload.json`: table above; `direct_python_check.median_ms: 27.23`, `gate_after: 0`, all 18 runs verified |
+| 6 | `TMPDIR="$PWD/.work/tmp" node tools/subagent-bridge/experiment/fx/bench-recovery.mjs` | 0 | `.work/tmp/fx-bench/fx-bench-recovery.json`: all 8 scenarios `ok: true`; table above |
+| 7 | `env -u USR_NATIVE_PARENT TMPDIR="$PWD/.work/tmp" node tools/subagent-bridge/experiment/fx/live-pi-tokens.mjs --tasks scout,fix,multi` | 0 | `.work/tmp/fx-bench/fx-bench-live-pi.json`: `jobs_run: 3`, `stopped_by_quota: false`, `total_tokens` = uncached `22196`, cache read `81152`, prompt total `103348`, output `6460`, reasoning `1944`; per-job table above |
+| 8 | `for f in bench-lib.mjs bench-startup.mjs bench-workload.mjs bench-recovery.mjs live-pi-tokens.mjs; do node --check tools/subagent-bridge/experiment/fx/$f; done` | 0 | all syntax checks passed |
 
 Raw report stdout excerpts (exact values from the report files; full per-worker/per-round arrays
 remain in `.work/tmp/fx-bench/*.json`):
@@ -433,7 +433,7 @@ remain in `.work/tmp/fx-bench/*.json`):
 
 ## Acceptance
 
-- Benchmark scripts added under `tools/pi-subagent-bridge/experiment/fx/`: **yes**.
+- Benchmark scripts added under `tools/subagent-bridge/experiment/fx/`: **yes**.
 - Deterministic harness commands with exit codes: startup `0`, workload `0`, recovery `0`,
   `node --check` `0`, `spike --local-protocol` `0`; baseline `spike --local`/`--local-acp` `1`
   (pre-existing fixture drift recorded above, not changed).

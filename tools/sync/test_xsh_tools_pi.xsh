@@ -218,7 +218,7 @@ proc pi_reader(location: Path) -> Result[Bytes?, Error] {
     let root = location.display().split("/root/home/")[0] + "/root"
     let owner = json.decode(found.utf8()?)?.require(Map[Any])?
     let config = json.decode(fp"{root}/home/{BRIDGE_CONFIG.get(name)?}".read_text()?)?.require(Map[Any])?
-    let entry = config.get("mcpServers")?.require(Map[Any])?.get("pi-subagent-bridge")?
+    let entry = config.get("mcpServers")?.require(Map[Any])?.get("subagent-bridge")?
     let fingerprint = bytes.from_text(json.encode(entry)?).sha256().hex()
     let judged = owner.set("fingerprint", if owner.get("fingerprint")?.require(Str)? == fingerprint { "current" } else { "stale" })
     let text = sync_json_text.render_flat(sync_json_text.tokens(json.encode(judged)?)?, true)? + "\n"
@@ -1129,7 +1129,7 @@ proc download_failure_leaves_the_existing_installation_alone(c: xp.Case) -> Resu
 proc desktop_bridge(c: xp.Case) -> Result[Unit, Error] {
   let rows: List[List[Any]] = [
     ["every switch on", opts("opencode_go", "false"), ["applied", "applied"], ["current", "current"]],
-    ["bridge disabled", opts("pi_subagent_bridge", "false").set("opencode_go", "false"), ["current", "current"], ["current", "current"]],
+    ["bridge disabled", opts("subagent_bridge", "false").set("opencode_go", "false"), ["current", "current"], ["current", "current"]],
     ["no pi", opts("pi", "false").set("opencode_go", "false"), ["applied", ""], ["current", ""]],
   ]
   for row in rows {

@@ -575,7 +575,7 @@ proc native_parent_keeps_lease_without_inspecting(rig: Rig) -> Result[Unit, Erro
   let bindir = fp"{rig.root}/bin"
   bindir.mkdir()?
   let sentinel = fp"{rig.root}/bridge-called"
-  xsh_test.write_exec(fp"{bindir}/pi-subagent-bridge",
+  xsh_test.write_exec(fp"{bindir}/subagent-bridge",
                       "#!/bin/sh\ntouch \"$BRIDGE_SENTINEL\"\nrm -rf \"$BRIDGE_LEASE\"\necho '{\"execution_state\":\"succeeded\"}'\n")?
   let vars: Map[Str] = {PATH: f"{bindir}:{rig.search}", BRIDGE_SENTINEL: sentinel.display(), BRIDGE_LEASE: lease.display()}
   for marker in ["USR_NATIVE_PARENT=unknown-harness", "USR_DEVIN_NATIVE=1", "DEVIN_SESSION_ID=session", "AI_AGENT=devin_0.0.428_agent"] {
@@ -625,7 +625,7 @@ proc terminal_lease_settles_while_running_lease_blocks(rig: Rig) -> Result[Unit,
              "      if [ -f \"$d/owner.json\" ] && grep -q \"$sid\" \"$d/owner.json\" 2>/dev/null; then\n        rm -rf \"$d\"\n      fi\n    done\n" +
              "    echo '{\"id\":\"" + term_sid + "\",\"execution_state\":\"succeeded\"}'\n    exit 0\n  else\n" +
              "    echo '{\"id\":\"" + run_sid + "\",\"execution_state\":\"running\"}'\n    exit 0\n  fi\nfi\necho unknown >&2\nexit 1\n"
-  xsh_test.write_exec(fp"{bindir}/pi-subagent-bridge", stub)?
+  xsh_test.write_exec(fp"{bindir}/subagent-bridge", stub)?
   let vars: Map[Str] = {PATH: f"{bindir}:{rig.search}"}
   let settled = invoke(rig, [term_lane.display(), "--into", "main"], source, vars: vars)?
   ok(settled)?

@@ -246,7 +246,7 @@ proc worker_env() -> Result[sync_bridges.WorkerEnv, Error] {
   let switches = sync_links.read_switches(root)?
   Ok(sync_bridges.WorkerEnv(root: root.display(), home: home()?.display(), state_home: env.get_or("XDG_STATE_HOME", "")?,
                             data_home: env.get_or("XDG_DATA_HOME", "")?, path: env.get_or("PATH", "/bin:/usr/bin")?,
-                            enabled: switches.get("pi-subagent-bridge")?))
+                            enabled: switches.get("subagent-bridge")?))
 }
 
 proc claude_core() -> Result[Bool, Error] {

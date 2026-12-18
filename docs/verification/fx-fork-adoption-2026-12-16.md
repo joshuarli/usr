@@ -65,14 +65,14 @@ policy claim; `node tools/policy/generate.ts --check` passes on the updated proj
   directory). Checksum validation, refusal/unchecked behavior, settings merge, Darwin
   `codesign --verify --strict` before install, launcher path `~/.local/bin/fx`, and ownership
   records are unchanged.
-- `tools/pi-subagent-bridge/experiment/fx/setup.xsh`: validates the fork tag/asset shape,
+- `tools/subagent-bridge/experiment/fx/setup.xsh`: validates the fork tag/asset shape,
   fetches from `laputa-systems/fx`, serves `SHA256SUMS`, and extracts the `.tar.xz` member
   `<stem>/bin/fx`. Its buildlib library-lock parse now accepts the `archive` row used since
   `537473e8` (a pre-existing break unrelated to FX; the `wheel|archive` row is checked against
   the same SHA-256).
 - `tools/sync/test_xsh_tools_harness_b.xsh`: fixtures build fork-layout `.tar.xz` archives and
   serve `SHA256SUMS`; FX fixture expectations were re-recorded. The upstream-shape supervisor
-  accounting tests in `tools/pi-subagent-bridge/test/fx.test.ts` remain unchanged.
+  accounting tests in `tools/subagent-bridge/test/fx.test.ts` remain unchanged.
 
 ## Verification
 
@@ -88,8 +88,8 @@ All commands ran in worktree `/Users/josh/usr/.work/wt/usr-fx-adopt` (branch
 | `TMPDIR=$PWD/.work/tmp sh tools/sync/fixtures/update test_xsh_tools_harness_b <5 FX cases>` | exit 0, rewrote five FX fixture files after passing replay |
 | `TMPDIR=$PWD/.work/tmp sh tools/sync/run-xsh.sh test_xsh_tools_harness_b` | exit 0, 26 cases passed on darwin-arm64 (the Linux-only set-group-ID case is excluded on macOS and its fixture records only mode `0o2700`, unaffected) |
 | `sh tools/xsh-fs-lint/check.sh` | exit 0 |
-| `TMPDIR=$PWD/.work/tmp sh tools/pi-subagent-bridge/experiment/fx/run-xsh.sh node-mirror-test.xsh` | exit 0 |
-| `env -u USR_NATIVE_PARENT TMPDIR=$PWD/.work/tmp node tools/pi-subagent-bridge/experiment/fx/spike.mjs --setup` | exit 0, installed `088d22ce...` with record `release-5c344...:44df672a...` |
+| `TMPDIR=$PWD/.work/tmp sh tools/subagent-bridge/experiment/fx/run-xsh.sh node-mirror-test.xsh` | exit 0 |
+| `env -u USR_NATIVE_PARENT TMPDIR=$PWD/.work/tmp node tools/subagent-bridge/experiment/fx/spike.mjs --setup` | exit 0, installed `088d22ce...` with record `release-5c344...:44df672a...` |
 
 Scratch-home install smoke (real pinned release from GitHub, disposable home under
 `.work/tmp/fx-install-smoke/home`, never real `HOME`):

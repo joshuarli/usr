@@ -9,7 +9,7 @@ export type Home = {declared: List[Str], needs: Map[List[Str]], resources: Map[L
 ## What selects the graph: the platform, whether this host runs Alpine, and the harness switchboard.
 export type Shape = {platform: Str, alpine: Bool, switches: Map[Bool]}
 
-const BRIDGE = "pi-subagent-bridge"
+const BRIDGE = "subagent-bridge"
 const FIXED_TOOLS = ["uv", "nodejs", "claude", "opencode", "pi"]
 
 proc add(home: Home, name: Str, needs: List[Str], resources: List[Str], reconcile: Bool) -> Home {

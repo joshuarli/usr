@@ -16,13 +16,13 @@ let policy = json.decode(fp"{root}/tools/policy/policy.generated.json".read_text
 let tiers = json.get(policy, ["tiers"], []).require(List[Str])?
 let harness = json.get(policy, ["harnesses"], {}).require(Map[Bool])?
 let banned = json.get(policy, ["bannedModels"], []).require(List[Str])?
-let bridge = harness["pi-subagent-bridge"]
+let bridge = harness["subagent-bridge"]
 let contract_paths = ["dotfiles/base/.agents/instructions/normal.claude.md", "dotfiles/base/.agents/instructions/lean.claude.md",
                       "dotfiles/base/.agents/instructions/AGENTS.md", "dotfiles/base/.agents/instructions/lean.md"]
 let global_paths = ["dotfiles/base/.agents/instructions/AGENTS.md", "dotfiles/base/.agents/instructions/lean.md"]
 let skill_path = "dotfiles/base/.agents/skills/orchestrate/SKILL.md"
 let pins_path = "dotfiles/base/.agents/skills/orchestrate/references/pins.md"
-let readme_path = "tools/pi-subagent-bridge/README.md"
+let readme_path = "tools/subagent-bridge/README.md"
 
 pure native_labels() -> List[Label] {
   [Label(harness: "opencode", label: "OpenCode"), Label(harness: "devin", label: "Devin"),
@@ -382,7 +382,7 @@ proc summary_identifiers(text: Str, bridge_identifier: Bool) -> Result[Unit, Err
     }
     expected = expected + banned
     if bridge_identifier {
-      expected = expected + ["pi-subagent-bridge"]
+      expected = expected + ["subagent-bridge"]
     }
     same_tally("summary identifiers", inline_code(text), expected)
   }
@@ -462,7 +462,7 @@ proc delegation_path_matches_bridge_switch(fx: Fixture) -> Result[Unit, Error] {
     xsh_test.has("routing-intro", routing, "If a harness has no native subagent capability, the parent does the work")?
     xsh_test.same("bridge block", block(fx, "bridge")?.trim(), "")?
     xsh_test.expect(!has_word(fx.text, rx"worker_(?:model_check|start|status|resume|steer|reply|handoff|cancel)"), "worker tools are named while the bridge is disabled")?
-    xsh_test.lacks("skill", fx.text, "pi-subagent-bridge scope-check")?
+    xsh_test.lacks("skill", fx.text, "subagent-bridge scope-check")?
     xsh_test.lacks("skill", fx.text, "Return to the bridge when capacity recovers")?
     xsh_test.has("nesting", block(fx, "nesting")?, "native harness's configured depth")?
     xsh_test.has("go-boundary", block(fx, "go-boundary")?, "Pi's native subagent tool")
@@ -489,7 +489,7 @@ proc delegation_path_matches_bridge_switch(fx: Fixture) -> Result[Unit, Error] {
       }
     }
     xsh_test.expect(gathered, "no paragraph names the worker lifecycle methods together")?
-    xsh_test.has("skill", fx.text, "`pi-subagent-bridge`")
+    xsh_test.has("skill", fx.text, "`subagent-bridge`")
   }
 }
 
@@ -555,7 +555,7 @@ proc direct_antigravity_models_require_an_availability_check(fx: Fixture) -> Res
     for tier in tiers {
       expected = expected + [pins[tier].name, pins[tier].model, pins[tier].effort]
     }
-    expected = expected + ["pi-subagent-bridge", "model: flash/pro", "agy models"] + models + [pstr(policy, ["antigravityDirect", "manualCarbon"])?]
+    expected = expected + ["subagent-bridge", "model: flash/pro", "agy models"] + models + [pstr(policy, ["antigravityDirect", "manualCarbon"])?]
     same_tally("direct identifiers", inline_code(direct), expected)?
     let antigravity = block(fx, "antigravity")?
     let found = markdown_tables(antigravity)?
@@ -607,7 +607,7 @@ proc no_old_mcp_registration(fx: Fixture) -> Result[Unit, Error] {
   var found = false
   var inside = false
   for line in codex.lines() {
-    if line == "[mcp_servers.pi-subagent-bridge]" {
+    if line == "[mcp_servers.subagent-bridge]" {
       found = true
       inside = true
     } else if inside and line.starts_with("[") {
@@ -617,16 +617,16 @@ proc no_old_mcp_registration(fx: Fixture) -> Result[Unit, Error] {
     }
   }
   if bridge and harness["codex"] {
-    xsh_test.expect(found, "missing pi-subagent-bridge MCP section")?
-    xsh_test.has("section", section, "command = \"pi-subagent-bridge\"")?
+    xsh_test.expect(found, "missing subagent-bridge MCP section")?
+    xsh_test.has("section", section, "command = \"subagent-bridge\"")?
     xsh_test.has("section", section, "\"mcp\"")?
   } else {
     xsh_test.expect(!found, "disabled bridge must not be registered with Codex")?
   }
-  xsh_test.lacks("codex", codex, "usr-opencode-worker")?
+  xsh_test.lacks("codex", codex, "pi-subagent-bridge")?
   let opencode = json.decode(read("dotfiles/base/.config/opencode/opencode.json")?)?
-  xsh_test.lacks("opencode mcp", json.encode(json.get(opencode, ["mcp"], {}))?, "pi-subagent-bridge")?
-  xsh_test.lacks("opencode", json.encode(opencode)?, "usr-opencode-worker")
+  xsh_test.lacks("opencode mcp", json.encode(json.get(opencode, ["mcp"], {}))?, "subagent-bridge")?
+  xsh_test.lacks("opencode", json.encode(opencode)?, "pi-subagent-bridge")
 }
 
 pure mappings(text: Str, pattern: Regex, effort_at: Int) -> List[Str] {
@@ -668,8 +668,8 @@ proc native_subagents_cover_claude_code(fx: Fixture) -> Result[Unit, Error] {
     xsh_test.expect("expert" in inline_code(claude), "expert is not named in code")?
     if bridge {
       xsh_test.has("claude", claude, "`USR_DELEGATION=native`")?
-      xsh_test.has("skill", fx.text, "pi-subagent-bridge scope-check CWD SCOPE_JSON_FILE BRANCH --register TITLE")?
-      xsh_test.has("skill", fx.text, "pi-subagent-bridge scope-check --lane ID")?
+      xsh_test.has("skill", fx.text, "subagent-bridge scope-check CWD SCOPE_JSON_FILE BRANCH --register TITLE")?
+      xsh_test.has("skill", fx.text, "subagent-bridge scope-check --lane ID")?
     } else {
       xsh_test.has("claude", claude, "Use tier-matched native subagents directly")?
       xsh_test.has("claude", claude, "no bridge lane registration is needed")?
@@ -762,7 +762,7 @@ proc opencode_exception(fx: Fixture) -> Result[Unit, Error] {
     xsh_test.expect(row_models == models, f"models differ: {json.encode(row_models)?}")?
     xsh_test.expect(row_efforts == efforts, f"efforts differ: {json.encode(row_efforts)?}")?
     xsh_test.has("scout model", models["scout"], "free")?
-    for identifier in ["pi-subagent-bridge", "general", "explore", "shell", "edit"] {
+    for identifier in ["subagent-bridge", "general", "explore", "shell", "edit"] {
       xsh_test.has("opencode block", section, "`" + identifier + "`")?
     }
     let config = json.decode(read("dotfiles/base/.config/opencode/opencode.json")?)?
@@ -814,7 +814,7 @@ proc devin_native_agents_pin_swe21_variants(fx: Fixture) -> Result[Unit, Error] 
       let content = yaml_blocks("dotfiles/base/.config/devin/agents/" + pin.name + ".md")?
       scalars_are(pin.name, fields_of(body(content, "native-agent", pin.name)?)?, xsh_test.single("model", pin.model))?
     }
-    let identifiers = if harness["devin-free"] { ["pi-subagent-bridge", "run_subagent", "subagent_explore", "subagent_general"] } else { ["pi-subagent-bridge"] }
+    let identifiers = if harness["devin-free"] { ["subagent-bridge", "run_subagent", "subagent_explore", "subagent_general"] } else { ["subagent-bridge"] }
     for identifier in identifiers {
       xsh_test.has("devin block", section, "`" + identifier + "`")?
     }
@@ -892,7 +892,7 @@ proc global_rule(fx: Fixture) -> Result[Unit, Error] {
       xsh_test.has(relative, generated, "native subagents directly")?
       xsh_test.has(relative, generated, "without bridge probes, fallback or lane registration")?
     } else if any_routes()? {
-      xsh_test.has(relative, generated, "`pi-subagent-bridge`")?
+      xsh_test.has(relative, generated, "`subagent-bridge`")?
     } else {
       xsh_test.has(relative, generated, "blocked")?
     }
@@ -913,7 +913,7 @@ proc global_rule(fx: Fixture) -> Result[Unit, Error] {
       xsh_test.has(entry.harness, generated, "Delegation is blocked: this harness is disabled")?
     }
     xsh_test.has(entry.harness, generated, if harness[entry.harness] { "native" } else { "disabled in harnesses.json" })?
-    xsh_test.lacks(entry.harness, generated, "`pi-subagent-bridge` by default")?
+    xsh_test.lacks(entry.harness, generated, "`subagent-bridge` by default")?
   }
   let generated = body(html_blocks("dotfiles/base/.agents/instructions/AGENTS.md")?, "delegation", "AGENTS.md")?
   if !bridge and harness["codex"] {
@@ -947,7 +947,7 @@ proc native_only_writer_scope_guards_ignore_the_bridge_switch(fx: Fixture) -> Re
           xsh_test.has(relative, lane_guard, field)?
         }
         xsh_test.has(relative, lane_guard, "missing native scope")?
-        xsh_test.lacks(relative, lane_guard, "`pi-subagent-bridge")?
+        xsh_test.lacks(relative, lane_guard, "`subagent-bridge")?
         xsh_test.lacks(relative, lane_guard, "scope-check")?
         xsh_test.has(relative, lane_guard, "ACCEPTANCE: not met")?
       }
@@ -958,14 +958,14 @@ proc native_only_writer_scope_guards_ignore_the_bridge_switch(fx: Fixture) -> Re
   xsh_test.has("native-scope", scope, "never amend pre-existing commits")?
   xsh_test.has("native-scope", scope, "force-push")?
   if bridge {
-    xsh_test.has("native-scope", scope, "pi-subagent-bridge scope-check --lane ID")
+    xsh_test.has("native-scope", scope, "subagent-bridge scope-check --lane ID")
   } else {
     for field in ["base revision", "writable paths", "acceptance proof", "stop conditions"] {
       xsh_test.has("native-scope", scope, field)?
     }
     xsh_test.has("native-scope", scope, "git diff --check")?
     xsh_test.has("native-scope", scope, "untracked paths and the final branch")?
-    xsh_test.lacks("native-scope", scope, "`pi-subagent-bridge")
+    xsh_test.lacks("native-scope", scope, "`subagent-bridge")
   }
 }
 

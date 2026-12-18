@@ -8,8 +8,8 @@ use sync_locked
 use sync_ownership
 use sync_uninstall
 
-const BRIDGE = "pi-subagent-bridge"
-const BRIDGE_TABLE = "^\\[mcp_servers.pi-subagent-bridge\\]"
+const BRIDGE = "subagent-bridge"
+const BRIDGE_TABLE = "^\\[mcp_servers.subagent-bridge\\]"
 const MAIL_TABLE = "^\\[mcp_servers.agent-mail\\]"
 const UNBOUND_DIRECTORIES = ["/usr/local/sbin", "/usr/local/bin", "/usr/sbin", "/usr/bin", "/sbin", "/bin"]
 

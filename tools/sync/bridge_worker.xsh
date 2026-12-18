@@ -10,7 +10,7 @@ proc environment() -> Result[sync_bridges.WorkerEnv, Error] {
   let switches = sync_links.read_switches(root)?
   Ok(sync_bridges.WorkerEnv(root: root.display(), home: env.get_or("HOME", "")?, state_home: env.get_or("XDG_STATE_HOME", "")?,
                             data_home: env.get_or("XDG_DATA_HOME", "")?, path: env.get_or("PATH", "/bin:/usr/bin")?,
-                            enabled: switches.get("pi-subagent-bridge")?))
+                            enabled: switches.get("subagent-bridge")?))
 }
 
 if args.len() < 1 or args[0] not in ["claude", "pi"] {

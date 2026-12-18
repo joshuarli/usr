@@ -189,9 +189,9 @@ proc check_bridge_lease(primary: Path, lane_path: Path) -> Result[Unit, Error] {
   if native_only() {
     return Err(keep(f"{head}; native-only session cannot inspect it; inspect and settle the lease from an authorized bridge-capable session before retrying"))
   }
-  let bridge = match process.which("pi-subagent-bridge") {
+  let bridge = match process.which("subagent-bridge") {
     Ok(found) => found
-    Err(_) => { return Err(keep(f"{head}; bridge unavailable (pi-subagent-bridge not on PATH)")) }
+    Err(_) => { return Err(keep(f"{head}; bridge unavailable (subagent-bridge not on PATH)")) }
   }
   let inspected = env ({GIT_OPTIONAL_LOCKS: "0"}) {
     run.capture --text --timeout=30s $bridge inspect $primary $session

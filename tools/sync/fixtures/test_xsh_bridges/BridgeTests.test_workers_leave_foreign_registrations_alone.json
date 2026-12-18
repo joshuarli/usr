@@ -3,31 +3,53 @@
   {
    "exit": 1,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"other\"\n    }\n  }\n}\n",
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"other\"\n    }\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   },
   {
    "exit": 1,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"other\"\n    }\n  }\n}\n",
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"other\"\n    }\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   },
   {
    "exit": 1,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"other\"\n    }\n  }\n}\n",
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"other\"\n    }\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"other\"\n    }\n  }\n}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"other\"\n    }\n  }\n}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -39,7 +61,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -49,7 +71,17 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"other\"\n    }\n  }\n}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -57,31 +89,21 @@
   {
    "exit": 1,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": {\n      \"command\": \"other\"\n    }\n  }\n}\n",
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"other\"\n    }\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   },
   {
    "exit": 1,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": {\n      \"command\": \"other\"\n    }\n  }\n}\n",
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"other\"\n    }\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
-   "stdout": ""
-  },
-  {
-   "exit": 1,
-   "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": {\n      \"command\": \"other\"\n    }\n  }\n}\n",
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "sync: Claude worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -89,21 +111,53 @@
   {
    "exit": 1,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": {\n      \"command\": \"other\"\n    }\n  }\n}\n",
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {}\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   },
   {
    "exit": 1,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": {\n      \"command\": \"other\"\n    }\n  }\n}\n",
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {}\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {}\n  }\n}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {}\n  }\n}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {}\n  }\n}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -115,7 +169,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -125,7 +179,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -135,7 +189,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -147,7 +201,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -157,7 +211,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -165,31 +219,31 @@
   {
    "exit": 1,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": {}\n  }\n}\n",
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": []\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   },
   {
    "exit": 1,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": {}\n  }\n}\n",
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": []\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   },
   {
    "exit": 1,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": {}\n  }\n}\n",
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": []\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -197,53 +251,21 @@
   {
    "exit": 1,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": {}\n  }\n}\n",
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": []\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   },
   {
    "exit": 1,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": {}\n  }\n}\n",
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": []\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
-   "stdout": ""
-  }
- ],
- [
-  {
-   "exit": 1,
-   "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": []\n  }\n}\n",
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "sync: Claude worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
-   "stdout": ""
-  },
-  {
-   "exit": 1,
-   "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": []\n  }\n}\n",
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "sync: Claude worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
-   "stdout": ""
-  },
-  {
-   "exit": 1,
-   "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": []\n  }\n}\n",
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "sync: Claude worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -255,7 +277,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -265,7 +287,17 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": []\n  }\n}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -273,31 +305,21 @@
   {
    "exit": 1,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": []\n  }\n}\n",
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": []\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   },
   {
    "exit": 1,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": []\n  }\n}\n",
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": []\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
-   "stdout": ""
-  },
-  {
-   "exit": 1,
-   "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": []\n  }\n}\n",
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "sync: Claude worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -305,21 +327,53 @@
   {
    "exit": 1,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": []\n  }\n}\n",
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": \"text\"\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   },
   {
    "exit": 1,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": []\n  }\n}\n",
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": \"text\"\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": \"text\"\n  }\n}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": \"text\"\n  }\n}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": \"text\"\n  }\n}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -331,7 +385,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -341,7 +395,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -351,7 +405,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -363,7 +417,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -373,7 +427,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -381,31 +435,31 @@
   {
    "exit": 1,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": \"text\"\n  }\n}\n",
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": 0\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   },
   {
    "exit": 1,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": \"text\"\n  }\n}\n",
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": 0\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   },
   {
    "exit": 1,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": \"text\"\n  }\n}\n",
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": 0\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -413,53 +467,21 @@
   {
    "exit": 1,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": \"text\"\n  }\n}\n",
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": 0\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   },
   {
    "exit": 1,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": \"text\"\n  }\n}\n",
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": 0\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
-   "stdout": ""
-  }
- ],
- [
-  {
-   "exit": 1,
-   "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": 0\n  }\n}\n",
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "sync: Claude worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
-   "stdout": ""
-  },
-  {
-   "exit": 1,
-   "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": 0\n  }\n}\n",
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "sync: Claude worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
-   "stdout": ""
-  },
-  {
-   "exit": 1,
-   "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": 0\n  }\n}\n",
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "sync: Claude worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -471,7 +493,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -481,7 +503,17 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": 0\n  }\n}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -489,31 +521,21 @@
   {
    "exit": 1,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": 0\n  }\n}\n",
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": 0\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   },
   {
    "exit": 1,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": 0\n  }\n}\n",
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": 0\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
-   "stdout": ""
-  },
-  {
-   "exit": 1,
-   "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": 0\n  }\n}\n",
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "sync: Claude worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -521,21 +543,53 @@
   {
    "exit": 1,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": 0\n  }\n}\n",
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": false\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   },
   {
    "exit": 1,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": 0\n  }\n}\n",
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": false\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": false\n  }\n}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": false\n  }\n}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": false\n  }\n}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -547,7 +601,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -557,7 +611,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -567,7 +621,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -579,7 +633,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -589,7 +643,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -597,31 +651,31 @@
   {
    "exit": 1,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": false\n  }\n}\n",
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/elsewhere/server.ts\"\n      ]\n    }\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   },
   {
    "exit": 1,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": false\n  }\n}\n",
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/elsewhere/server.ts\"\n      ]\n    }\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   },
   {
    "exit": 1,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": false\n  }\n}\n",
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/elsewhere/server.ts\"\n      ]\n    }\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -629,53 +683,21 @@
   {
    "exit": 1,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": false\n  }\n}\n",
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/elsewhere/server.ts\"\n      ]\n    }\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   },
   {
    "exit": 1,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": false\n  }\n}\n",
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/elsewhere/server.ts\"\n      ]\n    }\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
-   "stdout": ""
-  }
- ],
- [
-  {
-   "exit": 1,
-   "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/elsewhere/server.ts\"\n      ]\n    }\n  }\n}\n",
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "sync: Claude worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
-   "stdout": ""
-  },
-  {
-   "exit": 1,
-   "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/elsewhere/server.ts\"\n      ]\n    }\n  }\n}\n",
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "sync: Claude worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
-   "stdout": ""
-  },
-  {
-   "exit": 1,
-   "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/elsewhere/server.ts\"\n      ]\n    }\n  }\n}\n",
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "sync: Claude worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -687,7 +709,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -697,7 +719,17 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/elsewhere/server.ts\"\n      ]\n    }\n  }\n}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -705,31 +737,21 @@
   {
    "exit": 1,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/elsewhere/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/elsewhere/server.ts\"\n      ]\n    }\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   },
   {
    "exit": 1,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/elsewhere/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/elsewhere/server.ts\"\n      ]\n    }\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
-   "stdout": ""
-  },
-  {
-   "exit": 1,
-   "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/elsewhere/server.ts\"\n      ]\n    }\n  }\n}\n",
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "sync: Claude worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -737,21 +759,31 @@
   {
    "exit": 1,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/elsewhere/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"relative/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   },
   {
    "exit": 1,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/elsewhere/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"relative/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"relative/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -759,31 +791,21 @@
   {
    "exit": 1,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"relative/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"relative/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   },
   {
    "exit": 1,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"relative/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"relative/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
-   "stdout": ""
-  },
-  {
-   "exit": 1,
-   "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"relative/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "sync: Claude worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -791,21 +813,31 @@
   {
    "exit": 1,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"relative/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"relative/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   },
   {
    "exit": 1,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"relative/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"relative/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"relative/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -813,31 +845,21 @@
   {
    "exit": 1,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"relative/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"relative/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   },
   {
    "exit": 1,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"relative/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"relative/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
-   "stdout": ""
-  },
-  {
-   "exit": 1,
-   "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"relative/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "sync: Claude worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -845,21 +867,31 @@
   {
    "exit": 1,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"relative/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/x/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   },
   {
    "exit": 1,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"relative/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/x/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/x/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -867,31 +899,21 @@
   {
    "exit": 1,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/x/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/x/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   },
   {
    "exit": 1,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/x/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/x/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
-   "stdout": ""
-  },
-  {
-   "exit": 1,
-   "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/x/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "sync: Claude worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -899,21 +921,31 @@
   {
    "exit": 1,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/x/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/x/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   },
   {
    "exit": 1,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/x/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/x/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/x/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -921,31 +953,21 @@
   {
    "exit": 1,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/x/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/x/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   },
   {
    "exit": 1,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/x/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/x/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
-   "stdout": ""
-  },
-  {
-   "exit": 1,
-   "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/x/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "sync: Claude worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Claude worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -953,21 +975,63 @@
   {
    "exit": 1,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/x/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"other\"\n    }\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   },
   {
    "exit": 1,
    "state": {
-    ".claude.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/x/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"other\"\n    }\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"other\"\n    }\n  }\n}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"other\"\n    }\n  }\n}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"other\"\n    }\n  }\n}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -981,7 +1045,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -993,7 +1057,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -1005,7 +1069,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -1019,7 +1083,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -1031,7 +1095,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -1041,11 +1105,11 @@
    "state": {
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": {\n      \"command\": \"other\"\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {}\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -1053,11 +1117,11 @@
    "state": {
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": {\n      \"command\": \"other\"\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {}\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -1065,11 +1129,11 @@
    "state": {
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": {\n      \"command\": \"other\"\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {}\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -1079,11 +1143,11 @@
    "state": {
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": {\n      \"command\": \"other\"\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {}\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -1091,49 +1155,11 @@
    "state": {
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": {\n      \"command\": \"other\"\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {}\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
-   "stdout": ""
-  }
- ],
- [
-  {
-   "exit": 1,
-   "state": {
-    ".pi": "dir 755",
-    ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {}\n  }\n}\n",
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "sync: Pi worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
-   "stdout": ""
-  },
-  {
-   "exit": 1,
-   "state": {
-    ".pi": "dir 755",
-    ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {}\n  }\n}\n",
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "sync: Pi worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
-   "stdout": ""
-  },
-  {
-   "exit": 1,
-   "state": {
-    ".pi": "dir 755",
-    ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {}\n  }\n}\n",
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "sync: Pi worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -1147,7 +1173,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -1159,7 +1185,19 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {}\n  }\n}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -1169,11 +1207,11 @@
    "state": {
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": {}\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {}\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -1181,23 +1219,11 @@
    "state": {
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": {}\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {}\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
-   "stdout": ""
-  },
-  {
-   "exit": 1,
-   "state": {
-    ".pi": "dir 755",
-    ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": {}\n  }\n}\n",
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "sync: Pi worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -1207,11 +1233,11 @@
    "state": {
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": {}\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": []\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -1219,11 +1245,49 @@
    "state": {
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": {}\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": []\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": []\n  }\n}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": []\n  }\n}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": []\n  }\n}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -1237,7 +1301,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -1249,7 +1313,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -1261,7 +1325,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -1275,7 +1339,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -1287,7 +1351,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -1297,11 +1361,11 @@
    "state": {
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": []\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": \"text\"\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -1309,11 +1373,11 @@
    "state": {
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": []\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": \"text\"\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -1321,11 +1385,11 @@
    "state": {
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": []\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": \"text\"\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -1335,11 +1399,11 @@
    "state": {
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": []\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": \"text\"\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -1347,49 +1411,11 @@
    "state": {
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": []\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": \"text\"\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
-   "stdout": ""
-  }
- ],
- [
-  {
-   "exit": 1,
-   "state": {
-    ".pi": "dir 755",
-    ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": \"text\"\n  }\n}\n",
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "sync: Pi worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
-   "stdout": ""
-  },
-  {
-   "exit": 1,
-   "state": {
-    ".pi": "dir 755",
-    ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": \"text\"\n  }\n}\n",
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "sync: Pi worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
-   "stdout": ""
-  },
-  {
-   "exit": 1,
-   "state": {
-    ".pi": "dir 755",
-    ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": \"text\"\n  }\n}\n",
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "sync: Pi worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -1403,7 +1429,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -1415,7 +1441,19 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": \"text\"\n  }\n}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -1425,11 +1463,11 @@
    "state": {
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": \"text\"\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": \"text\"\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -1437,23 +1475,11 @@
    "state": {
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": \"text\"\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": \"text\"\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
-   "stdout": ""
-  },
-  {
-   "exit": 1,
-   "state": {
-    ".pi": "dir 755",
-    ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": \"text\"\n  }\n}\n",
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "sync: Pi worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -1463,11 +1489,11 @@
    "state": {
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": \"text\"\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": 0\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -1475,11 +1501,49 @@
    "state": {
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": \"text\"\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": 0\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": 0\n  }\n}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": 0\n  }\n}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": 0\n  }\n}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -1493,7 +1557,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -1505,7 +1569,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -1517,7 +1581,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -1531,7 +1595,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -1543,7 +1607,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -1553,11 +1617,11 @@
    "state": {
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": 0\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": false\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -1565,11 +1629,11 @@
    "state": {
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": 0\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": false\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -1577,11 +1641,11 @@
    "state": {
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": 0\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": false\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -1591,11 +1655,11 @@
    "state": {
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": 0\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": false\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -1603,49 +1667,11 @@
    "state": {
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": 0\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": false\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
-   "stdout": ""
-  }
- ],
- [
-  {
-   "exit": 1,
-   "state": {
-    ".pi": "dir 755",
-    ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": false\n  }\n}\n",
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "sync: Pi worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
-   "stdout": ""
-  },
-  {
-   "exit": 1,
-   "state": {
-    ".pi": "dir 755",
-    ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": false\n  }\n}\n",
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "sync: Pi worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
-   "stdout": ""
-  },
-  {
-   "exit": 1,
-   "state": {
-    ".pi": "dir 755",
-    ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": false\n  }\n}\n",
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "sync: Pi worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -1659,7 +1685,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -1671,7 +1697,19 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": false\n  }\n}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -1681,11 +1719,11 @@
    "state": {
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": false\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": false\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -1693,23 +1731,11 @@
    "state": {
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": false\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": false\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
-   "stdout": ""
-  },
-  {
-   "exit": 1,
-   "state": {
-    ".pi": "dir 755",
-    ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": false\n  }\n}\n",
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "sync: Pi worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -1719,11 +1745,11 @@
    "state": {
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": false\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/elsewhere/server.ts\"\n      ]\n    }\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -1731,11 +1757,49 @@
    "state": {
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": false\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/elsewhere/server.ts\"\n      ]\n    }\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/elsewhere/server.ts\"\n      ]\n    }\n  }\n}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/elsewhere/server.ts\"\n      ]\n    }\n  }\n}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/elsewhere/server.ts\"\n      ]\n    }\n  }\n}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -1749,7 +1813,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -1761,7 +1825,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -1773,7 +1837,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -1787,7 +1851,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -1799,7 +1863,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -1809,11 +1873,11 @@
    "state": {
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/elsewhere/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"relative/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -1821,11 +1885,11 @@
    "state": {
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/elsewhere/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"relative/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -1833,11 +1897,11 @@
    "state": {
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/elsewhere/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"relative/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -1847,11 +1911,11 @@
    "state": {
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/elsewhere/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"relative/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -1859,11 +1923,11 @@
    "state": {
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/elsewhere/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"relative/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -1873,11 +1937,11 @@
    "state": {
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"relative/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"relative/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -1885,11 +1949,11 @@
    "state": {
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"relative/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"relative/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -1897,11 +1961,11 @@
    "state": {
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"relative/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"relative/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -1911,11 +1975,11 @@
    "state": {
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"relative/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"relative/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -1923,11 +1987,11 @@
    "state": {
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"relative/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"relative/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -1937,11 +2001,11 @@
    "state": {
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"relative/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/x/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -1949,11 +2013,11 @@
    "state": {
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"relative/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/x/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -1961,11 +2025,11 @@
    "state": {
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"relative/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/x/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -1975,11 +2039,11 @@
    "state": {
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"relative/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/x/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -1987,11 +2051,11 @@
    "state": {
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"relative/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/x/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -2001,11 +2065,11 @@
    "state": {
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/x/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/x/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -2013,11 +2077,11 @@
    "state": {
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/x/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/x/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -2025,11 +2089,11 @@
    "state": {
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/x/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/x/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   }
  ],
@@ -2039,11 +2103,11 @@
    "state": {
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/x/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/x/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   },
   {
@@ -2051,75 +2115,11 @@
    "state": {
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/x/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/x/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: pi-subagent-bridge already names a different MCP server; leaving it unchanged\n",
-   "stdout": ""
-  }
- ],
- [
-  {
-   "exit": 1,
-   "state": {
-    ".pi": "dir 755",
-    ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/x/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "sync: Pi worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
-   "stdout": ""
-  },
-  {
-   "exit": 1,
-   "state": {
-    ".pi": "dir 755",
-    ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/x/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "sync: Pi worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
-   "stdout": ""
-  },
-  {
-   "exit": 1,
-   "state": {
-    ".pi": "dir 755",
-    ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/x/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "sync: Pi worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
-   "stdout": ""
-  }
- ],
- [
-  {
-   "exit": 1,
-   "state": {
-    ".pi": "dir 755",
-    ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/x/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "sync: Pi worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
-   "stdout": ""
-  },
-  {
-   "exit": 1,
-   "state": {
-    ".pi": "dir 755",
-    ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"usr-opencode-worker\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/x/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "sync: Pi worker bridge: usr-opencode-worker is not an owned bridge; leaving it unchanged\n",
+   "stderr": "sync: Pi worker bridge: pi-subagent-bridge is not an owned bridge; leaving it unchanged\n",
    "stdout": ""
   }
  ]

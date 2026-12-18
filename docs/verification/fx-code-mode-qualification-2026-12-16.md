@@ -2,7 +2,7 @@
 
 ## Verdict
 
-**Qualified as-is for native composition on the measured deterministic oracles.** FX 0.0.20 performs toolbox progressive discovery, shell-composed MCP filtering with `fx mcp call`, XSH-backed repository CLI composition, nested permission refusal before server execution, read-only scout narrowing, SIGINT cancellation of nested shell process trees, and composed-call session resume. No bridge or middleware change is required for these paths; `tools/pi-subagent-bridge/src` was not edited.
+**Qualified as-is for native composition on the measured deterministic oracles.** FX 0.0.20 performs toolbox progressive discovery, shell-composed MCP filtering with `fx mcp call`, XSH-backed repository CLI composition, nested permission refusal before server execution, read-only scout narrowing, SIGINT cancellation of nested shell process trees, and composed-call session resume. No bridge or middleware change is required for these paths; `tools/subagent-bridge/src` was not edited.
 
 The four-arm loopback benchmark passes every workload oracle for Pi conventional, Pi hybrid Code Mode, FX conventional and FX shell-composed. Scripted replay measures local execution only; live inference, live token counts, model quality and inference speed are **unmeasured** (0 live jobs run, all replay rows labeled replay).
 
@@ -14,11 +14,11 @@ The four-arm loopback benchmark passes every workload oracle for Pi conventional
 | Worktree lane | `/Users/josh/usr/.work/wt/usr-fx-codemode`, branch `lane/usr-fx-codemode`, base `a58688b8` |
 | Host | macOS arm64 (`darwin-arm64`), Node `v26.14.0`, 18 CPUs |
 | Host loadavg around final bench | before `[6.6, 7.525, 7.187]`, after `[7.71, 7.711, 7.266]` |
-| FX pin | `tools/pi-subagent-bridge/experiment/fx/pin.json`, version `0.0.20`, tag `v0.0.20`, source revision `1da8221cafc4df7893d5afd78ede6b93f1413837` |
+| FX pin | `tools/subagent-bridge/experiment/fx/pin.json`, version `0.0.20`, tag `v0.0.20`, source revision `1da8221cafc4df7893d5afd78ede6b93f1413837` |
 | FX binary used | `.work/tmp/fx-spike/darwin-arm64/installed-home/.local/bin/fx` |
 | FX binary SHA-256 | `76a259490ded4102280618a0b710cfc16224197c29ca22c68afc24f070a8201c` (matches pin) |
 | Sync-installed FX | `$HOME/.local/bin/fx` was 0.0.17 / digest mismatch and was not used; probe fell back to the pinned spike path |
-| FX setup command | `TMPDIR="$PWD/.work/tmp" node tools/pi-subagent-bridge/experiment/fx/spike.mjs --setup` (exit 0) |
+| FX setup command | `TMPDIR="$PWD/.work/tmp" node tools/subagent-bridge/experiment/fx/spike.mjs --setup` (exit 0) |
 | Pi runtime | Pi `1.10.0`, `~/.local/share/pi-runtime/current` with `@earendil-works/pi-codemode` |
 | Other tools | `jaq` 3.2.0; `tools/code-mode/capture` via pinned XSH runtime cache `~/.cache/usr-xsh` |
 | Providers | Loopback scripted providers on `127.0.0.1` only; FX fixture MCP stdio server; no live provider or model calls |
@@ -133,7 +133,7 @@ Non-blocking upstream/bridge opportunities (none required to qualify as-is):
 - **Four-arm benchmark:** met — `fx_bench.mjs` exit 0 with 160 valid trials on identical workloads/oracles; all four arms measured on loopback replay; tokens and live inference explicitly marked unmeasured; existing `pi_bench.mjs` rerun exit 0 and recorded baselines matched on request/byte medians.
 - **Existing probe checks:** met — extended `tests/test_probe.xsh` passes 8/8; `probe check --pi` exit 0; `probe check --all` exit 0.
 - **Added tests:** met — probe flag exclusivity and missing/mismatched FX gate tests pass in `sh tools/code-mode/tests/test.sh probe`.
-- **Scope and constraints:** met — changes only in `tools/code-mode/**` and this evidence doc; `tools/pi-subagent-bridge/src/**` untouched; no bridge or middleware added; loopback deterministic only; live jobs used 0 of 4 allowed.
+- **Scope and constraints:** met — changes only in `tools/code-mode/**` and this evidence doc; `tools/subagent-bridge/src/**` untouched; no bridge or middleware added; loopback deterministic only; live jobs used 0 of 4 allowed.
 - **Durable handoff:** met — this doc records environment, pins, commands, exit codes, per-check evidence, four-arm table, recommendation and reproduction steps.
 
 ACCEPTANCE: met
