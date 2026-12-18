@@ -1000,6 +1000,16 @@ test("a read-only FX scout has no shell and the supervisor refuses a shell reque
   assert.deepEqual([permission.edit, permission.bash, permission.shell, permission.terminal], ["deny", "deny", "deny", "deny"])
 })
 
+test("the ACP supervisor rejects a writer's Git hook bypass that the shell rule allows", async t => {
+  const f = acpFixture(t, "shell:git commit --no-verify -m skip")
+  mkdirSync(join(f.scratch.path, ".local/bin"), { recursive: true })
+  writeFileSync(join(f.scratch.path, ".local/bin/usr-hook"), "#!/bin/sh\ncat >/dev/null\n", { mode: 0o755 })
+  const admitted = await f.bridge.start(f.repo.cwd, "fixture", "worker", f.scope, "task")
+  const done = await acpSettled(f.bridge, f.repo.cwd, admitted.session_id)
+  assert.equal(done.state, "succeeded", JSON.stringify(done))
+  assert.match(done.last_assistant_text ?? "", /PROOF reject_once/)
+})
+
 for (const [name, input, option] of [
   ["approves polling a running command", { action: "interact", session_id: "shell-1" }, "allow_once"],
   ["approves stopping a running command", { action: "stop", session_id: "shell-1" }, "allow_once"],

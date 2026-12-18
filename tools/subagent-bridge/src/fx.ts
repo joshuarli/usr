@@ -242,7 +242,7 @@ export function makeFxAdapter(options: FxOptions, switches?: HarnessSwitches) {
   for (const name of Object.keys(options.extraEnv ?? {})) {
     if (invalidEnvName(name)) throw new Error("Invalid FX extra env name: " + name)
   }
-  const env: NodeJS.ProcessEnv = { HOME: home, PATH: pathEnv, SHELL: options.shell, FX_AUTO_UPGRADE: "0", FX_DISABLE_KEYCHAIN: "1", FX_HERDR: "0", FX_SOUND: "off", FX_MAX_AGENT_STEPS: String(policyMaxSteps), USR_SCOPED_WORKER: "1", ...options.extraEnv }
+  const env: NodeJS.ProcessEnv = { HOME: home, PATH: pathEnv, SHELL: options.shell, FX_AUTO_UPGRADE: "0", FX_DISABLE_KEYCHAIN: "1", FX_HERDR: "0", FX_SOUND: "off", FX_MAX_AGENT_STEPS: String(policyMaxSteps), USR_SCOPED_WORKER: "1", GIT_EDITOR: ":", GIT_SEQUENCE_EDITOR: ":", GIT_MERGE_AUTOEDIT: "no", ...options.extraEnv }
   for (const name of Object.keys(secretEnvFiles)) {
     if (name in env || name === "FX_HOME" || name === "TMPDIR") throw new Error("FX secret env name collides with the qualified environment: " + name)
   }

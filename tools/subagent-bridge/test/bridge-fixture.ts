@@ -8,8 +8,10 @@ export function bridgeFixture(switches: HarnessSwitches = { ...HARNESS_SWITCHES,
   const root = mkdtempSync(join(tmpdir(), "usr-bridge-checkout-"))
   const source = join(root, "tools/subagent-bridge/src")
   cpSync(new URL("../src", import.meta.url), source, { recursive: true })
-  const rule = "dotfiles/base/.pi/agent/extensions/shell-rule.js"
-  cpSync(new URL("../../../" + rule, import.meta.url), join(root, rule), { recursive: true })
+  for (const guard of ["shell-rule.js", "git-execution-guard.js"]) {
+    const path = "dotfiles/base/.pi/agent/extensions/" + guard
+    cpSync(new URL("../../../" + path, import.meta.url), join(root, path), { recursive: true })
+  }
   const config = join(root, "harnesses.json")
   writeFileSync(config, JSON.stringify(switches))
   return {

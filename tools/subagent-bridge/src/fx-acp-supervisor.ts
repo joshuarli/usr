@@ -3,7 +3,7 @@ import { spawn, execFileSync } from "node:child_process"
 import { appendFileSync, closeSync, openSync, readFileSync, readSync, statSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { exhaustionWatcher, secretEnvironment, writeReceipt, type ExhaustionWatch } from "./fx-supervision.ts"
-import { SHELL_RULE_PATH } from "./worker-env.ts"
+import { GIT_GUARD_PATH, SHELL_RULE_PATH } from "./worker-env.ts"
 
 type AcpJob = {
   nonce: string; executable: string; args: string[]; cwd: string; env: NodeJS.ProcessEnv; env_files?: Record<string, string>
@@ -173,10 +173,11 @@ try { assertBridgeEnabled(); assertFxRuntimeEnabled() } catch (error) {
   receipt("verified", null); process.exit(1)
 }
 const errorFd = openSync(job.errors, "wx", 0o600)
-let env: NodeJS.ProcessEnv, shellRule: (command: string) => string | null
+let env: NodeJS.ProcessEnv, shellRule: (command: string) => string | null, checkGitCommand: (command: string) => { block?: true; reason?: string }
 try {
   env = secretEnvironment(job.env, job.env_files)
   ;({ shellRule } = await import(SHELL_RULE_PATH) as { shellRule: typeof shellRule })
+  ;({ checkGitCommand } = await import(GIT_GUARD_PATH) as { checkGitCommand: typeof checkGitCommand })
 } catch (error) {
   reason = "spawn"; stderr = String(error)
   closeSync(errorFd); receipt("verified", null); process.exit(1)
@@ -221,7 +222,7 @@ function record(update: unknown): void {
   try { appendFileSync(job.events, line, { mode: 0o600 }) } catch { void stop("supervision") }
 }
 type ShellDecision = { readonly optionId: "allow_once" } | { readonly optionId: "reject_once"; readonly reason: string }
-/** Decides a writer's shell call as Pi's shell-rule extension does; null for every request this job may not answer. */
+/** Decides a writer's shell call as Pi's shell-rule and Git guard extensions do; null for every request this job may not answer. */
 function shellDecision(params: unknown): ShellDecision | null {
   if (!job.approve_shell || !recordValue(params) || !recordValue(params.toolCall)) return null
   const { name, rawInput } = params.toolCall
@@ -231,9 +232,10 @@ function shellDecision(params: unknown): ShellDecision | null {
   const text = action === "run" ? rawInput.command : action === "interact" ? rawInput.chars : undefined
   if (typeof text !== "string") return null
   try {
-    const reason = shellRule(text)
+    const git = checkGitCommand(text)
+    const reason = shellRule(text) ?? (git.block ? git.reason ?? "Git command blocked" : null)
     return reason === null ? { optionId: "allow_once" } : { optionId: "reject_once", reason }
-  } catch (error) { return { optionId: "reject_once", reason: "shell rule failed: " + String(error) } }
+  } catch (error) { return { optionId: "reject_once", reason: "shell guard failed: " + String(error) } }
 }
 function handle(message: Record<string, unknown>): void {
   const id = message.id, method = message.method

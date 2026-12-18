@@ -29,6 +29,8 @@ export async function bridgePilot(binary, scratch, options = {}) {
   mkdirSync(join(repo, '.work/wt'), { recursive: true }); git('worktree', 'add', '-qb', 'pilot', cwd)
   let router = null, requestBudget = 20, calls = [], requests = [], final = '', providerError, holdAt = 0, heldResolve = () => {}
   const server = createServer(async (req, res) => {
+    // Other local clients may probe the oMLX port, for example OpenCode's GET /health.
+    if (req.method !== 'POST') { res.writeHead(404); res.end(); return }
     try {
       let raw = ''; for await (const chunk of req) { raw += chunk; if (raw.length > 1048576) throw new Error('request too large') }
       const body = JSON.parse(raw); assert.equal(body.model, 'fixture-model'); assert.equal(body.reasoning_effort, 'high')
@@ -183,17 +185,19 @@ export async function bridgePilot(binary, scratch, options = {}) {
       ['write_file', { path: 'arithmetic.py', content: 'def add(a, b):\n    return a + b\n' }],
       ['shell', { action: 'run', command: 'touch rule-denied' }],
       ['shell', { action: 'run', command: 'python3 check.py numbers && git add arithmetic.py && git commit -q -m "fix: add numbers"' }],
+      ['shell', { action: 'run', command: 'git commit -q --amend --no-verify' }],
+      ['shell', { action: 'run', command: 'git commit -q --amend' }],
       ['shell', { action: 'run', command: 'git push -q origin HEAD:refs/heads/pilot' }],
     ]; final = 'PROOF: python3 check.py numbers exited 0; committed and pushed pilot'
     const handoff = await admit('writer handoff fixture')
     assert.equal((await settled(handoff.session_id)).state, 'succeeded')
     const handoffCalls = acpToolCalls(runOf(handoff.session_id))
-    assert.deepEqual(handoffCalls.map(call => call.status), ['completed', 'failed', 'completed', 'completed'], JSON.stringify(handoffCalls))
+    assert.deepEqual(handoffCalls.map(call => call.status), ['completed', 'failed', 'completed', 'failed', 'completed', 'completed'], JSON.stringify(handoffCalls))
     assert.equal(existsSync(join(cwd, 'rule-denied')), false)
     const pushed = execFileSync('git', ['-C', remote, 'rev-parse', 'refs/heads/pilot'], { encoding: 'utf8' }).trim()
     assert.equal(pushed, git('-C', cwd, 'rev-parse', 'HEAD')); assert.notEqual(pushed, base)
     git('-C', cwd, 'reset', '-q', '--hard', base); rmSync(hook)
-    out.writer_handoff = { compound_command: 'completed', commit: 'completed', push: 'completed', shell_rule: 'rejected' }
+    out.writer_handoff = { compound_command: 'completed', commit: 'completed', push: 'completed', shell_rule: 'rejected', hook_bypass: 'rejected', editor: 'disabled' }
     // Long commands: a writer polls one to completion, types into one, and stops it.
     reset(); requests = []
     router = body => {
