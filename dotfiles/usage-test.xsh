@@ -246,7 +246,7 @@ proc documented_examples_parse(rig: Rig) -> Result[Unit, Error] {
     xsh_test.expect(result.code == 0 or result.code == 1, f"{line}: exit {result.code}, {result.err}")?
     xsh_test.lacks(line, result.err, "Options:")?
   }
-  xsh_test.expect(seen >= 8, f"examples seen: {seen}")
+  xsh_test.same_int("examples seen", seen, NAMES.len() + 1)
 }
 
 proc bad_arguments_and_missing_providers_are_reported(rig: Rig) -> Result[Unit, Error] {

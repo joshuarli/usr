@@ -2232,7 +2232,7 @@ proc test_accept_repo_and_branch_safety(launcher: Path, scratch: Path) -> Result
   assert_true("head repository mismatch is named", "PR head repository fork/repo does not match origin owner/repo" in head_repo.stderr)?
 
   let _ = git_checked(git_env, ["-C", r.lane.display(), "remote", "set-url", "origin", "https://example.com/owner/repo.git"])?
-  let _ = git_checked(git_env, ["-C", r.lane.display(), "config", "url." + r.origin.display() + ".insteadOf", "https://example.com/owner/repo.git"])?
+  let _ = git_checked(git_env, ["-C", r.lane.display(), "config", "--add", "url." + r.origin.display() + ".insteadOf", "https://example.com/owner/repo.git"])?
   let wrong_host = run_accept(launcher, r, [], {})?
   assert_eq_int("accept refuses an origin on another host", wrong_host.code, 3)?
   assert_true("origin host mismatch is named", "origin host example.com is not github.com" in wrong_host.stderr)?
