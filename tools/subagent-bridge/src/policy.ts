@@ -241,10 +241,6 @@ export const FX_WORKER_TARGETS = {
   },
 } as const
 export type FxWorkerTarget = keyof typeof FX_WORKER_TARGETS
-export const FX_WORKER_ALLOWED_COMMANDS = [
-  "python3", "python3 *", "node", "node *", "cargo", "cargo *",
-  "git status*", "git diff*", "git log*", "git show*",
-] as const
 
 type FxConnectionProfile = {
   readonly protocol: "openai-chat-completions" | "openai-responses" | "anthropic-messages"
@@ -339,7 +335,6 @@ export function policyForHarnesses(harnesses: HarnessSwitches) {
     fxWorker: {
       runtimeVersion: FX_WORKER_RUNTIME_VERSION,
       targets: FX_WORKER_TARGETS,
-      allowedCommands: FX_WORKER_ALLOWED_COMMANDS,
       tiers: FX_TIER_MODELS,
     },
     devinSession: harnesses["devin-free"]

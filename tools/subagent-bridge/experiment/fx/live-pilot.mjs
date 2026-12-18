@@ -474,7 +474,6 @@ export async function livePilot(binary, scratch, requested) {
     const base = provisionRepo(repo)
     const fx = makeFxAdapter({
       transport: LIVE_TRANSPORT, shell: pin.shell, binary, binarySha256: pin.binary_sha256, home, provider: profile.provider, connection: profile.connection,
-      allowedCommands: ['python3', 'python3 *', 'node', 'node *', 'cargo', 'cargo *', 'git status*', 'git diff*', 'git log*', 'git show*'],
       wallMs: BOUNDS.wall_ms_per_job, maxSteps: BOUNDS.max_model_steps, pathEnv: toolchainPath(),
       secretEnvFiles: auth.secretEnvFiles ?? {},
       authFiles: profile.auth.kind === 'fx-login' ? [profile.auth.credential] : [],

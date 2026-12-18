@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url"
 import { BRIDGE_TIERS } from "../src/tier-policy.ts"
 import { SCOPE_SCHEMA } from "../src/scope.ts"
 import { HARNESS_SWITCHES } from "../src/harnesses.ts"
-import { FX_TIER_MODELS, FX_WORKER_ALLOWED_COMMANDS, FX_WORKER_TARGETS } from "../src/policy.ts"
+import { FX_TIER_MODELS, FX_WORKER_TARGETS } from "../src/policy.ts"
 import { productionFxOptions } from "../src/server.ts"
 import { bridgeFixture } from "./bridge-fixture.ts"
 
@@ -234,7 +234,6 @@ test("production FX adapter options bind the synced binary, target digest, shell
     assert.equal(options.home, realpathSync(homedir()))
     assert.equal(options.provider, FX_TIER_MODELS.worker.provider)
     assert.equal(options.shell, target.shell)
-    assert.deepEqual(options.allowedCommands, [...FX_WORKER_ALLOWED_COMMANDS])
     assert.equal(options.pathEnv, "/usr/bin:/bin")
     const connection = options.connection as {
       base_url: string

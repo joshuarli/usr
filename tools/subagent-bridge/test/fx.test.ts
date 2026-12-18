@@ -7,7 +7,7 @@ import { join, dirname } from "node:path"
 import { pathToFileURL } from "node:url"
 import { Scratch, git, unusedApi } from "./worker-fixtures.ts"
 import type { FxSelection } from "../src/fx.ts"
-import { FX_TIER_MODELS, FX_WORKER_ALLOWED_COMMANDS, FX_WORKER_RUNTIME_VERSION, FX_WORKER_TARGETS, ROOT_PLANS } from "../src/policy.ts"
+import { FX_TIER_MODELS, FX_WORKER_RUNTIME_VERSION, FX_WORKER_TARGETS, ROOT_PLANS } from "../src/policy.ts"
 import { bridgeFixture } from "./bridge-fixture.ts"
 import { classifyJobBlock, classifyProbeResponse, pilotVerdict, renameEvidenceOk, scoutFindingOk } from "../experiment/fx/pilot.ts"
 import { ALL_HARNESSES, FX_OFF, makeHybridBridge } from "./harness-fixtures.ts"
@@ -65,7 +65,7 @@ if(['hold','oversized','early-json','exhaust','quotafail','smallretry'].includes
   writeFileSync(binary, source, { mode: 0o755 })
   const fx = makeFxAdapter({ transport: "cli", shell: "/bin/sh", binary,
     binarySha256: overrides?.binarySha256 ?? createHash("sha256").update(source).digest("hex"),
-    home: scratch.path, provider: pin.provider, connection: {}, allowedCommands: [],
+    home: scratch.path, provider: pin.provider, connection: {},
     ...(wallMs === null ? {} : { wallMs }), ...(maxSteps === undefined ? {} : { maxSteps }) })
   const request = { directory: repo.cwd, logDirectory: repo.directory, prompt: "fixture task", selection: pin, access: { kind: "write" as const } }
   mkdirSync(repo.directory, { recursive: true })
@@ -92,7 +92,7 @@ test("native delegation suppresses the FX version subprocess", t => {
     writeFileSync(binary, source, { mode: 0o755 })
     const fx = makeFxAdapter({ transport: "cli", shell: "/bin/sh", binary,
       binarySha256: createHash("sha256").update(source).digest("hex"), home: scratch.path,
-      provider: "fixture", connection: {}, allowedCommands: [] }, ALL_HARNESSES)
+      provider: "fixture", connection: {} }, ALL_HARNESSES)
     delete process.env.USR_DELEGATION
     process.env.USR_DELEGATION = "native"
     assert.equal(fx.available(selection), false)
@@ -233,7 +233,7 @@ test("FX production budgets default to the Pi worker deadline and honor admitted
   assert.equal(JSON.parse(readFileSync(join(resumedJob.fxHome, "settings.json"), "utf8")).max_agent_steps, 11)
   assert.throws(() => perJob.fx.start({ ...perJob.request, resume: first.result!.sessionId!, budget: { maxSteps: 12 } }), /configuration changed/)
   const sha = createHash("sha256").update(readFileSync(defaults.binary)).digest("hex")
-  const base = { transport: "cli" as const, shell: "/bin/sh", binary: defaults.binary, binarySha256: sha, home: defaults.scratch.path, provider: "fixture", connection: {}, allowedCommands: [] }
+  const base = { transport: "cli" as const, shell: "/bin/sh", binary: defaults.binary, binarySha256: sha, home: defaults.scratch.path, provider: "fixture", connection: {} }
   for (const invalid of [{ wallMs: FX_MAX_WALL_MS + 1 }, { maxSteps: FX_MAX_STEPS + 1 }, { wallMs: 0 }, { maxSteps: 0 }])
     assert.throws(() => makeFxAdapter({ ...base, ...invalid }), /Invalid FX (wall|step) budget/)
   assert.throws(() => defaults.fx.start({ ...defaults.request, budget: { wallMs: FX_MAX_WALL_MS + 1 } }), /Invalid FX wall budget/)
@@ -325,7 +325,7 @@ fs.writeFileSync(p.join(process.env.FX_HOME,'probe.json'),JSON.stringify({path:p
 console.log(JSON.stringify({exit_code:0,model:'fixture-model',session_id:id,final_output:'PROOF fixture\\nACCEPTANCE: met',usage:{input_tokens:1,output_tokens:1}}));
 `
   writeFileSync(binary, source, { mode: 0o755 })
-  const fx = makeFxAdapter({ transport: "cli", shell: "/bin/sh", binary, binarySha256: createHash("sha256").update(source).digest("hex"), home: scratch.path, provider: "fixture", connection: {}, allowedCommands: [], wallMs: 5000, ...configure?.(scratch) })
+  const fx = makeFxAdapter({ transport: "cli", shell: "/bin/sh", binary, binarySha256: createHash("sha256").update(source).digest("hex"), home: scratch.path, provider: "fixture", connection: {}, wallMs: 5000, ...configure?.(scratch) })
   const request = { directory: repo.cwd, logDirectory: repo.directory, prompt: "fixture task", selection, access: { kind: "write" as const } }
   mkdirSync(repo.directory, { recursive: true })
   return { scratch, repo, fx, request }
@@ -381,7 +381,7 @@ test("FX reserved env names are refused for secrets and extra environment", t =>
   const binary = join(scratch.path, "fake-fx")
   writeFileSync(binary, "#!/bin/true\n", { mode: 0o755 })
   const sha = createHash("sha256").update(readFileSync(binary)).digest("hex")
-  const base = { transport: "cli" as const, shell: "/bin/sh", binary, binarySha256: sha, home: scratch.path, provider: "fixture", connection: {}, allowedCommands: [] }
+  const base = { transport: "cli" as const, shell: "/bin/sh", binary, binarySha256: sha, home: scratch.path, provider: "fixture", connection: {} }
   for (const name of ["FX_PROVIDER", "FX_PERMISSION_MODE", "LD_PRELOAD", "DYLD_INSERT_LIBRARIES", "GIT_DIR", "BASH_ENV", "PYTHONPATH", "NODE_OPTIONS", "HOME", "USR_SCOPED_WORKER", "lowercase"]) {
     assert.throws(() => makeFxAdapter({ ...base, secretEnvFiles: { [name]: "/tmp/x" } }), /Invalid FX secret env/, name)
     assert.throws(() => makeFxAdapter({ ...base, extraEnv: { [name]: "x" } }), /Invalid FX extra env/, name)
@@ -447,10 +447,6 @@ test("FX qualification pin matches the installer build pin", () => {
   assert.deepEqual(FX_TIER_MODELS.worker, {
     provider: "opencode-go", model: "deepseek-v4.1-flash", effort: "high", runtimeVersion: FX_WORKER_RUNTIME_VERSION,
   })
-  assert.deepEqual(FX_WORKER_ALLOWED_COMMANDS, [
-    "python3", "python3 *", "node", "node *", "cargo", "cargo *",
-    "git status*", "git diff*", "git log*", "git show*",
-  ])
 })
 
 test("FX live pilot verdict distinguishes passed, blocked and failed", () => {
@@ -761,6 +757,7 @@ function handle(m){
     if(mode==='child-hold'){const gate=setInterval(()=>{if(fs.existsSync(process.env.FIXTURE_GATE)){clearInterval(gate);send({method:'session/update',params:{sessionId:sid,update:{sessionUpdate:'agent_message_chunk',content:{type:'text',text:'PROOF root\\nACCEPTANCE: met'}}}});send({id:m.id,result:{stopReason:'end_turn'}})}},50);return}
     if(mode==='webfetch')return send({method:'session/update',params:{sessionId:sid,update:{sessionUpdate:'tool_call',toolCallId:'w1',name:'web_fetch',status:'pending'}}});
     if(mode==='stream-conflict')return send({id:m.id,error:{code:-32603,message:'ConflictingIdentity'}});
+    if(mode.startsWith('shell:'))return send({id:'shell-1',method:'session/request_permission',params:{sessionId:sid,toolCall:{toolCallId:'s1',name:'shell',kind:'execute',status:'pending',rawInput:{action:'run',command:mode.slice(6)}},options:[]}});
     if(mode==='permission')return send({id:'perm-1',method:'session/request_permission',params:{sessionId:sid,toolCall:{toolCallId:'t1'},options:[]}});
     if(mode==='steps')return send({id:m.id,result:{stopReason:'max_turn_requests'}})
     if(mode==='compaction-heavy'){
@@ -802,10 +799,11 @@ function handle(m){
     return send({id:m.id,result:{stopReason:'end_turn',usage:{inputTokens:1,outputTokens:1}}})}
   if(m.method==='session/cancel'&&prompt!==null)return send({id:prompt,result:{stopReason:'cancelled'}});
   if(m.id==='perm-1')return;
+  if(m.id==='shell-1'&&m.result.outcome.outcome==='selected'){send({method:'session/update',params:{sessionId:sid,update:{sessionUpdate:'agent_message_chunk',content:{type:'text',text:'PROOF '+m.result.outcome.optionId+'\\nACCEPTANCE: met'}}}});return send({id:prompt,result:{stopReason:'end_turn'}})}
 }
 `
   writeFileSync(binary, source, { mode: 0o755 })
-  const fx = makeFxAdapter({ transport: "acp", shell: "/bin/sh", binary, binarySha256: createHash("sha256").update(source).digest("hex"), home: scratch.path, provider: "fixture", connection: {}, allowedCommands: [], wallMs, ...(delegation ? { delegation, extraEnv: { FIXTURE_GATE: join(scratch.path, "release-root") } } : {}) })
+  const fx = makeFxAdapter({ transport: "acp", shell: "/bin/sh", binary, binarySha256: createHash("sha256").update(source).digest("hex"), home: scratch.path, provider: "fixture", connection: {}, wallMs, ...(delegation ? { delegation, extraEnv: { FIXTURE_GATE: join(scratch.path, "release-root") } } : {}) })
   const request = { directory: repo.cwd, logDirectory: repo.directory, prompt: "fixture task", selection, access: { kind: "write" as const } }
   mkdirSync(repo.directory, { recursive: true })
   const policy: ExecutionPlan = { kind: "leaf", target: { executor: "fx", selection } }
@@ -970,6 +968,34 @@ test("an ACP permission request is denied and surfaces as a blocked failure", as
   assert.equal(done.state, "failed")
   assert.match(String(done.error), /interactive permission/)
   assert.equal(JSON.parse(readFileSync(acpRun(f, admitted.session_id).output, "utf8")).permission_requests, 1)
+})
+
+for (const [name, hook, option] of [
+  ["approves a writer's compound shell command", "#!/bin/sh\nexit 0\n", "allow_once"],
+  ["rejects a command the shared shell rule denies and lets the run continue",
+    `#!/bin/sh\nprintf '%s' '{"hookSpecificOutput":{"permissionDecision":"deny","permissionDecisionReason":"use rg"}}'\n`, "reject_once"],
+] as const) test(`the ACP supervisor ${name}`, async t => {
+  const f = acpFixture(t, 'shell:git add -A && git commit -m "fix: x"')
+  mkdirSync(join(f.scratch.path, ".local/bin"), { recursive: true })
+  writeFileSync(join(f.scratch.path, ".local/bin/usr-hook"), hook, { mode: 0o755 })
+  const admitted = await f.bridge.start(f.repo.cwd, "fixture", "worker", f.scope, "task")
+  const done = await acpSettled(f.bridge, f.repo.cwd, admitted.session_id)
+  assert.equal(done.state, "succeeded", JSON.stringify(done))
+  assert.match(done.last_assistant_text ?? "", new RegExp("PROOF " + option))
+  const job = JSON.parse(readFileSync(acpRun(f, admitted.session_id).output + ".job.json", "utf8"))
+  const { permission } = JSON.parse(readFileSync(join(job.fxHome, "settings.json"), "utf8"))
+  assert.deepEqual([permission["*"], permission.bash, permission.shell, permission.subagent, permission.toolbox], ["deny", "ask", "ask", "deny", "deny"])
+})
+
+test("a read-only FX scout has no shell and the supervisor refuses a shell request from it", async t => {
+  const f = acpFixture(t, "shell:git status")
+  const admitted = await f.bridge.start(f.repo.cwd, "fixture", "scout", { ...f.scope, writable_paths: [] }, "task")
+  const done = await acpSettled(f.bridge, f.repo.cwd, admitted.session_id)
+  assert.equal(done.state, "failed")
+  assert.match(String(done.error), /interactive permission/)
+  const job = JSON.parse(readFileSync(acpRun(f, admitted.session_id).output + ".job.json", "utf8"))
+  const { permission } = JSON.parse(readFileSync(join(job.fxHome, "settings.json"), "utf8"))
+  assert.deepEqual([permission.edit, permission.bash, permission.shell], ["deny", "deny", "deny"])
 })
 
 test("ACP step exhaustion reports turn_limit and continues without consuming an attempt", async t => {

@@ -23,7 +23,7 @@ test("disabled direct process launchers fail before opening output or probing ex
   const root = mkdtempSync(join(tmpdir(), "disabled-fx-"))
   try {
     const fx = makeFxAdapter({ home: root, binary: "/absent/fx", binarySha256: "0".repeat(64),
-      provider: "fixture", shell: "/bin/sh", transport: "cli", allowedCommands: [] }, NO_HARNESSES)
+      provider: "fixture", shell: "/bin/sh", transport: "cli" }, NO_HARNESSES)
     const selection = { model: "fixture", effort: "high", provider: "fixture", runtimeVersion: "0.0.20" } as const
     assert.equal(fx.available(selection), false)
     assert.throws(() => fx.start({ ...request, selection }), /FX is disabled in harnesses.json/)
@@ -40,7 +40,7 @@ test("the FX adapter stays off without the FX runtime switches", () => {
       [{ ...ALL_HARNESSES, fx: false, "fx-worker": true }, /FX is disabled in harnesses.json/],
     ] as const) {
       const fx = makeFxAdapter({ home: root, binary: "/absent/fx", binarySha256: "0".repeat(64),
-        provider: "fixture", shell: "/bin/sh", transport: "cli", allowedCommands: [] }, switches)
+        provider: "fixture", shell: "/bin/sh", transport: "cli" }, switches)
       const selection = { model: "fixture", effort: "high", provider: "fixture", runtimeVersion: "0.0.20" } as const
       assert.equal(fx.available(selection), false)
       assert.throws(() => fx.start({ ...request, selection }), message)
@@ -86,7 +86,7 @@ test("global bridge switch blocks direct adapters while native harnesses and pro
   const root = mkdtempSync(join(tmpdir(), "disabled-bridge-fx-"))
   try {
     const fx = makeFxAdapter({ home: root, binary: "/absent/fx", binarySha256: "0".repeat(64),
-      provider: "fixture", shell: "/bin/sh", transport: "cli", allowedCommands: [] }, switches)
+      provider: "fixture", shell: "/bin/sh", transport: "cli" }, switches)
     const selection = { model: "fixture", effort: "high", provider: "fixture", runtimeVersion: "0.0.20" } as const
     assert.equal(fx.available(selection), false)
     assert.throws(() => fx.start({ ...request, selection }), /subagent-bridge is disabled/)
@@ -158,7 +158,7 @@ for (const { label, switches, message } of [
       const home = join(f.root, "home"), config = join(home, "children.json"), job = join(f.root, "job.json")
       mkdirSync(home)
       writeFileSync(config, JSON.stringify({ schema: 1, adapter: { home, binary: "/absent/fx", binarySha256: "0".repeat(64),
-        provider: "fixture", shell: "/bin/sh", transport: "cli", allowedCommands: [] }, selections: {},
+        provider: "fixture", shell: "/bin/sh", transport: "cli" }, selections: {},
         limits: { maxChildren: 1, maxConcurrent: 1 }, cwd: f.root, logDirectory: home }))
       writeFileSync(job, JSON.stringify({ deadlineAt: Date.now() + 1000 }))
       const ledger = join(home, "children-ledger.json")

@@ -2,7 +2,7 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import {
   ANTIGRAVITY_DIRECT, BANNED_MODELS, CLAUDE_NATIVE, CODEX_NATIVE, CODEX_TIER_MODELS,
-  FX_NATIVE, FX_TIER_MODELS, FX_WORKER_ALLOWED_COMMANDS, FX_WORKER_RUNTIME_VERSION, FX_WORKER_TARGETS,
+  FX_NATIVE, FX_TIER_MODELS, FX_WORKER_RUNTIME_VERSION, FX_WORKER_TARGETS,
   NATIVE_FALLBACK, OPENCODE_NATIVE, POLICY, ROOT_PLANS, fxConnection, isBannedModel, routesOf, policyForHarnesses,
 } from "../src/policy.ts"
 import { HARNESS_SWITCHES } from "../src/harnesses.ts"
@@ -59,10 +59,6 @@ test("FX worker routes stay off unless both FX and fx-worker are enabled and are
     worker: { provider: "opencode-go", model: "deepseek-v4.1-flash", effort: "high", runtimeVersion: "0.0.20" },
   })
   assert.equal(FX_WORKER_RUNTIME_VERSION, "0.0.20")
-  assert.deepEqual(FX_WORKER_ALLOWED_COMMANDS, [
-    "python3", "python3 *", "node", "node *", "cargo", "cargo *",
-    "git status*", "git diff*", "git log*", "git show*",
-  ])
   assert.deepEqual(Object.keys(FX_WORKER_TARGETS), ["darwin-arm64", "linux-arm64", "linux-x64"])
   const connection = fxConnection("deepseek-v4.1-flash")
   assert.equal(connection.protocol, "openai-chat-completions")

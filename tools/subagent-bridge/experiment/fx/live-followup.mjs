@@ -66,7 +66,6 @@ async function multiFollowup() {
     const connection = proxy ? { ...profile.connection, base_url: proxy.base_url } : profile.connection
     const fx = makeFxAdapter({
       transport: 'acp', shell: pin.shell, binary, binarySha256: pin.binary_sha256, home, provider: profile.provider, connection,
-      allowedCommands: ['python3', 'python3 *', 'node', 'node *', 'cargo', 'cargo *', 'git status*', 'git diff*', 'git log*', 'git show*'],
       wallMs: budget.wall_ms, maxSteps: budget.max_steps, pathEnv: toolchainPath(), secretEnvFiles: auth.secretEnvFiles,
       extraEnv: { CARGO_HOME: join(scratch, 'fx-live-cargo-home') },
     })

@@ -469,14 +469,44 @@ Findings:
   can meet the lane contract's commit-and-push handoff. A matched comparison
   needs the same tool permissions on both runtimes, so this asymmetry must be
   resolved first.
-- **Receipts for the denied jobs were not kept.** The runner removes the FX home
-  with its session records, so which commands were denied in jobs 3 and 4 can
-  only be read from the final answers (for example `python -m unittest` rather
-  than `python3`). The matched trial planned in the roadmap must keep the
-  session records.
+- **Receipts for the denied jobs were not kept.** Which commands were denied in
+  jobs 3 and 4 can only be read from the final answers (for example
+  `python -m unittest` rather than `python3`). The runner never deleted the
+  records. It wrote them under the `.work/tmp` of the worktree it ran in, and
+  they are absent from the primary checkout, so they most likely went when that
+  worktree was retired.
 
 Conclusion: at the production budget, FX completed the task whenever its shell
 permitted the checks, at roughly 2.5 times Pi's wall time and tokens. Both
 runtimes miss the literal cross-language spelling. FX promotion stays an owner
 decision. It waits on FX/Pi permission parity and the matched trials in the
 roadmap.
+
+## Addendum: writer permission parity (2026-12-18)
+
+This change removes the permission difference found above. It was checked offline
+on macOS ARM64 with the pinned binary and a loopback provider. No live job ran,
+so the acceptance rates above are unchanged and still reflect the narrower FX
+shell.
+
+The pinned binary was given the same 15 shell commands under each candidate
+setting:
+
+| Writer shell setting | Compound, piped, redirected or double-quoted commands | `git add` / push | `--no-verify` deny rule |
+| --- | --- | --- | --- |
+| previous allowlist | denied | denied | n/a |
+| `allow` | denied, including `git commit -m "..."` | allowed | n/a |
+| `allow` plus a deny rule | denied | allowed | honored |
+| `full-access` plus a deny rule | allowed | allowed | ignored |
+
+No static setting gives Pi's permissions and keeps deny rules. FX writers now use
+`ask`, and the ACP supervisor answers each shell request with the `shell-rule.js`
+guard Pi bridge children load. Scouts keep `deny`.
+
+`npm run spike:fx -- --local-acp` now includes a writer that runs its check and
+commits in one compound command, pushes the lane to a bare remote, and has one
+command rejected by the shell rule without ending the run. The hostile read-only
+scout still gets no edit, shell, subagent or toolbox access.
+
+Pi bridge children do not load `git-execution-guard.js`, so neither runtime
+blocks `--no-verify` for bridge writers.

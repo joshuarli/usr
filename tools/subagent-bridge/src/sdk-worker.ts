@@ -9,7 +9,7 @@ import { writeAdmission } from "./pi-supervisor.ts"
 import { ensureOpenCodeApiKey } from "./opencode-auth.ts"
 import { PI_RUN_DEADLINE_MS, OPENROUTER_PROVIDER_ID, thinkingLevelForVariant } from "./tier-policy.ts"
 import { ensureOpenRouterApiKey, preflightOpenRouter, writeOpenRouterModelsPath, OPENROUTER_MISSING_KEY } from "./openrouter.ts"
-import { contributorAllowed, contributorModel } from "./worker-env.ts"
+import { SHELL_RULE_PATH, contributorAllowed, contributorModel } from "./worker-env.ts"
 
 import { assertTierProfiles, tierGuardPath } from "./tier-profile.ts"
 import {
@@ -20,7 +20,6 @@ import {
 const require = createRequire(import.meta.url)
 const subagentsExtensionPath = require.resolve("pi-subagents")
 const requiredExtensionsExtensionPath = fileURLToPath(new URL("./extensions/register-required-child-extensions.ts", import.meta.url))
-const shellRulePath = fileURLToPath(new URL("../../../dotfiles/base/.pi/agent/extensions/shell-rule.js", import.meta.url))
 const POLL_MS = 1500
 const TIMEOUT_MS = PI_RUN_DEADLINE_MS + 5 * 60 * 1000
 
@@ -136,7 +135,7 @@ async function run(job: Job, started: (admission: Admission) => void, dispatchin
     sessionId,
     extensions: [
       { id: "usr-nested-tier-guard-v1", path: fileURLToPath(tierGuardPath(tier, job.model)) },
-      { id: "usr-shell-rule-v1", path: shellRulePath },
+      { id: "usr-shell-rule-v1", path: SHELL_RULE_PATH },
     ],
   })
   const settings = SettingsManager.inMemory({ retry: { enabled: false }, compaction: { enabled: false } })

@@ -48,7 +48,7 @@ export type FxOptions = {
   shell: string
   /** Custom connection settings; omit for FX built-in providers (gateway, codex, grok). */
   connection?: object | null
-  allowedCommands: string[]; wallMs?: number; maxSteps?: number
+  wallMs?: number; maxSteps?: number
   /** Extra PATH entries for the qualified toolchain; defaults to the minimal fixture PATH. */
   pathEnv?: string
   /** Environment variables delivered through 0600 files so job records never serialize secrets. */
@@ -260,8 +260,9 @@ export function makeFxAdapter(options: FxOptions, switches?: HarnessSwitches) {
     const readOnly = request.access.kind === "read-only"
     const connection = options.connection == null ? {} : { providers: { [options.provider]: options.connection } }
     const maxSteps = jobBudget(request, stepsOverride).maxSteps
-    // FX 0.0.20 hides the shell tool when a global deny has no later shell rule, while bash rules gate each command.
-    const shell = readOnly ? "deny" : Object.fromEntries(options.allowedCommands.map(command => [command, "allow"]))
+    // FX 0.0.20 allow rules match only single static commands, and full-access mode ignores deny rules. An ask rule
+    // matches every command, so the ACP supervisor decides each writer call. `fx ask` has no client to ask.
+    const shell = readOnly ? "deny" : options.transport === "acp" ? "ask" : "allow"
     const settings = JSON.stringify({ auto_upgrade: false, cache_warming: false, session_titles: false, max_agent_steps: maxSteps, provider: options.provider, models: { [options.provider]: request.selection.model }, ...connection, permission: { "*": "deny", read: "allow", glob: "allow", grep: "allow", edit: readOnly ? "deny" : "allow", bash: shell, shell, subagent: "deny", toolbox: "deny", web_fetch: "deny", web_search: "deny", ...(delegating ? Object.fromEntries(CHILD_TOOLS.map(tool => [`mcp_${CHILD_SERVER}_${tool}`, "allow"])) : {}) }, workspaces: { [cwd]: { enableAllProjectMcpServers: false } } })
     return { cwd, settings, maxSteps }
   }
@@ -320,7 +321,7 @@ export function makeFxAdapter(options: FxOptions, switches?: HarnessSwitches) {
     const acpLog = output + ".acp.log"
     // FX 0.0.20 honors `acp --provider <configured name> --model <id>` in session/new (0.0.17 failed with -32603);
     // the supervisor still verifies the effective provider/model/effort from session configOptions before prompting.
-    const acp = { args: ["acp", "--provider", request.selection.provider, "--model", request.selection.model, "--effort", request.selection.effort, "--log-file", acpLog], prompt: request.prompt, acp_log: acpLog, events: output + ".events.ndjson", ungated_tools: FX_UNGATED_TOOLS, mcp_servers: mcpServers }
+    const acp = { args: ["acp", "--provider", request.selection.provider, "--model", request.selection.model, "--effort", request.selection.effort, "--log-file", acpLog], prompt: request.prompt, acp_log: acpLog, events: output + ".events.ndjson", ungated_tools: FX_UNGATED_TOOLS, approve_shell: request.access.kind === "write", mcp_servers: mcpServers }
     const cliArgs = ["ask", "--json", "--provider", request.selection.provider, "--model", request.selection.model, "--effort", request.selection.effort, "--config", "max_agent_steps=" + String(maxSteps), ...(resume ? ["--resume", resume] : []), "--", request.prompt]
     const jobEnv = { ...env, FX_HOME: fxHome, TMPDIR: request.logDirectory, FX_MAX_AGENT_STEPS: String(maxSteps) }
     const jobPath = output + ".job.json"

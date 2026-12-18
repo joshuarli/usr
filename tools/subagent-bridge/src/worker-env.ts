@@ -1,7 +1,11 @@
 import { execFileSync } from "node:child_process"
 import { existsSync } from "node:fs"
 import { basename, dirname, join } from "node:path"
+import { fileURLToPath } from "node:url"
 import { ADMITTING_PARENT_ENV } from "./session.ts"
+
+/** The shell guard every bridge writer runs under, on Pi and on FX. */
+export const SHELL_RULE_PATH = fileURLToPath(new URL("../../../dotfiles/base/.pi/agent/extensions/shell-rule.js", import.meta.url))
 
 /** Coordinator authority never enters scoped worker processes. */
 export function workerEnvironment(source: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {

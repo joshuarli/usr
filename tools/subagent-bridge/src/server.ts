@@ -10,7 +10,7 @@ import { COMMANDS, COMMAND_NAMES, decodeCommand, toolSchema, type Command } from
 import { isRecord } from "./scope.ts"
 import { snapshotSource, sourceChanged, type SourceSnapshot } from "./source-manifest.ts"
 import { assertBridgeEnabled, assertBridgeParent, bridgeDelegationEnabled } from "./harnesses.ts"
-import { FX_TIER_MODELS, FX_WORKER_ALLOWED_COMMANDS, FX_WORKER_TARGETS, fxConnection } from "./policy.ts"
+import { FX_TIER_MODELS, FX_WORKER_TARGETS, fxConnection } from "./policy.ts"
 import type { FxOptions } from "./fx.ts"
 
 const VERSION = "0.3.0"
@@ -48,7 +48,6 @@ export function productionFxOptions(env: NodeJS.ProcessEnv = process.env, platfo
     provider: FX_TIER_MODELS.worker.provider,
     shell: target.shell,
     connection: fxConnection(FX_TIER_MODELS.worker.model),
-    allowedCommands: [...FX_WORKER_ALLOWED_COMMANDS],
     pathEnv,
   }
 }
