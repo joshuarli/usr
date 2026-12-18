@@ -1,4 +1,4 @@
-##! The usr-hook release pin, its drift check against the release commit, and the release workflow.
+##! The usr-hook release pin, its drift check against the release commit, HEAD's release decision, and the release workflow.
 
 use sync_usr_hook
 use usr_hook_release
@@ -265,6 +265,26 @@ proc a_commit_outside_local_history_is_unknown() -> Result[Unit, Error] {
   }
 }
 
+proc head_tag(repo: Repo) -> Result[Str, Error] {
+  Ok("usr-hook-release-" + git(repo.root, ["rev-parse", "HEAD"])?.trim())
+}
+
+proc head_needs_a_release_only_when_its_hook_sources_drifted() -> Result[Unit, Error] {
+  let scratch = fs.tempdir()?
+  defer { scratch.close()? }
+  let repo = setup(scratch.host_path()?)?
+  let matching = usr_hook_release.head_release(repo.root, repo.tag, repo.inputs)?
+  expect(matching == null, "a head whose hook sources match the pin asked for a release")?
+  same("no pin", usr_hook_release.head_release(repo.root, null, repo.inputs)? ?? "", head_tag(repo)?)?
+  same("unknown pin", usr_hook_release.head_release(repo.root, "usr-hook-release-cccccccccccccccccccccccccccccccccccccccc", repo.inputs)? ?? "", head_tag(repo)?)?
+  fp"{repo.root}/README".write("changed\n")?
+  let _ = git(repo.root, ["commit", "-qam", "docs"])?
+  expect(usr_hook_release.head_release(repo.root, repo.tag, repo.inputs)? == null, "an unrelated commit asked for a release")?
+  fp"{repo.root}/tools/usr-hook/src/main.rs".write("edited\n")?
+  let _ = git(repo.root, ["commit", "-qam", "hook"])?
+  same("drifted", usr_hook_release.head_release(repo.root, repo.tag, repo.inputs)? ?? "", head_tag(repo)?)
+}
+
 proc the_pinned_release_commit_has_the_same_hook_sources_as_the_working_tree() -> Result[Unit, Error] {
   let root = Path(args[0])
   let read = sync_usr_hook.read_pin(fp"{root}/tools/sync/usr-hook.pin.json")?
@@ -294,9 +314,14 @@ proc the_workflow_builds_and_publishes_every_pinned_target() -> Result[Unit, Err
   for triple in TRIPLES {
     has("target", workflow, triple)?
   }
-  for needle in ["workflow_dispatch", r"usr-hook-release-${{ github.sha }}", "SHA256SUMS", "--prerelease",
+  for needle in ["workflow_dispatch", "pull_request:", r"SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}",
+                 "sh tools/sync/usr-hook-release.sh drift", r"if: needs.preflight.outputs.release == 'true'", "usr-hook-release.mts",
                  r"usr-hook-${{ matrix.target }}", "--bin usr-hook", "--locked"] {
     has("workflow", workflow, needle)?
+  }
+  let publisher = fp"{args[0]}/.github/scripts/usr-hook-release.mts".read_text()?
+  for needle in ["SHA256SUMS", ".tar.xz", "prerelease: true", "usr-hook-release-"] {
+    has("publisher", publisher, needle)?
   }
   Ok()
 }
@@ -313,6 +338,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "each-release-input-drifts-when-it-changes" => each_release_input_drifts_when_it_changes()
     "uncommitted-and-new-files-drift" => uncommitted_and_new_files_drift()
     "a-commit-outside-local-history-is-unknown" => a_commit_outside_local_history_is_unknown()
+    "head-needs-a-release-only-when-its-hook-sources-drifted" => head_needs_a_release_only_when_its_hook_sources_drifted()
     "the-pinned-release-commit-has-the-same-hook-sources-as-the-working-tree" => the_pinned_release_commit_has_the_same_hook_sources_as_the_working_tree()
     "release-inputs-exist" => release_inputs_exist()
     "the-workflow-builds-and-publishes-every-pinned-target" => the_workflow_builds_and_publishes_every_pinned_target()
@@ -337,7 +363,7 @@ let cases = if args.len() > 1 { args[1..] } else { [
   "well-formed-pin-has-no-problem", "each-malformed-pin-is-named", "read-pin-distinguishes-absent-from-unreadable",
   "build-pin-pins-every-target-from-the-release-sums", "build-pin-rejects-incomplete-or-malformed-releases",
   "an-unchanged-tree-has-no-drift", "unrelated-changes-do-not-drift", "each-release-input-drifts-when-it-changes",
-  "uncommitted-and-new-files-drift", "a-commit-outside-local-history-is-unknown",
+  "uncommitted-and-new-files-drift", "a-commit-outside-local-history-is-unknown", "head-needs-a-release-only-when-its-hook-sources-drifted",
   "the-pinned-release-commit-has-the-same-hook-sources-as-the-working-tree", "release-inputs-exist",
   "the-workflow-builds-and-publishes-every-pinned-target",
 ] }

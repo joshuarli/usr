@@ -2,6 +2,7 @@ name: usr-hook-release
 
 on:
   workflow_dispatch:
+  pull_request:
 
 permissions: {}
 
@@ -10,6 +11,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
+  SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
   CARGO_INCREMENTAL: 0
   CARGO_PROFILE_DEV_DEBUG: 0
   MUSL_IMAGE: ghcr.io/joshuarli/musl-toolchain@sha256:f088acc11e8573ebee6a0b15c151c1f172ad5dfe902eea0d821830048035b8dd
@@ -20,27 +22,38 @@ defaults:
 
 jobs:
   preflight:
-    name: Require green CI
+    name: Compare hook sources with the pinned release
     runs-on: ubuntu-26.04-arm
+    timeout-minutes: 5
     permissions:
       contents: read
-      actions: read
+    outputs:
+      release: ${{ steps.decide.outputs.release }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-          sparse-checkout: .github/scripts
-      - name: Require green CI for this commit
+          ref: ${{ env.SOURCE_SHA }}
+          fetch-depth: 0
+      - name: Compare hook sources with the pinned release
+        id: drift
+        continue-on-error: true
+        env:
+          TMPDIR: ${{ runner.temp }}
+        run: sh tools/sync/usr-hook-release.sh drift
+      - name: Release only when the sources drifted and the commit has no release
+        id: decide
         uses: actions/github-script@v9.0.0
         env:
-          SHA: ${{ github.sha }}
-          WORKFLOW: ${{ github.workflow }}
+          DRIFT: ${{ steps.drift.outcome }}
         with:
           script: |
-            const { requireGreenCi } = await import(`${process.env.GITHUB_WORKSPACE}/.github/scripts/require-green-ci.mts`);
-            return await requireGreenCi({ github, repository: process.env.GITHUB_REPOSITORY, sha: process.env.SHA, workflow: process.env.WORKFLOW });
+            const { decide } = await import(`${process.env.GITHUB_WORKSPACE}/.github/scripts/usr-hook-release.mts`);
+            await decide({ github, core, repository: process.env.GITHUB_REPOSITORY, sha: process.env.SOURCE_SHA, drift: process.env.DRIFT });
+
   build:
     needs: preflight
+    if: needs.preflight.outputs.release == 'true'
     name: Build (${{ matrix.target }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
@@ -68,6 +81,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ env.SOURCE_SHA }}
       - uses: dtolnay/rust-toolchain@v1
         if: matrix.docker_platform == ''
         with:
@@ -112,6 +126,7 @@ jobs:
   release:
     name: Create pre-release
     needs: [preflight, build]
+    if: needs.preflight.outputs.release == 'true'
     runs-on: ubuntu-26.04-arm
     timeout-minutes: 5
     permissions:
@@ -121,9 +136,11 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ env.SOURCE_SHA }}
           sparse-checkout: |
             tools/usr-hook/THIRD-PARTY-NOTICES.txt
             .github/scripts/usr-hook-archive.sh
+            .github/scripts/usr-hook-release.mts
           sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@v8.0.2
         with:
@@ -377,32 +394,9 @@ jobs:
       - name: Archive artifacts
         run: sh .github/scripts/usr-hook-archive.sh dist tools/usr-hook/THIRD-PARTY-NOTICES.txt
 
-      - name: Write release notes
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          notes="$RUNNER_TEMP/release-notes.md"
-          previous=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --limit 100 \
-            --json tagName --jq '[.[] | select(.tagName | startswith("usr-hook-release-"))][0].tagName // ""')
-          if [[ -z "$previous" ]]; then
-            printf 'Initial release at %s.\n' "$GITHUB_SHA" > "$notes"
-            exit 0
-          fi
-          compare="repos/$GITHUB_REPOSITORY/compare/$previous...$GITHUB_SHA"
-          status=$(gh api "$compare" --jq '.status')
-          if [[ "$status" != ahead ]]; then
-            printf 'Release notes rejected: %s is %s relative to %s, expected ahead\n' "$GITHUB_SHA" "$status" "$previous" >&2
-            exit 1
-          fi
-          {
-            printf '## Changes since %s\n\n' "$previous"
-            gh api --paginate "$compare?per_page=100" --jq '.commits[] | "- \(.sha[0:12]) \(.commit.message | split("\n")[0])"'
-            printf '\n**Full changelog**: %s/%s/compare/%s...%s\n' \
-              "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$previous" "$GITHUB_SHA"
-          } > "$notes"
-
       - name: Create pre-release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: usr-hook-release-${{ github.sha }}
-        run: gh release create "$RELEASE_TAG" dist/*.tar.xz dist/SHA256SUMS --repo "$GITHUB_REPOSITORY" --prerelease --notes-file "$RUNNER_TEMP/release-notes.md" --target "$GITHUB_SHA" --title "$RELEASE_TAG"
+        uses: actions/github-script@v9.0.0
+        with:
+          script: |
+            const { publish } = await import(`${process.env.GITHUB_WORKSPACE}/.github/scripts/usr-hook-release.mts`);
+            await publish({ github, core, repository: process.env.GITHUB_REPOSITORY, sha: process.env.SOURCE_SHA, runId: process.env.GITHUB_RUN_ID, dir: `${process.env.GITHUB_WORKSPACE}/dist` });
