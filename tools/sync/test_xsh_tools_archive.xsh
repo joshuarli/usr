@@ -720,9 +720,13 @@ proc ctrs_darwin_guest_and_signature_refusals(c: xp.Case) -> Result[Unit, Error]
     let diagnostics = kit.lines_of(probe.err)
     xp.expect(diagnostics.len() > 0, "the tar probe printed nothing")?
     let step = trace(c, ["ctrs"], [plan("ctrs_guest", 1, name)])?[0]
-    xp.same_json("diagnostics", step.stderr[0..diagnostics.len()], diagnostics)?
+    var at = 0
+    while at < step.stderr.len() and step.stderr[at] != diagnostics[0] { at += 1 }
+    let after = at + diagnostics.len()
+    xp.expect(after <= step.stderr.len(), "the tar diagnostics were not shown")?
+    xp.same_json("diagnostics", step.stderr[at..after], diagnostics)?
     var shown = recorded(step)?
-    shown = shown.set("stderr", [f"<tar: {name}>"] + step.stderr[diagnostics.len()..step.stderr.len()])
+    shown = shown.set("stderr", step.stderr[0..at] + [f"<tar: {name}>"] + step.stderr[after..step.stderr.len()])
     xp.check(c.fixture, shown)?
     xp.has("details", details(step)?[0], guest_rule)?
     absent(step, ".local/bin/ctrs")?

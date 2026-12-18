@@ -43,18 +43,18 @@
    ]
   },
   "stderr": [
-   "xattr: No such xattr: com.apple.quarantine",
-   "xattr: No such xattr: com.apple.quarantine",
-   "xattr: No such xattr: com.apple.quarantine",
-   "xattr: No such xattr: com.apple.quarantine",
    "↓ Downloading mactop-aarch64-apple-darwin.tar.xz ...",
+   "xattr: No such xattr: com.apple.quarantine",
    "✓ Installed $ROOT/home/.local/bin/mactop",
    "↓ Installing $ROOT/home/Applications/mactop.app ...",
+   "xattr: No such xattr: com.apple.quarantine",
    "✓ Installed $ROOT/home/Applications/mactop.app",
    "✓ Loaded $ROOT/home/Library/LaunchAgents/com.mactop.plist",
    "↓ Downloading view-aarch64-apple-darwin.tar.xz ...",
+   "xattr: No such xattr: com.apple.quarantine",
    "✓ Installed $ROOT/home/.local/bin/view",
    "↓ Installing $ROOT/home/Applications/View.app ...",
+   "xattr: No such xattr: com.apple.quarantine",
    "✓ Installed $ROOT/home/Applications/View.app"
   ],
   "stdout": [],
@@ -194,14 +194,14 @@
    ]
   },
   "stderr": [
-   "xattr: No such xattr: com.apple.quarantine",
-   "xattr: No such xattr: com.apple.quarantine",
    "· mactop is current (v1)",
    "↓ Installing $ROOT/home/Applications/mactop.app ...",
+   "xattr: No such xattr: com.apple.quarantine",
    "✓ Installed $ROOT/home/Applications/mactop.app",
    "✓ Loaded $ROOT/home/Library/LaunchAgents/com.mactop.plist",
    "· view is current (v1)",
    "↓ Installing $ROOT/home/Applications/View.app ...",
+   "xattr: No such xattr: com.apple.quarantine",
    "✓ Installed $ROOT/home/Applications/View.app"
   ],
   "stdout": [],
@@ -281,18 +281,18 @@
    ]
   },
   "stderr": [
-   "xattr: No such xattr: com.apple.quarantine",
-   "xattr: No such xattr: com.apple.quarantine",
-   "xattr: No such xattr: com.apple.quarantine",
-   "xattr: No such xattr: com.apple.quarantine",
    "↓ Downloading mactop-aarch64-apple-darwin.tar.xz ...",
+   "xattr: No such xattr: com.apple.quarantine",
    "✓ Installed $ROOT/home/.local/bin/mactop",
    "↓ Installing $ROOT/home/Applications/mactop.app ...",
+   "xattr: No such xattr: com.apple.quarantine",
    "✓ Installed $ROOT/home/Applications/mactop.app",
    "✓ Loaded $ROOT/home/Library/LaunchAgents/com.mactop.plist",
    "↓ Downloading view-aarch64-apple-darwin.tar.xz ...",
+   "xattr: No such xattr: com.apple.quarantine",
    "✓ Installed $ROOT/home/.local/bin/view",
    "↓ Installing $ROOT/home/Applications/View.app ...",
+   "xattr: No such xattr: com.apple.quarantine",
    "✓ Installed $ROOT/home/Applications/View.app"
   ],
   "stdout": [],
@@ -361,10 +361,10 @@
    ]
   },
   "stderr": [
-   "xattr: No such xattr: com.apple.quarantine",
    "· mactop is current (v2)",
    "· view is current (v2)",
    "↓ Installing $ROOT/home/Applications/View.app ...",
+   "xattr: No such xattr: com.apple.quarantine",
    "✓ Installed $ROOT/home/Applications/View.app"
   ],
   "stdout": [],

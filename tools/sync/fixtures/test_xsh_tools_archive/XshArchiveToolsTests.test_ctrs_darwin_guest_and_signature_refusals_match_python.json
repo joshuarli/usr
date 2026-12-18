@@ -22,9 +22,9 @@
    ]
   },
   "stderr": [
-   "<tar: guest files>",
    "↓ Downloading ctrs-aarch64-apple-darwin.zip ...",
    "↓ Downloading ctrs-guest.tar.gz ...",
+   "<tar: guest files>",
    "✗ Skipping ctrs: ctrs-guest.tar.gz does not hold Image, initramfs.cpio, data.img"
   ],
   "stdout": [],
@@ -66,9 +66,9 @@
    ]
   },
   "stderr": [
-   "<tar: guest not a tarball>",
    "↓ Downloading ctrs-aarch64-apple-darwin.zip ...",
    "↓ Downloading ctrs-guest.tar.gz ...",
+   "<tar: guest not a tarball>",
    "✗ Skipping ctrs: ctrs-guest.tar.gz does not hold Image, initramfs.cpio, data.img"
   ],
   "stdout": [],

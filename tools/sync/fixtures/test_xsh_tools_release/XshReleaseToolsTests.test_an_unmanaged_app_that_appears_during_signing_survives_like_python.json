@@ -29,11 +29,11 @@
    ]
   },
   "stderr": [
-   "xattr: No such xattr: com.apple.quarantine",
-   "xattr: No such xattr: com.apple.quarantine",
    "↓ Downloading mactop-aarch64-apple-darwin.tar.xz ...",
+   "xattr: No such xattr: com.apple.quarantine",
    "✓ Installed $ROOT/home/.local/bin/mactop",
    "↓ Installing $ROOT/home/Applications/mactop.app ...",
+   "xattr: No such xattr: com.apple.quarantine",
    "✗ Skipping mactop: existing $ROOT/home/Applications/mactop.app is not managed by sync"
   ],
   "stdout": [],
@@ -90,11 +90,11 @@
    ]
   },
   "stderr": [
-   "xattr: No such xattr: com.apple.quarantine",
-   "xattr: No such xattr: com.apple.quarantine",
    "↓ Downloading mactop-aarch64-apple-darwin.tar.xz ...",
+   "xattr: No such xattr: com.apple.quarantine",
    "✓ Installed $ROOT/home/.local/bin/mactop",
    "↓ Installing $ROOT/home/Applications/mactop.app ...",
+   "xattr: No such xattr: com.apple.quarantine",
    "✓ Installed $ROOT/home/Applications/mactop.app",
    "✓ Loaded $ROOT/home/Library/LaunchAgents/com.mactop.plist"
   ],
@@ -154,11 +154,11 @@
    ]
   },
   "stderr": [
-   "xattr: No such xattr: com.apple.quarantine",
-   "xattr: No such xattr: com.apple.quarantine",
    "↓ Downloading mactop-aarch64-apple-darwin.tar.xz ...",
+   "xattr: No such xattr: com.apple.quarantine",
    "✓ Installed $ROOT/home/.local/bin/mactop",
    "↓ Installing $ROOT/home/Applications/mactop.app ...",
+   "xattr: No such xattr: com.apple.quarantine",
    "✗ Skipping mactop: existing $ROOT/home/Applications/mactop.app is not managed by sync"
   ],
   "stdout": [],
@@ -215,11 +215,11 @@
    ]
   },
   "stderr": [
-   "xattr: No such xattr: com.apple.quarantine",
-   "xattr: No such xattr: com.apple.quarantine",
    "↓ Downloading mactop-aarch64-apple-darwin.tar.xz ...",
+   "xattr: No such xattr: com.apple.quarantine",
    "✓ Installed $ROOT/home/.local/bin/mactop",
    "↓ Installing $ROOT/home/Applications/mactop.app ...",
+   "xattr: No such xattr: com.apple.quarantine",
    "✗ Skipping mactop: existing $ROOT/home/Library/LaunchAgents/com.mactop.plist is not managed by sync"
   ],
   "stdout": [],

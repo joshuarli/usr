@@ -65,8 +65,8 @@
    ]
   },
   "stderr": [
-   "xattr: No such xattr: com.apple.quarantine",
    "↓ Downloading fastermod-aarch64-apple-darwin.tar.xz ...",
+   "xattr: No such xattr: com.apple.quarantine",
    "✓ Installed $ROOT/home/.local/bin/fastermod"
   ],
   "stdout": [],
@@ -194,8 +194,8 @@
    ]
   },
   "stderr": [
-   "xattr: No such xattr: com.apple.quarantine",
    "↓ Downloading fastermod-aarch64-apple-darwin.tar.xz ...",
+   "xattr: No such xattr: com.apple.quarantine",
    "✓ Installed $ROOT/home/.local/bin/fastermod"
   ],
   "stdout": [],
@@ -324,8 +324,8 @@
    ]
   },
   "stderr": [
-   "xattr: No such xattr: com.apple.quarantine",
    "↓ Downloading fastermod-aarch64-apple-darwin.tar.xz ...",
+   "xattr: No such xattr: com.apple.quarantine",
    "✓ Installed $ROOT/home/.local/bin/fastermod"
   ],
   "stdout": [],
@@ -455,8 +455,8 @@
    ]
   },
   "stderr": [
-   "xattr: No such xattr: com.apple.quarantine",
    "↓ Downloading fastermod-aarch64-apple-darwin.tar.xz ...",
+   "xattr: No such xattr: com.apple.quarantine",
    "✓ Installed $ROOT/home/.local/bin/fastermod"
   ],
   "stdout": [],
@@ -586,8 +586,8 @@
    ]
   },
   "stderr": [
-   "xattr: No such xattr: com.apple.quarantine",
    "↓ Downloading fastermod-aarch64-apple-darwin.tar.xz ...",
+   "xattr: No such xattr: com.apple.quarantine",
    "✓ Installed $ROOT/home/.local/bin/fastermod"
   ],
   "stdout": [],

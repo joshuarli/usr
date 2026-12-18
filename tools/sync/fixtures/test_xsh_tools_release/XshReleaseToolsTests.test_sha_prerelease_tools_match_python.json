@@ -43,10 +43,10 @@
   },
   "stderr": [
    "xattr: No such xattr: com.apple.quarantine",
-   "xattr: No such xattr: com.apple.quarantine",
-   "xattr: No such xattr: com.apple.quarantine",
    "✓ Installed $ROOT/home/.local/bin/cargo-mutants",
+   "xattr: No such xattr: com.apple.quarantine",
    "✓ Installed $ROOT/home/.local/bin/img",
+   "xattr: No such xattr: com.apple.quarantine",
    "✓ Installed $ROOT/home/.local/bin/less"
   ],
   "stdout": [],
@@ -169,8 +169,8 @@
   },
   "stderr": [
    "xattr: No such xattr: com.apple.quarantine",
-   "xattr: No such xattr: com.apple.quarantine",
    "✓ Installed $ROOT/home/.local/bin/cargo-mutants",
+   "xattr: No such xattr: com.apple.quarantine",
    "✓ Installed $ROOT/home/.local/bin/img",
    "· less is current (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)"
   ],

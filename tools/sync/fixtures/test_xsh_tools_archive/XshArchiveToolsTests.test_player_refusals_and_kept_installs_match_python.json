@@ -41,10 +41,10 @@
    ]
   },
   "stderr": [
-   "xattr: No such xattr: com.apple.quarantine",
    "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
    "↓ Downloading Player-aarch64-apple-darwin.zip ...",
+   "xattr: No such xattr: com.apple.quarantine",
    "✗ Skipping player: the release does not declare its FFmpeg runtime as <ffmpeg>+release-<commit>"
   ],
   "stdout": [],
@@ -140,10 +140,10 @@
    ]
   },
   "stderr": [
-   "xattr: No such xattr: com.apple.quarantine",
    "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
    "↓ Downloading Player-aarch64-apple-darwin.zip ...",
+   "xattr: No such xattr: com.apple.quarantine",
    "✗ Skipping player: the release does not declare its FFmpeg runtime as <ffmpeg>+release-<commit>"
   ],
   "stdout": [],
@@ -239,10 +239,10 @@
    ]
   },
   "stderr": [
-   "xattr: No such xattr: com.apple.quarantine",
    "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
    "↓ Downloading Player-aarch64-apple-darwin.zip ...",
+   "xattr: No such xattr: com.apple.quarantine",
    "✗ Skipping player: the release does not declare its FFmpeg runtime as <ffmpeg>+release-<commit>"
   ],
   "stdout": [],
@@ -338,10 +338,10 @@
    ]
   },
   "stderr": [
-   "xattr: No such xattr: com.apple.quarantine",
    "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
    "↓ Downloading Player-aarch64-apple-darwin.zip ...",
+   "xattr: No such xattr: com.apple.quarantine",
    "✗ Skipping player: the release does not declare its FFmpeg runtime as <ffmpeg>+release-<commit>"
   ],
   "stdout": [],
@@ -437,10 +437,10 @@
    ]
   },
   "stderr": [
-   "xattr: No such xattr: com.apple.quarantine",
    "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
    "↓ Downloading Player-aarch64-apple-darwin.zip ...",
+   "xattr: No such xattr: com.apple.quarantine",
    "✗ Skipping player: the release does not declare its FFmpeg runtime as <ffmpeg>+release-<commit>"
   ],
   "stdout": [],
@@ -536,10 +536,10 @@
    ]
   },
   "stderr": [
-   "xattr: No such xattr: com.apple.quarantine",
    "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
    "↓ Downloading Player-aarch64-apple-darwin.zip ...",
+   "xattr: No such xattr: com.apple.quarantine",
    "✗ Skipping player: SHA256SUMS is unavailable in 20250101"
   ],
   "stdout": [],
@@ -635,10 +635,10 @@
    ]
   },
   "stderr": [
-   "xattr: No such xattr: com.apple.quarantine",
    "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
    "↓ Downloading Player-aarch64-apple-darwin.zip ...",
+   "xattr: No such xattr: com.apple.quarantine",
    "✗ Skipping player: the aarch64-apple-darwin runtime archive is not listed in release-9999999999999999999999999999999999999999"
   ],
   "stdout": [],
@@ -1127,10 +1127,10 @@
    ]
   },
   "stderr": [
-   "xattr: No such xattr: com.apple.quarantine",
    "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
    "↓ Downloading Player-aarch64-apple-darwin.zip ...",
+   "xattr: No such xattr: com.apple.quarantine",
    "✗ Skipping player: the release does not run: no display"
   ],
   "stdout": [],
@@ -1240,10 +1240,10 @@
    ]
   },
   "stderr": [
-   "xattr: No such xattr: com.apple.quarantine",
    "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
    "↓ Downloading Player-aarch64-apple-darwin.zip ...",
+   "xattr: No such xattr: com.apple.quarantine",
    "✗ Skipping player: the release does not run: 4"
   ],
   "stdout": [],
@@ -1578,10 +1578,10 @@
    ]
   },
   "stderr": [
-   "xattr: No such xattr: com.apple.quarantine",
    "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
    "↓ Downloading Player-aarch64-apple-darwin.zip ...",
+   "xattr: No such xattr: com.apple.quarantine",
    "✗ Skipping player: Info.plist is unreadable"
   ],
   "stdout": [],
@@ -1677,10 +1677,10 @@
    ]
   },
   "stderr": [
-   "xattr: No such xattr: com.apple.quarantine",
    "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
    "↓ Downloading Player-aarch64-apple-darwin.zip ...",
+   "xattr: No such xattr: com.apple.quarantine",
    "✗ Skipping player: Info.plist is unreadable"
   ],
   "stdout": [],
@@ -1776,10 +1776,10 @@
    ]
   },
   "stderr": [
-   "xattr: No such xattr: com.apple.quarantine",
    "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
    "↓ Downloading Player-aarch64-apple-darwin.zip ...",
+   "xattr: No such xattr: com.apple.quarantine",
    "✗ Skipping player: the release does not declare its FFmpeg runtime as <ffmpeg>+release-<commit>"
   ],
   "stdout": [],
@@ -1875,10 +1875,10 @@
    ]
   },
   "stderr": [
-   "xattr: No such xattr: com.apple.quarantine",
    "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
    "↓ Downloading Player-aarch64-apple-darwin.zip ...",
+   "xattr: No such xattr: com.apple.quarantine",
    "✗ Skipping player: the release does not declare its FFmpeg runtime as <ffmpeg>+release-<commit>"
   ],
   "stdout": [],
@@ -2084,10 +2084,10 @@
    ]
   },
   "stderr": [
-   "xattr: No such xattr: com.apple.quarantine",
    "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
    "↓ Downloading Player-aarch64-apple-darwin.zip ...",
+   "xattr: No such xattr: com.apple.quarantine",
    "✗ Skipping player: signing the app with the FFmpeg runtime path failed"
   ],
   "stdout": [],
@@ -2195,10 +2195,10 @@
    ]
   },
   "stderr": [
-   "xattr: No such xattr: com.apple.quarantine",
    "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
    "↓ Downloading Player-aarch64-apple-darwin.zip ...",
+   "xattr: No such xattr: com.apple.quarantine",
    "✗ Skipping player: could not add the FFmpeg runtime to the app's library path"
   ],
   "stdout": [],

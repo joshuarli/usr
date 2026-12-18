@@ -26,8 +26,8 @@
    ]
   },
   "stderr": [
-   "xattr: No such xattr: com.apple.quarantine",
    "↓ Downloading stuff-aarch64-apple-darwin ...",
+   "xattr: No such xattr: com.apple.quarantine",
    "✓ Installed $ROOT/home/.local/bin/stuff"
   ],
   "stdout": [],
@@ -116,8 +116,8 @@
    ]
   },
   "stderr": [
-   "xattr: No such xattr: com.apple.quarantine",
    "↓ Downloading stuff-aarch64-apple-darwin ...",
+   "xattr: No such xattr: com.apple.quarantine",
    "✓ Installed $ROOT/home/.local/bin/stuff"
   ],
   "stdout": [],
@@ -363,8 +363,8 @@
    ]
   },
   "stderr": [
-   "xattr: No such xattr: com.apple.quarantine",
    "↓ Downloading stuff-aarch64-apple-darwin ...",
+   "xattr: No such xattr: com.apple.quarantine",
    "✓ Installed $ROOT/home/.local/bin/stuff"
   ],
   "stdout": [],
@@ -492,8 +492,8 @@
    ]
   },
   "stderr": [
-   "xattr: No such xattr: com.apple.quarantine",
    "↓ Downloading stuff-aarch64-apple-darwin ...",
+   "xattr: No such xattr: com.apple.quarantine",
    "✓ Installed $ROOT/home/.local/bin/stuff"
   ],
   "stdout": [],
