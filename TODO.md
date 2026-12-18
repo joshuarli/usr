@@ -20,15 +20,6 @@ Next: 231
 - **Fix with:** root-cause
 - **Effort:** M
 
-### USR-230 · P2 · Build usr-hook releases in PR CI keyed by the hook-input hash
-
-- **Area:** usr-hook release
-- **Where:** .github/workflows/usr-hook-release.yml, ci.yml; tools/sync/usr_hook_release.xsh (drifted_paths), usr-hook-release.sh pin, usr-hook.pin.json
-- **Problem:** Any change to a hook source (tools/sync/usr-hook-release-inputs.txt) fails the PR's drift check until a release is pinned, and the release is keyed to a commit that must already have green CI. Shipping the PR #213 guard fix took a separate staging branch, a CI dispatch (about 6 min), a release dispatch (about 3 min), a pin commit and a second full PR CI round: four manual steps and about 20 minutes of serial waiting for a one-line guard change.
-- **Recommendation:** Key the release to the SHA-256 of the input files' contents (tag usr-hook-<hash>), not to a commit. On a PR whose input hash has no release, CI builds the three targets after its tests pass and publishes that tag. The pin records the input hash, and the drift check compares hashes, so the pin commit does not invalidate the release. `usr-hook-release.sh pin` with no argument computes the hash, waits for the release and pins it. One push and one pin replace the staging branch, both dispatches and the require-green-CI preflight.
-- **Fix with:** simplify
-- **Effort:** M
-
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
 
 - **Area:** rust toolchain
