@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 229
+Next: 231
 
 ### USR-183 · P2 · Live XSH qualification covers only links and four tools, not apply, bridge or the default tool set
 
@@ -10,6 +10,24 @@ Next: 229
 - **Fix with:** none
 - **Effort:** M
 - **Blocked by:** hardware: disposable macOS arm64 host or VM for the macOS apply lifecycle since a scratch-HOME run mutates the real brew prefix and launchd session
+
+### USR-229 · P2 · Fix the CI flakes that fail bridge PRs on Ubuntu
+
+- **Area:** CI reliability
+- **Where:** dotfiles/mail-test.xsh:722; tools/pi-subagent-bridge/test/pi-supervisor.test.ts:84 and src/inspect.ts processActivity; tools/pi-subagent-bridge/test/fx.test.ts (controlled FX children lease); tools/agent-run/tests/test.xsh:1057
+- **Problem:** PR #213 (2026-12-17) failed Ubuntu on four of five runs over unchanged code, each time on a different timing test: mail retry accept counts read after a fixed 50 ms sleep; processActivity reported a '[dd] <defunct>' zombie as the live descendant; the FX children admission-lease test; and agent-run's orphaned-lane count. Each rerun costs about 8-10 minutes, and the bridge cases only run on PRs that touch the bridge, so main never shows them.
+- **Recommendation:** Replace the mail sleep with a wait on the logged accept count, as done for ci-campaign surface.xsh; make processActivity skip zombie (state Z) rows, which is also the correct product behavior since a zombie is not a running tool; reproduce the FX lease and agent-run cases under `sh sync check --changed` with 9 workers on Linux before changing them. Prove each fix against a forced-delay negative control.
+- **Fix with:** root-cause
+- **Effort:** M
+
+### USR-230 · P2 · Build usr-hook releases in PR CI keyed by the hook-input hash
+
+- **Area:** usr-hook release
+- **Where:** .github/workflows/usr-hook-release.yml, ci.yml; tools/sync/usr_hook_release.xsh (drifted_paths), usr-hook-release.sh pin, usr-hook.pin.json
+- **Problem:** Any change to a hook source (tools/sync/usr-hook-release-inputs.txt) fails the PR's drift check until a release is pinned, and the release is keyed to a commit that must already have green CI. Shipping the PR #213 guard fix took a separate staging branch, a CI dispatch (about 6 min), a release dispatch (about 3 min), a pin commit and a second full PR CI round: four manual steps and about 20 minutes of serial waiting for a one-line guard change.
+- **Recommendation:** Key the release to the SHA-256 of the input files' contents (tag usr-hook-<hash>), not to a commit. On a PR whose input hash has no release, CI builds the three targets after its tests pass and publishes that tag. The pin records the input hash, and the drift check compares hashes, so the pin commit does not invalidate the release. `usr-hook-release.sh pin` with no argument computes the hash, waits for the release and pins it. One push and one pin replace the staging branch, both dispatches and the require-green-CI preflight.
+- **Fix with:** simplify
+- **Effort:** M
 
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
 
