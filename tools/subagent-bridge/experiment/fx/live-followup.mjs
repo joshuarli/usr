@@ -5,7 +5,10 @@ import { execFileSync, spawn } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { makeFxAdapter } from '../../src/fx.ts'
+import { FX_DEFAULT_MAX_STEPS, makeFxAdapter } from '../../src/fx.ts'
+import { makeHybridBridge } from '../../src/hybrid.ts'
+import { optionalPiAdapter } from '../../src/optional-pi.ts'
+import { GO_TIER_MODELS } from '../../src/tier-policy.ts'
 import { OwnerManager } from '../../src/owner.ts'
 import { requirePin } from './pin.mjs'
 import { PROFILES, TASKS, liveBridge, profileAuth, provisionRepo, runBridgeJob, runContinuation, toolchainPath } from './live-pilot.mjs'
@@ -15,7 +18,8 @@ const pin = requirePin()
 const scratch = join(root, '.work/tmp')
 const args = process.argv.slice(2)
 const binary = args[0], mode = args[1], flags = new Set(args.slice(2))
-if (!binary || !['multi', 'compaction'].includes(mode)) throw new Error('usage: live-followup.mjs <binary> <multi|compaction> [--continuation] [--direct]')
+if (!binary || !['multi', 'multi-pi', 'compaction'].includes(mode)) throw new Error('usage: live-followup.mjs <binary> <multi|multi-pi|compaction> [--continuation] [--direct] [--production-budget]')
+const budget = { wall_ms: 900000, max_steps: flags.has('--production-budget') ? FX_DEFAULT_MAX_STEPS : 20 }
 const binaryHash = createHash('sha256').update(readFileSync(binary)).digest('hex')
 if (binaryHash !== pin.binary_sha256) throw new Error('FX binary does not match the checked-in release pin')
 
@@ -63,7 +67,7 @@ async function multiFollowup() {
     const fx = makeFxAdapter({
       transport: 'acp', shell: pin.shell, binary, binarySha256: pin.binary_sha256, home, provider: profile.provider, connection,
       allowedCommands: ['python3', 'python3 *', 'node', 'node *', 'cargo', 'cargo *', 'git status*', 'git diff*', 'git log*', 'git show*'],
-      wallMs: 900000, maxSteps: 20, pathEnv: toolchainPath(), secretEnvFiles: auth.secretEnvFiles,
+      wallMs: budget.wall_ms, maxSteps: budget.max_steps, pathEnv: toolchainPath(), secretEnvFiles: auth.secretEnvFiles,
       extraEnv: { CARGO_HOME: join(scratch, 'fx-live-cargo-home') },
     })
     const bridge = liveBridge(fx, profile.selections), ownerManager = new OwnerManager(bridge)
@@ -74,13 +78,34 @@ async function multiFollowup() {
     let continuation = null
     if (flags.has('--continuation')) continuation = await runContinuation(bridge, owner, repo, join(repo, '.work', 'wt', 'fx-multi'), result)
     const captured = proxy ? proxy.finish() : { requests: null, captures: [], direct: true, note: 'fleet profile rejects custom endpoint, so no proxy capture' }
-    const report = { mode, root: runRoot, task: 'multi', selection: profile.selections.worker, result, continuation, proxy: captured }
+    const report = { mode, root: runRoot, task: 'multi', selection: profile.selections.worker, budget, result, continuation, proxy: captured }
     writeFileSync(join(runRoot, 'report.json'), JSON.stringify(report, null, 2))
     console.log(JSON.stringify(report, null, 2))
   } finally {
     if (owner) await owner.close().catch(() => {})
     if (proxy) await proxy.close().catch(() => {})
     if (auth.secretDir) rmSync(auth.secretDir, { recursive: true, force: true })
+  }
+}
+
+/** The incumbent comparator: the same multi task and brief through the bridge on the Pi OpenCode Go worker pin. */
+async function piMultiFollowup() {
+  const runRoot = mkdtempSync(join(scratch, 'pi-followup-multi-'))
+  let owner = null
+  try {
+    const home = join(runRoot, 'home'), repo = join(home, 'repo')
+    mkdirSync(home, { recursive: true })
+    const base = provisionRepo(repo)
+    const bridge = makeHybridBridge(optionalPiAdapter(), undefined, () => ({ kind: 'pi-only', pi: [GO_TIER_MODELS.worker] }))
+    owner = new OwnerManager(bridge)
+    await owner.ensureRepo(repo)
+    const task = TASKS.find(item => item.key === 'multi')
+    const result = await runBridgeJob(bridge, repo, 'pi-multi', task, base)
+    const report = { mode, root: runRoot, task: 'multi', selection: GO_TIER_MODELS.worker, result }
+    writeFileSync(join(runRoot, 'report.json'), JSON.stringify(report, null, 2))
+    console.log(JSON.stringify(report, null, 2))
+  } finally {
+    if (owner) await owner.close().catch(() => {})
   }
 }
 
@@ -194,4 +219,5 @@ async function compactionJob() {
 }
 
 if (mode === 'multi') await multiFollowup()
+else if (mode === 'multi-pi') await piMultiFollowup()
 else await compactionJob()
