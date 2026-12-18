@@ -421,8 +421,16 @@ proc install_claude(site: sync_locked.Site) -> Result[sync_locked.Effect, Error]
   output.write("")?
   let search = f"{site.dest}:" + path_env(site)?
   let bash = if let found = on_path(search, "bash") { found } else { return Err(missing_program("bash")) }
-  let status = process.run(process.command_argv(bash.display(), ["bash", script.display(), "latest"], env: {PATH: search},
-                                                stdout: output, stderr: output, stdout_append: true, stderr_append: true))?
+  let installer = process.command_argv(bash.display(), ["bash", script.display(), "latest"], env: {PATH: search},
+                                                stdin: p"/dev/null", timeout: 600s,
+                                                stdout: output, stderr: output, stdout_append: true, stderr_append: true)
+  let status = match process.run(installer) {
+    Ok(done) => done
+    Err(failure) => {
+      io.write_stderr_bytes(output.read_bytes()?)?
+      return Err(failure)
+    }
+  }
   if !status.exited_with(0) {
     io.write_stderr_bytes(output.read_bytes()?)?
     return Err(sync_locked.skip(site, "claude", "official installer failed"))
