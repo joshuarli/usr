@@ -5,6 +5,8 @@ description: "Route coding subagents through native harness lanes; scope and ver
 
 # Orchestrate
 
+Every writer's brief includes the [Conventional Commits check](../../pr.md#title), regardless of harness or lane. The writer checks new subjects before pushing. The parent independently checks new commit subjects against the lane base during review and checks the pull request title before opening it, including upstream submissions.
+
 <!-- policy:begin devin-entry -->
 <!-- Generated from tools/pi-subagent-bridge/src/policy.ts; run make generate. -->
 **If this session is Devin, stop here.** Use native subagents with SWE-2.1 Max only; the coordinator, explore default and optional named profiles are pinned to that model. Do not apply the rest of this skill, call `decide`, or invoke `pi-subagent-bridge` for any purpose. Return to the task using Devin's native harness.
