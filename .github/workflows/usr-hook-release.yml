@@ -37,19 +37,18 @@ jobs:
           fetch-depth: 0
       - name: Compare hook sources with the pinned release
         id: drift
-        continue-on-error: true
         env:
           TMPDIR: ${{ runner.temp }}
-        run: sh tools/sync/usr-hook-release.sh drift
+        run: sh tools/sync/usr-hook-release.sh drift --github-output "$GITHUB_OUTPUT"
       - name: Release only when the sources drifted and the commit has no release
         id: decide
         uses: actions/github-script@v9.0.0
         env:
-          DRIFT: ${{ steps.drift.outcome }}
+          DRIFTED: ${{ steps.drift.outputs.drifted }}
         with:
           script: |
             const { decide } = await import(`${process.env.GITHUB_WORKSPACE}/.github/scripts/usr-hook-release.mts`);
-            await decide({ github, core, repository: process.env.GITHUB_REPOSITORY, sha: process.env.SOURCE_SHA, drift: process.env.DRIFT });
+            await decide({ github, core, repository: process.env.GITHUB_REPOSITORY, sha: process.env.SOURCE_SHA, drifted: process.env.DRIFTED });
 
   build:
     needs: preflight
