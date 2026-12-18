@@ -16,7 +16,7 @@ The lean version keeps owner preferences and boundaries rather than general coac
 
 ## Antigravity Neon guidance
 
-Antigravity CLI retains its normal global contract and gains a small `always_on` native rule at `~/.gemini/config/rules/neon.md`. It scopes Neon to evidence-grounded tool use and bounded acceptance checks while Hydrogen implements delegated narrow slices. This is guidance, not an official model-card prompt template or a model-switching hook. The [Neon model card](https://deepmind.google/models/model-cards/gemini-4-neon/) reports a March 2026 knowledge cutoff and residual hallucination risk: validate post-cutoff facts and actual CLI models, not confidence alone.
+Antigravity CLI retains its normal global contract and gains a small `always_on` native rule at `~/.gemini/config/rules/neon.md`. It scopes Neon to evidence-grounded tool use and bounded acceptance checks while Helium implements delegated narrow slices. This is guidance, not an official model-card prompt template or a model-switching hook. The [Neon model card](https://deepmind.google/models/model-cards/gemini-4-neon/) reports a March 2026 knowledge cutoff and residual hallucination risk: validate post-cutoff facts and actual CLI models, not confidence alone.
 
 See [Antigravity native tiers](antigravity-native.md) for the native model-selection limitation and runtime checks.
 

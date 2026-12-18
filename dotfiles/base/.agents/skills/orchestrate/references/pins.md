@@ -32,8 +32,8 @@ The parent supplies the native lane worktree, written scope, acceptance proof an
 
 | Tier | Native agent | Target model | Target effort | CLI selector |
 | --- | --- | --- | --- | --- |
-| scout | `usr-scout` | `gemini-4-hydrogen-low` | `low` | `flash` |
-| mechanic | `usr-mechanic` | `gemini-4-hydrogen-low` | `low` | `flash` |
+| scout | `usr-scout` | `gemini-helium-low` | `low` | `flash` |
+| mechanic | `usr-mechanic` | `gemini-helium-low` | `low` | `flash` |
 | worker | `usr-worker` | `gemini-4-neon-low` | `low` | `pro` |
 | expert | `usr-expert` | `gemini-4-neon-medium` | `medium` | `pro` |
 

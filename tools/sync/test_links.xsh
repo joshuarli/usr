@@ -1431,6 +1431,29 @@ proc t83_unowned_source_symlink_migrates_to_generated_config(c: xp.Case) -> Resu
   xp.same_json("repeat actions", kinds(plan_in(w, w.root, w.home, "darwin")?), [])
 }
 
+proc t84_restore_owned_codex_config(c: xp.Case) -> Result[Unit, Error] {
+  let w = world(c)?
+  put(w, ".codex/config.toml", "model = \"x\"\n")?
+  let dest = home_file(w, ".codex/config.toml")
+  let _ = apply(w, plan_in(w, w.root, w.home, "darwin")?)?
+  let original = dest.read_text()?
+  dest.remove()?
+  dest.write("model = \"local\"\n", mode: 0o600)?
+  let restore = plan_in(w, w.root, w.home, "darwin")?
+  xp.same_json("restore", kinds(restore), ["replace"])?
+  let _ = apply(w, restore)?
+  xp.same("restored config", dest.read_text()?, original)?
+  xp.expect(sync_ownership.owns(w.owned, "F", dest)?, "stale config proof")?
+  xp.same_json("repeat", kinds(plan_in(w, w.root, w.home, "darwin")?), [])?
+  let claims = sync_ownership.load(w.owned)?
+  let intent = sync_ownership.Claim(kind: "F", fingerprint: "")
+  let manifest = json.read(proof_path(w))?.require(Map[Any])?
+  proof_path(w).write(json.encode(manifest.set("entries", claims.set(dest.display(), intent)))?)?
+  dest.write("custom")?
+  let refused = plan_in(w, w.root, w.home, "darwin")?
+  xp.same_json("uncompleted claim", refused.conflicts, [f"{dest} already exists and is not the declared file"])
+}
+
 const CASES = [
   "XshLinkTests.test_01_clean_plan_and_no_mutation",
   "XshLinkTests.test_02_foreign_file_conflicts_even_in_plan",
@@ -1513,6 +1536,7 @@ const CASES = [
   "XshLinkTests.test_81_work_mcps_are_host_scoped",
   "XshLinkTests.test_82_unproved_owned_generated_config_link_migrates",
   "XshLinkTests.test_83_unowned_source_symlink_migrates_to_generated_config",
+  "XshLinkTests.test_84_restore_owned_codex_config",
 ]
 const REPLAY_CASES = [CORRUPTED]
 
@@ -1599,6 +1623,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "XshLinkTests.test_81_work_mcps_are_host_scoped" => t81_work_mcps_are_host_scoped(c)
     "XshLinkTests.test_82_unproved_owned_generated_config_link_migrates" => t82_unproved_owned_generated_config_link_migrates(c)
     "XshLinkTests.test_83_unowned_source_symlink_migrates_to_generated_config" => t83_unowned_source_symlink_migrates_to_generated_config(c)
+    "XshLinkTests.test_84_restore_owned_codex_config" => t84_restore_owned_codex_config(c)
     "XshLinkTests.test_a_corrupted_fixture_fails_the_replay" => a_corrupted_fixture_fails_the_replay(c)
     else => xp.fail(f"unknown case: {c.name}")
   }
