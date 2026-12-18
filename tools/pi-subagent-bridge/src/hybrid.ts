@@ -28,8 +28,8 @@ import {
 } from "./session.ts"
 import { PI_RUN_DEADLINE_MS } from "./tier-policy.ts"
 import type { Access, PlannedRun } from "./launch.ts"
-import { assertBridgeEnabled, assertBridgeParent, assertFxWorkerEnabled, bridgeDelegationEnabled, assertCodexBridgeWorkerEnabled, bridgePiProviderEnabled, codexBridgeWorkerEnabled, fxWorkerEnabled, OPENCODE_BRIDGE_DISABLED, type HarnessSwitches } from "./harnesses.ts"
-import { ROOT_PLANS, type CliExecutor, type CliPin, type PiSelection, type RootPlan } from "./policy.ts"
+import { assertBridgeEnabled, assertBridgeParent, assertFxWorkerEnabled, bridgeDelegationEnabled, assertCodexBridgeWorkerEnabled, bridgePiProviderEnabled, codexBridgeWorkerEnabled, fxWorkerEnabled, readHarnessSwitches, type HarnessSwitches } from "./harnesses.ts"
+import { ROOT_PLANS, selectedPlan, type CliExecutor, type CliPin, type PiSelection, type RootPlan } from "./policy.ts"
 import { parseScope, requiredText as required, type Scope } from "./scope.ts"
 import { beforeDeadline, deadlineTimeout, steerCleanup, steerDeadline, SteerDeadlineError } from "./steer-deadline.ts"
 import { workerEnvironment, contributorAllowed, contributorModel } from "./worker-env.ts"
@@ -213,8 +213,9 @@ export function hybridOwnerOps(bridge: object): HybridOwnerOps | undefined {
 }
 
 export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, status: codexResult, cancel: cancelCodex, available: codexAvailable, session: codexSession },
-  resolvePolicy: (tier: BridgeTier) => ExecutionPlan = tier => ROOT_PLANS[tier], fx?: FxAdapter, switches?: HarnessSwitches,
+  resolvePolicy: ((tier: BridgeTier) => ExecutionPlan) | undefined = undefined, fx?: FxAdapter, switches?: HarnessSwitches,
   gates: { readonly openRouter?: () => Promise<string | null> } = {}) {
+  const planFor = (tier: BridgeTier): ExecutionPlan => resolvePolicy?.(tier) ?? selectedPlan(ROOT_PLANS[tier], switches ?? readHarnessSwitches())
   const inspection: InspectionDeps = { api, codex, fx: { status: fxResult } }
   let ownerResolver: OwnerResolver | undefined
   function runnerFor(executor: CliExecutor) {
@@ -279,7 +280,7 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
     for (const child of DELEGATION[tier]) {
       if (!isBridgeTier(child)) continue
       let plan: ExecutionPlan
-      try { plan = resolvePolicy(child) } catch { continue }
+      try { plan = planFor(child) } catch { continue }
       const selection = plan.kind === "leaf" && plan.target.executor === "fx" ? plan.target.selection
         : plan.kind === "fx-fallback" ? plan.fx
         : plan.kind === "codex-last" && plan.fx !== undefined && fxWorkerEnabled(switches) ? plan.fx : undefined
@@ -517,13 +518,27 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
           state = "blocked_fallback"
           known = { observation, blocked: { state, notice: s.fallback_blocked } }
         }
+      } else if (source?.kind === "pi" && clean && source.plan.kind === "fx-fallback") {
+        const current = s.execution.kind === "pi" ? s.execution.selection : undefined
+        const at = current === undefined ? -1 : source.plan.pi.findIndex(pin =>
+          pin.providerID === current.providerID && pin.id === current.id && pin.variant === current.variant)
+        try {
+          await fallbackToPi(s, source.plan, "Pi provider/model unavailable during execution; no edits existed, so the task continued on the next approved Pi route.", observation.error, [], source.plan.pi.slice(at + 1))
+          state = "running"
+          known = undefined
+        } catch (fallbackError) {
+          s.fallback_blocked = "Fallback blocked: " + String(fallbackError)
+          save(s)
+          state = "blocked_fallback"
+          known = { observation, blocked: { state, notice: s.fallback_blocked } }
+        }
       } else if (source?.kind === "fx" && clean) {
         try {
           transition(s, source.from)
           save(s)
           if (source.plan.kind === "fx-fallback") {
             const codexTarget: ProcessTarget = { executor: "codex", selection: source.plan.codex }
-            if (targetAvailable(codexTarget)) fallbackToProcess(s, codexTarget, "FX provider/model exhausted or unavailable; continued on Codex before edits.", observation.error)
+            if (targetAvailable(codexTarget) && !activeExhaustion(s.cwd, codexTarget)) fallbackToProcess(s, codexTarget, "FX provider/model exhausted or unavailable; continued on Codex before edits.", observation.error)
             else await fallbackToPi(s, source.plan, "Earlier enabled routes unavailable; continued on an approved Pi provider.", observation.error)
           } else if (source.plan.terminal && bridgePiProviderEnabled(source.plan.terminal.providerID, switches)) {
             try {
@@ -651,18 +666,21 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
       assertBridgeEnabled(switches)
       const dir = checkedRepositoryPath(cwd)
       if (!isBridgeTier(tierInput)) throw new Error("Unknown bridge tier")
-      const plan = resolvePolicy(tierInput)
+      const plan = planFor(tierInput)
       if (plan.kind === "leaf") return { primary: targetEnabled(plan.target)
         ? { backend: plan.target.executor, ...plan.target.selection, available: targetAvailable(plan.target) }
         : { backend: "none", model: null, available: false, issue: "No enabled routes for this tier in harnesses.json" }, fallback: null }
-      const enabledPi = plan.pi.filter(pin => bridgePiProviderEnabled(pin.providerID, switches))
-      const piLanes = enabledPi.map(model => ({ backend: "pi", model,
-        available: false,
-        issue: model.providerID === "openrouter" ? "OpenRouter ZDR/budget preflight required at admission" : OPENCODE_BRIDGE_DISABLED }))
+      const terminalPin = "terminal" in plan && plan.terminal !== undefined ? plan.terminal
+        : plan.kind === "fx-fallback" ? plan.pi.find(pin => pin.providerID === "openrouter") : undefined
+      const enabledPi = plan.pi.filter(pin => (plan.kind !== "fx-fallback" || pin !== terminalPin) && bridgePiProviderEnabled(pin.providerID, switches))
+      const piLanes = await Promise.all(enabledPi.map(async model => {
+        if (model.providerID === "openrouter") return { backend: "pi", model, available: false, issue: "OpenRouter ZDR/budget preflight required at admission" }
+        try { return { backend: "pi", ...(await api(model).modelCheck(dir)) } }
+        catch (error) { return { backend: "pi", model, available: false, issue: String(error) } }
+      }))
       const piLane = piLanes[0] ?? null
       const none = { backend: "none", model: null, available: false, issue: "No enabled routes for this tier in harnesses.json" }
-      const terminal = "terminal" in plan && plan.terminal !== undefined && bridgePiProviderEnabled(plan.terminal.providerID, switches)
-        ? plan.terminal : null
+      const terminal = terminalPin !== undefined && bridgePiProviderEnabled(terminalPin.providerID, switches) ? terminalPin : null
       const terminalLane = terminal ? { backend: "pi", model: terminal,
         available: false,
         issue: "Terminal OpenRouter route: admitted only after every included route, and only when the ZDR/budget preflight passes at admission" } : null
@@ -679,7 +697,7 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
         : fxTargetFor(plan)
       const fxLane = fxTarget
         ? { backend: "fx", ...fxTarget.selection, available: targetAvailable(fxTarget) } : null
-      const lanes = (plan.kind === "fx-fallback" ? [fxLane, ...piLanes, codexLane]
+      const lanes = (plan.kind === "fx-fallback" ? [fxLane, codexLane, ...piLanes, terminalLane]
         : plan.kind === "codex-last" ? [...piLanes, codexLane, fxLane, terminalLane] : [codexLane, ...piLanes])
         .filter(lane => lane !== null)
       return {
@@ -695,7 +713,7 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
       if (git(dir, "status", "--porcelain", "--untracked-files=all")) throw new Error("Worker worktree must start clean")
       const task = required(brief, "brief", 32000)
       const admitting_parent = admittingParentFrom(process.env)
-      const plan = resolvePolicy(tierInput)
+      const plan = planFor(tierInput)
       if (!planEnabled(plan)) throw new Error("No enabled routes for this tier in harnesses.json")
       if (plan.kind === "leaf") {
         if (activeWorktreeOwner(stateDir(dir), dir)) throw new Error("Worktree already has an active worker")
@@ -794,7 +812,7 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
         ...(admitting_parent === undefined ? {} : { admitting_parent }) }
       const leaseDir = stateDir(dir)
       await claimAdmission(s, leaseDir)
-      if (targetAvailable(first)) {
+      if (targetAvailable(first) && !activeExhaustion(s.cwd, first)) {
         activateProcess(s, first, launch(s, first, prompt(s)))
         s.attempts = 1
         save(s)
@@ -804,7 +822,7 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
         ? "Pinned FX runtime/provider unavailable; continued on the next approved provider."
         : "Codex subscription unavailable; continued on the next approved provider."
       for (const target of fxTarget ? [codexTarget] : []) {
-        if (!targetAvailable(target)) continue
+        if (!targetAvailable(target) || activeExhaustion(s.cwd, target)) continue
         transition(s, target)
         save(s)
         // Commit an admission transition before spawning. If the launch is ambiguous, retain the lease.

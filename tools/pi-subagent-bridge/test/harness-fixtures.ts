@@ -9,6 +9,10 @@ export type { Scope } from "../src/hybrid.ts"
 export { hybridOwnerOps } from "../src/hybrid.ts"
 
 export const ALL_HARNESSES = parseHarnessSwitches(Object.fromEntries(SWITCH_IDS.map(id => [id, true])))
+/** OpenCode Go off: removes the Pi Go lane and FX (which requires the Go switch), leaving Codex then the terminal OpenRouter route. */
+export const GO_OFF = parseHarnessSwitches({ ...ALL_HARNESSES, "opencode-go": false })
+/** FX worker off with Go on: Pi Go, then Codex, then the terminal OpenRouter route. */
+export const FX_OFF = parseHarnessSwitches({ ...ALL_HARNESSES, "fx-worker": false })
 export const NO_HARNESSES = parseHarnessSwitches({ ...Object.fromEntries(SWITCH_IDS.map(id => [id, false])), "pi-subagent-bridge": true })
 process.env.OPENROUTER_API_KEY ??= "sk-or-v1-fixture-only-not-a-real-key"
 export function makeHybridBridge(...args: Parameters<typeof makeRuntimeBridge>) {

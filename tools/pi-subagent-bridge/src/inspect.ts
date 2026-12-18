@@ -118,7 +118,7 @@ export type FxRoutePlan = FxFallbackPlan | (RootPlan & { readonly fx: NonNullabl
 export type FallbackSource =
   | { readonly kind: "fx"; readonly from: ProcessTarget; readonly plan: FxRoutePlan }
   | { readonly kind: "codex"; readonly from: ProcessTarget; readonly plan: FxFallbackPlan | RootPlan }
-  | { readonly kind: "pi"; readonly plan: RootPlan }
+  | { readonly kind: "pi"; readonly plan: RootPlan | FxFallbackPlan }
 export type Known = { observation: Observation; blocked?: { state: string; notice: string } }
 
 type Route = { model: string | PiSelection; effort: Effort }
@@ -366,7 +366,7 @@ export async function observeExecution(s: Session, directory: string, deps: Insp
 export function fallbackSource(s: Session, observation: Observation): FallbackSource | null {
   const execution = s.execution, plan = s.plan
   if (execution.kind === "pi") {
-    if (plan.kind === "codex-last" && !s.fallback_blocked && observation.state === "failed" &&
+    if ((plan.kind === "codex-last" || plan.kind === "fx-fallback") && !s.fallback_blocked && observation.state === "failed" &&
         (quota(observation.error) || providerUnavailable(observation.error)))
       return { kind: "pi", plan }
     return null

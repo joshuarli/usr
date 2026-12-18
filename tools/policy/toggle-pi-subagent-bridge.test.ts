@@ -11,6 +11,7 @@ import { renderOutputs } from "./generate.ts"
 import { main as bridgeMain, toggle as bridgeToggle } from "./toggle-pi-subagent-bridge.ts"
 import { main as devinMain, toggle as devinToggle } from "./toggle-devin-free.ts"
 import { main as codexMain, toggle as codexToggle } from "./toggle-codex-bridge-worker.ts"
+import { main as runtimeMain, selectRuntime } from "./bridge-runtime.ts"
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..")
 const CONFIG = "harnesses.json"
@@ -21,7 +22,7 @@ function git(root: string, ...args: string[]): string {
   }).trimEnd()
 }
 
-function createFixture(id: "pi-subagent-bridge" | "devin-free" | "codex-bridge-worker", initial: boolean) {
+function createFixture(id: "pi-subagent-bridge" | "devin-free" | "codex-bridge-worker" | "fx-worker", initial: boolean) {
   mkdirSync(join(ROOT, ".work/tmp"), { recursive: true })
   const root = mkdtempSync(join(ROOT, ".work/tmp/policy-toggle-"))
   const switches = parseHarnessSwitches({ ...JSON.parse(readFileSync(join(ROOT, CONFIG), "utf8")), [id]: initial })
@@ -153,3 +154,26 @@ test(`${id}: stale projections and a conflicting policy claim refuse the toggle 
   } finally { f.close() }
 })
 }
+
+test("runtime selection is explicit, idempotent, and changes only the FX opt-in switch", () => {
+  const f = createFixture("fx-worker", false)
+  try {
+    const config = readFileSync(join(f.root, CONFIG), "utf8")
+    const before = snapshot(f.root, f.paths)
+    const index = git(f.root, "write-tree")
+    assert.deepEqual(selectRuntime("pi", f.root), { enabled: false, paths: [] })
+    assert.equal(git(f.root, "write-tree"), index)
+    assert.equal(runtimeMain(["unknown"], f.root), 2)
+    assert.equal(runtimeMain(["fx", "pi"], f.root), 2)
+    const selected = selectRuntime("fx", f.root)
+    assert.equal(selected.enabled, true)
+    assert.ok(selected.paths.includes(CONFIG))
+    assert.equal(readFileSync(join(f.root, CONFIG), "utf8"), config.replace('"fx-worker": false', '"fx-worker": true'))
+    const selectedIndex = git(f.root, "write-tree")
+    assert.deepEqual(selectRuntime("fx", f.root), { enabled: true, paths: [] })
+    assert.equal(git(f.root, "write-tree"), selectedIndex)
+    assert.equal(selectRuntime("pi", f.root).enabled, false)
+    assert.deepEqual(snapshot(f.root, f.paths), before)
+    assert.equal(git(f.root, "write-tree"), index)
+  } finally { f.close() }
+})

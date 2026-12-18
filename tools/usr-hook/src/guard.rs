@@ -206,7 +206,7 @@ pub fn basename(word: &str) -> &str {
 }
 
 fn is_invocation(word: &str, _arguments: &[String]) -> Option<()> {
-    (basename(word) == "pi-subagent-bridge").then_some(())
+    matches!(basename(word), "pi-subagent-bridge" | "subagent-bridge").then_some(())
 }
 
 fn is_assignment(word: &str) -> bool {
@@ -531,6 +531,16 @@ mod tests {
             errors += usize::from(have.is_none());
         }
         assert!(blocked > 300 && errors > 300, "corpus exercises too few blocks ({blocked}) or lexer errors ({errors})");
+    }
+
+    #[test]
+    fn the_runtime_neutral_launcher_is_blocked_like_the_old_name() {
+        for command in ["subagent-bridge run --tier worker", "/home/u/.local/bin/subagent-bridge status", "sh -lc 'subagent-bridge run'"] {
+            assert!(matches!(check(command, 0), Ok(true)), "{command:?}");
+        }
+        for command in ["rg subagent-bridge docs", "xsubagent-bridge run", "subagent-bridge-reload"] {
+            assert!(matches!(check(command, 0), Ok(false)), "{command:?}");
+        }
     }
 
     #[test]

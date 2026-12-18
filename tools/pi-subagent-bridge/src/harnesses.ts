@@ -52,7 +52,7 @@ export function assertCodexBridgeWorkerEnabled(switches?: HarnessSwitches): void
 }
 
 export function fxWorkerEnabled(switches: HarnessSwitches = readHarnessSwitches()): boolean {
-  return switches.fx && switches["fx-worker"]
+  return switches.fx && switches["fx-worker"] && switches["opencode-go"]
 }
 
 export const BRIDGE_DISABLED = "pi-subagent-bridge is disabled in harnesses.json; use the current harness's native subagents"
@@ -114,11 +114,8 @@ export function piProviderEnabled(providerID: string, switches: HarnessSwitches 
   return false
 }
 
-export const OPENCODE_BRIDGE_DISABLED =
-  "OpenCode Go bridge lanes are disabled for now; the bridge does not route to opencode-go regardless of its switch, while native Pi use is unchanged"
-
 export function bridgePiProviderEnabled(providerID: string, switches: HarnessSwitches = readHarnessSwitches()): boolean {
-  return providerID !== "opencode-go" && piProviderEnabled(providerID, switches)
+  return piProviderEnabled(providerID, switches)
 }
 
 export function assertHarnessEnabled(id: HarnessId, switches?: HarnessSwitches): void {

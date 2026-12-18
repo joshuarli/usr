@@ -70,11 +70,13 @@ function startDescription(switches: typeof ALL_HARNESSES): string {
   } finally { fixture.close() }
 }
 
-test("start routes are listed from the enabled switches and read as disabled when the bridge is off", () => {
-  assert.match(startDescription(ALL_HARNESSES), /scout: codex then fx then pi; mechanic: codex then fx then pi; worker: codex then fx then pi; expert: pi, no fallback\)/)
+test("start routes are listed in policy order from the enabled switches and read as disabled when the bridge is off", () => {
+  assert.match(startDescription(ALL_HARNESSES), /scout: fx then codex then pi then pi; mechanic: fx then codex then pi then pi; worker: fx then codex then pi then pi; expert: pi, no fallback\)/)
   assert.match(startDescription({ ...ALL_HARNESSES, "fx-worker": false }),
-    /scout: codex then pi; mechanic: codex then pi; worker: codex then pi; expert: pi, no fallback\)/)
+    /scout: pi then codex then pi; mechanic: pi then codex then pi; worker: pi then codex then pi; expert: pi, no fallback\)/)
   assert.match(startDescription({ ...ALL_HARNESSES, fx: false }),
+    /scout: pi then codex then pi; mechanic: pi then codex then pi; worker: pi then codex then pi; expert: pi, no fallback\)/)
+  assert.match(startDescription({ ...ALL_HARNESSES, "opencode-go": false }),
     /scout: codex then pi; mechanic: codex then pi; worker: codex then pi; expert: pi, no fallback\)/)
   assert.match(startDescription({ ...ALL_HARNESSES, "pi-subagent-bridge": false }),
     /\(scout: disabled; mechanic: disabled; worker: disabled; expert: disabled\)/)
@@ -89,7 +91,7 @@ test("MCP input schemas are derived from the shared field list", () => {
   assert.equal(start.additionalProperties, false)
   assert.deepEqual(start.properties.scope, SCOPE_SCHEMA)
   assert.deepEqual(start.properties.tier, { type: "string", minLength: 1, maxLength: 8, enum: BRIDGE_TIERS })
-  assert.match(startDescription(ALL_HARNESSES), /scout: codex then fx then pi; mechanic: codex then fx then pi; worker: codex then fx then pi; expert: pi, no fallback\)/)
+  assert.match(startDescription(ALL_HARNESSES), /scout: fx then codex then pi then pi; mechanic: fx then codex then pi then pi; worker: fx then codex then pi then pi; expert: pi, no fallback\)/)
   assert.deepEqual(toolSchema("steer").required, ["cwd", "session_id", "note"])
   for (const name of COMMAND_NAMES) {
     const sample = { cwd: "/w", title: "t", tier: "scout", scope: { ...scope, writable_paths: [] }, brief: "b", session_id, feedback: "f", note: "n", question_id: "q", message: "answer" }

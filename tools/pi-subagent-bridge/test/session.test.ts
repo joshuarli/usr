@@ -7,7 +7,7 @@ import { join } from "node:path"
 import type { PiPort } from "../src/bridge.ts"
 import { codexSession } from "../src/codex.ts"
 import type { LaunchRequest } from "../src/launch.ts"
-import { makeHybridBridge } from "./harness-fixtures.ts"
+import { GO_OFF, makeHybridBridge } from "./harness-fixtures.ts"
 import { inspectStored } from "../src/inspect.ts"
 import { Scratch, realDeps, runFor, writeLog, writeSession, type Repo } from "./worker-fixtures.ts"
 import {
@@ -321,7 +321,7 @@ test("a Pi fallback from a quota-failed codex record is blocked without touching
   const calls: string[] = []
   const codex = { available: () => false, start: () => { throw new Error("unexpected") }, status: () => failed, cancel: () => false, session: codexSession }
   const fromCodex = realShape(repo, 3, await scratch.gone(), [])
-  const first = await makeHybridBridge(piAdapter(recordingApi(calls)), codex).status(repo.cwd, fromCodex)
+  const first = await makeHybridBridge(piAdapter(recordingApi(calls)), codex, undefined, undefined, GO_OFF).status(repo.cwd, fromCodex)
   assert.equal(first.state, "blocked_fallback")
   assert.match(String(first.fallback_notice ?? ""), /Fallback blocked/)
   assert.match(JSON.parse(readFileSync(join(repo.directory, fromCodex + ".json"), "utf8")).fallback_blocked, /Pinned Pi fallback models are unavailable/)

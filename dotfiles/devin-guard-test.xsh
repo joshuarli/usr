@@ -32,6 +32,9 @@ proc exec_call(command: Str) -> Call {
 proc bridge_attempts() -> Result[Unit, Error] {
   for command in [
     "pi-subagent-bridge run --tier worker",
+    "subagent-bridge run --tier worker",
+    "~/.local/bin/subagent-bridge run",
+    "sh -lc 'subagent-bridge run'",
     "~/.local/bin/pi-subagent-bridge run",
     "'/a path/not installed/pi-subagent-bridge' run",
     "PATH=/somewhere pi-subagent-bridge run",

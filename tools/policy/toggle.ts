@@ -6,7 +6,7 @@ import { policyForHarnesses } from "../pi-subagent-bridge/src/policy.ts"
 import { gateGenerate } from "./claim.ts"
 import { renderOutputs, writeOutputs, type Output } from "./generate.ts"
 
-type ToggleSwitch = "pi-subagent-bridge" | "devin-free" | "codex-bridge-worker"
+type ToggleSwitch = "pi-subagent-bridge" | "devin-free" | "codex-bridge-worker" | "fx-worker"
 const CONFIG = "harnesses.json"
 
 function git(root: string, ...args: string[]): string {
@@ -42,8 +42,14 @@ function stage(root: string, outputs: readonly Output[]): string[] {
 
 /** Toggle only the authored boolean; preserve existing staged edits in its projections. */
 export function toggleSwitch(root: string, id: ToggleSwitch): { enabled: boolean; paths: string[] } {
+  return setSwitch(root, id)
+}
+
+/** Set an explicit value, or toggle when omitted. No writes or staging on an idempotent selection. */
+export function setSwitch(root: string, id: ToggleSwitch, value?: boolean): { enabled: boolean; paths: string[] } {
   const { config: previous, switches } = currentSwitches(root)
-  const enabled = !switches[id]
+  const enabled = value ?? !switches[id]
+  if (enabled === switches[id]) return { enabled, paths: [] }
   const pattern = new RegExp(`("${id}"\\s*:\\s*)(true|false)\\b`, "g")
   if ([...previous.matchAll(pattern)].length !== 1) throw new Error(`harnesses.json must contain one ${id} boolean`)
   const content = previous.replace(pattern, `$1${enabled}`)
