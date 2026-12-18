@@ -11,7 +11,7 @@ export const OPENROUTER_PREFLIGHT_TTL_MS = 5 * 60 * 1000
 const KEY_PATTERN = /^sk-or-v1-[A-Za-z0-9_-]+$/
 
 export const OPENROUTER_MISSING_KEY =
-  "OpenRouter credentials are not configured in this worker (vault OPENROUTER_API_KEY unavailable; run `vault set OPENROUTER_API_KEY`, then `vault unlock --for 8h` or start the worker through `vault OPENROUTER_API_KEY --`); admission refused"
+  "OpenRouter credentials are not configured in this worker (vault OPENROUTER_API_KEY unavailable; run `vault set OPENROUTER_API_KEY`, then `vault unlock --for 30d` (the longest lease) or start the worker through `vault OPENROUTER_API_KEY --`); admission refused"
 
 const VAULT_FAILURE_CACHE_MS = 60_000
 let vaultFailureUntil = 0
