@@ -228,8 +228,10 @@ function shellDecision(params: unknown): ShellDecision | null {
   if (name !== "shell" || !recordValue(rawInput)) return null
   if (rawInput.action === "interact" || rawInput.action === "stop") return { optionId: "allow_once" }
   if (rawInput.action !== "run" || typeof rawInput.command !== "string") return null
-  const reason = shellRule(rawInput.command)
-  return reason === null ? { optionId: "allow_once" } : { optionId: "reject_once", reason }
+  try {
+    const reason = shellRule(rawInput.command)
+    return reason === null ? { optionId: "allow_once" } : { optionId: "reject_once", reason }
+  } catch (error) { return { optionId: "reject_once", reason: "shell rule failed: " + String(error) } }
 }
 function handle(message: Record<string, unknown>): void {
   const id = message.id, method = message.method

@@ -974,6 +974,7 @@ for (const [name, hook, option] of [
   ["approves a writer's compound shell command", "#!/bin/sh\nexit 0\n", "allow_once"],
   ["rejects a command the shared shell rule denies and lets the run continue",
     `#!/bin/sh\nprintf '%s' '{"hookSpecificOutput":{"permissionDecision":"deny","permissionDecisionReason":"use rg"}}'\n`, "reject_once"],
+  ["rejects a command when the shell rule gives an unreadable answer", "#!/bin/sh\necho not-json\n", "reject_once"],
 ] as const) test(`the ACP supervisor ${name}`, async t => {
   const f = acpFixture(t, 'shell:git add -A && git commit -m "fix: x"')
   mkdirSync(join(f.scratch.path, ".local/bin"), { recursive: true })
