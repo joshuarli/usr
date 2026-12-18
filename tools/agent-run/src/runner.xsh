@@ -74,7 +74,10 @@ export proc lock_run(run_dir: Path) -> Result[RunLock, Error] {
   # XSH has no lock call, so a child takes the lock on a descriptor it inherits from this
   # process. Perl ships with macOS, which has no flock(1); flock(1) covers hosts without perl.
   let inherited = unix.duplicate_fd(0, 10)?
-  unix.redirect_fd(inherited, fp"{run_dir}/.run.lock", true, true)?
+  if let Err(failure) = unix.redirect_fd(inherited, fp"{run_dir}/.run.lock", true, true) {
+    let _ = unix.close_fd(inherited)
+    return Err(failure)
+  }
   let script = "if command -v perl >/dev/null 2>&1; then " +
     r"""exec perl -MFcntl=:flock -e '$SIG{ALRM} = sub { exit 75 }; alarm $ARGV[1]; open(my $f, ">&=", $ARGV[0]) or die "agent-run: lock descriptor: $!\n"; flock($f, LOCK_EX) or die "agent-run: flock: $!\n"' """ +
     f"{inherited} {LOCK_WAIT_SECONDS}; fi; " +

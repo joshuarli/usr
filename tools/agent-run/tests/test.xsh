@@ -264,6 +264,10 @@ if [ -n "${FAKE_SSH_REQUIRE_LOCK:-}" ] && perl -MFcntl=:flock -e 'open(my $f, ">
   echo "run directory lock not held" >&2
   exit 99
 fi
+if [ -n "${FAKE_SSH_HANG:-}" ]; then
+  echo "$$" > "$FAKE_SSH_HANG"
+  exec sleep 30
+fi
 exec sh -c "$*"
 """
   write_exec(fp"{fake_bin}/ssh", ssh_script)
@@ -1486,6 +1490,13 @@ proc test_claude_run_directory_lock(launcher: Path, scratch: Path) -> Result[Uni
   let waited_out = invoke(p"/bin/sh", ["-c", hold, "sh", f"{out.display()}/.run.lock", order.display(), launcher.display(), out.display()], rig_env(r, {}))?
   assert_eq_int("the holder and the waiting status finish", waited_out.code, 0)?
   assert_eq_str("status waits for a live holder to release the lock", order.read_text()?, "held\nreleased\nstatus 0\n")?
+  let hung = fp"{r.root}/hung-ssh"
+  let crash = "FAKE_SSH_HANG=\"$1\" \"$2\" status \"$3\" --json > /dev/null 2>&1 & l=$!; " +
+    "while ! [ -s \"$1\" ]; do sleep 0.1; done; kill -9 \"$l\"; wait \"$l\"; " +
+    "\"$2\" status \"$3\" --json > /dev/null; echo \"status $?\"; " +
+    "c=$(cat \"$1\"); if kill -0 \"$c\" 2> /dev/null; then echo 'ssh alive'; kill \"$c\"; else echo 'ssh gone'; fi"
+  let crashed = invoke(p"/bin/sh", ["-c", crash, "sh", hung.display(), launcher.display(), out.display()], rig_env(r, {}))?
+  assert_eq_str("a launcher killed while holding the lock leaves it free, though its ssh child lives on", crashed.stdout, "status 0\nssh alive\n")?
   Ok()
 }
 
