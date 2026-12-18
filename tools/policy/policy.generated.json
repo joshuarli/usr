@@ -532,7 +532,7 @@
       "gemini-4-neon-high",
       "gemini-4-neon-medium",
       "gemini-4-neon-low",
-      "gemini-4-hydrogen-low"
+      "gemini-helium-low"
     ],
     "main": {
       "model": "gemini-4-neon-high",
@@ -545,13 +545,13 @@
     "tiers": {
       "scout": {
         "name": "usr-scout",
-        "model": "gemini-4-hydrogen-low",
+        "model": "gemini-helium-low",
         "effort": "low",
         "selector": "flash"
       },
       "mechanic": {
         "name": "usr-mechanic",
-        "model": "gemini-4-hydrogen-low",
+        "model": "gemini-helium-low",
         "effort": "low",
         "selector": "flash"
       },
