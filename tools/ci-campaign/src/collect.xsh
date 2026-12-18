@@ -898,6 +898,70 @@ export proc collect(opts: cmdline.Opts) -> Result[Int, Error] {
   Ok(0)
 }
 
+## Print job diagnostics for one attempt in a saved receipt; this is not a gate verdict.
+export proc inspect(opts: cmdline.Opts) -> Result[Int, Error] {
+  let file = cmdline.text(opts, "receipts") ?? ""
+  let bundle = check_receipts(model.load_json(fp"{file}")?, file)?
+  let run_doc = jv.as_object(jv.member(bundle, "run"), "receipts run")?
+  let repo = jv.opt_str_field(bundle, "repo") ?? ""
+  let run_id = jv.opt_str_field(bundle, "run_id") ?? ""
+  let head = jv.opt_str_field(bundle, "head_sha") ?? ""
+  if run_id != evidence.py_text(jv.member(run_doc, "id")) or head != (jv.opt_str_field(run_doc, "head_sha") ?? "") {
+    return Err(invalid("receipt run ID or head does not match its run metadata"))
+  }
+  let latest = jv.strict_int(jv.member(run_doc, "run_attempt")) ?? 0
+  let attempt = cmdline.whole(opts, "attempt") ?? latest
+  let limit = cmdline.whole(opts, "limit") ?? 10
+  if attempt < 1 or attempt > latest { return Err(invalid("attempt is not in this receipt's run history")) }
+  if limit < 1 { return Err(invalid("--limit must be positive")) }
+  let page = jv.as_object(jv.member(bundle, "jobs"), "receipts jobs")?
+  let raw = jv.as_list(jv.member(page, "jobs"), "receipts jobs")?
+  if jv.strict_int(jv.member(page, "total_count")) != raw.len() {
+    return Err(invalid("incomplete jobs receipt: its row count does not match total_count"))
+  }
+  var rows: List[Map[Any]] = []
+  for item in raw { rows = rows.push(jv.as_object(item, "receipts job")?) }
+  reject_duplicates("jobs", rows)?
+  var ranked: List[InspectJob] = []
+  for i in range(rows.len()) {
+    let job = rows[i]
+    let receipt = evidence.job_receipt(job, "receipts job " + f"{i}")?
+    if receipt.repo != repo or receipt.run_id != run_id or receipt.head_sha != head or (receipt.run_attempt < 1 or receipt.run_attempt > latest) {
+      return Err(invalid("receipt job does not match its repository, run, head or attempt"))
+    }
+    if receipt.run_attempt != attempt { continue }
+    let successful = receipt.status == "completed" and receipt.conclusion == "success"
+    let raw_elapsed = observe.step_duration(receipt.started_at, receipt.completed_at)
+    let elapsed = if receipt.status == "completed" and receipt.conclusion != "skipped" and raw_elapsed != null and raw_elapsed >= 0.0 { raw_elapsed } else { null }
+    let raw_wait = observe.step_duration(receipt.created_at, receipt.started_at)
+    let wait_seconds = if receipt.conclusion != "skipped" and raw_wait != null and raw_wait >= 0.0 { raw_wait } else { null }
+    var value = summarize_job(job, receipt)?
+    value = value.set("duration_s", elapsed).set("job_created_to_started_s", wait_seconds)
+    ranked = ranked.push(InspectJob(id: receipt.id, rank: (0.0 - ((elapsed ?? -1.0) * 1000.0)).floor()?, retain: !successful or elapsed == null, value: value))
+  }
+  if ranked.len() == 0 { return Err(invalid("receipt has no job observations for the selected attempt")) }
+  var jobs: List[Map[Any]] = []
+  var normal = 0
+  var omitted = 0
+  let by_id = ranked |> sort-by .id
+  for job in (by_id |> sort-by .rank) {
+    if job.retain or normal < limit {
+      jobs = jobs.push(job.value)
+      if !job.retain { normal += 1 }
+    } else { omitted += 1 }
+  }
+  let report: Map[Any] = {
+    repo: repo, run_id: run_id, head_sha: head, run_attempt: attempt, latest_receipt_attempt: latest,
+    event: jv.opt_str_field(run_doc, "event"), run_created_at: jv.opt_str_field(run_doc, "created_at"),
+    fetched_at: jv.opt_str_field(bundle, "fetched_at"), observed_jobs: ranked.len(),
+    omitted_successful_jobs: omitted, jobs: jobs,
+  }
+  io.write_stdout(pyjson.dumps_compact(report)? + "\n")?
+  Ok(0)
+}
+
+type InspectJob = {id: Int, rank: Int, retain: Bool, value: Map[Any]}
+
 ## Fetch a run's provider data into a receipts bundle.
 export proc fetch(opts: cmdline.Opts) -> Result[Int, Error] {
   let repo = cmdline.text(opts, "repo") ?? ""

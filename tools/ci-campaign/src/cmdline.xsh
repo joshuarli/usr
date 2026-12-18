@@ -783,6 +783,17 @@ pure commands() -> List[CommandSpec] {
       ],
     ),
     CommandSpec(
+      name: "inspect",
+      description: "Print JSON timings and outcomes for jobs in one saved workflow attempt.",
+      example: "--receipts receipts.json --attempt 1",
+      details: "Defaults to the receipt's latest attempt. Job creation-to-start time may include dependency waits; this does not infer gate policy or workflow conclusions.",
+      options: [
+        option("--receipts", KindText, true, [], null, "bundle written by fetch"),
+        option("--attempt", KindWhole, false, [], null, "attempt number (default: latest recorded run attempt)"),
+        option("--limit", KindWhole, false, [], "10", "maximum timed successful jobs; keep all other jobs"),
+      ],
+    ),
+    CommandSpec(
       name: "collect",
       description: "Normalize fetched receipts or provider dumps into evidence.",
       example: "--receipts receipts.json --repo OWNER/REPO --run-id 123 --head bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb --scenario pr --out evidence.json",

@@ -14,6 +14,18 @@ The command reference includes an example for each subcommand.
 - [Collect and compare evidence](../../dotfiles/base/.agents/skills/optimize-ci/references/evidence.md).
 - [Register, screen, confirm, and resume experiments](../../dotfiles/base/.agents/skills/optimize-ci/references/campaign.md).
 
+For a quick run diagnosis, fetch a receipt and inspect it without a campaign or gate policy:
+
+```sh
+ci-campaign fetch --repo OWNER/REPO --run-id 123 --out receipts.json
+ci-campaign inspect --receipts receipts.json --limit 10
+```
+
+Use `--attempt N` for an earlier attempt present in that receipt. The JSON
+keeps abnormal and untimed jobs, lists selected jobs' steps, and counts
+omitted timed successes. Job creation-to-start time can include dependency
+waiting. This is provider job observation, not a required-gate or critical-path verdict.
+
 The campaign coordinator is the sole writer of each record. Files are
 replaced atomically. Use `status` for JSON and `context` for the resume
 brief. An exit status of 0 means the command completed. Read the verdict
