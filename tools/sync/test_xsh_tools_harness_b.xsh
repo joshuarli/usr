@@ -498,12 +498,14 @@ proc fx_release(c: xp.Case, tag: Str = "", sums: FxSums = .SumsOk, members: List
   if feed { rig.feed(c, "laputa-systems/fx", [[chosen, "2026-01-02T00:00:00Z"]])? }
   let picked = if let given = members { given } else { fx_members(c, chosen)? }
   let packed = if let given = body { given } else { rig.packed(c, picked, .Xz)? }
-  rig.put(c, f"{base}/{asset}", packed, extra)?
+  var served = extra
+  if "etag" not in served { served = served.set("etag", "\"fx\"") }
+  rig.put(c, f"{base}/{asset}", packed, served)?
   rig.unserve(c, f"{base}/SHA256SUMS")?
   let digest = rig.digest(packed)
   if sums == .SumsOk { rig.put_text(c, f"{base}/SHA256SUMS", f"{digest}  {asset}\n")? }
   if sums == .SumsBare { rig.put_text(c, f"{base}/SHA256SUMS", digest)? }
-  if sums == .SumsShort { rig.put_text(c, f"{base}/SHA256SUMS", "abc  x\n")? }
+  if sums == .SumsShort { rig.put_text(c, f"{base}/SHA256SUMS", f"abc  {asset}\n")? }
   if sums == .SumsNonHex { rig.put_text(c, f"{base}/SHA256SUMS", "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz  " + asset + "\n")? }
   if sums == .SumsEmpty { rig.put_text(c, f"{base}/SHA256SUMS", "\n")? }
   if sums == .SumsUpper { rig.put_text(c, f"{base}/SHA256SUMS", f"{digest.upper()}  {asset}\n")? }
@@ -1002,7 +1004,7 @@ proc ghostty_custom_refusals(c: xp.Case) -> Result[Unit, Error] {
     GhosttyRefusal(name: "no asset", fault: .GhNoAsset, fragment: f"{asset} is not available in release-1", unchecked: true),
     GhosttyRefusal(name: "download", fault: .GhDownload, fragment: "download failed", unchecked: false),
     GhosttyRefusal(name: "no sums", fault: .GhNoSums, fragment: "SHA256SUMS download failed", unchecked: false),
-    GhosttyRefusal(name: "unlisted", fault: .GhUnlisted, fragment: "checksum mismatch", unchecked: false),
+    GhosttyRefusal(name: "unlisted", fault: .GhUnlisted, fragment: f"{GHOSTTY_ASSET} is not available for darwin/aarch64 in the newest 1 release(s): release-1", unchecked: true),
     GhosttyRefusal(name: "mismatch", fault: .GhMismatch, fragment: "checksum mismatch", unchecked: false),
     GhosttyRefusal(name: "bad image", fault: .GhBadImage, fragment: "release image is invalid", unchecked: false),
     GhosttyRefusal(name: "ditto", fault: .GhDitto, fragment: "release archive is invalid", unchecked: false),
@@ -1560,6 +1562,7 @@ const LINUX_ONLY = "test_fx_folder_keeps_the_set_group_id_bit_its_home_passes_do
 const UNRECORDED = [
   "test_agent_desktop_retains_two_releases",
   "test_pins_ignore_newer_releases",
+  "test_a_newer_release_without_this_platform_is_skipped_and_a_pin_stays_strict",
 ]
 
 proc recorded_cases() -> Result[List[Str], Error] {
@@ -1610,6 +1613,33 @@ proc pins_ignore_newer_releases(c: xp.Case) -> Result[Unit, Error] {
   Ok()
 }
 
+# The newest fx release is still waiting for this platform's archive, so an unpinned sync takes the older complete release; a pin to a release without the asset stays refused and names what that release lists.
+proc a_newer_release_without_this_platform_is_skipped_and_a_pin_stays_strict(c: xp.Case) -> Result[Unit, Error] {
+  start(c)?
+  begin(c)?
+  let asset = fx_release(c, "release-1")?
+  let packed = fx_pack(c, "release-1")?
+  let _ = fx_release(c, "release-2")?
+  rig.feed(c, "laputa-systems/fx", [["release-2", "2026-01-03T00:00:00Z"], ["release-1", "2026-01-02T00:00:00Z"]])?
+  rig.unserve(c, f"{FX_BASE}/release-2/{asset}")?
+  rig.sums(c, f"{FX_BASE}/release-2", listed("fx-0.0.20-x86_64-unknown-linux-musl.tar.xz", ZEROS))?
+  rig.put(c, f"{FX_BASE}/release-1/{asset}", packed, {etag: "\"one\""})?
+  let fell_back = step_unchecked(c, ["fx"], 0)?
+  xp.has("skip line", fell_back.stderr.join(separator: "\n"), f"! fx: newest release release-2 has no {asset} for darwin/aarch64 (not in its SHA256SUMS); using release-1")?
+  xp.expect(rig.content_of(fell_back.home.get(".local/state/dl/fx")?).starts_with("release-1:"), "the incomplete newest release was not skipped")?
+
+  begin(c)?
+  let _ = fx_release(c, "release-1")?
+  let _ = fx_release(c, "release-2")?
+  rig.feed(c, "laputa-systems/fx", [["release-2", "2026-01-03T00:00:00Z"], ["release-1", "2026-01-02T00:00:00Z"]])?
+  rig.unserve(c, f"{FX_BASE}/release-1/{asset}")?
+  rig.sums(c, f"{FX_BASE}/release-1", listed("other.tar.xz", ZEROS))?
+  pin_tool(c, "fx", "laputa-systems/fx", "release-1", asset, rig.digest(packed))?
+  let pinned = step_unchecked(c, ["fx"], 1)?
+  xp.has("pin", pinned.stderr.join(separator: "\n"), f"{asset} download failed; pinned release release-1: its SHA256SUMS lists other.tar.xz")?
+  xp.expect(".local/bin/fx" not in pinned.home, "a release other than the pinned one was installed")
+}
+
 proc dispatch(c: xp.Case) -> Result[Unit, Error] {
   match c.name[OWNER.byte_len()..c.name.byte_len()] {
     "test_antigravity_installs_keeps_and_refuses_like_python" => antigravity_installs_keeps_and_refuses(c)
@@ -1632,6 +1662,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "test_ghostty_custom_platform_refusal_and_redirected_skip" => ghostty_custom_platform_refusal_and_redirected_skip(c)
     "test_agent_desktop_retains_two_releases" => agent_desktop_retains_two_releases(c)
     "test_pins_ignore_newer_releases" => pins_ignore_newer_releases(c)
+    "test_a_newer_release_without_this_platform_is_skipped_and_a_pin_stays_strict" => a_newer_release_without_this_platform_is_skipped_and_a_pin_stays_strict(c)
     "test_agent_desktop_installs_repeats_and_upgrades_like_python" => agent_desktop_installs_repeats_and_upgrades(c)
     "test_agent_desktop_release_discovery_refusals_match_python" => agent_desktop_release_discovery_refusals(c)
     "test_agent_desktop_archive_and_bundle_refusals_match_python" => agent_desktop_archive_and_bundle_refusals(c)

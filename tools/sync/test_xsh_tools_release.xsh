@@ -413,7 +413,7 @@ proc archive_refusals_and_kept_installs(c: xp.Case) -> Result[Unit, Error] {
   for platform in ["darwin", "linux"] {
     use_platform(c, platform)?
     let stem = f"fastermod-{target(c, "fastermod")?}"
-    let rows = [["no release", "install fastermod skipped: no release found", "kept"], ["unavailable", f"{stem} archive is not available in v1", "kept"],
+    let rows = [["no release", "install fastermod skipped: no release found", "kept"], ["unavailable", f"{stem} archive is not available for {platform}/{arch_of(platform)} in the newest 1 release(s): v1", "kept"],
                 ["download", f"{stem}.tar.xz is not available in v1", ""], ["member", f"{stem}.tar.xz does not contain {stem}", ""], ["not an archive", "does not contain", ""]]
     for row in rows {
       let kept = row[2] == "kept"
@@ -496,6 +496,68 @@ proc commands_run_with_the_managed_nodejs_first_on_path(c: xp.Case) -> Result[Un
 }
 
 
+proc other_stem(c: xp.Case, tool: Str) -> Result[Str, Error] {
+  Ok(if platform_of(c)? == "darwin" { f"{tool}-x86_64-unknown-linux-musl" } else { f"{tool}-aarch64-apple-darwin" })
+}
+
+# A feed of `tags`, newest first. A tag in `complete` publishes this host's archive, as every other tag publishes only another platform's, as a producer does while its macOS job is still pending or was cancelled; `sums` serves each release's SHA256SUMS, otherwise the archives alone say what exists.
+proc serve_releases(c: xp.Case, tool: Str, options: Map[Any]) -> Result[Unit, Error] {
+  let tags = strings((options.get("tags") ?? ["release-1"]).require(List[Any])?)?
+  let complete = strings((options.get("complete") ?? ["release-1"]).require(List[Any])?)?
+  let with_sums = (options.get("sums") ?? true).require(Bool)?
+  let owner = owner_of(tool)
+  var rows: List[List[Str]] = []
+  var index = 0
+  for tag in tags {
+    rows = rows.push([tag, f"2026-03-{30 - index}T00:00:00Z"])
+    index += 1
+  }
+  feed(c, f"{owner[0]}/{owner[1]}", rows)?
+  let mine = f"{tool}-{target(c, tool)?}"
+  let other = other_stem(c, tool)?
+  for tag in tags {
+    let base = f"https://github.com/{owner[0]}/{owner[1]}/releases/download/{tag}"
+    let name = if tag in complete { mine } else { other }
+    put_url(c, f"{base}/{name}.tar.xz", archive_of(c, "tar.xz", [regular(name, program(tool, if tag in complete { tag } else { "pending" }))])?, etag_extra(f"\"{tag}\"", {}))?
+    if with_sums { sums(c, base, [[f"{name}.tar.xz", ONES]])? }
+  }
+  Ok()
+}
+
+proc newest_complete_release(c: xp.Case) -> Result[Unit, Error] {
+  for platform in ["darwin", "linux"] { newest_complete_release_on(c, platform)? }
+  Ok()
+}
+
+proc newest_complete_release_on(c: xp.Case, platform: Str) -> Result[Unit, Error] {
+  use_platform(c, platform)?
+  let host = f"{platform}/{arch_of(platform)}"
+  let stem = f"vault-{target(c, "vault")?}"
+  let skip = "! vault: newest release release-4 has no "
+  let listed: Map[Any] = {tags: ["release-4", "release-3"], complete: ["release-3"]}
+  let steps = compare(c, doer, ["vault"], [plan("releases", 0, listed), plan("noop")])?
+  xp.same_json(f"{platform} fallback", states(steps[0])?, ["applied"])?
+  xp.same_json(f"{platform} skip line", fresh_lines(steps[0], "! vault: "), [f"{skip}{stem}.tar.xz for {host} (not in its SHA256SUMS); using release-3"])?
+  xp.same_json(f"{platform} installed", entry_of(steps[0], ".local/bin/vault")?, file_row(0o711, fingerprint("vault", "release-3")))?
+  xp.same_json(f"{platform} status", states(steps[1])?, ["current"])?
+  xp.same_int(f"{platform} current", count_of(steps[1].stderr, "vault is current (release-3)"), 1)?
+  xp.same_json(f"{platform} repeat home", steps[1].home, steps[0].home)?
+  let unpublished: Map[Any] = {tags: ["release-2", "release-1"], complete: ["release-1"], sums: false}
+  let probed = compare(c, doer, ["vault"], [plan("releases", 0, unpublished)])?
+  xp.same_json(f"{platform} probed skip line", fresh_lines(probed[0], "! vault: "), ["! vault: newest release release-2 has no " + f"{stem}.tar.xz for {host} (not published); using release-1"])?
+  xp.same_json(f"{platform} probed", entry_of(probed[0], ".local/bin/vault")?, file_row(0o711, fingerprint("vault", "release-1")))?
+  let current: Map[Any] = {tags: ["release-2", "release-1"], complete: ["release-2", "release-1"]}
+  let newest = compare(c, doer, ["vault"], [plan("releases", 0, current)])?
+  xp.same_json(f"{platform} complete newest", fresh_lines(newest[0], "! vault: "), [])?
+  xp.same_json(f"{platform} newest installed", entry_of(newest[0], ".local/bin/vault")?, file_row(0o711, fingerprint("vault", "release-2")))?
+  let none_published: Map[Any] = {tags: [f"release-{12 - index}" for index in range(12)], complete: []}
+  let refused = compare(c, doer, ["vault"], [plan("releases", 1, none_published)])?
+  let examined = [f"release-{12 - index}" for index in range(10)].join(separator: ", ")
+  expect_failure(refused[0], [f"{stem} archive is not available for {host} in the newest 10 release(s): {examined}"])?
+  xp.lacks("older releases", details(refused[0])?[0], "release-2")?
+  xp.expect(".local/bin/vault" not in refused[0].home, f"{platform}: a launcher was installed from an incomplete release")
+}
+
 proc raw(c: xp.Case, options: Map[Any]) -> Result[Str, Error] {
   let tag = (options.get("tag") ?? "v1").require(Str)?
   let etag = (options.get("etag") ?? "\"one\"").require(Str)?
@@ -534,7 +596,7 @@ proc raw_stuff_release_on(c: xp.Case, platform: Str) -> Result[Unit, Error] {
   xp.has("current", steps[1].stderr.join(separator: "\n"), " is current (v1)")?
   xp.same_json("v2", entry_of(steps[2], ".local/bin/stuff")?, file_row(0o711, fingerprint("stuff", "v2")))?
   xp.same("record", entry_of(steps[2], ".local/state/dl/stuff")?[0].require(Str)?, "file")?
-  let refusals: List[List[Any]] = [["sums missing", {sums: "none"}, "SHA256SUMS download failed"], ["sums unlisted", {sums: "unlisted"}, f"{asset} is not listed in SHA256SUMS"],
+  let refusals: List[List[Any]] = [["sums missing", {sums: "none"}, "SHA256SUMS download failed"], ["sums unlisted", {sums: "unlisted"}, f"{asset} archive is not available for {platform}/{arch_of(platform)} in the newest 1 release(s): v1"],
                                    ["digest", {sums: "wrong"}, f"{asset} checksum mismatch"], ["download", {status_unranged: 500}, f"{asset} is not available in v1"]]
   for row in refusals {
     let refused = compare(c, doer, ["stuff"], [plan("raw", 1, row[1])])?
@@ -630,7 +692,7 @@ proc sha_prerelease_tools_on(c: xp.Case, platform: Str) -> Result[Unit, Error] {
   xp.same_json("img record", entry_of(steps[2], ".local/state/dl/img")?, file_row(0o644, digest(bytes_of(f"release-{OTHER_SHA}:\"two\"\n"))))?
   let stem = img_stem(c)?
   let base = f"https://github.com/joshuarli/img/releases/download/release-{SHA}"
-  let refusals = [["digest", "release checksum mismatch"], ["unlisted", f"{stem}.tar.xz is not listed in SHA256SUMS"], ["sums", "SHA256SUMS download failed"],
+  let refusals = [["digest", "release checksum mismatch"], ["unlisted", f"{stem} archive is not available for {platform}/{arch_of(platform)} in the newest 1 release(s): release-{SHA}"], ["sums", "SHA256SUMS download failed"],
                   ["download", f"{stem}.tar.xz download failed"], ["member", f"{stem}.tar.xz does not contain {stem}"], ["tag", "no valid release-<sha> prerelease found"],
                   ["no feed", "no valid release-<sha> prerelease found"], ["archive", f"{base}/{stem} archive is unreachable"]]
   for row in refusals {
@@ -1313,6 +1375,7 @@ proc doer(c: xp.Case, name: Str, arg: Any) -> Result[Unit, Error] {
       let _ = release(c, "fastermod")?
       Ok()
     }
+    "releases" => serve_releases(c, "vault", options_of(arg)?)
     "raw" => {
       let _ = raw(c, options_of(arg)?)?
       Ok()
@@ -1344,7 +1407,7 @@ proc cases() -> Result[List[Str], Error] {
   var found: List[Str] = []
   for name in ["generic_release_tools_install_repeat_and_replace_like_python", "archive_refusals_and_kept_installs_match_python", "a_directory_at_the_launcher_is_not_an_install",
                "a_missing_quarantine_tool_fails_like_python", "failed_signing_leaves_the_staged_file_like_python", "commands_run_with_the_managed_nodejs_first_on_path",
-               "raw_stuff_release_matches_python", "sha_prerelease_tools_match_python", "zzz_matches_python", "cargo_llvm_cov_matches_python",
+               "the_newest_complete_release_is_installed_when_the_newest_lacks_this_platform", "raw_stuff_release_matches_python", "sha_prerelease_tools_match_python", "zzz_matches_python", "cargo_llvm_cov_matches_python",
                "macos_only_tools_are_skipped_on_linux_like_python", "mactop_and_view_install_their_apps_like_python", "unmanaged_apps_and_agents_are_refused_untouched_like_python",
                "recorded_apps_upgrade_and_changed_ones_are_refused_like_python", "recorded_links_and_unrecorded_apps_beside_other_records_are_refused_like_python",
                "rollback_failures_are_appended_to_the_original_like_python", "an_unmanaged_app_that_appears_during_signing_survives_like_python"] {
@@ -1366,6 +1429,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "a_missing_quarantine_tool_fails_like_python" => a_missing_quarantine_tool_fails(c)
     "failed_signing_leaves_the_staged_file_like_python" => failed_signing_leaves_the_staged_file(c)
     "commands_run_with_the_managed_nodejs_first_on_path" => commands_run_with_the_managed_nodejs_first_on_path(c)
+    "the_newest_complete_release_is_installed_when_the_newest_lacks_this_platform" => newest_complete_release(c)
     "raw_stuff_release_matches_python" => raw_stuff_release(c)
     "sha_prerelease_tools_match_python" => sha_prerelease_tools(c)
     "zzz_matches_python" => zzz(c)

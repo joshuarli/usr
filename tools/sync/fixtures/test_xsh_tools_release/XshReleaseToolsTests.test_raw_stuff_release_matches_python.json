@@ -193,15 +193,14 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install stuff skipped: stuff-aarch64-apple-darwin is not listed in SHA256SUMS",
+     "detail": "RuntimeError: install stuff skipped: stuff-aarch64-apple-darwin archive is not available for darwin/aarch64 in the newest 1 release(s): v1",
      "name": "tool:stuff",
      "state": "failed"
     }
    ]
   },
   "stderr": [
-   "↓ Downloading stuff-aarch64-apple-darwin ...",
-   "✗ Skipping stuff: stuff-aarch64-apple-darwin is not listed in SHA256SUMS"
+   "✗ Skipping stuff: stuff-aarch64-apple-darwin archive is not available for darwin/aarch64 in the newest 1 release(s): v1"
   ],
   "stdout": [],
   "tree": {
@@ -739,15 +738,14 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install stuff skipped: stuff-x86_64-unknown-linux-musl is not listed in SHA256SUMS",
+     "detail": "RuntimeError: install stuff skipped: stuff-x86_64-unknown-linux-musl archive is not available for linux/x86_64 in the newest 1 release(s): v1",
      "name": "tool:stuff",
      "state": "failed"
     }
    ]
   },
   "stderr": [
-   "↓ Downloading stuff-x86_64-unknown-linux-musl ...",
-   "✗ Skipping stuff: stuff-x86_64-unknown-linux-musl is not listed in SHA256SUMS"
+   "✗ Skipping stuff: stuff-x86_64-unknown-linux-musl archive is not available for linux/x86_64 in the newest 1 release(s): v1"
   ],
   "stdout": [],
   "tree": {
