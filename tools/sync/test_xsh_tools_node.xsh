@@ -1415,6 +1415,7 @@ proc cases() -> Result[List[Str], Error] {
   found = found.push("XshFetchAuthorizationTests.test_the_token_is_sent_only_where_python_sends_it")
   found = found.push("XshFetchAuthorizationTests.test_the_header_is_present_on_api_github_com_and_absent_elsewhere")
   found = found.push("XshFetchAuthorizationTests.test_lookup_and_connect_failures_retry_then_fail")
+  found = found.push("XshFetchAuthorizationTests.test_a_silent_server_times_out_and_is_retried")
   Ok(found)
 }
 
@@ -1430,6 +1431,19 @@ proc lookup_and_connect_failures_retry_then_fail(c: xp.Case) -> Result[Unit, Err
   match sync_fetch.download_https("https://192.0.2.1/", 1024, fp"{c.root}/unroutable", 60s, 30s) {
     Ok(_) => xp.fail("unroutable address: unexpected success")?
     Err(failure) => xp.expect(sync_fetch.retryable(failure), "unroutable address: the connection used the whole request timeout")?
+  }
+  Ok()
+}
+
+proc a_silent_server_times_out_and_is_retried() -> Result[Unit, Error] {
+  let listener = net.listen("127.0.0.1", 0)?
+  defer { let _ = listener.close() }
+  match sync_fetch.get(f"http://127.0.0.1:{listener.port}/", 1024) {
+    Ok(_) => xp.fail("silent server: unexpected success")?
+    Err(failure) => xp.expect(failure is NetError.Timeout, f"silent server: {failure.message}")?
+  }
+  for attempt in range(3) {
+    xp.expect(listener.accept(timeout: 1s) is Ok(_), f"silent server: attempt {attempt + 1} never connected")?
   }
   Ok()
 }
@@ -1461,6 +1475,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "XshFetchAuthorizationTests.test_the_token_is_sent_only_where_python_sends_it" => the_token_is_sent_only_where_python_sends_it(c)
     "XshFetchAuthorizationTests.test_the_header_is_present_on_api_github_com_and_absent_elsewhere" => the_header_is_present_on_api_github_com_and_absent_elsewhere(c)
     "XshFetchAuthorizationTests.test_lookup_and_connect_failures_retry_then_fail" => lookup_and_connect_failures_retry_then_fail(c)
+    "XshFetchAuthorizationTests.test_a_silent_server_times_out_and_is_retried" => a_silent_server_times_out_and_is_retried()
     else => xp.fail(f"unknown case: {c.name}")
   }
 }
