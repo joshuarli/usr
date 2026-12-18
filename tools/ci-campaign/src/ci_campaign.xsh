@@ -25,6 +25,7 @@ proc dispatch(command: Str, opts: cmdline.Opts) -> Result[Int, Error] {
     "compare" => commands.compare(opts)
     "collect" => collect.collect(opts)
     "fetch" => collect.fetch(opts)
+    "inspect" => collect.inspect(opts)
     "version" => {
       io.write_stdout(cmdline.version_text(unix.isatty(1)))?
       Ok(0)

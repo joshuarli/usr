@@ -197,6 +197,52 @@ proc test_fetch_through_gh_feeds_collect(suite: harness.Suite) -> Result[Unit, E
   harness.finish(ctx)
 }
 
+proc test_inspect_uses_saved_attempt_without_gate_policy(suite: harness.Suite) -> Result[Unit, Error] {
+  let ctx = harness.context(suite, "inspect-receipt")?
+  let receipts = fetch_with_gh(ctx, default_routes()?)?
+  let bundle = harness.jread(receipts)?
+  let run_doc = harness.at_map(bundle, ["run"])?.set("run_attempt", 2)
+  let page = harness.at_map(bundle, ["jobs"])?
+  let seed = (fetch_job(20, "rerun")?).set("run_attempt", 2)
+  let other = seed.set("id", 21).set("name", "same duration")
+  let broken = seed.set("id", 22).set("name", "failed").set("conclusion", "failure")
+  let skipped = seed.set("id", 23).set("name", "skipped").set("conclusion", "skipped")
+  let pending = seed.set("id", 24).set("name", "in flight").set("status", "in_progress").set("conclusion", null).set("completed_at", null)
+  let prior = fetch_job(10, "old attempt")?
+  let jobs = page.set("total_count", 6).set("jobs", [other, pending, skipped, prior, broken, seed])
+  harness.edit_json(receipts, {run: run_doc, jobs: jobs, rules: []})?
+  let flags = ["inspect", "--receipts", receipts.display(), "--limit", "1"]
+  let result = harness.invoke(ctx, flags)?
+  harness.succeeded("inspect receipt", result)?
+  let output = fp"{ctx.tmp}/summary.json"
+  output.write(result.stdout)?
+  let report = harness.jread(output)?
+  harness.eq_int("attempt", harness.at_int(report, ["run_attempt"])?, 2)?
+  harness.eq_int("observed", harness.at_int(report, ["observed_jobs"])?, 5)?
+  harness.eq_int("omitted", harness.at_int(report, ["omitted_successful_jobs"])?, 1)?
+  let seen = harness.at_list(report, ["jobs"])?
+  var ids: List[Int] = []
+  for job in seen { ids = ids.push(harness.at_int(job, ["id"])?) }
+  harness.eq_json("sorted, cap, preserve abnormal", ids, [20, 22, 23, 24])?
+  harness.eq_json("execution seconds", harness.at(seen[0], ["duration_s"])?, 60.0)?
+  harness.eq_json("job-created wait seconds", harness.at(seen[0], ["job_created_to_started_s"])?, 9.0)?
+  harness.eq_json("skipped time unknown", harness.at(seen[2], ["duration_s"])?, null)?
+  harness.eq_json("in-flight time unknown", harness.at(seen[3], ["duration_s"])?, null)?
+  let previous = harness.invoke(ctx, flags + ["--attempt", "1"])?
+  harness.succeeded("inspect prior attempt", previous)?
+  harness.has("prior observation", previous.stdout, "old attempt")?
+  harness.lacks("no later jobs", previous.stdout, "same duration")?
+  harness.edit_json(receipts, {jobs: jobs.set("total_count", 7)})?
+  let partial = harness.invoke(ctx, flags)?
+  harness.exited("partial receipt", partial, 2)?
+  harness.has("partial reason", partial.stderr, "incomplete jobs receipt")?
+  harness.edit_json(receipts, {jobs: jobs, head_sha: harness.SHA_B})?
+  let mismatch = harness.invoke(ctx, flags)?
+  harness.exited("mismatched head", mismatch, 2)?
+  harness.has("mismatch reason", mismatch.stderr, "does not match its run metadata")?
+  harness.finish(ctx)
+}
+
 proc test_fetch_without_gh_uses_the_api_with_the_environment_token(suite: harness.Suite) -> Result[Unit, Error] {
   let ctx = harness.context(suite, "fetch-http")?
   let port = 20000 + time.now() / 1000000 % 20000
@@ -379,6 +425,7 @@ proc test_incomplete_rollup_is_not_complete_evidence(suite: harness.Suite) -> Re
 proc main_tests(suite: harness.Suite) -> Int {
   var failures = 0
   failures += harness.report("fetch through gh feeds collect", test_fetch_through_gh_feeds_collect(suite))
+  failures += harness.report("inspect saved job observations by attempt", test_inspect_uses_saved_attempt_without_gate_policy(suite))
   failures += harness.report("fetch without gh uses the API with the environment token", test_fetch_without_gh_uses_the_api_with_the_environment_token(suite))
   failures += harness.report("fetch reports GitHub errors", test_fetch_reports_github_errors(suite))
   failures += harness.report("receipts schema must be the integer version", test_receipts_schema_must_be_the_integer_version(suite))
