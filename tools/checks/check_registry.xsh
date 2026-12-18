@@ -356,6 +356,8 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("skills-tool", [SKILLS], xt("skills-tool", []), ["tools/skills/", "dotfiles/skills-tool-test.xsh"]),
     chk("skills-campaign", [SKILLS], xt("skills-campaign", []), [@SKILL_PATHS, @CONTRACTS, "dotfiles/skills-campaign-test.xsh",
       "dotfiles/skill_fixtures.xsh", "dotfiles/skill-evals/", "dotfiles/scratch-check.sh", @XSH_TEST], tmpdir: true),
+    chk("sentry-deploy-watch", [SKILLS], xt("sentry-deploy-watch", []), ["dotfiles/base/.agents/skills/sentry-deploy-watch/",
+      "dotfiles/sentry-deploy-watch-test.xsh", @XSH_TEST], tmpdir: true),
     chk("repo-commands", [SKILLS], xt("repo-commands", []), ["tools/repo-commands/", "dotfiles/base/.local/bin/gh-thread",
       "dotfiles/base/.local/bin/pr-watch", "dotfiles/base/.local/bin/repo-status", "dotfiles/base/.local/bin/archive-branch",
       "dotfiles/repo-commands-test.xsh", @XSH_TEST], tmpdir: true),

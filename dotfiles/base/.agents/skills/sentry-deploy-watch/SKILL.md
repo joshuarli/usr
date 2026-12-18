@@ -114,13 +114,16 @@ active or quiet, last seen, one-line verdict.
 
 Recurring checks split by cost and tool access:
 
-1. **Shell tier (every 10–15 min, no model):** a Python script using
+1. **Shell tier (every 10–15 min, no model):** an XSH script using
    `pup` + `gh` only. Compares against its JSON state file and sends a
-   macOS notification on transitions. Template: `scripts/deploy_watch.py`
+   macOS notification on transitions. Template: `scripts/deploy_watch.xsh`
    in this skill — copy it into the repo's `.work/tmp/` (scratch, per
    repo convention), edit its CONFIG block (queries, guards, thresholds),
-   run once to seed. Deterministic, cheap, and still works when no
-   session is open.
+   run once to seed with `xsh deploy_watch.xsh` (from that directory, or
+   pass its path; it needs the current `xsh` runtime, not a stale one).
+   The state file `deploy-watch-state.json` is written next to the script;
+   the script exits 1 when any source failed. Deterministic, cheap, and
+   still works when no session is open.
 2. **Agent tier (every 30 min):** a prompt automation targeting a
    subagent for signals that need MCP tools (Sentry releases/issues) and
    judgment (downstream error-ratio check, image-adoption sampling,
