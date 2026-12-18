@@ -22,6 +22,6 @@ TMPDIR="$PWD/.work/tmp" claude -p --tools '' --max-turns 1 --no-session-persiste
 TMPDIR="$PWD/.work/tmp" codex exec --strict-config --ephemeral --sandbox read-only --json 'Reply exactly OK. Do not use tools.' >/dev/null
 repo="$PWD"
 (cd /usr && TMPDIR="$repo/.work/tmp" XDG_CONFIG_HOME="$HOME/.config" XDG_DATA_HOME="$repo/.work/tmp/muse-data" muse exec --provider echo --json --no-session-log --disable-shell --disable-write --max-model-steps 1 'Reply exactly OK.') >/dev/null
-jaq -e '.permissions == [{"action": "*", "resource": "*", "effect": "allow"}, {"action": "shell", "resource": "pi-subagent-bridge", "effect": "deny"}, {"action": "shell", "resource": "pi-subagent-bridge *", "effect": "deny"}]' dotfiles/base/.config/opencode/opencode.json
+jaq -e '.permissions == [{"action": "*", "resource": "*", "effect": "allow"}]' dotfiles/base/.config/opencode/opencode.json
 if command -v opencode >/dev/null 2>&1; then TMPDIR="$PWD/.work/tmp" opencode mcp list; fi
 ```
