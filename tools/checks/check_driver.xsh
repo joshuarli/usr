@@ -11,7 +11,7 @@ const DOC = "docs/development.md"
 const BEGIN = "<!-- checks:begin -->"
 const END = "<!-- checks:end -->"
 const TAIL = 4000
-const SUITE_USAGE = "usage: sync check [--plan|--changed] [--json] [--base REV]..."
+const SUITE_USAGE = "usage: sync check [--plan|--changed|--full] [--json] [--base REV]... [--shard K/N]"
 const DOCS_USAGE = "usage: sync check docs [--check]"
 const BUILDLIB_TYPES = ".work/buildlib"
 const RUNTIME_PROBE = "tools/sync/test_runtime_driver.xsh"
@@ -839,7 +839,39 @@ export proc docs(root: Path, registry: List[reg.Check], check_only: Bool, sink: 
   Ok(0)
 }
 
-enum Mode { Suite, Preview, Changed }
+type Shard = {index: Int, count: Int}
+
+## Reads a K/N shard, with K from 1 to N.
+export proc shard_of(text: Str) -> Result[Shard, Error] {
+  let shape = regex.compile("^[1-9][0-9]{0,2}/[1-9][0-9]{0,2}$")?
+  return Err(CheckError.Usage(f"--shard must be K/N with K from 1 to N: {text}")) when !shape.matches(text)
+  let parts = text.split("/")
+  let shard = Shard(index: parts[0].parse_int()?, count: parts[1].parse_int()?)
+  return Err(CheckError.Usage(f"--shard must be K/N with K from 1 to N: {text}")) when shard.index > shard.count
+  Ok(shard)
+}
+
+## The checks of one shard, costliest first. Each check goes to the shard with the least cost so far, so every check is in exactly one shard.
+export proc in_shard(checks: List[reg.Check], shard: Shard) -> List[reg.Check] {
+  let ordered = checks |> sort-by { |check| 0 - reg.cost(check.id) } |> collect()
+  var loads = [0 for _ in range(shard.count)]
+  var mine: List[reg.Check] = []
+  for check in ordered {
+    var least = 0
+    for index in range(shard.count) { least = index when loads[index] < loads[least] }
+    loads[least] = loads[least] + reg.cost(check.id)
+    mine = mine.push(check) when least == shard.index - 1
+  }
+  mine
+}
+
+## The suite and the planned checks that can run on this host, each once. A per-file check is listed once for each file, with that file in its command.
+export proc with_suite(suite: List[reg.Check], planned: List[Planned]) -> List[reg.Check] {
+  let ids = [check.id for check in suite]
+  suite + [{...item.check, argv: item.argv} for item in planned if item.skip == null and !(item.check.id in ids)]
+}
+
+enum Mode { Suite, Preview, Changed, Full }
 
 ## Runs `sync check` with its command-line words: the suite, a plan, the changed checks, or the docs generator. Returns the exit status.
 export proc drive(arguments: List[Str], root: Path, sink: Sink) -> Result[Int, Error] {
@@ -852,6 +884,7 @@ export proc drive(arguments: List[Str], root: Path, sink: Sink) -> Result[Int, E
   var mode: Mode = .Suite
   var as_json = false
   var bases: List[Str] = []
+  var shard: Shard? = null
   var at = 0
   while at < arguments.len() {
     let word = arguments[at]
@@ -860,6 +893,11 @@ export proc drive(arguments: List[Str], root: Path, sink: Sink) -> Result[Int, E
       mode = .Preview
     } else if word == "--changed" and mode == .Suite {
       mode = .Changed
+    } else if word == "--full" and mode == .Suite {
+      mode = .Full
+    } else if word == "--shard" and shard == null and at < arguments.len() {
+      shard = shard_of(arguments[at])?
+      at += 1
     } else if word == "--json" {
       as_json = true
     } else if word == "--base" and at < arguments.len() {
@@ -869,11 +907,23 @@ export proc drive(arguments: List[Str], root: Path, sink: Sink) -> Result[Int, E
       return Err(CheckError.Usage(SUITE_USAGE))
     }
   }
-  if mode == .Suite {
-    return Err(CheckError.Usage(SUITE_USAGE)) when as_json or !bases.is_empty()
+  if mode == .Suite or mode == .Full {
+    return Err(CheckError.Usage(SUITE_USAGE)) when as_json or (mode == .Suite and !bases.is_empty())
     let jobs = suite_jobs(env.get("SYNC_CHECK_JOBS") ?? "", cpu.count())?
-    return run_suite(root, by_id(registry, reg.SUITE)?, host_facts(registry)?, jobs, sink)
+    var selected = by_id(registry, reg.SUITE)?
+    if mode == .Full {
+      let result = plan_in(root, bases, registry)?
+      for item in result.checks {
+        sink.out(f"skipped {item.check.id}: {item.skip ?? ""}\n")? when item.skip != null
+      }
+      for name in result.unmapped { sink.out(f"unmapped: {name}\n")? }
+      selected = with_suite(selected, result.checks)
+    }
+    selected = in_shard(selected, shard ?? Shard(index: 1, count: 1))
+    if !([check for check in selected if check.id == "ty" or check.id == "ty-config"].is_empty()) { unpack_buildlib(root)? }
+    return run_suite(root, selected, host_facts(registry)?, jobs, sink)
   }
+  return Err(CheckError.Usage(SUITE_USAGE)) when shard != null
   if mode == .Preview { return show_plan(root, bases, as_json, registry, sink) }
   let half = cpu.count() / 2
   run_changed(root, bases, as_json, registry, if half > 1 { half } else { 1 }, sink)

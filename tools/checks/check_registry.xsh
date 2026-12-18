@@ -455,7 +455,10 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("usr-hook", [USR_HOOK], ["env", "CARGO_TARGET_DIR=.work/target-usr-hook-test", "cargo", "test", "--quiet", "--release", "--locked",
       "--manifest-path", "tools/usr-hook/Cargo.toml"], ["tools/usr-hook/"], needs: ["cargo"]),
     chk("usr-hook-notices", [USR_HOOK], xt("notices", []), ["tools/usr-hook/", "dotfiles/notices-test.xsh", @XSH_TEST], tmpdir: true, needs: ["cargo"], xsh: true),
-    chk("usr-hook-standards", [USR_HOOK, STANDARDS], xt("standards-native", []), ["tools/usr-hook/", "tools/standards/",
+    chk("usr-hook-standards-files", [USR_HOOK, STANDARDS], xt("standards-native", ["files"]), ["tools/usr-hook/", "tools/standards/",
+      "dotfiles/base/.local/bin/standards", "dotfiles/base/.agents/standards/", "dotfiles/standards-native-test.xsh", @XSH_TEST], tmpdir: true,
+      needs: ["cargo"], xsh: true),
+    chk("usr-hook-standards-rules", [USR_HOOK, STANDARDS], xt("standards-native", ["rules"]), ["tools/usr-hook/", "tools/standards/",
       "dotfiles/base/.local/bin/standards", "dotfiles/base/.agents/standards/", "dotfiles/standards-native-test.xsh", @XSH_TEST], tmpdir: true,
       needs: ["cargo"], xsh: true),
     chk("code-mode-toggle", [CODE_MODE], ["sh", "tools/code-mode/tests/test.sh", "toggle"], ["tools/code-mode/", "dotfiles/base/.claude/settings.json",
@@ -491,7 +494,27 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
   ])
 }
 
-## The checks `make test` runs, longest first so they start first: put a new check that takes more than about 25 seconds with them.
+# Seconds each long check holds one of a 4-CPU CI runner's check slots. Runs start the costliest first and shards balance on it; a check missing here counts as SHORT. Add a check that takes more than about 10 seconds, from the suite summary of a CI run.
+const COSTS: Map[Int] = {
+  "usr-hook-standards-files": 350, "usr-hook-standards-rules": 350, "hook-fastpath": 200, "ci-campaign": 140, "xsh-tools-harness-b": 115,
+  "xsh-tools-pi": 107, "xsh-tools-bundles": 100, bridge: 100, "xsh-acquire": 84, "pi-offline": 80, "xsh-tools-node": 75, "xsh-tools-harness-a": 73,
+  "agent-run": 60, "xsh-tools-release": 40, "xsh-integration": 39, "session-supervisor": 33, mail: 31, "xsh-uninstall": 30, "xsh-fleet": 27,
+  "xsh-ownership": 26, "xsh-recovery": 25, "code-mode-journey": 25, "sync-checks": 21, experiment: 20, "xsh-concurrency": 17, "harness-lean": 17,
+  "skills-campaign": 15, "code-mode-admission": 14, todo: 14, usage: 12, "disk-pressure": 11,
+}
+const SHORT = 3
+
+## The seconds a check is expected to hold a check slot on a CI runner.
+export pure cost(id: Str) -> Int {
+  COSTS.get(id) ?? SHORT
+}
+
+## The checks with a recorded cost.
+export pure costed() -> List[Str] {
+  COSTS.keys()
+}
+
+## The checks `make test` runs.
 export const SUITE = [
   "ci-campaign", "xsh-tools-pi", "xsh-tools-harness-b", "xsh-tools-bundles", "xsh-tools-harness-a", "xsh-tools-node", "xsh-acquire",
   "xsh-tools-release", "experiment", "xsh-recovery", "pi-offline", "xsh-fleet", "mail", "xsh-links", "xsh-ownership", "skills-campaign",

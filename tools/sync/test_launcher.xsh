@@ -132,17 +132,17 @@ proc check_runs_the_xsh_driver(c: xp.Case) -> Result[Unit, Error] {
     target.write("#!/bin/sh\nprintf \"%s\\n\" \"" + target.name() + " $*\" >> " + log.display() + "\nexit 0\n", mode: 0o755)?
   }
   let found: Map[Str] = {HOME: c.root.display(), PATH: f"{c.root}/bin:{FULL_PATH}"}
-  let lists: List[List[Str]] = [["check"], ["check", "docs", "--check"], ["check", "--plan", "--base", "HEAD"]]
+  let lists: List[List[Str]] = [["check"], ["check", "docs", "--check"], ["check", "--plan", "--base", "HEAD"], ["check", "--full", "--base", "HEAD^1", "--shard", "1/4"]]
   for arguments in lists {
     let ran = sync_run(c, copy, arguments, found)?
     xp.same_int(arguments.join(separator: " ") + " exit", ran.code, 0)?
     xp.same(arguments.join(separator: " ") + " stderr", ran.err, "")?
   }
   let calls = log.read_text()?.split("\n") |> where { |line| line != "" } |> collect()
-  xp.same_int("call count", calls.len(), 3)?
+  xp.same_int("call count", calls.len(), lists.len())?
   let driver = f"{checkout}/bootstrap/xsh-runtime.lock {checkout}/tools/checks/checks.xsh --"
-  let rest: List[Str] = ["", " docs --check", " --plan --base HEAD"]
-  for index in range(3) {
+  let rest: List[Str] = ["", " docs --check", " --plan --base HEAD", " --full --base HEAD^1 --shard 1/4"]
+  for index in range(lists.len()) {
     let words = calls[index].split(" ", maxsplit: 2)
     xp.same(f"call {index} program", words[0], "xsh-run")?
     xp.expect(words[1] in TRIPLES, f"call {index} named the runtime target {words[1]}")?
