@@ -6,6 +6,7 @@
 - **Cold setup repeated per job.** Image builds that never write their cache, dependency fetches, tool downloads, empty target directories. Check the cache direction: `cache-from` without `cache-to` never fills.
 - **A mounted fresh workspace.** The job recompiles the world; cache the toolchain or target keyed by lockfile and toolchain file, or reuse the image.
 - **Tests that wait.** Production timeouts, retries, sleeps. [test-audit](../../test-audit/SKILL.md) owns the repair; never delete a test to win time.
+- **Runs the change cannot affect.** A docs, `TODO.md` or roadmap edit that runs the full build and test matrix spends a whole pipeline's runner minutes on nothing; one such kache PR cost about 130 runner-minutes. Filter jobs by changed paths, keeping the jobs that do read those files (doc lint, link checks). Treat the workflow files, the filter map and shared build inputs (lockfiles, toolchain pins, images) as touching everything. Prove the filter with changed-file scenarios: a docs-only change skips the build, a source change runs every job it used to, and an edit to the filter or workflow runs everything. On GitHub, keep required checks reporting: see [path filtering](github-actions.md).
 - **Queueing and fan-out.** Shared concurrency groups, too many tiny jobs whose setup dominates, runner classes that queue.
 
 ## Apply the project's test standards
