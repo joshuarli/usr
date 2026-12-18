@@ -14,6 +14,7 @@ export error FetchError = Status | Offline
 const PROBE_BODY_BYTES = 65536
 const HTTPS_REDIRECTS = 3
 const DOWNLOAD_ATTEMPTS = 3
+const CONNECT_TIMEOUT = 10s
 
 ## Whether a fetch failure happened before any response bytes, so trying again cannot repeat a partial transfer: name resolution, a refused connection or a connect timeout.
 export pure retryable(failure: Error) -> Bool {
@@ -116,7 +117,7 @@ proc request(url: Str, max_body_bytes: Int, ranged: Bool, method: Str) -> Result
   var response: NetResponse? = null
   while response == null {
     tries += 1
-    match net.request({url: url, method: method, max_body_bytes: max_body_bytes, fail_status: true, headers: sent}) {
+    match net.request({url: url, method: method, max_body_bytes: max_body_bytes, fail_status: true, connect_timeout: CONNECT_TIMEOUT, headers: sent}) {
       Ok(found) => { response = found }
       Err(failure) => {
         if tries >= DOWNLOAD_ATTEMPTS or !retryable(failure) { return Err(failure) }
@@ -177,7 +178,7 @@ export proc download(url: Str, max_body_bytes: Int, dest: Path) -> Result[Unit, 
   var tries = 0
   while true {
     tries += 1
-    match net.download({url: url, dest: dest, max_body_bytes: max_body_bytes, fail_status: true, headers: sent}) {
+    match net.download({url: url, dest: dest, max_body_bytes: max_body_bytes, fail_status: true, connect_timeout: CONNECT_TIMEOUT, headers: sent}) {
       Ok(_) => return Ok()
       Err(failure) => {
         if tries >= DOWNLOAD_ATTEMPTS or !retryable(failure) { return Err(failure) }
@@ -215,7 +216,7 @@ export proc download_https(url: Str, max_body_bytes: Int, dest: Path, timeout: D
     while status < 0 {
       tries += 1
       match net.download({url: target, dest: dest, overwrite: true, max_body_bytes: max_body_bytes, fail_status: true,
-                          redirects: 0, redirect_limit: "return", timeout: timeout, body_idle_timeout: idle,
+                          redirects: 0, redirect_limit: "return", timeout: timeout, connect_timeout: CONNECT_TIMEOUT, body_idle_timeout: idle,
                           headers: [{name: "User-Agent", value: "usr-sync"}]}) {
         Ok(found) => {
           status = found.status
