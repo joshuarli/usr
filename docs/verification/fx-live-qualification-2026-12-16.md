@@ -417,3 +417,66 @@ Conclusion: provider-stream protocol reliability is established on the pinned
 fork binary (5/5 protocol-clean), while multi-file task acceptance remains low
 (1/5 parent-accepted; the common failure is a wrong TS rename plus one Python
 assertion failure). FX production promotion is not approved by this evidence.
+
+## Addendum: matched FX and Pi pass at the production step budget (2026-12-18)
+
+The 2026-12-17 pass capped FX at 20 model steps, while production FX jobs get
+`FX_DEFAULT_MAX_STEPS` (1000). This pass reruns the same multi-file task with
+the production budget and runs Pi on the same task, route and pin, so the two
+runtimes can be compared. FX used the same pinned fork binary as the 2026-12-17
+pass. Both runtimes used `opencode-go` / `deepseek-v4.1-flash` / `high` with a
+900000 ms wall budget.
+
+`live-followup.mjs` gained two options. `--production-budget` sets FX
+`max_steps` to `FX_DEFAULT_MAX_STEPS`, and the report records the budget. The
+`multi-pi` mode runs the same task through `makeHybridBridge` restricted to the
+Pi worker pin and the same parent checks.
+
+```sh
+TMPDIR="$PWD/.work/tmp" node tools/subagent-bridge/experiment/fx/live-followup.mjs \
+  /Users/josh/.local/bin/fx multi --direct --production-budget   # FX; job 1 adds --continuation
+TMPDIR="$PWD/.work/tmp" node tools/subagent-bridge/experiment/fx/live-followup.mjs \
+  /Users/josh/.local/bin/fx multi-pi                              # Pi
+```
+
+| Runtime | Job | State | Parent checks | Wall ms | Input / output tokens | Failure |
+| --- | --- | --- | --- | ---: | --- | --- |
+| FX | 1 | succeeded | pass | 187658 | 357504 / 15092 | none; continuation accepted, identity retained |
+| FX | 2 | succeeded | pass | 216126 | 241352 / 14048 | none |
+| FX | 3 | incomplete | fail | 30104 | 37337 / 3521 | shell denied; no check ran; ts lacks `settled_balance` |
+| FX | 4 | incomplete | fail | 36663 | 47475 / 4544 | shell denied; no check ran; Python `test_balance` |
+| FX | 5 | interrupted by the operator | n/a | n/a | n/a | not counted |
+| Pi | 1–5 | succeeded | fail | 74270–89648 | 11329–13753 uncached + 69376–94592 cache read / 4788–5665 | ts lacks `settled_balance` (all five) |
+
+FX token counts are inclusive of cache reads. Pi reports uncached input and
+cache reads separately.
+
+Findings:
+
+- **Pi fails the exact-name oracle as well.** All five Pi jobs passed the
+  Python, Node and Cargo checks, claimed `ACCEPTANCE: met`, and renamed the TS
+  export to camelCase `settledBalance`. `renameEvidenceOk` requires the literal
+  `settled_balance`. FX jobs 3 and 4 made the same camelCase choice. The
+  2026-12-17 TS failures therefore come from following the instruction
+  literally, shared by both runtimes on this pin, and not from an FX defect.
+  Parent acceptance on this task: FX 2/4 counted, Pi 0/5.
+- **FX writers get a narrower shell than Pi writers.** Pi writer tiers get
+  unrestricted `bash` (`WRITER_TOOLS` in `tier-policy.ts`). FX writers get only
+  `FX_WORKER_ALLOWED_COMMANDS`: `python3`, `node`, `cargo` and read-only
+  `git`. FX jobs 3 and 4 stopped with `STOPPED_ON: unavailable proof` after
+  shell invocations outside that list were denied, and ran no check. Every FX
+  job reported `git add` and `git commit` as `policy_denied`, so no FX writer
+  can meet the lane contract's commit-and-push handoff. A matched comparison
+  needs the same tool permissions on both runtimes, so this asymmetry must be
+  resolved first.
+- **Receipts for the denied jobs were not kept.** The runner removes the FX home
+  with its session records, so which commands were denied in jobs 3 and 4 can
+  only be read from the final answers (for example `python -m unittest` rather
+  than `python3`). The matched trial planned in the roadmap must keep the
+  session records.
+
+Conclusion: at the production budget, FX completed the task whenever its shell
+permitted the checks, at roughly 2.5 times Pi's wall time and tokens. Both
+runtimes miss the literal cross-language spelling. FX promotion stays an owner
+decision. It waits on FX/Pi permission parity and the matched trials in the
+roadmap.
