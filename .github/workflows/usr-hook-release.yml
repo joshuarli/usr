@@ -82,14 +82,10 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ env.SOURCE_SHA }}
-      - uses: dtolnay/rust-toolchain@v1
+      - name: Install the Rust toolchain pinned in tools/usr-hook/rust-toolchain.toml
         if: matrix.docker_platform == ''
-        with:
-          toolchain: stable
-
-      - name: Install Rust target
-        if: matrix.docker_platform == ''
-        run: rustup target add "${{ matrix.target }}"
+        working-directory: tools/usr-hook
+        run: rustup toolchain install
       - name: Test and build macOS release
         if: matrix.docker_platform == ''
         env:
