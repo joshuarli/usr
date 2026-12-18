@@ -508,5 +508,8 @@ commits in one compound command, pushes the lane to a bare remote, and has one
 command rejected by the shell rule without ending the run. The hostile read-only
 scout still gets no edit, shell, subagent or toolbox access.
 
+The live runners now write their records to the primary checkout's `.work/tmp`,
+and `report.json` lists every failed or denied FX tool call with its input.
+
 Pi bridge children do not load `git-execution-guard.js`, so neither runtime
 blocks `--no-verify` for bridge writers.

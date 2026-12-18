@@ -4,18 +4,16 @@ import https from 'node:https'
 import { execFileSync, spawn } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { FX_DEFAULT_MAX_STEPS, makeFxAdapter } from '../../src/fx.ts'
 import { makeHybridBridge } from '../../src/hybrid.ts'
 import { optionalPiAdapter } from '../../src/optional-pi.ts'
 import { GO_TIER_MODELS } from '../../src/tier-policy.ts'
 import { OwnerManager } from '../../src/owner.ts'
 import { requirePin } from './pin.mjs'
-import { PROFILES, TASKS, liveBridge, profileAuth, provisionRepo, runBridgeJob, runContinuation, toolchainPath } from './live-pilot.mjs'
+import { PROFILES, RECORDS, TASKS, liveBridge, profileAuth, provisionRepo, runBridgeJob, runContinuation, toolchainPath } from './live-pilot.mjs'
 
-const root = fileURLToPath(new URL('../../../../', import.meta.url))
 const pin = requirePin()
-const scratch = join(root, '.work/tmp')
+const scratch = RECORDS
 const args = process.argv.slice(2)
 const binary = args[0], mode = args[1], flags = new Set(args.slice(2))
 if (!binary || !['multi', 'multi-pi', 'compaction'].includes(mode)) throw new Error('usage: live-followup.mjs <binary> <multi|multi-pi|compaction> [--continuation] [--direct] [--production-budget]')
