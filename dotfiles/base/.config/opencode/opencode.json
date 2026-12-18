@@ -81,6 +81,10 @@
         "type": "remote",
         "url": "https://mcp.sentry.dev/mcp"
       },
+      "devinfra-mcp": {
+        "type": "remote",
+        "url": "https://devinfra-mcp.getsentry.net/mcp"
+      },
       "gocd": {
         "type": "remote",
         "url": "https://gocd-mcp.getsentry.net/mcp"

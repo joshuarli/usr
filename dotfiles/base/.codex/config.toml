@@ -505,6 +505,9 @@ args = ["mcp"]
 command = "agent-mail"
 args = ["mcp"]
 
+[mcp_servers.devinfra-mcp]
+url = "https://devinfra-mcp.getsentry.net/mcp"
+
 [mcp_servers.gocd]
 url = "https://gocd-mcp.getsentry.net/mcp"
 
