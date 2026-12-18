@@ -45,9 +45,9 @@ Bridge tiers: `scout`, `mechanic`, `worker`, `expert`. The `expert` tier admits 
 
 | Tier | Primary | Fallback (in order) |
 | --- | --- | --- |
-| scout | Pi `openrouter/deepseek/deepseek-v4.1-flash-1214` (`off`) | **None. Fail closed.** |
-| mechanic | Pi `openrouter/deepseek/deepseek-v4.1-flash-1214` (`low`) | **None. Fail closed.** |
-| worker | Pi `openrouter/deepseek/deepseek-v4.1-flash-1214` (`high`) | **None. Fail closed.** |
+| scout | Pi `opencode-go/deepseek-v4.1-flash` (`low`) | Pi `openrouter/deepseek/deepseek-v4.1-flash-1214` (`off`) |
+| mechanic | Pi `opencode-go/deepseek-v4.1-flash` (`high`) | Pi `openrouter/deepseek/deepseek-v4.1-flash-1214` (`low`) |
+| worker | Pi `opencode-go/deepseek-v4.1-flash` (`high`) | Pi `openrouter/deepseek/deepseek-v4.1-flash-1214` (`high`) |
 | expert | Pi `openrouter/deepseek/deepseek-v4.1-flash-1214` (`max`) | **None. Fail closed.** |
 <!-- policy:end routing-summary -->
 

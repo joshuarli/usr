@@ -659,7 +659,7 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
       const enabledPi = plan.pi.filter(pin => bridgePiProviderEnabled(pin.providerID, switches))
       const piLanes = await Promise.all(enabledPi.map(async model => {
         if (model.providerID === "openrouter") return { backend: "pi", model, available: false, issue: "OpenRouter ZDR/budget preflight required at admission" }
-        try { return { backend: "pi", model, ...(await api(model).modelCheck(dir)) } }
+        try { return { backend: "pi", ...(await api(model).modelCheck(dir)) } }
         catch (error) { return { backend: "pi", model, available: false, issue: String(error) } }
       }))
       const piLane = piLanes[0] ?? null

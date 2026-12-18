@@ -41,7 +41,7 @@ test("a root route pin change propagates to the README table and JSON export, le
     const changed = outputs.filter(output => output.content !== output.previous)
     assert.deepEqual(changed.map(output => output.path), ["tools/pi-subagent-bridge/README.md", JSON_PATH])
     const table = changed.find(output => output.path === "tools/pi-subagent-bridge/README.md")!
-    assert.ok(table.content.includes("| worker | Codex `fixture-worker-model` (`high`) |"))
+    assert.ok(table.content.includes("| worker | FX `opencode-go/fixture-worker-model` (`high`, runtime `0.0.20`) |"))
     const exported = JSON.parse(changed.find(output => output.path === JSON_PATH)!.content)
     assert.equal(exported.rootRoutes.worker[0].model, "fixture-worker-model")
     assert.deepEqual(exported.nativePi, ENABLED_POLICY.nativePi)
@@ -223,25 +223,25 @@ test("FX interactive settings and native profiles derive from the shared Go pin 
   } finally { f.close() }
 })
 
-test("the enabled FX worker route appears between Codex and the terminal route with its pinned runtime", () => {
+test("the enabled FX worker route comes first, ahead of Codex and Pi, with its pinned runtime", () => {
   const f = fixture(ENABLED_POLICY)
   try {
     const outputs = renderOutputs(f.root, ENABLED_POLICY)
     const readme = outputs.find(output => output.path === "tools/pi-subagent-bridge/README.md")!.content
     for (const tier of ["scout", "mechanic", "worker"] as const) {
       const routes = ENABLED_POLICY.rootRoutes[tier]
-      assert.deepEqual(routes.map(route => route.executor), ["codex", "fx", "pi"])
-      const fx = routes[1]!
+      assert.deepEqual(routes.map(route => route.executor), ["fx", "codex", "pi", "pi"])
+      const fx = routes[0]!
       assert.deepEqual(fx, {
         executor: "fx", provider: "opencode-go", model: "deepseek-v4.1-flash",
         effort: { scout: "low", mechanic: "high", worker: "high" }[tier], runtimeVersion: "0.0.20",
       })
       assert.ok(readme.includes(`FX \`opencode-go/deepseek-v4.1-flash\` (\`${fx.effort}\`, runtime \`0.0.20\`)`), tier)
     }
-    assert.match(readme, /The opt-in FX worker runtime adds an FX route on scout, mechanic and worker before the terminal route/)
+    assert.match(readme, /The opt-in FX worker runtime puts an FX route first on scout, mechanic and worker;/)
     assert.deepEqual(ENABLED_POLICY.rootRoutes.expert.map(route => route.executor), ["pi"])
     const json = JSON.parse(outputs.find(output => output.path === JSON_PATH)!.content)
-    assert.deepEqual(json.rootRoutes.worker[1], ENABLED_POLICY.rootRoutes.worker[1])
+    assert.deepEqual(json.rootRoutes.worker[0], ENABLED_POLICY.rootRoutes.worker[0])
     assert.deepEqual(json.fxWorker.targets, POLICY.fxWorker.targets)
     const disabledOutputs = renderOutputs(f.root, POLICY)
     const disabledReadme = disabledOutputs.find(output => output.path === "tools/pi-subagent-bridge/README.md")!.content
@@ -577,21 +577,26 @@ const dimensions: Dimension[] = [
   { name: "Devin session model", mutate: p => { p.devinSession.model = FIXTURE_MODEL }, rejects: /Devin session policy disagrees/ },
   { name: "Devin session mode", mutate: p => { p.devinSession.mode = "fusion" }, rejects: /Devin session policy disagrees/ },
   { name: "Devin subagent model", mutate: p => { p.devinSession.subagentModel = null }, rejects: /Devin session policy disagrees/ },
-  { name: "bridge codex scout model", mutate: p => { p.rootRoutes.scout[0].model = FIXTURE_MODEL } },
-  { name: "bridge codex scout effort", mutate: p => { p.rootRoutes.scout[0].effort = "low" } },
-  { name: "bridge codex mechanic model", mutate: p => { p.rootRoutes.mechanic[0].model = FIXTURE_MODEL } },
-  { name: "bridge codex mechanic effort", mutate: p => { p.rootRoutes.mechanic[0].effort = "low" } },
-  { name: "bridge codex worker model", mutate: p => { p.rootRoutes.worker[0].model = FIXTURE_MODEL } },
-  { name: "bridge codex worker effort", mutate: p => { p.rootRoutes.worker[0].effort = "low" } },
+  ...(["scout", "mechanic", "worker"] as const).flatMap(tier => [
+    { name: "bridge codex " + tier + " model", mutate: (p: MutablePolicy) => { p.rootRoutes[tier].find(route => route.executor === "codex")!.model = FIXTURE_MODEL } },
+    { name: "bridge codex " + tier + " effort", mutate: (p: MutablePolicy) => {
+      const route = p.rootRoutes[tier].find(candidate => candidate.executor === "codex")!
+      route.effort = otherEffort(route.effort)
+    } },
+    { name: "bridge Pi OpenCode Go " + tier + " model", mutate: (p: MutablePolicy) => {
+      p.rootRoutes[tier].find(route => route.executor === "pi" && route.providerID === "opencode-go")!.model = FIXTURE_MODEL
+    } },
+  ]),
   { name: "expert OpenRouter route model", mutate: p => { p.rootRoutes.expert[0].model = FIXTURE_MODEL } },
   { name: "expert OpenRouter route effort", mutate: p => { p.rootRoutes.expert[0].effort = "xhigh" } },
 
-  { name: "codex scout model", mutate: p => { p.rootRoutes.scout.at(-1)!.model = FIXTURE_MODEL } },
-  { name: "codex scout effort", mutate: p => { p.rootRoutes.scout.at(-1)!.effort = "xhigh" } },
-  { name: "codex mechanic model", mutate: p => { p.rootRoutes.mechanic.at(-1)!.model = FIXTURE_MODEL } },
-  { name: "codex mechanic effort", mutate: p => { p.rootRoutes.mechanic.find(route => route.executor === "codex")!.effort = "low" } },
-  { name: "codex worker model", mutate: p => { p.rootRoutes.worker.at(-1)!.model = FIXTURE_MODEL } },
-  { name: "codex worker effort", mutate: p => { p.rootRoutes.worker.at(-1)!.effort = "max" } },
+  ...(["scout", "mechanic", "worker"] as const).flatMap(tier => [
+    { name: "terminal " + tier + " model", mutate: (p: MutablePolicy) => { p.rootRoutes[tier].at(-1)!.model = FIXTURE_MODEL } },
+    { name: "terminal " + tier + " effort", mutate: (p: MutablePolicy) => {
+      const route = p.rootRoutes[tier].at(-1)!
+      route.effort = otherEffort(route.effort)
+    } },
+  ]),
 
   ...(["scout", "mechanic", "worker", "expert", "god"] as const).flatMap(tier => [
     { name: "Codex native " + tier + " model", mutate: (p: MutablePolicy) => {
