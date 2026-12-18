@@ -7,6 +7,7 @@ ish
 stuff
 e
 fz
+fx
 fs
 srv
 git
