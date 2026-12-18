@@ -32,7 +32,9 @@ proc append_line(path: Path, line: Str) -> Result[Unit, Error] {
     }
     Err(_) => {}
   }
-  path.write(previous + line)?
+  let staged = Path(f"{path}.part")
+  staged.write(previous + line)?
+  staged.rename(to: path, overwrite: true)?
   Ok()
 }
 

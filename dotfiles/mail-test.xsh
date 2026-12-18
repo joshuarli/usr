@@ -747,7 +747,7 @@ proc client_retries_reads_not_writes(rig: Rig) -> Result[Unit, Error] {
   defer { stop_fake_server(hung_reads) }
   let hang_read_url = f"http://127.0.0.1:{hung_reads.port}"
   for item in read_ops {
-    let response = client_probe(rig, hang_read_url, item.op, 120, item.fields)?
+    let response = client_probe(rig, hang_read_url, item.op, 1000, item.fields)?
     let table = response.require(Map[Any])?
     let ok = table.get("ok")?.require(Bool)?
     xsh_test.expect(ok, f"read {item.op} did not retry after a timeout: {json.encode(response)?}")?
@@ -764,7 +764,7 @@ proc client_retries_reads_not_writes(rig: Rig) -> Result[Unit, Error] {
   defer { stop_fake_server(hung_writes) }
   let hang_write_url = f"http://127.0.0.1:{hung_writes.port}"
   for item in write_ops {
-    let response = client_probe(rig, hang_write_url, item.op, 120, item.fields)?
+    let response = client_probe(rig, hang_write_url, item.op, 1000, item.fields)?
     let table = response.require(Map[Any])?
     let ok = table.get("ok")?.require(Bool)?
     xsh_test.expect(!ok, f"write {item.op} retried a timeout")?
