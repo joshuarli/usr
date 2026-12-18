@@ -1,8 +1,17 @@
-import { dirname, resolve } from "node:path"
+import { readFileSync } from "node:fs"
+import { dirname, join, resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
+import { fxWorkerEnabled, parseHarnessSwitches } from "../pi-subagent-bridge/src/harnesses.ts"
 import { setSwitch } from "./toggle.ts"
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..")
+const USAGE = `usage: bridge-runtime.ts fx|pi
+
+  fx  opt new bridge admissions in to the FX route (fx-worker: true)
+  pi  return new admissions to the Pi policy (fx-worker: false)
+
+Both regenerate and stage the policy projections; repeating a selection changes nothing.
+`
 
 /** Select the existing opt-in FX route, without changing native harness or provider switches. */
 export function selectRuntime(runtime: "fx" | "pi", root = ROOT): { enabled: boolean; paths: string[] } {
@@ -10,11 +19,19 @@ export function selectRuntime(runtime: "fx" | "pi", root = ROOT): { enabled: boo
 }
 
 export function main(args: readonly string[], root = ROOT): number {
+  if (args.length === 0 || (args.length === 1 && (args[0] === "-h" || args[0] === "--help"))) {
+    process.stdout.write(USAGE)
+    return 0
+  }
   const runtime = args[0]
-  if (args.length !== 1 || (runtime !== "fx" && runtime !== "pi"))
-    throw new Error("usage: bridge-runtime.ts fx|pi")
+  if (args.length !== 1 || (runtime !== "fx" && runtime !== "pi")) {
+    process.stderr.write(USAGE)
+    return 2
+  }
   const result = selectRuntime(runtime, root)
-  process.stdout.write(`FX bridge routes ${result.enabled ? "opted in" : "disabled"}; staged ${result.paths.length} files.\n`)
+  const switches = parseHarnessSwitches(JSON.parse(readFileSync(join(root, "harnesses.json"), "utf8")))
+  const routes = fxWorkerEnabled(switches) ? "active" : result.enabled ? "inactive until fx and opencode-go are enabled" : "inactive"
+  process.stdout.write(`fx-worker: ${result.enabled}; FX bridge routes ${routes}; staged ${result.paths.length} files.\n`)
   return 0
 }
 
