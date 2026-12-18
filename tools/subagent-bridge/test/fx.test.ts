@@ -972,10 +972,10 @@ test("an ACP permission request is denied and surfaces as a blocked failure", as
 })
 
 for (const [name, hook, option] of [
-  ["approves a writer's compound shell command", "#!/bin/sh\nexit 0\n", "allow_once"],
+  ["approves a writer's compound shell command", "#!/bin/sh\ncat >/dev/null\n", "allow_once"],
   ["rejects a command the shared shell rule denies and lets the run continue",
-    `#!/bin/sh\nprintf '%s' '{"hookSpecificOutput":{"permissionDecision":"deny","permissionDecisionReason":"use rg"}}'\n`, "reject_once"],
-  ["rejects a command when the shell rule gives an unreadable answer", "#!/bin/sh\necho not-json\n", "reject_once"],
+    `#!/bin/sh\ncat >/dev/null\nprintf '%s' '{"hookSpecificOutput":{"permissionDecision":"deny","permissionDecisionReason":"use rg"}}'\n`, "reject_once"],
+  ["rejects a command when the shell rule gives an unreadable answer", "#!/bin/sh\ncat >/dev/null\necho not-json\n", "reject_once"],
 ] as const) test(`the ACP supervisor ${name}`, async t => {
   const f = acpFixture(t, 'shell:git add -A && git commit -m "fix: x"')
   mkdirSync(join(f.scratch.path, ".local/bin"), { recursive: true })
@@ -1007,7 +1007,7 @@ for (const [name, input, option] of [
 ] as const) test(`the ACP supervisor ${name}`, async t => {
   const f = acpFixture(t, "session:" + JSON.stringify(input))
   mkdirSync(join(f.scratch.path, ".local/bin"), { recursive: true })
-  writeFileSync(join(f.scratch.path, ".local/bin/usr-hook"), `#!/bin/sh\nprintf '%s' '{"hookSpecificOutput":{"permissionDecision":"deny","permissionDecisionReason":"use rg"}}'\n`, { mode: 0o755 })
+  writeFileSync(join(f.scratch.path, ".local/bin/usr-hook"), `#!/bin/sh\ncat >/dev/null\nprintf '%s' '{"hookSpecificOutput":{"permissionDecision":"deny","permissionDecisionReason":"use rg"}}'\n`, { mode: 0o755 })
   const admitted = await f.bridge.start(f.repo.cwd, "fixture", "worker", f.scope, "task")
   const done = await acpSettled(f.bridge, f.repo.cwd, admitted.session_id)
   assert.equal(done.state, "succeeded", JSON.stringify(done))
@@ -1135,7 +1135,9 @@ test("controlled FX children obey the admission snapshot, replay one effect and 
   assert.match((await controller.tool("resume", { child_id: worker.value.child_id, feedback: "more" })).value, /not in a resumable terminal state \(running\)/)
   const workerRun = (JSON.parse(readFileSync(join(job.fxHome, "children-ledger.json"), "utf8")).children as Array<{ child_id: string; run: CommandRun }>).find(child => child.child_id === worker.value.child_id)!.run
   await ready(workerRun.output + ".native.json")
-  const steered = await controller.tool("steer", { child_id: worker.value.child_id, note: "same scope: also handle strings" })
+  const steer = () => controller.tool("steer", { child_id: worker.value.child_id, note: "same scope: also handle strings" })
+  let steered = await steer()
+  for (const deadline = Date.now() + 10000; /not bound yet/.test(String(steered.value)) && Date.now() < deadline; steered = await steer()) await new Promise(resolve => setTimeout(resolve, 25))
   assert.equal(steered.error, false, String(steered.value)); assert.equal(steered.value.steered, true); assert.equal(steered.value.state, "running"); assert.equal(steered.value.resumes, 1)
   const ledger = JSON.parse(readFileSync(join(job.fxHome, "children-ledger.json"), "utf8"))
   assert.equal(ledger.children.length, 2)
