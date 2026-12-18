@@ -9,7 +9,7 @@ import { writeAdmission } from "./pi-supervisor.ts"
 import { ensureOpenCodeApiKey } from "./opencode-auth.ts"
 import { PI_RUN_DEADLINE_MS, OPENROUTER_PROVIDER_ID, thinkingLevelForVariant } from "./tier-policy.ts"
 import { ensureOpenRouterApiKey, preflightOpenRouter, writeOpenRouterModelsPath, OPENROUTER_MISSING_KEY } from "./openrouter.ts"
-import { SHELL_RULE_PATH, contributorAllowed, contributorModel } from "./worker-env.ts"
+import { GIT_GUARD_PATH, SHELL_RULE_PATH, contributorAllowed, contributorModel } from "./worker-env.ts"
 
 import { assertTierProfiles, tierGuardPath } from "./tier-profile.ts"
 import {
@@ -136,6 +136,7 @@ async function run(job: Job, started: (admission: Admission) => void, dispatchin
     extensions: [
       { id: "usr-nested-tier-guard-v1", path: fileURLToPath(tierGuardPath(tier, job.model)) },
       { id: "usr-shell-rule-v1", path: SHELL_RULE_PATH },
+      { id: "usr-git-execution-guard-v1", path: GIT_GUARD_PATH },
     ],
   })
   const settings = SettingsManager.inMemory({ retry: { enabled: false }, compaction: { enabled: false } })
