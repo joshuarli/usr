@@ -37,8 +37,7 @@ if [ -n "${AGENT-}${AI_AGENT-}${CLAUDECODE-}${CLAUDE_CODE_SESSION_ID-}${OPENCODE
     # leaves on: $var:t history modifiers, nomatch errors for unmatched globs and the path array tied
     # to PATH. The -c command moves to $1 and the wrapper shifts it off, so $0 and the arguments are unchanged;
     # emulation resets options, so the wrapper carries over the ones a caller sets on the command line.
-    # shellcheck disable=SC2016 # the expansions belong to the zsh that runs the wrapper
-    wrap='__usr_agent_cmd=$1; shift; __usr_agent_opts=; for __usr_agent_opt in errexit nounset pipefail xtrace verbose noglob noexec; do [[ -o $__usr_agent_opt ]] && __usr_agent_opts="$__usr_agent_opts -o $__usr_agent_opt"; done; emulate sh -c "unset __usr_agent_cmd __usr_agent_opts __usr_agent_opt; ${__usr_agent_opts:+set$__usr_agent_opts;} $__usr_agent_cmd"'
+    wrap="__usr_agent_cmd=\$1; shift; __usr_agent_opts=; for __usr_agent_opt in errexit nounset pipefail xtrace verbose noglob noexec; do [[ -o \$__usr_agent_opt ]] && __usr_agent_opts=\"\$__usr_agent_opts -o \$__usr_agent_opt\"; done; emulate sh -c \"unset __usr_agent_cmd __usr_agent_opts __usr_agent_opt; \${__usr_agent_opts:+set\$__usr_agent_opts;} \$__usr_agent_cmd\""
     n=$#
     i=0
     state=options
