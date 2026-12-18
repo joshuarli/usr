@@ -3,7 +3,7 @@
 **Scope.** Prompt-cache behavior of pinned FX `0.0.20` against Pi `1.10.0` on
 OpenCode Go `deepseek-v4.1-flash` at `high` effort, for the production
 promotion gate. Work was limited to new experiment scripts under
-`tools/pi-subagent-bridge/experiment/fx/` and this verification document. No
+`tools/subagent-bridge/experiment/fx/` and this verification document. No
 edits were made to `src/policy.ts`, `tier-policy.ts`, `generate.ts`,
 `src/fx.ts`, `usage-record.ts`, generated projections, settings or tests.
 
@@ -116,9 +116,9 @@ checked inside each run.
 **Commands and results:**
 
 ```sh
-TMPDIR="$PWD/.work/tmp" node tools/pi-subagent-bridge/experiment/fx/cache-prefix.mjs
+TMPDIR="$PWD/.work/tmp" node tools/subagent-bridge/experiment/fx/cache-prefix.mjs
 # exit 0; verdict=pass; 6/6 scenario groups 0 failures
-TMPDIR="$PWD/.work/tmp" node --test tools/pi-subagent-bridge/experiment/fx/cache-prefix.test.mjs
+TMPDIR="$PWD/.work/tmp" node --test tools/subagent-bridge/experiment/fx/cache-prefix.test.mjs
 # exit 0; 4/4 tests passed
 ```
 
@@ -138,7 +138,7 @@ therefore share one helper result and one `x-opencode-session` header. A fresh
 CLI process, including `fx --resume`, invokes the helper anew.
 
 `tools/sync/fx-settings.json` is generated from
-`tools/pi-subagent-bridge/src/policy.ts` (`fx.authCommand`, lines 160–168).
+`tools/subagent-bridge/src/policy.ts` (`fx.authCommand`, lines 160–168).
 That helper runs `uuidgen` (or `/proc`/`urandom` fallback) on every invocation
 and emits that value as `headers.x-opencode-session`. The bridge resume path
 reuses the saved `fxHome` (`fx.ts` `preflightResume` returns `saved.fxHome` and
@@ -192,7 +192,7 @@ same-process turns are unaffected because FX caches the helper result.
    (`FX_OPENCODE_SESSION`) persisted with the job and reused on resume; when
    absent, have the generated helper read/create a UUID in
    `$FX_HOME/.opencode-session`. Do not hand-edit `tools/sync/fx-settings.json`;
-   change `fx.authCommand` in `tools/pi-subagent-bridge/src/policy.ts` and run
+   change `fx.authCommand` in `tools/subagent-bridge/src/policy.ts` and run
    `make generate`.
 2. Use atomic first-writer creation (for example write a temp file and
    hard-link it into place) so concurrent first launches agree on one value.
@@ -363,13 +363,13 @@ more portable cache signals from this bounded run.
 ### Live commands and exit codes
 
 ```sh
-TMPDIR="$PWD/.work/tmp" node tools/pi-subagent-bridge/experiment/fx/cache-live.mjs
+TMPDIR="$PWD/.work/tmp" node tools/subagent-bridge/experiment/fx/cache-live.mjs
 # exit 0; 23 provider requests; stopped_by_quota=false
-TMPDIR="$PWD/.work/tmp" node tools/pi-subagent-bridge/experiment/fx/cache-live.mjs \
+TMPDIR="$PWD/.work/tmp" node tools/subagent-bridge/experiment/fx/cache-live.mjs \
   --analyze-report .work/tmp/fx-cache-live-raw-initial.json \
   --output .work/tmp/fx-cache-live.json
 # exit 0; offline recomputation from recorded provider SSE usage, no provider calls
-TMPDIR="$PWD/.work/tmp" node --test tools/pi-subagent-bridge/experiment/fx/cache-live.test.mjs
+TMPDIR="$PWD/.work/tmp" node --test tools/subagent-bridge/experiment/fx/cache-live.test.mjs
 # exit 0; 5/5 tests passed
 ```
 
@@ -382,14 +382,14 @@ recomputation, and the recomputation is idempotent under the new unit test.
 ## Supporting verification commands
 
 ```sh
-TMPDIR="$PWD/.work/tmp" node tools/pi-subagent-bridge/experiment/fx/cache-affinity.mjs
+TMPDIR="$PWD/.work/tmp" node tools/subagent-bridge/experiment/fx/cache-affinity.mjs
 # exit 0; verdict=pass; all 6 affinity invariants true
-TMPDIR="$PWD/.work/tmp" node --test tools/pi-subagent-bridge/experiment/fx/cache-*.test.mjs
+TMPDIR="$PWD/.work/tmp" node --test tools/subagent-bridge/experiment/fx/cache-*.test.mjs
 # exit 0; 14/14 tests passed across prefix, affinity, live and CLI/signal suites
-node --check tools/pi-subagent-bridge/experiment/fx/cache-runtime.mjs
-node --check tools/pi-subagent-bridge/experiment/fx/cache-prefix.mjs
-node --check tools/pi-subagent-bridge/experiment/fx/cache-affinity.mjs
-node --check tools/pi-subagent-bridge/experiment/fx/cache-live.mjs
+node --check tools/subagent-bridge/experiment/fx/cache-runtime.mjs
+node --check tools/subagent-bridge/experiment/fx/cache-prefix.mjs
+node --check tools/subagent-bridge/experiment/fx/cache-affinity.mjs
+node --check tools/subagent-bridge/experiment/fx/cache-live.mjs
 # exit 0 each
 ```
 

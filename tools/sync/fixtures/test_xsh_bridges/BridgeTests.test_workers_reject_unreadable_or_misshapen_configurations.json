@@ -872,7 +872,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: pi-subagent-bridge MCP registration is missing, unowned, or outdated\n",
+   "stderr": "sync: Claude worker bridge: subagent-bridge MCP registration is missing, unowned, or outdated\n",
    "stdout": ""
   },
   {
@@ -902,7 +902,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: pi-subagent-bridge MCP registration is missing, unowned, or outdated\n",
+   "stderr": "sync: Claude worker bridge: subagent-bridge MCP registration is missing, unowned, or outdated\n",
    "stdout": ""
   }
  ],
@@ -1945,7 +1945,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: pi-subagent-bridge MCP registration is missing, unowned, or outdated\n",
+   "stderr": "sync: Pi worker bridge: subagent-bridge MCP registration is missing, unowned, or outdated\n",
    "stdout": ""
   },
   {
@@ -1977,7 +1977,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: pi-subagent-bridge MCP registration is missing, unowned, or outdated\n",
+   "stderr": "sync: Pi worker bridge: subagent-bridge MCP registration is missing, unowned, or outdated\n",
    "stdout": ""
   }
  ]

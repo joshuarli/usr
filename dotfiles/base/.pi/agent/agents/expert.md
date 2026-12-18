@@ -2,7 +2,7 @@
 name: expert
 description: Difficult scoped debugging and architectural investigation.
 # policy:begin native-profile
-# Generated from tools/pi-subagent-bridge/src/policy.ts; run make generate.
+# Generated from tools/subagent-bridge/src/policy.ts; run make generate.
 model: opencode-go/deepseek-v4.1-flash
 thinking: max
 tools:

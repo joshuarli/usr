@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import { SWITCH_IDS } from '../tools/pi-subagent-bridge/src/harnesses.ts';
+import { SWITCH_IDS } from '../tools/subagent-bridge/src/harnesses.ts';
 import { providerBlockReason, registerProviderSwitches } from './base/.pi/agent/extensions/provider-switches.js';
 
 const switches = Object.fromEntries(SWITCH_IDS.map(id => [id, true]));
 for (const provider of ['opencode-go']) {
-    assert.equal(providerBlockReason(provider, { ...switches, 'pi-subagent-bridge': false }), undefined,
+    assert.equal(providerBlockReason(provider, { ...switches, 'subagent-bridge': false }), undefined,
         'disabling the shared bridge must preserve native Pi providers');
 }
 assert.match(providerBlockReason('devin', switches), /disabled/);

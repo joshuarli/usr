@@ -17,12 +17,12 @@ const SOURCES = [
   "tools/policy/contract-rules.ts",
   "tools/policy/orchestration.ts",
   "tools/policy/package.json",
-  "tools/pi-subagent-bridge/src/policy.ts",
-  "tools/pi-subagent-bridge/src/capabilities.ts",
-  "tools/pi-subagent-bridge/src/lane-contract.ts",
-  "tools/pi-subagent-bridge/src/harnesses.ts",
-  "tools/pi-subagent-bridge/src/tier-policy.ts",
-  "tools/pi-subagent-bridge/package.json",
+  "tools/subagent-bridge/src/policy.ts",
+  "tools/subagent-bridge/src/capabilities.ts",
+  "tools/subagent-bridge/src/lane-contract.ts",
+  "tools/subagent-bridge/src/harnesses.ts",
+  "tools/subagent-bridge/src/tier-policy.ts",
+  "tools/subagent-bridge/package.json",
 ]
 
 function gitEnv(tmp: string): NodeJS.ProcessEnv {

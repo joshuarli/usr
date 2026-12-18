@@ -3,8 +3,8 @@
 Read only the section for the harness you are running in.
 
 <!-- policy:begin native-parents -->
-<!-- Generated from tools/pi-subagent-bridge/src/policy.ts; run make generate. -->
-**OpenCode exception:** A top-level OpenCode session never uses `pi-subagent-bridge`, at any tier or as a fallback. Delegate only through its configured native agents or built-in `general`/`explore`. Tier pins are fixed, so a free top-level model does not relax them. The configured tier agents use these pins regardless of the top-level model:
+<!-- Generated from tools/subagent-bridge/src/policy.ts; run make generate. -->
+**OpenCode exception:** A top-level OpenCode session never uses `subagent-bridge`, at any tier or as a fallback. Delegate only through its configured native agents or built-in `general`/`explore`. Tier pins are fixed, so a free top-level model does not relax them. The configured tier agents use these pins regardless of the top-level model:
 
 | Tier | Model | Effort |
 | --- | --- | --- |
@@ -17,7 +17,7 @@ Scout and mechanic prefer their free pins. If a free-tier launch fails before an
 
 Bridge pins, fallbacks, and nesting rules do not apply on this path.
 
-**Devin exception:** A top-level Devin session never uses `pi-subagent-bridge`, at any tier or as a fallback. Use native `run_subagent` subagents with SWE-2.1 Max only. Both the main model and default subagent model are pinned, so built-in `subagent_explore` and `subagent_general` are available. Skip the shared tier router and `decide`; the optional named profiles below also use the same model. Block unavailable capacity instead of choosing a paid model.
+**Devin exception:** A top-level Devin session never uses `subagent-bridge`, at any tier or as a fallback. Use native `run_subagent` subagents with SWE-2.1 Max only. Both the main model and default subagent model are pinned, so built-in `subagent_explore` and `subagent_general` are available. Skip the shared tier router and `decide`; the optional named profiles below also use the same model. Block unavailable capacity instead of choosing a paid model.
 
 | Tier | Native agent | Model |
 | --- | --- | --- |
@@ -58,7 +58,7 @@ The parent supplies the native lane worktree, written scope, acceptance proof an
 <!-- policy:end native-parents -->
 
 <!-- policy:begin coordinator-lanes -->
-<!-- Generated from tools/pi-subagent-bridge/src/policy.ts; run make generate. -->
+<!-- Generated from tools/subagent-bridge/src/policy.ts; run make generate. -->
 **Coordinator-launched headless lanes:** Owner direction (2026-12-12) for external CLI lanes launched by a coordinator; native subagent pins above remain unchanged.
 
 - **Routing:** Use Antigravity CLI (`agy`) with `gemini-4-neon-medium` for the most difficult work and up front for clearly security-adjacent work (sandboxing, setuid helpers, symlink races, fault injection). Neon XHigh and `god` budgets are overkill.

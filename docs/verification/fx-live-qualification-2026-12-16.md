@@ -112,7 +112,7 @@ usage proof.
 
 ## Production budget change (USR-91)
 
-`tools/pi-subagent-bridge/src/fx.ts`:
+`tools/subagent-bridge/src/fx.ts`:
 
 | Setting | Before | After |
 | --- | --- | --- |
@@ -137,8 +137,8 @@ No changes were made to `policy.ts`, `tier-policy.ts`, generated projections, or
 
 ### Verification
 
-- `env -u USR_NATIVE_PARENT TMPDIR="$PWD/.work/tmp" npm --prefix tools/pi-subagent-bridge run test:fx` -> exit 0, 42/42 tests passed.
-- `TMPDIR="$PWD/.work/tmp" npm --prefix tools/pi-subagent-bridge run typecheck` -> exit 0.
+- `env -u USR_NATIVE_PARENT TMPDIR="$PWD/.work/tmp" npm --prefix tools/subagent-bridge run test:fx` -> exit 0, 42/42 tests passed.
+- `TMPDIR="$PWD/.work/tmp" npm --prefix tools/subagent-bridge run typecheck` -> exit 0.
 - New/updated tests prove production defaults, adapter overrides, per-job `budget` and `deadlineAt`
   overrides, persisted settings/env/CLI values, resume preservation/refusal, and rejection above
   `FX_MAX_WALL_MS`/`FX_MAX_STEPS`.
@@ -179,11 +179,11 @@ This addendum records the follow-up on the `multi` failure and compaction accoun
 
 ### Deterministic reproduction against pinned FX 0.0.20
 
-Added `tools/pi-subagent-bridge/experiment/fx/stream-conflict-repro.mjs` (loopback fixture provider,
+Added `tools/subagent-bridge/experiment/fx/stream-conflict-repro.mjs` (loopback fixture provider,
 no live calls). Command:
 
 ```sh
-node tools/pi-subagent-bridge/experiment/fx/stream-conflict-repro.mjs /Users/josh/usr/.work/tmp/fx20/fx
+node tools/subagent-bridge/experiment/fx/stream-conflict-repro.mjs /Users/josh/usr/.work/tmp/fx20/fx
 ```
 
 Exit `0`; the pinned binary (`76a25949...`) reported `ConflictingIdentity` for each conflict case
@@ -205,14 +205,14 @@ whose message is `ConflictingIdentity` as receipt reason `stream_error` (receipt
 The run terminates as a verified failed receipt; it does not hang or become `unknown_or_interrupted`.
 
 Regression test: `an ACP provider stream ConflictingIdentity surfaces as a named failed run`
-(`tools/pi-subagent-bridge/test/fx.test.ts`). Before the change the targeted command exited `1` with
+(`tools/subagent-bridge/test/fx.test.ts`). Before the change the targeted command exited `1` with
 actual error `protocol: FX ACP run ended without completing (stop reason null)`; after the change it
 exits `0` and asserts `state=failed`, error contains `FX provider stream error: ConflictingIdentity`,
 receipt `reason=stream_error`, `stream_error=ConflictingIdentity`, and `termination=verified`.
 
 ### Bounded live follow-up
 
-Added `tools/pi-subagent-bridge/experiment/fx/live-followup.mjs` (single-job modes with a recording
+Added `tools/subagent-bridge/experiment/fx/live-followup.mjs` (single-job modes with a recording
 HTTP forwarder for the multi retry; exported helper functions from `live-pilot.mjs`). Two live FX
 jobs were used, both on the included OpenCode Go allowance; no Extra Usage purchases and no Pi CLI
 diagnostic jobs. A continuation was not needed and was not run.
@@ -221,7 +221,7 @@ diagnostic jobs. A continuation was not needed and was not run.
 
    ```sh
    env -u USR_NATIVE_PARENT TMPDIR="$PWD/.work/tmp" node \
-     tools/pi-subagent-bridge/experiment/fx/live-followup.mjs \
+     tools/subagent-bridge/experiment/fx/live-followup.mjs \
      /Users/josh/usr/.work/tmp/fx20/fx multi
    ```
 
@@ -239,7 +239,7 @@ diagnostic jobs. A continuation was not needed and was not run.
 
    ```sh
    env -u USR_NATIVE_PARENT TMPDIR="$PWD/.work/tmp" node \
-     tools/pi-subagent-bridge/experiment/fx/live-followup.mjs \
+     tools/subagent-bridge/experiment/fx/live-followup.mjs \
      /Users/josh/usr/.work/tmp/fx20/fx compaction
    ```
 
@@ -260,9 +260,9 @@ diagnostic jobs. A continuation was not needed and was not run.
 
 ### Verification
 
-- `env -u USR_NATIVE_PARENT TMPDIR="$PWD/.work/tmp" node --test --test-name-pattern='ConflictingIdentity' tools/pi-subagent-bridge/test/fx.test.ts` -> before fix exit `1`, after fix exit `0`.
-- `env -u USR_NATIVE_PARENT TMPDIR="$PWD/.work/tmp" npm --prefix tools/pi-subagent-bridge run test:fx` -> exit `0`, 43/43 tests passed.
-- `TMPDIR="$PWD/.work/tmp" npm --prefix tools/pi-subagent-bridge run typecheck` -> exit `0`.
+- `env -u USR_NATIVE_PARENT TMPDIR="$PWD/.work/tmp" node --test --test-name-pattern='ConflictingIdentity' tools/subagent-bridge/test/fx.test.ts` -> before fix exit `1`, after fix exit `0`.
+- `env -u USR_NATIVE_PARENT TMPDIR="$PWD/.work/tmp" npm --prefix tools/subagent-bridge run test:fx` -> exit `0`, 43/43 tests passed.
+- `TMPDIR="$PWD/.work/tmp" npm --prefix tools/subagent-bridge run typecheck` -> exit `0`.
 - Live budget used: 2 of 3 allowed FX jobs (multi retry, compaction); continuation not run.
 
 ### Acceptance
@@ -283,7 +283,7 @@ records each compaction request as a session-log `model_call` row with
 `session/prompt`; manual `/compact` is a separate path that tracks `compact_usage`
 and adds it to `usage_total`.
 
-**Reproduction pointers.** `tools/pi-subagent-bridge/experiment/fx/live-followup.mjs`
+**Reproduction pointers.** `tools/subagent-bridge/experiment/fx/live-followup.mjs`
 mode `compaction` (pinned FX binary `/Users/josh/usr/.work/tmp/fx20/fx`; report
 `.work/tmp/fx-followup-compaction-r2wblX/report.json`; session `Zw6uOGPtwbw4`,
 `auto_compact_percent=10`, `context_window=20000`, `max_output_tokens=4096`).
@@ -314,8 +314,8 @@ double-counting), and a CLI receipt-fallback fixture. Before the fix the new
 compaction/usage tests failed (ACP usage reported `24998/6391` and normalized
 `cache_read_tokens=null`; `usage_source` absent); after:
 `env -u USR_NATIVE_PARENT TMPDIR="$PWD/.work/tmp" npm --prefix
-tools/pi-subagent-bridge run test:fx` -> exit `0`, 46/46 tests passed;
-`TMPDIR="$PWD/.work/tmp" npm --prefix tools/pi-subagent-bridge run typecheck` ->
+tools/subagent-bridge run test:fx` -> exit `0`, 46/46 tests passed;
+`TMPDIR="$PWD/.work/tmp" npm --prefix tools/subagent-bridge run typecheck` ->
 exit `0`.
 
 ## Addendum: fork accounting landed; supervisor discriminates (2026-12-16)
@@ -363,10 +363,10 @@ cacheReadTokens=34560, cacheWriteTokens=320, reasoningTokens=6400` with
 the new fork test against the old supervisor exits `1` at
 `usage_source` (`acp+events` vs `receipt`); against the new supervisor:
 `env -u USR_NATIVE_PARENT TMPDIR="$PWD/.work/tmp" npm --prefix
-tools/pi-subagent-bridge run test:fx` -> exit `0`, 51/51 tests passed;
-`TMPDIR="$PWD/.work/tmp" npm --prefix tools/pi-subagent-bridge run typecheck`
+tools/subagent-bridge run test:fx` -> exit `0`, 51/51 tests passed;
+`TMPDIR="$PWD/.work/tmp" npm --prefix tools/subagent-bridge run typecheck`
 -> exit `0`; `env -u USR_NATIVE_PARENT TMPDIR="$PWD/.work/tmp" node --test
-tools/pi-subagent-bridge/test/usage-record.test.ts` -> exit `0`, 5/5 passed.
+tools/subagent-bridge/test/usage-record.test.ts` -> exit `0`, 5/5 passed.
 
 ## Addendum: repeated multi-file pass (2026-12-17)
 
@@ -384,7 +384,7 @@ direct bridge and was restored to the committed `false` after the run.
 Command per job (first job added `--continuation`; later jobs ran without it):
 
 ```sh
-TMPDIR="$PWD/.work/tmp" node tools/pi-subagent-bridge/experiment/fx/live-followup.mjs \
+TMPDIR="$PWD/.work/tmp" node tools/subagent-bridge/experiment/fx/live-followup.mjs \
   /Users/josh/.local/bin/fx multi --direct
 ```
 

@@ -36,7 +36,7 @@ fn argv(reference: Reference) -> Vec<OsString> {
         }
         Reference::Guard => {
             let mut path = home;
-            path.push("/.config/devin/hooks/pi-bridge-guard");
+            path.push("/.config/devin/hooks/subagent-bridge-guard");
             vec![path]
         }
         Reference::Mail(event) => vec!["agent-mail".into(), "hook".into(), event.into()],

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
-import { fxWorkerEnabled, parseHarnessSwitches } from "../pi-subagent-bridge/src/harnesses.ts"
+import { fxWorkerEnabled, parseHarnessSwitches } from "../subagent-bridge/src/harnesses.ts"
 import { setSwitch } from "./toggle.ts"
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..")

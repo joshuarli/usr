@@ -2,7 +2,7 @@
 name: openrouter-mechanic
 description: Mechanical changes with DeepSeek V4.1 Flash 1214 via OpenRouter (low reasoning).
 # policy:begin native-profile
-# Generated from tools/pi-subagent-bridge/src/policy.ts; run make generate.
+# Generated from tools/subagent-bridge/src/policy.ts; run make generate.
 model: openrouter/deepseek/deepseek-v4.1-flash-1214
 thinking: low
 tools:

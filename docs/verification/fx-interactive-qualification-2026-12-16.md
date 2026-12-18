@@ -116,7 +116,7 @@ subagent, toolbox, ask_user_question, web_fetch, read_tool_result`.
 Durable fixture journey (exit `0`):
 
 ```sh
-node tools/pi-subagent-bridge/experiment/fx/interactive-fixture-check.mjs \
+node tools/subagent-bridge/experiment/fx/interactive-fixture-check.mjs \
   .work/tmp/fx-interactive/home/.local/bin/fx
 ```
 
@@ -138,7 +138,7 @@ profiles were not edited (`cmp`/`diff` exit `0`).
 Durable fixture journey (exit `0`):
 
 ```sh
-node tools/pi-subagent-bridge/experiment/fx/interactive-fixture-check.mjs \
+node tools/subagent-bridge/experiment/fx/interactive-fixture-check.mjs \
   .work/tmp/fx-interactive/home/.local/bin/fx
 ```
 
@@ -187,7 +187,7 @@ Final log contained 43 lines with three user/assistant turns (`FX_INTERACTIVE_OK
 Durable scratch journey (exit `0`):
 
 ```sh
-node tools/pi-subagent-bridge/experiment/fx/sync-disable-check.mjs
+node tools/subagent-bridge/experiment/fx/sync-disable-check.mjs
 ```
 
 It extracts the base revision into scratch checkouts under `.work/tmp/sync-disable-*`, sets
@@ -223,7 +223,7 @@ env -i PATH=/usr/bin:/bin:/usr/sbin:/sbin HOME="$ROOT/home" TARGET="$ROOT/home" 
 Durable check (exit `0`, report only; it performs a read-only `GET /models`, never prints a token):
 
 ```sh
-node tools/pi-subagent-bridge/experiment/fx/provider-contract-check.mjs
+node tools/subagent-bridge/experiment/fx/provider-contract-check.mjs
 ```
 
 It authenticated with the generated `opencode-go` command helper and fetched
@@ -253,12 +253,12 @@ Generated settings declare `reasoning_efforts` keys `medium/high/max`; the live 
 `"effort": "medium"`, so the generated scout profile requests an effort the live provider metadata
 does not advertise. Source of the projection:
 
-- `tools/pi-subagent-bridge/src/tier-policy.ts:42` sets `GO_TIER_MODELS.scout.variant` to
+- `tools/subagent-bridge/src/tier-policy.ts:42` sets `GO_TIER_MODELS.scout.variant` to
   `"medium"`; the other Go pins are `high`/`high`/`max`.
 - `tools/policy/generate.ts` (`fxSettings`) builds `reasoning_efforts` from the Go pin variants
   plus `interactiveEffort` (`high`), and `fxProfile` derives each profile `effort` from the same Go
   pin variant, producing the generated `fx-settings.json` and scout profile.
-- `tools/pi-subagent-bridge/src/policy.ts:144-151` defines `FX_REASONING_EFFORTS` including the
+- `tools/subagent-bridge/src/policy.ts:144-151` defines `FX_REASONING_EFFORTS` including the
   unsupported `medium` entry (as well as `off`, `low`, `high`, `xhigh`, `max`).
 
 Per the task constraint, policy files, `tier-policy.ts`, `generate.ts`, generated
@@ -266,7 +266,7 @@ Per the task constraint, policy files, `tier-policy.ts`, `generate.ts`, generate
 
 Proposed fix:
 
-1. In `tools/pi-subagent-bridge/src/tier-policy.ts:42`, align the OpenCode Go scout pin with the
+1. In `tools/subagent-bridge/src/tier-policy.ts:42`, align the OpenCode Go scout pin with the
    live Go contract by changing `GO_TIER_MODELS.scout.variant` from `"medium"` to `"low"` (the
    lowest advertised effort; use `"high"` if stronger scout reasoning is intended). This makes the
    generated effort set `low/high/max` across scout/worker/expert/interactive.
@@ -305,18 +305,18 @@ Cumulative session `usage` set events: final `input_tokens=48066`, `output_token
   ended when `fx ask` exited.
 - No changes were made to `policy.ts`, `tier-policy.ts`, `generate.ts`, `tools/sync/fx-settings.json`,
   tests, or the main checkout. New files are limited to this document and the three journey scripts
-  under `tools/pi-subagent-bridge/experiment/fx/`.
+  under `tools/subagent-bridge/experiment/fx/`.
 
 ## Reproducible checks
 
 ```sh
-node --check tools/pi-subagent-bridge/experiment/fx/interactive-fixture-check.mjs  # exit 0
-node --check tools/pi-subagent-bridge/experiment/fx/sync-disable-check.mjs        # exit 0
-node --check tools/pi-subagent-bridge/experiment/fx/provider-contract-check.mjs   # exit 0
-node tools/pi-subagent-bridge/experiment/fx/interactive-fixture-check.mjs \
+node --check tools/subagent-bridge/experiment/fx/interactive-fixture-check.mjs  # exit 0
+node --check tools/subagent-bridge/experiment/fx/sync-disable-check.mjs        # exit 0
+node --check tools/subagent-bridge/experiment/fx/provider-contract-check.mjs   # exit 0
+node tools/subagent-bridge/experiment/fx/interactive-fixture-check.mjs \
   .work/tmp/fx-interactive/home/.local/bin/fx                                     # exit 0
-node tools/pi-subagent-bridge/experiment/fx/sync-disable-check.mjs                # exit 0
-node tools/pi-subagent-bridge/experiment/fx/provider-contract-check.mjs           # exit 0, mismatch reported
+node tools/subagent-bridge/experiment/fx/sync-disable-check.mjs                # exit 0
+node tools/subagent-bridge/experiment/fx/provider-contract-check.mjs           # exit 0, mismatch reported
 ```
 
 `provider-contract-check.mjs` reads the provider credential through the generated helper and prints

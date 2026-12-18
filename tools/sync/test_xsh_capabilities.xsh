@@ -4,7 +4,7 @@ use sync_capabilities
 use xsh_prepared as xp
 
 const MODULE = "test_xsh_capabilities"
-const HARNESSES = ["zeta", "codex", "alpha", "pi-subagent-bridge", "devin-free"]
+const HARNESSES = ["zeta", "codex", "alpha", "subagent-bridge", "devin-free"]
 const ORDER = "CapabilityTests.test_lines_follow_switchboard_and_inventory_order"
 const GOOD = r"""{"id": "a", "label": "resume", "status": {"zeta": "manual", "codex": "manual", "alpha": "manual"}, "evidence": {}}"""
 const INVENTORY = r"""{"capabilities": [
@@ -121,7 +121,7 @@ proc doctor_reports_only_enabled_unverified_capabilities(c: xp.Case) -> Result[U
 proc bridge_feature_switch_is_not_a_harness_capability(c: xp.Case) -> Result[Unit, Error] {
   let policy = r"""{"capabilities": [{"id": "bridge", "label": "Bridge", "status": {"claude": "manual"}, "evidence": {}}]}"""
   for enabled in [false, true] {
-    let found = f"{{\"claude\": true, \"pi-subagent-bridge\": {json.encode(enabled)?}, \"devin-free\": {json.encode(enabled)?}}}"
+    let found = f"{{\"claude\": true, \"subagent-bridge\": {json.encode(enabled)?}, \"devin-free\": {json.encode(enabled)?}}}"
     let result = reported(c, bytes.from_text(policy), found)?
     xp.expect(!result.failed, f"the doctor failed with the feature switches {json.encode(enabled)?}: {result.reason}")?
     xp.same_json(f"feature switches {json.encode(enabled)?}", result.lines, [])?

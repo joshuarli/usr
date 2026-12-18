@@ -1223,7 +1223,7 @@ proc plan_reports_harness_release_status(c: xp.Case) -> Result[Unit, Error] {
   start(c)?
   rig.clear_urls(c)?
   rig.use_platform(c, .Linux)?
-  rig.switch(c, {codex: true, opencode: true, pi: false, "pi-subagent-bridge": false})?
+  rig.switch(c, {codex: true, opencode: true, pi: false, "subagent-bridge": false})?
   rig.setenv(c, "DL_PROFILE", "desktop")?
   let state = rig.home(c, ".state")
   rig.setenv(c, "XDG_STATE_HOME", state.display())?

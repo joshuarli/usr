@@ -781,7 +781,7 @@ proc desktop_plan_with_every_switch_on(c: xp.Case) -> Result[Unit, Error] {
 
 proc desktop_plan_reports_a_disabled_bridge(c: xp.Case) -> Result[Unit, Error] {
   let rig = desktop(home_rig(c)?)?
-  switch(rig, {"pi-subagent-bridge": false})?
+  switch(rig, {"subagent-bridge": false})?
   let details = details_of(observe(c, rig, ["plan", "--json"])?)?
   xp.same("claude-mcp", details.get("claude-mcp")?, "bridge absent (disabled)")?
   xp.same("pi-mcp", details.get("pi-mcp")?, "bridge absent (disabled)")

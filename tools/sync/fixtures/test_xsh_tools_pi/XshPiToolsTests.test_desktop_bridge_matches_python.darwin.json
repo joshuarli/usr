@@ -104,8 +104,8 @@
    "sync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)",
    "sync: registered agent-mail MCP server for Claude Code",
    "sync: registered agent-mail MCP server for Pi",
-   "sync: registered pi-subagent-bridge for Claude Code",
-   "sync: registered pi-subagent-bridge for Pi",
+   "sync: registered subagent-bridge for Claude Code",
+   "sync: registered subagent-bridge for Pi",
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "↓ Installing Pi runtime pi-headless-usr-1.10.0-aarch64-apple-darwin.tar.xz from https://pi.example.test/release/ ...",
    "✓ Installed Pi CLI, SDK and subagents from the pinned release (no npm)"
@@ -132,7 +132,7 @@
    ".claude.json": [
     "file",
     384,
-    "693e3252a6d9bc44db619e8d43f2d1d76f4d50802ee5dfeb82cfd79bf968b0b6"
+    "7dcf29ae77313f42c5e107e7b65e12e17061fdce7a28c6e5f8b1864794dca25b"
    ],
    ".local": [
     "dir",
@@ -364,7 +364,7 @@
    ".pi/agent/mcp.json": [
     "file",
     384,
-    "420d3da5dbd2d79eb972a4c0104ba2ac8d0c2f58488aa05daa9119e412baf304"
+    "9fc1c5a2c5c7d16ee50651d695f47dba688115cfc05519d2fe6faad80db7700d"
    ],
    ".pi/agent/settings.json": [
     "link",
@@ -498,7 +498,7 @@
    ".claude.json": [
     "file",
     384,
-    "693e3252a6d9bc44db619e8d43f2d1d76f4d50802ee5dfeb82cfd79bf968b0b6"
+    "7dcf29ae77313f42c5e107e7b65e12e17061fdce7a28c6e5f8b1864794dca25b"
    ],
    ".local": [
     "dir",
@@ -730,7 +730,7 @@
    ".pi/agent/mcp.json": [
     "file",
     384,
-    "420d3da5dbd2d79eb972a4c0104ba2ac8d0c2f58488aa05daa9119e412baf304"
+    "9fc1c5a2c5c7d16ee50651d695f47dba688115cfc05519d2fe6faad80db7700d"
    ],
    ".pi/agent/settings.json": [
     "link",
@@ -1058,7 +1058,7 @@
   "stderr": [
    "sync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)",
    "sync: registered agent-mail MCP server for Claude Code",
-   "sync: registered pi-subagent-bridge for Claude Code",
+   "sync: registered subagent-bridge for Claude Code",
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)"
   ],
   "stdout": [],
@@ -1066,7 +1066,7 @@
    ".claude.json": [
     "file",
     384,
-    "693e3252a6d9bc44db619e8d43f2d1d76f4d50802ee5dfeb82cfd79bf968b0b6"
+    "7dcf29ae77313f42c5e107e7b65e12e17061fdce7a28c6e5f8b1864794dca25b"
    ],
    ".local": [
     "dir",
@@ -1200,7 +1200,7 @@
    ".claude.json": [
     "file",
     384,
-    "693e3252a6d9bc44db619e8d43f2d1d76f4d50802ee5dfeb82cfd79bf968b0b6"
+    "7dcf29ae77313f42c5e107e7b65e12e17061fdce7a28c6e5f8b1864794dca25b"
    ],
    ".local": [
     "dir",

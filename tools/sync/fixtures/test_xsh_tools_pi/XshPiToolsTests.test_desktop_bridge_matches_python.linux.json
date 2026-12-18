@@ -104,8 +104,8 @@
    "sync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)",
    "sync: registered agent-mail MCP server for Claude Code",
    "sync: registered agent-mail MCP server for Pi",
-   "sync: registered pi-subagent-bridge for Claude Code",
-   "sync: registered pi-subagent-bridge for Pi",
+   "sync: registered subagent-bridge for Claude Code",
+   "sync: registered subagent-bridge for Pi",
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
    "↓ Installing Pi runtime pi-headless-usr-1.10.0-x86_64-unknown-linux-musl.tar.xz from https://pi.example.test/release/ ...",
    "✓ Installed Pi CLI, SDK and subagents from the pinned release (no npm)"
@@ -1058,7 +1058,7 @@
   "stderr": [
    "sync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)",
    "sync: registered agent-mail MCP server for Claude Code",
-   "sync: registered pi-subagent-bridge for Claude Code",
+   "sync: registered subagent-bridge for Claude Code",
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)"
   ],
   "stdout": [],

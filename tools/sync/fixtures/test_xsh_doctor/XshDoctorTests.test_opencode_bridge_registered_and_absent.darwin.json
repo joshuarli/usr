@@ -75,7 +75,7 @@
    "agent configuration:",
    "ok: agent-mail is registered and Intercom is retired",
    "problem: OpenCode MCP bridge is registered",
-   "sync: OpenCode worker bridge: pi-subagent-bridge MCP registration is still present",
+   "sync: OpenCode worker bridge: subagent-bridge MCP registration is still present",
    "ok: canonical agent instructions are available or not declared",
    "ok: shared agent skills are available or not declared",
    "macOS packages:",

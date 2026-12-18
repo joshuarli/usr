@@ -12,7 +12,7 @@ export function main(args: readonly string[], root = ROOT): number {
   if (args.length) throw new Error("usage: make toggle-devin-free")
   const result = toggle(root)
   const mode = result.enabled ? "free mode (SWE-2.1 Max only)" : "native Fusion"
-  process.stdout.write(`Devin ${mode}; staged ${result.paths.length} files. pi-subagent-bridge stays banned for Devin.\n`)
+  process.stdout.write(`Devin ${mode}; staged ${result.paths.length} files. subagent-bridge stays banned for Devin.\n`)
   return 0
 }
 

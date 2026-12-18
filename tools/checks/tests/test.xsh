@@ -217,7 +217,7 @@ proc native_agent_and_adapter_changes_select_their_validators() -> Result[Unit, 
     Pin(path: "dotfiles/base/.copilot/agents/usr-scout.agent.md", ids: ["policy-generated", "orchestrate"]),
     Pin(path: "dotfiles/base/.gemini/config/agents/usr-scout.md", ids: ["policy-generated"]),
     Pin(path: "tools/policy/policy.generated.json", ids: ["orchestrate"]),
-    Pin(path: "tools/pi-subagent-bridge/src/capabilities.ts", ids: ["policy-generated", "policy-generator", "xsh-capabilities"]),
+    Pin(path: "tools/subagent-bridge/src/capabilities.ts", ids: ["policy-generated", "policy-generator", "xsh-capabilities"]),
   ]
   for location in ["dotfiles/base/.copilot/copilot-instructions.md", "dotfiles/base/.config/devin/AGENTS.md",
                    "dotfiles/base/.config/muse/AGENTS.md", "dotfiles/base/.config/opencode/AGENTS.md", "dotfiles/base/.dsh/AGENTS.md", "dotfiles/base/.fx/AGENTS.md",
@@ -228,8 +228,8 @@ proc native_agent_and_adapter_changes_select_their_validators() -> Result[Unit, 
 }
 
 proc policy_source_changes_select_behavioral_policy_checks() -> Result[Unit, Error] {
-  selects([Pin(path: "tools/pi-subagent-bridge/src/policy.ts", ids: ["policy-generated", "policy-generator"]),
-           Pin(path: "tools/pi-subagent-bridge/src/tier-policy.ts", ids: ["policy-generated", "policy-generator"])])
+  selects([Pin(path: "tools/subagent-bridge/src/policy.ts", ids: ["policy-generated", "policy-generator"]),
+           Pin(path: "tools/subagent-bridge/src/tier-policy.ts", ids: ["policy-generated", "policy-generator"])])
 }
 
 proc rename_contributes_old_and_new_paths() -> Result[Unit, Error] {

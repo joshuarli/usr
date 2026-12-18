@@ -54,7 +54,7 @@ export const LOW = THRESHOLD - BLOCK_SIZE
 ## Disk availability at the threshold.
 export const HEALTHY = THRESHOLD
 ## The exact Devin guard block reason.
-export const GUARD_REASON = "Devin sessions delegate only through native run_subagent subagents; pi-subagent-bridge is banned by policy."
+export const GUARD_REASON = "Devin sessions delegate only through native run_subagent subagents; subagent-bridge is banned by policy."
 ## The fixture mail host name.
 export const MAIL_HOST = "fixture"
 ## Per-hook process timeout in seconds.
@@ -62,9 +62,9 @@ export const HOOK_TIMEOUT = 30
 ## Python statvfs replacement used for controlled disk counters.
 export const STATVFS_PRELUDE = "import os, runpy, sys\navailable = int(os.environ[\"HOOK_FASTPATH_AVAILABLE\"])\ncounters = os.statvfs_result((4096, 4096, 2**41 // 4096, available // 4096, available // 4096, 0, 0, 0, 0, 255))\nos.statvfs = lambda path: counters\nsys.argv = sys.argv[1:]\nrunpy.run_path(sys.argv[0], run_name=\"__main__\")\n"
 ## Installed hook links recreated in every scratch home.
-export const LINKS: Map[Str] = {".local/bin/agent-disk-pressure": "dotfiles/base/.local/bin/agent-disk-pressure", ".local/bin/standards": "dotfiles/base/.local/bin/standards", ".local/bin/agent-mail": "dotfiles/base/.local/bin/agent-mail", ".config/devin/hooks/pi-bridge-guard": "dotfiles/base/.config/devin/hooks/pi-bridge-guard"}
+export const LINKS: Map[Str] = {".local/bin/agent-disk-pressure": "dotfiles/base/.local/bin/agent-disk-pressure", ".local/bin/standards": "dotfiles/base/.local/bin/standards", ".local/bin/agent-mail": "dotfiles/base/.local/bin/agent-mail", ".config/devin/hooks/subagent-bridge-guard": "dotfiles/base/.config/devin/hooks/subagent-bridge-guard"}
 ## The reference hook command per component.
-export const REFERENCE_COMMANDS: Map[Str] = {disk: "python3 -I -S \"$HOME/.local/bin/agent-disk-pressure\" hook", standards: "\"$HOME/.local/bin/standards\" hook", guard: "\"$HOME/.config/devin/hooks/pi-bridge-guard\"", shellrule: "true"}
+export const REFERENCE_COMMANDS: Map[Str] = {disk: "python3 -I -S \"$HOME/.local/bin/agent-disk-pressure\" hook", standards: "\"$HOME/.local/bin/standards\" hook", guard: "\"$HOME/.config/devin/hooks/subagent-bridge-guard\"", shellrule: "true"}
 ## Mail hook events.
 export const MAIL_EVENTS = ["PostToolUse", "UserPromptSubmit", "Stop"]
 ## Hook components in classification order.
@@ -78,7 +78,7 @@ export const HOOK_CONFIGS: Map[Str] = {claude: "dotfiles/base/.claude/settings.j
 ## In-process extension sources per harness.
 export const IN_PROCESS: Map[List[Str]] = {pi: ["dotfiles/base/.pi/agent/extensions/git-execution-guard.js", "dotfiles/base/.pi/agent/extensions/shell-rule.js", "dotfiles/base/.pi/agent/extensions/disk-pressure.js", "dotfiles/base/.pi/agent/extensions/agent-mail.js"]}
 ## Harnesses with no hooks.
-export const NO_HOOKS = ["opencode", "opencode-go", "antigravity", "copilot", "fx", "muse", "openrouter", "pi-subagent-bridge"]
+export const NO_HOOKS = ["opencode", "opencode-go", "antigravity", "copilot", "fx", "muse", "openrouter", "subagent-bridge"]
 ## Codex config path relative to the repository root.
 export const CODEX_CONFIG = "dotfiles/base/.codex/config.toml"
 ## Standards directory relative to the repository root.
@@ -120,7 +120,7 @@ export proc mail_launcher() -> Path {
 
 ## The devin guard launcher in the checkout.
 export proc guard_launcher() -> Path {
-  base_path() / ".config/devin/hooks/pi-bridge-guard"
+  base_path() / ".config/devin/hooks/subagent-bridge-guard"
 }
 
 ## The native hook crate directory.

@@ -7,7 +7,7 @@
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
    "stderr": "",
-   "stdout": "ok: pi-subagent-bridge not registered with OpenCode\n"
+   "stdout": "ok: subagent-bridge not registered with OpenCode\n"
   },
   {
    "exit": 0,
@@ -25,7 +25,7 @@
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
    "stderr": "",
-   "stdout": "ok: pi-subagent-bridge not registered with OpenCode\n"
+   "stdout": "ok: subagent-bridge not registered with OpenCode\n"
   }
  ]
 ]

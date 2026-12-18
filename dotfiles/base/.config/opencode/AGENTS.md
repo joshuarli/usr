@@ -38,11 +38,11 @@
 - **Auto** skills may be selected from an ordinary request. **Explicit** skills run only when the user names the workflow or its outcome; `/<name>` is one way, not a permission token. A requested workflow may reuse another skill's documented procedure within its scope and authority; reading a procedure does not authorize unrelated commands or effects. `~/usr/SKILLS.md` has the headless fallback and per-harness details.
 - Use task-specific skills when useful. Do not load `do` solely because work is substantive, and never to answer a question you can answer directly; keep straightforward edits and one-step information requests on the short path.
 <!-- policy:begin delegation -->
-<!-- Generated from tools/pi-subagent-bridge/src/policy.ts; run make generate. -->
+<!-- Generated from tools/subagent-bridge/src/policy.ts; run make generate. -->
 - Before delegation, read `orchestrate`, not earlier. A top-level OpenCode session delegates only through OpenCode native subagents with fixed tier pins. If a scout or mechanic free-pin launch fails before any work with a free usage limit, relaunch the same brief at the same tier and effort on the generated paid same-model fallback agent in `orchestrate`; never improvise another model or harness. No `god` subagent tier exists in this harness. Never route to `gemini-4-carbon` or `gpt-6-astra` or `gpt-6.1-astra` or `gpt-6.2-astra` or `claude-fable` or `fable`. The parent scopes, verifies, reviews and integrates.
 <!-- policy:end delegation -->
 <!-- policy:begin routing-advice -->
-<!-- Generated from tools/pi-subagent-bridge/src/policy.ts; run make generate. -->
+<!-- Generated from tools/subagent-bridge/src/policy.ts; run make generate. -->
 - With already-verified, safe-to-share task evidence and meaningful tier uncertainty, use `decide route --guide` and one evidence-backed `decide route` advisory call before launch. Skip for direct work, trivial delegation, missing evidence, unsafe disclosure, high-risk work, or only one eligible tier. Clef-flash cannot override the deterministic tier, pinned model/provider, owner scope, permissions, or harness-specific restrictions; unavailable advice never blocks execution.
 <!-- policy:end routing-advice -->
 

@@ -10,8 +10,8 @@ the checked-in agent instructions and routing summaries.
 `make check-generated` checks that they agree. The
 previously disabled DeepSeek Harness also remains off.
 
-The shared bridge is off with `"pi-subagent-bridge": false`; every enabled
-harness uses its native subagents directly. Run `make toggle-pi-subagent-bridge`
+The shared bridge is off with `"subagent-bridge": false`; every enabled
+harness uses its native subagents directly. Run `make toggle-subagent-bridge`
 to flip that one boolean, regenerate the instructions and MCP configuration,
 and stage the affected files. Other harness switches and native model pins stay
 as configured. The target preserves unrelated work and refuses unstaged edits

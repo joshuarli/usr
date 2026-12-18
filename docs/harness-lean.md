@@ -43,7 +43,7 @@ guard remains active. Other custom Pi providers retain their native behavior.
 When the shared bridge is enabled, disabling Pi does not remove Claude's
 bridge if Codex remains enabled. Sync registers that bridge
 in its existing `--core` mode using Node, without installing Pi or its SDK.
-Turning off `pi-subagent-bridge` removes the owned registration regardless
+Turning off `subagent-bridge` removes the owned registration regardless
 of those harness switches.
 
 | Command | Shim default | Explicit override |
@@ -58,7 +58,7 @@ The OpenCode, Devin, Antigravity and Copilot shims also set
 marker so nested launchers cannot clear a strict parent's bridge ban.
 Scoped worker launches retain the restriction: a bridge leaf cannot
 reenter the bridge. See [bridge runtime session
-restrictions](../tools/pi-subagent-bridge/README.md) for the distinct
+restrictions](../tools/subagent-bridge/README.md) for the distinct
 `USR_DELEGATION=native` recovery and bookkeeping policy.
 
 `claude-ds` inherits these defaults when it

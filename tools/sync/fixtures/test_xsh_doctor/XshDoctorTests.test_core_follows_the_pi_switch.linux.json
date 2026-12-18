@@ -74,7 +74,7 @@
    "problem: 18 default tool launchers are missing",
    "agent configuration:",
    "problem: Claude MCP bridge configuration is stale",
-   "sync: Claude worker bridge: pi-subagent-bridge MCP registration is missing, unowned, or outdated",
+   "sync: Claude worker bridge: subagent-bridge MCP registration is missing, unowned, or outdated",
    "problem: agent-mail is unregistered or the old Intercom installation remains",
    "sync: agent-mail: agent-mail MCP registration is missing from $ROOT/home/.claude.json",
    "ok: canonical agent instructions are available or not declared",

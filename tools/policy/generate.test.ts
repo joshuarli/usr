@@ -3,9 +3,9 @@ import assert from "node:assert/strict"
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
-import { POLICY, policyForHarnesses } from "../pi-subagent-bridge/src/policy.ts"
-import { GO_TIER_MODELS, FX_TIER_TOOLS } from "../pi-subagent-bridge/src/tier-policy.ts"
-import { HARNESS_IDS, SWITCH_IDS, type HarnessSwitches } from "../pi-subagent-bridge/src/harnesses.ts"
+import { POLICY, policyForHarnesses } from "../subagent-bridge/src/policy.ts"
+import { GO_TIER_MODELS, FX_TIER_TOOLS } from "../subagent-bridge/src/tier-policy.ts"
+import { HARNESS_IDS, SWITCH_IDS, type HarnessSwitches } from "../subagent-bridge/src/harnesses.ts"
 import { main, renderOutputs, replaceBlocks, writeOutputs, CHILD_CEILING, LEAN_CONTRACTS, NATIVE_LANE_GUARD, NORMAL_CONTRACTS, TEMPLATE_PATHS, type Policy } from "./generate.ts"
 import { SHARED_RULES } from "./contract-rules.ts"
 import { HISTORICAL_SOURCES } from "./harness-context.ts"
@@ -39,8 +39,8 @@ test("a root route pin change propagates to the README table and JSON export, le
     }
     const outputs = renderOutputs(f.root, policy)
     const changed = outputs.filter(output => output.content !== output.previous)
-    assert.deepEqual(changed.map(output => output.path), ["tools/pi-subagent-bridge/README.md", JSON_PATH])
-    const table = changed.find(output => output.path === "tools/pi-subagent-bridge/README.md")!
+    assert.deepEqual(changed.map(output => output.path), [JSON_PATH, "tools/subagent-bridge/README.md"])
+    const table = changed.find(output => output.path === "tools/subagent-bridge/README.md")!
     assert.ok(table.content.includes("| worker | FX `opencode-go/fixture-worker-model` (`high`, runtime `0.0.20`) |"))
     const exported = JSON.parse(changed.find(output => output.path === JSON_PATH)!.content)
     assert.equal(exported.rootRoutes.worker[0].model, "fixture-worker-model")
@@ -56,7 +56,7 @@ test("writer lane publication renders in native and bridge worker contracts", ()
   const f = fixture(ENABLED_POLICY)
   try {
     for (const bridge of [false, true]) {
-      const policy = policyForHarnesses({ ...ALL_ENABLED, "pi-subagent-bridge": bridge })
+      const policy = policyForHarnesses({ ...ALL_ENABLED, "subagent-bridge": bridge })
       const skill = renderOutputs(f.root, policy).find(output => output.path === "dotfiles/base/.agents/skills/orchestrate/SKILL.md")!.content
       const block = (name: string) => skill.split(`<!-- policy:begin ${name} -->`)[1]!.split(`<!-- policy:end ${name} -->`)[0]!
       for (const name of bridge ? ["native-scope", "bridge"] : ["native-scope"]) {
@@ -72,7 +72,7 @@ test("both bridge states allow higher effort only on a weaker child model", () =
   const f = fixture(ENABLED_POLICY)
   try {
     for (const bridge of [false, true]) {
-      const skill = renderOutputs(f.root, policyForHarnesses({ ...ALL_ENABLED, "pi-subagent-bridge": bridge }))
+      const skill = renderOutputs(f.root, policyForHarnesses({ ...ALL_ENABLED, "subagent-bridge": bridge }))
         .find(output => output.path === "dotfiles/base/.agents/skills/orchestrate/SKILL.md")!.content
       const block = skill.split("<!-- policy:begin pin-check -->")[1]!.split("<!-- policy:end pin-check -->")[0]!
       assert.ok(block.includes(CHILD_CEILING), `bridge ${bridge}`)
@@ -227,7 +227,7 @@ test("the enabled FX worker route comes first, ahead of Codex and Pi, with its p
   const f = fixture(ENABLED_POLICY)
   try {
     const outputs = renderOutputs(f.root, ENABLED_POLICY)
-    const readme = outputs.find(output => output.path === "tools/pi-subagent-bridge/README.md")!.content
+    const readme = outputs.find(output => output.path === "tools/subagent-bridge/README.md")!.content
     for (const tier of ["scout", "mechanic", "worker"] as const) {
       const routes = ENABLED_POLICY.rootRoutes[tier]
       assert.deepEqual(routes.map(route => route.executor), ["fx", "codex", "pi", "pi"])
@@ -244,7 +244,7 @@ test("the enabled FX worker route comes first, ahead of Codex and Pi, with its p
     assert.deepEqual(json.rootRoutes.worker[0], ENABLED_POLICY.rootRoutes.worker[0])
     assert.deepEqual(json.fxWorker.targets, POLICY.fxWorker.targets)
     const disabledOutputs = renderOutputs(f.root, POLICY)
-    const disabledReadme = disabledOutputs.find(output => output.path === "tools/pi-subagent-bridge/README.md")!.content
+    const disabledReadme = disabledOutputs.find(output => output.path === "tools/subagent-bridge/README.md")!.content
     assert.doesNotMatch(disabledReadme, /FX \`/)
     assert.doesNotMatch(disabledReadme, /opt-in FX worker runtime/)
   } finally { f.close() }
@@ -318,7 +318,7 @@ test("OpenCode paid failover agents mirror primary tier settings and pins docume
     assert.equal("worker-paid" in openCode.agents, false)
     assert.equal("expert-paid" in openCode.agents, false)
     for (const bridge of [false, true]) {
-      const policy = policyForHarnesses({ ...ALL_ENABLED, "pi-subagent-bridge": bridge })
+      const policy = policyForHarnesses({ ...ALL_ENABLED, "subagent-bridge": bridge })
       const pins = output(f.root, policy, "dotfiles/base/.agents/skills/orchestrate/references/pins.md")
       assert.match(pins, /FreeUsageLimitError/)
       assert.match(pins, /Free usage limit reached/)
@@ -489,7 +489,7 @@ test("Codex native pins render in both bridge states and disappear when Codex is
   const f = fixture()
   try {
     for (const bridge of [false, true]) {
-      const policy = policyForHarnesses({ ...ALL_ENABLED, "pi-subagent-bridge": bridge })
+      const policy = policyForHarnesses({ ...ALL_ENABLED, "subagent-bridge": bridge })
       const outputs = renderOutputs(f.root, policy)
       const skill = outputs.find(output => output.path === "dotfiles/base/.agents/skills/orchestrate/SKILL.md")!.content
       const pins = outputs.find(output => output.path === "dotfiles/base/.agents/skills/orchestrate/references/pins.md")!.content
@@ -834,7 +834,7 @@ test("all harnesses can be disabled without a missing-route crash or implicit fa
     assert.match(rendered, /Delegation is blocked: no harness lane is enabled/)
     const exported = JSON.parse(outputs.find(output => output.path === JSON_PATH)!.content)
     assert.ok(Object.values(exported.rootRoutes).every(routes => Array.isArray(routes) && routes.length === 0))
-    const table = outputs.find(output => output.path === "tools/pi-subagent-bridge/README.md")!.content
+    const table = outputs.find(output => output.path === "tools/subagent-bridge/README.md")!.content
     assert.equal((table.match(/Blocked\. No enabled route\./g) ?? []).length, policy.tiers.length)
     writeOutputs(f.root, outputs)
     assert.deepEqual(writeOutputs(f.root, renderOutputs(f.root, policy)), [])
@@ -877,7 +877,7 @@ test("disabled Pi providers leave no missing-profile settings and preserve autho
 
 test("native-only writer profiles keep native scope guards in either bridge mode", () => {
   for (const bridge of [false, true]) {
-    const policy = policyForHarnesses({ ...ALL_ENABLED, "pi-subagent-bridge": bridge })
+    const policy = policyForHarnesses({ ...ALL_ENABLED, "subagent-bridge": bridge })
     const agents = renderOutputs(ROOT, policy).filter(output => /\/agents\/usr-[a-z0-9-]+(\.agent)?\.md$/.test(output.path) && !output.path.includes(".pi/"))
     assert.ok(agents.length >= 12)
     for (const agent of agents) {
@@ -891,7 +891,7 @@ test("native-only writer profiles keep native scope guards in either bridge mode
 
 test("native-only parents keep direct scope checks when bridge procedures are available", () => {
   for (const bridge of [false, true]) {
-    const policy = policyForHarnesses({ ...ALL_ENABLED, "pi-subagent-bridge": bridge })
+    const policy = policyForHarnesses({ ...ALL_ENABLED, "subagent-bridge": bridge })
     const rendered = renderOutputs(ROOT, policy)
     const skill = rendered.find(output => output.path === "dotfiles/base/.agents/skills/orchestrate/SKILL.md")!.content
     const pins = rendered.find(output => output.path === "dotfiles/base/.agents/skills/orchestrate/references/pins.md")!.content
@@ -906,14 +906,14 @@ test("native-only parents keep direct scope checks when bridge procedures are av
     assert.match(native, /git diff --check/)
     assert.match(native, /including committed changes/)
     assert.match(native, /untracked paths and the final branch/)
-    assert.doesNotMatch(native, /`pi-subagent-bridge/)
+    assert.doesNotMatch(native, /`subagent-bridge/)
     if (bridge) {
       assert.match(native, /\*\*Native-only parents:\*\*/)
-      assert.match(scope.split("**Bridge-capable parents:**")[1]!, /pi-subagent-bridge scope-check CWD SCOPE_JSON_FILE BRANCH --register TITLE/)
-      assert.match(scope.split("**Bridge-capable parents:**")[1]!, /pi-subagent-bridge scope-check --lane ID/)
+      assert.match(scope.split("**Bridge-capable parents:**")[1]!, /subagent-bridge scope-check CWD SCOPE_JSON_FILE BRANCH --register TITLE/)
+      assert.match(scope.split("**Bridge-capable parents:**")[1]!, /subagent-bridge scope-check --lane ID/)
       assert.match(block("bridge"), /Bridge-path parents only/)
     } else {
-      assert.doesNotMatch(scope, /`pi-subagent-bridge/)
+      assert.doesNotMatch(scope, /`subagent-bridge/)
       assert.equal(block("bridge").trim(), "")
     }
   }
@@ -924,7 +924,7 @@ test("Devin free and Fusion modes stay native independently of the global bridge
   try {
     for (const bridge of [false, true]) {
       for (const free of [false, true]) {
-        const policy = policyForHarnesses({ ...ALL_ENABLED, "pi-subagent-bridge": bridge, "devin-free": free })
+        const policy = policyForHarnesses({ ...ALL_ENABLED, "subagent-bridge": bridge, "devin-free": free })
         const outputs = renderOutputs(f.root, policy)
         const content = (path: string) => outputs.find(output => output.path === path)!.content
         const config = JSON.parse(content("dotfiles/base/.config/devin/config.json"))
@@ -935,7 +935,7 @@ test("Devin free and Fusion modes stay native independently of the global bridge
         assert.equal(config.read_config_from.agents_standard, true)
         for (const source of ["claude", "cloud", "codex", "opencode", "cursor", "windsurf", "copilot", "kiro", "zed"])
           assert.equal(config.read_config_from[source], false, source)
-        assert.match(config.hooks.PreToolUse[0].hooks[0].command, /pi-bridge-guard"/)
+        assert.match(config.hooks.PreToolUse[0].hooks[0].command, /subagent-bridge-guard"/)
 
         const instructions = content("dotfiles/base/.config/devin/AGENTS.md")
         assert.match(instructions, /Do not load `orchestrate` or call `decide`/)

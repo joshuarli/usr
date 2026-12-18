@@ -179,27 +179,27 @@ esac""")?
 }
 
 proc bridge_reload_requires_successful_server_queries(f: Fixture) -> Result[Unit, Error] {
-  for output in ["", "999999 1 node /fixture/pi-subagent-bridge/src/server.ts"] {
+  for output in ["", "999999 1 node /fixture/subagent-bridge/src/server.ts"] {
     stub(f, "ps", f"printf '%s\\n' '{output}'; exit 47")?
-    let result = invoke(f, "pi-subagent-bridge-reload", ["--all", "--dry-run"])?
+    let result = invoke(f, "subagent-bridge-reload", ["--all", "--dry-run"])?
     xsh_test.same_int(result.err, result.code, 47)?
-    xsh_test.lacks("stdout", result.out, "no pi-subagent")?
+    xsh_test.lacks("stdout", result.out, "no subagent-bridge server")?
     xsh_test.lacks("stdout", result.out, "would stop")?
   }
-  stub(f, "ps", "echo '999999 1 node /fixture/pi-subagent-bridge/src/server.ts'")?
+  stub(f, "ps", "echo '999999 1 node /fixture/subagent-bridge/src/server.ts'")?
   for body in ["echo '999999 1'; exit 48",
                r"""case "$*" in '{ print $1 }') echo 999999; exit 48;; esac; exec /usr/bin/awk "$@"
 """] {
     stub(f, "awk", body)?
-    let result = invoke(f, "pi-subagent-bridge-reload", ["--all", "--dry-run"])?
+    let result = invoke(f, "subagent-bridge-reload", ["--all", "--dry-run"])?
     xsh_test.same_int(result.err, result.code, 48)?
     xsh_test.lacks("stdout", result.out, "would stop")?
   }
   unstub(f, "awk")?
   stub(f, "ps", "exit 0")?
-  let result = invoke(f, "pi-subagent-bridge-reload", ["--all", "--dry-run"])?
+  let result = invoke(f, "subagent-bridge-reload", ["--all", "--dry-run"])?
   xsh_test.same_int(result.err, result.code, 0)?
-  xsh_test.has("stdout", result.out, "no pi-subagent")
+  xsh_test.has("stdout", result.out, "no subagent-bridge server")
 }
 
 proc run_cancellation_preserves_earlier_failures(f: Fixture) -> Result[Unit, Error] {

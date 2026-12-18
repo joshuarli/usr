@@ -46,7 +46,7 @@ export default async function providerSwitches(pi) {
     // Pi's extension loader preserves an installed symlink's pathname in
     // import.meta.url. Resolve its tracked source before locating the checkout.
     const source = dirname(realpathSync(fileURLToPath(import.meta.url)));
-    const helper = pathToFileURL(resolve(source, '../../../../../tools/pi-subagent-bridge/src/harnesses.ts'));
+    const helper = pathToFileURL(resolve(source, '../../../../../tools/subagent-bridge/src/harnesses.ts'));
     const { readHarnessSwitches } = await import(helper.href);
     registerProviderSwitches(pi, readHarnessSwitches);
 }

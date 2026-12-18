@@ -1,14 +1,14 @@
 import { readFileSync, writeFileSync, renameSync, unlinkSync, lstatSync, realpathSync, mkdirSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
-import { POLICY, DEVIN_FREE_MODEL, DEVIN_FUSION_MODEL, isBannedModel, fxConnection, type Route } from "../pi-subagent-bridge/src/policy.ts"
-import { isTier, PI_RUN_DEADLINE_MS, FX_TOOL_NAMES, type Tier, type BridgeTier } from "../pi-subagent-bridge/src/tier-policy.ts"
+import { POLICY, DEVIN_FREE_MODEL, DEVIN_FUSION_MODEL, isBannedModel, fxConnection, type Route } from "../subagent-bridge/src/policy.ts"
+import { isTier, PI_RUN_DEADLINE_MS, FX_TOOL_NAMES, type Tier, type BridgeTier } from "../subagent-bridge/src/tier-policy.ts"
 import { gateGenerate } from "./claim.ts"
-import { HARNESS_IDS, bridgeEnabled as bridgeSwitchEnabled, harnessEnabled, HARNESS_LABELS, piProviderEnabled, type HarnessId } from "../pi-subagent-bridge/src/harnesses.ts"
-import { CAPABILITY_STATUSES, capabilityDefinitions, capabilityEvidenceTable, capabilityTable } from "../pi-subagent-bridge/src/capabilities.ts"
+import { HARNESS_IDS, bridgeEnabled as bridgeSwitchEnabled, harnessEnabled, HARNESS_LABELS, piProviderEnabled, type HarnessId } from "../subagent-bridge/src/harnesses.ts"
+import { CAPABILITY_STATUSES, capabilityDefinitions, capabilityEvidenceTable, capabilityTable } from "../subagent-bridge/src/capabilities.ts"
 import { NATIVE_PARENTS, resumeCommands, resumeLocations, resumeDetails } from "./harness-context.ts"
 import { PIN_CHECK, NATIVE_SCOPE, BRIDGE_PROCEDURE, BRIDGE_FALLBACK } from "./orchestration.ts"
-import { LANE_PUSH_PERMISSION } from "../pi-subagent-bridge/src/lane-contract.ts"
+import { LANE_PUSH_PERMISSION } from "../subagent-bridge/src/lane-contract.ts"
 import { SHARED_RULES } from "./contract-rules.ts"
 
 export type Policy = Omit<typeof POLICY, "rootRoutes" | "tiers"> & {
@@ -21,7 +21,7 @@ type Blocks = Readonly<Record<string, string>>
 export type Output = { readonly path: string; readonly content: string; readonly previous: string | null }
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..")
-const SOURCE = "tools/pi-subagent-bridge/src/policy.ts"
+const SOURCE = "tools/subagent-bridge/src/policy.ts"
 const NOTICE = `<!-- Generated from ${SOURCE}; run make generate. -->`
 const RULES_SOURCE = "tools/policy/contract-rules.ts"
 const RULES_NOTICE = `<!-- Generated from ${RULES_SOURCE}; run make generate. -->`
@@ -132,7 +132,7 @@ function openCode(policy: Policy): string {
       }).join("; ") +
       ". Never use a paid fallback agent proactively or switch tiers, models, or harnesses; preserve any partial work before relaunching.\n\n"
     : ""
-  return "**OpenCode exception:** A top-level OpenCode session never uses `pi-subagent-bridge`, at any tier or as a fallback. " +
+  return "**OpenCode exception:** A top-level OpenCode session never uses `subagent-bridge`, at any tier or as a fallback. " +
     "Delegate only through its configured native agents or built-in `general`/`explore`. Tier pins are fixed, so a free top-level model does not relax them. " +
     "The configured tier agents use these pins regardless of the top-level model:\n\n" +
     ["| Tier | Model | Effort |", "| --- | --- | --- |", ...openCodeTiers(policy).map(tier =>
@@ -144,10 +144,10 @@ function devin(policy: Policy): string {
   if (!enabled(policy, "devin")) return ""
   if (policy.devinSession.mode === "fusion") return "**Devin exception:** Fusion owns its native lead/sidekick coordination and model selection. " +
     "Use Devin's built-in native subagents when useful. Skip this skill's tier ladder, `decide` routing, named `usr-*` assignments and bridge procedures. " +
-    "Never invoke `pi-subagent-bridge`, including probes, scope registration or fallback. The parent still reviews changes and verifies the result."
+    "Never invoke `subagent-bridge`, including probes, scope registration or fallback. The parent still reviews changes and verifies the result."
   const rows = Object.entries(policy.devinNative).map(([tier, pin]) =>
     `| ${tier} | ${code(pin.name)} | ${code(pin.model)} |`)
-  return "**Devin exception:** A top-level Devin session never uses `pi-subagent-bridge`, at any tier or as a fallback. " +
+  return "**Devin exception:** A top-level Devin session never uses `subagent-bridge`, at any tier or as a fallback. " +
     "Use native `run_subagent` subagents with SWE-2.1 Max only. Both the main model and default subagent model are pinned, so built-in `subagent_explore` and `subagent_general` are available. " +
     "Skip the shared tier router and `decide`; the optional named profiles below also use the same model. Block unavailable capacity instead of choosing a paid model.\n\n" +
     ["| Tier | Native agent | Model |", "| --- | --- | --- |", ...rows].join("\n") +
@@ -161,7 +161,7 @@ function devinEntry(policy: Policy): string {
     (policy.devinSession.mode === "fusion"
       ? "Fusion owns its native lead/sidekick coordination; use the built-in native subagents without an extra tier ladder. "
       : "Use native subagents with SWE-2.1 Max only; the coordinator, explore default and optional named profiles are pinned to that model. ") +
-    "Do not apply the rest of this skill, call `decide`, or invoke `pi-subagent-bridge` for any purpose. Return to the task using Devin's native harness."
+    "Do not apply the rest of this skill, call `decide`, or invoke `subagent-bridge` for any purpose. Return to the task using Devin's native harness."
 }
 
 function copilot(policy: Policy): string {
@@ -224,7 +224,7 @@ function delegation(policy: Policy, lean: boolean, parent: HarnessId): string {
     (policy.devinSession.mode === "fusion"
       ? "Fusion owns coordination, lead/sidekick selection and delegation. Keep its built-in native workflow; do not impose the usr tier ladder or named usr agents. "
       : "Free mode permits only SWE-2.1 Max for the coordinator and every native subagent. Use the built-in native profiles or the pinned usr profiles; if the model is unavailable, stop rather than substitute another model. ") +
-    "Do not load `orchestrate` or call `decide` for delegation. `pi-subagent-bridge` is always banned in Devin, even when its global switch is enabled. " +
+    "Do not load `orchestrate` or call `decide` for delegation. `subagent-bridge` is always banned in Devin, even when its global switch is enabled. " +
     "Review changes and verify the result. " + `Never route to ${policy.bannedModels.map(code).join(" or ")}.`
   const parts = ["- Before delegation, read `orchestrate`, not earlier."]
   const claude = parent === "claude" && enabled(policy, "claude")
@@ -243,8 +243,8 @@ function delegation(policy: Policy, lean: boolean, parent: HarnessId): string {
     parts.push(enabled(policy, parent) ? NATIVE_RULES[parent] : `${HARNESS_LABELS[parent]} is disabled in harnesses.json; do not delegate.`)
   else if (bridgeEnabled(policy)) {
     parts.push(parent === "codex"
-      ? "Codex scout/mechanic/worker coding subagents use `pi-subagent-bridge` by default."
-      : "All scout/mechanic/worker/expert coding subagents use `pi-subagent-bridge` by default.")
+      ? "Codex scout/mechanic/worker coding subagents use `subagent-bridge` by default."
+      : "All scout/mechanic/worker/expert coding subagents use `subagent-bridge` by default.")
     if (claude) parts.push(`Claude Code expert work uses native ${claudeExpert(policy)}; explicit god escalation uses the native mapping in \`orchestrate\` subject to its escalation and parent-effort rules. Only ${policy.nativeFallback.tiers.join("/")} may use tier-matched native subagents after bridge quota/backend exhaustion or when the environment sets \`USR_DELEGATION=native\`, with the same scope, worktree and independent parent review.`)
     else if (parent === "codex" && enabled(policy, "codex")) {
       parts.push("Codex native subagents always handle expert and god assignments; lower tiers use native subagents after bridge exhaustion or when `USR_DELEGATION=native` is set. Use the explicit per-tier model and reasoning-effort mappings in `orchestrate`; never rely on the unspecified-child defaults.")
@@ -292,7 +292,7 @@ export const LEAN_CONTRACTS = {
 function routingIntro(policy: Policy): string {
   if (!bridgeSwitchEnabled(policy.harnesses)) return "**Native subagents in every harness.** " + summary(policy)
   const parents = nativeParents(policy)
-  const routing = bridgeEnabled(policy) ? "**All scout/mechanic/worker/expert coding subagents use `pi-subagent-bridge` by default**" +
+  const routing = bridgeEnabled(policy) ? "**All scout/mechanic/worker/expert coding subagents use `subagent-bridge` by default**" +
     (parents.length ? `, except top-level ${conjunction(parents)} native parents described below. ` : ". ") :
     "**Bridge delegation is blocked; no route is enabled.** "
   return routing + summary(policy)
@@ -380,7 +380,7 @@ function directModels(policy: Policy): string {
   if (!enabled(policy, "antigravity")) return ""
   const a = policy.antigravityDirect
   return `Antigravity main: ${code(a.main.model)} (${code(a.main.effort)}); direct god mode: ${code(a.god.model)} (${code(a.god.effort)}). Native \`usr-*\` subagents only: ${Object.entries(a.tiers).map(([tier,p])=>`${tier} ${code(p.name)} targets ${code(p.model)} (${code(p.effort)})`).join("; ")}. ` +
-    "Never use `pi-subagent-bridge` from agy. Custom-agent `model: flash/pro` is only a tier selector, not an enforced exact model or effort pin. " +
+    "Never use `subagent-bridge` from agy. Custom-agent `model: flash/pro` is only a tier selector, not an enforced exact model or effort pin. " +
     `Allowed direct models: ${a.models.map(code).join(", ")}. ` +
     `Verify \`agy models\` and actual child runtime models before using lanes; fail closed for Carbon or mismatched tiers. Carbon (${code(a.manualCarbon)}) is manual owner-only, never an automatic fallback. Do not purchase API credits.`
 }
@@ -872,7 +872,7 @@ export function renderOutputs(root: string, policy: Policy = POLICY, sources: Re
     "coordinator-lanes": coordinatorLanesReference(policy),
   })
   document("dotfiles/base/.codex/config.toml", {
-    "bridge-mcp": bridgeSwitchEnabled(policy.harnesses) && enabled(policy, "codex") ? '[mcp_servers.pi-subagent-bridge]\ncommand = "pi-subagent-bridge"\nargs = ["mcp"]' : "",
+    "bridge-mcp": bridgeSwitchEnabled(policy.harnesses) && enabled(policy, "codex") ? '[mcp_servers.subagent-bridge]\ncommand = "subagent-bridge"\nargs = ["mcp"]' : "",
   }, "yaml")
   for (const [parent, path] of Object.entries(NORMAL_CONTRACTS) as [HarnessId, string | null][]) {
     if (path === null) continue
@@ -885,7 +885,7 @@ export function renderOutputs(root: string, policy: Policy = POLICY, sources: Re
   }
   for (const [parent, path] of Object.entries(LEAN_CONTRACTS) as [HarnessId, string][])
     project(path, LEAN_SOURCE, { delegation: delegation(policy, true, parent), "shared-rules": SHARED_RULES })
-  document("tools/pi-subagent-bridge/README.md", {
+  document("tools/subagent-bridge/README.md", {
     "routing-summary": summary(policy) + "\n\n" + table,
     "pi-nesting": piProviderEnabled("opencode-go", policy.harnesses) ? ["| Pi parent | Allowed nested child |", "| --- | --- |", ...Object.keys(policy.nativePi.goModels).map(policyTier).map(tier =>
       `| ${tier}${tier === "expert" ? " (native Pi)" : ""} | ${policy.nativePi.delegation[tier].join(", ")} |`)].join("\n") : "",

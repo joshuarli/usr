@@ -6,7 +6,7 @@
    "state": {
     ".config": "dir 755",
     ".config/opencode": "dir 755",
-    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"pi-subagent-bridge\": {\n        \"command\": [\n          7,\n          \"--experimental-strip-types\",\n          \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n        ]\n      }\n    }\n  }\n}\n",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"subagent-bridge\": {\n        \"command\": [\n          7,\n          \"--experimental-strip-types\",\n          \"<USR>/tools/subagent-bridge/src/server.ts\"\n        ]\n      }\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
@@ -20,7 +20,7 @@
    "state": {
     ".config": "dir 755",
     ".config/opencode": "dir 755",
-    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"pi-subagent-bridge\": {\n        \"command\": [\n          null,\n          \"--experimental-strip-types\",\n          \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n        ]\n      }\n    }\n  }\n}\n",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"subagent-bridge\": {\n        \"command\": [\n          null,\n          \"--experimental-strip-types\",\n          \"<USR>/tools/subagent-bridge/src/server.ts\"\n        ]\n      }\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
@@ -34,7 +34,7 @@
    "state": {
     ".config": "dir 755",
     ".config/opencode": "dir 755",
-    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"pi-subagent-bridge\": {\n        \"command\": [\n          true,\n          \"--experimental-strip-types\",\n          \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n        ]\n      }\n    }\n  }\n}\n",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"subagent-bridge\": {\n        \"command\": [\n          true,\n          \"--experimental-strip-types\",\n          \"<USR>/tools/subagent-bridge/src/server.ts\"\n        ]\n      }\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
@@ -48,7 +48,7 @@
    "state": {
     ".config": "dir 755",
     ".config/opencode": "dir 755",
-    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"pi-subagent-bridge\": {\n        \"command\": [\n          1.5,\n          \"--experimental-strip-types\",\n          \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n        ]\n      }\n    }\n  }\n}\n",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"subagent-bridge\": {\n        \"command\": [\n          1.5,\n          \"--experimental-strip-types\",\n          \"<USR>/tools/subagent-bridge/src/server.ts\"\n        ]\n      }\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
@@ -62,7 +62,7 @@
    "state": {
     ".config": "dir 755",
     ".config/opencode": "dir 755",
-    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"pi-subagent-bridge\": {\n        \"command\": [\n          [],\n          \"--experimental-strip-types\",\n          \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n        ]\n      }\n    }\n  }\n}\n",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"subagent-bridge\": {\n        \"command\": [\n          [],\n          \"--experimental-strip-types\",\n          \"<USR>/tools/subagent-bridge/src/server.ts\"\n        ]\n      }\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },
@@ -76,7 +76,7 @@
    "state": {
     ".config": "dir 755",
     ".config/opencode": "dir 755",
-    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"pi-subagent-bridge\": {\n        \"command\": [\n          {},\n          \"--experimental-strip-types\",\n          \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n        ]\n      }\n    }\n  }\n}\n",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"subagent-bridge\": {\n        \"command\": [\n          {},\n          \"--experimental-strip-types\",\n          \"<USR>/tools/subagent-bridge/src/server.ts\"\n        ]\n      }\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/opencode": "file 755 text:#!/bin/sh\necho \"$@\" >> \"$HOME/opencode.log\"\nif [ \"$2\" = status ]; then echo stopped; exit 0; fi\nexit 9\n"
    },

@@ -50,12 +50,12 @@
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register pi-subagent-bridge with Claude user scope\n"
+   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register subagent-bridge with Claude user scope\n"
   },
   {
    "exit": 0,
    "state": {
-    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     ".local": "dir 755",
     ".local/share": "dir 755",
     ".local/share/pi-runtime": "dir 755",
@@ -73,12 +73,12 @@
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "sync: registered pi-subagent-bridge for Claude Code\n"
+   "stdout": "sync: registered subagent-bridge for Claude Code\n"
   },
   {
    "exit": 0,
    "state": {
-    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     ".local": "dir 755",
     ".local/share": "dir 755",
     ".local/share/pi-runtime": "dir 755",
@@ -96,12 +96,12 @@
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "ok: pi-subagent-bridge MCP and dependency current\n"
+   "stdout": "ok: subagent-bridge MCP and dependency current\n"
   },
   {
    "exit": 0,
    "state": {
-    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     ".local": "dir 755",
     ".local/share": "dir 755",
     ".local/share/pi-runtime": "dir 755",
@@ -169,12 +169,12 @@
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register pi-subagent-bridge with Claude user scope\n"
+   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register subagent-bridge with Claude user scope\n"
   },
   {
    "exit": 0,
    "state": {
-    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     ".local": "dir 755",
     ".local/share": "dir 755",
     ".local/share/pi-runtime": "dir 755",
@@ -192,12 +192,12 @@
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "sync: registered pi-subagent-bridge for Claude Code\n"
+   "stdout": "sync: registered subagent-bridge for Claude Code\n"
   },
   {
    "exit": 0,
    "state": {
-    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     ".local": "dir 755",
     ".local/share": "dir 755",
     ".local/share/pi-runtime": "dir 755",
@@ -215,12 +215,12 @@
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "ok: pi-subagent-bridge MCP and dependency current\n"
+   "stdout": "ok: subagent-bridge MCP and dependency current\n"
   },
   {
    "exit": 0,
    "state": {
-    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     ".local": "dir 755",
     ".local/share": "dir 755",
     ".local/share/pi-runtime": "dir 755",
@@ -292,7 +292,7 @@
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register pi-subagent-bridge with Claude user scope\n"
+   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register subagent-bridge with Claude user scope\n"
   },
   {
    "exit": 1,
@@ -317,33 +317,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/pi-subagent-bridge/node_modules\n",
-   "stdout": ""
-  },
-  {
-   "exit": 1,
-   "state": {
-    ".local": "dir 755",
-    ".local/share": "dir 755",
-    ".local/share/pi-runtime": "dir 755",
-    ".local/share/pi-runtime/current": "link releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-    ".local/share/pi-runtime/releases": "dir 755",
-    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": "dir 755",
-    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json": "file 644 text:{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<TARGET>\": {\"archive\": \"pi-headless-usr-1.10.0-<TRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<TARGET>\", \"files\": {}}\n",
-    "bin": "dir 755",
-    "bin/node": "file 755 text:#!/bin/sh\n",
-    "usr/node_modules": "dir 755",
-    "usr/node_modules/@earendil-works": "dir 755",
-    "usr/node_modules/@earendil-works/pi-coding-agent": "dir 755",
-    "usr/node_modules/@earendil-works/pi-coding-agent/package.json": "file 644 text:{\"version\": \"1.10.0\"}",
-    "usr/node_modules/pi-muse-subscription": "dir 755",
-    "usr/node_modules/pi-muse-subscription/package.json": "file 644 text:{\"version\": \"0.0.1\"}",
-    "usr/node_modules/pi-subagents": "dir 755",
-    "usr/node_modules/pi-subagents/package.json": "file 644 text:{\"version\": \"0.90.0\"}",
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "sync: Claude worker bridge: Pi SDK worker dependency is not installed\n",
+   "stderr": "sync: Claude worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/subagent-bridge/node_modules\n",
    "stdout": ""
   },
   {
@@ -369,7 +343,33 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/pi-subagent-bridge/node_modules\n",
+   "stderr": "sync: Claude worker bridge: Pi SDK worker dependency is not installed\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".local": "dir 755",
+    ".local/share": "dir 755",
+    ".local/share/pi-runtime": "dir 755",
+    ".local/share/pi-runtime/current": "link releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    ".local/share/pi-runtime/releases": "dir 755",
+    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": "dir 755",
+    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json": "file 644 text:{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<TARGET>\": {\"archive\": \"pi-headless-usr-1.10.0-<TRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<TARGET>\", \"files\": {}}\n",
+    "bin": "dir 755",
+    "bin/node": "file 755 text:#!/bin/sh\n",
+    "usr/node_modules": "dir 755",
+    "usr/node_modules/@earendil-works": "dir 755",
+    "usr/node_modules/@earendil-works/pi-coding-agent": "dir 755",
+    "usr/node_modules/@earendil-works/pi-coding-agent/package.json": "file 644 text:{\"version\": \"1.10.0\"}",
+    "usr/node_modules/pi-muse-subscription": "dir 755",
+    "usr/node_modules/pi-muse-subscription/package.json": "file 644 text:{\"version\": \"0.0.1\"}",
+    "usr/node_modules/pi-subagents": "dir 755",
+    "usr/node_modules/pi-subagents/package.json": "file 644 text:{\"version\": \"0.90.0\"}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/subagent-bridge/node_modules\n",
    "stdout": ""
   }
  ],
@@ -424,7 +424,7 @@
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register pi-subagent-bridge with Claude user scope\n"
+   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register subagent-bridge with Claude user scope\n"
   },
   {
    "exit": 1,
@@ -449,7 +449,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/pi-subagent-bridge/node_modules\n",
+   "stderr": "sync: Claude worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/subagent-bridge/node_modules\n",
    "stdout": ""
   },
   {
@@ -501,7 +501,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/pi-subagent-bridge/node_modules\n",
+   "stderr": "sync: Claude worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/subagent-bridge/node_modules\n",
    "stdout": ""
   }
  ],
@@ -552,7 +552,7 @@
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register pi-subagent-bridge with Claude user scope\n"
+   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register subagent-bridge with Claude user scope\n"
   },
   {
    "exit": 1,
@@ -575,7 +575,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/pi-subagent-bridge/node_modules\n",
+   "stderr": "sync: Claude worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/subagent-bridge/node_modules\n",
    "stdout": ""
   },
   {
@@ -623,7 +623,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/pi-subagent-bridge/node_modules\n",
+   "stderr": "sync: Claude worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/subagent-bridge/node_modules\n",
    "stdout": ""
   }
  ],
@@ -680,7 +680,7 @@
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register pi-subagent-bridge with Claude user scope\n"
+   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register subagent-bridge with Claude user scope\n"
   },
   {
    "exit": 1,
@@ -706,34 +706,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/pi-subagent-bridge/node_modules\n",
-   "stdout": ""
-  },
-  {
-   "exit": 1,
-   "state": {
-    ".local": "dir 755",
-    ".local/share": "dir 755",
-    ".local/share/pi-runtime": "dir 755",
-    ".local/share/pi-runtime/current": "link releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-    ".local/share/pi-runtime/releases": "dir 755",
-    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": "dir 755",
-    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json": "file 644 text:{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<TARGET>\": {\"archive\": \"pi-headless-usr-1.10.0-<TRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<TARGET>\", \"files\": {}}\n",
-    "bin": "dir 755",
-    "bin/node": "file 755 text:#!/bin/sh\n",
-    "usr/node_modules": "dir 755",
-    "usr/node_modules/.pnpm": "dir 755",
-    "usr/node_modules/@earendil-works": "dir 755",
-    "usr/node_modules/@earendil-works/pi-coding-agent": "dir 755",
-    "usr/node_modules/@earendil-works/pi-coding-agent/package.json": "file 644 text:{\"version\": \"1.10.0\"}",
-    "usr/node_modules/pi-muse-subscription": "dir 755",
-    "usr/node_modules/pi-muse-subscription/package.json": "file 644 text:{\"version\": \"0.1.0\"}",
-    "usr/node_modules/pi-subagents": "dir 755",
-    "usr/node_modules/pi-subagents/package.json": "file 644 text:{\"version\": \"0.90.0\"}",
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "sync: Claude worker bridge: Pi SDK worker dependency is not installed\n",
+   "stderr": "sync: Claude worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/subagent-bridge/node_modules\n",
    "stdout": ""
   },
   {
@@ -760,7 +733,34 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/pi-subagent-bridge/node_modules\n",
+   "stderr": "sync: Claude worker bridge: Pi SDK worker dependency is not installed\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".local": "dir 755",
+    ".local/share": "dir 755",
+    ".local/share/pi-runtime": "dir 755",
+    ".local/share/pi-runtime/current": "link releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    ".local/share/pi-runtime/releases": "dir 755",
+    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": "dir 755",
+    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json": "file 644 text:{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<TARGET>\": {\"archive\": \"pi-headless-usr-1.10.0-<TRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<TARGET>\", \"files\": {}}\n",
+    "bin": "dir 755",
+    "bin/node": "file 755 text:#!/bin/sh\n",
+    "usr/node_modules": "dir 755",
+    "usr/node_modules/.pnpm": "dir 755",
+    "usr/node_modules/@earendil-works": "dir 755",
+    "usr/node_modules/@earendil-works/pi-coding-agent": "dir 755",
+    "usr/node_modules/@earendil-works/pi-coding-agent/package.json": "file 644 text:{\"version\": \"1.10.0\"}",
+    "usr/node_modules/pi-muse-subscription": "dir 755",
+    "usr/node_modules/pi-muse-subscription/package.json": "file 644 text:{\"version\": \"0.1.0\"}",
+    "usr/node_modules/pi-subagents": "dir 755",
+    "usr/node_modules/pi-subagents/package.json": "file 644 text:{\"version\": \"0.90.0\"}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/subagent-bridge/node_modules\n",
    "stdout": ""
   }
  ],
@@ -815,7 +815,7 @@
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register pi-subagent-bridge with Claude user scope\n"
+   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register subagent-bridge with Claude user scope\n"
   },
   {
    "exit": 1,
@@ -840,33 +840,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/pi-subagent-bridge/node_modules\n",
-   "stdout": ""
-  },
-  {
-   "exit": 1,
-   "state": {
-    ".local": "dir 755",
-    ".local/share": "dir 755",
-    ".local/share/pi-runtime": "dir 755",
-    ".local/share/pi-runtime/current": "link releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-    ".local/share/pi-runtime/releases": "dir 755",
-    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": "dir 755",
-    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json": "file 644 text:{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<TARGET>\": {\"archive\": \"pi-headless-usr-1.10.0-<TRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<TARGET>\", \"files\": {}}\n",
-    "bin": "dir 755",
-    "bin/node": "file 755 text:#!/bin/sh\n",
-    "usr/node_modules": "dir 755",
-    "usr/node_modules/@earendil-works": "dir 755",
-    "usr/node_modules/@earendil-works/pi-coding-agent": "dir 755",
-    "usr/node_modules/@earendil-works/pi-coding-agent/package.json": "file 644 text:{\"version\": \"1.10.0\"}",
-    "usr/node_modules/pi-muse-subscription": "dir 755",
-    "usr/node_modules/pi-muse-subscription/package.json": "file 644 text:{\"version\": \"0.1.0\"}",
-    "usr/node_modules/pi-subagents": "dir 755",
-    "usr/node_modules/pi-subagents/package.json": "file 644 text:{",
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "sync: Claude worker bridge: Pi SDK worker dependency is not installed\n",
+   "stderr": "sync: Claude worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/subagent-bridge/node_modules\n",
    "stdout": ""
   },
   {
@@ -892,7 +866,33 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/pi-subagent-bridge/node_modules\n",
+   "stderr": "sync: Claude worker bridge: Pi SDK worker dependency is not installed\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".local": "dir 755",
+    ".local/share": "dir 755",
+    ".local/share/pi-runtime": "dir 755",
+    ".local/share/pi-runtime/current": "link releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    ".local/share/pi-runtime/releases": "dir 755",
+    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": "dir 755",
+    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json": "file 644 text:{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<TARGET>\": {\"archive\": \"pi-headless-usr-1.10.0-<TRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<TARGET>\", \"files\": {}}\n",
+    "bin": "dir 755",
+    "bin/node": "file 755 text:#!/bin/sh\n",
+    "usr/node_modules": "dir 755",
+    "usr/node_modules/@earendil-works": "dir 755",
+    "usr/node_modules/@earendil-works/pi-coding-agent": "dir 755",
+    "usr/node_modules/@earendil-works/pi-coding-agent/package.json": "file 644 text:{\"version\": \"1.10.0\"}",
+    "usr/node_modules/pi-muse-subscription": "dir 755",
+    "usr/node_modules/pi-muse-subscription/package.json": "file 644 text:{\"version\": \"0.1.0\"}",
+    "usr/node_modules/pi-subagents": "dir 755",
+    "usr/node_modules/pi-subagents/package.json": "file 644 text:{",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/subagent-bridge/node_modules\n",
    "stdout": ""
   }
  ],
@@ -947,7 +947,7 @@
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register pi-subagent-bridge with Claude user scope\n"
+   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register subagent-bridge with Claude user scope\n"
   },
   {
    "exit": 1,
@@ -972,7 +972,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/pi-subagent-bridge/node_modules\n",
+   "stderr": "sync: Claude worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/subagent-bridge/node_modules\n",
    "stdout": ""
   },
   {
@@ -1024,7 +1024,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/pi-subagent-bridge/node_modules\n",
+   "stderr": "sync: Claude worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/subagent-bridge/node_modules\n",
    "stdout": ""
   }
  ],
@@ -1079,7 +1079,7 @@
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register pi-subagent-bridge with Claude user scope\n"
+   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register subagent-bridge with Claude user scope\n"
   },
   {
    "exit": 1,
@@ -1104,7 +1104,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/pi-subagent-bridge/node_modules\n",
+   "stderr": "sync: Claude worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/subagent-bridge/node_modules\n",
    "stdout": ""
   },
   {
@@ -1156,7 +1156,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/pi-subagent-bridge/node_modules\n",
+   "stderr": "sync: Claude worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/subagent-bridge/node_modules\n",
    "stdout": ""
   }
  ],
@@ -1177,7 +1177,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: pi-subagent-bridge MCP registration is missing, unowned, or outdated\n",
+   "stderr": "sync: Claude worker bridge: subagent-bridge MCP registration is missing, unowned, or outdated\n",
    "stdout": ""
   },
   {
@@ -1197,12 +1197,12 @@
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "MCP: register pi-subagent-bridge with Claude user scope\n"
+   "stdout": "MCP: register subagent-bridge with Claude user scope\n"
   },
   {
    "exit": 0,
    "state": {
-    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     ".local": "dir 755",
     ".local/share": "dir 755",
     ".local/share/pi-runtime": "dir 755",
@@ -1220,12 +1220,12 @@
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "sync: registered pi-subagent-bridge for Claude Code\n"
+   "stdout": "sync: registered subagent-bridge for Claude Code\n"
   },
   {
    "exit": 0,
    "state": {
-    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     ".local": "dir 755",
     ".local/share": "dir 755",
     ".local/share/pi-runtime": "dir 755",
@@ -1243,12 +1243,12 @@
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "ok: pi-subagent-bridge MCP and dependency current\n"
+   "stdout": "ok: subagent-bridge MCP and dependency current\n"
   },
   {
    "exit": 0,
    "state": {
-    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     ".local": "dir 755",
     ".local/share": "dir 755",
     ".local/share/pi-runtime": "dir 755",
@@ -1256,135 +1256,6 @@
     ".local/share/pi-runtime/releases": "dir 755",
     ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": "dir 755",
     ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json": "file 644 text:{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<TARGET>\": {\"archive\": \"pi-headless-usr-1.10.0-<TRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<TARGET>\", \"files\": {}}\n",
-    ".local/state": "dir 755",
-    ".local/state/sync": "dir 755",
-    ".local/state/sync/claude-mcp-owner.json": "file 600 text:{\"fingerprint\": \"ec18a3a32c6cfde7bae4137312effed1439b5f8da7488a96190735e15956d5be\", \"schema\": 1}\n",
-    "bin": "dir 755",
-    "bin/node": "file 755 text:#!/bin/sh\n",
-    "usr/node_modules": "link <HOME>/.local/share/pi-runtime/current/node_modules",
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "",
-   "stdout": ""
-  }
- ],
- [
-  {
-   "exit": 1,
-   "state": {
-    ".local": "dir 755",
-    ".local/share": "dir 755",
-    ".local/share/pi": "dir 755",
-    ".local/share/pi-runtime": "dir 755",
-    ".local/share/pi-runtime/current": "link releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-    ".local/share/pi-runtime/releases": "dir 755",
-    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": "dir 755",
-    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json": "file 644 text:{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<TARGET>\": {\"archive\": \"pi-headless-usr-1.10.0-<TRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<TARGET>\", \"files\": {}}\n",
-    ".local/share/pi/.usr-pi-runtime.json": "file 644 text:{}",
-    ".local/share/pi/bin": "dir 755",
-    ".local/share/pi/bin/pi": "file 644 text:#!/bin/sh\n",
-    "bin": "dir 755",
-    "bin/node": "file 755 text:#!/bin/sh\n",
-    "usr/node_modules": "link <HOME>/.local/share/pi/node_modules",
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "sync: Claude worker bridge: Pi SDK worker dependency is not installed\n",
-   "stdout": ""
-  },
-  {
-   "exit": 0,
-   "state": {
-    ".local": "dir 755",
-    ".local/share": "dir 755",
-    ".local/share/pi": "dir 755",
-    ".local/share/pi-runtime": "dir 755",
-    ".local/share/pi-runtime/current": "link releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-    ".local/share/pi-runtime/releases": "dir 755",
-    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": "dir 755",
-    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json": "file 644 text:{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<TARGET>\": {\"archive\": \"pi-headless-usr-1.10.0-<TRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<TARGET>\", \"files\": {}}\n",
-    ".local/share/pi/.usr-pi-runtime.json": "file 644 text:{}",
-    ".local/share/pi/bin": "dir 755",
-    ".local/share/pi/bin/pi": "file 644 text:#!/bin/sh\n",
-    "bin": "dir 755",
-    "bin/node": "file 755 text:#!/bin/sh\n",
-    "usr/node_modules": "link <HOME>/.local/share/pi/node_modules",
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "",
-   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register pi-subagent-bridge with Claude user scope\n"
-  },
-  {
-   "exit": 0,
-   "state": {
-    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
-    ".local": "dir 755",
-    ".local/share": "dir 755",
-    ".local/share/pi": "dir 755",
-    ".local/share/pi-runtime": "dir 755",
-    ".local/share/pi-runtime/current": "link releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-    ".local/share/pi-runtime/releases": "dir 755",
-    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": "dir 755",
-    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json": "file 644 text:{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<TARGET>\": {\"archive\": \"pi-headless-usr-1.10.0-<TRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<TARGET>\", \"files\": {}}\n",
-    ".local/share/pi/.usr-pi-runtime.json": "file 644 text:{}",
-    ".local/share/pi/bin": "dir 755",
-    ".local/share/pi/bin/pi": "file 644 text:#!/bin/sh\n",
-    ".local/state": "dir 755",
-    ".local/state/sync": "dir 755",
-    ".local/state/sync/claude-mcp-owner.json": "file 600 text:{\"fingerprint\": \"ec18a3a32c6cfde7bae4137312effed1439b5f8da7488a96190735e15956d5be\", \"schema\": 1}\n",
-    "bin": "dir 755",
-    "bin/node": "file 755 text:#!/bin/sh\n",
-    "usr/node_modules": "link <HOME>/.local/share/pi-runtime/current/node_modules",
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "",
-   "stdout": "sync: registered pi-subagent-bridge for Claude Code\n"
-  },
-  {
-   "exit": 0,
-   "state": {
-    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
-    ".local": "dir 755",
-    ".local/share": "dir 755",
-    ".local/share/pi": "dir 755",
-    ".local/share/pi-runtime": "dir 755",
-    ".local/share/pi-runtime/current": "link releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-    ".local/share/pi-runtime/releases": "dir 755",
-    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": "dir 755",
-    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json": "file 644 text:{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<TARGET>\": {\"archive\": \"pi-headless-usr-1.10.0-<TRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<TARGET>\", \"files\": {}}\n",
-    ".local/share/pi/.usr-pi-runtime.json": "file 644 text:{}",
-    ".local/share/pi/bin": "dir 755",
-    ".local/share/pi/bin/pi": "file 644 text:#!/bin/sh\n",
-    ".local/state": "dir 755",
-    ".local/state/sync": "dir 755",
-    ".local/state/sync/claude-mcp-owner.json": "file 600 text:{\"fingerprint\": \"ec18a3a32c6cfde7bae4137312effed1439b5f8da7488a96190735e15956d5be\", \"schema\": 1}\n",
-    "bin": "dir 755",
-    "bin/node": "file 755 text:#!/bin/sh\n",
-    "usr/node_modules": "link <HOME>/.local/share/pi-runtime/current/node_modules",
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "",
-   "stdout": "ok: pi-subagent-bridge MCP and dependency current\n"
-  },
-  {
-   "exit": 0,
-   "state": {
-    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
-    ".local": "dir 755",
-    ".local/share": "dir 755",
-    ".local/share/pi": "dir 755",
-    ".local/share/pi-runtime": "dir 755",
-    ".local/share/pi-runtime/current": "link releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-    ".local/share/pi-runtime/releases": "dir 755",
-    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": "dir 755",
-    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json": "file 644 text:{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<TARGET>\": {\"archive\": \"pi-headless-usr-1.10.0-<TRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<TARGET>\", \"files\": {}}\n",
-    ".local/share/pi/.usr-pi-runtime.json": "file 644 text:{}",
-    ".local/share/pi/bin": "dir 755",
-    ".local/share/pi/bin/pi": "file 644 text:#!/bin/sh\n",
     ".local/state": "dir 755",
     ".local/state/sync": "dir 755",
     ".local/state/sync/claude-mcp-owner.json": "file 600 text:{\"fingerprint\": \"ec18a3a32c6cfde7bae4137312effed1439b5f8da7488a96190735e15956d5be\", \"schema\": 1}\n",
@@ -1410,6 +1281,135 @@
     ".local/share/pi-runtime/releases": "dir 755",
     ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": "dir 755",
     ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json": "file 644 text:{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<TARGET>\": {\"archive\": \"pi-headless-usr-1.10.0-<TRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<TARGET>\", \"files\": {}}\n",
+    ".local/share/pi/.usr-pi-runtime.json": "file 644 text:{}",
+    ".local/share/pi/bin": "dir 755",
+    ".local/share/pi/bin/pi": "file 644 text:#!/bin/sh\n",
+    "bin": "dir 755",
+    "bin/node": "file 755 text:#!/bin/sh\n",
+    "usr/node_modules": "link <HOME>/.local/share/pi/node_modules",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: Pi SDK worker dependency is not installed\n",
+   "stdout": ""
+  },
+  {
+   "exit": 0,
+   "state": {
+    ".local": "dir 755",
+    ".local/share": "dir 755",
+    ".local/share/pi": "dir 755",
+    ".local/share/pi-runtime": "dir 755",
+    ".local/share/pi-runtime/current": "link releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    ".local/share/pi-runtime/releases": "dir 755",
+    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": "dir 755",
+    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json": "file 644 text:{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<TARGET>\": {\"archive\": \"pi-headless-usr-1.10.0-<TRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<TARGET>\", \"files\": {}}\n",
+    ".local/share/pi/.usr-pi-runtime.json": "file 644 text:{}",
+    ".local/share/pi/bin": "dir 755",
+    ".local/share/pi/bin/pi": "file 644 text:#!/bin/sh\n",
+    "bin": "dir 755",
+    "bin/node": "file 755 text:#!/bin/sh\n",
+    "usr/node_modules": "link <HOME>/.local/share/pi/node_modules",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "",
+   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register subagent-bridge with Claude user scope\n"
+  },
+  {
+   "exit": 0,
+   "state": {
+    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".local": "dir 755",
+    ".local/share": "dir 755",
+    ".local/share/pi": "dir 755",
+    ".local/share/pi-runtime": "dir 755",
+    ".local/share/pi-runtime/current": "link releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    ".local/share/pi-runtime/releases": "dir 755",
+    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": "dir 755",
+    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json": "file 644 text:{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<TARGET>\": {\"archive\": \"pi-headless-usr-1.10.0-<TRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<TARGET>\", \"files\": {}}\n",
+    ".local/share/pi/.usr-pi-runtime.json": "file 644 text:{}",
+    ".local/share/pi/bin": "dir 755",
+    ".local/share/pi/bin/pi": "file 644 text:#!/bin/sh\n",
+    ".local/state": "dir 755",
+    ".local/state/sync": "dir 755",
+    ".local/state/sync/claude-mcp-owner.json": "file 600 text:{\"fingerprint\": \"ec18a3a32c6cfde7bae4137312effed1439b5f8da7488a96190735e15956d5be\", \"schema\": 1}\n",
+    "bin": "dir 755",
+    "bin/node": "file 755 text:#!/bin/sh\n",
+    "usr/node_modules": "link <HOME>/.local/share/pi-runtime/current/node_modules",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "",
+   "stdout": "sync: registered subagent-bridge for Claude Code\n"
+  },
+  {
+   "exit": 0,
+   "state": {
+    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".local": "dir 755",
+    ".local/share": "dir 755",
+    ".local/share/pi": "dir 755",
+    ".local/share/pi-runtime": "dir 755",
+    ".local/share/pi-runtime/current": "link releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    ".local/share/pi-runtime/releases": "dir 755",
+    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": "dir 755",
+    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json": "file 644 text:{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<TARGET>\": {\"archive\": \"pi-headless-usr-1.10.0-<TRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<TARGET>\", \"files\": {}}\n",
+    ".local/share/pi/.usr-pi-runtime.json": "file 644 text:{}",
+    ".local/share/pi/bin": "dir 755",
+    ".local/share/pi/bin/pi": "file 644 text:#!/bin/sh\n",
+    ".local/state": "dir 755",
+    ".local/state/sync": "dir 755",
+    ".local/state/sync/claude-mcp-owner.json": "file 600 text:{\"fingerprint\": \"ec18a3a32c6cfde7bae4137312effed1439b5f8da7488a96190735e15956d5be\", \"schema\": 1}\n",
+    "bin": "dir 755",
+    "bin/node": "file 755 text:#!/bin/sh\n",
+    "usr/node_modules": "link <HOME>/.local/share/pi-runtime/current/node_modules",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "",
+   "stdout": "ok: subagent-bridge MCP and dependency current\n"
+  },
+  {
+   "exit": 0,
+   "state": {
+    ".claude.json": "file 600 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".local": "dir 755",
+    ".local/share": "dir 755",
+    ".local/share/pi": "dir 755",
+    ".local/share/pi-runtime": "dir 755",
+    ".local/share/pi-runtime/current": "link releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    ".local/share/pi-runtime/releases": "dir 755",
+    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": "dir 755",
+    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json": "file 644 text:{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<TARGET>\": {\"archive\": \"pi-headless-usr-1.10.0-<TRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<TARGET>\", \"files\": {}}\n",
+    ".local/share/pi/.usr-pi-runtime.json": "file 644 text:{}",
+    ".local/share/pi/bin": "dir 755",
+    ".local/share/pi/bin/pi": "file 644 text:#!/bin/sh\n",
+    ".local/state": "dir 755",
+    ".local/state/sync": "dir 755",
+    ".local/state/sync/claude-mcp-owner.json": "file 600 text:{\"fingerprint\": \"ec18a3a32c6cfde7bae4137312effed1439b5f8da7488a96190735e15956d5be\", \"schema\": 1}\n",
+    "bin": "dir 755",
+    "bin/node": "file 755 text:#!/bin/sh\n",
+    "usr/node_modules": "link <HOME>/.local/share/pi-runtime/current/node_modules",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".local": "dir 755",
+    ".local/share": "dir 755",
+    ".local/share/pi": "dir 755",
+    ".local/share/pi-runtime": "dir 755",
+    ".local/share/pi-runtime/current": "link releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    ".local/share/pi-runtime/releases": "dir 755",
+    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": "dir 755",
+    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json": "file 644 text:{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<TARGET>\": {\"archive\": \"pi-headless-usr-1.10.0-<TRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<TARGET>\", \"files\": {}}\n",
     ".local/share/pi/bin": "dir 755",
     ".local/share/pi/bin/pi": "file 644 text:#!/bin/sh\n",
     "bin": "dir 755",
@@ -1441,7 +1441,7 @@
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register pi-subagent-bridge with Claude user scope\n"
+   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register subagent-bridge with Claude user scope\n"
   },
   {
    "exit": 1,
@@ -1462,7 +1462,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: refusing unmanaged bridge symlink: <USR>/tools/pi-subagent-bridge/node_modules\n",
+   "stderr": "sync: Claude worker bridge: refusing unmanaged bridge symlink: <USR>/tools/subagent-bridge/node_modules\n",
    "stdout": ""
   },
   {
@@ -1506,7 +1506,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: refusing unmanaged bridge symlink: <USR>/tools/pi-subagent-bridge/node_modules\n",
+   "stderr": "sync: Claude worker bridge: refusing unmanaged bridge symlink: <USR>/tools/subagent-bridge/node_modules\n",
    "stdout": ""
   }
  ],
@@ -1547,7 +1547,7 @@
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register pi-subagent-bridge with Claude user scope\n"
+   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register subagent-bridge with Claude user scope\n"
   },
   {
    "exit": 1,
@@ -1565,7 +1565,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: refusing unmanaged bridge symlink: <USR>/tools/pi-subagent-bridge/node_modules\n",
+   "stderr": "sync: Claude worker bridge: refusing unmanaged bridge symlink: <USR>/tools/subagent-bridge/node_modules\n",
    "stdout": ""
   },
   {
@@ -1603,7 +1603,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: refusing unmanaged bridge symlink: <USR>/tools/pi-subagent-bridge/node_modules\n",
+   "stderr": "sync: Claude worker bridge: refusing unmanaged bridge symlink: <USR>/tools/subagent-bridge/node_modules\n",
    "stdout": ""
   }
  ],
@@ -1644,7 +1644,7 @@
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register pi-subagent-bridge with Claude user scope\n"
+   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register subagent-bridge with Claude user scope\n"
   },
   {
    "exit": 1,
@@ -1662,7 +1662,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: refusing unmanaged bridge symlink: <USR>/tools/pi-subagent-bridge/node_modules\n",
+   "stderr": "sync: Claude worker bridge: refusing unmanaged bridge symlink: <USR>/tools/subagent-bridge/node_modules\n",
    "stdout": ""
   },
   {
@@ -1700,7 +1700,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: refusing unmanaged bridge symlink: <USR>/tools/pi-subagent-bridge/node_modules\n",
+   "stderr": "sync: Claude worker bridge: refusing unmanaged bridge symlink: <USR>/tools/subagent-bridge/node_modules\n",
    "stdout": ""
   }
  ],
@@ -1741,7 +1741,7 @@
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register pi-subagent-bridge with Claude user scope\n"
+   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register subagent-bridge with Claude user scope\n"
   },
   {
    "exit": 1,
@@ -1759,7 +1759,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/pi-subagent-bridge/node_modules\n",
+   "stderr": "sync: Claude worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/subagent-bridge/node_modules\n",
    "stdout": ""
   },
   {
@@ -1797,7 +1797,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/pi-subagent-bridge/node_modules\n",
+   "stderr": "sync: Claude worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/subagent-bridge/node_modules\n",
    "stdout": ""
   }
  ],
@@ -1838,7 +1838,7 @@
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register pi-subagent-bridge with Claude user scope\n"
+   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register subagent-bridge with Claude user scope\n"
   },
   {
    "exit": 1,
@@ -1856,7 +1856,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/pi-subagent-bridge/node_modules\n",
+   "stderr": "sync: Claude worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/subagent-bridge/node_modules\n",
    "stdout": ""
   },
   {
@@ -1894,7 +1894,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Claude worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/pi-subagent-bridge/node_modules\n",
+   "stderr": "sync: Claude worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/subagent-bridge/node_modules\n",
    "stdout": ""
   }
  ],
@@ -1949,7 +1949,7 @@
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register pi-subagent-bridge with Pi user scope\n"
+   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register subagent-bridge with Pi user scope\n"
   },
   {
    "exit": 0,
@@ -1966,7 +1966,7 @@
     ".local/state/sync/pi-mcp-owner.json": "file 600 text:{\"fingerprint\": \"012154c3d5f00d36cfcbbe28437c1fe8774ffb405435e91a1f0d528b8c4503b3\", \"schema\": 1}\n",
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/node": "file 755 text:#!/bin/sh\n",
     "usr/node_modules": "link <HOME>/.local/share/pi-runtime/current/node_modules",
@@ -1974,7 +1974,7 @@
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "sync: registered pi-subagent-bridge for Pi\n"
+   "stdout": "sync: registered subagent-bridge for Pi\n"
   },
   {
    "exit": 0,
@@ -1991,7 +1991,7 @@
     ".local/state/sync/pi-mcp-owner.json": "file 600 text:{\"fingerprint\": \"012154c3d5f00d36cfcbbe28437c1fe8774ffb405435e91a1f0d528b8c4503b3\", \"schema\": 1}\n",
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/node": "file 755 text:#!/bin/sh\n",
     "usr/node_modules": "link <HOME>/.local/share/pi-runtime/current/node_modules",
@@ -1999,7 +1999,7 @@
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "ok: pi-subagent-bridge MCP and dependency current\n"
+   "stdout": "ok: subagent-bridge MCP and dependency current\n"
   },
   {
    "exit": 0,
@@ -2016,7 +2016,7 @@
     ".local/state/sync/pi-mcp-owner.json": "file 600 text:{\"fingerprint\": \"012154c3d5f00d36cfcbbe28437c1fe8774ffb405435e91a1f0d528b8c4503b3\", \"schema\": 1}\n",
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/node": "file 755 text:#!/bin/sh\n",
     "usr/node_modules": "link <HOME>/.local/share/pi-runtime/current/node_modules",
@@ -2074,7 +2074,7 @@
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register pi-subagent-bridge with Pi user scope\n"
+   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register subagent-bridge with Pi user scope\n"
   },
   {
    "exit": 0,
@@ -2091,7 +2091,7 @@
     ".local/state/sync/pi-mcp-owner.json": "file 600 text:{\"fingerprint\": \"012154c3d5f00d36cfcbbe28437c1fe8774ffb405435e91a1f0d528b8c4503b3\", \"schema\": 1}\n",
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/node": "file 755 text:#!/bin/sh\n",
     "usr/node_modules": "link <HOME>/.local/share/pi-runtime/current/node_modules",
@@ -2099,7 +2099,7 @@
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "sync: registered pi-subagent-bridge for Pi\n"
+   "stdout": "sync: registered subagent-bridge for Pi\n"
   },
   {
    "exit": 0,
@@ -2116,7 +2116,7 @@
     ".local/state/sync/pi-mcp-owner.json": "file 600 text:{\"fingerprint\": \"012154c3d5f00d36cfcbbe28437c1fe8774ffb405435e91a1f0d528b8c4503b3\", \"schema\": 1}\n",
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/node": "file 755 text:#!/bin/sh\n",
     "usr/node_modules": "link <HOME>/.local/share/pi-runtime/current/node_modules",
@@ -2124,7 +2124,7 @@
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "ok: pi-subagent-bridge MCP and dependency current\n"
+   "stdout": "ok: subagent-bridge MCP and dependency current\n"
   },
   {
    "exit": 0,
@@ -2141,7 +2141,7 @@
     ".local/state/sync/pi-mcp-owner.json": "file 600 text:{\"fingerprint\": \"012154c3d5f00d36cfcbbe28437c1fe8774ffb405435e91a1f0d528b8c4503b3\", \"schema\": 1}\n",
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/node": "file 755 text:#!/bin/sh\n",
     "usr/node_modules": "link <HOME>/.local/share/pi-runtime/current/node_modules",
@@ -2203,7 +2203,7 @@
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register pi-subagent-bridge with Pi user scope\n"
+   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register subagent-bridge with Pi user scope\n"
   },
   {
    "exit": 1,
@@ -2228,33 +2228,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/pi-subagent-bridge/node_modules\n",
-   "stdout": ""
-  },
-  {
-   "exit": 1,
-   "state": {
-    ".local": "dir 755",
-    ".local/share": "dir 755",
-    ".local/share/pi-runtime": "dir 755",
-    ".local/share/pi-runtime/current": "link releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-    ".local/share/pi-runtime/releases": "dir 755",
-    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": "dir 755",
-    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json": "file 644 text:{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<TARGET>\": {\"archive\": \"pi-headless-usr-1.10.0-<TRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<TARGET>\", \"files\": {}}\n",
-    "bin": "dir 755",
-    "bin/node": "file 755 text:#!/bin/sh\n",
-    "usr/node_modules": "dir 755",
-    "usr/node_modules/@earendil-works": "dir 755",
-    "usr/node_modules/@earendil-works/pi-coding-agent": "dir 755",
-    "usr/node_modules/@earendil-works/pi-coding-agent/package.json": "file 644 text:{\"version\": \"1.10.0\"}",
-    "usr/node_modules/pi-muse-subscription": "dir 755",
-    "usr/node_modules/pi-muse-subscription/package.json": "file 644 text:{\"version\": \"0.0.1\"}",
-    "usr/node_modules/pi-subagents": "dir 755",
-    "usr/node_modules/pi-subagents/package.json": "file 644 text:{\"version\": \"0.90.0\"}",
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "sync: Pi worker bridge: Pi SDK worker dependency is not installed\n",
+   "stderr": "sync: Pi worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/subagent-bridge/node_modules\n",
    "stdout": ""
   },
   {
@@ -2280,7 +2254,33 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/pi-subagent-bridge/node_modules\n",
+   "stderr": "sync: Pi worker bridge: Pi SDK worker dependency is not installed\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".local": "dir 755",
+    ".local/share": "dir 755",
+    ".local/share/pi-runtime": "dir 755",
+    ".local/share/pi-runtime/current": "link releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    ".local/share/pi-runtime/releases": "dir 755",
+    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": "dir 755",
+    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json": "file 644 text:{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<TARGET>\": {\"archive\": \"pi-headless-usr-1.10.0-<TRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<TARGET>\", \"files\": {}}\n",
+    "bin": "dir 755",
+    "bin/node": "file 755 text:#!/bin/sh\n",
+    "usr/node_modules": "dir 755",
+    "usr/node_modules/@earendil-works": "dir 755",
+    "usr/node_modules/@earendil-works/pi-coding-agent": "dir 755",
+    "usr/node_modules/@earendil-works/pi-coding-agent/package.json": "file 644 text:{\"version\": \"1.10.0\"}",
+    "usr/node_modules/pi-muse-subscription": "dir 755",
+    "usr/node_modules/pi-muse-subscription/package.json": "file 644 text:{\"version\": \"0.0.1\"}",
+    "usr/node_modules/pi-subagents": "dir 755",
+    "usr/node_modules/pi-subagents/package.json": "file 644 text:{\"version\": \"0.90.0\"}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/subagent-bridge/node_modules\n",
    "stdout": ""
   }
  ],
@@ -2335,7 +2335,7 @@
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register pi-subagent-bridge with Pi user scope\n"
+   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register subagent-bridge with Pi user scope\n"
   },
   {
    "exit": 1,
@@ -2360,7 +2360,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/pi-subagent-bridge/node_modules\n",
+   "stderr": "sync: Pi worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/subagent-bridge/node_modules\n",
    "stdout": ""
   },
   {
@@ -2412,7 +2412,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/pi-subagent-bridge/node_modules\n",
+   "stderr": "sync: Pi worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/subagent-bridge/node_modules\n",
    "stdout": ""
   }
  ],
@@ -2463,7 +2463,7 @@
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register pi-subagent-bridge with Pi user scope\n"
+   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register subagent-bridge with Pi user scope\n"
   },
   {
    "exit": 1,
@@ -2486,7 +2486,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/pi-subagent-bridge/node_modules\n",
+   "stderr": "sync: Pi worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/subagent-bridge/node_modules\n",
    "stdout": ""
   },
   {
@@ -2534,7 +2534,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/pi-subagent-bridge/node_modules\n",
+   "stderr": "sync: Pi worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/subagent-bridge/node_modules\n",
    "stdout": ""
   }
  ],
@@ -2591,7 +2591,7 @@
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register pi-subagent-bridge with Pi user scope\n"
+   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register subagent-bridge with Pi user scope\n"
   },
   {
    "exit": 1,
@@ -2617,34 +2617,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/pi-subagent-bridge/node_modules\n",
-   "stdout": ""
-  },
-  {
-   "exit": 1,
-   "state": {
-    ".local": "dir 755",
-    ".local/share": "dir 755",
-    ".local/share/pi-runtime": "dir 755",
-    ".local/share/pi-runtime/current": "link releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-    ".local/share/pi-runtime/releases": "dir 755",
-    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": "dir 755",
-    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json": "file 644 text:{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<TARGET>\": {\"archive\": \"pi-headless-usr-1.10.0-<TRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<TARGET>\", \"files\": {}}\n",
-    "bin": "dir 755",
-    "bin/node": "file 755 text:#!/bin/sh\n",
-    "usr/node_modules": "dir 755",
-    "usr/node_modules/.pnpm": "dir 755",
-    "usr/node_modules/@earendil-works": "dir 755",
-    "usr/node_modules/@earendil-works/pi-coding-agent": "dir 755",
-    "usr/node_modules/@earendil-works/pi-coding-agent/package.json": "file 644 text:{\"version\": \"1.10.0\"}",
-    "usr/node_modules/pi-muse-subscription": "dir 755",
-    "usr/node_modules/pi-muse-subscription/package.json": "file 644 text:{\"version\": \"0.1.0\"}",
-    "usr/node_modules/pi-subagents": "dir 755",
-    "usr/node_modules/pi-subagents/package.json": "file 644 text:{\"version\": \"0.90.0\"}",
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "sync: Pi worker bridge: Pi SDK worker dependency is not installed\n",
+   "stderr": "sync: Pi worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/subagent-bridge/node_modules\n",
    "stdout": ""
   },
   {
@@ -2671,7 +2644,34 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/pi-subagent-bridge/node_modules\n",
+   "stderr": "sync: Pi worker bridge: Pi SDK worker dependency is not installed\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".local": "dir 755",
+    ".local/share": "dir 755",
+    ".local/share/pi-runtime": "dir 755",
+    ".local/share/pi-runtime/current": "link releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    ".local/share/pi-runtime/releases": "dir 755",
+    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": "dir 755",
+    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json": "file 644 text:{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<TARGET>\": {\"archive\": \"pi-headless-usr-1.10.0-<TRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<TARGET>\", \"files\": {}}\n",
+    "bin": "dir 755",
+    "bin/node": "file 755 text:#!/bin/sh\n",
+    "usr/node_modules": "dir 755",
+    "usr/node_modules/.pnpm": "dir 755",
+    "usr/node_modules/@earendil-works": "dir 755",
+    "usr/node_modules/@earendil-works/pi-coding-agent": "dir 755",
+    "usr/node_modules/@earendil-works/pi-coding-agent/package.json": "file 644 text:{\"version\": \"1.10.0\"}",
+    "usr/node_modules/pi-muse-subscription": "dir 755",
+    "usr/node_modules/pi-muse-subscription/package.json": "file 644 text:{\"version\": \"0.1.0\"}",
+    "usr/node_modules/pi-subagents": "dir 755",
+    "usr/node_modules/pi-subagents/package.json": "file 644 text:{\"version\": \"0.90.0\"}",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/subagent-bridge/node_modules\n",
    "stdout": ""
   }
  ],
@@ -2726,7 +2726,7 @@
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register pi-subagent-bridge with Pi user scope\n"
+   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register subagent-bridge with Pi user scope\n"
   },
   {
    "exit": 1,
@@ -2751,7 +2751,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/pi-subagent-bridge/node_modules\n",
+   "stderr": "sync: Pi worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/subagent-bridge/node_modules\n",
    "stdout": ""
   },
   {
@@ -2803,7 +2803,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/pi-subagent-bridge/node_modules\n",
+   "stderr": "sync: Pi worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/subagent-bridge/node_modules\n",
    "stdout": ""
   }
  ],
@@ -2858,7 +2858,7 @@
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register pi-subagent-bridge with Pi user scope\n"
+   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register subagent-bridge with Pi user scope\n"
   },
   {
    "exit": 1,
@@ -2883,7 +2883,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/pi-subagent-bridge/node_modules\n",
+   "stderr": "sync: Pi worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/subagent-bridge/node_modules\n",
    "stdout": ""
   },
   {
@@ -2935,7 +2935,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/pi-subagent-bridge/node_modules\n",
+   "stderr": "sync: Pi worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/subagent-bridge/node_modules\n",
    "stdout": ""
   }
  ],
@@ -2990,7 +2990,7 @@
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register pi-subagent-bridge with Pi user scope\n"
+   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register subagent-bridge with Pi user scope\n"
   },
   {
    "exit": 1,
@@ -3015,7 +3015,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/pi-subagent-bridge/node_modules\n",
+   "stderr": "sync: Pi worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/subagent-bridge/node_modules\n",
    "stdout": ""
   },
   {
@@ -3067,7 +3067,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/pi-subagent-bridge/node_modules\n",
+   "stderr": "sync: Pi worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/subagent-bridge/node_modules\n",
    "stdout": ""
   }
  ],
@@ -3088,7 +3088,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: pi-subagent-bridge MCP registration is missing, unowned, or outdated\n",
+   "stderr": "sync: Pi worker bridge: subagent-bridge MCP registration is missing, unowned, or outdated\n",
    "stdout": ""
   },
   {
@@ -3108,7 +3108,7 @@
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "MCP: register pi-subagent-bridge with Pi user scope\n"
+   "stdout": "MCP: register subagent-bridge with Pi user scope\n"
   },
   {
    "exit": 0,
@@ -3125,7 +3125,7 @@
     ".local/state/sync/pi-mcp-owner.json": "file 600 text:{\"fingerprint\": \"012154c3d5f00d36cfcbbe28437c1fe8774ffb405435e91a1f0d528b8c4503b3\", \"schema\": 1}\n",
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/node": "file 755 text:#!/bin/sh\n",
     "usr/node_modules": "link <HOME>/.local/share/pi-runtime/current/node_modules",
@@ -3133,7 +3133,7 @@
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "sync: registered pi-subagent-bridge for Pi\n"
+   "stdout": "sync: registered subagent-bridge for Pi\n"
   },
   {
    "exit": 0,
@@ -3150,7 +3150,7 @@
     ".local/state/sync/pi-mcp-owner.json": "file 600 text:{\"fingerprint\": \"012154c3d5f00d36cfcbbe28437c1fe8774ffb405435e91a1f0d528b8c4503b3\", \"schema\": 1}\n",
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/node": "file 755 text:#!/bin/sh\n",
     "usr/node_modules": "link <HOME>/.local/share/pi-runtime/current/node_modules",
@@ -3158,7 +3158,7 @@
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "ok: pi-subagent-bridge MCP and dependency current\n"
+   "stdout": "ok: subagent-bridge MCP and dependency current\n"
   },
   {
    "exit": 0,
@@ -3175,7 +3175,7 @@
     ".local/state/sync/pi-mcp-owner.json": "file 600 text:{\"fingerprint\": \"012154c3d5f00d36cfcbbe28437c1fe8774ffb405435e91a1f0d528b8c4503b3\", \"schema\": 1}\n",
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/node": "file 755 text:#!/bin/sh\n",
     "usr/node_modules": "link <HOME>/.local/share/pi-runtime/current/node_modules",
@@ -3231,7 +3231,7 @@
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register pi-subagent-bridge with Pi user scope\n"
+   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register subagent-bridge with Pi user scope\n"
   },
   {
    "exit": 0,
@@ -3252,7 +3252,7 @@
     ".local/state/sync/pi-mcp-owner.json": "file 600 text:{\"fingerprint\": \"012154c3d5f00d36cfcbbe28437c1fe8774ffb405435e91a1f0d528b8c4503b3\", \"schema\": 1}\n",
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/node": "file 755 text:#!/bin/sh\n",
     "usr/node_modules": "link <HOME>/.local/share/pi-runtime/current/node_modules",
@@ -3260,7 +3260,7 @@
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "sync: registered pi-subagent-bridge for Pi\n"
+   "stdout": "sync: registered subagent-bridge for Pi\n"
   },
   {
    "exit": 0,
@@ -3281,7 +3281,7 @@
     ".local/state/sync/pi-mcp-owner.json": "file 600 text:{\"fingerprint\": \"012154c3d5f00d36cfcbbe28437c1fe8774ffb405435e91a1f0d528b8c4503b3\", \"schema\": 1}\n",
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/node": "file 755 text:#!/bin/sh\n",
     "usr/node_modules": "link <HOME>/.local/share/pi-runtime/current/node_modules",
@@ -3289,7 +3289,7 @@
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "ok: pi-subagent-bridge MCP and dependency current\n"
+   "stdout": "ok: subagent-bridge MCP and dependency current\n"
   },
   {
    "exit": 0,
@@ -3310,7 +3310,7 @@
     ".local/state/sync/pi-mcp-owner.json": "file 600 text:{\"fingerprint\": \"012154c3d5f00d36cfcbbe28437c1fe8774ffb405435e91a1f0d528b8c4503b3\", \"schema\": 1}\n",
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
-    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"pi-subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/pi-subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    ".pi/agent/mcp.json": "file 600 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<USR>/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
     "bin": "dir 755",
     "bin/node": "file 755 text:#!/bin/sh\n",
     "usr/node_modules": "link <HOME>/.local/share/pi-runtime/current/node_modules",
@@ -3364,7 +3364,7 @@
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register pi-subagent-bridge with Pi user scope\n"
+   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register subagent-bridge with Pi user scope\n"
   },
   {
    "exit": 1,
@@ -3385,29 +3385,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: refusing unmanaged bridge symlink: <USR>/tools/pi-subagent-bridge/node_modules\n",
-   "stdout": ""
-  },
-  {
-   "exit": 1,
-   "state": {
-    ".local": "dir 755",
-    ".local/share": "dir 755",
-    ".local/share/pi": "dir 755",
-    ".local/share/pi-runtime": "dir 755",
-    ".local/share/pi-runtime/current": "link releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-    ".local/share/pi-runtime/releases": "dir 755",
-    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": "dir 755",
-    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json": "file 644 text:{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<TARGET>\": {\"archive\": \"pi-headless-usr-1.10.0-<TRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<TARGET>\", \"files\": {}}\n",
-    ".local/share/pi/bin": "dir 755",
-    ".local/share/pi/bin/pi": "file 644 text:#!/bin/sh\n",
-    "bin": "dir 755",
-    "bin/node": "file 755 text:#!/bin/sh\n",
-    "usr/node_modules": "link <HOME>/.local/share/pi/node_modules",
-    "usr/src": "dir 755",
-    "usr/src/server.ts": "file 644 text:export {}\n"
-   },
-   "stderr": "sync: Pi worker bridge: Pi SDK worker dependency is not installed\n",
+   "stderr": "sync: Pi worker bridge: refusing unmanaged bridge symlink: <USR>/tools/subagent-bridge/node_modules\n",
    "stdout": ""
   },
   {
@@ -3429,7 +3407,29 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: refusing unmanaged bridge symlink: <USR>/tools/pi-subagent-bridge/node_modules\n",
+   "stderr": "sync: Pi worker bridge: Pi SDK worker dependency is not installed\n",
+   "stdout": ""
+  },
+  {
+   "exit": 1,
+   "state": {
+    ".local": "dir 755",
+    ".local/share": "dir 755",
+    ".local/share/pi": "dir 755",
+    ".local/share/pi-runtime": "dir 755",
+    ".local/share/pi-runtime/current": "link releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    ".local/share/pi-runtime/releases": "dir 755",
+    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": "dir 755",
+    ".local/share/pi-runtime/releases/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.usr-pi-release.json": "file 644 text:{\"pin\": {\"schema\": 1, \"release_url\": \"https://pi.example.test/release/\", \"builder_revision\": \"8888888888888888888888888888888888888888\", \"profile\": \"headless-usr\", \"version\": \"1.10.0\", \"provenance_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"targets\": {\"<TARGET>\": {\"archive\": \"pi-headless-usr-1.10.0-<TRIPLE>.tar.xz\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"bytes\": 10}}}, \"target\": \"<TARGET>\", \"files\": {}}\n",
+    ".local/share/pi/bin": "dir 755",
+    ".local/share/pi/bin/pi": "file 644 text:#!/bin/sh\n",
+    "bin": "dir 755",
+    "bin/node": "file 755 text:#!/bin/sh\n",
+    "usr/node_modules": "link <HOME>/.local/share/pi/node_modules",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: refusing unmanaged bridge symlink: <USR>/tools/subagent-bridge/node_modules\n",
    "stdout": ""
   }
  ],
@@ -3470,7 +3470,7 @@
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register pi-subagent-bridge with Pi user scope\n"
+   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register subagent-bridge with Pi user scope\n"
   },
   {
    "exit": 1,
@@ -3488,7 +3488,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: refusing unmanaged bridge symlink: <USR>/tools/pi-subagent-bridge/node_modules\n",
+   "stderr": "sync: Pi worker bridge: refusing unmanaged bridge symlink: <USR>/tools/subagent-bridge/node_modules\n",
    "stdout": ""
   },
   {
@@ -3526,7 +3526,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: refusing unmanaged bridge symlink: <USR>/tools/pi-subagent-bridge/node_modules\n",
+   "stderr": "sync: Pi worker bridge: refusing unmanaged bridge symlink: <USR>/tools/subagent-bridge/node_modules\n",
    "stdout": ""
   }
  ],
@@ -3567,7 +3567,7 @@
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register pi-subagent-bridge with Pi user scope\n"
+   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register subagent-bridge with Pi user scope\n"
   },
   {
    "exit": 1,
@@ -3585,7 +3585,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: refusing unmanaged bridge symlink: <USR>/tools/pi-subagent-bridge/node_modules\n",
+   "stderr": "sync: Pi worker bridge: refusing unmanaged bridge symlink: <USR>/tools/subagent-bridge/node_modules\n",
    "stdout": ""
   },
   {
@@ -3623,7 +3623,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: refusing unmanaged bridge symlink: <USR>/tools/pi-subagent-bridge/node_modules\n",
+   "stderr": "sync: Pi worker bridge: refusing unmanaged bridge symlink: <USR>/tools/subagent-bridge/node_modules\n",
    "stdout": ""
   }
  ],
@@ -3664,7 +3664,7 @@
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register pi-subagent-bridge with Pi user scope\n"
+   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register subagent-bridge with Pi user scope\n"
   },
   {
    "exit": 1,
@@ -3682,7 +3682,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/pi-subagent-bridge/node_modules\n",
+   "stderr": "sync: Pi worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/subagent-bridge/node_modules\n",
    "stdout": ""
   },
   {
@@ -3720,7 +3720,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/pi-subagent-bridge/node_modules\n",
+   "stderr": "sync: Pi worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/subagent-bridge/node_modules\n",
    "stdout": ""
   }
  ],
@@ -3761,7 +3761,7 @@
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
    "stderr": "",
-   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register pi-subagent-bridge with Pi user scope\n"
+   "stdout": "OFFLINE: link vendored Pi SDK and extensions\nMCP: register subagent-bridge with Pi user scope\n"
   },
   {
    "exit": 1,
@@ -3779,7 +3779,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/pi-subagent-bridge/node_modules\n",
+   "stderr": "sync: Pi worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/subagent-bridge/node_modules\n",
    "stdout": ""
   },
   {
@@ -3817,7 +3817,7 @@
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },
-   "stderr": "sync: Pi worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/pi-subagent-bridge/node_modules\n",
+   "stderr": "sync: Pi worker bridge: refusing unmanaged bridge dependencies: <USR>/tools/subagent-bridge/node_modules\n",
    "stdout": ""
   }
  ]

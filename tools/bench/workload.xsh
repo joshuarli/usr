@@ -342,7 +342,7 @@ proc plan_wanted(f: Fixture) -> Result[Map[List[Str]], Error] {
   for tool in declared {
     if !sync_inventory.install_enabled(tool, switches)? { disabled = disabled.push(tool) }
   }
-  Ok(oracle.plan_expectation(declared, f.platform, alpine, switches.get("pi-subagent-bridge")?, disabled))
+  Ok(oracle.plan_expectation(declared, f.platform, alpine, switches.get("subagent-bridge")?, disabled))
 }
 
 proc server_tools(f: Fixture) -> Result[List[Str], Error] {

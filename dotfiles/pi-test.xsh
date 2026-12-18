@@ -102,7 +102,7 @@ proc product(term: Str) -> Result[Int, Error] {
 }
 
 proc pi_run_deadline() -> Result[Int, Error] {
-  let text = fp"{source}/tools/pi-subagent-bridge/src/tier-policy.ts".read_text()?
+  let text = fp"{source}/tools/subagent-bridge/src/tier-policy.ts".read_text()?
   for line in text.lines() {
     if "PI_RUN_DEADLINE_MS:" in line and ": number" in line and "=" in line {
       let expression = line.split("=")[1].trim()
@@ -208,14 +208,14 @@ proc agree(policy: Policy) -> Result[Unit, Error] {
   xsh_test.expect(!fp"{profile}/AGENTS.md".is_symlink()?, "AGENTS.md is a symlink")?
   let contract = fp"{profile}/AGENTS.md".read_text()?
   let orchestration = fp"{source}/dotfiles/base/.agents/skills/orchestrate/SKILL.md".read_text()?
-  if policy.harnesses.get("pi-subagent-bridge")? {
-    xsh_test.has("contract", contract, "`pi-subagent-bridge` by default")?
+  if policy.harnesses.get("subagent-bridge")? {
+    xsh_test.has("contract", contract, "`subagent-bridge` by default")?
     xsh_test.has("orchestration", orchestration, "`worker_model_check`")?
   } else {
     xsh_test.has("contract", contract, "native subagents directly")?
     xsh_test.has("contract", contract, "Pi's native subagent tool and enabled named tier profiles")?
     xsh_test.has("contract", contract, "without bridge probes, fallback or lane registration")?
-    xsh_test.lacks("contract", contract, "`pi-subagent-bridge` by default")?
+    xsh_test.lacks("contract", contract, "`subagent-bridge` by default")?
     xsh_test.has("orchestration", orchestration, "Pi's native subagent tool")?
     xsh_test.lacks("orchestration", orchestration, "`worker_model_check`")?
   }

@@ -1,7 +1,7 @@
 tools/usr-hook
 dotfiles/base/.local/bin/agent-disk-pressure
-dotfiles/base/.config/devin/hooks/pi-bridge-guard
-dotfiles/base/.config/devin/hooks/pi-bridge-guard.xsh
+dotfiles/base/.config/devin/hooks/subagent-bridge-guard
+dotfiles/base/.config/devin/hooks/subagent-bridge-guard.xsh
 tools/mail/mail.xsh
 tools/mail/mail_client.xsh
 tools/mail/mail_help.xsh

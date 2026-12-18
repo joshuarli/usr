@@ -910,45 +910,43 @@ proc guard_raw_case(name: Str, payload: Bytes, rule: Rule, fallback: Bool, env: 
 proc guard_cases() -> List[Case] {
   let allow = silent_rule()
   let block = guard_rule()
-  let nan_payload = b"{\"tool_name\": \"exec\", \"tool_input\": {\"command\": \"pi-subagent-bridge\"}, \"x\": NaN}"
+  let nan_payload = b"{\"tool_name\": \"exec\", \"tool_input\": {\"command\": \"subagent-bridge\"}, \"x\": NaN}"
   var out: List[Case] = []
   out = out.push(guard_event_case("ordinary", "exec", {command: "ls -la"}, allow))
-  out = out.push(guard_event_case("direct", "exec", {command: "pi-subagent-bridge status"}, block))
-  out = out.push(guard_event_case("absolute-path", "exec", {command: "/opt/bin/pi-subagent-bridge run"}, block))
-  out = out.push(guard_event_case("wrapped-shell", "exec", {command: "sh -c 'pi-subagent-bridge status'"}, block))
-  out = out.push(guard_event_case("wrapper-chain", "exec", {command: "env FOO=1 nohup pi-subagent-bridge run"}, block))
-  out = out.push(guard_event_case("env-split", "exec", {command: "env -S 'pi-subagent-bridge run'"}, block))
-  out = out.push(guard_event_case("sudo-user", "exec", {command: "sudo -u root pi-subagent-bridge status"}, block))
-  out = out.push(guard_event_case("after-separator", "exec", {command: "cd /src && pi-subagent-bridge status"}, block))
-  out = out.push(guard_event_case("eval", "exec", {command: "eval pi-subagent-bridge status"}, block))
-  out = out.push(guard_event_case("neutral-launcher", "exec", {command: "subagent-bridge run --tier worker"}, block))
-  out = out.push(guard_event_case("neutral-launcher-path", "exec", {command: "sh -lc '/opt/bin/subagent-bridge status'"}, block))
-  out = out.push(guard_event_case("neutral-launcher-mention", "exec", {command: "rg subagent-bridge docs"}, allow))
-  out = out.push(guard_event_case("quoted-concatenation", "exec", {command: "pi-subagent-\"bridge\" status"}, block))
-  out = out.push(guard_event_case("escaped-concatenation", "exec", {command: "pi-subagent\\-bridge status"}, block))
-  out = out.push(guard_event_case("nested-quotes", "exec", {command: "sh -c \"pi-subagent-'bridge' run\""}, block))
-  out = out.push(guard_event_case("eval-split-quote", "exec", {command: "eval \"pi-subagent-'\" \"'bridge\""}, allow))
-  out = out.push(guard_event_case("unclosed-quote", "exec", {command: "echo 'pi-subagent-bridge"}, allow))
-  out = out.push(guard_event_case("block-before-unclosed-quote", "exec", {command: "pi-subagent-bridge; echo 'x"}, block))
-  out = out.push(guard_event_case("comment", "exec", {command: "ls #; pi-subagent-bridge"}, allow))
-  out = out.push(guard_event_case("argument-mention", "exec", {command: "rg pi-subagent-bridge docs"}, allow))
-  out = out.push(guard_event_case("echo-mention", "exec", {command: "echo \"pi-subagent-bridge\""}, allow))
-  out = out.push(guard_event_case("spaced-name", "exec", {command: "pi-subagent- bridge"}, allow))
-  out = out.push(guard_event_case("dollar-quote", "exec", {command: "pi-subagent-$'bridge'"}, allow))
+  out = out.push(guard_event_case("direct", "exec", {command: "subagent-bridge status"}, block))
+  out = out.push(guard_event_case("absolute-path", "exec", {command: "/opt/bin/subagent-bridge run"}, block))
+  out = out.push(guard_event_case("wrapped-shell", "exec", {command: "sh -c 'subagent-bridge status'"}, block))
+  out = out.push(guard_event_case("wrapper-chain", "exec", {command: "env FOO=1 nohup subagent-bridge run"}, block))
+  out = out.push(guard_event_case("env-split", "exec", {command: "env -S 'subagent-bridge run'"}, block))
+  out = out.push(guard_event_case("sudo-user", "exec", {command: "sudo -u root subagent-bridge status"}, block))
+  out = out.push(guard_event_case("after-separator", "exec", {command: "cd /src && subagent-bridge status"}, block))
+  out = out.push(guard_event_case("eval", "exec", {command: "eval subagent-bridge status"}, block))
+  out = out.push(guard_event_case("wrapped-path", "exec", {command: "sh -lc '/opt/bin/subagent-bridge status'"}, block))
+  out = out.push(guard_event_case("quoted-concatenation", "exec", {command: "subagent-\"bridge\" status"}, block))
+  out = out.push(guard_event_case("escaped-concatenation", "exec", {command: "subagent\\-bridge status"}, block))
+  out = out.push(guard_event_case("nested-quotes", "exec", {command: "sh -c \"subagent-'bridge' run\""}, block))
+  out = out.push(guard_event_case("eval-split-quote", "exec", {command: "eval \"subagent-'\" \"'bridge\""}, allow))
+  out = out.push(guard_event_case("unclosed-quote", "exec", {command: "echo 'subagent-bridge"}, allow))
+  out = out.push(guard_event_case("block-before-unclosed-quote", "exec", {command: "subagent-bridge; echo 'x"}, block))
+  out = out.push(guard_event_case("comment", "exec", {command: "ls #; subagent-bridge"}, allow))
+  out = out.push(guard_event_case("argument-mention", "exec", {command: "rg subagent-bridge docs"}, allow))
+  out = out.push(guard_event_case("echo-mention", "exec", {command: "echo \"subagent-bridge\""}, allow))
+  out = out.push(guard_event_case("spaced-name", "exec", {command: "subagent- bridge"}, allow))
+  out = out.push(guard_event_case("dollar-quote", "exec", {command: "subagent-$'bridge'"}, allow))
   out = out.push(guard_event_case("unicode", "exec", {command: "echo héllo 😀 && ls"}, allow))
   out = out.push(guard_event_case("large-command", "exec", {command: "echo " + rc.repeat_text("x", 262144)}, allow))
-  out = out.push(guard_event_case("text-input", "write_to_process", {text_input: "pi-subagent-bridge status\n"}, block))
-  out = out.push(guard_event_case("bytes-input", "write_to_process", {bytes_input: "pi-subagent-bridge run\n"}, block))
-  out = out.push(guard_event_case("mcp-tool-name", "mcp__pi-subagent-bridge__run_subagent", {}, block))
-  out = out.push(guard_event_case("mcp-tool-name-newline", "mcp__pi_subagent_bridge\n", {}, block))
-  out = out.push(guard_event_case("mcp-call-server", "mcp_call_tool", {server: "pi_subagent_bridge", tool: "run"}, block))
-  out = out.push(guard_event_case("mcp-call-tool-field", "mcp_call_tool", {server: "x", tool_name: "mcp__pi-subagent-bridge__run"}, block))
+  out = out.push(guard_event_case("text-input", "write_to_process", {text_input: "subagent-bridge status\n"}, block))
+  out = out.push(guard_event_case("bytes-input", "write_to_process", {bytes_input: "subagent-bridge run\n"}, block))
+  out = out.push(guard_event_case("mcp-tool-name", "mcp__subagent-bridge__run_subagent", {}, block))
+  out = out.push(guard_event_case("mcp-tool-name-newline", "mcp__subagent_bridge\n", {}, block))
+  out = out.push(guard_event_case("mcp-call-server", "mcp_call_tool", {server: "subagent_bridge", tool: "run"}, block))
+  out = out.push(guard_event_case("mcp-call-tool-field", "mcp_call_tool", {server: "x", tool_name: "mcp__subagent-bridge__run"}, block))
   out = out.push(guard_event_case("mcp-other-server", "mcp_call_tool", {server: "agent-mail", tool: "send"}, allow))
-  out = out.push(guard_event_case("mcp-prefix-only", "mcp__pi-subagent-bridgex__run", {}, allow))
-  out = out.push(guard_raw_case("null-tool-name", b"{\"tool_name\": null, \"tool_input\": {\"command\": \"pi-subagent-bridge\"}}", allow, false))
-  out = out.push(guard_raw_case("string-tool-input", b"{\"tool_name\": \"exec\", \"tool_input\": \"pi-subagent-bridge\"}", allow, false))
-  out = out.push(guard_raw_case("list-mcp-input", b"{\"tool_name\": \"mcp_call_tool\", \"tool_input\": [\"pi_subagent_bridge\"]}", allow, false))
-  var command_list: List[Any] = ["pi-subagent-bridge"]
+  out = out.push(guard_event_case("mcp-prefix-only", "mcp__subagent-bridgex__run", {}, allow))
+  out = out.push(guard_raw_case("null-tool-name", b"{\"tool_name\": null, \"tool_input\": {\"command\": \"subagent-bridge\"}}", allow, false))
+  out = out.push(guard_raw_case("string-tool-input", b"{\"tool_name\": \"exec\", \"tool_input\": \"subagent-bridge\"}", allow, false))
+  out = out.push(guard_raw_case("list-mcp-input", b"{\"tool_name\": \"mcp_call_tool\", \"tool_input\": [\"subagent_bridge\"]}", allow, false))
+  var command_list: List[Any] = ["subagent-bridge"]
   var non_string_input: Map[Any] = {}
   non_string_input = non_string_input.set("command", command_list)
   out = out.push(guard_event_case("non-string-command", "exec", non_string_input, allow))
@@ -1429,7 +1427,7 @@ proc stale_reference(world: rc.World, component: Str) -> Result[Unit, Error] {
     fs.symlink(launcher, installed)?
   } else if component == "guard" {
     let checkout = world.root / "checkout"
-    let relative = ".config/devin/hooks/pi-bridge-guard"
+    let relative = ".config/devin/hooks/subagent-bridge-guard"
     let edited = checkout / rc.LINKS[relative]
     edited.parent().mkdir(parents: true)?
     let source = (rc.root_path() / rc.LINKS[relative]).read_bytes()?

@@ -30,7 +30,7 @@
    "missing: gh (~/.local/bin/gh)",
    "problem: 17 default tool launchers are missing",
    "agent configuration:",
-   "problem: Codex MCP bridge launcher pi-subagent-bridge is missing or not executable (~/.local/bin/pi-subagent-bridge)",
+   "problem: Codex MCP bridge launcher subagent-bridge is missing or not executable (~/.local/bin/subagent-bridge)",
    "ok: Codex agent-mail MCP server is configured",
    "ok: agent-mail is registered and Intercom is retired",
    "ok: canonical agent instructions are available or not declared",

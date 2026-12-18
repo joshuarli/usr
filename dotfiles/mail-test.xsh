@@ -1540,7 +1540,7 @@ proc agent_mail_check_statuses(rig: Rig) -> Result[Unit, Error] {
 
 proc every_enabled_harness_has_declared_wakeup(rig: Rig) -> Result[Unit, Error] {
   let switches = json.decode((source / "harnesses.json").read_text()?)?.require(Map[Any])?
-  let not_harnesses = ["pi-subagent-bridge", "opencode-go", "devin-free", "deepseek", "openrouter"]
+  let not_harnesses = ["subagent-bridge", "opencode-go", "devin-free", "deepseek", "openrouter"]
   let declared = ["claude", "codex", "pi", "opencode", "devin", "antigravity", "copilot", "fx", "muse"]
   var missing: List[Str] = []
   for key in switches.keys() {

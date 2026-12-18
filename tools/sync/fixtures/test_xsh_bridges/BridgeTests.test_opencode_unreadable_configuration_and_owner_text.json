@@ -43,7 +43,7 @@
    "state": {
     ".config": "dir 755",
     ".config/opencode": "dir 755",
-    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/opt/custom/tools/pi-subagent-bridge/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/opt/custom/tools/subagent-bridge/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
     ".local": "dir 755",
     ".local/state": "dir 755",
     ".local/state/sync": "dir 755",
@@ -59,7 +59,7 @@
    "state": {
     ".config": "dir 755",
     ".config/opencode": "dir 755",
-    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/opt/custom/tools/pi-subagent-bridge/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/opt/custom/tools/subagent-bridge/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
     ".local": "dir 755",
     ".local/state": "dir 755",
     ".local/state/sync": "dir 755",
@@ -75,7 +75,7 @@
    "state": {
     ".config": "dir 755",
     ".config/opencode": "dir 755",
-    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"pi-subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/opt/custom/tools/pi-subagent-bridge/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
+    ".config/opencode/opencode.json": "file 644 text:{\n  \"mcp\": {\n    \"servers\": {\n      \"subagent-bridge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"--experimental-strip-types\",\n          \"/opt/custom/tools/subagent-bridge/src/server.ts\"\n        ],\n        \"codemode\": false\n      }\n    }\n  }\n}\n",
     ".local": "dir 755",
     ".local/state": "dir 755",
     ".local/state/sync": "dir 755",

@@ -22,7 +22,7 @@ try {
     const config = join(root, 'harnesses.json');
     const save = () => writeFileSync(config, JSON.stringify(switches));
     save();
-    for (const relative of ['tools/pi-subagent-bridge/src/harnesses.ts', 'dotfiles/base/.pi/agent/extensions/provider-switches.js']) {
+    for (const relative of ['tools/subagent-bridge/src/harnesses.ts', 'dotfiles/base/.pi/agent/extensions/provider-switches.js']) {
         const destination = join(root, relative);
         mkdirSync(new URL('.', pathToFileURL(destination)), { recursive: true });
         copyFileSync(join(repo, relative), destination);
@@ -33,7 +33,7 @@ try {
     Object.assign(process.env, { HOME: root, PI_CODING_AGENT_DIR: agentDir, PI_OFFLINE: '1', PI_SKIP_VERSION_CHECK: '1' });
     let requests = 0;
     globalThis.fetch = async () => { requests++; throw new Error('Provider requests are forbidden in this fixture'); };
-    const sdk = await import('../pi-subagent-bridge/node_modules/@earendil-works/pi-coding-agent/dist/index.js');
+    const sdk = await import('../subagent-bridge/node_modules/@earendil-works/pi-coding-agent/dist/index.js');
     const models = {};
     for (const provider of ['opencode-go', 'devin']) {
         models[provider] = { baseUrl: 'http://127.0.0.1:9/v1', api: 'openai-completions', apiKey: 'fixture-only',

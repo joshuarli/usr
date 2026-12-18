@@ -37,5 +37,5 @@ jobs:
           node --test tools/policy/generate.test.ts
       - name: Verify Devin provider preflight and conditional Pi launcher
         run: |
-          node --experimental-strip-types --test tools/pi-subagent-bridge/test/devin-provider.test.ts
+          node --experimental-strip-types --test tools/subagent-bridge/test/devin-provider.test.ts
           sh tools/pi/tests/test.sh runtime_profiles
