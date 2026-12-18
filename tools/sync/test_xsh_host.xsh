@@ -14,6 +14,7 @@ const VOUCH = "HostTaskTests.test_kache_release_record_must_vouch_for_both_binar
 const FOREIGN = "HostTaskTests.test_kache_refuses_a_foreign_or_modified_binary"
 const PROOF = "HostTaskTests.test_kache_ownership_proof_needs_record_and_kind"
 const EXECUTABLE = "HostTaskTests.test_kache_unmanaged_binary_must_be_executable"
+const BEHIND_BUT_COMPLETE = "HostTaskTests.test_kache_stays_current_when_the_newest_release_cannot_install"
 const FAILURES = "HostTaskTests.test_kache_setup_failures"
 const OVERRIDES = "HostTaskTests.test_kache_paths_and_overrides"
 const SCRIPTS = "HostTaskTests.test_host_setup_scripts"
@@ -24,9 +25,22 @@ const CORRUPTED = "HostTaskTests.test_a_corrupted_fixture_fails_the_replay"
 const SETUP_KACHE = r"""#!/bin/sh
 set -eu
 bin="${CARGO_HOME:-$HOME/.cargo}/bin"
+if [ "${1:-}" = --print-release ]; then
+  [ "${FAKE_RESOLVED:-}" != fail ] || { echo "setup-kache: no release" >&2; exit 1; }
+  echo "${FAKE_RESOLVED:-release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb}"
+  exit 0
+fi
 echo "setup-kache $FAKE_KACHE"
 case "$FAKE_KACHE" in
-  fail) exit 3 ;;
+  fail)
+    echo "earlier progress line" >&2
+    echo "setup-kache: kache-aarch64-apple-darwin is not available in release-a35e8c63" >&2
+    exit 3 ;;
+  noisy)
+    line=
+    for _ in 1 2 3 4 5 6 7 8 9 10; do line="$line-0123456789abcdefghijklmnopqrstuvwxyz"; done
+    echo "$line" >&2
+    exit 3 ;;
   noop) exit 0 ;;
 esac
 mkdir -p "$bin"
@@ -258,6 +272,7 @@ proc kache_unmanaged_binary_must_be_executable(c: xp.Case) -> Result[Unit, Error
 }
 
 const NO_RUSTUP = "error: RuntimeError: rustup is required for kache, and ~/.cargo/config.toml runs cargo through kache; install rustup, then rerun sync"
+const FAILED_WITH_STDERR = "error: RuntimeError: kache setup failed with status 3: earlier progress line; setup-kache: kache-aarch64-apple-darwin is not available in release-a35e8c63"
 const NOT_REGULAR = "error: RuntimeError: kache setup did not install a regular executable: <LANE>/home/.cargo/bin/kache"
 
 proc kache_setup_failures(c: xp.Case) -> Result[Unit, Error] {
@@ -268,14 +283,32 @@ proc kache_setup_failures(c: xp.Case) -> Result[Unit, Error] {
   fp"{c.root}/home/.local/state/sync/dl-owned.verified.json".unlink()?
   xp.same("no rustup", step(c, extra, "kache", "apply")?, NO_RUSTUP)?
   rustup(c)?
-  let rows: List[List[Str]] = [["fail", "error: RuntimeError: kache setup failed with status 3"], ["noop", NOT_REGULAR], ["symlink", NOT_REGULAR]]
+  let rows: List[List[Str]] = [["fail", FAILED_WITH_STDERR], ["noop", NOT_REGULAR], ["symlink", NOT_REGULAR]]
   for row in rows {
     extra = extra.set("FAKE_KACHE", row[0])
     xp.same(row[0], step(c, extra, "kache", "apply")?, row[1])?
     clear_bin(c, keep: "rustup")?
   }
+  extra = extra.set("FAKE_KACHE", "noisy")
+  let noisy = step(c, extra, "kache", "apply")?
+  xp.has("noisy keeps the end", noisy, "xyz")?
+  xp.expect(noisy.count_chars() < 500, f"a long stderr line was not bounded: {noisy.count_chars()} characters")?
+  clear_bin(c, keep: "rustup")?
   extra = extra.set("FAKE_KACHE", "ok")
   xp.same("recovered", step(c, extra, "kache", "apply", "darwin")?, "ok")
+}
+
+proc kache_stays_current_when_the_newest_release_cannot_install(c: xp.Case) -> Result[Unit, Error] {
+  var extra = prepare(c)?
+  rustup(c)?
+  xp.same("applied", step(c, extra, "kache", "apply")?, "ok")?
+  publish(c, [TAG, NEWER])?
+  extra = extra.set("FAKE_RESOLVED", TAG)
+  xp.same("newest lacks this platform", step(c, extra, "kache", "status")?, "true kache installed")?
+  extra = extra.set("FAKE_RESOLVED", NEWER)
+  xp.same("newest installable", step(c, extra, "kache", "status")?, f"false kache {TAG} is behind {NEWER}")?
+  extra = extra.set("FAKE_RESOLVED", "fail")
+  xp.same("resolution fails", step(c, extra, "kache", "status")?, f"false kache {TAG} is behind {NEWER}")
 }
 
 proc kache_paths_and_overrides(c: xp.Case) -> Result[Unit, Error] {
@@ -410,7 +443,7 @@ printf '%s\n' "$code" > "$9"
   xp.has("progress on stderr", progress.read_text()?, "/usr/host/setup-linux ")
 }
 
-const CASES = [INSTALLS, NEWER_CASE, STAYS, VOUCH, FOREIGN, PROOF, EXECUTABLE, FAILURES, OVERRIDES, SCRIPTS, BREW, RELATIVE, PROGRESS,
+const CASES = [INSTALLS, NEWER_CASE, BEHIND_BUT_COMPLETE, STAYS, VOUCH, FOREIGN, PROOF, EXECUTABLE, FAILURES, OVERRIDES, SCRIPTS, BREW, RELATIVE, PROGRESS,
   "HostTaskTests.test_kache_verifies_under_the_default_nightly_from_any_caller_directory"]
 const REPLAY_CASES = [CORRUPTED]
 
@@ -419,6 +452,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "HostTaskTests.test_kache_installs_records_and_reports_current" => kache_installs_records_and_reports_current(c)
     "HostTaskTests.test_kache_moves_to_a_newer_release" => kache_moves_to_a_newer_release(c)
     "HostTaskTests.test_kache_verifies_under_the_default_nightly_from_any_caller_directory" => kache_verifies_under_the_default_nightly_from_any_caller_directory(c)
+    "HostTaskTests.test_kache_stays_current_when_the_newest_release_cannot_install" => kache_stays_current_when_the_newest_release_cannot_install(c)
     "HostTaskTests.test_kache_stays_current_unless_the_release_feed_names_another_release" => kache_stays_current_unless_the_release_feed_names_another_release(c)
     "HostTaskTests.test_kache_release_record_must_vouch_for_both_binaries" => kache_release_record_must_vouch_for_both_binaries(c)
     "HostTaskTests.test_kache_refuses_a_foreign_or_modified_binary" => kache_refuses_a_foreign_or_modified_binary(c)

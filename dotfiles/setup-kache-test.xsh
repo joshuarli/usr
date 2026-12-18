@@ -30,6 +30,26 @@ case "$url" in
     *) cp "$FIXTURE/assets/${url##*/}" "$out" ;;
 esac
 """
+# Serves releases.atom plus each release's files from $FIXTURE/releases/TAG; a missing file fails like a 404.
+let fake_release_curl = r"""#!/bin/sh
+out=
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -o) out=$2; shift 2 ;;
+        -*) shift ;;
+        *) url=$1; shift ;;
+    esac
+done
+echo "$url" >> "$FIXTURE/requests"
+case "$url" in
+    */releases.atom) cat "$FIXTURE/releases.atom" ;;
+    */releases/download/*)
+        release=${url%/*}
+        release=${release##*/}
+        cp "$FIXTURE/releases/$release/${url##*/}" "$out" ;;
+    *) exit 22 ;;
+esac
+"""
 let fake_rustup = r"""#!/bin/sh
 case "$1" in
     toolchain) echo "nightly-2026-09-15-host" ;;
@@ -369,6 +389,112 @@ proc tar_xz_install(rig: Rig) -> Result[Unit, Error] {
   xsh_test.expect(executable(fp"{rig.cargo_bin}/kache-engine")?, "kache-engine is not executable")
 }
 
+const OTHER_PLATFORM = "aarch64-unknown-linux-musl-static"
+const DUMMY_DIGEST = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+
+## Publish releases newest first. A tag in `partial` lists only another platform's archives; one in `pending` has no SHA256SUMS yet; the rest are complete.
+proc publish(rig: Rig, tags: List[Str], partial: List[Str], pending: List[Str] = []) -> Result[Unit, Error] {
+  var feed = "<feed>\n"
+  for index in range(tags.len()) {
+    let name = tags[index]
+    feed += f"<entry><updated>2026-12-18T10:{59 - index:02}:00Z</updated><link href=\"https://example.test/releases/tag/{name}\" /></entry>\n"
+    let directory = fp"{rig.fixture}/releases/{name}"
+    directory.mkdir(parents: true)?
+    if name in pending { continue }
+    if name in partial {
+      var lines = ""
+      for stem in ["kache", "kache-engine"] {
+        lines += f"{DUMMY_DIGEST}  {stem}-{OTHER_PLATFORM}.tar.xz\n"
+      }
+      fp"{directory}/SHA256SUMS".write(lines)?
+    } else {
+      for stem in ["kache", "kache-engine"] {
+        let member = f"{stem}-{triple}"
+        if !fp"{directory}/{member}.zip".exists()? { fp"{rig.fixture}/assets/{member}.zip".copy(to: fp"{directory}/{member}.zip")? }
+      }
+      fp"{directory}/SHA256SUMS".write(fp"{rig.fixture}/assets/SHA256SUMS".read_text()?)?
+    }
+  }
+  fp"{rig.fixture}/releases.atom".write(feed + "</feed>\n")?
+  fake(rig, "curl", fake_release_curl)
+}
+
+proc recorded_tag(rig: Rig) -> Result[Str, Error] {
+  Ok(fp"{rig.cargo_bin}/.kache-release".read_text()?.lines()[0])
+}
+
+proc requests_of(rig: Rig) -> Result[List[Str], Error] {
+  let log = fp"{rig.fixture}/requests"
+  if log.exists()? { Ok([line for line in log.read_text()?.lines() if !line.is_empty()]) } else { Ok([]) }
+}
+
+proc newest_release_without_this_platform_is_skipped(rig: Rig) -> Result[Unit, Error] {
+  publish(rig, ["release-newest", "release-middle", "release-oldest"], ["release-newest"])?
+  let first = run_script(rig, [])?
+  xsh_test.same_int(first.err, first.code, 0)?
+  xsh_test.same("installed", recorded_tag(rig)?, "release-middle")?
+  xsh_test.has("stdout", first.out, "kache release release-middle")?
+  xsh_test.has("skip line", first.err, f"release-newest has no {triple} archives (it has: {OTHER_PLATFORM})")?
+  xsh_test.has("skip line", first.err, "using release-middle")?
+  let printed = run_script(rig, ["--print-release"])?
+  xsh_test.same_int(printed.err, printed.code, 0)?
+  xsh_test.same("printed", printed.out, "release-middle\n")?
+  # A host already on the older complete release neither downloads nor reinstalls it.
+  fp"{rig.fixture}/requests".remove()?
+  let again = run_script(rig, [])?
+  xsh_test.same_int(again.err, again.code, 0)?
+  xsh_test.has("stdout", again.out, "already at release-middle")?
+  xsh_test.expect([url for url in requests_of(rig)? if url.ends_with(".zip")].len() == 0, "an unchanged install downloaded an archive")?
+  # Once the newest release gains its archives, it is installed.
+  publish(rig, ["release-newest", "release-middle", "release-oldest"], [])?
+  let upgraded = run_script(rig, [])?
+  xsh_test.same_int(upgraded.err, upgraded.code, 0)?
+  xsh_test.lacks("stderr", upgraded.err, "skipped")?
+  xsh_test.same("upgraded", recorded_tag(rig)?, "release-newest")
+}
+
+proc release_without_checksums_yet_is_skipped(rig: Rig) -> Result[Unit, Error] {
+  publish(rig, ["release-newest", "release-middle"], [], ["release-newest"])?
+  let result = run_script(rig, [])?
+  xsh_test.same_int(result.err, result.code, 0)?
+  xsh_test.same("installed", recorded_tag(rig)?, "release-middle")?
+  xsh_test.has("skip line", result.err, "release-newest has no SHA256SUMS")
+}
+
+proc no_release_with_this_platform_names_the_triple_and_releases(rig: Rig) -> Result[Unit, Error] {
+  publish(rig, ["release-newest", "release-middle", "release-oldest"], ["release-newest", "release-middle", "release-oldest"])?
+  let result = run_script(rig, [])?
+  xsh_test.expect(result.code != 0, "setup succeeded with no usable release")?
+  xsh_test.has("message", result.err, f"no release checked has kache archives for {triple}")?
+  for name in ["release-newest", "release-middle", "release-oldest"] {
+    xsh_test.has("message", result.err, name)?
+  }
+  xsh_test.has("message", result.err, "pending, cancelled or failed")?
+  xsh_test.expect(!fp"{rig.cargo_bin}/kache".exists()?, "kache was installed")
+}
+
+proc only_the_newest_ten_releases_are_checked(rig: Rig) -> Result[Unit, Error] {
+  let tags = [f"release-{index:02}" for index in range(12)]
+  publish(rig, tags, tags[0..11])?
+  let result = run_script(rig, [])?
+  xsh_test.expect(result.code != 0, "setup installed a release beyond the scan limit")?
+  let checked = [url for url in requests_of(rig)? if url.ends_with("/SHA256SUMS")]
+  xsh_test.expect(checked.len() == 10, f"expected 10 SHA256SUMS requests, got {checked.len()}")?
+  xsh_test.lacks("message", result.err, "release-10")
+}
+
+proc explicit_version_stays_strict_and_names_what_the_release_has(rig: Rig) -> Result[Unit, Error] {
+  publish(rig, ["release-newest", "release-middle"], ["release-newest"])?
+  let result = run_script(rig, ["--version", "release-newest"])?
+  xsh_test.expect(result.code != 0, "an explicit incomplete release was installed")?
+  xsh_test.has("message", result.err, f"kache-{triple} is not available in release-newest")?
+  xsh_test.has("message", result.err, f"it has archives for: {OTHER_PLATFORM}")?
+  xsh_test.has("message", result.err, f"its {triple} build may still be pending or may have failed")?
+  let pinned = run_script(rig, [], xsh_test.single("KACHE_VERSION", "release-newest"))?
+  xsh_test.expect(pinned.code != 0, "KACHE_VERSION did not stay strict")?
+  xsh_test.has("message", pinned.err, "is not available in release-newest")
+}
+
 proc run_case(name: Str) -> Result[Unit, Error] {
   let scratch = fs.tempdir()?
   defer { scratch.close()? }
@@ -391,6 +517,11 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "record-lists-installed-digests-and-detects-replacement" => record_lists_installed_digests_and_detects_replacement(rig)
     "cargo-shim-links-only-cargo-to-kache-and-uninstall-removes-it" => cargo_shim_links_only_cargo_to_kache_and_uninstall_removes_it(rig)
     "tar-xz-install" => tar_xz_install(rig)
+    "newest-release-without-this-platform-is-skipped" => newest_release_without_this_platform_is_skipped(rig)
+    "release-without-checksums-yet-is-skipped" => release_without_checksums_yet_is_skipped(rig)
+    "no-release-with-this-platform-names-the-triple-and-releases" => no_release_with_this_platform_names_the_triple_and_releases(rig)
+    "only-the-newest-ten-releases-are-checked" => only_the_newest_ten_releases_are_checked(rig)
+    "explicit-version-stays-strict-and-names-what-the-release-has" => explicit_version_stays_strict_and_names_what_the_release_has(rig)
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
   }
 }
@@ -402,7 +533,9 @@ let cases = if args.len() > 0 { args } else {[
   "failed-version-does-not-remove-binary", "failed-checksum-does-not-publish-record",
   "failed-strip-preserves-config-and-reports-failure", "strip-preserves-unrelated-config", "help-examples",
   "record-lists-installed-digests-and-detects-replacement", "cargo-shim-links-only-cargo-to-kache-and-uninstall-removes-it",
-  "tar-xz-install",
+  "tar-xz-install", "newest-release-without-this-platform-is-skipped", "release-without-checksums-yet-is-skipped",
+  "no-release-with-this-platform-names-the-triple-and-releases", "only-the-newest-ten-releases-are-checked",
+  "explicit-version-stays-strict-and-names-what-the-release-has",
 ]}
 var failures = 0
 for name in cases {
