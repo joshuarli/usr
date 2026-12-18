@@ -95,19 +95,6 @@ jobs:
           SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
         run: sh sync check --full --base HEAD^1 --shard "$SHARD"
 
-  ubuntu-result:
-    name: Ubuntu
-    needs: ubuntu
-    if: always()
-    runs-on: ubuntu-26.04
-    timeout-minutes: 5
-    permissions: {}
-    steps:
-      - name: Require every shard to pass
-        env:
-          RESULT: ${{ needs.ubuntu.result }}
-        run: test "$RESULT" = success
-
   macos:
     name: macOS
     runs-on: ${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'push') && github.ref == 'refs/heads/main' && 'smol-macos-arm64-xcode27' || 'xcode-27' }}

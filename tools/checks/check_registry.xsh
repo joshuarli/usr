@@ -494,13 +494,13 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
   ])
 }
 
-# Seconds each long check holds one of a 4-CPU CI runner's check slots. Runs start the costliest first and shards balance on it; a check missing here counts as SHORT. Add a check that takes more than about 10 seconds, from the suite summary of a CI run.
+# What each long check takes from a 4-CPU CI runner, in seconds of one of its four check slots: the duration in a CI run's suite summary, or more for a check that keeps several CPUs busy. Runs start the costliest first and shards balance on it; a check missing here counts as SHORT. Add a check that takes more than about 10 seconds.
 const COSTS: Map[Int] = {
-  "usr-hook-standards-files": 350, "usr-hook-standards-rules": 350, "hook-fastpath": 200, "ci-campaign": 140, "xsh-tools-harness-b": 115,
-  "xsh-tools-pi": 107, "xsh-tools-bundles": 100, bridge: 100, "xsh-acquire": 84, "pi-offline": 80, "xsh-tools-node": 75, "xsh-tools-harness-a": 73,
-  "agent-run": 60, "xsh-tools-release": 40, "xsh-integration": 39, "session-supervisor": 33, mail: 31, "xsh-uninstall": 30, "xsh-fleet": 27,
-  "xsh-ownership": 26, "xsh-recovery": 25, "code-mode-journey": 25, "sync-checks": 21, experiment: 20, "xsh-concurrency": 17, "harness-lean": 17,
-  "skills-campaign": 15, "code-mode-admission": 14, todo: 14, usage: 12, "disk-pressure": 11,
+  "usr-hook-standards-files": 420, "usr-hook-standards-rules": 420, "ci-campaign": 210, "hook-fastpath": 200, "pi-offline": 150,
+  "xsh-tools-bundles": 115, "xsh-tools-harness-a": 110, bridge: 100, "xsh-tools-harness-b": 95, "xsh-tools-pi": 90, "xsh-tools-node": 88, "xsh-acquire": 87,
+  "agent-run": 70, "xsh-tools-release": 60, "sync-checks": 45, "xsh-uninstall": 40, "xsh-integration": 38, "xsh-recovery": 35, mail: 34,
+  "session-supervisor": 33, "xsh-fleet": 31, "xsh-ownership": 28, experiment: 26, "code-mode-journey": 25, "harness-lean": 22, "xsh-concurrency": 22,
+  "skills-campaign": 18, "code-mode-admission": 14, todo: 14, instructions: 12, usage: 12, "policy-generator": 11, "disk-pressure": 10,
 }
 const SHORT = 3
 

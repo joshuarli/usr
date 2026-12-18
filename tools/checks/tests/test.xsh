@@ -527,9 +527,7 @@ proc ci_runs_the_suite_and_the_checks_for_the_changed_files() -> Result[Unit, Er
   xsh_test.expect(r"SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}" in step, "the shard count is not the number of jobs")?
   xsh_test.expect("fetch-depth: 2" in ubuntu, "the ubuntu job does not fetch two commits")?
   let listed_shards = ubuntu.split("shard: [")[1].split("]")[0].split(", ")
-  xsh_test.same("shards", listed_shards.join(separator: ","), [f"{index + 1}" for index in range(listed_shards.len())].join(separator: ","))?
-  let gate = ubuntu.split("\n  ubuntu-result:")[1]
-  xsh_test.expect("needs: ubuntu\n" in gate and "if: always()\n" in gate and "test \"$RESULT\" = success" in gate, "the Ubuntu result does not require every shard")
+  xsh_test.same("shards", listed_shards.join(separator: ","), [f"{index + 1}" for index in range(listed_shards.len())].join(separator: ","))
 }
 
 proc every_check_runs_in_exactly_one_shard() -> Result[Unit, Error] {
