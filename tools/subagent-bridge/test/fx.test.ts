@@ -244,7 +244,7 @@ test("a verified FX cancellation resumes the same native session without replayi
   const f = fixture(t, "hold-once"), policy: ExecutionPlan = { kind: "leaf", target: { executor: "fx", selection } }
   const bridge = makeHybridBridge(piAdapter(unusedApi()), undefined, () => policy, f.fx)
   const admitted = await bridge.start(f.repo.cwd, "fixture", "worker", recoveryScope(f), "task")
-  await ready(currentRun(f, admitted.session_id).output + ".native.json")
+  await sessionBound(f, admitted.session_id)
   assert.equal((await bridge.cancel(f.repo.cwd, admitted.session_id)).interrupted, true)
   assert.equal((await settledStatus(bridge, f.repo.cwd, admitted.session_id)).state, "cancelled")
   assert.equal((await bridge.resume(f.repo.cwd, admitted.session_id, "continue")).status, "admitted")
@@ -255,7 +255,7 @@ test("a verified FX cancellation resumes the same native session without replayi
 test("moving new admissions off FX still steers and resumes an admitted FX session", async t => {
   const f = fixture(t, "hold-once"), policy: ExecutionPlan = { kind: "leaf", target: { executor: "fx", selection } }
   const admitted = await makeHybridBridge(piAdapter(unusedApi()), undefined, () => policy, f.fx).start(f.repo.cwd, "fixture", "worker", recoveryScope(f), "task")
-  await ready(currentRun(f, admitted.session_id).output + ".native.json")
+  await sessionBound(f, admitted.session_id)
   writeFileSync(runtime.config, JSON.stringify(FX_OFF))
   t.after(() => writeFileSync(runtime.config, JSON.stringify(ALL_HARNESSES)))
   const off = makeHybridBridge(piAdapter(unusedApi()), undefined, () => policy, f.fx, FX_OFF)
@@ -276,6 +276,12 @@ test("an FX run without a verified termination receipt cannot be resumed", async
   await ended(currentRun(f, admitted.session_id))
   await assert.rejects(() => bridge.resume(f.repo.cwd, admitted.session_id, "continue"), /not known complete/)
 })
+
+async function sessionBound(f: ReturnType<typeof fixture>, id: string): Promise<void> {
+  const run = currentRun(f, id)
+  for (const deadline = Date.now() + 10000; !f.fx.session(run, selection); await new Promise(resolve => setTimeout(resolve, 25)))
+    if (Date.now() > deadline) throw new Error("FX did not record its native session identity")
+}
 
 async function ready(path: string): Promise<void> {
   if (existsSync(path)) return
