@@ -82,13 +82,26 @@ proc paint(site: Site, code: Str, text: Str) -> Str {
   if site.color { f"\u{1b}[{code}m{text}\u{1b}[0m" } else { text }
 }
 
-proc progress(site: Site, line: Str) {
-  # XSH buffers parallel worker output until the stage finishes, even after flush_stdout.
-  let script = if site.progress_stderr { "printf '%s\\n' \"\x241\" >&2" } else { "printf '%s\\n' \"\x241\"" }
+# XSH buffers parallel worker output until the stage finishes, even after flush_stdout. Every line a worker reports goes through here, so the lines keep the order they were reported in.
+proc report(line: Str, to_stderr: Bool) {
+  let script = if to_stderr { "printf '%s\\n' \"\x241\" >&2" } else { "printf '%s\\n' \"\x241\"" }
   if let Ok(status) = process.run(process.command_argv("/bin/sh", ["sh", "-c", script, "sh", line])) {
     return when status.exited_with(0)
   }
-  if site.progress_stderr { eprint $line } else { print $line }
+  if to_stderr { eprint $line } else { print $line }
+}
+
+proc progress(site: Site, line: Str) {
+  report(line, site.progress_stderr)
+}
+
+## Copy a command's saved output to stderr, in order with the lines already reported.
+export proc replay(output: Path) -> Result[Unit, Error] {
+  if let Ok(status) = process.run(process.command_argv("/bin/sh", ["sh", "-c", "cat \"\x241\" >&2", "sh", output.display()])) {
+    return Ok() when status.exited_with(0)
+  }
+  io.write_stderr_bytes(output.read_bytes()?)?
+  Ok()
 }
 
 ## Print a verbose success line.
@@ -118,14 +131,12 @@ export proc fetching(site: Site, message: Str) {
 
 ## Print a warning to stderr.
 export proc warn(site: Site, message: Str) {
-  let line = paint(site, "33", f"! {message}")
-  eprint $line
+  report(paint(site, "33", f"! {message}"), true)
 }
 
 ## Report a refused install and return its error.
 export proc skip(site: Site, tool: Str, reason: Str) -> Error {
-  let line = paint(site, "31", f"✗ Skipping {tool}: {reason}")
-  eprint $line
+  report(paint(site, "31", f"✗ Skipping {tool}: {reason}"), true)
   InstallError.Skip(reason)
 }
 

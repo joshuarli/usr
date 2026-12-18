@@ -56,10 +56,10 @@
    ]
   },
   "stderr": [
-   "xattr: No such xattr: com.apple.quarantine",
    "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
    "↓ Downloading Player-aarch64-apple-darwin.zip ...",
+   "xattr: No such xattr: com.apple.quarantine",
    "✓ Installed $ROOT/home/Applications/Player.app (v1)"
   ],
   "stdout": [],
@@ -304,10 +304,10 @@
    ]
   },
   "stderr": [
-   "xattr: No such xattr: com.apple.quarantine",
    "↓ Downloading ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-2222222222222222222222222222222222222222)",
    "↓ Downloading Player-aarch64-apple-darwin.zip ...",
+   "xattr: No such xattr: com.apple.quarantine",
    "✓ Installed $ROOT/home/Applications/Player.app (v2)"
   ],
   "stdout": [],
@@ -437,9 +437,9 @@
    ]
   },
   "stderr": [
-   "xattr: No such xattr: com.apple.quarantine",
    "· ffmpeg is current (release-2222222222222222222222222222222222222222)",
    "↓ Downloading Player-aarch64-apple-darwin.zip ...",
+   "xattr: No such xattr: com.apple.quarantine",
    "✓ Installed $ROOT/home/Applications/Player.app (v2)"
   ],
   "stdout": [],
@@ -569,9 +569,9 @@
    ]
   },
   "stderr": [
-   "xattr: No such xattr: com.apple.quarantine",
    "· ffmpeg is current (release-2222222222222222222222222222222222222222)",
    "↓ Downloading Player-aarch64-apple-darwin.zip ...",
+   "xattr: No such xattr: com.apple.quarantine",
    "✓ Installed $ROOT/home/Applications/Player.app (v2)"
   ],
   "stdout": [],

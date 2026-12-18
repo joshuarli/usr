@@ -427,12 +427,12 @@ proc install_claude(site: sync_locked.Site) -> Result[sync_locked.Effect, Error]
   let status = match process.run(installer) {
     Ok(done) => done
     Err(failure) => {
-      io.write_stderr_bytes(output.read_bytes()?)?
+      sync_locked.replay(output)?
       return Err(failure)
     }
   }
   if !status.exited_with(0) {
-    io.write_stderr_bytes(output.read_bytes()?)?
+    sync_locked.replay(output)?
     return Err(sync_locked.skip(site, "claude", "official installer failed"))
   }
   if !installed(site, "claude") {
