@@ -518,13 +518,27 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
           state = "blocked_fallback"
           known = { observation, blocked: { state, notice: s.fallback_blocked } }
         }
+      } else if (source?.kind === "pi" && clean && source.plan.kind === "fx-fallback") {
+        const current = s.execution.kind === "pi" ? s.execution.selection : undefined
+        const at = current === undefined ? -1 : source.plan.pi.findIndex(pin =>
+          pin.providerID === current.providerID && pin.id === current.id && pin.variant === current.variant)
+        try {
+          await fallbackToPi(s, source.plan, "Pi provider/model unavailable during execution; no edits existed, so the task continued on the next approved Pi route.", observation.error, [], source.plan.pi.slice(at + 1))
+          state = "running"
+          known = undefined
+        } catch (fallbackError) {
+          s.fallback_blocked = "Fallback blocked: " + String(fallbackError)
+          save(s)
+          state = "blocked_fallback"
+          known = { observation, blocked: { state, notice: s.fallback_blocked } }
+        }
       } else if (source?.kind === "fx" && clean) {
         try {
           transition(s, source.from)
           save(s)
           if (source.plan.kind === "fx-fallback") {
             const codexTarget: ProcessTarget = { executor: "codex", selection: source.plan.codex }
-            if (targetAvailable(codexTarget)) fallbackToProcess(s, codexTarget, "FX provider/model exhausted or unavailable; continued on Codex before edits.", observation.error)
+            if (targetAvailable(codexTarget) && !activeExhaustion(s.cwd, codexTarget)) fallbackToProcess(s, codexTarget, "FX provider/model exhausted or unavailable; continued on Codex before edits.", observation.error)
             else await fallbackToPi(s, source.plan, "Earlier enabled routes unavailable; continued on an approved Pi provider.", observation.error)
           } else if (source.plan.terminal && bridgePiProviderEnabled(source.plan.terminal.providerID, switches)) {
             try {

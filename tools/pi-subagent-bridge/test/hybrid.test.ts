@@ -1564,6 +1564,44 @@ test("with the FX worker enabled, model check lists FX then Codex then Pi Go and
   } finally { onOpenRouter.close() }
 })
 
+const fxDown: FxAdapter = {
+  capabilities: FX_CAPABILITIES,
+  available: () => false,
+  preflightResume: () => { throw new Error("FX preflight is not expected") },
+  start: () => { throw new Error("FX launch is not expected") },
+  status: () => ({ state: "running", result: null, stderr: null }),
+  session: () => null,
+  cancel: () => true,
+}
+
+test("with the FX worker enabled, a pre-edit Pi Go failure continues on OpenRouter and blocks once edits exist", async () => {
+  const switches = { ...ALL_HARNESSES, "fx-worker": true }
+  for (const edited of [false, true]) {
+    const f = fixture()
+    try {
+      const m = fake(f.cwd)
+      m.withOpenRouter(); m.noCommand()
+      const bridge = makeRuntimeBridge(piAdapter(m.api), m.command, undefined, fxDown, switches, gateOpen)
+      const started = await bridge.start(f.cwd, "go-fails", "worker", f.scope, "Do scoped work")
+      assert.equal(started.backend, "pi")
+      assert.match(JSON.stringify((await bridge.status(f.cwd, started.session_id)).model), /"providerID":"opencode-go"/)
+      if (edited) writeFileSync(join(f.cwd, "README"), "partial")
+      m.failPi("quota exhausted")
+      const status = await bridge.status(f.cwd, started.session_id)
+      if (edited) {
+        assert.equal(status.state, "blocked_partial_work")
+        assert.equal(piCreates(m.calls).length, 1)
+      } else {
+        assert.equal(status.backend, "pi")
+        assert.deepEqual(status.model, { providerID: "openrouter", id: "deepseek/deepseek-v4.1-flash-1214", variant: "high" })
+        assert.match(status.fallback_reason ?? "", /next approved Pi route/)
+        assert.equal(piCreates(m.calls).length, 2)
+      }
+      assert.equal(commandCalls(m.calls).length, 0)
+    } finally { f.close() }
+  }
+})
+
 test("admission reaches Codex while the Pi providers are unavailable to the bridge", async () => {
   const f = fixture()
   try {

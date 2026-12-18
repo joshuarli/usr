@@ -17,6 +17,7 @@ import type { CommandRun } from "../src/process-run.ts"
 import { PI_RUN_DEADLINE_MS } from "../src/tier-policy.ts"
 import { usageRecord } from "../src/usage-record.ts"
 import { stateDir } from "../src/git.ts"
+import { ExhaustionStore } from "../src/exhaustion.ts"
 
 const runtime = bridgeFixture(ALL_HARNESSES)
 after(() => runtime.close())
@@ -585,6 +586,18 @@ test("FX exhaustion advances to Codex when it is approved", async t => {
   assert.equal(status.backend, "codex")
   assert.equal(status.state, "succeeded")
   assert.equal(codex.launches.length, 1)
+})
+
+test("FX exhaustion skips a Codex route already recorded as exhausted", async t => {
+  const f = fixture(t, "exhaust", 20000)
+  const codex = codexLane(true)
+  await new ExhaustionStore(stateDir(f.repo.cwd)).record({ executor: "codex", model: FX_LADDER.codex.model }, "quota exhausted")
+  const bridge = makeHybridBridge(piAdapter(unusedApi()), codex.runner, () => FX_LADDER, f.fx)
+  const admitted = await bridge.start(f.repo.cwd, "fx-fallback", "worker", ladderScope(f), "task")
+  const status = await settle(bridge, f.repo.cwd, admitted.session_id)
+  assert.notEqual(status.backend, "codex")
+  assert.match(status.state, /^blocked_/)
+  assert.equal(codex.launches.length, 0)
 })
 
 test("FX exhaustion after edits blocks fallback instead of replaying partial work", async t => {
