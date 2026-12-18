@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 228
+Next: 229
 
 ### USR-183 · P2 · Live XSH qualification covers only links and four tools, not apply, bridge or the default tool set
 
@@ -60,6 +60,15 @@ Next: 228
 - **Fix with:** none
 - **Effort:** L
 - **Blocked by:** external: authorized provider accounts for bounded live requests across decide and usage and bridge providers
+
+### USR-228 · P3 · Run the behavioral skill evals unattended on DeepSeek 1214 High
+
+- **Area:** Skill evals
+- **Where:** dotfiles/skill-evals/ (fixtures.xsh, scenarios.md); tools/experiment/
+- **Problem:** Most scenarios.md cases have never been graded: each run is a hand-typed Pi invocation plus manual scoring, so instruction ablations (removing always-loaded guidance and checking behavior holds) have no cheap regression signal. The only recorded live run is the October GPT-6 Luna Medium report.
+- **Recommendation:** Add a runner over the existing fixtures in tools/experiment, not a new framework: prepare each case, run the documented isolated Pi command on opencode-go/deepseek-v4.1-flash at high, apply score-unchanged and the per-row acceptance commands, and record model, harness revision and decisive observations per case. Gate instruction ablations on it; spot-check frontier models only for cases where DeepSeek results are ambiguous.
+- **Fix with:** agent-first-cli
+- **Effort:** M
 
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
 
