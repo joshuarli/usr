@@ -35,7 +35,7 @@ Use the [optimization techniques](references/techniques.md) to cut serial work, 
 
 ## GitHub Actions
 
-Use the [GitHub Actions reference](references/github-actions.md) to verify caches, dispatch gates, and workflow triggers. Use `ci-campaign fetch` to read a run's receipts and `ci-campaign collect --receipts` to normalize them. The [campaign procedure](references/campaign.md) covers stale proposals, screening, confirmation, and resume.
+Use the [GitHub Actions reference](references/github-actions.md) to verify caches, dispatch gates, and workflow triggers. Collect and compare Actions evidence with usr's [`ci-campaign`](../../../../../tools/ci-campaign/README.md): `ci-campaign fetch` reads a run's receipts and `ci-campaign collect --receipts` normalizes them. The [campaign procedure](references/campaign.md) covers stale proposals, screening, confirmation, and resume.
 
 **The test:** the slowest required gate shrinks, every required check still runs and can fail the job, and the report shows queue, setup, execution, downstream, and wall time plus runner minutes before and after.
 
