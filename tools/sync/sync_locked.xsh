@@ -69,6 +69,11 @@ proc paint(site: Site, code: Str, text: Str) -> Str {
 }
 
 proc progress(site: Site, line: Str) {
+  # XSH buffers parallel worker output until the stage finishes, even after flush_stdout.
+  let script = if site.progress_stderr { "printf '%s\\n' \"\x241\" >&2" } else { "printf '%s\\n' \"\x241\"" }
+  if let Ok(status) = process.run(process.command_argv("/bin/sh", ["sh", "-c", script, "sh", line])) {
+    return when status.exited_with(0)
+  }
   if site.progress_stderr { eprint $line } else { print $line }
 }
 

@@ -1358,6 +1358,19 @@ proc serve_claude_latest(c: xp.Case, served: Str?, refused: Bool) -> Result[Unit
   rig.unserve(c, CLAUDE_LATEST)
 }
 
+proc claude_timeout(c: xp.Case) -> Result[Unit, Error] {
+  start(c)?
+  lay_out_claude(c, ".local/share/claude/versions/2.0.0")?
+  serve_claude_latest(c, "2.1.0\n", false)?
+  let _ = claude(c, "echo waiting\nexec sleep 5")?
+  let source = fp"{c.root}/tools/sync/{SOURCE_FILE}"
+  source.write(source.read_text()?.replace("timeout: 600s", with: "timeout: 500ms"))?
+  let failed = step_unchecked(c, ["claude"], 1)?
+  xp.expect("waiting" in failed.stderr, "lost installer diagnostics")?
+  xp.expect("timed out" in json.encode(failed.report)?, "missing installer timeout")?
+  Ok()
+}
+
 proc claude_updates_a_native_install_to_the_latest_release(c: xp.Case) -> Result[Unit, Error] {
   start(c)?
   rig.use_platform(c, .Darwin)?
@@ -1464,6 +1477,7 @@ proc recorded_cases() -> Result[List[Str], Error] {
 }
 
 const UNRECORDED = [
+  "test_claude_timeout",
   "test_codex_retains_two_releases",
   "test_latest_harness_replaces_identified_older_installs",
   "test_latest_harness_keeps_old_install_on_bad_digest",
@@ -1503,6 +1517,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "test_latest_harness_keeps_old_install_on_bad_digest" => latest_harness_keeps_old_install_on_bad_digest(c)
     "test_latest_harness_does_not_download_current_asset" => latest_harness_does_not_download_current_asset(c)
     "test_plan_reports_harness_release_status" => plan_reports_harness_release_status(c)
+    "test_claude_timeout" => claude_timeout(c)
     "test_claude_updates_a_native_install_to_the_latest_release" => claude_updates_a_native_install_to_the_latest_release(c)
     "test_a_corrupted_fixture_fails_the_replay" => a_corrupted_fixture_fails_the_replay(c)
     else => xp.fail(f"unknown case: {c.name}")
