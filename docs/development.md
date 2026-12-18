@@ -186,3 +186,13 @@ Use `TODO.md` for deferred work and create an RFC under `docs/rfc/` when a desig
 
 `sh tools/pi/tests/test.sh offline` reports each runtime case it skips as `SKIP` when Node is absent or below major 26. `test_pi_bridge_offline` runs `sh sync bridge` twice with a scratch home, a seeded Pi release cache, and a matching Node release from the pin in `tools/sync/sync_node.xsh`. It can create and remove an ignored bridge dependency link in the checkout and skips the journey if an installation already exists or the Node version differs from the pin, and prints `SKIPPED test_sync_bridge_offline: REASON` to stderr so `make test` shows the skip. Run it in a disposable checkout for end-to-end coverage.
 `XshLinkTests.test_57_deleted_stage_with_journal_finishes_owned_destination` in `tools/sync/test_links.xsh` replays the interrupted link journal. `tools/sync/test_xsh_tools_pi.xsh` covers offline Pi installation and repeat, the retained vendored runtime, foreign launchers and prefixes, and refusal of an old Node runtime. `dotfiles/pi-test.py` checks the local profiles against the runtime pin and generated policy. Live provider checks require local account authentication and remain separate from fixture proof.
+
+## CI toolchains
+
+Workflows use the same tooling the fleet ships, so CI exercises it:
+
+- Rust: commit a `rust-toolchain.toml` beside the crate and run `rustup toolchain install` from that directory. `rustup show` no longer installs a pinned toolchain. `tools/usr-hook/rust-toolchain.toml` pins the macOS release build. It stays out of the repository root because the musl toolchain image mounts the root and uses its own nightly.
+- Linux release binaries: the pinned `ghcr.io/joshuarli/musl-toolchain` image and its `musl-cargo` and `verify-static-elf`.
+- Other tools: `laputa-systems/buildlib/setup` with a tools lock.
+
+Do not add third-party toolchain-setup actions such as `dtolnay/rust-toolchain`. If the fleet's path lacks something a workflow needs, file it against the owning tool, following `~/.agents/instructions/owned-tools.md`.
