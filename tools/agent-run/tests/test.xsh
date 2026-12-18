@@ -184,6 +184,7 @@ done
 printf '\n' >> "$log"
 
 mode="${FAKE_AGY_MODE:-success}"
+sleep "${FAKE_AGY_SECONDS:-0}"
 cid="${FAKE_AGY_CONV:-conv-agy-1}"
 model_ev="${FAKE_AGY_RESOLVED_MODEL:-gemini-4-neon-medium}"
 
@@ -239,10 +240,13 @@ case "$sub" in
     done
     printf 'NEW_SESSION=%s CMD=%s\n' "$sess" "$*" >> "${FAKE_TMUX_LOG:?}"
     "$@" >/dev/null 2>&1 &
+    echo "$!" > "$FAKE_TMUX_LOG.$sess.pid"
     exit 0
     ;;
   has-session)
-    exit 1
+    pid="${FAKE_TMUX_LOG:-}.${2#=}.pid"
+    [ -f "$pid" ] && kill -0 "$(cat "$pid")" 2>/dev/null
+    exit
     ;;
 esac
 exit 1
@@ -572,6 +576,7 @@ proc test_remote_ssh_tmux(launcher: Path, scratch: Path) -> Result[Unit, Error] 
     FAKE_AGY_MODE: "success",
     FAKE_AGY_CONV: "conv-remote-1",
     FAKE_AGY_RESOLVED_MODEL: "gemini-4-neon-low",
+    FAKE_AGY_SECONDS: "1",
   })
   let r_run = invoke(launcher, ["run", "agy", "--tier", "worker", "--host", "buildbox", "--cwd", remote_cwd.display(), "--brief", brief.display(), "--out", out.display()], env_r)?
   assert_eq_int("remote run exit", r_run.code, 0)?

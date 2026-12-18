@@ -905,7 +905,8 @@ proc foreign_writable_caches(c: xp.Case) -> Result[Unit, Error] {
 proc interrupted_runtime_fetch(c: xp.Case) -> Result[Unit, Error] {
   var layout = setup(c)?
   let curl_script = r"""#!/bin/sh
-echo "$$" >> "$CURL_PIDS"
+echo "$$" > "$CURL_PIDS.part"
+mv "$CURL_PIDS.part" "$CURL_PIDS"
 exec sleep 120
 """
   script(fp"{layout.bin}/curl", curl_script)?
