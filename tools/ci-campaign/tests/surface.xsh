@@ -98,12 +98,24 @@ proc test_help_layout_follows_the_terminal_width(suite: harness.Suite) -> Result
   harness.finish(ctx)
 }
 
-proc wait_for_request(log: Path) -> Result[Unit, Error] {
+proc wait_for_listener(port: Int, streams: Path) -> Result[Unit, Error] {
+  for attempt in range(200) {
+    let probe = process.run(process.command_argv("/bin/sh", ["sh", "-c", "nc -z 127.0.0.1 \"$0\"", f"{port}"], stdin: p"/dev/null", stdout: p"/dev/null", stderr: p"/dev/null"))?
+    if probe.exit_code()? == 0 { return Ok() }
+    time.sleep(50ms)?
+  }
+  let errors = fp"{streams}/server.err".read_text() ?? ""
+  harness.fail(f"the server never listened on port {port}: {errors}")
+}
+
+proc wait_for_request(log: Path, streams: Path) -> Result[Unit, Error] {
   for attempt in range(200) {
     if log.exists()? and log.read_text()?.byte_len() > 0 { return Ok() }
     time.sleep(50ms)?
   }
-  harness.fail("the fetch never reached the server")
+  let fetch_errors = fp"{streams}/stderr.txt".read_text() ?? ""
+  let server_errors = fp"{streams}/server.err".read_text() ?? ""
+  harness.fail(f"the fetch never reached the server: fetch: {fetch_errors} server: {server_errors}")
 }
 
 proc interrupt_fetch(suite: harness.Suite, name: Str, signal: Str, number: Int, port: Int) -> Result[Unit, Error] {
@@ -113,9 +125,9 @@ proc interrupt_fetch(suite: harness.Suite, name: Str, signal: Str, number: Int, 
   scratch.mkdir(parents: true)?
   streams.mkdir(parents: true)?
   let request_log = fp"{streams}/request.txt"
-  let server = spawn process.command_argv("/bin/sh", ["sh", "-c", "sleep 30 | nc -l 127.0.0.1 \"$0\" > \"$1\"", f"{port}", request_log.display()], stdin: p"/dev/null", stdout: fp"{streams}/server.out", stderr: fp"{streams}/server.err", new_session: true)?
+  let server = spawn process.command_argv("/bin/sh", ["sh", "-c", "sleep 30 | nc -lk 127.0.0.1 \"$0\" > \"$1\"", f"{port}", request_log.display()], stdin: p"/dev/null", stdout: fp"{streams}/server.out", stderr: fp"{streams}/server.err", new_session: true)?
   defer { let _ = process.kill_group(server.pid, "TERM") }
-  time.sleep(300ms)?
+  wait_for_listener(port, streams)?
   let script = f"{suite.root}/tools/ci-campaign/src/ci_campaign.xsh"
   let environment: Map[Bytes] = {
     PATH: bytes.from_text(scratch.display()),
@@ -124,7 +136,11 @@ proc interrupt_fetch(suite: harness.Suite, name: Str, signal: Str, number: Int, 
   }
   let command = process.command_argv("/bin/sh", ["sh", "-c", "ulimit -c 0; exec \"$@\"", "sh", suite.xsh, script, "fetch", "--repo", harness.REPO, "--run-id", f"{FETCH_RUN}", "--out", f"{scratch}/receipt.json"], cwd: scratch, env: environment, stdin: p"/dev/null", stdout: fp"{streams}/stdout.txt", stderr: fp"{streams}/stderr.txt")
   let child = spawn command?
-  wait_for_request(request_log)?
+  if let Err(failure) = wait_for_request(request_log, streams) {
+    let _ = process.kill(child.pid, "KILL")
+    let _ = wait child
+    return Err(failure)
+  }
   process.kill(child.pid, signal)?
   let status = wait child?
   let stderr = fp"{streams}/stderr.txt".read_text()?
@@ -138,10 +154,10 @@ proc interrupt_fetch(suite: harness.Suite, name: Str, signal: Str, number: Int, 
 }
 
 proc test_interrupted_fetch_dies_by_signal_without_writing_a_receipt(suite: harness.Suite) -> Result[Unit, Error] {
-  interrupt_fetch(suite, "sigint", "INT", 2, 31000 + time.now() % 2000)?
-  interrupt_fetch(suite, "sigterm", "TERM", 15, 33000 + time.now() % 2000)?
-  interrupt_fetch(suite, "sighup", "HUP", 1, 35000 + time.now() % 2000)?
-  interrupt_fetch(suite, "sigquit", "QUIT", 3, 37000 + time.now() % 2000)
+  interrupt_fetch(suite, "sigint", "INT", 2, 10000 + time.now() % 2000)?
+  interrupt_fetch(suite, "sigterm", "TERM", 15, 12000 + time.now() % 2000)?
+  interrupt_fetch(suite, "sighup", "HUP", 1, 14000 + time.now() % 2000)?
+  interrupt_fetch(suite, "sigquit", "QUIT", 3, 16000 + time.now() % 2000)
 }
 
 proc main_tests(suite: harness.Suite) -> Int {
