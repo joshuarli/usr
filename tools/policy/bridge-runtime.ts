@@ -8,7 +8,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..")
 const USAGE = `usage: bridge-runtime.ts fx|pi
 
   fx  opt new bridge admissions in to the FX route (fx-worker: true)
-  pi  return new admissions to the Pi policy (fx-worker: false)
+  pi  return new admissions to the Pi policy (fx-worker: false); admitted FX sessions continue
 
 Both regenerate and stage the policy projections; repeating a selection changes nothing.
 `

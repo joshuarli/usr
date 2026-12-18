@@ -13,7 +13,7 @@ list no worker tools. Help, `policy`, `inspect`, `watch` and `cancel` remain
 available to recover existing work without starting replacements. The bridge
 procedures below apply only while the switch is enabled.
 
-Select the existing opt-in FX route with `make bridge-use-fx`, or restore the current Pi-based policy with `make bridge-use-pi`. Both commands regenerate and stage policy projections; repeating the same selection is a no-op. They do not enable disabled harnesses or providers, change model/effort pins, or remove the terminal ZDR route. FX is still an opt-in for qualified routes, not a universal substitute for Pi; the existing route order and continuation checks remain in force. Drain active FX sessions before switching back to Pi: disabling `fx-worker` prevents FX continuation until re-enabled. The canonical MCP/config/path rename and independent admission versus continuation policy remain follow-up work.
+Select the existing opt-in FX route with `make bridge-use-fx`, or restore the current Pi-based policy with `make bridge-use-pi`. Both commands regenerate and stage policy projections; repeating the same selection is a no-op. They do not enable disabled harnesses or providers, change model/effort pins, or remove the terminal ZDR route. FX is still an opt-in for qualified routes, not a universal substitute for Pi; the existing route order and continuation checks remain in force. Switching back to Pi changes only new admissions: `fx-worker` is an admission preference, so admitted FX sessions keep resuming, steering and continuing while `fx` and `opencode-go` stay enabled. The canonical MCP/config/path rename remains follow-up work.
 
 Runtime session restrictions apply before any provider probe or worker launch:
 

@@ -15,7 +15,8 @@ No enabled route means a blocked tier; generation never invents a replacement.
 it requires both `fx` and `fx-worker` to add an FX route after Codex and before
 the terminal OpenRouter route on `scout`, `mechanic` and `worker`. With the
 default `fx-worker: false`, generated routes match the Codex/Pi ladder and
-`expert` remains unchanged.
+`expert` remains unchanged. `fx-worker` governs admission only: admitted FX
+sessions resume, steer and continue while `fx` and `opencode-go` stay enabled.
 
 `pi-subagent-bridge` is an independent feature switch. When false, it
 removes bridge routes and Codex MCP registration, makes Claude/Pi sync remove
