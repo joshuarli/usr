@@ -18,7 +18,13 @@ function fetchReturning(zdrBody: unknown, keyBody: unknown, counts: { zdr: numbe
   }
 }
 
-const zdrOk = { data: [{ id: "deepseek/deepseek-v4.1-flash-1214", endpoints: [{ safety_retention: false }, { safety_retention: true }] }] }
+const MODEL = "deepseek/deepseek-v4.1-flash-1214"
+// The live inventory is one flat list of endpoints across all models.
+const zdrOk = { data: [
+  { model_id: "other/model", provider_name: "Other", safety_retention: false },
+  { model_id: MODEL, provider_name: "Eligible", safety_retention: false },
+  { model_id: MODEL, provider_name: "Retains", safety_retention: true },
+] }
 const keyOk = { data: { is_management_key: false, is_provisioning_key: false, expires_at: "2027-01-15T00:00:00.000Z", limit_remaining: 10, effective_budget: { remaining_usd: 10 } } }
 
 test("the generated models config pins the exact model with strict routing and preserves other providers", () => {
@@ -45,11 +51,12 @@ test("the generated models config pins the exact model with strict routing and p
 
 test("ZDR eligibility requires a Safety-Retention-disabled endpoint for the exact model", () => {
   assert.deepEqual(openRouterZdrEligibility(zdrOk), { zdrEndpoints: 1 })
-  assert.deepEqual(openRouterZdrEligibility({ data: [{ id: "deepseek/deepseek-v4.1-flash-1214", endpoints: [{ safety_retention: true }] }] }), { zdrEndpoints: 0 })
-  assert.deepEqual(openRouterZdrEligibility({ data: [{ id: "deepseek/deepseek-v4.1-flash", endpoints: [{ safety_retention: false }] }] }), { zdrEndpoints: 0 })
+  assert.deepEqual(openRouterZdrEligibility({ data: [{ model_id: MODEL, safety_retention: true }, { model_id: MODEL }] }), { zdrEndpoints: 0 })
+  assert.deepEqual(openRouterZdrEligibility({ data: [{ model_id: "deepseek/deepseek-v4.1-flash", safety_retention: false }] }), { zdrEndpoints: 0 })
   assert.deepEqual(openRouterZdrEligibility({ data: [] }), { zdrEndpoints: 0 })
   assert.throws(() => openRouterZdrEligibility({ nope: true }), /malformed/)
   assert.throws(() => openRouterZdrEligibility(null), /malformed/)
+  assert.throws(() => openRouterZdrEligibility({ data: [{ id: MODEL, endpoints: [{ safety_retention: false }] }] }), /malformed/)
 })
 
 test("key state requires an unexpired inference key with verified remaining budget", () => {
@@ -64,7 +71,7 @@ test("preflight fails closed on missing key, missing ZDR inventory, and HTTP err
   clearOpenRouterPreflightCache()
   await assert.rejects(preflightOpenRouter({ key: "", now: NOW }), /vault OPENROUTER_API_KEY/)
   const counts = { zdr: 0, key: 0 }
-  const noZdr = { data: [{ id: "deepseek/deepseek-v4.1-flash-1214", endpoints: [{ safety_retention: true }] }] }
+  const noZdr = { data: [{ model_id: MODEL, safety_retention: true }] }
   await assert.rejects(
     preflightOpenRouter({ key: KEY, fetchFn: fetchReturning(noZdr, keyOk, counts), now: NOW }), /ZDR endpoint/)
   const failing: OpenRouterFetch = async () => ({ ok: false, status: 500, json: async () => ({}) })
@@ -78,6 +85,18 @@ test("preflight fails closed on missing key, missing ZDR inventory, and HTTP err
   await preflightOpenRouter({ key: KEY, fetchFn: fetchReturning(zdrOk, keyOk, counts), now: NOW + 5 * 60_000 + 1 })
   assert.ok(counts.zdr > cachedCounts.zdr)
   clearOpenRouterPreflightCache()
+})
+
+test("the default fetch sends the key to the key check and to nothing else", async t => {
+  clearOpenRouterPreflightCache()
+  t.after(clearOpenRouterPreflightCache)
+  const sent: Array<[string, string | null]> = []
+  t.mock.method(globalThis, "fetch", async (url: string, init?: RequestInit) => {
+    sent.push([new URL(url).pathname, new Headers(init?.headers).get("authorization")])
+    return Response.json(url.endsWith("/auth/key") ? keyOk : zdrOk)
+  })
+  await preflightOpenRouter({ key: KEY, now: NOW })
+  assert.deepEqual(sent, [["/api/v1/endpoints/zdr", null], ["/api/v1/auth/key", "Bearer " + KEY]])
 })
 
 test("key resolution accepts only well-shaped OpenRouter keys already in the environment", () => {

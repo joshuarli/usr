@@ -96,11 +96,10 @@ export function writeOpenRouterModelsPath(dir: string, existingPath?: string): s
 export type OpenRouterEligibility = { readonly zdrEndpoints: number }
 export function openRouterZdrEligibility(payload: unknown): OpenRouterEligibility {
   const data = isRecord(payload) ? payload.data : undefined
-  if (!Array.isArray(data)) throw new Error("OpenRouter ZDR inventory response is malformed; admission refused")
-  const model = data.find(entry => isRecord(entry) && entry.id === OPENROUTER_MODEL_ID)
-  if (!isRecord(model) || !Array.isArray(model.endpoints)) return { zdrEndpoints: 0 }
-  const eligible = model.endpoints.filter(endpoint =>
-    isRecord(endpoint) && endpoint.safety_retention === false)
+  if (!Array.isArray(data) || !data.every(endpoint => isRecord(endpoint) && typeof endpoint.model_id === "string"))
+    throw new Error("OpenRouter ZDR inventory response is malformed; admission refused")
+  const eligible = data.filter(endpoint =>
+    isRecord(endpoint) && endpoint.model_id === OPENROUTER_MODEL_ID && endpoint.safety_retention === false)
   return { zdrEndpoints: eligible.length }
 }
 
@@ -139,7 +138,7 @@ export async function preflightOpenRouter(deps: {
   const ttlMs = deps.ttlMs ?? OPENROUTER_PREFLIGHT_TTL_MS
   if (cached && now - cached.at < ttlMs && now >= cached.at) return cached.result
   if (!deps.key) throw new Error(OPENROUTER_MISSING_KEY)
-  const fetchFn: OpenRouterFetch = deps.fetchFn ?? (url => fetch(url, { signal: AbortSignal.timeout(10_000) }))
+  const fetchFn: OpenRouterFetch = deps.fetchFn ?? fetch
   const zdrResponse = await fetchFn(`${OPENROUTER_BASE_URL}/endpoints/zdr`, { signal: AbortSignal.timeout(10_000) })
   if (!zdrResponse.ok) throw new Error(`OpenRouter ZDR inventory request failed (HTTP ${zdrResponse.status}); admission refused`)
   const eligibility = openRouterZdrEligibility(await zdrResponse.json())
