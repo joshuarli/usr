@@ -493,14 +493,27 @@ proc install_build_tool(site: sync_locked.Site, tool: Str) -> Result[sync_locked
                         changed: installed_effect.changed or discarded.len() > 0))
 }
 
-proc bctl_latest_tag(site: sync_locked.Site) -> Result[Str, Error] {
+# A bctl release choice and the SHA256SUMS-TRIPLE it was chosen by.
+type BctlPick = {choice: sync_release.Choice, sums: Bytes?}
+
+# The newest of the latest ten bctl releases that has this platform's SHA256SUMS-TRIPLE; bctl publishes one per triple, so a release still missing this host's is incomplete. `choice.tag` is empty when none qualifies.
+proc bctl_latest_tag(site: sync_locked.Site, triple: Str) -> Result[BctlPick, Error] {
   let listed = run_program(site, ["gh", "release", "list", "-R", BCTL_REPOSITORY, "--exclude-drafts", "--exclude-pre-releases",
                                   "--limit", "50", "--json", "tagName", "--jq", ".[].tagName"], true)?
-  return Ok("") when listed.code != 0
+  var examined: List[Str] = []
+  return Ok(BctlPick(choice: sync_release.Choice(tag: "", examined: examined), sums: null)) when listed.code != 0
+  let sums_name = f"SHA256SUMS-{triple}"
   for tag in listed.stdout.words() {
-    if tag.starts_with("release-") { return Ok(tag) }
+    if !tag.starts_with("release-") { continue }
+    if examined.len() >= sync_release.RELEASE_CANDIDATES { break }
+    examined = examined.push(tag)
+    let sums = gh_download(site, tag, sums_name)?
+    if sums != null {
+      if examined.len() > 1 { sync_release.report_fallback(site, "bctl", sums_name, examined[0], tag, "not published") }
+      return Ok(BctlPick(choice: sync_release.Choice(tag: tag, examined: examined), sums: sums))
+    }
   }
-  Ok("")
+  Ok(BctlPick(choice: sync_release.Choice(tag: "", examined: examined), sums: null))
 }
 
 proc running_arguments() -> List[Str] {
@@ -590,10 +603,18 @@ proc install_bctl(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
     pinned_name = wanted.name
     pinned_sha = wanted.sha256
   }
-  let tag = if pinned_tag != "" { pinned_tag } else { bctl_latest_tag(site)? }
-  return unchecked(site, "bctl", "no release found; is gh authenticated?") when tag == ""
+  var tag = pinned_tag
   let sums_name = f"SHA256SUMS-{triple}"
-  let sums_body = gh_download(site, tag, sums_name)?
+  var sums_body: Bytes? = null
+  if tag == "" {
+    let pick = bctl_latest_tag(site, triple)?
+    return unchecked(site, "bctl", "no release found; is gh authenticated?") when pick.choice.examined.len() == 0
+    return unchecked(site, "bctl", sync_release.unavailable(site, f"SHA256SUMS-{triple}", pick.choice)) when pick.choice.tag == ""
+    tag = pick.choice.tag
+    sums_body = pick.sums
+  } else {
+    sums_body = gh_download(site, tag, sums_name)?
+  }
   let sums = if let found = sums_body { found.utf8() ?? "" } else { "" }
   let archive_pattern = regex.compile(f"^bctl-[0-9A-Za-z._-]+-{triple}\\.tar\\.xz$")?
   let image_pattern = regex.compile(f"^[0-9a-z-]+-{triple}\\.zip$")?
@@ -2301,9 +2322,10 @@ proc install_player(site: sync_locked.Site) -> Result[sync_locked.Effect, Error]
   }
   var tag = pinned_tag
   if tag == "" {
-    let tags = sync_release.release_tags(f"https://github.com/{PLAYER_REPOSITORY}/releases.atom", "", "")?
-    return unchecked(site, "player", "no release found") when tags.len() == 0
-    tag = tags[0]
+    let choice = sync_release.newest_complete(site, "player", PLAYER_REPOSITORY, "", [f"{stem}.tar.xz", f"{stem}.{legacy}"])?
+    return unchecked(site, "player", "no release found") when choice.examined.len() == 0
+    return unchecked(site, "player", sync_release.unavailable(site, f"{stem} archive", choice)) when choice.tag == ""
+    tag = choice.tag
   }
   if !regex.compile("^[A-Za-z0-9][A-Za-z0-9._-]*$")?.matches(tag) {
     return Err(sync_locked.skip(site, "player", f"{python_repr(tag)} is not a usable release tag"))
@@ -2314,7 +2336,10 @@ proc install_player(site: sync_locked.Site) -> Result[sync_locked.Effect, Error]
     if asset == "" and sync_fetch.asset_id(f"{base}/{name}") != "" { asset = name }
   }
   let record_id = if asset != "" { sync_fetch.asset_id(f"{base}/{asset}") } else { "" }
-  return unchecked(site, "player", f"{stem} archive is unavailable in {tag}") when record_id == ""
+  if record_id == "" {
+    return unchecked(site, "player", f"{stem} archive is unavailable in {tag}; pinned release {tag}: {sync_release.holds(base)}") when pinned_tag != ""
+    return unchecked(site, "player", f"{stem} archive is unavailable in {tag}")
+  }
   let record = f"{tag}:{record_id}"
   let launcher = fp"{site.dest}/player"
   let launcher_target = sync_locked.link_text(launcher)

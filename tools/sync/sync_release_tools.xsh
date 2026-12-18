@@ -100,11 +100,6 @@ proc download_file(url: Str, dest: Path) -> Bool {
   }
 }
 
-proc latest_tag(feed: Str, prefix: Str) -> Result[Str, Error] {
-  let tags = sync_release.release_tags(feed, prefix, "")?
-  Ok(if tags.len() > 0 { tags[0] } else { "" })
-}
-
 proc available_archive(base: Str, stem: Str, legacy: Str) -> Str {
   for name in [f"{stem}.tar.xz", f"{stem}.{legacy}"] {
     if sync_fetch.asset_id(f"{base}/{name}") != "" { return name }
@@ -208,15 +203,21 @@ export proc install_release(site: sync_locked.Site, prog: Str) -> Result[sync_lo
   let repo = if prog == "bylaws" { "swift-bylaws" } else if prog == "shuck" { "shck" } else { prog }
   let install_name = if prog == "shuck" { "shellcheck" } else { prog }
   let prefix = if prog in ["vault", "syncthing", "shuck"] { "release-" } else { "" }
-  let tag = latest_tag(f"https://github.com/{owner}/{repo}/releases.atom", prefix)?
-  return unchecked(site, prog, "no release found") when tag == ""
   let target = artifact_target(site, prog)?
   let asset_base = f"{prog}-{target}"
-  return install_raw_release(site, prog, install_name, owner, repo, tag, asset_base) when prog == "stuff"
   var candidates = [asset_base]
-  if site.platform == "linux" and target.ends_with("musl") and prog not in ["ish", "slsk", "shuck"] {
+  if prog != "stuff" and site.platform == "linux" and target.ends_with("musl") and prog not in ["ish", "slsk", "shuck"] {
     candidates = candidates.push(asset_base + "-static")
   }
+  var names: List[Str] = []
+  for candidate in candidates {
+    names = if prog == "stuff" { names.push(candidate) } else { names.push(f"{candidate}.tar.xz").push(f"{candidate}.zip") }
+  }
+  let choice = sync_release.newest_complete(site, prog, f"{owner}/{repo}", prefix, names)?
+  return unchecked(site, prog, "no release found") when choice.examined.len() == 0
+  return unchecked(site, prog, sync_release.unavailable(site, f"{asset_base} archive", choice)) when choice.tag == ""
+  let tag = choice.tag
+  return install_raw_release(site, prog, install_name, owner, repo, tag, asset_base) when prog == "stuff"
   var asset = ""
   var file = ""
   var record = ""
@@ -233,7 +234,7 @@ export proc install_release(site: sync_locked.Site, prog: Str) -> Result[sync_lo
     }
     if asset != "" { break }
   }
-  return unchecked(site, prog, f"{asset_base} archive is not available in {tag}") when asset == ""
+  return unchecked(site, prog, sync_release.unavailable(site, f"{asset_base} archive", choice)) when asset == ""
   let inner = if prog == "bylaws" { prog } else { asset }
   if is_current(site, install_name, record) {
     sync_locked.current(site, f"{install_name} is current ({tag})")
@@ -495,9 +496,12 @@ proc install_sha_prerelease(site: sync_locked.Site, tool: Str, repo: Str, instal
   if [pair for pair in platforms if pair[0] == site.platform and pair[1] == arch].len() == 0 {
     return Err(sync_locked.skip(site, tool, f"no release for {site.platform}/{arch}"))
   }
-  let tag = latest_tag(f"https://github.com/{repo}/releases.atom", "release-")?
-  return unchecked(site, tool, "no valid release-<sha> prerelease found") when !regex.compile("^release-[0-9a-f]{40}$")?.matches(tag)
   let asset = if site.platform == "darwin" { f"{tool}-{arch}-apple-darwin" } else { f"{tool}-{arch}-unknown-linux-musl-static" }
+  let choice = sync_release.newest_complete(site, tool, repo, "release-", [f"{asset}.tar.xz", f"{asset}.zip"])?
+  return unchecked(site, tool, "no valid release-<sha> prerelease found") when choice.examined.len() == 0
+  let tag = if choice.tag == "" { choice.examined[0] } else { choice.tag }
+  return unchecked(site, tool, "no valid release-<sha> prerelease found") when !regex.compile("^release-[0-9a-f]{40}$")?.matches(tag)
+  return unchecked(site, tool, sync_release.unavailable(site, f"{asset} archive", choice)) when choice.tag == ""
   let base = f"https://github.com/{repo}/releases/download/{tag}"
   let archive_asset = available_archive(base, asset, "zip")
   let identifier = if archive_asset != "" { sync_fetch.asset_id(f"{base}/{archive_asset}") } else { "" }
@@ -563,12 +567,14 @@ proc install_zzz(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
   if site.platform != "linux" or arch not in ["x86_64", "aarch64"] {
     return Err(sync_locked.skip(site, "zzz", "only Linux x86_64 and aarch64 musl static releases are published"))
   }
-  let tag = latest_tag("https://github.com/laputa-systems/zzz/releases.atom", "release-")?
-  return unchecked(site, "zzz", "no release found") when tag == ""
   let asset = f"zzz-linux-musl-static-{arch}"
+  let choice = sync_release.newest_complete(site, "zzz", "laputa-systems/zzz", "release-", [f"{asset}.tar.xz", f"{asset}.zip"])?
+  return unchecked(site, "zzz", "no release found") when choice.examined.len() == 0
+  return unchecked(site, "zzz", sync_release.unavailable(site, f"{asset} archive", choice)) when choice.tag == ""
+  let tag = choice.tag
   let base = f"https://github.com/laputa-systems/zzz/releases/download/{tag}"
   let archive_asset = available_archive(base, asset, "zip")
-  return unchecked(site, "zzz", f"{asset} archive is unavailable") when archive_asset == ""
+  return unchecked(site, "zzz", sync_release.unavailable(site, f"{asset} archive", choice)) when archive_asset == ""
   let record = sync_fetch.asset_id(f"{base}/{archive_asset}")
   if is_current(site, "zzz", record) {
     sync_locked.current(site, f"zzz is current ({tag})")

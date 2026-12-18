@@ -76,11 +76,6 @@ proc download_file(url: Str, dest: Path) -> Bool {
   }
 }
 
-proc latest_tag(feed: Str, prefix: Str) -> Result[Str, Error] {
-  let tags = sync_release.release_tags(feed, prefix, "")?
-  Ok(if tags.len() > 0 { tags[0] } else { "" })
-}
-
 proc search_path(site: sync_locked.Site) -> Result[Str, Error] {
   let inherited = env.get_or("PATH", "")?
   let managed = fp"{site.data}/nodejs/current/bin"
@@ -303,8 +298,13 @@ proc fx_binary(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
     pinned_tag = held.tag
     pinned_sha = wanted.sha256
   }
-  let tag = if pinned_tag != "" { pinned_tag } else { latest_tag("https://github.com/laputa-systems/fx/releases.atom", "release-")? }
-  return unchecked(site, "fx", "no release found") when tag == ""
+  var tag = pinned_tag
+  if tag == "" {
+    let choice = sync_release.newest_complete(site, "fx", "laputa-systems/fx", "release-", [asset])?
+    return unchecked(site, "fx", "no release found") when choice.examined.len() == 0
+    return unchecked(site, "fx", sync_release.unavailable(site, asset, choice)) when choice.tag == ""
+    tag = choice.tag
+  }
   let base = f"https://github.com/laputa-systems/fx/releases/download/{tag}"
   var expected = pinned_sha
   if expected == "" {
@@ -326,7 +326,8 @@ proc fx_binary(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
   defer { scratch.close()? }
   let archive_path = fp"{scratch.host_path()?}/{asset}"
   if !download_file(f"{base}/{asset}", archive_path) {
-    return Err(sync_locked.skip(site, "fx", f"{asset} download failed"))
+    let held = if pinned_tag != "" { f"; pinned release {tag}: {sync_release.holds(base)}" } else { "" }
+    return Err(sync_locked.skip(site, "fx", f"{asset} download failed{held}"))
   }
   return Err(sync_locked.skip(site, "fx", f"{asset} checksum mismatch")) when hash.sha256(archive_path)?.hex() != expected
   let names = archive_names(archive_path, false) ?? []
@@ -503,12 +504,20 @@ proc install_ghostty(site: sync_locked.Site) -> Result[sync_locked.Effect, Error
     pinned_tag = held.tag
     pinned_sha = wanted.sha256
   }
-  let tag = if pinned_tag != "" { pinned_tag } else { latest_tag("https://github.com/joshuarli/ghostty/releases.atom", "release-")? }
-  return unchecked(site, tool, "no prerelease found") when tag == ""
+  var tag = pinned_tag
+  if tag == "" {
+    let choice = sync_release.newest_complete(site, tool, "joshuarli/ghostty", "release-", [GHOSTTY_ASSET])?
+    return unchecked(site, tool, "no prerelease found") when choice.examined.len() == 0
+    return unchecked(site, tool, sync_release.unavailable(site, GHOSTTY_ASSET, choice)) when choice.tag == ""
+    tag = choice.tag
+  }
   let base = f"https://github.com/joshuarli/ghostty/releases/download/{tag}"
   let url = f"{base}/{GHOSTTY_ASSET}"
   let record = sync_fetch.asset_id(url)
-  return unchecked(site, tool, f"{GHOSTTY_ASSET} is not available in {tag}") when record == ""
+  if record == "" {
+    return unchecked(site, tool, f"{GHOSTTY_ASSET} is not available in {tag}; pinned release {tag}: {sync_release.holds(base)}") when pinned_tag != ""
+    return unchecked(site, tool, f"{GHOSTTY_ASSET} is not available in {tag}")
+  }
   let configured = env.get_or("GHOSTTY_APPLICATIONS_DIR", "")?
   let apps = Path(if configured == "" { "/Applications" } else { configured })
   let app = fp"{apps}/Ghostty Custom.app"
