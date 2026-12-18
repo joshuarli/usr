@@ -30,8 +30,8 @@ including help and recovery, independently of this global switch.
 
 Rules both instruction contracts state alike (project tool selection, third-party posting, scratch and `.work`, commit format, disk pressure, shell safety) live once in [`contract-rules.ts`](contract-rules.ts) and render into the `shared-rules` block of every normal and lean contract. Native pin tables render into the orchestrate skill's `references/pins.md`, not `SKILL.md`.
 
-`make toggle-pi-subagent-bridge` flips only this boolean, regenerates policy and
-the visualization, and stages exactly those changes. It honors the policy
+`make toggle-pi-subagent-bridge` flips only this boolean, regenerates policy,
+and stages exactly those changes. It honors the policy
 claim and refuses stale projections or unstaged edits to affected files before
 writing. Already staged edits and unrelated work are preserved, so two toggles
 before a commit restore the original state. It does not commit or sync a home.
@@ -81,7 +81,6 @@ From the repository root, with the supported Node runtime:
 make generate
 make check-generated
 make policy
-make subagent-visualization
 ```
 
 `generate` renders checked-in policy tables, bounded instruction blocks, native
@@ -101,12 +100,7 @@ OpenRouter. FX also has no fail-closed ZDR endpoint or key-budget admission pref
 `policy` prints that JSON without reading credentials or probing providers.
 Live availability belongs to `worker_model_check`.
 The installed `pi-subagent-bridge policy` command exposes the same pure export.
-`subagent-visualization` renders [`docs/subagents.html`](../../docs/subagents.html),
-a self-contained HTML decision graph of the delegation architecture from the
-same typed export. Lane hue marks the lane kind (native, bridge primary,
-fallback, undefined or opt-in pilot), shade and bar mark model effort, rank
-badges mark the fallback order, and tier pills mark the assignment tier.
-`check-generated` verifies it stays current.
+`check-generated` verifies the projections stay current.
 
 Edit the policy, run `make generate`, and review the generated diff. Session
 defaults other than the Devin mode, profile descriptions, unrelated harness settings and authored

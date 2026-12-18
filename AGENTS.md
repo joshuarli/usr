@@ -31,7 +31,6 @@ Each path belongs to one sync layer (see [sync](docs/sync.md)). Do not `cat` or 
 | Harness switches, model policy ownership and generation | [harnesses.json](harnesses.json), [tools/policy/README.md](tools/policy/README.md) |
 | Markdown audit | [tools/mdtool/README.md](tools/mdtool/README.md) |
 | macOS process sandbox | [docs/sbx-spec.md](docs/sbx-spec.md) |
-| Subagent architecture | [docs/subagents.html](docs/subagents.html) |
 | Disk pressure, cleanup and worktree CoW | [docs/agent-disk-pressure.md](docs/agent-disk-pressure.md), [docs/worktree-cow.md](docs/worktree-cow.md) |
 | Host CPU budget for heavy jobs | [docs/cpu-slot.md](docs/cpu-slot.md) |
 | Current and future work, campaigns, and the resume handoff | [docs/roadmap.md](docs/roadmap.md) |

@@ -4,7 +4,7 @@ SHELL := /bin/sh
 CF ?= cf
 NODE ?= node
 
-.PHONY: help deploy-setup.sh generate check-generated toggle-subagent-bridge toggle-pi-subagent-bridge bridge-use-fx bridge-use-pi toggle-codex-bridge-worker toggle-devin-free toggle-claude-code-mode toggle-pi-code-mode policy policy-claim policy-release policy-claims subagent-visualization skills-check skills-generate test lint bench
+.PHONY: help deploy-setup.sh generate check-generated toggle-subagent-bridge toggle-pi-subagent-bridge bridge-use-fx bridge-use-pi toggle-codex-bridge-worker toggle-devin-free toggle-claude-code-mode toggle-pi-code-mode policy policy-claim policy-release policy-claims skills-check skills-generate test lint bench
 
 help: ## List targets
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z][a-z0-9.-]*:.*## / {printf "%-16s %s\n", $$1, $$2}' $(MAKEFILE_LIST) | sort
@@ -14,11 +14,9 @@ deploy-setup.sh: ## Deploy the Alpine bootstrap Worker
 
 generate: ## Refresh checked-in model policy projections
 	@$(NODE) tools/policy/generate.ts
-	@$(NODE) tools/policy/subagent-visualization.ts
 
 check-generated: ## Check policy projections without changing files
 	@$(NODE) tools/policy/generate.ts --check
-	@$(NODE) tools/policy/subagent-visualization.ts --check
 
 toggle-subagent-bridge: ## Flip the bridge switch, regenerate policy, and stage its changes
 	@$(NODE) tools/policy/toggle-pi-subagent-bridge.ts
@@ -55,9 +53,6 @@ policy-release: ## Release this worktree's model-policy claim
 
 policy-claims: ## Show the checkout-wide model-policy claim state
 	@$(NODE) tools/policy/claim.ts status
-
-subagent-visualization: ## Render docs/subagents.html from the typed policy
-	@$(NODE) tools/policy/subagent-visualization.ts
 
 skills-check: ## Check skill metadata and generated adapters
 	@sh tools/skills/skills.sh check
