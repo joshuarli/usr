@@ -1996,13 +1996,13 @@ proc clear_legacy_player_runtime(site: sync_locked.Site, home: Path) -> Result[s
   let pin = fp"{home}/pins/player"
   let pins = fp"{home}/pins"
   var cleared: List[Path] = []
-  if (pin.is_file() ?? false) or (pin.is_symlink() ?? false) {
+  if sync_locked.followed_file(pin) or (pin.is_symlink() ?? false) {
     match pin.remove() {
       Ok(_) => { cleared = cleared.push(pin) }
       Err(failure) => { sync_locked.warn(site, f"Warning: could not remove {pin}: {failure.message}") }
     }
   }
-  if (pins.is_dir() ?? false) and !(pins.is_symlink() ?? false) {
+  if sync_locked.followed_dir(pins) and !(pins.is_symlink() ?? false) {
     match pins.remove_dir() {
       Ok(_) => { cleared = cleared.push(pins) }
       Err(_) => {}
@@ -2015,7 +2015,7 @@ proc clear_legacy_player_runtime(site: sync_locked.Site, home: Path) -> Result[s
 
 proc activate_player_app(site: sync_locked.Site, apps: Path, app_path: Path, app: Path) -> Result[Unit, Error] {
   var previous: Path? = null
-  if app_path.is_dir() ?? false {
+  if sync_locked.followed_dir(app_path) {
     let aside = fp"{apps}/.player-previous.{process.current_pid()?}"
     let _ = aside.remove(missing_ok: true)
     match app_path.rename(to: aside, overwrite: false) {
@@ -2048,7 +2048,7 @@ proc install_player_app(site: sync_locked.Site, archive_path: Path, tag: Str, re
   extract_player_app(site, archive_path, staged)?
   let app = fp"{staged}/Player.app"
   let executable = fp"{app}/Contents/MacOS/player"
-  return Err(sync_locked.skip(site, "player", "release archive is invalid")) when !(executable.is_file() ?? false)
+  return Err(sync_locked.skip(site, "player", "release archive is invalid")) when !sync_locked.followed_file(executable)
   if run_program(site, ["codesign", "--verify", "--deep", "--strict", app.display()], false)?.code != 0 {
     return Err(sync_locked.skip(site, "player", "signature verification failed"))
   }
@@ -2169,7 +2169,7 @@ proc install_player_vendored_tarball(site: sync_locked.Site, archive_path: Path,
   player_vendored_tarball_entries(site, asset, archive_path)?
   let player_home = home_of(site, "PLAYER_HOME", "player")?
   let releases = fp"{player_home}/releases"
-  if (releases.is_symlink() ?? false) or (sync_locked.lexists(releases) and !(releases.is_dir() ?? false)) {
+  if (releases.is_symlink() ?? false) or (sync_locked.lexists(releases) and !sync_locked.followed_dir(releases)) {
     return Err(sync_locked.skip(site, "player", f"{releases} is not a directory"))
   }
   var claims = sync_locked.claim_dirs(site, releases)?
@@ -2207,7 +2207,7 @@ proc install_player_vendored_tarball(site: sync_locked.Site, archive_path: Path,
   let names = [entry.name for entry in fs.children(releases)? |> collect()] |> sort
   for name in names {
     let entry = fp"{releases}/{name}"
-    if entry != release_dir and (entry.is_dir() ?? false) and !(entry.is_symlink() ?? false) {
+    if entry != release_dir and sync_locked.followed_dir(entry) and !(entry.is_symlink() ?? false) {
       let _ = entry.remove()
       removed = removed.push(entry)
     }
@@ -2234,7 +2234,7 @@ proc install_player_tarball(site: sync_locked.Site, archive_path: Path, asset: S
   defer { if !completed { let _ = rollback_player_runtime(site, runtime) } }
   let player_home = home_of(site, "PLAYER_HOME", "player")?
   let releases = fp"{player_home}/releases"
-  if (releases.is_symlink() ?? false) or (sync_locked.lexists(releases) and !(releases.is_dir() ?? false)) {
+  if (releases.is_symlink() ?? false) or (sync_locked.lexists(releases) and !sync_locked.followed_dir(releases)) {
     return Err(sync_locked.skip(site, "player", f"{releases} is not a directory"))
   }
   var claims = sync_locked.claim_dirs(site, releases)?
@@ -2262,7 +2262,7 @@ proc install_player_tarball(site: sync_locked.Site, archive_path: Path, asset: S
   let names = [entry.name for entry in fs.children(releases)? |> collect()] |> sort
   for name in names {
     let entry = fp"{releases}/{name}"
-    if entry != release_dir and (entry.is_dir() ?? false) and !(entry.is_symlink() ?? false) {
+    if entry != release_dir and sync_locked.followed_dir(entry) and !(entry.is_symlink() ?? false) {
       let _ = entry.remove()
       removed = removed.push(entry)
     }
@@ -2329,8 +2329,8 @@ proc install_player(site: sync_locked.Site) -> Result[sync_locked.Effect, Error]
     let app_path = fp"{apps}/Player.app"
     let executable = fp"{app_path}/Contents/MacOS/player"
     if let found = runtime {
-      if sync_locked.state_text(site, "player") == record and (app_path.is_dir() ?? false) and !(app_path.is_symlink() ?? false) and
-         (executable.is_file() ?? false) and (fs.access(executable, execute: true) ?? false) {
+      if sync_locked.state_text(site, "player") == record and sync_locked.followed_dir(app_path) and !(app_path.is_symlink() ?? false) and
+         sync_locked.followed_file(executable) and (fs.access(executable, execute: true) ?? false) {
         var changed = false
         if launcher_target != executable.display() {
           sync_locked.link_claimed(site, launcher, executable.display())?
@@ -2341,8 +2341,8 @@ proc install_player(site: sync_locked.Site) -> Result[sync_locked.Effect, Error]
                                      removed: [], changed: changed))
       }
     }
-    if runtime == null and sync_locked.state_text(site, "player") == record and (app_path.is_dir() ?? false) and !(app_path.is_symlink() ?? false) and
-       (executable.is_file() ?? false) and (fs.access(executable, execute: true) ?? false) {
+    if runtime == null and sync_locked.state_text(site, "player") == record and sync_locked.followed_dir(app_path) and !(app_path.is_symlink() ?? false) and
+       sync_locked.followed_file(executable) and (fs.access(executable, execute: true) ?? false) {
       let declared = match player_declared_runtime(site, app_path) { Ok(found) => found, Err(_) => "" }
       if player_declares_vendored(site, declared)? {
         var changed = false
@@ -2354,7 +2354,7 @@ proc install_player(site: sync_locked.Site) -> Result[sync_locked.Effect, Error]
         return Ok(sync_locked.Effect(claims: [sync_locked.owned("D", app_path), sync_locked.owned("F", launcher), record_claim], removed: [], changed: changed))
       }
     }
-    if (app_path.is_symlink() ?? false) or (sync_locked.lexists(app_path) and !(fp"{site.state}/player".is_file() ?? false)) {
+    if (app_path.is_symlink() ?? false) or (sync_locked.lexists(app_path) and !sync_locked.followed_file(fp"{site.state}/player")) {
       return Err(sync_locked.skip(site, "player", f"existing {app_path} is not managed by dl"))
     }
     if sync_locked.lexists(launcher) and launcher_target != executable.display() {
@@ -2378,13 +2378,13 @@ proc install_player(site: sync_locked.Site) -> Result[sync_locked.Effect, Error]
        launcher_target == f"{current_link}/bin/player" and (fs.access(launcher, execute: true) ?? false) {
       let current_target = sync_locked.link_text(current_link)
       let current_lib = fp"{current_target}/lib"
-      if current_target != "" and (current_lib.is_dir() ?? false) and !(current_lib.is_symlink() ?? false) and (fp"{current_target}/bin/player".is_file() ?? false) {
+      if current_target != "" and sync_locked.followed_dir(current_lib) and !(current_lib.is_symlink() ?? false) and sync_locked.followed_file(fp"{current_target}/bin/player") {
         sync_locked.current(site, f"player is current ({tag})")
         return Ok(sync_locked.Effect(claims: [sync_locked.owned("D", current_link.resolve() ?? current_link), sync_locked.owned("F", current_link),
                                               sync_locked.owned("F", launcher), record_claim], removed: [], changed: false))
       }
     }
-    let managed_file = (launcher.is_file() ?? false) and !(launcher.is_symlink() ?? false) and (fp"{site.state}/player".is_file() ?? false)
+    let managed_file = sync_locked.followed_file(launcher) and !(launcher.is_symlink() ?? false) and sync_locked.followed_file(fp"{site.state}/player")
     if sync_locked.lexists(launcher) and !managed_file and launcher_target != f"{current_link}/bin/player" {
       return Err(sync_locked.skip(site, "player", f"existing {launcher} is not managed by dl"))
     }
