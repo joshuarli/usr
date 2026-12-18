@@ -12,10 +12,12 @@ guards read the switches directly. `opencode-go` controls the headless provider
 independently of the native `opencode` harness, while `pi` disables all SDK lanes.
 No enabled route means a blocked tier; generation never invents a replacement.
 `fx-worker` is an independent opt-in feature switch for the FX worker runtime:
-it requires both `fx` and `fx-worker` to add an FX route after Codex and before
-the terminal OpenRouter route on `scout`, `mechanic` and `worker`. With the
+with `fx`, `opencode-go` and `fx-worker` enabled, admission puts FX first on
+`scout`, `mechanic` and `worker`, followed by Codex, Pi OpenCode Go and the
+terminal OpenRouter route. With the
 default `fx-worker: false`, generated routes match the Codex/Pi ladder and
-`expert` remains unchanged.
+`expert` remains unchanged. `fx-worker` governs admission only: admitted FX
+sessions resume, steer and continue while `fx` and `opencode-go` stay enabled.
 
 `pi-subagent-bridge` is an independent feature switch. When false, it
 removes bridge routes and Codex MCP registration, makes Claude/Pi sync remove

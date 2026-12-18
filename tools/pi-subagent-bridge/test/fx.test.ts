@@ -10,7 +10,7 @@ import type { FxSelection } from "../src/fx.ts"
 import { FX_TIER_MODELS, FX_WORKER_ALLOWED_COMMANDS, FX_WORKER_RUNTIME_VERSION, FX_WORKER_TARGETS, ROOT_PLANS } from "../src/policy.ts"
 import { bridgeFixture } from "./bridge-fixture.ts"
 import { classifyJobBlock, classifyProbeResponse, pilotVerdict, renameEvidenceOk, scoutFindingOk } from "../experiment/fx/pilot.ts"
-import { ALL_HARNESSES, makeHybridBridge } from "./harness-fixtures.ts"
+import { ALL_HARNESSES, FX_OFF, makeHybridBridge } from "./harness-fixtures.ts"
 import { piAdapter } from "./harness-fixtures.ts"
 import { decodeSession, encodeSession, type ExecutionPlan, type FxFallbackPlan } from "../src/session.ts"
 import type { CommandRun } from "../src/process-run.ts"
@@ -250,6 +250,23 @@ test("a verified FX cancellation resumes the same native session without replayi
   assert.equal((await bridge.resume(f.repo.cwd, admitted.session_id, "continue")).status, "admitted")
   assert.equal((await settledStatus(bridge, f.repo.cwd, admitted.session_id)).state, "succeeded")
   await assert.rejects(() => bridge.resume(f.repo.cwd, admitted.session_id, "again"), /attempt limit/)
+})
+
+test("moving new admissions off FX still steers and resumes an admitted FX session", async t => {
+  const f = fixture(t, "hold-once"), policy: ExecutionPlan = { kind: "leaf", target: { executor: "fx", selection } }
+  const admitted = await makeHybridBridge(piAdapter(unusedApi()), undefined, () => policy, f.fx).start(f.repo.cwd, "fixture", "worker", recoveryScope(f), "task")
+  await ready(currentRun(f, admitted.session_id).output + ".native.json")
+  writeFileSync(runtime.config, JSON.stringify(FX_OFF))
+  t.after(() => writeFileSync(runtime.config, JSON.stringify(ALL_HARNESSES)))
+  const off = makeHybridBridge(piAdapter(unusedApi()), undefined, () => policy, f.fx, FX_OFF)
+  assert.equal((await off.steer(f.repo.cwd, admitted.session_id, "same scope")).status, "steered")
+  assert.equal((await settledStatus(off, f.repo.cwd, admitted.session_id)).state, "succeeded")
+  assert.equal((await off.resume(f.repo.cwd, admitted.session_id, "same-scope correction")).status, "admitted")
+  assert.equal((await settledStatus(off, f.repo.cwd, admitted.session_id)).state, "succeeded")
+  const job = JSON.parse(readFileSync(currentRun(f, admitted.session_id).output + ".job.json", "utf8"))
+  assert.deepEqual(job.args.slice(job.args.indexOf("--resume"), job.args.indexOf("--resume") + 2), ["--resume", "native-fixture"])
+  const fresh = fixture(t)
+  await assert.rejects(() => off.start(fresh.repo.cwd, "new work", "worker", recoveryScope(fresh), "task"), /No enabled routes for this tier/)
 })
 
 test("an FX run without a verified termination receipt cannot be resumed", async t => {

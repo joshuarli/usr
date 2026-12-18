@@ -28,7 +28,7 @@ import {
 } from "./session.ts"
 import { PI_RUN_DEADLINE_MS } from "./tier-policy.ts"
 import type { Access, PlannedRun } from "./launch.ts"
-import { assertBridgeEnabled, assertBridgeParent, assertFxWorkerEnabled, bridgeDelegationEnabled, assertCodexBridgeWorkerEnabled, bridgePiProviderEnabled, codexBridgeWorkerEnabled, fxWorkerEnabled, readHarnessSwitches, type HarnessSwitches } from "./harnesses.ts"
+import { assertBridgeEnabled, assertBridgeParent, assertFxRuntimeEnabled, assertFxWorkerEnabled, bridgeDelegationEnabled, assertCodexBridgeWorkerEnabled, bridgePiProviderEnabled, codexBridgeWorkerEnabled, fxRuntimeEnabled, fxWorkerEnabled, readHarnessSwitches, type HarnessSwitches } from "./harnesses.ts"
 import { ROOT_PLANS, selectedPlan, type CliExecutor, type CliPin, type PiSelection, type RootPlan } from "./policy.ts"
 import { parseScope, requiredText as required, type Scope } from "./scope.ts"
 import { beforeDeadline, deadlineTimeout, steerCleanup, steerDeadline, SteerDeadlineError } from "./steer-deadline.ts"
@@ -234,6 +234,15 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
     if (target.executor !== "pi") { assertCodexBridgeWorkerEnabled(switches); return }
     if (!targetEnabled(target)) throw new Error(`Pi provider ${target.selection.providerID} is disabled in harnesses.json`)
   }
+  /** An admitted FX session continues while the FX runtime is enabled, even after new admissions move off FX. */
+  function targetContinuable(target: ExhaustibleTarget): boolean {
+    return target.executor === "fx" ? bridgeDelegationEnabled(switches) && fxRuntimeEnabled(switches) : targetEnabled(target)
+  }
+  function assertTargetContinuable(target: ExhaustibleTarget): void {
+    if (target.executor !== "fx") { assertTargetEnabled(target); return }
+    assertBridgeEnabled(switches)
+    assertFxRuntimeEnabled(switches)
+  }
   function fxTargetFor(plan: RootPlan): ProcessTarget | undefined {
     if (plan.fx === undefined || !fxWorkerEnabled(switches)) return undefined
     return { executor: "fx", selection: plan.fx }
@@ -263,10 +272,11 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
   async function releaseOpenRouterProbe(cwd: string, ref: RouteRef): Promise<void> {
     try { await new ExhaustionStore(stateDir(cwd)).releaseProbe(accountKey(ref)) } catch { /* lease expires on its own */ }
   }
+  function runnerAvailable(target: ProcessTarget): boolean {
+    return target.executor === "fx" ? fx?.available(target.selection) === true : codex.available(switches)
+  }
   function targetAvailable(target: ProcessTarget): boolean {
-    if (!targetEnabled(target)) return false
-    if (target.executor === "fx") return fx?.available(target.selection) === true
-    return codex.available(switches)
+    return targetEnabled(target) && runnerAvailable(target)
   }
   function observe(execution: ProcessExecution) {
     return runnerStatus(inspection, execution)
@@ -289,7 +299,8 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
     return pins
   }
   function launch(s: Session, target: ProcessTarget, text: string, resume?: string, planned_run?: PlannedRun): CommandRun {
-    assertTargetEnabled(target)
+    if (resume === undefined) assertTargetEnabled(target)
+    else assertTargetContinuable(target)
     const request = { directory: s.cwd, logDirectory: stateDir(s.cwd), prompt: text, selection: target.selection, resume, ...(planned_run ? { planned_run } : {}) }
     switch (target.executor) {
       case "fx": { if (!fx) throw new Error("FX adapter unavailable"); return fx.start({ ...request, selection: target.selection, access: accessFor(s), delegation: { selections: childPins(s.tier) } }) }
@@ -599,7 +610,7 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
           }
         } else if (execution.kind === "process") {
           const target = processTarget(execution)
-          if (targetAvailable(target)) {
+          if (targetContinuable(target) && runnerAvailable(target)) {
             const sessionId = observation.session_id ?? (execution.executor === "codex"
               ? codex.session(execution.run) : fx?.session(execution.run, execution.selection) ?? null)
             if (sessionId) {
@@ -866,7 +877,7 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
     async answer(cwd: unknown, id: unknown, questionId: unknown, message: unknown) {
       assertBridgeEnabled(switches)
       return withSessionLock(cwd, id, async (s) => {
-        assertTargetEnabled(targetOf(s))
+        assertTargetContinuable(targetOf(s))
         if (s.execution.kind !== "pi") throw new Error("Pending questions apply only to Pi execution")
         const directory = stateDir(s.cwd), sessionId = s.execution.session_id
         const question = questionsForSession(directory, sessionId).find(candidate => candidate.id === questionId)
@@ -899,7 +910,7 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
   async function runResume(cwd: unknown, id: unknown, feedback: unknown, admitEffect?: OwnerEffectAdmit, extension?: { extend_attempts: number; extension_reason: string }) {
     assertBridgeEnabled(switches)
     return withSessionLock(cwd, id, async (s) => {
-      assertTargetEnabled(targetOf(s))
+      assertTargetContinuable(targetOf(s))
       const correction = required(feedback, "feedback", 32000)
       const added = extension?.extend_attempts ?? 0
       if (extension && (added !== 1 && added !== 2)) throw new Error("extend_attempts must be 1 or 2")
@@ -1025,7 +1036,7 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
   async function runSteer(cwd: unknown, id: unknown, note: unknown, admitEffect?: OwnerEffectAdmit) {
     assertBridgeEnabled(switches)
     return steerDeadline(() => withSessionLock(cwd, id, async (s) => {
-      assertTargetEnabled(targetOf(s))
+      assertTargetContinuable(targetOf(s))
       const steering = required(note, "note", 32000)
       if (s.pending_steer) throw new Error("A steer is already pending for this session")
       if (s.execution.kind === "transition" || s.fallback_blocked)
@@ -1045,7 +1056,7 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
         if (observedState !== "running" && observedState !== "queued")
           throw new Error("Pi worker is not running (state " + observedState + "); use worker_resume for a finished session")
         await beforeDeadline(admitEffect?.())
-        assertTargetEnabled(targetOf(s))
+        assertTargetContinuable(targetOf(s))
         ensureWorktree(stateDir(s.cwd), s.cwd, s.id)
         s.pending_steer = { note: steering, requested_at: new Date().toISOString(), phase: "signaling", caller_pid: process.pid, previous_output: null }
         save(s)
@@ -1083,7 +1094,7 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
         throw new Error(execution.executor === "fx" ? "FX native session identity is not bound; steering is unavailable until it is recorded" : "Worker session identity is not recorded; cannot restart after steering")
       if (execution.executor === "fx") fx?.preflightResume({ directory: s.cwd, logDirectory: stateDir(s.cwd), selection: execution.selection, access: accessFor(s), resume: sessionId })
       await beforeDeadline(admitEffect?.())
-      assertTargetEnabled(targetOf(s))
+      assertTargetContinuable(targetOf(s))
       ensureWorktree(stateDir(s.cwd), s.cwd, s.id)
       s.pending_steer = { note: steering, requested_at: new Date().toISOString(), phase: "signaling", caller_pid: process.pid, previous_output: run.output }
       save(s)

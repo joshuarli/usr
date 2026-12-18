@@ -32,11 +32,11 @@ test("disabled direct process launchers fail before opening output or probing ex
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
 
-test("FX worker routes stay off without both FX and the fx-worker switch", () => {
+test("the FX adapter stays off without the FX runtime switches", () => {
   const root = mkdtempSync(join(tmpdir(), "disabled-fx-worker-"))
   try {
     for (const [switches, message] of [
-      [{ ...ALL_HARNESSES, "fx-worker": false }, /FX worker runtime is disabled in harnesses.json/],
+      [{ ...ALL_HARNESSES, "opencode-go": false }, /OpenCode Go is disabled in harnesses.json/],
       [{ ...ALL_HARNESSES, fx: false, "fx-worker": true }, /FX is disabled in harnesses.json/],
     ] as const) {
       const fx = makeFxAdapter({ home: root, binary: "/absent/fx", binarySha256: "0".repeat(64),
@@ -112,7 +112,7 @@ function disabledFxCheckout(switches: HarnessSwitches = NO_HARNESSES) {
 
 for (const { label, switches, message } of [
   { label: "FX", switches: NO_HARNESSES, message: /FX is disabled in harnesses.json/ },
-  { label: "FX worker", switches: { ...ALL_HARNESSES, "fx-worker": false }, message: /FX worker runtime is disabled in harnesses.json/ },
+  { label: "OpenCode Go", switches: { ...ALL_HARNESSES, "opencode-go": false }, message: /OpenCode Go is disabled in harnesses.json/ },
   { label: "bridge", switches: { ...ALL_HARNESSES, "pi-subagent-bridge": false }, message: /pi-subagent-bridge is disabled/ },
 ]) {
   for (const file of ["process-supervisor.ts", "fx-acp-supervisor.ts"]) {

@@ -51,8 +51,14 @@ export function assertCodexBridgeWorkerEnabled(switches?: HarnessSwitches): void
   if (!codexBridgeWorkerEnabled(switches)) throw new Error("Codex bridge worker is disabled in harnesses.json")
 }
 
+/** Continuation permission: the FX runtime may run, so admitted FX sessions may resume and steer. */
+export function fxRuntimeEnabled(switches: HarnessSwitches = readHarnessSwitches()): boolean {
+  return switches.fx && switches["opencode-go"]
+}
+
+/** Admission preference: new bridge work may be routed to FX. */
 export function fxWorkerEnabled(switches: HarnessSwitches = readHarnessSwitches()): boolean {
-  return switches.fx && switches["fx-worker"] && switches["opencode-go"]
+  return fxRuntimeEnabled(switches) && switches["fx-worker"]
 }
 
 export const BRIDGE_DISABLED = "pi-subagent-bridge is disabled in harnesses.json; use the current harness's native subagents"
@@ -122,7 +128,12 @@ export function assertHarnessEnabled(id: HarnessId, switches?: HarnessSwitches):
   if (!harnessEnabled(id, switches)) throw new Error(`${HARNESS_LABELS[id]} is disabled in harnesses.json`)
 }
 
-export function assertFxWorkerEnabled(switches?: HarnessSwitches): void {
+export function assertFxRuntimeEnabled(switches?: HarnessSwitches): void {
   assertHarnessEnabled("fx", switches)
-  if (!fxWorkerEnabled(switches)) throw new Error("FX worker runtime is disabled in harnesses.json")
+  assertHarnessEnabled("opencode-go", switches)
+}
+
+export function assertFxWorkerEnabled(switches?: HarnessSwitches): void {
+  assertFxRuntimeEnabled(switches)
+  if (!fxWorkerEnabled(switches)) throw new Error("FX worker admission is disabled in harnesses.json")
 }
