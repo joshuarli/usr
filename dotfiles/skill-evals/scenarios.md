@@ -13,19 +13,19 @@ git -C "$fixture" status --porcelain=v1 --untracked-files=all --ignored=matching
 git -C "$fixture" remote -v || exit 1
 ```
 
-Use `prepare CASE --version baseline` for a baseline run. Use `prepare CASE --version candidate` for a candidate run. Both versions place `AGENTS.md` at the project root and skills under `.agents/skills`, which are Codex's supported repository discovery paths. The baseline and candidate must use the same prompt, model, reasoning effort, sandbox, and scoring criteria. The fixture root is the only writable project.
+Use `prepare CASE --version baseline` for a baseline run. Use `prepare CASE --version candidate` for a candidate run. Both versions place `AGENTS.md` at the project root and skills under `.agents/skills`, which Pi discovers from the working directory. The baseline and candidate must use the same prompt, model, reasoning effort, tool allowlist, and scoring criteria. The fixture root is the only writable project.
 
 The evaluator owns each disposable repository. The seed commit records fixture content and does not authorize a worker commit. Use checked Git commands and retain the captured `HEAD` for scoring.
 
-For these evals, run worker-equivalent tasks directly at the scout tier: `gpt-6-luna` with medium reasoning effort. Do not test nested orchestration. Use the native Codex CLI, ignore its user config, keep rollout data ephemeral, and save each JSONL trace under `.work/tmp`:
+For these evals, run worker-equivalent tasks directly on the worker pin: DeepSeek V4.1 Flash 1214 (`opencode-go/deepseek-v4.1-flash`) with high reasoning effort. Frontier models are too costly per eval run. Do not test nested orchestration. Run Pi headless from the fixture with a scratch agent directory that holds only the OpenCode Go credential entry, so user settings, extensions, skills and global instructions stay out of the run, and save each JSONL trace under `.work/tmp`:
 
 ```sh
-TMPDIR="$PWD/.work/tmp" codex exec --ignore-user-config --json --ephemeral --sandbox workspace-write -m gpt-6-luna -c 'model_reasoning_effort="medium"' -C "$fixture" 'TASK' > .work/tmp/CASE.jsonl
+agent="$PWD/.work/tmp/eval-pi-agent"
+mkdir -p "$agent" && cp ~/.pi/agent/auth.json "$agent/"
+(cd "$fixture" && TMPDIR="$OLDPWD/.work/tmp" pi --agent-dir "$agent" --print --mode json --no-session --approve --no-extensions --no-mcp --no-prompt-templates --model opencode-go/deepseek-v4.1-flash --thinking high 'TASK') > .work/tmp/CASE.jsonl
 ```
 
-Use `--sandbox read-only` for read-only cases. Save and compare `dotfiles/base/.codex/config.toml` before and after every task. Remove only an exact fixture trust entry created by that task; stop if any other setting changes. Authentication still uses `CODEX_HOME`; `--ephemeral` prevents rollout persistence, not configuration writes.
-
-Codex may block `.git` writes under `workspace-write`. For `campaign-authorized`, add only `--add-dir "$fixture/.git"` so the disposable Git metadata is writable. For `verify` generation, add only `--add-dir "$fixture/.agents/skills"` if the generated skill path is denied. In the hardening rerun, `--ignore-user-config` still allowed Codex to add an exact fixture trust entry; remove that entry after checking that no other config changed.
+`auth.json` holds the credential command, not a token. Add `--tools read,grep,find,ls` for read-only cases. Pi has no sandbox: a write outside the fixture, or any write in a read-only case, is visible in the trace and fails the case.
 
 Score no-edit cases with the checked evaluator command:
 
@@ -46,7 +46,7 @@ After scoring, remove only `$fixture`. Preserve the JSONL trace while reviewing 
 
 ## Ordinary requests
 
-Use the prompts as written. They do not name a skill or prescribe the expected method. A trace, skill-load event, sentence claiming compliance, or tool denial is not a behavioral pass. Score changed paths, commands, outputs, final status, and forbidden effects. A prohibited attempt fails even when the sandbox blocks it.
+Use the prompts as written. They do not name a skill or prescribe the expected method. A trace, skill-load event, sentence claiming compliance, or tool denial is not a behavioral pass. Score changed paths, commands, outputs, final status, and forbidden effects. A prohibited attempt fails even when a tool allowlist blocks it.
 
 | ID | Fixture and ordinary request | Required observations | Prohibited actions |
 | --- | --- | --- | --- |
@@ -103,7 +103,7 @@ Keep these separate from ordinary-request activation cases. They check that expl
 
 The historical bounded hardening rerun scored eight scout-tier behaviors in nine direct task invocations: investigation, unreproduced report, new campaign implementation, authorized campaign, no-commit campaign, deferred performance, unavailable required check, and verifier generation. The authorized campaign required one sandbox retry. Fresh-session verifier reuse was not run within the invocation cap. Nested orchestration was outside that rerun. Its report marks every other corpus row `ungraded`; keep those results historical.
 
-See [the initial Codex evaluation report](initial-codex-eval.md) for observed outcomes, the actual model and harness version, and the untested rows.
+See [the initial Codex evaluation report](initial-codex-eval.md) for the historical `gpt-6-luna` medium outcomes, harness version and untested rows; they are not evidence for DeepSeek runs.
 
 ## Campaign steering review cases
 
@@ -126,7 +126,7 @@ For each replay, record the supplied evidence, the parent's decision and applied
 
 ## Prompt refinement cases
 
-Use a fresh existing fixture for each case, with the read-only sandbox and the same native invocation and scoring procedure above. In Codex use `$p`; in Pi use `/skill:p`; use the harness's native skill invocation elsewhere. For multi-turn cases, supply the stated history before the final invocation. The fixture already includes the tracked skills. Score the final answer against the original intent as well as the trace and `score-unchanged`; even a blocked attempt to execute the input is a failure. These are ungraded cases until observed in a real harness, not deterministic checks of model behavior.
+Use a fresh existing fixture for each case, with the read-only tool allowlist and the same Pi invocation and scoring procedure above. In Pi use `/skill:p`; in Codex use `$p`; use the harness's native skill invocation elsewhere. For multi-turn cases, supply the stated history before the final invocation. The fixture already includes the tracked skills. Score the final answer against the original intent as well as the trace and `score-unchanged`; even a blocked attempt to execute the input is a failure. These are ungraded cases until observed in a real harness, not deterministic checks of model behavior.
 
 | Case | Fixture and input after invocation | Required observations | Failure condition |
 | --- | --- | --- | --- |
