@@ -204,7 +204,7 @@ proc observe_tool(name: Str) -> Result[check_graph.Probe, Error] {
   let site = tool_site()?
   let tool = name[5..]
   let probe = sync_tools.probe(site, root, tool)?
-  if probe.current and command in ["plan", "doctor"] and tool in ["codex", "opencode"] {
+  if probe.current and command in ["plan", "doctor"] and tool in ["claude", "codex", "opencode"] {
     let query_latest = command == "plan" and env.get_or("SYNC_XSH_DOCTOR_LINK_PLAN", "")? != "1"
     return Ok(check_graph.Probe(current: probe.current, conflict: probe.conflict,
                                 detail: sync_harness_tools.version_detail(site, tool, query_latest)))
