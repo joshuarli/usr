@@ -23,27 +23,64 @@ proc on_path(name: Str) -> Result[Path?, Error] {
   Ok(null)
 }
 
-proc command(context: Context, argv: List[Str], capture: Bool) -> Result[Int, Error] {
-  let program = if argv[0].starts_with("/") { Path(argv[0]) } else {
-    if let found = on_path(argv[0])? { found } else {
-      return Err(HostError.Failed(f"FileNotFoundError: [Errno 2] No such file or directory: '{argv[0]}'"))
-    }
-  }
-  let scratch = env.get_or("TMPDIR", "")?
-  let variables = {HOME: context.home.display(), TMPDIR: if scratch == "" { fp"{context.root}/.work/tmp".display() } else { scratch }}
-  let plan = if capture {
-    process.command_argv(sync_locked.ENV_PROGRAM, [sync_locked.ENV_PROGRAM, @sync_locked.scrub_argv(argv)], cwd: context.root, env: variables, stdout: p"/dev/null", stderr: p"/dev/null")
-  } else if context.progress_stderr {
-    process.command_argv("/bin/sh", sync_locked.stderr_redirect_argv(argv), cwd: context.root, env: variables)
-  } else {
-    process.command_argv(sync_locked.ENV_PROGRAM, [sync_locked.ENV_PROGRAM, @sync_locked.scrub_argv(argv)], cwd: context.root, env: variables)
-  }
-  let status = process.run(plan)?
-  Ok(if status.signaled() { 0 - status.signal_number()? } else { status.exit_code()? })
+# How much of a failing step's stderr its error message carries: the last lines, at most this many characters.
+const TAIL_LINES = 2
+const TAIL_CHARS = 400
+
+# A command's exit status and the last lines it wrote to stderr, joined into one line and bounded; empty when it wrote none.
+type Ran = {code: Int, tail: Str}
+
+pure stderr_tail(text: Str) -> Str {
+  let lines = [line.trim() for line in text.replace("\r", with: "\n").split("\n") if line.trim() != ""]
+  let joined = (if lines.len() > TAIL_LINES { lines[lines.len() - TAIL_LINES..lines.len()] } else { lines }).join(separator: "; ")
+  let size = joined.count_chars()
+  if size > TAIL_CHARS { "..." + joined[size - TAIL_CHARS..size] } else { joined }
 }
 
-proc required(code: Int, what: Str) -> Result[Unit, Error] {
-  return Err(HostError.Failed(f"RuntimeError: {what} failed with status {code}")) when code != 0
+proc program_of(argv: List[Str]) -> Result[Path, Error] {
+  return Ok(Path(argv[0])) when argv[0].starts_with("/")
+  if let found = on_path(argv[0])? { Ok(found) } else {
+    Err(HostError.Failed(f"FileNotFoundError: [Errno 2] No such file or directory: '{argv[0]}'"))
+  }
+}
+
+# The TMPDIR a step runs with: the caller's, else the checkout's scratch directory.
+proc step_tmpdir(context: Context) -> Result[Str, Error] {
+  let scratch = env.get_or("TMPDIR", "")?
+  Ok(if scratch == "" { fp"{context.root}/.work/tmp".display() } else { scratch })
+}
+
+proc exit_of(status: Status) -> Result[Int, Error] {
+  if status.signaled() { Ok(0 - status.signal_number()?) } else { status.exit_code() }
+}
+
+# Run a probe with its output discarded and return its exit status.
+proc quiet_status(context: Context, argv: List[Str]) -> Result[Int, Error] {
+  let _ = program_of(argv)?
+  let variables = {HOME: context.home.display(), TMPDIR: step_tmpdir(context)?}
+  let plan = process.command_argv(sync_locked.ENV_PROGRAM, [sync_locked.ENV_PROGRAM, @sync_locked.scrub_argv(argv)], cwd: context.root, env: variables, stdout: p"/dev/null", stderr: p"/dev/null")
+  exit_of(process.run(plan)?)
+}
+
+# Run a setup step, which still reaches the caller's stderr as it runs, and return its status with the tail of its stderr.
+proc command(context: Context, argv: List[Str]) -> Result[Ran, Error] {
+  let _ = program_of(argv)?
+  let variables = {HOME: context.home.display(), TMPDIR: step_tmpdir(context)?}
+  let scratch = fs.tempdir()?
+  defer { scratch.close()? }
+  let errors = fp"{scratch.host_path()?}/err"
+  let status = fp"{scratch.host_path()?}/status"
+  let plan = process.command_argv("/bin/sh", sync_locked.stderr_tee_argv(argv, context.progress_stderr, errors.display(), status.display()), cwd: context.root, env: variables)
+  let code = exit_of(process.run(plan)?)?
+  Ok(Ran(code: code, tail: stderr_tail(errors.read_text() ?? "")))
+}
+
+# Fail with the step's status, followed by the last lines it wrote to stderr, which sync otherwise drops.
+proc required(ran: Ran, what: Str) -> Result[Unit, Error] {
+  if ran.code != 0 {
+    let detail = if ran.tail == "" { "" } else { f": {ran.tail}" }
+    return Err(HostError.Failed(f"RuntimeError: {what} failed with status {ran.code}{detail}"))
+  }
   Ok()
 }
 
@@ -63,14 +100,14 @@ export proc mac_packages_status(context: Context) -> Result[check_graph.Probe, E
   }
   if brew == null { brew = on_path("brew")? }
   let found = if let value = brew { value } else { return Ok(check_graph.Probe(current: false, detail: "Homebrew absent", conflict: false)) }
-  let code = command(context, [found.display(), "bundle", "check", f"--file={context.root.display()}/host/macos/Brewfile"], true)?
+  let code = quiet_status(context, [found.display(), "bundle", "check", f"--file={context.root.display()}/host/macos/Brewfile"])?
   Ok(check_graph.Probe(current: code == 0, detail: if code == 0 { "Brewfile packages installed" } else { "Brewfile packages missing" },
                        conflict: false))
 }
 
 ## Install the Homebrew bundle through `host/macos/setup-macos`.
 export proc mac_packages_apply(context: Context) -> Result[Unit, Error] {
-  required(command(context, ["sh", fp"{context.root}/host/macos/setup-macos".display(), "brew", "packages"], false)?, "Homebrew setup")
+  required(command(context, ["sh", fp"{context.root}/host/macos/setup-macos".display(), "brew", "packages"])?, "Homebrew setup")
 }
 
 proc unbound_validator() -> Result[Path?, Error] {
@@ -98,13 +135,13 @@ export proc alpine_status(context: Context) -> Result[check_graph.Probe, Error] 
   let validator = unbound_validator()?
   let found = if let value = validator { value } else { return Ok(check_graph.Probe(current: false, detail: "Alpine Unbound not configured", conflict: false)) }
   return Ok(check_graph.Probe(current: false, detail: "Alpine Unbound not configured", conflict: false)) when !regular(file)
-  let code = command(context, [found.display(), file.display()], true)?
+  let code = quiet_status(context, [found.display(), file.display()])?
   Ok(check_graph.Probe(current: code == 0, detail: if code == 0 { "Unbound config valid" } else { "Unbound config invalid" }, conflict: false))
 }
 
 ## Provision the Alpine host through `host/setup-linux`.
 export proc alpine_apply(context: Context) -> Result[Unit, Error] {
-  required(command(context, ["sh", fp"{context.root}/host/setup-linux".display()], false)?, "Alpine host setup")
+  required(command(context, ["sh", fp"{context.root}/host/setup-linux".display()])?, "Alpine host setup")
 }
 
 ## The managed kache binary beneath `CARGO_HOME`, which must lie inside the home.
@@ -164,11 +201,26 @@ proc recorded_tag(binary: Path) -> Str {
   }
 }
 
-proc wanted_tag() -> Result[Str, Error] {
+# The release setup-kache would install, as `setup-kache --print-release` reports it: the newest one that has archives for this platform, which can be older than the feed's newest. Null when it cannot say.
+proc resolved_tag(context: Context) -> Result[Str?, Error] {
+  let scratch = fs.tempdir()?
+  defer { scratch.close()? }
+  let out = fp"{scratch.host_path()?}/out"
+  let argv = ["sh", fp"{context.root}/dotfiles/base/.local/bin/setup-kache".display(), "--print-release"]
+  let plan = process.command_argv(sync_locked.ENV_PROGRAM, [sync_locked.ENV_PROGRAM, @sync_locked.scrub_argv(argv)], cwd: context.root, env: {HOME: context.home.display(), TMPDIR: step_tmpdir(context)?}, stdout: out, stderr: p"/dev/null")
+  return Ok(null) when exit_of(process.run(plan)?)? != 0
+  let tag = (out.read_text() ?? "").trim()
+  Ok(if tag == "" { null } else { tag })
+}
+
+# The release the host should be on: the pinned `KACHE_VERSION`, else the newest release-* in the feed unless that one lacks this platform's archives and setup-kache would install an older one; the feed's newest when setup-kache cannot say.
+proc wanted_tag(context: Context, installed: Str) -> Result[Str, Error] {
   let pinned = env.get_or("KACHE_VERSION", "")?
   return Ok(pinned) when pinned != ""
   let tags = sync_release.release_tags(KACHE_FEED, "release-", "")?
-  Ok(if tags.len() == 0 { "" } else { tags[0] })
+  return Ok("") when tags.len() == 0
+  return Ok(tags[0]) when tags[0] == installed
+  Ok(resolved_tag(context)? ?? tags[0])
 }
 
 ## Whether the managed kache install is current, or report a kache installed outside sync.
@@ -182,7 +234,7 @@ export proc kache_status(context: Context) -> Result[check_graph.Probe, Error] {
   let problem = kache_record_problem(binary)?
   return Ok(check_graph.Probe(current: false, detail: problem ?? "", conflict: false)) when problem != null
   let installed = recorded_tag(binary)
-  let wanted = wanted_tag()?
+  let wanted = wanted_tag(context, installed)?
   return Ok(check_graph.Probe(current: false, detail: f"kache {installed} is behind {wanted}", conflict: false)) when wanted != "" and wanted != installed
   Ok(check_graph.Probe(current: true, detail: "kache installed", conflict: false))
 }
@@ -194,7 +246,8 @@ proc recorded(ownership: Path, binary: Path) -> Result[Bool, Error] {
 
 ## Run `setup-kache uninstall --purge` and return its exit status.
 export proc kache_uninstall(context: Context) -> Result[Int, Error] {
-  command(context, ["sh", fp"{context.root}/dotfiles/base/.local/bin/setup-kache".display(), "uninstall", "--purge"], false)
+  let ran = command(context, ["sh", fp"{context.root}/dotfiles/base/.local/bin/setup-kache".display(), "uninstall", "--purge"])?
+  Ok(ran.code)
 }
 
 ## Install kache through setup-kache and record the binary, refusing to adopt one sync did not install; the caller holds the writer and claims leases.
@@ -214,7 +267,7 @@ export proc kache_apply(context: Context) -> Result[Unit, Error] {
   }
   let created = sync_locked.missing_dirs(fp"{context.home}/.local/lib/kache")
   sync_ownership.intend(context.ownership, created)?
-  required(command(context, ["sh", fp"{context.root}/dotfiles/base/.local/bin/setup-kache".display(), "--nightly", "default"], false)?, "kache setup")
+  required(command(context, ["sh", fp"{context.root}/dotfiles/base/.local/bin/setup-kache".display(), "--nightly", "default"])?, "kache setup")
   if !regular(binary) or (binary.is_symlink() ?? false) or !sync_inventory.runnable(binary) {
     return Err(HostError.Failed(f"RuntimeError: kache setup did not install a regular executable: {binary}"))
   }

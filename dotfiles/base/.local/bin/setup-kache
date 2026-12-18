@@ -17,7 +17,8 @@ OWNED_HELP
 #   setup-kache uninstall [--purge]
 #
 # Detects macOS/Linux on aarch64/x86_64, resolves the newest release-*
-# GitHub release through releases.atom (like the other tools), downloads
+# GitHub release through releases.atom (like the other tools) whose SHA256SUMS
+# lists both archives for this platform, downloads
 # the matching kache-<triple>.zip and kache-engine-<triple>.zip plus
 # SHA256SUMS, verifies both checksums, installs them as
 # ${CARGO_HOME:-~/.cargo}/bin/kache and ${CARGO_HOME:-~/.cargo}/bin/kache-engine,
@@ -33,7 +34,16 @@ OWNED_HELP
 # kache-managed keys from ~/.cargo/config.toml, and deletes both
 # binaries and the release tag file.
 #
-# Env overrides: KACHE_VERSION (release tag; empty means newest release-*),
+# A release can lack this platform's archives for a while, or for good: kache's
+# release workflow publishes the Linux archives first and adds the macOS ones in
+# a later job. Without --version, setup-kache therefore walks releases.atom
+# newest first, over at most 10 releases, and installs the first whose
+# SHA256SUMS has both archives, naming the releases it skipped. An explicit
+# --version or KACHE_VERSION stays strict and fails when its archives are
+# missing. --print-release prints the tag that would be installed and exits;
+# sync uses it to judge whether the installed release is current.
+#
+# Env overrides: KACHE_VERSION (release tag; empty means newest complete release-*),
 # KACHE_NIGHTLY. --nightly beats KACHE_NIGHTLY, which beats the checkout's pin;
 # --nightly default selects the built-in default and ignores any pin.
 # Only linux and macos on aarch64/x86_64 are supported. Published triples are
@@ -53,6 +63,8 @@ set -eu
 prog=${0##*/}
 version="${KACHE_VERSION:-}"
 default_nightly="nightly-2026-11-09"
+scan_limit=10
+print_release=0
 nightly="${KACHE_NIGHTLY:-}"
 nightly_flag=0
 force=0
@@ -63,10 +75,13 @@ die() { printf '%s: %s\n' "$prog" "$*" >&2; exit 1; }
 help_usage() {
     cat <<'HELP'
 Usage: setup-kache [--version TAG] [--nightly TOOLCHAIN|default] [--force]
+       setup-kache --print-release
        setup-kache uninstall [--purge]
 
 Install and configure Kache, or uninstall its managed files.
-  --version TAG       Release tag (default: KACHE_VERSION or newest release)
+  --version TAG       Release tag (default: KACHE_VERSION, else the newest of the
+                      latest 10 releases that has archives for this platform)
+  --print-release     Print the release tag that would be installed and exit
   --nightly TOOLCHAIN  Rust toolchain (default: KACHE_NIGHTLY, else the channel the
                       working directory's rust-toolchain.toml pins, else nightly-2026-11-09;
                       "default" means nightly-2026-11-09 ignoring any pin)
@@ -87,17 +102,21 @@ HELP
 }
 usage() {
     printf 'usage: %s [--version release-<sha>] [--nightly nightly-2026-11-09] [--force]\n' "$prog" >&2
+    printf '       %s --print-release\n' "$prog" >&2
     printf '       %s uninstall [--purge]\n' "$prog" >&2
     exit 2
 }
 log() { printf '%s: %s\n' "$prog" "$*"; }
+warn() { printf '%s: %s\n' "$prog" "$*" >&2; }
 quiet() {
     quiet_out=$("$@" 2>&1) || { printf '%s\n' "$quiet_out" >&2; die "failed: $*"; }
 }
 
 repo=https://github.com/joshuarli/kache
 
-latest_tag() {
+# Print the newest $scan_limit release-* tags from the release feed, newest
+# update first.
+release_tags() {
     atom=$(curl -fsSL "$repo/releases.atom") || die "cannot download release feed"
     printf '%s\n' "$atom" | awk '
         /<entry>/ { in_entry = 1; updated = ""; tag = "" }
@@ -113,14 +132,31 @@ latest_tag() {
             if (index(tag, "release-") != 1) tag = ""
         }
         /\/entry>/ {
-            if (updated > newest_updated && tag != "") {
-                newest_updated = updated
-                newest_tag = tag
-            }
+            if (updated != "" && tag != "") print updated, tag
             in_entry = 0
         }
-        END { print newest_tag }
-    '
+    ' | sort -r | head -n "$scan_limit" | awk '{ print $2 }'
+}
+
+# Whether the SHA256SUMS file $1 lists an archive named $2.tar.xz or $2.zip.
+sums_has() {
+    for sums_ext in tar.xz zip; do
+        sums_want=$(awk -v name="$2.$sums_ext" '$2 == name {print $1}' "$1")
+        if [ "${#sums_want}" -eq 64 ]; then
+            return 0
+        fi
+    done
+    return 1
+}
+
+# Whether the SHA256SUMS file $1 lists both archives for $triple.
+sums_complete() {
+    sums_has "$1" "kache-${triple}" && sums_has "$1" "kache-engine-${triple}"
+}
+
+# Print the platform triples the SHA256SUMS file $1 has kache archives for.
+sums_triples() {
+    sed -n -E 's/^[0-9a-f]{64}[[:space:]]+kache(-engine)?-(.*)\.(zip|tar\.xz)$/\2/p' "$1" | sort -u | tr '\n' ' ' | sed 's/ $//'
 }
 
 checksum_of() {
@@ -267,6 +303,7 @@ else
             --version) [ "$#" -ge 2 ] || usage; version=$2; shift 2 ;;
             --nightly) [ "$#" -ge 2 ] || usage; nightly=$2; nightly_flag=1; shift 2 ;;
             --force) force=1; shift ;;
+            --print-release) print_release=1; shift ;;
             -h|--help) help_usage; owned_help; exit 0 ;;
             --*) usage ;;
             *) usage ;;
@@ -348,6 +385,63 @@ if [ "$mode" = "uninstall" ]; then
     exit 0
 fi
 
+# Detect platform. Linux and macOS on aarch64/x86_64 only.
+os=$(uname -s)
+arch=$(uname -m)
+case "$os" in
+    Darwin) os_tag="apple-darwin" ;;
+    Linux) os_tag="unknown-linux-musl-static" ;;
+    *) die "unsupported OS: $os (linux and macos only)" ;;
+esac
+case "$arch" in
+    arm64|aarch64) arch_tag="aarch64" ;;
+    x86_64|amd64) arch_tag="x86_64" ;;
+    *) die "unsupported arch: $arch (aarch64 and x86-64 only)" ;;
+esac
+triple="${arch_tag}-${os_tag}"
+asset="kache-${triple}.zip"
+engine_asset="kache-engine-${triple}.zip"
+
+if [ -n "$version" ]; then
+    case "$version" in
+        release-*) ;;
+        *) die "invalid version: $version (expected a release-<sha> tag)" ;;
+    esac
+    case "$version" in
+        *[!0-9A-Za-z.-]*) die "invalid version: $version" ;;
+    esac
+    tag=$version
+else
+    command -v curl >/dev/null 2>&1 || die "curl not found"
+    tag=
+    skipped=
+    resolve_dir=$(mktemp -d "${TMPDIR:-/tmp}/setup-kache.XXXXXX")
+    trap 'rm -rf "$resolve_dir"' EXIT INT TERM
+    tags=$(release_tags)
+    [ -n "$tags" ] || die "no kache release found"
+    for candidate in $tags; do
+        if ! curl -fsSL -o "$resolve_dir/SHA256SUMS" "$repo/releases/download/$candidate/SHA256SUMS" 2>/dev/null; then
+            reason="has no SHA256SUMS"
+        elif sums_complete "$resolve_dir/SHA256SUMS"; then
+            tag=$candidate
+            break
+        else
+            listed=$(sums_triples "$resolve_dir/SHA256SUMS")
+            reason="has no $triple archives (it has: ${listed:-none})"
+        fi
+        skipped="${skipped:+$skipped; }$candidate $reason"
+    done
+    rm -rf "$resolve_dir"
+    trap - EXIT INT TERM
+    [ -n "$tag" ] || die "no release checked has kache archives for $triple; newest first: $skipped. A release lacks an archive while its build for that platform is pending, cancelled or failed; retry later or pass --version"
+    [ -z "$skipped" ] || warn "skipped newer releases that cannot install on $triple: $skipped; using $tag"
+fi
+if [ "$print_release" -eq 1 ]; then
+    printf '%s\n' "$tag"
+    exit 0
+fi
+log "kache release $tag"
+
 if [ "$nightly_flag" -eq 1 ] && [ -z "$nightly" ]; then
     die "empty nightly toolchain"
 fi
@@ -365,38 +459,6 @@ fi
 case "$nightly" in
     *[!0-9A-Za-z._-]*) die "invalid toolchain: $nightly" ;;
 esac
-if [ -n "$version" ]; then
-    case "$version" in
-        release-*) ;;
-        *) die "invalid version: $version (expected a release-<sha> tag)" ;;
-    esac
-    case "$version" in
-        *[!0-9A-Za-z.-]*) die "invalid version: $version" ;;
-    esac
-    tag=$version
-else
-    command -v curl >/dev/null 2>&1 || die "curl not found"
-    tag=$(latest_tag)
-    [ -n "$tag" ] || die "no kache release found"
-fi
-log "kache release $tag"
-
-# Detect platform. Linux and macOS on aarch64/x86_64 only.
-os=$(uname -s)
-arch=$(uname -m)
-case "$os" in
-    Darwin) os_tag="apple-darwin" ;;
-    Linux) os_tag="unknown-linux-musl-static" ;;
-    *) die "unsupported OS: $os (linux and macos only)" ;;
-esac
-case "$arch" in
-    arm64|aarch64) arch_tag="aarch64" ;;
-    x86_64|amd64) arch_tag="x86_64" ;;
-    *) die "unsupported arch: $arch (aarch64 and x86-64 only)" ;;
-esac
-triple="${arch_tag}-${os_tag}"
-asset="kache-${triple}.zip"
-engine_asset="kache-engine-${triple}.zip"
 base_url="$repo/releases/download/$tag"
 
 cargo_bin="${CARGO_HOME:-$HOME/.cargo}/bin"
@@ -437,7 +499,10 @@ if [ -n "$asset" ]; then
                 break
             fi
         done
-        [ -n "$archive" ] || die "$name is not available in $tag"
+        if [ -z "$archive" ]; then
+            listed=$(sums_triples "$tmpdir/SHA256SUMS")
+            die "$name is not available in $tag (it has archives for: ${listed:-none}; its $triple build may still be pending or may have failed)"
+        fi
         curl -fsSL -o "$tmpdir/$archive" "$base_url/$archive"
         got=$(checksum_of "$tmpdir/$archive")
         [ "$got" = "$want" ] || die "checksum mismatch for $archive"

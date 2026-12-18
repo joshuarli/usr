@@ -64,6 +64,20 @@ export pure stderr_redirect_argv(argv: List[Str]) -> List[Str] {
   ["sh", "-c", "exec 1>&2; exec \"$@\"", "sh", ENV_PROGRAM, ENV_PROGRAM] + scrub_argv(argv)
 }
 
+# The `/bin/sh` program behind `stderr_tee_argv`: stderr is copied to a file as it passes through to the caller's stderr, and the command's exit status goes to a second file because a pipeline reports only its last member's.
+const STDERR_TEE_SCRIPT = r"""err=$1; rc=$2; merge=$3; shift 3
+if [ "$merge" = 1 ]; then exec 1>&2; fi
+exec 3>&1
+( "$@" 2>&1 >&3 3>&-; echo $? > "$rc" ) | tee "$err" >&2
+code=$(cat "$rc" 2>/dev/null) || code=1
+exit "${code:-1}"
+"""
+
+## The `/bin/sh` argv that runs the scrubbed `argv` with stderr still reaching the caller's stderr but also saved to `errors`, and the exit status saved to `status`; `merge_stdout` sends stdout to stderr as `stderr_redirect_argv` does. The status file lets the caller read the tail of what the command said when it fails.
+export pure stderr_tee_argv(argv: List[Str], merge_stdout: Bool, errors: Str, status: Str) -> List[Str] {
+  ["sh", "-c", STDERR_TEE_SCRIPT, "sh", errors, status, if merge_stdout { "1" } else { "0" }, ENV_PROGRAM] + scrub_argv(argv)
+}
+
 proc paint(site: Site, code: Str, text: Str) -> Str {
   if site.color { f"\u{1b}[{code}m{text}\u{1b}[0m" } else { text }
 }
