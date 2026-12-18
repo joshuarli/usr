@@ -5,7 +5,7 @@
    {
     "command": "plan",
     "counts": {
-     "apply": 18,
+     "apply": 19,
      "check": 1,
      "conflict": 0,
      "current": 1,
@@ -39,6 +39,11 @@
       "detail": "fd 8bd574fdb05c is current",
       "name": "tool:fd",
       "state": "check"
+     },
+     {
+      "detail": "missing fx",
+      "name": "tool:fx",
+      "state": "apply"
      },
      {
       "detail": "missing fz",

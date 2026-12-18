@@ -382,18 +382,6 @@
         "shell": "/bin/bash"
       }
     },
-    "allowedCommands": [
-      "python3",
-      "python3 *",
-      "node",
-      "node *",
-      "cargo",
-      "cargo *",
-      "git status*",
-      "git diff*",
-      "git log*",
-      "git show*"
-    ],
     "tiers": {
       "scout": {
         "provider": "opencode-go",

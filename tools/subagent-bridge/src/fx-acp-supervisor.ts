@@ -3,11 +3,13 @@ import { spawn, execFileSync } from "node:child_process"
 import { appendFileSync, closeSync, openSync, readFileSync, readSync, statSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { exhaustionWatcher, secretEnvironment, writeReceipt, type ExhaustionWatch } from "./fx-supervision.ts"
+import { SHELL_RULE_PATH } from "./worker-env.ts"
 
 type AcpJob = {
   nonce: string; executable: string; args: string[]; cwd: string; env: NodeJS.ProcessEnv; env_files?: Record<string, string>
   wallMs: number; output: string; errors: string; prompt: string; resume?: string; acp_log: string; events: string
   fxHome?: string; selection: { provider: string; model: string; effort: string }; exhaustion?: ExhaustionWatch; ungated_tools: string[]
+  approve_shell: boolean
   mcp_servers?: Array<{ name: string; command: string; args: string[]; env: Array<{ name: string; value: string }> }>
 }
 type Reason = "end_turn" | "step_limit" | "refused" | "max_tokens" | "max_turn_requests" | "cancelled" | "deadline" | "exhausted"
@@ -171,8 +173,11 @@ try { assertBridgeEnabled(); assertFxRuntimeEnabled() } catch (error) {
   receipt("verified", null); process.exit(1)
 }
 const errorFd = openSync(job.errors, "wx", 0o600)
-let env: NodeJS.ProcessEnv
-try { env = secretEnvironment(job.env, job.env_files) } catch (error) {
+let env: NodeJS.ProcessEnv, shellRule: (command: string) => string | null
+try {
+  env = secretEnvironment(job.env, job.env_files)
+  ;({ shellRule } = await import(SHELL_RULE_PATH) as { shellRule: typeof shellRule })
+} catch (error) {
   reason = "spawn"; stderr = String(error)
   closeSync(errorFd); receipt("verified", null); process.exit(1)
 }
@@ -215,6 +220,21 @@ function record(update: unknown): void {
   eventBytes += line.length
   try { appendFileSync(job.events, line, { mode: 0o600 }) } catch { void stop("supervision") }
 }
+type ShellDecision = { readonly optionId: "allow_once" } | { readonly optionId: "reject_once"; readonly reason: string }
+/** Decides a writer's shell call as Pi's shell-rule extension does; null for every request this job may not answer. */
+function shellDecision(params: unknown): ShellDecision | null {
+  if (!job.approve_shell || !recordValue(params) || !recordValue(params.toolCall)) return null
+  const { name, rawInput } = params.toolCall
+  if (name !== "shell" || !recordValue(rawInput)) return null
+  const { action } = rawInput
+  if (action === "stop" || (action === "interact" && rawInput.chars == null)) return { optionId: "allow_once" }
+  const text = action === "run" ? rawInput.command : action === "interact" ? rawInput.chars : undefined
+  if (typeof text !== "string") return null
+  try {
+    const reason = shellRule(text)
+    return reason === null ? { optionId: "allow_once" } : { optionId: "reject_once", reason }
+  } catch (error) { return { optionId: "reject_once", reason: "shell rule failed: " + String(error) } }
+}
 function handle(message: Record<string, unknown>): void {
   const id = message.id, method = message.method
   if (typeof method !== "string") {
@@ -224,6 +244,12 @@ function handle(message: Record<string, unknown>): void {
   if (id !== undefined) {
     if (method === "session/request_permission") {
       permissionRequests++
+      const decision = shellDecision(message.params)
+      if (decision) {
+        record({ sessionUpdate: "permission_request_decided", decision, params: message.params })
+        send({ id, result: { outcome: { outcome: "selected", optionId: decision.optionId } } })
+        return
+      }
       record({ sessionUpdate: "permission_request_denied", params: message.params })
       send({ id, result: { outcome: { outcome: "cancelled" } } })
       void stop("permission")

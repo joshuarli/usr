@@ -3,7 +3,7 @@ import { createServer } from 'node:http'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { qualificationBridge } from './bridge.ts'
+import { FIXTURE_SELECTION, FIXTURE_PORT, qualificationBridge } from './bridge.ts'
 import { requirePin } from './pin.mjs'
 import { FX_DEFAULT_MAX_STEPS, makeFxAdapter } from '../../src/fx.ts'
 import { dispatch } from '../../src/server.ts'
@@ -39,9 +39,9 @@ export async function bridgePilot(binary, scratch, options = {}) {
       res.writeHead(200, { 'content-type': 'text/event-stream' }); res.end('data: ' + JSON.stringify({ id: 'fixture', object: 'chat.completion.chunk', model: 'fixture-model', choices: [{ index: 0, delta, finish_reason: call ? 'tool_calls' : 'stop' }], usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 } }) + '\n\ndata: [DONE]\n\n')
     } catch (error) { providerError = error; res.writeHead(400); res.end('fixture rejected request') }
   })
-  await new Promise(r => server.listen(0, '127.0.0.1', r))
-  const connection = { protocol: 'openai-chat-completions', base_url: `http://127.0.0.1:${server.address().port}/v1`, auth: { type: 'none' }, model_metadata: { 'fixture-model': { context_window: 32768, max_output_tokens: 2048, supports_tool_use: true, reasoning_efforts: { high: { reasoning_effort: 'high' } } } } }
-  const fx = makeFxAdapter({ transport, shell: requirePin().shell, binary, binarySha256: requirePin().binary_sha256, home, provider: 'fixture', connection, allowedCommands: ['python3 check.py numbers', 'python3 check.py strings'], wallMs: 15000 })
+  await new Promise((r, reject) => server.once('error', reject).listen(FIXTURE_PORT, '127.0.0.1', r))
+  const connection = { protocol: 'openai-chat-completions', base_url: `http://127.0.0.1:${FIXTURE_PORT}/v1`, auth: { type: 'none' }, model_metadata: { 'fixture-model': { context_window: 32768, max_output_tokens: 2048, supports_tool_use: true, reasoning_efforts: { high: { reasoning_effort: 'high' } } } } }
+  const fx = makeFxAdapter({ transport, shell: requirePin().shell, binary, binarySha256: requirePin().binary_sha256, home, provider: FIXTURE_SELECTION.provider, connection, wallMs: 15000 })
   const bridge = qualificationBridge(fx), owner = new OwnerManager(bridge), ids = []
   await owner.ensureRepo(repo)
   const base = git('rev-parse', 'HEAD'), scope = { base_revision: base, writable_paths: ['arithmetic.py'], acceptance_proof: 'python3 check.py numbers exits zero; correction also passes python3 check.py strings', attempt_limit: 2, stop_on: 'scope expansion, unavailable proof or dependencies' }
@@ -102,7 +102,7 @@ export async function bridgePilot(binary, scratch, options = {}) {
         { call: ['shell', { action: 'run', command: 'python3 check.py numbers' }] },
       ][tools] ?? { final: 'PROOF: scout located arithmetic.py:2; worker child fixed it; root reran python3 check.py numbers, exit 0' }
     }
-    const parentFx = makeFxAdapter({ transport, shell: requirePin().shell, binary, binarySha256: requirePin().binary_sha256, home, provider: 'fixture', connection, allowedCommands: ['python3 check.py numbers'], wallMs: 60000, delegation: { maxChildren: 3, maxConcurrent: 2 } })
+    const parentFx = makeFxAdapter({ transport, shell: requirePin().shell, binary, binarySha256: requirePin().binary_sha256, home, provider: FIXTURE_SELECTION.provider, connection, wallMs: 60000, delegation: { maxChildren: 3, maxConcurrent: 2 } })
     const parentBridge = qualificationBridge(parentFx)
     try {
       const root = await admit('Coordinate a scout child and a worker child to fix arithmetic.add; rerun the check yourself.', 'worker', scope, parentBridge)
@@ -129,7 +129,7 @@ export async function bridgePilot(binary, scratch, options = {}) {
     const out = {}
     // Wall deadline during a held provider turn, then same-session resume.
     reset(); requests = []; calls = [['read_file', { path: 'arithmetic.py' }]]; holdAt = 2
-    const shortFx = makeFxAdapter({ transport, shell: requirePin().shell, binary, binarySha256: requirePin().binary_sha256, home, provider: 'fixture', connection, allowedCommands: ['python3 check.py numbers', 'python3 check.py strings', 'python3 slow.py'], wallMs: 3000 })
+    const shortFx = makeFxAdapter({ transport, shell: requirePin().shell, binary, binarySha256: requirePin().binary_sha256, home, provider: FIXTURE_SELECTION.provider, connection, wallMs: 3000 })
     const shortBridge = qualificationBridge(shortFx)
     const timed = await admit('deadline fixture', 'worker', scope, shortBridge)
     const timedOut = await settled(timed.session_id, shortBridge)
@@ -173,9 +173,52 @@ export async function bridgePilot(binary, scratch, options = {}) {
     assert.deepEqual(recoveredCalls.map(call => call.status), ['failed', 'completed', 'completed'])
     execFileSync('python3', ['check.py', 'numbers'], { cwd })
     out.failed_tool_recovery = { tool_statuses: recoveredCalls.map(call => call.status), state: recovered.state }
+    // Writer handoff: compound commands, commit and push run; the shared shell rule still rejects a command.
+    reset()
+    const remote = join(root, 'remote.git'), hook = join(home, '.local/bin/usr-hook')
+    execFileSync('git', ['init', '-q', '--bare', remote]); git('remote', 'add', 'origin', remote)
+    mkdirSync(join(home, '.local/bin'), { recursive: true })
+    writeFileSync(hook, `#!/bin/sh\ncase "$(cat)" in *rule-denied*) printf '%s' '{"hookSpecificOutput":{"permissionDecision":"deny","permissionDecisionReason":"fixture rule"}}' ;; esac\n`, { mode: 0o755 })
+    requests = []; calls = [
+      ['write_file', { path: 'arithmetic.py', content: 'def add(a, b):\n    return a + b\n' }],
+      ['shell', { action: 'run', command: 'touch rule-denied' }],
+      ['shell', { action: 'run', command: 'python3 check.py numbers && git add arithmetic.py && git commit -q -m "fix: add numbers"' }],
+      ['shell', { action: 'run', command: 'git push -q origin HEAD:refs/heads/pilot' }],
+    ]; final = 'PROOF: python3 check.py numbers exited 0; committed and pushed pilot'
+    const handoff = await admit('writer handoff fixture')
+    assert.equal((await settled(handoff.session_id)).state, 'succeeded')
+    const handoffCalls = acpToolCalls(runOf(handoff.session_id))
+    assert.deepEqual(handoffCalls.map(call => call.status), ['completed', 'failed', 'completed', 'completed'], JSON.stringify(handoffCalls))
+    assert.equal(existsSync(join(cwd, 'rule-denied')), false)
+    const pushed = execFileSync('git', ['-C', remote, 'rev-parse', 'refs/heads/pilot'], { encoding: 'utf8' }).trim()
+    assert.equal(pushed, git('-C', cwd, 'rev-parse', 'HEAD')); assert.notEqual(pushed, base)
+    git('-C', cwd, 'reset', '-q', '--hard', base); rmSync(hook)
+    out.writer_handoff = { compound_command: 'completed', commit: 'completed', push: 'completed', shell_rule: 'rejected' }
+    // Long commands: a writer polls one to completion, types into one, and stops it.
+    reset(); requests = []
+    router = body => {
+      const results = body.messages.filter(m => m.role === 'tool').map(m => typeof m.content === 'string' ? m.content : JSON.stringify(m.content))
+      const session_id = /session_id\\?":\\?"([\w-]+)/.exec(results.at(-1) ?? '')?.[1]
+      return [
+        { call: ['shell', { action: 'run', command: 'sleep 2; echo polled', yield_time_ms: 300 }] },
+        { call: ['shell', { action: 'interact', session_id, yield_time_ms: 10000 }] },
+        { call: ['shell', { action: 'run', command: 'read line; echo "got:$line"; sleep 60', tty: true, yield_time_ms: 500 }] },
+        { call: ['shell', { action: 'interact', session_id, chars: 'typed\n', yield_time_ms: 1000 }] },
+        { call: ['shell', { action: 'stop', session_id }] },
+      ][results.length] ?? { final: 'PROOF: polled, typed into and stopped long commands' }
+    }
+    try {
+      const long = await admit('long command fixture')
+      assert.equal((await settled(long.session_id)).state, 'succeeded')
+      const longCalls = acpToolCalls(runOf(long.session_id))
+      assert.deepEqual(longCalls.map(call => call.input.action), ['run', 'interact', 'run', 'interact', 'stop'])
+      const results = requests.at(-1).messages.filter(m => m.role === 'tool').map(m => JSON.stringify(m.content))
+      assert.match(results[1], /completed.*polled/); assert.match(results[3], /got:typed/); assert.match(results[4], /stopped/)
+    } finally { router = null }
+    out.long_commands = { poll: 'completed', input: 'delivered', stop: 'stopped' }
     // Step budget: an explicitly bounded job stops as turn_limit and continues without consuming an attempt.
     const stepLimit = 20
-    const stepFx = makeFxAdapter({ transport, shell: requirePin().shell, binary, binarySha256: requirePin().binary_sha256, home, provider: 'fixture', connection, allowedCommands: ['python3 check.py numbers', 'python3 check.py strings'], wallMs: 15000, maxSteps: stepLimit })
+    const stepFx = makeFxAdapter({ transport, shell: requirePin().shell, binary, binarySha256: requirePin().binary_sha256, home, provider: FIXTURE_SELECTION.provider, connection, wallMs: 15000, maxSteps: stepLimit })
     const stepBridge = qualificationBridge(stepFx)
     reset(); requestBudget = 60; requests = []; calls = Array.from({ length: 25 }, () => ['read_file', { path: 'arithmetic.py' }])
     const looping = await admit('step budget fixture', 'worker', scope, stepBridge)
@@ -346,7 +389,7 @@ async function boundedBarrier(promise) {
 
 function jobPrompt(job) { return job.prompt ?? job.args.at(-1) }
 
-function acpToolCalls(run) {
+export function acpToolCalls(run) {
   const calls = new Map()
   for (const line of readFileSync(run.output + '.events.ndjson', 'utf8').split('\n').filter(Boolean)) {
     const { update } = JSON.parse(line)

@@ -14,13 +14,16 @@ import { codexAvailable } from '../../src/codex.ts'
 import { CODEX_TIER_MODELS, ROOT_PLANS } from '../../src/policy.ts'
 import { workerEnvironment } from '../../src/worker-env.ts'
 import { FX_TARGET, requirePin } from './pin.mjs'
+import { acpToolCalls } from './bridge-pilot.mjs'
 import { classifyJobBlock, classifyProbeResponse, pilotVerdict, renameEvidenceOk, scoutFindingOk } from './pilot.ts'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
 const pin = requirePin()
 const LIVE_TRANSPORT = 'acp'
 const BOUNDS = { max_new_jobs: 6, max_continuations: 1, wall_ms_per_job: 900000, max_model_steps: 20 }
-const LIVE_BASE = join(root, '.work/tmp/fx-live')
+/** Run records live in the primary checkout, so retiring the worktree that ran a trial keeps them. */
+export const RECORDS = join(dirname(execFileSync('git', ['-C', root, 'rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8' }).trim()), '.work/tmp')
+const LIVE_BASE = join(RECORDS, 'fx-live')
 const LOGIN_HOME = join(LIVE_BASE, 'fx-profile')
 const FX_BINARY = join(root, '.work/tmp/fx-spike', FX_TARGET, 'installed-home/.local/bin/fx')
 
@@ -358,7 +361,7 @@ export async function runBridgeJob(bridge, repo, wtName, task, base) {
   if (timedOut && !termination) checkError = 'job exceeded wall deadline and termination could not be verified; parent checks skipped'
   else try { task.verify(wt, result.last_assistant_text); checksPassed = true } catch (error) { checkError = String(error).slice(0, 500) }
   const status = execFileSync('git', ['-C', wt, 'status', '--porcelain'], { encoding: 'utf8' })
-  return { task: task.key, tier: task.tier, backend: result.backend ?? admitted.backend, session_id: admitted.session_id, state: result.state, timed_out: timedOut || undefined, termination: timedOut ? (termination ? 'verified' : 'unverified') : undefined, acceptance_claim: result.acceptance_claim ?? null, error: result.error ?? null, fallback_reason: result.fallback_reason ?? null, last_assistant_text: String(result.last_assistant_text ?? '').slice(0, 2000), elapsed_ms: Math.round(elapsed), sampled_peak_tree_rss_kib: peakRss, parent_checks_passed: checksPassed, check_error: checkError, worktree_changes: status.trim().split('\n').filter(Boolean).slice(0, 50), ...(result.usage ? { usage: result.usage } : {}) }
+  return { task: task.key, tier: task.tier, failed_tool_calls: failedToolCalls(repo, admitted.session_id), backend: result.backend ?? admitted.backend, session_id: admitted.session_id, state: result.state, timed_out: timedOut || undefined, termination: timedOut ? (termination ? 'verified' : 'unverified') : undefined, acceptance_claim: result.acceptance_claim ?? null, error: result.error ?? null, fallback_reason: result.fallback_reason ?? null, last_assistant_text: String(result.last_assistant_text ?? '').slice(0, 2000), elapsed_ms: Math.round(elapsed), sampled_peak_tree_rss_kib: peakRss, parent_checks_passed: checksPassed, check_error: checkError, worktree_changes: status.trim().split('\n').filter(Boolean).slice(0, 50), ...(result.usage ? { usage: result.usage } : {}) }
 }
 
 async function runPiCliJob(repo, wtName, task, base) {
@@ -390,6 +393,13 @@ function runStderrTail(repo, sessionId, bytes = 8192) {
     const text = readFileSync(path, 'utf8')
     return text.slice(-bytes)
   } catch { return '' }
+}
+
+/** Failed and denied FX calls with their inputs; null when the run kept no FX event log. */
+function failedToolCalls(repo, sessionId) {
+  const { execution } = JSON.parse(readFileSync(join(repo, '.work', 'worker-bridge', sessionId + '.json'), 'utf8'))
+  if (!execution?.run?.output || !existsSync(execution.run.output + '.events.ndjson')) return null
+  return acpToolCalls(execution.run).filter(call => call.status === 'failed')
 }
 
 function nativeSessionIds(fxHome) {
@@ -474,7 +484,6 @@ export async function livePilot(binary, scratch, requested) {
     const base = provisionRepo(repo)
     const fx = makeFxAdapter({
       transport: LIVE_TRANSPORT, shell: pin.shell, binary, binarySha256: pin.binary_sha256, home, provider: profile.provider, connection: profile.connection,
-      allowedCommands: ['python3', 'python3 *', 'node', 'node *', 'cargo', 'cargo *', 'git status*', 'git diff*', 'git log*', 'git show*'],
       wallMs: BOUNDS.wall_ms_per_job, maxSteps: BOUNDS.max_model_steps, pathEnv: toolchainPath(),
       secretEnvFiles: auth.secretEnvFiles ?? {},
       authFiles: profile.auth.kind === 'fx-login' ? [profile.auth.credential] : [],

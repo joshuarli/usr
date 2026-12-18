@@ -10,7 +10,7 @@
    {
     "command": "plan",
     "counts": {
-     "apply": 18,
+     "apply": 19,
      "check": 0,
      "conflict": 0,
      "current": 1,
@@ -38,6 +38,11 @@
      {
       "detail": "missing fd",
       "name": "tool:fd",
+      "state": "apply"
+     },
+     {
+      "detail": "missing fx",
+      "name": "tool:fx",
       "state": "apply"
      },
      {
@@ -130,7 +135,7 @@
    {
     "command": "plan",
     "counts": {
-     "apply": 18,
+     "apply": 19,
      "check": 1,
      "conflict": 0,
      "current": 1,
@@ -163,6 +168,11 @@
      {
       "detail": "missing fd",
       "name": "tool:fd",
+      "state": "apply"
+     },
+     {
+      "detail": "missing fx",
+      "name": "tool:fx",
       "state": "apply"
      },
      {
