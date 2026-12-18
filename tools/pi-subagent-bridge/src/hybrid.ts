@@ -656,7 +656,9 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
       if (plan.kind === "leaf") return { primary: targetEnabled(plan.target)
         ? { backend: plan.target.executor, ...plan.target.selection, available: targetAvailable(plan.target) }
         : { backend: "none", model: null, available: false, issue: "No enabled routes for this tier in harnesses.json" }, fallback: null }
-      const enabledPi = plan.pi.filter(pin => bridgePiProviderEnabled(pin.providerID, switches))
+      const terminalPin = "terminal" in plan && plan.terminal !== undefined ? plan.terminal
+        : plan.kind === "fx-fallback" ? plan.pi.find(pin => pin.providerID === "openrouter") : undefined
+      const enabledPi = plan.pi.filter(pin => (plan.kind !== "fx-fallback" || pin !== terminalPin) && bridgePiProviderEnabled(pin.providerID, switches))
       const piLanes = await Promise.all(enabledPi.map(async model => {
         if (model.providerID === "openrouter") return { backend: "pi", model, available: false, issue: "OpenRouter ZDR/budget preflight required at admission" }
         try { return { backend: "pi", ...(await api(model).modelCheck(dir)) } }
@@ -664,8 +666,7 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
       }))
       const piLane = piLanes[0] ?? null
       const none = { backend: "none", model: null, available: false, issue: "No enabled routes for this tier in harnesses.json" }
-      const terminal = "terminal" in plan && plan.terminal !== undefined && bridgePiProviderEnabled(plan.terminal.providerID, switches)
-        ? plan.terminal : null
+      const terminal = terminalPin !== undefined && bridgePiProviderEnabled(terminalPin.providerID, switches) ? terminalPin : null
       const terminalLane = terminal ? { backend: "pi", model: terminal,
         available: false,
         issue: "Terminal OpenRouter route: admitted only after every included route, and only when the ZDR/budget preflight passes at admission" } : null
@@ -682,7 +683,7 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
         : fxTargetFor(plan)
       const fxLane = fxTarget
         ? { backend: "fx", ...fxTarget.selection, available: targetAvailable(fxTarget) } : null
-      const lanes = (plan.kind === "fx-fallback" ? [fxLane, codexLane, ...piLanes]
+      const lanes = (plan.kind === "fx-fallback" ? [fxLane, codexLane, ...piLanes, terminalLane]
         : plan.kind === "codex-last" ? [...piLanes, codexLane, fxLane, terminalLane] : [codexLane, ...piLanes])
         .filter(lane => lane !== null)
       return {

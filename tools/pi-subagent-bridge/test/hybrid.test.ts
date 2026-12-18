@@ -1412,6 +1412,9 @@ test("the FX worker route is opt-in ahead of Codex, Pi Go and the terminal route
       assert.equal(on.fallback?.backend, "codex")
       assert.equal(on.pi_fallback?.backend, "pi")
       assert.match(JSON.stringify(on.pi_fallback?.model), /"providerID":"opencode-go"/)
+      assert.equal(on.terminal?.backend, "pi")
+      assert.match(JSON.stringify(on.terminal?.model), /"providerID":"openrouter"/)
+      assert.notEqual(JSON.stringify(on.pi_fallback?.model), JSON.stringify(on.terminal?.model))
     }
     const expert = await makeRuntimeBridge(piAdapter(m.api), m.command, undefined, stub, { ...ALL_HARNESSES, "fx-worker": true }, gateOpen).modelCheck(f.cwd, "expert")
     assert.equal("fx" in expert, false)
