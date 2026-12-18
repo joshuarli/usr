@@ -1,6 +1,6 @@
 ---
 name: audit-jstack
-description: "Use for /audit-jstack to reduce tokens and friction per verified task. Audit Code Mode orchestration, agent-first CLIs, harness overhead, skills, instructions and recurring failures from session evidence. Accepts a time window or repo."
+description: "Use for /audit-jstack to reduce tokens and friction per verified task. Audit Code Mode orchestration, agent-first CLIs, harness overhead, skills, instructions and recurring failures from session evidence since the last completed audit. Accepts a repo."
 disable-model-invocation: true
 metadata:
   opencode/slash: "true"
@@ -15,13 +15,14 @@ Start every audit by tracing a real task from intent to verified outcome. Where 
 
 ## Invocation
 
-- `/audit-jstack`: the whole loop over the agent system in `~/usr`.
-- `/audit-jstack past 2h` (any window) runs stages 2 and 3 across hosts, harnesses and repos. Start with [Code Mode and CLI evidence](references/sessions.md#code-mode-and-cli-evidence).
-- `/audit-jstack <repo>`: stages 3, 4 and 6 for that repository, from its history, reviews and sessions, plus its `AGENTS.md` chain and repo-local skills. A window may be combined with it.
+- `/audit-jstack`: the whole loop over the agent system in `~/usr`. Stages 2 and 3 cover the sessions across hosts, harnesses and repos since the last completed audit. Start them with [Code Mode and CLI evidence](references/sessions.md#code-mode-and-cli-evidence).
+- `/audit-jstack <repo>`: stages 3, 4 and 6 for that repository, from its history, reviews and sessions since the last completed audit, plus its `AGENTS.md` chain and repo-local skills.
+
+**Window.** The window starts at the UTC time in `~/.local/state/audit-jstack/last-audit` on the auditing host, or 7 days ago when that file is absent, and ends when stage 2 starts reading sessions. Take the end once, before the first read, and use it on every host. After delivering the report, write that end to the file (`date -u +%Y-%m-%dT%H:%M:%SZ` format, one line), so a session that changed while the audit ran falls in the next window.
 
 Sessions live on every fleet host, not only this one. Stages 2 and 3 cover each host in the `hosts` map of `~/usr/tailscale/policy.json`, reached read-only over `ssh`; [sessions](references/sessions.md#fleet-hosts) says how. Name any host that was unreachable or had no sessions in the window.
 
-Before stage 1, ask the owner whether to run `cleanup-sessions` (default: data older than 7 days; `cleanup-sessions --dry-run` previews) so stale sessions do not dominate the sample, and on which hosts; run it only on their yes, and only on the hosts they named.
+Before stage 1, ask the owner whether to remove the sessions the last audit already covered, and on which hosts; run it only on their yes, and only on the hosts they named. On the auditing host plain `cleanup-sessions` reads the same file; on another host run `cleanup-sessions --before <window start>` (`--dry-run` previews). With no file there is nothing audited to remove: skip the question.
 
 Audit and report first. Apply only what the owner approves, unless the invocation explicitly authorizes an unattended repair run (for example `/audit-jstack apply`). Even then, park owner decisions: a behavior choice between conflicting rules, removing a slash command the owner types, and model or effort settings.
 

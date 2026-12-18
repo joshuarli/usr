@@ -193,6 +193,40 @@ proc run_case(name: Str) -> Result[Unit, Error] {
       check_presence(nested, false)?
       check_presence(tree, false)
     }
+    "before-and-the-last-audit-move-the-cutoff" => {
+      let older = touch(fp"{home}/.pi/agent/sessions/--repo--/a.jsonl", old)?
+      let newer = touch(fp"{home}/.pi/agent/sessions/--repo--/b.jsonl", recent)?
+      let between = time.format((now - 86400000) * 1000000, "%Y-%m-%dT%H:%M:%SZ", true)?
+      let after = time.format((now - 60000) * 1000000, "%Y-%m-%dT%H:%M:%SZ", true)?
+      let before = invoke(home, ["--dry-run", "--json", "--before", between])?
+      xsh_test.same_int(before.err, before.code, 0)?
+      xsh_test.has("--before sets the cutoff", before.out, f"\"cutoff\": \"{between}\"")?
+      let marker = fp"{home}/.local/state/audit-jstack/last-audit"
+      marker.parent().mkdir(parents: true)?
+      marker.write(f"{after}\n")?
+      let dry = invoke(home, ["--dry-run", "--json"])?
+      xsh_test.same_int(dry.err, dry.code, 0)?
+      xsh_test.has("the last audit is the default cutoff", dry.out, f"\"cutoff\": \"{after}\"")?
+      check_presence(older, true)?
+      let aged = invoke(home, ["14d"])?
+      xsh_test.same_int(aged.err, aged.code, 0)?
+      check_presence(older, true)?
+      let real = invoke(home, [f"--before={between}"])?
+      xsh_test.same_int(real.err, real.code, 0)?
+      check_presence(older, false)?
+      check_presence(newer, true)?
+      let _ = invoke(home, [])?
+      check_presence(newer, false)?
+      marker.write("yesterday\n")?
+      let broken = invoke(home, ["--dry-run"])?
+      xsh_test.same_int("a malformed last-audit file", broken.code, 2)?
+      xsh_test.has("a malformed last-audit file", broken.err, "invalid time 'yesterday'")?
+      for argv in [["--before", "2026-12-17"], ["--before", "2026-02-30T00:00:00Z"], ["--before", between, "7d"], ["--before"]] {
+        let result = invoke(home, argv)?
+        xsh_test.same_int(argv.join(" "), result.code, 2)?
+      }
+      Ok()
+    }
     "invalid-age-is-a-usage-error" => {
       for value in ["0d", "7", "7y", "-1d"] {
         let result = invoke(home, [value])?
@@ -209,7 +243,7 @@ let cases = if args.len() > 0 { args } else {[
   "removes-only-sessions-older-than-the-default-week-in-every-harness", "muse-projections-age-out-with-their-sessions",
   "a-session-directory-with-a-recent-file-is-kept", "dry-run-reports-without-removing",
   "unqualified-copilot-state-is-preserved-and-reported", "age-argument-moves-the-cutoff",
-  "symlinked-entries-and-roots-are-never-followed", "hidden-entries-match-and-directory-sizes-add-up", "invalid-age-is-a-usage-error",
+  "symlinked-entries-and-roots-are-never-followed", "hidden-entries-match-and-directory-sizes-add-up", "before-and-the-last-audit-move-the-cutoff", "invalid-age-is-a-usage-error",
 ]}
 var failures = 0
 for name in cases {

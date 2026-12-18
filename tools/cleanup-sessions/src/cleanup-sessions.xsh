@@ -1,28 +1,34 @@
 ##! Remove agent harness session data last modified before a cutoff.
 
-const HELP = """usage: cleanup-sessions [-h] [-n] [--json] [AGE]
+const HELP = """usage: cleanup-sessions [-h] [-n] [--json] [--before TIME | AGE]
 
 Remove session transcripts and per-session state from Claude, Codex, Pi, Muse,
-Antigravity, FX and OpenCode when last modified before AGE ago.
+Antigravity, FX and OpenCode when last modified before a cutoff: AGE ago, TIME,
+or by default the last completed /audit-jstack run recorded in
+~/.local/state/audit-jstack/last-audit (7d ago when that file is absent).
 
 positional arguments:
-  AGE            minimum age such as 30m, 12h, 7d or 2w (default 7d)
+  AGE            minimum age such as 30m, 12h, 7d or 2w
 
 options:
   -h, --help     show this help message and exit
   -n, --dry-run  report what would be removed without removing it
   --json         print one JSON object instead of text
+  --before TIME  remove what was last modified before TIME (UTC, such as
+                 2026-12-17T21:00:00Z)
 
 Devin and the Copilot pilot are not covered. Exit status: 0 success, 1 a
 removal failed, 2 usage error.
 """
-const USAGE = "usage: cleanup-sessions [-h] [-n] [--json] [AGE]"
+const USAGE = "usage: cleanup-sessions [-h] [-n] [--json] [--before TIME | AGE]"
+const TIMESTAMP_PATTERN = rx"^([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})Z$"
+const LAST_AUDIT = ".local/state/audit-jstack/last-audit"
 const AGE_PATTERN = rx"^([1-9][0-9]*)([mhdw])$"
 const NEGATIVE_NUMBER = rx"^-[0-9]"
 const DEFAULT_AGE = 604800
 const OPENCODE_DB = ".local/share/opencode/opencode.db"
 const HARNESSES = ["claude", "codex", "pi", "muse", "antigravity", "fx", "opencode"]
-const LONG_OPTIONS = ["--help", "--dry-run", "--json"]
+const LONG_OPTIONS = ["--help", "--dry-run", "--json", "--before"]
 const NANOSECONDS = 1000000000
 
 error UsageError = Invalid
@@ -30,7 +36,8 @@ error UsageError = Invalid
 type Tree = {harness: Str, root: Str, segments: List[Str], want_dir: Bool}
 type Report = {harness: Str, removed: Int, bytes: Int, errors: List[Str], skipped: Str?}
 type Newest = {latest: Int, size: Int}
-type Cli = {age: Int, dry_run: Bool, json: Bool, help: Bool}
+## The cutoff the command line chose: an age, an absolute time in nanoseconds, or neither (the last audit, else the default age).
+type Cli = {age: Int?, before: Str?, dry_run: Bool, json: Bool, help: Bool}
 
 pure tree(harness: Str, root: Str, pattern: Str) -> Tree {
   let want_dir = pattern.ends_with("/")
@@ -232,6 +239,18 @@ pure parse_age(text: Str) -> Result[Int, Error] {
   Ok(count * unit)
 }
 
+## Nanoseconds since the epoch of a UTC timestamp such as 2026-12-17T21:00:00Z.
+proc parse_timestamp(text: Str, what: Str) -> Result[Int, Error] {
+  let found = TIMESTAMP_PATTERN.captures(text)
+  let bad = UsageError.Invalid(f"{what}: invalid time '{text}': use UTC such as 2026-12-17T21:00:00Z")
+  return Err(bad) when found.len() == 0
+  let fields = [found[index].parse_int() ?? -1 for index in range(1, 7)]
+  match time.from_calendar(fields[0], fields[1], fields[2], fields[3], fields[4], fields[5], true) {
+    Ok(nanoseconds) => Ok(nanoseconds)
+    Err(_) => Err(bad)
+  }
+}
+
 pure resolve_option(name: Str) -> Result[Str?, Error] {
   for option in LONG_OPTIONS {
     return Ok(option) when option == name
@@ -243,18 +262,25 @@ pure resolve_option(name: Str) -> Result[Str?, Error] {
 }
 
 pure option_label(option: Str) -> Str {
-  if option == "--help" { "-h/--help" } else if option == "--dry-run" { "-n/--dry-run" } else { "--json" }
+  if option == "--help" { "-h/--help" } else if option == "--dry-run" { "-n/--dry-run" } else { option }
 }
 
 type Parsed = {cli: Cli, extra: List[Str]}
 
 pure parse_args(argv: List[Str]) -> Result[Parsed, Error] {
   var age: Int? = null
+  var before: Str? = null
+  var wants_before = false
   var dry_run = false
   var json_out = false
   var extra: List[Str] = []
   var only_positional = false
   for arg in argv {
+    if wants_before {
+      before = arg
+      wants_before = false
+      continue
+    }
     if !only_positional and arg == "--" {
       only_positional = true
       continue
@@ -271,14 +297,18 @@ pure parse_args(argv: List[Str]) -> Result[Parsed, Error] {
         extra += [arg]
         continue
       }
+      if option == "--before" {
+        if pieces.len() == 2 { before = pieces[1] } else { wants_before = true }
+        continue
+      }
       if pieces.len() == 2 { return Err(UsageError.Invalid(f"argument {option_label(option)}: ignored explicit argument '{pieces[1]}'")) }
-      if option == "--help" { return Ok(Parsed(cli: Cli(age: DEFAULT_AGE, dry_run: false, json: false, help: true), extra: [])) }
+      if option == "--help" { return Ok(Parsed(cli: Cli(age: null, before: null, dry_run: false, json: false, help: true), extra: [])) }
       if option == "--dry-run" { dry_run = true } else { json_out = true }
       continue
     }
     for index in range(1, arg.byte_len()) {
       let flag = arg[index..index + 1]
-      if flag == "h" { return Ok(Parsed(cli: Cli(age: DEFAULT_AGE, dry_run: false, json: false, help: true), extra: [])) }
+      if flag == "h" { return Ok(Parsed(cli: Cli(age: null, before: null, dry_run: false, json: false, help: true), extra: [])) }
       if flag == "n" {
         dry_run = true
       } else {
@@ -287,7 +317,9 @@ pure parse_args(argv: List[Str]) -> Result[Parsed, Error] {
       }
     }
   }
-  Ok(Parsed(cli: Cli(age: age ?? DEFAULT_AGE, dry_run: dry_run, json: json_out, help: false), extra: extra))
+  return Err(UsageError.Invalid("argument --before: expected one argument")) when wants_before
+  return Err(UsageError.Invalid("argument --before: not allowed with argument AGE")) when before != null and age != null
+  Ok(Parsed(cli: Cli(age: age, before: before, dry_run: dry_run, json: json_out, help: false), extra: extra))
 }
 
 proc replace_report(reports: List[Report], update: Report) -> List[Report] {
@@ -324,6 +356,16 @@ proc emit_text(cutoff: Int, dry_run: Bool, reports: List[Report]) -> Result[Unit
   Ok()
 }
 
+## The cutoff in nanoseconds: --before, AGE, the recorded end of the last completed audit, or DEFAULT_AGE ago.
+proc choose_cutoff(home: Path, options: Cli) -> Result[Int, Error] {
+  if let before = options.before { return parse_timestamp(before, "argument --before") }
+  let now = time.now() * 1000000
+  if let age = options.age { return Ok(now - age * NANOSECONDS) }
+  let marker = fp"{home}/{LAST_AUDIT}"
+  return Ok(now - DEFAULT_AGE * NANOSECONDS) when !(fs.stat(marker, follow_symlinks: false) is Ok(_))
+  parse_timestamp(marker.read_text()?.trim(), marker.display())
+}
+
 proc run_cli(argv: List[Str]) -> Result[Int, Error] {
   let parsed = match parse_args(argv) {
     Ok(found) => found
@@ -345,7 +387,14 @@ proc run_cli(argv: List[Str]) -> Result[Int, Error] {
   }
   let configured = env.get("HOME") ?? ""
   let home = if configured == "" { user.current()?.home } else { Path(configured) }
-  let cutoff = time.now() * 1000000 - parsed.cli.age * NANOSECONDS
+  let cutoff = match choose_cutoff(home, parsed.cli) {
+    Ok(found) => found
+    Err(UsageError.Invalid {message: message}) => {
+      eprint f"cleanup-sessions: error: {message}"
+      return Ok(2)
+    }
+    Err(failure) => { return Err(failure) }
+  }
   var reports = [Report(harness: name, removed: 0, bytes: 0, errors: [], skipped: null) for name in HARNESSES]
   for entry in trees() {
     reports = replace_report(reports, clean_tree(home, entry, cutoff, parsed.cli.dry_run)?)
