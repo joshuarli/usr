@@ -299,6 +299,7 @@ proc a_missing_file_command_warns_about_kept_launchers(c: xp.Case) -> Result[Uni
   Ok()
 }
 
+const CLAUDE_LATEST = "https://downloads.claude.ai/claude-code-releases/latest"
 const ZEROS = "0000000000000000000000000000000000000000000000000000000000000000"
 
 proc required_codex() -> List[rig.Member] {
@@ -1343,6 +1344,62 @@ proc latest_harness_does_not_download_current_asset(c: xp.Case) -> Result[Unit, 
   Ok()
 }
 
+type ClaudeChannel = {name: Str, installed: Str, served: Str?, refused: Bool, stderr: List[Str]}
+
+proc lay_out_claude(c: xp.Case, target: Str) -> Result[Unit, Error] {
+  begin(c)?
+  rig.write(c, target, PROGRAM)?
+  rig.link(c, ".local/bin/claude", rig.home(c, target).display())
+}
+
+proc serve_claude_latest(c: xp.Case, served: Str?, refused: Bool) -> Result[Unit, Error] {
+  if refused { return rig.refuse(c, CLAUDE_LATEST, 503) }
+  if let text = served { return rig.put_text(c, CLAUDE_LATEST, text) }
+  rig.unserve(c, CLAUDE_LATEST)
+}
+
+proc claude_updates_a_native_install_to_the_latest_release(c: xp.Case) -> Result[Unit, Error] {
+  start(c)?
+  rig.use_platform(c, .Darwin)?
+  let versions = ".local/share/claude/versions"
+  let newer = f"{c.root}/home/{versions}/2.1.0"
+  lay_out_claude(c, f"{versions}/2.0.0")?
+  let _ = claude(c, linked(newer))?
+  serve_claude_latest(c, "2.1.0\n", false)?
+  let updated = step_unchecked(c, ["claude"], 0)?
+  same("update", [updated.stderr[0], updated.stderr[updated.stderr.len() - 1]],
+       ["↓ Updating Claude Code 2.0.0 to 2.1.0 with the native installer ...", f"✓ Installed Claude Code ({c.root}/home/.local/bin/claude)"])?
+  same("update script", updated.commands[0..1], ["script latest"])?
+  xp.same("updated launcher", rig.home(c, ".local/bin/claude").resolve()?.display(), rig.home(c, f"{versions}/2.1.0").resolve()?.display())?
+  let rows = [
+    ClaudeChannel(name: "current", installed: f"{versions}/2.1.0", served: "2.1.0", refused: false, stderr: ["· claude is current (2.1.0)"]),
+    ClaudeChannel(name: "newer than the channel", installed: f"{versions}/2.2.0", served: "2.1.0", refused: false, stderr: ["· claude is current (2.2.0)"]),
+    ClaudeChannel(name: "offline", installed: f"{versions}/2.0.0", served: null, refused: false, stderr: ["· claude is installed"]),
+    ClaudeChannel(name: "refused", installed: f"{versions}/2.0.0", served: null, refused: true, stderr: ["· claude is installed"]),
+    ClaudeChannel(name: "malformed", installed: f"{versions}/2.0.0", served: "<html>", refused: false, stderr: ["· claude is installed"]),
+    ClaudeChannel(name: "foreign", installed: "elsewhere/claude", served: "9.9.9", refused: false, stderr: ["· claude is installed"]),
+  ]
+  for row in rows {
+    lay_out_claude(c, row.installed)?
+    serve_claude_latest(c, row.served, row.refused)?
+    let seen = step_unchecked(c, ["claude"], 0)?
+    same(row.name, seen.stderr, row.stderr)?
+    same(f"{row.name} commands", seen.commands, [])?
+  }
+  rig.clear_urls(c)?
+  rig.use_platform(c, .Linux)?
+  rig.switch(c, {codex: false, opencode: false, pi: false, "subagent-bridge": false})?
+  rig.setenv(c, "DL_PROFILE", "desktop")?
+  let details = [["2.1.0", "installed 2.0.0, latest 2.1.0 (update available)"], ["2.0.0", "installed 2.0.0 (current)"], ["", "installed 2.0.0, latest release unknown"]]
+  for pair in details {
+    lay_out_claude(c, f"{versions}/2.0.0")?
+    serve_claude_latest(c, if pair[0] == "" { null } else { pair[0] }, false)?
+    let ran = rig.sync(c, ["plan"], 0)?
+    xp.expect(plan_line(ran.out, "claude", pair[1])?, f"no tool:claude line with {pair[1]}")?
+  }
+  Ok()
+}
+
 proc a_corrupted_fixture_fails_the_replay(c: xp.Case) -> Result[Unit, Error] {
   start(c)?
   rig.use_platform(c, .Linux)?
@@ -1412,6 +1469,7 @@ const UNRECORDED = [
   "test_latest_harness_keeps_old_install_on_bad_digest",
   "test_latest_harness_does_not_download_current_asset",
   "test_plan_reports_harness_release_status",
+  "test_claude_updates_a_native_install_to_the_latest_release",
 ]
 
 proc dispatch(c: xp.Case) -> Result[Unit, Error] {
@@ -1445,6 +1503,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "test_latest_harness_keeps_old_install_on_bad_digest" => latest_harness_keeps_old_install_on_bad_digest(c)
     "test_latest_harness_does_not_download_current_asset" => latest_harness_does_not_download_current_asset(c)
     "test_plan_reports_harness_release_status" => plan_reports_harness_release_status(c)
+    "test_claude_updates_a_native_install_to_the_latest_release" => claude_updates_a_native_install_to_the_latest_release(c)
     "test_a_corrupted_fixture_fails_the_replay" => a_corrupted_fixture_fails_the_replay(c)
     else => xp.fail(f"unknown case: {c.name}")
   }

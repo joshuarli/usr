@@ -1,4 +1,4 @@
-##! Install the claude, codex, devin and opencode harnesses as Python sync's installer does.
+##! Install the claude, codex, devin and opencode harnesses and update installs they identify to the latest release.
 
 use sync_fetch
 use sync_inventory
@@ -10,6 +10,7 @@ use sync_release_tools
 const MIRROR_BASE = "https://mirror.17166969.xyz/current"
 const DEVIN_BASE = "https://static.devin.ai/cli"
 const MAX_BODY = 4294967296
+const CLAUDE_RELEASES = "https://downloads.claude.ai/claude-code-releases"
 const CLAUDE_INSTALL_SHA256 = "82bf06bb220afb73889ebbaf7e6a06ac90fd245a5ece66d962d37205513b827d"
 const VERSION_CORE = "[0-9]{1,9}\\.[0-9]{1,9}\\.[0-9]{1,9}"
 
@@ -250,19 +251,37 @@ proc recorded_version(site: sync_locked.Site, tool: Str) -> Result[Str, Error] {
   Ok(if regex.compile(f"^{VERSION_CORE}(-[A-Za-z0-9.-]+)?$")?.matches(version) { version } else { "" })
 }
 
-## Report the version of a runnable Codex or OpenCode launcher. Release lookup failures are informational.
+proc claude_native_version(site: sync_locked.Site) -> Result[Str, Error] {
+  let launcher = fp"{site.dest}/claude"
+  return Ok("") when !is_link(launcher)
+  var target = sync_locked.link_text(launcher)
+  if target != "" and !target.starts_with("/") { target = f"{site.dest}/{target}" }
+  let prefix = f"{site.data}/claude/versions/"
+  let resolved = normal(target)
+  return Ok("") when "/../" in f"{resolved}/" or !resolved.starts_with(prefix)
+  let version = resolved[prefix.count_chars()..]
+  Ok(if regex.compile(f"^{VERSION_CORE}$")?.matches(version) { version } else { "" })
+}
+
+proc claude_latest() -> Result[Str, Error] {
+  let text = sync_release.fetch_text(f"{CLAUDE_RELEASES}/latest").trim()
+  Ok(if regex.compile(f"^{VERSION_CORE}$")?.matches(text) { text } else { "" })
+}
+
+## Report the version of a runnable Claude Code, Codex or OpenCode launcher. Release lookup failures are informational.
 export proc version_detail(site: sync_locked.Site, tool: Str, query_latest: Bool) -> Str {
-  let recorded = recorded_version(site, tool) ?? ""
-  let prefix = if tool == "codex" { "codex-cli " } else { "" }
-  let have = if recorded != "" { recorded } else { installed_version(site, fp"{site.dest}/{tool}", prefix) ?? "" }
+  let have = if tool == "claude" { claude_native_version(site) ?? "" } else {
+    let recorded = recorded_version(site, tool) ?? ""
+    let prefix = if tool == "codex" { "codex-cli " } else { "" }
+    if recorded != "" { recorded } else { installed_version(site, fp"{site.dest}/{tool}", prefix) ?? "" }
+  }
   let detail = if have == "" { "installed (version unknown)" } else { f"installed {have}" }
   if !query_latest { return detail }
-  if let release = github_release(tool) {
-    if have == "" { return f"{detail}, latest {release.version}" }
-    if current_version(have, release.version) { return f"{detail} (current)" }
-    return f"{detail}, latest {release.version} (update available)"
-  }
-  f"{detail}, latest release unknown"
+  let latest = if tool == "claude" { claude_latest() ?? "" } else if let release = github_release(tool) { release.version } else { "" }
+  if latest == "" { return f"{detail}, latest release unknown" }
+  if have == "" { return f"{detail}, latest {latest}" }
+  if current_version(have, latest) { return f"{detail} (current)" }
+  f"{detail}, latest {latest} (update available)"
 }
 
 pure trim_slashes(name: Str) -> Str {
@@ -383,12 +402,18 @@ proc claude_legacy(site: sync_locked.Site) -> Result[Bool, Error] {
 }
 
 proc install_claude(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
+  var upgrade = ""
   if installed(site, "claude") and !claude_legacy(site)? {
-    warn_unidentified(site, "claude", "Claude")?
-    sync_locked.current(site, "claude is installed")
-    return Ok(sync_locked.UNCHANGED)
+    let have = claude_native_version(site)?
+    let latest = if have == "" { "" } else { claude_latest()? }
+    if have == "" or latest == "" or current_version(have, latest) {
+      warn_unidentified(site, "claude", "Claude")?
+      sync_locked.current(site, if latest == "" { "claude is installed" } else { f"claude is current ({have})" })
+      return Ok(sync_locked.UNCHANGED)
+    }
+    upgrade = f"Updating Claude Code {have} to {latest} with the native installer ..."
   }
-  sync_locked.fetching(site, "Installing Claude Code with the native installer ...")
+  sync_locked.fetching(site, if upgrade == "" { "Installing Claude Code with the native installer ..." } else { upgrade })
   let scratch = fs.tempdir()?
   defer { scratch.close()? }
   let script = mirror_script(site, "claude", "claude-install", CLAUDE_INSTALL_SHA256, scratch.host_path()?)?
