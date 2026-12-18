@@ -87,6 +87,18 @@ test("preflight fails closed on missing key, missing ZDR inventory, and HTTP err
   clearOpenRouterPreflightCache()
 })
 
+test("the default fetch sends the key to the key check and to nothing else", async t => {
+  clearOpenRouterPreflightCache()
+  t.after(clearOpenRouterPreflightCache)
+  const sent: Array<[string, string | null]> = []
+  t.mock.method(globalThis, "fetch", async (url: string, init?: RequestInit) => {
+    sent.push([new URL(url).pathname, new Headers(init?.headers).get("authorization")])
+    return Response.json(url.endsWith("/auth/key") ? keyOk : zdrOk)
+  })
+  await preflightOpenRouter({ key: KEY, now: NOW })
+  assert.deepEqual(sent, [["/api/v1/endpoints/zdr", null], ["/api/v1/auth/key", "Bearer " + KEY]])
+})
+
 test("key resolution accepts only well-shaped OpenRouter keys already in the environment", () => {
   assert.equal(ensureOpenRouterApiKey({ OPENROUTER_API_KEY: KEY }), true)
   const savedPath = process.env.PATH

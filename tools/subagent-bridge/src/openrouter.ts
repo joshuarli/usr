@@ -138,7 +138,7 @@ export async function preflightOpenRouter(deps: {
   const ttlMs = deps.ttlMs ?? OPENROUTER_PREFLIGHT_TTL_MS
   if (cached && now - cached.at < ttlMs && now >= cached.at) return cached.result
   if (!deps.key) throw new Error(OPENROUTER_MISSING_KEY)
-  const fetchFn: OpenRouterFetch = deps.fetchFn ?? (url => fetch(url, { signal: AbortSignal.timeout(10_000) }))
+  const fetchFn: OpenRouterFetch = deps.fetchFn ?? fetch
   const zdrResponse = await fetchFn(`${OPENROUTER_BASE_URL}/endpoints/zdr`, { signal: AbortSignal.timeout(10_000) })
   if (!zdrResponse.ok) throw new Error(`OpenRouter ZDR inventory request failed (HTTP ${zdrResponse.status}); admission refused`)
   const eligibility = openRouterZdrEligibility(await zdrResponse.json())
