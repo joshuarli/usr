@@ -690,11 +690,11 @@ proc scratch_work(label: Str) -> Result[Path, Error] {
   Ok(Path(must(["mktemp", "-d", f"{root}/.work/tmp/{label}-XXXXXXXX"])?.trim()))
 }
 
-## The unattended runner needs no provider: --dry-run lists every case on the
-## worker pin, and an unknown case or version is refused before any fixture
-## is prepared. Live scoring is exercised only by a credentialed run.
+## The unattended runner needs no provider or installed pi: --dry-run lists every
+## case on the worker pin, and an unknown case or version is refused before any
+## fixture is prepared. Live scoring is exercised only by a credentialed run.
 proc eval_runner_dry_run_lists_cases_and_refuses_bad_arguments() -> Result[Unit, Error] {
-  let all = cmd(["sh", eval_runner.display(), "--dry-run"])?
+  let all = cmd(["sh", eval_runner.display(), "--dry-run"], overlay: {PATH: "/usr/bin:/bin:/usr/sbin:/sbin"})?
   ok(all, "dry-run all")?
   for needle in ["trivial-edit fixture=trivial version=candidate model=opencode-go/deepseek-v4.1-flash thinking=high tools=default",
                  "investigation fixture=read-only version=candidate model=opencode-go/deepseek-v4.1-flash thinking=high tools=read,grep,find,ls",

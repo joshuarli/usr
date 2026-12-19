@@ -1,10 +1,7 @@
 ---
 name: sentry-cli
 version: 0.49.0
-description: Guide for using the Sentry CLI to interact with Sentry from the command line. Use when the user asks about viewing issues, events, projects, organizations, making API calls, or authenticating with Sentry via CLI.
-requires:
-  bins: ["sentry"]
-  auth: true
+description: Guide for using the Sentry CLI to interact with Sentry from the command line. Use when the user asks about viewing issues, events, projects, organizations, making API calls, or authenticating with Sentry via CLI. Skip Sentry SDK setup in application code and deploy monitoring.
 ---
 
 # Sentry CLI Usage Guide
@@ -67,7 +64,7 @@ The CLI uses semantic exit codes. Key ranges for agents:
 | 60–69 | Command-specific | Check stderr for details |
 | 252 | Invalid argument | Check the command's `--help` and fix the argument |
 
-See [Exit Codes](/exit-codes/) for the complete reference.
+See [Exit Codes](https://cli.sentry.dev/exit-codes/) for the complete reference.
 
 ### Workflow Patterns
 

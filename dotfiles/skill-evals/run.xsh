@@ -338,7 +338,7 @@ proc dispatch(argv: List[Str]) -> Result[Int, Error] {
   let raw_out = if out_dir == "" { fp"{root}/.work/tmp/skill-evals" } else { Path(out_dir) }
   raw_out.mkdir(parents: true)?
   let out = raw_out.resolve()?
-  let harness_revision = run_capture(["pi", "--version"], p".", 30s)?.out.trim()
+  let harness_revision = if dry { "" } else { run_capture(["pi", "--version"], p".", 30s)?.out.trim() }
   var records: List[EvalRecord] = []
   for id in selected {
     var case: EvalCase? = null
