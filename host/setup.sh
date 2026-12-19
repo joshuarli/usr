@@ -217,7 +217,9 @@ setup_alpine() {
             dest=$HOME/usr
         fi
     fi
-    bootstrap_git -C "$dest" pull --ff-only || die "could not update $dest; pull it by hand"
+    # Run as root with GIT_CONFIG_GLOBAL=/dev/null, so name the checkout safe
+    # explicitly: a user-owned clone is otherwise refused as dubious ownership.
+    bootstrap_git -c "safe.directory=$dest" -C "$dest" pull --ff-only || die "could not update $dest; pull it by hand"
 
     say 'provisioning Alpine'
     if [ -z "${TS_AUTHKEY:-}" ] && [ -t 2 ]; then
