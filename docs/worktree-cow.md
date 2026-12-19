@@ -116,8 +116,10 @@ p95 probe of 54.8 ms against 29.0 ms idle (max 100.6 ms). It still handles only
 tracked files, so it does not address the ignored build caches that dominate
 duplication, and it adds a second checkout/index implementation.
 
-`worktree-prepare-test.xsh` passes all 23 cases on APFS, Btrfs, XFS, ext4 and
-Alpine musl on overlayfs. On ext4 the default run exits 0 after skipping every
+The earlier Python implementation's 23-case `worktree-prepare-test.xsh` passed on
+APFS, Btrfs, XFS, ext4 and Alpine musl on overlayfs. The XSH port (tools/worktree-prepare)
+runs 26 cases and has passed on Linux ext4 and tmpfs; the APFS, Btrfs and XFS runs
+of the port are pending, since this host cannot clone. On ext4 the default run exits 0 after skipping every
 cache path without writing bytes; only the explicit fallback copied 272 MB.
 
 **Decision:** keep the implemented allowlist seeding as the CoW backend. It is

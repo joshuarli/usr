@@ -97,7 +97,7 @@ const ORCHESTRATE = Area(label: "`orchestrate` skill")
 const INSTRUCTIONS = Area(label: "instruction profiles and their harness adapters")
 const HOOKS = Area(label: "git hooks and worktree helpers")
 const PUSH_GUARD = Area(label: "the repository pre-push hook (`.githooks`)")
-const PY_ALLOWLIST = Area(label: "a Python file or the Python allowlist (`tools/python-allowlist`)")
+const PY_ALLOWLIST = Area(label: "a Python file, a Python-shebang script or the Python allowlist (`tools/python-allowlist`)")
 const XSH_FS_LINT = Area(label: "an XSH file under `tools/sync` or the file-system lint baseline (`tools/xsh-fs-lint`)")
 const ZSH = Area(label: "zsh shim")
 const SH_SHIM = Area(label: "`sh` shim and shared shell environment")
@@ -389,7 +389,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       "dotfiles/base/.local/bin/reset-agent-home", "dotfiles/reset-agents-test.sh"]),
     chk("pre-push", [HOOKS], ["sh", "pre-push-test.sh"], ["dotfiles/base/.config/git/hooks/", "dotfiles/pre-push-test.sh"], cwd: "dotfiles"),
     chk("pre-push-checks", [PUSH_GUARD], ["sh", ".githooks/pre-push-test.sh"], [".githooks/"], tmpdir: true),
-    chk("python-allowlist", [PY_ALLOWLIST], ["sh", "tools/python-allowlist/check.sh"], ["*.py", "tools/python-allowlist/"], lint: true),
+    chk("python-allowlist", [PY_ALLOWLIST], ["sh", "tools/python-allowlist/check.sh"], ["*", "tools/python-allowlist/"], lint: true),
     chk("python-allowlist-test", [PY_ALLOWLIST], ["sh", "tools/python-allowlist/check-test.sh"], ["tools/python-allowlist/"], tmpdir: true),
     chk("xsh-fs-lint", [XSH_FS_LINT], ["sh", "tools/xsh-fs-lint/check.sh"], ["tools/sync/*.xsh", "tools/xsh-fs-lint/"], lint: true),
     chk("xsh-fs-lint-test", [XSH_FS_LINT], ["sh", "tools/xsh-fs-lint/check-test.sh"], ["tools/xsh-fs-lint/"], tmpdir: true),
@@ -398,7 +398,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("worktree-retire", [HOOKS], xt("worktree-retire", []), ["dotfiles/base/.local/bin/worktree-create", "dotfiles/base/.local/bin/worktree-retire",
       "tools/worktree-retire/", "dotfiles/worktree-retire-test.xsh", @XSH_TEST], tmpdir: true),
     chk("worktree-prepare", [HOOKS], xt("worktree-prepare", []), ["dotfiles/base/.local/bin/worktree-create", "dotfiles/base/.local/bin/worktree-prepare",
-      "dotfiles/worktree-prepare-test.xsh", @XSH_TEST, "docs/worktree-cow.md", "docs/sync.md"], tmpdir: true),
+      "tools/worktree-prepare/", "dotfiles/worktree-prepare-test.xsh", @XSH_TEST, "docs/worktree-cow.md", "docs/sync.md"], tmpdir: true),
     chk("disk-pressure", [HOOKS], xt("disk-pressure", []), ["dotfiles/base/.local/bin/agent-disk-pressure", "dotfiles/disk-pressure-test.xsh", @XSH_TEST,
       "dotfiles/base/.codex/config.toml", "dotfiles/base/.claude/settings.json", "docs/agent-disk-pressure.md"], tmpdir: true),
     chk("pi-disk-pressure", [HOOKS], ["node", "dotfiles/pi-disk-pressure-test.mjs"], ["dotfiles/base/.pi/agent/extensions/disk-pressure.js",
