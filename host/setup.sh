@@ -217,11 +217,17 @@ setup_alpine() {
             dest=$HOME/usr
         fi
     fi
-    # Run as root with GIT_CONFIG_GLOBAL=/dev/null, so name the checkout safe
-    # explicitly: a user-owned clone is otherwise refused as dubious ownership.
     # Fetch, not pull: a bundle clone sits on a detached HEAD with no upstream
     # to merge into, and the bundle already holds the revision to provision.
-    bootstrap_git -c "safe.directory=$dest" -C "$dest" fetch --all --tags --prune || die "could not update $dest; pull it by hand"
+    # Run as the setup user when root so fetch metadata stays user-owned; a
+    # root fetch leaves root-owned .git files in a user checkout.
+    fetch_user=${USER_NAME:-josh}
+    if [ "$(id -u)" -eq 0 ] && [ "$(id -u "$fetch_user" 2>/dev/null || echo 1)" != 0 ]; then
+        su -l -s /bin/sh "$fetch_user" -c "cd '$dest' && GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git fetch --all --tags --prune" ||
+            die "could not update $dest; pull it by hand"
+    else
+        bootstrap_git -C "$dest" fetch --all --tags --prune || die "could not update $dest; pull it by hand"
+    fi
 
     say 'provisioning Alpine'
     if [ -z "${TS_AUTHKEY:-}" ] && [ -t 2 ]; then
