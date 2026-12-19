@@ -170,7 +170,7 @@ test("FX interactive settings and native profiles derive from the shared Go pin 
     const settingsText = byPath.get(settingsPath)!
     const settings = JSON.parse(settingsText)
     assert.equal(settings.provider, "opencode-go")
-    assert.equal(settings.credential_source, "ai_gateway_api_key")
+    assert.equal("credential_source" in settings, false)
     assert.deepEqual(settings.models, { "opencode-go": "deepseek-v4.1-flash" })
     assert.equal(settings.effort, "high")
     assert.equal(settings.permission_mode, "auto")

@@ -37,12 +37,12 @@ in the existing picker:
 | FX | `gateway` | `deepseek/deepseek-v4.1-flash-1214` |
 
 OpenCode's managed V2 config declares the native provider. Pi already supplies
-the provider and catalog itself. The generated FX settings select
-`credential_source: ai_gateway_api_key` for native Gateway requests, leaving the
-OpenCode Go connection, default and native tier pins unchanged. The slimmed
-Laputa FX build requires the separate upstream-compatible native Gateway
-restoration before use; do not introduce a custom provider or a second auth
-mechanism to work around it.
+the provider and catalog itself. FX reads `AI_GATEWAY_API_KEY` when its
+`gateway` provider is selected, so the generated FX settings do not name a
+credential source: an FX build without the Gateway rejects the whole settings
+file when `credential_source` is `ai_gateway_api_key`. The pinned FX release does
+not include the Gateway; it needs a release built after the Gateway was restored.
+Do not introduce a custom provider or a second auth mechanism to work around it.
 
 If a previous login supplied a regular Gateway key, remove that saved Gateway
 credential or replace it with the restricted key using the harness's native
