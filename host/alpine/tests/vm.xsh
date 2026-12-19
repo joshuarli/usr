@@ -310,7 +310,7 @@ proc ensure_iso(rig: Rig) -> Result[Unit, Error> {
 
 proc setup_work(rig: Rig) -> Result[Unit, Error> {
   fp"{rig.work}/share".mkdir(parents: true)?
-  let root = fp"{rig.here}/../..".resolve()?
+  let root = fp"{rig.here}/../../..".resolve()?
   let bundle = run.capture --text git -C $root bundle create -q fp"{rig.work}/share/usr.bundle" "HEAD"?
   if !bundle.status.ok { return Err(fail("git bundle create failed")) }
   fp"{rig.here}/answers".copy(to: fp"{rig.work}/share/answers")?
@@ -332,7 +332,7 @@ proc main() -> Result[Int, Error> {
     other => other,
   }
   let arch = if arch_env == "" { host_arch } else { arch_env }
-  let root = fp"{here}/../..".resolve()?
+  let root = fp"{here}/../../..".resolve()?
   let work = fp"{root}/.work/vm-{arch}"
   let target = vm_qemu.host_qemu_target()?
   let config = vm_qemu.qemu_config(target)?
