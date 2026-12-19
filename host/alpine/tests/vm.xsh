@@ -101,6 +101,7 @@ proc run_code(rig: Rig, command: Str, timeout_ms: Int = 300000) -> Result[Int, E
 proc bridge_serial(rig: Rig) -> Result[ProcessHandle, Error> {
   let fifo = fp"{rig.work}/console.fifo"
   let _ = run.capture --text mkfifo -m 600 fp"{fifo}"?
+  fifo_fd = unix.open_fd(fifo, write: true)?
   let script = fp"{rig.work}/bridge.sh"
   script.write(f"""#!/bin/sh
 while true; do
