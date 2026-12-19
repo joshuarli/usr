@@ -74,9 +74,6 @@ export proc qemu_firmware(value: QemuConfig) -> Result[QemuFirmware, Error> {
   } else {
     fp"{share}/edk2-i386-vars.fd"
   }
-  if !(vars.exists()? and vars.is_file()?) {
-    return Err(VmError.Refusal(f"QEMU UEFI firmware is missing: {vars}"))
-  }
   {code, vars}
 }
 
