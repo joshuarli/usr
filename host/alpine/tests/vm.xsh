@@ -368,6 +368,7 @@ proc graphical(rig: Rig, marks: List[Str]) -> Result[List[Str], Error> {
   type_tty1(rig, "josh", "Password:")?
   time.sleep(1s)?
   vm_qmp.qmp_run(fp"{rig.work}/qmp.sock", vm_qmp.type_steps(USER_PW + "\n")?, 30000)?
+  must(rig, "for i in $(seq 90); do tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q 'login:$' || break; sleep 1; done; ! tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q 'login:$'", 120000)?
   must(rig, "for i in $(seq 90); do pidof dwl >/dev/null && pidof ghostty-custom >/dev/null && pidof ish >/dev/null && break; sleep 1; done; pidof dwl >/dev/null && pidof ghostty-custom >/dev/null && pidof ish >/dev/null", 120000)?
   must(rig, "test \"$(stat -c %U /run/user/$(id -u josh)/wayland-0)\" = josh")?
   for keys in [["meta_l", "ret"], ["ctrl", "ret"], ["shift", "ret"]] {
