@@ -193,6 +193,7 @@ proc login(rig: Rig) -> Result[Unit, Error> {
     } else if first < 0 {
       return Err(fail("login timed out waiting for a prompt"))
     }
+    time.sleep(1s)?
     send(rig, "stty -echo; PS1='VM# '")?
     let _ = wait_for(rig, offset, "VM# ", 30000)?
     return Ok(())
