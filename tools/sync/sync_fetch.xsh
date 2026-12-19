@@ -175,8 +175,8 @@ export proc asset_id(url: Str) -> Str {
   }
 }
 
-## Stream a URL's body into `dest`, a new file, following redirects; fail on a non-2xx status or a body over the limit.
-export proc download(url: Str, max_body_bytes: Int, dest: Path) -> Result[Unit, Error] {
+## Stream a URL's body into `dest`, a new file, following redirects; fail on a non-2xx status, a body over the limit or a server that sends nothing for `idle`.
+export proc download(url: Str, max_body_bytes: Int, dest: Path, idle: Duration = DOWNLOAD_IDLE) -> Result[Unit, Error] {
   let authorization = credential(url)?
   let fixture_map = env.get_or("SYNC_XSH_OFFLINE_URLS", "")?
   return offline_download(url, Path(fixture_map), max_body_bytes, dest, authorization) when fixture_map != ""
@@ -185,7 +185,8 @@ export proc download(url: Str, max_body_bytes: Int, dest: Path) -> Result[Unit, 
   var tries = 0
   while true {
     tries += 1
-    match net.download({url: url, dest: dest, max_body_bytes: max_body_bytes, fail_status: true, connect_timeout: CONNECT_TIMEOUT, body_idle_timeout: DOWNLOAD_IDLE, headers: sent}) {
+    match net.download({url: url, dest: dest, max_body_bytes: max_body_bytes, fail_status: true, connect_timeout: CONNECT_TIMEOUT,
+                        tls_timeout: idle, headers_timeout: idle, body_idle_timeout: idle, headers: sent}) {
       Ok(_) => return Ok()
       Err(failure) => {
         if tries >= DOWNLOAD_ATTEMPTS or !restartable(failure) { return Err(failure) }
