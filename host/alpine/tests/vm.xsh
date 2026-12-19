@@ -123,11 +123,13 @@ proc boot(rig: Rig, extra: List[Str]) -> Result[Unit, Error> {
   let _ = fp"{rig.work}/console.log".write("")?
   let launched = spawn process.command_argv(rig.config.qemu.display(), argv, stdin: p"/dev/null",
                                             stdout: fp"{rig.work}/qemu.log", stderr: fp"{rig.work}/qemu.log", detach: true)?
-  let bridge = bridge_serial(rig)?
+  bridge_pid = bridge_serial(rig)?.pid
   let _ = wait_for(rig, 0, "login:", 180000)?
-  let _ = bridge.cancel(signal: "TERM", kill_after: 2s)
   Ok()
 }
+
+## The bridge process pid, held across the boot's commands until poweroff.
+var bridge_pid: Int = -1
 
 proc login(rig: Rig) -> Result[Unit, Error> {
   let offset = console_text(rig)?.byte_len()
@@ -141,6 +143,10 @@ proc login(rig: Rig) -> Result[Unit, Error> {
 
 proc poweroff(rig: Rig) -> Result[Unit, Error> {
   send(rig, "poweroff")?
+  if bridge_pid > 0 {
+    let _ = run.capture --text kill -TERM $bridge_pid
+    bridge_pid = -1
+  }
   let deadline = time.monotonic()? + 120000000000
   while time.monotonic()? < deadline {
     let pid = fp"{rig.work}/qemu.pid".read_text()?.trim().parse_int() ?? -1
