@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 232
+Next: 233
 
 ### USR-183 · P2 · Live XSH qualification covers only links and four tools, not apply, bridge or the default tool set
 
@@ -10,6 +10,16 @@ Next: 232
 - **Fix with:** none
 - **Effort:** M
 - **Blocked by:** hardware: disposable macOS arm64 host or VM for the macOS apply lifecycle since a scratch-HOME run mutates the real brew prefix and launchd session
+
+### USR-232 · P2 · Two offline XSH suites fail on hosted macOS because a program is missing
+
+- **Area:** Sync · macOS tests
+- **Where:** tools/sync/test_xsh_ownership.xsh; tools/sync/test_xsh_tools_pi.xsh; tools/sync/sync.xsh (the parallel probe stage behind `plan` and `doctor`)
+- **Problem:** The `offline (xcode-27)` job of "Verify Pi offline setup and bridge" fails `xsh-ownership` (7 cases) and `xsh-tools-pi` (the uninstall case) at fix/offline-main 157f351d, run of 2026-12-19; the Ubuntu job passes the same revision. `plan` and `doctor` exit 1 with `sync: No such file or directory (os error 2)`, so a probe spawns a program the runner lacks. The output names only the cancelled sibling worker (`cleanup error [canceled] at sync.xsh:95:19`), not the program.
+- **Recommendation:** Make the failing probe name the program it could not start, then have the fixture supply that program or the probe report it as absent. Acceptance: both suites pass in the macOS offline job, and a missing program is named in the message on either platform.
+- **Fix with:** root-cause
+- **Effort:** S
+- **Blocked by:** hardware: a macOS arm64 host to reproduce the spawn failure
 
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
 
