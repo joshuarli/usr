@@ -9,7 +9,8 @@ const BASE = "https://build.stencil.so"
 const MAX_BINARY = 536870912
 type Pin = {schema: Int, version: Str, source: Str}
 type Target = {id: Str, name: Str}
-type Asset = {sha256: Str, size: Int}
+## The bytes and digest attested by the signed manifest.
+export type Asset = {sha256: Str, size: Int}
 
 proc refused(reason: Str) -> Error {
   sync_locked.InstallError.Skip(reason)
@@ -132,16 +133,18 @@ proc stage(site: sync_locked.Site, root: Path, p: Pin, t: Target, final: Path) -
   staging.mkdir()?
   let manifest_base = f"{BASE}/web/omp/{p.version}/omp-build-manifest.txt"
   sync_locked.fetching(site, f"Downloading signed OMP {p.version} ({t.id}) ...")
-  sync_fetch.download(manifest_base, 65536, fp"{staging}/manifest")?
-  sync_fetch.download(manifest_base + ".sig", 1024, fp"{staging}/signature")?
+  sync_fetch.download_https(manifest_base, 65536, fp"{staging}/manifest", 60s, 20s)?
+  sync_fetch.download_https(manifest_base + ".sig", 1024, fp"{staging}/signature", 60s, 20s)?
   let asset = signed_asset(root, staging, p, t)?
   let api = f"{BASE}/api/products/omp/versions/{p.version}/{t.id}"
-  let answer = json.decode(sync_fetch.get(api, 262144)?.body.utf8()?)?.require(Map[Any])?
+  let metadata = fp"{temp.host_path()?}/build.json"
+  sync_fetch.download_https(api, 262144, metadata, 60s, 20s)?
+  let answer = json.read(metadata)?.require(Map[Any])?
   let file = answer.get("file")?.require(Map[Any])?
   let url = answer.get("download")?.require(Str)?
   return Err(refused("OMP build service returned an unexpected file or URL")) when file.get("name")?.require(Str)? != t.name or !url.starts_with("https://")
   let binary = fp"{staging}/omp"
-  sync_fetch.download(url, asset.size, binary)?
+  sync_fetch.download_https(url, asset.size, binary, 600s, 30s)?
   binary.chmod(493)?
   return Err(refused("OMP binary does not match signed size and SHA-256")) when !binary_ok(binary, asset)?
   let _ = fs.copy_file(fp"{root}/tools/sync/omp-config.yml", fp"{staging}/config.yml")?
