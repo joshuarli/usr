@@ -295,7 +295,7 @@ proc reset_home(rig: Rig) -> Result[Unit, Error] {
 
 proc tools_rig(c: xp.Case, plan_target: Bool = false) -> Result[Rig, Error] {
   let base = checkout(c)?
-  copy_sources(base.root, ["usr-hook.pin.json"])?
+  copy_sources(base.root, ["usr-hook.pin.json", "omp.pin.json", "omp-release-key.pem", "omp-config.yml", "omp-launch.sh"])?
   fp"{base.root}/bin/uname".remove()?
   let triple = triple_of()?
   let lock = base.lock
@@ -722,6 +722,8 @@ proc alpine_of(tasks: List[Any]) -> Result[List[Str]?, Error] {
 proc alpine_host_setup_from_the_host_root(c: xp.Case) -> Result[Unit, Error] {
   let rig = home_rig(c)?
   fp"{rig.root}/bin/uname".remove()?
+  # The real uname stays, so the libc must not come from the machine that runs the test: OMP is planned on musl Linux only.
+  script(rig.root, "bin/ldd", "#!/bin/sh\nprintf 'ldd (GNU libc) 2.39\\n'\n")?
   xp.expect(alpine_of(observe(c, rig, ["plan", "--json"])?)? == null, "host:alpine is planned on a bare host root")?
   let host_root = fp"{rig.root}/host-root"
   fp"{host_root}/etc/unbound".mkdir(parents: true)?
