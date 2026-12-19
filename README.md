@@ -38,9 +38,9 @@ verification.
 
 ## Vercel Token Pass
 
-Use `token-pass pi`, `token-pass opencode`, or `token-pass fx` with a single
-vault-managed, subscription-only Gateway key. See [Token Pass setup and
-qualification](docs/token-pass.md). Existing default routes are unchanged.
+Pi, OpenCode and FX use their native AI Gateway providers with a shared
+`AI_GATEWAY_API_KEY`. See [setup](docs/token-pass.md). No launcher or Vercel
+CLI is required; the existing default models and worker routes are unchanged.
 
 ## Install
 

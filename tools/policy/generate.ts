@@ -525,6 +525,7 @@ function fxSettings(policy: Policy): string {
     session_titles: false,
     context: true,
     experimental: { hooks: true },
+    credential_source: "ai_gateway_api_key",
   }, null, 2) + "\n"
 }
 

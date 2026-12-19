@@ -1,58 +1,69 @@
 # Vercel Token Pass
 
-Use a separate, restricted Vercel AI Gateway credential for subscription-backed
-inference. No Vercel CLI, npm setup, linked Vercel project, local proxy, or
-per-harness copy of the secret is needed.
+The subscription uses the existing AI Gateway provider in each harness. No
+new command, wrapper, extension, proxy, Node package or Vercel CLI is required.
 
-1. In the [AI Gateway dashboard](https://vercel.com/dashboard), select the team
-   with Token Pass and create an API key with **Restrict to Token Pass only**
-   under Advanced Configuration. A regular Gateway key is not a substitute:
-   the restriction is what prevents metered provider fallback. Check the team
-   and key scope in the dashboard; the launcher cannot infer the scope from
-   the opaque key.
-2. Store it with the existing secret manager: `vault set VERCEL_TOKEN_PASS_API_KEY`.
-3. After pulling and syncing this checkout, run:
+Create an API key in the [AI Gateway dashboard](https://vercel.com/dashboard)
+on the team holding the subscription, with **Restrict to Token Pass only**
+enabled. Do not use an ordinary metered Gateway key. The restriction is
+enforced by Vercel; the key string does not prove its billing scope.
 
-   ```sh
-   token-pass pi
-   token-pass opencode
-   token-pass fx
-   ```
+Store the key once with the existing vault:
 
-   Optionally provide one first prompt, e.g. `token-pass pi -- 'review this diff'`.
-   The initial model is the featured `deepseek/deepseek-v4.1-flash-1214`;
-   Pi and fx request High, and OpenCode uses its catalog model's selected effort.
-   The launcher does not change the standard OpenCode Go defaults or bridge
-   admission. It checks the existing harness switch before reading vault.
+```sh
+vault set VERCEL_TOKEN_PASS_API_KEY
+```
 
-The key is fetched at launch and exported as `AI_GATEWAY_API_KEY` only to that
-harness process. It is not written to a tracked file, the shell command line, or
-the persistent harness credential stores by the launcher. The harness's own
-tools and subprocesses may inherit the environment; use only trusted projects
-and hooks. The launcher rejects a higher-priority saved Pi Gateway credential,
-a Pi Gateway model override, a saved OpenCode Vercel account, or a saved fx
-credential source or endpoint; it does not delete or replace them. OpenCode
-uses a standalone server so an already-running service cannot use stale
-credentials. Normal interactive model changes or native subagents are not
-constrained by this initial route; existing tier pins remain unchanged.
+Expose it under the standard native provider variable in the environment
+where the harnesses run. For example, in a POSIX shell:
 
-The currently installed upstream fx release has a built-in Gateway provider;
-the slimmed Laputa fleet profile deliberately rejects it. Do not deploy that
-profile expecting this launcher to work until the fork's Token Pass route is
-qualified. Do not re-enable generic Gateway billing merely to make fx launch.
+```sh
+export AI_GATEWAY_API_KEY="$(vault get VERCEL_TOKEN_PASS_API_KEY)"
+```
 
-## Qualification
+This is ordinary environment provisioning, not a harness launcher. Use your
+existing private shell/session environment mechanism if you want it to persist
+between terminal sessions. Do not commit the secret or put a literal key in
+tracked JSON; automatic vault unlocks in shell startup and sync are deliberately
+not added. The harness processes and their tools can inherit this variable.
 
-- Offline: `node --test dotfiles/token-pass-test.mjs` (requires jaq). This tests
-  launch arguments, vault selection, conflicting credentials and failure paths
-  against stubs; it does not prove installed harness behavior.
-- On the actual host: run each command with a short prompt, confirm effective
-  model and credential source, and inspect the Vercel AI Gateway logs for Token
-  Pass consumption. Compare tool calls, reported thinking effort, cache reads
-  and throughput against the existing OpenCode Go route before adding an
-  automated worker lane. Do not use a regular Gateway key to test exhaustion.
+Start `pi`, `opencode` or `fx` normally and choose their native provider/model
+in the existing picker:
 
-References: [Token Pass](https://vercel.com/docs/ai-gateway/token-pass),
-[Pi credentials](https://docs.pi.dev/latest/providers),
-[OpenCode environment credentials](https://opencode.ai/docs/cli/providers/),
-[fx authentication](https://fx.sh/docs/getting-started/authentication).
+| Harness | Provider | Example model ID |
+| --- | --- | --- |
+| Pi | `vercel-ai-gateway` | `deepseek/deepseek-v4.1-flash-1214` |
+| OpenCode | `vercel` | `deepseek/deepseek-v4.1-flash-1214` |
+| FX | `gateway` | `deepseek/deepseek-v4.1-flash-1214` |
+
+OpenCode's managed V2 config declares the native provider. Pi already supplies
+the provider and catalog itself. The generated FX settings select
+`credential_source: ai_gateway_api_key` for native Gateway requests, leaving the
+OpenCode Go connection, default and native tier pins unchanged. The slimmed
+Laputa FX build requires the separate upstream-compatible native Gateway
+restoration before use; do not introduce a custom provider or a second auth
+mechanism to work around it.
+
+If a previous login supplied a regular Gateway key, remove that saved Gateway
+credential or replace it with the restricted key using the harness's native
+auth interface. Pi's saved provider credentials may override the environment.
+OpenCode V2's background server may need to be restarted after changing its
+environment; check the effective account rather than assuming a new terminal
+changes an existing server. FX must not have a conflicting gateway_endpoint
+override. Do not delete unrelated logins, configuration or sessions.
+
+The managed interactive defaults, model allowlists for delegated subagents and
+automatic bridge routes remain unchanged. A model selection for a parent does
+not automatically move its native child profiles to Gateway.
+
+## Verification
+
+After `sh sync`, use a short request in each actual installed client and confirm
+the effective credential, model and Token Pass usage in the Gateway dashboard.
+Check the provider/model appears in the installed Pi catalog and OpenCode
+integration list, and verify FX reports the environment credential source.
+Do not test quota exhaustion with a metered key. The native client behavior
+and subscription billing require this live qualification.
+
+Implementation reference:
+[Vercel coding-agent setup source](https://github.com/vercel/vercel/tree/main/internals/cli-core/src/util/ai-gateway/coding-agents/agents).

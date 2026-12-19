@@ -342,8 +342,6 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("harness-lean", [HARNESS_SHIMS], xt("harness-lean", []), [@HARNESS_SWITCHES, "dotfiles/base/.local/lib/harness-shims/",
       "dotfiles/harness-lean-test.xsh", @XSH_TEST, "dotfiles/base/.config/sh/config.sh", "dotfiles/base/.config/ish/config.ish",
       "dotfiles/base/.config/xshi/config.ini"], tmpdir: true),
-    chk("token-pass", [HARNESS_SHIMS], ["node", "--test", "dotfiles/token-pass-test.mjs"], ["dotfiles/base/.local/bin/token-pass",
-      "dotfiles/token-pass-test.mjs", "dotfiles/base/.config/opencode/opencode.json"], needs: ["node", "jaq"]),
     chk("harness-shims-shellcheck", [HARNESS_SHIMS], ["shellcheck", "-s", "sh", "{file}"], ["dotfiles/base/.local/lib/harness-shims/*"],
       needs: ["shellcheck"], per_file: true),
     chk("devin-guard", [DEVIN_GUARD], xt("devin-guard", []), ["dotfiles/base/.config/devin/config.json", "dotfiles/base/.config/devin/hooks/",

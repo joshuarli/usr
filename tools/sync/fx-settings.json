@@ -52,5 +52,6 @@
   "context": true,
   "experimental": {
     "hooks": true
-  }
+  },
+  "credential_source": "ai_gateway_api_key"
 }
