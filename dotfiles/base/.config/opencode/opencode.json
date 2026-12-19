@@ -1,6 +1,13 @@
 {
   "$schema": "https://opencode.ai/config.json",
   "model": "opencode-go/deepseek-v4.1-flash",
+  "providers": {
+    "vercel": {
+      "settings": {
+        "apiKey": "{env:AI_GATEWAY_API_KEY}"
+      }
+    }
+  },
   "shell": "/bin/bash",
   "compaction": {
     "buffer": 600000
