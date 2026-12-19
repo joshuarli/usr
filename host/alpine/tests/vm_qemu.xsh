@@ -1,134 +1,41 @@
-##! QEMU targets, argv construction, firmware discovery and disk checkpoints
-##! for the Alpine VM journey. Headless, native-accelerated where available.
+##! Alpine guest argv, checkpoint provenance, typing and screenshots on top of
+##! Buildlib's shared vm module. Headless, native-accelerated where available.
 
-use vm_qmp
+use vmlib.vm
 
-## The host half of a QEMU invocation: machine, accelerator, CPU, block
-## device and display. Mirrors the shell supervisor's selection.
-export type QemuTarget = {
-  arch: Str,
-  qemu_name: Str,
-  machine: Str,
-  accel: Str,
-  cpu: Str,
-  block_device: Str,
-}
-
-## The host executable and target used by a QEMU invocation.
-export type QemuConfig = {qemu: Path, target: QemuTarget}
-
-## The VM setup refusal: no target for the host, or missing firmware.
-export error VmError = Target(message: Str) | Refusal(message: Str)
-
-## The QEMU target for a host: the guest is the host's architecture, so it
-## runs under HVF on macOS and KVM on Linux; TCG only as a fallback.
-export pure qemu_target(os: Str, arch: Str) -> Result[QemuTarget, Error> {
-  if os == "Darwin" and arch == "aarch64" {
-    return {arch, qemu_name: "qemu-system-aarch64", machine: "virt", accel: "-accel hvf", cpu: "host", block_device: "virtio-blk-device"}
-  }
-  if os == "Linux" and arch == "aarch64" {
-    return {arch, qemu_name: "qemu-system-aarch64", machine: "virt", accel: "-accel kvm", cpu: "host", block_device: "virtio-blk-device"}
-  }
-  if os == "Linux" and arch == "x86_64" {
-    return {arch, qemu_name: "qemu-system-x86_64", machine: "q35", accel: "-accel kvm", cpu: "host,+invtsc", block_device: "virtio-blk-pci"}
-  }
-  if arch == "aarch64" {
-    return {arch, qemu_name: "qemu-system-aarch64", machine: "virt", accel: "-accel tcg", cpu: "max", block_device: "virtio-blk-device"}
-  }
-  if arch == "x86_64" {
-    return {arch, qemu_name: "qemu-system-x86_64", machine: "q35", accel: "-accel tcg", cpu: "max,+invtsc", block_device: "virtio-blk-pci"}
-  }
-  Err(VmError.Target(f"no QEMU target for {os} {arch}"))
-}
-
-## The running host's QEMU target.
-export proc host_qemu_target() -> Result[QemuTarget, Error> {
-  let os = system.uname()?
-  let arch = match os.machine {
-    "arm64" | "aarch64" => "aarch64",
-    "amd64" | "x86_64" => "x86_64",
-    other => other,
-  }
-  qemu_target(os.sysname, arch)
-}
-
-## Resolve only the documented host-side QEMU configuration surface.
-export proc qemu_config(target: QemuTarget) -> Result[QemuConfig, Error> {
-  let raw_qemu = (env.get(f"QEMU_SYSTEM_{target.arch.upper()}") ?? "").trim()
-  let qemu = if raw_qemu == "" { process.which(target.qemu_name)? } else { fp"{raw_qemu}" }
-  {qemu, target}
-}
-
-## UEFI firmware: the code image and the variable store template.
-export type QemuFirmware = {code: Path, vars: Path}
-
-## Find the UEFI code image and variable store template for the target.
-export proc qemu_firmware(value: QemuConfig) -> Result[QemuFirmware, Error> {
-  let share = fp"{value.qemu.parent.parent}/share/qemu"
-  let code = if value.target.arch == "aarch64" { fp"{share}/edk2-aarch64-code.fd" } else { fp"{share}/edk2-x86_64-code.fd" }
-  if !(code.exists()? and code.is_file()?) {
-    return Err(VmError.Refusal(f"QEMU UEFI firmware is missing: {code}"))
-  }
-  let vars = if value.target.arch == "aarch64" {
-    fp"{share}/edk2-aarch64-vars.fd"
-  } else {
-    fp"{share}/edk2-i386-vars.fd"
-  }
-  if value.target.arch != "aarch64" and !(vars.exists()? and vars.is_file()?) {
-    return Err(VmError.Refusal(f"QEMU UEFI firmware is missing: {vars}"))
-  }
-  {code, vars}
-}
-
-## Copy the variable store template for one run, or synthesize the
-## zero-filled aarch64 store. The template is never written by QEMU.
-export proc prepare_vars_store(firmware: QemuFirmware, work: Path) -> Result[Path, Error> {
+## Copy the UEFI variable-store template for one run. The template is never
+## written by QEMU.
+export proc prepare_vars_store(firmware: vm.Firmware, work: Path) -> Result[Path, Error] {
   let dest = fp"{work}/vars.fd"
-  if firmware.vars.exists()? {
-    firmware.vars.copy(to: dest)?
-  } else {
-    let out = "of=" + dest.display()
-    let made = run.capture --text dd if=/dev/zero $out bs=1048576 count=64 status=none?
-    if !made.status.ok { return Err(VmError.Refusal("could not synthesize the UEFI vars store")) }
-  }
+  firmware.vars.copy(to: dest)?
   dest
 }
 
-pure qemu_option_value(text: Str) -> Str {
-  text.replace(",", with: ",,")
-}
-
-## The firmware flash drives. The variable store opens writable on a fresh
-## copy of the template, so the template itself stays unwritten.
-export pure firmware_argv(firmware: QemuFirmware) -> List[Str] {
-  [
-    "-drive", f"if=pflash,format=raw,unit=0,readonly=on,file={qemu_option_value(firmware.code.display())}",
-    "-drive", f"if=pflash,format=raw,unit=1,file={qemu_option_value(firmware.vars.display())}",
-  ]
-}
-
-## The full QEMU argv for one boot: install disk, share drive, serial
-## console socket, QMP socket, headless display. Extra drives go last.
-export pure qemu_command_argv(
-  value: QemuConfig,
-  firmware: QemuFirmware,
+## The full QEMU argv for one boot: install disk, share drive, serial console
+## socket and log, QMP socket, headless display. Extra drives go last.
+export proc qemu_command_argv(
+  config: vm.QemuConfig,
+  firmware: vm.Firmware,
   vars_store: Path,
   disk: Path,
   share: Path,
   serial_socket: Path,
+  console_log: Path,
   qmp_socket: Path,
   extra: List[Str] = [],
-) -> List[Str] {
-  let target = value.target
+) -> Result[List[Str], Error] {
+  let target = config.target
+  let cpu = if target.arch == "x86_64" and !("+invtsc" in target.cpu) { f"{target.cpu},+invtsc" } else { target.cpu }
+  let serial = vm.console_argv(serial_socket, console_log)?
   [
-    value.qemu.display(),
+    config.qemu.display(),
     "-M", target.machine,
-    @target.accel.split(" "),
-    "-cpu", target.cpu,
+    @target.machine_args,
+    "-cpu", cpu,
     "-m", "4096",
     "-smp", "4",
-    "-drive", f"if=pflash,format=raw,unit=0,readonly=on,file={qemu_option_value(firmware.code.display())}",
-    "-drive", f"if=pflash,format=raw,unit=1,file={qemu_option_value(vars_store.display())}",
+    "-drive", f"if=pflash,format=raw,unit=0,readonly=on,file={vm.qemu_option_value(firmware.code.display())}",
+    "-drive", f"if=pflash,format=raw,unit=1,file={vm.qemu_option_value(vars_store.display())}",
     "-drive", f"file={disk},if=virtio",
     "-drive", f"file=fat:ro:{share},format=raw,if=virtio,readonly=on",
     "-nic", "user,model=virtio-net-pci",
@@ -136,11 +43,8 @@ export pure qemu_command_argv(
     "-device", "qemu-xhci",
     "-device", "usb-kbd",
     "-display", "none",
-    "-serial", f"unix:{serial_socket},server=on,wait=off",
-    "-qmp", f"unix:{qmp_socket},server=on,wait=off",
-    "-pidfile", f"{vars_store.parent()}/qemu.pid",
-    "-daemonize",
-    "-D", f"{vars_store.parent()}/qemu.log",
+    @serial,
+    "-qmp", f"unix:{vm.qemu_option_value(qmp_socket.display())},server=on,wait=off",
   ].extend(extra)
 }
 
@@ -150,7 +54,7 @@ export type Checkpoint = {name: Str, image: Path, sha256: Str, head: Str, arch: 
 
 ## Write the checkpoint provenance next to the image: name, SHA-256 of the
 ## image, the git HEAD it was built from, and the architecture.
-export proc write_provenance(checkpoint: Checkpoint, file: Path) -> Result[Unit, Error> {
+export proc write_provenance(checkpoint: Checkpoint, file: Path) -> Result[Unit, Error] {
   file.write(f"""name={checkpoint.name}
 sha256={checkpoint.sha256}
 head={checkpoint.head}
@@ -160,7 +64,7 @@ arch={checkpoint.arch}
 }
 
 ## Read checkpoint provenance written by write_provenance.
-export proc read_provenance(file: Path) -> Result[Checkpoint, Error> {
+export proc read_provenance(file: Path) -> Result[Checkpoint, Error] {
   var values: Map[Str] = {}
   for line in file.read_text()?.lines() {
     let parts = line.split("=", maxsplit: 1)
@@ -175,8 +79,53 @@ export proc read_provenance(file: Path) -> Result[Checkpoint, Error> {
   ))
 }
 
-## A disposable writable overlay over an immutable checkpoint: a qcow2
-## overlay whose backing file is the checkpoint image.
-export pure overlay_argv(overlay: Path, checkpoint: Checkpoint) -> List[Str] {
-  ["-drive", f"file={overlay},if=virtio"]
+## QMP key code for one character of typed text; `shift` for uppercase.
+export pure qcode_of(ch: Str) -> Result[Str, Error] {
+  match ch {
+    "a" => Ok("a"), "b" => Ok("b"), "c" => Ok("c"), "d" => Ok("d"), "e" => Ok("e"),
+    "f" => Ok("f"), "g" => Ok("g"), "h" => Ok("h"), "i" => Ok("i"), "j" => Ok("j"),
+    "k" => Ok("k"), "l" => Ok("l"), "m" => Ok("m"), "n" => Ok("n"), "o" => Ok("o"),
+    "p" => Ok("p"), "q" => Ok("q"), "r" => Ok("r"), "s" => Ok("s"), "t" => Ok("t"),
+    "u" => Ok("u"), "v" => Ok("v"), "w" => Ok("w"), "x" => Ok("x"), "y" => Ok("y"),
+    "z" => Ok("z"), "1" => Ok("1"), "2" => Ok("2"), "3" => Ok("3"), "4" => Ok("4"),
+    "5" => Ok("5"), "6" => Ok("6"), "7" => Ok("7"), "8" => Ok("8"), "9" => Ok("9"),
+    "0" => Ok("0"), "-" => Ok("minus"), "=" => Ok("equal"), "[" => Ok("bracket_left"),
+    "]" => Ok("bracket_right"), "\\" => Ok("backslash"), ";" => Ok("semicolon"),
+    "'" => Ok("apostrophe"), "," => Ok("comma"), "." => Ok("dot"), "/" => Ok("slash"),
+    " " => Ok("spc"), "\t" => Ok("tab"), "\n" => Ok("ret"),
+    else => Err(vm.QmpError.Protocol(f"no qcode for character {ch}")),
+  }
+}
+
+pure lower_of(ch: Str) -> Str {
+  match ch {
+    "A" => "a", "B" => "b", "C" => "c", "D" => "d", "E" => "e", "F" => "f",
+    "G" => "g", "H" => "h", "I" => "i", "J" => "j", "K" => "k", "L" => "l",
+    "M" => "m", "N" => "n", "O" => "o", "P" => "p", "Q" => "q", "R" => "r",
+    "S" => "s", "T" => "t", "U" => "u", "V" => "v", "W" => "w", "X" => "x",
+    "Y" => "y", "Z" => "z", else => "",
+  }
+}
+
+## Steps to type one string on the guest keyboard, holding shift for capitals.
+export proc type_steps(text: Str) -> Result[List[vm.QmpStep], Error] {
+  var steps: List[vm.QmpStep] = []
+  for index in range(text.count_chars()) {
+    let ch = text[index..index + 1]
+    let lower = lower_of(ch)
+    let shifted = lower != ""
+    let code = qcode_of(if shifted { lower } else { ch })?
+    if shifted { steps += [vm.key_step(["shift"], true)?] }
+    steps += [vm.key_step([code], true)?]
+    steps += [.QmpDelay(40)]
+    steps += [vm.key_step([code], false)?]
+    if shifted { steps += [vm.key_step(["shift"], false)?] }
+    steps += [.QmpDelay(40)]
+  }
+  Ok(steps)
+}
+
+## Capture a guest screenshot through QMP.
+export proc screendump(socket: Path, output: Path, timeout_ms: Int = 30000) -> Result[Unit, Error] {
+  vm.qmp_run(socket, [.QmpExecute("screendump", json.encode({filename: output.display()})?, vm.QmpReadOnly)], timeout_ms)
 }

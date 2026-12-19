@@ -1,0 +1,6 @@
+# PLACEHOLDER pin: Buildlib has not published a release containing vm.xsh yet.
+# Replace release-PLACEHOLDER, SIZE 0 and the all-zero SHA-256 digests with the
+# values printed by Buildlib's scripts/package_xsh.py --url before fetching.
+# Until then set VM_MODULE_PATH to a local buildlib src/buildlib/xsh checkout.
+archive https://github.com/laputa-systems/buildlib/releases/download/release-PLACEHOLDER/buildlib-xsh.zip 0 0000000000000000000000000000000000000000000000000000000000000000
+module vm.xsh 0000000000000000000000000000000000000000000000000000000000000000
