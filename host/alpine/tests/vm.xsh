@@ -228,7 +228,7 @@ proc poweroff(rig: Rig) -> Result[Unit, Error> {
 ## from the console.
 proc install(rig: Rig, marks: List[Str]) -> Result[List[Str], Error> {
   let started = time.monotonic()?
-  boot(rig, ["-drive", f"file={rig.work}/alpine-virt-3.24.3-{rig.arch}.iso,if=virtio,media=cdrom,readonly=on"])?
+  boot(rig, ["-drive", f"file={rig.work}/alpine-virt-3.24.3-{rig.arch}.iso,if=virtio,media=cdrom,readonly=on", "-boot", "order=d"])?
   login(rig)?
   must(rig, "mkdir -p /media/share && mount -t vfat -o ro /dev/vdb1 /media/share")?
   let offset = console_text(rig)?.count_chars()
