@@ -250,16 +250,17 @@ test("FX native policy derives Go DeepSeek tiers and scoped tools without Gatewa
 })
 
 test("Antigravity uses native-only Neon and Helium tiers", () => {
-  assert.deepEqual(ANTIGRAVITY_DIRECT.main, { model: "gemini-4-neon-high", effort: "high" })
+  assert.deepEqual(ANTIGRAVITY_DIRECT.main, { model: "gemini-4-neon-medium", effort: "medium" })
+  assert.deepEqual(ANTIGRAVITY_DIRECT.interactive, { model: "gemini-helium-high", effort: "high" })
   assert.deepEqual(ANTIGRAVITY_DIRECT.god, { model: "gemini-4-neon-high", effort: "high" })
   assert.deepEqual(ANTIGRAVITY_DIRECT.tiers, {
-    scout: { name: "usr-scout", model: "gemini-helium-low", effort: "low", selector: "flash" },
+    scout: { name: "usr-scout", model: "gemini-helium-medium", effort: "medium", selector: "flash" },
     mechanic: { name: "usr-mechanic", model: "gemini-helium-low", effort: "low", selector: "flash" },
-    worker: { name: "usr-worker", model: "gemini-4-neon-low", effort: "low", selector: "pro" },
-    expert: { name: "usr-expert", model: "gemini-4-neon-medium", effort: "medium", selector: "pro" },
+    worker: { name: "usr-worker", model: "gemini-helium-high", effort: "high", selector: "flash" },
+    expert: { name: "usr-expert", model: "gemini-helium-xhigh", effort: "xhigh", selector: "flash" },
   })
   assert.deepEqual(new Set(ANTIGRAVITY_DIRECT.models), new Set([
-    ANTIGRAVITY_DIRECT.main.model, ANTIGRAVITY_DIRECT.god.model,
+    ANTIGRAVITY_DIRECT.main.model, ANTIGRAVITY_DIRECT.interactive.model, ANTIGRAVITY_DIRECT.god.model,
     ...Object.values(ANTIGRAVITY_DIRECT.tiers).map(pin => pin.model),
   ]))
   const policy = policyForHarnesses({ ...HARNESS_SWITCHES, "subagent-bridge": true, "codex-bridge-worker": true })

@@ -11,4 +11,7 @@ launch() {
 	exec "$client" "$@"
 }
 "$HOME/.local/bin/harness-enabled" agy || exit $?
+if [ "$#" -eq 0 ]; then
+	launch --model gemini-helium-high
+fi
 launch "$@"

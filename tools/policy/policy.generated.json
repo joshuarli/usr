@@ -519,11 +519,17 @@
     "models": [
       "gemini-4-neon-high",
       "gemini-4-neon-medium",
-      "gemini-4-neon-low",
-      "gemini-helium-low"
+      "gemini-helium-low",
+      "gemini-helium-medium",
+      "gemini-helium-high",
+      "gemini-helium-xhigh"
     ],
     "main": {
-      "model": "gemini-4-neon-high",
+      "model": "gemini-4-neon-medium",
+      "effort": "medium"
+    },
+    "interactive": {
+      "model": "gemini-helium-high",
       "effort": "high"
     },
     "god": {
@@ -533,8 +539,8 @@
     "tiers": {
       "scout": {
         "name": "usr-scout",
-        "model": "gemini-helium-low",
-        "effort": "low",
+        "model": "gemini-helium-medium",
+        "effort": "medium",
         "selector": "flash"
       },
       "mechanic": {
@@ -545,15 +551,15 @@
       },
       "worker": {
         "name": "usr-worker",
-        "model": "gemini-4-neon-low",
-        "effort": "low",
-        "selector": "pro"
+        "model": "gemini-helium-high",
+        "effort": "high",
+        "selector": "flash"
       },
       "expert": {
         "name": "usr-expert",
-        "model": "gemini-4-neon-medium",
-        "effort": "medium",
-        "selector": "pro"
+        "model": "gemini-helium-xhigh",
+        "effort": "xhigh",
+        "selector": "flash"
       }
     },
     "manualCarbon": "gemini-4-carbon-high"

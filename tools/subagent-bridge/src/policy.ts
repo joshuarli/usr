@@ -46,14 +46,15 @@ export type LadderTier = Exclude<BridgeTier, "expert">
 
 /** Antigravity CLI native target allocation. The custom-agent schema only admits flash/pro tier hints. */
 export const ANTIGRAVITY_DIRECT = {
-  models: ["gemini-4-neon-high", "gemini-4-neon-medium", "gemini-4-neon-low", "gemini-helium-low"],
-  main: { model: "gemini-4-neon-high", effort: "high" },
+  models: ["gemini-4-neon-high", "gemini-4-neon-medium", "gemini-helium-low", "gemini-helium-medium", "gemini-helium-high", "gemini-helium-xhigh"],
+  main: { model: "gemini-4-neon-medium", effort: "medium" },
+  interactive: { model: "gemini-helium-high", effort: "high" },
   god: { model: "gemini-4-neon-high", effort: "high" },
   tiers: {
-    scout: { name: "usr-scout", model: "gemini-helium-low", effort: "low", selector: "flash" },
+    scout: { name: "usr-scout", model: "gemini-helium-medium", effort: "medium", selector: "flash" },
     mechanic: { name: "usr-mechanic", model: "gemini-helium-low", effort: "low", selector: "flash" },
-    worker: { name: "usr-worker", model: "gemini-4-neon-low", effort: "low", selector: "pro" },
-    expert: { name: "usr-expert", model: "gemini-4-neon-medium", effort: "medium", selector: "pro" },
+    worker: { name: "usr-worker", model: "gemini-helium-high", effort: "high", selector: "flash" },
+    expert: { name: "usr-expert", model: "gemini-helium-xhigh", effort: "xhigh", selector: "flash" },
   },
   manualCarbon: "gemini-4-carbon-high",
 } as const

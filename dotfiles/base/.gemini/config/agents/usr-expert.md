@@ -3,7 +3,7 @@ name: usr-expert
 description: Independent architecture, correctness and difficult failure analysis.
 # policy:begin native-agent
 # Generated from tools/subagent-bridge/src/policy.ts; run make generate.
-model: pro
+model: flash
 subagent: true
 mainAgent: false
 # policy:end native-agent
