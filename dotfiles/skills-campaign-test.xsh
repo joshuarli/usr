@@ -704,6 +704,11 @@ proc eval_runner_dry_run_lists_cases_and_refuses_bad_arguments() -> Result[Unit,
   let baseline = cmd(["sh", eval_runner.display(), "--dry-run", "--version", "baseline", "trivial-edit"])?
   ok(baseline, "dry-run baseline")?
   xsh_test.has("dry-run baseline", baseline.out, "version=baseline")?
+  ## A relative --out is accepted (dispatch absolutizes it before pi runs,
+  ## since --agent-dir resolves against the fixture cwd).
+  let relative = cmd(["sh", eval_runner.display(), "--dry-run", "--out", ".work/tmp/skill-evals-relative", "trivial-edit"])?
+  ok(relative, "dry-run relative out")?
+  xsh_test.has("dry-run relative out", relative.out, "trivial-edit")?
   fails(cmd(["sh", eval_runner.display(), "--dry-run", "bogus-case"])?, "unknown case")?
   fails(cmd(["sh", eval_runner.display(), "--dry-run", "--version", "bogus", "trivial-edit"])?, "unknown version")?
   Ok()

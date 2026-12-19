@@ -85,12 +85,21 @@ proc usage(detail: Str) -> Error {
   RunError.Usage(f"{detail}\nusage: run.sh [--version baseline|candidate] [--out DIR] [--keep] [--dry-run] CASE...")
 }
 
+## Children run with exactly HOME and PATH from the caller: command_argv
+## without env: starts them in a clean environment, where pi cannot find
+## HOME and reports no API key for a credential that is present.
+proc child_env() -> Result[Map[Bytes], Error] {
+  let found: Map[Str] = {HOME: env.get_or("HOME", "")?, PATH: env.get_or("PATH", "")?}
+  Ok({key: bytes.from_text(value) for {key, value} in found})
+}
+
 proc run_capture(argv: List[Str], dir: Path, limit: Duration) -> Result[Run, Error] {
   let scratch = fs.tempdir()?
   defer { scratch.close()? }
   let out = fp"{scratch.host_path()?}/out"
   let err = fp"{scratch.host_path()?}/err"
-  let status = process.run(process.command_argv(argv[0], argv, cwd: dir, stdin: p"/dev/null", stdout: out, stderr: err, timeout: limit))?
+  let status = process.run(process.command_argv(argv[0], argv, cwd: dir, env: child_env()?,
+                                                 stdin: p"/dev/null", stdout: out, stderr: err, timeout: limit))?
   Ok(Run(code: if status.signaled() { 0 - status.signal_number()? } else { status.exit_code()? },
          out: out.read_text() ?? "", err: err.read_text() ?? ""))
 }
@@ -257,13 +266,8 @@ proc run_one(eval_case: EvalCase, version: Str, out_dir: Path, keep: Bool, harne
   if case.read_only { argv = argv + ["--tools", "read,grep,find,ls"] }
   argv = argv + [case.prompt]
   let ran = run_capture(argv, fixture, 600s)?
-  if ran.code != 0 or ran.out == "" {
-    let detail = if "No API key found" in ran.err { "auth: no usable credential in the scratch agent directory" } else { f"pi exited {ran.code}: {ran.err.trim()}" }
-    return Ok(EvalRecord(id: case.id, fixture: case.fixture, version: version, model: MODEL, thinking: THINKING,
-      harness: "pi", harness_revision: harness_revision,
-      prompt: case.prompt, read_only: case.read_only, baseline_head: baseline, pi_exit: ran.code,
-      trace: trace.display(), status: "error", detail: detail))
-  }
+  ## pi exits 0 even when the provider refuses the request: the refusal is a
+  ## stopReason:error event in the JSONL. Classify it before the exit code.
   trace.write(ran.out)?
   let failure = provider_error(ran.out)
   if failure != "" {
@@ -271,6 +275,13 @@ proc run_one(eval_case: EvalCase, version: Str, out_dir: Path, keep: Bool, harne
       harness: "pi", harness_revision: harness_revision,
       prompt: case.prompt, read_only: case.read_only, baseline_head: baseline, pi_exit: ran.code,
       trace: trace.display(), status: "error", detail: f"provider error: {failure}"))
+  }
+  if ran.code != 0 or ran.out == "" {
+    let detail = if "No API key found" in ran.err { "auth: no usable credential in the scratch agent directory" } else { f"pi exited {ran.code}: {ran.err.trim()}" }
+    return Ok(EvalRecord(id: case.id, fixture: case.fixture, version: version, model: MODEL, thinking: THINKING,
+      harness: "pi", harness_revision: harness_revision,
+      prompt: case.prompt, read_only: case.read_only, baseline_head: baseline, pi_exit: ran.code,
+      trace: trace.display(), status: "error", detail: detail))
   }
   let scored = score(fixture, baseline, case)?
   if !keep { let _ = shell_remove(fixture) }
@@ -322,8 +333,11 @@ proc dispatch(argv: List[Str]) -> Result[Int, Error] {
     if id not in [c.id for c in CASES] { return Err(usage(f"unknown case {id}; cases are {[c.id for c in CASES].join(", ")}")) }
   }
   let root = p".".resolve()?
-  let out = if out_dir == "" { fp"{root}/.work/tmp/skill-evals" } else { Path(out_dir) }
-  out.mkdir(parents: true)?
+  ## Absolute: --agent-dir resolves against the fixture cwd, so a relative
+  ## out_dir would point pi at an agent directory inside the fixture.
+  let raw_out = if out_dir == "" { fp"{root}/.work/tmp/skill-evals" } else { Path(out_dir) }
+  raw_out.mkdir(parents: true)?
+  let out = raw_out.resolve()?
   let harness_revision = run_capture(["pi", "--version"], p".", 30s)?.out.trim()
   var records: List[EvalRecord] = []
   for id in selected {
