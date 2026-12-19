@@ -1006,7 +1006,7 @@ export proc checks(c: prov_sys.Context) -> Result[List[Check], Error] {
       check_of("helium reports version", "user-ok", "/usr/local/bin/helium --version"),
       check_of("VA-API Intel driver installed", "file", "/usr/lib/dri/i965_drv_video.so"),
     ]
-    if prov_sys.present(prov_sys.at(c, "/dev/dri/renderD128"))? {
+    if prov_sys.text_or_empty(prov_sys.at(c, "/sys/class/drm/renderD128/device/vendor"))?.trim() == "0x8086" {
       found += [check_of("VA-API H.264 decode available to user", "user-ok", "vainfo 2>/dev/null | grep -q VAProfileH264")]
     }
   }
@@ -1029,8 +1029,9 @@ proc major_at_least(c: prov_sys.Context, minimum: Int, tool: Str) -> Result[Bool
 }
 
 proc libraries_resolve(c: prov_sys.Context, binary: Path, overlay: Map[Str]) -> Result[Bool, Error] {
-  let shown = prov_sys.launch(c, ["ldd", binary.display()], overlay)?
-  Ok(prov_sys.kind_at(binary, true)? != "missing" and "not found" not in (shown.stdout + shown.stderr))
+  if prov_sys.kind_at(binary, true)? == "missing" { return Ok(false) }
+  let shown = prov_sys.launch(c, ["ldd", binary.resolve()?.display()], overlay)?
+  Ok("not found" not in (shown.stdout + shown.stderr))
 }
 
 proc no_extra_nopass(c: prov_sys.Context) -> Result[Bool, Error] {
