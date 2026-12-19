@@ -134,8 +134,20 @@ proc boot(rig: Rig, extra: List[Str]) -> Result[Unit, Error> {
 proc login(rig: Rig) -> Result[Unit, Error> {
   let offset = console_text(rig)?.byte_len()
   send(rig, "root")?
-  let _ = wait_for(rig, offset, "Password:", 30000)?
-  send(rig, ROOT_PW)?
+  let deadline = time.monotonic()? + 30000000000
+  var prompted = false
+  while time.monotonic()? < deadline {
+    let tail = console_text(rig)?[offset..]
+    if "Password:" in tail {
+      prompted = true
+      break
+    }
+    if "~#" in tail or "# " in tail {
+      break
+    }
+    time.sleep(100ms)?
+  }
+  if prompted { send(rig, ROOT_PW)? }
   send(rig, "stty -echo; PS1='VM# '")?
   let _ = wait_for(rig, offset, "VM# ", 30000)?
   Ok()
