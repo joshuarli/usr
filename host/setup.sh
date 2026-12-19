@@ -242,13 +242,11 @@ setup_alpine() {
     # user when root so git metadata stays user-owned.
     fetch_user=${USER_NAME:-josh}
     update_checkout() {
-        GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -C "$dest" \
-            rev-parse --abbrev-ref --verify HEAD >/dev/null 2>&1 || return 1
-        return 0
+        [ "$(GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -C "$dest" rev-parse --abbrev-ref HEAD 2>/dev/null)" != HEAD ]
     }
     if [ "$(id -u)" -eq 0 ] && [ "$(id -u "$fetch_user" 2>/dev/null || echo 1)" != 0 ]; then
         su -l -s /bin/sh "$fetch_user" -c "cd '$dest' && GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 sh -ec '
-            if git rev-parse --abbrev-ref --verify HEAD >/dev/null 2>&1; then
+            if [ \"\$(git rev-parse --abbrev-ref HEAD)\" != HEAD ]; then
                 git pull --ff-only
             else
                 git fetch --all --tags --prune
