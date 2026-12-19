@@ -4,6 +4,8 @@ This is the single plan for this repository: all current and future work, and th
 
 ## Status
 
+- **Manual-only, parked: macOS userspace atlas and aggressive SIP-compatible debloat (owner direction 2026-12-19):** [campaign](#campaign-macos-userspace-atlas-and-debloat). Do not start, dispatch, or enqueue it from a routine roadmap resume, fleet sweep, hook, scheduled run, or dependency. Only an explicit owner request to start this named campaign releases the hold. The deliverable is a standalone generic project, not an expansion of usr's host tooling. No host changes authorized.
+
 **Owner direction, 2026-12-17: usr is a delivery canary and a shell-track pilot.**
 Under [continuous foundational delivery](https://github.com/laputa-systems/stuff/blob/main/docs/roadmap.md#campaign-continuous-foundational-delivery-approved-2026-12-17), usr is a consumer canary for
 XSH and Buildlib: take their qualified releases promptly and report defects
@@ -591,6 +593,74 @@ Extracted-runtime local proof commands use `node --import RUNTIME/node_modules/t
 - [Dated parity audit](verification/fx-subagent-parity-audit-2026-11-19.md)
 - [Runtime-independence evidence](verification/runtime-independence.md) and [original CLI spike](verification/runtime-independence-fx.md)
 - [Bridge contract](../tools/subagent-bridge/README.md)
+
+
+## Campaign: macOS userspace atlas and debloat
+
+### Goal and state
+
+**Parked; manual-only (owner decision 2026-12-19).** Build a comprehensive, versioned atlas of first-party macOS userspace and a standalone capability-driven configuration tool (working name `maclean`). Map the entire observable userspace, not just launchd or active processes; then suppress every unnecessary, eligible component for a selected capability profile. Prefer aggressive subtraction over performance tuning. Preserve SIP, authenticated root, the signed system volume and security guarantees. The atlas must be independently valuable as a searchable reference.
+
+Start only on an explicit owner request naming this campaign (e.g. "start the macOS userspace atlas and debloat campaign"). A generic "resume the roadmap" does not release this hold. Do not add its slices to the runnable Sequence, dispatch workers, create a repository, or touch a Mac until the appropriate explicit execution grant. On activation the coordinator moves the dependency-ready slices below into Sequence, records their ownership and live baseline, and keeps the separate project as the product source of truth. This planning entry authorizes no execution.
+
+### Decisions
+
+- **Owner:** exhaustive userspace mapping and aggressive debloating are the objectives; resource benchmarking, per-daemon savings studies, and workstation performance optimization are non-goals. Coverage and functional qualification, not CPU/RAM targets, determine completion.
+- **Owner:** standalone generic project, with no runtime, build or operational dependency on usr, kache, ish, mactop, fleet tooling or personal dotfiles. usr may later consume a released binary as an ordinary optional external tool, but integration is out of scope. No rewrite of `host/macos/lean.xsh` as the product.
+- **Owner:** SIP stays enabled. **Prescribed:** retain authenticated root, secure boot, FileVault configuration, Gatekeeper, XProtect, TCC, security updates, endpoint protection, backup/recovery infrastructure and necessary diagnostics. Do not bypass platform protections, suppress security services, edit protected launchd state, modify the sealed volume, or repeatedly fight protected services. A component that cannot be safely suppressed is recorded as protected/unsupported, not counted as a failure to debloat.
+- **Prescribed:** initially target macOS 27 on Apple Silicon, then expand to other supported builds as evidence permits. Standalone native Rust CLI, small dependency surface, no Homebrew or always-on daemon requirement. Repository name `maclean` is provisional; on activation verify name/availability and authority to create a separate repo. A local standalone checkout is sufficient if remote creation is not authorized.
+- **Prescribed:** build-specific normalized atlas with stable identity, provenance and versioned observations. Store records in simple reviewable data files; derive a searchable index (SQLite/FTS if useful) and graph from them, not a second hand-maintained inventory. Unknown is an explicit disposition, never invented evidence. Static linkage is not proof of runtime use; absence of observed use is not proof of removability.
+- **Prescribed:** retain capabilities through dependency closure, not service-count quotas. Profiles: minimal desktop, desktop, headless and custom. Mandatory capabilities override profile selections. Suppress excluded components only if their shared dependencies and activation paths are understood and the mechanism is qualified for the exact OS build. Prefer documented feature settings and restrictions, then eligible launchd/service and extension management; private asset interfaces stay opt-in experimental pending qualification. No automatic execution on OS upgrades.
+- **Prescribed:** read-only inventory, explanation and planning by default. Explicit, local apply only against an inspected plan; plan identifies all effects and compatibility losses. Capture exact prior values including absence and per-domain state, journal changes, verify and restore on failure, and support explicit rollback. Data/asset reclamation is a distinct optional operation, never a surprise side effect of disabling a feature; report irreversible/re-downloadable items and require specific approval. No automatic deletion of user data or recovery snapshots.
+- **Delegated:** choose collectors and donors by coverage, reproducibility, maintainability and licensing; prefer official metadata and read-only system APIs. Pin source revisions, record license and evidence; do not distribute proprietary Apple binaries, firmware contents or personal inventory. Avoid copying code with incompatible licenses.
+
+### Baseline and scope
+
+Existing usr implementation: `host/macos/lean.xsh` has a curated list of roughly 230 launchd targets, OS-label audit, preference convergence and a revert to prescribed defaults rather than exact prior state; it is a useful seed, not an authoritative atlas. `host/macos/macos.xsh` dispatches the existing host command. Do not run either on the host during planning. No standalone atlas or clean-machine qualification is established by this entry. No resource baseline is needed; establish inventory denominators and actual build identity on activation.
+
+Inventory all accessible first-party launch agents/daemons (label, domain, program, activation and MachServices), XPC services and bundles, Mach-O executables/libraries, dyld shared cache entries, public/private frameworks, system/hidden apps and helpers, plug-ins and extensions, background task and login item registrations, LaunchServices and Spotlight, preferences and configuration-profile schemas, MobileAsset types and installed optional assets, compatibility/Rosetta, networking, hardware integration, security and authentication, and writable system-generated data. Include non-running/on-demand components. Distinguish static build inventory from live registrations and installed assets; exclude personal payloads and secrets. Record inaccessible surfaces and explicit collection errors rather than silently shrinking the denominator.
+
+Each record has kind, stable identity, OS build/architecture, location or logical identifier, owning bundle, purpose, capabilities, activation/dependency edges, evidence and confidence, security classification, disposition (retain, shared, suppressible, protected, experimental, unknown), applicable policy mechanism, qualification and restoration evidence. Distinguish observed, documented, inferred and unknown edges. Cover renames, additions, removals, aliases and conflicting evidence across builds; deduplicate without erasing domain or architecture distinctions.
+
+### Manual sequence (not runnable while parked)
+
+These are prospective slices in the separate project. Proposed acceptance commands are interfaces to implement, not existing commands. Use one shared schema writer, independent collectors and classification shards with disjoint ownership; parent integrates after each accepted slice under the normal steering checkpoint. Each slice uses fixtures and its narrow affected tests; no full resource benchmark. On activation resolve environment prerequisites and record actual commands; after two failed repair attempts park the slice with cause and retry condition rather than spin.
+
+| ID | Size | Prerequisite / ownership | Deliverable and acceptance |
+| --- | --- | --- | --- |
+| MAC-0 | M | Explicit activation; coordinator owns scaffold, schema, CLI and fixtures | Standalone build and one end-to-end read-only slice (launchd fixture -> atlas -> explain -> plan). `cargo test --test atlas_smoke` proves deterministic roundtrip, unknowns, no host effects and protected-component exclusion. |
+| MAC-1 | L | MAC-0; static collectors | Enumerate system volumes/bundles, Mach-O, frameworks, dyld and embedded XPC metadata. `cargo test --test static_inventory` covers duplicate identities, symlinks, architecture, inaccessible paths and complete fixture coverage. |
+| MAC-2 | L | MAC-0; live collectors, disjoint from MAC-1 | Collect launchd, service registrations, extensions, login/background items, assets and relevant metadata read-only. `cargo test --test live_inventory` proves normalization, domain fidelity, explicit permission failures and no sensitive payloads. |
+| MAC-3 | L | MAC-0; research/catalog, parallel with collectors | Assimilate upstream and existing lean policy evidence, management schema and feature metadata. `cargo test --test catalog` rejects unproven eligibility, missing provenance, duplicate records and unsupported build assumptions. |
+| MAC-4 | L | MAC-1/2/3; coordinator schema integration then disjoint classification shards | Account for each discovered component, research purpose and dependencies, and build capability graph. `cargo test --test coverage` reconciles every inventory identity; `maclean unknown` exposes unclassified records and gaps. Parallelize by subsystem with review of shared dependencies. |
+| MAC-5 | L | MAC-4; planner/profiles | Compose capabilities and mandatory closure; classify legitimate control surfaces and plan aggressive minimal profiles. `cargo test --test planner` proves dependency closure, fail-closed unknowns, forbidden actions, build mismatch and deterministic explanations. |
+| MAC-6 | L | MAC-5; policy/transaction engine | Implement supported reversible controls, exact state capture, explicit apply/verify/restore and interruption recovery on disposable fixtures; keep optional asset reclamation separate. `cargo test --test transaction` covers partial failure, prior absent values, drift, idempotence, rollback and protected boundaries. |
+| MAC-7 | L | MAC-6; qualification lane | SIP-enabled disposable macOS VM pilot, one feature at a time then whole profile: functional retention, suppressed feature behavior, reboot persistence, upgrade refusal and restore. `maclean verify` and fixture-backed qualification report reject unsupported or unproven claims. Hardware-only cases stay unqualified until separately tested. |
+| MAC-8 | M | MAC-4; version collector and searchable docs, disjoint from mutation engine | Build diff, inventory completeness report, searchable atlas, update procedure. `cargo test --test build_diff` covers additions, removals, renames, changed activation/edges and expired qualification. |
+| MAC-9 | M | MAC-7/8; coordinator | Run standalone full tests and review, close high-severity findings, publish documented coverage, limitations and reproducible evidence. `cargo test` plus `maclean coverage --strict` against the declared build corpus. No claim of completion while unknown components or gaps remain; publish partial coverage explicitly if blocked. |
+
+### Acceptance
+
+- Aim for 100% of discovered first-party launchd, XPC, executable, framework, shared-cache and other enumerated component inventories reconciled against independent source manifests for each qualified build. Report denominators, duplicates, collector errors and inaccessible coverage. Aim for zero unknown dispositions; retain unknowns until research establishes otherwise. No invented claim of exhaustiveness for undocumented runtime dependencies.
+- Every exclusion has evidence and a build-specific mechanism classification. Every eligible, unnecessary component in a qualified profile is suppressed or has a concrete documented blocker. Shared or mandatory dependencies remain operational. Reboot persistence verified before any policy is labeled persistent.
+- Fixtures and disposable-host tests preserve login/desktop, networking/DNS/VPN, audio, required input, filesystem operations, authentication, developer workflows, software/security updates and user-selected features. Verify SIP/authenticated-root and other security invariants remain intact; do not treat disabling notifications or update checks as safe debloat by default.
+- Restore exact managed settings (including prior absence), and prove refusal on unknown build, unqualified policy, missing prior state, or contradictory capabilities. Do not promise exact restoration of explicitly approved irreversible storage reclamation.
+- No performance measurement campaign, resident monitor, cache sweeper or fleet integration. Coverage, functional behavior and reversibility are the gates.
+
+### Needs environment
+
+No real Mac or VM has been inspected for this campaign. On explicit activation, obtain read-only inventory from a clean macOS 27 arm64 image/host, with SIP and authenticated root enabled; run `maclean inventory` and `maclean coverage` once those commands exist. Perform mutation qualification only in a specifically authorized disposable VM with snapshots. Real hardware qualification (Touch ID, GPU, Bluetooth/AirDrop, camera/audio, sleep, Apple Intelligence assets and hardware-specific integrations) needs a separate authorized test Mac; do not extrapolate VM evidence. If no such environment is available, deliver read-only tooling and catalog with the exact missing proof recorded. Do not apply a profile on the owner's working Mac without explicit separate authorization.
+
+### Research starting points
+
+Validate current upstream availability, revision, license, claims and applicability before assimilation. These are leads, not already-qualified donors:
+
+- [blacktop/ipsw](https://github.com/blacktop/ipsw), [ipsw-diffs](https://github.com/blacktop/ipsw-diffs): offline firmware and dyld inspection, build diffs.
+- [Apple device-management](https://github.com/apple/device-management), [ProfileManifests](https://github.com/ProfileManifests/ProfileManifests): feature restrictions and preference schemas.
+- [Objective-See KnockKnock](https://github.com/objective-see/KnockKnock): comprehensive background registration inventory.
+- [mac-os-debloat](https://github.com/OleksandrKrupko/mac-os-debloat), [machete](https://github.com/rayone/machete): candidate service/feature taxonomy and qualification; reject SIP-off or security-weakening mechanisms.
+- [pared](https://github.com/4evy/pared), [RemoveMacAI](https://github.com/omlahore/RemoveMacAI): investigate optional model assets and restriction policy; private APIs are not assumed safe or persistent.
+- Current `host/macos/lean.xsh` and [macOS preferences](macos-preferences.md): existing personal observations and seed classifications only.
 
 ## Later
 
