@@ -213,7 +213,6 @@ export pure host_thresholds(host_cores: Float) -> HostThresholds {
                  act_cores: if host_cores / 16.0 > 2.0 { host_cores / 16.0 } else { 2.0 }, act_streak: 600.0)
 }
 
-## The command name of a sampled row: the first word of its command, reduced to its basename.
 pure comm(command: Str) -> Str {
   if command == "" { return "" }
   let first = command.fields()[0]
@@ -221,7 +220,6 @@ pure comm(command: Str) -> Str {
   if parts.len() > 0 { parts[parts.len() - 1] } else { first }
 }
 
-## Whether a command name matches an allowlist prefix.
 pure allowed(name: Str, prefixes: List[Str]) -> Bool {
   for prefix in prefixes { if name.starts_with(prefix) { return true } }
   false
@@ -250,20 +248,21 @@ export pure host_observe(before: HostSnapshot, now: Float, rows: List[Row], thre
       if rate < thresholds.observe_cores * 0.5 {
         continue
       }
-      let began = before.streaks.get(key) ?? (now - (elapsed ?? 0.0))
+      let began = before.streaks.get(key) ?? now
       streaks[key] = began
       let streak = now - began
       var tier = ""
-      if rate >= thresholds.act_cores and streak >= thresholds.act_streak { tier = "act" }
-      if tier == "" and rate >= thresholds.warn_cores and streak >= thresholds.warn_streak { tier = "warn" }
-      if tier == "" and rate >= thresholds.observe_cores and streak >= thresholds.observe_streak { tier = "observe" }
+      if rate >= thresholds.observe_cores and streak >= thresholds.observe_streak { tier = "observe" }
+      if rate >= thresholds.warn_cores and streak >= thresholds.warn_streak { tier = "warn" }
       if tier == "" or row.pid == 1 or row.pid == own_pid or allowed(comm(row.command), allow) { continue }
       var age: Float? = null
       match row.start.parse_float() {
         Ok(started) => if boot != null { age = now - ((boot ?? 0.0) + started / ticks.float()) }
         Err(_) => {}
       }
-      if tier == "act" and (row.ppid != 1 or age == null or (age ?? 0.0) < age_floor) { continue }
+      if rate >= thresholds.act_cores and streak >= thresholds.act_streak and row.ppid == 1 and age != null and (age ?? 0.0) >= age_floor {
+        tier = "act"
+      }
       findings += [HostFinding(pid: row.pid, ppid: row.ppid, rate: rate, tier: tier, streak: streak, age: age, start: row.start, command: row.command)]
     }
   }

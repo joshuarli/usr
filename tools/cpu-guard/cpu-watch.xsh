@@ -7,7 +7,7 @@ const FAILED = 125
 const USAGE = "usage: cpu-watch [-h] {once,status} [--cores N] [--interval S] [--kill] [--allow NAME] [--state-dir DIR]"
 const OPTIONS = ["--cores", "--interval", "--kill", "--allow", "--state-dir", "--help"]
 const NEGATIVE_NUMBER = rx"^-(\d+|\d*\.\d+)$"
-const HELP = """
+const HELP = r"""
 usage: cpu-watch [-h] {once,status} [--cores N] [--interval S] [--kill] [--allow NAME] [--state-dir DIR]
 
 Watch the whole host for runaway CPU use, not just the trees a guard owns.
@@ -63,12 +63,14 @@ error CliError = Usage(message: Str)
 
 type Options = {action: Str, help: Bool, cores: Float?, interval: Float, kill: Bool, allow: List[Str], state_dir: Str?}
 type Loaded = {snapshot: cpu_guard.HostSnapshot, broken: Bool}
-type Saved = {snapshot: cpu_guard.HostSnapshot, had_previous: Bool}
 
 const DEFAULT_ALLOW = ["qemu-system", "systemd", "cpu-watch"]
 const AGE_FLOOR = 900.0
 const GRACE = 30.0
-const EMPTY_SNAPSHOT = cpu_guard.HostSnapshot(at: 0.0, previous: {}, first_seen: {}, streaks: {}, rates: {}, reported: {})
+
+pure empty_snapshot() -> cpu_guard.HostSnapshot {
+  cpu_guard.HostSnapshot(at: 0.0, previous: {}, first_seen: {}, streaks: {}, rates: {}, reported: {})
+}
 
 pure seconds(value: Float) -> Duration {
   let capped = if value > 1000000.0 { 1000000.0 } else { value }
@@ -230,24 +232,24 @@ proc snapshot_from_json(text: Str) -> Result[cpu_guard.HostSnapshot, Error] {
                            streaks: streaks, rates: rates, reported: reported))
 }
 
-proc load_snapshot(dir: Path) -> Loaded {
+proc load_snapshot(dir: Path) -> Result[Loaded, Error] {
   match fp"{dir}/snapshot.json".read_text() {
     Ok(text) => match snapshot_from_json(text) {
-      Ok(snapshot) => Loaded(snapshot: snapshot, broken: false)
-      Err(_) => Loaded(snapshot: EMPTY_SNAPSHOT, broken: true)
+      Ok(snapshot) => Ok(Loaded(snapshot: snapshot, broken: false))
+      Err(_) => Ok(Loaded(snapshot: empty_snapshot(), broken: true))
     }
-    Err(_) => Loaded(snapshot: EMPTY_SNAPSHOT, broken: false)
+    Err(_) => Ok(Loaded(snapshot: empty_snapshot(), broken: false))
   }
 }
 
 proc save_snapshot(dir: Path, snapshot: cpu_guard.HostSnapshot) -> Result[Unit, Error] {
   let record = {
-    "at": snapshot.at,
-    "previous": {key: value for {key, value} in snapshot.previous},
-    "first_seen": {key: value for {key, value} in snapshot.first_seen},
-    "streaks": {key: value for {key, value} in snapshot.streaks},
-    "rates": {key: value for {key, value} in snapshot.rates},
-    "reported": {key: value for {key, value} in snapshot.reported},
+    at: snapshot.at,
+    previous: {key: value for {key, value} in snapshot.previous},
+    first_seen: {key: value for {key, value} in snapshot.first_seen},
+    streaks: {key: value for {key, value} in snapshot.streaks},
+    rates: {key: value for {key, value} in snapshot.rates},
+    reported: {key: value for {key, value} in snapshot.reported},
   }
   fp"{dir}/snapshot.json".write(json.encode(record, pretty: true)? + "\n")?
   Ok()
@@ -274,19 +276,19 @@ proc finding_line(finding: cpu_guard.HostFinding) -> Result[Str, Error] {
 proc record_findings(dir: Path, report: cpu_guard.HostReport, previous: cpu_guard.HostSnapshot) -> Result[Unit, Error] {
   for finding in report.findings {
     let key = f"{finding.pid} {finding.start}"
-    let old = previous.reported.get(key)
+    let old = previous.reported.get(key) ?? ""
     if old == finding.tier { continue }
     eprint (finding_line(finding)?) + "\n"
     let entry = json.encode({
-      "at": report.snapshot.at,
-      "tier": finding.tier,
-      "pid": finding.pid,
-      "ppid": finding.ppid,
-      "rate": finding.rate,
-      "streak": finding.streak,
-      "age": finding.age,
-      "start": finding.start,
-      "command": cpu_guard.clip(finding.command, 160)?,
+      at: report.snapshot.at,
+      tier: finding.tier,
+      pid: finding.pid,
+      ppid: finding.ppid,
+      rate: finding.rate,
+      streak: finding.streak,
+      age: finding.age,
+      start: finding.start,
+      command: cpu_guard.clip(finding.command, 160)?,
     })?
     append_incident(dir, entry)?
   }
@@ -308,7 +310,7 @@ proc stop_finding(finding: cpu_guard.HostFinding) -> Result[Unit, Error] {
 }
 
 proc boot_time() -> Float? {
-  if !p"/proc/stat".exists() ?? false { return null }
+  if !(p"/proc/stat".exists() ?? false) { return null }
   match p"/proc/stat".read_text() {
     Ok(text) => {
       for line in text.lines() {
@@ -327,10 +329,7 @@ proc run_once(options: Options) -> Result[Int, Error] {
   dir.mkdir(parents: true)?
   let lock_path = fp"{dir}/snapshot.lock"
   if !lock_path.exists()? { lock_path.write("", mode: 0o600)? }
-  let lock = match fs.lock(lock_path, nonblocking: false) {
-    Ok(held) => held
-    Err(problem) => Err(WatchError.Failed(f"cannot lock state: {problem.message}"))
-  }
+  let lock = fs.lock(lock_path, nonblocking: false)?
   let result = do_once(options, dir)
   let _ = fs.unlock(lock)
   result
@@ -340,9 +339,9 @@ proc do_once(options: Options, dir: Path) -> Result[Int, Error] {
   let ticks = if p"/proc/self/stat".exists()? { cpu_guard.clock_ticks() } else { 100 }
   let host_cores = options.cores ?? cpu.count().float()
   let thresholds = cpu_guard.host_thresholds(host_cores)
-  var loaded = load_snapshot(dir)
+  var loaded = load_snapshot(dir)?
   if loaded.snapshot.at != 0.0 and time.now().float() / 1000.0 - loaded.snapshot.at > options.interval * 10.0 {
-    loaded = Loaded(snapshot: EMPTY_SNAPSHOT, broken: loaded.broken)
+    loaded = Loaded(snapshot: empty_snapshot(), broken: loaded.broken)
   }
   let sample = cpu_guard.sample(ticks)?
   let rows = [row for {key: _, value: row} in sample]
@@ -364,7 +363,7 @@ proc do_once(options: Options, dir: Path) -> Result[Int, Error] {
 
 proc run_status(options: Options) -> Result[Int, Error] {
   let dir = state_dir(options)?
-  let loaded = load_snapshot(dir)
+  let loaded = load_snapshot(dir)?
   if loaded.snapshot.at == 0.0 {
     print "cpu-watch: no snapshot yet"
     return Ok(0)
@@ -375,8 +374,7 @@ proc run_status(options: Options) -> Result[Int, Error] {
     for {key, value: rate} in loaded.snapshot.rates {
       if rate >= 1.0 { hot += [f"  {key} {rate.format_number("f", 2)?} cores"] }
     }
-    hot = hot.sorted()
-    for line in hot { print line }
+    for line in hot { print $line }
   }
   Ok(0)
 }

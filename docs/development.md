@@ -35,6 +35,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | Pi profile and extensions | `sh dotfiles/xsh-test.sh pi`, `node dotfiles/pi-provider-switches-test.mjs`, and `node tools/pi/test_provider_switches.mjs` (requires bridge development install; no provider requests) |
 | Alpine provisioner (`host/alpine`) | `TMPDIR="$PWD/.work/tmp" sh host/alpine/tests/static.sh tuning`, `TMPDIR="$PWD/.work/tmp" sh host/alpine/provision.sh --test`, and `TMPDIR="$PWD/.work/tmp" sh host/alpine/upgrade.sh --test`; run `sh host/alpine/tests/vm.sh` for behavior changes |
 | `cpu-guard` | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh cpu-guard` |
+| `cpu-watch` | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh cpu-watch` |
 | `cpu-slot` | on Linux `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh cpu-slot` |
 | `macos-free-memory` | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh macos-free-memory` |
 | `sync` DAG/bootstrap | `sh -n sync` and `TMPDIR="$PWD/.work/tmp" sh tools/sync/run-xsh.sh test_launcher` |
