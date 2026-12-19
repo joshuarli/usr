@@ -130,13 +130,12 @@ proc boot(rig: Rig, extra: List[Str]) -> Result[Unit, Error> {
 }
 
 proc login(rig: Rig) -> Result[Unit, Error> {
+  let offset = console_text(rig)?.byte_len()
   send(rig, "root")?
-  time.sleep(2s)?
-  let whole = console_text(rig)?
-  let tail = whole[whole.byte_len() - 200..]
-  if "Password:" in tail { send(rig, ROOT_PW)? }
+  let _ = wait_for(rig, offset, "Password:", 30000)?
+  send(rig, ROOT_PW)?
   send(rig, "stty -echo; PS1='VM# '")?
-  let _ = wait_for(rig, 0, "VM# ", 30000)?
+  let _ = wait_for(rig, offset, "VM# ", 30000)?
   Ok()
 }
 
