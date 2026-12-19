@@ -69,6 +69,7 @@ Next: 232
 - **Recommendation:** Add a runner over the existing fixtures in tools/experiment, not a new framework: prepare each case, run the documented isolated Pi command on opencode-go/deepseek-v4.1-flash at high, apply score-unchanged and the per-row acceptance commands, and record model, harness revision and decisive observations per case. Gate instruction ablations on it; spot-check frontier models only for cases where DeepSeek results are ambiguous.
 - **Fix with:** agent-first-cli
 - **Effort:** M
+- **Blocked by:** external: OpenCode Go weekly usage limit resets 2026-12-20 ~15:45 UTC for live DeepSeek 1214 High grading runs
 
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
 
