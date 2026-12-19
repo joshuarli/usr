@@ -38,6 +38,19 @@ os_release=${OS_RELEASE:-/etc/os-release}
 os_id=$(awk -F= '$1 == "ID" { gsub(/^"/, "", $2); gsub(/"$/, "", $2); print $2; exit }' "$os_release")
 [ -n "$os_id" ] || os_id=unknown
 
+# NoNewPrivs is sticky once set, and a setuid doas/sudo exec is then
+# refused by the kernel. Recipe shells under make can carry it, so
+# escalation there can never succeed. Detect it here so the failure
+# names the cause instead of surfacing doas's cryptic error.
+# Test hook: point detection at a fixture status file instead of the host's.
+nnp_status=${NNP_STATUS_FILE:-/proc/self/status}
+no_new_privs=0
+if [ -r "$nnp_status" ]; then
+	case $(awk '/^NoNewPrivs:/ { print $2; exit }' "$nnp_status" 2>/dev/null) in
+		1) no_new_privs=1 ;;
+	esac
+fi
+
 case $os_id in
 	alpine)
 		# upgrade.sh refuses non-root itself; escalate here, through the
@@ -46,6 +59,8 @@ case $os_id in
 		# checkout without hand-rolling the privilege escalation.
 		if [ "$(id -u)" -eq 0 ]; then
 			exec sh "$here/alpine/upgrade.sh" "$command"
+		elif [ "$no_new_privs" -eq 1 ]; then
+			die "Alpine upgrade cannot escalate: NoNewPrivs is set in this shell, so setuid doas/sudo are refused by the kernel; run 'sh host/update' directly instead of 'make update'"
 		elif command -v doas >/dev/null 2>&1; then
 			exec doas sh "$here/alpine/upgrade.sh" "$command"
 		elif command -v sudo >/dev/null 2>&1; then

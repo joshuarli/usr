@@ -97,6 +97,25 @@ env OS_RELEASE="$tmp/alpine" UPDATE_LOG="$tmp/noesc.log" PATH="$tmp/empty-bin" \
 grep -q 'requires root' "$tmp/noesc.err" || fail "no-escalation refusal unclear: $(cat "$tmp/noesc.err")"
 [ ! -e "$tmp/noesc.log" ] || fail "upgrader ran despite missing escalation"
 
+# NoNewPrivs (set by make on recipe shells) blocks setuid escalation:
+# refuse with the cause and the direct-invocation fix, never dispatch.
+printf 'NoNewPrivs:\t1\n' >"$tmp/nnp-on"
+status=0
+env OS_RELEASE="$tmp/alpine" NNP_STATUS_FILE="$tmp/nnp-on" UPDATE_LOG="$tmp/nnp.log" PATH="$tmp/doas-bin:$PATH" DOAS_LOG="$tmp/doas.log" \
+	sh "$tmp/fake-host/update" plan >"$tmp/nnp.out" 2>"$tmp/nnp.err" || status=$?
+[ "$status" -ne 0 ] || fail "NoNewPrivs host ran the upgrader"
+grep -q 'NoNewPrivs is set' "$tmp/nnp.err" || fail "NoNewPrivs refusal does not name the cause: $(cat "$tmp/nnp.err")"
+grep -q "sh host/update" "$tmp/nnp.err" || fail "NoNewPrivs refusal does not point at the direct invocation: $(cat "$tmp/nnp.err")"
+[ ! -e "$tmp/nnp.log" ] || fail "upgrader ran despite NoNewPrivs"
+
+# A NoNewPrivs=0 fixture still escalates (the check is not a blanket refusal).
+printf 'NoNewPrivs:\t0\n' >"$tmp/nnp-off"
+status=0
+env OS_RELEASE="$tmp/alpine" NNP_STATUS_FILE="$tmp/nnp-off" UPDATE_LOG="$tmp/nnp-off.log" PATH="$tmp/doas-bin:$PATH" DOAS_LOG="$tmp/doas.log" \
+	sh "$tmp/fake-host/update" plan >"$tmp/nnp-off.out" 2>"$tmp/nnp-off.err" || status=$?
+[ "$status" -eq 0 ] || { cat "$tmp/nnp-off.err"; fail "NoNewPrivs=0 plan exited $status"; }
+grep -qx 'plan' "$tmp/nnp-off.log" || fail "NoNewPrivs=0 plan did not reach the upgrader"
+
 # Unknown hosts refuse and name the supported host.
 status=0
 env OS_RELEASE="$tmp/debian" UPDATE_LOG="$tmp/debian.log" PATH="$tmp/doas-bin:$PATH" DOAS_LOG="$tmp/doas.log" \
