@@ -167,26 +167,32 @@ proc boot(rig: Rig, extra: List[Str]) -> Result[Unit, Error> {
   Ok()
 }
 
+## Wait for one of the outcomes, returning its index, or -1 on deadline.
+proc wait_outcome(rig: Rig, offset: Int, outcomes: List[Str], timeout_ms: Int) -> Result[Int, Error> {
+  let deadline = time.monotonic()? + timeout_ms * 1000000
+  while time.monotonic()? < deadline {
+    let tail = console_text(rig)?[offset..]
+    for i in range(outcomes.len()) {
+      if outcomes[i] in tail { return Ok(i) }
+    }
+    time.sleep(100ms)?
+  }
+  Ok(-1)
+}
+
 proc login(rig: Rig) -> Result[Unit, Error> {
   for _ in range(3) {
     let offset = console_text(rig)?.byte_len()
     send(rig, "root")?
-    let deadline = time.monotonic()? + 30000000000
-    var prompted = false
-    while time.monotonic()? < deadline {
-      let tail = console_text(rig)?[offset..]
-      if "Password:" in tail {
-        prompted = true
-        break
-      }
-      if "~#" in tail or "# " in tail {
-        break
-      }
-      if "Login incorrect" in tail { break }
-      time.sleep(100ms)?
+    let first = wait_outcome(rig, offset, ["Password:", "~#", "# "], 30000)?
+    if first == 0 {
+      send(rig, ROOT_PW)?
+      let second = wait_outcome(rig, offset, ["Login incorrect", "~#", "# "], 30000)?
+      if second == 0 { continue }
+      if second < 0 { return Err(fail("login timed out after the password")) }
+    } else if first < 0 {
+      return Err(fail("login timed out waiting for a prompt"))
     }
-    if prompted { send(rig, ROOT_PW)? }
-    if "Login incorrect" in console_text(rig)?[offset..] { continue }
     send(rig, "stty -echo; PS1='VM# '")?
     let _ = wait_for(rig, offset, "VM# ", 30000)?
     return Ok(())
