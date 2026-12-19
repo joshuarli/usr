@@ -283,28 +283,36 @@ proc git_garbage_collection(s: Scratch) -> Result[Unit, Error] {
   git(["-c", "advice.addEmbeddedRepo=false", "-C", outer.display(), "add", ":(literal):(top)fixture.git", "tracked-gitdir", "inner/deep-fixture.git", "parent.git"])?
   git(["-c", "advice.addEmbeddedRepo=false", "-C", outer.display(), "add", "nested"])?
   git(["init", "-q", inner.display()])?
+  let distant = fp"{s.home}/distant"
+  let middle = fp"{distant}/middle"
+  let distant_fixture = fp"{middle}/distant-fixture.git"
+  middle.mkdir(parents: true)?
+  git(["init", "-q", "--separate-git-dir", f"{external_root}/distant-gitdir", distant.display()])?
+  git(["init", "-q", "--bare", distant_fixture.display()])?
+  git(["-c", "advice.addEmbeddedRepo=false", "-C", distant.display(), "add", "middle/distant-fixture.git"])?
+  git(["init", "-q", middle.display()])?
   let log = fp"{s.home}/gc-log"
   let vars: Map[Str] = {GOCACHE: "off", REAL_GIT: real_git.display(), GC_LOG: log.display()}
   let preview = run_sweep(s, ["--dry-run"], vars)?
   xsh_test.same_int(preview.err, preview.code, 0)?
   let planned = planned_gc(preview.out)
-  for kept in [bare, broken, outer, nested, inner] {
+  for kept in [bare, broken, outer, nested, inner, middle] {
     xsh_test.expect(kept.display() in planned, f"{kept} is not planned")?
   }
   xsh_test.same_int("main or lane planned", count_of(planned, [main.display(), lane.display()]), 1)?
-  for skipped in [fixture, separate, deep_fixture, parent, interrupted, external] {
+  for skipped in [fixture, separate, deep_fixture, parent, interrupted, external, distant, distant_fixture] {
     xsh_test.expect(skipped.display() not in planned, f"{skipped} is planned")?
   }
   xsh_test.expect(!log.exists()?, "the preview ran git gc")?
   let result = run_sweep(s, [], vars)?
   xsh_test.same_int(result.err, result.code, 0)?
   let collected = log.read_text()?.lines()
-  xsh_test.same_int("collections", collected.len(), 6)?
-  for kept in [bare, broken, outer, nested, inner] {
+  xsh_test.same_int("collections", collected.len(), 7)?
+  for kept in [bare, broken, outer, nested, inner, middle] {
     xsh_test.expect(kept.display() in collected, f"{kept} was not collected")?
   }
   xsh_test.same_int("main or lane collected", count_of(collected, [main.display(), lane.display()]), 1)?
-  for skipped in [fixture, separate, deep_fixture, parent, interrupted, hidden, library, external] {
+  for skipped in [fixture, separate, deep_fixture, parent, interrupted, hidden, library, external, distant, distant_fixture] {
     xsh_test.expect(skipped.display() not in collected, f"{skipped} was collected")?
   }
   let failing = run_sweep(s, [], with_failure(vars, broken.display()))?
@@ -407,6 +415,39 @@ proc interrupt_stops_git_gc_child(s: Scratch) -> Result[Unit, Error] {
   stub(fp"{s.tools}/git", blocking_gc_wrapper)?
   interrupt_stops(s, {GOCACHE: "off", REAL_GIT: real_git.display(), GC_READY: f"{s.home}/ready", GC_STOPPED: f"{s.home}/stopped"},
                   fp"{s.home}/ready", fp"{s.home}/stopped")
+}
+
+proc git_checks_share_enclosing_lookups(s: Scratch) -> Result[Unit, Error] {
+  let real_git = process.which("git")?
+  let calls = fp"{s.home}/git-calls"
+  stub(fp"{s.tools}/git", "#!/bin/sh\necho call >> \"$SWEEP_CALLS\"\nexec \"$REAL_GIT\" \"$@\"\n")?
+  let siblings = [fp"{s.home}/group/r{index}" for index in range(8)]
+  for repository in siblings {
+    repository.mkdir(parents: true)?
+    git(["init", "-q", repository.display()])?
+  }
+  let result = run_sweep(s, ["--dry-run"], {GOCACHE: "off", REAL_GIT: real_git.display(), SWEEP_CALLS: calls.display()})?
+  xsh_test.same_int(result.err, result.code, 0)?
+  xsh_test.same_int("planned", count_of(planned_gc(result.out), [repository.display() for repository in siblings]), 8)?
+  let count = calls.read_text()?.lines().len()
+  xsh_test.expect(count <= 12, f"{count} git calls for 8 sibling repositories")
+}
+
+proc unreadable_enclosing_index_protects_nested_repositories(s: Scratch) -> Result[Unit, Error] {
+  let outer = fp"{s.home}/outer"
+  let nested = [fp"{outer}/bare.git", fp"{outer}/ordinary"]
+  outer.mkdir()?
+  git(["init", "-q", outer.display()])?
+  git(["init", "-q", "--bare", nested[0].display()])?
+  git(["init", "-q", nested[1].display()])?
+  let before = planned_gc(run_sweep(s, ["--dry-run"], {GOCACHE: "off"})?.out)
+  fp"{outer}/.git/index".write("not an index")?
+  let after = planned_gc(run_sweep(s, ["--dry-run"], {GOCACHE: "off"})?.out)
+  for repository in nested {
+    xsh_test.expect(repository.display() in before, f"{repository} is not planned")?
+    xsh_test.expect(repository.display() not in after, f"{repository} is planned although its enclosing index is unreadable")?
+  }
+  xsh_test.expect(outer.display() in after, "a repository with an unreadable index is skipped instead of reported")
 }
 
 proc project_cleanup(s: Scratch) -> Result[Unit, Error] {
@@ -513,6 +554,8 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "recent-worktree-caches-are-removed" => recent_worktree_caches_are_removed(s)
     "macos-privacy-directories-are-skipped-only-on-macos" => macos_privacy_directories_are_skipped_only_on_macos(s)
     "git-garbage-collection" => git_garbage_collection(s)
+    "git-checks-share-enclosing-lookups" => git_checks_share_enclosing_lookups(s)
+    "unreadable-enclosing-index-protects-nested-repositories" => unreadable_enclosing_index_protects_nested_repositories(s)
     "go-build-cache-only" => go_build_cache_only(s)
     "interrupt-stops-package-cache-child" => interrupt_stops_package_cache_child(s)
     "interrupt-stops-git-gc-child" => interrupt_stops_git_gc_child(s)
@@ -525,7 +568,8 @@ proc run_case(name: Str) -> Result[Unit, Error] {
 
 let cases = if args.len() > 0 { args } else {[
   "build-caches-are-found-and-removed-in-parallel", "recent-worktree-caches-are-removed",
-  "macos-privacy-directories-are-skipped-only-on-macos", "git-garbage-collection", "go-build-cache-only",
+  "macos-privacy-directories-are-skipped-only-on-macos", "git-garbage-collection", "git-checks-share-enclosing-lookups",
+  "unreadable-enclosing-index-protects-nested-repositories", "go-build-cache-only",
   "interrupt-stops-package-cache-child", "interrupt-stops-git-gc-child", "project-cleanup",
   "project-cleanup-finds-system-lsof-off-path", "second-sweep-is-refused-while-one-holds-the-home",
 ]}

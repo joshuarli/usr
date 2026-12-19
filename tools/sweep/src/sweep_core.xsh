@@ -19,6 +19,10 @@ type Cache = {name: Str, stem: Str}
 type Out = {code: Int, out: Bytes, err: Str}
 type Verdict = {candidate: Candidate?, failed: Bool}
 type Repository = {root: Path, common: Path, gitdir: Path}
+type Enclosure = {repository: Path?, work_tree: Bool}
+type Probe = {dir: Path, found: Enclosure}
+type Nesting = {target: Path, subject: Path, tree: Path}
+type Span = {start: Int, end: Int}
 type Running = {repository: Repository, err: Path}
 type Keyed = {key: Str, repository: Repository}
 
@@ -513,68 +517,167 @@ proc owned_home_path(settings: Settings, target: Path) -> Bool {
   }
 }
 
-proc tracked_nested_repository(settings: Settings, target: Path) -> Result[Bool, Error] {
-  var seen: Map[Bool] = {}
-  var start = target.parent()
-  while start.parent().display() != start.display() {
-    let top = git(start, settings.home, ["rev-parse", "--path-format=absolute", "--show-toplevel"])?
-    if top.code == 0 {
-      let enclosing = git_path(top)
-      if enclosing.display() in seen { return Ok(false) }
-      seen[enclosing.display()] = true
-      if target.normalize().starts_with(enclosing.normalize()) {
-        let relative = target.relative_to(enclosing)
-        let staged = git(enclosing, settings.home, ["ls-files", "-z", "--stage", "--", f":(literal){relative}"])?
-        if staged.code != 0 { return Ok(true) }
-        for entry in staged.out.utf8()?.split("\0") {
-          if entry == "" { continue }
-          if entry.split(" ", 1)[0] != "160000" { return Ok(true) }
-        }
-      }
-      start = enclosing.parent()
-      continue
-    }
-    let located = git(start, settings.home, ["rev-parse", "--path-format=absolute", "--git-dir"])?
-    if located.code != 0 { return Ok(false) }
-    let gitdir = git_path(located)
-    if gitdir.display() in seen { return Ok(false) }
-    seen[gitdir.display()] = true
-    start = gitdir.parent()
-  }
-  Ok(false)
+proc git_facts(root: Path, home: Path, questions: List[Str]) -> Result[List[Str]?, Error] {
+  let result = git(root, home, ["rev-parse", "--path-format=absolute"] + questions)?
+  if result.code != 0 { return Ok(null) }
+  let text = result.out.utf8()?
+  let answers = (if text.ends_with("\n") { text[0..text.byte_len() - 1] } else { text }).split("\n")
+  Ok(if answers.len() == questions.len() { answers } else { null })
 }
 
 proc repository_for_marker(settings: Settings, marker: Path) -> Result[Repository?, Error] {
   var root = marker.parent()
-  if marker.name() == "HEAD" {
-    if !is_file(marker) or !is_dir(fp"{root}/objects") or !is_dir(fp"{root}/refs") { return Ok(null) }
-  }
-  let common_result = git(root, settings.home, ["rev-parse", "--path-format=absolute", "--git-common-dir"])?
-  let gitdir_result = git(root, settings.home, ["rev-parse", "--path-format=absolute", "--git-dir"])?
-  if common_result.code != 0 or gitdir_result.code != 0 { return Ok(null) }
-  let common = git_path(common_result)
-  let gitdir = git_path(gitdir_result)
-  if marker.name() == "HEAD" {
-    let bare = git(root, settings.home, ["rev-parse", "--is-bare-repository"])?
-    if bare.code != 0 or bare.out.utf8()?.trim() != "true" { return Ok(null) }
+  let bare = marker.name() == "HEAD"
+  if bare and (!is_file(marker) or !is_dir(fp"{root}/objects") or !is_dir(fp"{root}/refs")) { return Ok(null) }
+  let shape = if bare { "--is-bare-repository" } else { "--show-toplevel" }
+  guard let facts = git_facts(root, settings.home, ["--git-common-dir", "--git-dir", shape])? else { return Ok(null) }
+  let common = soft_resolve(Path(facts[0]))
+  let gitdir = soft_resolve(Path(facts[1]))
+  if bare {
+    if facts[2] != "true" { return Ok(null) }
     root = root.resolve()?
     if !same_path(common, root) { return Ok(null) }
   } else {
-    let top = git(root, settings.home, ["rev-parse", "--path-format=absolute", "--show-toplevel"])?
-    if top.code != 0 { return Ok(null) }
-    root = git_path(top)
+    root = soft_resolve(Path(facts[2]))
   }
   if !owned_home_path(settings, root) or !owned_home_path(settings, common) or !owned_home_path(settings, gitdir) { return Ok(null) }
-  if tracked_nested_repository(settings, common)? { return Ok(null) }
-  if !same_path(common, gitdir) and tracked_nested_repository(settings, gitdir)? { return Ok(null) }
   Ok(Repository(root: root, common: common, gitdir: gitdir))
 }
 
-proc validate_marker(settings: Settings, marker: Path) -> Repository? {
+proc inspect_marker(settings: Settings, marker: Path) -> Repository? {
   match repository_for_marker(settings, marker) {
     Ok(found) => found
     Err(_) => null
   }
+}
+
+proc probe(settings: Settings, dir: Path) -> Result[Probe, Error] {
+  let top = git(dir, settings.home, ["rev-parse", "--path-format=absolute", "--show-toplevel"])?
+  if top.code == 0 { return Ok(Probe(dir: dir, found: Enclosure(repository: git_path(top), work_tree: true))) }
+  let located = git(dir, settings.home, ["rev-parse", "--path-format=absolute", "--git-dir"])?
+  Ok(Probe(dir: dir, found: Enclosure(repository: if located.code == 0 { git_path(located) } else { null }, work_tree: false)))
+}
+
+pure beyond(found: Enclosure) -> Path? {
+  guard let inner = found.repository else { return null }
+  inner.parent()
+}
+
+pure spans(total: Int, size: Int) -> List[Span] {
+  [Span(start: index * size, end: lesser((index + 1) * size, total)) for index in range((total + size - 1) / size)]
+}
+
+proc enclosures(settings: Settings, repositories: List[Repository]) -> Result[Map[Enclosure], Error] {
+  var known: Map[Enclosure] = {}
+  for repository in repositories {
+    if !same_path(repository.common, repository.root) { known[repository.root.display()] = Enclosure(repository: repository.root, work_tree: true) }
+  }
+  var frontier = [target.parent() for repository in repositories for target in [repository.common, repository.gitdir]]
+  var visited: Map[Bool] = {}
+  while frontier.len() > 0 {
+    var fresh: List[Path] = []
+    var unknown: List[Path] = []
+    for dir in frontier {
+      let key = dir.display()
+      if key in visited or dir.parent().display() == key { continue }
+      visited[key] = true
+      fresh += [dir]
+      if key not in known { unknown += [dir] }
+    }
+    for span in spans(unknown.len(), settings.jobs * 8) {
+      let found = unknown[span.start..span.end] |> par-map(jobs: settings.jobs) { |dir| probe(settings, dir) }
+      for answer in found {
+        match answer {
+          Ok(row) => { known[row.dir.display()] = row.found }
+          Err(_) => {}
+        }
+      }
+      check_interrupt()?
+    }
+    frontier = []
+    for dir in fresh {
+      if dir.display() not in known { continue }
+      guard let next = beyond(known[dir.display()]) else { continue }
+      frontier += [next]
+    }
+  }
+  Ok(known)
+}
+
+pure question(nesting: Nesting) -> Str {
+  f"{nesting.tree}\0{nesting.subject}"
+}
+
+pure nestings(known: Map[Enclosure], target: Path) -> List[Nesting]? {
+  var found: List[Nesting] = []
+  var seen: Map[Bool] = {}
+  var start: Path? = target.parent()
+  while start != null {
+    let dir = start ?? p"/"
+    let key = dir.display()
+    if key in seen or dir.parent().display() == key { return found }
+    if key not in known { return null }
+    seen[key] = true
+    let enclosure = known[key]
+    let tree = enclosure.repository ?? target
+    if enclosure.work_tree and strictly_inside(tree, target) {
+      let own = fp"{tree}/.git"
+      let parts = [part.display() for part in target.relative_to(tree).components()]
+      let subject = if ".git" in parts { own } else { target }
+      if !same_path(target, own) { found += [Nesting(target: target, subject: subject, tree: tree)] }
+    }
+    start = beyond(enclosure)
+  }
+  found
+}
+
+proc tracked(settings: Settings, nesting: Nesting) -> Bool {
+  let relative = nesting.subject.relative_to(nesting.tree)
+  match git(nesting.tree, settings.home, ["ls-files", "-z", "--stage", "--", f":(literal){relative}"]) {
+    Ok(staged) => {
+      if staged.code != 0 { return true }
+      match staged.out.utf8() {
+        Ok(text) => {
+          for entry in text.split("\0") {
+            if entry != "" and entry.split(" ", 1)[0] != "160000" { return true }
+          }
+          false
+        }
+        Err(_) => true
+      }
+    }
+    Err(_) => true
+  }
+}
+
+proc tracked_targets(settings: Settings, repositories: List[Repository]) -> Result[Map[Bool], Error] {
+  let known = enclosures(settings, repositories)?
+  var found: Map[Bool] = {}
+  var claims: List[Nesting] = []
+  var asked: Map[Bool] = {}
+  for repository in repositories {
+    for target in [repository.common, repository.gitdir] {
+      if target.display() in asked { continue }
+      asked[target.display()] = true
+      let nested = nestings(known, target)
+      if nested == null { found[target.display()] = true }
+      claims += nested ?? []
+    }
+  }
+  var queries: Map[Nesting] = {}
+  for claim in claims { queries[question(claim)] = claim }
+  let unique = [value for {key: _, value: value} in queries]
+  var answers: Map[Bool] = {}
+  for span in spans(unique.len(), settings.jobs * 8) {
+    let batch = unique[span.start..span.end]
+    let results = batch |> par-map(jobs: settings.jobs) { |nesting| tracked(settings, nesting) }
+    for index in range(batch.len()) { answers[question(batch[index])] = results[index] }
+    check_interrupt()?
+  }
+  for claim in claims {
+    if answers[question(claim)] { found[claim.target.display()] = true }
+  }
+  Ok(found)
 }
 
 proc finish_collection(finished: Running, code: Int) -> Bool {
@@ -643,17 +746,17 @@ proc sweep_git_repositories(settings: Settings, markers: List[Path], scratch: Pa
       return Ok(false)
     }
   }
-  var validated: List[Repository] = []
-  var start = 0
-  while start < markers.len() {
-    let batch = markers[start..lesser(start + settings.jobs, markers.len())]
-    let found = batch |> par-map(jobs: settings.jobs) { |marker| validate_marker(settings, marker) }
-    for repository in found {
-      if repository != null { validated += [repository ?? Repository(root: p"/", common: p"/", gitdir: p"/")] }
+  var inspected: List[Repository] = []
+  for span in spans(markers.len(), settings.jobs * 8) {
+    let found = markers[span.start..span.end] |> par-map(jobs: settings.jobs) { |marker| inspect_marker(settings, marker) }
+    for row in found {
+      guard let repository = row else { continue }
+      inspected += [repository]
     }
     check_interrupt()?
-    start += settings.jobs
   }
+  let nested = tracked_targets(settings, inspected)?
+  let validated = [row for row in inspected if row.common.display() not in nested and row.gitdir.display() not in nested]
   var chosen: Map[Repository] = {}
   for repository in validated {
     let key = repository.common.display()
