@@ -94,6 +94,8 @@ export proc default_tools(host: Host, server_tools: Path, switches: Map[Bool]) -
   } else if host.platform == "linux" and host.arch == "aarch64" {
     tools = tools.push("mold")
   }
+  # OMP publishes standalone binaries for macOS ARM64 and Linux musl.
+  if (host.platform == "darwin" and host.arch == "aarch64") or (host.platform == "linux" and host.musl and host.arch in ["x86_64", "aarch64"]) { tools = tools.push("omp") }
   if host.profile == "server" {
     if !(server_tools.is_file() ?? false) {
       return Err(InventoryError.Invalid(f"server tool profile is missing: {server_tools}"))
@@ -101,10 +103,6 @@ export proc default_tools(host: Host, server_tools: Path, switches: Map[Bool]) -
     let allowed = server_tools.read_text()?.words()
     tools = [tool for tool in tools if tool in allowed]
   }
-  # Explicit first install enrolls OMP without changing other harness switches or routes.
-  let home = env.path("HOME")?
-  let state = env.path("XDG_STATE_HOME", fallback: fp"{home}/.local/state")?
-  if desktop(host) and (fp"{state}/dl/omp".is_file() ?? false) { tools = tools.push("omp") }
   var enabled: List[Str] = []
   for tool in tools {
     if install_enabled(tool, switches)? { enabled = enabled.push(tool) }
@@ -145,6 +143,6 @@ export proc host(platform: Str, arch: Str, home: Path) -> Result[Host, Error] {
   if profile == "" and (mode.is_file() ?? false) {
     profile = mode.read_text()?.trim()
   }
-  let musl = if platform == "linux" and arch == "x86_64" { musl_userland()? } else { false }
+  let musl = if platform == "linux" and arch in ["x86_64", "aarch64"] { musl_userland()? } else { false }
   Ok(Host(platform: platform, arch: arch, profile: profile, rustup: runnable(fp"{home}/.cargo/bin/rustup"), musl: musl))
 }
