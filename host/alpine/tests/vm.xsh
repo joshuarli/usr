@@ -426,7 +426,7 @@ proc main() -> Result[Int, Error> {
   let arch = if arch_env == "" { host_arch } else { arch_env }
   let root = fp"{here}/../../..".resolve()?
   let work = fp"{root}/.work/vm-{arch}"
-  let target = vm_qemu.host_qemu_target()?
+  let target = vm_qemu.qemu_target(system.uname()?.sysname, arch)?
   let config = vm_qemu.qemu_config(target)?
   let firmware = vm_qemu.qemu_firmware(config)?
   let head_out = run.capture --text git -C $root rev-parse "HEAD"?
