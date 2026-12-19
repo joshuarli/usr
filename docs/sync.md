@@ -384,3 +384,31 @@ Both executors take the same lease, so any mix of Python and XSH runs serializes
 ### Kache ownership
 
 A freshly installed kache binary under `CARGO_HOME/bin/kache` is now recorded as a managed `K` object with a content fingerprint. A pre-existing foreign kache is left in place and never adopted or uninstalled. The installer and ownership claim run under the shared sync writer lease; uninstall validates the live kache fingerprint before invoking the dedicated `setup-kache uninstall --purge` cleanup. An old path-only kache record remains untrusted until sync actually performs a verified install. The kache task is current only when `CARGO_HOME/bin/.kache-release` names a `release-<sha>` and lists sha256 digests that match the installed `kache` and `kache-engine`, and that tag is the release `setup-kache` would install (or `KACHE_VERSION` when set; an unreachable or empty feed does not make it stale): the newest `release-*` tag in joshuarli/kache's `releases.atom`, unless that release lacks this platform's archives in its `SHA256SUMS` (kache publishes the Linux archives first and the macOS ones in a later job, which may be cancelled or fail), in which case `setup-kache` installs the newest of the latest ten releases that has both archives, logs the releases it skipped, and sync asks `setup-kache --print-release` to name it; otherwise sync reruns `setup-kache` for a kache it installed. A step that fails (`setup-kache`, Homebrew or Alpine setup) reports its status followed by the last two lines it wrote to stderr, at most 400 characters, so a failure names its cause, as in `kache setup failed with status 1: setup-kache: kache-aarch64-apple-darwin is not available in release-...`. A kache sync did not install is reported as unmanaged and left alone.
+
+## Oh My Pi (OMP)
+
+`sh sync tools omp` enrolls OMP on the current host. Subsequent default
+syncs include enrolled hosts; no shared harness switch, bridge registration,
+worker route or coordinator admission is added. The pin in
+`tools/sync/omp.pin.json` selects the exact upstream version and source
+revision. Sync authenticates its stable Stencil manifest with the checked-in
+release public key, verifies the target binary's signed byte count and SHA-256,
+and checks the staged binary with `--version` before switching the launcher.
+The versioned payload, signature, and receipt are managed by sync. Current
+installs require no download. Old verified generations are retained for
+rollback; native authentication and session data are not managed by sync.
+Do not use `omp update` or the vendor installer.
+
+OMP runs with an OMP-only native config overlay: Glimmer 1.5 through Stencil
+at xhigh, empty fallback chains, no foreign harness discovery, no automatic
+updates, and the native-parent bridge guard. `/login stencil` is the separate
+one-time login; no OMP pass is required. Project AGENTS.md remains readable.
+This is a native configuration boundary, not a sandbox against explicit user
+overrides or arbitrary shell commands.
+
+The initial pin is v19.8.3, whose upstream catalog explicitly includes
+Glimmer 1.5. Supported initial targets are macOS ARM64 and Linux musl
+ARM64/x86-64 (musl requires libstdc++ and libgcc). OpenSSL is required for
+manifest verification. Other libc/platform combinations are not qualified.
+Before enabling by default on fresh hosts, follow the qualification handoff
+in [usr#238](https://github.com/joshuarli/usr/issues/238).

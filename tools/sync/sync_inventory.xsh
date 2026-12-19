@@ -101,6 +101,10 @@ export proc default_tools(host: Host, server_tools: Path, switches: Map[Bool]) -
     let allowed = server_tools.read_text()?.words()
     tools = [tool for tool in tools if tool in allowed]
   }
+  # Explicit first install enrolls OMP without changing other harness switches or routes.
+  let home = env.path("HOME")?
+  let state = env.path("XDG_STATE_HOME", fallback: fp"{home}/.local/state")?
+  if desktop(host) and (fp"{state}/dl/omp".is_file() ?? false) { tools = tools.push("omp") }
   var enabled: List[Str] = []
   for tool in tools {
     if install_enabled(tool, switches)? { enabled = enabled.push(tool) }

@@ -1,0 +1,52 @@
+# OMP-only native overlay, independent of usr's shared bridge policy.
+modelRoles:
+  default: stencil/meta/muse-glimmer-1.5:xhigh
+  smol: stencil/meta/muse-glimmer-1.5:xhigh
+  slow: stencil/meta/muse-glimmer-1.5:xhigh
+  vision: stencil/meta/muse-glimmer-1.5:xhigh
+  plan: stencil/meta/muse-glimmer-1.5:xhigh
+  commit: stencil/meta/muse-glimmer-1.5:xhigh
+  tiny: stencil/meta/muse-glimmer-1.5:xhigh
+  memory: stencil/meta/muse-glimmer-1.5:xhigh
+  task: stencil/meta/muse-glimmer-1.5:xhigh
+  advisor: stencil/meta/muse-glimmer-1.5:xhigh
+  widget: stencil/meta/muse-glimmer-1.5:xhigh
+  judge: stencil/meta/muse-glimmer-1.5:xhigh
+enabledModels:
+  - stencil/meta/muse-glimmer-1.5
+retry:
+  fallbackChains:
+    default: []
+    smol: []
+    slow: []
+    vision: []
+    plan: []
+    commit: []
+    tiny: []
+    memory: []
+    task: []
+    advisor: []
+    widget: []
+    judge: []
+    image: []
+    web: []
+    speech: []
+    dictation: []
+disabledProviders:
+  - claude
+  - codex
+  - opencode
+  - agents
+  - claude-md
+  - claude-plugins
+  - agent-plugins
+  - mcp-json
+  - omp-plugins
+task:
+  crossInstance: false
+startup:
+  checkUpdate: false
+update:
+  auto: false
+marketplace:
+  autoUpdate: off
