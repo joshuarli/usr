@@ -108,7 +108,7 @@ Owner direction (2026-12-13): usr carries no Python. Done means `tools/python-al
 - **Follow-ups:**
   - `bootstrap/xsh-library-run` hashes its lock and every module on each launch, about 30 ms on macOS. Cutting it needs a library stamp kept outside the library directory.
   - The bridges tests run 10–20% slower in XSH than in Python, at about 50 ms per `env -i` driver step.
-  - `host/alpine/tests/vm.sh` fails at the desktop install step on main as well: helium runs out of space. The player release now bundles `librust_fontconfig.so.5.0.2` (v0.43.5).
+  - The Alpine VM journey failed at its desktop install step because `build/helium.sh` compared the manifest's product version with the release tag, which also carries a package revision (`0.20.3.1-r6`). Disk space was not the cause: in a sampled run, root was 25% full and `/tmp` peaked at 273 MB of 1.9 GB. The session steps after it are unproven until a full run passes. The player release now bundles `librust_fontconfig.so.5.0.2` (v0.43.5).
 
 ## Campaign: Tool Call Fast Path
 

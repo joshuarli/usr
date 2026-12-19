@@ -144,7 +144,8 @@ if [ ! -d "$release" ]; then
 fi
 
 [ -f "$release/package-manifest.json" ] || fail "$release has no package manifest"
-jq -e --arg version "$version" '
+# The manifest names the product version, without the package revision in the tag.
+jq -e --arg version "${version%-r*}" '
 	.schema == 1 and .status == "complete" and .product == "helium" and
 	.product_version == $version and .architecture == "amd64" and
 	.launcher == "helium-wrapper" and .executable == "helium" and
