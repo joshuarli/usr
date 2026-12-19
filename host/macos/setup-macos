@@ -8,6 +8,8 @@
 #   STEP    brew        install Homebrew if missing
 #           packages    install the packages listed in host/macos/Brewfile
 #           touchid     Touch ID for sudo, working inside tmux
+#           sudo-cache  Cache sudo credentials for one hour across sessions,
+#                       so agents inherit the user's sudo -v without re-prompting
 #           posix-sh    /bin/sh runs dash instead of bash 3.2, as Linux's /bin/sh is POSIX sh
 #           dns         unbound as a local caching resolver, and point the system at it
 #                       To undo: networksetup -setdnsservers SERVICE Empty
@@ -15,7 +17,9 @@
 #                       Removes the GUI app if present; reboot, then rerun to finish.
 #   With no STEP the default is: brew packages touchid posix-sh dns, in that order. Packages come
 #   first because touchid and dns use what they install, and touchid comes before dns so
-#   that later sudo prompts accept a fingerprint. tailscale is not a default: it takes over
+#   that later sudo prompts accept a fingerprint. sudo-cache is not a default: it widens
+#   the sudo credential window from Apple's per-prompt default to one hour, so it
+#   stays an explicit step. tailscale is not a default: it takes over
 #   the tunnel from the GUI app and signs in through a browser.
 set -eu
 
@@ -125,6 +129,61 @@ step_touchid() {
                 printf '   would write:\n'; sudo_local_wanted | sed 's/^/     /'
             else
                 sudo_local_wanted | sudo tee "$sudo_local" >/dev/null
+            fi
+            ;;
+    esac
+}
+
+# sudo-cache: Apple ships timestamp_timeout=0, so every sudo prompts, and the
+# per-tty timestamp record would keep a non-interactive agent's cache separate
+# from the user's. A user-scoped drop-in sets a one-hour window shared across
+# all sessions, so one `sudo -v` (or Touch ID) covers the user's terminal and
+# any agent launched afterwards. No NOPASSWD: credentials are still required
+# once per hour, and `sudo -K` ends the window immediately. The drop-in must
+# stay root:wheel 0440 or sudo ignores it; `sudo -l` re-reads it live, so no
+# restart is needed. The user name is read from `id -un` at install time, so
+# this step is a no-op when it already matches.
+sudo_cache_dropin=/etc/sudoers.d/josh-sudo-cache
+sudo_cache_timeout=60
+
+sudo_cache_wanted() {
+    printf 'Defaults:%s timestamp_timeout=%s, timestamp_type=global\n' "$(id -un)" "$sudo_cache_timeout"
+}
+
+# sudo_cache_state  Print ok, absent, or stale (present but not what we want).
+# The wanted text is compared through a scratch file: /bin/sh is dash on a
+# provisioned Mac, so process substitution is not available here. The
+# installed drop-in is root:wheel 0440, unreadable to the invoking user, so
+# its content is compared as root; a missing sudo cache falls back to the
+# install path, which prompts once via need_sudo.
+sudo_cache_state() {
+    [ -f "$sudo_cache_dropin" ] || { printf 'absent'; return; }
+    tmp=$(mktemp) || return 1
+    trap 'rm -f "$tmp"' EXIT HUP INT TERM
+    sudo_cache_wanted >"$tmp"
+    if [ "$(stat -f '%Su:%Sg %Lp' "$sudo_cache_dropin" 2>/dev/null)" = "root:wheel 440" ] \
+        && sudo cmp -s "$sudo_cache_dropin" "$tmp" 2>/dev/null; then
+        printf 'ok'
+    else
+        printf 'stale'
+    fi
+    rm -f "$tmp"
+    trap - EXIT HUP INT TERM
+}
+
+step_sudo_cache() {
+    case $(sudo_cache_state) in
+        ok) info "sudo credentials are cached for $sudo_cache_timeout minutes" ;;
+        *)
+            info "Installing $sudo_cache_dropin (timestamp_timeout=$sudo_cache_timeout, timestamp_type=global)"
+            need_sudo
+            if $dry; then
+                printf '   would write:\n'; sudo_cache_wanted | sed 's/^/     /'
+            else
+                sudo_cache_wanted | sudo tee "$sudo_cache_dropin" >/dev/null
+                sudo chown root:wheel "$sudo_cache_dropin"
+                sudo chmod 440 "$sudo_cache_dropin"
+                sudo visudo -cf "$sudo_cache_dropin"
             fi
             ;;
     esac
@@ -372,7 +431,7 @@ fi
 
 for step in "$@"; do
     case $step in
-        brew|packages|touchid|posix-sh|dns|tailscale) ;;
+        brew|packages|touchid|sudo-cache|posix-sh|dns|tailscale) ;;
         *) die "unknown step: $step (see the usage at the top of this script)" ;;
     esac
 done
@@ -383,6 +442,7 @@ while [ $# -gt 0 ]; do
         brew)       step_brew ;;
         packages)   step_packages ;;
         touchid)    step_touchid ;;
+        sudo-cache) step_sudo_cache ;;
         posix-sh)   step_posix_sh ;;
         dns)        step_dns ;;
         tailscale)  step_tailscale ;;
