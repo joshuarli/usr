@@ -147,13 +147,23 @@ setup_from_live_iso() {
     *) die 'installation not confirmed' ;;
     esac
     say "installing Alpine edge on $disk (XFS root, reflinks)"
-    as_root env \
-        ROOTFS=xfs \
-        MKFS_OPTS_ROOT='-m reflink=1' \
-        APKREPOSOPTS='https://dl-cdn.alpinelinux.org/alpine/edge/main https://dl-cdn.alpinelinux.org/alpine/edge/community' \
-        DISKOPTS="-m sys -k stable $disk" \
-        ERASE_DISKS="$disk" \
-        setup-alpine </dev/tty
+    if [ -n "${SETUP_ALPINE_FILE:-}" ]; then
+        as_root env \
+            ROOTFS=xfs \
+            MKFS_OPTS_ROOT='-m reflink=1' \
+            APKREPOSOPTS='https://dl-cdn.alpinelinux.org/alpine/edge/main https://dl-cdn.alpinelinux.org/alpine/edge/community' \
+            DISKOPTS="-m sys -k stable $disk" \
+            ERASE_DISKS="$disk" \
+            setup-alpine -f "$SETUP_ALPINE_FILE" </dev/tty
+    else
+        as_root env \
+            ROOTFS=xfs \
+            MKFS_OPTS_ROOT='-m reflink=1' \
+            APKREPOSOPTS='https://dl-cdn.alpinelinux.org/alpine/edge/main https://dl-cdn.alpinelinux.org/alpine/edge/community' \
+            DISKOPTS="-m sys -k stable $disk" \
+            ERASE_DISKS="$disk" \
+            setup-alpine </dev/tty
+    fi
     say 'installation complete; reboot into the installed system, then rerun setup.sh to provision'
 }
 

@@ -221,22 +221,29 @@ proc poweroff(rig: Rig) -> Result[Unit, Error> {
   Err(fail("vm did not power off"))
 }
 
-## The install boot: setup-alpine with the answers file, passwords fed by
-## watching for the prompts.
+## The install boot: pipe the public bootstrap itself from the share drive,
+## exactly as `wget -O - ... | sh` would, with INSTALL_DISK set. The
+## confirmation prompt and setup-alpine's password prompts are answered
+## from the console.
 proc install(rig: Rig, marks: List[Str]) -> Result[List[Str], Error> {
   let started = time.monotonic()?
   boot(rig, ["-drive", f"file={rig.work}/alpine-virt-3.24.3-{rig.arch}.iso,if=virtio,media=cdrom,readonly=on"])?
   login(rig)?
   must(rig, "mkdir -p /media/share && mount -t vfat -o ro /dev/vdb1 /media/share")?
   let offset = console_text(rig)?.count_chars()
-  send(rig, f"ROOTFS=xfs MKFS_OPTS_ROOT='-m reflink=1' APKREPOSOPTS='{EDGE}/main {EDGE}/community' DISKOPTS='-m sys -k stable /dev/vda' ERASE_DISKS=/dev/vda setup-alpine -f /media/share/answers; echo SETUP=$?:")?
+  send(rig, "INSTALL_DISK=/dev/vda SETUP_ALPINE_FILE=/media/share/answers cat /media/share/setup.sh | sh; echo SETUP=$?:")?
   var answered = 0
+  var confirmed = false
   var key_answered = false
   let deadline = time.monotonic()? + 900000000000
   while time.monotonic()? < deadline {
     let tail = console_text(rig)?[offset..]
     if "SETUP=0:" in tail { poweroff(rig)?; return record(rig, "install", marks, started) }
-    if "SETUP=" in tail { return Err(fail("setup-alpine failed")) }
+    if "SETUP=" in tail { return Err(fail("setup.sh install failed")) }
+    if "Install Alpine to /dev/vda" in tail and !confirmed {
+      send(rig, "y")?
+      confirmed = true
+    }
     let prompts = tail.split("New password:").len() + tail.split("Retype password:").len() - 2
     if prompts > answered {
       answered = prompts
@@ -249,7 +256,7 @@ proc install(rig: Rig, marks: List[Str]) -> Result[List[Str], Error> {
     }
     time.sleep(200ms)?
   }
-  Err(fail("setup-alpine timed out"))
+  Err(fail("setup.sh install timed out"))
 }
 
 proc provisioning(rig: Rig, marks: List[Str]) -> Result[List[Str], Error> {
@@ -395,6 +402,7 @@ proc setup_work(rig: Rig) -> Result[Unit, Error> {
   let bundle = run.capture --text git -C $root bundle create -q fp"{rig.work}/share/usr.bundle" "HEAD"?
   if !bundle.status.ok { return Err(fail("git bundle create failed")) }
   fp"{rig.here}/answers".copy(to: fp"{rig.work}/share/answers")?
+  fp"{root}/host/setup.sh".copy(to: fp"{rig.work}/share/setup.sh")?
   for stale in ["disk.qcow2", "vars.fd", "desktop.ppm", "failure.ppm", "qemu.log", "console.log"] {
     let _ = fp"{rig.work}/{stale}".remove()
   }
