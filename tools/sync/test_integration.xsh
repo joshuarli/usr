@@ -722,6 +722,8 @@ proc alpine_of(tasks: List[Any]) -> Result[List[Str]?, Error] {
 proc alpine_host_setup_from_the_host_root(c: xp.Case) -> Result[Unit, Error] {
   let rig = home_rig(c)?
   fp"{rig.root}/bin/uname".remove()?
+  # The real uname stays, so the libc must not come from the machine that runs the test: OMP is planned on musl Linux only.
+  script(rig.root, "bin/ldd", "#!/bin/sh\nprintf 'ldd (GNU libc) 2.39\\n'\n")?
   xp.expect(alpine_of(observe(c, rig, ["plan", "--json"])?)? == null, "host:alpine is planned on a bare host root")?
   let host_root = fp"{rig.root}/host-root"
   fp"{host_root}/etc/unbound".mkdir(parents: true)?
