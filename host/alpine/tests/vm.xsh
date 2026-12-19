@@ -112,6 +112,9 @@ done
   spawn process.command_argv("sh", ["sh", script.display()], stdin: p"/dev/null", stdout: p"/dev/null", stderr: p"/dev/null", detach: true)?
 }
 
+## The bridge process pid, held across the boot's commands until poweroff.
+var bridge_pid: Int = -1
+
 ## Boot the guest and wait for the login prompt.
 proc boot(rig: Rig, extra: List[Str]) -> Result[Unit, Error> {
   let vars = fp"{rig.work}/vars.fd"
@@ -127,9 +130,6 @@ proc boot(rig: Rig, extra: List[Str]) -> Result[Unit, Error> {
   let _ = wait_for(rig, 0, "login:", 180000)?
   Ok()
 }
-
-## The bridge process pid, held across the boot's commands until poweroff.
-var bridge_pid: Int = -1
 
 proc login(rig: Rig) -> Result[Unit, Error> {
   let offset = console_text(rig)?.byte_len()
