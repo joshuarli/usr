@@ -64,7 +64,7 @@ The CLI uses semantic exit codes. Key ranges for agents:
 | 60–69 | Command-specific | Check stderr for details |
 | 252 | Invalid argument | Check the command's `--help` and fix the argument |
 
-See [Exit Codes](/exit-codes/) for the complete reference.
+See [Exit Codes](https://cli.sentry.dev/exit-codes/) for the complete reference.
 
 ### Workflow Patterns
 
