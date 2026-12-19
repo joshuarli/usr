@@ -82,13 +82,27 @@ proc comment_rows(items: List[Map[Any]], since: Str) -> List[Any] {
   rows
 }
 
+## gh pr checks exits 8 while any check is pending, but still prints the JSON
+## rollup on stdout; only other exit codes are failures.
+proc gh_checks(pr: Str, repo: Str) -> Result[Any, Error] {
+  let ran = run_capture(["gh", "pr", "checks", pr, "--repo", repo, "--json", "name,state,bucket,startedAt,completedAt,link"])?
+  if ran.code != 0 and ran.code != 8 {
+    return Err(WatchError.Command(f"gh pr checks {pr} failed ({ran.code}): {ran.err.trim()}"))
+  }
+  json.decode(ran.out)
+}
+
+## Queued and in-progress checks carry the zero time until they finish; a
+## missing or zero startedAt means "not started yet", so --since keeps it.
+const ZERO_TIME = "0001-01-01T00:00:00Z"
+
 proc check_rows(pr: Str, repo: Str, since: Str) -> Result[List[Any], Error] {
-  let checks = gh_json(["pr", "checks", pr, "--repo", repo, "--json", "name,state,conclusion,startedAt,completedAt,detailsUrl"])?
+  let checks = gh_checks(pr, repo)?
   var rows: List[Any] = []
   for item in table(checks) {
     let started = text_field(item, "startedAt")
-    if since != "" and started != "" and started < since { continue }
-    rows = rows.push({name: field(item, "name"), state: field(item, "state"), conclusion: field(item, "conclusion"), started_at: field(item, "startedAt"), url: field(item, "detailsUrl")})
+    if since != "" and started != "" and started != ZERO_TIME and started < since { continue }
+    rows = rows.push({name: field(item, "name"), state: field(item, "state"), bucket: field(item, "bucket"), started_at: field(item, "startedAt"), completed_at: field(item, "completedAt"), url: field(item, "link")})
   }
   Ok(rows)
 }

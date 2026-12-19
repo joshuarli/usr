@@ -30,7 +30,7 @@ case "$1 $2" in
   "api repos/owner/repo/pulls/7/reviews") printf '[{"id":1,"user":{"login":"bot"},"state":"COMMENTED","submitted_at":"2026-01-01T00:00:00Z","html_url":"https://example.test/r1"},{"id":2,"user":{"login":"bot"},"state":"COMMENTED","submitted_at":"2026-06-01T00:00:00Z","html_url":"https://example.test/r2"}]\n'; exit 0 ;;
   "api repos/owner/repo/pulls/7/comments") printf '[{"id":11,"user":{"login":"copilot"},"created_at":"2026-01-02T00:00:00Z","html_url":"https://example.test/c1"},{"id":12,"user":{"login":"copilot"},"created_at":"2026-06-02T00:00:00Z","html_url":"https://example.test/c2"}]\n'; exit 0 ;;
   "api repos/owner/repo/issues/7/comments") printf '[{"id":21,"user":{"login":"bot"},"created_at":"2026-06-03T00:00:00Z","html_url":"https://example.test/i1"}]\n'; exit 0 ;;
-  "pr checks") printf '[{"name":"ci","state":"FAILURE","conclusion":"failure","startedAt":"2026-01-03T00:00:00Z","detailsUrl":"https://example.test/ch1"},{"name":"lint","state":"SUCCESS","conclusion":"success","startedAt":"2026-06-04T00:00:00Z","detailsUrl":"https://example.test/ch2"}]\n'; exit 0 ;;
+  "pr checks") printf '[{"name":"ci","state":"FAILURE","bucket":"fail","startedAt":"2026-01-03T00:00:00Z","completedAt":"2026-01-03T00:01:00Z","link":"https://example.test/ch1"},{"name":"lint","state":"SUCCESS","bucket":"pass","startedAt":"2026-06-04T00:00:00Z","completedAt":"2026-06-04T00:01:00Z","link":"https://example.test/ch2"},{"name":"pending","state":"IN_PROGRESS","bucket":"pending","startedAt":"2026-06-05T00:00:00Z","completedAt":"0001-01-01T00:00:00Z","link":"https://example.test/ch3"}]\n'; exit 8 ;;
 esac
 printf 'fake gh: unhandled %s\n' "$*" >&2
 exit 3
@@ -70,6 +70,14 @@ proc pr_watch_case() -> Result[Unit, Error] {
   xsh_test.expect(all.code == 0, f"pr-watch exit {all.code}: {all.err}")?
   xsh_test.has("all reviews", all.out, "https://example.test/r1")?
   xsh_test.has("all comments", all.out, "https://example.test/c1")?
+  xsh_test.has("all checks", all.out, "https://example.test/ch1")?
+  xsh_test.has("pending check despite exit 8", all.out, "https://example.test/ch3")?
+  xsh_test.has("pending check state", all.out, "\"state\":\"IN_PROGRESS\"")?
+  xsh_test.has("pending check bucket", all.out, "\"bucket\":\"pending\"")?
+  xsh_test.has("pending check url from link", all.out, "\"url\":\"https://example.test/ch3\"")?
+  xsh_test.has("check completed_at", all.out, "\"completed_at\":\"2026-01-03T00:01:00Z\"")?
+  xsh_test.lacks("no conclusion field", all.out, "\"conclusion\"")?
+  xsh_test.lacks("no detailsUrl field", all.out, "\"detailsUrl\"")?
   let since = run_tool("pr-watch", ["owner/repo#7", "--since", "2026-05-01T00:00:00Z"], dir, overlay)?
   xsh_test.expect(since.code == 0, f"pr-watch since exit {since.code}: {since.err}")?
   xsh_test.has("new review", since.out, "https://example.test/r2")?
@@ -77,6 +85,7 @@ proc pr_watch_case() -> Result[Unit, Error] {
   xsh_test.lacks("old comment", since.out, "https://example.test/c1")?
   xsh_test.has("new check", since.out, "lint")?
   xsh_test.lacks("old check", since.out, "\"ci\"")?
+  xsh_test.has("pending check kept by --since", since.out, "\"pending\"")?
   let bad = run_tool("pr-watch", ["bogus"], dir, overlay)?
   xsh_test.expect(bad.code == 2, f"bad spec exit {bad.code}")?
   Ok()
