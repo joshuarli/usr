@@ -366,10 +366,10 @@ proc setup_work(rig: Rig) -> Result[Unit, Error] {
   let root = fp"{rig.here}/../../..".resolve()?
   let bundle = run.capture --text git -C $root bundle create -q fp"{rig.work}/share/usr.bundle" "HEAD"?
   if !bundle.status.ok { return Err(fail("git bundle create failed")) }
-  fp"{rig.here}/answers".copy(to: fp"{rig.work}/share/answers")?
-  for stale in ["base.qcow2", "disk.qcow2", "vars.fd", "desktop.ppm", "failure.ppm", "qemu.log", "console.log"] {
+  for stale in ["share/answers", "base.qcow2", "disk.qcow2", "vars.fd", "desktop.ppm", "failure.ppm", "qemu.log", "console.log"] {
     let _ = fp"{rig.work}/{stale}".remove()
   }
+  fp"{rig.here}/answers".copy(to: fp"{rig.work}/share/answers")?
   let base = fp"{rig.work}/base.qcow2"
   let created = run.capture --text qemu-img create -q -f qcow2 fp"{rig.work}/base.qcow2" f"{DISK_GIB}G"?
   if !created.status.ok { return Err(fail("qemu-img create failed")) }
