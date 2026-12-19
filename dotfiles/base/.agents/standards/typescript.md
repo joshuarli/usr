@@ -119,11 +119,13 @@ Apply these only when bringing a whole repository up to this standard with `/sta
 
 Keep these decisions: pnpm owns packages; Node.js owns execution; tsrs owns type checking; Oxlint owns linting and uses tsrs-lint from that same `tsrs` package for type-aware rules; Vite owns frontend compilation; Solid owns UI reactivity; Effect owns I/O and typed failures; Vitest and Playwright own tests. Pure computation stays ordinary TypeScript. Apply only relevant layers: a server needs no Solid, a library no application server.
 
-For new projects without a different policy, target TypeScript 7, Vite 8, Solid 2, Effect 4 and Vitest 5. Resolve Node, pnpm and shared package pins from the project or its declared policy; do not upgrade them as a side effect.
+For new projects without a different policy, target TypeScript 7.1, Vite 8, Solid 2, Effect 4 and Vitest 5. Resolve Node, pnpm and shared package pins from the project or its declared policy; do not upgrade them as a side effect.
+
+For the 7.1 migration, verify the platform package and matching `tsrs-lint` are published and available through the project's registry before changing pins. Confirm `tsrs --version`, a frozen install, independent strict checks for all relevant configs (including project references and declaration builds), and a real type-aware Oxlint violation. Resolve new diagnostics without suppressions; compare default checker mode against `--fast` when diagnostics differ. Keep runtime targets tied to actual deployment support; ES2026 is available but is not a blanket target upgrade. If distribution or qualification is blocked, preserve the existing working pin and report the blocker rather than silently falling back to another compiler.
 
 For version-sensitive work, use installed declarations/exports and official versioned guidance. Check releases before changing pins; unversioned examples may target another major. If upstream is unavailable, use installed evidence and identify uncertainty. Do not invent APIs or upgrade blindly.
 
-Apply only layers needed by the product. Tool facts were checked on 2026-11-11; resolve exact releases, peer compatibility, and version-specific APIs again when changing dependencies. Stable language rules do not require a package upgrade on every invocation.
+Apply only layers needed by the product. The TypeScript 7.1 baseline was refreshed on 2026-12-18 ([TypeScript release](https://devblogs.microsoft.com/typescript/announcing-typescript-7-1/), [tsrs v7.1.0](https://github.com/oxc-project/tsrs/tree/v7.1.0)); other tool facts were checked on 2026-11-11; resolve exact releases, peer compatibility, and version-specific APIs again when changing dependencies. Stable language rules do not require a package upgrade on every invocation.
 
 ### Migration passes
 
@@ -140,8 +142,8 @@ When in scope, migrate packages and commands using the sections below. Replace e
 
 | Owner | Direction |
 | --- | --- |
-| TypeScript 7 | [`tsrs`](https://github.com/oxc-project/tsrs) is the type checker, a Rust port of TypeScript 7. Run `pnpm exec tsrs --noEmit --fast`. Keep strict, environment-correct configs and fix removed TS6/7 options instead of suppressing them. |
-| Oxlint and tsrs-lint | Oxlint owns lint configuration and invocation; `tsrs-lint` from the same `tsrs` package owns type-aware analysis. Use Oxlint 1.92 or newer and tsrs 0.23 or newer, with the existing JSON-config preference. Remove direct `oxlint-tsgolint` dependencies. Verify an enabled type-aware rule actually reports a violation through [`tsrs-lint`](https://github.com/oxc-project/tsrs#lint-and-type-check-in-one-run). Confirm supported rules and framework coverage before retiring ESLint. |
+| TypeScript 7.1 | [`tsrs`](https://github.com/oxc-project/tsrs) is the type checker, a Rust port of TypeScript. Use the stable 7.1 release line (minimum `tsrs` 7.1.0, targeting TypeScript 7.1.2); pin a verified published version in the project's version source and lockfile. Run `pnpm exec tsrs --noEmit --fast`. Keep strict, environment-correct configs and fix removed TS6/7 options instead of suppressing them. |
+| Oxlint and tsrs-lint | Oxlint owns lint configuration and invocation; `tsrs-lint` from the same `tsrs` package owns type-aware analysis. Use Oxlint 1.92 or newer and tsrs 7.1.0 or newer on the 7.1 line, with the existing JSON-config preference. Remove direct `oxlint-tsgolint` dependencies. Verify an enabled type-aware rule actually reports a violation through [`tsrs-lint`](https://github.com/oxc-project/tsrs#lint-and-type-check-in-one-run). Confirm supported rules and framework coverage before retiring ESLint. |
 | Typecheck gate | Keep a separate `pnpm exec tsrs --noEmit --fast`, adapted for project references and declaration builds. Oxlint can report type errors with `--type-check`, but that run must not be the only compiler gate. |
 | Vite 8 | Use [Vite directly](https://vite.dev/blog/announcing-vite8) with Rolldown/Oxc and the Solid 2 plugin. Remove parallel Webpack/Rollup/esbuild/Babel plumbing after mapping each responsibility. No Vite+/`vp`. |
 | Formatting | Do not install, configure, or run Prettier, Oxfmt, or another formatter, including check-only and indirect runs. Inspect aggregate scripts/hooks and run only permitted checks. Remove obsolete formatter configuration in an in-scope stack migration. |
@@ -153,7 +155,7 @@ Follow [Vite's migration guide](https://vite.dev/guide/migration) for dependency
 Inspect entrypoints, packages, routes, network/persistence, existing tests, deployment, and CI before changing their owners. In an in-scope full migration:
 
 1. Establish pnpm and Node ownership, metadata pins, and canonical local scripts.
-2. Move to strict tsrs (TypeScript 7) and environment-correct ESM; repair all diagnostics.
+2. Move to strict tsrs (TypeScript 7.1) and environment-correct ESM; repair all diagnostics.
 3. Establish Oxlint with tsrs-lint and Vite 8 with confirmed rule/plugin coverage.
 4. When a UI migration is authorized, port applicable UI to Solid 2; select application routing and SSR only from actual product requirements. Toolchain alignment alone preserves the existing UI framework and rendering model.
 5. Put meaningful I/O/failure/resource boundaries under Effect 4 without wrapping pure code.

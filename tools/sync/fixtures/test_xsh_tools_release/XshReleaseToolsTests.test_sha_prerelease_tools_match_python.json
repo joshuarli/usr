@@ -250,14 +250,14 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install img skipped: img-aarch64-apple-darwin.tar.xz is not listed in SHA256SUMS",
+     "detail": "RuntimeError: install img skipped: img-aarch64-apple-darwin archive is not available for darwin/aarch64 in the newest 1 release(s): release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
      "name": "tool:img",
      "state": "failed"
     }
    ]
   },
   "stderr": [
-   "✗ Skipping img: img-aarch64-apple-darwin.tar.xz is not listed in SHA256SUMS"
+   "✗ Skipping img: img-aarch64-apple-darwin archive is not available for darwin/aarch64 in the newest 1 release(s): release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
   ],
   "stdout": [],
   "tree": {
@@ -1003,14 +1003,14 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install img skipped: img-x86_64-unknown-linux-musl-static.tar.xz is not listed in SHA256SUMS",
+     "detail": "RuntimeError: install img skipped: img-x86_64-unknown-linux-musl-static archive is not available for linux/x86_64 in the newest 1 release(s): release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
      "name": "tool:img",
      "state": "failed"
     }
    ]
   },
   "stderr": [
-   "✗ Skipping img: img-x86_64-unknown-linux-musl-static.tar.xz is not listed in SHA256SUMS"
+   "✗ Skipping img: img-x86_64-unknown-linux-musl-static archive is not available for linux/x86_64 in the newest 1 release(s): release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
   ],
   "stdout": [],
   "tree": {

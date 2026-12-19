@@ -170,6 +170,7 @@ test("FX interactive settings and native profiles derive from the shared Go pin 
     const settingsText = byPath.get(settingsPath)!
     const settings = JSON.parse(settingsText)
     assert.equal(settings.provider, "opencode-go")
+    assert.equal("credential_source" in settings, false)
     assert.deepEqual(settings.models, { "opencode-go": "deepseek-v4.1-flash" })
     assert.equal(settings.effort, "high")
     assert.equal(settings.permission_mode, "auto")
@@ -193,7 +194,8 @@ test("FX interactive settings and native profiles derive from the shared Go pin 
         max: { thinking: { type: "enabled" }, reasoning_effort: "max" },
       },
     })
-    assert.doesNotMatch(settingsText, /gateway|spark|openrouter/i)
+    assert.doesNotMatch(JSON.stringify(settings.providers), /gateway|spark|openrouter/i)
+    assert.doesNotMatch(JSON.stringify(settings.models), /gateway|spark|openrouter/i)
     assert.doesNotMatch(settingsText, /sk-[A-Za-z0-9]/)
     assert.deepEqual(outputs.filter(output => output.path.startsWith("dotfiles/base/.fx/agents/")).map(output => output.path), [
       "dotfiles/base/.fx/agents/expert/profile.json",

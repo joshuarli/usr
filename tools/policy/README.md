@@ -92,7 +92,7 @@ FX interactive settings (`tools/sync/fx-settings.json`) and native FX profiles u
 `dotfiles/base/.fx/agents/`. The FX projection derives the OpenCode Go DeepSeek 1214 connection,
 command credential helper, interactive effort and per-tier profiles from the same typed Go pins and
 FX tool scope. Profiles include `toolbox` so shared skills remain available, deny MCP servers, and
-reject Gateway or Muse Spark defaults. OpenRouter ZDR profiles stay omitted because FX profiles
+reject Gateway or Muse Spark defaults. The generated FX settings name no Gateway credential source; see [Token Pass](../../docs/token-pass.md). OpenRouter ZDR profiles stay omitted because FX profiles
 cannot select a provider connection: all five request constraints (`zdr`, `data_collection`,
 `require_parameters`, `allow_fallbacks`, `max_price`) can live in a custom connection's request
 fragment, but that applies only to the configured connection and does not bind a profile to
