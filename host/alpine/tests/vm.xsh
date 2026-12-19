@@ -109,7 +109,7 @@ while true; do
   sleep 0.2
 done
 """, 0o755)?
-  spawn process.command_argv("sh", [script.display()], stdin: p"/dev/null", stdout: p"/dev/null", stderr: p"/dev/null")?
+  spawn process.command_argv("sh", ["sh", script.display()], stdin: p"/dev/null", stdout: p"/dev/null", stderr: p"/dev/null", detach: true)?
 }
 
 ## Boot the guest and wait for the login prompt.
