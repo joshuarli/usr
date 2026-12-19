@@ -48,7 +48,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" disk; exec python3 -I -S \"$HOME/.local/bin/agent-disk-pressure\" hook",
+            "command": "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" disk; exec \"$HOME/.local/bin/agent-disk-pressure\" hook",
             "timeout": 5
           }
         ]
@@ -92,7 +92,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" disk; exec python3 -I -S \"$HOME/.local/bin/agent-disk-pressure\" hook",
+            "command": "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" disk; exec \"$HOME/.local/bin/agent-disk-pressure\" hook",
             "timeout": 5
           }
         ]
@@ -147,7 +147,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" disk; exec python3 -I -S \"$HOME/.local/bin/agent-disk-pressure\" hook",
+            "command": "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" disk; exec \"$HOME/.local/bin/agent-disk-pressure\" hook",
             "timeout": 5
           }
         ]

@@ -268,7 +268,7 @@ proc run_codex(native: Path?, root: Path, hub: rc.Hub) -> Result[HarnessRun, Err
   env_map = env_map.set("LOOPBACK_KEY", "loopback")
   env_map = env_map.set("SHELL", "/bin/sh")
   env_map = env_map.set("HOOK_FASTPATH_AVAILABLE", f"{rc.LOW}")
-  env_map = env_map.set("HOOK_FASTPATH_STATVFS", rc.STATVFS_PRELUDE)
+  env_map = env_map.set("HOOK_FASTPATH_DISK_REFERENCE", rc.disk_reference())
   let result = rc.execute_outcome([client.display(), "exec", "--skip-git-repo-check", "--dangerously-bypass-approvals-and-sandbox", "run the journey"], b"", env_map, world.repo)?
   if result.exit_code != 0 {
     return Err(fail(f"codex exited {result.exit_code}: {tail_text(result.stderr, 500)}"))
@@ -341,7 +341,7 @@ proc run_claude(native: Path?, root: Path, hub: rc.Hub) -> Result[HarnessRun, Er
   env_map = env_map.set("DISABLE_TELEMETRY", "1")
   env_map = env_map.set("AGENT_MAIL_SESSION", session)
   env_map = env_map.set("HOOK_FASTPATH_AVAILABLE", f"{rc.LOW}")
-  env_map = env_map.set("HOOK_FASTPATH_STATVFS", rc.STATVFS_PRELUDE)
+  env_map = env_map.set("HOOK_FASTPATH_DISK_REFERENCE", rc.disk_reference())
   let result = rc.execute_outcome([client.display(), "-p", "run the journey", "--allowedTools", "Bash,Write", "--output-format", "json"], b"", env_map, world.repo)?
   if result.exit_code != 0 {
     return Err(fail(f"claude exited {result.exit_code}: {tail_text(result.stderr, 500)}"))

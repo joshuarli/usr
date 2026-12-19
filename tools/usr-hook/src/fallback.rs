@@ -23,11 +23,7 @@ fn argv(reference: Reference) -> Vec<OsString> {
         Reference::Disk => {
             let mut path = home;
             path.push("/.local/bin/agent-disk-pressure");
-            let mut argv: Vec<OsString> = vec!["python3".into(), "-I".into(), "-S".into()];
-            argv.extend(fixture_prelude());
-            argv.push(path);
-            argv.push("hook".into());
-            argv
+            vec![fixture_disk_reference().unwrap_or(path), "hook".into()]
         }
         Reference::Standards => {
             let mut path = home;
@@ -43,18 +39,15 @@ fn argv(reference: Reference) -> Vec<OsString> {
     }
 }
 
-/// Test builds forward the replay fixture's controlled statvfs counters to the reference.
+/// Test builds run the replay fixture's reference, which reads controlled disk counters, in place of the installed one.
 #[cfg(feature = "fixture")]
-fn fixture_prelude() -> Vec<OsString> {
-    match std::env::var_os("HOOK_FASTPATH_STATVFS") {
-        Some(prelude) => vec!["-c".into(), prelude],
-        None => Vec::new(),
-    }
+fn fixture_disk_reference() -> Option<OsString> {
+    std::env::var_os("HOOK_FASTPATH_DISK_REFERENCE").filter(|path| !path.is_empty())
 }
 
 #[cfg(not(feature = "fixture"))]
-fn fixture_prelude() -> Vec<OsString> {
-    Vec::new()
+fn fixture_disk_reference() -> Option<OsString> {
+    None
 }
 
 fn replay_file(bytes: &[u8]) -> std::io::Result<std::fs::File> {

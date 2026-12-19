@@ -11,8 +11,8 @@ diskPressure({
     on(event, callback) { assert.equal(event, 'before_agent_start'); handler = callback; },
     async exec(command, args, options) {
         calls++;
-        assert.equal(command, 'python3');
-        assert.deepEqual(args, ['-I', '-S', join(homedir(), '.local/bin/agent-disk-pressure'), 'notify']);
+        assert.equal(command, join(homedir(), '.local/bin/agent-disk-pressure'));
+        assert.deepEqual(args, ['notify']);
         assert.deepEqual(options, { timeout: 2000, maxBuffer: 4096, signal });
         if (result instanceof Error) throw result;
         return result;

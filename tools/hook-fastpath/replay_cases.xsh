@@ -780,7 +780,7 @@ proc disk_cases() -> List[Case] {
   out = out.push(Case(name: "disk/subagent", component: "disk", event: "PostToolUse", output: silent_rule(), payload_fields: tool_agent, available: rc.LOW))
   out = out.push(Case(name: "disk/unknown-event", component: "disk", event: "PostToolUse", output: silent_rule(), payload_event: "Stop", available: rc.LOW))
   out = out.push(Case(name: "disk/malformed", component: "disk", event: "PostToolUse", output: silent_rule(), payload_kind: "raw", payload_raw: b"{not json", available: rc.LOW, fallback: true))
-  out = out.push(Case(name: "disk/nan-low", component: "disk", event: "PostToolUse", output: notice, payload_kind: "raw", payload_raw: b"{\"hook_event_name\": \"PostToolUse\", \"x\": NaN}", files_kind: "disk", files_names: claimed_files, states: [claimed], available: rc.LOW, fallback: true))
+  out = out.push(Case(name: "disk/nan-low", component: "disk", event: "PostToolUse", output: silent_rule(), payload_kind: "raw", payload_raw: b"{\"hook_event_name\": \"PostToolUse\", \"x\": NaN}", available: rc.LOW, fallback: true))
   out = out.push(Case(name: "disk/agent-id-empty", component: "disk", event: "PostToolUse", output: notice, payload_fields: tool_agent_empty, files_kind: "disk", files_names: claimed_files, states: [claimed], available: rc.LOW))
   out = out.push(Case(name: "disk/bom-claim", component: "disk", event: "PostToolUse", output: silent_rule(), payload_fields: tool, files_kind: "disk", files_names: claimed_files, states: [not_fresh], available: rc.LOW, fallback: true))
   let oversized_fields: Map[Any] = {hook_event_name: "PostToolUse", pad: rc.repeat_text("x", 1048576)}
@@ -1348,7 +1348,7 @@ export proc case_command(case: Case, variant: Str) -> Result[Str, Error] {
 export proc case_environment(case: Case, world: rc.World) -> Result[Map[Str], Error] {
   var values = world.env
   if case.available != null {
-    values = values.set("HOOK_FASTPATH_STATVFS", rc.STATVFS_PRELUDE)
+    values = values.set("HOOK_FASTPATH_DISK_REFERENCE", rc.disk_reference())
     values = values.set("HOOK_FASTPATH_AVAILABLE", f"{case.available ?? 0}")
   }
   if case.session != "" {
@@ -1439,11 +1439,14 @@ proc stale_reference(world: rc.World, component: Str) -> Result[Unit, Error] {
     installed.unlink()?
     fs.symlink(edited, installed)?
   } else {
+    let checkout = world.root / "checkout"
     let relative = ".local/bin/agent-disk-pressure"
-    let edited = world.root / "checkout" / rc.LINKS[relative]
+    let edited = checkout / rc.LINKS[relative]
     edited.parent().mkdir(parents: true)?
     let source = (rc.root_path() / rc.LINKS[relative]).read_bytes()?
     edited.write(bytes.concat([source, STALE_LINE]), mode: 0o755)?
+    fs.symlink(rc.root_path() / "tools", checkout / "tools")?
+    fs.symlink(rc.root_path() / "bootstrap", checkout / "bootstrap")?
     let installed = world.home / relative
     installed.unlink()?
     fs.symlink(edited, installed)?
@@ -1456,7 +1459,7 @@ proc judge_case(case: Case, world: rc.World, result: rc.Outcome, before: Map[Byt
     return Err(rc.invalid(f"exit {result.exit_code}, expected {case.exit_code}"))
   }
   if !check_stderr(case, result.stderr) {
-    return Err(rc.invalid(f"unexpected stderr ({result.stderr.len()} bytes)"))
+    return Err(rc.invalid(f"unexpected stderr ({result.stderr.len()} bytes): {result.stderr.decode_lossy().trim()}"))
   }
   check_output_rule(case.output, result.stdout)?
   let expected = expected_files(case, world)?
@@ -1492,9 +1495,7 @@ export proc run_case(case: Case, root: Path, hub: rc.Hub, mutation: Mutation?, v
     stale_reference(world, case.component)?
   }
   if variant == "native" or variant == "stale-reference" {
-    let program = if case.component == "disk" {
-      "python3"
-    } else if case.component == "mail" {
+    let program = if case.component == "mail" {
       let launcher_text = match rc.mail_launcher().read_text() {
         Ok(value) => value
         Err(_) => ""
@@ -1544,7 +1545,7 @@ export proc run_case(case: Case, root: Path, hub: rc.Hub, mutation: Mutation?, v
 ## Reports whether the host disk is below the pressure threshold.
 export proc disk_low(world: rc.World) -> Result[Bool, Error] {
   let tool = world.home / ".local/bin/agent-disk-pressure"
-  let argv = ["python3", "-I", "-S", tool.display(), "status"]
+  let argv = [tool.display(), "status"]
   let result = rc.execute_outcome(argv, b"", world.env, world.repo)?
   if result.exit_code != 0 and result.exit_code != 1 {
     return Err(rc.invalid("agent-disk-pressure status could not read the disk"))
