@@ -313,7 +313,7 @@ proc setup_work(rig: Rig) -> Result[Unit, Error> {
   let root = fp"{rig.here}/../..".resolve()?
   let bundle = run.capture --text git -C $root bundle create -q fp"{rig.work}/share/usr.bundle" "HEAD"?
   if !bundle.status.ok { return Err(fail("git bundle create failed")) }
-  fp"{rig.here}/tests/answers".copy(to: fp"{rig.work}/share/answers")?
+  fp"{rig.here}/answers".copy(to: fp"{rig.work}/share/answers")?
   for stale in ["disk.qcow2", "vars.fd", "desktop.ppm", "failure.ppm", "qemu.log", "console.log"] {
     let _ = fp"{rig.work}/{stale}".remove()
   }
