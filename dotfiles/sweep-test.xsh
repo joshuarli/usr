@@ -502,10 +502,7 @@ proc project_cleanup_finds_system_lsof_off_path(s: Scratch) -> Result[Unit, Erro
     print "SKIP macOS system lsof unavailable"
     return Ok()
   }
-  for command in ["fd", "git"] {
-    let found = process.which(command)?
-    let _ = shell(f"ln -s '{found}' '{s.tools}/{command}'")?
-  }
+  let _ = shell(f"ln -s '{process.which("git")?}' '{s.tools}/git'")?
   let project = fp"{s.home}/project"
   project.mkdir()?
   git(["init", "-q", project.display()])?

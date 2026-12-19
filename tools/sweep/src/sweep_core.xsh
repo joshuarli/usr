@@ -34,6 +34,7 @@ let CACHES = [
 ]
 let PRIVACY = ["Desktop", "Documents", "Downloads", "Movies", "Music", "Pictures"]
 let LOCKFILES = ["package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb"]
+const HEX_DIGIT = "[0-9a-f]"
 let HEX16 = rx"^[0-9a-f]{16}$"
 let GO_COMMANDS = ["go", "compile", "link", "cgo", "asm"]
 let LSOF_PATHS = ["/usr/sbin/lsof", "/usr/bin/lsof", "/sbin/lsof", "/bin/lsof"]
@@ -233,35 +234,30 @@ proc staged_origin(target: Path, uid: Int, dev: Int, ino: Int, owner: Int) -> Re
   Ok(fp"{target.parent()}/{origin}")
 }
 
-proc scan_command(settings: Settings, ignores: Str) -> Result[Out, Error] {
-  let names = [cache.name.replace(".", with: "\\.") for cache in CACHES].join("|")
-  let stems = [cache.stem for cache in CACHES].join("|")
-  let staged = f"\\.({stems})-sweep-[0-9a-f]{{16}}"
-  let argv = ["fd", "--hidden", "--no-ignore", "--case-sensitive", "--one-file-system", "--prune", "--print0",
-              "--threads", f"{settings.jobs}", "--ignore-file", "/dev/stdin", f"^({names}|{staged}|\\.git|HEAD)$"]
-  exec(argv, settings.home, bytes.from_text(ignores), {}, true)
-}
-
-## Finds project caches, staged deletions and Git repository markers below the home directory with fd.
+## Finds project caches, staged deletions and Git repository markers below the home directory.
 export proc scan_home(settings: Settings) -> Result[Scan, Error] {
-  var lines = [".*", "!.work/", "!.git", "/Library/"]
+  var names = [".git", "HEAD"]
+  var skip = [".*", "/Library"]
+  var keep = [".work"]
   for cache in CACHES {
-    if cache.name.starts_with(".") { lines += [f"!{cache.name}/"] }
-  }
-  for cache in CACHES {
-    lines += [f"!.{cache.stem}-sweep-*/"]
+    names += [cache.name, f".{cache.stem}-sweep-{HEX_DIGIT.repeat(16)?}"]
+    keep += [f".{cache.stem}-sweep-*"]
   }
   if settings.darwin {
-    for name in PRIVACY { lines += [f"/{name}/"] }
+    for name in PRIVACY { skip += [f"/{name}"] }
   }
-  lines += [""]
-  let found = scan_command(settings, lines.join("\n"))?
-  if found.code != 0 { return Err(Sweep.Failed(f"fd could not scan {settings.home} (exit {found.code})")) }
+  let found = match fs.discover(settings.home, names, skip:, keep:) {
+    Ok(rows) => rows
+    Err(failure) => {
+      check_interrupt()?
+      return Err(Sweep.Failed(f"could not scan {settings.home}: {failure.message}"))
+    }
+  }
   var caches: List[Candidate] = []
   var markers: List[Path] = []
-  for raw in found.out.utf8()?.split("\0") {
-    if raw == "" { continue }
-    let target = fp"{settings.home}/{raw}".normalize()
+  for row in found {
+    if row.error != null { continue }
+    let target = row.path.normalize()
     let info = match fs.stat(target) {
       Ok(found_info) => found_info
       Err(is NotFound) => { continue }
@@ -852,18 +848,18 @@ proc sweep_go_cache(settings: Settings) -> Result[Bool, Error] {
     }
   }
   let horizon = lesser(settings.cutoff_ms, settings.now_ms - (5 * 86400 + 3600) * 1000)
-  let cutoff_s = horizon / 1000
-  let entries = exec(["fd", "--no-ignore", "--type", "file", "--exact-depth", "2", "--one-file-system", "--case-sensitive", "--print0",
-                      "--changed-before", f"@{cutoff_s}", "--threads", f"{settings.jobs}", "^[0-9a-f]{64}-[ad]$"],
-                     location, bytes.from_text(""), {}, true)?
-  if entries.code != 0 {
-    eprint f"Skip {location}: fd could not scan Go cache entries"
-    return Ok(true)
+  let found = match fs.discover(location, [f"{HEX_DIGIT.repeat(64)?}-[ad]"]) {
+    Ok(rows) => rows
+    Err(failure) => {
+      check_interrupt()?
+      eprint f"Skip {location}: could not scan Go cache entries: {failure.message}"
+      return Ok(true)
+    }
   }
   var count = 0
-  for raw in entries.out.utf8()?.split("\0") {
-    if raw == "" { continue }
-    let entry = fp"{location}/{raw}"
+  for row in found {
+    let entry = row.path
+    if row.kind != "file" or !same_path(entry.parent().parent(), location) { continue }
     if entry.parent().name() != entry.name()[0..2] { continue }
     let info = match fs.stat(entry) {
       Ok(found) => found
