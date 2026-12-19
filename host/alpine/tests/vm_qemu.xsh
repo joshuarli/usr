@@ -74,7 +74,7 @@ export proc qemu_firmware(value: QemuConfig) -> Result[QemuFirmware, Error> {
   } else {
     fp"{share}/edk2-i386-vars.fd"
   }
-  if value.target.arch != "aarch64" and !(vars.exists()? and vars.is_file()?) {
+  if !(vars.exists()? and vars.is_file()?) {
     return Err(VmError.Refusal(f"QEMU UEFI firmware is missing: {vars}"))
   }
   {code, vars}
@@ -84,13 +84,10 @@ export proc qemu_firmware(value: QemuConfig) -> Result[QemuFirmware, Error> {
 ## zero-filled aarch64 store. The template is never written by QEMU.
 export proc prepare_vars_store(firmware: QemuFirmware, work: Path) -> Result[Path, Error> {
   let dest = fp"{work}/vars.fd"
-  if firmware.vars.exists()? {
-    firmware.vars.copy(to: dest)?
-  } else {
-    let out = "of=" + dest.display()
-    let made = run.capture --text dd if=/dev/zero $out bs=1048576 count=64 status=none?
-    if !made.status.ok { return Err(VmError.Refusal("could not synthesize the UEFI vars store")) }
-  }
+  let count = if firmware.vars.exists()? { firmware.vars.metadata()?.size / 1024 } else { 528 }
+  let out = "of=" + dest.display()
+  let made = run.capture --text dd if=/dev/zero $out bs=1024 count=count status=none?
+  if !made.status.ok { return Err(VmError.Refusal("could not synthesize the UEFI vars store")) }
   dest
 }
 
