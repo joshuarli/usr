@@ -513,20 +513,65 @@ proc make_test_runs_the_suite_and_nothing_else() -> Result[Unit, Error] {
   xsh_test.expect(recipe == ["@sh sync check"], f"the test recipe was {listed(recipe)}")
 }
 
-proc pull_request_ci_runs_the_checks_for_the_changed_files() -> Result[Unit, Error] {
+proc ci_runs_the_suite_and_the_checks_for_the_changed_files() -> Result[Unit, Error] {
   let workflow = fp"{source}/.github/workflows/ci.yml".read_text()?
   let from = workflow.find("\n  ubuntu:") ?? -1
   let to = workflow.find("\n  macos:") ?? -1
   xsh_test.expect(from >= 0 and to > from, "ci.yml has no ubuntu job before the macos job")?
   let ubuntu = workflow[from..to]
-  let begin = ubuntu.find("- name: Run checks for the files this pull request changes") ?? -1
-  xsh_test.expect(begin >= 0, "the pull request checks step is missing")?
-  let rest = ubuntu[begin..ubuntu.byte_len()]
-  let next = rest[1..rest.byte_len()].find("\n      - name:") ?? -1
-  let step = if next >= 0 { rest[0..next + 1] } else { rest }
-  xsh_test.expect("if: github.event_name == 'pull_request'" in step, "the step does not run only on pull requests")?
-  xsh_test.expect("sh sync check --changed --base HEAD^1" in step, "the step does not check the changed files against HEAD^1")?
-  xsh_test.expect("fetch-depth: 2" in ubuntu, "the ubuntu job does not fetch two commits")
+  let begin = ubuntu.find("- name: Run the suite and the checks for the changed files") ?? -1
+  xsh_test.expect(begin >= 0, "the step that runs the checks is missing")?
+  let step = ubuntu[begin..ubuntu.byte_len()].split("\n\n")[0]
+  xsh_test.expect(!("if:" in step), "the step does not run on every shard and event")?
+  xsh_test.expect("sh sync check --full --base HEAD^1 --shard \"$SHARD\"" in step, "the step does not check the suite and the changed files against HEAD^1")?
+  xsh_test.expect(r"SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}" in step, "the shard count is not the number of jobs")?
+  xsh_test.expect("fetch-depth: 2" in ubuntu, "the ubuntu job does not fetch two commits")?
+  let listed_shards = ubuntu.split("shard: [")[1].split("]")[0].split(", ")
+  xsh_test.same("shards", listed_shards.join(separator: ","), [f"{index + 1}" for index in range(listed_shards.len())].join(separator: ","))
+}
+
+proc every_check_runs_in_exactly_one_shard() -> Result[Unit, Error] {
+  let suite = each_lookup(reg.SUITE)?
+  let planned_checks = driver.plan(changes_of(["bootstrap/xsh-run", "a/one.sh", "b/two.sh"]), linux_host, head_of, registry)?.checks
+  let whole = driver.with_suite(suite, planned_checks)
+  let wanted = [check.argv.join(separator: " ") for check in whole] |> sort() |> collect()
+  var unique: Map[Bool] = {}
+  for command in wanted { unique = unique.set(command, true) }
+  xsh_test.same_int("distinct commands", unique.len(), wanted.len())?
+  for command in [check.argv.join(separator: " ") for check in suite] + [item.argv.join(separator: " ") for item in planned_checks if item.skip == null] {
+    xsh_test.expect(command in unique, f"{command} is not run")?
+  }
+  for count in [1, 2, 4, 7] {
+    var found: List[Str] = []
+    for index in range(count) {
+      found = found + [check.argv.join(separator: " ") for check in driver.in_shard(whole, driver.shard_of(f"{index + 1}/{count}")?)]
+    }
+    xsh_test.expect((found |> sort() |> collect()) == wanted, f"{count} shards do not run every check once")?
+  }
+  Ok()
+}
+
+proc shards_balance_recorded_costs_and_start_the_costliest_first() -> Result[Unit, Error] {
+  let suite = each_lookup(reg.SUITE)?
+  var costs: List[Int] = []
+  for index in range(3) {
+    let mine = [reg.cost(check.id) for check in driver.in_shard(suite, driver.shard_of(f"{index + 1}/3")?)]
+    for at in range(mine.len() - 1) { xsh_test.expect(mine[at] >= mine[at + 1], "a cheaper check starts first")? }
+    var sum = 0
+    for value in mine { sum += value }
+    costs = costs.push(sum)
+  }
+  let ordered = costs |> sort() |> collect()
+  xsh_test.expect(ordered[2] - ordered[0] <= ordered[0] / 10, f"unbalanced shards: {json.encode(costs)?}")?
+  for id in reg.costed() { let _ = lookup(id)? }
+  Ok()
+}
+
+proc a_shard_is_a_position_within_a_count() -> Result[Unit, Error] {
+  for bad in ["", "0/2", "3/2", "1", "1/0", "a/b", "1/2/3", "-1/2", "01/2"] {
+    xsh_test.expect(driver.shard_of(bad) is Err(_), f"--shard {bad} was accepted")?
+  }
+  Ok()
 }
 
 proc a_dsh_launcher_change_selects_the_dsh_check() -> Result[Unit, Error] {
@@ -660,7 +705,7 @@ proc a_stale_docs_check_names_the_command_that_fixes_it() -> Result[Unit, Error]
 }
 
 proc the_command_line_rejects_what_it_does_not_define() -> Result[Unit, Error] {
-  for words in [["--bogus"], ["--json"], ["--base", "HEAD"], ["--plan", "--changed"], ["--base"], ["docs", "extra"], ["docs", "--check", "--check"]] {
+  for words in [["--bogus"], ["--json"], ["--base", "HEAD"], ["--plan", "--changed"], ["--base"], ["--full", "--json"], ["--full", "--changed"], ["--shard"], ["--shard", "3/2"], ["--changed", "--shard", "1/2"], ["docs", "extra"], ["docs", "--check", "--check"]] {
     xsh_test.expect(driver.drive(words, source, quiet) is Err(_), f"{listed(words)} was accepted")?
   }
   Ok()
@@ -982,7 +1027,10 @@ proc dispatch(name: Str) -> Result[Unit, Error] {
     "python-linters-run-at-the-versions-in-the-pin-file" => python_linters_run_at_the_versions_in_the_pin_file()
     "lint-script-runs-ruff-at-the-pinned-version" => lint_script_runs_ruff_at_the_pinned_version()
     "make-test-runs-the-suite-and-nothing-else" => make_test_runs_the_suite_and_nothing_else()
-    "pull-request-ci-runs-the-checks-for-the-changed-files" => pull_request_ci_runs_the_checks_for_the_changed_files()
+    "ci-runs-the-suite-and-the-checks-for-the-changed-files" => ci_runs_the_suite_and_the_checks_for_the_changed_files()
+    "every-check-runs-in-exactly-one-shard" => every_check_runs_in_exactly_one_shard()
+    "shards-balance-recorded-costs-and-start-the-costliest-first" => shards_balance_recorded_costs_and_start_the_costliest_first()
+    "a-shard-is-a-position-within-a-count" => a_shard_is_a_position_within_a_count()
     "a-dsh-launcher-change-selects-the-dsh-check" => a_dsh_launcher_change_selects_the_dsh_check()
     "registry-ids-are-unique-and-suite-entries-exist" => registry_ids_are_unique_and_suite_entries_exist()
     "suite-skips-xsh-checks-without-the-runtime-and-runs-the-rest" => suite_skips_xsh_checks_without_the_runtime_and_runs_the_rest()
@@ -1044,7 +1092,10 @@ const CASES = ["workflow-lint-checks-follow-sources-and-workflow-changes",
          "python-linters-run-at-the-versions-in-the-pin-file",
          "lint-script-runs-ruff-at-the-pinned-version",
          "make-test-runs-the-suite-and-nothing-else",
-         "pull-request-ci-runs-the-checks-for-the-changed-files",
+         "ci-runs-the-suite-and-the-checks-for-the-changed-files",
+         "every-check-runs-in-exactly-one-shard",
+         "shards-balance-recorded-costs-and-start-the-costliest-first",
+         "a-shard-is-a-position-within-a-count",
          "a-dsh-launcher-change-selects-the-dsh-check",
          "registry-ids-are-unique-and-suite-entries-exist",
          "suite-skips-xsh-checks-without-the-runtime-and-runs-the-rest",

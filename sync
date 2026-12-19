@@ -30,10 +30,13 @@ Commands:
   sh sync prove [--drifted]
     Record the ownership proof that uninstall needs for each recorded path
     that has none; --drifted also accepts paths changed since their proof.
-  sh sync check [--plan|--changed] [--json] [--base REV]...
+  sh sync check [--plan|--changed|--full] [--json] [--base REV]... [--shard K/N]
     Run the check suite, or select checks for changed files.
     --plan     Show selected checks without running them.
     --changed  Run selected checks for changed files.
+    --full     Run the suite and the selected checks, each once.
+    --shard K/N  Run the Kth of N parts of the suite or of --full, balanced by
+               recorded cost; the N parts together run every check once.
     --json     Output the selected plan or results as JSON (requires a mode).
     --base REV Include changes since revision REV (requires a mode); repeated,
                include only paths that differ from every REV.

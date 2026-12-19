@@ -53,18 +53,19 @@ function elapsedMs(value: string): number | null {
   return (((Number(days ?? 0) * 24 + Number(hours ?? 0)) * 60 + Number(minutes)) * 60 + Number(seconds)) * 1000
 }
 
+/** Every process except those that have exited and are waiting to be reaped. */
 function processRows(): ProcessRow[] | null {
   try {
-    const output = execFileSync("ps", ["-eo", "pid=,ppid=,etime=,command="], {
+    const output = execFileSync("ps", ["-eo", "pid=,ppid=,stat=,etime=,command="], {
       encoding: "utf8", timeout: 1000, maxBuffer: 4_000_000,
     })
     const rows: ProcessRow[] = []
     for (const line of output.split("\n")) {
-      const match = line.match(/^\s*(\d+)\s+(\d+)\s+(\S+)\s+(.*)$/)
-      if (!match) continue
-      const running = elapsedMs(match[3])
+      const match = line.match(/^\s*(\d+)\s+(\d+)\s+(\S+)\s+(\S+)\s+(.*)$/)
+      if (!match || match[3].startsWith("Z")) continue
+      const running = elapsedMs(match[4])
       if (running === null) continue
-      rows.push({ pid: Number(match[1]), ppid: Number(match[2]), running_ms: running, command: match[4].trim() })
+      rows.push({ pid: Number(match[1]), ppid: Number(match[2]), running_ms: running, command: match[5].trim() })
     }
     return rows
   } catch { return null }

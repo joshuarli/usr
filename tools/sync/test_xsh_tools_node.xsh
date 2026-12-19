@@ -1428,22 +1428,29 @@ proc lookup_and_connect_failures_retry_then_fail(c: xp.Case) -> Result[Unit, Err
     }
     xp.expect(time.now() - started >= 2000, f"{url}: fetch did not retry a lookup or connect failure")?
   }
-  match sync_fetch.download_https("https://192.0.2.1/", 1024, fp"{c.root}/unroutable", 60s, 30s) {
+  match sync_fetch.download_https("https://192.0.2.1/", 1024, fp"{c.root}/unroutable", 60s, 30s, connect: 1s) {
     Ok(_) => xp.fail("unroutable address: unexpected success")?
     Err(failure) => xp.expect(sync_fetch.retryable(failure), "unroutable address: the connection used the whole request timeout")?
   }
   Ok()
 }
 
-proc a_silent_server_times_out_and_is_retried() -> Result[Unit, Error] {
+proc a_silent_server_times_out_and_is_retried(c: xp.Case) -> Result[Unit, Error] {
   let listener = net.listen("127.0.0.1", 0)?
   defer { let _ = listener.close() }
-  match sync_fetch.get(f"http://127.0.0.1:{listener.port}/", 1024) {
+  let address = f"127.0.0.1:{listener.port}"
+  match sync_fetch.get(f"http://{address}/", 1024, timeout: 2s) {
     Ok(_) => xp.fail("silent server: unexpected success")?
     Err(failure) => xp.expect(failure is NetError.Timeout, f"silent server: {failure.message}")?
   }
-  for attempt in range(3) {
-    xp.expect(listener.accept(timeout: 1s) is Ok(_), f"silent server: attempt {attempt + 1} never connected")?
+  for scheme in ["http", "https"] {
+    match sync_fetch.download(f"{scheme}://{address}/", 1024, fp"{c.root}/silent-{scheme}", idle: 1s) {
+      Ok(_) => xp.fail(f"silent {scheme} download: unexpected success")?
+      Err(failure) => xp.expect(failure is NetError.Timeout, f"silent {scheme} download: {failure.message}")?
+    }
+  }
+  for attempt in range(9) {
+    xp.expect(listener.accept(timeout: 1s) is Ok(_), f"silent server: connection {attempt + 1} of 9 never arrived")?
   }
   Ok()
 }
@@ -1475,7 +1482,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "XshFetchAuthorizationTests.test_the_token_is_sent_only_where_python_sends_it" => the_token_is_sent_only_where_python_sends_it(c)
     "XshFetchAuthorizationTests.test_the_header_is_present_on_api_github_com_and_absent_elsewhere" => the_header_is_present_on_api_github_com_and_absent_elsewhere(c)
     "XshFetchAuthorizationTests.test_lookup_and_connect_failures_retry_then_fail" => lookup_and_connect_failures_retry_then_fail(c)
-    "XshFetchAuthorizationTests.test_a_silent_server_times_out_and_is_retried" => a_silent_server_times_out_and_is_retried()
+    "XshFetchAuthorizationTests.test_a_silent_server_times_out_and_is_retried" => a_silent_server_times_out_and_is_retried(c)
     else => xp.fail(f"unknown case: {c.name}")
   }
 }

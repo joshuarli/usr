@@ -332,6 +332,16 @@ proc stop_fake_server(server: FakeServer) {
   let _ = server.handle.cancel(signal: "TERM", kill_after: 2s)
 }
 
+## The number of accepted connections once wanted of them are logged, after a pause in which an unexpected extra one would show.
+proc settled_accepts(path: Path, wanted: Int) -> Result[Int, Error] {
+  for _ in range(500) {
+    break when accept_count(path)? >= wanted
+    time.sleep(10ms)?
+  }
+  time.sleep(50ms)?
+  accept_count(path)
+}
+
 proc accept_count(path: Path) -> Result[Int, Error] {
   if !path_exists(path)? {
     return Ok(0)
@@ -719,8 +729,7 @@ proc client_retries_reads_not_writes(rig: Rig) -> Result[Unit, Error] {
     let result = table.get("result")?.require(List[Any])?
     xsh_test.same_int(f"read {item.op} result length", result.len(), 0)?
   }
-  time.sleep(time.millis(50))?
-  xsh_test.same_int("busy read accept count", accept_count(busy_reads.log)?, 10)?
+  xsh_test.same_int("busy read accept count", settled_accepts(busy_reads.log, 10)?, 10)?
   var busy_write_actions: List[Str] = []
   for _ in range(6) {
     busy_write_actions = busy_write_actions.push(mode_action("503", busy_body)?)
@@ -736,8 +745,7 @@ proc client_retries_reads_not_writes(rig: Rig) -> Result[Unit, Error] {
     let message = table.get("error")?.require(Str)?
     xsh_test.same(f"write {item.op} error", message, "busy")?
   }
-  time.sleep(time.millis(50))?
-  xsh_test.same_int("busy write accept count", accept_count(busy_writes.log)?, 6)?
+  xsh_test.same_int("busy write accept count", settled_accepts(busy_writes.log, 6)?, 6)?
   var hang_read_actions: List[Str] = []
   for _ in range(5) {
     hang_read_actions = hang_read_actions.push(mode_action("hang", "")?)
@@ -754,8 +762,7 @@ proc client_retries_reads_not_writes(rig: Rig) -> Result[Unit, Error] {
     let result = table.get("result")?.require(List[Any])?
     xsh_test.same_int(f"timed out read {item.op} result length", result.len(), 0)?
   }
-  time.sleep(time.millis(50))?
-  xsh_test.same_int("timeout read accept count", accept_count(hung_reads.log)?, 10)?
+  xsh_test.same_int("timeout read accept count", settled_accepts(hung_reads.log, 10)?, 10)?
   var hang_write_actions: List[Str] = []
   for _ in range(6) {
     hang_write_actions = hang_write_actions.push(mode_action("hang", "")?)
@@ -771,16 +778,14 @@ proc client_retries_reads_not_writes(rig: Rig) -> Result[Unit, Error] {
     let message = table.get("error")?.require(Str)?
     xsh_test.same(f"timed out write {item.op} error", message, "timed out")?
   }
-  time.sleep(time.millis(50))?
-  xsh_test.same_int("timeout write accept count", accept_count(hung_writes.log)?, 6)?
+  xsh_test.same_int("timeout write accept count", settled_accepts(hung_writes.log, 6)?, 6)?
   let close_reads = start_fake_server(rig, "close-reads", [mode_action("close", "")?, ok_empty])?
   defer { stop_fake_server(close_reads) }
   let close_read_url = f"http://127.0.0.1:{close_reads.port}"
   let recovered = client_probe(rig, close_read_url, "pending", 500, "[]")?
   let recovered_table = recovered.require(Map[Any])?
   xsh_test.expect(recovered_table.get("ok")?.require(Bool)?, "read did not retry a hangup")?
-  time.sleep(time.millis(50))?
-  xsh_test.same_int("close read accept count", accept_count(close_reads.log)?, 2)?
+  xsh_test.same_int("close read accept count", settled_accepts(close_reads.log, 2)?, 2)?
   let close_writes = start_fake_server(rig, "close-writes", [mode_action("close", "")?])?
   defer { stop_fake_server(close_writes) }
   let close_write_url = f"http://127.0.0.1:{close_writes.port}"
@@ -788,8 +793,7 @@ proc client_retries_reads_not_writes(rig: Rig) -> Result[Unit, Error] {
   let failed_table = failed.require(Map[Any])?
   xsh_test.expect(!failed_table.get("ok")?.require(Bool)?, "write retried a hangup")?
   xsh_test.same("close write error", failed_table.get("error")?.require(Str)?, "Remote end closed connection without response")?
-  time.sleep(time.millis(50))?
-  xsh_test.same_int("close write accept count", accept_count(close_writes.log)?, 1)?
+  xsh_test.same_int("close write accept count", settled_accepts(close_writes.log, 1)?, 1)?
   Ok(())
 }
 

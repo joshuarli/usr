@@ -111,7 +111,7 @@ proc credential(url: Str) -> Result[Str, Error] {
   authorization_for(url, token)
 }
 
-proc request(url: Str, max_body_bytes: Int, ranged: Bool, method: Str) -> Result[Response, Error] {
+proc request(url: Str, max_body_bytes: Int, ranged: Bool, method: Str, timeout: Duration = REQUEST_TIMEOUT) -> Result[Response, Error] {
   let authorization = credential(url)?
   let fixture_map = env.get_or("SYNC_XSH_OFFLINE_URLS", "")?
   return offline(url, Path(fixture_map), max_body_bytes, ranged, authorization, method) when fixture_map != ""
@@ -124,7 +124,7 @@ proc request(url: Str, max_body_bytes: Int, ranged: Bool, method: Str) -> Result
   var response: NetResponse? = null
   while response == null {
     tries += 1
-    match net.request({url: url, method: method, max_body_bytes: max_body_bytes, fail_status: true, connect_timeout: CONNECT_TIMEOUT, timeout: REQUEST_TIMEOUT, headers: sent}) {
+    match net.request({url: url, method: method, max_body_bytes: max_body_bytes, fail_status: true, connect_timeout: CONNECT_TIMEOUT, timeout: timeout, headers: sent}) {
       Ok(found) => { response = found }
       Err(failure) => {
         if tries >= DOWNLOAD_ATTEMPTS or !restartable(failure) { return Err(failure) }
@@ -142,9 +142,9 @@ proc request(url: Str, max_body_bytes: Int, ranged: Bool, method: Str) -> Result
   Ok(Response(status: final_response.status, body: final_response.body, url: final_response.effective_url, etag: etag, headers: headers))
 }
 
-## GET a URL, following redirects, and fail on a non-2xx status or a body over the limit.
-export proc get(url: Str, max_body_bytes: Int) -> Result[Response, Error] {
-  request(url, max_body_bytes, false, "GET")
+## GET a URL, following redirects, and fail on a non-2xx status, a body over the limit or an attempt that runs longer than `timeout`.
+export proc get(url: Str, max_body_bytes: Int, timeout: Duration = REQUEST_TIMEOUT) -> Result[Response, Error] {
+  request(url, max_body_bytes, false, "GET", timeout: timeout)
 }
 
 proc body_limit(failure: Error) -> Bool {
@@ -175,8 +175,8 @@ export proc asset_id(url: Str) -> Str {
   }
 }
 
-## Stream a URL's body into `dest`, a new file, following redirects; fail on a non-2xx status or a body over the limit.
-export proc download(url: Str, max_body_bytes: Int, dest: Path) -> Result[Unit, Error] {
+## Stream a URL's body into `dest`, a new file, following redirects; fail on a non-2xx status, a body over the limit or a server that sends nothing for `idle`.
+export proc download(url: Str, max_body_bytes: Int, dest: Path, idle: Duration = DOWNLOAD_IDLE) -> Result[Unit, Error] {
   let authorization = credential(url)?
   let fixture_map = env.get_or("SYNC_XSH_OFFLINE_URLS", "")?
   return offline_download(url, Path(fixture_map), max_body_bytes, dest, authorization) when fixture_map != ""
@@ -185,7 +185,8 @@ export proc download(url: Str, max_body_bytes: Int, dest: Path) -> Result[Unit, 
   var tries = 0
   while true {
     tries += 1
-    match net.download({url: url, dest: dest, max_body_bytes: max_body_bytes, fail_status: true, connect_timeout: CONNECT_TIMEOUT, body_idle_timeout: DOWNLOAD_IDLE, headers: sent}) {
+    match net.download({url: url, dest: dest, max_body_bytes: max_body_bytes, fail_status: true, connect_timeout: CONNECT_TIMEOUT,
+                        tls_timeout: idle, headers_timeout: idle, body_idle_timeout: idle, headers: sent}) {
       Ok(_) => return Ok()
       Err(failure) => {
         if tries >= DOWNLOAD_ATTEMPTS or !restartable(failure) { return Err(failure) }
@@ -209,8 +210,8 @@ proc https_location(from: Str, location: Str) -> Result[Str, Error] {
 }
 
 ## Stream an HTTPS URL's body into `dest`, a new file, and fail on a non-2xx status or a body over the limit.
-## It follows at most three redirects and only to HTTPS locations, fails a request that runs longer than `timeout` or whose body stalls for `idle`, and sends no credentials.
-export proc download_https(url: Str, max_body_bytes: Int, dest: Path, timeout: Duration, idle: Duration) -> Result[Unit, Error] {
+## It follows at most three redirects and only to HTTPS locations, fails a request that takes longer than `connect` to connect, runs longer than `timeout` or stalls in its body for `idle`, and sends no credentials.
+export proc download_https(url: Str, max_body_bytes: Int, dest: Path, timeout: Duration, idle: Duration, connect: Duration = CONNECT_TIMEOUT) -> Result[Unit, Error] {
   return Err(FetchError.Status(f"refusing a non-HTTPS URL: {url}")) when !url.starts_with("https://")
   let fixture_map = env.get_or("SYNC_XSH_OFFLINE_URLS", "")?
   return offline_download(url, Path(fixture_map), max_body_bytes, dest, "") when fixture_map != ""
@@ -223,7 +224,7 @@ export proc download_https(url: Str, max_body_bytes: Int, dest: Path, timeout: D
     while status < 0 {
       tries += 1
       match net.download({url: target, dest: dest, overwrite: true, max_body_bytes: max_body_bytes, fail_status: true,
-                          redirects: 0, redirect_limit: "return", timeout: timeout, connect_timeout: CONNECT_TIMEOUT, body_idle_timeout: idle,
+                          redirects: 0, redirect_limit: "return", timeout: timeout, connect_timeout: connect, body_idle_timeout: idle,
                           headers: [{name: "User-Agent", value: "usr-sync"}]}) {
         Ok(found) => {
           status = found.status

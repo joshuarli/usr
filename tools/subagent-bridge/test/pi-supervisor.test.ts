@@ -1,6 +1,6 @@
 import test, { after } from "node:test"
 import assert from "node:assert/strict"
-import { spawn, type ChildProcess } from "node:child_process"
+import { spawn, spawnSync, type ChildProcess } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { once } from "node:events"
 import { join } from "node:path"
@@ -81,11 +81,22 @@ test("an older run without admission identity reports no questions", () => {
   assert.deepEqual(questionsForRun(f.runId, f.root), [])
 })
 
+test("an exited descendant that nothing has reaped is not a running tool", async () => {
+  const child = spawn("sh", ["-c", "sleep 0.2 & exec sleep 30"], { stdio: "ignore" })
+  children.push(child)
+  const unreaped = () => spawnSync("ps", ["-axo", "ppid=,stat="], { encoding: "utf8" }).stdout.split("\n")
+    .some(line => { const [ppid, state] = line.trim().split(/\s+/); return Number(ppid) === child.pid && state?.startsWith("Z") })
+  for (const deadline = Date.now() + 5000; !unreaped() && Date.now() < deadline;)
+    await new Promise(resolve => setTimeout(resolve, 20))
+  assert.ok(unreaped())
+  assert.equal(processActivity(child.pid), null)
+})
+
 test("a live descendant is reported as a running tool with its age", async () => {
   const child = spawn("sh", ["-c", "sleep 30 & wait; :"], { stdio: "ignore" })
   children.push(child)
   let activity = processActivity(child.pid)
-  for (const deadline = Date.now() + 5000; !activity && Date.now() < deadline; activity = processActivity(child.pid))
+  for (const deadline = Date.now() + 5000; !activity?.command.includes("sleep 30") && Date.now() < deadline; activity = processActivity(child.pid))
     await new Promise(resolve => setTimeout(resolve, 20))
   assert.ok(activity)
   assert.match(activity.command, /sleep 30/)
