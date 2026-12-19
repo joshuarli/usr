@@ -111,19 +111,19 @@
     },
     "fx": {
       "repository": "laputa-systems/fx",
-      "tag": "release-5c344d9a264d415147260e62868f3bed5cb5f0e3",
+      "tag": "release-3052e1499f970ace5636cc4f5f172a2024af0751",
       "assets": {
         "aarch64-apple-darwin": {
           "name": "fx-0.0.20-aarch64-apple-darwin.tar.xz",
-          "sha256": "44df672a8da4929b959f4e3fd71a8138373137e75b4595b75676cbfc2d41a054"
+          "sha256": "8ac702b9e3810f237c22f135034a2e35dfefea666a934905055d4be4e8bbfe41"
         },
         "aarch64-unknown-linux-musl": {
           "name": "fx-0.0.20-aarch64-unknown-linux-musl.tar.xz",
-          "sha256": "f53aebcc58a99465edf0360e1a6d61e1f28fc9d2e1db1776629d9d97db7b09cd"
+          "sha256": "3a4c7fe92a42dae1848bb65028139eaf8f37066057dd18cb0de6a3da0804ac82"
         },
         "x86_64-unknown-linux-musl": {
           "name": "fx-0.0.20-x86_64-unknown-linux-musl.tar.xz",
-          "sha256": "92a854f4f83cddaa97de02d38fcb4e82d35dc0c319db57324c26e90e0b276d38"
+          "sha256": "b617ceae7bb2d2c3e0eab0b32bebb3903357d1ad17ee66ed755a742b6f0c0b4e"
         }
       }
     },

@@ -39,10 +39,10 @@ in the existing picker:
 OpenCode's managed V2 config declares the native provider. Pi already supplies
 the provider and catalog itself. FX reads `AI_GATEWAY_API_KEY` when its
 `gateway` provider is selected, so the generated FX settings do not name a
-credential source: an FX build without the Gateway rejects the whole settings
-file when `credential_source` is `ai_gateway_api_key`. The pinned FX release does
-not include the Gateway; it needs a release built after the Gateway was restored.
-Do not introduce a custom provider or a second auth mechanism to work around it.
+credential source. The pinned FX release includes the Gateway; an earlier fork
+release does not, and rejects the whole settings file when `credential_source`
+is `ai_gateway_api_key`. Do not introduce a custom provider or a second auth
+mechanism.
 
 If a previous login supplied a regular Gateway key, remove that saved Gateway
 credential or replace it with the restricted key using the harness's native

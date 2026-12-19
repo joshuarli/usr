@@ -370,15 +370,15 @@
     "runtimeVersion": "0.0.20",
     "targets": {
       "darwin-arm64": {
-        "binarySha256": "088d22ce3fd2491be7087876bdfc80cc41654a188a6e38b1f5562ad873b12d90",
+        "binarySha256": "5678a413628d8be44c1723c4b7e93820f131c2ba56babc8111000ab7320d9aa3",
         "shell": "/bin/sh"
       },
       "linux-arm64": {
-        "binarySha256": "8aead99da8f59fb36839771da7f70526b6fb95564f2c76e1afd916acbc865e64",
+        "binarySha256": "5de7af9f239b545224aaddfd46e1385f7b8b20741184c7913e3e31c7a4555645",
         "shell": "/bin/bash"
       },
       "linux-x64": {
-        "binarySha256": "329701abb6f82df8f4ceae04ec6f58a1903b045e19a76385c295e9938c80d30e",
+        "binarySha256": "edcce5225781387270f0dba0721ddd4729b020518d10e4682a9c02caf19d6f5e",
         "shell": "/bin/bash"
       }
     },
