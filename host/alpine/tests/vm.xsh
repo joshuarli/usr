@@ -122,11 +122,10 @@ proc boot(rig: Rig, extra: List[Str]) -> Result[Unit, Error> {
   }
   let _ = fp"{rig.work}/console.log".write("")?
   let launched = spawn process.command_argv(rig.config.qemu.display(), argv, stdin: p"/dev/null",
-                                            stdout: fp"{rig.work}/qemu.log", stderr: fp"{rig.work}/qemu.log")?
-  defer { let _ = launched.cancel(signal: "TERM", kill_after: 5s) }
+                                            stdout: fp"{rig.work}/qemu.log", stderr: fp"{rig.work}/qemu.log", detach: true)?
   let bridge = bridge_serial(rig)?
-  defer { let _ = bridge.cancel(signal: "TERM", kill_after: 2s) }
   let _ = wait_for(rig, 0, "login:", 180000)?
+  let _ = bridge.cancel(signal: "TERM", kill_after: 2s)
   Ok()
 }
 
