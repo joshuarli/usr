@@ -387,8 +387,9 @@ A freshly installed kache binary under `CARGO_HOME/bin/kache` is now recorded as
 
 ## Oh My Pi (OMP)
 
-`sh sync tools omp` enrolls OMP on the current host. Subsequent default
-syncs include enrolled hosts; no shared harness switch, bridge registration,
+OMP is installed by default by `sh sync` (including the Alpine server
+profile) on macOS ARM64 and Linux musl ARM64/x86-64. `sh sync tools omp`
+reconciles it explicitly; no shared harness switch, bridge registration,
 worker route or coordinator admission is added. The pin in
 `tools/sync/omp.pin.json` selects the exact upstream version and source
 revision. Sync authenticates its stable Stencil manifest with the checked-in
@@ -420,5 +421,5 @@ The initial pin is v19.8.3, whose upstream catalog explicitly includes
 Glimmer 1.5. Supported initial targets are macOS ARM64 and Linux musl
 ARM64/x86-64 (musl requires libstdc++ and libgcc). OpenSSL is required for
 manifest verification. Other libc/platform combinations are not qualified.
-Before enabling by default on fresh hosts, follow the qualification handoff
-in [usr#238](https://github.com/joshuarli/usr/issues/238).
+Default installation is owner-approved; live platform and authenticated
+qualification remain tracked in [usr#238](https://github.com/joshuarli/usr/issues/238).
