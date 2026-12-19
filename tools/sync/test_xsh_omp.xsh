@@ -1,4 +1,4 @@
-##! Offline contract for the OMP signed-manifest parser. Signature and installer journeys need separate fixtures.
+##! Offline contract for the OMP signed-manifest parser and the native config policy. Signature and installer journeys need separate fixtures.
 use sync_omp
 use xsh_prepared as xp
 
@@ -29,4 +29,56 @@ for invalid in [
 ] {
   xp.expect(sync_omp.manifest_asset(invalid, VERSION, SOURCE, TARGET, NAME) is Err(_), f"accepted invalid manifest: {invalid}")?
 }
+## The native config policy every installed generation must carry: Glimmer 1.5
+## at a role-rationalized effort, no fallback, no unsolicited inference, and a
+## quiet native interface. Keys and defaults audited against the pinned
+## v19.8.3 `omp config list` schema; efforts against the Stencil catalog
+## (low, medium, high, xhigh).
+proc config_policy() -> Result[Unit, Error] {
+  let root = fs.cwd()?
+  let policy = yaml.decode(fp"{root}/tools/sync/omp-config.yml".read_text()?)?.require(Map[Any])?
+  let roles = policy.get("modelRoles")?.require(Map[Any])?
+  let prefix = "stencil/meta/muse-glimmer-1.5:"
+  let want: Map[Str] = {
+    default: "xhigh", smol: "medium", slow: "xhigh", vision: "medium",
+    plan: "xhigh", commit: "low", tiny: "low", memory: "low",
+    task: "high", advisor: "high", widget: "low", judge: "medium",
+  }
+  for entry in want {
+    xp.same(f"modelRoles.{entry.key}", roles.get(entry.key)?.require(Str) ?? "", prefix + entry.value)?
+  }
+  let enabled = policy.get("enabledModels")?.require(List[Str])?
+  xp.expect(enabled == ["stencil/meta/muse-glimmer-1.5"], f"enabledModels: {json.encode(enabled)?}")?
+  let retries = policy.get("retry")?.require(Map[Any])?
+  xp.expect((retries.get("modelFallback")?.require(Bool) ?? true) == false, "retry.modelFallback is not false")?
+  let chains = retries.get("fallbackChains")?.require(Map[Any])?
+  xp.expect(chains.len() == 16, f"fallbackChains roles: {chains.len()}")?
+  for entry in chains {
+    xp.expect(entry.value.require(List[Any])?.len() == 0, f"fallbackChains.{entry.key} is not empty")?
+  }
+  let want_sections: Map[Map[Any]] = {
+    advisor: {enabled: false}, memory: {backend: "off"},
+    autolearn: {enabled: false}, compaction: {enabled: true},
+    task: {crossInstance: false}, computer: {enabled: false},
+    speech: {enabled: false}, stt: {enabled: false},
+    startup: {quiet: true, changelogMode: "hidden", checkUpdate: false},
+    statusLine: {preset: "compact"}, tui: {motion: "reduced"},
+    display: {toolActivity: "concise", pinnedAgents: "collapsed",
+      subagentLivePreview: false, stepSummaries: false},
+    update: {auto: false}, marketplace: {autoUpdate: "off"},
+  }
+  for entry in want_sections {
+    let section = policy.get(entry.key)?.require(Map[Any])?
+    for field in entry.value {
+      let got = section.get(field.key)?.require(Any) ?? null
+      xp.expect(got == field.value, f"{entry.key}.{field.key}: expected {json.encode(field.value)?}, got {json.encode(got)?}")?
+    }
+  }
+  let disabled = policy.get("disabledProviders")?.require(List[Str])?
+  xp.expect(["claude", "codex", "opencode", "agents", "claude-md", "claude-plugins",
+    "agent-plugins", "mcp-json", "omp-plugins"] == disabled, f"disabledProviders: {json.encode(disabled)?}")?
+  Ok()
+}
+
+config_policy()?
 print "OMP manifest contract passed"

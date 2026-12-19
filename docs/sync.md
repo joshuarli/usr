@@ -399,9 +399,19 @@ installs require no download. Old verified generations are retained for
 rollback; native authentication and session data are not managed by sync.
 Do not use `omp update` or the vendor installer.
 
-OMP runs with an OMP-only native config overlay: Glimmer 1.5 through Stencil
-at xhigh, empty fallback chains, no foreign harness discovery, no automatic
-updates, and the native-parent bridge guard. `/login stencil` is the separate
+OMP runs with an OMP-only native config overlay: stock OMP with a curated
+operating policy. Glimmer 1.5 through Stencil is the only enabled model, at a
+role-rationalized effort (xhigh for default, slow and plan; high for task and
+advisor; medium for smol, vision and judge; low for commit, tiny, memory and
+widget). Model fallback is disabled with empty fallback chains, advisor and
+automatic learning are off, memory is off, compaction stays on, and
+cross-instance task sharing is off. The interface is quiet: quiet startup
+with hidden changelog, compact status line, reduced motion, concise tool
+activity, collapsed pinned agents, no subagent live preview and no model
+step summaries. Computer control, speech and dictation are off; foreign
+harness discovery and automatic updates are off. Native tools, compaction,
+subagents, session trees and plan mode stay upstream; advisor and autonomous
+workflows remain opt-in via their flags. `/login stencil` is the separate
 one-time login; no OMP pass is required. Project AGENTS.md remains readable.
 This is a native configuration boundary, not a sandbox against explicit user
 overrides or arbitrary shell commands.
