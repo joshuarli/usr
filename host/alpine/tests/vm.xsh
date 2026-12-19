@@ -58,9 +58,9 @@ proc wait_for(rig: Rig, offset: Int, pattern: Str, timeout_ms: Int) -> Result[In
   Err(fail(f"timed out waiting for: {pattern}"))
 }
 
-## Send one line over the serial console socket, then wait for the shell.
+## Send one line to the guest through the console FIFO.
 proc send(rig: Rig, line: Str) -> Result[Unit, Error> {
-  let fd = unix.connect_stream(fp"{rig.work}/serial.sock", timeout: time.millis(5000))?
+  let fd = unix.open_fd(fp"{rig.work}/console.fifo", write: true)?
   defer unix.close_fd(fd)
   let _ = unix.write_fd(fd, bytes.from_text(line + "\r"))?
   Ok()
@@ -90,13 +90,16 @@ proc run_code(rig: Rig, command: Str, timeout_ms: Int = 300000) -> Result[Int, E
   Err(fail(f"no exit code in console after: {command}"))
 }
 
-## Bridge the serial socket to the console file: a loop that connects,
-## appends everything the guest prints, and reconnects on drop.
+## Bridge the serial socket to the console file through a FIFO: nc holds
+## the connection open on the FIFO's stdin, guest output lands in the log,
+## and commands are written into the FIFO. Reconnects on drop.
 proc bridge_serial(rig: Rig) -> Result[ProcessHandle, Error> {
+  let fifo = fp"{rig.work}/console.fifo"
+  let _ = run.capture --text mkfifo -m 600 fp"{fifo}"?
   let script = fp"{rig.work}/bridge.sh"
   script.write(f"""#!/bin/sh
 while true; do
-  nc -U {rig.work}/serial.sock >> {rig.work}/console.log 2>/dev/null || true
+  nc -U {rig.work}/serial.sock < {fifo} >> {rig.work}/console.log 2>/dev/null || true
   sleep 0.2
 done
 """, 0o755)?
