@@ -231,7 +231,7 @@ proc install(rig: Rig, marks: List[Str]) -> Result[List[Str], Error> {
   login(rig)?
   must(rig, "mkdir -p /media/share && mount -t vfat -o ro /dev/vdb1 /media/share")?
   let offset = console_text(rig)?.count_chars()
-  send(rig, "INSTALL_DISK=/dev/vda SETUP_ALPINE_FILE=/media/share/answers cat /media/share/setup.sh | sh; echo SETUP=$?:")?
+  send(rig, "cat /media/share/setup.sh | INSTALL_DISK=/dev/vda SETUP_ALPINE_FILE=/media/share/answers sh; echo SETUP=$?:")?
   var answered = 0
   var confirmed = false
   var key_answered = false
