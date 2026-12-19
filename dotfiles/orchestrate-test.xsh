@@ -551,6 +551,7 @@ proc direct_antigravity_models_require_an_availability_check(fx: Fixture) -> Res
     let pins = pins_at(["antigravityDirect", "tiers"])?
     same_set("antigravity tiers", pins.keys(), tiers)?
     var expected = [pstr(policy, ["antigravityDirect", "main", "model"])?, pstr(policy, ["antigravityDirect", "main", "effort"])?,
+                    pstr(policy, ["antigravityDirect", "interactive", "model"])?, pstr(policy, ["antigravityDirect", "interactive", "effort"])?,
                     pstr(policy, ["antigravityDirect", "god", "model"])?, pstr(policy, ["antigravityDirect", "god", "effort"])?, "usr-*"]
     for tier in tiers {
       expected = expected + [pins[tier].name, pins[tier].model, pins[tier].effort]
@@ -984,16 +985,16 @@ proc coordinator_headless_lanes_routing(fx: Fixture) -> Result[Unit, Error] {
     xsh_test.same("pins block", pins_block.trim(), "")
   } else {
     for text in [skill_block, pins_block] {
-      for needle in ["`gemini-4-neon-medium`", "Neon XHigh", "`god`", "docs/antigravity-native.md"] {
+      for needle in ["`gemini-4-neon-medium`", "`gemini-helium-high`", "`gemini-helium-xhigh`", "`god`", "docs/antigravity-native.md"] {
         xsh_test.has("coordinator-lanes", text, needle)?
       }
     }
     xsh_test.has("skill block", skill_block, "not a change to any harness's native subagent pins")?
     xsh_test.has("pins block", pins_block, "agy -p")?
-    xsh_test.has("pins block", pins_block, "--dangerously-skip-permissions")?
+    xsh_test.has("pins block", pins_block, "--output-format stream-json")?
     xsh_test.has("pins block", pins_block, "requested <model>")?
     if harness["codex"] {
-      xsh_test.has("skill block", skill_block, "flagged for possible cybersecurity risk")?
+      xsh_test.has("skill block", skill_block, "do not route around a refusal")?
       xsh_test.has("pins block", pins_block, "codex exec")?
       xsh_test.has("pins block", pins_block, "turn.failed")?
       xsh_test.has("skill block", skill_block, "independent reviewer")?

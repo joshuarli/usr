@@ -554,7 +554,7 @@ type MutablePolicy = {
   codexNative: Record<string, { model: string; effort: string }>
   claudeNative: Record<string, { model: string; effort?: string }>
   nativeFallback: { tiers: string[]; claudeModels: Record<string, string>; codexModels: Record<string, string>; codexEfforts: Record<string, string> }
-  antigravityDirect: { models: string[]; main: { model: string; effort: string }; god: { model: string; effort: string }; tiers: Record<string, { name: string; model: string; effort: string; selector: string }>; manualCarbon: string }
+  antigravityDirect: { models: string[]; main: { model: string; effort: string }; interactive: { model: string; effort: string }; god: { model: string; effort: string }; tiers: Record<string, { name: string; model: string; effort: string; selector: string }>; manualCarbon: string }
   fx: {
     protocol: string
     baseUrl: string
