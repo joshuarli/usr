@@ -30,8 +30,8 @@ proc qcode_tests() -> Result[Unit, Error> {
 
 proc type_steps_tests() -> Result[Unit, Error> {
   let steps = vm_qmp.type_steps("Ab\n")?
-  expect(steps.len() == 14, f"type_steps('Ab\\n') must emit 14 steps (6 shifted, 4 plain, 4 enter), got {steps.len()}")?
-  print "ok: type_steps emits down/delay/up/delay per key, shift held for capitals"
+  expect(steps.len() == 6, f"type_steps('Ab\\n') must emit 6 steps (one send-key plus delay per key), got {steps.len()}")?
+  print "ok: type_steps emits one send-key plus delay per key, shift held for capitals"
   Ok()
 }
 

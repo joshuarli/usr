@@ -140,7 +140,10 @@ pure lower_of(ch: Str) -> Str {
   }
 }
 
-## Steps to type one string on the guest keyboard, holding shift for capitals.
+## Steps to type one string on the guest keyboard with QMP send-key,
+## holding shift for capitals. send-key is the QMP form of the monitor
+## `sendkey` the shell supervisor used; input-send-event needs a bound
+## guest input device and silently drops keys on some guests.
 export pure type_steps(text: Str) -> Result[List[QmpStep], Error> {
   var steps: List[QmpStep] = []
   for index in range(text.count_chars()) {
@@ -148,12 +151,9 @@ export pure type_steps(text: Str) -> Result[List[QmpStep], Error> {
     let lower = lower_of(ch)
     let shifted = lower != ""
     let code = qcode_of(if shifted { lower } else { ch })?
-    if shifted { steps += [.QmpExecute("input-send-event", json.encode({events: [{type: "key", data: {key: {type: "qcode", data: "shift"}, down: true}}]})?, QmpMutation)] }
-    steps += [.QmpExecute("input-send-event", json.encode({events: [{type: "key", data: {key: {type: "qcode", data: code}, down: true}}]})?, QmpMutation)]
-    steps += [.QmpDelay(40)]
-    steps += [.QmpExecute("input-send-event", json.encode({events: [{type: "key", data: {key: {type: "qcode", data: code}, down: false}}]})?, QmpMutation)]
-    if shifted { steps += [.QmpExecute("input-send-event", json.encode({events: [{type: "key", data: {key: {type: "qcode", data: "shift"}, down: false}}]})?, QmpMutation)] }
-    steps += [.QmpDelay(40)]
+    let keys = if shifted { [{type: "qcode", data: "shift"}, {type: "qcode", data: code}] } else { [{type: "qcode", data: code}] }
+    steps += [.QmpExecute("send-key", json.encode({keys: [keys]})?, QmpMutation)]
+    steps += [.QmpDelay(120)]
   }
   Ok(steps)
 }
