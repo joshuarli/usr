@@ -88,7 +88,7 @@ proc wait_for(rig: Rig, offset: Int, pattern: Str, timeout_ms: Int) -> Result[In
   let deadline = time.monotonic()? + timeout_ms * 1000000
   while time.monotonic()? < deadline {
     let text = console_text(rig)?
-    if text.byte_len() > offset and pattern in text[offset..] { return Ok(text.byte_len()) }
+    if text.count_chars() > offset and pattern in text[offset..] { return Ok(text.count_chars()) }
     time.sleep(100ms)?
   }
   Err(fail(f"timed out waiting for: {pattern}"))
@@ -110,7 +110,7 @@ proc send(rig: Rig, line: Str) -> Result[Unit, Error> {
 ## Run a guest command and require exit 0, echoing the command first.
 proc must(rig: Rig, command: Str, timeout_ms: Int = 300000) -> Result[Unit, Error> {
   print f"vm: + {command}"
-  let offset = console_text(rig)?.byte_len()
+  let offset = console_text(rig)?.count_chars()
   send(rig, f"{command}; echo RC=$?:{offset}:")?
   let _ = wait_for(rig, offset, f"RC=0:{offset}:", timeout_ms)?
   Ok()
@@ -118,7 +118,7 @@ proc must(rig: Rig, command: Str, timeout_ms: Int = 300000) -> Result[Unit, Erro
 
 ## Run a guest command and return its exit code.
 proc run_code(rig: Rig, command: Str, timeout_ms: Int = 300000) -> Result[Int, Error> {
-  let offset = console_text(rig)?.byte_len()
+  let offset = console_text(rig)?.count_chars()
   send(rig, f"{command}; echo RC=$?:{offset}:")?
   let _ = wait_for(rig, offset, f"RC=", timeout_ms)?
   let tail = console_text(rig)?[offset..]
@@ -182,7 +182,7 @@ proc wait_outcome(rig: Rig, offset: Int, outcomes: List[Str], timeout_ms: Int) -
 
 proc login(rig: Rig) -> Result[Unit, Error> {
   for _ in range(3) {
-    let offset = console_text(rig)?.byte_len()
+    let offset = console_text(rig)?.count_chars()
     send(rig, "root")?
     let first = wait_outcome(rig, offset, ["Password:", "~#", "# "], 30000)?
     if first == 0 {
@@ -228,7 +228,7 @@ proc install(rig: Rig, marks: List[Str]) -> Result[List[Str], Error> {
   boot(rig, ["-drive", f"file={rig.work}/alpine-virt-3.24.3-{rig.arch}.iso,if=virtio,media=cdrom,readonly=on"])?
   login(rig)?
   must(rig, "mkdir -p /media/share && mount -t vfat -o ro /dev/vdb1 /media/share")?
-  let offset = console_text(rig)?.byte_len()
+  let offset = console_text(rig)?.count_chars()
   send(rig, f"ROOTFS=xfs MKFS_OPTS_ROOT='-m reflink=1' APKREPOSOPTS='{EDGE}/main {EDGE}/community' DISKOPTS='-m sys -k stable /dev/vda' ERASE_DISKS=/dev/vda setup-alpine -f /media/share/answers; echo SETUP=$?:")?
   var answered = 0
   var key_answered = false
