@@ -1,1 +1,6 @@
+# Each path is a first-party Python file or Python-shebang script that usr still carries; a line that starts with # is a comment.
+# agent-disk-pressure: the pinned usr-hook release embeds this file as its reference and runs it with python3 when the
+# installed copy differs, so it is ported together with that release (see docs/roadmap.md, Campaign: Python to XSH port).
+dotfiles/base/.local/bin/agent-disk-pressure
+# install-files.py runs inside an instabox sandbox, where Python 3 is the documented runtime and XSH is not installed.
 dotfiles/base/.agents/skills/instabox-basic-setup/scripts/install-files.py
