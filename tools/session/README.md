@@ -6,7 +6,7 @@ never launches the source CLI, resumes a session, imports credentials, or writes
 into the source harness's state.
 
 It currently reads Claude Code, Codex, Pi, OpenCode, Devin, Antigravity, and FX. The
-other harnesses documented in `resume-session` still use their native transcript
+other harnesses documented in `resume-session` (including OMP, best effort) still use their native transcript
 paths manually until a tested reader exists.
 
 ## Commands

@@ -26,7 +26,7 @@ You rarely need to name a skill. Auto skills load from an ordinary request. Name
 | `yea` | Explicit | Approve everything in the agent's last reply: it continues, does every recommendation in full, and settles each open question as it recommended. Nothing the reply did not name is approved. |
 | `hurry-up` | Explicit | Tell the agent to finish and cut verification. Run it with `/hurry-up`. |
 | `sleep` | Explicit | Proceed unattended while you are asleep: keep working without stopping, decide within authority, park only owner-blocked work. |
-| `resume-session` | Explicit | Continue a specific Codex, Claude, Muse, OpenCode, Pi, Command, Antigravity, DeepSeek, fx, or Devin session's unfinished work in this agent, or the latest session in the current directory: `/resume-session <agent> <session-id|latest>`. |
+| `resume-session` | Explicit | Continue a specific Codex, Claude, Muse, OpenCode, Pi, OMP, Command, Antigravity, DeepSeek, fx, or Devin session's unfinished work in this agent, or the latest session in the current directory: `/resume-session <agent> <session-id|latest>`. |
 | `session-handoff` | Explicit | Export a redacted, portable brief from the current task or a named coding-agent session: `/session-handoff current` or `/session-handoff <agent> <session-id>`. |
 
 ## Review and simplify

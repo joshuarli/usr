@@ -45,6 +45,8 @@ If the user explicitly wants to reopen the original agent, provide the correct h
 | Devin | `devin --resume <ID>` |
 <!-- policy:end resume-commands -->
 
+For independently enrolled OMP (`omp`), use `omp --resume <ID>` (or the verified absolute JSONL path) when installed. Prefer the full verified ID or path; native prefix resolution is not the exact-ID handoff contract.
+
 These commands require the relevant CLI, its own surviving session data/service, and often the original workspace. Do not try to run an interactive nested agent through a non-interactive shell tool.
 
 **The test:** the named or resolved session is identified unambiguously; the work and next step agree with source evidence *and* current repository state; unfinished objectives are actively pursued rather than left as a handoff report; no completed step is blindly replayed and no other harness's authority is inherited.
