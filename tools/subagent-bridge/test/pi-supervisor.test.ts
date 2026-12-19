@@ -96,7 +96,7 @@ test("a live descendant is reported as a running tool with its age", async () =>
   const child = spawn("sh", ["-c", "sleep 30 & wait; :"], { stdio: "ignore" })
   children.push(child)
   let activity = processActivity(child.pid)
-  for (const deadline = Date.now() + 5000; !activity && Date.now() < deadline; activity = processActivity(child.pid))
+  for (const deadline = Date.now() + 5000; !activity?.command.includes("sleep 30") && Date.now() < deadline; activity = processActivity(child.pid))
     await new Promise(resolve => setTimeout(resolve, 20))
   assert.ok(activity)
   assert.match(activity.command, /sleep 30/)
