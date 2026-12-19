@@ -334,6 +334,24 @@ it when a new Linux build is published. Helium is x86_64-only and also tracks
 the newest `helium-*` prerelease; it is not installed by a server-only
 provision.
 
+## 6. Upgrade
+
+`doas sh usr/host/alpine/upgrade.sh plan` refreshes the edge index and
+lists every installed package behind its repository version, changing
+nothing. `doas sh usr/host/alpine/upgrade.sh apply` then runs
+`apk upgrade` with `--cache-predownload`, so every package is
+downloaded before any file changes and a failed download leaves the
+system untouched. `--available` is not used: it resets every versioned
+world constraint and may downgrade. Packages pinned exactly in
+`/etc/apk/world` (for example `nodejs-current=26.13.1-r0`) are held
+with `--ignore` and reported, not silently moved. The upgrade is
+refused unless the host is Alpine with only `edge/main` and
+`edge/community` enabled (the same preflight the provisioner uses),
+and no `--force-*` flag is used, so broken worlds refuse instead of
+being silently rewritten. When `linux-stable` is among the upgraded
+packages the run reports that the running kernel is stale and the
+host must be rebooted.
+
 ## Not managed
 
 Disks, partitions, filesystems, encryption, bootloader (apart from the TSC
