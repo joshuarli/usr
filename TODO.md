@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 231
+Next: 232
 
 ### USR-183 · P2 · Live XSH qualification covers only links and four tools, not apply, bridge or the default tool set
 
@@ -19,6 +19,15 @@ Next: 231
 - **Recommendation:** Replace the mail sleep with a wait on the logged accept count, as done for ci-campaign surface.xsh; make processActivity skip zombie (state Z) rows, which is also the correct product behavior since a zombie is not a running tool; reproduce the FX lease and agent-run cases under `sh sync check --changed` with 9 workers on Linux before changing them. Prove each fix against a forced-delay negative control.
 - **Fix with:** root-cause
 - **Effort:** M
+
+### USR-231 · P2 · Read supported gh check fields in pr-watch
+
+- **Area:** repo commands
+- **Where:** tools/repo-commands/pr_watch.xsh at 3cbc8ad8 on Linux x86_64
+- **Problem:** Running ~/.local/bin/pr-watch laputa-systems/xsh#829 --since 2026-12-19T01:54:49Z from big-pile-of-zig exits 1 before printing reviews. ~/.local/bin/gh release-000c2fdf51d520b5a23769c4f5b114fc4c7b4e00 rejects conclusion and exposes link instead of detailsUrl for pr checks. gh pr view --json statusCheckRollup works.
+- **Recommendation:** Use a supported check interface and preserve the check output fields for queued, completed and missing checks. Verify the same command emits a single JSON object with reviews, comments and check results.
+- **Fix with:** Exercise the gh request against supported JSON fields in the repo command tests.
+- **Effort:** S
 
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
 
