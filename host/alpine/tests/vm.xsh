@@ -343,20 +343,25 @@ proc provisioning(rig: Rig, marks: List[Str]) -> Result[List[Str], Error> {
 
 ## The graphical session proof: reboot, log in on tty1, launch windows,
 ## screenshot, kill dwl and confirm session recovery.
+## Type one string on tty1 through QMP, then wait for the next tty1 prompt.
+proc type_tty1(rig: Rig, text: Str, prompt: Str) -> Result[Unit, Error> {
+  vm_qmp.qmp_run(fp"{rig.work}/qmp.sock", vm_qmp.type_steps(text + "\n")?, 30000)?
+  must(rig, f"for i in $(seq 90); do tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q '{prompt}\\$' && break; sleep 1; done; tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q '{prompt}\\$'", 120000)?
+  Ok(())
+}
+
 proc graphical(rig: Rig, marks: List[Str]) -> Result[List[Str], Error> {
   let started = time.monotonic()?
   boot(rig, [])?
   login(rig)?
   must(rig, "USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh", 120000)?
   must(rig, "modprobe usbhid && modprobe hid_generic")?
-  let _ = wait_for(rig, 0, "login:", 180000)?
-  vm_qmp.qmp_run(fp"{rig.work}/qmp.sock", vm_qmp.type_steps("josh\n")?, 30000)?
-  let _ = wait_for(rig, 0, "Password:", 60000)?
+  type_tty1(rig, "josh", "Password:")?
   vm_qmp.qmp_run(fp"{rig.work}/qmp.sock", vm_qmp.type_steps(USER_PW + "\n")?, 30000)?
   must(rig, "for i in $(seq 90); do pidof dwl >/dev/null && pidof ghostty-custom >/dev/null && pidof ish >/dev/null && break; sleep 1; done; pidof dwl >/dev/null && pidof ghostty-custom >/dev/null && pidof ish >/dev/null", 120000)?
   must(rig, "test \"$(stat -c %U /run/user/$(id -u josh)/wayland-0)\" = josh")?
-  for key in ["meta_l-ret", "ctrl-ret", "shift-ret"] {
-    vm_qmp.qmp_run(fp"{rig.work}/qmp.sock", [.QmpExecute("send-key", json.encode({keys: [[{type: "qcode", data: key.split("-")[0]}, {type: "qcode", data: key.split("-")[1]}]]})?, vm_qmp.QmpMutation)], 30000)?
+  for keys in [["meta_l", "ret"], ["ctrl", "ret"], ["shift", "ret"]] {
+    vm_qmp.qmp_run(fp"{rig.work}/qmp.sock", [.QmpExecute("send-key", json.encode({keys: [[{type: "qcode", data: keys[0]}, {type: "qcode", data: keys[1]}]]})?, vm_qmp.QmpMutation)], 30000)?
     time.sleep(1s)?
   }
   vm_qmp.screendump(fp"{rig.work}/qmp.sock", fp"{rig.work}/desktop.ppm")?
