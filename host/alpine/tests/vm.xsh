@@ -346,7 +346,7 @@ proc provisioning(rig: Rig, marks: List[Str]) -> Result[List[Str], Error> {
 ## Type one string on tty1 through QMP, then wait for the next tty1 prompt.
 proc type_tty1(rig: Rig, text: Str, prompt: Str) -> Result[Unit, Error> {
   vm_qmp.qmp_run(fp"{rig.work}/qmp.sock", vm_qmp.type_steps(text + "\n")?, 30000)?
-  must(rig, f"for i in $(seq 90); do tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q '{prompt}\\$' && break; sleep 1; done; tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q '{prompt}\\$'", 120000)?
+  must(rig, f"for i in $(seq 90); do tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q '{prompt}$' && break; sleep 1; done; tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q '{prompt}$'", 120000)?
   Ok(())
 }
 
@@ -356,7 +356,7 @@ proc graphical(rig: Rig, marks: List[Str]) -> Result[List[Str], Error> {
   login(rig)?
   must(rig, "USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh", 120000)?
   must(rig, "modprobe usbhid && modprobe hid_generic")?
-  must(rig, "for i in $(seq 90); do tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q 'login:\\$' && break; sleep 1; done; tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q 'login:\\$'", 120000)?
+  must(rig, "for i in $(seq 90); do tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q 'login:$' && break; sleep 1; done; tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q 'login:$'", 120000)?
   type_tty1(rig, "josh", "Password:")?
   vm_qmp.qmp_run(fp"{rig.work}/qmp.sock", vm_qmp.type_steps(USER_PW + "\n")?, 30000)?
   must(rig, "for i in $(seq 90); do pidof dwl >/dev/null && pidof ghostty-custom >/dev/null && pidof ish >/dev/null && break; sleep 1; done; pidof dwl >/dev/null && pidof ghostty-custom >/dev/null && pidof ish >/dev/null", 120000)?
