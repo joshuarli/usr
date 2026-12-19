@@ -87,6 +87,18 @@ if [ -x /bin/zsh ]; then
     agent_case 'the claude snapshot wrapper runs emulated' 'ref/x:t' CLAUDECODE -c "$wrapper" zsh "$scratch/snapshot.sh"
 fi
 
+# A missing shared config under a privileged HOME is not a warning: root
+# has no user config, and doas keeps HOME=/root.
+for shell in "${PWD}/darwin/.local/bin/zsh" "${PWD}/base/.local/bin/bash"; do
+    err=$(env -u XDG_CONFIG_HOME PATH="$scratch/withzsh:/usr/bin:/bin" HOME=/root "$shell" -c 'printf x' 2>&1 >/dev/null)
+    if [ -z "$err" ]; then
+        printf 'ok: %s stays quiet under HOME=/root\n' "${shell##*/}"
+    else
+        printf 'FAIL: %s warned under HOME=/root: %s\n' "${shell##*/}" "$err"
+        nfailed=$((nfailed + 1))
+    fi
+done
+
 # The shared config must not move user directories ahead of a caller's PATH.
 mkdir -p "$scratch/home/.local/bin" "$scratch/first"
 for name in zsh bash; do
