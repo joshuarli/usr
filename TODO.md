@@ -11,15 +11,6 @@ Next: 232
 - **Effort:** M
 - **Blocked by:** hardware: disposable macOS arm64 host or VM for the macOS apply lifecycle since a scratch-HOME run mutates the real brew prefix and launchd session
 
-### USR-231 · P2 · Read supported gh check fields in pr-watch
-
-- **Area:** repo commands
-- **Where:** tools/repo-commands/pr_watch.xsh at 3cbc8ad8 on Linux x86_64
-- **Problem:** Running ~/.local/bin/pr-watch laputa-systems/xsh#829 --since 2026-12-19T01:54:49Z from big-pile-of-zig exits 1 before printing reviews. ~/.local/bin/gh release-000c2fdf51d520b5a23769c4f5b114fc4c7b4e00 rejects conclusion and exposes link instead of detailsUrl for pr checks. gh pr view --json statusCheckRollup works.
-- **Recommendation:** Use a supported check interface and preserve the check output fields for queued, completed and missing checks. Verify the same command emits a single JSON object with reviews, comments and check results.
-- **Fix with:** Exercise the gh request against supported JSON fields in the repo command tests.
-- **Effort:** S
-
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
 
 - **Area:** rust toolchain
