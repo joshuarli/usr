@@ -41,19 +41,11 @@ os_id=$(awk -F= '$1 == "ID" { gsub(/^"/, "", $2); gsub(/"$/, "", $2); print $2; 
 case $os_id in
 	alpine)
 		# upgrade.sh refuses non-root itself; escalate here, through the
-		# same doas-then-sudo order as host/setup.sh, so a direct
-		# `sh host/update` works from a plain checkout.
-		# GNU make sets PR_SET_NO_NEW_PRIVS on recipe shells, so a
-		# setuid doas/sudo can never elevate from inside `make update`;
-		# refuse up front with the right invocation instead of letting
-		# doas fail with "not installed setuid".
+		# same doas-then-sudo order as host/setup.sh, so a bare
+		# `make update` (or `sh host/update`) works from a plain
+		# checkout without hand-rolling the privilege escalation.
 		if [ "$(id -u)" -eq 0 ]; then
 			exec sh "$here/alpine/upgrade.sh" "$command"
-		elif [ -r "${PROC_STATUS:-/proc/self/status}" ] && grep -q '^NoNewPrivs:[[:space:]]*1' "${PROC_STATUS:-/proc/self/status}" 2>/dev/null; then
-			if [ "$command" = apply ]; then
-				die "make update cannot escalate (NO_NEW_PRIVS is set); run: doas make update UPDATE_ARGS=apply"
-			fi
-			die "make update cannot escalate (NO_NEW_PRIVS is set); run: doas make update"
 		elif command -v doas >/dev/null 2>&1; then
 			exec doas sh "$here/alpine/upgrade.sh" "$command"
 		elif command -v sudo >/dev/null 2>&1; then

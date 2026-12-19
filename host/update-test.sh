@@ -44,14 +44,10 @@ chmod +x "$tmp/doas-bin/doas" "$tmp/sudo-bin/sudo"
 
 printf 'ID=alpine\n' >"$tmp/alpine"
 printf 'ID=debian\n' >"$tmp/debian"
-# Escalation tests run the dispatcher with a fake doas/sudo, so they
-# simulate a process that may elevate: NoNewPrivs off. The harness and
-# GNU make both set it on, which would trip the guard before doas.
-printf 'NoNewPrivs:\t0\n' >"$tmp/nnp-off-status"
 
 # Default (no verb) plans, escalating through doas when doas is present.
 status=0
-env OS_RELEASE="$tmp/alpine" PROC_STATUS="$tmp/nnp-off-status" UPDATE_LOG="$tmp/plan.log" PATH="$tmp/doas-bin:$PATH" DOAS_LOG="$tmp/doas.log" \
+env OS_RELEASE="$tmp/alpine" UPDATE_LOG="$tmp/plan.log" PATH="$tmp/doas-bin:$PATH" DOAS_LOG="$tmp/doas.log" \
 	sh "$tmp/fake-host/update" >"$tmp/plan.out" 2>"$tmp/plan.err" || status=$?
 [ "$status" -eq 0 ] || { cat "$tmp/plan.err"; fail "alpine plan exited $status"; }
 grep -qx 'plan' "$tmp/plan.log" || fail "default verb passed wrong argv: $(cat "$tmp/plan.log" 2>/dev/null)"
@@ -59,7 +55,7 @@ grep -q '^doas sh ' "$tmp/doas.log" || fail "plan did not escalate through doas:
 
 # Explicit apply reaches the upgrader with apply.
 status=0
-env OS_RELEASE="$tmp/alpine" PROC_STATUS="$tmp/nnp-off-status" UPDATE_LOG="$tmp/apply.log" PATH="$tmp/doas-bin:$PATH" DOAS_LOG="$tmp/doas.log" \
+env OS_RELEASE="$tmp/alpine" UPDATE_LOG="$tmp/apply.log" PATH="$tmp/doas-bin:$PATH" DOAS_LOG="$tmp/doas.log" \
 	sh "$tmp/fake-host/update" apply >"$tmp/apply.out" 2>"$tmp/apply.err" || status=$?
 [ "$status" -eq 0 ] || { cat "$tmp/apply.err"; fail "alpine apply exited $status"; }
 grep -qx 'apply' "$tmp/apply.log" || fail "apply passed wrong argv: $(cat "$tmp/apply.log" 2>/dev/null)"
@@ -79,7 +75,7 @@ for tool in awk dirname env; do
 done
 ln -sf "$tmp/sudo-bin/sudo" "$tmp/sudo-only/sudo"
 status=0
-UPDATE_LOG="$tmp/sudo.log" env OS_RELEASE="$tmp/alpine" PROC_STATUS="$tmp/nnp-off-status" \
+UPDATE_LOG="$tmp/sudo.log" env OS_RELEASE="$tmp/alpine" \
 	PATH="$tmp/sudo-only" SUDO_LOG="$tmp/sudo-call.log" \
 	sh "$tmp/fake-host/update" plan >"$tmp/sudo.out" 2>"$tmp/sudo.err" || status=$?
 [ "$status" -eq 0 ] || { cat "$tmp/sudo.err"; fail "sudo plan exited $status"; }
@@ -95,31 +91,11 @@ for tool in awk dirname; do
 	if [ -x "/usr/bin/$tool" ]; then ln -sf "/usr/bin/$tool" "$tmp/empty-bin/$tool"; else fail "no executable $tool for isolated test"; fi
 done
 status=0
-env OS_RELEASE="$tmp/alpine" PROC_STATUS="$tmp/nnp-off-status" UPDATE_LOG="$tmp/noesc.log" PATH="$tmp/empty-bin" \
+env OS_RELEASE="$tmp/alpine" UPDATE_LOG="$tmp/noesc.log" PATH="$tmp/empty-bin" \
 	sh "$tmp/fake-host/update" plan >"$tmp/noesc.out" 2>"$tmp/noesc.err" || status=$?
 [ "$status" -ne 0 ] || fail "unprivileged host without doas/sudo ran the upgrader"
 grep -q 'requires root' "$tmp/noesc.err" || fail "no-escalation refusal unclear: $(cat "$tmp/noesc.err")"
 [ ! -e "$tmp/noesc.log" ] || fail "upgrader ran despite missing escalation"
-
-# NO_NEW_PRIVS (what GNU make sets on recipe shells) makes setuid
-# elevation impossible, so refuse with the right invocation instead of
-# letting doas fail with "not installed setuid".
-printf 'NoNewPrivs:\t1\n' >"$tmp/nnp-status"
-status=0
-env OS_RELEASE="$tmp/alpine" PROC_STATUS="$tmp/nnp-status" UPDATE_LOG="$tmp/nnp.log" \
-	PATH="$tmp/doas-bin:$PATH" DOAS_LOG="$tmp/doas.log" \
-	sh "$tmp/fake-host/update" apply >"$tmp/nnp.out" 2>"$tmp/nnp.err" || status=$?
-[ "$status" -ne 0 ] || fail "NO_NEW_PRIVS host dispatched anyway"
-grep -q 'cannot escalate' "$tmp/nnp.err" || fail "NO_NEW_PRIVS refusal unclear: $(cat "$tmp/nnp.err")"
-grep -q 'doas make update UPDATE_ARGS=apply' "$tmp/nnp.err" || fail "NO_NEW_PRIVS apply refusal omits the invocation: $(cat "$tmp/nnp.err")"
-[ ! -e "$tmp/nnp.log" ] || fail "upgrader ran under NO_NEW_PRIVS"
-
-status=0
-env OS_RELEASE="$tmp/alpine" PROC_STATUS="$tmp/nnp-status" UPDATE_LOG="$tmp/nnp2.log" \
-	PATH="$tmp/doas-bin:$PATH" DOAS_LOG="$tmp/doas.log" \
-	sh "$tmp/fake-host/update" >"$tmp/nnp2.out" 2>"$tmp/nnp2.err" || status=$?
-[ "$status" -ne 0 ] || fail "NO_NEW_PRIVS plan dispatched anyway"
-grep -q 'run: doas make update$' "$tmp/nnp2.err" || fail "NO_NEW_PRIVS plan refusal unclear: $(cat "$tmp/nnp2.err")"
 
 # Unknown hosts refuse and name the supported host.
 status=0

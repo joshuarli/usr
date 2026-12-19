@@ -190,6 +190,94 @@ export pure observe(before: Detector, now: Float, live: List[Row]) -> Result[Ver
                                 previous: current, consumed: consumed, last: now), reason: null))
 }
 
+## CPU-use thresholds for the host-wide watcher, scaled to the host's core count.
+export type HostThresholds = {observe_cores: Float, observe_streak: Float, warn_cores: Float, warn_streak: Float, act_cores: Float, act_streak: Float}
+
+## The watcher's memory between samples, keyed by process id and start stamp.
+export type HostSnapshot = {at: Float, previous: Map[Float], first_seen: Map[Float], streaks: Map[Float], rates: Map[Float], reported: Map[Str]}
+
+## One process the host-wide watcher flags, with the tier it reached.
+export type HostFinding = {pid: Int, ppid: Int, rate: Float, tier: Str, streak: Float, age: Float?, start: Str, command: Str}
+
+## One process burning CPU in the last sample, for status reporting.
+export type HotRow = {pid: Int, ppid: Int, rate: Float, cpu: Float, command: Str}
+
+## The host-wide watcher after one sample: the snapshot to persist and what it found.
+export type HostReport = {snapshot: HostSnapshot, findings: List[HostFinding], hot: List[HotRow]}
+
+## Default thresholds: warn at four cores or an eighth of the host for five minutes,
+## act at two cores or a sixteenth of the host for ten, observe at two cores for a minute.
+export pure host_thresholds(host_cores: Float) -> HostThresholds {
+  HostThresholds(observe_cores: 2.0, observe_streak: 60.0,
+                 warn_cores: if host_cores / 8.0 > 4.0 { host_cores / 8.0 } else { 4.0 }, warn_streak: 300.0,
+                 act_cores: if host_cores / 16.0 > 2.0 { host_cores / 16.0 } else { 2.0 }, act_streak: 600.0)
+}
+
+## The command name of a sampled row: the first word of its command, reduced to its basename.
+pure comm(command: Str) -> Str {
+  if command == "" { return "" }
+  let first = command.fields()[0]
+  let parts = first.split("/")
+  if parts.len() > 0 { parts[parts.len() - 1] } else { first }
+}
+
+## Whether a command name matches an allowlist prefix.
+pure allowed(name: Str, prefixes: List[Str]) -> Bool {
+  for prefix in prefixes { if name.starts_with(prefix) { return true } }
+  false
+}
+
+## Folds one host-wide sample into the watcher state and reports runaway processes.
+## A rate only counts when the previous sample is known; a streak starts at the
+## previous sample and resets when the rate falls below half the observe threshold.
+## PID 1, the watcher itself, and allowlisted commands never produce findings.
+## `act` findings additionally require an orphan (parent 1) older than the age floor.
+export pure host_observe(before: HostSnapshot, now: Float, rows: List[Row], thresholds: HostThresholds, ticks: Int, boot: Float?, age_floor: Float, own_pid: Int, allow: List[Str]) -> Result[HostReport, Error] {
+  var current: Map[Row] = {}
+  for row in rows { current[f"{row.pid} {row.start}"] = row }
+  let elapsed = if before.previous.len() == 0 or before.at == 0.0 { null } else { now - before.at }
+  var rates: Map[Float] = {}
+  var first_seen: Map[Float] = {}
+  var streaks: Map[Float] = {}
+  var findings: List[HostFinding] = []
+  var hot: List[HotRow] = []
+  for {key, value: row} in current {
+    if !(key in before.first_seen) { first_seen[key] = now } else { first_seen[key] = before.first_seen[key] ?? now }
+    if elapsed != null and elapsed != 0.0 and key in before.previous {
+      let rate = positive((row.cpu - (before.previous[key] ?? 0.0)) / (elapsed ?? 1.0))
+      rates[key] = rate
+      if rate >= thresholds.observe_cores { hot += [HotRow(pid: row.pid, ppid: row.ppid, rate: rate, cpu: row.cpu, command: row.command)] }
+      if rate < thresholds.observe_cores * 0.5 {
+        continue
+      }
+      let began = before.streaks.get(key) ?? (now - (elapsed ?? 0.0))
+      streaks[key] = began
+      let streak = now - began
+      var tier = ""
+      if rate >= thresholds.act_cores and streak >= thresholds.act_streak { tier = "act" }
+      if tier == "" and rate >= thresholds.warn_cores and streak >= thresholds.warn_streak { tier = "warn" }
+      if tier == "" and rate >= thresholds.observe_cores and streak >= thresholds.observe_streak { tier = "observe" }
+      if tier == "" or row.pid == 1 or row.pid == own_pid or allowed(comm(row.command), allow) { continue }
+      var age: Float? = null
+      match row.start.parse_float() {
+        Ok(started) => if boot != null { age = now - ((boot ?? 0.0) + started / ticks.float()) }
+        Err(_) => {}
+      }
+      if tier == "act" and (row.ppid != 1 or age == null or (age ?? 0.0) < age_floor) { continue }
+      findings += [HostFinding(pid: row.pid, ppid: row.ppid, rate: rate, tier: tier, streak: streak, age: age, start: row.start, command: row.command)]
+    }
+  }
+  var previous: Map[Float] = {}
+  for row in rows { previous[f"{row.pid} {row.start}"] = row.cpu }
+  var reported: Map[Str] = {}
+  for {key: old_key, value: old_tier} in before.reported {
+    if old_key in current { reported[old_key] = old_tier }
+  }
+  for finding in findings { reported[f"{finding.pid} {finding.start}"] = finding.tier }
+  Ok(HostReport(snapshot: HostSnapshot(at: now, previous: previous, first_seen: first_seen, streaks: streaks, rates: rates, reported: reported),
+                findings: findings, hot: hot))
+}
+
 ## The five hottest live processes by CPU time, one per line.
 export pure hottest(live: List[Row]) -> Result[Str, Error] {
   var rest = live

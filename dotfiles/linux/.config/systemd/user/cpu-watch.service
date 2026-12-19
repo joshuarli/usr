@@ -1,0 +1,8 @@
+[Unit]
+Description=Host-wide runaway CPU watcher
+Documentation=https://github.com/joshuarli/usr/blob/main/docs/cpu-watch.md
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/cpu-watch once

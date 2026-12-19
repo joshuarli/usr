@@ -1,0 +1,11 @@
+[Unit]
+Description=Run cpu-watch every minute
+
+[Timer]
+OnUnitActiveSec=60s
+Persistent=true
+RandomizedDelaySec=30s
+Unit=cpu-watch.service
+
+[Install]
+WantedBy=timers.target
