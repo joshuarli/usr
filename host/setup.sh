@@ -121,22 +121,27 @@ converted=false
 ## The live Alpine ISO mounts a tmpfs root and has no installed system to
 ## provision. Install from it with the XFS-first path; the installed system
 ## is provisioned on the next run.
+## Prompt on /dev/tty, not stdin: setup.sh is commonly piped (`wget -O - |
+## sh`), so stdin is the script itself even on an interactive terminal.
+tty_prompt() {
+    [ -r /dev/tty ] || die "no controlling terminal; run setup.sh interactively or set INSTALL_DISK"
+    printf '%s' "$1" >&2
+    read -r answer </dev/tty || die "no answer to: $1"
+    printf '%s\n' "$answer"
+}
+
 setup_from_live_iso() {
     if [ -n "${INSTALL_DISK:-}" ]; then
         disk=$INSTALL_DISK
     else
-        [ -t 0 ] || die "live Alpine ISO: set INSTALL_DISK to a block device, for example INSTALL_DISK=/dev/vda"
-        say 'live Alpine ISO: choose the disk to install to (the disk is erased)'
-        printf 'disk: ' >&2
-        read -r disk </dev/tty || die 'no disk chosen'
+        disk=$(tty_prompt 'live Alpine ISO: disk to install to (erased): ') || die 'no disk chosen'
     fi
     case $disk in
     /*) ;;
     *) die "INSTALL_DISK must be an absolute block device path, not $disk" ;;
     esac
     [ -b "$disk" ] || die "INSTALL_DISK $disk is not a block device"
-    printf 'Install Alpine to %s with XFS and reflinks? This erases %s. [y/N] ' "$disk" "$disk" >&2
-    read -r answer </dev/tty || die 'no confirmation'
+    answer=$(tty_prompt "Install Alpine to $disk with XFS and reflinks? This erases $disk. [y/N] ") || die 'no confirmation'
     case $answer in
     y|Y|yes|YES) ;;
     *) die 'installation not confirmed' ;;
@@ -148,7 +153,7 @@ setup_from_live_iso() {
         APKREPOSOPTS='https://dl-cdn.alpinelinux.org/alpine/edge/main https://dl-cdn.alpinelinux.org/alpine/edge/community' \
         DISKOPTS="-m sys -k stable $disk" \
         ERASE_DISKS="$disk" \
-        setup-alpine
+        setup-alpine </dev/tty
     say 'installation complete; reboot into the installed system, then rerun setup.sh to provision'
 }
 
@@ -177,7 +182,11 @@ ensure_edge() {
 
 ## The filesystem type mounted at /; the live ISO mounts tmpfs there.
 rootfs_type() {
-    awk '$2 == "/" { print $3; exit }' /proc/mounts 2>/dev/null
+    if [ -n "${SETUP_ROOTFS_TYPE:-}" ]; then
+        printf '%s\n' "$SETUP_ROOTFS_TYPE"
+    else
+        awk '$2 == "/" { print $3; exit }' /proc/mounts 2>/dev/null
+    fi
 }
 
 ## Refuse a non-XFS root before any package or repository change. A live ISO
@@ -217,16 +226,30 @@ setup_alpine() {
             dest=$HOME/usr
         fi
     fi
-    # Fetch, not pull: a bundle clone sits on a detached HEAD with no upstream
-    # to merge into, and the bundle already holds the revision to provision.
-    # Run as the setup user when root so fetch metadata stays user-owned; a
-    # root fetch leaves root-owned .git files in a user checkout.
+    # Advance the checkout before provisioning. A normal checkout with an
+    # upstream fast-forwards; a detached-HEAD bundle clone (the VM journey's
+    # fixture) has no upstream, so refresh its refs instead. Run as the setup
+    # user when root so git metadata stays user-owned.
     fetch_user=${USER_NAME:-josh}
+    update_checkout() {
+        GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -C "$dest" \
+            rev-parse --abbrev-ref --verify HEAD >/dev/null 2>&1 || return 1
+        return 0
+    }
     if [ "$(id -u)" -eq 0 ] && [ "$(id -u "$fetch_user" 2>/dev/null || echo 1)" != 0 ]; then
-        su -l -s /bin/sh "$fetch_user" -c "cd '$dest' && GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git fetch --all --tags --prune" ||
+        su -l -s /bin/sh "$fetch_user" -c "cd '$dest' && GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 sh -ec '
+            if git rev-parse --abbrev-ref --verify HEAD >/dev/null 2>&1; then
+                git pull --ff-only
+            else
+                git fetch --all --tags --prune
+            fi'" ||
             die "could not update $dest; pull it by hand"
     else
-        bootstrap_git -C "$dest" fetch --all --tags --prune || die "could not update $dest; pull it by hand"
+        if update_checkout; then
+            bootstrap_git -C "$dest" pull --ff-only || die "could not update $dest; pull it by hand"
+        else
+            bootstrap_git -C "$dest" fetch --all --tags --prune || die "could not update $dest; pull it by hand"
+        fi
     fi
 
     say 'provisioning Alpine'
