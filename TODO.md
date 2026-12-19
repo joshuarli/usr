@@ -11,15 +11,6 @@ Next: 231
 - **Effort:** M
 - **Blocked by:** hardware: disposable macOS arm64 host or VM for the macOS apply lifecycle since a scratch-HOME run mutates the real brew prefix and launchd session
 
-### USR-229 · P2 · Fix the CI flakes that fail bridge PRs on Ubuntu
-
-- **Area:** CI reliability
-- **Where:** dotfiles/mail-test.xsh:722; tools/subagent-bridge/test/pi-supervisor.test.ts:84 and src/inspect.ts processActivity; tools/subagent-bridge/test/fx.test.ts (controlled FX children lease); tools/agent-run/tests/test.xsh:1057
-- **Problem:** PR #213 (2026-12-17) failed Ubuntu on four of five runs over unchanged code, each time on a different timing test: mail retry accept counts read after a fixed 50 ms sleep; processActivity reported a '[dd] <defunct>' zombie as the live descendant; the FX children admission-lease test; and agent-run's orphaned-lane count. Each rerun costs about 8-10 minutes, and the bridge cases only run on PRs that touch the bridge, so main never shows them.
-- **Recommendation:** Replace the mail sleep with a wait on the logged accept count, as done for ci-campaign surface.xsh; make processActivity skip zombie (state Z) rows, which is also the correct product behavior since a zombie is not a running tool; reproduce the FX lease and agent-run cases under `sh sync check --changed` with 9 workers on Linux before changing them. Prove each fix against a forced-delay negative control.
-- **Fix with:** root-cause
-- **Effort:** M
-
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
 
 - **Area:** rust toolchain
