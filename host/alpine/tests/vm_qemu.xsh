@@ -87,7 +87,8 @@ export proc prepare_vars_store(firmware: QemuFirmware, work: Path) -> Result[Pat
   if firmware.vars.exists()? {
     firmware.vars.copy(to: dest)?
   } else {
-    let _ = process.run(process.command_argv("dd", ["if=/dev/zero", "of=" + dest.display(), "bs=1048576", "count=64", "status=none"]))?
+    let made = run.capture --text dd if=/dev/zero of=dest.display() bs=1048576 count=64 status=none?
+    if !made.status.ok { return Err(VmError.Refusal("could not synthesize the UEFI vars store")) }
   }
   dest
 }
