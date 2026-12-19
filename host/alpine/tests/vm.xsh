@@ -311,7 +311,7 @@ proc ensure_iso(rig: Rig) -> Result[Unit, Error> {
 proc setup_work(rig: Rig) -> Result[Unit, Error> {
   fp"{rig.work}/share".mkdir(parents: true)?
   let root = fp"{rig.here}/../..".resolve()?
-  let bundle = run.capture --text git -C root bundle create -q fp"{rig.work}/share/usr.bundle" "HEAD"?
+  let bundle = run.capture --text git -C $root bundle create -q fp"{rig.work}/share/usr.bundle" "HEAD"?
   if !bundle.status.ok { return Err(fail("git bundle create failed")) }
   fp"{rig.here}/tests/answers".copy(to: fp"{rig.work}/share/answers")?
   for stale in ["disk.qcow2", "vars.fd", "desktop.ppm", "failure.ppm", "qemu.log", "console.log"] {
@@ -337,10 +337,10 @@ proc main() -> Result[Int, Error> {
   let target = vm_qemu.host_qemu_target()?
   let config = vm_qemu.qemu_config(target)?
   let firmware = vm_qemu.qemu_firmware(config)?
-  let head_out = run.capture --text git -C root rev-parse "HEAD"?
+  let head_out = run.capture --text git -C $root rev-parse "HEAD"?
   let head = head_out.stdout.trim()
   let rig = Rig(here: here, work: work, arch: arch, config: config, firmware: firmware, head: head, start: time.monotonic()?, marks: [])
-  let status = run.capture --text git -C root status --porcelain?
+  let status = run.capture --text git -C $root status --porcelain?
   if status.stdout.trim() != "" { return Err(fail("commit changes first; the VM provisions HEAD")) }
   ensure_iso(rig)?
   setup_work(rig)?
