@@ -141,7 +141,9 @@ export proc write_atomic(c: Context, dest: Path, content: Bytes, mode: Int) -> R
   staged.write(content, 0o600)?
   chown_root(c, staged)?
   staged.chmod(mode)?
+  fs.fsync(staged)?
   staged.rename(to: dest, overwrite: true)?
+  fs.fsync(dest.parent())?
   Ok()
 }
 
