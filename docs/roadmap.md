@@ -4,7 +4,7 @@ This is the single plan for this repository: all current and future work, and th
 
 ## Status
 
-- **Manual-only, parked: macOS userspace atlas and aggressive SIP-compatible debloat (owner direction 2026-12-19):** [campaign](#campaign-macos-userspace-atlas-and-debloat). Do not start, dispatch, or enqueue it from a routine roadmap resume, fleet sweep, hook, scheduled run, or dependency. Only an explicit owner request to start this named campaign releases the hold. The deliverable is a standalone generic project, not an expansion of usr's host tooling. No host changes authorized.
+- **Activated 2026-12-19 (explicit owner request "start the macOS userspace atlas and debloat campaign", followed by "go as far as you can without needing me"):** [campaign](#campaign-macos-userspace-atlas-and-debloat). Standalone project at `~/maclean` (no remote yet — remote creation not authorized). MAC-0..3 landed: zero-dependency Rust CLI, launchd XML+bplist00 collectors (487/487 LaunchAgents, 425/425 LaunchDaemons on 27.2.1-26B131, 0 errors), static bundle/Mach-O/dyld collectors, parse-only live collectors, provenance catalog with fail-closed validation and protected floor, read-only planner. 39 tests green. Next: MAC-4 capability graph. **Host-change hold retained:** no apply/qualification on a working Mac without separate explicit authorization; mutation work stays in disposable fixtures/VMs.
 
 **Owner direction, 2026-12-17: usr is a delivery canary and a shell-track pilot.**
 Under [continuous foundational delivery](https://github.com/laputa-systems/stuff/blob/main/docs/roadmap.md#campaign-continuous-foundational-delivery-approved-2026-12-17), usr is a consumer canary for
@@ -599,9 +599,7 @@ Extracted-runtime local proof commands use `node --import RUNTIME/node_modules/t
 
 ### Goal and state
 
-**Parked; manual-only (owner decision 2026-12-19).** Build a comprehensive, versioned atlas of first-party macOS userspace and a standalone capability-driven configuration tool (working name `maclean`). Map the entire observable userspace, not just launchd or active processes; then suppress every unnecessary, eligible component for a selected capability profile. Prefer aggressive subtraction over performance tuning. Preserve SIP, authenticated root, the signed system volume and security guarantees. The atlas must be independently valuable as a searchable reference.
-
-Start only on an explicit owner request naming this campaign (e.g. "start the macOS userspace atlas and debloat campaign"). A generic "resume the roadmap" does not release this hold. Do not add its slices to the runnable Sequence, dispatch workers, create a repository, or touch a Mac until the appropriate explicit execution grant. On activation the coordinator moves the dependency-ready slices below into Sequence, records their ownership and live baseline, and keeps the separate project as the product source of truth. This planning entry authorizes no execution.
+**Activated 2026-12-19** by explicit owner request naming this campaign, followed by "go as far as you can without needing me". Project: standalone `~/maclean` (local git, commit `e090e51`; no remote — creation not authorized). MAC-0..3 landed as read-only tooling; live baseline recorded below. Mutation (MAC-6) and VM qualification (MAC-7) remain unstarted: no apply on a working Mac without separate explicit authorization. Build a comprehensive, versioned atlas of first-party macOS userspace and a standalone capability-driven configuration tool (working name `maclean`). Map the entire observable userspace, not just launchd or active processes; then suppress every unnecessary, eligible component for a selected capability profile. Prefer aggressive subtraction over performance tuning. Preserve SIP, authenticated root, the signed system volume and security guarantees. The atlas must be independently valuable as a searchable reference.
 
 ### Decisions
 
@@ -649,7 +647,7 @@ These are prospective slices in the separate project. Proposed acceptance comman
 
 ### Needs environment
 
-No real Mac or VM has been inspected for this campaign. On explicit activation, obtain read-only inventory from a clean macOS 27 arm64 image/host, with SIP and authenticated root enabled; run `maclean inventory` and `maclean coverage` once those commands exist. Perform mutation qualification only in a specifically authorized disposable VM with snapshots. Real hardware qualification (Touch ID, GPU, Bluetooth/AirDrop, camera/audio, sleep, Apple Intelligence assets and hardware-specific integrations) needs a separate authorized test Mac; do not extrapolate VM evidence. If no such environment is available, deliver read-only tooling and catalog with the exact missing proof recorded. Do not apply a profile on the owner's working Mac without explicit separate authorization.
+Activation baseline (2026-12-19, read-only, owner's Mac, macOS 27.2.1 / 26B131 arm64): `maclean inventory` parses 487/487 `/System/Library/LaunchAgents` and 425/425 `/System/Library/LaunchDaemons` with 0 errors (binary `bplist00` support added after XML-only parsing missed 116). `launchctl list` shows 527 user-domain lines; `/Library/LaunchDaemons` 3, `~/Library/LaunchAgents` 9. Still no VM inspected. Mutation qualification (MAC-7) needs a specifically authorized disposable VM with snapshots; real-hardware qualification (Touch ID, GPU, Bluetooth/AirDrop, camera/audio, sleep, Apple Intelligence assets and hardware-specific integrations) needs a separate authorized test Mac; do not extrapolate VM evidence. If no such environment is available, deliver read-only tooling and catalog with the exact missing proof recorded. Do not apply a profile on the owner's working Mac without explicit separate authorization.
 
 ### Research starting points
 
