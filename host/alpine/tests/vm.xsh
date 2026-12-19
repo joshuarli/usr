@@ -197,11 +197,13 @@ proc poweroff(rig: Rig) -> Result[Unit, Error> {
   }
   let deadline = time.monotonic()? + 120000000000
   while time.monotonic()? < deadline {
-    let pid = fp"{rig.work}/qemu.pid".read_text()?.trim().parse_int() ?? -1
-    var alive = false
-    if pid > 0 {
-      for row in process.list()? |> collect() { if row.pid == pid { alive = true } }
+    let pid = match fp"{rig.work}/qemu.pid".read_text() {
+      Ok(text) => text.trim().parse_int() ?? -1
+      Err(_) => -1
     }
+    if pid <= 0 { return Ok(()) }
+    var alive = false
+    for row in process.list()? |> collect() { if row.pid == pid { alive = true } }
     return Ok(()) when !alive
     time.sleep(100ms)?
   }
