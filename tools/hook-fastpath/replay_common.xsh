@@ -59,12 +59,14 @@ export const GUARD_REASON = "Devin sessions delegate only through native run_sub
 export const MAIL_HOST = "fixture"
 ## Per-hook process timeout in seconds.
 export const HOOK_TIMEOUT = 30
-## Python statvfs replacement used for controlled disk counters.
-export const STATVFS_PRELUDE = "import os, runpy, sys\navailable = int(os.environ[\"HOOK_FASTPATH_AVAILABLE\"])\ncounters = os.statvfs_result((4096, 4096, 2**41 // 4096, available // 4096, available // 4096, 0, 0, 0, 0, 255))\nos.statvfs = lambda path: counters\nsys.argv = sys.argv[1:]\nrunpy.run_path(sys.argv[0], run_name=\"__main__\")\n"
+## The fixture disk reference: it reads the controlled counters from HOOK_FASTPATH_AVAILABLE and takes the place of the installed disk launcher.
+export proc disk_reference() -> Str {
+  (root_path() / "tools/hook-fastpath/disk-reference").display()
+}
 ## Installed hook links recreated in every scratch home.
 export const LINKS: Map[Str] = {".local/bin/agent-disk-pressure": "dotfiles/base/.local/bin/agent-disk-pressure", ".local/bin/standards": "dotfiles/base/.local/bin/standards", ".local/bin/agent-mail": "dotfiles/base/.local/bin/agent-mail", ".config/devin/hooks/subagent-bridge-guard": "dotfiles/base/.config/devin/hooks/subagent-bridge-guard"}
 ## The reference hook command per component.
-export const REFERENCE_COMMANDS: Map[Str] = {disk: "python3 -I -S \"$HOME/.local/bin/agent-disk-pressure\" hook", standards: "\"$HOME/.local/bin/standards\" hook", guard: "\"$HOME/.config/devin/hooks/subagent-bridge-guard\"", shellrule: "true"}
+export const REFERENCE_COMMANDS: Map[Str] = {disk: "\"$HOME/.local/bin/agent-disk-pressure\" hook", standards: "\"$HOME/.local/bin/standards\" hook", guard: "\"$HOME/.config/devin/hooks/subagent-bridge-guard\"", shellrule: "true"}
 ## Mail hook events.
 export const MAIL_EVENTS = ["PostToolUse", "UserPromptSubmit", "Stop"]
 ## Hook components in classification order.
@@ -657,13 +659,13 @@ export proc build_native(fixture: Bool) -> Result[Path, Error] {
   }
 }
 
-## Rewrites a disk hook command to load the fixture statvfs counters.
+## Rewrites a disk hook command to run the fixture reference with the controlled counters.
 export proc counters_command(command: Str) -> Result[Str, Error] {
   let target = "\"$HOME/.local/bin/agent-disk-pressure\""
   if !(target in command) {
     return Err(invalid(f"disk command does not name the installed tool: {command}"))
   }
-  Ok(replace_first(command, target, "-c \"$HOOK_FASTPATH_STATVFS\" " + target))
+  Ok(replace_first(command, target, "\"$HOOK_FASTPATH_DISK_REFERENCE\""))
 }
 
 ## A counting loopback proxy server child.

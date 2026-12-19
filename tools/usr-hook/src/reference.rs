@@ -10,7 +10,11 @@ use std::path::{Path, PathBuf};
 
 use crate::fallback::Reference;
 
-const DISK: &[u8] = include_bytes!("../../../dotfiles/base/.local/bin/agent-disk-pressure");
+const DISK_LAUNCHER: &[u8] = include_bytes!("../../../dotfiles/base/.local/bin/agent-disk-pressure");
+const DISK_MODULES: &[(&str, &[u8])] = &[
+    ("agent-disk-pressure.xsh", include_bytes!("../../../tools/agent-disk-pressure/src/agent-disk-pressure.xsh")),
+    ("agent_disk_pressure.xsh", include_bytes!("../../../tools/agent-disk-pressure/src/agent_disk_pressure.xsh")),
+];
 const GUARD_LAUNCHER: &[u8] = include_bytes!("../../../dotfiles/base/.config/devin/hooks/subagent-bridge-guard");
 const GUARD_SCRIPT: &[u8] = include_bytes!("../../../dotfiles/base/.config/devin/hooks/subagent-bridge-guard.xsh");
 const MAIL_LAUNCHER: &[u8] = include_bytes!("../../../dotfiles/base/.local/bin/agent-mail");
@@ -65,6 +69,12 @@ fn mail_current(launcher: &Path) -> bool {
     MAIL_MODULES.iter().all(|(name, expected)| same(&directory.join(name), expected))
 }
 
+/// Whether every embedded disk module matches the checkout the `agent-disk-pressure` launcher uses.
+fn disk_current(launcher: &Path) -> bool {
+    let Some(directory) = script_in_checkout(launcher, "../../../..", "tools/agent-disk-pressure/src") else { return false };
+    DISK_MODULES.iter().all(|(name, expected)| same(&directory.join(name), expected))
+}
+
 /// `subagent-bridge-guard.xsh` as the guard launcher resolves it.
 fn guard_script(launcher: &Path) -> Option<PathBuf> {
     script_in_checkout(launcher, "../../../../..", "dotfiles/base/.config/devin/hooks/subagent-bridge-guard.xsh")
@@ -74,7 +84,10 @@ pub fn current(reference: &Reference) -> bool {
     let Some(home) = std::env::var_os("HOME") else { return false };
     let home = Path::new(&home);
     match reference {
-        Reference::Disk => same(&home.join(".local/bin/agent-disk-pressure"), DISK),
+        Reference::Disk => {
+            let launcher = home.join(".local/bin/agent-disk-pressure");
+            same(&launcher, DISK_LAUNCHER) && disk_current(&launcher)
+        }
         Reference::Guard => {
             let launcher = home.join(".config/devin/hooks/subagent-bridge-guard");
             same(&launcher, GUARD_LAUNCHER) && guard_script(&launcher).is_some_and(|script| same(&script, GUARD_SCRIPT))
@@ -121,6 +134,29 @@ mod tests {
         let (name, bytes) = MAIL_MODULES[0];
         std::fs::write(modules.join(name), [bytes, b"\n"].concat()).unwrap();
         assert!(!mail_current(&launcher));
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn disk_modules_follow_relative_links_from_the_final_launcher() {
+        let root = scratch("disk-links");
+        let bin = root.join("checkout/dotfiles/base/.local/bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        let modules = root.join("checkout/tools/agent-disk-pressure/src");
+        std::fs::create_dir_all(&modules).unwrap();
+        std::fs::write(bin.join("agent-disk-pressure"), DISK_LAUNCHER).unwrap();
+        std::fs::create_dir_all(root.join("home/.local/bin")).unwrap();
+        std::os::unix::fs::symlink("../../../checkout/dotfiles/base/.local/bin/agent-disk-pressure",
+                                   root.join("home/.local/bin/agent-disk-pressure")).unwrap();
+        let launcher = root.join("home/.local/bin/agent-disk-pressure");
+        assert!(!disk_current(&launcher));
+        for (name, bytes) in DISK_MODULES {
+            std::fs::write(modules.join(name), bytes).unwrap();
+        }
+        assert!(disk_current(&launcher));
+        let (name, bytes) = DISK_MODULES[1];
+        std::fs::write(modules.join(name), [bytes, b"\n"].concat()).unwrap();
+        assert!(!disk_current(&launcher));
         std::fs::remove_dir_all(root).unwrap();
     }
 

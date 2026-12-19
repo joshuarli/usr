@@ -301,7 +301,7 @@ additionalContextLimit = 0
 
 [[hooks.SessionStart.hooks]]
 type = "command"
-command = 'h="$HOME/.local/bin/usr-hook"; [ -x "$h" ] && exec "$h" disk; exec python3 -I -S "$HOME/.local/bin/agent-disk-pressure" hook'
+command = 'h="$HOME/.local/bin/usr-hook"; [ -x "$h" ] && exec "$h" disk; exec "$HOME/.local/bin/agent-disk-pressure" hook'
 timeout = 5
 
 [[hooks.SubagentStart]]
@@ -338,7 +338,7 @@ matcher = "Bash|Edit|Write|apply_patch"
 
 [[hooks.PostToolUse.hooks]]
 type = "command"
-command = 'h="$HOME/.local/bin/usr-hook"; [ -x "$h" ] && exec "$h" disk; exec python3 -I -S "$HOME/.local/bin/agent-disk-pressure" hook'
+command = 'h="$HOME/.local/bin/usr-hook"; [ -x "$h" ] && exec "$h" disk; exec "$HOME/.local/bin/agent-disk-pressure" hook'
 timeout = 5
 
 [[hooks.PostToolUse]]
@@ -386,10 +386,10 @@ trusted_hash = "sha256:6a05d9adc533c68e269031f057cbe62ab3bac2a3ad62cd6b5c895dec7
 trusted_hash = "sha256:490bb9d9a1e5f88a6ed445398995e9b698c0a04559e3fdbecee7cd4bf96d4368"
 
 [hooks.state."/Users/josh/.codex/config.toml:post_tool_use:0:0"]
-trusted_hash = "sha256:e13431ec5620453e249bcf29e1026309402021a340655e7faac51367244c4158"
+trusted_hash = "sha256:02c83bda6f3af9eca2216246f465d0f4d2e289216b51e840517969688b990b4f"
 
 [hooks.state."/Users/josh/.codex/config.toml:session_start:1:0"]
-trusted_hash = "sha256:dfbf6ca696f412402ee1feba7135806b8f341cacc6eb3760e6a19172c6495ed1"
+trusted_hash = "sha256:970bb12d7a7db6a329b47d9f54c132ff24ba609fe0fd8bf366c4da104c2fbe4c"
 
 [hooks.state."/Users/josh/.codex/config.toml:pre_tool_use:0:0"]
 trusted_hash = "sha256:6963ed3ea7541138387933242d8a8f4eaf528607adddc205d5651226b505acaa"
@@ -401,7 +401,7 @@ trusted_hash = "sha256:6963ed3ea7541138387933242d8a8f4eaf528607adddc205d5651226b
 trusted_hash = "sha256:9518ae85f0f7e844abcedd53ae0aa95e1f0641b7badba9a8a05298cdba8540a5"
 
 [hooks.state."/home/josh/.codex/config.toml:post_tool_use:0:0"]
-trusted_hash = "sha256:e13431ec5620453e249bcf29e1026309402021a340655e7faac51367244c4158"
+trusted_hash = "sha256:02c83bda6f3af9eca2216246f465d0f4d2e289216b51e840517969688b990b4f"
 
 [hooks.state."/home/josh/.codex/config.toml:post_tool_use:1:0"]
 trusted_hash = "sha256:9518ae85f0f7e844abcedd53ae0aa95e1f0641b7badba9a8a05298cdba8540a5"
@@ -410,7 +410,7 @@ trusted_hash = "sha256:9518ae85f0f7e844abcedd53ae0aa95e1f0641b7badba9a8a05298cdb
 trusted_hash = "sha256:6a05d9adc533c68e269031f057cbe62ab3bac2a3ad62cd6b5c895dec73d5d88a"
 
 [hooks.state."/home/josh/.codex/config.toml:session_start:1:0"]
-trusted_hash = "sha256:dfbf6ca696f412402ee1feba7135806b8f341cacc6eb3760e6a19172c6495ed1"
+trusted_hash = "sha256:970bb12d7a7db6a329b47d9f54c132ff24ba609fe0fd8bf366c4da104c2fbe4c"
 
 [hooks.state."/home/josh/.codex/config.toml:subagent_start:0:0"]
 trusted_hash = "sha256:490bb9d9a1e5f88a6ed445398995e9b698c0a04559e3fdbecee7cd4bf96d4368"

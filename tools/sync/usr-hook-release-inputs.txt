@@ -1,5 +1,7 @@
 tools/usr-hook
 dotfiles/base/.local/bin/agent-disk-pressure
+tools/agent-disk-pressure/src/agent-disk-pressure.xsh
+tools/agent-disk-pressure/src/agent_disk_pressure.xsh
 dotfiles/base/.config/devin/hooks/subagent-bridge-guard
 dotfiles/base/.config/devin/hooks/subagent-bridge-guard.xsh
 tools/mail/mail.xsh

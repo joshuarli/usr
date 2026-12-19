@@ -594,12 +594,6 @@ proc case_arm(name: Str, kind: Str, case: rcases.Case, variant: Str, fresh: Bool
   Arm(name: name, kind: kind, argv_kind: "case", fixed_argv: [], case_data: case, has_case: true, fresh_session: fresh, variant: variant)
 }
 
-proc disk_import_arm() -> Arm {
-  let code = "import runpy, sys; sys.argv = [sys.argv[1]]; runpy.run_path(sys.argv[0], run_name='hook_fastpath_import')"
-  let path = (rc.root_path() / "dotfiles/base/.local/bin/agent-disk-pressure").display()
-  Arm(name: "disk/import-only", kind: "profile", argv_kind: "import_disk", fixed_argv: [], case_data: dummy_case("disk/import-only"), has_case: false, fresh_session: false, variant: "")
-}
-
 proc true_path() -> Str {
   match process.which("true") {
     Ok(found) => found.display()
@@ -620,7 +614,6 @@ export proc bench_arms() -> Result[List[Arm], Error] {
   out = out.push(fixed_arm("floor/python-I-S", "floor", ["python3", "-I", "-S", "-c", "pass"]))
   out = out.push(fixed_arm("floor/python", "floor", ["python3", "-c", "pass"]))
   out = out.push(case_arm("disk/healthy-production", "reference", healthy, "reference"))
-  out = out.push(disk_import_arm())
   out = out.push(case_arm("standards/no-match", "reference", find_in(all, "standards/no-match")?, "reference"))
   out = out.push(case_arm("standards/announced-repeat", "reference", find_in(all, "standards/announced-repeat")?, "reference"))
   out = out.push(case_arm("standards/first-match", "reference", find_in(all, "standards/first-match")?, "reference", true))
@@ -678,11 +671,6 @@ proc arm_argv(arm: Arm, world: rc.World) -> Result[List[Str], Error] {
       command = rc.counters_command(command)?
     }
     return Ok(rc.shell_argv(command))
-  }
-  if arm.argv_kind == "import_disk" {
-    let code = "import runpy, sys; sys.argv = [sys.argv[1]]; runpy.run_path(sys.argv[0], run_name='hook_fastpath_import')"
-    let path = (rc.root_path() / "dotfiles/base/.local/bin/agent-disk-pressure").display()
-    return Ok(["python3", "-I", "-S", "-c", code, path])
   }
   if arm.argv_kind == "launcher_direct" {
     let launcher = (world.home / ".local/bin/agent-mail").display()
@@ -768,8 +756,7 @@ proc apportion(rows: List[ArmSummary]) -> Result[List[Part], Error] {
     ["hook shell wrapper", "floor/sh-c-true", "floor/exec-true"],
     ["python startup (-I -S)", "floor/python-I-S", "floor/exec-true"],
     ["python site import (guard runs without -I -S)", "floor/python", "floor/python-I-S"],
-    ["disk module import", "disk/import-only", "floor/python-I-S"],
-    ["disk hook body", "disk/healthy-production", "disk/import-only"],
+    ["disk launcher and hook body", "disk/healthy-production", "floor/sh-c-true"],
     ["mail sh launcher", "mail/unconfigured", "mail/unconfigured-direct-python"],
     ["mail module import", "mail/import-only", "floor/python-I-S"],
     ["mail enrolled body (config, lock, hub round trip)", "mail/empty", "mail/unconfigured"],
