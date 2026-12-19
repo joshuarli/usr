@@ -186,7 +186,7 @@ printf '\n' >> "$log"
 mode="${FAKE_AGY_MODE:-success}"
 sleep "${FAKE_AGY_SECONDS:-0}"
 cid="${FAKE_AGY_CONV:-conv-agy-1}"
-model_ev="${FAKE_AGY_RESOLVED_MODEL:-gemini-4-neon-medium}"
+model_ev="${FAKE_AGY_RESOLVED_MODEL:-gemini-helium-xhigh}"
 
 if [ "${FAKE_AGY_WRITE_TRANSCRIPT:-1}" = "1" ]; then
   tdir="${ANTIGRAVITY_HOME:-$HOME/.gemini/antigravity-cli}/brain/${cid}/.system_generated/logs"
@@ -389,7 +389,7 @@ proc test_codex_failure_refusal_unknown_and_resume(launcher: Path, scratch: Path
   assert_eq_str("provider-refused status", str_at(exec_ref, "status")?, "provider-refused")?
   assert_true("provider-refused resumable=false", !bool_at(exec_ref, "resumable")?)?
   let note = opt_str_at(exec_ref, "note")? ?? ""
-  assert_true("provider-refused note mentions agy Neon Medium", "agy Neon Medium" in note and "cannot be resumed" in note)?
+  assert_true("provider-refused note reports blocker", "report the blocker" in note and "cannot be resumed" in note)?
 
   let r_ref_resume = invoke(launcher, ["resume", out_ref.display(), "--brief", brief2.display()], env_resume)?
   assert_eq_int("resume of provider-refused blocked", r_ref_resume.code, 3)?
@@ -421,12 +421,12 @@ proc test_agy_tier_profile_evidence_failure_and_resume(launcher: Path, scratch: 
   brief.write("review module")?
   brief2.write("apply review")?
 
-  let env1 = base_env(fake_bin, home_dir, {FAKE_AGY_LOG: log.display(), FAKE_AGY_MODE: "success", FAKE_AGY_CONV: "conv-123", FAKE_AGY_RESOLVED_MODEL: "gemini-4-neon-medium"})
+  let env1 = base_env(fake_bin, home_dir, {FAKE_AGY_LOG: log.display(), FAKE_AGY_MODE: "success", FAKE_AGY_CONV: "conv-123", FAKE_AGY_RESOLVED_MODEL: "gemini-helium-xhigh"})
   let r1 = invoke(launcher, ["run", "agy", "--tier", "expert", "--cwd", work_dir.display(), "--brief", brief.display(), "--out", out1.display()], env1)?
   assert_eq_int("agy expert exit", r1.code, 0)?
   let logged1 = log.read_text()?
   assert_true("agy runs inside cwd", f"PWD={work_dir.resolve()?.display()}" in logged1)?
-  assert_true("agy model from policy", "[--model][gemini-4-neon-medium]" in logged1)?
+  assert_true("agy model from policy", "[--model][gemini-helium-xhigh]" in logged1)?
   assert_true("agy skip permissions", "[--dangerously-skip-permissions]" in logged1)?
   assert_true("agy stream-json", "[--output-format][stream-json]" in logged1)?
   assert_true("agy passes brief via -p", "[-p][review module]" in logged1)?
@@ -438,7 +438,7 @@ proc test_agy_tier_profile_evidence_failure_and_resume(launcher: Path, scratch: 
   assert_eq_str("agy conv id", opt_str_at(map_at(rec1, "ids")?, "conversation_id")? ?? "", "conv-123")?
   let ev1 = map_at(rec1, "model_evidence")?
   assert_eq_str("agy evidence resolved", str_at(ev1, "level")?, "resolved")?
-  assert_eq_str("agy resolved model", opt_str_at(ev1, "resolved")? ?? "", "gemini-4-neon-medium")?
+  assert_eq_str("agy resolved model", opt_str_at(ev1, "resolved")? ?? "", "gemini-helium-xhigh")?
   assert_eq_str("agy last.md written", fp"{out1}/last.md".read_text()?.trim(), "agy done")?
   assert_true("agy accepted is null", map_at(rec1, "completion")?.get("accepted")? == null)?
 
@@ -453,7 +453,7 @@ proc test_agy_tier_profile_evidence_failure_and_resume(launcher: Path, scratch: 
 
   log.write("")?
   let env2 = base_env(fake_bin, home_dir, {FAKE_AGY_LOG: log.display(), FAKE_AGY_MODE: "fail", FAKE_AGY_CONV: "conv-fail", FAKE_AGY_WRITE_TRANSCRIPT: "0"})
-  let r2 = invoke(launcher, ["run", "agy", "--model", "gemini-4-neon-low", "--profile", "usr-worker", "--cwd", work_dir.display(), "--brief", brief.display(), "--out", out2.display()], env2)?
+  let r2 = invoke(launcher, ["run", "agy", "--model", "gemini-helium-high", "--profile", "usr-worker", "--cwd", work_dir.display(), "--brief", brief.display(), "--out", out2.display()], env2)?
   assert_eq_int("agy fail exit", r2.code, 1)?
   let logged2 = log.read_text()?
   assert_true("agy passes --agent when --profile given", "[--agent][usr-worker]" in logged2)?
@@ -537,7 +537,7 @@ proc test_policy_prohibitions_and_validation(launcher: Path, scratch: Path) -> R
     assert_true(f"banned model {banned} message", "prohibited" in res.stderr)?
   }
 
-  let r_eff = invoke(launcher, ["run", "agy", "--model", "gemini-4-neon-medium", "--effort", "medium", "--cwd", work_dir.display(), "--brief", brief.display()], env0)?
+  let r_eff = invoke(launcher, ["run", "agy", "--model", "gemini-helium-xhigh", "--effort", "medium", "--cwd", work_dir.display(), "--brief", brief.display()], env0)?
   assert_eq_int("agy --effort refused", r_eff.code, 2)?
 
   let r_prof = invoke(launcher, ["run", "codex", "--tier", "worker", "--profile", "usr-worker", "--cwd", work_dir.display(), "--brief", brief.display()], env0)?
@@ -575,7 +575,7 @@ proc test_remote_ssh_tmux(launcher: Path, scratch: Path) -> Result[Unit, Error] 
     FAKE_AGY_LOG: agy_log.display(),
     FAKE_AGY_MODE: "success",
     FAKE_AGY_CONV: "conv-remote-1",
-    FAKE_AGY_RESOLVED_MODEL: "gemini-4-neon-low",
+    FAKE_AGY_RESOLVED_MODEL: "gemini-helium-high",
     FAKE_AGY_SECONDS: "1",
   })
   let r_run = invoke(launcher, ["run", "agy", "--tier", "worker", "--host", "buildbox", "--cwd", remote_cwd.display(), "--brief", brief.display(), "--out", out.display()], env_r)?

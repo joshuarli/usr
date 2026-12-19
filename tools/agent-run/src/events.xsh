@@ -1,7 +1,7 @@
 ##! Parse Codex JSONL and Antigravity stream-json event streams.
 
 ## Note recorded when Codex stops a turn due to the cybersecurity refusal filter.
-export const PROVIDER_REFUSAL_NOTE = "Provider refused this turn (cybersecurity filter). This thread cannot be resumed; continue the work in a fresh thread (agy Neon Medium per owner direction)."
+export const PROVIDER_REFUSAL_NOTE = "Provider refused this turn (cybersecurity filter). This thread cannot be resumed; preserve the work and report the blocker; do not route around the refusal."
 
 ## Parsed event summary for one harness run.
 export type ParsedEvents = {

@@ -128,7 +128,7 @@ const RUN_HELP = """
 
   Examples:
     agent-run run codex --tier worker --cwd .work/wt/lane --brief brief.md
-    agent-run run agy --model gemini-4-neon-medium --cwd .work/wt/lane --brief brief.md --profile usr-expert
+    agent-run run agy --model gemini-helium-xhigh --cwd .work/wt/lane --brief brief.md --profile usr-expert
     agent-run run claude --tier scout --host threadripper --slot-pool build --cwd /home/josh/repos/x --brief brief.md
   """
 
@@ -371,7 +371,7 @@ proc parse_run(argv: List[Str]) -> Result[CliCommand, Error] {
     return Err(ArgError.Usage("--effort cannot be combined with --tier"))
   }
   if effort != null and chosen_harness == "agy" {
-    return Err(ArgError.Usage("--effort is not supported for agy; effort is part of the model ID (e.g. gemini-4-neon-medium)"))
+    return Err(ArgError.Usage("--effort is not supported for agy; effort is part of the model ID (e.g. gemini-helium-xhigh)"))
   }
   if profile != null and chosen_harness != "agy" {
     return Err(ArgError.Usage("--profile is only supported for agy"))

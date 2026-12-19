@@ -13,9 +13,9 @@ agent-run list [dir...] [--active] [--json]
 agent-run accept <run-dir> --pr OWNER/REPO#N [--ignore-check NAME]... [--allow-no-checks] [--json] [--dry-run]
 ```
 
-- `--tier` resolves the harness's configured model and effort from `tools/policy/policy.generated.json`. `--tier` and `--model` are mutually exclusive.
+- `--tier` resolves the harness's configured model and effort from `tools/policy/policy.generated.json`. `--tier` and `--model` are mutually exclusive. AGY delegated runs admit only the four Helium pins; Neon is reserved for direct coordinator/god sessions.
 - Prohibited model families from the typed policy (`gemini-4-carbon`, `gpt-6-astra`, `gpt-6.1-astra`, `gpt-6.2-astra`, `gpt-6.1-terra`, `claude-fable`, `fable`, including effort variants) are refused with exit code 2.
-- `--effort` is accepted with `codex --model` and passed as `-c model_reasoning_effort=E`, and with `claude --model` and passed as `--effort E`. For `agy`, effort is part of the model ID (for example `gemini-4-neon-medium`), so `--effort` is refused and never passed to `agy`.
+- `--effort` is accepted with `codex --model` and passed as `-c model_reasoning_effort=E`, and with `claude --model` and passed as `--effort E`. For `agy`, effort is part of the model ID (for example `gemini-helium-xhigh`), so `--effort` is refused and never passed to `agy`.
 - `--profile` passes `--agent AGY_AGENT` to `agy`. There is no default profile, and `--profile` is refused for `codex`.
 - `--out DIR` chooses the run directory. When omitted, local runs write under `<cwd>/.work/tmp/agent-run/<timestamp>-<harness>-<pid>`.
 
@@ -113,7 +113,7 @@ A local run writes `run.json` with transport and execution `running` before it s
 - `model_evidence.effort_status` is `resolved`, `unverified` or `not-applicable`.
 - `completion.accepted`: always `null`; acceptance belongs to the parent.
 
-When Codex fails with OpenAI's cybersecurity content filter (`flagged for possible cybersecurity risk`), `completion.execution.status` is `"provider-refused"`, `resumable` is `false`, `agent-run` exits 3, and `agent-run resume` refuses the run with a note to continue in a fresh thread (agy Neon Medium per owner direction).
+When Codex fails with OpenAI's cybersecurity content filter (`flagged for possible cybersecurity risk`), `completion.execution.status` is `"provider-refused"`, `resumable` is `false`, `agent-run` exits 3, and `agent-run resume` refuses the run. Preserve the work and report the provider refusal; do not reroute around it.
 
 ## Launcher and tests
 

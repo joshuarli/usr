@@ -164,5 +164,17 @@ export proc resolve(root: Path, harness: Str, tier: Str?, model: Str?, effort: S
   if is_banned_model(resolved_model, banned) {
     return Err(PolicyError.Prohibited(f"model {resolved_model} belongs to a prohibited model family in usr policy"))
   }
+  if harness == "agy" {
+    let agy = map_field(data, "antigravityDirect")?
+    let tiers = map_field(agy, "tiers")?
+    var allowed: List[Str] = []
+    for t in VALID_TIERS {
+      let entry = map_field(tiers, t)?
+      allowed = allowed.push(str_field(entry, "model")?)
+    }
+    if !(resolved_model in allowed) {
+      return Err(PolicyError.Prohibited("AGY delegated lanes must use an approved Helium tier; Neon is reserved for coordinator/god sessions"))
+    }
+  }
   Ok(ResolvedTarget(harness: harness, tier: tier, model: resolved_model, effort: resolved_effort))
 }
