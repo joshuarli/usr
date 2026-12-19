@@ -18,6 +18,7 @@ function fixtures(root: string): { worker: string } {
   const directory = join(root, "pi-fixtures")
   mkdirSync(directory, { recursive: true })
   writeFileSync(join(directory, "grandchild.mjs"), `process.on("SIGTERM", () => {})
+process.send("ready", () => process.disconnect())
 setInterval(() => {}, 1000)
 `)
   writeFileSync(join(directory, "sdk-worker-fixture.mjs"), `import { spawn } from "node:child_process"
@@ -25,8 +26,8 @@ import { readFileSync, writeFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 const job = JSON.parse(readFileSync(process.argv[2], "utf8"))
 const grandchildPath = fileURLToPath(new URL("./grandchild.mjs", import.meta.url))
-const grandchild = spawn(process.execPath, [grandchildPath], { detached: true, stdio: "ignore" })
-writeFileSync(job.resultPath + ".fixture", JSON.stringify({ parent: process.pid, grandchild: grandchild.pid }))
+const grandchild = spawn(process.execPath, [grandchildPath], { detached: true, stdio: ["ignore", "ignore", "ignore", "ipc"] })
+grandchild.once("message", () => writeFileSync(job.resultPath + ".fixture", JSON.stringify({ parent: process.pid, grandchild: grandchild.pid })))
 setInterval(() => {}, 1000)
 `)
   return { worker: join(directory, "sdk-worker-fixture.mjs") }
