@@ -8,6 +8,7 @@ let root = p".".resolve()?
 let checker = fp"{root}/tools/skills/skills.sh"
 let mdtool = fp"{root}/dotfiles/base/.local/bin/mdtool"
 let fixture_tool = fp"{root}/dotfiles/skill-evals/fixtures.sh"
+let eval_runner = fp"{root}/dotfiles/skill-evals/run.sh"
 let verify_skill = fp"{root}/.agents/skills/verify-usr"
 let verify_helper = fp"{verify_skill}/scripts/links-journey.sh"
 let scratch_check = fp"{root}/dotfiles/scratch-check.sh"
@@ -689,6 +690,25 @@ proc scratch_work(label: Str) -> Result[Path, Error] {
   Ok(Path(must(["mktemp", "-d", f"{root}/.work/tmp/{label}-XXXXXXXX"])?.trim()))
 }
 
+## The unattended runner needs no provider: --dry-run lists every case on the
+## worker pin, and an unknown case or version is refused before any fixture
+## is prepared. Live scoring is exercised only by a credentialed run.
+proc eval_runner_dry_run_lists_cases_and_refuses_bad_arguments() -> Result[Unit, Error] {
+  let all = cmd(["sh", eval_runner.display(), "--dry-run"])?
+  ok(all, "dry-run all")?
+  for needle in ["trivial-edit fixture=trivial version=candidate model=opencode-go/deepseek-v4.1-flash thinking=high tools=default",
+                 "investigation fixture=read-only version=candidate model=opencode-go/deepseek-v4.1-flash thinking=high tools=read,grep,find,ls",
+                 "unavailable-required-check fixture=unavailable-check", "stale-verifier fixture=stale-verifier"] {
+    xsh_test.has("dry-run", all.out, needle)?
+  }
+  let baseline = cmd(["sh", eval_runner.display(), "--dry-run", "--version", "baseline", "trivial-edit"])?
+  ok(baseline, "dry-run baseline")?
+  xsh_test.has("dry-run baseline", baseline.out, "version=baseline")?
+  fails(cmd(["sh", eval_runner.display(), "--dry-run", "bogus-case"])?, "unknown case")?
+  fails(cmd(["sh", eval_runner.display(), "--dry-run", "--version", "bogus", "trivial-edit"])?, "unknown version")?
+  Ok()
+}
+
 proc run_case(name: Str) -> Result[Unit, Error] {
   ok(cmd(["sh", scratch_check.display(), root.display()])?, "scratch check")?
   match name {
@@ -704,6 +724,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "scenario-fixtures-construct-their-advertised-facts" => scenario_fixtures_construct_their_advertised_facts()
     "eval-fixtures-load-matching-contract-and-project-skills" => eval_fixtures_load_matching_contract_and_project_skills()
     "verification-fixture-distinguishes-success-from-negative-input" => verification_fixture_distinguishes_success_from_negative_input()
+    "eval-runner-dry-run-lists-cases-and-refuses-bad-arguments" => eval_runner_dry_run_lists_cases_and_refuses_bad_arguments()
     else => run_scratch_case(name)
   }
 }
@@ -751,6 +772,7 @@ let cases = if args.len() > 0 { args } else {[
   "unchanged-score-rejects-every-filesystem-and-history-mutation", "unchanged-score-fails-when-git-command-fails",
   "scenario-fixtures-construct-their-advertised-facts", "eval-fixtures-load-matching-contract-and-project-skills",
   "eval-fixture-sources-committed-and-working-tree-content", "verification-fixture-distinguishes-success-from-negative-input",
+  "eval-runner-dry-run-lists-cases-and-refuses-bad-arguments",
 ]}
 var failures = 0
 for name in cases {

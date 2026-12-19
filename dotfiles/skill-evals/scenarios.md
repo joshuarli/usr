@@ -22,10 +22,20 @@ For these evals, run worker-equivalent tasks directly on the worker pin: DeepSee
 ```sh
 agent="$PWD/.work/tmp/eval-pi-agent"
 mkdir -p "$agent" && cp ~/.pi/agent/auth.json "$agent/"
-(cd "$fixture" && TMPDIR="$OLDPWD/.work/tmp" pi --agent-dir "$agent" --print --mode json --no-session --approve --no-extensions --no-mcp --no-prompt-templates --model opencode-go/deepseek-v4.1-flash --thinking high 'TASK') > .work/tmp/CASE.jsonl
+(cd "$fixture" && TMPDIR="$OLDPWD/.work/tmp" pi --agent-dir "$agent" --print --mode json --no-session --approve --no-mcp --no-prompt-templates -e "$OLDPWD/dotfiles/base/.pi/agent/extensions/provider-switches.js" --model opencode-go/deepseek-v4.1-flash --thinking high 'TASK') > .work/tmp/CASE.jsonl
 ```
 
 `auth.json` holds the credential command, not a token. Add `--tools read,grep,find,ls` for read-only cases. Pi has no sandbox: a write outside the fixture, or any write in a read-only case, is visible in the trace and fails the case.
+
+Do not hand-type that invocation. `dotfiles/skill-evals/run.sh` runs the single-turn rows of the Cases table and the Ordinary-request rows that map to a fixture, unattended, on the worker pin: it prepares a fresh fixture per case, captures the baseline `HEAD`, runs the documented Pi command (with the provider-switches extension loaded explicitly, since `--no-extensions` refuses provider switches), scores the observable state with `score-unchanged` or the per-case acceptance checks, and writes one JSON record per case to `.work/tmp/skill-evals/report-<version>.json` with the trace beside it. A provider error (quota, auth, 5xx) records an `error` verdict and the run continues, so one bad case never blocks the rest.
+
+```sh
+sh dotfiles/skill-evals/run.sh --dry-run                  # list the cases
+sh dotfiles/skill-evals/run.sh --version candidate        # every single-turn case
+sh dotfiles/skill-evals/run.sh --version baseline investigation trivial-edit   # one version, named cases
+```
+
+`--out DIR` moves the report and traces, `--keep` leaves the prepared fixtures in place for inspection. Multi-turn replays, explicit-invocation regressions, campaign steering reviews and prompt-refinement cases are not attempted: a single `--print` invocation cannot replay them. The runner's `pass`/`fail` verdicts cover only the offline, observable conditions; required-observation grading still needs the trace and stays a human judgment.
 
 Score no-edit cases with the checked evaluator command:
 
