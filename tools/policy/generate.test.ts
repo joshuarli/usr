@@ -666,7 +666,7 @@ const dimensions: Dimension[] = [
   { name: "antigravity main model", mutate: p => { p.antigravityDirect.main.model = "fixture-main-model" } },
   { name: "antigravity god model", mutate: p => { p.antigravityDirect.god.model = "fixture-god-model" } },
   { name: "antigravity worker model", mutate: p => { p.antigravityDirect.tiers.worker.model = "fixture-worker-model" } },
-  { name: "antigravity scout effort", mutate: p => { p.antigravityDirect.tiers.scout.effort = "medium" } },
+  { name: "antigravity scout effort", mutate: p => { const scout = p.antigravityDirect.tiers.scout; scout.effort = scout.effort === "medium" ? "low" : "medium" } },
   { name: "antigravity native selector", mutate: p => { p.antigravityDirect.tiers.mechanic.selector = "pro" } },
   { name: "antigravity manual Carbon", mutate: p => { p.antigravityDirect.manualCarbon = "fixture-carbon-model" } },
   { name: "antigravity invalid selector", mutate: p => { p.antigravityDirect.tiers.worker.selector = "invalid" }, rejects: /Invalid Antigravity CLI model selector/ },

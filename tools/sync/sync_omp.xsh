@@ -38,6 +38,13 @@ proc regular(location: Path) -> Bool {
   }
 }
 
+proc real_directory(location: Path) -> Bool {
+  match fs.stat(location, follow_symlinks: false) {
+    Ok(stat) => stat.kind == "dir"
+    Err(_) => false
+  }
+}
+
 proc signature(root: Path, directory: Path) -> Result[Unit, Error] {
   let manifest = fp"{directory}/manifest"
   let sig = fp"{directory}/signature"
@@ -98,7 +105,7 @@ proc generation(site: sync_locked.Site, root: Path, p: Pin, t: Target) -> Result
 }
 
 proc verify(root: Path, directory: Path, p: Pin, t: Target) -> Result[Bool, Error] {
-  if (directory.is_symlink() ?? false) or !(directory.is_dir() ?? false) { return Ok(false) }
+  if !real_directory(directory) { return Ok(false) }
   for name in ["omp", "launch", "config.yml"] {
     if !regular(fp"{directory}/{name}") { return Ok(false) }
   }

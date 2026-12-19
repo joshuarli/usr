@@ -16,6 +16,7 @@ chmod tools/sync/sync_bundles.xsh 2
 chmod tools/sync/sync_harness_tools.xsh 2
 chmod tools/sync/sync_library.xsh 1
 chmod tools/sync/sync_node.xsh 4
+chmod tools/sync/sync_omp.xsh 2
 chmod tools/sync/sync_pi.xsh 2
 chmod tools/sync/sync_pi_tasks.xsh 1
 chmod tools/sync/sync_release_tools.xsh 2

@@ -10,7 +10,7 @@
    {
     "command": "plan",
     "counts": {
-     "apply": 50,
+     "apply": 51,
      "check": 0,
      "conflict": 0,
      "current": 3,
@@ -168,6 +168,11 @@
      {
       "detail": "missing node, npm",
       "name": "tool:nodejs",
+      "state": "apply"
+     },
+     {
+      "detail": "OMP 19.8.3 needs verified installation",
+      "name": "tool:omp",
       "state": "apply"
      },
      {
