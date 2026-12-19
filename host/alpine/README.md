@@ -323,11 +323,9 @@ check. Pass `desktop` to force the desktop checks.
 `linux-stable`, provisions the server and desktop layers, and proves the
 graphical session. It needs `qemu-system-<arch>`, `qemu-img`, `curl` and UEFI
 firmware for the host architecture (aarch64 uses `edk2-arm-vars.fd`). It uses
-Buildlib's shared `vm.xsh` module pinned in `tests/vm-module.lock`; until that
-pin names a published release, set `VM_MODULE_PATH` to a local
-`buildlib/src/buildlib/xsh` checkout.
-`VM_MODULE_PATH=... sh tests/vm-module.sh run tests/vm-test.xsh` runs the
-offline helper tests with the same pin or override.
+Buildlib's shared `vm.xsh` module from the release pinned in
+`tests/vm-module.lock`. `sh tests/vm-module.sh run tests/vm-test.xsh` runs the
+helper tests without a guest.
 
 ## 4. Recover
 
