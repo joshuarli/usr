@@ -32,7 +32,7 @@ Report-only is the default. Enable `--kill` only after a soak: `cpu-watch once -
 
 ## Running
 
-Linux: `systemctl --user enable --now cpu-watch.timer` (units in `dotfiles/linux/.config/systemd/user/`). macOS: `launchctl load ~/Library/LaunchAgents/com.joshuarli.cpu-watch.plist` (best effort: `ps`-based, no age floor from boot time, so `act` never fires there; `warn` and `observe` still report).
+Linux with systemd: `systemctl --user enable --now cpu-watch.timer` (units in `dotfiles/linux/.config/systemd/user/`). On a non-systemd host (this machine runs Alpine/OpenRC), add `*/1 * * * * /home/josh/.local/bin/cpu-watch once` to the crontab instead. macOS: `launchctl load ~/Library/LaunchAgents/com.joshuarli.cpu-watch.plist` (best effort: `ps`-based, no age floor from boot time, so `act` never fires there; `warn` and `observe` still report).
 
 ```sh
 cpu-watch once                 # one sample, report-only
