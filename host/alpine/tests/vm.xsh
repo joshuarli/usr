@@ -136,6 +136,7 @@ proc boot(rig: Rig, extra: List[Str]) -> Result[Unit, Error] {
   match vm.watch(guest, "login:", [], started, started + 180000000000) {
     Ok(_) => Ok(()),
     Err(vm.VmError.Deadline {phase: _}) => Err(fail("timed out waiting for: login:")),
+    Err(vm.VmError.Exited {..}) => Err(fail(f"QEMU exited before login: {vm.qemu_log_text(console_log, fp"{rig.work}/qemu.log")?.trim()}")),
     Err(failure) => Err(failure),
   }
 }
