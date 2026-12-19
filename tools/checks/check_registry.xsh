@@ -107,6 +107,7 @@ const GPU_GATE = Area(label: "`gpu-gate-ready`")
 const WOL = Area(label: "`src/wol.xsh`")
 const WIFI = Area(label: "`wifi` benchmark and SSID profiles (`wifi/`)")
 const SETUP_LINUX = Area(label: "`host/setup-linux`")
+const HOST_UPDATE = Area(label: "`host/update` and `make update`")
 const MACOS_SYNC = Area(label: "macOS sync side effects")
 const POWER = Area(label: "Linux `power-policy` or its test harness")
 const SHELL = Area(label: "a shell script")
@@ -429,6 +430,9 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       "dotfiles/gpu-gate-ready-test.sh"], needs: ["dash"]),
     chk("wol", [WOL], xt("wol", []), ["src/wol.xsh", "dotfiles/wol-test.xsh", @XSH_TEST], tmpdir: true, xsh: true),
     chk("wifi", [WIFI], xt("wifi", []), ["wifi/bin/", "dotfiles/wifi-test.xsh", @XSH_TEST], tmpdir: true, platform: Darwin),
+    chk("host-update", [HOST_UPDATE], ["sh", "host/update-test.sh"], ["host/update", "host/update-test.sh", "Makefile"], tmpdir: true),
+    chk("host-update-shellcheck", [HOST_UPDATE], ["shellcheck", "-s", "sh", "host/update", "host/update-test.sh"],
+      ["host/update", "host/update-test.sh"], needs: ["shellcheck"]),
     chk("setup-linux", [SETUP_LINUX], ["sh", "host/setup-linux-test.sh"], ["host/setup-linux", "host/setup-linux-test.sh"]),
     chk("setup-linux-shellcheck", [SETUP_LINUX], ["shellcheck", "-s", "sh", "host/setup-linux", "host/setup-linux-test.sh"], ["host/setup-linux",
       "host/setup-linux-test.sh"], needs: ["shellcheck"]),

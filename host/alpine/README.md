@@ -336,6 +336,12 @@ provision.
 
 ## 6. Upgrade
 
+`make update` autodetects the host and runs its upgrader; on Alpine it
+runs the same `upgrade.sh plan` below. GNU make sets `NO_NEW_PRIVS` on
+recipe shells, so a bare `make update` cannot escalate: run
+`doas make update` (or `doas make update UPDATE_ARGS=apply` to upgrade).
+A direct `sh host/update` escalates through `doas`/`sudo` itself.
+
 `doas sh usr/host/alpine/upgrade.sh plan` refreshes the edge index and
 lists every installed package behind its repository version, changing
 nothing. `doas sh usr/host/alpine/upgrade.sh apply` then runs

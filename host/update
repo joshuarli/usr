@@ -1,0 +1,66 @@
+#!/bin/sh
+# update - autodetect the host and run its upgrader.
+#
+#   make update / sh host/update [plan|apply]
+#
+# Alpine (edge) hosts run host/alpine/upgrade.sh. No other host has an
+# upgrader yet, so every other host is refused rather than guessed at.
+set -eu
+
+here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+
+prog=${0##*/}
+
+die() { printf '%s: %s\n' "$prog" "$*" >&2; exit 1; }
+
+usage() {
+	printf 'usage: %s [-h|--help] [plan|apply]\n' "$prog"
+}
+
+# Empty means plan, so a bare `make update` previews without changing
+# anything; `apply` is the only mutating verb. Unknown verbs are errors,
+# never silently treated as plan.
+command=${1:-plan}
+case $# in
+	0) ;;
+	1) case $command in
+		-h|--help) usage; exit 0 ;;
+		plan|apply) ;;
+		*) usage >&2; die "unrecognized argument: $command" ;;
+	esac ;;
+	*) usage >&2; die "unrecognized arguments: $*" ;;
+esac
+
+# Test hook: point detection at a fixture os-release instead of the host's.
+# Production callers leave it unset.
+os_release=${OS_RELEASE:-/etc/os-release}
+[ -r "$os_release" ] || die "$os_release is missing"
+os_id=$(awk -F= '$1 == "ID" { gsub(/^"/, "", $2); gsub(/"$/, "", $2); print $2; exit }' "$os_release")
+[ -n "$os_id" ] || os_id=unknown
+
+case $os_id in
+	alpine)
+		# upgrade.sh refuses non-root itself; escalate here, through the
+		# same doas-then-sudo order as host/setup.sh, so a direct
+		# `sh host/update` works from a plain checkout.
+		# GNU make sets PR_SET_NO_NEW_PRIVS on recipe shells, so a
+		# setuid doas/sudo can never elevate from inside `make update`;
+		# refuse up front with the right invocation instead of letting
+		# doas fail with "not installed setuid".
+		if [ "$(id -u)" -eq 0 ]; then
+			exec sh "$here/alpine/upgrade.sh" "$command"
+		elif [ -r "${PROC_STATUS:-/proc/self/status}" ] && grep -q '^NoNewPrivs:[[:space:]]*1' "${PROC_STATUS:-/proc/self/status}" 2>/dev/null; then
+			if [ "$command" = apply ]; then
+				die "make update cannot escalate (NO_NEW_PRIVS is set); run: doas make update UPDATE_ARGS=apply"
+			fi
+			die "make update cannot escalate (NO_NEW_PRIVS is set); run: doas make update"
+		elif command -v doas >/dev/null 2>&1; then
+			exec doas sh "$here/alpine/upgrade.sh" "$command"
+		elif command -v sudo >/dev/null 2>&1; then
+			exec sudo sh "$here/alpine/upgrade.sh" "$command"
+		else
+			die "Alpine upgrade requires root: run as root or install doas or sudo"
+		fi
+		;;
+	*) die "no upgrader for host $os_id; supported hosts: alpine" ;;
+esac

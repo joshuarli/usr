@@ -4,10 +4,13 @@ SHELL := /bin/sh
 CF ?= cf
 NODE ?= node
 
-.PHONY: help deploy-setup.sh generate check-generated toggle-subagent-bridge bridge-use-fx bridge-use-pi toggle-codex-bridge-worker toggle-devin-free toggle-claude-code-mode toggle-pi-code-mode policy policy-claim policy-release policy-claims skills-check skills-generate test lint bench
+.PHONY: help update deploy-setup.sh generate check-generated toggle-subagent-bridge bridge-use-fx bridge-use-pi toggle-codex-bridge-worker toggle-devin-free toggle-claude-code-mode toggle-pi-code-mode policy policy-claim policy-release policy-claims skills-check skills-generate test lint bench
 
 help: ## List targets
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z][a-z0-9.-]*:.*## / {printf "%-16s %s\n", $$1, $$2}' $(MAKEFILE_LIST) | sort
+
+update: ## Detect the host and run its upgrader (plan; UPDATE_ARGS=apply to upgrade)
+	@sh host/update $(UPDATE_ARGS)
 
 deploy-setup.sh: ## Deploy the Alpine bootstrap Worker
 	CF_BIN="$(CF)" sh host/setup-deploy
