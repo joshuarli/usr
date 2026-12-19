@@ -39,11 +39,47 @@ pure is_pid(pid: Int, want: Int) -> Bool {
   pid == want
 }
 
+pure valid_width(rest: Bytes) -> Int {
+  for width in [4, 3, 2, 1] {
+    if width <= rest.len() {
+      match rest.slice(0, length: width).utf8() {
+        Ok(_) => { return width }
+        Err(_) => {}
+      }
+    }
+  }
+  0
+}
+
+## Replace each byte that is not part of valid UTF-8 with the replacement
+## character: the guest console carries escape sequences, not UTF-8 text.
+export pure lossy_text(data: Bytes) -> Str {
+  match data.utf8() {
+    Ok(text) => text
+    Err(_) => {
+      var out = ""
+      var index = 0
+      while index < data.len() {
+        let rest = data.slice(index, length: 4)
+        let size = valid_width(rest)
+        if size == 0 {
+          out = out + "�"
+          index += 1
+        } else {
+          out = out + (rest.slice(0, length: size).utf8() ?? "")
+          index += size
+        }
+      }
+      out
+    }
+  }
+}
+
 ## The guest console, read once per poll: one bounded read, no subprocess.
 proc console_text(rig: Rig) -> Result[Str, Error> {
   let file = fp"{rig.work}/console.log"
   if !file.exists()? { return Ok("") }
-  file.read_text()?
+  Ok(lossy_text(file.read_bytes()?))
 }
 
 ## Wait until PATTERN appears in the console after OFFSET bytes, or the
