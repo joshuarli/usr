@@ -237,7 +237,7 @@ proc install(rig: Rig, marks: List[Str]) -> Result[List[Str], Error> {
     let tail = console_text(rig)?[offset..]
     if "SETUP=0:" in tail { poweroff(rig)?; return record(rig, "install", marks, started) }
     if "SETUP=" in tail { return Err(fail("setup-alpine failed")) }
-    let prompts = (tail.split("New password:").len() - 1) + (tail.split("Retype password:").len() - 1)
+    let prompts = tail.split("New password:").len() + tail.split("Retype password:").len() - 2
     if prompts > answered {
       answered = prompts
       time.sleep(300ms)?
