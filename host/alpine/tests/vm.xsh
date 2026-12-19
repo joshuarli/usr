@@ -58,10 +58,20 @@ proc wait_for(rig: Rig, offset: Int, pattern: Str, timeout_ms: Int) -> Result[In
   Err(fail(f"timed out waiting for: {pattern}"))
 }
 
+## The FIFO write end, held open for the life of the supervisor: without a
+## writer the bridge's `nc < fifo` blocks before it ever connects.
+var fifo_fd: Int? = null
+
 ## Send one line to the guest through the console FIFO.
 proc send(rig: Rig, line: Str) -> Result[Unit, Error> {
-  let fd = unix.open_fd(fp"{rig.work}/console.fifo", write: true)?
-  defer unix.close_fd(fd)
+  let fd = match fifo_fd {
+    Some(held) => held
+    None => {
+      let opened = unix.open_fd(fp"{rig.work}/console.fifo", write: true)?
+      fifo_fd = Some(opened)
+      opened
+    }
+  }
   let _ = unix.write_fd(fd, bytes.from_text(line + "\r"))?
   Ok()
 }
