@@ -1,5 +1,7 @@
 ##! Offline contract for the OMP signed-manifest parser and the native config policy. Signature and installer journeys need separate fixtures.
 use sync_omp
+use sync_inventory
+use sync_links
 use xsh_prepared as xp
 
 const VERSION = "19.8.3"
@@ -80,5 +82,26 @@ proc config_policy() -> Result[Unit, Error] {
   Ok()
 }
 
+## Default selection is a host property, not an existing installation receipt.
+proc default_inventory() -> Result[Unit, Error] {
+  let root = fs.cwd()?
+  let switches = sync_links.read_switches(root)?
+  let server_tools = fp"{root}/host/alpine/tools-server.txt"
+  for profile in ["", "server"] {
+    for arch in ["x86_64", "aarch64"] {
+      let musl = sync_inventory.Host(platform: "linux", arch: arch, profile: profile, rustup: false, musl: true)
+      let glibc = sync_inventory.Host(platform: "linux", arch: arch, profile: profile, rustup: false, musl: false)
+      xp.expect("omp" in sync_inventory.default_tools(musl, server_tools, switches)?, f"OMP missing from {profile} Linux musl {arch}")?
+      xp.expect("omp" not in sync_inventory.default_tools(glibc, server_tools, switches)?, f"OMP selected on unqualified glibc {arch}")?
+    }
+  }
+  let mac = sync_inventory.Host(platform: "darwin", arch: "aarch64", profile: "", rustup: false, musl: false)
+  let intel = sync_inventory.Host(platform: "darwin", arch: "x86_64", profile: "", rustup: false, musl: false)
+  xp.expect("omp" in sync_inventory.default_tools(mac, server_tools, switches)?, "OMP missing from macOS ARM64 defaults")?
+  xp.expect("omp" not in sync_inventory.default_tools(intel, server_tools, switches)?, "OMP selected on unsupported Intel macOS")?
+  Ok()
+}
+
+default_inventory()?
 config_policy()?
 print "OMP manifest contract passed"
