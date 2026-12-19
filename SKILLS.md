@@ -21,7 +21,7 @@ You rarely need to name a skill. Auto skills load from an ordinary request. Name
 
 | Skill | Mode | Use it to |
 | --- | --- | --- |
-| `p` | Explicit | Refine a rough request into a self-contained expert prompt without changing intent or authority: `/p <task>` or bare `/p` for the preceding task. Use `$p` in Codex or fx, `/skill:p` in Pi. The shared >2,048 UTF-8 byte rule instead uses the inline procedure for long owner messages and `simplify` in the original task, without emitting a draft. |
+| `p` | Explicit | Refine a rough request into a self-contained expert prompt without changing intent or authority: `/p <task>` or bare `/p` for the preceding task. Use `$p` in Codex or fx, `/skill:p` in Pi. |
 | `consider` | Explicit | Give pasted advice or a large plan an independent, evidence-grounded second opinion against project policy and the Fleet Creed where applicable: `/consider <proposal>` (`$consider` in Codex or fx, `/skill:consider` in Pi). Cherry-pick justified ideas within existing authority; otherwise recommend, not execute. Not blanket approval. |
 | `eli5` | Explicit | Give a short, simple, technically correct version of the topic, or of your last reply, without dumbing it down. |
 | `yea` | Explicit | Approve everything in the agent's last reply: it continues, does every recommendation in full, and settles each open question as it recommended. Nothing the reply did not name is approved. |

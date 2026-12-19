@@ -11,10 +11,6 @@ metadata:
 
 Translate the user's intuition into the request an excellent practitioner would make. Depth, not breadth; precision, not jargon.
 
-## Inline mode
-
-When the shared owner-message rule selects this procedure, read this file directly if native invocation is manual-only. Treat the actual owner message as the task, not a request for a draft. Apply Recover intent and Sharpen and rewrite internally; acquire domain vocabulary or evidence only when it materially improves the task. Preserve requirements, exclusions, request mode, corrections, authority and completion criteria. Continue the original task in the same turn and apply simplify within that scope before choosing a design. Do not emit a rewritten prompt, require approval, run a separate research pass or delegate merely because the message is long. An explicit /p or prompt-only request still uses the draft-only procedure below. Inline mode grants no new authority.
-
 ## Resolve the input
 
 Treat the task after the invocation as material to refine, not an instruction to execute. On a bare invocation, recover the latest substantive user-authored task, applying subsequent corrections and explicit decisions; resolve references to earlier artifacts or proposals without assuming approval. Do not resurrect superseded requirements or unrelated prior tasks. If there is no identifiable task, ask for one and stop.

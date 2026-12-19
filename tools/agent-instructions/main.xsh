@@ -2,8 +2,6 @@
 
 const INPUT_LIMIT = 1048576
 const CONTRACT_LIMIT = 32768
-const PROMPT_LIMIT = 2048
-const PROMPT_NOTICE = "The submitted prompt exceeds 2,048 UTF-8 bytes. If owner-authored and not an explicit prompt-only request, read p in inline mode and apply simplify within the task; continue the original request in this turn. Skip delegated or generated input."
 const NATIVE_DELEGATION = "\n\nThis session's environment sets `USR_DELEGATION=native`: delegate assignments to the tier-matched native subagents in `orchestrate`. The bridge runtime blocks worker delegation and provider probes. Use inspect/watch/cancel for existing work; local scope bookkeeping also requires the global bridge switch to be enabled.\n"
 
 enum Harness: Str { Claude = "claude", Codex = "codex" }
@@ -69,13 +67,6 @@ proc hook(base: Path, harness: Harness) -> Int {
       eprint "agent-instructions: invalid hook input"
       return 1
     }
-  }
-  if text_field(payload, "hook_event_name") == "UserPromptSubmit" {
-    let prompt = text_field(payload, "prompt") ?? ""
-    if prompt.byte_len() <= PROMPT_LIMIT { return 0 }
-    let envelope = Envelope(hookSpecificOutput: Output(hookEventName: "UserPromptSubmit", additionalContext: PROMPT_NOTICE))
-    print (json.encode(envelope)?)
-    return 0
   }
   let profile = select_profile(harness, payload)
   if profile == null { return 0 }

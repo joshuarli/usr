@@ -123,11 +123,6 @@
           {
             "type": "command",
             "command": "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" mail UserPromptSubmit; exec agent-mail hook UserPromptSubmit"
-          },
-          {
-            "type": "command",
-            "command": "\"$HOME/.local/bin/agent-instructions\" claude",
-            "timeout": 5
           }
         ]
       }

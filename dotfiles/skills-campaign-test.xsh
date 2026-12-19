@@ -189,7 +189,7 @@ proc changed_skills_reconcile_automatic_and_explicit_host_metadata() -> Result[U
     xsh_test.expect(!fp"{skill}/agents/openai.yaml".exists()?, f"{name} carries a Codex policy")?
   }
   for name in ["do", "sleep", "burn-down-the-backlog", "campaign-plan", "campaign-preflight", "campaign-winddown", "vacation",
-               "create-verification-skill", "docs-refresh", "double-take", "green", "hillclimb-preflight", "p",
+               "create-verification-skill", "docs-refresh", "double-take", "green", "hillclimb-preflight", "p", "consider",
                "ultrareview", "ultratriage", "yea"] {
     let skill = fp"{skills_source}/{name}"
     let content = text_of(fp"{skill}/SKILL.md")?
@@ -197,7 +197,9 @@ proc changed_skills_reconcile_automatic_and_explicit_host_metadata() -> Result[U
     xsh_test.has(name, content, "opencode/autoinvoke: \"false\"")?
     xsh_test.has(name, text_of(fp"{skill}/agents/openai.yaml")?, "allow_implicit_invocation: false")?
   }
-  xsh_test.has("p", text_of(fp"{skills_source}/p/SKILL.md")?, "opencode/slash: \"true\"")?
+  for name in ["p", "consider"] {
+    xsh_test.has(name, text_of(fp"{skills_source}/{name}/SKILL.md")?, "opencode/slash: \"true\"")?
+  }
   for skill in [verify_skill, fp"{root}/.agents/skills/agent-config-refresh"] {
     let content = text_of(fp"{skill}/SKILL.md")?
     xsh_test.has(skill.display(), content, "disable-model-invocation: true")?

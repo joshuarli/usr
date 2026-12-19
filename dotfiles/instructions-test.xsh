@@ -170,25 +170,13 @@ proc prompt_and_model_switch_events_do_not_repeat_or_retire_instructions() -> Re
   xsh_test.expect(result.code == 0 and result.out == "" and result.err == "", f"{result.out} {result.err}")
 }
 
-proc long_prompt_notice_uses_decoded_utf8_bytes() -> Result[Unit, Error] {
-  let ascii = ["a" for _ in range(2048)].join("")
-  let multibyte = ["é" for _ in range(1024)].join("")
+proc prompt_submission_is_ignored_regardless_of_length() -> Result[Unit, Error] {
+  let long = ["a" for _ in range(4096)].join("")
   for harness in harnesses() {
-    for prompt in ["", ascii, multibyte, ascii + "a", multibyte + "a"] {
-      let input = f"""{{"hook_event_name": "UserPromptSubmit", "prompt": {json.encode(prompt)?}, "metadata": {json.encode(ascii + ascii)?}}}"""
+    for prompt in ["", long, "/consider " + long, "$consider " + long] {
+      let input = f"""{{"hook_event_name": "UserPromptSubmit", "prompt": {json.encode(prompt)?}}}"""
       let result = run_hook(harness, input)?
-      xsh_test.expect(result.code == 0 and result.err == "", f"{harness}: {result.err}")?
-      if prompt.byte_len() <= 2048 {
-        xsh_test.same(harness, result.out, "")?
-      } else {
-        let output = json.decode(result.out)?
-        xsh_test.same(harness, json.get(output, ["hookSpecificOutput", "hookEventName"], "").require(Str)?, "UserPromptSubmit")?
-        let context = json.get(output, ["hookSpecificOutput", "additionalContext"], "").require(Str)?
-        xsh_test.has(harness, context, "inline mode")?
-        xsh_test.has(harness, context, "simplify")?
-        xsh_test.lacks(harness, context, ascii)?
-        xsh_test.lacks(harness, context, multibyte)?
-      }
+      xsh_test.expect(result.code == 0 and result.out == "" and result.err == "", f"{harness}: {result.err}")?
     }
   }
   Ok()
@@ -296,17 +284,6 @@ proc actual_registered_commands_deliver_one_complete_contract(scratch: Path) -> 
           if harness == "codex" {
             xsh_test.same_int(f"{event} limit", json.get(handler, ["additionalContextLimit"], -1).require(Int)?, 0)?
           }
-          if event == "UserPromptSubmit" {
-            let short = xsh_test.exec(["sh", "-c", command], source, overlay: home_overlay(home),
-                                      input: """{"hook_event_name":"UserPromptSubmit","prompt":"short"}""", limit: 10s)?
-            xsh_test.expect(short.code == 0 and short.out == "" and short.err == "", f"{harness}: {short.err}")?
-            let large = ["a" for _ in range(2049)].join("")
-            let input = f"""{{"hook_event_name":"UserPromptSubmit","prompt":{json.encode(large)?}}}"""
-            let long = xsh_test.exec(["sh", "-c", command], source, overlay: home_overlay(home), input: input, limit: 10s)?
-            xsh_test.expect(long.code == 0 and long.err == "", f"{harness}: {long.err}")?
-            xsh_test.has(harness, long.out, "inline mode")?
-            continue
-          }
           let configured = if harness == "codex" { json.get(config, ["model"], "").require(Str)? } else { models.claude }
           for pair in [Variant(model: configured, profile: "lean"), Variant(model: "unknown", profile: "normal")] {
             let result = xsh_test.exec(["sh", "-c", command], source, overlay: home_overlay(home),
@@ -316,7 +293,7 @@ proc actual_registered_commands_deliver_one_complete_contract(scratch: Path) -> 
         }
       }
     }
-    let expected = events_of(harness) + ["UserPromptSubmit"]
+    let expected = events_of(harness)
     xsh_test.expect(found.len() == expected.len() and [name for name in expected if name not in found].len() == 0, f"{harness}: registered {json.encode(found)?}")?
   }
   xsh_test.expect("model_instructions_file" not in json.get(codex_config, [], {}).require(Map[Any])?, "model_instructions_file is configured")
@@ -429,7 +406,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "native-delegation-switch-appends-one-notice-and-other-values-change-nothing" => native_delegation_switch_appends_one_notice_and_other_values_change_nothing()
     "context-rebuilds-reload-the-selected-contract-without-session-state" => context_rebuilds_reload_the_selected_contract_without_session_state()
     "prompt-and-model-switch-events-do-not-repeat-or-retire-instructions" => prompt_and_model_switch_events_do_not_repeat_or_retire_instructions()
-    "long-prompt-notice-uses-decoded-utf8-bytes" => long_prompt_notice_uses_decoded_utf8_bytes()
+    "prompt-submission-is-ignored-regardless-of-length" => prompt_submission_is_ignored_regardless_of_length()
     "child-selection-uses-its-own-reported-model-not-parent-or-tier" => child_selection_uses_its_own_reported_model_not_parent_or_tier()
     "payload-paths-and-text-cannot-select-or-modify-a-contract" => payload_paths_and_text_cannot_select_or_modify_a_contract()
     "invalid-input-is-bounded-and-does-not-echo-private-payloads" => invalid_input_is_bounded_and_does_not_echo_private_payloads(work)
@@ -450,7 +427,7 @@ let cases = if args.len() > 0 { args } else {[
   "native-delegation-switch-appends-one-notice-and-other-values-change-nothing",
   "context-rebuilds-reload-the-selected-contract-without-session-state",
   "prompt-and-model-switch-events-do-not-repeat-or-retire-instructions",
-  "long-prompt-notice-uses-decoded-utf8-bytes",
+  "prompt-submission-is-ignored-regardless-of-length",
   "child-selection-uses-its-own-reported-model-not-parent-or-tier",
   "payload-paths-and-text-cannot-select-or-modify-a-contract",
   "invalid-input-is-bounded-and-does-not-echo-private-payloads",
