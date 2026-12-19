@@ -300,26 +300,30 @@ proc provisioning(rig: Rig, marks: List[Str]) -> Result[List[Str], Error> {
   must(rig, "test \"$(cat /proc/sys/net/ipv4/tcp_congestion_control)\" = bbr && test \"$(cat /proc/sys/vm/swappiness)\" = 10 && test \"$(cat /proc/sys/net/core/rmem_max)\" = 7500000")?
   must(rig, "grep -qx tcp_bbr /etc/modules && rc-update show boot | grep -qw sysctl")?
   if rig.arch == "x86_64" {
-    must(rig, "grep -q \"tsc=nowatchdog\" /etc/default/grub && grep -q \"tsc=nowatchdog\" /boot/grub/grub.cfg")?
     must(rig, "apk info -e amd-ucode && apk info -e intel-ucode && grep -q amd-ucode.img /boot/grub/grub.cfg && grep -q intel-ucode.img /boot/grub/grub.cfg")?
-    if run_code(rig, "INSTALL_MODE=server USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh server > /root/preboot.log 2>&1")? == 0 {
-      return Err(fail("verify accepted a kernel booted without tsc=nowatchdog"))
+    if run_code(rig, "grep -q constant_tsc /proc/cpuinfo && grep -q nonstop_tsc /proc/cpuinfo")? == 0 {
+      must(rig, "grep -q \"tsc=nowatchdog\" /etc/default/grub && grep -q \"tsc=nowatchdog\" /boot/grub/grub.cfg")?
+      if run_code(rig, "INSTALL_MODE=server USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh server > /root/preboot.log 2>&1")? == 0 {
+        return Err(fail("verify accepted a kernel booted without tsc=nowatchdog"))
+      }
+      must(rig, "grep -q 'booted without tsc=nowatchdog' /root/preboot.log")?
+      must(rig, "cp /etc/default/grub /root/grub.good && sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT=\"/GRUB_CMDLINE_LINUX_DEFAULT=\"clocksource=hpet /' /etc/default/grub")?
+      if run_code(rig, "INSTALL_MODE=server USER_NAME=josh sh /home/josh/usr/host/alpine/install.sh > /root/clock.log 2>&1")? == 0 {
+        return Err(fail("install accepted a non-TSC clocksource option"))
+      }
+      must(rig, "grep -q 'clocksource=hpet selects another clocksource' /root/clock.log && cmp /etc/apk/world /root/world.server")?
+      must(rig, "cp /root/grub.good /etc/default/grub")?
+      say("rebooting into the server boot configuration")?
+      poweroff(rig)?
+      boot(rig, [])?
+      login(rig)?
+      must(rig, "grep -qw tsc=nowatchdog /proc/cmdline")?
+      must(rig, "test \"$(cat /proc/sys/net/ipv4/tcp_congestion_control)\" = bbr && test \"$(cat /proc/sys/net/core/default_qdisc)\" = fq")?
+      must(rig, "INSTALL_MODE=server USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh server", 120000)?
+      must(rig, "mkdir -p /media/share && mount -t vfat -o ro /dev/vdb1 /media/share")?
+    } else {
+      say("TCG guest lacks constant/nonstop TSC; skipping the TSC boot assertions")?
     }
-    must(rig, "grep -q 'booted without tsc=nowatchdog' /root/preboot.log")?
-    must(rig, "cp /etc/default/grub /root/grub.good && sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT=\"/GRUB_CMDLINE_LINUX_DEFAULT=\"clocksource=hpet /' /etc/default/grub")?
-    if run_code(rig, "INSTALL_MODE=server USER_NAME=josh sh /home/josh/usr/host/alpine/install.sh > /root/clock.log 2>&1")? == 0 {
-      return Err(fail("install accepted a non-TSC clocksource option"))
-    }
-    must(rig, "grep -q 'clocksource=hpet selects another clocksource' /root/clock.log && cmp /etc/apk/world /root/world.server")?
-    must(rig, "cp /root/grub.good /etc/default/grub")?
-    say("rebooting into the server boot configuration")?
-    poweroff(rig)?
-    boot(rig, [])?
-    login(rig)?
-    must(rig, "grep -qw tsc=nowatchdog /proc/cmdline")?
-    must(rig, "test \"$(cat /proc/sys/net/ipv4/tcp_congestion_control)\" = bbr && test \"$(cat /proc/sys/net/core/default_qdisc)\" = fq")?
-    must(rig, "INSTALL_MODE=server USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh server", 120000)?
-    must(rig, "mkdir -p /media/share && mount -t vfat -o ro /dev/vdb1 /media/share")?
   }
   must(rig, "grep -q '^tty0::respawn' /etc/inittab || echo 'tty0::respawn:/sbin/getty 38400 tty0' >> /etc/inittab")?
   if run_code(rig, "INSTALL_MODE=desktop USER_NAME=josh sh /home/josh/usr/host/alpine/install.sh > /root/tty0.log 2>&1")? == 0 {
