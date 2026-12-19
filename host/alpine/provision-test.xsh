@@ -569,6 +569,45 @@ proc reflink_home(rig: Rig) -> Result[Unit, Error] {
   Ok()
 }
 
+proc rootfs_is_xfs_only(rig: Rig) -> Result[Unit, Error] {
+  same("xfs root is accepted", prov_cli.rootfs_refusal("xfs"), "")?
+  for bad in ["ext4", "btrfs", "tmpfs", "ramfs", ""] {
+    let refusal = prov_cli.rootfs_refusal(bad)
+    expect(refusal != "", f"rootfs {bad} must be refused")?
+    contains(f"rootfs {bad} refusal", refusal, "not xfs")?
+  }
+  same("root filesystem from mounts", prov_cli.root_filesystem("/dev/root / xfs rw 0 0\n/dev/sda1 /boot vfat rw 0 0\n"), "xfs")?
+  same("non-xfs root from mounts", prov_cli.root_filesystem("/dev/root / ext4 rw 0 0\n"), "ext4")?
+  same("no root in mounts", prov_cli.root_filesystem("/dev/sda1 /boot vfat rw 0 0\n"), "")?
+  print "ok: only an xfs root is accepted"
+
+  let box = sand(rig, "rootfs-ext4")?
+  let me = unix.id()?
+  let home = fp"{box.dir}/home"
+  home.mkdir()?
+  put(box, "/etc/os-release", "ID=alpine\n")?
+  put(box, "/etc/apk/repositories", f"{EDGE}/main\n{EDGE}/community\n")?
+  put(box, "/proc/mounts", "/dev/root / ext4 rw 0 0\n")?
+  put(box, "/etc/shadow", "josh:$fixture:\n")?
+  put(box, "/etc/passwd", f"josh:x:{me.uid}:{me.gid}::{home}:/bin/sh\n")?
+  fp"{box.dir}/usr/tools/sync".mkdir(parents: true)?
+  fp"{box.dir}/usr/sync".touch()?
+  fp"{box.dir}/usr/tools/sync/sync.xsh".touch()?
+  fake(box, "apk", "case \"$1\" in --print-arch) echo x86_64 ;; *) exit 1 ;; esac\n")?
+  fake(box, "git", "echo called > '" + box.dir + "/git-called'; exit 1\n")?
+  fake_su(box)?
+  let host = host_for(rig, box, "rootfs-ext4")?
+  match preflight_in(box, host) {
+    Ok(_) => return Err(TestError.Failed("preflight accepted an ext4 root"))
+    Err(failure) => {
+      contains("ext4 root refusal", failure.message, "not xfs")?
+      expect(!(fp"{box.dir}/git-called".exists() ?? false), "ext4 root must be refused before the checkout is probed")
+    }
+  }
+  print "ok: an ext4 root is refused before any other check"
+  Ok()
+}
+
 const TAG = "release-2222222222222222222222222222222222222222"
 const TRIPLE = "x86_64-unknown-linux-musl"
 
@@ -1040,6 +1079,7 @@ proc suite(rig: Rig) -> Result[List[Str], Error] {
   failed = note(failed, "dwl interrupt", dwl_interrupt(rig))
   failed = note(failed, "edge repositories", edge_repositories())
   failed = note(failed, "reflink home", reflink_home(rig))
+  failed = note(failed, "xfs root only", rootfs_is_xfs_only(rig))
   failed = note(failed, "ctrs engine", ctrs_engine(rig))
   failed = note(failed, "ctrs variants", ctrs_variants(rig))
   failed = note(failed, "ctrs launcher and service", ctrs_launcher_and_service(rig))

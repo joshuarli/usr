@@ -9,8 +9,17 @@ The target is a Dell XPS 13 9343 (x86_64); aarch64 is supported for VM testing.
 
 ## 1. Install Alpine
 
-Alpine publishes no edge ISO. Boot the official Alpine 3.24 `standard` ISO and
-install edge with the `linux-stable` kernel directly:
+Alpine publishes no edge ISO. Boot the official Alpine 3.24 `standard` ISO.
+`setup.sh` detects the live ISO (tmpfs root) and installs edge with the
+`linux-stable` kernel on an XFS root with reflinks, asking for the disk and
+confirmation first:
+
+```sh
+wget -O - https://17166969.xyz/setup.sh | INSTALL_DISK=/dev/vda sh
+```
+
+`INSTALL_DISK` may be omitted on a terminal, which prompts for the disk.
+The same install by hand:
 
 ```sh
 edge=https://dl-cdn.alpinelinux.org/alpine/edge
@@ -20,9 +29,9 @@ ROOTFS=xfs MKFS_OPTS_ROOT="-m reflink=1" \
 
 The root filesystem must be XFS with reflinks. Git worktrees share
 unchanged files with copy-on-write clones, and ext4 cannot share file
-extents. Provisioning probes the home directory's filesystem with `FICLONE`
-and refuses when sharing is unsupported. An existing ext4 install has to be
-reinstalled.
+extents. Preflight requires an `xfs` root and probes the home directory's
+filesystem with `FICLONE`, refusing before any package or repository change
+when either fails. An existing ext4 install has to be reinstalled.
 
 Choose:
 
@@ -55,7 +64,9 @@ packages follow the rolling branch.
 wget -O - https://17166969.xyz/setup.sh | sh
 ```
 
-`setup.sh` detects Alpine and refuses anywhere else. On a stable release it
+`setup.sh` detects Alpine and refuses anywhere else; on a live ISO it installs
+instead of provisioning (above). On an installed system it requires an XFS
+root before changing anything. On a stable release it
 switches the repositories to edge, upgrades the system, and replaces
 `linux-lts` with `linux-stable` where needed, then stops and asks you to reboot
 and rerun the command. Repeat any `INSTALL_MODE`, `USER_NAME`, or `TS_AUTHKEY`

@@ -138,7 +138,8 @@ fi
 rm -f "$work"/share/* "$work/qemu.log" "$work/monitor.sock" "$work/disk.qcow2" "$work/vars.fd" "$work/desktop.ppm" "$work/failure.ppm"
 git bundle create -q "$work/share/usr.bundle" HEAD
 cp tests/answers "$work/share/answers"
-qemu-img create -q -f qcow2 "$work/disk.qcow2" 8G
+# 32G: desktop layer (chromium-class helium) exhausts an 8G disk.
+qemu-img create -q -f qcow2 "$work/disk.qcow2" 32G
 if [ "$arch" = x86_64 ]; then
 	cp "$(dirname "$firmware")/edk2-i386-vars.fd" "$work/vars.fd" || { echo 'vm: no edk2-i386-vars.fd next to the x86_64 firmware' >&2; exit 1; }
 else
@@ -190,7 +191,10 @@ must 'cp /etc/apk/world /root/world.before'
 must "grep -q 'josh has no usable password' /root/nopass.log && cmp /etc/apk/world /root/world.before"
 must "echo 'josh:$userpw' | chpasswd"
 
-must 'INSTALL_MODE=server USER_NAME=josh sh /home/josh/usr/host/alpine/install.sh > /root/server.log 2>&1 || { cat /root/server.log; false; }' 1800
+# Published bootstrap entrypoint: host/setup.sh (the worker serves this file),
+# not install.sh directly, so the XFS gate, edge check and clone/pull path are
+# exercised end to end. A non-XFS root is refused before any apk change.
+must 'cd /home/josh/usr && INSTALL_MODE=server USER_NAME=josh sh host/setup.sh > /root/server.log 2>&1 || { cat /root/server.log; false; }' 1800
 [ "$arch" = x86_64 ] || must 'INSTALL_MODE=server USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh server' 120
 must 'apk info -e tailscale'
 must 'rc-update show default | grep -qw tailscale'

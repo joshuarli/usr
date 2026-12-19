@@ -83,6 +83,21 @@ export pure reflink_refusal(home: Path, reason: Str) -> Str {
   f"the filesystem holding {home} cannot share file extents ({reason}); reinstall Alpine with an XFS root: ROOTFS=xfs MKFS_OPTS_ROOT='-m reflink=1' (see README)"
 }
 
+## Why a root filesystem other than XFS is refused: reflink-enabled XFS is the
+## provisioning invariant, so a non-XFS root is rejected before any change.
+export pure rootfs_refusal(rootfs: Str) -> Str {
+  if rootfs == "xfs" { "" } else { f"root filesystem is {rootfs}, not xfs; reinstall Alpine with an XFS root: ROOTFS=xfs MKFS_OPTS_ROOT='-m reflink=1' (see README)" }
+}
+
+## The filesystem type mounted at /, or "" when /proc/mounts has no root entry.
+export pure root_filesystem(mounts: Str) -> Str {
+  for line in mounts.lines() {
+    let fields = line.fields()
+    if fields.len() > 2 and fields[1] == "/" { return fields[2] }
+  }
+  ""
+}
+
 pure strerror_of(message: Str) -> Str {
   let tail = message.split(": ")
   let text = tail[tail.len() - 1]
@@ -116,12 +131,9 @@ export proc preflight(host: Host, mode: Str, user_name: Str) -> Result[prov_sys.
                                owner_uid: host.owner_uid, owner_gid: host.owner_gid, pause: host.pause)
   let arch = prov_sys.checked(scout, ["apk", "--print-arch"])?.stdout.trim()
   if arch not in ["x86_64", "aarch64"] { refuse(f"architecture {arch} is not supported")? }
-  var rootfs = ""
-  for line in prov_sys.text_or_empty(Path(root + "/proc/mounts"))?.lines() {
-    let fields = line.fields()
-    if fields.len() > 2 and fields[1] == "/" { rootfs = fields[2] }
-  }
-  if rootfs in ["tmpfs", "ramfs", ""] { refuse(f"root filesystem is {rootfs}; install Alpine to disk (sys mode) first")? }
+  let rootfs = root_filesystem(prov_sys.text_or_empty(Path(root + "/proc/mounts"))?)
+  let xfs_refusal = rootfs_refusal(rootfs)
+  if xfs_refusal != "" { refuse(xfs_refusal)? }
   let shallow = prov_sys.capture(scout, ["git", "-c", f"safe.directory={host.usr}", "-C", host.usr, "rev-parse", "--is-shallow-repository"])?
   if shallow.stdout.trim() != "false" {
     refuse("this checkout is shallow; home recognizes its installed files from full history: git fetch --unshallow")?

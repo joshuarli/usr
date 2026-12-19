@@ -118,6 +118,40 @@ bootstrap_git() {
 
 converted=false
 
+## The live Alpine ISO mounts a tmpfs root and has no installed system to
+## provision. Install from it with the XFS-first path; the installed system
+## is provisioned on the next run.
+setup_from_live_iso() {
+    if [ -n "${INSTALL_DISK:-}" ]; then
+        disk=$INSTALL_DISK
+    else
+        [ -t 0 ] || die "live Alpine ISO: set INSTALL_DISK to a block device, for example INSTALL_DISK=/dev/vda"
+        say 'live Alpine ISO: choose the disk to install to (the disk is erased)'
+        printf 'disk: ' >&2
+        read -r disk </dev/tty || die 'no disk chosen'
+    fi
+    case $disk in
+    /*) ;;
+    *) die "INSTALL_DISK must be an absolute block device path, not $disk" ;;
+    esac
+    [ -b "$disk" ] || die "INSTALL_DISK $disk is not a block device"
+    printf 'Install Alpine to %s with XFS and reflinks? This erases %s. [y/N] ' "$disk" "$disk" >&2
+    read -r answer </dev/tty || die 'no confirmation'
+    case $answer in
+    y|Y|yes|YES) ;;
+    *) die 'installation not confirmed' ;;
+    esac
+    say "installing Alpine edge on $disk (XFS root, reflinks)"
+    as_root env \
+        ROOTFS=xfs \
+        MKFS_OPTS_ROOT='-m reflink=1' \
+        APKREPOSOPTS='https://dl-cdn.alpinelinux.org/alpine/edge/main https://dl-cdn.alpinelinux.org/alpine/edge/community' \
+        DISKOPTS="-m sys -k stable $disk" \
+        ERASE_DISKS="$disk" \
+        setup-alpine
+    say 'installation complete; reboot into the installed system, then rerun setup.sh to provision'
+}
+
 ensure_edge() {
     # Edge's VERSION_ID names the next release (3.25.0) right after a stable release, so the repositories decide.
     if awk '{ sub(/#.*/, "") } NF { n++; if ($1 !~ /\/edge\/(main|community)\/*$/) other = 1 }
@@ -141,7 +175,21 @@ ensure_edge() {
     say 'converted to edge'
 }
 
+## The filesystem type mounted at /; the live ISO mounts tmpfs there.
+rootfs_type() {
+    awk '$2 == "/" { print $3; exit }' /proc/mounts 2>/dev/null
+}
+
+## Refuse a non-XFS root before any package or repository change. A live ISO
+## (tmpfs root) is not an installed system; it takes the install path instead.
+require_xfs_root() {
+    found=$(rootfs_type)
+    [ "$found" = xfs ] && return 0
+    die "root filesystem is not xfs (${found:-unknown}); reinstall Alpine with an XFS root: ROOTFS=xfs MKFS_OPTS_ROOT='-m reflink=1' (see host/alpine/README.md)"
+}
+
 setup_alpine() {
+    require_xfs_root
     ensure_edge
     if [ "$converted" = true ]; then
         say 'reboot into Alpine edge, then rerun setup.sh to provision'
@@ -190,6 +238,12 @@ setup_alpine() {
 }
 
 case $os_id in
-alpine) setup_alpine ;;
+alpine)
+    if [ "$(rootfs_type)" = tmpfs ]; then
+        setup_from_live_iso
+    else
+        setup_alpine
+    fi
+    ;;
 *) die "unsupported distribution $os_id; this bootstrap supports only Alpine Linux" ;;
 esac

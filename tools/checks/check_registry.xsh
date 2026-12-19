@@ -241,7 +241,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       needs: ["node"], note: "requires bridge development install; no provider requests"),
     chk("alpine-tuning", [ALPINE], ["sh", "host/alpine/tests/static.sh", "tuning"], ["host/alpine/tuning.xsh", "host/alpine/tuning-test.xsh",
       "host/alpine/tests/static.sh", "host/alpine/config/sysctl.conf", @XSH_RUNTIME], tmpdir: true),
-    chk("alpine-provision", [ALPINE], ["sh", "host/alpine/provision.sh", "--test"], ["host/alpine/*.xsh", "host/alpine/*.sh", "host/alpine/*.txt",
+    chk("alpine-provision", [ALPINE], ["sh", "host/alpine/provision.sh", "--test"], ["host/alpine/*.xsh", "host/alpine/*.sh", "host/alpine/*.txt", "host/setup.sh",
       "host/alpine/config/*", "host/alpine/services/*", "tools/sync/ctrs.pin.json", "dotfiles/base/.local/bin/docker", "sync", "tools/sync/*.xsh",
       "tools/sync/tools.lock.json", @XSH_RUNTIME], tmpdir: true),
     chk("alpine-upgrade", [ALPINE], ["sh", "host/alpine/upgrade.sh", "--test"], ["host/alpine/upgrade.xsh", "host/alpine/upgrade-test.xsh",
