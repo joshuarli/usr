@@ -370,7 +370,7 @@ proc graphical(rig: Rig, marks: List[Str]) -> Result[List[Str], Error> {
   must(rig, "for i in $(seq 90); do pidof dwl >/dev/null && pidof ghostty-custom >/dev/null && pidof ish >/dev/null && break; sleep 1; done; pidof dwl >/dev/null && pidof ghostty-custom >/dev/null && pidof ish >/dev/null", 120000)?
   must(rig, "test \"$(stat -c %U /run/user/$(id -u josh)/wayland-0)\" = josh")?
   for keys in [["meta_l", "ret"], ["ctrl", "ret"], ["shift", "ret"]] {
-    vm_qmp.qmp_run(fp"{rig.work}/qmp.sock", [.QmpExecute("send-key", json.encode({keys: [[{type: "qcode", data: keys[0]}, {type: "qcode", data: keys[1]}]]})?, vm_qmp.QmpMutation)], 30000)?
+    vm_qmp.qmp_run(fp"{rig.work}/qmp.sock", [.QmpExecute("send-key", json.encode({keys: [{type: "qcode", data: keys[0]}, {type: "qcode", data: keys[1]}]})?, vm_qmp.QmpMutation)], 30000)?
     time.sleep(1s)?
   }
   vm_qmp.screendump(fp"{rig.work}/qmp.sock", fp"{rig.work}/desktop.ppm")?

@@ -152,7 +152,7 @@ export pure type_steps(text: Str) -> Result[List[QmpStep], Error> {
     let shifted = lower != ""
     let code = qcode_of(if shifted { lower } else { ch })?
     let keys = if shifted { [{type: "qcode", data: "shift"}, {type: "qcode", data: code}] } else { [{type: "qcode", data: code}] }
-    steps += [.QmpExecute("send-key", json.encode({keys: [keys]})?, QmpMutation)]
+    steps += [.QmpExecute("send-key", json.encode({keys: keys})?, QmpMutation)]
     steps += [.QmpDelay(120)]
   }
   Ok(steps)
