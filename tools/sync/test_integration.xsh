@@ -295,7 +295,7 @@ proc reset_home(rig: Rig) -> Result[Unit, Error] {
 
 proc tools_rig(c: xp.Case, plan_target: Bool = false) -> Result[Rig, Error] {
   let base = checkout(c)?
-  copy_sources(base.root, ["usr-hook.pin.json"])?
+  copy_sources(base.root, ["usr-hook.pin.json", "omp.pin.json", "omp-release-key.pem", "omp-config.yml", "omp-launch.sh"])?
   fp"{base.root}/bin/uname".remove()?
   let triple = triple_of()?
   let lock = base.lock

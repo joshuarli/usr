@@ -728,11 +728,13 @@ proc native_subagents_cover_codex(fx: Fixture) -> Result[Unit, Error] {
       xsh_test.has("codex", codex, "Use tier-matched native subagents directly")?
       xsh_test.lacks("codex", codex, "USR_DELEGATION")?
     }
-    for needle in ["If a configured pin is unavailable, report that lane unavailable", "cybersecurity content filter stops a lane",
-                   "fresh session on `gpt-6.3-astra`", "`fork_turns=\"none\"` with a self-contained brief", "unspecified-child defaults",
+    for needle in ["If a configured pin is unavailable, report that lane unavailable", "do not route around a refusal",
+                   "`fork_turns=\"none\"` with a self-contained brief", "unspecified-child defaults",
                    "No hook gates native subagents"] {
       xsh_test.has("codex", codex, needle)?
     }
+    xsh_test.lacks("codex", codex, "cybersecurity")?
+    xsh_test.lacks("codex", codex, "fresh session on")?
     for relative in global_paths {
       let generated = body(html_blocks(relative)?, "delegation", relative)?
       xsh_test.has(relative, generated, "Codex native subagents")?
