@@ -401,8 +401,8 @@ proc npm_tools_refuse_or_keep(c: xp.Case) -> Result[Unit, Error] {
 }
 
 
-const PNPM_API = "https://api.github.com/repos/pnpm/pnpm/releases/latest"
-const BROWSER_API = "https://api.github.com/repos/vercel-labs/agent-browser/releases/latest"
+const PNPM_FEED = "https://github.com/pnpm/pnpm/releases.atom"
+const BROWSER_FEED = "https://github.com/vercel-labs/agent-browser/releases.atom"
 const PNPM_ASSETS: Map[Str] = {"darwin-arm64": "pnpm-darwin-arm64.tar.gz", "linux-arm64-musl": "pnpm-linux-arm64-musl.tar.gz", "linux-x64-musl": "pnpm-linux-x64-musl.tar.gz"}
 const BROWSER_ASSETS: Map[Str] = {"darwin-arm64": "agent-browser-darwin-arm64", "linux-arm64-musl": "agent-browser-linux-musl-arm64", "linux-x64-musl": "agent-browser-linux-musl-x64"}
 const SKILLS = ["core", "webmcp-gen", "modern-web-guidance"]
@@ -485,7 +485,7 @@ proc pnpm_serve(c: xp.Case, o: Map[Str]) -> Result[Path, Error] {
   let text = if "metadata" in o { o.get("metadata")?.replace("@ASSET@", with: asset) } else { document(latest) }
   let listing = kit.release_file(c, "pnpm-latest.json", bytes.from_text(text))?
   kit.offer(c, kit.one(f"https://github.com/pnpm/pnpm/releases/download/{tag}/{asset}", kit.from_file(packed)))?
-  if option(o, "metadata_served", "yes") == "yes" { kit.offer(c, kit.one(PNPM_API, kit.from_file(listing)))? }
+  if option(o, "metadata_served", "yes") == "yes" { kit.feed(c, "pnpm/pnpm", [[tag, "2026-01-01T00:00:00Z"]])?; kit.offer(c, kit.one(f"https://api.github.com/repos/pnpm/pnpm/releases/tags/{tag}", kit.from_file(listing)))? }
   Ok(packed)
 }
 
@@ -542,7 +542,7 @@ proc browser_urls(tag: Str) -> Result[Map[Str], Error] {
   let asset = browser_asset()?
   let number = tag[1..tag.byte_len()]
   let tarball = f"https://registry.npmjs.org/agent-browser/-/agent-browser-{number}.tgz"
-  Ok({latest: BROWSER_API, download: f"https://github.com/vercel-labs/agent-browser/releases/download/{tag}/{asset}", metadata: f"https://registry.npmjs.org/agent-browser/{number}", package: tarball})
+  Ok({latest: f"https://api.github.com/repos/vercel-labs/agent-browser/releases/tags/{tag}", download: f"https://github.com/vercel-labs/agent-browser/releases/download/{tag}/{asset}", metadata: f"https://registry.npmjs.org/agent-browser/{number}", package: tarball})
 }
 
 proc browser_serve(c: xp.Case, o: Map[Str]) -> Result[Path, Error] {
@@ -565,7 +565,8 @@ proc browser_serve(c: xp.Case, o: Map[Str]) -> Result[Path, Error] {
   let package_text = if "package" in o { o.get("package")?.replace("@URL@", with: urls.get("package")?).replace("@INTEGRITY@", with: standard_integrity(c)?) } else { document(metadata) }
   let latest_file = kit.release_file(c, "browser-latest.json", bytes.from_text(latest_text))?
   let package_file = kit.release_file(c, "browser-package.json", bytes.from_text(package_text))?
-  var offered: Map[Any] = kit.one(BROWSER_API, kit.from_file(latest_file))
+  kit.feed(c, "vercel-labs/agent-browser", [[tag, "2026-01-01T00:00:00Z"]])?
+  var offered: Map[Any] = kit.one(f"https://api.github.com/repos/vercel-labs/agent-browser/releases/tags/{tag}", kit.from_file(latest_file))
   offered = offered.set(urls.get("download")?, kit.from_file(binary))
   offered = offered.set(urls.get("metadata")?, kit.from_file(package_file))
   offered = offered.set(urls.get("package")?, kit.from_file(tarball))
@@ -622,8 +623,8 @@ proc pnpm_change(c: xp.Case, name: Str, arg: Any) -> Result[Unit, Error] {
       Ok()
     }
     "pnpm_legacy" => legacy_pnpm(c, o)
-    "pnpm_unserved" => kit.unserve(c, PNPM_API)
-    "pnpm_unavailable" => kit.offer(c, kit.one(PNPM_API, kit.from_status(404)))
+    "pnpm_unserved" => kit.unserve(c, PNPM_FEED)
+    "pnpm_unavailable" => kit.offer(c, kit.one(PNPM_FEED, kit.from_status(404)))
     "pnpm_no_download" => kit.unserve(c, url)
     "pnpm_records" => {
       kit.home_at(c, ".local/state/dl").mkdir(parents: true)?
@@ -1114,9 +1115,9 @@ proc pnpm_sends_the_github_token_to_the_metadata_api_only(c: xp.Case) -> Result[
   let _ = pnpm_serve(c, NONE)?
   let download = f"https://github.com/pnpm/pnpm/releases/download/v10.1.0/{asset}"
   let urls = kit.urls_of(c)?
-  let api = urls.get(PNPM_API)?.require(Map[Any])?
+  let api = urls.get("https://api.github.com/repos/pnpm/pnpm/releases/tags/v10.1.0")?.require(Map[Any])?
   let file = urls.get(download)?.require(Map[Any])?
-  kit.serve(c, urls.set(PNPM_API, api.set("authorization", "Bearer tok-a")).set(download, file.set("authorization", "")))?
+  kit.serve(c, urls.set("https://api.github.com/repos/pnpm/pnpm/releases/tags/v10.1.0", api.set("authorization", "Bearer tok-a")).set(download, file.set("authorization", "")))?
   kit.reset_home(c)?
   kit.home_at(c, ".local/bin").mkdir(parents: true)?
   kit.set_env(c, "GITHUB_TOKEN", "tok-a")?

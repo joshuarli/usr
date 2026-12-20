@@ -128,7 +128,8 @@ proc github_release(c: xp.Case, repo: Str, tag: Str, asset: Str, body: Bytes, ch
   let url = f"https://github.com/{repo}/releases/download/{tag}/{asset}"
   var entry: Map[Any] = {name: asset, browser_download_url: url}
   if let found = checksum { entry = entry.set("digest", f"sha256:{found}") }
-  rig.put_text(c, f"https://api.github.com/repos/{repo}/releases/latest", json.encode({tag_name: tag, assets: [entry]})?)?
+  rig.feed(c, repo, [[tag, "2026-01-01T00:00:00Z"]])?
+  rig.put_text(c, f"https://api.github.com/repos/{repo}/releases/tags/{tag}", json.encode({tag_name: tag, assets: [entry]})?)?
   if download { rig.put(c, url, body)? } else { rig.refuse(c, url)? }
   Ok(url)
 }
@@ -1228,8 +1229,8 @@ proc plan_reports_harness_release_status(c: xp.Case) -> Result[Unit, Error] {
   rig.setenv(c, "DL_PROFILE", "desktop")?
   let state = rig.home(c, ".state")
   rig.setenv(c, "XDG_STATE_HOME", state.display())?
-  let codex_url = "https://api.github.com/repos/openai/codex/releases/latest"
-  let opencode_url = "https://api.github.com/repos/anomalyco/opencode/releases/latest"
+  let codex_url = "https://github.com/openai/codex/releases.atom"
+  let opencode_url = "https://github.com/anomalyco/opencode/releases.atom"
   let scenarios = [
     PlanScenario(name: "update", recorded: true, latest: "9.2.0", failing: false, detail: "installed 9.1.0, latest 9.2.0 (update available)"),
     PlanScenario(name: "current", recorded: false, latest: "9.1.0", failing: false, detail: "installed 9.1.0 (current)"),
@@ -1245,7 +1246,8 @@ proc plan_reports_harness_release_status(c: xp.Case) -> Result[Unit, Error] {
       receipt.parent().mkdir(parents: true)?
       if scenario.recorded { receipt.write(f"{tool.name}-9.1.0-{tool.target}\n")? } else { receipt.remove()? }
       if scenario.latest != "" {
-        rig.put_text(c, tool.url, json.encode({tag_name: tool.tag + scenario.latest, assets: []})?)?
+        rig.feed(c, if tool.name == "codex" { "openai/codex" } else { "anomalyco/opencode" }, [[tool.tag + scenario.latest, "2026-01-01T00:00:00Z"]])?
+        rig.put_text(c, f"https://api.github.com/repos/{if tool.name == "codex" { "openai/codex" } else { "anomalyco/opencode" }}/releases/tags/{tool.tag}{scenario.latest}", json.encode({tag_name: tool.tag + scenario.latest, assets: []})?)?
       } else if scenario.failing {
         rig.refuse(c, tool.url, 503)?
       } else {

@@ -634,7 +634,15 @@ proc install_pnpm(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
   let metadata = match env.get("USR_PNPM_RELEASE_METADATA") {
     Ok(supplied) => supplied
     Err(_) => {
-      match sync_fetch.get("https://api.github.com/repos/pnpm/pnpm/releases/latest", 16777216) {
+      # Discover the newest release from the Atom feed, then read that
+      # release's document by tag; releases/latest exhausts the
+      # unauthenticated API rate limit on fresh hosts.
+      var found = ""
+      for tag in sync_release.release_tags("https://github.com/pnpm/pnpm/releases.atom", "v", "")? {
+        if regex.compile("^v[0-9]+\\.[0-9]+\\.[0-9]+$")?.matches(tag) { found = tag; break }
+      }
+      if found == "" { return unchecked(site, "pnpm", "cannot fetch pnpm release metadata: no release in the Atom feed") }
+      match sync_fetch.get(f"https://api.github.com/repos/pnpm/pnpm/releases/tags/{found}", 16777216) {
         Ok(response) => response.body.utf8() ?? ""
         Err(failure) => { return unchecked(site, "pnpm", f"cannot fetch pnpm release metadata: {fetch_failure(failure)}") }
       }
@@ -870,9 +878,14 @@ proc install_agent_browser(site: sync_locked.Site) -> Result[sync_locked.Effect,
     return Err(sync_locked.skip(site, "agent-browser", f"{current} is not a managed link"))
   }
   let missing = f"no {asset} in the latest release"
-  let release = if let found = release_of(sync_release.fetch_text("https://api.github.com/repos/vercel-labs/agent-browser/releases/latest"), asset, false)? {
-    found
-  } else {
+  var found_release: Release? = null
+  for tag in sync_release.release_tags("https://github.com/vercel-labs/agent-browser/releases.atom", "v", "")? {
+    if let found = release_of(sync_release.fetch_text(f"https://api.github.com/repos/vercel-labs/agent-browser/releases/tags/{tag}"), asset, false)? {
+      found_release = found
+      break
+    }
+  }
+  let release = if let found = found_release { found } else {
     return unchecked(site, "agent-browser", missing)
   }
   if !release.found { return unchecked(site, "agent-browser", missing) }

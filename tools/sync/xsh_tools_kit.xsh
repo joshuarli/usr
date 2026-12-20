@@ -419,6 +419,18 @@ export proc serve(c: xp.Case, urls: Map[Any]) -> Result[Unit, Error] {
   Ok()
 }
 
+## Serves the Atom feed of a repository's releases; each tag has the updated time next to it.
+export proc feed(c: xp.Case, repository: Str, tags: List[List[Str]]) -> Result[Unit, Error> {
+  var entries = ""
+  for item in tags {
+    entries += "<entry><updated>" + item[1] + "</updated><link rel=\"alternate\" href=\"https://github.com/" + repository + "/releases/tag/" + item[0] + "\"/></entry>"
+  }
+  let location = fp"{c.root}/feed-{repository.replace("/", with: "-")}.xml"
+  location.write("<?xml version=\"1.0\"?><feed>" + entries + "</feed>")?
+  offer(c, one(f"https://github.com/{repository}/releases.atom", {path: location.display()}))?
+  Ok()
+}
+
 ## Serves urls beside the ones already served.
 export proc offer(c: xp.Case, urls: Map[Any]) -> Result[Unit, Error] {
   var found = urls_of(c)?

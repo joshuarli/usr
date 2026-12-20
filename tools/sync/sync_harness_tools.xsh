@@ -171,16 +171,20 @@ proc fetch_file(url: Str, dest: Path) -> Bool {
 proc github_release(tool: Str) -> GithubRelease? {
   let repo = if tool == "codex" { "openai/codex" } else { "anomalyco/opencode" }
   let prefix = if tool == "codex" { "rust-v" } else { "v" }
-  let text = sync_release.fetch_text(f"https://api.github.com/repos/{repo}/releases/latest")
-  let parsed: Result[GithubRelease?, Error] = try {
-    let release = json.decode(text)?.require(Map[Any])?
-    let tag = release.get("tag_name")?.require(Str)?
-    let assets = release.get("assets")?.require(List[Any])?
-    if regex.compile(f"^{prefix}{VERSION_CORE}$")?.matches(tag) {
+  # Discover the newest release from the Atom feed, then read that
+  # release's document by tag. The unauthenticated releases/latest
+  # endpoint exhausts the shared API rate limit on fresh hosts.
+  for tag in sync_release.release_tags(f"https://github.com/{repo}/releases.atom", prefix, "")? {
+    if !regex.compile(f"^{prefix}{VERSION_CORE}$")?.matches(tag) { continue }
+    let text = sync_release.fetch_text(f"https://api.github.com/repos/{repo}/releases/tags/{tag}")
+    let parsed: Result[GithubRelease?, Error] = try {
+      let release = json.decode(text)?.require(Map[Any])?
+      let assets = release.get("assets")?.require(List[Any])?
       GithubRelease(version: tag[prefix.count_chars()..], assets: assets)
-    } else { null }
+    }
+    if let found = parsed ?? null { return found }
   }
-  parsed ?? null
+  null
 }
 
 proc latest_release(site: sync_locked.Site, tool: Str) -> Result[GithubRelease, Error] {
