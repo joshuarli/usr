@@ -128,13 +128,80 @@ impl Disposition {
     }
 }
 
-/// A dependency / activation edge. `kind` is e.g. "program", "mach-service",
-/// "depends-on", "activates". Evidence kind distinguishes observed vs inferred.
+/// Typed edge semantics. `kind` serializes to the same string as before
+/// (JSON compatibility), but producers use this enum so dependency,
+/// registration, activation, ownership and alias edges cannot be
+/// conflated by free-text strings.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum EdgeKind {
+    Program,          // launchd Program path
+    ProgramArguments, // launchd ProgramArguments
+    MachService,      // MachServices registration name
+    Socket,           // declared socket
+    Executable,       // bundle's CFBundleExecutable
+    DependsOn,        // hard dependency (retention-blocking)
+    Activates,        // can activate / spawn
+    Registers,        // registers the target (e.g. mach-service owner)
+    SymlinkTo,        // alias path pointing at this record
+    Owns,             // bundle ownership
+    Alias,            // alternate name for same identity
+}
+
+impl EdgeKind {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            EdgeKind::Program => "program",
+            EdgeKind::ProgramArguments => "program-arguments",
+            EdgeKind::MachService => "mach-service",
+            EdgeKind::Socket => "socket",
+            EdgeKind::Executable => "executable",
+            EdgeKind::DependsOn => "depends-on",
+            EdgeKind::Activates => "activates",
+            EdgeKind::Registers => "registered-by",
+            EdgeKind::SymlinkTo => "symlink-to",
+            EdgeKind::Owns => "owns",
+            EdgeKind::Alias => "alias",
+        }
+    }
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "program" => Some(EdgeKind::Program),
+            "program-arguments" => Some(EdgeKind::ProgramArguments),
+            "mach-service" => Some(EdgeKind::MachService),
+            "socket" => Some(EdgeKind::Socket),
+            "executable" => Some(EdgeKind::Executable),
+            "depends-on" => Some(EdgeKind::DependsOn),
+            "activates" => Some(EdgeKind::Activates),
+            "registered-by" => Some(EdgeKind::Registers),
+            "symlink-to" => Some(EdgeKind::SymlinkTo),
+            "owns" => Some(EdgeKind::Owns),
+            "alias" => Some(EdgeKind::Alias),
+            _ => None,
+        }
+    }
+    /// Dependency edges: suppressing the target breaks the source.
+    pub fn is_dependency(&self) -> bool {
+        matches!(self, EdgeKind::DependsOn | EdgeKind::Program | EdgeKind::Executable)
+    }
+    /// Activation edges: source can bring the target up.
+    pub fn is_activation(&self) -> bool {
+        matches!(self, EdgeKind::Activates | EdgeKind::MachService)
+    }
+}
+
+/// A dependency / activation edge. `kind` is a typed `EdgeKind` serialized
+/// as its stable string. Evidence kind distinguishes observed vs inferred.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Edge {
-    pub kind: String,
+    pub kind: EdgeKind,
     pub target: String, // stable identity of the other record, or a path
     pub evidence: EvidenceKind,
+}
+
+impl Edge {
+    pub fn new(kind: EdgeKind, target: impl Into<String>, evidence: EvidenceKind) -> Self {
+        Edge { kind, target: target.into(), evidence }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]

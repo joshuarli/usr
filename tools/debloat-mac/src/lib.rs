@@ -10,3 +10,4 @@ pub mod build_diff;
 pub mod surfaces;
 pub mod shards;
 pub mod qualify;
+pub mod dimensions;

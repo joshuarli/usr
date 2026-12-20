@@ -27,16 +27,16 @@ pub fn record_from_plist(label: &str, domain: &str, build: &BuildId, source: &st
     let label_key = plist_get(xml, "Label").unwrap_or(label.to_string());
     let mut edges = Vec::new();
     if let Some(program) = plist_get(xml, "Program") {
-        edges.push(Edge { kind: "program".into(), target: program, evidence: EvidenceKind::Observed });
+        edges.push(Edge::new(EdgeKind::Program, program, EvidenceKind::Observed));
     }
     if let Some(prog_args) = plist_get(xml, "ProgramArguments") {
-        edges.push(Edge { kind: "program-arguments".into(), target: prog_args, evidence: EvidenceKind::Observed });
+        edges.push(Edge::new(EdgeKind::ProgramArguments, prog_args, EvidenceKind::Observed));
     }
     for m in plist_all(xml, "MachServices") {
-        edges.push(Edge { kind: "mach-service".into(), target: m, evidence: EvidenceKind::Observed });
+        edges.push(Edge::new(EdgeKind::MachService, m, EvidenceKind::Observed));
     }
     for d in plist_all(xml, "Sockets") {
-        edges.push(Edge { kind: "socket".into(), target: d, evidence: EvidenceKind::Observed });
+        edges.push(Edge::new(EdgeKind::Socket, d, EvidenceKind::Observed));
     }
     // XPC services declared via XPCEnvironment / ServiceIPC are recorded as
     // an edge to the containing bundle path when present.
@@ -192,8 +192,8 @@ mod tests {
         assert_eq!(r.id, "com.example.agent");
         assert_eq!(r.kind, Kind::LaunchdAgent);
         assert_eq!(r.disposition, Disposition::Unknown);
-        assert!(r.edges.iter().any(|e| e.kind == "program" && e.target == "/usr/libexec/example"));
-        assert!(r.edges.iter().any(|e| e.kind == "mach-service" && e.target == "com.example.xpc"));
+        assert!(r.edges.iter().any(|e| e.kind == EdgeKind::Program && e.target == "/usr/libexec/example"));
+        assert!(r.edges.iter().any(|e| e.kind == EdgeKind::MachService && e.target == "com.example.xpc"));
     }
 
     #[test]
@@ -220,11 +220,11 @@ pub fn record_from_bplist(
     let id = pl.strings.get("Label").cloned().unwrap_or_else(|| label.to_string());
     let mut edges = Vec::new();
     if let Some(program) = pl.strings.get("Program") {
-        edges.push(Edge { kind: "program".into(), target: program.clone(), evidence: EvidenceKind::Observed });
+        edges.push(Edge::new(EdgeKind::Program, program.clone(), EvidenceKind::Observed));
     }
     if let Some(keys) = pl.dict_keys.get("MachServices") {
         for k in keys {
-            edges.push(Edge { kind: "mach-service".into(), target: k.clone(), evidence: EvidenceKind::Observed });
+            edges.push(Edge::new(EdgeKind::MachService, k.clone(), EvidenceKind::Observed));
         }
     }
     let _ = path;

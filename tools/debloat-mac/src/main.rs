@@ -79,6 +79,16 @@ fn main() {
             let (Some(atlas_path), Some(p)) = (args.get(1), args.get(2)) else { usage() };
             let Some(profile) = Profile::parse(p) else { eprintln!("bad profile {p}"); std::process::exit(2); };
             let atlas = load(atlas_path);
+            let pl = debloat_mac::planner::plan_capabilities(&atlas, profile, &[], args.iter().any(|a| a == "--experimental"));
+            println!("profile={} build={} actions={} blocked={} retained={}", pl.profile.as_str(), pl.build, pl.actions.len(), pl.blocked.len(), pl.mandatory_retained.len());
+            for a in &pl.actions { println!("  SUPPRESS {} via {} ({})", a.id, a.mechanism.as_deref().unwrap_or("-"), a.reason); }
+            for b in &pl.blocked { println!("  BLOCKED {b}"); }
+            std::process::exit(0);
+        }
+        "plan-legacy" => {
+            let (Some(atlas_path), Some(p)) = (args.get(1), args.get(2)) else { usage() };
+            let Some(profile) = Profile::parse(p) else { eprintln!("bad profile {p}"); std::process::exit(2); };
+            let atlas = load(atlas_path);
             let pl = plan(&atlas, profile);
             println!("profile={} build={} actions={} blocked={} retained={}", pl.profile.as_str(), pl.build, pl.actions.len(), pl.blocked.len(), pl.mandatory_retained.len());
             for a in &pl.actions { println!("  SUPPRESS {} via {} ({})", a.id, a.mechanism.as_deref().unwrap_or("-"), a.reason); }
@@ -134,11 +144,32 @@ fn main() {
             if errs.is_empty() { println!("catalog ok ({} seed entries)", seed_entries().len()); }
             else { for e in &errs { eprintln!("catalog error: {e}"); } std::process::exit(1); }
         }
+        "catalog-load" => {
+            // Validate one or more data shards (tools/debloat-mac/catalog/*.json)
+            // through the same fail-closed rules as in-code entries.
+            let mut all: Vec<debloat_mac::catalog::CatalogEntry> = Vec::new();
+            let mut bad = false;
+            for path in &args[1..] {
+                match debloat_mac::catalog::data::load_and_validate(&PathBuf::from(path)) {
+                    Ok(entries) => { println!("{path}: ok ({} entries)", entries.len()); all.extend(entries); }
+                    Err(errs) => {
+                        bad = true;
+                        for e in errs { eprintln!("{path}: {e}"); }
+                    }
+                }
+            }
+            let dup_errs = debloat_mac::catalog::validate(&all);
+            if !dup_errs.is_empty() {
+                bad = true;
+                for e in dup_errs { eprintln!("merged catalog: {e}"); }
+            }
+            if bad { std::process::exit(1); }
+            println!("catalog-load ok: {} total entries", all.len());
+        }
         "apply" => {
             let (Some(atlas_path), Some(p)) = (args.get(1), args.get(2)) else { usage() };
             let Some(journal_path) = arg(&args, "--journal") else { eprintln!("--journal <file> required"); std::process::exit(2); };
             let Some(profile) = Profile::parse(p) else { eprintln!("bad profile {p}"); std::process::exit(2); };
-            let _ = profile; // profile is advisory in MAC-6 pilot; dispositions govern
             let mut atlas = load(atlas_path);
             if args.iter().any(|a| a == "--pilot") {
                 // Pilot qualification is build-scoped; refuse if the atlas
@@ -153,24 +184,40 @@ fn main() {
                 }
                 apply(&pilot, &mut atlas.records);
             }
+            // The capability plan is authoritative: only ids it selects
+            // under this profile may become actions. build_plan then
+            // re-checks disposition/mechanism/qualification per record.
+            let cap = debloat_mac::planner::plan_capabilities(
+                &atlas, profile, &[], args.iter().any(|a| a == "--experimental"));
+            if cap.actions.is_empty() {
+                eprintln!("apply: capability plan selected nothing ({} blocked, {} retained)",
+                    cap.blocked.len(), cap.mandatory_retained.len());
+                std::process::exit(1);
+            }
+            let selected: std::collections::HashSet<String> =
+                cap.actions.iter().map(|a| a.id.clone()).collect();
+            let records: Vec<_> = atlas.records.iter()
+                .filter(|r| selected.contains(&r.id))
+                .cloned().collect();
             let backend = debloat_mac::launchctl_backend::LaunchctlBackend;
             let domain = format!("gui/{}", uid());
-            // Only records already classified suppressible+qualified+mechanism
-            // can act; build_plan refuses everything else. The atlas from
-            // `inventory` is unclassified, so in practice apply refuses
-            // unless a catalog has qualified the records.
-            let (actions, refusals) = debloat_mac::transaction::build_plan(&atlas.records, &|_| domain.clone(), &backend);
+            let (actions, refusals) = debloat_mac::transaction::build_plan(&records, &|_| domain.clone(), &backend);
             for r in &refusals { eprintln!("refused: {r}"); }
             if actions.is_empty() {
-                eprintln!("apply: nothing to do ({} refusals)", refusals.len());
+                eprintln!("apply: capability plan selected records but none are launchctl-disable actions");
                 std::process::exit(1);
             }
             let mut journal = debloat_mac::transaction::Journal { actions: actions.clone(), applied: vec![], committed: false };
+            let persist = |j: &debloat_mac::transaction::Journal| {
+                if let Err(e) = std::fs::write(journal_path, j.to_json()) {
+                    eprintln!("journal write failed: {e}");
+                    std::process::exit(1);
+                }
+            };
             // Write journal BEFORE mutating, so an interruption is recoverable.
-            std::fs::write(journal_path, journal.to_json()).unwrap_or_else(|e| { eprintln!("cannot write journal: {e}"); std::process::exit(1); });
-            match debloat_mac::transaction::apply(&actions, &backend, &mut journal) {
+            persist(&journal);
+            match debloat_mac::transaction::apply(&actions, &backend, &mut journal, &persist) {
                 Ok(outcomes) => {
-                    std::fs::write(journal_path, journal.to_json()).ok();
                     for o in &outcomes { println!("{o:?}"); }
                     let problems = debloat_mac::transaction::verify(&journal, &backend);
                     if problems.is_empty() {
@@ -182,7 +229,6 @@ fn main() {
                 }
                 Err((msg, rollback)) => {
                     eprintln!("apply failed: {msg}");
-                    std::fs::write(journal_path, journal.to_json()).ok();
                     for o in &rollback { println!("rollback: {o:?}"); }
                     std::process::exit(1);
                 }
@@ -193,8 +239,14 @@ fn main() {
             let text = std::fs::read_to_string(journal_path).unwrap_or_else(|e| { eprintln!("cannot read journal: {e}"); std::process::exit(1); });
             let journal = debloat_mac::transaction::Journal::from_json(&text).unwrap_or_else(|e| { eprintln!("bad journal: {e}"); std::process::exit(1); });
             let backend = debloat_mac::launchctl_backend::LaunchctlBackend;
-            for o in debloat_mac::transaction::restore(&journal, &backend) { println!("{o:?}"); }
-            println!("restore ok");
+            let outcomes = debloat_mac::transaction::restore(&journal, &backend);
+            for o in &outcomes { println!("{o:?}"); }
+            if debloat_mac::transaction::restore_all_ok(&outcomes) {
+                println!("restore ok");
+            } else {
+                eprintln!("restore FAILED: some prior states were not restored");
+                std::process::exit(1);
+            }
         }
         "verify" => {
             let Some(journal_path) = args.get(1) else { usage() };

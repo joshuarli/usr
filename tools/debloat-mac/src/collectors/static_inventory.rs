@@ -58,17 +58,60 @@ fn push_error(state: &mut State, path: &Path, error: String) {
     state.errors.push(CollectorError { path: path.display().to_string(), error });
 }
 
-/// Mach-O magic (first 4 bytes, as stored) -> arch label.
-/// Note: the magic alone cannot distinguish arm64 from x86_64 for
-/// 64-bit Mach-O; the convention here is little-endian 64-bit = arm64,
-/// big-endian 64-bit = x86_64, matching the common fixture layout.
-fn macho_arch(b: &[u8]) -> Option<&'static str> {
-    match b {
-        [0xFE, 0xED, 0xFA, 0xCE, ..] => Some("x86"),
-        [0xFE, 0xED, 0xFA, 0xCF, ..] => Some("x86_64"),
-        [0xCE, 0xFA, 0xED, 0xFE, ..] => Some("i386"),
-        [0xCF, 0xFA, 0xED, 0xFE, ..] => Some("arm64"),
-        [0xCA, 0xFE, 0xBA, 0xBE, ..] | [0xBE, 0xBA, 0xFE, 0xCA, ..] => Some("universal"),
+/// CPU type (Mach-O header bytes 4..8, endianness from magic) -> arch label.
+/// The magic alone is NOT sufficient: arm64 and x86_64 share the same
+/// 64-bit magic and differ only in `cputype`. Read cputype from the header;
+/// for fat binaries (0xcafebabe / 0xcafebabf), read the fat_arch table and
+/// report the set of architectures present.
+const CPU_TYPE_X86: u32 = 7;
+const CPU_TYPE_X86_64: u32 = 0x01000007;
+const CPU_TYPE_ARM: u32 = 12;
+const CPU_TYPE_ARM64: u32 = 0x0100000c;
+
+fn cpu_type_label(cpu: u32) -> Option<&'static str> {
+    match cpu {
+        CPU_TYPE_X86 => Some("x86"),
+        CPU_TYPE_X86_64 => Some("x86_64"),
+        CPU_TYPE_ARM => Some("arm"),
+        CPU_TYPE_ARM64 => Some("arm64"),
+        _ => None,
+    }
+}
+
+fn macho_arches(b: &[u8]) -> Option<Vec<&'static str>> {
+    match b.get(0..4)? {
+        [0xFE, 0xED, 0xFA, 0xCE, ..] | [0xCE, 0xFA, 0xED, 0xFE, ..] => {
+            // Thin 32-bit: bytes 4..8 little-endian for CE FA ED FE, big-endian for FE ED FA CE.
+            let cpu = if b[0] == 0xFE {
+                u32::from_be_bytes(b[4..8].try_into().ok()?)
+            } else {
+                u32::from_le_bytes(b[4..8].try_into().ok()?)
+            };
+            cpu_type_label(cpu).map(|a| vec![a])
+        }
+        [0xFE, 0xED, 0xFA, 0xCF, ..] | [0xCF, 0xFA, 0xED, 0xFE, ..] => {
+            let cpu = if b[0] == 0xFE {
+                u32::from_be_bytes(b[4..8].try_into().ok()?)
+            } else {
+                u32::from_le_bytes(b[4..8].try_into().ok()?)
+            };
+            cpu_type_label(cpu).map(|a| vec![a])
+        }
+        [0xCA, 0xFE, 0xBA, 0xBE, ..] | [0xBE, 0xBA, 0xFE, 0xCA, ..] => {
+            // Fat: nfat_arch at 4..8 (BE), then fat_arch entries of 20 bytes.
+            let n = u32::from_be_bytes(b[4..8].try_into().ok()?) as usize;
+            let mut arches = Vec::new();
+            let mut off = 8usize;
+            for _ in 0..n {
+                if off + 4 > b.len() { return None; }
+                let cpu = u32::from_be_bytes(b[off..off + 4].try_into().ok()?);
+                if let Some(label) = cpu_type_label(cpu) {
+                    if !arches.contains(&label) { arches.push(label); }
+                }
+                off += 20;
+            }
+            if arches.is_empty() { None } else { Some(arches) }
+        }
         _ => None,
     }
 }
@@ -135,11 +178,7 @@ fn visit_symlink(path: &Path, build: &BuildId, state: &mut State) {
     if state.visited.contains(&canonical) {
         // Already recorded: keep the alias as an edge, no duplicate.
         if let Some(&idx) = state.by_canonical.get(&canonical) {
-            state.records[idx].edges.push(Edge {
-                kind: "symlink-to".into(),
-                target: path.display().to_string(),
-                evidence: EvidenceKind::Observed,
-            });
+            state.records[idx].edges.push(Edge::new(EdgeKind::SymlinkTo, path.display().to_string(), EvidenceKind::Observed));
         }
         return;
     }
@@ -188,21 +227,50 @@ fn visit_dir(path: &Path, build: &BuildId, state: &mut State, canonical_hint: Op
     }
 }
 
+/// Locate a bundle's Info.plist across the layouts Apple ships:
+/// `Contents/Info.plist` (apps, extensions, XPC), and for frameworks
+/// `Versions/<n>/Resources/Info.plist` (versioned) or
+/// `Versions/Current/Resources/Info.plist`. Returns (path, bytes).
+fn find_info_plist(path: &Path) -> Option<(PathBuf, Vec<u8>)> {
+    let direct = path.join("Contents").join("Info.plist");
+    if let Ok(bytes) = std::fs::read(&direct) { return Some((direct, bytes)); }
+    let versions = path.join("Versions");
+    if let Ok(rd) = std::fs::read_dir(&versions) {
+        let mut candidates: Vec<PathBuf> = rd.filter_map(|e| e.ok()).map(|e| e.path())
+            .filter(|p| p.is_dir())
+            .map(|p| p.join("Resources").join("Info.plist"))
+            .collect();
+        candidates.sort();
+        for c in candidates {
+            if let Ok(bytes) = std::fs::read(&c) { return Some((c, bytes)); }
+        }
+    }
+    None
+}
+
 /// Returns true when a bundle record was created.
 fn process_bundle(path: &Path, kind: Kind, build: &BuildId, state: &mut State, canonical: &Path) -> bool {
-    let info = path.join("Contents").join("Info.plist");
-    let xml = match std::fs::read_to_string(&info) {
-        Ok(x) => Some(x),
-        Err(e) => {
-            if kind != Kind::XpcService {
-                push_error(state, &info, e.to_string());
-                return false;
-            }
-            None // .xpc without Info.plist still yields a record below
+    // XML or binary Info.plist; both layouts are read.
+    let info = find_info_plist(path);
+    let mut xml: Option<String> = None;
+    let mut bplist: Option<crate::collectors::bplist::BPlist> = None;
+    let info_source = info.as_ref().map(|(p, bytes)| {
+        if bytes.starts_with(b"bplist00") {
+            bplist = crate::collectors::bplist::parse(bytes).ok();
+            format!("binary:{}", p.display())
+        } else {
+            xml = Some(String::from_utf8_lossy(bytes).into_owned());
+            format!("xml:{}", p.display())
         }
-    };
-    let identifier = xml.as_deref().and_then(|x| plist_get(x, "CFBundleIdentifier"));
-    let executable = xml.as_deref().and_then(|x| plist_get(x, "CFBundleExecutable"));
+    });
+    if info.is_none() && kind != Kind::XpcService {
+        push_error(state, &path.join("Contents").join("Info.plist"), "no Info.plist found".into());
+        return false;
+    }
+    let identifier = xml.as_deref().and_then(|x| plist_get(x, "CFBundleIdentifier"))
+        .or_else(|| bplist.as_ref().and_then(|p| p.strings.get("CFBundleIdentifier").cloned()));
+    let executable = xml.as_deref().and_then(|x| plist_get(x, "CFBundleExecutable"))
+        .or_else(|| bplist.as_ref().and_then(|p| p.strings.get("CFBundleExecutable").cloned()));
     let id = match &identifier {
         Some(id) if !id.is_empty() => id.clone(),
         _ => format!("{}:{}", kind.as_str(), path.display()),
@@ -211,16 +279,23 @@ fn process_bundle(path: &Path, kind: Kind, build: &BuildId, state: &mut State, c
     record.evidence.push(Evidence {
         kind: EvidenceKind::Observed,
         source: "static:plist".into(),
-        detail: if xml.is_some() { "Contents/Info.plist".into() } else { "directory listing".into() },
+        detail: info_source.unwrap_or_else(|| "directory listing".into()),
     });
     if let Some(exe) = executable {
-        record.edges.push(Edge { kind: "executable".into(), target: exe, evidence: EvidenceKind::Observed });
+        record.edges.push(Edge::new(EdgeKind::Executable, exe, EvidenceKind::Observed));
     }
     if kind == Kind::XpcService {
         // MachServices from Info.plist and from Contents/Library/Services/*.plist.
         if let Some(x) = &xml {
             for svc in plist_all(x, "MachServices") {
-                record.edges.push(Edge { kind: "mach-service".into(), target: svc, evidence: EvidenceKind::Observed });
+                record.edges.push(Edge::new(EdgeKind::MachService, svc, EvidenceKind::Observed));
+            }
+        }
+        if let Some(bp) = &bplist {
+            if let Some(keys) = bp.dict_keys.get("MachServices") {
+                for svc in keys {
+                    record.edges.push(Edge::new(EdgeKind::MachService, svc.clone(), EvidenceKind::Observed));
+                }
             }
         }
         let services = path.join("Contents").join("Library").join("Services");
@@ -230,10 +305,23 @@ fn process_bundle(path: &Path, kind: Kind, build: &BuildId, state: &mut State, c
                 .collect();
             plists.sort();
             for plist in plists {
-                match std::fs::read_to_string(&plist) {
-                    Ok(x) => {
-                        for svc in plist_all(&x, "MachServices") {
-                            record.edges.push(Edge { kind: "mach-service".into(), target: svc, evidence: EvidenceKind::Observed });
+                match std::fs::read(&plist) {
+                    Ok(bytes) if bytes.starts_with(b"bplist00") => {
+                        if let Ok(bp) = crate::collectors::bplist::parse(&bytes) {
+                            if let Some(keys) = bp.dict_keys.get("MachServices") {
+                                for svc in keys {
+                                    record.edges.push(Edge::new(EdgeKind::MachService, svc.clone(), EvidenceKind::Observed));
+                                }
+                            }
+                        } else {
+                            push_error(state, &plist, "bplist parse failed".into());
+                        }
+                    }
+                    Ok(bytes) => {
+                        if let Ok(x) = String::from_utf8(bytes) {
+                            for svc in plist_all(&x, "MachServices") {
+                                record.edges.push(Edge::new(EdgeKind::MachService, svc, EvidenceKind::Observed));
+                            }
                         }
                     }
                     Err(e) => push_error(state, &plist, e.to_string()),
@@ -262,24 +350,25 @@ fn process_file(path: &Path, canonical: &Path, build: &BuildId, state: &mut Stat
         state.records.push(record);
         return;
     }
-    let mut head = [0u8; 4];
+    let mut head = [0u8; 4096];
     let file = match std::fs::File::open(path) {
         Ok(f) => f,
         Err(e) => { push_error(state, path, e.to_string()); return; }
     };
     use std::io::Read;
     let mut file = file;
-    match file.read_exact(&mut head) {
-        Ok(()) => {}
-        Err(_) => return, // short / non-regular file: not a Mach-O
-    }
-    let Some(arch) = macho_arch(&head) else { return };
+    let n = match file.read(&mut head) {
+        Ok(n) => n,
+        Err(_) => return, // non-regular file: not a Mach-O
+    };
+    if n < 8 { return; }
+    let Some(arches) = macho_arches(&head[..n]) else { return };
     let mut record = base_record(format!("executable:{}", path.display()), Kind::Executable, build, path.display().to_string());
-    record.capabilities = vec![format!("arch:{arch}")];
+    record.capabilities = arches.iter().map(|a| format!("arch:{a}")).collect();
     record.evidence.push(Evidence {
         kind: EvidenceKind::Observed,
-        source: "static:magic".into(),
-        detail: format!("Mach-O magic, arch {arch}"),
+        source: "static:header".into(),
+        detail: format!("Mach-O cputype: {}", arches.join(", ")),
     });
     state.by_canonical.insert(canonical.to_path_buf(), state.records.len());
     state.records.push(record);

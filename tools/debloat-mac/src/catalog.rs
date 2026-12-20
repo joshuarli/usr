@@ -4,6 +4,8 @@
 //! Validation rejects unproven eligibility, missing provenance, duplicates,
 //! and build assumptions outside the entry's declared builds.
 
+pub mod data;
+
 use crate::model::{BuildId, Disposition, Evidence, EvidenceKind, Kind, Record};
 use std::collections::{BTreeMap, HashMap, HashSet};
 

@@ -51,7 +51,7 @@ fn record_json(r: &Record, out: &mut String) {
     for (i, e) in r.edges.iter().enumerate() {
         if i > 0 { out.push(','); }
         out.push_str("{\"kind\":");
-        esc(&e.kind, out);
+        esc(e.kind.as_str(), out);
         out.push_str(",\"target\":");
         esc(&e.target, out);
         out.push_str(",\"evidence\":");
@@ -290,7 +290,8 @@ fn record_from_json(r: &Json) -> Result<Record, String> {
     if let Some(arr) = r.get("edges").and_then(Json::as_arr) {
         for e in arr {
             edges.push(crate::model::Edge {
-                kind: e.get("kind").and_then(Json::as_str).unwrap_or("").to_string(),
+                kind: crate::model::EdgeKind::parse(e.get("kind").and_then(Json::as_str).unwrap_or(""))
+                    .unwrap_or(crate::model::EdgeKind::Alias),
                 target: e.get("target").and_then(Json::as_str).unwrap_or("").to_string(),
                 evidence: EvidenceKind::parse(e.get("evidence").and_then(Json::as_str).unwrap_or("unknown"))
                     .unwrap_or(EvidenceKind::Unknown),

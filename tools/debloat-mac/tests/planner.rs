@@ -6,7 +6,7 @@ fn rec(id: &str, disp: Disposition, qualified: bool, caps: Vec<&str>, edges: Vec
         id: id.into(), kind: Kind::LaunchdAgent, build: BuildId::new("27.2.1", "26B131"),
         location: format!("user:{id}"), owning_bundle: None, purpose: None,
         capabilities: caps.into_iter().map(str::to_string).collect(),
-        edges: edges.into_iter().map(|t| Edge { kind: "depends-on".into(), target: t.into(), evidence: EvidenceKind::Observed }).collect(),
+        edges: edges.into_iter().map(|t| Edge::new(debloat_mac::model::EdgeKind::DependsOn, t, EvidenceKind::Observed)).collect(),
         evidence: vec![Evidence { kind: EvidenceKind::Observed, source: "test".into(), detail: String::new() }],
         security: "unknown".into(), disposition: disp,
         mechanism: if mech { Some("launchctl-disable".into()) } else { None },

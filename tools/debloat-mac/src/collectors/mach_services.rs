@@ -55,9 +55,7 @@ pub fn collect_mach_services(root: &Path, domain: &str, build: &BuildId) -> (Vec
             owning_bundle: owners.first().cloned(),
             purpose: None,
             capabilities: vec!["mach-service".into()],
-            edges: owners.into_iter().map(|o| crate::model::Edge {
-                kind: "registered-by".into(), target: o, evidence: EvidenceKind::Observed,
-            }).collect(),
+            edges: owners.into_iter().map(|o| crate::model::Edge::new(crate::model::EdgeKind::Registers, o, EvidenceKind::Observed)).collect(),
             evidence: vec![Evidence {
                 kind: EvidenceKind::Observed, source: "launchd:MachServices".into(),
                 detail: format!("{domain} plists"), 
