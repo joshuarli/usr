@@ -506,7 +506,8 @@ proc generated_policy_has_distinct_root_and_native_domains(fx: Fixture) -> Resul
       xsh_test.expect(harness[route.executor], f"{route.executor} is disabled")?
       if route.executor == "pi" {
         xsh_test.expect(route.provider != "devin", "Devin is native-only")?
-        xsh_test.expect(harness[route.provider], f"{route.provider} is disabled")?
+        let provider_switch = if route.provider == "vercel-ai-gateway" { "vercel-token-pass" } else { route.provider }
+        xsh_test.expect(harness[provider_switch], f"{route.provider} is disabled")?
       }
       if route.executor == "codex" {
         xsh_test.expect(harness["codex-bridge-worker"], "Codex bridge workers are disabled")?
@@ -516,8 +517,10 @@ proc generated_policy_has_distinct_root_and_native_domains(fx: Fixture) -> Resul
       }
     }
   }
-  let expert_routes = routes_for("expert")?
-  xsh_test.expect(expert_routes.len() <= 1 and (expert_routes.is_empty() or (expert_routes[0].provider == "openrouter" and expert_routes[0].executor == "pi")), "more than one expert route")?
+  let expert_providers = [route.provider for route in routes_for("expert")? if route.executor == "pi"]
+  xsh_test.expect(expert_providers.len() == routes_for("expert")?.len(), "an expert route is not a Pi route")?
+  let expected_providers = [name for name in ["vercel-ai-gateway", "openrouter"] if name in expert_providers]
+  xsh_test.expect(expert_providers == expected_providers, f"unexpected expert providers {json.encode(expert_providers)?}")?
   xsh_test.expect("antigravity" not in executors, "antigravity is a root route")?
   xsh_test.expect("god" not in pmap(policy, ["rootRoutes"])?.keys(), "god is a root route")?
   route_table()?
