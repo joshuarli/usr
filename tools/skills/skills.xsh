@@ -241,14 +241,14 @@ proc encoded_skill(repo: Path, skill: Skill, refs: List[Str], indent: Str) -> Re
   Ok("{\n" + fields.join(separator: ",\n") + "\n" + indent + "}")
 }
 proc drive(repo: Path, argv: List[Str]) -> Result[Int, Error] {
-  if argv.len() == 0 { return Err(fail("usage: skills.ts <list|show|refs|check|generate> [id] [--json|--check] [--root DIR]")) }
+  if argv.len() == 0 { return Err(fail("usage: skills.sh <list|show|refs|check|generate> [id] [--json|--check] [--root DIR]")) }
   let command: Action = match argv[0] {
     "list" => .ListSkills
     "show" => .ShowSkill
     "refs" => .ListReferences
     "check" => .CheckSkills
     "generate" => .GenerateAdapters
-    else => { return Err(fail("usage: skills.ts <list|show|refs|check|generate> [id] [--json|--check] [--root DIR]")) }
+    else => { return Err(fail("usage: skills.sh <list|show|refs|check|generate> [id] [--json|--check] [--root DIR]")) }
   }
   var root = fp"{repo}/dotfiles/base/.agents/skills"
   var words: List[Str] = []
@@ -270,7 +270,7 @@ proc drive(repo: Path, argv: List[Str]) -> Result[Int, Error] {
   let listing: List[Action] = [.ListSkills, .ShowSkill, .ListReferences]
   let singular: List[Action] = [.ShowSkill, .ListReferences]
   if (as_json and command not in listing) or (check_only and command != .GenerateAdapters) or words.len() != (if command in singular { 1 } else { 0 }) {
-    return Err(fail("usage: skills.ts <list|show|refs|check|generate> [id] [--json|--check] [--root DIR]"))
+    return Err(fail("usage: skills.sh <list|show|refs|check|generate> [id] [--json|--check] [--root DIR]"))
   }
   let skills = parse(repo, root)?
   let ids = [skill.id for skill in skills]
