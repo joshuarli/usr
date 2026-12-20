@@ -56,27 +56,27 @@ proc leftovers(f: Fixture, pattern: Str) -> Result[Unit, Error] {
 }
 
 proc ecount_checks_all_stages(f: Fixture) -> Result[Unit, Error] {
-  stub(f, "fd", r"printf 'a.PDF\nb.pdf\nc.txt\n'")?
+  stub(f, "rg", r"printf 'a.PDF\nb.pdf\nc.txt\n'")?
   let result = invoke(f, "ecount")?
   xsh_test.same_int(result.err, result.code, 0)?
   xsh_test.has("count", result.out, "2 pdf")?
   let stages = [
-    Stage(name: "fd", body: "echo a.pdf; exit 23"), Stage(name: "awk", body: "echo pdf; exit 23"),
+    Stage(name: "rg", body: "echo a.pdf; exit 23"), Stage(name: "awk", body: "echo pdf; exit 23"),
     Stage(name: "sort", body: "echo pdf; exit 23"), Stage(name: "uniq", body: "echo '1 pdf'; exit 23"),
   ]
   for stage in stages {
     stub(f, stage.name, stage.body)?
     fails(stage.name, invoke(f, "ecount")?)?
     unstub(f, stage.name)?
-    if stage.name == "fd" {
-      stub(f, "fd", "echo a.pdf")?
+    if stage.name == "rg" {
+      stub(f, "rg", "echo a.pdf")?
     }
   }
   leftovers(f, "ecount.*")
 }
 
 proc ecount_signal_cleans_up_and_preserves_signal(f: Fixture) -> Result[Unit, Error] {
-  stub(f, "fd", r"""kill -TERM "$PPID"
+  stub(f, "rg", r"""kill -TERM "$PPID"
 """)?
   let result = invoke(f, "ecount")?
   xsh_test.same_int("status", result.code, -15)?
