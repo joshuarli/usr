@@ -141,7 +141,7 @@ const SKILL_PATHS = ["dotfiles/base/.agents/skills/", ".agents/skills/", "tools/
 const CONTRACT_PROJECTIONS = ["dotfiles/base/.copilot/copilot-instructions.md",
   "dotfiles/base/.config/devin/AGENTS.md", "dotfiles/base/.config/muse/AGENTS.md", "dotfiles/base/.config/opencode/AGENTS.md",
   "dotfiles/base/.dsh/AGENTS.md", "dotfiles/base/.fx/AGENTS.md", "dotfiles/base/.gemini/config/AGENTS.md", "dotfiles/base/.pi/agent/AGENTS.md"]
-const CONTRACTS = ["dotfiles/base/.agents/instructions/", "dotfiles/base/.codex/AGENTS.override.md", "dotfiles/base/.claude/CLAUDE.md",
+const CONTRACTS = ["dotfiles/base/.agents/instructions/", "dotfiles/base/.omp/agent/", "dotfiles/base/.codex/AGENTS.override.md", "dotfiles/base/.claude/CLAUDE.md",
   @CONTRACT_PROJECTIONS]
 const GENERATED_POLICY = [@CONTRACT_PROJECTIONS, "dotfiles/base/.agents/instructions/lean.md", "dotfiles/base/.agents/instructions/lean.claude.md",
   "dotfiles/base/.agents/instructions/normal.claude.md", "dotfiles/base/.agents/instructions/AGENTS.md",

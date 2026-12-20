@@ -9,6 +9,7 @@ Load one user contract, not a normal contract plus model-specific corrections. N
 | Claude Code, any other or missing model | [Normal, Claude projection](../dotfiles/base/.agents/instructions/normal.claude.md) |
 | Codex, any other or missing model | [Normal](../dotfiles/base/.agents/instructions/AGENTS.md) |
 | Claude Code subagent, any model | [Child](../dotfiles/base/.agents/instructions/child.claude.md) |
+| Oh My Pi | [Normal](../dotfiles/base/.agents/instructions/AGENTS.md), linked as `~/.omp/agent/AGENTS.md` |
 | Other harnesses | Their own normal projection at the path in [agent setup](agent-setup.md) |
 
 Edit only `lean.md`, `AGENTS.md` and `child.claude.md` in `dotfiles/base/.agents/instructions/`; the other contracts are projections of the first two. `make generate` copies each source and rewrites its `delegation`, `routing-advice` and `shared-rules` blocks, so no session carries another harness's routing exceptions. The `shared-rules` text comes from [`contract-rules.ts`](../tools/policy/contract-rules.ts), so both contracts state those rules once. `make check-generated` rejects a hand-edited projection.
