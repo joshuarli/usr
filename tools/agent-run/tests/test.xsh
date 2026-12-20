@@ -1552,7 +1552,19 @@ proc test_claude_only_mcp(launcher: Path, scratch: Path) -> Result[Unit, Error] 
   let places = [line for line in r.claude_log.read_text()?.lines() if line.starts_with("PWD=")]
   assert_true(f"the lane keeps a directory of its own: {places.join(" ")}", places.len() == 2 and places[0] == places[1] and "/tmp/agent-run." in places[0])?
   # This fails if the directory is not empty.
-  Path(places[0].byte_slice("PWD=".byte_len())).remove_dir()?
+  let own_place = Path(places[0].byte_slice("PWD=".byte_len()))
+  own_place.remove_dir()?
+  # What somebody else could put there afterwards: a link, or a directory of their own.
+  own_place.symlink(to: r.root)?
+  let uid = run.text id -u?
+  let run_dir = [line.byte_slice("run=".byte_len()).replace("'", with: "") for line in script.lines() if line.starts_with("run=")][0]
+  for entered in if uid.trim() == "0" { [own_place] } else { [own_place, p"/usr"] } {
+    fp"{run_dir}/nowhere".write(f"{entered}\n")?
+    let _ = env (rig_env(r, own)) { run.text sh -c $script }?
+    let later = [line for line in r.claude_log.read_text()?.lines() if line.starts_with("PWD=")]
+    assert_true(f"a turn does not start in {entered}: {later.join(" ")}", later == places)?
+  }
+  own_place.remove()?
   for line in launches {
     for part in ["[--restricted]", "[--tools][]", "[--strict-mcp-config]", f"[--mcp-config][{out}/mcp.json]", "[--permission-mode][dontAsk]", "[--allowedTools][mcp__environment]"] {
       assert_true(f"every turn has {part}: {line}", part in line)?

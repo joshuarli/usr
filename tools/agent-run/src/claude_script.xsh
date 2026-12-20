@@ -25,6 +25,8 @@ const NOWHERE = r"""nowhere=/var/empty
 if [ ! -d "$nowhere" ] || [ -n "$(ls -A "$nowhere" 2>&1)" ]; then
   [ -s "$run/nowhere" ] || mktemp -d /tmp/agent-run.XXXXXX > "$run/nowhere"
   nowhere=$(cat "$run/nowhere")
+  # Others can write to /tmp, and make something else there once the directory is gone.
+  [ ! -L "$nowhere" ] && [ -O "$nowhere" ] || nowhere=
 fi
 [ -n "$nowhere" ] && cd "$nowhere" """
 
