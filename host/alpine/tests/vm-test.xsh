@@ -1,7 +1,9 @@
 ##! Offline unit tests for the Alpine VM helpers: QMP typing, target and
-##! firmware selection, guest argv construction, and checkpoint provenance.
+##! firmware selection, guest argv construction, checkpoint provenance, and the
+##! packages a disk build may have.
 
 use vmlib.vm
+use store
 use vm_qemu
 
 error VmTestError = Failed
@@ -127,10 +129,65 @@ proc provenance_tests() -> Result[Unit, Error] {
   Ok(())
 }
 
+pure repeated(text: Str, count: Int) -> Str {
+  [text for _ in range(count)].join("")
+}
+
+proc list_tests() -> Result[Unit, Error] {
+  let one = repeated("1", 64)
+  let two = repeated("2", 64)
+  let old = store.parse(f"edge/main/b-1.apk {one}\nedge/main/a.apk {one}\n")?
+  same("a list is written in order", store.render(old), f"edge/main/a.apk {one}\nedge/main/b-1.apk {one}\n")?
+  let new = store.parse(f"edge/main/a.apk {two}\nedge/main/b-2.apk {one}\n")?
+  same("difference", store.difference(old, new).join("\n"), "- edge/main/b-1.apk\n+ edge/main/b-2.apk\n+ edge/main/a.apk (new content)")?
+  for bad in [f"../a {one}", f"edge/../a {one}", f"/etc/passwd {one}", f"edge//a {one}", f"a b {one}", "a 123", f"a {one}\na {two}"] {
+    match store.parse(bad) {
+      Err(_) => {}
+      Ok(_) => { return Err(VmTestError.Failed(f"accepted the list {bad}")) }
+    }
+  }
+  Ok()
+}
+
+type Answer = {text: Str, refused: Str}
+
+proc asked(scratch: Path, request: Str) -> Result[Answer, Error] {
+  let vm_dir = fp"{path.absolute(process.script_path()?)?.parent()}/../vm".resolve()?
+  let refused = fp"{scratch}/refused"
+  refused.write("")?
+  let input = fp"{scratch}/request"
+  input.write(request)?
+  let out = run.capture --text sh fp"{vm_dir}/module.sh" run fp"{vm_dir}/serve.xsh" fp"{scratch}/list" fp"{scratch}/store" $refused < $input?
+  Ok(Answer(text: out.stdout, refused: refused.read_text()?))
+}
+
+proc serve_tests() -> Result[Unit, Error] {
+  let scratch = fp"{path.absolute(p".work/tmp")?}/vm-test-serve"
+  fp"{scratch}/store".mkdir(parents: true)?
+  defer { let _ = scratch.remove() }
+  let content = repeated("package", 400000)
+  let sha256 = bytes.from_text(content).sha256().hex()
+  fp"{scratch}/store/{sha256}".write(content)?
+  fp"{scratch}/list".write(f"edge/main/a+b.apk {sha256}\nedge/main/damaged.apk {repeated("1", 64)}\n")?
+  fp"{scratch}/store/{repeated("1", 64)}".write("other bytes")?
+  for target in ["/alpine/edge/main/a+b.apk", "/alpine/edge/main/a%2Bb.apk"] {
+    let got = asked(scratch, f"GET {target} HTTP/1.1\r\nHost: x\r\n\r\n")?
+    expect(got.text == f"HTTP/1.1 200 OK\r\nContent-Length: {content.byte_len()}\r\nConnection: close\r\n\r\n{content}", f"{target} was not sent whole")?
+    same("nothing refused", got.refused, "")?
+  }
+  for target in ["/alpine/edge/main/other.apk", "/alpine/../list", "/alpine/%2e%2e/list", "/list"] {
+    let got = asked(scratch, f"GET {target} HTTP/1.1\r\n\r\n")?
+    expect(got.text.starts_with("HTTP/1.1 404 "), f"{target} was answered with {got.text}")?
+    same("a refused request is recorded", got.refused, f"GET {target} HTTP/1.1\n")?
+  }
+  same("a damaged file is not sent", asked(scratch, "GET /alpine/edge/main/damaged.apk HTTP/1.1\r\n\r\n")?.text, "")?
+  Ok()
+}
+
 proc main() -> Result[Int, Error] {
   var failed: List[Str] = []
-  let names = ["qcode", "type steps", "targets and firmware", "argv", "vars store", "provenance"]
-  let outcomes = [qcode_tests(), type_steps_tests(), target_and_firmware_tests(), argv_tests(), vars_store_tests(), provenance_tests()]
+  let names = ["qcode", "type steps", "targets and firmware", "argv", "vars store", "provenance", "package lists", "package server"]
+  let outcomes = [qcode_tests(), type_steps_tests(), target_and_firmware_tests(), argv_tests(), vars_store_tests(), provenance_tests(), list_tests(), serve_tests()]
   for i in range(names.len()) {
     match outcomes[i] {
       Ok(_) => print f"ok: {names[i]}"
