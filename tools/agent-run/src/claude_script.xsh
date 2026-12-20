@@ -18,8 +18,15 @@ export type OnlyMcp = {
 }
 
 # Claude Code tells its model the working directory and the state of the repository around it. An agent whose tools act
-# elsewhere gets a directory that says nothing. / is for systems that have no such empty one.
-const NOWHERE = "cd /var/empty 2>/dev/null || cd /"
+# elsewhere gets an empty directory that says nothing. It also puts files of the working directory into a prompt that
+# names them with @, so this is never a directory above others. Claude Code finds a session only in the directory where
+# it began, so a lane keeps the one that it made.
+const NOWHERE = r"""nowhere=/var/empty
+if [ ! -d "$nowhere" ] || [ -n "$(ls -A "$nowhere" 2>&1)" ]; then
+  [ -s "$run/nowhere" ] || mktemp -d /tmp/agent-run.XXXXXX > "$run/nowhere"
+  nowhere=$(cat "$run/nowhere")
+fi
+[ -n "$nowhere" ] && cd "$nowhere" """
 
 ## What one turn needs to run.
 export type TurnSpec = {
@@ -223,7 +230,7 @@ export proc turn_script(spec: TurnSpec) -> Str {
   script = fill(script, "PATH", runner.REMOTE_PATH)
   script = fill(script, "RUN", q(spec.run_dir))
   script = fill(script, "TURNDIR", q(dir))
-  script = fill(script, "ENTER", if spec.only_mcp == null { f"cd {q(spec.cwd)}" } else { NOWHERE })
+  script = fill(script, "ENTER", if spec.only_mcp == null { f"cd {q(spec.cwd)}" } else { NOWHERE.trim() })
   script = fill(script, "HEADLESS", q(HEADLESS_NOTE))
   script = fill(script, "BRIEF", q(spec.brief))
   script = fill(script, "PROMPT", q(prompt))

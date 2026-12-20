@@ -1542,7 +1542,17 @@ proc test_claude_only_mcp(launcher: Path, scratch: Path) -> Result[Unit, Error] 
   let logged = r.claude_log.read_text()?.lines()
   let launches = [line for line in logged if line.starts_with("ARGS=")]
   assert_eq_int("two turns ran", launches.len(), 2)?
-  for line in logged { if line.starts_with("PWD=") { assert_true(f"Claude Code starts where nothing tells of this machine: {line}", line in ["PWD=/var/empty", "PWD=/private/var/empty", "PWD=/"])? } }
+  for line in logged { if line.starts_with("PWD=") { assert_true(f"Claude Code starts where nothing tells of this machine: {line}", line in ["PWD=/var/empty", "PWD=/private/var/empty"] or "/tmp/agent-run." in line)? } }
+  # The same turn on a system without /var/empty, twice.
+  let script = fp"{out}/remote-exec-turn-1.sh".read_text()?.replace("/var/empty", with: f"{r.root}/absent")
+  r.claude_log.write("")?
+  for _ in [1, 2] {
+    let _ = env (rig_env(r, own)) { run.text sh -c $script }?
+  }
+  let places = [line for line in r.claude_log.read_text()?.lines() if line.starts_with("PWD=")]
+  assert_true(f"the lane keeps a directory of its own: {places.join(" ")}", places.len() == 2 and places[0] == places[1] and "/tmp/agent-run." in places[0])?
+  # This fails if the directory is not empty.
+  Path(places[0].byte_slice("PWD=".byte_len())).remove_dir()?
   for line in launches {
     for part in ["[--restricted]", "[--tools][]", "[--strict-mcp-config]", f"[--mcp-config][{out}/mcp.json]", "[--permission-mode][dontAsk]", "[--allowedTools][mcp__environment]"] {
       assert_true(f"every turn has {part}: {line}", part in line)?
