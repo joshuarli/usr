@@ -190,9 +190,9 @@ pure retired(row: links.Finding, own: Str?, gone: Flags) -> Str? {
   null
 }
 
-proc mark_retired(repo: scope.Scope, batch: Batch, rows: List[links.Finding]) -> List[links.Finding] {
-  if !repo.git or rows.is_empty() { return rows }
-  let gone = git_history.deleted(repo.base) ?? { |_error| return rows }
+proc mark_retired(repo: scope.Scope, batch: Batch, rows: List[links.Finding]) -> Result[List[links.Finding], Error] {
+  if !repo.git or rows.is_empty() { return Ok(rows) }
+  let gone = git_history.deleted(repo.base)?
   var out = []
   for row in rows {
     let name = if row.code not in ["R001", "R004", "R005"] or recorded(row.file, batch.records) { null } else { retired(row, batch.origin, gone) }
@@ -200,12 +200,12 @@ proc mark_retired(repo: scope.Scope, batch: Batch, rows: List[links.Finding]) ->
     out += [links.Finding(file: row.file, line: row.line, col: row.col, code: "R007", severity: "error",
       message: "repo path was deleted; name its replacement", target: row.target)]
   }
-  out
+  Ok(out)
 }
 
 ## Evaluate a live or historical batch without walking or reading any input twice.
 ## Legacy historical path-existence checks intentionally fall back to the live checked root.
-export proc findings(repo: scope.Scope, batch: Batch) -> List[links.Finding] {
+export proc findings(repo: scope.Scope, batch: Batch) -> Result[List[links.Finding], Error] {
   let planned = plans(batch)
   var exists: Flags = {}
   for plan in planned {

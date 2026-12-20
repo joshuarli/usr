@@ -43,6 +43,8 @@ export proc open(base: Path, revision: Str) -> Result[Tree, Error] {
 ## so a shallow pull-request checkout still sees the deletions the request makes.
 export proc deleted(base: Path) -> Result[Map[Bool], Error] {
   var gone: Map[Bool] = {}
+  let born = run.capture --text git -C $base rev-parse --verify --quiet HEAD
+  if !born.status.ok { return Ok(gone) }
   for name in git(base, ["log", "-m", "--no-renames", "--diff-filter=D", "--name-only", "--format=", "-z"])?.split("\0") {
     if name.trim() != "" { gone = gone.set(name, true) }
   }

@@ -2,8 +2,10 @@
 set -eu
 here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
 root=$(CDPATH='' cd -- "$here/../../.." && pwd -P)
-tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT HUP INT TERM
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/deleted-paths.XXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' HUP TERM
 repo=$tmp/widget
 git init -q -b main "$repo"
 g() { git -C "$repo" -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false -c core.hooksPath=/dev/null "$@"; }
@@ -21,12 +23,21 @@ expect() {
 }
 mkdir -p "$repo/tools" "$repo/docs/history" "$repo/skills"
 for name in old.py gone.sh kept.sh; do printf 'x\n' > "$repo/tools/$name"; done
-# shellcheck disable=SC2016
-printf 'Run `tools/old.py`, then `sh tools/gone.sh`.\nKeep `tools/kept.sh`.\n' > "$repo/skills/SKILL.md"
-# shellcheck disable=SC2016
-printf 'Here it is `widget/tools/old.py`; elsewhere `gadget/tools/old.py`.\n' > "$repo/docs/guide.md"
-# shellcheck disable=SC2016
-printf 'We removed `tools/old.py`.\n' > "$repo/docs/history/log.md"
+cat > "$repo/skills/SKILL.md" <<'DOC'
+Run `tools/old.py`, then `sh tools/gone.sh`.
+Keep `tools/kept.sh`.
+DOC
+cat > "$repo/docs/guide.md" <<'DOC'
+Here it is `widget/tools/old.py`; elsewhere `gadget/tools/old.py`.
+DOC
+cat > "$repo/docs/history/log.md" <<'DOC'
+We removed `tools/old.py`.
+DOC
+printf 'Run `tools/never.sh`.\n' > "$repo/unborn.md"
+printf 'unborn.md:1:5: warn R001 repo path is not tracked: tools/never.sh\n' > "$tmp/want"
+refs --ignore R005 unborn.md
+expect 0
+rm "$repo/unborn.md"
 g add -A
 g commit -qm one
 : > "$tmp/want"

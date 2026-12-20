@@ -69,7 +69,7 @@ proc inspect(repo: scope.Scope, opts: cli_options.Options, old: git_history.Tree
   }
   let sphinx_scopes = [file for file in docs if sphinx_labels.covers(declared, file)]
   link_rows += sphinx_labels.check_from(repo.root, declared, sphinx_scopes, names, old, content)?
-  let ref_rows = refs.findings(repo, refs.Batch(names:, selected: docs, contents: content, sites: declared.sites, origin: origin_name, records: declared.records))
+  let ref_rows = refs.findings(repo, refs.Batch(names:, selected: docs, contents: content, sites: declared.sites, origin: origin_name, records: declared.records))?
   let consumer_rows = consumers.findings(docs, names, content)
   let pointer_rows = context_audits.pointer_rows(names, names, content, declared, opts.labels)?
   let dup_rows = dups.findings([file for file in names if DOC.matches(file) and file not in aliases], content, opts.code)
