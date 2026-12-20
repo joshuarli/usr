@@ -7,11 +7,11 @@ use vm_qemu
 
 error DiskError = Failed(message: Str)
 
-# Without OUT a new lock is made.
-type Request = {lock: Path, store: Path, out: Path?, finish: Path?}
+# Without OUT a new lock is made. WORK is where the directory for the guest's disk, logs and sockets is made.
+type Request = {lock: Path, store: Path, out: Path?, finish: Path?, work: Path?}
 type Seed = {name: Str, url: Str, sha256: Str}
 
-const USAGE = "usage: disk.sh build --lock FILE --store DIRECTORY --out DIRECTORY [--finish SCRIPT]\n       disk.sh lock --lock FILE --store DIRECTORY [--finish SCRIPT]"
+const USAGE = "usage: disk.sh build --lock FILE --store DIRECTORY --out DIRECTORY [--finish SCRIPT] [--work DIRECTORY]\n       disk.sh lock --lock FILE --store DIRECTORY [--finish SCRIPT] [--work DIRECTORY]"
 const DISK_SIZE = "8G"
 const USER = "josh"
 # Known only while the disk is being built: seal() turns both passwords off.
@@ -42,13 +42,14 @@ pure requested(words: List[Str]) -> Result[Request, Error] {
   if words.len() % 2 == 0 or words[0] not in ["build", "lock"] { return Err(failed(USAGE)) }
   for i in range(words.len() / 2) {
     let name = words[i * 2 + 1]
-    if name not in ["--lock", "--store", "--out", "--finish"] or name in given { return Err(failed(USAGE)) }
+    if name not in ["--lock", "--store", "--out", "--finish", "--work"] or name in given { return Err(failed(USAGE)) }
     given[name] = words[i * 2 + 2]
   }
   if "--lock" not in given or "--store" not in given or "--out" in given != (words[0] == "build") { return Err(failed(USAGE)) }
   Ok(Request(lock: fp"{given.get("--lock")?}", store: fp"{given.get("--store")?}",
              out: if "--out" in given { fp"{given.get("--out")?}" } else { null },
-             finish: if "--finish" in given { fp"{given.get("--finish")?}" } else { null }))
+             finish: if "--finish" in given { fp"{given.get("--finish")?}" } else { null },
+             work: if "--work" in given { fp"{given.get("--work")?}" } else { null }))
 }
 
 # What the checkout pins and would download from GitHub, which the guest cannot reach.
@@ -183,13 +184,16 @@ proc main() -> Result[Unit, Error] {
   if let out = request.out { out.mkdir(parents: true)? } else { request.lock.parent().mkdir(parents: true)? }
   let here = path.absolute(process.script_path()?)?.parent()
   let root = fp"{here}/../../..".resolve()?
-  if (run.text git -C $root status --porcelain?).trim() != "" { return Err(failed("commit changes first; the disk gets HEAD")) }
+  # module.sh keeps its files in .work.
+  if (run.text git -C $root status --porcelain -- ":(exclude).work"?).trim() != "" { return Err(failed("commit changes first; the disk gets HEAD")) }
   let revision = (run.text git -C $root rev-parse "HEAD"?).trim()
+  let base = path.absolute(request.work ?? fp"{root}/.work")?
+  base.mkdir(parents: true)?
+  let work = fp"{(run.text mktemp -d f"{base}/disk.XXXXXX"?).trim()}"
+  errdefer { let _ = say(f"the logs are in {work}") }
   let arch = vm.host_target()?.arch
   let config = vm.qemu_config(vm.host_target()?)?
   let firmware = vm.firmware(config)?
-  let work = fp"{(run.text mktemp -d f"{root}/.work/disk.XXXXXX"?).trim()}"
-  errdefer { let _ = say(f"the logs are in {work}") }
   let list = fp"{work}/list"
   let refused = fp"{work}/refused"
   refused.write("")?

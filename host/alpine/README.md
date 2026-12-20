@@ -358,6 +358,10 @@ Both need a clean checkout, so keep these files outside it.
   Keep the store: Alpine's edge mirror deletes old versions. The same lock gives
   the same packages, not the same bytes.
 
+The guest's disk, logs and sockets are in a new directory below `.work` in the checkout, or below
+`--work DIRECTORY`. QEMU allows about 100 bytes for the path of a socket, so a checkout that is deep in the file
+system needs `--work` with a short one. After a failure the directory stays.
+
 In both, the guest can reach one address, at which QEMU answers with
 `vm/serve.xsh`. The host downloads for it, and seeds the pinned XSH runtime and
 library, which would otherwise come from GitHub. `lock` downloads each file whole

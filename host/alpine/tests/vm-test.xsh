@@ -215,10 +215,34 @@ proc download_tests() -> Result[Unit, Error] {
   Ok()
 }
 
+# disk.sh in a checkout of its own. It stops for want of a lock, or of QEMU.
+proc checkout_tests() -> Result[Unit, Error] {
+  let here = fp"{path.absolute(process.script_path()?)?.parent()}/../../..".resolve()?
+  let scratch = fp"{path.absolute(p".work/tmp")?}/vm-test-checkout"
+  let _ = scratch.remove()
+  let checkout = fp"{scratch}/usr"
+  fp"{checkout}/host/alpine".mkdir(parents: true)?
+  fp"{checkout}/.work/tmp".mkdir(parents: true)?
+  defer { let _ = scratch.remove() }
+  for name in ["bootstrap", "host/alpine/vm", "host/alpine/disk.sh", ".work/tmp/vm-module"] { run cp -R fp"{here}/{name}" fp"{checkout}/{name}" }
+  run git -C $checkout init -q
+  run git -C $checkout add bootstrap host
+  run git -C $checkout -c user.name=test -c user.email=test -c commit.gpgsign=false commit -q --no-verify -m test
+  let argv = ["build", "--lock", f"{scratch}/none", "--store", f"{scratch}/store", "--out", f"{scratch}/out", "--work", f"{scratch}/work"]
+  let built = run.capture --text sh fp"{checkout}/host/alpine/disk.sh" @argv?
+  let output = built.stdout + built.stderr
+  expect(!built.status.ok and "commit changes first" not in output, f"a checkout with only .work was refused: {output}")?
+  expect(f"the logs are in {scratch}/work/disk." in output, f"--work was not used: {output}")?
+  fp"{checkout}/host/new".write("")?
+  let changed = run.capture --text sh fp"{checkout}/host/alpine/disk.sh" @argv?
+  expect("commit changes first" in changed.stdout + changed.stderr, "a changed checkout must be refused")?
+  Ok()
+}
+
 proc main() -> Result[Int, Error] {
   var failed: List[Str] = []
-  let names = ["qcode", "type steps", "targets and firmware", "argv", "vars store", "provenance", "package lists", "package server", "package downloads"]
-  let outcomes = [qcode_tests(), type_steps_tests(), target_and_firmware_tests(), argv_tests(), vars_store_tests(), provenance_tests(), list_tests(), serve_tests(), download_tests()]
+  let names = ["qcode", "type steps", "targets and firmware", "argv", "vars store", "provenance", "package lists", "package server", "package downloads", "checkout"]
+  let outcomes = [qcode_tests(), type_steps_tests(), target_and_firmware_tests(), argv_tests(), vars_store_tests(), provenance_tests(), list_tests(), serve_tests(), download_tests(), checkout_tests()]
   for i in range(names.len()) {
     match outcomes[i] {
       Ok(_) => print f"ok: {names[i]}"
