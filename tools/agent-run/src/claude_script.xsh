@@ -17,6 +17,10 @@ export type OnlyMcp = {
   servers: List[Str],
 }
 
+# Claude Code tells its model the working directory and the state of the repository around it. An agent whose tools act
+# elsewhere gets a directory that says nothing. / is for systems that have no such empty one.
+const NOWHERE = "cd /var/empty 2>/dev/null || cd /"
+
 ## What one turn needs to run.
 export type TurnSpec = {
   claude: Str,
@@ -117,7 +121,7 @@ mkdir -p "$turn"
 printf '%s\n' "$$" >> "$run/script.pids"
 pg=$(ps -o pgid= -p "$$" 2>/dev/null | tr -d ' ')
 [ -n "$pg" ] && printf '%s\n' "$pg" >> "$run/pgids"
-cd @CWD@ || { printf 'cannot enter the lane working directory\n' > "$turn/launch-error"; finish 127; exit 0; }
+@ENTER@ || { printf 'cannot enter the lane working directory\n' > "$turn/launch-error"; finish 127; exit 0; }
 @POOL@
 : > "$turn/started"
 if [ -n "${AGENT_RUN_SLOT:-}" ]; then
@@ -219,7 +223,7 @@ export proc turn_script(spec: TurnSpec) -> Str {
   script = fill(script, "PATH", runner.REMOTE_PATH)
   script = fill(script, "RUN", q(spec.run_dir))
   script = fill(script, "TURNDIR", q(dir))
-  script = fill(script, "CWD", q(spec.cwd))
+  script = fill(script, "ENTER", if spec.only_mcp == null { f"cd {q(spec.cwd)}" } else { NOWHERE })
   script = fill(script, "HEADLESS", q(HEADLESS_NOTE))
   script = fill(script, "BRIEF", q(spec.brief))
   script = fill(script, "PROMPT", q(prompt))

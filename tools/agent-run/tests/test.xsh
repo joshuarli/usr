@@ -1539,8 +1539,10 @@ proc test_claude_only_mcp(launcher: Path, scratch: Path) -> Result[Unit, Error] 
   let resumed = invoke(launcher, ["resume", out.display(), "--continue"], rig_env(r, own))?
   assert_eq_int("it resumes without the caller's file", resumed.code, 0)?
   assert_eq_str("and succeeds again", exec_status(wait_json(launcher, r, out, own)?)?, "succeeded")?
-  let launches = [line for line in r.claude_log.read_text()?.lines() if line.starts_with("ARGS=")]
+  let logged = r.claude_log.read_text()?.lines()
+  let launches = [line for line in logged if line.starts_with("ARGS=")]
   assert_eq_int("two turns ran", launches.len(), 2)?
+  for line in logged { if line.starts_with("PWD=") { assert_true(f"Claude Code starts where nothing tells of this machine: {line}", line in ["PWD=/var/empty", "PWD=/private/var/empty", "PWD=/"])? } }
   for line in launches {
     for part in ["[--restricted]", "[--tools][]", "[--strict-mcp-config]", f"[--mcp-config][{out}/mcp.json]", "[--permission-mode][dontAsk]", "[--allowedTools][mcp__environment]"] {
       assert_true(f"every turn has {part}: {line}", part in line)?
