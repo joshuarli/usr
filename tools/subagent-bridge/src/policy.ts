@@ -2,6 +2,7 @@
 import {
   DELEGATION, GO_TIER_MODELS, MAX_SUBAGENT_DEPTH,
   OPENROUTER_TIER_MODELS, OPENROUTER_AGENT_NAMES, OPENROUTER_DELEGATION, OPENROUTER_ROUTING, OPENROUTER_THINKING_LEVEL_MAP,
+  TOKEN_PASS_TIER_MODELS, TOKEN_PASS_AGENT_NAMES, TOKEN_PASS_DELEGATION,
   PI_MODEL_ALLOWLIST, TIER_TOOLS, FX_TIER_TOOLS, BRIDGE_TIERS, type Effort, type Tier, type BridgeTier,
 } from "./tier-policy.ts"
 import { HARNESS_SWITCHES, bridgeEnabled, bridgePiProviderEnabled, codexBridgeWorkerEnabled, fxWorkerEnabled, type HarnessSwitches } from "./harnesses.ts"
@@ -97,25 +98,25 @@ export const COPILOT_NATIVE = {
 
 /**
  * Ordered admission plan per admitted bridge tier. The lower tiers climb the
- * codex-last ladder; expert admits only the existing ZDR OpenRouter Max route.
+ * codex-last ladder; expert admits Token Pass Max, then the ZDR OpenRouter Max route.
  */
 export const ROOT_PLANS = {
   scout: {
     kind: "codex-last",
-    pi: [GO_TIER_MODELS.scout], codex: CODEX_TIER_MODELS.scout, fx: FX_TIER_MODELS.scout,
+    pi: [GO_TIER_MODELS.scout, TOKEN_PASS_TIER_MODELS.scout], codex: CODEX_TIER_MODELS.scout, fx: FX_TIER_MODELS.scout,
     terminal: OPENROUTER_TIER_MODELS.scout,
   },
   mechanic: {
     kind: "codex-last",
-    pi: [GO_TIER_MODELS.mechanic], codex: CODEX_TIER_MODELS.mechanic, fx: FX_TIER_MODELS.mechanic,
+    pi: [GO_TIER_MODELS.mechanic, TOKEN_PASS_TIER_MODELS.mechanic], codex: CODEX_TIER_MODELS.mechanic, fx: FX_TIER_MODELS.mechanic,
     terminal: OPENROUTER_TIER_MODELS.mechanic,
   },
   worker: {
     kind: "codex-last",
-    pi: [GO_TIER_MODELS.worker], codex: CODEX_TIER_MODELS.worker, fx: FX_TIER_MODELS.worker,
+    pi: [GO_TIER_MODELS.worker, TOKEN_PASS_TIER_MODELS.worker], codex: CODEX_TIER_MODELS.worker, fx: FX_TIER_MODELS.worker,
     terminal: OPENROUTER_TIER_MODELS.worker,
   },
-  expert: { kind: "pi-only", pi: [OPENROUTER_TIER_MODELS.expert] },
+  expert: { kind: "pi-only", pi: [TOKEN_PASS_TIER_MODELS.expert, OPENROUTER_TIER_MODELS.expert] },
 } as const satisfies Record<BridgeTier, AdmissionPlan>
 
 function piRoute(pin: PiSelection) {
@@ -327,6 +328,9 @@ export function policyForHarnesses(harnesses: HarnessSwitches) {
       openRouterDelegation: OPENROUTER_DELEGATION,
       openRouterRouting: OPENROUTER_ROUTING,
       openRouterThinkingLevelMap: OPENROUTER_THINKING_LEVEL_MAP,
+      tokenPassModels: TOKEN_PASS_TIER_MODELS,
+      tokenPassAgentNames: TOKEN_PASS_AGENT_NAMES,
+      tokenPassDelegation: TOKEN_PASS_DELEGATION,
       tools: TIER_TOOLS,
       maxSubagentDepth: MAX_SUBAGENT_DEPTH,
       modelAllowlist: PI_MODEL_ALLOWLIST,

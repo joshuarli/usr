@@ -428,7 +428,7 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
       } catch (error) {
         if (selection.providerID === "openrouter")
           await releaseOpenRouterProbe(s.cwd, { executor: "pi", providerID: selection.providerID, id: selection.id })
-        if (error instanceof PreAdmissionError && next < candidates.length) {
+        if (error instanceof PreAdmissionError) {
           if (plan.kind === "codex-last" && codexBridgeWorkerEnabled(switches)) transition(s, { executor: "codex", selection: plan.codex })
           save(s)
           continue
@@ -515,12 +515,22 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
       const clean = source === null || untouched(s)
       let state = settledState(s, observation, clean).state
       let known: Known | undefined = { observation }
+      const currentPi = s.execution.kind === "pi" ? s.execution.selection : undefined
+      const currentPiIndex = source?.kind === "pi" && currentPi ? source.plan.pi.findIndex(pin =>
+        pin.providerID === currentPi.providerID && pin.id === currentPi.id && pin.variant === currentPi.variant) : -1
+      const remainingPi = source?.kind === "pi" && currentPiIndex >= 0 ? source.plan.pi.slice(currentPiIndex + 1) : []
       if (source?.kind === "pi" && clean && source.plan.kind === "codex-last" &&
-          (targetAvailable({ executor: "codex", selection: source.plan.codex }) ||
+          (remainingPi.some(pin => bridgePiProviderEnabled(pin.providerID, switches)) || targetAvailable({ executor: "codex", selection: source.plan.codex }) ||
            fxTargetFor(source.plan) !== undefined ||
            (source.plan.terminal !== undefined && targetEnabled({ executor: "pi", selection: source.plan.terminal })))) {
         try {
-          await continueAfterPiUnavailable(s, source.plan, "Pi provider/model unavailable during execution; no edits existed, so the task continued on an approved route.", observation.error)
+          const reason = "Pi provider/model unavailable during execution; no edits existed, so the task continued on an approved route."
+          try {
+            await fallbackToPi(s, source.plan, reason, observation.error, [], remainingPi)
+          } catch (error) {
+            if (!(error instanceof PiUnavailableError)) throw error
+            await continueAfterPiUnavailable(s, source.plan, reason, observation.error)
+          }
           state = "running"
           known = undefined
         } catch (fallbackError) {
@@ -696,10 +706,10 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
         available: false,
         issue: "Terminal OpenRouter route: admitted only after every included route, and only when the ZDR/budget preflight passes at admission" } : null
       if (plan.kind === "pi-only") return {
-        primary: piLane ?? none, fallback: terminalLane, codex: null,
+        primary: piLane ?? none, fallback: piLanes[1] ?? terminalLane, codex: null,
         pi_fallback: null, terminal: terminalLane,
-        note: terminal
-          ? "The expert lane admits its pinned provider, or the terminal OpenRouter route before any edit when the pinned lane cannot be admitted; no other fallback exists."
+        note: terminal || piLanes.length > 1
+          ? "The expert lane admits its pinned Max routes in order; fallback is admission-only, and no other model may substitute."
           : "The expert lane admits only its pinned provider; when it is disabled or unavailable, admission is blocked without fallback.",
       }
       const codexLane = codexBridgeWorkerEnabled(switches)
@@ -779,7 +789,7 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
         }
         if (!selection)
           throw new Error("Expert admission blocked: no pinned lane could be admitted: " + blocked.join("; ") +
-            (plan.terminal
+            (plan.terminal || expertCandidates.length > 1
               ? ". Retry when a pinned provider recovers; no other model may substitute for this lane."
               : ". This expert lane has no fallback; retry when its pinned provider recovers."))
         const admitted: PiSelection = selection

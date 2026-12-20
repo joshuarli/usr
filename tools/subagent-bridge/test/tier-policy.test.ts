@@ -10,6 +10,7 @@ import { renderOutputs } from "../../policy/generate.ts"
 import {
   assertDelegation, canDelegate, DELEGATION, GO_TIER_MODELS,
   OPENROUTER_TIER_MODELS, OPENROUTER_AGENT_NAMES, OPENROUTER_DELEGATION,
+  TOKEN_PASS_TIER_MODELS, TOKEN_PASS_AGENT_NAMES, TOKEN_PASS_PROVIDER_ID,
   MAX_SUBAGENT_DEPTH, PI_MODEL_ALLOWLIST, PI_RUN_DEADLINE_MS,
   TIER_TOOLS, TIERS, tierForModel, type ChildOf, type Tier,
 } from "../src/tier-policy.ts"
@@ -68,7 +69,7 @@ function profileSettings(): object {
         { model: pin.providerID + "/" + pin.id, thinking: pin.variant }]),
     ]),
     modelScope: { enforce: true, strict: true,
-      allow: [...PI_MODEL_ALLOWLIST],
+      allow: PI_MODEL_ALLOWLIST.filter(model => !model.startsWith(TOKEN_PASS_PROVIDER_ID + "/")),
       agents: Object.fromEntries([
         ...TIERS.map((tier) => [tier, { allow: [GO_TIER_MODELS[tier].providerID + "/" + GO_TIER_MODELS[tier].id] }]),
         ...Object.entries(OPENROUTER_TIER_MODELS).map(([tier, pin]) => [
@@ -266,6 +267,7 @@ test("generated Pi settings and profile validation agree for independently disab
   const prefix = "dotfiles/base/.pi/agent/"
   const scenarios = [
     { name: "all", switches: ALL_HARNESSES, names: [...TIERS, ...Object.values(OPENROUTER_AGENT_NAMES)] },
+    { name: "Token Pass only", switches: { ...ALL_HARNESSES, "vercel-token-pass": true, openrouter: false, "opencode-go": false }, names: Object.values(TOKEN_PASS_AGENT_NAMES) },
     { name: "Go only", switches: { ...ALL_HARNESSES, openrouter: false }, names: [...TIERS] },
     { name: "OpenRouter only", switches: { ...ALL_HARNESSES, devin: false, "opencode-go": false }, names: [...Object.values(OPENROUTER_AGENT_NAMES)] },
     { name: "none", switches: NO_HARNESSES, names: [] },
@@ -302,4 +304,13 @@ test("nested disabled providers reject new work while allowing observation and c
     assert.match(nestedCallRefusal("worker", "subagent", { action, id: "old" }, "go", NO_HARNESSES) ?? "", /disabled/)
   for (const action of ["status", "interrupt"])
     assert.equal(nestedCallRefusal("worker", "subagent", { action, id: "old" }, "go", NO_HARNESSES), undefined)
+})
+
+test("Token Pass tier identity preserves exact model, effort, and guard", () => {
+  for (const tier of TIERS) {
+    const pin = TOKEN_PASS_TIER_MODELS[tier]
+    assert.equal(tierForModel(pin, tier === "scout"), tier)
+    assert.throws(() => tierForModel(pin, tier !== "scout"), /Unapproved/)
+    assert.ok(existsSync(tierGuardPath(tier, { providerID: TOKEN_PASS_PROVIDER_ID })))
+  }
 })

@@ -52,6 +52,22 @@
       "openrouter-expert": {
         "model": "openrouter/deepseek/deepseek-v4.1-flash-1214",
         "thinking": "max"
+      },
+      "token-pass-scout": {
+        "model": "vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1214",
+        "thinking": "off"
+      },
+      "token-pass-mechanic": {
+        "model": "vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1214",
+        "thinking": "low"
+      },
+      "token-pass-worker": {
+        "model": "vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1214",
+        "thinking": "high"
+      },
+      "token-pass-expert": {
+        "model": "vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1214",
+        "thinking": "max"
       }
     },
     "modelScope": {
@@ -95,13 +111,34 @@
           "allow": [
             "openrouter/deepseek/deepseek-v4.1-flash-1214"
           ]
+        },
+        "token-pass-scout": {
+          "allow": [
+            "vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1214"
+          ]
+        },
+        "token-pass-mechanic": {
+          "allow": [
+            "vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1214"
+          ]
+        },
+        "token-pass-worker": {
+          "allow": [
+            "vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1214"
+          ]
+        },
+        "token-pass-expert": {
+          "allow": [
+            "vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1214"
+          ]
         }
       },
       "enforce": true,
       "strict": true,
       "allow": [
         "opencode-go/deepseek-v4.1-flash",
-        "openrouter/deepseek/deepseek-v4.1-flash-1214"
+        "openrouter/deepseek/deepseek-v4.1-flash-1214",
+        "vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1214"
       ]
     }
   }

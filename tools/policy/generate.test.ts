@@ -232,7 +232,7 @@ test("the enabled FX worker route comes first, ahead of Codex and Pi, with its p
     const readme = outputs.find(output => output.path === "tools/subagent-bridge/README.md")!.content
     for (const tier of ["scout", "mechanic", "worker"] as const) {
       const routes = ENABLED_POLICY.rootRoutes[tier]
-      assert.deepEqual(routes.map(route => route.executor), ["fx", "codex", "pi", "pi"])
+      assert.deepEqual(routes.map(route => route.executor), ["fx", "codex", "pi", "pi", "pi"])
       const fx = routes[0]!
       assert.deepEqual(fx, {
         executor: "fx", provider: "opencode-go", model: "deepseek-v4.1-flash",
@@ -241,7 +241,7 @@ test("the enabled FX worker route comes first, ahead of Codex and Pi, with its p
       assert.ok(readme.includes(`FX \`opencode-go/deepseek-v4.1-flash\` (\`${fx.effort}\`, runtime \`0.0.20\`)`), tier)
     }
     assert.match(readme, /The opt-in FX worker runtime puts an FX route first on scout, mechanic and worker;/)
-    assert.deepEqual(ENABLED_POLICY.rootRoutes.expert.map(route => route.executor), ["pi"])
+    assert.deepEqual(ENABLED_POLICY.rootRoutes.expert.map(route => route.executor), ["pi", "pi"])
     const json = JSON.parse(outputs.find(output => output.path === JSON_PATH)!.content)
     assert.deepEqual(json.rootRoutes.worker[0], ENABLED_POLICY.rootRoutes.worker[0])
     assert.deepEqual(json.fxWorker.targets, POLICY.fxWorker.targets)
@@ -403,25 +403,28 @@ test("retired roles cannot silently survive in native profiles or harness config
     Reflect.set(policy, "tiers", policy.tiers.filter(tier => tier !== "mechanic"))
     for (const record of [policy.rootRoutes, policy.nativePi.goModels, policy.nativePi.tools,
       policy.nativePi.delegation, policy.nativePi.openRouterModels, policy.nativePi.openRouterAgentNames,
-      policy.nativePi.openRouterDelegation, policy.opencode.models, policy.opencode.efforts, policy.opencode.failover,
+      policy.nativePi.openRouterDelegation, policy.nativePi.tokenPassModels, policy.nativePi.tokenPassAgentNames, policy.nativePi.tokenPassDelegation, policy.opencode.models, policy.opencode.efforts, policy.opencode.failover,
       policy.nativeFallback.claudeModels, policy.nativeFallback.codexModels, policy.nativeFallback.codexEfforts,
       policy.codexNative, policy.claudeNative, policy.fx.profiles])
       Reflect.deleteProperty(record, "mechanic")
-    for (const record of [policy.nativePi.delegation, policy.nativePi.openRouterDelegation])
+    for (const record of [policy.nativePi.delegation, policy.nativePi.openRouterDelegation, policy.nativePi.tokenPassDelegation])
       for (const [tier, children] of Object.entries(record))
-        Reflect.set(record, tier, (children as readonly string[]).filter(child => child !== "mechanic" && child !== "openrouter-mechanic"))
+        Reflect.set(record, tier, (children as readonly string[]).filter(child => child !== "mechanic" && child !== "openrouter-mechanic" && child !== "token-pass-mechanic"))
     Reflect.set(policy.nativeFallback, "tiers", policy.nativeFallback.tiers.filter(tier => tier !== "mechanic"))
     const before = f.paths.map(path => readFileSync(join(f.root, path), "utf8"))
     assert.throws(() => renderOutputs(f.root, policy), /Retired native profile mechanic: explicitly remove/)
     assert.deepEqual(f.paths.map(path => readFileSync(join(f.root, path), "utf8")), before)
     unlinkSync(join(f.root, "dotfiles/base/.pi/agent/agents/mechanic.md"))
     unlinkSync(join(f.root, "dotfiles/base/.pi/agent/agents/openrouter-mechanic.md"))
+    unlinkSync(join(f.root, "dotfiles/base/.pi/agent/agents/token-pass-mechanic.md"))
     const settingsPath = join(f.root, "dotfiles/base/.pi/agent/settings.json")
     const settings = JSON.parse(readFileSync(settingsPath, "utf8"))
     delete settings.subagents.agentOverrides.mechanic
     delete settings.subagents.modelScope.agents.mechanic
     delete settings.subagents.agentOverrides["openrouter-mechanic"]
+    delete settings.subagents.agentOverrides["token-pass-mechanic"]
     delete settings.subagents.modelScope.agents["openrouter-mechanic"]
+    delete settings.subagents.modelScope.agents["token-pass-mechanic"]
     writeFileSync(settingsPath, JSON.stringify(settings, null, 2) + "\n")
     assert.throws(() => renderOutputs(f.root, policy), /Retired OpenCode tier mechanic: explicitly remove/)
     const openCodePath = join(f.root, "dotfiles/base/.config/opencode/opencode.json")
@@ -539,6 +542,8 @@ type MutablePolicy = {
     delegation: Record<string, string[]>; tools: Record<string, string[]>
     maxSubagentDepth: number; modelAllowlist: string[]
     openRouterModels: Record<string, Pin>
+    tokenPassModels: Record<string, Pin>
+    tokenPassDelegation: Record<string, string[]>
     openRouterDelegation: Record<string, string[]>
     openRouterRouting: { zdr: boolean; data_collection: string; require_parameters: boolean; allow_fallbacks: boolean; max_price: { prompt: string; completion: string } }
   }
@@ -589,7 +594,8 @@ const dimensions: Dimension[] = [
       p.rootRoutes[tier].find(route => route.executor === "pi" && route.providerID === "opencode-go")!.model = FIXTURE_MODEL
     } },
   ]),
-  { name: "expert OpenRouter route model", mutate: p => { p.rootRoutes.expert[0].model = FIXTURE_MODEL } },
+  { name: "expert Token Pass route model", mutate: p => { p.rootRoutes.expert[0].model = FIXTURE_MODEL } },
+  { name: "expert OpenRouter route model", mutate: p => { p.rootRoutes.expert.at(-1)!.model = FIXTURE_MODEL } },
   { name: "expert OpenRouter route effort", mutate: p => { p.rootRoutes.expert[0].effort = "xhigh" } },
 
   ...(["scout", "mechanic", "worker"] as const).flatMap(tier => [
@@ -702,6 +708,9 @@ const dimensions: Dimension[] = [
   { name: "openrouter scout model", mutate: p => { p.nativePi.openRouterModels.scout.id = FIXTURE_MODEL } },
   { name: "openrouter worker variant", mutate: p => { p.nativePi.openRouterModels.worker.variant = "low" } },
   { name: "openrouter delegation", mutate: p => { p.nativePi.openRouterDelegation.worker.pop() } },
+  { name: "token pass scout model", mutate: p => { p.nativePi.tokenPassModels.scout.id = FIXTURE_MODEL } },
+  { name: "token pass worker variant", mutate: p => { p.nativePi.tokenPassModels.worker.variant = "low" } },
+  { name: "token pass delegation", mutate: p => { p.nativePi.tokenPassDelegation.worker.pop() } },
   { name: "openrouter routing weakened", mutate: p => { p.nativePi.openRouterRouting.zdr = false }, rejects: /OpenRouter routing/ },
 
   ...(["scout", "mechanic", "worker"] as const).flatMap(tier => [

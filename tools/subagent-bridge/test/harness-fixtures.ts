@@ -8,7 +8,7 @@ import type { LaunchRequest } from "../src/launch.ts"
 export type { Scope } from "../src/hybrid.ts"
 export { hybridOwnerOps } from "../src/hybrid.ts"
 
-export const ALL_HARNESSES = parseHarnessSwitches(Object.fromEntries(SWITCH_IDS.map(id => [id, true])))
+export const ALL_HARNESSES = parseHarnessSwitches(Object.fromEntries(SWITCH_IDS.map(id => [id, id !== "vercel-token-pass"])))
 /** OpenCode Go off: removes the Pi Go lane and FX (which requires the Go switch), leaving Codex then the terminal OpenRouter route. */
 export const GO_OFF = parseHarnessSwitches({ ...ALL_HARNESSES, "opencode-go": false })
 /** FX worker off with Go on: Pi Go, then Codex, then the terminal OpenRouter route. */

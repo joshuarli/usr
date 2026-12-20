@@ -7,8 +7,9 @@ import { createRequire } from "node:module"
 import { REQUEST, REPLY, COMPLETE, record, string, role, steerNative, unwrap, runDetails, terminal, deadlineExpiredError, dispatchParams, type Job, type Reply, type Result, type Rpc, artifactResult, executeJob, recordedUsage, type Admission } from "./native-delegation.ts"
 import { writeAdmission } from "./pi-supervisor.ts"
 import { ensureOpenCodeApiKey } from "./opencode-auth.ts"
-import { PI_RUN_DEADLINE_MS, OPENROUTER_PROVIDER_ID, thinkingLevelForVariant } from "./tier-policy.ts"
+import { PI_RUN_DEADLINE_MS, OPENROUTER_PROVIDER_ID, TOKEN_PASS_PROVIDER_ID, thinkingLevelForVariant } from "./tier-policy.ts"
 import { ensureOpenRouterApiKey, preflightOpenRouter, writeOpenRouterModelsPath, OPENROUTER_MISSING_KEY } from "./openrouter.ts"
+import { ensureTokenPassApiKey, tokenPassAuthMatches, TOKEN_PASS_MISSING_KEY } from "./token-pass.ts"
 import { GIT_GUARD_PATH, SHELL_RULE_PATH, contributorAllowed, contributorModel } from "./worker-env.ts"
 
 import { assertTierProfiles, tierGuardPath } from "./tier-profile.ts"
@@ -110,10 +111,13 @@ async function run(job: Job, started: (admission: Admission) => void, dispatchin
   if (contributorModel(job.model.providerID, job.model.id) && !contributorAllowed(job.cwd))
     throw new Error("Contributor-model data-use policy forbids this worker; choose a non-contributor route")
   const openrouter = job.model.providerID === OPENROUTER_PROVIDER_ID
+  const tokenPass = job.model.providerID === TOKEN_PASS_PROVIDER_ID
+  const tokenPassKey = tokenPass ? ensureTokenPassApiKey() : null
+  if (tokenPass && !tokenPassKey) throw new Error(TOKEN_PASS_MISSING_KEY)
   if (openrouter) {
     if (!ensureOpenRouterApiKey()) throw new Error(OPENROUTER_MISSING_KEY)
     await preflightOpenRouter({ key: process.env.OPENROUTER_API_KEY ?? "" })
-  } else ensureOpenCodeApiKey()
+  } else if (!tokenPass) ensureOpenCodeApiKey()
   const runtime = openrouter
     ? await ModelRuntime.create({
       modelsPath: writeOpenRouterModelsPath(
@@ -125,11 +129,13 @@ async function run(job: Job, started: (admission: Admission) => void, dispatchin
   const model = runtime.getModel(job.model.providerID, job.model.id)
   if (!model || !runtime.hasConfiguredAuth(job.model.providerID))
     throw new Error("Pinned Pi provider/model unavailable or credentials not configured")
+  if (tokenPass && (!tokenPassKey || !await tokenPassAuthMatches(runtime, model, tokenPassKey)))
+    throw new Error("Token Pass credential or native Gateway endpoint mismatch; admission refused")
   const manager = job.priorSessionFile
     ? SessionManager.open(job.priorSessionFile, job.sessionDir, job.cwd)
     : SessionManager.create(job.cwd, job.sessionDir)
   const agentDir = getAgentDir()
-  if (!job.priorRunId) assertTierProfiles(agentDir)
+  if (!job.priorRunId || tokenPass) assertTierProfiles(agentDir, undefined, tokenPass)
   const sessionId = manager.getSessionId()
   process.env.USR_REQUIRED_CHILD_EXTENSIONS_JSON = JSON.stringify({
     sessionId,
