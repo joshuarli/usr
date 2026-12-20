@@ -150,8 +150,18 @@ export proc holds(base: Str) -> Str {
 }
 
 ## Release tags from a GitHub Atom feed, newest update first, filtered by prefix.
+## A forge that refuses the feed's request is an error; a failure to reach GitHub reads as an empty feed.
 export proc release_tags(feed_url: Str, prefix: Str, exclude_prefix: Str) -> Result[List[Str], Error] {
-  feed_tags(fetch_text(feed_url), prefix, exclude_prefix)
+  feed_tags(feed_text(feed_url)?, prefix, exclude_prefix)
+}
+
+proc feed_text(feed_url: Str) -> Result[Str, Error] {
+  let got = sync_fetch.get(feed_url, MAX_TEXT_BYTES)
+  if let Ok(response) = got { return Ok(response.body.utf8() ?? "") }
+  if let Err(failure) = got {
+    if sync_fetch.forge_refusal(failure) { return Err(failure) }
+  }
+  Ok("")
 }
 
 # The release tags in the text of an Atom feed.

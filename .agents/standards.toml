@@ -1,6 +1,8 @@
 [[select]]
 standard = "executable-contracts"
 paths = [
+  "/dotfiles/base/.config/git/",
+  "/prek.toml",
   "/tools/usr-hook/src/shellrule.rs",
   "/tools/usr-hook/src/guard.rs",
   "/tools/python-allowlist/",

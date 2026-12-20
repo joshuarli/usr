@@ -1,6 +1,8 @@
 ##! HTTP GET for sync's XSH installers; `SYNC_XSH_OFFLINE_URLS` serves a fixture map instead of the network and refuses any other URL.
 ##! An entry whose body is larger than a request's `max_body_bytes` fails that request; a HEAD request returns the headers with no body.
-##! A fixture entry may add `etag` for the ETag header, `status_unranged` for the status of a request that sends no Range header, and `authorization` for the exact Authorization header value (empty for none) the request must send or the entry answers status 401.
+##! A fixture entry may add `etag` for the ETag header, `status_unranged` for the status of a request that sends no Range header, and `authorization` for the exact Authorization header value (empty for none) the request must send or the entry answers status 401. A fixture redirect to another origin drops the Authorization header, as the runtime's `net` does.
+##!
+##! Owned repositories (owners `joshuarli` and `laputa-systems`) can be served by a private forge instead of GitHub: when `GH_HOST` names a host other than github.com, every `https://github.com/OWNER/...` and `https://api.github.com/repos/OWNER/...` URL of an owned repository is fetched from `https://HOST/OWNER/...` and `https://HOST/api/v3/repos/OWNER/...` instead, with the forge's token (`GH_ENTERPRISE_TOKEN`, else `GITHUB_ENTERPRISE_TOKEN`) sent to that origin only. Other repositories stay on GitHub, and with `GH_HOST` unset nothing changes.
 
 ## One response header.
 export type Header = {name: Str, value: Str}
@@ -9,7 +11,7 @@ export type Header = {name: Str, value: Str}
 export type Response = {status: Int, body: Bytes, url: Str, etag: Str, headers: List[Header]}
 
 ## A fetch that did not produce a usable response.
-export error FetchError = Status | Offline
+export error FetchError = Status | Offline | Forge
 
 const PROBE_BODY_BYTES = 65536
 const HTTPS_REDIRECTS = 3
@@ -17,6 +19,13 @@ const DOWNLOAD_ATTEMPTS = 3
 const CONNECT_TIMEOUT = 10s
 const REQUEST_TIMEOUT = 20s
 const DOWNLOAD_IDLE = 30s
+const OWNED_OWNERS = ["joshuarli", "laputa-systems"]
+const FORGE_TOKENS = ["GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN"]
+
+## Whether a failure is the forge configuration or credential refusing the request, which no retry or fallback to GitHub can change.
+export pure forge_refusal(failure: Error) -> Bool {
+  failure is FetchError.Forge
+}
 
 ## Whether a fetch failure happened before any response bytes, so trying again cannot repeat a partial transfer: name resolution, a refused connection or a connect timeout.
 export pure retryable(failure: Error) -> Bool {
@@ -38,6 +47,7 @@ type Served = {target: Str, entry: Map[Any], status: Int}
 proc serve(url: Str, fixture_map: Path, ranged: Bool, authorization: Str) -> Result[Served, Error] {
   let fixtures = json.read(fixture_map)?.require(Map[Map[Any]])?
   var target = url
+  var carried = authorization
   var hops = 0
   while hops < 10 {
     hops += 1
@@ -46,15 +56,17 @@ proc serve(url: Str, fixture_map: Path, ranged: Bool, authorization: Str) -> Res
       Err(_) => { return Err(FetchError.Offline(f"offline fixture has no {target}")) }
     }
     if "location" in entry {
-      target = entry.get("location")?.require(Str)?
+      let next = entry.get("location")?.require(Str)?
+      if origin_of(next)? != origin_of(target)? { carried = "" }
+      target = next
       continue
     }
-    if "authorization" in entry and entry.get("authorization")?.require(Str)? != authorization {
-      return Err(FetchError.Status("HTTP status 401"))
+    if "authorization" in entry and entry.get("authorization")?.require(Str)? != carried {
+      return Err(status_failure(target, 401)?)
     }
     let unranged = if !ranged and "status_unranged" in entry { entry.get("status_unranged")?.require(Int)? } else { 0 }
     let status = if unranged != 0 { unranged } else if "status" in entry { entry.get("status")?.require(Int)? } else { 200 }
-    return Err(FetchError.Status(f"HTTP status {status}")) when status < 200 or status >= 300
+    return Err(status_failure(target, status)?) when status < 200 or status >= 300
     return Ok(Served(target: target, entry: entry, status: status))
   }
   Err(FetchError.Offline(f"too many redirects from {url}"))
@@ -89,15 +101,94 @@ proc offline_download(url: Str, fixture_map: Path, max_body_bytes: Int, dest: Pa
   Ok()
 }
 
-proc host_of(url: Str) -> Result[Str, Error] {
+# The scheme of a URL and the host and port its authority names after any user information, or empty for text that is not a URL.
+proc scheme_and_hostport(url: Str) -> Result[List[Str], Error] {
   let pieces = url.split("://", maxsplit: 1)
-  return Ok("") when pieces.len() < 2
-  return Ok("") when !regex.compile("^[A-Za-z][A-Za-z0-9+.-]*$")?.matches(pieces[0])
+  return Ok([]) when pieces.len() < 2
+  return Ok([]) when !regex.compile("^[A-Za-z][A-Za-z0-9+.-]*$")?.matches(pieces[0])
   let netloc = pieces[1].split("/", maxsplit: 1)[0].split("?", maxsplit: 1)[0].split("#", maxsplit: 1)[0]
   let authority = netloc.split("@")
-  let hostport = authority[authority.len() - 1]
-  return Ok(hostport.lower()) when hostport.starts_with("[")
-  Ok(hostport.split(":", maxsplit: 1)[0].lower())
+  Ok([pieces[0].lower(), authority[authority.len() - 1].lower()])
+}
+
+proc host_of(url: Str) -> Result[Str, Error] {
+  let parts = scheme_and_hostport(url)?
+  return Ok("") when parts.len() < 2
+  return Ok(parts[1]) when parts[1].starts_with("[")
+  Ok(parts[1].split(":", maxsplit: 1)[0])
+}
+
+# `scheme://host:port` of a URL, or empty for text that is not a URL.
+proc origin_of(url: Str) -> Result[Str, Error] {
+  let parts = scheme_and_hostport(url)?
+  return Ok("") when parts.len() < 2
+  Ok(parts[0] + "://" + parts[1])
+}
+
+# The origin of the forge GH_HOST names, or empty for GitHub.
+proc forge_origin() -> Result[Str, Error] {
+  let host = env.get_or("GH_HOST", "")?.trim().lower()
+  return Ok("") when host == "" or host == "github.com"
+  if !regex.compile("^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?$")?.matches(host) {
+    return Err(FetchError.Forge(f"GH_HOST {host} is not a host name or host:port"))
+  }
+  Ok(f"https://{host}")
+}
+
+# The URL a request goes to: a GitHub URL of an owned repository moves to the configured forge, any other URL stays.
+proc routed(url: Str) -> Result[Str, Error] {
+  let web = "https://github.com/"
+  let api = "https://api.github.com/repos/"
+  for owner in OWNED_OWNERS {
+    if url.starts_with(f"{web}{owner}/") {
+      let forge = forge_origin()?
+      return Ok(if forge == "" { url } else { forge + "/" + url.byte_slice(web.byte_len(), url.byte_len() - web.byte_len()) })
+    }
+    if url.starts_with(f"{api}{owner}/") {
+      let forge = forge_origin()?
+      return Ok(if forge == "" { url } else { forge + "/api/v3/repos/" + url.byte_slice(api.byte_len(), url.byte_len() - api.byte_len()) })
+    }
+  }
+  Ok(url)
+}
+
+# Whether a URL is served by the configured forge; a GH_HOST that names no host selects none, and only a request for an owned repository reports it.
+proc on_forge(url: Str) -> Result[Bool, Error] {
+  match forge_origin() {
+    Ok(forge) => Ok(forge != "" and origin_of(url)? == forge)
+    Err(_) => Ok(false)
+  }
+}
+
+proc forge_token() -> Result[Str, Error] {
+  for name in FORGE_TOKENS {
+    let token = env.get_or(name, "")?
+    if token != "" { return Ok(token) }
+  }
+  Ok("")
+}
+
+# Why a forge answered HTTP status 401: its credential is missing or refused, which a bare status does not say.
+proc unauthorized(url: Str) -> Result[Error, Error] {
+  let origin = origin_of(url)?
+  if forge_token()? == "" {
+    return Ok(FetchError.Forge(f"{origin} answered HTTP status 401 and no forge credential is set; set GH_ENTERPRISE_TOKEN"))
+  }
+  Ok(FetchError.Forge(f"{origin} answered HTTP status 401: it refused the credential in GH_ENTERPRISE_TOKEN or GITHUB_ENTERPRISE_TOKEN"))
+}
+
+proc status_failure(url: Str, status: Int) -> Result[Error, Error] {
+  return unauthorized(url) when status == 401 and on_forge(url)?
+  Ok(FetchError.Status(f"HTTP status {status}"))
+}
+
+# A failed request to the forge reports a 401 through `unauthorized`; any other failure passes.
+proc forge_failure(failure: Error, url: Str) -> Result[Error, Error] {
+  match failure {
+    NetError.Status {status} => { if (status ?? 0) == 401 and on_forge(url)? { return unauthorized(url) } }
+    else => {}
+  }
+  Ok(failure)
 }
 
 proc authorization_for(url: Str, token: Str) -> Result[Str, Error] {
@@ -105,13 +196,26 @@ proc authorization_for(url: Str, token: Str) -> Result[Str, Error] {
   Ok(f"Bearer {token}")
 }
 
+# The Authorization header a URL takes: the forge's token for the forge's origin alone, else the GitHub token for api.github.com alone.
 proc credential(url: Str) -> Result[Str, Error] {
+  if on_forge(url)? {
+    let token = forge_token()?
+    return Ok(if token == "" { "" } else { f"Bearer {token}" })
+  }
   let github = env.get_or("GITHUB_TOKEN", "")?
   let token = if github != "" { github } else { env.get_or("GH_TOKEN", "")? }
   authorization_for(url, token)
 }
 
 proc request(url: Str, max_body_bytes: Int, ranged: Bool, method: Str, timeout: Duration = REQUEST_TIMEOUT) -> Result[Response, Error] {
+  let target = routed(url)?
+  match send(target, max_body_bytes, ranged, method, timeout) {
+    Ok(response) => Ok(response)
+    Err(failure) => Err(forge_failure(failure, target)?)
+  }
+}
+
+proc send(url: Str, max_body_bytes: Int, ranged: Bool, method: Str, timeout: Duration) -> Result[Response, Error] {
   let authorization = credential(url)?
   let fixture_map = env.get_or("SYNC_XSH_OFFLINE_URLS", "")?
   return offline(url, Path(fixture_map), max_body_bytes, ranged, authorization, method) when fixture_map != ""
@@ -177,6 +281,14 @@ export proc asset_id(url: Str) -> Str {
 
 ## Stream a URL's body into `dest`, a new file, following redirects; fail on a non-2xx status, a body over the limit or a server that sends nothing for `idle`.
 export proc download(url: Str, max_body_bytes: Int, dest: Path, idle: Duration = DOWNLOAD_IDLE) -> Result[Unit, Error] {
+  let target = routed(url)?
+  match fetch_to(target, max_body_bytes, dest, idle) {
+    Ok(_) => Ok()
+    Err(failure) => Err(forge_failure(failure, target)?)
+  }
+}
+
+proc fetch_to(url: Str, max_body_bytes: Int, dest: Path, idle: Duration) -> Result[Unit, Error] {
   let authorization = credential(url)?
   let fixture_map = env.get_or("SYNC_XSH_OFFLINE_URLS", "")?
   return offline_download(url, Path(fixture_map), max_body_bytes, dest, authorization) when fixture_map != ""

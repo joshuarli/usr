@@ -34,6 +34,16 @@
     l = log
     unstage = reset --
 
+# Hooks for owned repositories only: a hook here also runs in every other clone, where it would execute upstream's prek.toml.
+[includeIf "hasconfig:remote.*.url:git@github.com:joshuarli/**"]
+    path = owned-hooks.gitconfig
+[includeIf "hasconfig:remote.*.url:git@github.com:laputa-systems/**"]
+    path = owned-hooks.gitconfig
+[includeIf "hasconfig:remote.*.url:https://github.com/joshuarli/**"]
+    path = owned-hooks.gitconfig
+[includeIf "hasconfig:remote.*.url:https://github.com/laputa-systems/**"]
+    path = owned-hooks.gitconfig
+
 [push]
     default = current
     autoSetupRemote = true

@@ -114,24 +114,135 @@ proc vars_store_tests() -> Result[Unit, Error] {
   Ok()
 }
 
-proc provenance_tests() -> Result[Unit, Error] {
-  let scratch = fp".work/tmp/vm-test-provenance"
-  scratch.mkdir(parents: true)?
-  defer { let _ = scratch.remove_dir() }
-  let file = fp"{scratch}/checkpoint.provenance"
-  let checkpoint = vm_qemu.Checkpoint(name: "server", image: fp"{scratch}/server.qcow2", sha256: "abc123", head: "deadbeef", arch: "aarch64")
-  vm_qemu.write_provenance(checkpoint, file)?
-  let read_back = vm_qemu.read_provenance(file)?
-  same("name", read_back.name, "server")?
-  same("sha256", read_back.sha256, "abc123")?
-  same("head", read_back.head, "deadbeef")?
-  same("arch", read_back.arch, "aarch64")?
-  print "ok: checkpoint provenance round-trips"
+pure repeated(text: Str, count: Int) -> Str {
+  [text for _ in range(count)].join("")
+}
+
+pure inputs_of(answers: Str, qemu: Str) -> Map[Str] {
+  var values: Map[Str] = {}
+  values["answers"] = answers
+  values["qemu"] = qemu
+  values
+}
+
+proc key_tests() -> Result[Unit, Error] {
+  let a = repeated("a", 64)
+  let b = repeated("b", 64)
+  let c = repeated("c", 64)
+  let inputs = inputs_of(a, b)
+  let key = vm_qemu.checkpoint_key("server", "x86_64", inputs)?
+  let same_inputs = inputs_of(a, b)
+  same("key is deterministic and order independent", vm_qemu.checkpoint_key("server", "x86_64", same_inputs)?, key)?
+  expect(vm_qemu.checkpoint_key("desktop", "x86_64", inputs)? != key, "the stage must be part of the key")?
+  expect(vm_qemu.checkpoint_key("server", "aarch64", inputs)? != key, "the architecture must be part of the key")?
+  expect(vm_qemu.checkpoint_key("server", "x86_64", inputs_of(c, b))? != key, "a changed input must change the key")?
+  expect(vm_qemu.checkpoint_key("server", "x86_64", inputs_of(a, c))? != key, "a changed QEMU input must change the key")?
+  match vm_qemu.checkpoint_key("server", "x86_64", inputs_of("not-a-digest", b)) {
+    Err(_) => {}
+    Ok(_) => { return Err(VmTestError.Failed("a malformed input digest was accepted")) }
+  }
+  match vm_qemu.checkpoint_key("Server", "x86_64", inputs) {
+    Err(_) => {}
+    Ok(_) => { return Err(VmTestError.Failed("a malformed stage name was accepted")) }
+  }
+  match vm_qemu.checkpoint_key("server", "riscv64", inputs) {
+    Err(_) => {}
+    Ok(_) => { return Err(VmTestError.Failed("an unsupported architecture was accepted")) }
+  }
+  print "ok: checkpoint keys bind stage, architecture and inputs"
   Ok(())
 }
 
-pure repeated(text: Str, count: Int) -> Str {
-  [text for _ in range(count)].join("")
+proc sample_checkpoint(sha256: Str, head: Str, name: Str, arch: Str) -> Result[vm_qemu.Checkpoint, Error] {
+  let inputs = inputs_of(repeated("a", 64), repeated("b", 64))
+  let key = vm_qemu.checkpoint_key(name, arch, inputs)?
+  Ok(vm_qemu.Checkpoint(name:, image: fp"{sha256}.qcow2", sha256:, head:, arch:, key:, level: "functional", inputs:))
+}
+
+proc manifest_tests() -> Result[Unit, Error] {
+  let scratch = fp".work/tmp/vm-test-manifest"
+  let _ = scratch.remove()
+  scratch.mkdir(parents: true)?
+  defer { let _ = scratch.remove() }
+  let sha = repeated("c", 64)
+  let head = repeated("d", 40)
+  let checkpoint = sample_checkpoint(sha, head, "desktop", "x86_64")?
+  let file = fp"{scratch}/manifest"
+  vm_qemu.write_provenance(checkpoint, file)?
+  let text = file.read_text()?
+  let parsed = vm_qemu.parse_provenance(text)?
+  same("name", parsed.name, "desktop")?
+  same("image", parsed.image.display(), f"{sha}.qcow2")?
+  same("sha256", parsed.sha256, sha)?
+  same("head", parsed.head, head)?
+  same("arch", parsed.arch, "x86_64")?
+  same("key", parsed.key, checkpoint.key)?
+  same("level", parsed.level, "functional")?
+  same("answers input", parsed.inputs.get("answers") ?? "", repeated("a", 64))?
+  let bad = [
+    text.replace("level=functional", with: "level=byte"),
+    text.replace("key=" + checkpoint.key, with: "key=" + repeated("e", 64)),
+    text.replace("sha256=" + sha, with: "sha256=abc"),
+    text.replace("head=" + head, with: "head=deadbeef"),
+    text.replace("image=" + sha + ".qcow2", with: "image=image.qcow2"),
+    text + "name=desktop\n",
+    text + "extra=1\n",
+    text.replace("input.answers=" + repeated("a", 64), with: "input.answers=xyz"),
+    "name=desktop\n",
+  ]
+  for index in range(bad.len()) {
+    match vm_qemu.parse_provenance(bad[index]) {
+      Err(_) => {}
+      Ok(_) => { return Err(VmTestError.Failed(f"malformed manifest case {index} was accepted")) }
+    }
+  }
+  print "ok: checkpoint manifest round-trips and refuses malformed manifests"
+  Ok(())
+}
+
+proc refusal_tests() -> Result[Unit, Error] {
+  let scratch = fp".work/tmp/vm-test-checkpoint"
+  let _ = scratch.remove()
+  scratch.mkdir(parents: true)?
+  defer { let _ = scratch.remove() }
+  let content = "checkpoint image bytes"
+  let sha = bytes.from_text(content).sha256().hex()
+  let checkpoint = sample_checkpoint(sha, repeated("d", 40), "server", "x86_64")?
+  let dir = fp"{scratch}/{checkpoint.key}"
+  dir.mkdir(parents: true)?
+  let image = fp"{dir}/{sha}.qcow2"
+  image.write(content)?
+  vm_qemu.write_provenance(checkpoint, fp"{dir}/{vm_qemu.MANIFEST}")?
+  let admitted = vm_qemu.checked_checkpoint(dir)?
+  same("admitted name", admitted.name, "server")?
+  same("admitted key", admitted.key, checkpoint.key)?
+  image.write(content + "tampered")?
+  match vm_qemu.checked_checkpoint(dir) {
+    Err(_) => {}
+    Ok(_) => { return Err(VmTestError.Failed("a checkpoint whose image does not match its manifest was admitted")) }
+  }
+  print "ok: a tampered checkpoint image is refused"
+  Ok(())
+}
+
+proc provenance_tests() -> Result[Unit, Error] {
+  let scratch = fp".work/tmp/vm-test-provenance"
+  let _ = scratch.remove()
+  scratch.mkdir(parents: true)?
+  defer { let _ = scratch.remove() }
+  let file = fp"{scratch}/manifest"
+  let checkpoint = sample_checkpoint(repeated("c", 64), repeated("d", 40), "server", "aarch64")?
+  vm_qemu.write_provenance(checkpoint, file)?
+  let read_back = vm_qemu.read_provenance(file)?
+  same("name", read_back.name, "server")?
+  same("image", read_back.image.display(), checkpoint.image.display())?
+  same("sha256", read_back.sha256, checkpoint.sha256)?
+  same("head", read_back.head, checkpoint.head)?
+  same("arch", read_back.arch, "aarch64")?
+  same("key", read_back.key, checkpoint.key)?
+  same("level", read_back.level, "functional")?
+  print "ok: checkpoint provenance round-trips"
+  Ok(())
 }
 
 proc list_tests() -> Result[Unit, Error] {
@@ -468,8 +579,8 @@ proc checkout_tests() -> Result[Unit, Error] {
 
 proc main() -> Result[Int, Error] {
   var failed: List[Str] = []
-  let names = ["qcode", "type steps", "targets and firmware", "argv", "vars store", "provenance", "package lists", "package server", "package downloads", "sealing", "links", "group passwords", "private keys", "raw disk", "kinds of partitions", "checkout"]
-  let outcomes = [qcode_tests(), type_steps_tests(), target_and_firmware_tests(), argv_tests(), vars_store_tests(), provenance_tests(), list_tests(), serve_tests(), download_tests(), seal_tests(), link_tests(), group_password_tests(), private_key_tests(), raw_disk_tests(), partition_kind_tests(), checkout_tests()]
+  let names = ["qcode", "type steps", "targets and firmware", "argv", "vars store", "keys", "manifests", "checkpoint refusal", "provenance", "package lists", "package server", "package downloads", "sealing", "links", "group passwords", "private keys", "raw disk", "kinds of partitions", "checkout"]
+  let outcomes = [qcode_tests(), type_steps_tests(), target_and_firmware_tests(), argv_tests(), vars_store_tests(), key_tests(), manifest_tests(), refusal_tests(), provenance_tests(), list_tests(), serve_tests(), download_tests(), seal_tests(), link_tests(), group_password_tests(), private_key_tests(), raw_disk_tests(), partition_kind_tests(), checkout_tests()]
   for i in range(names.len()) {
     match outcomes[i] {
       Ok(_) => print f"ok: {names[i]}"

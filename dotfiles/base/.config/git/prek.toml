@@ -1,0 +1,17 @@
+# Checks for laputa-systems clones without a prek.toml of their own; this repository's prek.toml links here.
+# Excluded everywhere: directories that hold malformed files and throwaway keys on purpose.
+exclude = '(^|/)([^/]*[-_.]?tests?([-_.][^/]*)?|(test|cert)data|[^/]*fixtures|corpus|examples|oracle|bogo|vendor|third[-_]party)/'
+
+[[repos]]
+repo = "builtin"
+hooks = [
+  { id = "check-merge-conflict", stages = ["pre-commit"] },
+  { id = "check-case-conflict", stages = ["pre-commit"] },
+  { id = "check-added-large-files", stages = ["pre-commit"], args = ["--maxkb=2048"] },
+  { id = "check-toml", stages = ["pre-commit"] },
+  { id = "check-yaml", stages = ["pre-commit"], args = ["--allow-multiple-documents"] },
+  # These files are JSON with comments.
+  { id = "check-json", stages = ["pre-commit"], exclude = '(^|/)([jt]sconfig[^/]*|\.oxlintrc)\.json$|(^|/)\.(vscode|devcontainer)/' },
+  # TLS and SSH sources and their docs spell out key headers.
+  { id = "detect-private-key", stages = ["pre-commit"], exclude = '\.(md|patch|py|rs|xsh|zig)$' },
+]

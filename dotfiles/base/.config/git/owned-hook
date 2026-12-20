@@ -1,0 +1,51 @@
+#!/bin/sh
+# Git hooks for joshuarli and laputa-systems clones; owned-hooks.gitconfig runs this as: owned-hook EVENT [GIT-HOOK-ARGS].
+# A repository's own prek.toml selects its checks. laputa-systems clones without one get ~/.config/git/prek.toml.
+set -eu
+event=$1
+shift
+config=prek.toml
+if [ ! -f "$config" ]; then
+    remotes=$(git remote -v)
+    case $remotes in
+        *github.com[:/]laputa-systems/*) config=$HOME/.config/git/prek.toml ;;
+        *) exit 0 ;;
+    esac
+    [ -f "$config" ] || exit 0
+fi
+
+if [ "$event" = commit-msg ]; then
+    message=$(git stripspace --strip-comments <"$1")
+    subject=${message%%'
+'*}
+    case $subject in
+        '' | 'Merge '* | 'Revert '* | 'fixup! '* | 'squash! '* | 'amend! '*) exit 0 ;;
+    esac
+    types='feat|fix|perf|refactor|docs|test|build|ci|chore|revert'
+    if [ "${#subject}" -le 72 ] &&
+        printf '%s\n' "$subject" | grep -Eq "^($types)(\([^()]+\))?!?: ([^A-Z ]|[A-Z][^a-z]).*[^.]\$"; then
+        exit 0
+    fi
+    printf 'commit-msg: refused subject (%s characters): %s\n' "${#subject}" "$subject" >&2
+    printf 'commit-msg: write "type(scope): subject": type %s; lowercase imperative; at most 72 characters; no final period\n' "$types" >&2
+    exit 1
+fi
+
+command -v prek >/dev/null 2>&1 || exit 0
+case $event in
+    pre-commit)
+        files=$(mktemp)
+        trap 'rm -f "$files"' EXIT
+        git diff --cached --name-only --diff-filter=d -z >"$files"
+        # prek hook-impl removes unstaged edits from the tree while it runs, and sessions share checkouts; a file list avoids that.
+        prek run --config "$config" --stage pre-commit --hide-status passed --hide-status skipped --files0-from "$files"
+        ;;
+    pre-push)
+        # Git exports GIT_DIR in a linked worktree; a check that creates its own repository must not inherit it.
+        vars=$(git rev-parse --local-env-vars)
+        for var in $vars; do
+            unset "$var"
+        done
+        exec prek hook-impl --config "$config" --hook-type=pre-push -- "$@"
+        ;;
+esac
