@@ -81,7 +81,12 @@ export proc qemu_firmware(value: QemuConfig) -> Result[QemuFirmware, Error> {
 ## zero-filled aarch64 store. The template is never written by QEMU.
 export proc prepare_vars_store(firmware: QemuFirmware, work: Path) -> Result[Path, Error> {
   let dest = fp"{work}/vars.fd"
-  let count = if firmware.vars.exists()? { firmware.vars.metadata()?.size / 1024 } else { 528 }
+  // q35's pflash1 takes the i386 template size; virt's takes 64 MiB.
+  let count = if firmware.code.display().contains("x86_64") {
+    firmware.vars.metadata()?.size / 1024
+  } else {
+    65536
+  }
   let out = "of=" + dest.display()
   let blocks = f"count={count}"
   let made = run.capture --text dd if=/dev/zero $out bs=1024 $blocks status=none?
