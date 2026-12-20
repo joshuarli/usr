@@ -4,6 +4,9 @@
    "xattr -d com.apple.quarantine $ROOT/home/.local/bin/.cargo-mutants.<stage>",
    "codesign -fs - $ROOT/home/.local/bin/.cargo-mutants.<stage>",
    "3195506412 89 $ROOT/home/.local/bin/.cargo-mutants.<stage>",
+   "xattr -d com.apple.quarantine $ROOT/home/.local/bin/.gdrive.<stage>",
+   "codesign -fs - $ROOT/home/.local/bin/.gdrive.<stage>",
+   "179992103 82 $ROOT/home/.local/bin/.gdrive.<stage>",
    "xattr -d com.apple.quarantine $ROOT/home/.local/bin/.img.<stage>",
    "codesign -fs - $ROOT/home/.local/bin/.img.<stage>",
    "3484184267 79 $ROOT/home/.local/bin/.img.<stage>",
@@ -14,7 +17,7 @@
   "report": {
    "command": "tools",
    "counts": {
-    "applied": 3,
+    "applied": 4,
     "blocked": 0,
     "current": 0,
     "failed": 0,
@@ -31,6 +34,11 @@
     },
     {
      "detail": "installed",
+     "name": "tool:gdrive",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
      "name": "tool:img",
      "state": "applied"
     },
@@ -45,6 +53,8 @@
    "xattr: No such xattr: com.apple.quarantine",
    "✓ Installed $ROOT/home/.local/bin/cargo-mutants",
    "xattr: No such xattr: com.apple.quarantine",
+   "✓ Installed $ROOT/home/.local/bin/gdrive",
+   "xattr: No such xattr: com.apple.quarantine",
    "✓ Installed $ROOT/home/.local/bin/img",
    "xattr: No such xattr: com.apple.quarantine",
    "✓ Installed $ROOT/home/.local/bin/less"
@@ -54,6 +64,7 @@
    ".local": "dir 755",
    ".local/bin": "dir 755",
    ".local/bin/cargo-mutants": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'cargo-mutants release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'\n",
+   ".local/bin/gdrive": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'gdrive release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'\n",
    ".local/bin/img": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'img release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'\n",
    ".local/bin/less": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'lz release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'\n",
    ".local/share": "dir 755",
@@ -62,12 +73,13 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/dl/cargo-mutants": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:\"one\"\n",
+   ".local/state/dl/gdrive": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:\"one\"\n",
    ".local/state/dl/img": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:\"one\"\n",
    ".local/state/dl/less": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:\"one\"\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/cargo-mutants\nF\t$ROOT/home/.local/bin/img\nF\t$ROOT/home/.local/bin/less\nF\t$ROOT/home/.local/state/dl/cargo-mutants\nF\t$ROOT/home/.local/state/dl/img\nF\t$ROOT/home/.local/state/dl/less\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/cargo-mutants\nF\t$ROOT/home/.local/bin/gdrive\nF\t$ROOT/home/.local/bin/img\nF\t$ROOT/home/.local/bin/less\nF\t$ROOT/home/.local/state/dl/cargo-mutants\nF\t$ROOT/home/.local/state/dl/gdrive\nF\t$ROOT/home/.local/state/dl/img\nF\t$ROOT/home/.local/state/dl/less\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
-   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/cargo-mutants\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/less\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/cargo-mutants\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/less\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/cargo-mutants\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/gdrive\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/less\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/cargo-mutants\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/gdrive\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/less\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }
  },
  {
@@ -77,7 +89,7 @@
    "counts": {
     "applied": 0,
     "blocked": 0,
-    "current": 3,
+    "current": 4,
     "failed": 0,
     "login": 0,
     "tolerated": 0
@@ -88,6 +100,11 @@
     {
      "detail": "installed",
      "name": "tool:cargo-mutants",
+     "state": "current"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:gdrive",
      "state": "current"
     },
     {
@@ -104,6 +121,7 @@
   },
   "stderr": [
    "· cargo-mutants is current (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)",
+   "· gdrive is current (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)",
    "· img is current (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)",
    "· less is current (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)"
   ],
@@ -112,6 +130,7 @@
    ".local": "dir 755",
    ".local/bin": "dir 755",
    ".local/bin/cargo-mutants": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'cargo-mutants release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'\n",
+   ".local/bin/gdrive": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'gdrive release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'\n",
    ".local/bin/img": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'img release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'\n",
    ".local/bin/less": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'lz release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'\n",
    ".local/share": "dir 755",
@@ -120,12 +139,13 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/dl/cargo-mutants": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:\"one\"\n",
+   ".local/state/dl/gdrive": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:\"one\"\n",
    ".local/state/dl/img": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:\"one\"\n",
    ".local/state/dl/less": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:\"one\"\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/cargo-mutants\nF\t$ROOT/home/.local/bin/img\nF\t$ROOT/home/.local/bin/less\nF\t$ROOT/home/.local/state/dl/cargo-mutants\nF\t$ROOT/home/.local/state/dl/img\nF\t$ROOT/home/.local/state/dl/less\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/cargo-mutants\nF\t$ROOT/home/.local/bin/gdrive\nF\t$ROOT/home/.local/bin/img\nF\t$ROOT/home/.local/bin/less\nF\t$ROOT/home/.local/state/dl/cargo-mutants\nF\t$ROOT/home/.local/state/dl/gdrive\nF\t$ROOT/home/.local/state/dl/img\nF\t$ROOT/home/.local/state/dl/less\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
-   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/cargo-mutants\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/less\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/cargo-mutants\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/less\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/cargo-mutants\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/gdrive\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/less\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/cargo-mutants\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/gdrive\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/less\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }
  },
  {
@@ -142,7 +162,7 @@
    "counts": {
     "applied": 2,
     "blocked": 0,
-    "current": 1,
+    "current": 2,
     "failed": 0,
     "login": 0,
     "tolerated": 0
@@ -154,6 +174,11 @@
      "detail": "installed",
      "name": "tool:cargo-mutants",
      "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:gdrive",
+     "state": "current"
     },
     {
      "detail": "installed",
@@ -170,6 +195,7 @@
   "stderr": [
    "xattr: No such xattr: com.apple.quarantine",
    "✓ Installed $ROOT/home/.local/bin/cargo-mutants",
+   "· gdrive is current (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)",
    "xattr: No such xattr: com.apple.quarantine",
    "✓ Installed $ROOT/home/.local/bin/img",
    "· less is current (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)"
@@ -179,6 +205,7 @@
    ".local": "dir 755",
    ".local/bin": "dir 755",
    ".local/bin/cargo-mutants": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'cargo-mutants release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'\n",
+   ".local/bin/gdrive": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'gdrive release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'\n",
    ".local/bin/img": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'img release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'\n",
    ".local/bin/less": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'lz release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'\n",
    ".local/share": "dir 755",
@@ -187,12 +214,13 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/dl/cargo-mutants": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:\"three\"\n",
+   ".local/state/dl/gdrive": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:\"one\"\n",
    ".local/state/dl/img": "file 644 text:release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb:\"two\"\n",
    ".local/state/dl/less": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:\"one\"\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/cargo-mutants\nF\t$ROOT/home/.local/bin/img\nF\t$ROOT/home/.local/bin/less\nF\t$ROOT/home/.local/state/dl/cargo-mutants\nF\t$ROOT/home/.local/state/dl/img\nF\t$ROOT/home/.local/state/dl/less\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/cargo-mutants\nF\t$ROOT/home/.local/bin/gdrive\nF\t$ROOT/home/.local/bin/img\nF\t$ROOT/home/.local/bin/less\nF\t$ROOT/home/.local/state/dl/cargo-mutants\nF\t$ROOT/home/.local/state/dl/gdrive\nF\t$ROOT/home/.local/state/dl/img\nF\t$ROOT/home/.local/state/dl/less\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
-   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/cargo-mutants\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/less\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/cargo-mutants\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/less\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/cargo-mutants\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/gdrive\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/less\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/cargo-mutants\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/gdrive\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/less\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }
  },
  {
@@ -779,7 +807,7 @@
   "report": {
    "command": "tools",
    "counts": {
-    "applied": 3,
+    "applied": 4,
     "blocked": 0,
     "current": 0,
     "failed": 0,
@@ -796,6 +824,11 @@
     },
     {
      "detail": "installed",
+     "name": "tool:gdrive",
+     "state": "applied"
+    },
+    {
+     "detail": "installed",
      "name": "tool:img",
      "state": "applied"
     },
@@ -808,6 +841,7 @@
   },
   "stderr": [
    "✓ Installed $ROOT/home/.local/bin/cargo-mutants",
+   "✓ Installed $ROOT/home/.local/bin/gdrive",
    "✓ Installed $ROOT/home/.local/bin/img",
    "✓ Installed $ROOT/home/.local/bin/less"
   ],
@@ -816,6 +850,7 @@
    ".local": "dir 755",
    ".local/bin": "dir 755",
    ".local/bin/cargo-mutants": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'cargo-mutants release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'\n",
+   ".local/bin/gdrive": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'gdrive release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'\n",
    ".local/bin/img": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'img release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'\n",
    ".local/bin/less": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'lz release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'\n",
    ".local/share": "dir 755",
@@ -824,12 +859,13 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/dl/cargo-mutants": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:\"one\"\n",
+   ".local/state/dl/gdrive": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:\"one\"\n",
    ".local/state/dl/img": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:\"one\"\n",
    ".local/state/dl/less": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:\"one\"\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/cargo-mutants\nF\t$ROOT/home/.local/bin/img\nF\t$ROOT/home/.local/bin/less\nF\t$ROOT/home/.local/state/dl/cargo-mutants\nF\t$ROOT/home/.local/state/dl/img\nF\t$ROOT/home/.local/state/dl/less\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/cargo-mutants\nF\t$ROOT/home/.local/bin/gdrive\nF\t$ROOT/home/.local/bin/img\nF\t$ROOT/home/.local/bin/less\nF\t$ROOT/home/.local/state/dl/cargo-mutants\nF\t$ROOT/home/.local/state/dl/gdrive\nF\t$ROOT/home/.local/state/dl/img\nF\t$ROOT/home/.local/state/dl/less\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
-   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/cargo-mutants\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/less\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/cargo-mutants\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/less\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/cargo-mutants\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/gdrive\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/less\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/cargo-mutants\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/gdrive\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/less\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }
  },
  {
@@ -839,7 +875,7 @@
    "counts": {
     "applied": 0,
     "blocked": 0,
-    "current": 3,
+    "current": 4,
     "failed": 0,
     "login": 0,
     "tolerated": 0
@@ -850,6 +886,11 @@
     {
      "detail": "installed",
      "name": "tool:cargo-mutants",
+     "state": "current"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:gdrive",
      "state": "current"
     },
     {
@@ -866,6 +907,7 @@
   },
   "stderr": [
    "· cargo-mutants is current (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)",
+   "· gdrive is current (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)",
    "· img is current (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)",
    "· less is current (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)"
   ],
@@ -874,6 +916,7 @@
    ".local": "dir 755",
    ".local/bin": "dir 755",
    ".local/bin/cargo-mutants": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'cargo-mutants release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'\n",
+   ".local/bin/gdrive": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'gdrive release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'\n",
    ".local/bin/img": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'img release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'\n",
    ".local/bin/less": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'lz release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'\n",
    ".local/share": "dir 755",
@@ -882,12 +925,13 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/dl/cargo-mutants": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:\"one\"\n",
+   ".local/state/dl/gdrive": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:\"one\"\n",
    ".local/state/dl/img": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:\"one\"\n",
    ".local/state/dl/less": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:\"one\"\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/cargo-mutants\nF\t$ROOT/home/.local/bin/img\nF\t$ROOT/home/.local/bin/less\nF\t$ROOT/home/.local/state/dl/cargo-mutants\nF\t$ROOT/home/.local/state/dl/img\nF\t$ROOT/home/.local/state/dl/less\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/cargo-mutants\nF\t$ROOT/home/.local/bin/gdrive\nF\t$ROOT/home/.local/bin/img\nF\t$ROOT/home/.local/bin/less\nF\t$ROOT/home/.local/state/dl/cargo-mutants\nF\t$ROOT/home/.local/state/dl/gdrive\nF\t$ROOT/home/.local/state/dl/img\nF\t$ROOT/home/.local/state/dl/less\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
-   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/cargo-mutants\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/less\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/cargo-mutants\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/less\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/cargo-mutants\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/gdrive\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/less\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/cargo-mutants\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/gdrive\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/less\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }
  },
  {
@@ -897,7 +941,7 @@
    "counts": {
     "applied": 2,
     "blocked": 0,
-    "current": 1,
+    "current": 2,
     "failed": 0,
     "login": 0,
     "tolerated": 0
@@ -909,6 +953,11 @@
      "detail": "installed",
      "name": "tool:cargo-mutants",
      "state": "applied"
+    },
+    {
+     "detail": "installed",
+     "name": "tool:gdrive",
+     "state": "current"
     },
     {
      "detail": "installed",
@@ -924,6 +973,7 @@
   },
   "stderr": [
    "✓ Installed $ROOT/home/.local/bin/cargo-mutants",
+   "· gdrive is current (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)",
    "✓ Installed $ROOT/home/.local/bin/img",
    "· less is current (release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)"
   ],
@@ -932,6 +982,7 @@
    ".local": "dir 755",
    ".local/bin": "dir 755",
    ".local/bin/cargo-mutants": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'cargo-mutants release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'\n",
+   ".local/bin/gdrive": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'gdrive release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'\n",
    ".local/bin/img": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'img release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'\n",
    ".local/bin/less": "file 711 text:#!/bin/sh\nprintf '%s\\n' 'lz release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'\n",
    ".local/share": "dir 755",
@@ -940,12 +991,13 @@
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
    ".local/state/dl/cargo-mutants": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:\"three\"\n",
+   ".local/state/dl/gdrive": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:\"one\"\n",
    ".local/state/dl/img": "file 644 text:release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb:\"two\"\n",
    ".local/state/dl/less": "file 644 text:release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:\"one\"\n",
    ".local/state/sync": "dir 755",
-   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/cargo-mutants\nF\t$ROOT/home/.local/bin/img\nF\t$ROOT/home/.local/bin/less\nF\t$ROOT/home/.local/state/dl/cargo-mutants\nF\t$ROOT/home/.local/state/dl/img\nF\t$ROOT/home/.local/state/dl/less\n",
+   ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/cargo-mutants\nF\t$ROOT/home/.local/bin/gdrive\nF\t$ROOT/home/.local/bin/img\nF\t$ROOT/home/.local/bin/less\nF\t$ROOT/home/.local/state/dl/cargo-mutants\nF\t$ROOT/home/.local/state/dl/gdrive\nF\t$ROOT/home/.local/state/dl/img\nF\t$ROOT/home/.local/state/dl/less\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
-   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/cargo-mutants\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/less\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/cargo-mutants\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/less\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
+   ".local/state/sync/dl-owned.verified.json": "file 600 text:{\"entries\": {\"$ROOT/home/.local/bin/cargo-mutants\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/gdrive\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/bin/less\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/cargo-mutants\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/gdrive\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/img\": {\"fingerprint\": \"current\", \"kind\": \"F\"}, \"$ROOT/home/.local/state/dl/less\": {\"fingerprint\": \"current\", \"kind\": \"F\"}}, \"schema\": 1}"
   }
  },
  {

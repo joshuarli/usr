@@ -620,6 +620,7 @@ proc img_stem(c: xp.Case) -> Result[Str, Error] {
 
 proc prerelease_repository(tool: Str) -> Str {
   match tool {
+    "gdrive" => "joshuarli/gdrive"
     "img" => "joshuarli/img"
     "lz" => "joshuarli/lz"
     else => "laputa-systems/cargo-mutants"
@@ -656,6 +657,7 @@ proc prerelease_refusal(c: xp.Case, name: Str) -> Result[Unit, Error] {
 proc prerelease_act(c: xp.Case, name: Str) -> Result[Unit, Error] {
   match name {
     "fresh" => {
+      let _ = prerelease(c, "gdrive", prerelease_repository("gdrive"))?
       let _ = prerelease(c, "img", prerelease_repository("img"))?
       let _ = prerelease(c, "lz", prerelease_repository("lz"), Pre(extension: "zip"))?
       let _ = prerelease(c, "cargo-mutants", prerelease_repository("cargo-mutants"))?
@@ -681,11 +683,13 @@ proc sha_prerelease_tools(c: xp.Case) -> Result[Unit, Error] {
 
 proc sha_prerelease_tools_on(c: xp.Case, platform: Str) -> Result[Unit, Error] {
   use_platform(c, platform)?
-  let steps = compare(c, doer, ["img", "lz", "cargo-mutants"], [plan("prerelease", 0, "fresh"), plan("prerelease", 0, "fresh"), plan("prerelease", 0, "newer")])?
-  xp.same_json(platform, states(steps[0])?, ["applied", "applied", "applied"])?
+  let steps = compare(c, doer, ["gdrive", "img", "lz", "cargo-mutants"], [plan("prerelease", 0, "fresh"), plan("prerelease", 0, "fresh"), plan("prerelease", 0, "newer")])?
+  xp.same_json(platform, states(steps[0])?, ["applied", "applied", "applied", "applied"])?
+  xp.same("gdrive record", entry_of(steps[0], ".local/state/dl/gdrive")?[0].require(Str)?, "file")?
+  xp.same_int("gdrive mode", entry_of(steps[0], ".local/bin/gdrive")?[1].require(Int)?, 0o711)?
   xp.same("less record", entry_of(steps[0], ".local/state/dl/less")?[0].require(Str)?, "file")?
   xp.same_int("less mode", entry_of(steps[0], ".local/bin/less")?[1].require(Int)?, 0o711)?
-  xp.same_int(f"{platform} current", count_of(steps[1].stderr, " is current (release-"), 3)?
+  xp.same_int(f"{platform} current", count_of(steps[1].stderr, " is current (release-"), 4)?
   let bin = f"{c.root}/home/.local/bin"
   xp.expect(f"✓ Installed {bin}/img" in steps[2].stderr, "img was not upgraded")?
   xp.expect(f"✓ Installed {bin}/less" not in steps[2].stderr, "less was reinstalled")?
