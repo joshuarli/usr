@@ -11,6 +11,7 @@ fn rec(id: &str, disp: Disposition, qualified: bool, caps: Vec<&str>, edges: Vec
         security: "unknown".into(), disposition: disp,
         mechanism: if mech { Some("launchctl-disable".into()) } else { None },
         qualified,
+        necessity: Necessity::Unknown, control: Control::Unknown, qualification: Qualification::Unverified,
     }
 }
 

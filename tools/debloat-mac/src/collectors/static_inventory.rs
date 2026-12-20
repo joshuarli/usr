@@ -51,6 +51,9 @@ fn base_record(id: String, kind: Kind, build: &BuildId, location: String) -> Rec
         disposition: Disposition::Unknown,
         mechanism: None,
         qualified: false,
+        necessity: Necessity::Unknown,
+        control: Control::Unknown,
+        qualification: Qualification::Unverified,
     }
 }
 

@@ -8,6 +8,7 @@ fn rec(id: &str, location: &str, disp: Disposition, qualified: bool, caps: Vec<&
         capabilities: caps.into_iter().map(str::to_string).collect(),
         edges: vec![], evidence: vec![], security: "unknown".into(),
         disposition: disp, mechanism: None, qualified,
+        necessity: Necessity::Unknown, control: Control::Unknown, qualification: Qualification::Unverified,
     }
 }
 

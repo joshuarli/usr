@@ -1,4 +1,4 @@
-use crate::model::{Atlas, BuildId, CollectorError, Disposition, Evidence, EvidenceKind, Kind, Record};
+use crate::model::{Atlas, BuildId, CollectorError, Disposition, Evidence, EvidenceKind, Kind, Record, Necessity, Control, Qualification};
 
 fn esc(s: &str, out: &mut String) {
     out.push('"');
@@ -69,7 +69,13 @@ fn record_json(r: &Record, out: &mut String) {
         esc(&e.detail, out);
         out.push('}');
     }
-    out.push_str("],\"security\":");
+    out.push_str("],\"necessity\":");
+    esc(r.necessity.as_str(), out);
+    out.push_str(",\"control\":");
+    esc(r.control.as_str(), out);
+    out.push_str(",\"qualification\":");
+    esc(r.qualification.as_str(), out);
+    out.push_str(",\"security\":");
     esc(&r.security, out);
     out.push_str(",\"disposition\":");
     esc(r.disposition.as_str(), out);
@@ -311,6 +317,9 @@ fn record_from_json(r: &Json) -> Result<Record, String> {
     let disp = Disposition::parse(r.get("disposition").and_then(Json::as_str).ok_or("record missing disposition")?).ok_or("bad disposition")?;
     Ok(Record {
         id, kind, build, location,
+        necessity: Necessity::parse(r.get("necessity").and_then(Json::as_str).unwrap_or("unknown")).unwrap_or(Necessity::Unknown),
+        control: Control::parse(r.get("control").and_then(Json::as_str).unwrap_or("unknown")).unwrap_or(Control::Unknown),
+        qualification: Qualification::parse(r.get("qualification").and_then(Json::as_str).unwrap_or("unverified")).unwrap_or(Qualification::Unverified),
         owning_bundle: r.get("owning_bundle").and_then(Json::as_str).map(str::to_string),
         purpose: r.get("purpose").and_then(Json::as_str).map(str::to_string),
         capabilities,

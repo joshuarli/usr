@@ -59,6 +59,9 @@ pub fn record_from_plist(label: &str, domain: &str, build: &BuildId, source: &st
         disposition: Disposition::Unknown, // classified by MAC-3/MAC-4, never guessed
         mechanism: None,
         qualified: false,
+        necessity: Necessity::Unknown,
+        control: Control::Unknown,
+        qualification: Qualification::Unverified,
     })
 }
 
@@ -242,5 +245,8 @@ pub fn record_from_bplist(
         disposition: Disposition::Unknown,
         mechanism: None,
         qualified: false,
+        necessity: Necessity::Unknown,
+        control: Control::Unknown,
+        qualification: Qualification::Unverified,
     })
 }

@@ -8,7 +8,7 @@ fn rec(id: &str, disp: Disposition, edges: Vec<Edge>, ev_kind: EvidenceKind) -> 
         location: format!("user:{id}"), owning_bundle: None, purpose: None,
         capabilities: vec![], edges,
         evidence: vec![Evidence { kind: ev_kind, source: "test".into(), detail: String::new() }],
-        security: "unknown".into(), disposition: disp, mechanism: None, qualified: false,
+        security: "unknown".into(), disposition: disp, mechanism: None, qualified: false, necessity: Necessity::Unknown, control: Control::Unknown, qualification: Qualification::Unverified,
     }
 }
 

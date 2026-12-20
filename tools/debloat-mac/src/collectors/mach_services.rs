@@ -5,7 +5,7 @@
 //! via the existing launchd helpers.
 
 use crate::collectors::launchd::{domain_kind, plist_all};
-use crate::model::{BuildId, CollectorError, Disposition, Evidence, EvidenceKind, Kind, Record};
+use crate::model::{BuildId, CollectorError, Disposition, Evidence, EvidenceKind, Kind, Record, Necessity, Control, Qualification};
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -64,6 +64,9 @@ pub fn collect_mach_services(root: &Path, domain: &str, build: &BuildId) -> (Vec
             disposition: Disposition::Unknown,
             mechanism: None,
             qualified: false,
+        necessity: Necessity::Unknown,
+        control: Control::Unknown,
+        qualification: Qualification::Unverified,
         }
     }).collect();
     records.sort_by(|a, b| a.id.cmp(&b.id));

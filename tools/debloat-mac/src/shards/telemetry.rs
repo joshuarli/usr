@@ -15,6 +15,9 @@ fn entry(id: &str, source: &str, detail: &str) -> CatalogEntry {
         mechanism: None,
         builds: vec![],
         qualified: false,
+        necessity: crate::model::Necessity::Unknown,
+        control: crate::model::Control::Unknown,
+        qualification: crate::model::Qualification::Unverified,
         provenance: source.into(),
         evidence: Evidence {
             kind: EvidenceKind::Documented,
@@ -70,6 +73,9 @@ pub fn telemetry_qualified_pilot() -> Vec<CatalogEntry> {
         mechanism: Some("launchctl-disable".into()),
         builds: vec![BuildId::new("27.2.1", "26B131")],
         qualified: true,
+        necessity: crate::model::Necessity::Unknown,
+        control: crate::model::Control::Unknown,
+        qualification: crate::model::Qualification::Unverified,
         provenance: "pilot 2026-12-19: applied + restored via debloat-mac apply/restore on this host".into(),
         evidence: Evidence {
             kind: EvidenceKind::Observed,

@@ -8,7 +8,7 @@ fn rec(id: &str, purpose: Option<&str>, edges: usize, disp: Disposition) -> Reco
         location: format!("user:{id}"), owning_bundle: None, purpose: purpose.map(str::to_string),
         capabilities: vec![], edges: (0..edges).map(|i| Edge::new(EdgeKind::DependsOn, format!("dep{i}"), EvidenceKind::Observed)).collect(),
         evidence: vec![Evidence { kind: EvidenceKind::Observed, source: "test".into(), detail: "x".into() }],
-        security: "unknown".into(), disposition: disp, mechanism: None, qualified: false,
+        security: "unknown".into(), disposition: disp, mechanism: None, qualified: false, necessity: Necessity::Unknown, control: Control::Unknown, qualification: Qualification::Unverified,
     }
 }
 
@@ -33,7 +33,7 @@ fn strict_gate_rejects_partial_corpus() {
         records: vec![rec("com.a", Some("thing"), 1, Disposition::Protected)], errors: vec![] };
     let cat = vec![debloat_mac::catalog::CatalogEntry {
         id: "com.a".into(), disposition: Disposition::Protected, mechanism: None, builds: vec![],
-        qualified: false, provenance: "test".into(),
+        qualified: false, provenance: "test".into(), necessity: Necessity::Unknown, control: Control::Unknown, qualification: Qualification::Unverified,
         evidence: Evidence { kind: EvidenceKind::Documented, source: "test".into(), detail: "x".into() },
         capabilities: vec![], purpose: Some("thing".into()),
     }];

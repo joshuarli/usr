@@ -60,6 +60,12 @@ fn entry_from_json(e: &Json) -> Result<CatalogEntry, String> {
         evidence,
         capabilities,
         purpose: e.get("purpose").and_then(Json::as_str).map(str::to_string),
+        necessity: crate::model::Necessity::parse(e.get("necessity").and_then(Json::as_str).unwrap_or("unknown"))
+            .unwrap_or(crate::model::Necessity::Unknown),
+        control: crate::model::Control::parse(e.get("control").and_then(Json::as_str).unwrap_or("unknown"))
+            .unwrap_or(crate::model::Control::Unknown),
+        qualification: crate::model::Qualification::parse(e.get("qualification").and_then(Json::as_str).unwrap_or("unverified"))
+            .unwrap_or(crate::model::Qualification::Unverified),
     })
 }
 

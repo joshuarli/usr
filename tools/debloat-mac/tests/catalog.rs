@@ -5,7 +5,7 @@ use debloat_mac::catalog::{
     apply, merge, protected_floor, seed_entries, seed_entries_extended, validate, CatalogEntry,
 };
 use debloat_mac::model::{
-    Atlas, BuildId, Disposition, Evidence, EvidenceKind, Kind, Record,
+    Atlas, BuildId, Control, Disposition, Evidence, EvidenceKind, Kind, Necessity, Qualification, Record,
 };
 use debloat_mac::planner::{plan, Profile};
 
@@ -31,6 +31,9 @@ fn entry(
         },
         capabilities: vec![],
         purpose: None,
+        necessity: Necessity::Unknown,
+        control: Control::Unknown,
+        qualification: Qualification::Unverified,
     }
 }
 
@@ -368,6 +371,9 @@ fn apply_protected_floor_makes_record_protected_and_never_planned() {
             disposition: Disposition::Unknown,
             mechanism: None,
             qualified: false,
+        necessity: Necessity::Unknown,
+        control: Control::Unknown,
+        qualification: Qualification::Unverified,
         },
         Record {
             id: "com.apple.keychain".to_string(),
@@ -383,6 +389,9 @@ fn apply_protected_floor_makes_record_protected_and_never_planned() {
             disposition: Disposition::Unknown,
             mechanism: None,
             qualified: false,
+        necessity: Necessity::Unknown,
+        control: Control::Unknown,
+        qualification: Qualification::Unverified,
         },
         Record {
             id: "com.example.agent".to_string(),
@@ -398,6 +407,9 @@ fn apply_protected_floor_makes_record_protected_and_never_planned() {
             disposition: Disposition::Unknown,
             mechanism: None,
             qualified: false,
+        necessity: Necessity::Unknown,
+        control: Control::Unknown,
+        qualification: Qualification::Unverified,
         },
     ];
     let warnings = apply(&protected_floor(), &mut records);

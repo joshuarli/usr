@@ -53,6 +53,9 @@ fn record(
         disposition: Disposition::Unknown,
         mechanism: None,
         qualified: false,
+        necessity: Necessity::Unknown,
+        control: Control::Unknown,
+        qualification: Qualification::Unverified,
     }
 }
 

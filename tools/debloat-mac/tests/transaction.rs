@@ -1,7 +1,7 @@
 //! MAC-6 acceptance: transaction journal against a fake launchctl backend.
 //! No real system calls anywhere in this file.
 
-use debloat_mac::model::{Disposition, Kind, Record};
+use debloat_mac::model::*; use debloat_mac::model::{Disposition, Kind, Record};
 use debloat_mac::transaction::*;
 use std::collections::{BTreeMap, HashSet};
 use std::sync::Mutex;
@@ -56,6 +56,9 @@ fn qualified(id: &str, mech: Option<&str>) -> Record {
         evidence: vec![], security: "normal".into(),
         disposition: Disposition::Suppressible, mechanism: mech.map(str::to_string),
         qualified: true,
+        necessity: Necessity::Unknown,
+        control: Control::Unknown,
+        qualification: Qualification::Unverified,
     }
 }
 

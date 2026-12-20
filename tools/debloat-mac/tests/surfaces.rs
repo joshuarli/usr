@@ -6,7 +6,7 @@ fn atlas_with_launchd(n: usize) -> Atlas {
         id: format!("com.x.{i}"), kind: Kind::LaunchdAgent, build: BuildId::new("27.2.1", "26B131"),
         location: format!("user:com.x.{i}"), owning_bundle: None, purpose: None,
         capabilities: vec![], edges: vec![], evidence: vec![], security: "unknown".into(),
-        disposition: Disposition::Unknown, mechanism: None, qualified: false,
+        disposition: Disposition::Unknown, mechanism: None, qualified: false, necessity: Necessity::Unknown, control: Control::Unknown, qualification: Qualification::Unverified,
     }).collect();
     Atlas { build: BuildId::new("27.2.1", "26B131"), records, errors: vec![] }
 }
@@ -31,7 +31,7 @@ fn dyld_records_count_toward_dyld_surface() {
         build: BuildId::new("27.2.1", "26B131"), location: "/cache".into(),
         owning_bundle: None, purpose: None, capabilities: vec!["dyld-shared-cache".into()],
         edges: vec![], evidence: vec![], security: "unknown".into(),
-        disposition: Disposition::Unknown, mechanism: None, qualified: false,
+        disposition: Disposition::Unknown, mechanism: None, qualified: false, necessity: Necessity::Unknown, control: Control::Unknown, qualification: Qualification::Unverified,
     });
     let reports = coverage_report(&a);
     let dyld = reports.iter().find(|r| r.surface == Surface::DyldCache).unwrap();

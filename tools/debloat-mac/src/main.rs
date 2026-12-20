@@ -49,15 +49,28 @@ fn main() {
             let build_s = arg(&args, "--build").unwrap_or("unknown-unknown");
             let build = BuildId(build_s.to_string());
             let (mut records, errors) = launchd::collect_dir(&PathBuf::from(root), domain, &build, "cli:inventory");
-            // Catalog classification is opt-in via seed only; it never
-            // upgrades an unknown record to suppressible.
-            let seed = seed_entries();
-            let errs = validate(&seed);
+            // Catalog enrichment: --catalog <file> loads data shards
+            // (catalog/*.json); otherwise the built-in seed applies.
+            // Enrichment adds purpose/capabilities/evidence/dimensions;
+            // disposition transfer is gated in catalog::apply.
+            let mut catalog_entries: Vec<debloat_mac::catalog::CatalogEntry> = Vec::new();
+            if let Some(cat_path) = arg(&args, "--catalog") {
+                match debloat_mac::catalog::data::load_and_validate(&PathBuf::from(cat_path)) {
+                    Ok(entries) => catalog_entries.extend(entries),
+                    Err(errs) => {
+                        for e in errs { eprintln!("catalog error: {e}"); }
+                        std::process::exit(1);
+                    }
+                }
+            } else {
+                catalog_entries = seed_entries();
+            }
+            let errs = validate(&catalog_entries);
             if !errs.is_empty() {
                 for e in &errs { eprintln!("catalog error: {e}"); }
                 std::process::exit(1);
             }
-            let warnings = apply(&seed, &mut records);
+            let warnings = apply(&catalog_entries, &mut records);
             for w in &warnings { eprintln!("catalog warning: {w}"); }
             let mut atlas = Atlas { build, records, errors };
             atlas.sorted_mut();
@@ -143,6 +156,67 @@ fn main() {
             let errs = validate(&seed_entries());
             if errs.is_empty() { println!("catalog ok ({} seed entries)", seed_entries().len()); }
             else { for e in &errs { eprintln!("catalog error: {e}"); } std::process::exit(1); }
+        }
+        "catalog-merge" => {
+            // Merge shard JSON files into one validated catalog.
+            // Protected wins over unknown on duplicate ids; a duplicate
+            // with a different disposition is an error, not a silent pick.
+            // Build-independent: ids are the plist internal Labels as
+            // recorded in the shard files; no host consultation.
+            let mut merged: Vec<debloat_mac::catalog::CatalogEntry> = Vec::new();
+            let mut seen: std::collections::BTreeMap<String, debloat_mac::model::Disposition> = Default::default();
+            let mut conflicts = 0usize;
+            for path in &args[1..] {
+                let entries = match debloat_mac::catalog::data::load_and_validate(&PathBuf::from(path)) {
+                    Ok(e) => e,
+                    Err(errs) => { for x in errs { eprintln!("{path}: {x}"); } std::process::exit(1); }
+                };
+                for e in entries {
+                    match seen.get(&e.id) {
+                        Some(first) if *first != e.disposition => {
+                            // Protected wins regardless of order (fail-closed).
+                            if e.disposition == debloat_mac::model::Disposition::Protected {
+                                merged.retain(|m| m.id != e.id);
+                                merged.push(e.clone());
+                                seen.insert(e.id.clone(), e.disposition);
+                            } else if *first == debloat_mac::model::Disposition::Protected {
+                                // Keep the existing Protected entry.
+                            } else {
+                                conflicts += 1;
+                                eprintln!("conflicting disposition for {}: {:?} vs {:?}", e.id, first, e.disposition);
+                            }
+                        }
+                        Some(_) => { /* duplicate same disposition: keep first */ }
+                        None => { seen.insert(e.id.clone(), e.disposition); merged.push(e); }
+                    }
+                }
+            }
+            if conflicts > 0 { eprintln!("{conflicts} unresolved disposition conflicts"); std::process::exit(1); }
+            merged.sort_by(|a, b| a.id.cmp(&b.id));
+            // Serialize via the same JSON writer shape as data files.
+            let mut out = String::from("[");
+            for (i, e) in merged.iter().enumerate() {
+                if i > 0 { out.push(','); }
+                out.push_str(&format!(
+                    "{{\"id\":{},\"disposition\":{},\"mechanism\":{},\"builds\":[{}],\"qualified\":{},\"provenance\":{},\"evidence\":{{\"kind\":{},\"source\":{},\"detail\":{}}},\"capabilities\":[{}],\"purpose\":{},\"necessity\":{},\"control\":{},\"qualification\":{}}}",
+                    debloat_mac::json::json_escape(&e.id),
+                    debloat_mac::json::json_escape(e.disposition.as_str()),
+                    e.mechanism.as_deref().map(debloat_mac::json::json_escape).unwrap_or("null".into()),
+                    e.builds.iter().map(|b| debloat_mac::json::json_escape(&b.0)).collect::<Vec<_>>().join(","),
+                    e.qualified,
+                    debloat_mac::json::json_escape(&e.provenance),
+                    debloat_mac::json::json_escape(e.evidence.kind.as_str()),
+                    debloat_mac::json::json_escape(&e.evidence.source),
+                    debloat_mac::json::json_escape(&e.evidence.detail),
+                    e.capabilities.iter().map(|c| debloat_mac::json::json_escape(c)).collect::<Vec<_>>().join(","),
+                    e.purpose.as_deref().map(debloat_mac::json::json_escape).unwrap_or("null".into()),
+                    debloat_mac::json::json_escape(e.necessity.as_str()),
+                    debloat_mac::json::json_escape(e.control.as_str()),
+                    debloat_mac::json::json_escape(e.qualification.as_str()),
+                ));
+            }
+            out.push(']');
+            println!("{out}");
         }
         "catalog-load" => {
             // Validate one or more data shards (tools/debloat-mac/catalog/*.json)

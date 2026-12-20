@@ -189,6 +189,101 @@ impl EdgeKind {
     }
 }
 
+/// Necessity: what role the component plays, independent of whether it
+/// can be suppressed. Research may establish necessity before any
+/// suppression mechanism exists.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Necessity {
+    Essential, // required for a retained capability
+    Shared,    // dependency of retained components
+    Optional,  // understood as optional; suppression still needs qualification
+    Unknown,
+}
+
+impl Necessity {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Necessity::Essential => "essential",
+            Necessity::Shared => "shared",
+            Necessity::Optional => "optional",
+            Necessity::Unknown => "unknown",
+        }
+    }
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "essential" => Some(Necessity::Essential),
+            "shared" => Some(Necessity::Shared),
+            "optional" => Some(Necessity::Optional),
+            "unknown" => Some(Necessity::Unknown),
+            _ => None,
+        }
+    }
+}
+
+/// Control: whether a suppression mechanism exists for this component,
+/// independent of whether it has been qualified.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Control {
+    Supported,   // a supported control exists (e.g. launchctl disable)
+    Experimental, // undocumented but potentially legitimate control
+    Protected,   // protected against suppression (security/auth/update)
+    Unavailable, // no legitimate control known
+    Unknown,
+}
+
+impl Control {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Control::Supported => "supported",
+            Control::Experimental => "experimental",
+            Control::Protected => "protected",
+            Control::Unavailable => "unavailable",
+            Control::Unknown => "unknown",
+        }
+    }
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "supported" => Some(Control::Supported),
+            "experimental" => Some(Control::Experimental),
+            "protected" => Some(Control::Protected),
+            "unavailable" => Some(Control::Unavailable),
+            "unknown" => Some(Control::Unknown),
+            _ => None,
+        }
+    }
+}
+
+/// Qualification: how strongly suppression has been proven. This is the
+/// only dimension that gates mutation; understanding and necessity do
+/// not.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Qualification {
+    Unverified,
+    FixtureTested,
+    VmQualified,
+    HardwareQualified,
+}
+
+impl Qualification {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Qualification::Unverified => "unverified",
+            Qualification::FixtureTested => "fixture-tested",
+            Qualification::VmQualified => "vm-qualified",
+            Qualification::HardwareQualified => "hardware-qualified",
+        }
+    }
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "unverified" => Some(Qualification::Unverified),
+            "fixture-tested" => Some(Qualification::FixtureTested),
+            "vm-qualified" => Some(Qualification::VmQualified),
+            "hardware-qualified" => Some(Qualification::HardwareQualified),
+            _ => None,
+        }
+    }
+}
+
 /// A dependency / activation edge. `kind` is a typed `EdgeKind` serialized
 /// as its stable string. Evidence kind distinguishes observed vs inferred.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -222,6 +317,12 @@ pub struct Record {
     /// `None` means no qualified mechanism exists.
     pub mechanism: Option<String>,
     pub qualified: bool, // suppression qualified on this exact build
+    // Independent research dimensions (decoupled from disposition).
+    // A component can be understood as optional before any suppression
+    // mechanism is qualified; these never gate mutation on their own.
+    pub necessity: Necessity,
+    pub control: Control,
+    pub qualification: Qualification,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]

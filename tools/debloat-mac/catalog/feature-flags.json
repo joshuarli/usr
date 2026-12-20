@@ -1,0 +1,828 @@
+[
+ {
+  "id": "preference:com.apple.AuthKit",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:feature-flags 2026-12-19",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:~/Library/Preferences/com.apple.AuthKit.plist (plutil -p)",
+   "detail": "Host plist present with account/auth certificate and time-configuration blobs; auth state domain."
+  },
+  "capabilities": [
+   "authentication",
+   "security"
+  ],
+  "necessity": "essential",
+  "control": "protected",
+  "purpose": "Stores Apple ID / auth-kit account and certificate state used for authentication."
+ },
+ {
+  "id": "preference:com.apple.CrashReporter",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:feature-flags 2026-12-19",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:~/Library/Preferences/com.apple.CrashReporter.plist (plutil -p)",
+   "detail": "Host plist present with DialogType=none and crash-service boot UUIDs."
+  },
+  "capabilities": [
+   "diagnostics"
+  ],
+  "necessity": "essential",
+  "control": "protected",
+  "purpose": "Controls crash-reporting dialog behaviour and crash-service state."
+ },
+ {
+  "id": "preference:com.apple.EnergyKit",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:feature-flags 2026-12-19",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:~/Library/Preferences/com.apple.EnergyKit.plist (plutil -p)",
+   "detail": "Host plist contains only BootstrapZoneCreated=true; function beyond the name is not evidenced."
+  },
+  "capabilities": [
+   "hardware"
+  ],
+  "necessity": "unknown",
+  "control": "unknown",
+  "purpose": null
+ },
+ {
+  "id": "preference:com.apple.FindMyMac",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:feature-flags 2026-12-19",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:/Library/Preferences/com.apple.FindMyMac.plist (plutil -p)",
+   "detail": "Host system plist shows FMMEnabled=true."
+  },
+  "capabilities": [
+   "security",
+   "networking"
+  ],
+  "necessity": "shared",
+  "control": "supported",
+  "purpose": "Enables or disables the Find My Mac (Find My) location-tracking feature."
+ },
+ {
+  "id": "preference:com.apple.Gatekeeper",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:feature-flags 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "well-known macOS behavior (no Gatekeeper plist present on host)",
+   "detail": "Well-known Gatekeeper assessment domain; no plist was observed on this host, so no host-specific value is claimed."
+  },
+  "capabilities": [
+   "security"
+  ],
+  "necessity": "essential",
+  "control": "protected",
+  "purpose": "Gatekeeper assessment / app-quarantine enforcement settings."
+ },
+ {
+  "id": "preference:com.apple.GenerativeModels.AgentSessionKit",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:feature-flags 2026-12-19",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:~/Library/Preferences/com.apple.GenerativeModels.AgentSessionKit.plist (plutil -p)",
+   "detail": "Host plist holds only a CachedContainerDeviceID; the session function is inferred from the naming hierarchy only."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "necessity": "unknown",
+  "control": "experimental",
+  "purpose": null
+ },
+ {
+  "id": "preference:com.apple.HIToolbox",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:feature-flags 2026-12-19",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:/Library/Preferences/com.apple.HIToolbox.plist (plutil -p)",
+   "detail": "Host plist lists enabled input sources, current keyboard layout com.apple.keylayout.US."
+  },
+  "capabilities": [
+   "input"
+  ],
+  "necessity": "essential",
+  "control": "supported",
+  "purpose": "Keyboard layouts and input sources (Text Input settings)."
+ },
+ {
+  "id": "preference:com.apple.MCX",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:feature-flags 2026-12-19",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:/Library/Preferences/com.apple.MCX.plist and ~/Library/Preferences/com.apple.MCX.plist (plutil -p); defaults read com.apple.MCX",
+   "detail": "Host MCX domain lists managed preference payloads including com.apple.dnsSettings.managed and com.apple.familycontrols.contentfilter."
+  },
+  "capabilities": [
+   "security",
+   "authentication"
+  ],
+  "necessity": "shared",
+  "control": "protected",
+  "purpose": "Managed Client (MCX) container for administrator-pushed, user-resistant preference payloads."
+ },
+ {
+  "id": "preference:com.apple.ManagedClient",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:feature-flags 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "well-known macOS behavior (no ManagedClient plist present on host)",
+   "detail": "Well-known managed-client preferences domain paired with com.apple.MCX; no plist was observed on this host."
+  },
+  "capabilities": [
+   "security",
+   "authentication"
+  ],
+  "necessity": "shared",
+  "control": "protected",
+  "purpose": "Managed-client (MCX) preference storage for managed Macs."
+ },
+ {
+  "id": "preference:com.apple.NewDeviceOutreach",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:feature-flags 2026-12-19",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:~/Library/Preferences/com.apple.NewDeviceOutreach.plist (plutil -p)",
+   "detail": "Host plist shows device activation date, has-booted-before flag and next check-in epoch."
+  },
+  "capabilities": [
+   "networking",
+   "telemetry"
+  ],
+  "necessity": "optional",
+  "control": "supported",
+  "purpose": "New-device outreach / first-run check-in scheduling state."
+ },
+ {
+  "id": "preference:com.apple.PowerManagement",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:feature-flags 2026-12-19",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:/Library/Preferences/com.apple.PowerManagement.plist (plutil -p)",
+   "detail": "Host plist holds AC Power sleep timers (Disk/Display/System Sleep Timer, Wake On LAN)."
+  },
+  "capabilities": [
+   "hardware"
+  ],
+  "necessity": "essential",
+  "control": "supported",
+  "purpose": "System power-management timers and Wake on LAN settings."
+ },
+ {
+  "id": "preference:com.apple.ReportCrash",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:feature-flags 2026-12-19",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:~/Library/Preferences/com.apple.ReportCrash.plist (plutil -p)",
+   "detail": "Host plist present with TrialCache experiments and lastCheckTime."
+  },
+  "capabilities": [
+   "diagnostics"
+  ],
+  "necessity": "essential",
+  "control": "protected",
+  "purpose": "Crash-report submission (ReportCrash) settings and trial state."
+ },
+ {
+  "id": "preference:com.apple.ReportCrashService",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:feature-flags 2026-12-19",
+  "evidence": {
+   "kind": "inferred",
+   "source": "~/Library/Preferences/com.apple.ReportCrashService.plist (presence only)",
+   "detail": "Plist presence observed but contents were not probed; function inferred from the ReportCrash naming family only."
+  },
+  "capabilities": [
+   "diagnostics"
+  ],
+  "necessity": "unknown",
+  "control": "protected",
+  "purpose": null
+ },
+ {
+  "id": "preference:com.apple.SetupAssistant",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:feature-flags 2026-12-19",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:~/Library/Preferences/com.apple.SetupAssistant.plist (plutil -p)",
+   "detail": "Host plist records DidSee* first-run setup flags (accessibility, activation lock, appearance)."
+  },
+  "capabilities": [
+   "login"
+  ],
+  "necessity": "essential",
+  "control": "supported",
+  "purpose": "First-run Setup Assistant completion flags."
+ },
+ {
+  "id": "preference:com.apple.Siri",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:feature-flags 2026-12-19",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:~/Library/Preferences/com.apple.Siri.plist (plutil -p)",
+   "detail": "Host plist shows AppleIntelligenceEnabled=false, LLMEnable=false, UserHasDeclinedEnable=true, StatusMenuVisible=false."
+  },
+  "capabilities": [
+   "intelligence",
+   "audio",
+   "input"
+  ],
+  "necessity": "optional",
+  "control": "supported",
+  "purpose": "Siri enablement and Apple Intelligence / LLM feature flags."
+ },
+ {
+  "id": "preference:com.apple.SoftwareUpdate",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:feature-flags 2026-12-19",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:/Library/Preferences/com.apple.SoftwareUpdate.plist and ~/Library/Preferences/com.apple.SoftwareUpdate.plist (plutil -p)",
+   "detail": "Host plists show AutomaticDownload=false, AutomaticallyInstallMacOSUpdates=false, AutomaticCheckEnabled=false and update product-key history."
+  },
+  "capabilities": [
+   "security-updates",
+   "networking"
+  ],
+  "necessity": "essential",
+  "control": "protected",
+  "purpose": "macOS Software Update automatic check, download and install behaviour."
+ },
+ {
+  "id": "preference:com.apple.Spotlight",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:feature-flags 2026-12-19",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:~/Library/Preferences/com.apple.Spotlight.plist (plutil -p)",
+   "detail": "Host plist contains DisabledBundlesFromSiriTCC and TSM document-window keys."
+  },
+  "capabilities": [
+   "spotlight",
+   "filesystem"
+  ],
+  "necessity": "shared",
+  "control": "supported",
+  "purpose": "Spotlight indexing and search behaviour settings."
+ },
+ {
+  "id": "preference:com.apple.TCC",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:feature-flags 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "well-known macOS behavior (no TCC plist present on host)",
+   "detail": "Well-known Transparency, Consent and Control database/domain; no plist was observed on this host, so no host-specific value is claimed."
+  },
+  "capabilities": [
+   "security",
+   "authentication"
+  ],
+  "necessity": "essential",
+  "control": "protected",
+  "purpose": "Privacy permission grants (TCC) for apps and services."
+ },
+ {
+  "id": "preference:com.apple.TimeMachine",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:feature-flags 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "well-known macOS behavior; plist present at /Library/Preferences/com.apple.TimeMachine.plist",
+   "detail": "TimeMachine plist exists on host but its contents were not probed; backup-domain identification is from well-known macOS behaviour."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "necessity": "shared",
+  "control": "supported",
+  "purpose": "Time Machine backup settings."
+ },
+ {
+  "id": "preference:com.apple.XProtect",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:feature-flags 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "well-known macOS behavior (no XProtect plist present on host)",
+   "detail": "Well-known XProtect malware-protection domain; no plist was observed on this host, so no host-specific value is claimed."
+  },
+  "capabilities": [
+   "security"
+  ],
+  "necessity": "essential",
+  "control": "protected",
+  "purpose": "XProtect malware detection / quarantine settings."
+ },
+ {
+  "id": "preference:com.apple.accounts",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:feature-flags 2026-12-19",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:~/Library/Preferences/com.apple.accounts.plist (plutil -p)",
+   "detail": "Host plist present and currently empty."
+  },
+  "capabilities": [
+   "authentication",
+   "cloud"
+  ],
+  "necessity": "shared",
+  "control": "supported",
+  "purpose": "Account (iCloud / accountd) configuration state."
+ },
+ {
+  "id": "preference:com.apple.airplay",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:feature-flags 2026-12-19",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:~/Library/Preferences/com.apple.airplay.plist (plutil -p)",
+   "detail": "Host plist shows showInMenuBarIfPresent=false."
+  },
+  "capabilities": [
+   "media",
+   "networking"
+  ],
+  "necessity": "optional",
+  "control": "supported",
+  "purpose": "AirPlay menu-bar / receiver display options."
+ },
+ {
+  "id": "preference:com.apple.appleaccount",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:feature-flags 2026-12-19",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:~/Library/Preferences/com.apple.appleaccount.plist (plutil -p)",
+   "detail": "Host plist contains only a corecdp bootSessionID; account payload is not stored visibly here."
+  },
+  "capabilities": [
+   "authentication",
+   "cloud"
+  ],
+  "necessity": "shared",
+  "control": "supported",
+  "purpose": "Apple Account sign-in session state."
+ },
+ {
+  "id": "preference:com.apple.appleintelligencereporting",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:feature-flags 2026-12-19",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:~/Library/Preferences/com.apple.appleintelligencereporting.plist (plutil -p)",
+   "detail": "Host plist holds only SELFIngestor and uploadTaskBookmark timestamps; whether it is a diagnostics upload flag is inferred from the name and those keys."
+  },
+  "capabilities": [
+   "intelligence",
+   "telemetry"
+  ],
+  "necessity": "unknown",
+  "control": "experimental",
+  "purpose": null
+ },
+ {
+  "id": "preference:com.apple.appleseed.FeedbackAssistant",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:feature-flags 2026-12-19",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:~/Library/Preferences/com.apple.appleseed.FeedbackAssistant.plist (plutil -p)",
+   "detail": "Host plist shows autoDockAdded=true and Autolaunched=true."
+  },
+  "capabilities": [
+   "telemetry",
+   "desktop"
+  ],
+  "necessity": "optional",
+  "control": "supported",
+  "purpose": "Feedback Assistant (appleseed) first-run / dock-badge state."
+ },
+ {
+  "id": "preference:com.apple.assistant",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:feature-flags 2026-12-19",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:~/Library/Preferences/com.apple.assistant.plist (plutil -p)",
+   "detail": "Host plist contains per-account assistant host/build and last-data-anchor state."
+  },
+  "capabilities": [
+   "intelligence",
+   "audio",
+   "networking"
+  ],
+  "necessity": "optional",
+  "control": "supported",
+  "purpose": "Siri/Assistant account and data-anchor state."
+ },
+ {
+  "id": "preference:com.apple.backgroundassets.managed",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:feature-flags 2026-12-19",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:~/Library/Preferences/com.apple.backgroundassets.managed.plist (plutil -p)",
+   "detail": "Host plist holds only MBALastWeeklyCollectionDate; the domain's function is inferred from its name only."
+  },
+  "capabilities": [
+   "filesystem",
+   "networking"
+  ],
+  "necessity": "unknown",
+  "control": "unknown",
+  "purpose": null
+ },
+ {
+  "id": "preference:com.apple.diagnostics",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:feature-flags 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "well-known macOS behavior (no diagnostics plist present on host)",
+   "detail": "Well-known diagnostics submission domain (Automatic diagnostics / data-and-privacy settings); no plist was observed on this host."
+  },
+  "capabilities": [
+   "diagnostics",
+   "telemetry"
+  ],
+  "necessity": "essential",
+  "control": "protected",
+  "purpose": "Automatic diagnostic and usage data submission settings."
+ },
+ {
+  "id": "preference:com.apple.dock",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:feature-flags 2026-12-19",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:~/Library/Preferences/com.apple.dock.plist and /Library/Preferences/com.apple.dock.plist (plutil -p)",
+   "detail": "Host plists show autohide, magnification, largesize and expose-animation keys."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "necessity": "essential",
+  "control": "supported",
+  "purpose": "Dock appearance and behaviour (autohide, size, magnification)."
+ },
+ {
+  "id": "preference:com.apple.familycontrols.contentfilter",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:feature-flags 2026-12-19",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:/Library/Managed Preferences/josh/com.apple.familycontrols.contentfilter.plist; defaults read com.apple.MCX",
+   "detail": "Host managed-preference payload for this domain exists (120 bytes) and is referenced from com.apple.MCX; contents were not decoded."
+  },
+  "capabilities": [
+   "security",
+   "networking"
+  ],
+  "necessity": "shared",
+  "control": "protected",
+  "purpose": "Managed Screen Time / family-controls content-filter restriction payload."
+ },
+ {
+  "id": "preference:com.apple.finder",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:feature-flags 2026-12-19",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:~/Library/Preferences/com.apple.finder.plist (plutil -p)",
+   "detail": "Host plist contains ComputerViewSettings window/sidebar/toolbar state."
+  },
+  "capabilities": [
+   "filesystem",
+   "desktop"
+  ],
+  "necessity": "essential",
+  "control": "supported",
+  "purpose": "Finder window, sidebar and view settings."
+ },
+ {
+  "id": "preference:com.apple.loginwindow",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:feature-flags 2026-12-19",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:/Library/Preferences/com.apple.loginwindow.plist (plutil -p)",
+   "detail": "Host plist records FirstLogins per user and MaximumUsers/OnConsole state."
+  },
+  "capabilities": [
+   "login",
+   "authentication"
+  ],
+  "necessity": "essential",
+  "control": "supported",
+  "purpose": "Login-window / console-user settings."
+ },
+ {
+  "id": "preference:com.apple.mdmclient",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:feature-flags 2026-12-19",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:~/Library/Preferences/com.apple.mdmclient.plist and /Library/Preferences/com.apple.mdmclient.plist (plutil -p)",
+   "detail": "Host plists present (system one empty); MDM client state domain, no payload decoded."
+  },
+  "capabilities": [
+   "security",
+   "authentication",
+   "networking"
+  ],
+  "necessity": "shared",
+  "control": "protected",
+  "purpose": "Mobile Device Management (MDM) client enrollment and check-in state."
+ },
+ {
+  "id": "preference:com.apple.preferences.softwareupdate",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:feature-flags 2026-12-19",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:~/Library/Preferences/com.apple.preferences.softwareupdate.plist (plutil -p)",
+   "detail": "Host plist holds ProductKeysLastSeenByUser for a pending minor update."
+  },
+  "capabilities": [
+   "security-updates"
+  ],
+  "necessity": "essential",
+  "control": "protected",
+  "purpose": "Software Update preference-pane state (seen update product keys)."
+ },
+ {
+  "id": "preference:com.apple.remotemanagement.ManagedSettingsSubscriber",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:feature-flags 2026-12-19",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:~/Library/Preferences/com.apple.remotemanagement.ManagedSettingsSubscriber.plist (plutil -p)",
+   "detail": "Host plist shows RemovedLegacyUserSharedContainers=true."
+  },
+  "capabilities": [
+   "security",
+   "authentication"
+  ],
+  "necessity": "shared",
+  "control": "protected",
+  "purpose": "Remote-management managed-settings subscriber state."
+ },
+ {
+  "id": "preference:com.apple.screensaver",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:feature-flags 2026-12-19",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:~/Library/Preferences/com.apple.screensaver.plist (plutil -p)",
+   "detail": "Host plist shows idleTime=0 and tokenRemovalAction=0."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "necessity": "optional",
+  "control": "supported",
+  "purpose": "Screen saver idle-time and lock-on-token-removal behaviour."
+ },
+ {
+  "id": "preference:com.apple.security",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:feature-flags 2026-12-19",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:/Library/Preferences/com.apple.security.plist (plutil -p)",
+   "detail": "Host plist shows SecItemSynchronizable=true (keychain sync setting)."
+  },
+  "capabilities": [
+   "security",
+   "authentication"
+  ],
+  "necessity": "essential",
+  "control": "protected",
+  "purpose": "Security / keychain synchronisation settings."
+ },
+ {
+  "id": "preference:com.apple.security.KCN",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:feature-flags 2026-12-19",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:~/Library/Preferences/com.apple.security.KCN.plist (plutil -p)",
+   "detail": "Host plist holds key-circle status fields (lastCircleStatus, absentCircleWithNoReason, applicantNotificationTimestamp)."
+  },
+  "capabilities": [
+   "security",
+   "authentication"
+  ],
+  "necessity": "essential",
+  "control": "protected",
+  "purpose": "Keychain Circle of Trust (KCN) state."
+ },
+ {
+  "id": "preference:com.apple.siri.ODDFeatureDigests.worker",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:feature-flags 2026-12-19",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:~/Library/Preferences/com.apple.siri.ODDFeatureDigests.worker.plist (plutil -p)",
+   "detail": "Host plist holds only an opaque ODDFeatureDigestsExtension blob; function is inferred from the name only."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "necessity": "unknown",
+  "control": "experimental",
+  "purpose": null
+ },
+ {
+  "id": "preference:com.apple.systemprefs",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:feature-flags 2026-12-19",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:/Library/Preferences/com.apple.systemprefs.plist (plutil -p)",
+   "detail": "Host plist contains a BundleIDsBlackList of Settings panes (password, wallet, energysaver)."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "necessity": "shared",
+  "control": "supported",
+  "purpose": "System Settings pane visibility / blacklist state."
+ },
+ {
+  "id": "preference:com.apple.updatesettings",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:feature-flags 2026-12-19",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:/Library/Preferences/com.apple.updatesettings.plist (plutil -p)",
+   "detail": "Host plist holds update-related fix flags (did_disable_ftp, DidFixPublicSharePoints, systemUpdateDate)."
+  },
+  "capabilities": [
+   "security-updates"
+  ],
+  "necessity": "essential",
+  "control": "protected",
+  "purpose": "Update-settings remediation / fix flags applied by the update system."
+ },
+ {
+  "id": "preference:com.apple.windowserver.displays",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:feature-flags 2026-12-19",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:/Library/Preferences/com.apple.windowserver.displays.plist (plutil -p)",
+   "detail": "Host plist contains DisplayAnyUserSets display configuration data."
+  },
+  "capabilities": [
+   "hardware",
+   "desktop"
+  ],
+  "necessity": "essential",
+  "control": "supported",
+  "purpose": "Per-user display configuration for WindowServer."
+ }
+]

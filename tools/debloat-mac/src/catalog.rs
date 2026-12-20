@@ -6,7 +6,7 @@
 
 pub mod data;
 
-use crate::model::{BuildId, Disposition, Evidence, EvidenceKind, Kind, Record};
+use crate::model::{BuildId, Control, Disposition, Evidence, EvidenceKind, Kind, Necessity, Qualification, Record};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -20,6 +20,27 @@ pub struct CatalogEntry {
     pub evidence: Evidence,
     pub capabilities: Vec<String>,
     pub purpose: Option<String>,
+    // Independent dimensions. Research may set these without touching
+    // disposition: a component can be understood as optional (necessity)
+    // with a supported control (control) while qualification stays
+    // unverified. Default Unknown for all three.
+    pub necessity: Necessity,
+    pub control: Control,
+    pub qualification: Qualification,
+}
+
+impl CatalogEntry {
+    pub fn with_dimensions(
+        mut self,
+        necessity: Necessity,
+        control: Control,
+        qualification: Qualification,
+    ) -> Self {
+        self.necessity = necessity;
+        self.control = control;
+        self.qualification = qualification;
+        self
+    }
 }
 
 /// Seed catalog built from usr's `host/macos/lean.xsh` curated list.
@@ -43,6 +64,9 @@ pub fn seed_entries() -> Vec<CatalogEntry> {
             mechanism: None,
             builds: vec![],
             qualified: false,
+            necessity: Necessity::Unknown,
+            control: Control::Unknown,
+            qualification: Qualification::Unverified,
             provenance: "usr host/macos/lean.xsh seed (unverified)".to_string(),
             evidence: Evidence {
                 kind: EvidenceKind::Inferred,
@@ -70,6 +94,9 @@ fn make_entry(
         mechanism: None,
         builds: vec![],
         qualified: false,
+            necessity: Necessity::Unknown,
+            control: Control::Unknown,
+            qualification: Qualification::Unverified,
         provenance: provenance.to_string(),
         evidence: Evidence {
             kind: evidence_kind,
@@ -233,26 +260,41 @@ pub fn validate(entries: &[CatalogEntry]) -> Vec<String> {
     errs
 }
 
-/// Apply validated catalog entries onto collected records. Protected /
-/// mandatory dispositions win; suppressible requires a mechanism and a
-/// build match for `qualified`. Unknown records stay unknown.
+/// Apply validated catalog entries onto collected records.
+///
+/// Enrichment always applies (purpose, capabilities, evidence, and the
+/// independent necessity/control/qualification dimensions). Disposition
+/// transfer is gated: a catalog entry only upgrades disposition when it
+/// is not a research-only `unknown` — research entries must not silently
+/// downgrade a qualified record, and build mismatches never transfer
+/// qualification. Unknown catalog entries enrich understanding without
+/// changing the fail-closed disposition.
 pub fn apply(entries: &[CatalogEntry], records: &mut [Record]) -> Vec<String> {
     let by_id: BTreeMap<&str, &CatalogEntry> = entries.iter().map(|e| (e.id.as_str(), e)).collect();
     let mut warnings = Vec::new();
     for r in records.iter_mut() {
         let Some(e) = by_id.get(r.id.as_str()) else { continue };
         // Build mismatch: never transfer qualification to another build.
-        if !e.builds.is_empty() && !e.builds.contains(&r.build) {
+        let build_ok = e.builds.is_empty() || e.builds.contains(&r.build);
+        if !build_ok {
             warnings.push(format!("{}: catalog builds do not include {}", r.id, r.build.0));
-            continue;
         }
-        r.disposition = e.disposition;
-        r.mechanism = e.mechanism.clone();
-        r.qualified = e.qualified && !e.builds.is_empty();
+        // Research dimensions always enrich (they are build-independent
+        // knowledge, not qualification).
+        if !e.necessity.eq(&Necessity::Unknown) { r.necessity = e.necessity; }
+        if !e.control.eq(&Control::Unknown) { r.control = e.control; }
+        if !e.qualification.eq(&Qualification::Unverified) { r.qualification = e.qualification; }
         r.evidence.push(e.evidence.clone());
         if let Some(p) = &e.purpose { r.purpose = Some(p.clone()); }
         for c in &e.capabilities {
             if !r.capabilities.contains(c) { r.capabilities.push(c.clone()); }
+        }
+        if e.disposition != Disposition::Unknown {
+            // Only non-unknown catalog dispositions transfer, and only
+            // with a build match for qualified/suppressible claims.
+            r.disposition = e.disposition;
+            r.mechanism = e.mechanism.clone();
+            r.qualified = e.qualified && build_ok && !e.builds.is_empty();
         }
     }
     warnings
@@ -308,6 +350,9 @@ pub fn pilot_entries() -> Vec<CatalogEntry> {
         mechanism: Some("launchctl-disable".to_string()),
         builds: vec![BuildId::new("27.2.1", "26B131")],
         qualified: true,
+            necessity: Necessity::Unknown,
+            control: Control::Unknown,
+            qualification: Qualification::Unverified,
         provenance: "pilot 2026-12-19: lean.xsh DISABLE_SECTIONS Telemetry & Analytics; live-observed running, prior Absent, not in PRESERVE".to_string(),
         evidence: Evidence {
             kind: EvidenceKind::Observed,
