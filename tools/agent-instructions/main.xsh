@@ -1,29 +1,16 @@
-##! SessionStart hook: emit the one selected instruction contract as hook context.
+##! SessionStart and SubagentStart hook: emit the one selected instruction contract as hook context.
 
 const INPUT_LIMIT = 1048576
 const CONTRACT_LIMIT = 32768
+const CLAUDE_CHILD = ".agents/instructions/child.claude.md"
 const NATIVE_DELEGATION = "\n\nThis session's environment sets `USR_DELEGATION=native`: delegate assignments to the tier-matched native subagents in `orchestrate`. The bridge runtime blocks worker delegation and provider probes. Use inspect/watch/cancel for existing work; local scope bookkeeping also requires the global bridge switch to be enabled.\n"
 
 enum Harness: Str { Claude = "claude", Codex = "codex" }
-enum Profile { Normal, Lean }
 
 error HookError = InvalidInput | UnreadableContract | Usage
 
 type Output = {hookEventName: Str, additionalContext: Str}
 type Envelope = {hookSpecificOutput: Output}
-
-pure contract_path(harness: Harness, profile: Profile) -> Str {
-  match harness {
-    Claude => match profile {
-      Normal => ".agents/instructions/normal.claude.md"
-      Lean => ".agents/instructions/lean.claude.md"
-    }
-    Codex => match profile {
-      Normal => ".agents/instructions/AGENTS.md"
-      Lean => ".agents/instructions/lean.md"
-    }
-  }
-}
 
 pure text_field(payload: Map[Any], name: Str) -> Str? {
   let value = payload.get(name) ?? null
@@ -34,19 +21,20 @@ pure text_field(payload: Map[Any], name: Str) -> Str? {
   }
 }
 
-pure select_profile(harness: Harness, payload: Map[Any]) -> Profile? {
+## The tracked contract this event loads, or null for an event that loads none. A Claude child does not report its model.
+pure select_contract(harness: Harness, payload: Map[Any]) -> Str? {
   let event = text_field(payload, "hook_event_name")
-  if event == null { return null }
-  let child_start = harness == .Codex and event == "SubagentStart"
-  if event != "SessionStart" and !child_start { return null }
+  if harness == .Claude and event == "SubagentStart" { return CLAUDE_CHILD }
+  if event != "SessionStart" and event != "SubagentStart" { return null }
   let model = text_field(payload, "model")
-  if harness == .Claude and model == "claude-opus-5-5" { return .Lean }
-  if harness == .Codex and (model == "gpt-6.3-astra" or model == "gpt-6.2-sol") { return .Lean }
-  .Normal
+  match harness {
+    Claude => if model == "claude-opus-5-5" { ".agents/instructions/lean.claude.md" } else { ".agents/instructions/normal.claude.md" }
+    Codex => if model == "gpt-6.3-astra" or model == "gpt-6.2-sol" { ".agents/instructions/lean.md" } else { ".agents/instructions/AGENTS.md" }
+  }
 }
 
-proc read_contract(base: Path, harness: Harness, profile: Profile) -> Result[Str, Error] {
-  let source = fp"{base}/{contract_path(harness, profile)}"
+proc read_contract(base: Path, relative: Str) -> Result[Str, Error] {
+  let source = fp"{base}/{relative}"
   let size = fs.stat(source)?.size
   if size > CONTRACT_LIMIT { return Err(HookError.UnreadableContract("oversized contract")) }
   let text = bytes.read_at(source, 0, size, true)?.utf8()?
@@ -68,16 +56,16 @@ proc hook(base: Path, harness: Harness) -> Int {
       return 1
     }
   }
-  let profile = select_profile(harness, payload)
-  if profile == null { return 0 }
-  let contract = match read_contract(base, harness, profile) {
+  let selected = select_contract(harness, payload)
+  if selected == null { return 0 }
+  let contract = match read_contract(base, selected) {
     Ok(text) => text
     Err(_) => {
       eprint "agent-instructions: cannot read selected contract"
       return 1
     }
   }
-  let notice = if (env.get("USR_DELEGATION") ?? "") == "native" { NATIVE_DELEGATION } else { "" }
+  let notice = if selected != CLAUDE_CHILD and (env.get("USR_DELEGATION") ?? "") == "native" { NATIVE_DELEGATION } else { "" }
   let event = text_field(payload, "hook_event_name") ?? ""
   let envelope = Envelope(hookSpecificOutput: Output(hookEventName: event, additionalContext: contract + notice))
   print (json.encode(envelope)?)

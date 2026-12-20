@@ -5,8 +5,10 @@ let base = fp"{source}/dotfiles/base"
 let hook = fp"{base}/.local/bin/agent-instructions"
 let normal = fp"{base}/.agents/instructions/AGENTS.md"
 let lean = fp"{base}/.agents/instructions/lean.md"
+let child = fp"{base}/.agents/instructions/child.claude.md"
 let bootstrap = fp"{base}/.agents/instructions/bootstrap.md"
 let lean_budget_bytes = 9500
+let child_budget_bytes = 2048
 type Broken = {harness: Str, model: Str, relative: Str}
 type Variant = {model: Str, profile: Str}
 type Adapter = {harness: Str, relative: Str}
@@ -166,8 +168,20 @@ proc prompt_and_model_switch_events_do_not_repeat_or_retire_instructions() -> Re
       xsh_test.expect(result.code == 0 and result.out == "" and result.err == "", f"{harness} {event}: {json.encode(result.out)?} {result.err}")?
     }
   }
-  let result = run_hook("claude", payload_for("SubagentStart", models.claude)?)?
-  xsh_test.expect(result.code == 0 and result.out == "" and result.err == "", f"{result.out} {result.err}")
+  Ok()
+}
+
+proc claude_children_load_the_short_child_contract_whatever_model_is_reported() -> Result[Unit, Error] {
+  for model in ["null", "\"sonnet\"", json.encode(models.claude)?] {
+    for delegation in ["unset", "native"] {
+      assert_contract(run_hook("claude", payload("SubagentStart", model)?, delegation: delegation)?, "SubagentStart", child)?
+    }
+  }
+  let text = child.read_text()?
+  xsh_test.expect(bytes.from_text(text).len() < child_budget_bytes, f"the child contract reaches the {child_budget_bytes} byte budget")?
+  let types = "`feat|fix|perf|refactor|docs|test|build|ci|chore|revert`"
+  for source in [child, normal, lean] { xsh_test.has(source.display(), source.read_text()?, types)? }
+  Ok()
 }
 
 proc prompt_submission_is_ignored_regardless_of_length() -> Result[Unit, Error] {
@@ -288,12 +302,13 @@ proc actual_registered_commands_deliver_one_complete_contract(scratch: Path) -> 
           for pair in [Variant(model: configured, profile: "lean"), Variant(model: "unknown", profile: "normal")] {
             let result = xsh_test.exec(["sh", "-c", command], source, overlay: home_overlay(home),
                                        input: payload_for(event, pair.model)?, limit: 10s)?
-            assert_contract(result, event, contract_path(harness, pair.profile))?
+            let contract = if harness == "claude" and event == "SubagentStart" { child } else { contract_path(harness, pair.profile) }
+            assert_contract(result, event, contract)?
           }
         }
       }
     }
-    let expected = events_of(harness)
+    let expected = if harness == "claude" { ["SessionStart", "SubagentStart"] } else { events_of(harness) }
     xsh_test.expect(found.len() == expected.len() and [name for name in expected if name not in found].len() == 0, f"{harness}: registered {json.encode(found)?}")?
   }
   xsh_test.expect("model_instructions_file" not in json.get(codex_config, [], {}).require(Map[Any])?, "model_instructions_file is configured")
@@ -406,6 +421,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "native-delegation-switch-appends-one-notice-and-other-values-change-nothing" => native_delegation_switch_appends_one_notice_and_other_values_change_nothing()
     "context-rebuilds-reload-the-selected-contract-without-session-state" => context_rebuilds_reload_the_selected_contract_without_session_state()
     "prompt-and-model-switch-events-do-not-repeat-or-retire-instructions" => prompt_and_model_switch_events_do_not_repeat_or_retire_instructions()
+    "claude-children-load-the-short-child-contract-whatever-model-is-reported" => claude_children_load_the_short_child_contract_whatever_model_is_reported()
     "prompt-submission-is-ignored-regardless-of-length" => prompt_submission_is_ignored_regardless_of_length()
     "child-selection-uses-its-own-reported-model-not-parent-or-tier" => child_selection_uses_its_own_reported_model_not_parent_or_tier()
     "payload-paths-and-text-cannot-select-or-modify-a-contract" => payload_paths_and_text_cannot_select_or_modify_a_contract()
@@ -427,6 +443,7 @@ let cases = if args.len() > 0 { args } else {[
   "native-delegation-switch-appends-one-notice-and-other-values-change-nothing",
   "context-rebuilds-reload-the-selected-contract-without-session-state",
   "prompt-and-model-switch-events-do-not-repeat-or-retire-instructions",
+  "claude-children-load-the-short-child-contract-whatever-model-is-reported",
   "prompt-submission-is-ignored-regardless-of-length",
   "child-selection-uses-its-own-reported-model-not-parent-or-tier",
   "payload-paths-and-text-cannot-select-or-modify-a-contract",
