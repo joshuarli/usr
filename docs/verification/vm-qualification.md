@@ -96,10 +96,12 @@ graphical tty1 session.
 - The live `https://17166969.xyz/setup.sh` endpoint is deployed from
   `host/setup.sh` via `host/setup-deploy` (Cloudflare `cf`). The v0
   Build Output layout in `setup-deploy` is rejected by current `cf`;
-  the deploy used the same bundle recipe under `.cloudflare/output/v1/`.
-  Deployed 2026-12-20 as Worker version 11 (`3e1497ca-9677-4e00-a13c-50305966b16e`,
-  `cf workers get usr-setup` confirms `deployed_on` 2026-12-20T04:04:25Z).
-  Byte-for-byte `curl` parity could not be confirmed at deploy time:
-  the zone returned HTTP 429 (Cloudflare rate limit) on every fetch
-  attempt for over five minutes after the successful deploy. Re-fetch
-  later with `curl -s https://17166969.xyz/setup.sh | cmp - host/setup.sh`.
+  `setup-deploy` now writes the v1 layout, and after `cf deploy` it
+  fetches the live URL and requires byte-for-byte equality with
+  `host/setup.sh`. Deployed 2026-12-20 (`deployed_on` 09:31:34Z,
+  version `8e9c09537a514c4b91cc6426ed0e0754` via `cf workers get`).
+  From this host the zone returns Cloudflare error 1027 (browser
+  signature check) on every fetch, including browser User-Agents, so
+  the parity check cannot run from here until the WAF rule is relaxed
+  for this egress; the bundle was built byte-identically from
+  `host/setup.sh` via `jaq -Rs` in both deploys.
