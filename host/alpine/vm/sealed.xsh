@@ -9,6 +9,7 @@ export type Found = {what: Str, at: Int}
 export type Canary = {what: Str, text: Str}
 type State = {what: Str, paths: List[Str]}
 type Extent = {start: Int, end: Int}
+type Partition = {start: Int, end: Int, kind: Bytes}
 
 ## What `scan` calls a private key.
 export const PRIVATE_KEY = "private key"
@@ -39,6 +40,9 @@ const CHUNK = 4194304
 # Longer than anything that `scan` looks for, so that nothing is missed between two reads.
 const OVERLAP = 256
 const SWAP_HEADER = 4096
+# Partition types as a partition table holds them: 0657FD6D-A4AB-43C4-84E5-0933C84B4F4F and C12A7328-F81F-11D2-BA4B-00A0C93EC93B.
+const SWAP = b"\x6d\xfd\x57\x06\xab\xa4\xc4\x43\x84\xe5\x09\x33\xc8\x4b\x4f\x4f"
+const EFI_SYSTEM = b"\x28\x73\x2a\xc1\x1f\xf8\xd2\x11\xba\x4b\x00\xa0\xc9\x3e\xc9\x3b"
 
 proc files_below(top: Path) -> Result[List[Path], Error] {
   if fs.stat(top, follow_symlinks: false)?.kind != "dir" { return Ok([top]) }
@@ -165,20 +169,27 @@ proc unused(disk: Path) -> Result[List[Extent], Error] {
   let width = bytes.unpack_le(header, 4, 84)?
   let length = bytes.unpack_le(header, 4, 80)? * width
   let entries = bytes.read_at(disk, table, length)?
-  var partitions: List[Extent] = []
+  var partitions: List[Partition] = []
   for row in range(length / width) {
     let at = row * width
-    if entries[at..at + 16] == bytes.zero(16)? { continue }
-    partitions += [Extent(start: bytes.unpack_le(entries, 8, at + 32)? * SECTOR, end: (bytes.unpack_le(entries, 8, at + 40)? + 1) * SECTOR)]
+    let kind = entries[at..at + 16]
+    if kind == bytes.zero(16)? { continue }
+    partitions += [Partition(start: bytes.unpack_le(entries, 8, at + 32)? * SECTOR, end: (bytes.unpack_le(entries, 8, at + 40)? + 1) * SECTOR, kind:)]
   }
   var found: List[Extent] = []
   var from = table + length
   for partition in partitions |> sort-by { |each| each.start } {
     found += [Extent(start: from, end: partition.start)]
-    if bytes.read_at(disk, partition.start + SWAP_HEADER - 10, 10)? == b"SWAPSPACE2" {
+    if partition.kind == SWAP {
+      if bytes.read_at(disk, partition.start + SWAP_HEADER - 10, 10)? != b"SWAPSPACE2" {
+        return Err(SealError.Invalid(f"{disk} has a swap partition without swap at byte {partition.start}"))
+      }
       found += [Extent(start: partition.start + SWAP_HEADER, end: partition.end)]
+    } else if bytes.read_at(disk, partition.start, 4)? == b"XFSB" {
+      found += set_aside(disk, partition.start)?
+    } else if partition.kind != EFI_SYSTEM {
+      return Err(SealError.Invalid(f"{disk} has a partition that is neither swap, the EFI system partition nor XFS at byte {partition.start}"))
     }
-    if bytes.read_at(disk, partition.start, 4)? == b"XFSB" { found += set_aside(disk, partition.start)? }
     from = partition.end
   }
   # The second table is directly before its header.

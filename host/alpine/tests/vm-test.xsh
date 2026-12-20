@@ -292,8 +292,13 @@ proc private_key_tests() -> Result[Unit, Error] {
   Ok()
 }
 
-type Partition = {first: Int, last: Int}
+type Partition = {first: Int, last: Int, kind: Bytes}
 type AllocationGroup = {number: Int, first: Int, slots: List[Int]}
+
+# Types of partitions, as the table holds them.
+const EFI_SYSTEM = b"\x28\x73\x2a\xc1\x1f\xf8\xd2\x11\xba\x4b\x00\xa0\xc9\x3e\xc9\x3b"
+const SWAP = b"\x6d\xfd\x57\x06\xab\xa4\xc4\x43\x84\xe5\x09\x33\xc8\x4b\x4f\x4f"
+const LINUX_DATA = b"\xaf\x3d\xc6\x0f\x83\x84\x72\x47\x8e\x79\x3d\x69\xd8\x47\x7d\xe4"
 
 # An empty disk of 64 MiB with a boot, a swap and a root partition, which start at 1, 2 and 8 MiB. The root partition has
 # two XFS allocation groups of 5000 blocks, each with two free blocks set aside; the list of the second one wraps around.
@@ -301,8 +306,10 @@ proc partitioned_disk(disk: Path) -> Result[Unit, Error] {
   let _ = disk.remove()
   bytes.resize(disk, 67108864, true)?
   var entries = b""
-  for partition in [Partition(first: 2048, last: 4095), Partition(first: 4096, last: 16383), Partition(first: 16384, last: 129023)] {
-    entries = bytes.concat([entries, bytes.from_text(repeated("t", 32)), bytes.pack_le(partition.first, 8)?, bytes.pack_le(partition.last, 8)?, bytes.zero(80)?])
+  for partition in [
+    Partition(first: 2048, last: 4095, kind: EFI_SYSTEM), Partition(first: 4096, last: 16383, kind: SWAP), Partition(first: 16384, last: 129023, kind: LINUX_DATA),
+  ] {
+    entries = bytes.concat([entries, partition.kind, bytes.from_text(repeated("u", 16)), bytes.pack_le(partition.first, 8)?, bytes.pack_le(partition.last, 8)?, bytes.zero(80)?])
   }
   let header = bytes.concat([b"EFI PART", bytes.zero(24)?, bytes.pack_le(131071, 8)?, bytes.zero(32)?, bytes.pack_le(2, 8)?, bytes.pack_le(128, 4)?, bytes.pack_le(128, 4)?, bytes.zero(4)?])
   let _ = bytes.write_at(disk, 512, header)?
@@ -355,6 +362,32 @@ proc raw_disk_tests() -> Result[Unit, Error] {
   Ok()
 }
 
+proc refused(disk: Path, reason: Str) -> Result[Unit, Error] {
+  let before = disk.read_bytes()?.sha256().hex()
+  let scanned = sealed.scan(disk, [])
+  let cleared = sealed.clear_unused(disk)
+  for failure in [match scanned { Err(failure) => failure.message, Ok(_) => "" }, match cleared { Err(failure) => failure.message, Ok(_) => "" }] {
+    expect(reason in failure, f"expected [{reason}], got [{failure}]")?
+  }
+  same("a refused disk is not changed", disk.read_bytes()?.sha256().hex(), before)
+}
+
+proc partition_kind_tests() -> Result[Unit, Error] {
+  let scratch = fp"{path.absolute(p".work/tmp")?}/vm-test-kinds"
+  scratch.mkdir(parents: true)?
+  defer { let _ = scratch.remove() }
+  let disk = fp"{scratch}/disk.raw"
+  partitioned_disk(disk)?
+  let _ = bytes.write_at(disk, 2097152 + 4086, bytes.zero(10)?)?
+  refused(disk, "a swap partition without swap at byte 2097152")?
+  # The second partition becomes one for data that was swap before.
+  partitioned_disk(disk)?
+  let _ = bytes.write_at(disk, 1024 + 128, LINUX_DATA)?
+  let _ = bytes.write_at(disk, 2097152 + 8192, b"data")?
+  refused(disk, "neither swap, the EFI system partition nor XFS at byte 2097152")?
+  Ok()
+}
+
 # disk.sh in a checkout of its own. It stops for want of a lock, or of QEMU.
 proc checkout_tests() -> Result[Unit, Error] {
   let here = fp"{path.absolute(process.script_path()?)?.parent()}/../../..".resolve()?
@@ -381,8 +414,8 @@ proc checkout_tests() -> Result[Unit, Error] {
 
 proc main() -> Result[Int, Error] {
   var failed: List[Str] = []
-  let names = ["qcode", "type steps", "targets and firmware", "argv", "vars store", "provenance", "package lists", "package server", "package downloads", "sealing", "private keys", "raw disk", "checkout"]
-  let outcomes = [qcode_tests(), type_steps_tests(), target_and_firmware_tests(), argv_tests(), vars_store_tests(), provenance_tests(), list_tests(), serve_tests(), download_tests(), seal_tests(), private_key_tests(), raw_disk_tests(), checkout_tests()]
+  let names = ["qcode", "type steps", "targets and firmware", "argv", "vars store", "provenance", "package lists", "package server", "package downloads", "sealing", "private keys", "raw disk", "kinds of partitions", "checkout"]
+  let outcomes = [qcode_tests(), type_steps_tests(), target_and_firmware_tests(), argv_tests(), vars_store_tests(), provenance_tests(), list_tests(), serve_tests(), download_tests(), seal_tests(), private_key_tests(), raw_disk_tests(), partition_kind_tests(), checkout_tests()]
   for i in range(names.len()) {
     match outcomes[i] {
       Ok(_) => print f"ok: {names[i]}"
