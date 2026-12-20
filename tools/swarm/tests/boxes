@@ -1,6 +1,7 @@
 #!/bin/sh
 # Stands in for boxes, with environments that are directories under $BOXES_DATA and separate nothing. Commands get this
-# process's variables, as in a native environment. A directory "bin" beside a workspace comes first on their PATH.
+# process's variables, as in a native environment, but the system's PATH, as an image would have, so that programs of
+# the caller's PATH do not answer for the environment. A directory "bin" beside a workspace comes first on it.
 # $BOXES_DATA/calls has every call, and crossed, beside a workspace, what the last command sent out of it. Where there is
 # a file "lost", the answer to a fork is lost.
 set -eu
@@ -27,7 +28,7 @@ case $verb in
     shift
     ended=$(mktemp)
     cd "$state/$name/workspace"
-    { status=0; BOXES_ENVIRONMENT=$name PATH=$state/$name/bin:$PATH "$@" || status=$?; echo "$status" >"$ended"; } | tee "$state/$name/crossed"
+    { status=0; BOXES_ENVIRONMENT=$name PATH=$state/$name/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin "$@" || status=$?; echo "$status" >"$ended"; } | tee "$state/$name/crossed"
     status=$(cat "$ended")
     rm -f "$ended"
     exit "$status" ;;

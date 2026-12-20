@@ -138,7 +138,7 @@ for name in head cat sleep date env grep; do printf '#!/bin/sh\nexec /bin/cat "$
   expect("the last of them is an error", said[7].starts_with("error"))?
   # What a command started ends with it. A process that leaves the group is found only where there is /proc.
   let left = tools(rig, "loud", [{name: "run", arguments: {command: "sleep 4321 & (sleep 4322 & sleep 4323 &) & echo started"}}, {name: "run", arguments: {command: "[ ! -d /proc/self ] || { setsid sleep 4324 & setsid sh -c 'sleep 4325 & sleep 4326' & }; echo started"}}])?
-  expect(f"a command with processes in the background ends at once: {left[0]}", left == ["ok started\n\n[exit status 0]", "ok started\n\n[exit status 0]"])?
+  expect(f"a command with processes in the background ends at once: {json.encode(left)?}", left == ["ok started\n\n[exit status 0]", "ok started\n\n[exit status 0]"])?
   let alive = shell(rig, "ps -A -o args | grep '^sleep 432[1-6]' || echo none", [])?.trim()
   expect(f"and they end with it: {alive}", alive == "none")?
   print "ok: output is cut inside the environment, time is limited, and a command ends with what it started"
