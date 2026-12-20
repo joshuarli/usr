@@ -398,7 +398,7 @@ options:
                   write
 
 Example: ci-campaign fetch --repo OWNER/REPO --run-id 123 --out receipts.json
-Uses gh api when gh is on PATH. With the HTTP transport, set GH_TOKEN or GITHUB_TOKEN; GITHUB_API_URL defaults to https://api.github.com. The bundle is written after all requests succeed.
+Uses gh api when gh is on PATH and the API URL is one gh can address. GITHUB_API_URL or GH_HOST selects another host. With the HTTP transport, set GH_TOKEN or GITHUB_TOKEN for github.com, or GH_ENTERPRISE_TOKEN or GITHUB_ENTERPRISE_TOKEN for another host. The bundle is written after all requests succeed.
 
 inspect
 usage: ci-campaign inspect

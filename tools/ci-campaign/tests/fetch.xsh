@@ -243,10 +243,9 @@ proc test_inspect_uses_saved_attempt_without_gate_policy(suite: harness.Suite) -
   harness.finish(ctx)
 }
 
-proc test_fetch_without_gh_uses_the_api_with_the_environment_token(suite: harness.Suite) -> Result[Unit, Error] {
-  let ctx = harness.context(suite, "fetch-http")?
-  let port = 20000 + time.now() / 1000000 % 20000
-  let base = f"http://127.0.0.1:{port}"
+proc fetch_over_http(suite: harness.Suite, name: Str, port: Int, prefix: Str) -> Result[Unit, Error] {
+  let ctx = harness.context(suite, name)?
+  let base = f"http://127.0.0.1:{port}{prefix}"
   let server_dir = fp"{ctx.tmp}/server"
   server_dir.mkdir(parents: true)?
   install_routes(server_dir, github_routes(base)?)?
@@ -254,10 +253,9 @@ proc test_fetch_without_gh_uses_the_api_with_the_environment_token(suite: harnes
   let server = spawn process.command_argv("/bin/sh", ["sh", script, server_dir.display(), f"{port}"], stdin: p"/dev/null", stdout: fp"{ctx.tmp}/server.out", stderr: fp"{ctx.tmp}/server.err", new_session: true)?
   defer { let _ = process.kill_group(server.pid, "TERM") }
   time.sleep(500ms)?
-  let empty = fp"{ctx.tmp}/empty-path"
-  empty.mkdir(parents: true)?
+  let unused_gh = install_gh(ctx, [])?
   let out = fp"{ctx.tmp}/receipts.json"
-  let result = harness.invoke_in(suite, ctx.tmp, fetch_args(out, f"{FETCH_RUN}"), {PATH: empty.display(), GITHUB_API_URL: base, GH_TOKEN: "test-token"})?
+  let result = harness.invoke_in(suite, ctx.tmp, fetch_args(out, f"{FETCH_RUN}"), {PATH: unused_gh.display(), GITHUB_API_URL: base, GH_TOKEN: "github-token", GH_ENTERPRISE_TOKEN: "test-token"})?
   harness.succeeded("fetch over http", result)?
   harness.eq_str("transport", harness.at_str(harness.jread(out)?, ["transport"])?, "http")?
   var tokens: List[Str] = []
@@ -283,6 +281,44 @@ proc test_fetch_without_gh_uses_the_api_with_the_environment_token(suite: harnes
     if name == "transport" or name == "fetched_at" { continue }
     harness.check("gh bundle has " + name, name in gh_table)?
   }
+  harness.finish(ctx)
+}
+
+proc test_fetch_over_http_sends_a_host_only_its_own_token(suite: harness.Suite) -> Result[Unit, Error] {
+  let port = 20000 + time.now() / 1000000 % 20000
+  fetch_over_http(suite, "fetch-http", port, "")?
+  fetch_over_http(suite, "fetch-http-enterprise", port + 1, "/api/v3")
+}
+
+proc test_fetch_through_gh_names_the_configured_host(suite: harness.Suite) -> Result[Unit, Error] {
+  let forge = "https://forge.example/api/v3"
+  let cases = [
+    {name: "default", host: "github.com", base: "https://api.github.com", variables: {GH_HOST: "", GITHUB_API_URL: ""}},
+    {name: "gh-host", host: "forge.example", base: forge, variables: {GH_HOST: "Forge.Example", GITHUB_API_URL: ""}},
+    {name: "api-url", host: "forge.example", base: forge, variables: {GH_HOST: "", GITHUB_API_URL: forge + "/"}},
+    {name: "both", host: "forge.example", base: forge, variables: {GH_HOST: "forge.example", GITHUB_API_URL: forge}},
+  ]
+  for case in cases {
+    let ctx = harness.context(suite, "fetch-gh-" + case.name)?
+    let bin = install_gh(ctx, github_routes(case.base)?)?
+    let out = fp"{ctx.tmp}/receipts.json"
+    let result = harness.invoke_in(suite, ctx.tmp, fetch_args(out, f"{FETCH_RUN}"), {PATH: bin.display(), GH_HOST: case.variables.GH_HOST, GITHUB_API_URL: case.variables.GITHUB_API_URL})?
+    harness.succeeded(case.name, result)?
+    harness.eq_str(case.name + " transport", harness.at_str(harness.jread(out)?, ["transport"])?, "gh")?
+    for host in fp"{bin}/hosts.log".read_text()?.lines() { harness.eq_str(case.name + " host", host, case.host)? }
+    harness.finish(ctx)?
+  }
+  Ok()
+}
+
+proc test_fetch_refuses_two_different_hosts(suite: harness.Suite) -> Result[Unit, Error] {
+  let ctx = harness.context(suite, "fetch-two-hosts")?
+  let bin = install_gh(ctx, default_routes()?)?
+  let out = fp"{ctx.tmp}/receipts.json"
+  let result = harness.invoke_in(suite, ctx.tmp, fetch_args(out, f"{FETCH_RUN}"), {PATH: bin.display(), GH_HOST: "forge.example", GITHUB_API_URL: "https://api.github.com"})?
+  harness.exited("fetch", result, 1)?
+  harness.has("conflict", result.stderr, "unset one")?
+  harness.check("no request", !fp"{bin}/requests.log".exists()?)?
   harness.finish(ctx)
 }
 
@@ -426,7 +462,9 @@ proc main_tests(suite: harness.Suite) -> Int {
   var failures = 0
   failures += harness.report("fetch through gh feeds collect", test_fetch_through_gh_feeds_collect(suite))
   failures += harness.report("inspect saved job observations by attempt", test_inspect_uses_saved_attempt_without_gate_policy(suite))
-  failures += harness.report("fetch without gh uses the API with the environment token", test_fetch_without_gh_uses_the_api_with_the_environment_token(suite))
+  failures += harness.report("fetch over http sends a host only its own token", test_fetch_over_http_sends_a_host_only_its_own_token(suite))
+  failures += harness.report("fetch through gh names the configured host", test_fetch_through_gh_names_the_configured_host(suite))
+  failures += harness.report("fetch refuses two different hosts", test_fetch_refuses_two_different_hosts(suite))
   failures += harness.report("fetch reports GitHub errors", test_fetch_reports_github_errors(suite))
   failures += harness.report("receipts schema must be the integer version", test_receipts_schema_must_be_the_integer_version(suite))
   failures += harness.report("fetch rejects a non-numeric run id", test_fetch_rejects_a_non_numeric_run_id(suite))

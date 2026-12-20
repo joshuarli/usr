@@ -20,8 +20,14 @@ serve() {
             [Cc]ontent-[Ll]ength:*) length=${line#*: } ;;
         esac
     done
-    key="$method ${target#/}"
-    if [ "${target#/}" = graphql ]; then
+    path=${target#/}
+    case $path in
+        api/v3/graphql) ;;
+        api/v3/*) path=${path#api/v3/} ;;
+        api/graphql) path=graphql ;;
+    esac
+    key="$method $path"
+    if [ "$path" = graphql ]; then
         after=$(dd bs=1 count="$length" 2>/dev/null | sed -n 's/.*"after": *"\([^"]*\)".*/\1/p')
         key="$key#${after:-None}"
     fi

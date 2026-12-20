@@ -131,6 +131,7 @@ proc interrupt_fetch(suite: harness.Suite, name: Str, signal: Str, number: Int, 
   let script = f"{suite.root}/tools/ci-campaign/src/ci_campaign.xsh"
   let environment: Map[Bytes] = {
     PATH: bytes.from_text(scratch.display()),
+    GH_HOST: bytes.from_text(""),
     GITHUB_API_URL: bytes.from_text(f"http://127.0.0.1:{port}"),
     XSH_MODULE_PATH: bytes.from_text(f"{suite.root}/tools/sync:{suite.root}/tools/ci-campaign/src"),
   }
