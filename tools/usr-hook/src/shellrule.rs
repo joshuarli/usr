@@ -2,7 +2,8 @@
 //! extension: a shell command whose first command word is grep, egrep, fgrep, find or jq is denied
 //! with the replacement named; so are `pkill` with `-f` or `--full`, which spkill replaces, and
 //! in-place file edits through `sed -i`, `perl -i` or a Python string replace that writes a file,
-//! which the harness's edit tool replaces. Pipe filters (`... | grep -c x`), words inside quotes and
+//! which the harness's edit tool replaces. `yes` is denied outright: it spins a core until killed and
+//! outlives the shell that started it. Pipe filters (`... | grep -c x`), words inside quotes and
 //! arguments of other tools are allowed.
 //! FX runs commands in /bin/zsh without the darwin shim, so an allowed FX `run` comes back with its
 //! command wrapped to execute under zsh's sh emulation. FX shows the model the wrapped command, and the
@@ -31,6 +32,7 @@ enum Denial {
     Replaced { name: &'static str, instead: &'static str },
     FullCommandLineKill,
     InPlaceEdit { name: &'static str },
+    Yes,
 }
 
 fn is_signal(cluster: &str) -> bool {
@@ -101,6 +103,9 @@ fn edits_in_place(arguments: &[String], value_options: &str) -> bool {
 
 fn denial(word: &str, arguments: &[String]) -> Option<Denial> {
     let base = basename(word);
+    if base == "yes" {
+        return Some(Denial::Yes);
+    }
     if base == "pkill" && kills_by_full_command_line(arguments) {
         return Some(Denial::FullCommandLineKill);
     }
@@ -124,6 +129,10 @@ fn reason(denial: Denial) -> String {
              its pattern matches nothing, while the edit tool fails on a missing or ambiguous match. For a rename across \
              files use fastermod."
         ),
+        Denial::Yes => "Use printf 'y\\n' instead of yes: yes is banned because it spins a CPU core until something kills it, \
+             and a backgrounded or orphaned yes keeps running after the command that started it. Pipe a fixed answer such as \
+             `printf 'y\\n' | cmd` or use the tool's non-interactive flag. Do not generate artificial CPU load on shared hosts."
+            .to_string(),
         Denial::FullCommandLineKill => "Use spkill PATTERN instead of pkill -f: pkill -f signals every process whose command line \
              contains the pattern, including the shell running it and other sessions' processes. spkill matches the same way but \
              signals only your own processes, never itself or its ancestors (spkill --list previews the matches)."
@@ -314,6 +323,26 @@ mod tests {
             "",
         ];
         for command in allowed {
+            assert_eq!(verdict(command), None, "{command:?}");
+        }
+    }
+
+    #[test]
+    fn yes_is_denied_wherever_it_runs() {
+        let rejected = [
+            "yes",
+            "yes > /dev/null &",
+            "/usr/bin/yes y | head -3",
+            "for i in 1 2 3; do yes > /dev/null & done",
+            "cd x && yes",
+            "nohup yes &",
+            "sh -c 'yes > /dev/null'",
+        ];
+        for command in rejected {
+            let found = verdict(command).unwrap_or_else(|| panic!("{command:?} was allowed"));
+            assert!(found.starts_with("Use printf 'y\\n' instead of yes:"), "{command:?}: {found}");
+        }
+        for command in ["echo yes", "printf 'y\\n' | cmd", "git commit -m 'say yes'", "rg yes src"] {
             assert_eq!(verdict(command), None, "{command:?}");
         }
     }

@@ -1,0 +1,3 @@
+#!/bin/sh
+printf '%s\n' "yes: blocked: it spins a CPU core until killed and keeps running after its parent exits. Pipe a fixed answer (printf 'y\\n' | cmd) or use the tool's non-interactive flag." >&2
+exit 1
