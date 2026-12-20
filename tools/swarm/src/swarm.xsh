@@ -7,19 +7,26 @@ use serve
 use text
 
 type Task = {environment: Str, branch: Str, directory: Str, lane: Str, problem: Str?}
-type Swarm = {schema_version: Int, boxes: Str, host: Str, source: Str, isolation: Str, allow_native: Bool, base: Str, tasks: List[Task]}
+# `operation` is the number under which boxes remembers the fork of `count` environments. It is saved before they are made, and `tasks` after.
+type Swarm = {schema_version: Int, boxes: Str, host: Str, source: Str, isolation: Str, allow_native: Bool, base: Str, operation: Str, count: Int, tasks: List[Task]}
 
 type Execution = {status: Str, detail: Str?}
 type Completion = {execution: Execution}
 type Lane = {completion: Completion}
 type Ran = {code: Int, stdout: Str, stderr: Str}
 
-# What one task has come to. `problem` says why its results could not be read.
+# What one task has come to. `problem` says why its results could not be read. `status` is what agent-run reports, but
+# an agent that says it succeeded is believed only as far as its environment shows: see `judged`.
 type Outcome = {environment: Str, branch: Str, log: Str, status: Str, detail: Str?, head: Str?, commits: Int?, changed: List[Str], uncommitted: List[Str], problem: Str?}
 
 const VERSION = "1.0.0"
 const FORK_SECONDS = 1800
+# What boxes asks of an operation's number.
+const OPERATION_DIGITS = 16
 const TIMED_OUT = 124
+const SUCCEEDED = "succeeded"
+const NO_COMMITS = "no-commits"
+const NO_RESULTS = "no-results"
 
 error SwarmError = Failed | Overdue
 
@@ -42,8 +49,17 @@ proc save(directory: Path, swarm: Swarm) -> Result[Unit, Error] {
   fp"{directory}/swarm.json".write_atomic(json.encode(swarm)? + "\n")
 }
 
+pure fork_words(swarm: Swarm) -> List[Str] {
+  ["--operation", swarm.operation, "fork", swarm.source, "--count", f"{swarm.count}"]
+}
+
 proc load(directory: Path) -> Result[Swarm, Error] {
-  json.read(fp"{directory}/swarm.json")?.require(Swarm)
+  let swarm = json.read(fp"{directory}/swarm.json")?.require(Swarm)?
+  if swarm.tasks.is_empty() {
+    let place = if swarm.host == "" { "" } else { f"--host {swarm.host} " }
+    return Err(SwarmError.Failed(f"swarm run ended while it forked {swarm.source}. This names the forks it made, or makes them if it had made none: boxes {place}{fork_words(swarm).join(" ")}"))
+  }
+  Ok(swarm)
 }
 
 proc absolute(word: Str) -> Result[Path, Error] {
@@ -94,15 +110,17 @@ proc run_swarm(root: Path, words: options.Words) -> Result[Int, Error] {
   let directory = absolute(given.get("--out") ?? f".work/tmp/swarm/{id}-{source.name}")?
   if directory.exists()? { return Err(SwarmError.Failed(f"{directory.display()} already exists")) }
   directory.mkdir(parents: true)?
-  let forks = environment.manage(source, ["fork", source.name, "--count", f"{texts.len()}"], FORK_SECONDS)?.trim().lines()
-  let model = [word for name in ["--tier", "--model", "--effort"] if name in given for word in [name, given[name]]]
   var swarm = Swarm(
     schema_version: 1, boxes: source.boxes.display(), host: source.host, source: source.name, isolation: environment.isolation_name(isolation), allow_native:, base:,
-    tasks: [Task(environment: name, branch: f"swarm/{name}-{id}", directory: f"{directory}/{name}", lane: f"{directory}/{name}/{id}-{name}", problem: "not started") for name in forks],
+    operation: bytes.from_text(f"{process.current_pid()?} {id} {time.monotonic()?}").sha256().hex().byte_slice(0, OPERATION_DIGITS), count: texts.len(), tasks: [],
   )
-  # Saved before anything starts, so that no fork is forgotten.
+  # Saved before anything is made, so that no fork is forgotten.
   save(directory, swarm)?
   print f"directory: {directory}"
+  let forks = environment.manage(source, fork_words(swarm), FORK_SECONDS)?.trim().lines()
+  let model = [word for name in ["--tier", "--model", "--effort"] if name in given for word in [name, given[name]]]
+  swarm.tasks = [Task(environment: name, branch: f"swarm/{name}-{id}", directory: f"{directory}/{name}", lane: f"{directory}/{name}/{id}-{name}", problem: "not started") for name in forks]
+  save(directory, swarm)?
   if forks.len() != texts.len() { return Err(SwarmError.Failed(f"boxes made {forks.len()} forks for {texts.len()} tasks")) }
   var failed = 0
   for i in range(forks.len()) {
@@ -125,6 +143,12 @@ proc run_swarm(root: Path, words: options.Words) -> Result[Int, Error] {
 # agent-run writes this record before it starts a lane, so it also tells of a lane whose start swarm did not live to record.
 proc has_lane(task: Task) -> Bool {
   fp"{task.lane}/run.json".exists() ?? false
+}
+
+# An agent that ends well without a commit has handed over nothing, and neither has one whose commits cannot be read.
+pure judged(status: Str, commits: Int?) -> Str {
+  if status != SUCCEEDED { return status }
+  if commits == null { NO_RESULTS } else if commits == 0 { NO_COMMITS } else { SUCCEEDED }
 }
 
 proc surveyed(swarm: Swarm, task: Task) -> Result[results.Work, Error] {
@@ -165,6 +189,7 @@ proc look(root: Path, swarm: Swarm, task: Task) -> Outcome {
     }
     Err(failure) => { outcome.problem = failure.message }
   }
+  outcome.status = judged(status, outcome.commits)
   outcome
 }
 
@@ -203,7 +228,7 @@ proc wait_for(root: Path, directory: Path, words: options.Words) -> Result[Int, 
     if waited.code == TIMED_OUT { return Err(SwarmError.Overdue(f"{task.environment} is still running")) }
   }
   let outcomes = show(root, directory, "--json" in words.options)?
-  Ok(if outcomes |> all { .status == "succeeded" } { 0 } else { 1 })
+  Ok(if outcomes |> all { .status == SUCCEEDED } { 0 } else { 1 })
 }
 
 proc fetch(directory: Path, name: Str, into: Str) -> Result[Int, Error] {

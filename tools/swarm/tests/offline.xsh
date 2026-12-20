@@ -168,7 +168,7 @@ proc whole_swarm(rig: Rig) -> Result[Unit, Error] {
   expect(f"all agents start: {started.stdout}{started.stderr}", started.code == 0 and started.stdout.split(": started").len() == 5)?
   expect("wait gives up in time", swarm(rig, ["wait", directory, "--timeout", "8"], "")?.code == 124)?
   let seen = reported(rig, directory, ["status"])?
-  expect(f"states: {json.encode(seen)?}", [task.status for task in seen] == ["succeeded", "failed", "running", "succeeded"])?
+  expect(f"states: {json.encode(seen)?}", [task.status for task in seen] == ["succeeded", "failed", "running", "no-commits"])?
   expect(f"committed and uncommitted work: {json.encode(seen[0])?}", seen[0].commits == 1 and seen[0].changed == ["new\nfile\u{9b}"] and seen[0].uncommitted == ["left"])?
   expect("a failed agent's work is still there", seen[1].commits == 0 and seen[1].uncommitted == ["part"])?
   let log = fp"{directory}/project-1/cwd/.work/tmp/agent-run"
@@ -195,12 +195,48 @@ proc whole_swarm(rig: Rig) -> Result[Unit, Error] {
   let _ = shell(rig, r"""cd "$1"; printf '#!/bin/sh\nprintf "\\303\\251\\0\\0\\303"\n' >project-2/bin/git; chmod 755 project-2/bin/git; echo native >project-1/isolation""", [rig.state.display()])?
   let spoiled = reported(rig, directory, ["status"])?
   expect(f"one bad fork hides no other: {json.encode(spoiled)?}", [task.commits ?? -1 for task in spoiled] == [-1, -1, 0, 0] and "isolates nothing" in (spoiled[0].problem ?? "") and "unknown form" in (spoiled[1].problem ?? ""))?
+  expect("an agent whose work cannot be read has not succeeded", spoiled[0].status == "no-results")?
   let late = swarm(rig, ["fetch", directory, "project-1", "--into", here], "")?
   expect(f"nothing is fetched from an environment that is native now: {late.stderr}", late.code == 1 and "isolates nothing" in late.stderr)?
   let _ = shell(rig, "echo dirty >\"$1/project/workspace/README\"", [rig.state.display()])?
   let forks = called(rig).split("|fork").len()
   expect("a source with uncommitted changes is refused", swarm(rig, ["run", "--boxes", "project", "--tier", "scout", "--out", f"{rig.state}/second", files[0]], "")?.code == 1 and called(rig).split("|fork").len() == forks)?
   print "ok: a swarm forks, works, reports, hands over a branch and removes nothing"
+  Ok()
+}
+
+# swarm run ended after the forks were made and before it knew their names.
+proc interrupted(rig: Rig) -> Result[Unit, Error] {
+  let _ = make(rig, "cut", "container", "")?
+  let task = fp"{rig.state}/cut-task"
+  task.write("say that it is done")?
+  fp"{rig.state}/lost".write("")?
+  let directory = f"{rig.state}/cut-swarm"
+  let ran = swarm(rig, ["run", "--boxes", "cut", "--tier", "scout", "--out", directory, task.display(), task.display()], "")?
+  expect(f"the run fails: {ran.stderr}", ran.code == 1)?
+  fp"{rig.state}/lost".remove()?
+  let told = swarm(rig, ["status", directory], "")?
+  let command = told.stderr.trim().split("boxes ")[-1]
+  expect(f"the record says how to find the forks: {told.stderr}", told.code == 1 and command.starts_with("--operation ") and command.ends_with(" fork cut --count 2"))?
+  expect("which names them", shell(rig, "boxes $1", [command])? == "cut-1\ncut-2\n")?
+  expect("and makes no others", !fp"{rig.state}/cut-3".exists()? and !fp"{rig.state}/cut-1-1".exists()?)?
+  print "ok: a run that ended too early can still name its forks"
+  Ok()
+}
+
+# An agent that says it succeeded is believed only if its commits can be read.
+proc lost_work(rig: Rig) -> Result[Unit, Error] {
+  let _ = make(rig, "one", "container", "")?
+  let task = fp"{rig.state}/one-task"
+  task.write("{\"name\": \"git\", \"arguments\": {\"args\": [\"commit\", \"--allow-empty\", \"-m\", \"work\"]}}\n")?
+  let directory = f"{rig.state}/one-swarm"
+  expect("it starts", swarm(rig, ["run", "--boxes", "one", "--tier", "scout", "--out", directory, task.display()], "")?.code == 0)?
+  let good = swarm(rig, ["wait", directory, "--timeout", "60"], "")?
+  expect(f"work with a commit is a success: {good.stdout}", good.code == 0 and "one-1: succeeded" in good.stdout)?
+  fp"{rig.state}/one-1".rename(to: fp"{rig.state}/elsewhere")?
+  let gone = swarm(rig, ["wait", directory, "--timeout", "60"], "")?
+  expect(f"work whose environment is gone is not: {gone.stdout}", gone.code == 1 and "one-1: no-results" in gone.stdout)?
+  print "ok: no agent succeeds without a commit that can be read"
   Ok()
 }
 
@@ -265,6 +301,8 @@ tempdir state {
   tools_act_inside(rig)?
   output_is_cut_inside(rig)?
   whole_swarm(rig)?
+  interrupted(rig)?
+  lost_work(rig)?
   runtime(rig)?
 }
 print "swarm tests: ok"

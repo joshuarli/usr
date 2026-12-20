@@ -14,11 +14,13 @@ swarm fetch .work/tmp/swarm/ID-xsh xsh-1 --into ~/repos/xsh
 
 1. It refuses a native environment unless it is named with `--native` instead of `--boxes`. A native environment isolates nothing: its commands run as you.
 2. It refuses a workspace that is not a Git repository or has uncommitted changes, because a fork would carry them into every agent's result.
-3. It runs `boxes fork --count`, and writes the names of the forks to `swarm.json` before anything starts.
+3. It writes `swarm.json`, runs `boxes --operation ID fork --count`, and adds the names of the forks before any agent starts. If it is killed in between, `swarm status` prints the `boxes` command that names the forks: boxes answers a repeated ID with the first result.
 4. In each fork it starts the branch `swarm/ENV-ID`. If the fork has no Git identity, it gets `ENV@swarm.invalid`.
 5. It starts one detached Claude Code lane for each fork through [agent-run](agent-run.md) with `--only-mcp`. The agent starts in an empty directory outside any repository, because Claude Code tells its model the working directory and the state of the repository around it. The log that `swarm status` names grows while the agent works.
 
 `swarm status` and `swarm wait` report each agent's state, branch, commits, changed files and uncommitted files. They read `swarm.json` and the lanes' records, so they work after the shell that started the run is gone. What they say about commits and files is what the environment says. Only `swarm fetch` checks it.
+
+An agent that ended well has the state `succeeded` only if its branch has a commit. Without one it is `no-commits`, and `no-results` if its environment cannot be read, for example because it is gone. `swarm wait` exits with 0 only if every agent succeeded.
 
 Nothing is removed, whether an agent succeeds, fails or is stopped. Remove a fork with `boxes rm ENV`.
 
