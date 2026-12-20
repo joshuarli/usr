@@ -464,7 +464,11 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
   }
   async function admitOrRelease(s: Session, leaseDir: string, admit: () => Promise<Session>): Promise<void> {
     try { await admit() } catch (error) {
-      if (error instanceof NothingAdmittedError || error instanceof PreAdmissionError) releaseWorktree(leaseDir, s.cwd, s.id)
+      if (error instanceof NothingAdmittedError || error instanceof PreAdmissionError) {
+        try { releaseWorktree(leaseDir, s.cwd, s.id) } catch (releaseError) {
+          throw new Error(String(error) + "; the worktree lease was not released: " + String(releaseError), { cause: error })
+        }
+      }
       throw error
     }
   }
@@ -1015,8 +1019,8 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
       const unadmitted = state === "blocked_admission"
       if (!ownerMode && (unadmitted || state === "blocked_partial_work")) {
         const target = targetOf(s)
-        if (unadmitted && target.executor === "pi" && (await api(target.selection).active(s.cwd)).length)
-          throw new Error("A Pi run is live in this worktree; the lease is retained. Inspect it before cancelling")
+        if (unadmitted && target.executor === "pi" && (await api(target.selection).mayBeLive(s.cwd)).length)
+          throw new Error("A Pi run is live or was interrupted while launching in this worktree; the lease is retained. Inspect it before cancelling")
         s.cancel_requested = true
         save(s)
         const leaseDir = stateDir(s.cwd)

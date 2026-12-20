@@ -50,8 +50,8 @@ test("a list of stop conditions is stored as one string", () => {
 })
 
 test("scope errors name the field, expected type and limits, and a valid example", () => {
-  const stop = /stop_on must be one non-empty string, or a list of non-empty strings, of at most 2000 characters in total, such as "Stop on: ambiguity; new dependency; \.\.\."/
-  for (const stop_on of [[], ["a", ""], ["a", 1], ["x".repeat(1500), "y".repeat(1500)]])
+  const stop = /stop_on must be one non-empty string, or a list of at most 20 non-empty strings, of at most 2000 characters in total, such as "Stop on: ambiguity; new dependency; \.\.\."/
+  for (const stop_on of [[], ["a", ""], ["a", 1], ["x".repeat(1500), "y".repeat(1500)], Array(21).fill("a")])
     assert.throws(() => parseScope({ ...scope(), stop_on }, "worker"), stop)
   assert.throws(() => parseScope({ ...scope(), stop_on: "" }, "worker"), stop)
   assert.throws(() => parseScope({ ...scope(), base_revision: "xyz" }, "worker"), /base_revision must be 40 hex characters.*such as "0123456789abcdef0123456789abcdef01234567"/)

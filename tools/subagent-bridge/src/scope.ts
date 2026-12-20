@@ -4,6 +4,7 @@ const ATTEMPT_LIMITS = [1, 2] as const
 type AttemptLimit = (typeof ATTEMPT_LIMITS)[number]
 const PATH_LIMIT = 512
 const STOP_LIMIT = 2000
+const STOP_ITEMS = 20
 
 /** The public scope contract and its decoder share the same limits and field set. */
 export const SCOPE_SCHEMA = {
@@ -17,8 +18,8 @@ export const SCOPE_SCHEMA = {
     attempt_limit: { type: "integer", enum: ATTEMPT_LIMITS },
     stop_on: { anyOf: [
       { type: "string", minLength: 1, maxLength: STOP_LIMIT, pattern: "\\S" },
-      { type: "array", minItems: 1, items: { type: "string", minLength: 1, maxLength: STOP_LIMIT, pattern: "\\S" } },
-    ], description: "Stop conditions: one string, or a list that is joined with \"; \" and at most " + STOP_LIMIT + " characters in total" },
+      { type: "array", minItems: 1, maxItems: STOP_ITEMS, items: { type: "string", minLength: 1, maxLength: STOP_LIMIT, pattern: "\\S" } },
+    ], description: "Stop conditions: one string, or a list of at most " + STOP_ITEMS + " that is joined with \"; \" and at most " + STOP_LIMIT + " characters in total" },
   },
   required: ["base_revision", "writable_paths", "acceptance_proof", "attempt_limit", "stop_on"],
   additionalProperties: false,
@@ -49,7 +50,7 @@ const SPECS = {
     example: ATTEMPT_LIMITS[0],
   },
   stop_on: {
-    expectation: "one non-empty string, or a list of non-empty strings, of at most " + STOP_LIMIT + " characters in total",
+    expectation: "one non-empty string, or a list of at most " + STOP_ITEMS + " non-empty strings, of at most " + STOP_LIMIT + " characters in total",
     example: "Stop on: ambiguity; new dependency; ...",
   },
 } as const
@@ -93,7 +94,7 @@ function isAttemptLimit(value: unknown): value is AttemptLimit {
 }
 function stopText(value: unknown): string | null {
   const items = Array.isArray(value) ? value : [value]
-  if (!isStringList(items) || !items.length || items.some(item => !item.trim())) return null
+  if (!isStringList(items) || !items.length || items.length > STOP_ITEMS || items.some(item => !item.trim())) return null
   const text = items.join("; ")
   return text.length > STOP_LIMIT ? null : text
 }
