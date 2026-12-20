@@ -81,7 +81,7 @@ export proc qemu_firmware(value: QemuConfig) -> Result[QemuFirmware, Error> {
 ## zero-filled aarch64 store. The template is never written by QEMU.
 export proc prepare_vars_store(firmware: QemuFirmware, work: Path) -> Result[Path, Error> {
   let dest = fp"{work}/vars.fd"
-  let count = if firmware.code.display().contains("x86_64") {
+  let count = if "x86_64" in firmware.code.display() {
     firmware.vars.metadata()?.size / 1024
   } else {
     65536
