@@ -119,6 +119,7 @@ export function makeWorkerBridge(api: PiPort, model: ModelRef, switches?: Harnes
       const directory = checkedRepositoryPath(cwd)
       return { model, available: modelAvailable(await api.models({ cwd: directory }), model) }
     },
+    async active(cwd: string) { return api.active({ cwd }) },
     async start(cwd: unknown, title: unknown, brief: unknown, readOnly = false) {
       assertEnabled()
       const directory = checkedWorktree(cwd, true)

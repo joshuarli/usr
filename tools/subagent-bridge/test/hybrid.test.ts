@@ -573,6 +573,40 @@ test("an untracked file beside a credit failure blocks fallback as partial work"
   } finally { f.close() }
 })
 
+test("an admission that no route accepts leaves the worktree startable", async () => {
+  const f = fixture()
+  try {
+    const m = fake(f.cwd)
+    m.omitGo()
+    const blocked = makeHybridBridge(piAdapter(m.api), noCodex, undefined, undefined, undefined, gateClosed)
+    await assert.rejects(blocked.start(f.cwd, "one", "worker", f.scope, "Edit README"), /unavailable/)
+    assert.equal(piCreates(m.calls).length, 0)
+    assert.equal(activeWorktreeOwner(stateDir(f.cwd), f.cwd), null)
+    const started = await makeHybridBridge(piAdapter(m.api), m.command).start(f.cwd, "two", "worker", f.scope, "Edit README")
+    assert.equal(activeWorktreeOwner(stateDir(f.cwd), f.cwd), started.session_id)
+  } finally { f.close() }
+})
+
+test("cancel releases a blocked_admission lease unless a Pi run is live in the worktree", async () => {
+  const f = fixture()
+  try {
+    const m = fake(f.cwd)
+    let live: string[] = []
+    const api = { ...m.api, active: async () => live, prompt: async () => { throw new Error("worker did not launch") } }
+    const bridge = makeHybridBridge(piAdapter(api), noCodex)
+    await assert.rejects(bridge.start(f.cwd, "one", "worker", f.scope, "Edit README"), /worktree lease retained/)
+    const id = activeWorktreeOwner(stateDir(f.cwd), f.cwd)!
+    assert.equal((await bridge.status(f.cwd, id)).state, "blocked_admission")
+    live = ["ses_fixture"]
+    await assert.rejects(bridge.cancel(f.cwd, id), /Pi run is live/)
+    assert.equal(activeWorktreeOwner(stateDir(f.cwd), f.cwd), id)
+    live = []
+    const cancelled = await bridge.cancel(f.cwd, id)
+    assert.deepEqual([cancelled.released, cancelled.interrupted], [true, false])
+    assert.equal(activeWorktreeOwner(stateDir(f.cwd), f.cwd), null)
+  } finally { f.close() }
+})
+
 test("cancel releases a blocked_partial_work lease after the parent preserves the work", async () => {
   const f = fixture()
   try {

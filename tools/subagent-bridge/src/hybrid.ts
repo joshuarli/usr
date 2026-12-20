@@ -308,7 +308,7 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
     }
   }
   function fallbackToProcess(s: Session, target: ProcessTarget, reason: string, detail?: unknown): Session {
-    if (!targetAvailable(target)) throw new Error(reason + "; " + target.executor + " unavailable")
+    if (!targetAvailable(target)) throw new NothingAdmittedError(reason + "; " + target.executor + " unavailable")
     if (!untouched(s)) throw new Error("Fallback forbidden after partial edits; inspect the worktree")
     ensureWorktree(stateDir(s.cwd), s.cwd, s.id)
     transition(s, target)
@@ -346,17 +346,19 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
     }
     return null
   }
-  class PiUnavailableError extends Error {}
+  /** No route was admitted and no worker process was started, so the worktree lease can be released. */
+  class NothingAdmittedError extends Error {}
+  class PiUnavailableError extends NothingAdmittedError {}
   /** The final Codex route of a codex-last plan, taken only when every earlier route is unavailable or failed before edits. */
   function fallbackToCodex(s: Session, plan: RootPlan, reason: string, detail?: unknown): Session {
     const target: ProcessTarget = { executor: "codex", selection: plan.codex }
     const exhausted = activeExhaustion(s.cwd, target)
-    if (exhausted) throw new Error("Codex is " + exhaustionLabel(target, exhausted) + "; no unexhausted bridge route remains")
+    if (exhausted) throw new NothingAdmittedError("Codex is " + exhaustionLabel(target, exhausted) + "; no unexhausted bridge route remains")
     return fallbackToProcess(s, target, reason, detail)
   }
   function fallbackToFx(s: Session, target: ProcessTarget, reason: string, detail?: unknown): Session {
     const exhausted = activeExhaustion(s.cwd, target)
-    if (exhausted) throw new Error("FX is " + exhaustionLabel(target, exhausted) + "; no unexhausted bridge route remains")
+    if (exhausted) throw new NothingAdmittedError("FX is " + exhaustionLabel(target, exhausted) + "; no unexhausted bridge route remains")
     return fallbackToProcess(s, target, reason, detail)
   }
   /** Continue on Codex, then FX when opted in, or on the terminal OpenRouter route when earlier routes are unavailable. Pre-edits only; fallbackToPi/fallbackToProcess enforce that. */
@@ -378,15 +380,15 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
         if (!(error instanceof PiUnavailableError)) throw error
         const routes = ["Codex route " + (codexExhausted ? exhaustionLabel(codexTarget, codexExhausted) : "is unavailable")]
         if (fxReason !== null) routes.push("FX route " + fxReason)
-        throw new Error(routes.join("; ") + "; terminal OpenRouter route also unavailable: " + error.message)
+        throw new NothingAdmittedError(routes.join("; ") + "; terminal OpenRouter route also unavailable: " + error.message)
       }
     }
     if (fxTarget) {
       const routes = ["Codex route " + (codexExhausted ? exhaustionLabel(codexTarget, codexExhausted) : "is unavailable")]
       if (fxReason !== null) routes.push("FX route " + fxReason)
-      throw new Error(routes.join("; ") + "; no unexhausted bridge route remains")
+      throw new NothingAdmittedError(routes.join("; ") + "; no unexhausted bridge route remains")
     }
-    if (!codexBridgeWorkerEnabled(switches)) throw new Error("No enabled bridge route remains; Codex bridge worker is disabled")
+    if (!codexBridgeWorkerEnabled(switches)) throw new NothingAdmittedError("No enabled bridge route remains; Codex bridge worker is disabled")
     return fallbackToCodex(s, plan, reason, detail)
   }
   async function fallbackToPiThenCodex(s: Session, plan: PiFallbackPlan, reason: string, detail?: unknown, skipped: string[] = []): Promise<Session> {
@@ -457,6 +459,12 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
       save(s)
     } catch (error) {
       releaseWorktree(leaseDir, s.cwd, s.id)
+      throw error
+    }
+  }
+  async function admitOrRelease(s: Session, leaseDir: string, admit: () => Promise<Session>): Promise<void> {
+    try { await admit() } catch (error) {
+      if (error instanceof NothingAdmittedError || error instanceof PreAdmissionError) releaseWorktree(leaseDir, s.cwd, s.id)
       throw error
     }
   }
@@ -811,7 +819,7 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
           ...(admitting_parent === undefined ? {} : { admitting_parent }) }
         const leaseDir = stateDir(dir)
         await claimAdmission(s, leaseDir)
-        await fallbackToPiThenCodex(s, plan, "Selected the first enabled route.")
+        await admitOrRelease(s, leaseDir, () => fallbackToPiThenCodex(s, plan, "Selected the first enabled route."))
         return admission(s)
       }
       const codexTarget: ProcessTarget = { executor: "codex", selection: plan.codex }
@@ -842,9 +850,9 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
         save(s)
         return admission(s)
       }
-      await fallbackToPi(s, plan, fxTarget
+      await admitOrRelease(s, leaseDir, () => fallbackToPi(s, plan, fxTarget
         ? "Earlier enabled routes are unavailable; continued on an approved Pi provider."
-        : "Selected an enabled Pi provider.")
+        : "Selected an enabled Pi provider."))
       return admission(s)
     },
     async status(cwd: unknown, id: unknown) {
@@ -997,7 +1005,11 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
     return withSessionLock(cwd, id, async (s) => {
       const observation = await observeExecution(s, stateDir(s.cwd), inspection)
       const state = settledState(s, observation, untouched(s)).state
-      if (!ownerMode && state === "blocked_partial_work") {
+      const unadmitted = state === "blocked_admission"
+      if (!ownerMode && (unadmitted || state === "blocked_partial_work")) {
+        const target = targetOf(s)
+        if (unadmitted && target.executor === "pi" && (await api(target.selection).active(s.cwd)).length)
+          throw new Error("A Pi run is live in this worktree; the lease is retained. Inspect it before cancelling")
         s.cancel_requested = true
         save(s)
         const leaseDir = stateDir(s.cwd)
@@ -1005,7 +1017,9 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
           ? releaseWorktree(leaseDir, s.cwd, s.id)
           : false
         return { session_id: s.id, interrupted: false, released,
-          note: "Worker already ended at a provider usage limit with partial edits; the worktree lease is released and the edits are left untouched. Preserve the work before dispatching again." }
+          note: unadmitted
+            ? "No worker was admitted; the worktree lease is released and the worktree is left untouched."
+            : "Worker already ended at a provider usage limit with partial edits; the worktree lease is released and the edits are left untouched. Preserve the work before dispatching again." }
       }
       if (ownerMode && state !== "running" && state !== "queued") {
         throw new OwnerPrecheckError("not-running", "Worker run is not running (state " + state + ")")

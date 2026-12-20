@@ -132,9 +132,13 @@ The Pi fallback is a real subagent runtime, not a prompt-only coordination promi
 - `writable_paths`: no more than 20 exact relative files/prefixes; empty only for a read-only scout.
 - `acceptance_proof`: one named check and expected result, or read-only file:line evidence.
 - `attempt_limit`: 1 or 2, with the second only for a justified same-scope correction.
-- `stop_on`: ambiguity, new dependencies, scope or contract changes, unavailable proof.
+- `stop_on`: ambiguity, new dependencies, scope or contract changes, unavailable proof. One string, or a list of strings that is stored joined with `; `.
 
-Invalid scope fields name the field, its expected type and limits, and show a one-line valid example (for example `stop_on must be one non-empty string of at most 2000 characters, such as "Stop on: ambiguity; new dependency; ..."`). The accepted schema is unchanged.
+Invalid scope fields name the field, its expected type and limits, and show a one-line valid example (for example `stop_on must be one non-empty string, or a list of non-empty strings, of at most 2000 characters in total, such as "Stop on: ambiguity; new dependency; ..."`).
+
+When no route accepts the assignment, `worker_start` fails and releases the worktree lease, so the same worktree can be started again. A failure after a launch was attempted keeps the lease, because a worker may exist.
+
+`worker_start` requires `cwd`. Every other tool defaults it to the directory the bridge process runs in, which for an MCP server is where the harness started. The CLI always takes `CWD`.
 
 No backend runs in an OS sandbox, so workers have the network and host access of the user running the bridge. Records admitted with the retired `network` scope flag still decode; new requests that set it are rejected.
 
@@ -150,7 +154,7 @@ The admission result includes `watch`, a `subagent-bridge watch` command that bl
 
 `worker_handoff(cwd,session_id)` rebinds a persisted job to the current owner generation after the owning MCP client restarts or the harness changes. It refuses while the recorded owner process still runs and leaves the job ID, worktree lease, process identity and command receipts intact. Source reloads forward ownership into the fresh dispatch, so new admissions keep the running owner; `worker_handoff` covers a full client restart.
 
-`worker_cancel(cwd,session_id)` interrupts a run only while its recorded PID identity (start time, command line, cwd) still matches the record, for Codex even if started by the CLI or a restarted MCP worker; a reused PID is never signaled. A leader that exited while background descendants keep its process group alive is still signaled, because the group ID cannot be reused while the group lives. Pi interruption reaches only children held by the current process. Cancellation is not proof of termination. For Codex, a later `worker_status` can report `cancelled` and release the lease after proving the recorded process gone. Pi requires a terminal result: a dead host without one remains `unknown_or_interrupted` and keeps its lease. A worker that already ended at a provider usage limit with partial edits (`blocked_partial_work`) is not signaled; once the parent has preserved the work, the call releases the worktree lease instead.
+`worker_cancel(cwd,session_id)` interrupts a run only while its recorded PID identity (start time, command line, cwd) still matches the record, for Codex even if started by the CLI or a restarted MCP worker; a reused PID is never signaled. A leader that exited while background descendants keep its process group alive is still signaled, because the group ID cannot be reused while the group lives. Pi interruption reaches only children held by the current process. Cancellation is not proof of termination. For Codex, a later `worker_status` can report `cancelled` and release the lease after proving the recorded process gone. Pi requires a terminal result: a dead host without one remains `unknown_or_interrupted` and keeps its lease. A worker that already ended at a provider usage limit with partial edits (`blocked_partial_work`) is not signaled; once the parent has preserved the work, the call releases the worktree lease instead. It also releases the lease of a session whose admission never started a worker (`blocked_admission`), unless a Pi run is live in that worktree.
 
 ## Coordinating many workers
 
