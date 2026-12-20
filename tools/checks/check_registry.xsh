@@ -458,6 +458,8 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("ruff", [PYTHON], ["uvx", RUFF, "check", "{file}"], ["*.py"], needs: ["uvx"], per_file: true, lint: true),
     chk("ty", [PYTHON], ["uvx", TY, "check", "{file}"], ["*.py"], needs: ["uvx"], per_file: true, lint: true),
     chk("ty-config", [Area(label: "Python type-checker configuration (`ty.toml`)")], ["uvx", TY, "check"], ["ty.toml"], needs: ["uvx"], lint: true),
+    chk("markdown-deleted-paths", [MARKDOWN], ["dotfiles/base/.local/bin/mdtool", "refs", "--untracked", "--quiet", "--ignore", "R001", "--ignore", "R002",
+      "--ignore", "R003", "--ignore", "R004", "--ignore", "R005", "--ignore", "R006"], ["*"], lint: true),
     chk("markdown-links", [MARKDOWN], ["dotfiles/base/.local/bin/mdtool", "links", "--untracked", "{file}"], ["*.md"], per_file: true),
     chk("hook-fastpath", [HOOK_FASTPATH], ["sh", "tools/hook-fastpath/tests/test.sh"], ["tools/hook-fastpath/", "harnesses.json",
       "dotfiles/base/.claude/settings.json", "dotfiles/base/.codex/config.toml", "dotfiles/base/.config/devin/",
@@ -538,6 +540,6 @@ export const SUITE = [
   "xsh-bridge-worker", "xsh-auth", "xsh-pi-tasks", "xsh-host", "xsh-rollback", "pi-git-guard", "actions-lock", "workflow-lint-parity",
   "workflow-lint", "pi-profile", "policy-generated", "policy-generator", "devin-provider", "orchestrate",
   "instructions", "sbx", "reset-agents", "pre-push", "pre-push-checks", "python-allowlist", "python-allowlist-test", "xsh-fs-lint",
-  "xsh-fs-lint-test", "worktree-remove", "disk-pressure", "pi-disk-pressure", "campaign-closeout", "claude-osc7577", "zsh-shim", "zshenv", "mdtool-suite", "decide",
+  "xsh-fs-lint-test", "worktree-remove", "disk-pressure", "pi-disk-pressure", "campaign-closeout", "claude-osc7577", "zsh-shim", "zshenv", "mdtool-suite", "markdown-deleted-paths", "decide",
   "session", "agent-run", "skills", "project-skills", "standards", "wol", "wifi",
 ]
