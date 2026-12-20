@@ -517,7 +517,7 @@ const COSTS: Map[Int] = {
   "xsh-tools-bundles": 115, "xsh-tools-harness-a": 110, bridge: 100, "xsh-tools-harness-b": 95, "xsh-tools-pi": 90, "xsh-tools-node": 88, "xsh-acquire": 87,
   "agent-run": 70, "xsh-tools-release": 60, "sync-checks": 45, "xsh-uninstall": 40, "xsh-integration": 38, "xsh-recovery": 35, mail: 34,
   "session-supervisor": 33, "xsh-fleet": 31, "xsh-ownership": 28, experiment: 26, "code-mode-journey": 25, "harness-lean": 22, "xsh-concurrency": 22,
-  "skills-campaign": 18, "code-mode-admission": 14, todo: 14, instructions: 12, usage: 12, "policy-generator": 11, "disk-pressure": 10,
+  "skills-campaign": 18, "code-mode-admission": 14, todo: 14, instructions: 12, usage: 12, "markdown-deleted-paths": 11, "policy-generator": 11, "disk-pressure": 10,
 }
 const SHORT = 3
 
