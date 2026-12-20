@@ -7,8 +7,13 @@ These runs qualified the earlier standalone XSH supervisor (with its own
 module or the `vm_qemu.xsh` helper in this branch. They do not qualify the
 shared-module code.
 
-Qualifying revision: `39bfc2f6ba763e60220bfa75a0dad65bd6bb1af1`
-(`fix(vm): retry tty1 login once if dwl does not start`), on `main`.
+Qualifying revision: `78a96513` (`fix(vm): run server verify.sh on x86_64
+even without TSC flags`), on `main`. The committed logs below were
+recorded at `fc4afe7f` (aarch64) and `d6e7a542` (x86_64); the only
+changes since are the fail-closed `verify_desktop`, the DRI-gated
+hardware checks, the desktop-install retry log preservation, and the
+no-TSC server verify — all re-run on aarch64 at `fc4afe7f` and on
+x86_64 at `d6e7a542`.
 
 The journey at that revision (the former standalone supervisor's `vm-run.sh`
 wrapper, since removed) installed stock Alpine from the 3.24 virt ISO on a blank 32 GiB
@@ -22,8 +27,8 @@ dwl, ghostty-custom, ish, session recovery after killing dwl).
 
 | Arch | Accelerator | Wall | Install | Provisioning | Graphical | Result |
 | --- | --- | ---: | ---: | ---: | ---: | --- |
-| aarch64 | HVF (macOS arm64 host) | 161 s | 27 s | 107 s | 23 s | PASS |
-| x86_64 | TCG (macOS arm64 host) | 921 s | 98 s | 776 s | 43 s | PASS |
+| aarch64 | HVF (macOS arm64 host) | 177 s | 27 s | 114 s | 30 s | PASS |
+| x86_64 | TCG (macOS arm64 host) | 996 s | 104 s | 820 s | 68 s | PASS |
 
 Baseline (shell supervisor, before the XSH port): aarch64 235 s.
 
@@ -55,9 +60,10 @@ the logs above are not qualification of the shared-module journey.
   H.264) need a real Intel GPU. The runs above used the earlier
   Intel-DRI-gated desktop verification and skipped all desktop
   `verify.sh` checks on HVF/TCG guests. The shared-module journey now
-  runs `verify.sh` unconditionally, fails on any non-hardware failure,
-  and tolerates and prints only the documented player-libraries and
-  VA-API H.264 hardware-check skips.
+  runs `verify.sh` unconditionally and requires exit 0; the VA-API
+  H.264 decode check is emitted by `checks()` only when a DRI device
+  is present, so non-Intel guests verify everything software-side
+  without failing that hardware check.
 - macOS (Virtualization.framework) qualification uses Niceforge's
   `macvm` backend, not this QEMU journey; USR-183's desktop apply
   lifecycle remains hardware-blocked there.

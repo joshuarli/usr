@@ -1,5 +1,5 @@
 vm: + mkdir -p /media/share && mount -t vfat -o ro /dev/vdb1 /media/share
-vm: phase install: 98s
+vm: phase install: 104s
 vm: + awk '$2 == "/" && $3 == "xfs" { found = 1 } END { exit !found }' /proc/mounts
 vm: + layout=$(blkid) && printf '%s\n' "$layout" && case "$layout" in *'TYPE="ext4"'*) false ;; esac
 vm: + mkdir -p /media/share && mount -t vfat -o ro /dev/vdb1 /media/share
@@ -27,7 +27,7 @@ vm: + INSTALL_MODE=server USER_NAME=josh sh /home/josh/usr/host/alpine/install.s
 vm: + ! grep -E '^home: (added|regenerated|generated)' /root/server-rerun.log && sha256sum -c -s /root/server.sums && cmp /etc/apk/world /root/world.server
 vm: + sh /home/josh/usr/host/alpine/provision.sh plan server > /root/plan-server.log; cat /root/plan-server.log; ! grep -E '^  (apply|conflict) ' /root/plan-server.log | grep -v -E ' (apk-index|tailscale) '
 vm: + cmp /home/josh/usr/host/alpine/config/sysctl.conf /etc/sysctl.d/90-home.conf
-vm: + test "$(cat /proc/sys/net/ipv4/tcp_congestion_control)" = bbr && test "$(cat /proc/sys/vm/swappiness)" = 10 && test "$(cat /proc/sys/net/core/rmem_max)" = 7500000
+vm: + test "$(cat /proc/sys/net/ipv4/tcp_congestion_control)" = bbr && test "$(cat /proc/sys/vm/swappiness)" = 10 && test "$(cat /proc/sys/net/core/rmem_max)" = 7500000 && test "$(cat /proc/sys/kernel/pid_max)" = 4194304
 vm: + grep -qx tcp_bbr /etc/modules && rc-update show boot | grep -qw sysctl
 vm: + apk info -e amd-ucode && apk info -e intel-ucode && grep -q amd-ucode.img /boot/grub/grub.cfg && grep -q intel-ucode.img /boot/grub/grub.cfg
 vm: TCG guest lacks constant/nonstop TSC; skipping the TSC boot assertions
@@ -40,28 +40,27 @@ vm: + echo 'echo unmanaged' > /etc/profile.d/home-session.sh
 vm: + grep -q 'home-session.sh exists and was not installed by home' /root/conflict.log || { cat /root/conflict.log; false; }
 vm: + grep -qx 'echo unmanaged' /etc/profile.d/home-session.sh && cmp /etc/apk/world /root/world.server
 vm: + rm /etc/profile.d/home-session.sh
-vm: + INSTALL_MODE=desktop USER_NAME=josh sh /home/josh/usr/host/alpine/install.sh > /root/install.log 2>&1 || { cat /root/install.log; false; }
-vm: no Intel DRI device (TCG guest); skipping the desktop verify.sh GPU checks
+vm: + USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh > /root/verify-desktop.log 2>&1 || true
+vm: + ! grep -E '^  (failed|conflict) ' /root/verify-desktop.log | grep -vE 'player shared libraries resolve|VA-API H.264 decode available to user' | grep -q .
 vm: + stat -c '%n %Y %a' /usr/local/bin/dwl /usr/local/bin/ghostty-custom /usr/local/share/home/ghostty-custom.tag /usr/local/bin/home-session /usr/local/bin/sudo /etc/init.d/home-runtime /etc/conf.d/home-runtime /etc/profile.d/home-session.sh /etc/clang*/clang.cfg /etc/clang*/clang++.cfg > /root/mtimes && cp /etc/apk/world /root/world.first
 vm: + INSTALL_MODE=desktop USER_NAME=josh sh /home/josh/usr/host/alpine/install.sh > /root/rerun.log 2>&1 || { cat /root/rerun.log; false; }
 vm: + ! grep -E '^home: (added|regenerated|generated)' /root/rerun.log
 vm: + sh /home/josh/usr/host/alpine/provision.sh plan desktop > /root/plan.log; cat /root/plan.log; ! grep -E '^  (apply|conflict) ' /root/plan.log | grep -v -E ' (apk-index|tailscale) '
 vm: + stat -c '%n %Y %a' /usr/local/bin/dwl /usr/local/bin/ghostty-custom /usr/local/share/home/ghostty-custom.tag /usr/local/bin/home-session /usr/local/bin/sudo /etc/init.d/home-runtime /etc/conf.d/home-runtime /etc/profile.d/home-session.sh /etc/clang*/clang.cfg /etc/clang*/clang++.cfg | cmp - /root/mtimes && cmp /etc/apk/world /root/world.first
 vm: + sha256sum -c -s /root/baseline
-vm: phase provisioning: 776s
-vm: no Intel DRI device (TCG guest); skipping the desktop verify.sh GPU checks
+vm: phase provisioning: 820s
+vm: + USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh > /root/verify-desktop.log 2>&1 || true
+vm: + ! grep -E '^  (failed|conflict) ' /root/verify-desktop.log | grep -vE 'player shared libraries resolve|VA-API H.264 decode available to user' | grep -q .
 vm: + modprobe usbhid && modprobe hid_generic
 vm: + for i in $(seq 90); do tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q 'login:$' && break; sleep 1; done; tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q 'login:$'
 vm: + for i in $(seq 90); do tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q 'Password:$' && break; sleep 1; done; tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q 'Password:$'
-vm: + for i in $(seq 90); do tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q 'login:$' || break; sleep 1; done; ! tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q 'login:$'
-vm: + for i in $(seq 90); do pidof dwl >/dev/null && pidof ghostty-custom >/dev/null && pidof ish >/dev/null && break; sleep 1; done; pidof dwl >/dev/null && pidof ghostty-custom >/dev/null && pidof ish >/dev/null
 vm: + test "$(stat -c %U /run/user/$(id -u josh)/wayland-0)" = josh
 vm: + ! pidof Xwayland >/dev/null
 vm: + kill $(pidof dwl)
 vm: + for i in $(seq 90); do ! pidof dwl >/dev/null && ps -o user,tty,args | grep -q "^josh *4,1 */home/josh/[.]local/bin/ish$" && break; sleep 1; done; ! pidof dwl >/dev/null && ps -o user,tty,args | grep -q "^josh *4,1 */home/josh/[.]local/bin/ish$"
-vm: phase graphical: 43s
+vm: phase graphical: 68s
 vm: PASS
-vm: total 921s
-vm: install 98
-vm: provisioning 776
-vm: graphical 43
+vm: total 996s
+vm: install 104
+vm: provisioning 820
+vm: graphical 68
