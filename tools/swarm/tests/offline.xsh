@@ -86,7 +86,7 @@ proc isolation(rig: Rig) -> Result[Unit, Error] {
 }
 
 proc tools_act_inside(rig: Rig) -> Result[Unit, Error] {
-  let made = make(rig, "box", "container", "")?
+  let made = make(rig, "box", "container", "git config user.name box; git config user.email box@box.invalid")?
   let strange = "a b\n$(id) ; 'q' \"d\" é"
   let content = "one\n$HOME $(id) \\ 'x'\nthree"
   let said = tools(rig, "box", [
@@ -103,6 +103,7 @@ proc tools_act_inside(rig: Rig) -> Result[Unit, Error] {
   expect("names like options are names", said[7] == "ok dash" and said[9] == "ok {\"kind\":\"directory\",\"name\":\"-er\"}" and said[10] == "ok --deep/-er/-n:1:dash\n")?
   expect(f"a strange name is listed whole: {said[8]}", json.encode(strange)? in said[8])?
   expect("no match is no failure", said[11] == "ok nothing matches")?
+  expect(f"Git commits: {said[13]}", said[13].starts_with("ok "))?
   expect(f"Git gets its arguments as they are: {said[14]}", said[14].starts_with("ok two words; touch no\n"))?
   expect(f"a command's output, errors and status: {said[15]}", said[15] == "ok out\nerr\n\n[exit status 7]")?
   for value in ["host-credential", "host-variable", "ANTHROPIC", "SSH_AUTH_SOCK"] { expect(f"{value} does not reach the environment", value not in said[16])? }
@@ -191,6 +192,7 @@ proc whole_swarm(rig: Rig) -> Result[Unit, Error] {
   let _ = shell(rig, "git clone -q \"$1/project/workspace\" \"$2\"", [rig.state.display(), here])?
   expect("an agent's branch is fetched", swarm(rig, ["fetch", directory, "project-1", "--into", here], "")?.code == 0)?
   expect("with its commit", shell(rig, "git -C \"$1\" log -1 --format=%s \"$2\"", [here, seen[0].branch])?.trim() == "feat: add a file")?
+  expect("by the identity that the fork was given", shell(rig, "git -C \"$1\" log -1 --format=%an/%ae \"$2\"", [here, seen[0].branch])?.trim() == "project-1/project-1@swarm.invalid")?
   # Forks that answer nonsense, or have lost what separates them from this machine.
   let _ = shell(rig, r"""cd "$1"; printf '#!/bin/sh\nprintf "\\303\\251\\0\\0\\303"\n' >project-2/bin/git; chmod 755 project-2/bin/git; echo native >project-1/isolation""", [rig.state.display()])?
   let spoiled = reported(rig, directory, ["status"])?
@@ -295,6 +297,9 @@ tempdir state {
   let tests = fp"{root}/tools/swarm/tests"
   let home = fp"{place}/home"
   home.mkdir()?
+  # Inside an environment Git has no identity unless the environment gives it one. Without this Git would guess one
+  # from the name of this machine, which works on some machines and not on others.
+  fp"{home}/.gitconfig".write("[user]\n\tuseConfigOnly = true\n")?
   let rig = Rig(root:, state: place, variables: {
     PATH: f"{tests}:{env.get("PATH")?}", HOME: home.display(), BOXES_DATA: place.display(), SWARM_TEST_SESSIONS: place.display(), BOXES_HOST: "", XSH_MODULE_PATH: "", SYNC_XSH_CACHE: env.get("SYNC_XSH_CACHE") ?? f"{env.get("HOME")?}/.cache/usr-xsh",
     GIT_CONFIG_GLOBAL: "/dev/null", GIT_AUTHOR_NAME: "test", GIT_AUTHOR_EMAIL: "test@test.invalid", GIT_COMMITTER_NAME: "test", GIT_COMMITTER_EMAIL: "test@test.invalid",
