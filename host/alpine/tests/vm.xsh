@@ -196,10 +196,15 @@ proc graphical(rig: guest.Rig, marks: List[Str]) -> Result[List[Str], Error] {
   guest.must(rig, "modprobe usbhid && modprobe hid_generic")?
   guest.must(rig, "for i in $(seq 90); do tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q 'login:$' && break; sleep 1; done; tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q 'login:$'", 120000)?
   var logged_in = false
-  for _ in range(2) {
+  for _ in range(3) {
     type_tty1(rig, "josh", "Password:")?
     time.sleep(1s)?
     vm.qmp_run(fp"{rig.work}/qmp.sock", vm_qemu.type_steps(USER_PW + "\n")?, 30000)?
+    # If the password line was not consumed, retype it once.
+    if guest.run_code(rig, "tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q 'Password:$\'")? == 0 {
+      time.sleep(1s)?
+      vm.qmp_run(fp"{rig.work}/qmp.sock", vm_qemu.type_steps(USER_PW + "\n")?, 30000)?
+    }
     if guest.run_code(rig, "for i in $(seq 30); do pidof dwl >/dev/null && pidof ghostty-custom >/dev/null && pidof ish >/dev/null && break; sleep 1; done; pidof dwl >/dev/null && pidof ghostty-custom >/dev/null && pidof ish >/dev/null")? == 0 {
       logged_in = true
       break

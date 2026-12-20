@@ -44,22 +44,10 @@ Baseline (shell supervisor, before the XSH port): aarch64 235 s.
   `a16338b50efca66322bbff410d7262deb7bd0176ae95883c0ce2b1d48c966f11`.
 
 The shared-module journey (`sh host/alpine/tests/vm.sh` on the Buildlib
-<<<<<<< HEAD
 `vm.xsh` release pinned in `host/alpine/vm/module.lock`, with helpers
 in `host/alpine/vm/vm_qemu.xsh`) replaces that supervisor. Its offline
-helper tests pass, but no full guest run of that code is recorded here yet;
-the logs above are not qualification of the shared-module journey.
-||||||| parent of 2fc983f (docs(vm): record shared-module KVM qualification from PR #247)
-`vm.xsh` release pinned in `host/alpine/tests/vm-module.lock`, with helpers
-in `host/alpine/tests/vm_qemu.xsh`) replaces that supervisor. Its offline
-helper tests pass, but no full guest run of that code is recorded here yet;
-the logs above are not qualification of the shared-module journey.
-=======
-`vm.xsh` release pinned in `host/alpine/tests/vm-module.lock`, with helpers
-in `host/alpine/tests/vm_qemu.xsh`) replaces that supervisor. Its offline
-helper tests pass, and native x86_64 KVM runs are recorded below (PR #247
-discussion, 2026-12-20). ARM64 qualification on the shared module is
-recorded when the next section's run completes.
+helper tests pass, and native x86_64 KVM runs and an ARM64 HVF run are
+recorded below (PR #247 discussion, 2026-12-20).
 
 ## Shared-module qualification (Buildlib `vm.xsh`)
 
@@ -83,12 +71,11 @@ agent-desktop now discover releases from the Atom feed instead.
 | aarch64 | HVF (macOS arm64 host) | 186 s | 28 s | 123 s | 32 s | PASS |
 
 Qualified at `b7cb2810` on the Buildlib `vm.xsh` module pinned in
-`host/alpine/tests/vm-module.lock`. The log is
+`host/alpine/vm/module.lock`. The log is
 [`vm-qualification-aarch64.log`](vm-qualification-aarch64.log). The run
 exercised the public `setup.sh` live-ISO path, server and desktop
 provisioning, idempotent reruns, fail-closed `verify.sh`, and the
 graphical tty1 session.
->>>>>>> 2fc983f (docs(vm): record shared-module KVM qualification from PR #247)
 
 ## Scope limits (standalone qualification)
 
