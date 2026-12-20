@@ -105,17 +105,19 @@ pure strerror_of(message: Str) -> Str {
   if let at = cut { text.byte_slice(0, length: at) } else { text }
 }
 
-## Refuse a home whose filesystem cannot clone a file's extents, leaving nothing behind.
-export proc ensure_reflink(home: Path) -> Result[Unit, Error] {
-  let scratch = fs.tempdir_in(home)?
+## Refuse a directory whose filesystem cannot clone a file's extents,
+## leaving nothing behind. The refusal names the directory, so the same
+## probe covers the root filesystem and the user's home.
+export proc ensure_reflink(dir: Path) -> Result[Unit, Error] {
+  let scratch = fs.tempdir_in(dir)?
   defer { let _ = scratch.close() }
-  let dir = scratch.host_path()?
-  let source = fp"{dir}/source"
-  let clone = fp"{dir}/clone"
+  let probe_dir = scratch.host_path()?
+  let source = fp"{probe_dir}/source"
+  let clone = fp"{probe_dir}/clone"
   source.write("reflink probe\n")?
   match fs.copy_file(source, clone, reflink: "always") {
     Ok(_) => Ok()
-    Err(failure) => refuse(reflink_refusal(home, strerror_of(failure.message)))
+    Err(failure) => refuse(reflink_refusal(dir, strerror_of(failure.message)))
   }
 }
 
@@ -139,7 +141,10 @@ export proc preflight(host: Host, mode: Str, user_name: Str) -> Result[prov_sys.
     refuse("this checkout is shallow; home recognizes its installed files from full history: git fetch --unshallow")?
   }
   let account = resolve_user(host, user_name)?
-  if host.reflink { ensure_reflink(account.home)? }
+  if host.reflink {
+    ensure_reflink(Path(root + "/"))?
+    ensure_reflink(account.home)?
+  }
   var password = ""
   for line in prov_sys.text_or_empty(Path(root + "/etc/shadow"))?.lines() {
     let fields = line.split(":")

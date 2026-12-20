@@ -19,6 +19,7 @@ provision_args() {
         for assignment in "$@"; do eval "export $assignment"; done
         uname() { printf 'Linux\n'; }
         . "$tmp/setup-lib.sh"
+        rootfs_type() { printf '%s\n' "${SETUP_ROOTFS_TYPE:-xfs}"; }
         ensure_edge() { :; }
         bootstrap_git() { :; }
         setup_github_ssh_key() { :; }
@@ -30,6 +31,67 @@ provision_args() {
         setup_alpine
     ) </dev/null 2>/dev/null
 }
+
+rootfs_gate() {
+    gate_type=$1
+    (
+        uname() { printf 'Linux\n'; }
+        . "$tmp/setup-lib.sh"
+        rootfs_type() { printf '%s\n' "$gate_type"; }
+        require_xfs_root
+    )
+}
+
+expect_rootfs_refusal() {
+    status=0
+    out=$(rootfs_gate "$1" 2>&1) || status=$?
+    [ "$status" -ne 0 ] || fail "require_xfs_root accepted a $1 root"
+    case $out in
+    *"root filesystem is not xfs"*) ;;
+    *) fail "require_xfs_root refused a $1 root without the XFS message: $out" ;;
+    esac
+}
+expect_rootfs_refusal ext4
+expect_rootfs_refusal btrfs
+expect_rootfs_refusal tmpfs
+expect_rootfs_refusal ""
+status=0
+rootfs_gate xfs >/dev/null 2>&1 || fail "require_xfs_root refused an xfs root"
+
+live_iso() {
+    (
+        uname() { printf 'Linux\n'; }
+        . "$tmp/setup-lib.sh"
+        rootfs_type() { printf 'tmpfs\n'; }
+        as_root() {
+            printf 'setup-alpine:%s\n' "$*" >>"$tmp/live-iso.log"
+            return 0
+        }
+        tty_prompt() {
+            case $1 in
+            *disk*) printf '%s\n' "$LIVE_DISK" ;;
+            *Install*) printf '%s\n' "$LIVE_ANSWER" ;;
+            esac
+        }
+        setup_from_live_iso
+    )
+}
+
+: >"$tmp/live-iso.log"
+status=0
+LIVE_ANSWER=NO LIVE_DISK=/dev/vda live_iso >/dev/null 2>&1 || status=$?
+[ "$status" -ne 0 ] || fail "live ISO install proceeded without confirmation"
+[ ! -s "$tmp/live-iso.log" ] || fail "live ISO install ran setup-alpine without confirmation"
+
+status=0
+LIVE_ANSWER=CONFIRM LIVE_DISK=relative/path live_iso >/dev/null 2>&1 || status=$?
+[ "$status" -ne 0 ] || fail "live ISO install accepted a relative INSTALL_DISK"
+[ ! -s "$tmp/live-iso.log" ] || fail "live ISO install ran setup-alpine for a relative disk"
+
+status=0
+LIVE_ANSWER=CONFIRM LIVE_DISK=/dev/not-a-block-device live_iso >/dev/null 2>&1 || status=$?
+[ "$status" -ne 0 ] || fail "live ISO install accepted a non-block INSTALL_DISK"
+[ ! -s "$tmp/live-iso.log" ] || fail "live ISO install ran setup-alpine for a non-block disk"
 
 args=$(provision_args INSTALL_MODE= USER_NAME=)
 case $args in
@@ -84,7 +146,8 @@ key_upload() {
         su() {
             printf '%s\n' "$*" >>"$tmp/su.log"
             while [ "$1" != -c ]; do shift; done
-            env -i PATH="$PATH" HOME="$tmp/ghhome" LOG="$tmp/gh.log" sh -c "$2"
+            cat >"$tmp/su-stdin"
+            HOME="$tmp/ghhome" LOG="$tmp/gh.log" sh -c "$2" <"$tmp/su-stdin"
         }
         setup_github_ssh_key
     ) </dev/null >"$tmp/key.out" 2>&1

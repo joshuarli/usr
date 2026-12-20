@@ -30,8 +30,8 @@ proc qcode_tests() -> Result[Unit, Error] {
 
 proc type_steps_tests() -> Result[Unit, Error] {
   let steps = vm_qemu.type_steps("Ab\n")?
-  expect(steps.len() == 14, f"type_steps('Ab\\n') must emit 14 steps (6 shifted, 4 plain, 4 enter), got {steps.len()}")?
-  print "ok: type_steps emits down/delay/up/delay per key, shift held for capitals"
+  expect(steps.len() == 6, f"type_steps('Ab\\n') must emit 6 steps (one send-key plus delay per key), got {steps.len()}")?
+  print "ok: type_steps emits one send-key plus delay per key, shift held for capitals"
   Ok()
 }
 
@@ -93,10 +93,13 @@ proc vars_store_tests() -> Result[Unit, Error] {
   let template = fp"{scratch}/template.fd"
   let dest_path = fp"{scratch}/vars.fd"
   let _ = dest_path.remove()
-  template.write("template bytes")
+  var bytes_text = ""
+  for _ in range(2048) { bytes_text += "x" }
+  template.write(bytes_text)
   let firmware = vm.Firmware(code: fp"{scratch}/code.fd", vars: template)
   let dest = vm_qemu.prepare_vars_store(firmware, scratch)?
-  same("vars store copy", dest.read_text()?, "template bytes")?
+  expect(dest.metadata()?.size == 2048, f"vars store must match the template size, got {dest.metadata()?.size}")?
+  expect(!("x" in dest.read_text()?), "vars store must be zero-filled, not a template copy")?
   let _ = template.remove()
   let _ = dest.remove()
   Ok()

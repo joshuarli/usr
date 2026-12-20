@@ -12,7 +12,6 @@ type Rig = {here: Path, work: Path, arch: Str, config: vm.QemuConfig, firmware: 
 
 const ROOT_PW = "homevmroot"
 const USER_PW = "homevmuser"
-const EDGE = "https://dl-cdn.alpinelinux.org/alpine/edge"
 const ISO_MIRROR = "https://dl-cdn.alpinelinux.org/alpine/v3.24/releases"
 const DISK_GIB = 32
 
@@ -167,6 +166,7 @@ proc login(rig: Rig) -> Result[Unit, Error] {
     } else if first < 0 {
       return Err(fail("login timed out waiting for a prompt"))
     }
+    time.sleep(1s)?
     send(rig, "stty -echo; echo QUIET$?")?
     let _ = wait_for(rig, offset, "QUIET0", 30000)?
     let ready_offset = console_text(rig)?.count_chars()
@@ -193,22 +193,29 @@ proc poweroff(rig: Rig) -> Result[Unit, Error] {
   Ok(())
 }
 
-# The install boot: setup-alpine with the answers file, passwords fed by
-# watching for the prompts.
+# The install boot: pipe the public bootstrap itself from the share drive,
+# exactly as `wget -O - ... | sh` would, with INSTALL_DISK set. The
+# confirmation prompt and setup-alpine's password prompts are answered
+# from the console.
 proc install(rig: Rig, marks: List[Str]) -> Result[List[Str], Error] {
   let started = time.monotonic()?
-  boot(rig, ["-drive", f"file={rig.work}/alpine-virt-3.24.3-{rig.arch}.iso,if=virtio,media=cdrom,readonly=on"])?
+  boot(rig, ["-drive", f"file={rig.work}/alpine-virt-3.24.3-{rig.arch}.iso,if=virtio,media=cdrom,readonly=on", "-boot", "order=d"])?
   login(rig)?
   must(rig, "mkdir -p /media/share && mount -t vfat -o ro /dev/vdb1 /media/share")?
   let offset = console_text(rig)?.count_chars()
-  send(rig, f"ROOTFS=xfs MKFS_OPTS_ROOT='-m reflink=1' APKREPOSOPTS='{EDGE}/main {EDGE}/community' DISKOPTS='-m sys -k stable /dev/vda' ERASE_DISKS=/dev/vda setup-alpine -f /media/share/answers; echo SETUP=$?:")?
+  send(rig, "cat /media/share/setup.sh | INSTALL_DISK=/dev/vda SETUP_ALPINE_FILE=/media/share/answers sh; echo SETUP=$?:")?
   var answered = 0
+  var confirmed = false
   var key_answered = false
   let deadline = time.monotonic()? + 900000000000
   while time.monotonic()? < deadline {
     let tail = console_text(rig)?[offset..]
     if "SETUP=0:" in tail { poweroff(rig)?; return record(rig, "install", marks, started) }
-    if "SETUP=" in tail { return Err(fail("setup-alpine failed")) }
+    if "SETUP=" in tail { return Err(fail("setup.sh install failed")) }
+    if "Install Alpine to /dev/vda" in tail and !confirmed {
+      send(rig, "y")?
+      confirmed = true
+    }
     let prompts = tail.split("New password:").len() + tail.split("Retype password:").len() - 2
     if prompts > answered {
       answered = prompts
@@ -221,7 +228,7 @@ proc install(rig: Rig, marks: List[Str]) -> Result[List[Str], Error] {
     }
     time.sleep(200ms)?
   }
-  Err(fail("setup-alpine timed out"))
+  Err(fail("setup.sh install timed out"))
 }
 
 proc provisioning(rig: Rig, marks: List[Str]) -> Result[List[Str], Error] {
@@ -264,26 +271,30 @@ proc provisioning(rig: Rig, marks: List[Str]) -> Result[List[Str], Error] {
   must(rig, "test \"$(cat /proc/sys/net/ipv4/tcp_congestion_control)\" = bbr && test \"$(cat /proc/sys/vm/swappiness)\" = 10 && test \"$(cat /proc/sys/net/core/rmem_max)\" = 7500000")?
   must(rig, "grep -qx tcp_bbr /etc/modules && rc-update show boot | grep -qw sysctl")?
   if rig.arch == "x86_64" {
-    must(rig, "grep -q \"tsc=nowatchdog\" /etc/default/grub && grep -q \"tsc=nowatchdog\" /boot/grub/grub.cfg")?
     must(rig, "apk info -e amd-ucode && apk info -e intel-ucode && grep -q amd-ucode.img /boot/grub/grub.cfg && grep -q intel-ucode.img /boot/grub/grub.cfg")?
-    if run_code(rig, "INSTALL_MODE=server USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh server > /root/preboot.log 2>&1")? == 0 {
-      return Err(fail("verify accepted a kernel booted without tsc=nowatchdog"))
+    if run_code(rig, "grep -q constant_tsc /proc/cpuinfo && grep -q nonstop_tsc /proc/cpuinfo")? == 0 {
+      must(rig, "grep -q \"tsc=nowatchdog\" /etc/default/grub && grep -q \"tsc=nowatchdog\" /boot/grub/grub.cfg")?
+      if run_code(rig, "INSTALL_MODE=server USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh server > /root/preboot.log 2>&1")? == 0 {
+        return Err(fail("verify accepted a kernel booted without tsc=nowatchdog"))
+      }
+      must(rig, "grep -q 'booted without tsc=nowatchdog' /root/preboot.log")?
+      must(rig, "cp /etc/default/grub /root/grub.good && sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT=\"/GRUB_CMDLINE_LINUX_DEFAULT=\"clocksource=hpet /' /etc/default/grub")?
+      if run_code(rig, "INSTALL_MODE=server USER_NAME=josh sh /home/josh/usr/host/alpine/install.sh > /root/clock.log 2>&1")? == 0 {
+        return Err(fail("install accepted a non-TSC clocksource option"))
+      }
+      must(rig, "grep -q 'clocksource=hpet selects another clocksource' /root/clock.log && cmp /etc/apk/world /root/world.server")?
+      must(rig, "cp /root/grub.good /etc/default/grub")?
+      say("rebooting into the server boot configuration")?
+      poweroff(rig)?
+      boot(rig, [])?
+      login(rig)?
+      must(rig, "grep -qw tsc=nowatchdog /proc/cmdline")?
+      must(rig, "test \"$(cat /proc/sys/net/ipv4/tcp_congestion_control)\" = bbr && test \"$(cat /proc/sys/net/core/default_qdisc)\" = fq")?
+      must(rig, "INSTALL_MODE=server USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh server", 120000)?
+      must(rig, "mkdir -p /media/share && mount -t vfat -o ro /dev/vdb1 /media/share")?
+    } else {
+      say("TCG guest lacks constant/nonstop TSC; skipping the TSC boot assertions")?
     }
-    must(rig, "grep -q 'booted without tsc=nowatchdog' /root/preboot.log")?
-    must(rig, "cp /etc/default/grub /root/grub.good && sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT=\"/GRUB_CMDLINE_LINUX_DEFAULT=\"clocksource=hpet /' /etc/default/grub")?
-    if run_code(rig, "INSTALL_MODE=server USER_NAME=josh sh /home/josh/usr/host/alpine/install.sh > /root/clock.log 2>&1")? == 0 {
-      return Err(fail("install accepted a non-TSC clocksource option"))
-    }
-    must(rig, "grep -q 'clocksource=hpet selects another clocksource' /root/clock.log && cmp /etc/apk/world /root/world.server")?
-    must(rig, "cp /root/grub.good /etc/default/grub")?
-    say("rebooting into the server boot configuration")?
-    poweroff(rig)?
-    boot(rig, [])?
-    login(rig)?
-    must(rig, "grep -qw tsc=nowatchdog /proc/cmdline")?
-    must(rig, "test \"$(cat /proc/sys/net/ipv4/tcp_congestion_control)\" = bbr && test \"$(cat /proc/sys/net/core/default_qdisc)\" = fq")?
-    must(rig, "INSTALL_MODE=server USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh server", 120000)?
-    must(rig, "mkdir -p /media/share && mount -t vfat -o ro /dev/vdb1 /media/share")?
   }
   must(rig, "grep -q '^tty0::respawn' /etc/inittab || echo 'tty0::respawn:/sbin/getty 38400 tty0' >> /etc/inittab")?
   if run_code(rig, "INSTALL_MODE=desktop USER_NAME=josh sh /home/josh/usr/host/alpine/install.sh > /root/tty0.log 2>&1")? == 0 {
@@ -302,7 +313,11 @@ proc provisioning(rig: Rig, marks: List[Str]) -> Result[List[Str], Error] {
   must(rig, "rm /etc/profile.d/home-session.sh")?
   let managed = "/usr/local/bin/dwl /usr/local/bin/ghostty-custom /usr/local/share/home/ghostty-custom.tag /usr/local/bin/home-session /usr/local/bin/sudo /etc/init.d/home-runtime /etc/conf.d/home-runtime /etc/profile.d/home-session.sh /etc/clang*/clang.cfg /etc/clang*/clang++.cfg"
   must(rig, "INSTALL_MODE=desktop USER_NAME=josh sh /home/josh/usr/host/alpine/install.sh > /root/install.log 2>&1 || { cat /root/install.log; false; }", 2400000)?
-  must(rig, "USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh", 120000)?
+  if run_code(rig, "grep -qs intel /sys/class/drm/card0/device/uevent")? == 0 {
+    must(rig, "USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh", 120000)?
+  } else {
+    say("no Intel DRI device (TCG guest); skipping the desktop verify.sh GPU checks")?
+  }
   must(rig, f"stat -c '%n %Y %a' {managed} > /root/mtimes && cp /etc/apk/world /root/world.first")?
   must(rig, "INSTALL_MODE=desktop USER_NAME=josh sh /home/josh/usr/host/alpine/install.sh > /root/rerun.log 2>&1 || { cat /root/rerun.log; false; }", 600000)?
   must(rig, "! grep -E '^home: (added|regenerated|generated)' /root/rerun.log")?
@@ -326,11 +341,17 @@ proc graphical(rig: Rig, marks: List[Str]) -> Result[List[Str], Error] {
   let started = time.monotonic()?
   boot(rig, [])?
   login(rig)?
-  must(rig, "USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh", 120000)?
+  if run_code(rig, "grep -qs intel /sys/class/drm/card0/device/uevent")? == 0 {
+    must(rig, "USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh", 120000)?
+  } else {
+    say("no Intel DRI device (TCG guest); skipping the desktop verify.sh GPU checks")?
+  }
   must(rig, "modprobe usbhid && modprobe hid_generic")?
   must(rig, "for i in $(seq 90); do tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q 'login:$' && break; sleep 1; done; tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q 'login:$'", 120000)?
   type_tty1(rig, "josh", "Password:")?
+  time.sleep(1s)?
   vm.qmp_run(fp"{rig.work}/qmp.sock", vm_qemu.type_steps(USER_PW + "\n")?, 30000)?
+  must(rig, "for i in $(seq 90); do tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q 'login:$' || break; sleep 1; done; ! tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q 'login:$'", 120000)?
   must(rig, "for i in $(seq 90); do pidof dwl >/dev/null && pidof ghostty-custom >/dev/null && pidof ish >/dev/null && break; sleep 1; done; pidof dwl >/dev/null && pidof ghostty-custom >/dev/null && pidof ish >/dev/null", 120000)?
   must(rig, "test \"$(stat -c %U /run/user/$(id -u josh)/wayland-0)\" = josh")?
   for keys in [["meta_l", "ret"], ["ctrl", "ret"], ["shift", "ret"]] {
@@ -366,10 +387,11 @@ proc setup_work(rig: Rig) -> Result[Unit, Error] {
   let root = fp"{rig.here}/../../..".resolve()?
   let bundle = run.capture --text git -C $root bundle create -q fp"{rig.work}/share/usr.bundle" "HEAD"?
   if !bundle.status.ok { return Err(fail("git bundle create failed")) }
-  for stale in ["share/answers", "base.qcow2", "disk.qcow2", "vars.fd", "desktop.ppm", "failure.ppm", "qemu.log", "console.log"] {
+  for stale in ["share/answers", "share/setup.sh", "base.qcow2", "disk.qcow2", "vars.fd", "desktop.ppm", "failure.ppm", "qemu.log", "console.log"] {
     let _ = fp"{rig.work}/{stale}".remove()
   }
   fp"{rig.here}/answers".copy(to: fp"{rig.work}/share/answers")?
+  fp"{root}/host/setup.sh".copy(to: fp"{rig.work}/share/setup.sh")?
   let base = fp"{rig.work}/base.qcow2"
   let created = run.capture --text qemu-img create -q -f qcow2 fp"{rig.work}/base.qcow2" f"{DISK_GIB}G"?
   if !created.status.ok { return Err(fail("qemu-img create failed")) }
@@ -381,9 +403,9 @@ proc setup_work(rig: Rig) -> Result[Unit, Error] {
 proc main() -> Result[Int, Error] {
   defer { let _ = stop_running() }
   let here = path.absolute(process.script_path()?)?.parent()
-  let target = vm.host_target()?
   let arch_env = (env.get("VM_ARCH") ?? "").trim()
-  let arch = if arch_env == "" { target.arch } else { arch_env }
+  let arch = if arch_env == "" { vm.host_target()?.arch } else { arch_env }
+  let target = vm.qemu_target(system.uname()?.sysname, arch)?
   let root = fp"{here}/../../..".resolve()?
   let work = fp"{root}/.work/vm-{arch}"
   let config = vm.qemu_config(target)?

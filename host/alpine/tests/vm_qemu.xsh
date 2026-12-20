@@ -3,11 +3,14 @@
 
 use vmlib.vm
 
-## Copy the UEFI variable-store template for one run. The template is never
-## written by QEMU.
+## A fresh, zero-filled UEFI variable store the size of the template, so no
+## stale boot entries override `-boot order`. The template is never written.
 export proc prepare_vars_store(firmware: vm.Firmware, work: Path) -> Result[Path, Error] {
   let dest = fp"{work}/vars.fd"
-  firmware.vars.copy(to: dest)?
+  let out = "of=" + dest.display()
+  let blocks = f"count={firmware.vars.metadata()?.size / 1024}"
+  let made = run.capture --text dd if=/dev/zero $out bs=1024 $blocks status=none?
+  if !made.status.ok { return Err(vm.VmError.HostUnsupported("could not synthesize the UEFI vars store")) }
   dest
 }
 
@@ -107,7 +110,9 @@ pure lower_of(ch: Str) -> Str {
   }
 }
 
-## Steps to type one string on the guest keyboard, holding shift for capitals.
+## Steps to type one string on the guest keyboard with QMP send-key, holding
+## shift for capitals. input-send-event needs a bound guest input device and
+## silently drops keys on some guests.
 export proc type_steps(text: Str) -> Result[List[vm.QmpStep], Error] {
   var steps: List[vm.QmpStep] = []
   for index in range(text.count_chars()) {
@@ -115,12 +120,9 @@ export proc type_steps(text: Str) -> Result[List[vm.QmpStep], Error] {
     let lower = lower_of(ch)
     let shifted = lower != ""
     let code = qcode_of(if shifted { lower } else { ch })?
-    if shifted { steps += [vm.key_step(["shift"], true)?] }
-    steps += [vm.key_step([code], true)?]
-    steps += [.QmpDelay(40)]
-    steps += [vm.key_step([code], false)?]
-    if shifted { steps += [vm.key_step(["shift"], false)?] }
-    steps += [.QmpDelay(40)]
+    let keys = if shifted { [{type: "qcode", data: "shift"}, {type: "qcode", data: code}] } else { [{type: "qcode", data: code}] }
+    steps += [.QmpExecute("send-key", json.encode({keys: keys})?, vm.QmpMutation)]
+    steps += [.QmpDelay(120)]
   }
   Ok(steps)
 }
