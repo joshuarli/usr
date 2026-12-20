@@ -56,35 +56,138 @@ export proc qemu_command_argv(
   ].extend(extra)
 }
 
-## The disk image that backs one journey run, plus the provenance that
-## binds it to the checkpoint that produced it.
-export type Checkpoint = {name: Str, image: Path, sha256: Str, head: Str, arch: Str}
+## Why a checkpoint manifest or image could not be trusted.
+export error CheckpointError = Invalid(message: Str)
 
-## Write the checkpoint provenance next to the image: name, SHA-256 of the
-## image, the git HEAD it was built from, and the architecture.
-export proc write_provenance(checkpoint: Checkpoint, file: Path) -> Result[Unit, Error] {
-  file.write(f"""name={checkpoint.name}
+pure invalid(message: Str) -> Error {
+  CheckpointError.Invalid(message)
+}
+
+## The manifest file beside a checkpoint image.
+export const MANIFEST = "manifest"
+## The reproducibility level this journey's checkpoints claim: same packages,
+## files and probe results, not necessarily the same image bytes.
+export const CHECKPOINT_LEVEL = "functional"
+
+## A checkpoint image and the manifest that admits it. IMAGE is the
+## content-addressed filename below the checkpoint directory; KEY is the
+## digest of every input that shaped the image.
+export type Checkpoint = {
+  name: Str,
+  image: Path,
+  sha256: Str,
+  head: Str,
+  arch: Str,
+  key: Str,
+  level: Str,
+  inputs: Map[Str],
+}
+
+## The checkpoint key: a digest over the stage, architecture and every input
+## digest, so changed inputs never reuse a stale image.
+export pure checkpoint_key(name: Str, arch: Str, inputs: Map[Str]) -> Result[Str, Error] {
+  if !rx"^[a-z][a-z0-9-]*$".matches(name) { return Err(invalid(f"invalid checkpoint name: {name}")) }
+  if arch != "x86_64" and arch != "aarch64" { return Err(invalid(f"invalid checkpoint architecture: {arch}")) }
+  var text = f"name {name}\narch {arch}\n"
+  for key in (inputs.keys() |> sort) {
+    let value = inputs.get(key) ?? ""
+    if !rx"^[a-z0-9][a-z0-9._/-]*$".matches(key) { return Err(invalid(f"invalid checkpoint input name: {key}")) }
+    if !rx"^[0-9a-f]{64}$".matches(value) { return Err(invalid(f"checkpoint input {key} is not a SHA-256: {value}")) }
+    text += f"{key} {value}\n"
+  }
+  Ok(bytes.from_text(text).sha256().hex())
+}
+
+## Render a checkpoint manifest. The image filename is the image digest and
+## the key must match the inputs, so a manifest cannot drift from either.
+export pure render_provenance(checkpoint: Checkpoint) -> Result[Str, Error] {
+  if !rx"^[0-9a-f]{64}$".matches(checkpoint.sha256) { return Err(invalid(f"checkpoint image digest is not a SHA-256: {checkpoint.sha256}")) }
+  if checkpoint.image.display() != f"{checkpoint.sha256}.qcow2" { return Err(invalid(f"checkpoint image must be named by its digest: {checkpoint.image}")) }
+  if !rx"^[0-9a-f]{40}$".matches(checkpoint.head) { return Err(invalid(f"checkpoint usr commit is not a 40-hex revision: {checkpoint.head}")) }
+  if checkpoint.level != CHECKPOINT_LEVEL { return Err(invalid(f"checkpoint level must be {CHECKPOINT_LEVEL}: {checkpoint.level}")) }
+  let expected = checkpoint_key(checkpoint.name, checkpoint.arch, checkpoint.inputs)?
+  if checkpoint.key != expected { return Err(invalid(f"checkpoint key {checkpoint.key} does not match its inputs ({expected})")) }
+  var text = f"""name={checkpoint.name}
+image={checkpoint.image.display()}
 sha256={checkpoint.sha256}
 head={checkpoint.head}
 arch={checkpoint.arch}
-""")?
+key={checkpoint.key}
+level={checkpoint.level}
+"""
+  for key in (checkpoint.inputs.keys() |> sort) {
+    text += f"input.{key}={checkpoint.inputs.get(key) ?? ""}\n"
+  }
+  Ok(text)
+}
+
+## Write the checkpoint provenance next to the image.
+export proc write_provenance(checkpoint: Checkpoint, file: Path) -> Result[Unit, Error] {
+  file.write(render_provenance(checkpoint)?)?
   Ok()
+}
+
+## Parse and validate checkpoint provenance written by write_provenance.
+export pure parse_provenance(text: Str) -> Result[Checkpoint, Error] {
+  var fields: Map[Str] = {}
+  for line in text.lines() {
+    if line.trim() == "" { continue }
+    let parts = line.split("=", maxsplit: 1)
+    if parts.len() != 2 or parts[0] == "" { return Err(invalid(f"manifest line is not key=value: {line}")) }
+    if parts[0] in fields { return Err(invalid(f"manifest repeats field {parts[0]}")) }
+    fields[parts[0]] = parts[1]
+  }
+  let required = ["name", "image", "sha256", "head", "arch", "key", "level"]
+  for name in required {
+    if name not in fields { return Err(invalid(f"manifest is missing {name}")) }
+  }
+  var inputs: Map[Str] = {}
+  for field in fields {
+    if field.key in required { continue }
+    if !field.key.starts_with("input.") { return Err(invalid(f"manifest has unknown field {field.key}")) }
+    let name = field.key[6..field.key.byte_len()]
+    if name == "" { return Err(invalid("manifest has an empty input name")) }
+    inputs[name] = field.value
+  }
+  let name = fields.get("name") ?? ""
+  let arch = fields.get("arch") ?? ""
+  let sha256 = fields.get("sha256") ?? ""
+  let head = fields.get("head") ?? ""
+  let key = fields.get("key") ?? ""
+  let level = fields.get("level") ?? ""
+  let image = fields.get("image") ?? ""
+  if !rx"^[0-9a-f]{64}$".matches(sha256) { return Err(invalid(f"manifest image digest is not a SHA-256: {sha256}")) }
+  if image != f"{sha256}.qcow2" { return Err(invalid(f"manifest image is not named by its digest: {image}")) }
+  if !rx"^[0-9a-f]{40}$".matches(head) { return Err(invalid(f"manifest usr commit is not a 40-hex revision: {head}")) }
+  if level != CHECKPOINT_LEVEL { return Err(invalid(f"manifest level must be {CHECKPOINT_LEVEL}: {level}")) }
+  if !rx"^[0-9a-f]{64}$".matches(key) { return Err(invalid(f"manifest key is not a SHA-256: {key}")) }
+  let computed = checkpoint_key(name, arch, inputs)?
+  if computed != key { return Err(invalid(f"manifest key {key} does not match its inputs ({computed})")) }
+  Ok(Checkpoint(name:, image: fp"{image}", sha256:, head:, arch:, key:, level:, inputs:))
 }
 
 ## Read checkpoint provenance written by write_provenance.
 export proc read_provenance(file: Path) -> Result[Checkpoint, Error] {
-  var values: Map[Str] = {}
-  for line in file.read_text()?.lines() {
-    let parts = line.split("=", maxsplit: 1)
-    if parts.len() == 2 { values[parts[0]] = parts[1] }
+  parse_provenance(file.read_text()?)
+}
+
+## Admit a checkpoint directory only when its manifest is well formed and its
+## image still hashes to the digest the manifest names. A checkpoint that
+## fails this is refused, never booted.
+export proc checked_checkpoint(dir: Path) -> Result[Checkpoint, Error] {
+  let manifest = fp"{dir}/{MANIFEST}"
+  if !manifest.exists()? { return Err(invalid(f"{dir} has no {MANIFEST}")) }
+  let checkpoint = read_provenance(manifest)?
+  if dir.name() != checkpoint.key {
+    return Err(invalid(f"{dir} is not named by checkpoint key {checkpoint.key}"))
   }
-  Ok(Checkpoint(
-    name: values.get("name") ?? "",
-    image: fp"{values.get("image") ?? ""}",
-    sha256: values.get("sha256") ?? "",
-    head: values.get("head") ?? "",
-    arch: values.get("arch") ?? "",
-  ))
+  let image = fp"{dir}/{checkpoint.image}"
+  if !image.exists()? { return Err(invalid(f"checkpoint {checkpoint.name} image is missing: {image}")) }
+  let actual = hash.digest_file(image, "sha256")?.hex()
+  if actual != checkpoint.sha256 {
+    return Err(invalid(f"checkpoint {checkpoint.name} image {image} has SHA-256 {actual}, not the manifest's {checkpoint.sha256}"))
+  }
+  Ok(checkpoint)
 }
 
 ## QMP key code for one character of typed text; `shift` for uppercase.
