@@ -247,6 +247,7 @@ const KEPT: Map[Str] = {
   "etc/ssh/sshd_config": "Port 22\n",
   "etc/passwd": "root:x:0:0:root:/root:/bin/sh\njosh:x:1000:1000::/home/josh:/bin/sh\n",
   "home/josh/.profile": "",
+  "etc/group": "root:x:0:root\nwheel::10:josh\nlocked:!:11:\n",
   "usr/bin/ssh-keygen": "-----BEGIN OPENSSH PRIVATE KEY-----\n\u{0}-----BEGIN RSA PRIVATE KEY-----",
   "usr/share/doc/keys": "a key starts with -----BEGIN PRIVATE KEY----- and ends\n",
 }
@@ -266,6 +267,59 @@ proc seal_tests() -> Result[Unit, Error] {
   same("no account keeps a password", fp"{root}/etc/shadow".read_text()?, "root:*:20000:0:::::\nbin:!::0:::::\nlocked:*:20000::::::\njosh:*:20000:0:99999:7:::\n")?
   for {key: name, value: text} in KEPT { same(f"{name} is kept", fp"{root}/{name}".read_text()?, text)? }
   expect(fp"{root}/var/log/chrony".exists()?, "a directory of logs must be kept")?
+  Ok()
+}
+
+type Link = {at: Str, target: Str}
+
+proc link_tests() -> Result[Unit, Error] {
+  let scratch = fp"{path.absolute(p".work/tmp")?}/vm-test-links"
+  let _ = scratch.remove()
+  defer { let _ = scratch.remove() }
+  let root = fp"{scratch}/root"
+  let outside = fp"{scratch}/outside"
+  let hash = "josh:$6$salt$hash:20000:0:::::\n"
+  for link in [
+    Link(at: "var/log", target: "/nonexistent/log"),
+    Link(at: "etc/ssh", target: outside.display()),
+    Link(at: "var/lib", target: "../srv/lib"),
+    Link(at: "home/josh", target: outside.display()),
+    Link(at: "root/.ash_history", target: "/nonexistent/history"),
+    Link(at: "etc/shadow", target: f"{outside}/shadow"),
+    Link(at: "etc/gshadow", target: "/nonexistent/gshadow"),
+  ] {
+    let _ = scratch.remove()
+    for name in ["etc/passwd", "etc/shadow", "srv/lib/seedrng/seed.credit"] { put(root, name, "")? }
+    for name in ["ssh_host_ed25519_key", ".ash_history", "shadow"] { put(outside, name, hash)? }
+    let place = fp"{root}/{link.at}"
+    place.parent().mkdir(parents: true)?
+    let _ = place.remove()
+    fs.symlink(Path(link.target), place)?
+    let refusal = f"{link.at} is a symbolic link"
+    match sealed.findings(root) {
+      Err(failure) => expect(refusal in failure.message, f"{link.at}: {failure.message}")?
+      Ok(found) => { return Err(VmTestError.Failed(f"passed over the link {link.at}, found [{found.join(", ")}]")) }
+    }
+    let erased = sealed.erase(root)
+    for name in ["ssh_host_ed25519_key", ".ash_history", "shadow"] { same(f"{name} outside the root, with the link {link.at}", fp"{outside}/{name}".read_text()?, hash)? }
+    # erase does not read the file of group passwords.
+    if link.at == "etc/gshadow" { continue }
+    match erased {
+      Err(failure) => expect(refusal in failure.message, f"{link.at}: {failure.message}")?
+      Ok(_) => { return Err(VmTestError.Failed(f"erase passed over the link {link.at}")) }
+    }
+  }
+  Ok()
+}
+
+proc group_password_tests() -> Result[Unit, Error] {
+  let root = fp"{path.absolute(p".work/tmp")?}/vm-test-groups"
+  let _ = root.remove()
+  defer { let _ = root.remove() }
+  for name in ["etc/passwd", "etc/shadow"] { put(root, name, "")? }
+  put(root, "etc/group", "root:x:0:root\nnone::10:josh\nold:$6$salt$hash:11:\n")?
+  put(root, "etc/gshadow", "root:*::root\nnone:::josh\nnew:$6$salt$hash::\n")?
+  same("group passwords are found", sealed.findings(root)?.join("\n"), "password of old in etc/group\npassword of new in etc/gshadow")?
   Ok()
 }
 
@@ -414,8 +468,8 @@ proc checkout_tests() -> Result[Unit, Error] {
 
 proc main() -> Result[Int, Error] {
   var failed: List[Str] = []
-  let names = ["qcode", "type steps", "targets and firmware", "argv", "vars store", "provenance", "package lists", "package server", "package downloads", "sealing", "private keys", "raw disk", "kinds of partitions", "checkout"]
-  let outcomes = [qcode_tests(), type_steps_tests(), target_and_firmware_tests(), argv_tests(), vars_store_tests(), provenance_tests(), list_tests(), serve_tests(), download_tests(), seal_tests(), private_key_tests(), raw_disk_tests(), partition_kind_tests(), checkout_tests()]
+  let names = ["qcode", "type steps", "targets and firmware", "argv", "vars store", "provenance", "package lists", "package server", "package downloads", "sealing", "links", "group passwords", "private keys", "raw disk", "kinds of partitions", "checkout"]
+  let outcomes = [qcode_tests(), type_steps_tests(), target_and_firmware_tests(), argv_tests(), vars_store_tests(), provenance_tests(), list_tests(), serve_tests(), download_tests(), seal_tests(), link_tests(), group_password_tests(), private_key_tests(), raw_disk_tests(), partition_kind_tests(), checkout_tests()]
   for i in range(names.len()) {
     match outcomes[i] {
       Ok(_) => print f"ok: {names[i]}"

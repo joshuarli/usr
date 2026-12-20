@@ -14,8 +14,8 @@ type Partition = {start: Int, end: Int, kind: Bytes}
 ## What `scan` calls a private key.
 export const PRIVATE_KEY = "private key"
 const UNUSED = "data in space that nothing uses"
-# Glob patterns below the root. A directory stands for every file in it. The directory itself stays, because packages
-# own some of them.
+# Paths below the root. One `*` in a name stands for any text. A directory stands for every file in it. The directory
+# itself stays, because packages own some of them.
 const STATE = [
   State(what: "SSH host key", paths: ["etc/ssh/ssh_host_*"]),
   State(what: "machine ID", paths: ["etc/machine-id", "var/lib/dbus/machine-id"]),
@@ -49,8 +49,35 @@ proc files_below(top: Path) -> Result[List[Path], Error] {
   Ok([entry.path for entry in fs.walk(top, gitignore: false, hidden: true)? if entry.kind != "dir"])
 }
 
+pure name_matches(name: Str, pattern: Str) -> Bool {
+  let parts = pattern.split("*")
+  if parts.len() == 1 { return name == pattern }
+  name.byte_len() >= pattern.byte_len() - 1 and name.starts_with(parts[0]) and name.ends_with(parts[1])
+}
+
+# What PATTERN names below ROOT. A symbolic link on the way is an error: it can lead out of ROOT, and what it leads to
+# would be neither removed nor found.
+proc named(root: Path, pattern: Str) -> Result[List[Path], Error] {
+  var found = [root]
+  for part in pattern.split("/") {
+    var next: List[Path] = []
+    for directory in found {
+      if fs.stat(directory, follow_symlinks: false)?.kind != "dir" { continue }
+      for entry in fs.children(directory, ordered: true)? {
+        if !name_matches(entry.name, part) { continue }
+        if entry.kind == "symlink" {
+          return Err(SealError.Invalid(f"{entry.path.relative_to(root)} is a symbolic link, so {pattern} cannot be checked"))
+        }
+        next += [entry.path]
+      }
+    }
+    found = next
+  }
+  Ok(found)
+}
+
 proc state_files(root: Path, state: State) -> Result[List[Path], Error] {
-  Ok([file for pattern in state.paths for top in root.glob(pattern)? for file in files_below(top)?])
+  Ok([file for pattern in state.paths for top in named(root, pattern)? for file in files_below(top)?])
 }
 
 # `!` before a hash locks the account but still carries the hash.
@@ -98,6 +125,7 @@ export proc erase(root: Path) -> Result[Unit, Error] {
   for state in STATE {
     for file in state_files(root, state)? { file.remove()? }
   }
+  let _ = named(root, "etc/shadow")?
   let shadow = fp"{root}/etc/shadow"
   shadow.write([without_password(line) + "\n" for line in shadow.read_text()?.lines()].join(""))
 }
@@ -106,10 +134,17 @@ export proc erase(root: Path) -> Result[Unit, Error] {
 export proc findings(root: Path) -> Result[List[Str], Error] {
   var found: List[Str] = []
   for state in STATE { found += [f"{state.what} {file.relative_to(root)}" for file in state_files(root, state)?] }
-  for name in ["etc/passwd", "etc/shadow"] {
-    for line in fp"{root}/{name}".read_text()?.lines() {
-      let fields = line.split(":")
-      if line != "" and (fields.len() < 2 or has_password(fields[1])) { found += [f"password of {fields[0]} in {name}"] }
+  for name in ["etc/passwd", "etc/shadow", "etc/group", "etc/gshadow"] {
+    let files = named(root, name)?
+    let of_groups = name in ["etc/group", "etc/gshadow"]
+    if files.is_empty() and !of_groups { return Err(SealError.Invalid(f"{root} has no {name}")) }
+    for file in files {
+      for line in file.read_text()?.lines() {
+        let fields = line.split(":")
+        # An account with an empty field needs no password, but a group with one has none.
+        if line == "" or (of_groups and fields.len() > 1 and fields[1] == "") { continue }
+        if fields.len() < 2 or has_password(fields[1]) { found += [f"password of {fields[0]} in {name}"] }
+      }
     }
   }
   for entry in fs.walk(root, gitignore: false, hidden: true)? {

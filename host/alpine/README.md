@@ -379,8 +379,9 @@ installer image, mounts the disk without starting anything from it and removes w
 differ between machines or stay secret: SSH host keys, the machine ID, the random seed,
 Tailscale's and other enrollment state, DHCP leases, the clock's drift, logs, shell
 histories, passwords, the package cache, temporary files and the variables that QEMU's
-firmware keeps on the boot partition. `STATE` in `vm/sealed.xsh` is the whole list. The
-user's password is `*`, so a disk without a key in `authorized_keys` lets nobody in.
+firmware keeps on the boot partition. `STATE` in `vm/sealed.xsh` is the whole list. A
+symbolic link in the place of a listed path fails the build, and so does a group password.
+The user's password is `*`, so a disk without a key in `authorized_keys` lets nobody in.
 
 A deleted file stays readable in a raw disk, so the filesystems' free space is discarded.
 Swap, the space around the partitions and the few free blocks that XFS sets aside, which a
@@ -392,6 +393,7 @@ file or in free space. Each build also plants random texts as a host key, a log 
 random seed and a password before the last shutdown. The examination must find them, and
 the real host keys, before the disk is sealed, and nowhere afterwards. It cannot recognize
 another kind of secret in free space; the planted texts show that the space was cleared.
+Names of deleted files can stay in XFS metadata: directory blocks, freed inodes and the journal.
 The sealed disk must then still start to a login prompt.
 
 A finishing script that installs a private key fails the build. What it leaves in a place
