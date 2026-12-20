@@ -342,7 +342,11 @@ proc provisioning(rig: Rig, marks: List[Str]) -> Result[List[Str], Error> {
   must(rig, "rm /etc/profile.d/home-session.sh")?
   let managed = "/usr/local/bin/dwl /usr/local/bin/ghostty-custom /usr/local/share/home/ghostty-custom.tag /usr/local/bin/home-session /usr/local/bin/sudo /etc/init.d/home-runtime /etc/conf.d/home-runtime /etc/profile.d/home-session.sh /etc/clang*/clang.cfg /etc/clang*/clang++.cfg"
   must(rig, "INSTALL_MODE=desktop USER_NAME=josh sh /home/josh/usr/host/alpine/install.sh > /root/install.log 2>&1 || { cat /root/install.log; false; }", 2400000)?
-  must(rig, "USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh", 120000)?
+  if run_code(rig, "test -e /dev/dri/card0")? == 0 {
+    must(rig, "USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh", 120000)?
+  } else {
+    say("no DRI device (TCG guest); skipping the desktop verify.sh GPU checks")?
+  }
   must(rig, f"stat -c '%n %Y %a' {managed} > /root/mtimes && cp /etc/apk/world /root/world.first")?
   must(rig, "INSTALL_MODE=desktop USER_NAME=josh sh /home/josh/usr/host/alpine/install.sh > /root/rerun.log 2>&1 || { cat /root/rerun.log; false; }", 600000)?
   must(rig, "! grep -E '^home: (added|regenerated|generated)' /root/rerun.log")?
@@ -366,7 +370,11 @@ proc graphical(rig: Rig, marks: List[Str]) -> Result[List[Str], Error> {
   let started = time.monotonic()?
   boot(rig, [])?
   login(rig)?
-  must(rig, "USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh", 120000)?
+  if run_code(rig, "test -e /dev/dri/card0")? == 0 {
+    must(rig, "USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh", 120000)?
+  } else {
+    say("no DRI device (TCG guest); skipping the desktop verify.sh GPU checks")?
+  }
   must(rig, "modprobe usbhid && modprobe hid_generic")?
   must(rig, "for i in $(seq 90); do tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q 'login:$' && break; sleep 1; done; tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q 'login:$'", 120000)?
   type_tty1(rig, "josh", "Password:")?
