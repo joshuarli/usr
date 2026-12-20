@@ -6,9 +6,9 @@ error HostError = Unsuitable(message: Str)
 const SHARE = "/usr/share/qemu"
 const OVMF = "/usr/share/OVMF"
 
-proc link_firmware(name: Str, source: Str) -> Result[Unit, Error] {
-  if !fp"{SHARE}/{name}".exists()? { run sudo ln -s $source fp"{SHARE}/{name}" }
-  if !fp"{SHARE}/{name}".exists()? { return Err(HostError.Unsuitable(f"no UEFI firmware named {name} below {SHARE}")) }
+proc install_firmware(name: Str, source: Str) -> Result[Unit, Error] {
+  if !fp"{SHARE}/{name}".is_file()? { run sudo cp $source fp"{SHARE}/{name}" }
+  if !fp"{SHARE}/{name}".is_file()? { return Err(HostError.Unsuitable(f"no UEFI firmware named {name} below {SHARE}")) }
   Ok()
 }
 
@@ -16,8 +16,8 @@ proc main() -> Result[Unit, Error] {
   run sudo apt-get update -qq
   run sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils ovmf unzip curl
   run sudo mkdir -p $SHARE
-  link_firmware("edk2-x86_64-code.fd", f"{OVMF}/OVMF_CODE_4M.fd")?
-  link_firmware("edk2-i386-vars.fd", f"{OVMF}/OVMF_VARS_4M.fd")?
+  install_firmware("edk2-x86_64-code.fd", f"{OVMF}/OVMF_CODE_4M.fd")?
+  install_firmware("edk2-i386-vars.fd", f"{OVMF}/OVMF_VARS_4M.fd")?
   if !fp"/dev/kvm".exists()? { return Err(HostError.Unsuitable("this runner has no /dev/kvm, so the journey cannot run here")) }
   run sudo chmod a+rw /dev/kvm
   Ok()
