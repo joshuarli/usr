@@ -262,7 +262,7 @@ proc main() -> Result[Int, Error] {
   let config = vm.qemu_config(target)?
   let firmware = vm.firmware(config)?
   let started = time.monotonic()?
-  let rig = guest.Rig(work: work, arch: arch, config: config, firmware: firmware, mirror: guest.MIRROR, root_password: ROOT_PW,
+  let rig = guest.Rig(work: work, arch: arch, config: config, firmware: firmware, mirror: "", root_password: ROOT_PW,
                       user_password: USER_PW, nic: guest.NIC, devices: DESKTOP_DEVICES)
   let status = run.capture --text git -C $root status --porcelain?
   if status.stdout.trim() != "" { return Err(fail("commit changes first; the VM provisions HEAD")) }

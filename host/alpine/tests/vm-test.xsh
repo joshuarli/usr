@@ -151,13 +151,16 @@ proc list_tests() -> Result[Unit, Error] {
 
 type Answer = {text: Str, refused: Str}
 
-proc asked(scratch: Path, request: Str) -> Result[Answer, Error] {
+# MIRROR is the address to download unlisted files from, or empty text for none.
+proc asked(scratch: Path, request: Str, mirror: Str = "") -> Result[Answer, Error] {
   let vm_dir = fp"{path.absolute(process.script_path()?)?.parent()}/../vm".resolve()?
   let refused = fp"{scratch}/refused"
   refused.write("")?
   let input = fp"{scratch}/request"
   input.write(request)?
-  let out = run.capture --text sh fp"{vm_dir}/module.sh" run fp"{vm_dir}/serve.xsh" fp"{scratch}/list" fp"{scratch}/store" $refused < $input?
+  let more = if mirror == "" { [] } else { [mirror] }
+  let search = f"{scratch}/bin:{env.get("PATH") ?? ""}"
+  let out = run.capture --text env f"PATH={search}" sh fp"{vm_dir}/module.sh" run fp"{vm_dir}/serve.xsh" fp"{scratch}/list" fp"{scratch}/store" $refused @more < $input?
   Ok(Answer(text: out.stdout, refused: refused.read_text()?))
 }
 
@@ -175,19 +178,47 @@ proc serve_tests() -> Result[Unit, Error] {
     expect(got.text == f"HTTP/1.1 200 OK\r\nContent-Length: {content.byte_len()}\r\nConnection: close\r\n\r\n{content}", f"{target} was not sent whole")?
     same("nothing refused", got.refused, "")?
   }
-  for target in ["/alpine/edge/main/other.apk", "/alpine/../list", "/alpine/%2e%2e/list", "/list"] {
-    let got = asked(scratch, f"GET {target} HTTP/1.1\r\n\r\n")?
-    expect(got.text.starts_with("HTTP/1.1 404 "), f"{target} was answered with {got.text}")?
-    same("a refused request is recorded", got.refused, f"GET {target} HTTP/1.1\n")?
+  let damaged = repeated("1", 64)
+  for refusal in [
+    {target: "/alpine/edge/main/other.apk", reason: "not in the lock"},
+    {target: "/alpine/../list", reason: "not a path on the mirror"},
+    {target: "/alpine/%2e%2e/list", reason: "not a path on the mirror"},
+    {target: "/list", reason: "not a path on the mirror"},
+    {target: "/alpine/edge/main/damaged.apk", reason: f"{scratch}/store/{damaged} does not match its name"},
+  ] {
+    let got = asked(scratch, f"GET {refusal.target} HTTP/1.1\r\n\r\n")?
+    expect(got.text.starts_with("HTTP/1.1 404 "), f"{refusal.target} was answered with {got.text}")?
+    same("a refused request is recorded", got.refused, f"GET {refusal.target} HTTP/1.1: {refusal.reason}\n")?
   }
-  same("a damaged file is not sent", asked(scratch, "GET /alpine/edge/main/damaged.apk HTTP/1.1\r\n\r\n")?.text, "")?
+  Ok()
+}
+
+# A stand-in for curl writes the content it is given, whatever the address.
+proc download_tests() -> Result[Unit, Error] {
+  let scratch = fp"{path.absolute(p".work/tmp")?}/vm-test-download"
+  fp"{scratch}/store".mkdir(parents: true)?
+  fp"{scratch}/bin".mkdir(parents: true)?
+  defer { let _ = scratch.remove() }
+  let sha256 = bytes.from_text("package").sha256().hex()
+  fp"{scratch}/list".write("")?
+  fp"{scratch}/store/{sha256}".write("other bytes")?
+  let curl = fp"{scratch}/bin/curl"
+  curl.write("#!/bin/sh\nwhile [ \"$1\" != -o ]; do shift; done\nprintf package >\"$2\"\n")?
+  curl.chmod(0o755)?
+  let got = asked(scratch, "GET /alpine/edge/main/new.apk HTTP/1.1\r\n\r\n", mirror: "https://mirror.invalid/alpine")?
+  expect(got.text.ends_with("\r\n\r\npackage"), f"a download over a damaged stored file was answered with {got.text}")?
+  same("the download is listed", fp"{scratch}/list".read_text()?, f"edge/main/new.apk {sha256}\n")?
+  same("nothing refused", got.refused, "")?
+  curl.write("#!/bin/sh\necho 'no such file' >&2\nexit 22\n")?
+  let failed = asked(scratch, "GET /alpine/edge/main/gone.apk HTTP/1.1\r\n\r\n", mirror: "https://mirror.invalid/alpine")?
+  same("a failed download is recorded", failed.refused, "GET /alpine/edge/main/gone.apk HTTP/1.1: https://mirror.invalid/alpine/edge/main/gone.apk: no such file\n")?
   Ok()
 }
 
 proc main() -> Result[Int, Error] {
   var failed: List[Str] = []
-  let names = ["qcode", "type steps", "targets and firmware", "argv", "vars store", "provenance", "package lists", "package server"]
-  let outcomes = [qcode_tests(), type_steps_tests(), target_and_firmware_tests(), argv_tests(), vars_store_tests(), provenance_tests(), list_tests(), serve_tests()]
+  let names = ["qcode", "type steps", "targets and firmware", "argv", "vars store", "provenance", "package lists", "package server", "package downloads"]
+  let outcomes = [qcode_tests(), type_steps_tests(), target_and_firmware_tests(), argv_tests(), vars_store_tests(), provenance_tests(), list_tests(), serve_tests(), download_tests()]
   for i in range(names.len()) {
     match outcomes[i] {
       Ok(_) => print f"ok: {names[i]}"

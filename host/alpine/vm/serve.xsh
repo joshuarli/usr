@@ -1,5 +1,5 @@
 ##! Answer one HTTP request of a guest that installs packages. QEMU starts this for each connection, which is its standard input and output.
-##! Usage: serve.xsh LIST STORE REFUSED [MIRROR]. Serves the paths in LIST from STORE and writes every other request to REFUSED. With MIRROR, a path that is not in LIST is downloaded from there and added to it.
+##! Usage: serve.xsh LIST STORE REFUSED [MIRROR]. Serves the paths in LIST from STORE and writes every request it cannot answer to REFUSED, with the reason. With MIRROR, a path that is not in LIST is downloaded from there and added to it.
 
 use store
 
@@ -34,30 +34,21 @@ proc add_line(file: Path, line: Str) -> Result[Unit, Error] {
   Ok()
 }
 
-# The digest that stands for PATH, or an empty text when the guest may not have it.
-proc digest_for(list: Path, kept: Path, path: Str) -> Result[Str, Error] {
-  if !store.valid_path(path) { return Ok("") }
+# The stored file that answers a request, when the guest may have it.
+proc file_for(words: List[Str], list: Path, kept: Path) -> Result[Path, Error] {
+  if words.len() != 3 or words[0] not in ["GET", "HEAD"] { return Err(store.StoreError.Invalid("not a request for a file")) }
+  let target = words[1].percent_decode()?
+  let path = if target.starts_with(PREFIX) { target[PREFIX.count_chars()..] } else { "" }
+  if !store.valid_path(path) { return Err(store.StoreError.Invalid("not a path on the mirror")) }
   let known = store.parse(list.read_text()?)?
-  if path in known { return known.get(path) }
-  if args.len() < 4 { return Ok("") }
-  match store.fetch(kept, f"{args[3]}/{path}") {
-    Ok(sha256) => {
-      add_line(list, f"{path} {sha256}")?
-      Ok(sha256)
-    }
-    Err(_) => Ok("")
-  }
+  if path in known { return store.checked(kept, known.get(path)?) }
+  if args.len() < 4 { return Err(store.StoreError.Missing("not in the lock")) }
+  let sha256 = store.fetch(kept, f"{args[3]}/{path}")?
+  add_line(list, f"{path} {sha256}")?
+  store.checked(kept, sha256)
 }
 
-proc main() -> Result[Unit, Error] {
-  let words = request_line()?.split(" ")
-  let target = if words.len() == 3 and words[0] in ["GET", "HEAD"] { words[1].percent_decode()? } else { "" }
-  let sha256 = if target.starts_with(PREFIX) { digest_for(fp"{args[0]}", fp"{args[1]}", target[PREFIX.count_chars()..])? } else { "" }
-  if sha256 == "" {
-    add_line(fp"{args[2]}", words.join(" "))?
-    return send(bytes.from_text("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"))
-  }
-  let found = store.checked(fp"{args[1]}", sha256)?
+proc answer(words: List[Str], found: Path) -> Result[Unit, Error] {
   send(bytes.from_text(f"HTTP/1.1 200 OK\r\nContent-Length: {found.metadata()?.size}\r\nConnection: close\r\n\r\n"))?
   if words[0] == "HEAD" { return Ok(()) }
   let fd = unix.open_fd(found)?
@@ -68,6 +59,17 @@ proc main() -> Result[Unit, Error] {
     send(data)?
   }
   Ok()
+}
+
+proc main() -> Result[Unit, Error] {
+  let words = request_line()?.split(" ")
+  match file_for(words, fp"{args[0]}", fp"{args[1]}") {
+    Ok(found) => answer(words, found)
+    Err(failure) => {
+      add_line(fp"{args[2]}", f"{words.join(" ")}: {failure.message}")?
+      send(bytes.from_text("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"))
+    }
+  }
 }
 
 match main() {

@@ -6,7 +6,7 @@ use vm_qemu
 ## Why the guest did not do what was asked.
 export error GuestError = Failed(message: Str)
 
-## One guest. WORK holds its disk, its logs and the files it can read at /media/share. NIC is QEMU's description of its network card, DEVICES more arguments for QEMU.
+## One guest. WORK holds its disk, its logs and the files it can read at /media/share. MIRROR replaces the bootstrap's own package mirror unless it is empty. NIC is QEMU's description of its network card, DEVICES more arguments for QEMU.
 export type Rig = {work: Path, arch: Str, config: vm.QemuConfig, firmware: vm.Firmware, mirror: Str, root_password: Str, user_password: Str, nic: Str, devices: List[Str]}
 
 ## Where Alpine's packages and releases come from.
@@ -191,7 +191,8 @@ export proc install(rig: Rig, iso: Path) -> Result[Unit, Error] {
   login(rig)?
   mount_share(rig)?
   let offset = console_text(rig)?.count_chars()
-  send(rig, f"cat /media/share/setup.sh | ALPINE_MIRROR={rig.mirror} INSTALL_DISK=/dev/vda SETUP_ALPINE_FILE=/media/share/answers sh; echo SETUP=$?:")?
+  let mirror = if rig.mirror == "" { "" } else { f"ALPINE_MIRROR={rig.mirror} " }
+  send(rig, f"cat /media/share/setup.sh | {mirror}INSTALL_DISK=/dev/vda SETUP_ALPINE_FILE=/media/share/answers sh; echo SETUP=$?:")?
   var answered = 0
   var confirmed = false
   var key_answered = false

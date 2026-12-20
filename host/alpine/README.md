@@ -344,9 +344,11 @@ helper tests without a guest.
 in QEMU on a host of the same architecture:
 
 ```sh
-sh host/alpine/disk.sh lock --lock packages.lock --store ~/alpine-store
-sh host/alpine/disk.sh build --lock packages.lock --store ~/alpine-store --out disk
+sh host/alpine/disk.sh lock --lock ~/alpine/packages.lock --store ~/alpine/store
+sh host/alpine/disk.sh build --lock ~/alpine/packages.lock --store ~/alpine/store --out ~/alpine/disk
 ```
+
+Both need a clean checkout, so keep these files outside it.
 
 - `lock` installs from Alpine's mirror as it is now, keeps every file it used in
   the store under its SHA-256, writes their paths and digests to the lock and
@@ -358,7 +360,9 @@ sh host/alpine/disk.sh build --lock packages.lock --store ~/alpine-store --out d
 
 In both, the guest can reach one address, at which QEMU answers with
 `vm/serve.xsh`. The host downloads for it, and seeds the pinned XSH runtime and
-library, which would otherwise come from GitHub. The disk gets the committed `HEAD` of this checkout.
+library, which would otherwise come from GitHub. `lock` downloads each file whole
+before the guest gets any of it, so on a slow connection `apk` in the guest may
+give up; what was downloaded stays in the store. The disk gets the committed `HEAD` of this checkout.
 
 Before a disk is written, it is started on firmware that has never seen it, and
 `verify.sh control-plane` must pass there. `--finish SCRIPT` then runs a script

@@ -24,6 +24,7 @@ const SEAL = [
   "rm -f /etc/ssh/ssh_host_* /etc/machine-id /var/lib/dbus/machine-id",
   "rm -rf /var/cache/apk/* /root/install.log /root/.ash_history /home/josh/.ash_history && find /var/log -type f -delete",
   "echo 'root:*' | chpasswd -e",
+  "rm -f /etc/passwd- /etc/shadow- /etc/group- /etc/gshadow-",
   "! awk -F: '$2 !~ /^[!*]/' /etc/shadow | grep .",
 ]
 
@@ -72,8 +73,13 @@ proc gather(request: Request, live: Bool, list: Path, iso_path: Str, pinned: Lis
     let iso = store.fetch(request.store, f"{guest.MIRROR}/{iso_path}")?
     list.write(f"{iso_path} {iso}\n")?
     for seed in pinned {
-      if !fp"{request.store}/{seed.sha256}".exists()? { let _ = store.fetch(request.store, seed.url)? }
-      let _ = store.checked(request.store, seed.sha256)?
+      match store.checked(request.store, seed.sha256) {
+        Ok(_) => {}
+        Err(_) => {
+          let _ = store.fetch(request.store, seed.url)?
+          let _ = store.checked(request.store, seed.sha256)?
+        }
+      }
     }
     return Ok(fp"{request.store}/{iso}")
   }
@@ -136,29 +142,31 @@ proc prove_and_seal(rig: guest.Rig, finish: Bool) -> Result[Unit, Error] {
   guest.poweroff(rig, running)
 }
 
-proc write_lock(request: Request, list: Path) -> Result[Unit, Error] {
+proc write_lock(request: Request, list: Path, old: Map[Str]) -> Result[Unit, Error] {
   let new = store.parse(list.read_text()?)?
-  let old = if request.lock.exists()? { store.parse(request.lock.read_text()?)? } else { {} }
-  request.lock.write(store.render(new))?
+  request.lock.write_atomic(store.render(new))?
   let changes = store.difference(old, new)
   for change in changes { print $change }
   say(f"{request.lock}: {new.keys().len()} files, {changes.len()} changes")
 }
 
+# The manifest describes the copies that the guest was given: the caller's files may have changed since.
 proc write_disk(request: Request, out: Path, work: Path, arch: Str, revision: Str) -> Result[Unit, Error] {
-  out.mkdir(parents: true)?
-  let manifest = fp"{out}/manifest.json"
-  let _ = manifest.remove()
-  let converted = run.capture --text qemu-img convert -O qcow2 fp"{work}/disk.qcow2" fp"{out}/disk.qcow2"?
+  let part = fp"{out}/.part-{process.current_pid()?}"
+  defer { let _ = part.remove() }
+  let converted = run.capture --text qemu-img convert -O qcow2 fp"{work}/disk.qcow2" $part?
   if !converted.status.ok { return Err(failed(f"qemu-img convert failed: {converted.stderr.trim()}")) }
-  let finish = if let script = request.finish { hash.digest_file(script, "sha256")?.hex() } else { "" }
-  manifest.write(json.encode({
+  let text = json.encode({
     arch: arch,
     usr: revision,
-    lock_sha256: hash.digest_file(request.lock, "sha256")?.hex(),
-    finish_sha256: finish,
-    disk_sha256: hash.digest_file(fp"{out}/disk.qcow2", "sha256")?.hex(),
-  })? + "\n")?
+    lock_sha256: hash.digest_file(fp"{work}/list", "sha256")?.hex(),
+    finish_sha256: if request.finish != null { hash.digest_file(fp"{work}/share/finish", "sha256")?.hex() } else { "" },
+    disk_sha256: hash.digest_file(part, "sha256")?.hex(),
+  })?
+  let manifest = fp"{out}/manifest.json"
+  let _ = manifest.remove()
+  part.rename(to: fp"{out}/disk.qcow2", overwrite: true)?
+  manifest.write_atomic(text + "\n")?
   say(f"{out}/disk.qcow2 is ready")
 }
 
@@ -171,6 +179,8 @@ proc main() -> Result[Unit, Error] {
   let asked = requested(args)?
   let request = {...asked, lock: path.absolute(asked.lock)?, store: path.absolute(asked.store)?}
   let live = request.out == null
+  let old = if live and request.lock.exists()? { store.parse(request.lock.read_text()?)? } else { {} }
+  if let out = request.out { out.mkdir(parents: true)? } else { request.lock.parent().mkdir(parents: true)? }
   let here = path.absolute(process.script_path()?)?.parent()
   let root = fp"{here}/../../..".resolve()?
   if (run.text git -C $root status --porcelain?).trim() != "" { return Err(failed("commit changes first; the disk gets HEAD")) }
@@ -201,8 +211,8 @@ proc main() -> Result[Unit, Error] {
   say("starting the disk on new firmware")?
   prove_and_seal(rig, request.finish != null)?
   let refusals = refused.read_text()?.lines()
-  if !refusals.is_empty() { return Err(failed(f"the guest asked for files it may not have:\n{refusals.join("\n")}")) }
-  if let out = request.out { write_disk(request, out, work, arch, revision)? } else { write_lock(request, list)? }
+  if !refusals.is_empty() { return Err(failed(f"the guest did not get every file it asked for:\n{refusals.join("\n")}")) }
+  if let out = request.out { write_disk(request, out, work, arch, revision)? } else { write_lock(request, list, old)? }
   work.remove()
 }
 

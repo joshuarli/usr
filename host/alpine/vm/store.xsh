@@ -57,6 +57,6 @@ export proc fetch(store: Path, address: Str) -> Result[Str, Error] {
   if !got.status.ok { return Err(StoreError.Missing(f"{address}: {got.stderr.trim()}")) }
   let sha256 = hash.digest_file(part, "sha256")?.hex()
   let kept = fp"{store}/{sha256}"
-  if !kept.exists()? { part.rename(to: kept)? }
+  part.rename(to: kept, overwrite: true)?
   Ok(sha256)
 }
