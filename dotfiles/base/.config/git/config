@@ -35,13 +35,18 @@
     unstage = reset --
 
 # Hooks for owned repositories only: a hook here also runs in every other clone, where it would execute upstream's prek.toml.
-[includeIf "hasconfig:remote.*.url:git@github.com:joshuarli/**"]
+# The host is broadened so a configured forge can activate them; owned-hook validates the remote host is github.com or GH_HOST.
+[includeIf "hasconfig:remote.*.url:git@*:joshuarli/**"]
     path = owned-hooks.gitconfig
-[includeIf "hasconfig:remote.*.url:git@github.com:laputa-systems/**"]
+[includeIf "hasconfig:remote.*.url:git@*:laputa-systems/**"]
     path = owned-hooks.gitconfig
-[includeIf "hasconfig:remote.*.url:https://github.com/joshuarli/**"]
+[includeIf "hasconfig:remote.*.url:https://*/joshuarli/**"]
     path = owned-hooks.gitconfig
-[includeIf "hasconfig:remote.*.url:https://github.com/laputa-systems/**"]
+[includeIf "hasconfig:remote.*.url:https://*/laputa-systems/**"]
+    path = owned-hooks.gitconfig
+[includeIf "hasconfig:remote.*.url:ssh://*/joshuarli/**"]
+    path = owned-hooks.gitconfig
+[includeIf "hasconfig:remote.*.url:ssh://*/laputa-systems/**"]
     path = owned-hooks.gitconfig
 
 [push]

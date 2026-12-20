@@ -113,11 +113,47 @@ quiet() {
 }
 
 repo=https://github.com/joshuarli/kache
+gh_auth=
+
+# Honor GH_HOST with the same routing, validation and token rules as sync_fetch.
+configure_repo() {
+    host=$(printf '%s' "${GH_HOST:-}" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')
+    gh_auth=
+    repo=https://github.com/joshuarli/kache
+    case "$host" in
+        ''|github.com) return 0 ;;
+    esac
+    if ! printf '%s\n' "$host" | awk 'BEGIN { ok = 0 } $0 ~ /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?$/ { ok = 1 } END { exit !ok }'; then
+        die "GH_HOST $host is not a host name or host:port"
+    fi
+    repo="https://$host/joshuarli/kache"
+    token=${GH_ENTERPRISE_TOKEN:-}
+    [ -n "$token" ] || token=${GITHUB_ENTERPRISE_TOKEN:-}
+    if [ -n "$token" ]; then
+        gh_auth="Authorization: Bearer $token"
+    fi
+}
+
+fetch_text() {
+    if [ -n "$gh_auth" ]; then
+        curl -fsSL --header "$gh_auth" "$1"
+    else
+        curl -fsSL "$1"
+    fi
+}
+
+fetch_to() {
+    if [ -n "$gh_auth" ]; then
+        curl -fsSL --header "$gh_auth" -o "$2" "$1"
+    else
+        curl -fsSL -o "$2" "$1"
+    fi
+}
 
 # Print the newest $scan_limit release-* tags from the release feed, newest
 # update first.
 release_tags() {
-    atom=$(curl -fsSL "$repo/releases.atom") || die "cannot download release feed"
+    atom=$(fetch_text "$repo/releases.atom") || die "cannot download release feed"
     printf '%s\n' "$atom" | awk '
         /<entry>/ { in_entry = 1; updated = ""; tag = "" }
         in_entry && /<updated>/ {
@@ -386,6 +422,7 @@ if [ "$mode" = "uninstall" ]; then
 fi
 
 # Detect platform. Linux and macOS on aarch64/x86_64 only.
+configure_repo
 os=$(uname -s)
 arch=$(uname -m)
 case "$os" in
@@ -420,7 +457,7 @@ else
     tags=$(release_tags)
     [ -n "$tags" ] || die "no kache release found"
     for candidate in $tags; do
-        if ! curl -fsSL -o "$resolve_dir/SHA256SUMS" "$repo/releases/download/$candidate/SHA256SUMS" 2>/dev/null; then
+        if ! fetch_to "$repo/releases/download/$candidate/SHA256SUMS" "$resolve_dir/SHA256SUMS" 2>/dev/null; then
             reason="has no SHA256SUMS"
         elif sums_complete "$resolve_dir/SHA256SUMS"; then
             tag=$candidate
@@ -488,7 +525,7 @@ if [ -n "$asset" ]; then
     tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/setup-kache.XXXXXX")
     trap 'rm -rf "$tmpdir"' EXIT INT TERM
 
-    curl -fsSL -o "$tmpdir/SHA256SUMS" "$base_url/SHA256SUMS"
+    fetch_to "$base_url/SHA256SUMS" "$tmpdir/SHA256SUMS"
     for name in "kache-${triple}" "kache-engine-${triple}"; do
         archive=
         for ext in tar.xz zip; do
@@ -503,7 +540,7 @@ if [ -n "$asset" ]; then
             listed=$(sums_triples "$tmpdir/SHA256SUMS")
             die "$name is not available in $tag (it has archives for: ${listed:-none}; its $triple build may still be pending or may have failed)"
         fi
-        curl -fsSL -o "$tmpdir/$archive" "$base_url/$archive"
+        fetch_to "$base_url/$archive" "$tmpdir/$archive"
         got=$(checksum_of "$tmpdir/$archive")
         [ "$got" = "$want" ] || die "checksum mismatch for $archive"
         mkdir -p "$tmpdir/unpack"

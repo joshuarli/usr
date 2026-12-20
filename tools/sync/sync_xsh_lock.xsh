@@ -28,11 +28,17 @@ export proc redirect_target(from: Str, location: Str) -> Result[Str, Error] {
 }
 
 proc online(url: Str) -> Result[Bytes, Error] {
-  var target = url
+  var target = sync_fetch.routed(url)?
   var hops = 0
   while true {
-    let response = net.request({url: target, method: "GET", max_body_bytes: BODY_LIMIT, fail_status: true, redirects: 0,
-                                redirect_limit: "return", timeout: 120s, headers: [{name: "User-Agent", value: "usr-sync"}]})?
+    let authorization = sync_fetch.forge_authorization(target)?
+    var headers = [{name: "User-Agent", value: "usr-sync"}]
+    if authorization != "" { headers = headers.push({name: "Authorization", value: authorization}) }
+    let response = match net.request({url: target, method: "GET", max_body_bytes: BODY_LIMIT, fail_status: true, redirects: 0,
+                                      redirect_limit: "return", timeout: 120s, headers: headers}) {
+      Ok(found) => found
+      Err(failure) => { return Err(sync_fetch.forge_failure(failure, target)?) }
+    }
     return Ok(response.body) when response.status < 300 or response.status >= 400
     return Err(refused(f"more than {REDIRECT_LIMIT} redirects from {url}")) when hops == REDIRECT_LIMIT
     let locations = [header.value for header in response.headers if header.name.lower() == "location"]

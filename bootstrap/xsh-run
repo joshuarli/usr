@@ -10,6 +10,21 @@ for path_entry in /usr/sbin /sbin; do
 done
 export PATH
 fail() { printf 'xsh-run: %s\n' "$*" >&2; exit 1; }
+forge_host_is_valid() {
+    case "$1" in
+        ''|github.com|.*|*.|*..*|-*|*-|*[!a-z0-9.:-]*|*:*:*) return 1 ;;
+    esac
+    case "$1" in
+        *:*)
+            host=${1%:*}
+            port=${1##*:}
+            case "$host" in ''|.*|*.|*..*|-*|*-|*[!a-z0-9.-]*) return 1 ;; esac
+            case "$port" in ''|*[!0-9]*) return 1 ;; esac
+            [ "${#port}" -le 5 ] || return 1
+            ;;
+    esac
+    return 0
+}
 [ "$#" -ge 3 ] || fail 'expected TARGET LOCK ENTRY [ARGS...]'
 target=$1
 lock=$2
@@ -186,8 +201,37 @@ else
         [ -f "$SYNC_XSH_ASSET" ] || fail 'preseeded XSH asset is not a regular file'
         cp "$SYNC_XSH_ASSET" "$candidate"
     else
-        curl -sS --fail --location --connect-timeout 10 --retry 3 --retry-connrefused --max-time 120 --proto '=https' --proto-redir '=https' \
-            --max-filesize "$size" --output "$candidate" "$url" &
+        fetch_url=$url
+        auth_header=''
+        forge_host=$(printf '%s' "${GH_HOST:-}" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')
+        case "$forge_host" in
+            ''|github.com) forge_host='' ;;
+            *)
+                if ! forge_host_is_valid "$forge_host"; then
+                    fail "GH_HOST $forge_host is not a host name or host:port"
+                fi
+                ;;
+        esac
+        if [ -n "$forge_host" ]; then
+            token=${GH_ENTERPRISE_TOKEN:-}
+            [ -n "$token" ] || token=${GITHUB_ENTERPRISE_TOKEN:-}
+            case "$url" in
+                "https://github.com/joshuarli/"*|"https://github.com/laputa-systems/"*)
+                    fetch_url="https://$forge_host/${url#https://github.com/}"
+                    [ -z "$token" ] || auth_header="Authorization: Bearer $token"
+                    ;;
+                "https://$forge_host/joshuarli/"*|"https://$forge_host/laputa-systems/"*)
+                    [ -z "$token" ] || auth_header="Authorization: Bearer $token"
+                    ;;
+            esac
+        fi
+        if [ -n "$auth_header" ]; then
+            curl -sS --fail --location --connect-timeout 10 --retry 3 --retry-connrefused --max-time 120 --proto '=https' --proto-redir '=https' \
+                --header "$auth_header" --max-filesize "$size" --output "$candidate" "$fetch_url" &
+        else
+            curl -sS --fail --location --connect-timeout 10 --retry 3 --retry-connrefused --max-time 120 --proto '=https' --proto-redir '=https' \
+                --max-filesize "$size" --output "$candidate" "$fetch_url" &
+        fi
         fetching=$!
         wait "$fetching"
         fetching=''

@@ -1541,6 +1541,34 @@ proc a_forge_download_is_checked_against_the_pinned_digest_as_strictly_as_github
   xp.has("pinned 401", refused, "no forge credential is set")
 }
 
+proc download_https_routes_owned_urls_and_keeps_github_credential_free(c: xp.Case) -> Result[Unit, Error] {
+  let asset = fp"{c.scratch}/https-body"
+  asset.write("https bytes")?
+  let url = "https://github.com/laputa-systems/buildlib/releases/download/release-1/buildlib-xsh.zip"
+  let forge_url = f"{FORGE}/laputa-systems/buildlib/releases/download/release-1/buildlib-xsh.zip"
+  let forge_served: Map[Any] = {[forge_url]: {authorization: "Bearer forge-tok", path: asset.display()}}
+  let found = one_line(c, "https-forge", ["https", url, f"{c.scratch}/forge-dest"], forge_served, FORGE_ENV)?
+  xp.same("forge download_https", found, "ok https bytes")?
+  # A redirect to another origin drops the forge token.
+  let sink = fp"{c.scratch}/https-sink"
+  sink.write("redirected bytes")?
+  let redirected: Map[Any] = {[forge_url]: {location: "https://objects.example/blob"}, ["https://objects.example/blob"]: {authorization: "", path: sink.display()}}
+  let moved = one_line(c, "https-redirect", ["https", url, f"{c.scratch}/redirect-dest"], redirected, FORGE_ENV)?
+  xp.same("redirected download_https", moved, "ok redirected bytes")?
+  # With no forge configured, the same owned URL stays on GitHub and sends no credentials.
+  let github_served: Map[Any] = {[url]: {authorization: "", path: asset.display()}}
+  let plain: Map[Str] = {GH_ENTERPRISE_TOKEN: "forge-tok", GITHUB_TOKEN: "gh-tok"}
+  let kept = one_line(c, "https-github", ["https", url, f"{c.scratch}/github-dest"], github_served, plain)?
+  xp.same("github download_https", kept, "ok https bytes")?
+  # A third-party URL stays on GitHub even when the forge is configured.
+  let third_url = "https://github.com/astral-sh/uv/releases/download/1/uv.tar.gz"
+  let third_served: Map[Any] = {[third_url]: {authorization: "", path: asset.display()}}
+  let third = one_line(c, "https-third", ["https", third_url, f"{c.scratch}/third-dest"], third_served, FORGE_ENV)?
+  xp.same("third-party download_https", third, "ok https bytes")?
+  let none = one_line(c, "https-401", ["https", url, f"{c.scratch}/none-dest"], forge_served, FORGE_ENV.set("GH_ENTERPRISE_TOKEN", ""))?
+  xp.has("download_https 401", none, "no forge credential is set")
+}
+
 proc cases() -> Result[List[Str], Error] {
   let hosted = kit.on_linux()?
   var found: List[Str] = []
@@ -1572,6 +1600,7 @@ proc cases() -> Result[List[Str], Error] {
   found = found.push("XshFetchAuthorizationTests.test_the_forge_token_does_not_follow_a_redirect_to_another_origin")
   found = found.push("XshFetchAuthorizationTests.test_the_forge_feed_selects_the_highest_stable_release")
   found = found.push("XshFetchAuthorizationTests.test_a_forge_download_is_checked_against_the_pinned_digest_as_strictly_as_github")
+  found = found.push("XshFetchAuthorizationTests.test_download_https_routes_owned_urls_and_keeps_github_credential_free")
   found = found.push("XshFetchAuthorizationTests.test_lookup_and_connect_failures_retry_then_fail")
   found = found.push("XshFetchAuthorizationTests.test_a_silent_server_times_out_and_is_retried")
   Ok(found)
@@ -1644,6 +1673,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "XshFetchAuthorizationTests.test_the_forge_token_does_not_follow_a_redirect_to_another_origin" => the_forge_token_does_not_follow_a_redirect_to_another_origin(c)
     "XshFetchAuthorizationTests.test_the_forge_feed_selects_the_highest_stable_release" => the_forge_feed_selects_the_highest_stable_release(c)
     "XshFetchAuthorizationTests.test_a_forge_download_is_checked_against_the_pinned_digest_as_strictly_as_github" => a_forge_download_is_checked_against_the_pinned_digest_as_strictly_as_github(c)
+    "XshFetchAuthorizationTests.test_download_https_routes_owned_urls_and_keeps_github_credential_free" => download_https_routes_owned_urls_and_keeps_github_credential_free(c)
     "XshFetchAuthorizationTests.test_lookup_and_connect_failures_retry_then_fail" => lookup_and_connect_failures_retry_then_fail(c)
     "XshFetchAuthorizationTests.test_a_silent_server_times_out_and_is_retried" => a_silent_server_times_out_and_is_retried(c)
     else => xp.fail(f"unknown case: {c.name}")

@@ -125,18 +125,24 @@ proc origin_of(url: Str) -> Result[Str, Error] {
   Ok(parts[0] + "://" + parts[1])
 }
 
-# The origin of the forge GH_HOST names, or empty for GitHub.
-proc forge_origin() -> Result[Str, Error] {
+## The configured forge host (host or host:port) GH_HOST names, or empty for GitHub.
+export proc forge_host() -> Result[Str, Error] {
   let host = env.get_or("GH_HOST", "")?.trim().lower()
   return Ok("") when host == "" or host == "github.com"
   if !regex.compile("^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?$")?.matches(host) {
     return Err(FetchError.Forge(f"GH_HOST {host} is not a host name or host:port"))
   }
-  Ok(f"https://{host}")
+  Ok(host)
 }
 
-# The URL a request goes to: a GitHub URL of an owned repository moves to the configured forge, any other URL stays.
-proc routed(url: Str) -> Result[Str, Error] {
+## The origin of the forge GH_HOST names, or empty for GitHub.
+export proc forge_origin() -> Result[Str, Error] {
+  let host = forge_host()?
+  Ok(if host == "" { "" } else { f"https://{host}" })
+}
+
+## The URL a request goes to: a GitHub URL of an owned repository moves to the configured forge, any other URL stays.
+export proc routed(url: Str) -> Result[Str, Error] {
   let web = "https://github.com/"
   let api = "https://api.github.com/repos/"
   for owner in OWNED_OWNERS {
@@ -177,13 +183,14 @@ proc unauthorized(url: Str) -> Result[Error, Error] {
   Ok(FetchError.Forge(f"{origin} answered HTTP status 401: it refused the credential in GH_ENTERPRISE_TOKEN or GITHUB_ENTERPRISE_TOKEN"))
 }
 
-proc status_failure(url: Str, status: Int) -> Result[Error, Error] {
+## Whether HTTP status is a forge 401 credential refusal, or the plain GitHub status failure.
+export proc status_failure(url: Str, status: Int) -> Result[Error, Error] {
   return unauthorized(url) when status == 401 and on_forge(url)?
   Ok(FetchError.Status(f"HTTP status {status}"))
 }
 
-# A failed request to the forge reports a 401 through `unauthorized`; any other failure passes.
-proc forge_failure(failure: Error, url: Str) -> Result[Error, Error] {
+## A failed request to the forge reports a 401 through `unauthorized`; any other failure passes.
+export proc forge_failure(failure: Error, url: Str) -> Result[Error, Error] {
   match failure {
     NetError.Status {status} => { if (status ?? 0) == 401 and on_forge(url)? { return unauthorized(url) } }
     else => {}
@@ -196,27 +203,32 @@ proc authorization_for(url: Str, token: Str) -> Result[Str, Error] {
   Ok(f"Bearer {token}")
 }
 
+## The Authorization header for the configured forge's origin alone; empty for GitHub or any other origin.
+export proc forge_authorization(url: Str) -> Result[Str, Error] {
+  if !on_forge(url)? { return Ok("") }
+  let token = forge_token()?
+  Ok(if token == "" { "" } else { f"Bearer {token}" })
+}
+
 # The Authorization header a URL takes: the forge's token for the forge's origin alone, else the GitHub token for api.github.com alone.
-proc credential(url: Str) -> Result[Str, Error] {
-  if on_forge(url)? {
-    let token = forge_token()?
-    return Ok(if token == "" { "" } else { f"Bearer {token}" })
-  }
+proc credential(url: Str, github_token: Bool = true) -> Result[Str, Error] {
+  if on_forge(url)? { return forge_authorization(url) }
+  return Ok("") when !github_token
   let github = env.get_or("GITHUB_TOKEN", "")?
   let token = if github != "" { github } else { env.get_or("GH_TOKEN", "")? }
   authorization_for(url, token)
 }
 
-proc request(url: Str, max_body_bytes: Int, ranged: Bool, method: Str, timeout: Duration = REQUEST_TIMEOUT) -> Result[Response, Error] {
+proc request(url: Str, max_body_bytes: Int, ranged: Bool, method: Str, timeout: Duration = REQUEST_TIMEOUT, github_token: Bool = true) -> Result[Response, Error] {
   let target = routed(url)?
-  match send(target, max_body_bytes, ranged, method, timeout) {
+  match send(target, max_body_bytes, ranged, method, timeout, github_token: github_token) {
     Ok(response) => Ok(response)
     Err(failure) => Err(forge_failure(failure, target)?)
   }
 }
 
-proc send(url: Str, max_body_bytes: Int, ranged: Bool, method: Str, timeout: Duration) -> Result[Response, Error] {
-  let authorization = credential(url)?
+proc send(url: Str, max_body_bytes: Int, ranged: Bool, method: Str, timeout: Duration, github_token: Bool = true) -> Result[Response, Error] {
+  let authorization = credential(url, github_token: github_token)?
   let fixture_map = env.get_or("SYNC_XSH_OFFLINE_URLS", "")?
   return offline(url, Path(fixture_map), max_body_bytes, ranged, authorization, method) when fixture_map != ""
   let agent = {name: "User-Agent", value: "usr-sync"}
@@ -247,8 +259,9 @@ proc send(url: Str, max_body_bytes: Int, ranged: Bool, method: Str, timeout: Dur
 }
 
 ## GET a URL, following redirects, and fail on a non-2xx status, a body over the limit or an attempt that runs longer than `timeout`.
-export proc get(url: Str, max_body_bytes: Int, timeout: Duration = REQUEST_TIMEOUT) -> Result[Response, Error] {
-  request(url, max_body_bytes, false, "GET", timeout: timeout)
+## `github_token` false keeps the unauthenticated GitHub behavior for callers that never sent the GitHub token themselves; the configured forge still receives its own token.
+export proc get(url: Str, max_body_bytes: Int, timeout: Duration = REQUEST_TIMEOUT, github_token: Bool = true) -> Result[Response, Error] {
+  request(url, max_body_bytes, false, "GET", timeout: timeout, github_token: github_token)
 }
 
 proc body_limit(failure: Error) -> Bool {
@@ -322,28 +335,33 @@ proc https_location(from: Str, location: Str) -> Result[Str, Error] {
 }
 
 ## Stream an HTTPS URL's body into `dest`, a new file, and fail on a non-2xx status or a body over the limit.
-## It follows at most three redirects and only to HTTPS locations, fails a request that takes longer than `connect` to connect, runs longer than `timeout` or stalls in its body for `idle`, and sends no credentials.
+## It follows at most three redirects and only to HTTPS locations, fails a request that takes longer than `connect` to connect, runs longer than `timeout` or stalls in its body for `idle`.
+## An owned repository's URL follows the configured forge like `request`, and the forge token goes only to the forge origin, never after a cross-origin redirect; with no forge configured no credentials are sent.
 export proc download_https(url: Str, max_body_bytes: Int, dest: Path, timeout: Duration, idle: Duration, connect: Duration = CONNECT_TIMEOUT) -> Result[Unit, Error] {
   return Err(FetchError.Status(f"refusing a non-HTTPS URL: {url}")) when !url.starts_with("https://")
+  let initial = routed(url)?
   let fixture_map = env.get_or("SYNC_XSH_OFFLINE_URLS", "")?
-  return offline_download(url, Path(fixture_map), max_body_bytes, dest, "") when fixture_map != ""
-  var target = url
+  return offline_download(initial, Path(fixture_map), max_body_bytes, dest, forge_authorization(initial)?) when fixture_map != ""
+  var target = initial
   var hops = 0
   while true {
     var tries = 0
     var status = -1
     var locations: List[Str] = []
+    let authorization = forge_authorization(target)?
+    var headers = [{name: "User-Agent", value: "usr-sync"}]
+    if authorization != "" { headers = headers.push({name: "Authorization", value: authorization}) }
     while status < 0 {
       tries += 1
       match net.download({url: target, dest: dest, overwrite: true, max_body_bytes: max_body_bytes, fail_status: true,
                           redirects: 0, redirect_limit: "return", timeout: timeout, connect_timeout: connect, body_idle_timeout: idle,
-                          headers: [{name: "User-Agent", value: "usr-sync"}]}) {
+                          headers: headers}) {
         Ok(found) => {
           status = found.status
           locations = [header.value for header in found.headers if header.name.lower() == "location"]
         }
         Err(failure) => {
-          if tries >= DOWNLOAD_ATTEMPTS or !retryable(failure) { return Err(failure) }
+          if tries >= DOWNLOAD_ATTEMPTS or !retryable(failure) { return Err(forge_failure(failure, target)?) }
           retry_pause(tries)?
         }
       }
