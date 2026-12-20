@@ -102,7 +102,7 @@ proc call(environment: Environment, words: List[Str], input: Bytes, bounds: Boun
   let status = if overdue { 124 } else { fp"{kept}/status".read_text()?.trim().parse_int()? }
   let output = fp"{kept}/output".read_bytes() ?? bytes.from_text("")
   let errors = fp"{kept}/errors".read_bytes() ?? bytes.from_text("")
-  # A command can exit with these statuses itself, but then it neither fills a stream nor runs out of time.
+  # A command can exit with these statuses itself. One that also fills a stream or runs out of time is taken for a limit.
   let filled = output.len() == bounds.bytes or errors.len() >= (if bounds.bytes < ERROR_BYTES { bounds.bytes } else { ERROR_BYTES })
   Ok(Reply(status:, output: output.slice(0, if output.len() > bounds.bytes { bounds.bytes } else { output.len() }), errors: text.decoded(errors),
     cut: output.len() > bounds.bytes or (status == TOO_MUCH and filled),
