@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 236
+Next: 242
 
 ### USR-183 · P2 · Live XSH qualification covers only links and four tools, not apply, bridge or the default tool set
 
@@ -89,6 +89,61 @@ Next: 236
 - **Recommendation:** Group the misses by provider, model and what changed since the previous request (tool list, system prompt, model switch, compaction, provider routing). Reproduce the largest group in one scratch session, then fix the setting that breaks the prefix or report it upstream. Acceptance: a repeat of the same count over a later week shows which group moved.
 - **Fix with:** root-cause
 - **Effort:** M
+
+### USR-236 · P3 · Claude Sonnet guard has no deadline of its own
+
+- **Area:** Delegation · Claude native guard
+- **Where:** tools/subagent-bridge/src/native-guard.ts; dotfiles/base/.claude/settings.json (PreToolUse Agent hook, timeout 20)
+- **Problem:** The claude-agent-guard hook that keeps native Sonnet subagents off is bounded only by Claude Code's 20 s hook timeout. When the guard stalls, the timeout lets the Agent call through, so a hang turns into an allow instead of a refusal.
+- **Recommendation:** Give the guard an internal deadline well under 20 s that denies when reached, and add a test where a stalled lookup makes the guard deny.
+- **Fix with:** none
+- **Effort:** S
+
+### USR-237 · P3 · The commit-subject rule is copied by hand into four places
+
+- **Area:** Instructions · commit policy
+- **Where:** tools/policy/contract-rules.ts (shared-rules commit line); dotfiles/base/.agents/instructions/child.claude.md:6; dotfiles/base/.config/git/owned-hook (types and pattern); laputa-systems/stuff xsh/repomod/conventional_commits.xsh (PR titles)
+- **Problem:** The Conventional Commits types, the 72-character limit and the no-final-period rule are written out separately in the generated contract, the Claude child contract, the owned-repository commit-msg hook and Stuff's PR-title rule. A change to one, such as a new type, leaves the others enforcing or teaching the old rule.
+- **Recommendation:** Make contract-rules.ts the source within usr: generate child.claude.md's commit line from it, and add a check that the owned-hook type list and length limit match it. Keep Stuff's copy and note the cross-repo pin in that check's message.
+- **Fix with:** single-source-of-truth
+- **Effort:** M
+
+### USR-238 · P3 · Bridge suite isolation canary sleeps 300 s and fails long full runs
+
+- **Area:** Delegation · subagent-bridge tests
+- **Where:** tools/subagent-bridge/test/suite-isolation.mjs:17
+- **Problem:** The isolation canary is a /bin/sleep 300 child, so a full bridge suite that runs longer than five minutes sees the canary gone and exits 1 even when every test passed (446 of 446 on 2026-12-20). A passing run then reads as a failure, and a real failure can be dismissed as the canary.
+- **Recommendation:** Keep the canary alive until the suite ends, for example a sleep that the harness kills on exit or one with no fixed duration, and assert it is still running at teardown.
+- **Fix with:** none
+- **Effort:** S
+
+### USR-239 · P3 · pi-offline Muse host case fails under host load
+
+- **Area:** Pi · offline tests
+- **Where:** tools/pi/tests/test_offline.xsh (real-muse-msp-host-opens-scoped-workspace-before-turn)
+- **Problem:** On a Mac at load averages above 15, the case failed twice on 2026-12-20 with 'muse protocol' and an ENOTEMPTY when removing its muse-host-fixture directory, then passed on rerun with no change. It blocks pre-push and sync check runs it is selected for, and teaches agents to rerun failures.
+- **Recommendation:** Find which wait in the Muse host fixture assumes timing and replace it with a readiness signal; make teardown wait for the host process before removing its directory.
+- **Fix with:** root-cause
+- **Effort:** M
+
+### USR-240 · P3 · lisa is behind the 2026-12-20 agent and hook changes
+
+- **Area:** Hosts · fleet sync
+- **Where:** ~/usr on lisa; docs/sync.md (sh sync links, sh sync tools)
+- **Problem:** lisa was down while #260 and #264 went out, so it lacks the Claude subagent contract, the Sonnet guard, the OMP instruction links, the new usr-hook and the owned-repository Git hooks that this Mac, threadripper and m1-max have.
+- **Recommendation:** When lisa is up: git pull --ff-only in ~/usr, then sh sync plan, sh sync links, sh sync tools usr-hook, and sh sync tools prek if it is Linux; confirm with a throwaway laputa-systems clone that a bad subject is refused.
+- **Fix with:** none
+- **Effort:** S
+- **Blocked by:** hardware: lisa is down
+
+### USR-241 · P3 · Mail client retry test races its busy-server timeout
+
+- **Area:** Agent mail · tests
+- **Where:** dotfiles/mail-test.xsh (client-retries-reads-not-writes)
+- **Problem:** On a GitHub Ubuntu runner on 2026-12-20 the case failed with 'write send error: expected "busy", got "timed out"' and passed on rerun with no change. The test expects the busy refusal before the client's timeout fires, so a slow runner reports the timeout instead and fails an unrelated pull request.
+- **Recommendation:** Hold the fake server busy until the client has received the busy reply, or give the write a deadline the test controls, so the outcome does not depend on runner speed.
+- **Fix with:** root-cause
+- **Effort:** S
 
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
 
