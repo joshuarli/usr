@@ -8,7 +8,7 @@ let prek_stub = r"""#!/bin/sh
 printf 'args: %s\n' "$*" >> "$HOME/prek-calls"
 printf 'gitdir: %s\n' "${GIT_DIR-unset}" >> "$HOME/prek-calls"
 case $* in
-    *--files0-from*) tr '\0' '\n' < "$9" >> "$HOME/prek-calls" ;;
+    *--files0-from*) tr '\0' '\n' < "${11}" >> "$HOME/prek-calls" ;;
 esac
 exit "$(cat "$HOME/prek-status")"
 """
@@ -30,7 +30,7 @@ proc rig_at(root: Path, remote: Str, config: Str, prek: Bool) -> Result[Rig, Err
   fp"{rig.home}/.config/git".mkdir(parents: true)?
   rig.repo.mkdir()?
   rig.bin.mkdir()?
-  for name in ["config", "owned-hook", "owned-hooks.gitconfig"] {
+  for name in ["config", "owned-hook", "owned-hooks.gitconfig", "prek.toml"] {
     fp"{rig.home}/.config/git/{name}".symlink(to: fp"{source}/dotfiles/base/.config/git/{name}")?
   }
   fp"{rig.bin}/git".symlink(to: process.which("git")?)?
@@ -84,7 +84,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
       fp"{rig.repo}/tracked".write("unstaged\n")?
       fp"{rig.home}/prek-status".write("1\n")?
       xsh_test.same_int("failing prek", commit(rig, "feat: add a file")?.code, 1)?
-      xsh_test.has("calls", calls(rig)?, "args: run --stage pre-commit")?
+      xsh_test.has("calls", calls(rig)?, "args: run --config prek.toml --stage pre-commit")?
       xsh_test.has("calls", calls(rig)?, "\na name\n")?
       xsh_test.lacks("calls", calls(rig)?, "tracked")?
       fp"{rig.home}/prek-status".write("0\n")?
@@ -96,7 +96,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
       let linked = Rig(home: rig.home, repo: fp"{root}/linked", bin: rig.bin, path: rig.path)
       fp"{rig.home}/prek-calls".write("")?
       git_ok(linked, ["push", "-q", "origin", "side"])?
-      xsh_test.has("calls", calls(rig)?, "args: hook-impl --hook-type=pre-push")?
+      xsh_test.has("calls", calls(rig)?, "args: hook-impl --config prek.toml --hook-type=pre-push")?
       xsh_test.has("calls", calls(rig)?, "gitdir: unset\n")?
       fp"{rig.home}/prek-status".write("1\n")?
       git_ok(linked, ["commit", "-q", "--no-verify", "--allow-empty", "-m", "test: another commit"])?
@@ -110,6 +110,33 @@ proc run_case(name: Str) -> Result[Unit, Error] {
       let unconfigured = rig_at(fp"{root}/unconfigured", "https://github.com/joshuarli/example", "", true)?
       xsh_test.same_int("no prek.toml", commit(unconfigured, "Any Style.")?.code, 0)?
       xsh_test.same("unconfigured calls", calls(unconfigured)?, "")
+    }
+    "laputa-systems-clones-without-a-prek-toml-get-the-default" => {
+      let rig = rig_at(root, OWNED, "", true)?
+      xsh_test.same_int("subject", commit(rig, "up")?.code, 1)?
+      fp"{rig.repo}/added".write("x\n")?
+      git_ok(rig, ["add", "added"])?
+      git_ok(rig, ["commit", "-q", "-m", "feat: add a file"])?
+      xsh_test.has("calls", calls(rig)?, f"args: run --config {rig.home}/.config/git/prek.toml --stage pre-commit")?
+      git_ok(rig, ["push", "-q", "origin", "main"])
+    }
+    "the-default-refuses-a-malformed-file-outside-fixtures" => {
+      guard let real = process.which("prek") else {
+        print "SKIP prek unavailable"
+        return Ok()
+      }
+      let rig = rig_at(root, OWNED, "", false)?
+      fp"{rig.bin}/prek".symlink(to: real)?
+      fp"{rig.repo}/parser-tests".mkdir()?
+      fp"{rig.repo}/parser-tests/bad.json".write("{")?
+      fp"{rig.repo}/tsconfig.json".write("{} // comment\n")?
+      git_ok(rig, ["add", "-A"])?
+      git_ok(rig, ["commit", "-q", "-m", "test: add a malformed fixture"])?
+      fp"{rig.repo}/bad.json".write("{")?
+      git_ok(rig, ["add", "-A"])?
+      let refused = commit(rig, "feat: add a malformed file")?
+      xsh_test.same_int("malformed file", refused.code, 1)?
+      xsh_test.has("reason", refused.out + refused.err, "bad.json: Failed to json decode")
     }
     "every-owned-remote-form-is-checked" => {
       let remotes = ["git@github.com:joshuarli/x", "git@github.com:laputa-systems/x.git", "https://github.com/joshuarli/x", "https://github.com/laputa-systems/x.git"]
@@ -143,7 +170,8 @@ proc run_case(name: Str) -> Result[Unit, Error] {
 }
 
 let cases = ["subjects-are-checked-without-prek", "staged-files-reach-prek-and-its-failure-stops-the-commit", "pre-push-runs-prek-without-git-variables",
-             "other-repositories-are-left-alone", "every-owned-remote-form-is-checked", "real-prek-runs-both-stages-and-leaves-unstaged-edits"]
+             "other-repositories-are-left-alone", "laputa-systems-clones-without-a-prek-toml-get-the-default",
+             "the-default-refuses-a-malformed-file-outside-fixtures", "every-owned-remote-form-is-checked", "real-prek-runs-both-stages-and-leaves-unstaged-edits"]
 var failed = 0
 for name in if args.len() == 0 { cases } else { args } {
   if !xsh_test.report(name, run_case(name)) { failed += 1 }
