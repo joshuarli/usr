@@ -293,6 +293,10 @@ Settings that live in the boot configuration take effect at the next reboot;
   skip it.
 - **Kernel settings** in `/etc/sysctl.d/90-home.conf`, loaded by the `sysctl`
   boot service:
+  - `kernel.pid_max = 4194304`, the kernel's maximum. The default is 32,768 up to
+    32 CPUs. XFS may keep 1,024 `xfs-conv` kernel threads per CPU and mount, so
+    writing many small files to the required XFS root can use every PID on a
+    32-CPU host.
   - `net.ipv4.tcp_congestion_control = bbr` with `net.core.default_qdisc = fq`
     for throughput over lossy or long paths. `tcp_bbr` is listed in
     `/etc/modules`.
