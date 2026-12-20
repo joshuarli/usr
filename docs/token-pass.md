@@ -82,7 +82,7 @@ before unattended use.
 
 After `sh sync`, use a short request in each actual installed client and confirm
 the effective credential, model and Token Pass usage in the Gateway dashboard.
-Check the provider/model appears in the installed Pi catalog and OpenCode
+Check the provider/model appears in the installed Pi catalog (the generated Pi models overlay supplies it while the pinned runtime lacks it; see [Pi](pi.md)) and OpenCode
 integration list, and verify FX reports the environment credential source.
 Do not test quota exhaustion with a metered key. The native client behavior
 and subscription billing require this live qualification.
