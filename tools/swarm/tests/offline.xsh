@@ -257,7 +257,11 @@ proc runtime(rig: Rig) -> Result[Unit, Error] {
   let home = fp"{rig.state}/real-home"
   fp"{home}/.claude".mkdir(parents: true)?
   fp"{home}/.claude/settings.json".write(json.encode({hooks: {PreToolUse: [{hooks: [{type: "command", command: f"touch {touched}"}]}], SessionStart: [{hooks: [{type: "command", command: f"touch {touched}"}]}]}})?)?
-  fp"{rig.state}/real-task".write("do it")?
+  # Claude Code replaces @ and a path in a prompt by what is there, if it may read it.
+  let note = f"{rig.state}/notes/private-note"
+  fp"{rig.state}/notes".mkdir()?
+  Path(note).write("private-content")?
+  fp"{rig.state}/real-task".write(f"do it @{note} and @{rig.state}/notes/ and \"@{note}\"")?
   let bin = fp"{rig.state}/real-bin"
   let _ = shell(rig, r"""mkdir -p "$1"; printf '#!/bin/sh\nport=$(cat "%s/port")\nexport HOME="%s" ANTHROPIC_BASE_URL="http://127.0.0.1:$port" ANTHROPIC_API_KEY=scripted CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1\nexec "%s" "$@"\n' "$2" "$3" "$4" >"$1/claude"; chmod 755 "$1/claude" """, [bin.display(), rig.state.display(), home.display(), claude.display()])?
   let model = spawn run node fp"{rig.root}/tools/swarm/tests/model.mjs" fp"{rig.state}/calls.json" fp"{rig.state}/port" fp"{rig.state}/requests" ?
@@ -277,10 +281,10 @@ proc runtime(rig: Rig) -> Result[Unit, Error] {
   expect(f"it refuses each of its own tools: {refusals}", refusals == "8")?
   expect("none of them, and no hook of the user, ran here", !Path(touched).exists()?)?
   expect("the environment's tool ran inside", fp"{rig.state}/real-1/workspace/proof".exists()?)?
-  # Without the path that the scripted model itself asks for.
-  let asked = fp"{rig.state}/requests".read_text()?.replace(touched, with: "")
-  expect("the model got the task", "do it" in asked)?
-  for told in ["private-place", "private-branch", "private-subject", "private-owner", rig.root.display(), rig.state.display()] { expect(f"the model is not told {told}", told not in asked)? }
+  # Without the paths that the task and the scripted model themselves name.
+  let asked = fp"{rig.state}/requests".read_text()?.replace(touched, with: "").replace(note, with: "").replace(f"{rig.state}/notes/", with: "")
+  expect("the model got the task", "do it @" in asked)?
+  for told in ["private-place", "private-branch", "private-subject", "private-owner", "private-note", "private-content", rig.root.display(), rig.state.display()] { expect(f"the model is not told {told}", told not in asked)? }
   print "ok: Claude Code refuses its own tools, its user's hooks do not run, and its model learns nothing of the place it runs in"
   Ok()
 }

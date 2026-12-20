@@ -39,15 +39,22 @@ Claude Code was chosen because it can refuse all of its own tools, a test can pr
 
 ## Bringing work back
 
-`swarm fetch` lets Git inside make a bundle of the branch. The bundle goes into a new repository first, and is checked there:
+`swarm fetch` lets Git inside make a bundle of the branch. The bundle goes into a new repository first, and is checked there. It is refused unless all of this is true:
 
-- It holds that branch alone, and descends from the commit the run started at.
+- It holds that branch alone, with at least one commit, and descends from the commit the run started at.
 - Its objects pass Git's checks, which refuse names that some file system takes for `.git`.
-- It adds only files, directories and links. Submodules are refused, because they name other repositories to fetch from.
-- No directory has the form of a bare repository, because Git would obey the settings in it.
-- A link that it adds or changes is a plain relative path: first `..` or `.`, then names, without control characters. It ends at a file or directory of the same commit and passes through directories only, not through another link. Links that the repository already had are its owner's. If one of them has `..` after a name, no links can be added, because they could turn it.
+- It adds and changes only files and directories. Submodules are refused, because they name other repositories to fetch from.
+- It adds and changes no symbolic link. Links that the repository already had can stay or go.
+- It adds and changes no `.gitattributes` or `.lfsconfig`, at any depth. They choose which programs of your settings Git runs at a checkout, and where Git LFS connects.
+- It adds and changes nothing at or below your `core.hooksPath`, if that lies in the working tree. Your own settings are read for this.
+- No directory that it changes holds a file `HEAD`, in any case, because that can make the directory a bare repository, and Git would obey the settings in it.
+- In no directory that it changes are two names equal when case and invisible characters are ignored, as macOS ignores them. No name there has a letter in pieces, such as `e` and a separate accent. XSH has no Unicode normalization, so other names that only normalization makes equal are not recognized. None of them equals a name of ASCII letters.
 
-Every commit is checked, not only the last. Only then is the branch fetched into the repository that `--into` names. Nothing is checked out. The commits are still the work of an agent: read them before you build or run them.
+A branch that needs one of these, such as a new link, has to be brought over by hand.
+
+Every commit is checked, not only the last. Only then is the branch fetched into the repository that `--into` names. Nothing is checked out. The commits are still the work of an agent: read them before you check them out, build or run them.
+
+**`git checkout` silently overwrites files that Git ignores.** If the branch adds a file such as `.env`, a checkout replaces your own `.env` without a word. `git diff --stat main...BRANCH` shows what a branch adds. A new worktree avoids the question.
 
 A small bundle can stand for endless work, so what is done with it here is limited. A refusal names the limit.
 
@@ -56,18 +63,19 @@ A small bundle can stand for endless work, so what is done with it here is limit
 | Bundle | 64 MiB | It is read into memory here |
 | Objects | 100,000 | Read from the bundle's header, before Git unpacks it |
 | One object | 64 MiB | No more than a whole bundle |
-| All objects together | 512 MiB | Disk space of a checkout |
+| Directory lists and commits together | 16 MiB | They are read into memory here |
+| Files together | 512 MiB | What the added and changed files take if every commit is checked out in turn. Each counts at every place and in every commit. The files that the repository already had are not counted |
 | Commits | 1,000 | How often the checks repeat |
-| Files and directories added or changed | 100,000 | Counted as often as a checkout would write them, because a tree can repeat itself |
-| Depth | 64 directories | Deeper paths do not fit into the 1,024 bytes of macOS |
-| Links | 10,000, with 1,024 bytes each | How often a link is followed |
+| Files and directories added or changed | 100,000 | Counted in the same way, because a tree can repeat itself |
+| A path | 1,024 bytes | The longest that macOS allows |
+| Output of one Git command | 64 MiB | It is read into memory here |
+| Time | 300 seconds for the whole fetch | 1,000 commits with ten changes each took 4 seconds |
 | One allocation of Git | 128 MiB | Git reserves what an object claims, so this stops a false size |
-| Git's processor time | 120 seconds for each command | An object can be slow to unpack |
 | Git's memory as a whole | 4 GiB | Only where `ulimit -v` works, which macOS does not have |
 
-On macOS only each single allocation is limited, not their sum. Git here runs with one thread and a delta cache of 16 MiB. 1,000 objects that unpack to 60 MiB each took 73 MB at most.
+On macOS only each single allocation is limited, not their sum. Git here runs with one thread and a delta cache of 16 MiB. The checks themselves took up to 412 MB of memory here, for 1,000 commits with ten changed directories each.
 
-Git starts with an environment made from nothing. A `GIT_DIR`, the user's `~/.gitconfig` and the system's settings have no effect. The settings of the `--into` repository itself apply, because they are yours.
+Git starts with an environment made from nothing except `HOME`. A `GIT_DIR`, the user's `~/.gitconfig` and the system's settings have no effect, except that one command reads `core.hooksPath` from them. The settings of the `--into` repository itself apply, because they are yours.
 
 ## What is proven and what is trusted
 
@@ -75,6 +83,7 @@ The tests show, for containers:
 
 - Links, hooks, Git settings and file names that code inside plants reach nothing on the host through the tools.
 - None of the host's variables is inside.
+- A task that names a file or directory of this machine with `@` and its path does not bring its contents or a listing to the model.
 - Claude Code refuses its own tools, runs no hook of the user's settings, and tells its model neither the repository it was started from nor a path of this machine. This was shown for the installed version, with a scripted model.
 - `swarm fetch` refuses each kind of bundle named above.
 
@@ -82,7 +91,8 @@ The design trusts, without proof:
 
 - **Claude Code's own switch.** Its process runs here, as you, with your model credential. Only its flags keep its tools away. A new version can change what they mean. agent-run fails a lane whose tool list shows any other tool.
 - **Managed settings and account connectors.** Settings that an organization manages for the account still apply, including hooks. Whether connectors of the account stay off was not tested with a real account, only that such a tool fails the lane if it is listed.
-- **Git on this machine.** It parses bundles that an agent made. The limits bound what it uses, but a flaw in its parser would be reached. So would one in its checkout, once you check the branch out. Names that differ only in case are left to it.
+- **Git on this machine.** It parses bundles that an agent made. The limits bound what it uses, but a flaw in its parser would be reached. So would one in its checkout, once you check the branch out.
+- **Your own hooks, filters and settings.** A branch cannot bring or change a hook or an attribute. But a program that you set up yourself, and that reads or runs files of the working tree, gets the branch's files after a checkout. Husky is an example: its hooks in `.husky/_` run the files in `.husky`. So are `include.path`, `core.fsmonitor` and a filter command that point into the working tree. Attributes that the repository already has apply to files that the branch adds.
 - **boxes, the container engine and the kernel,** which separate the environment from its host.
 
 ## Limits

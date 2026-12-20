@@ -1,42 +1,42 @@
 ##! What an agent's commits may hold before they reach a repository of this machine.
 ##!
-##! Git here has already checked the objects one by one. This checks what they add up to: how much they are, and where a
-##! checkout of any of them would lead. Trees are compared level by level with the tree before them, so that a tree which
+##! Git here has already checked the objects one by one. This checks what they add up to: how much they are, and what a
+##! checkout of any of them would make. Trees are compared level by level with the tree before them, so that a tree which
 ##! repeats itself is counted as often as a checkout would write it, and counting ends at a limit.
 
 use environment
 use host_git
-use text
 
 ## A bundle that claims more objects is refused before Git unpacks it. Every later list is as long as this at most.
 export const MOST_OBJECTS = 100000
 # As much as a whole bundle may have in compressed form.
 const OBJECT_BYTES = 67108864
-# What the commits may take on this machine's disk when all of them are checked out one after another.
+# The new directory lists and commits together. All of them are read into memory here, and Git prints several times as much.
+const LISTS_BYTES = 16777216
+# What the added and changed files would take if each commit was checked out after the one before.
 const TOTAL_BYTES = 536870912
 # An agent's work on one task has far fewer. It bounds how often the checks below repeat.
 const MOST_COMMITS = 1000
 # Files and directories that the commits add or change, each counted once for each commit and place.
 const MOST_CHANGES = 100000
-# Deeper trees do not fit into the length of a path that macOS allows.
-const MOST_LEVELS = 64
-# Links that the commits add or change, each counted once for each commit that holds it.
-const MOST_LINKS = 10000
 # The longest path that macOS allows.
-const TARGET_BYTES = 1024
-# How much of a list of paths fits into one command line everywhere.
-const ARGUMENT_BYTES = 65536
+const PATH_BYTES = 1024
 
 type Commit = {tree: Str, before: Str}
+type Claim = {kind: Str, size: Int}
 type Change = {name: Str, mode: Str, id: Str, before: Str}
 # A directory of one commit whose content differs from what was there before.
 type Place = {location: Str, tree: Str, before: Str}
-type Entry = {mode: Str, id: Str}
 
 const DIRECTORY = "040000"
 const LINK = "120000"
 const NOTHING = "000000"
 const FILES = ["100644", "100755"]
+# They choose programs of this machine's settings for the files beside them, or tell one where to connect.
+const SETTINGS = [".gitattributes", ".lfsconfig"]
+# Letters and marks that macOS joins with the letter before them. What they give is the same name as the joined letter,
+# and XSH has no Unicode normalization to compare the two.
+const PIECES = rx"[\x{300}-\x{36f}\x{1100}-\x{11ff}\x{3099}\x{309a}]"
 
 pure refused(why: Str) -> Error {
   environment.EnvironmentError.Refused(why)
@@ -44,21 +44,10 @@ pure refused(why: Str) -> Error {
 
 pure pair(tree: Str, before: Str) -> Str { f"{before} {tree}" }
 
-pure inside_of(location: Str, name: Str) -> Str {
-  if location == "" { name } else { f"{location}/{name}" }
+## A path as a file system that ignores case and invisible characters sees it.
+export pure folded(name: Str) -> Str {
+  rx"[\x{200c}-\x{200f}\x{202a}-\x{202e}\x{206a}-\x{206f}\x{feff}]".replace(name, with: "").upper().lower()
 }
-
-# A name as a file system that ignores case and invisible characters sees it.
-pure folded(name: Str) -> Str {
-  rx"[\x{200c}-\x{200f}\x{202a}-\x{202e}\x{206a}-\x{206f}\x{feff}]".replace(name, with: "").lower().replace("\u{17f}", with: "s")
-}
-
-# Git takes a directory for a repository when it holds HEAD and either these two directories or a file that names another place for them.
-pure is_repository(names: List[Str]) -> Bool {
-  let seen = [folded(name) for name in names]
-  "head" in seen and ("commondir" in seen or ("objects" in seen and "refs" in seen))
-}
-const REPOSITORY_NAMES = ["head", "commondir", "objects", "refs"]
 
 # The commits that base does not have, parents first, each with the tree that it is compared with: that of its first
 # parent if it is one of them and so was checked before, and base's otherwise.
@@ -78,19 +67,26 @@ proc commits_after(quarantine: host_git.Repository, base: Str, head: Str) -> Res
   Ok(commits)
 }
 
-# What the objects say about their sizes, which Git reads without unpacking them.
-proc check_sizes(quarantine: host_git.Repository, base: Str, head: Str) -> Result[Unit, Error] {
-  let ids = host_git.said(quarantine, ["rev-list", "--objects", "--no-object-names", f"{base}..{head}"])?
-  if ids.count_lines() > MOST_OBJECTS { return Err(refused(f"it has more than {MOST_OBJECTS} objects")) }
-  var total = 0
-  for line in host_git.answered(quarantine, ["cat-file", "--batch-check=%(objectsize)"], ids)?.lines() {
-    let size = match line.parse_int_decimal() {
-      Ok(found) => found
-      Err(_) => { return Err(refused(f"an object is missing: {line}")) }
-    }
-    if size > OBJECT_BYTES { return Err(refused(f"it has an object of {size} bytes, more than {OBJECT_BYTES}")) }
-    total += size
-    if total > TOTAL_BYTES { return Err(refused(f"its objects have more than {TOTAL_BYTES} bytes")) }
+# What each of these objects claims to be, which Git reads without unpacking it.
+proc claims(quarantine: host_git.Repository, ids: List[Str]) -> Result[List[Claim], Error] {
+  var found: List[Claim] = []
+  for line in host_git.answered(quarantine, ["cat-file", "--batch-check=%(objecttype) %(objectsize)"], [f"{id}\n" for id in ids].join(""))?.lines() {
+    let fields = line.fields()
+    if fields[-1] == "missing" { return Err(refused(f"the object {fields[0]} is missing")) }
+    found += [Claim(kind: fields[0], size: fields[1].parse_int_decimal()?)]
+  }
+  if found.len() != ids.len() { return Err(refused("Git did not answer for each of its objects")) }
+  Ok(found)
+}
+
+proc check_objects(quarantine: host_git.Repository, base: Str, head: Str) -> Result[Unit, Error] {
+  let ids = host_git.said(quarantine, ["rev-list", "--objects", "--no-object-names", f"{base}..{head}"])?.lines()
+  if ids.len() > MOST_OBJECTS { return Err(refused(f"it has more than {MOST_OBJECTS} objects")) }
+  var lists = 0
+  for claim in claims(quarantine, ids)? {
+    if claim.size > OBJECT_BYTES { return Err(refused(f"it has an object of {claim.size} bytes, more than {OBJECT_BYTES}")) }
+    if claim.kind != "blob" { lists += claim.size }
+    if lists > LISTS_BYTES { return Err(refused(f"its directory lists and commits have more than {LISTS_BYTES} bytes")) }
   }
   Ok()
 }
@@ -120,207 +116,83 @@ proc compared(quarantine: host_git.Repository, pairs: List[Str]) -> Result[Map[L
   Ok(found)
 }
 
-# Fail if one of these trees, each changed or made by the commits, would be a repository to Git.
-proc check_repositories(quarantine: host_git.Repository, trees: Map[Str], suspects: Map[Bool]) -> Result[Unit, Error] {
-  let ids = trees.keys()
-  let heads = host_git.answered(quarantine, ["cat-file", "--batch-check=%(objecttype)"], [f"{id}:HEAD\n" for id in ids].join(""))?.lines()
-  if heads.len() != ids.len() { return Err(refused("Git did not answer for each of its trees")) }
-  for i in range(ids.len()) {
-    if ids[i] not in suspects and heads[i].ends_with(" missing") { continue }
-    if is_repository(host_git.said(quarantine, ["ls-tree", "-z", "--name-only", ids[i]])?.split("\0")) {
-      return Err(refused(f"{if trees[ids[i]] == "" { "its top directory" } else { trees[ids[i]] }} has the form of a Git repository, whose settings can name programs to run"))
-    }
+# Check all that a directory holds, because the danger lies in what is new together with what was there.
+pure check_directory(location: Str, entries: List[Change]) -> Result[Unit, Error] {
+  var seen: Map[Str] = {}
+  for entry in entries {
+    if PIECES.matches(entry.name) { return Err(refused(f"{location}{entry.name} has a letter in pieces, which macOS takes for the whole letter")) }
+    let name = folded(entry.name)
+    if let Ok(other) = seen.get(name) { return Err(refused(f"{location}{entry.name} and {location}{other} are one name on a file system that ignores case")) }
+    if name == "head" and entry.mode != DIRECTORY { return Err(refused(f"it changes a directory that has the file {location}{entry.name}, which can make it a Git repository, whose settings can name programs to run")) }
+    seen[name] = entry.name
   }
   Ok()
 }
 
-# Check every entry that the commits add or change, and return where links are among them.
-proc changed_links(quarantine: host_git.Repository, commits: List[Commit]) -> Result[List[Str], Error] {
+# Check one thing that a commit adds or changes. hooks are places in folded form.
+pure check_change(location: Str, change: Change, hooks: List[Str]) -> Result[Unit, Error] {
+  if location.byte_len() > PATH_BYTES { return Err(refused(f"it has a path of more than {PATH_BYTES} bytes")) }
+  if change.mode == LINK { return Err(refused(f"it adds or changes the symbolic link {location}")) }
+  if change.mode != DIRECTORY and change.mode not in FILES { return Err(refused(f"{location} is neither a file nor a directory, but a submodule or something unknown")) }
+  if folded(change.name) in SETTINGS { return Err(refused(f"it adds or changes {location}, which chooses programs that Git runs at a checkout")) }
+  let seen = folded(location)
+  for hook in hooks {
+    if hook == "" or seen == hook or seen.starts_with(f"{hook}/") { return Err(refused(f"it adds or changes {location}, where core.hooksPath of the repository finds hooks")) }
+  }
+  Ok()
+}
+
+proc check_changes(quarantine: host_git.Repository, commits: List[Commit], hooks: List[Str]) -> Result[Unit, Error] {
   let empty = host_git.said(quarantine, ["hash-object", "-t", "tree", "--stdin"])?.trim()
   var places = [Place(location: "", tree: commit.tree, before: commit.before) for commit in commits if commit.tree != commit.before]
-  var links: Map[Bool] = {}
+  var checked: Map[Bool] = {}
+  var files: Map[Int] = {}
   var count = 0
-  var level = 0
   while !places.is_empty() {
-    level += 1
-    if level > MOST_LEVELS { return Err(refused(f"its directories are more than {MOST_LEVELS} levels deep")) }
+    # Each tree is also compared with the empty one, which lists all of it.
     var pairs: Map[Bool] = {}
-    var trees: Map[Str] = {}
     for place in places {
       pairs[pair(place.tree, place.before)] = true
-      trees[place.tree] = place.location
+      if place.tree != empty { pairs[pair(place.tree, empty)] = true }
     }
     let differences = compared(quarantine, pairs.keys())?
-    var suspects: Map[Bool] = {}
     var next: List[Place] = []
     for place in places {
+      let start = if place.location == "" { "" } else { f"{place.location}/" }
+      if place.tree not in checked {
+        checked[place.tree] = true
+        check_directory(start, differences.get(pair(place.tree, empty)) ?? [])?
+      }
       for change in differences.get(pair(place.tree, place.before)) ?? [] {
         if change.mode == NOTHING { continue }
-        let location = inside_of(place.location, change.name)
         count += 1
         if count > MOST_CHANGES { return Err(refused(f"it adds or changes more than {MOST_CHANGES} files and directories")) }
-        if folded(change.name) in REPOSITORY_NAMES { suspects[place.tree] = true }
+        let location = f"{start}{change.name}"
+        check_change(location, change, hooks)?
         if change.mode == DIRECTORY {
           next += [Place(location:, tree: change.id, before: if change.before == "" { empty } else { change.before })]
-        } else if change.mode == LINK {
-          links[location] = true
-        } else if change.mode not in FILES {
-          return Err(refused(f"{location} is neither a file, a directory nor a link, but a submodule or something unknown"))
+        } else {
+          files[change.id] = (files.get(change.id) ?? 0) + 1
         }
       }
     }
-    check_repositories(quarantine, trees, suspects)?
     places = next
   }
-  Ok(links.keys())
-}
-
-# What a tree has at these places, without what is missing.
-proc entries(quarantine: host_git.Repository, tree: Str, locations: List[Str]) -> Result[Map[Entry], Error] {
-  var found: Map[Entry] = {}
-  var i = 0
-  while i < locations.len() {
-    var words: List[Str] = []
-    var size = 0
-    while i < locations.len() and (words.is_empty() or size + locations[i].byte_len() < ARGUMENT_BYTES) {
-      words += [locations[i]]
-      size += locations[i].byte_len() + 1
-      i += 1
-    }
-    for item in host_git.said(quarantine, ["--literal-pathspecs", "ls-tree", "-t", "-z", tree, "--"] + words)?.split("\0")[..-1] {
-      let parts = item.split("\t", 1)
-      let fields = parts[0].fields()
-      if parts.len() != 2 or fields.len() != 3 { return Err(refused("Git listed its trees in an unknown form")) }
-      found[parts[1]] = Entry(mode: fields[0], id: fields[2])
-    }
-  }
-  Ok(found)
-}
-
-## The directories that a link leads through and the file or directory where it ends, or null unless it has the form
-## that is allowed: first ".." or "." and then names, without control characters, and inside the repository.
-##
-## A ".." after a name is refused, because what it means depends on whether that name is a link.
-export pure steps(location: Str, target: Bytes) -> List[Str]? {
-  let words = match target.utf8() {
-    Ok(found) => found
-    Err(_) => { return null }
-  }
-  if words == "" or words.starts_with("/") or rx"[\x00-\x1f\x{7f}-\x{9f}]".matches(words) { return null }
-  var place = location.split("/")[..-1]
-  var passed: List[Str] = []
-  for part in words.split("/") {
-    if part == "" { continue }
-    if part in [".", ".."] {
-      if !passed.is_empty() { return null }
-      if part == ".." {
-        if place.is_empty() { return null }
-        place = place[..-1]
-      }
-      continue
-    }
-    place += [part]
-    passed += [place.join("/")]
-  }
-  if passed.is_empty() or passed.len() > MOST_LEVELS { null } else { passed }
-}
-
-# Whether a path climbs after a name. Where that leads depends on whether the name is a link.
-pure turns_back(target: Bytes) -> Bool {
-  var named = false
-  for part in text.decoded(target).split("/") {
-    if part == ".." and named { return true }
-    if part not in ["", ".", ".."] { named = true }
-  }
-  false
-}
-
-# What these links hold, without those that hold more than a path can have.
-proc targets_of(quarantine: host_git.Repository, ids: List[Str]) -> Result[Map[Bytes], Error] {
-  var short: List[Str] = []
-  for line in host_git.answered(quarantine, ["cat-file", "--batch-check=%(objectname) %(objectsize)"], [f"{id}\n" for id in ids].join(""))?.lines() {
-    let fields = line.fields()
-    if fields.len() == 2 and fields[1].parse_int_decimal()? <= TARGET_BYTES { short += [f"{fields[0]} {fields[1]}"] }
-  }
-  let held = host_git.printed(quarantine, ["cat-file", "--batch=%(objectname) %(objectsize)"], [f"{line.fields()[0]}\n" for line in short].join(""))?
-  var found: Map[Bytes] = {}
-  var at = 0
-  for line in short {
-    let size = line.fields()[1].parse_int_decimal()?
-    let start = at + line.byte_len() + 1
-    if held.slice(at, line.byte_len()) != bytes.from_text(line) { return Err(refused("Git listed its links in an unknown form")) }
-    found[line.fields()[0]] = held.slice(start, size)
-    at = start + size + 1
-  }
-  Ok(found)
-}
-
-# The first link that base has, and that a new link could turn out of the repository.
-proc turned_by_links(quarantine: host_git.Repository, base: Str) -> Result[Str?, Error] {
-  var links: Map[Str] = {}
-  for item in host_git.said(quarantine, ["ls-tree", "-r", "-z", base])?.split("\0")[..-1] {
-    let parts = item.split("\t", 1)
-    if parts[0].starts_with(LINK) { links[parts[1]] = parts[0].fields()[2] }
-  }
-  let targets = targets_of(quarantine, links.values())?
-  for location in links.keys() {
-    if turns_back(targets.get(links[location]) ?? bytes.from_text("x/..")) { return Ok(location) }
-  }
-  Ok(null)
-}
-
-# Fail unless every one of these links that a commit holds ends at a file or directory of the same commit, and passes
-# through directories only. What base already had at a place is the owner's.
-proc check_links(quarantine: host_git.Repository, commits: List[Commit], base: Str, links: List[Str]) -> Result[Unit, Error] {
-  if links.is_empty() { return Ok() }
-  let owned = entries(quarantine, base, links)?
-  var seen: Map[Bool] = {}
-  var count = 0
-  for commit in commits {
-    if commit.tree in seen { continue }
-    seen[commit.tree] = true
-    let held = entries(quarantine, commit.tree, links)?
-    var new: Map[Str] = {}
-    var wanted: Map[List[Str]] = {}
-    for location in held.keys() {
-      let entry = held[location]
-      if entry.mode != LINK or (location in owned and owned[location] == entry) { continue }
-      count += 1
-      if count > MOST_LINKS { return Err(refused(f"it has more than {MOST_LINKS} links to check")) }
-      new[location] = entry.id
-    }
-    let targets = targets_of(quarantine, new.values())?
-    for location in new.keys() {
-      if new[location] not in targets { return Err(refused(f"the link {location} is longer than {TARGET_BYTES} bytes")) }
-      if let passed = steps(location, targets[new[location]]) {
-        wanted[location] = passed
-      } else {
-        return Err(refused(f"the link {location} could lead out of the repository: only a plain relative path to a file or directory in it is allowed"))
-      }
-    }
-    var places: Map[Bool] = {}
-    for location in wanted.keys() { for place in wanted[location] { places[place] = true } }
-    let there = entries(quarantine, commit.tree, places.keys())?
-    for location in wanted.keys() {
-      let passed = wanted[location]
-      for i in range(passed.len()) {
-        let mode = if passed[i] in there { there[passed[i]].mode } else { NOTHING }
-        if mode == NOTHING { return Err(refused(f"the link {location} leads to {passed[i]}, which its commit does not have")) }
-        if mode == LINK { return Err(refused(f"the link {location} leads through another link, {passed[i]}")) }
-        if mode != DIRECTORY and (i + 1 < passed.len() or mode not in FILES) { return Err(refused(f"the link {location} leads through {passed[i]}, which is no directory")) }
-      }
-    }
-  }
-  if count > 0 {
-    if let turned = turned_by_links(quarantine, base)? { return Err(refused(f"it adds or changes links, and {turned}, which the repository had before, has .. after a name, so that a link could turn it")) }
+  let ids = files.keys()
+  let found = claims(quarantine, ids)?
+  var total = 0
+  for i in range(ids.len()) {
+    total += files[ids[i]] * found[i].size
+    if total > TOTAL_BYTES { return Err(refused(f"its files have more than {TOTAL_BYTES} bytes, each counted at every place and in every commit that adds or changes it")) }
   }
   Ok()
 }
 
-## Fail unless each commit from base to head is one that this machine can check out safely. base is trusted.
-export proc check(quarantine: host_git.Repository, base: Str, head: Str) -> Result[Unit, Error] {
+## Fail unless each commit from base to head is one that this machine can check out safely. base is trusted. hooks are
+## the places, in folded form, where the repository that gets the commits finds its hooks.
+export proc check(quarantine: host_git.Repository, base: Str, head: Str, hooks: List[Str]) -> Result[Unit, Error] {
   if !host_git.agrees(quarantine, ["merge-base", "--is-ancestor", base, head])? { return Err(refused(f"it no longer contains {base}, the commit it started from")) }
   let commits = commits_after(quarantine, base, head)?
-  check_sizes(quarantine, base, head)?
-  check_links(quarantine, commits, base, changed_links(quarantine, commits)?)
+  check_objects(quarantine, base, head)?
+  check_changes(quarantine, commits, hooks)
 }

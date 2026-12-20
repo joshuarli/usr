@@ -9,7 +9,9 @@ use text
 export type Work = {head: Str, commits: Int, changed: List[Str], uncommitted: List[Str]}
 
 # It is read into memory here, and what it holds has limits of its own.
-const BUNDLE = environment.Bounds(seconds: 600, bytes: 67108864)
+const BUNDLE = environment.Bounds(seconds: 120, bytes: 67108864)
+# For all of a fetch. 1,000 commits with ten changes each took 4 seconds.
+const FETCH_SECONDS = 300
 # More than the names of one branch and one commit need.
 const HEADER_BYTES = 65536
 const NAME_LIST_BYTES = 1048576
@@ -84,20 +86,21 @@ export proc survey(target: environment.Environment, branch: Str, base: Str) -> R
   Ok(Work(head: commit(items[0], target)?, commits: items[1].parse_uint()?, changed:, uncommitted:))
 }
 
-# How many objects a bundle claims to have: the number that follows its header and the word PACK. 0 if there is none.
+# How many objects a bundle claims to have: the number that follows its header, an empty line and the word PACK. 0 if there is none.
 pure claimed_objects(bundle: Bytes) -> Int {
-  var at = 0
-  for line in bundle.slice(0, HEADER_BYTES).lines() {
-    at += line.len() + 1
-    if line.is_empty() { break }
+  let size = if bundle.len() < HEADER_BYTES { bundle.len() } else { HEADER_BYTES }
+  if size < 14 { return 0 }
+  for at in range(size - 13) {
+    if bundle.slice(at, 2) == b"\n\n" {
+      return if bundle.slice(at + 2, 4) == b"PACK" { bytes.unpack_be(bundle.slice(at + 10, 4), 4) ?? 0 } else { 0 }
+    }
   }
-  if at + 12 > bundle.len() or bundle.slice(at, 4) != b"PACK" { return 0 }
-  bytes.unpack_be(bundle.slice(at + 8, 4), 4) ?? 0
+  0
 }
 
 # Make a repository beside the bundle that can read the objects of another one, and has the bundle's branch.
 proc quarantined(bundle: Path, base: Str, reference: Str, repository: host_git.Repository) -> Result[host_git.Repository, Error] {
-  let quarantine = host_git.Repository(place: fp"{repository.scratch}/quarantine.git", scratch: repository.scratch)
+  let quarantine = host_git.Repository(place: fp"{repository.scratch}/quarantine.git", scratch: repository.scratch, deadline: repository.deadline)
   let objects = host_git.said(repository, ["rev-parse", "--path-format=absolute", "--git-path", "objects"])?.trim()
   let _ = host_git.said(repository, ["init", "--quiet", "--bare", "--template=", f"--object-format={if base.byte_len() == 64 { "sha256" } else { "sha1" }}", quarantine.place.display()])?
   fp"{quarantine.place}/objects/info".mkdir(parents: true)?
@@ -112,7 +115,7 @@ proc quarantined(bundle: Path, base: Str, reference: Str, repository: host_git.R
 ## last commit. They arrive as a Git bundle, and are checked in a repository of their own first.
 export proc fetch(target: environment.Environment, branch: Str, base: Str, into: Path) -> Result[Str, Error] {
   tempdir scratch {
-    let repository = host_git.Repository(place: into, scratch: scratch.resolve()?)
+    let repository = host_git.Repository(place: into, scratch: scratch.resolve()?, deadline: time.monotonic()? + FETCH_SECONDS * 1000000000)
     if !(host_git.agrees(repository, ["cat-file", "-e", f"{base}^{{commit}}"]) is Ok(true)) {
       return Err(environment.EnvironmentError.Refused(f"{into.display()} does not have {base}, the commit that {target.name} started from"))
     }
@@ -126,9 +129,11 @@ export proc fetch(target: environment.Environment, branch: Str, base: Str, into:
     let named = if heads.len() == 1 { heads[0].split(" ", 1) } else { [] }
     if named.len() != 2 or named[1] != reference or !is_commit(named[0]) { return Err(environment.EnvironmentError.Refused(f"the bundle from {target.name} does not hold {branch} alone")) }
     let head = named[0]
+    if head == base { return Err(environment.EnvironmentError.Refused(f"{branch} has no commit of its own: the bundle from {target.name} names the one it started from")) }
+    let hooks = [incoming.folded(place) for place in host_git.hook_places(repository)?]
     let quarantine = quarantined(bundle, base, reference, repository)?
     if host_git.said(quarantine, ["rev-parse", reference])?.trim() != head { return Err(environment.EnvironmentError.Refused(f"the bundle from {target.name} does not hold the commit that it names")) }
-    match incoming.check(quarantine, base, head) {
+    match incoming.check(quarantine, base, head, hooks) {
       Ok(_) => {}
       Err(failure) => { return Err(environment.EnvironmentError.Refused(f"{branch} is refused: {failure.message}")) }
     }

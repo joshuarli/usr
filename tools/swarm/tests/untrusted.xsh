@@ -41,7 +41,7 @@ tree() { git mktree -z --missing; }
 commit() { git update-ref refs/heads/swarm/x "$(git commit-tree "$1" -p "$(git rev-parse --verify -q refs/heads/swarm/x || git rev-parse main)" -m x)"; }
 bundle() { git -c pack.window=0 bundle create -q "$1/bundle" refs/heads/swarm/x ^main; }
 git update-ref -d refs/heads/swarm/x; rm -f "$1/bundle"
-start=$(git rev-parse main:README) inner=$(file f | tree) empty=$(tree </dev/null)
+start=$(blob 'start\n') inner=$(file f | tree) empty=$(tree </dev/null)
 """
 
 # What becomes of commits that a script makes: "" if they arrive, and otherwise why not.
@@ -73,25 +73,43 @@ proc refused(rig: Rig, cases: List[Case]) -> Result[Unit, Error] {
   Ok()
 }
 
+# The same with another commit as the base, until restored.
+proc grown(rig: Rig, tree: Str) -> Result[Rig, Error] {
+  let _ = shell(rig, f"{MAKE}git update-ref refs/heads/kept main; commit \"$({tree} | tree)\"; git update-ref refs/heads/main swarm/x; git -C \"$1/here\" fetch -q \"$1/source\" main")?
+  Ok(Rig(state: rig.state, base: shell(rig, "git -C \"$1/source\" rev-parse main")?.trim(), clean: rig.clean, hostile: rig.hostile))
+}
+
+proc restore(rig: Rig) -> Result[Unit, Error] {
+  let _ = shell(rig, "git -C \"$1/source\" update-ref refs/heads/main refs/heads/kept")?
+  Ok()
+}
+
 proc honest(rig: Rig) -> Result[Unit, Error] {
   for make in [
     "commit \"$({ file README; directory d \"$inner\"; } | tree)\"",
-    "commit \"$({ file README; directory d \"$({ file f; link g f; link h ../README; link i ./f; link j ../d; } | tree)\"; link k d//f; } | tree)\"; commit \"$(file README | tree)\"",
-    "commit \"$({ file HEAD; file README; directory objects \"$inner\"; } | tree)\"",
+    "commit \"$({ file README; directory head \"$({ file f; directory g \"$inner\"; } | tree)\"; } | tree)\"; commit \"$(file README | tree)\"",
   ] { expect(f"arrives: {make}", brought(rig, make)? == "")? }
-  print "ok: honest commits arrive, with links that stay inside"
+  let owned = grown(rig, "{ file README; file .gitattributes; link l README; directory d $inner; }")?
+  let said = brought(owned, "commit \"$({ file README; file .gitattributes; link l README; directory d $inner; directory e $inner; } | tree)\"; commit \"$({ file README; directory e $inner; } | tree)\"")?
+  restore(rig)?
+  expect(f"the owner's links and attributes can stay or go: {said}", said == "")?
+  print "ok: honest commits arrive"
   Ok()
 }
 
 proc wrong_bundles(rig: Rig) -> Result[Unit, Error] {
+  let false_pack = "PACK\\0\\0\\0\\002\\177\\377\\377\\377"
   refused(rig, [
     Case(what: "another history", make: "git update-ref refs/heads/swarm/x $(git commit-tree $empty -m x); git bundle create -q \"$1/bundle\" refs/heads/swarm/x", why: "no longer contains"),
     Case(what: "a second branch", make: "commit $empty; git update-ref refs/heads/extra swarm/x; git bundle create -q \"$1/bundle\" refs/heads/swarm/x refs/heads/extra ^main; git update-ref -d refs/heads/extra", why: "does not hold swarm/x alone"),
+    Case(what: "a branch without a commit", make: "git update-ref refs/heads/swarm/x main; { printf '# v2 git bundle\\n%s refs/heads/swarm/x\\n\\n' $(git rev-parse main); echo $start | git pack-objects -q --stdout; } >\"$1/bundle\"", why: "has no commit of its own"),
     Case(what: "what is no bundle", make: "git update-ref refs/heads/swarm/x main; echo garbage >\"$1/bundle\"", why: "objects, not between"),
-    Case(what: "a false number of objects", make: "git update-ref refs/heads/swarm/x main; printf '# v2 git bundle\\n-%s x\\n%s refs/heads/swarm/x\\n\\nPACK\\0\\0\\0\\002\\177\\377\\377\\377' $(git rev-parse main main) >\"$1/bundle\"", why: "the bundle has 2147483647 objects, not between 1 and 100000"),
-    Case(what: "a submodule", make: "commit \"$({ file README; printf \"160000 commit $(git rev-parse main)\\tmodule\\0\"; } | tree)\"", why: "module is neither a file, a directory nor a link"),
+    Case(what: "a false number of objects", make: f"git update-ref refs/heads/swarm/x main; printf '# v2 git bundle\\n-%s x\\n%s refs/heads/swarm/x\\n\\n{false_pack}' $(git rev-parse main main) >\"$1/bundle\"", why: "the bundle has 2147483647 objects, not between 1 and 100000"),
+    # Who counts these lines without their carriage returns finds the number 1 in the last of them.
+    Case(what: "a number of objects in the header", make: f"git update-ref refs/heads/swarm/x main; at=$(git rev-parse main); {{ printf '# v2 git bundle\\n'; for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14; do printf '%s x\\r\\n' -$at; done; printf '%s refs/heads/swarm/x\\n%s PACK\\0\\0\\0\\002\\0\\0\\0\\001\\n\\n{false_pack}' $at -$at; }} >\"$1/bundle\"", why: "the bundle has 2147483647 objects, not between 1 and 100000"),
+    Case(what: "a submodule", make: "commit \"$({ file README; printf \"160000 commit $(git rev-parse main)\\tmodule\\0\"; } | tree)\"", why: "module is neither a file nor a directory"),
   ])?
-  print "ok: only a bundle of the branch with files, directories and links is accepted"
+  print "ok: only a bundle of the branch with files and directories is accepted"
   Ok()
 }
 
@@ -101,46 +119,68 @@ proc repositories(rig: Rig) -> Result[Unit, Error] {
     let said = brought(rig, f"commit \"$(directory a \"$(directory b \"$(directory '{name}' $inner | tree)\" | tree)\" | tree)\"; commit $empty")?
     expect(f"{name} is refused: {said}", "fsck error" in said)?
   }
-  let named = "form of a Git repository"
+  let head = "a Git repository, whose settings can name programs to run"
   refused(rig, [
-    Case(what: "a bare repository", make: "commit \"$(directory a \"$(directory b \"$({ file HEAD; file config; directory objects $inner; directory refs $inner; } | tree)\" | tree)\" | tree)\"; commit $empty", why: f"a/b has the {named}"),
-    Case(what: "one in other letters", make: "commit \"$(directory a \"$({ file Head; directory OBJECTS $inner; directory rEfs $inner; } | tree)\" | tree)\"", why: named),
-    Case(what: "one with invisible characters", make: "commit \"$(directory a \"$({ file 'HE\\342\\200\\214AD'; directory objects $inner; directory 're\\342\\200\\215fs' $inner; } | tree)\" | tree)\"", why: named),
-    Case(what: "one whose objects are elsewhere", make: "commit \"$(directory a \"$({ file HEAD; file commondir; } | tree)\" | tree)\"", why: named),
-    Case(what: "one made in two commits", make: "commit \"$(directory a \"$({ file HEAD; directory objects $inner; } | tree)\" | tree)\"; commit \"$(directory a \"$({ file HEAD; directory objects $inner; directory refs $inner; } | tree)\" | tree)\"", why: named),
-    Case(what: "the repository itself as one", make: "commit \"$({ file HEAD; directory objects $inner; directory refs $inner; } | tree)\"", why: f"its top directory has the {named}"),
+    Case(what: "a bare repository", make: "commit \"$(directory a \"$(directory b \"$({ file HEAD; file config; directory objects $inner; directory refs $inner; } | tree)\" | tree)\" | tree)\"; commit $empty", why: f"the file a/b/HEAD, which can make it {head}"),
+    Case(what: "its HEAD in other letters", make: "commit \"$(directory a \"$(file 'He\\342\\200\\214ad' | tree)\" | tree)\"", why: head),
   ])?
+  let owned = grown(rig, "{ directory a \"$({ file HEAD; file config; } | tree)\"; }")?
+  let said = brought(owned, "commit \"$(directory a \"$({ file HEAD; file config; directory refs $inner; } | tree)\" | tree)\"")?
+  restore(rig)?
+  expect(f"nor is what the owner has made into one: {said}", head in said)?
   print "ok: nothing that Git would take for a repository is accepted, at any depth or in any commit"
   Ok()
 }
 
-proc links(rig: Rig) -> Result[Unit, Error] {
-  for target in ["", "/", "/etc/passwd", "..", "../..", "../../x", ".", "./", "../x/../y", "x/..", "x/.", ".git\0x", "..\0x", "x\n", "x\u{1b}[2J", "x\u{7f}", "x\u{9b}2J"] {
-    expect(f"{json.encode(target)?} is no link that stays in d", incoming.steps("d/l", bytes.from_text(target)) == null)?
-  }
-  expect("bytes that are no text are no link", incoming.steps("d/l", bytes.from_ints([120, 255])?) == null)?
-  expect("a link leads through each directory on its way", incoming.steps("d/e/l", b".././/x/y/") == ["d/x", "d/x/y"] and incoming.steps("l", b"x") == ["x"])?
-  let form = "only a plain relative path"
-  let commands = "{ directory d $inner; link l %; } | tree"
-  for case in [["'.git\\0x'", form], ["'/etc/passwd'", form],
-    ["gone", "does not have"], ["d/f/g", "through d/f, which is no directory"], ["l", "through another link, l"], ["\"$(printf '%02000d' 0)\"", "longer than 1024 bytes"]] {
-    let said = brought(rig, f"commit \"$({commands.replace("%", with: case[0])})\"; commit $empty")?
-    expect(f"a link to {case[0]} is refused because \"{case[1]}\": {said}", case[1] in said)?
-  }
+proc names(rig: Rig) -> Result[Unit, Error] {
   refused(rig, [
-    Case(what: "a chain", make: "commit \"$({ directory d $inner; link m d; link l m/f; } | tree)\"", why: "the link l leads through another link, m"),
-    Case(what: "a link whose way becomes a link", make: "commit \"$({ directory d $inner; directory e $inner; link l d/f; } | tree)\"; commit \"$({ link d e; directory e $inner; link l d/f; } | tree)\"", why: "the link l leads through another link, d"),
+    Case(what: "two directories that macOS merges", make: "commit \"$(directory a \"$({ directory lib $inner; directory LIB $inner; } | tree)\" | tree)\"; commit $empty", why: "are one name on a file system that ignores case"),
+    Case(what: "a name that looks the same", make: "commit \"$({ file f; file 'f\\342\\200\\214'; } | tree)\"", why: "are one name on a file system that ignores case"),
+    Case(what: "a letter in pieces", make: "commit \"$(directory a \"$(file 'e\\314\\201' | tree)\" | tree)\"", why: "has a letter in pieces"),
+    Case(what: "attributes", make: "commit \"$(file .gitattributes | tree)\"; commit $empty", why: "adds or changes .gitattributes, which chooses programs"),
+    Case(what: "attributes deep down, in other letters", make: "commit \"$(directory a \"$(directory b \"$(file .GitAttributes | tree)\" | tree)\" | tree)\"", why: "adds or changes a/b/.GitAttributes, which chooses programs"),
+    Case(what: "settings of Git LFS", make: "commit \"$(directory a \"$(file .lfsconfig | tree)\" | tree)\"", why: "adds or changes a/.lfsconfig, which chooses programs"),
   ])?
-  # The owner's own link leads to the top directory, until a link takes the place of a directory on its way.
-  let owned = "{ directory d \"$(directory e $inner | tree)\"; link l d/e/../../README; directory o $inner; file README; } | tree"
-  let _ = shell(rig, f"{MAKE}git update-ref refs/heads/kept main; commit \"$({owned})\"; git update-ref refs/heads/main swarm/x; git -C \"$1/here\" fetch -q \"$1/source\" main")?
-  let turned = Rig(state: rig.state, base: shell(rig, "git -C \"$1/source\" rev-parse main")?.trim(), clean: rig.clean, hostile: rig.hostile)
-  let said = brought(turned, "commit \"$({ directory d \"$(link e ../o | tree)\"; link l d/e/../../README; directory o $inner; file README; } | tree)\"")?
-  let plain = brought(turned, "commit \"$({ link l d/e/../../README; file g; } | tree)\"")?
-  let _ = shell(rig, "git -C \"$1/source\" update-ref refs/heads/main refs/heads/kept")?
-  expect(f"a link that turns one of the owner is refused: {said}", "which the repository had before" in said)?
-  expect(f"the owner's links are no reason to refuse other commits: {plain}", plain == "")?
-  print "ok: a link has to lead to a file or directory of its own commit, through directories"
+  let pieces = grown(rig, "{ file 'e\\314\\201'; }")?
+  let joined = brought(pieces, "commit \"$({ file 'e\\314\\201'; file '\\303\\251'; } | tree)\"")?
+  restore(rig)?
+  expect(f"nor does the whole letter arrive beside the owner's pieces: {joined}", "has a letter in pieces" in joined)?
+  let owned = grown(rig, "{ directory lib $inner; file .gitattributes; }")?
+  let merged = brought(owned, "commit \"$({ directory lib $inner; directory Lib $inner; file .gitattributes; } | tree)\"")?
+  let changed = brought(owned, "start=$(blob '* filter=own'); commit \"$({ directory lib $inner; file .gitattributes; } | tree)\"")?
+  restore(rig)?
+  expect(f"nothing merges with what the owner has: {merged}", "are one name" in merged)?
+  expect(f"the owner's attributes do not change: {changed}", "adds or changes .gitattributes" in changed)?
+  print "ok: no name merges with another, and no file chooses programs"
+  Ok()
+}
+
+proc links(rig: Rig) -> Result[Unit, Error] {
+  let why = "adds or changes the symbolic link"
+  refused(rig, [
+    Case(what: "a link", make: "commit \"$({ file README; link l README; } | tree)\"", why:),
+    Case(what: "a link in a commit before the last", make: "commit \"$(directory d \"$(link l ../README | tree)\" | tree)\"; commit $empty", why:),
+    Case(what: "a link with a NUL character", make: "commit \"$(link l '.git\\0x' | tree)\"", why:),
+  ])?
+  let owned = grown(rig, "{ file README; link l README; }")?
+  let said = brought(owned, "commit \"$({ file README; link l /etc/passwd; } | tree)\"")?
+  restore(rig)?
+  expect(f"nor can a link of the owner change: {said}", why in said)?
+  print "ok: no symbolic link is added or changed"
+  Ok()
+}
+
+proc hooks(rig: Rig) -> Result[Unit, Error] {
+  let _ = shell(rig, "mkdir -p \"$1/here/tools/hooks\"; ln -s tools/hooks \"$1/here/linked\"")?
+  for case in [[".githooks", ".GitHooks", "refused"], ["./x/../.GitHooks", ".githooks", "refused"], ["$1/here/.githooks", ".githooks", "refused"], ["~/../here/.githooks", ".githooks", "refused"], ["linked", "tools", "refused"], [".", "any", "refused"], [".githooks", ".githooks-not", ""]] {
+    let _ = shell(rig, f"git -C \"$1/here\" config core.hooksPath \"{case[0]}\"")?
+    let said = brought(rig, f"commit \"$(directory {case[1]} \"$(directory hooks \"$(file post-checkout | tree)\" | tree)\" | tree)\"; commit $empty")?
+    expect(f"hooks in {case[0]}, a change in {case[1]}: {said}", if case[2] == "" { said == "" } else { "where core.hooksPath of the repository finds hooks" in said })?
+  }
+  let _ = shell(rig, "git -C \"$1/here\" config --unset core.hooksPath; rm -r \"$1/here/tools\" \"$1/here/linked\"; echo '[core] hooksPath = .githooks' >>\"$1/home/.gitconfig\"")?
+  let said = brought(rig, "commit \"$(directory .githooks \"$(file post-checkout | tree)\" | tree)\"")?
+  expect(f"the owner's own settings count as well: {said}", "where core.hooksPath of the repository finds hooks" in said)?
+  print "ok: no hook that the repository would run is added or changed"
   Ok()
 }
 
@@ -148,11 +188,11 @@ proc sizes(rig: Rig) -> Result[Unit, Error] {
   let began = time.monotonic()?
   refused(rig, [
     Case(what: "a tree that repeats itself", make: "at=$inner; for _ in 1 2 3 4 5 6 7 8 9 10; do at=$(for name in 0 1 2 3 4 5 6 7 8 9; do directory $name $at; done | tree); done; commit $at", why: "more than 100000 files and directories"),
-    Case(what: "a deep tree", make: "at=$inner; for _ in $(seq 64); do at=$(directory d $at | tree); done; commit $at", why: "more than 64 levels deep"),
+    Case(what: "a long path", make: "name=$(printf '%0240d' 0) at=$inner; for _ in 1 2 3 4 5; do at=$(directory $name $at | tree); done; commit $at", why: "a path of more than 1024 bytes"),
     Case(what: "many commits", make: "for number in $(seq 1001); do printf 'commit refs/heads/swarm/x\\ncommitter t <t@t.invalid> 1700000000 +0000\\ndata 0\\n'; [ $number -gt 1 ] || echo 'from refs/heads/main'; done | git fast-import --quiet", why: "more than 1000 commits"),
-    Case(what: "many links", make: "id=$(blob README); commit \"$({ file README; seq 10001 | awk -v id=$id '{ printf \"120000 blob %s\\tl%s%c\", id, $1, 0 }'; } | tree)\"", why: "more than 10000 links"),
+    Case(what: "long lists", make: "commit \"$(seq 90000 | awk -v id=$start '{ printf \"100644 blob %s\\t%0200d%c\", id, $1, 0 }' | tree)\"", why: "its directory lists and commits have more than 16777216 bytes"),
     Case(what: "a large file", make: "id=$(head -c 67108865 /dev/zero | git hash-object -w --stdin); commit \"$(printf \"100644 blob $id\\tlarge\\0\" | tree)\"", why: "an object of 67108865 bytes, more than 67108864"),
-    Case(what: "many files that are large together", make: "commit \"$(for number in 1 2 3 4 5 6 7 8 9; do printf \"100644 blob $({ echo $number; head -c 62914560 /dev/zero; } | git hash-object -w --stdin)\\t$number\\0\"; done | tree)\"", why: "more than 536870912 bytes"),
+    Case(what: "one large file in many places", make: "id=$(head -c 62914560 /dev/zero | git hash-object -w --stdin); commit \"$(for number in 1 2 3 4 5 6 7 8 9; do printf \"100644 blob $id\\t$number\\0\"; done | tree)\"", why: "its files have more than 536870912 bytes"),
     Case(what: "a small object that claims 3 GiB", make: "git update-ref refs/heads/swarm/x main; printf %s 'IyB2MiBnaXQgYnVuZGxlCi0zZDc0ZjgyZTQ2ZDA3Yzg5NGI2MjkxNDgwZTU1NWY3Y2RhODE4NDNiIHN0YXJ0CmMwNzc0MTI1MTY3ZDBkZjU0YTFmOTA2ODg2M2YwNWY5ZjIwY2I2ODEgcmVmcy9oZWFkcy9zd2FybS94CgpQQUNLAAAAAgAAAASwgIAEeNrtwTEBAAAAwqD1T20IX6AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD4DAPAAAfuAA54PlqKiU7Fzy0W0GGggml0EPhQ3eNrtwkENACAMBLCENw+kTAKiEHBBGdLmgzRtsm+S+RYAAAAAAPCbcaoBpW3EfKQEeNozNDAwMzFRSEosTmWYxz9t0aLgjcWnXbdIZCjMimWxEzE3hMpnphuAAMPntz49uuvNAk+InplwWnqX+ZtIIS8ABWwYDpQLeNqNyk0KAjEMQOF9T9G9IP1JmxREvErTZrDgzEjJiMcXwQP4Ft/q6RSxDKkiOfBVKKQmRUqEGAOChBKYJWb2ktA865RNbewICwWB3B02KsA5FA/kJKW0YOuVPEFkUw+979OqvehNz2N71cfoV+vR/bKnr6bt6zpU5Y/VvM0H7Toxn+VUVMhRGLBQ6tXpaf5D9mY8vRg+' | base64 -d >\"$1/bundle\"", why: "over limit 134217728"),
   ])?
   let seconds = (time.monotonic()? - began) / 1000000000
@@ -163,14 +203,31 @@ proc sizes(rig: Rig) -> Result[Unit, Error] {
 
 # Git is started by a program that writes down what it gets.
 proc surroundings(rig: Rig) -> Result[Unit, Error] {
-  let _ = shell(rig, r"""mkdir "$1/bin"; printf '#!/bin/sh\n{ env; ulimit -t; } >>"%s/seen"\nexec "%s" "$@"\n' "$1" "$(command -v git)" >"$1/bin/git"; chmod 755 "$1/bin/git" """)?
+  let _ = shell(rig, r"""mkdir "$1/bin" "$1/slow"; printf '#!/bin/sh\nenv >>"%s/seen"\nexec "%s" "$@"\n' "$1" "$(command -v git)" >"$1/bin/git"
+printf '#!/bin/sh\nsleep 2\nexec "%s" "$@"\n' "$(command -v git)" >"$1/slow/git"; chmod 755 "$1/bin/git" "$1/slow/git" """)?
   let watched = Rig(state: rig.state, base: rig.base, clean: rig.clean, hostile: rig.hostile.set("PATH", f"{rig.state}/bin:{rig.clean["PATH"]}"))
-  expect("a commit arrives through it", brought(watched, "commit $empty")? == "")?
+  expect("commits with many directories arrive", brought(watched, "commit \"$(for number in $(seq 200); do directory $number \"$(file $number | tree)\"; done | tree)\"")? == "")?
   let seen = fp"{rig.state}/seen".read_text()?.lines()
-  let allowed = ["PATH", "TMPDIR", "LC_ALL", "GIT_CONFIG_NOSYSTEM", "GIT_CONFIG_GLOBAL", "GIT_TERMINAL_PROMPT", "GIT_ALLOC_LIMIT", "PWD", "SHLVL", "OLDPWD", "_"]
-  for line in seen { expect(f"Git gets only what it needs: {line}", line == "120" or line.split("=", 1)[0] in allowed or line.split("=", 1)[0].starts_with("__CF")) ? }
-  expect("with a limit on the processor's time, and on each allocation", "120" in seen and "GIT_ALLOC_LIMIT=128m" in seen and "GIT_CONFIG_GLOBAL=/dev/null" in seen)?
-  print "ok: Git on this machine gets no setting of its caller, and has limits"
+  let started = [line for line in seen if line.starts_with("GIT_ALLOC_LIMIT=")]
+  expect(f"Git is not started for each of them, but {started.len()} times", started.len() < 25)?
+  expect("each time with a limit on an allocation", [line for line in started if line != "GIT_ALLOC_LIMIT=128m"].is_empty())?
+  for name in ["GIT_DIR", "GIT_WORK_TREE", "GIT_OBJECT_DIRECTORY", "GIT_CONFIG_COUNT"] { expect(f"and without {name} of the caller", [line for line in seen if line.starts_with(f"{name}=")].is_empty())? }
+  expect("only one reads the owner's settings, to find the hooks", [line for line in seen if line == "GIT_CONFIG_GLOBAL=/dev/null"].len() == started.len() - 1)?
+  let large = shell(rig, "head -c 67108865 /dev/zero | git -C \"$1/other\" hash-object -w --stdin")?.trim()
+  match host_git.said(host_git.Repository(place: fp"{rig.state}/other", scratch: rig.state, deadline: time.monotonic()? + 60000000000), ["cat-file", "blob", large]) {
+    Ok(_) => expect("what Git prints is limited", false)?
+    Err(failure) => expect(f"what Git prints is limited: {failure.message}", "printed more than 67108864 bytes" in failure.message)?
+  }
+  let late = env ({PATH: f"{rig.state}/slow:{rig.clean["PATH"]}"}) {
+    let repository = host_git.Repository(place: fp"{rig.state}/here", scratch: rig.state, deadline: time.monotonic()? + 3000000000)
+    let _ = host_git.said(repository, ["rev-parse", "HEAD"])?
+    host_git.said(repository, ["rev-parse", "HEAD"])
+  }?
+  match late {
+    Ok(_) => expect("two commands share one deadline", false)?
+    Err(failure) => expect(f"two commands share one deadline: {failure.message}", "time for all of its checks is over" in failure.message)?
+  }
+  print "ok: Git on this machine gets no setting of its caller, is started a few times, and has limits"
   Ok()
 }
 
@@ -251,7 +308,9 @@ git clone -q source here; git init -q other; git -C source rev-parse main""")?.t
   honest(rig)?
   wrong_bundles(rig)?
   repositories(rig)?
+  names(rig)?
   links(rig)?
+  hooks(rig)?
   sizes(rig)?
   surroundings(rig)?
   outer_limits(rig)?
