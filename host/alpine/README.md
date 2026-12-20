@@ -187,6 +187,22 @@ the user reach the ctrs engine with no environment set. Its verify step runs
 Engine stays installed and enabled until its services move; ctrs is the
 `docker` on a provisioned host, not Docker Engine.
 
+The same base installs the OpenRC service `experimental-cgroup` (`services/experimental-cgroup`,
+configured by `/etc/conf.d/experimental-cgroup`, which names the configured user), enabled in
+`default` before `smolrunners`. It creates `/sys/fs/cgroup/experimental` with `memory.max` 24G,
+`memory.high` 22G, `memory.swap.max` 0, `cpu.weight` 50 and `pids.max` 32768, and the children
+`niceforge` (root-owned; its `memory.max` is the smolrunners ledger total) and `bench`, `agent`
+and `qualification` (delegated to the user). Starting it also remounts `/sys/fs/cgroup` with
+`memory_recursiveprot` (keeping `nsdelegate`), without which a parent's `memory.low` protects
+nothing below it, and fails when the remount fails. Experimental workloads join it through
+`doas smolrunners-launcher --cgroup /sys/fs/cgroup/experimental/<class>/<leaf>`. Every
+write is idempotent and stopping the service leaves the tree and its tasks. The `ctrs` service
+sets `memory.low` 4G and `cpu.weight` 1000 on its service cgroup and, once the engine has created them
+(it waits up to 30 s), on its container cgroups. The engine keeps its default OOM score, so ad-hoc
+containers stay killable; earlyoom's avoid rule is the process-level backstop for the production
+services. It replaces `/etc/local.d/qualification-cgroup.start`, which the owner removes
+from the host.
+
 Provisioning creates an unencrypted Ed25519 GitHub key at `~/.ssh/github` when
 that path is unused. It prints the public key for you to add to GitHub and never
 prints or uploads the private key. The preflight check compares the key type and

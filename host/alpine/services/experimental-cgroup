@@ -1,0 +1,81 @@
+#!/sbin/openrc-run
+description="Create the experimental cgroup v2 budget tree"
+
+: "${experimental_root:=/sys/fs/cgroup}"
+: "${experimental_owner:=josh}"
+: "${experimental_memory_max:=24G}"
+: "${experimental_memory_high:=22G}"
+: "${experimental_cpu_weight:=50}"
+: "${experimental_pids_max:=32768}"
+: "${experimental_niceforge_memory_max:=16G}"
+: "${experimental_delegated:=bench agent qualification}"
+: "${experimental_mounts:=/proc/mounts}"
+
+depend() {
+	need cgroups
+	before smolrunners
+}
+
+put() {
+	printf '%s\n' "$1" >"$2" || {
+		eerror "cannot write $1 to $2"
+		return 1
+	}
+}
+
+controllers() {
+	put "+cpu +memory +pids" "$1/cgroup.subtree_control"
+}
+
+# memory.low on a cgroup protects the cgroups below it only on a hierarchy mounted with
+# memory_recursiveprot, which the ctrs service's memory.low relies on. Remounting must name the
+# options already in force, because a remount sets exactly the options it is given.
+recursiveprot() {
+	options=$(awk -v root="$experimental_root" '$2 == root && $3 == "cgroup2" { print $4 }' "$experimental_mounts")
+	if [ -z "$options" ]; then
+		eerror "$experimental_root is not a cgroup2 mount"
+		return 1
+	fi
+	case ",$options," in
+		*,memory_recursiveprot,*) return 0 ;;
+	esac
+	keep=$(printf '%s\n' "$options" | tr ',' '\n' | awk '$0 == "nsdelegate" || $0 == "memory_localevents" { printf "%s,", $0 }')
+	mount -o "remount,${keep}memory_recursiveprot" "$experimental_root" || {
+		eerror "cannot remount $experimental_root with memory_recursiveprot"
+		return 1
+	}
+}
+
+# Every write is idempotent. Stopping leaves the tree and every task in it.
+start() {
+	top="$experimental_root/experimental"
+	if ! uid=$(id -u "$experimental_owner") || ! gid=$(id -g "$experimental_owner"); then
+		eerror "experimental_owner $experimental_owner is not a user"
+		return 1
+	fi
+	ebegin "Creating $top"
+	mkdir -p "$top" &&
+		put "$experimental_memory_max" "$top/memory.max" &&
+		put "$experimental_memory_high" "$top/memory.high" &&
+		put 0 "$top/memory.swap.max" &&
+		put "$experimental_cpu_weight" "$top/cpu.weight" &&
+		put "$experimental_pids_max" "$top/pids.max" &&
+		controllers "$top" &&
+		mkdir -p "$top/niceforge" &&
+		put "$experimental_niceforge_memory_max" "$top/niceforge/memory.max" &&
+		controllers "$top/niceforge"
+	status=$?
+	for class in $experimental_delegated; do
+		[ "$status" -eq 0 ] || break
+		mkdir -p "$top/$class" &&
+			controllers "$top/$class" &&
+			chown "$uid:$gid" "$top/$class" "$top/$class/cgroup.procs" "$top/$class/cgroup.threads" "$top/$class/cgroup.subtree_control"
+		status=$?
+	done
+	[ "$status" -ne 0 ] || recursiveprot
+	eend "$?"
+}
+
+stop() {
+	einfo "Leaving the experimental cgroup tree and its tasks in place"
+}

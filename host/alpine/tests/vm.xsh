@@ -43,6 +43,7 @@ const SERVER_FILES = [
   "host/alpine/config/sudo",
   "host/alpine/config/sysctl.conf",
   "host/alpine/services/ctrs",
+  "host/alpine/services/experimental-cgroup",
 ]
 const DESKTOP_FILES = [
   "host/alpine/packages-desktop.txt",
