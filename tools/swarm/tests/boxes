@@ -60,6 +60,8 @@ EOF
     exec 3<&0
     BOXES_ENVIRONMENT=$name PATH=$state/$name/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin "$@" <&3 3<&- >"$held/out" &
     command=$!
+    # Only the command needs a group of its own. sh with job control complains when a child changes its group first.
+    set +m
     if [ "$bytes" -eq 0 ]; then cat; else head -c "$((bytes + 1))"; fi <"$held/out" >"$held/kept" &
     reader=$!
     began=$(date +%s)
