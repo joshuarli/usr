@@ -6,14 +6,14 @@ const USAGE = """usage: sweep [-h] [-n] [--days DAYS] [-j JOBS]
 """
 const HELP = """usage: sweep [-h] [-n] [--days DAYS] [-j JOBS]
 
-Clean npm's download cache, prune uv and Go build caches, remove old Git-ignored project caches, and run git gc in Git repositories under HOME. Project caches include node_modules (with a lockfile), .mypy_cache, .pytest_cache, .ruff_cache, .parcel-cache, .zig-cache, zig-cache (with build.zig) and target (with Cargo.toml). Discovery skips hidden directories other than .work, ~/Library and other volumes. On macOS it also skips ~/Desktop, ~/Documents, ~/Downloads, ~/Movies, ~/Music and ~/Pictures. Project caches under .work are removed regardless of age. Bare repositories are included; linked worktrees sharing one object store are collected once. A nested repository whose files are tracked by an enclosing repository is skipped. uv, Go cache and Git repository locations must resolve inside HOME. Discovery requires fd.
+Clean npm's download cache, prune uv and Go build caches, remove old Git-ignored project caches, and run git gc in Git repositories under HOME. Project caches include node_modules (with a lockfile), .mypy_cache, .pytest_cache, .ruff_cache, .parcel-cache, .zig-cache, zig-cache (with build.zig) and target (with Cargo.toml). Discovery skips hidden directories other than .work, ~/Library and other volumes. On macOS it also skips ~/Desktop, ~/Documents, ~/Downloads, ~/Movies, ~/Music and ~/Pictures. Project caches under .work are removed regardless of age. Bare repositories are included; linked worktrees sharing one object store are collected once. A nested repository whose files are tracked by an enclosing repository is skipped. uv, Go cache and Git repository locations must resolve inside HOME.
 
 options:
   -h, --help       show this help message and exit
   -n, --dry-run    preview without changing files
   --days DAYS      minimum age of Go and project caches outside .work
                    (default: 7)
-  -j, --jobs JOBS  parallel scan, project and Git workers (default: 4)
+  -j, --jobs JOBS  parallel project and Git workers (default: 4)
 
 Examples
   sweep --dry-run

@@ -4,7 +4,7 @@ case ${1:-} in
     -h|--help)
         printf '%s\n' 'usage: ecount'
         cat <<'HELP'
-Count files by extension in the current directory using fd.
+Count files by extension in the current directory, skipping hidden and ignored files.
 
   -h, --help  show this help
 
@@ -33,7 +33,7 @@ interrupt() {
 trap 'interrupt HUP' HUP
 trap 'interrupt INT' INT
 trap 'interrupt TERM' TERM
-fd --color=never -tf >"$scratch/files"
+rg --files >"$scratch/files" || [ "$?" -eq 1 ]
 awk -F. 'NF > 1 {print tolower($NF)}' "$scratch/files" >"$scratch/extensions"
 sort "$scratch/extensions" >"$scratch/sorted"
 uniq -c "$scratch/sorted" >"$scratch/counts"
