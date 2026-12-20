@@ -21,7 +21,7 @@ function textField(label: string, name: string, maxLength: number, description?:
     decode: (value: unknown) => requiredText(value, name, maxLength) }
 }
 const FIELDS = {
-  cwd: textField("CWD", "cwd", 32000, "For start: root of an EXISTING clean, separate git worktree under <repo>/.work/wt/<name>; for session commands: the repository primary checkout or the session's own worktree. Parent creates and owns it; relative paths resolve against the process cwd."),
+  cwd: textField("CWD", "cwd", 32000, "For start (required): root of an EXISTING clean, separate git worktree under <repo>/.work/wt/<name>; for other commands: the repository primary checkout or the session's own worktree, by default the bridge process's cwd. Parent creates and owns it; relative paths resolve against the process cwd."),
   title: textField("TITLE", "title", 100, "Short scoped task name"),
   tier: { label: "TIER", schema: { type: "string", minLength: 1, maxLength: Math.max(...BRIDGE_TIERS.map(value => value.length)), enum: BRIDGE_TIERS }, file: undefined,
     decode: (value: unknown): BridgeTier => { if (!isBridgeTier(value)) throw new Error("Unknown bridge tier"); return value } },
@@ -72,8 +72,13 @@ export const COMMANDS: Record<CommandName, {
   },
   cancel: {
     tool: "worker_cancel", cli: "cancel", fields: ["cwd", "session_id"],
-    description: "Interrupt this owned usr worker session. Never delete the worktree or branch; parent preserves and reviews its changes. A worker that already ended at a provider usage limit with partial edits (blocked_partial_work) is not signaled; the call releases the worktree lease instead, after you preserve the work.",
+    description: "Interrupt this owned usr worker session. Never delete the worktree or branch; parent preserves and reviews its changes. A worker that already ended at a provider usage limit with partial edits (blocked_partial_work) is not signaled; the call releases the worktree lease instead, after you preserve the work. A session whose admission never started a worker (blocked_admission) is released the same way.",
   },
+}
+
+/** A start names its lane's worktree; every other command may use the directory the bridge runs in. */
+function requiredFields(name: CommandName): readonly Field[] {
+  return COMMANDS[name].fields.filter(field => name === "start" || field !== "cwd")
 }
 
 export function toolSchema(name: CommandName) {
@@ -82,7 +87,7 @@ export function toolSchema(name: CommandName) {
     extend_attempts: { type: "integer", minimum: 1, maximum: 2 }, extension_reason: { type: "string", minLength: 1, maxLength: 2000, pattern: "\\S" },
   } : {}) }
   return { type: "object", properties,
-    required: fields, ...(name === "resume" ? { dependentRequired: { extend_attempts: ["extension_reason"], extension_reason: ["extend_attempts"] } } : {}), additionalProperties: false }
+    required: requiredFields(name), ...(name === "resume" ? { dependentRequired: { extend_attempts: ["extension_reason"], extension_reason: ["extend_attempts"] } } : {}), additionalProperties: false }
 }
 export function usage(name: CommandName): string {
   const { cli, fields } = COMMANDS[name]
@@ -103,13 +108,13 @@ function objectArgument(value: unknown): unknown {
 export function decodeCommand(name: CommandName, args: unknown): Command {
   if (!isRecord(args)) throw new Error("Tool arguments must be an object")
   const fields = COMMANDS[name].fields
-  for (const field of fields) {
+  for (const field of requiredFields(name)) {
     if (!Object.hasOwn(args, field)) throw new Error("Missing tool argument: " + field)
   }
   for (const key of Object.keys(args)) {
     if (!fields.some(field => field === key) && !(name === "resume" && (key === "extend_attempts" || key === "extension_reason"))) throw new Error("Unknown tool argument: " + key)
   }
-  const dir = FIELDS.cwd.decode(args.cwd)
+  const dir = FIELDS.cwd.decode(Object.hasOwn(args, "cwd") ? args.cwd : process.cwd())
   switch (name) {
     case "model_check": return { name, cwd: dir, tier: FIELDS.tier.decode(args.tier) }
     case "start": {
