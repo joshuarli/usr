@@ -310,7 +310,7 @@ export proc check_output_rule(rule: Rule, stdout: Bytes) -> Result[Unit, Error] 
     }
     "shellrule_denied" => {
       let edit_tool = "your edit tool (Edit, apply_patch or edit_file)"
-      let replacements: Map[Str] = {grep: "rg", egrep: "rg", fgrep: "rg", find: "fd", jq: "jaq", "pkill -f": "spkill PATTERN", "sed -i": edit_tool, "perl -i": edit_tool}
+      let replacements: Map[Str] = {grep: "rg", egrep: "rg", fgrep: "rg", find: "fd", jq: "jaq", "pkill -f": "spkill PATTERN", "sed -i": edit_tool, "perl -i": edit_tool, yes: "printf 'y\\n'"}
       let instead = replacements[rule.deny]
       let data = hook_json(stdout)?
       if !map_keys_exact(data, ["hookSpecificOutput"]) {
@@ -1006,6 +1006,8 @@ proc shellrule_cases() -> List[Case] {
   out = out.push(bash_case("grep-before-unclosed-quote", "grep foo file; echo 'x", shellrule_rule("grep")))
   out = out.push(bash_case("pkill-full", "cd x && pkill -9 -f 'qemu-system.*stats'", shellrule_rule("pkill -f")))
   out = out.push(bash_case("pkill-exact", "pkill -x server", allow))
+  out = out.push(bash_case("yes-background", "for i in 1 2 3; do yes > /dev/null & done", shellrule_rule("yes")))
+  out = out.push(bash_case("yes-word", "echo yes", allow))
   out = out.push(bash_case("sed-in-place", "sed -i.bak 's/a/b/' file", shellrule_rule("sed -i")))
   out = out.push(bash_case("perl-in-place", "cd x && perl -pi -e 's/a/b/' file", shellrule_rule("perl -i")))
   out = out.push(bash_case("sed-print", "sed -n '10,20p' file", allow))
