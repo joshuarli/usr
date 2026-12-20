@@ -86,28 +86,6 @@ proc failed_command(argv: List[Str], code: Int) -> Error {
   NodeError.Failed(f"command failed ({code}): {argv.join(separator: " ")}")
 }
 
-proc digits(part: Str) -> Bool {
-  part != "" and part.delete("0123456789") == ""
-}
-
-proc version_parts(value: Str) -> List[Int] {
-  [if digits(part) { part.parse_int() ?? 0 } else { 0 } for part in value.split(".")]
-}
-
-proc version_at_least(have: Str, need: Str) -> Bool {
-  var left = version_parts(have)
-  var right = version_parts(need)
-  while left.len() < right.len() { left = left.push(0) }
-  while right.len() < left.len() { right = right.push(0) }
-  var index = 0
-  while index < left.len() {
-    if left[index] > right[index] { return true }
-    if left[index] < right[index] { return false }
-    index += 1
-  }
-  true
-}
-
 proc valid_version(version: Str) -> Result[Bool, Error] {
   Ok(regex.compile("^[0-9]+\\.[0-9]+\\.[0-9]+([.-][A-Za-z0-9.-]+)?$")?.matches(version))
 }
@@ -115,7 +93,7 @@ proc valid_version(version: Str) -> Result[Bool, Error] {
 proc node_meets_minimum(search: Str) -> Result[Bool, Error] {
   return Ok(false) when which(search, "node") == null
   let ran = named(search, "node", ["node", "-p", "process.versions.node"], {})?
-  Ok(ran.code == 0 and version_at_least(ran.out.trim(), NODE_MINIMUM))
+  Ok(ran.code == 0 and sync_release.version_at_least(ran.out.trim(), NODE_MINIMUM))
 }
 
 proc npm_view(search: Str, spec: Str) -> Result[Str, Error] {
@@ -634,14 +612,12 @@ proc install_pnpm(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
   let metadata = match env.get("USR_PNPM_RELEASE_METADATA") {
     Ok(supplied) => supplied
     Err(_) => {
-      # Discover the newest release from the Atom feed, then read that
-      # release's document by tag; releases/latest exhausts the
-      # unauthenticated API rate limit on fresh hosts.
-      var found = ""
-      for tag in sync_release.release_tags("https://github.com/pnpm/pnpm/releases.atom", "v", "")? {
-        if regex.compile("^v[0-9]+\\.[0-9]+\\.[0-9]+$")?.matches(tag) { found = tag; break }
+      let feed = match sync_fetch.get("https://github.com/pnpm/pnpm/releases.atom", 16777216) {
+        Ok(response) => response.body.utf8() ?? ""
+        Err(failure) => { return unchecked(site, "pnpm", f"cannot fetch pnpm release metadata: {fetch_failure(failure)}") }
       }
-      if found == "" { return unchecked(site, "pnpm", "cannot fetch pnpm release metadata: no release in the Atom feed") }
+      let found = sync_release.newest_stable(feed)?
+      if found == "" { return unchecked(site, "pnpm", "cannot fetch pnpm release metadata: no stable release in the Atom feed") }
       match sync_fetch.get(f"https://api.github.com/repos/pnpm/pnpm/releases/tags/{found}", 16777216) {
         Ok(response) => response.body.utf8() ?? ""
         Err(failure) => { return unchecked(site, "pnpm", f"cannot fetch pnpm release metadata: {fetch_failure(failure)}") }
@@ -898,7 +874,7 @@ proc install_agent_browser(site: sync_locked.Site) -> Result[sync_locked.Effect,
   if !usable or !regex.compile("^v[0-9]+\\.[0-9]+\\.[0-9]+$")?.matches(tag) {
     return unchecked(site, "agent-browser", f"the latest release has no usable SHA-256 for {asset}")
   }
-  if !version_at_least(tag[1..], "0.43.0") {
+  if !sync_release.version_at_least(tag[1..], "0.43.0") {
     return unchecked(site, "agent-browser", f"latest release {tag} is older than the required v0.43.0")
   }
   let record = f"{tag}:{expected}"
