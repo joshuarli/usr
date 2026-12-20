@@ -55,7 +55,7 @@ test("malformed arguments are refused before any value reaches the bridge", () =
     ["start", { ...valid, cwd: " " }, /Invalid cwd/], ["start", { ...valid, tier: "god" }, /Unknown bridge tier/],
     ["start", { ...valid, title: "" }, /Invalid title/], ["start", { ...valid, brief: "x".repeat(32001) }, /Invalid brief/],
     ["start", { ...valid, scope: { ...valid.scope, extra: true } }, /Unknown scope field: extra/],
-    ["start", { ...valid, scope: { ...valid.scope, stop_on: ["scope", 1] } }, /stop_on must be one non-empty string, or a list of non-empty strings, of at most 2000 characters in total, such as "Stop on: ambiguity; new dependency; \.\.\."/],
+    ["start", { ...valid, scope: { ...valid.scope, stop_on: ["scope", 1] } }, /stop_on must be one non-empty string, or a list of at most 20 non-empty strings, of at most 2000 characters in total, such as "Stop on: ambiguity; new dependency; \.\.\."/],
     ["start", { title: "t", tier: "scout", scope: valid.scope, brief: "b" }, /Missing tool argument: cwd/],
     ["start", { ...valid, tier: "worker" }, /scouts are read-only|writers need/],
     ["model_check", { cwd: "/w" }, /Missing tool argument: tier/],

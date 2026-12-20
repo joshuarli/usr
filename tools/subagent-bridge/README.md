@@ -136,7 +136,7 @@ The Pi fallback is a real subagent runtime, not a prompt-only coordination promi
 - `attempt_limit`: 1 or 2, with the second only for a justified same-scope correction.
 - `stop_on`: ambiguity, new dependencies, scope or contract changes, unavailable proof. One string, or a list of strings that is stored joined with `; `.
 
-Invalid scope fields name the field, its expected type and limits, and show a one-line valid example (for example `stop_on must be one non-empty string, or a list of non-empty strings, of at most 2000 characters in total, such as "Stop on: ambiguity; new dependency; ..."`).
+Invalid scope fields name the field, its expected type and limits, and show a one-line valid example (for example `stop_on must be one non-empty string, or a list of at most 20 non-empty strings, of at most 2000 characters in total, such as "Stop on: ambiguity; new dependency; ..."`).
 
 When no route accepts the assignment, `worker_start` fails and releases the worktree lease, so the same worktree can be started again. A failure after a launch was attempted keeps the lease, because a worker may exist.
 
