@@ -21,6 +21,15 @@ Next: 234
 - **Effort:** S
 - **Blocked by:** hardware: a macOS arm64 host to reproduce the spawn failure
 
+### USR-234 · P2 · subagent-bridge leaves a blocked_admission lease on every failed admission
+
+- **Area:** Tools · subagent-bridge
+- **Where:** tools/subagent-bridge (worker_start admission, lease ownership)
+- **Problem:** When `worker_start` fails during admission (route 429, OpenCode Go monthly exhaustion), the session stays `blocked_admission` with `owner_active: true` and holds the worktree, so the next `worker_start` there fails with "Worktree already has active worker". `worker_cancel` does not release it and `worker_resume` cannot extend it ("No native subagent run identity"). On 2026-12-20 this stranded usr `vm-checkpoints`, `vm-checkpoints-b`, `vm-ckpt`, `vm-ckpt2` and `vm-ckpt3`, stats `sig-3` and Stuff `producer-v030`; each retry needed a fresh worktree.
+- **Recommendation:** Release the lease when admission fails before the worker starts (the worktree is verified untouched at that point), and let `worker_cancel` release a `blocked_admission` session. Add a regression that a failed admission leaves the worktree startable.
+- **Fix with:** root-cause
+- **Effort:** S
+
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
 
 - **Area:** rust toolchain
