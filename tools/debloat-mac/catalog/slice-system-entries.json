@@ -1,0 +1,1064 @@
+[
+ {
+  "id": "com.apple.DiskArbitrationAgent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:system 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Plist Program is DiskArbitrationAgent with MachServices com.apple.DiskArbitration.DiskArbitrationAgent."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": "Disk Arbitration user agent notifying of disk/media events.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.FilesystemMetadataSnapshotService",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:system 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:CFBundleIdentifier",
+   "detail": "XPC bundle PrivateFrameworks/DiskSpaceDiagnostics.framework/Versions/A/XPCServices/FilesystemMetadataSnapshotService.xpc (CFBundleIdentifier=com.apple.FilesystemMetadataSnapshotService, CFBundleExecutable=FilesystemMetadataSnapshotService, XPCService.ServiceType=System)."
+  },
+  "capabilities": [
+   "desktop",
+   "diagnostics",
+   "filesystem",
+   "hardware",
+   "telemetry"
+  ],
+  "purpose": "Snapshots filesystem metadata for disk-space diagnostics.",
+  "necessity": "essential",
+  "control": "unavailable",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.StorageManagement.CloudStorageHelper",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:system 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:CFBundleIdentifier",
+   "detail": "XPC bundle PrivateFrameworks/StorageManagement.framework/Versions/A/XPCServices/CloudStorageHelper.xpc (CFBundleIdentifier=com.apple.StorageManagement.CloudStorageHelper, CFBundleExecutable=CloudStorageHelper, XPCService.ServiceType=Application)."
+  },
+  "capabilities": [
+   "cloud",
+   "desktop",
+   "filesystem",
+   "hardware",
+   "networking"
+  ],
+  "purpose": "Cloud storage helper for Storage Management.",
+  "necessity": "shared",
+  "control": "unavailable",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.StorageManagement.MessagesHelper",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:system 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:CFBundleIdentifier",
+   "detail": "XPC bundle PrivateFrameworks/StorageManagement.framework/Versions/A/XPCServices/MessagesHelper.xpc (CFBundleIdentifier=com.apple.StorageManagement.MessagesHelper, CFBundleExecutable=MessagesHelper, XPCService.ServiceType=Application)."
+  },
+  "capabilities": [
+   "desktop",
+   "filesystem",
+   "hardware",
+   "media",
+   "networking"
+  ],
+  "purpose": "Messages helper for Storage Management.",
+  "necessity": "optional",
+  "control": "unavailable",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.StorageManagement.Service",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:system 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs StorageManagementService with WorkingDirectory /tmp and exports com.apple.StorageManagement.Service."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": "Storage management service reporting and managing disk usage.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.StorageManagementUIHelper",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:system 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program | plist:MachServices",
+   "detail": "Plist runs STMUIHelper from StorageManagement and exports com.apple.STMUIHelper."
+  },
+  "capabilities": [
+   "filesystem",
+   "desktop"
+  ],
+  "purpose": "User interface helper for Storage Management recommendations.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.TMHelperAgent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:system 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Focus & Misc | plist:ProgramArguments",
+   "detail": "lean.xsh lists it under Focus & Misc and the plist runs TMHelperAgent from TimeMachine."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": "Time Machine helper presenting backup notifications and status.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.apfsd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:system 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh PRESERVE_SECTIONS Verify: Disk & Filesystem | plist:ProgramArguments",
+   "detail": "lean.xsh preserves it under Disk & Filesystem and the plist runs /usr/libexec/apfsd."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": "APFS filesystem daemon managing APFS volumes.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.apfsuseragent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:system 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments | plist:MachServices",
+   "detail": "Plist runs APFSUserAgent and exports an apfsuseragent notification delegate."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": "User agent presenting APFS-related user notifications.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.autofsd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:system 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program | plist:KeepAlive",
+   "detail": "Plist runs /usr/libexec/autofsd with KeepAlive true."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": "autoFS daemon mounting filesystems on demand via automount maps.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.automountd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:system 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program | plist:MachServices",
+   "detail": "Plist runs /usr/libexec/automountd and exports com.apple.automountd on host-special port 11."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": "Automounter daemon mounting filesystems for automount map entries.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.backupd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:system 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS System \u2014 Unused Services | plist:Program",
+   "detail": "Program is /System/Library/CoreServices/TimeMachine/backupd with backupd XPC Mach services."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": "Runs Time Machine backups of local data.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.backupd-helper",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:system 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS System \u2014 Unused Services | plist:ProgramArguments",
+   "detail": "Runs TimeMachine/backupd-helper -launchd with TMCacheDelete and backupd-helper status Mach services."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": "Supports Time Machine backupd, including cache deletion and status reporting.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.corestorage.corestoraged",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:system 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /usr/libexec/corestoraged."
+  },
+  "capabilities": [
+   "security",
+   "filesystem"
+  ],
+  "purpose": "CoreStorage daemon managing encrypted (FileVault/CoreStorage) volumes.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.corestorage.corestoragehelperd",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:system 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Plist plist:MachServices runs corestoragehelperd. MachServices include com.apple.corestorage.corestoragehelperd."
+  },
+  "capabilities": [
+   "security",
+   "filesystem"
+  ],
+  "purpose": "CoreStorage helper daemon (KeepAlive on .forceODFDESynchronize).",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.diskarbitrationd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:system 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh PRESERVE_SECTIONS Verify: Disk & Filesystem | plist:MachServices",
+   "detail": "Lean preserves this label as Disk Arbitration; plist Program is diskarbitrationd with KeepAlive."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": "Disk Arbitration daemon arbitrating disk/media access.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.diskimagescontroller",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:system 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:CFBundleIdentifier",
+   "detail": "XPC bundle PrivateFrameworks/DiskImages2.framework/Versions/A/XPCServices/diskimagescontroller.xpc (CFBundleIdentifier=com.apple.diskimagescontroller, CFBundleExecutable=diskimagescontroller, XPCService.ServiceType=Application)."
+  },
+  "capabilities": [
+   "desktop",
+   "filesystem",
+   "hardware",
+   "input",
+   "media"
+  ],
+  "purpose": "Disk image controller.",
+  "necessity": "shared",
+  "control": "unavailable",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.diskimagesiod",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:system 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Daemon /usr/libexec/diskimagesiod (user _diskimagesiod) exposing diskimagesiod.xpc and cachedelete. | also: Plist Program is diskimagesiod with MachServices com.apple.diskimagesiod.xpc."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": "Mounts and manages disk images (DMG) for the user.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.diskimagesiod.ram",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:system 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Daemon runs /usr/libexec/diskimagesiod --ram exposing com.apple.diskimagesiod.ram.xpc. | also: Plist Program is diskimagesiod --ram with MachServices com.apple.diskimagesiod.ram.xpc."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": "Creates RAM disk images.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.diskimagesiod.spb",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:system 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Daemon runs /usr/libexec/diskimagesiod exposing diskimagesiod.spb.xpc and rootcopy.xpc. | also: Plist Program is diskimagesiod with MachServices com.apple.diskimagesiod.spb.xpc and rootcopy.xpc."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": "Handles disk-image special-purpose bundles and root-copy operations.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.diskimagespawner",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:system 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Daemon runs diskimagespawner (user root) exposing com.apple.diskimagespawner.xpc. | also: Plist Program is diskimagespawner with MachServices com.apple.diskimagespawner.xpc."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": "Spawns disk image I/O helpers on demand.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.diskmanagementstartup",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:system 2026-12-20",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:Program",
+   "detail": "Plist Program is diskmanagementstartup gated on a Boot Camp cleanup PathState; purpose is not confirmed from the plist alone."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": null,
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.diskspaced",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:system 2026-12-20",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:MachServices",
+   "detail": "Plist Program is diskspaced from StorageManagement.framework with MachServices com.apple.diskspaced."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": "Disk space management agent reporting storage pressure.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.filesystems.fskitd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:system 2026-12-20",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:MachServices",
+   "detail": "Plist Program is fskitd with MachServices com.apple.filesystems.fskitd."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": "File system kit daemon (fskitd) for third-party file systems.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.filesystems.lifs.userfsd.UVFSService",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:system 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:CFBundleIdentifier",
+   "detail": "XPC bundle PrivateFrameworks/UVFSXPCService.framework/Versions/A/XPCServices/UVFSService.xpc (CFBundleIdentifier=com.apple.filesystems.lifs.userfsd.UVFSService, CFBundleExecutable=UVFSService, XPCService.ServiceType=Application)."
+  },
+  "capabilities": [
+   "desktop",
+   "filesystem",
+   "hardware"
+  ],
+  "purpose": "UserFS service.",
+  "necessity": "shared",
+  "control": "unavailable",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.filesystems.netfs.PlugInLibraryService",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:system 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:CFBundleIdentifier",
+   "detail": "XPC bundle Frameworks/NetFS.framework/Versions/A/XPCServices/PlugInLibraryService.xpc (CFBundleIdentifier=com.apple.filesystems.netfs.PlugInLibraryService, CFBundleExecutable=PlugInLibraryService, XPCService.ServiceType=Application)."
+  },
+  "capabilities": [
+   "desktop",
+   "filesystem",
+   "hardware"
+  ],
+  "purpose": "NetFS plugin-library service.",
+  "necessity": "shared",
+  "control": "unavailable",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.filesystems.userfs_helper",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:system 2026-12-20",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:MachServices",
+   "detail": "Plist Program is userfs_helper from UserFS.framework with matching MachServices."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": "UserFS helper for user file system operations.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.filesystems.userfsd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:system 2026-12-20",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:Program",
+   "detail": "Plist Program is userfsd -c -S from UserFS.framework with MachServices com.apple.filesystems.userfsd."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": "UserFS daemon managing user file systems.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.fseventsd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:system 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Plist Program is fseventsd with KeepAlive, RunAtLoad and MachServices com.apple.FSEvents."
+  },
+  "capabilities": [
+   "filesystem",
+   "spotlight"
+  ],
+  "purpose": "File system events daemon (fseventsd) reporting file changes.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.fskit.fskit_agent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:system 2026-12-20",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /usr/libexec/fskit_agent. MachServices include com.apple.fskit.fskit_agent."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": "File System Kit user agent.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.fskit.fskit_helper",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:system 2026-12-20",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /usr/libexec/fskit_helper. MachServices include com.apple.fskit.fskit_helper."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": "File System Kit system helper daemon.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.mobile.storage_mounter",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:system 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /usr/libexec/MobileStorageMounter. MachServices include com.apple.mobile.storage_mounter.xpc."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": "Mobile storage mounter (MobileStorageMounter).",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.netbiosd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:system 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS System \u2014 Unused Services | plist:Sockets",
+   "detail": "DISABLE_SECTIONS lists it under System \u2014 Unused Services; plist runs /usr/sbin/netbiosd as _netbios with netbios-dgm and netbios-ns UDP sockets."
+  },
+  "capabilities": [
+   "networking"
+  ],
+  "purpose": "NetBIOS datagram and name-service daemon for legacy NetBIOS name resolution.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.nfsconf",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:system 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Daemon plist runs /sbin/mount_nfs configupdate with RunAtLoad true and no Mach services."
+  },
+  "capabilities": [
+   "networking",
+   "filesystem"
+  ],
+  "purpose": "Applies NFS configuration updates.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.nfsd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:system 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Daemon plist runs /sbin/nfsd, kept alive while /etc/exports exists."
+  },
+  "capabilities": [
+   "networking",
+   "filesystem"
+  ],
+  "purpose": "NFS server daemon sharing local filesystems over the network.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.revisiond",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:system 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Daemon plist runs revisiond from GenerationalStorage.framework with KeepAlive and RunAtLoad true, exporting com.apple.revisiond."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": "Generational-storage revision daemon for Time Machine-style snapshots.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.security.DiskUnmountWatcher",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:system 2026-12-20",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:Program",
+   "detail": "Plist Program is DiskUnmountWatcher from KerberosHelper; role inferred from name and framework."
+  },
+  "capabilities": [
+   "security"
+  ],
+  "purpose": "Watches disk unmounts to revoke Kerberos / security credentials tied to a volume.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.smb.preferences",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:system 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Daemon plist runs /usr/libexec/smb-sync-preferences with RunAtLoad true."
+  },
+  "capabilities": [
+   "networking"
+  ],
+  "purpose": "Synchronizes SMB preference settings when they change.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.smbd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:system 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Daemon plist runs /usr/sbin/smbd exporting com.apple.smbd."
+  },
+  "capabilities": [
+   "networking",
+   "filesystem"
+  ],
+  "purpose": "SMB file-sharing server daemon.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.startupdiskhelper",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:system 2026-12-20",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:MachServices",
+   "detail": "Plist Program is startupdiskhelper with MachServices com.apple.startupdiskhelper."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": "Startup disk helper for startup-disk selection.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.storage.spinandd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:system 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Daemon plist runs /usr/libexec/spinandd as _spinandd exporting com.apple.storage.spinandd."
+  },
+  "capabilities": [
+   "hardware"
+  ],
+  "purpose": "NAND storage health daemon.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.storagede.helper",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:system 2026-12-20",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:ProgramArguments",
+   "detail": "Daemon plist runs /usr/libexec/StorageDEHelper exporting com.apple.storagede.helper; purpose inferred from the StorageDEHelper name only."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": "Storage diagnostic/erase helper.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.storagekitd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:system 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Daemon plist runs /usr/libexec/storagekitd exporting com.apple.storagekitd and storagekitd.dm."
+  },
+  "capabilities": [
+   "filesystem",
+   "hardware"
+  ],
+  "purpose": "Storage Kit daemon managing disk images and storage devices.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.unmountassistant.sysagent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:system 2026-12-20",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist launches UASysAgent from UnmountAssistantAgent.app; the plist does not state its specific function."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": null,
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.unmountassistant.useragent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:system 2026-12-20",
+  "evidence": {
+   "kind": "inferred",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist launches UnmountAssistantAgent from UnmountAssistantAgent.app; the plist does not state its specific function."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": null,
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.xartstorageremoted",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:system 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Daemon plist runs /usr/libexec/xartstorageremoted with KeepAlive on crash and no Mach services; function not established from plist or seed."
+  },
+  "capabilities": [
+   "security"
+  ],
+  "purpose": null,
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "preference:com.apple.TimeMachine",
+  "disposition": "unknown",
+  "mechanism": "com.apple.TimeMachine",
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:system 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "well-known macOS behavior; plist present at /Library/Preferences/com.apple.TimeMachine.plist",
+   "detail": "TimeMachine plist exists on host but its contents were not probed; backup-domain identification is from well-known macOS behaviour. Mechanism: preference domain (key-level semantics researched separately)."
+  },
+  "capabilities": [
+   "filesystem"
+  ],
+  "purpose": "Time Machine backup settings.",
+  "necessity": "shared",
+  "control": "supported",
+  "qualification": "unverified"
+ }
+]

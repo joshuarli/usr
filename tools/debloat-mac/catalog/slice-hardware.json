@@ -1,0 +1,1724 @@
+[
+ {
+  "slice": "hardware",
+  "feature": "CoreAudio, video capture, power management, sensors, GPU/Metal",
+  "build": "27.2.1-26B131",
+  "configuration": [
+   {
+    "control": "cli",
+    "command": "pmset -b powernap 0",
+    "semantics": "lean.xsh PMSET_APPLY (battery): Power Nap off on battery. Tuned behaviour only; does not suppress powerd. Revert value 1.",
+    "scope": "system",
+    "evidence": "documented",
+    "persistence": "survives reboot",
+    "detail": "lean.xsh PMSET_APPLY Battery powernap 0 / PMSET_REVERT 1; host pmset -g custom shows powernap 0 on Battery."
+   },
+   {
+    "control": "cli",
+    "command": "pmset -b tcpkeepalive 0",
+    "semantics": "lean.xsh PMSET_APPLY (battery): TCP keepalive off on battery. Revert value 1.",
+    "scope": "system",
+    "evidence": "documented",
+    "persistence": "survives reboot",
+    "detail": "lean.xsh PMSET_APPLY Battery tcpkeepalive 0; host pmset -g shows tcpkeepalive 0."
+   },
+   {
+    "control": "cli",
+    "command": "pmset -b proximitywake 0",
+    "semantics": "lean.xsh PMSET_APPLY (battery): proximity wake off on battery. Revert value 1.",
+    "scope": "system",
+    "evidence": "documented",
+    "persistence": "survives reboot",
+    "detail": "lean.xsh PMSET_APPLY Battery proximitywake 0 / revert 1."
+   },
+   {
+    "control": "cli",
+    "command": "pmset -b womp 0",
+    "semantics": "lean.xsh PMSET_APPLY (battery): Wake-on-LAN off on battery. Revert value 1.",
+    "scope": "system",
+    "evidence": "documented",
+    "persistence": "survives reboot",
+    "detail": "lean.xsh PMSET_APPLY Battery womp 0; host pmset -g shows womp 0."
+   },
+   {
+    "control": "cli",
+    "command": "pmset -b ttyskeepawake 0",
+    "semantics": "lean.xsh PMSET_APPLY (battery): tty keep-awake off. Revert value 1.",
+    "scope": "system",
+    "evidence": "documented",
+    "persistence": "survives reboot",
+    "detail": "lean.xsh PMSET_APPLY Battery ttyskeepawake 0 / revert 1."
+   },
+   {
+    "control": "cli",
+    "command": "pmset -b hibernatemode 0",
+    "semantics": "lean.xsh PMSET_APPLY (battery): hibernatemode 0 on battery (no sleepimage writes); AC uses hibernatemode 3. Revert both scopes to 3.",
+    "scope": "system",
+    "evidence": "documented",
+    "persistence": "survives reboot",
+    "detail": "lean.xsh PMSET_APPLY Battery 0 / Charger 3; host pmset -g shows hibernatemode 0."
+   },
+   {
+    "control": "cli",
+    "command": "pmset -b displaysleep 2",
+    "semantics": "lean.xsh PMSET_APPLY (battery): display sleep after 2 minutes on battery. Revert value 5.",
+    "scope": "system",
+    "evidence": "documented",
+    "persistence": "survives reboot",
+    "detail": "lean.xsh PMSET_APPLY Battery displaysleep 2 / revert 5; host pmset -g custom Battery displaysleep 2."
+   },
+   {
+    "control": "cli",
+    "command": "pmset -b sleep 10",
+    "semantics": "lean.xsh PMSET_APPLY (battery): system sleep after 10 minutes on battery (revert also 10).",
+    "scope": "system",
+    "evidence": "documented",
+    "persistence": "survives reboot",
+    "detail": "lean.xsh PMSET_APPLY Battery sleep 10."
+   },
+   {
+    "control": "cli",
+    "command": "pmset -b standbydelayhigh 600",
+    "semantics": "lean.xsh PMSET_APPLY (battery): standby delay 600s (standbydelayhigh and standbydelaylow both 600; highstandbythreshold 50). Revert 86400/10800.",
+    "scope": "system",
+    "evidence": "documented",
+    "persistence": "survives reboot",
+    "detail": "lean.xsh PMSET_APPLY Battery standbydelayhigh/low 600; revert 86400/10800."
+   },
+   {
+    "control": "cli",
+    "command": "pmset -b autopoweroff 1",
+    "semantics": "lean.xsh PMSET_APPLY (battery): auto power-off enabled, delay 1800s. Revert delay 28800s.",
+    "scope": "system",
+    "evidence": "documented",
+    "persistence": "survives reboot",
+    "detail": "lean.xsh PMSET_APPLY Battery autopoweroff 1 / autopoweroffdelay 1800; revert delay 28800."
+   },
+   {
+    "control": "cli",
+    "command": "pmset -g",
+    "semantics": "Read-only report of effective power settings (host shows powernap 0, tcpkeepalive 0, womp 0, hibernatemode 0, displaysleep 2, lowpowermode 1 on battery). Not a suppression switch.",
+    "scope": "system",
+    "evidence": "observed",
+    "persistence": "survives reboot",
+    "detail": "Host pmset -g / pmset -g custom / pmset -g batt observed 2026-12-20."
+   },
+   {
+    "control": "gui",
+    "pane": "System Settings > Battery",
+    "semantics": "User-facing Low Power Mode / Power Mode (Performance vs Automatic) toggles. Host battery shows lowpowermode 1. Key-level preference semantics were not verified on host (no com.apple.PowerManagement / com.apple.preference.power defaults domain found), so this is recorded as GUI behaviour, not a verified key switch.",
+    "scope": "user",
+    "evidence": "inferred",
+    "persistence": "survives reboot",
+    "detail": "Well-known macOS UI; defaults read com.apple.PowerManagement and com.apple.preference.power both 'not found' on host."
+   },
+   {
+    "control": "gui",
+    "pane": "System Settings > Privacy & Security > Camera / Microphone / Location Services",
+    "semantics": "Per-app TCC permission toggles gating camera, microphone and location access. These gate client access only; no verified preference key or MDM key suppresses the underlying daemons (cameracaptured, coreaudiod, locationd) themselves.",
+    "scope": "user",
+    "evidence": "inferred",
+    "persistence": "survives reboot",
+    "detail": "Well-known macOS TCC behaviour; locationaccessstored is the permission-store daemon in this slice. No key-level semantics verified this session."
+   },
+   {
+    "control": "restriction",
+    "key": "allowCamera",
+    "semantics": "If false, the system disables the camera and removes its icon from the Control Centre. macOS 10.11+; supervised devices only. Gates camera use, not the CoreMediaIO capture pipeline (cmio.VDCAssistant / cameracaptured) directly.",
+    "scope": "system",
+    "evidence": "documented",
+    "persistence": "survives reboot",
+    "detail": "Apple device-management com.apple.applicationaccess.yaml: macOS introduced 10.11, supervised true."
+   },
+   {
+    "control": "restriction",
+    "key": "allowAirPlayIncomingRequests",
+    "semantics": "If false, disables incoming AirPlay requests. macOS 12.3+; user enrollment forbidden. Does not disable AirPlay sending or the AirPlay agents (preserved by lean.xsh).",
+    "scope": "system",
+    "evidence": "documented",
+    "persistence": "survives reboot",
+    "detail": "Apple com.apple.applicationaccess.yaml: macOS introduced 12.3."
+   },
+   {
+    "control": "restriction",
+    "key": "allowScreenShot",
+    "semantics": "If false, the system disables saving a screenshot of the display. macOS 10.14.4+. Display capture only; does not suppress corecaptured or cmio capture assistants.",
+    "scope": "system",
+    "evidence": "documented",
+    "persistence": "survives reboot",
+    "detail": "Apple com.apple.applicationaccess.yaml: macOS introduced 10.14.4."
+   },
+   {
+    "control": "restriction",
+    "key": "allowFilesUSBDriveAccess",
+    "semantics": "If false, disables access to USB storage devices. macOS 13+; supervised only. Does not suppress usbaudiod/usbpowerd or accessory handling.",
+    "scope": "system",
+    "evidence": "documented",
+    "persistence": "survives reboot",
+    "detail": "Apple com.apple.applicationaccess.yaml: macOS introduced 13.0, supervised true."
+   },
+   {
+    "control": "restriction",
+    "key": "allowBluetoothModification",
+    "semantics": "If false, prevents modification of Bluetooth settings. macOS 13+. Setting-modification gate only; does not suppress bluetoothaudiod or Bluetooth daemons.",
+    "scope": "system",
+    "evidence": "documented",
+    "persistence": "survives reboot",
+    "detail": "Apple com.apple.applicationaccess.yaml: macOS introduced 13.0."
+   },
+   {
+    "control": "restriction",
+    "key": "allowMicrophone",
+    "semantics": "NO macOS control: no allowMicrophone key exists in Apple's com.apple.applicationaccess.yaml (checked 2026-12-20); microphone suppression has no MDM restriction, only per-app TCC.",
+    "scope": "system",
+    "evidence": "documented",
+    "persistence": "survives reboot",
+    "detail": "Absence verified against Apple device-management YAML key list."
+   },
+   {
+    "control": "restriction",
+    "key": "allowLocationServices",
+    "semantics": "NO macOS control: no allowLocationServices key exists in Apple's com.apple.applicationaccess.yaml; locationd/locationaccessstored are not suppressible via MDM restriction.",
+    "scope": "system",
+    "evidence": "documented",
+    "persistence": "survives reboot",
+    "detail": "Absence verified against Apple device-management YAML key list."
+   },
+   {
+    "control": "restriction",
+    "key": "allowPowerManagement",
+    "semantics": "NO macOS control: no power, thermal, GPU/Metal, sensor or accessory restriction key exists in Apple's com.apple.applicationaccess.yaml. Power behaviour is pmset/GUI only.",
+    "scope": "system",
+    "evidence": "documented",
+    "persistence": "survives reboot",
+    "detail": "Absence verified against Apple device-management YAML key list."
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.audio.coreaudiod",
+    "semantics": "Core Audio daemon (GroupName _coreaudiod, MachServices). lean.xsh PRESERVE_SECTIONS Verify: Audio marks it optional:false. No launchctl disable path is established; disabling breaks all audio.",
+    "scope": "system",
+    "evidence": "observed",
+    "persistence": "survives reboot",
+    "detail": "Host plist verified; lean PRESERVE Verify: Audio."
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.powerd",
+    "semantics": "Power management daemon (KeepAlive true, Program /System/Library/CoreServices/powerd.bundle/powerd). Kernel-adjacent; pmset tunes it, disabling it is not an established path.",
+    "scope": "system",
+    "evidence": "observed",
+    "persistence": "survives reboot",
+    "detail": "Host plist verified: KeepAlive true."
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.thermalmonitord",
+    "semantics": "Thermal monitoring daemon (KeepAlive block, LaunchEvents). No user control found; disabling would remove thermal mitigation.",
+    "scope": "system",
+    "evidence": "observed",
+    "persistence": "survives reboot",
+    "detail": "Host plist verified."
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.cameracaptured",
+    "semantics": "Camera capture service (GroupName _cmiodalassistants, LaunchEvents, MachServices). No launchctl disable path established; allowCamera is the supported camera gate.",
+    "scope": "system",
+    "evidence": "observed",
+    "persistence": "survives reboot",
+    "detail": "Host plist verified."
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.videoconference.camera",
+    "semantics": "avconferenced.plist Label com.apple.videoconference.camera (KeepAlive false, ProgramArguments /usr/libexec/avconferenced). lean.xsh PRESERVE_SECTIONS Verify: Camera & Video Calls optional:false. Disabling is not an established suppression path.",
+    "scope": "user",
+    "evidence": "observed",
+    "persistence": "survives reboot",
+    "detail": "Host plist verified: filename and Label differ (avconferenced.plist hosts videoconference.camera)."
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.locationd",
+    "semantics": "Core Location daemon. No launchctl disable path established; per-app TCC / locationaccessstored is the supported gate.",
+    "scope": "system",
+    "evidence": "documented",
+    "persistence": "survives reboot",
+    "detail": "Hardware shard: plist:ProgramArguments."
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.hidd",
+    "semantics": "HID daemon (_LimitLoadFromVariant IsDarwinOS). Input path; disabling breaks keyboards/trackpads. No suppression path established.",
+    "scope": "system",
+    "evidence": "observed",
+    "persistence": "survives reboot",
+    "detail": "Host plist verified."
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.usbpowerd",
+    "semantics": "USB power daemon (LaunchEvents, Program /usr/libexec/usbpowerd). No suppression path established.",
+    "scope": "system",
+    "evidence": "observed",
+    "persistence": "survives reboot",
+    "detail": "Host plist verified."
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.corebrightnessd",
+    "semantics": "Backlight service (KeepAlive true, MachServices com.apple.backlightd, ProgramArguments /usr/libexec/corebrightnessd --launchd). No suppression path established; disabling would break display brightness.",
+    "scope": "system",
+    "evidence": "observed",
+    "persistence": "survives reboot",
+    "detail": "Host plist verified."
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.audioanalyticsd",
+    "semantics": "Audio usage analytics daemon; lean.xsh DISABLE_SECTIONS System \u2014 Analytics lists it. Only launchctl-disable path in this slice found in the seed.",
+    "scope": "system",
+    "evidence": "documented",
+    "persistence": "survives reboot",
+    "detail": "lean.xsh System \u2014 Analytics section."
+   }
+  ],
+  "userspace": [
+   "com.apple.CoreLocationAgent",
+   "com.apple.DumpGPURestart",
+   "com.apple.DumpPanic.Accessory",
+   "com.apple.Maps.mapssyncd",
+   "com.apple.Maps.pushdaemon",
+   "com.apple.MobileAccessoryUpdater.fudHelperAgent",
+   "com.apple.PerfPowerServices",
+   "com.apple.PerfPowerServicesExtended",
+   "com.apple.PowerUIAgent",
+   "com.apple.ReportGPURestart",
+   "com.apple.SafeEjectGPUAgent",
+   "com.apple.SafeEjectGPUStartupDaemon",
+   "com.apple.Virtualization.AppleVirtualPlatformHIDBridge",
+   "com.apple.accessoryaccess.uiagent",
+   "com.apple.accessoryaccessd",
+   "com.apple.accessoryd",
+   "com.apple.accessorysensormgrd",
+   "com.apple.accessoryupdaterd",
+   "com.apple.appleh13camerad",
+   "com.apple.appleh16camerad",
+   "com.apple.audio.AudioComponentRegistrar",
+   "com.apple.audio.AudioComponentRegistrar.daemon",
+   "com.apple.audio.coreaudiod",
+   "com.apple.audio.micactivityd",
+   "com.apple.audio.systemsoundserverd",
+   "com.apple.audioanalyticsd",
+   "com.apple.audiomxd",
+   "com.apple.bluetoothaudiod",
+   "com.apple.cameracaptured",
+   "com.apple.cameraispd",
+   "com.apple.cameraispdarwinsimd",
+   "com.apple.cmio.videodriverkithostextension",
+   "com.apple.colorsync.displayservices",
+   "com.apple.corebrightnessd",
+   "com.apple.corecaptured",
+   "com.apple.displaypolicyd",
+   "com.apple.gputoolsserviced",
+   "com.apple.hidd",
+   "com.apple.historicalaudiod",
+   "com.apple.locationaccessstored",
+   "com.apple.locationd",
+   "com.apple.maps.destinationd",
+   "com.apple.menuextra.battery.helper",
+   "com.apple.peakpowermanagerd",
+   "com.apple.perfpowermetricd",
+   "com.apple.powerchime",
+   "com.apple.powerd",
+   "com.apple.powerd.swd",
+   "com.apple.powerdatad",
+   "com.apple.powerexperienced",
+   "com.apple.powerlogHelperd",
+   "com.apple.preference.displays.MirrorDisplays",
+   "com.apple.ptpcamerad",
+   "com.apple.sidecar-hid-relay",
+   "com.apple.thermalmonitord",
+   "com.apple.thermaltrap",
+   "com.apple.uarphidd",
+   "com.apple.usbaudiod",
+   "com.apple.usbctelemetryd",
+   "com.apple.usbnotificationagent",
+   "com.apple.usbpowerd",
+   "com.apple.usbsmartcardreaderd",
+   "com.apple.videoconference.camera",
+   "com.apple.videosubscriptionsd"
+  ],
+  "assets": [],
+  "limitations": [
+   "Core subsystems are not suppressible: com.apple.audio.coreaudiod, com.apple.powerd, com.apple.thermalmonitord, com.apple.hidd, com.apple.locationd, com.apple.usbpowerd and com.apple.corebrightnessd are KeepAlive / kernel-adjacent daemons; lean.xsh PRESERVE_SECTIONS marks coreaudiod, com.apple.videoconference.camera and com.apple.ptpcamerad optional:false. No launchctl disable path is established for them and disabling would break audio, power, thermal, input, location or brightness.",
+   "No MDM restriction suppresses microphone, location services, power management, thermal, sensors, GPU/Metal or accessories: allowMicrophone and allowLocationServices do not exist in Apple's com.apple.applicationaccess.yaml, and allowCamera (the only hardware-use restriction) gates camera use only, not the CoreMediaIO capture pipeline (com.apple.cmio.VDCAssistant, com.apple.cameracaptured, com.apple.corecaptured, which are not in lean.xsh DISABLE_SECTIONS).",
+   "pmset (lean.xsh PMSET_APPLY) only tunes power behaviour (Power Nap, tcpkeepalive, proximity wake, WoL, standby, hibernatemode, display sleep); it does not suppress powerd, thermalmonitord or any daemon. No verified preference domain exists for these settings on host (com.apple.PowerManagement / com.apple.preference.power / com.apple.CoreAudio all not found), so no defaults-based control is asserted.",
+   "GPU/Metal has no user-facing suppression control: com.apple.DumpGPURestart / com.apple.ReportGPURestart (plist Disabled true) are diagnostics only, com.apple.gputoolsserviced is LimitLoadToDeveloperMode, and com.apple.SafeEjectGPU* are Intel-only (LimitLoadToHardware). Metal itself is kernel/framework-provided.",
+   "com.apple.usbsmartcardreaderd is a CryptoTokenKit authentication boundary (security/authentication); it is not suppressible via the controls above. Similarly, accessory firmware updaters (com.apple.accessoryupdaterd, com.apple.MobileAccessoryUpdater.fudHelperAgent) feed security updates.",
+   "lean.xsh DISABLE_SECTIONS covers only the analytics/telemetry and Maps/video-subscription members of this slice (com.apple.audioanalyticsd, com.apple.usbctelemetryd, com.apple.Maps.mapssyncd, com.apple.Maps.pushdaemon, com.apple.maps.destinationd, com.apple.videosubscriptionsd); the CoreAudio, video-capture, power, sensor and GPU daemons are absent from DISABLE_SECTIONS. launchctl disable is reversible and major upgrades may reset disabled.plist.",
+   "No MobileAsset types or downloadable firmware families for this slice were verified (assets: []); GPU/Metal, camera and audio drivers ship with the OS. com.apple.powerd.swd purpose remains null in the hardware shard (no verified purpose)."
+  ],
+  "status": "research-only"
+ },
+ {
+  "id": "com.apple.CoreLocationAgent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "LaunchAgent for CoreLocationAgent.app exposing Mach service com.apple.CoreLocation.agent; no Program/KeepAlive in plist beyond the app binary."
+  },
+  "capabilities": [
+   "hardware",
+   "networking"
+  ],
+  "purpose": "Client-side Core Location agent for location requests.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.DumpGPURestart",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Daemon running OpenGL.framework DumpGPURestart with LaunchEvents, KeepAlive false."
+  },
+  "capabilities": [
+   "diagnostics",
+   "hardware",
+   "kernel"
+  ],
+  "purpose": "Dumps GPU state when a GPU restart occurs.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.DumpPanic.Accessory",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Daemon running /usr/libexec/DumpPanic -a exposing com.apple.DumpPanic.Accessory.PanicReceived."
+  },
+  "capabilities": [
+   "diagnostics",
+   "hardware"
+  ],
+  "purpose": "Collects panic dumps for accessory-related crashes.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.Maps.mapssyncd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Apple Apps (Music, News, Weather, Games, Maps, etc.)",
+   "detail": "Plist runs MapsSync.framework mapssyncd with MachServices com.apple.Maps.MapsSync.* and a daily bg.system.task; lean.xsh lists it in the Apple Apps disable section."
+  },
+  "capabilities": [
+   "networking",
+   "cloud",
+   "desktop"
+  ],
+  "purpose": "Syncs Maps data (MapsSync) in the background.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.Maps.pushdaemon",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program",
+   "detail": "Plist filename is Maps.pushdaemon but its Label is com.apple.Maps.mapspushd; Program is /System/Library/CoreServices/mapspushd with Maps push/ETA MachServices."
+  },
+  "capabilities": [
+   "networking",
+   "desktop"
+  ],
+  "purpose": "Push/ETA notification service for Maps (label com.apple.Maps.mapspushd).",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.MobileAccessoryUpdater.fudHelperAgent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Focus & Misc",
+   "detail": "LaunchAgent runs MobileAccessoryUpdater.framework fudHelperAgent on a notifyd restartPending event; lean.xsh lists it in Focus & Misc."
+  },
+  "capabilities": [
+   "hardware",
+   "filesystem"
+  ],
+  "purpose": "Helper agent for Mobile Accessory Updater firmware update restarts.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.PerfPowerServices",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "KeepAlive daemon /usr/libexec/PerfPowerServices exposing powerlog.plxpclogger and powerlog_mover Mach services."
+  },
+  "capabilities": [
+   "hardware",
+   "diagnostics",
+   "filesystem"
+  ],
+  "purpose": "Power-log (powerlog) collection/moving for performance and power diagnostics.",
+  "necessity": "shared",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.PerfPowerServicesExtended",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Daemon /usr/libexec/PerfPowerServicesExtended kept alive while /var/db/powerlog/powerlogd.launchd exists, exposing powerlogd XPC service."
+  },
+  "capabilities": [
+   "hardware",
+   "diagnostics"
+  ],
+  "purpose": "Extended powerlog service, kept alive only while powerlogd launchd flag is present.",
+  "necessity": "shared",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.PowerUIAgent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Daemon /usr/libexec/PowerUIAgent exposing smart-charging, bdcdata, and low-power-mode notification delegates."
+  },
+  "capabilities": [
+   "hardware",
+   "desktop"
+  ],
+  "purpose": "Power UI services for smart charging and low-power-mode notifications.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.ReportGPURestart",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "LaunchAgent for OpenGL.framework ReportGPURestart, Disabled true in the plist, KeepAlive false."
+  },
+  "capabilities": [
+   "diagnostics",
+   "hardware"
+  ],
+  "purpose": "Reports GPU restarts (plist itself has Disabled true).",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.SafeEjectGPUAgent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:LimitLoadToHardware",
+   "detail": "x86_64-only LaunchAgent (SafeEjectGPUExtra.menu) triggered by gpuwrangler eGPU added/removed notifications."
+  },
+  "capabilities": [
+   "hardware",
+   "desktop"
+  ],
+  "purpose": "Safe-eject UI/agent for external GPUs on Intel Macs.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.SafeEjectGPUStartupDaemon",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:LimitLoadToHardware",
+   "detail": "x86_64-only daemon (SafeEjectGPUExtra.menu) launched on desktopUp notification."
+  },
+  "capabilities": [
+   "hardware",
+   "desktop"
+  ],
+  "purpose": "Startup daemon for Safe Eject GPU handling on Intel Macs.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.Virtualization.AppleVirtualPlatformHIDBridge",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program",
+   "detail": "Daemon /usr/libexec/AppleVirtualPlatformHIDBridge for the Apple virtual platform."
+  },
+  "capabilities": [
+   "hardware",
+   "input",
+   "hardware"
+  ],
+  "purpose": "Bridges HID input between the host and Apple virtualization platform.",
+  "necessity": "shared",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.accessoryaccess.uiagent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program",
+   "detail": "LaunchAgent running Virtual Machine Accessories.app from AccessoryAccess.framework, Aqua session only."
+  },
+  "capabilities": [
+   "hardware",
+   "input",
+   "desktop"
+  ],
+  "purpose": "User interface agent for virtual machine accessories.",
+  "necessity": "shared",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.accessoryaccessd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Daemon from AccessoryAccess.framework exposing com.apple.accessoryaccessd and a UI-agent Mach service."
+  },
+  "capabilities": [
+   "hardware",
+   "input"
+  ],
+  "purpose": "Accessory access daemon managing virtual-machine accessory devices.",
+  "necessity": "shared",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.accessoryd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Daemon running CoreAccessories accessoryd with external-accessory, HID, now-playing, and transport Mach services."
+  },
+  "capabilities": [
+   "hardware",
+   "input",
+   "media"
+  ],
+  "purpose": "External accessory connection and HID handling via CoreAccessories.",
+  "necessity": "shared",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.accessorysensormgrd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "LaunchAgent /System/Library/CoreServices/accessorysensormgrd exposing com.apple.AccessorySensorManager."
+  },
+  "capabilities": [
+   "hardware"
+  ],
+  "purpose": "Manages sensors on accessories.",
+  "necessity": "shared",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.accessoryupdaterd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "RunAtLoad daemon running MobileAccessoryUpdater.framework accessoryupdaterd with argument 120 and updater Mach services."
+  },
+  "capabilities": [
+   "hardware",
+   "filesystem"
+  ],
+  "purpose": "Firmware updater daemon for mobile accessories.",
+  "necessity": "shared",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.appleh13camerad",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:LaunchEvents",
+   "detail": "Daemon /usr/sbin/appleh13camerad launched by IOKit matching on appleh13camerad property."
+  },
+  "capabilities": [
+   "hardware",
+   "media"
+  ],
+  "purpose": "Camera daemon for Apple H13 hardware.",
+  "necessity": "shared",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.appleh16camerad",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:LaunchEvents",
+   "detail": "Daemon /usr/sbin/appleh16camerad launched by IOKit matching on appleh16camerad property."
+  },
+  "capabilities": [
+   "hardware",
+   "media"
+  ],
+  "purpose": "Camera daemon for Apple H16 hardware.",
+  "necessity": "shared",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.audio.AudioComponentRegistrar",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "LaunchAgent running AudioToolbox AudioComponentRegistrar exposing registrar and prefs Mach services."
+  },
+  "capabilities": [
+   "audio",
+   "hardware"
+  ],
+  "purpose": "Registers and manages audio components (AudioToolbox).",
+  "necessity": "shared",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.audio.AudioComponentRegistrar.daemon",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Daemon file runs AudioComponentRegistrar -daemon, but its Label is com.apple.audio.AudioComponentRegistrar, duplicating the agent's label."
+  },
+  "capabilities": [
+   "audio",
+   "hardware"
+  ],
+  "purpose": "Daemon-side audio component registrar (shares the agent's Label).",
+  "necessity": "shared",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.audio.coreaudiod",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh PRESERVE_SECTIONS Verify: Audio",
+   "detail": "Daemon /usr/sbin/coreaudiod exposing audiohald, coreaudiod, and driver-registrar Mach services; lean.xsh preserves it as Core Audio."
+  },
+  "capabilities": [
+   "audio",
+   "hardware"
+  ],
+  "purpose": "Core Audio daemon handling audio hardware and HAL services.",
+  "necessity": "shared",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.audio.micactivityd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Plist filename audio.micactivityd but its Label is com.apple.audio.isolated.micactivityd, with isolated micactivity Mach services and _Conclave flag."
+  },
+  "capabilities": [
+   "audio",
+   "hardware"
+  ],
+  "purpose": "Microphone activity indicator daemon (isolated audio service).",
+  "necessity": "shared",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.audio.systemsoundserverd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Daemon /usr/sbin/systemsoundserverd exposing com.apple.audio.SystemSoundServer-OSX."
+  },
+  "capabilities": [
+   "audio"
+  ],
+  "purpose": "Plays system sounds and alerts.",
+  "necessity": "shared",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.audioanalyticsd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS System \u2014 Analytics",
+   "detail": "Daemon /usr/libexec/audioanalyticsd exposing com.apple.audioanalyticsd; lean.xsh lists it in System \u2014 Analytics."
+  },
+  "capabilities": [
+   "telemetry",
+   "audio"
+  ],
+  "purpose": "Collects audio usage analytics.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.audiomxd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Daemon /usr/libexec/audiomxd exposing AudioSession and CoreMedia routing/volume/system-controller XPC services."
+  },
+  "capabilities": [
+   "audio",
+   "media",
+   "hardware"
+  ],
+  "purpose": "Audio session and CoreMedia routing daemon.",
+  "necessity": "shared",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.bluetoothaudiod",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "LaunchAgent /usr/sbin/bluetoothaudiod exposing bluetoothaudiod and test Mach services."
+  },
+  "capabilities": [
+   "audio",
+   "networking",
+   "hardware"
+  ],
+  "purpose": "Bluetooth audio daemon.",
+  "necessity": "shared",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.cameracaptured",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Daemon /usr/libexec/cameracaptured exposing com.apple.cameracaptured."
+  },
+  "capabilities": [
+   "hardware",
+   "media"
+  ],
+  "purpose": "Camera capture service.",
+  "necessity": "shared",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.cameraispd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Daemon /usr/libexec/cameraispd exposing com.apple.cameraispd."
+  },
+  "capabilities": [
+   "hardware",
+   "media"
+  ],
+  "purpose": "Camera image signal processing daemon.",
+  "necessity": "shared",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.cameraispdarwinsimd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:_LimitLoadToVariant",
+   "detail": "Daemon /usr/libexec/cameraispdarwinsimd gated by _LimitLoadToVariant IsDarwinOS, launched by IOKit matching on cameraispdarwinsimd."
+  },
+  "capabilities": [
+   "hardware",
+   "media"
+  ],
+  "purpose": "DarwinSIMD variant of the camera ISP daemon.",
+  "necessity": "shared",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.cmio.videodriverkithostextension",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Daemon running the cmio videodriverkithostextension system extension binary, exposing its Mach service."
+  },
+  "capabilities": [
+   "hardware",
+   "media"
+  ],
+  "purpose": "Host extension service for video driver kit extensions.",
+  "necessity": "shared",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.colorsync.displayservices",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Daemon /usr/libexec/colorsync.displayservices, RunAtLoad false, exposing com.apple.colorsync.displayservices."
+  },
+  "capabilities": [
+   "hardware",
+   "desktop"
+  ],
+  "purpose": "ColorSync display color-profile services.",
+  "necessity": "shared",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.corebrightnessd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:hardware 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:/System/Library/LaunchDaemons/com.apple.corebrightnessd.plist",
+   "detail": "Host plist: KeepAlive true, MachServices com.apple.backlightd, ProgramArguments /usr/libexec/corebrightnessd --launchd."
+  },
+  "capabilities": [
+   "hardware",
+   "desktop"
+  ],
+  "purpose": "Backlight/display-brightness control service (com.apple.backlightd).",
+  "necessity": "shared",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.corecaptured",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:hardware 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:/System/Library/LaunchDaemons/com.apple.corecaptured.plist",
+   "detail": "Host plist: LaunchEvents com.apple.iokit.matching, MachServices com.apple.corecaptured, ProgramArguments /usr/libexec/corecaptured."
+  },
+  "capabilities": [
+   "hardware",
+   "media"
+  ],
+  "purpose": "Capture service driven by IOKit device-attach events.",
+  "necessity": "shared",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.displaypolicyd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:LimitLoadToHardware",
+   "detail": "x86_64-only daemon /usr/libexec/displaypolicyd -k 1, RunAtLoad true, KeepAlive on unsuccessful exit."
+  },
+  "capabilities": [
+   "hardware",
+   "desktop"
+  ],
+  "purpose": "Display policy daemon (Intel-only).",
+  "necessity": "shared",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.gputoolsserviced",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:LimitLoadToDeveloperMode",
+   "detail": "Developer-mode-only LaunchAgent /usr/libexec/gputoolsserviced exposing gputools.service and .simulator Mach services."
+  },
+  "capabilities": [
+   "hardware",
+   "diagnostics"
+  ],
+  "purpose": "Developer GPU tools service (including Simulator).",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.hidd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Daemon /usr/libexec/hidd exposing com.apple.hidpreferenceshelper."
+  },
+  "capabilities": [
+   "hardware",
+   "input"
+  ],
+  "purpose": "Human Interface Device (HID) daemon.",
+  "necessity": "shared",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.historicalaudiod",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Plist filename historicalaudiod but its Label is com.apple.audio.isolated.historicalaudiod, with isolated historicalaudio Mach services."
+  },
+  "capabilities": [
+   "audio",
+   "hardware"
+  ],
+  "purpose": "Historical audio (isolated) daemon recording past audio state.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.locationaccessstored",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "LaunchAgent /usr/libexec/locationaccessstored exposing locationaccessstored.registration Mach service."
+  },
+  "capabilities": [
+   "hardware",
+   "security"
+  ],
+  "purpose": "Stores and mediates location-access permissions for apps.",
+  "necessity": "shared",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.locationd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Daemon /usr/libexec/locationd, KeepAlive on unsuccessful exit, with locationd simulation/registration Mach services."
+  },
+  "capabilities": [
+   "hardware",
+   "networking"
+  ],
+  "purpose": "Core Location daemon providing location to clients.",
+  "necessity": "shared",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.maps.destinationd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Apple Apps (Music, News, Weather, Games, Maps, etc.)",
+   "detail": "LaunchAgent /System/Library/CoreServices/destinationd exposing destination sources, donations, and predictions Mach services; lean.xsh lists it in Apple Apps."
+  },
+  "capabilities": [
+   "networking",
+   "desktop"
+  ],
+  "purpose": "Maps destination predictions/donations service.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.menuextra.battery.helper",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "LaunchAgent running Battery.menu bmehelper exposing com.apple.BMEHelper and battery-monitor notification delegate."
+  },
+  "capabilities": [
+   "hardware",
+   "desktop"
+  ],
+  "purpose": "Battery menu-extra helper.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.peakpowermanagerd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:LimitLoadFromHardware",
+   "detail": "Daemon /usr/libexec/peakpowermanagerd limited to specific targettype hardware (J271\u2013J408), exposing a telemetry-notification Mach service."
+  },
+  "capabilities": [
+   "hardware",
+   "telemetry"
+  ],
+  "purpose": "Peak-power management on specific Apple silicon hardware.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.perfpowermetricd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Daemon /usr/libexec/perfpowermetricd exposing com.apple.PerfPowerMetricMonitor.xpc."
+  },
+  "capabilities": [
+   "hardware",
+   "diagnostics"
+  ],
+  "purpose": "Performance/power metrics monitoring daemon.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.powerchime",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:LaunchEvents",
+   "detail": "LaunchAgent for PowerChime.app triggered by com.apple.system.powersources.source notification."
+  },
+  "capabilities": [
+   "audio",
+   "hardware"
+  ],
+  "purpose": "Plays a chime when the power source changes.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.powerd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "KeepAlive daemon /System/Library/CoreServices/powerd.bundle/powerd exposing PowerManagement.control and lowpowermode Mach services."
+  },
+  "capabilities": [
+   "hardware",
+   "kernel"
+  ],
+  "purpose": "Power management daemon.",
+  "necessity": "shared",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.powerd.swd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Daemon running powerd.bundle/swd kept alive while /var/log/SleepWakeStacks.gz exists; plist states no function beyond that."
+  },
+  "capabilities": [
+   "hardware",
+   "diagnostics"
+  ],
+  "purpose": null,
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.powerdatad",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Daemon /usr/libexec/powerdatad exposing com.apple.powerdatad."
+  },
+  "capabilities": [
+   "hardware",
+   "diagnostics"
+  ],
+  "purpose": "Power data collection daemon.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.powerexperienced",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Daemon /usr/libexec/powerexperienced exposing powermodes, powertargetcontroller, and power mitigations manager Mach services."
+  },
+  "capabilities": [
+   "hardware",
+   "diagnostics"
+  ],
+  "purpose": "Power experience daemon managing power modes and mitigations.",
+  "necessity": "shared",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.powerlogHelperd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Daemon /usr/libexec/powerlogHelperd exposing powerlogHelperd XPC service."
+  },
+  "capabilities": [
+   "hardware",
+   "diagnostics"
+  ],
+  "purpose": "Powerlog helper XPC service.",
+  "necessity": "shared",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.preference.displays.MirrorDisplays",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:LaunchEvents",
+   "detail": "LaunchAgent MirrorDisplays.app from Displays.prefPane triggered by com.apple.displaysmenu.tvAvailability."
+  },
+  "capabilities": [
+   "hardware",
+   "desktop"
+  ],
+  "purpose": "Mirror Displays preference-pane helper for TV display availability.",
+  "necessity": "shared",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.ptpcamerad",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh PRESERVE_SECTIONS Verify: Camera & Video Calls",
+   "detail": "LaunchAgent /usr/libexec/ptpcamerad exposing com.apple.ptpcamerad, Disabled false; lean.xsh preserves it as the camera daemon."
+  },
+  "capabilities": [
+   "hardware",
+   "media",
+   "filesystem"
+  ],
+  "purpose": "PTP (Picture Transfer Protocol) camera daemon.",
+  "necessity": "shared",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.sidecar-hid-relay",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Plist filename sidecar-hid-relay but its Label is com.apple.sidecar-display-agent; Program is SidecarDisplayAgent."
+  },
+  "capabilities": [
+   "hardware",
+   "input",
+   "desktop"
+  ],
+  "purpose": "Sidecar display/HID relay agent (label com.apple.sidecar-display-agent).",
+  "necessity": "shared",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.thermalmonitord",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Daemon /usr/libexec/thermalmonitord, KeepAlive on unsuccessful exit, launched on thermal events."
+  },
+  "capabilities": [
+   "hardware",
+   "diagnostics"
+  ],
+  "purpose": "Thermal monitoring daemon.",
+  "necessity": "shared",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.thermaltrap",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:LaunchEvents",
+   "detail": "LaunchAgent ThermalTrap.app launched on com.apple.system.power.thermal_warning and performance_warning notifications."
+  },
+  "capabilities": [
+   "hardware"
+  ],
+  "purpose": "Responds to thermal/performance warnings.",
+  "necessity": "shared",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.uarphidd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:LaunchEvents",
+   "detail": "Daemon /usr/libexec/uarphidd launched on UARP endpoint events and IOHIDDevice matches for specific USB vendor/product IDs."
+  },
+  "capabilities": [
+   "hardware",
+   "input"
+  ],
+  "purpose": "UARP HID daemon for firmware-updatable accessories.",
+  "necessity": "shared",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.usbaudiod",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Daemon from usbaudio.bundle usbaudiod with Disabled gated by feature flag usbaudiod/useAUASD."
+  },
+  "capabilities": [
+   "audio",
+   "hardware"
+  ],
+  "purpose": "USB audio device daemon.",
+  "necessity": "shared",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.usbctelemetryd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS System \u2014 Analytics",
+   "detail": "Daemon /usr/libexec/usbctelemetryd with StartCalendarInterval scheduling; lean.xsh lists it in System \u2014 Analytics."
+  },
+  "capabilities": [
+   "telemetry",
+   "hardware"
+  ],
+  "purpose": "USB-C telemetry collection.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.usbnotificationagent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "LaunchAgent /usr/libexec/usbnotificationagent exposing a USB notification delegate Mach service."
+  },
+  "capabilities": [
+   "hardware",
+   "desktop"
+  ],
+  "purpose": "Posts USB device notifications.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.usbpowerd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Daemon /usr/libexec/usbpowerd launched on USB events."
+  },
+  "capabilities": [
+   "hardware"
+  ],
+  "purpose": "USB power management daemon.",
+  "necessity": "shared",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.usbsmartcardreaderd",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Daemon running CryptoTokenKit usbsmartcardreaderd.slotd binary for USB smart-card readers."
+  },
+  "capabilities": [
+   "security",
+   "authentication",
+   "hardware"
+  ],
+  "purpose": "USB smart-card reader daemon for CryptoTokenKit authentication.",
+  "necessity": "shared",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.videoconference.camera",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:hardware 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:/System/Library/LaunchAgents/com.apple.avconferenced.plist | Label",
+   "detail": "Host plist avconferenced.plist has Label com.apple.videoconference.camera, KeepAlive false, ProgramArguments /usr/libexec/avconferenced, MachServices com.apple.videoconference.*; lean.xsh PRESERVE_SECTIONS Verify: Camera & Video Calls lists it optional:false."
+  },
+  "capabilities": [
+   "hardware",
+   "media",
+   "audio"
+  ],
+  "purpose": "Video-conferencing camera and audio-device service (avconferenced).",
+  "necessity": "shared",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.videosubscriptionsd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:hardware 2026-12-19",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Apple Apps (Music, News, Weather, Games, Maps, etc.)",
+   "detail": "LaunchAgent /usr/libexec/videosubscriptionsd exposing VideoSubscriberAccount.videosubscriptionsd; lean.xsh lists it in Apple Apps."
+  },
+  "capabilities": [
+   "networking",
+   "media",
+   "cloud"
+  ],
+  "purpose": "Video subscription account service.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ }
+]

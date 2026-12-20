@@ -99,7 +99,7 @@ pub fn dimension_report_json(r: &DimensionReport) -> String {
     s.push_str(",\"controllability\":");
     s.push_str(&d(&r.controllability));
     s.push_str(",\"unclassified\":");
-    s.push_str(&format!("{{\"count\":{},\"ids\":{}}}", r.unclassified_ids.len(),
+    s.push_str(&format!("{{\"count\":{},\"ids\":[{}]}}", r.unclassified_ids.len(),
         r.unclassified_ids.iter().map(|i| crate::json::json_escape(i)).collect::<Vec<_>>().join(",")));
     s.push('}');
     s

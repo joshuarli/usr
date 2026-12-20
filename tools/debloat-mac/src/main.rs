@@ -43,6 +43,36 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(cmd) = args.first().map(String::as_str) else { usage() };
     match cmd {
+        "inventory-all" => {
+            // Unified root-relative inventory: every offline-capable
+            // collector over the same root, merged into one atlas.
+            // Catalog enrichment via --catalog applies to all records.
+            let root = arg(&args, "--root").unwrap_or_else(|| { eprintln!("--root required"); std::process::exit(2); });
+            let build = debloat_mac::model::BuildId(arg(&args, "--build").unwrap_or("unknown-unknown").to_string());
+            let mut records: Vec<debloat_mac::model::Record> = Vec::new();
+            let mut errors: Vec<debloat_mac::model::CollectorError> = Vec::new();
+            let launchd_dir = PathBuf::from(&root).join("System/Library/LaunchAgents");
+            let (mut r, mut e) = debloat_mac::collectors::launchd::collect_dir(&launchd_dir, "user", &build, "cli:inventory-all");
+            records.append(&mut r); errors.append(&mut e);
+            let (mut r, mut e) = debloat_mac::collectors::launchd::collect_dir(&PathBuf::from(&root).join("System/Library/LaunchDaemons"), "system", &build, "cli:inventory-all");
+            records.append(&mut r); errors.append(&mut e);
+            let (mut r, mut e) = debloat_mac::collectors::mobile_assets::collect_mobile_assets(&PathBuf::from(&root), &build, "cli:inventory-all");
+            records.append(&mut r); errors.append(&mut e);
+            let (mut r, mut e) = debloat_mac::collectors::background_tasks::collect_background_tasks(&PathBuf::from(&root), &build, "cli:inventory-all");
+            records.append(&mut r); errors.append(&mut e);
+            let (mut r, mut e) = debloat_mac::collectors::mach_services::collect_mach_services(&PathBuf::from(&root).join("System/Library/LaunchAgents"), "system", &build);
+            records.append(&mut r); errors.append(&mut e);
+            if let Some(cat_path) = arg(&args, "--catalog") {
+                match debloat_mac::catalog::data::load_and_validate(&PathBuf::from(cat_path)) {
+                    Ok(entries) => {
+                        let _ = debloat_mac::catalog::apply(&entries, &mut records);
+                    }
+                    Err(errs) => { for x in errs { eprintln!("catalog error: {x}"); } std::process::exit(1); }
+                }
+            }
+            for e in &errors { eprintln!("collector error: {}: {}", e.path, e.error); }
+            println!("{}", debloat_mac::json::atlas_json(&debloat_mac::model::Atlas { build, records, errors }));
+        }
         "inventory-mobile-assets" => {
             // Offline-capable: root-relative AssetsV2 + AssetTypeDescriptors.
             let root = arg(&args, "--root").unwrap_or("/");
@@ -119,6 +149,30 @@ fn main() {
         "coverage" => {
             let Some(atlas_path) = args.get(1) else { usage() };
             println!("{}", coverage(&load(atlas_path)));
+        }
+        "coverage-report" => {
+            // Four-dimension coverage report against a merged catalog.
+            // --catalog <file> is required; --strict exits non-zero on gaps.
+            let Some(atlas_path) = args.get(1) else { usage() };
+            let Some(cat_path) = arg(&args, "--catalog") else { eprintln!("--catalog required"); std::process::exit(2); };
+            let atlas = load(atlas_path);
+            let catalog = match debloat_mac::catalog::data::load_and_validate(&PathBuf::from(cat_path)) {
+                Ok(e) => e,
+                Err(errs) => { for x in errs { eprintln!("catalog error: {x}"); } std::process::exit(1); }
+            };
+            let manifest = debloat_mac::surfaces::manifest();
+            if args.iter().any(|a| a == "--strict") {
+                match debloat_mac::dimensions::coverage_dimensions_strict(&atlas, &catalog, &manifest) {
+                    Ok(r) => println!("{}", debloat_mac::dimensions::dimension_report_json(&r)),
+                    Err(failures) => {
+                        for f in failures { eprintln!("coverage gap: {f}"); }
+                        std::process::exit(1);
+                    }
+                }
+            } else {
+                let r = debloat_mac::dimensions::dimension_report(&atlas, &catalog, &manifest);
+                println!("{}", debloat_mac::dimensions::dimension_report_json(&r));
+            }
         }
         "unknown" => {
             let Some(atlas_path) = args.get(1) else { usage() };

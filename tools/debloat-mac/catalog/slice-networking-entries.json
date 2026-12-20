@@ -1,0 +1,1433 @@
+[
+ {
+  "id": "com.apple.AirPlayUIAgent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:ProgramArguments + lean.xsh PRESERVE_SECTIONS",
+   "detail": "LaunchAgent AirPlayUIAgent.app --launchd, KeepAlive true, RunAtLoad true, exposing com.apple.AirPlayAgent.xpc and com.apple.AirPlayUIAgent.xpc; lean.xsh PRESERVE_SECTIONS Verify: AirDrop & AirPlay."
+  },
+  "capabilities": [
+   "media",
+   "networking"
+  ],
+  "purpose": "Shows AirPlay receiver/output UI.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.AirPlayXPCHelper",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:ProgramArguments + lean.xsh PRESERVE_SECTIONS",
+   "detail": "Daemon /usr/libexec/AirPlayXPCHelper, KeepAlive false, exposing com.apple.coremedia.endpoint* and coremedia.routediscoverer/volumecontroller XPC services; lean.xsh PRESERVE_SECTIONS Verify: AirDrop & AirPlay."
+  },
+  "capabilities": [
+   "media",
+   "networking"
+  ],
+  "purpose": "Handles AirPlay XPC endpoint discovery, routing and playback sessions.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.BTServer.cloudpairing",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:Label + lean.xsh PRESERVE_SECTIONS",
+   "detail": "LaunchAgent file com.apple.cloudpaird.plist has Label com.apple.BTServer.cloudpairing (filename != label); runs audioaccessoryd with BluetoothCloudServices, KeepAlive(Crashed/SuccessfulExit false), RunAtLoad true; lean.xsh PRESERVE_SECTIONS Verify: AirPods & Bluetooth Audio."
+  },
+  "capabilities": [
+   "hardware",
+   "networking"
+  ],
+  "purpose": "Handles Bluetooth cloud pairing of audio accessories such as AirPods across devices.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.BTServer.le",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:ProgramArguments + MachServices",
+   "detail": "Daemon /usr/sbin/BTLEServer exposing com.apple.BTServer.le, BTLEAudioController and BTLELoggingManager XPC services."
+  },
+  "capabilities": [
+   "hardware",
+   "networking"
+  ],
+  "purpose": "Bluetooth Low Energy server daemon.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.BTServer.le.agent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:Label + ProgramArguments",
+   "detail": "LaunchAgent file com.apple.BTServerAgent.le.plist has Label com.apple.BTServer.le.agent; runs /usr/sbin/BTLEServerAgent exposing com.apple.BTServer.le.agent and BTLEAudioController.xpc."
+  },
+  "capabilities": [
+   "hardware",
+   "networking"
+  ],
+  "purpose": "User-space agent for the Bluetooth Low Energy server.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.BluetoothUIService",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:Label + Program",
+   "detail": "Daemon file com.apple.bluetoothuiservice.plist has Label com.apple.BluetoothUIService (filename != label); runs BluetoothUIService.app exposing com.apple.BluetoothUIService."
+  },
+  "capabilities": [
+   "hardware",
+   "networking"
+  ],
+  "purpose": "Bluetooth UI service backing Bluetooth user-interface requests.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.NetworkSharing",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:ProgramArguments + MachServices",
+   "detail": "Daemon /usr/libexec/InternetSharing publishing com.apple.NetworkSharing; no KeepAlive/RunAtLoad in plist."
+  },
+  "capabilities": [
+   "networking"
+  ],
+  "purpose": "Internet Sharing daemon that shares this Mac's network connection with other devices.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.RapportUIAgent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:ProgramArguments + lean.xsh PRESERVE_SECTIONS",
+   "detail": "LaunchAgent RapportUIAgent.app exposing com.apple.RapportUIAgent; lean.xsh PRESERVE_SECTIONS Verify: AirDrop & AirPlay."
+  },
+  "capabilities": [
+   "networking"
+  ],
+  "purpose": "User interface for Rapport device discovery and nearby-device presence.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.RemoteDesktop.PrivilegeProxy",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:ProgramArguments + MachServices",
+   "detail": "Daemon VNCPrivilegeProxy under AppleVNCServer.bundle exporting com.apple.RemoteDesktop.PrivilegeProxy."
+  },
+  "capabilities": [
+   "desktop",
+   "networking"
+  ],
+  "purpose": "Privilege proxy for the Remote Desktop / VNC server that brokers elevated screen-sharing operations.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.ThreadCommissionerService",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:MachServices + lean.xsh DISABLE_SECTIONS",
+   "detail": "LaunchAgent CoreThreadCommissionerServiced exposing com.apple.ThreadNetwork.xpc; lean.xsh DISABLE_SECTIONS Focus & Misc."
+  },
+  "capabilities": [
+   "networking"
+  ],
+  "purpose": "Thread network commissioner for Thread (IoT mesh) device commissioning.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.airportd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:Program + LaunchEvents + lean.xsh PRESERVE_SECTIONS",
+   "detail": "Daemon /usr/libexec/airportd, KeepAlive(Crashed true), LaunchEvents on IO80211Controller, exposing com.apple.corewlan-xpc, com.apple.private.corewifi-xpc and com.apple.wifi-xpc; lean.xsh PRESERVE_SECTIONS Verify: Networking."
+  },
+  "capabilities": [
+   "hardware",
+   "networking"
+  ],
+  "purpose": "Core WiFi daemon serving CoreWLAN/CoreWiFi XPC clients and managing the 802.11 controller.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.alf",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:Label + ProgramArguments",
+   "detail": "Daemon file com.apple.alf.agent.plist has Label com.apple.alf (filename != label); runs socketfilterfw, KeepAlive PathState /var/run/socketfilterfw.launchd, NEExtensionPoints com.apple.networkextension.filter-data."
+  },
+  "capabilities": [
+   "security",
+   "networking"
+  ],
+  "purpose": "Application Firewall daemon filtering inbound network connections.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.alf.useragent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:Program + MachServices",
+   "detail": "LaunchAgent file com.apple.alf.useragent.plist runs /usr/libexec/ApplicationFirewall/Firewall exporting com.apple.alf.useragent."
+  },
+  "capabilities": [
+   "security",
+   "networking"
+  ],
+  "purpose": "User agent for the Application Firewall.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.amp.mediasharingd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:ProgramArguments + lean.xsh DISABLE_SECTIONS",
+   "detail": "LaunchAgent AMPSharing.framework mediasharingd, KeepAlive(Crashed true), RunAtLoad true; lean.xsh DISABLE_SECTIONS Apple Apps."
+  },
+  "capabilities": [
+   "media",
+   "networking"
+  ],
+  "purpose": "Shares media libraries with other devices.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.bluetoothUIServer",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:Program + MachServices",
+   "detail": "LaunchAgent BluetoothUIServer.app exposing com.apple.bluetoothUIServer; launched by notification-center activation/dismiss events."
+  },
+  "capabilities": [
+   "hardware",
+   "networking"
+  ],
+  "purpose": "Bluetooth user-interface server presenting Bluetooth alerts and prompts.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.bluetoothaudiod",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:ProgramArguments + MachServices",
+   "detail": "LaunchAgent /usr/sbin/bluetoothaudiod exposing com.apple.bluetoothaudiod and bluetoothaudiod.cb."
+  },
+  "capabilities": [
+   "audio",
+   "hardware",
+   "networking"
+  ],
+  "purpose": "Bluetooth audio daemon.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.bluetoothd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:ProgramArguments + lean.xsh PRESERVE_SECTIONS",
+   "detail": "Daemon /usr/sbin/bluetoothd, RunAtLoad true, KeepAlive(SuccessfulExit false), exposing com.apple.server.bluetooth* and com.apple.bluetooth.xpc; lean.xsh PRESERVE_SECTIONS Verify: AirPods & Bluetooth Audio."
+  },
+  "capabilities": [
+   "hardware",
+   "networking"
+  ],
+  "purpose": "Core Bluetooth daemon managing Bluetooth radios, connections, and discovery.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.bluetoothuserd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:Program + lean.xsh PRESERVE_SECTIONS",
+   "detail": "LaunchAgent /usr/libexec/bluetoothuserd exposing com.apple.bluetoothuser.xpc and com.apple.aps.bluetoothuserd, reacting to CKIdentityUpdate/kvs bluetooth.cloud.settings; lean.xsh PRESERVE_SECTIONS Verify: AirDrop & AirPlay."
+  },
+  "capabilities": [
+   "hardware",
+   "networking"
+  ],
+  "purpose": "Per-user Bluetooth agent synchronizing Bluetooth state and cloud pairing settings.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.bootpd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:Label + ProgramArguments",
+   "detail": "Daemon file bootps.plist has Label com.apple.bootpd (filename != label); runs /usr/libexec/bootpd with Disabled true."
+  },
+  "capabilities": [
+   "networking"
+  ],
+  "purpose": "Network boot server (bootpd) for BOOTP/DHCP-based booting.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.btsa",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:ProgramArguments + MachServices",
+   "detail": "LaunchAgent BluetoothSetupAssistant.app exposing com.apple.btsa (plist CFBundleIdentifier com.apple.btsa)."
+  },
+  "capabilities": [
+   "hardware"
+  ],
+  "purpose": "Bluetooth setup assistant configuring Bluetooth automatically.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.cfnetwork.AuthBrokerAgent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:ProgramArguments + MachServices",
+   "detail": "LaunchAgent CFNetwork.framework AuthBrokerAgent exposing com.apple.cfnetwork.AuthBrokerAgent (ResetAtClose false)."
+  },
+  "capabilities": [
+   "authentication",
+   "networking"
+  ],
+  "purpose": "Brokers authentication credentials for HTTP proxy requests from CFNetwork clients.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.cfnetwork.cfnetworkagent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:ProgramArguments + MachServices",
+   "detail": "Daemon CFNetwork.framework CFNetworkAgent exposing com.apple.cfnetwork.cfnetworkagent."
+  },
+  "capabilities": [
+   "networking"
+  ],
+  "purpose": "CFNetwork agent that answers proxy-autoconfiguration (PAC) queries for clients.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.cmio.ContinuityCaptureAgent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:ProgramArguments + lean.xsh DISABLE_SECTIONS",
+   "detail": "LaunchAgent /usr/libexec/ContinuityCaptureAgent exposing com.apple.cmio.ContinuityCaptureAgent; lean.xsh DISABLE_SECTIONS Continuity."
+  },
+  "capabilities": [
+   "hardware",
+   "media",
+   "networking"
+  ],
+  "purpose": "Continuity capture agent sharing camera and screen capture between devices.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.configd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:ProgramArguments + lean.xsh PRESERVE_SECTIONS",
+   "detail": "Daemon /usr/libexec/configd, KeepAlive true, MinimalBootProfile, exposing com.apple.SystemConfiguration.configd and DNSConfiguration/IPMonitorControl; lean.xsh PRESERVE_SECTIONS Verify: Networking."
+  },
+  "capabilities": [
+   "networking"
+  ],
+  "purpose": "System configuration daemon managing network and system configuration state.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.dhcp6d",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:Program + lean.xsh DISABLE_SECTIONS",
+   "detail": "Daemon /usr/libexec/dhcp6d as nobody, KeepAlive true, Disabled true; lean.xsh DISABLE_SECTIONS System - Unused Services."
+  },
+  "capabilities": [
+   "networking"
+  ],
+  "purpose": "IPv6 DHCP server daemon (dhcp6d).",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.ensemble",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:Program + lean.xsh DISABLE_SECTIONS",
+   "detail": "LaunchAgent UniversalControl.app exposing com.apple.ensemble and com.apple.ensemble.dragserver; lean.xsh DISABLE_SECTIONS Continuity."
+  },
+  "capabilities": [
+   "desktop",
+   "networking"
+  ],
+  "purpose": "Universal Control / Ensemble cross-device control agent.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.ftp-proxy",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:ProgramArguments + lean.xsh DISABLE_SECTIONS",
+   "detail": "Daemon /usr/libexec/ftp-proxy, Disabled true; lean.xsh DISABLE_SECTIONS System - Unused Services."
+  },
+  "capabilities": [
+   "networking"
+  ],
+  "purpose": "Legacy FTP proxy inetd service listening on localhost port 8021.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.mDNSResponder.reloaded",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:Label + ProgramArguments + lean.xsh PRESERVE_SECTIONS",
+   "detail": "Daemon file com.apple.mDNSResponder.plist has Label com.apple.mDNSResponder.reloaded (filename != label); runs /usr/sbin/mDNSResponder as _mdnsresponder exposing com.apple.dnssd.service; lean.xsh PRESERVE_SECTIONS Verify: Networking."
+  },
+  "capabilities": [
+   "networking"
+  ],
+  "purpose": "mDNSResponder provides Bonjour service discovery and DNS-SD for local networks.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.mDNSResponderHelper.reloaded",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:Label + ProgramArguments",
+   "detail": "Daemon file com.apple.mDNSResponderHelper.plist has Label com.apple.mDNSResponderHelper.reloaded (filename != label); runs /usr/sbin/mDNSResponderHelper exposing com.apple.mDNSResponder_Helper."
+  },
+  "capabilities": [
+   "networking"
+  ],
+  "purpose": "Helper daemon supporting mDNSResponder for privileged network operations.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.mobile.notification_proxy",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:ProgramArguments + RemoteServices",
+   "detail": "Daemon /usr/libexec/notification_proxy as _notification_proxy with RemoteServices entry."
+  },
+  "capabilities": [
+   "networking"
+  ],
+  "purpose": "Mobile notification proxy daemon.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.mobile.storage_mounter_proxy",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:ProgramArguments + MachServices",
+   "detail": "Daemon /usr/libexec/mobile_storage_proxy exposing com.apple.mobile.storage_mounter_proxy (RemoteServices bridge)."
+  },
+  "capabilities": [
+   "filesystem",
+   "networking"
+  ],
+  "purpose": "Proxy that mounts storage presented by mobile accessories over remote XPC.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.nehelper",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:Program + MachServices + LaunchEvents",
+   "detail": "Daemon /usr/libexec/nehelper exposing com.apple.nehelper and com.apple.networkd_privileged, launched on fsevents for networkextension/networkd preference changes and nehelper-init notifications."
+  },
+  "capabilities": [
+   "networking"
+  ],
+  "purpose": "Network Extension helper (nehelper).",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.nesessionmanager",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:Program + MachServices",
+   "detail": "Daemon /usr/libexec/nesessionmanager exposing com.apple.nesessionmanager, content-filter and flow-divert-token Mach services."
+  },
+  "capabilities": [
+   "networking"
+  ],
+  "purpose": "Network Extension session manager (flow-divert/content-filter).",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.netauth.sys.auth",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:Program + MachServices",
+   "detail": "Daemon NetAuthAgent.app/NetAuthSysAgent exposing com.apple.netauth.sys.auth."
+  },
+  "capabilities": [
+   "authentication",
+   "networking"
+  ],
+  "purpose": "System network-authentication agent (NetAuthSysAgent) for system accounts.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.netauth.sys.gui",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:Program + MachServices",
+   "detail": "Daemon NetAuthAgent.app/NetAuthAgent exposing com.apple.netauth.sys.gui."
+  },
+  "capabilities": [
+   "authentication",
+   "networking"
+  ],
+  "purpose": "System network-authentication GUI agent (NetAuthAgent) for system accounts.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.netauth.user.auth",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:Program + MachServices",
+   "detail": "LaunchAgent NetAuthAgent.app/NetAuthSysAgent exposing com.apple.netauth.user.auth."
+  },
+  "capabilities": [
+   "authentication",
+   "networking"
+  ],
+  "purpose": "User network-authentication agent (NetAuthSysAgent).",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.netauth.user.gui",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:Program + MachServices",
+   "detail": "LaunchAgent NetAuthAgent.app/NetAuthAgent exposing com.apple.netauth.user.gui."
+  },
+  "capabilities": [
+   "authentication",
+   "networking"
+  ],
+  "purpose": "User network-authentication GUI agent (NetAuthAgent).",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.netbiosd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:ProgramArguments + Sockets + lean.xsh DISABLE_SECTIONS",
+   "detail": "Daemon /usr/sbin/netbiosd as _netbios on netbios-dgm/netbios-ns UDP sockets; lean.xsh DISABLE_SECTIONS System - Unused Services."
+  },
+  "capabilities": [
+   "networking"
+  ],
+  "purpose": "NetBIOS datagram and name-service daemon for legacy NetBIOS name resolution.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.networkserviceproxy",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:Label + Program + LaunchEvents",
+   "detail": "LaunchAgent file com.apple.networkserviceproxy-osx.plist has Label com.apple.networkserviceproxy (filename != label); runs /usr/libexec/networkserviceproxy exposing com.apple.networkserviceproxy and fetch-token, with 12h/22h metadata-refresh xpc activities."
+  },
+  "capabilities": [
+   "cloud",
+   "networking"
+  ],
+  "purpose": "Network service proxy managing oblivious proxy tokens and private-DNS/proxy configuration for network paths.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.nfsconf",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:ProgramArguments",
+   "detail": "Daemon /sbin/mount_nfs configupdate, RunAtLoad true, no Mach services."
+  },
+  "capabilities": [
+   "filesystem",
+   "networking"
+  ],
+  "purpose": "Applies NFS configuration updates.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.nfsd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:Program + KeepAlive",
+   "detail": "Daemon /sbin/nfsd with KeepAlive PathState /etc/exports (only kept alive while /etc/exports exists)."
+  },
+  "capabilities": [
+   "filesystem",
+   "networking"
+  ],
+  "purpose": "NFS server daemon sharing local filesystems over the network.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.nlcd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:Label + ProgramArguments",
+   "detail": "Daemon file com.apple.NetworkLinkConditioner.plist has Label com.apple.nlcd (filename != label); runs /usr/libexec/nlcd, RunAtLoad false, exposing com.apple.NetworkLinkConditioner."
+  },
+  "capabilities": [
+   "networking"
+  ],
+  "purpose": "Network Link Conditioner daemon that shapes or simulates network link conditions on demand.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.odproxyd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:Program + Disabled",
+   "detail": "Daemon /usr/libexec/odproxyd (Disabled true) on socket service 625; binary linked to OpenDirectory.framework."
+  },
+  "capabilities": [
+   "networking"
+  ],
+  "purpose": "Open Directory proxy daemon bridging clients to opendirectoryd.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.racoon",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:ProgramArguments + Sockets",
+   "detail": "Daemon /usr/sbin/racoon -D, RunAtLoad false, exposing com.apple.SecureNetworking.IPSec on /var/run/vpncontrol.sock."
+  },
+  "capabilities": [
+   "networking",
+   "security"
+  ],
+  "purpose": "IKE/racoon VPN key-exchange daemon.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.rapportd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:ProgramArguments + MachServices + lean.xsh PRESERVE_SECTIONS",
+   "detail": "Two plists share Label com.apple.rapportd: LaunchDaemon /usr/libexec/rapportd --system (ApplicationService.ServiceDiscovery, AutoUnlock hints) and LaunchAgent rapportd-user.plist (CompanionLink, PairingManager, RemoteDisplay, com.apple.rapport); lean.xsh PRESERVE_SECTIONS Verify: AirDrop & AirPlay."
+  },
+  "capabilities": [
+   "desktop",
+   "networking"
+  ],
+  "purpose": "Rapport daemon for device discovery and continuity between Apple devices.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.screensharing",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:ProgramArguments + lean.xsh DISABLE_SECTIONS",
+   "detail": "Daemon screensharingd.bundle screensharingd, Disabled true, on Bonjour rfb/vnc-server socket; lean.xsh DISABLE_SECTIONS System - Unused Services."
+  },
+  "capabilities": [
+   "desktop",
+   "networking"
+  ],
+  "purpose": "Screen Sharing (VNC) server daemon for remote desktop access.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.screensharing.MessagesAgent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:ProgramArguments + lean.xsh DISABLE_SECTIONS",
+   "detail": "LaunchAgent AppleVNCServer, RunAtLoad false; lean.xsh DISABLE_SECTIONS Screen Sharing."
+  },
+  "capabilities": [
+   "desktop",
+   "networking"
+  ],
+  "purpose": "Messages integration agent for Screen Sharing / VNC remote access.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.screensharing.agent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:ProgramArguments + lean.xsh DISABLE_SECTIONS",
+   "detail": "LaunchAgent ScreensharingAgent.bundle, RunAtLoad false, launched by screensharing.agent notification; lean.xsh DISABLE_SECTIONS Screen Sharing."
+  },
+  "capabilities": [
+   "desktop",
+   "networking"
+  ],
+  "purpose": "Per-user Screen Sharing agent coordinating VNC sessions for the logged-in user.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.screensharing.menuextra",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:ProgramArguments + lean.xsh DISABLE_SECTIONS",
+   "detail": "LaunchAgent SSMenuAgent.app exposing com.apple.screensharing.menuextra, RunAtLoad false; lean.xsh DISABLE_SECTIONS Screen Sharing."
+  },
+  "capabilities": [
+   "desktop",
+   "networking"
+  ],
+  "purpose": "Menu-bar extra for Screen Sharing (SSMenuAgent).",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.sharingd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:Program + MachServices + lean.xsh PRESERVE_SECTIONS",
+   "detail": "LaunchAgent /usr/libexec/sharingd, KeepAlive true, RunAtLoad true, exposing com.apple.sharing.airdrop.service, handoff advertising/scanning and sharesheet; lean.xsh PRESERVE_SECTIONS Verify: AirDrop & AirPlay."
+  },
+  "capabilities": [
+   "cloud",
+   "networking"
+  ],
+  "purpose": "Sharing daemon handling AirDrop, Handoff, and share-sheet transfers between devices.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.sidecar-display-agent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:Label + Program",
+   "detail": "LaunchAgent file com.apple.sidecar-hid-relay.plist has Label com.apple.sidecar-display-agent (filename != label); runs /usr/libexec/SidecarDisplayAgent."
+  },
+  "capabilities": [
+   "desktop",
+   "networking"
+  ],
+  "purpose": "Sidecar display/HID relay agent for using an iPad as a second display.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.sidecar-relay",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:ProgramArguments + lean.xsh DISABLE_SECTIONS",
+   "detail": "LaunchAgent /usr/libexec/SidecarRelay exposing com.apple.sidecar-relay and com.apple.SpatialConnect.host; lean.xsh DISABLE_SECTIONS Continuity."
+  },
+  "capabilities": [
+   "desktop",
+   "networking"
+  ],
+  "purpose": "Sidecar relay for using an iPad as a second display.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.smb.preferences",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:ProgramArguments",
+   "detail": "Daemon /usr/libexec/smb-sync-preferences, RunAtLoad true, no Mach services."
+  },
+  "capabilities": [
+   "networking"
+  ],
+  "purpose": "Synchronizes SMB preference settings when they change.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.smbd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:ProgramArguments + Disabled + Sockets",
+   "detail": "Daemon /usr/sbin/smbd with Disabled true and _LimitLoadFromVariant IsRecovery, on microsoft-ds Bonjour socket; kept off by default on this build."
+  },
+  "capabilities": [
+   "filesystem",
+   "networking"
+  ],
+  "purpose": "SMB file-sharing server daemon.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.srp-mdns-proxy",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:ProgramArguments + MachServices",
+   "detail": "Daemon /usr/libexec/srp-mdns-proxy as _mdnsresponder exposing com.apple.srp-mdns-proxy.proxy."
+  },
+  "capabilities": [
+   "networking"
+  ],
+  "purpose": "Service Registration Protocol proxy supporting mDNS service registration for network devices.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.tftpd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:Label + ProgramArguments",
+   "detail": "Daemon file tftp.plist has Label com.apple.tftpd (filename != label); runs /usr/libexec/tftpd with Disabled true."
+  },
+  "capabilities": [
+   "networking"
+  ],
+  "purpose": "TFTP server daemon.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.threadradiod",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:ProgramArguments + MachServices",
+   "detail": "Daemon CoreThreadRadio.framework/threadradiod exposing com.apple.wpantund.xpc; lean.xsh disables only the commissioner, not this radio daemon."
+  },
+  "capabilities": [
+   "hardware",
+   "networking"
+  ],
+  "purpose": "Thread radio daemon managing the Thread network radio.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.wifi.WiFiAgent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:Program + MachServices",
+   "detail": "LaunchAgent WiFiAgent.app exposing com.apple.wifi.WiFiAgent and wifi notification delegates for autohotspot/join/recommend/diagnostics, KeepAlive on /private/var/run/wifi."
+  },
+  "capabilities": [
+   "hardware",
+   "networking"
+  ],
+  "purpose": "WiFi menu-bar agent handling WiFi user notifications such as autohotspot joins and recommendations.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.wifiFirmwareLoader",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:ProgramArguments + LaunchEvents",
+   "detail": "Daemon /usr/libexec/wifiFirmwareLoader on LaunchEvents IOProviderClass AppleBCMWLANCoreFirmwareLoader, RunAtLoad true, KeepAlive(Crashed true)."
+  },
+  "capabilities": [
+   "hardware",
+   "networking"
+  ],
+  "purpose": "Loads firmware for the Broadcom WiFi controller when the hardware appears.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.wifianalyticsd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:Program + LaunchEvents + lean.xsh DISABLE_SECTIONS",
+   "detail": "Daemon /usr/libexec/wifianalyticsd with daily (86400s) bg.system.task wifi.analytics.daily-bg-tasks and awd.launch.wifi notification; lean.xsh DISABLE_SECTIONS System - Analytics."
+  },
+  "capabilities": [
+   "networking",
+   "telemetry"
+  ],
+  "purpose": "Collects and reports WiFi analytics and diagnostic data on a daily background schedule.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.wifip2pd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:Program + MachServices",
+   "detail": "Daemon /usr/libexec/wifip2pd exposing com.apple.wifip2pd, publishing com.apple.wifip2pd.tds; WiFiPeerToPeer/InternetSharing provider-requester sessions."
+  },
+  "capabilities": [
+   "hardware",
+   "networking"
+  ],
+  "purpose": "WiFi peer-to-peer daemon enabling peer-to-peer WiFi connections and shared internet sessions.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.wifivelocityd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:Program + LaunchEvents",
+   "detail": "Daemon /usr/libexec/wifivelocityd exposing com.apple.wifivelocityd, launched on rapport discovery of com.apple.wifivelocityd.rapportWake."
+  },
+  "capabilities": [
+   "diagnostics",
+   "networking"
+  ],
+  "purpose": "WiFi velocity/diagnostics daemon measuring WiFi performance and collecting peer diagnostics.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "org.net-snmp.snmpd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:networking 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:ProgramArguments + Disabled",
+   "detail": "Daemon /usr/sbin/snmpd, KeepAlive true, Disabled true."
+  },
+  "capabilities": [
+   "diagnostics",
+   "networking"
+  ],
+  "purpose": "Net-SNMP agent daemon serving SNMP requests.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ }
+]
