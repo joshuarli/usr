@@ -443,6 +443,13 @@ function profiles(policy: Policy) {
       if (!name || !allowed) throw new Error(`Missing OpenRouter profile mapping: ${tier}`)
       return { name, tier, pin, allowed }
     }),
+    ...Object.entries(policy.nativePi.tokenPassModels).map(([key, pin]) => {
+      const tier = policyTier(key)
+      const name = policy.nativePi.tokenPassAgentNames[tier]
+      const allowed = policy.nativePi.tokenPassDelegation[tier]
+      if (!name || !allowed) throw new Error(`Missing Token Pass profile mapping: ${tier}`)
+      return { name, tier, pin, allowed }
+    }),
   ]
 }
 
@@ -801,7 +808,8 @@ export function renderOutputs(root: string, policy: Policy = POLICY, sources: Re
     const oldNames = [...Object.keys(object(native.goModels, "previous goModels")),
       ...Object.values(object(native.agentNames ?? {}, "previous agentNames")),
       ...Object.values(object(native.devinAgentNames ?? {}, "previous devinAgentNames")),
-      ...Object.values(object(native.openRouterAgentNames ?? {}, "previous openRouterAgentNames"))]
+      ...Object.values(object(native.openRouterAgentNames ?? {}, "previous openRouterAgentNames")),
+      ...Object.values(object(native.tokenPassAgentNames ?? {}, "previous tokenPassAgentNames"))]
     const previousFx = previous.fx === undefined ? null : object(previous.fx, "previous fx")
     const oldFxNames = previousFx === null ? [] : Object.keys(object(previousFx.profiles, "previous FX profiles"))
     if (oldFxNames.some(name => !/^[a-z][a-z0-9-]*$/.test(name)))

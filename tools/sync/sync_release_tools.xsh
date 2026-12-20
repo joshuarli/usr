@@ -20,7 +20,7 @@ export error ReleaseError = Command | Missing
 
 ## The tools this module installs on every platform.
 export const TOOLS = ["e", "fz", "fastermod", "tm", "srv", "diff-pretty", "vault", "rage", "stuff", "ish", "gh", "syncthing", "slsk", "bylaws", "shuck",
-                      "cargo-mutants", "img", "lz", "cargo-llvm-cov", "zzz"]
+                      "cargo-mutants", "gdrive", "img", "lz", "cargo-llvm-cov", "zzz"]
 
 ## Whether this module installs a tool on a platform; `mactop` and `view` also install an application on darwin.
 export pure supported(_platform: Str, tool: Str) -> Bool {
@@ -601,6 +601,7 @@ export proc install(site: sync_locked.Site, ownership: Path, tool: Str) -> Resul
   site.state.mkdir(parents: true)?
   match tool {
     "cargo-mutants" => install_sha_prerelease(site, "cargo-mutants", "laputa-systems/cargo-mutants", "cargo-mutants", MUTANTS_PLATFORMS)
+    "gdrive" => install_sha_prerelease(site, "gdrive", "joshuarli/gdrive", "gdrive", PRERELEASE_PLATFORMS)
     "img" => install_sha_prerelease(site, "img", "joshuarli/img", "img", PRERELEASE_PLATFORMS)
     "lz" => install_sha_prerelease(site, "lz", "joshuarli/lz", "less", PRERELEASE_PLATFORMS)
     "cargo-llvm-cov" => install_cargo_llvm_cov(site)

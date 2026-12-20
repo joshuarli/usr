@@ -7,7 +7,7 @@ export const HARNESS_IDS = ["antigravity", "claude", "codex", "copilot", "deepse
 export const BRIDGE_ID = "subagent-bridge"
 ## Every switch harnesses.json must name, and nothing else.
 export const SWITCH_IDS = ["antigravity", "claude", "codex", "codex-bridge-worker", "copilot", "deepseek", "devin", "devin-free", "fx", "fx-worker",
-                           "muse", "opencode", "opencode-go", "openrouter", "pi", "subagent-bridge"]
+                           "muse", "opencode", "opencode-go", "openrouter", "pi", "subagent-bridge", "vercel-token-pass"]
 ## The command names harness-enabled accepts beside the switch IDs, each with the switch it means.
 export const CLI_HARNESSES = [["claude", "claude"], ["codex", "codex"], ["pi", "pi"], ["opencode", "opencode"],
                               ["devin", "devin"], ["agy", "antigravity"], ["antigravity", "antigravity"], ["copilot", "copilot"],

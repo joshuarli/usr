@@ -81,7 +81,7 @@ export proc default_tools(host: Host, server_tools: Path, switches: Map[Bool]) -
   var tools = ["fd", "rg"]
   if desktop(host) { tools += ["jaq", "usr-hook", "ast-grep", "bun"] }
   tools += "codex claude devin opencode pi fx agy muse fastermod tm ish stuff e fz srv git python3 uv cf agent-browser rage vault".split(" ")
-  if desktop(host) { tools += ["ffmpeg", "nodejs", "pnpm", "syncthing", "shuck", "img", "gluon", "lz", "ctrs", "zig"] }
+  if desktop(host) { tools += ["ffmpeg", "nodejs", "pnpm", "syncthing", "shuck", "gdrive", "img", "gluon", "lz", "ctrs", "zig"] }
   if host.platform == "linux" and host.arch in ["x86_64", "aarch64"] { tools = tools.push("zzz") }
   if host.platform == "darwin" {
     tools += ["mactop", "view", "ghostty-custom"]

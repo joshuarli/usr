@@ -2,7 +2,8 @@ use xsh_test
 
 type Pin = {providerID: Str, id: Str, variant: Str}
 type Native = {goModels: Map[Pin], delegation: Map[List[Str]], openRouterModels: Map[Pin], openRouterAgentNames: Map[Str],
-               openRouterDelegation: Map[List[Str]], tools: Map[List[Str]], maxSubagentDepth: Int, modelAllowlist: List[Str]}
+               openRouterDelegation: Map[List[Str]], tokenPassModels: Map[Pin], tokenPassAgentNames: Map[Str],
+               tokenPassDelegation: Map[List[Str]], tools: Map[List[Str]], maxSubagentDepth: Int, modelAllowlist: List[Str]}
 type Policy = {nativePi: Native, harnesses: Map[Bool]}
 type ScopeAgent = {allow: List[Str]}
 type ModelScope = {enforce: Bool, strict: Bool, allow: List[Str], agents: Map[ScopeAgent]}
@@ -124,6 +125,9 @@ proc expected_profiles(native: Native) -> Result[List[Profile], Error] {
   for {key: tier, value: pin} in native.openRouterModels {
     profiles += [Profile(name: native.openRouterAgentNames.get(tier)?, pin: pin, children: native.openRouterDelegation.get(tier)?, tools: native.tools.get(tier)?)]
   }
+  for {key: tier, value: pin} in native.tokenPassModels {
+    profiles += [Profile(name: native.tokenPassAgentNames.get(tier)?, pin: pin, children: native.tokenPassDelegation.get(tier)?, tools: native.tools.get(tier)?)]
+  }
   Ok(profiles)
 }
 
@@ -156,7 +160,7 @@ proc agree(policy: Policy) -> Result[Unit, Error] {
   for model in native.modelAllowlist {
     xsh_test.same_int(f"allowlist {model}", [other for other in native.modelAllowlist if other == model].len(), 1)?
   }
-  let approved = [model_of(pin) for {value: pin} in native.goModels] + [model_of(pin) for {value: pin} in native.openRouterModels]
+  let approved = [model_of(pin) for {value: pin} in native.goModels] + [model_of(pin) for {value: pin} in native.openRouterModels] + [model_of(pin) for {value: pin} in native.tokenPassModels]
   same_set("allowlist", native.modelAllowlist, approved)?
   let expected = expected_profiles(native)?
   let names = [entry.name for entry in expected]

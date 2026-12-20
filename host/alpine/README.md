@@ -229,7 +229,12 @@ The desktop layer runs its own preflight checks before the first change, then:
 - installs the packages in `packages-desktop.txt` (including the Vulkan, font,
   and ALSA runtime that Player needs) and removes `foot` if an older install
   left it behind,
-- switches the device manager to udev with `setup-devd udev`,
+- switches the device manager to udev with `setup-devd udev`, removes mdev
+  from the runlevels and stops it, and drops mdev's `dev` provide through
+  `/etc/rc.conf.d/10-home-udev.conf` so OpenRC cannot fall back to mdev while
+  `busybox-mdev-openrc` remains installed by `alpine-base`; the `udev` task's
+  probe and verify require udev, udev-trigger and udev-settle to be enabled and
+  running, the udev daemon to be alive, and mdev neither enabled nor running,
 - builds the pinned dwl 0.9 with clang and lld using `config/dwl.h`, then removes
   the build-only headers,
 - downloads the newest `release-*` ghostty-custom Wayland binary for the
@@ -358,6 +363,11 @@ Both need a clean checkout, so keep these files outside it.
   Keep the store: Alpine's edge mirror deletes old versions. The same lock gives
   the same packages, not the same bytes.
 
+The guest's disk, logs and sockets are in a new directory below `.work` in the checkout,
+or below `--work DIRECTORY`. QEMU allows about 100 bytes for the path of a socket, so a
+checkout that is deep in the file system needs `--work` with a short one. After a failure
+the directory stays.
+
 In both, the guest can reach one address, at which QEMU answers with
 `vm/serve.xsh`. The host downloads for it, and seeds the pinned XSH runtime and
 library, which would otherwise come from GitHub. `lock` downloads each file whole
@@ -367,10 +377,32 @@ give up; what was downloaded stays in the store. The disk gets the committed `HE
 Before a disk is written, it is started on firmware that has never seen it, and
 `verify.sh control-plane` must pass there. `--finish SCRIPT` then runs a script
 as root in the guest, for what only one kind of machine needs. Give it to both
-commands, since what it installs belongs in the lock. Last, everything that must
-differ between machines or stay secret is removed: SSH host keys, the machine ID,
-the random seed, Tailscale's state, logs and both passwords. The user's password
-is `*`, so a disk without a key in `authorized_keys` lets nobody in.
+commands, since what it installs belongs in the lock.
+
+`build` then shuts the disk down for the last time and seals it. Another system, the
+installer image, mounts the disk without starting anything from it and removes what must
+differ between machines or stay secret: SSH host keys, the machine ID, the random seed,
+Tailscale's and other enrollment state, DHCP leases, the clock's drift, logs, shell
+histories, passwords, the package cache, temporary files and the variables that QEMU's
+firmware keeps on the boot partition. `STATE` in `vm/sealed.xsh` is the whole list. A
+symbolic link in the place of a listed path fails the build, and so does a group password.
+The user's password is `*`, so a disk without a key in `authorized_keys` lets nobody in.
+
+A deleted file stays readable in a raw disk, so the filesystems' free space is discarded.
+Swap, the space around the partitions and the few free blocks that XFS sets aside, which a
+discard does not reach, are zeroed.
+
+The build fails unless the sealed disk passes an examination from outside: none of these
+files is listed, and the bytes of the whole disk hold no private key, OpenSSH or PEM, in a
+file or in free space. Each build also plants random texts as a host key, a log line, a
+random seed and a password before the last shutdown. The examination must find them, and
+the real host keys, before the disk is sealed, and nowhere afterwards. It cannot recognize
+another kind of secret in free space; the planted texts show that the space was cleared.
+Names of deleted files can stay in XFS metadata: directory blocks, freed inodes and the journal.
+The sealed disk must then still start to a login prompt.
+
+A finishing script that installs a private key fails the build. What it leaves in a place
+on the list is removed.
 
 `build` writes `disk.qcow2` and, last, `manifest.json` with the `usr` commit and
 the SHA-256 of the lock, the finishing script and the disk.

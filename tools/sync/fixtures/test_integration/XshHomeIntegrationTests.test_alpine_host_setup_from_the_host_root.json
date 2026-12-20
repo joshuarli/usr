@@ -10,7 +10,7 @@
    {
     "command": "plan",
     "counts": {
-     "apply": 19,
+     "apply": 20,
      "check": 0,
      "conflict": 0,
      "current": 1,
@@ -48,6 +48,11 @@
      {
       "detail": "missing fz",
       "name": "tool:fz",
+      "state": "apply"
+     },
+     {
+      "detail": "missing gdrive",
+      "name": "tool:gdrive",
       "state": "apply"
      },
      {
@@ -135,7 +140,7 @@
    {
     "command": "plan",
     "counts": {
-     "apply": 19,
+     "apply": 20,
      "check": 1,
      "conflict": 0,
      "current": 1,
@@ -178,6 +183,11 @@
      {
       "detail": "missing fz",
       "name": "tool:fz",
+      "state": "apply"
+     },
+     {
+      "detail": "missing gdrive",
+      "name": "tool:gdrive",
       "state": "apply"
      },
      {

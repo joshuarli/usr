@@ -11,7 +11,8 @@ import type { ModelRef, PiModelEntry, PiPort } from "./bridge.ts"
 import { readStateDir, stateDir } from "./git.ts"
 import { ensureOpenCodeApiKey } from "./opencode-auth.ts"
 import { ensureOpenRouterApiKey } from "./openrouter.ts"
-import { GO_TIER_MODELS, OPENROUTER_TIER_MODELS, MAX_SUBAGENT_DEPTH } from "./tier-policy.ts"
+import { ensureTokenPassApiKey, tokenPassAuthMatches } from "./token-pass.ts"
+import { GO_TIER_MODELS, OPENROUTER_TIER_MODELS, TOKEN_PASS_TIER_MODELS, TOKEN_PASS_PROVIDER_ID, MAX_SUBAGENT_DEPTH } from "./tier-policy.ts"
 import { workerEnvironment } from "./worker-env.ts"
 import { processStartTime } from "./process-run.ts"
 
@@ -381,7 +382,7 @@ export function piPort(testHooks: PiPortTestHooks = {}): PiPort {
       if (piProviderEnabled("opencode-go", testHooks.switches)) {
         let goAuthenticated = false
         try { ensureOpenCodeApiKey(); goAuthenticated = true } catch { /* independent providers */ }
-        if (goAuthenticated) {
+        if (goAuthenticated) try {
           const { ModelRuntime } = await import("@earendil-works/pi-coding-agent")
           const runtime = await ModelRuntime.create()
           available.push(...[...VARIANTS]
@@ -390,6 +391,23 @@ export function piPort(testHooks: PiPortTestHooks = {}): PiPort {
               id, providerID: config.providerID, enabled: true, status: "active",
               variants: [...config.variants].map(id => ({ id })),
             })))
+        } catch { /* independent providers */ }
+      }
+      if (piProviderEnabled(TOKEN_PASS_PROVIDER_ID, testHooks.switches)) {
+        // No tokens spent during this probe; skip an unsynced or unqualified route.
+        const key = ensureTokenPassApiKey()
+        if (key) {
+          try {
+            const { ModelRuntime, getAgentDir } = await import("@earendil-works/pi-coding-agent")
+            const { assertTierProfiles } = await import("./tier-profile.ts")
+            assertTierProfiles(getAgentDir(), testHooks.switches, true)
+            const runtime = await ModelRuntime.create()
+            const { providerID, id } = TOKEN_PASS_TIER_MODELS.expert
+            const model = runtime.getModel(providerID, id)
+            if (model && runtime.hasConfiguredAuth(providerID) && await tokenPassAuthMatches(runtime, model, key))
+              available.push({ id, providerID, enabled: true, status: "active",
+                variants: [...new Set(Object.values(TOKEN_PASS_TIER_MODELS).map(pin => pin.variant))].map(id => ({ id })) })
+          } catch { /* independent provider: unavailable, never substitute */ }
         }
       }
       // The actual ZDR and budget preflight is enforced by hybrid admission and again by the SDK worker.

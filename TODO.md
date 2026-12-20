@@ -1,15 +1,6 @@
 Prefix: USR
 Next: 234
 
-### USR-233 · P1 · A new Alpine desktop boots without a keyboard because mdev starts instead of udev
-
-- **Area:** Alpine provisioning
-- **Where:** host/alpine/prov_tasks.xsh (udev_probe, the udev task); host/alpine/verify.sh; host/alpine/tests/vm.xsh (graphical)
-- **Problem:** With Alpine edge of 2026-12-20, `sh host/alpine/tests/vm.sh` on macOS arm64 fails at 015e46e9 after the tty1 login: dwl exits with `libinput initialization failed, no input devices`. In the guest, udev, udev-trigger and udev-settle are links in /etc/runlevels/sysinit but stopped, and mdev is started although no link in sysinit asks for it. Starting the three udev services by hand gives the keyboard its ID_INPUT properties. verify.sh passes, because it looks at the runlevel and not at what runs. Versions: openrc 0.64.3-r1, busybox-mdev-openrc 1.38.0-r9, eudev-openrc 3.2.15-r0, udev-init-scripts-openrc 35-r1. Why OpenRC picks mdev is not established; both may provide the same `dev` service. An installed desktop that upgrades to these packages may be affected too; that was not tested.
-- **Recommendation:** Find what makes OpenRC start mdev, and make udev the only device manager of a desktop. Make the probe and verify.sh require a running udev. The VM journey's graphical phase is the regression test.
-- **Fix with:** none
-- **Effort:** S
-
 ### USR-183 · P2 · Live XSH qualification covers only links and four tools, not apply, bridge or the default tool set
 
 - **Area:** Sync · XSH qualification
@@ -29,6 +20,15 @@ Next: 234
 - **Fix with:** root-cause
 - **Effort:** S
 - **Blocked by:** hardware: a macOS arm64 host to reproduce the spawn failure
+
+### USR-234 · P2 · subagent-bridge leaves a blocked_admission lease on every failed admission
+
+- **Area:** Tools · subagent-bridge
+- **Where:** tools/subagent-bridge (worker_start admission, lease ownership)
+- **Problem:** When `worker_start` fails during admission (route 429, OpenCode Go monthly exhaustion), the session stays `blocked_admission` with `owner_active: true` and holds the worktree, so the next `worker_start` there fails with "Worktree already has active worker". `worker_cancel` does not release it and `worker_resume` cannot extend it ("No native subagent run identity"). On 2026-12-20 this stranded usr `vm-checkpoints`, `vm-checkpoints-b`, `vm-ckpt`, `vm-ckpt2` and `vm-ckpt3`, stats `sig-3` and Stuff `producer-v030`; each retry needed a fresh worktree.
+- **Recommendation:** Release the lease when admission fails before the worker starts (the worktree is verified untouched at that point), and let `worker_cancel` release a `blocked_admission` session. Add a regression that a failed admission leaves the worktree startable.
+- **Fix with:** root-cause
+- **Effort:** S
 
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
 
