@@ -244,6 +244,10 @@ export proc verify_with(c: prov_sys.Context, tasks: List[dag.Task], show_all: Bo
     lines += [line_of(t.name, if found.conflict { "conflict" } else if found.current { "current" } else { "failed" }, found.detail)]
   }
   for check in prov_tasks.checks(c)? {
+    if !prov_tasks.capability_available(c, check.capability)? {
+      lines += [line_of(check.label, "skipped", f"requires {check.capability}")]
+      continue
+    }
     match prov_tasks.run_check(c, check) {
       Ok(passed) => { lines += [line_of(check.label, if passed { "current" } else { "failed" }, "")] }
       Err(failure) => { lines += [line_of(f"{check.label}: {prov_sys.label(failure)}: {failure.message}", "failed", "")] }

@@ -9,7 +9,10 @@ use tuning
 export type Inspected = {task: dag.Task, probe: prov_sys.Probe}
 
 ## A runtime property the task postconditions do not already establish.
-export type Check = {label: Str, kind: Str, arg: Str}
+## `capability` names the hardware or environment the check needs; "none"
+## means it always runs. A check whose capability is absent is reported
+## as skipped, never waived silently.
+export type Check = {label: Str, kind: Str, arg: Str, capability: Str}
 
 type Loader = {defaults: Str, key: Str, generated: Str, regenerate: List[Str], microcode: Bool}
 type SyncTask = {name: Str, state: Str, detail: Str}
@@ -954,12 +957,27 @@ export proc graph(c: prov_sys.Context) -> Result[List[dag.Task], Error] {
 }
 
 pure check_of(label: Str, kind: Str, arg: Str) -> Check {
-  Check(label: label, kind: kind, arg: arg)
+  Check(label: label, kind: kind, arg: arg, capability: "none")
+}
+
+pure check_cap(label: Str, kind: Str, arg: Str, capability: Str) -> Check {
+  Check(label: label, kind: kind, arg: arg, capability: capability)
+}
+
+## Whether the capability a check needs is present on this host. "none"
+## always applies; "intel-dri" requires an Intel GPU behind renderD128.
+export proc capability_available(c: prov_sys.Context, capability: Str) -> Result[Bool, Error] {
+  if capability == "none" { return Ok(true) }
+  if capability == "intel-dri" {
+    return Ok(prov_sys.text_or_empty(prov_sys.at(c, "/sys/class/drm/renderD128/device/vendor"))?.trim() == "0x8086")
+  }
+  Ok(false)
 }
 
 ## Runtime properties the task postconditions do not already establish.
-## Hardware checks (player shared libraries, VA-API decode) appear only when
-## an Intel DRI device is present; software integrity checks are always present.
+## Hardware checks (VA-API decode) carry their capability and are reported
+## as skipped when the capability is absent; software integrity checks
+## always run.
 export proc checks(c: prov_sys.Context) -> Result[List[Check], Error] {
   let common = [
     check_of("no getty autologin", "no-autologin", ""),
@@ -1019,9 +1037,7 @@ export proc checks(c: prov_sys.Context) -> Result[List[Check], Error] {
       check_of("helium reports version", "user-ok", "/usr/local/bin/helium --version"),
       check_of("VA-API Intel driver installed", "file", "/usr/lib/dri/i965_drv_video.so"),
     ]
-    if prov_sys.text_or_empty(prov_sys.at(c, "/sys/class/drm/renderD128/device/vendor"))?.trim() == "0x8086" {
-      found += [check_of("VA-API H.264 decode available to user", "user-ok", "vainfo 2>/dev/null | grep -q VAProfileH264")]
-    }
+    found += [check_cap("VA-API H.264 decode available to user", "user-ok", "vainfo 2>/dev/null | grep -q VAProfileH264", "intel-dri")]
   }
   Ok(found)
 }

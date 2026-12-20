@@ -31,4 +31,20 @@ cp "$worker/worker.config.json" "$out/.cloudflare/output/v1/workers/default/work
 printf '%s\n' '{"buildContext":{"isPreview":false,"mode":"production"}}' > "$out/.cloudflare/output/v1/config.json"
 
 cd "$out"
-exec "$cf" deploy --prebuilt --mode production "$@"
+"$cf" deploy --prebuilt --mode production "$@"
+# Postcondition: the published bootstrap must be byte-identical to the
+# qualified local file. Retries briefly for Cloudflare edge propagation.
+for attempt in 1 2 3 4 5 6; do
+    if mkdir -p "$root/../.work/tmp" && curl -fsS --max-time 20 "https://17166969.xyz/setup.sh" -o "$root/../.work/tmp/setup-live.sh" 2>/dev/null; then
+        if cmp -s "$root/../.work/tmp/setup-live.sh" "$root/setup.sh"; then
+            printf 'setup-deploy: published setup.sh matches host/setup.sh\n'
+            exit 0
+        fi
+        printf 'setup-deploy: published setup.sh differs from host/setup.sh\n' >&2
+        exit 1
+    fi
+    printf 'setup-deploy: parity fetch failed (attempt %s), retrying\n' "$attempt" >&2
+    sleep 10
+done
+printf 'setup-deploy: could not fetch the published setup.sh for parity verification\n' >&2
+exit 1

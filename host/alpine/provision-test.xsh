@@ -467,9 +467,11 @@ proc desktop_checks(rig: Rig) -> Result[Unit, Error] {
   for id in ["0x1af4", "0x8086"] {
     vendor.write(id + "\n")?
     let shown = env (path_with(box)?) { [check.label for check in prov_tasks.checks(desktop)?] }?
-    expect("VA-API H.264 decode available to user" in shown == (id == "0x8086"), f"VA-API decode check for GPU vendor {id}")?
+    expect("VA-API H.264 decode available to user" in shown, f"VA-API decode check must be listed for GPU vendor {id}")?
+    let available = env (path_with(box)?) { prov_tasks.capability_available(desktop, "intel-dri")? }?
+    expect(available == (id == "0x8086"), f"intel-dri capability for GPU vendor {id}")?
   }
-  print "ok: VA-API decode is checked only on an Intel GPU"
+  print "ok: VA-API decode is capability-gated on an Intel GPU"
   Ok()
 }
 

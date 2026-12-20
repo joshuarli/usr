@@ -11,9 +11,9 @@ const QUIET = ["current", "check"]
 const HIDDEN = ["current", "check", "applied"]
 const LABELS: Map[Str] = {current: "current", check: "checked", apply: "to apply", conflict: "conflict",
                           applied: "applied", failed: "failed", blocked: "blocked", tolerated: "tolerated",
-                          login: "signed out", warn: "warning"}
+                          login: "signed out", warn: "warning", skipped: "skipped"}
 const COLORS: Map[Str] = {conflict: "31", failed: "31", blocked: "33", tolerated: "2", apply: "33",
-                          applied: "32", current: "2", check: "2", login: "33", warn: "33"}
+                          applied: "32", current: "2", check: "2", login: "33", warn: "33", skipped: "2"}
 const DETAIL_PREFIXES = ["LINK:", "CONFLICT:", "PRUNE:"]
 
 ## One state and how many tasks are in it.

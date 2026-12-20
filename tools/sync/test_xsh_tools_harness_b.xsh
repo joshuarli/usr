@@ -1145,7 +1145,10 @@ proc desktop_release(c: xp.Case, version: Str = "1.3.1", binary_version: Str = "
   let digest = if listed != "" { listed } else { rig.digest(packed) }
   let document = if metadata != "" { metadata } else { "{\"tag_name\": \"v" + version + "\", \"assets\": [{\"name\": \"" + asset + "\", \"digest\": \"" + algorithm + ":" + digest + "\"}]}" }
   if let given = raw { rig.put(c, DESKTOP, given)? } else { rig.put_text(c, DESKTOP, document)? }
-  let url = f"https://github.com/vercel-labs/agent-desktop/releases/download/v{version}/{asset}"
+  let base = f"https://github.com/vercel-labs/agent-desktop/releases/download/v{version}"
+  rig.feed(c, "vercel-labs/agent-desktop", [["v" + version, "2026-01-01T00:00:00Z"]])?
+  var sum_map: Map[Str] = {}; sum_map = sum_map.set(asset, digest); rig.sums(c, base, sum_map)?
+  let url = f"{base}/{asset}"
   rig.put(c, url, packed)?
   Ok(url)
 }
@@ -1226,7 +1229,7 @@ proc discovery_names() -> List[DdDiscovery] {
 
 proc serve_discovery(c: xp.Case, fault: DdDiscovery) -> Result[Unit, Error] {
   let digest = "\"sha256:" + SHA_A + "\""
-  if fault == .DdUnserved { rig.unserve(c, DESKTOP)? }
+  if fault == .DdUnserved { rig.unserve(c, "https://github.com/vercel-labs/agent-desktop/releases.atom")? }
   if fault == .DdNotJson { let _ = desktop_release(c, raw: bytes.from_text("{broken"))? }
   if fault == .DdList { let _ = desktop_release(c, raw: bytes.from_text("[]"))? }
   if fault == .DdNoTag { let _ = desktop_release(c, metadata: "{\"assets\": []}")? }

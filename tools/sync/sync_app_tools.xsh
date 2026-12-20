@@ -748,36 +748,57 @@ proc desktop_release(site: sync_locked.Site, arch: Str) -> Result[Release?, Erro
     pinned_tag = held.tag
     pinned_sha = wanted.sha256
   }
-  let release_url = if pinned_tag != "" {
-    f"https://api.github.com/repos/vercel-labs/agent-desktop/releases/tags/{pinned_tag}"
-  } else {
-    "https://api.github.com/repos/vercel-labs/agent-desktop/releases/latest"
+  if pinned_tag == "" {
+    # Unpinned installs discover the newest release from the Atom
+    # feed and its SHA256SUMS instead of the unauthenticated API's
+    # releases/latest, which exhausts the shared rate limit. The
+    # asset name embeds the tag, so try each candidate tag in turn.
+    var found = ""
+    let tags = sync_release.release_tags("https://github.com/vercel-labs/agent-desktop/releases.atom", "v", "")?
+    for tag in tags {
+      let candidate = f"agent-desktop-{tag}-{arch}-apple-darwin.tar.gz"
+      let sums = sync_release.fetch_text(f"https://github.com/vercel-labs/agent-desktop/releases/download/{tag}/SHA256SUMS")
+      if sync_release.sums_for(sums, candidate) != "" { found = tag; break }
+    }
+    if found == "" { return Ok(null) }
+    pinned_tag = found
   }
-  let fetched_text = sync_release.fetch_text(release_url)
-  let decoded = match json.decode(fetched_text) {
-    Ok(found) => found
-    Err(_) => { return Ok(null) }
+  if pinned_sha != "" {
+      let release_url = f"https://api.github.com/repos/vercel-labs/agent-desktop/releases/tags/{pinned_tag}"
+    let fetched_text = sync_release.fetch_text(release_url)
+    let decoded = match json.decode(fetched_text) {
+      Ok(found) => found
+      Err(_) => { return Ok(null) }
+    }
+    let document = match decoded.require(Map[Any]) {
+      Ok(found) => found
+      Err(_) => { return Ok(null) }
+    }
+    let tag = match document.get("tag_name") {
+      Ok(found) => found.require(Str) ?? ""
+      Err(_) => ""
+    }
+    return Ok(null) when !regex.compile("^v[0-9]+\\.[0-9]+\\.[0-9]+$")?.matches(tag)
+    let digest = match listed_asset(document, f"agent-desktop-{tag}-{arch}-apple-darwin.tar.gz") {
+      Ok(found) => found ?? ""
+      Err(_) => { return Ok(null) }
+    }
+    let at = if let found = digest.find(":") { found } else { return Ok(null) }
+    let expected = digest[at + 1..digest.count_chars()]
+    return Ok(null) when digest[0..at] != "sha256" or !regex.compile("^[0-9a-f]{64}$")?.matches(expected)
+    if pinned_sha != "" and expected != pinned_sha {
+      return Err(sync_locked.skip(site, "agent-desktop", f"pinned agent-desktop release {tag} lists a digest other than the pinned asset"))
+    }
+      return Ok(Release(tag: tag, expected: expected))
   }
-  let document = match decoded.require(Map[Any]) {
-    Ok(found) => found
-    Err(_) => { return Ok(null) }
+  # Unpinned: the SHA256SUMS digest was already verified above.
+  let candidate = f"agent-desktop-{pinned_tag}-{arch}-apple-darwin.tar.gz"
+  let sums = sync_release.fetch_text(f"https://github.com/vercel-labs/agent-desktop/releases/download/{pinned_tag}/SHA256SUMS")
+  let expected = sync_release.sums_for(sums, candidate)
+  if expected.count_chars() != 64 or !regex.compile("^[0-9a-fA-F]*$")?.matches(expected) {
+    return Ok(null)
   }
-  let tag = match document.get("tag_name") {
-    Ok(found) => found.require(Str) ?? ""
-    Err(_) => ""
-  }
-  return Ok(null) when !regex.compile("^v[0-9]+\\.[0-9]+\\.[0-9]+$")?.matches(tag)
-  let digest = match listed_asset(document, f"agent-desktop-{tag}-{arch}-apple-darwin.tar.gz") {
-    Ok(found) => found ?? ""
-    Err(_) => { return Ok(null) }
-  }
-  let at = if let found = digest.find(":") { found } else { return Ok(null) }
-  let expected = digest[at + 1..digest.count_chars()]
-  return Ok(null) when digest[0..at] != "sha256" or !regex.compile("^[0-9a-f]{64}$")?.matches(expected)
-  if pinned_sha != "" and expected != pinned_sha {
-    return Err(sync_locked.skip(site, "agent-desktop", f"pinned agent-desktop release {tag} lists a digest other than the pinned asset"))
-  }
-  Ok(Release(tag: tag, expected: expected))
+  Ok(Release(tag: pinned_tag, expected: expected))
 }
 
 proc prepare_directory(site: sync_locked.Site, directory: Path) -> Result[Unit, Error] {
