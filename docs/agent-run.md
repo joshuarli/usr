@@ -5,7 +5,7 @@
 ## Commands
 
 ```sh
-agent-run run <codex|agy|claude> (--tier scout|mechanic|worker|expert | --model ID [--effort E]) --cwd DIR --brief FILE [--out DIR] [--host HOST] [--profile AGY_AGENT] [--timeout DUR] [--slot-pool SPEC] [--auto-continue N]
+agent-run run <codex|agy|claude> (--tier scout|mechanic|worker|expert | --model ID [--effort E]) --cwd DIR --brief FILE [--out DIR] [--host HOST] [--profile AGY_AGENT] [--timeout DUR] [--slot-pool SPEC] [--auto-continue N] [--only-mcp FILE]
 agent-run resume <run-dir> (--brief FILE | --continue) [--timeout DUR]
 agent-run status <run-dir> [--json]
 agent-run wait <run-dir> [--timeout S] [--auto-continue N] [--json]
@@ -27,7 +27,7 @@ agent-run accept <run-dir> --pr OWNER/REPO#N [--ignore-check NAME]... [--allow-n
 | Brief input | stdin (`-`) | `-p "<text>"` | stdin, after a standing preamble |
 | Output stream | `--json` JSONL plus `-o last.md` | `--output-format stream-json` (`init`, `step_update`, `result`) | `--output-format stream-json --verbose` (`system`/`init`, `assistant`, `result`) |
 | Resume | `codex exec resume THREAD_ID -` | `agy --conversation ID` | `claude -p --resume SESSION_ID` |
-| Permissions | Uses `$CODEX_HOME/config.toml` when top-level `approval_policy = "never"` and `sandbox_mode = "danger-full-access"`; otherwise passes `--dangerously-bypass-approvals-and-sandbox` | Always passes `--dangerously-skip-permissions` | Always passes `--permission-mode bypassPermissions` |
+| Permissions | Uses `$CODEX_HOME/config.toml` when top-level `approval_policy = "never"` and `sandbox_mode = "danger-full-access"`; otherwise passes `--dangerously-bypass-approvals-and-sandbox` | Always passes `--dangerously-skip-permissions` | `--permission-mode bypassPermissions`, or with `--only-mcp` no tools but those of its servers |
 | Where it runs | locally, blocking, or over `--host` in tmux | locally, blocking, or over `--host` in tmux | always in tmux, on `--host` or on this machine; `run` returns at once |
 
 ## Remote runs (`--host`)
@@ -43,6 +43,7 @@ With `--host HOST`, `agent-run run` copies the brief to `<cwd>/.work/tmp/agent-r
 - **Run record.** `ids.session_id` is the session from the current turn's `init` event (kept from earlier turns until then). `model_evidence.resolved` is the `model` of the current turn's `init` event (level `resolved`, source that turn's `events.jsonl`). The stream does not report effort, so `model_evidence.effort_status` is `unverified` (it is `resolved` only for a Codex rollout that names one, and `not-applicable` for agy). `completion.transport` holds the tmux state and the claude exit code; `completion.execution` holds the classification below.
 - **Standing preamble.** Each turn's prompt starts with one line saying the run is headless and ends with the turn, so the lane must wait inline for background commands. Briefs no longer need to say it.
 - **Classification.** From process state first: tmux alive (matched by exact session name) and no exit code is `running`; a non-zero exit, or an error `result`, is `failed`; exit 0 without a `result` event, or without a recorded exit code, is `unknown`; exit 0 with a success `result` is `succeeded`, unless the guard below applies. `agent-run run` and `wait` exit 0 for `succeeded` and `running`, 1 for `failed` and `unknown`, 3 for a refusal, and 4 for `ended-with-background-work`.
+- **Only the caller's tools.** `--only-mcp FILE` takes a file that declares MCP servers (`{"mcpServers": {...}}`) and makes their tools the agent's only ones. Claude Code then gets `--restricted --tools '' --strict-mcp-config --mcp-config FILE --disable-slash-commands --permission-mode dontAsk --allowedTools mcp__SERVER`, so its own file, shell, web and agent tools are refused and the hooks in the user's and project's settings do not run. The file is copied to `mcp.json` in the run directory, readable by its owner only, and every later turn uses that copy. A turn whose `init` event lists another tool, or no tool of a declared server, is `failed`. Settings that an organization manages for the account still apply. Claude Code starts in `/var/empty`, or in a new empty directory `/tmp/agent-run.XXXXXX` where that does not exist or is not empty, which is named in `nowhere` in the run directory and is not removed. A later turn fails if a link or somebody else's directory has taken its place. So it tells its model nothing of `--cwd` or the repository around it; `--cwd` then only holds the run directory. It is refused with `--host` and for other harnesses (exit 2). [swarm](swarm.md) is built on it.
 - **`--timeout` is refused for claude** (the lane is not a child of the launcher); bound the wait with `agent-run wait --timeout`.
 
 ### Capacity slots (`--slot-pool`)
@@ -110,6 +111,7 @@ A local run writes `run.json` with transport and execution `running` before it s
 - `completion.transport`: process state (`running`, `exited`, `timed-out`, `unknown`), `exit_code`, and `terminal_event`.
 - `completion.execution`: `succeeded`, `failed`, `provider-refused`, `running`, `ended-with-background-work` (Claude only), or `unknown` (when no terminal event was observed).
 - `slot` and `turn_guard`: null except for Claude lanes (`slot` only with `--slot-pool`).
+- `only_mcp`: the path of the file given with `--only-mcp` as the run directory keeps it, or null.
 - `model_evidence.effort_status` is `resolved`, `unverified` or `not-applicable`.
 - `completion.accepted`: always `null`; acceptance belongs to the parent.
 

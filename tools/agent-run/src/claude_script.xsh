@@ -11,6 +11,25 @@ export const HEADLESS_NOTE = "agent-run: this is a headless run and your process
 ## guard reports; the session stays up (the turn's exit code is already recorded) until that work ends or this bound passes.
 export const LINGER_SECONDS = 3600
 
+## The MCP servers that are an agent's only tools: the file that declares them, and their names.
+export type OnlyMcp = {
+  config: Str,
+  servers: List[Str],
+}
+
+# Claude Code tells its model the working directory and the state of the repository around it. An agent whose tools act
+# elsewhere gets an empty directory that says nothing. It also puts files of the working directory into a prompt that
+# names them with @, so this is never a directory above others. Claude Code finds a session only in the directory where
+# it began, so a lane keeps the one that it made.
+const NOWHERE = r"""nowhere=/var/empty
+if [ ! -d "$nowhere" ] || [ -n "$(ls -A "$nowhere" 2>&1)" ]; then
+  [ -s "$run/nowhere" ] || mktemp -d /tmp/agent-run.XXXXXX > "$run/nowhere"
+  nowhere=$(cat "$run/nowhere")
+  # Others can write to /tmp, and make something else there once the directory is gone.
+  [ ! -L "$nowhere" ] && [ -O "$nowhere" ] || nowhere=
+fi
+[ -n "$nowhere" ] && cd "$nowhere" """
+
 ## What one turn needs to run.
 export type TurnSpec = {
   claude: Str,
@@ -21,6 +40,7 @@ export type TurnSpec = {
   model: Str,
   effort: Str?,
   resume: Str?,
+  only_mcp: OnlyMcp?,
   pool: slots.Pool?,
   preferred_slot: Str?,
 }
@@ -110,7 +130,7 @@ mkdir -p "$turn"
 printf '%s\n' "$$" >> "$run/script.pids"
 pg=$(ps -o pgid= -p "$$" 2>/dev/null | tr -d ' ')
 [ -n "$pg" ] && printf '%s\n' "$pg" >> "$run/pgids"
-cd @CWD@ || { printf 'cannot enter the lane working directory\n' > "$turn/launch-error"; finish 127; exit 0; }
+@ENTER@ || { printf 'cannot enter the lane working directory\n' > "$turn/launch-error"; finish 127; exit 0; }
 @POOL@
 : > "$turn/started"
 if [ -n "${AGENT_RUN_SLOT:-}" ]; then
@@ -172,7 +192,14 @@ pure fill(body: Str, name: Str, value: Str) -> Str {
 proc claude_command(spec: TurnSpec, prompt: Str, events: Str, stderr: Str) -> Str {
   var parts: List[Str] = [q(spec.claude), "-p", "--model", q(spec.model)]
   if let effort = spec.effort { parts = parts + ["--effort", q(effort)] }
-  parts = parts + ["--permission-mode", "bypassPermissions", "--output-format", "stream-json", "--verbose"]
+  if let only = spec.only_mcp {
+    # --restricted drops the user's and project's settings, whose hooks would run on this machine, and refuses bypassPermissions.
+    parts += ["--restricted", "--tools", "''", "--strict-mcp-config", "--mcp-config", q(only.config), "--disable-slash-commands", "--permission-mode", "dontAsk"]
+    parts += ["--allowedTools", q([f"mcp__{server}" for server in only.servers].join(","))]
+  } else {
+    parts += ["--permission-mode", "bypassPermissions"]
+  }
+  parts += ["--output-format", "stream-json", "--verbose"]
   if let session = spec.resume { parts = parts + ["--resume", q(session)] }
   parts.join(separator: " ") + f" < {q(prompt)} >> {q(events)} 2>> {q(stderr)}"
 }
@@ -205,7 +232,7 @@ export proc turn_script(spec: TurnSpec) -> Str {
   script = fill(script, "PATH", runner.REMOTE_PATH)
   script = fill(script, "RUN", q(spec.run_dir))
   script = fill(script, "TURNDIR", q(dir))
-  script = fill(script, "CWD", q(spec.cwd))
+  script = fill(script, "ENTER", if spec.only_mcp == null { f"cd {q(spec.cwd)}" } else { NOWHERE.trim() })
   script = fill(script, "HEADLESS", q(HEADLESS_NOTE))
   script = fill(script, "BRIEF", q(spec.brief))
   script = fill(script, "PROMPT", q(prompt))

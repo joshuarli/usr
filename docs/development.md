@@ -106,6 +106,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | Claude Code Mode toggle or qualification probe (`tools/code-mode`) | `TMPDIR="$PWD/.work/tmp" sh tools/code-mode/tests/test.sh toggle`, `TMPDIR="$PWD/.work/tmp" sh tools/code-mode/tests/test.sh admission`, `TMPDIR="$PWD/.work/tmp" sh tools/code-mode/tests/test.sh probe`, `TMPDIR="$PWD/.work/tmp" sh tools/code-mode/tests/test.sh journey`, `TMPDIR="$PWD/.work/tmp" sh tools/code-mode/tests/test.sh lifecycle`, `TMPDIR="$PWD/.work/tmp" sh tools/code-mode/tests/test.sh matrix`, and `TMPDIR="$PWD/.work/tmp" sh tools/code-mode/tests/test.sh tools`; run `sh tools/code-mode/probe check --claude --native` for the real interactive startup; `sh tools/code-mode/ci-pi.sh host` (or `linux/arm64`, which needs docker) installs the pinned Pi runtime and runs `check --pi` as CI does |
 | `todo` backlog tool (`tools/todo`) | `TMPDIR="$PWD/.work/tmp" sh tools/todo/tests/parity.sh` |
 | `agent-run` lane launcher (`tools/agent-run`) | `TMPDIR="$PWD/.work/tmp" sh tools/agent-run/tests/test.sh` |
+| `swarm` agents in boxes environments (`tools/swarm`) | `TMPDIR="$PWD/.work/tmp" sh tools/swarm/tests/test.sh`; `sh tools/swarm/tests/test.sh attacks HOST` needs a machine where boxes runs containers |
 | `usage` quota reader (`tools/usage`) | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh usage` |
 | instabox setup (`tools/instabox`) | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh instabox` |
 | `close-stale-prs` | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh close-stale-prs` |

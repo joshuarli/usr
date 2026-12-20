@@ -47,6 +47,7 @@ Each path belongs to one sync layer (see [sync](docs/sync.md)). Do not `cat` or 
 | Candidate experiments and retained evidence | [tools/experiment/README.md](tools/experiment/README.md) |
 | Cross-harness session extraction and handoff | [tools/session/README.md](tools/session/README.md) |
 | Unified Codex, agy and Claude Code lane launcher | [docs/agent-run.md](docs/agent-run.md) |
+| Agents that work in isolated boxes environments | [docs/swarm.md](docs/swarm.md) |
 | Skills guide | [SKILLS.md](SKILLS.md) |
 | Coding standards and the completion gate | [docs/agent-setup.md](docs/agent-setup.md#coding-standards) |
 | Deferred work | [TODO.md](TODO.md) |

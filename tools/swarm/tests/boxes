@@ -1,0 +1,36 @@
+#!/bin/sh
+# Stands in for boxes, with environments that are directories under $BOXES_DATA and separate nothing. Commands get this
+# process's variables, as in a native environment, but the system's PATH, as an image would have, so that programs of
+# the caller's PATH do not answer for the environment. A directory "bin" beside a workspace comes first on it.
+# $BOXES_DATA/calls has every call, and crossed, beside a workspace, what the last command sent out of it. Where there is
+# a file "lost", the answer to a fork is lost.
+set -eu
+state=$BOXES_DATA
+host=
+operation=none
+[ "$1" != --host ] || { host=$2; shift 2; }
+[ "$1" != --operation ] || { operation=$2; shift 2; }
+printf '%s\n' "$host|$*" >>"$state/calls"
+verb=$1 name=$2
+shift 2
+[ -d "$state/$name" ] || { echo "boxes: no environment $name" >&2; exit 125; }
+case $verb in
+  inspect) printf '{"schema":1,"name":"%s","isolation":"%s","state":"running"}\n' "$name" "$(cat "$state/$name/isolation")" ;;
+  fork)
+    made=$state/operation-$operation
+    [ -e "$made" ] || for number in $(seq "$2"); do
+      cp -R "$state/$name" "$state/$name-$number"
+      echo "$name-$number"
+    done >"$made"
+    [ ! -e "$state/lost" ] || exit 125
+    cat "$made" ;;
+  exec)
+    shift
+    ended=$(mktemp)
+    cd "$state/$name/workspace"
+    { status=0; BOXES_ENVIRONMENT=$name PATH=$state/$name/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin "$@" || status=$?; echo "$status" >"$ended"; } | tee "$state/$name/crossed"
+    status=$(cat "$ended")
+    rm -f "$ended"
+    exit "$status" ;;
+  *) exit 2 ;;
+esac

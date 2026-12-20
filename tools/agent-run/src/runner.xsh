@@ -457,6 +457,7 @@ proc launch_remote(
     turns: turn,
     slot: null,
     turn_guard: null,
+    only_mcp: null,
     claim: null,
     accept: null,
   )
@@ -578,6 +579,7 @@ proc refresh_remote(run_dir: Path, rec: record.RunRecord) -> Result[record.RunRe
     turns: rec.turns,
     slot: rec.slot,
     turn_guard: rec.turn_guard,
+    only_mcp: rec.only_mcp,
     claim: rec.claim,
     accept: rec.accept,
   )
@@ -629,6 +631,7 @@ proc refresh_local(run_dir: Path, rec: record.RunRecord) -> Result[record.RunRec
     turns: rec.turns,
     slot: rec.slot,
     turn_guard: rec.turn_guard,
+    only_mcp: rec.only_mcp,
     claim: rec.claim,
     accept: rec.accept,
   )
@@ -687,6 +690,7 @@ proc save_running_local(
     turns: turns,
     slot: null,
     turn_guard: null,
+    only_mcp: null,
     claim: null,
     accept: null,
   )
@@ -783,6 +787,7 @@ export proc run_lane(root: Path, opts: arguments.RunOptions) -> Result[LaneResul
     turns: 1,
     slot: null,
     turn_guard: null,
+    only_mcp: null,
     claim: null,
     accept: null,
   )
@@ -910,6 +915,7 @@ export proc resume_lane(root: Path, opts: arguments.ResumeOptions) -> Result[Lan
     turns: next_turn,
     slot: existing.slot,
     turn_guard: existing.turn_guard,
+    only_mcp: existing.only_mcp,
     claim: existing.claim,
     accept: existing.accept,
   )

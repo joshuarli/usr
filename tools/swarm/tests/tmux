@@ -1,0 +1,14 @@
+#!/bin/sh
+# As much of tmux as agent-run needs: detached sessions, whether one lives, and ending one.
+set -eu
+verb=$1
+shift
+case $verb in
+  new-session)
+    name=$3
+    shift 3
+    perl -e 'use POSIX; setsid(); exec @ARGV or exit 127' -- "$@" >/dev/null 2>&1 &
+    echo "$!" >"$SWARM_TEST_SESSIONS/session-$name" ;;
+  has-session) kill -0 "$(cat "$SWARM_TEST_SESSIONS/session-${2#=}")" ;;
+  kill-session) kill -TERM "-$(cat "$SWARM_TEST_SESSIONS/session-${2#=}")" ;;
+esac

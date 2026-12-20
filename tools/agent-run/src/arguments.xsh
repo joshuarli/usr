@@ -19,6 +19,7 @@ export type RunOptions = {
   timeout_seconds: Int?,
   slot_pool: Str?,
   auto_continue: Int?,
+  only_mcp: Str?,
 }
 
 ## Options for `agent-run resume`: the follow-up brief, or the standard continue prompt.
@@ -124,6 +125,9 @@ const RUN_HELP = """
                         exported as AGENT_RUN_SLOT and AGENT_RUN_SLOT_LOCK and named in the brief preamble.
     --auto-continue N   claude only: when a turn ends with background work outstanding, let `wait` continue the
                         lane up to N times (1 to 10)
+    --only-mcp FILE     claude only, on this machine: the agent gets the MCP servers that FILE declares and no
+                        other tool. Claude Code's own tools, settings, hooks, skills and instruction files are
+                        off, and a lane that had any other tool is reported as failed.
     -h, --help          Show this help text
 
   Examples:
@@ -307,6 +311,7 @@ proc parse_run(argv: List[Str]) -> Result[CliCommand, Error] {
   var timeout_seconds: Int? = null
   var slot_pool: Str? = null
   var auto_continue: Int? = null
+  var only_mcp: Str? = null
   var i = 0
   while i < argv.len() {
     let token = argv[i]
@@ -346,6 +351,9 @@ proc parse_run(argv: List[Str]) -> Result[CliCommand, Error] {
     } else if token == "--auto-continue" {
       auto_continue = parse_auto_continue(need_value(argv, i, token)?)?
       i += 2
+    } else if token == "--only-mcp" {
+      only_mcp = need_value(argv, i, token)?
+      i += 2
     } else if token.starts_with("-") {
       return Err(ArgError.Usage(f"unknown option for run: {token}"))
     } else if harness == null {
@@ -381,6 +389,9 @@ proc parse_run(argv: List[Str]) -> Result[CliCommand, Error] {
   }
   if chosen_harness != "claude" and (slot_pool != null or auto_continue != null) {
     return Err(ArgError.Usage("--slot-pool and --auto-continue are only supported for claude"))
+  }
+  if only_mcp != null and (chosen_harness != "claude" or !is_local_host(host ?? "localhost")) {
+    return Err(ArgError.Usage("--only-mcp is only supported for claude, on this machine"))
   }
   if let spec = slot_pool {
     match slots.parse_pool(spec) {
@@ -423,6 +434,7 @@ proc parse_run(argv: List[Str]) -> Result[CliCommand, Error] {
       timeout_seconds: timeout_seconds,
       slot_pool: slot_pool,
       auto_continue: auto_continue,
+      only_mcp: only_mcp,
     ),
     resume: null,
     status: null,
