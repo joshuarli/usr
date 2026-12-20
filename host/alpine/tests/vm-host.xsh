@@ -7,7 +7,7 @@ const SHARE = "/usr/share/qemu"
 const OVMF = "/usr/share/OVMF"
 
 proc install_firmware(name: Str, source: Str) -> Result[Unit, Error] {
-  if !fp"{SHARE}/{name}".is_file()? { run sudo cp $source fp"{SHARE}/{name}" }
+  if !fp"{SHARE}/{name}".exists()? { run sudo cp $source fp"{SHARE}/{name}" }
   if !fp"{SHARE}/{name}".is_file()? { return Err(HostError.Unsuitable(f"no UEFI firmware named {name} below {SHARE}")) }
   Ok()
 }
