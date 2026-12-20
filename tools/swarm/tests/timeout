@@ -1,0 +1,12 @@
+#!/usr/bin/perl
+# GNU timeout as far as the tests need it, for machines without one: timeout -k GRACE SECONDS COMMAND...
+use POSIX;
+my (undef, $grace, $seconds, @command) = @ARGV;
+setpgid(0, 0);
+my $child = fork();
+if (!$child) { exec @command or exit 127 }
+my $late = 0;
+$SIG{ALRM} = sub { $late = 1; local $SIG{TERM} = 'IGNORE'; kill 'TERM', 0; alarm $grace; $SIG{ALRM} = sub { kill 'KILL', 0 } };
+alarm $seconds;
+1 while waitpid($child, 0) < 0;
+exit($late ? 124 : $? & 127 ? 128 + ($? & 127) : $? >> 8);

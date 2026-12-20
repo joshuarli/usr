@@ -121,6 +121,8 @@ const CI_CAMPAIGN = Area(label: "`ci-campaign` GitHub Actions evidence and exper
 const SESSION = Area(label: "`tools/session` session inspector")
 const TODO = Area(label: "`todo` backlog tool (`tools/todo`)")
 const AGENT_RUN = Area(label: "`agent-run` lane launcher (`tools/agent-run`)")
+const SWARM = Area(label: "`swarm` agents in boxes environments (`tools/swarm`)",
+  note: "`sh tools/swarm/tests/test.sh attacks HOST` needs a machine where boxes runs containers")
 const USAGE_TOOL = Area(label: "`usage` quota reader (`tools/usage`)")
 const INSTABOX_SETUP = Area(label: "instabox setup (`tools/instabox`)")
 const CLOSE_STALE_PRS = Area(label: "`close-stale-prs`")
@@ -489,6 +491,8 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       "bootstrap/xsh-runtime.lock", "tools/sync/sync_json_text.xsh"], tmpdir: true),
     chk("agent-run", [AGENT_RUN], ["sh", "tools/agent-run/tests/test.sh"], ["tools/agent-run/", "dotfiles/base/.local/bin/agent-run", "bootstrap/xsh-run",
       "bootstrap/xsh-runtime.lock", "tools/sync/sync_json_text.xsh", "tools/policy/policy.generated.json"], tmpdir: true),
+    chk("swarm", [SWARM], ["sh", "tools/swarm/tests/test.sh"], ["tools/swarm/", "tools/agent-run/src/", "dotfiles/base/.local/bin/swarm",
+      "dotfiles/base/.local/bin/agent-run", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock", "tools/policy/policy.generated.json"], tmpdir: true),
     chk("usage", [USAGE_TOOL], xt("usage", []), ["tools/usage/", "dotfiles/base/.local/bin/usage", "dotfiles/usage-test.xsh", @XSH_TEST], tmpdir: true),
     chk("instabox-setup", [INSTABOX_SETUP], xt("instabox", []), ["tools/instabox/", "dotfiles/instabox-test.xsh", @XSH_TEST], tmpdir: true),
     chk("close-stale-prs", [CLOSE_STALE_PRS], xt("close-stale-prs", []), ["tools/close-stale-prs/", "dotfiles/base/.local/bin/close-stale-prs",
@@ -513,7 +517,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
 const COSTS: Map[Int] = {
   "usr-hook-standards-files": 420, "usr-hook-standards-rules": 420, "ci-campaign": 210, "hook-fastpath": 200, "pi-offline": 150,
   "xsh-tools-bundles": 115, "xsh-tools-harness-a": 110, bridge: 100, "xsh-tools-harness-b": 95, "xsh-tools-pi": 90, "xsh-tools-node": 88, "xsh-acquire": 87,
-  "agent-run": 70, "xsh-tools-release": 60, "sync-checks": 45, "xsh-uninstall": 40, "xsh-integration": 38, "xsh-recovery": 35, mail: 34,
+  "agent-run": 70, swarm: 60, "xsh-tools-release": 60, "sync-checks": 45, "xsh-uninstall": 40, "xsh-integration": 38, "xsh-recovery": 35, mail: 34,
   "session-supervisor": 33, "xsh-fleet": 31, "xsh-ownership": 28, experiment: 26, "code-mode-journey": 25, "harness-lean": 22, "xsh-concurrency": 22,
   "skills-campaign": 18, "code-mode-admission": 14, todo: 14, instructions: 12, usage: 12, "policy-generator": 11, "disk-pressure": 10,
 }
@@ -539,5 +543,5 @@ export const SUITE = [
   "workflow-lint", "pi-profile", "policy-generated", "policy-generator", "devin-provider", "orchestrate",
   "instructions", "sbx", "reset-agents", "pre-push", "pre-push-checks", "python-allowlist", "python-allowlist-test", "xsh-fs-lint",
   "xsh-fs-lint-test", "worktree-remove", "disk-pressure", "pi-disk-pressure", "campaign-closeout", "claude-osc7577", "zsh-shim", "zshenv", "mdtool-suite", "decide",
-  "session", "agent-run", "skills", "project-skills", "standards", "wol", "wifi",
+  "session", "agent-run", "swarm", "skills", "project-skills", "standards", "wol", "wifi",
 ]

@@ -1,0 +1,3 @@
+#!/bin/sh
+# Stands in for Claude Code: an agent without a model.
+exec sh "$(dirname -- "$(realpath "$0")")/test.sh" agent "$@"

@@ -1,0 +1,29 @@
+#!/bin/sh
+# Stands in for boxes, with environments that are directories under $BOXES_DATA and separate nothing. Commands get this
+# process's variables, as in a native environment. A directory "bin" beside a workspace comes first on their PATH.
+# $BOXES_DATA/calls has every call, and crossed, beside a workspace, what the last command sent out of it.
+set -eu
+state=$BOXES_DATA
+host=
+[ "$1" != --host ] || { host=$2; shift 2; }
+printf '%s\n' "$host|$*" >>"$state/calls"
+verb=$1 name=$2
+shift 2
+[ -d "$state/$name" ] || { echo "boxes: no environment $name" >&2; exit 125; }
+case $verb in
+  inspect) printf '{"schema":1,"name":"%s","isolation":"%s","state":"running"}\n' "$name" "$(cat "$state/$name/isolation")" ;;
+  fork)
+    for number in $(seq "$2"); do
+      cp -R "$state/$name" "$state/$name-$number"
+      echo "$name-$number"
+    done ;;
+  exec)
+    shift
+    ended=$(mktemp)
+    cd "$state/$name/workspace"
+    { status=0; BOXES_ENVIRONMENT=$name PATH=$state/$name/bin:$PATH "$@" || status=$?; echo "$status" >"$ended"; } | tee "$state/$name/crossed"
+    status=$(cat "$ended")
+    rm -f "$ended"
+    exit "$status" ;;
+  *) exit 2 ;;
+esac
