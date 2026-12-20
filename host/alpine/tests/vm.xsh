@@ -201,7 +201,7 @@ proc graphical(rig: guest.Rig, marks: List[Str]) -> Result[List[Str], Error] {
     time.sleep(1s)?
     vm.qmp_run(fp"{rig.work}/qmp.sock", vm_qemu.type_steps(USER_PW + "\n")?, 30000)?
     # If the password line was not consumed, retype it once.
-    if guest.run_code(rig, "tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q 'Password:$\'")? == 0 {
+    if guest.run_code(rig, "tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q 'Password:$'")? == 0 {
       time.sleep(1s)?
       vm.qmp_run(fp"{rig.work}/qmp.sock", vm_qemu.type_steps(USER_PW + "\n")?, 30000)?
     }
