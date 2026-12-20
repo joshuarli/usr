@@ -395,7 +395,13 @@ proc graphical(rig: Rig, marks: List[Str]) -> Result[List[Str], Error> {
       logged_in = true
       break
     }
-    must(rig, "for i in $(seq 30); do tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q 'login:$' && break; sleep 1; done; tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q 'login:$'", 60000)?
+    if run_code(rig, "tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q 'login:$'")? == 0 {
+      continue
+    }
+    if run_code(rig, "for i in $(seq 60); do pidof dwl >/dev/null && pidof ghostty-custom >/dev/null && pidof ish >/dev/null && break; sleep 1; done; pidof dwl >/dev/null && pidof ghostty-custom >/dev/null && pidof ish >/dev/null")? == 0 {
+      logged_in = true
+      break
+    }
   }
   if !logged_in { return Err(fail("tty1 login did not start dwl")) }
   must(rig, "test \"$(stat -c %U /run/user/$(id -u josh)/wayland-0)\" = josh")?
