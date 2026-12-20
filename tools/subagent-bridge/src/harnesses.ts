@@ -6,7 +6,7 @@ export const HARNESS_IDS = [
   "devin", "antigravity", "copilot", "fx", "muse", "deepseek", "openrouter",
 ] as const
 export type HarnessId = (typeof HARNESS_IDS)[number]
-export const SWITCH_IDS = [...HARNESS_IDS, "subagent-bridge", "devin-free", "fx-worker", "codex-bridge-worker"] as const
+export const SWITCH_IDS = [...HARNESS_IDS, "subagent-bridge", "devin-free", "fx-worker", "codex-bridge-worker", "vercel-token-pass"] as const
 export type SwitchId = (typeof SWITCH_IDS)[number]
 export type HarnessSwitches = Readonly<Record<SwitchId, boolean>>
 
@@ -117,6 +117,7 @@ export function piProviderEnabled(providerID: string, switches: HarnessSwitches 
   // Devin belongs exclusively to its native harness.
   if (providerID === "devin") return false
   if (providerID === "openrouter") return switches.openrouter
+  if (providerID === "vercel-ai-gateway") return switches["vercel-token-pass"]
   return false
 }
 

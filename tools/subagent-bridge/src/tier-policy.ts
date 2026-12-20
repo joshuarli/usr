@@ -4,7 +4,7 @@
  */
 export const TIERS = ["scout", "mechanic", "worker", "expert"] as const
 export type Tier = (typeof TIERS)[number]
-/** The bridge admits only these tiers. Expert is pi-only on the pinned OpenRouter Max lane. */
+/** The bridge admits only these tiers. Expert is Pi-only at the pinned Max effort. */
 export const BRIDGE_TIERS = ["scout", "mechanic", "worker", "expert"] as const
 export type BridgeTier = (typeof BRIDGE_TIERS)[number]
 export type Effort = "off" | "low" | "medium" | "high" | "xhigh" | "max"
@@ -34,6 +34,7 @@ export type AllowedChild = { readonly [P in Tier]: ChildOf<P> }
 const PI_MODELS = {
   goDeepSeek: { providerID: "opencode-go", id: "deepseek-v4.1-flash" },
   openRouterDeepSeek1214: { providerID: "openrouter", id: "deepseek/deepseek-v4.1-flash-1214" },
+  tokenPassDeepSeek1214: { providerID: "vercel-ai-gateway", id: "deepseek/deepseek-v4.1-flash-1214" },
 } as const
 export const PI_MODEL_ALLOWLIST = Object.values(PI_MODELS).map(({ providerID, id }) => `${providerID}/${id}`)
 
@@ -74,6 +75,28 @@ export const OPENROUTER_TIER_MODELS = {
   readonly id: "deepseek/deepseek-v4.1-flash-1214"
   readonly variant: Effort
 } }
+/** Token Pass uses the native Pi Gateway provider and an exact included checkpoint. */
+export const TOKEN_PASS_PROVIDER_ID = PI_MODELS.tokenPassDeepSeek1214.providerID
+export const TOKEN_PASS_MODEL_ID = PI_MODELS.tokenPassDeepSeek1214.id
+export const TOKEN_PASS_TIER_MODELS = {
+  scout: { ...PI_MODELS.tokenPassDeepSeek1214, variant: "off" },
+  mechanic: { ...PI_MODELS.tokenPassDeepSeek1214, variant: "low" },
+  worker: { ...PI_MODELS.tokenPassDeepSeek1214, variant: "high" },
+  expert: { ...PI_MODELS.tokenPassDeepSeek1214, variant: "max" },
+} as const satisfies Record<Tier, { readonly providerID: typeof TOKEN_PASS_PROVIDER_ID; readonly id: typeof TOKEN_PASS_MODEL_ID; readonly variant: Effort }>
+export const TOKEN_PASS_AGENT_NAMES = {
+  scout: "token-pass-scout",
+  mechanic: "token-pass-mechanic",
+  worker: "token-pass-worker",
+  expert: "token-pass-expert",
+} as const satisfies Record<Tier, string>
+export const TOKEN_PASS_DELEGATION = {
+  scout: DELEGATION.scout.map(tier => TOKEN_PASS_AGENT_NAMES[tier]),
+  mechanic: DELEGATION.mechanic.map(tier => TOKEN_PASS_AGENT_NAMES[tier]),
+  worker: DELEGATION.worker.map(tier => TOKEN_PASS_AGENT_NAMES[tier]),
+  expert: DELEGATION.expert.map(tier => TOKEN_PASS_AGENT_NAMES[tier]),
+} as const satisfies Record<Tier, readonly string[]>
+
 export type OpenRouterTier = keyof typeof OPENROUTER_TIER_MODELS
 export const OPENROUTER_AGENT_NAMES = {
   scout: "openrouter-scout",
@@ -94,6 +117,7 @@ export function isOpenRouterTier(tier: Tier): tier is OpenRouterTier {
 export function providerForPiAgent(name: string): string {
   if (name.startsWith("devin-")) return "devin"
   if (name.startsWith("openrouter-")) return "openrouter"
+  if (name.startsWith("token-pass-")) return TOKEN_PASS_PROVIDER_ID
   return "opencode-go"
 }
 const DISCOVERY_TOOLS = ["grep", "find", "ls", "subagent", "subagent_supervisor"] as const
@@ -150,6 +174,12 @@ export function assertDelegation<P extends Tier>(parent: P, child: unknown): ass
 /** Exact pins admitted for nested spawns, per tier. */
 export type GoModelRef = { providerID: string; id: string; variant?: string }
 export function tierForModel(model: GoModelRef, readOnly: boolean): Tier {
+  const tokenPassTier = TIERS.find(candidate => {
+    const expected = TOKEN_PASS_TIER_MODELS[candidate]
+    return model.providerID === expected.providerID && model.id === expected.id &&
+      model.variant === expected.variant && readOnly === (candidate === "scout")
+  })
+  if (tokenPassTier) return tokenPassTier
   const openRouterTier = (Object.keys(OPENROUTER_TIER_MODELS) as OpenRouterTier[]).find((candidate) => {
     const expected = OPENROUTER_TIER_MODELS[candidate]
     return model.providerID === expected.providerID &&

@@ -40,7 +40,7 @@ verification.
 
 Pi, OpenCode and FX use their native AI Gateway providers with a shared
 `AI_GATEWAY_API_KEY`. See [setup](docs/token-pass.md). No launcher or Vercel
-CLI is required; the existing default models and worker routes are unchanged.
+CLI is required; the existing interactive default models are unchanged; bridge workers can fail through to Token Pass.
 
 ## Install
 

@@ -16,7 +16,8 @@
     "fx-worker": false,
     "muse": true,
     "deepseek": false,
-    "openrouter": true
+    "openrouter": true,
+    "vercel-token-pass": true
   },
   "tiers": [
     "scout",
@@ -34,6 +35,12 @@
       },
       {
         "executor": "pi",
+        "providerID": "vercel-ai-gateway",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "effort": "off"
+      },
+      {
+        "executor": "pi",
         "providerID": "openrouter",
         "model": "deepseek/deepseek-v4.1-flash-1214",
         "effort": "off"
@@ -45,6 +52,12 @@
         "providerID": "opencode-go",
         "model": "deepseek-v4.1-flash",
         "effort": "high"
+      },
+      {
+        "executor": "pi",
+        "providerID": "vercel-ai-gateway",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "effort": "low"
       },
       {
         "executor": "pi",
@@ -62,12 +75,24 @@
       },
       {
         "executor": "pi",
+        "providerID": "vercel-ai-gateway",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "effort": "high"
+      },
+      {
+        "executor": "pi",
         "providerID": "openrouter",
         "model": "deepseek/deepseek-v4.1-flash-1214",
         "effort": "high"
       }
     ],
     "expert": [
+      {
+        "executor": "pi",
+        "providerID": "vercel-ai-gateway",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "effort": "max"
+      },
       {
         "executor": "pi",
         "providerID": "openrouter",
@@ -186,6 +211,54 @@
       "xhigh": null,
       "max": "max"
     },
+    "tokenPassModels": {
+      "scout": {
+        "providerID": "vercel-ai-gateway",
+        "id": "deepseek/deepseek-v4.1-flash-1214",
+        "variant": "off"
+      },
+      "mechanic": {
+        "providerID": "vercel-ai-gateway",
+        "id": "deepseek/deepseek-v4.1-flash-1214",
+        "variant": "low"
+      },
+      "worker": {
+        "providerID": "vercel-ai-gateway",
+        "id": "deepseek/deepseek-v4.1-flash-1214",
+        "variant": "high"
+      },
+      "expert": {
+        "providerID": "vercel-ai-gateway",
+        "id": "deepseek/deepseek-v4.1-flash-1214",
+        "variant": "max"
+      }
+    },
+    "tokenPassAgentNames": {
+      "scout": "token-pass-scout",
+      "mechanic": "token-pass-mechanic",
+      "worker": "token-pass-worker",
+      "expert": "token-pass-expert"
+    },
+    "tokenPassDelegation": {
+      "scout": [
+        "token-pass-scout"
+      ],
+      "mechanic": [
+        "token-pass-scout",
+        "token-pass-mechanic"
+      ],
+      "worker": [
+        "token-pass-scout",
+        "token-pass-mechanic",
+        "token-pass-worker"
+      ],
+      "expert": [
+        "token-pass-scout",
+        "token-pass-mechanic",
+        "token-pass-worker",
+        "token-pass-expert"
+      ]
+    },
     "tools": {
       "scout": [
         "read",
@@ -232,7 +305,8 @@
     "maxSubagentDepth": 2,
     "modelAllowlist": [
       "opencode-go/deepseek-v4.1-flash",
-      "openrouter/deepseek/deepseek-v4.1-flash-1214"
+      "openrouter/deepseek/deepseek-v4.1-flash-1214",
+      "vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1214"
     ]
   },
   "opencode": {

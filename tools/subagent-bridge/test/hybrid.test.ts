@@ -57,7 +57,7 @@ function fake(cwd: string) {
   let piState = "succeeded", piError: unknown = null
   let variants = ["low", "medium", "high", "xhigh", "max"]
   let devin = false
-  let openRouter = false
+  let openRouter = false, tokenPass = false
   let commandAvailable = true, commandDone = false, commandFailure: string | null = null
   let commandFinalText: string | null = null
   let piText = "PROOF: test exit 0\nACCEPTANCE: met"
@@ -84,9 +84,10 @@ function fake(cwd: string) {
       { id: "deepseek-v4.1-flash", providerID: "opencode-go" },
       ...(devin ? [{ id: "swe-2.1", providerID: "devin" }] : []),
       ...(openRouter ? [{ id: "deepseek/deepseek-v4.1-flash-1214", providerID: "openrouter" }] : []),
+      ...(tokenPass ? [{ id: "deepseek/deepseek-v4.1-flash-1214", providerID: "vercel-ai-gateway" }] : []),
     ].map(({ id, providerID }) => ({
       id, providerID,
-      variants: (providerID === "openrouter" ? ["off", "low", "high", "max"] : variants).map((variant) => ({ id: variant })),
+      variants: (providerID === "openrouter" || providerID === "vercel-ai-gateway" ? ["off", "low", "high", "max"] : variants).map((variant) => ({ id: variant })),
       enabled: true, status: "active",
     })),
   }
@@ -115,6 +116,7 @@ function fake(cwd: string) {
     steerUnacknowledged: (requestId: string) => { steerData = { request_id: requestId, accepted: false, delivery_status: "pending" } },
     withDevin: () => { devin = true },
     withOpenRouter: () => { openRouter = true },
+    withTokenPass: () => { tokenPass = true },
     noCommand: () => { commandAvailable = false },
     failCommand: (error: string, finalText?: string) => {
       commandFailure = error; commandFinalText = finalText ?? null
@@ -2453,5 +2455,38 @@ test("Codex worker disabled skips its probe and launch and uses the existing ter
     assert.equal(check.codex, null)
     assert.equal((await bridge.start(f.cwd, "worker-off", "worker", f.scope, "Work")).backend, "pi")
     assert.equal(commandCalls(m.calls).length, 0)
+  } finally { f.close() }
+})
+
+test("Go quota failure advances to Token Pass only before edits", async () => {
+  for (const edited of [false, true]) {
+    const f = fixture()
+    try {
+      const m = fake(f.cwd)
+      m.withTokenPass()
+      const switches = { ...ALL_HARNESSES, "fx-worker": false, "codex-bridge-worker": false, "vercel-token-pass": true, openrouter: false }
+      const bridge = makeRuntimeBridge(piAdapter(m.api, switches), m.command, undefined, undefined, switches)
+      const task = await bridge.start(f.cwd, "quota fixture", "worker", f.scope, "Provide proof")
+      assert.equal(piCreates(m.calls).length, 1)
+      if (edited) writeFileSync(join(f.cwd, "README"), "partial\n")
+      m.failPi("429 quota exhausted")
+      const status = await bridge.status(f.cwd, task.session_id)
+      assert.equal(typeof status.model === "object" ? status.model.providerID : null, edited ? "opencode-go" : "vercel-ai-gateway")
+      assert.equal(piCreates(m.calls).length, edited ? 1 : 2)
+      if (edited) assert.equal(status.state, "blocked_partial_work")
+    } finally { f.close() }
+  }
+})
+
+test("Token Pass admits fresh expert work with both other providers disabled", async () => {
+  const f = fixture()
+  try {
+    const m = fake(f.cwd)
+    m.withTokenPass()
+    const switches = { ...ALL_HARNESSES, "vercel-token-pass": true, "opencode-go": false, openrouter: false }
+    const bridge = makeRuntimeBridge(piAdapter(m.api, switches), m.command, undefined, undefined, switches)
+    const task = await bridge.start(f.cwd, "expert", "expert", f.scope, "Provide proof")
+    const status = await bridge.status(f.cwd, task.session_id)
+    assert.deepEqual(status.model, { providerID: "vercel-ai-gateway", id: "deepseek/deepseek-v4.1-flash-1214", variant: "max" })
   } finally { f.close() }
 })

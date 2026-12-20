@@ -18,7 +18,8 @@ Expose it under the standard native provider variable in the environment
 where the harnesses run. For example, in a POSIX shell:
 
 ```sh
-export AI_GATEWAY_API_KEY="$(vault get VERCEL_TOKEN_PASS_API_KEY)"
+export VERCEL_TOKEN_PASS_API_KEY="$(vault get VERCEL_TOKEN_PASS_API_KEY)"
+export AI_GATEWAY_API_KEY="$VERCEL_TOKEN_PASS_API_KEY"
 ```
 
 This is ordinary environment provisioning, not a harness launcher. Use your
@@ -52,9 +53,30 @@ environment; check the effective account rather than assuming a new terminal
 changes an existing server. FX must not have a conflicting gateway_endpoint
 override. Do not delete unrelated logins, configuration or sessions.
 
-The managed interactive defaults, model allowlists for delegated subagents and
-automatic bridge routes remain unchanged. A model selection for a parent does
-not automatically move its native child profiles to Gateway.
+The managed interactive defaults remain unchanged. The shared bridge has an
+independent `vercel-token-pass` switch (enabled by default) and uses Pi's native
+`vercel-ai-gateway` provider with the exact DeepSeek 1214 checkpoint. Its
+scout/mechanic/worker lanes use off/low/high effort after OpenCode Go and
+before the metered OpenRouter terminal route; expert admits Max on Token Pass
+first, then Max on OpenRouter only at admission. The FX opt-in ordering still
+puts FX and Codex before the Pi ladder. Existing native Go/FX child profiles
+are not changed.
+
+The bridge resolves the dedicated `VERCEL_TOKEN_PASS_API_KEY` from the
+environment or the existing vault entry, never an arbitrary metered Gateway
+key. Pi must resolve the same key at admission; a conflicting saved Gateway
+credential or non-native endpoint is refused. The key must be restricted to
+Token Pass in Vercel; the local check cannot establish its server-side billing scope.
+
+After pulling, run `sh sync links` and reconnect the bridge if needed. Use
+`subagent-bridge model-check CWD worker` and `subagent-bridge model-check CWD expert`
+to inspect the pinned routes. A recorded OpenCode Go quota failure skips that
+route on new admission; a recognized pre-edit failure advances to the next
+admitted Pi destination. Work with edits or uncertain admission is never replayed.
+Previously admitted sessions retain their old plan; dispatch a new lane only
+after the old one is reconciled. Verify the actual served provider is
+`token-pass` in Vercel observability with a disposable one-file worktree
+before unattended use.
 
 ## Verification
 
