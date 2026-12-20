@@ -277,32 +277,6 @@ export proc scan_home(settings: Settings) -> Result[Scan, Error] {
   Ok(Scan(caches: caches, markers: markers))
 }
 
-pure entry_current(info: FsStat, dev: Int, owner: Int, cutoff_ns: Int) -> Bool {
-  if info.dev != dev or info.uid != owner { return false }
-  let newest = if info.mtime_ns > info.ctime_ns { info.mtime_ns } else { info.ctime_ns }
-  if newest >= cutoff_ns { return false }
-  info.kind == "dir" or info.kind == "file" or info.kind == "symlink"
-}
-
-
-proc stale_tree(root: Path, dev: Int, owner: Int, cutoff_ns: Int) -> Result[Bool, Error] {
-  if !entry_current(fs.stat(root)?, dev, owner, cutoff_ns) { return Ok(false) }
-  var pending: List[Path] = [root]
-  while pending.len() > 0 {
-    let directory = pending[pending.len() - 1]
-    pending = pending[0..pending.len() - 1]
-    let listing = [row for row in fs.children(directory)?]
-    for row in listing {
-      if row.name == ".git" { return Ok(false) }
-    }
-    for row in listing {
-      if !entry_current(fs.stat(row.path)?, dev, owner, cutoff_ns) { return Ok(false) }
-      if row.kind == "dir" { pending += [row.path] }
-    }
-  }
-  Ok(true)
-}
-
 proc validate_one(settings: Settings, candidate: Candidate) -> Result[Candidate?, Error] {
   let age_exempt = scratch_path(settings.home, candidate.path)
   let newest = if candidate.mtime_ns > candidate.ctime_ns { candidate.mtime_ns } else { candidate.ctime_ns }
@@ -311,7 +285,9 @@ proc validate_one(settings: Settings, candidate: Candidate) -> Result[Candidate?
   if !regenerable(candidate.origin ?? candidate.path, settings.home)? { return Ok(null) }
   if candidate.origin != null and !untracked(candidate.path, settings.home)? { return Ok(null) }
   let horizon = if candidate.origin != null or age_exempt { NEVER } else { cutoff_ns }
-  if stale_tree(candidate.path, candidate.dev, settings.uid, horizon)? { Ok(candidate) } else { Ok(null) }
+  if fs.stat(candidate.path)?.dev != candidate.dev { return Ok(null) }
+  let stale = fs.tree_is_stale(candidate.path, before_ns: horizon, uid: settings.uid, without: [".git"])?
+  if stale { Ok(candidate) } else { Ok(null) }
 }
 
 proc validate(settings: Settings, candidate: Candidate) -> Verdict {
