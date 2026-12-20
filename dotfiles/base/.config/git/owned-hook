@@ -6,7 +6,9 @@ event=$1
 shift
 
 if [ "$event" = commit-msg ]; then
-    subject=$(git stripspace --strip-comments <"$1" | head -n 1)
+    message=$(git stripspace --strip-comments <"$1")
+    subject=${message%%'
+'*}
     case $subject in
         '' | 'Merge '* | 'Revert '* | 'fixup! '* | 'squash! '* | 'amend! '*) exit 0 ;;
     esac
@@ -23,15 +25,18 @@ fi
 command -v prek >/dev/null 2>&1 || exit 0
 case $event in
     pre-commit)
+        files=$(mktemp)
+        trap 'rm -f "$files"' EXIT
+        git diff --cached --name-only --diff-filter=d -z >"$files"
         # prek hook-impl removes unstaged edits from the tree while it runs, and sessions share checkouts; a file list avoids that.
-        git diff --cached --name-only --diff-filter=d -z |
-            prek run --stage pre-commit --hide-status passed --hide-status skipped --files0-from /dev/stdin
+        prek run --stage pre-commit --hide-status passed --hide-status skipped --files0-from "$files"
         ;;
     pre-push)
         # Git exports GIT_DIR in a linked worktree; a check that creates its own repository must not inherit it.
-        for var in $(git rev-parse --local-env-vars); do
+        vars=$(git rev-parse --local-env-vars)
+        for var in $vars; do
             unset "$var"
         done
-        exec prek hook-impl --hook-type=pre-push --skip-on-missing-config --from-global -- "$@"
+        exec prek hook-impl --hook-type=pre-push -- "$@"
         ;;
 esac

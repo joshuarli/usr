@@ -3,12 +3,12 @@ use xsh_test
 type Rig = {home: Path, repo: Path, bin: Path, path: Str}
 
 const OWNED = "git@github.com:laputa-systems/example"
-const CONFIG = "[[repos]]\nrepo = \"local\"\nhooks = [{ id = \"look\", name = \"look\", language = \"system\", entry = \"sh -c 'cat tracked > seen'\", pass_filenames = false, always_run = true, stages = [\"pre-commit\"] }]\n"
+const CONFIG = "[[repos]]\nrepo = \"local\"\nhooks = [{ id = \"look\", name = \"look\", language = \"system\", entry = \"sh -c 'cat tracked > seen'\", pass_filenames = false, always_run = true, stages = [\"pre-commit\"] }, { id = \"pushed\", name = \"pushed\", language = \"system\", entry = \"sh -c 'cat tracked > pushed; test ! -e refuse'\", pass_filenames = false, always_run = true, stages = [\"pre-push\"] }]\n"
 let prek_stub = r"""#!/bin/sh
 printf 'args: %s\n' "$*" >> "$HOME/prek-calls"
 printf 'gitdir: %s\n' "${GIT_DIR-unset}" >> "$HOME/prek-calls"
 case $* in
-    *--files0-from*) tr '\0' '\n' < /dev/stdin >> "$HOME/prek-calls" ;;
+    *--files0-from*) tr '\0' '\n' < "$9" >> "$HOME/prek-calls" ;;
 esac
 exit "$(cat "$HOME/prek-status")"
 """
@@ -26,7 +26,7 @@ proc git_ok(rig: Rig, argv: List[Str]) -> Result[Unit, Error] {
 }
 
 proc rig_at(root: Path, remote: Str, config: Str, prek: Bool) -> Result[Rig, Error] {
-  let rig = Rig(home: fp"{root}/home", repo: fp"{root}/repo", bin: fp"{root}/bin", path: f"{root}/bin:/usr/bin:/bin")
+  let rig = Rig(home: fp"{root}/home", repo: fp"{root}/repo", bin: fp"{root}/bin", path: f"{root}/bin:/usr/bin:/bin:/usr/sbin:/sbin")
   fp"{rig.home}/.config/git".mkdir(parents: true)?
   rig.repo.mkdir()?
   rig.bin.mkdir()?
@@ -84,7 +84,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
       fp"{rig.repo}/tracked".write("unstaged\n")?
       fp"{rig.home}/prek-status".write("1\n")?
       xsh_test.same_int("failing prek", commit(rig, "feat: add a file")?.code, 1)?
-      xsh_test.has("calls", calls(rig)?, "--files0-from /dev/stdin\n")?
+      xsh_test.has("calls", calls(rig)?, "args: run --stage pre-commit")?
       xsh_test.has("calls", calls(rig)?, "\na name\n")?
       xsh_test.lacks("calls", calls(rig)?, "tracked")?
       fp"{rig.home}/prek-status".write("0\n")?
@@ -120,7 +120,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
       }
       Ok()
     }
-    "unstaged-edits-stay-in-the-tree" => {
+    "real-prek-runs-both-stages-and-leaves-unstaged-edits" => {
       guard let real = process.which("prek") else {
         print "SKIP prek unavailable"
         return Ok()
@@ -131,14 +131,19 @@ proc run_case(name: Str) -> Result[Unit, Error] {
       git_ok(rig, ["add", "added"])?
       fp"{rig.repo}/tracked".write("unstaged\n")?
       git_ok(rig, ["commit", "-q", "-m", "feat: add a file"])?
-      xsh_test.same("seen by the hook", fp"{rig.repo}/seen".read_text()?, "unstaged\n")
+      xsh_test.same("seen at commit", fp"{rig.repo}/seen".read_text()?, "unstaged\n")?
+      git_ok(rig, ["push", "-q", "origin", "main"])?
+      xsh_test.same("seen at push", fp"{rig.repo}/pushed".read_text()?, "unstaged\n")?
+      fp"{rig.repo}/refuse".write("")?
+      git_ok(rig, ["commit", "-q", "--allow-empty", "-m", "test: another commit"])?
+      xsh_test.expect(git(rig, ["push", "-q", "origin", "main"])?.code != 0, "a failing pre-push hook let the push through")
     }
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
   }
 }
 
 let cases = ["subjects-are-checked-without-prek", "staged-files-reach-prek-and-its-failure-stops-the-commit", "pre-push-runs-prek-without-git-variables",
-             "other-repositories-are-left-alone", "every-owned-remote-form-is-checked", "unstaged-edits-stay-in-the-tree"]
+             "other-repositories-are-left-alone", "every-owned-remote-form-is-checked", "real-prek-runs-both-stages-and-leaves-unstaged-edits"]
 var failed = 0
 for name in if args.len() == 0 { cases } else { args } {
   if !xsh_test.report(name, run_case(name)) { failed += 1 }
