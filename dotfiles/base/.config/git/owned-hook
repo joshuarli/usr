@@ -1,0 +1,37 @@
+#!/bin/sh
+# Git hooks for repositories that commit a prek.toml; owned-hooks.gitconfig runs this as: owned-hook EVENT [GIT-HOOK-ARGS].
+set -eu
+[ -f prek.toml ] || exit 0
+event=$1
+shift
+
+if [ "$event" = commit-msg ]; then
+    subject=$(git stripspace --strip-comments <"$1" | head -n 1)
+    case $subject in
+        '' | 'Merge '* | 'Revert '* | 'fixup! '* | 'squash! '* | 'amend! '*) exit 0 ;;
+    esac
+    types='feat|fix|perf|refactor|docs|test|build|ci|chore|revert'
+    if [ "${#subject}" -le 72 ] &&
+        printf '%s\n' "$subject" | grep -Eq "^($types)(\([^()]+\))?!?: ([^A-Z ]|[A-Z][^a-z]).*[^.]\$"; then
+        exit 0
+    fi
+    printf 'commit-msg: refused subject (%s characters): %s\n' "${#subject}" "$subject" >&2
+    printf 'commit-msg: write "type(scope): subject": type %s; lowercase imperative; at most 72 characters; no final period\n' "$types" >&2
+    exit 1
+fi
+
+command -v prek >/dev/null 2>&1 || exit 0
+case $event in
+    pre-commit)
+        # prek hook-impl removes unstaged edits from the tree while it runs, and sessions share checkouts; a file list avoids that.
+        git diff --cached --name-only --diff-filter=d -z |
+            prek run --stage pre-commit --hide-status passed --hide-status skipped --files0-from /dev/stdin
+        ;;
+    pre-push)
+        # Git exports GIT_DIR in a linked worktree; a check that creates its own repository must not inherit it.
+        for var in $(git rev-parse --local-env-vars); do
+            unset "$var"
+        done
+        exec prek hook-impl --hook-type=pre-push --skip-on-missing-config --from-global -- "$@"
+        ;;
+esac
