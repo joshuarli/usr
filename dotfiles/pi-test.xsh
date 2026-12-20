@@ -187,8 +187,8 @@ proc agree(policy: Policy) -> Result[Unit, Error] {
   xsh_test.expect(!fp"{profile}/agents/muse-worker.md".exists()?, "Muse worker profile is retired")?
   let model_settings = json.decode(fp"{profile}/models.json".read_text()?)?.require(Map[Any])?
   let model_providers = model_settings.get("providers")?.require(Map[Any])?
-  xsh_test.same_int("Pi models provider count", model_providers.len(), 1)?
-  xsh_test.expect("opencode-go" in model_providers, "Pi models providers must only overlay opencode-go")?
+  xsh_test.same_int("Pi models provider count", model_providers.len(), 2)?
+  xsh_test.expect("opencode-go" in model_providers and "vercel-ai-gateway" in model_providers, "Pi models providers must overlay only opencode-go and vercel-ai-gateway")?
   let model_provider = model_providers.get("opencode-go")?.require(Map[Any])?
   xsh_test.same_int("Pi models provider field count", model_provider.len(), 1)?
   xsh_test.expect("models" in model_provider, "Pi models provider may only list models")?
@@ -207,6 +207,22 @@ proc agree(policy: Policy) -> Result[Unit, Error] {
   let model_cost = model_entry.get("cost")?.require(Map[Any])?
   xsh_test.same_int("Pi overlay cost field count", model_cost.len(), 4)?
   xsh_test.expect("input" in model_cost and "output" in model_cost and "cacheRead" in model_cost and "cacheWrite" in model_cost, "Pi overlay cost fields differ")?
+  let gateway_provider = model_providers.get("vercel-ai-gateway")?.require(Map[Any])?
+  xsh_test.same_int("Pi gateway provider field count", gateway_provider.len(), 1)?
+  xsh_test.expect("models" in gateway_provider, "Pi gateway provider may only list models")?
+  let gateway_entries = gateway_provider.get("models")?.require(List[Any])?
+  xsh_test.same_int("Pi gateway entries", gateway_entries.len(), 1)?
+  let gateway_entry = gateway_entries[0].require(Map[Any])?
+  xsh_test.same_int("Pi gateway entry field count", gateway_entry.len(), 10)?
+  xsh_test.expect("baseUrl" not in gateway_entry, "Pi gateway overlay must inherit the built-in endpoint")?
+  xsh_test.same("Pi gateway overlay model", gateway_entry.get("id")?.require(Str)?, "deepseek/deepseek-v4.1-flash-1214")?
+  xsh_test.same("Pi gateway overlay api", gateway_entry.get("api")?.require(Str)?, "anthropic-messages")?
+  xsh_test.same_int("Pi gateway context", gateway_entry.get("contextWindow")?.require(Int)?, 1048576)?
+  xsh_test.same_int("Pi gateway max tokens", gateway_entry.get("maxTokens")?.require(Int)?, 262144)?
+  let gateway_cost = gateway_entry.get("cost")?.require(Map[Any])?
+  xsh_test.same_int("Pi gateway cost field count", gateway_cost.len(), 4)?
+  xsh_test.expect("input" in gateway_cost and "output" in gateway_cost and "cacheRead" in gateway_cost and "cacheWrite" in gateway_cost, "Pi gateway cost fields differ")?
+  xsh_test.expect(gateway_entry.get("compat")?.require(Map[Any])?.get("allowEmptySignature")?.require(Bool)?, "Pi gateway compat must allow empty signatures")?
   xsh_test.expect("god" not in [key for {key} in sub.agentOverrides], "god has an override")?
   xsh_test.expect(!fp"{profile}/agents/god.md".exists()?, "god profile exists")?
   xsh_test.expect(!fp"{profile}/AGENTS.md".is_symlink()?, "AGENTS.md is a symlink")?
