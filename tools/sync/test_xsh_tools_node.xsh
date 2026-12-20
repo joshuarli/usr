@@ -1332,13 +1332,18 @@ const OTHER_URLS = ["https://github.com/pnpm/pnpm/releases/download/v1/asset", "
                     "https://sub.api.github.com/x", "https://api.github.com./x", "api.github.com/x", "https://[::1]/api.github.com"]
 
 proc fetched(c: xp.Case, label: Str, urls: List[Str], required: Map[Str], variables: Map[Str]) -> Result[List[Str], Error] {
+  var served: Map[Any] = {}
+  for url in urls { served = served.set(url, {authorization: required.get(url) ?? ""}) }
+  fetched_from(c, label, "test_fetch_driver", urls, served, variables)
+}
+
+# Run a driver over `argv` against an offline fixture map and return its output lines.
+proc fetched_from(c: xp.Case, label: Str, driver: Str, argv: List[Str], served: Map[Any], variables: Map[Str]) -> Result[List[Str], Error] {
   let directory = fp"{c.scratch}/fetch-{label}"
   directory.mkdir(parents: true)?
   kit.private_cache()?
-  var served: Map[Any] = {}
-  for url in urls { served = served.set(url, {authorization: required.get(url) ?? ""}) }
   json.write(fp"{directory}/offline-urls.json", served)?
-  let ran = xp.run_script(fp"{xp.source()?}/test_fetch_driver.xsh", urls, xp.environment(directory, variables)?, directory, limit: 60s)?
+  let ran = xp.run_script(fp"{xp.source()?}/{driver}.xsh", argv, xp.environment(directory, variables)?, directory, limit: 60s)?
   xp.same_int("fetch status", ran.code, 0)?
   Ok(lines_of_output(ran.out))
 }
@@ -1389,6 +1394,153 @@ proc the_header_is_present_on_api_github_com_and_absent_elsewhere(c: xp.Case) ->
   Ok()
 }
 
+const FORGE = "https://forge.example"
+const FORGE_ENV: Map[Str] = {GH_HOST: "forge.example", GH_ENTERPRISE_TOKEN: "forge-tok", GITHUB_TOKEN: "gh-tok"}
+const FEED_AT = "joshuarli/kache/releases.atom"
+
+# One fixture entry that must receive `authorization` and answers with `body` (none when empty).
+proc entry(c: xp.Case, label: Str, authorization: Str, body: Str) -> Result[Map[Any], Error] {
+  if body == "" { return Ok({authorization: authorization}) }
+  let file = fp"{c.scratch}/body-{label}"
+  file.write(body)?
+  Ok({authorization: authorization, path: file.display()})
+}
+
+proc atom(entries: List[List[Str]]) -> Str {
+  var text = "<?xml version=\"1.0\"?><feed>"
+  for item in entries { text += f"<entry><updated>{item[1]}</updated><link rel=\"alternate\" href=\"https://x.example/releases/tag/{item[0]}\"/></entry>" }
+  text + "</feed>"
+}
+
+proc one_line(c: xp.Case, label: Str, driver_args: List[Str], served: Map[Any], variables: Map[Str]) -> Result[Str, Error] {
+  let found = fetched_from(c, label, "test_forge_driver", driver_args, served, variables)?
+  xp.same_int(f"{label} lines", found.len(), 1)?
+  Ok(found[0])
+}
+
+proc owned_repositories_use_the_forge_and_third_parties_stay_on_github(c: xp.Case) -> Result[Unit, Error] {
+  let owned = ["https://github.com/joshuarli/kache/releases.atom", "https://github.com/laputa-systems/fx/releases/download/v1/fx.tar.xz",
+               "https://api.github.com/repos/laputa-systems/fx/releases/tags/v1"]
+  let forge_urls = [f"{FORGE}/joshuarli/kache/releases.atom", f"{FORGE}/laputa-systems/fx/releases/download/v1/fx.tar.xz",
+                    f"{FORGE}/api/v3/repos/laputa-systems/fx/releases/tags/v1"]
+  let third = ["https://github.com/pnpm/pnpm/releases.atom", "https://api.github.com/repos/pnpm/pnpm/releases/tags/v1",
+               "https://github.com/joshuarlix/x/releases.atom", "https://github.com/laputa-systems-evil/x/releases.atom"]
+  let third_required = ["", "Bearer gh-tok", "", ""]
+  var served: Map[Any] = {}
+  for url in forge_urls { served = served.set(url, {authorization: "Bearer forge-tok"}) }
+  var index = 0
+  for url in third {
+    served = served.set(url, {authorization: third_required[index]})
+    index += 1
+  }
+  # The forge is configured: owned URLs move there with the forge token alone; every other repository stays on GitHub with the GitHub token alone.
+  let both = owned + third
+  let found = fetched_from(c, "forge-routes", "test_fetch_driver", both, served, FORGE_ENV)?
+  xp.same_json("forge routes", found, ["ok 200" for _ in both])?
+  # GH_HOST naming github.com or no GH_HOST at all leaves every URL where the callers wrote it, and the forge token goes nowhere.
+  var github: Map[Any] = {}
+  let github_required = ["", "", "Bearer gh-tok"]
+  index = 0
+  for url in owned {
+    github = github.set(url, {authorization: github_required[index]})
+    index += 1
+  }
+  index = 0
+  for url in third {
+    github = github.set(url, {authorization: third_required[index]})
+    index += 1
+  }
+  let unset: Map[Str] = {GH_ENTERPRISE_TOKEN: "forge-tok", GITHUB_TOKEN: "gh-tok"}
+  var variant = 0
+  for variables in [unset, unset.set("GH_HOST", "github.com"), unset.set("GH_HOST", "GitHub.com")] {
+    variant += 1
+    let kept = fetched_from(c, f"github-routes-{variant}", "test_fetch_driver", both, github, variables)?
+    xp.same_json("github routes", kept, ["ok 200" for _ in both])?
+  }
+  Ok()
+}
+
+proc a_forge_refuses_a_missing_or_wrong_credential_with_a_clear_error(c: xp.Case) -> Result[Unit, Error] {
+  let feed = f"{FORGE}/{FEED_AT}"
+  let served: Map[Any] = {[feed]: entry(c, "feed", "Bearer forge-tok", atom([["v1.0.0", "2026-01-01T00:00:00Z"]]))?}
+  let url = f"https://github.com/{FEED_AT}"
+  let host: Map[Str] = {GH_HOST: "forge.example"}
+  let missing = one_line(c, "no-token", ["feed", url], served, host.set("GITHUB_TOKEN", "gh-tok").set("GH_TOKEN", "gh-tok"))?
+  xp.same("no credential", missing, f"err {FORGE} answered HTTP status 401 and no forge credential is set; set GH_ENTERPRISE_TOKEN")?
+  # A GitHub token is never a forge credential: with only GITHUB_TOKEN and GH_TOKEN set, the forge receives no Authorization header.
+  let anonymous = one_line(c, "github-token-only", ["fetch", url], {[feed]: entry(c, "anon", "", "feed body")?}, host.set("GITHUB_TOKEN", "gh-tok").set("GH_TOKEN", "gh-tok"))?
+  xp.same("github token stays home", anonymous, "ok feed body")?
+  let wrong = one_line(c, "wrong-token", ["feed", url], served, host.set("GH_ENTERPRISE_TOKEN", "other"))?
+  xp.has("wrong credential", wrong, "answered HTTP status 401: it refused the credential in GH_ENTERPRISE_TOKEN")?
+  let fallback = one_line(c, "fallback-token", ["feed", url], served, host.set("GITHUB_ENTERPRISE_TOKEN", "forge-tok"))?
+  xp.same("fallback credential", fallback, "ok v1.0.0")?
+  let download = one_line(c, "no-token-download", ["fetch", f"https://github.com/laputa-systems/fx/releases/download/v1/fx"], {[f"{FORGE}/laputa-systems/fx/releases/download/v1/fx"]: {authorization: "Bearer forge-tok"}}, host)?
+  xp.has("download", download, "no forge credential is set")?
+  # A GitHub 401 stays the bare status, and a GH_HOST that names no host fails an owned request alone.
+  let github = one_line(c, "github-401", ["fetch", "https://api.github.com/repos/pnpm/pnpm/releases/latest"], {"https://api.github.com/repos/pnpm/pnpm/releases/latest": {authorization: "Bearer gh-tok"}}, host.set("GITHUB_TOKEN", "other"))?
+  xp.same("github 401", github, "err HTTP status 401")?
+  let broken: Map[Str] = {GH_HOST: "forge.example/x"}
+  let refused = one_line(c, "bad-host", ["fetch", url], {}, broken)?
+  xp.has("bad host", refused, "GH_HOST forge.example/x is not a host name or host:port")?
+  let third = one_line(c, "bad-host-third", ["fetch", "https://github.com/pnpm/pnpm/releases.atom"], {"https://github.com/pnpm/pnpm/releases.atom": {authorization: ""}}, broken)?
+  xp.same("bad host, third party", third, "ok ")?
+  Ok()
+}
+
+proc the_forge_token_does_not_follow_a_redirect_to_another_origin(c: xp.Case) -> Result[Unit, Error] {
+  let download = f"{FORGE}/laputa-systems/fx/releases/download/v1/fx"
+  let blob = "https://objects.example/blob/1"
+  let github_blob = "https://api.github.com/blob/2"
+  let same = f"{FORGE}/blob/3"
+  let sink: Map[Any] = entry(c, "blob", "", "bytes")?
+  # The forge answers with a redirect: another host and GitHub's API host get no credential, the forge itself does.
+  var hop = 0
+  for target in [blob, github_blob] {
+    hop += 1
+    let served: Map[Any] = {[download]: {location: target}, [target]: sink}
+    let found = one_line(c, f"redirect-{hop}", ["fetch", "https://github.com/laputa-systems/fx/releases/download/v1/fx"], served, FORGE_ENV)?
+    xp.same(f"redirect to {target}", found, "ok bytes")?
+  }
+  let kept: Map[Any] = {[download]: {location: same}, [same]: entry(c, "kept", "Bearer forge-tok", "bytes")?}
+  let found = one_line(c, "redirect-same", ["fetch", "https://github.com/laputa-systems/fx/releases/download/v1/fx"], kept, FORGE_ENV)?
+  xp.same("same-origin redirect", found, "ok bytes")?
+  # A GitHub API answer that redirects to the forge carries no credential to it.
+  let api = "https://api.github.com/repos/pnpm/pnpm/releases/tags/v1"
+  let reverse: Map[Any] = {[api]: {location: f"{FORGE}/leak"}, [f"{FORGE}/leak"]: sink}
+  let back = one_line(c, "redirect-back", ["fetch", api], reverse, FORGE_ENV)?
+  xp.same("redirect to the forge", back, "ok bytes")?
+  # A leaked credential is caught: the sink requires none, so one that arrives answers 401 and fails the test above.
+  let leaking: Map[Any] = {[download]: {location: blob}, [blob]: {authorization: "Bearer forge-tok", path: sink.get("path")?.require(Str)?}}
+  let caught = one_line(c, "redirect-sentinel", ["fetch", "https://github.com/laputa-systems/fx/releases/download/v1/fx"], leaking, FORGE_ENV)?
+  xp.has("sentinel", caught, "err HTTP status 401")?
+  Ok()
+}
+
+proc the_forge_feed_selects_the_highest_stable_release(c: xp.Case) -> Result[Unit, Error] {
+  let feed = atom([["v2.0.0-rc.1", "2026-03-01T00:00:00Z"], ["v1.9.1", "2026-02-01T00:00:00Z"], ["v1.10.0", "2026-01-15T00:00:00Z"], ["v1.9.0", "2026-01-01T00:00:00Z"]])
+  let served: Map[Any] = {[f"{FORGE}/{FEED_AT}"]: entry(c, "stable", "Bearer forge-tok", feed)?}
+  let url = f"https://github.com/{FEED_AT}"
+  xp.same("tags newest first", one_line(c, "tags", ["feed", url], served, FORGE_ENV)?, "ok v2.0.0-rc.1 v1.9.1 v1.10.0 v1.9.0")?
+  xp.same("highest stable", one_line(c, "highest", ["newest", url], served, FORGE_ENV)?, "ok v1.10.0")?
+  Ok()
+}
+
+proc a_forge_download_is_checked_against_the_pinned_digest_as_strictly_as_github(c: xp.Case) -> Result[Unit, Error] {
+  let asset = fp"{c.scratch}/asset"
+  asset.write("pinned bytes")?
+  let digest = hash.sha256(asset)?.hex()
+  let wrong = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+  let url = "https://github.com/laputa-systems/fx/releases/download/v1/fx.tar.xz"
+  let served: Map[Any] = {[f"{FORGE}/laputa-systems/fx/releases/download/v1/fx.tar.xz"]: {authorization: "Bearer forge-tok", path: asset.display()}}
+  let good = one_line(c, "pinned-good", ["pinned", url, f"{c.scratch}/good", digest], served, FORGE_ENV)?
+  xp.same("pinned good", good, "ok")?
+  xp.same("pinned bytes", fp"{c.scratch}/good".read_text()?, "pinned bytes")?
+  let bad = one_line(c, "pinned-bad", ["pinned", url, f"{c.scratch}/bad", wrong], served, FORGE_ENV)?
+  xp.has("pinned bad", bad, f"err download failed: asset: no URL served the pinned bytes: asset: {url} served sha256 {digest}, pinned {wrong}")?
+  let refused = one_line(c, "pinned-401", ["pinned", url, f"{c.scratch}/none", digest], served, FORGE_ENV.set("GH_ENTERPRISE_TOKEN", ""))?
+  xp.has("pinned 401", refused, "no forge credential is set")
+}
+
 proc cases() -> Result[List[Str], Error] {
   let hosted = kit.on_linux()?
   var found: List[Str] = []
@@ -1415,6 +1567,11 @@ proc cases() -> Result[List[Str], Error] {
   found = found.push("XshNodeToolsTests.test_dsh_refusals_match_python")
   found = found.push("XshFetchAuthorizationTests.test_the_token_is_sent_only_where_python_sends_it")
   found = found.push("XshFetchAuthorizationTests.test_the_header_is_present_on_api_github_com_and_absent_elsewhere")
+  found = found.push("XshFetchAuthorizationTests.test_owned_repositories_use_the_forge_and_third_parties_stay_on_github")
+  found = found.push("XshFetchAuthorizationTests.test_a_forge_refuses_a_missing_or_wrong_credential_with_a_clear_error")
+  found = found.push("XshFetchAuthorizationTests.test_the_forge_token_does_not_follow_a_redirect_to_another_origin")
+  found = found.push("XshFetchAuthorizationTests.test_the_forge_feed_selects_the_highest_stable_release")
+  found = found.push("XshFetchAuthorizationTests.test_a_forge_download_is_checked_against_the_pinned_digest_as_strictly_as_github")
   found = found.push("XshFetchAuthorizationTests.test_lookup_and_connect_failures_retry_then_fail")
   found = found.push("XshFetchAuthorizationTests.test_a_silent_server_times_out_and_is_retried")
   Ok(found)
@@ -1482,6 +1639,11 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "XshNodeToolsTests.test_dsh_refusals_match_python" => dsh_refusals(c)
     "XshFetchAuthorizationTests.test_the_token_is_sent_only_where_python_sends_it" => the_token_is_sent_only_where_python_sends_it(c)
     "XshFetchAuthorizationTests.test_the_header_is_present_on_api_github_com_and_absent_elsewhere" => the_header_is_present_on_api_github_com_and_absent_elsewhere(c)
+    "XshFetchAuthorizationTests.test_owned_repositories_use_the_forge_and_third_parties_stay_on_github" => owned_repositories_use_the_forge_and_third_parties_stay_on_github(c)
+    "XshFetchAuthorizationTests.test_a_forge_refuses_a_missing_or_wrong_credential_with_a_clear_error" => a_forge_refuses_a_missing_or_wrong_credential_with_a_clear_error(c)
+    "XshFetchAuthorizationTests.test_the_forge_token_does_not_follow_a_redirect_to_another_origin" => the_forge_token_does_not_follow_a_redirect_to_another_origin(c)
+    "XshFetchAuthorizationTests.test_the_forge_feed_selects_the_highest_stable_release" => the_forge_feed_selects_the_highest_stable_release(c)
+    "XshFetchAuthorizationTests.test_a_forge_download_is_checked_against_the_pinned_digest_as_strictly_as_github" => a_forge_download_is_checked_against_the_pinned_digest_as_strictly_as_github(c)
     "XshFetchAuthorizationTests.test_lookup_and_connect_failures_retry_then_fail" => lookup_and_connect_failures_retry_then_fail(c)
     "XshFetchAuthorizationTests.test_a_silent_server_times_out_and_is_retried" => a_silent_server_times_out_and_is_retried(c)
     else => xp.fail(f"unknown case: {c.name}")
