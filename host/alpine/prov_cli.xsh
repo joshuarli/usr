@@ -150,7 +150,12 @@ export proc preflight(host: Host, mode: Str, user_name: Str) -> Result[prov_sys.
     let fields = line.split(":")
     if fields.len() >= 2 and fields[0] == account.name { password = fields[1] }
   }
-  if !password.starts_with("$") { refuse(f"user {account.name} has no usable password; set one with: passwd {account.name}")? }
+  if mode == "control-plane" {
+    let disable = f"turn the password off with: echo '{account.name}:*' | chpasswd -e"
+    if password == "" { refuse(f"user {account.name} has an empty password; {disable}")? }
+    # OpenSSH without PAM refuses every login, by key too, to an account whose password field starts with "!".
+    if password.starts_with("!") { refuse(f"user {account.name} is locked, so sshd refuses its keys too; {disable}")? }
+  } else if !password.starts_with("$") { refuse(f"user {account.name} has no usable password; set one with: passwd {account.name}")? }
   let c = prov_sys.Context(mode: mode, user: account, arch: arch, cpu: tuning.parse_cpuinfo(arch, prov_sys.text_or_empty(Path(root + "/proc/cpuinfo"))?),
                            authkey: env.get_or("TS_AUTHKEY", "")?, root: root, usr: host.usr, here: host.here,
                            owner_uid: host.owner_uid, owner_gid: host.owner_gid, pause: host.pause)
@@ -222,8 +227,8 @@ export proc apply_with(c: prov_sys.Context, tasks: List[dag.Task], show_all: Boo
   if !render("apply", [line_of(item.name, item.state, item.detail) for item in results], show_all)? { return Ok(1) }
   let reason = reboot_needed(c)?
   if reason != "" { print f"home: {reason}; reboot to apply the boot configuration" }
-  if c.mode == "server" {
-    print f"home: provisioned server for {c.user.name}. Run: doas sh usr/host/alpine/verify.sh server"
+  if c.mode != "desktop" {
+    print f"home: provisioned {c.mode} for {c.user.name}. Run: doas sh usr/host/alpine/verify.sh {c.mode}"
   } else {
     print f"home: provisioned desktop. Log out, then log in as {c.user.name} on tty1. Run: doas sh usr/host/alpine/verify.sh"
   }
@@ -279,7 +284,7 @@ proc ask_mode() -> Result[Str, Error] {
 ## The install mode: the given one when valid, otherwise asked for on the terminal.
 export proc choose_mode(given: Str) -> Result[Str, Error] {
   if given != "" {
-    if given not in prov_sys.MODES { refuse(f"INSTALL_MODE must be server or desktop, not {given}")? }
+    if given not in prov_sys.MODES { refuse(f"INSTALL_MODE must be server, desktop or control-plane, not {given}")? }
     return Ok(given)
   }
   ask_mode()
@@ -297,7 +302,7 @@ proc parse(argv: List[Str]) -> Result[Parsed, Exit] {
   if command not in COMMANDS {
     return Err(usage_error(top, f"provision: error: argument command: invalid choice: '{command}' (choose from 'apply', 'plan', 'verify')"))
   }
-  let sub = f"usage: provision {command} [-h] [--all] [{{server,desktop}}]"
+  let sub = f"usage: provision {command} [-h] [--all] [{{server,desktop,control-plane}}]"
   var mode = ""
   var all = false
   var extra: List[Str] = []
@@ -308,7 +313,7 @@ proc parse(argv: List[Str]) -> Result[Parsed, Exit] {
   if !extra.is_empty() {
     let first = extra[0]
     if !first.starts_with("-") and mode == "" {
-      return Err(usage_error(sub, f"provision {command}: error: argument mode: invalid choice: '{first}' (choose from 'server', 'desktop')"))
+      return Err(usage_error(sub, f"provision {command}: error: argument mode: invalid choice: '{first}' (choose from 'server', 'desktop', 'control-plane')"))
     }
     return Err(usage_error(top, "provision: error: unrecognized arguments: " + extra.join(" ")))
   }

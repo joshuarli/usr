@@ -66,7 +66,7 @@ export proc bridge_goals(switches: Map[Bool]) -> Result[List[Str], Error] {
 export proc default_goals(shape: Shape, profile: Str, tools: List[Str], rustup: Bool) -> Result[List[Str], Error] {
   var goals = ["links"] + [f"tool:{name}" for name in tools]
   if shape.platform == "darwin" { goals = goals.push("host:mac-packages") }
-  if profile != "server" {
+  if profile not in ["server", "control-plane"] {
     goals = goals + bridge_goals(shape.switches)?
   } else if !shape.switches.get(BRIDGE)? {
     goals = goals + ["claude-mcp", "pi-mcp", "opencode-mcp"]

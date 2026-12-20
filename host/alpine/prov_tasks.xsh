@@ -18,6 +18,8 @@ type Update = {missing: List[Str], content: Str}
 
 const MODULES = ["tun", "tcp_bbr"]
 const CTRS_DATA_DIR = "/var/lib/ctrs"
+# What a control-plane host does without: anything to build with, run containers with, or reach GitHub with.
+const DEVELOPMENT = ["rustup", "github-key", "ctrs", "clang-config", "tools"]
 const FOOT = ["foot", "foot-extra-terminfo"]
 
 proc fail(message: Str) -> Result[Unit, Error] {
@@ -911,6 +913,7 @@ pure managed_task(name: Str, needs: List[Str], location: Str, mode: Int, source:
 
 ## The task graph for a mode.
 export proc graph(c: prov_sys.Context) -> Result[List[dag.Task], Error] {
+  let development = c.mode != "control-plane"
   var tasks = [
     dag.holding(dag.task("apk-index", [], "apk-index", []), ["apk"]),
     dag.holding(dag.task("packages", ["apk-index"], "apk", prov_sys.packages(c)?), ["apk"]),
@@ -923,12 +926,13 @@ export proc graph(c: prov_sys.Context) -> Result[List[dag.Task], Error] {
     dag.task("install-mode", [], "install-mode", []),
     dag.task("dotfiles", ["install-mode"], "dotfiles", []),
     dag.task("tools", ["dotfiles", "rustup", "packages"], "tools", []),
-    managed_task("login-hook", ["tools"], "/etc/profile.d/home-session.sh", 0o644, "config/profile.sh"),
+    managed_task("login-hook", [if development { "tools" } else { "dotfiles" }], "/etc/profile.d/home-session.sh", 0o644, "config/profile.sh"),
     dag.task("kernel-modules", ["packages"], "kernel-modules", []),
     dag.task("sysctl", ["kernel-modules"], "sysctl", []),
     dag.task("cpu-policy", ["install-mode"], "cpu-policy", []),
     dag.task("boot-config", ["packages"], "boot-config", []),
   ]
+  if !development { tasks = [t for t in tasks if t.name not in DEVELOPMENT] }
   if c.mode == "desktop" {
     tasks += [
       dag.holding(dag.task("desktop-packages", ["packages"], "desktop-packages", prov_sys.list_file(c, "packages-desktop.txt")?), ["apk"]),
@@ -955,17 +959,26 @@ pure check_of(label: Str, kind: Str, arg: Str) -> Check {
 
 ## Runtime properties the task postconditions do not already establish.
 export proc checks(c: prov_sys.Context) -> Result[List[Check], Error] {
+  let common = [
+    check_of("no getty autologin", "no-autologin", ""),
+    check_of("no other passwordless doas rules", "no-extra-nopass", ""),
+    check_of("sudo package not installed", "apk-absent", "sudo"),
+  ]
+  if c.mode == "control-plane" {
+    return Ok(
+      [check_of(f"{name} installed", "command", name) for name in ["curl", "git", "ssh", "tmux"]]
+      + [check_of(f"{name} starts at boot", "default-service", name) for name in ["chronyd", "sshd"]]
+      + [check_of(f"{name} is absent", "command-absent", name) for name in ["clang", "gcc", "rustup", "docker"]]
+      + common,
+    )
+  }
   let home = c.user.home
   var found: List[Check] = []
   for name in ["curl", "bash", "jq", "unzip", "zipinfo", "file", "ssh", "uv", "make", "dash", "shellcheck"] {
     found += [check_of(f"{name} installed", "command", name)]
   }
   for tool in ["clang", "ld.lld", "llc"] { found += [check_of(f"{tool} is version 23 or newer", "version23", tool)] }
-  found += [
-    check_of("no getty autologin", "no-autologin", ""),
-    check_of("no other passwordless doas rules", "no-extra-nopass", ""),
-    check_of("sudo package not installed", "apk-absent", "sudo"),
-  ]
+  found += common
   let tools = prov_sys.as_user_capture(c, sync_cmd(c, "list", true))?.stdout.fields()
   if "ffmpeg" in tools {
     for name in ["ffmpeg", "ffprobe"] { found += [check_of(f"{name} reports version", "user-ok", f"'{home}/.local/bin/{name}' -version")] }
@@ -1058,6 +1071,8 @@ export proc run_check(c: prov_sys.Context, check: Check) -> Result[Bool, Error] 
   let target = prov_sys.at(c, check.arg)
   match check.kind {
     "command" => command_found(c, check.arg)
+    "command-absent" => Ok(!command_found(c, check.arg)?)
+    "default-service" => prov_sys.in_runlevel(c, check.arg, "default")
     "version23" => major_at_least(c, 23, check.arg)
     "no-autologin" => Ok(!rx"--autologin|\s-a\s".matches(prov_sys.text_or_empty(prov_sys.at(c, "/etc/inittab"))?))
     "no-extra-nopass" => no_extra_nopass(c)

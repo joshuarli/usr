@@ -73,6 +73,7 @@ Environment:
                   defaults to HOME/.local/state.
   DL_OWNED_FILE   Override the ownership record path.
   DL_PROFILE      Select the host profile; defaults to /etc/home/install-mode.
+                  server and control-plane have a short or empty tool list.
   SYNC_HOST_ROOT  Absolute directory that stands in for / when sync reads host
                   files: /etc/os-release, /etc/alpine-release, the Unbound
                   configuration and validator, and /etc/home/install-mode.

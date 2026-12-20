@@ -15,7 +15,7 @@ if [ "${1:-}" = tuning ]; then
 	exit
 fi
 [ -s tools-server.txt ] || { echo 'static: tools-server.txt is missing or empty' >&2; exit 1; }
-scripts='install.sh verify.sh provision.sh upgrade.sh build/dwl.sh build/ghostty.sh build/helium.sh config/volume config/home-session config/profile.sh config/sudo tests/static.sh tests/profile-test.sh tests/vm.sh tests/vm-module.sh config/power-policy.start ../setup.sh'
+scripts='install.sh verify.sh provision.sh upgrade.sh build/dwl.sh build/ghostty.sh build/helium.sh config/volume config/home-session config/profile.sh config/sudo tests/static.sh tests/profile-test.sh tests/vm.sh disk.sh vm/module.sh config/power-policy.start ../setup.sh'
 services=services/home-runtime
 carried=services/ctrs
 
@@ -65,7 +65,7 @@ for arch in x86_64 aarch64; do
 		curl -fsS "https://dl-cdn.alpinelinux.org/alpine/edge/$repo/$arch/APKINDEX.tar.gz" | tar -xzOf - APKINDEX
 		echo
 	done > "$index/$arch"
-	missing=$(cat packages.txt packages-desktop.txt "packages-$arch.txt" 2>/dev/null | sed -e 's/#.*//' -e '/^[[:space:]]*$/d' |
+	missing=$(cat packages.txt packages-desktop.txt packages-control-plane.txt "packages-$arch.txt" 2>/dev/null | sed -e 's/#.*//' -e '/^[[:space:]]*$/d' |
 		while read -r package; do
 			name=${package%%>=*}
 			min=

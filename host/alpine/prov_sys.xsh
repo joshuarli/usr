@@ -23,7 +23,7 @@ export type Managed = {path: Path, mode: Int, source: Str, rendered: Str}
 ## The repository the provisioner expects the usr checkout to come from.
 export const USR_URL = "https://github.com/joshuarli/usr"
 ## The install modes.
-export const MODES = ["server", "desktop"]
+export const MODES = ["server", "desktop", "control-plane"]
 const NO_ENV: Map[Str] = {}
 const REV = rx"^[0-9a-f]{40}$"
 
@@ -263,6 +263,7 @@ export proc list_file(c: Context, name: Str) -> Result[List[Str], Error] {
 
 ## The package specs a mode installs on this architecture.
 export proc packages(c: Context) -> Result[List[Str], Error] {
+  if c.mode == "control-plane" { return list_file(c, "packages-control-plane.txt") }
   Ok(list_file(c, "packages.txt")? + list_file(c, f"packages-{c.arch}.txt")?)
 }
 

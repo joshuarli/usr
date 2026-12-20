@@ -84,6 +84,8 @@ github_login() {
     return 0
 }
 
+installed_mode() { cat /etc/home/install-mode; }
+
 setup_github_ssh_key() {
     setup_user=${USER_NAME:-josh}
     setup_entry=$(getent passwd "$setup_user") || die "no such user: $setup_user"
@@ -146,12 +148,13 @@ setup_from_live_iso() {
     y|Y|yes|YES) ;;
     *) die 'installation not confirmed' ;;
     esac
+    mirror=${ALPINE_MIRROR:-https://dl-cdn.alpinelinux.org/alpine}
     say "installing Alpine edge on $disk (XFS root, reflinks)"
     if [ -n "${SETUP_ALPINE_FILE:-}" ]; then
         as_root env \
             ROOTFS=xfs \
             MKFS_OPTS_ROOT='-m reflink=1' \
-            APKREPOSOPTS='https://dl-cdn.alpinelinux.org/alpine/edge/main https://dl-cdn.alpinelinux.org/alpine/edge/community' \
+            APKREPOSOPTS="$mirror/edge/main $mirror/edge/community" \
             DISKOPTS="-m sys -k stable $disk" \
             ERASE_DISKS="$disk" \
             setup-alpine -f "$SETUP_ALPINE_FILE" </dev/tty
@@ -159,7 +162,7 @@ setup_from_live_iso() {
         as_root env \
             ROOTFS=xfs \
             MKFS_OPTS_ROOT='-m reflink=1' \
-            APKREPOSOPTS='https://dl-cdn.alpinelinux.org/alpine/edge/main https://dl-cdn.alpinelinux.org/alpine/edge/community' \
+            APKREPOSOPTS="$mirror/edge/main $mirror/edge/community" \
             DISKOPTS="-m sys -k stable $disk" \
             ERASE_DISKS="$disk" \
             setup-alpine </dev/tty
@@ -272,7 +275,7 @@ setup_alpine() {
     else
         as_root env "$@" sh "$dest/host/alpine/install.sh" </dev/null
     fi
-    setup_github_ssh_key
+    [ "$(installed_mode)" = control-plane ] || setup_github_ssh_key
     [ "$converted" = false ] || say 'reboot to finish the edge upgrade'
 }
 

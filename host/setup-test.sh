@@ -22,7 +22,8 @@ provision_args() {
         rootfs_type() { printf '%s\n' "xfs"; }
         ensure_edge() { :; }
         bootstrap_git() { :; }
-        setup_github_ssh_key() { :; }
+        installed_mode() { printf '%s\n' "${INSTALL_MODE:-server}"; }
+        setup_github_ssh_key() { printf 'github-key-step\n'; }
         as_root() {
             printf '%s\n' "$@"
             IFS= read -r _k || true
@@ -132,6 +133,17 @@ case $args in
 *) fail "bootstrap did not deliver TS_AUTHKEY on stdin: $args" ;;
 esac
 case $args in
+*install.sh*) ;;
+*) fail "bootstrap did not reach install.sh: $args" ;;
+esac
+
+case $args in
+*github-key-step*) ;;
+*) fail "bootstrap skipped the GitHub key of a server: $args" ;;
+esac
+args=$(provision_args INSTALL_MODE=control-plane)
+case $args in
+*install.sh*github-key-step*) fail "bootstrap wants a GitHub key on a control-plane host: $args" ;;
 *install.sh*) ;;
 *) fail "bootstrap did not reach install.sh: $args" ;;
 esac

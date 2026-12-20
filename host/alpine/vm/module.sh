@@ -1,18 +1,18 @@
 #!/bin/sh
-# Resolve the Buildlib vm.xsh module pinned in vm-module.lock and run an XSH
+# Resolve the Buildlib vm.xsh module pinned in module.lock and run an XSH
 # entry with it on XSH_MODULE_PATH as vmlib.vm.
-# Usage: vm-module.sh run ENTRY [ARGS...]
+# Usage: vm/module.sh run ENTRY [ARGS...]
 set -eu
-fail() { printf 'vm-module: %s\n' "$*" >&2; exit 1; }
-[ "$#" -ge 2 ] || fail 'usage: vm-module.sh run ENTRY [ARGS...]'
-[ "$1" = run ] || fail 'usage: vm-module.sh run ENTRY [ARGS...]'
+fail() { printf 'vm: %s\n' "$*" >&2; exit 1; }
+[ "$#" -ge 2 ] || fail 'usage: vm/module.sh run ENTRY [ARGS...]'
+[ "$1" = run ] || fail 'usage: vm/module.sh run ENTRY [ARGS...]'
 shift
 entry=$1
 shift
 
 here=$(CDPATH='' cd -- "$(dirname "$0")" && pwd -P)
 root=$(CDPATH='' cd -- "$here/../../.." && pwd -P)
-lock=$here/vm-module.lock
+lock=$here/module.lock
 cache=$root/.work/tmp/vm-module
 stage=
 

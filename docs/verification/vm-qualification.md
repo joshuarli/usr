@@ -39,8 +39,8 @@ Baseline (shell supervisor, before the XSH port): aarch64 235 s.
   `a16338b50efca66322bbff410d7262deb7bd0176ae95883c0ce2b1d48c966f11`.
 
 The shared-module journey (`sh host/alpine/tests/vm.sh` on the Buildlib
-`vm.xsh` release pinned in `host/alpine/tests/vm-module.lock`, with helpers
-in `host/alpine/tests/vm_qemu.xsh`) replaces that supervisor. Its offline
+`vm.xsh` release pinned in `host/alpine/vm/module.lock`, with helpers
+in `host/alpine/vm/vm_qemu.xsh`) replaces that supervisor. Its offline
 helper tests pass, but no full guest run of that code is recorded here yet;
 the logs above are not qualification of the shared-module journey.
 

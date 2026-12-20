@@ -83,6 +83,13 @@ that checkout), and runs `install.sh` as root through `doas` or `sudo`.
 - `desktop` runs the server install first, then layers `packages-desktop.txt`,
   udev, dwl, ghostty-custom, seatd, and the tty1 session on top of it. It also
   installs the full default `sync tools` tool set.
+- `control-plane` is for a small host that only coordinates others:
+  `packages-control-plane.txt` (OpenSSH, tmux, Tailscale, Git, curl and chrony),
+  the dotfile links and the same performance settings. It has nothing to compile
+  with or run containers with, and no tools. The prompt does not offer it; set
+  `INSTALL_MODE=control-plane`. The user may do without a password here, but must
+  have `*` and not `!` in its place, because `sshd` refuses even the keys of a
+  locked account.
 
 The server profile installs `fd`, `rg`, `jaq`, `fastermod`, `tm`, `ish`,
 `stuff`, `e`, `fz`, `fx`, `fs`, `srv`, `git`, `python3`, `uv`, `gh`, `zzz`,
@@ -135,7 +142,7 @@ its postcondition. All probes run before the first change; any conflict stops
 the run with an explanation and nothing changed. A failed task blocks the tasks
 that depend on it. Preview a rerun without changing anything with
 `doas sh usr/host/alpine/provision.sh plan server`
-(or `desktop`).
+(or `desktop`, or `control-plane`).
 
 The server install:
 
@@ -328,8 +335,45 @@ check. Pass `desktop` to force the desktop checks.
 graphical session. It needs `qemu-system-<arch>`, `qemu-img`, `curl` and UEFI
 firmware for the host architecture (aarch64 uses `edk2-arm-vars.fd`). It uses
 Buildlib's shared `vm.xsh` module from the release pinned in
-`tests/vm-module.lock`. `sh tests/vm-module.sh run tests/vm-test.xsh` runs the
+`vm/module.lock`. `sh vm/module.sh run tests/vm-test.xsh` runs the
 helper tests without a guest.
+
+## Build a disk
+
+`disk.sh` builds a bootable disk of a `control-plane` host for another machine,
+in QEMU on a host of the same architecture:
+
+```sh
+sh host/alpine/disk.sh lock --lock ~/alpine/packages.lock --store ~/alpine/store
+sh host/alpine/disk.sh build --lock ~/alpine/packages.lock --store ~/alpine/store --out ~/alpine/disk
+```
+
+Both need a clean checkout, so keep these files outside it.
+
+- `lock` installs from Alpine's mirror as it is now, keeps every file it used in
+  the store under its SHA-256, writes their paths and digests to the lock and
+  prints what changed. It keeps no disk. Run it again to update.
+- `build` installs from the store alone and fails if the lock lists something the
+  store does not hold, or if the guest asks for something the lock does not list.
+  Keep the store: Alpine's edge mirror deletes old versions. The same lock gives
+  the same packages, not the same bytes.
+
+In both, the guest can reach one address, at which QEMU answers with
+`vm/serve.xsh`. The host downloads for it, and seeds the pinned XSH runtime and
+library, which would otherwise come from GitHub. `lock` downloads each file whole
+before the guest gets any of it, so on a slow connection `apk` in the guest may
+give up; what was downloaded stays in the store. The disk gets the committed `HEAD` of this checkout.
+
+Before a disk is written, it is started on firmware that has never seen it, and
+`verify.sh control-plane` must pass there. `--finish SCRIPT` then runs a script
+as root in the guest, for what only one kind of machine needs. Give it to both
+commands, since what it installs belongs in the lock. Last, everything that must
+differ between machines or stay secret is removed: SSH host keys, the machine ID,
+the random seed, Tailscale's state, logs and both passwords. The user's password
+is `*`, so a disk without a key in `authorized_keys` lets nobody in.
+
+`build` writes `disk.qcow2` and, last, `manifest.json` with the `usr` commit and
+the SHA-256 of the lock, the finishing script and the disk.
 
 ## 4. Recover
 
