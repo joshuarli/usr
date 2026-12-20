@@ -538,6 +538,33 @@ proc codex_follows_a_custom_home(c: xp.Case) -> Result[Unit, Error] {
   xp.expect(f".codex/packages/standalone/releases/{CODEX_VERSION}-{target}" in second.home, "the default Codex home was not used")
 }
 
+proc codex_resolves_the_latest_when_the_feed_lists_only_prereleases(c: xp.Case) -> Result[Unit, Error] {
+  start(c)?
+  rig.use_platform(c, .Linux)?
+  let target = codex_target(.Linux)
+  let tag = f"rust-v{CODEX_VERSION}"
+  let tagged = f"https://api.github.com/repos/openai/codex/releases/tags/{tag}"
+  let latest = "https://api.github.com/repos/openai/codex/releases/latest"
+  let alphas = [["rust-v0.180.0-alpha.12", "2026-12-20T22:34:52Z"], ["rust-v0.180.0-alpha.11", "2026-12-20T16:39:37Z"], ["rust-v0.179.0-alpha.5.2", "2026-12-17T19:41:19Z"]]
+  begin(c)?
+  codex_default(c)?
+  let document = rig.served_text(c, tagged)?
+  xp.expect(document != null, "the release document was not served")?
+  rig.unserve(c, tagged)?
+  rig.feed(c, "openai/codex", alphas)?
+  rig.put_text(c, latest, document ?? "")?
+  let first = step_unchecked(c, ["codex"], 0)?
+  xp.same("launcher", first.home.get(".local/bin/codex")?, f"link {c.root}/home/.codex/packages/standalone/releases/{CODEX_VERSION}-{target}/bin/codex")?
+  begin(c)?
+  codex_default(c)?
+  rig.unserve(c, tagged)?
+  rig.feed(c, "openai/codex", alphas)?
+  rig.put_text(c, latest, json.encode({tag_name: "rust-v0.180.0-alpha.12", assets: []})?)?
+  let refused = step_unchecked(c, ["codex"], 1)?
+  rig.expect_failure(refused, ["RuntimeError: install codex skipped: could not resolve the latest GitHub release"])?
+  Ok()
+}
+
 proc platforms_doc(target: Str, entry: Any) -> Any {
   let empty: Map[Any] = {}
   empty.set(target, entry)
@@ -1458,6 +1485,7 @@ const RECORDED = [
   "test_a_symlinked_directory_launcher_is_replaced_like_python",
   "test_codex_refusals_match_python",
   "test_codex_follows_a_custom_home",
+  "test_codex_resolves_the_latest_when_the_feed_lists_only_prereleases",
   "test_devin_install_upgrade_and_reuse_match_python",
   "test_codex_and_devin_keep_the_set_group_id_bit_their_home_passes_down_like_python",
   "test_devin_relative_current_and_foreign_links_match_python",
@@ -1502,6 +1530,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "test_a_symlinked_directory_launcher_is_replaced_like_python" => a_symlinked_directory_launcher_is_replaced(c)
     "test_codex_refusals_match_python" => codex_refusals(c)
     "test_codex_follows_a_custom_home" => codex_follows_a_custom_home(c)
+    "test_codex_resolves_the_latest_when_the_feed_lists_only_prereleases" => codex_resolves_the_latest_when_the_feed_lists_only_prereleases(c)
     "test_devin_install_upgrade_and_reuse_match_python" => devin_install_upgrade_and_reuse(c)
     "test_codex_and_devin_keep_the_set_group_id_bit_their_home_passes_down_like_python" => codex_and_devin_keep_the_set_group_id_bit_their_home_passes_down(c)
     "test_devin_relative_current_and_foreign_links_match_python" => devin_relative_current_and_foreign_links(c)
