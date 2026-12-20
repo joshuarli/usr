@@ -10,7 +10,7 @@
    {
     "command": "plan",
     "counts": {
-     "apply": 20,
+     "apply": 21,
      "check": 0,
      "conflict": 0,
      "current": 1,
@@ -73,6 +73,11 @@
      {
       "detail": "tools.lock.json has no jaq asset for x86_64-unknown-linux-musl",
       "name": "tool:jaq",
+      "state": "apply"
+     },
+     {
+      "detail": "missing prek",
+      "name": "tool:prek",
       "state": "apply"
      },
      {
@@ -140,7 +145,7 @@
    {
     "command": "plan",
     "counts": {
-     "apply": 20,
+     "apply": 21,
      "check": 1,
      "conflict": 0,
      "current": 1,
@@ -208,6 +213,11 @@
      {
       "detail": "tools.lock.json has no jaq asset for x86_64-unknown-linux-musl",
       "name": "tool:jaq",
+      "state": "apply"
+     },
+     {
+      "detail": "missing prek",
+      "name": "tool:prek",
       "state": "apply"
      },
      {
