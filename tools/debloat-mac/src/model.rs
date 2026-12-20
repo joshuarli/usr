@@ -1,0 +1,188 @@
+/// OS build identity. All atlas records are scoped to one build.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct BuildId(pub String);
+
+impl BuildId {
+    pub fn new(product_version: impl Into<String>, build: impl Into<String>) -> Self {
+        BuildId(format!("{}-{}", product_version.into(), build.into()))
+    }
+}
+
+/// How a record's facts were established. `Unknown` is never invented evidence.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum EvidenceKind {
+    Observed,   // read from the live host / fixture tree
+    Documented, // stated by Apple or upstream metadata
+    Inferred,   // derived from naming / linkage heuristics
+    Unknown,    // no evidence yet
+}
+
+impl EvidenceKind {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            EvidenceKind::Observed => "observed",
+            EvidenceKind::Documented => "documented",
+            EvidenceKind::Inferred => "inferred",
+            EvidenceKind::Unknown => "unknown",
+        }
+    }
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "observed" => Some(EvidenceKind::Observed),
+            "documented" => Some(EvidenceKind::Documented),
+            "inferred" => Some(EvidenceKind::Inferred),
+            "unknown" => Some(EvidenceKind::Unknown),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Evidence {
+    pub kind: EvidenceKind,
+    pub source: String, // e.g. "launchd-plist", "fixture:...", "lean.xsh seed"
+    pub detail: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Kind {
+    LaunchdAgent,
+    LaunchdDaemon,
+    XpcService,
+    Executable,
+    Framework,
+    Bundle,
+    Extension,
+    Asset,
+    PreferenceDomain,
+    Unknown,
+}
+
+impl Kind {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Kind::LaunchdAgent => "launchd-agent",
+            Kind::LaunchdDaemon => "launchd-daemon",
+            Kind::XpcService => "xpc-service",
+            Kind::Executable => "executable",
+            Kind::Framework => "framework",
+            Kind::Bundle => "bundle",
+            Kind::Extension => "extension",
+            Kind::Asset => "asset",
+            Kind::PreferenceDomain => "preference-domain",
+            Kind::Unknown => "unknown",
+        }
+    }
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "launchd-agent" => Some(Kind::LaunchdAgent),
+            "launchd-daemon" => Some(Kind::LaunchdDaemon),
+            "xpc-service" => Some(Kind::XpcService),
+            "executable" => Some(Kind::Executable),
+            "framework" => Some(Kind::Framework),
+            "bundle" => Some(Kind::Bundle),
+            "extension" => Some(Kind::Extension),
+            "asset" => Some(Kind::Asset),
+            "preference-domain" => Some(Kind::PreferenceDomain),
+            "unknown" => Some(Kind::Unknown),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Disposition {
+    Retain,       // mandatory / user-selected capability
+    Shared,       // dependency of retained components
+    Suppressible, // may be suppressed under a qualified profile
+    Protected,    // security / auth / update / recovery — never suppress
+    Experimental, // suppressible only via opt-in experimental mechanisms
+    Unknown,      // unclassified; fail closed
+}
+
+impl Disposition {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Disposition::Retain => "retain",
+            Disposition::Shared => "shared",
+            Disposition::Suppressible => "suppressible",
+            Disposition::Protected => "protected",
+            Disposition::Experimental => "experimental",
+            Disposition::Unknown => "unknown",
+        }
+    }
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "retain" => Some(Disposition::Retain),
+            "shared" => Some(Disposition::Shared),
+            "suppressible" => Some(Disposition::Suppressible),
+            "protected" => Some(Disposition::Protected),
+            "experimental" => Some(Disposition::Experimental),
+            "unknown" => Some(Disposition::Unknown),
+            _ => None,
+        }
+    }
+    /// Only these may ever appear in a suppression plan.
+    pub fn suppressible(&self) -> bool {
+        matches!(self, Disposition::Suppressible | Disposition::Experimental)
+    }
+}
+
+/// A dependency / activation edge. `kind` is e.g. "program", "mach-service",
+/// "depends-on", "activates". Evidence kind distinguishes observed vs inferred.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Edge {
+    pub kind: String,
+    pub target: String, // stable identity of the other record, or a path
+    pub evidence: EvidenceKind,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Record {
+    /// Stable identity: launchd label, bundle id, or "kind:location".
+    pub id: String,
+    pub kind: Kind,
+    pub build: BuildId,
+    pub location: String, // path or logical identifier
+    pub owning_bundle: Option<String>,
+    pub purpose: Option<String>,
+    pub capabilities: Vec<String>,
+    pub edges: Vec<Edge>,
+    pub evidence: Vec<Evidence>,
+    pub security: String, // "security-critical" | "normal" | "unknown"
+    pub disposition: Disposition,
+    /// Policy mechanism that could suppress it, e.g. "launchd-disable".
+    /// `None` means no qualified mechanism exists.
+    pub mechanism: Option<String>,
+    pub qualified: bool, // suppression qualified on this exact build
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct CollectorError {
+    pub path: String,
+    pub error: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Atlas {
+    pub build: BuildId,
+    pub records: Vec<Record>, // always sorted by id
+    pub errors: Vec<CollectorError>,
+}
+
+impl Atlas {
+    pub fn by_id(&self, id: &str) -> Option<&Record> {
+        self.records.iter().find(|r| r.id == id)
+    }
+    pub fn unknown_count(&self) -> usize {
+        self.records.iter().filter(|r| r.disposition == Disposition::Unknown).count()
+    }
+    pub fn protected_count(&self) -> usize {
+        self.records.iter().filter(|r| r.disposition == Disposition::Protected).count()
+    }
+    pub fn sorted_mut(&mut self) {
+        self.records.sort_by(|a, b| a.id.cmp(&b.id));
+        self.errors.sort();
+    }
+}
+
