@@ -321,6 +321,16 @@ The first command forces the server checks. The second checks the profile
 recorded in `/etc/home/install-mode`; a desktop install includes every server
 check. Pass `desktop` to force the desktop checks.
 
+## VM test
+
+`sh tests/vm.sh` boots a disposable QEMU guest, installs Alpine edge on
+`linux-stable`, provisions the server and desktop layers, and proves the
+graphical session. It needs `qemu-system-<arch>`, `qemu-img`, `curl` and UEFI
+firmware for the host architecture (aarch64 uses `edk2-arm-vars.fd`). It uses
+Buildlib's shared `vm.xsh` module from the release pinned in
+`tests/vm-module.lock`. `sh tests/vm-module.sh run tests/vm-test.xsh` runs the
+helper tests without a guest.
+
 ## 4. Recover
 
 Quitting or crashing dwl returns tty1 to a normal shell; the exit status and

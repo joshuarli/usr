@@ -434,6 +434,28 @@ proc desktop_checks(rig: Rig) -> Result[Unit, Error] {
   let listed = env (path_with(box)?) { [check.label for check in prov_tasks.checks(c)?] }?
   expect("player reports version" in listed and "player shared libraries resolve" in listed, "the player checks are missing when it is listed")?
   print "ok: the player is checked only when listed"
+
+  let release = fp"{box.root}/home/josh/.local/share/player/bin"
+  release.mkdir(parents: true)?
+  fp"{release}/player".write("", 0o755)?
+  fp"{box.root}/home/josh/.local/bin".mkdir(parents: true)?
+  fp"{box.root}/home/josh/.local/bin/player".symlink(to: fp"{release}/player")?
+  fake(box, "ldd", "case $1 in */share/player/bin/player) echo ok ;; *) echo 'symbol not found' ;; esac\n")?
+  let resolved = env (path_with(box)?) {
+    [prov_tasks.run_check(c, check)? for check in prov_tasks.checks(c)? if check.label == "player shared libraries resolve"]
+  }?
+  expect(resolved == [true], "ldd must see the real binary, not the symlink")?
+  print "ok: bundled libraries are checked beside the real binary"
+
+  let vendor = fp"{box.root}/sys/class/drm/renderD128/device/vendor"
+  vendor.parent().mkdir(parents: true)?
+  let desktop = context(rig, box.root, "desktop", "x86_64")?
+  for id in ["0x1af4", "0x8086"] {
+    vendor.write(id + "\n")?
+    let shown = env (path_with(box)?) { [check.label for check in prov_tasks.checks(desktop)?] }?
+    expect("VA-API H.264 decode available to user" in shown == (id == "0x8086"), f"VA-API decode check for GPU vendor {id}")?
+  }
+  print "ok: VA-API decode is checked only on an Intel GPU"
   Ok()
 }
 

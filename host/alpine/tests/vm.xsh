@@ -2,24 +2,23 @@
 ##! the server and desktop, and prove the graphical session. Headless and
 ##! disposable; every run starts from a fresh qcow2 and ends powering off.
 
-use vm_qmp
+use vmlib.vm
 use vm_qemu
 
 error VmTest = Failed(message: Str)
 
-type Rig = {here: Path, work: Path, arch: Str, config: vm_qemu.QemuConfig, firmware: vm_qemu.QemuFirmware,
+type Rig = {here: Path, work: Path, arch: Str, config: vm.QemuConfig, firmware: vm.Firmware,
              head: Str, start: Int, marks: List[Str]}
 
 const ROOT_PW = "homevmroot"
 const USER_PW = "homevmuser"
-const EDGE = "https://dl-cdn.alpinelinux.org/alpine/edge"
 const ISO_MIRROR = "https://dl-cdn.alpinelinux.org/alpine/v3.24/releases"
 const DISK_GIB = 32
 
 ## One timed phase of the journey, recorded when it completes.
 export type Phase = {name: Str, seconds: Int}
 
-proc say(message: Str) -> Result[Unit, Error> {
+proc say(message: Str) -> Result[Unit, Error] {
   print f"vm: {message}"
   Ok()
 }
@@ -28,15 +27,10 @@ proc fail(message: Str) -> Error {
   VmTest.Failed(message)
 }
 
-proc record(rig: Rig, name: Str, marks: List[Str], started: Int) -> Result[List[Str], Error> {
+proc record(rig: Rig, name: Str, marks: List[Str], started: Int) -> Result[List[Str], Error] {
   let seconds = (time.monotonic()? - started) / 1000000000
   print f"vm: phase {name}: {seconds}s"
   Ok(marks + [f"{name} {seconds}"])
-}
-
-## Whether a process-list row has the given pid.
-pure is_pid(pid: Int, want: Int) -> Bool {
-  pid == want
 }
 
 pure valid_width(rest: Bytes) -> Int {
@@ -75,16 +69,16 @@ export pure lossy_text(data: Bytes) -> Str {
   }
 }
 
-## The guest console, read once per poll: one bounded read, no subprocess.
-proc console_text(rig: Rig) -> Result[Str, Error> {
+# The guest console, read once per poll: one bounded read, no subprocess.
+proc console_text(rig: Rig) -> Result[Str, Error] {
   let file = fp"{rig.work}/console.log"
   if !file.exists()? { return Ok("") }
   Ok(lossy_text(file.read_bytes()?))
 }
 
-## Wait until PATTERN appears in the console after OFFSET bytes, or the
-## deadline passes. Polls the file directly; the serial bridge writes it.
-proc wait_for(rig: Rig, offset: Int, pattern: Str, timeout_ms: Int) -> Result[Int, Error> {
+# Wait until PATTERN appears in the console after OFFSET chars, or the
+# deadline passes. Polls the file directly; the serial chardev appends it.
+proc wait_for(rig: Rig, offset: Int, pattern: Str, timeout_ms: Int) -> Result[Int, Error] {
   let deadline = time.monotonic()? + timeout_ms * 1000000
   while time.monotonic()? < deadline {
     let text = console_text(rig)?
@@ -94,81 +88,68 @@ proc wait_for(rig: Rig, offset: Int, pattern: Str, timeout_ms: Int) -> Result[In
   Err(fail(f"timed out waiting for: {pattern}"))
 }
 
-## The FIFO write end, held open for the life of the supervisor: without a
-## writer the bridge's `nc < fifo` blocks before it ever connects.
-var fifo_fd: Int = -1
-
-## Send one line to the guest through the console FIFO.
-proc send(rig: Rig, line: Str) -> Result[Unit, Error> {
-  if fifo_fd < 0 {
-    fifo_fd = unix.open_fd(fp"{rig.work}/console.fifo", write: true)?
-  }
-  let _ = unix.write_fd(fifo_fd, bytes.from_text(line + "\r"))?
+# Send one line to the guest through the serial console socket.
+proc send(rig: Rig, line: Str) -> Result[Unit, Error] {
+  vm.console_send(fp"{rig.work}/serial.sock", line + "\r")?
   Ok()
 }
 
-## Run a guest command and require exit 0, echoing the command first.
-proc must(rig: Rig, command: Str, timeout_ms: Int = 300000) -> Result[Unit, Error> {
+# The last 4000 characters of a failed guest command's console output.
+proc failure_tail(text: Str) -> Str {
+  let tail = text.trim()
+  if tail.count_chars() > 4000 { tail[tail.count_chars() - 4000..] } else { tail }
+}
+
+# Run a guest command and require exit 0, echoing the command first.
+proc must(rig: Rig, command: Str, timeout_ms: Int = 300000) -> Result[Unit, Error] {
   print f"vm: + {command}"
-  let offset = console_text(rig)?.count_chars()
-  send(rig, f"{command}; echo RC=$?:{offset}:")?
-  let _ = wait_for(rig, offset, f"RC=0:{offset}:", timeout_ms)?
+  let reply = vm.console_run(fp"{rig.work}/serial.sock", command, time.monotonic()? + timeout_ms * 1000000)?
+  if reply.status != 0 {
+    return Err(fail(f"exit {reply.status}: {command}\n{failure_tail(reply.text)}"))
+  }
   Ok()
 }
 
-## Run a guest command and return its exit code.
-proc run_code(rig: Rig, command: Str, timeout_ms: Int = 300000) -> Result[Int, Error> {
-  let offset = console_text(rig)?.count_chars()
-  send(rig, f"{command}; echo RC=$?:{offset}:")?
-  let _ = wait_for(rig, offset, f"RC=", timeout_ms)?
-  let tail = console_text(rig)?[offset..]
-  for token in tail.split(" ") {
-    if token.starts_with("RC=") {
-      let code = token[3..].split(":")[0].parse_int() ?? -1
-      return Ok(code)
-    }
+# Run a guest command and return its exit code.
+proc run_code(rig: Rig, command: Str, timeout_ms: Int = 300000) -> Result[Int, Error] {
+  let reply = vm.console_run(fp"{rig.work}/serial.sock", command, time.monotonic()? + timeout_ms * 1000000)?
+  Ok(reply.status)
+}
+
+# The guest started by boot(), held until poweroff tears it down.
+var running: vm.Guest? = null
+
+proc stop_running() [process, error] -> Result[Unit, Error] {
+  if let current = running {
+    running = null
+    vm.stop(current)?
   }
-  Err(fail(f"no exit code in console after: {command}"))
+  Ok()
 }
 
-## Bridge the serial socket to the console file through a FIFO: nc holds
-## the connection open on the FIFO's stdin, guest output lands in the log,
-## and commands are written into the FIFO. Reconnects on drop.
-proc bridge_serial(rig: Rig) -> Result[ProcessHandle, Error> {
-  let fifo = fp"{rig.work}/console.fifo"
-  let _ = run.capture --text mkfifo -m 600 fp"{fifo}"?
-  fifo_fd = unix.open_fd(fifo, write: true)?
-  let script = fp"{rig.work}/bridge.sh"
-  script.write(f"""#!/bin/sh
-while true; do
-  nc -U {rig.work}/serial.sock < {fifo} >> {rig.work}/console.log 2>/dev/null || true
-  sleep 0.2
-done
-""", 0o755)?
-  spawn process.command_argv("sh", ["sh", script.display()], stdin: p"/dev/null", stdout: p"/dev/null", stderr: p"/dev/null", detach: true)?
-}
-
-## The bridge process pid, held across the boot's commands until poweroff.
-var bridge_pid: Int = -1
-
-## Boot the guest and wait for the login prompt.
-proc boot(rig: Rig, extra: List[Str]) -> Result[Unit, Error> {
+# Boot the guest and wait for the login prompt.
+proc boot(rig: Rig, extra: List[Str]) -> Result[Unit, Error] {
   let vars = fp"{rig.work}/vars.fd"
-  let argv = vm_qemu.qemu_command_argv(rig.config, rig.firmware, vars, fp"{rig.work}/disk.qcow2", fp"{rig.work}/share",
-                                       fp"{rig.work}/serial.sock", fp"{rig.work}/qmp.sock", extra)?
-  for stale in ["serial.sock", "qmp.sock", "qemu.pid"] {
-    let _ = fp"{rig.work}/{stale}".remove()
+  let serial_socket = fp"{rig.work}/serial.sock"
+  let qmp_socket = fp"{rig.work}/qmp.sock"
+  let console_log = fp"{rig.work}/console.log"
+  let argv = vm_qemu.qemu_command_argv(rig.config, rig.firmware, vars, fp"{rig.work}/disk.qcow2",
+                                       fp"{rig.work}/share", serial_socket, console_log, qmp_socket, extra)?
+  let _ = serial_socket.remove()
+  let _ = qmp_socket.remove()
+  let guest = vm.start(rig.config.qemu, argv, console_log, fp"{rig.work}/qemu.log")?
+  running = guest
+  let started = time.monotonic()?
+  match vm.watch(guest, "login:", [], started, started + 180000000000) {
+    Ok(_) => Ok(()),
+    Err(vm.VmError.Deadline {phase: _}) => Err(fail("timed out waiting for: login:")),
+    Err(vm.VmError.Exited {..}) => Err(fail(f"QEMU exited before login: {vm.qemu_log_text(console_log, fp"{rig.work}/qemu.log")?.trim()}")),
+    Err(failure) => Err(failure),
   }
-  let _ = fp"{rig.work}/console.log".write("")?
-  let launched = spawn process.command_argv(rig.config.qemu.display(), argv, stdin: p"/dev/null",
-                                            stdout: fp"{rig.work}/qemu.log", stderr: fp"{rig.work}/qemu.log", detach: true)?
-  bridge_pid = bridge_serial(rig)?.pid
-  let _ = wait_for(rig, 0, "login:", 180000)?
-  Ok()
 }
 
-## Wait for one of the outcomes, returning its index, or -1 on deadline.
-proc wait_outcome(rig: Rig, offset: Int, outcomes: List[Str], timeout_ms: Int) -> Result[Int, Error> {
+# Wait for one of the outcomes, returning its index, or -1 on deadline.
+proc wait_outcome(rig: Rig, offset: Int, outcomes: List[Str], timeout_ms: Int) -> Result[Int, Error] {
   let deadline = time.monotonic()? + timeout_ms * 1000000
   while time.monotonic()? < deadline {
     let tail = console_text(rig)?[offset..]
@@ -180,7 +161,7 @@ proc wait_outcome(rig: Rig, offset: Int, outcomes: List[Str], timeout_ms: Int) -
   Ok(-1)
 }
 
-proc login(rig: Rig) -> Result[Unit, Error> {
+proc login(rig: Rig) -> Result[Unit, Error] {
   for _ in range(3) {
     let offset = console_text(rig)?.count_chars()
     send(rig, "root")?
@@ -194,39 +175,37 @@ proc login(rig: Rig) -> Result[Unit, Error> {
       return Err(fail("login timed out waiting for a prompt"))
     }
     time.sleep(1s)?
-    send(rig, "stty -echo; PS1='VM# '")?
-    let _ = wait_for(rig, offset, "VM# ", 30000)?
+    send(rig, "stty -echo; echo QUIET$?")?
+    let _ = wait_for(rig, offset, "QUIET0", 30000)?
+    let ready_offset = console_text(rig)?.count_chars()
+    send(rig, "PS1='VM# '; dmesg -n 1")?
+    let _ = wait_for(rig, ready_offset, "VM# ", 30000)?
     return Ok(())
   }
   Err(fail("login failed after three attempts"))
 }
 
-proc poweroff(rig: Rig) -> Result[Unit, Error> {
+proc poweroff(rig: Rig) -> Result[Unit, Error] {
   send(rig, "poweroff")?
-  if bridge_pid > 0 {
-    let _ = run.capture --text kill -TERM $bridge_pid
-    bridge_pid = -1
-  }
-  let deadline = time.monotonic()? + 120000000000
-  while time.monotonic()? < deadline {
-    let pid = match fp"{rig.work}/qemu.pid".read_text() {
-      Ok(text) => text.trim().parse_int() ?? -1
-      Err(_) => -1
+  if let guest = running {
+    match vm.wait_exit(guest, time.monotonic()? + 120000000000) {
+      Ok(_) => {}
+      Err(vm.VmError.Deadline {phase: _}) => return Err(fail("vm did not power off")),
+      Err(failure) => return Err(failure),
     }
-    if pid <= 0 { return Ok(()) }
-    var alive = false
-    for row in process.list()? |> collect() { if row.pid == pid { alive = true } }
-    return Ok(()) when !alive
-    time.sleep(100ms)?
+    vm.stop(guest)?
+    running = null
+  } else {
+    return Err(fail("vm is not running"))
   }
-  Err(fail("vm did not power off"))
+  Ok(())
 }
 
-## The install boot: pipe the public bootstrap itself from the share drive,
-## exactly as `wget -O - ... | sh` would, with INSTALL_DISK set. The
-## confirmation prompt and setup-alpine's password prompts are answered
-## from the console.
-proc install(rig: Rig, marks: List[Str]) -> Result[List[Str], Error> {
+# The install boot: pipe the public bootstrap itself from the share drive,
+# exactly as `wget -O - ... | sh` would, with INSTALL_DISK set. The
+# confirmation prompt and setup-alpine's password prompts are answered
+# from the console.
+proc install(rig: Rig, marks: List[Str]) -> Result[List[Str], Error] {
   let started = time.monotonic()?
   boot(rig, ["-drive", f"file={rig.work}/alpine-virt-3.24.3-{rig.arch}.iso,if=virtio,media=cdrom,readonly=on", "-boot", "order=d"])?
   login(rig)?
@@ -260,7 +239,7 @@ proc install(rig: Rig, marks: List[Str]) -> Result[List[Str], Error> {
   Err(fail("setup.sh install timed out"))
 }
 
-proc provisioning(rig: Rig, marks: List[Str]) -> Result[List[Str], Error> {
+proc provisioning(rig: Rig, marks: List[Str]) -> Result[List[Str], Error] {
   let started = time.monotonic()?
   boot(rig, [])?
   login(rig)?
@@ -341,13 +320,22 @@ proc provisioning(rig: Rig, marks: List[Str]) -> Result[List[Str], Error> {
   must(rig, "grep -qx 'echo unmanaged' /etc/profile.d/home-session.sh && cmp /etc/apk/world /root/world.server")?
   must(rig, "rm /etc/profile.d/home-session.sh")?
   let managed = "/usr/local/bin/dwl /usr/local/bin/ghostty-custom /usr/local/share/home/ghostty-custom.tag /usr/local/bin/home-session /usr/local/bin/sudo /etc/init.d/home-runtime /etc/conf.d/home-runtime /etc/profile.d/home-session.sh /etc/clang*/clang.cfg /etc/clang*/clang++.cfg"
+  let install_cmd = "INSTALL_MODE=desktop USER_NAME=josh sh /home/josh/usr/host/alpine/install.sh > /root/install.log 2>&1 || { cat /root/install.log; false; }"
   var desktop_ok = false
-  for _ in range(2) {
-    if run_code(rig, "INSTALL_MODE=desktop USER_NAME=josh sh /home/josh/usr/host/alpine/install.sh > /root/install.log 2>&1 || { cat /root/install.log; false; }", 2400000)? == 0 {
+  for attempt in range(2) {
+    print f"vm: + {install_cmd}"
+    let reply = vm.console_run(fp"{rig.work}/serial.sock", install_cmd, time.monotonic()? + 2400000 * 1000000)?
+    if reply.status == 0 {
       desktop_ok = true
       break
     }
-    say("desktop install attempt failed (transient network?); retrying")?
+    let shown = failure_tail(reply.text)
+    if attempt == 0 {
+      say("desktop install attempt failed (transient network?); retrying")?
+      print $shown
+    } else {
+      return Err(fail(f"desktop install failed twice\n{shown}"))
+    }
   }
   if !desktop_ok { return Err(fail("desktop install failed twice")) }
   verify_desktop(rig)?
@@ -361,25 +349,36 @@ proc provisioning(rig: Rig, marks: List[Str]) -> Result[List[Str], Error> {
   record(rig, "provisioning", marks, started)
 }
 
-## Run desktop verify.sh and require every failure to be a hardware check
-## (player shared libraries or VA-API H.264 decode), which need a real
-## Intel GPU; all other postconditions are mandatory.
-proc verify_desktop(rig: Rig) -> Result[Unit, Error> {
-  must(rig, "USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh > /root/verify-desktop.log 2>&1 || true", 600000)?
-  must(rig, "! grep -E '^  (failed|conflict) ' /root/verify-desktop.log | grep -vE 'player shared libraries resolve|VA-API H.264 decode available to user' | grep -q .")?
+## Run desktop verify.sh and require every failure to be a documented
+## hardware-gated check (player shared libraries or VA-API H.264 decode),
+## which need a real Intel GPU; all other failures fail the journey, and
+## each hardware skip is printed.
+proc verify_desktop(rig: Rig) -> Result[Unit, Error] {
+  let status = run_code(rig, "USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh > /root/verify-desktop.log 2>&1", 600000)?
+  must(rig, "! grep -E '^  (failed|conflict) ' /root/verify-desktop.log | grep -vE 'player shared libraries resolve|VA-API H.264 decode available to user' | grep -q . || { cat /root/verify-desktop.log; false; }")?
+  let hardware_failure = "grep -E '^  (failed|conflict) ' /root/verify-desktop.log | grep -qE 'player shared libraries resolve|VA-API H.264 decode available to user'"
+  if run_code(rig, "grep -E '^  (failed|conflict) ' /root/verify-desktop.log | grep -q 'player shared libraries resolve'")? == 0 {
+    say("skipping hardware-only verify.sh check: player shared libraries resolve")?
+  }
+  if run_code(rig, "grep -E '^  (failed|conflict) ' /root/verify-desktop.log | grep -q 'VA-API H.264 decode available to user'")? == 0 {
+    say("skipping hardware-only verify.sh check: VA-API H.264 decode available to user")?
+  }
+  if status != 0 and run_code(rig, hardware_failure)? != 0 {
+    must(rig, "tail -40 /root/verify-desktop.log; false")?
+  }
   Ok()
 }
 
-## The graphical session proof: reboot, log in on tty1, launch windows,
-## screenshot, kill dwl and confirm session recovery.
-## Type one string on tty1 through QMP, then wait for the next tty1 prompt.
-proc type_tty1(rig: Rig, text: Str, prompt: Str) -> Result[Unit, Error> {
-  vm_qmp.qmp_run(fp"{rig.work}/qmp.sock", vm_qmp.type_steps(text + "\n")?, 30000)?
+# The graphical session proof: reboot, log in on tty1, launch windows,
+# screenshot, kill dwl and confirm session recovery.
+# Type one string on tty1 through QMP, then wait for the next tty1 prompt.
+proc type_tty1(rig: Rig, text: Str, prompt: Str) -> Result[Unit, Error] {
+  vm.qmp_run(fp"{rig.work}/qmp.sock", vm_qemu.type_steps(text + "\n")?, 30000)?
   must(rig, f"for i in $(seq 90); do tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q '{prompt}$' && break; sleep 1; done; tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q '{prompt}$'", 120000)?
   Ok(())
 }
 
-proc graphical(rig: Rig, marks: List[Str]) -> Result[List[Str], Error> {
+proc graphical(rig: Rig, marks: List[Str]) -> Result[List[Str], Error] {
   let started = time.monotonic()?
   boot(rig, [])?
   login(rig)?
@@ -390,7 +389,7 @@ proc graphical(rig: Rig, marks: List[Str]) -> Result[List[Str], Error> {
   for _ in range(2) {
     type_tty1(rig, "josh", "Password:")?
     time.sleep(1s)?
-    vm_qmp.qmp_run(fp"{rig.work}/qmp.sock", vm_qmp.type_steps(USER_PW + "\n")?, 30000)?
+    vm.qmp_run(fp"{rig.work}/qmp.sock", vm_qemu.type_steps(USER_PW + "\n")?, 30000)?
     if run_code(rig, "for i in $(seq 30); do pidof dwl >/dev/null && pidof ghostty-custom >/dev/null && pidof ish >/dev/null && break; sleep 1; done; pidof dwl >/dev/null && pidof ghostty-custom >/dev/null && pidof ish >/dev/null")? == 0 {
       logged_in = true
       break
@@ -406,10 +405,10 @@ proc graphical(rig: Rig, marks: List[Str]) -> Result[List[Str], Error> {
   if !logged_in { return Err(fail("tty1 login did not start dwl")) }
   must(rig, "test \"$(stat -c %U /run/user/$(id -u josh)/wayland-0)\" = josh")?
   for keys in [["meta_l", "ret"], ["ctrl", "ret"], ["shift", "ret"]] {
-    vm_qmp.qmp_run(fp"{rig.work}/qmp.sock", [.QmpExecute("send-key", json.encode({keys: [{type: "qcode", data: keys[0]}, {type: "qcode", data: keys[1]}]})?, vm_qmp.QmpMutation)], 30000)?
+    vm.qmp_run(fp"{rig.work}/qmp.sock", [.QmpExecute("send-key", json.encode({keys: [{type: "qcode", data: keys[0]}, {type: "qcode", data: keys[1]}]})?, vm.QmpMutation)], 30000)?
     time.sleep(1s)?
   }
-  vm_qmp.screendump(fp"{rig.work}/qmp.sock", fp"{rig.work}/desktop.ppm")?
+  vm_qemu.screendump(fp"{rig.work}/qmp.sock", fp"{rig.work}/desktop.ppm")?
   must(rig, "! pidof Xwayland >/dev/null")?
   must(rig, "kill $(pidof dwl)")?
   must(rig, "for i in $(seq 90); do ! pidof dwl >/dev/null && ps -o user,tty,args | grep -q \"^josh *4,1 */home/josh/[.]local/bin/ish$\" && break; sleep 1; done; ! pidof dwl >/dev/null && ps -o user,tty,args | grep -q \"^josh *4,1 */home/josh/[.]local/bin/ish$\"", 120000)?
@@ -417,8 +416,8 @@ proc graphical(rig: Rig, marks: List[Str]) -> Result[List[Str], Error> {
   record(rig, "graphical", marks, started)
 }
 
-## Ensure the ISO is present and checksum-verified.
-proc ensure_iso(rig: Rig) -> Result[Unit, Error> {
+# Ensure the ISO is present and checksum-verified.
+proc ensure_iso(rig: Rig) -> Result[Unit, Error] {
   rig.work.mkdir(parents: true)?
   let iso = fp"{rig.work}/alpine-virt-3.24.3-{rig.arch}.iso"
   if iso.exists()? { return Ok(()) }
@@ -427,42 +426,40 @@ proc ensure_iso(rig: Rig) -> Result[Unit, Error> {
   if !download.status.ok { return Err(fail("ISO download failed")) }
   let sums = run.capture --text curl -fsS -o fp"{rig.work}/iso.sha256" f"{mirror}/alpine-virt-3.24.3-{rig.arch}.iso.sha256"?
   if !sums.status.ok { return Err(fail("ISO checksum download failed")) }
-  let check = run.capture --text sh -c f"cd '{rig.work}' && sed 's/alpine-virt-3.24.3-{rig.arch}.iso$/alpine-virt-3.24.3-{rig.arch}.iso.part/' iso.sha256 | shasum -a 256 -c -s -"?
+  let check = run.capture --text sh -c f"cd '{rig.work}' && sed 's/alpine-virt-3.24.3-{rig.arch}.iso$/alpine-virt-3.24.3-{rig.arch}.iso.part/' iso.sha256 | if command -v sha256sum >/dev/null 2>&1; then sha256sum -c -; else shasum -a 256 -c -; fi"?
   if !check.status.ok { return Err(fail("ISO checksum mismatch")) }
   fp"{iso.display()}.part".rename(to: iso)?
   Ok(())
 }
 
-proc setup_work(rig: Rig) -> Result[Unit, Error> {
+proc setup_work(rig: Rig) -> Result[Unit, Error] {
   fp"{rig.work}/share".mkdir(parents: true)?
   let root = fp"{rig.here}/../../..".resolve()?
   let bundle = run.capture --text git -C $root bundle create -q fp"{rig.work}/share/usr.bundle" "HEAD"?
   if !bundle.status.ok { return Err(fail("git bundle create failed")) }
-  fp"{rig.here}/answers".copy(to: fp"{rig.work}/share/answers")?
-  fp"{root}/host/setup.sh".copy(to: fp"{rig.work}/share/setup.sh")?
-  for stale in ["disk.qcow2", "vars.fd", "desktop.ppm", "failure.ppm", "qemu.log", "console.log"] {
+  for stale in ["share/answers", "share/setup.sh", "base.qcow2", "disk.qcow2", "vars.fd", "desktop.ppm", "failure.ppm", "qemu.log", "console.log"] {
     let _ = fp"{rig.work}/{stale}".remove()
   }
-  let created = run.capture --text qemu-img create -q -f qcow2 fp"{rig.work}/disk.qcow2" f"{DISK_GIB}G"?
+  fp"{rig.here}/answers".copy(to: fp"{rig.work}/share/answers")?
+  fp"{root}/host/setup.sh".copy(to: fp"{rig.work}/share/setup.sh")?
+  let base = fp"{rig.work}/base.qcow2"
+  let created = run.capture --text qemu-img create -q -f qcow2 fp"{rig.work}/base.qcow2" f"{DISK_GIB}G"?
   if !created.status.ok { return Err(fail("qemu-img create failed")) }
+  vm.overlay(base, fp"{rig.work}/disk.qcow2")?
   let _ = vm_qemu.prepare_vars_store(rig.firmware, rig.work)?
   Ok(())
 }
 
-proc main() -> Result[Int, Error> {
+proc main() -> Result[Int, Error] {
+  defer { let _ = stop_running() }
   let here = path.absolute(process.script_path()?)?.parent()
   let arch_env = (env.get("VM_ARCH") ?? "").trim()
-  let host_arch = match system.uname()?.machine {
-    "arm64" | "aarch64" => "aarch64",
-    "amd64" | "x86_64" => "x86_64",
-    other => other,
-  }
-  let arch = if arch_env == "" { host_arch } else { arch_env }
+  let arch = if arch_env == "" { vm.host_target()?.arch } else { arch_env }
+  let target = vm.qemu_target(system.uname()?.sysname, arch)?
   let root = fp"{here}/../../..".resolve()?
   let work = fp"{root}/.work/vm-{arch}"
-  let target = vm_qemu.qemu_target(system.uname()?.sysname, arch)?
-  let config = vm_qemu.qemu_config(target)?
-  let firmware = vm_qemu.qemu_firmware(config)?
+  let config = vm.qemu_config(target)?
+  let firmware = vm.firmware(config)?
   let head_out = run.capture --text git -C $root rev-parse "HEAD"?
   let head = head_out.stdout.trim()
   let rig = Rig(here: here, work: work, arch: arch, config: config, firmware: firmware, head: head, start: time.monotonic()?, marks: [])

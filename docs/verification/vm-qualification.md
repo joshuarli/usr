@@ -1,17 +1,24 @@
 # Alpine VM qualification — XFS provisioning journey
 
+## Historical qualification (standalone supervisor)
+
+These runs qualified the earlier standalone XSH supervisor (with its own
+`vm_qmp.xsh` client and `nc` serial bridge), not Buildlib's shared `vm.xsh`
+module or the `vm_qemu.xsh` helper in this branch. They do not qualify the
+shared-module code.
+
 Qualifying revision: `39bfc2f6ba763e60220bfa75a0dad65bd6bb1af1`
 (`fix(vm): retry tty1 login once if dwl does not start`), on `main`.
 
-The journey (`sh host/alpine/tests/vm-run.sh`, XSH supervisor) installs
-stock Alpine from the 3.24 virt ISO on a blank 32 GiB qcow2 through the
-public `setup.sh` piped from the share drive (`INSTALL_DISK=/dev/vda`,
-`SETUP_ALPINE_FILE` answers), reboots, provisions the server and desktop
-through `setup.sh`/`install.sh`, reruns both idempotently, verifies, and
-proves the graphical session (tty1 login, dwl, ghostty-custom, ish,
-session recovery after killing dwl).
+The journey at that revision (the former standalone supervisor's `vm-run.sh`
+wrapper, since removed) installed stock Alpine from the 3.24 virt ISO on a blank 32 GiB
+qcow2 through the public `setup.sh` piped from the share drive
+(`INSTALL_DISK=/dev/vda`, `SETUP_ALPINE_FILE` answers), rebooted,
+provisioned the server and desktop through `setup.sh`/`install.sh`, reran
+both idempotently, verified, and proved the graphical session (tty1 login,
+dwl, ghostty-custom, ish, session recovery after killing dwl).
 
-## Results
+## Results (standalone supervisor)
 
 | Arch | Accelerator | Wall | Install | Provisioning | Graphical | Result |
 | --- | --- | ---: | ---: | ---: | ---: | --- |
@@ -20,7 +27,7 @@ session recovery after killing dwl).
 
 Baseline (shell supervisor, before the XSH port): aarch64 235 s.
 
-## Evidence
+## Evidence (standalone supervisor)
 
 - [`vm-qualification-aarch64.log`](vm-qualification-aarch64.log) — full
   supervisor log of the passing aarch64 run.
@@ -31,7 +38,13 @@ Baseline (shell supervisor, before the XSH port): aarch64 235 s.
   image SHA-256 at qualification was
   `a16338b50efca66322bbff410d7262deb7bd0176ae95883c0ce2b1d48c966f11`.
 
-## Scope limits (not qualified by these runs)
+The shared-module journey (`sh host/alpine/tests/vm.sh` on the Buildlib
+`vm.xsh` release pinned in `host/alpine/tests/vm-module.lock`, with helpers
+in `host/alpine/tests/vm_qemu.xsh`) replaces that supervisor. Its offline
+helper tests pass, but no full guest run of that code is recorded here yet;
+the logs above are not qualification of the shared-module journey.
+
+## Scope limits (standalone qualification)
 
 - x86_64 on a KVM host: the TSC (`tsc=nowatchdog`) boot assertions run
   only when the guest CPU reports `constant_tsc` and `nonstop_tsc`; TCG
@@ -39,9 +52,12 @@ Baseline (shell supervisor, before the XSH port): aarch64 235 s.
   skipped (printed) on macOS. Run `VM_ARCH=x86_64` on a Linux KVM host
   to exercise them.
 - Desktop `verify.sh` GPU checks (player shared libraries, VA-API
-  H.264) run only when `/sys/class/drm/card0` is an Intel device. On
-  HVF/TCG guests there is no Intel DRI device, so the journey skips
-  those checks and reports the skip.
+  H.264) need a real Intel GPU. The runs above used the earlier
+  Intel-DRI-gated desktop verification and skipped all desktop
+  `verify.sh` checks on HVF/TCG guests. The shared-module journey now
+  runs `verify.sh` unconditionally, fails on any non-hardware failure,
+  and tolerates and prints only the documented player-libraries and
+  VA-API H.264 hardware-check skips.
 - macOS (Virtualization.framework) qualification uses Niceforge's
   `macvm` backend, not this QEMU journey; USR-183's desktop apply
   lifecycle remains hardware-blocked there.
