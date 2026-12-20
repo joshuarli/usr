@@ -2,7 +2,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 
-arch=$(apk --print-arch)
+arch=${HOME_ARCH:-$(apk --print-arch)}
 case $arch in
 	x86_64 | aarch64) ;;
 	*) echo "home: architecture $arch is not supported" >&2; exit 1 ;;
@@ -39,6 +39,20 @@ latest_tag() {
 	'
 }
 
+# The SHA-256 that a release's SHA256SUMS gives the asset.
+asset_sha() {
+	sums=$(curl -fsSL "$repo/releases/download/$1/SHA256SUMS") || {
+		echo "home: SHA256SUMS download failed for $1" >&2
+		return 1
+	}
+	sha=$(printf '%s\n' "$sums" | grep -F "  $asset" | awk '{ print $1 }')
+	[ "${#sha}" -eq 64 ] || {
+		echo "home: $asset is not available in $1" >&2
+		return 1
+	}
+	printf '%s\n' "$sha"
+}
+
 case ${1:-} in
 	--version)
 		latest=$(latest_tag)
@@ -46,8 +60,15 @@ case ${1:-} in
 		printf '%s\n' "$latest"
 		exit 0
 		;;
+	--resolve)
+		latest=$(latest_tag)
+		[ -n "$latest" ] || { echo "home: no ghostty release found" >&2; exit 1; }
+		sha=$(asset_sha "$latest") || exit 1
+		printf '%s %s\n' "$latest" "$sha"
+		exit 0
+		;;
 	'') ;;
-	*) echo "usage: $0 [--version]" >&2; exit 2 ;;
+	*) echo "usage: $0 [--version|--resolve]" >&2; exit 2 ;;
 esac
 
 tag=$(latest_tag)
@@ -66,19 +87,7 @@ if [ -f "$tagfile" ] && [ "$(cat "$tagfile")" = "$tag" ] &&
 	fi
 fi
 
-sums=$(mktemp)
-trap 'rm -f "$sums"' EXIT HUP INT TERM
-curl -fsSL "$repo/releases/download/$tag/SHA256SUMS" -o "$sums" || {
-	echo "home: SHA256SUMS download failed for $tag" >&2
-	exit 1
-}
-sha=$(grep -F "  $asset" "$sums" | awk '{ print $1 }')
-rm -f "$sums"
-trap - EXIT HUP INT TERM
-[ "${#sha}" -eq 64 ] || {
-	echo "home: $asset is not available in $tag" >&2
-	exit 1
-}
+sha=$(asset_sha "$tag") || exit 1
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"; apk del --quiet .home-ghostty-build 2>/dev/null || :' EXIT HUP INT TERM

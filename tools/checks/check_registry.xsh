@@ -247,6 +247,8 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("alpine-provision", [ALPINE], ["sh", "host/alpine/provision.sh", "--test"], ["host/alpine/*.xsh", "host/alpine/*.sh", "host/alpine/*.txt", "host/setup.sh",
       "host/alpine/config/*", "host/alpine/services/*", "tools/sync/ctrs.pin.json", "dotfiles/base/.local/bin/docker", "sync", "tools/sync/*.xsh",
       "tools/sync/tools.lock.json", @XSH_RUNTIME], tmpdir: true),
+    chk("alpine-vm-helpers", [ALPINE], ["sh", "host/alpine/vm/module.sh", "run", "host/alpine/tests/vm-test.xsh"], ["host/alpine/vm/*", "host/alpine/tests/vm*",
+      "host/alpine/build/ghostty.sh", "host/alpine/build/helium.sh", "host/alpine/disk.sh", ".github/workflows/alpine-vm.yml", @XSH_RUNTIME], tmpdir: true),
     chk("alpine-upgrade", [ALPINE], ["sh", "host/alpine/upgrade.sh", "--test"], ["host/alpine/upgrade.xsh", "host/alpine/upgrade-test.xsh",
       "host/alpine/upgrade.sh", "host/alpine/upgrade-main.xsh", "host/alpine/prov_cli.xsh", "host/alpine/prov_sys.xsh", "host/alpine/tuning.xsh",
       @XSH_RUNTIME], tmpdir: true),

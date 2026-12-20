@@ -362,20 +362,61 @@ helper tests without a guest.
 The journey publishes immutable checkpoints at the `installed`, `server` and
 `desktop` stages under `.work/tmp/vm-checkpoints` (override with
 `VM_CHECKPOINT_STORE`). Each checkpoint directory is named by its input digest
-(stage, arch, answers, provisioning inputs, package lists, usr commit, QEMU and
-firmware identity) and holds a qcow2 image and its manifest. Publishing stages
-the whole directory and renames it into place; image and manifest are never
-written in place. A checkpoint whose image SHA-256 does not match its manifest
-is refused, never booted. A later run boots a per-run qcow2 overlay over the
-read-only checkpoint with its own copy of the UEFI variables. The identity
-(machine-id, SSH host keys, seedrng state) is removed before capture so every
-boot generates fresh values.
+and holds a qcow2 image and its manifest. The digest covers the stage, arch,
+exposure, answers, provisioning inputs, package lists, usr commit, QEMU and
+firmware identity, and the dependencies the guest resolves while it runs: the
+SHA-256 of the `APKINDEX.tar.gz` of edge `main` and `community` (`apk.main`,
+`apk.community`: with the same index and package lists `apk` resolves the same
+packages, so any index change misses the cache) and, for the desktop, the
+asset digest of the newest ghostty-custom and helium releases
+(`release.ghostty`, `release.helium`, from `build/ghostty.sh --resolve` and
+`build/helium.sh --resolve`, the scripts that install them). These are fetched
+on the host before the keys are made, so an unreachable mirror stops the run
+instead of keying a guess. Downloads that the repository pins (the XSH runtime
+and library, ctrs, the locked tools) are bound through the digests of their lock
+files. Tools that discover a latest release while `sync tools` runs are not yet
+bound.
+
+Publishing stages the whole directory and renames it into place; image and
+manifest are never written in place. Two processes that publish the same key
+leave one checkpoint, and the loser adopts it. A checkpoint whose image SHA-256
+does not match its manifest is refused, never booted. A later run takes a shared
+lock on the checkpoint directory, boots a per-run qcow2 overlay over the
+read-only image with its own copy of the UEFI variables, and keeps the lock until
+it ends, also if it dies. The identity (machine-id, SSH host keys, seedrng state)
+is removed before capture so every boot generates fresh values.
 
 By default `sh tests/vm.sh` reuses the newest checkpoint matching the current
 inputs. `--from installed`, `--from server` or `--from desktop` resumes from
 that stage, skipping earlier phases; `--fresh` ignores checkpoints and starts
 from the ISO. Changed inputs miss the cache and build a new checkpoint. Only
-x86_64 has been exercised; aarch64 remains pending.
+x86_64 has been exercised; aarch64 qualification is pending.
+
+**Retention.** A passing run prunes the store; `sh tests/vm.sh prune [--keep N]`
+does it on demand. It keeps the newest N (default 2, or `VM_CHECKPOINT_KEEP`) of
+each stage and architecture, and what the kept ones were built on (their `base`).
+Removal needs an exclusive lock on the checkpoint directory, which a running
+journey's shared lock refuses, so a checkpoint in use stays. A removal renames the
+directory out of the store before deleting it, so a reader sees a whole checkpoint
+or none. Staging and trash directories of dead processes are cleared; a directory
+that does not read as a checkpoint is left alone, such as one from before the
+manifest recorded its exposure (delete `.work/tmp/vm-checkpoints` once).
+
+**Private and sealed.** Every checkpoint says in its manifest, and in its key,
+whether it is `private` or `sealed`. The journey's checkpoints are private: they
+keep the test passwords, are readable only by their owner, and never leave the
+host. `sh tests/vm.sh export KEY DIRECTORY` copies a checkpoint out, whole or not
+at all, and refuses a private one before it reads anything. Only a sealed
+checkpoint exports, and it must record the digest of the residue contract it
+passed (the `seal` input, `vm/sealed.xsh`). The sealed images are the disks that
+`disk.sh build` writes after its raw-disk examination; its `manifest.json` says
+`"exposure": "sealed"` and carries `seal_sha256`.
+
+**CI.** `.github/workflows/alpine-vm.yml` runs `sh host/alpine/tests/vm.sh --fresh`
+on KVM for a pull request that changes any input of the journey, and weekly for
+upstream package changes. When `CI` is set the journey is always fresh and
+refuses `--from`; the helper tests fail if the workflow stops watching a journey
+input, stops passing `--fresh`, or caches a checkpoint.
 
 ## Build a disk
 
@@ -439,7 +480,8 @@ A finishing script that installs a private key fails the build. What it leaves i
 on the list is removed.
 
 `build` writes `disk.qcow2` and, last, `manifest.json` with the `usr` commit and
-the SHA-256 of the lock, the finishing script and the disk.
+the SHA-256 of the lock, the finishing script and the disk, and records that the disk
+is sealed, with the digest of the residue contract that examined it.
 
 ## 4. Recover
 

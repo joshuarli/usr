@@ -6,6 +6,9 @@
 use vmlib.vm
 use guest
 use vm_qemu
+use checkpoint
+use journey
+use resolved
 
 error VmTest = Failed(message: Str)
 
@@ -13,7 +16,6 @@ const ROOT_PW = "homevmroot"
 const USER_PW = "homevmuser"
 const DISK_GIB = 32
 const GUEST_MEMORY_MIB = 4096
-const USAGE = "usage: vm.sh [--from installed|server|desktop] [--fresh]"
 # A graphics card and a keyboard, for the desktop's session.
 const DESKTOP_DEVICES = ["-device", "virtio-gpu-pci", "-device", "qemu-xhci", "-device", "usb-kbd"]
 # Identity material removed before a checkpoint is captured. The journey keeps
@@ -22,49 +24,9 @@ const SEAL_IDENTITY = [
   "rm -rf /var/lib/seedrng && rc-service seedrng zap",
   "rm -f /etc/ssh/ssh_host_* /etc/machine-id /var/lib/dbus/machine-id",
 ]
-# Provisioning files and package lists each stage consumes.
-const SERVER_FILES = [
-  "host/setup.sh",
-  "host/alpine/install.sh",
-  "host/alpine/verify.sh",
-  "host/alpine/provision.sh",
-  "host/alpine/provision.xsh",
-  "host/alpine/prov_cli.xsh",
-  "host/alpine/prov_sys.xsh",
-  "host/alpine/prov_tasks.xsh",
-  "host/alpine/prov_ctrs.xsh",
-  "host/alpine/dag.xsh",
-  "host/alpine/tuning.xsh",
-  "host/alpine/packages.txt",
-  "host/alpine/tools-server.txt",
-  "host/alpine/config/clang.cfg",
-  "host/alpine/config/power-policy.start",
-  "host/alpine/config/profile.sh",
-  "host/alpine/config/sudo",
-  "host/alpine/config/sysctl.conf",
-  "host/alpine/services/ctrs",
-  "host/alpine/services/experimental-cgroup",
-]
-const DESKTOP_FILES = [
-  "host/alpine/packages-desktop.txt",
-  "host/alpine/build/dwl.sh",
-  "host/alpine/build/ghostty.sh",
-  "host/alpine/build/helium.sh",
-  "host/alpine/config/dwl-relative-tags.patch",
-  "host/alpine/config/dwl.h",
-  "host/alpine/config/home-session",
-  "host/alpine/config/udev.conf",
-  "host/alpine/config/volume",
-  "host/alpine/services/home-runtime",
-]
-const SYNC_FILES = ["sync", "bootstrap/xsh-runtime.lock", "bootstrap/xsh-library.lock", "tools/sync"]
-const DOTFILE_FILES = ["dotfiles"]
-const DRIVER_FILES = ["host/alpine/vm/guest.xsh", "host/alpine/vm/vm_qemu.xsh", "host/alpine/tests/vm.xsh"]
-
 ## One timed phase of the journey, recorded when it completes.
 export type Phase = {name: Str, seconds: Int}
 
-type Options = {from: Str, fresh: Bool}
 type StagePlan = {name: Str, key: Str, inputs: Map[Str]}
 
 proc say(message: Str) -> Result[Unit, Error] {
@@ -105,32 +67,6 @@ proc poweroff(rig: guest.Rig) -> Result[Unit, Error] {
     return Ok(())
   }
   Err(fail("vm is not running"))
-}
-
-pure parse_options(words: List[Str]) -> Result[Options, Error] {
-  var from = ""
-  var fresh = false
-  var index = 0
-  while index < words.len() {
-    let word = words[index]
-    if word == "--from" {
-      if from != "" or index + 1 >= words.len() { return Err(fail(USAGE)) }
-      let stage = words[index + 1]
-      if stage != "installed" and stage != "server" and stage != "desktop" {
-        return Err(fail(f"--from must be installed, server or desktop, not {stage}\n{USAGE}"))
-      }
-      from = stage
-      index += 2
-    } else if word == "--fresh" {
-      if fresh { return Err(fail(USAGE)) }
-      fresh = true
-      index += 1
-    } else {
-      return Err(fail(f"unknown argument: {word}\n{USAGE}"))
-    }
-  }
-  if fresh and from != "" { return Err(fail(f"--fresh and --from cannot be combined\n{USAGE}")) }
-  Ok(Options(from:, fresh:))
 }
 
 proc sha_file(path: Path) -> Result[Str, Error] {
@@ -203,53 +139,45 @@ proc fresh_identity(rig: guest.Rig, stage: Str) -> Result[Unit, Error] {
   Ok(())
 }
 
-proc find_checkpoint(store: Path, plan: StagePlan, arch: Str) -> Result[vm_qemu.Checkpoint?, Error] {
-  let dir = fp"{store}/{plan.key}"
-  if !dir.exists()? { return Ok(null) }
-  let checkpoint = vm_qemu.checked_checkpoint(dir)?
-  if checkpoint.name != plan.name or checkpoint.arch != arch or checkpoint.key != plan.key {
-    return Err(fail(f"checkpoint {dir} does not match {plan.name} for {arch}"))
-  }
-  Ok(checkpoint)
+var leases: List[checkpoint.Lease] = []
+
+proc release_leases() -> Result[Unit, Error] {
+  let held = leases
+  leases = []
+  for each in held { let _ = checkpoint.release(each) }
+  Ok()
 }
 
-proc admitted(store: Path, plan: StagePlan, arch: Str) -> Result[vm_qemu.Checkpoint, Error] {
-  if let checkpoint = find_checkpoint(store, plan, arch)? { return Ok(checkpoint) }
-  Err(fail(f"no checkpoint for {plan.name} in {store}"))
+# Hold PLAN's checkpoint for the rest of the run, so that no prune removes the image an overlay stands on.
+proc lease_checkpoint(store: Path, plan: StagePlan, arch: Str) -> Result[checkpoint.Lease, Error] {
+  let found = checkpoint.lease(store, plan.key)?
+  let held = if let lease = found { lease } else { return Err(fail(f"no checkpoint for {plan.name} in {store}")) }
+  let admitted = held.checkpoint
+  if admitted.name != plan.name or admitted.arch != arch or admitted.key != plan.key or admitted.exposure != .Private {
+    let _ = checkpoint.release(held)
+    return Err(fail(f"checkpoint {plan.key} does not match the private {plan.name} for {arch}"))
+  }
+  leases += [held]
+  Ok(held)
 }
 
-proc publish_checkpoint(rig: guest.Rig, store: Path, plan: StagePlan, head: Str, replace: Bool) -> Result[vm_qemu.Checkpoint, Error] {
-  let final = fp"{store}/{plan.key}"
-  if final.exists()? {
-    let found = vm_qemu.checked_checkpoint(final)?
-    if found.name != plan.name or found.arch != rig.arch or found.key != plan.key {
-      return Err(fail(f"checkpoint {final} does not match {plan.name} for {rig.arch}"))
-    }
-    if !replace {
-      say(f"checkpoint {plan.name} already published: {final}")?
-      return Ok(found)
+proc publish_checkpoint(rig: guest.Rig, store: Path, plan: StagePlan, head: Str, replace: Bool) -> Result[checkpoint.Checkpoint, Error] {
+  if !replace {
+    let existing = checkpoint.lease(store, plan.key)?
+    if let held = existing {
+      let _ = checkpoint.release(held)
+      say(f"checkpoint {plan.name} already published: {store}/{plan.key}")?
+      return Ok(held.checkpoint)
     }
   }
-  store.mkdir(parents: true)?
-  let staging = fp"{store}/.stage-{plan.key}-{process.current_pid()?}"
-  let _ = staging.remove()
-  staging.mkdir(parents: true)?
-  defer { let _ = staging.remove() }
-  let part = fp"{staging}/image.part"
-  let converted = run.capture --text qemu-img convert -O qcow2 fp"{rig.work}/disk.qcow2" $part?
+  let staging = checkpoint.begin(store, plan.key)?
+  errdefer { let _ = checkpoint.abandon(staging) }
+  let converted = run.capture --text qemu-img convert -O qcow2 fp"{rig.work}/disk.qcow2" checkpoint.image_part(staging)?
   if !converted.status.ok { return Err(fail(f"qemu-img convert failed: {converted.stderr.trim()}")) }
-  let sha = hash.digest_file(part, "sha256")?.hex()
-  let image = fp"{sha}.qcow2"
-  part.rename(to: fp"{staging}/{image}")?
-  let checkpoint = vm_qemu.Checkpoint(name: plan.name, image: image, sha256: sha, head: head, arch: rig.arch, key: plan.key, level: vm_qemu.CHECKPOINT_LEVEL, inputs: plan.inputs)
-  vm_qemu.write_provenance(checkpoint, fp"{staging}/{vm_qemu.MANIFEST}")?
-  fp"{staging}/{image}".chmod(0o444)?
-  fp"{staging}/{vm_qemu.MANIFEST}".chmod(0o444)?
-  if replace and final.exists()? { let _ = final.remove()? }
-  staging.rename(to: final, overwrite: false)?
-  let size = fs.stat(fp"{final}/{image}", follow_symlinks: false)?.size
-  say(f"checkpoint {plan.name}: {final} ({size} bytes)")?
-  Ok(checkpoint)
+  let published = checkpoint.commit(staging, plan.name, rig.arch, .Private, head, plan.inputs, replace)?
+  let size = fs.stat(fp"{store}/{published.key}/{published.image}", follow_symlinks: false)?.size
+  say(f"checkpoint {plan.name}: {store}/{published.key} ({size} bytes)")?
+  Ok(published)
 }
 
 proc prepare_fresh_disk(rig: guest.Rig) -> Result[Unit, Error] {
@@ -265,9 +193,10 @@ proc prepare_fresh_disk(rig: guest.Rig) -> Result[Unit, Error] {
   Ok(())
 }
 
-proc begin_from(rig: guest.Rig, store: Path, checkpoint: vm_qemu.Checkpoint) -> Result[Unit, Error] {
-  let backing = fp"{store}/{checkpoint.key}/{checkpoint.image}"
-  say(f"overlay over {checkpoint.name} checkpoint {checkpoint.key}")?
+proc begin_from(rig: guest.Rig, store: Path, plan: StagePlan) -> Result[Unit, Error] {
+  let held = lease_checkpoint(store, plan, rig.arch)?
+  let backing = fp"{store}/{held.checkpoint.key}/{held.checkpoint.image}"
+  say(f"overlay over {plan.name} checkpoint {plan.key}")?
   let _ = fp"{rig.work}/base.qcow2".remove()
   let _ = fp"{rig.work}/disk.qcow2".remove()
   let _ = fp"{rig.work}/vars.fd".remove()
@@ -492,35 +421,66 @@ proc setup_work(rig: guest.Rig, here: Path) -> Result[Unit, Error] {
   Ok(())
 }
 
-proc main() -> Result[Int, Error] {
-  defer { let _ = stop_running() }
-  let options = parse_options(args)?
-  let here = path.absolute(process.script_path()?)?.parent()
+type Plans = {installed: StagePlan, server: StagePlan, desktop: StagePlan}
+
+pure plan_of(plans: Plans, stage: journey.Stage) -> StagePlan {
+  if stage == .Installed { plans.installed } else if stage == .Server { plans.server } else { plans.desktop }
+}
+
+pure with_inputs(base: Map[Str], extra: Map[Str]) -> Map[Str] {
+  var merged = base
+  for entry in extra { merged[entry.key] = entry.value }
+  merged
+}
+
+proc store_path(root: Path) -> Path {
+  let from_env = (env.get("VM_CHECKPOINT_STORE") ?? "").trim()
+  if from_env == "" { fp"{root}/.work/tmp/vm-checkpoints" } else { fp"{from_env}" }
+}
+
+# How many checkpoints of each stage a prune keeps: --keep, else VM_CHECKPOINT_KEEP, else the default.
+proc retention(asked: Int?) -> Result[Int, Error] {
+  if let keep = asked { return Ok(keep) }
+  let text = (env.get("VM_CHECKPOINT_KEEP") ?? "").trim()
+  if text == "" { return Ok(journey.DEFAULT_KEEP) }
+  let keep = text.parse_int() ?? 0
+  if keep < 1 { return Err(fail(f"VM_CHECKPOINT_KEEP must be a number of at least 1, not {text}")) }
+  Ok(keep)
+}
+
+proc prune_store(store: Path, keep: Int, refs: List[Str]) -> Result[Unit, Error] {
+  let pruned = checkpoint.prune(store, keep, refs)?
+  say(f"prune: kept {pruned.kept.len()}, removed {pruned.removed.len()}, held by readers {pruned.busy.len()}, stale directories {pruned.stale}")?
+  Ok()
+}
+
+proc journey_run(here: Path, root: Path, store: Path, start: journey.Start) -> Result[Int, Error] {
+  let fresh = start == journey.Fresh
   let arch_env = (env.get("VM_ARCH") ?? "").trim()
   let arch = if arch_env == "" { vm.host_target()?.arch } else { arch_env }
   let target = vm.qemu_target(system.uname()?.sysname, arch)?
-  let root = fp"{here}/../../..".resolve()?
   let work = fp"{root}/.work/vm-{arch}"
   let config = vm.qemu_config(target)?
   let firmware = vm.firmware(config)?
   let started = time.monotonic()?
   let rig = guest.Rig(work: work, arch: arch, config: config, firmware: firmware, mirror: "", root_password: ROOT_PW,
                       user_password: USER_PW, nic: guest.NIC, devices: DESKTOP_DEVICES)
-  let status = run.capture --text git -C $root status --porcelain?
+  let status = run.capture --text git -C $root status --porcelain -- ":(exclude).work"?
   if status.stdout.trim() != "" { return Err(fail("commit changes first; the VM provisions HEAD")) }
   let iso = guest.ensure_iso(rig)?
   setup_work(rig, here)?
   let head = (run.text git -C $root rev-parse "HEAD"?).trim()
   let usr_sha = bytes.from_text(f"{head}\n").sha256().hex()
-  let store_env = (env.get("VM_CHECKPOINT_STORE") ?? "").trim()
-  let store = if store_env == "" { fp"{root}/.work/tmp/vm-checkpoints" } else { fp"{store_env}" }
-  let answers_sha = sha_file(fp"{root}/host/alpine/vm/answers")?
-  let driver_sha = tree_digest(root, DRIVER_FILES)?
+  let packages = resolved.apk_indexes(guest.MIRROR, arch, fp"{work}/resolve")?
+  let releases = resolved.releases(root, arch)?
+  say(f"resolved {packages.keys().len()} package indexes and {releases.keys().len()} release artifacts")?
+  let answers_sha = sha_file(fp"{root}/{journey.ANSWERS_FILE}")?
+  let driver_sha = tree_digest(root, journey.DRIVER_FILES)?
   let qemu_sha = sha_file(config.qemu)?
   let code_sha = sha_file(firmware.code)?
   let vars_sha = sha_file(firmware.vars)?
   let iso_sha = sha_file(iso)?
-  var installed_inputs: Map[Str] = {}
+  var installed_inputs: Map[Str] = with_inputs({}, packages)
   installed_inputs["answers"] = answers_sha
   installed_inputs["installer"] = sha_file(fp"{root}/host/setup.sh")?
   installed_inputs["driver"] = driver_sha
@@ -529,94 +489,113 @@ proc main() -> Result[Int, Error] {
   installed_inputs["qemu"] = qemu_sha
   installed_inputs["firmware.code"] = code_sha
   installed_inputs["firmware.vars"] = vars_sha
-  let installed_key = vm_qemu.checkpoint_key("installed", arch, installed_inputs)?
+  let installed_key = checkpoint.checkpoint_key("installed", arch, .Private, installed_inputs)?
   let installed = StagePlan(name: "installed", key: installed_key, inputs: installed_inputs)
-  let sync_sha = tree_digest(root, SYNC_FILES)?
-  let dotfiles_sha = tree_digest(root, DOTFILE_FILES)?
-  var server_inputs: Map[Str] = {}
-  server_inputs["base"] = installed_key
+  let sync_sha = tree_digest(root, journey.SYNC_FILES)?
+  let dotfiles_sha = tree_digest(root, journey.DOTFILE_FILES)?
+  var server_inputs: Map[Str] = with_inputs({}, packages)
+  server_inputs[checkpoint.BASE_INPUT] = installed_key
   server_inputs["answers"] = answers_sha
   server_inputs["driver"] = driver_sha
   server_inputs["usr"] = usr_sha
-  server_inputs["provision"] = tree_digest(root, SERVER_FILES + [f"host/alpine/packages-{arch}.txt"])?
+  server_inputs["provision"] = tree_digest(root, journey.SERVER_FILES + [journey.arch_packages(arch)])?
   server_inputs["sync"] = sync_sha
   server_inputs["dotfiles"] = dotfiles_sha
   server_inputs["qemu"] = qemu_sha
   server_inputs["firmware.code"] = code_sha
   server_inputs["firmware.vars"] = vars_sha
-  let server_key = vm_qemu.checkpoint_key("server", arch, server_inputs)?
+  let server_key = checkpoint.checkpoint_key("server", arch, .Private, server_inputs)?
   let server = StagePlan(name: "server", key: server_key, inputs: server_inputs)
-  var desktop_inputs: Map[Str] = {}
-  desktop_inputs["base"] = server_key
+  var desktop_inputs: Map[Str] = with_inputs(packages, releases)
+  desktop_inputs[checkpoint.BASE_INPUT] = server_key
   desktop_inputs["answers"] = answers_sha
   desktop_inputs["driver"] = driver_sha
   desktop_inputs["usr"] = usr_sha
-  desktop_inputs["provision"] = tree_digest(root, SERVER_FILES + DESKTOP_FILES + [f"host/alpine/packages-{arch}.txt"])?
+  desktop_inputs["provision"] = tree_digest(root, journey.SERVER_FILES + journey.DESKTOP_FILES + [journey.arch_packages(arch)])?
   desktop_inputs["sync"] = sync_sha
   desktop_inputs["dotfiles"] = dotfiles_sha
   desktop_inputs["qemu"] = qemu_sha
   desktop_inputs["firmware.code"] = code_sha
   desktop_inputs["firmware.vars"] = vars_sha
-  let desktop_key = vm_qemu.checkpoint_key("desktop", arch, desktop_inputs)?
+  let desktop_key = checkpoint.checkpoint_key("desktop", arch, .Private, desktop_inputs)?
   let desktop = StagePlan(name: "desktop", key: desktop_key, inputs: desktop_inputs)
-  var start = "fresh"
-  var selected: vm_qemu.Checkpoint? = null
-  if options.fresh {
-    start = "fresh"
-  } else if options.from != "" {
-    start = options.from
-    let plan = if options.from == "installed" { installed } else if options.from == "server" { server } else { desktop }
-    if let checkpoint = find_checkpoint(store, plan, arch)? {
-      selected = checkpoint
-    } else {
-      return Err(fail(f"no matching {options.from} checkpoint in {store}; run without --from or with --fresh first"))
+  let plans = Plans(installed:, server:, desktop:)
+  var begin: journey.Stage? = null
+  match start {
+    journey.Fresh => {}
+    journey.From(stage) => {
+      if checkpoint.published_ns(store, plan_of(plans, stage).key)? == null {
+        return Err(fail(f"no matching {journey.stage_name(stage)} checkpoint in {store}; run without --from or with --fresh first"))
+      }
+      begin = stage
     }
-  } else {
-    var best_mtime = -1
-    var best_rank = -1
-    for plan in [installed, server, desktop] {
-      if let checkpoint = find_checkpoint(store, plan, arch)? {
-        let rank = if plan.name == "installed" { 0 } else if plan.name == "server" { 1 } else { 2 }
-        let mtime = fs.stat(fp"{store}/{plan.key}", follow_symlinks: false)?.mtime_ns
-        if mtime > best_mtime or (mtime == best_mtime and rank > best_rank) {
-          best_mtime = mtime
-          best_rank = rank
-          selected = checkpoint
-          start = plan.name
+    journey.Newest => {
+      var best_ns = -1
+      var best_rank = -1
+      let stages = [journey.Installed, journey.Server, journey.Desktop]
+      for rank in range(stages.len()) {
+        let stage = stages[rank]
+        if let ns = checkpoint.published_ns(store, plan_of(plans, stage).key)? {
+          if ns > best_ns or (ns == best_ns and rank > best_rank) {
+            best_ns = ns
+            best_rank = rank
+            begin = stage
+          }
         }
       }
     }
   }
-  if start != "fresh" {
-    if let checkpoint = selected {
-      begin_from(rig, store, checkpoint)?
-    } else {
-      return Err(fail(f"no {start} checkpoint was selected"))
-    }
-  }
+  if let stage = begin { begin_from(rig, store, plan_of(plans, stage))? }
   var marks: List[Str] = []
-  if start == "fresh" {
+  if begin == null {
     prepare_fresh_disk(rig)?
-    marks = install_stage(rig, iso, store, installed, head, options.fresh, marks)?
-    let checkpoint = admitted(store, installed, arch)?
-    begin_from(rig, store, checkpoint)?
+    marks = install_stage(rig, iso, store, installed, head, fresh, marks)?
+    begin_from(rig, store, installed)?
   }
-  if start == "fresh" or start == "installed" {
-    marks = server_stage(rig, store, server, head, options.fresh, marks)?
-    let checkpoint = admitted(store, server, arch)?
-    begin_from(rig, store, checkpoint)?
+  if begin == null or begin == journey.Installed {
+    marks = server_stage(rig, store, server, head, fresh, marks)?
+    begin_from(rig, store, server)?
   }
-  if start != "desktop" {
-    marks = desktop_stage(rig, store, desktop, head, options.fresh, marks)?
-    let checkpoint = admitted(store, desktop, arch)?
-    begin_from(rig, store, checkpoint)?
+  if begin != journey.Desktop {
+    marks = desktop_stage(rig, store, desktop, head, fresh, marks)?
+    begin_from(rig, store, desktop)?
   }
   marks = graphical(rig, marks)?
   say("PASS")?
   let total = (time.monotonic()? - started) / 1000000000
   print f"vm: total {total}s"
   for mark in marks { print f"vm: {mark}" }
+  match retention(null) {
+    Ok(keep) => {
+      match prune_store(store, keep, [installed_key, server_key, desktop_key]) {
+        Ok(_) => {}
+        Err(failure) => say(f"prune skipped: {failure.message}")?
+      }
+    }
+    Err(failure) => say(f"prune skipped: {failure.message}")?
+  }
   Ok(0)
+}
+
+proc main() -> Result[Int, Error] {
+  defer { let _ = release_leases() }
+  defer { let _ = stop_running() }
+  let request = journey.parse_options(args, (env.get("CI") ?? "") != "")?
+  let here = path.absolute(process.script_path()?)?.parent()
+  let root = fp"{here}/../../..".resolve()?
+  let store = store_path(root)
+  match request {
+    journey.Prune(asked) => {
+      prune_store(store, retention(asked)?, [])?
+      Ok(0)
+    }
+    journey.Export(handoff) => {
+      let exported = checkpoint.export_checkpoint(store, handoff.checkpoint, fp"{handoff.directory}")?
+      say(f"exported sealed {exported.name} checkpoint {exported.key} to {handoff.directory}")?
+      Ok(0)
+    }
+    journey.Run(start) => journey_run(here, root, store, start)
+  }
 }
 
 match main() {
