@@ -137,13 +137,15 @@ proc provisioning(rig: guest.Rig, marks: List[Str]) -> Result[List[Str], Error] 
   guest.must(rig, "grep -qx 'echo unmanaged' /etc/profile.d/home-session.sh && cmp /etc/apk/world /root/world.server")?
   guest.must(rig, "rm /etc/profile.d/home-session.sh")?
   let managed = "/usr/local/bin/dwl /usr/local/bin/ghostty-custom /usr/local/share/home/ghostty-custom.tag /usr/local/bin/home-session /usr/local/bin/sudo /etc/init.d/home-runtime /etc/conf.d/home-runtime /etc/profile.d/home-session.sh /etc/clang*/clang.cfg /etc/clang*/clang++.cfg"
-  let install_cmd = "INSTALL_MODE=desktop USER_NAME=josh sh /home/josh/usr/host/alpine/install.sh > /root/install.log 2>&1 || { cat /root/install.log; false; }"
   var desktop_ok = false
   for attempt in range(2) {
+    let log = if attempt == 0 { "/root/install.log" } else { "/root/install-retry.log" }
+    let install_cmd = f"INSTALL_MODE=desktop USER_NAME=josh sh /home/josh/usr/host/alpine/install.sh > {log} 2>&1 || {{ cat {log}; false; }}"
     print f"vm: + {install_cmd}"
     let reply = vm.console_run(fp"{rig.work}/serial.sock", install_cmd, time.monotonic()? + 2400000 * 1000000)?
     if reply.status == 0 {
       desktop_ok = true
+      if attempt > 0 { say("desktop install recovered on retry; first failure kept in /root/install.log")? }
       break
     }
     let shown = guest.failure_tail(reply.text)
@@ -166,23 +168,12 @@ proc provisioning(rig: guest.Rig, marks: List[Str]) -> Result[List[Str], Error] 
   record("provisioning", marks, started)
 }
 
-# Run desktop verify.sh and require every failure to be a documented
-# hardware-gated check (player shared libraries or VA-API H.264 decode),
-# which need a real Intel GPU; all other failures fail the journey, and
-# each hardware skip is printed.
+# Run desktop verify.sh and require exit 0. Hardware checks (VA-API
+# decode) are emitted by checks() only when an Intel DRI device is
+# present, so a non-Intel guest verifies everything software-side and
+# reports the hardware checks as absent rather than failing them.
 proc verify_desktop(rig: guest.Rig) -> Result[Unit, Error] {
-  let status = guest.run_code(rig, "USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh > /root/verify-desktop.log 2>&1", 600000)?
-  guest.must(rig, "! grep -E '^  (failed|conflict) ' /root/verify-desktop.log | grep -vE 'player shared libraries resolve|VA-API H.264 decode available to user' | grep -q . || { cat /root/verify-desktop.log; false; }")?
-  let hardware_failure = "grep -E '^  (failed|conflict) ' /root/verify-desktop.log | grep -qE 'player shared libraries resolve|VA-API H.264 decode available to user'"
-  if guest.run_code(rig, "grep -E '^  (failed|conflict) ' /root/verify-desktop.log | grep -q 'player shared libraries resolve'")? == 0 {
-    say("skipping hardware-only verify.sh check: player shared libraries resolve")?
-  }
-  if guest.run_code(rig, "grep -E '^  (failed|conflict) ' /root/verify-desktop.log | grep -q 'VA-API H.264 decode available to user'")? == 0 {
-    say("skipping hardware-only verify.sh check: VA-API H.264 decode available to user")?
-  }
-  if status != 0 and guest.run_code(rig, hardware_failure)? != 0 {
-    guest.must(rig, "tail -40 /root/verify-desktop.log; false")?
-  }
+  guest.must(rig, "USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh > /root/verify-desktop.log 2>&1 || { cat /root/verify-desktop.log; false; }", 600000)?
   Ok()
 }
 

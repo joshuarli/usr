@@ -958,6 +958,8 @@ pure check_of(label: Str, kind: Str, arg: Str) -> Check {
 }
 
 ## Runtime properties the task postconditions do not already establish.
+## Hardware checks (player shared libraries, VA-API decode) appear only when
+## an Intel DRI device is present; software integrity checks are always present.
 export proc checks(c: prov_sys.Context) -> Result[List[Check], Error] {
   let common = [
     check_of("no getty autologin", "no-autologin", ""),
@@ -984,9 +986,7 @@ export proc checks(c: prov_sys.Context) -> Result[List[Check], Error] {
     for name in ["ffmpeg", "ffprobe"] { found += [check_of(f"{name} reports version", "user-ok", f"'{home}/.local/bin/{name}' -version")] }
   }
   if "nodejs" in tools {
-    for name in ["node", "npm", "pnpm"] {
-      found += [check_of(f"{name} runs", "user-ok", f"PATH='{home}/.local/bin':$PATH '{home}/.local/bin/{name}' --version")]
-    }
+    for name in ["node", "npm", "pnpm"] { found += [check_of(f"{name} runs", "user-ok", f"PATH='{home}/.local/bin':$PATH '{home}/.local/bin/{name}' --version")] }
   }
   if c.mode != "desktop" { return Ok(found) }
   found += [
