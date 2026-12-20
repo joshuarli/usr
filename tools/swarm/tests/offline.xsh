@@ -78,7 +78,7 @@ proc isolation(rig: Rig) -> Result[Unit, Error] {
   let _ = fp"{rig.state}/task".write("x")?
   let ran = swarm(rig, ["run", "--boxes", "bare", "--tier", "scout", "--out", f"{rig.state}/never", f"{rig.state}/task"], "")?
   expect(f"so is a swarm: {ran.stderr}", ran.code == 1 and "--native" in ran.stderr)?
-  expect("nothing ran in it or copied it", "|exec bare" not in called(rig) and "|fork" not in called(rig))?
+  expect("nothing ran in it or copied it", " bare -- " not in called(rig) and "|fork" not in called(rig))?
   let _ = make(rig, "odd", "chroot", "")?
   expect("an unknown isolation is refused", tools(rig, "odd", [{name: "run", arguments: {command: "true"}}])?[0].starts_with("error"))?
   print "ok: an environment that isolates nothing is used only if it is named so"
@@ -115,8 +115,7 @@ proc tools_act_inside(rig: Rig) -> Result[Unit, Error] {
 }
 
 proc output_is_cut_inside(rig: Rig) -> Result[Unit, Error] {
-  let made = make(rig, "loud", "container", r"""dd if=/dev/zero of=large bs=1048576 count=64 2>/dev/null; printf '\377\376text' >binary; printf 'a\0\033[2J\177\302\2332J' >control; head -c 1048576 /dev/zero | LC_ALL=C tr '\0' '\377' >garbage
-for name in head cat sleep date env grep; do printf '#!/bin/sh\nexec /bin/cat "$PWD/large"\n' >../bin/$name; chmod 755 ../bin/$name; done""")?
+  let made = make(rig, "loud", "container", r"""dd if=/dev/zero of=large bs=1048576 count=64 2>/dev/null; printf '\377\376text' >binary; printf 'a\0\033[2J\177\302\2332J' >control; head -c 1048576 /dev/zero | LC_ALL=C tr '\0' '\377' >garbage""")?
   let loud: List[Any] = [{name: "run", arguments: {command: "/bin/cat large"}}, {name: "run", arguments: {command: "/bin/cat large >&2"}}, {name: "git", arguments: {args: ["diff", "--no-index", "--text", "/dev/null", "large"]}}]
   for call in loud {
     let said = tools(rig, "loud", [call])?[0]
@@ -124,10 +123,7 @@ for name in head cat sleep date env grep; do printf '#!/bin/sh\nexec /bin/cat "$
     expect(f"64 MiB are cut before they leave the environment: {crossed}", crossed <= environment.FILE_BYTES + 1)?
     expect("the answer says that it was cut", "bytes left out here" in said and "it printed more than" in said)?
   }
-  # What boxes is told to run: the limits come first, and the program that could exceed them after them.
-  let sent = called(rig).split("|exec loud -- /bin/sh -c ")[-1]
-  expect(f"the limit is part of the command: {sent}", "\"$head\" -c \"$1\"; \"$cat\" >/dev/null" in sent and f"\nexit \"$status\"\n sh 120 {environment.FILE_BYTES + 1} 65536 " in sent)?
-  for name in ["head", "cat", "sleep", "date", "env", "grep"] { fp"{made}/bin/{name}".remove()? }
+  expect("boxes is told the limits", called(rig).split("|exec ")[-1].starts_with(f"--timeout 120 --max-output {environment.FILE_BYTES} loud -- /bin/sh -c "))?
   let said = tools(rig, "loud", [{name: "read", arguments: {path: "large"}}, {name: "edit", arguments: {path: "large", old: "a", new: "b"}}, {name: "read", arguments: {path: "binary"}}, {name: "run", arguments: {command: "sleep 30 & echo started; sleep 30", seconds: 2}},
     {name: "read", arguments: {path: "control"}}, {name: "read", arguments: {path: "garbage"}}, {name: "run", arguments: {command: "cat garbage"}}, {name: "read", arguments: {path: ["x" for _ in range(60000)].join("")}}])?
   expect("a large file is cut and not edited", "line 1 is cut here" in said[0] and said[1].starts_with("error"))?
@@ -136,12 +132,9 @@ for name in head cat sleep date env grep; do printf '#!/bin/sh\nexec /bin/cat "$
   expect(f"control characters arrive as text: {said[4]}", said[4] == "ok a\\u0000\\u001b[2J\\u007f\\u009b2J")?
   for i in [5, 6, 7] { expect(f"a long answer says so, be it an error: {said[i].byte_len()}", said[i].byte_len() > 30000 and (" here" in said[i] or "cut" in said[i]))? }
   expect("the last of them is an error", said[7].starts_with("error"))?
-  # What a command started ends with it. A process that leaves the group is found only where there is /proc.
-  let left = tools(rig, "loud", [{name: "run", arguments: {command: "sleep 4321 & (sleep 4322 & sleep 4323 &) & echo started"}}, {name: "run", arguments: {command: "[ ! -d /proc/self ] || { setsid sleep 4324 & setsid sh -c 'sleep 4325 & sleep 4326' & }; echo started"}}])?
-  expect(f"a command with processes in the background ends at once: {json.encode(left)?}", left == ["ok started\n\n[exit status 0]", "ok started\n\n[exit status 0]"])?
-  let alive = shell(rig, "ps -A -o args | grep '^sleep 432[1-6]' || echo none", [])?.trim()
-  expect(f"and they end with it: {alive}", alive == "none")?
-  print "ok: output is cut inside the environment, time is limited, and a command ends with what it started"
+  let own = tools(rig, "loud", [{name: "run", arguments: {command: "echo own; exit 123"}}, {name: "run", arguments: {command: "sleep 1; exit 124", seconds: 5}}])?
+  expect(f"a command's own status is no limit: {json.encode(own)?}", own == ["ok own\n\n[exit status 123]", "ok \n[exit status 124]"])?
+  print "ok: boxes limits output and time inside the environment, and the answer says which limit ended a command"
   Ok()
 }
 

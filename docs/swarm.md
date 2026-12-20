@@ -31,9 +31,10 @@ Nothing is removed, whether an agent succeeds, fails or is stopped. Remove a for
 - **Paths.** A path is an argument of a program inside. This machine never opens a path of the workspace, so a link, a hook or a Git setting that code inside planted has nothing here to act on.
 - **Contents.** File contents go through standard input, and names and patterns through arguments. None of them becomes part of a shell script.
 - **Variables.** `boxes` is started with only the few variables that it needs, such as `PATH` and `HOME`. Model credentials stay with the agent's process. A native environment sees those few, and a container none of them.
-- **Output.** A command's output is cut inside the environment, at 1 MiB, and the rest is dropped there. The container engine also serves others and must not carry what nobody reads. If the environment sends more all the same, boxes is cut off here at the same size. One answer holds at most 32 KiB, errors included. Control characters other than newline and tab are spelled out in it, such as `\u001b`, because a person may read the log in a terminal.
-- **Time.** A command is ended inside after 120 seconds unless the agent asks for another limit, at most an hour. If it does not end there, boxes is ended here 20 seconds later.
-- **Background.** When a command ends or its time is up, every process that it started ends too, also in a session of its own. They are found in `/proc` by a variable that they inherit. A process that both leaves the session and drops its variables, as `env -i setsid` does, is not found and runs on until the environment stops. Where there is no `/proc`, such as in a native environment on macOS, only the command's process group ends.
+- **Output.** boxes passes on at most 1 MiB of a command's output, and as much of its errors, and ends the command once it prints more. The rest is dropped inside the environment: the container engine also serves others and must not carry what nobody reads. If boxes sends more all the same, it is cut off here at the same size. One answer holds at most 32 KiB, errors included. Control characters other than newline and tab are spelled out in it, such as `\u001b`, because a person may read the log in a terminal.
+- **Time.** boxes ends a command after 120 seconds unless the agent asks for another limit, at most an hour. If boxes does not end, it is ended here 20 seconds later.
+- **Background.** When a command ends or a limit ends it, boxes ends every process that it started. In a container the command runs in a container of its own, which shares the environment's files, `/tmp` and network, so that every process in it ends, also one that leaves its session and drops its variables, as `env -i setsid` does. In a native environment boxes ends the command's process group and session and every process below it. A process that starts a session of its own and whose parent has already exited runs on there.
+- **boxes.** These limits need `boxes exec --timeout` and `--max-output`, from boxes 0.4.0. swarm uses the boxes on `PATH`, or else `~/repos/boxes/bin/boxes`, and with `--host` the boxes of that host, which must have the same version.
 
 Claude Code was chosen because it can refuse all of its own tools, a test can prove that without a model, and agent-run already runs it detached with a log and a record. Pi has the same switch but no agent-run harness, and the Pi setup here needs its extensions. FX has permission modes instead of a switch.
 
@@ -98,7 +99,6 @@ The design trusts, without proof:
 ## Limits
 
 - Containers need boxes on a Linux host. From a Mac, use `--host`.
-- Code in a container that takes over the tools' own process can send more through the engine than the limit. Boxes is then cut off here, but only the engine can bound what it holds.
 - An environment has network access if its container has. An agent can send out what the environment holds.
 - Text that the model itself writes is in the log as Claude Code wrote it. Only the tools' answers have their control characters spelled out. File names and commit messages in a fetched branch can hold them too.
 - `agent-run` has no command that stops a lane. End its tmux session, which `agent-run status` names.
