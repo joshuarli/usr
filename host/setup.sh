@@ -84,6 +84,8 @@ github_login() {
     return 0
 }
 
+installed_mode() { cat /etc/home/install-mode; }
+
 setup_github_ssh_key() {
     setup_user=${USER_NAME:-josh}
     setup_entry=$(getent passwd "$setup_user") || die "no such user: $setup_user"
@@ -273,7 +275,7 @@ setup_alpine() {
     else
         as_root env "$@" sh "$dest/host/alpine/install.sh" </dev/null
     fi
-    setup_github_ssh_key
+    [ "$(installed_mode)" = control-plane ] || setup_github_ssh_key
     [ "$converted" = false ] || say 'reboot to finish the edge upgrade'
 }
 
