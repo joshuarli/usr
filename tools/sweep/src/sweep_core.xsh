@@ -316,7 +316,7 @@ proc lsof_command() -> Result[Path, Error] {
 
 proc active_directories(settings: Settings) -> Result[Map[Bool], Error] {
   let command = lsof_command()?
-  let found = exec([command.display(), "-a", "-u", f"{settings.uid}", "-F0n"], settings.home, bytes.from_text(""), {}, true)?
+  let found = exec([command.display(), "-n", "-P", "-a", "-u", f"{settings.uid}", "-F0n"], settings.home, bytes.from_text(""), {}, true)?
   if found.code != 0 { return Err(Sweep.Failed("lsof could not check for open files")) }
   var active: Map[Bool] = {}
   for field in found.out.utf8()?.split("\0") {
@@ -324,10 +324,9 @@ proc active_directories(settings: Settings) -> Result[Map[Bool], Error] {
     let opened = Path(field.byte_slice(1))
     if !strictly_inside(settings.home, opened) { continue }
     var cursor = opened
-    active[cursor.display()] = true
-    while cursor.parent().display() != cursor.display() {
-      cursor = cursor.parent()
+    while cursor.display() not in active {
       active[cursor.display()] = true
+      cursor = cursor.parent()
     }
   }
   Ok(active)
