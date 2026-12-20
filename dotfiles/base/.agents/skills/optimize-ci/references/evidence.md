@@ -14,8 +14,9 @@ ci-campaign collect --receipts receipts.json --repo OWNER/REPO \
 ```
 
 `fetch` makes read-only API calls through `gh api` when `gh` is on `PATH`,
-and otherwise through Python's HTTP client with `GH_TOKEN` or
-`GITHUB_TOKEN` against `GITHUB_API_URL` (default `https://api.github.com`).
+and otherwise over HTTP with `GH_TOKEN` or `GITHUB_TOKEN`. It reads
+github.com unless `GITHUB_API_URL` or `GH_HOST` names another host, which
+takes `GH_ENTERPRISE_TOKEN` or `GITHUB_ENTERPRISE_TOKEN` instead.
 The bundle keeps GitHub's raw responses and records which transport read
 them:
 
