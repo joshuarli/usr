@@ -41,6 +41,7 @@ type Turn = {
   brief_local: Path,
   turn: Int,
   resume_id: Str?,
+  only_mcp: claude_script.OnlyMcp?,
   pool: slots.Pool?,
   preferred_slot: Str?,
 }
@@ -93,6 +94,7 @@ proc start_turn(turn: Turn) -> Result[Unit, Error] {
     model: turn.resolved.model,
     effort: turn.resolved.effort,
     resume: turn.resume_id,
+    only_mcp: turn.only_mcp,
     pool: turn.pool,
     preferred_slot: turn.preferred_slot,
   )
@@ -179,6 +181,24 @@ proc await_admission(host: Str, remote_dir: Str, turn: Int) -> Result[Unit, Erro
   Ok()
 }
 
+proc read_only_mcp(config: Path) -> Result[claude_script.OnlyMcp, Error] {
+  let table = match json.read(config) {
+    Ok(decoded) => decoded.require(Map[Any]) ?? {}
+    Err(failure) => { return Err(runner.RunnerError.Failed(f"cannot read --only-mcp {config.display()}: {failure.message}")) }
+  }
+  let servers = ((table.get("mcpServers") ?? null).require(Map[Any]) ?? {}).keys()
+  let name = regex.compile("^[a-z][a-z0-9-]*$")?
+  if servers.is_empty() or (servers |> any { |server| !name.matches(server) }) {
+    return Err(runner.RunnerError.Failed(f"{config.display()} must declare mcpServers, each named in lowercase letters, digits and hyphens"))
+  }
+  Ok(claude_script.OnlyMcp(config: config.display(), servers:))
+}
+
+proc only_mcp_of(rec: record.RunRecord) -> Result[claude_script.OnlyMcp?, Error] {
+  if let config = rec.only_mcp { return Ok(read_only_mcp(Path(config))?) }
+  Ok(null)
+}
+
 proc pool_of(rec: record.RunRecord) -> Result[slots.Pool?, Error] {
   if let held = rec.slot {
     let pool = slots.parse_pool(held.pool)?
@@ -199,6 +219,8 @@ proc apply_snapshot(run_dir: Path, rec: record.RunRecord, snap: Snapshot) -> Res
   if snap.stderr != "" { Path(rec.artifacts.stderr).write(snap.stderr + "\n")? }
   let has_session = view.session_id != null or rec.ids.session_id != null
   let classified = claude_events.classify(view, snap.exit_code, transport_state, snap.background, has_session)
+  let only = only_mcp_of(rec)?
+  let tools_problem: Str? = if only != null and transport_state != "running" { claude_events.tools_problem(view, only.servers) } else { null }
   let execution = if let reason = snap.launch_error {
     # The turn never started, so the session (if there is one) is untouched and can be resumed.
     record.Execution(status: "failed", detail: reason, resumable: has_session, note: if has_session { "No turn ran. Resume again when a slot is free." } else { null })
@@ -210,6 +232,8 @@ proc apply_snapshot(run_dir: Path, rec: record.RunRecord, snap: Snapshot) -> Res
       resumable: false,
       note: "A killed tmux session can leave the claude process behind. Stop the listed processes before resuming.",
     )
+  } else if let problem = tools_problem {
+    record.Execution(status: "failed", detail: problem, resumable: false, note: null)
   } else {
     classified
   }
@@ -321,6 +345,13 @@ export proc run_lane(root: Path, opts: arguments.RunOptions) -> Result[runner.La
   runner.mkdir_p(run_dir)?
   let brief_copy = fp"{run_dir}/brief.md"
   brief_copy.write(brief_text)?
+  let only_mcp: claude_script.OnlyMcp? = if let source = opts.only_mcp {
+    let config = fp"{run_dir}/mcp.json"
+    config.write(runner.absolute_path(source)?.read_text()?, 0o600)?
+    read_only_mcp(config)?
+  } else {
+    null
+  }
   let run_name = run_dir.basename()
   let remote_dir = f"{cwd}/.work/tmp/agent-run/{run_name}/lane"
   let tmux_session = runner.sanitize_session(run_name)
@@ -334,6 +365,7 @@ export proc run_lane(root: Path, opts: arguments.RunOptions) -> Result[runner.La
     brief_local: brief_copy,
     turn: 1,
     resume_id: null,
+    only_mcp: only_mcp,
     pool: pool,
     preferred_slot: null,
   )
@@ -363,6 +395,7 @@ export proc run_lane(root: Path, opts: arguments.RunOptions) -> Result[runner.La
     turns: 1,
     slot: if let spec = opts.slot_pool { record.Slot(pool: spec, id: null, lock: null) } else { null },
     turn_guard: record.TurnGuard(auto_continue_max: opts.auto_continue ?? 0, continues: 0),
+    only_mcp: if only_mcp != null { only_mcp.config } else { null },
     claim: null,
     accept: null,
   )
@@ -465,6 +498,7 @@ proc resume_held(root: Path, run_dir: Path, opts: arguments.ResumeOptions, seen_
     brief_local: brief_copy,
     turn: next_turn,
     resume_id: session,
+    only_mcp: only_mcp_of(settled)?,
     pool: pool,
     preferred_slot: if let held = settled.slot { held.id } else { null },
   )) {

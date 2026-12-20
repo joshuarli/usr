@@ -621,7 +621,7 @@ if [ -n "${FAKE_CLAUDE_GATE:-}" ]; then
   waited=0
   while [ ! -f "$FAKE_CLAUDE_GATE" ] && [ "$waited" -lt 600 ]; do sleep 0.1; waited=$((waited + 1)); done
 fi
-init() { printf '{"type":"system","subtype":"init","session_id":"%s","model":"%s","cwd":"x"}\n' "$sid" "$model"; }
+init() { printf '{"type":"system","subtype":"init","session_id":"%s","model":"%s","cwd":"x","tools":[%s]}\n' "$sid" "$model" "${FAKE_CLAUDE_TOOLS:-}"; }
 result() { printf '{"type":"result","subtype":"success","is_error":%s,"result":"%s","session_id":"%s"}\n' "$1" "$2" "$sid"; }
 case "$mode" in
   success) init; printf '{"type":"assistant","message":"working"}\n'; result false "all done" ;;
@@ -1523,6 +1523,44 @@ proc test_claude_long_run_names(launcher: Path, scratch: Path) -> Result[Unit, E
   let _ = wait_json(launcher, r, out_a, {})?
   let _ = wait_json(launcher, r, out_b, {})?
   Ok()
+}
+
+# The agent has no tools but those of the caller's MCP servers, on every turn, and a lane that had others fails.
+proc test_claude_only_mcp(launcher: Path, scratch: Path) -> Result[Unit, Error] {
+  let r = rig(scratch, "claude_only_mcp")?
+  let config = fp"{r.root}/servers.json"
+  config.write(r"""{"mcpServers":{"environment":{"command":"true"}}}""")?
+  let own: Map[Str] = {FAKE_CLAUDE_TOOLS: "\"mcp__environment__run\""}
+  let out = fp"{r.root}/lane"
+  let started = run_claude(launcher, r, ["--tier", "scout", "--only-mcp", config.display(), "--out", out.display()], own)?
+  assert_eq_int("a lane with only MCP tools starts", started.code, 0)?
+  assert_eq_str("and succeeds", exec_status(wait_json(launcher, r, out, own)?)?, "succeeded")?
+  config.remove()?
+  let resumed = invoke(launcher, ["resume", out.display(), "--continue"], rig_env(r, own))?
+  assert_eq_int("it resumes without the caller's file", resumed.code, 0)?
+  assert_eq_str("and succeeds again", exec_status(wait_json(launcher, r, out, own)?)?, "succeeded")?
+  let launches = [line for line in r.claude_log.read_text()?.lines() if line.starts_with("ARGS=")]
+  assert_eq_int("two turns ran", launches.len(), 2)?
+  for line in launches {
+    for part in ["[--restricted]", "[--tools][]", "[--strict-mcp-config]", f"[--mcp-config][{out}/mcp.json]", "[--permission-mode][dontAsk]", "[--allowedTools][mcp__environment]"] {
+      assert_true(f"every turn has {part}: {line}", part in line)?
+    }
+    assert_true("no turn bypasses permissions", "bypassPermissions" not in line)?
+  }
+  config.write(r"""{"mcpServers":{"environment":{"command":"true"}}}""")?
+  for tools in ["\"mcp__environment__run\",\"Bash\"", ""] {
+    let wrong = fp"{r.root}/wrong-{tools.byte_len()}"
+    let variables: Map[Str] = {FAKE_CLAUDE_TOOLS: tools}
+    let _ = run_claude(launcher, r, ["--tier", "scout", "--only-mcp", config.display(), "--out", wrong.display()], variables)?
+    assert_eq_str(f"a lane with the tools [{tools}] fails", exec_status(wait_json(launcher, r, wrong, variables)?)?, "failed")?
+  }
+  let remote = run_claude(launcher, r, ["--tier", "scout", "--only-mcp", config.display(), "--host", "fakehost"], {})?
+  assert_eq_int("another host is refused", remote.code, 2)?
+  let codex = invoke(launcher, ["run", "codex", "--tier", "worker", "--cwd", r.work_dir.display(), "--brief", r.brief.display(), "--only-mcp", config.display()], rig_env(r, {}))?
+  assert_eq_int("codex is refused", codex.code, 2)?
+  config.write("{}")?
+  let none = run_claude(launcher, r, ["--tier", "scout", "--only-mcp", config.display()], {})?
+  assert_eq_int("a file without servers is refused", none.code, 1)
 }
 
 # Flags that a command would silently ignore are refused instead.
@@ -2427,6 +2465,8 @@ proc run_suite(argv: List[Str]) -> Result[Unit, Error] {
   print "ok: remote ssh + detached tmux run and wait"
   test_claude_tiers_and_record(launcher, scratch)?
   print "ok: claude tiers from policy, observed model, unverified effort, localhost tmux"
+  test_claude_only_mcp(launcher, scratch)?
+  print "ok: claude with only MCP tools: flags on every turn, other or missing tools fail the lane"
   test_claude_remote_host(launcher, scratch)?
   print "ok: claude on an ssh host: remote paths in the record and a digest of the stream"
   test_claude_slots(launcher, scratch)?

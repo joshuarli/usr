@@ -11,6 +11,12 @@ export const HEADLESS_NOTE = "agent-run: this is a headless run and your process
 ## guard reports; the session stays up (the turn's exit code is already recorded) until that work ends or this bound passes.
 export const LINGER_SECONDS = 3600
 
+## The MCP servers that are an agent's only tools: the file that declares them, and their names.
+export type OnlyMcp = {
+  config: Str,
+  servers: List[Str],
+}
+
 ## What one turn needs to run.
 export type TurnSpec = {
   claude: Str,
@@ -21,6 +27,7 @@ export type TurnSpec = {
   model: Str,
   effort: Str?,
   resume: Str?,
+  only_mcp: OnlyMcp?,
   pool: slots.Pool?,
   preferred_slot: Str?,
 }
@@ -172,7 +179,14 @@ pure fill(body: Str, name: Str, value: Str) -> Str {
 proc claude_command(spec: TurnSpec, prompt: Str, events: Str, stderr: Str) -> Str {
   var parts: List[Str] = [q(spec.claude), "-p", "--model", q(spec.model)]
   if let effort = spec.effort { parts = parts + ["--effort", q(effort)] }
-  parts = parts + ["--permission-mode", "bypassPermissions", "--output-format", "stream-json", "--verbose"]
+  if let only = spec.only_mcp {
+    # --restricted drops the user's and project's settings, whose hooks would run on this machine, and refuses bypassPermissions.
+    parts += ["--restricted", "--tools", "''", "--strict-mcp-config", "--mcp-config", q(only.config), "--disable-slash-commands", "--permission-mode", "dontAsk"]
+    parts += ["--allowedTools", q([f"mcp__{server}" for server in only.servers].join(","))]
+  } else {
+    parts += ["--permission-mode", "bypassPermissions"]
+  }
+  parts += ["--output-format", "stream-json", "--verbose"]
   if let session = spec.resume { parts = parts + ["--resume", q(session)] }
   parts.join(separator: " ") + f" < {q(prompt)} >> {q(events)} 2>> {q(stderr)}"
 }
