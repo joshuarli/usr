@@ -1,11 +1,15 @@
 ##! Offline unit tests for the Alpine VM helpers: QMP typing, target and
-##! firmware selection, guest argv construction, checkpoint provenance, the
-##! packages a disk build may have, and what a finished disk may not hold.
+##! firmware selection, guest argv construction, checkpoint provenance, publication,
+##! retention and export, the dependencies a checkpoint key binds, the packages a disk
+##! build may have, and what a finished disk may not hold.
 
 use vmlib.vm
 use sealed
 use store
 use vm_qemu
+use checkpoint
+use journey
+use resolved
 
 error VmTestError = Failed
 
@@ -125,63 +129,94 @@ pure inputs_of(answers: Str, qemu: Str) -> Map[Str] {
   values
 }
 
+proc scratch_dir(name: Str) -> Result[Path, Error] {
+  let root = fp"{path.absolute(process.script_path()?)?.parent()}/../../..".resolve()?
+  let dir = fp"{root}/.work/tmp/{name}"
+  let _ = dir.remove()
+  dir.mkdir(parents: true)?
+  Ok(dir)
+}
+
+pure joined(keys: List[Str]) -> Str {
+  (keys |> sort).join(",")
+}
+
 proc key_tests() -> Result[Unit, Error] {
   let a = repeated("a", 64)
   let b = repeated("b", 64)
   let c = repeated("c", 64)
   let inputs = inputs_of(a, b)
-  let key = vm_qemu.checkpoint_key("server", "x86_64", inputs)?
+  let key = checkpoint.checkpoint_key("server", "x86_64", .Private, inputs)?
   let same_inputs = inputs_of(a, b)
-  same("key is deterministic and order independent", vm_qemu.checkpoint_key("server", "x86_64", same_inputs)?, key)?
-  expect(vm_qemu.checkpoint_key("desktop", "x86_64", inputs)? != key, "the stage must be part of the key")?
-  expect(vm_qemu.checkpoint_key("server", "aarch64", inputs)? != key, "the architecture must be part of the key")?
-  expect(vm_qemu.checkpoint_key("server", "x86_64", inputs_of(c, b))? != key, "a changed input must change the key")?
-  expect(vm_qemu.checkpoint_key("server", "x86_64", inputs_of(a, c))? != key, "a changed QEMU input must change the key")?
-  match vm_qemu.checkpoint_key("server", "x86_64", inputs_of("not-a-digest", b)) {
-    Err(_) => {}
-    Ok(_) => { return Err(VmTestError.Failed("a malformed input digest was accepted")) }
+  same("key is deterministic and order independent", checkpoint.checkpoint_key("server", "x86_64", .Private, same_inputs)?, key)?
+  expect(checkpoint.checkpoint_key("desktop", "x86_64", .Private, inputs)? != key, "the stage must be part of the key")?
+  expect(checkpoint.checkpoint_key("server", "aarch64", .Private, inputs)? != key, "the architecture must be part of the key")?
+  expect(checkpoint.checkpoint_key("server", "x86_64", .Private, inputs_of(c, b))? != key, "a changed input must change the key")?
+  expect(checkpoint.checkpoint_key("server", "x86_64", .Private, inputs_of(a, c))? != key, "a changed QEMU input must change the key")?
+  var packages = inputs_of(a, b)
+  packages["apk.main"] = a
+  let resolved_key = checkpoint.checkpoint_key("server", "x86_64", .Private, packages)?
+  expect(resolved_key != key, "a resolved package index must be part of the key")?
+  packages["apk.main"] = c
+  expect(checkpoint.checkpoint_key("server", "x86_64", .Private, packages)? != resolved_key, "a changed package index must change the key")?
+  var released = inputs_of(a, b)
+  released["release.ghostty"] = a
+  let released_key = checkpoint.checkpoint_key("desktop", "x86_64", .Private, released)?
+  released["release.ghostty"] = b
+  expect(checkpoint.checkpoint_key("desktop", "x86_64", .Private, released)? != released_key, "a changed release artifact must change the key")?
+  var sealed = inputs_of(a, b)
+  sealed[checkpoint.SEAL_INPUT] = c
+  expect(checkpoint.checkpoint_key("server", "x86_64", .Sealed, sealed)? != checkpoint.checkpoint_key("server", "x86_64", .Private, sealed)?, "the exposure must be part of the key")?
+  for bad in [
+    checkpoint.checkpoint_key("server", "x86_64", .Private, inputs_of("not-a-digest", b)),
+    checkpoint.checkpoint_key("Server", "x86_64", .Private, inputs),
+    checkpoint.checkpoint_key("server", "riscv64", .Private, inputs),
+    checkpoint.checkpoint_key("server", "x86_64", .Sealed, inputs),
+  ] {
+    match bad {
+      Err(_) => {}
+      Ok(accepted) => { return Err(VmTestError.Failed(f"a malformed key input was accepted: {accepted}")) }
+    }
   }
-  match vm_qemu.checkpoint_key("Server", "x86_64", inputs) {
-    Err(_) => {}
-    Ok(_) => { return Err(VmTestError.Failed("a malformed stage name was accepted")) }
-  }
-  match vm_qemu.checkpoint_key("server", "riscv64", inputs) {
-    Err(_) => {}
-    Ok(_) => { return Err(VmTestError.Failed("an unsupported architecture was accepted")) }
-  }
-  print "ok: checkpoint keys bind stage, architecture and inputs"
+  print "ok: checkpoint keys bind stage, architecture, exposure, resolved dependencies and inputs"
   Ok(())
 }
 
-proc sample_checkpoint(sha256: Str, head: Str, name: Str, arch: Str) -> Result[vm_qemu.Checkpoint, Error] {
-  let inputs = inputs_of(repeated("a", 64), repeated("b", 64))
-  let key = vm_qemu.checkpoint_key(name, arch, inputs)?
-  Ok(vm_qemu.Checkpoint(name:, image: fp"{sha256}.qcow2", sha256:, head:, arch:, key:, level: "functional", inputs:))
+const SEALED_SEAL = "5ea15ea15ea15ea15ea15ea15ea15ea15ea15ea15ea15ea15ea15ea15ea15ea1"
+
+proc sample_checkpoint(sha256: Str, head: Str, name: Str, arch: Str, exposure: checkpoint.Exposure) -> Result[checkpoint.Checkpoint, Error] {
+  var inputs = inputs_of(repeated("a", 64), repeated("b", 64))
+  if exposure == .Sealed { inputs[checkpoint.SEAL_INPUT] = SEALED_SEAL }
+  let key = checkpoint.checkpoint_key(name, arch, exposure, inputs)?
+  Ok(checkpoint.Checkpoint(name:, image: fp"{sha256}.qcow2", sha256:, head:, arch:, key:, level: "functional", exposure:, inputs:))
 }
 
 proc manifest_tests() -> Result[Unit, Error] {
-  let scratch = fp".work/tmp/vm-test-manifest"
-  let _ = scratch.remove()
-  scratch.mkdir(parents: true)?
+  let scratch = scratch_dir("vm-test-manifest")?
   defer { let _ = scratch.remove() }
   let sha = repeated("c", 64)
   let head = repeated("d", 40)
-  let checkpoint = sample_checkpoint(sha, head, "desktop", "x86_64")?
+  let made = sample_checkpoint(sha, head, "desktop", "x86_64", .Private)?
   let file = fp"{scratch}/manifest"
-  vm_qemu.write_provenance(checkpoint, file)?
+  checkpoint.write_provenance(made, file)?
   let text = file.read_text()?
-  let parsed = vm_qemu.parse_provenance(text)?
+  let parsed = checkpoint.parse_provenance(text)?
   same("name", parsed.name, "desktop")?
   same("image", parsed.image.display(), f"{sha}.qcow2")?
   same("sha256", parsed.sha256, sha)?
   same("head", parsed.head, head)?
   same("arch", parsed.arch, "x86_64")?
-  same("key", parsed.key, checkpoint.key)?
+  same("key", parsed.key, made.key)?
   same("level", parsed.level, "functional")?
+  same("exposure", checkpoint.exposure_name(parsed.exposure), "private")?
   same("answers input", parsed.inputs.get("answers") ?? "", repeated("a", 64))?
+  let sealed = sample_checkpoint(sha, head, "desktop", "x86_64", .Sealed)?
+  checkpoint.write_provenance(sealed, file)?
+  let sealed_text = file.read_text()?
+  expect(checkpoint.parse_provenance(sealed_text)?.exposure == .Sealed, "a sealed manifest must read back as sealed")?
   let bad = [
     text.replace("level=functional", with: "level=byte"),
-    text.replace("key=" + checkpoint.key, with: "key=" + repeated("e", 64)),
+    text.replace("key=" + made.key, with: "key=" + repeated("e", 64)),
     text.replace("sha256=" + sha, with: "sha256=abc"),
     text.replace("head=" + head, with: "head=deadbeef"),
     text.replace("image=" + sha + ".qcow2", with: "image=image.qcow2"),
@@ -189,35 +224,38 @@ proc manifest_tests() -> Result[Unit, Error] {
     text + "extra=1\n",
     text.replace("input.answers=" + repeated("a", 64), with: "input.answers=xyz"),
     "name=desktop\n",
+    text.replace("exposure=private\n", with: ""),
+    text.replace("exposure=private", with: "exposure=public"),
+    text.replace("exposure=private", with: "exposure=sealed"),
+    sealed_text.replace("exposure=sealed", with: "exposure=private"),
+    sealed_text.replace("input.seal=" + SEALED_SEAL + "\n", with: ""),
   ]
   for index in range(bad.len()) {
-    match vm_qemu.parse_provenance(bad[index]) {
+    match checkpoint.parse_provenance(bad[index]) {
       Err(_) => {}
       Ok(_) => { return Err(VmTestError.Failed(f"malformed manifest case {index} was accepted")) }
     }
   }
-  print "ok: checkpoint manifest round-trips and refuses malformed manifests"
+  print "ok: checkpoint manifest round-trips and refuses malformed manifests and a changed exposure"
   Ok(())
 }
 
 proc refusal_tests() -> Result[Unit, Error] {
-  let scratch = fp".work/tmp/vm-test-checkpoint"
-  let _ = scratch.remove()
-  scratch.mkdir(parents: true)?
+  let scratch = scratch_dir("vm-test-checkpoint")?
   defer { let _ = scratch.remove() }
   let content = "checkpoint image bytes"
   let sha = bytes.from_text(content).sha256().hex()
-  let checkpoint = sample_checkpoint(sha, repeated("d", 40), "server", "x86_64")?
-  let dir = fp"{scratch}/{checkpoint.key}"
+  let made = sample_checkpoint(sha, repeated("d", 40), "server", "x86_64", .Private)?
+  let dir = fp"{scratch}/{made.key}"
   dir.mkdir(parents: true)?
   let image = fp"{dir}/{sha}.qcow2"
   image.write(content)?
-  vm_qemu.write_provenance(checkpoint, fp"{dir}/{vm_qemu.MANIFEST}")?
-  let admitted = vm_qemu.checked_checkpoint(dir)?
+  checkpoint.write_provenance(made, fp"{dir}/{checkpoint.MANIFEST}")?
+  let admitted = checkpoint.checked_checkpoint(dir)?
   same("admitted name", admitted.name, "server")?
-  same("admitted key", admitted.key, checkpoint.key)?
+  same("admitted key", admitted.key, made.key)?
   image.write(content + "tampered")?
-  match vm_qemu.checked_checkpoint(dir) {
+  match checkpoint.checked_checkpoint(dir) {
     Err(_) => {}
     Ok(_) => { return Err(VmTestError.Failed("a checkpoint whose image does not match its manifest was admitted")) }
   }
@@ -226,22 +264,443 @@ proc refusal_tests() -> Result[Unit, Error] {
 }
 
 proc provenance_tests() -> Result[Unit, Error] {
-  let scratch = fp".work/tmp/vm-test-provenance"
-  let _ = scratch.remove()
-  scratch.mkdir(parents: true)?
+  let scratch = scratch_dir("vm-test-provenance")?
   defer { let _ = scratch.remove() }
   let file = fp"{scratch}/manifest"
-  let checkpoint = sample_checkpoint(repeated("c", 64), repeated("d", 40), "server", "aarch64")?
-  vm_qemu.write_provenance(checkpoint, file)?
-  let read_back = vm_qemu.read_provenance(file)?
+  let made = sample_checkpoint(repeated("c", 64), repeated("d", 40), "server", "aarch64", .Private)?
+  checkpoint.write_provenance(made, file)?
+  let read_back = checkpoint.read_provenance(file)?
   same("name", read_back.name, "server")?
-  same("image", read_back.image.display(), checkpoint.image.display())?
-  same("sha256", read_back.sha256, checkpoint.sha256)?
-  same("head", read_back.head, checkpoint.head)?
+  same("image", read_back.image.display(), made.image.display())?
+  same("sha256", read_back.sha256, made.sha256)?
+  same("head", read_back.head, made.head)?
   same("arch", read_back.arch, "aarch64")?
-  same("key", read_back.key, checkpoint.key)?
+  same("key", read_back.key, made.key)?
   same("level", read_back.level, "functional")?
   print "ok: checkpoint provenance round-trips"
+  Ok(())
+}
+
+# ---- the store: publication, readers, retention, concurrency and export ----
+
+pure stage_inputs(seed: Str, base: Str) -> Map[Str] {
+  var values = inputs_of(repeated("a", 64), repeated("b", 64))
+  values["usr"] = bytes.from_text(seed).sha256().hex()
+  if base != "" { values[checkpoint.BASE_INPUT] = base }
+  values
+}
+
+proc publish_sample(store: Path, name: Str, inputs: Map[Str], content: Str, replace: Bool = false) -> Result[checkpoint.Checkpoint, Error] {
+  let key = checkpoint.checkpoint_key(name, "x86_64", .Private, inputs)?
+  let staging = checkpoint.begin(store, key)?
+  checkpoint.image_part(staging).write(content)?
+  checkpoint.commit(staging, name, "x86_64", .Private, repeated("d", 40), inputs, replace)
+}
+
+proc publish_sealed(store: Path, content: Str) -> Result[checkpoint.Checkpoint, Error] {
+  var inputs = stage_inputs("sealed", "")
+  inputs[checkpoint.SEAL_INPUT] = SEALED_SEAL
+  let key = checkpoint.checkpoint_key("server", "x86_64", .Sealed, inputs)?
+  let staging = checkpoint.begin(store, key)?
+  checkpoint.image_part(staging).write(content)?
+  checkpoint.commit(staging, "server", "x86_64", .Sealed, repeated("d", 40), inputs, false)
+}
+
+proc mode_of(path: Path) -> Result[Int, Error] {
+  Ok(fs.stat(path, follow_symlinks: false)?.mode % 4096)
+}
+
+proc names_in(store: Path) -> Result[List[Str], Error] {
+  Ok([entry.name for entry in fs.children(store, ordered: true)?])
+}
+
+proc publication_tests() -> Result[Unit, Error] {
+  let store = scratch_dir("vm-test-publish")?
+  defer { let _ = store.remove() }
+  let inputs = stage_inputs("one", "")
+  let first = publish_sample(store, "server", inputs, "first image")?
+  let dir = fp"{store}/{first.key}"
+  same("a private checkpoint directory is for its owner alone", f"{mode_of(dir)?}", "448")?
+  same("a private image is read only for its owner", f"{mode_of(fp"{dir}/{first.image}")?}", "256")?
+  same("a private manifest is read only for its owner", f"{mode_of(fp"{dir}/{checkpoint.MANIFEST}")?}", "256")?
+  same("nothing is left staged", names_in(store)?.join(","), first.key)?
+  let again = publish_sample(store, "server", inputs, "another image of the same inputs")?
+  same("an existing checkpoint is kept", again.sha256, first.sha256)?
+  let replaced = publish_sample(store, "server", inputs, "a replacement image", replace: true)?
+  expect(replaced.sha256 != first.sha256, "replace must publish the new image")?
+  same("the replacement is the checkpoint", checkpoint.checked_checkpoint(dir)?.sha256, replaced.sha256)?
+  same("replacing leaves nothing behind", names_in(store)?.join(","), first.key)?
+  let held = checkpoint.lease(store, first.key)?
+  expect(held != null, "a published checkpoint must be leased")?
+  match publish_sample(store, "server", inputs, "no replacement while read", replace: true) {
+    Err(checkpoint.CheckpointError.Busy {..}) => {}
+    Err(failure) => { return Err(failure) }
+    Ok(_) => { return Err(VmTestError.Failed("a checkpoint was replaced while a reader held it")) }
+  }
+  if let lease = held { checkpoint.release(lease)? }
+  same("the held checkpoint survived the refused replacement", checkpoint.checked_checkpoint(dir)?.sha256, replaced.sha256)?
+  same("a refused replacement leaves nothing staged", names_in(store)?.join(","), first.key)?
+  let wrong = checkpoint.begin(store, repeated("1", 64))?
+  checkpoint.image_part(wrong).write("x")?
+  match checkpoint.commit(wrong, "server", "x86_64", .Private, repeated("d", 40), inputs, false) {
+    Err(_) => {}
+    Ok(_) => { return Err(VmTestError.Failed("an image was published under a key that is not its inputs'")) }
+  }
+  same("a refused publication leaves nothing staged", names_in(store)?.join(","), first.key)?
+  let sealed = publish_sealed(store, "sealed image")?
+  same("a sealed checkpoint can be read by others", f"{mode_of(fp"{store}/{sealed.key}")?}", "493")?
+  print "ok: publication is atomic, keeps what exists, refuses to replace what a reader holds and leaves nothing staged"
+  Ok(())
+}
+
+proc prune_tests() -> Result[Unit, Error] {
+  let store = scratch_dir("vm-test-prune")?
+  defer { let _ = store.remove() }
+  let installed = publish_sample(store, "installed", stage_inputs("i1", ""), "installed image")?
+  let server_one = publish_sample(store, "server", stage_inputs("s1", installed.key), "server image 1")?
+  time.sleep(60ms)?
+  let server_two = publish_sample(store, "server", stage_inputs("s2", installed.key), "server image 2")?
+  time.sleep(60ms)?
+  let server_three = publish_sample(store, "server", stage_inputs("s3", installed.key), "server image 3")?
+  let desktop_one = publish_sample(store, "desktop", stage_inputs("d1", server_one.key), "desktop image 1")?
+  time.sleep(60ms)?
+  let desktop_two = publish_sample(store, "desktop", stage_inputs("d2", server_two.key), "desktop image 2")?
+  let junk = fp"{store}/{repeated("9", 64)}"
+  junk.mkdir(parents: true)?
+  fp"{junk}/{checkpoint.MANIFEST}".write("not a manifest")?
+  let dead = fp"{store}/.stage-{repeated("8", 64)}-0-0"
+  dead.mkdir(parents: true)?
+  fp"{store}/.trash-{repeated("7", 64)}-0-0".mkdir(parents: true)?
+  let live = checkpoint.begin(store, repeated("6", 64))?
+  match checkpoint.prune(store, 0, []) {
+    Err(_) => {}
+    Ok(_) => { return Err(VmTestError.Failed("a retention below one was accepted")) }
+  }
+  let pruned = checkpoint.prune(store, 1, [])?
+  same("the older server and desktop are removed", joined(pruned.removed), joined([server_one.key, desktop_one.key]))?
+  same("the newest of each stage and what they stand on are kept", joined(pruned.kept), joined([installed.key, server_two.key, server_three.key, desktop_two.key]))?
+  same("dead staging and trash directories are removed", f"{pruned.stale}", "2")?
+  expect(!dead.exists()?, "the staging directory of a dead publisher must be removed")?
+  expect(live.dir.exists()?, "the staging directory of a live publisher must stay")?
+  expect(junk.exists()?, "a directory that does not read as a checkpoint must be left alone")?
+  expect(!fp"{store}/{server_one.key}".exists()?, "a pruned checkpoint must be gone")?
+  checkpoint.abandon(live)?
+  let newest = publish_sample(store, "server", stage_inputs("s4", installed.key), "server image 4")?
+  let reader = checkpoint.lease(store, server_three.key)?
+  let during = checkpoint.prune(store, 1, [])?
+  same("a checkpoint a reader holds is kept", joined(during.busy), server_three.key)?
+  same("the held checkpoint is still whole", checkpoint.checked_checkpoint(fp"{store}/{server_three.key}")?.sha256, server_three.sha256)?
+  if let lease = reader { checkpoint.release(lease)? }
+  let after = checkpoint.prune(store, 1, [])?
+  same("the checkpoint is removed once the reader lets go", joined(after.removed), server_three.key)?
+  let referenced = checkpoint.prune(store, 1, [server_two.key])?
+  expect(fp"{store}/{server_two.key}".exists()? and referenced.removed.is_empty(), "a checkpoint that is referenced must stay")?
+  expect(newest.key in referenced.kept, "the newest server must be kept")?
+  print "ok: retention keeps the newest per stage and what they were built on, spares readers and referenced checkpoints, and clears dead directories"
+  Ok(())
+}
+
+# Child processes: the same test file, started with a command, so that locks and renames are exercised across processes.
+proc wait_for_file(file: Path, seconds: Int) -> Result[Unit, Error] {
+  for _ in range(seconds * 20) {
+    if file.exists()? { return Ok(()) }
+    time.sleep(50ms)?
+  }
+  Err(VmTestError.Failed(f"timed out waiting for {file}"))
+}
+
+proc big_image(staging: checkpoint.Staging, seed: Str) -> Result[Unit, Error] {
+  let part = checkpoint.image_part(staging)
+  run dd if=/dev/zero of=$part bs=1048576 count=16 status=none
+  let _ = bytes.write_at(part, 0, bytes.from_text(seed))?
+  Ok()
+}
+
+proc child_publish(words: List[Str]) -> Result[Int, Error] {
+  let store = fp"{words[1]}"
+  let seed = words[2]
+  let result = fp"{words[3]}"
+  let gate = fp"{words[4]}"
+  let inputs = stage_inputs("shared", "")
+  let key = checkpoint.checkpoint_key("server", "x86_64", .Private, inputs)?
+  let staging = checkpoint.begin(store, key)?
+  big_image(staging, seed)?
+  fp"{result}.ready".write("ready")?
+  wait_for_file(gate, 30)?
+  let published = checkpoint.commit(staging, "server", "x86_64", .Private, repeated("d", 40), inputs, false)?
+  result.write(published.sha256)?
+  Ok(0)
+}
+
+proc child_prune(words: List[Str]) -> Result[Int, Error] {
+  let pruned = checkpoint.prune(fp"{words[1]}", 1, [])?
+  print f"busy={pruned.busy.len()} removed={pruned.removed.len()}"
+  Ok(0)
+}
+
+
+proc child_argv(words: List[Str]) -> Result[List[Str], Error] {
+  let here = path.absolute(process.script_path()?)?.parent()
+  Ok(["sh", f"{here}/../vm/module.sh", "run", f"{here}/vm-test.xsh"] + words)
+}
+
+proc publishers_tests() -> Result[Unit, Error] {
+  let store = scratch_dir("vm-test-publishers")?
+  let control = scratch_dir("vm-test-publishers-control")?
+  defer { let _ = store.remove() }
+  defer { let _ = control.remove() }
+  let key = checkpoint.checkpoint_key("server", "x86_64", .Private, stage_inputs("shared", ""))?
+  let one = child_argv(["publish", store.display(), "first", f"{control}/first", f"{control}/go"])?
+  let two = child_argv(["publish", store.display(), "second", f"{control}/second", f"{control}/go"])?
+  let job_one = spawn run @one?
+  let job_two = spawn run @two?
+  wait_for_file(fp"{control}/first.ready", 60)?
+  wait_for_file(fp"{control}/second.ready", 60)?
+  expect(!fp"{store}/{key}".exists()?, "a checkpoint must not be visible while two publishers have only staged it")?
+  fp"{control}/go".write("go")?
+  let status_one = wait job_one
+  let status_two = wait job_two
+  expect(status_one.success and status_two.success, "both publishers of the same key must succeed")?
+  let sha_one = fp"{control}/first".read_text()?
+  let sha_two = fp"{control}/second".read_text()?
+  same("both publishers report the checkpoint that won", sha_one, sha_two)?
+  same("the store holds the winner's image", checkpoint.checked_checkpoint(fp"{store}/{key}")?.sha256, sha_one)?
+  same("one checkpoint and nothing staged", names_in(store)?.join(","), key)?
+  print "ok: two processes publishing the same key leave one whole checkpoint and both adopt it"
+  Ok(())
+}
+
+proc reader_tests() -> Result[Unit, Error] {
+  let store = scratch_dir("vm-test-reader")?
+  let control = scratch_dir("vm-test-reader-control")?
+  defer { let _ = store.remove() }
+  defer { let _ = control.remove() }
+  let key = checkpoint.checkpoint_key("server", "x86_64", .Private, stage_inputs("shared", ""))?
+  let argv = child_argv(["publish", store.display(), "only", f"{control}/only", f"{control}/go"])?
+  let job = spawn run @argv?
+  wait_for_file(fp"{control}/only.ready", 60)?
+  expect(checkpoint.lease(store, key)? == null, "a reader must find no checkpoint while it is being published")?
+  expect(checkpoint.published_ns(store, key)? == null, "a checkpoint being published must have no age")?
+  fp"{control}/go".write("go")?
+  var seen = false
+  for _ in range(1200) {
+    match checkpoint.lease(store, key) {
+      Ok(found) => {
+        if let held = found {
+          checkpoint.release(held)?
+          seen = true
+          break
+        }
+      }
+      Err(failure) => { return Err(VmTestError.Failed(f"a reader met a partial checkpoint: {failure.message}")) }
+    }
+    time.sleep(5ms)?
+  }
+  let status = wait job
+  expect(status.success and seen, "the checkpoint must appear whole once published")?
+  print "ok: a reader sees no checkpoint or a whole one while another process publishes"
+  Ok(())
+}
+
+proc other_process_tests() -> Result[Unit, Error] {
+  let store = scratch_dir("vm-test-other-process")?
+  defer { let _ = store.remove() }
+  let older = publish_sample(store, "server", stage_inputs("o1", ""), "older server")?
+  time.sleep(60ms)?
+  let newer = publish_sample(store, "server", stage_inputs("o2", ""), "newer server")?
+  let held = checkpoint.lease(store, older.key)?
+  let argv = child_argv(["prune", store.display()])?
+  let busy = run.capture --text @argv?
+  same("another process prunes nothing a reader holds", busy.stdout.trim(), "busy=1 removed=0")?
+  same("the held checkpoint is whole", checkpoint.checked_checkpoint(fp"{store}/{older.key}")?.sha256, older.sha256)?
+  if let lease = held { checkpoint.release(lease)? }
+  let free = run.capture --text @argv?
+  same("another process prunes it once the reader lets go", free.stdout.trim(), "busy=0 removed=1")?
+  expect(fp"{store}/{newer.key}".exists()? and !fp"{store}/{older.key}".exists()?, "the newer checkpoint must remain")?
+  print "ok: a reader's lock holds against a prune in another process"
+  Ok(())
+}
+
+proc export_tests() -> Result[Unit, Error] {
+  let scratch = scratch_dir("vm-test-export")?
+  defer { let _ = scratch.remove() }
+  let store = fp"{scratch}/store"
+  let target = fp"{scratch}/exported"
+  let private = publish_sample(store, "server", stage_inputs("private", ""), "private image")?
+  match checkpoint.export_checkpoint(store, private.key, target) {
+    Err(checkpoint.CheckpointError.Private {..}) => {}
+    Err(failure) => { return Err(failure) }
+    Ok(_) => { return Err(VmTestError.Failed("a private checkpoint was exported")) }
+  }
+  same("a refused export writes nothing", names_in(scratch)?.join(","), "store")?
+  let sealed = publish_sealed(store, "sealed image")?
+  let exported = checkpoint.export_checkpoint(store, sealed.key, target)?
+  same("the exported checkpoint", exported.key, sealed.key)?
+  same("the exported image", hash.digest_file(fp"{target}/{sealed.image}", "sha256")?.hex(), sealed.sha256)?
+  same("the exported manifest", fp"{target}/{checkpoint.MANIFEST}".read_text()?, fp"{store}/{sealed.key}/{checkpoint.MANIFEST}".read_text()?)?
+  same("an export leaves nothing half made", names_in(scratch)?.join(","), "exported,store")?
+  match checkpoint.export_checkpoint(store, sealed.key, target) {
+    Err(_) => {}
+    Ok(_) => { return Err(VmTestError.Failed("an export replaced an existing directory")) }
+  }
+  match checkpoint.export_checkpoint(store, repeated("5", 64), fp"{scratch}/missing") {
+    Err(_) => {}
+    Ok(_) => { return Err(VmTestError.Failed("a checkpoint that is not in the store was exported")) }
+  }
+  let image = fp"{store}/{sealed.key}/{sealed.image}"
+  image.chmod(0o644)?
+  image.write("tampered")?
+  match checkpoint.export_checkpoint(store, sealed.key, fp"{scratch}/tampered") {
+    Err(_) => {}
+    Ok(_) => { return Err(VmTestError.Failed("a tampered sealed image was exported")) }
+  }
+  expect(!fp"{scratch}/tampered".exists()?, "a refused export must write nothing")?
+  print "ok: export refuses a private checkpoint, a tampered image and an existing target, and copies a sealed one whole"
+  Ok(())
+}
+
+proc stub(bin: Path, lines: List[Str]) -> Result[Unit, Error] {
+  bin.mkdir(parents: true)?
+  let curl = fp"{bin}/curl"
+  curl.write("#!/bin/sh\n" + lines.join("\n") + "\n")?
+  curl.chmod(0o755)?
+  Ok()
+}
+
+proc resolved_tests() -> Result[Unit, Error] {
+  let scratch = scratch_dir("vm-test-resolved")?
+  defer { let _ = scratch.remove() }
+  let bin = fp"{scratch}/bin"
+  stub(bin, [
+    "[ -z \"$STUB_FAIL\" ] || { echo 'unreachable' >&2; exit 22; }",
+    "while [ \"$#\" -gt 1 ]; do case $1 in -o) out=$2; shift ;; esac; shift; done",
+    "printf 'index %s %s\\n' \"$STUB_SALT\" \"$1\" > \"$out\"",
+  ])?
+  let path_with_stub = f"{bin}:{env.get("PATH") ?? ""}"
+  let mirror = "https://mirror.invalid/alpine"
+  let one = env ({PATH: path_with_stub, STUB_SALT: "one", STUB_FAIL: ""}) { resolved.apk_indexes(mirror, "x86_64", fp"{scratch}/work") }?
+  let main_index = bytes.from_text(f"index one {mirror}/edge/main/x86_64/APKINDEX.tar.gz\n").sha256().hex()
+  let community_index = bytes.from_text(f"index one {mirror}/edge/community/x86_64/APKINDEX.tar.gz\n").sha256().hex()
+  same("the main index is bound by its digest", one.get("apk.main") ?? "", main_index)?
+  same("the community index is bound by its digest", one.get("apk.community") ?? "", community_index)?
+  same("only the package indexes are inputs", joined(one.keys()), "apk.community,apk.main")?
+  let two = env ({PATH: path_with_stub, STUB_SALT: "two", STUB_FAIL: ""}) { resolved.apk_indexes(mirror, "x86_64", fp"{scratch}/work") }?
+  expect((two.get("apk.main") ?? "") != main_index, "a changed index must change its input")?
+  expect(names_in(fp"{scratch}/work")?.is_empty(), "a downloaded index must not be kept")?
+  let unreachable = env ({PATH: path_with_stub, STUB_SALT: "", STUB_FAIL: "1"}) { resolved.apk_indexes(mirror, "x86_64", fp"{scratch}/work") }?
+  match unreachable {
+    Err(resolved.ResolveError.Failed {..}) => {}
+    Err(failure) => { return Err(failure) }
+    Ok(_) => { return Err(VmTestError.Failed("an unreachable package index was keyed anyway")) }
+  }
+  print "ok: package indexes are resolved to digests, and an unreachable one stops the journey"
+  Ok(())
+}
+
+proc releases_tests() -> Result[Unit, Error] {
+  let scratch = scratch_dir("vm-test-releases")?
+  defer { let _ = scratch.remove() }
+  let root = fp"{path.absolute(process.script_path()?)?.parent()}/../../..".resolve()?
+  let bin = fp"{scratch}/bin"
+  let new_ghostty = repeated("1", 64)
+  let old_ghostty = repeated("2", 64)
+  let arm_ghostty = repeated("3", 64)
+  let helium = repeated("4", 64)
+  stub(bin, [
+    "url=$(for last; do :; done; printf '%s' \"$last\")",
+    "entry() { printf '<entry>\\n<updated>%s</updated>\\n<link rel=\"alternate\" href=\"%s/releases/tag/%s\"/>\\n</entry>\\n' \"$1\" \"$2\" \"$3\"; }",
+    "case $url in",
+    "*/joshuarli/ghostty/releases.atom) [ -z \"$STUB_NONE\" ] || exit 0; entry 2026-01-01T00:00:00Z https://github.com/joshuarli/ghostty release-old; entry 2026-02-01T00:00:00Z https://github.com/joshuarli/ghostty release-new; entry 2026-03-01T00:00:00Z https://github.com/joshuarli/ghostty nightly ;;",
+    f"*/ghostty/releases/download/release-new/SHA256SUMS) printf '%s  ghostty-custom-x86_64-linux-musl.tar.xz\\n%s  ghostty-custom-aarch64-linux-musl.tar.xz\\n' {new_ghostty} {arm_ghostty} ;;",
+    f"*/ghostty/releases/download/release-old/SHA256SUMS) printf '%s  ghostty-custom-x86_64-linux-musl.tar.xz\\n' {old_ghostty} ;;",
+    "*/chromium-build/releases.atom) entry 2026-01-01T00:00:00Z https://github.com/laputa-systems/chromium-build helium-1.0; entry 2026-02-01T00:00:00Z https://github.com/laputa-systems/chromium-build helium-2.0 ;;",
+    f"*/chromium-build/releases/download/helium-2.0/helium-2.0-linux-x86_64-musl.tar.xz.sha256) printf '%s  helium-2.0-linux-x86_64-musl.tar.xz\\n' {helium} ;;",
+    "*) echo \"stub: no $url\" >&2; exit 22 ;;",
+    "esac",
+  ])?
+  let path_with_stub = f"{bin}:{env.get("PATH") ?? ""}"
+  let found = env ({PATH: path_with_stub, STUB_NONE: ""}) { resolved.releases(root, "x86_64") }?
+  same("the newest ghostty release is bound by its asset digest", found.get("release.ghostty") ?? "", new_ghostty)?
+  same("the newest helium release is bound by its asset digest", found.get("release.helium") ?? "", helium)?
+  let arm = env ({PATH: path_with_stub, STUB_NONE: ""}) { resolved.releases(root, "aarch64") }?
+  same("aarch64 gets its own ghostty asset and no helium", f"{arm.get("release.ghostty") ?? ""} {arm.keys().len()}", f"{arm_ghostty} 1")?
+  let none = env ({PATH: path_with_stub, STUB_NONE: "1"}) { resolved.releases(root, "x86_64") }?
+  match none {
+    Err(resolved.ResolveError.Failed {..}) => {}
+    Err(failure) => { return Err(failure) }
+    Ok(_) => { return Err(VmTestError.Failed("a release feed with no release was keyed anyway")) }
+  }
+  print "ok: release artifacts are resolved to the digests the build scripts would install"
+  Ok(())
+}
+
+pure request_text(request: journey.Request) -> Str {
+  match request {
+    journey.Run(start) => {
+      match start {
+        journey.Fresh => "run fresh"
+        journey.Newest => "run newest"
+        journey.From(stage) => f"run from {journey.stage_name(stage)}"
+      }
+    }
+    journey.Prune(keep) => f"prune {keep ?? 0}"
+    journey.Export(handoff) => f"export {handoff.checkpoint} {handoff.directory}"
+  }
+}
+
+proc asked_tests() -> Result[Unit, Error] {
+  for row in [
+    {words: [], ci: false, want: "run newest"},
+    {words: ["--fresh"], ci: false, want: "run fresh"},
+    {words: ["--from", "server"], ci: false, want: "run from server"},
+    {words: ["prune"], ci: false, want: "prune 0"},
+    {words: ["prune", "--keep", "3"], ci: false, want: "prune 3"},
+    {words: ["export", "abc", "dir"], ci: false, want: "export abc dir"},
+    {words: [], ci: true, want: "run fresh"},
+    {words: ["--fresh"], ci: true, want: "run fresh"},
+    {words: ["prune"], ci: true, want: "prune 0"},
+  ] {
+    same(f"asked for {row.words.join(" ")}", request_text(journey.parse_options(row.words, row.ci)?), row.want)?
+  }
+  for row in [
+    {words: ["--from", "server"], ci: true},
+    {words: ["--from", "desktop", "--fresh"], ci: true},
+    {words: ["--from", "later"], ci: false},
+    {words: ["--from"], ci: false},
+    {words: ["--fresh", "--from", "server"], ci: false},
+    {words: ["--fresh", "--fresh"], ci: false},
+    {words: ["--keep", "2"], ci: false},
+    {words: ["prune", "--keep", "0"], ci: false},
+    {words: ["prune", "--keep"], ci: false},
+    {words: ["prune", "2"], ci: false},
+    {words: ["export", "abc"], ci: false},
+  ] {
+    match journey.parse_options(row.words, row.ci) {
+      Err(journey.JourneyError.Usage {..}) => {}
+      Err(failure) => { return Err(failure) }
+      Ok(request) => { return Err(VmTestError.Failed(f"{row.words.join(" ")} was accepted as {request_text(request)}")) }
+    }
+  }
+  print "ok: the command line is typed, and CI can only ask for the fresh install and provisioning"
+  Ok(())
+}
+
+proc workflow_tests() -> Result[Unit, Error] {
+  let root = fp"{path.absolute(process.script_path()?)?.parent()}/../../..".resolve()?
+  let text = fp"{root}/{journey.WORKFLOW}".read_text()?
+  let reachable = [journey.arch_packages("x86_64"), journey.arch_packages("aarch64")]
+  for watched in journey.watched_paths() {
+    let listed = run.capture --text git -C $root ls-files -- $watched?
+    expect(listed.stdout.trim() != "" or watched in reachable, f"{watched} is an input of the journey and is not tracked")?
+    let pattern = if fp"{root}/{watched}".is_dir() ?? false { f"{watched}/**" } else { watched }
+    expect(f"- \"{pattern}\"" in text, f"the CI workflow does not run the journey when {pattern} changes")?
+  }
+  expect("sh host/alpine/tests/vm.sh --fresh" in text, "CI must run the fresh install and provisioning")?
+  for forbidden in ["--from", "actions/cache", "VM_CHECKPOINT_STORE", "continue-on-error"] {
+    expect(forbidden not in text, f"the CI workflow must not use {forbidden}: a cached or tolerated journey cannot stand in for the fresh one")?
+  }
+  expect("schedule:" in text, "the fresh journey must also run when only the upstream packages change")?
+  print "ok: CI runs the fresh journey whenever one of its inputs changes, and never from a checkpoint"
   Ok(())
 }
 
@@ -578,9 +1037,11 @@ proc checkout_tests() -> Result[Unit, Error] {
 }
 
 proc main() -> Result[Int, Error] {
+  if args.len() > 0 and args[0] == "publish" { return child_publish(args) }
+  if args.len() > 0 and args[0] == "prune" { return child_prune(args) }
   var failed: List[Str] = []
-  let names = ["qcode", "type steps", "targets and firmware", "argv", "vars store", "keys", "manifests", "checkpoint refusal", "provenance", "package lists", "package server", "package downloads", "sealing", "links", "group passwords", "private keys", "raw disk", "kinds of partitions", "checkout"]
-  let outcomes = [qcode_tests(), type_steps_tests(), target_and_firmware_tests(), argv_tests(), vars_store_tests(), key_tests(), manifest_tests(), refusal_tests(), provenance_tests(), list_tests(), serve_tests(), download_tests(), seal_tests(), link_tests(), group_password_tests(), private_key_tests(), raw_disk_tests(), partition_kind_tests(), checkout_tests()]
+  let names = ["qcode", "type steps", "targets and firmware", "argv", "vars store", "keys", "manifests", "checkpoint refusal", "provenance", "publication", "retention", "concurrent publishers", "reader during publication", "reader across processes", "export", "resolved packages", "resolved releases", "command line", "CI workflow", "package lists", "package server", "package downloads", "sealing", "links", "group passwords", "private keys", "raw disk", "kinds of partitions", "checkout"]
+  let outcomes = [qcode_tests(), type_steps_tests(), target_and_firmware_tests(), argv_tests(), vars_store_tests(), key_tests(), manifest_tests(), refusal_tests(), provenance_tests(), publication_tests(), prune_tests(), publishers_tests(), reader_tests(), other_process_tests(), export_tests(), resolved_tests(), releases_tests(), asked_tests(), workflow_tests(), list_tests(), serve_tests(), download_tests(), seal_tests(), link_tests(), group_password_tests(), private_key_tests(), raw_disk_tests(), partition_kind_tests(), checkout_tests()]
   for i in range(names.len()) {
     match outcomes[i] {
       Ok(_) => print f"ok: {names[i]}"

@@ -1,0 +1,82 @@
+name: Alpine VM journey
+on:
+  pull_request:
+    paths:
+      - "host/setup.sh"
+      - "host/alpine/install.sh"
+      - "host/alpine/verify.sh"
+      - "host/alpine/provision.sh"
+      - "host/alpine/provision.xsh"
+      - "host/alpine/prov_cli.xsh"
+      - "host/alpine/prov_sys.xsh"
+      - "host/alpine/prov_tasks.xsh"
+      - "host/alpine/prov_ctrs.xsh"
+      - "host/alpine/dag.xsh"
+      - "host/alpine/tuning.xsh"
+      - "host/alpine/packages.txt"
+      - "host/alpine/tools-server.txt"
+      - "host/alpine/config/clang.cfg"
+      - "host/alpine/config/power-policy.start"
+      - "host/alpine/config/profile.sh"
+      - "host/alpine/config/sudo"
+      - "host/alpine/config/sysctl.conf"
+      - "host/alpine/services/ctrs"
+      - "host/alpine/services/experimental-cgroup"
+      - "host/alpine/packages-desktop.txt"
+      - "host/alpine/build/dwl.sh"
+      - "host/alpine/build/ghostty.sh"
+      - "host/alpine/build/helium.sh"
+      - "host/alpine/config/dwl-relative-tags.patch"
+      - "host/alpine/config/dwl.h"
+      - "host/alpine/config/home-session"
+      - "host/alpine/config/udev.conf"
+      - "host/alpine/config/volume"
+      - "host/alpine/services/home-runtime"
+      - "sync"
+      - "bootstrap/xsh-run"
+      - "bootstrap/xsh-library-run"
+      - "bootstrap/xsh-runtime.lock"
+      - "bootstrap/xsh-library.lock"
+      - "tools/sync/**"
+      - "dotfiles/**"
+      - "host/alpine/vm/module.lock"
+      - "host/alpine/vm/guest.xsh"
+      - "host/alpine/vm/vm_qemu.xsh"
+      - "host/alpine/vm/checkpoint.xsh"
+      - "host/alpine/vm/journey.xsh"
+      - "host/alpine/vm/resolved.xsh"
+      - "host/alpine/tests/vm.xsh"
+      - "host/alpine/vm/answers"
+      - "host/alpine/packages-x86_64.txt"
+      - "host/alpine/packages-aarch64.txt"
+      - ".github/workflows/alpine-vm.yml"
+      - "host/alpine/tests/vm.sh"
+      - "host/alpine/tests/vm-host.xsh"
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: "${{ github.workflow }}-${{ github.head_ref || github.run_id }}"
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash -euo pipefail {0}
+
+jobs:
+  fresh:
+    name: Fresh install and provisioning (x86_64, KVM)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Prepare the VM host
+        run: sh bootstrap/xsh-run x86_64-unknown-linux-musl bootstrap/xsh-runtime.lock host/alpine/tests/vm-host.xsh
+
+      - name: Run the fresh install and provisioning journey
+        run: sh host/alpine/tests/vm.sh --fresh

@@ -11,10 +11,11 @@ target=/usr/local/bin/helium
 fail() { printf 'home: %s\n' "$*" >&2; exit 1; }
 say() { printf 'home: %s\n' "$*"; }
 
-arch=$(apk --print-arch)
+arch=${HOME_ARCH:-$(apk --print-arch)}
 case $arch in
 	x86_64) ;;
 	*)
+		if [ "${1:-}" = --resolve ]; then exit 0; fi
 		say "helium is not available for $arch; skipping"
 		exit 0
 		;;
@@ -53,8 +54,18 @@ case ${1:-} in
 		printf '%s\n' "$tag"
 		exit 0
 		;;
+	--resolve)
+		tag=$(latest_tag)
+		[ -n "$tag" ] || fail 'no helium release found'
+		asset=helium-${tag#helium-}-linux-x86_64-musl.tar.xz
+		sum=$(curl -fsSL "$repo/releases/download/$tag/$asset.sha256") || fail "$asset.sha256 download failed"
+		sha=$(printf '%s\n' "$sum" | awk 'NR == 1 { print $1 }')
+		[ "${#sha}" -eq 64 ] || fail "$asset.sha256 is not a SHA-256"
+		printf '%s %s\n' "$tag" "$sha"
+		exit 0
+		;;
 	'') ;;
-	*) fail "usage: $0 [--version]" ;;
+	*) fail "usage: $0 [--version|--resolve]" ;;
 esac
 
 if [ ! -f /usr/lib/libva.so.2 ] || [ ! -f /usr/lib/dri/i965_drv_video.so ]; then
