@@ -9,7 +9,7 @@ const OWNER = "XshAppToolsTests."
 const SOURCE_FILE = "sync_app_tools.xsh"
 const MIRROR = "https://mirror.17166969.xyz/current"
 const MUSE_VERSION = "1.5.0-R11039.1"
-const DESKTOP = "https://api.github.com/repos/vercel-labs/agent-desktop/releases/latest"
+const DESKTOP = "https://api.github.com/repos/vercel-labs/agent-desktop/releases/tags"
 const MINIMAL = ["sh", "dirname", "cat", "mkdir", "mv", "rm", "ls", "env", "cksum", "printf", "uname", "date", "sleep", "tr", "head", "sed", "chmod"]
 const FILE_TYPES = "#!/bin/sh\ncase \"\x24(head -c 5 \"\x242\")\" in MACHO) echo 'Mach-O 64-bit executable arm64' ;; ELFEL) echo 'ELF 64-bit LSB executable' ;; *) echo 'POSIX shell script text executable' ;; esac\n"
 
@@ -1144,11 +1144,9 @@ proc desktop_release(c: xp.Case, version: Str = "1.3.1", binary_version: Str = "
   let packed = if let given = body { given } else { gzipped(c, members ?? bundle_of(program))? }
   let digest = if listed != "" { listed } else { rig.digest(packed) }
   let document = if metadata != "" { metadata } else { "{\"tag_name\": \"v" + version + "\", \"assets\": [{\"name\": \"" + asset + "\", \"digest\": \"" + algorithm + ":" + digest + "\"}]}" }
-  if let given = raw { rig.put(c, DESKTOP, given)? } else { rig.put_text(c, DESKTOP, document)? }
-  let base = f"https://github.com/vercel-labs/agent-desktop/releases/download/v{version}"
-  rig.feed(c, "vercel-labs/agent-desktop", [["v" + version, "2026-01-01T00:00:00Z"]])?
-  var sum_map: Map[Str] = {}; sum_map = sum_map.set(asset, digest); rig.sums(c, base, sum_map)?
-  let url = f"{base}/{asset}"
+  if let given = raw { rig.put(c, f"{DESKTOP}/v{version}", given)? } else { rig.put_text(c, f"{DESKTOP}/v{version}", document)? }
+  rig.feed(c, "vercel-labs/agent-desktop", [["v" + version, "2026-01-01T00:00:00Z"], ["v0.0.1", "2026-01-02T00:00:00Z"], ["v99.0.0-rc.1", "2026-01-03T00:00:00Z"]])?
+  let url = f"https://github.com/vercel-labs/agent-desktop/releases/download/v{version}/{asset}"
   rig.put(c, url, packed)?
   Ok(url)
 }
@@ -1491,7 +1489,7 @@ proc agent_desktop_untrustworthy_bundles_are_reported(c: xp.Case) -> Result[Unit
     desktop_default(c)?
     let _ = step(c, ["agent-desktop"], 0)?
     damage_bundle(c, damage)?
-    rig.unserve(c, DESKTOP)?
+    rig.unserve(c, f"{DESKTOP}/v1.3.1")?
     let kept = step(c, ["agent-desktop"], 1)?
     begin(c)?
     desktop_default(c)?

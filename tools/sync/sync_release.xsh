@@ -151,7 +151,11 @@ export proc holds(base: Str) -> Str {
 
 ## Release tags from a GitHub Atom feed, newest update first, filtered by prefix.
 export proc release_tags(feed_url: Str, prefix: Str, exclude_prefix: Str) -> Result[List[Str], Error] {
-  let text = fetch_text(feed_url)
+  feed_tags(fetch_text(feed_url), prefix, exclude_prefix)
+}
+
+# The release tags in the text of an Atom feed.
+proc feed_tags(text: Str, prefix: Str, exclude_prefix: Str) -> Result[List[Str], Error] {
   let entry = regex.compile("(?s)<entry>.*?</entry>")?
   let updated = regex.compile("<updated>([^<]+)</updated>")?
   let link = regex.compile("releases/tag/([^\"']+)\"")?
@@ -176,6 +180,34 @@ export proc release_tags(feed_url: Str, prefix: Str, exclude_prefix: Str) -> Res
   while position > 0 {
     position -= 1
     newest = newest.push(tags.get(ordered[position])?)
+  }
+  Ok(newest)
+}
+
+pure int_parts(value: Str) -> List[Int] {
+  [if part != "" and part.delete("0123456789") == "" { part.parse_int() ?? 0 } else { 0 } for part in value.split(".")]
+}
+
+## Whether one dotted version is at least another; a part that is not a number counts as 0.
+export pure version_at_least(have: Str, need: Str) -> Bool {
+  var left = int_parts(have)
+  var right = int_parts(need)
+  while left.len() < right.len() { left = left.push(0) }
+  while right.len() < left.len() { right = right.push(0) }
+  var index = 0
+  while index < left.len() {
+    if left[index] != right[index] { return left[index] > right[index] }
+    index += 1
+  }
+  true
+}
+
+## The highest `vX.Y.Z` tag in the text of an Atom feed, or empty when it lists none. A feed orders releases by date, so its first entry can be a prerelease or a backport to an older line.
+export proc newest_stable(feed: Str) -> Result[Str, Error] {
+  let stable = regex.compile("^v[0-9]+\\.[0-9]+\\.[0-9]+$")?
+  var newest = ""
+  for tag in feed_tags(feed, "v", "")? {
+    if stable.matches(tag) and (newest == "" or !version_at_least(newest[1..], tag[1..])) { newest = tag }
   }
   Ok(newest)
 }

@@ -621,23 +621,6 @@ proc install_ghostty(site: sync_locked.Site) -> Result[sync_locked.Effect, Error
   Ok(sync_locked.Effect(claims: claims, removed: [], changed: true))
 }
 
-pure int_parts(value: Str) -> List[Int] {
-  [if part != "" and part.delete("0123456789") == "" { part.parse_int() ?? 0 } else { 0 } for part in value.split(".")]
-}
-
-pure version_at_least(have: Str, need: Str) -> Bool {
-  var left = int_parts(have)
-  var right = int_parts(need)
-  while left.len() < right.len() { left = left.push(0) }
-  while right.len() < left.len() { right = right.push(0) }
-  var index = 0
-  while index < left.len() {
-    if left[index] != right[index] { return left[index] > right[index] }
-    index += 1
-  }
-  true
-}
-
 pure strerror(errno: Int) -> Str {
   match errno {
     2 => "No such file or directory"
@@ -748,57 +731,34 @@ proc desktop_release(site: sync_locked.Site, arch: Str) -> Result[Release?, Erro
     pinned_tag = held.tag
     pinned_sha = wanted.sha256
   }
-  if pinned_tag == "" {
-    # Unpinned installs discover the newest release from the Atom
-    # feed and its SHA256SUMS instead of the unauthenticated API's
-    # releases/latest, which exhausts the shared rate limit. The
-    # asset name embeds the tag, so try each candidate tag in turn.
-    var found = ""
-    let tags = sync_release.release_tags("https://github.com/vercel-labs/agent-desktop/releases.atom", "v", "")?
-    for tag in tags {
-      let candidate = f"agent-desktop-{tag}-{arch}-apple-darwin.tar.gz"
-      let sums = sync_release.fetch_text(f"https://github.com/vercel-labs/agent-desktop/releases/download/{tag}/SHA256SUMS")
-      if sync_release.sums_for(sums, candidate) != "" { found = tag; break }
-    }
-    if found == "" { return Ok(null) }
-    pinned_tag = found
+  let chosen = if pinned_tag != "" { pinned_tag } else {
+    sync_release.newest_stable(sync_release.fetch_text("https://github.com/vercel-labs/agent-desktop/releases.atom"))?
   }
-  if pinned_sha != "" {
-      let release_url = f"https://api.github.com/repos/vercel-labs/agent-desktop/releases/tags/{pinned_tag}"
-    let fetched_text = sync_release.fetch_text(release_url)
-    let decoded = match json.decode(fetched_text) {
-      Ok(found) => found
-      Err(_) => { return Ok(null) }
-    }
-    let document = match decoded.require(Map[Any]) {
-      Ok(found) => found
-      Err(_) => { return Ok(null) }
-    }
-    let tag = match document.get("tag_name") {
-      Ok(found) => found.require(Str) ?? ""
-      Err(_) => ""
-    }
-    return Ok(null) when !regex.compile("^v[0-9]+\\.[0-9]+\\.[0-9]+$")?.matches(tag)
-    let digest = match listed_asset(document, f"agent-desktop-{tag}-{arch}-apple-darwin.tar.gz") {
-      Ok(found) => found ?? ""
-      Err(_) => { return Ok(null) }
-    }
-    let at = if let found = digest.find(":") { found } else { return Ok(null) }
-    let expected = digest[at + 1..digest.count_chars()]
-    return Ok(null) when digest[0..at] != "sha256" or !regex.compile("^[0-9a-f]{64}$")?.matches(expected)
-    if pinned_sha != "" and expected != pinned_sha {
-      return Err(sync_locked.skip(site, "agent-desktop", f"pinned agent-desktop release {tag} lists a digest other than the pinned asset"))
-    }
-      return Ok(Release(tag: tag, expected: expected))
+  return Ok(null) when chosen == ""
+  let decoded = match json.decode(sync_release.fetch_text(f"https://api.github.com/repos/vercel-labs/agent-desktop/releases/tags/{chosen}")) {
+    Ok(found) => found
+    Err(_) => { return Ok(null) }
   }
-  # Unpinned: the SHA256SUMS digest was already verified above.
-  let candidate = f"agent-desktop-{pinned_tag}-{arch}-apple-darwin.tar.gz"
-  let sums = sync_release.fetch_text(f"https://github.com/vercel-labs/agent-desktop/releases/download/{pinned_tag}/SHA256SUMS")
-  let expected = sync_release.sums_for(sums, candidate)
-  if expected.count_chars() != 64 or !regex.compile("^[0-9a-fA-F]*$")?.matches(expected) {
-    return Ok(null)
+  let document = match decoded.require(Map[Any]) {
+    Ok(found) => found
+    Err(_) => { return Ok(null) }
   }
-  Ok(Release(tag: pinned_tag, expected: expected))
+  let tag = match document.get("tag_name") {
+    Ok(found) => found.require(Str) ?? ""
+    Err(_) => ""
+  }
+  return Ok(null) when !regex.compile("^v[0-9]+\\.[0-9]+\\.[0-9]+$")?.matches(tag)
+  let digest = match listed_asset(document, f"agent-desktop-{tag}-{arch}-apple-darwin.tar.gz") {
+    Ok(found) => found ?? ""
+    Err(_) => { return Ok(null) }
+  }
+  let at = if let found = digest.find(":") { found } else { return Ok(null) }
+  let expected = digest[at + 1..digest.count_chars()]
+  return Ok(null) when digest[0..at] != "sha256" or !regex.compile("^[0-9a-f]{64}$")?.matches(expected)
+  if pinned_sha != "" and expected != pinned_sha {
+    return Err(sync_locked.skip(site, "agent-desktop", f"pinned agent-desktop release {tag} lists a digest other than the pinned asset"))
+  }
+  Ok(Release(tag: tag, expected: expected))
 }
 
 proc prepare_directory(site: sync_locked.Site, directory: Path) -> Result[Unit, Error] {
@@ -999,7 +959,7 @@ proc install_desktop(site: sync_locked.Site) -> Result[sync_locked.Effect, Error
   if site.platform != "darwin" or arch != "aarch64" {
     return Err(sync_locked.skip(site, tool, f"desktop installation supports macOS 27+ arm64, not {site.platform}/{arch}"))
   }
-  if !version_at_least(mac_version(site), "27.0") { return Err(sync_locked.skip(site, tool, "macOS 27 or newer is required")) }
+  if !sync_release.version_at_least(mac_version(site), "27.0") { return Err(sync_locked.skip(site, tool, "macOS 27 or newer is required")) }
   let root = fp"{site.data}/agent-desktop-native"
   let launcher = fp"{site.dest}/agent-desktop"
   let current = fp"{root}/current"
@@ -1023,7 +983,7 @@ proc install_desktop(site: sync_locked.Site) -> Result[sync_locked.Effect, Error
     return unchecked(site, tool, "no stable macOS release with a usable SHA-256 digest")
   }
   let tag = found.tag
-  if !version_at_least(tag[1..tag.count_chars()], "1.3.1") {
+  if !sync_release.version_at_least(tag[1..tag.count_chars()], "1.3.1") {
     return unchecked(site, tool, f"latest release {tag} is older than the required v1.3.1")
   }
   let record = f"{tag}:{found.expected}"

@@ -485,7 +485,7 @@ proc pnpm_serve(c: xp.Case, o: Map[Str]) -> Result[Path, Error] {
   let text = if "metadata" in o { o.get("metadata")?.replace("@ASSET@", with: asset) } else { document(latest) }
   let listing = kit.release_file(c, "pnpm-latest.json", bytes.from_text(text))?
   kit.offer(c, kit.one(f"https://github.com/pnpm/pnpm/releases/download/{tag}/{asset}", kit.from_file(packed)))?
-  if option(o, "metadata_served", "yes") == "yes" { kit.feed(c, "pnpm/pnpm", [[tag, "2026-01-01T00:00:00Z"]])?; kit.offer(c, kit.one(f"https://api.github.com/repos/pnpm/pnpm/releases/tags/{tag}", kit.from_file(listing)))? }
+  if option(o, "metadata_served", "yes") == "yes" { kit.feed(c, "pnpm/pnpm", [[tag, "2026-01-01T00:00:00Z"], ["v9.99.0", "2026-01-02T00:00:00Z"], ["v99.0.0-alpha.0", "2026-01-03T00:00:00Z"]])?; kit.offer(c, kit.one(f"https://api.github.com/repos/pnpm/pnpm/releases/tags/{tag}", kit.from_file(listing)))? }
   Ok(packed)
 }
 
