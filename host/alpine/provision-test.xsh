@@ -1018,14 +1018,17 @@ einfo() { printf '%s\n' "$*"; }
 ewarn() { printf '%s\n' "$*" >&2; }
 . "$service"
 RC_SVCNAME=${SERVICE_NAME-}
-[ -z "${PIDFILE-}" ] || pidfile=$PIDFILE
+[ -z "${LATE_DIR-}" ] || { sleep 1; mkdir -p "$LATE_DIR"; } &
 "$@"
+status=$?
+wait
+exit $status
 """
 
 proc openrc_run(rig: Rig, box: Sand, service: Str, extra: Map[Str], action: Str) -> Result[prov_sys.Ran, Error] {
   let harness = fp"{box.dir}/harness.sh"
   harness.write(OPENRC_HARNESS)?
-  env (merged({PATH: env.get_or("PATH", "/usr/bin:/bin")?}, extra)) {
+  env (merged({PATH: f"{box.bin}:{env.get_or("PATH", "/usr/bin:/bin")?}"}, extra)) {
     exec(box.dir, ["/bin/sh", harness.display(), f"{rig.here}/services/{service}", action])?
   }
 }
@@ -1037,7 +1040,11 @@ proc cgroup_text(root: Str, relative: Str) -> Result[Str, Error] {
 proc experimental_cgroup_service(rig: Rig) -> Result[Unit, Error] {
   let box = sand(rig, "experimental-cgroup")?
   let owner = exec(box.dir, ["id", "-un"])?.stdout.trim()
-  let conf: Map[Str] = {SERVICE_NAME: "experimental-cgroup", experimental_root: box.root, experimental_owner: owner}
+  let mounts = fp"{box.dir}/mounts"
+  mounts.write(f"cgroup2 {box.root} cgroup2 rw,nosuid,nodev,noexec,relatime,nsdelegate 0 0\ntmpfs /tmp tmpfs rw 0 0\n")?
+  let mount_log = fp"{box.dir}/mount.log"
+  fake(box, "mount", f"printf '%s\\n' \"$*\" >> '{mount_log}'\n[ ! -e '{box.dir}/mount.fail' ]\n")?
+  let conf: Map[Str] = {SERVICE_NAME: "experimental-cgroup", experimental_root: box.root, experimental_owner: owner, experimental_mounts: mounts.display()}
   let started = openrc_run(rig, box, "experimental-cgroup", conf, "start")?
   expect(started.code == 0, f"start exited {started.code}: {started.stderr}")?
   let top = "experimental"
@@ -1051,6 +1058,23 @@ proc experimental_cgroup_service(rig: Rig) -> Result[Unit, Error] {
     expect(!fp"{box.root}/{top}/{class}/memory.max".exists()?, f"{class} must not set a memory limit of its own")?
   }
   print "ok: the tree carries the experimental limits and delegates the three classes"
+  same_list("the remount keeps nsdelegate", mount_log.read_text()?.lines(), [f"-o remount,nsdelegate,memory_recursiveprot {box.root}"])?
+  print "ok: the hierarchy is remounted once with memory_recursiveprot and the options it already had"
+
+  mounts.write(f"cgroup2 {box.root} cgroup2 rw,nsdelegate,memory_recursiveprot 0 0\n")?
+  mount_log.remove()?
+  let current = openrc_run(rig, box, "experimental-cgroup", conf, "start")?
+  expect(current.code == 0 and !mount_log.exists()?, "a hierarchy that already has memory_recursiveprot must not be remounted")?
+  mounts.write(f"cgroup2 {box.root} cgroup2 rw,nsdelegate 0 0\n")?
+  fp"{box.dir}/mount.fail".write("")?
+  let refused = openrc_run(rig, box, "experimental-cgroup", conf, "start")?
+  expect(refused.code != 0, "a failed remount must fail the start: the ctrs protection depends on it")?
+  mounts.write("tmpfs /tmp tmpfs rw 0 0\n")?
+  let elsewhere = openrc_run(rig, box, "experimental-cgroup", conf, "start")?
+  expect(elsewhere.code != 0, "a root that is not a cgroup2 mount must fail the start")?
+  mounts.write(f"cgroup2 {box.root} cgroup2 rw,nsdelegate,memory_recursiveprot 0 0\n")?
+  fp"{box.dir}/mount.fail".remove()?
+  print "ok: no remount when memory_recursiveprot is on; a failed remount or a foreign root fails the start"
 
   fp"{box.root}/{top}/bench/job".mkdir()?
   fp"{box.root}/{top}/bench/job/memory.max".write("2G\n")?
@@ -1089,26 +1113,34 @@ proc experimental_cgroup_task(rig: Rig) -> Result[Unit, Error] {
 }
 
 proc ctrs_protection(rig: Rig) -> Result[Unit, Error] {
-  let box = sand(rig, "ctrs-protection")?
-  fp"{box.root}/ctrs".mkdir()?
-  fp"{box.root}/openrc.ctrs/ctrs".mkdir(parents: true)?
-  fp"{box.root}/proc/4242".mkdir(parents: true)?
-  fp"{box.root}/pid".write("4242\n")?
-  let conf: Map[Str] = {SERVICE_NAME: "ctrs", CTRS_CGROUP_ROOT: box.root, CTRS_PROC: f"{box.root}/proc", PIDFILE: f"{box.root}/pid"}
-  let guarded = openrc_run(rig, box, "ctrs", conf, "start_post")?
-  expect(guarded.code == 0, f"start_post exited {guarded.code}: {guarded.stderr}")?
-  for cgroup in ["ctrs", "openrc.ctrs", "openrc.ctrs/ctrs"] {
-    same(f"{cgroup} memory.low", cgroup_text(box.root, f"{cgroup}/memory.low")?.trim(), "4G")?
-    same(f"{cgroup} cpu.weight", cgroup_text(box.root, f"{cgroup}/cpu.weight")?.trim(), "1000")?
+  let source = fp"{rig.here}/services/ctrs".read_text()?
+  expect("oom_score_adj" not in source, "the engine must keep the default oom_score_adj: containers inherit it")?
+  let protections = [["memory.low", "4G"], ["cpu.weight", "1000"]]
+
+  let late = sand(rig, "ctrs-late")?
+  fp"{late.root}/openrc.ctrs".mkdir(parents: true)?
+  let late_conf: Map[Str] = {SERVICE_NAME: "ctrs", CTRS_CGROUP_ROOT: late.root, CTRS_PROTECT_WAIT: "10", LATE_DIR: f"{late.root}/openrc.ctrs/ctrs"}
+  let waited = openrc_run(rig, late, "ctrs", late_conf, "start_post")?
+  expect(waited.code == 0, f"start_post exited {waited.code}: {waited.stderr}")?
+  for cgroup in ["openrc.ctrs", "openrc.ctrs/ctrs"] {
+    for pair in protections { same(f"{cgroup}/{pair[0]}", cgroup_text(late.root, f"{cgroup}/{pair[0]}")?.trim(), pair[1])? }
   }
-  same("the engine score", cgroup_text(box.root, "proc/4242/oom_score_adj")?.trim(), "-900")?
-  print "ok: the engine and its cgroups are protected"
+  print "ok: the container cgroup the agent creates after the start is protected once it appears"
+
+  let never = sand(rig, "ctrs-never")?
+  fp"{never.root}/openrc.ctrs".mkdir(parents: true)?
+  let never_conf: Map[Str] = {SERVICE_NAME: "ctrs", CTRS_CGROUP_ROOT: never.root, CTRS_PROTECT_WAIT: "1"}
+  let gave_up = openrc_run(rig, never, "ctrs", never_conf, "start_post")?
+  expect(gave_up.code == 0, "start_post must not fail the engine's start")?
+  contains("the warning", gave_up.stderr, "only the service cgroup is protected")?
+  for pair in protections { same(f"openrc.ctrs/{pair[0]}", cgroup_text(never.root, f"openrc.ctrs/{pair[0]}")?.trim(), pair[1])? }
+  expect(!fp"{never.root}/ctrs".exists()? and !fp"{never.root}/openrc.ctrs/ctrs".exists()?, "start_post must not create the container cgroups")?
+  print "ok: without container cgroups the service cgroup is protected and the start goes on"
 
   let bare = sand(rig, "ctrs-unprotected")?
-  let bare_conf: Map[Str] = {CTRS_CGROUP_ROOT: bare.root, CTRS_PROC: f"{bare.root}/proc", PIDFILE: f"{bare.root}/missing"}
-  let skipped = openrc_run(rig, bare, "ctrs", merged(conf, bare_conf), "start_post")?
+  let skipped = openrc_run(rig, bare, "ctrs", {SERVICE_NAME: "ctrs", CTRS_CGROUP_ROOT: bare.root, CTRS_PROTECT_WAIT: "0"}, "start_post")?
   expect(skipped.code == 0, f"a host without the cgroups must still start the engine: {skipped.stderr}")?
-  expect(!fp"{bare.root}/ctrs".exists()?, "start_post must not create the cgroups")?
+  expect(!fp"{bare.root}/openrc.ctrs".exists()?, "start_post must not create the service cgroup")?
   print "ok: a host without the cgroups starts the engine unprotected"
   Ok()
 }
