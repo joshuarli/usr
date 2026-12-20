@@ -19,7 +19,7 @@ provision_args() {
         for assignment in "$@"; do eval "export $assignment"; done
         uname() { printf 'Linux\n'; }
         . "$tmp/setup-lib.sh"
-        rootfs_type() { printf '%s\n' "${SETUP_ROOTFS_TYPE:-xfs}"; }
+        rootfs_type() { printf '%s\n' "xfs"; }
         ensure_edge() { :; }
         bootstrap_git() { :; }
         setup_github_ssh_key() { :; }
@@ -78,19 +78,35 @@ live_iso() {
 }
 
 : >"$tmp/live-iso.log"
+decline_disk=/dev/vda
+for candidate in /dev/disk0 /dev/sda /dev/nvme0n1; do
+    [ -b "$candidate" ] && { decline_disk=$candidate; break; }
+done
 status=0
-LIVE_ANSWER=NO LIVE_DISK=/dev/vda live_iso >/dev/null 2>&1 || status=$?
+out=$(LIVE_ANSWER=NO LIVE_DISK=$decline_disk live_iso 2>&1) || status=$?
 [ "$status" -ne 0 ] || fail "live ISO install proceeded without confirmation"
+case $out in
+*"installation not confirmed"*) ;;
+*) fail "live ISO install declined without the confirmation message: $out" ;;
+esac
 [ ! -s "$tmp/live-iso.log" ] || fail "live ISO install ran setup-alpine without confirmation"
 
 status=0
-LIVE_ANSWER=CONFIRM LIVE_DISK=relative/path live_iso >/dev/null 2>&1 || status=$?
+out=$(LIVE_ANSWER=CONFIRM LIVE_DISK=relative/path live_iso 2>&1) || status=$?
 [ "$status" -ne 0 ] || fail "live ISO install accepted a relative INSTALL_DISK"
+case $out in
+*"must be an absolute block device path"*) ;;
+*) fail "live ISO install refused a relative disk for the wrong reason: $out" ;;
+esac
 [ ! -s "$tmp/live-iso.log" ] || fail "live ISO install ran setup-alpine for a relative disk"
 
 status=0
-LIVE_ANSWER=CONFIRM LIVE_DISK=/dev/not-a-block-device live_iso >/dev/null 2>&1 || status=$?
+out=$(LIVE_ANSWER=CONFIRM LIVE_DISK=/dev/not-a-block-device live_iso 2>&1) || status=$?
 [ "$status" -ne 0 ] || fail "live ISO install accepted a non-block INSTALL_DISK"
+case $out in
+*"is not a block device"*) ;;
+*) fail "live ISO install refused a non-block disk for the wrong reason: $out" ;;
+esac
 [ ! -s "$tmp/live-iso.log" ] || fail "live ISO install ran setup-alpine for a non-block disk"
 
 args=$(provision_args INSTALL_MODE= USER_NAME=)

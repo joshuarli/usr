@@ -342,11 +342,7 @@ proc provisioning(rig: Rig, marks: List[Str]) -> Result[List[Str], Error> {
   must(rig, "rm /etc/profile.d/home-session.sh")?
   let managed = "/usr/local/bin/dwl /usr/local/bin/ghostty-custom /usr/local/share/home/ghostty-custom.tag /usr/local/bin/home-session /usr/local/bin/sudo /etc/init.d/home-runtime /etc/conf.d/home-runtime /etc/profile.d/home-session.sh /etc/clang*/clang.cfg /etc/clang*/clang++.cfg"
   must(rig, "INSTALL_MODE=desktop USER_NAME=josh sh /home/josh/usr/host/alpine/install.sh > /root/install.log 2>&1 || { cat /root/install.log; false; }", 2400000)?
-  if run_code(rig, "grep -qs intel /sys/class/drm/card0/device/uevent")? == 0 {
-    must(rig, "USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh", 120000)?
-  } else {
-    say("no Intel DRI device (TCG guest); skipping the desktop verify.sh GPU checks")?
-  }
+  verify_desktop(rig)?
   must(rig, f"stat -c '%n %Y %a' {managed} > /root/mtimes && cp /etc/apk/world /root/world.first")?
   must(rig, "INSTALL_MODE=desktop USER_NAME=josh sh /home/josh/usr/host/alpine/install.sh > /root/rerun.log 2>&1 || { cat /root/rerun.log; false; }", 600000)?
   must(rig, "! grep -E '^home: (added|regenerated|generated)' /root/rerun.log")?
@@ -355,6 +351,15 @@ proc provisioning(rig: Rig, marks: List[Str]) -> Result[List[Str], Error> {
   must(rig, "sha256sum -c -s /root/baseline")?
   poweroff(rig)?
   record(rig, "provisioning", marks, started)
+}
+
+## Run desktop verify.sh and require every failure to be a hardware check
+## (player shared libraries or VA-API H.264 decode), which need a real
+## Intel GPU; all other postconditions are mandatory.
+proc verify_desktop(rig: Rig) -> Result[Unit, Error> {
+  must(rig, "USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh > /root/verify-desktop.log 2>&1 || true")?
+  must(rig, "! grep -E '^  (failed|conflict) ' /root/verify-desktop.log | grep -vE 'player shared libraries resolve|VA-API H.264 decode available to user' | grep -q .")?
+  Ok()
 }
 
 ## The graphical session proof: reboot, log in on tty1, launch windows,
@@ -370,11 +375,7 @@ proc graphical(rig: Rig, marks: List[Str]) -> Result[List[Str], Error> {
   let started = time.monotonic()?
   boot(rig, [])?
   login(rig)?
-  if run_code(rig, "grep -qs intel /sys/class/drm/card0/device/uevent")? == 0 {
-    must(rig, "USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh", 120000)?
-  } else {
-    say("no Intel DRI device (TCG guest); skipping the desktop verify.sh GPU checks")?
-  }
+  verify_desktop(rig)?
   must(rig, "modprobe usbhid && modprobe hid_generic")?
   must(rig, "for i in $(seq 90); do tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q 'login:$' && break; sleep 1; done; tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q 'login:$'", 120000)?
   var logged_in = false
