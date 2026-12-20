@@ -10,7 +10,7 @@
    {
     "command": "plan",
     "counts": {
-     "apply": 51,
+     "apply": 52,
      "check": 0,
      "conflict": 0,
      "current": 3,
@@ -113,6 +113,11 @@
      {
       "detail": "missing fz",
       "name": "tool:fz",
+      "state": "apply"
+     },
+     {
+      "detail": "missing gdrive",
+      "name": "tool:gdrive",
       "state": "apply"
      },
      {

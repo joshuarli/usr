@@ -15,6 +15,7 @@ git
 python3
 uv
 gh
+gdrive
 zzz
 shuck
 vault

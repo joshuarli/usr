@@ -14,5 +14,6 @@
   "fx-worker": false,
   "muse": true,
   "deepseek": false,
-  "openrouter": true
+  "openrouter": true,
+  "vercel-token-pass": true
 }

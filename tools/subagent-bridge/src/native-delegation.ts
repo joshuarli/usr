@@ -1,6 +1,6 @@
 import { basename, join } from "node:path"
 import { existsSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
-import { tierForModel, PI_RUN_DEADLINE_MS, OPENROUTER_AGENT_NAMES, OPENROUTER_PROVIDER_ID, type Tier } from "./tier-policy.ts"
+import { tierForModel, PI_RUN_DEADLINE_MS, OPENROUTER_AGENT_NAMES, OPENROUTER_PROVIDER_ID, TOKEN_PASS_AGENT_NAMES, TOKEN_PASS_PROVIDER_ID, type Tier } from "./tier-policy.ts"
 
 export type Job = {
   cwd: string
@@ -161,6 +161,7 @@ export function dispatchParams(job: Job): Record<string, unknown> {
   const tier = role(job)
   let agent: string = tier
   if (job.model.providerID === OPENROUTER_PROVIDER_ID) agent = OPENROUTER_AGENT_NAMES[tier]
+  if (job.model.providerID === TOKEN_PASS_PROVIDER_ID) agent = TOKEN_PASS_AGENT_NAMES[tier]
   return {
     agent, task: job.prompt, async: true, cwd: job.cwd, worktree: false,
     model: job.model.providerID + "/" + job.model.id + ":" + job.model.variant,
