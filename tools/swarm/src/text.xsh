@@ -62,3 +62,8 @@ export pure escaped(text: Str) -> Str {
 export pure printable(text: Str) -> Str {
   rx"[^\x20-\x7e]".replace(text, with: "?")
 }
+
+## A path as a file system that ignores case and invisible characters sees it.
+export pure folded(name: Str) -> Str {
+  rx"[\x{200c}-\x{200f}\x{202a}-\x{202e}\x{206a}-\x{206f}\x{feff}]".replace(name, with: "").upper().lower()
+}

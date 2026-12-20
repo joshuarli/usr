@@ -46,8 +46,8 @@ Claude Code was chosen because it can refuse all of its own tools, a test can pr
 - It adds and changes only files and directories. Submodules are refused, because they name other repositories to fetch from.
 - It adds and changes no symbolic link. Links that the repository already had can stay or go.
 - It adds and changes no `.gitattributes` or `.lfsconfig`, at any depth. They choose which programs of your settings Git runs at a checkout, and where Git LFS connects.
-- It adds and changes nothing at or below your `core.hooksPath`, if that lies in the working tree. Your own settings are read for this.
-- No directory that it changes holds a file `HEAD`, in any case, because that can make the directory a bare repository, and Git would obey the settings in it.
+- It adds and changes nothing at or below the place where a working tree of the repository finds its hooks, if that lies in a working tree. That is `core.hooksPath` or `.git/hooks`. If a hook there is a link, this also holds for what it leads to, and for every link on the way. Your own settings are read for this, in each working tree.
+- No directory that it changes holds a file `HEAD`, in any case, because that can make the directory a bare repository, and Git would obey the settings in it. The same holds if the file lies there in one of your working trees, for example in a bare repository that Git ignores.
 - In no directory that it changes are two names equal when case and invisible characters are ignored, as macOS ignores them. No name there has a letter in pieces, such as `e` and a separate accent. XSH has no Unicode normalization, so other names that only normalization makes equal are not recognized. None of them equals a name of ASCII letters.
 
 A branch that needs one of these, such as a new link, has to be brought over by hand.
@@ -75,7 +75,7 @@ A small bundle can stand for endless work, so what is done with it here is limit
 
 On macOS only each single allocation is limited, not their sum. Git here runs with one thread and a delta cache of 16 MiB. The checks themselves took up to 412 MB of memory here, for 1,000 commits with ten changed directories each.
 
-Git starts with an environment made from nothing except `HOME`. A `GIT_DIR`, the user's `~/.gitconfig` and the system's settings have no effect, except that one command reads `core.hooksPath` from them. The settings of the `--into` repository itself apply, because they are yours.
+Git starts with an environment made from nothing except `HOME`. A `GIT_DIR`, the user's `~/.gitconfig` and the system's settings have no effect, except for the commands that look for your working trees and their hooks. The settings of the `--into` repository itself apply, because they are yours.
 
 ## What is proven and what is trusted
 
@@ -92,7 +92,7 @@ The design trusts, without proof:
 - **Claude Code's own switch.** Its process runs here, as you, with your model credential. Only its flags keep its tools away. A new version can change what they mean. agent-run fails a lane whose tool list shows any other tool.
 - **Managed settings and account connectors.** Settings that an organization manages for the account still apply, including hooks. Whether connectors of the account stay off was not tested with a real account, only that such a tool fails the lane if it is listed.
 - **Git on this machine.** It parses bundles that an agent made. The limits bound what it uses, but a flaw in its parser would be reached. So would one in its checkout, once you check the branch out.
-- **Your own hooks, filters and settings.** A branch cannot bring or change a hook or an attribute. But a program that you set up yourself, and that reads or runs files of the working tree, gets the branch's files after a checkout. Husky is an example: its hooks in `.husky/_` run the files in `.husky`. So are `include.path`, `core.fsmonitor` and a filter command that point into the working tree. Attributes that the repository already has apply to files that the branch adds.
+- **Your own hooks, filters and settings.** A branch cannot bring or change a hook or an attribute. But a program that you set up yourself, and that reads or runs files of the working tree, gets the branch's files after a checkout. Husky is an example: its hooks in `.husky/_` run the files in `.husky`. So are `include.path`, `core.fsmonitor`, `hook.NAME.command` and a filter command that point into the working tree. Attributes that the repository already has apply to files that the branch adds.
 - **boxes, the container engine and the kernel,** which separate the environment from its host.
 
 ## Limits

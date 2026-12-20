@@ -130,10 +130,11 @@ export proc fetch(target: environment.Environment, branch: Str, base: Str, into:
     if named.len() != 2 or named[1] != reference or !is_commit(named[0]) { return Err(environment.EnvironmentError.Refused(f"the bundle from {target.name} does not hold {branch} alone")) }
     let head = named[0]
     if head == base { return Err(environment.EnvironmentError.Refused(f"{branch} has no commit of its own: the bundle from {target.name} names the one it started from")) }
-    let hooks = [incoming.folded(place) for place in host_git.hook_places(repository)?]
+    let trees = host_git.working_trees(repository)?
+    let hooks = host_git.hook_places(repository, trees)?
     let quarantine = quarantined(bundle, base, reference, repository)?
     if host_git.said(quarantine, ["rev-parse", reference])?.trim() != head { return Err(environment.EnvironmentError.Refused(f"the bundle from {target.name} does not hold the commit that it names")) }
-    match incoming.check(quarantine, base, head, hooks) {
+    match incoming.check(quarantine, base, head, trees, hooks) {
       Ok(_) => {}
       Err(failure) => { return Err(environment.EnvironmentError.Refused(f"{branch} is refused: {failure.message}")) }
     }

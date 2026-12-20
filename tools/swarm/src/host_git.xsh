@@ -18,6 +18,8 @@ const MEMORY_KIB = "4194304"
 # Of what it prints, all of which is read into memory here. The lists of 16 MiB of directories take less.
 const OUTPUT_BYTES = 67108864
 const COMPLAINT_BYTES = 2000
+# As many as macOS and Linux follow at most.
+const MOST_LINKS = 40
 
 const WITHIN_LIMITS = r"""ulimit -v "$1" 2>/dev/null
 bytes=$2 kept=$3
@@ -83,29 +85,70 @@ export proc agrees(repository: Repository, words: List[Str]) -> Result[Bool, Err
   Ok(true)
 }
 
-# A path without links, as far as it exists.
-proc real(location: Path) -> Path {
-  if let Ok(found) = location.resolve() { return found }
-  if location.parent() == location { return location }
-  fp"{real(location.parent())}/{location.name()}"
+# What Git, with the owner's settings as at a checkout, says in a directory. These commands run no program.
+proc asked_there(repository: Repository, place: Str, words: List[Str]) -> Result[Ended, Error] {
+  let settings = [f"{name}={env.get(name) ?? ""}" for name in NAMES_OF_SETTINGS if env.get(name) is Ok(_)]
+  run_git(Repository(place: Path(place), scratch: repository.scratch, deadline: repository.deadline), settings, ["rev-parse"] + words, p"/dev/null")
 }
 
-## Where the owner's core.hooksPath lies in the repository's working trees, relative to their top. It is read with the
-## owner's settings, which Git will use at a checkout. Reading them runs nothing.
-export proc hook_places(repository: Repository) -> Result[List[Str], Error] {
-  let settings = [f"{name}={env.get(name) ?? ""}" for name in NAMES_OF_SETTINGS if env.get(name) is Ok(_)]
-  let ended = run_git(repository, settings, ["config", "-z", "--get-all", "--path", "core.hooksPath"], p"/dev/null")?
-  # It says with 1 that there is none.
-  if ended.code == 1 { return Ok([]) }
-  let values = as_text(checked(ended)?)?.split("\0")[..-1]
-  let trees = [line.split(" ", 1)[1] for line in said(repository, ["worktree", "list", "--porcelain", "-z"])?.split("\0") if line.starts_with("worktree ")]
-  var places: List[Str] = []
+proc line_of(ended: Ended) -> Result[Str, Error] { Ok(as_text(checked(ended)?)?.split("\n")[..-1].join("\n")) }
+
+## The tops of all working trees of a repository. Git lists the repository itself where it does not know the main one.
+export proc working_trees(repository: Repository) -> Result[List[Str], Error] {
+  let listed = [line.split(" ", 1)[1] for line in said(repository, ["worktree", "list", "--porcelain", "-z"])?.split("\0") if line.starts_with("worktree ")]
+  var trees: List[Str] = []
+  for place in [repository.place.display()] + listed {
+    if !Path(place).exists()? { continue }
+    let ended = asked_there(repository, place, ["--show-toplevel"])?
+    if ended.code != 0 and "must be run in a work tree" in ended.errors { continue }
+    let tree = line_of(ended)?
+    if tree not in trees { trees += [tree] }
+  }
+  Ok(trees)
+}
+
+# Each link on the way to a place, and the place without links as far as it exists. Who changes one of them changes what is found.
+proc passed(location: Str) -> Result[List[Str], Error] {
+  var found: List[Str] = []
+  var at: List[Str] = []
+  var ahead = location.split("/")
+  while !ahead.is_empty() {
+    let name = ahead[0]
+    ahead = ahead[1..]
+    if name in ["", "."] { continue }
+    if name == ".." {
+      at = at[..-1]
+      continue
+    }
+    let here = f"/{(at + [name]).join("/")}"
+    if Path(here).is_symlink() is Ok(true) and found.len() < MOST_LINKS {
+      found += [here]
+      let target = Path(here).readlink()?.display()
+      if target.starts_with("/") { at = [] }
+      ahead = target.split("/") + ahead
+    } else {
+      at += [name]
+    }
+  }
+  Ok(found + [f"/{at.join("/")}"])
+}
+
+## Where the hooks of these working trees lie inside of them, relative to their tops, in folded form and each with a /
+## at its end. Each tree can have its own core.hooksPath, and a hook can be a link to a file of the working tree.
+export proc hook_places(repository: Repository, trees: List[Str]) -> Result[List[Str], Error] {
+  var found: List[Str] = []
   for tree in trees {
-    for value in values {
-      let named = if value.starts_with("/") { Path(value) } else { fp"{tree}/{value}" }
-      for {top, found} in [{top: Path(tree).normalize(), found: named.normalize()}, {top: real(Path(tree)), found: real(named)}] {
-        if let Ok(place) = found.strip_prefix(top) { places += [if place.display() == "." { "" } else { place.display() }] }
-      }
+    let value = line_of(asked_there(repository, tree, ["--git-path", "hooks"])?)?
+    let way = passed(if value.starts_with("/") { value } else { f"{tree}/{value}" })?
+    found += way
+    if Path(way[-1]).is_dir() is Ok(true) {
+      for hook in fs.children(Path(way[-1]))? { found += passed(hook.path.display())? }
+    }
+  }
+  var places: List[Str] = []
+  for place in [text.folded(f"{place}/") for place in found] {
+    for top in [text.folded(f"{tree}/") for tree in trees] {
+      if place.starts_with(top) { places += [place.byte_slice(top.byte_len())] }
     }
   }
   Ok(places)

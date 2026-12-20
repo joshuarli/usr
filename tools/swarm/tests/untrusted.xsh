@@ -128,6 +128,13 @@ proc repositories(rig: Rig) -> Result[Unit, Error] {
   let said = brought(owned, "commit \"$(directory a \"$({ file HEAD; file config; directory refs $inner; } | tree)\" | tree)\"")?
   restore(rig)?
   expect(f"nor is what the owner has made into one: {said}", head in said)?
+  # What the owner's Git ignores is in no commit.
+  for where in ["here", "second"] {
+    let _ = shell(rig, f"cd \"$1/here\"; echo r.cache >>.git/info/exclude; git worktree add -q --detach ../second; git init -q --bare \"$1/{where}/r.cache\"")?
+    let said = brought(rig, "commit \"$(directory r.cache \"$(directory hooks $inner | tree)\" | tree)\"; commit $empty")?
+    let _ = shell(rig, "cd \"$1/here\"; rm -rf r.cache; git worktree remove --force ../second")?
+    expect(f"nor does one in {where} change: {said}", f"/{where}/r.cache/HEAD lies, which can make it {head}" in said)?
+  }
   print "ok: nothing that Git would take for a repository is accepted, at any depth or in any commit"
   Ok()
 }
@@ -175,11 +182,23 @@ proc hooks(rig: Rig) -> Result[Unit, Error] {
   for case in [[".githooks", ".GitHooks", "refused"], ["./x/../.GitHooks", ".githooks", "refused"], ["$1/here/.githooks", ".githooks", "refused"], ["~/../here/.githooks", ".githooks", "refused"], ["linked", "tools", "refused"], [".", "any", "refused"], [".githooks", ".githooks-not", ""]] {
     let _ = shell(rig, f"git -C \"$1/here\" config core.hooksPath \"{case[0]}\"")?
     let said = brought(rig, f"commit \"$(directory {case[1]} \"$(directory hooks \"$(file post-checkout | tree)\" | tree)\" | tree)\"; commit $empty")?
-    expect(f"hooks in {case[0]}, a change in {case[1]}: {said}", if case[2] == "" { said == "" } else { "where core.hooksPath of the repository finds hooks" in said })?
+    expect(f"hooks in {case[0]}, a change in {case[1]}: {said}", if case[2] == "" { said == "" } else { "where the repository finds its hooks" in said })?
   }
   let _ = shell(rig, "git -C \"$1/here\" config --unset core.hooksPath; rm -r \"$1/here/tools\" \"$1/here/linked\"; echo '[core] hooksPath = .githooks' >>\"$1/home/.gitconfig\"")?
   let said = brought(rig, "commit \"$(directory .githooks \"$(file post-checkout | tree)\" | tree)\"")?
-  expect(f"the owner's own settings count as well: {said}", "where core.hooksPath of the repository finds hooks" in said)?
+  expect(f"the owner's own settings count as well: {said}", "where the repository finds its hooks" in said)?
+  # Without core.hooksPath Git runs what .git/hooks has.
+  let usual = Rig(state: rig.state, base: rig.base, clean: rig.clean, hostile: rig.hostile.set("GIT_CONFIG_GLOBAL", "/dev/null"))
+  let _ = shell(rig, "cd \"$1/here\"; mkdir scripts lib; ln -s ../lib/run.sh scripts/hook.sh; echo : >lib/run.sh; ln -s ../../scripts/hook.sh .git/hooks/post-checkout")?
+  for change in ["directory scripts \"$(file hook.sh | tree)\"", "directory lib \"$(file run.sh | tree)\""] {
+    let said = brought(usual, f"commit \"$({change} | tree)\"; commit $empty")?
+    expect(f"a hook that is a link leads here: {change}: {said}", "where the repository finds its hooks" in said)?
+  }
+  expect("what is beside them can change", brought(usual, "commit \"$(directory scripts \"$(file other.sh | tree)\" | tree)\"")? == "")?
+  let _ = shell(rig, "cd \"$1/here\"; rm -r scripts lib .git/hooks/post-checkout; git worktree add -q --detach ../second; git config extensions.worktreeConfig true; git -C ../second config --worktree core.hooksPath .second")?
+  let other = brought(usual, "commit \"$(directory .second \"$(file post-checkout | tree)\" | tree)\"")?
+  let _ = shell(rig, "cd \"$1/here\"; git worktree remove --force ../second; git config --unset extensions.worktreeConfig")?
+  expect(f"another working tree has hooks of its own: {other}", "where the repository finds its hooks" in other)?
   print "ok: no hook that the repository would run is added or changed"
   Ok()
 }
@@ -212,7 +231,13 @@ printf '#!/bin/sh\nsleep 2\nexec "%s" "$@"\n' "$(command -v git)" >"$1/slow/git"
   expect(f"Git is not started for each of them, but {started.len()} times", started.len() < 25)?
   expect("each time with a limit on an allocation", [line for line in started if line != "GIT_ALLOC_LIMIT=128m"].is_empty())?
   for name in ["GIT_DIR", "GIT_WORK_TREE", "GIT_OBJECT_DIRECTORY", "GIT_CONFIG_COUNT"] { expect(f"and without {name} of the caller", [line for line in seen if line.starts_with(f"{name}=")].is_empty())? }
-  expect("only one reads the owner's settings, to find the hooks", [line for line in seen if line == "GIT_CONFIG_GLOBAL=/dev/null"].len() == started.len() - 1)?
+  expect("only three read the owner's settings, to find the working trees and the hooks", [line for line in seen if line == "GIT_CONFIG_GLOBAL=/dev/null"].len() == started.len() - 3)?
+  let _ = shell(rig, "cd \"$1\"; git clone -q --separate-git-dir=apart source parted; git clone -q --bare source bare.git; git -C bare.git worktree add -q --detach ../gone; rm -r gone")?
+  for {place, trees} in [{place: "parted", trees: [f"{rig.state}/parted"]}, {place: "bare.git", trees: []}] {
+    let repository = host_git.Repository(place: fp"{rig.state}/{place}", scratch: rig.state, deadline: time.monotonic()? + 60000000000)
+    let known = env (rig.hostile) { host_git.working_trees(repository) }?
+    expect(f"the working trees of {place} are known", known? == trees)?
+  }
   let large = shell(rig, "head -c 67108865 /dev/zero | git -C \"$1/other\" hash-object -w --stdin")?.trim()
   match host_git.said(host_git.Repository(place: fp"{rig.state}/other", scratch: rig.state, deadline: time.monotonic()? + 60000000000), ["cat-file", "blob", large]) {
     Ok(_) => expect("what Git prints is limited", false)?
