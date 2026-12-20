@@ -32,8 +32,8 @@ const STATE = [
 ]
 const KEY_TEXT_LIMIT = 1048576
 const KEY_LABELS = ["", "OPENSSH ", "RSA ", "EC ", "DSA ", "ENCRYPTED "]
-# A line break may be written as `\n`, as in the JSON of a cloud credential.
-const KEY_BODY = r"^([[:space:]]|\\[rn])+([A-Za-z0-9+/]{40}|Proc-Type: )"
+# A line break may be written as `\n` and a slash as `\/`, as in the JSON of a cloud credential. JSON within JSON has more backslashes.
+const KEY_BODY = r"^([[:space:]]|\\+[rn])+(([A-Za-z0-9+/]|\\+/){40}|Proc-Type: )"
 const SECTOR = 512
 const CHUNK = 4194304
 # Longer than anything that `scan` looks for, so that nothing is missed between two reads.

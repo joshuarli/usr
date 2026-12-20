@@ -283,6 +283,8 @@ proc private_key_tests() -> Result[Unit, Error] {
     key_text("OPENSSH "), key_text(""), key_text("RSA "), key_text("EC "), key_text("ENCRYPTED "), key_text("", line_break: "\r\n"),
     key_text("RSA ", next: "Proc-Type: 4,ENCRYPTED\n"),
     json.encode({private_key: key_text("")})?,
+    json.encode({credential: json.encode({private_key: key_text("")})?})?,
+    json.encode({private_key: key_text("", next: "MII/")})?.replace("/", with: "\\/"),
   ] {
     put(root, "srv/key", text)?
     same(f"a private key is found: {text}", sealed.findings(root)?.join("\n"), "private key srv/key")?
