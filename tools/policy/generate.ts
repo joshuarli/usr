@@ -182,7 +182,7 @@ function nativeFallback(policy: Policy): string {
   return `**Claude Code native subagents:** ${code("expert")} assignments use native subagents pinned to ${code(policy.claudeNative.expert.model)} with ${code(policy.claudeNative.expert.effort)} effort; if that model is unavailable the expert lane is blocked, never substituted.${god} ` +
     `When no approved bridge backend can run because it is unavailable or exhausted, ${tiers} use tier-matched native subagents with the same brief, worktree, scope, and independent verification: ${mappings}. ` +
     "A host or session whose environment sets `USR_DELEGATION=native`, such as a cloud environment without bridge providers, uses these native subagents directly; the runtime blocks bridge workers and provider probes while retaining local scope registration. " +
-    "Preserve partial work before relaunch. Register native lanes with `scope-check --register` and record their final check with `scope-check --lane`. No hook gates native subagents. Return to the bridge when capacity recovers, unless `USR_DELEGATION=native` is set."
+    "Preserve partial work before relaunch. Register native lanes with `scope-check --register` and record their final check with `scope-check --lane`. A hook denies a native `sonnet` subagent while a bridge route is available; it does not gate other native subagents. Return to the bridge when capacity recovers, unless `USR_DELEGATION=native` is set."
 }
 
 function codexNative(policy: Policy): string {

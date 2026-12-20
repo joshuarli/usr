@@ -124,7 +124,9 @@ The Pi fallback is a real subagent runtime, not a prompt-only coordination promi
 
 ## MCP tools
 
-`worker_model_check(cwd, tier)` reports the approved routes and current availability for the requested tier. `make policy` exports the approved policy offline without probing account availability.
+`worker_model_check(cwd, tier)` reports the approved routes and current availability for the requested tier. `make policy` exports the approved policy offline without probing account availability. A route whose quota is recorded as exhausted reports `available: false` with the time it resets.
+
+`subagent-bridge claude-agent-guard` is Claude Code's `PreToolUse` hook for the `Agent` tool. It denies a native `sonnet` subagent while `worker_model_check` shows an available route for both the mechanic and worker tiers. It allows every other model, sessions with `USR_DELEGATION=native`, and a disabled bridge. If the check fails, such as outside a Git repository, the command exits 1 and Claude Code runs the call.
 
 `worker_start(cwd, title, tier, scope, brief)` admits exactly one scoped assignment in a **clean linked worktree** at `<repo>/.work/wt/<name>`. It returns `usrw_*`; this means **admitted**, not complete. Its scope:
 

@@ -686,15 +686,22 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
       const dir = checkedRepositoryPath(cwd)
       if (!isBridgeTier(tierInput)) throw new Error("Unknown bridge tier")
       const plan = planFor(tierInput)
+      function processLane(target: ProcessTarget) {
+        return { backend: target.executor, ...target.selection, ...quotaOf(target, targetAvailable(target)) }
+      }
+      function quotaOf(target: ExhaustibleTarget, available: boolean): { available: boolean; issue?: string } {
+        const exhausted = activeExhaustion(dir, target)
+        return exhausted ? { available: false, issue: exhaustionLabel(target, exhausted) } : { available }
+      }
       if (plan.kind === "leaf") return { primary: targetEnabled(plan.target)
-        ? { backend: plan.target.executor, ...plan.target.selection, available: targetAvailable(plan.target) }
+        ? processLane(plan.target)
         : { backend: "none", model: null, available: false, issue: "No enabled routes for this tier in harnesses.json" }, fallback: null }
       const terminalPin = "terminal" in plan && plan.terminal !== undefined ? plan.terminal
         : plan.kind === "fx-fallback" ? plan.pi.find(pin => pin.providerID === "openrouter") : undefined
       const enabledPi = plan.pi.filter(pin => (plan.kind !== "fx-fallback" || pin !== terminalPin) && bridgePiProviderEnabled(pin.providerID, switches))
       const piLanes = await Promise.all(enabledPi.map(async model => {
         if (model.providerID === "openrouter") return { backend: "pi", model, available: false, issue: "OpenRouter ZDR/budget preflight required at admission" }
-        try { return { backend: "pi", ...(await api(model).modelCheck(dir)) } }
+        try { return { backend: "pi", model, ...quotaOf({ executor: "pi", selection: model }, (await api(model).modelCheck(dir)).available) } }
         catch (error) { return { backend: "pi", model, available: false, issue: String(error) } }
       }))
       const piLane = piLanes[0] ?? null
@@ -711,11 +718,11 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
           : "The expert lane admits only its pinned provider; when it is disabled or unavailable, admission is blocked without fallback.",
       }
       const codexLane = codexBridgeWorkerEnabled(switches)
-        ? { backend: "codex", ...plan.codex, available: targetAvailable({ executor: "codex", selection: plan.codex }) } : null
+        ? processLane({ executor: "codex", selection: plan.codex }) : null
       const fxTarget = plan.kind === "fx-fallback" ? { executor: "fx" as const, selection: plan.fx }
         : fxTargetFor(plan)
       const fxLane = fxTarget
-        ? { backend: "fx", ...fxTarget.selection, available: targetAvailable(fxTarget) } : null
+        ? processLane(fxTarget) : null
       const lanes = (plan.kind === "fx-fallback" ? [fxLane, codexLane, ...piLanes, terminalLane]
         : plan.kind === "codex-last" ? [...piLanes, codexLane, fxLane, terminalLane] : [codexLane, ...piLanes])
         .filter(lane => lane !== null)

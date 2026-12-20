@@ -19,6 +19,7 @@ import { FX_CAPABILITIES, type FxAdapter } from "../src/fx.ts"
 import { PI_RUN_DEADLINE_MS } from "../src/tier-policy.ts"
 import type { PiPort } from "../src/bridge.ts"
 import { activeWorktreeOwner, claimWorktree } from "../src/worktree-lease.ts"
+import { ExhaustionStore } from "../src/exhaustion.ts"
 import { supervisorTempRoot, writeAdmission } from "../src/pi-supervisor.ts"
 import { processStartTime, type CommandRun } from "../src/process-run.ts"
 
@@ -604,6 +605,20 @@ test("cancel releases a blocked_admission lease unless a Pi run is live in the w
     const cancelled = await bridge.cancel(f.cwd, id)
     assert.deepEqual([cancelled.released, cancelled.interrupted], [true, false])
     assert.equal(activeWorktreeOwner(stateDir(f.cwd), f.cwd), null)
+  } finally { f.close() }
+})
+
+test("model check reports an exhausted route as unavailable with its reset time", async () => {
+  const f = fixture()
+  try {
+    const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), noCodex, undefined, undefined, undefined, gateClosed)
+    const go = { executor: "pi", providerID: "opencode-go", id: "deepseek-v4.1-flash" } as const
+    const before = await bridge.modelCheck(f.cwd, "worker") as { pi_fallback: { available: boolean } }
+    assert.equal(before.pi_fallback.available, true)
+    await new ExhaustionStore(stateDir(f.cwd)).record(go, "429 usage limit; try again in 2 hours")
+    const after = await bridge.modelCheck(f.cwd, "worker") as { pi_fallback: { available: boolean; issue: string } }
+    assert.equal(after.pi_fallback.available, false)
+    assert.match(after.pi_fallback.issue, /exhausted until .*usage limit/)
   } finally { f.close() }
 })
 

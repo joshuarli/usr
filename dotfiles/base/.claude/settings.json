@@ -85,6 +85,16 @@
             "timeout": 5
           }
         ]
+      },
+      {
+        "matcher": "Agent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$HOME/.local/bin/subagent-bridge\" claude-agent-guard",
+            "timeout": 20
+          }
+        ]
       }
     ],
     "PostToolUse": [
