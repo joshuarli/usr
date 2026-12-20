@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync, renameSync, unlinkSync, lstatSync, realpat
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { POLICY, DEVIN_FREE_MODEL, DEVIN_FUSION_MODEL, isBannedModel, fxConnection, type Route } from "../subagent-bridge/src/policy.ts"
-import { isTier, PI_RUN_DEADLINE_MS, FX_TOOL_NAMES, type Tier, type BridgeTier } from "../subagent-bridge/src/tier-policy.ts"
+import { isTier, PI_RUN_DEADLINE_MS, FX_TOOL_NAMES, TOKEN_PASS_MODEL_ID, TOKEN_PASS_PROVIDER_ID, type Tier, type BridgeTier } from "../subagent-bridge/src/tier-policy.ts"
 import { gateGenerate } from "./claim.ts"
 import { HARNESS_IDS, bridgeEnabled as bridgeSwitchEnabled, harnessEnabled, HARNESS_LABELS, piProviderEnabled, type HarnessId } from "../subagent-bridge/src/harnesses.ts"
 import { CAPABILITY_STATUSES, capabilityDefinitions, capabilityEvidenceTable, capabilityTable } from "../subagent-bridge/src/capabilities.ts"
@@ -32,11 +32,27 @@ const PROFILE = "dotfiles/base/.pi/agent"
 export const TEMPLATE_PATHS = ["tools/policy/templates/pi-settings.json", "tools/policy/templates/pi-models.json"] as const
 const [PI_SETTINGS_SOURCE, PI_MODELS_SOURCE] = TEMPLATE_PATHS
 const PI_MODELS_SCHEMA = "https://pi.dev/schemas/models.schema.json"
-const PI_MODELS_PROVIDER = "opencode-go"
-const PI_MODELS_BASE_URL = "https://opencode.ai/inference/go/openai/v1"
-const PI_MODELS_API = "openai-responses"
-const PI_MODELS_IDS = ["muse-ember-1.1"] as const
-const PI_MODELS_FIELDS = ["id", "name", "api", "baseUrl", "reasoning", "input", "cost", "contextWindow", "maxTokens", "thinkingLevelMap"] as const
+/** The only entries the Pi models overlay may add, by provider, in template order. Each entry is
+ * verified against its provider; the overlay can never carry credentials or provider-wide settings. */
+const PI_MODELS_OVERLAY = {
+  "opencode-go": {
+    api: "openai-responses",
+    baseUrl: "https://opencode.ai/inference/go/openai/v1",
+    ids: ["muse-ember-1.1"],
+    fields: ["id", "name", "api", "baseUrl", "reasoning", "input", "cost", "contextWindow", "maxTokens", "thinkingLevelMap"],
+    compat: null,
+  },
+  // The pinned Pi runtime's bundled Gateway catalog predates the Token Pass checkpoint.
+  [TOKEN_PASS_PROVIDER_ID]: {
+    api: "anthropic-messages",
+    baseUrl: "https://ai-gateway.vercel.sh",
+    ids: [TOKEN_PASS_MODEL_ID],
+    fields: ["id", "name", "api", "baseUrl", "reasoning", "input", "compat", "cost", "contextWindow", "maxTokens"],
+    compat: { allowEmptySignature: true },
+  },
+} as const satisfies Record<string, {
+  api: string; baseUrl: string; ids: readonly string[]; fields: readonly string[]; compat: Readonly<Record<string, boolean>> | null
+}>
 const PI_MODELS_COST_FIELDS = ["input", "output", "cacheRead", "cacheWrite"] as const
 const PI_MODELS_EFFORTS = ["minimal", "low", "medium", "high", "xhigh", "max"] as const
 const LABELS = { codex: "Codex", pi: "Pi", fx: "FX" } as const
@@ -539,55 +555,61 @@ function piModels(policy: Policy, source: string): string {
   if (Object.keys(root).sort().join(",") !== "$schema,providers" || root.$schema !== PI_MODELS_SCHEMA)
     throw new Error("Invalid Pi models overlay: template must define only the Pi models schema and providers")
   const providers = object(root.providers, "Pi models providers")
-  if (Object.keys(providers).join(",") !== PI_MODELS_PROVIDER)
-    throw new Error("Invalid Pi models overlay: only the opencode-go provider overlay is permitted")
-  const provider = object(providers[PI_MODELS_PROVIDER], "Pi models opencode-go provider")
-  if (Object.keys(provider).join(",") !== "models")
-    throw new Error("Invalid Pi models overlay: provider entry may only list models")
-  if (!Array.isArray(provider.models) || provider.models.length !== PI_MODELS_IDS.length)
-    throw new Error("Invalid Pi models overlay: expected the pinned model entries")
-  for (const [index, entry] of provider.models.entries()) {
-    const model = object(entry, "Pi models model")
-    const keys = Object.keys(model)
-    if (keys.length !== PI_MODELS_FIELDS.length || PI_MODELS_FIELDS.some(key => !keys.includes(key)))
-      throw new Error("Invalid Pi models overlay: model fields do not match the permitted schema")
-    const expectedId = PI_MODELS_IDS[index]
-    if (model.id !== expectedId) throw new Error(`Invalid Pi models overlay: unexpected model ${String(model.id)}`)
-    code(expectedId)
-    if (isBannedModel(expectedId, policy.bannedModels)) throw new Error(`Invalid Pi models overlay: prohibited model ${expectedId}`)
-    if (typeof model.name !== "string" || !model.name.trim())
-      throw new Error("Invalid Pi models overlay: model name is required")
-    if (model.api !== PI_MODELS_API) throw new Error("Invalid Pi models overlay: model api must be openai-responses")
-    if (model.baseUrl !== PI_MODELS_BASE_URL)
-      throw new Error("Invalid Pi models overlay: model baseUrl must match the verified OpenCode Go endpoint")
-    if (model.reasoning !== true) throw new Error("Invalid Pi models overlay: reasoning must be true")
-    if (!Array.isArray(model.input) || model.input.length !== 2 || model.input[0] !== "text" || model.input[1] !== "image")
-      throw new Error("Invalid Pi models overlay: model input must be text and image")
-    const cost = object(model.cost, "Pi models cost")
-    if (Object.keys(cost).length !== PI_MODELS_COST_FIELDS.length || PI_MODELS_COST_FIELDS.some(key => !(key in cost)))
-      throw new Error("Invalid Pi models overlay: cost fields must be input, output, cacheRead and cacheWrite")
-    let inputRate = 0
-    let outputRate = 0
-    for (const field of PI_MODELS_COST_FIELDS) {
-      const value = cost[field]
-      if (typeof value !== "number" || !Number.isFinite(value) || value < 0)
-        throw new Error(`Invalid Pi models overlay: invalid cost ${field}`)
-      if (field === "input") inputRate = value
-      if (field === "output") outputRate = value
+  if (Object.keys(providers).join(",") !== Object.keys(PI_MODELS_OVERLAY).join(","))
+    throw new Error(`Invalid Pi models overlay: only the ${Object.keys(PI_MODELS_OVERLAY).join(" and ")} provider overlays are permitted`)
+  for (const [providerID, spec] of Object.entries(PI_MODELS_OVERLAY)) {
+    const provider = object(providers[providerID], `Pi models ${providerID} provider`)
+    if (Object.keys(provider).join(",") !== "models")
+      throw new Error("Invalid Pi models overlay: provider entry may only list models")
+    if (!Array.isArray(provider.models) || provider.models.length !== spec.ids.length)
+      throw new Error("Invalid Pi models overlay: expected the pinned model entries")
+    for (const [index, entry] of provider.models.entries()) {
+      const model = object(entry, "Pi models model")
+      const keys = Object.keys(model)
+      const fields: readonly string[] = spec.fields
+      if (keys.length !== fields.length || fields.some(key => !keys.includes(key)))
+        throw new Error("Invalid Pi models overlay: model fields do not match the permitted schema")
+      const expectedId = spec.ids[index]
+      if (model.id !== expectedId) throw new Error(`Invalid Pi models overlay: unexpected model ${String(model.id)}`)
+      code(expectedId)
+      if (isBannedModel(expectedId, policy.bannedModels)) throw new Error(`Invalid Pi models overlay: prohibited model ${expectedId}`)
+      if (typeof model.name !== "string" || !model.name.trim())
+        throw new Error("Invalid Pi models overlay: model name is required")
+      if (model.api !== spec.api) throw new Error(`Invalid Pi models overlay: model api must be ${spec.api}`)
+      if (model.baseUrl !== spec.baseUrl)
+        throw new Error(`Invalid Pi models overlay: model baseUrl must match the verified ${providerID} endpoint`)
+      if (spec.compat !== null && JSON.stringify(model.compat) !== JSON.stringify(spec.compat))
+        throw new Error(`Invalid Pi models overlay: compat must be ${JSON.stringify(spec.compat)}`)
+      if (model.reasoning !== true) throw new Error("Invalid Pi models overlay: reasoning must be true")
+      if (!Array.isArray(model.input) || model.input.length !== 2 || model.input[0] !== "text" || model.input[1] !== "image")
+        throw new Error("Invalid Pi models overlay: model input must be text and image")
+      const cost = object(model.cost, "Pi models cost")
+      if (Object.keys(cost).length !== PI_MODELS_COST_FIELDS.length || PI_MODELS_COST_FIELDS.some(key => !(key in cost)))
+        throw new Error("Invalid Pi models overlay: cost fields must be input, output, cacheRead and cacheWrite")
+      let inputRate = 0
+      let outputRate = 0
+      for (const field of PI_MODELS_COST_FIELDS) {
+        const value = cost[field]
+        if (typeof value !== "number" || !Number.isFinite(value) || value < 0)
+          throw new Error(`Invalid Pi models overlay: invalid cost ${field}`)
+        if (field === "input") inputRate = value
+        if (field === "output") outputRate = value
+      }
+      if (inputRate <= 0 || outputRate <= 0)
+        throw new Error("Invalid Pi models overlay: paid model cost must be positive")
+      const { contextWindow, maxTokens } = model
+      if (typeof contextWindow !== "number" || !Number.isSafeInteger(contextWindow) || contextWindow < 1 ||
+          typeof maxTokens !== "number" || !Number.isSafeInteger(maxTokens) || maxTokens < 1 || maxTokens >= contextWindow)
+        throw new Error("Invalid Pi models overlay: invalid contextWindow or maxTokens")
+      if (!fields.includes("thinkingLevelMap")) continue
+      const thinking = object(model.thinkingLevelMap, "Pi models thinkingLevelMap")
+      const levels = Object.keys(thinking)
+      if (levels.length !== PI_MODELS_EFFORTS.length + 1 || !("off" in thinking) || PI_MODELS_EFFORTS.some(level => !(level in thinking)))
+        throw new Error("Invalid Pi models overlay: thinkingLevelMap must cover every Pi level")
+      if (thinking.off !== null) throw new Error("Invalid Pi models overlay: off must be hidden")
+      for (const effort of PI_MODELS_EFFORTS)
+        if (thinking[effort] !== effort) throw new Error(`Invalid Pi models overlay: invalid thinking level ${effort}`)
     }
-    if (inputRate <= 0 || outputRate <= 0)
-      throw new Error("Invalid Pi models overlay: paid model cost must be positive")
-    const { contextWindow, maxTokens } = model
-    if (typeof contextWindow !== "number" || !Number.isSafeInteger(contextWindow) || contextWindow < 1 ||
-        typeof maxTokens !== "number" || !Number.isSafeInteger(maxTokens) || maxTokens < 1 || maxTokens >= contextWindow)
-      throw new Error("Invalid Pi models overlay: invalid contextWindow or maxTokens")
-    const thinking = object(model.thinkingLevelMap, "Pi models thinkingLevelMap")
-    const levels = Object.keys(thinking)
-    if (levels.length !== PI_MODELS_EFFORTS.length + 1 || !("off" in thinking) || PI_MODELS_EFFORTS.some(level => !(level in thinking)))
-      throw new Error("Invalid Pi models overlay: thinkingLevelMap must cover every Pi level")
-    if (thinking.off !== null) throw new Error("Invalid Pi models overlay: off must be hidden")
-    for (const effort of PI_MODELS_EFFORTS)
-      if (thinking[effort] !== effort) throw new Error(`Invalid Pi models overlay: invalid thinking level ${effort}`)
   }
   return JSON.stringify(root, null, 2) + "\n"
 }

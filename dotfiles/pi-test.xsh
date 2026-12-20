@@ -187,8 +187,14 @@ proc agree(policy: Policy) -> Result[Unit, Error] {
   xsh_test.expect(!fp"{profile}/agents/muse-worker.md".exists()?, "Muse worker profile is retired")?
   let model_settings = json.decode(fp"{profile}/models.json".read_text()?)?.require(Map[Any])?
   let model_providers = model_settings.get("providers")?.require(Map[Any])?
-  xsh_test.same_int("Pi models provider count", model_providers.len(), 1)?
-  xsh_test.expect("opencode-go" in model_providers, "Pi models providers must only overlay opencode-go")?
+  xsh_test.same_int("Pi models provider count", model_providers.len(), 2)?
+  xsh_test.expect("opencode-go" in model_providers and "vercel-ai-gateway" in model_providers, "Pi models providers must only overlay opencode-go and vercel-ai-gateway")?
+  let gateway_entries = model_providers.get("vercel-ai-gateway")?.require(Map[Any])?.get("models")?.require(List[Any])?
+  xsh_test.same_int("Pi Gateway overlay entries", gateway_entries.len(), 1)?
+  let gateway_entry = gateway_entries[0].require(Map[Any])?
+  xsh_test.same("Pi Gateway overlay model", gateway_entry.get("id")?.require(Str)?, "deepseek/deepseek-v4.1-flash-1214")?
+  xsh_test.same("Pi Gateway overlay base URL", gateway_entry.get("baseUrl")?.require(Str)?, "https://ai-gateway.vercel.sh")?
+  xsh_test.expect("apiKey" not in gateway_entry and "headers" not in gateway_entry, "Pi Gateway overlay carries credentials")?
   let model_provider = model_providers.get("opencode-go")?.require(Map[Any])?
   xsh_test.same_int("Pi models provider field count", model_provider.len(), 1)?
   xsh_test.expect("models" in model_provider, "Pi models provider may only list models")?

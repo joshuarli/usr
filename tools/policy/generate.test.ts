@@ -94,7 +94,7 @@ test("managed Pi interactive default matches the owner-selected OpenCode Go High
   }
 })
 
-test("Pi models overlay adds provider-verified muse-ember-1.1 without credentials or baseline overrides", () => {
+test("Pi models overlay adds provider-verified muse-ember-1.1 and the Token Pass checkpoint without credentials or baseline overrides", () => {
   const f = fixture()
   try {
     const outputs = renderOutputs(f.root)
@@ -104,7 +104,7 @@ test("Pi models overlay adds provider-verified muse-ember-1.1 without credential
     const config = JSON.parse(text)
     assert.deepEqual(Object.keys(config), ["$schema", "providers"])
     assert.equal(config.$schema, "https://pi.dev/schemas/models.schema.json")
-    assert.deepEqual(Object.keys(config.providers), ["opencode-go"])
+    assert.deepEqual(Object.keys(config.providers), ["opencode-go", "vercel-ai-gateway"])
     const provider = config.providers["opencode-go"]
     assert.deepEqual(Object.keys(provider), ["models"])
     assert.deepEqual(provider.models, [{
@@ -119,6 +119,18 @@ test("Pi models overlay adds provider-verified muse-ember-1.1 without credential
       maxTokens: 270000,
       thinkingLevelMap: { off: null, minimal: "minimal", low: "low", medium: "medium", high: "high", xhigh: "xhigh", max: "max" },
     }])
+    assert.deepEqual(config.providers["vercel-ai-gateway"], { models: [{
+      id: "deepseek/deepseek-v4.1-flash-1214",
+      name: "DeepSeek V4.1 Flash 1214",
+      api: "anthropic-messages",
+      baseUrl: "https://ai-gateway.vercel.sh",
+      reasoning: true,
+      input: ["text", "image"],
+      compat: { allowEmptySignature: true },
+      cost: { input: 0.3, output: 1.2, cacheRead: 0.007, cacheWrite: 0 },
+      contextWindow: 1048576,
+      maxTokens: 262144,
+    }] })
     assert.doesNotMatch(text, /apiKey|headers|sk-[A-Za-z0-9]|-free/)
     assert.deepEqual(writeOutputs(f.root, outputs), [])
   } finally { f.close() }
@@ -134,6 +146,7 @@ test("malformed Pi models overlays fail closed before writing projections", () =
     const valid = JSON.parse(readFileSync(templatePath, "utf8")) as OverlayConfig
     const model = (config: OverlayConfig) => config.providers["opencode-go"].models[0]
     const provider = (config: OverlayConfig) => config.providers["opencode-go"]
+    const gateway = (config: OverlayConfig) => config.providers["vercel-ai-gateway"].models[0]
     const scenarios: [string, (config: OverlayConfig) => void][] = [
       ["provider credentials", config => { Reflect.set(provider(config), "apiKey", "fixture-only") }],
       ["provider base URL", config => { Reflect.set(provider(config), "baseUrl", "https://gateway.example/v1") }],
@@ -149,6 +162,13 @@ test("malformed Pi models overlays fail closed before writing projections", () =
       ["missing field", config => { Reflect.deleteProperty(model(config), "maxTokens") }],
       ["extra field", config => { Reflect.set(model(config), "compat", { sessionAffinityFormat: "openai-nosession" }) }],
       ["hidden supported effort", config => { model(config).thinkingLevelMap.max = null }],
+      ["missing Token Pass provider", config => { Reflect.deleteProperty(config.providers, "vercel-ai-gateway") }],
+      ["unexpected Token Pass model", config => { Reflect.set(gateway(config), "id", "deepseek/deepseek-v4.1-flash-1017") }],
+      ["Token Pass credentials", config => { Reflect.set(gateway(config), "apiKey", "fixture-only") }],
+      ["non-native Gateway endpoint", config => { Reflect.set(gateway(config), "baseUrl", "https://gateway.example") }],
+      ["Token Pass wire protocol", config => { Reflect.set(gateway(config), "api", "openai-completions") }],
+      ["Token Pass compat", config => { Reflect.set(gateway(config), "compat", { allowEmptySignature: false }) }],
+      ["Token Pass thinking override", config => { Reflect.set(gateway(config), "thinkingLevelMap", { off: null }) }],
     ]
     for (const [name, mutate] of scenarios) {
       const config = structuredClone(valid)

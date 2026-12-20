@@ -32,6 +32,32 @@
           }
         }
       ]
+    },
+    "vercel-ai-gateway": {
+      "models": [
+        {
+          "id": "deepseek/deepseek-v4.1-flash-1214",
+          "name": "DeepSeek V4.1 Flash 1214",
+          "api": "anthropic-messages",
+          "baseUrl": "https://ai-gateway.vercel.sh",
+          "reasoning": true,
+          "input": [
+            "text",
+            "image"
+          ],
+          "compat": {
+            "allowEmptySignature": true
+          },
+          "cost": {
+            "input": 0.3,
+            "output": 1.2,
+            "cacheRead": 0.007,
+            "cacheWrite": 0
+          },
+          "contextWindow": 1048576,
+          "maxTokens": 262144
+        }
+      ]
     }
   }
 }
