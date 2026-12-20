@@ -22,7 +22,7 @@ type Update = {missing: List[Str], content: Str}
 const MODULES = ["tun", "tcp_bbr"]
 const CTRS_DATA_DIR = "/var/lib/ctrs"
 # What a control-plane host does without: anything to build with, run containers with, or reach GitHub with.
-const DEVELOPMENT = ["rustup", "github-key", "ctrs", "clang-config", "tools"]
+const DEVELOPMENT = ["rustup", "github-key", "ctrs", "experimental-cgroup", "clang-config", "tools"]
 const FOOT = ["foot", "foot-extra-terminfo"]
 
 proc fail(message: Str) -> Result[Unit, Error] {
@@ -188,6 +188,33 @@ proc github_key_apply(c: prov_sys.Context) -> Result[Unit, Error] {
 
 pure ctrs_service(c: prov_sys.Context) -> prov_sys.Managed {
   sourced(c, "/etc/init.d/ctrs", 0o755, here_source(c, "services/ctrs"))
+}
+
+pure experimental_service(c: prov_sys.Context) -> prov_sys.Managed {
+  sourced(c, "/etc/init.d/experimental-cgroup", 0o755, here_source(c, "services/experimental-cgroup"))
+}
+
+pure experimental_conf(c: prov_sys.Context) -> prov_sys.Managed {
+  rendered(c, "/etc/conf.d/experimental-cgroup", 0o644, "experimental_owner=\"" + c.user.name + "\"\n")
+}
+
+proc experimental_probe(c: prov_sys.Context) -> Result[prov_sys.Probe, Error] {
+  let conf = experimental_conf(c)
+  let result = prov_sys.managed_probe(c, conf)?
+  if result.conflict and prov_sys.is_file(conf.path)? {
+    return Ok(prov_sys.clash(f"{conf.path} delegates the tree to a different user or was not written by home; remove it to provision {c.user.name}"))
+  }
+  Ok(prov_sys.combined([
+    result,
+    prov_sys.managed_probe(c, experimental_service(c))?,
+    prov_sys.service_probe(c, "experimental-cgroup", "default", true)?,
+  ]))
+}
+
+proc experimental_apply(c: prov_sys.Context) -> Result[Unit, Error] {
+  prov_sys.managed_apply(c, experimental_conf(c))?
+  prov_sys.managed_apply(c, experimental_service(c))?
+  prov_sys.ensure_service(c, "experimental-cgroup", "default", true)
 }
 
 pure ctrs_launcher(c: prov_sys.Context) -> prov_sys.Managed {
@@ -767,6 +794,7 @@ export proc probe_of(c: prov_sys.Context, t: dag.Task) -> Result[prov_sys.Probe,
     "sudo-shim" => prov_sys.managed_probe(c, sudo_shim(c))
     "github-key" => github_key_probe(c)
     "ctrs" => ctrs_probe(c)
+    "experimental-cgroup" => experimental_probe(c)
     "clang-config" => clang_probe(c)
     "install-mode" => install_mode_probe(c)
     "dotfiles" => dotfiles_probe(c)
@@ -811,6 +839,7 @@ export proc apply_of(c: prov_sys.Context, t: dag.Task) -> Result[Unit, Error] {
     "sudo-shim" => prov_sys.managed_apply(c, sudo_shim(c))
     "github-key" => github_key_apply(c)
     "ctrs" => ctrs_apply(c)
+    "experimental-cgroup" => experimental_apply(c)
     "clang-config" => clang_apply(c)
     "install-mode" => prov_sys.managed_apply(c, install_mode_file(c))
     "dotfiles" => {
@@ -952,6 +981,7 @@ export proc graph(c: prov_sys.Context) -> Result[List[dag.Task], Error] {
     dag.task("sudo-shim", ["doas"], "sudo-shim", []),
     dag.task("github-key", [], "github-key", []),
     dag.task("ctrs", ["packages"], "ctrs", []),
+    dag.task("experimental-cgroup", ["packages"], "experimental-cgroup", []),
     dag.task("clang-config", ["packages"], "clang-config", []),
     dag.task("install-mode", [], "install-mode", []),
     dag.task("dotfiles", ["install-mode"], "dotfiles", []),

@@ -1001,6 +1001,118 @@ proc ctrs_launcher_and_service(rig: Rig) -> Result[Unit, Error] {
   Ok()
 }
 
+# A shell that stands in for OpenRC and the kernel: it supplies the helpers openrc-run
+# provides and gives each cgroup directory the control files the kernel creates.
+const OPENRC_HARNESS = r"""service=$1; shift
+mkdir() {
+  command mkdir "$@" || return 1
+  for dir; do
+    case $dir in -*) continue ;; esac
+    for control in cgroup.procs cgroup.threads cgroup.subtree_control; do : >>"$dir/$control"; done
+  done
+}
+ebegin() { :; }
+eend() { return "$1"; }
+eerror() { printf '%s\n' "$*" >&2; }
+einfo() { printf '%s\n' "$*"; }
+ewarn() { printf '%s\n' "$*" >&2; }
+. "$service"
+RC_SVCNAME=${SERVICE_NAME-}
+[ -z "${PIDFILE-}" ] || pidfile=$PIDFILE
+"$@"
+"""
+
+proc openrc_run(rig: Rig, box: Sand, service: Str, extra: Map[Str], action: Str) -> Result[prov_sys.Ran, Error] {
+  let harness = fp"{box.dir}/harness.sh"
+  harness.write(OPENRC_HARNESS)?
+  env (merged({PATH: env.get_or("PATH", "/usr/bin:/bin")?}, extra)) {
+    exec(box.dir, ["/bin/sh", harness.display(), f"{rig.here}/services/{service}", action])?
+  }
+}
+
+proc cgroup_text(root: Str, relative: Str) -> Result[Str, Error] {
+  fp"{root}/{relative}".read_text()
+}
+
+proc experimental_cgroup_service(rig: Rig) -> Result[Unit, Error] {
+  let box = sand(rig, "experimental-cgroup")?
+  let owner = exec(box.dir, ["id", "-un"])?.stdout.trim()
+  let conf: Map[Str] = {SERVICE_NAME: "experimental-cgroup", experimental_root: box.root, experimental_owner: owner}
+  let started = openrc_run(rig, box, "experimental-cgroup", conf, "start")?
+  expect(started.code == 0, f"start exited {started.code}: {started.stderr}")?
+  let top = "experimental"
+  for pair in [["memory.max", "24G"], ["memory.high", "22G"], ["memory.swap.max", "0"], ["cpu.weight", "50"], ["pids.max", "32768"],
+               ["cgroup.subtree_control", "+cpu +memory +pids"], ["niceforge/memory.max", "16G"],
+               ["niceforge/cgroup.subtree_control", "+cpu +memory +pids"]] {
+    same(f"{top}/{pair[0]}", cgroup_text(box.root, f"{top}/{pair[0]}")?.trim(), pair[1])?
+  }
+  for class in ["bench", "agent", "qualification"] {
+    same(f"{class} controllers", cgroup_text(box.root, f"{top}/{class}/cgroup.subtree_control")?.trim(), "+cpu +memory +pids")?
+    expect(!fp"{box.root}/{top}/{class}/memory.max".exists()?, f"{class} must not set a memory limit of its own")?
+  }
+  print "ok: the tree carries the experimental limits and delegates the three classes"
+
+  fp"{box.root}/{top}/bench/job".mkdir()?
+  fp"{box.root}/{top}/bench/job/memory.max".write("2G\n")?
+  let again = openrc_run(rig, box, "experimental-cgroup", conf, "start")?
+  expect(again.code == 0, f"a second start exited {again.code}: {again.stderr}")?
+  let stopped = openrc_run(rig, box, "experimental-cgroup", conf, "stop")?
+  expect(stopped.code == 0, f"stop exited {stopped.code}: {stopped.stderr}")?
+  same("a task budget", cgroup_text(box.root, f"{top}/bench/job/memory.max")?.trim(), "2G")?
+  same("the limit after stop", cgroup_text(box.root, f"{top}/memory.max")?.trim(), "24G")?
+  print "ok: starting again changes nothing and stop leaves the tree and its tasks"
+
+  let stranger = sand(rig, "experimental-cgroup-owner")?
+  let other: Map[Str] = {experimental_root: stranger.root, experimental_owner: "no-such-user-here"}
+  let unknown = openrc_run(rig, stranger, "experimental-cgroup", merged(conf, other), "start")?
+  expect(unknown.code != 0, "an unknown owner must fail the start")?
+  expect(!fp"{stranger.root}/{top}".exists()?, "an unknown owner must leave nothing behind")?
+  print "ok: an unknown owner is refused before anything is created"
+  Ok()
+}
+
+proc experimental_cgroup_task(rig: Rig) -> Result[Unit, Error] {
+  let box = sand(rig, "experimental-task")?
+  fake(box, "rc-update", "if [ \"$1\" = show ]; then echo experimental-cgroup; fi\nexit 0\n")?
+  fake(box, "rc-service", "exit 0\n")?
+  let c = context(rig, box.root, "server", "x86_64")?
+  let packages = fixed(box, "packages", [], "installed", 0, "installed", 0)?
+  let task = dag.task("experimental-cgroup", ["packages"], "experimental-cgroup", [])
+  let first = env (path_with(box)?) { prov_tasks.run_graph(c, [packages, task], 1)? }?
+  same("the first run", [f"{item.name}:{item.state}" for item in first if item.name == "experimental-cgroup"].join(","), "experimental-cgroup:applied")?
+  expect(fp"{box.root}/etc/init.d/experimental-cgroup".read_bytes()? == fp"{rig.here}/services/experimental-cgroup".read_bytes()?, "the service is not the managed one")?
+  same("the delegated user", fp"{box.root}/etc/conf.d/experimental-cgroup".read_text()?, "experimental_owner=\"josh\"\n")?
+  let second = env (path_with(box)?) { prov_tasks.run_graph(c, [packages, task], 1)? }?
+  same("the rerun", [f"{item.name}:{item.state}" for item in second if item.name == "experimental-cgroup"].join(","), "experimental-cgroup:current")?
+  print "ok: the provisioner installs the service for the configured user and a rerun changes nothing"
+  Ok()
+}
+
+proc ctrs_protection(rig: Rig) -> Result[Unit, Error] {
+  let box = sand(rig, "ctrs-protection")?
+  fp"{box.root}/ctrs".mkdir()?
+  fp"{box.root}/openrc.ctrs/ctrs".mkdir(parents: true)?
+  fp"{box.root}/proc/4242".mkdir(parents: true)?
+  fp"{box.root}/pid".write("4242\n")?
+  let conf: Map[Str] = {SERVICE_NAME: "ctrs", CTRS_CGROUP_ROOT: box.root, CTRS_PROC: f"{box.root}/proc", PIDFILE: f"{box.root}/pid"}
+  let guarded = openrc_run(rig, box, "ctrs", conf, "start_post")?
+  expect(guarded.code == 0, f"start_post exited {guarded.code}: {guarded.stderr}")?
+  for cgroup in ["ctrs", "openrc.ctrs", "openrc.ctrs/ctrs"] {
+    same(f"{cgroup} memory.low", cgroup_text(box.root, f"{cgroup}/memory.low")?.trim(), "4G")?
+    same(f"{cgroup} cpu.weight", cgroup_text(box.root, f"{cgroup}/cpu.weight")?.trim(), "1000")?
+  }
+  same("the engine score", cgroup_text(box.root, "proc/4242/oom_score_adj")?.trim(), "-900")?
+  print "ok: the engine and its cgroups are protected"
+
+  let bare = sand(rig, "ctrs-unprotected")?
+  let bare_conf: Map[Str] = {CTRS_CGROUP_ROOT: bare.root, CTRS_PROC: f"{bare.root}/proc", PIDFILE: f"{bare.root}/missing"}
+  let skipped = openrc_run(rig, bare, "ctrs", merged(conf, bare_conf), "start_post")?
+  expect(skipped.code == 0, f"a host without the cgroups must still start the engine: {skipped.stderr}")?
+  expect(!fp"{bare.root}/ctrs".exists()?, "start_post must not create the cgroups")?
+  print "ok: a host without the cgroups starts the engine unprotected"
+  Ok()
+}
+
 proc merged(first: Map[Str], second: Map[Str]) -> Map[Str] {
   var found = first
   for key in second.keys() { found[key] = second.get(key) ?? "" }
@@ -1094,9 +1206,9 @@ proc auth_key_handling(rig: Rig) -> Result[Unit, Error] {
 }
 
 const GOLDEN_SERVER = ["apk-index", "doas", "github-key", "install-mode", "packages", "sudo-shim", "dotfiles", "cpu-policy", "rustup", "ctrs",
-                       "clang-config", "kernel-modules", "boot-config", "tools", "sysctl", "login-hook", "tailscale"]
+                       "experimental-cgroup", "clang-config", "kernel-modules", "boot-config", "tools", "sysctl", "login-hook", "tailscale"]
 const GOLDEN_DESKTOP = ["apk-index", "doas", "github-key", "install-mode", "packages", "sudo-shim", "dotfiles", "cpu-policy", "rustup", "ctrs",
-                        "clang-config", "kernel-modules", "boot-config", "desktop-packages", "tools", "sysctl", "udev", "dwl", "ghostty", "helium",
+                        "experimental-cgroup", "clang-config", "kernel-modules", "boot-config", "desktop-packages", "tools", "sysctl", "udev", "dwl", "ghostty", "helium",
                         "volume", "home-session", "home-runtime", "login-hook", "bridge", "home-runtime-conf", "seat", "tailscale"]
 
 proc graph_order_matches_graphlib(rig: Rig) -> Result[Unit, Error] {
@@ -1222,6 +1334,9 @@ proc suite(rig: Rig) -> Result[List[Str], Error] {
   failed = note(failed, "ctrs engine", ctrs_engine(rig))
   failed = note(failed, "ctrs variants", ctrs_variants(rig))
   failed = note(failed, "ctrs launcher and service", ctrs_launcher_and_service(rig))
+  failed = note(failed, "experimental cgroup service", experimental_cgroup_service(rig))
+  failed = note(failed, "experimental cgroup task", experimental_cgroup_task(rig))
+  failed = note(failed, "ctrs protection", ctrs_protection(rig))
   failed = note(failed, "user default", user_default(rig))
   failed = note(failed, "auth key handling", auth_key_handling(rig))
   Ok(failed)

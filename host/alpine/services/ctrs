@@ -1,5 +1,6 @@
 #!/sbin/openrc-run
 # From joshuarli/ctrs examples/openrc/ctrs at 1c5b4cbca8317d52aaf52ff1fc48aafe05b44393.
+# Local addition: start_post protects the engine from the experimental cgroup tree.
 
 description="ctrs container engine (Docker Engine API on a local Unix socket)"
 
@@ -7,6 +8,8 @@ description="ctrs container engine (Docker Engine API on a local Unix socket)"
 : "${CTRS_DATA_DIR:=/var/lib/ctrs/engine}"
 : "${CTRS_SOCKET:=/run/ctrs/docker.sock}"
 : "${CTRS_SOCKET_GROUP:=ctrs}"
+: "${CTRS_CGROUP_ROOT:=/sys/fs/cgroup}"
+: "${CTRS_PROC:=/proc}"
 
 command="$CTRS_BIN"
 command_args="daemon"
@@ -24,6 +27,20 @@ depend() {
 start_pre() {
 	export CTRS_DATA_DIR CTRS_SOCKET CTRS_SOCKET_GROUP
 	checkpath --directory --mode 0755 /run/ctrs
+}
+
+# Containers keep memory and CPU ahead of /sys/fs/cgroup/experimental, and the
+# engine is the last process the kernel kills. A host without these cgroups
+# starts the engine unprotected, with a warning.
+start_post() {
+	local cg pid
+	for cg in "$CTRS_CGROUP_ROOT/ctrs" "$CTRS_CGROUP_ROOT/openrc.${RC_SVCNAME}" "$CTRS_CGROUP_ROOT/openrc.${RC_SVCNAME}/ctrs"; do
+		[ -d "$cg" ] || continue
+		echo 4G >"$cg/memory.low" && echo 1000 >"$cg/cpu.weight" || ewarn "cannot protect $cg"
+	done
+	pid=$(cat "$pidfile" 2>/dev/null) || return 0
+	echo -900 >"$CTRS_PROC/$pid/oom_score_adj" || ewarn "cannot protect the engine process $pid"
+	return 0
 }
 
 # The agent moves the daemon into a ctrs-host leaf of the service cgroup and
