@@ -168,6 +168,24 @@ proc fetch_file(url: Str, dest: Path) -> Bool {
   }
 }
 
+proc release_document(text: Str, version: Str) -> GithubRelease? {
+  let parsed: Result[GithubRelease?, Error] = try {
+    let release = json.decode(text)?.require(Map[Any])?
+    let assets = release.get("assets")?.require(List[Any])?
+    GithubRelease(version: version, assets: assets)
+  }
+  parsed ?? null
+}
+
+# The API's latest release, which GitHub never makes a prerelease or a draft.
+proc api_latest_release(repo: Str, prefix: Str) -> GithubRelease? {
+  let text = sync_release.fetch_text(f"https://api.github.com/repos/{repo}/releases/latest")
+  let named: Result[Str, Error] = try { json.decode(text)?.require(Map[Any])?.get("tag_name")?.require(Str)? }
+  let tag = named ?? ""
+  if !regex.compile(f"^{prefix}{VERSION_CORE}$")?.matches(tag) { return null }
+  release_document(text, tag[prefix.count_chars()..])
+}
+
 proc github_release(tool: Str) -> GithubRelease? {
   let repo = if tool == "codex" { "openai/codex" } else { "anomalyco/opencode" }
   let prefix = if tool == "codex" { "rust-v" } else { "v" }
@@ -177,14 +195,11 @@ proc github_release(tool: Str) -> GithubRelease? {
   for tag in sync_release.release_tags(f"https://github.com/{repo}/releases.atom", prefix, "")? {
     if !regex.compile(f"^{prefix}{VERSION_CORE}$")?.matches(tag) { continue }
     let text = sync_release.fetch_text(f"https://api.github.com/repos/{repo}/releases/tags/{tag}")
-    let parsed: Result[GithubRelease?, Error] = try {
-      let release = json.decode(text)?.require(Map[Any])?
-      let assets = release.get("assets")?.require(List[Any])?
-      GithubRelease(version: tag[prefix.count_chars()..], assets: assets)
-    }
-    if let found = parsed ?? null { return found }
+    if let found = release_document(text, tag[prefix.count_chars()..]) { return found }
   }
-  null
+  # The feed lists only the newest ten releases; a run of prereleases can fill it
+  # with no stable tag, so only then ask the API which release is latest.
+  api_latest_release(repo, prefix)
 }
 
 proc latest_release(site: sync_locked.Site, tool: Str) -> Result[GithubRelease, Error] {
