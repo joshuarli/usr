@@ -357,7 +357,7 @@ proc provisioning(rig: Rig, marks: List[Str]) -> Result[List[Str], Error> {
 ## (player shared libraries or VA-API H.264 decode), which need a real
 ## Intel GPU; all other postconditions are mandatory.
 proc verify_desktop(rig: Rig) -> Result[Unit, Error> {
-  must(rig, "USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh > /root/verify-desktop.log 2>&1 || true")?
+  must(rig, "USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh > /root/verify-desktop.log 2>&1 || true", 600000)?
   must(rig, "! grep -E '^  (failed|conflict) ' /root/verify-desktop.log | grep -vE 'player shared libraries resolve|VA-API H.264 decode available to user' | grep -q .")?
   Ok()
 }
