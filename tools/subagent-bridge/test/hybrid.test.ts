@@ -19,6 +19,7 @@ import { FX_CAPABILITIES, type FxAdapter } from "../src/fx.ts"
 import { PI_RUN_DEADLINE_MS } from "../src/tier-policy.ts"
 import type { PiPort } from "../src/bridge.ts"
 import { activeWorktreeOwner, claimWorktree } from "../src/worktree-lease.ts"
+import { ExhaustionStore } from "../src/exhaustion.ts"
 import { supervisorTempRoot, writeAdmission } from "../src/pi-supervisor.ts"
 import { processStartTime, type CommandRun } from "../src/process-run.ts"
 
@@ -572,6 +573,54 @@ test("an untracked file beside a credit failure blocks fallback as partial work"
     assert.equal(result.state, "blocked_partial_work")
     assert.deepEqual(result.changed_paths, ["stray.txt"])
     assert.equal(piCreates(m.calls).length, 0)
+  } finally { f.close() }
+})
+
+test("an admission that no route accepts leaves the worktree startable", async () => {
+  const f = fixture()
+  try {
+    const m = fake(f.cwd)
+    m.omitGo()
+    const blocked = makeHybridBridge(piAdapter(m.api), noCodex, undefined, undefined, undefined, gateClosed)
+    await assert.rejects(blocked.start(f.cwd, "one", "worker", f.scope, "Edit README"), /unavailable/)
+    assert.equal(piCreates(m.calls).length, 0)
+    assert.equal(activeWorktreeOwner(stateDir(f.cwd), f.cwd), null)
+    const started = await makeHybridBridge(piAdapter(m.api), m.command).start(f.cwd, "two", "worker", f.scope, "Edit README")
+    assert.equal(activeWorktreeOwner(stateDir(f.cwd), f.cwd), started.session_id)
+  } finally { f.close() }
+})
+
+test("cancel releases a blocked_admission lease unless a Pi run is live in the worktree", async () => {
+  const f = fixture()
+  try {
+    const m = fake(f.cwd)
+    let live: string[] = []
+    const api = { ...m.api, active: async () => live, prompt: async () => { throw new Error("worker did not launch") } }
+    const bridge = makeHybridBridge(piAdapter(api), noCodex)
+    await assert.rejects(bridge.start(f.cwd, "one", "worker", f.scope, "Edit README"), /worktree lease retained/)
+    const id = activeWorktreeOwner(stateDir(f.cwd), f.cwd)!
+    assert.equal((await bridge.status(f.cwd, id)).state, "blocked_admission")
+    live = ["ses_fixture"]
+    await assert.rejects(bridge.cancel(f.cwd, id), /Pi run is live/)
+    assert.equal(activeWorktreeOwner(stateDir(f.cwd), f.cwd), id)
+    live = []
+    const cancelled = await bridge.cancel(f.cwd, id)
+    assert.deepEqual([cancelled.released, cancelled.interrupted], [true, false])
+    assert.equal(activeWorktreeOwner(stateDir(f.cwd), f.cwd), null)
+  } finally { f.close() }
+})
+
+test("model check reports an exhausted route as unavailable with its reset time", async () => {
+  const f = fixture()
+  try {
+    const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), noCodex, undefined, undefined, undefined, gateClosed)
+    const go = { executor: "pi", providerID: "opencode-go", id: "deepseek-v4.1-flash" } as const
+    const before = await bridge.modelCheck(f.cwd, "worker") as { pi_fallback: { available: boolean } }
+    assert.equal(before.pi_fallback.available, true)
+    await new ExhaustionStore(stateDir(f.cwd)).record(go, "429 usage limit; try again in 2 hours")
+    const after = await bridge.modelCheck(f.cwd, "worker") as { pi_fallback: { available: boolean; issue: string } }
+    assert.equal(after.pi_fallback.available, false)
+    assert.match(after.pi_fallback.issue, /exhausted until .*usage limit/)
   } finally { f.close() }
 })
 

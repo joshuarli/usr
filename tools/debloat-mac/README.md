@@ -36,7 +36,7 @@ cargo run -- coverage <atlas.json>
 cargo run -- unknown <atlas.json>
 cargo run -- catalog-check
 cargo test                                        # 83 tests
-python3 catalog/merge.py                          # regenerate catalog/merged.json from shards
+cargo run -- catalog-merge --build 27.2.1-26B131 <shard.json>...  # print the merged catalog
 ```
 
 ## Live baseline (read-only, this host, 2026-12-19)

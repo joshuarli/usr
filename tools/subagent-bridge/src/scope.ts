@@ -3,6 +3,8 @@ import type { Tier } from "./tier-policy.ts"
 const ATTEMPT_LIMITS = [1, 2] as const
 type AttemptLimit = (typeof ATTEMPT_LIMITS)[number]
 const PATH_LIMIT = 512
+const STOP_LIMIT = 2000
+const STOP_ITEMS = 20
 
 /** The public scope contract and its decoder share the same limits and field set. */
 export const SCOPE_SCHEMA = {
@@ -14,7 +16,10 @@ export const SCOPE_SCHEMA = {
       description: "Exact files or directory prefixes ending in /; empty only for scout" },
     acceptance_proof: { type: "string", minLength: 1, maxLength: 2000, pattern: "\\S" },
     attempt_limit: { type: "integer", enum: ATTEMPT_LIMITS },
-    stop_on: { type: "string", minLength: 1, maxLength: 2000, pattern: "\\S" },
+    stop_on: { anyOf: [
+      { type: "string", minLength: 1, maxLength: STOP_LIMIT, pattern: "\\S" },
+      { type: "array", minItems: 1, maxItems: STOP_ITEMS, items: { type: "string", minLength: 1, maxLength: STOP_LIMIT, pattern: "\\S" } },
+    ], description: "Stop conditions: one string, or a list of at most " + STOP_ITEMS + " that is joined with \"; \" and at most " + STOP_LIMIT + " characters in total" },
   },
   required: ["base_revision", "writable_paths", "acceptance_proof", "attempt_limit", "stop_on"],
   additionalProperties: false,
@@ -25,7 +30,6 @@ const REVISION_LENGTH = Number(PROPERTIES.base_revision.pattern.match(/\{(\d+)\}
 const MAX_WRITABLE_PATHS = PROPERTIES.writable_paths.maxItems
 const MAX_PATH_LENGTH = PROPERTIES.writable_paths.items.maxLength
 const MAX_PROOF_LENGTH = PROPERTIES.acceptance_proof.maxLength
-const MAX_STOP_LENGTH = PROPERTIES.stop_on.maxLength
 const ATTEMPT_LIMIT_EXPECTATION = ATTEMPT_LIMITS.join(" or ")
 
 const SPECS = {
@@ -46,7 +50,7 @@ const SPECS = {
     example: ATTEMPT_LIMITS[0],
   },
   stop_on: {
-    expectation: "one non-empty string of at most " + MAX_STOP_LENGTH + " characters",
+    expectation: "one non-empty string, or a list of at most " + STOP_ITEMS + " non-empty strings, of at most " + STOP_LIMIT + " characters in total",
     example: "Stop on: ambiguity; new dependency; ...",
   },
 } as const
@@ -88,6 +92,12 @@ export function requiredText(value: unknown, name: string, max = 2000): string {
 function isAttemptLimit(value: unknown): value is AttemptLimit {
   return ATTEMPT_LIMITS.some(limit => value === limit)
 }
+function stopText(value: unknown): string | null {
+  const items = Array.isArray(value) ? value : [value]
+  if (!isStringList(items) || !items.length || items.length > STOP_ITEMS || items.some(item => !item.trim())) return null
+  const text = items.join("; ")
+  return text.length > STOP_LIMIT ? null : text
+}
 function isStringList(value: unknown): value is string[] {
   return Array.isArray(value) && value.every(item => typeof item === "string")
 }
@@ -125,9 +135,8 @@ export function parseScope(value: unknown, tier: Tier, expectedRevision?: string
   if (typeof value.acceptance_proof !== "string" || !value.acceptance_proof.trim() || value.acceptance_proof.length > fields.acceptance_proof.maxLength)
     throw new Error(fieldError("acceptance_proof", undefined, value.acceptance_proof))
   const acceptance_proof = value.acceptance_proof
-  if (typeof value.stop_on !== "string" || !value.stop_on.trim() || value.stop_on.length > fields.stop_on.maxLength)
-    throw new Error(fieldError("stop_on", undefined, value.stop_on))
-  const stop_on = value.stop_on
+  const stop_on = stopText(value.stop_on)
+  if (stop_on === null) throw new Error(fieldError("stop_on", undefined, value.stop_on))
   if (!isAttemptLimit(value.attempt_limit)) throw new Error(fieldError("attempt_limit", undefined, value.attempt_limit))
   return { base_revision, writable_paths, acceptance_proof, attempt_limit: value.attempt_limit, stop_on }
 }

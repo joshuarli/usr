@@ -141,7 +141,7 @@ const SKILL_PATHS = ["dotfiles/base/.agents/skills/", ".agents/skills/", "tools/
 const CONTRACT_PROJECTIONS = ["dotfiles/base/.copilot/copilot-instructions.md",
   "dotfiles/base/.config/devin/AGENTS.md", "dotfiles/base/.config/muse/AGENTS.md", "dotfiles/base/.config/opencode/AGENTS.md",
   "dotfiles/base/.dsh/AGENTS.md", "dotfiles/base/.fx/AGENTS.md", "dotfiles/base/.gemini/config/AGENTS.md", "dotfiles/base/.pi/agent/AGENTS.md"]
-const CONTRACTS = ["dotfiles/base/.agents/instructions/", "dotfiles/base/.codex/AGENTS.override.md", "dotfiles/base/.claude/CLAUDE.md",
+const CONTRACTS = ["dotfiles/base/.agents/instructions/", "dotfiles/base/.omp/agent/", "dotfiles/base/.codex/AGENTS.override.md", "dotfiles/base/.claude/CLAUDE.md",
   @CONTRACT_PROJECTIONS]
 const GENERATED_POLICY = [@CONTRACT_PROJECTIONS, "dotfiles/base/.agents/instructions/lean.md", "dotfiles/base/.agents/instructions/lean.claude.md",
   "dotfiles/base/.agents/instructions/normal.claude.md", "dotfiles/base/.agents/instructions/AGENTS.md",
@@ -458,6 +458,8 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("ruff", [PYTHON], ["uvx", RUFF, "check", "{file}"], ["*.py"], needs: ["uvx"], per_file: true, lint: true),
     chk("ty", [PYTHON], ["uvx", TY, "check", "{file}"], ["*.py"], needs: ["uvx"], per_file: true, lint: true),
     chk("ty-config", [Area(label: "Python type-checker configuration (`ty.toml`)")], ["uvx", TY, "check"], ["ty.toml"], needs: ["uvx"], lint: true),
+    chk("markdown-deleted-paths", [MARKDOWN], ["dotfiles/base/.local/bin/mdtool", "refs", "--untracked", "--quiet", "--ignore", "R001", "--ignore", "R002",
+      "--ignore", "R003", "--ignore", "R004", "--ignore", "R005", "--ignore", "R006"], ["*"], lint: true),
     chk("markdown-links", [MARKDOWN], ["dotfiles/base/.local/bin/mdtool", "links", "--untracked", "{file}"], ["*.md"], per_file: true),
     chk("hook-fastpath", [HOOK_FASTPATH], ["sh", "tools/hook-fastpath/tests/test.sh"], ["tools/hook-fastpath/", "harnesses.json",
       "dotfiles/base/.claude/settings.json", "dotfiles/base/.codex/config.toml", "dotfiles/base/.config/devin/",
@@ -515,7 +517,7 @@ const COSTS: Map[Int] = {
   "xsh-tools-bundles": 115, "xsh-tools-harness-a": 110, bridge: 100, "xsh-tools-harness-b": 95, "xsh-tools-pi": 90, "xsh-tools-node": 88, "xsh-acquire": 87,
   "agent-run": 70, "xsh-tools-release": 60, "sync-checks": 45, "xsh-uninstall": 40, "xsh-integration": 38, "xsh-recovery": 35, mail: 34,
   "session-supervisor": 33, "xsh-fleet": 31, "xsh-ownership": 28, experiment: 26, "code-mode-journey": 25, "harness-lean": 22, "xsh-concurrency": 22,
-  "skills-campaign": 18, "code-mode-admission": 14, todo: 14, instructions: 12, usage: 12, "policy-generator": 11, "disk-pressure": 10,
+  "skills-campaign": 18, "code-mode-admission": 14, todo: 14, instructions: 12, usage: 12, "markdown-deleted-paths": 11, "policy-generator": 11, "disk-pressure": 10,
 }
 const SHORT = 3
 
@@ -538,6 +540,6 @@ export const SUITE = [
   "xsh-bridge-worker", "xsh-auth", "xsh-pi-tasks", "xsh-host", "xsh-rollback", "pi-git-guard", "actions-lock", "workflow-lint-parity",
   "workflow-lint", "pi-profile", "policy-generated", "policy-generator", "devin-provider", "orchestrate",
   "instructions", "sbx", "reset-agents", "pre-push", "pre-push-checks", "python-allowlist", "python-allowlist-test", "xsh-fs-lint",
-  "xsh-fs-lint-test", "worktree-remove", "disk-pressure", "pi-disk-pressure", "campaign-closeout", "claude-osc7577", "zsh-shim", "zshenv", "mdtool-suite", "decide",
+  "xsh-fs-lint-test", "worktree-remove", "disk-pressure", "pi-disk-pressure", "campaign-closeout", "claude-osc7577", "zsh-shim", "zshenv", "mdtool-suite", "markdown-deleted-paths", "decide",
   "session", "agent-run", "skills", "project-skills", "standards", "wol", "wifi",
 ]

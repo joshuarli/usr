@@ -57,6 +57,7 @@ Audit commands write nothing and use no network. Their only subprocess is read-o
 | R004 | warn | An invoked script path in a command is not tracked. |
 | R005 | note | A path or script likely belongs to another repo or is created by the reader. |
 | R006 | warn | A package-manager script is not declared in `package.json`. |
+| R007 | error | A path that R001, R004 or R005 would report was deleted from this repository, so the text names something that is gone. |
 | C001 | warn | A doc is embedded into built output. |
 | C002 | warn | A doc is read by code or a test. |
 | C003 | note | A doc is listed literally by other code. |
@@ -76,3 +77,11 @@ Audit commands write nothing and use no network. Their only subprocess is read-o
 Run `consumers` before acting on a `router` finding that suggests moving a doc.
 
 The shim may populate the verified pinned XSH cache on its first run. Warm audits do not fetch inputs. Projects that used implicit Python Sphinx configuration or docstrings should declare that audit metadata in `mdtool.json`; no Python adapter runs.
+
+A document that records past states, such as a roadmap or a verification log, may name files that no longer exist. List it, or its directory, under `records` in `mdtool.json` so that R007 does not apply to it:
+
+```json
+{"version": 1, "records": ["docs/roadmap.md", "docs/verification"]}
+```
+
+R007 reads deletions from the local Git history, so a shallow clone sees only those in the commits it has.

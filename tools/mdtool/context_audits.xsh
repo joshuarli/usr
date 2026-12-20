@@ -73,7 +73,7 @@ proc inspect(ctx: repository_scope.Scope, opts: cli_options.Options, snapshot: g
     }
   }
   let rows = if opts.command == "refs" {
-    refs.findings(ctx, refs.Batch(names: all, selected:, contents: content, sites: declared.sites, origin: origin_name))
+    refs.findings(ctx, refs.Batch(names: all, selected:, contents: content, sites: declared.sites, origin: origin_name, records: declared.records))?
   } else if opts.command == "consumers" {
     consumers.findings(selected, all, content)
   } else if opts.command == "router" {

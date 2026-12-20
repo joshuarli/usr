@@ -15,3 +15,4 @@ for test in anchors check-findings consumers duplicates markdown-references meta
 done
 sh "$here/metadata-test.sh"
 sh "$here/composite-cli-test.sh"
+sh "$here/deleted-paths-test.sh"

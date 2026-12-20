@@ -17,6 +17,7 @@ assert minimal == metadata.empty()
 let defaults = metadata.decode(r"""{"version":1,"sphinx":[{"source":"."}]}""")?
 assert defaults.sphinx[0].suffixes == [".rst"]
 assert defaults.sphinx[0].root_doc == "index"
+assert metadata.decode(r"""{"version":1,"records":["docs/log.md","docs/history"]}""")?.records == ["docs/log.md", "docs/history"]
 for invalid in [
   "{",
   r"""{"version":true}""",
@@ -28,6 +29,7 @@ for invalid in [
   r"""{"version":1,"sphinx":[{"source":"a","root_doc":"../index"}]}""",
   r"""{"version":1,"sphinx":[{"source":"docs"},{"source":"docs"}]}""",
   r"""{"version":1,"sphinx":[{"source":"docs","suffixes":["/rst"]}]}""",
+  r"""{"version":1,"records":["../log.md"]}""",
   r"""{"version":1,"docstrings":[{"path":"pkg/a.py","line":0,"text":"Section 2"}]}""",
   r"""{"version":1,"docstrings":[{"path":"/pkg/a.py","line":1,"text":"Section 2"}]}""",
   r"""{"version":1,"docstrings":[{"path":"a.py","line":1,"text":"first"},{"path":"a.py","line":1,"text":"second"}]}""",
