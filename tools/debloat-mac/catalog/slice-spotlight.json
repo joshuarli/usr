@@ -1,0 +1,873 @@
+[
+ {
+  "slice": "spotlight",
+  "feature": "Spotlight",
+  "build": "27.2.1-26B131",
+  "configuration": [
+   {
+    "control": "preference",
+    "domain": "com.apple.Spotlight",
+    "key": "orderedItems",
+    "semantics": "Per-category Spotlight result/index enablement list (APPLICATIONS, DOCUMENTS, DIRECTORIES, MENU_SPOTLIGHT_SUGGESTIONS, etc., each with enabled 0/1). Host plist shows every category enabled=0 at inspection time; System Settings > Spotlight category toggles write this list.",
+    "scope": "user",
+    "evidence": "observed",
+    "persistence": "survives reboot"
+   },
+   {
+    "control": "preference",
+    "domain": "com.apple.Spotlight",
+    "key": "DisabledUTTypes",
+    "semantics": "UTType identifiers excluded from indexing, as stored in the host plist (e.g. public.image, public.movie). Semantics inferred from key name and stored values only; no verified switch behaviour tested.",
+    "scope": "user",
+    "evidence": "inferred",
+    "persistence": "unknown"
+   },
+   {
+    "control": "preference",
+    "domain": "com.apple.Spotlight",
+    "key": "DisabledBundlesFromSiriTCC",
+    "semantics": "Bundle identifiers recorded as disabled from Siri TCC, as stored in the host plist (AddressBook, Dictionary, systempreferences, tips). Semantics inferred from key name only; not a verified indexing switch.",
+    "scope": "user",
+    "evidence": "inferred",
+    "persistence": "unknown"
+   },
+   {
+    "control": "cli",
+    "command": "mdutil -a -i off",
+    "semantics": "Disables Spotlight indexing on all volumes (lean.xsh apply_spotlight_tmutil, Apply mode); revert is 'mdutil -a -i on'. This is the indexing control, not a preference write.",
+    "scope": "system",
+    "evidence": "documented",
+    "persistence": "survives reboot"
+   },
+   {
+    "control": "cli",
+    "command": "mdutil -s",
+    "semantics": "Reports per-volume Spotlight indexing state (read-only).",
+    "scope": "system",
+    "evidence": "documented",
+    "persistence": "survives reboot"
+   },
+   {
+    "control": "gui",
+    "pane": "System Settings > Spotlight > Privacy",
+    "semantics": "Adds/removes a volume from indexing (NoIndex). Well-known GUI behaviour; no preference key verified on host this session, so not asserted as a key-level switch.",
+    "scope": "user",
+    "evidence": "inferred",
+    "persistence": "survives reboot"
+   },
+   {
+    "control": "restriction",
+    "key": "allowSpotlightInternetResults",
+    "semantics": "MDM restriction (com.apple.applicationaccess, macOS 10.11+) gating Spotlight/Siri internet (web) results only. No general allowSpotlight / allowSpotlightIndexing restriction was found in Apple's device-management definitions; this key does not disable local indexing.",
+    "evidence": "documented",
+    "persistence": "survives reboot"
+   },
+   {
+    "control": "feature-flag",
+    "key": "IntelligenceFlow/Campo",
+    "semantics": "com.apple.Spotlight plist Disabled block: agent disabled when this feature flag is enabled (#IfFeatureFlagEnabled -> #Then true).",
+    "scope": "user",
+    "evidence": "observed",
+    "persistence": "unknown"
+   },
+   {
+    "control": "feature-flag",
+    "key": "GenerativeLearningPlatform/PlatformDaemons|ObservationIndexing|MailIndexing",
+    "semantics": "com.apple.hybridsearchd plist Disabled block: hybridsearchd disabled when these GenerativeLearningPlatform flags are disabled (nested #IfFeatureFlagDisabled conditions).",
+    "scope": "user",
+    "evidence": "observed",
+    "persistence": "unknown"
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.Spotlight",
+    "semantics": "Spotlight.app / preferences service (MachServices com.apple.Spotlight, com.apple.Spotlight.Preferences, com.apple.private.spotlight.mdwrite); RunAtLoad=false, KeepAlive AfterInitialDemand.",
+    "scope": "user",
+    "evidence": "documented",
+    "persistence": "survives reboot"
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.corespotlightd",
+    "semantics": "Core Spotlight indexing/search daemon (Metadata.framework Support/corespotlightd); periodic searchd.* LaunchEvents (heartbeat, expirations, defrag).",
+    "scope": "user",
+    "evidence": "documented",
+    "persistence": "survives reboot"
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.corespotlightservice",
+    "semantics": "CoreSpotlightService (CoreSpotlight.framework) exporting com.apple.corespotlightservice.",
+    "scope": "user",
+    "evidence": "documented",
+    "persistence": "survives reboot"
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.spotlightknowledged",
+    "semantics": "Spotlight knowledge agent (CoreSpotlight.framework/spotlightknowledged) on com.apple.corespotlight.knowledge LaunchEvent.",
+    "scope": "user",
+    "evidence": "documented",
+    "persistence": "survives reboot"
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.spotlightknowledged.importer",
+    "semantics": "Spotlight knowledge importer (/usr/libexec/spotlightknowledged.importer).",
+    "scope": "user",
+    "evidence": "documented",
+    "persistence": "survives reboot"
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.spotlightknowledged.updater",
+    "semantics": "Spotlight knowledge updater (/usr/libexec/spotlightknowledged.updater -u); LaunchEvents involve corespotlightd, spotlightknowledged, hybridsearchd.",
+    "scope": "user",
+    "evidence": "documented",
+    "persistence": "survives reboot"
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.managedcorespotlightd",
+    "semantics": "Managed Core Spotlight daemon (Metadata.framework Support/managedcorespotlightd).",
+    "scope": "user",
+    "evidence": "documented",
+    "persistence": "survives reboot"
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.metadata.mdbulkimport",
+    "semantics": "Bulk-import worker: mdworker_shared -s mdworker-bundle (MDSImporterBundleFinder).",
+    "scope": "user",
+    "evidence": "documented",
+    "persistence": "survives reboot"
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.metadata.mdwrite",
+    "semantics": "Metadata writer (Support/mdwrite), MachService com.apple.metadata.mdwrite.",
+    "scope": "user",
+    "evidence": "documented",
+    "persistence": "survives reboot"
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.metadata.mdflagwriter",
+    "semantics": "Metadata flag writer (Support/mdflagwriter).",
+    "scope": "user",
+    "evidence": "documented",
+    "persistence": "survives reboot"
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.mdworker.shared",
+    "semantics": "Shared metadata worker: mdworker_shared -s mdworker -c MDSImporterWorker; Background session only.",
+    "scope": "user",
+    "evidence": "documented",
+    "persistence": "survives reboot"
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.mdworker.single.arm64",
+    "semantics": "Single metadata worker, arm64: mdworker -s mdworker; BinaryOrderPreference 16777228.",
+    "scope": "user",
+    "evidence": "documented",
+    "persistence": "survives reboot"
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.mdworker.single.x86_64",
+    "semantics": "Single metadata worker, x86_64: mdworker -s mdworker; BinaryOrderPreference 16777223.",
+    "scope": "user",
+    "evidence": "documented",
+    "persistence": "survives reboot"
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.mdworker.sizing",
+    "semantics": "Sizing worker: mdworker -s mdworker-sizing (MDSSizingWorker).",
+    "scope": "user",
+    "evidence": "documented",
+    "persistence": "survives reboot"
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.mdworker.mail",
+    "semantics": "Mail metadata worker: mdworker_shared -s mdworker-mail; Background session only.",
+    "scope": "user",
+    "evidence": "documented",
+    "persistence": "survives reboot"
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.mdworker.application",
+    "semantics": "Application metadata worker: mdworker_shared -s mdworker-application; Background session only.",
+    "scope": "user",
+    "evidence": "documented",
+    "persistence": "survives reboot"
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.diagnosticextensions.osx.spotlight.helper",
+    "semantics": "Spotlight diagnostic-extension helper (osx-spotlight.appex SpotlightHelper); RunAtLoad=false. Retained as protected in merged catalog (diagnostics).",
+    "scope": "system",
+    "evidence": "documented",
+    "persistence": "survives reboot"
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.metadata.mds.index",
+    "semantics": "Writable index store: mds_stores, MachServices com.apple.metadata.mds.index / .xpc.",
+    "scope": "system",
+    "evidence": "documented",
+    "persistence": "survives reboot"
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.metadata.mds.scan",
+    "semantics": "Scan/sync worker: mdsync -s mdworker-scan -c MDSSyncScanWorker.",
+    "scope": "system",
+    "evidence": "documented",
+    "persistence": "survives reboot"
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.metadata.mds.spindump",
+    "semantics": "Spin-dump worker: mdworker -s none (MDSSpinDumpWorker).",
+    "scope": "system",
+    "evidence": "documented",
+    "persistence": "survives reboot"
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.hybridsearchd",
+    "semantics": "Generative/hybrid search server (/usr/libexec/hybridsearchd; MachServices com.apple.generativesearch.server.indexing / .search). Not in lean.xsh DISABLE_SECTIONS; feature-flag gated only (see above).",
+    "scope": "user",
+    "evidence": "documented",
+    "persistence": "unknown"
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.metadata.mds",
+    "semantics": "Spotlight metadata server (Support/mds), KeepAlive=true, RunAtLoad=true, system daemon. NOT disabled by lean.xsh (absent from both Spotlight sections); mdutil -i off is the established way to stop it indexing. Disabling it by launchctl alone was not established as a supported control.",
+    "scope": "system",
+    "evidence": "documented",
+    "persistence": "unknown"
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.metadata.mds.index.readonly",
+    "semantics": "Read-only index store (Support/mds_stores). NOT in lean.xsh DISABLE_SECTIONS.",
+    "scope": "system",
+    "evidence": "documented",
+    "persistence": "unknown"
+   },
+   {
+    "control": "launchctl",
+    "label": "com.apple.spotlight.CSExattrCryptoService",
+    "semantics": "Spotlight extended-attribute crypto XPC service (CSExattrCrypto.framework/XPCServices/CSExattrCryptoService.xpc, ServiceType=Application). No launchctl disable control established; XPC service, not a LaunchAgent/LaunchDaemon.",
+    "scope": "user",
+    "evidence": "observed",
+    "persistence": "unknown"
+   }
+  ],
+  "userspace": [
+   "com.apple.Spotlight",
+   "com.apple.corespotlightd",
+   "com.apple.corespotlightservice",
+   "com.apple.diagnosticextensions.osx.spotlight.helper",
+   "com.apple.hybridsearchd",
+   "com.apple.managedcorespotlightd",
+   "com.apple.mdworker.application",
+   "com.apple.mdworker.mail",
+   "com.apple.mdworker.shared",
+   "com.apple.mdworker.single.arm64",
+   "com.apple.mdworker.single.x86_64",
+   "com.apple.mdworker.sizing",
+   "com.apple.metadata.mdbulkimport",
+   "com.apple.metadata.mdflagwriter",
+   "com.apple.metadata.mds",
+   "com.apple.metadata.mds.index",
+   "com.apple.metadata.mds.index.readonly",
+   "com.apple.metadata.mds.scan",
+   "com.apple.metadata.mds.spindump",
+   "com.apple.metadata.mdwrite",
+   "com.apple.spotlight.CSExattrCryptoService",
+   "com.apple.spotlightknowledged",
+   "com.apple.spotlightknowledged.importer",
+   "com.apple.spotlightknowledged.updater"
+  ],
+  "assets": [],
+  "limitations": [
+   "com.apple.metadata.mds is a KeepAlive/RunAtLoad system daemon absent from lean.xsh DISABLE_SECTIONS; disabling the gui workers alone leaves mds running. mdutil -a -i off is required to stop indexing, and it does not delete an existing index.",
+   "No MDM restriction disables local Spotlight indexing: the only Spotlight-named restriction found is allowSpotlightInternetResults (internet results only).",
+   "Disabling launchd labels is reversible and, per lean.xsh header, major upgrades may reset disabled.plist; re-application is required.",
+   "com.apple.metadata.mds.index.readonly and com.apple.hybridsearchd are not covered by lean.xsh Spotlight sections; hybridsearchd is feature-flag gated (GenerativeLearningPlatform/*), not a simple user toggle.",
+   "Disabling only com.apple.Spotlight leaves corespotlightd/corespotlightservice able to index and serve Core Spotlight donations from apps; full suppression needs the whole launchctl set plus mdutil -i off.",
+   "No MobileAsset/downloadable-family assets were established for Spotlight on this build; the index itself lives under /private/var/db/Spotlight (not a MobileAsset) and was not inspected or mutated.",
+   "Preference keys DisabledUTTypes and DisabledBundlesFromSiriTCC are present on the host but their functional effect was not verified; they are recorded as inferred only."
+  ],
+  "status": "research-only"
+ },
+ {
+  "id": "com.apple.Spotlight",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:spotlight 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Spotlight & Indexing | plist:ProgramArguments",
+   "detail": "Plist runs Spotlight.app exporting com.apple.Spotlight; lean lists it under Spotlight & Indexing."
+  },
+  "capabilities": [
+   "spotlight",
+   "desktop",
+   "filesystem"
+  ],
+  "purpose": "Spotlight search application and preferences service.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.corespotlightd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:spotlight 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Spotlight & Indexing | plist:ProgramArguments",
+   "detail": "Plist runs corespotlightd from Metadata.framework exporting spotlight IndexAgent/SearchAgent services; lean lists it under Spotlight & Indexing."
+  },
+  "capabilities": [
+   "spotlight",
+   "filesystem"
+  ],
+  "purpose": "Core Spotlight indexing/search daemon.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.corespotlightservice",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:spotlight 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Spotlight & Indexing | plist:ProgramArguments",
+   "detail": "Plist runs CoreSpotlightService exporting com.apple.corespotlightservice; lean lists it under Spotlight & Indexing."
+  },
+  "capabilities": [
+   "spotlight"
+  ],
+  "purpose": "Core Spotlight service.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.diagnosticextensions.osx.spotlight.helper",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:spotlight 2026-12-20",
+  "evidence": {
+   "kind": "inferred",
+   "source": "lean.xsh DISABLE_SECTIONS System \u2014 Spotlight Indexing | plist:MachServices",
+   "detail": "Lean lists this label under System \u2014 Spotlight Indexing; plist Program is SpotlightHelper from osx-spotlight.appex."
+  },
+  "capabilities": [
+   "diagnostics",
+   "spotlight"
+  ],
+  "purpose": "Spotlight diagnostic extension helper (osx-spotlight.appex).",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.hybridsearchd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:spotlight 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Plist plist:MachServices runs /usr/libexec/hybridsearchd. MachServices include com.apple.generativesearch.server.indexing, com.apple.generativesearch.server.search."
+  },
+  "capabilities": [
+   "intelligence",
+   "spotlight"
+  ],
+  "purpose": "Hybrid (generative) search indexing/search server.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.managedcorespotlightd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:spotlight 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Spotlight & Indexing | plist:ProgramArguments",
+   "detail": "Plist runs managedcorespotlightd from Metadata.framework exporting com.apple.managedcorespotlightd; lean lists it under Spotlight & Indexing."
+  },
+  "capabilities": [
+   "spotlight"
+  ],
+  "purpose": "Managed Core Spotlight daemon.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.mdworker.application",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:spotlight 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Spotlight & Indexing",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS Spotlight & Indexing for disable; plist runs /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mdworker_shared."
+  },
+  "capabilities": [
+   "spotlight"
+  ],
+  "purpose": "Spotlight metadata worker for applications (mdworker-application).",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.mdworker.mail",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:spotlight 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Spotlight & Indexing",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS Spotlight & Indexing for disable; plist runs /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mdworker_shared."
+  },
+  "capabilities": [
+   "spotlight"
+  ],
+  "purpose": "Spotlight metadata worker for mail (mdworker-mail).",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.mdworker.shared",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:spotlight 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Spotlight & Indexing",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS Spotlight & Indexing for disable; plist runs /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mdworker_shared."
+  },
+  "capabilities": [
+   "spotlight"
+  ],
+  "purpose": "Shared Spotlight metadata worker (mdworker).",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.mdworker.single.arm64",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:spotlight 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Spotlight & Indexing",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS Spotlight & Indexing for disable; plist runs /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mdworker."
+  },
+  "capabilities": [
+   "spotlight"
+  ],
+  "purpose": "Single Spotlight metadata worker, arm64 build.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.mdworker.single.x86_64",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:spotlight 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Spotlight & Indexing",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS Spotlight & Indexing for disable; plist runs /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mdworker."
+  },
+  "capabilities": [
+   "spotlight"
+  ],
+  "purpose": "Single Spotlight metadata worker, x86_64 build.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.mdworker.sizing",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:spotlight 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Spotlight & Indexing",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS Spotlight & Indexing for disable; plist runs /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mdworker."
+  },
+  "capabilities": [
+   "spotlight"
+  ],
+  "purpose": "Spotlight sizing worker (MDSSizingWorker).",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.metadata.mdbulkimport",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:spotlight 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Spotlight & Indexing",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS Spotlight & Indexing for disable; plist runs /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mdbulkimport."
+  },
+  "capabilities": [
+   "spotlight"
+  ],
+  "purpose": "Spotlight bulk-import worker (MDSImporterBundleFinder).",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.metadata.mdflagwriter",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:spotlight 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Spotlight & Indexing",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS Spotlight & Indexing for disable; plist runs /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mdflagwriter."
+  },
+  "capabilities": [
+   "spotlight"
+  ],
+  "purpose": "Spotlight metadata flag writer (mdflagwriter).",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.metadata.mds",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:spotlight 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mds. MachServices include com.apple.metadata.mds, com.apple.metadata.mds.cachedelete."
+  },
+  "capabilities": [
+   "spotlight"
+  ],
+  "purpose": "Spotlight metadata server (mds), KeepAlive.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.metadata.mds.index",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:spotlight 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS System \u2014 Spotlight Indexing",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS System \u2014 Spotlight Indexing for disable; plist runs /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mds_stores."
+  },
+  "capabilities": [
+   "spotlight"
+  ],
+  "purpose": "Spotlight index store (mds_stores) for the index.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.metadata.mds.index.readonly",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:spotlight 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mds_stores. MachServices include com.apple.metadata.mds.index.readonly, com.apple.metadata.mds.index.readonly.xpc."
+  },
+  "capabilities": [
+   "spotlight"
+  ],
+  "purpose": "Read-only Spotlight index store (mds_stores).",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.metadata.mds.scan",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:spotlight 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS System \u2014 Spotlight Indexing",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS System \u2014 Spotlight Indexing for disable; plist runs /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mdsync."
+  },
+  "capabilities": [
+   "spotlight"
+  ],
+  "purpose": "Spotlight scan/sync worker (mdsync, MDSSyncScanWorker).",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.metadata.mds.spindump",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:spotlight 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS System \u2014 Spotlight Indexing",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS System \u2014 Spotlight Indexing for disable; plist runs /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mdworker."
+  },
+  "capabilities": [
+   "spotlight",
+   "diagnostics"
+  ],
+  "purpose": "Spotlight spin-dump worker (MDSSpinDumpWorker).",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.metadata.mdwrite",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:spotlight 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Spotlight & Indexing",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS Spotlight & Indexing for disable; plist runs /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mdwrite."
+  },
+  "capabilities": [
+   "spotlight"
+  ],
+  "purpose": "Spotlight metadata writer (mdwrite).",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.spotlight.CSExattrCryptoService",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:spotlight 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:CFBundleIdentifier",
+   "detail": "XPC bundle PrivateFrameworks/CSExattrCrypto.framework/Versions/A/XPCServices/CSExattrCryptoService.xpc (CFBundleIdentifier=com.apple.spotlight.CSExattrCryptoService, CFBundleExecutable=CSExattrCryptoService, XPCService.ServiceType=Application)."
+  },
+  "capabilities": [
+   "desktop",
+   "filesystem",
+   "hardware",
+   "spotlight"
+  ],
+  "purpose": "Spotlight extended-attribute crypto service.",
+  "necessity": "shared",
+  "control": "unavailable",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.spotlightknowledged",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:spotlight 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Spotlight & Indexing | plist:ProgramArguments",
+   "detail": "Plist runs spotlightknowledged from CoreSpotlight.framework on LaunchEvents; lean lists it under Spotlight & Indexing."
+  },
+  "capabilities": [
+   "spotlight",
+   "intelligence"
+  ],
+  "purpose": "Spotlight knowledge agent.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.spotlightknowledged.importer",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:spotlight 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Spotlight & Indexing | plist:ProgramArguments",
+   "detail": "Plist runs /usr/libexec/spotlightknowledged.importer exporting com.apple.spotlightknowledged.importer; lean lists it under Spotlight & Indexing."
+  },
+  "capabilities": [
+   "spotlight"
+  ],
+  "purpose": "Spotlight knowledge importer.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.spotlightknowledged.updater",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:spotlight 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Spotlight & Indexing | plist:ProgramArguments",
+   "detail": "Plist runs /usr/libexec/spotlightknowledged.updater -u exporting com.apple.spotlightknowledged; lean lists it under Spotlight & Indexing."
+  },
+  "capabilities": [
+   "spotlight"
+  ],
+  "purpose": "Spotlight knowledge updater.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "preference:com.apple.Spotlight",
+  "disposition": "unknown",
+  "mechanism": "com.apple.Spotlight",
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:spotlight 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:~/Library/Preferences/com.apple.Spotlight.plist (plutil -p)",
+   "detail": "Host plist contains DisabledBundlesFromSiriTCC and TSM document-window keys. Mechanism: preference domain (key-level semantics researched separately)."
+  },
+  "capabilities": [
+   "spotlight",
+   "filesystem"
+  ],
+  "purpose": "Spotlight indexing and search behaviour settings.",
+  "necessity": "shared",
+  "control": "supported",
+  "qualification": "unverified"
+ }
+]

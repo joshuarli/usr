@@ -33,11 +33,16 @@ pub fn dimension_report(atlas: &Atlas, catalog: &[CatalogEntry], manifest: &[Sur
     // Discovery: records present vs. declared surface denominators.
     let surfaces = coverage_report(atlas);
     let measured_surfaces = surfaces.iter().filter(|s| s.measured).count();
+    // `covered` counts surfaces that are *measured* (collector + records).
+    // "countable" denominators are self-referential (the walk defines the
+    // total), so discovery is never "complete" from one collector alone —
+    // the strict gate below still requires zero gap on all dimensions,
+    // which surfaces with `pending` collectors can never satisfy.
     let discovery = Dimension {
         total: manifest.len(),
         covered: measured_surfaces,
         gap: manifest.len() - measured_surfaces,
-        note: "surfaces with a collector that produced records in this atlas".into(),
+        note: "surfaces measured by a collector in this atlas (countable != complete; independent reconciliation required)".into(),
     };
 
     // Understanding: records whose identity has purpose + evidence.

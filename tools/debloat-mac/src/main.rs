@@ -161,37 +161,81 @@ fn main() {
             // Merge shard JSON files into one validated catalog.
             // Protected wins over unknown on duplicate ids; a duplicate
             // with a different disposition is an error, not a silent pick.
-            // Build-independent: ids are the plist internal Labels as
-            // recorded in the shard files; no host consultation.
-            let mut merged: Vec<debloat_mac::catalog::CatalogEntry> = Vec::new();
-            let mut seen: std::collections::BTreeMap<String, debloat_mac::model::Disposition> = Default::default();
+            // --build <build> stamps entries observed on that build when
+            // they carry no build scope; without it, entries keep their
+            // recorded scope (empty = unscoped, not silently assumed).
+            let stamp = arg(&args, "--build").map(|b| debloat_mac::model::BuildId(b.to_string()));
+            let mut files: Vec<&String> = Vec::new();
+            let mut skip_next = false;
+            for a in &args[1..] {
+                if skip_next { skip_next = false; continue; }
+                if a == "--build" { skip_next = true; continue; }
+                if !a.starts_with("--") { files.push(a); }
+            }
+            // Field-level merge by id: disposition conflicts resolve
+            // protected-wins; every other field adopts the better value
+            // (non-default wins, evidence is appended, not discarded).
+            let mut by_id: std::collections::BTreeMap<String, debloat_mac::catalog::CatalogEntry> = Default::default();
             let mut conflicts = 0usize;
-            for path in &args[1..] {
+            for path in &files {
                 let entries = match debloat_mac::catalog::data::load_and_validate(&PathBuf::from(path)) {
                     Ok(e) => e,
                     Err(errs) => { for x in errs { eprintln!("{path}: {x}"); } std::process::exit(1); }
                 };
-                for e in entries {
-                    match seen.get(&e.id) {
-                        Some(first) if *first != e.disposition => {
-                            // Protected wins regardless of order (fail-closed).
-                            if e.disposition == debloat_mac::model::Disposition::Protected {
-                                merged.retain(|m| m.id != e.id);
-                                merged.push(e.clone());
-                                seen.insert(e.id.clone(), e.disposition);
-                            } else if *first == debloat_mac::model::Disposition::Protected {
-                                // Keep the existing Protected entry.
-                            } else {
-                                conflicts += 1;
-                                eprintln!("conflicting disposition for {}: {:?} vs {:?}", e.id, first, e.disposition);
+                for mut e in entries {
+                    if let Some(stamp) = &stamp {
+                        if e.builds.is_empty() { e.builds.push(stamp.clone()); }
+                    }
+                    match by_id.get_mut(&e.id) {
+                        Some(existing) => {
+                            // Disposition: protected wins; other conflicts error.
+                            if existing.disposition != e.disposition {
+                                if e.disposition == debloat_mac::model::Disposition::Protected {
+                                    existing.disposition = e.disposition;
+                                } else if existing.disposition != debloat_mac::model::Disposition::Protected {
+                                    conflicts += 1;
+                                    eprintln!("conflicting disposition for {}: {:?} vs {:?}", e.id, existing.disposition, e.disposition);
+                                }
                             }
+                            // Enrich: adopt better (non-default) values.
+                            if existing.purpose.is_none() && e.purpose.is_some() {
+                                existing.purpose = e.purpose.clone();
+                            }
+                            if existing.mechanism.is_none() && e.mechanism.is_some() {
+                                existing.mechanism = e.mechanism.clone();
+                            }
+                            if existing.necessity == debloat_mac::model::Necessity::Unknown
+                                && e.necessity != debloat_mac::model::Necessity::Unknown {
+                                existing.necessity = e.necessity;
+                            }
+                            if existing.control == debloat_mac::model::Control::Unknown
+                                && e.control != debloat_mac::model::Control::Unknown {
+                                existing.control = e.control;
+                            }
+                            if existing.qualification == debloat_mac::model::Qualification::Unverified
+                                && e.qualification != debloat_mac::model::Qualification::Unverified {
+                                existing.qualification = e.qualification;
+                            }
+                            for c in e.capabilities {
+                                if !existing.capabilities.contains(&c) { existing.capabilities.push(c); }
+                            }
+                            for b in e.builds {
+                                if !existing.builds.contains(&b) { existing.builds.push(b); }
+                            }
+                            // Evidence is preserved, not discarded: append
+                            // distinct evidence to the provenance note.
+                            if e.evidence.detail != existing.evidence.detail {
+                                existing.evidence.detail.push_str(" | also: ");
+                                existing.evidence.detail.push_str(&e.evidence.detail);
+                            }
+                            if e.qualified && !existing.qualified { existing.qualified = true; }
                         }
-                        Some(_) => { /* duplicate same disposition: keep first */ }
-                        None => { seen.insert(e.id.clone(), e.disposition); merged.push(e); }
+                        None => { by_id.insert(e.id.clone(), e); }
                     }
                 }
             }
             if conflicts > 0 { eprintln!("{conflicts} unresolved disposition conflicts"); std::process::exit(1); }
+            let mut merged: Vec<debloat_mac::catalog::CatalogEntry> = by_id.into_values().collect();
             merged.sort_by(|a, b| a.id.cmp(&b.id));
             // Serialize via the same JSON writer shape as data files.
             let mut out = String::from("[");

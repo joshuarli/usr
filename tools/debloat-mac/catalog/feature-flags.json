@@ -60,14 +60,14 @@
  {
   "id": "preference:com.apple.FindMyMac",
   "disposition": "unknown",
-  "mechanism": null,
+  "mechanism": "com.apple.FindMyMac",
   "builds": [],
   "qualified": false,
   "provenance": "shard:feature-flags 2026-12-19",
   "evidence": {
    "kind": "observed",
    "source": "plist:/Library/Preferences/com.apple.FindMyMac.plist (plutil -p)",
-   "detail": "Host system plist shows FMMEnabled=true."
+   "detail": "Host system plist shows FMMEnabled=true. Mechanism: preference domain (key-level semantics researched separately)."
   },
   "capabilities": [
    "security",
@@ -99,14 +99,14 @@
  {
   "id": "preference:com.apple.GenerativeModels.AgentSessionKit",
   "disposition": "unknown",
-  "mechanism": null,
+  "mechanism": "com.apple.GenerativeModels.AgentSessionKit",
   "builds": [],
   "qualified": false,
   "provenance": "shard:feature-flags 2026-12-19",
   "evidence": {
    "kind": "inferred",
    "source": "plist:~/Library/Preferences/com.apple.GenerativeModels.AgentSessionKit.plist (plutil -p)",
-   "detail": "Host plist holds only a CachedContainerDeviceID; the session function is inferred from the naming hierarchy only."
+   "detail": "Host plist holds only a CachedContainerDeviceID; the session function is inferred from the naming hierarchy only. Mechanism: preference domain (key-level semantics researched separately)."
   },
   "capabilities": [
    "intelligence"
@@ -118,14 +118,14 @@
  {
   "id": "preference:com.apple.HIToolbox",
   "disposition": "unknown",
-  "mechanism": null,
+  "mechanism": "com.apple.HIToolbox",
   "builds": [],
   "qualified": false,
   "provenance": "shard:feature-flags 2026-12-19",
   "evidence": {
    "kind": "observed",
    "source": "plist:/Library/Preferences/com.apple.HIToolbox.plist (plutil -p)",
-   "detail": "Host plist lists enabled input sources, current keyboard layout com.apple.keylayout.US."
+   "detail": "Host plist lists enabled input sources, current keyboard layout com.apple.keylayout.US. Mechanism: preference domain (key-level semantics researched separately)."
   },
   "capabilities": [
    "input"
@@ -177,14 +177,14 @@
  {
   "id": "preference:com.apple.NewDeviceOutreach",
   "disposition": "unknown",
-  "mechanism": null,
+  "mechanism": "com.apple.NewDeviceOutreach",
   "builds": [],
   "qualified": false,
   "provenance": "shard:feature-flags 2026-12-19",
   "evidence": {
    "kind": "observed",
    "source": "plist:~/Library/Preferences/com.apple.NewDeviceOutreach.plist (plutil -p)",
-   "detail": "Host plist shows device activation date, has-booted-before flag and next check-in epoch."
+   "detail": "Host plist shows device activation date, has-booted-before flag and next check-in epoch. Mechanism: preference domain (key-level semantics researched separately)."
   },
   "capabilities": [
    "networking",
@@ -197,14 +197,14 @@
  {
   "id": "preference:com.apple.PowerManagement",
   "disposition": "unknown",
-  "mechanism": null,
+  "mechanism": "com.apple.PowerManagement",
   "builds": [],
   "qualified": false,
   "provenance": "shard:feature-flags 2026-12-19",
   "evidence": {
    "kind": "observed",
    "source": "plist:/Library/Preferences/com.apple.PowerManagement.plist (plutil -p)",
-   "detail": "Host plist holds AC Power sleep timers (Disk/Display/System Sleep Timer, Wake On LAN)."
+   "detail": "Host plist holds AC Power sleep timers (Disk/Display/System Sleep Timer, Wake On LAN). Mechanism: preference domain (key-level semantics researched separately)."
   },
   "capabilities": [
    "hardware"
@@ -254,14 +254,14 @@
  {
   "id": "preference:com.apple.SetupAssistant",
   "disposition": "unknown",
-  "mechanism": null,
+  "mechanism": "com.apple.SetupAssistant",
   "builds": [],
   "qualified": false,
   "provenance": "shard:feature-flags 2026-12-19",
   "evidence": {
    "kind": "observed",
    "source": "plist:~/Library/Preferences/com.apple.SetupAssistant.plist (plutil -p)",
-   "detail": "Host plist records DidSee* first-run setup flags (accessibility, activation lock, appearance)."
+   "detail": "Host plist records DidSee* first-run setup flags (accessibility, activation lock, appearance). Mechanism: preference domain (key-level semantics researched separately)."
   },
   "capabilities": [
    "login"
@@ -273,14 +273,14 @@
  {
   "id": "preference:com.apple.Siri",
   "disposition": "unknown",
-  "mechanism": null,
+  "mechanism": "com.apple.Siri",
   "builds": [],
   "qualified": false,
   "provenance": "shard:feature-flags 2026-12-19",
   "evidence": {
    "kind": "observed",
    "source": "plist:~/Library/Preferences/com.apple.Siri.plist (plutil -p)",
-   "detail": "Host plist shows AppleIntelligenceEnabled=false, LLMEnable=false, UserHasDeclinedEnable=true, StatusMenuVisible=false."
+   "detail": "Host plist shows AppleIntelligenceEnabled=false, LLMEnable=false, UserHasDeclinedEnable=true, StatusMenuVisible=false. Mechanism: preference domain (key-level semantics researched separately)."
   },
   "capabilities": [
    "intelligence",
@@ -314,14 +314,14 @@
  {
   "id": "preference:com.apple.Spotlight",
   "disposition": "unknown",
-  "mechanism": null,
+  "mechanism": "com.apple.Spotlight",
   "builds": [],
   "qualified": false,
   "provenance": "shard:feature-flags 2026-12-19",
   "evidence": {
    "kind": "observed",
    "source": "plist:~/Library/Preferences/com.apple.Spotlight.plist (plutil -p)",
-   "detail": "Host plist contains DisabledBundlesFromSiriTCC and TSM document-window keys."
+   "detail": "Host plist contains DisabledBundlesFromSiriTCC and TSM document-window keys. Mechanism: preference domain (key-level semantics researched separately)."
   },
   "capabilities": [
    "spotlight",
@@ -354,14 +354,14 @@
  {
   "id": "preference:com.apple.TimeMachine",
   "disposition": "unknown",
-  "mechanism": null,
+  "mechanism": "com.apple.TimeMachine",
   "builds": [],
   "qualified": false,
   "provenance": "shard:feature-flags 2026-12-19",
   "evidence": {
    "kind": "documented",
    "source": "well-known macOS behavior; plist present at /Library/Preferences/com.apple.TimeMachine.plist",
-   "detail": "TimeMachine plist exists on host but its contents were not probed; backup-domain identification is from well-known macOS behaviour."
+   "detail": "TimeMachine plist exists on host but its contents were not probed; backup-domain identification is from well-known macOS behaviour. Mechanism: preference domain (key-level semantics researched separately)."
   },
   "capabilities": [
    "filesystem"
@@ -392,14 +392,14 @@
  {
   "id": "preference:com.apple.accounts",
   "disposition": "unknown",
-  "mechanism": null,
+  "mechanism": "com.apple.accounts",
   "builds": [],
   "qualified": false,
   "provenance": "shard:feature-flags 2026-12-19",
   "evidence": {
    "kind": "observed",
    "source": "plist:~/Library/Preferences/com.apple.accounts.plist (plutil -p)",
-   "detail": "Host plist present and currently empty."
+   "detail": "Host plist present and currently empty. Mechanism: preference domain (key-level semantics researched separately)."
   },
   "capabilities": [
    "authentication",
@@ -412,14 +412,14 @@
  {
   "id": "preference:com.apple.airplay",
   "disposition": "unknown",
-  "mechanism": null,
+  "mechanism": "com.apple.airplay",
   "builds": [],
   "qualified": false,
   "provenance": "shard:feature-flags 2026-12-19",
   "evidence": {
    "kind": "observed",
    "source": "plist:~/Library/Preferences/com.apple.airplay.plist (plutil -p)",
-   "detail": "Host plist shows showInMenuBarIfPresent=false."
+   "detail": "Host plist shows showInMenuBarIfPresent=false. Mechanism: preference domain (key-level semantics researched separately)."
   },
   "capabilities": [
    "media",
@@ -432,14 +432,14 @@
  {
   "id": "preference:com.apple.appleaccount",
   "disposition": "unknown",
-  "mechanism": null,
+  "mechanism": "com.apple.appleaccount",
   "builds": [],
   "qualified": false,
   "provenance": "shard:feature-flags 2026-12-19",
   "evidence": {
    "kind": "observed",
    "source": "plist:~/Library/Preferences/com.apple.appleaccount.plist (plutil -p)",
-   "detail": "Host plist contains only a corecdp bootSessionID; account payload is not stored visibly here."
+   "detail": "Host plist contains only a corecdp bootSessionID; account payload is not stored visibly here. Mechanism: preference domain (key-level semantics researched separately)."
   },
   "capabilities": [
    "authentication",
@@ -452,14 +452,14 @@
  {
   "id": "preference:com.apple.appleintelligencereporting",
   "disposition": "unknown",
-  "mechanism": null,
+  "mechanism": "com.apple.appleintelligencereporting",
   "builds": [],
   "qualified": false,
   "provenance": "shard:feature-flags 2026-12-19",
   "evidence": {
    "kind": "inferred",
    "source": "plist:~/Library/Preferences/com.apple.appleintelligencereporting.plist (plutil -p)",
-   "detail": "Host plist holds only SELFIngestor and uploadTaskBookmark timestamps; whether it is a diagnostics upload flag is inferred from the name and those keys."
+   "detail": "Host plist holds only SELFIngestor and uploadTaskBookmark timestamps; whether it is a diagnostics upload flag is inferred from the name and those keys. Mechanism: preference domain (key-level semantics researched separately)."
   },
   "capabilities": [
    "intelligence",
@@ -472,14 +472,14 @@
  {
   "id": "preference:com.apple.appleseed.FeedbackAssistant",
   "disposition": "unknown",
-  "mechanism": null,
+  "mechanism": "com.apple.appleseed.FeedbackAssistant",
   "builds": [],
   "qualified": false,
   "provenance": "shard:feature-flags 2026-12-19",
   "evidence": {
    "kind": "observed",
    "source": "plist:~/Library/Preferences/com.apple.appleseed.FeedbackAssistant.plist (plutil -p)",
-   "detail": "Host plist shows autoDockAdded=true and Autolaunched=true."
+   "detail": "Host plist shows autoDockAdded=true and Autolaunched=true. Mechanism: preference domain (key-level semantics researched separately)."
   },
   "capabilities": [
    "telemetry",
@@ -492,14 +492,14 @@
  {
   "id": "preference:com.apple.assistant",
   "disposition": "unknown",
-  "mechanism": null,
+  "mechanism": "com.apple.assistant",
   "builds": [],
   "qualified": false,
   "provenance": "shard:feature-flags 2026-12-19",
   "evidence": {
    "kind": "observed",
    "source": "plist:~/Library/Preferences/com.apple.assistant.plist (plutil -p)",
-   "detail": "Host plist contains per-account assistant host/build and last-data-anchor state."
+   "detail": "Host plist contains per-account assistant host/build and last-data-anchor state. Mechanism: preference domain (key-level semantics researched separately)."
   },
   "capabilities": [
    "intelligence",
@@ -553,14 +553,14 @@
  {
   "id": "preference:com.apple.dock",
   "disposition": "unknown",
-  "mechanism": null,
+  "mechanism": "com.apple.dock",
   "builds": [],
   "qualified": false,
   "provenance": "shard:feature-flags 2026-12-19",
   "evidence": {
    "kind": "observed",
    "source": "plist:~/Library/Preferences/com.apple.dock.plist and /Library/Preferences/com.apple.dock.plist (plutil -p)",
-   "detail": "Host plists show autohide, magnification, largesize and expose-animation keys."
+   "detail": "Host plists show autohide, magnification, largesize and expose-animation keys. Mechanism: preference domain (key-level semantics researched separately)."
   },
   "capabilities": [
    "desktop"
@@ -592,14 +592,14 @@
  {
   "id": "preference:com.apple.finder",
   "disposition": "unknown",
-  "mechanism": null,
+  "mechanism": "com.apple.finder",
   "builds": [],
   "qualified": false,
   "provenance": "shard:feature-flags 2026-12-19",
   "evidence": {
    "kind": "observed",
    "source": "plist:~/Library/Preferences/com.apple.finder.plist (plutil -p)",
-   "detail": "Host plist contains ComputerViewSettings window/sidebar/toolbar state."
+   "detail": "Host plist contains ComputerViewSettings window/sidebar/toolbar state. Mechanism: preference domain (key-level semantics researched separately)."
   },
   "capabilities": [
    "filesystem",
@@ -612,14 +612,14 @@
  {
   "id": "preference:com.apple.loginwindow",
   "disposition": "unknown",
-  "mechanism": null,
+  "mechanism": "com.apple.loginwindow",
   "builds": [],
   "qualified": false,
   "provenance": "shard:feature-flags 2026-12-19",
   "evidence": {
    "kind": "observed",
    "source": "plist:/Library/Preferences/com.apple.loginwindow.plist (plutil -p)",
-   "detail": "Host plist records FirstLogins per user and MaximumUsers/OnConsole state."
+   "detail": "Host plist records FirstLogins per user and MaximumUsers/OnConsole state. Mechanism: preference domain (key-level semantics researched separately)."
   },
   "capabilities": [
    "login",
@@ -692,14 +692,14 @@
  {
   "id": "preference:com.apple.screensaver",
   "disposition": "unknown",
-  "mechanism": null,
+  "mechanism": "com.apple.screensaver",
   "builds": [],
   "qualified": false,
   "provenance": "shard:feature-flags 2026-12-19",
   "evidence": {
    "kind": "observed",
    "source": "plist:~/Library/Preferences/com.apple.screensaver.plist (plutil -p)",
-   "detail": "Host plist shows idleTime=0 and tokenRemovalAction=0."
+   "detail": "Host plist shows idleTime=0 and tokenRemovalAction=0. Mechanism: preference domain (key-level semantics researched separately)."
   },
   "capabilities": [
    "desktop"
@@ -751,14 +751,14 @@
  {
   "id": "preference:com.apple.siri.ODDFeatureDigests.worker",
   "disposition": "unknown",
-  "mechanism": null,
+  "mechanism": "com.apple.siri.ODDFeatureDigests.worker",
   "builds": [],
   "qualified": false,
   "provenance": "shard:feature-flags 2026-12-19",
   "evidence": {
    "kind": "inferred",
    "source": "plist:~/Library/Preferences/com.apple.siri.ODDFeatureDigests.worker.plist (plutil -p)",
-   "detail": "Host plist holds only an opaque ODDFeatureDigestsExtension blob; function is inferred from the name only."
+   "detail": "Host plist holds only an opaque ODDFeatureDigestsExtension blob; function is inferred from the name only. Mechanism: preference domain (key-level semantics researched separately)."
   },
   "capabilities": [
    "intelligence"
@@ -770,14 +770,14 @@
  {
   "id": "preference:com.apple.systemprefs",
   "disposition": "unknown",
-  "mechanism": null,
+  "mechanism": "com.apple.systemprefs",
   "builds": [],
   "qualified": false,
   "provenance": "shard:feature-flags 2026-12-19",
   "evidence": {
    "kind": "observed",
    "source": "plist:/Library/Preferences/com.apple.systemprefs.plist (plutil -p)",
-   "detail": "Host plist contains a BundleIDsBlackList of Settings panes (password, wallet, energysaver)."
+   "detail": "Host plist contains a BundleIDsBlackList of Settings panes (password, wallet, energysaver). Mechanism: preference domain (key-level semantics researched separately)."
   },
   "capabilities": [
    "desktop"
@@ -808,14 +808,14 @@
  {
   "id": "preference:com.apple.windowserver.displays",
   "disposition": "unknown",
-  "mechanism": null,
+  "mechanism": "com.apple.windowserver.displays",
   "builds": [],
   "qualified": false,
   "provenance": "shard:feature-flags 2026-12-19",
   "evidence": {
    "kind": "observed",
    "source": "plist:/Library/Preferences/com.apple.windowserver.displays.plist (plutil -p)",
-   "detail": "Host plist contains DisplayAnyUserSets display configuration data."
+   "detail": "Host plist contains DisplayAnyUserSets display configuration data. Mechanism: preference domain (key-level semantics researched separately)."
   },
   "capabilities": [
    "hardware",

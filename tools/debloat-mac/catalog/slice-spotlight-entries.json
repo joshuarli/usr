@@ -1,0 +1,563 @@
+[
+ {
+  "id": "com.apple.Spotlight",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:spotlight 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Spotlight & Indexing | plist:ProgramArguments",
+   "detail": "Plist runs Spotlight.app exporting com.apple.Spotlight; lean lists it under Spotlight & Indexing."
+  },
+  "capabilities": [
+   "spotlight",
+   "desktop",
+   "filesystem"
+  ],
+  "purpose": "Spotlight search application and preferences service.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.corespotlightd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:spotlight 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Spotlight & Indexing | plist:ProgramArguments",
+   "detail": "Plist runs corespotlightd from Metadata.framework exporting spotlight IndexAgent/SearchAgent services; lean lists it under Spotlight & Indexing."
+  },
+  "capabilities": [
+   "spotlight",
+   "filesystem"
+  ],
+  "purpose": "Core Spotlight indexing/search daemon.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.corespotlightservice",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:spotlight 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Spotlight & Indexing | plist:ProgramArguments",
+   "detail": "Plist runs CoreSpotlightService exporting com.apple.corespotlightservice; lean lists it under Spotlight & Indexing."
+  },
+  "capabilities": [
+   "spotlight"
+  ],
+  "purpose": "Core Spotlight service.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.diagnosticextensions.osx.spotlight.helper",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:spotlight 2026-12-20",
+  "evidence": {
+   "kind": "inferred",
+   "source": "lean.xsh DISABLE_SECTIONS System \u2014 Spotlight Indexing | plist:MachServices",
+   "detail": "Lean lists this label under System \u2014 Spotlight Indexing; plist Program is SpotlightHelper from osx-spotlight.appex."
+  },
+  "capabilities": [
+   "diagnostics",
+   "spotlight"
+  ],
+  "purpose": "Spotlight diagnostic extension helper (osx-spotlight.appex).",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.hybridsearchd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:spotlight 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Plist plist:MachServices runs /usr/libexec/hybridsearchd. MachServices include com.apple.generativesearch.server.indexing, com.apple.generativesearch.server.search."
+  },
+  "capabilities": [
+   "intelligence",
+   "spotlight"
+  ],
+  "purpose": "Hybrid (generative) search indexing/search server.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.managedcorespotlightd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:spotlight 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Spotlight & Indexing | plist:ProgramArguments",
+   "detail": "Plist runs managedcorespotlightd from Metadata.framework exporting com.apple.managedcorespotlightd; lean lists it under Spotlight & Indexing."
+  },
+  "capabilities": [
+   "spotlight"
+  ],
+  "purpose": "Managed Core Spotlight daemon.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.mdworker.application",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:spotlight 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Spotlight & Indexing",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS Spotlight & Indexing for disable; plist runs /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mdworker_shared."
+  },
+  "capabilities": [
+   "spotlight"
+  ],
+  "purpose": "Spotlight metadata worker for applications (mdworker-application).",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.mdworker.mail",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:spotlight 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Spotlight & Indexing",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS Spotlight & Indexing for disable; plist runs /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mdworker_shared."
+  },
+  "capabilities": [
+   "spotlight"
+  ],
+  "purpose": "Spotlight metadata worker for mail (mdworker-mail).",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.mdworker.shared",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:spotlight 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Spotlight & Indexing",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS Spotlight & Indexing for disable; plist runs /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mdworker_shared."
+  },
+  "capabilities": [
+   "spotlight"
+  ],
+  "purpose": "Shared Spotlight metadata worker (mdworker).",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.mdworker.single.arm64",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:spotlight 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Spotlight & Indexing",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS Spotlight & Indexing for disable; plist runs /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mdworker."
+  },
+  "capabilities": [
+   "spotlight"
+  ],
+  "purpose": "Single Spotlight metadata worker, arm64 build.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.mdworker.single.x86_64",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:spotlight 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Spotlight & Indexing",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS Spotlight & Indexing for disable; plist runs /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mdworker."
+  },
+  "capabilities": [
+   "spotlight"
+  ],
+  "purpose": "Single Spotlight metadata worker, x86_64 build.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.mdworker.sizing",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:spotlight 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Spotlight & Indexing",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS Spotlight & Indexing for disable; plist runs /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mdworker."
+  },
+  "capabilities": [
+   "spotlight"
+  ],
+  "purpose": "Spotlight sizing worker (MDSSizingWorker).",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.metadata.mdbulkimport",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:spotlight 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Spotlight & Indexing",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS Spotlight & Indexing for disable; plist runs /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mdbulkimport."
+  },
+  "capabilities": [
+   "spotlight"
+  ],
+  "purpose": "Spotlight bulk-import worker (MDSImporterBundleFinder).",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.metadata.mdflagwriter",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:spotlight 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Spotlight & Indexing",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS Spotlight & Indexing for disable; plist runs /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mdflagwriter."
+  },
+  "capabilities": [
+   "spotlight"
+  ],
+  "purpose": "Spotlight metadata flag writer (mdflagwriter).",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.metadata.mds",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:spotlight 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mds. MachServices include com.apple.metadata.mds, com.apple.metadata.mds.cachedelete."
+  },
+  "capabilities": [
+   "spotlight"
+  ],
+  "purpose": "Spotlight metadata server (mds), KeepAlive.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.metadata.mds.index",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:spotlight 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS System \u2014 Spotlight Indexing",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS System \u2014 Spotlight Indexing for disable; plist runs /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mds_stores."
+  },
+  "capabilities": [
+   "spotlight"
+  ],
+  "purpose": "Spotlight index store (mds_stores) for the index.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.metadata.mds.index.readonly",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:spotlight 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Plist plist:ProgramArguments runs /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mds_stores. MachServices include com.apple.metadata.mds.index.readonly, com.apple.metadata.mds.index.readonly.xpc."
+  },
+  "capabilities": [
+   "spotlight"
+  ],
+  "purpose": "Read-only Spotlight index store (mds_stores).",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.metadata.mds.scan",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:spotlight 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS System \u2014 Spotlight Indexing",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS System \u2014 Spotlight Indexing for disable; plist runs /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mdsync."
+  },
+  "capabilities": [
+   "spotlight"
+  ],
+  "purpose": "Spotlight scan/sync worker (mdsync, MDSSyncScanWorker).",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.metadata.mds.spindump",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:spotlight 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS System \u2014 Spotlight Indexing",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS System \u2014 Spotlight Indexing for disable; plist runs /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mdworker."
+  },
+  "capabilities": [
+   "spotlight",
+   "diagnostics"
+  ],
+  "purpose": "Spotlight spin-dump worker (MDSSpinDumpWorker).",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.metadata.mdwrite",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:spotlight 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Spotlight & Indexing",
+   "detail": "Listed in lean.xsh DISABLE_SECTIONS Spotlight & Indexing for disable; plist runs /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mdwrite."
+  },
+  "capabilities": [
+   "spotlight"
+  ],
+  "purpose": "Spotlight metadata writer (mdwrite).",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.spotlight.CSExattrCryptoService",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:spotlight 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:CFBundleIdentifier",
+   "detail": "XPC bundle PrivateFrameworks/CSExattrCrypto.framework/Versions/A/XPCServices/CSExattrCryptoService.xpc (CFBundleIdentifier=com.apple.spotlight.CSExattrCryptoService, CFBundleExecutable=CSExattrCryptoService, XPCService.ServiceType=Application)."
+  },
+  "capabilities": [
+   "desktop",
+   "filesystem",
+   "hardware",
+   "spotlight"
+  ],
+  "purpose": "Spotlight extended-attribute crypto service.",
+  "necessity": "shared",
+  "control": "unavailable",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.spotlightknowledged",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:spotlight 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Spotlight & Indexing | plist:ProgramArguments",
+   "detail": "Plist runs spotlightknowledged from CoreSpotlight.framework on LaunchEvents; lean lists it under Spotlight & Indexing."
+  },
+  "capabilities": [
+   "spotlight",
+   "intelligence"
+  ],
+  "purpose": "Spotlight knowledge agent.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.spotlightknowledged.importer",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:spotlight 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Spotlight & Indexing | plist:ProgramArguments",
+   "detail": "Plist runs /usr/libexec/spotlightknowledged.importer exporting com.apple.spotlightknowledged.importer; lean lists it under Spotlight & Indexing."
+  },
+  "capabilities": [
+   "spotlight"
+  ],
+  "purpose": "Spotlight knowledge importer.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.spotlightknowledged.updater",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:spotlight 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Spotlight & Indexing | plist:ProgramArguments",
+   "detail": "Plist runs /usr/libexec/spotlightknowledged.updater -u exporting com.apple.spotlightknowledged; lean lists it under Spotlight & Indexing."
+  },
+  "capabilities": [
+   "spotlight"
+  ],
+  "purpose": "Spotlight knowledge updater.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "preference:com.apple.Spotlight",
+  "disposition": "unknown",
+  "mechanism": "com.apple.Spotlight",
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:spotlight 2026-12-20",
+  "evidence": {
+   "kind": "observed",
+   "source": "plist:~/Library/Preferences/com.apple.Spotlight.plist (plutil -p)",
+   "detail": "Host plist contains DisabledBundlesFromSiriTCC and TSM document-window keys. Mechanism: preference domain (key-level semantics researched separately)."
+  },
+  "capabilities": [
+   "spotlight",
+   "filesystem"
+  ],
+  "purpose": "Spotlight indexing and search behaviour settings.",
+  "necessity": "shared",
+  "control": "supported",
+  "qualification": "unverified"
+ }
+]

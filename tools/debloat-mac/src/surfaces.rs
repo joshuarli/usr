@@ -108,8 +108,16 @@ pub fn attribute(r: &crate::model::Record) -> Option<Surface> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SurfaceReport {
     pub surface: Surface,
+    /// Collector exists and produced at least one record in this atlas.
+    /// This is a *measurement* claim, not a completeness claim: see
+    /// `denominator_status`.
     pub measured: bool,
     pub records: usize,
+    /// `countable` = denominator is the declared walk (records found in
+    /// that walk are the denominator; completeness needs a second,
+    /// independent check). `pending` = no collector. `empty` = collector
+    /// exists but produced nothing in this atlas.
+    pub denominator_status: &'static str,
     pub errors: usize,
     pub denominator_note: String,
 }
@@ -136,6 +144,13 @@ pub fn coverage_report(atlas: &Atlas) -> Vec<SurfaceReport> {
             surface,
             measured,
             records: n,
+            denominator_status: if !collector_exists {
+                "pending"
+            } else if measured {
+                "countable"
+            } else {
+                "empty"
+            },
             errors: if matches!(surface, Surface::LaunchdPlists | Surface::DyldCache) { atlas.errors.len() } else { 0 },
             denominator_note: if measured {
                 m.map(|m| format!("{}; roots: {}", m.denominator, m.roots.join(", ")))
@@ -154,9 +169,11 @@ pub fn report_json(reports: &[SurfaceReport]) -> String {
     for (i, r) in reports.iter().enumerate() {
         if i > 0 { s.push(','); }
         s.push_str(&format!(
-            "{{\"surface\":{},\"measured\":{},\"records\":{},\"errors\":{},\"denominator_note\":{}}}",
+            "{{\"surface\":{},\"measured\":{},\"records\":{},\"denominator_status\":{},\"errors\":{},\"denominator_note\":{}}}",
             crate::json::json_escape(r.surface.as_str()),
-            r.measured, r.records, r.errors,
+            r.measured, r.records,
+            crate::json::json_escape(r.denominator_status),
+            r.errors,
             crate::json::json_escape(&r.denominator_note),
         ));
     }

@@ -253,6 +253,20 @@ pub fn validate(entries: &[CatalogEntry]) -> Vec<String> {
         if matches!(e.disposition, Disposition::Protected) && e.mechanism.is_some() {
             errs.push(format!("{}: protected entry must not have a mechanism", e.id));
         }
+        // A supported/experimental control claim must name its mechanism
+        // (preference domain, launchd label, restriction key, ...).
+        // "Supported" without a mechanism is an unresearched guess.
+        if matches!(e.control, Control::Supported | Control::Experimental) && e.mechanism.is_none() {
+            errs.push(format!("{}: {} control without a mechanism", e.id, e.control.as_str()));
+        }
+        // Protection floor: security-sensitive blast-door / boundary
+        // services must not be classified optional with a suppressible
+        // control. Research may correct these; it may not loosen them.
+        if e.id.to_lowercase().contains("blastdoor") || e.id.contains("Airlock") {
+            if e.necessity == Necessity::Optional || matches!(e.control, Control::Supported | Control::Experimental) {
+                errs.push(format!("{}: security boundary service must not be optional/suppressible", e.id));
+            }
+        }
         if e.qualified && e.mechanism.is_none() && !matches!(e.disposition, Disposition::Retain | Disposition::Protected | Disposition::Shared) {
             errs.push(format!("{}: qualified entry needs a mechanism or a retain-class disposition", e.id));
         }

@@ -1,0 +1,943 @@
+[
+ {
+  "id": "com.apple.AddressBook.AssistantService",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:apple-intelligence 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:/System/Library/LaunchAgents/com.apple.AddressBook.AssistantService.plist | ProgramArguments/Program | Label=com.apple.AddressBook.AssistantService (binary: AddressBook.framework/ABAssistantService)",
+   "detail": "Plist launches ABAssistantService from AddressBook.framework and exports com.apple.AddressBook.AssistantService. Not in lean.xsh DISABLE_SECTIONS."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "purpose": "Address Book assistant service that serves Siri/Assistant requests for contacts.",
+  "necessity": "optional",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.ContextStoreAgent",
+  "disposition": "unknown",
+  "mechanism": "launchctl disable",
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:apple-intelligence 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:/System/Library/LaunchAgents/com.apple.ContextStoreAgent.plist | ProgramArguments/Program | Label=com.apple.ContextStoreAgent (binary: CoreDuetContext.framework/Resources/ContextStoreAgent)",
+   "detail": "Plist runs ContextStoreAgent from CoreDuetContext.framework (RunAtLoad true). Lean DISABLE_SECTIONS lists this label."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "purpose": "Context store agent for Duet/Assistant context.",
+  "necessity": "shared",
+  "control": "supported",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.DictationIM",
+  "disposition": "unknown",
+  "mechanism": "launchctl disable",
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:apple-intelligence 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:/System/Library/LaunchAgents/com.apple.DictationIM.plist | ProgramArguments/Program | Label=com.apple.DictationIM (binary: Input Methods/DictationIM.app)",
+   "detail": "Plist launches DictationIM.app (Aqua only) as the dictation input method. Lean DISABLE_SECTIONS lists this label."
+  },
+  "capabilities": [
+   "intelligence",
+   "input"
+  ],
+  "purpose": "Dictation input method.",
+  "necessity": "shared",
+  "control": "supported",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.ModelCatalogAgent",
+  "disposition": "unknown",
+  "mechanism": "launchctl disable",
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:apple-intelligence 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:/System/Library/LaunchAgents/com.apple.ModelCatalogAgent.plist | ProgramArguments/Program | Label=com.apple.ModelCatalogAgent (binary: ModelCatalogRuntime.framework/ModelCatalogAgent)",
+   "detail": "Plist launches ModelCatalogAgent from ModelCatalogRuntime.framework exporting com.apple.modelcatalog.catalog and .subscriptions. Lean DISABLE_SECTIONS lists this label."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "purpose": "Catalogs and subscribes to downloadable on-device models.",
+  "necessity": "optional",
+  "control": "supported",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.Siri.agent",
+  "disposition": "unknown",
+  "mechanism": "launchctl disable",
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:apple-intelligence 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:/System/Library/LaunchAgents/com.apple.Siri.agent.plist | ProgramArguments/Program | Label=com.apple.Siri.agent (binary: CoreServices/Siri.app)",
+   "detail": "Plist launches Siri.app with 'launchd' (KeepAlive on unsuccessful exit) and exports com.apple.siri.invoke and com.apple.siri.activation. Lean DISABLE_SECTIONS lists this label."
+  },
+  "capabilities": [
+   "intelligence",
+   "audio"
+  ],
+  "purpose": "Launches the Siri app for Siri invocation and activation.",
+  "necessity": "optional",
+  "control": "supported",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.SiriTTSTrainingAgent",
+  "disposition": "unknown",
+  "mechanism": "launchctl disable",
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:apple-intelligence 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:/System/Library/LaunchAgents/com.apple.SiriTTSTrainingAgent.plist | ProgramArguments/Program | Label=com.apple.SiriTTSTrainingAgent (binary: SiriTTSTraining.framework/SiriTTSTrainingAgent)",
+   "detail": "Plist launches SiriTTSTrainingAgent from SiriTTSTraining.framework and exports its Mach service. Lean DISABLE_SECTIONS lists this label."
+  },
+  "capabilities": [
+   "intelligence",
+   "audio"
+  ],
+  "purpose": "Agent for training Siri text-to-speech voices.",
+  "necessity": "optional",
+  "control": "supported",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.assistant_cdmd",
+  "disposition": "unknown",
+  "mechanism": "launchctl disable",
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:apple-intelligence 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:/System/Library/LaunchAgents/com.apple.assistant_cdmd.plist | ProgramArguments/Program | Label=com.apple.assistant_cdmd (binary: ContinuousDialogManagerService.framework/assistant_cdmd)",
+   "detail": "Plist launches assistant_cdmd from ContinuousDialogManagerService.framework and exports com.apple.assistant.cdm. Lean DISABLE_SECTIONS lists this label."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "purpose": "Continuous-dialog manager for multi-turn Siri/Assistant conversations.",
+  "necessity": "optional",
+  "control": "supported",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.assistant_service",
+  "disposition": "unknown",
+  "mechanism": "launchctl disable",
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:apple-intelligence 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:/System/Library/LaunchAgents/com.apple.assistant_service.plist | ProgramArguments/Program | Label=com.apple.assistant_service (binary: AssistantServices.framework/assistant_service)",
+   "detail": "Plist launches assistant_service from AssistantServices.framework and exports com.apple.assistant_service, com.apple.siri.execution_service and com.apple.siri.flowtools_xpc_service. Lean DISABLE_SECTIONS lists this label."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "purpose": "Siri/Assistant service endpoint handling execution and flow-tool requests.",
+  "necessity": "optional",
+  "control": "supported",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.assistantd",
+  "disposition": "unknown",
+  "mechanism": "launchctl disable",
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:apple-intelligence 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:/System/Library/LaunchAgents/com.apple.assistantd.plist | ProgramArguments/Program | Label=com.apple.assistantd (binary: AssistantServices.framework/Support/assistantd)",
+   "detail": "Plist launches assistantd from AssistantServices.framework (LaunchEvents for Siri speech-audio-sample maintenance). Lean DISABLE_SECTIONS lists this label."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "purpose": "Core Siri assistant daemon for orchestration and device selection.",
+  "necessity": "optional",
+  "control": "supported",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.callintelligenced",
+  "disposition": "unknown",
+  "mechanism": "launchctl disable",
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:apple-intelligence 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:/System/Library/LaunchAgents/com.apple.callintelligenced.plist | ProgramArguments/Program | Label=com.apple.callintelligenced (binary: CallIntelligence.framework/callintelligenced)",
+   "detail": "Plist launches callintelligenced from CallIntelligence.framework exporting callassistant and .service Mach services. Lean DISABLE_SECTIONS lists this label."
+  },
+  "capabilities": [
+   "intelligence",
+   "audio"
+  ],
+  "purpose": "Call intelligence service providing call-assistant features such as transcription and summaries.",
+  "necessity": "optional",
+  "control": "supported",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.campo",
+  "disposition": "unknown",
+  "mechanism": "launchctl disable",
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:apple-intelligence 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:/System/Library/LaunchAgents/com.apple.campo.plist | ProgramArguments/Program | Label=com.apple.campo (binary: /System/Applications/Siri AI.app)",
+   "detail": "Plist launches Siri AI.app (RunAtLoad true, KeepAlive AfterInitialDemand) exporting com.apple.campo; Disabled conditional on IntelligenceFlow/Campo feature flag. Lean DISABLE_SECTIONS lists this label."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "purpose": "User agent launching the Siri AI app (macOS 27 Apple Intelligence Siri).",
+  "necessity": "optional",
+  "control": "supported",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.ciphermld",
+  "disposition": "unknown",
+  "mechanism": "launchctl disable",
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:apple-intelligence 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:/System/Library/LaunchAgents/com.apple.ciphermld.plist | ProgramArguments/Program | Label=com.apple.ciphermld (binary: /usr/libexec/ciphermld)",
+   "detail": "Plist runs /usr/libexec/ciphermld exporting com.apple.ciphermld. Lean DISABLE_SECTIONS lists this label."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "purpose": "CipherML on-device ML inference daemon.",
+  "necessity": "optional",
+  "control": "supported",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.corespeechd",
+  "disposition": "unknown",
+  "mechanism": "launchctl disable",
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:apple-intelligence 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:/System/Library/LaunchAgents/com.apple.corespeechd.plist | ProgramArguments/Program | Label=com.apple.corespeechd (binary: CoreSpeech.framework/corespeechd)",
+   "detail": "Plist launches corespeechd from CoreSpeech.framework (KeepAlive/RunAtLoad) exporting corespeechd activation/attending/endpointer services. Lean DISABLE_SECTIONS lists this label."
+  },
+  "capabilities": [
+   "intelligence",
+   "audio"
+  ],
+  "purpose": "User-side speech recognition/endpointing daemon (CoreSpeech).",
+  "necessity": "shared",
+  "control": "supported",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.corespeechd_system",
+  "disposition": "unknown",
+  "mechanism": "launchctl disable",
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:apple-intelligence 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:/System/Library/LaunchDaemons/com.apple.corespeechd_system.plist | ProgramArguments/Program | Label=com.apple.corespeechd_system (binary: CoreSpeech.framework/corespeechd_system)",
+   "detail": "LaunchDaemon (root, UserName _corespeechd, KeepAlive, RunAtLoad) exporting com.apple.corespeech_launchagent.xpc. Lean DISABLE_SECTIONS lists this label."
+  },
+  "capabilities": [
+   "intelligence",
+   "audio"
+  ],
+  "purpose": "System-side CoreSpeech daemon bridging user speech services to root.",
+  "necessity": "shared",
+  "control": "supported",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.duetexpertd",
+  "disposition": "unknown",
+  "mechanism": "launchctl disable",
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:apple-intelligence 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:/System/Library/LaunchAgents/com.apple.duetexpertd.plist | ProgramArguments/Program | Label=com.apple.duetexpertd (binary: /usr/libexec/duetexpertd)",
+   "detail": "Plist runs /usr/libexec/duetexpertd exporting duet app-prediction and assistant-actions services. Lean DISABLE_SECTIONS lists this label."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "purpose": "Duet expert daemon for app prediction and assistant actions.",
+  "necessity": "shared",
+  "control": "supported",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.generativeexperiencesd",
+  "disposition": "unknown",
+  "mechanism": "launchctl disable",
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:apple-intelligence 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:/System/Library/LaunchAgents/com.apple.generativeexperiencesd.plist | ProgramArguments/Program | Label=com.apple.generativeexperiencesd (binary: GenerativeExperiencesRuntime.framework/generativeexperiencesd)",
+   "detail": "Plist launches generativeexperiencesd exporting generativeexperiences availability/classification and generativeagentstransportd services. Lean DISABLE_SECTIONS lists this label."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "purpose": "Generative Experiences runtime (Writing Tools, Genmoji-class features).",
+  "necessity": "optional",
+  "control": "supported",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.imageplaygroundd",
+  "disposition": "unknown",
+  "mechanism": "launchctl disable",
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:apple-intelligence 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:/System/Library/LaunchAgents/com.apple.imageplaygroundd.plist | ProgramArguments/Program | Label=com.apple.imageplaygroundd (binary: SuggestedImage.framework/Support/imageplaygroundd)",
+   "detail": "Plist launches imageplaygroundd from SuggestedImage.framework exporting onDemandImageRequesterService and GenerativePlaygroundApp notification delegate. Lean DISABLE_SECTIONS lists this label."
+  },
+  "capabilities": [
+   "intelligence",
+   "media"
+  ],
+  "purpose": "Image Playground generative image service.",
+  "necessity": "optional",
+  "control": "supported",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.intelligencecontextd",
+  "disposition": "unknown",
+  "mechanism": "launchctl disable",
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:apple-intelligence 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:/System/Library/LaunchAgents/com.apple.intelligencecontextd.plist | ProgramArguments/Program | Label=com.apple.intelligencecontextd (binary: IntelligenceFlowContextRuntime.framework/intelligencecontextd)",
+   "detail": "Plist launches intelligencecontextd exporting com.apple.intelligenceflow.context / contextIntelligence / contextTool Mach services. Lean DISABLE_SECTIONS lists this label."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "purpose": "Provides context for Apple Intelligence flows, including UI and entity context.",
+  "necessity": "optional",
+  "control": "supported",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.intelligenceflowd",
+  "disposition": "unknown",
+  "mechanism": "launchctl disable",
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:apple-intelligence 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:/System/Library/LaunchAgents/com.apple.intelligenceflowd.plist | ProgramArguments/Program | Label=com.apple.intelligenceflowd (binary: IntelligenceFlowRuntime.framework)",
+   "detail": "Plist for intelligenceflowd with Disabled conditional on IntelligenceFlow/IntelligenceFlow feature flag; bg.system.task toolbox updates. Lean DISABLE_SECTIONS lists this label."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "purpose": "Apple Intelligence flow runtime handling activation and image retrieval.",
+  "necessity": "optional",
+  "control": "supported",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.intelligenceplatformd",
+  "disposition": "unknown",
+  "mechanism": "launchctl disable",
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:apple-intelligence 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:/System/Library/LaunchAgents/com.apple.intelligenceplatformd.plist | ProgramArguments/Program | Label=com.apple.intelligenceplatformd (binary: IntelligencePlatformCore.framework/intelligenceplatformd)",
+   "detail": "Plist launches intelligenceplatformd from IntelligencePlatformCore.framework with Biome compute publishers (MotionSegment, NowPlaying). Lean DISABLE_SECTIONS lists this label."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "purpose": "Apple Intelligence platform services for asset registry, entity resolution, and event logging.",
+  "necessity": "optional",
+  "control": "supported",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.intelligencetasksd",
+  "disposition": "unknown",
+  "mechanism": "launchctl disable",
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:apple-intelligence 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:/System/Library/LaunchAgents/com.apple.intelligencetasksd.plist | ProgramArguments/Program | Label=com.apple.intelligencetasksd (binary: IntelligenceTasksEngine.framework/Support/intelligencetasksd)",
+   "detail": "Plist launches intelligencetasksd from IntelligenceTasksEngine.framework with daily maintenance task sets A/B/C. Lean DISABLE_SECTIONS lists this label."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "purpose": "Apple Intelligence task engine running maintenance task sets.",
+  "necessity": "optional",
+  "control": "supported",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.intelligentroutingd",
+  "disposition": "unknown",
+  "mechanism": "launchctl disable",
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:apple-intelligence 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:/System/Library/LaunchAgents/com.apple.intelligentroutingd.plist | ProgramArguments/Program | Label=com.apple.intelligentroutingd (binary: /usr/libexec/intelligentroutingd)",
+   "detail": "Plist runs /usr/libexec/intelligentroutingd exporting com.apple.intelligentroutingd.xpc.media. Lean DISABLE_SECTIONS lists this label."
+  },
+  "capabilities": [
+   "intelligence",
+   "cloud"
+  ],
+  "purpose": "Routes intelligence requests between on-device and cloud models.",
+  "necessity": "optional",
+  "control": "supported",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.knowledgeconstructiond",
+  "disposition": "unknown",
+  "mechanism": "launchctl disable",
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:apple-intelligence 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:/System/Library/LaunchAgents/com.apple.knowledgeconstructiond.plist | ProgramArguments/Program | Label=com.apple.knowledgeconstructiond (binary: IntelligencePlatformCore.framework/knowledgeconstructiond)",
+   "detail": "Plist launches knowledgeconstructiond from IntelligencePlatformCore.framework exporting com.apple.intelligenceplatform.KnowledgeConstruction. Lean DISABLE_SECTIONS lists this label."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "purpose": "Builds the knowledge graph backing Apple Intelligence context.",
+  "necessity": "optional",
+  "control": "supported",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.milod",
+  "disposition": "unknown",
+  "mechanism": "launchctl disable",
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:apple-intelligence 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:/System/Library/LaunchAgents/com.apple.milod.plist | ProgramArguments/Program | Label=com.apple.milod (binary: /usr/libexec/milod)",
+   "detail": "Plist runs /usr/libexec/milod exporting com.apple.milod.xpc.service. Lean DISABLE_SECTIONS lists this label."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "purpose": "Machine-intelligence (MILO) daemon.",
+  "necessity": "optional",
+  "control": "supported",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.mlhostd",
+  "disposition": "unknown",
+  "mechanism": "launchctl disable",
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:apple-intelligence 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:/System/Library/LaunchAgents/com.apple.mlhostd.plist | ProgramArguments/Program | Label=com.apple.mlhostd (binary: /usr/libexec/mlhostd)",
+   "detail": "Plist runs /usr/libexec/mlhostd (RunAtLoad false) exporting com.apple.mlhostd.xpc. Lean DISABLE_SECTIONS lists this label."
+  },
+  "capabilities": [
+   "intelligence",
+   "hardware"
+  ],
+  "purpose": "Hosts ML models for on-device inference.",
+  "necessity": "optional",
+  "control": "supported",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.mlruntimed",
+  "disposition": "unknown",
+  "mechanism": "launchctl disable",
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:apple-intelligence 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:/System/Library/LaunchAgents/com.apple.mlruntimed.plist | ProgramArguments/Program | Label=com.apple.mlruntimed (binary: /usr/libexec/mlruntimed)",
+   "detail": "Plist runs /usr/libexec/mlruntimed (RunAtLoad false) exporting com.apple.mlruntime.xpc. Lean DISABLE_SECTIONS lists this label."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "purpose": "ML runtime daemon for model execution.",
+  "necessity": "optional",
+  "control": "supported",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.parsec-fbf",
+  "disposition": "unknown",
+  "mechanism": "launchctl disable",
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:apple-intelligence 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:/System/Library/LaunchAgents/com.apple.parsec-fbf.plist | ProgramArguments/Program | Label=com.apple.parsec-fbf (binary: CoreParsec.framework/parsec-fbf)",
+   "detail": "Plist runs parsec-fbf from CoreParsec.framework (Program, no ProgramArguments). Lean DISABLE_SECTIONS lists this label."
+  },
+  "capabilities": [
+   "spotlight"
+  ],
+  "purpose": "Parsec feedback service for Spotlight/Siri knowledge answers.",
+  "necessity": "shared",
+  "control": "supported",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.parsecd",
+  "disposition": "unknown",
+  "mechanism": "launchctl disable",
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:apple-intelligence 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:/System/Library/LaunchAgents/com.apple.parsecd.plist | ProgramArguments/Program | Label=com.apple.parsecd (binary: CoreParsec.framework/parsecd)",
+   "detail": "Plist runs parsecd from CoreParsec.framework exporting com.apple.parsecd. Lean DISABLE_SECTIONS lists this label."
+  },
+  "capabilities": [
+   "spotlight",
+   "intelligence"
+  ],
+  "purpose": "Parsec daemon serving Spotlight/Siri knowledge answers.",
+  "necessity": "shared",
+  "control": "supported",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.privatecloudcomputed",
+  "disposition": "unknown",
+  "mechanism": "launchctl disable",
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:apple-intelligence 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:/System/Library/LaunchAgents/com.apple.privatecloudcomputed.plist | ProgramArguments/Program | Label=com.apple.privatecloudcomputed (binary: PrivateCloudCompute.framework/privatecloudcomputed.app)",
+   "detail": "Plist launches privatecloudcomputed from PrivateCloudCompute.framework (RunAtLoad false) exporting com.apple.privatecloudcompute. Lean DISABLE_SECTIONS lists this label."
+  },
+  "capabilities": [
+   "intelligence",
+   "cloud"
+  ],
+  "purpose": "Runs private cloud compute jobs for Apple Intelligence features.",
+  "necessity": "optional",
+  "control": "supported",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.proactived",
+  "disposition": "unknown",
+  "mechanism": "launchctl disable",
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:apple-intelligence 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:/System/Library/LaunchAgents/com.apple.proactived.plist | ProgramArguments/Program | Label=com.apple.proactived (binary: /usr/libexec/proactived)",
+   "detail": "Plist runs /usr/libexec/proactived exporting com.apple.proactive.ProactiveSuggestionClientModel.xpc. Lean DISABLE_SECTIONS lists this label."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "purpose": "Proactive suggestions daemon.",
+  "necessity": "shared",
+  "control": "supported",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.proactiveeventtrackerd",
+  "disposition": "unknown",
+  "mechanism": "launchctl disable",
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:apple-intelligence 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:/System/Library/LaunchAgents/com.apple.proactiveeventtrackerd.plist | ProgramArguments/Program | Label=com.apple.proactiveeventtrackerd (binary: /usr/libexec/proactiveeventtrackerd)",
+   "detail": "Plist runs /usr/libexec/proactiveeventtrackerd (Program). Lean DISABLE_SECTIONS lists this label."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "purpose": "Tracks proactive-assistance events.",
+  "necessity": "shared",
+  "control": "supported",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.siriactionsd",
+  "disposition": "unknown",
+  "mechanism": "launchctl disable",
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:apple-intelligence 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:/System/Library/LaunchAgents/com.apple.siriactionsd.plist | ProgramArguments/Program | Label=com.apple.siriactionsd (binary: SiriActions.framework)",
+   "detail": "Plist launches siriactionsd with LaunchEvents for app registration and AppShortcuts changes. Lean DISABLE_SECTIONS lists this label."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "purpose": "Runs Siri/Voice Shortcuts actions and shortcuts.",
+  "necessity": "optional",
+  "control": "supported",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.siriappintentsd",
+  "disposition": "unknown",
+  "mechanism": "launchctl disable",
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:apple-intelligence 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:/System/Library/LaunchAgents/com.apple.siriappintentsd.plist | ProgramArguments/Program | Label=com.apple.siriappintentsd (binary: SiriAppIntentsRuntime.framework/siriappintentsd)",
+   "detail": "Plist launches siriappintentsd from SiriAppIntentsRuntime.framework exporting com.apple.private.siriappintentsd.orchestrator. Lean DISABLE_SECTIONS lists this label."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "purpose": "Routes Siri requests to app intents via the SiriAppIntents runtime.",
+  "necessity": "optional",
+  "control": "supported",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.siriinferenced",
+  "disposition": "unknown",
+  "mechanism": "launchctl disable",
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:apple-intelligence 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:/System/Library/LaunchAgents/com.apple.siriinferenced.plist | ProgramArguments/Program | Label=com.apple.siriinferenced (binary: SiriInference.framework)",
+   "detail": "Plist launches siriinferenced and exports com.apple.siriinferenced; LaunchEvents publish AppIntent Biome streams. Lean DISABLE_SECTIONS lists this label."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "purpose": "On-device Siri inference and suggestions service.",
+  "necessity": "optional",
+  "control": "supported",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.siriknowledged",
+  "disposition": "unknown",
+  "mechanism": "launchctl disable",
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:apple-intelligence 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:/System/Library/LaunchAgents/com.apple.siriknowledged.plist | ProgramArguments/Program | Label=com.apple.siriknowledged (binary: SiriKnowledge.framework)",
+   "detail": "Plist launches siriknowledged with LaunchEvents for ABDatabaseChanged and com.apple.gms.availability; exports siriknowledge Mach services (LaunchEvents/Label verified; binary path not re-read). Lean DISABLE_SECTIONS lists this label."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "purpose": "Siri knowledge service for entity matching, reference resolution, and knowledge donation.",
+  "necessity": "optional",
+  "control": "supported",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.sirittsd",
+  "disposition": "unknown",
+  "mechanism": "launchctl disable",
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:apple-intelligence 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:/System/Library/LaunchAgents/com.apple.sirittsd.plist | ProgramArguments/Program | Label=com.apple.sirittsd (binary: SiriTTSService.framework/sirittsd)",
+   "detail": "Plist launches sirittsd from SiriTTSService.framework with xpc activities for neural compiling and voice updates. Lean DISABLE_SECTIONS lists this label."
+  },
+  "capabilities": [
+   "intelligence",
+   "audio"
+  ],
+  "purpose": "Siri text-to-speech synthesis daemon.",
+  "necessity": "optional",
+  "control": "supported",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.speech.speechdatainstallerd",
+  "disposition": "unknown",
+  "mechanism": "launchctl disable",
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:apple-intelligence 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:/System/Library/LaunchAgents/com.apple.speech.speechdatainstallerd.plist | ProgramArguments/Program | Label=com.apple.speech.speechdatainstallerd (binary: SpeechObjects.framework/SpeechDataInstallerd.app)",
+   "detail": "Plist runs SpeechDataInstallerd (StartCalendarInterval 14:41) exporting com.apple.speech.speechdatainstallerd. Lean DISABLE_SECTIONS lists this label."
+  },
+  "capabilities": [
+   "intelligence"
+  ],
+  "purpose": "Installs speech/language data for on-device recognition.",
+  "necessity": "shared",
+  "control": "supported",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.speech.synthesisserver",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:apple-intelligence 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:/System/Library/LaunchAgents/com.apple.speech.synthesisserver.plist | ProgramArguments/Program | Label=com.apple.speech.synthesisserver (binary: SpeechSynthesis.framework/System Speech.app)",
+   "detail": "Plist launches System Speech.app with 'launchd' (RunAtLoad false, Aqua) exporting speech synthesis services. Not in lean.xsh DISABLE_SECTIONS."
+  },
+  "capabilities": [
+   "audio",
+   "intelligence"
+  ],
+  "purpose": "System speech synthesis server (voices for Siri, dictation and accessibility).",
+  "necessity": "shared",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.suggestd",
+  "disposition": "unknown",
+  "mechanism": "launchctl disable",
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:apple-intelligence 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:/System/Library/LaunchAgents/com.apple.suggestd.plist | ProgramArguments/Program | Label=com.apple.suggestd (binary: CoreSuggestions.framework/Support/suggestd)",
+   "detail": "Plist launches suggestd from CoreSuggestions.framework exporting com.apple.corespotlight.receiver.suggestions and proactive suggestion services. Lean DISABLE_SECTIONS lists this label."
+  },
+  "capabilities": [
+   "intelligence",
+   "spotlight"
+  ],
+  "purpose": "Suggestion engine feeding Spotlight/Siri smart replies and proactive suggestions.",
+  "necessity": "shared",
+  "control": "supported",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.textunderstandingd",
+  "disposition": "unknown",
+  "mechanism": "launchctl disable",
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:apple-intelligence 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:/System/Library/LaunchAgents/com.apple.textunderstandingd.plist | ProgramArguments/Program | Label=com.apple.textunderstandingd (binary: /usr/libexec/textunderstandingd)",
+   "detail": "Plist runs /usr/libexec/textunderstandingd exporting TextUnderstanding process, SmartReplies.Inference and coresptlight receiver services. Lean DISABLE_SECTIONS lists this label."
+  },
+  "capabilities": [
+   "intelligence",
+   "spotlight"
+  ],
+  "purpose": "On-device text understanding and smart-reply inference.",
+  "necessity": "shared",
+  "control": "supported",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.visualintelligenced",
+  "disposition": "unknown",
+  "mechanism": "launchctl disable",
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:apple-intelligence 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:/System/Library/LaunchAgents/com.apple.visualintelligenced.plist | ProgramArguments/Program | Label=com.apple.visualintelligenced (binary: VisualIntelligenceServices.framework/visualintelligenced)",
+   "detail": "Plist runs visualintelligenced from VisualIntelligenceServices.framework (Program). Lean DISABLE_SECTIONS lists this label."
+  },
+  "capabilities": [
+   "intelligence",
+   "media"
+  ],
+  "purpose": "Visual Intelligence service analyzing on-screen and camera content for actions.",
+  "necessity": "optional",
+  "control": "supported",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.voicebankingd",
+  "disposition": "unknown",
+  "mechanism": "launchctl disable",
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:apple-intelligence 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:/System/Library/LaunchAgents/com.apple.voicebankingd.plist | ProgramArguments/Program | Label=com.apple.voicebankingd (binary: TextToSpeechVoiceBankingSupport.framework/voicebankingd)",
+   "detail": "Plist launches voicebankingd (RunAtLoad false) exporting com.apple.voicebanking.services/.store. Lean DISABLE_SECTIONS lists this label."
+  },
+  "capabilities": [
+   "intelligence",
+   "audio"
+  ],
+  "purpose": "Voice banking/enrollment support for Siri text-to-speech voices.",
+  "necessity": "optional",
+  "control": "supported",
+  "qualification": "unverified"
+ }
+]

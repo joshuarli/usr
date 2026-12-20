@@ -2562,7 +2562,7 @@
   "evidence": {
    "kind": "observed",
    "source": "plist:CFBundleIdentifier",
-   "detail": "XPC bundle PrivateFrameworks/MessageSecurity.framework/Versions/A/XPCServices/com.apple.MessageSecurity.MSTimestampXPCService.xpc (CFBundleIdentifier=com.apple.MessageSecurity.MSTimestampXPCService, CFBundleExecutable=com.apple.MessageSecurity.MSTimestampXPCService, XPCService.ServiceType=Application)."
+   "detail": "XPC bundle PrivateFrameworks/MessageSecurity.framework/Versions/A/XPCServices/com.apple.MessageSecurity.MSTimestampXPCService.xpc (CFBundleIdentifier=com.apple.MessageSecurity.MSTimestampXPCService, CFBundleExecutable=com.apple.MessageSecurity.MSTimestampXPCService, XPCService.ServiceType=Application). Security-floor correction: sandboxed boundary service for retained messaging; not optional."
   },
   "capabilities": [
    "authentication",
@@ -2572,8 +2572,8 @@
    "networking",
    "security"
   ],
-  "necessity": "optional",
-  "control": "unavailable",
+  "necessity": "shared",
+  "control": "protected",
   "purpose": "Timestamps secured messages."
  },
  {
@@ -2605,7 +2605,7 @@
   "evidence": {
    "kind": "observed",
    "source": "plist:CFBundleIdentifier",
-   "detail": "XPC bundle PrivateFrameworks/MessagesBlastDoorSupport.framework/Versions/A/XPCServices/MessagesAirlockService.xpc (CFBundleIdentifier=com.apple.MessagesAirlockService, CFBundleExecutable=MessagesAirlockService, XPCService.ServiceType=Application)."
+   "detail": "XPC bundle PrivateFrameworks/MessagesBlastDoorSupport.framework/Versions/A/XPCServices/MessagesAirlockService.xpc (CFBundleIdentifier=com.apple.MessagesAirlockService, CFBundleExecutable=MessagesAirlockService, XPCService.ServiceType=Application). Security-floor correction: sandboxed boundary service for retained messaging; not optional."
   },
   "capabilities": [
    "desktop",
@@ -2614,8 +2614,8 @@
    "networking",
    "security"
   ],
-  "necessity": "optional",
-  "control": "unavailable",
+  "necessity": "shared",
+  "control": "protected",
   "purpose": "Airlock (sandboxed boundary) service for Messages."
  },
  {
@@ -2628,7 +2628,7 @@
   "evidence": {
    "kind": "observed",
    "source": "plist:CFBundleIdentifier",
-   "detail": "XPC bundle PrivateFrameworks/MessagesBlastDoorSupport.framework/Versions/A/XPCServices/MessagesBlastDoorService.xpc; blast-door XPC service (name-based)."
+   "detail": "XPC bundle PrivateFrameworks/MessagesBlastDoorSupport.framework/Versions/A/XPCServices/MessagesBlastDoorService.xpc; blast-door XPC service (name-based). Security-floor correction: sandboxed boundary service for retained messaging; not optional."
   },
   "capabilities": [
    "desktop",
@@ -2637,8 +2637,8 @@
    "networking",
    "security"
   ],
-  "necessity": "optional",
-  "control": "unavailable",
+  "necessity": "shared",
+  "control": "protected",
   "purpose": "Sandboxed blast-door service for apple traffic."
  },
  {
