@@ -3,9 +3,14 @@
 `ci-campaign` collects GitHub Actions receipts and compares CI experiments.
 It is XSH on the pinned runtime in `bootstrap/xsh-runtime.lock`; the
 launcher `dotfiles/base/.local/bin/ci-campaign` acquires the runtime through
-`bootstrap/xsh-run` and needs no Python. `fetch` uses `gh` when available.
-The built-in HTTP transport uses `GH_TOKEN` or `GITHUB_TOKEN` when set and
-sends them only over https or to a loopback `GITHUB_API_URL`.
+`bootstrap/xsh-run` and needs no Python.
+
+`fetch` reads github.com unless `GITHUB_API_URL` or `GH_HOST` names another host.
+It refuses to run when the two disagree. It uses `gh` when available, or built-in HTTP
+when `gh` is missing or cannot address the URL, such as a plain-HTTP loopback
+server. HTTP follows `gh`'s token rule: `GH_TOKEN` or `GITHUB_TOKEN` for github.com,
+and `GH_ENTERPRISE_TOKEN` or `GITHUB_ENTERPRISE_TOKEN` for any other host. Tokens go
+only over https or to loopback. An `/api/v3` base sends GraphQL to `/api/graphql`.
 
 Run `ci-campaign --help` after syncing the launcher into your home. From
 this checkout, run `dotfiles/base/.local/bin/ci-campaign --help`.

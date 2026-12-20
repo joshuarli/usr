@@ -3,6 +3,7 @@ PATH=/usr/bin:/bin
 here=$(cd "$(dirname "$0")" && pwd)
 while [ "$#" -gt 0 ]; do
     case $1 in
+        --hostname) printf '%s\n' "$2" >> "$here/hosts.log"; shift 2 ;;
         --method) method=$2; route=$3; shift 3 ;;
         *) shift ;;
     esac

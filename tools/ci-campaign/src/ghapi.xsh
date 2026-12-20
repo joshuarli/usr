@@ -12,6 +12,8 @@ export const GITHUB_ACTIONS_APP_ID = 15368
 ## The app ID GitHub uses for a check any app may satisfy.
 export const ANY_APP_ID = -1
 
+const PUBLIC_HOST = "github.com"
+const ENTERPRISE_REST = "/api/v3"
 const API_VERSION = "2022-11-28"
 const TIMEOUT_SECONDS = 30
 const ATTEMPTS = 3
@@ -34,7 +36,7 @@ export enum TransportKind: Str {
 }
 
 ## A way to send requests to GitHub.
-export type Transport = {kind: TransportKind, executable: Str, token: Str?, api_url: Str}
+export type Transport = {kind: TransportKind, executable: Str, host: Str, token: Str?, api_url: Str}
 ## A GitHub reply.
 export type Response = {status: Int, headers: Map[Str], body: Str}
 ## A GitHub client.
@@ -140,24 +142,52 @@ export pure quote(text: Str) -> Str {
   out
 }
 
-## The transport the environment selects: gh when installed, else the API with a token from GH_TOKEN or GITHUB_TOKEN.
-export proc default_transport() -> Result[Transport, Error] {
-  match process.which("gh") {
-    Ok(found) => return Ok(Transport(kind: .GhCli, executable: found.display(), token: null, api_url: API_URL))
-    Err(_) => {}
+proc trim_slashes(url: Str) -> Str {
+  var trimmed = url
+  while trimmed.ends_with("/") { trimmed = trimmed.byte_slice(0, trimmed.byte_len() - 1) }
+  trimmed
+}
+
+pure rest_base(gh_host: Str) -> Str {
+  if gh_host == PUBLIC_HOST { API_URL } else { "https://" + gh_host + ENTERPRISE_REST }
+}
+
+proc configured_api() -> Result[Str, Error] {
+  let api_url = trim_slashes(env.get("GITHUB_API_URL") ?? "")
+  let gh_host = (env.get("GH_HOST") ?? "").lower()
+  if gh_host == "" { return Ok(if api_url == "" { API_URL } else { api_url }) }
+  let named = rest_base(gh_host)
+  if api_url != "" and api_url != named {
+    return Err(api_error(f"GITHUB_API_URL is {api_url} but GH_HOST selects {named}; unset one"))
   }
-  var token: Str? = null
-  let primary = env.get("GH_TOKEN") ?? ""
-  let secondary = env.get("GITHUB_TOKEN") ?? ""
-  if primary != "" { token = primary } else if secondary != "" { token = secondary }
-  var api_url = env.get("GITHUB_API_URL") ?? ""
-  if api_url == "" { api_url = API_URL }
+  Ok(named)
+}
+
+proc host_token(api_url: Str) -> Str? {
+  let names = if api_url == API_URL { ["GH_TOKEN", "GITHUB_TOKEN"] } else { ["GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN"] }
+  for name in names {
+    let token = env.get(name) ?? ""
+    if token != "" { return token }
+  }
+  null
+}
+
+## The transport the environment selects: gh when it is installed and can address the API host,
+## else HTTP. As in gh, GH_TOKEN and GITHUB_TOKEN belong to github.com; any other host takes
+## GH_ENTERPRISE_TOKEN or GITHUB_ENTERPRISE_TOKEN.
+export proc default_transport() -> Result[Transport, Error] {
+  let api_url = configured_api()?
+  let host = if api_url == API_URL { PUBLIC_HOST } else { split_url(api_url).netloc }
+  if api_url == rest_base(host) {
+    if let Ok(found) = process.which("gh") {
+      return Ok(Transport(kind: .GhCli, executable: found.display(), host: host, token: null, api_url: api_url))
+    }
+  }
+  let token = host_token(api_url)
   if token != null and !carries_credentials(api_url) {
     return Err(api_error("refusing to send a GitHub token to " + api_url + "; the API URL must use https"))
   }
-  var trimmed = api_url
-  while trimmed.ends_with("/") { trimmed = trimmed.byte_slice(0, trimmed.byte_len() - 1) }
-  Ok(Transport(kind: .Http, executable: "", token: token, api_url: trimmed))
+  Ok(Transport(kind: .Http, executable: "", host: host, token: token, api_url: api_url))
 }
 
 ## A client with the default retry budget.
@@ -231,7 +261,7 @@ proc parse_http_response(output: Str) -> Result[Response, Error] {
 }
 
 proc send_gh(transport: Transport, method: Str, route: Str, body: Str?) -> Result[Response, Error] {
-  var argv = [transport.executable, "api", "--include", "--method", method, route]
+  var argv = [transport.executable, "api", "--hostname", transport.host, "--include", "--method", method, route]
   if body != null { argv = argv + ["--input", "-"] }
   let scratch = match fs.tempdir() {
     Ok(root) => root
@@ -257,6 +287,15 @@ proc send_gh(transport: Transport, method: Str, route: Str, body: Str?) -> Resul
   }
 }
 
+# GitHub Enterprise serves GraphQL at /api/graphql, beside its /api/v3 REST base.
+pure graphql_url(api_url: Str) -> Str {
+  if api_url.ends_with(ENTERPRISE_REST) {
+    api_url.byte_slice(0, api_url.byte_len() - ENTERPRISE_REST.byte_len()) + "/api/graphql"
+  } else {
+    api_url + "/graphql"
+  }
+}
+
 proc send_http(transport: Transport, method: Str, route: Str, body: Str?) -> Result[Response, Error] {
   var headers = [
     {name: "Accept", value: "application/vnd.github+json"},
@@ -267,7 +306,7 @@ proc send_http(transport: Transport, method: Str, route: Str, body: Str?) -> Res
   if token != null { headers = headers.push({name: "Authorization", value: "Bearer " + token}) }
   var trimmed = route
   while trimmed.starts_with("/") { trimmed = trimmed.byte_slice(1) }
-  let url = transport.api_url + "/" + trimmed
+  let url = if trimmed == "graphql" { graphql_url(transport.api_url) } else { transport.api_url + "/" + trimmed }
   let reply = if body != null {
     let sent = headers.push({name: "Content-Type", value: "application/json"})
     net.request({method: method, url: url, headers: sent, body: bytes.from_text(body), timeout: 30s, fail_status: false, redirects: 10})
