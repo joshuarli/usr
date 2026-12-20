@@ -1,8 +1,9 @@
 ##! Offline unit tests for the Alpine VM helpers: QMP typing, target and
-##! firmware selection, guest argv construction, checkpoint provenance, and the
-##! packages a disk build may have.
+##! firmware selection, guest argv construction, checkpoint provenance, the
+##! packages a disk build may have, and what a finished disk may not hold.
 
 use vmlib.vm
+use sealed
 use store
 use vm_qemu
 
@@ -215,6 +216,143 @@ proc download_tests() -> Result[Unit, Error] {
   Ok()
 }
 
+proc put(root: Path, name: Str, text: Str) -> Result[Unit, Error] {
+  let file = fp"{root}/{name}"
+  file.parent().mkdir(parents: true)?
+  file.write(text)
+}
+
+# What a build leaves behind, and what `findings` calls it.
+const LEFT_BEHIND: Map[Str] = {
+  "etc/ssh/ssh_host_ed25519_key": "SSH host key",
+  "etc/ssh/ssh_host_ed25519_key.pub": "SSH host key",
+  "etc/machine-id": "machine ID",
+  "var/lib/seedrng/seed.credit": "random seed",
+  "var/lib/tailscale/tailscaled.state": "enrollment",
+  "var/lib/tailscale/files/one/two": "enrollment",
+  "var/lib/dhcpcd/eth0.lease": "DHCP lease",
+  "var/lib/chrony/chrony.drift": "clock drift",
+  "var/log/messages": "log",
+  "var/log/chrony/measurements.log": "log",
+  "root/.ash_history": "shell history",
+  "home/josh/.python_history": "shell history",
+  "etc/shadow-": "old account file",
+  "var/cache/apk/APKINDEX.0123.tar.gz": "package cache",
+  "boot/efi/NvVars": "firmware variables",
+  "root/install.log": "build-time file",
+  "etc/fstab.old": "build-time file",
+  "var/tmp/unpacked": "build-time file",
+}
+const KEPT: Map[Str] = {
+  "etc/ssh/sshd_config": "Port 22\n",
+  "etc/passwd": "root:x:0:0:root:/root:/bin/sh\njosh:x:1000:1000::/home/josh:/bin/sh\n",
+  "home/josh/.profile": "",
+  "usr/bin/ssh-keygen": "-----BEGIN OPENSSH PRIVATE KEY-----\n\u{0}-----BEGIN RSA PRIVATE KEY-----",
+  "usr/share/doc/keys": "a key starts with -----BEGIN PRIVATE KEY----- and ends\n",
+}
+
+proc seal_tests() -> Result[Unit, Error] {
+  let root = fp"{path.absolute(p".work/tmp")?}/vm-test-seal"
+  let _ = root.remove()
+  defer { let _ = root.remove() }
+  for {key: name, value: text} in KEPT { put(root, name, text)? }
+  put(root, "etc/shadow", "root:$6$salt$hash:20000:0:::::\nbin:!::0:::::\nlocked:!$6$salt$hash:20000::::::\njosh::20000:0:99999:7:::\n")?
+  for {key: name, value: _} in LEFT_BEHIND { put(root, name, "left behind")? }
+  let expected = [f"{what} {name}" for {key: name, value: what} in LEFT_BEHIND]
+                 + [f"password of {name} in etc/shadow" for name in ["root", "locked", "josh"]]
+  same("everything left behind is found", (sealed.findings(root)? |> sort).join("\n"), (expected |> sort).join("\n"))?
+  sealed.erase(root)?
+  same("nothing is left after sealing", sealed.findings(root)?.join("\n"), "")?
+  same("no account keeps a password", fp"{root}/etc/shadow".read_text()?, "root:*:20000:0:::::\nbin:!::0:::::\nlocked:*:20000::::::\njosh:*:20000:0:99999:7:::\n")?
+  for {key: name, value: text} in KEPT { same(f"{name} is kept", fp"{root}/{name}".read_text()?, text)? }
+  expect(fp"{root}/var/log/chrony".exists()?, "a directory of logs must be kept")?
+  Ok()
+}
+
+# Not a key, but the same shape.
+pure key_text(label: Str, line_break: Str = "\n", next: Str = "") -> Str {
+  f"-----BEGIN {label}PRIVATE KEY-----{line_break}{next}{repeated("b3BlbnNz", 8)}{line_break}"
+}
+
+proc private_key_tests() -> Result[Unit, Error] {
+  let root = fp"{path.absolute(p".work/tmp")?}/vm-test-keys"
+  let _ = root.remove()
+  defer { let _ = root.remove() }
+  for name in ["etc/passwd", "etc/shadow"] { put(root, name, "")? }
+  for text in [
+    key_text("OPENSSH "), key_text(""), key_text("RSA "), key_text("EC "), key_text("ENCRYPTED "), key_text("", line_break: "\r\n"),
+    key_text("RSA ", next: "Proc-Type: 4,ENCRYPTED\n"),
+    json.encode({private_key: key_text("")})?,
+  ] {
+    put(root, "srv/key", text)?
+    same(f"a private key is found: {text}", sealed.findings(root)?.join("\n"), "private key srv/key")?
+  }
+  Ok()
+}
+
+type Partition = {first: Int, last: Int}
+type AllocationGroup = {number: Int, first: Int, slots: List[Int]}
+
+# An empty disk of 64 MiB with a boot, a swap and a root partition, which start at 1, 2 and 8 MiB. The root partition has
+# two XFS allocation groups of 5000 blocks, each with two free blocks set aside; the list of the second one wraps around.
+proc partitioned_disk(disk: Path) -> Result[Unit, Error] {
+  let _ = disk.remove()
+  bytes.resize(disk, 67108864, true)?
+  var entries = b""
+  for partition in [Partition(first: 2048, last: 4095), Partition(first: 4096, last: 16383), Partition(first: 16384, last: 129023)] {
+    entries = bytes.concat([entries, bytes.from_text(repeated("t", 32)), bytes.pack_le(partition.first, 8)?, bytes.pack_le(partition.last, 8)?, bytes.zero(80)?])
+  }
+  let header = bytes.concat([b"EFI PART", bytes.zero(24)?, bytes.pack_le(131071, 8)?, bytes.zero(32)?, bytes.pack_le(2, 8)?, bytes.pack_le(128, 4)?, bytes.pack_le(128, 4)?, bytes.zero(4)?])
+  let _ = bytes.write_at(disk, 512, header)?
+  let _ = bytes.write_at(disk, 1024, entries)?
+  let _ = bytes.write_at(disk, 67108864 - 512, header)?
+  let _ = bytes.write_at(disk, 2097152 + 4086, b"SWAPSPACE2")?
+  let super = bytes.concat([b"XFSB", bytes.pack_be(4096, 4)?, bytes.zero(76)?, bytes.pack_be(5000, 4)?, bytes.pack_be(2, 4)?, bytes.zero(10)?, bytes.pack_be(512, 2)?])
+  let _ = bytes.write_at(disk, 8388608, super)?
+  for group in [AllocationGroup(number: 0, first: 4, slots: [4, 5]), AllocationGroup(number: 1, first: 118, slots: [118, 0])] {
+    let base = 8388608 + group.number * 5000 * 4096
+    let _ = bytes.write_at(disk, base + 512, bytes.concat([b"XAGF", bytes.zero(36)?, bytes.pack_be(group.first, 4)?, bytes.zero(4)?, bytes.pack_be(2, 4)?]))?
+    let _ = bytes.write_at(disk, base + 1536, b"XAFL")?
+    for i in range(2) { let _ = bytes.write_at(disk, base + 1536 + 36 + group.slots[i] * 4, bytes.pack_be(100 + i, 4)?)? }
+  }
+  Ok()
+}
+
+pure described(found: List[sealed.Found]) -> Str {
+  [f"{one.what} at {one.at}" for one in found |> sort-by { |each| each.at }].join("\n")
+}
+
+proc raw_disk_tests() -> Result[Unit, Error] {
+  let scratch = fp"{path.absolute(p".work/tmp")?}/vm-test-raw"
+  scratch.mkdir(parents: true)?
+  defer { let _ = scratch.remove() }
+  let disk = fp"{scratch}/disk.raw"
+  partitioned_disk(disk)?
+  let canaries = [sealed.Canary(what: "canary log line", text: "a text that no program contains")]
+  same("an empty disk", described(sealed.scan(disk, canaries)?), "")?
+  # The disk is read 4 MiB at a time from the start of each run of data.
+  let root = 8388608
+  let data = root + 4194304
+  let boundary = data + 4194304
+  let _ = bytes.write_at(disk, data, bytes.zero(4194304 + 4096)?)?
+  let _ = bytes.write_at(disk, boundary - 20, bytes.from_text(key_text("OPENSSH ")))?
+  let _ = bytes.write_at(disk, boundary + 2048, bytes.from_text(canaries[0].text))?
+  let kept = f"private key at {boundary - 20}\ncanary log line at {boundary + 2048}"
+  same("deleted files are found", described(sealed.scan(disk, canaries)?), kept)?
+  # Behind the first table, in swap, in each block that is set aside, between the last partition and the second table.
+  let before = [20480, 2097152 + 8192, root + 100 * 4096, root + 101 * 4096]
+  let after = [root + 5100 * 4096, root + 5101 * 4096, 66060288]
+  for at in before + after { let _ = bytes.write_at(disk, at, b"rest")? }
+  let unused = "data in space that nothing uses at"
+  same("data in unused space is found", described(sealed.scan(disk, canaries)?),
+       ([f"{unused} {at}" for at in before] + [kept] + [f"{unused} {at}" for at in after]).join("\n"))?
+  sealed.clear_unused(disk)?
+  same("only unused space is cleared", described(sealed.scan(disk, canaries)?), kept)?
+  expect(bytes.read_at(disk, 2097152 + 4086, 10)? == b"SWAPSPACE2", "swap must stay swap")?
+  expect(bytes.read_at(disk, 67108864 - 512, 8)? == b"EFI PART", "the second partition table must stay")?
+  Ok()
+}
+
 # disk.sh in a checkout of its own. It stops for want of a lock, or of QEMU.
 proc checkout_tests() -> Result[Unit, Error] {
   let here = fp"{path.absolute(process.script_path()?)?.parent()}/../../..".resolve()?
@@ -241,8 +379,8 @@ proc checkout_tests() -> Result[Unit, Error] {
 
 proc main() -> Result[Int, Error] {
   var failed: List[Str] = []
-  let names = ["qcode", "type steps", "targets and firmware", "argv", "vars store", "provenance", "package lists", "package server", "package downloads", "checkout"]
-  let outcomes = [qcode_tests(), type_steps_tests(), target_and_firmware_tests(), argv_tests(), vars_store_tests(), provenance_tests(), list_tests(), serve_tests(), download_tests(), checkout_tests()]
+  let names = ["qcode", "type steps", "targets and firmware", "argv", "vars store", "provenance", "package lists", "package server", "package downloads", "sealing", "private keys", "raw disk", "checkout"]
+  let outcomes = [qcode_tests(), type_steps_tests(), target_and_firmware_tests(), argv_tests(), vars_store_tests(), provenance_tests(), list_tests(), serve_tests(), download_tests(), seal_tests(), private_key_tests(), raw_disk_tests(), checkout_tests()]
   for i in range(names.len()) {
     match outcomes[i] {
       Ok(_) => print f"ok: {names[i]}"

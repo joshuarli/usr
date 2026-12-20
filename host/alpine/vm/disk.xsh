@@ -2,6 +2,7 @@
 
 use vmlib.vm
 use guest
+use sealed
 use store
 use vm_qemu
 
@@ -10,23 +11,27 @@ error DiskError = Failed(message: Str)
 # Without OUT a new lock is made. WORK is where the directory for the guest's disk, logs and sockets is made.
 type Request = {lock: Path, store: Path, out: Path?, finish: Path?, work: Path?}
 type Seed = {name: Str, url: Str, sha256: Str}
+# COMMAND puts a random text, which the guest reads from FILE in the share, where a machine would keep its own.
+type Plant = {what: Str, file: Str, command: Str}
 
 const USAGE = "usage: disk.sh build --lock FILE --store DIRECTORY --out DIRECTORY [--finish SCRIPT] [--work DIRECTORY]\n       disk.sh lock --lock FILE --store DIRECTORY [--finish SCRIPT] [--work DIRECTORY]"
 const DISK_SIZE = "8G"
 const USER = "josh"
-# Known only while the disk is being built: seal() turns both passwords off.
+# Known only while the disk is being built: sealing turns both passwords off.
 const PASSWORD = "unsealed"
 const MIRROR_IN_GUEST = "http://10.0.2.100/alpine"
 const CHECKOUT = "/home/josh/usr"
-const SEAL = [
-  "rc-service tailscale stop; rm -rf /var/lib/tailscale /var/cache/tailscale",
-  "rm -rf /var/lib/seedrng && rc-service seedrng zap",
-  "rm -f /etc/ssh/ssh_host_* /etc/machine-id /var/lib/dbus/machine-id",
-  "rm -rf /var/cache/apk/* /root/install.log /root/.ash_history /home/josh/.ash_history && find /var/log -type f -delete",
-  "echo 'root:*' | chpasswd -e",
-  "rm -f /etc/passwd- /etc/shadow- /etc/group- /etc/gshadow-",
-  "! awk -F: '$2 !~ /^[!*]/' /etc/shadow | grep .",
+# Sealing must remove these like everything else of their kind. The log line is written twice, since one could lie
+# across two blocks that are not neighbours.
+const PLANTS = [
+  Plant(what: "canary SSH host key", file: "canary-key", command: "cat /media/share/canary-key > /etc/ssh/ssh_host_canary_key"),
+  Plant(what: "canary log line", file: "canary-log", command: "logger < /media/share/canary-log && logger < /media/share/canary-log"),
+  Plant(what: "canary random seed", file: "canary-seed", command: "cat /media/share/canary-seed > /var/lib/seedrng/seed.canary"),
+  Plant(what: "canary password", file: "canary-password", command: "echo \"root:$(cat /media/share/canary-password)\" | chpasswd -e"),
 ]
+# The disk as the system that seals it sees it, with the partitions that setup-alpine makes.
+const BOOT_PARTITION = "/dev/sda1"
+const ROOT_PARTITION = "/dev/sda3"
 
 proc say(message: Str) -> Result[Unit, Error] {
   let _ = unix.write_fd(2, bytes.from_text(f"disk: {message}\n"))?
@@ -35,6 +40,12 @@ proc say(message: Str) -> Result[Unit, Error] {
 
 pure failed(message: Str) -> Error {
   DiskError.Failed(message)
+}
+
+proc qemu_img(argv: List[Str]) -> Result[Unit, Error] {
+  let done = run.capture --text qemu-img @argv?
+  if !done.status.ok { return Err(failed(f"qemu-img {argv[0]} failed: {done.stderr.trim()}")) }
+  Ok()
 }
 
 pure requested(words: List[Str]) -> Result[Request, Error] {
@@ -99,6 +110,7 @@ proc share(root: Path, here: Path, work: Path, request: Request, pinned: List[Se
   fp"{root}/host/setup.sh".copy(to: fp"{share}/setup.sh")?
   for seed in pinned { fp"{request.store}/{seed.sha256}".copy(to: fp"{share}/{seed.name}")? }
   if let finish = request.finish { finish.copy(to: fp"{share}/finish")? }
+  for name in ["seal.xsh", "sealed.xsh"] { fp"{here}/{name}".copy(to: fp"{share}/{name}")? }
   var answers = fp"{here}/answers".read_text()?
   for change in [["HOSTNAMEOPTS=homevm", "HOSTNAMEOPTS=alpine"], ["SSHDOPTS=none", "SSHDOPTS=openssh"], ["NTPOPTS=none", "NTPOPTS=chrony"]] {
     if change[0] not in answers { return Err(failed(f"vm/answers has no {change[0]}")) }
@@ -126,21 +138,83 @@ proc provision(rig: guest.Rig) -> Result[Unit, Error] {
   guest.poweroff(rig, running)
 }
 
-# Start the disk on firmware that has never seen it, as another machine would.
-proc prove_and_seal(rig: guest.Rig, finish: Bool) -> Result[Unit, Error] {
+proc canaries(share: Path) -> Result[List[sealed.Canary], Error] {
+  let random = unix.open_fd(p"/dev/urandom")?
+  defer { let _ = unix.close_fd(random) }
+  var made: List[sealed.Canary] = []
+  for plant in PLANTS {
+    let text = unix.read_fd(random, 32)?.sha256().hex()
+    fp"{share}/{plant.file}".write(text + "\n")?
+    made += [sealed.Canary(what: plant.what, text:)]
+  }
+  Ok(made)
+}
+
+# Start the disk on firmware that has never seen it, as another machine would, and make the last changes that need it
+# to run.
+proc prove_and_finish(rig: guest.Rig, finish: Bool) -> Result[Unit, Error] {
   let _ = vm_qemu.prepare_vars_store(rig.firmware, rig.work)?
   let running = guest.boot(rig)?
   errdefer { let _ = vm.stop(running) }
   guest.login(rig)?
   guest.must(rig, f"USER_NAME={USER} sh {CHECKOUT}/host/alpine/verify.sh control-plane", 600000)?
-  if finish {
-    guest.mount_share(rig)?
-    guest.must(rig, "sh /media/share/finish", 1800000)?
-    guest.must(rig, "umount /media/share")?
-  }
+  guest.mount_share(rig)?
+  if finish { guest.must(rig, "sh /media/share/finish", 1800000)? }
   guest.must(rig, f"printf '{guest.MIRROR}/edge/main\\n{guest.MIRROR}/edge/community\\n' > /etc/apk/repositories")?
-  for command in SEAL { guest.must(rig, command)? }
+  for plant in PLANTS { guest.must(rig, plant.command)? }
+  guest.must(rig, "umount /media/share && rmdir /media/share")?
   guest.poweroff(rig, running)
+}
+
+# Seal the disk, which has been shut down for the last time, and examine it. The installer image mounts it and starts
+# nothing from it, so nothing is written behind the seal's back. The disk is raw here because only then does the guest
+# give back every free block: qcow2 keeps what is smaller than its clusters. Returns the raw disk.
+proc seal(rig: guest.Rig, iso: Path, planted: List[sealed.Canary]) -> Result[Path, Error] {
+  let disk = fp"{rig.work}/disk.raw"
+  qemu_img(["convert", "-O", "raw", f"{rig.work}/disk.qcow2", disk.display()])?
+  # An examination that does not see them now would prove nothing later.
+  let before = [found.what for found in sealed.scan(disk, planted)?]
+  for what in [canary.what for canary in planted] + [sealed.PRIVATE_KEY] {
+    if what not in before { return Err(failed(f"the examination does not find the {what} on the disk that is not sealed yet")) }
+  }
+  qemu_img(["create", "-q", "-f", "qcow2", f"{rig.work}/disk.qcow2", "1M"])?
+  let running = guest.boot({...rig, nic: "none", devices: [
+    "-device", "virtio-scsi-pci",
+    "-drive", f"file={vm.qemu_option_value(disk.display())},format=raw,discard=unmap,detect-zeroes=unmap,if=none,id=sealed",
+    "-device", "scsi-hd,drive=sealed",
+    "-drive", f"file={vm.qemu_option_value(iso.display())},if=none,id=iso,media=cdrom,readonly=on",
+    "-device", "scsi-cd,drive=iso,bootindex=0",
+  ]})?
+  errdefer { let _ = vm.stop(running) }
+  guest.login(rig)?
+  guest.mount_share(rig)?
+  for command in [
+    "modprobe xfs",
+    f"mount -t xfs {ROOT_PARTITION} /mnt && mount -t vfat {BOOT_PARTITION} /mnt/boot/efi",
+    "/media/share/xsh /media/share/seal.xsh -- erase /mnt",
+    # A file's blocks are certain to be free only after its filesystem is unmounted.
+    "umount /mnt/boot/efi /mnt",
+    f"mount -t xfs {ROOT_PARTITION} /mnt && mount -t vfat {BOOT_PARTITION} /mnt/boot/efi",
+    "fstrim /mnt && fstrim /mnt/boot/efi",
+    "umount /mnt/boot/efi /mnt",
+    f"mount -t xfs -o ro {ROOT_PARTITION} /mnt && mount -t vfat -o ro {BOOT_PARTITION} /mnt/boot/efi",
+    "/media/share/xsh /media/share/seal.xsh -- examine /mnt",
+    "umount /mnt/boot/efi /mnt",
+  ] { guest.must(rig, command, 600000)? }
+  guest.poweroff(rig, running)?
+  sealed.clear_unused(disk)?
+  let left = sealed.scan(disk, planted)?
+  if !left.is_empty() {
+    return Err(sealed.SealError.Unsealed(f"the raw disk still holds:\n{[f"{found.what} at byte {found.at}" for found in left].join("\n")}"))
+  }
+  Ok(disk)
+}
+
+# Another machine must still get to a login prompt with the sealed disk. What it writes stays in an overlay.
+proc prove_start(rig: guest.Rig, disk: Path) -> Result[Unit, Error] {
+  qemu_img(["create", "-q", "-f", "qcow2", "-b", disk.display(), "-F", "raw", f"{rig.work}/disk.qcow2"])?
+  let _ = vm_qemu.prepare_vars_store(rig.firmware, rig.work)?
+  vm.stop(guest.boot(rig)?)
 }
 
 proc write_lock(request: Request, list: Path, old: Map[Str]) -> Result[Unit, Error] {
@@ -152,11 +226,10 @@ proc write_lock(request: Request, list: Path, old: Map[Str]) -> Result[Unit, Err
 }
 
 # The manifest describes the copies that the guest was given: the caller's files may have changed since.
-proc write_disk(request: Request, out: Path, work: Path, arch: Str, revision: Str) -> Result[Unit, Error] {
+proc write_disk(request: Request, disk: Path, out: Path, work: Path, arch: Str, revision: Str) -> Result[Unit, Error] {
   let part = fp"{out}/.part-{process.current_pid()?}"
   defer { let _ = part.remove() }
-  let converted = run.capture --text qemu-img convert -O qcow2 fp"{work}/disk.qcow2" $part?
-  if !converted.status.ok { return Err(failed(f"qemu-img convert failed: {converted.stderr.trim()}")) }
+  qemu_img(["convert", "-f", "raw", "-O", "qcow2", disk.display(), part.display()])?
   let text = json.encode({
     arch: arch,
     usr: revision,
@@ -200,8 +273,8 @@ proc main() -> Result[Unit, Error] {
   let pinned = seeds(root, arch)?
   let iso = gather(request, live, list, guest.iso_path(arch), pinned)?
   share(root, here, work, request, pinned)?
-  let made = run.capture --text qemu-img create -q -f qcow2 fp"{work}/disk.qcow2" $DISK_SIZE?
-  if !made.status.ok { return Err(failed(f"qemu-img create failed: {made.stderr.trim()}")) }
+  let planted = canaries(fp"{work}/share")?
+  qemu_img(["create", "-q", "-f", "qcow2", f"{work}/disk.qcow2", DISK_SIZE])?
   let _ = vm_qemu.prepare_vars_store(firmware, work)?
   let serve = quoted([fp"{here}/module.sh".display(), "run", fp"{here}/serve.xsh".display(), list.display(), request.store.display(), refused.display()]
                      + (if live { [guest.MIRROR] } else { [] }))?
@@ -213,10 +286,18 @@ proc main() -> Result[Unit, Error] {
   say("provisioning control-plane")?
   provision(rig)?
   say("starting the disk on new firmware")?
-  prove_and_seal(rig, request.finish != null)?
+  prove_and_finish(rig, request.finish != null)?
   let refusals = refused.read_text()?.lines()
   if !refusals.is_empty() { return Err(failed(f"the guest did not get every file it asked for:\n{refusals.join("\n")}")) }
-  if let out = request.out { write_disk(request, out, work, arch, revision)? } else { write_lock(request, list, old)? }
+  if let out = request.out {
+    say("sealing and examining the disk")?
+    let disk = seal(rig, iso, planted)?
+    say("starting the sealed disk")?
+    prove_start(rig, disk)?
+    write_disk(request, disk, out, work, arch, revision)?
+  } else {
+    write_lock(request, list, old)?
+  }
   work.remove()
 }
 
