@@ -346,7 +346,7 @@ proc lean_entry_points_exclude_the_normal_contract_and_stay_within_the_byte_budg
   xsh_test.has("bootstrap", bootstrap_text, "~/.agents/instructions/AGENTS.md")?
   xsh_test.lacks("bootstrap", bootstrap_text, "@")?
   let lean_text = lean.read_text()?
-  for name in ["performance", "structured-data", "owned-tools", "fastermod", "xsh"] {
+  for name in ["performance", "structured-data", "owned-tools", "fastermod", "xsh", "gdrive"] {
     xsh_test.has(name, lean_text, f"~/.agents/instructions/{name}.md")?
     xsh_test.lacks(name, lean_text, fp"{base}/.agents/instructions/{name}.md".read_text()?)?
   }

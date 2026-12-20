@@ -928,7 +928,7 @@ proc check_missing_config(fixture: Fixture, chain: Chain) -> Result[List[Failure
   if shim.status != direct.status or shim.out != direct.out {
     failures = failures.push(Failure(case_name: f"{chain.name} missing-config", reason: differ(direct, shim) ?? "differs"))
   }
-  if shim.err.find(b"not readable, continuing") == null {
+  if shim.err.find(b"not readable; continuing") == null {
     failures = failures.push(Failure(case_name: f"{chain.name} missing-config-diagnostic", reason: f"stderr {repr_bytes(shim.err)}"))
   }
   Ok(failures)
