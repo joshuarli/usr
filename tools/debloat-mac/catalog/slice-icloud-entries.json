@@ -1,0 +1,1014 @@
+[
+ {
+  "id": "com.apple.AOSPushRelay",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:icloud 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program",
+   "detail": "Host plist runs AOSPushRelay from AOSKit, exporting com.apple.AOSPushRelay.push.* Mach services."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": "Relays Apple online-services (AOS) push messages to local apps.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.AddressBook.SourceSync",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:icloud 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Host plist exports AddressBookSourceSync ScheduledSync and PushNotification Mach services."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": "Syncs Address Book data sources and push notifications.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.BTServer.cloudpairing",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:icloud 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Label",
+   "detail": "Host /System/Library/LaunchAgents/com.apple.cloudpaird.plist has Label com.apple.BTServer.cloudpairing (filename != label); runs audioaccessoryd with BluetoothCloudServices."
+  },
+  "capabilities": [
+   "hardware"
+  ],
+  "purpose": "Handles Bluetooth cloud pairing of audio accessories such as AirPods across devices.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.CallHistorySyncHelper",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:icloud 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Host plist runs CallHistorySyncHelper from CallHistory.framework with an aps Mach service."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": "Syncs call-history data between devices.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.FileProvider",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:icloud 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program",
+   "detail": "Host plist runs fileproviderd from FileProvider.framework/Support; lean.xsh PRESERVE_SECTIONS Verify: iCloud Drive."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": "File Provider framework daemon backing cloud file providers such as iCloud Drive.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.SafariBookmarksSyncAgent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:icloud 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program",
+   "detail": "Host plist runs SafariBookmarksSyncAgent from the App Cryptex with a Push Mach service; lean.xsh DISABLE_SECTIONS Safari."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": "Syncs Safari bookmarks between devices.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.SecureBackupDaemon",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:icloud 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Host plist runs CloudServices.framework helper com.apple.sbd and exposes SecureBackupDaemon Mach services."
+  },
+  "capabilities": [
+   "security"
+  ],
+  "purpose": "Daemon for secure (iCloud) backup of keychain data.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.UserPictureSyncAgent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:icloud 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Host plist runs /System/Library/CoreServices/UserPictureSyncAgent."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": "Syncs the user's profile picture between devices.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.accountsd",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:icloud 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Host plist runs accountsd from Accounts.framework with accountmanager and oauthsigner Mach services; lean.xsh PRESERVE_SECTIONS Verify: Apple Passwords."
+  },
+  "capabilities": [
+   "authentication"
+  ],
+  "purpose": "Manages Apple ID accounts and signs OAuth requests.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.akd",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:icloud 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Host plist runs akd from AuthKit with sign-in, authorization and anisette Mach services; lean.xsh PRESERVE_SECTIONS Verify: Apple Passwords."
+  },
+  "capabilities": [
+   "authentication"
+  ],
+  "purpose": "AuthKit daemon for Apple ID sign-in and authorization services.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.amp.mediasharingd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:icloud 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Host plist runs mediasharingd from AMPSharing.framework with RunAtLoad true; lean.xsh DISABLE_SECTIONS Apple Apps."
+  },
+  "capabilities": [
+   "media"
+  ],
+  "purpose": "Shares media libraries with other devices.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.appplaceholdersyncd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:icloud 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Host plist runs /System/Library/CoreServices/appplaceholdersyncd; lean.xsh DISABLE_SECTIONS Apple Apps."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": "Syncs app-placeholder state between devices.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.apsd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:icloud 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Host LaunchDaemon runs apsd from ApplePushService framework with RunAtLoad true and a single com.apple.apsd Mach service."
+  },
+  "capabilities": [
+   "networking"
+  ],
+  "purpose": "Receives Apple Push Service (APNs) push notifications for the system.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.bird",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:icloud 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Host plist runs bird from iCloudDriveCore; lean.xsh PRESERVE_SECTIONS Verify: iCloud Drive."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": "iCloud Drive sync daemon (bird) synchronizing files with iCloud Drive.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.ckdiscretionaryd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:icloud 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Host plist runs ckdiscretionaryd from CloudKitDaemon and exports com.apple.ckdiscretionaryd."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": "CloudKit discretionary daemon handling non-urgent CloudKit synchronization.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.cksharingmanagementd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:icloud 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Host plist runs cksharingmanagementd from CKSharingManagementDaemon.framework; bootstraps on CloudKit/IdentityServices account changes."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": "Manages CloudKit sharing state and sharing invitations.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.cloudd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:icloud 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Host LaunchAgent and LaunchDaemon both have Label com.apple.cloudd, running CloudKitDaemon cloudd; lean.xsh PRESERVE_SECTIONS Verify: iCloud Drive."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": "Core iCloud/CloudKit daemon that synchronizes data between devices.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.cloudphotod",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:icloud 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program",
+   "detail": "Host plist runs cloudphotod from CloudPhotoLibrary.framework; lean.xsh DISABLE_SECTIONS Photos & Media Analysis."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": "Syncs iCloud Photos between devices.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.cloudsettingssyncagent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:icloud 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Label",
+   "detail": "Host plist filename com.apple.CloudSettingsSyncAgent.plist has Label com.apple.cloudsettingssyncagent (lowercase); runs /System/Library/CoreServices/CloudSettingsSyncAgent."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": "Syncs cloud settings between devices.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.cmfsyncagent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:icloud 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Host plist runs CMFSyncAgent from CommunicationsFilter.framework with a cmfsyncagent.auth Mach service."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": "Syncs communications-filtering settings and state.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.cmio.ContinuityCaptureAgent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:icloud 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Host plist runs ContinuityCaptureAgent; lean.xsh DISABLE_SECTIONS Continuity."
+  },
+  "capabilities": [
+   "media"
+  ],
+  "purpose": "Continuity capture agent sharing camera and screen capture between devices.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.contacts.postersyncd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:icloud 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Host plist runs postersyncd from Contacts.framework with poster.api and aps.contacts.postersyncd Mach services."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": "Syncs contact poster data between devices.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.coredatad",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:icloud 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program",
+   "detail": "Host plist runs /usr/libexec/coredatad and exports com.apple.coredatad.cloudkit."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": "Core Data CloudKit daemon synchronizing Core Data stores via CloudKit.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.ensemble",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:icloud 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program",
+   "detail": "Host plist runs UniversalControl.app; lean.xsh DISABLE_SECTIONS Continuity."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "Universal Control / Ensemble cross-device control agent.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.findmy.findmybeaconingd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:icloud 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Host LaunchDaemon runs /usr/libexec/findmybeaconingd with findmy.LocalBeaconing and findmybeaconingd.push Mach services; lean.xsh DISABLE_SECTIONS System - Find My."
+  },
+  "capabilities": [
+   "networking"
+  ],
+  "purpose": "Broadcasts and manages Find My local beaconing.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.findmy.findmylocateagent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:icloud 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Host plist runs /usr/libexec/findmylocateagent as mobile with Find My location, fence and friendship Mach services; lean.xsh DISABLE_SECTIONS Location Tracking & Find My."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": "Find My locate agent for locating devices and people.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.findmymacd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:icloud 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program",
+   "detail": "Host LaunchDaemon filename com.apple.findmymac.plist has Label com.apple.findmymacd; Program is FindMyMac.framework FindMyMacd; lean.xsh DISABLE_SECTIONS System - Find My."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": "Find My Mac daemon that reports this Mac's location for Find My.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.findmymacmessenger",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:icloud 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program",
+   "detail": "Host LaunchAgent and LaunchDaemon both run FindMyMacMessenger.app with the findmymacmessenger Mach service; lean.xsh DISABLE_SECTIONS System - Find My."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": "Find My Mac messenger for device-to-device Find My messaging.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.iCloudNotificationAgent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:icloud 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Host plist runs iCloudNotificationAgent from iCloudNotification.framework exporting ind.xpc and ind.aps; lean.xsh PRESERVE_SECTIONS Verify: iCloud Drive."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": "Delivers iCloud push notifications to the user.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.iCloudUserNotificationsd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:icloud 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Label",
+   "detail": "Host plist filename com.apple.iCloudUserNotifications.plist has Label com.apple.iCloudUserNotificationsd; runs iCloudUserNotificationsd app with the icloudusernotification.agent Mach service."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": "Presents iCloud-related user notifications.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.icloud.findmydeviced",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:icloud 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program",
+   "detail": "Host LaunchDaemon runs /usr/libexec/findmydeviced with findmydeviced APS production/development/demo Mach services; lean.xsh DISABLE_SECTIONS System - Find My."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": "Find My device daemon that handles Find My device push traffic.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.icloud.findmydeviced.findmydevice-user-agent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:icloud 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Host plist runs /usr/libexec/findmydevice-user-agent with localfindable and btfindingsession Mach services; lean.xsh DISABLE_SECTIONS Location Tracking & Find My."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": "User-side Find My device agent for local findable devices.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.icloud.searchpartyd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:icloud 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program",
+   "detail": "Host LaunchDaemon runs /usr/libexec/searchpartyd with Search Party beaconmanager, BeaconScanningSession and pairingmanager Mach services; lean.xsh DISABLE_SECTIONS System - Find My."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": "Search Party daemon that scans for and manages AirTag and Find My network beacons.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.icloud.searchpartyuseragent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:icloud 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program",
+   "detail": "Host plist runs /usr/libexec/searchpartyuseragent with searchparty beacon and aps Mach services; lean.xsh DISABLE_SECTIONS Location Tracking & Find My."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": "User-side Search Party agent for sharing and receiving Find My network location reports.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.icloudmailagent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:icloud 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Host plist runs /usr/libexec/icloudmailagent as mobile with aps.icloud.mcc and icloudmailagent.secret.xpc Mach services; lean.xsh DISABLE_SECTIONS Mail (not using)."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": "Handles iCloud Mail push and account traffic.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.icloudwebd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:icloud 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Host plist runs /usr/libexec/icloudwebd with the icloudwebd Mach service and an iCloud web idswake service."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": "Handles iCloud web-service traffic for the user.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.imagent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:icloud 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Host plist runs imagent.app from IMCore.framework exposing aps.imagent; lean.xsh DISABLE_SECTIONS iMessage, FaceTime & Phone."
+  },
+  "capabilities": [
+   "networking"
+  ],
+  "purpose": "iMessage and SMS messaging agent.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.itunescloudd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:icloud 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Host plist runs itunescloudd from iTunesCloud.framework with itunescloud library-auth-token and music-subscription-status Mach services; lean.xsh DISABLE_SECTIONS Apple Apps."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": "Synchronizes iTunes/Music library and subscription state with iCloud.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.keychainsharingmessagingd",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:icloud 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program",
+   "detail": "Host plist runs /usr/libexec/keychainsharingmessagingd."
+  },
+  "capabilities": [
+   "security"
+  ],
+  "purpose": "Handles messaging and invitations for sharing keychain items with other Apple IDs.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.mediacontinuityd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:icloud 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Host plist runs /usr/libexec/mediacontinuityd exposing com.apple.mediacontinuitykit.coex."
+  },
+  "capabilities": [
+   "media"
+  ],
+  "purpose": "Coordinates media continuity (handoff/coexistence) between devices.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.protectedcloudstorage.protectedcloudkeysyncing",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:icloud 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program",
+   "detail": "Host plist runs ProtectedCloudKeySyncing from ProtectedCloudStorage.framework with protectedcloudkeysyncing and pairedsync Mach services; lean.xsh PRESERVE_SECTIONS Verify: iCloud Drive."
+  },
+  "capabilities": [
+   "security"
+  ],
+  "purpose": "Syncs protected cloud-storage encryption keys between devices.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.rapportd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:icloud 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:ProgramArguments",
+   "detail": "Host LaunchAgent (rapportd-user.plist) and LaunchDaemon both run /usr/libexec/rapportd exporting ApplicationService.ServiceDiscovery; lean.xsh PRESERVE_SECTIONS Verify: AirDrop & AirPlay."
+  },
+  "capabilities": [
+   "networking"
+  ],
+  "purpose": "Rapport daemon for device discovery and continuity between Apple devices.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.security.cloudkeychainproxy3",
+  "disposition": "protected",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:icloud 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program",
+   "detail": "Host plist runs CloudKeychainProxy from Security.framework with the cloudkeychainproxy3 Mach service; lean.xsh PRESERVE_SECTIONS Verify: Apple Passwords."
+  },
+  "capabilities": [
+   "security"
+  ],
+  "purpose": "Syncs iCloud Keychain items through the Security framework.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.sharingd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:icloud 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program",
+   "detail": "Host plist runs /usr/libexec/sharingd with KeepAlive and RunAtLoad true, exporting airdrop, handoff and sharesheet Mach services; lean.xsh PRESERVE_SECTIONS Verify: AirDrop & AirPlay."
+  },
+  "capabilities": [
+   "networking"
+  ],
+  "purpose": "Sharing daemon handling AirDrop, Handoff, and share-sheet transfers between devices.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.sidecar-relay",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:icloud 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:Program",
+   "detail": "Host plist runs /usr/libexec/SidecarRelay exporting com.apple.sidecar-relay; lean.xsh DISABLE_SECTIONS Continuity."
+  },
+  "capabilities": [
+   "desktop"
+  ],
+  "purpose": "Sidecar relay for using an iPad as a second display.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ },
+ {
+  "id": "com.apple.syncdefaultsd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [
+   "27.2.1-26B131"
+  ],
+  "qualified": false,
+  "provenance": "slice:icloud 2026-12-20",
+  "evidence": {
+   "kind": "documented",
+   "source": "plist:MachServices",
+   "detail": "Host plist runs syncdefaultsd from SyncedDefaults.framework with com.apple.kvsd and aps.kvsd Mach services; lean.xsh DISABLE_SECTIONS Focus & Misc."
+  },
+  "capabilities": [
+   "cloud"
+  ],
+  "purpose": "Syncs key-value defaults between devices via iCloud.",
+  "necessity": "unknown",
+  "control": "unknown",
+  "qualification": "unverified"
+ }
+]

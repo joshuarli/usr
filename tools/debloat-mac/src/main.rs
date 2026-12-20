@@ -43,6 +43,15 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(cmd) = args.first().map(String::as_str) else { usage() };
     match cmd {
+        "inventory-mobile-assets" => {
+            // Offline-capable: root-relative AssetsV2 + AssetTypeDescriptors.
+            let root = arg(&args, "--root").unwrap_or("/");
+            let build = debloat_mac::model::BuildId(arg(&args, "--build").unwrap_or("unknown-unknown").to_string());
+            let (records, errors) = debloat_mac::collectors::mobile_assets::collect_mobile_assets(
+                &PathBuf::from(root), &build, "cli:mobile-assets");
+            for e in &errors { eprintln!("collector error: {}: {}", e.path, e.error); }
+            println!("{}", debloat_mac::json::atlas_json(&debloat_mac::model::Atlas { build, records, errors }));
+        }
         "inventory" => {
             let root = arg(&args, "--root").unwrap_or_else(|| { eprintln!("--root required"); std::process::exit(2); });
             let domain = arg(&args, "--domain").unwrap_or("user");

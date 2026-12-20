@@ -4,3 +4,4 @@ pub mod bplist;
 pub mod live;
 pub mod dyld_cache;
 pub mod mach_services;
+pub mod mobile_assets;
