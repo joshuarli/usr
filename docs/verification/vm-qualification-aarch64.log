@@ -1,5 +1,5 @@
 vm: + mkdir -p /media/share && mount -t vfat -o ro /dev/vdb1 /media/share
-vm: phase install: 27s
+vm: phase install: 28s
 vm: + awk '$2 == "/" && $3 == "xfs" { found = 1 } END { exit !found }' /proc/mounts
 vm: + layout=$(blkid) && printf '%s\n' "$layout" && case "$layout" in *'TYPE="ext4"'*) false ;; esac
 vm: + mkdir -p /media/share && mount -t vfat -o ro /dev/vdb1 /media/share
@@ -39,17 +39,16 @@ vm: + echo 'echo unmanaged' > /etc/profile.d/home-session.sh
 vm: + grep -q 'home-session.sh exists and was not installed by home' /root/conflict.log || { cat /root/conflict.log; false; }
 vm: + grep -qx 'echo unmanaged' /etc/profile.d/home-session.sh && cmp /etc/apk/world /root/world.server
 vm: + rm /etc/profile.d/home-session.sh
-vm: + USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh > /root/verify-desktop.log 2>&1 || true
-vm: + ! grep -E '^  (failed|conflict) ' /root/verify-desktop.log | grep -vE 'player shared libraries resolve|VA-API H.264 decode available to user' | grep -q .
+vm: + INSTALL_MODE=desktop USER_NAME=josh sh /home/josh/usr/host/alpine/install.sh > /root/install.log 2>&1 || { cat /root/install.log; false; }
+vm: + USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh > /root/verify-desktop.log 2>&1 || { cat /root/verify-desktop.log; false; }
 vm: + stat -c '%n %Y %a' /usr/local/bin/dwl /usr/local/bin/ghostty-custom /usr/local/share/home/ghostty-custom.tag /usr/local/bin/home-session /usr/local/bin/sudo /etc/init.d/home-runtime /etc/conf.d/home-runtime /etc/profile.d/home-session.sh /etc/clang*/clang.cfg /etc/clang*/clang++.cfg > /root/mtimes && cp /etc/apk/world /root/world.first
 vm: + INSTALL_MODE=desktop USER_NAME=josh sh /home/josh/usr/host/alpine/install.sh > /root/rerun.log 2>&1 || { cat /root/rerun.log; false; }
 vm: + ! grep -E '^home: (added|regenerated|generated)' /root/rerun.log
 vm: + sh /home/josh/usr/host/alpine/provision.sh plan desktop > /root/plan.log; cat /root/plan.log; ! grep -E '^  (apply|conflict) ' /root/plan.log | grep -v -E ' (apk-index|tailscale) '
 vm: + stat -c '%n %Y %a' /usr/local/bin/dwl /usr/local/bin/ghostty-custom /usr/local/share/home/ghostty-custom.tag /usr/local/bin/home-session /usr/local/bin/sudo /etc/init.d/home-runtime /etc/conf.d/home-runtime /etc/profile.d/home-session.sh /etc/clang*/clang.cfg /etc/clang*/clang++.cfg | cmp - /root/mtimes && cmp /etc/apk/world /root/world.first
 vm: + sha256sum -c -s /root/baseline
-vm: phase provisioning: 114s
-vm: + USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh > /root/verify-desktop.log 2>&1 || true
-vm: + ! grep -E '^  (failed|conflict) ' /root/verify-desktop.log | grep -vE 'player shared libraries resolve|VA-API H.264 decode available to user' | grep -q .
+vm: phase provisioning: 123s
+vm: + USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh > /root/verify-desktop.log 2>&1 || { cat /root/verify-desktop.log; false; }
 vm: + modprobe usbhid && modprobe hid_generic
 vm: + for i in $(seq 90); do tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q 'login:$' && break; sleep 1; done; tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q 'login:$'
 vm: + for i in $(seq 90); do tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q 'Password:$' && break; sleep 1; done; tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q 'Password:$'
@@ -57,9 +56,9 @@ vm: + test "$(stat -c %U /run/user/$(id -u josh)/wayland-0)" = josh
 vm: + ! pidof Xwayland >/dev/null
 vm: + kill $(pidof dwl)
 vm: + for i in $(seq 90); do ! pidof dwl >/dev/null && ps -o user,tty,args | grep -q "^josh *4,1 */home/josh/[.]local/bin/ish$" && break; sleep 1; done; ! pidof dwl >/dev/null && ps -o user,tty,args | grep -q "^josh *4,1 */home/josh/[.]local/bin/ish$"
-vm: phase graphical: 30s
+vm: phase graphical: 32s
 vm: PASS
-vm: total 177s
-vm: install 27
-vm: provisioning 114
-vm: graphical 30
+vm: total 186s
+vm: install 28
+vm: provisioning 123
+vm: graphical 32

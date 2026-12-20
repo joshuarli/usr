@@ -44,10 +44,51 @@ Baseline (shell supervisor, before the XSH port): aarch64 235 s.
   `a16338b50efca66322bbff410d7262deb7bd0176ae95883c0ce2b1d48c966f11`.
 
 The shared-module journey (`sh host/alpine/tests/vm.sh` on the Buildlib
+<<<<<<< HEAD
 `vm.xsh` release pinned in `host/alpine/vm/module.lock`, with helpers
 in `host/alpine/vm/vm_qemu.xsh`) replaces that supervisor. Its offline
 helper tests pass, but no full guest run of that code is recorded here yet;
 the logs above are not qualification of the shared-module journey.
+||||||| parent of 2fc983f (docs(vm): record shared-module KVM qualification from PR #247)
+`vm.xsh` release pinned in `host/alpine/tests/vm-module.lock`, with helpers
+in `host/alpine/tests/vm_qemu.xsh`) replaces that supervisor. Its offline
+helper tests pass, but no full guest run of that code is recorded here yet;
+the logs above are not qualification of the shared-module journey.
+=======
+`vm.xsh` release pinned in `host/alpine/tests/vm-module.lock`, with helpers
+in `host/alpine/tests/vm_qemu.xsh`) replaces that supervisor. Its offline
+helper tests pass, and native x86_64 KVM runs are recorded below (PR #247
+discussion, 2026-12-20). ARM64 qualification on the shared module is
+recorded when the next section's run completes.
+
+## Shared-module qualification (Buildlib `vm.xsh`)
+
+| Arch | Accelerator | Host | Wall | Result | Evidence |
+| --- | --- | --- | ---: | --- | --- |
+| x86_64 | KVM | Threadripper (idle) | 290 s | PASS | PR #247 comment 7881266043 |
+| x86_64 | KVM | Heavily loaded host | 1,318 s | PASS | PR #247 comment 7881266043 |
+
+Both KVM runs exercised the PID ceiling (`kernel.pid_max = 4194304`),
+the TSC (`tsc=nowatchdog`) and GRUB checks. The heavily loaded run took
+4.5x longer, so wall times on shared hosts are not comparable to the idle
+run. One qualification attempt on a shared host failed from unauthenticated
+GitHub API rate limiting during `tools` installs (codex/opencode/agent-browser
+latest-release discovery); codex, opencode, pnpm, agent-browser and
+agent-desktop now discover releases from the Atom feed instead.
+
+## Shared-module qualification (ARM64)
+
+| Arch | Accelerator | Wall | Install | Provisioning | Graphical | Result |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| aarch64 | HVF (macOS arm64 host) | 186 s | 28 s | 123 s | 32 s | PASS |
+
+Qualified at `b7cb2810` on the Buildlib `vm.xsh` module pinned in
+`host/alpine/tests/vm-module.lock`. The log is
+[`vm-qualification-aarch64.log`](vm-qualification-aarch64.log). The run
+exercised the public `setup.sh` live-ISO path, server and desktop
+provisioning, idempotent reruns, fail-closed `verify.sh`, and the
+graphical tty1 session.
+>>>>>>> 2fc983f (docs(vm): record shared-module KVM qualification from PR #247)
 
 ## Scope limits (standalone qualification)
 
@@ -56,14 +97,12 @@ the logs above are not qualification of the shared-module journey.
   guests do not, so the TSC and clocksource-refusal assertions are
   skipped (printed) on macOS. Run `VM_ARCH=x86_64` on a Linux KVM host
   to exercise them.
-- Desktop `verify.sh` GPU checks (player shared libraries, VA-API
-  H.264) need a real Intel GPU. The runs above used the earlier
-  Intel-DRI-gated desktop verification and skipped all desktop
-  `verify.sh` checks on HVF/TCG guests. The shared-module journey now
-  runs `verify.sh` unconditionally and requires exit 0; the VA-API
-  H.264 decode check is emitted by `checks()` only when a DRI device
-  is present, so non-Intel guests verify everything software-side
-  without failing that hardware check.
+- Desktop `verify.sh` GPU checks need a real Intel GPU. `checks()`
+  tags the VA-API H.264 decode check with the `intel-dri` capability:
+  it is always listed, and `verify_with` reports it as `skipped`
+  (with the capability as the reason) when no Intel GPU is present.
+  Player shared-library resolution and every other software check
+  always run and must pass; `verify.sh` exit 0 is required.
 - macOS (Virtualization.framework) qualification uses Niceforge's
   `macvm` backend, not this QEMU journey; USR-183's desktop apply
   lifecycle remains hardware-blocked there.
