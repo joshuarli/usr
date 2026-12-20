@@ -219,6 +219,12 @@ export proc in_runlevel(c: Context, service: Str, level: Str) -> Result[Bool, Er
   Ok([line for line in shown.lines() if (line.fields().get(0) ?? "") == service].len() > 0)
 }
 
+## Whether a service is enabled in any runlevel.
+export proc in_any_runlevel(c: Context, service: Str) -> Result[Bool, Error] {
+  let shown = capture(c, ["rc-update", "show"])?.stdout
+  Ok([line for line in shown.lines() if (line.fields().get(0) ?? "") == service].len() > 0)
+}
+
 ## Whether a service is running.
 export proc service_started(c: Context, service: Str) -> Result[Bool, Error] {
   succeeds(c, ["rc-service", service, "status"])

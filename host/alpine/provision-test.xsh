@@ -476,6 +476,100 @@ proc desktop_checks(rig: Rig) -> Result[Unit, Error] {
 }
 
 
+proc udev_sand(rig: Rig, name: Str) -> Result[Sand, Error] {
+  let box = sand(rig, name)?
+  let levels = f"{box.dir}/levels"
+  let running = f"{box.dir}/running"
+  fp"{levels}".mkdir(parents: true)?
+  fp"{running}".mkdir(parents: true)?
+  fake(box, "rc-update", f"if [ \"$1\" = show ]; then\n  if [ -n \"$2\" ]; then cat '{levels}/'\"$2\" 2>/dev/null; else cat '{levels}/all' 2>/dev/null; fi\nfi\nexit 0\n")?
+  fake(box, "rc-service", f"if [ -e '{running}/'\"$1\" ]; then exit 0; fi\nexit 3\n")?
+  let conf = fp"{box.root}/etc/rc.conf.d/10-home-udev.conf"
+  conf.parent().mkdir(parents: true)?
+  conf.write(fp"{rig.here}/config/udev.conf".read_text()?, 0o644)?
+  fp"{box.root}/run".mkdir(parents: true)?
+  fp"{box.root}/run/udev.pid".write("123\n")?
+  fp"{box.root}/proc/123".mkdir(parents: true)?
+  fp"{box.root}/proc/123/comm".write("udevd\n")?
+  fp"{levels}/sysinit".write("udev\nudev-trigger\nudev-settle\n")?
+  fp"{levels}/all".write("udev\nudev-trigger\nudev-settle\n")?
+  for service in ["udev", "udev-trigger", "udev-settle"] { fp"{running}/{service}".write("")? }
+  Ok(box)
+}
+
+proc udev_state(box: Sand, c: prov_sys.Context, verify: Bool = false) -> Result[prov_sys.Probe, Error] {
+  let task = dag.task("udev", [], "udev", [])
+  env (path_with(box)?) {
+    if verify { prov_tasks.verify_of(c, task)? } else { prov_tasks.probe_of(c, task)? }
+  }
+}
+
+proc udev_manages_devices(rig: Rig) -> Result[Unit, Error] {
+  let box = udev_sand(rig, "udev")?
+  let c = context(rig, box.root, "desktop", "aarch64")?
+  let levels = f"{box.dir}/levels"
+  let running = f"{box.dir}/running"
+  let conf = fp"{box.root}/etc/rc.conf.d/10-home-udev.conf"
+  let hotplug = fp"{box.root}/proc/sys/kernel/hotplug"
+  let comm = fp"{box.root}/proc/123/comm"
+
+  let good = udev_state(box, c)?
+  expect(good.current and good.detail == "udev manages devices", f"the device manager must be current: {good.detail}")?
+  print "ok: udev linked, started and owning dev is current"
+
+  fp"{levels}/all".write("udev\nudev-trigger\nudev-settle\nmdev\n")?
+  let enabled = udev_state(box, c)?
+  expect(!enabled.current and "mdev is enabled" in enabled.detail, f"an enabled mdev must fail: {enabled.detail}")?
+  fp"{levels}/all".write("udev\nudev-trigger\nudev-settle\n")?
+
+  fp"{running}/mdev".write("")?
+  let mdev = udev_state(box, c)?
+  expect(!mdev.current and "mdev is running" in mdev.detail, f"a running mdev must fail: {mdev.detail}")?
+  fp"{running}/mdev".remove()?
+
+  hotplug.parent().mkdir(parents: true)?
+  hotplug.write("/sbin/mdev\n")?
+  let hot = udev_state(box, c)?
+  expect(!hot.current and "mdev is running" in hot.detail, f"an mdev hotplug handler must fail: {hot.detail}")?
+  hotplug.write("\n")?
+
+  fp"{running}/udev".remove()?
+  let stopped = udev_state(box, c)?
+  expect(!stopped.current and stopped.detail == "udev is not running", f"a stopped udev must fail: {stopped.detail}")?
+  let verified = udev_state(box, c, true)?
+  expect(!verified.current and verified.detail == "udev is not running", f"verify must fail on a stopped udev: {verified.detail}")?
+  fp"{running}/udev".write("")?
+
+  comm.write("other\n")?
+  let dead = udev_state(box, c)?
+  expect(!dead.current and dead.detail == "udev is not running", f"a dead udevd must fail: {dead.detail}")?
+  comm.write("udevd\n")?
+
+  fp"{running}/udev-trigger".remove()?
+  let trigger = udev_state(box, c)?
+  expect(!trigger.current and trigger.detail == "udev-trigger is not running", f"a stopped udev-trigger must fail: {trigger.detail}")?
+  fp"{running}/udev-trigger".write("")?
+
+  fp"{running}/udev-settle".remove()?
+  let settle = udev_state(box, c)?
+  expect(!settle.current and settle.detail == "udev-settle is not running", f"a stopped udev-settle must fail: {settle.detail}")?
+  fp"{running}/udev-settle".write("")?
+
+  fp"{levels}/sysinit".write("udev-trigger\nudev-settle\n")?
+  let unlinked = udev_state(box, c)?
+  expect(!unlinked.current and "udev is not in the sysinit runlevel" in unlinked.detail, f"an unlinked udev must fail: {unlinked.detail}")?
+  fp"{levels}/sysinit".write("udev\nudev-trigger\nudev-settle\n")?
+
+  conf.remove()?
+  let missing = udev_state(box, c)?
+  expect(!missing.current and "missing" in missing.detail, f"a missing mdev override must fail: {missing.detail}")?
+  conf.write("rc_mdev_provide=\"dev\"\n")?
+  let clash = udev_state(box, c)?
+  expect(clash.conflict, f"a foreign mdev override must conflict: {clash.detail}")?
+  print "ok: a stopped udev, a running or enabled mdev, and a wrong override all fail verify"
+  Ok()
+}
+
 proc build_env(box: Sand) -> Result[Map[Str], Error] {
   fp"{box.dir}/home".mkdir(parents: true)?
   Ok({HOME: fp"{box.dir}/home".display(), TMPDIR: box.dir, PATH: f"{box.bin}:{env.get_or("PATH", "/usr/bin:/bin")?}"})
@@ -1119,6 +1213,7 @@ proc suite(rig: Rig) -> Result[List[Str], Error] {
   failed = note(failed, "tool launchers", tool_launchers(rig))
   failed = note(failed, "github key match", github_key_match(rig))
   failed = note(failed, "desktop checks", desktop_checks(rig))
+  failed = note(failed, "udev device manager", udev_manages_devices(rig))
   failed = note(failed, "build version commands", build_version_commands(rig))
   failed = note(failed, "dwl interrupt", dwl_interrupt(rig))
   failed = note(failed, "edge repositories", edge_repositories())
