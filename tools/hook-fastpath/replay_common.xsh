@@ -73,6 +73,8 @@ export const MAIL_EVENTS = ["PostToolUse", "UserPromptSubmit", "Stop"]
 export const COMPONENTS = ["disk", "standards", "mail", "guard", "shellrule"]
 ## Session hook commands.
 export const SESSION_HOOKS = ["worktree-create", "worktree-remove", "\"$HOME/.local/bin/agent-instructions\" claude", "\"$HOME/.local/bin/agent-instructions\" codex", "\"$HOME/.local/bin/codex-campaign-closeout\" hook", "\"$HOME/.local/bin/claude-osc7577\""]
+## Hooks that run once per subagent launch, with the event that runs them. They are listed, not replayed.
+export const LAUNCH_HOOKS: Map[Str] = {"\"$HOME/.local/bin/subagent-bridge\" claude-agent-guard": "PreToolUse"}
 ## Events on which session hooks are allowed.
 export const SESSION_EVENTS = ["SessionStart", "SessionEnd", "SubagentStart", "WorktreeCreate", "WorktreeRemove", "Stop", "UserPromptSubmit"]
 ## Harness configuration files with subprocess hooks.
@@ -258,7 +260,7 @@ export proc classify(command: Str, event: Str) -> Result[Str, Error] {
       return Ok(component)
     }
   }
-  if command in SESSION_HOOKS and event in SESSION_EVENTS {
+  if (command in SESSION_HOOKS and event in SESSION_EVENTS) or (LAUNCH_HOOKS.get(command) ?? "") == event {
     return Ok("session")
   }
   Err(invalid(f"unaccounted hook command on {event}: {command}"))

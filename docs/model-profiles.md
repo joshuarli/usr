@@ -4,13 +4,15 @@ Load one user contract, not a normal contract plus model-specific corrections. N
 
 | Harness and reported model | Contract |
 | --- | --- |
-| Claude Code, a model `select_profile` selects | [Lean, Claude projection](../dotfiles/base/.agents/instructions/lean.claude.md) |
-| Codex, a model `select_profile` selects | [Lean](../dotfiles/base/.agents/instructions/lean.md) |
+| Claude Code, a model `select_contract` selects | [Lean, Claude projection](../dotfiles/base/.agents/instructions/lean.claude.md) |
+| Codex, a model `select_contract` selects | [Lean](../dotfiles/base/.agents/instructions/lean.md) |
 | Claude Code, any other or missing model | [Normal, Claude projection](../dotfiles/base/.agents/instructions/normal.claude.md) |
 | Codex, any other or missing model | [Normal](../dotfiles/base/.agents/instructions/AGENTS.md) |
+| Claude Code subagent, any model | [Child](../dotfiles/base/.agents/instructions/child.claude.md) |
+| Oh My Pi | [Normal](../dotfiles/base/.agents/instructions/AGENTS.md), linked as `~/.omp/agent/AGENTS.md` |
 | Other harnesses | Their own normal projection at the path in [agent setup](agent-setup.md) |
 
-Edit only `lean.md` and `AGENTS.md` in `dotfiles/base/.agents/instructions/`; the other files are projections of them. `make generate` copies each source and rewrites its `delegation`, `routing-advice` and `shared-rules` blocks, so no session carries another harness's routing exceptions. The `shared-rules` text comes from [`contract-rules.ts`](../tools/policy/contract-rules.ts), so both contracts state those rules once. `make check-generated` rejects a hand-edited projection.
+Edit only `lean.md`, `AGENTS.md` and `child.claude.md` in `dotfiles/base/.agents/instructions/`; the other contracts are projections of the first two. `make generate` copies each source and rewrites its `delegation`, `routing-advice` and `shared-rules` blocks, so no session carries another harness's routing exceptions. The `shared-rules` text comes from [`contract-rules.ts`](../tools/policy/contract-rules.ts), so both contracts state those rules once. `make check-generated` rejects a hand-edited projection.
 
 The lean version keeps owner preferences and boundaries rather than general coaching. It no longer requires loading `do` merely because a task is substantive. Requested workflows and useful task-specific skills still apply; `orchestrate` still governs every delegation. Performance, structured-data and renaming procedures are read only when relevant. The shared skill catalog and its invocation metadata have not changed, so this reduces the user contract, not all context a harness may load.
 
@@ -49,7 +51,7 @@ Four Terra 6.1 high campaign lanes the same day stopped early with work remainin
 
 [Claude's `CLAUDE.md`](../dotfiles/base/.claude/CLAUDE.md) and [Codex's `AGENTS.override.md`](../dotfiles/base/.codex/AGENTS.override.md) are relative symlinks to the same short [bootstrap](../dotfiles/base/.agents/instructions/bootstrap.md). Codex reads only the override; `~/.codex/` holds no normal contract.
 
-The stateless [selector](../tools/agent-instructions/main.xsh) emits exactly one complete contract from `SessionStart`. Codex also uses `SubagentStart`, selecting from the child's own reported model, never the parent's model or a tier name. Claude child hooks do not guarantee that model field, so they are not registered. Each checked-in contract contains a generated routing block for its harness, but generation runs only during development. No renderer runs at session startup, and no per-prompt contract injection, model-switch reset notice, session database or launcher wrapper is needed. Prompt refinement and proposal review are explicit skills (`/p` and `/consider`); message length does not select a workflow. The selector has no `UserPromptSubmit` registration. Unrelated mail hooks remain.
+The stateless [selector](../tools/agent-instructions/main.xsh) emits exactly one complete contract from `SessionStart`. Codex also uses `SubagentStart`, selecting from the child's own reported model, never the parent's model or a tier name. Claude's `SubagentStart` event does not report the child's model, so every Claude child gets the same short child contract, under 2 KiB: scope, commit format, tool choice and reporting, without the parent's planning, delegation and integration rules. A child without it broke the commit format in 48 of 124 commits on one host in the December 2026 audit, against 2 of 9 that had read a contract. Each checked-in contract contains a generated routing block for its harness, but generation runs only during development. No renderer runs at session startup, and no per-prompt contract injection, model-switch reset notice, session database or launcher wrapper is needed. Prompt refinement and proposal review are explicit skills (`/p` and `/consider`); message length does not select a workflow. The selector has no `UserPromptSubmit` registration. Unrelated mail hooks remain.
 
 The hook reads fixed tracked paths through its resolved source location, not paths supplied in the event. Input is limited to 1 MiB and a contract to 32 KiB. Invalid input and unreadable selected contracts report errors without echoing private payloads. Codex sets `additionalContextLimit = 0` only on these bounded handlers so the complete normal contract is not replaced by a spill-file notice. The `agent-instructions` launcher runs the hook on the pinned XSH runtime under a five-second hook timeout.
 

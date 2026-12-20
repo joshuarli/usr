@@ -45,9 +45,14 @@ test("scope decoder applies its public field bounds", () => {
   assert.throws(() => parseScope({ ...scope(), writable_paths: Array.from({ length: max + 1 }, (_, i) => `src/${i}`) }, "worker"), /writable_paths must be.*at most 20/)
 })
 
+test("a list of stop conditions is stored as one string", () => {
+  assert.equal(parseScope({ ...scope(), stop_on: ["Scope expansion", "New dependency"] }, "worker").stop_on, "Scope expansion; New dependency")
+})
+
 test("scope errors name the field, expected type and limits, and a valid example", () => {
-  const stop = /stop_on must be one non-empty string of at most 2000 characters, such as "Stop on: ambiguity; new dependency; \.\.\."/
-  assert.throws(() => parseScope({ ...scope(), stop_on: ["a"] }, "worker"), stop)
+  const stop = /stop_on must be one non-empty string, or a list of at most 20 non-empty strings, of at most 2000 characters in total, such as "Stop on: ambiguity; new dependency; \.\.\."/
+  for (const stop_on of [[], ["a", ""], ["a", 1], ["x".repeat(1500), "y".repeat(1500)], Array(21).fill("a")])
+    assert.throws(() => parseScope({ ...scope(), stop_on }, "worker"), stop)
   assert.throws(() => parseScope({ ...scope(), stop_on: "" }, "worker"), stop)
   assert.throws(() => parseScope({ ...scope(), base_revision: "xyz" }, "worker"), /base_revision must be 40 hex characters.*such as "0123456789abcdef0123456789abcdef01234567"/)
   assert.throws(() => parseScope({ ...scope(), writable_paths: "src/" }, "worker"), /writable_paths must be an array of unique relative path strings.*at most 20.*such as \["src\/"\]/)

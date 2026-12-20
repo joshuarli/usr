@@ -18,7 +18,7 @@ export pure unreadable(name: Str, selected: Bool) -> links.Finding {
 }
 
 pure ignored_key(row: links.Finding) -> Str? {
-  let key = if row.code in ["R001", "R004", "R005"] {
+  let key = if row.code in ["R001", "R004", "R005", "R007"] {
     if row.target.starts_with("./") { row.target.byte_slice(2) } else { row.target }
   } else if row.code in ["L001", "T004"] and !URL.matches(row.target) {
     let path = row.target.split("#")[0].percent_decode() ?? { |_error| return null }

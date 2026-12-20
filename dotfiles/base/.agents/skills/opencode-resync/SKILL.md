@@ -34,8 +34,8 @@ On 2026-12-02, the [upstream catalog](https://github.com/anomalyco/models.dev/bl
 
 - `make check-generated`
 - `node --test tools/policy/generate.test.ts`
-- `node tools/skills/skills.ts check` and `node tools/skills/skills.ts check --root .agents/skills`, plus `python3 -I tools/skills/test_usage.py` and `python3 -I dotfiles/skills-campaign-test.py` when this skill's metadata or index entry changed
-- `python3 -I dotfiles/orchestrate-test.py`
+- `sh tools/skills/skills.sh check` and `sh tools/skills/skills.sh check --root .agents/skills`, plus `sh dotfiles/xsh-test.sh skills-campaign` when this skill's metadata or index entry changed
+- `sh dotfiles/xsh-test.sh orchestrate`
 - `dotfiles/base/.local/bin/mdtool check --untracked` on changed Markdown
 - Live proof needs a fresh OpenCode session: confirm `/model` shows the new ID and that each native tier agent reports the expected `model#effort`. A catalog entry alone is not proof the lane loads.
 

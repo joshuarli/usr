@@ -32,6 +32,7 @@ const help: Record<string, Help> = {
   policy: { usage: "policy", description: "Print the approved routing policy as JSON.", details: [], example: "policy" },
   mcp: { usage: "mcp [--repo DIR]...", description: "Serve the MCP bridge.", details: ["--repo DIR  Register an owner for DIR; may be repeated."], example: "mcp --repo /work/project" },
   "scope-check": { usage: "scope-check CWD SCOPE_JSON_FILE [BRANCH]", description: "Check a lane the bridge did not admit, such as a native expert subagent, against a scope: changed and out-of-scope paths since base_revision and whether HEAD stayed on the lane. Exits 1 when the lane is out of scope.", details: ["CWD  Lane worktree root (required).", "SCOPE_JSON_FILE  Scope JSON with base_revision and writable_paths (required).", "BRANCH  Lane branch HEAD must stay on (default: the current branch).", "--register TITLE  Record a native lane; scope-check --lane ID checks it from its repository."], example: "scope-check /work/project/.work/wt/lane scope.json lane/name" },
+  "claude-agent-guard": { usage: "claude-agent-guard", description: "Claude Code PreToolUse hook for the Agent tool: read the event on stdin and deny a native sonnet lane while a bridge route is available. A failed check exits 1, which Claude Code does not treat as a denial.", details: [], example: "claude-agent-guard < event.json" },
   inspect: { usage: "inspect PATH SESSION_ID", description: "Print a session snapshot as JSON.", details: ["PATH  Repository, primary checkout, or the session's own worktree path (required).", "SESSION_ID  Worker session ID (required)."], example: "inspect /work/project usrw_12345678-1234-1234-1234-123456789abc" },
   watch: { usage: "watch [--state] ROOT SESSION_ID [IDLE_MINUTES]", description: "Watch a session until it finishes or needs attention.", details: ["--state  Print state only; cannot be combined with IDLE_MINUTES.", "ROOT  Repository, primary checkout, or the session's own worktree path (required).", "SESSION_ID  Worker session ID (required).", "IDLE_MINUTES  Idle threshold in minutes (default: 45).", "Exit codes: 0 finished, 2 stalled, 3 exited without a terminal result, 4 uninspectable, 5 pending question (prints the question ID, reason, and reply command)."], example: "watch /work/project usrw_12345678-1234-1234-1234-123456789abc 45" },
   "campaign wait": { usage: "campaign wait [--timeout DURATION] [ROOT...]", description: "Wait for unacknowledged sessions needing attention.", details: ["--timeout DURATION  Timeout in seconds, or with s, m, or h suffix (default: no timeout).", "ROOT  Repository roots, repeated; defaults to WORKER_CAMPAIGN_ROOTS (colon-separated).", "--  End options."], example: "campaign wait --timeout 5m /work/project" },
@@ -171,6 +172,17 @@ async function main(args: string[]): Promise<void> {
     assertBridgeOwnerAccess(rest[0])
     return (await import("./owner-client.ts")).runOwnerCli(rest)
   }
+  if (op === "claude-agent-guard") {
+    if (rest.length) throw new Error("usage: subagent-bridge claude-agent-guard")
+    const { nativeSonnetDenial } = await import("./native-guard.ts")
+    const reason = await nativeSonnetDenial(JSON.parse(readFileSync(0, "utf8")), async (cwd, tier) => {
+      const { connect, dispatch } = await import("./server.ts")
+      return dispatch(await connect(), { name: "model_check", cwd, tier })
+    })
+    if (reason) process.stdout.write(JSON.stringify({ hookSpecificOutput: {
+      hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: reason } }) + "\n")
+    return
+  }
   // Old registrations stay inert when delegation is unavailable. Explicit
   // native sessions retain local bookkeeping and existing-work recovery.
   if (["scope-check", "campaign"].includes(op)) assertBridgeConfigured()
@@ -219,7 +231,7 @@ async function main(args: string[]): Promise<void> {
   if (op === "campaign") return runCampaign(rest)
   const { COMMAND_NAMES, COMMANDS, cliArguments, decodeCommand } = await import("./commands.ts")
   const name = COMMAND_NAMES.find(candidate => COMMANDS[candidate].cli === op || COMMANDS[candidate].tool === op)
-  if (!name) throw new Error("usage: subagent-bridge {policy|mcp|model-check|start|status|resume|cancel|steer|reply|handoff|scope-check|inspect|watch|campaign|owner}")
+  if (!name) throw new Error("usage: subagent-bridge {policy|mcp|model-check|start|status|resume|cancel|steer|reply|handoff|scope-check|claude-agent-guard|inspect|watch|campaign|owner}")
   const command = decodeCommand(name, cliArguments(name, rest, path => readFileSync(path, "utf8")))
   const { connect, dispatch } = await import("./server.ts")
   const result = await dispatch(await connect({ recovery: command.name === "cancel" }), command)

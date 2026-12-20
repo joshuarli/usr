@@ -129,7 +129,7 @@ test("stdio MCP handshake, tool discovery and malformed tool rejection need no O
   const steer = replies.find((r) => r.id === 2)?.result?.tools
     ?.find((t: { name: string }) => t.name === "worker_steer")
   assert.equal(steer?.inputSchema?.type, "object")
-  assert.deepEqual(steer?.inputSchema?.required, ["cwd", "session_id", "note"])
+  assert.deepEqual(steer?.inputSchema?.required, ["session_id", "note"])
   assert.equal(replies.find((r) => r.id === 3)?.error?.code, -32602)
 })
 

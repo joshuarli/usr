@@ -416,6 +416,10 @@ harness discovery and automatic updates are off. Native tools, compaction,
 subagents, session trees and plan mode stay upstream; advisor and autonomous
 workflows remain opt-in via their flags. `/login stencil` is the separate
 one-time login; no OMP pass is required. Project AGENTS.md remains readable.
+The links layer adds two files that OMP loads despite the overlay:
+`~/.omp/agent/AGENTS.md` is the normal Working Contract, and
+`~/.omp/agent/extensions/shell-rule.js` is the Pi extension that passes each
+`bash` command to `usr-hook shellrule` and blocks what it denies.
 This is a native configuration boundary, not a sandbox against explicit user
 overrides or arbitrary shell commands.
 

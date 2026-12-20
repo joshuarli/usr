@@ -2,21 +2,21 @@
   "assets": {
     "aarch64-apple-darwin": {
       "name": "usr-hook-aarch64-apple-darwin.tar.xz",
-      "sha256": "1a2747c8175f87cdfe9a5bf97a9ea066e86bdd7786cf039a0d14376a729f8bdd",
-      "size": 391332
+      "sha256": "66df472ea9d1cc45ccaaaa8c15d4dabe33170257a26d6dab42b03c11c335ba67",
+      "size": 392424
     },
     "aarch64-unknown-linux-musl": {
       "name": "usr-hook-aarch64-unknown-linux-musl.tar.xz",
-      "sha256": "4ce5a5937272cbccd1c2f3bf3c10541df038657e15c0ae9610ffbe9f5ea37d96",
-      "size": 369608
+      "sha256": "b5b7ba97a0878c27103f06acc31fa0af9c13807d2885fcb8338b103fa8eb6bf1",
+      "size": 370412
     },
     "x86_64-unknown-linux-musl": {
       "name": "usr-hook-x86_64-unknown-linux-musl.tar.xz",
-      "sha256": "ebaaa8170b31bf88330cda61fb1551bf64d383f161d1b32ee6c9396af3b07564",
-      "size": 420496
+      "sha256": "f8b22d1b074437e9619043f18393f9c7db7bb95fa7cba2c6365cffc45efa3af0",
+      "size": 421344
     }
   },
   "repository": "joshuarli/usr",
   "schema": 1,
-  "tag": "usr-hook-release-d4d08b3b64a4bdd4ef0d6e1fcf66a1d25454b70b"
+  "tag": "usr-hook-release-5e403ae026f8285b747470fc0afae53d1a8542fc"
 }

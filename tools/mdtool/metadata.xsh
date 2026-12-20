@@ -16,7 +16,8 @@ export type Docstring = {path: Str, line: Int, text: Str}
 ## A static site’s framework and repository-relative root (or '.' for the checkout).
 export type Site = {root: Str, kind: Str}
 ## Root-scoped metadata for the audit.
-export type Metadata = {sphinx: List[SphinxProject], docstrings: List[Docstring], sites: List[Site]}
+## `records` names files or directories whose text describes past states of the repository.
+export type Metadata = {sphinx: List[SphinxProject], docstrings: List[Docstring], sites: List[Site], records: List[Str]}
 
 ## Optional filename relative to the audited root.
 export const FILE = "mdtool.json"
@@ -96,13 +97,13 @@ pure docstring(input: Any) -> Result[Docstring, Error] {
 
 ## Default when the audited root has no metadata file.
 export pure empty() -> Metadata {
-  Metadata(sphinx: [], docstrings: [], sites: [])
+  Metadata(sphinx: [], docstrings: [], sites: [], records: [])
 }
 
 ## Decode the optional repository metadata; this never opens or executes a source file.
 export proc decode(text: Str) -> Result[Metadata, Error] {
   let raw = json.decode(text) ?? { |error| return Err(invalid(error.message)) }
-  let m = object(raw, ["version", "sphinx", "docstrings", "sites"], "metadata")?
+  let m = object(raw, ["version", "sphinx", "docstrings", "sites", "records"], "metadata")?
   let version = (m.get("version") ?? null).require(Int) ?? { |_error| return Err(invalid("version must be 1")) }
   if version != 1 { return Err(invalid("version must be 1")) }
   var sphinx: List[SphinxProject] = []
@@ -136,7 +137,11 @@ export proc decode(text: Str) -> Result[Metadata, Error] {
     roots = roots + [root]
     sites = sites + [Site(root:, kind:)]
   }
-  Ok(Metadata(sphinx: sphinx, docstrings: docstrings, sites: sites))
+  let records = strings(m.get("records") ?? [], "records")?
+  for entry in records {
+    if !relative(entry) { return Err(invalid(f"records entry must be a repository-relative path: {entry}")) }
+  }
+  Ok(Metadata(sphinx: sphinx, docstrings: docstrings, sites: sites, records:))
 }
 
 ## Read optional explicit metadata from a held checkout root. Missing metadata
