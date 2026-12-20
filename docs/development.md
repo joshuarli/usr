@@ -135,7 +135,7 @@ An XSH sync test is `tools/sync/MODULE.xsh`, written against `tools/sync/xsh_pre
 
 Keep these limits in mind. The pinned runtime rejects some forms the installed `xsht check` accepts, so run the module through `run-xsh.sh` before trusting a check. Do not hold procs in lists, records or maps (`compact.indexed-build` rejects them); dispatch through the single `match` as above. Do not call `.is_dir(`, `.is_file(`, `.exists(` or `.chmod(` in a `tools/sync/*.xsh` file: `tools/xsh-fs-lint` ratchets them, so use `xp.has_entry`, `xp.has_file`, `xp.has_dir` and `sync_ownership.set_directory_mode`. `Path.rglob` skips dot-named entries; list a home with `xp.tree()`.
 
-The [Alpine VM journey](../host/alpine/tests/vm.sh) requires `qemu-system-<arch>`, `qemu-img`, `nc` with `-U`, and UEFI firmware for the VM architecture, which defaults to the host's (`VM_ARCH=x86_64` or `aarch64`). It provisions the committed HEAD in a disposable VM and requires a clean checkout.
+The [Alpine VM journey](../host/alpine/tests/vm.sh) (XSH supervisor in `vm.xsh`, QMP client in `vm_qmp.xsh`, QEMU targets in `vm_qemu.xsh`) requires `qemu-system-<arch>`, `qemu-img`, `nc` with `-U`, and UEFI firmware for the VM architecture, which defaults to the host's (`VM_ARCH=x86_64` or `aarch64`). It provisions the committed HEAD in a disposable VM and requires a clean checkout. Run `sh host/alpine/tests/vm-test.xsh` for the offline unit tests of the pure parts. Qualification evidence lives in [`docs/verification/vm-qualification.md`](verification/vm-qualification.md).
 
 ## Benchmarks
 
