@@ -188,3 +188,17 @@ test("interrupt reports false and keeps status running when the tree survives th
     await scratch.close()
   }
 })
+
+test("a launch cut off before its run is recorded counts as possibly live, and a refused launch does not", async () => {
+  const scratch = new Scratch()
+  try {
+    const repo = scratch.repo(), port = piPort({ workerPath: fixtures(scratch.path).worker })
+    const create = () => port.create({ cwd: repo.cwd, label: "interrupted launch", readOnly: false, model: PI_MODEL })
+    const interrupted = await create(), refused = await create()
+    writeStored(repo, interrupted.id, { ...stored(repo, interrupted.id), admitting: true })
+    writeFileSync(join(repo.directory, "pi-sessions"), "")
+    await assert.rejects(port.prompt({ sessionID: refused.id, cwd: repo.cwd, text: "cannot launch" }))
+    assert.deepEqual(await port.active({ cwd: repo.cwd }), [])
+    assert.deepEqual(await port.active({ cwd: repo.cwd, orAdmitting: true }), [interrupted.id])
+  } finally { await scratch.close() }
+})

@@ -442,8 +442,12 @@ export function piPort(testHooks: PiPortTestHooks = {}): PiPort {
       }
       s.admitting = true
       save(s)
-      const launched = run(s, input.text, children, workerPath, prior, priorRunId)
-      s.run = launched
+      try {
+        s.run = run(s, input.text, children, workerPath, prior, priorRunId)
+      } catch (error) {
+        if (!prior) { s.admitting = false; save(s) }
+        throw error
+      }
       s.admitting = false
       save(s)
     },
@@ -465,7 +469,8 @@ export function piPort(testHooks: PiPortTestHooks = {}): PiPort {
         const id = filename.slice(0, -8)
         const entry = JSON.parse(readFileSync(join(dir, filename), "utf8")) as Stored
         if (entry.cwd !== input.cwd || entry.id !== id) continue
-        if (observe(entry, children).state === "running") sessions.push(id)
+        const { state } = observe(entry, children)
+        if (state === "running" || (input.orAdmitting && state === "blocked_transition")) sessions.push(id)
       }
       return sessions
     },

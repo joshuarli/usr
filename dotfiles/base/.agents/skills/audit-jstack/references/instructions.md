@@ -10,7 +10,7 @@ Read this for stage 1 and for applying instruction fixes in `~/usr`. `dotfiles-h
 
 ## Audit (read-only)
 
-1. **Inventory.** Run `node tools/skills/skills.ts check` and `node tools/skills/skills.ts check --root .agents/skills` for current warnings. Rank every file in scope by bytes, and every skill by description length, since descriptions load in every session of every harness.
+1. **Inventory.** Run `sh tools/skills/skills.sh check` and `sh tools/skills/skills.sh check --root .agents/skills` for current warnings. Rank every file in scope by bytes, and every skill by description length, since descriptions load in every session of every harness.
 2. **Fan out by cluster** when the inventory shows work across many skills; a pass with a handful of findings is cheaper done directly. Use `orchestrate` with one read-only lane each for the contract with its index and agent definitions, workflow and campaign skills, review, test, and performance skills, code-design skills, and language, writing, and repo skills. Rebalance clusters as skills are added. Each lane reads the global contract first, since anything a skill restates from it is redundant.
 3. **Brief each lane with the priorities in order.**
    - Contradictions between files, quoted on both sides with `file:line`.

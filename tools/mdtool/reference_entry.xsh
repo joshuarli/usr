@@ -3,6 +3,7 @@
 use markdown_links as links
 use metadata
 use site_routes
+use git_history
 use repository_scope as scope
 use source
 use reference_spans as spans
@@ -14,7 +15,7 @@ type Flags = Map[Bool]
 type Text = Map[Str]
 
 ## A current or prior tree as seen by the caller's one shared reader.
-export type Batch = {names: List[Str], selected: List[Str], contents: Text, sites: List[metadata.Site], origin: Str?}
+export type Batch = {names: List[Str], selected: List[Str], contents: Text, sites: List[metadata.Site], origin: Str?, records: List[Str]}
 type Inventory = {path_index: paths.Inventory, commands: commands.Inventory, skill_roots: Flags}
 const DOC = rx"(?i)(?:^|/)[^/]+\.(?:md|markdown|mdx|rst)$|(?:^|/)llms(?:-full)?\.txt$"
 const HISTORY = rx"(?iu)(?:^|/)(?:CHANGELOG|CHANGES|HISTORY|NEWS|RELEASES?|RELEASE[-_]NOTES)(?:[-_.][^/]*)?\.(?:mdx?|rst|txt)$|(?:^|/)(?:changelogs?|release[-_]notes)/"
@@ -167,9 +168,44 @@ proc plans(batch: Batch) -> List[audit.Plan] {
   found
 }
 
+pure recorded(file: Str, records: List[Str]) -> Bool {
+  for entry in records {
+    if file == entry or file.starts_with(entry + "/") { return true }
+  }
+  false
+}
+
+# A finding demoted to a note describes another place, except when its path starts with this repository's own name.
+pure retired(row: links.Finding, own: Str?, gone: Flags) -> Str? {
+  let target = if row.target.starts_with("./") { row.target.byte_slice(2) } else { row.target }
+  let prefix = if let origin = own { filename(origin) + "/" } else { "" }
+  if prefix != "" and target.starts_with(prefix) {
+    let inside = target.byte_slice(prefix.byte_len())
+    if inside in gone { return inside }
+  }
+  if row.severity == "note" { return null }
+  for name in [target, links.normalized(row.file, target) ?? ""] {
+    if name in gone { return name }
+  }
+  null
+}
+
+proc mark_retired(repo: scope.Scope, batch: Batch, rows: List[links.Finding]) -> Result[List[links.Finding], Error] {
+  if !repo.git or rows.is_empty() { return Ok(rows) }
+  let gone = git_history.deleted(repo.base)?
+  var out = []
+  for row in rows {
+    let name = if row.code not in ["R001", "R004", "R005"] or recorded(row.file, batch.records) { null } else { retired(row, batch.origin, gone) }
+    if name == null { out += [row]; continue }
+    out += [links.Finding(file: row.file, line: row.line, col: row.col, code: "R007", severity: "error",
+      message: "repo path was deleted; name its replacement", target: row.target)]
+  }
+  Ok(out)
+}
+
 ## Evaluate a live or historical batch without walking or reading any input twice.
 ## Legacy historical path-existence checks intentionally fall back to the live checked root.
-export proc findings(repo: scope.Scope, batch: Batch) -> List[links.Finding] {
+export proc findings(repo: scope.Scope, batch: Batch) -> Result[List[links.Finding], Error] {
   let planned = plans(batch)
   var exists: Flags = {}
   for plan in planned {
@@ -182,5 +218,5 @@ export proc findings(repo: scope.Scope, batch: Batch) -> List[links.Finding] {
   }
   var found = []
   for plan in planned { found += audit.finish(plan, exists) }
-  found
+  mark_retired(repo, batch, found)
 }

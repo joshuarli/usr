@@ -30,6 +30,13 @@ test("every command decodes once into its typed shape", () => {
   assert.deepEqual(decodeCommand("cancel", { cwd: "/w", session_id }), { name: "cancel", cwd: "/w", session_id })
 })
 
+test("every command but start defaults cwd to the directory the bridge runs in", () => {
+  assert.deepEqual(decodeCommand("status", { session_id }), { name: "status", cwd: process.cwd(), session_id })
+  assert.deepEqual(decodeCommand("model_check", { tier: "scout" }), { name: "model_check", cwd: process.cwd(), tier: "scout" })
+  assert.throws(() => decodeCommand("status", { cwd: "", session_id }), /Invalid cwd/)
+  for (const name of COMMAND_NAMES) assert.equal(toolSchema(name).required.includes("cwd"), name === "start", name)
+})
+
 test("start accepts a scope that an MCP client sent as a JSON-encoded object", () => {
   assert.deepEqual(decodeCommand("start", { cwd: "/w", title: "t", tier: "worker", scope: JSON.stringify(scope), brief: "b" }),
     { name: "start", cwd: "/w", title: "t", tier: "worker", scope, brief: "b" })
@@ -48,7 +55,8 @@ test("malformed arguments are refused before any value reaches the bridge", () =
     ["start", { ...valid, cwd: " " }, /Invalid cwd/], ["start", { ...valid, tier: "god" }, /Unknown bridge tier/],
     ["start", { ...valid, title: "" }, /Invalid title/], ["start", { ...valid, brief: "x".repeat(32001) }, /Invalid brief/],
     ["start", { ...valid, scope: { ...valid.scope, extra: true } }, /Unknown scope field: extra/],
-    ["start", { ...valid, scope: { ...valid.scope, stop_on: ["scope"] } }, /stop_on must be one non-empty string of at most 2000 characters, such as "Stop on: ambiguity; new dependency; \.\.\."/],
+    ["start", { ...valid, scope: { ...valid.scope, stop_on: ["scope", 1] } }, /stop_on must be one non-empty string, or a list of at most 20 non-empty strings, of at most 2000 characters in total, such as "Stop on: ambiguity; new dependency; \.\.\."/],
+    ["start", { title: "t", tier: "scout", scope: valid.scope, brief: "b" }, /Missing tool argument: cwd/],
     ["start", { ...valid, tier: "worker" }, /scouts are read-only|writers need/],
     ["model_check", { cwd: "/w" }, /Missing tool argument: tier/],
     ["status", { cwd: "/w", session_id: "x".repeat(65) }, /Invalid session_id/],
@@ -92,7 +100,7 @@ test("MCP input schemas are derived from the shared field list", () => {
   assert.deepEqual(start.properties.scope, SCOPE_SCHEMA)
   assert.deepEqual(start.properties.tier, { type: "string", minLength: 1, maxLength: 8, enum: BRIDGE_TIERS })
   assert.match(startDescription(ALL_HARNESSES), /scout: fx then codex then pi then pi; mechanic: fx then codex then pi then pi; worker: fx then codex then pi then pi; expert: pi, no fallback\)/)
-  assert.deepEqual(toolSchema("steer").required, ["cwd", "session_id", "note"])
+  assert.deepEqual(toolSchema("steer").required, ["session_id", "note"])
   for (const name of COMMAND_NAMES) {
     const sample = { cwd: "/w", title: "t", tier: "scout", scope: { ...scope, writable_paths: [] }, brief: "b", session_id, feedback: "f", note: "n", question_id: "q", message: "answer" }
     const args = Object.fromEntries(toolSchema(name).required.map(field => [field, sample[field]]))

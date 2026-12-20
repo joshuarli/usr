@@ -15,7 +15,8 @@ export type PiPort = {
   prompt(input: SessionArgs & { text: string }): Promise<void>
   steer(input: SessionArgs & { text: string }): Promise<Record<string, unknown>>
   get(input: SessionArgs): Promise<PiSessionInfo>
-  active(input?: { cwd?: string }): Promise<readonly string[]>
+  /** Sessions with a live run; `orAdmitting` adds those whose launch began but was never recorded as finished. */
+  active(input?: { cwd?: string; orAdmitting?: boolean }): Promise<readonly string[]>
   inbox(input: SessionArgs): Promise<number>
   messages(input: SessionArgs): Promise<{ text: string | null; error: unknown }>
   interrupt(input: SessionArgs): Promise<{ interrupted: boolean }>
@@ -119,6 +120,7 @@ export function makeWorkerBridge(api: PiPort, model: ModelRef, switches?: Harnes
       const directory = checkedRepositoryPath(cwd)
       return { model, available: modelAvailable(await api.models({ cwd: directory }), model) }
     },
+    async mayBeLive(cwd: string) { return api.active({ cwd, orAdmitting: true }) },
     async start(cwd: unknown, title: unknown, brief: unknown, readOnly = false) {
       assertEnabled()
       const directory = checkedWorktree(cwd, true)

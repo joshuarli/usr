@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 234
+Next: 236
 
 ### USR-183 · P2 · Live XSH qualification covers only links and four tools, not apply, bridge or the default tool set
 
@@ -20,15 +20,6 @@ Next: 234
 - **Fix with:** root-cause
 - **Effort:** S
 - **Blocked by:** hardware: a macOS arm64 host to reproduce the spawn failure
-
-### USR-234 · P2 · subagent-bridge leaves a blocked_admission lease on every failed admission
-
-- **Area:** Tools · subagent-bridge
-- **Where:** tools/subagent-bridge (worker_start admission, lease ownership)
-- **Problem:** When `worker_start` fails during admission (route 429, OpenCode Go monthly exhaustion), the session stays `blocked_admission` with `owner_active: true` and holds the worktree, so the next `worker_start` there fails with "Worktree already has active worker". `worker_cancel` does not release it and `worker_resume` cannot extend it ("No native subagent run identity"). On 2026-12-20 this stranded usr `vm-checkpoints`, `vm-checkpoints-b`, `vm-ckpt`, `vm-ckpt2` and `vm-ckpt3`, stats `sig-3` and Stuff `producer-v030`; each retry needed a fresh worktree.
-- **Recommendation:** Release the lease when admission fails before the worker starts (the worktree is verified untouched at that point), and let `worker_cancel` release a `blocked_admission` session. Add a regression that a failed admission leaves the worktree startable.
-- **Fix with:** root-cause
-- **Effort:** S
 
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
 
@@ -89,6 +80,15 @@ Next: 234
 - **Fix with:** agent-first-cli
 - **Effort:** M
 - **Blocked by:** external: OpenCode Go weekly usage limit resets 2026-12-20 ~15:45 UTC for live DeepSeek 1214 High grading runs
+
+### USR-235 · P3 · OMP sends a fifth of its requests with almost no prompt-cache hit
+
+- **Area:** Harness cost · OMP
+- **Where:** tools/sync/omp-config.yml; tools/sync/omp-launch.sh; dotfiles/base/.omp/agent/; OMP session records on the two Macs (usage fields)
+- **Problem:** In the 2026-12-20 audit, 1,869 of about 9,450 OMP requests read under 10% of their input from the prompt cache. They made up 85% of all uncached input. Nearly all came within 5 minutes of the previous request in the same session, so cache expiry does not explain them. The cause is unknown.
+- **Recommendation:** Group the misses by provider, model and what changed since the previous request (tool list, system prompt, model switch, compaction, provider routing). Reproduce the largest group in one scratch session, then fix the setting that breaks the prefix or report it upstream. Acceptance: a repeat of the same count over a later week shows which group moved.
+- **Fix with:** root-cause
+- **Effort:** M
 
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
 
