@@ -229,7 +229,12 @@ The desktop layer runs its own preflight checks before the first change, then:
 - installs the packages in `packages-desktop.txt` (including the Vulkan, font,
   and ALSA runtime that Player needs) and removes `foot` if an older install
   left it behind,
-- switches the device manager to udev with `setup-devd udev`,
+- switches the device manager to udev with `setup-devd udev`, removes mdev
+  from the runlevels and stops it, and drops mdev's `dev` provide through
+  `/etc/rc.conf.d/10-home-udev.conf` so OpenRC cannot fall back to mdev while
+  `busybox-mdev-openrc` remains installed by `alpine-base`; the `udev` task's
+  probe and verify require udev, udev-trigger and udev-settle to be enabled and
+  running, the udev daemon to be alive, and mdev neither enabled nor running,
 - builds the pinned dwl 0.9 with clang and lld using `config/dwl.h`, then removes
   the build-only headers,
 - downloads the newest `release-*` ghostty-custom Wayland binary for the

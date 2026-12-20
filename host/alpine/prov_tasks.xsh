@@ -637,10 +637,40 @@ proc desktop_packages_apply(c: prov_sys.Context, specs: List[Str]) -> Result[Uni
   Ok()
 }
 
+pure udev_conf(c: prov_sys.Context) -> prov_sys.Managed {
+  sourced(c, "/etc/rc.conf.d/10-home-udev.conf", 0o644, here_source(c, "config/udev.conf"))
+}
+
+proc udev_daemon_running(c: prov_sys.Context) -> Result[Bool, Error] {
+  let pid = prov_sys.text_or_empty(prov_sys.at(c, "/run/udev.pid"))?.trim()
+  if pid == "" { return Ok(false) }
+  let comm = prov_sys.text_or_empty(prov_sys.at(c, f"/proc/{pid}/comm"))?.trim()
+  Ok(comm == "udevd")
+}
+
 proc udev_probe(c: prov_sys.Context) -> Result[prov_sys.Probe, Error] {
-  if !prov_sys.in_runlevel(c, "udev", "sysinit")? { return Ok(prov_sys.verdict(false, "udev does not manage devices")) }
-  if prov_sys.in_runlevel(c, "mdev", "sysinit")? { return Ok(prov_sys.verdict(false, "mdev is still enabled")) }
+  let conf = prov_sys.managed_probe(c, udev_conf(c))?
+  if conf.conflict { return Ok(conf) }
+  for service in ["udev", "udev-trigger", "udev-settle"] {
+    if !prov_sys.in_runlevel(c, service, "sysinit")? { return Ok(prov_sys.verdict(false, f"{service} is not in the sysinit runlevel")) }
+  }
+  if prov_sys.in_any_runlevel(c, "mdev")? { return Ok(prov_sys.verdict(false, "mdev is enabled")) }
+  if !prov_sys.service_started(c, "udev")? or !udev_daemon_running(c)? { return Ok(prov_sys.verdict(false, "udev is not running")) }
+  for service in ["udev-trigger", "udev-settle"] {
+    if !prov_sys.service_started(c, service)? { return Ok(prov_sys.verdict(false, f"{service} is not running")) }
+  }
+  let hotplug = prov_sys.text_or_empty(prov_sys.at(c, "/proc/sys/kernel/hotplug"))?
+  if prov_sys.service_started(c, "mdev")? or "mdev" in hotplug { return Ok(prov_sys.verdict(false, "mdev is running")) }
+  if !conf.current { return Ok(conf) }
   Ok(prov_sys.verdict(true, "udev manages devices"))
+}
+
+proc udev_apply(c: prov_sys.Context) -> Result[Unit, Error] {
+  let _ = prov_sys.checked(c, ["setup-devd", "udev"])?
+  prov_sys.managed_apply(c, udev_conf(c))?
+  let _ = prov_sys.succeeds(c, ["rc-update", "-a", "del", "mdev"])?
+  let _ = prov_sys.succeeds(c, ["rc-service", "--ifstarted", "mdev", "stop"])?
+  Ok()
 }
 
 proc dwl_probe(c: prov_sys.Context) -> Result[prov_sys.Probe, Error] {
@@ -798,10 +828,7 @@ export proc apply_of(c: prov_sys.Context, t: dag.Task) -> Result[Unit, Error] {
     "boot-config" => boot_apply(c)
     "tailscale" => tailscale_apply(c)
     "desktop-packages" => desktop_packages_apply(c, t.items)
-    "udev" => {
-      let _ = prov_sys.checked(c, ["setup-devd", "udev"])?
-      Ok()
-    }
+    "udev" => udev_apply(c)
     "dwl" => {
       let _ = prov_sys.checked(c, ["sh", "build/dwl.sh"])?
       Ok()

@@ -119,8 +119,8 @@ proc provisioning(rig: guest.Rig, marks: List[Str]) -> Result[List[Str], Error] 
       guest.mount_share(rig)?
     } else {
       say("TCG guest lacks constant/nonstop TSC; skipping the TSC boot assertions")?
-      must(rig, "INSTALL_MODE=server USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh server", 120000)?
-      must(rig, "mkdir -p /media/share && mount -t vfat -o ro /dev/vdb1 /media/share")?
+      guest.must(rig, "INSTALL_MODE=server USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh server", 120000)?
+      guest.must(rig, "mkdir -p /media/share && mount -t vfat -o ro /dev/vdb1 /media/share")?
     }
   }
   guest.must(rig, "grep -q '^tty0::respawn' /etc/inittab || echo 'tty0::respawn:/sbin/getty 38400 tty0' >> /etc/inittab")?
