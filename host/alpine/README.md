@@ -328,7 +328,7 @@ check. Pass `desktop` to force the desktop checks.
 graphical session. It needs `qemu-system-<arch>`, `qemu-img`, `curl` and UEFI
 firmware for the host architecture (aarch64 uses `edk2-arm-vars.fd`). It uses
 Buildlib's shared `vm.xsh` module from the release pinned in
-`tests/vm-module.lock`. `sh tests/vm-module.sh run tests/vm-test.xsh` runs the
+`vm/module.lock`. `sh vm/module.sh run tests/vm-test.xsh` runs the
 helper tests without a guest.
 
 ## 4. Recover

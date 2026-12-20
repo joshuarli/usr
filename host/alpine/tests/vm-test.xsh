@@ -1,5 +1,5 @@
 ##! Offline unit tests for the Alpine VM helpers: QMP typing, target and
-##! firmware selection, guest argv construction and checkpoint provenance.
+##! firmware selection, guest argv construction, and checkpoint provenance.
 
 use vmlib.vm
 use vm_qemu
@@ -69,7 +69,7 @@ proc argv_tests() -> Result[Unit, Error] {
   let firmware = vm.Firmware(code: p"/share/qemu/edk2-x86_64-code.fd", vars: p"/share/qemu/edk2-i386-vars.fd")
   let argv = vm_qemu.qemu_command_argv(config, firmware, p".work/vm/vars.fd", p".work/vm/disk.qcow2",
                                        p".work/vm/share", p".work/vm/serial.sock", p".work/vm/console.log",
-                                       p".work/vm/qmp.sock")?
+                                       p".work/vm/qmp.sock", "user,model=virtio-net-pci", ["-device", "virtio-gpu-pci"])?
   expect(argv[0] == "/usr/local/bin/qemu-system-x86_64", "argv[0] must be the qemu binary")?
   expect("-cpu" in argv and "host,+invtsc" in argv, "argv must carry -cpu host,+invtsc on x86_64")?
   expect("-display" in argv and "none" in argv, "argv must be headless")?
@@ -80,7 +80,9 @@ proc argv_tests() -> Result[Unit, Error] {
   let arm_argv = vm_qemu.qemu_command_argv(vm.QemuConfig(qemu: p"/usr/local/bin/qemu-system-aarch64", target: arm),
     vm.Firmware(code: p"/share/qemu/edk2-aarch64-code.fd", vars: p"/share/qemu/edk2-arm-vars.fd"),
     p".work/vm/vars.fd", p".work/vm/disk.qcow2", p".work/vm/share", p".work/vm/serial.sock",
-    p".work/vm/console.log", p".work/vm/qmp.sock")?
+    p".work/vm/console.log", p".work/vm/qmp.sock", "user,restrict=on", [])?
+  expect("virtio-gpu-pci" in argv and "virtio-gpu-pci" not in arm_argv, "only the devices asked for may be added")?
+  expect("user,restrict=on" in arm_argv, "argv must carry the network card it was given")?
   expect("virt,accel=hvf,highmem=on" in arm_argv, "aarch64 argv must use the MAC HVF machine")?
   print "ok: qemu argv is headless with serial and QMP sockets"
   Ok()

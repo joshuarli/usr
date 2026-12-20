@@ -21,7 +21,8 @@ export proc prepare_vars_store(firmware: vm.Firmware, work: Path) -> Result[Path
 }
 
 ## The full QEMU argv for one boot: install disk, share drive, serial console
-## socket and log, QMP socket, headless display. Extra drives go last.
+## socket and log, QMP socket, headless display. NIC describes the network
+## card; extra devices and drives go last.
 export proc qemu_command_argv(
   config: vm.QemuConfig,
   firmware: vm.Firmware,
@@ -31,7 +32,8 @@ export proc qemu_command_argv(
   serial_socket: Path,
   console_log: Path,
   qmp_socket: Path,
-  extra: List[Str] = [],
+  nic: Str,
+  extra: List[Str],
 ) -> Result[List[Str], Error] {
   let target = config.target
   let cpu = if target.arch == "x86_64" and !("+invtsc" in target.cpu) { f"{target.cpu},+invtsc" } else { target.cpu }
@@ -47,10 +49,7 @@ export proc qemu_command_argv(
     "-drive", f"if=pflash,format=raw,unit=1,file={vm.qemu_option_value(vars_store.display())}",
     "-drive", f"file={disk},if=virtio",
     "-drive", f"file=fat:ro:{share},format=raw,if=virtio,readonly=on",
-    "-nic", "user,model=virtio-net-pci",
-    "-device", "virtio-gpu-pci",
-    "-device", "qemu-xhci",
-    "-device", "usb-kbd",
+    "-nic", nic,
     "-display", "none",
     @serial,
     "-qmp", f"unix:{vm.qemu_option_value(qmp_socket.display())},server=on,wait=off",
