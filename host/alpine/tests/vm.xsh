@@ -98,7 +98,11 @@ proc send(rig: Rig, line: Str) -> Result[Unit, Error] {
 proc must(rig: Rig, command: Str, timeout_ms: Int = 300000) -> Result[Unit, Error] {
   print f"vm: + {command}"
   let reply = vm.console_run(fp"{rig.work}/serial.sock", command, time.monotonic()? + timeout_ms * 1000000)?
-  if reply.status != 0 { return Err(fail(f"exit {reply.status}: {command}")) }
+  if reply.status != 0 {
+    let tail = reply.text.trim()
+    let shown = if tail.count_chars() > 4000 { tail[tail.count_chars() - 4000..] } else { tail }
+    return Err(fail(f"exit {reply.status}: {command}\n{shown}"))
+  }
   Ok()
 }
 
@@ -352,7 +356,7 @@ proc graphical(rig: Rig, marks: List[Str]) -> Result[List[Str], Error] {
   time.sleep(1s)?
   vm.qmp_run(fp"{rig.work}/qmp.sock", vm_qemu.type_steps(USER_PW + "\n")?, 30000)?
   must(rig, "for i in $(seq 90); do tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q 'login:$' || break; sleep 1; done; ! tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q 'login:$'", 120000)?
-  must(rig, "for i in $(seq 90); do pidof dwl >/dev/null && pidof ghostty-custom >/dev/null && pidof ish >/dev/null && break; sleep 1; done; pidof dwl >/dev/null && pidof ghostty-custom >/dev/null && pidof ish >/dev/null", 120000)?
+  must(rig, "for i in $(seq 90); do pidof dwl >/dev/null && pidof ghostty-custom >/dev/null && pidof ish >/dev/null && break; sleep 1; done; pidof dwl >/dev/null && pidof ghostty-custom >/dev/null && pidof ish >/dev/null || { tr -s ' ' < /dev/vcs1; ps -o user,tty,args; tail -40 /var/log/messages; false; }", 120000)?
   must(rig, "test \"$(stat -c %U /run/user/$(id -u josh)/wayland-0)\" = josh")?
   for keys in [["meta_l", "ret"], ["ctrl", "ret"], ["shift", "ret"]] {
     vm.qmp_run(fp"{rig.work}/qmp.sock", [.QmpExecute("send-key", json.encode({keys: [{type: "qcode", data: keys[0]}, {type: "qcode", data: keys[1]}]})?, vm.QmpMutation)], 30000)?
