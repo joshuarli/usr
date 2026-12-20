@@ -5,7 +5,8 @@
 //! which the harness's edit tool replaces. Pipe filters (`... | grep -c x`), words inside quotes and
 //! arguments of other tools are allowed.
 //! FX runs commands in /bin/zsh without the darwin shim, so an allowed FX `run` comes back with its
-//! command wrapped to execute under zsh's sh emulation.
+//! command wrapped to execute under zsh's sh emulation. FX shows the model the wrapped command, and the
+//! model copies it into later calls, so a wrapped command is unwrapped before it is judged and wrapped.
 //! There is no Python reference; input that is not a shell command event is allowed.
 
 use serde_json::{Map, Value, json};
@@ -21,6 +22,9 @@ const SHELL_TOOLS: [&str; 4] = ["Bash", "bash", "shell", "exec"];
 const COMMAND_FIELDS: [&str; 2] = ["command", "cmd"];
 const FX_SHELL_TOOL: &str = "shell";
 const DEVIN_SHELL_TOOL: &str = "exec";
+const EMULATION_PREFIX: &str = "__usr_agent_cmd=";
+const EMULATION_SUFFIX: &str = "; if [ -n \"${ZSH_VERSION-}\" ]; then emulate sh -c \"unset __usr_agent_cmd; $__usr_agent_cmd\"; \
+     else eval \"unset __usr_agent_cmd; $__usr_agent_cmd\"; fi";
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Denial {
@@ -163,11 +167,21 @@ fn single_quoted(text: &str) -> String {
 }
 
 fn sh_emulated(command: &str) -> String {
-    format!(
-        "__usr_agent_cmd={}; if [ -n \"${{ZSH_VERSION-}}\" ]; then emulate sh -c \"unset __usr_agent_cmd; $__usr_agent_cmd\"; \
-         else eval \"unset __usr_agent_cmd; $__usr_agent_cmd\"; fi",
-        single_quoted(command)
-    )
+    format!("{EMULATION_PREFIX}{}{EMULATION_SUFFIX}", single_quoted(command))
+}
+
+fn unwrapped_once(command: &str) -> Option<String> {
+    let quoted = command.trim().strip_prefix(EMULATION_PREFIX)?.strip_suffix(EMULATION_SUFFIX)?;
+    let inner = quoted.strip_prefix('\'')?.strip_suffix('\'')?.replace("'\\''", "'");
+    (single_quoted(&inner) == quoted).then_some(inner)
+}
+
+fn without_emulation(command: &str) -> String {
+    let mut command = command.to_string();
+    while let Some(inner) = unwrapped_once(&command) {
+        command = inner;
+    }
+    command
 }
 
 fn rewrite(input: &Map<String, Value>, field: &str, command: &str) -> Vec<u8> {
@@ -190,6 +204,7 @@ fn decide(data: &Value) -> Vec<u8> {
     else {
         return Vec::new();
     };
+    let command = &without_emulation(command);
     let rule = Rule { hit: &denial, scope: Scope::Invocations };
     if let Ok(Some(found)) = scan(command, 0, &rule) {
         return deny(tool, found);
@@ -453,6 +468,26 @@ mod tests {
         ] {
             assert!(decide(&event).is_empty(), "{event}");
         }
+    }
+
+    #[test]
+    fn a_wrapped_command_sent_back_by_the_model_is_judged_and_wrapped_as_the_original() {
+        let run = |command: &str| {
+            let event = json!({"tool_name": "shell", "tool_input": {"action": "run", "command": command}});
+            output(event)["hookSpecificOutput"].clone()
+        };
+        for command in ["echo it's", "printf '%s\\n' 'a'\\''b'", "''", "echo a\necho 'b c'"] {
+            let once = sh_emulated(command);
+            let nested = sh_emulated(&sh_emulated(&once));
+            for sent in [once.clone(), nested, format!("{once}\n")] {
+                assert_eq!(run(&sent)["updatedInput"]["command"], once, "{sent:?}");
+            }
+        }
+        let edited = format!("{}; echo done", sh_emulated("echo ok"));
+        let wrapped = sh_emulated(&edited);
+        assert_eq!(run(&edited)["updatedInput"]["command"], wrapped);
+        assert_eq!(run(&wrapped)["updatedInput"]["command"], wrapped);
+        assert_eq!(run(&sh_emulated("sed -i s/a/b/ f"))["permissionDecision"], "deny");
     }
 
     #[test]
