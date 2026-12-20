@@ -127,6 +127,7 @@ const CLOSE_STALE_PRS = Area(label: "`close-stale-prs`")
 const STANDARDS = Area(label: "coding standards or the `standards` selector")
 const WORKFLOW_SCRIPTS = Area(label: "`actions/github-script` modules (`.github/scripts`)")
 const USR_HOOK = Area(label: "`usr-hook` native hooks (`tools/usr-hook`)")
+const DEBLOAT_MAC = Area(label: "`debloat-mac` macOS userspace atlas (`tools/debloat-mac`)")
 const HOOK_FASTPATH = Area(label: "tool-call hooks or their replay oracle (`tools/hook-fastpath`)",
   note: "run `sh tools/hook-fastpath/replay.sh bench --reference` for a timed run")
 const CODE_MODE = Area(label: "Claude Code Mode toggle or qualification probe (`tools/code-mode`)",
@@ -466,6 +467,8 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       [".github/scripts/"], needs: ["node"]),
     chk("usr-hook", [USR_HOOK], ["env", "CARGO_TARGET_DIR=.work/target-usr-hook-test", "cargo", "test", "--quiet", "--release", "--locked",
       "--manifest-path", "tools/usr-hook/Cargo.toml"], ["tools/usr-hook/"], needs: ["cargo"]),
+    chk("debloat-mac", [DEBLOAT_MAC], ["env", "CARGO_TARGET_DIR=.work/target-debloat-mac-test", "cargo", "test", "--quiet", "--release", "--locked",
+      "--manifest-path", "tools/debloat-mac/Cargo.toml"], ["tools/debloat-mac/"], needs: ["cargo"]),
     chk("usr-hook-notices", [USR_HOOK], xt("notices", []), ["tools/usr-hook/", "dotfiles/notices-test.xsh", @XSH_TEST], tmpdir: true, needs: ["cargo"], xsh: true),
     chk("usr-hook-standards-files", [USR_HOOK, STANDARDS], xt("standards-native", ["files"]), ["tools/usr-hook/", "tools/standards/",
       "dotfiles/base/.local/bin/standards", "dotfiles/base/.agents/standards/", "dotfiles/standards-native-test.xsh", @XSH_TEST], tmpdir: true,
