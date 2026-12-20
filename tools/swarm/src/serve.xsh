@@ -3,6 +3,7 @@
 ##! They are meant to be the agent's only tools, so that nothing it does acts on this machine.
 
 use environment
+use text
 
 type Argument = {name: Str, kind: Str, required: Bool, help: Str}
 type Tool = {name: Str, summary: Str, arguments: List[Argument]}
@@ -16,8 +17,11 @@ type EditArguments = {path: Str, old: Str, new: Str}
 type ListArguments = {path: Str?}
 type SearchArguments = {pattern: Str, path: Str?}
 
-# What one answer may add to the agent's context.
-const SHOWN_BYTES = 32768
+# What one answer may add to the agent's context, and how much of that is kept for saying what was left out.
+const ANSWER_BYTES = 32768
+const NOTE_BYTES = 256
+# How much of a file one answer shows, which leaves room for saying where to go on.
+const PAGE_BYTES = 32000
 const DEFAULT_SECONDS = 120
 const LONGEST_SECONDS = 3600
 const INVALID_PARAMS = -32602
@@ -25,7 +29,7 @@ const UNKNOWN_METHOD = -32601
 const PATH_HELP = "relative to the workspace, or absolute inside the environment"
 
 const TOOLS: List[Tool] = [
-  Tool(name: "run", summary: "Run a line of POSIX shell in the workspace. Returns its output and errors together, and its exit status. It reads no input. When it ends or its time is up, what it left running in the background ends too.", arguments: [
+  Tool(name: "run", summary: "Run a line of POSIX shell in the workspace. Returns its output and errors together, and its exit status. It reads no input. When it ends or its time is up, what it left running in the background is ended too.", arguments: [
     Argument(name: "command", kind: "string", required: true, help: "the shell command"),
     Argument(name: "seconds", kind: "integer", required: false, help: "its time limit, 120 unless given and at most 3600"),
   ]),
@@ -68,39 +72,55 @@ pure described(tool: Tool) -> Map[Any] {
   {name: tool.name, description: tool.summary, inputSchema: schema(tool)}
 }
 
-# The end matters most in what a command prints, and the start in a file.
-pure shown(reply: environment.Reply) -> Str {
-  let size = reply.output.len()
-  if size <= SHOWN_BYTES { return environment.text(reply.output) }
-  let start = SHOWN_BYTES / 4
-  let end = SHOWN_BYTES - start
-  let left_out = if reply.cut { f"{size - SHOWN_BYTES} bytes left out here, and everything after the first {size} bytes" } else { f"{size - SHOWN_BYTES} bytes left out" }
-  f"{environment.text(reply.output.slice(0, start))}\n[{left_out}]\n{environment.text(reply.output.slice(size - end))}"
+# The start and the end of something long. The end matters most in what a command prints.
+pure cut(data: Bytes) -> Bytes {
+  if data.len() <= ANSWER_BYTES { return data }
+  let kept = ANSWER_BYTES - NOTE_BYTES
+  let start = kept / 4
+  bytes.concat([data.slice(0, start), bytes.from_text(f"\n[{data.len() - kept} bytes left out here]\n"), data.slice(data.len() - kept + start)])
 }
 
-pure ended(reply: environment.Reply, seconds: Int) -> Str {
+# Any answer in the form in which an agent gets it. It is cut again because what cannot be shown takes more room when it is spelled out.
+pure shown(data: Bytes) -> Str {
+  let spelled = text.escaped(text.decoded(cut(data)))
+  text.decoded(cut(bytes.from_text(spelled)))
+}
+
+# What tells an agent that it does not see everything that was printed.
+pure dropped(reply: environment.Reply) -> Str {
+  if reply.cut { f"\n[it printed more than {reply.output.len()} bytes, and what followed was dropped]" } else { "" }
+}
+
+pure ended(reply: environment.Reply, seconds: Int) -> Bytes {
   let complaint = if reply.errors.trim() == "" { "" } else { f"\n{reply.errors.trim()}" }
   let how = if reply.timed_out { f"ended after {seconds} seconds" } else { f"exit status {reply.status}" }
-  f"{shown(reply)}{complaint}\n[{how}]"
+  bytes.concat([reply.output, bytes.from_text(f"{complaint}{dropped(reply)}\n[{how}]")])
 }
 
-proc read_from(target: environment.Environment, location: Str, line: Int) -> Result[Str, Error] {
+proc read_from(target: environment.Environment, location: Str, line: Int) -> Result[Bytes, Error] {
   let reply = environment.read(target, location, environment.FILE_BYTES)?
-  let lines = environment.text(reply.output).split("\n")
+  let lines = text.decoded(reply.output).split("\n")
   if line < 1 or line > lines.len() { return Err(environment.EnvironmentError.Refused(f"line must be from 1 to {lines.len()}")) }
   var out = ""
   var next = line
-  while next <= lines.len() and (next == line or out.byte_len() + lines[next - 1].byte_len() < SHOWN_BYTES) {
+  while next <= lines.len() and (next == line or out.byte_len() + lines[next - 1].byte_len() < PAGE_BYTES) {
     out += if next == line { lines[next - 1] } else { f"\n{lines[next - 1]}" }
     next += 1
   }
-  if out.byte_len() > SHOWN_BYTES { return Ok(f"{environment.text(bytes.from_text(out).slice(0, SHOWN_BYTES))}\n[line {line} is cut here; read the rest with run]") }
-  if next <= lines.len() { return Ok(f"{out}\n[cut before line {next}]") }
-  if reply.cut { return Ok(f"{out}\n[the file goes on after {environment.FILE_BYTES} bytes; read the rest with run]") }
-  Ok(out)
+  let page = bytes.from_text(out)
+  let note = if page.len() > PAGE_BYTES {
+    f"\n[line {line} is cut here; read the rest with run]"
+  } else if next <= lines.len() {
+    f"\n[cut before line {next}]"
+  } else if reply.cut {
+    f"\n[the file goes on after {environment.FILE_BYTES} bytes; read the rest with run]"
+  } else {
+    ""
+  }
+  Ok(bytes.concat([page.slice(0, PAGE_BYTES), bytes.from_text(note)]))
 }
 
-proc edit_piece(target: environment.Environment, wanted: EditArguments) -> Result[Str, Error] {
+proc edit_piece(target: environment.Environment, wanted: EditArguments) -> Result[Bytes, Error] {
   let reply = environment.read(target, wanted.path, environment.FILE_BYTES)?
   if reply.cut { return Err(environment.EnvironmentError.Refused(f"{wanted.path} is larger than {environment.FILE_BYTES} bytes")) }
   let current = match reply.output.utf8() {
@@ -110,10 +130,10 @@ proc edit_piece(target: environment.Environment, wanted: EditArguments) -> Resul
   let count = if wanted.old == "" { 0 } else { current.split(wanted.old).len() - 1 }
   if count != 1 { return Err(environment.EnvironmentError.Refused(f"the old text occurs {count} times in {wanted.path}, not once")) }
   environment.write(target, wanted.path, bytes.from_text(current.replace(wanted.old, with: wanted.new)))?
-  Ok("edited")
+  Ok(bytes.from_text("edited"))
 }
 
-proc perform(target: environment.Environment, call: Call) -> Result[Str, Error] {
+proc perform(target: environment.Environment, call: Call) -> Result[Bytes, Error] {
   match call.name {
     "run" => {
       let wanted = call.arguments.require(RunArguments)?
@@ -132,17 +152,17 @@ proc perform(target: environment.Environment, call: Call) -> Result[Str, Error] 
     "write" => {
       let wanted = call.arguments.require(WriteArguments)?
       environment.write(target, wanted.path, bytes.from_text(wanted.content))?
-      Ok("written")
+      Ok(bytes.from_text("written"))
     }
     "edit" => edit_piece(target, call.arguments.require(EditArguments)?)
     "list" => {
       let entries = environment.list(target, call.arguments.require(ListArguments)?.path ?? ".")?
-      Ok(shown(environment.Reply(status: 0, output: bytes.from_text([json.encode(entry)? for entry in entries].join("\n")), errors: "", cut: false, timed_out: false)))
+      Ok(bytes.from_text([json.encode(entry)? for entry in entries].join("\n")))
     }
     "search" => {
       let wanted = call.arguments.require(SearchArguments)?
       let reply = environment.search(target, wanted.pattern, wanted.path ?? ".", environment.SHORT)?
-      Ok(if reply.output.is_empty() { "nothing matches" } else { shown(reply) })
+      Ok(if reply.output.is_empty() { bytes.from_text("nothing matches") } else { bytes.concat([reply.output, bytes.from_text(dropped(reply))]) })
     }
     else => Err(environment.EnvironmentError.Refused(f"there is no tool {call.name}"))
   }
@@ -179,15 +199,15 @@ export proc serve(target: environment.Environment, allow_native: Bool) -> Result
         Ok(call) => {
           let allowed: Result[Unit, Error] = if checked { Ok() } else { accepted(target, allow_native) }
           checked = allowed is Ok(_)
-          let outcome: Result[Str, Error] = match allowed {
+          let outcome: Result[Bytes, Error] = match allowed {
             Ok(_) => perform(target, call)
             Err(failure) => Err(failure)
           }
           let said = match outcome {
             Ok(found) => found
-            Err(failure) => failure.message
+            Err(failure) => bytes.from_text(failure.message)
           }
-          answer(id, {result: {content: [{type: "text", text: said}], isError: outcome is Err(_)}})?
+          answer(id, {result: {content: [{type: "text", text: shown(said)}], isError: outcome is Err(_)}})?
         }
         Err(failure) => answer(id, {error: {code: INVALID_PARAMS, message: failure.message}})?
       }

@@ -1,14 +1,17 @@
 ##! The branch that an agent works on inside an environment, and the way its commits reach a repository of this machine.
 
 use environment
+use host_git
+use incoming
+use text
 
 ## What an environment holds beyond the commit it started from.
 export type Work = {head: Str, commits: Int, changed: List[Str], uncommitted: List[Str]}
 
-type LinkChange = {location: Str, blob: Str}
-
+# It is read into memory here, and what it holds has limits of its own.
 const BUNDLE = environment.Bounds(seconds: 600, bytes: 67108864)
-const GIT_TIMEOUT = 600s
+# More than the names of one branch and one commit need.
+const HEADER_BYTES = 65536
 const NAME_LIST_BYTES = 1048576
 
 const CLEAN = r"""head=$(git rev-parse --verify "HEAD^{commit}") || exit
@@ -50,7 +53,7 @@ pure commit(word: Str, target: environment.Environment) -> Result[Str, Error] {
 
 ## The commit that an environment is at. Fails if its workspace is not a Git repository without uncommitted changes.
 export proc clean_commit(target: environment.Environment) -> Result[Str, Error] {
-  commit(environment.text(inside(target, CLEAN, [], "cannot start from this workspace")?), target)
+  commit(text.decoded(inside(target, CLEAN, [], "cannot start from this workspace")?), target)
 }
 
 ## Start a branch at a commit that the environment must be at.
@@ -72,82 +75,64 @@ export proc survey(target: environment.Environment, branch: Str, base: Str) -> R
     } else if committed {
       changed += [item]
     } else {
-      uncommitted += [item.byte_slice(3)]
+      # Two letters, a space and the name.
+      let parts = rx"^[ A-Z?!]{2} ([\s\S]+)$".captures(item)
+      if parts.len() != 2 { return Err(environment.EnvironmentError.Failed(f"{target.name}: its results have an unknown form")) }
+      uncommitted += [parts[1]]
     }
   }
-  Ok(Work(head: commit(items[0], target)?, commits: items[1].parse_int()?, changed:, uncommitted:))
+  Ok(Work(head: commit(items[0], target)?, commits: items[1].parse_uint()?, changed:, uncommitted:))
 }
 
-# Git on this machine, for a repository made here. The user's own Git settings do not apply to it.
-proc quarantined(repository: Path, words: List[Str]) -> Result[Str, Error] {
-  let out = env ({GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null", GIT_TERMINAL_PROMPT: "0"}) {
-    run.capture --text --timeout=GIT_TIMEOUT git -C $repository -c fetch.fsckObjects=true -c gc.auto=0 @words
-  }?
-  if out.status.ok { Ok(out.stdout) } else { Err(environment.EnvironmentError.Refused(f"git {words[0]}: {out.stderr.trim()}")) }
-}
-
-## Whether a symbolic link leads out of the repository that holds it, or into its Git directory.
-##
-## A link is followed through other links, so `..` is accepted only at the start, where the directories above are real.
-export pure leads_out(location: Str, destination: Str) -> Bool {
-  if destination.starts_with("/") { return true }
-  var place = location.split("/")[..-1]
-  var descended = false
-  for part in destination.split("/") {
-    if part in ["", "."] { continue }
-    if part == ".." {
-      if descended or place.is_empty() { return true }
-      place = place[..-1]
-    } else {
-      descended = true
-      place += [part]
-    }
+# How many objects a bundle claims to have: the number that follows its header and the word PACK. 0 if there is none.
+pure claimed_objects(bundle: Bytes) -> Int {
+  var at = 0
+  for line in bundle.slice(0, HEADER_BYTES).lines() {
+    at += line.len() + 1
+    if line.is_empty() { break }
   }
-  place |> any { |part| part.lower() == ".git" }
+  if at + 12 > bundle.len() or bundle.slice(at, 4) != b"PACK" { return 0 }
+  bytes.unpack_be(bundle.slice(at + 8, 4), 4) ?? 0
 }
 
-proc changed_links(quarantine: Path, base: Str, head: Str) -> Result[List[LinkChange], Error] {
-  let items = quarantined(quarantine, ["diff", "--raw", "-z", "--no-abbrev", "--no-renames", base, head])?.split("\0")
-  var links: List[LinkChange] = []
-  var i = 0
-  while i + 1 < items.len() {
-    let fields = items[i].fields()
-    if fields[1] == "120000" { links += [LinkChange(location: items[i + 1], blob: fields[3])] }
-    i += 2
-  }
-  Ok(links)
+# Make a repository beside the bundle that can read the objects of another one, and has the bundle's branch.
+proc quarantined(bundle: Path, base: Str, reference: Str, repository: host_git.Repository) -> Result[host_git.Repository, Error] {
+  let quarantine = host_git.Repository(place: fp"{repository.scratch}/quarantine.git", scratch: repository.scratch)
+  let objects = host_git.said(repository, ["rev-parse", "--path-format=absolute", "--git-path", "objects"])?.trim()
+  let _ = host_git.said(repository, ["init", "--quiet", "--bare", "--template=", f"--object-format={if base.byte_len() == 64 { "sha256" } else { "sha1" }}", quarantine.place.display()])?
+  fp"{quarantine.place}/objects/info".mkdir(parents: true)?
+  fp"{quarantine.place}/objects/info/alternates".write(f"{objects}\n")?
+  let _ = host_git.said(quarantine, ["update-ref", "refs/heads/base", base])?
+  # Kept as the pack it came in, so that what it claims is never written out.
+  let _ = host_git.said(quarantine, ["-c", "fetch.unpackLimit=1", "fetch", "--quiet", "--no-tags", bundle.display(), f"{reference}:{reference}"])?
+  Ok(quarantine)
 }
 
 ## Bring the commits of an environment's branch into a repository of this machine, as the same branch, and return its
 ## last commit. They arrive as a Git bundle, and are checked in a repository of their own first.
-export proc fetch(target: environment.Environment, branch: Str, base: Str, repository: Path) -> Result[Str, Error] {
-  let reference = f"refs/heads/{branch}"
-  let start = f"{base}^{{commit}}"
-  let refspec = f"{reference}:{reference}"
-  let holds_base = run.capture --text git -C $repository cat-file -e $start
-  if !holds_base.status.ok { return Err(environment.EnvironmentError.Refused(f"{repository.display()} does not have {base}, the commit that {target.name} started from")) }
-  let objects = (run.text git -C $repository rev-parse --path-format=absolute --git-path objects)?.trim()
+export proc fetch(target: environment.Environment, branch: Str, base: Str, into: Path) -> Result[Str, Error] {
   tempdir scratch {
+    let repository = host_git.Repository(place: into, scratch: scratch.resolve()?)
+    if !(host_git.agrees(repository, ["cat-file", "-e", f"{base}^{{commit}}"]) is Ok(true)) {
+      return Err(environment.EnvironmentError.Refused(f"{into.display()} does not have {base}, the commit that {target.name} started from"))
+    }
+    let reference = f"refs/heads/{branch}"
     let made = environment.inside_to(target, ["git", "bundle", "create", "--quiet", "-", reference, f"^{base}"], bytes.from_text(""), BUNDLE, scratch)?
-    let _ = environment.whole(made, f"{target.name}: cannot bundle {branch}")?
-    let bundle = fp"{scratch}/output"
-    let quarantine = fp"{scratch}/quarantine.git"
-    let _ = quarantined(scratch, ["init", "--quiet", "--bare", "--template=", quarantine.display()])?
-    fp"{quarantine}/objects/info".mkdir(parents: true)?
-    fp"{quarantine}/objects/info/alternates".write(f"{objects}\n")?
-    let _ = quarantined(quarantine, ["update-ref", "refs/heads/base", base])?
-    let heads = quarantined(quarantine, ["bundle", "list-heads", bundle.display()])?.lines()
+    let content = environment.whole(made, f"{target.name}: cannot bundle {branch}")?
+    let claimed = claimed_objects(content)
+    if claimed < 1 or claimed > incoming.MOST_OBJECTS { return Err(environment.EnvironmentError.Refused(f"{target.name}: the bundle has {claimed} objects, not between 1 and {incoming.MOST_OBJECTS}")) }
+    let bundle = fp"{repository.scratch}/output"
+    let heads = host_git.said(repository, ["bundle", "list-heads", bundle.display()])?.lines()
     let named = if heads.len() == 1 { heads[0].split(" ", 1) } else { [] }
     if named.len() != 2 or named[1] != reference or !is_commit(named[0]) { return Err(environment.EnvironmentError.Refused(f"the bundle from {target.name} does not hold {branch} alone")) }
     let head = named[0]
-    let _ = quarantined(quarantine, ["fetch", "--quiet", "--no-tags", bundle.display(), refspec])?
-    if quarantined(quarantine, ["merge-base", "--is-ancestor", base, head]) is Err(_) { return Err(environment.EnvironmentError.Refused(f"{branch} no longer contains {base}, the commit it started from")) }
-    for link in changed_links(quarantine, base, head)? {
-      if leads_out(link.location, quarantined(quarantine, ["cat-file", "blob", link.blob])?) {
-        return Err(environment.EnvironmentError.Refused(f"{branch} has a symbolic link that leads out of the repository: {json.encode(link.location)?}"))
-      }
+    let quarantine = quarantined(bundle, base, reference, repository)?
+    if host_git.said(quarantine, ["rev-parse", reference])?.trim() != head { return Err(environment.EnvironmentError.Refused(f"the bundle from {target.name} does not hold the commit that it names")) }
+    match incoming.check(quarantine, base, head) {
+      Ok(_) => {}
+      Err(failure) => { return Err(environment.EnvironmentError.Refused(f"{branch} is refused: {failure.message}")) }
     }
-    run git -C $repository fetch --quiet --no-tags --no-recurse-submodules --no-auto-maintenance --no-write-fetch-head $quarantine $refspec
+    let _ = host_git.said(repository, ["fetch", "--quiet", "--no-tags", "--no-write-fetch-head", "--no-recurse-submodules", quarantine.place.display(), f"{reference}:{reference}"])?
     head
   }
 }

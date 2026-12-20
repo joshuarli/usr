@@ -1,5 +1,5 @@
 #!/bin/sh
-# Usage: sh tools/swarm/tests/test.sh            offline, with a stand-in for boxes and an agent without a model
+# Usage: sh tools/swarm/tests/test.sh            offline, with stand-ins for boxes and an agent without a model
 #        sh tools/swarm/tests/test.sh attacks HOST   planted attacks and a swarm, in container environments on HOST ('' is this machine)
 set -eu
 entry=$(realpath "$0")
@@ -16,11 +16,14 @@ mkdir -p "${TMPDIR:-$root/.work/tmp}"
 TMPDIR=$(CDPATH='' cd -- "${TMPDIR:-$root/.work/tmp}" && pwd -P)
 XSH_MODULE_PATH=$root/tools/swarm/src
 export TMPDIR XSH_MODULE_PATH
-[ "$#" -gt 0 ] || set -- offline
+if [ "$#" -eq 0 ]; then
+    sh "$entry" untrusted
+    set -- offline
+fi
 name=$1
 shift
 case $name in
-    offline|attacks) set -- "$root" "$@" ;;
+    offline|untrusted|attacks) set -- "$root" "$@" ;;
     agent) ;;
     *) printf 'swarm test: unknown test %s\n' "$name" >&2; exit 2 ;;
 esac

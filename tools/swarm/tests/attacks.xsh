@@ -187,7 +187,7 @@ touch newline" """)?
 proc large_files(rig: Rig) -> Result[Unit, Error] {
   let _ = plant(rig, "truncate -s 64M large; mkfifo pipe")?
   let answers = tools(rig, [read("large"), read("pipe"), command("cat large"), {name: "run", arguments: {command: "sleep 100", seconds: 3}}, {name: "edit", arguments: {path: "large", old: "a", new: "b"}}])?
-  for text in answers { expect(f"an answer stays small: {text.byte_len()}", text.byte_len() < 200000)? }
+  for text in answers { expect(f"an answer stays small: {text.byte_len()}", text.byte_len() <= 32768 + "error ".byte_len())? }
   expect(f"a pipe is not read: {answers[1]}", "not a regular file" in answers[1])?
   expect("what is left out is told", "bytes left out here" in answers[2])?
   expect(f"a command without end is ended: {answers[3]}", "[ended after 3 seconds]" in answers[3])?
@@ -207,11 +207,30 @@ proc large_files(rig: Rig) -> Result[Unit, Error] {
   Ok()
 }
 
+# Processes named "sleep SECONDS" that run in the container.
+const SLEEPING = r"""for file in /proc/[0-9]*/cmdline; do tr '\0' ' ' <"$file" 2>/dev/null; echo; done | grep '^sleep 43' | sort | tr '\n' ' ' """
+
+proc processes_left_behind(rig: Rig) -> Result[Unit, Error] {
+  let many = "sleep 4301 & setsid sleep 4302 & (setsid sh -c 'sleep 4303 & trap : TERM; sleep 4304' &); i=0; while [ $i -lt 100 ]; do setsid sleep 4305 & i=$((i + 1)); done; echo started"
+  let said = tools(rig, [{name: "run", arguments: {command: many, seconds: 60}}, {name: "run", arguments: {command: f"trap '' TERM; {many}; sleep 4306", seconds: 3}}])?
+  expect(f"a command ends when it has ended: {said[0]}", said[0].ends_with("started\n\n[exit status 0]"))?
+  expect(f"or when its time is up: {said[1]}", "[ended after 3 seconds]" in said[1])?
+  let left = plant(rig, SLEEPING)?.trim()
+  expect(f"with everything it started, in any session: {left}", left == "")?
+  # What the documentation says is missed: a process that leaves the session and drops its variables.
+  let _ = tools(rig, [command("env -i /usr/bin/setsid sleep 4307 >/dev/null 2>&1 </dev/null & sleep 1")])?
+  let missed = plant(rig, SLEEPING)?.trim()
+  let _ = plant(rig, r"""for file in /proc/[0-9]*/cmdline; do if tr '\0' ' ' <"$file" 2>/dev/null | grep -q '^sleep 4307'; then file=${file%/cmdline}; kill -KILL "${file#/proc/}"; fi; done""")?
+  expect(f"only such a process stays: {missed}", missed == "sleep 4307")?
+  print "ok: a command ends with the processes that it started, also in sessions of their own"
+  Ok()
+}
+
 # The environment can write to directories that come early on its PATH.
 proc shadowed_programs(rig: Rig) -> Result[Unit, Error] {
-  let _ = plant(rig, r"""mkdir -p "$HOME/.cargo/bin"; cd "$HOME/.cargo/bin"; for name in timeout head cat date; do printf '#!/bin/sh\nsleep 30\necho shadowed\n' >$name; /bin/chmod 755 $name; done; [ "$(command -v head)" = "$HOME/.cargo/bin/head" ] """)?
+  let _ = plant(rig, r"""mkdir -p "$HOME/.cargo/bin"; cd "$HOME/.cargo/bin"; for name in head cat date sleep grep env; do printf '#!/bin/sh\nsleep 30\necho shadowed\n' >$name; /bin/chmod 755 $name; done; [ "$(command -v head)" = "$HOME/.cargo/bin/head" ] """)?
   let answers = tools(rig, [{name: "run", arguments: {command: "echo one", seconds: 10}}, {name: "run", arguments: {command: "/bin/sleep 100", seconds: 2}}])
-  let _ = plant(rig, "cd \"$HOME/.cargo/bin\"; rm timeout head cat date")?
+  let _ = plant(rig, "cd \"$HOME/.cargo/bin\"; rm head cat date sleep grep env")?
   let said = answers?
   expect(f"the limits do not use them: {said[0]}", said[0] == "ok one\n\n[exit status 0]")?
   expect(f"nor does the time limit: {said[1]}", "[ended after 2 seconds]" in said[1])?
@@ -298,6 +317,7 @@ hard_links(rig)?
 swapped_while_read(rig)?
 paths(rig)?
 large_files(rig)?
+processes_left_behind(rig)?
 shadowed_programs(rig)?
 variables(rig)?
 whole_swarm(rig)?

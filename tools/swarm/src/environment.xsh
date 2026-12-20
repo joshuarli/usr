@@ -4,6 +4,8 @@
 ##! place on this machine where a workspace is kept: code inside can have planted links, Git hooks and Git settings
 ##! there. Whatever an operation returns was written by the environment, and is data.
 
+use text
+
 ## Why an operation did not happen. `Refused` is a decision made here, and `Failed` is what boxes or the environment reported.
 export error EnvironmentError = Refused | Failed
 
@@ -43,25 +45,43 @@ shift 3
 """
 # Runs a command inside with limits on its time and output. The rest of the output is dropped inside: the container
 # engine serves others too, and must not carry what nobody reads. Killing boxes does not end what it started in a
-# container, so the time limit is kept inside as well. A command ends with what it left in the background, which would
-# hold the output open. Some versions of timeout do not lead a process group. Then this shell's own has to go, which it
-# leads in a container, and the status is 137. The image's own programs come first here, because an environment can write
-# to directories on its PATH.
-const LIMITED = r"""limit=$1 bytes=$2 error_bytes=$3
-shift 3
+# container, so the time limit is kept inside as well. A command ends with everything it started, which would hold the
+# output open. Those processes are found by a variable that they inherit, because one that starts a session of its own
+# leaves the process group. Only one that also drops its variables is missed. Where there is no /proc, the process group
+# has to do. The image's own programs come first here, because an environment can write to directories on its PATH.
+const LIMITED = r"""limit=$1 bytes=$2 error_bytes=$3 mark=SWARM_CALL=$4
+shift 4
 theirs=$PATH
 PATH=/usr/bin:/bin:$PATH
-head=$(command -v head) cat=$(command -v cat) date=$(command -v date) timeout=$(command -v timeout)
+head=$(command -v head) cat=$(command -v cat) date=$(command -v date) sleep=$(command -v sleep) grep=$(command -v grep) env=$(command -v env)
 PATH=$theirs
 bound() { "$head" -c "$1"; "$cat" >/dev/null; }
+started() { [ ! -d /proc/self ] || "$grep" -l "$mark" /proc/[0-9]*/environ 2>/dev/null; }
+signal() {
+  for file in $(started); do
+    file=${file%/environ}
+    kill "-$1" "${file#/proc/}" 2>/dev/null
+  done
+  [ -d /proc/self ] || kill "-$1" "-$command" 2>/dev/null
+}
 timed() {
-  [ -n "$timeout" ] || { "$@" <&7; return; }
+  exec 8>&2 2>/dev/null
+  [ -d /proc/self ] || set -m
   began=$("$date" +%s)
-  "$timeout" -k 5 "$limit" "$@" <&7 7<&- &
-  wait "$!"
+  "$env" "$mark" "$@" <&7 2>&8 7<&- 8>&- &
+  command=$!
+  { "$env" "$mark" "$sleep" "$limit" && signal TERM && "$env" "$mark" "$sleep" 5; signal KILL; } >/dev/null 7<&- 8>&- &
+  watch=$!
+  wait "$command"
   ended=$?
-  kill -KILL "-$!" 2>/dev/null
-  [ "$ended" -eq 124 ] || [ "$(($("$date" +%s) - began))" -lt "$limit" ] || kill -KILL "-$$" 2>/dev/null
+  [ "$(($("$date" +%s) - began))" -lt "$limit" ] || ended=124
+  tries=0
+  signal KILL
+  while [ -n "$(started)" ] && [ "$tries" -lt 100 ]; do
+    signal KILL
+    tries=$((tries + 1))
+  done
+  [ -d /proc/self ] || kill -KILL "-$watch" 2>/dev/null
   return "$ended"
 }
 exec 4>&1 5>&2 7<&0
@@ -122,43 +142,14 @@ proc call(environment: Environment, words: List[Str], input: Bytes, bounds: Boun
   }
   let status = if overdue { 124 } else { fp"{kept}/status".read_text()?.trim().parse_int()? }
   let output = fp"{kept}/output".read_bytes() ?? bytes.from_text("")
-  let errors = text(fp"{kept}/errors".read_bytes() ?? bytes.from_text(""))
+  let errors = text.decoded(fp"{kept}/errors".read_bytes() ?? bytes.from_text(""))
   Ok(Reply(status:, output: output.slice(0, if output.len() > bounds.bytes { bounds.bytes } else { output.len() }), errors:,
-    cut: output.len() > bounds.bytes, timed_out: overdue or (status in [124, 137] and time.monotonic()? - began >= bounds.seconds * 1000000000)))
-}
-
-## Bytes as text. What is not UTF-8 is replaced.
-export pure text(data: Bytes) -> Str {
-  match data.utf8() {
-    Ok(whole) => whole
-    Err(_) => {
-      var out: List[Str] = []
-      var rest = data
-      while rest.len() > 0 {
-        # The longest start, up to the size of one character, that is text by itself.
-        var size = 0
-        for width in [1024, 64, 4, 3, 2, 1] {
-          if size == 0 and width <= rest.len() {
-            if let Ok(piece) = rest.slice(0, width).utf8() {
-              out += [piece]
-              size = width
-            }
-          }
-        }
-        if size == 0 {
-          out += ["\u{FFFD}"]
-          size = 1
-        }
-        rest = rest.slice(size)
-      }
-      out.join("")
-    }
-  }
+    cut: output.len() > bounds.bytes, timed_out: overdue or (status == 124 and time.monotonic()? - began >= bounds.seconds * 1000000000)))
 }
 
 ## Run a program inside, in the workspace, and leave what it printed in `kept`/output. `words` reach it as they are.
 export proc inside_to(environment: Environment, words: List[Str], input: Bytes, bounds: Bounds, kept: Path) -> Result[Reply, Error] {
-  call(environment, ["exec", environment.name, "--", "/bin/sh", "-c", LIMITED, "sh", f"{bounds.seconds}", f"{bounds.bytes + 1}", f"{ERROR_BYTES}"] + words, input, bounds, kept)
+  call(environment, ["exec", environment.name, "--", "/bin/sh", "-c", LIMITED, "sh", f"{bounds.seconds}", f"{bounds.bytes + 1}", f"{ERROR_BYTES}", f"{process.current_pid()?}-{time.monotonic()?}"] + words, input, bounds, kept)
 }
 
 ## Run a program inside, in the workspace. `words` reach it as they are.
@@ -174,8 +165,9 @@ proc script(environment: Environment, source: Str, words: List[Str], input: Byte
 ## The output of a command that had to succeed completely.
 export pure whole(reply: Reply, what: Str) -> Result[Bytes, Error] {
   if reply.timed_out { return Err(EnvironmentError.Failed(f"{what}: it took too long")) }
-  if reply.status != 0 { return Err(EnvironmentError.Failed(f"{what}: {if reply.errors.trim() == "" { f"exit status {reply.status}" } else { reply.errors.trim() }}")) }
+  # What sends more is cut off, so its status then tells nothing.
   if reply.cut { return Err(EnvironmentError.Failed(f"{what}: more than {reply.output.len()} bytes")) }
+  if reply.status != 0 { return Err(EnvironmentError.Failed(f"{what}: {if reply.errors.trim() == "" { f"exit status {reply.status}" } else { reply.errors.trim() }}")) }
   Ok(reply.output)
 }
 
@@ -201,7 +193,7 @@ export pure isolation_name(isolation: Isolation) -> Str {
 export proc manage(environment: Environment, words: List[Str], seconds: Int) -> Result[Str, Error] {
   tempdir kept {
     let reply = call(environment, words, bytes.from_text(""), Bounds(seconds:, bytes: SHORT.bytes), kept)?
-    whole(reply, f"boxes {words[0]} {environment.name}")?.utf8()?
+    whole(reply, f"boxes {words.join(" ")}")?.utf8()?
   }
 }
 
@@ -241,14 +233,20 @@ export proc write(environment: Environment, location: Str, content: Bytes) -> Re
 
 ## Texts that a command ended with a NUL character each, which no name contains.
 export pure separated(data: Bytes) -> List[Str] {
-  let parts = text(data).split("\0")
+  let parts = text.decoded(data).split("\0")
   parts[..-1]
 }
 
 ## What a directory holds, hidden entries included.
 export proc list(environment: Environment, location: Str) -> Result[List[Entry], Error] {
   let found = whole(script(environment, LIST, [location], bytes.from_text(""), SHORT)?, location)?
-  Ok([Entry(kind: item.split("/")[0], name: item.split("/", 1)[1]) for item in separated(found)])
+  var entries: List[Entry] = []
+  for item in separated(found) {
+    let parts = item.split("/", 1)
+    if parts.len() != 2 { return Err(EnvironmentError.Failed(f"{location}: its list has an unknown form")) }
+    entries += [Entry(kind: parts[0], name: parts[1])]
+  }
+  Ok(entries)
 }
 
 ## The lines that match an extended regular expression, in files that Git does not ignore.

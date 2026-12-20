@@ -1,6 +1,6 @@
 # swarm
 
-`swarm` forks a [boxes](https://github.com/joshuarli/boxes) environment once for each task and starts an agent for each fork. The agents run on this machine. Their only tools act inside the forks, so in a container nothing they do to files, Git or processes reaches this machine.
+`swarm` forks a [boxes](https://github.com/joshuarli/boxes) environment once for each task and starts an agent for each fork. The agents run on this machine. Their only tools act inside the forks, so in a container nothing they do to files, Git or processes reaches this machine. [What is proven and what is trusted](#what-is-proven-and-what-is-trusted) says how far that goes.
 
 ```sh
 swarm run --boxes xsh --host threadripper --tier worker parser.md lexer.md
@@ -16,9 +16,9 @@ swarm fetch .work/tmp/swarm/ID-xsh xsh-1 --into ~/repos/xsh
 2. It refuses a workspace that is not a Git repository or has uncommitted changes, because a fork would carry them into every agent's result.
 3. It runs `boxes fork --count`, and writes the names of the forks to `swarm.json` before anything starts.
 4. In each fork it starts the branch `swarm/ENV-ID`. If the fork has no Git identity, it gets `ENV@swarm.invalid`.
-5. It starts one detached Claude Code lane for each fork through [agent-run](agent-run.md) with `--only-mcp`. The log that `swarm status` names grows while the agent works.
+5. It starts one detached Claude Code lane for each fork through [agent-run](agent-run.md) with `--only-mcp`. The agent starts in an empty directory outside any repository, because Claude Code tells its model the working directory and the state of the repository around it. The log that `swarm status` names grows while the agent works.
 
-`swarm status` and `swarm wait` report each agent's state, branch, commits, changed files and uncommitted files. They read `swarm.json` and the lanes' records, so they work after the shell that started the run is gone.
+`swarm status` and `swarm wait` report each agent's state, branch, commits, changed files and uncommitted files. They read `swarm.json` and the lanes' records, so they work after the shell that started the run is gone. What they say about commits and files is what the environment says. Only `swarm fetch` checks it.
 
 Nothing is removed, whether an agent succeeds, fails or is stopped. Remove a fork with `boxes rm ENV`.
 
@@ -29,27 +29,66 @@ Nothing is removed, whether an agent succeeds, fails or is stopped. Remove a for
 - **Paths.** A path is an argument of a program inside. This machine never opens a path of the workspace, so a link, a hook or a Git setting that code inside planted has nothing here to act on.
 - **Contents.** File contents go through standard input, and names and patterns through arguments. None of them becomes part of a shell script.
 - **Variables.** `boxes` is started with only the few variables that it needs, such as `PATH` and `HOME`. Model credentials stay with the agent's process. A native environment sees those few, and a container none of them.
-- **Output.** A command's output is cut inside the environment, at 1 MiB, and the rest is dropped there. The container engine also serves others and must not carry what nobody reads. One answer holds at most 32 KiB.
-- **Time.** A command is ended inside after 120 seconds unless the agent asks for another limit, at most an hour. What it left in the background ends with it.
+- **Output.** A command's output is cut inside the environment, at 1 MiB, and the rest is dropped there. The container engine also serves others and must not carry what nobody reads. If the environment sends more all the same, boxes is cut off here at the same size. One answer holds at most 32 KiB, errors included. Control characters other than newline and tab are spelled out in it, such as `\u001b`, because a person may read the log in a terminal.
+- **Time.** A command is ended inside after 120 seconds unless the agent asks for another limit, at most an hour. If it does not end there, boxes is ended here 20 seconds later.
+- **Background.** When a command ends or its time is up, every process that it started ends too, also in a session of its own. They are found in `/proc` by a variable that they inherit. A process that both leaves the session and drops its variables, as `env -i setsid` does, is not found and runs on until the environment stops. Where there is no `/proc`, such as in a native environment on macOS, only the command's process group ends.
 
 Claude Code was chosen because it can refuse all of its own tools, a test can prove that without a model, and agent-run already runs it detached with a log and a record. Pi has the same switch but no agent-run harness, and the Pi setup here needs its extensions. FX has permission modes instead of a switch.
 
 ## Bringing work back
 
-`swarm fetch` lets Git inside make a bundle of the branch, at most 64 MiB. The bundle goes into a new repository first, which none of the user's Git settings reach. There it must:
+`swarm fetch` lets Git inside make a bundle of the branch. The bundle goes into a new repository first, and is checked there:
 
-- hold that branch alone, and descend from the commit the run started at;
-- pass Git's object checks, which refuse names such as `.git` in a tree;
-- add or change no symbolic link that leads out of the repository or into `.git`.
+- It holds that branch alone, and descends from the commit the run started at.
+- Its objects pass Git's checks, which refuse names that some file system takes for `.git`.
+- It adds only files, directories and links. Submodules are refused, because they name other repositories to fetch from.
+- No directory has the form of a bare repository, because Git would obey the settings in it.
+- A link that it adds or changes is a plain relative path: first `..` or `.`, then names, without control characters. It ends at a file or directory of the same commit and passes through directories only, not through another link. Links that the repository already had are its owner's. If one of them has `..` after a name, no links can be added, because they could turn it.
 
-Only then is the branch fetched into the repository that `--into` names. Nothing is checked out. The commits are still the work of an agent: read them before you build or run them.
+Every commit is checked, not only the last. Only then is the branch fetched into the repository that `--into` names. Nothing is checked out. The commits are still the work of an agent: read them before you build or run them.
+
+A small bundle can stand for endless work, so what is done with it here is limited. A refusal names the limit.
+
+| Limit | Value | Reason |
+| --- | --- | --- |
+| Bundle | 64 MiB | It is read into memory here |
+| Objects | 100,000 | Read from the bundle's header, before Git unpacks it |
+| One object | 64 MiB | No more than a whole bundle |
+| All objects together | 512 MiB | Disk space of a checkout |
+| Commits | 1,000 | How often the checks repeat |
+| Files and directories added or changed | 100,000 | Counted as often as a checkout would write them, because a tree can repeat itself |
+| Depth | 64 directories | Deeper paths do not fit into the 1,024 bytes of macOS |
+| Links | 10,000, with 1,024 bytes each | How often a link is followed |
+| One allocation of Git | 128 MiB | Git reserves what an object claims, so this stops a false size |
+| Git's processor time | 120 seconds for each command | An object can be slow to unpack |
+| Git's memory as a whole | 4 GiB | Only where `ulimit -v` works, which macOS does not have |
+
+On macOS only each single allocation is limited, not their sum. Git here runs with one thread and a delta cache of 16 MiB. 1,000 objects that unpack to 60 MiB each took 73 MB at most.
+
+Git starts with an environment made from nothing. A `GIT_DIR`, the user's `~/.gitconfig` and the system's settings have no effect. The settings of the `--into` repository itself apply, because they are yours.
+
+## What is proven and what is trusted
+
+The tests show, for containers:
+
+- Links, hooks, Git settings and file names that code inside plants reach nothing on the host through the tools.
+- None of the host's variables is inside.
+- Claude Code refuses its own tools, runs no hook of the user's settings, and tells its model neither the repository it was started from nor a path of this machine. This was shown for the installed version, with a scripted model.
+- `swarm fetch` refuses each kind of bundle named above.
+
+The design trusts, without proof:
+
+- **Claude Code's own switch.** Its process runs here, as you, with your model credential. Only its flags keep its tools away. A new version can change what they mean. agent-run fails a lane whose tool list shows any other tool.
+- **Managed settings and account connectors.** Settings that an organization manages for the account still apply, including hooks. Whether connectors of the account stay off was not tested with a real account, only that such a tool fails the lane if it is listed.
+- **Git on this machine.** It parses bundles that an agent made. The limits bound what it uses, but a flaw in its parser would be reached. So would one in its checkout, once you check the branch out. Names that differ only in case are left to it.
+- **boxes, the container engine and the kernel,** which separate the environment from its host.
 
 ## Limits
 
 - Containers need boxes on a Linux host. From a Mac, use `--host`.
-- Code in a container that takes over the tools' own process can still send more through the engine than the limit. Boxes is then cut off here after 1 MiB, but only the engine can bound what it holds.
+- Code in a container that takes over the tools' own process can send more through the engine than the limit. Boxes is then cut off here, but only the engine can bound what it holds.
 - An environment has network access if its container has. An agent can send out what the environment holds.
-- Settings that an organization manages for the Claude account still apply, including hooks.
+- Text that the model itself writes is in the log as Claude Code wrote it. Only the tools' answers have their control characters spelled out. File names and commit messages in a fetched branch can hold them too.
 - `agent-run` has no command that stops a lane. End its tmux session, which `agent-run status` names.
 
 ## Tests
@@ -59,6 +98,6 @@ TMPDIR="$PWD/.work/tmp" sh tools/swarm/tests/test.sh
 TMPDIR="$PWD/.work/tmp" sh tools/swarm/tests/test.sh attacks HOST
 ```
 
-The first needs no model, network or container. Directories stand in for environments and a script for the agent. It also runs the installed Claude Code against a server that plays the model and asks for each of Claude Code's own tools. That part is skipped, with a message, where `~/.local/bin/claude` or `node` is missing.
+The first needs no model, network or container. Directories stand in for environments and a script for the agent. Its first part, `untrusted`, has a stand-in for boxes that ignores every limit and sends hostile bundles, lists and streams. The second part also runs the installed Claude Code against a server that plays the model and asks for each of Claude Code's own tools. This is skipped, with a message, where `~/.local/bin/claude` or `node` is missing.
 
 The second makes a container environment on HOST, and removes it at the end. It tries attacks planted by code inside in two ways: with the agent's tools, where they must not reach the host, and with the host's own programs on the workspace, where they must. Then it runs a whole swarm. Its largest file is 64 MiB. It is not part of `make test`.

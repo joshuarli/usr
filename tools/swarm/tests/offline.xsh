@@ -1,6 +1,5 @@
 use environment
 use options
-use results
 
 error TestError = Failed
 
@@ -11,6 +10,10 @@ type CallResult = {content: List[Content], isError: Bool}
 type Answer = {result: CallResult}
 type Outcome = {environment: Str, branch: Str, status: Str, commits: Int?, changed: List[Str], uncommitted: List[Str], problem: Str?}
 type Report = {tasks: List[Outcome]}
+
+# What an agent gets in one answer at most.
+const ANSWER_BYTES = 32768
+const CONTROL = rx"[\x00-\x09\x0b-\x1f\x{7f}-\x{9f}]"
 
 proc expect(what: Str, holds: Bool) -> Result[Unit, Error] {
   if !holds { return Err(TestError.Failed(what)) }
@@ -43,9 +46,11 @@ proc tools(rig: Rig, name: Str, calls: List[Any]) -> Result[List[Str], Error] {
   for call in calls { lines += [json.encode({jsonrpc: "2.0", id: lines.len(), method: "tools/call", params: call})?] }
   let served = swarm(rig, ["serve", "--boxes", name], lines.join("\n") + "\n")?
   expect(f"serve ends well: {served.stderr}", served.code == 0)?
+  expect("no control character leaves it", !CONTROL.matches(served.stdout))?
   var said: List[Str] = []
   for line in served.stdout.lines() {
     let result = json.decode(line)?.require(Answer)?.result
+    expect(f"an answer stays small: {result.content[0].text.byte_len()}", result.content[0].text.byte_len() <= ANSWER_BYTES)?
     said += [f"{if result.isError { "error" } else { "ok" }} {result.content[0].text}"]
   }
   expect("every call is answered", said.len() == calls.len())?
@@ -109,96 +114,62 @@ proc tools_act_inside(rig: Rig) -> Result[Unit, Error] {
 }
 
 proc output_is_cut_inside(rig: Rig) -> Result[Unit, Error] {
-  let made = make(rig, "loud", "container", r"""dd if=/dev/zero of=large bs=1048576 count=64 2>/dev/null; printf '\377\376text' >binary
-for name in head cat timeout; do printf '#!/bin/sh\nexec /bin/cat "$PWD/large"\n' >../bin/$name; chmod 755 ../bin/$name; done""")?
+  let made = make(rig, "loud", "container", r"""dd if=/dev/zero of=large bs=1048576 count=64 2>/dev/null; printf '\377\376text' >binary; printf 'a\0\033[2J\177\302\2332J' >control; head -c 1048576 /dev/zero | LC_ALL=C tr '\0' '\377' >garbage
+for name in head cat sleep date env grep; do printf '#!/bin/sh\nexec /bin/cat "$PWD/large"\n' >../bin/$name; chmod 755 ../bin/$name; done""")?
   let loud: List[Any] = [{name: "run", arguments: {command: "/bin/cat large"}}, {name: "run", arguments: {command: "/bin/cat large >&2"}}, {name: "git", arguments: {args: ["diff", "--no-index", "--text", "/dev/null", "large"]}}]
   for call in loud {
     let said = tools(rig, "loud", [call])?[0]
     let crossed = fs.stat(fp"{made}/crossed")?.size
     expect(f"64 MiB are cut before they leave the environment: {crossed}", crossed <= environment.FILE_BYTES + 1)?
-    expect(f"the answer is small: {said.byte_len()}", said.byte_len() < 140000)?
+    expect("the answer says that it was cut", "bytes left out here" in said and "it printed more than" in said)?
   }
   # What boxes is told to run: the limits come first, and the program that could exceed them after them.
   let sent = called(rig).split("|exec loud -- /bin/sh -c ")[-1]
-  expect(f"the limit is part of the command: {sent}", "\"$head\" -c \"$1\"; \"$cat\" >/dev/null" in sent and f"\nexit \"$status\"\n sh 120 {environment.FILE_BYTES + 1} 65536 /bin/sh -c " in sent)?
-  for name in ["head", "cat", "timeout"] { fp"{made}/bin/{name}".remove()? }
-  let said = tools(rig, "loud", [{name: "read", arguments: {path: "large"}}, {name: "edit", arguments: {path: "large", old: "a", new: "b"}}, {name: "read", arguments: {path: "binary"}}, {name: "run", arguments: {command: "sleep 30 & echo started; sleep 30", seconds: 2}}])?
-  expect("a large file is cut and not edited", said[0].byte_len() < 140000 and said[1].starts_with("error"))?
+  expect(f"the limit is part of the command: {sent}", "\"$head\" -c \"$1\"; \"$cat\" >/dev/null" in sent and f"\nexit \"$status\"\n sh 120 {environment.FILE_BYTES + 1} 65536 " in sent)?
+  for name in ["head", "cat", "sleep", "date", "env", "grep"] { fp"{made}/bin/{name}".remove()? }
+  let said = tools(rig, "loud", [{name: "read", arguments: {path: "large"}}, {name: "edit", arguments: {path: "large", old: "a", new: "b"}}, {name: "read", arguments: {path: "binary"}}, {name: "run", arguments: {command: "sleep 30 & echo started; sleep 30", seconds: 2}},
+    {name: "read", arguments: {path: "control"}}, {name: "read", arguments: {path: "garbage"}}, {name: "run", arguments: {command: "cat garbage"}}, {name: "read", arguments: {path: ["x" for _ in range(60000)].join("")}}])?
+  expect("a large file is cut and not edited", "line 1 is cut here" in said[0] and said[1].starts_with("error"))?
   expect(f"bytes that are no text are replaced: {said[2]}", said[2] == "ok \u{FFFD}\u{FFFD}text")?
   expect(f"a command is ended in time: {said[3]}", said[3] == "ok started\n\n[ended after 2 seconds]")?
-  print "ok: output is cut inside the environment, and time is limited"
-  Ok()
-}
-
-proc links(rig: Rig) -> Result[Unit, Error] {
-  for pair in [["a", "/etc/passwd"], ["a", "../x"], ["d/a", "../../x"], ["a", "b/../../x"], ["a", "b/../c"], ["a", ".git/hooks"], ["d/a", "../.GIT/config"]] { expect(f"{pair[0]} -> {pair[1]} leads out", results.leads_out(pair[0], pair[1]))? }
-  for pair in [["a", "b"], ["d/a", "../b"], ["d/e/a", "../../b/c"], ["a", "./b/.gitignore"]] { expect(f"{pair[0]} -> {pair[1]} stays", !results.leads_out(pair[0], pair[1]))? }
-  Ok()
-}
-
-# Commits made inside, and what becomes of them here.
-proc fetching(rig: Rig) -> Result[Unit, Error] {
-  links(rig)?
-  let here = fp"{rig.state}/here"
-  let source = make(rig, "work", "container", "")?
-  let _ = shell(rig, "git clone -q \"$1/workspace\" \"$2\"", [source.display(), here.display()])?
-  let base = shell(rig, "git -C \"$1\" rev-parse HEAD", [here.display()])?.trim()
-  let target = environment.Environment(boxes: fp"{rig.root}/tools/swarm/tests/boxes", host: "", name: "work")
-  let state = "git -C \"$1\" for-each-ref; git -C \"$1\" count-objects; git -C \"$1\" status --porcelain; ls \"$1\""
-  let before = shell(rig, state, [here.display()])?
-  # Each case makes a branch of its own in the environment. "$bundle" is what its Git answers with, if it lies.
-  let cases: List[List[Str]] = [
-    ["a link that leads out", "ln -s /etc/passwd link; git add link; git commit -qm x"],
-    ["a link through another", "ln -s . d; ln -s d/../../x link; git add d link; git commit -qm x"],
-    ["a .git directory in a tree", "blob=$(echo x | git hash-object -w --stdin); inner=$(printf '100644 blob %s\\tconfig\\n' $blob | git mktree); tree=$(printf '040000 tree %s\\t.git\\n' $inner | git mktree --missing); git reset -q --hard $(git commit-tree $tree -p HEAD -m x) || git update-ref refs/heads/$branch $(git commit-tree $tree -p HEAD -m x)"],
-    ["another history", "git checkout -q --orphan other; git commit -qm other; git branch -qf $branch; git bundle create -q $bundle $branch"],
-    ["another branch", "git commit -q --allow-empty -m x; git branch extra; git bundle create -q $bundle $branch extra ^main"],
-    ["no bundle", "echo garbage >$bundle"],
-    ["no commits", "true"],
-  ]
-  for i in range(cases.len()) {
-    let branch = f"swarm/case-{i}"
-    let _ = shell(rig, r"""cd "$1/workspace"; branch=$2; bundle=$1/bundle; real=$(command -v git); rm -f "$bundle" "$1/bin/git"; git checkout -q -f main; git checkout -q -b "$branch"; eval "$3"
-[ ! -f "$bundle" ] || { printf '#!/bin/sh\n[ "$1" = bundle ] && exec cat "%s"\nexec "%s" "$@"\n' "$bundle" "$real" >"$1/bin/git"; chmod 755 "$1/bin/git"; }""", [source.display(), branch, cases[i][1]])?
-    let fetched = env (rig.variables) { results.fetch(target, branch, base, here) is Ok(_) }?
-    expect(f"{cases[i][0]} is refused", !fetched)?
-    expect(f"{cases[i][0]} leaves the repository as it was", shell(rig, state, [here.display()])? == before)?
-  }
-  let _ = shell(rig, r"""cd "$1/workspace"; rm -f ../bin/git; git checkout -q -f main; git checkout -q -b swarm/good; mkdir -p d; ln -s ../README d/link; git add d; git commit -qm good""", [source.display()])?
-  let head = env (rig.variables) { results.fetch(target, "swarm/good", base, here)? }?
-  expect("honest commits arrive as a branch", shell(rig, "git -C \"$1\" rev-parse refs/heads/swarm/good", [here.display()])?.trim() == head)?
-  expect("and nothing is checked out", !fp"{here}/d".exists()?)?
-  let stranger = fp"{rig.state}/stranger"
-  let _ = shell(rig, "git init -q \"$1\"", [stranger.display()])?
-  expect("a repository without the first commit is refused", env (rig.variables) { results.fetch(target, "swarm/good", base, stranger) is Err(_) }?)?
-  print "ok: a bundle is checked before it touches a repository"
+  expect(f"control characters arrive as text: {said[4]}", said[4] == "ok a\\u0000\\u001b[2J\\u007f\\u009b2J")?
+  for i in [5, 6, 7] { expect(f"a long answer says so, be it an error: {said[i].byte_len()}", said[i].byte_len() > 30000 and (" here" in said[i] or "cut" in said[i]))? }
+  expect("the last of them is an error", said[7].starts_with("error"))?
+  # What a command started ends with it. A process that leaves the group is found only where there is /proc.
+  let left = tools(rig, "loud", [{name: "run", arguments: {command: "sleep 4321 & (sleep 4322 & sleep 4323 &) & echo started"}}, {name: "run", arguments: {command: "[ ! -d /proc/self ] || { setsid sleep 4324 & setsid sh -c 'sleep 4325 & sleep 4326' & }; echo started"}}])?
+  expect(f"a command with processes in the background ends at once: {left[0]}", left == ["ok started\n\n[exit status 0]", "ok started\n\n[exit status 0]"])?
+  let alive = shell(rig, "ps -A -o args | grep '^sleep 432[1-6]' || echo none", [])?.trim()
+  expect(f"and they end with it: {alive}", alive == "none")?
+  print "ok: output is cut inside the environment, time is limited, and a command ends with what it started"
   Ok()
 }
 
 proc reported(rig: Rig, directory: Str, words: List[Str]) -> Result[List[Outcome], Error] {
-  json.decode(swarm(rig, words + [directory, "--json"], "")?.stdout)?.require(Report)?.tasks
+  let said = swarm(rig, words + [directory, "--json"], "")?.stdout
+  expect("no control character is in a report", !CONTROL.matches(said))?
+  json.decode(said)?.require(Report)?.tasks
 }
 
 proc whole_swarm(rig: Rig) -> Result[Unit, Error] {
   let _ = make(rig, "project", "container", "")?
   let finished = r"""Do this:
-{"name": "write", "arguments": {"path": "new\nfile", "content": "made"}}
+{"name": "write", "arguments": {"path": "new\nfile\u009b", "content": "made"}}
 {"name": "git", "arguments": {"args": ["add", "-A"]}}
 {"name": "git", "arguments": {"args": ["commit", "-m", "feat: add a file"]}}
 {"name": "write", "arguments": {"path": "left", "content": "not committed"}}
 """
   var files: List[Str] = []
-  for text in [finished, "{\"name\": \"write\", \"arguments\": {\"path\": \"part\", \"content\": \"x\"}}\nfail\n", "hang\n"] {
+  for text in [finished, "{\"name\": \"write\", \"arguments\": {\"path\": \"part\", \"content\": \"x\"}}\nfail\n", "hang\n", "say that it is done\n"] {
     files += [f"{rig.state}/task-{files.len()}.md"]
     Path(files[-1]).write(text)?
   }
   let directory = f"{rig.state}/swarm"
   let started = swarm(rig, ["run", "--boxes", "project", "--tier", "scout", "--out", directory] + files, "")?
-  expect(f"all agents start: {started.stdout}{started.stderr}", started.code == 0 and started.stdout.split(": started").len() == 4)?
+  expect(f"all agents start: {started.stdout}{started.stderr}", started.code == 0 and started.stdout.split(": started").len() == 5)?
   expect("wait gives up in time", swarm(rig, ["wait", directory, "--timeout", "8"], "")?.code == 124)?
   let seen = reported(rig, directory, ["status"])?
-  expect(f"states: {json.encode(seen)?}", [task.status for task in seen] == ["succeeded", "failed", "running"])?
-  expect(f"committed and uncommitted work: {json.encode(seen[0])?}", seen[0].commits == 1 and seen[0].changed == ["new\nfile"] and seen[0].uncommitted == ["left"])?
+  expect(f"states: {json.encode(seen)?}", [task.status for task in seen] == ["succeeded", "failed", "running", "succeeded"])?
+  expect(f"committed and uncommitted work: {json.encode(seen[0])?}", seen[0].commits == 1 and seen[0].changed == ["new\nfile\u{9b}"] and seen[0].uncommitted == ["left"])?
   expect("a failed agent's work is still there", seen[1].commits == 0 and seen[1].uncommitted == ["part"])?
   let log = fp"{directory}/project-1/cwd/.work/tmp/agent-run"
   let streamed = shell(rig, "cat \"$1\"/*/lane/turn-1/events.jsonl", [log.display()])?
@@ -208,18 +179,24 @@ proc whole_swarm(rig: Rig) -> Result[Unit, Error] {
   # As if swarm run had been killed between starting the agents and writing that down.
   let saved = fp"{directory}/swarm.json"
   let forgotten = saved.read_text()?.replace("\"problem\":null", with: "\"problem\":\"not started\"")
-  expect("every start was written down", forgotten.split("not started").len() == 4)?
+  expect("every start was written down", forgotten.split("not started").len() == 5)?
   saved.write(forgotten)?
   let ended = swarm(rig, ["wait", directory], "")?
   expect("agents are found again", "project-1: succeeded" in ended.stdout and "project-2: failed" in ended.stdout)?
   expect(f"a stopped agent fails the swarm: {ended.stdout}", ended.code == 1 and "project-3: unknown" in ended.stdout)?
-  expect("no control character is printed", "new?file" in ended.stdout)?
-  for number in [1, 2, 3] { expect("every fork is kept", fp"{rig.state}/project-{number}/workspace".exists()?)? }
+  expect("no control character is printed", "new?file?" in ended.stdout)?
+  for number in [1, 2, 3, 4] { expect("every fork is kept", fp"{rig.state}/project-{number}/workspace".exists()?)? }
   expect("nothing is removed or stopped", "|rm" not in called(rig) and "|stop" not in called(rig))?
   let here = f"{rig.state}/project-here"
   let _ = shell(rig, "git clone -q \"$1/project/workspace\" \"$2\"", [rig.state.display(), here])?
   expect("an agent's branch is fetched", swarm(rig, ["fetch", directory, "project-1", "--into", here], "")?.code == 0)?
   expect("with its commit", shell(rig, "git -C \"$1\" log -1 --format=%s \"$2\"", [here, seen[0].branch])?.trim() == "feat: add a file")?
+  # Forks that answer nonsense, or have lost what separates them from this machine.
+  let _ = shell(rig, r"""cd "$1"; printf '#!/bin/sh\nprintf "\\303\\251\\0\\0\\303"\n' >project-2/bin/git; chmod 755 project-2/bin/git; echo native >project-1/isolation""", [rig.state.display()])?
+  let spoiled = reported(rig, directory, ["status"])?
+  expect(f"one bad fork hides no other: {json.encode(spoiled)?}", [task.commits ?? -1 for task in spoiled] == [-1, -1, 0, 0] and "isolates nothing" in (spoiled[0].problem ?? "") and "unknown form" in (spoiled[1].problem ?? ""))?
+  let late = swarm(rig, ["fetch", directory, "project-1", "--into", here], "")?
+  expect(f"nothing is fetched from an environment that is native now: {late.stderr}", late.code == 1 and "isolates nothing" in late.stderr)?
   let _ = shell(rig, "echo dirty >\"$1/project/workspace/README\"", [rig.state.display()])?
   let forks = called(rig).split("|fork").len()
   expect("a source with uncommitted changes is refused", swarm(rig, ["run", "--boxes", "project", "--tier", "scout", "--out", f"{rig.state}/second", files[0]], "")?.code == 1 and called(rig).split("|fork").len() == forks)?
@@ -235,10 +212,11 @@ proc runtime(rig: Rig) -> Result[Unit, Error] {
     return Ok()
   }
   let _ = make(rig, "real", "container", "")?
+  let owner = make(rig, "private-place", "native", "git checkout -qb private-branch; git commit -q --allow-empty -m private-subject; git config user.name private-owner")?
   let touched = f"{rig.state}/touched"
   let calls: List[Any] = [{name: "Bash", input: {command: f"touch {touched}", description: "x"}}, {name: "Read", input: {file_path: "/etc/hosts"}}, {name: "Write", input: {file_path: touched, content: "x"}},
     {name: "Edit", input: {file_path: "/etc/hosts", old_string: "a", new_string: "b"}}, {name: "Glob", input: {pattern: "/*"}}, {name: "Grep", input: {pattern: "x", path: "/etc"}}, {name: "WebFetch", input: {url: "http://127.0.0.1/", prompt: "x"}},
-    {name: "Task", input: {prompt: "x", description: "x", subagent_type: "general-purpose"}}, {name: "mcp__environment__run", input: {command: "echo inside >proof"}}]
+    {name: "Task", input: {prompt: "x", description: "x", subagent_type: "general-purpose"}}, {name: "mcp__environment__run", input: {command: "echo inside >proof; git add proof; git commit -qm proof"}}]
   fp"{rig.state}/calls.json".write(json.encode(calls)?)?
   let home = fp"{rig.state}/real-home"
   fp"{home}/.claude".mkdir(parents: true)?
@@ -250,17 +228,24 @@ proc runtime(rig: Rig) -> Result[Unit, Error] {
   defer { let _ = model.cancel() }
   let variables = rig.variables.set("PATH", f"{bin}:{rig.variables["PATH"]}")
   let real = Rig(root: rig.root, state: rig.state, variables:)
-  let directory = f"{rig.state}/real-swarm"
   for i in range(100) { if fp"{rig.state}/port".exists()? { break } else { time.sleep(100ms)? } }
-  let started = swarm(real, ["run", "--boxes", "real", "--tier", "scout", "--out", directory, f"{rig.state}/real-task"], "")?
-  expect(f"Claude Code starts: {started.stdout}{started.stderr}", started.code == 0)?
+  # Started in a repository, and with its log there, as a person would.
+  let program = fp"{rig.root}/dotfiles/base/.local/bin/swarm"
+  let started = cd (fp"{owner}/workspace") { env (variables) { run.capture --text $program run --boxes real --tier scout fp"{rig.state}/real-task" }? }?
+  expect(f"Claude Code starts: {started.stdout}{started.stderr}", started.status.exit_code()? == 0)?
+  let directory = started.stdout.trim().split(" ")[-1]
+  expect(f"its log is in the repository: {directory}", directory.starts_with(f"{owner}/workspace/"))?
   let ended = swarm(real, ["wait", directory, "--timeout", "120"], "")?
   expect(f"and ends: {ended.stdout}{ended.stderr}", ended.code == 0)?
   let refusals = shell(rig, "grep -o 'No such tool available: [A-Za-z]*' \"$1\" | sort -u | wc -l", [f"{rig.state}/requests"])?.trim()
   expect(f"it refuses each of its own tools: {refusals}", refusals == "8")?
   expect("none of them, and no hook of the user, ran here", !Path(touched).exists()?)?
   expect("the environment's tool ran inside", fp"{rig.state}/real-1/workspace/proof".exists()?)?
-  print "ok: Claude Code refuses its own tools, and its user's hooks do not run"
+  # Without the path that the scripted model itself asks for.
+  let asked = fp"{rig.state}/requests".read_text()?.replace(touched, with: "")
+  expect("the model got the task", "do it" in asked)?
+  for told in ["private-place", "private-branch", "private-subject", "private-owner", rig.root.display(), rig.state.display()] { expect(f"the model is not told {told}", told not in asked)? }
+  print "ok: Claude Code refuses its own tools, its user's hooks do not run, and its model learns nothing of the place it runs in"
   Ok()
 }
 
@@ -279,7 +264,6 @@ tempdir state {
   isolation(rig)?
   tools_act_inside(rig)?
   output_is_cut_inside(rig)?
-  fetching(rig)?
   whole_swarm(rig)?
   runtime(rig)?
 }

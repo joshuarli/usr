@@ -4,6 +4,7 @@ use environment
 use options
 use results
 use serve
+use text
 
 type Task = {environment: Str, branch: Str, directory: Str, lane: Str, problem: Str?}
 type Swarm = {schema_version: Int, boxes: Str, host: Str, source: Str, isolation: Str, allow_native: Bool, base: Str, tasks: List[Task]}
@@ -64,13 +65,13 @@ proc tool_server(root: Path, swarm: Swarm, name: Str) -> Result[Str, Error] {
   json.encode({mcpServers: {environment: {command: "/bin/sh", args: arguments, env: variables}}})
 }
 
-proc start_agent(root: Path, swarm: Swarm, task: Task, text: Str, model: List[Str]) -> Result[Unit, Error] {
+proc start_agent(root: Path, swarm: Swarm, task: Task, wanted: Str, model: List[Str]) -> Result[Unit, Error] {
   let target = target_of(swarm, task.environment)
   let _ = environment.require_isolation(target, swarm.allow_native)?
   results.begin(target, task.branch, swarm.base)?
   let directory = Path(task.directory)
   fp"{directory}/cwd".mkdir(parents: true)?
-  fp"{directory}/brief.md".write(brief(text, task.branch))?
+  fp"{directory}/brief.md".write(brief(wanted, task.branch))?
   fp"{directory}/mcp.json".write(tool_server(root, swarm, task.environment)?)?
   let started = agent_run(root, ["run", "claude", "--only-mcp", f"{directory}/mcp.json", "--cwd", f"{directory}/cwd", "--brief", f"{directory}/brief.md", "--out", task.lane] + model)
   if started.code != 0 { return Err(SwarmError.Failed(if started.stderr.trim() == "" { f"agent-run ended with status {started.code}" } else { started.stderr.trim() })) }
@@ -115,7 +116,7 @@ proc run_swarm(root: Path, words: options.Words) -> Result[Int, Error] {
     }
     swarm.tasks = swarm.tasks[..i] + [task] + swarm.tasks[i + 1..]
     save(directory, swarm)?
-    print f"{task.environment}: {if task.problem == null { "started" } else { f"not started: {printable(task.problem ?? "")}" }}"
+    print f"{task.environment}: {if task.problem == null { "started" } else { f"not started: {text.printable(task.problem ?? "")}" }}"
   }
   print f"Wait for them with: swarm wait {directory}"
   Ok(if failed == 0 { 0 } else { 1 })
@@ -124,6 +125,12 @@ proc run_swarm(root: Path, words: options.Words) -> Result[Int, Error] {
 # agent-run writes this record before it starts a lane, so it also tells of a lane whose start swarm did not live to record.
 proc has_lane(task: Task) -> Bool {
   fp"{task.lane}/run.json".exists() ?? false
+}
+
+proc surveyed(swarm: Swarm, task: Task) -> Result[results.Work, Error] {
+  let target = target_of(swarm, task.environment)
+  let _ = environment.require_isolation(target, swarm.allow_native)?
+  results.survey(target, task.branch, swarm.base)
 }
 
 proc look(root: Path, swarm: Swarm, task: Task) -> Outcome {
@@ -149,7 +156,7 @@ proc look(root: Path, swarm: Swarm, task: Task) -> Outcome {
     }
   }
   var outcome = Outcome(environment: task.environment, branch: task.branch, log: f"{task.directory}/cwd/.work/tmp/agent-run/{Path(task.lane).name()}/lane/turn-1/events.jsonl", status:, detail:, head: null, commits: null, changed: [], uncommitted: [], problem: null)
-  match results.survey(target_of(swarm, task.environment), task.branch, swarm.base) {
+  match surveyed(swarm, task) {
     Ok(work) => {
       outcome.head = work.head
       outcome.commits = work.commits
@@ -161,25 +168,17 @@ proc look(root: Path, swarm: Swarm, task: Task) -> Outcome {
   outcome
 }
 
-# Text from an environment or an agent, without characters that a terminal would obey.
-pure printable(text: Str) -> Str {
-  match regex.compile(r"[^\x20-\x7e]") {
-    Ok(special) => special.replace(text, with: "?")
-    Err(_) => ""
-  }
-}
-
 proc report(directory: Path, swarm: Swarm, outcomes: List[Outcome], as_json: Bool) -> Result[Unit, Error] {
   if as_json {
-    print (json.encode({schema_version: 1, source: swarm.source, host: swarm.host, isolation: swarm.isolation, base: swarm.base, tasks: outcomes})?)
+    print (text.escaped(json.encode({schema_version: 1, source: swarm.source, host: swarm.host, isolation: swarm.isolation, base: swarm.base, tasks: outcomes})?))
     return Ok()
   }
   for outcome in outcomes {
-    print f"{outcome.environment}: {outcome.status}{if outcome.detail == null { "" } else { f": {printable(outcome.detail ?? "")}" }}"
+    print f"{outcome.environment}: {outcome.status}{if outcome.detail == null { "" } else { f": {text.printable(outcome.detail ?? "")}" }}"
     print f"  branch: {outcome.branch}{if outcome.commits == null { "" } else { f", commits: {outcome.commits ?? 0}" }}"
-    for name in outcome.changed { print f"  changed: {printable(name)}" }
-    for name in outcome.uncommitted { print f"  not committed: {printable(name)}" }
-    if outcome.problem != null { print f"  no results: {printable(outcome.problem ?? "")}" }
+    for name in outcome.changed { print f"  changed: {text.printable(name)}" }
+    for name in outcome.uncommitted { print f"  not committed: {text.printable(name)}" }
+    if outcome.problem != null { print f"  no results: {text.printable(outcome.problem ?? "")}" }
     print f"  log: {outcome.log}"
   }
   print f"Fetch a branch with: swarm fetch {directory} ENV --into REPOSITORY"
@@ -212,6 +211,7 @@ proc fetch(directory: Path, name: Str, into: Str) -> Result[Int, Error] {
   let found = [task for task in swarm.tasks if task.environment == name]
   if found.is_empty() { return Err(SwarmError.Failed(f"{directory} has no fork {name}")) }
   let repository = absolute(into)?
+  let _ = environment.require_isolation(target_of(swarm, name), swarm.allow_native)?
   let head = results.fetch(target_of(swarm, name), found[0].branch, swarm.base, repository)?
   print f"{found[0].branch} is {head} in {repository}"
   Ok(0)
@@ -262,7 +262,7 @@ proc start(root: Path, words: List[Str]) -> Int {
     options.Perform(request) => match perform(root, request) {
       Ok(code) => code
       Err(failure) => {
-        eprint f"swarm: {printable(failure.message)}"
+        eprint f"swarm: {text.printable(failure.message)}"
         if failure is SwarmError.Overdue { TIMED_OUT } else { 1 }
       }
     }
