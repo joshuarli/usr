@@ -1,0 +1,9 @@
+[hook "owned-pre-commit"]
+	event = pre-commit
+	command = "[ -x ~/.config/git/owned-hook ] || exit 0; ~/.config/git/owned-hook pre-commit"
+[hook "owned-commit-msg"]
+	event = commit-msg
+	command = "[ -x ~/.config/git/owned-hook ] || exit 0; ~/.config/git/owned-hook commit-msg"
+[hook "owned-pre-push"]
+	event = pre-push
+	command = "[ -x ~/.config/git/owned-hook ] || exit 0; ~/.config/git/owned-hook pre-push"

@@ -488,7 +488,7 @@ export pure plan_expectation(declared: List[Str], platform: Str, alpine: Bool, b
     wanted = wanted.set("kache", ["apply", "check", "current"])
   }
   for tool in set.from(declared).to_list() |> sort() {
-    continue when tool in RETIRED_SERVER_ENTRIES or (tool == "zzz" and platform != "linux") or tool in disabled
+    continue when tool in RETIRED_SERVER_ENTRIES or (tool in ["prek", "zzz"] and platform != "linux") or tool in disabled
     wanted = wanted.set(f"tool:{tool}", ["apply"])
   }
   if !bridge {
