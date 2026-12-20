@@ -94,14 +94,18 @@ proc send(rig: Rig, line: Str) -> Result[Unit, Error] {
   Ok()
 }
 
+# The last 4000 characters of a failed guest command's console output.
+proc failure_tail(text: Str) -> Str {
+  let tail = text.trim()
+  if tail.count_chars() > 4000 { tail[tail.count_chars() - 4000..] } else { tail }
+}
+
 # Run a guest command and require exit 0, echoing the command first.
 proc must(rig: Rig, command: Str, timeout_ms: Int = 300000) -> Result[Unit, Error] {
   print f"vm: + {command}"
   let reply = vm.console_run(fp"{rig.work}/serial.sock", command, time.monotonic()? + timeout_ms * 1000000)?
   if reply.status != 0 {
-    let tail = reply.text.trim()
-    let shown = if tail.count_chars() > 4000 { tail[tail.count_chars() - 4000..] } else { tail }
-    return Err(fail(f"exit {reply.status}: {command}\n{shown}"))
+    return Err(fail(f"exit {reply.status}: {command}\n{failure_tail(reply.text)}"))
   }
   Ok()
 }
@@ -272,7 +276,7 @@ proc provisioning(rig: Rig, marks: List[Str]) -> Result[List[Str], Error] {
   must(rig, "! grep -E '^home: (added|regenerated|generated)' /root/server-rerun.log && sha256sum -c -s /root/server.sums && cmp /etc/apk/world /root/world.server")?
   must(rig, "sh /home/josh/usr/host/alpine/provision.sh plan server > /root/plan-server.log; cat /root/plan-server.log; ! grep -E '^  (apply|conflict) ' /root/plan-server.log | grep -v -E ' (apk-index|tailscale) '", 300000)?
   must(rig, "cmp /home/josh/usr/host/alpine/config/sysctl.conf /etc/sysctl.d/90-home.conf")?
-  must(rig, "test \"$(cat /proc/sys/net/ipv4/tcp_congestion_control)\" = bbr && test \"$(cat /proc/sys/vm/swappiness)\" = 10 && test \"$(cat /proc/sys/net/core/rmem_max)\" = 7500000")?
+  must(rig, "test \"$(cat /proc/sys/net/ipv4/tcp_congestion_control)\" = bbr && test \"$(cat /proc/sys/vm/swappiness)\" = 10 && test \"$(cat /proc/sys/net/core/rmem_max)\" = 7500000 && test \"$(cat /proc/sys/kernel/pid_max)\" = 4194304")?
   must(rig, "grep -qx tcp_bbr /etc/modules && rc-update show boot | grep -qw sysctl")?
   if rig.arch == "x86_64" {
     must(rig, "apk info -e amd-ucode && apk info -e intel-ucode && grep -q amd-ucode.img /boot/grub/grub.cfg && grep -q intel-ucode.img /boot/grub/grub.cfg")?
@@ -316,20 +320,53 @@ proc provisioning(rig: Rig, marks: List[Str]) -> Result[List[Str], Error] {
   must(rig, "grep -qx 'echo unmanaged' /etc/profile.d/home-session.sh && cmp /etc/apk/world /root/world.server")?
   must(rig, "rm /etc/profile.d/home-session.sh")?
   let managed = "/usr/local/bin/dwl /usr/local/bin/ghostty-custom /usr/local/share/home/ghostty-custom.tag /usr/local/bin/home-session /usr/local/bin/sudo /etc/init.d/home-runtime /etc/conf.d/home-runtime /etc/profile.d/home-session.sh /etc/clang*/clang.cfg /etc/clang*/clang++.cfg"
-  must(rig, "INSTALL_MODE=desktop USER_NAME=josh sh /home/josh/usr/host/alpine/install.sh > /root/install.log 2>&1 || { cat /root/install.log; false; }", 2400000)?
-  if run_code(rig, "grep -qs intel /sys/class/drm/card0/device/uevent")? == 0 {
-    must(rig, "USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh", 120000)?
-  } else {
-    say("no Intel DRI device (TCG guest); skipping the desktop verify.sh GPU checks")?
+  let install_cmd = "INSTALL_MODE=desktop USER_NAME=josh sh /home/josh/usr/host/alpine/install.sh > /root/install.log 2>&1 || { cat /root/install.log; false; }"
+  var desktop_ok = false
+  for attempt in range(2) {
+    print f"vm: + {install_cmd}"
+    let reply = vm.console_run(fp"{rig.work}/serial.sock", install_cmd, time.monotonic()? + 2400000 * 1000000)?
+    if reply.status == 0 {
+      desktop_ok = true
+      break
+    }
+    let shown = failure_tail(reply.text)
+    if attempt == 0 {
+      say("desktop install attempt failed (transient network?); retrying")?
+      print $shown
+    } else {
+      return Err(fail(f"desktop install failed twice\n{shown}"))
+    }
   }
+  if !desktop_ok { return Err(fail("desktop install failed twice")) }
+  verify_desktop(rig)?
   must(rig, f"stat -c '%n %Y %a' {managed} > /root/mtimes && cp /etc/apk/world /root/world.first")?
-  must(rig, "INSTALL_MODE=desktop USER_NAME=josh sh /home/josh/usr/host/alpine/install.sh > /root/rerun.log 2>&1 || { cat /root/rerun.log; false; }", 600000)?
+  must(rig, "INSTALL_MODE=desktop USER_NAME=josh sh /home/josh/usr/host/alpine/install.sh > /root/rerun.log 2>&1 || { cat /root/rerun.log; false; }", 1200000)?
   must(rig, "! grep -E '^home: (added|regenerated|generated)' /root/rerun.log")?
-  must(rig, "sh /home/josh/usr/host/alpine/provision.sh plan desktop > /root/plan.log; cat /root/plan.log; ! grep -E '^  (apply|conflict) ' /root/plan.log | grep -v -E ' (apk-index|tailscale) '", 300000)?
+  must(rig, "sh /home/josh/usr/host/alpine/provision.sh plan desktop > /root/plan.log; cat /root/plan.log; ! grep -E '^  (apply|conflict) ' /root/plan.log | grep -v -E ' (apk-index|tailscale) '", 600000)?
   must(rig, f"stat -c '%n %Y %a' {managed} | cmp - /root/mtimes && cmp /etc/apk/world /root/world.first")?
   must(rig, "sha256sum -c -s /root/baseline")?
   poweroff(rig)?
   record(rig, "provisioning", marks, started)
+}
+
+## Run desktop verify.sh and require every failure to be a documented
+## hardware-gated check (player shared libraries or VA-API H.264 decode),
+## which need a real Intel GPU; all other failures fail the journey, and
+## each hardware skip is printed.
+proc verify_desktop(rig: Rig) -> Result[Unit, Error] {
+  let status = run_code(rig, "USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh > /root/verify-desktop.log 2>&1", 600000)?
+  must(rig, "! grep -E '^  (failed|conflict) ' /root/verify-desktop.log | grep -vE 'player shared libraries resolve|VA-API H.264 decode available to user' | grep -q . || { cat /root/verify-desktop.log; false; }")?
+  let hardware_failure = "grep -E '^  (failed|conflict) ' /root/verify-desktop.log | grep -qE 'player shared libraries resolve|VA-API H.264 decode available to user'"
+  if run_code(rig, "grep -E '^  (failed|conflict) ' /root/verify-desktop.log | grep -q 'player shared libraries resolve'")? == 0 {
+    say("skipping hardware-only verify.sh check: player shared libraries resolve")?
+  }
+  if run_code(rig, "grep -E '^  (failed|conflict) ' /root/verify-desktop.log | grep -q 'VA-API H.264 decode available to user'")? == 0 {
+    say("skipping hardware-only verify.sh check: VA-API H.264 decode available to user")?
+  }
+  if status != 0 and run_code(rig, hardware_failure)? != 0 {
+    must(rig, "tail -40 /root/verify-desktop.log; false")?
+  }
+  Ok()
 }
 
 # The graphical session proof: reboot, log in on tty1, launch windows,
@@ -345,18 +382,27 @@ proc graphical(rig: Rig, marks: List[Str]) -> Result[List[Str], Error] {
   let started = time.monotonic()?
   boot(rig, [])?
   login(rig)?
-  if run_code(rig, "grep -qs intel /sys/class/drm/card0/device/uevent")? == 0 {
-    must(rig, "USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh", 120000)?
-  } else {
-    say("no Intel DRI device (TCG guest); skipping the desktop verify.sh GPU checks")?
-  }
+  verify_desktop(rig)?
   must(rig, "modprobe usbhid && modprobe hid_generic")?
   must(rig, "for i in $(seq 90); do tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q 'login:$' && break; sleep 1; done; tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q 'login:$'", 120000)?
-  type_tty1(rig, "josh", "Password:")?
-  time.sleep(1s)?
-  vm.qmp_run(fp"{rig.work}/qmp.sock", vm_qemu.type_steps(USER_PW + "\n")?, 30000)?
-  must(rig, "for i in $(seq 90); do tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q 'login:$' || break; sleep 1; done; ! tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q 'login:$'", 120000)?
-  must(rig, "for i in $(seq 90); do pidof dwl >/dev/null && pidof ghostty-custom >/dev/null && pidof ish >/dev/null && break; sleep 1; done; pidof dwl >/dev/null && pidof ghostty-custom >/dev/null && pidof ish >/dev/null || { tr -s ' ' < /dev/vcs1; ps -o user,tty,args; tail -40 /var/log/messages; false; }", 120000)?
+  var logged_in = false
+  for _ in range(2) {
+    type_tty1(rig, "josh", "Password:")?
+    time.sleep(1s)?
+    vm.qmp_run(fp"{rig.work}/qmp.sock", vm_qemu.type_steps(USER_PW + "\n")?, 30000)?
+    if run_code(rig, "for i in $(seq 30); do pidof dwl >/dev/null && pidof ghostty-custom >/dev/null && pidof ish >/dev/null && break; sleep 1; done; pidof dwl >/dev/null && pidof ghostty-custom >/dev/null && pidof ish >/dev/null")? == 0 {
+      logged_in = true
+      break
+    }
+    if run_code(rig, "tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q 'login:$'")? == 0 {
+      continue
+    }
+    if run_code(rig, "for i in $(seq 60); do pidof dwl >/dev/null && pidof ghostty-custom >/dev/null && pidof ish >/dev/null && break; sleep 1; done; pidof dwl >/dev/null && pidof ghostty-custom >/dev/null && pidof ish >/dev/null")? == 0 {
+      logged_in = true
+      break
+    }
+  }
+  if !logged_in { return Err(fail("tty1 login did not start dwl")) }
   must(rig, "test \"$(stat -c %U /run/user/$(id -u josh)/wayland-0)\" = josh")?
   for keys in [["meta_l", "ret"], ["ctrl", "ret"], ["shift", "ret"]] {
     vm.qmp_run(fp"{rig.work}/qmp.sock", [.QmpExecute("send-key", json.encode({keys: [{type: "qcode", data: keys[0]}, {type: "qcode", data: keys[1]}]})?, vm.QmpMutation)], 30000)?

@@ -1,0 +1,342 @@
+[
+ {
+  "id": "com.apple.BiomeAgent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:telemetry (converted from src/shards/telemetry.rs)",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Telemetry & Analytics",
+   "detail": "listed for disable in usr seed; purpose/dependency research pending; live-observed via launchd inventory"
+  },
+  "capabilities": [
+   "telemetry"
+  ],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.UsageTrackingAgent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:telemetry (converted from src/shards/telemetry.rs)",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Telemetry & Analytics",
+   "detail": "listed for disable in usr seed; purpose/dependency research pending; live-observed via launchd inventory"
+  },
+  "capabilities": [
+   "telemetry"
+  ],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.amsengagementd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:telemetry (converted from src/shards/telemetry.rs)",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Telemetry & Analytics",
+   "detail": "listed for disable in usr seed; purpose/dependency research pending; live-observed via launchd inventory"
+  },
+  "capabilities": [
+   "telemetry"
+  ],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.analyticsagent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:telemetry (converted from src/shards/telemetry.rs)",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Telemetry & Analytics",
+   "detail": "listed for disable in usr seed; purpose/dependency research pending; live-observed via launchd inventory"
+  },
+  "capabilities": [
+   "telemetry"
+  ],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.ap.adprivacyd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:telemetry (converted from src/shards/telemetry.rs)",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Telemetry & Analytics",
+   "detail": "listed for disable in usr seed; purpose/dependency research pending; live-observed via launchd inventory"
+  },
+  "capabilities": [
+   "telemetry"
+  ],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.ap.promotedcontentd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:telemetry (converted from src/shards/telemetry.rs)",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Telemetry & Analytics",
+   "detail": "listed for disable in usr seed; purpose/dependency research pending; live-observed via launchd inventory"
+  },
+  "capabilities": [
+   "telemetry"
+  ],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.appleseed.seedusaged",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:telemetry (converted from src/shards/telemetry.rs)",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Telemetry & Analytics",
+   "detail": "listed for disable in usr seed; purpose/dependency research pending; live-observed via launchd inventory"
+  },
+  "capabilities": [
+   "telemetry"
+  ],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.appleseed.seedusaged.postinstall",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:telemetry (converted from src/shards/telemetry.rs)",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Telemetry & Analytics",
+   "detail": "listed for disable in usr seed; purpose/dependency research pending; live-observed via launchd inventory"
+  },
+  "capabilities": [
+   "telemetry"
+  ],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.backgroundassets.user",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:telemetry (converted from src/shards/telemetry.rs)",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Telemetry & Analytics",
+   "detail": "listed for disable in usr seed; purpose/dependency research pending; live-observed via launchd inventory"
+  },
+  "capabilities": [
+   "telemetry"
+  ],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.betaenrollmentagent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:telemetry (converted from src/shards/telemetry.rs)",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Telemetry & Analytics",
+   "detail": "listed for disable in usr seed; purpose/dependency research pending; live-observed via launchd inventory"
+  },
+  "capabilities": [
+   "telemetry"
+  ],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.biomesyncd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:telemetry (converted from src/shards/telemetry.rs)",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Telemetry & Analytics",
+   "detail": "listed for disable in usr seed; purpose/dependency research pending; live-observed via launchd inventory"
+  },
+  "capabilities": [
+   "telemetry"
+  ],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.diagnosticextensionsd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:telemetry (converted from src/shards/telemetry.rs)",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Telemetry & Analytics",
+   "detail": "listed for disable in usr seed; purpose/dependency research pending; live-observed via launchd inventory"
+  },
+  "capabilities": [
+   "telemetry"
+  ],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.diagnostics_agent",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:telemetry (converted from src/shards/telemetry.rs)",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Telemetry & Analytics",
+   "detail": "listed for disable in usr seed; purpose/dependency research pending; live-observed via launchd inventory"
+  },
+  "capabilities": [
+   "telemetry"
+  ],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.diagnosticspushd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:telemetry (converted from src/shards/telemetry.rs)",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Telemetry & Analytics",
+   "detail": "listed for disable in usr seed; purpose/dependency research pending; live-observed via launchd inventory"
+  },
+  "capabilities": [
+   "telemetry"
+  ],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.dprivacyd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:telemetry (converted from src/shards/telemetry.rs)",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Telemetry & Analytics",
+   "detail": "listed for disable in usr seed; purpose/dependency research pending; live-observed via launchd inventory"
+  },
+  "capabilities": [
+   "telemetry"
+  ],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.feedbackd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:telemetry (converted from src/shards/telemetry.rs)",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Telemetry & Analytics",
+   "detail": "listed for disable in usr seed; purpose/dependency research pending; live-observed via launchd inventory"
+  },
+  "capabilities": [
+   "telemetry"
+  ],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.geoanalyticsd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:telemetry (converted from src/shards/telemetry.rs)",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Telemetry & Analytics",
+   "detail": "listed for disable in usr seed; purpose/dependency research pending; live-observed via launchd inventory"
+  },
+  "capabilities": [
+   "telemetry"
+  ],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.inputanalyticsd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:telemetry (converted from src/shards/telemetry.rs)",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Telemetry & Analytics",
+   "detail": "listed for disable in usr seed; purpose/dependency research pending; live-observed via launchd inventory"
+  },
+  "capabilities": [
+   "telemetry"
+  ],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.metrickitd",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:telemetry (converted from src/shards/telemetry.rs)",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Telemetry & Analytics",
+   "detail": "listed for disable in usr seed; purpose/dependency research pending; live-observed via launchd inventory"
+  },
+  "capabilities": [
+   "telemetry"
+  ],
+  "purpose": null
+ },
+ {
+  "id": "com.apple.triald",
+  "disposition": "unknown",
+  "mechanism": null,
+  "builds": [],
+  "qualified": false,
+  "provenance": "shard:telemetry (converted from src/shards/telemetry.rs)",
+  "evidence": {
+   "kind": "documented",
+   "source": "lean.xsh DISABLE_SECTIONS Telemetry & Analytics",
+   "detail": "listed for disable in usr seed; purpose/dependency research pending; live-observed via launchd inventory"
+  },
+  "capabilities": [
+   "telemetry"
+  ],
+  "purpose": null
+ }
+]

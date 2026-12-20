@@ -37,6 +37,7 @@ fn fixture() -> std::path::PathBuf {
     std::fs::write(dir.join("Hello.app/Contents/Info.plist"), APP_PLIST).unwrap();
     // Fake Mach-O inside the app.
     let mut macho = vec![0xCFu8, 0xFA, 0xED, 0xFE];
+    macho.extend_from_slice(&0x0100_000c_u32.to_le_bytes());
     macho.resize(64, 0);
     std::fs::write(dir.join("Hello.app/Contents/MacOS/Hello"), &macho).unwrap();
 
@@ -54,13 +55,18 @@ fn fixture() -> std::path::PathBuf {
     )
     .unwrap();
 
-    // Standalone Mach-O (arm64, little-endian 64-bit magic).
+    // Standalone Mach-O arm64: magic + CPU_TYPE_ARM64 (0x0100000c).
     let mut arm = vec![0xCFu8, 0xFA, 0xED, 0xFE];
+    arm.extend_from_slice(&0x0100_000c_u32.to_le_bytes());
     arm.resize(32, 0);
     std::fs::write(dir.join("tool_arm64"), &arm).unwrap();
-    // x86_64 fat/universal.
+    // Fat/universal: two fat_arch entries, arm64 + x86_64.
     let mut fat = vec![0xCAu8, 0xFE, 0xBA, 0xBE];
-    fat.resize(32, 0);
+    fat.extend_from_slice(&2u32.to_be_bytes()); // nfat_arch
+    fat.extend_from_slice(&0x0100_000c_u32.to_be_bytes()); // arm64
+    fat.extend_from_slice(&[0u8; 16]); // rest of fat_arch 0
+    fat.extend_from_slice(&0x0100_0007_u32.to_be_bytes()); // x86_64
+    fat.extend_from_slice(&[0u8; 16]);
     std::fs::write(dir.join("tool_fat"), &fat).unwrap();
     // Non-Mach-O file: ignored.
     std::fs::write(dir.join("README.txt"), b"hello").unwrap();
@@ -88,7 +94,7 @@ fn bundle_id_from_info_plist() {
     let (records, errors) = collect();
     let app = records.iter().find(|r| r.id == "com.example.Hello").expect("bundle id from Info.plist");
     assert_eq!(app.kind, Kind::Bundle);
-    assert!(app.edges.iter().any(|e| e.kind == "executable" && e.target == "Hello"));
+    assert!(app.edges.iter().any(|e| e.kind == debloat_mac::model::EdgeKind::Executable && e.target == "Hello"));
     assert_eq!(app.disposition, Disposition::Unknown);
     assert!(!app.qualified);
     assert!(app.mechanism.is_none());
@@ -106,9 +112,9 @@ fn macho_arch_detection() {
     let arm = records.iter().find(|r| r.location.ends_with("tool_arm64")).expect("arm64 executable");
     assert_eq!(arm.kind, Kind::Executable);
     assert!(arm.capabilities.iter().any(|c| c == "arch:arm64"), "{:?}", arm.capabilities);
-    assert!(arm.evidence.iter().any(|e| e.kind == debloat_mac::model::EvidenceKind::Observed && e.source == "static:magic"));
+    assert!(arm.evidence.iter().any(|e| e.kind == debloat_mac::model::EvidenceKind::Observed && e.source == "static:header"));
     let fat = records.iter().find(|r| r.location.ends_with("tool_fat")).expect("universal executable");
-    assert!(fat.capabilities.iter().any(|c| c == "arch:universal"), "{:?}", fat.capabilities);
+    assert!(fat.capabilities.iter().any(|c| c == "arch:arm64") && fat.capabilities.iter().any(|c| c == "arch:x86_64"), "{:?}", fat.capabilities);
     // Non-Mach-O file ignored.
     assert!(!records.iter().any(|r| r.location.ends_with("README.txt")));
 }
@@ -119,7 +125,7 @@ fn duplicate_identity_deduped_via_symlink() {
     let apps: Vec<_> = records.iter().filter(|r| r.id == "com.example.Hello").collect();
     assert_eq!(apps.len(), 1, "alias symlink must not create a duplicate record");
     assert!(
-        apps[0].edges.iter().any(|e| e.kind == "symlink-to"),
+        apps[0].edges.iter().any(|e| e.kind == debloat_mac::model::EdgeKind::SymlinkTo),
         "expected symlink-to edge on the deduped record, got {:?}",
         apps[0].edges
     );
@@ -147,7 +153,7 @@ fn xpc_record_with_mach_service_edges() {
     let (records, _) = collect();
     let x = records.iter().find(|r| r.id == "com.example.xpc").expect("xpc record");
     assert_eq!(x.kind, Kind::XpcService);
-    assert!(x.edges.iter().any(|e| e.kind == "mach-service" && e.target == "com.example.xpc.service"));
+    assert!(x.edges.iter().any(|e| e.kind == debloat_mac::model::EdgeKind::MachService && e.target == "com.example.xpc.service"));
     assert_eq!(x.disposition, Disposition::Unknown);
 }
 
@@ -185,4 +191,26 @@ fn unreadable_subdir_becomes_error_not_panic() {
         assert!(errors.iter().any(|e| e.path.contains("locked")), "unreadable dir should surface as CollectorError: {errors:?}");
     }
     let _ = records;
+}
+
+#[test]
+fn macho_arch_from_cputype_not_magic() {
+    // arm64 and x86_64 share the 64-bit magic; cputype distinguishes them.
+    let dir = std::env::temp_dir().join(format!("debloat-macho-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut arm64 = vec![0xCF, 0xFA, 0xED, 0xFE];
+    arm64.extend_from_slice(&0x0100_000c_u32.to_le_bytes()); // CPU_TYPE_ARM64
+    arm64.extend_from_slice(&[0u8; 24]);
+    let mut x86_64 = vec![0xCF, 0xFA, 0xED, 0xFE];
+    x86_64.extend_from_slice(&0x0100_0007_u32.to_le_bytes()); // CPU_TYPE_X86_64
+    x86_64.extend_from_slice(&[0u8; 24]);
+    std::fs::write(dir.join("arm64bin"), arm64).unwrap();
+    std::fs::write(dir.join("x86bin"), x86_64).unwrap();
+    let (records, _) = debloat_mac::collectors::static_inventory::collect_static(
+        &dir, &debloat_mac::model::BuildId::new("27.2.1", "26B131"));
+    let by_name: std::collections::HashMap<&str, &debloat_mac::model::Record> =
+        records.iter().map(|r| (r.id.rsplit('/').next().unwrap_or(""), r)).collect();
+    assert!(by_name["arm64bin"].capabilities.contains(&"arch:arm64".to_string()));
+    assert!(by_name["x86bin"].capabilities.contains(&"arch:x86_64".to_string()));
+    std::fs::remove_dir_all(&dir).unwrap();
 }

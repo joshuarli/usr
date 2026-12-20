@@ -13,7 +13,7 @@ fn rec(id: &str, disp: Disposition, edges: Vec<Edge>, ev_kind: EvidenceKind) -> 
 }
 
 fn ev(target: &str) -> Edge {
-    Edge { kind: "mach-service".into(), target: target.into(), evidence: EvidenceKind::Observed }
+    Edge::new(debloat_mac::model::EdgeKind::MachService, target, EvidenceKind::Observed)
 }
 
 #[test]

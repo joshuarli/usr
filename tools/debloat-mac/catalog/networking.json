@@ -1,0 +1,678 @@
+[
+  {
+    "id": "com.apple.NetworkLinkConditioner",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:networking 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments",
+      "detail": "Runs /usr/libexec/nlcd (RunAtLoad false) and publishes the com.apple.NetworkLinkConditioner Mach service; the Network Link Conditioner shapes/simulates network link conditions."
+    },
+    "capabilities": [
+      "networking"
+    ],
+    "purpose": "Network Link Conditioner daemon that shapes or simulates network link conditions on demand."
+  },
+  {
+    "id": "com.apple.NetworkSharing",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:networking 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments",
+      "detail": "Runs /usr/libexec/InternetSharing and publishes the com.apple.NetworkSharing Mach service."
+    },
+    "capabilities": [
+      "networking"
+    ],
+    "purpose": "Internet Sharing daemon that shares this Mac's network connection with other devices."
+  },
+  {
+    "id": "com.apple.RemoteDesktop.PrivilegeProxy",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:networking 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments",
+      "detail": "Runs VNCPrivilegeProxy under AppleVNCServer.bundle and publishes the com.apple.RemoteDesktop.PrivilegeProxy Mach service."
+    },
+    "capabilities": [
+      "networking"
+    ],
+    "purpose": "Privilege proxy for the Remote Desktop / VNC server that brokers elevated screen-sharing operations."
+  },
+  {
+    "id": "com.apple.airportd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:networking 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh PRESERVE_SECTIONS Verify: Networking | plist:Program",
+      "detail": "PRESERVE_SECTIONS lists it as WiFi; plist runs /usr/libexec/airportd with corewifi/wifi XPC Mach services and IO80211Controller launch events."
+    },
+    "capabilities": [
+      "networking",
+      "hardware"
+    ],
+    "purpose": "Core WiFi daemon serving CoreWLAN/CoreWiFi XPC clients and managing the 802.11 controller."
+  },
+  {
+    "id": "com.apple.amp.mediasharingd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:networking 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS Apple Apps (Music, News, Weather, Games, Maps, etc.) | plist:ProgramArguments",
+      "detail": "DISABLE_SECTIONS lists it under Apple Apps; plist runs AMPSharing.framework's mediasharingd --launchd with RunAtLoad true."
+    },
+    "capabilities": [
+      "media",
+      "networking"
+    ],
+    "purpose": "Apple media-sharing daemon for sharing media libraries between devices."
+  },
+  {
+    "id": "com.apple.bluetoothUIServer",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:networking 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:Program",
+      "detail": "Runs BluetoothUIServer.app and is launched by notification-center events (didActivateNotification/didDismissAlert) for com.apple.BluetoothUIServer."
+    },
+    "capabilities": [
+      "hardware",
+      "networking"
+    ],
+    "purpose": "Bluetooth user-interface server presenting Bluetooth alerts and prompts."
+  },
+  {
+    "id": "com.apple.bluetoothaudiod",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:networking 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments",
+      "detail": "Runs /usr/sbin/bluetoothaudiod and publishes com.apple.bluetoothaudiod Mach services."
+    },
+    "capabilities": [
+      "audio",
+      "hardware"
+    ],
+    "purpose": "Bluetooth audio daemon handling audio over Bluetooth connections."
+  },
+  {
+    "id": "com.apple.bluetoothd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:networking 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh PRESERVE_SECTIONS Verify: Networking/AirPods & Bluetooth Audio | plist:ProgramArguments",
+      "detail": "PRESERVE_SECTIONS lists it as the Bluetooth daemon; plist runs /usr/sbin/bluetoothd with RunAtLoad true and publishes server.bluetooth XPC services."
+    },
+    "capabilities": [
+      "hardware",
+      "networking"
+    ],
+    "purpose": "Core Bluetooth daemon managing Bluetooth radios, connections, and discovery."
+  },
+  {
+    "id": "com.apple.bluetoothuiservice",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:networking 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:Program",
+      "detail": "Runs BluetoothUIService.app and publishes the com.apple.BluetoothUIService Mach service; plist Label is com.apple.BluetoothUIService, not the shard filename."
+    },
+    "capabilities": [
+      "hardware",
+      "networking"
+    ],
+    "purpose": "Bluetooth UI service backing Bluetooth user-interface requests."
+  },
+  {
+    "id": "com.apple.bluetoothuserd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:networking 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh PRESERVE_SECTIONS Continuity (keeping sharingd/rapportd for AirDrop & AirPlay) | plist:Program",
+      "detail": "PRESERVE_SECTIONS lists it as the Bluetooth user agent; plist runs /usr/libexec/bluetoothuserd and reacts to bluetoothuserd/cloud-identity notifications."
+    },
+    "capabilities": [
+      "hardware",
+      "networking"
+    ],
+    "purpose": "Per-user Bluetooth agent synchronizing Bluetooth state and cloud pairing settings."
+  },
+  {
+    "id": "com.apple.bridgeOSUpdateProxy",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:networking 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments",
+      "detail": "Runs BridgeOSSoftwareUpdate.framework's bosUpdateProxy as _softwareupdate and launches on AvailableService com.apple.bridgeOSUpdated discovery events."
+    },
+    "capabilities": [
+      "security-updates",
+      "networking"
+    ],
+    "purpose": "Proxy that surfaces bridgeOS software-update availability to this Mac."
+  },
+  {
+    "id": "com.apple.cfnetwork.AuthBrokerAgent",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:networking 2026-12-19",
+    "evidence": {
+      "kind": "observed",
+      "source": "plist:ProgramArguments",
+      "detail": "Runs CFNetwork.framework's AuthBrokerAgent; binary strings show fetchProxyCredential / Proxy Authentication Required handling, i.e. it brokers proxy credentials."
+    },
+    "capabilities": [
+      "authentication",
+      "networking"
+    ],
+    "purpose": "Brokers authentication credentials for HTTP proxy requests from CFNetwork clients."
+  },
+  {
+    "id": "com.apple.cfnetwork.cfnetworkagent",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:networking 2026-12-19",
+    "evidence": {
+      "kind": "observed",
+      "source": "plist:ProgramArguments",
+      "detail": "Runs CFNetwork.framework's CFNetworkAgent; binary strings show PAC FindProxyForURL handling for proxy configuration queries."
+    },
+    "capabilities": [
+      "networking"
+    ],
+    "purpose": "CFNetwork agent that answers proxy-autoconfiguration (PAC) queries for clients."
+  },
+  {
+    "id": "com.apple.cksharingmanagementd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:networking 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments",
+      "detail": "Runs CKSharingManagementDaemon.framework's cksharingmanagementd and bootstraps on CloudKit/IdentityServices account changes."
+    },
+    "capabilities": [
+      "cloud",
+      "networking"
+    ],
+    "purpose": "Manages CloudKit sharing state and sharing invitations."
+  },
+  {
+    "id": "com.apple.ftp-proxy",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:networking 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS System — Unused Services | plist:ProgramArguments",
+      "detail": "DISABLE_SECTIONS lists it under System — Unused Services; plist runs /usr/libexec/ftp-proxy (Disabled: true) listening on localhost:8021."
+    },
+    "capabilities": [
+      "networking"
+    ],
+    "purpose": "Legacy FTP proxy inetd service listening on localhost port 8021."
+  },
+  {
+    "id": "com.apple.installcoordination_proxy",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:networking 2026-12-19",
+    "evidence": {
+      "kind": "observed",
+      "source": "plist:ProgramArguments",
+      "detail": "Runs InstallCoordination.framework's installcoordination_proxy with a RemoteServices entry requiring com.apple.private.InstallCoordinationRemote; binary strings show IXAppInstallCoordinator handling."
+    },
+    "capabilities": [
+      "security-updates",
+      "networking"
+    ],
+    "purpose": "Remote-services proxy coordinating app installations and updates across devices."
+  },
+  {
+    "id": "com.apple.kcproxy",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:networking 2026-12-19",
+    "evidence": {
+      "kind": "observed",
+      "source": "plist:Program",
+      "detail": "Runs /usr/libexec/kcproxy; binary strings identify it as KeychainProxy (PROJECT:KeychainAccess) using SecKeychain APIs and system.keychain.modify."
+    },
+    "capabilities": [
+      "security",
+      "authentication"
+    ],
+    "purpose": "Keychain proxy that lets privileged processes create and modify keychain key pairs on a user's behalf."
+  },
+  {
+    "id": "com.apple.keychainsharingmessagingd",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:networking 2026-12-19",
+    "evidence": {
+      "kind": "observed",
+      "source": "plist:Program",
+      "detail": "Runs /usr/libexec/keychainsharingmessagingd; binary strings show KCSharingMessagingdXPCServer and a keychain-sharing InvitationManager."
+    },
+    "capabilities": [
+      "security",
+      "authentication",
+      "cloud"
+    ],
+    "purpose": "Handles messaging and invitations for sharing keychain items with other Apple IDs."
+  },
+  {
+    "id": "com.apple.mDNSResponder",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:networking 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh PRESERVE_SECTIONS Verify: Networking | plist:ProgramArguments",
+      "detail": "PRESERVE_SECTIONS lists com.apple.mDNSResponder.reloaded as DNS/Bonjour; plist runs /usr/sbin/mDNSResponder as _mdnsresponder publishing com.apple.dnssd.service."
+    },
+    "capabilities": [
+      "networking"
+    ],
+    "purpose": "mDNSResponder provides Bonjour service discovery and DNS-SD for local networks."
+  },
+  {
+    "id": "com.apple.mDNSResponderHelper",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:networking 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments",
+      "detail": "Runs /usr/sbin/mDNSResponderHelper and publishes com.apple.mDNSResponder_Helper; plist Label is com.apple.mDNSResponderHelper.reloaded, not the shard filename."
+    },
+    "capabilities": [
+      "networking"
+    ],
+    "purpose": "Helper daemon supporting the mDNSResponder for privileged network operations."
+  },
+  {
+    "id": "com.apple.mobile.notification_proxy",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:networking 2026-12-19",
+    "evidence": {
+      "kind": "inferred",
+      "source": "plist:RemoteServices",
+      "detail": "Runs /usr/libexec/notification_proxy as _notification_proxy with a RemoteServices entry requiring com.apple.mobile.notification_proxy.remote; plist alone does not establish its function, so purpose is left null."
+    },
+    "capabilities": [
+      "networking"
+    ],
+    "purpose": null
+  },
+  {
+    "id": "com.apple.mobile.storage_mounter_proxy",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:networking 2026-12-19",
+    "evidence": {
+      "kind": "observed",
+      "source": "plist:ProgramArguments",
+      "detail": "Runs /usr/libexec/mobile_storage_proxy as a RemoteServices bridge; binary strings show MobileStorageMounter and com.apple.mobile.storage_mounter.xpc."
+    },
+    "capabilities": [
+      "filesystem",
+      "networking"
+    ],
+    "purpose": "Proxy that mounts storage presented by mobile accessories over remote XPC."
+  },
+  {
+    "id": "com.apple.msrpc.netlogon",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:networking 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:ProgramArguments",
+      "detail": "Runs rpcsvchost -launchd netlogon.bundle on an ncalrpc NETLOGON socket; the paired OpenDirectory NetLogon.bundle module is the Windows domain logon service."
+    },
+    "capabilities": [
+      "authentication",
+      "networking",
+      "security"
+    ],
+    "purpose": "Windows domain logon service (NetLogon) for authentication against a domain controller."
+  },
+  {
+    "id": "com.apple.netbiosd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:networking 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS System — Unused Services | plist:Sockets",
+      "detail": "DISABLE_SECTIONS lists it under System — Unused Services; plist runs /usr/sbin/netbiosd as _netbios with netbios-dgm and netbios-ns UDP sockets."
+    },
+    "capabilities": [
+      "networking"
+    ],
+    "purpose": "NetBIOS datagram and name-service daemon for legacy NetBIOS name resolution."
+  },
+  {
+    "id": "com.apple.networkserviceproxy-osx",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:networking 2026-12-19",
+    "evidence": {
+      "kind": "observed",
+      "source": "plist:Program",
+      "detail": "Runs /usr/libexec/networkserviceproxy (plist Label is com.apple.networkserviceproxy); binary strings show PvD proxy-token caching and oblivious-path handling."
+    },
+    "capabilities": [
+      "networking",
+      "cloud"
+    ],
+    "purpose": "Network service proxy managing oblivious proxy tokens and private-DNS/proxy configuration for network paths."
+  },
+  {
+    "id": "com.apple.odproxyd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:networking 2026-12-19",
+    "evidence": {
+      "kind": "observed",
+      "source": "plist:Program",
+      "detail": "Runs /usr/libexec/odproxyd (Disabled: true) on socket service 625; binary strings link it to OpenDirectory.framework and opendirectoryd communication."
+    },
+    "capabilities": [
+      "networking"
+    ],
+    "purpose": "Open Directory proxy daemon bridging clients to opendirectoryd."
+  },
+  {
+    "id": "com.apple.screensharing",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:networking 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS System — Unused Services | plist:ProgramArguments",
+      "detail": "DISABLE_SECTIONS lists it under System — Unused Services; plist runs screensharingd.bundle's screensharingd (Disabled: true) on a Bonjour rfb/vnc-server socket."
+    },
+    "capabilities": [
+      "desktop",
+      "networking"
+    ],
+    "purpose": "Screen Sharing (VNC) server daemon for remote desktop access."
+  },
+  {
+    "id": "com.apple.screensharing.MessagesAgent",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:networking 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS Screen Sharing | plist:ProgramArguments",
+      "detail": "DISABLE_SECTIONS Screen Sharing lists it; plist runs AppleVNCServer's AppleVNCServer with RunAtLoad false."
+    },
+    "capabilities": [
+      "desktop",
+      "networking"
+    ],
+    "purpose": "Messages integration agent for Screen Sharing / VNC remote access."
+  },
+  {
+    "id": "com.apple.screensharing.agent",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:networking 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS Screen Sharing | plist:ProgramArguments",
+      "detail": "DISABLE_SECTIONS Screen Sharing lists it; plist runs ScreensharingAgent.bundle's ScreensharingAgent, launched by the screensharing.agent notification."
+    },
+    "capabilities": [
+      "desktop",
+      "networking"
+    ],
+    "purpose": "Per-user Screen Sharing agent coordinating VNC sessions for the logged-in user."
+  },
+  {
+    "id": "com.apple.screensharing.menuextra",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:networking 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS Screen Sharing | plist:ProgramArguments",
+      "detail": "DISABLE_SECTIONS Screen Sharing lists it; plist runs SSMenuAgent.app with ProcessType App and RunAtLoad false."
+    },
+    "capabilities": [
+      "desktop",
+      "networking"
+    ],
+    "purpose": "Menu-bar extra for Screen Sharing (SSMenuAgent)."
+  },
+  {
+    "id": "com.apple.security.cloudkeychainproxy3",
+    "disposition": "protected",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:networking 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh PRESERVE_SECTIONS Verify: Security & Auth | plist:Program",
+      "detail": "PRESERVE_SECTIONS lists it as iCloud Keychain sync; plist runs Security.framework's CloudKeychainProxy and reacts to keybag lock-status notifications."
+    },
+    "capabilities": [
+      "security",
+      "authentication",
+      "cloud"
+    ],
+    "purpose": "iCloud Keychain proxy synchronizing keychain items across the user's devices."
+  },
+  {
+    "id": "com.apple.sharingd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:networking 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh PRESERVE_SECTIONS Verify: AirDrop & AirPlay | plist:Program",
+      "detail": "PRESERVE_SECTIONS lists it as the AirDrop/sharing daemon; plist runs /usr/libexec/sharingd with airdrop, handoff, and sharesheet Mach services."
+    },
+    "capabilities": [
+      "networking",
+      "cloud"
+    ],
+    "purpose": "Sharing daemon handling AirDrop, Handoff, and share-sheet transfers between devices."
+  },
+  {
+    "id": "com.apple.srp-mdns-proxy",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:networking 2026-12-19",
+    "evidence": {
+      "kind": "observed",
+      "source": "plist:ProgramArguments",
+      "detail": "Runs /usr/libexec/srp-mdns-proxy as _mdnsresponder; binary strings reference probe-srp.c (Service Registration Protocol) from mDNSResponderExtras."
+    },
+    "capabilities": [
+      "networking"
+    ],
+    "purpose": "Service Registration Protocol proxy supporting mDNS service registration for network devices."
+  },
+  {
+    "id": "com.apple.wifi.WiFiAgent",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:networking 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:Program",
+      "detail": "Runs WiFiAgent.app with KeepAlive on /private/var/run/wifi and wifi notification delegates for autohotspot/join/recommend/diagnostics."
+    },
+    "capabilities": [
+      "networking",
+      "hardware"
+    ],
+    "purpose": "WiFi menu-bar agent handling WiFi user notifications such as autohotspot joins and recommendations."
+  },
+  {
+    "id": "com.apple.wifiFirmwareLoader",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:networking 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "plist:LaunchEvents",
+      "detail": "Runs /usr/libexec/wifiFirmwareLoader on IOProviderClass AppleBCMWLANCoreFirmwareLoader launch events with RunAtLoad true."
+    },
+    "capabilities": [
+      "hardware",
+      "networking"
+    ],
+    "purpose": "Loads firmware for the Broadcom WiFi controller when the hardware appears."
+  },
+  {
+    "id": "com.apple.wifianalyticsd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:networking 2026-12-19",
+    "evidence": {
+      "kind": "documented",
+      "source": "lean.xsh DISABLE_SECTIONS System — Analytics | plist:Program",
+      "detail": "DISABLE_SECTIONS System — Analytics lists it; plist runs /usr/libexec/wifianalyticsd with daily background tasks and an awd.launch.wifi notification."
+    },
+    "capabilities": [
+      "telemetry",
+      "networking"
+    ],
+    "purpose": "Collects and reports WiFi analytics and diagnostic data on a daily background schedule."
+  },
+  {
+    "id": "com.apple.wifip2pd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:networking 2026-12-19",
+    "evidence": {
+      "kind": "observed",
+      "source": "plist:Program",
+      "detail": "Runs /usr/libexec/wifip2pd; binary strings reference the WiFiPeerToPeer framework and InternetSharing provider/requester sessions."
+    },
+    "capabilities": [
+      "networking",
+      "hardware"
+    ],
+    "purpose": "WiFi peer-to-peer daemon enabling peer-to-peer WiFi connections and shared internet sessions."
+  },
+  {
+    "id": "com.apple.wifivelocityd",
+    "disposition": "unknown",
+    "mechanism": null,
+    "builds": [],
+    "qualified": false,
+    "provenance": "shard:networking 2026-12-19",
+    "evidence": {
+      "kind": "observed",
+      "source": "plist:Program",
+      "detail": "Runs /usr/libexec/wifivelocityd; binary strings reference the WiFiVelocity framework, diagnosticsMode, and per-SSID/peer diagnostics collection."
+    },
+    "capabilities": [
+      "diagnostics",
+      "networking"
+    ],
+    "purpose": "WiFi velocity/diagnostics daemon measuring WiFi performance and collecting peer diagnostics."
+  }
+]

@@ -3,12 +3,18 @@
 
 use vmlib.vm
 
-## A fresh, zero-filled UEFI variable store the size of the template, so no
-## stale boot entries override `-boot order`. The template is never written.
+## A fresh, zero-filled UEFI variable store: 64 MiB for aarch64 virt and the
+## template size for x86_64 q35, so no stale boot entries override `-boot
+## order`. The template is never written.
 export proc prepare_vars_store(firmware: vm.Firmware, work: Path) -> Result[Path, Error] {
   let dest = fp"{work}/vars.fd"
+  let count = if "x86_64" in firmware.code.display() {
+    firmware.vars.metadata()?.size / 1024
+  } else {
+    65536
+  }
   let out = "of=" + dest.display()
-  let blocks = f"count={firmware.vars.metadata()?.size / 1024}"
+  let blocks = f"count={count}"
   let made = run.capture --text dd if=/dev/zero $out bs=1024 $blocks status=none?
   if !made.status.ok { return Err(vm.VmError.HostUnsupported("could not synthesize the UEFI vars store")) }
   dest

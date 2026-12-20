@@ -191,12 +191,10 @@ ensure_edge() {
 }
 
 ## The filesystem type mounted at /; the live ISO mounts tmpfs there.
+## Authoritative: no override, because this decides whether to enter a
+## destructive install path.
 rootfs_type() {
-    if [ -n "${SETUP_ROOTFS_TYPE:-}" ]; then
-        printf '%s\n' "$SETUP_ROOTFS_TYPE"
-    else
-        awk '$2 == "/" { print $3; exit }' /proc/mounts 2>/dev/null
-    fi
+    awk '$2 == "/" { print $3; exit }' /proc/mounts 2>/dev/null
 }
 
 ## Refuse a non-XFS root before any package or repository change. A live ISO

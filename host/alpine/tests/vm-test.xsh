@@ -96,12 +96,16 @@ proc vars_store_tests() -> Result[Unit, Error] {
   var bytes_text = ""
   for _ in range(2048) { bytes_text += "x" }
   template.write(bytes_text)
-  let firmware = vm.Firmware(code: fp"{scratch}/code.fd", vars: template)
-  let dest = vm_qemu.prepare_vars_store(firmware, scratch)?
-  expect(dest.metadata()?.size == 2048, f"vars store must match the template size, got {dest.metadata()?.size}")?
-  expect(!("x" in dest.read_text()?), "vars store must be zero-filled, not a template copy")?
+  let x86 = vm.Firmware(code: fp"{scratch}/edk2-x86_64-code.fd", vars: template)
+  let x86_dest = vm_qemu.prepare_vars_store(x86, scratch)?
+  expect(x86_dest.metadata()?.size == 2048, f"x86_64 vars store must match the template size, got {x86_dest.metadata()?.size}")?
+  expect(!("x" in x86_dest.read_text()?), "vars store must be zero-filled, not a template copy")?
+  let arm = vm.Firmware(code: fp"{scratch}/edk2-aarch64-code.fd", vars: template)
+  let arm_dest = vm_qemu.prepare_vars_store(arm, scratch)?
+  expect(arm_dest.metadata()?.size == 67108864, f"aarch64 vars store must be 64 MiB, got {arm_dest.metadata()?.size}")?
+  expect(arm_dest.read_bytes()?.slice(0, length: 1).utf8()? == "\u{0}", "aarch64 vars store must be zero-filled")?
   let _ = template.remove()
-  let _ = dest.remove()
+  let _ = arm_dest.remove()
   Ok()
 }
 

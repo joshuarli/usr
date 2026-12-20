@@ -74,7 +74,7 @@ fn happy_path_apply_verify() {
     assert_eq!(actions.len(), 1);
     assert_eq!(actions[0].prior, PriorState::Absent);
     let mut journal = Journal { actions: actions.clone(), applied: vec![], committed: false };
-    let out = apply(&actions, &backend, &mut journal).unwrap();
+    let out = apply(&actions, &backend, &mut journal, &|_| {}).unwrap();
     assert_eq!(out, vec![Outcome::Applied("com.a".into())]);
     assert!(journal.committed);
     assert!(verify(&journal, &backend).is_empty());
@@ -89,9 +89,9 @@ fn partial_failure_rolls_back_prior_applies() {
         &|_| "gui/501".into(), &backend,
     );
     let mut journal = Journal { actions: actions.clone(), applied: vec![], committed: false };
-    let (err, rollback) = apply(&actions, &backend, &mut journal).unwrap_err();
+    let (err, rollback) = apply(&actions, &backend, &mut journal, &|_| {}).unwrap_err();
     assert!(err.contains("com.b"));
-    assert!(rollback.contains(&Outcome::RolledBack("com.a".into())));
+    assert!(rollback.contains(&RestoreOutcome::RolledBack("com.a".into())));
     // com.a restored to Absent-prior -> enable() records Enabled in fake.
     assert_eq!(backend.lookup("gui/501", "com.a"), PriorState::Enabled);
     assert!(!journal.committed);
@@ -105,9 +105,9 @@ fn absent_prior_restored_not_guessed() {
     let backend = FakeBackend::new(vec![]);
     let (actions, _) = build_plan(&[qualified("com.a", Some("launchctl-disable"))], &|_| "gui/501".into(), &backend);
     let mut journal = Journal { actions: actions.clone(), applied: vec![], committed: false };
-    apply(&actions, &backend, &mut journal).unwrap();
+    apply(&actions, &backend, &mut journal, &|_| {}).unwrap();
     let restored = restore(&journal, &backend);
-    assert_eq!(restored, vec![Outcome::RolledBack("com.a".into())]);
+    assert_eq!(restored, vec![RestoreOutcome::RolledBack("com.a".into())]);
     assert_eq!(backend.lookup("gui/501", "com.a"), PriorState::Enabled);
 }
 
@@ -116,7 +116,7 @@ fn explicit_disabled_prior_is_skipped_idempotently() {
     let backend = FakeBackend::new(vec![("gui/501", "com.a", PriorState::Disabled)]);
     let (actions, _) = build_plan(&[qualified("com.a", Some("launchctl-disable"))], &|_| "gui/501".into(), &backend);
     let mut journal = Journal { actions: actions.clone(), applied: vec![], committed: false };
-    let out = apply(&actions, &backend, &mut journal).unwrap();
+    let out = apply(&actions, &backend, &mut journal, &|_| {}).unwrap();
     assert_eq!(out, vec![Outcome::Skipped("com.a".into())]);
 }
 
@@ -163,9 +163,51 @@ fn verify_detects_drift() {
     let backend = FakeBackend::new(vec![]);
     let (actions, _) = build_plan(&[qualified("com.a", Some("launchctl-disable"))], &|_| "gui/501".into(), &backend);
     let mut journal = Journal { actions: actions.clone(), applied: vec![], committed: false };
-    apply(&actions, &backend, &mut journal).unwrap();
+    apply(&actions, &backend, &mut journal, &|_| {}).unwrap();
     backend.enable("gui/501", "com.a").unwrap(); // external drift
     let problems = verify(&journal, &backend);
     assert_eq!(problems.len(), 1);
     assert!(problems[0].contains("com.a"));
+}
+
+#[test]
+fn journal_persists_after_each_mutation() {
+    // Simulate an interruption after the first disable: the persist
+    // callback must have recorded `com.a` before `com.b` is attempted.
+    let backend = FakeBackend::new(vec![]).with_failure("com.b");
+    let (actions, _) = build_plan(
+        &[qualified("com.a", Some("launchctl-disable")), qualified("com.b", Some("launchctl-disable"))],
+        &|_| "gui/501".into(), &backend,
+    );
+    let mut journal = Journal { actions: actions.clone(), applied: vec![], committed: false };
+    let snapshots: std::cell::RefCell<Vec<Vec<String>>> = std::cell::RefCell::new(Vec::new());
+    let _ = apply(&actions, &backend, &mut journal, &|j| snapshots.borrow_mut().push(j.applied.clone()));
+    let snapshots = snapshots.into_inner();
+    assert!(snapshots.iter().any(|s| s == &vec!["com.a".to_string()]),
+        "interrupted journal must show first action applied: {snapshots:?}");
+    assert!(!journal.committed);
+}
+
+#[test]
+fn restore_failure_is_reported_not_swallowed() {
+    // Backend whose enable() fails for one label: restore must report Failed,
+    // and restore_all_ok must be false (CLI must not print "restore ok").
+    struct FailEnable;
+    impl Backend for FailEnable {
+        fn prior_state(&self, _: &str, _: &str) -> Result<PriorState, String> { Ok(PriorState::Absent) }
+        fn disable(&self, _: &str, _: &str) -> Result<(), String> { Ok(()) }
+        fn enable(&self, _: &str, label: &str) -> Result<(), String> {
+            Err(format!("enable denied for {label}"))
+        }
+        fn current_state(&self, _: &str, _: &str) -> Result<PriorState, String> { Ok(PriorState::Disabled) }
+    }
+    let backend = FailEnable;
+    let journal = Journal {
+        actions: vec![Action { domain: "gui/501".into(), label: "com.a".into(), prior: PriorState::Absent }],
+        applied: vec!["com.a".into()],
+        committed: true,
+    };
+    let out = restore(&journal, &backend);
+    assert_eq!(out, vec![RestoreOutcome::Failed { label: "com.a".into(), error: "enable denied for com.a".into() }]);
+    assert!(!restore_all_ok(&out));
 }

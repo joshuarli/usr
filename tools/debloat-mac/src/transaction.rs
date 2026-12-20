@@ -129,7 +129,6 @@ pub struct Refusal {
 pub enum Outcome {
     Applied(String),   // label
     Skipped(String),   // already in target state; no mutation needed
-    RolledBack(String), // label restored after a later failure
 }
 
 /// Backend: performs the actual disable/enable and reads current state.
@@ -208,21 +207,31 @@ pub fn build_plan(
     (actions, refusals)
 }
 
-/// Apply actions in order. On any failure, roll back everything applied
-/// so far (reverse order) and return the error with rollback outcomes.
-/// Journal is updated in place so an interrupted caller can still restore.
-pub fn apply(actions: &[Action], backend: &dyn Backend, journal: &mut Journal) -> Result<Vec<Outcome>, (String, Vec<Outcome>)> {
+/// Apply actions in order. `persist` is called after EVERY mutation (and
+/// after the initial journal write) so an interruption at any point
+/// leaves a journal that accurately reflects what was mutated.
+/// On any failure, roll back everything applied so far (reverse order)
+/// and return the error with rollback outcomes; rollback failures are
+/// reported, never discarded.
+pub fn apply(
+    actions: &[Action],
+    backend: &dyn Backend,
+    journal: &mut Journal,
+    persist: &dyn Fn(&Journal),
+) -> Result<Vec<Outcome>, (String, Vec<RestoreOutcome>)> {
     let mut outcomes = Vec::new();
     for action in actions {
         if action.prior == PriorState::Disabled {
             // Already disabled: no mutation (idempotent).
             journal.applied.push(action.label.clone());
+            persist(journal);
             outcomes.push(Outcome::Skipped(action.label.clone()));
             continue;
         }
         match backend.disable(&action.domain, &action.label) {
             Ok(()) => {
                 journal.applied.push(action.label.clone());
+                persist(journal);
                 outcomes.push(Outcome::Applied(action.label.clone()));
             }
             Err(e) => {
@@ -232,6 +241,7 @@ pub fn apply(actions: &[Action], backend: &dyn Backend, journal: &mut Journal) -
         }
     }
     journal.committed = true;
+    persist(journal);
     Ok(outcomes)
 }
 
@@ -244,7 +254,16 @@ pub fn apply(actions: &[Action], backend: &dyn Backend, journal: &mut Journal) -
 /// edited directly. Functional state (service enabled and launching) is
 /// restored exactly; byte-exact absence is not achievable through the
 /// public API on this build. Prior `Enabled`/`Disabled` restore exactly.
-pub fn restore(journal: &Journal, backend: &dyn Backend) -> Vec<Outcome> {
+///
+/// Failures are returned as `Err` outcomes, never dropped: a caller must
+/// be able to distinguish "restore ok" from "restore partially failed".
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RestoreOutcome {
+    RolledBack(String),
+    Failed { label: String, error: String },
+}
+
+pub fn restore(journal: &Journal, backend: &dyn Backend) -> Vec<RestoreOutcome> {
     let mut out = Vec::new();
     for action in journal.actions.iter().rev() {
         if !journal.applied.contains(&action.label) {
@@ -254,11 +273,16 @@ pub fn restore(journal: &Journal, backend: &dyn Backend) -> Vec<Outcome> {
             PriorState::Enabled | PriorState::Absent => backend.enable(&action.domain, &action.label),
             PriorState::Disabled => backend.disable(&action.domain, &action.label),
         };
-        if result.is_ok() {
-            out.push(Outcome::RolledBack(action.label.clone()));
+        match result {
+            Ok(()) => out.push(RestoreOutcome::RolledBack(action.label.clone())),
+            Err(e) => out.push(RestoreOutcome::Failed { label: action.label.clone(), error: e }),
         }
     }
     out
+}
+
+pub fn restore_all_ok(outcomes: &[RestoreOutcome]) -> bool {
+    outcomes.iter().all(|o| matches!(o, RestoreOutcome::RolledBack(_)))
 }
 
 /// Verify current state matches the journal's intent: applied labels are

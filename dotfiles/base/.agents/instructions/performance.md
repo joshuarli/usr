@@ -10,6 +10,8 @@ Dependencies are your call. Vet maintenance, transitive weight, license, and whe
 
 Time-based perf gates (build time, startup, runtime) prefer a quiet host. Check `perf-gate-ready` once; when it exits 0, measure and rerun it with `-1` right after, discarding a run that overlapped load. When it reports busy, do not wait for it: decide the claim with busy-host evidence instead. Memory and binary-size gates always run. Prefer CPU time for compute cost, use a statistic suited to the claim (median for typical latency, a tail percentile for tail behavior, minimum only for best-case behavior), and interleave baseline and candidate runs. Fail only on a regression larger than the observed spread.
 
+Never format or mount a test filesystem on a shared host, in a privileged container included: its kernel threads, modules and PIDs belong to the host. Use a disposable VM with its own kernel.
+
 ## Busy-host evidence
 
 Contention slows the baseline and candidate together when you run them in the same session. So ratios and work counts still decide many claims on a loaded host.
