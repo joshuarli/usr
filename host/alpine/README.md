@@ -343,6 +343,24 @@ Buildlib's shared `vm.xsh` module from the release pinned in
 `vm/module.lock`. `sh vm/module.sh run tests/vm-test.xsh` runs the
 helper tests without a guest.
 
+The journey publishes immutable checkpoints at the `installed`, `server` and
+`desktop` stages under `.work/tmp/vm-checkpoints` (override with
+`VM_CHECKPOINT_STORE`). Each checkpoint directory is named by its input digest
+(stage, arch, answers, provisioning inputs, package lists, usr commit, QEMU and
+firmware identity) and holds a qcow2 image and its manifest. Publishing stages
+the whole directory and renames it into place; image and manifest are never
+written in place. A checkpoint whose image SHA-256 does not match its manifest
+is refused, never booted. A later run boots a per-run qcow2 overlay over the
+read-only checkpoint with its own copy of the UEFI variables. The identity
+(machine-id, SSH host keys, seedrng state) is removed before capture so every
+boot generates fresh values.
+
+By default `sh tests/vm.sh` reuses the newest checkpoint matching the current
+inputs. `--from installed`, `--from server` or `--from desktop` resumes from
+that stage, skipping earlier phases; `--fresh` ignores checkpoints and starts
+from the ISO. Changed inputs miss the cache and build a new checkpoint. Only
+x86_64 has been exercised; aarch64 remains pending.
+
 ## Build a disk
 
 `disk.sh` builds a bootable disk of a `control-plane` host for another machine,
