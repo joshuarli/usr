@@ -31,62 +31,21 @@ export const FILE_BYTES = 1048576
 ## Bounds for the interface's own short commands.
 export const SHORT = Bounds(seconds: 60, bytes: FILE_BYTES)
 
-const ERROR_BYTES = 65536
+# How much of what boxes reports on its errors is kept here.
+const ERROR_BYTES = 131072
+# How boxes exec reports that its --timeout or its --max-output ended a command.
+const TIMED_OUT = 124
+const TOO_MUCH = 123
 # How long boxes may take beyond the command's own limit before it is ended here.
 const GRACE_SECONDS = 20
 # What boxes itself needs. Everything else of this process's variables, such as a model credential, stays here.
 const PASSED = ["PATH", "HOME", "USER", "LOGNAME", "TMPDIR", "BOXES_DATA", "XDG_CACHE_HOME", "XDG_DATA_HOME"]
 
-# Runs boxes and keeps the start of what it prints. An environment that sends more than LIMITED lets through has changed
-# the programs that LIMITED uses, so boxes is then cut off.
+# Runs boxes and keeps the start of what it prints. boxes lets no more than the limit through, so more means that boxes,
+# or the machine it runs on, misbehaves, and boxes is then cut off here.
 const BOUNDED = r"""bytes=$1 error_bytes=$2 kept=$3
 shift 3
 { { { "$@" 3>&-; echo "$?" >"$kept/status"; } 2>&1 >&3 | head -c "$error_bytes" >"$kept/errors"; } 3>&1; } | head -c "$bytes" >"$kept/output"
-"""
-# Runs a command inside with limits on its time and output. The rest of the output is dropped inside: the container
-# engine serves others too, and must not carry what nobody reads. Killing boxes does not end what it started in a
-# container, so the time limit is kept inside as well. A command ends with everything it started, which would hold the
-# output open. Those processes are found by a variable that they inherit, because one that starts a session of its own
-# leaves the process group. Only one that also drops its variables is missed. Where there is no /proc, the process group
-# has to do. The image's own programs come first here, because an environment can write to directories on its PATH.
-const LIMITED = r"""limit=$1 bytes=$2 error_bytes=$3 mark=SWARM_CALL=$4
-shift 4
-theirs=$PATH
-PATH=/usr/bin:/bin:$PATH
-head=$(command -v head) cat=$(command -v cat) date=$(command -v date) sleep=$(command -v sleep) grep=$(command -v grep) env=$(command -v env)
-PATH=$theirs
-bound() { "$head" -c "$1"; "$cat" >/dev/null; }
-started() { [ ! -d /proc/self ] || "$grep" -l "$mark" /proc/[0-9]*/environ 2>/dev/null; }
-signal() {
-  for file in $(started); do
-    file=${file%/environ}
-    kill "-$1" "${file#/proc/}" 2>/dev/null
-  done
-  [ -d /proc/self ] || kill "-$1" "-$command" 2>/dev/null
-}
-timed() {
-  exec 8>&2 2>/dev/null
-  [ -d /proc/self ] || set -m
-  began=$("$date" +%s)
-  "$env" "$mark" "$@" <&7 2>&8 7<&- 8>&- &
-  command=$!
-  { "$env" "$mark" "$sleep" "$limit" && signal TERM && "$env" "$mark" "$sleep" 5; signal KILL; } >/dev/null 7<&- 8>&- &
-  watch=$!
-  wait "$command"
-  ended=$?
-  [ "$(($("$date" +%s) - began))" -lt "$limit" ] || ended=124
-  tries=0
-  signal KILL
-  while [ -n "$(started)" ] && [ "$tries" -lt 100 ]; do
-    signal KILL
-    tries=$((tries + 1))
-  done
-  [ -d /proc/self ] || kill -KILL "-$watch" 2>/dev/null
-  return "$ended"
-}
-exec 4>&1 5>&2 7<&0
-status=$({ { { timed "$@" 3>&- 4>&- 5>&- 6>&-; echo "$?" >&3; } 2>&6 | bound "$bytes" >&4; } 6>&1 | bound "$error_bytes" >&5; } 3>&1)
-exit "$status"
 """
 # A relative path gets a prefix, so that no path is taken for an option.
 const PLACE = r"""case $1 in /*) at=$1 ;; *) at=./$1 ;; esac
@@ -131,7 +90,7 @@ pure boxes_words(environment: Environment, words: List[Str]) -> List[Str] {
 
 # Run boxes, and leave what it printed in `kept`/output.
 proc call(environment: Environment, words: List[Str], input: Bytes, bounds: Bounds, kept: Path) -> Result[Reply, Error] {
-  let argv = ["env", "-i"] + passed_variables(environment.host) + ["/bin/sh", "-c", BOUNDED, "sh", f"{bounds.bytes + 1}", f"{ERROR_BYTES * 2}", kept.display()] +
+  let argv = ["env", "-i"] + passed_variables(environment.host) + ["/bin/sh", "-c", BOUNDED, "sh", f"{bounds.bytes + 1}", f"{ERROR_BYTES}", kept.display()] +
     boxes_words(environment, words)
   let plan = process.command_argv("/usr/bin/env", argv, stdin: input, timeout: time.seconds(bounds.seconds + GRACE_SECONDS))
   let began = time.monotonic()?
@@ -142,14 +101,19 @@ proc call(environment: Environment, words: List[Str], input: Bytes, bounds: Boun
   }
   let status = if overdue { 124 } else { fp"{kept}/status".read_text()?.trim().parse_int()? }
   let output = fp"{kept}/output".read_bytes() ?? bytes.from_text("")
-  let errors = text.decoded(fp"{kept}/errors".read_bytes() ?? bytes.from_text(""))
-  Ok(Reply(status:, output: output.slice(0, if output.len() > bounds.bytes { bounds.bytes } else { output.len() }), errors:,
-    cut: output.len() > bounds.bytes, timed_out: overdue or (status == 124 and time.monotonic()? - began >= bounds.seconds * 1000000000)))
+  let errors = fp"{kept}/errors".read_bytes() ?? bytes.from_text("")
+  # A command can exit with these statuses itself, but then it neither fills a stream nor runs out of time.
+  let filled = output.len() == bounds.bytes or errors.len() >= (if bounds.bytes < ERROR_BYTES { bounds.bytes } else { ERROR_BYTES })
+  Ok(Reply(status:, output: output.slice(0, if output.len() > bounds.bytes { bounds.bytes } else { output.len() }), errors: text.decoded(errors),
+    cut: output.len() > bounds.bytes or (status == TOO_MUCH and filled),
+    timed_out: overdue or (status == TIMED_OUT and time.monotonic()? - began >= bounds.seconds * 1000000000)))
 }
 
 ## Run a program inside, in the workspace, and leave what it printed in `kept`/output. `words` reach it as they are.
+## boxes ends it, with everything it started, at the time limit or once it prints more than the limit, and drops the
+## rest inside: the container engine serves others too, and must not carry what nobody reads.
 export proc inside_to(environment: Environment, words: List[Str], input: Bytes, bounds: Bounds, kept: Path) -> Result[Reply, Error] {
-  call(environment, ["exec", environment.name, "--", "/bin/sh", "-c", LIMITED, "sh", f"{bounds.seconds}", f"{bounds.bytes + 1}", f"{ERROR_BYTES}", f"{process.current_pid()?}-{time.monotonic()?}"] + words, input, bounds, kept)
+  call(environment, ["exec", "--timeout", f"{bounds.seconds}", "--max-output", f"{bounds.bytes}", environment.name, "--"] + words, input, bounds, kept)
 }
 
 ## Run a program inside, in the workspace. `words` reach it as they are.

@@ -3,7 +3,8 @@
 # process's variables, as in a native environment, but the system's PATH, as an image would have, so that programs of
 # the caller's PATH do not answer for the environment. A directory "bin" beside a workspace comes first on it.
 # $BOXES_DATA/calls has every call, and crossed, beside a workspace, what the last command sent out of it. Where there is
-# a file "lost", the answer to a fork is lost.
+# a file "lost", the answer to a fork is lost. Like boxes, exec --timeout and --max-output end the command's process group
+# and exit 124 and 123, and the second passes on no more than the limit of its output.
 set -eu
 state=$BOXES_DATA
 host=
@@ -11,8 +12,18 @@ operation=none
 [ "$1" != --host ] || { host=$2; shift 2; }
 [ "$1" != --operation ] || { operation=$2; shift 2; }
 printf '%s\n' "$host|$*" >>"$state/calls"
-verb=$1 name=$2
-shift 2
+verb=$1
+shift
+seconds=0 bytes=0
+while :; do
+  case $1 in
+    --timeout) seconds=$2; shift 2 ;;
+    --max-output) bytes=$2; shift 2 ;;
+    *) break ;;
+  esac
+done
+name=$1
+shift
 [ -d "$state/$name" ] || { echo "boxes: no environment $name" >&2; exit 125; }
 case $verb in
   inspect) printf '{"schema":1,"name":"%s","isolation":"%s","state":"running"}\n' "$name" "$(cat "$state/$name/isolation")" ;;
@@ -26,11 +37,43 @@ case $verb in
     cat "$made" ;;
   exec)
     shift
-    ended=$(mktemp)
     cd "$state/$name/workspace"
-    { status=0; BOXES_ENVIRONMENT=$name PATH=$state/$name/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin "$@" || status=$?; echo "$status" >"$ended"; } | tee "$state/$name/crossed"
-    status=$(cat "$ended")
-    rm -f "$ended"
+    if [ "$seconds$bytes" = 00 ]; then
+      ended=$(mktemp)
+      { status=0; BOXES_ENVIRONMENT=$name PATH=$state/$name/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin "$@" || status=$?; echo "$status" >"$ended"; } | tee "$state/$name/crossed"
+      status=$(cat "$ended")
+      rm -f "$ended"
+      exit "$status"
+    fi
+    held=$(mktemp -d "${TMPDIR:-/tmp}/boxes.XXXXXX")
+    trap 'rm -rf "$held"' 0
+    mkfifo "$held/out"
+    cat >"$held/run" <<'EOF'
+ended=$1
+shift
+"$@"
+echo "$?" >"$ended"
+EOF
+    set -- /bin/sh "$held/run" "$held/status" "$@"
+    # A process group of its own, to end it with all it started. macOS has no setsid.
+    if command -v setsid >/dev/null; then set -- setsid "$@"; else set -m; fi
+    exec 3<&0
+    BOXES_ENVIRONMENT=$name PATH=$state/$name/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin "$@" <&3 3<&- >"$held/out" &
+    command=$!
+    if [ "$bytes" -eq 0 ]; then cat; else head -c "$((bytes + 1))"; fi <"$held/out" >"$held/kept" &
+    reader=$!
+    began=$(date +%s)
+    while [ ! -e "$held/status" ] && kill -0 "$reader" 2>/dev/null; do
+      [ "$seconds" -eq 0 ] || [ "$(($(date +%s) - began))" -le "$seconds" ] || { touch "$held/late"; break; }
+      sleep 0.1
+    done
+    kill -KILL "-$command" 2>/dev/null || :
+    wait "$command" 2>/dev/null || :
+    wait "$reader"
+    if [ -e "$held/late" ]; then status=124
+    elif [ "$bytes" -gt 0 ] && [ "$(wc -c <"$held/kept")" -gt "$bytes" ]; then status=123
+    else status=$(cat "$held/status" 2>/dev/null || echo 137); fi
+    if [ "$bytes" -eq 0 ]; then cat "$held/kept"; else head -c "$bytes" "$held/kept"; fi | tee "$state/$name/crossed"
     exit "$status" ;;
   *) exit 2 ;;
 esac

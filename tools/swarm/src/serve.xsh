@@ -88,7 +88,7 @@ pure shown(data: Bytes) -> Str {
 
 # What tells an agent that it does not see everything that was printed.
 pure dropped(reply: environment.Reply) -> Str {
-  if reply.cut { f"\n[it printed more than {reply.output.len()} bytes, and what followed was dropped]" } else { "" }
+  if reply.cut { f"\n[it printed more than {reply.output.len()} bytes, so it was ended and what followed was dropped]" } else { "" }
 }
 
 pure ended(reply: environment.Reply, seconds: Int) -> Bytes {

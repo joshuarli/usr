@@ -198,7 +198,7 @@ proc large_files(rig: Rig) -> Result[Unit, Error] {
     counter.chmod(0o755)?
     let _ = tools(Rig(root: rig.root, boxes: counter, host: rig.host, name: rig.name, workspace: rig.workspace, canary: rig.canary), [command("cat large")])?
     let crossed = fs.stat(fp"{counting}/crossed")?.size
-    expect(f"64 MiB are cut inside, and never reach the engine: {crossed}", crossed == environment.FILE_BYTES + 1)?
+    expect(f"64 MiB are cut inside, and never reach the engine: {crossed}", crossed == environment.FILE_BYTES)?
   }
   let old = old_way(rig, "cat large | wc -c; cat pipe & sleep 1; kill $! && echo waiting")?
   expect(f"the old way reads all of it, and waits for the pipe: {old}", old.lines()[0].trim() == "67108864" and "waiting" in old)?
@@ -217,12 +217,11 @@ proc processes_left_behind(rig: Rig) -> Result[Unit, Error] {
   expect(f"or when its time is up: {said[1]}", "[ended after 3 seconds]" in said[1])?
   let left = plant(rig, SLEEPING)?.trim()
   expect(f"with everything it started, in any session: {left}", left == "")?
-  # What the documentation says is missed: a process that leaves the session and drops its variables.
+  # Also one that leaves the session and drops its variables, after the process that started it has ended.
   let _ = tools(rig, [command("env -i /usr/bin/setsid sleep 4307 >/dev/null 2>&1 </dev/null & sleep 1")])?
   let missed = plant(rig, SLEEPING)?.trim()
-  let _ = plant(rig, r"""for file in /proc/[0-9]*/cmdline; do if tr '\0' ' ' <"$file" 2>/dev/null | grep -q '^sleep 4307'; then file=${file%/cmdline}; kill -KILL "${file#/proc/}"; fi; done""")?
-  expect(f"only such a process stays: {missed}", missed == "sleep 4307")?
-  print "ok: a command ends with the processes that it started, also in sessions of their own"
+  expect(f"even such a process ends: {missed}", missed == "")?
+  print "ok: a command ends with the processes that it started, also in sessions of their own and without its variables"
   Ok()
 }
 
