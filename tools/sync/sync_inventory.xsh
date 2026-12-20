@@ -75,8 +75,9 @@ pure desktop(host: Host) -> Bool {
   [pair for pair in DESKTOP_HOSTS if pair[0] == host.platform and pair[1] == host.arch].len() > 0
 }
 
-## The platform's default tools, filtered by the server profile and the switchboard.
+## The platform's default tools, filtered by the server profile and the switchboard. A control-plane host has none.
 export proc default_tools(host: Host, server_tools: Path, switches: Map[Bool]) -> Result[List[Str], Error] {
+  return Ok([]) when host.profile == "control-plane"
   var tools = ["fd", "rg"]
   if desktop(host) { tools += ["jaq", "usr-hook", "ast-grep", "bun"] }
   tools += "codex claude devin opencode pi fx agy muse fastermod tm ish stuff e fz srv git python3 uv cf agent-browser rage vault".split(" ")

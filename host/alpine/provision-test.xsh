@@ -151,8 +151,8 @@ proc failed_probe_is_a_failed_check(rig: Rig) -> Result[Unit, Error] {
   Ok()
 }
 
-proc preflight_in(box: Sand, host: prov_cli.Host) -> Result[prov_sys.Context, Error] {
-  env (path_with(box)?) { prov_cli.preflight(host, "server", "josh")? }
+proc preflight_in(box: Sand, host: prov_cli.Host, mode: Str = "server") -> Result[prov_sys.Context, Error] {
+  env (path_with(box)?) { prov_cli.preflight(host, mode, "josh")? }
 }
 
 proc recognizes_a_checkout(rig: Rig) -> Result[Unit, Error] {
@@ -177,6 +177,20 @@ proc recognizes_a_checkout(rig: Rig) -> Result[Unit, Error] {
   expect(found.user.uid == me.uid and found.user.home == home, "the resolved user is not the passwd entry")?
   expect(found.arch == "x86_64", "the architecture is not read from apk")?
   print "ok: preflight recognizes a checkout with the XSH executor"
+  for case in [
+    {shadow: "*", mode: "control-plane", says: ""},
+    {shadow: "", mode: "control-plane", says: "has an empty password"},
+    {shadow: "!", mode: "control-plane", says: "sshd refuses its keys too"},
+    {shadow: "*", mode: "desktop", says: "no usable password"},
+  ] {
+    put(box, "/etc/shadow", f"josh:{case.shadow}:\n")?
+    let said = match preflight_in(box, host, case.mode) {
+      Ok(_) => ""
+      Err(failure) => failure.message
+    }
+    expect(if case.says == "" { said == "" } else { case.says in said }, f"a {case.mode} host with the password field [{case.shadow}] said: {said}")?
+  }
+  print "ok: only a control-plane host may do without a password, and never with an open or locked account"
   Ok()
 }
 
@@ -995,6 +1009,12 @@ proc graph_order_matches_graphlib(rig: Rig) -> Result[Unit, Error] {
     same_list(f"the desktop order on {arch}", graph_names(rig, "desktop", arch)?, GOLDEN_DESKTOP)?
   }
   print "ok: the graph order is the order graphlib gave the Python provisioner"
+  let control = graph_names(rig, "control-plane", "x86_64")?
+  same_list("the control-plane tasks", control, ["apk-index", "doas", "install-mode", "packages", "sudo-shim", "dotfiles", "cpu-policy",
+                                                 "kernel-modules", "boot-config", "login-hook", "sysctl", "tailscale"])?
+  let specs = prov_sys.packages(context(rig, rig.scratch, "control-plane", "x86_64")?)?
+  for name in ["openssh", "tmux", "tailscale", "git"] { expect(name in specs, f"a control-plane host lacks {name}")? }
+  print "ok: a control-plane host has nothing to build or run containers with"
   Ok()
 }
 
