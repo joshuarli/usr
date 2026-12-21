@@ -1,6 +1,7 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
+. build/fetch.sh
 
 arch=${HOME_ARCH:-$(apk --print-arch)}
 case $arch in
@@ -12,9 +13,10 @@ target=/usr/local/bin/ghostty-custom
 tagdir=/usr/local/share/home
 tagfile=$tagdir/ghostty-custom.tag
 repo=https://github.com/joshuarli/ghostty
+packages=ncurses
 
 latest_tag() {
-	feed=$(curl -fsSL "$repo/releases.atom") || return
+	feed=$(fetch "$repo/releases.atom") || return
 	printf '%s\n' "$feed" | awk '
 		/<entry>/ { in_entry = 1; updated = ""; tag = "" }
 		in_entry && /<updated>/ {
@@ -41,7 +43,7 @@ latest_tag() {
 
 # The SHA-256 that a release's SHA256SUMS gives the asset.
 asset_sha() {
-	sums=$(curl -fsSL "$repo/releases/download/$1/SHA256SUMS") || {
+	sums=$(fetch "$repo/releases/download/$1/SHA256SUMS") || {
 		echo "home: SHA256SUMS download failed for $1" >&2
 		return 1
 	}
@@ -60,15 +62,16 @@ case ${1:-} in
 		printf '%s\n' "$latest"
 		exit 0
 		;;
-	--resolve)
+	--packages) printf '%s\n' "$packages"; exit 0 ;;
+	--urls)
 		latest=$(latest_tag)
 		[ -n "$latest" ] || { echo "home: no ghostty release found" >&2; exit 1; }
-		sha=$(asset_sha "$latest") || exit 1
-		printf '%s %s\n' "$latest" "$sha"
+		asset_sha "$latest" >/dev/null || exit 1
+		printf '%s\n' "$repo/releases.atom" "$repo/releases/download/$latest/SHA256SUMS" "$repo/releases/download/$latest/$asset"
 		exit 0
 		;;
 	'') ;;
-	*) echo "usage: $0 [--version|--resolve]" >&2; exit 2 ;;
+	*) echo "usage: $0 [--version|--packages|--urls]" >&2; exit 2 ;;
 esac
 
 tag=$(latest_tag)
@@ -91,7 +94,7 @@ sha=$(asset_sha "$tag") || exit 1
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"; apk del --quiet .home-ghostty-build 2>/dev/null || :' EXIT HUP INT TERM
-curl -fsSL "$repo/releases/download/$tag/$asset" -o "$tmp/ghostty.txz" || {
+fetch "$repo/releases/download/$tag/$asset" "$tmp/ghostty.txz" || {
 	echo "home: $asset download failed" >&2
 	exit 1
 }
@@ -114,7 +117,7 @@ tar -xJf "$tmp/ghostty.txz" -C "$tmp"
 	exit 1
 }
 
-apk add --quiet --virtual .home-ghostty-build ncurses
+apk add --quiet --virtual .home-ghostty-build "$packages"
 install -o root -g root -m 0755 "$tmp/ghostty" "$target"
 echo "home: installed $target ($tag)"
 

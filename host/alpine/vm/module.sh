@@ -1,6 +1,7 @@
 #!/bin/sh
 # Resolve the Buildlib vm.xsh module pinned in module.lock and run an XSH
-# entry with it on XSH_MODULE_PATH as vmlib.vm.
+# entry with it on XSH_MODULE_PATH as vmlib.vm, beside the vm modules, the
+# provisioner's and sync's.
 # Usage: vm/module.sh run ENTRY [ARGS...]
 set -eu
 fail() { printf 'vm: %s\n' "$*" >&2; exit 1; }
@@ -68,4 +69,4 @@ case "$(uname -sm)" in
     *) fail "no pinned XSH runtime for $(uname -sm)" ;;
 esac
 mkdir -p "$root/.work/tmp"
-XSH_MODULE_PATH="$cache:$here" TMPDIR="$root/.work/tmp" exec sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$entry" "$@"
+XSH_MODULE_PATH="$cache:$here:$root/host/alpine:$root/tools/sync" TMPDIR="$root/.work/tmp" exec sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$entry" "$@"
