@@ -190,7 +190,7 @@ export proc fetch_all(cas: Path, work: Path, urls: List[Str], known: Map[Str]) -
     pending += [url]
   }
   if pending.is_empty() { return Ok(found) }
-  let got = run.capture --text curl -sS --fail --location --retry 5 --retry-all-errors --connect-timeout 10 --max-time 1800 --proto "=https" --proto-redir "=https" --parallel --parallel-max 8 --write-out "%{http_code} %{url}\n" @argv?
+  let got = run.capture --text curl -sS --fail --location --retry 5 --retry-all-errors --connect-timeout 10 --speed-limit 1024 --speed-time 60 --max-time 1800 --proto "=https" --proto-redir "=https" --parallel --parallel-max 8 --write-out "%{http_code} %{url}\n" @argv?
   if !got.status.ok {
     let refused = [line for line in got.stdout.lines() if !line.starts_with("200 ")]
     return Err(failed(f"cannot download every artifact: {got.stderr.trim()}\n{refused.join("\n")}"))
