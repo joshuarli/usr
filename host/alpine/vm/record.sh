@@ -5,7 +5,7 @@
 # Usage: record.sh TRIPLE. SYNC_XSH_ASSET and SYNC_XSH_LIBRARY_ASSET seed the runtime.
 set -eu
 [ "$#" -eq 1 ] || { echo 'usage: record.sh TRIPLE' >&2; exit 2; }
-usr=/home/josh/usr
+usr=$HOME/usr
 sh "$usr/bootstrap/xsh-library-run" "$1" "$usr/bootstrap/xsh-runtime.lock" "$usr/bootstrap/xsh-library.lock" --startup
 unset SYNC_XSH_ASSET SYNC_XSH_LIBRARY_ASSET
 rustup-init -y --no-modify-path --default-toolchain none >/dev/null

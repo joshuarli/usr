@@ -28,6 +28,8 @@ export const SCHEMA = 1
 export const REPOSITORIES = ["main", "community"]
 ## What setup-alpine installs for the journey's answers, in the live system and on the disk, beside the package lists.
 export const INSTALLER_PACKAGES = ["alpine-base", "busybox-mdev-openrc", "doas", "dosfstools", "e2fsprogs", "grub-efi", "linux-firmware-none", "linux-stable", "openssl", "sfdisk", "xfsprogs"]
+## What only boots the guest, which the Alpine root sync runs in does without.
+const BOOT_PACKAGES = ["linux-stable", "linux-firmware-none", "grub-efi"]
 ## What the journey installs before it provisions.
 export const JOURNEY_PACKAGES = ["git", "curl"]
 ## Package lists every provisioned guest installs; the architecture adds its own (`journey.arch_packages`).
@@ -302,18 +304,18 @@ proc record_sync(root: Path, cas: Path, work: Path, arch: Str, apk: Str, options
   say(f"building an Alpine root of {names.len()} packages for sync")?
   let built = run.capture --text unshare -r $apk --root $rootfs @options --initdb add @names?
   if !built.status.ok { return Err(failed(f"apk cannot build the Alpine root sync runs in: {(built.stdout + built.stderr).trim()}")) }
-  for dir in ["proc", "dev", "record", "seed", "home/josh"] { fp"{rootfs}/{dir}".mkdir(parents: true)? }
+  for dir in ["proc", "dev", "record", "seed", "root"] { fp"{rootfs}/{dir}".mkdir(parents: true)? }
   p"/etc/resolv.conf".copy(to: fp"{rootfs}/etc/resolv.conf")?
-  let cloned = run.capture --text git clone -q $root fp"{rootfs}/home/josh/usr"?
+  let cloned = run.capture --text git clone -q $root fp"{rootfs}/root/usr"?
   if !cloned.status.ok { return Err(failed(f"cannot clone {root}: {cloned.stderr.trim()}")) }
   for pin in seeded { fp"{blobs(cas)}/{pin.sha256}".copy(to: fp"{rootfs}/seed/{pin.name}")? }
-  var environment = ["HOME=/home/josh", "PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin", "SYNC_XSH_RECORD_URLS=/record",
+  var environment = ["HOME=/root", "PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin", "SYNC_XSH_RECORD_URLS=/record",
                      "SYNC_XSH_ASSET=/seed/xsh", "SYNC_XSH_LIBRARY_ASSET=/seed/library.zip"]
   for name in ["GITHUB_TOKEN", "GH_TOKEN"] {
     let value = env.get(name) ?? ""
     if value != "" { environment += [f"{name}={value}"] }
   }
-  let enter = "mount -t proc proc \"$1/proc\" && mount --rbind /dev \"$1/dev\" && exec chroot \"$1\" /bin/sh /home/josh/usr/$2 $3"
+  let enter = "mount -t proc proc \"$1/proc\" && mount --rbind /dev \"$1/dev\" && exec chroot \"$1\" /bin/sh /root/usr/$2 $3"
   say("running sync in the Alpine root, recording what it fetches")?
   let log = fp"{work}/record.log"
   let triple = f"{arch}-unknown-linux-musl"
@@ -395,7 +397,8 @@ export proc resolve(root: Path, cas: Path, arch: Str, basis: Str, arch_list: Str
   var script_urls: List[Str] = []
   for script in BUILD_SCRIPTS { script_urls += script_lines(root, script, arch, "--urls")? }
   let built = fetch_all(cas, work, script_urls, {})?
-  let recorded = record_sync(root, cas, work, arch, apk, options, provisioned(root, arch_list)?, seeded)?
+  let system = [name for name in INSTALLER_PACKAGES if name not in BOOT_PACKAGES]
+  let recorded = record_sync(root, cas, work, arch, apk, options, system + provisioned(root, arch_list)?, seeded)?
   var merged: Map[Artifact] = {}
   for artifact in indexes + packages + pinned + built + recorded { merged[artifact.url] = artifact }
   let artifacts = merged.values() |> sort-by { |each| each.url }
