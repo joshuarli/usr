@@ -364,18 +364,58 @@ The journey publishes immutable checkpoints at the `installed`, `server` and
 `VM_CHECKPOINT_STORE`). Each checkpoint directory is named by its input digest
 and holds a qcow2 image and its manifest. The digest covers the stage, arch,
 exposure, answers, provisioning inputs, package lists, usr commit, QEMU and
-firmware identity, and the dependencies the guest resolves while it runs: the
-SHA-256 of the `APKINDEX.tar.gz` of edge `main` and `community` (`apk.main`,
-`apk.community`: with the same index and package lists `apk` resolves the same
-packages, so any index change misses the cache) and, for the desktop, the
-asset digest of the newest ghostty-custom and helium releases
-(`release.ghostty`, `release.helium`, from `build/ghostty.sh --resolve` and
-`build/helium.sh --resolve`, the scripts that install them). These are fetched
-on the host before the keys are made, so an unreachable mirror stops the run
-instead of keying a guess. Downloads that the repository pins (the XSH runtime
-and library, ctrs, the locked tools) are bound through the digests of their lock
-files. Tools that discover a latest release while `sync tools` runs are not yet
-bound.
+firmware identity, and the digest of the resolution the guest consumes
+(`resolved`, below).
+
+**Offline inputs.** Before any guest runs, `vm/resolve.xsh` turns everything the
+guest would fetch into exact artifacts, each a URL, a SHA-256 and a size:
+
+- Alpine packages: the host fetches the edge `main` and `community` indexes,
+  and `apk` (the host's, or `apk.static` from the fetched index) solves, against
+  exactly those indexes, every package the installer, the journey, the package
+  lists and the build scripts (`build/*.sh --packages`) install.
+- sync: an Alpine root of the guest's architecture is built from those packages
+  in an unprivileged user namespace, and `sync links`, `sync tools` and
+  `sync bridge` run in it for the server and desktop profiles with
+  `SYNC_XSH_RECORD_URLS` set. That records every answer sync's fetcher gets:
+  bodies, release feeds, "latest" answers, ETags and refusals.
+- Build scripts: the URLs `build/*.sh --urls` print for the release each would
+  install.
+- Pins: the XSH runtime and library the bootstrap locks pin, and the ctrs
+  release, each checked against its pinned digest.
+
+The bodies go to a content-addressed store (`.work/tmp/vm-resolved`, or
+`VM_RESOLVED_STORE`) below `blobs/`, and the manifest to
+`manifests/ARCH-DIGEST.json`. The guest gets a read-only ext4 disk labelled
+`staged` at `/media/staged`. It holds the packages as the guest's only Alpine
+repository, the other bodies by digest, and `urls.json`, the offline map that
+`SYNC_XSH_OFFLINE_URLS` gives sync and the build scripts. The guest's network
+card answers DHCP and reaches nothing (QEMU `restrict=on`), so an input left
+unstaged fails: sync and the build scripts refuse a URL the map lacks and name
+it, and anything else cannot resolve a host name.
+
+Three kinds of client fetch outside sync's fetcher, and each gets the recorded
+answers another way:
+
+- Installers that call `curl`, such as Muse's, get `vm/offline-curl.sh` in
+  its place. It records during resolution and answers from the offline map in
+  the guest.
+- npm runs offline against the cache the record pass filled, staged as one
+  archive.
+- Claude Code's installer has the binary it downloads fetch its release again
+  over its own HTTPS client. The guest serves those recorded bodies at
+  `downloads.claude.ai` with `openssl s_server`, under a certificate it makes
+  for the stage and trusts only through `NODE_EXTRA_CA_CERTS`. It removes the
+  server, the certificate and the host name before the checkpoint is captured.
+
+A run consumes the newest resolution of the same basis: the resolver, the
+record script, the guest and ctrs modules, the package lists, the build scripts
+and the sync tool. `--fresh` and CI resolve anew, and `sh tests/vm.sh resolve`
+resolves without a guest. Only a Linux host of the guest's architecture can
+resolve, because sync runs for that architecture. Another host, such as macOS
+with HVF, consumes a store copied from one. A passing run and `prune` keep the
+newest N resolutions of each architecture and remove the bodies no kept
+manifest lists.
 
 Publishing stages the whole directory and renames it into place; image and
 manifest are never written in place. Two processes that publish the same key

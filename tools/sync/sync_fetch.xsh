@@ -50,19 +50,28 @@ proc record_entry(url: Str) -> Result[Path?, Error] {
   Ok(fp"{urls}/{bytes.from_text(url).sha256().hex()}.json")
 }
 
+# A record never loses what an earlier answer for the URL kept: a probe adds its ETag to a kept body, and a body keeps the
+# ETag a probe saw, which a download does not report.
 proc keep(url: Str, sha256: Str, size: Int, etag: Str, status: Int) -> Result[Unit, Error] {
   let entry = if let found = record_entry(url)? { found } else { return Ok() }
-  if sha256 == "" and entry.exists()? {
-    return Ok() when json.read(entry)?.require(Recorded)?.sha256 != ""
+  var kept = Recorded(url:, sha256:, size:, etag:, status:)
+  if fs.stat(entry, follow_symlinks: false) is Ok(_) {
+    let earlier = json.read(entry)?.require(Recorded)?
+    let seen = if etag != "" { etag } else { earlier.etag }
+    kept = if sha256 == "" and earlier.sha256 != "" {
+      Recorded(url:, sha256: earlier.sha256, size: earlier.size, etag: seen, status: 0)
+    } else {
+      Recorded(url:, sha256:, size:, etag: seen, status:)
+    }
   }
-  entry.write_atomic(json.encode(Recorded(url:, sha256:, size:, etag:, status:))?)
+  entry.write_atomic(json.encode(kept)?)
 }
 
 # Where a recorded body with this digest is written first, or null when it is already kept.
 proc blob_part(sha256: Str) -> Result[Path?, Error] {
   let blobs = fp"{env.get_or("SYNC_XSH_RECORD_URLS", "")?}/blobs"
   blobs.mkdir(parents: true)?
-  return Ok(null) when fp"{blobs}/{sha256}".exists()?
+  return Ok(null) when fs.stat(fp"{blobs}/{sha256}", follow_symlinks: false) is Ok(_)
   Ok(fp"{blobs}/.{sha256}.{process.current_pid()?}")
 }
 

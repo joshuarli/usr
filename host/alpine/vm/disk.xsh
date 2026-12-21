@@ -11,7 +11,6 @@ error DiskError = Failed(message: Str)
 
 # Without OUT a new lock is made. WORK is where the directory for the guest's disk, logs and sockets is made.
 type Request = {lock: Path, store: Path, out: Path?, finish: Path?, work: Path?}
-type Seed = {name: Str, url: Str, sha256: Str}
 # COMMAND puts a random text, which the guest reads from FILE in the share, where a machine would keep its own.
 type Plant = {what: Str, file: Str, command: Str}
 
@@ -64,24 +63,8 @@ pure requested(words: List[Str]) -> Result[Request, Error] {
              work: if "--work" in given { fp"{given.get("--work")?}" } else { null }))
 }
 
-# What the checkout pins and would download from GitHub, which the guest cannot reach.
-proc seeds(root: Path, arch: Str) -> Result[List[Seed], Error] {
-  var found: List[Seed] = []
-  for pin in [
-    {name: "xsh", lock: "xsh-runtime.lock", row: f"{arch}-unknown-linux-musl"},
-    {name: "library.zip", lock: "xsh-library.lock", row: "archive"},
-  ] {
-    for line in fp"{root}/bootstrap/{pin.lock}".read_text()?.lines() {
-      let fields = line.split(" ")
-      if fields[0] == pin.row { found += [Seed(name: pin.name, url: fields[1], sha256: fields[3])] }
-    }
-  }
-  if found.len() != 2 { return Err(failed(f"the locks in bootstrap do not each pin one file for {arch}")) }
-  Ok(found)
-}
-
 # Everything the guest will be given is in the store, or is put there when a new lock is being made.
-proc gather(request: Request, live: Bool, list: Path, iso_path: Str, pinned: List[Seed]) -> Result[Path, Error] {
+proc gather(request: Request, live: Bool, list: Path, iso_path: Str, pinned: List[store.Pin]) -> Result[Path, Error] {
   if live {
     let iso = store.fetch(request.store, f"{guest.MIRROR}/{iso_path}")?
     list.write(f"{iso_path} {iso}\n")?
@@ -103,7 +86,7 @@ proc gather(request: Request, live: Bool, list: Path, iso_path: Str, pinned: Lis
   Ok(fp"{request.store}/{entries.get(iso_path)?}")
 }
 
-proc share(root: Path, here: Path, work: Path, request: Request, pinned: List[Seed]) -> Result[Unit, Error] {
+proc share(root: Path, here: Path, work: Path, request: Request, pinned: List[store.Pin]) -> Result[Unit, Error] {
   let share = fp"{work}/share"
   share.mkdir(parents: true)?
   let bundle = run.capture --text git -C $root bundle create -q fp"{share}/usr.bundle" "HEAD"?
@@ -273,7 +256,7 @@ proc main() -> Result[Unit, Error] {
   let list = fp"{work}/list"
   let refused = fp"{work}/refused"
   refused.write("")?
-  let pinned = seeds(root, arch)?
+  let pinned = store.pins(root, arch)?
   let iso = gather(request, live, list, guest.iso_path(arch), pinned)?
   share(root, here, work, request, pinned)?
   let planted = canaries(fp"{work}/share")?

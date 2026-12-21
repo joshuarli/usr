@@ -15,7 +15,7 @@ if [ "${1:-}" = tuning ]; then
 	exit
 fi
 [ -s tools-server.txt ] || { echo 'static: tools-server.txt is missing or empty' >&2; exit 1; }
-scripts='install.sh verify.sh provision.sh upgrade.sh build/dwl.sh build/fetch.sh build/ghostty.sh build/helium.sh config/volume config/home-session config/profile.sh config/sudo tests/static.sh tests/profile-test.sh tests/vm.sh disk.sh vm/module.sh vm/record.sh config/power-policy.start ../setup.sh'
+scripts='install.sh verify.sh provision.sh upgrade.sh build/dwl.sh build/fetch.sh build/ghostty.sh build/helium.sh config/volume config/home-session config/profile.sh config/sudo tests/static.sh tests/profile-test.sh tests/vm.sh disk.sh vm/module.sh vm/offline-curl.sh vm/record.sh config/power-policy.start ../setup.sh'
 services='services/home-runtime services/experimental-cgroup'
 carried=services/ctrs
 

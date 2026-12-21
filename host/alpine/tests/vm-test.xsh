@@ -9,7 +9,9 @@ use store
 use vm_qemu
 use checkpoint
 use journey
-use resolved
+use guest
+use resolve
+use sync_fetch
 
 error VmTestError = Failed
 
@@ -153,17 +155,12 @@ proc key_tests() -> Result[Unit, Error] {
   expect(checkpoint.checkpoint_key("server", "aarch64", .Private, inputs)? != key, "the architecture must be part of the key")?
   expect(checkpoint.checkpoint_key("server", "x86_64", .Private, inputs_of(c, b))? != key, "a changed input must change the key")?
   expect(checkpoint.checkpoint_key("server", "x86_64", .Private, inputs_of(a, c))? != key, "a changed QEMU input must change the key")?
-  var packages = inputs_of(a, b)
-  packages["apk.main"] = a
-  let resolved_key = checkpoint.checkpoint_key("server", "x86_64", .Private, packages)?
-  expect(resolved_key != key, "a resolved package index must be part of the key")?
-  packages["apk.main"] = c
-  expect(checkpoint.checkpoint_key("server", "x86_64", .Private, packages)? != resolved_key, "a changed package index must change the key")?
-  var released = inputs_of(a, b)
-  released["release.ghostty"] = a
-  let released_key = checkpoint.checkpoint_key("desktop", "x86_64", .Private, released)?
-  released["release.ghostty"] = b
-  expect(checkpoint.checkpoint_key("desktop", "x86_64", .Private, released)? != released_key, "a changed release artifact must change the key")?
+  var resolution = inputs_of(a, b)
+  resolution["resolved"] = a
+  let resolved_key = checkpoint.checkpoint_key("server", "x86_64", .Private, resolution)?
+  expect(resolved_key != key, "the resolution must be part of the key")?
+  resolution["resolved"] = c
+  expect(checkpoint.checkpoint_key("server", "x86_64", .Private, resolution)? != resolved_key, "a changed resolution must change the key")?
   var sealed = inputs_of(a, b)
   sealed[checkpoint.SEAL_INPUT] = c
   expect(checkpoint.checkpoint_key("server", "x86_64", .Sealed, sealed)? != checkpoint.checkpoint_key("server", "x86_64", .Private, sealed)?, "the exposure must be part of the key")?
@@ -559,78 +556,96 @@ proc export_tests() -> Result[Unit, Error] {
   Ok(())
 }
 
-proc stub(bin: Path, lines: List[Str]) -> Result[Unit, Error] {
-  bin.mkdir(parents: true)?
-  let curl = fp"{bin}/curl"
-  curl.write("#!/bin/sh\n" + lines.join("\n") + "\n")?
-  curl.chmod(0o755)?
-  Ok()
+pure artifact(url: Str, sha256: Str, size: Int, etag: Str = "", status: Int = 0) -> resolve.Artifact {
+  resolve.Artifact(url:, sha256:, size:, etag:, status:)
 }
 
-proc resolved_tests() -> Result[Unit, Error] {
-  let scratch = scratch_dir("vm-test-resolved")?
+proc resolve_tests() -> Result[Unit, Error] {
+  let scratch = scratch_dir("vm-test-resolve")?
   defer { let _ = scratch.remove() }
-  let bin = fp"{scratch}/bin"
-  stub(bin, [
-    "[ -z \"$STUB_FAIL\" ] || { echo 'unreachable' >&2; exit 22; }",
-    "while [ \"$#\" -gt 1 ]; do case $1 in -o) out=$2; shift ;; esac; shift; done",
-    "printf 'index %s %s\\n' \"$STUB_SALT\" \"$1\" > \"$out\"",
-  ])?
-  let path_with_stub = f"{bin}:{env.get("PATH") ?? ""}"
-  let mirror = "https://mirror.invalid/alpine"
-  let one = env ({PATH: path_with_stub, STUB_SALT: "one", STUB_FAIL: ""}) { resolved.apk_indexes(mirror, "x86_64", fp"{scratch}/work") }?
-  let main_index = bytes.from_text(f"index one {mirror}/edge/main/x86_64/APKINDEX.tar.gz\n").sha256().hex()
-  let community_index = bytes.from_text(f"index one {mirror}/edge/community/x86_64/APKINDEX.tar.gz\n").sha256().hex()
-  same("the main index is bound by its digest", one.get("apk.main") ?? "", main_index)?
-  same("the community index is bound by its digest", one.get("apk.community") ?? "", community_index)?
-  same("only the package indexes are inputs", joined(one.keys()), "apk.community,apk.main")?
-  let two = env ({PATH: path_with_stub, STUB_SALT: "two", STUB_FAIL: ""}) { resolved.apk_indexes(mirror, "x86_64", fp"{scratch}/work") }?
-  expect((two.get("apk.main") ?? "") != main_index, "a changed index must change its input")?
-  expect(names_in(fp"{scratch}/work")?.is_empty(), "a downloaded index must not be kept")?
-  let unreachable = env ({PATH: path_with_stub, STUB_SALT: "", STUB_FAIL: "1"}) { resolved.apk_indexes(mirror, "x86_64", fp"{scratch}/work") }?
-  match unreachable {
-    Err(resolved.ResolveError.Failed {..}) => {}
-    Err(failure) => { return Err(failure) }
-    Ok(_) => { return Err(VmTestError.Failed("an unreachable package index was keyed anyway")) }
+  let package = bytes.from_text("package\n")
+  let feed = bytes.from_text("<feed/>\n")
+  let package_sha = package.sha256().hex()
+  let feed_sha = feed.sha256().hex()
+  let package_url = f"{guest.MIRROR}/edge/main/x86_64/a-1.0-r0.apk"
+  let feed_url = "https://github.com/joshuarli/ghostty/releases.atom"
+  let probed_url = "https://github.com/joshuarli/ghostty/releases/latest"
+  let refused_url = "https://github.com/joshuarli/ghostty/releases/download/none/SHA256SUMS"
+  let manifest = resolve.Manifest(schema: resolve.SCHEMA, arch: "x86_64", basis: repeated("b", 64), artifacts: [
+    artifact(package_url, package_sha, package.len()),
+    artifact(feed_url, feed_sha, feed.len(), etag: "\"v1\""),
+    artifact(probed_url, "", 0, etag: "\"v2\""),
+    artifact(refused_url, "", 0, status: 404),
+  ])
+  same("a package is staged in the Alpine repository", resolve.staged_path(manifest.artifacts[0]), "alpine/edge/main/x86_64/a-1.0-r0.apk")?
+  same("anything else is staged by digest", resolve.staged_path(manifest.artifacts[1]), f"blobs/{feed_sha}")?
+  same("an artifact without a body is not staged", resolve.staged_path(manifest.artifacts[2]), "")?
+  let map = resolve.offline_map(manifest, scratch.display())
+  expect(map.keys().len() == 4, f"the offline map lists every artifact: {map.keys().join(" ")}")?
+  # The map replays each answer through sync_fetch, which refuses any URL the map lacks.
+  fp"{scratch}/alpine/edge/main/x86_64".mkdir(parents: true)?
+  fp"{scratch}/alpine/edge/main/x86_64/a-1.0-r0.apk".write(package)?
+  fp"{scratch}/blobs".mkdir(parents: true)?
+  fp"{scratch}/blobs/{feed_sha}".write(feed)?
+  let map_file = fp"{scratch}/{resolve.OFFLINE_MAP}"
+  map_file.write(json.encode(map)?)?
+  env ({SYNC_XSH_OFFLINE_URLS: map_file.display()}) {
+    let got = sync_fetch.get(feed_url, 1048576)?
+    expect(got.body == feed and got.etag == "\"v1\"", f"the staged feed was not served: {got.etag}")?
+    let probed = sync_fetch.probe(probed_url)?
+    same("a probe replays its ETag", probed.etag, "\"v2\"")?
+    let into = fp"{scratch}/download"
+    sync_fetch.download(package_url, 1048576, into)?
+    expect(into.read_bytes()? == package, "the staged package was not served")?
+    match sync_fetch.get(refused_url, 1048576) {
+      Ok(_) => { return Err(VmTestError.Failed("a URL the origin refused was served")) }
+      Err(_) => {}
+    }
+    match sync_fetch.get("https://github.com/joshuarli/ghostty/releases.atom?unstaged", 1048576) {
+      Ok(_) => { return Err(VmTestError.Failed("an unstaged URL was served")) }
+      Err(failure) => expect("has no" in failure.message, f"an unstaged URL must be named: {failure.message}")?
+    }
+  }?
+  same("apk's plan", resolve.planned("(1/3) Installing musl (1.2.5-r10)\n(2/3) Installing busybox (1.37.0-r20)\nExecuting busybox-1.37.0-r20.post-install\n(3/3) Installing a-b (2-r0)\nOK: 3 MiB in 3 packages\n").join(" "), "musl-1.2.5-r10 busybox-1.37.0-r20 a-b-2-r0")?
+  same("a package list", resolve.list_words("# head\ncurl\n\n  jq  \n# tail\n").join(" "), "curl jq")?
+  let cas = fp"{scratch}/store"
+  fp"{cas}/blobs".mkdir(parents: true)?
+  fp"{cas}/manifests".mkdir(parents: true)?
+  fp"{cas}/blobs/{package_sha}".write(package)?
+  fp"{cas}/blobs/{feed_sha}".write(feed)?
+  let text = json.encode(manifest)? + "\n"
+  let digest = bytes.from_text(text).sha256().hex()
+  let named = fp"{cas}/manifests/x86_64-{digest}.json"
+  named.write(text)?
+  same("a whole manifest loads", resolve.load(cas, named)?.digest, digest)?
+  same("the newest manifest of the basis", (resolve.newest(cas, "x86_64", repeated("b", 64))?)?.digest ?? "", digest)?
+  expect(resolve.newest(cas, "x86_64", repeated("c", 64))? == null, "a manifest of another basis was taken")?
+  let misnamed = fp"{cas}/manifests/x86_64-{repeated("0", 64)}.json"
+  misnamed.write(text)?
+  match resolve.load(cas, misnamed) {
+    Ok(_) => { return Err(VmTestError.Failed("a manifest that does not match its name was loaded")) }
+    Err(_) => {}
   }
-  print "ok: package indexes are resolved to digests, and an unreachable one stops the journey"
-  Ok(())
-}
-
-proc releases_tests() -> Result[Unit, Error] {
-  let scratch = scratch_dir("vm-test-releases")?
-  defer { let _ = scratch.remove() }
-  let root = fp"{path.absolute(process.script_path()?)?.parent()}/../../..".resolve()?
-  let bin = fp"{scratch}/bin"
-  let new_ghostty = repeated("1", 64)
-  let old_ghostty = repeated("2", 64)
-  let arm_ghostty = repeated("3", 64)
-  let helium = repeated("4", 64)
-  stub(bin, [
-    "url=$(for last; do :; done; printf '%s' \"$last\")",
-    "entry() { printf '<entry>\\n<updated>%s</updated>\\n<link rel=\"alternate\" href=\"%s/releases/tag/%s\"/>\\n</entry>\\n' \"$1\" \"$2\" \"$3\"; }",
-    "case $url in",
-    "*/joshuarli/ghostty/releases.atom) [ -z \"$STUB_NONE\" ] || exit 0; entry 2026-01-01T00:00:00Z https://github.com/joshuarli/ghostty release-old; entry 2026-02-01T00:00:00Z https://github.com/joshuarli/ghostty release-new; entry 2026-03-01T00:00:00Z https://github.com/joshuarli/ghostty nightly ;;",
-    f"*/ghostty/releases/download/release-new/SHA256SUMS) printf '%s  ghostty-custom-x86_64-linux-musl.tar.xz\\n%s  ghostty-custom-aarch64-linux-musl.tar.xz\\n' {new_ghostty} {arm_ghostty} ;;",
-    f"*/ghostty/releases/download/release-old/SHA256SUMS) printf '%s  ghostty-custom-x86_64-linux-musl.tar.xz\\n' {old_ghostty} ;;",
-    "*/chromium-build/releases.atom) entry 2026-01-01T00:00:00Z https://github.com/laputa-systems/chromium-build helium-1.0; entry 2026-02-01T00:00:00Z https://github.com/laputa-systems/chromium-build helium-2.0 ;;",
-    f"*/chromium-build/releases/download/helium-2.0/helium-2.0-linux-x86_64-musl.tar.xz.sha256) printf '%s  helium-2.0-linux-x86_64-musl.tar.xz\\n' {helium} ;;",
-    "*) echo \"stub: no $url\" >&2; exit 22 ;;",
-    "esac",
-  ])?
-  let path_with_stub = f"{bin}:{env.get("PATH") ?? ""}"
-  let found = env ({PATH: path_with_stub, STUB_NONE: ""}) { resolved.releases(root, "x86_64") }?
-  same("the newest ghostty release is bound by its asset digest", found.get("release.ghostty") ?? "", new_ghostty)?
-  same("the newest helium release is bound by its asset digest", found.get("release.helium") ?? "", helium)?
-  let arm = env ({PATH: path_with_stub, STUB_NONE: ""}) { resolved.releases(root, "aarch64") }?
-  same("aarch64 gets its own ghostty asset and no helium", f"{arm.get("release.ghostty") ?? ""} {arm.keys().len()}", f"{arm_ghostty} 1")?
-  let none = env ({PATH: path_with_stub, STUB_NONE: "1"}) { resolved.releases(root, "x86_64") }?
-  match none {
-    Err(resolved.ResolveError.Failed {..}) => {}
-    Err(failure) => { return Err(failure) }
-    Ok(_) => { return Err(VmTestError.Failed("a release feed with no release was keyed anyway")) }
+  misnamed.remove()?
+  let stale = fp"{cas}/blobs/{repeated("e", 64)}"
+  stale.write("stale")?
+  let fresh = fp"{cas}/blobs/{repeated("f", 64)}"
+  fresh.write("fresh")?
+  run touch -d "2000-01-01" $stale fp"{cas}/blobs/{package_sha}" fp"{cas}/blobs/{feed_sha}"
+  let older = json.encode(resolve.Manifest(schema: resolve.SCHEMA, arch: "x86_64", basis: repeated("b", 64), artifacts: [artifact(package_url, package_sha, package.len())]))? + "\n"
+  let older_digest = bytes.from_text(older).sha256().hex()
+  fp"{cas}/manifests/x86_64-{older_digest}.json".write(older)?
+  run touch -d "2001-01-01" fp"{cas}/manifests/x86_64-{older_digest}.json"
+  let pruned = resolve.prune(cas, 1, [])?
+  expect(pruned.manifests == 1 and pruned.removed_manifests == 1 and pruned.removed_blobs == 1, f"prune kept {pruned.manifests}, removed {pruned.removed_manifests} manifests and {pruned.removed_blobs} bodies")?
+  expect(named.exists()? and !stale.exists()? and fresh.exists()? and fp"{cas}/blobs/{feed_sha}".exists()?, "prune must keep the newest manifest, its bodies and recent bodies, and remove the rest")?
+  fp"{cas}/blobs/{feed_sha}".remove()?
+  match resolve.load(cas, named) {
+    Ok(_) => { return Err(VmTestError.Failed("a manifest whose body is missing was loaded")) }
+    Err(_) => {}
   }
-  print "ok: release artifacts are resolved to the digests the build scripts would install"
+  expect(resolve.newest(cas, "x86_64", repeated("b", 64))? == null, "a manifest whose body is missing was taken")?
+  print "ok: a resolution is staged by digest, replayed offline, refuses what it lacks, and is pruned by age"
   Ok(())
 }
 
@@ -643,6 +658,7 @@ pure request_text(request: journey.Request) -> Str {
         journey.From(stage) => f"run from {journey.stage_name(stage)}"
       }
     }
+    journey.Resolve => "resolve"
     journey.Prune(keep) => f"prune {keep ?? 0}"
     journey.Export(handoff) => f"export {handoff.checkpoint} {handoff.directory}"
   }
@@ -656,6 +672,7 @@ proc asked_tests() -> Result[Unit, Error] {
     {words: ["prune"], ci: false, want: "prune 0"},
     {words: ["prune", "--keep", "3"], ci: false, want: "prune 3"},
     {words: ["export", "abc", "dir"], ci: false, want: "export abc dir"},
+    {words: ["resolve"], ci: true, want: "resolve"},
     {words: [], ci: true, want: "run fresh"},
     {words: ["--fresh"], ci: true, want: "run fresh"},
     {words: ["prune"], ci: true, want: "prune 0"},
@@ -674,6 +691,7 @@ proc asked_tests() -> Result[Unit, Error] {
     {words: ["prune", "--keep"], ci: false},
     {words: ["prune", "2"], ci: false},
     {words: ["export", "abc"], ci: false},
+    {words: ["resolve", "now"], ci: false},
   ] {
     match journey.parse_options(row.words, row.ci) {
       Err(journey.JourneyError.Usage {..}) => {}
@@ -1040,8 +1058,8 @@ proc main() -> Result[Int, Error] {
   if args.len() > 0 and args[0] == "publish" { return child_publish(args) }
   if args.len() > 0 and args[0] == "prune" { return child_prune(args) }
   var failed: List[Str] = []
-  let names = ["qcode", "type steps", "targets and firmware", "argv", "vars store", "keys", "manifests", "checkpoint refusal", "provenance", "publication", "retention", "concurrent publishers", "reader during publication", "reader across processes", "export", "resolved packages", "resolved releases", "command line", "CI workflow", "package lists", "package server", "package downloads", "sealing", "links", "group passwords", "private keys", "raw disk", "kinds of partitions", "checkout"]
-  let outcomes = [qcode_tests(), type_steps_tests(), target_and_firmware_tests(), argv_tests(), vars_store_tests(), key_tests(), manifest_tests(), refusal_tests(), provenance_tests(), publication_tests(), prune_tests(), publishers_tests(), reader_tests(), other_process_tests(), export_tests(), resolved_tests(), releases_tests(), asked_tests(), workflow_tests(), list_tests(), serve_tests(), download_tests(), seal_tests(), link_tests(), group_password_tests(), private_key_tests(), raw_disk_tests(), partition_kind_tests(), checkout_tests()]
+  let names = ["qcode", "type steps", "targets and firmware", "argv", "vars store", "keys", "manifests", "checkpoint refusal", "provenance", "publication", "retention", "concurrent publishers", "reader during publication", "reader across processes", "export", "resolution", "command line", "CI workflow", "package lists", "package server", "package downloads", "sealing", "links", "group passwords", "private keys", "raw disk", "kinds of partitions", "checkout"]
+  let outcomes = [qcode_tests(), type_steps_tests(), target_and_firmware_tests(), argv_tests(), vars_store_tests(), key_tests(), manifest_tests(), refusal_tests(), provenance_tests(), publication_tests(), prune_tests(), publishers_tests(), reader_tests(), other_process_tests(), export_tests(), resolve_tests(), asked_tests(), workflow_tests(), list_tests(), serve_tests(), download_tests(), seal_tests(), link_tests(), group_password_tests(), private_key_tests(), raw_disk_tests(), partition_kind_tests(), checkout_tests()]
   for i in range(names.len()) {
     match outcomes[i] {
       Ok(_) => print f"ok: {names[i]}"

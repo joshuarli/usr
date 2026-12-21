@@ -13,6 +13,8 @@ export type Rig = {work: Path, arch: Str, config: vm.QemuConfig, firmware: vm.Fi
 export const MIRROR = "https://dl-cdn.alpinelinux.org/alpine"
 ## The network card of a guest that only needs to reach the internet.
 export const NIC = "user,model=virtio-net-pci"
+## The network card of a guest that must reach nothing: it gets an address, and every connection it opens fails.
+export const OFFLINE_NIC = "user,model=virtio-net-pci,restrict=on"
 const RELEASE = "3.24.3"
 
 pure failed(message: Str) -> Error {
@@ -183,13 +185,14 @@ export proc mount_share(rig: Rig) -> Result[Unit, Error] {
 
 ## The install boot: pipe the public bootstrap itself from the share drive,
 ## exactly as `wget -O - ... | sh` would, with INSTALL_DISK set, on a guest
-## booted from the installer image ISO. The confirmation prompt and setup-alpine's password prompts are answered
-## from the console.
-export proc install(rig: Rig, iso: Path) -> Result[Unit, Error] {
+## booted from the installer image ISO. PREPARE runs first, after the share is mounted. The confirmation prompt and
+## setup-alpine's password prompts are answered from the console.
+export proc install(rig: Rig, iso: Path, prepare: List[Str] = []) -> Result[Unit, Error] {
   let guest = boot(rig, ["-drive", f"file={vm.qemu_option_value(iso.display())},if=virtio,media=cdrom,readonly=on", "-boot", "order=d"])?
   errdefer { let _ = vm.stop(guest) }
   login(rig)?
   mount_share(rig)?
+  for command in prepare { must(rig, command)? }
   let offset = console_text(rig)?.count_chars()
   let mirror = if rig.mirror == "" { "" } else { f"ALPINE_MIRROR={rig.mirror} " }
   send(rig, f"cat /media/share/setup.sh | {mirror}INSTALL_DISK=/dev/vda SETUP_ALPINE_FILE=/media/share/answers sh; echo SETUP=$?:")?

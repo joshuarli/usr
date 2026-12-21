@@ -7,7 +7,8 @@
 ##!   every package the installer, the journey, the package lists and the build scripts (`--packages`) install.
 ##! - sync: an Alpine root of the guest's architecture is built from those packages, and `sync links`, `sync tools` and
 ##!   `sync bridge` run in it for the server and desktop profiles, as provisioning runs them, with `SYNC_XSH_RECORD_URLS`:
-##!   what sync fetches is recorded, the release feeds and "latest" answers it decides from included.
+##!   what sync fetches is recorded, the release feeds and "latest" answers it decides from included. The installers that
+##!   download with curl themselves find `OFFLINE_CURL` first, which records the same way, and npm keeps its cache.
 ##! - Build scripts: the URLs each prints with `--urls`, which name the release it would install.
 ##! - Pins: the XSH runtime and library the bootstrap locks pin, and the ctrs release.
 ##!
@@ -30,10 +31,14 @@ export const REPOSITORIES = ["main", "community"]
 export const INSTALLER_PACKAGES = ["alpine-base", "busybox-mdev-openrc", "doas", "dosfstools", "e2fsprogs", "grub-efi", "linux-firmware-none", "linux-stable", "openssl", "sfdisk", "xfsprogs"]
 # What only boots the guest, which the Alpine root sync runs in does without.
 const BOOT_PACKAGES = ["linux-stable", "linux-firmware-none", "grub-efi"]
-## What the journey installs before it provisions.
-export const JOURNEY_PACKAGES = ["git", "curl"]
-## Package lists every provisioned guest installs; the architecture adds its own (`journey.arch_packages`).
+## What the journey installs before it provisions: openssl serves `REPLAYED_ORIGIN`.
+export const JOURNEY_PACKAGES = ["git", "curl", "openssl"]
+## Package lists every provisioned guest installs, the server's and then the desktop's; the architecture adds its own (`journey.arch_packages`).
 export const PACKAGE_LISTS = ["host/alpine/packages.txt", "host/alpine/packages-desktop.txt"]
+## What `setup-devd udev` installs for the desktop's udev task (`prov_tasks.xsh`), in place of `MDEV_PACKAGE`.
+export const SETUP_DEVD_PACKAGES = ["eudev", "udev-init-scripts", "udev-init-scripts-openrc"]
+## The installer's device manager, which the desktop replaces.
+export const MDEV_PACKAGE = "busybox-mdev-openrc"
 ## Build scripts: each prints the packages it installs with `--packages` and the URLs it fetches with `--urls`.
 export const BUILD_SCRIPTS = ["host/alpine/build/dwl.sh", "host/alpine/build/ghostty.sh", "host/alpine/build/helium.sh"]
 ## The script that runs sync inside the Alpine root while its downloads are recorded.
@@ -46,6 +51,13 @@ export const STAGED_LABEL = "staged"
 export const OFFLINE_MAP = "urls.json"
 ## The ctrs release pin provisioning installs from.
 export const CTRS_PIN = "tools/sync/ctrs.pin.json"
+## The curl that third-party installers sync runs find first: it records what they download, or serves it offline.
+export const OFFLINE_CURL = "host/alpine/vm/offline-curl.sh"
+## The origin a guest serves itself over TLS: Claude Code's official installer has the binary it downloads fetch its release
+## again over its own client, which neither the offline map nor the offline curl reaches. It fetches what the installer did.
+export const REPLAYED_ORIGIN = "downloads.claude.ai"
+## The artifact that holds npm's cache as sync's npm installs left it, a tar of the `npm` directory npm reads offline.
+export const NPM_CACHE = "npm:cache"
 
 ## One artifact. ETAG and STATUS replay what the origin answered: its ETag header, or a non-2xx status it refused the
 ## URL with (0 for none). An artifact sync only probed, or that was refused, has no body: SHA256 is empty and SIZE 0.
@@ -54,8 +66,6 @@ export type Artifact = {url: Str, sha256: Str, size: Int, etag: Str, status: Int
 export type Manifest = {schema: Int, arch: Str, basis: Str, artifacts: List[Artifact]}
 ## A manifest and its digest.
 export type Resolved = {digest: Str, manifest: Manifest}
-## A file a bootstrap lock pins; NAME is what the guest calls it.
-export type Pin = {name: Str, url: Str, size: Int, sha256: Str}
 
 pure failed(message: Str) -> Error {
   ResolveError.Failed(message)
@@ -107,43 +117,35 @@ export pure offline_map(manifest: Manifest, mount: Str) -> Map[Map[Any]] {
   urls
 }
 
+## The artifact that holds npm's recorded cache, when sync's npm installs left one.
+export pure npm_cache(manifest: Manifest) -> List[Artifact] {
+  [artifact for artifact in manifest.artifacts if artifact.url == NPM_CACHE]
+}
+
 ## The words of a package list: one package per line, blank lines and `#` comments skipped.
 export pure list_words(text: Str) -> List[Str] {
   [line.trim() for line in text.lines() if line.trim() != "" and !line.trim().starts_with("#")]
 }
 
-## The files the bootstrap locks pin for ARCH: the XSH runtime and the buildlib library.
-export proc pins(root: Path, arch: Str) -> Result[List[Pin], Error] {
-  var found: List[Pin] = []
-  for pin in [
-    {name: "xsh", lock: "xsh-runtime.lock", row: f"{arch}-unknown-linux-musl"},
-    {name: "library.zip", lock: "xsh-library.lock", row: "archive"},
-  ] {
-    for line in fp"{root}/bootstrap/{pin.lock}".read_text()?.lines() {
-      let fields = line.split(" ")
-      if fields[0] == pin.row and fields.len() >= 4 {
-        found += [Pin(name: pin.name, url: fields[1], size: fields[2].parse_int() ?? 0, sha256: fields[3])]
-      }
-    }
-  }
-  if found.len() != 2 { return Err(failed(f"the locks in bootstrap do not each pin one file for {arch}")) }
-  Ok(found)
+# The worlds apk installs in turn, each solved on its own because a later one replaces packages of an earlier one: the
+# installer's, the provisioned server's and the provisioned desktop's, whose udev replaces mdev.
+proc worlds(root: Path, arch: Str, arch_list: Str) -> Result[List[List[Str]], Error] {
+  let installed = INSTALLER_PACKAGES + JOURNEY_PACKAGES
+  let server = installed + listed(root, PACKAGE_LISTS[0])? + listed(root, arch_list)?
+  var desktop = [name for name in server if name != MDEV_PACKAGE] + listed(root, PACKAGE_LISTS[1])? + SETUP_DEVD_PACKAGES
+  for script in BUILD_SCRIPTS { desktop += script_lines(root, script, arch, "--packages")? }
+  Ok([installed, server, desktop])
 }
 
-# The package names every stage installs, for apk to resolve.
-proc package_names(root: Path, arch: Str, arch_list: Str) -> Result[List[Str], Error] {
-  var names: List[Str] = INSTALLER_PACKAGES + JOURNEY_PACKAGES + provisioned(root, arch_list)?
-  for script in BUILD_SCRIPTS { names += script_lines(root, script, arch, "--packages")? }
-  Ok(names.to_set().to_list() |> sort)
+proc listed(root: Path, list: Str) -> Result[List[Str], Error] {
+  let file = fp"{root}/{list}"
+  if file.exists()? { Ok(list_words(file.read_text()?)) } else { Ok([]) }
 }
 
 # The packages of the package lists, which the Alpine root sync runs in gets too.
 proc provisioned(root: Path, arch_list: Str) -> Result[List[Str], Error] {
   var names: List[Str] = []
-  for list in PACKAGE_LISTS + [arch_list] {
-    let file = fp"{root}/{list}"
-    if file.exists()? { names += list_words(file.read_text()?) }
-  }
+  for list in PACKAGE_LISTS + [arch_list] { names += listed(root, list)? }
   Ok(names + JOURNEY_PACKAGES)
 }
 
@@ -297,7 +299,7 @@ proc known_packages(cas: Path) -> Result[Map[Str], Error] {
 }
 
 # Run sync in an Alpine root built from the resolved packages, as provisioning runs it, and return what it fetched.
-proc record_sync(root: Path, cas: Path, work: Path, arch: Str, apk: Str, options: List[Str], names: List[Str], seeded: List[Pin]) -> Result[List[Artifact], Error] {
+proc record_sync(root: Path, cas: Path, work: Path, arch: Str, apk: Str, options: List[Str], names: List[Str], seeded: List[store.Pin]) -> Result[List[Artifact], Error] {
   let rootfs = fp"{work}/rootfs"
   wipe(rootfs)?
   rootfs.mkdir(parents: true)?
@@ -308,8 +310,12 @@ proc record_sync(root: Path, cas: Path, work: Path, arch: Str, apk: Str, options
   p"/etc/resolv.conf".copy(to: fp"{rootfs}/etc/resolv.conf")?
   let cloned = run.capture --text git clone -q $root fp"{rootfs}/root/usr"?
   if !cloned.status.ok { return Err(failed(f"cannot clone {root}: {cloned.stderr.trim()}")) }
+  let curl = fp"{rootfs}/usr/local/bin/curl"
+  curl.parent().mkdir(parents: true)?
+  fp"{root}/{OFFLINE_CURL}".copy(to: curl)?
+  curl.chmod(0o755)?
   for pin in seeded { fp"{blobs(cas)}/{pin.sha256}".copy(to: fp"{rootfs}/seed/{pin.name}")? }
-  var environment = ["HOME=/root", "PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin", "SYNC_XSH_RECORD_URLS=/record",
+  var environment = ["HOME=/root", "PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin", "SYNC_XSH_RECORD_URLS=/record", "npm_config_cache=/record/npm",
                      "SYNC_XSH_ASSET=/seed/xsh", "SYNC_XSH_LIBRARY_ASSET=/seed/library.zip"]
   for name in ["GITHUB_TOKEN", "GH_TOKEN"] {
     let value = env.get(name) ?? ""
@@ -317,7 +323,7 @@ proc record_sync(root: Path, cas: Path, work: Path, arch: Str, apk: Str, options
   }
   let enter = "mount -t proc proc \"$1/proc\" && mount --rbind /dev \"$1/dev\" && exec chroot \"$1\" /bin/sh /root/usr/$2 $3"
   say("running sync in the Alpine root, recording what it fetches")?
-  let log = fp"{work}/record.log"
+  let log = fp"{work.display()}.record.log"
   let triple = f"{arch}-unknown-linux-musl"
   let ran = run.capture --text env -i @environment unshare -r -m -p -f sh -c $enter sh $rootfs $RECORD_SCRIPT $triple?
   log.write(ran.stdout + ran.stderr)?
@@ -339,15 +345,31 @@ proc record_sync(root: Path, cas: Path, work: Path, arch: Str, apk: Str, options
       found += [Artifact(url: kept.url, sha256: kept.sha256, size: kept.size, etag: kept.etag, status: kept.status)]
     }
   }
+  if fp"{rootfs}/record/npm".exists()? {
+    let packed = fp"{work}/npm.tar"
+    let tarred = run.capture --text tar -C fp"{rootfs}/record" -cf $packed npm?
+    if !tarred.status.ok { return Err(failed(f"cannot pack npm's cache: {tarred.stderr.trim()}")) }
+    let sha256 = hash.digest_file(packed, "sha256")?.hex()
+    let size = fs.stat(packed, follow_symlinks: false)?.size
+    packed.rename(to: fp"{blobs(cas)}/{sha256}", overwrite: true)?
+    found += [Artifact(url: NPM_CACHE, sha256:, size:, etag: "", status: 0)]
+  }
   wipe(rootfs)?
   Ok(found)
 }
 
-## Resolve every input of the journey's guest of ARCH, which must be this host's architecture: sync's choices are recorded
-## by running it. BASIS digests the files that steer resolution; ARCH_LIST is the architecture's package list; WORK is scratch.
-export proc resolve(root: Path, cas: Path, arch: Str, basis: Str, arch_list: Str, work: Path) -> Result[Resolved, Error] {
+## Whether this host can resolve for ARCH: sync runs for the guest's architecture, so only a Linux host of it can.
+export proc can_resolve(arch: Str) -> Result[Bool, Error] {
   let host = system.uname()?
-  if host.sysname != "Linux" or host.machine != arch {
+  Ok(host.sysname == "Linux" and host.machine == arch)
+}
+
+## Resolve every input of the journey's guest of ARCH, which must be this host's architecture: sync's choices are recorded
+## by running it. BASIS digests the files that steer resolution; ARCH_LIST is the architecture's package list; WORK is scratch,
+## and what sync printed is kept beside it in WORK.record.log.
+export proc resolve(root: Path, cas: Path, arch: Str, basis: Str, arch_list: Str, work: Path) -> Result[Resolved, Error] {
+  if !can_resolve(arch)? {
+    let host = system.uname()?
     return Err(failed(f"resolving for {arch} runs sync for {arch}, which needs a Linux {arch} host, not {host.sysname} {host.machine}"))
   }
   wipe(work)?
@@ -364,8 +386,14 @@ export proc resolve(root: Path, cas: Path, arch: Str, basis: Str, arch_list: Str
   }
   let apk = apk_program(cas, work, arch, versions.get("main") ?? {})?
   let options = apk_options(repo, arch)?
-  let names = package_names(root, arch, arch_list)?
-  let chosen = solve(apk, options, work, names)?
+  var chosen: List[Str] = []
+  var names = 0
+  let solved = worlds(root, arch, arch_list)?
+  for world in solved {
+    chosen += solve(apk, options, work, world.to_set().to_list() |> sort)?
+    names += world.len()
+  }
+  chosen = chosen.to_set().to_list() |> sort
   var package_urls: List[Str] = []
   for item in chosen {
     var located = ""
@@ -378,12 +406,12 @@ export proc resolve(root: Path, cas: Path, arch: Str, basis: Str, arch_list: Str
     if located == "" { return Err(failed(f"apk chose {item}, which neither index lists")) }
     package_urls += [f"{guest.MIRROR}/edge/{located}/{arch}/{item}.apk"]
   }
-  say(f"{names.len()} packages resolve to {package_urls.len()} package files")?
+  say(f"{names} names in {solved.len()} worlds resolve to {package_urls.len()} package files")?
   let packages = fetch_all(cas, work, package_urls, known_packages(cas)?)?
   for artifact in packages {
     fp"{blobs(cas)}/{artifact.sha256}".copy(to: fp"{repo}/{mirror_path(artifact.url)}")?
   }
-  let seeded = pins(root, arch)?
+  let seeded = store.pins(root, arch)?
   let ctrs = prov_ctrs.pinned(fp"{root}/{CTRS_PIN}", arch)?
   var known: Map[Str] = {}
   for pin in seeded { known[pin.url] = pin.sha256 }
@@ -474,11 +502,68 @@ export proc stage(cas: Path, resolved: Resolved, work: Path, out: Path) -> Resul
     total += artifact.size
   }
   fp"{tree}/{OFFLINE_MAP}".write(json.encode(offline_map(resolved.manifest, STAGED_MOUNT))?)?
-  let _ = out.remove()
+  let part = fp"{out.display()}.part"
+  let _ = part.remove()
   let kib = total / 1024 * 11 / 10 + 65536
   let search = f"{env.get("PATH") ?? ""}:/usr/sbin:/sbin:/opt/homebrew/opt/e2fsprogs/sbin"
-  let made = env ({PATH: search}) { run.capture --text mke2fs -q -F -t ext4 -O "^has_journal" -m 0 -L $STAGED_LABEL -E "root_owner=0:0" -d $tree $out f"{kib}k" }?
+  let made = env ({PATH: search}) { run.capture --text mke2fs -q -F -t ext4 -O "^has_journal" -m 0 -L $STAGED_LABEL -E "root_owner=0:0" -d $tree $part f"{kib}k" }?
   if !made.status.ok { return Err(failed(f"mke2fs cannot build the staged disk: {made.stderr.trim()}")) }
+  part.rename(to: out, overwrite: true)?
   tree.remove()?
   say(f"staged {total / 1048576} MiB for the guest in {out}")
+}
+
+## What a prune of the store kept and removed.
+export type Pruned = {manifests: Int, removed_manifests: Int, removed_blobs: Int}
+
+type Listed = {path: Path, arch: Str, digest: Str, ns: Int}
+
+## Keep the KEEP newest manifests of each architecture and those HELD names by digest, and remove every other manifest and
+## every body no kept manifest lists. A body written in the last hour is kept: a resolution may still be writing its manifest.
+export proc prune(cas: Path, keep: Int, held: List[Str]) -> Result[Pruned, Error] {
+  let dir = fp"{cas}/manifests"
+  if !dir.exists()? { return Ok(Pruned(manifests: 0, removed_manifests: 0, removed_blobs: 0)) }
+  var listed: List[Listed] = []
+  for entry in fs.children(dir, ordered: true)? {
+    let parts = entry.name.split("-")
+    if !entry.name.ends_with(".json") or parts.len() != 2 { continue }
+    listed += [Listed(path: entry.path, arch: parts[0], digest: parts[1].split(".")[0], ns: fs.stat(entry.path, follow_symlinks: false)?.mtime_ns)]
+  }
+  var kept: List[Path] = []
+  var removed_manifests = 0
+  for arch in [item.arch for item in listed].to_set().to_list() {
+    let ordered = [item for item in listed if item.arch == arch] |> sort-by { |each| 0 - each.ns }
+    for index in range(ordered.len()) {
+      let is_held = ordered[index].digest in held
+      if index < keep or is_held {
+        kept += [ordered[index].path]
+      } else {
+        ordered[index].path.remove()?
+        removed_manifests += 1
+      }
+    }
+  }
+  var wanted: Map[Bool] = {}
+  for path in kept {
+    match json.read(path) {
+      Ok(value) => {
+        match value.require(Manifest) {
+          Ok(manifest) => { for artifact in manifest.artifacts { wanted[artifact.sha256] = true } }
+          Err(_) => {}
+        }
+      }
+      Err(_) => {}
+    }
+  }
+  var removed_blobs = 0
+  let kept_blobs = blobs(cas)
+  if kept_blobs.exists()? {
+    let recent = time.now() * 1000000 - 3600000000000
+    for entry in fs.children(kept_blobs, ordered: true)? {
+      if entry.name in wanted or fs.stat(entry.path, follow_symlinks: false)?.mtime_ns > recent { continue }
+      entry.path.remove()?
+      removed_blobs += 1
+    }
+  }
+  Ok(Pruned(manifests: kept.len(), removed_manifests:, removed_blobs:))
 }
