@@ -379,7 +379,10 @@ guest would fetch into exact artifacts, each a URL, a SHA-256 and a size:
   in an unprivileged user namespace, and `sync links`, `sync tools` and
   `sync bridge` run in it for the server and desktop profiles with
   `SYNC_XSH_RECORD_URLS` set. That records every answer sync's fetcher gets:
-  bodies, release feeds, "latest" answers, ETags and refusals.
+  bodies, release feeds, "latest" answers, ETags and refusals. A sync command
+  that fails there is reported as a warning and the rest still run: the guest
+  meets the same refusal, and an answer nothing recorded fails there naming its
+  URL.
 - Build scripts: the URLs `build/*.sh --urls` print for the release each would
   install.
 - Pins: the XSH runtime and library the bootstrap locks pin, and the ctrs

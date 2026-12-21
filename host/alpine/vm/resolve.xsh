@@ -333,6 +333,9 @@ proc record_sync(root: Path, cas: Path, work: Path, arch: Str, apk: Str, options
     let shown = if text.count_chars() > 4000 { text[text.count_chars() - 4000..] } else { text }
     return Err(failed(f"sync failed in the Alpine root (log {log}):\n{shown}{ran.stderr.trim()}"))
   }
+  for line in (ran.stdout + ran.stderr).lines() {
+    if line.starts_with("record: incomplete:") or line.starts_with("✗ ") { say(f"warning: {line}")? }
+  }
   var found: List[Artifact] = []
   let urls = fp"{rootfs}/record/urls"
   if urls.exists()? {
