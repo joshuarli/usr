@@ -15,13 +15,16 @@ exit "$(cat "$HOME/prek-status")"
 
 let source = p".".resolve()?
 
-proc git(rig: Rig, argv: List[Str]) -> Result[xsh_test.Run, Error] {
-  xsh_test.exec(["git"] + argv, rig.repo, overlay: {HOME: rig.home.display(), PATH: rig.path, GIT_CONFIG_NOSYSTEM: "1"},
-                drop: ["XDG_CONFIG_HOME", "GIT_CONFIG_GLOBAL", "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "PREK_HOME"])
+proc git(rig: Rig, argv: List[Str], extra: Map[Str] = {}) -> Result[xsh_test.Run, Error] {
+  var overlay: Map[Str] = {HOME: rig.home.display(), PATH: rig.path, GIT_CONFIG_NOSYSTEM: "1"}
+  for {key, value} in extra { overlay = overlay.set(key, value) }
+  var drop = ["XDG_CONFIG_HOME", "GIT_CONFIG_GLOBAL", "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "PREK_HOME"]
+  if "GH_HOST" not in extra { drop = drop.push("GH_HOST") }
+  xsh_test.exec(["git"] + argv, rig.repo, overlay: overlay, drop: drop)
 }
 
-proc git_ok(rig: Rig, argv: List[Str]) -> Result[Unit, Error] {
-  let done = git(rig, argv)?
+proc git_ok(rig: Rig, argv: List[Str], extra: Map[Str] = {}) -> Result[Unit, Error] {
+  let done = git(rig, argv, extra)?
   xsh_test.same_int(f"git {argv.join(separator: " ")}: {done.err}", done.code, 0)
 }
 
@@ -50,8 +53,8 @@ proc rig_at(root: Path, remote: Str, config: Str, prek: Bool) -> Result[Rig, Err
   Ok(rig)
 }
 
-proc commit(rig: Rig, subject: Str) -> Result[xsh_test.Run, Error] {
-  git(rig, ["commit", "-q", "--allow-empty", "-m", subject])
+proc commit(rig: Rig, subject: Str, extra: Map[Str] = {}) -> Result[xsh_test.Run, Error] {
+  git(rig, ["commit", "-q", "--allow-empty", "-m", subject], extra)
 }
 
 proc calls(rig: Rig) -> Result[Str, Error] {
@@ -147,6 +150,25 @@ proc run_case(name: Str) -> Result[Unit, Error] {
       }
       Ok()
     }
+    "configured-forge-host-activates-owned-hooks" => {
+      let forge_env: Map[Str] = {GH_HOST: "Forge.Example"}
+      let https_rig = rig_at(fp"{root}/forge-https", "https://forge.example/laputa-systems/example", "", true)?
+      xsh_test.same_int("forge default subject", commit(https_rig, "up", forge_env)?.code, 1)?
+      fp"{https_rig.repo}/added".write("x\n")?
+      git_ok(https_rig, ["add", "added"], forge_env)?
+      git_ok(https_rig, ["commit", "-q", "-m", "feat: add a file"], forge_env)?
+      xsh_test.has("forge default config", calls(https_rig)?, f"args: run --config {https_rig.home}/.config/git/prek.toml --stage pre-commit")?
+      xsh_test.same_int("forge host needs GH_HOST", commit(https_rig, "up")?.code, 0)?
+      let ssh_rig = rig_at(fp"{root}/forge-ssh", "git@forge.example:joshuarli/example", CONFIG, false)?
+      xsh_test.same_int("forge ssh subject", commit(ssh_rig, "up", forge_env)?.code, 1)?
+      xsh_test.same_int("forge ssh valid subject", commit(ssh_rig, "feat: add a thing", forge_env)?.code, 0)?
+      let port_rig = rig_at(fp"{root}/forge-port", "https://forge.example:8443/laputa-systems/example", CONFIG, false)?
+      xsh_test.same_int("forge port subject", commit(port_rig, "up", {GH_HOST: "forge.example:8443"})?.code, 1)?
+      let evil_rig = rig_at(fp"{root}/forge-evil", "https://evil.example/laputa-systems/example", CONFIG, false)?
+      xsh_test.same_int("foreign host stays alone", commit(evil_rig, "up", forge_env)?.code, 0)?
+      let invalid_rig = rig_at(fp"{root}/forge-invalid", "https://forge.example/laputa-systems/example", CONFIG, false)?
+      xsh_test.same_int("invalid GH_HOST stays alone", commit(invalid_rig, "up", {GH_HOST: "forge.example/x"})?.code, 0)
+    }
     "real-prek-runs-both-stages-and-leaves-unstaged-edits" => {
       guard let real = process.which("prek") else {
         print "SKIP prek unavailable"
@@ -171,7 +193,8 @@ proc run_case(name: Str) -> Result[Unit, Error] {
 
 let cases = ["subjects-are-checked-without-prek", "staged-files-reach-prek-and-its-failure-stops-the-commit", "pre-push-runs-prek-without-git-variables",
              "other-repositories-are-left-alone", "laputa-systems-clones-without-a-prek-toml-get-the-default",
-             "the-default-refuses-a-malformed-file-outside-fixtures", "every-owned-remote-form-is-checked", "real-prek-runs-both-stages-and-leaves-unstaged-edits"]
+             "the-default-refuses-a-malformed-file-outside-fixtures", "every-owned-remote-form-is-checked", "configured-forge-host-activates-owned-hooks",
+             "real-prek-runs-both-stages-and-leaves-unstaged-edits"]
 var failed = 0
 for name in if args.len() == 0 { cases } else { args } {
   if !xsh_test.report(name, run_case(name)) { failed += 1 }

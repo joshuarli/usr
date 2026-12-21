@@ -5,6 +5,7 @@ use claude_script
 use record
 use runner
 use sync_json_text
+use sync_fetch
 
 ## Raised when the accept command cannot complete for an operational reason.
 export error AcceptError = Failed
@@ -321,6 +322,23 @@ proc origin_host(url: Str) -> Str {
     let ats = text.split("@")
     let rest = ats[ats.len() - 1]
     if ":" in rest { return rest.split(":")[0].lower() }
+  }
+  ""
+}
+
+proc origin_authority(url: Str) -> Str {
+  let text = url.trim()
+  if "://" in text {
+    var authority = text.split("://")[1].split("/")[0]
+    let ats = authority.split("@")
+    authority = ats[ats.len() - 1]
+    return authority.lower()
+  }
+  if "@" in text {
+    let ats = text.split("@")
+    let rest = ats[ats.len() - 1]
+    if ":" in rest { return rest.split(":")[0].lower() }
+    return rest.lower()
   }
   ""
 }
@@ -734,7 +752,19 @@ proc accept_held(run_dir: Path, opts: arguments.AcceptOptions) -> Result[AcceptO
     let origin = origin_slug(origin_url)
     let found_host = origin_host(origin_url)
     if found_host != "" and found_host != "github.com" {
-      errors = errors.push(f"check 3 (repository matches PR and origin): origin host {found_host} is not github.com, which OWNER/REPO#N addresses")
+      let forge = match sync_fetch.forge_host() {
+        Ok(host) => host
+        Err(failure) => {
+          errors = errors.push(f"check 3 (repository matches PR and origin): {failure.message}")
+          ""
+        }
+      }
+      let authority = origin_authority(origin_url)
+      let on_forge = forge != "" and (authority == forge or (":" not in forge and authority == forge + ":443"))
+      if !on_forge {
+        let suffix = if forge != "" { f" or the configured forge {forge}" } else { "" }
+        errors = errors.push(f"check 3 (repository matches PR and origin): origin host {found_host} is not github.com{suffix}, which OWNER/REPO#N addresses")
+      }
     }
     if pr.is_cross_repository {
       errors = errors.push("check 3 (repository matches PR and origin): cross-repository pull requests are refused")

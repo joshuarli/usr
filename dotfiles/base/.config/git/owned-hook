@@ -4,13 +4,72 @@
 set -eu
 event=$1
 shift
+valid_forge_host() {
+    case "$1" in
+        ''|github.com|.*|*.|*..*|-*|*-|*[!a-z0-9.:-]*|*:*:*) return 1 ;;
+    esac
+    case "$1" in
+        *:*)
+            host=${1%:*}
+            port=${1##*:}
+            case "$host" in ''|.*|*.|*..*|-*|*-|*[!a-z0-9.-]*) return 1 ;; esac
+            case "$port" in ''|*[!0-9]*) return 1 ;; esac
+            [ "${#port}" -le 5 ] || return 1
+            ;;
+    esac
+    return 0
+}
+norm_host() {
+    printf '%s' "$1" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]'
+}
+forge_host=$(norm_host "${GH_HOST:-}")
+if [ -n "$forge_host" ] && ! valid_forge_host "$forge_host"; then
+    forge_host=
+fi
+remotes=$(git config --get-regexp '^remote\..*\.url$' 2>/dev/null || true)
+owned_remote=0
+laputa_remote=0
+while read -r remote_line; do
+    remote_url=${remote_line#* }
+    [ -n "$remote_url" ] || continue
+    case "$remote_url" in
+        *://*)
+            rest=${remote_url#*://}
+            authority=${rest%%/*}
+            authority=${authority##*@}
+            hostport=$(norm_host "$authority")
+            case "$rest" in
+                */*) path=${rest#*/} ;;
+                *) path= ;;
+            esac
+            ;;
+        *@*:*)
+            rest=${remote_url#*@}
+            hostport=$(norm_host "${rest%%:*}")
+            path=${rest#*:}
+            ;;
+        *) continue ;;
+    esac
+    host_ok=0
+    case "$hostport" in
+        github.com|github.com:443) host_ok=1 ;;
+        *)
+            if [ -n "$forge_host" ] && [ "$hostport" = "$forge_host" ]; then host_ok=1; fi
+            ;;
+    esac
+    [ "$host_ok" -eq 1 ] || continue
+    case "$path" in
+        laputa-systems/*) owned_remote=1; laputa_remote=1 ;;
+        joshuarli/*) owned_remote=1 ;;
+    esac
+done <<EOF
+$remotes
+EOF
+[ "$owned_remote" -eq 1 ] || exit 0
 config=prek.toml
 if [ ! -f "$config" ]; then
-    remotes=$(git remote -v)
-    case $remotes in
-        *github.com[:/]laputa-systems/*) config=$HOME/.config/git/prek.toml ;;
-        *) exit 0 ;;
-    esac
+    [ "$laputa_remote" -eq 1 ] || exit 0
+    config=$HOME/.config/git/prek.toml
     [ -f "$config" ] || exit 0
 fi
 

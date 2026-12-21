@@ -1,5 +1,5 @@
 ##! Run one sync fetch against the offline fixture map for test_xsh_tools_node.xsh and print one line.
-##! `feed URL` prints `ok TAG...` for sync_release.release_tags, `newest URL` the highest stable tag of the feed fetch_text reads, `fetch URL` `ok BODY` for sync_fetch.get, and `pinned URL DEST SHA256` `ok` for sync_release.download_pinned; each failure prints `err MESSAGE`.
+##! `feed URL` prints `ok TAG...` for sync_release.release_tags, `newest URL` the highest stable tag of the feed fetch_text reads, `fetch URL` `ok BODY` for sync_fetch.get, `https URL DEST` `ok BODY` for sync_fetch.download_https, and `pinned URL DEST SHA256` `ok` for sync_release.download_pinned; each failure prints `err MESSAGE`.
 
 use sync_fetch
 use sync_release
@@ -32,9 +32,17 @@ proc pinned(url: Str, dest: Path, sha256: Str) {
   }
 }
 
+proc https(url: Str, dest: Path) {
+  match sync_fetch.download_https(url, 1048576, dest, 20s, 10s) {
+    Ok(_) => print f"ok {dest.read_text() ?? ""}"
+    Err(failure) => print f"err {failure.message}"
+  }
+}
+
 match args[0] {
   "feed" => feed(args[1])
   "newest" => newest(args[1])
   "fetch" => fetch(args[1])
+  "https" => https(args[1], Path(args[2]))
   else => pinned(args[1], Path(args[2]), args[3])
 }
