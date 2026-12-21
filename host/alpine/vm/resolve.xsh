@@ -254,7 +254,8 @@ proc apk_program(cas: Path, work: Path, arch: Str, main_versions: Map[Str]) -> R
 proc apk_options(repo: Path, arch: Str) -> Result[List[Str], Error] {
   var options = ["--arch", arch, "--no-cache"]
   for repository in REPOSITORIES { options += ["--repository", fp"{repo}/edge/{repository}".display()] }
-  if p"/etc/apk/keys".is_dir()? { options += ["--keys-dir", "/etc/apk/keys"] } else { options += ["--allow-untrusted"] }
+  let keyed = match fs.stat(p"/etc/apk/keys", follow_symlinks: true) { Ok(found) => found.kind == "dir", Err(_) => false }
+  if keyed { options += ["--keys-dir", "/etc/apk/keys"] } else { options += ["--allow-untrusted"] }
   Ok(options)
 }
 
