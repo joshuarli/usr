@@ -237,28 +237,14 @@ setup_alpine() {
             dest=$HOME/usr
         fi
     fi
-    # Advance the checkout before provisioning. A normal checkout with an
-    # upstream fast-forwards; a detached-HEAD bundle clone (the VM journey's
-    # fixture) has no upstream, so refresh its refs instead. Run as the setup
-    # user when root so git metadata stays user-owned.
+    # Fast-forward the checkout from its upstream before provisioning, as the
+    # setup user when root so git metadata stays user-owned.
     fetch_user=${USER_NAME:-josh}
-    update_checkout() {
-        [ "$(GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -C "$dest" rev-parse --abbrev-ref HEAD 2>/dev/null)" != HEAD ]
-    }
     if [ "$(id -u)" -eq 0 ] && [ "$(id -u "$fetch_user" 2>/dev/null || echo 1)" != 0 ]; then
-        su -l -s /bin/sh "$fetch_user" -c "cd '$dest' && GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 sh -ec '
-            if [ \"\$(git rev-parse --abbrev-ref HEAD)\" != HEAD ]; then
-                git pull --ff-only
-            else
-                git fetch --all --tags --prune
-            fi'" ||
+        su -l -s /bin/sh "$fetch_user" -c "cd '$dest' && GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git pull --ff-only" ||
             die "could not update $dest; pull it by hand"
     else
-        if update_checkout; then
-            bootstrap_git -C "$dest" pull --ff-only || die "could not update $dest; pull it by hand"
-        else
-            bootstrap_git -C "$dest" fetch --all --tags --prune || die "could not update $dest; pull it by hand"
-        fi
+        bootstrap_git -C "$dest" pull --ff-only || die "could not update $dest; pull it by hand"
     fi
 
     say 'provisioning Alpine'

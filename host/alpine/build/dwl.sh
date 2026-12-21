@@ -1,8 +1,11 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
+. build/fetch.sh
 version=0.9
 sha=9ba8eed891e096aa4420aa84055e8fc89f7bc85712dc168a6a62238908dd2ff7
+source=https://mirror.17166969.xyz/current/dwl-$version.tar.xz
+packages='make pkgconf patch wayland-dev wayland-protocols libinput-dev libxkbcommon-dev wlroots0.20-dev'
 build_inputs=$(mktemp)
 trap 'rm -f "$build_inputs"' 0
 trap 'rm -f "$build_inputs" || :; trap - HUP; kill -s HUP "$$"' HUP
@@ -19,8 +22,11 @@ target=/usr/local/bin/dwl
 
 case ${1:-} in
 	--version) printf 'dwl %s\n' "$build_version"; exit 0 ;;
+	# shellcheck disable=SC2086
+	--packages) printf '%s\n' $packages; exit 0 ;;
+	--urls) printf '%s\n' "$source"; exit 0 ;;
 	'') ;;
-	*) echo "usage: $0 [--version]" >&2; exit 2 ;;
+	*) echo "usage: $0 [--version|--packages|--urls]" >&2; exit 2 ;;
 esac
 
 if [ -x "$target" ] && [ "$("$target" -v 2>&1)" = "dwl $build_version" ]; then
@@ -28,11 +34,11 @@ if [ -x "$target" ] && [ "$("$target" -v 2>&1)" = "dwl $build_version" ]; then
 	exit 0
 fi
 
-apk add --quiet --virtual .home-dwl-build make pkgconf patch wayland-dev wayland-protocols \
-	libinput-dev libxkbcommon-dev wlroots0.20-dev
+# shellcheck disable=SC2086
+apk add --quiet --virtual .home-dwl-build $packages
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"; apk del --quiet .home-dwl-build' EXIT HUP INT TERM
-wget -q -O "$tmp/dwl.tar.xz" "https://mirror.17166969.xyz/current/dwl-0.9.tar.xz"
+fetch "$source" "$tmp/dwl.tar.xz"
 printf '%s  %s\n' "$sha" "$tmp/dwl.tar.xz" | sha256sum -c -s - || {
 	echo "home: dwl $version source does not match the pinned SHA-256" >&2
 	exit 1

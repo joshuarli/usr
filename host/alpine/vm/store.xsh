@@ -60,3 +60,24 @@ export proc fetch(store: Path, address: Str) -> Result[Str, Error] {
   part.rename(to: kept, overwrite: true)?
   Ok(sha256)
 }
+
+## A file a bootstrap lock pins; NAME is what the guest calls it.
+export type Pin = {name: Str, url: Str, size: Int, sha256: Str}
+
+## The files the bootstrap locks pin for ARCH: the XSH runtime and the buildlib library.
+export proc pins(root: Path, arch: Str) -> Result[List[Pin], Error] {
+  var found: List[Pin] = []
+  for pin in [
+    {name: "xsh", lock: "xsh-runtime.lock", row: f"{arch}-unknown-linux-musl"},
+    {name: "library.zip", lock: "xsh-library.lock", row: "archive"},
+  ] {
+    for line in fp"{root}/bootstrap/{pin.lock}".read_text()?.lines() {
+      let fields = line.split(" ")
+      if fields[0] == pin.row and fields.len() >= 4 {
+        found += [Pin(name: pin.name, url: fields[1], size: fields[2].parse_int() ?? 0, sha256: fields[3])]
+      }
+    }
+  }
+  if found.len() != 2 { return Err(StoreError.Invalid(f"the locks in bootstrap do not each pin one file for {arch}")) }
+  Ok(found)
+}

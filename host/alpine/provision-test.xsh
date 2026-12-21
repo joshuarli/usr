@@ -575,12 +575,19 @@ proc build_env(box: Sand) -> Result[Map[Str], Error] {
   Ok({HOME: fp"{box.dir}/home".display(), TMPDIR: box.dir, PATH: f"{box.bin}:{env.get_or("PATH", "/usr/bin:/bin")?}"})
 }
 
-proc version_of(rig: Rig, box: Sand, name: Str) -> Result[prov_sys.Ran, Error] {
+# Copy the build script NAME and the fetch helper it sources into the box; returns the copied script.
+proc build_script(rig: Rig, box: Sand, name: Str) -> Result[Path, Error] {
   let build = fp"{box.dir}/build"
   build.mkdir(parents: true)?
-  let script = fp"{build}/{name}.sh"
-  script.write(fp"{rig.here}/build/{name}.sh".read_bytes()?, 0o644)?
-  env (build_env(box)?) { exec(box.dir, ["sh", script.display(), "--version"])? }
+  for file in [f"{name}.sh", "fetch.sh"] { fp"{build}/{file}".write(fp"{rig.here}/build/{file}".read_bytes()?, 0o644)? }
+  Ok(fp"{build}/{name}.sh")
+}
+
+proc version_of(rig: Rig, box: Sand, name: Str, overlay: Map[Str] = {}) -> Result[prov_sys.Ran, Error] {
+  let script = build_script(rig, box, name)?
+  var vars = build_env(box)?
+  for entry in overlay { vars[entry.key] = entry.value }
+  env (vars) { exec(box.dir, ["sh", script.display(), "--version"])? }
 }
 
 proc build_version_commands(rig: Rig) -> Result[Unit, Error] {
@@ -598,8 +605,23 @@ proc build_version_commands(rig: Rig) -> Result[Unit, Error] {
     let good = version_of(rig, box, name)?
     expect(good.code == 0, f"{name}: {good.stderr}")?
     same(f"{name} version", good.stdout.trim(), tag)?
+    let staged = fp"{box.dir}/{name}-feed.xml"
+    staged.write(feed)?
+    let repository = if name == "ghostty" { "https://github.com/joshuarli/ghostty" } else { "https://github.com/laputa-systems/chromium-build" }
+    let urls = fp"{box.dir}/{name}-urls.json"
+    var served: Map[Map[Str]] = {}
+    served[f"{repository}/releases.atom"] = {path: staged.display()}
+    urls.write(json.encode(served)?)?
+    fake(box, "curl", "echo 'the network was used' >&2\nexit 7\n")?
+    let offline = version_of(rig, box, name, {SYNC_XSH_OFFLINE_URLS: urls.display()})?
+    expect(offline.code == 0, f"{name}: a staged feed must stand in for the network: {offline.stderr}")?
+    same(f"{name} staged version", offline.stdout.trim(), tag)?
+    urls.write("{}")?
+    let unstaged = version_of(rig, box, name, {SYNC_XSH_OFFLINE_URLS: urls.display()})?
+    let named = f"{repository}/releases.atom is not staged" in unstaged.stderr
+    expect(unstaged.code != 0 and named, f"{name}: an unstaged feed must fail and name it: {unstaged.stderr}")?
   }
-  print "ok: a release feed failure does not return a partial tag"
+  print "ok: a release feed failure does not return a partial tag, and an offline map stands in for the network"
 
   let config = fp"{box.dir}/config"
   config.mkdir()?
@@ -619,10 +641,7 @@ proc build_version_commands(rig: Rig) -> Result[Unit, Error] {
 proc dwl_interrupt(rig: Rig) -> Result[Unit, Error] {
   let box = sand(rig, "dwl-interrupt")?
   let vars = build_env(box)?
-  let build = fp"{box.dir}/build"
-  build.mkdir(parents: true)?
-  let script = fp"{build}/dwl.sh"
-  script.write(fp"{rig.here}/build/dwl.sh".read_bytes()?, 0o644)?
+  let script = build_script(rig, box, "dwl")?
   fake(box, "cat", "printf 'ready\\n' >&2\nsleep 30\n")?
   let log = fp"{box.dir}/stderr.log"
   let home = vars.get("HOME")?

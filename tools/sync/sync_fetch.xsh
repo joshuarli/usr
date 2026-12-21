@@ -1,4 +1,5 @@
 ##! HTTP GET for sync's XSH installers; `SYNC_XSH_OFFLINE_URLS` serves a fixture map instead of the network and refuses any other URL.
+##! `SYNC_XSH_RECORD_URLS` names a directory that keeps what each live request answered, so a later run can replay it offline: every body below `blobs/` by its SHA-256 and one `Recorded` per URL below `urls/`.
 ##! An entry whose body is larger than a request's `max_body_bytes` fails that request; a HEAD request returns the headers with no body.
 ##! A fixture entry may add `etag` for the ETag header, `status_unranged` for the status of a request that sends no Range header, and `authorization` for the exact Authorization header value (empty for none) the request must send or the entry answers status 401. A fixture redirect to another origin drops the Authorization header, as the runtime's `net` does.
 ##!
@@ -12,6 +13,9 @@ export type Response = {status: Int, body: Bytes, url: Str, etag: Str, headers: 
 
 ## A fetch that did not produce a usable response.
 export error FetchError = Status | Offline | Forge
+
+## What a live request answered, as `SYNC_XSH_RECORD_URLS` keeps it. SHA256 and SIZE name the whole body below `blobs/`, or are empty and 0 for a probe that read only the headers. ETAG is the ETag header or empty; STATUS is the non-2xx status the origin answered, or 0.
+export type Recorded = {url: Str, sha256: Str, size: Int, etag: Str, status: Int}
 
 const PROBE_BODY_BYTES = 65536
 const HTTPS_REDIRECTS = 3
@@ -35,6 +39,74 @@ export pure retryable(failure: Error) -> Bool {
 # A request or download with no overall result yet can also start again after a stall: the body is discarded first.
 pure restartable(failure: Error) -> Bool {
   retryable(failure) or failure is NetError.Timeout
+}
+
+# The entry a recorded URL is kept in, or null when nothing is recorded.
+proc record_entry(url: Str) -> Result[Path?, Error] {
+  let dir = env.get_or("SYNC_XSH_RECORD_URLS", "")?
+  return Ok(null) when dir == ""
+  let urls = fp"{dir}/urls"
+  urls.mkdir(parents: true)?
+  Ok(fp"{urls}/{bytes.from_text(url).sha256().hex()}.json")
+}
+
+# A record never loses what an earlier answer for the URL kept: a probe adds its ETag to a kept body, and a body keeps the
+# ETag a probe saw, which a download does not report.
+proc keep(url: Str, sha256: Str, size: Int, etag: Str, status: Int) -> Result[Unit, Error] {
+  let entry = if let found = record_entry(url)? { found } else { return Ok() }
+  var kept = Recorded(url:, sha256:, size:, etag:, status:)
+  if fs.stat(entry, follow_symlinks: false) is Ok(_) {
+    let earlier = json.read(entry)?.require(Recorded)?
+    let seen = if etag != "" { etag } else { earlier.etag }
+    kept = if sha256 == "" and earlier.sha256 != "" {
+      Recorded(url:, sha256: earlier.sha256, size: earlier.size, etag: seen, status: 0)
+    } else {
+      Recorded(url:, sha256:, size:, etag: seen, status:)
+    }
+  }
+  entry.write_atomic(json.encode(kept)?)
+}
+
+# Where a recorded body with this digest is written first, or null when it is already kept.
+proc blob_part(sha256: Str) -> Result[Path?, Error] {
+  let blobs = fp"{env.get_or("SYNC_XSH_RECORD_URLS", "")?}/blobs"
+  blobs.mkdir(parents: true)?
+  return Ok(null) when fs.stat(fp"{blobs}/{sha256}", follow_symlinks: false) is Ok(_)
+  Ok(fp"{blobs}/.{sha256}.{process.current_pid()?}")
+}
+
+proc publish_blob(part: Path, sha256: Str) -> Result[Unit, Error] {
+  part.rename(to: fp"{part.parent()}/{sha256}", overwrite: true)
+}
+
+# Keep the body in FILE under its digest, unless a copy is already kept.
+proc keep_file(url: Str, file: Path, etag: Str) -> Result[Unit, Error] {
+  return Ok() when env.get_or("SYNC_XSH_RECORD_URLS", "")? == ""
+  let sha256 = hash.digest_file(file, "sha256")?.hex()
+  if let part = blob_part(sha256)? {
+    let _ = fs.copy_file(file, part, reflink: "auto")?
+    publish_blob(part, sha256)?
+  }
+  keep(url, sha256, fs.stat(file, follow_symlinks: true)?.size, etag, 0)
+}
+
+proc keep_body(url: Str, body: Bytes, etag: Str) -> Result[Unit, Error] {
+  return Ok() when env.get_or("SYNC_XSH_RECORD_URLS", "")? == ""
+  let sha256 = body.sha256().hex()
+  if let part = blob_part(sha256)? {
+    part.write(body)?
+    publish_blob(part, sha256)?
+  }
+  keep(url, sha256, body.len(), etag, 0)
+}
+
+# Keep the status of a request the origin refused, so an offline replay refuses it the same way.
+proc keep_refusal(url: Str, failure: Error) -> Result[Unit, Error] {
+  match failure {
+    NetError.Status {status} => { if (status ?? 0) != 0 { return keep(url, "", 0, "", status ?? 0) } }
+    else => {}
+  }
+  Ok()
 }
 
 proc retry_pause(tries: Int) -> Result[Unit, Error] {
@@ -243,7 +315,10 @@ proc send(url: Str, max_body_bytes: Int, ranged: Bool, method: Str, timeout: Dur
     match net.request({url: url, method: method, max_body_bytes: max_body_bytes, fail_status: true, connect_timeout: CONNECT_TIMEOUT, timeout: timeout, headers: sent}) {
       Ok(found) => { response = found }
       Err(failure) => {
-        if tries >= DOWNLOAD_ATTEMPTS or !restartable(failure) { return Err(failure) }
+        if tries >= DOWNLOAD_ATTEMPTS or !restartable(failure) {
+          keep_refusal(url, failure)?
+          return Err(failure)
+        }
         retry_pause(tries)?
       }
     }
@@ -255,6 +330,7 @@ proc send(url: Str, max_body_bytes: Int, ranged: Bool, method: Str, timeout: Dur
     headers = headers.push(Header(name: header.name, value: header.value))
     if etag == "" and header.name.lower() == "etag" { etag = header.value.trim() }
   }
+  if ranged or method == "HEAD" { keep(url, "", 0, etag, 0)? } else { keep_body(url, final_response.body, etag)? }
   Ok(Response(status: final_response.status, body: final_response.body, url: final_response.effective_url, etag: etag, headers: headers))
 }
 
@@ -312,9 +388,12 @@ proc fetch_to(url: Str, max_body_bytes: Int, dest: Path, idle: Duration) -> Resu
     tries += 1
     match net.download({url: url, dest: dest, max_body_bytes: max_body_bytes, fail_status: true, connect_timeout: CONNECT_TIMEOUT,
                         tls_timeout: idle, headers_timeout: idle, body_idle_timeout: idle, headers: sent}) {
-      Ok(_) => return Ok()
+      Ok(_) => return keep_file(url, dest, "")
       Err(failure) => {
-        if tries >= DOWNLOAD_ATTEMPTS or !restartable(failure) { return Err(failure) }
+        if tries >= DOWNLOAD_ATTEMPTS or !restartable(failure) {
+          keep_refusal(url, failure)?
+          return Err(failure)
+        }
         match dest.remove() {
           Ok(_) => {}
           Err(_) => {}
@@ -361,12 +440,15 @@ export proc download_https(url: Str, max_body_bytes: Int, dest: Path, timeout: D
           locations = [header.value for header in found.headers if header.name.lower() == "location"]
         }
         Err(failure) => {
-          if tries >= DOWNLOAD_ATTEMPTS or !retryable(failure) { return Err(forge_failure(failure, target)?) }
+          if tries >= DOWNLOAD_ATTEMPTS or !retryable(failure) {
+            keep_refusal(url, failure)?
+            return Err(forge_failure(failure, target)?)
+          }
           retry_pause(tries)?
         }
       }
     }
-    return Ok() when status < 300 or status >= 400
+    return keep_file(url, dest, "") when status < 300 or status >= 400
     return Err(FetchError.Status(f"more than {HTTPS_REDIRECTS} redirects from {url}")) when hops == HTTPS_REDIRECTS
     return Err(FetchError.Status(f"redirect from {target} names no location")) when locations.len() != 1
     target = https_location(target, locations[0])?

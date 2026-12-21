@@ -8,7 +8,8 @@ use guest
 use vm_qemu
 use checkpoint
 use journey
-use resolved
+use resolve
+use store
 
 error VmTest = Failed(message: Str)
 
@@ -18,6 +19,10 @@ const DISK_GIB = 32
 const GUEST_MEMORY_MIB = 4096
 # A graphics card and a keyboard, for the desktop's session.
 const DESKTOP_DEVICES = ["-device", "virtio-gpu-pci", "-device", "qemu-xhci", "-device", "usb-kbd"]
+# Where josh gets npm's recorded cache.
+const NPM_STAGED = "/home/josh/.cache/npm-staged"
+# Where the guest serves resolve.REPLAYED_ORIGIN from.
+const REPLAY = "/run/replay"
 # Identity material removed before a checkpoint is captured. The journey keeps
 # its test passwords, so this is the identity half of disk.xsh's seal step.
 const SEAL_IDENTITY = [
@@ -205,28 +210,93 @@ proc begin_from(rig: guest.Rig, store: Path, plan: StagePlan) -> Result[Unit, Er
   Ok(())
 }
 
+# The commands that give a guest the staged disk: mounted read-only, and sync's offline map in the console shell's
+# environment, which the provisioning commands it runs inherit.
+pure staged_commands() -> List[Str] {
+  let mount = resolve.STAGED_MOUNT
+  [f"modprobe ext4 2>/dev/null; mkdir -p {mount} && {{ mountpoint -q {mount} || mount -t ext4 -o ro \"$(findfs LABEL={resolve.STAGED_LABEL})\" {mount}; }}",
+   f"export SYNC_XSH_OFFLINE_URLS={mount}/{resolve.OFFLINE_MAP}"]
+}
+
+# The commands that put the rest of the guest's provisioning on the staged disk, once its checkout exists: the pinned XSH
+# runtime and library seeded for root and josh, the offline curl, and npm's recorded cache unpacked for josh.
+pure setup_commands(pins: List[store.Pin], arch: Str, resolved: resolve.Resolved) -> List[Str] {
+  var assets = ""
+  for pin in pins {
+    let name = if pin.name == "xsh" { "SYNC_XSH_ASSET" } else { "SYNC_XSH_LIBRARY_ASSET" }
+    assets = assets + f"{name}={resolve.STAGED_MOUNT}/blobs/{pin.sha256} "
+  }
+  let usr = "/home/josh/usr"
+  let seed = f"{assets}sh {usr}/bootstrap/xsh-library-run {arch}-unknown-linux-musl {usr}/bootstrap/xsh-runtime.lock {usr}/bootstrap/xsh-library.lock --startup >/dev/null"
+  var commands = [seed, f"su josh -c 'cd ~ && {seed}'", f"install -m 755 {usr}/{resolve.OFFLINE_CURL} /usr/local/bin/curl"]
+  for artifact in resolve.npm_cache(resolved.manifest) {
+    commands += [f"su josh -c 'mkdir -p {NPM_STAGED} && tar -xf {resolve.STAGED_MOUNT}/blobs/{artifact.sha256} -C {NPM_STAGED}'"]
+  }
+  commands
+}
+
+# The commands that serve the staged artifacts of resolve.REPLAYED_ORIGIN at its own name, over TLS with a certificate made
+# here and trusted only by what is told of it, for the client that downloads from it.
+pure replay_commands(resolved: resolve.Resolved) -> List[Str] {
+  let origin = resolve.REPLAYED_ORIGIN
+  let prefix = f"https://{origin}/"
+  var commands = [f"mkdir -p {REPLAY}/www && openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN={origin} -addext subjectAltName=DNS:{origin} -keyout {REPLAY}/key.pem -out {REPLAY}/cert.pem 2>/dev/null"]
+  for artifact in resolved.manifest.artifacts {
+    let below = resolve.staged_path(artifact)
+    if artifact.url.starts_with(prefix) and below != "" {
+      let served = f"{REPLAY}/www/{artifact.url[prefix.count_chars()..]}"
+      commands += [f"mkdir -p \"$(dirname '{served}')\" && ln -sf {resolve.STAGED_MOUNT}/{below} '{served}'"]
+    }
+  }
+  commands + [f"grep -q ' {origin}$' /etc/hosts || echo '127.0.0.1 {origin}' >> /etc/hosts",
+              f"cd {REPLAY}/www && {{ setsid openssl s_server -quiet -accept 443 -cert {REPLAY}/cert.pem -key {REPLAY}/key.pem -WWW </dev/null >{REPLAY}/log 2>&1 & echo $! > {REPLAY}/pid; }}; cd /",
+              f"export NODE_EXTRA_CA_CERTS={REPLAY}/cert.pem"]
+}
+
+# Stop serving resolve.REPLAYED_ORIGIN and forget its name, so the checkpoint keeps neither.
+pure unreplay_commands() -> List[Str] {
+  [f"kill \"$(cat {REPLAY}/pid 2>/dev/null)\" 2>/dev/null; rm -rf {REPLAY}; unset NODE_EXTRA_CA_CERTS; hosts=$(grep -v ' {resolve.REPLAYED_ORIGIN}$' /etc/hosts); printf '%s\\n' \"$hosts\" > /etc/hosts"]
+}
+
+# STAGED_COMMANDS, and npm pointed at its recorded cache and kept offline.
+pure environment_commands(resolved: resolve.Resolved) -> List[Str] {
+  var commands = staged_commands()
+  if !resolve.npm_cache(resolved.manifest).is_empty() { commands += [f"export npm_config_cache={NPM_STAGED}/npm npm_config_offline=true"] }
+  commands
+}
+
+proc prepare(rig: guest.Rig, commands: List[Str]) -> Result[Unit, Error] {
+  for command in commands { guest.must(rig, command)? }
+  Ok()
+}
+
 proc install_stage(rig: guest.Rig, iso: Path, store: Path, plan: StagePlan, head: Str, replace: Bool, marks: List[Str]) -> Result[List[Str], Error] {
   let started = time.monotonic()?
   check_memory()?
-  guest.install(rig, iso)?
+  guest.install(rig, iso, staged_commands())?
   boot(rig)?
   guest.login(rig)?
+  # setup-disk comments out repositories below /media in the installed system.
+  guest.must(rig, f"printf '%s\\n' {rig.mirror}/edge/main {rig.mirror}/edge/community > /etc/apk/repositories")?
   seal_identity(rig)?
   poweroff(rig)?
   let _ = publish_checkpoint(rig, store, plan, head, replace)?
   record("install", marks, started)
 }
 
-proc server_stage(rig: guest.Rig, store: Path, plan: StagePlan, head: Str, replace: Bool, marks: List[Str]) -> Result[List[Str], Error] {
+proc server_stage(rig: guest.Rig, store: Path, plan: StagePlan, head: Str, replace: Bool, environment: List[Str], setup: List[Str], replay: List[Str], marks: List[Str]) -> Result[List[Str], Error] {
   let started = time.monotonic()?
   boot(rig)?
   guest.login(rig)?
   fresh_identity(rig, "server")?
   guest.must(rig, "awk '$2 == \"/\" && $3 == \"xfs\" { found = 1 } END { exit !found }' /proc/mounts")?
-  guest.must(rig, "layout=$(blkid) && printf '%s\\n' \"$layout\" && case \"$layout\" in *'TYPE=\"ext4\"'*) false ;; esac")?
+  guest.must(rig, "layout=$(blkid | grep -v 'LABEL=\"staged\"') && printf '%s\\n' \"$layout\" && case \"$layout\" in *'TYPE=\"ext4\"'*) false ;; esac")?
   guest.mount_share(rig)?
-  guest.must(rig, "apk add -q git curl", 600000)?
-  guest.must(rig, "su josh -c 'cd ~ && git clone -q /media/share/usr.bundle usr && git -C usr remote set-url origin https://github.com/joshuarli/usr'")?
+  prepare(rig, environment)?
+  guest.must(rig, f"apk add -q {resolve.JOURNEY_PACKAGES.join(" ")}", 600000)?
+  guest.must(rig, "su josh -c 'cd ~ && git clone -q -o bundle /media/share/usr.bundle usr && cd usr && git remote add origin https://github.com/joshuarli/usr && git checkout -q -b journey && git config branch.journey.remote bundle && git config branch.journey.merge HEAD'")?
+  prepare(rig, setup)?
+  prepare(rig, replay)?
   guest.must(rig, "cp /etc/apk/world /root/world.before")?
   if guest.run_code(rig, "INSTALL_MODE=desktop USER_NAME=josh sh /home/josh/usr/host/alpine/install.sh > /root/nopass.log 2>&1")? == 0 {
     return Err(fail("install accepted a user without a password"))
@@ -277,25 +347,29 @@ proc server_stage(rig: guest.Rig, store: Path, plan: StagePlan, head: Str, repla
       guest.login(rig)?
       guest.must(rig, "grep -qw tsc=nowatchdog /proc/cmdline")?
       guest.must(rig, "test \"$(cat /proc/sys/net/ipv4/tcp_congestion_control)\" = bbr && test \"$(cat /proc/sys/net/core/default_qdisc)\" = fq")?
-      guest.must(rig, "INSTALL_MODE=server USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh server", 120000)?
       guest.mount_share(rig)?
+      prepare(rig, environment)?
+      guest.must(rig, "INSTALL_MODE=server USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh server", 120000)?
     } else {
       say("TCG guest lacks constant/nonstop TSC; skipping the TSC boot assertions")?
       guest.must(rig, "INSTALL_MODE=server USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh server", 120000)?
       guest.must(rig, "mkdir -p /media/share && mount -t vfat -o ro /dev/vdb1 /media/share")?
     }
   }
+  prepare(rig, unreplay_commands())?
   seal_identity(rig)?
   poweroff(rig)?
   let _ = publish_checkpoint(rig, store, plan, head, replace)?
   record("server", marks, started)
 }
 
-proc desktop_stage(rig: guest.Rig, store: Path, plan: StagePlan, head: Str, replace: Bool, marks: List[Str]) -> Result[List[Str], Error] {
+proc desktop_stage(rig: guest.Rig, store: Path, plan: StagePlan, head: Str, replace: Bool, environment: List[Str], replay: List[Str], marks: List[Str]) -> Result[List[Str], Error] {
   let started = time.monotonic()?
   boot(rig)?
   guest.login(rig)?
   fresh_identity(rig, "desktop")?
+  prepare(rig, environment)?
+  prepare(rig, replay)?
   guest.must(rig, "grep -q '^tty0::respawn' /etc/inittab || echo 'tty0::respawn:/sbin/getty 38400 tty0' >> /etc/inittab")?
   if guest.run_code(rig, "INSTALL_MODE=desktop USER_NAME=josh sh /home/josh/usr/host/alpine/install.sh > /root/tty0.log 2>&1")? == 0 {
     return Err(fail("install accepted a tty0 getty that shares tty1"))
@@ -312,26 +386,7 @@ proc desktop_stage(rig: guest.Rig, store: Path, plan: StagePlan, head: Str, repl
   guest.must(rig, "grep -qx 'echo unmanaged' /etc/profile.d/home-session.sh && cmp /etc/apk/world /root/world.server")?
   guest.must(rig, "rm /etc/profile.d/home-session.sh")?
   let managed = "/usr/local/bin/dwl /usr/local/bin/ghostty-custom /usr/local/share/home/ghostty-custom.tag /usr/local/bin/home-session /usr/local/bin/sudo /etc/init.d/home-runtime /etc/conf.d/home-runtime /etc/profile.d/home-session.sh /etc/clang*/clang.cfg /etc/clang*/clang++.cfg"
-  var desktop_ok = false
-  for attempt in range(2) {
-    let log = if attempt == 0 { "/root/install.log" } else { "/root/install-retry.log" }
-    let install_cmd = f"INSTALL_MODE=desktop USER_NAME=josh sh /home/josh/usr/host/alpine/install.sh > {log} 2>&1 || {{ cat {log}; false; }}"
-    print f"vm: + {install_cmd}"
-    let reply = vm.console_run(fp"{rig.work}/serial.sock", install_cmd, time.monotonic()? + 2400000 * 1000000)?
-    if reply.status == 0 {
-      desktop_ok = true
-      if attempt > 0 { say("desktop install recovered on retry; first failure kept in /root/install.log")? }
-      break
-    }
-    let shown = guest.failure_tail(reply.text)
-    if attempt == 0 {
-      say("desktop install attempt failed (transient network?); retrying")?
-      print $shown
-    } else {
-      return Err(fail(f"desktop install failed twice\n{shown}"))
-    }
-  }
-  if !desktop_ok { return Err(fail("desktop install failed twice")) }
+  guest.must(rig, "INSTALL_MODE=desktop USER_NAME=josh sh /home/josh/usr/host/alpine/install.sh > /root/install.log 2>&1 || { cat /root/install.log; su josh -c 'cd ~/usr && sh sync tools' 2>&1 | tail -80; false; }", 2400000)?
   verify_desktop(rig)?
   guest.must(rig, f"stat -c '%n %Y %a' {managed} > /root/mtimes && cp /etc/apk/world /root/world.first")?
   guest.must(rig, "INSTALL_MODE=desktop USER_NAME=josh sh /home/josh/usr/host/alpine/install.sh > /root/rerun.log 2>&1 || { cat /root/rerun.log; false; }", 1200000)?
@@ -339,6 +394,7 @@ proc desktop_stage(rig: guest.Rig, store: Path, plan: StagePlan, head: Str, repl
   guest.must(rig, "sh /home/josh/usr/host/alpine/provision.sh plan desktop > /root/plan.log; cat /root/plan.log; ! grep -E '^  (apply|conflict) ' /root/plan.log | grep -v -E ' (apk-index|tailscale) '", 600000)?
   guest.must(rig, f"stat -c '%n %Y %a' {managed} | cmp - /root/mtimes && cmp /etc/apk/world /root/world.first")?
   guest.must(rig, "sha256sum -c -s /root/baseline")?
+  prepare(rig, unreplay_commands())?
   seal_identity(rig)?
   poweroff(rig)?
   let _ = publish_checkpoint(rig, store, plan, head, replace)?
@@ -427,12 +483,6 @@ pure plan_of(plans: Plans, stage: journey.Stage) -> StagePlan {
   if stage == .Installed { plans.installed } else if stage == .Server { plans.server } else { plans.desktop }
 }
 
-pure with_inputs(base: Map[Str], extra: Map[Str]) -> Map[Str] {
-  var merged = base
-  for entry in extra { merged[entry.key] = entry.value }
-  merged
-}
-
 proc store_path(root: Path) -> Path {
   let from_env = (env.get("VM_CHECKPOINT_STORE") ?? "").trim()
   if from_env == "" { fp"{root}/.work/tmp/vm-checkpoints" } else { fp"{from_env}" }
@@ -454,33 +504,88 @@ proc prune_store(store: Path, keep: Int, refs: List[Str]) -> Result[Unit, Error]
   Ok()
 }
 
+# Where resolutions are kept: VM_RESOLVED_STORE, else the checkout's scratch.
+proc resolved_store(root: Path) -> Path {
+  let from_env = (env.get("VM_RESOLVED_STORE") ?? "").trim()
+  if from_env == "" { fp"{root}/.work/tmp/vm-resolved" } else { fp"{from_env}" }
+}
+
+# What steers resolution for ARCH: a change to it resolves the inputs anew.
+proc pinned(root: Path, arch: Str) -> Result[List[store.Pin], Error] {
+  store.pins(root, arch)
+}
+
+proc resolution_basis(root: Path, arch: Str) -> Result[Str, Error] {
+  tree_digest(root, journey.RESOLVE_FILES + journey.SYNC_FILES + [journey.arch_packages(arch)])
+}
+
+# The resolution the guest consumes: the newest the store holds for this basis, or a new one when FRESH asks for it or
+# the store has none. Only a Linux host of the guest's architecture resolves; any other host takes the newest.
+proc resolution(root: Path, cas: Path, arch: Str, fresh: Bool, work: Path) -> Result[resolve.Resolved, Error] {
+  let basis = resolution_basis(root, arch)?
+  let able = resolve.can_resolve(arch)?
+  if !fresh or !able {
+    if let found = resolve.newest(cas, arch, basis)? {
+      say(f"consuming resolution {found.digest} ({found.manifest.artifacts.len()} artifacts)")?
+      return Ok(found)
+    }
+  }
+  if !able { return Err(fail(f"{cas} holds no resolution of this checkout for {arch}: run sh host/alpine/tests/vm.sh resolve on a Linux {arch} host and copy its store here")) }
+  resolve.resolve(root, cas, arch, basis, journey.arch_packages(arch), fp"{work}/resolve")
+}
+
+# The staged disk of RESOLVED in WORK, built when it is not there; the disks of other resolutions are removed.
+proc staged_disk(cas: Path, resolved: resolve.Resolved, work: Path) -> Result[Path, Error] {
+  let image = fp"{work}/staged-{resolved.digest}.img"
+  for entry in fs.children(work, ordered: true)? {
+    if entry.name.starts_with("staged-") and entry.name != image.name() { entry.path.remove()? }
+  }
+  if !image.exists()? { resolve.stage(cas, resolved, work, image)? }
+  Ok(image)
+}
+
+proc prune_resolved(cas: Path, keep: Int, held: List[Str]) -> Result[Unit, Error] {
+  let pruned = resolve.prune(cas, keep, held)?
+  say(f"prune: kept {pruned.manifests} resolutions, removed {pruned.removed_manifests} and {pruned.removed_blobs} unlisted artifacts")?
+  Ok()
+}
+
+# The guest's architecture: VM_ARCH, else the host's.
+proc journey_arch() -> Result[Str, Error] {
+  let arch_env = (env.get("VM_ARCH") ?? "").trim()
+  if arch_env == "" { Ok(vm.host_target()?.arch) } else { Ok(arch_env) }
+}
+
 proc journey_run(here: Path, root: Path, store: Path, start: journey.Start) -> Result[Int, Error] {
   let fresh = start == journey.Fresh
-  let arch_env = (env.get("VM_ARCH") ?? "").trim()
-  let arch = if arch_env == "" { vm.host_target()?.arch } else { arch_env }
+  let arch = journey_arch()?
   let target = vm.qemu_target(system.uname()?.sysname, arch)?
   let work = fp"{root}/.work/vm-{arch}"
   let config = vm.qemu_config(target)?
   let firmware = vm.firmware(config)?
   let started = time.monotonic()?
-  let rig = guest.Rig(work: work, arch: arch, config: config, firmware: firmware, mirror: "", root_password: ROOT_PW,
-                      user_password: USER_PW, nic: guest.NIC, devices: DESKTOP_DEVICES)
   let status = run.capture --text git -C $root status --porcelain -- ":(exclude).work"?
   if status.stdout.trim() != "" { return Err(fail("commit changes first; the VM provisions HEAD")) }
+  work.mkdir(parents: true)?
+  let cas = resolved_store(root)
+  let resolved = resolution(root, cas, arch, fresh, work)?
+  let staged = staged_disk(cas, resolved, work)?
+  let environment = environment_commands(resolved)
+  let setup = setup_commands(pinned(root, arch)?, arch, resolved)
+  let rig = guest.Rig(work: work, arch: arch, config: config, firmware: firmware, mirror: f"{resolve.STAGED_MOUNT}/alpine",
+                      root_password: ROOT_PW, user_password: USER_PW, nic: guest.OFFLINE_NIC,
+                      devices: DESKTOP_DEVICES + ["-drive", f"file={vm.qemu_option_value(staged.display())},format=raw,if=virtio,readonly=on"])
   let iso = guest.ensure_iso(rig)?
   setup_work(rig, here)?
   let head = (run.text git -C $root rev-parse "HEAD"?).trim()
   let usr_sha = bytes.from_text(f"{head}\n").sha256().hex()
-  let packages = resolved.apk_indexes(guest.MIRROR, arch, fp"{work}/resolve")?
-  let releases = resolved.releases(root, arch)?
-  say(f"resolved {packages.keys().len()} package indexes and {releases.keys().len()} release artifacts")?
   let answers_sha = sha_file(fp"{root}/{journey.ANSWERS_FILE}")?
   let driver_sha = tree_digest(root, journey.DRIVER_FILES)?
   let qemu_sha = sha_file(config.qemu)?
   let code_sha = sha_file(firmware.code)?
   let vars_sha = sha_file(firmware.vars)?
   let iso_sha = sha_file(iso)?
-  var installed_inputs: Map[Str] = with_inputs({}, packages)
+  var installed_inputs: Map[Str] = {resolved: resolved.digest}
   installed_inputs["answers"] = answers_sha
   installed_inputs["installer"] = sha_file(fp"{root}/host/setup.sh")?
   installed_inputs["driver"] = driver_sha
@@ -493,7 +598,7 @@ proc journey_run(here: Path, root: Path, store: Path, start: journey.Start) -> R
   let installed = StagePlan(name: "installed", key: installed_key, inputs: installed_inputs)
   let sync_sha = tree_digest(root, journey.SYNC_FILES)?
   let dotfiles_sha = tree_digest(root, journey.DOTFILE_FILES)?
-  var server_inputs: Map[Str] = with_inputs({}, packages)
+  var server_inputs: Map[Str] = {resolved: resolved.digest}
   server_inputs[checkpoint.BASE_INPUT] = installed_key
   server_inputs["answers"] = answers_sha
   server_inputs["driver"] = driver_sha
@@ -506,7 +611,7 @@ proc journey_run(here: Path, root: Path, store: Path, start: journey.Start) -> R
   server_inputs["firmware.vars"] = vars_sha
   let server_key = checkpoint.checkpoint_key("server", arch, .Private, server_inputs)?
   let server = StagePlan(name: "server", key: server_key, inputs: server_inputs)
-  var desktop_inputs: Map[Str] = with_inputs(packages, releases)
+  var desktop_inputs: Map[Str] = {resolved: resolved.digest}
   desktop_inputs[checkpoint.BASE_INPUT] = server_key
   desktop_inputs["answers"] = answers_sha
   desktop_inputs["driver"] = driver_sha
@@ -546,6 +651,7 @@ proc journey_run(here: Path, root: Path, store: Path, start: journey.Start) -> R
     }
   }
   if let stage = begin { begin_from(rig, store, plan_of(plans, stage))? }
+  let replay = replay_commands(resolved)
   var marks: List[Str] = []
   if begin == null {
     prepare_fresh_disk(rig)?
@@ -553,11 +659,11 @@ proc journey_run(here: Path, root: Path, store: Path, start: journey.Start) -> R
     begin_from(rig, store, installed)?
   }
   if begin == null or begin == journey.Installed {
-    marks = server_stage(rig, store, server, head, fresh, marks)?
+    marks = server_stage(rig, store, server, head, fresh, environment, setup, replay, marks)?
     begin_from(rig, store, server)?
   }
   if begin != journey.Desktop {
-    marks = desktop_stage(rig, store, desktop, head, fresh, marks)?
+    marks = desktop_stage(rig, store, desktop, head, fresh, environment, replay, marks)?
     begin_from(rig, store, desktop)?
   }
   marks = graphical(rig, marks)?
@@ -568,6 +674,10 @@ proc journey_run(here: Path, root: Path, store: Path, start: journey.Start) -> R
   match retention(null) {
     Ok(keep) => {
       match prune_store(store, keep, [installed_key, server_key, desktop_key]) {
+        Ok(_) => {}
+        Err(failure) => say(f"prune skipped: {failure.message}")?
+      }
+      match prune_resolved(cas, keep, [resolved.digest]) {
         Ok(_) => {}
         Err(failure) => say(f"prune skipped: {failure.message}")?
       }
@@ -586,7 +696,15 @@ proc main() -> Result[Int, Error] {
   let store = store_path(root)
   match request {
     journey.Prune(asked) => {
-      prune_store(store, retention(asked)?, [])?
+      let keep = retention(asked)?
+      prune_store(store, keep, [])?
+      prune_resolved(resolved_store(root), keep, [])?
+      Ok(0)
+    }
+    journey.Resolve => {
+      let arch = journey_arch()?
+      let work = fp"{root}/.work/vm-{arch}"
+      let _ = resolve.resolve(root, resolved_store(root), arch, resolution_basis(root, arch)?, journey.arch_packages(arch), fp"{work}/resolve")?
       Ok(0)
     }
     journey.Export(handoff) => {

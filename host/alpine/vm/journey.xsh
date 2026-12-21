@@ -13,13 +13,13 @@ export enum Start { Fresh, Newest, From(Stage) }
 export type Handoff = {checkpoint: Str, directory: Str}
 
 ## What a command line asks for.
-export enum Request { Run(Start), Prune(Int?), Export(Handoff) }
+export enum Request { Run(Start), Resolve, Prune(Int?), Export(Handoff) }
 
 ## How many checkpoints of each stage and architecture a prune keeps unless told otherwise.
 export const DEFAULT_KEEP = 2
 
 ## What the command line accepts.
-export const USAGE = "usage: vm.sh [--from installed|server|desktop] [--fresh]\n       vm.sh prune [--keep N]\n       vm.sh export KEY DIRECTORY"
+export const USAGE = "usage: vm.sh [--from installed|server|desktop] [--fresh]\n       vm.sh resolve\n       vm.sh prune [--keep N]\n       vm.sh export KEY DIRECTORY"
 
 ## The name a stage's checkpoint carries.
 export pure stage_name(stage: Stage) -> Str {
@@ -48,6 +48,10 @@ export pure parse_options(words: List[Str], ci: Bool) -> Result[Request, Error] 
     let keep = words[2].parse_int() ?? 0
     if keep < 1 { return Err(usage(f"--keep must be a number of at least 1, not {words[2]}")) }
     return Ok(Prune(keep))
+  }
+  if words.len() > 0 and words[0] == "resolve" {
+    if words.len() != 1 { return Err(usage("resolve takes no arguments")) }
+    return Ok(Resolve)
   }
   if words.len() > 0 and words[0] == "export" {
     if words.len() != 3 { return Err(usage("export takes a checkpoint key and a directory")) }
@@ -104,6 +108,7 @@ export const SERVER_FILES = [
 export const DESKTOP_FILES = [
   "host/alpine/packages-desktop.txt",
   "host/alpine/build/dwl.sh",
+  "host/alpine/build/fetch.sh",
   "host/alpine/build/ghostty.sh",
   "host/alpine/build/helium.sh",
   "host/alpine/config/dwl-relative-tags.patch",
@@ -121,6 +126,7 @@ export const SYNC_FILES = [
   "bootstrap/xsh-runtime.lock",
   "bootstrap/xsh-library.lock",
   "tools/sync",
+  "harnesses.json",
 ]
 ## The dotfiles the guest links.
 export const DOTFILE_FILES = ["dotfiles"]
@@ -131,8 +137,21 @@ export const DRIVER_FILES = [
   "host/alpine/vm/vm_qemu.xsh",
   "host/alpine/vm/checkpoint.xsh",
   "host/alpine/vm/journey.xsh",
-  "host/alpine/vm/resolved.xsh",
+  "host/alpine/vm/resolve.xsh",
+  "host/alpine/vm/record.sh",
+  "host/alpine/vm/offline-curl.sh",
   "host/alpine/tests/vm.xsh",
+]
+## What steers resolution beside the sync tool and the architecture's package list: a change resolves the inputs anew.
+export const RESOLVE_FILES = [
+  "host/alpine/vm/resolve.xsh",
+  "host/alpine/vm/record.sh",
+  "host/alpine/vm/offline-curl.sh",
+  "host/alpine/vm/guest.xsh",
+  "host/alpine/prov_ctrs.xsh",
+  "host/alpine/packages.txt",
+  "host/alpine/packages-desktop.txt",
+  "host/alpine/build",
 ]
 ## Files that are digested apart from the lists above: the installer answers.
 export const ANSWERS_FILE = "host/alpine/vm/answers"
