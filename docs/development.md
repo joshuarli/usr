@@ -65,6 +65,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | `export-cookies` | on macOS `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh export-cookies` |
 | `pk` process picker | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh pk`, `sh -n dotfiles/base/.local/bin/pk`, `dash -n dotfiles/base/.local/bin/pk`, and `shellcheck -s sh dotfiles/base/.local/bin/pk` |
 | `spkill` safe pkill | `sh dotfiles/xsh-test.sh spkill` |
+| `agent-admit` host resource admission | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh agent-admit` |
 | DeepSeek launcher | `sh dotfiles/dsh-launcher-test.sh` and `shellcheck -s sh dotfiles/base/.local/bin/dsh dotfiles/dsh-launcher-test.sh` |
 | Claude API launcher | `sh dotfiles/claude-api-test.sh` and `shellcheck -s sh dotfiles/base/.local/bin/claude-api dotfiles/claude-api-test.sh` |
 | Claude gateway launcher (`claude-ds`) | `sh dotfiles/claude-gateways-test.sh` |

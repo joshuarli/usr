@@ -16,6 +16,13 @@ retain ownership of their launchers. No PATH search or binary renaming is
 needed. Programs launched with an absolute binary path, or from a GUI that
 does not inherit this PATH, bypass the shims.
 
+The `claude`, `codex` and `pi` shims start the client through
+`agent-admit --session`. On a host with the experimental cgroup tree each new
+session runs in its own budgeted leaf, and a full budget stops the launch with
+exit 75; elsewhere the client starts directly. See
+[host admission](host-admission.md) for the budgets and the `USR_ADMISSION=off`
+opt-out.
+
 The switches cover `claude`, `codex`, `copilot`, `pi`, `opencode`,
 `devin`, `agy`, `fx`, `muse` and `dsh`. A disabled command exits before starting
 the client. Sync omits its default installation, login probes and managed

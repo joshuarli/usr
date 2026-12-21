@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url"
 import { isBannedModel } from "./policy.ts"
 import { assertBridgeEnabled, bridgeDelegationEnabled, assertCodexBridgeWorkerEnabled, codexBridgeWorkerEnabled, type HarnessSwitches } from "./harnesses.ts"
 import { workerEnvironment } from "./worker-env.ts"
+import { awaitAdmission, workerCommand } from "./admission.ts"
 const children = new Map<number, ChildProcess>()
 type ExitStatus = { pid: number; code: number | null; signal: NodeJS.Signals | null }
 const CRASH_SIGNALS = new Set(["SIGABRT", "SIGBUS", "SIGFPE", "SIGILL", "SIGSEGV", "SIGSYS", "SIGTRAP", "SIGXCPU", "SIGXFSZ"])
@@ -74,8 +75,10 @@ export function startCodex(request: LaunchRequest, switches?: HarnessSwitches): 
   delete env.OPENAI_API_KEY
   delete env.CODEX_API_KEY
   try {
-    const invocation = plannedCommand("codex", args, request.planned_run)
-    const child = spawn(invocation.executable, invocation.args, { cwd: directory, env, detached: true, stdio: ["ignore", stdout, stderr] })
+    const planned = plannedCommand("codex", args, request.planned_run)
+    const leaf = "bridge-codex-" + suffix
+    const invocation = workerCommand(planned.executable, planned.args, leaf, logDirectory, env)
+    const child = spawn(invocation.executable, invocation.args, { cwd: directory, env: invocation.env, detached: true, stdio: ["ignore", stdout, stderr] })
     const pid = child.pid
     child.on("error", (error) => {
       if (pid !== undefined) children.delete(pid)
@@ -87,6 +90,7 @@ export function startCodex(request: LaunchRequest, switches?: HarnessSwitches): 
       children.delete(pid)
     })
     if (pid === undefined) throw new Error("Cannot start Codex")
+    awaitAdmission(pid, invocation, "See " + errors + ".")
     children.set(pid, child)
     child.unref()
     return { pid, output, errors, started_at: request.planned_run?.started_at ?? new Date().toISOString(), proc_start: processStartTime(pid) }

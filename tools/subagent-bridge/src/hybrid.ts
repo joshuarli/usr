@@ -35,6 +35,7 @@ import { beforeDeadline, deadlineTimeout, steerCleanup, steerDeadline, SteerDead
 import { workerEnvironment, contributorAllowed, contributorModel } from "./worker-env.ts"
 import { questionNotice, questionsForSession, replyToQuestion } from "./pi-supervisor.ts"
 import { ownerRecordStatus } from "./owner-record.ts"
+import { HostAdmissionError, HostBudgetBusyError } from "./admission.ts"
 export type RoutedTier = BridgeTier
 export type { Scope } from "./scope.ts"
 const TERMINATION_WAIT_MS = 2000
@@ -348,6 +349,10 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
   }
   /** No route was admitted and no worker process was started, so the worktree lease can be released. */
   class NothingAdmittedError extends Error {}
+  /** The host's admission launcher refused or never started the worker, so no route can start one now. */
+  function notAdmittedByHost(error: unknown): boolean {
+    return error instanceof HostBudgetBusyError || error instanceof HostAdmissionError
+  }
   class PiUnavailableError extends NothingAdmittedError {}
   /** The final Codex route of a codex-last plan, taken only when every earlier route is unavailable or failed before edits. */
   function fallbackToCodex(s: Session, plan: RootPlan, reason: string, detail?: unknown): Session {
@@ -430,6 +435,7 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
       } catch (error) {
         if (selection.providerID === "openrouter")
           await releaseOpenRouterProbe(s.cwd, { executor: "pi", providerID: selection.providerID, id: selection.id })
+        if (notAdmittedByHost(error)) throw error
         if (error instanceof PreAdmissionError) {
           if (plan.kind === "codex-last" && codexBridgeWorkerEnabled(switches)) transition(s, { executor: "codex", selection: plan.codex })
           save(s)
@@ -464,7 +470,7 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
   }
   async function admitOrRelease(s: Session, leaseDir: string, admit: () => Promise<Session>): Promise<void> {
     try { await admit() } catch (error) {
-      if (error instanceof NothingAdmittedError || error instanceof PreAdmissionError) {
+      if (error instanceof NothingAdmittedError || error instanceof PreAdmissionError || notAdmittedByHost(error)) {
         try { releaseWorktree(leaseDir, s.cwd, s.id) } catch (releaseError) {
           throw new Error(String(error) + "; the worktree lease was not released: " + String(releaseError), { cause: error })
         }
@@ -766,7 +772,10 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
           ...(admitting_parent === undefined ? {} : { admitting_parent }) }
         const leaseDir = stateDir(dir)
         await claimAdmission(s, leaseDir)
-        activateProcess(s, target, launch(s, target, prompt(s)))
+        await admitOrRelease(s, leaseDir, async () => {
+          activateProcess(s, target, launch(s, target, prompt(s)))
+          return s
+        })
         s.attempts = 1
         save(s)
         return admission(s)

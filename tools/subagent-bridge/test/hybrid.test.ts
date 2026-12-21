@@ -273,6 +273,7 @@ test("Codex availability requires the executable behind a PATH shim", async () =
       copyFileSync(new URL(`../../../bootstrap/${name}`, import.meta.url), join(checkout, "bootstrap", name))
     }
     symlinkSync(checker, join(bin, "harness-enabled"))
+    writeFileSync(join(bin, "agent-admit"), '#!/bin/sh\nwhile [ "$1" != -- ]; do shift; done\nshift\nexec "$@"\n', { mode: 0o755 })
     process.env.SYNC_XSH_CACHE = process.env.SYNC_XSH_CACHE ?? join(previous.XDG_CACHE_HOME ?? join(previous.HOME ?? "", ".cache"), "usr-xsh")
     process.env.HOME = f.root
     process.env.PATH = shims + ":" + previous.PATH

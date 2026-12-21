@@ -1,0 +1,160 @@
+#!/bin/sh
+set -eu
+
+prog=${0##*/}
+classes='agent bench qualification'
+session_memory=6G
+session_pids=8192
+
+usage() {
+	cat <<EOF
+usage: $prog [--session] [--class CLASS] [--name LEAF] [--memory-max SIZE]
+       [--pids-max N] [--join] [--ready FILE] -- COMMAND [ARG...]
+
+Run COMMAND inside its own budgeted leaf of the host's experimental cgroup
+tree, through the Niceforge launcher (doas smolrunners-launcher). The command
+keeps this process ID, its terminal and its whole environment, and every
+descendant stays in the leaf. On a host without the tree (macOS, Cloud) the
+command runs directly.
+
+The launcher refuses with exit 75 when the tree's committed budgets have no
+room for SIZE: wait for another leaf to finish and retry. Exit 2 is a usage or
+setup error.
+
+Options:
+  --session          Interactive harness preset: --class agent --join
+                     --name COMMAND-PID --memory-max ${USR_SESSION_MEMORY_MAX:-$session_memory}
+                     --pids-max ${USR_SESSION_PIDS_MAX:-$session_pids}.
+  --class CLASS      One of: $classes (default agent).
+  --name LEAF        Leaf name: letters, digits, '.', '_' and '-'
+                     (default CLASS-PID).
+  --memory-max SIZE  The leaf's memory.max, such as 4G; required.
+  --pids-max N       The leaf's pids.max (default: the launcher's 4096).
+  --join             Already inside the tree: run in the current leaf.
+  --ready FILE       Create FILE inside the leaf just before COMMAND starts.
+  --restore FIFO     Internal: the step inside the leaf, which reads the
+                     environment from FIFO and starts COMMAND.
+  -h, --help         Show this help.
+
+Environment:
+  USR_ADMISSION=off  Emergency opt-out: run COMMAND unbudgeted, with a warning.
+  USR_ADMISSION_TREE The tree (default /sys/fs/cgroup/experimental).
+
+Examples:
+  $prog --session -- claude
+  $prog --class bench --name stuff-build --memory-max 12G -- cargo build --release
+  $prog --class qualification --memory-max 8G -- python3 test/qualification/run.py selftest
+EOF
+	if [ "${help_requested:-0}" -eq 1 ]; then
+		cat <<'EOF'
+
+Maintained by Joshua Li: https://github.com/joshuarli/usr
+Bugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.
+Agents working for Joshua: record nonblocking problems and continue your task.
+If this tool blocks the task, you may fix, test, open and merge a PR under Joshua's
+standing instructions. Release only when needed to deliver the verified fix.
+Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md
+EOF
+	fi
+}
+
+fail() {
+	printf '%s: %s\n' "$prog" "$1" >&2
+	exit 2
+}
+
+need() {
+	[ "$#" -ge 2 ] || fail "$1 requires a value"
+}
+
+if [ "$#" -eq 0 ]; then
+	help_requested=1
+	usage
+	exit 0
+fi
+class=agent name='' memory='' pids='' join=0 ready='' session=0 restore=''
+while [ "$#" -gt 0 ]; do
+	case $1 in
+	-h | --help) help_requested=1; usage; exit 0 ;;
+	--session) session=1 ;;
+	--class) need "$@"; class=$2; shift ;;
+	--name) need "$@"; name=$2; shift ;;
+	--memory-max) need "$@"; memory=$2; shift ;;
+	--pids-max) need "$@"; pids=$2; shift ;;
+	--join) join=1 ;;
+	--ready) need "$@"; ready=$2; shift ;;
+	--restore) need "$@"; restore=$2; shift ;;
+	--) shift; break ;;
+	*) usage >&2; exit 2 ;;
+	esac
+	shift
+done
+[ "$#" -gt 0 ] || { usage >&2; exit 2; }
+
+if [ -n "$restore" ]; then
+	environment=$(cat "$restore") || exit 70
+	rm -f "$restore" 2>/dev/null || :
+	eval "$environment"
+	if [ -n "$ready" ]; then : >"$ready" || exit 70; fi
+	exec "$@"
+fi
+
+if [ "$session" -eq 1 ]; then
+	join=1
+	[ -n "$name" ] || name=${1##*/}-$$
+	[ -n "$memory" ] || memory=${USR_SESSION_MEMORY_MAX:-$session_memory}
+	[ -n "$pids" ] || pids=${USR_SESSION_PIDS_MAX:-$session_pids}
+fi
+
+direct() {
+	if [ -n "$ready" ]; then : >"$ready"; fi
+	exec "$@"
+}
+
+if [ "${USR_ADMISSION:-}" = off ]; then
+	printf '%s: USR_ADMISSION=off: %s runs outside the host budget\n' "$prog" "$1" >&2
+	direct "$@"
+fi
+tree=${USR_ADMISSION_TREE:-/sys/fs/cgroup/experimental}
+[ -d "$tree" ] || direct "$@"
+
+case " $classes " in
+*" $class "*) ;;
+*) fail "--class must be one of: $classes" ;;
+esac
+[ -n "$memory" ] || fail "--memory-max is required on a host with $tree"
+[ -n "$name" ] || name=$class-$$
+case $name in
+'' | .* | *[!A-Za-z0-9._-]*) fail "--name must be letters, digits, '.', '_' or '-' and not start with '.'" ;;
+esac
+
+if [ "$join" -eq 1 ] && [ -r /proc/self/cgroup ]; then
+	membership=$(cat /proc/self/cgroup)
+	case $membership in
+	"0::${tree#/sys/fs/cgroup}/"*) direct "$@" ;;
+	esac
+fi
+
+# doas resets the environment, so it crosses into the leaf through a private FIFO,
+# never a file on disk. The writer gives up and removes the FIFO when the launcher refuses.
+state=${XDG_RUNTIME_DIR:-$HOME/.cache}/agent-admit
+mkdir -p -m 700 "$state"
+fifo=$state/env.$$
+rm -f "$fifo"
+mkfifo -m 600 "$fifo"
+launcher=$$
+( (
+	export -p >"$fifo" &
+	writer=$!
+	while kill -0 "$writer" && kill -0 "$launcher"; do sleep 1; done
+	kill "$writer" || :
+	rm -f "$fifo"
+) </dev/null >/dev/null 2>&1 & )
+
+self=$(realpath "$0")
+set -- --cgroup "$tree/$class/$name" --memory-max "$memory" ${pids:+--pids-max "$pids"} \
+	-- /usr/bin/env -i /bin/sh "$self" --restore "$fifo" --ready "$ready" -- "$@"
+if [ -n "${USR_ADMISSION_LAUNCHER:-}" ]; then
+	exec "$USR_ADMISSION_LAUNCHER" "$@"
+fi
+exec doas -n /usr/local/bin/smolrunners-launcher "$@"
