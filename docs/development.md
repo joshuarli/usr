@@ -211,3 +211,9 @@ Workflows use the same tooling the fleet ships, so CI exercises it:
 - Other tools: `laputa-systems/buildlib/setup` with a tools lock.
 
 Do not add third-party toolchain-setup actions such as `dtolnay/rust-toolchain`. If the fleet's path lacks something a workflow needs, file it against the owning tool, following `~/.agents/instructions/owned-tools.md`.
+
+## Niceforge
+
+`.niceforge/workflows/ci.yml` runs the Ubuntu `ci` job's fresh-home `sh sync`, `make lint` and the bridge development install on a Niceforge runner, a linux/arm64 Debian VM, beside the unchanged GitHub workflows, with `checkpoints: job-end`. `.niceforge/toolchain` installs node from `tools/sync/tools.lock.json` through `bootstrap/buildlib-run` and caches it as one archive keyed by that lock and `bootstrap/python.lock`. The sealed checkout has no `.git`, so `.niceforge/git-index` commits the sealed files to a fresh repository, and `.niceforge/ci` runs each step as `node` with its home in `/home/node/ci-home`, outside `/workspace`, because a `cache-save` step lists every path under `/workspace` and fails once the synced home is in it.
+
+`make test` is not ported. GitHub runs it on x86_64, and the parity fixtures under `tools/sync/fixtures/` record x86_64 release names and digests, so `xsh-tools-bundles`, `xsh-tools-pi` and `xsh-tools-node` fail on arm64; `ci-campaign` also needs `nc`. The macOS job needs macOS. Niceforge refuses to seal the `bin -> ../.local/bin` symlink because it leaves the tree, so a push of this tree dispatches nothing; the workflow is proved on a commit that drops it.

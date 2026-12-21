@@ -1,0 +1,85 @@
+version: 1
+
+workflow:
+  name: ci
+  timeout: 60m
+  env:
+    TERM: dumb
+
+on:
+  manual: {}
+  push: {}
+
+runner:
+  platform: linux/arm64
+
+runtime:
+  world: .niceforge/.smolworld
+  runner-machine: runner
+  workspace: /workspace
+
+jobs:
+  ci:
+    target:
+      platform: linux/arm64
+    timeout: 55m
+    checkpoints: job-end
+    steps:
+      - id: checkout
+        name: Check out the sealed commit
+        uses: niceforge/checkout
+      - id: restore
+        name: Restore the toolchain archive
+        cache-restore:
+          namespace: toolchain
+          paths:
+            - /cache/toolchain
+          files:
+            - tools/sync/tools.lock.json
+            - bootstrap/python.lock
+          dimensions:
+            - runner.platform
+      - id: toolchain
+        name: Install the pinned toolchain
+        shell: bash
+        timeout: 15m
+        run: sh .niceforge/toolchain install
+        outputs: [fresh]
+      - id: git-index
+        name: Index the sealed files for git
+        shell: bash
+        timeout: 5m
+        run: runuser -u node -- env HOME=/home/node sh .niceforge/git-index
+      - id: sync
+        name: Run sync with a fresh home
+        shell: bash
+        timeout: 20m
+        run: sh .niceforge/ci sync
+      - id: lint
+        name: make lint
+        shell: bash
+        timeout: 10m
+        run: sh .niceforge/ci lint
+      - id: bridge
+        name: Install the bridge development tooling
+        shell: bash
+        timeout: 10m
+        run: sh .niceforge/ci bridge
+      - id: pack
+        name: Archive the toolchain
+        if: steps.toolchain.outputs.fresh == 'true'
+        shell: bash
+        timeout: 10m
+        run: sh .niceforge/toolchain pack
+      - id: save
+        name: Save the toolchain archive
+        if: steps.toolchain.outputs.fresh == 'true'
+        cache-save:
+          namespace: toolchain
+          paths:
+            - /cache/toolchain
+          files:
+            - tools/sync/tools.lock.json
+            - bootstrap/python.lock
+          dimensions:
+            - runner.platform
