@@ -300,15 +300,26 @@ proc malformed(rig: Rig) -> Result[Unit, Error] {
 proc decoding() -> Result[Unit, Error] {
   expect("text stays as it is", text.decoded(bytes.from_text("aé€😀")) == "aé€😀")?
   expect("each byte that is no text is replaced", text.decoded(bytes.from_ints([255, 97, 195, 195, 169, 240, 159, 152, 237, 160, 128])?) == "\u{FFFD}a\u{FFFD}é\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}")?
+  # The suites of this repository run side by side, so how fast this machine is changes while this test runs. Sixteen
+  # calls on a piece and one call on sixteen pieces are timed next to each other, and the quickest of up to three rounds
+  # counts. Time that grows with the square of the length makes the one call sixteen times slower.
   let bad = bytes.from_ints([255 for _ in range(65536)])?
-  var spent: List[Int] = []
-  for times in [1, 16] {
-    let data = bytes.concat([bad for _ in range(times)])
-    let began = time.monotonic()?
-    expect("all of it is decoded", text.decoded(data).byte_len() == data.len() * 3)?
-    spent += [time.monotonic()? - began]
+  let whole = bytes.concat([bad for _ in range(16)])
+  expect("all of it is decoded", text.decoded(whole).byte_len() == whole.len() * 3)?
+  var apart = 0
+  var together = 0
+  for round in range(3) {
+    var began = time.monotonic()?
+    for _ in range(16) { let _ = text.decoded(bad) }
+    let pieces = time.monotonic()? - began
+    began = time.monotonic()?
+    let _ = text.decoded(whole)
+    let one = time.monotonic()? - began
+    if round == 0 or pieces < apart { apart = pieces }
+    if round == 0 or one < together { together = one }
+    if together < apart * 6 { break }
   }
-  expect(f"sixteen times as much takes about sixteen times as long: {spent[0]} and {spent[1]}", spent[1] < spent[0] * 40)?
+  expect(f"sixteen times as much takes about sixteen times as long: {apart} for sixteen pieces and {together} for one", together < apart * 6)?
   print "ok: decoding is exact, and takes time in proportion"
   Ok()
 }
