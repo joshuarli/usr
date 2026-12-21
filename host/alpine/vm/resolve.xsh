@@ -28,7 +28,7 @@ export const SCHEMA = 1
 export const REPOSITORIES = ["main", "community"]
 ## What setup-alpine installs for the journey's answers, in the live system and on the disk, beside the package lists.
 export const INSTALLER_PACKAGES = ["alpine-base", "busybox-mdev-openrc", "doas", "dosfstools", "e2fsprogs", "grub-efi", "linux-firmware-none", "linux-stable", "openssl", "sfdisk", "xfsprogs"]
-## What only boots the guest, which the Alpine root sync runs in does without.
+# What only boots the guest, which the Alpine root sync runs in does without.
 const BOOT_PACKAGES = ["linux-stable", "linux-firmware-none", "grub-efi"]
 ## What the journey installs before it provisions.
 export const JOURNEY_PACKAGES = ["git", "curl"]
