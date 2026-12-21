@@ -3,6 +3,9 @@
 const PIECE_BYTES = 1024
 const REPLACEMENT = "\u{FFFD}"
 const DELETE = 127
+# Bytes that can start a character of two to four bytes.
+const FIRST_LEAD = 194
+const LAST_LEAD = 244
 # Control characters that take two bytes, the first of which is 194.
 const FIRST_WIDE = 128
 const LAST_WIDE = 159
@@ -29,18 +32,28 @@ export pure decoded(data: Bytes) -> Str {
       continue
     }
     let end = if at + PIECE_BYTES < data.len() { at + PIECE_BYTES } else { data.len() }
-    var start = at
     while at < end {
-      let width = width_at(data, at)
-      if width > 0 {
+      let start = at
+      while at < end {
+        let lead = data.byte_at(at) ?? 0
+        if lead < 128 {
+          at += 1
+          continue
+        }
+        if lead < FIRST_LEAD or lead > LAST_LEAD { break }
+        let width = width_at(data, at)
+        if width == 0 { break }
         at += width
-        continue
       }
-      out += [data.slice(start, at - start).utf8() ?? "", REPLACEMENT]
-      at += 1
-      start = at
+      if at > start { out += [data.slice(start, at - start).utf8() ?? ""] }
+      let lost = at
+      while at < end {
+        let lead = data.byte_at(at) ?? 0
+        if lead < 128 or (lead >= FIRST_LEAD and lead <= LAST_LEAD and width_at(data, at) > 0) { break }
+        at += 1
+      }
+      if at > lost { out += [[REPLACEMENT for _ in range(at - lost)].join("")] }
     }
-    out += [data.slice(start, at - start).utf8() ?? ""]
   }
   out.join("")
 }
