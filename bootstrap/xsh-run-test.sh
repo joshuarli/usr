@@ -236,3 +236,96 @@ tamper_stamp "$stamped_digest $stamped_size $stamped_rest/"
 tamper_stamp "$stamped_digest $stamped_size"
 tamper_stamp ''
 printf 'xsh-run stamp tests passed\n'
+
+# Forge routing for the pinned runtime fetch: GH_HOST rewrites owned github.com URLs
+# and selects the enterprise token, while GitHub defaults and third parties stay unchanged.
+mkdir -p "$work/forge-bin"
+printf '#!/bin/sh\nexit 0\n' > "$work/forge-asset"
+chmod 700 "$work/forge-asset"
+forge_size=$(wc -c < "$work/forge-asset")
+forge_size=$((forge_size + 0))
+forge_digest=$(sha256sum < "$work/forge-asset")
+forge_digest=${forge_digest%% *}
+printf 'x86_64-unknown-linux-musl https://github.com/laputa-systems/xsh/releases/download/release-test/xsh-test %s %s 0000000000000000000000000000000000000000\n' "$forge_size" "$forge_digest" > "$work/forge.lock"
+printf '%s\n' '#!/bin/sh' 'out=' 'url=' 'header=' 'while [ "$#" -gt 0 ]; do' '  case "$1" in' '    --output|-o) out=$2; shift 2 ;;' '    --header|-H) header=$2; shift 2 ;;' '    --connect-timeout|--retry|--max-time|--proto|--proto-redir|--max-filesize) shift 2 ;;' '    -*) shift ;;' '    *) url=$1; shift ;;' '  esac' 'done' 'printf "url=%s\nheader=%s\n" "$url" "${header-}" >> "$CURL_LOG"' 'cp "$FORGE_ASSET" "$out"' > "$work/forge-bin/curl"
+chmod 700 "$work/forge-bin/curl"
+run_forge() {
+    case "$shell" in
+        'busybox sh') set -- busybox sh ;;
+        'bash --posix') set -- bash --posix ;;
+        *) set -- "$shell" ;;
+    esac
+    "$@" "$root/bootstrap/xsh-run" "$target" "$work/forge.lock" ignored
+}
+forge_log=$work/forge-curl.log
+(
+    unset SYNC_XSH_ASSET GH_HOST GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN GITHUB_TOKEN GH_TOKEN
+    SYNC_XSH_CACHE=$work/cache-forge CURL_LOG=$forge_log FORGE_ASSET=$work/forge-asset
+    PATH=$work/forge-bin:$PATH
+    export SYNC_XSH_CACHE CURL_LOG FORGE_ASSET PATH
+    GH_HOST=Forge.Example
+    GH_ENTERPRISE_TOKEN='forge-tok'
+    GITHUB_TOKEN='gh-tok'
+    export GH_HOST GH_ENTERPRISE_TOKEN GITHUB_TOKEN
+    run_forge
+)
+[ "$(tr '\n' '|' < "$forge_log")" = "url=https://forge.example/laputa-systems/xsh/releases/download/release-test/xsh-test|header=Authorization: Bearer forge-tok|" ] || {
+    printf 'xsh-run forge fetch did not route to the forge with its token\n' >&2
+    cat "$forge_log" >&2
+    exit 1
+}
+github_log=$work/github-curl.log
+for gh in '' github.com; do
+    : > "$github_log"
+    (
+        unset SYNC_XSH_ASSET GH_HOST GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN GITHUB_TOKEN GH_TOKEN
+        SYNC_XSH_CACHE=$work/cache-github CURL_LOG=$github_log FORGE_ASSET=$work/forge-asset
+        PATH=$work/forge-bin:$PATH
+        export SYNC_XSH_CACHE CURL_LOG FORGE_ASSET PATH
+        GH_HOST=$gh
+        GH_ENTERPRISE_TOKEN='forge-tok'
+        GITHUB_TOKEN='gh-tok'
+        export GH_HOST GH_ENTERPRISE_TOKEN GITHUB_TOKEN
+        run_forge
+    )
+    [ "$(tr '\n' '|' < "$github_log")" = "url=https://github.com/laputa-systems/xsh/releases/download/release-test/xsh-test|header=|" ] || {
+        printf 'xsh-run github fetch did not stay unauthenticated on github.com for GH_HOST=%s\n' "$gh" >&2
+        cat "$github_log" >&2
+        exit 1
+    }
+    rm -rf "$work/cache-github"
+done
+fallback_log=$work/fallback-curl.log
+(
+    unset SYNC_XSH_ASSET GH_HOST GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN GITHUB_TOKEN GH_TOKEN
+    SYNC_XSH_CACHE=$work/cache-fallback CURL_LOG=$fallback_log FORGE_ASSET=$work/forge-asset
+    PATH=$work/forge-bin:$PATH
+    export SYNC_XSH_CACHE CURL_LOG FORGE_ASSET PATH
+    GH_HOST=forge.example
+    GITHUB_ENTERPRISE_TOKEN='fallback-tok'
+    GITHUB_TOKEN='gh-tok'
+    export GH_HOST GITHUB_ENTERPRISE_TOKEN GITHUB_TOKEN
+    run_forge
+)
+[ "$(tr '\n' '|' < "$fallback_log")" = "url=https://forge.example/laputa-systems/xsh/releases/download/release-test/xsh-test|header=Authorization: Bearer fallback-tok|" ] || {
+    printf 'xsh-run forge fetch did not use GITHUB_ENTERPRISE_TOKEN as fallback\n' >&2
+    exit 1
+}
+bad_log=$work/bad-curl.log
+if (
+    unset SYNC_XSH_ASSET GH_HOST GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN GITHUB_TOKEN GH_TOKEN
+    SYNC_XSH_CACHE=$work/cache-bad CURL_LOG=$bad_log FORGE_ASSET=$work/forge-asset
+    PATH=$work/forge-bin:$PATH
+    export SYNC_XSH_CACHE CURL_LOG FORGE_ASSET PATH
+    GH_HOST=forge.example/x
+    export GH_HOST
+    run_forge
+) 2>/dev/null; then
+    printf 'xsh-run accepted an invalid GH_HOST\n' >&2
+    exit 1
+fi
+[ ! -e "$bad_log" ] || {
+    printf 'xsh-run fetched despite an invalid GH_HOST\n' >&2
+    exit 1
+}
+printf 'xsh-run forge tests passed\n'

@@ -68,7 +68,7 @@ try {
   }
   const files = readdirSync(join(root, "test")).filter((name) => name.endsWith(".test.ts")).sort()
   testChild = spawn(process.execPath, ["--import", "./.dev/lib/node_modules/tsx/dist/loader.mjs", "--test", ...files.map((name) => join("test", name))], {
-    cwd: root, env: { ...process.env, TSX_TSCONFIG_PATH: "tsconfig.tsx.json" }, stdio: "inherit",
+    cwd: root, env: { ...process.env, TSX_TSCONFIG_PATH: "tsconfig.tsx.json", USR_ADMISSION: "off" }, stdio: "inherit",
   })
   const status = await new Promise((resolve, reject) => {
     testChild.once("error", reject)

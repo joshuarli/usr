@@ -2298,6 +2298,23 @@ proc test_accept_repo_and_branch_safety(launcher: Path, scratch: Path) -> Result
   let wrong_host = run_accept(launcher, r, [], {})?
   assert_eq_int("accept refuses an origin on another host", wrong_host.code, 3)?
   assert_true("origin host mismatch is named", "origin host example.com is not github.com" in wrong_host.stderr)?
+  let wrong_host_forge = run_accept(launcher, r, [], {GH_HOST: "forge.example"})?
+  assert_eq_int("accept refuses another host even when a forge is configured", wrong_host_forge.code, 3)?
+  assert_true("configured forge is named in the refusal", "origin host example.com is not github.com or the configured forge forge.example" in wrong_host_forge.stderr)?
+
+  write_default_view(r)?
+  let _ = git_checked(git_env, ["-C", r.lane.display(), "remote", "set-url", "origin", "https://forge.example/owner/repo.git"])?
+  let _ = git_checked(git_env, ["-C", r.lane.display(), "config", "--add", "url." + r.origin.display() + ".insteadOf", "https://forge.example/owner/repo.git"])?
+  let forge_origin = run_accept(launcher, r, ["--dry-run"], {GH_HOST: "forge.example"})?
+  assert_eq_int("accept allows the configured forge origin", forge_origin.code, 0)?
+  let unconfigured_forge = run_accept(launcher, r, ["--dry-run"], {})?
+  assert_eq_int("accept refuses the forge origin when GH_HOST is unset", unconfigured_forge.code, 3)?
+  assert_true("unconfigured forge origin is named", "origin host forge.example is not github.com" in unconfigured_forge.stderr)?
+  let _ = git_checked(git_env, ["-C", r.lane.display(), "remote", "set-url", "origin", "https://forge.example/other/repo.git"])?
+  let _ = git_checked(git_env, ["-C", r.lane.display(), "config", "--add", "url." + r.origin.display() + ".insteadOf", "https://forge.example/other/repo.git"])?
+  let wrong_repo = run_accept(launcher, r, ["--dry-run"], {GH_HOST: "forge.example"})?
+  assert_eq_int("accept refuses a forge origin naming another repository", wrong_repo.code, 3)?
+  assert_true("forge repository mismatch is named", "does not match origin other/repo" in wrong_repo.stderr)?
   let _ = git_checked(git_env, ["-C", r.lane.display(), "remote", "set-url", "origin", "https://github.com/owner/repo.git"])?
 
   write_gh_files_full(r, r.head_sha, r.base_sha, "OPEN", false, "MERGEABLE", ACCEPT_PASSING_CHECKS, r.branch, false, "owner/repo", "feat/lane")?

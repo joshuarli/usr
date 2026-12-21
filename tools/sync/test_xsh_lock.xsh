@@ -11,6 +11,7 @@ const REFUSED_WHEELS = "XshLockTests.test_library_refuses_a_wheel_without_sync_m
 const ARCHIVE = "XshLockTests.test_library_rows_pin_the_archive_and_its_untested_modules"
 const REFUSED_ARCHIVE = "XshLockTests.test_library_refuses_an_archive_without_sync_modules"
 const REDIRECT = "XshLockTests.test_a_redirect_to_plain_http_is_refused_and_the_old_lock_kept"
+const FORGE = "XshLockTests.test_forge_routes_owned_lock_downloads_and_keeps_lock_urls_host_neutral"
 const TAG = "release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 const LIBRARY_TAG = "release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 const LIBRARY_DOWNLOADS = "https://github.com/laputa-systems/buildlib/releases/download"
@@ -106,11 +107,13 @@ proc wheel(modules: Map[Bytes], record: Map[Str]? = null) -> Result[Bytes, Error
 
 type Ran = {code: Int, err: Str, lock: Path}
 
-proc run_lock(c: xp.Case, offline: Offline, kind: Str, release_name: Str) -> Result[Ran, Error] {
+proc run_lock(c: xp.Case, offline: Offline, kind: Str, release_name: Str, extra: Map[Str] = {}) -> Result[Ran, Error] {
   let mapping = fp"{c.root}/urls.json"
   mapping.write(json.encode(offline.served)?)?
   let lock = fp"{c.root}/{kind}.lock"
-  let found = xp.environment(c.root, {SYNC_XSH_OFFLINE_URLS: mapping.display()})?
+  var variables: Map[Str] = {SYNC_XSH_OFFLINE_URLS: mapping.display()}
+  for {key, value} in extra { variables = variables.set(key, value) }
+  let found = xp.environment(c.root, variables)?
   let ran = xp.run_script(fp"{xp.source()?}/xsh_lock.xsh", [kind, release_name, "--lock", lock.display()], found, xp.repository()?)?
   Ok(Ran(code: ran.code, err: ran.err, lock: lock))
 }
@@ -200,6 +203,50 @@ proc library_refuses_a_bad_archive(c: xp.Case) -> Result[Unit, Error] {
   refused_with("an invalid release tag", run_lock(c, fresh(c), "library", "release-latest")?, "not a release version: release-latest")
 }
 
+proc forge_routes_owned_lock_downloads_and_keeps_lock_urls_host_neutral(c: xp.Case) -> Result[Unit, Error] {
+  let forge = "https://forge.example"
+  let forge_env: Map[Str] = {GH_HOST: "forge.example", GH_ENTERPRISE_TOKEN: "forge-tok", GITHUB_TOKEN: "gh-tok", GH_TOKEN: "gh-tok"}
+  var served: Map[Any] = {}
+  var expected: List[Str] = []
+  for index in range(TARGETS.len()) {
+    let name = f"xsh-{TAG}-{SUFFIXES[index]}"
+    let url = f"{DOWNLOADS}/{TAG}/{name}"
+    let forge_url = f"{forge}/laputa-systems/xsh/releases/download/{TAG}/{name}"
+    let asset = bytes.from_text(f"#!xsh {TARGETS[index]}")
+    let digest = hash.sha256(asset).hex()
+    let asset_file = fp"{c.root}/forge-asset-{index}"
+    asset_file.write(asset)?
+    let sidecar_file = fp"{c.root}/forge-sidecar-{index}"
+    sidecar_file.write(f"{digest}  {name}\n")?
+    served = served.set(forge_url, {path: asset_file.display(), authorization: "Bearer forge-tok"})
+    served = served.set(forge_url + ".sha256", {path: sidecar_file.display(), authorization: "Bearer forge-tok"})
+    expected = expected.push(f"{TARGETS[index]} {url} {asset.len()} {digest} aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
+  }
+  let runtime_offline = Offline(root: c.root, served: served, count: 0)
+  let runtime_ran = run_lock(c, runtime_offline, "runtime", TAG, forge_env)?
+  xp.expect(runtime_ran.code == 0, f"forge runtime lock exited {runtime_ran.code}: {runtime_ran.err}")?
+  xp.same_json("forge runtime rows are host-neutral", lines_of(runtime_ran.lock)?, expected)?
+  runtime_ran.lock.remove()?
+  let refused = run_lock(c, runtime_offline, "runtime", TAG, forge_env.set("GH_ENTERPRISE_TOKEN", "wrong"))?
+  refused_with("forge refused credential", refused, "https://forge.example answered HTTP status 401")?
+  # The library archive follows the same forge route while its lock row keeps the github.com URL.
+  let names = SYNC_MODULES + ["readiness.xsh"]
+  let archive = archive_of(names)?
+  let archive_file = fp"{c.root}/forge-library.zip"
+  archive_file.write(archive)?
+  let github_url = f"{LIBRARY_DOWNLOADS}/{LIBRARY_TAG}/buildlib-xsh.zip"
+  let forge_url = f"{forge}/laputa-systems/buildlib/releases/download/{LIBRARY_TAG}/buildlib-xsh.zip"
+  let library_served: Map[Any] = {[forge_url]: {path: archive_file.display(), authorization: "Bearer forge-tok"}}
+  let library_offline = Offline(root: c.root, served: library_served, count: 1)
+  let library_ran = run_lock(c, library_offline, "library", LIBRARY_TAG, forge_env)?
+  xp.expect(library_ran.code == 0, f"forge archive lock exited {library_ran.code}: {library_ran.err}")?
+  var library_expected = [f"archive {github_url} {archive.len()} {hash.sha256(archive).hex()}"]
+  for name in names |> sort() |> collect() {
+    library_expected = library_expected.push(f"module {name} {hash.sha256(bytes.from_text(name.replace(".xsh", with: "") + "-body")).hex()}")
+  }
+  xp.same_json("forge library rows are host-neutral", lines_of(library_ran.lock)?, library_expected)
+}
+
 proc a_redirect_to_plain_http_is_refused(c: xp.Case) -> Result[Unit, Error] {
   let modules = modules_of(SYNC_MODULES)
   var offline = serve(fresh(c), "http://mirror.invalid/wheel.whl", wheel(modules)?)?
@@ -220,7 +267,7 @@ proc a_redirect_to_plain_http_is_refused(c: xp.Case) -> Result[Unit, Error] {
   xp.same("a path redirect", sync_xsh_lock.redirect_target(WHEEL, "/other/w")?, "https://pypi.17166969.xyz/other/w")
 }
 
-const CASES = [RUNTIME, SIDECARS, LIBRARY, REFUSED_WHEELS, ARCHIVE, REFUSED_ARCHIVE, REDIRECT]
+const CASES = [RUNTIME, SIDECARS, LIBRARY, REFUSED_WHEELS, ARCHIVE, REFUSED_ARCHIVE, REDIRECT, FORGE]
 
 proc dispatch(c: xp.Case) -> Result[Unit, Error] {
   match c.name {
@@ -231,6 +278,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "XshLockTests.test_library_rows_pin_the_archive_and_its_untested_modules" => library_rows_pin_the_archive(c)
     "XshLockTests.test_library_refuses_an_archive_without_sync_modules" => library_refuses_a_bad_archive(c)
     "XshLockTests.test_a_redirect_to_plain_http_is_refused_and_the_old_lock_kept" => a_redirect_to_plain_http_is_refused(c)
+    "XshLockTests.test_forge_routes_owned_lock_downloads_and_keeps_lock_urls_host_neutral" => forge_routes_owned_lock_downloads_and_keeps_lock_urls_host_neutral(c)
     else => xp.fail(f"unknown case: {c.name}")
   }
 }

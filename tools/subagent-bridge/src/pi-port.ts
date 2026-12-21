@@ -15,6 +15,7 @@ import { ensureTokenPassApiKey, tokenPassAuthMatches } from "./token-pass.ts"
 import { GO_TIER_MODELS, OPENROUTER_TIER_MODELS, TOKEN_PASS_TIER_MODELS, TOKEN_PASS_PROVIDER_ID, MAX_SUBAGENT_DEPTH } from "./tier-policy.ts"
 import { workerEnvironment } from "./worker-env.ts"
 import { processStartTime } from "./process-run.ts"
+import { awaitAdmission, workerCommand } from "./admission.ts"
 
 type Result = {
   state: "succeeded" | "failed" | "cancelled" | "timed_out" | "unknown_or_interrupted"
@@ -336,10 +337,10 @@ function run(s: Stored, prompt: string, children: Map<number, ChildProcess>, wor
   writeFileSync(jobPath, JSON.stringify(job), { mode: 0o600, flag: "wx" })
   const fd = openSync(errors, "wx", 0o600)
   try {
-    const child = spawn(process.execPath, ["--experimental-strip-types", workerPath, jobPath], {
-      cwd: s.cwd, stdio: ["ignore", "ignore", fd], detached: true,
-      env: { ...workerEnvironment(), PI_OFFLINE: "1", PI_SKIP_VERSION_CHECK: "1", PI_SUBAGENT_MAX_DEPTH: String(MAX_SUBAGENT_DEPTH) },
-    })
+    const env = { ...workerEnvironment(), PI_OFFLINE: "1", PI_SKIP_VERSION_CHECK: "1", PI_SUBAGENT_MAX_DEPTH: String(MAX_SUBAGENT_DEPTH) }
+    const leaf = "bridge-pi-" + id
+    const invocation = workerCommand(process.execPath, ["--experimental-strip-types", workerPath, jobPath], leaf, dir, env)
+    const child = spawn(invocation.executable, invocation.args, { cwd: s.cwd, stdio: ["ignore", "ignore", fd], detached: true, env: invocation.env })
     const pid = child.pid
     child.on("error", (error) => {
       if (pid !== undefined) children.delete(pid)
@@ -347,6 +348,7 @@ function run(s: Stored, prompt: string, children: Map<number, ChildProcess>, wor
     })
     child.on("close", () => { if (pid !== undefined) children.delete(pid) })
     if (pid === undefined) throw new Error("Cannot launch Pi SDK worker")
+    awaitAdmission(pid, invocation, "See " + errors + ".")
     const procStart = processStartTime(pid)
     if (!procStart) {
       try { process.kill(-pid, "SIGKILL") } catch { /* best-effort admission rollback */ }

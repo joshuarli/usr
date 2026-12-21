@@ -184,6 +184,7 @@ proc test_shim_preserves_the_environment_opt_in(base: Path, source: Path) -> Res
   let bin = fp"{home}/.local/bin"
   bin.mkdir(parents: true)?
   xsh_test.write_exec(fp"{bin}/harness-enabled", "#!/bin/sh\n[ \"$1\" = claude ]\n")?
+  xsh_test.write_exec(fp"{bin}/agent-admit", "#!/bin/sh\nwhile [ \"$1\" != -- ]; do shift; done\nshift\nexec \"$@\"\n")?
   let probe = r"""#!/bin/sh
 printf "%s|%s" "${CLAUDE_CODE_EXPERIMENTAL_CODE_MODE-unset}" "$*"
 """

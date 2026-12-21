@@ -17,14 +17,17 @@ esac
 """
 let fake_curl = r"""#!/bin/sh
 out=
+auth=
 while [ $# -gt 0 ]; do
     case "$1" in
         -o) out=$2; shift 2 ;;
+        --header|-H) auth=$2; shift 2 ;;
         -*) shift ;;
         *) url=$1; shift ;;
     esac
 done
 echo "$url" >> "$FIXTURE/requests"
+echo "$url ${auth:-none}" >> "$FIXTURE/headers"
 case "$url" in
     */releases.atom) cat "$FIXTURE/releases.atom" ;;
     *) cp "$FIXTURE/assets/${url##*/}" "$out" ;;
@@ -33,14 +36,17 @@ esac
 # Serves releases.atom plus each release's files from $FIXTURE/releases/TAG; a missing file fails like a 404.
 let fake_release_curl = r"""#!/bin/sh
 out=
+auth=
 while [ $# -gt 0 ]; do
     case "$1" in
         -o) out=$2; shift 2 ;;
+        --header|-H) auth=$2; shift 2 ;;
         -*) shift ;;
         *) url=$1; shift ;;
     esac
 done
 echo "$url" >> "$FIXTURE/requests"
+echo "$url ${auth:-none}" >> "$FIXTURE/headers"
 case "$url" in
     */releases.atom) cat "$FIXTURE/releases.atom" ;;
     */releases/download/*)
@@ -428,6 +434,57 @@ proc requests_of(rig: Rig) -> Result[List[Str], Error] {
   if log.exists()? { Ok([line for line in log.read_text()?.lines() if !line.is_empty()]) } else { Ok([]) }
 }
 
+proc headers_of(rig: Rig) -> Result[List[Str], Error] {
+  let log = fp"{rig.fixture}/headers"
+  if log.exists()? { Ok([line for line in log.read_text()?.lines() if !line.is_empty()]) } else { Ok([]) }
+}
+
+proc forge_routes_feed_and_downloads_with_its_token(rig: Rig) -> Result[Unit, Error] {
+  publish(rig, ["release-newest"], [])?
+  let requests = fp"{rig.fixture}/requests"
+  let headers = fp"{rig.fixture}/headers"
+  for path in [requests, headers] { if path.exists()? { path.remove()? } }
+  let forge_env: Map[Str] = {GH_HOST: "Forge.Example", GH_ENTERPRISE_TOKEN: "forge-tok", GITHUB_TOKEN: "gh-tok", GH_TOKEN: "gh-tok"}
+  let forge_run = run_script(rig, ["--force"], forge_env)?
+  xsh_test.same_int(forge_run.err, forge_run.code, 0)?
+  let forge_urls = requests_of(rig)?
+  xsh_test.expect(forge_urls.len() >= 4, f"expected feed, SHA256SUMS and archive requests, got {forge_urls.join(separator: ", ")}")?
+  for url in forge_urls {
+    xsh_test.expect(url.starts_with("https://forge.example/joshuarli/kache/"), f"unexpected forge URL: {url}")?
+  }
+  let forge_headers = headers_of(rig)?
+  xsh_test.same_int("one header log per request", forge_headers.len(), forge_urls.len())?
+  for line in forge_headers {
+    xsh_test.expect(line.ends_with(" Authorization: Bearer forge-tok"), f"forge request lacked its token: {line}")?
+  }
+  for path in [requests, headers] { if path.exists()? { path.remove()? } }
+  let fallback_run = run_script(rig, ["--force"], {GH_HOST: "forge.example", GITHUB_ENTERPRISE_TOKEN: "fallback-tok", GITHUB_TOKEN: "gh-tok"})?
+  xsh_test.same_int(fallback_run.err, fallback_run.code, 0)?
+  let fallback_headers = headers_of(rig)?
+  xsh_test.expect(fallback_headers.len() > 0, "fallback run made no requests")?
+  for line in fallback_headers {
+    xsh_test.expect(line.ends_with(" Authorization: Bearer fallback-tok"), f"fallback token was not used: {line}")?
+  }
+  for host in ["", "github.com"] {
+    for path in [requests, headers] { if path.exists()? { path.remove()? } }
+    let plain = run_script(rig, ["--force"], {GH_HOST: host, GH_ENTERPRISE_TOKEN: "forge-tok", GITHUB_TOKEN: "gh-tok"})?
+    xsh_test.same_int(plain.err, plain.code, 0)?
+    let github_urls = requests_of(rig)?
+    xsh_test.expect(github_urls.len() >= 4, "github run made no requests")?
+    for url in github_urls {
+      xsh_test.expect(url.starts_with("https://github.com/joshuarli/kache/"), f"github URL changed for GH_HOST={host}: {url}")?
+    }
+    let github_headers = headers_of(rig)?
+    xsh_test.same_int("github header logs", github_headers.len(), github_urls.len())?
+    for line in github_headers {
+      xsh_test.expect(line.ends_with(" none"), f"github request sent a credential for GH_HOST={host}: {line}")?
+    }
+  }
+  let bad = run_script(rig, ["--force"], {GH_HOST: "forge.example/x"})?
+  xsh_test.expect(bad.code != 0, "an invalid GH_HOST was accepted")?
+  xsh_test.has("invalid host message", bad.err, "GH_HOST forge.example/x is not a host name or host:port")
+}
+
 proc newest_release_without_this_platform_is_skipped(rig: Rig) -> Result[Unit, Error] {
   publish(rig, ["release-newest", "release-middle", "release-oldest"], ["release-newest"])?
   let first = run_script(rig, [])?
@@ -522,6 +579,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "no-release-with-this-platform-names-the-triple-and-releases" => no_release_with_this_platform_names_the_triple_and_releases(rig)
     "only-the-newest-ten-releases-are-checked" => only_the_newest_ten_releases_are_checked(rig)
     "explicit-version-stays-strict-and-names-what-the-release-has" => explicit_version_stays_strict_and_names_what_the_release_has(rig)
+    "forge-routes-feed-and-downloads-with-its-token" => forge_routes_feed_and_downloads_with_its_token(rig)
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
   }
 }
@@ -535,7 +593,7 @@ let cases = if args.len() > 0 { args } else {[
   "record-lists-installed-digests-and-detects-replacement", "cargo-shim-links-only-cargo-to-kache-and-uninstall-removes-it",
   "tar-xz-install", "newest-release-without-this-platform-is-skipped", "release-without-checksums-yet-is-skipped",
   "no-release-with-this-platform-names-the-triple-and-releases", "only-the-newest-ten-releases-are-checked",
-  "explicit-version-stays-strict-and-names-what-the-release-has",
+  "explicit-version-stays-strict-and-names-what-the-release-has", "forge-routes-feed-and-downloads-with-its-token",
 ]}
 var failures = 0
 for name in cases {

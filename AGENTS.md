@@ -35,6 +35,7 @@ Each path belongs to one sync layer (see [sync](docs/sync.md)). Do not `cat` or 
 | macOS process sandbox | [docs/sbx-spec.md](docs/sbx-spec.md) |
 | Disk pressure, cleanup and worktree CoW | [docs/agent-disk-pressure.md](docs/agent-disk-pressure.md), [docs/worktree-cow.md](docs/worktree-cow.md) |
 | Host CPU budget for heavy jobs | [docs/cpu-slot.md](docs/cpu-slot.md) |
+| Host memory and pids budgets for agent work | [docs/host-admission.md](docs/host-admission.md) |
 | Host-wide runaway CPU watcher | [docs/cpu-watch.md](docs/cpu-watch.md) |
 | Current and future work, campaigns, and the resume handoff | [docs/roadmap.md](docs/roadmap.md) |
 | Runtime independence and FX evidence | [core verification](docs/verification/runtime-independence.md), [CLI spike](docs/verification/runtime-independence-fx.md), [parity audit](docs/verification/fx-subagent-parity-audit-2026-11-19.md) |
