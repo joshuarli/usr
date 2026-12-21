@@ -2,6 +2,7 @@
 
 use vmlib.vm
 use guest
+use checkpoint
 use sealed
 use store
 use vm_qemu
@@ -232,6 +233,8 @@ proc write_disk(request: Request, disk: Path, out: Path, work: Path, arch: Str, 
   qemu_img(["convert", "-f", "raw", "-O", "qcow2", disk.display(), part.display()])?
   let text = json.encode({
     arch: arch,
+    exposure: checkpoint.exposure_name(.Sealed),
+    seal_sha256: hash.digest_file(fp"{work}/share/sealed.xsh", "sha256")?.hex(),
     usr: revision,
     lock_sha256: hash.digest_file(fp"{work}/list", "sha256")?.hex(),
     finish_sha256: if request.finish != null { hash.digest_file(fp"{work}/share/finish", "sha256")?.hex() } else { "" },
