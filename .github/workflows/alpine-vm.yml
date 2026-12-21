@@ -86,4 +86,3 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: sh host/alpine/tests/vm.sh --fresh
-

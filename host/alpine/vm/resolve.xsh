@@ -308,7 +308,7 @@ proc record_sync(root: Path, cas: Path, work: Path, arch: Str, apk: Str, options
   let built = run.capture --text unshare -r $apk --root $rootfs @options --initdb add @names?
   if !built.status.ok { return Err(failed(f"apk cannot build the Alpine root sync runs in: {(built.stdout + built.stderr).trim()}")) }
   for dir in ["proc", "dev", "record", "seed", "root"] { fp"{rootfs}/{dir}".mkdir(parents: true)? }
-  p"/etc/resolv.conf".copy(to: fp"{rootfs}/etc/resolv.conf")?
+  fp"{rootfs}/etc/resolv.conf".write(p"/etc/resolv.conf".read_text()?)?
   let cloned = run.capture --text git clone -q $root fp"{rootfs}/root/usr"?
   if !cloned.status.ok { return Err(failed(f"cannot clone {root}: {cloned.stderr.trim()}")) }
   let curl = fp"{rootfs}/usr/local/bin/curl"
