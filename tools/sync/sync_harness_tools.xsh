@@ -186,14 +186,37 @@ proc api_latest_release(repo: Str, prefix: Str) -> GithubRelease? {
   release_document(text, tag[prefix.count_chars()..])
 }
 
+# The feed orders releases by update time, so an edited or backported older release can
+# precede a newer one; try the matching stable tags by version, newest first.
+proc stable_tags(tags: List[Str], prefix: Str) -> Result[List[Str], Error] {
+  let pattern = regex.compile(f"^{prefix}{VERSION_CORE}$")?
+  var ordered: List[Str] = []
+  for tag in tags {
+    if !pattern.matches(tag) { continue }
+    let version = tag[prefix.count_chars()..]
+    var next: List[Str] = []
+    var placed = false
+    for existing in ordered {
+      if !placed and sync_release.version_at_least(version, existing[prefix.count_chars()..]) {
+        next = next.push(tag)
+        placed = true
+      }
+      next = next.push(existing)
+    }
+    if !placed { next = next.push(tag) }
+    ordered = next
+  }
+  Ok(ordered)
+}
+
 proc github_release(tool: Str) -> GithubRelease? {
   let repo = if tool == "codex" { "openai/codex" } else { "anomalyco/opencode" }
   let prefix = if tool == "codex" { "rust-v" } else { "v" }
   # Discover the newest release from the Atom feed, then read that
   # release's document by tag. The unauthenticated releases/latest
   # endpoint exhausts the shared API rate limit on fresh hosts.
-  for tag in sync_release.release_tags(f"https://github.com/{repo}/releases.atom", prefix, "")? {
-    if !regex.compile(f"^{prefix}{VERSION_CORE}$")?.matches(tag) { continue }
+  let listed = sync_release.release_tags(f"https://github.com/{repo}/releases.atom", prefix, "")?
+  for tag in stable_tags(listed, prefix)? {
     let text = sync_release.fetch_text(f"https://api.github.com/repos/{repo}/releases/tags/{tag}")
     if let found = release_document(text, tag[prefix.count_chars()..]) { return found }
   }

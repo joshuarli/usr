@@ -565,6 +565,25 @@ proc codex_resolves_the_latest_when_the_feed_lists_only_prereleases(c: xp.Case) 
   Ok()
 }
 
+proc codex_chooses_the_newest_stable_tag_when_the_feed_is_out_of_order(c: xp.Case) -> Result[Unit, Error] {
+  start(c)?
+  rig.use_platform(c, .Linux)?
+  let target = codex_target(.Linux)
+  let asset = f"codex-package-{target}.tar.gz"
+  let older = "0.168.0"
+  let newest = f"rust-v{CODEX_VERSION}"
+  begin(c)?
+  let bundle = rig.packed(c, required_codex(), .Gzip)?
+  let checksum = rig.digest(bundle)
+  let _ = github_release(c, "openai/codex", f"rust-v{older}", asset, bundle, checksum)?
+  let _ = github_release(c, "openai/codex", newest, asset, bundle, checksum)?
+  # The older backport is listed after the newer release only because its entry was updated later.
+  rig.feed(c, "openai/codex", [[f"rust-v{older}", "2026-12-20T22:00:00Z"], [newest, "2026-12-20T21:00:00Z"]])?
+  let installed = step_unchecked(c, ["codex"], 0)?
+  xp.same("launcher", installed.home.get(".local/bin/codex")?, f"link {c.root}/home/.codex/packages/standalone/releases/{CODEX_VERSION}-{target}/bin/codex")?
+  Ok()
+}
+
 proc platforms_doc(target: Str, entry: Any) -> Any {
   let empty: Map[Any] = {}
   empty.set(target, entry)
@@ -1514,6 +1533,7 @@ const UNRECORDED = [
   "test_latest_harness_does_not_download_current_asset",
   "test_plan_reports_harness_release_status",
   "test_claude_updates_a_native_install_to_the_latest_release",
+  "test_codex_chooses_the_newest_stable_tag_when_the_feed_is_out_of_order",
 ]
 
 proc dispatch(c: xp.Case) -> Result[Unit, Error] {
@@ -1531,6 +1551,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "test_codex_refusals_match_python" => codex_refusals(c)
     "test_codex_follows_a_custom_home" => codex_follows_a_custom_home(c)
     "test_codex_resolves_the_latest_when_the_feed_lists_only_prereleases" => codex_resolves_the_latest_when_the_feed_lists_only_prereleases(c)
+    "test_codex_chooses_the_newest_stable_tag_when_the_feed_is_out_of_order" => codex_chooses_the_newest_stable_tag_when_the_feed_is_out_of_order(c)
     "test_devin_install_upgrade_and_reuse_match_python" => devin_install_upgrade_and_reuse(c)
     "test_codex_and_devin_keep_the_set_group_id_bit_their_home_passes_down_like_python" => codex_and_devin_keep_the_set_group_id_bit_their_home_passes_down(c)
     "test_devin_relative_current_and_foreign_links_match_python" => devin_relative_current_and_foreign_links(c)
