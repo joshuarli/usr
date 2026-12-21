@@ -536,12 +536,12 @@ export proc by_id(registry: List[reg.Check], ids: List[Str]) -> Result[List[reg.
   Ok(found)
 }
 
-## Runs the checks to the end, up to jobs at a time, even after one fails. A check that needs the pinned XSH runtime or gh actions-lock is skipped when host cannot provide it. Each check's merged output is printed under an == ID heading when that check finishes, so concurrent checks do not interleave; a summary of exit codes and durations follows in the order of selected. Returns 1 when any check failed.
+## Runs the checks to the end, up to jobs at a time, even after one fails. A check that needs the pinned XSH runtime, gh actions-lock or a command that is not on PATH is skipped when host cannot provide it. Each check's merged output is printed under an == ID heading when that check finishes, so concurrent checks do not interleave; a summary of exit codes and durations follows in the order of selected. Returns 1 when any check failed.
 export proc run_suite(root: Path, selected: List[reg.Check], host: Host, jobs: Int, sink: Sink) -> Result[Int, Error] {
   var runnable: List[reg.Check] = []
   var known = Known(xsh: null, lock: null)
   for check in selected {
-    if check.xsh or check.id == "actions-lock" {
+    if check.xsh or check.id == "actions-lock" or !check.needs.is_empty() {
       let verdict = unmet(check, host, known)?
       known = verdict.known
       if verdict.skip != null {
