@@ -30,6 +30,11 @@ let b = [if i == 40 { "variant" } else { a[i] } for i in range(0, 80)]
 let c = [if i == 20 or i == 60 { f"other{i}" } else { a[i] } for i in range(0, 80)]
 let near = duplicates.findings(files[..3], {"a.md": a.join(" "), "b.md": b.join(" "), "c.md": c.join(" ")}, false)
 assert [row.target for row in near] == ["b.md:1-1"]
+let edge = [f"edge{i}" for i in range(0, 45)]
+let kept = [if i == 3 { "swap" } else { edge[i] } for i in range(0, 45)]
+let lost = [if i == 4 { "swap" } else { edge[i] } for i in range(0, 45)]
+let boundary = duplicates.findings(["a.md", "b.md", "c.md"], {"a.md": edge.join(" "), "b.md": kept.join(" "), "c.md": lost.join(" ")}, false)
+assert [f"{row.file}={row.target}" for row in boundary] == ["a.md=b.md:1-1"]
 let rst = ".. code-block:: text\n\n   " + paragraph + "\n"
 assert duplicates.findings(["a.rst", "b.rst"], {"a.rst": rst, "b.rst": rst}, false).is_empty()
 assert duplicates.findings(["a.rst", "b.rst"], {"a.rst": rst, "b.rst": rst}, true).len() == 1

@@ -16,6 +16,7 @@ const ROW = rx"(?mu)^\s*\|.*\|\s*$"
 const SPACE = rx"(?u)[\s\u{1c}-\u{1f}]+"
 
 type Keys = Map[Str, Bool]
+
 type Block = {file: Str, start: Int, last: Int, words: Int, shingles: Keys, rows: Keys}
 
 pure split_at(source: Str, delimiter: Regex, include_tail: Bool) -> List[Str] {
@@ -25,19 +26,28 @@ pure split_at(source: Str, delimiter: Regex, include_tail: Bool) -> List[Str] {
     parts += [source.byte_slice(offset, length: found.start - offset)]
     offset = found.start + found.text.byte_len()
   }
+
   if include_tail or offset < source.byte_len() {
     parts += [source.byte_slice(offset)]
   }
+
   parts
 }
 
 proc blocks_for(file: Str, text: Str, code: Bool) -> List[Block] {
   let head = split_at(text, LINE_BREAK, false)
-  return [] when ! DOC.matches(file) or LEGAL.matches(file) or HISTORY.matches(file) or GENERATED.matches(head[..smaller(5, head.len())].join("\n"))
+  return [] when ! DOC.matches(file) or LEGAL.matches(file) or HISTORY.matches(file) or GENERATED.matches(
+    head[..smaller(5, head.len())].join("\n"),
+  )
   let visible = if file.lower().ends_with(".rst") and ! code {
     let scan = rst.scan(text)
-    [if scan.clean[i] != "" or scan.raw[i].trim() == "" { scan.clean[i] } else { "\0" } for i in range(0, scan.raw.len())].join("\n")
-  } else { text }
+    [if scan.clean[i] != "" or scan.raw[i].trim() == "" { scan.clean[i] } else { "\0" } for i in range(
+      0,
+      scan.raw.len(),
+    )].join("\n")
+  } else {
+    text
+  }
   var result = []
   var offset = 1
   for chunk in split_at(visible, PARAGRAPH, true) {
@@ -52,12 +62,15 @@ proc blocks_for(file: Str, text: Str, code: Bool) -> List[Block] {
     for i in range(0, larger(0, words.len() - 7)) {
       shingles = shingles.set(words[i..i + 8].join(" "), true)
     }
+
     var unique_rows: Keys = {}
     for row in rows {
       unique_rows = unique_rows.set(row, true)
     }
+
     result += [{file, start, last: start + lines - 1, words: words.len(), shingles, rows: unique_rows}]
   }
+
   result
 }
 
@@ -68,6 +81,7 @@ pure similar(a: Keys, b: Keys) -> Bool {
 }
 
 pure smaller(a: Int, b: Int) -> Int { if a < b { a } else { b } }
+
 pure larger(a: Int, b: Int) -> Int { if a > b { a } else { b } }
 
 pure root_of(parent: List[Int], index: Int) -> Int {
@@ -75,8 +89,23 @@ pure root_of(parent: List[Int], index: Int) -> Int {
   while parent[cursor] != cursor {
     cursor = parent[cursor]
   }
+
   cursor
 }
+
+type Rare = {key: Str, count: Int}
+
+pure rarity(item: Rare) -> Int { item.count }
+
+# A pair that passes `similar` shares at least four fifths of the larger set, so at most one fifth of
+# either set's keys can be missing from the other. Probing one key more than that, rarest first,
+# reaches every similar pair.
+pure rare_prefix(rare: List[Rare]) -> List[Str] {
+  let ordered = rare |> sort-by(rarity) |> collect()
+  [item.key for item in ordered[..smaller(ordered.len(), ordered.len() / 5 + 1)]]
+}
+
+pure comparable(a: Keys, b: Keys) -> Bool { 5 * smaller(a.len(), b.len()) >= 4 * larger(a.len(), b.len()) }
 
 ## Input is already safely read and alias-filtered by the repository inventory.
 ## Preserve caller path order: it determines the primary location of each group.
@@ -87,35 +116,86 @@ export proc findings(files: List[Str], content: Map[Str, Str], code: Bool) -> Li
       blocks += blocks_for(file, text, code)
     }
   }
+
   var parents = [i for i in range(0, blocks.len())]
-  var postings: Map[Str, List[Int]] = {}
+  var word_counts: Map[Str, Int] = {}
+  var row_counts: Map[Str, Int] = {}
+  for block in blocks {
+    if block.words >= 40 {
+      for key in block.shingles.keys() { word_counts = word_counts.set(key, (word_counts.get(key) ?? 0) + 1) }
+    }
+
+    if block.rows.len() >= 3 {
+      for key in block.rows.keys() { row_counts = row_counts.set(key, (row_counts.get(key) ?? 0) + 1) }
+    }
+  }
+
+  var word_probes: Map[Str, Bool] = {}
+  var row_probes: Map[Str, Bool] = {}
+  var word_prefixes: List[List[Str]] = []
+  var row_prefixes: List[List[Str]] = []
+  for block in blocks {
+    var by_words: List[Str] = []
+    var by_rows: List[Str] = []
+    if block.words >= 40 {
+      by_words = rare_prefix([Rare(key:, count: word_counts.get(key) ?? 0) for key in block.shingles.keys()])
+      for key in by_words { word_probes = word_probes.set(key, true) }
+    }
+
+    if block.rows.len() >= 3 {
+      by_rows = rare_prefix([Rare(key:, count: row_counts.get(key) ?? 0) for key in block.rows.keys()])
+      for key in by_rows { row_probes = row_probes.set(key, true) }
+    }
+
+    word_prefixes += [by_words]
+    row_prefixes += [by_rows]
+  }
+
+  var word_lists: Map[Str, List[Int]] = {}
+  var row_lists: Map[Str, List[Int]] = {}
   for i in range(0, blocks.len()) {
     let a = blocks[i]
-    let keys = [f"w:{key}" for key in a.shingles.keys()] + [f"r:{key}" for key in a.rows.keys()]
     var candidates: Map[Int, Bool] = {}
-    for key in keys {
-      let prior = postings.get(key) ?? []
-      for earlier in prior {
-        candidates = candidates.set(earlier, true)
-      }
-      postings = postings.set(key, prior + [i])
+    for key in word_prefixes[i] {
+      for earlier in word_lists.get(key) ?? [] { candidates = candidates.set(earlier, true) }
     }
+
+    for key in row_prefixes[i] {
+      for earlier in row_lists.get(key) ?? [] { candidates = candidates.set(earlier, true) }
+    }
+
     for j in candidates.keys() {
       let b = blocks[j]
-      if (a.words >= 40 and b.words >= 40 and similar(a.shingles, b.shingles)) or (a.rows.len() >= 3 and b.rows.len() >= 3 and similar(a.rows, b.rows)) {
-        let left = root_of(parents, i)
-        let right = root_of(parents, j)
-        if left != right {
-          parents[larger(left, right)] = smaller(left, right)
-        }
+      let left = root_of(parents, i)
+      let right = root_of(parents, j)
+      continue when left == right
+      if (a.words >= 40 and b.words >= 40 and comparable(a.shingles, b.shingles) and similar(a.shingles, b.shingles)) or (a.rows.len() >= 3 and b.rows.len() >= 3 and comparable(
+        a.rows,
+        b.rows,
+      ) and similar(a.rows, b.rows)) {
+        parents[larger(left, right)] = smaller(left, right)
+      }
+    }
+
+    if a.words >= 40 {
+      for key in a.shingles.keys() {
+        if key in word_probes { word_lists = word_lists.set(key, (word_lists.get(key) ?? []) + [i]) }
+      }
+    }
+
+    if a.rows.len() >= 3 {
+      for key in a.rows.keys() {
+        if key in row_probes { row_lists = row_lists.set(key, (row_lists.get(key) ?? []) + [i]) }
       }
     }
   }
+
   var groups: Map[Int, List[Int]] = {}
   for i in range(0, blocks.len()) {
     let leader = root_of(parents, i)
     groups = groups.set(leader, (groups.get(leader) ?? []) + [i])
   }
+
   var result = []
   for i in range(0, blocks.len()) {
     let members = groups.get(i) ?? []
@@ -125,11 +205,18 @@ export proc findings(files: List[Str], content: Map[Str, Str], code: Bool) -> Li
     let places = [f"{blocks[j].file}:{blocks[j].start}-{blocks[j].last}" for j in rest]
     let extra = if members.len() > 4 { f" (+{members.len() - 4} more)" } else { "" }
     let copies = if members.len() > 2 { f"; {members.len()} copies" } else { "" }
-    result += [{
-      file: first.file, line: first.start, col: 1, code: "D001", severity: "note",
-      message: "documentation blocks substantially overlap" + copies,
-      target: places.join(", ") + extra,
-    }]
+    result += [
+      {
+        file: first.file,
+        line: first.start,
+        col: 1,
+        code: "D001",
+        severity: "note",
+        message: "documentation blocks substantially overlap" + copies,
+        target: places.join(", ") + extra,
+      },
+    ]
   }
+
   result
 }
