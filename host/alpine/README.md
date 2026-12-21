@@ -436,8 +436,12 @@ is removed before capture so every boot generates fresh values.
 By default `sh tests/vm.sh` reuses the newest checkpoint matching the current
 inputs. `--from installed`, `--from server` or `--from desktop` resumes from
 that stage, skipping earlier phases; `--fresh` ignores checkpoints and starts
-from the ISO. Changed inputs miss the cache and build a new checkpoint. Only
-x86_64 has been exercised; aarch64 qualification is pending.
+from the ISO. Changed inputs miss the cache and build a new checkpoint. CI runs
+the x86_64 journey under KVM. GitHub's `ubuntu-24.04-arm` runners have no
+`/dev/kvm`, so aarch64 is qualified on an Apple silicon Mac under HVF, from a
+store resolved in a Linux arm64 container (`--security-opt seccomp=unconfined
+--security-opt systempaths=unconfined`, as a user other than root, for
+`unshare` and `apk --usermode`).
 
 **Retention.** A passing run prunes the store; `sh tests/vm.sh prune [--keep N]`
 does it on demand. It keeps the newest N (default 2, or `VM_CHECKPOINT_KEEP`) of
