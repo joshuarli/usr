@@ -411,6 +411,9 @@ answers another way:
   `downloads.claude.ai` with `openssl s_server`, under a certificate it makes
   for the stage and trusts only through `NODE_EXTRA_CA_CERTS`. It removes the
   server, the certificate and the host name before the checkpoint is captured.
+  The binary always fetches the zstd-compressed release, and the installer
+  does too when `zstd` is installed, so the record root and the guest both
+  have it.
 
 A run consumes the newest resolution of the same basis: the resolver, the
 record script, the guest and ctrs modules, the package lists, the build scripts

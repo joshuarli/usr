@@ -31,8 +31,9 @@ export const REPOSITORIES = ["main", "community"]
 export const INSTALLER_PACKAGES = ["alpine-base", "busybox-mdev-openrc", "doas", "dosfstools", "e2fsprogs", "grub-efi", "linux-firmware-none", "linux-stable", "openssl", "sfdisk", "xfsprogs"]
 # What only boots the guest, which the Alpine root sync runs in does without.
 const BOOT_PACKAGES = ["linux-stable", "linux-firmware-none", "grub-efi"]
-## What the journey installs before it provisions: openssl serves `REPLAYED_ORIGIN`.
-export const JOURNEY_PACKAGES = ["git", "curl", "openssl"]
+## What the journey installs before it provisions, and the root sync is recorded in has: openssl serves `REPLAYED_ORIGIN`, and
+## with zstd Claude Code's installer fetches the compressed release, which is what its binary fetches again.
+export const JOURNEY_PACKAGES = ["git", "curl", "openssl", "zstd"]
 ## Package lists every provisioned guest installs, the server's and then the desktop's; the architecture adds its own (`journey.arch_packages`).
 export const PACKAGE_LISTS = ["host/alpine/packages.txt", "host/alpine/packages-desktop.txt"]
 ## What `setup-devd udev` installs for the desktop's udev task (`prov_tasks.xsh`), in place of `MDEV_PACKAGE`.
