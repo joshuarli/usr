@@ -599,7 +599,14 @@ proc suite_skips_xsh_checks_without_the_runtime_and_runs_the_rest() -> Result[Un
   let offline_host = driver.Host(platform: .Linux, commands: ALL_COMMANDS, xsh_unavailable: offline, has_actions_lock: no_lock)
   let ran = suite_of("suite-skip", [skipped, fake("fake", "true")], offline_host, 2)?
   xsh_test.same_int("exit code", ran.code, 0)?
-  xsh_test.same("output", ran.out, "skipped fake-xsh: requires the pinned XSH runtime: no network\n")
+  xsh_test.same("output", ran.out, "skipped fake-xsh: requires the pinned XSH runtime: no network\n")?
+  let wanting = reg.Check(id: "fake-needs", areas: [reg.Area(label: "fake")], argv: ["sh", "-c", "exit 3"], covers: [], needs: ["shellcheck"])
+  let bare_host = driver.Host(platform: .Linux, commands: ["node"], xsh_unavailable: available, has_actions_lock: no_lock)
+  let bare = suite_of("suite-skip-needs", [wanting, fake("fake", "true")], bare_host, 2)?
+  xsh_test.same_int("exit code without the command", bare.code, 0)?
+  xsh_test.same("output without the command", bare.out, "skipped fake-needs: requires shellcheck on PATH\n")?
+  let equipped = suite_of("suite-run-needs", [wanting], linux_host, 1)?
+  xsh_test.same_int("exit code with the command", equipped.code, 1)
 }
 
 proc suite_runs_every_check_after_a_failure_and_summarises_durations() -> Result[Unit, Error] {
