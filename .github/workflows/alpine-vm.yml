@@ -86,3 +86,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: sh host/alpine/tests/vm.sh --fresh
+
+  arm64-kvm-probe:
+    name: Probe for /dev/kvm on ubuntu-24.04-arm
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Look for /dev/kvm
+        run: |
+          uname -a
+          ls -l /dev/kvm || echo "no /dev/kvm on this runner"
+          lscpu | head -20
