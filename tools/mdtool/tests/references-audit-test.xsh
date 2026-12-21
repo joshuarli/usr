@@ -24,5 +24,8 @@ assert [f"{row.code} {row.severity} {row.line}:{row.col} {row.target}" for row i
 assert done[3].message == "repo path is not tracked; the text has the reader create it"
 assert done[4].message == "repo path is not tracked; the line names another repo"
 assert done[5].message == "cargo package is not declared; the text says it runs in another repo"
+let repeat = refs.prepare("docs/run.md", "Plain `make` `npm` `cargo` `sudo` `.` `./` `then`.\n`docs/gone.md` here, `docs/gone.md` again.\nUpstream repo: `docs/gone.md` and `make` and `ok`.\n", context)
+let repeated = refs.finish(repeat, {})
+assert [f"{row.line}:{row.col} {row.severity}" for row in repeated] == ["2:1 warn", "2:22 warn", "3:16 note"]
 print "mdtool reference audit passed"
 

@@ -21,6 +21,7 @@ const GITHUB = rx"""(?iu)github\.com[/:]([\w.-]+/[\w.-]+?)(?:\.git)?(?=[/#)\s\x6
 const OTHER_REPO = rx"(?iu)\b(?:that|another|other|upstream|separate|target|consumer|downstream|host)\s+(?:[\w-]+\s+)?(?:repo|repository|checkout)\b"
 const CREATES = rx"""(?iu)(?:\b(?:create[sd]?|creating|generate[sd]?|generating|scaffold(?:s|ed)?)\s+(?:(?:a|an|the|new|empty|file|directory|folder|named|called|at|in)\s+){0,3}|\b(?:copy|copies|move|moves|rename|renames)\b[^\x60]*\x60[^\x60]+\x60\s+(?:to|as)\s+)$"""
 const CHAR = rx"(?su)."
+const PLAIN = rx"(?u)^[^\s\u{1c}-\u{1f}/]*$"
 
 pure names_foreign(line: Str, own_origin: Str?) -> Bool {
   if OTHER_REPO.matches(line) { return true }
@@ -52,49 +53,35 @@ pure demote(row: paths.Candidate, elsewhere: Str?, reader_page: Bool, created: B
     message: found.message + "; " + explanation, target: found.target), probe: row.probe)
 }
 
-pure line_sources(parsed: List[spans.Span], lines: List[Str], context: Context) -> Map[Int, Str] {
-  var elsewhere: Map[Int, Str] = {}
-  # The fence pass seeds all explicit nearby foreign-repository context first.
-  for span in parsed {
-    if let note = span.elsewhere {
-      elsewhere = elsewhere.set(span.line, note)
-    }
-  }
-  for span in parsed {
-    if span.line in elsewhere { continue }
-    if span.shell {
-      if context.foreign_skill {
-        elsewhere = elsewhere.set(span.line, "the skill may run in another repo")
-      }
-    } else if span.line <= lines.len() and names_foreign(lines[span.line - 1], context.own_origin) {
-      elsewhere = elsewhere.set(span.line, "the line names another repo")
-    }
-  }
-  elsewhere
-}
-
 ## Classify before touching disk; candidates use caller-relative paths and do not escape the checkout.
+## A finding depends on a span only through its text and shell flag, so a repeated span in one file is skipped once it has produced nothing.
+## A single word without a slash names no path, script or command, so it is skipped without lexing.
 export proc prepare(file: Str, text: Str, context: Context) -> Plan {
   let parsed = spans.scan(text, file.lower().ends_with(".rst"))
   let lines = spans.lines_of(text)
-  let elsewhere = line_sources(parsed, lines, context)
-  var created: Map[Str, Bool] = {}
-  for span in parsed {
-    if !span.shell and span.line <= lines.len() and CREATES.matches(prefix_at(lines[span.line - 1], span.col)) {
-      created = created.set(f"{span.line}:{span.col}", true)
-    }
-  }
   var ordered: List[paths.Candidate] = []
   var disk: Map[Str, Bool] = {}
+  var quiet: Map[Str, Bool] = {}
   for span in parsed {
-    guard let lexed = commands.words_for(span) else { continue }
+    if !span.shell and PLAIN.matches(span.text) { continue }
+    let memo = (if span.shell { "s" } else { "p" }) + span.text
+    if memo in quiet { continue }
+    guard let lexed = commands.words_for(span) else { quiet = quiet.set(memo, true); continue }
     let invoked = commands.script_targets(lexed, span.shell)
     let before = paths.words(file, span, context.paths, lexed, invoked)
     let middle = [paths.Candidate(finding: row, probe: []) for row in commands.findings_for(file, span, context.foreign_skill, context.commands, lexed)]
     let after = paths.scripts(file, span, context.paths, invoked)
-    let context_note: Str? = if let Ok(note) = elsewhere.get(span.line) { note } else { null }
-    for row in before + middle + after {
-      let classified = demote(row, context_note, context.reader_page, f"{span.line}:{span.col}" in created)
+    let rows = before + middle + after
+    if rows.is_empty() { quiet = quiet.set(memo, true); continue }
+    let line = if span.line <= lines.len() { lines[span.line - 1] } else { null }
+    let context_note: Str? = if let note = span.elsewhere { note } else if span.shell {
+      if context.foreign_skill { "the skill may run in another repo" } else { null }
+    } else if let text_line = line {
+      if names_foreign(text_line, context.own_origin) { "the line names another repo" } else { null }
+    } else { null }
+    let created = if let text_line = line { !span.shell and CREATES.matches(prefix_at(text_line, span.col)) } else { false }
+    for row in rows {
+      let classified = demote(row, context_note, context.reader_page, created)
       ordered += [classified]
       for location in classified.probe {
         disk = disk.set(location, true)
