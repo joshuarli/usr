@@ -69,9 +69,14 @@ Sessions get 6G because `memory.oom.group` kills the whole leaf on OOM, which lo
 the interactive session along with the build that caused it.
 
 Commitment, not use, fills the tree: a 6G session reserves 6G whether it uses it or
-not. With the `niceforge` class's 2G and a 10G benchmark leaf committed, the 24G
-tree has room for two sessions or three workers at once. Raising the cap is an
-owner decision.
+not. On Threadripper the `niceforge` class is 8G: the persistent Niceforge CI
+instance runs there in a container started with `--cgroup-parent=/experimental/niceforge`
+(one 4 GiB guest at a time, about 0.6G of services, the rest page cache for the guest's
+disk). With that and a 10G benchmark leaf committed, the 24G tree has room for one
+session or one worker at once. Agent leaves were committed back to back for over 20
+minutes on 2026-12-21, so the class was set while the tree was full: the leaves already
+admitted kept their limits and new ones waited (exit 75) until the commitments fit.
+Raising the cap is an owner decision.
 
 ## What is not budgeted
 

@@ -1127,7 +1127,19 @@ proc experimental_cgroup_task(rig: Rig) -> Result[Unit, Error] {
   same("the delegated user", fp"{box.root}/etc/conf.d/experimental-cgroup".read_text()?, "experimental_owner=\"josh\"\n")?
   let second = env (path_with(box)?) { prov_tasks.run_graph(c, [packages, task], 1)? }?
   same("the rerun", [f"{item.name}:{item.state}" for item in second if item.name == "experimental-cgroup"].join(","), "experimental-cgroup:current")?
-  print "ok: the provisioner installs the service for the configured user and a rerun changes nothing"
+  let conf = fp"{box.root}/etc/conf.d/experimental-cgroup"
+  let budgeted = "experimental_owner=\"josh\"\nexperimental_niceforge_memory_max=\"8G\"\n"
+  conf.write(budgeted)?
+  let kept = env (path_with(box)?) { prov_tasks.run_graph(c, [packages, task], 1)? }?
+  same("a host's niceforge budget", [f"{item.name}:{item.state}" for item in kept if item.name == "experimental-cgroup"].join(","), "experimental-cgroup:current")?
+  same("the kept budget", conf.read_text()?, budgeted)?
+  for foreign in ["experimental_owner=\"josh\"\nexperimental_niceforge_memory_max=\"lots\"\n", "experimental_owner=\"josh\"\nexperimental_memory_max=\"64G\"\n"] {
+    conf.write(foreign)?
+    let refused = env (path_with(box)?) { prov_tasks.run_graph(c, [packages, task], 1)? }?
+    same(f"the foreign conf {foreign}", [f"{item.name}:{item.state}" for item in refused if item.name == "experimental-cgroup"].join(","), "experimental-cgroup:failed")?
+    same("the untouched file", conf.read_text()?, foreign)?
+  }
+  print "ok: the provisioner installs the service for the configured user, keeps a host's niceforge budget and a rerun changes nothing"
   Ok()
 }
 
