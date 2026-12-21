@@ -1,0 +1,20 @@
+#!/bin/sh
+set -eu
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+home=/home/node/ci-home
+tmp=/home/node/ci-tmp
+as_ci() {
+    runuser -u node -- env HOME="$home" XDG_CONFIG_HOME="$home/.config" TMPDIR="$tmp" \
+        GIT_AUTHOR_NAME=CI GIT_AUTHOR_EMAIL=ci@example.invalid GIT_COMMITTER_NAME=CI GIT_COMMITTER_EMAIL=ci@example.invalid \
+        "$@"
+}
+cd "$root"
+case "${1:?sync, lint or bridge}" in
+    sync)
+        runuser -u node -- mkdir -p "$tmp" "$home"
+        as_ci env SYNC_TOLERATE="tool:agent-browser,tool:ffmpeg,tool:python3,tool:zzz,kache" sh sync
+        ;;
+    lint) as_ci env PATH="$home/.local/bin:$PATH" make lint ;;
+    bridge) as_ci env PATH="$home/.local/bin:$PATH" sh tools/subagent-bridge/dev-install.sh ;;
+    *) exit 2 ;;
+esac

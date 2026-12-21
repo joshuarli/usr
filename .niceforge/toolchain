@@ -1,0 +1,56 @@
+#!/bin/sh
+set -eu
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+prefix=/opt/laputa
+archive=/cache/toolchain
+lock=$root/tools/sync/tools.lock.json
+as_runner() { runuser -u node -- env HOME=/home/node BUILDLIB_CACHE="$prefix/buildlib" "$@"; }
+started=$(date +%s)
+took() {
+    now=$(date +%s)
+    printf 'toolchain: %s took %ss\n' "$1" "$((now - started))"
+    started=$now
+}
+
+install_toolchain() {
+    install -d -o node -g node "$prefix"
+    fresh=true
+    if [ -f "$archive/part-aa" ]; then
+        cat "$archive"/part-* | tar -C / -xzf -
+        fresh=false
+    fi
+    took restore
+
+    loader=/lib/ld-musl-$(uname -m).so.1
+    if [ ! -e "$loader" ]; then
+        export DEBIAN_FRONTEND=noninteractive
+        apt-get install -y --no-install-recommends musl >/dev/null 2>&1 ||
+            { apt-get update -qq && apt-get install -y --no-install-recommends musl >/dev/null; }
+    fi
+    [ -e "$loader" ]
+    chown -R node:node "$root"
+    took musl
+
+    dirs=$(as_runner sh "$root/bootstrap/buildlib-run" -m buildlib tools install node --lock "$lock" --cache "$prefix/tools")
+    for dir in $dirs; do
+        ln -sf "$dir"/* /usr/local/bin/
+    done
+    took node
+
+    node --version
+    printf 'fresh=%s\n' "$fresh" >> "$NICEFORGE_OUTPUT"
+}
+
+pack_toolchain() {
+    rm -rf "$archive"
+    mkdir -p "$archive"
+    tar -C / -czf - "${prefix#/}" | split -b 60m - "$archive/part-"
+    ls -l "$archive"
+    took pack
+}
+
+case "${1:?install or pack}" in
+    install) install_toolchain ;;
+    pack) pack_toolchain ;;
+    *) exit 2 ;;
+esac
