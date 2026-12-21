@@ -194,15 +194,26 @@ pure experimental_service(c: prov_sys.Context) -> prov_sys.Managed {
   sourced(c, "/etc/init.d/experimental-cgroup", 0o755, here_source(c, "services/experimental-cgroup"))
 }
 
-pure experimental_conf(c: prov_sys.Context) -> prov_sys.Managed {
-  rendered(c, "/etc/conf.d/experimental-cgroup", 0o644, "experimental_owner=\"" + c.user.name + "\"\n")
+# The niceforge class size is a per-host operator choice (the CI budget a host gives Niceforge), so the
+# provisioner keeps one well-formed line naming it and owns everything else in the file.
+const NICEFORGE_BUDGET = rx"^experimental_niceforge_memory_max=\x22[1-9][0-9]*[KMGT]?\x22$"
+
+proc experimental_conf(c: prov_sys.Context) -> Result[prov_sys.Managed, Error] {
+  let location = prov_sys.at(c, "/etc/conf.d/experimental-cgroup")
+  var budget = ""
+  if prov_sys.is_file(location)? {
+    for line in location.read_text()?.lines() {
+      budget = if NICEFORGE_BUDGET.matches(line) { line + "\n" } else { budget }
+    }
+  }
+  Ok(rendered(c, "/etc/conf.d/experimental-cgroup", 0o644, "experimental_owner=\"" + c.user.name + "\"\n" + budget))
 }
 
 proc experimental_probe(c: prov_sys.Context) -> Result[prov_sys.Probe, Error] {
-  let conf = experimental_conf(c)
+  let conf = experimental_conf(c)?
   let result = prov_sys.managed_probe(c, conf)?
   if result.conflict and prov_sys.is_file(conf.path)? {
-    return Ok(prov_sys.clash(f"{conf.path} delegates the tree to a different user or was not written by home; remove it to provision {c.user.name}"))
+    return Ok(prov_sys.clash(f"{conf.path} delegates the tree to a different user or holds lines home does not keep (only experimental_owner and one experimental_niceforge_memory_max=\"SIZE\"); fix or remove it to provision {c.user.name}"))
   }
   Ok(prov_sys.combined([
     result,
@@ -212,7 +223,7 @@ proc experimental_probe(c: prov_sys.Context) -> Result[prov_sys.Probe, Error] {
 }
 
 proc experimental_apply(c: prov_sys.Context) -> Result[Unit, Error] {
-  prov_sys.managed_apply(c, experimental_conf(c))?
+  prov_sys.managed_apply(c, experimental_conf(c)?)?
   prov_sys.managed_apply(c, experimental_service(c))?
   prov_sys.ensure_service(c, "experimental-cgroup", "default", true)
 }
