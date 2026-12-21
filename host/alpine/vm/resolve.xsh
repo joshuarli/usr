@@ -504,6 +504,7 @@ export proc stage(cas: Path, resolved: Resolved, work: Path, out: Path) -> Resul
     let blob = store.checked(blobs(cas), artifact.sha256)?
     target.parent().mkdir(parents: true)?
     let _ = fs.copy_file(blob, target, reflink: "auto")?
+    target.chmod(0o644)?
     total += artifact.size
   }
   fp"{tree}/{OFFLINE_MAP}".write(json.encode(offline_map(resolved.manifest, STAGED_MOUNT))?)?
