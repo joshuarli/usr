@@ -28,13 +28,18 @@ export pure check(sources: List[Source], paths: List[Str], labels: List[Str]) ->
   var findings: List[links.Finding] = []
   var seen: Map[Bool] = {}
   for item in sources {
-    if item.file in seen or !prose_pointers.eligible(item.file) { continue }
+    if item.file in seen or ! prose_pointers.eligible(item.file) { continue }
     seen = seen.set(item.file, true)
-    let comments = source_comments.comments(item.file, item.text) + item.explicit
+    let comments = source_comments.comments(item.file, item.text)? + item.explicit
     for block in prose_pointers.blocks(comments) {
-      findings = findings + pointer_docs.documentation(metadata.Docstring(path: item.file, line: block.line, text: block.text), inventory)
+      findings = findings + pointer_docs.documentation(
+        metadata.Docstring(path: item.file, line: block.line, text: block.text),
+        inventory,
+      )
     }
+
     findings = findings + prose_pointers.check(item.file, comments, custom)
   }
+
   Ok(findings)
 }
