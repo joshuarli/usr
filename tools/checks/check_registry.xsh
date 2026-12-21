@@ -78,6 +78,7 @@ const WORKFLOW_LINT = Area(label: "`workflow-lint` and GitHub Actions workflow a
 const YTDLP = Area(label: "`yt-dlp` shim")
 const PK = Area(label: "`pk` process picker")
 const SPKILL = Area(label: "`spkill` safe pkill")
+const AGENT_ADMIT = Area(label: "`agent-admit` host resource admission")
 const DSH = Area(label: "DeepSeek launcher")
 const CLAUDE_API = Area(label: "Claude API launcher")
 const CLAUDE_GATEWAYS = Area(label: "Claude gateway launcher (`claude-ds`)")
@@ -227,7 +228,8 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       "tools/subagent-bridge/src/codex.ts", "tools/subagent-bridge/src/command.ts", "tools/subagent-bridge/test/worker-env.test.ts"],
       needs: ["node"]),
     chk("bridge", [BRIDGE], ["npm", "test"], ["tools/subagent-bridge/", "dotfiles/base/.pi/agent/extensions/git-execution-guard.js",
-      "dotfiles/base/.pi/agent/extensions/shell-rule.js", @HARNESS_SWITCHES, "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"], cwd: "tools/subagent-bridge", tmpdir: true,
+      "dotfiles/base/.pi/agent/extensions/shell-rule.js", "dotfiles/base/.local/bin/agent-admit", @HARNESS_SWITCHES, "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"],
+      cwd: "tools/subagent-bridge", tmpdir: true,
       needs: ["npm"]),
     chk("bridge-experiment-types", [BRIDGE], ["npm", "run", "typecheck:experiment"], ["tools/subagent-bridge/", "tools/policy/"],
       cwd: "tools/subagent-bridge", tmpdir: true, needs: ["npm"]),
@@ -302,7 +304,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       "tools/sync/usr-hook-release-inputs.txt", "tools/sync/sync_usr_hook.xsh", "tools/sync/usr-hook.pin.json",
       ".github/workflows/usr-hook-release.yml", ".github/scripts/usr-hook-release.mts", "bootstrap/xsh-library-run", "bootstrap/xsh-library.lock",
       "bootstrap/xsh-runtime.lock", "bootstrap/xsh-run", @USR_HOOK_RELEASE_INPUTS], tmpdir: true, xsh: true),
-    chk("owned-help", [OWNED_HELP], ["sh", "dotfiles/owned-help-test.sh"], ["dotfiles/base/.local/bin/drive-artifacts", "dotfiles/base/.local/bin/pk",
+    chk("owned-help", [OWNED_HELP], ["sh", "dotfiles/owned-help-test.sh"], ["dotfiles/base/.local/bin/agent-admit", "dotfiles/base/.local/bin/drive-artifacts", "dotfiles/base/.local/bin/pk",
       "dotfiles/base/.local/bin/memtop", "dotfiles/base/.local/bin/ecount", "dotfiles/base/.local/bin/gr", "dotfiles/base/.local/bin/git-bench",
       "dotfiles/base/.local/bin/git-branch-consolidation", "dotfiles/base/.local/bin/git-tune", "dotfiles/base/.local/bin/gh-cancel-pr-runs",
       "dotfiles/base/.local/bin/ghostty-fda-check", "dotfiles/base/.local/bin/gpu-gate-ready", "dotfiles/base/.local/bin/perf-gate-ready",
@@ -330,6 +332,8 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       "dotfiles/export-cookies-test.xsh", @XSH_TEST], tmpdir: true, platform: Darwin),
     chk("pk", [PK], xt("pk", []), ["dotfiles/base/.local/bin/pk", "dotfiles/pk-test.xsh", @XSH_TEST], tmpdir: true),
     chk("spkill", [SPKILL], xt("spkill", []), ["tools/spkill/", "dotfiles/base/.local/bin/spkill", "dotfiles/spkill-test.xsh", @XSH_TEST], xsh: true),
+    chk("agent-admit", [AGENT_ADMIT], xt("agent-admit", []), ["dotfiles/base/.local/bin/agent-admit", "dotfiles/agent-admit-test.xsh", @XSH_TEST],
+      tmpdir: true),
     chk("pk-sh-syntax", [PK], ["sh", "-n", "dotfiles/base/.local/bin/pk"], ["dotfiles/base/.local/bin/pk"]),
     chk("pk-dash-syntax", [PK], ["dash", "-n", "dotfiles/base/.local/bin/pk"], ["dotfiles/base/.local/bin/pk"], needs: ["dash"]),
     chk("pk-shellcheck", [PK], ["shellcheck", "-s", "sh", "dotfiles/base/.local/bin/pk"], ["dotfiles/base/.local/bin/pk"], needs: ["shellcheck"]),
@@ -353,7 +357,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       "dotfiles/base/.local/bin/encode", "dotfiles/base/.local/bin/stream", "dotfiles/base/.local/bin/memtop", "dotfiles/base/.local/bin/git-bench",
       "dotfiles/base/.local/bin/optimize-epub", "dotfiles/base/.local/bin/git-review", "dotfiles/base/.local/bin/git-branch-consolidation",
       "dotfiles/base/.local/bin/subagent-bridge-reload", "dotfiles/base/.local/bin/gh-cancel-pr-runs"], tmpdir: true),
-    chk("harness-lean", [HARNESS_SHIMS], xt("harness-lean", []), [@HARNESS_SWITCHES, "dotfiles/base/.local/lib/harness-shims/",
+    chk("harness-lean", [HARNESS_SHIMS], xt("harness-lean", []), [@HARNESS_SWITCHES, "dotfiles/base/.local/lib/harness-shims/", "dotfiles/base/.local/bin/agent-admit",
       "dotfiles/harness-lean-test.xsh", @XSH_TEST, "dotfiles/base/.config/sh/config.sh", "dotfiles/base/.config/ish/config.ish",
       "dotfiles/base/.config/xshi/config.ini"], tmpdir: true),
     chk("harness-shims-shellcheck", [HARNESS_SHIMS], ["shellcheck", "-s", "sh", "{file}"], ["dotfiles/base/.local/lib/harness-shims/*"],

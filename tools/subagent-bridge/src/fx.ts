@@ -12,6 +12,7 @@ import { contributorAllowed, contributorModel } from "./worker-env.ts"
 import { deadlineTimeout } from "./steer-deadline.ts"
 import { CHILD_SERVER, CHILD_TOOLS, cancelChildRun, childConfigPath, childTerminal, childrenQuiescent, readChildLedger, type FxChildConfig, type FxChildLimits } from "./fx-children.ts"
 import { PI_RUN_DEADLINE_MS, type BridgeTier } from "./tier-policy.ts"
+import { BUSY_EXIT, awaitAdmission, refusal, workerCommand } from "./admission.ts"
 
 export const FX_CAPABILITIES = { steering: "interrupt-resume", resume: "bound native session and worktree", nativeNesting: "denied", readOnly: "tool permission prevention", hostContainment: false } as const
 /** Production FX budget aligned with Pi workers: the four-hour worker deadline. */
@@ -328,17 +329,23 @@ export function makeFxAdapter(options: FxOptions, switches?: HarnessSwitches) {
     const jobPath = output + ".job.json"
     const transport = options.transport === "acp" ? acp : { args: cliArgs }
     writeFileSync(jobPath, JSON.stringify({ ...job, ...transport, executable: options.binary, env: jobEnv, env_files: secretEnvFiles, wallMs: runWall, deadlineAt: admittedAt + runWall, maxSteps, exhaustion: { dir: join(fxHome, "sessions/v2"), retry_after_seconds: Math.max(1, Math.floor(runWall / 1000)) } }), { mode: 0o600 })
-    const invocation = plannedCommand(process.execPath, [fileURLToPath(new URL(options.transport === "acp" ? "./fx-acp-supervisor.ts" : "./process-supervisor.ts", import.meta.url)), jobPath], request.planned_run)
+    const supervisor = plannedCommand(process.execPath, [fileURLToPath(new URL(options.transport === "acp" ? "./fx-acp-supervisor.ts" : "./process-supervisor.ts", import.meta.url)), jobPath], request.planned_run)
+    const launchEnv = { ...env, PATH: process.env.PATH }
+    const leaf = "bridge-fx-" + nonce
     if (request.orphan) {
-      const launched = spawnSync(process.execPath, [fileURLToPath(new URL("./fx-orphan-launcher.ts", import.meta.url)), invocation.executable, ...invocation.args], { cwd, env: { ...env, PATH: process.env.PATH }, encoding: "utf8", timeout: deadlineTimeout(10000) })
+      const orphan = workerCommand(process.execPath, [fileURLToPath(new URL("./fx-orphan-launcher.ts", import.meta.url)), supervisor.executable, ...supervisor.args], leaf, null, launchEnv)
+      const launched = spawnSync(orphan.executable, orphan.args, { cwd, env: orphan.env, encoding: "utf8", timeout: deadlineTimeout(10000) })
+      if (orphan.kind === "admitted" && launched.status === BUSY_EXIT) throw refusal(launched.status, leaf)
       const pid = Number(launched.stdout.trim())
       if (launched.status !== 0 || !Number.isSafeInteger(pid) || pid <= 0) throw new Error("FX child supervisor admission uncertain")
       return { pid, output, errors, started_at: request.planned_run?.started_at ?? new Date().toISOString(), proc_start: processStartTime(pid) }
     }
-    const child = spawn(invocation.executable, invocation.args, { detached: true, stdio: "ignore", env: { ...env, PATH: process.env.PATH }, cwd })
+    const invocation = workerCommand(supervisor.executable, supervisor.args, leaf, request.logDirectory, launchEnv)
+    const child = spawn(invocation.executable, invocation.args, { detached: true, stdio: "ignore", env: invocation.env, cwd })
     child.once("error", error => writeFileSync(errors, error.message))
     if (!child.pid) throw new Error("FX supervisor admission uncertain")
     const pid = child.pid
+    awaitAdmission(pid, invocation)
     const run: CommandRun = { pid, output, errors, started_at: request.planned_run?.started_at ?? new Date().toISOString(), proc_start: processStartTime(pid) }
     const ownership = { child, run: { ...run } }
     children.set(pid, ownership)

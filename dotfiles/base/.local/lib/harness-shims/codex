@@ -6,7 +6,7 @@ launch() {
 		printf '%s: %s: not found\n' "$0" "$client" >&2
 		exit 127
 	fi
-	exec "$client" "$@"
+	exec "$HOME/.local/bin/agent-admit" --session -- "$client" "$@"
 }
 "$HOME/.local/bin/harness-enabled" codex || exit $?
 # Keep local sessions off the daemon; an explicit remote target stays remote.

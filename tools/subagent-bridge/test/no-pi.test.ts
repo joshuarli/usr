@@ -85,7 +85,7 @@ printf '%s\\n' '{"type":"item.completed","item":{"type":"agent_message","text":"
     writeFileSync(scope, JSON.stringify({ base_revision: git("rev-parse", "HEAD"), writable_paths: ["README"], acceptance_proof: "fixture proof", attempt_limit: 2, stop_on: "scope expansion" }))
     writeFileSync(brief, "Perform fixture task")
     const cliText = (...args: string[]) => execFileSync(process.execPath, ["--import", hook, join(source, "cli.ts"), ...args], {
-      encoding: "utf8", timeout: 15000, env: { PATH: bin + ":/usr/bin:/bin", HOME: home, TMPDIR: root },
+      encoding: "utf8", timeout: 15000, env: { PATH: bin + ":/usr/bin:/bin", HOME: home, TMPDIR: root, USR_ADMISSION: "off" },
     })
     const cli = (...args: string[]) => JSON.parse(cliText(...args))
     assert.ok(cli("policy").tiers)
@@ -113,7 +113,7 @@ printf '%s\\n' '{"type":"item.completed","item":{"type":"agent_message","text":"
     assert.throws(() => cli("steer", cwd, started.session_id, brief), /finished|inactive|running/)
     cli("cancel", cwd, started.session_id)
     const child = spawn(process.execPath, ["--import", hook, join(source, "cli.ts"), "mcp", "--repo", root], {
-      env: { PATH: bin + ":/usr/bin:/bin", HOME: home, TMPDIR: root }, stdio: ["pipe", "pipe", "pipe"],
+      env: { PATH: bin + ":/usr/bin:/bin", HOME: home, TMPDIR: root, USR_ADMISSION: "off" }, stdio: ["pipe", "pipe", "pipe"],
     })
     let output = "", errors = ""
     child.stdout.on("data", chunk => { output += chunk })

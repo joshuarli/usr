@@ -5,6 +5,7 @@ import { dirname, relative, resolve, sep } from "node:path"
 import { deadlineTimeout } from "./steer-deadline.ts"
 import { LANE_PUSH_PERMISSION } from "./lane-contract.ts"
 import { isRecord } from "./scope.ts"
+import { HostAdmissionError, HostBudgetBusyError } from "./admission.ts"
 
 export type ModelRef = { id: string; providerID: string; variant?: string }
 export type SessionArgs = { sessionID: string; cwd?: string }
@@ -149,6 +150,7 @@ export function makeWorkerBridge(api: PiPort, model: ModelRef, switches?: Harnes
         assertEnabled()
         await api.prompt({ sessionID: id, cwd: directory, text: prompt })
       } catch (error) {
+        if (error instanceof HostBudgetBusyError || error instanceof HostAdmissionError) throw error
         throw new Error(`Pi session ${id} created but prompt admission failed: ${String(error)}. Inspect before retrying.`)
       }
       return { session_id: id, cwd: directory, model, status: "admitted", note: "Prompt admitted; use worker_status for durable execution outcome." }

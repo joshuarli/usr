@@ -42,6 +42,7 @@ test("every CLI worker launcher actually strips coordinator authority before exe
     PATH: bin + ":" + (process.env.PATH ?? ""),
     [ADMITTING_PARENT_ENV]: "claude:coordinator",
     USR_ENV_REPORT: "",
+    USR_ADMISSION: "off",
   }
   const previous = Object.fromEntries(Object.keys(values).map((key) => [key, process.env[key]]))
   try {
