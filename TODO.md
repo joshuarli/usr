@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 244
+Next: 245
 
 ### USR-183 · P2 · Live XSH qualification covers only links and four tools, not apply, bridge or the default tool set
 
@@ -142,6 +142,15 @@ Next: 244
 - **Where:** dotfiles/mail-test.xsh (client-retries-reads-not-writes)
 - **Problem:** On a GitHub Ubuntu runner on 2026-12-20 the case failed with 'write send error: expected "busy", got "timed out"' and passed on rerun with no change. The test expects the busy refusal before the client's timeout fires, so a slow runner reports the timeout instead and fails an unrelated pull request.
 - **Recommendation:** Hold the fake server busy until the client has received the busy reply, or give the write a deadline the test controls, so the outcome does not depend on runner speed.
+- **Fix with:** root-cause
+- **Effort:** S
+
+### USR-244 · P3 · An interrupted bridge session keeps its worktree lease and nothing releases it
+
+- **Area:** subagent-bridge
+- **Where:** tools/subagent-bridge/src/hybrid.ts (worker_cancel); worktree-retire's active-lease check
+- **Problem:** A worker that ends without a terminal receipt is recorded as unknown_or_interrupted. Its `.active-worktree-*` lease then stays for good. On 2026-12-22 a lane whose branch was already merged (session usrw_bc09efc7 in Stuff) could not be retired: worker_handoff rebound the job and verified that the old owner process was gone, worker_cancel returned interrupted:false and kept the lease, and worktree-retire refused because of the lease. Only deleting bridge state by hand would clear it.
+- **Recommendation:** Let worker_cancel release the lease of an unknown_or_interrupted session when its owner calls it, no recorded process identity matches a live process, and the worktree has no uncommitted changes, as it already does for blocked_partial_work. Keep refusing when a process still matches. Acceptance: a test with a missing terminal receipt and a dead PID releases the lease, and one with a live PID does not.
 - **Fix with:** root-cause
 - **Effort:** S
 
