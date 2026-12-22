@@ -489,7 +489,7 @@ proc fan_out_forwards_the_terminal_color(rig: Rig) -> Result[Unit, Error] {
 }
 
 proc openrouter_spend_and_credits(rig: Rig) -> Result[Unit, Error] {
-  fixture(rig, "openrouter-key.json", "{\"data\":{\"usage\":12.5,\"usage_daily\":0.25,\"usage_weekly\":2,\"usage_monthly\":5,\"limit\":10,\"limit_remaining\":5,\"limit_reset\":\"monthly\"}}")?
+  fixture(rig, "openrouter-key.json", "{\"data\":{\"usage\":12.5,\"usage_daily\":0.25,\"usage_weekly\":2,\"usage_monthly\":5,\"limit\":10,\"limit_remaining\":5,\"limit_reset\":\"monthly\",\"effective_budget\":{\"scope\":\"workspace\",\"limit_usd\":8,\"remaining_usd\":0,\"reset_interval\":\"weekly\",\"resets_at\":\"2200-01-01T00:00:00.000Z\"},\"byok_usage\":1,\"byok_usage_daily\":0.1,\"byok_usage_weekly\":0.2,\"byok_usage_monthly\":1,\"free_model_daily_requests\":{\"limit\":1000,\"remaining\":998}}}")?
   fixture(rig, "openrouter-credits.json", "{\"data\":{\"total_credits\":100,\"total_usage\":60}}")?
   var overlay = base_overlay(rig)
   overlay["OPENROUTER_API_KEY"] = "router-fixture"
@@ -499,6 +499,10 @@ proc openrouter_spend_and_credits(rig: Rig) -> Result[Unit, Error] {
   xsh_test.has("daily", result.out, "today: USD 0.2500")?
   xsh_test.has("monthly cap", result.out, "key cap (monthly): USD 10.0000; remaining: USD 5.0000")?
   xsh_test.has("account", result.out, "account credits remaining: USD 40.0000")?
+  xsh_test.has("effective budget", result.out, "effective budget (workspace, weekly): USD 0.0000 remaining of USD 8.0000")?
+  xsh_test.has("external spend", result.out, "external BYOK spend (separate)")?
+  xsh_test.has("free counter", result.out, "998 / 1000")?
+  xsh_test.has("separate credential", result.out, "separate management credential")?
   xsh_test.has("credential", rig.log.read_text()?, "Bearer management-fixture")?
   xsh_test.lacks("secret", result.out + result.err, "fixture")?
   fixture(rig, "openrouter-credits.status", "403")?
@@ -516,14 +520,21 @@ proc vercel_credits_and_token_pass(rig: Rig) -> Result[Unit, Error] {
   fixture(rig, "ai-gateway.vercel.sh.json", "{\"balance\":\"95.50\",\"total_used\":\"4.50\",\"token_pass\":{\"remaining\":\"12.34\",\"resets_at\":\"2200-01-01T00:00:00.000Z\",\"window\":{\"limit\":\"4.00\",\"used\":\"1.25\",\"resets_at\":\"2200-01-01T00:00:00.000Z\"}}}")?
   var overlay = base_overlay(rig)
   overlay["VERCEL_TOKEN_PASS_API_KEY"] = "pass-fixture"
+  overlay["AI_GATEWAY_API_KEY"] = "ordinary-fixture"
   let result = run_with(rig, [], overlay)?
   xsh_test.same_int(f"exit ({result.err})", result.code, 0)?
   xsh_test.has("credits", result.out, "team credits remaining: USD 95.5000")?
   xsh_test.has("pass", result.out, "Token Pass remaining: USD 12.3400")?
-  xsh_test.has("window", result.out, "Token Pass window: USD 1.2500 / USD 4.0000")?
+  xsh_test.has("window", result.out, "Token Pass 5h window: USD 1.2500 / USD 4.0000")?
   xsh_test.has("percentage", result.out, "% used")?
   xsh_test.has("credential", rig.log.read_text()?, "Bearer pass-fixture")?
   xsh_test.lacks("secret", result.out + result.err, "pass-fixture")?
+  xsh_test.lacks("ordinary key not used", rig.log.read_text()?, "ordinary-fixture")?
+  fixture(rig, "ai-gateway.vercel.sh.json", "{\"balance\":\"0\",\"token_pass\":{\"remaining\":\"0\",\"window\":{\"limit\":\"4\",\"used\":\"0\",\"started_at\":null,\"resets_at\":null}},\"total_used\":\"4.50\"}")?
+  let idle = run_with(rig, ["vercel"], overlay)?
+  xsh_test.same_int("inactive window", idle.code, 0)?
+  xsh_test.has("inactive window", idle.out, "5h window inactive; starts on first eligible request")?
+  xsh_test.has("zero allowance", idle.out, "Token Pass remaining: USD 0.0000")?
   fixture(rig, "ai-gateway.vercel.sh.json", "{\"balance\":\"0\",\"total_used\":\"4.50\",\"token_pass\":null}")?
   let normal = run_with(rig, ["vercel"], overlay)?
   xsh_test.same_int("ordinary credits", normal.code, 0)?
@@ -535,7 +546,7 @@ proc vercel_credits_and_token_pass(rig: Rig) -> Result[Unit, Error] {
 }
 
 proc gateway_vault_fallback(rig: Rig) -> Result[Unit, Error] {
-  stub(rig, "vault", "#!/bin/sh\ncase \"$1\" in\n  OPENROUTER_API_KEY) printf '%s' router-vault-fixture ;;\n  *) exit 1 ;;\nesac\n")?
+  stub(rig, "vault", "#!/bin/sh\ncase \"$1 $2\" in\n  'get OPENROUTER_API_KEY') printf '%s' router-vault-fixture ;;\n  *) exit 1 ;;\nesac\n")?
   fixture(rig, "openrouter-key.json", "{\"data\":{\"usage\":0,\"limit\":null}}")?
   fixture(rig, "openrouter-credits.status", "403")?
   let result = run_usage(rig, [])?
