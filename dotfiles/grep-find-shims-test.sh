@@ -1,5 +1,5 @@
 #!/bin/sh
-set -u
+set -eu
 
 script_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 repo_root=$(CDPATH='' cd -- "$script_dir/.." && pwd)
@@ -66,10 +66,10 @@ fail() {
 compare_grep() {
     label=$1
     shift
-    PATH="$shim_path" "$real_grep" "$@" > "$scratch/real.out" 2> "$scratch/real.err"
-    rrc=$?
-    PATH="$shim_path" "$shim_bin/grep" "$@" > "$scratch/shim.out" 2> "$scratch/shim.err"
-    src=$?
+    rrc=0
+    PATH="$shim_path" "$real_grep" "$@" > "$scratch/real.out" 2> "$scratch/real.err" || rrc=$?
+    src=0
+    PATH="$shim_path" "$shim_bin/grep" "$@" > "$scratch/shim.out" 2> "$scratch/shim.err" || src=$?
     if [ "$rrc" != "$src" ] || ! cmp -s "$scratch/real.out" "$scratch/shim.out"; then
         fail "grep $label (real rc=$rrc shim rc=$src)"
         return
@@ -80,10 +80,10 @@ compare_grep() {
 compare_grep_sorted() {
     label=$1
     shift
-    PATH="$shim_path" "$real_grep" "$@" > "$scratch/real.out" 2> "$scratch/real.err"
-    rrc=$?
-    PATH="$shim_path" "$shim_bin/grep" "$@" > "$scratch/shim.out" 2> "$scratch/shim.err"
-    src=$?
+    rrc=0
+    PATH="$shim_path" "$real_grep" "$@" > "$scratch/real.out" 2> "$scratch/real.err" || rrc=$?
+    src=0
+    PATH="$shim_path" "$shim_bin/grep" "$@" > "$scratch/shim.out" 2> "$scratch/shim.err" || src=$?
     sort "$scratch/real.out" > "$scratch/real.sorted"
     sort "$scratch/shim.out" > "$scratch/shim.sorted"
     if [ "$rrc" != "$src" ] || ! cmp -s "$scratch/real.sorted" "$scratch/shim.sorted"; then
@@ -97,10 +97,10 @@ compare_grep_stdin() {
     label=$1
     input=$2
     shift 2
-    PATH="$shim_path" "$real_grep" "$@" < "$input" > "$scratch/real.out" 2> "$scratch/real.err"
-    rrc=$?
-    PATH="$shim_path" "$shim_bin/grep" "$@" < "$input" > "$scratch/shim.out" 2> "$scratch/shim.err"
-    src=$?
+    rrc=0
+    PATH="$shim_path" "$real_grep" "$@" < "$input" > "$scratch/real.out" 2> "$scratch/real.err" || rrc=$?
+    src=0
+    PATH="$shim_path" "$shim_bin/grep" "$@" < "$input" > "$scratch/shim.out" 2> "$scratch/shim.err" || src=$?
     if [ "$rrc" != "$src" ] || ! cmp -s "$scratch/real.out" "$scratch/shim.out"; then
         fail "grep $label (real rc=$rrc shim rc=$src)"
         return
@@ -111,10 +111,10 @@ compare_grep_stdin() {
 compare_find() {
     label=$1
     shift
-    PATH="$shim_path" "$real_find" "$@" > "$scratch/real.out" 2> "$scratch/real.err"
-    rrc=$?
-    PATH="$shim_path" "$shim_bin/find" "$@" > "$scratch/shim.out" 2> "$scratch/shim.err"
-    src=$?
+    rrc=0
+    PATH="$shim_path" "$real_find" "$@" > "$scratch/real.out" 2> "$scratch/real.err" || rrc=$?
+    src=0
+    PATH="$shim_path" "$shim_bin/find" "$@" > "$scratch/shim.out" 2> "$scratch/shim.err" || src=$?
     sort "$scratch/real.out" > "$scratch/real.sorted"
     sort "$scratch/shim.out" > "$scratch/shim.sorted"
     if [ "$rrc" != "$src" ] || ! cmp -s "$scratch/real.sorted" "$scratch/shim.sorted"; then
@@ -190,10 +190,10 @@ compare_find 'file path fallback' a.txt
 compare_find 'missing path fallback' missing
 compare_find 'symlink path fallback' linkdir
 
-PATH="$shim_path" "$real_find" . -name '*.txt' -print0 > "$scratch/real.out"
-rrc=$?
-PATH="$shim_path" "$shim_bin/find" . -name '*.txt' -print0 > "$scratch/shim.out"
-src=$?
+rrc=0
+PATH="$shim_path" "$real_find" . -name '*.txt' -print0 > "$scratch/real.out" || rrc=$?
+src=0
+PATH="$shim_path" "$shim_bin/find" . -name '*.txt' -print0 > "$scratch/shim.out" || src=$?
 tr '\0' '\n' < "$scratch/real.out" | sort > "$scratch/real.sorted"
 tr '\0' '\n' < "$scratch/shim.out" | sort > "$scratch/shim.sorted"
 if [ "$rrc" != "$src" ] || ! cmp -s "$scratch/real.sorted" "$scratch/shim.sorted"; then

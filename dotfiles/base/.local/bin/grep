@@ -1,5 +1,5 @@
 #!/bin/sh
-set -u
+set -eu
 
 resolve_tool() {
     _rt_name=$1

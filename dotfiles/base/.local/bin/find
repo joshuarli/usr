@@ -1,5 +1,5 @@
 #!/bin/sh
-set -u
+set -eu
 
 resolve_tool() {
     _rt_name=$1
@@ -70,10 +70,9 @@ matches_glob() {
         _mg_str=$1
         _mg_pat=$2
     fi
-    case "$_mg_str" in
-        # shellcheck disable=SC2254 # the pattern is a filename glob
+    eval 'case "$_mg_str" in
         $_mg_pat) return 0 ;;
-    esac
+    esac'
     return 1
 }
 
