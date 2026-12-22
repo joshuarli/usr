@@ -12,10 +12,13 @@ The target is a Dell XPS 13 9343 (x86_64); aarch64 is supported for VM testing.
 Alpine publishes no edge ISO. Boot the official Alpine 3.24 `standard` ISO.
 `setup.sh` detects the live ISO (tmpfs root) and installs edge with the
 `linux-stable` kernel on an XFS root with reflinks, asking for the disk and
-confirmation first:
+confirmation first. The live system starts without networking, so bring it up
+before fetching the script (`-a` picks DHCP on the wired interface; leave it out
+to choose, for example for Wi-Fi):
 
 ```sh
-wget -O - https://17166969.xyz/setup.sh | INSTALL_DISK=/dev/vda sh
+setup-interfaces -a -r
+wget -O - https://17166969.xyz/setup.sh | INSTALL_DISK=/dev/nvme0n1 sh
 ```
 
 `INSTALL_DISK` may be omitted on a terminal, which prompts for the disk.
