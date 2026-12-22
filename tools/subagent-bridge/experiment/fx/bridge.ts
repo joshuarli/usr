@@ -5,9 +5,8 @@ import type { FxAdapter, FxSelection } from "../../src/fx.ts"
 import type { ExecutionPlan } from "../../src/session.ts"
 import type { Tier } from "../../src/tier-policy.ts"
 
-/** The fork admits only its approved connections; this loopback one is the only connection a fixture can serve. */
-export const FIXTURE_PORT = 8000
-export const FIXTURE_SELECTION: FxSelection = { model: "fixture-model", effort: "high", provider: "omlx", runtimeVersion: "0.0.20" }
+/** The fork admits only its approved connections; `omlx`, on any loopback port, is the only one a fixture can serve. */
+export const FIXTURE_SELECTION: FxSelection = { model: "fixture-model", effort: "high", provider: "omlx", runtimeVersion: "0.0.21" }
 
 export function qualificationBridge(fx: FxAdapter) {
   const resolvePolicy = (tier: Tier): ExecutionPlan => {

@@ -624,7 +624,7 @@ export function finalizeLiveReport(report) {
   const unmatchedPi = piCalls.filter(row => !(row.provider_present && row.provider_matches_session_log))
   report.analysis_notes = {
     normalization: 'Token totals are normalized from raw provider SSE usage captured by the local recording proxy. FX prompt_total = input_tokens (provider prompt_tokens), uncached_input = prompt_total - cached_tokens, cache_read = prompt_tokens_details.cached_tokens (same as opencode.tokens.cache_read); Pi prompt_total = input + cacheRead + cacheWrite (equal to provider prompt_tokens), uncached_input = input. cache_hit_rate = cache_read / prompt_total. Output includes reasoning; reasoning is reported separately and not added to output.',
-    fx_session_log_gap: 'Pinned FX 0.0.20 model_call log rows persist input_tokens and output_tokens only; cache_read_tokens/cache_write_tokens/reasoning_tokens are absent. Raw provider SSE fields supply cache and reasoning and are cross-checked against FX log input/output.',
+    fx_session_log_gap: 'Pinned FX 0.0.21 model_call log rows persist input_tokens and output_tokens only; cache_read_tokens/cache_write_tokens/reasoning_tokens are absent. Raw provider SSE fields supply cache and reasoning and are cross-checked against FX log input/output.',
     pi_session_log: 'Pi session rows persist input (uncached), cacheRead, cacheWrite, output, reasoning; each row is cross-checked against provider SSE usage.',
     provider_crosscheck: {
       fx_calls: fxCalls.length,

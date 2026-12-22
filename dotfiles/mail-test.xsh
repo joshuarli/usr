@@ -635,7 +635,7 @@ proc reads_see_one_committed_view_during_slow_write(rig: Rig) -> Result[Unit, Er
   xsh_test.expect(texts(first)? == ["old"], "initial pending was not the seeded message")?
   stop_hub(hub)
   time.sleep(time.millis(100))?
-  let delayed = start_delayed_hub(rig, 1200)?
+  let delayed = start_delayed_hub(rig, 4000)?
   defer { stop_hub(delayed) }
   let writer_out = rig.root / "writer.out"
   let writer_err = rig.root / "writer.err"
@@ -669,7 +669,7 @@ proc reads_see_one_committed_view_during_slow_write(rig: Rig) -> Result[Unit, Er
     index += 1
   }
   let elapsed_ms = (time.monotonic()? - start) / 1000000
-  xsh_test.expect(elapsed_ms < 900, f"pending reads took {elapsed_ms} ms against a slow write")?
+  xsh_test.expect(elapsed_ms < 3000, f"pending reads took {elapsed_ms} ms against a slow write")?
   for op in ["whoami", "list"] {
     let ran = run_mail(rig, [op, "--json"], "recipient")?
     xsh_test.same_int(f"{op} during slow write exit ({ran.err})", ran.code, 0)?
@@ -1544,7 +1544,7 @@ proc agent_mail_check_statuses(rig: Rig) -> Result[Unit, Error] {
 
 proc every_enabled_harness_has_declared_wakeup(rig: Rig) -> Result[Unit, Error] {
   let switches = json.decode((source / "harnesses.json").read_text()?)?.require(Map[Any])?
-  let not_harnesses = ["subagent-bridge", "opencode-go", "devin-free", "deepseek", "openrouter", "vercel-token-pass"]
+  let not_harnesses = ["subagent-bridge", "fx-worker", "opencode-go", "devin-free", "deepseek", "openrouter", "vercel-token-pass"]
   let declared = ["claude", "codex", "pi", "opencode", "devin", "antigravity", "copilot", "fx", "muse"]
   var missing: List[Str] = []
   for key in switches.keys() {

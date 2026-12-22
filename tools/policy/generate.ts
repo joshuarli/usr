@@ -130,7 +130,7 @@ function summary(policy: Policy): string {
     (enabled(policy, "pi") && enabled(policy, "openrouter") && policy.rootRoutes.scout.some(route => route.executor === "pi" && route.providerID === "openrouter") ?
       "The OpenRouter terminal route admits only `deepseek/deepseek-v4.1-flash-1214` at each tier's pinned effort, after every included route, under strict ZDR and spend gates that fail closed. " : "") +
     (enabled(policy, "fx") && policy.harnesses["fx-worker"] && policy.rootRoutes.scout.some(route => route.executor === "fx") ?
-      "The opt-in FX worker runtime puts an FX route first on scout, mechanic and worker; it fails closed when its pinned binary is unavailable or mismatched, and expert has no FX route. " : "") +
+      "The FX worker runtime puts an FX route first on scout, mechanic and worker; it fails closed when its pinned binary is unavailable or mismatched, and expert has no FX route. " : "") +
     (enabled(policy, "claude") ? `Claude Code expert assignments use native subagents pinned to ${claudeExpert(policy)}. ` : "") +
     (parents.length ? `Top-level ${conjunction(parents)} parents keep their native expert agents. ` : "") +
     (!bridgeEnabled(policy) ? "No bridge routes are enabled. " : "") +

@@ -3,7 +3,7 @@ import type { FxSelection } from "./fx.ts"
 import type { CommandRun } from "./process-run.ts"
 import type { PlannedRun } from "./launch.ts"
 import {
-  isBannedModel, type CliExecutor, type CliPin, type Executor, type FxWorkerPin, type PiDestinations, type PiOnlyPlan, type PiSelection,
+  FX_VERSION, isBannedModel, type CliExecutor, type CliPin, type Executor, type FxWorkerPin, type PiDestinations, type PiOnlyPlan, type PiSelection,
   type RootPlan,
 } from "./policy.ts"
 import { isRecord, parseScope, requiredText, type Scope } from "./scope.ts"
@@ -169,8 +169,8 @@ function pin(value: unknown): CliPin {
   return { model: model(value.model), effort: effort(value.effort) }
 }
 function fxPin(value: unknown): FxSelection {
-  if (!isRecord(value) || value.runtimeVersion !== "0.0.20") throw new Error("Unsupported persisted FX version")
-  return { ...pin(value), provider: requiredText(value.provider, "FX provider", 128), runtimeVersion: "0.0.20" }
+  if (!isRecord(value) || typeof value.runtimeVersion !== "string" || !FX_VERSION.test(value.runtimeVersion)) throw new Error("Invalid persisted FX version")
+  return { ...pin(value), provider: requiredText(value.provider, "FX provider", 128), runtimeVersion: value.runtimeVersion }
 }
 function workerFxPin(value: unknown): FxWorkerPin {
   const selection = fxPin(value)

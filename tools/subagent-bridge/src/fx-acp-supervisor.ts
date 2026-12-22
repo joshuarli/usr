@@ -8,7 +8,7 @@ import { GIT_GUARD_PATH, SHELL_RULE_PATH } from "./worker-env.ts"
 type AcpJob = {
   nonce: string; executable: string; args: string[]; cwd: string; env: NodeJS.ProcessEnv; env_files?: Record<string, string>
   wallMs: number; output: string; errors: string; prompt: string; resume?: string; acp_log: string; events: string
-  fxHome?: string; selection: { provider: string; model: string; effort: string }; exhaustion?: ExhaustionWatch; ungated_tools: string[]
+  fxHome?: string; selection: { provider: string; model: string; effort: string; runtimeVersion: string }; exhaustion?: ExhaustionWatch; ungated_tools: string[]
   approve_shell: boolean
   mcp_servers?: Array<{ name: string; command: string; args: string[]; env: Array<{ name: string; value: string }> }>
 }
@@ -354,7 +354,7 @@ function logSince(offset: number): string {
 async function run(): Promise<void> {
   const init = await call("initialize", { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false } })
   const info = (init.result as { agentInfo?: { version?: unknown } } | undefined)?.agentInfo
-  if (info?.version !== "0.0.20") { stderr += "unexpected ACP agent: " + JSON.stringify(init).slice(0, 500); return stop("protocol") }
+  if (info?.version !== job.selection.runtimeVersion) { stderr += "unexpected ACP agent: " + JSON.stringify(init).slice(0, 500); return stop("protocol") }
   const opened = job.resume
     ? await call("session/resume", { sessionId: job.resume, cwd: job.cwd, mcpServers: job.mcp_servers ?? [] })
     : await call("session/new", { cwd: job.cwd, mcpServers: job.mcp_servers ?? [] })

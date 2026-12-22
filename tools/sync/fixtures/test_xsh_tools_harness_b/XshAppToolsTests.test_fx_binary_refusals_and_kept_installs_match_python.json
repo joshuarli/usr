@@ -52,7 +52,7 @@
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:release-1:c9bbf257146f2148d0212bfaa4f349d8f15723ae09cfa5a69ff228aa620aeaf6\n",
+   ".local/state/dl/fx": "file 644 text:release-1:adae646e2d14b2445e207db430d055328a1e9f84273ca6cb0c13ebe513f91863\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -97,7 +97,7 @@
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:release-1:c9bbf257146f2148d0212bfaa4f349d8f15723ae09cfa5a69ff228aa620aeaf6\n",
+   ".local/state/dl/fx": "file 644 text:release-1:adae646e2d14b2445e207db430d055328a1e9f84273ca6cb0c13ebe513f91863\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -181,7 +181,7 @@
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:release-1:c9bbf257146f2148d0212bfaa4f349d8f15723ae09cfa5a69ff228aa620aeaf6\n",
+   ".local/state/dl/fx": "file 644 text:release-1:adae646e2d14b2445e207db430d055328a1e9f84273ca6cb0c13ebe513f91863\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -226,7 +226,7 @@
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:release-1:c9bbf257146f2148d0212bfaa4f349d8f15723ae09cfa5a69ff228aa620aeaf6\n",
+   ".local/state/dl/fx": "file 644 text:release-1:adae646e2d14b2445e207db430d055328a1e9f84273ca6cb0c13ebe513f91863\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -284,14 +284,14 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-aarch64-apple-darwin.tar.xz checksum is invalid",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-aarch64-apple-darwin.tar.xz checksum is invalid",
      "name": "tool:fx",
      "state": "failed"
     }
    ]
   },
   "stderr": [
-   "✗ Skipping fx: fx-0.0.20-aarch64-apple-darwin.tar.xz checksum is invalid"
+   "✗ Skipping fx: fx-0.0.21-aarch64-apple-darwin.tar.xz checksum is invalid"
   ],
   "stdout": []
  },
@@ -310,7 +310,7 @@
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:release-1:c9bbf257146f2148d0212bfaa4f349d8f15723ae09cfa5a69ff228aa620aeaf6\n",
+   ".local/state/dl/fx": "file 644 text:release-1:adae646e2d14b2445e207db430d055328a1e9f84273ca6cb0c13ebe513f91863\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -355,7 +355,7 @@
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:release-1:c9bbf257146f2148d0212bfaa4f349d8f15723ae09cfa5a69ff228aa620aeaf6\n",
+   ".local/state/dl/fx": "file 644 text:release-1:adae646e2d14b2445e207db430d055328a1e9f84273ca6cb0c13ebe513f91863\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -382,7 +382,7 @@
    ]
   },
   "stderr": [
-   "! Warning: keeping installed fx (fx-0.0.20-aarch64-apple-darwin.tar.xz checksum is invalid; will retry next run)"
+   "! Warning: keeping installed fx (fx-0.0.21-aarch64-apple-darwin.tar.xz checksum is invalid; will retry next run)"
   ],
   "stdout": []
  },
@@ -413,14 +413,14 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-aarch64-apple-darwin.tar.xz checksum is invalid",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-aarch64-apple-darwin.tar.xz checksum is invalid",
      "name": "tool:fx",
      "state": "failed"
     }
    ]
   },
   "stderr": [
-   "✗ Skipping fx: fx-0.0.20-aarch64-apple-darwin.tar.xz checksum is invalid"
+   "✗ Skipping fx: fx-0.0.21-aarch64-apple-darwin.tar.xz checksum is invalid"
   ],
   "stdout": []
  },
@@ -439,7 +439,7 @@
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:release-1:c9bbf257146f2148d0212bfaa4f349d8f15723ae09cfa5a69ff228aa620aeaf6\n",
+   ".local/state/dl/fx": "file 644 text:release-1:adae646e2d14b2445e207db430d055328a1e9f84273ca6cb0c13ebe513f91863\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -484,7 +484,7 @@
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:release-1:c9bbf257146f2148d0212bfaa4f349d8f15723ae09cfa5a69ff228aa620aeaf6\n",
+   ".local/state/dl/fx": "file 644 text:release-1:adae646e2d14b2445e207db430d055328a1e9f84273ca6cb0c13ebe513f91863\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -511,7 +511,7 @@
    ]
   },
   "stderr": [
-   "! Warning: keeping installed fx (fx-0.0.20-aarch64-apple-darwin.tar.xz checksum is invalid; will retry next run)"
+   "! Warning: keeping installed fx (fx-0.0.21-aarch64-apple-darwin.tar.xz checksum is invalid; will retry next run)"
   ],
   "stdout": []
  },
@@ -542,14 +542,14 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-aarch64-apple-darwin.tar.xz checksum is invalid",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-aarch64-apple-darwin.tar.xz checksum is invalid",
      "name": "tool:fx",
      "state": "failed"
     }
    ]
   },
   "stderr": [
-   "✗ Skipping fx: fx-0.0.20-aarch64-apple-darwin.tar.xz checksum is invalid"
+   "✗ Skipping fx: fx-0.0.21-aarch64-apple-darwin.tar.xz checksum is invalid"
   ],
   "stdout": []
  },
@@ -568,7 +568,7 @@
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:release-1:c9bbf257146f2148d0212bfaa4f349d8f15723ae09cfa5a69ff228aa620aeaf6\n",
+   ".local/state/dl/fx": "file 644 text:release-1:adae646e2d14b2445e207db430d055328a1e9f84273ca6cb0c13ebe513f91863\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -613,7 +613,7 @@
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:release-1:c9bbf257146f2148d0212bfaa4f349d8f15723ae09cfa5a69ff228aa620aeaf6\n",
+   ".local/state/dl/fx": "file 644 text:release-1:adae646e2d14b2445e207db430d055328a1e9f84273ca6cb0c13ebe513f91863\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -640,7 +640,7 @@
    ]
   },
   "stderr": [
-   "! Warning: keeping installed fx (fx-0.0.20-aarch64-apple-darwin.tar.xz checksum is invalid; will retry next run)"
+   "! Warning: keeping installed fx (fx-0.0.21-aarch64-apple-darwin.tar.xz checksum is invalid; will retry next run)"
   ],
   "stdout": []
  },
@@ -671,7 +671,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-aarch64-apple-darwin.tar.xz checksum mismatch",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-aarch64-apple-darwin.tar.xz checksum mismatch",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -679,7 +679,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-1 (aarch64-apple-darwin) ...",
-   "✗ Skipping fx: fx-0.0.20-aarch64-apple-darwin.tar.xz checksum mismatch"
+   "✗ Skipping fx: fx-0.0.21-aarch64-apple-darwin.tar.xz checksum mismatch"
   ],
   "stdout": []
  },
@@ -698,7 +698,7 @@
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:release-1:c9bbf257146f2148d0212bfaa4f349d8f15723ae09cfa5a69ff228aa620aeaf6\n",
+   ".local/state/dl/fx": "file 644 text:release-1:adae646e2d14b2445e207db430d055328a1e9f84273ca6cb0c13ebe513f91863\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -743,7 +743,7 @@
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:release-1:c9bbf257146f2148d0212bfaa4f349d8f15723ae09cfa5a69ff228aa620aeaf6\n",
+   ".local/state/dl/fx": "file 644 text:release-1:adae646e2d14b2445e207db430d055328a1e9f84273ca6cb0c13ebe513f91863\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -763,7 +763,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-aarch64-apple-darwin.tar.xz checksum mismatch",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-aarch64-apple-darwin.tar.xz checksum mismatch",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -771,7 +771,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-2 (aarch64-apple-darwin) ...",
-   "✗ Skipping fx: fx-0.0.20-aarch64-apple-darwin.tar.xz checksum mismatch"
+   "✗ Skipping fx: fx-0.0.21-aarch64-apple-darwin.tar.xz checksum mismatch"
   ],
   "stdout": []
  },
@@ -802,7 +802,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-aarch64-apple-darwin.tar.xz checksum mismatch",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-aarch64-apple-darwin.tar.xz checksum mismatch",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -810,7 +810,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-1 (aarch64-apple-darwin) ...",
-   "✗ Skipping fx: fx-0.0.20-aarch64-apple-darwin.tar.xz checksum mismatch"
+   "✗ Skipping fx: fx-0.0.21-aarch64-apple-darwin.tar.xz checksum mismatch"
   ],
   "stdout": []
  },
@@ -829,7 +829,7 @@
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:release-1:c9bbf257146f2148d0212bfaa4f349d8f15723ae09cfa5a69ff228aa620aeaf6\n",
+   ".local/state/dl/fx": "file 644 text:release-1:adae646e2d14b2445e207db430d055328a1e9f84273ca6cb0c13ebe513f91863\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -874,7 +874,7 @@
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:release-1:c9bbf257146f2148d0212bfaa4f349d8f15723ae09cfa5a69ff228aa620aeaf6\n",
+   ".local/state/dl/fx": "file 644 text:release-1:adae646e2d14b2445e207db430d055328a1e9f84273ca6cb0c13ebe513f91863\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -894,7 +894,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-aarch64-apple-darwin.tar.xz checksum mismatch",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-aarch64-apple-darwin.tar.xz checksum mismatch",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -902,7 +902,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-2 (aarch64-apple-darwin) ...",
-   "✗ Skipping fx: fx-0.0.20-aarch64-apple-darwin.tar.xz checksum mismatch"
+   "✗ Skipping fx: fx-0.0.21-aarch64-apple-darwin.tar.xz checksum mismatch"
   ],
   "stdout": []
  },
@@ -933,7 +933,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-aarch64-apple-darwin.tar.xz download failed",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-aarch64-apple-darwin.tar.xz download failed",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -941,7 +941,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-1 (aarch64-apple-darwin) ...",
-   "✗ Skipping fx: fx-0.0.20-aarch64-apple-darwin.tar.xz download failed"
+   "✗ Skipping fx: fx-0.0.21-aarch64-apple-darwin.tar.xz download failed"
   ],
   "stdout": []
  },
@@ -960,7 +960,7 @@
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:release-1:c9bbf257146f2148d0212bfaa4f349d8f15723ae09cfa5a69ff228aa620aeaf6\n",
+   ".local/state/dl/fx": "file 644 text:release-1:adae646e2d14b2445e207db430d055328a1e9f84273ca6cb0c13ebe513f91863\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -1005,7 +1005,7 @@
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:release-1:c9bbf257146f2148d0212bfaa4f349d8f15723ae09cfa5a69ff228aa620aeaf6\n",
+   ".local/state/dl/fx": "file 644 text:release-1:adae646e2d14b2445e207db430d055328a1e9f84273ca6cb0c13ebe513f91863\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -1025,7 +1025,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-aarch64-apple-darwin.tar.xz download failed",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-aarch64-apple-darwin.tar.xz download failed",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -1033,7 +1033,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-2 (aarch64-apple-darwin) ...",
-   "✗ Skipping fx: fx-0.0.20-aarch64-apple-darwin.tar.xz download failed"
+   "✗ Skipping fx: fx-0.0.21-aarch64-apple-darwin.tar.xz download failed"
   ],
   "stdout": []
  },
@@ -1064,7 +1064,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-aarch64-apple-darwin.tar.xz does not contain exactly one fx binary",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-aarch64-apple-darwin.tar.xz does not contain exactly one fx binary",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -1072,7 +1072,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-1 (aarch64-apple-darwin) ...",
-   "✗ Skipping fx: fx-0.0.20-aarch64-apple-darwin.tar.xz does not contain exactly one fx binary"
+   "✗ Skipping fx: fx-0.0.21-aarch64-apple-darwin.tar.xz does not contain exactly one fx binary"
   ],
   "stdout": []
  },
@@ -1091,7 +1091,7 @@
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:release-1:c9bbf257146f2148d0212bfaa4f349d8f15723ae09cfa5a69ff228aa620aeaf6\n",
+   ".local/state/dl/fx": "file 644 text:release-1:adae646e2d14b2445e207db430d055328a1e9f84273ca6cb0c13ebe513f91863\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -1136,7 +1136,7 @@
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:release-1:c9bbf257146f2148d0212bfaa4f349d8f15723ae09cfa5a69ff228aa620aeaf6\n",
+   ".local/state/dl/fx": "file 644 text:release-1:adae646e2d14b2445e207db430d055328a1e9f84273ca6cb0c13ebe513f91863\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -1156,7 +1156,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-aarch64-apple-darwin.tar.xz does not contain exactly one fx binary",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-aarch64-apple-darwin.tar.xz does not contain exactly one fx binary",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -1164,7 +1164,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-2 (aarch64-apple-darwin) ...",
-   "✗ Skipping fx: fx-0.0.20-aarch64-apple-darwin.tar.xz does not contain exactly one fx binary"
+   "✗ Skipping fx: fx-0.0.21-aarch64-apple-darwin.tar.xz does not contain exactly one fx binary"
   ],
   "stdout": []
  },
@@ -1195,7 +1195,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-aarch64-apple-darwin.tar.xz does not contain exactly one fx binary",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-aarch64-apple-darwin.tar.xz does not contain exactly one fx binary",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -1203,7 +1203,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-1 (aarch64-apple-darwin) ...",
-   "✗ Skipping fx: fx-0.0.20-aarch64-apple-darwin.tar.xz does not contain exactly one fx binary"
+   "✗ Skipping fx: fx-0.0.21-aarch64-apple-darwin.tar.xz does not contain exactly one fx binary"
   ],
   "stdout": []
  },
@@ -1222,7 +1222,7 @@
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:release-1:c9bbf257146f2148d0212bfaa4f349d8f15723ae09cfa5a69ff228aa620aeaf6\n",
+   ".local/state/dl/fx": "file 644 text:release-1:adae646e2d14b2445e207db430d055328a1e9f84273ca6cb0c13ebe513f91863\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -1267,7 +1267,7 @@
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:release-1:c9bbf257146f2148d0212bfaa4f349d8f15723ae09cfa5a69ff228aa620aeaf6\n",
+   ".local/state/dl/fx": "file 644 text:release-1:adae646e2d14b2445e207db430d055328a1e9f84273ca6cb0c13ebe513f91863\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -1287,7 +1287,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-aarch64-apple-darwin.tar.xz does not contain exactly one fx binary",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-aarch64-apple-darwin.tar.xz does not contain exactly one fx binary",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -1295,7 +1295,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-2 (aarch64-apple-darwin) ...",
-   "✗ Skipping fx: fx-0.0.20-aarch64-apple-darwin.tar.xz does not contain exactly one fx binary"
+   "✗ Skipping fx: fx-0.0.21-aarch64-apple-darwin.tar.xz does not contain exactly one fx binary"
   ],
   "stdout": []
  },
@@ -1326,7 +1326,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-aarch64-apple-darwin.tar.xz does not contain exactly one fx binary",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-aarch64-apple-darwin.tar.xz does not contain exactly one fx binary",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -1334,7 +1334,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-1 (aarch64-apple-darwin) ...",
-   "✗ Skipping fx: fx-0.0.20-aarch64-apple-darwin.tar.xz does not contain exactly one fx binary"
+   "✗ Skipping fx: fx-0.0.21-aarch64-apple-darwin.tar.xz does not contain exactly one fx binary"
   ],
   "stdout": []
  },
@@ -1353,7 +1353,7 @@
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:release-1:c9bbf257146f2148d0212bfaa4f349d8f15723ae09cfa5a69ff228aa620aeaf6\n",
+   ".local/state/dl/fx": "file 644 text:release-1:adae646e2d14b2445e207db430d055328a1e9f84273ca6cb0c13ebe513f91863\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -1398,7 +1398,7 @@
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:release-1:c9bbf257146f2148d0212bfaa4f349d8f15723ae09cfa5a69ff228aa620aeaf6\n",
+   ".local/state/dl/fx": "file 644 text:release-1:adae646e2d14b2445e207db430d055328a1e9f84273ca6cb0c13ebe513f91863\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -1418,7 +1418,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-aarch64-apple-darwin.tar.xz does not contain exactly one fx binary",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-aarch64-apple-darwin.tar.xz does not contain exactly one fx binary",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -1426,7 +1426,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-2 (aarch64-apple-darwin) ...",
-   "✗ Skipping fx: fx-0.0.20-aarch64-apple-darwin.tar.xz does not contain exactly one fx binary"
+   "✗ Skipping fx: fx-0.0.21-aarch64-apple-darwin.tar.xz does not contain exactly one fx binary"
   ],
   "stdout": []
  },
@@ -1457,7 +1457,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-aarch64-apple-darwin.tar.xz could not extract fx",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-aarch64-apple-darwin.tar.xz could not extract fx",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -1465,7 +1465,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-1 (aarch64-apple-darwin) ...",
-   "✗ Skipping fx: fx-0.0.20-aarch64-apple-darwin.tar.xz could not extract fx"
+   "✗ Skipping fx: fx-0.0.21-aarch64-apple-darwin.tar.xz could not extract fx"
   ],
   "stdout": []
  },
@@ -1484,7 +1484,7 @@
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:release-1:c9bbf257146f2148d0212bfaa4f349d8f15723ae09cfa5a69ff228aa620aeaf6\n",
+   ".local/state/dl/fx": "file 644 text:release-1:adae646e2d14b2445e207db430d055328a1e9f84273ca6cb0c13ebe513f91863\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -1529,7 +1529,7 @@
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:release-1:c9bbf257146f2148d0212bfaa4f349d8f15723ae09cfa5a69ff228aa620aeaf6\n",
+   ".local/state/dl/fx": "file 644 text:release-1:adae646e2d14b2445e207db430d055328a1e9f84273ca6cb0c13ebe513f91863\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -1549,7 +1549,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-aarch64-apple-darwin.tar.xz could not extract fx",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-aarch64-apple-darwin.tar.xz could not extract fx",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -1557,7 +1557,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-2 (aarch64-apple-darwin) ...",
-   "✗ Skipping fx: fx-0.0.20-aarch64-apple-darwin.tar.xz could not extract fx"
+   "✗ Skipping fx: fx-0.0.21-aarch64-apple-darwin.tar.xz could not extract fx"
   ],
   "stdout": []
  },
@@ -1611,7 +1611,7 @@
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:release-1:f1608e38e6b13b4b2d8d812aa5e93c6cc1bc7985116bd26351829296cbbac1ad\n",
+   ".local/state/dl/fx": "file 644 text:release-1:dbff227465a6312bf968235d840f0f36576d68db8a960be211fba5c1d6548834\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -1656,7 +1656,7 @@
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:release-1:f1608e38e6b13b4b2d8d812aa5e93c6cc1bc7985116bd26351829296cbbac1ad\n",
+   ".local/state/dl/fx": "file 644 text:release-1:dbff227465a6312bf968235d840f0f36576d68db8a960be211fba5c1d6548834\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -1737,7 +1737,7 @@
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:release-1:f1608e38e6b13b4b2d8d812aa5e93c6cc1bc7985116bd26351829296cbbac1ad\n",
+   ".local/state/dl/fx": "file 644 text:release-1:dbff227465a6312bf968235d840f0f36576d68db8a960be211fba5c1d6548834\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -1782,7 +1782,7 @@
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:release-1:f1608e38e6b13b4b2d8d812aa5e93c6cc1bc7985116bd26351829296cbbac1ad\n",
+   ".local/state/dl/fx": "file 644 text:release-1:dbff227465a6312bf968235d840f0f36576d68db8a960be211fba5c1d6548834\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -1840,14 +1840,14 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz checksum is invalid",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz checksum is invalid",
      "name": "tool:fx",
      "state": "failed"
     }
    ]
   },
   "stderr": [
-   "✗ Skipping fx: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz checksum is invalid"
+   "✗ Skipping fx: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz checksum is invalid"
   ],
   "stdout": []
  },
@@ -1863,7 +1863,7 @@
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:release-1:f1608e38e6b13b4b2d8d812aa5e93c6cc1bc7985116bd26351829296cbbac1ad\n",
+   ".local/state/dl/fx": "file 644 text:release-1:dbff227465a6312bf968235d840f0f36576d68db8a960be211fba5c1d6548834\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -1908,7 +1908,7 @@
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:release-1:f1608e38e6b13b4b2d8d812aa5e93c6cc1bc7985116bd26351829296cbbac1ad\n",
+   ".local/state/dl/fx": "file 644 text:release-1:dbff227465a6312bf968235d840f0f36576d68db8a960be211fba5c1d6548834\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -1935,7 +1935,7 @@
    ]
   },
   "stderr": [
-   "! Warning: keeping installed fx (fx-0.0.20-x86_64-unknown-linux-musl.tar.xz checksum is invalid; will retry next run)"
+   "! Warning: keeping installed fx (fx-0.0.21-x86_64-unknown-linux-musl.tar.xz checksum is invalid; will retry next run)"
   ],
   "stdout": []
  },
@@ -1966,14 +1966,14 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz checksum is invalid",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz checksum is invalid",
      "name": "tool:fx",
      "state": "failed"
     }
    ]
   },
   "stderr": [
-   "✗ Skipping fx: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz checksum is invalid"
+   "✗ Skipping fx: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz checksum is invalid"
   ],
   "stdout": []
  },
@@ -1989,7 +1989,7 @@
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:release-1:f1608e38e6b13b4b2d8d812aa5e93c6cc1bc7985116bd26351829296cbbac1ad\n",
+   ".local/state/dl/fx": "file 644 text:release-1:dbff227465a6312bf968235d840f0f36576d68db8a960be211fba5c1d6548834\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -2034,7 +2034,7 @@
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:release-1:f1608e38e6b13b4b2d8d812aa5e93c6cc1bc7985116bd26351829296cbbac1ad\n",
+   ".local/state/dl/fx": "file 644 text:release-1:dbff227465a6312bf968235d840f0f36576d68db8a960be211fba5c1d6548834\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -2061,7 +2061,7 @@
    ]
   },
   "stderr": [
-   "! Warning: keeping installed fx (fx-0.0.20-x86_64-unknown-linux-musl.tar.xz checksum is invalid; will retry next run)"
+   "! Warning: keeping installed fx (fx-0.0.21-x86_64-unknown-linux-musl.tar.xz checksum is invalid; will retry next run)"
   ],
   "stdout": []
  },
@@ -2092,14 +2092,14 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz checksum is invalid",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz checksum is invalid",
      "name": "tool:fx",
      "state": "failed"
     }
    ]
   },
   "stderr": [
-   "✗ Skipping fx: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz checksum is invalid"
+   "✗ Skipping fx: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz checksum is invalid"
   ],
   "stdout": []
  },
@@ -2115,7 +2115,7 @@
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:release-1:f1608e38e6b13b4b2d8d812aa5e93c6cc1bc7985116bd26351829296cbbac1ad\n",
+   ".local/state/dl/fx": "file 644 text:release-1:dbff227465a6312bf968235d840f0f36576d68db8a960be211fba5c1d6548834\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -2160,7 +2160,7 @@
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:release-1:f1608e38e6b13b4b2d8d812aa5e93c6cc1bc7985116bd26351829296cbbac1ad\n",
+   ".local/state/dl/fx": "file 644 text:release-1:dbff227465a6312bf968235d840f0f36576d68db8a960be211fba5c1d6548834\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -2187,7 +2187,7 @@
    ]
   },
   "stderr": [
-   "! Warning: keeping installed fx (fx-0.0.20-x86_64-unknown-linux-musl.tar.xz checksum is invalid; will retry next run)"
+   "! Warning: keeping installed fx (fx-0.0.21-x86_64-unknown-linux-musl.tar.xz checksum is invalid; will retry next run)"
   ],
   "stdout": []
  },
@@ -2218,7 +2218,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz checksum mismatch",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz checksum mismatch",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -2226,7 +2226,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-1 (x86_64-unknown-linux-musl) ...",
-   "✗ Skipping fx: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz checksum mismatch"
+   "✗ Skipping fx: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz checksum mismatch"
   ],
   "stdout": []
  },
@@ -2242,7 +2242,7 @@
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:release-1:f1608e38e6b13b4b2d8d812aa5e93c6cc1bc7985116bd26351829296cbbac1ad\n",
+   ".local/state/dl/fx": "file 644 text:release-1:dbff227465a6312bf968235d840f0f36576d68db8a960be211fba5c1d6548834\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -2287,7 +2287,7 @@
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:release-1:f1608e38e6b13b4b2d8d812aa5e93c6cc1bc7985116bd26351829296cbbac1ad\n",
+   ".local/state/dl/fx": "file 644 text:release-1:dbff227465a6312bf968235d840f0f36576d68db8a960be211fba5c1d6548834\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -2307,7 +2307,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz checksum mismatch",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz checksum mismatch",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -2315,7 +2315,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-2 (x86_64-unknown-linux-musl) ...",
-   "✗ Skipping fx: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz checksum mismatch"
+   "✗ Skipping fx: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz checksum mismatch"
   ],
   "stdout": []
  },
@@ -2346,7 +2346,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz checksum mismatch",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz checksum mismatch",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -2354,7 +2354,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-1 (x86_64-unknown-linux-musl) ...",
-   "✗ Skipping fx: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz checksum mismatch"
+   "✗ Skipping fx: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz checksum mismatch"
   ],
   "stdout": []
  },
@@ -2370,7 +2370,7 @@
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:release-1:f1608e38e6b13b4b2d8d812aa5e93c6cc1bc7985116bd26351829296cbbac1ad\n",
+   ".local/state/dl/fx": "file 644 text:release-1:dbff227465a6312bf968235d840f0f36576d68db8a960be211fba5c1d6548834\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -2415,7 +2415,7 @@
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:release-1:f1608e38e6b13b4b2d8d812aa5e93c6cc1bc7985116bd26351829296cbbac1ad\n",
+   ".local/state/dl/fx": "file 644 text:release-1:dbff227465a6312bf968235d840f0f36576d68db8a960be211fba5c1d6548834\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -2435,7 +2435,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz checksum mismatch",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz checksum mismatch",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -2443,7 +2443,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-2 (x86_64-unknown-linux-musl) ...",
-   "✗ Skipping fx: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz checksum mismatch"
+   "✗ Skipping fx: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz checksum mismatch"
   ],
   "stdout": []
  },
@@ -2474,7 +2474,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz download failed",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz download failed",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -2482,7 +2482,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-1 (x86_64-unknown-linux-musl) ...",
-   "✗ Skipping fx: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz download failed"
+   "✗ Skipping fx: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz download failed"
   ],
   "stdout": []
  },
@@ -2498,7 +2498,7 @@
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:release-1:f1608e38e6b13b4b2d8d812aa5e93c6cc1bc7985116bd26351829296cbbac1ad\n",
+   ".local/state/dl/fx": "file 644 text:release-1:dbff227465a6312bf968235d840f0f36576d68db8a960be211fba5c1d6548834\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -2543,7 +2543,7 @@
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:release-1:f1608e38e6b13b4b2d8d812aa5e93c6cc1bc7985116bd26351829296cbbac1ad\n",
+   ".local/state/dl/fx": "file 644 text:release-1:dbff227465a6312bf968235d840f0f36576d68db8a960be211fba5c1d6548834\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -2563,7 +2563,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz download failed",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz download failed",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -2571,7 +2571,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-2 (x86_64-unknown-linux-musl) ...",
-   "✗ Skipping fx: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz download failed"
+   "✗ Skipping fx: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz download failed"
   ],
   "stdout": []
  },
@@ -2602,7 +2602,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz does not contain exactly one fx binary",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz does not contain exactly one fx binary",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -2610,7 +2610,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-1 (x86_64-unknown-linux-musl) ...",
-   "✗ Skipping fx: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz does not contain exactly one fx binary"
+   "✗ Skipping fx: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz does not contain exactly one fx binary"
   ],
   "stdout": []
  },
@@ -2626,7 +2626,7 @@
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:release-1:f1608e38e6b13b4b2d8d812aa5e93c6cc1bc7985116bd26351829296cbbac1ad\n",
+   ".local/state/dl/fx": "file 644 text:release-1:dbff227465a6312bf968235d840f0f36576d68db8a960be211fba5c1d6548834\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -2671,7 +2671,7 @@
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:release-1:f1608e38e6b13b4b2d8d812aa5e93c6cc1bc7985116bd26351829296cbbac1ad\n",
+   ".local/state/dl/fx": "file 644 text:release-1:dbff227465a6312bf968235d840f0f36576d68db8a960be211fba5c1d6548834\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -2691,7 +2691,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz does not contain exactly one fx binary",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz does not contain exactly one fx binary",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -2699,7 +2699,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-2 (x86_64-unknown-linux-musl) ...",
-   "✗ Skipping fx: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz does not contain exactly one fx binary"
+   "✗ Skipping fx: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz does not contain exactly one fx binary"
   ],
   "stdout": []
  },
@@ -2730,7 +2730,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz does not contain exactly one fx binary",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz does not contain exactly one fx binary",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -2738,7 +2738,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-1 (x86_64-unknown-linux-musl) ...",
-   "✗ Skipping fx: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz does not contain exactly one fx binary"
+   "✗ Skipping fx: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz does not contain exactly one fx binary"
   ],
   "stdout": []
  },
@@ -2754,7 +2754,7 @@
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:release-1:f1608e38e6b13b4b2d8d812aa5e93c6cc1bc7985116bd26351829296cbbac1ad\n",
+   ".local/state/dl/fx": "file 644 text:release-1:dbff227465a6312bf968235d840f0f36576d68db8a960be211fba5c1d6548834\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -2799,7 +2799,7 @@
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:release-1:f1608e38e6b13b4b2d8d812aa5e93c6cc1bc7985116bd26351829296cbbac1ad\n",
+   ".local/state/dl/fx": "file 644 text:release-1:dbff227465a6312bf968235d840f0f36576d68db8a960be211fba5c1d6548834\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -2819,7 +2819,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz does not contain exactly one fx binary",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz does not contain exactly one fx binary",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -2827,7 +2827,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-2 (x86_64-unknown-linux-musl) ...",
-   "✗ Skipping fx: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz does not contain exactly one fx binary"
+   "✗ Skipping fx: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz does not contain exactly one fx binary"
   ],
   "stdout": []
  },
@@ -2858,7 +2858,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz does not contain exactly one fx binary",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz does not contain exactly one fx binary",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -2866,7 +2866,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-1 (x86_64-unknown-linux-musl) ...",
-   "✗ Skipping fx: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz does not contain exactly one fx binary"
+   "✗ Skipping fx: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz does not contain exactly one fx binary"
   ],
   "stdout": []
  },
@@ -2882,7 +2882,7 @@
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:release-1:f1608e38e6b13b4b2d8d812aa5e93c6cc1bc7985116bd26351829296cbbac1ad\n",
+   ".local/state/dl/fx": "file 644 text:release-1:dbff227465a6312bf968235d840f0f36576d68db8a960be211fba5c1d6548834\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -2927,7 +2927,7 @@
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:release-1:f1608e38e6b13b4b2d8d812aa5e93c6cc1bc7985116bd26351829296cbbac1ad\n",
+   ".local/state/dl/fx": "file 644 text:release-1:dbff227465a6312bf968235d840f0f36576d68db8a960be211fba5c1d6548834\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -2947,7 +2947,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz does not contain exactly one fx binary",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz does not contain exactly one fx binary",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -2955,7 +2955,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-2 (x86_64-unknown-linux-musl) ...",
-   "✗ Skipping fx: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz does not contain exactly one fx binary"
+   "✗ Skipping fx: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz does not contain exactly one fx binary"
   ],
   "stdout": []
  },
@@ -2986,7 +2986,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz could not extract fx",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz could not extract fx",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -2994,7 +2994,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-1 (x86_64-unknown-linux-musl) ...",
-   "✗ Skipping fx: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz could not extract fx"
+   "✗ Skipping fx: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz could not extract fx"
   ],
   "stdout": []
  },
@@ -3010,7 +3010,7 @@
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:release-1:f1608e38e6b13b4b2d8d812aa5e93c6cc1bc7985116bd26351829296cbbac1ad\n",
+   ".local/state/dl/fx": "file 644 text:release-1:dbff227465a6312bf968235d840f0f36576d68db8a960be211fba5c1d6548834\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -3055,7 +3055,7 @@
    ".local/share/buildlib": "dir 755",
    ".local/state": "dir 755",
    ".local/state/dl": "dir 755",
-   ".local/state/dl/fx": "file 644 text:release-1:f1608e38e6b13b4b2d8d812aa5e93c6cc1bc7985116bd26351829296cbbac1ad\n",
+   ".local/state/dl/fx": "file 644 text:release-1:dbff227465a6312bf968235d840f0f36576d68db8a960be211fba5c1d6548834\n",
    ".local/state/sync": "dir 755",
    ".local/state/sync/dl-owned": "file 644 text:E\t$ROOT/home/.local/bin\nE\t$ROOT/home/.local/state/dl\nF\t$ROOT/home/.local/bin/fx\nF\t$ROOT/home/.local/state/dl/fx\n",
    ".local/state/sync/dl-owned.lock": "file 600 text:",
@@ -3075,7 +3075,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz could not extract fx",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz could not extract fx",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -3083,7 +3083,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-2 (x86_64-unknown-linux-musl) ...",
-   "✗ Skipping fx: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz could not extract fx"
+   "✗ Skipping fx: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz could not extract fx"
   ],
   "stdout": []
  }

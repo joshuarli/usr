@@ -136,7 +136,7 @@ const piCreates = (calls: unknown[]) =>
 const admissionPlans: ExecutionPlan[] = [
   { kind: "leaf", target: { executor: "codex", selection: ROOT_PLANS.worker.codex } },
   ROOT_PLANS.worker,
-  { ...ROOT_PLANS.worker, kind: "fx-fallback", fx: { provider: "fixture", model: "fixture", effort: "high", runtimeVersion: "0.0.20" } },
+  { ...ROOT_PLANS.worker, kind: "fx-fallback", fx: { provider: "fixture", model: "fixture", effort: "high", runtimeVersion: "0.0.21" } },
 ]
 for (const plan of admissionPlans) {
   for (const outcome of ["owner failure", "save failure", "launch failure", "success"] as const) {
@@ -1466,7 +1466,7 @@ test("the FX worker route is opt-in ahead of Codex, Pi Go and the terminal route
       capabilities: FX_CAPABILITIES,
       available: selection => {
         probes++
-        return selection.provider === "opencode-go" && selection.runtimeVersion === "0.0.20"
+        return selection.provider === "opencode-go" && selection.runtimeVersion === "0.0.21"
       },
       preflightResume: () => { throw new Error("FX preflight is not expected in model checks") },
       start: () => { throw new Error("FX start is not expected in model checks") },
@@ -1569,7 +1569,7 @@ test("with the FX worker enabled, model check lists FX then Codex then Pi Go and
   function fxStub(up: { fx: boolean }, calls: unknown[]): FxAdapter {
     return {
       capabilities: FX_CAPABILITIES,
-      available: selection => up.fx && selection.provider === "opencode-go" && selection.runtimeVersion === "0.0.20",
+      available: selection => up.fx && selection.provider === "opencode-go" && selection.runtimeVersion === "0.0.21",
       preflightResume: () => { throw new Error("FX preflight is not expected") },
       start: (request): CommandRun => { calls.push({ fx: request }); return { pid: 124, output: "fake", errors: "fake", started_at: "now" } },
       status: () => ({ state: "running", result: null, stderr: null }),
@@ -1727,7 +1727,7 @@ test("a real Codex refusal stream fails the run and blocks before edits when no 
     process.env.PATH = bin + ":" + oldPath
     const m = fake(f.cwd)
     const codex = { ...noCodex, available: () => true }
-    const plan: ExecutionPlan = { ...ROOT_PLANS.worker, kind: "fx-fallback", fx: { provider: "fixture", model: "fixture", effort: "high", runtimeVersion: "0.0.20" } }
+    const plan: ExecutionPlan = { ...ROOT_PLANS.worker, kind: "fx-fallback", fx: { provider: "fixture", model: "fixture", effort: "high", runtimeVersion: "0.0.21" } }
     const bridge = makeHybridBridge(piAdapter(m.api), codex, () => plan, undefined, GO_OFF)
     const started = await bridge.start(f.cwd, "repair", "worker", f.scope, "Do scoped work")
     assert.equal(started.backend, "codex")

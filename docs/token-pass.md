@@ -58,8 +58,8 @@ independent `vercel-token-pass` switch (enabled by default) and uses Pi's native
 `vercel-ai-gateway` provider with the exact DeepSeek 1214 checkpoint. Its
 scout/mechanic/worker lanes use off/low/high effort after OpenCode Go and
 before the metered OpenRouter terminal route; expert admits Max on Token Pass
-first, then Max on OpenRouter only at admission. The FX opt-in ordering still
-puts FX and Codex before the Pi ladder. Existing native Go/FX child profiles
+first, then Max on OpenRouter only at admission. The default FX-first
+ordering puts FX and Codex before the Pi ladder. Existing native Go/FX child profiles
 are not changed.
 
 The bridge resolves the dedicated `VERCEL_TOKEN_PASS_API_KEY` from the

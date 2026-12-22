@@ -13,7 +13,7 @@ const USAGE = `usage: bridge-runtime.ts fx|pi
 Both regenerate and stage the policy projections; repeating a selection changes nothing.
 `
 
-/** Select the existing opt-in FX route, without changing native harness or provider switches. */
+/** Prefer the FX route for new admissions, without changing native harness or provider switches. */
 export function selectRuntime(runtime: "fx" | "pi", root = ROOT): { enabled: boolean; paths: string[] } {
   return setSwitch(root, "fx-worker", runtime === "fx")
 }

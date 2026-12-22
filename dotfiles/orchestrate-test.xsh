@@ -241,7 +241,12 @@ proc route_segments(text: Str) -> Result[List[Segment], Error] {
   var segments: List[Segment] = []
   for part in text.split(";") {
     let words = part.split("`")
-    let valid = words.len() == 5 and words[2].trim() == "(" and words[4].trim() == ")" and words[4].starts_with(")") and !words[0].trim().is_empty()
+    let closed = if words.len() == 7 {
+      words[4].trim() == ", runtime" and words[4].starts_with(",") and !words[5].is_empty() and words[6].trim() == ")" and words[6].starts_with(")")
+    } else {
+      words.len() == 5 and words[4].trim() == ")" and words[4].starts_with(")")
+    }
+    let valid = closed and words[2].trim() == "(" and !words[0].trim().is_empty()
     return Err(xsh_test.TestError.Failed(f"malformed generated route: {part}")) when !valid
     segments = segments + [Segment(label: words[0].trim().lower().replace(" ", with: "-"), model: words[1], effort: words[3])]
   }
@@ -284,7 +289,7 @@ proc scalars_are(label: Str, fields: Fields, want: Map[Str]) -> Result[Unit, Err
 proc routes_for(tier: Str) -> Result[List[Route], Error] {
   var found: List[Route] = []
   for item in json.get(policy, ["rootRoutes", tier], []).require(List[Any])? {
-    let provider = json.get(item, ["providerID"], "").require(Str)?
+    let provider = json.get(item, ["providerID"], json.get(item, ["provider"], "")).require(Str)?
     found = found + [Route(executor: pstr(item, ["executor"])?, provider: provider, model: pstr(item, ["model"])?, effort: pstr(item, ["effort"])?)]
   }
   Ok(found)
@@ -301,7 +306,7 @@ proc any_routes() -> Result[Bool, Error] {
 }
 
 pure segment_of(route: Route) -> Segment {
-  Segment(label: route.executor, model: if route.executor == "pi" { route.provider + "/" + route.model } else { route.model }, effort: route.effort)
+  Segment(label: route.executor, model: if route.executor in ["pi", "fx"] { route.provider + "/" + route.model } else { route.model }, effort: route.effort)
 }
 
 proc pins_at(keys: List[Any]) -> Result[Map[Pin], Error] {

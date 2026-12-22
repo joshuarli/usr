@@ -29,7 +29,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-aarch64-apple-darwin.tar.xz signature verification failed",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-aarch64-apple-darwin.tar.xz signature verification failed",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -37,7 +37,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-1 (aarch64-apple-darwin) ...",
-   "✗ Skipping fx: fx-0.0.20-aarch64-apple-darwin.tar.xz signature verification failed"
+   "✗ Skipping fx: fx-0.0.21-aarch64-apple-darwin.tar.xz signature verification failed"
   ],
   "stdout": []
  },

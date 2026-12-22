@@ -9,7 +9,7 @@ import { HARNESS_SWITCHES } from "../src/harnesses.ts"
 import { GO_TIER_MODELS, FX_TIER_TOOLS, FX_TOOL_NAMES, PI_MODEL_ALLOWLIST, TIER_TOOLS, isTier, BRIDGE_TIERS } from "../src/tier-policy.ts"
 
 test("root admission keeps ordered lower-tier fallback and gives expert only the OpenRouter Max route", () => {
-  const enabled = { ...HARNESS_SWITCHES, "vercel-token-pass": false, "subagent-bridge": true, "codex-bridge-worker": true }
+  const enabled = { ...HARNESS_SWITCHES, "vercel-token-pass": false, "subagent-bridge": true, "codex-bridge-worker": true, "fx-worker": false }
   assert.deepEqual(routesOf(ROOT_PLANS.scout, enabled).map(route => route.executor), ["pi", "codex", "pi"])
   assert.deepEqual(routesOf(ROOT_PLANS.mechanic, enabled).map(route => route.executor), ["pi", "codex", "pi"])
   assert.deepEqual(routesOf(ROOT_PLANS.worker, enabled).map(route => route.executor), ["pi", "codex", "pi"])
@@ -34,7 +34,7 @@ test("root admission keeps ordered lower-tier fallback and gives expert only the
 })
 
 test("FX worker routes stay off unless both FX and fx-worker are enabled and are preferred when opted in", () => {
-  const base = { ...HARNESS_SWITCHES, "vercel-token-pass": false, "subagent-bridge": true, "codex-bridge-worker": true }
+  const base = { ...HARNESS_SWITCHES, "vercel-token-pass": false, "subagent-bridge": true, "codex-bridge-worker": true, "fx-worker": false }
   const enabled = { ...base, "fx-worker": true }
   const expectedEffort = { scout: "low", mechanic: "high", worker: "high" } as const
   for (const tier of ["scout", "mechanic", "worker"] as const) {
@@ -44,7 +44,7 @@ test("FX worker routes stay off unless both FX and fx-worker are enabled and are
     assert.deepEqual(routes.map(route => route.executor), ["fx", "codex", "pi", "pi"])
     assert.deepEqual(routes[0], {
       executor: "fx", provider: "opencode-go", model: "deepseek-v4.1-flash",
-      effort: expectedEffort[tier], runtimeVersion: "0.0.20",
+      effort: expectedEffort[tier], runtimeVersion: "0.0.21",
     })
     assert.deepEqual(routes[3], { executor: "pi", providerID: "openrouter", model: "deepseek/deepseek-v4.1-flash-1214", effort: { scout: "off", mechanic: "low", worker: "high" }[tier] })
     assert.deepEqual(policyForHarnesses(enabled).rootRoutes[tier], routes)
@@ -54,11 +54,11 @@ test("FX worker routes stay off unless both FX and fx-worker are enabled and are
     assert.ok(!routesOf(ROOT_PLANS.expert, switches).some(route => route.executor === "fx"))
   }
   assert.deepEqual(FX_TIER_MODELS, {
-    scout: { provider: "opencode-go", model: "deepseek-v4.1-flash", effort: "low", runtimeVersion: "0.0.20" },
-    mechanic: { provider: "opencode-go", model: "deepseek-v4.1-flash", effort: "high", runtimeVersion: "0.0.20" },
-    worker: { provider: "opencode-go", model: "deepseek-v4.1-flash", effort: "high", runtimeVersion: "0.0.20" },
+    scout: { provider: "opencode-go", model: "deepseek-v4.1-flash", effort: "low", runtimeVersion: "0.0.21" },
+    mechanic: { provider: "opencode-go", model: "deepseek-v4.1-flash", effort: "high", runtimeVersion: "0.0.21" },
+    worker: { provider: "opencode-go", model: "deepseek-v4.1-flash", effort: "high", runtimeVersion: "0.0.21" },
   })
-  assert.equal(FX_WORKER_RUNTIME_VERSION, "0.0.20")
+  assert.equal(FX_WORKER_RUNTIME_VERSION, "0.0.21")
   assert.deepEqual(Object.keys(FX_WORKER_TARGETS), ["darwin-arm64", "linux-arm64", "linux-x64"])
   const connection = fxConnection("deepseek-v4.1-flash")
   assert.equal(connection.protocol, "openai-chat-completions")
@@ -68,7 +68,7 @@ test("FX worker routes stay off unless both FX and fx-worker are enabled and are
 })
 
 test("disabled routes disappear without losing configured pins or changing unrelated providers", () => {
-  const enabled = { ...HARNESS_SWITCHES, "vercel-token-pass": false, "subagent-bridge": true, "codex-bridge-worker": true }
+  const enabled = { ...HARNESS_SWITCHES, "vercel-token-pass": false, "subagent-bridge": true, "codex-bridge-worker": true, "fx-worker": false }
   const policy = policyForHarnesses(enabled)
   for (const tier of ["scout", "mechanic", "worker"] as const) {
     assert.deepEqual(policy.rootRoutes[tier].map(route => route.executor), ["pi", "codex", "pi"])

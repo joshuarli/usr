@@ -25,7 +25,7 @@ proc test_missing_fx_binary_is_gated_not_passed(root: Str, source: Path, base: P
   let ran = invoke(root, source, ["check", "--fx"], xsh_test.single("USR_FX_BINARY", missing.display()))?
   xsh_test.same_int("exit: " + ran.err, ran.code, 3)?
   let gate: Any = json.decode(ran.out)?.require(Map[Any])?.get("gate") ?? null
-  xsh_test.has("gate", gate.require(Str)?, "FX 0.0.20")
+  xsh_test.has("gate", gate.require(Str)?, "FX 0.0.21")
 }
 
 proc test_wrong_fx_binary_is_gated_not_passed(root: Str, source: Path, base: Path) -> Result[Unit, Error] {
@@ -34,7 +34,7 @@ proc test_wrong_fx_binary_is_gated_not_passed(root: Str, source: Path, base: Pat
   let ran = invoke(root, source, ["check", "--fx"], xsh_test.single("USR_FX_BINARY", wrong.display()))?
   xsh_test.same_int("exit: " + ran.err, ran.code, 3)?
   let gate: Any = json.decode(ran.out)?.require(Map[Any])?.get("gate") ?? null
-  xsh_test.has("gate", gate.require(Str)?, "does not match pinned FX 0.0.20")
+  xsh_test.has("gate", gate.require(Str)?, "does not match pinned FX 0.0.21")
 }
 
 proc test_missing_runtime_is_gated_not_passed(root: Str, source: Path, base: Path) -> Result[Unit, Error] {
