@@ -378,7 +378,10 @@ try_translate() {
     [ "$_g_have_pattern" = 1 ] || return 1
     if [ "$_g_path_count" = 0 ]; then
         if [ "$_g_recursive" = 1 ]; then
-            add .
+            case "$(uname -s)" in
+                Linux) ;;
+                *) add . ;;
+            esac
         else
             add -
         fi
