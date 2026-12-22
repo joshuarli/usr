@@ -20,15 +20,16 @@ const ARGUMENTS = "FleetReportTests.test_hosts_argument_errors"
 const MAPS = "FleetReportTests.test_all_maps_to_the_fleet_command"
 const REFUSALS = "FleetReportTests.test_all_refusals"
 const ORDER = "FleetReportTests.test_stderr_lists_hosts_in_completion_order"
-const COMMENTS = "FleetPolicyTests.test_policy_comments_trailing_commas_and_order"
-const FAILURES = "FleetPolicyTests.test_policy_failures"
-const DUPLICATES = "FleetPolicyTests.test_duplicate_host_keys_keep_the_first_position_and_last_ip"
 const NO_TAILSCALE = "FleetPolicyTests.test_a_missing_tailscale_leaves_every_host_remote"
 const LOCAL_PLAN = "FleetLocalHostTests.test_local_host_plan_runs_in_the_checkout"
 const LOCAL_APPLY = "FleetLocalHostTests.test_local_apply_fast_forwards_then_syncs"
 const LOCAL_BLOCKED = "FleetLocalHostTests.test_local_blocked_pull_never_applies"
 const LOCAL_PULL = "FleetLocalHostTests.test_pull_and_doctor_on_the_local_host"
 const TIMEOUTS = "FleetTimeoutTests.test_timeouts_classify"
+const REFUSED = "FleetRegistryTests.test_the_registry_decides_which_hosts_a_run_visits"
+const UNREADABLE = "FleetRegistryTests.test_an_unusable_registry_visits_nothing"
+const STATES = "FleetReposTests.test_repos_reports_each_host_and_remembers_it"
+const LOCAL_REPOS = "FleetReposTests.test_this_machine_runs_repomod_from_the_pinned_stuff_revision"
 const CORRUPTED = "FleetReplayTests.test_a_corrupted_fixture_fails_the_replay"
 
 const FAKE_SSH = r"""#!/bin/sh
@@ -68,35 +69,7 @@ cat "$FLEET_FAKE/local.sync.out"
 exit 0
 """
 
-const POLICY = r"""{
-  // the usr machines
-  "hosts": {
-    "work": "100.0.0.1",
-    "ok": "100.0.0.2",
-    "busy": "100.0.0.3",
-    "conflict": "100.0.0.4",
-    "down": "100.0.0.5",
-    "gone": "100.0.0.6",
-    "nojson": "100.0.0.7",
-    "doc": "100.0.0.8",
-    "multi": "100.0.0.9",
-    "badschema": "100.0.0.10",
-    "broken": "100.0.0.11",
-    "blocked": "100.0.0.12",
-    "fetchfail": "100.0.0.13",
-    "diverged": "100.0.0.14",
-    "feature": "100.0.0.15",
-    "failcode": "100.0.0.16",
-    "empty": "100.0.0.17",
-    "ahead": "100.0.0.18",
-    "longerr": "100.0.0.19",
-    "silent": "100.0.0.20",
-    "partial": "100.0.0.21",
-    "weird": "100.0.0.22",
-  },
-  "acls": [],
-}
-"""
+const REMOTE = ["work", "ok", "busy", "conflict", "down", "gone", "nojson", "doc", "multi", "badschema", "broken", "blocked", "fetchfail", "diverged", "feature", "failcode", "empty", "ahead", "longerr", "silent", "partial", "weird"]
 
 const REPO_OK = "before=abc1234\nbranch=main\ndirty=0\nbehind=0\nahead=0\n"
 const PULLED = "before=abc1234\nbranch=main\ndirty=0\nbehind=1\nahead=0\npull=updated\nafter=def5678\n"
@@ -105,12 +78,13 @@ const CURRENT: List[List[Str]] = [["links", "current", "links match"], ["tool:fd
 
 type Lane = {code: Int, out: Str, err: Str, logs: Map[Str]}
 
-proc remote_hosts() -> List[Str] {
-  var found: List[Str] = []
-  for line in rig.lines_of(POLICY) {
-    if line.starts_with("    \"") { found = found.push(line.split("\"")[1]) }
-  }
-  found
+# One registry record: a static machine usr keeps current, unless a field says otherwise.
+pure machine(name: Str, ip: Str, lifecycle: Str = "static", retiring: Bool = false, reconcile: List[Str] = ["usr", "checkouts"]) -> Map[Any] {
+  {name: name, tailnet: ip, lifecycle: lifecycle, retiring: retiring, reconcile: reconcile}
+}
+
+proc registry(c: xp.Case, machines: List[Map[Any]]) -> Result[Unit, Error] {
+  registry_of(c).write(json.encode({schema: 1, kind: "usr-hosts", source: "test", hosts: machines})?)
 }
 
 proc report(command: Str, tasks: List[List[Str]]) -> Str {
@@ -136,8 +110,40 @@ proc tailscale(c: xp.Case, text: Str) -> Result[Unit, Error] {
   fake_path(c, "tailscale.ips").write(text)
 }
 
-proc policy_of(c: xp.Case) -> Path {
-  fp"{c.root}/tailscale/policy.json"
+proc registry_of(c: xp.Case) -> Path {
+  fp"{c.root}/tools/sync/hosts.json"
+}
+
+# A repomod report with one row per [repository, action, message].
+proc repomod(rows: List[List[Str]]) -> Str {
+  let failed = [row for row in rows if row[1] == "failed"].len() > 0
+  let repositories = [{repository: row[0], action: row[1], message: row[2], failed: row[1] == "failed"} for row in rows]
+  (json.encode({schema: 1, dry_run: false, failed: failed, repositories: repositories}) ?? "") + "\n"
+}
+
+# A local stand-in for the Stuff repository, whose repomod records its arguments; returns its main revision.
+proc stuff(c: xp.Case) -> Result[Str, Error] {
+  let source = fp"{c.scratch}/stuff"
+  fp"{source}/fleet".mkdir(parents: true)?
+  let stub = "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$FLEET_FAKE/log/repomod.argv\"\ncat <<'EOF'\n" + repomod([["acme/a", "current", "at tip"]]) + "EOF\n"
+  fp"{source}/fleet/repomod".write(stub)?
+  let _ = git(c, source, ["init", "-q", "-b", "main"])?
+  let _ = git(c, source, ["add", "."])?
+  let _ = git(c, source, ["commit", "-q", "-m", "base"])?
+  rig.setenv(c, "GIT_CONFIG_COUNT", "1")?
+  rig.setenv(c, "GIT_CONFIG_KEY_0", f"url.file://{source}.insteadOf")?
+  rig.setenv(c, "GIT_CONFIG_VALUE_0", "https://github.com/laputa-systems/stuff.git")?
+  git(c, source, ["rev-parse", "HEAD"])
+}
+
+# The hosts a run reached over ssh.
+proc visited(found: Lane) -> List[Str] {
+  var names: List[Str] = []
+  for pair in found.logs {
+    let name = pair.key.split(".")[0]
+    if name != "repomod" and name not in names { names = names.push(name) }
+  }
+  ordered(names)
 }
 
 proc start(c: xp.Case) -> Result[Unit, Error] {
@@ -147,8 +153,9 @@ proc start(c: xp.Case) -> Result[Unit, Error] {
   rig.script(c, "bin/tailscale", FAKE_TAILSCALE)?
   let _ = fs.copy_file(fp"{c.root}/sync", fp"{c.root}/hosts-sync")?
   fake_path(c, "log").mkdir(parents: true)?
-  fp"{c.root}/tailscale".mkdir(parents: true)?
-  policy_of(c).write(POLICY)?
+  var machines: List[Map[Any]] = []
+  for index in range(REMOTE.len()) { machines = machines.push(machine(REMOTE[index], f"100.0.0.{index + 1}")) }
+  registry(c, machines)?
   rig.setenv(c, "FLEET_FAKE", fp"{c.root}/fake".display())?
   tailscale(c, "100.9.9.9\nfd7a::1\n")?
   rig.write(c, ".config/sh/config.sh", "# fixture stub\n", 0o644)
@@ -401,7 +408,7 @@ proc host_filter_keeps_policy_order_and_unknown_hosts_fail(c: xp.Case) -> Result
   let once = hosts(c, ["plan", "ok"], 0)?.out
   xp.same("repeated host", twice, once)?
   let unknown = hosts(c, ["plan", "ok", "nope", "nada"], 1)?
-  xp.same("unknown stderr", unknown.err, "sync: not in the tailnet policy hosts: nope, nada\n")?
+  xp.same("unknown stderr", unknown.err, "sync: not in tools/sync/hosts.json: nope, nada\n")?
   xp.same("unknown stdout", unknown.out, "")
 }
 
@@ -471,51 +478,6 @@ proc stderr_lists_hosts_in_completion_order(c: xp.Case) -> Result[Unit, Error] {
   xp.same("heading", lines[0], "sync hosts plan: ok busy down")
 }
 
-proc policy_comments_trailing_commas_and_order(c: xp.Case) -> Result[Unit, Error] {
-  start(c)?
-  let remote = remote_hosts()
-  for name in remote {
-    behave(c, name, "repo", out: REPO_OK)?
-    behave(c, name, "sync", out: report("plan", CURRENT))?
-  }
-  let lines = rig.lines_of(hosts(c, ["plan"], 0)?.out)
-  var names: List[Str] = []
-  for line in lines[2..2 + remote.len()] { names = names.push(line.trim().split(" ")[0].replace("*", with: "")) }
-  xp.same_json("policy order", names, remote)
-}
-
-proc policy_failures(c: xp.Case) -> Result[Unit, Error] {
-  start(c)?
-  policy_of(c).write("{\"hosts\": {}}")?
-  xp.same("empty hosts", hosts(c, ["plan"], 1)?.err, "sync: tailscale/policy.json has no hosts map; add the usr machines there\n")?
-  policy_of(c).write("{\"acls\": []}")?
-  xp.has("no hosts", hosts(c, ["plan"], 1)?.err, "has no hosts map")?
-  policy_of(c).write("{\"hosts\": [\"a\"]}")?
-  xp.has("list hosts", hosts(c, ["plan"], 1)?.err, "has no hosts map")?
-  policy_of(c).write("{")?
-  let broken = hosts(c, ["plan"], 1)?.err
-  xp.expect(broken.starts_with("sync: Expecting property name"), f"broken policy: {broken}")?
-  policy_of(c).remove()?
-  xp.has("missing policy", hosts(c, ["plan"], 1)?.err, "[Errno 2] No such file or directory")
-}
-
-proc duplicate_host_keys_keep_the_first_position_and_last_ip(c: xp.Case) -> Result[Unit, Error] {
-  start(c)?
-  policy_of(c).write("{\"hosts\": {\"b\": \"100.0.0.2\", \"a\": \"100.0.0.1\", \"b\": \"100.0.0.9\"}}")?
-  for name in ["a", "b"] {
-    behave(c, name, "repo", out: REPO_OK)?
-    behave(c, name, "sync", out: report("plan", CURRENT))?
-  }
-  tailscale(c, "100.0.0.2\n")?
-  let found = hosts(c, ["plan"], 0)?
-  xp.lacks("this machine", found.out, "this machine")?
-  let before = position(found.out, "\n  b ")?
-  let after = position(found.out, "\n  a ")?
-  xp.expect(before < after, f"b comes before a: {found.out}")?
-  let argv = lane(c, ["hosts", "plan", "b"])?.logs.get("b.repo.argv")?
-  xp.same("remote host", rig.lines_of(argv)[4], "b")
-}
-
 proc a_missing_tailscale_leaves_every_host_remote(c: xp.Case) -> Result[Unit, Error] {
   start(c)?
   fp"{c.root}/bin/tailscale".remove()?
@@ -541,7 +503,7 @@ proc a_missing_tailscale_leaves_every_host_remote(c: xp.Case) -> Result[Unit, Er
     behave(c, name, "repo", out: REPO_OK)?
     behave(c, name, "sync", out: report("plan", CURRENT))?
   }
-  policy_of(c).write("{\"hosts\": {\"work\": \"100.0.0.1\", \"ok\": \"100.0.0.2\"}}")?
+  registry(c, [machine("work", "100.0.0.1"), machine("ok", "100.0.0.2")])?
   let found = hosts(c, ["plan"], 0)?
   xp.lacks("this machine", found.out, "this machine")
 }
@@ -550,7 +512,7 @@ proc local_start(c: xp.Case) -> Result[Unit, Error] {
   start(c)?
   let side = fp"{c.scratch}/side"
   side.mkdir(parents: true)?
-  policy_of(c).write("{\"hosts\": {\"work\": \"100.0.0.1\", \"ok\": \"100.0.0.2\"}}")?
+  registry(c, [machine("work", "100.0.0.1"), machine("ok", "100.0.0.2")])?
   tailscale(c, "100.0.0.1\nfd7a::1\n")?
   behave(c, "ok", "repo", out: REPO_OK)?
   behave(c, "ok", "sync", out: report("plan", CURRENT))?
@@ -610,7 +572,7 @@ proc pull_and_doctor_on_the_local_host(c: xp.Case) -> Result[Unit, Error] {
 
 proc timeouts_classify(c: xp.Case) -> Result[Unit, Error] {
   start(c)?
-  policy_of(c).write("{\"hosts\": {\"slow\": \"100.0.0.1\", \"late\": \"100.0.0.2\", \"ok\": \"100.0.0.3\"}}")?
+  registry(c, [machine("slow", "100.0.0.1"), machine("late", "100.0.0.2"), machine("ok", "100.0.0.3")])?
   tailscale(c, "")?
   behave(c, "slow", "repo", sleep: "5")?
   behave(c, "late", "repo", out: REPO_OK)?
@@ -655,9 +617,113 @@ proc a_corrupted_fixture_fails_the_replay(c: xp.Case) -> Result[Unit, Error] {
   Ok()
 }
 
-const CASES = [PLAN, BEHIND, DEFAULT, DOCTOR, PULL, APPLY, FILTER, ARGUMENTS, MAPS, REFUSALS, ORDER, COMMENTS, FAILURES, DUPLICATES, NO_TAILSCALE,
+proc the_registry_decides_which_hosts_a_run_visits(c: xp.Case) -> Result[Unit, Error] {
+  start(c)?
+  let _ = stuff(c)?
+  registry(c, [
+    machine("ok", "100.0.0.1"),
+    machine("old", "100.0.0.2", retiring: true),
+    machine("runner", "100.0.0.3", lifecycle: "ephemeral"),
+    machine("appliance", "100.0.0.4", reconcile: []),
+    machine("home", "100.0.0.5", reconcile: ["usr"]),
+  ])?
+  for name in ["ok", "home"] {
+    behave(c, name, "repo", out: REPO_OK)?
+    behave(c, name, "sync", out: report("plan", CURRENT))?
+  }
+  behave(c, "ok", "other", out: repomod([["acme/a", "current", "at tip"]]))?
+  xp.same_json("plan visits", visited(lane(c, ["hosts", "plan"])?), ["home", "ok"])?
+  let repos = lane(c, ["hosts", "repos"])?
+  xp.same_json("repos visits", visited(repos), ["ok"])?
+  xp.has("left alone", repos.out, "left alone: old (retiring), runner (ephemeral), appliance (not kept current by usr), home (not kept current by usr)")?
+  for command in ["plan", "apply", "repos"] {
+    for pair in [["old", "retiring"], ["runner", "ephemeral"], ["appliance", "not kept current by usr"]] {
+      let refused = lane(c, ["hosts", command, "ok", pair[0]])?
+      xp.same_int(f"{command} {pair[0]} exit", refused.code, 1)?
+      xp.same("refusal", refused.err, f"sync: {pair[0]} is {pair[1]}; its record is in iac's inventory/hosts.toml\n")?
+      xp.same_json("nothing visited", visited(refused), [])?
+    }
+  }
+  Ok()
+}
+
+proc an_unusable_registry_visits_nothing(c: xp.Case) -> Result[Unit, Error] {
+  start(c)?
+  let _ = stuff(c)?
+  let render = "render it with 'bin/iac render --scope usr' in iac"
+  let cases = [
+    ["{", f"tools/sync/hosts.json is not a host registry; {render}"],
+    ["{\"schema\": 1, \"kind\": \"usr-hosts\", \"source\": \"t\", \"hosts\": [{\"name\": \"ok\", \"tailnet\": \"100.0.0.1\"}]}", f"tools/sync/hosts.json is not a host registry; {render}"],
+    ["{\"schema\": 2, \"kind\": \"usr-hosts\", \"source\": \"t\", \"hosts\": []}", "tools/sync/hosts.json has schema 2, and this sync reads schema 1"],
+    ["{\"schema\": 1, \"kind\": \"usr-hosts\", \"source\": \"t\", \"hosts\": []}", "tools/sync/hosts.json has no machine to sync"],
+  ]
+  for item in cases {
+    registry_of(c).write(item[0])?
+    for command in ["apply", "repos"] {
+      let refused = lane(c, ["hosts", command])?
+      xp.same_int("exit", refused.code, 1)?
+      xp.same("refusal", refused.err, f"sync: {item[1]}\n")?
+    }
+  }
+  registry_of(c).remove()?
+  xp.same("missing", lane(c, ["hosts", "apply"])?.err, f"sync: cannot read tools/sync/hosts.json; {render}\n")
+}
+
+proc repos_reports_each_host_and_remembers_it(c: xp.Case) -> Result[Unit, Error] {
+  start(c)?
+  let revision = stuff(c)?
+  registry(c, [machine("ok", "100.0.0.1"), machine("busy", "100.0.0.2"), machine("down", "100.0.0.3")])?
+  behave(c, "ok", "other", out: repomod([["acme/a", "current", "at tip"], ["acme/b", "updated", "fast-forwarded"]]), err: "progress\n")?
+  behave(c, "busy", "other", out: repomod([["acme/a", "fetched", "worktree is dirty"], ["acme/b", "current", "at tip"]]))?
+  behave(c, "down", "other", err: "ssh: connect to host down port 22: Operation timed out\n", code: 255)?
+  let first = lane(c, ["hosts", "repos"])?
+  xp.same_int("offline exit", first.code, 3)?
+  see("ok", first.out, r"(?m)^  ok +current +1 current · 1 updated$")?
+  see("busy", first.out, r"(?m)^  busy +partial +1 current · 1 kept local work$")?
+  see("down", first.out, r"(?m)^  down +offline +ssh: connect to host down port 22: Operation timed out$")?
+  xp.has("kept work", first.out, "\nbusy\n  acme/a: worktree is dirty\n")?
+  let script = first.logs.get("ok.other.argv")?
+  xp.has("one revision", script, f"revision={revision} ")?
+  xp.has("never prunes", script, "sync --keep-archived --json")?
+
+  let remembered = lane(c, ["hosts", "status"])?
+  xp.same_int("status exit", remembered.code, 3)?
+  xp.same_json("status visits", visited(remembered), [])?
+  see("remembered", remembered.out, r"(?m)^  busy +partial +1 current · 1 kept local work  0m ago$")?
+
+  behave(c, "ok", "other", out: repomod([["acme/a", "failed", "fetch failed"]]), code: 1)?
+  let failed = lane(c, ["hosts", "repos", "ok", "--json"])?
+  xp.same_int("failed exit", failed.code, 1)?
+  let document = json.decode(failed.out)?.require(Map[Any])?
+  xp.expect(document.get("ok")?.require(Bool)? == false, "a failed host is not ok")?
+  xp.same_json("failed host", [row.get("state")?.require(Str)? for row in document.get("hosts")?.require(List[Map[Any]])?], ["failed"])?
+
+  behave(c, "ok", "other", out: "no report\n", err: "sh: git: not found\n", code: 127)?
+  let broken = lane(c, ["hosts", "repos", "ok", "--dry-run"])?
+  xp.same_int("broken exit", broken.code, 1)?
+  see("broken", broken.out, r"(?m)^  ok +failed +sh: git: not found$")?
+  see("a dry run is not remembered", lane(c, ["hosts", "status", "ok"])?.out, r"(?m)^  ok +failed +1 failed  0m ago$")
+}
+
+proc this_machine_runs_repomod_from_the_pinned_stuff_revision(c: xp.Case) -> Result[Unit, Error] {
+  start(c)?
+  let revision = stuff(c)?
+  registry(c, [machine("work", "100.0.0.1")])?
+  tailscale(c, "100.0.0.1\n")?
+  let found = lane(c, ["hosts", "repos"])?
+  xp.same_int("exit", found.code, 0)?
+  see("local", found.out, r"(?m)^  work +current +1 current$")?
+  xp.same("arguments", found.logs.get("repomod.argv")?, "sync\n--keep-archived\n--json\n--workers\n8\n")?
+  xp.same_json("no ssh", visited(found), [])?
+  let trees = fp"{rig.environment(c)?.get("HOME")?}/.cache/usr/fleet-stuff"
+  xp.same_json("one clean copy", [entry.name for entry in fs.children(trees)?], [revision])?
+  let preview = lane(c, ["hosts", "repos", "--dry-run"])?
+  xp.same("preview arguments", preview.logs.get("repomod.argv")?, "sync\n--keep-archived\n--json\n--workers\n8\n--dry-run\n")
+}
+
+const CASES = [PLAN, BEHIND, DEFAULT, DOCTOR, PULL, APPLY, FILTER, ARGUMENTS, MAPS, REFUSALS, ORDER, NO_TAILSCALE,
                LOCAL_PLAN, LOCAL_APPLY, LOCAL_BLOCKED, LOCAL_PULL, TIMEOUTS]
-const REPLAY_CASES = [CORRUPTED]
+const REPLAY_CASES = [CORRUPTED, REFUSED, UNREADABLE, STATES, LOCAL_REPOS]
 
 proc dispatch(c: xp.Case) -> Result[Unit, Error] {
   match c.name {
@@ -672,9 +738,6 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "FleetReportTests.test_all_maps_to_the_fleet_command" => all_maps_to_the_fleet_command(c)
     "FleetReportTests.test_all_refusals" => all_refusals(c)
     "FleetReportTests.test_stderr_lists_hosts_in_completion_order" => stderr_lists_hosts_in_completion_order(c)
-    "FleetPolicyTests.test_policy_comments_trailing_commas_and_order" => policy_comments_trailing_commas_and_order(c)
-    "FleetPolicyTests.test_policy_failures" => policy_failures(c)
-    "FleetPolicyTests.test_duplicate_host_keys_keep_the_first_position_and_last_ip" => duplicate_host_keys_keep_the_first_position_and_last_ip(c)
     "FleetPolicyTests.test_a_missing_tailscale_leaves_every_host_remote" => a_missing_tailscale_leaves_every_host_remote(c)
     "FleetLocalHostTests.test_local_host_plan_runs_in_the_checkout" => local_host_plan_runs_in_the_checkout(c)
     "FleetLocalHostTests.test_local_apply_fast_forwards_then_syncs" => local_apply_fast_forwards_then_syncs(c)
@@ -682,6 +745,10 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "FleetLocalHostTests.test_pull_and_doctor_on_the_local_host" => pull_and_doctor_on_the_local_host(c)
     "FleetTimeoutTests.test_timeouts_classify" => timeouts_classify(c)
     "FleetReplayTests.test_a_corrupted_fixture_fails_the_replay" => a_corrupted_fixture_fails_the_replay(c)
+    "FleetRegistryTests.test_the_registry_decides_which_hosts_a_run_visits" => the_registry_decides_which_hosts_a_run_visits(c)
+    "FleetRegistryTests.test_an_unusable_registry_visits_nothing" => an_unusable_registry_visits_nothing(c)
+    "FleetReposTests.test_repos_reports_each_host_and_remembers_it" => repos_reports_each_host_and_remembers_it(c)
+    "FleetReposTests.test_this_machine_runs_repomod_from_the_pinned_stuff_revision" => this_machine_runs_repomod_from_the_pinned_stuff_revision(c)
     else => xp.fail(f"unknown case: {c.name}")
   }
 }

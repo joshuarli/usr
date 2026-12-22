@@ -1,0 +1,58 @@
+{
+  "hosts": [
+    {
+      "lifecycle": "static",
+      "name": "lisa",
+      "reconcile": [],
+      "retiring": true,
+      "tailnet": "100.68.104.43"
+    },
+    {
+      "lifecycle": "static",
+      "name": "m1-max",
+      "reconcile": [
+        "usr",
+        "checkouts"
+      ],
+      "retiring": false,
+      "tailnet": "100.67.125.73"
+    },
+    {
+      "lifecycle": "static",
+      "name": "sentry",
+      "reconcile": [
+        "usr",
+        "checkouts"
+      ],
+      "retiring": false,
+      "tailnet": "100.122.76.14"
+    },
+    {
+      "lifecycle": "static",
+      "name": "stats-recovery-vm",
+      "reconcile": [],
+      "retiring": false,
+      "tailnet": null
+    },
+    {
+      "lifecycle": "static",
+      "name": "stuff-primary",
+      "reconcile": [],
+      "retiring": false,
+      "tailnet": null
+    },
+    {
+      "lifecycle": "static",
+      "name": "threadripper",
+      "reconcile": [
+        "usr",
+        "checkouts"
+      ],
+      "retiring": false,
+      "tailnet": "100.98.145.91"
+    }
+  ],
+  "kind": "usr-hosts",
+  "schema": 1,
+  "source": "iac inventory/hosts.toml"
+}

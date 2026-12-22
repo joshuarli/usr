@@ -45,9 +45,9 @@ Commands:
   sh sync layers
     Check the active layers for duplicate link owners.
   sh sync hosts [pull|plan|doctor|apply] [HOST...] [--all] [--show-all]
-    Run a fleet operation on hosts in the tailnet policy; default is plan.
-    HOST...  Optional, repeated host names; default is all policy hosts.
-    --all    Select all policy hosts; not combined with HOST....
+    Run a fleet operation on the hosts usr keeps current; default is plan.
+    HOST...  Optional, repeated host names; default is all of them.
+    --all    Select all of them; not combined with HOST....
     --show-all  Show every task in host results.
   sh sync hosts pull [HOST...] [--all] [--show-all]
     Fetch and fast-forward each selected host's main branch.
@@ -57,6 +57,13 @@ Commands:
     Fetch and inspect selected hosts.
   sh sync hosts apply [HOST...] [--all] [--show-all]
     Update and reconcile selected hosts.
+  sh sync hosts repos [HOST...] [--dry-run] [--json] [--show-all]
+    Clone or fast-forward the repositories in Stuff's catalog on selected
+    hosts. Local work is never changed and nothing is removed.
+  sh sync hosts reconcile [HOST...] [--dry-run] [--show-all]
+    Run apply (with --dry-run, plan), then repos.
+  sh sync hosts status [HOST...] [--json]
+    Show the last repos result this machine recorded for each host.
 
 Options for apply, plan, doctor, links, tools, and bridge:
   --all   Select all machines for apply, plan or doctor; shorthand for

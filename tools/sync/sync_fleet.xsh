@@ -1,19 +1,20 @@
-##! Run `sync hosts` and map `--all`: visit every policy host in parallel and print the fleet report.
+##! Run `sync hosts` and map `--all`: visit every machine usr keeps current in parallel and print the fleet report.
 
 use sync_inventory
-use sync_json_text
+use sync_registry
 use sync_report
 
-## A fleet request Python's `sync` refuses, a policy it cannot read, or a host that cannot be run.
+## A fleet request sync refuses, or a host that cannot be run.
 export error FleetError = Invalid | Timeout | Spawn
 
-## One machine of the tailnet policy `hosts` map; `local` when its IP is one of this machine's.
+## One machine of a fleet run; `local` when its IP is one of this machine's.
 export type Host = {name: Str, ip: Str, local: Bool}
 
 ## What one host reported: the checkout's key=value pairs, the sync report and its exit status, or the reason it has none.
 export type Outcome = {host: Host, repo: Map[Str], sync: List[sync_report.TaskLine]?, error: Str?, sync_exit: Int?}
 
-type Ran = {code: Int, stdout: Str, stderr: Str}
+## What a script on a host returned.
+export type Ran = {code: Int, stdout: Str, stderr: Str}
 type RepoText = {text: Str, ok: Bool}
 type Detail = {name: Str, shown: List[Str]}
 type Row = {label: Str, revision: Str, repo: Str, repo_plain: Str, sync: Str}
@@ -117,38 +118,6 @@ proc python_str(value: Any) -> Str {
   if text == "null" { "None" } else { text }
 }
 
-proc read_policy(root: Path) -> Result[List[Host], Error] {
-  let location = fp"{root}/tailscale/policy.json"
-  let raw = match location.read_text() {
-    Ok(text) => text
-    Err(failure) => {
-      let code = failure.errno ?? 0
-      return Err(invalid(if code == 2 { f"[Errno 2] No such file or directory: '{location}'" } else { failure.message }))
-    }
-  }
-  let comments = regex.compile("(?m)^\\s*//.*$")?
-  let commas = regex.compile(",(\\s*[}\\]])")?
-  let text = commas.replace(comments.replace(raw, with: ""), with: "$1")
-  if let message = sync_json_text.python_error(text) { return Err(invalid(message)) }
-  let found = sync_json_text.tokens(text)?
-  var hosts: List[Host] = []
-  var mapped = false
-  if found[0].kind == "{" {
-    for member in sync_json_text.members(found, 0) {
-      if member.key == "hosts" and found[member.value].kind == "{" {
-        mapped = true
-        for entry in sync_json_text.members(found, member.value) {
-          let token = found[entry.value]
-          let ip = if token.kind == "lit" { python_str(json.decode(token.text) ?? token.text) } else { token.text }
-          hosts = hosts.push(Host(name: entry.key, ip: ip, local: false))
-        }
-      }
-    }
-  }
-  return Err(invalid("tailscale/policy.json has no hosts map; add the usr machines there")) when !mapped or hosts.len() == 0
-  Ok(hosts)
-}
-
 proc interface_ips() -> Result[Set[Str], Error] {
   let scratch = fs.tempdir()?
   defer { let _ = scratch.close() }
@@ -193,14 +162,19 @@ proc local_ips() -> Result[Set[Str], Error] {
   interface_ips()
 }
 
-proc select_hosts(policy: List[Host], mine: Set[Str], only: List[Str]) -> Result[List[Host], Error] {
-  let names = [host.name for host in policy]
-  let unknown = [name for name in only if name not in names]
-  return Err(invalid(f"not in the tailnet policy hosts: {unknown.join(separator: ", ")}")) when unknown.len() > 0
-  Ok([Host(name: host.name, ip: host.ip, local: host.ip in mine) for host in policy if only.len() == 0 or host.name in only])
+## The machines as hosts of this run, each marked when it is this machine.
+export proc hosts_of(machines: List[sync_registry.Machine]) -> Result[List[Host], Error] {
+  let mine = local_ips()?
+  Ok([Host(name: machine.name, ip: machine.tailnet ?? "", local: (machine.tailnet ?? "") in mine) for machine in machines])
 }
 
-proc exec(root: Path, host: Host, script: Str, limit: Duration) -> Result[Ran, Error] {
+# A script that runs in the host's ~/usr; this machine's runs already start there.
+pure in_checkout(host: Host, script: Str) -> Str {
+  if host.local { script } else { PREAMBLE + script }
+}
+
+## Run a script on one host: here for this machine, over ssh for any other.
+export proc exec(root: Path, host: Host, script: Str, limit: Duration) -> Result[Ran, Error] {
   let scratch = fs.tempdir()?
   defer { let _ = scratch.close() }
   let directory = scratch.host_path()?
@@ -212,7 +186,7 @@ proc exec(root: Path, host: Host, script: Str, limit: Duration) -> Result[Ran, E
     let remote = if let found = on_path("ssh")? { found } else {
       return Err(FleetError.Spawn("FileNotFoundError: [Errno 2] No such file or directory: 'ssh'"))
     }
-    process.command_argv(remote.display(), ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", host.name, PREAMBLE + script],
+    process.command_argv(remote.display(), ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", host.name, script],
                          stdin: p"/dev/null", stdout: out, stderr: err, timeout: limit)
   }
   let status = match process.run(plan) {
@@ -339,7 +313,7 @@ pure message_of(failure: Error) -> Str {
 ## Visit one host: update or inspect its checkout, then run `sync COMMAND --json` there, and classify what came back.
 export proc visit(root: Path, host: Host, command: Str, pull_limit: Duration, run_limit: Duration) -> Outcome {
   let updating = command in ["pull", "apply"]
-  let repo = match exec(root, host, if updating { pull_script() } else { repo_script() }, pull_limit) {
+  let repo = match exec(root, host, in_checkout(host, if updating { pull_script() } else { repo_script() }), pull_limit) {
     Ok(found) => found
     Err(failure) => { return bare(host, message_of(failure)) }
   }
@@ -350,7 +324,7 @@ export proc visit(root: Path, host: Host, command: Str, pull_limit: Duration, ru
   let held = Outcome(host: host, repo: pairs, sync: null, error: null, sync_exit: null)
   return held when command == "pull" or field(pairs, "repo", "") == "missing"
   return held when command == "apply" and !repo_text(pairs).ok
-  let result = match exec(root, host, f"sh sync {command} --json", run_limit) {
+  let result = match exec(root, host, in_checkout(host, f"sh sync {command} --json"), run_limit) {
     Ok(found) => found
     Err(failure) => {
       if failure is FleetError.Timeout {
@@ -473,7 +447,7 @@ proc render(command: Str, outcomes: List[Outcome], show_all: Bool) -> Result[Boo
   Ok(all_ok)
 }
 
-## Run `sync hosts` for the arguments after `hosts`: visit the selected policy hosts in parallel and print the fleet report; returns the exit status.
+## Run `sync hosts` for the arguments after `hosts`: visit the selected machines in parallel and print the fleet report; returns the exit status.
 export proc hosts(root: Path, arguments: List[Str]) -> Result[Int, Error] {
   hosts_within(root, arguments, PULL_LIMIT, null)
 }
@@ -488,9 +462,8 @@ export proc hosts_within(root: Path, arguments: List[Str], pull_limit: Duration,
   let names = if rest.len() > 0 and rest[0] in COMMANDS { rest[1..] } else { rest }
   return Err(invalid(USAGE)) when [item for item in names if item.starts_with("-")].len() > 0
   return Err(invalid("hosts: use either --all or host names, not both")) when every_host and names.len() > 0
-  let policy = read_policy(root.resolve() ?? root)?
-  let mine = local_ips()?
-  let selected = select_hosts(policy, mine, names)?
+  let machines = sync_registry.read(root.resolve() ?? root)?
+  let selected = hosts_of(sync_registry.select(machines, "usr", names)?)?
   let started = time.monotonic()?
   eprint --flush f"sync hosts {command}: {[host.name for host in selected].join(separator: " ")}"
   let limit = if let given = sync_override { given } else { sync_limit(command) }
