@@ -12,10 +12,11 @@ sh "$usr/bootstrap/xsh-library-run" "$1" "$usr/bootstrap/xsh-runtime.lock" "$usr
 unset SYNC_XSH_ASSET SYNC_XSH_LIBRARY_ASSET
 rustup-init -y --no-modify-path --default-toolchain none >/dev/null
 cd "$usr"
+failed=
 for profile in server desktop; do
 	for command in links tools bridge; do
 		echo "record: DL_PROFILE=$profile sh sync $command"
 		DL_PROFILE=$profile sh sync "$command" || failed="$failed $profile:$command"
 	done
 done
-[ -z "${failed:-}" ] || echo "record: incomplete:$failed"
+[ -z "$failed" ] || echo "record: incomplete:$failed"
