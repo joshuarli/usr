@@ -193,7 +193,7 @@ function copilot(policy: Policy): string {
 function nativeFallback(policy: Policy): string {
   if (!enabled(policy, "claude")) return ""
   const tiers = policy.nativeFallback.tiers.join("/")
-  const mappings = policy.nativeFallback.tiers.map(tier => `${tier}: ${code(policy.nativeFallback.claudeModels[tier])}`).join("; ")
+  const mappings = policy.nativeFallback.tiers.map(tier => `${tier}: ${code(policy.nativeFallback.claudeModels[tier])} (${code(policy.claudeNative[tier].effort)})`).join("; ")
   const god = ` ${code("god")} uses ${code(policy.claudeNative.god.model)} with ${code(policy.claudeNative.god.effort)} effort only for an explicit, evidenced reasoning escalation after expert; observe the parent model and effort ceiling. Never use god for capacity fallback.`
   if (!bridgeSwitchEnabled(policy.harnesses)) return `**Claude Code native subagents:** Use tier-matched native subagents directly: ${mappings}. ${code("expert")} uses ${code(policy.claudeNative.expert.model)} with ${code(policy.claudeNative.expert.effort)} effort.${god} Keep the same brief, worktree, scope and independent parent verification; no bridge lane registration is needed. No hook gates native subagents. If a configured model is unavailable, keep the task with the parent instead of substituting another provider.`
   return `**Claude Code native subagents:** ${code("expert")} assignments use native subagents pinned to ${code(policy.claudeNative.expert.model)} with ${code(policy.claudeNative.expert.effort)} effort; if that model is unavailable the expert lane is blocked, never substituted.${god} ` +
@@ -709,7 +709,10 @@ function validatePolicy(policy: Policy): ReturnType<typeof profiles> {
     throw new Error("Claude native pins must cover the fallback tiers, expert and god")
   if (typeof policy.claudeNative.expert.effort !== "string") throw new Error("Claude native expert pin requires an effort")
   if (typeof policy.claudeNative.god.effort !== "string") throw new Error("Claude native god pin requires an effort")
-  for (const pin of Object.values(policy.claudeNative)) { validateModel(pin.model); if ("effort" in pin) code(pin.effort) }
+  for (const tier of policy.nativeFallback.tiers) {
+    if (typeof policy.claudeNative[tier].effort !== "string") throw new Error(`Claude native ${tier} pin requires an effort`)
+  }
+  for (const pin of Object.values(policy.claudeNative)) { validateModel(pin.model); code(pin.effort) }
   if (Object.keys(policy.nativeFallback.codexModels).length !== policy.nativeFallback.tiers.length ||
       Object.keys(policy.nativeFallback.codexEfforts).length !== policy.nativeFallback.tiers.length)
     throw new Error("Codex native fallback must map every fallback tier")

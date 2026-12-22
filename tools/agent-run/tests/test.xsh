@@ -798,7 +798,7 @@ proc test_claude_tiers_and_record(launcher: Path, scratch: Path) -> Result[Unit,
   assert_eq_str("claude harness", str_at(rec1, "harness")?, "claude")?
   assert_eq_str("claude host defaults to localhost", opt_str_at(rec1, "host")? ?? "", "localhost")?
   assert_eq_str("claude scout model comes from policy", str_at(map_at(rec1, "requested")?, "model")?, "haiku")?
-  assert_true("claude scout requests no effort", opt_str_at(map_at(rec1, "requested")?, "effort")? == null)?
+  assert_eq_str("claude scout effort from policy", opt_str_at(map_at(rec1, "requested")?, "effort")? ?? "", "high")?
   assert_eq_str("claude session id", opt_str_at(map_at(rec1, "ids")?, "session_id")? ?? "", "sess-1")?
   let ev1 = map_at(rec1, "model_evidence")?
   assert_eq_str("claude observed model level", str_at(ev1, "level")?, "resolved")?
@@ -812,7 +812,7 @@ proc test_claude_tiers_and_record(launcher: Path, scratch: Path) -> Result[Unit,
   assert_eq_str("claude last message", fp"{out1}/last.md".read_text()?.trim(), "all done")?
   let logged = r.claude_log.read_text()?
   assert_true("claude headless argv", "[-p][--model][haiku]" in logged and "[--permission-mode][bypassPermissions][--output-format][stream-json][--verbose]" in logged)?
-  assert_true("claude scout passes no --effort", !("--effort" in logged))?
+  assert_true("claude scout passes explicit effort", "[--model][haiku][--effort][high]" in logged)?
   assert_true("claude runs in the lane cwd", f"PWD={r.work_dir.resolve()?.display()}" in logged)?
   assert_true("claude brief carries the wait-inline preamble", "Wait inline for any background command" in logged and "print the git HEAD" in logged)?
   assert_true("claude without a pool exports no slot", "SLOT= LOCK=" in logged)?
@@ -848,6 +848,7 @@ proc test_claude_remote_host(launcher: Path, scratch: Path) -> Result[Unit, Erro
   let rec = wait_json(launcher, r, out, {})?
   assert_eq_str("claude remote host", opt_str_at(rec, "host")? ?? "", "buildbox")?
   assert_eq_str("claude mechanic model from policy", str_at(map_at(rec, "requested")?, "model")?, "sonnet")?
+  assert_eq_str("claude mechanic effort from policy", opt_str_at(map_at(rec, "requested")?, "effort")? ?? "", "low")?
   let remote = map_at(rec, "remote")?
   let remote_dir = str_at(remote, "run_dir")?
   assert_eq_str("claude remote run dir", remote_dir, f"{r.work_dir.resolve()?.display()}/.work/tmp/agent-run/remote_run/lane")?

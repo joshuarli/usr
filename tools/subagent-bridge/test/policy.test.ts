@@ -104,7 +104,7 @@ test("bridge fallback covers only the lower tiers and native expert lanes are se
   assert.deepEqual(NATIVE_FALLBACK.codexEfforts, { scout: "medium", mechanic: "high", worker: "high" })
   assert.equal("claudeEffort" in NATIVE_FALLBACK, false)
   assert.deepEqual(CLAUDE_NATIVE, {
-    scout: { model: "haiku" }, mechanic: { model: "sonnet" }, worker: { model: "sonnet" },
+    scout: { model: "haiku", effort: "high" }, mechanic: { model: "sonnet", effort: "low" }, worker: { model: "sonnet", effort: "medium" },
     expert: { model: "opus", effort: "medium" },
     god: { model: "opus", effort: "xhigh" },
   })

@@ -291,11 +291,11 @@ export const NATIVE_FALLBACK = {
     worker: CODEX_TIER_MODELS.worker.effort,
   },
 } as const
-/** Claude Code native pins: fallback tiers, Opus medium expert and explicit Opus xhigh god. Tiers without an effort use the harness default. */
+/** Claude Code native model aliases and explicit per-invocation efforts. */
 export const CLAUDE_NATIVE = {
-  scout: { model: NATIVE_FALLBACK.claudeModels.scout },
-  mechanic: { model: NATIVE_FALLBACK.claudeModels.mechanic },
-  worker: { model: NATIVE_FALLBACK.claudeModels.worker },
+  scout: { model: NATIVE_FALLBACK.claudeModels.scout, effort: "high" },
+  mechanic: { model: NATIVE_FALLBACK.claudeModels.mechanic, effort: "low" },
+  worker: { model: NATIVE_FALLBACK.claudeModels.worker, effort: "medium" },
   expert: { model: "opus", effort: "medium" },
   god: { model: "opus", effort: "xhigh" },
 } as const

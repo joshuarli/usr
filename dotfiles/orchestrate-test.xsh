@@ -665,8 +665,8 @@ proc native_subagents_cover_claude_code(fx: Fixture) -> Result[Unit, Error] {
     let fallback_tiers = strings(policy, ["nativeFallback", "tiers"])?
     let claude_models = models_at(["nativeFallback", "claudeModels"])?
     same_set("claudeModels", claude_models.keys(), fallback_tiers)?
-    same_tally("claude mappings", mappings(claude, rx"(?:scout|mechanic|worker|expert)\s*:\s*`[^`]+`", 0),
-               [f"{tier}|{claude_models[tier]}|" for tier in fallback_tiers])?
+    same_tally("claude mappings", mappings(claude, rx"(?:scout|mechanic|worker|expert)\s*:\s*`[^`]+`\s*\(`[^`]+`\)", 3),
+               [f"{tier}|{claude_models[tier]}|{pstr(policy, ["claudeNative", tier, "effort"])?}" for tier in fallback_tiers])?
     xsh_test.expect("expert" not in fallback_tiers, "expert is a fallback tier")?
     xsh_test.expect("expert" not in claude_models.keys(), "expert has a Claude model")?
     xsh_test.expect("expert" in inline_code(claude), "expert is not named in code")?

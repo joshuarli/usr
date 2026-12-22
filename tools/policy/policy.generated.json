@@ -572,13 +572,16 @@
   },
   "claudeNative": {
     "scout": {
-      "model": "haiku"
+      "model": "haiku",
+      "effort": "high"
     },
     "mechanic": {
-      "model": "sonnet"
+      "model": "sonnet",
+      "effort": "low"
     },
     "worker": {
-      "model": "sonnet"
+      "model": "sonnet",
+      "effort": "medium"
     },
     "expert": {
       "model": "opus",

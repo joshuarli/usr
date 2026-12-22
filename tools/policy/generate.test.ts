@@ -673,6 +673,8 @@ const dimensions: Dimension[] = [
   { name: "native fallback scout Claude model", mutate: p => { p.nativeFallback.claudeModels.scout = "opus" } },
   { name: "native fallback mechanic Claude model", mutate: p => { p.nativeFallback.claudeModels.mechanic = "haiku" } },
   { name: "native fallback worker Claude model", mutate: p => { p.nativeFallback.claudeModels.worker = "opus" } },
+  ...(["scout", "mechanic", "worker"] as const).map(tier => ({ name: "Claude native " + tier + " effort", mutate: (p: MutablePolicy) => { p.claudeNative[tier].effort = otherEffort(p.claudeNative[tier].effort!) } })),
+  { name: "Claude native mechanic without effort", mutate: p => { Reflect.deleteProperty(p.claudeNative.mechanic, "effort") }, rejects: /Claude native mechanic pin requires an effort/ },
   { name: "Claude native expert model", mutate: p => { p.claudeNative.expert.model = FIXTURE_MODEL } },
   { name: "Claude native expert effort", mutate: p => { p.claudeNative.expert.effort = "high" } },
   { name: "Claude native banned model", mutate: p => { p.claudeNative.expert.model = "claude-fable-5-2" }, rejects: /Prohibited model in active policy/ },
