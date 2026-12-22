@@ -1069,6 +1069,17 @@ test("an ACP receipt without verified process-tree termination stays unknown and
   assert.match(kept.note, /not confirmed stopped/)
   rmSync(run.output)
   assert.equal(fxResult(run, selection).state, "unknown_or_interrupted")
+  const nativePath = run.output + ".native.json", native = JSON.parse(readFileSync(nativePath, "utf8"))
+  const orphan = spawn("sleep", ["600"], { detached: true, stdio: "ignore" })
+  try {
+    writeFileSync(nativePath, JSON.stringify({ ...native, child_pid: orphan.pid }))
+    assert.equal((await f.bridge.cancel(f.repo.cwd, admitted.session_id)).released, false, "FX outlived its killed supervisor")
+    assert.equal(activeWorktreeOwner(f.repo.directory, f.repo.cwd), admitted.session_id)
+  } finally {
+    orphan.kill("SIGKILL")
+    await new Promise(resolve => orphan.once("exit", resolve))
+  }
+  writeFileSync(nativePath, JSON.stringify(native))
   assert.equal((await f.bridge.cancel(f.repo.cwd, admitted.session_id)).released, true, "a dead supervisor with no receipt")
   assert.equal(activeWorktreeOwner(f.repo.directory, f.repo.cwd), null)
 })
