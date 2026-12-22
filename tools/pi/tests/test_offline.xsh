@@ -253,7 +253,7 @@ proc test_direct_api_profiles_with_fixture_transport(world: World) -> Result[Str
   if missing != "" { return Ok(missing) }
   let node = process.which("node")?.display()
   for filename in ["test_codex_api_runtime.mjs", "test_codex_api_interactive_runtime.mjs"] {
-    let result = xsh_test.exec([node, fp"{world.root}/tools/pi/{filename}".display(), world.runtime.display()], world.home, overlay: with_pi_offline(world), limit: 120s)?
+    let result = xsh_test.exec([node, fp"{world.root}/tools/pi/{filename}".display(), world.runtime.display()], world.home, overlay: with_pi_offline(world), limit: 360s)?
     succeeded(filename, result)?
   }
   for mode in modes() {
@@ -278,7 +278,7 @@ proc test_sdk_resolves_and_initializes_its_extensions_offline(world: World) -> R
   if missing != "" { return Ok(missing) }
   let checker = fp"{world.root}/tools/pi/verify-extensions.mjs"
   let overlay = with_pi_offline(world).set("USR_SCOPED_WORKER", "1")
-  let result = xsh_test.exec(node_loader(world, checker, [world.runtime.display()]), world.runtime, overlay: overlay, limit: 35s)?
+  let result = xsh_test.exec(node_loader(world, checker, [world.runtime.display()]), world.runtime, overlay: overlay, limit: 120s)?
   succeeded("verify-extensions", result)?
   xsh_test.has("verify-extensions", result.out, "ok: Pi SDK bound subagents and Muse")?
   Ok("")

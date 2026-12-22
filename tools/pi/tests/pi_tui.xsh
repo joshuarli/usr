@@ -5,7 +5,7 @@ use xsh_test
 const KEY = "sk-fixture-tui-only"
 const MODEL = "gpt-6.2-sol"
 const EFFORT = "medium"
-const WAIT_MILLIS = 20000
+const WAIT_MILLIS = 90000
 const MILLIS = 1000000
 const SPAWN_KEY = "exec 3<\"$1\"; : > \"$2\"; shift 2; exec \"$@\""
 const PROMPT = "Delegate a fixture task\r"

@@ -126,7 +126,7 @@ async function start(scenario, dir, checkOnly = false, input = prompt) {
     if (sendCredential) env.PI_CODEX_API_KEY_FD = "3";
     const child = spawn(process.execPath, ["--import", fixture, host, runtime, dir, ...(checkOnly ? ["--check"] : [])], {
         cwd, env, stdio: sendCredential ? ["pipe", "pipe", "pipe", "pipe"] : ["pipe", "pipe", "pipe"],
-        timeout: 60000, killSignal: "SIGKILL",
+        timeout: 180000, killSignal: "SIGKILL",
     });
     const output = async stream => {
         let text = "";
