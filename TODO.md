@@ -26,10 +26,9 @@ Next: 247
 - **Area:** Subagent bridge · host admission
 - **Where:** tools/subagent-bridge/src/admission.ts (`WORKER_BUDGET`); dotfiles/base/.local/bin/agent-admit; docs/host-admission.md
 - **Problem:** Every bridge worker reserves 4G, and a host without the experimental cgroup tree, such as the 1 GB boxes VM, admits everything without a limit. On Threadripper on 2026-12-22 the 32G pool was fully reserved while it used about 10G; the workers held 170M to 220M of anonymous memory each, and their leaves peaked at 312M to 1.3G.
-- **Recommendation:** After boxes has completed a real XSH task (iac docs/roadmap.md), read each host's limits from iac inventory/hosts.toml, refuse work that does not fit, and keep memory reserved for managing the host. Choose the worker budget from measured peaks, including the builds and tests workers run in their own leaf, before lowering 4G. No new scheduler or daemon. Accept when the same command admits and refuses correctly on Threadripper and on boxes, and a full host refuses with exit 75 and starts nothing.
+- **Recommendation:** Read each host's limits from iac inventory/hosts.toml, refuse work that does not fit, and keep memory reserved for managing the host. The limits cover sustained CPU as well as memory: boxes sustains about 0.14 of a core after a short burst, so it takes one lane that needs CPU even though a second would fit in memory. Choose the worker budget from measured peaks, including the builds and tests workers run in their own leaf, before lowering 4G. No new scheduler or daemon. Accept when the same command admits and refuses correctly on Threadripper and on boxes, and a full host refuses with exit 75 and starts nothing.
 - **Fix with:** none
 - **Effort:** M
-- **Blocked by:** joshuarli/boxes:BOX-4
 
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
 
