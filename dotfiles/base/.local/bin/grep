@@ -1,0 +1,403 @@
+#!/bin/sh
+set -eu
+
+resolve_tool() {
+    _rt_name=$1
+    _rt_skip=$2
+    _rt_rest="${PATH:-/usr/bin:/bin}:"
+    while [ -n "$_rt_rest" ]; do
+        _rt_dir=${_rt_rest%%:*}
+        _rt_rest=${_rt_rest#*:}
+        [ -n "$_rt_dir" ] || _rt_dir=.
+        _rt_candidate="$_rt_dir/$_rt_name"
+        if [ -x "$_rt_candidate" ] && [ ! -d "$_rt_candidate" ]; then
+            if [ "$_rt_skip" = 1 ]; then
+                if [ "$_rt_candidate" = "$0" ] || cmp -s "$_rt_candidate" "$0" 2>/dev/null; then
+                    continue
+                fi
+            fi
+            printf '%s\n' "$_rt_candidate"
+            return 0
+        fi
+    done
+    return 1
+}
+
+quote_word() {
+    _qw_rest=$1
+    _qw_sq="'"
+    word="'"
+    while :; do
+        case "$_qw_rest" in
+            *"$_qw_sq"*)
+                word="$word${_qw_rest%%"$_qw_sq"*}'\\''"
+                _qw_rest=${_qw_rest#*"$_qw_sq"}
+                ;;
+            *)
+                word="$word$_qw_rest'"
+                break
+                ;;
+        esac
+    done
+}
+
+add() {
+    quote_word "$1"
+    _g_out="$_g_out $word"
+}
+
+is_unsafe_bre() {
+    _ub_p=$1
+    while [ -n "$_ub_p" ]; do
+        _ub_r=${_ub_p#?}
+        _ub_c=${_ub_p%"$_ub_r"}
+        _ub_p=$_ub_r
+        case "$_ub_c" in
+            '+'|'?'|'|'|'('|')'|'{'|'}'|"\\")
+                if [ "$_ub_c" = "\\" ]; then
+                    [ -n "$_ub_p" ] || return 0
+                    _ub_r=${_ub_p#?}
+                    _ub_c=${_ub_p%"$_ub_r"}
+                    _ub_p=$_ub_r
+                    case "$_ub_c" in
+                        '.'|'*'|'['|']'|'^'|'$'|"\\") ;;
+                        *) return 0 ;;
+                    esac
+                else
+                    return 0
+                fi
+                ;;
+        esac
+    done
+    return 1
+}
+
+is_unsafe_ere() {
+    case "$1" in
+        *'(?'*) return 0 ;;
+    esac
+    _ue_p=$1
+    while [ -n "$_ue_p" ]; do
+        _ue_r=${_ue_p#?}
+        _ue_c=${_ue_p%"$_ue_r"}
+        _ue_p=$_ue_r
+        case "$_ue_c" in
+            "\\")
+                [ -n "$_ue_p" ] || return 0
+                _ue_r=${_ue_p#?}
+                _ue_c=${_ue_p%"$_ue_r"}
+                _ue_p=$_ue_r
+                case "$_ue_c" in
+                    [A-Za-z0-9]|'<'|'>') return 0 ;;
+                esac
+                ;;
+        esac
+    done
+    return 1
+}
+
+set_mode() {
+    [ "$_g_pattern_seen" = 0 ] || return 1
+    if [ "$_g_mode_set" = 1 ] && [ "$_g_mode" != "$1" ]; then
+        return 1
+    fi
+    if [ "$1" = fixed ]; then
+        add --fixed-strings
+    fi
+    _g_mode=$1
+    _g_mode_set=1
+    return 0
+}
+
+validate_pattern() {
+    _vp_nl='
+'
+    case "$1" in
+        *"$_vp_nl"*) return 1 ;;
+    esac
+    case "$_g_mode" in
+        fixed) return 0 ;;
+        bre)
+            if is_unsafe_bre "$1"; then
+                return 1
+            fi
+            ;;
+        ere)
+            if is_unsafe_ere "$1"; then
+                return 1
+            fi
+            ;;
+    esac
+    return 0
+}
+
+is_number() {
+    case "$1" in
+        ''|*[!0-9]*) return 1 ;;
+    esac
+    return 0
+}
+
+add_pattern() {
+    validate_pattern "$1" || return 1
+    add -e
+    add "$1"
+    _g_have_pattern=1
+    _g_pattern_seen=1
+    return 0
+}
+
+take_positional() {
+    _tp_arg=$1
+    if [ "$_g_have_pattern" = 0 ]; then
+        add_pattern "$_tp_arg" || return 1
+        return 0
+    fi
+    case "$_tp_arg" in
+        -)
+            add "$_tp_arg"
+            _g_path_count=$((_g_path_count + 1))
+            return 0
+            ;;
+        -*)
+            return 1
+            ;;
+        '')
+            return 1
+            ;;
+    esac
+    if [ -h "$_tp_arg" ]; then
+        return 1
+    fi
+    if [ -d "$_tp_arg" ]; then
+        [ "$_g_recursive" = 1 ] || return 1
+    elif [ ! -e "$_tp_arg" ]; then
+        return 1
+    fi
+    add "$_tp_arg"
+    _g_path_count=$((_g_path_count + 1))
+    return 0
+}
+
+try_translate() {
+    _g_out=
+    _g_rest=
+    _g_cluster=
+    _g_mode=bre
+    _g_mode_set=0
+    _g_pattern_seen=0
+    _g_have_pattern=0
+    _g_recursive=0
+    _g_path_count=0
+    _g_end_options=0
+    _g_arg=
+    _g_name=
+    _g_val=
+    _g_pat=
+
+    add --no-config
+    add --color=never
+    add --no-ignore
+    add --hidden
+
+    while [ "$#" -gt 0 ]; do
+        _g_arg=$1
+        shift
+
+        if [ "$_g_end_options" = 1 ]; then
+            take_positional "$_g_arg" || return 1
+            continue
+        fi
+
+        case "$_g_arg" in
+            --)
+                _g_end_options=1
+                continue
+                ;;
+            --*=*)
+                _g_name=${_g_arg%%=*}
+                _g_val=${_g_arg#*=}
+                case "$_g_name" in
+                    --regexp)
+                        add_pattern "$_g_val" || return 1
+                        ;;
+                    --max-count)
+                        is_number "$_g_val" || return 1
+                        add "--max-count=$_g_val"
+                        ;;
+                    --after-context)
+                        is_number "$_g_val" || return 1
+                        add "--after-context=$_g_val"
+                        ;;
+                    --before-context)
+                        is_number "$_g_val" || return 1
+                        add "--before-context=$_g_val"
+                        ;;
+                    --context)
+                        is_number "$_g_val" || return 1
+                        add "--context=$_g_val"
+                        ;;
+                    *)
+                        return 1
+                        ;;
+                esac
+                continue
+                ;;
+            --*)
+                case "$_g_arg" in
+                    --ignore-case) add --ignore-case ;;
+                    --line-number) add --line-number ;;
+                    --invert-match) add --invert-match ;;
+                    --word-regexp) add --word-regexp ;;
+                    --line-regexp) add --line-regexp ;;
+                    --count)
+                        add --count
+                        add --include-zero
+                        ;;
+                    --files-with-matches) add --files-with-matches ;;
+                    --only-matching) add --only-matching ;;
+                    --quiet|--silent) add --quiet ;;
+                    --no-messages) add --no-messages ;;
+                    --no-filename) add --no-filename ;;
+                    --with-filename) add --with-filename ;;
+                    --text) add --text ;;
+                    --line-buffered) add --line-buffered ;;
+                    --byte-offset) add --byte-offset ;;
+                    --recursive)
+                        _g_recursive=1
+                        ;;
+                    --fixed-strings)
+                        set_mode fixed || return 1
+                        ;;
+                    --extended-regexp)
+                        set_mode ere || return 1
+                        ;;
+                    --basic-regexp)
+                        set_mode bre || return 1
+                        ;;
+                    --regexp|--max-count|--after-context|--before-context|--context)
+                        [ "$#" -gt 0 ] || return 1
+                        _g_val=$1
+                        shift
+                        case "$_g_arg" in
+                            --regexp)
+                                add_pattern "$_g_val" || return 1
+                                ;;
+                            --max-count)
+                                is_number "$_g_val" || return 1
+                                add "--max-count=$_g_val"
+                                ;;
+                            --after-context)
+                                is_number "$_g_val" || return 1
+                                add "--after-context=$_g_val"
+                                ;;
+                            --before-context)
+                                is_number "$_g_val" || return 1
+                                add "--before-context=$_g_val"
+                                ;;
+                            --context)
+                                is_number "$_g_val" || return 1
+                                add "--context=$_g_val"
+                                ;;
+                        esac
+                        ;;
+                    *)
+                        return 1
+                        ;;
+                esac
+                continue
+                ;;
+            -?*)
+                _g_cluster=${_g_arg#-}
+                while [ -n "$_g_cluster" ]; do
+                    _g_rest=${_g_cluster#?}
+                    _g_c=${_g_cluster%"$_g_rest"}
+                    _g_cluster=$_g_rest
+                    case "$_g_c" in
+                        i) add --ignore-case ;;
+                        n) add --line-number ;;
+                        v) add --invert-match ;;
+                        w) add --word-regexp ;;
+                        x) add --line-regexp ;;
+                        c)
+                            add --count
+                            add --include-zero
+                            ;;
+                        l) add --files-with-matches ;;
+                        o) add --only-matching ;;
+                        q) add --quiet ;;
+                        s) add --no-messages ;;
+                        h) add --no-filename ;;
+                        H) add --with-filename ;;
+                        a) add --text ;;
+                        b) add --byte-offset ;;
+                        r) _g_recursive=1 ;;
+                        F) set_mode fixed || return 1 ;;
+                        E) set_mode ere || return 1 ;;
+                        G) set_mode bre || return 1 ;;
+                        e)
+                            if [ -n "$_g_cluster" ]; then
+                                _g_pat=$_g_cluster
+                                _g_cluster=
+                            else
+                                [ "$#" -gt 0 ] || return 1
+                                _g_pat=$1
+                                shift
+                            fi
+                            add_pattern "$_g_pat" || return 1
+                            ;;
+                        m|A|B|C)
+                            if [ -n "$_g_cluster" ]; then
+                                _g_val=$_g_cluster
+                                _g_cluster=
+                            else
+                                [ "$#" -gt 0 ] || return 1
+                                _g_val=$1
+                                shift
+                            fi
+                            is_number "$_g_val" || return 1
+                            case "$_g_c" in
+                                m) add "--max-count=$_g_val" ;;
+                                A) add "--after-context=$_g_val" ;;
+                                B) add "--before-context=$_g_val" ;;
+                                C) add "--context=$_g_val" ;;
+                            esac
+                            ;;
+                        *)
+                            return 1
+                            ;;
+                    esac
+                done
+                continue
+                ;;
+        esac
+
+        take_positional "$_g_arg" || return 1
+    done
+
+    [ "$_g_have_pattern" = 1 ] || return 1
+    if [ "$_g_path_count" = 0 ]; then
+        if [ "$_g_recursive" = 1 ]; then
+            case "$(uname -s)" in
+                Linux) ;;
+                *) add . ;;
+            esac
+        else
+            add -
+        fi
+    fi
+    eval "set -- $_g_out"
+    exec "$rg_path" "$@"
+}
+
+shim_name="grep"
+real_path=$(resolve_tool "$shim_name" 1) || {
+    printf '%s: no system %s found\n' "$shim_name" "$shim_name" >&2
+    exit 127
+}
+rg_path=$(resolve_tool rg 0) || exec "$real_path" "$@"
+
+if try_translate "$@"; then
+    :
+fi
+exec "$real_path" "$@"

@@ -196,6 +196,10 @@ Harnesses use native skill metadata and discovery paths. The checker at [`skills
 
 The [standards gate](../dotfiles/base/.agents/instructions/coding-standards.md) is the single owner of how standards are selected and applied; [docs/standards.md](standards.md) covers what a standard is and how to add one.
 
+### Shell tool shims
+
+`~/.local/bin/grep` and `~/.local/bin/find` translate supported invocations to `rg` and `fd`, and `exec` the system tool with unchanged arguments for anything outside that subset. `grep` supports POSIX BRE patterns whose syntax matches Rust regex, `-E` patterns without backreferences or lookaround, `-F`, `-e`, the common line/context/count/file flags, and `-r`; it disables ripgrep config, ignore files, hidden-file skipping and color to match grep. `find` supports directory paths, `-name`/`-iname`, `-type`, `-maxdepth`, `-mindepth`, `-print`/`-print0`, `-xdev` and leading `-L`. Unsupported forms, including grep `-P`/`-f`/`-L`/`-R` and find `-exec`/`-o`/`!` or file and symlink paths, pass through unchanged. Multi-file and recursive results can arrive in a different order; sort the output when order matters. The contract still prefers `rg`, `fd` and `jaq`; the shims keep habitual `grep` and `find` calls working without a denied tool call.
+
 ## Harness configuration
 
 The [lean harness defaults](harness-lean.md) use small launch shims alongside native settings to disable unwanted daemon and startup work. OpenCode and Codex retain native browsing; Claude keeps native Chrome off and uses agent-browser. Web search, coding tools, MCP, subagents and session hooks remain available. The shims live separately from native launchers.

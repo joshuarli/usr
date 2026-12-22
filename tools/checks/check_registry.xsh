@@ -76,6 +76,7 @@ const KACHE = Area(label: "`kache` setup")
 const WORKFLOW_LOCK = Area(label: "GitHub Actions workflows and lockfile")
 const WORKFLOW_LINT = Area(label: "`workflow-lint` and GitHub Actions workflow and action metadata")
 const YTDLP = Area(label: "`yt-dlp` shim")
+const GREPFIND = Area(label: "`grep` and `find` translation shims")
 const PK = Area(label: "`pk` process picker")
 const SPKILL = Area(label: "`spkill` safe pkill")
 const AGENT_ADMIT = Area(label: "`agent-admit` host resource admission")
@@ -322,6 +323,11 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("yt-dlp", [YTDLP], ["sh", "dotfiles/yt-dlp-shim-test.sh"], ["dotfiles/base/.local/bin/yt-dlp", "dotfiles/yt-dlp-shim-test.sh"]),
     chk("yt-dlp-shellcheck", [YTDLP], ["shellcheck", "-s", "sh", "dotfiles/base/.local/bin/yt-dlp", "dotfiles/yt-dlp-shim-test.sh"],
       ["dotfiles/base/.local/bin/yt-dlp", "dotfiles/yt-dlp-shim-test.sh"], needs: ["shellcheck"]),
+    chk("grep-find-shims", [GREPFIND], ["sh", "dotfiles/grep-find-shims-test.sh"], ["dotfiles/base/.local/bin/grep",
+      "dotfiles/base/.local/bin/find", "dotfiles/grep-find-shims-test.sh"]),
+    chk("grep-find-shims-shellcheck", [GREPFIND], ["shellcheck", "-s", "sh", "dotfiles/base/.local/bin/grep", "dotfiles/base/.local/bin/find",
+      "dotfiles/grep-find-shims-test.sh"], ["dotfiles/base/.local/bin/grep", "dotfiles/base/.local/bin/find",
+      "dotfiles/grep-find-shims-test.sh"], needs: ["shellcheck"]),
     chk("cleanup-sessions", [CLEANUP_SESSIONS], xt("cleanup-sessions", []), ["tools/cleanup-sessions/", "dotfiles/base/.local/bin/cleanup-sessions",
       "dotfiles/cleanup-sessions-test.xsh", @XSH_TEST], tmpdir: true),
     chk("session-supervisor", [SESSION_SUPERVISOR], xt("session-supervisor", []), ["dotfiles/base/.local/bin/session-supervisor",

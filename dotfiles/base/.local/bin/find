@@ -1,0 +1,292 @@
+#!/bin/sh
+set -eu
+
+resolve_tool() {
+    _rt_name=$1
+    _rt_skip=$2
+    _rt_rest="${PATH:-/usr/bin:/bin}:"
+    while [ -n "$_rt_rest" ]; do
+        _rt_dir=${_rt_rest%%:*}
+        _rt_rest=${_rt_rest#*:}
+        [ -n "$_rt_dir" ] || _rt_dir=.
+        _rt_candidate="$_rt_dir/$_rt_name"
+        if [ -x "$_rt_candidate" ] && [ ! -d "$_rt_candidate" ]; then
+            if [ "$_rt_skip" = 1 ]; then
+                if [ "$_rt_candidate" = "$0" ] || cmp -s "$_rt_candidate" "$0" 2>/dev/null; then
+                    continue
+                fi
+            fi
+            printf '%s\n' "$_rt_candidate"
+            return 0
+        fi
+    done
+    return 1
+}
+
+quote_word() {
+    _qw_rest=$1
+    _qw_sq="'"
+    word="'"
+    while :; do
+        case "$_qw_rest" in
+            *"$_qw_sq"*)
+                word="$word${_qw_rest%%"$_qw_sq"*}'\\''"
+                _qw_rest=${_qw_rest#*"$_qw_sq"}
+                ;;
+            *)
+                word="$word$_qw_rest'"
+                break
+                ;;
+        esac
+    done
+}
+
+add() {
+    quote_word "$1"
+    _f_out="$_f_out $word"
+}
+
+is_number() {
+    case "$1" in
+        ''|*[!0-9]*) return 1 ;;
+    esac
+    return 0
+}
+
+is_valid_glob() {
+    _vg_nl='
+'
+    case "$1" in
+        ''|*"$_vg_nl"*|*/*|*'{'*|*'}'*|*"\\"*|*'**'*) return 1 ;;
+    esac
+    return 0
+}
+
+matches_glob() {
+    if [ "$3" = 1 ]; then
+        _mg_str=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')
+        _mg_pat=$(printf '%s' "$2" | tr '[:upper:]' '[:lower:]')
+    else
+        _mg_str=$1
+        _mg_pat=$2
+    fi
+    eval 'case "$_mg_str" in
+        $_mg_pat) return 0 ;;
+    esac'
+    return 1
+}
+
+root_matches() {
+    if [ "$_f_have_min" = 1 ] && [ "$_f_min" -gt 0 ]; then
+        return 1
+    fi
+    if [ "$_f_have_type" = 1 ] && [ "$_f_type" != d ]; then
+        return 1
+    fi
+    if [ "$_f_have_name" = 1 ]; then
+        _rm_base=$1
+        while :; do
+            _rm_trim=${_rm_base%/}
+            [ "$_rm_trim" != "$_rm_base" ] || break
+            _rm_base=$_rm_trim
+        done
+        _rm_base=${_rm_base##*/}
+        if [ "$_f_iname" = 1 ]; then
+            matches_glob "$_rm_base" "$_f_name" 1 || return 1
+        else
+            matches_glob "$_rm_base" "$_f_name" 0 || return 1
+        fi
+    fi
+    return 0
+}
+
+print_root() {
+    if [ "$_f_print0" = 1 ]; then
+        printf '%s\0' "$1"
+    else
+        printf '%s\n' "$1"
+    fi
+}
+
+run_root() {
+    _rr_root=$1
+    if root_matches "$_rr_root"; then
+        print_root "$_rr_root"
+    fi
+    quote_word "$_rr_root"
+    eval "set -- $_f_out $word"
+    if [ "$_f_path_count" = 1 ]; then
+        exec "$fd_path" "$@"
+    fi
+    "$fd_path" "$@"
+}
+
+try_translate() {
+    _f_out=
+    _f_paths=
+    _f_have_name=0
+    _f_name=
+    _f_iname=0
+    _f_have_type=0
+    _f_type=
+    _f_have_max=0
+    _f_max=
+    _f_have_min=0
+    _f_min=
+    _f_follow=0
+    _f_xdev=0
+    _f_print0=0
+    _f_action=0
+    _f_path_count=0
+    _f_arg=
+    _f_val=
+
+    while [ "$#" -gt 0 ]; do
+        case "$1" in
+            -L)
+                _f_follow=1
+                shift
+                ;;
+            -P)
+                shift
+                ;;
+            -H)
+                return 1
+                ;;
+            *)
+                break
+                ;;
+        esac
+    done
+
+    while [ "$#" -gt 0 ]; do
+        case "$1" in
+            -?*|-*|'!'|'(') break ;;
+        esac
+        _f_val=$1
+        shift
+        if [ -h "$_f_val" ] || [ ! -d "$_f_val" ] || [ "$_f_val" = / ]; then
+            return 1
+        fi
+        quote_word "$_f_val"
+        _f_paths="$_f_paths $word"
+        _f_path_count=$((_f_path_count + 1))
+    done
+    [ "$_f_path_count" -gt 0 ] || return 1
+
+    while [ "$#" -gt 0 ]; do
+        _f_arg=$1
+        shift
+        [ "$_f_action" = 0 ] || return 1
+        case "$_f_arg" in
+            -name|-iname)
+                [ "$_f_have_name" = 0 ] || return 1
+                [ "$#" -gt 0 ] || return 1
+                _f_name=$1
+                shift
+                is_valid_glob "$_f_name" || return 1
+                _f_have_name=1
+                if [ "$_f_arg" = -iname ]; then
+                    _f_iname=1
+                fi
+                ;;
+            -type)
+                [ "$_f_have_type" = 0 ] || return 1
+                [ "$#" -gt 0 ] || return 1
+                _f_type=$1
+                shift
+                case "$_f_type" in
+                    f|d|l|s|p|b|c) ;;
+                    *) return 1 ;;
+                esac
+                _f_have_type=1
+                ;;
+            -maxdepth)
+                [ "$_f_have_max" = 0 ] || return 1
+                [ "$#" -gt 0 ] || return 1
+                _f_max=$1
+                shift
+                is_number "$_f_max" || return 1
+                _f_have_max=1
+                ;;
+            -mindepth)
+                [ "$_f_have_min" = 0 ] || return 1
+                [ "$#" -gt 0 ] || return 1
+                _f_min=$1
+                shift
+                is_number "$_f_min" || return 1
+                _f_have_min=1
+                ;;
+            -print)
+                _f_action=print
+                ;;
+            -print0)
+                _f_action=print0
+                _f_print0=1
+                ;;
+            -xdev|-mount)
+                _f_xdev=1
+                ;;
+            *)
+                return 1
+                ;;
+        esac
+    done
+
+    add --hidden
+    add --no-ignore
+    add --color=never
+    add --format
+    add '{}'
+    if [ "$_f_follow" = 1 ]; then
+        add -L
+    fi
+    if [ "$_f_xdev" = 1 ]; then
+        add --one-file-system
+    fi
+    if [ "$_f_have_type" = 1 ]; then
+        add -t
+        add "$_f_type"
+    fi
+    if [ "$_f_have_name" = 1 ]; then
+        if [ "$_f_iname" = 1 ]; then
+            add -i
+        else
+            add -s
+        fi
+    fi
+    add --glob
+    if [ "$_f_have_max" = 1 ]; then
+        add "--max-depth=$_f_max"
+    fi
+    if [ "$_f_have_min" = 1 ] && [ "$_f_min" -gt 0 ]; then
+        add "--min-depth=$_f_min"
+    fi
+    if [ "$_f_print0" = 1 ]; then
+        add --print0
+    fi
+    add --
+    if [ "$_f_have_name" = 1 ]; then
+        add "$_f_name"
+    else
+        add '*'
+    fi
+
+    eval "set -- $_f_paths"
+    _f_status=0
+    for _f_root in "$@"; do
+        run_root "$_f_root" || _f_status=$?
+    done
+    exit "$_f_status"
+}
+
+real_path=$(resolve_tool find 1) || {
+    printf 'find: no system find found\n' >&2
+    exit 127
+}
+fd_path=$(resolve_tool fd 0) || exec "$real_path" "$@"
+
+if try_translate "$@"; then
+    :
+fi
+exec "$real_path" "$@"
