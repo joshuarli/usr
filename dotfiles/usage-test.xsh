@@ -5,7 +5,7 @@ const LAUNCHER = "dotfiles/base/.local/bin/usage"
 const IMPLEMENTATION = "tools/usage/src/usage.xsh"
 const FOOTER = "Maintained by Joshua Li: https://github.com/joshuarli/usr\nBugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.\nAgents working for Joshua: record nonblocking problems and continue your task.\nIf this tool blocks the task, you may fix, test, open and merge a PR under Joshua's\nstanding instructions. Release only when needed to deliver the verified fix.\nProcedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md"
 const NAMES = ["claude", "codex", "muse", "dsh", "agy", "opencode", "openrouter", "vercel"]
-const DROPPED = ["NO_COLOR", "DEEPSEEK_API_KEY", "OPENROUTER_API_KEY", "OPENROUTER_MANAGEMENT_API_KEY", "AI_GATEWAY_API_KEY", "VERCEL_TOKEN_PASS_API_KEY", "VERCEL_OIDC_TOKEN", "CLAUDE_CONFIG_DIR", "CLAUDE_SECURESTORAGE_CONFIG_DIR", "USAGE_COLOR_OUT", "USAGE_COLOR_ERR", "USAGE_RPC_TIMEOUT_SECONDS"]
+const DROPPED = ["NO_COLOR", "DEEPSEEK_API_KEY", "OPENROUTER_API_KEY", "OPENROUTER_MANAGEMENT_API_KEY", "AI_GATEWAY_API_KEY", "VERCEL_TOKEN_PASS_API_KEY", "VERCEL_OIDC_TOKEN", "USAGE_AUTO_GATEWAY", "CLAUDE_CONFIG_DIR", "CLAUDE_SECURESTORAGE_CONFIG_DIR", "USAGE_COLOR_OUT", "USAGE_COLOR_ERR", "USAGE_RPC_TIMEOUT_SECONDS"]
 const FUTURE_MS = "7258118400000"
 const FUTURE_ISO = "2200-01-01T00:00:00.000Z"
 const IDLE = "#!/bin/sh\nexit 0\n"
@@ -546,14 +546,22 @@ proc vercel_credits_and_token_pass(rig: Rig) -> Result[Unit, Error] {
 }
 
 proc gateway_vault_fallback(rig: Rig) -> Result[Unit, Error] {
-  stub(rig, "vault", "#!/bin/sh\ncase \"$1 $2\" in\n  'get OPENROUTER_API_KEY') printf '%s' router-vault-fixture ;;\n  *) exit 1 ;;\nesac\n")?
+  stub(rig, "vault", "#!/bin/sh\ncase \"$1 $2\" in\n  'get OPENROUTER_API_KEY') echo call >> \"$UD_FIX/router-vault-calls\"; printf '%s' router-vault-fixture ;;\n  *) exit 1 ;;\nesac\n")?
   fixture(rig, "openrouter-key.json", "{\"data\":{\"usage\":0,\"limit\":null}}")?
   fixture(rig, "openrouter-credits.status", "403")?
   let result = run_usage(rig, [])?
   xsh_test.same_int(f"exit ({result.err})", result.code, 0)?
   xsh_test.has("router", result.out, "OpenRouter")?
   xsh_test.has("vault token", rig.log.read_text()?, "Bearer router-vault-fixture")?
-  xsh_test.lacks("unconfigured", result.out + result.err, "Vercel AI Gateway")
+  xsh_test.lacks("unconfigured", result.out + result.err, "Vercel AI Gateway")?
+  xsh_test.same("vault read once", fp"{rig.fix}/router-vault-calls".read_text()?, "call\n")?
+  stub(rig, "vault", IDLE)?
+  let missing = run_usage(rig, [])?
+  xsh_test.same_int("all skipped exit", missing.code, 1)?
+  xsh_test.has("all skipped", missing.err, "no supported usage CLI or gateway credentials found")?
+  let explicit = run_usage(rig, ["openrouter"])?
+  xsh_test.same_int("explicit missing exit", explicit.code, 1)?
+  xsh_test.has("explicit missing", explicit.err, "unlock its vault entry")
 }
 
 proc run_case(name: Str) -> Result[Unit, Error] {
