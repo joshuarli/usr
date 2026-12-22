@@ -5,6 +5,7 @@ use sync_auth
 use sync_bridges
 use sync_doctor
 use sync_fleet
+use sync_fleet_repos
 use sync_harness_tools
 use sync_home
 use sync_host
@@ -519,6 +520,9 @@ proc prove() -> Result[Int, Error] {
 }
 
 proc dispatch() -> Result[Int, Error] {
+  if command == "hosts" and arguments.len() > 0 and arguments[0] in sync_fleet_repos.COMMANDS {
+    return sync_fleet_repos.run_command(root, arguments[0], arguments[1..])
+  }
   return sync_fleet.hosts(root, arguments) when command == "hosts"
   return Err(DispatchError.Failed("--all needs a command; use 'sh sync apply --all' to sync every machine")) when command == "--all"
   if let fleet = sync_fleet.all_machines(arguments, command)? {

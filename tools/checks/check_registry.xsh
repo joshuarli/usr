@@ -265,7 +265,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     xsh_check("xsh-auth", "test_xsh_auth.xsh", [], replayed: true),
     xsh_check("xsh-pi-tasks", "test_xsh_pi_tasks.xsh", [], replayed: true),
     xsh_check("xsh-host", "test_xsh_host.xsh", [], replayed: true),
-    xsh_check("xsh-fleet", "test_xsh_fleet.xsh", [], replayed: true),
+    xsh_check("xsh-fleet", "test_xsh_fleet.xsh", [], fixture: ["tools/sync/hosts.json"], replayed: true),
     xsh_check("xsh-uninstall", "test_xsh_uninstall.xsh", [], replayed: true),
     xsh_check("xsh-recovery", "test_xsh_recovery.xsh", [], fixture: HOME_FIXTURE, replayed: true),
     xsh_check("xsh-rollback", "test_xsh_rollback.xsh", [], fixture: HOME_FIXTURE, replayed: true),

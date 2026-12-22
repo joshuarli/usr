@@ -163,4 +163,4 @@ The CLI does not manage the tailnet ACL policy, device approval, or auth-key inv
 
 ## Host aliases
 
-`policy.json` names the usr machines in `hosts` (MagicDNS name to tailnet IP). No rule references these aliases, so they grant nothing; `sh sync hosts` reads the map as its fleet. Update the IP when a machine is re-added to the tailnet, then `make check` and `make apply`.
+`policy.json` names the usr machines in `hosts` (MagicDNS name to tailnet IP). No rule references these aliases, so they grant nothing. The map comes from the host registry in iac (`inventory/hosts.toml`), which also decides which hosts `sh sync hosts` visits. Update the IP there and here when a machine is re-added to the tailnet, then `make check` and `make apply`.

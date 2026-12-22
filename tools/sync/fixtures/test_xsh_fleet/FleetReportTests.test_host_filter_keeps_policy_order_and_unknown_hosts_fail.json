@@ -55,7 +55,7 @@
   "logs": {},
   "stderr": {
    "first": [
-    "sync: not in the tailnet policy hosts: nope, nada"
+    "sync: not in tools/sync/hosts.json: nope, nada"
    ],
    "rest": []
   },
