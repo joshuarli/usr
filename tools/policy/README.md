@@ -150,7 +150,7 @@ never blocked by one. The focused regression command is:
 
 ```
 node --test tools/policy/generate.test.ts
-node --test tools/policy/claim.test.ts
+TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh policy-claim
 sh dotfiles/xsh-test.sh orchestrate
 ```
 
@@ -170,8 +170,9 @@ to the same file. It sits beside the bridge's shared state under the ignored
 found in the environment — `USR_SESSION_ID`, then the Claude, Pi, Codex,
 OpenCode, Devin or generic agent session variables — else `user@host`), the
 branch, the worktree path, the session process id and the start time. The pid
-is chosen by walking the ancestor chain past transient `sh -c` command shells
-and `make` to the long-lived harness or interactive shell. The age bound is
+is chosen by walking the ancestor chain past transient `sh -c` command shells,
+`make`, the policy claim launcher, the XSH runtime and a policy generator's
+`node` process to the long-lived harness or interactive shell. The age bound is
 the final guard in both directions: no claim can be taken over within it
 whatever the guess, and an abandoned claim is always recoverable after it. Sessions on other machines or in other
 clones are out of scope: the file is local to this checkout, and a record
@@ -198,7 +199,7 @@ make policy-claims    # show the current claim and its staleness reading
 make policy-release   # release this worktree's claim when policy work is done
 ```
 
-`node tools/policy/claim.ts break` force-removes a claim after coordinating
+`sh tools/policy/claim.sh break` force-removes a claim after coordinating
 with its owner; it prints the removed record. Generation without any claim
 still proceeds — the claim is an advisory contract between sessions, kept
 lightweight so agents and humans actually follow it — but no write-mode

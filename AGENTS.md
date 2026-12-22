@@ -48,6 +48,7 @@ Each path belongs to one sync layer (see [sync](docs/sync.md)). Do not `cat` or 
 | Cross-harness session extraction and handoff | [tools/session/README.md](tools/session/README.md) |
 | Unified Codex, agy and Claude Code lane launcher | [docs/agent-run.md](docs/agent-run.md) |
 | Agents that work in isolated boxes environments | [docs/swarm.md](docs/swarm.md) |
+| InstaBox cloud Linux sandbox setup and use | [tools/instabox/README.md](tools/instabox/README.md) |
 | Skills guide | [SKILLS.md](SKILLS.md) |
 | Coding standards and the completion gate | [docs/agent-setup.md](docs/agent-setup.md#coding-standards) |
 | Deferred work | [TODO.md](TODO.md) |

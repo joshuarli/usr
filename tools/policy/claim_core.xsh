@@ -1,0 +1,389 @@
+##! Shared model-policy edit claim: record validation, lock protocol, liveness, gate and CLI.
+
+error ClaimError = Failed(message: Str)
+## A claim goes stale only when its recorded process is gone AND it is older than this bound.
+export const STALE_BOUND_MS = 12 * 60 * 60 * 1000
+const LOCK_STALE_MS = 30000
+const LOCK_WAIT_MS = 5000
+const SCHEMA = 1
+const PS_ROW = rx"^\s*(\d+)\s+(\d+)\s+(.*\S)\s*$"
+const SHELL_COMMAND = rx"(?:^|\s)-c(?:\s|$)"
+const XSH_DIGEST = rx"^[0-9a-f]{64}$"
+const USAGE = "usage: sh tools/policy/claim.sh <claim|release|status|break|gate> [DIR]"
+
+## The checkout-wide policy claim record stored in claim.json, schema 1.
+export type ClaimRecord = {schema_version: Int, area: Str, owner: Str, branch: Str?, worktree: Str,
+  pid: Int, host: Str, started: Str, started_epoch_ms: Int}
+## The liveness and age reading of one claim record.
+export type Verdict = {stale: Bool, alive: Bool, age_ms: Int, host_matches: Bool, reasons: List[Str]}
+type Layout = {worktree: Path, common_root: Path, state_dir: Path, claim_path: Path, lock_path: Path}
+type Row = {ppid: Int, args: Str}
+type Gate = {proceed: Bool, notices: List[Str], message: Str}
+enum ClaimState { NoClaim, ValidClaim(ClaimRecord), CorruptClaim(Str, Int) }
+enum OutcomeKind { Acquired, AlreadyHeld, TookOver, Conflict, ReleaseNone, Released, RemovedStale, RemovedBroken }
+type Outcome = {kind: OutcomeKind, record: ClaimRecord? = null, prior: ClaimRecord? = null,
+               message: Str = "", notes: List[Str] = []}
+
+pure fail(message: Str) -> Error { ClaimError.Failed(message) }
+pure max_value(left: Int, right: Int) -> Int { if left > right { left } else { right } }
+
+proc git(cwd: Path, argv: List[Str]) -> Result[Str, Error] {
+  let result = env ({GIT_OPTIONAL_LOCKS: "0"}) { run.capture --text --timeout=10s git -C $cwd @argv }?
+  if result.status.ok { return Ok(result.stdout.trim()) }
+  let command_line = "git -C " + cwd.display() + " " + argv.join(separator: " ")
+  Err(fail("Command failed: " + command_line + "\n" + result.stderr))
+}
+
+proc realpath(location: Path) -> Path { location.resolve() ?? location }
+
+proc repo_layout(cwd: Path) -> Result[Layout, Error] {
+  let common = git(cwd, ["rev-parse", "--path-format=absolute", "--git-common-dir"])?
+  let worktree = git(cwd, ["rev-parse", "--path-format=absolute", "--show-toplevel"])?
+  let common_root = realpath(Path(common)).dirname()
+  let state_dir = fp"{common_root}/.work/policy-claim"
+  Ok(Layout(worktree: realpath(Path(worktree)), common_root: common_root, state_dir: state_dir,
+            claim_path: fp"{state_dir}/claim.json", lock_path: fp"{state_dir}/lock"))
+}
+
+## Validate one claim record from JSON text.
+export proc parse_record(text: Str) -> Result[ClaimRecord, Error] {
+  let record = json.decode(text)?.require(ClaimRecord)?
+  if record.schema_version != SCHEMA { return Err(fail(f"unsupported claim schema version: {record.schema_version}")) }
+  if record.area != "policy" { return Err(fail("unsupported claim area: " + record.area)) }
+  if record.owner == "" or record.worktree == "" or record.host == "" or record.started == "" { return Err(fail("claim has an empty required string field")) }
+  if record.pid <= 0 { return Err(fail("claim field pid is invalid")) }
+  if record.started_epoch_ms <= 0 { return Err(fail("claim field started_epoch_ms is invalid")) }
+  Ok(record)
+}
+
+proc mtime_ms(location: Path) -> Int {
+  guard let info = fs.stat(location, follow_symlinks: true) else { return 0 }
+  info.mtime_ns / 1000000
+}
+
+proc read_claim(claim_path: Path) -> Result[ClaimState, Error] {
+  let raw = match claim_path.read_bytes() { Ok(data) => data, Err(failure) => if failure.errno == 2 { return Ok(NoClaim) } else { return Err(failure) } }
+  let text = match raw.utf8() { Ok(value) => value, Err(failure) => { return Ok(CorruptClaim(failure.message, mtime_ms(claim_path))) } }
+  match parse_record(text) { Ok(record) => Ok(ValidClaim(record)), Err(failure) => Ok(CorruptClaim(failure.message, mtime_ms(claim_path))) }
+}
+
+## Process liveness by POSIX signal zero; EPERM still means the process exists.
+export proc pid_alive(pid: Int) -> Bool {
+  match process.kill(pid, signal: "0") { Ok(_) => true, Err(failure) => (failure.errno ?? 0) == 1 }
+}
+
+pure format_age(milliseconds: Int) -> Str {
+  let minutes = milliseconds / 60000
+  if minutes < 1 { return "under a minute" }
+  if minutes < 60 { return f"{minutes}m" }
+  let hours = minutes / 60
+  if hours < 48 {
+    let rest = minutes % 60
+    return if rest != 0 { f"{hours}h{rest}m" } else { f"{hours}h" }
+  }
+  let days = hours / 24
+  let rest = hours % 24
+  if rest != 0 { f"{days}d{rest}h" } else { f"{days}d" }
+}
+
+## Staleness needs both a dead (or unverifiable) process and an age beyond the bound.
+export proc evaluate(record: ClaimRecord, now_ms: Int, stale_bound_ms: Int) -> Result[Verdict, Error] {
+  let host = system.hostname()?
+  let host_matches = record.host == host
+  let alive = host_matches and pid_alive(record.pid)
+  let age_ms = max_value(0, now_ms - record.started_epoch_ms)
+  var reasons: List[Str] = []
+  if !host_matches { reasons += [f"recorded host {record.host} is not this host, so process liveness cannot be verified"] }
+  reasons += [if alive { f"pid {record.pid} is alive" } else if host_matches { f"pid {record.pid} is gone" } else { f"pid {record.pid} is gone or unverifiable" }]
+  let bound = format_age(stale_bound_ms)
+  reasons += [if age_ms > stale_bound_ms { f"age {format_age(age_ms)} exceeds the {bound} stale bound" } else { f"age {format_age(age_ms)} is within the {bound} stale bound" }]
+  Ok(Verdict(stale: !alive and age_ms > stale_bound_ms, alive: alive, age_ms: age_ms, host_matches: host_matches, reasons: reasons))
+}
+
+pure sanitize(value: Str) -> Str {
+  var out = ""
+  var gap = false
+  for letter in value {
+    let code = letter.ord() ?? 0
+    if letter.trim() == "" or code <= 31 or (code >= 127 and code <= 159) {
+      if out != "" { gap = true }
+    } else {
+      out += if gap { " " + letter } else { letter }
+      gap = false
+    }
+  }
+  if out.count_chars() > 80 { out[0..80] } else { out }
+}
+
+## An agent or session identifier from the environment when present, else user@host.
+export proc owner_identity() -> Result[Str, Error] {
+  let known = [["USR_SESSION_ID", "session"], ["CLAUDE_CODE_SESSION_ID", "claude-code"], ["PI_SESSION_ID", "pi"], ["CODEX_SESSION_ID", "codex"], ["OPENCODE_SESSION_ID", "opencode"], ["DEVIN_SESSION_ID", "devin"], ["AGENT_SESSION_ID", "agent"]]
+  for pair in known {
+    let value = env.get(pair[0]) ?? ""
+    if value.trim() != "" { return Ok(pair[1] + ":" + sanitize(value)) }
+  }
+  let user = user.current()?.name ?? "unknown"
+  Ok(f"{user}@{system.hostname()?}")
+}
+
+## Find the invoking session process id from ps output, skipping transient shells, make, launchers, XSH and node.
+export pure session_pid_from(ps_output: Str, start_pid: Int) -> Int {
+  var rows: Map[Row] = {}
+  for line in ps_output.split("\n") {
+    if PS_ROW.matches(line) {
+      let caps = PS_ROW.captures(line)
+      rows[f"{caps[1].parse_int() ?? 0}"] = Row(ppid: caps[2].parse_int() ?? 0, args: caps[3])
+    }
+  }
+  var current = start_pid
+  for _ in range(10) {
+    let row = rows.get(f"{current}") ?? Row(ppid: 0, args: "")
+    if row.ppid == current or row.ppid <= 0 { break }
+    let words = row.args.fields()
+    let base = Path(if words.len() > 0 { words[0] } else { "" }).basename()
+    let command = if base.starts_with("-") { base[1..base.byte_len()] } else { base }
+    let shell = command in ["sh", "dash", "bash", "zsh"]
+    let transient_shell = shell and SHELL_COMMAND.matches(row.args)
+    let build = command == "make" or command == "gmake"
+    let operands = if words.len() > 1 { [word for word in words[1..] if !word.starts_with("-")] } else { [] }
+    let script_word = if operands.len() > 0 { operands[0] } else { "" }
+    let launcher = command == "claim.sh" or (shell and Path(script_word).basename() == "claim.sh")
+    let xsh_runtime = command == "xsh" or XSH_DIGEST.matches(command)
+    let node_generator = command == "node" and "tools/policy/" in script_word
+    if !transient_shell and !build and !launcher and !xsh_runtime and !node_generator { return current }
+    current = row.ppid
+  }
+  start_pid
+}
+
+proc session_pid() -> Int {
+  let start = process.parent_pid() ?? 0
+  match try run.capture --text --timeout=10s ps -eo pid=,ppid=,args= { Ok(result) => if result.status.ok { session_pid_from(result.stdout, start) } else { start }, Err(_) => start }
+}
+
+proc build_record(layout: Layout, now_ms: Int) -> Result[ClaimRecord, Error] {
+  let branch_text = git(layout.worktree, ["symbolic-ref", "--quiet", "--short", "HEAD"]) ?? ""
+  let branch: Str? = if branch_text != "" { branch_text } else { null }
+  let started = time.format_ms(now_ms, "%Y-%m-%dT%H:%M:%S.%3NZ", utc: true)?
+  Ok(ClaimRecord(schema_version: SCHEMA, area: "policy", owner: owner_identity()?, branch: branch,
+                 worktree: layout.worktree.display(), pid: session_pid(), host: system.hostname()?,
+                 started: started, started_epoch_ms: now_ms))
+}
+
+proc write_claim_atomic(layout: Layout, record: ClaimRecord) -> Result[Unit, Error] {
+  let temporary = fp"{layout.state_dir}/claim.json.tmp.{process.current_pid()?}"
+  let content = json.encode(record, pretty: true, field_order: ["schema_version", "area", "owner", "branch", "worktree", "pid", "host", "started", "started_epoch_ms"])? + "\n"
+  temporary.write(content, mode: 0o600)?
+  temporary.rename(to: layout.claim_path, overwrite: true)?
+  Ok()
+}
+
+proc ensure_state_dir(layout: Layout) -> Result[Unit, Error] {
+  if !layout.state_dir.exists()? {
+    let made = with root = fs.open_root(layout.common_root)? {
+      root.mkdir(Path(".work/policy-claim").require(RelPath)?, parents: true, mode: 0o700)
+    }
+    match made { Ok(_) => {}, Err(failure) => { if (failure.errno ?? 0) != 17 { return Err(failure) } } }
+  }
+  Ok()
+}
+
+# XSH Path.mkdir succeeds on an existing directory, so the lock directory is published exclusively by renaming a fresh candidate directory with rename_noreplace.
+proc acquire_lock(layout: Layout) -> Result[List[Str], Error] {
+  ensure_state_dir(layout)?
+  let deadline = time.now() + LOCK_WAIT_MS
+  let candidate = fp"{layout.state_dir}/.lock-candidate.{process.current_pid()?}"
+  let _ = candidate.remove()
+  var notes: List[Str] = []
+  while true {
+    match candidate.mkdir() { Ok(_) => {}, Err(failure) => { if (failure.errno ?? 0) != 17 { return Err(failure) } } }
+    match fs.rename_noreplace(candidate, layout.lock_path) {
+      Ok(_) => break
+      Err(failure) => {
+        let _ = candidate.remove()
+        if (failure.errno ?? 0) != 17 { return Err(failure) }
+        let age_ms = match fs.stat(layout.lock_path, follow_symlinks: true) { Ok(info) => time.now() - info.mtime_ns / 1000000, Err(_) => LOCK_STALE_MS + 1 }
+        if age_ms > LOCK_STALE_MS {
+          notes += [f"policy claim lock was older than {format_age(LOCK_STALE_MS)}; its holder crashed, breaking the abandoned lock"]
+          let _ = layout.lock_path.remove_dir()
+          continue
+        }
+        if time.now() > deadline { return Err(fail("policy claim lock stayed busy; retry the command")) }
+        time.sleep(40ms)?
+      }
+    }
+  }
+  Ok(notes)
+}
+
+proc is_self(record: ClaimRecord, layout: Layout) -> Bool { realpath(Path(record.worktree)) == layout.worktree }
+
+proc describe(record: ClaimRecord, verdict: Verdict, now_ms: Int) -> Str {
+  let age = format_age(max_value(0, now_ms - record.started_epoch_ms))
+  let status = if verdict.alive { " (alive)" } else { " (gone)" }
+  [f"  owner:    {record.owner}", f"  branch:   {record.branch ?? "(detached HEAD)"}", f"  worktree: {record.worktree}", f"  pid:      {record.pid}{status}", f"  started:  {record.started} ({age} ago)"].join(separator: "\n")
+}
+
+const SEE_OR_BREAK = "Run `make policy-claims` to inspect the claim, or `sh tools/policy/claim.sh break` to break it after coordinating with the owner."
+
+proc conflict_message(record: ClaimRecord, verdict: Verdict, now_ms: Int) -> Str {
+  var lines = ["policy claim held by another live session:", describe(record, verdict, now_ms)]
+  for reason in verdict.reasons { lines += [f"  {reason}"] }
+  lines += [SEE_OR_BREAK]
+  lines.join(separator: "\n")
+}
+
+proc corrupt_claim_error(layout: Layout, detail: Str) -> Str {
+  f"policy claim file {layout.claim_path} is corrupt ({detail}) and too recent to override; inspect it and run `sh tools/policy/claim.sh break` if it should be removed"
+}
+
+proc acquire(cwd: Path, now_ms: Int) -> Result[Outcome, Error] {
+  let layout = repo_layout(cwd)?
+  let record = build_record(layout, now_ms)?
+  let notes = acquire_lock(layout)?
+  defer { let _ = layout.lock_path.remove_dir() }
+  let state = read_claim(layout.claim_path)?
+  match state {
+    ValidClaim(existing) => {
+      if is_self(existing, layout) { return Ok(Outcome(kind: AlreadyHeld, record: existing, notes: notes)) }
+      let verdict = evaluate(existing, now_ms, STALE_BOUND_MS)?
+      if !verdict.stale { return Ok(Outcome(kind: Conflict, record: existing, message: conflict_message(existing, verdict, now_ms), notes: notes)) }
+      write_claim_atomic(layout, record)?
+      let reasons = [f"  {reason}" for reason in verdict.reasons].join(separator: "\n")
+      let prior = f"stale claim taken over (never silently):\n{describe(existing, verdict, now_ms)}\n{reasons}"
+      return Ok(Outcome(kind: TookOver, record: record, notes: notes + [prior]))
+    }
+    CorruptClaim(detail, modified_ms) => {
+      if modified_ms > 0 and max_value(0, now_ms - modified_ms) <= STALE_BOUND_MS { return Err(fail(corrupt_claim_error(layout, detail))) }
+      write_claim_atomic(layout, record)?
+      let prior = f"corrupt claim file older than the {format_age(STALE_BOUND_MS)} bound replaced ({detail})"
+      return Ok(Outcome(kind: TookOver, record: record, notes: notes + [prior]))
+    }
+    NoClaim => {
+      write_claim_atomic(layout, record)?
+      Ok(Outcome(kind: Acquired, record: record, notes: notes))
+    }
+  }
+}
+
+proc release(cwd: Path, now_ms: Int, force: Bool) -> Result[Outcome, Error] {
+  let layout = repo_layout(cwd)?
+  let notes = acquire_lock(layout)?
+  defer { let _ = layout.lock_path.remove_dir() }
+  let state = read_claim(layout.claim_path)?
+  match state {
+    NoClaim => Ok(Outcome(kind: ReleaseNone, notes: notes))
+    CorruptClaim(detail, modified_ms) => {
+      if !force and modified_ms > 0 and max_value(0, now_ms - modified_ms) <= STALE_BOUND_MS { return Err(fail(corrupt_claim_error(layout, detail))) }
+      layout.claim_path.unlink()?
+      Ok(Outcome(kind: RemovedBroken, notes: notes + [f"removed corrupt claim file ({detail})"]))
+    }
+    ValidClaim(existing) => {
+      if !force and !is_self(existing, layout) {
+        let verdict = evaluate(existing, now_ms, STALE_BOUND_MS)?
+        if !verdict.stale { return Ok(Outcome(kind: Conflict, record: existing, message: conflict_message(existing, verdict, now_ms), notes: notes)) }
+        layout.claim_path.unlink()?
+        let note = f"removed another session's stale claim:\n{describe(existing, verdict, now_ms)}"
+        return Ok(Outcome(kind: RemovedStale, prior: existing, notes: notes + [note]))
+      }
+      layout.claim_path.unlink()?
+      if force and !is_self(existing, layout) {
+        Ok(Outcome(kind: RemovedBroken, prior: existing, notes: notes))
+      } else {
+        Ok(Outcome(kind: Released, prior: existing, notes: notes))
+      }
+    }
+  }
+}
+
+proc gate_generate(root: Path, now_ms: Int) -> Gate {
+  let layout = match repo_layout(root) {
+    Ok(value) => value
+    Err(failure) => { return Gate(proceed: true, notices: [f"policy claim check skipped: {root.display()} is not in a Git worktree ({failure.message.split("\n")[0]})"], message: "") }
+  }
+  let state = match read_claim(layout.claim_path) {
+    Ok(value) => value
+    Err(failure) => { return Gate(proceed: false, notices: [], message: f"policy claim could not be read: {failure.message}") }
+  }
+  match state {
+    NoClaim => { return Gate(proceed: true, notices: [], message: "") }
+    ValidClaim(existing) => { if is_self(existing, layout) { return Gate(proceed: true, notices: [], message: "") } }
+    CorruptClaim(_, _) => {}
+  }
+  let outcome = match acquire(root, now_ms) {
+    Ok(value) => value
+    Err(failure) => { return Gate(proceed: false, notices: [], message: failure.message) }
+  }
+  Gate(proceed: outcome.kind != Conflict, notices: if outcome.kind == Conflict { [] } else { outcome.notes }, message: outcome.message)
+}
+
+proc status_text(cwd: Path, now_ms: Int) -> Result[Str, Error] {
+  let layout = repo_layout(cwd)?
+  let state = read_claim(layout.claim_path)?
+  match state {
+    NoClaim => Ok(f"policy claim: none — the model-policy area is unclaimed in this checkout\n  state: {layout.claim_path}\n  claim it with `make policy-claim` before editing model policy")
+    CorruptClaim(detail, modified_ms) => {
+      let age = if modified_ms != 0 { format_age(max_value(0, now_ms - modified_ms)) } else { "unknown" }
+      Ok(f"policy claim: CORRUPT — {layout.claim_path} cannot be parsed ({detail}); file age {age}\n  it blocks until it ages past the stale bound; inspect it and run `sh tools/policy/claim.sh break` if it should be removed")
+    }
+    ValidClaim(record) => {
+      let verdict = evaluate(record, now_ms, STALE_BOUND_MS)?
+      let head = if verdict.stale { "stale" } else if verdict.host_matches { "live" } else { "live unless aged out (pid unverifiable across hosts)" }
+      let suffix = if is_self(record, layout) { " — held by this worktree" } else { "" }
+      var lines = [f"policy claim: held — {head}{suffix}", describe(record, verdict, now_ms)]
+      for reason in verdict.reasons { lines += [f"  {reason}"] }
+      lines += [f"  state: {layout.claim_path}"]
+      Ok(lines.join(separator: "\n"))
+    }
+  }
+}
+
+proc print_outcome(outcome: Outcome) -> Result[Int, Error] {
+  for note in outcome.notes { eprint f"policy claim: {note}" }
+  if outcome.message != "" { eprint (outcome.message) }
+  Ok(if outcome.kind == Conflict { 1 } else { 0 })
+}
+
+proc out_line(text: Str) -> Result[Unit, Error] { io.write_stdout(text + "\n") }
+
+## Run one claim command, returning its exit status.
+export proc run_cli(argv: List[Str], cwd: Path) -> Result[Int, Error] {
+  let command = if argv.len() > 0 { argv[0] } else { "" }
+  if !(command in ["claim", "release", "status", "break", "gate"]) or (command == "gate" and argv.len() > 2) or (command != "gate" and argv.len() != 1) {
+    eprint $USAGE
+    return Ok(2)
+  }
+  let now_ms = time.now()
+  if command == "gate" {
+    let root = if argv.len() == 2 { Path(argv[1]) } else { cwd }
+    let gate = gate_generate(root, now_ms)
+    let reply = if gate.proceed { json.encode({proceed: true, notices: gate.notices})? } else { json.encode({proceed: false, message: gate.message})? }
+    out_line(reply)?
+    return Ok(0)
+  }
+  if command == "status" {
+    out_line(status_text(cwd, now_ms)?)?
+    return Ok(0)
+  }
+  if command == "claim" {
+    let outcome = acquire(cwd, now_ms)?
+    let code = print_outcome(outcome)?
+    match outcome.kind {
+      Acquired | TookOver => out_line(f"policy claim held by this worktree ({outcome.record?.owner ?? ""}) since {outcome.record?.started ?? ""}; release it with `make policy-release` when policy work is done")?
+      AlreadyHeld => out_line(f"policy claim already held by this worktree since {outcome.record?.started ?? ""}")?
+      else => {}
+    }
+    return Ok(code)
+  }
+  let breaking = command == "break"
+  let outcome = release(cwd, now_ms, breaking)?
+  let code = print_outcome(outcome)?
+  match outcome.kind {
+    Released => out_line(f"policy claim released (was held since {outcome.prior?.started ?? "unknown"})")?
+    ReleaseNone => out_line(if breaking { "policy claim: none held; nothing to break" } else { "policy claim: none held; nothing to release" })?
+    RemovedStale => out_line(if breaking { f"policy claim broken; removed claim held by {outcome.prior?.owner ?? ""} since {outcome.prior?.started ?? ""}" } else { "policy claim: removed another session's stale claim" })?
+    RemovedBroken => out_line(if !breaking { "policy claim: removed" } else if outcome.prior != null { f"policy claim broken; removed claim held by {outcome.prior?.owner ?? ""} since {outcome.prior?.started ?? ""}" } else { "policy claim broken; corrupt claim removed" })?
+    else => {}
+  }
+  Ok(code)
+}

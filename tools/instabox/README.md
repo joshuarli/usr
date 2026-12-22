@@ -22,6 +22,16 @@ The launcher resolves the `usr` root from its own path, so it also runs by absol
 
 Secrets only cover credentials a client sends in an HTTPS header to the listed hosts. A database URL, a signing key, or a token for another API needs its own Secret (or its own setup on the box): add it with `instabox secrets set NAME --org ORG --host HOST`, entering the value at the hidden prompt, then select it on the machine. Git over HTTPS on the box needs a credential helper such as `gh auth setup-git`, so git receives the placeholder.
 
+## Working in a box
+
+The installed InstaBox agent skills cover the CLI. These host and fleet conventions keep a box useful for build and test work:
+
+- Work under `/data`. The root disk is small and often nearly full; `/data` is the persistent disk and `/data/home` is `HOME`. Clone repositories and keep toolchains, caches and `TMPDIR` under `/data` before building.
+- The free plan has one machine. Reuse an existing stopped box when it has what you need, and stop it when done; reserve `rm` and one-shot `run` for boxes you can discard.
+- `exec` stops a command after 60 seconds by default and 600 seconds at most. Pass `--timeout` for long builds and tests, or use `exec --background` with `jobs wait` and `jobs logs -f`. The box's own runtime cap and idle pause still apply.
+- Clone or push the revision being tested and copy only needed files with `push`, `pull` or `cp`. `GH_TOKEN` is an org Secret for HTTPS headers; git in the box still needs `gh auth setup-git` to use its placeholder.
+- Use InstaBox for disposable cloud Linux proof or work needing sudo. Use [boxes](https://github.com/joshuarli/boxes) for owned local or SSH environments, detached jobs, copies, and agent swarms.
+
 ## Development
 
 `dotfiles/instabox-test.xsh` drives the launcher against fake `instabox`, `gh`, and `npx` binaries: help and usage, a converged check, applying twice, dry-run, drift repair, keeping an existing selection, and the sign-in requirement.
