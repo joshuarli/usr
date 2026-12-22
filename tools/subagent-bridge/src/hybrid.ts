@@ -35,7 +35,7 @@ import { beforeDeadline, deadlineTimeout, steerCleanup, steerDeadline, SteerDead
 import { workerEnvironment, contributorAllowed, contributorModel } from "./worker-env.ts"
 import { questionNotice, questionsForSession, replyToQuestion } from "./pi-supervisor.ts"
 import { ownerRecordStatus } from "./owner-record.ts"
-import { HostAdmissionError, HostBudgetBusyError } from "./admission.ts"
+import { notAdmittedByHost } from "./admission.ts"
 export type RoutedTier = BridgeTier
 export type { Scope } from "./scope.ts"
 const TERMINATION_WAIT_MS = 2000
@@ -349,9 +349,17 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
   }
   /** No route was admitted and no worker process was started, so the worktree lease can be released. */
   class NothingAdmittedError extends Error {}
-  /** The host's admission launcher refused or never started the worker, so no route can start one now. */
-  function notAdmittedByHost(error: unknown): boolean {
-    return error instanceof HostBudgetBusyError || error instanceof HostAdmissionError
+  /** Runs a relaunch. When the host admits no worker, the session record and its lease return to their state before it. */
+  async function relaunch(s: Session, launchWorker: () => Promise<void>): Promise<void> {
+    const before = structuredClone(s), leaseDir = stateDir(s.cwd)
+    const held = activeWorktreeOwner(leaseDir, s.cwd) === s.id
+    try { await launchWorker() } catch (error) {
+      if (notAdmittedByHost(error)) {
+        save(before)
+        if (!held) releaseWorktree(leaseDir, s.cwd, s.id)
+      }
+      throw error
+    }
   }
   class PiUnavailableError extends NothingAdmittedError {}
   /** The final Codex route of a codex-last plan, taken only when every earlier route is unavailable or failed before edits. */
@@ -480,27 +488,31 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
   }
   async function continuePiInvalidStop(s: Session, selection: PiSelection, sessionId: string): Promise<void> {
     const dispatch = await api(selection).preflightResume(s.cwd, sessionId, INVALID_STOP_CONTINUATION_NOTE)
-    ensureWorktree(stateDir(s.cwd), s.cwd, s.id)
-    s.continuations = (s.continuations ?? 0) + 1
-    transition(s, { executor: "pi", selection }, true)
-    save(s)
-    await dispatch()
-    activatePi(s, selection, sessionId)
-    save(s)
+    await relaunch(s, async () => {
+      ensureWorktree(stateDir(s.cwd), s.cwd, s.id)
+      s.continuations = (s.continuations ?? 0) + 1
+      transition(s, { executor: "pi", selection }, true)
+      save(s)
+      await dispatch()
+      activatePi(s, selection, sessionId)
+      save(s)
+    })
   }
-  function continueProcessInvalidStop(s: Session, execution: ProcessExecution, target: ProcessTarget, sessionId: string): void {
+  async function continueProcessInvalidStop(s: Session, execution: ProcessExecution, target: ProcessTarget, sessionId: string): Promise<void> {
     if (execution.executor === "fx") {
       if (!fx?.available(execution.selection)) throw new Error("Pinned FX runtime unavailable; cannot continue")
       fx.preflightResume({ directory: s.cwd, logDirectory: stateDir(s.cwd), selection: execution.selection, access: accessFor(s), resume: sessionId })
     }
-    ensureWorktree(stateDir(s.cwd), s.cwd, s.id)
     const text = prompt(s) + "\nCONTINUE THE SAME TASK FROM WHERE THE PREVIOUS TURN ENDED WITHOUT A LISTED STOP CONDITION: " + INVALID_STOP_CONTINUATION_NOTE
-    s.continuations = (s.continuations ?? 0) + 1
-    transition(s, target)
-    s.cancel_requested = false
-    save(s)
-    activateProcess(s, target, launch(s, target, text, sessionId))
-    save(s)
+    await relaunch(s, async () => {
+      ensureWorktree(stateDir(s.cwd), s.cwd, s.id)
+      s.continuations = (s.continuations ?? 0) + 1
+      transition(s, target)
+      s.cancel_requested = false
+      save(s)
+      activateProcess(s, target, launch(s, target, text, sessionId))
+      save(s)
+    })
   }
   async function advance(cwd: unknown, id: unknown, reconcileDetached = false, options?: { mutating?: boolean; continueInvalidStop?: boolean }): Promise<{ session: Session; known?: Known }> {
     assertBridgeEnabled(switches)
@@ -642,7 +654,7 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
             const sessionId = observation.session_id ?? (execution.executor === "codex"
               ? codex.session(execution.run) : fx?.session(execution.run, execution.selection) ?? null)
             if (sessionId) {
-              continueProcessInvalidStop(s, execution, target, sessionId)
+              await continueProcessInvalidStop(s, execution, target, sessionId)
               state = "running"
               known = undefined
             }
@@ -985,15 +997,17 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
         const dispatch = await api(selection).preflightResume(s.cwd, sessionId, feedbackPrefix + correction)
         await admitEffect?.()
         assertTargetEnabled({ executor: "pi", selection })
-        ensureWorktree(stateDir(s.cwd), s.cwd, s.id)
-        if (useExtension && reason) s.attempt_extensions = [...s.attempt_extensions ?? [], { added, reason, at: new Date().toISOString() }]
-        if (continuation) s.continuations = (s.continuations ?? 0) + 1
-        else s.attempts++
-        transition(s, { executor: "pi", selection }, true)
-        save(s)
-        await dispatch()
-        activatePi(s, selection, sessionId)
-        save(s)
+        await relaunch(s, async () => {
+          ensureWorktree(stateDir(s.cwd), s.cwd, s.id)
+          if (useExtension && reason) s.attempt_extensions = [...s.attempt_extensions ?? [], { added, reason, at: new Date().toISOString() }]
+          if (continuation) s.continuations = (s.continuations ?? 0) + 1
+          else s.attempts++
+          transition(s, { executor: "pi", selection }, true)
+          save(s)
+          await dispatch()
+          activatePi(s, selection, sessionId)
+          save(s)
+        })
       } else {
         const execution = s.execution
         const previous = observe(execution)
@@ -1005,21 +1019,24 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
           if (!fx?.available(execution.selection)) throw new Error("Pinned FX runtime unavailable; cannot resume")
           fx.preflightResume({ directory: s.cwd, logDirectory: stateDir(s.cwd), selection: execution.selection, access: accessFor(s), resume: previous.result.sessionId })
         }
+        const resumeId = previous.result.sessionId
         await admitEffect?.()
-        ensureWorktree(stateDir(s.cwd), s.cwd, s.id)
-        if (useExtension && reason) s.attempt_extensions = [...s.attempt_extensions ?? [], { added, reason, at: new Date().toISOString() }]
-        if (continuation) s.continuations = (s.continuations ?? 0) + 1
-        else s.attempts++
         const target: ProcessTarget = processTarget(execution)
-        transition(s, target)
-        s.cancel_requested = false
-        save(s)
         const continuationText = turnLimit
           ? "\nCONTINUE THE SAME TASK FROM WHERE THE TURN LIMIT STOPPED IT: "
           : "\nCONTINUE THE SAME TASK FROM WHERE THE PREVIOUS TURN ENDED WITHOUT AN ACCEPTANCE LINE: "
         const text = prompt(s) + (continuation ? continuationText : "\nSAME-SCOPE CORRECTION ONLY: ") + correction
-        activateProcess(s, target, launch(s, target, text, previous.result.sessionId))
-        save(s)
+        await relaunch(s, async () => {
+          ensureWorktree(stateDir(s.cwd), s.cwd, s.id)
+          if (useExtension && reason) s.attempt_extensions = [...s.attempt_extensions ?? [], { added, reason, at: new Date().toISOString() }]
+          if (continuation) s.continuations = (s.continuations ?? 0) + 1
+          else s.attempts++
+          transition(s, target)
+          s.cancel_requested = false
+          save(s)
+          activateProcess(s, target, launch(s, target, text, resumeId))
+          save(s)
+        })
       }
       return {
         session_id: s.id, backend: backendOf(s), status: "admitted", watch: watchCommand(s),

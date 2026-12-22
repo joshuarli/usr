@@ -147,3 +147,29 @@ test("a Pi worker is admitted into its leaf, and a busy budget leaves its sessio
     assert.equal((await port.active({ cwd: repo.cwd, orAdmitting: true })).includes(refused.id), false, "a refused launch is not possibly live")
   } finally { h.restore(); await scratch.close() }
 })
+
+test("a refused Pi resume keeps the finished run's result", async () => {
+  const scratch = new Scratch()
+  const h = host()
+  try {
+    const workerPath = join(h.root, "finishing-worker.mjs")
+    writeFileSync(workerPath, `import { readFileSync, writeFileSync } from "node:fs"
+const job = JSON.parse(readFileSync(process.argv[2], "utf8"))
+writeFileSync(job.resultPath, JSON.stringify({ state: "succeeded", runId: "run", sessionFile: job.sessionDir + "/session.jsonl" }))
+`)
+    const repo = scratch.repo(), port = piPort({ workerPath, switches: ALL_HARNESSES })
+    const session = await port.create({ cwd: repo.cwd, label: "resumed", readOnly: false, model: PI_MODEL })
+    const run = () => port.prompt({ sessionID: session.id, cwd: repo.cwd, text: "run" })
+    const outcome = async () => (await port.get({ sessionID: session.id, cwd: repo.cwd })).outcome
+    const finished = async () => { for (let i = 0; i < 300 && await outcome() !== "succeeded"; i++) await delay() }
+    await run()
+    await finished()
+    process.env.FAKE_LAUNCHER_STATUS = "75"
+    await assert.rejects(run(), HostBudgetBusyError)
+    assert.equal(await outcome(), "succeeded")
+    delete process.env.FAKE_LAUNCHER_STATUS
+    await run()
+    await finished()
+    assert.equal(await outcome(), "succeeded")
+  } finally { h.restore(); await scratch.close() }
+})
