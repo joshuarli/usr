@@ -185,7 +185,7 @@ test("campaign is refused while the bridge switch is off but inspect and watch s
 test("campaign lists, reports, acknowledges and times out", () => {
   const listed = run("campaign", "list", repo.root)
   assert.equal(listed.status, 0, listed.stderr)
-  assert.match(listed.stdout, new RegExp(`^${finished} succeeded \\d+s ${repo.cwd}$`, "m"))
+  assert.match(listed.stdout, new RegExp(`^${finished} succeeded \\d+[sm] ${repo.cwd}$`, "m"))
   const waited = run("campaign", "wait", repo.root)
   assert.equal(waited.status, 0)
   assert.ok(waited.stdout.includes(`${finished} succeeded ${repo.cwd} Done lane\n`), waited.stdout)

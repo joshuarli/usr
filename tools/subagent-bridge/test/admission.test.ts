@@ -24,6 +24,9 @@ shift
 exec "$@"
 `
 
+/** awaitAdmission reads the child's state from /proc, and the budget tree exists only on Linux. */
+const LEAF_START = { skip: process.platform === "linux" ? false : "starting in a leaf needs /proc" }
+
 type Host = { root: string; tree: string; log: string; bin: string; restore(): void }
 
 function host(status?: number): Host {
@@ -68,7 +71,7 @@ function request(root: string) {
   return { directory: root, logDirectory: root, prompt: "work", selection: { model: "gpt-6.1-terra", effort: "high" }, access: { kind: "write" } } as const
 }
 
-test("a codex worker starts in its own budgeted leaf, keeping its process ID and environment", async () => {
+test("a codex worker starts in its own budgeted leaf, keeping its process ID and environment", LEAF_START, async () => {
   const h = host()
   try {
     const marker = fakeCodex(h)
@@ -129,7 +132,7 @@ writeFileSync(job.resultPath + ".fixture", JSON.stringify({ pid: process.pid, sc
   return worker
 }
 
-test("a Pi worker is admitted into its leaf, and a busy budget leaves its session ready to retry", async () => {
+test("a Pi worker is admitted into its leaf, and a busy budget leaves its session ready to retry", LEAF_START, async () => {
   const scratch = new Scratch()
   const h = host()
   try {
@@ -148,7 +151,7 @@ test("a Pi worker is admitted into its leaf, and a busy budget leaves its sessio
   } finally { h.restore(); await scratch.close() }
 })
 
-test("a refused Pi resume keeps the finished run's result", async () => {
+test("a refused Pi resume keeps the finished run's result", LEAF_START, async () => {
   const scratch = new Scratch()
   const h = host()
   try {
