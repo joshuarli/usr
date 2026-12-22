@@ -34,7 +34,7 @@ Every `sh sync` and `sh sync tools` run updates the harnesses it can identify to
 
 Each host ends in one state: `current`, `partial` (some checkouts kept local work), `offline`, `failed` (a repository or the run itself), or `preview` with `--dry-run`. The command exits 1 when a host failed, 3 when the only trouble is an offline host, and 0 otherwise. `--json` prints one object: `schema`, `command`, `dry_run`, `ok`, `hosts` and `excluded`. Each run except a dry run leaves its result in `${XDG_STATE_HOME:-$HOME/.local/state}/sync/fleet/HOST.json` on the machine that ran it, and `sh sync hosts status` shows those without contacting a host; a host with no record is `unknown`.
 
-`sh sync hosts reconcile` runs `apply` and then `repos`. A failed `apply` does not stop `repos`, and its exit status wins.
+`sh sync hosts reconcile` runs `apply` and then `repos`; from the checkout, `./sync` with nothing after it is short for it, while `sh sync` still syncs only this machine. A failed `apply` does not stop `repos`, and its exit status wins.
 
 Fleet preserves a host doctor's exit status: a nonzero exit fails that host even when its JSON parses, and doctor treats a required probe still in `apply` state as unhealthy. Doctor's environment diagnostics are printed on stderr for `--json` consumers, so fleet can show the reason instead of certifying the host.
 
