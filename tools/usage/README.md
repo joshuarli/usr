@@ -1,12 +1,21 @@
 # usage
 
-Read subscription quota usage from Claude Code, Codex, Muse Code, OpenCode Go, and Antigravity, plus the DeepSeek API credit balance. These reads do not submit a model prompt. Installed on `PATH` as `usage` through a POSIX sh launcher in `dotfiles/base/.local/bin/usage` that runs `tools/usage/src/usage.xsh` on the pinned XSH runtime. The launcher sets `USAGE_LAUNCHER`; with several providers installed the tool re-runs the launcher once per provider and prints each result as it finishes. `USAGE_RPC_TIMEOUT_SECONDS` (default 35) bounds the Codex and Muse JSON-RPC reads.
+Read subscription quota usage from Claude Code, Codex, Muse Code, OpenCode Go, and Antigravity, plus the DeepSeek API credit balance, OpenRouter key spend and Vercel AI Gateway credits / Token Pass. These reads do not submit a model prompt. Installed on `PATH` as `usage` through a POSIX sh launcher in `dotfiles/base/.local/bin/usage` that runs `tools/usage/src/usage.xsh` on the pinned XSH runtime. The launcher sets `USAGE_LAUNCHER`; with several providers available the tool re-runs the launcher once per provider and prints each result as it finishes. `USAGE_RPC_TIMEOUT_SECONDS` (default 35) bounds the Codex and Muse JSON-RPC reads.
 
 ```sh
 usage
 usage codex
+usage openrouter
+usage vercel
 usage version
 ```
 `usage --version` and `usage version` print `usage VERSION (source tree)`. On a terminal they add the maintainer footer once; redirected output is the single line. `-v` is not a version alias.
+
+Gateway providers use the existing HTTPS client (curl), not an inference request or another CLI dependency. Both are discovered automatically by plain `usage` when credentials can be resolved; explicit provider invocations report missing credentials. Environment variables take precedence over already-accessible vault entries; usage does not unlock or modify the vault.
+
+- OpenRouter: `OPENROUTER_API_KEY` (environment or vault). Reports the current key's daily, weekly, monthly and lifetime spend, key cap and remaining allowance, and free-model daily requests when available. Account-wide credits are a separate best-effort lookup with the same key or optional environment-only `OPENROUTER_MANAGEMENT_API_KEY`; if denied, key usage still succeeds. UTC calendar periods are not rolling windows. See [OpenRouter limits](https://openrouter.ai/docs/api/reference/limits).
+- Vercel AI Gateway: first nonempty environment variable among `AI_GATEWAY_API_KEY`, `VERCEL_TOKEN_PASS_API_KEY`, and `VERCEL_OIDC_TOKEN`, then the vault's `VERCEL_TOKEN_PASS_API_KEY` or `AI_GATEWAY_API_KEY`. Reports team credit balance and lifetime spend, plus Token Pass remaining credit and reset and its five-hour window when returned. No paid custom reporting query is made. See [Vercel usage API](https://vercel.com/docs/ai-gateway/observability-and-spend/usage).
+
+The two gateway reports are intentionally not summed with subscription percentages or with each other. Missing amounts are unknown, not zero.
 
 Test with `sh dotfiles/xsh-test.sh usage`.
