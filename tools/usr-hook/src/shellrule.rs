@@ -1,8 +1,9 @@
 //! The shell-command rule for the PreToolUse hooks of Claude Code, Codex, Devin, FX and the Pi
-//! extension: a shell command whose first command word is grep, egrep, fgrep, find or jq is denied
+//! extension: a shell command whose first command word is egrep, fgrep or jq is denied
 //! with the replacement named; so are `pkill` with `-f` or `--full`, which spkill replaces, and
 //! in-place file edits through `sed -i`, `perl -i` or a Python string replace that writes a file,
-//! which the harness's edit tool replaces. `yes` is denied outright: it spins a core until killed and
+//! which the harness's edit tool replaces. `grep` and `find` are allowed because the PATH shims
+//! translate them to rg and fd. `yes` is denied outright: it spins a core until killed and
 //! outlives the shell that started it. Pipe filters (`... | grep -c x`), words inside quotes and
 //! arguments of other tools are allowed.
 //! FX runs commands in /bin/zsh without the darwin shim, so an allowed FX `run` comes back with its
@@ -15,7 +16,7 @@ use serde_json::{Map, Value, json};
 use crate::guard::{LexError, Rule, Scope, basename, scan};
 use crate::input::Input;
 
-const REPLACEMENTS: [(&str, &str); 5] = [("grep", "rg"), ("egrep", "rg"), ("fgrep", "rg"), ("find", "fd"), ("jq", "jaq")];
+const REPLACEMENTS: [(&str, &str); 3] = [("egrep", "rg"), ("fgrep", "rg"), ("jq", "jaq")];
 const PKILL_VALUE_OPTIONS: &str = "FGPUgtu";
 const SED_VALUE_OPTIONS: &str = "efl";
 const PERL_VALUE_OPTIONS: &str = "eEIMmxlCdDF0";
@@ -121,7 +122,7 @@ fn denial(word: &str, arguments: &[String]) -> Option<Denial> {
 fn reason(denial: Denial) -> String {
     match denial {
         Denial::Replaced { name, instead } => format!(
-            "Use {instead} instead of {name}: a command that starts with grep, egrep, fgrep, find or jq is rejected (use rg, fd and jaq). \
+            "Use {instead} instead of {name}: a command that starts with egrep, fgrep or jq is rejected (use rg and jaq). \
              A pipe filter such as `cmd | {name} ...` is allowed."
         ),
         Denial::InPlaceEdit { name } => format!(
@@ -253,37 +254,66 @@ mod tests {
     #[test]
     fn a_first_command_word_is_denied_with_its_replacement() {
         let rejected = [
-            ("grep foo file", "Use rg instead of grep"),
             ("egrep -n 'a|b' file", "Use rg instead of egrep"),
             ("fgrep -x a file", "Use rg instead of fgrep"),
-            ("find . -name '*.rs'", "Use fd instead of find"),
             ("jq .a file.json", "Use jaq instead of jq"),
-            ("/usr/bin/grep foo file", "Use rg instead of grep"),
-            ("cd x && grep foo file", "Use rg instead of grep"),
-            ("cd x; find .", "Use fd instead of find"),
+            ("/usr/bin/egrep foo file", "Use rg instead of egrep"),
+            ("cd x && egrep foo file", "Use rg instead of egrep"),
+            ("cd x; fgrep foo file", "Use rg instead of fgrep"),
             ("make test || jq .", "Use jaq instead of jq"),
-            ("ls\ngrep foo file", "Use rg instead of grep"),
-            ("FOO=1 BAR=2 grep foo file", "Use rg instead of grep"),
-            ("sudo -u root find /etc", "Use fd instead of find"),
-            ("env -i grep foo", "Use rg instead of grep"),
-            ("nohup time find . &", "Use fd instead of find"),
-            ("sh -c 'grep foo file'", "Use rg instead of grep"),
-            ("bash -lc \"cd x && find .\"", "Use fd instead of find"),
-            ("eval grep foo file", "Use rg instead of grep"),
+            ("ls\njq .a file.json", "Use jaq instead of jq"),
+            ("FOO=1 BAR=2 egrep foo file", "Use rg instead of egrep"),
+            ("sudo -u root fgrep foo /etc", "Use rg instead of fgrep"),
+            ("env -i egrep foo", "Use rg instead of egrep"),
+            ("nohup time jq . &", "Use jaq instead of jq"),
+            ("sh -c 'egrep foo file'", "Use rg instead of egrep"),
+            ("bash -lc \"cd x && fgrep foo file\"", "Use rg instead of fgrep"),
+            ("eval jq . file.json", "Use jaq instead of jq"),
             ("env -S 'jq .' file", "Use jaq instead of jq"),
-            ("if grep -q foo file; then echo yes; fi", "Use rg instead of grep"),
-            ("for f in *; do find $f; done", "Use fd instead of find"),
-            ("(cd x && grep foo file)", "Use rg instead of grep"),
-            ("echo $(grep foo file)", "Use rg instead of grep"),
-            ("echo done; cat <<EOF\nbody\nEOF\ngrep foo file", "Use rg instead of grep"),
-            ("echo a | cat; grep foo file", "Use rg instead of grep"),
-            ("echo a | cat && jq . file", "Use jaq instead of jq"),
-            ("grep foo file | wc -l", "Use rg instead of grep"),
-            ("grep foo file; echo 'unterminated", "Use rg instead of grep"),
+            ("if egrep -q foo file; then echo yes; fi", "Use rg instead of egrep"),
+            ("for f in *; do jq . \"$f\"; done", "Use jaq instead of jq"),
+            ("(cd x && egrep foo file)", "Use rg instead of egrep"),
+            ("echo $(jq . file.json)", "Use jaq instead of jq"),
+            ("echo done; cat <<EOF\nbody\nEOF\njq . file.json", "Use jaq instead of jq"),
+            ("echo a | cat; egrep foo file", "Use rg instead of egrep"),
+            ("echo a | cat && jq . file.json", "Use jaq instead of jq"),
+            ("jq . file.json | wc -l", "Use jaq instead of jq"),
+            ("jq . file.json; echo 'unterminated", "Use jaq instead of jq"),
         ];
         for (command, reason) in rejected {
             let found = verdict(command).unwrap_or_else(|| panic!("{command:?} was allowed"));
             assert!(found.starts_with(reason), "{command:?}: {found}");
+        }
+    }
+
+    #[test]
+    fn grep_and_find_first_command_words_are_allowed() {
+        let allowed = [
+            "grep foo file",
+            "grep -rn TODO src",
+            "grep foo file | wc -l",
+            "/usr/bin/grep foo file",
+            "cd x && grep foo file",
+            "ls\ngrep foo file",
+            "FOO=1 BAR=2 grep foo file",
+            "sudo -u root find /etc",
+            "env -i grep foo",
+            "nohup time find . &",
+            "sh -c 'grep foo file'",
+            "bash -lc \"cd x && find .\"",
+            "eval grep foo file",
+            "if grep -q foo file; then echo yes; fi",
+            "for f in *; do find \"$f\"; done",
+            "(cd x && grep foo file)",
+            "echo $(grep foo file)",
+            "echo done; cat <<EOF\nbody\nEOF\ngrep foo file",
+            "echo a | cat; find .",
+            "find . -name '*.rs'",
+            "find . -type f -maxdepth 2",
+            "grep foo file; echo 'unterminated",
+        ];
+        for command in allowed {
+            assert_eq!(verdict(command), None, "{command:?}");
         }
     }
 
@@ -466,13 +496,13 @@ mod tests {
     #[test]
     fn every_harness_shell_tool_is_checked() {
         for event in [
-            json!({"tool_name": "bash", "tool_input": {"command": "grep foo file"}}),
+            json!({"tool_name": "bash", "tool_input": {"command": "egrep foo file"}}),
             json!({"tool_name": "shell", "tool_input": {"action": "run", "command": "sed -i s/a/b/ f"}}),
         ] {
             assert_eq!(output(event.clone())["hookSpecificOutput"]["permissionDecision"], "deny", "{event}");
         }
         for event in [
-            json!({"tool_name": "exec", "tool_input": {"command": "find ."}}),
+            json!({"tool_name": "exec", "tool_input": {"command": "fgrep foo file"}}),
             json!({"tool_name": "exec", "tool_input": {"cmd": "jq . f"}}),
         ] {
             let devin = output(event.clone());

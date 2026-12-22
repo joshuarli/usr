@@ -58,6 +58,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | GitHub Actions workflows and lockfile | `gh actions-lock --verify-local --fail-on-warning` |
 | `workflow-lint` and GitHub Actions workflow and action metadata | `TMPDIR="$PWD/.work/tmp" sh tools/workflow-lint/check.sh parity` and `TMPDIR="$PWD/.work/tmp" sh tools/workflow-lint/check.sh default` |
 | `yt-dlp` shim | `sh dotfiles/yt-dlp-shim-test.sh` and `shellcheck -s sh dotfiles/base/.local/bin/yt-dlp dotfiles/yt-dlp-shim-test.sh` |
+| `grep` and `find` translation shims | `sh dotfiles/grep-find-shims-test.sh` and `shellcheck -s sh dotfiles/base/.local/bin/grep dotfiles/base/.local/bin/find dotfiles/grep-find-shims-test.sh` |
 | `cleanup-sessions` | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh cleanup-sessions` |
 | `session-supervisor` | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh session-supervisor` |
 | `model-attest` | `sh dotfiles/xsh-test.sh model-attest` |

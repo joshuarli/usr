@@ -310,7 +310,7 @@ export proc check_output_rule(rule: Rule, stdout: Bytes) -> Result[Unit, Error] 
     }
     "shellrule_denied" => {
       let edit_tool = "your edit tool (Edit, apply_patch or edit_file)"
-      let replacements: Map[Str] = {grep: "rg", egrep: "rg", fgrep: "rg", find: "fd", jq: "jaq", "pkill -f": "spkill PATTERN", "sed -i": edit_tool, "perl -i": edit_tool, yes: "printf 'y\\n'"}
+      let replacements: Map[Str] = {egrep: "rg", fgrep: "rg", jq: "jaq", "pkill -f": "spkill PATTERN", "sed -i": edit_tool, "perl -i": edit_tool, yes: "printf 'y\\n'"}
       let instead = replacements[rule.deny]
       let data = hook_json(stdout)?
       if !map_keys_exact(data, ["hookSpecificOutput"]) {
@@ -984,26 +984,26 @@ proc raw_case(name: Str, payload: Bytes, rule: Rule) -> Case {
 proc shellrule_cases() -> List[Case] {
   let allow = silent_rule()
   var out: List[Case] = []
-  out = out.push(bash_case("grep", "grep -rn TODO src", shellrule_rule("grep")))
+  out = out.push(bash_case("grep", "grep -rn TODO src", allow))
   out = out.push(bash_case("egrep", "egrep 'a|b' file", shellrule_rule("egrep")))
   out = out.push(bash_case("fgrep", "fgrep -x line file", shellrule_rule("fgrep")))
-  out = out.push(bash_case("find", "find . -name '*.rs'", shellrule_rule("find"), "list sources"))
+  out = out.push(bash_case("find", "find . -name '*.rs'", allow, "list sources"))
   out = out.push(bash_case("jq", "jq .name package.json", shellrule_rule("jq")))
-  out = out.push(bash_case("absolute-path", "/usr/bin/grep foo file", shellrule_rule("grep")))
-  out = out.push(bash_case("after-cd", "cd tools && grep foo file", shellrule_rule("grep")))
-  out = out.push(bash_case("after-semicolon", "make test; find . -newer stamp", shellrule_rule("find")))
+  out = out.push(bash_case("absolute-path", "/usr/bin/egrep foo file", shellrule_rule("egrep")))
+  out = out.push(bash_case("after-cd", "cd tools && egrep foo file", shellrule_rule("egrep")))
+  out = out.push(bash_case("after-semicolon", "make test; fgrep foo file", shellrule_rule("fgrep")))
   out = out.push(bash_case("after-newline", "ls\njq . file.json", shellrule_rule("jq")))
-  out = out.push(bash_case("after-pipeline-end", "ls | wc -l && grep foo file", shellrule_rule("grep")))
-  out = out.push(bash_case("env-assignment", "LC_ALL=C grep foo file", shellrule_rule("grep")))
-  out = out.push(bash_case("sudo", "sudo -u root find /etc", shellrule_rule("find")))
-  out = out.push(bash_case("env-wrapper", "env -i grep foo file", shellrule_rule("grep")))
-  out = out.push(bash_case("sh-c", "sh -c 'grep foo file'", shellrule_rule("grep")))
-  out = out.push(bash_case("bash-lc-chain", "bash -lc \"cd x && find .\"", shellrule_rule("find")))
+  out = out.push(bash_case("after-pipeline-end", "ls | wc -l && egrep foo file", shellrule_rule("egrep")))
+  out = out.push(bash_case("env-assignment", "LC_ALL=C egrep foo file", shellrule_rule("egrep")))
+  out = out.push(bash_case("sudo", "sudo -u root fgrep foo /etc", shellrule_rule("fgrep")))
+  out = out.push(bash_case("env-wrapper", "env -i egrep foo file", shellrule_rule("egrep")))
+  out = out.push(bash_case("sh-c", "sh -c 'egrep foo file'", shellrule_rule("egrep")))
+  out = out.push(bash_case("bash-lc-chain", "bash -lc \"cd x && fgrep foo file\"", shellrule_rule("fgrep")))
   out = out.push(bash_case("eval", "eval jq . file.json", shellrule_rule("jq")))
-  out = out.push(bash_case("if-condition", "if grep -q foo file; then echo yes; fi", shellrule_rule("grep")))
-  out = out.push(bash_case("subshell", "(cd x && grep foo file)", shellrule_rule("grep")))
-  out = out.push(bash_case("grep-feeding-pipe", "grep foo file | wc -l", shellrule_rule("grep")))
-  out = out.push(bash_case("grep-before-unclosed-quote", "grep foo file; echo 'x", shellrule_rule("grep")))
+  out = out.push(bash_case("if-condition", "if egrep -q foo file; then echo yes; fi", shellrule_rule("egrep")))
+  out = out.push(bash_case("subshell", "(cd x && egrep foo file)", shellrule_rule("egrep")))
+  out = out.push(bash_case("egrep-feeding-pipe", "egrep foo file | wc -l", shellrule_rule("egrep")))
+  out = out.push(bash_case("jq-before-unclosed-quote", "jq . file.json; echo 'x", shellrule_rule("jq")))
   out = out.push(bash_case("pkill-full", "cd x && pkill -9 -f 'qemu-system.*stats'", shellrule_rule("pkill -f")))
   out = out.push(bash_case("pkill-exact", "pkill -x server", allow))
   out = out.push(bash_case("yes-background", "for i in 1 2 3; do yes > /dev/null & done", shellrule_rule("yes")))
