@@ -1,12 +1,12 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
+import { hostname } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { parseHarnessSwitches } from "../subagent-bridge/src/harnesses.ts"
 import { policyForHarnesses } from "../subagent-bridge/src/policy.ts"
-import { acquire } from "./claim.ts"
 import { renderOutputs } from "./generate.ts"
 import { main as bridgeMain, toggle as bridgeToggle } from "./toggle-subagent-bridge.ts"
 import { main as devinMain, toggle as devinToggle } from "./toggle-devin-free.ts"
@@ -146,7 +146,14 @@ test(`${id}: stale projections and a conflicting policy claim refuse the toggle 
 
     const other = join(f.root, ".work/other")
     git(f.root, "worktree", "add", "--detach", other)
-    assert.equal(acquire(other).outcome, "acquired")
+    const now = Date.now()
+    const claimDir = join(f.root, ".work/policy-claim")
+    mkdirSync(claimDir, { recursive: true })
+    writeFileSync(join(claimDir, "claim.json"), JSON.stringify({
+      schema_version: 1, area: "policy", owner: "session:toggle-other", branch: null,
+      worktree: realpathSync(other), pid: process.pid, host: hostname(),
+      started: new Date(now).toISOString(), started_epoch_ms: now,
+    }, null, 2) + "\n")
     assert.throws(() => toggle(f.root), /claim/)
     assert.equal(readFileSync(join(f.root, CONFIG), "utf8"), before[f.paths.indexOf(CONFIG)])
     assert.equal(git(f.root, "write-tree"), index)

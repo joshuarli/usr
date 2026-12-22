@@ -46,13 +46,13 @@ policy: ## Export approved model policy as JSON without provider probes
 	@$(NODE) tools/policy/generate.ts --json
 
 policy-claim: ## Claim the checkout-wide model-policy edit area for this worktree
-	@$(NODE) tools/policy/claim.ts claim
+	@sh tools/policy/claim.sh claim
 
 policy-release: ## Release this worktree's model-policy claim
-	@$(NODE) tools/policy/claim.ts release
+	@sh tools/policy/claim.sh release
 
 policy-claims: ## Show the checkout-wide model-policy claim state
-	@$(NODE) tools/policy/claim.ts status
+	@sh tools/policy/claim.sh status
 
 skills-check: ## Check skill metadata and generated adapters
 	@sh tools/skills/skills.sh check
