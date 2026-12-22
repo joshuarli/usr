@@ -189,8 +189,8 @@ Engine stays installed and enabled until its services move; ctrs is the
 
 The same base installs the OpenRC service `experimental-cgroup` (`services/experimental-cgroup`,
 configured by `/etc/conf.d/experimental-cgroup`, which names the configured user), enabled in
-`default` before `smolrunners`. It creates `/sys/fs/cgroup/experimental` with `memory.max` 24G,
-`memory.high` 22G, `memory.swap.max` 0, `cpu.weight` 50 and `pids.max` 32768, and the children
+`default` before `smolrunners`. It creates `/sys/fs/cgroup/experimental` with `memory.max` 32G,
+`memory.high` 28G, `memory.swap.max` 0, `cpu.weight` 50 and `pids.max` 32768, and the children
 `niceforge` (root-owned; its `memory.max` is `experimental_niceforge_memory_max`, 16G by default, the
 Niceforge budget of the host: the smolrunners ledger total or a persistent CI instance. A host sets its own
 with one `experimental_niceforge_memory_max="SIZE"` line in the conf.d file, which provisioning keeps) and `bench`, `agent`

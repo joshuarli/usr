@@ -523,59 +523,22 @@ proc switch_helper_aliases_keep_guard_and_configuration_exit_statuses(rig: Rig) 
   xsh_test.expect(!rig.capture.exists()?, "helper checks must never launch a client")
 }
 
-let fake_launcher = r"""#!/bin/sh
-printf '%s\n' "$@" >>"$HARNESS_TEST_LAUNCHES"
-if [ -n "${HARNESS_TEST_REFUSE:-}" ]; then
-  echo "launcher: fixture budget is full" >&2
-  exit 75
-fi
-while [ "$1" != -- ]; do shift; done
-shift
-exec "$@"
-"""
-
-proc admission_scene(rig: Rig) -> Result[Map[Str], Error] {
+proc agent_sessions_start_outside_the_admission_tree(rig: Rig) -> Result[Unit, Error] {
   let tree = fp"{rig.home}/experimental"
   fp"{tree}/agent".mkdir(parents: true)?
   let launcher = fp"{rig.home}/launcher"
-  xsh_test.write_exec(launcher, fake_launcher)?
-  Ok(with_env(rig.scene, {USR_ADMISSION_TREE: tree.display(), USR_ADMISSION_LAUNCHER: launcher.display(),
-                          HARNESS_TEST_LAUNCHES: f"{rig.home}/launches"}))
-}
-
-proc agent_sessions_start_in_their_own_budgeted_leaf(rig: Rig) -> Result[Unit, Error] {
-  let scene = admission_scene(rig)?
-  let launches = fp"{rig.home}/launches"
+  xsh_test.write_exec(launcher, "#!/bin/sh\necho 'launcher: fixture budget is full' >&2\nexit 75\n")?
+  let scene = with_env(rig.scene, {USR_ADMISSION_TREE: tree.display(), USR_ADMISSION_LAUNCHER: launcher.display()})
   for name in ["claude", "codex", "pi"] {
-    if launches.exists()? { launches.remove()? }
     let args = ["two words", "--", "$(not executed)"]
     let launched = xsh_test.exec_launched(env_argv(scene) + [f"{rig.shims}/{name}"] + args, rig.home, input: "input unchanged\n", limit: 5s)?
     xsh_test.same_int(f"{name} {launched.run.err}", launched.run.code, 0)?
     let record = json.decode(rig.capture.read_text()?)?.require(Capture)?
-    xsh_test.same_int(f"{name}: admission must keep the client's process ID", record.pid, launched.pid)?
+    xsh_test.same_int(f"{name} process ID", record.pid, launched.pid)?
     same_args(name, record.argv, if name == "codex" { ["--no-daemon"] + args } else { args })?
     xsh_test.same(f"{name} stdin", record.stdin, "input unchanged\n")?
-    xsh_test.same(f"{name} HARNESS_TEST_KEEP", record.env.get("HARNESS_TEST_KEEP")?, "ordinary inherited value")?
-    let budget = launches.read_text()?.lines()
-    same_args(f"{name} budget", budget[0..7], ["--cgroup", f"{scene.get("USR_ADMISSION_TREE")?}/agent/{name}-{launched.pid}",
-                                               "--memory-max", "6G", "--pids-max", "8192", "--"])?
   }
   Ok()
-}
-
-proc a_full_budget_refuses_the_session_and_the_opt_out_runs_it_unbudgeted(rig: Rig) -> Result[Unit, Error] {
-  let scene = admission_scene(rig)?
-  let busy = refused(rig, with_env(scene, xsh_test.single("HARNESS_TEST_REFUSE", "1")), "claude", ["prompt"], status: 75)?
-  xsh_test.has("busy", busy.err, "fixture budget is full")?
-  let direct = call(rig, with_env(scene, xsh_test.single("USR_ADMISSION", "off")), [f"{rig.shims}/claude", "prompt"])?
-  xsh_test.same_int(direct.err, direct.code, 0)?
-  xsh_test.has("opt-out warning", direct.err, "USR_ADMISSION=off")?
-  xsh_test.expect(rig.capture.exists()?, "the opt-out did not launch the client")?
-  var calls = 0
-  for line in fp"{rig.home}/launches".read_text()?.lines() {
-    if line == "--cgroup" { calls += 1 }
-  }
-  xsh_test.same_int("launcher calls, counting only the refused one", calls, 1)
 }
 
 proc run_case(name: Str) -> Result[Unit, Error] {
@@ -610,8 +573,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "switch-helper-bare-and-harness-help-share-full-config-independent-help" => switch_helper_bare_and_harness_help_share_full_config_independent_help(rig)
     "switch-helper-parser-rejects-usage-errors-and-preserves-launch-help" => switch_helper_parser_rejects_usage_errors_and_preserves_launch_help(rig)
     "switch-helper-aliases-keep-guard-and-configuration-exit-statuses" => switch_helper_aliases_keep_guard_and_configuration_exit_statuses(rig)
-    "agent-sessions-start-in-their-own-budgeted-leaf" => agent_sessions_start_in_their_own_budgeted_leaf(rig)
-    "a-full-budget-refuses-the-session-and-the-opt-out-runs-it-unbudgeted" => a_full_budget_refuses_the_session_and_the_opt_out_runs_it_unbudgeted(rig)
+    "agent-sessions-start-outside-the-admission-tree" => agent_sessions_start_outside_the_admission_tree(rig)
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
   }
 }
@@ -633,7 +595,7 @@ let cases = if args.len() > 0 { args } else {[
   "switch-helper-bare-and-harness-help-share-full-config-independent-help",
   "switch-helper-parser-rejects-usage-errors-and-preserves-launch-help",
   "switch-helper-aliases-keep-guard-and-configuration-exit-statuses",
-  "agent-sessions-start-in-their-own-budgeted-leaf", "a-full-budget-refuses-the-session-and-the-opt-out-runs-it-unbudgeted",
+  "agent-sessions-start-outside-the-admission-tree",
 ]}
 var failures = 0
 for name in cases {

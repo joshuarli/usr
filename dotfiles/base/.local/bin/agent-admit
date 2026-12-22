@@ -3,34 +3,29 @@ set -eu
 
 prog=${0##*/}
 classes='agent bench qualification'
-session_memory=6G
-session_pids=8192
 
 usage() {
 	cat <<EOF
-usage: $prog [--session] [--class CLASS] [--name LEAF] [--memory-max SIZE]
-       [--pids-max N] [--join] [--ready FILE] -- COMMAND [ARG...]
+usage: $prog [--class CLASS] [--name LEAF] [--memory-max SIZE]
+       [--pids-max N] [--ready FILE] -- COMMAND [ARG...]
 
 Run COMMAND inside its own budgeted leaf of the host's experimental cgroup
 tree, through the Niceforge launcher (doas smolrunners-launcher). The command
 keeps this process ID, its terminal and its whole environment, and every
 descendant stays in the leaf. On a host without the tree (macOS, Cloud) the
-command runs directly.
+command runs directly. A leaf that runs out of memory is killed whole, so put
+builds and tests in one, never an interactive session.
 
 The launcher refuses with exit 75 when the tree's committed budgets have no
 room for SIZE: wait for another leaf to finish and retry. Exit 2 is a usage or
 setup error.
 
 Options:
-  --session          Interactive harness preset: --class agent --join
-                     --name COMMAND-PID --memory-max ${USR_SESSION_MEMORY_MAX:-$session_memory}
-                     --pids-max ${USR_SESSION_PIDS_MAX:-$session_pids}.
   --class CLASS      One of: $classes (default agent).
   --name LEAF        Leaf name: letters, digits, '.', '_' and '-'
                      (default CLASS-PID).
   --memory-max SIZE  The leaf's memory.max, such as 4G; required.
   --pids-max N       The leaf's pids.max (default: the launcher's 4096).
-  --join             Already inside the tree: run in the current leaf.
   --ready FILE       Create FILE inside the leaf just before COMMAND starts.
   --restore FIFO     Internal: the step inside the leaf, which reads the
                      environment from FIFO and starts COMMAND.
@@ -41,7 +36,6 @@ Environment:
   USR_ADMISSION_TREE The tree (default /sys/fs/cgroup/experimental).
 
 Examples:
-  $prog --session -- claude
   $prog --class bench --name stuff-build --memory-max 12G -- cargo build --release
   $prog --class qualification --memory-max 8G -- python3 test/qualification/run.py selftest
 EOF
@@ -72,16 +66,14 @@ if [ "$#" -eq 0 ]; then
 	usage
 	exit 0
 fi
-class=agent name='' memory='' pids='' join=0 ready='' session=0 restore=''
+class=agent name='' memory='' pids='' ready='' restore=''
 while [ "$#" -gt 0 ]; do
 	case $1 in
 	-h | --help) help_requested=1; usage; exit 0 ;;
-	--session) session=1 ;;
 	--class) need "$@"; class=$2; shift ;;
 	--name) need "$@"; name=$2; shift ;;
 	--memory-max) need "$@"; memory=$2; shift ;;
 	--pids-max) need "$@"; pids=$2; shift ;;
-	--join) join=1 ;;
 	--ready) need "$@"; ready=$2; shift ;;
 	--restore) need "$@"; restore=$2; shift ;;
 	--) shift; break ;;
@@ -97,13 +89,6 @@ if [ -n "$restore" ]; then
 	eval "$environment"
 	if [ -n "$ready" ]; then : >"$ready" || exit 70; fi
 	exec "$@"
-fi
-
-if [ "$session" -eq 1 ]; then
-	join=1
-	[ -n "$name" ] || name=${1##*/}-$$
-	[ -n "$memory" ] || memory=${USR_SESSION_MEMORY_MAX:-$session_memory}
-	[ -n "$pids" ] || pids=${USR_SESSION_PIDS_MAX:-$session_pids}
 fi
 
 direct() {
@@ -127,13 +112,6 @@ esac
 case $name in
 '' | .* | *[!A-Za-z0-9._-]*) fail "--name must be letters, digits, '.', '_' or '-' and not start with '.'" ;;
 esac
-
-if [ "$join" -eq 1 ] && [ -r /proc/self/cgroup ]; then
-	membership=$(cat /proc/self/cgroup)
-	case $membership in
-	"0::${tree#/sys/fs/cgroup}/"*) direct "$@" ;;
-	esac
-fi
 
 # doas resets the environment, so it crosses into the leaf through a private FIFO,
 # never a file on disk. The writer gives up and removes the FIFO when the launcher refuses.

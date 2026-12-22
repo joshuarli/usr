@@ -1,10 +1,10 @@
 # Host resource admission
 
 On a Linux host with the experimental cgroup tree (`/sys/fs/cgroup/experimental`,
-created by the [`experimental-cgroup`](../host/alpine/README.md) service), agent work
-starts in its own budgeted leaf through the Niceforge launcher,
+created by the [`experimental-cgroup`](../host/alpine/README.md) service), bridge workers
+and heavy builds start in their own budgeted leaf through the Niceforge launcher,
 `doas smolrunners-launcher`. The launcher admits a leaf only while the committed
-`memory.max` of every leaf in the tree fits the tree's cap (24G), so agent work
+`memory.max` of every leaf in the tree fits the tree's cap (32G), so agent work
 cannot push the production services on the same host into reclaim or OOM. On hosts
 without the tree, such as macOS and Cloud, every command below starts directly,
 as before.
@@ -19,17 +19,12 @@ ID, terminal and environment. Every descendant stays in the leaf.
 | Work | Leaf | Budget |
 | --- | --- | --- |
 | Bridge workers: Codex, Pi SDK and FX supervisors | `agent/bridge-<backend>-<id>` | 4G memory, 4096 pids |
-| New `claude`, `codex` and `pi` sessions started through the [launch shims](harness-lean.md#launch-shims), including `agent-run` lanes | `agent/<client>-<pid>` | 6G memory, 8192 pids |
 | Heavy builds, benchmarks and qualification runs | `agent-admit --class bench` or `--class qualification` | Chosen per run with `--memory-max` |
 
-Every launch through those shims is admitted, short ones such as
-`codex login status` included, so outside a leaf even a probe needs room in the
-tree. A session started inside a leaf, such as `codex` run by Claude's shell tool,
-joins that leaf instead of taking another budget. A bridge worker always gets its own
-leaf, even when the bridge runs in a session's leaf. `USR_SESSION_MEMORY_MAX` and
-`USR_SESSION_PIDS_MAX` override the session budget for one launch.
+A bridge worker always gets its own leaf. Interactive sessions are
+[not budgeted](#what-is-not-budgeted).
 
-Run a build that needs more than its session's headroom in its own leaf:
+Run a heavy build or test suite in its own leaf:
 
 ```sh
 agent-admit --class bench --name stuff-release --memory-max 12G -- cargo build --release
@@ -39,7 +34,7 @@ agent-admit --class bench --name stuff-release --memory-max 12G -- cargo build -
 
 The launcher refuses a leaf that does not fit with exit 75. Nothing starts.
 
-- A shim or `agent-admit` exits 75 with the launcher's message. Wait for another
+- `agent-admit` exits 75 with the launcher's message. Wait for another
   leaf to finish and retry; never rerun the command outside the budget.
 - The bridge returns a "host budget busy" error for that start and releases its
   admission lease, so the session can be retried. It never falls back to an
@@ -59,36 +54,35 @@ The budgets come from runs in agent leaves on the Threadripper host, 2026-12-21:
   warm kache peaked at 1.57G in a 12G leaf. In a 4G leaf, `cargo test --workspace
   --no-run` peaked at 974M anonymous memory; the leaf reclaimed page cache at its
   limit and nothing was OOM-killed.
-- A Claude Code session process holds about 500M after a day. A Pi worker holds
-  about 235M.
+- A Pi worker holds about 235M.
 - One fat-LTO `-j8` build reached 8.3G resident, so builds of that size need their
   own `bench` leaf.
 
 Workers get 4G because they run builds and tests but hold little themselves.
-Sessions get 6G because `memory.oom.group` kills the whole leaf on OOM, which loses
-the interactive session along with the build that caused it.
+Commitment, not use, fills the tree. On Threadripper the `niceforge` class is 8G: the
+persistent Niceforge CI instance runs there in a container started with
+`--cgroup-parent=/experimental/niceforge` (one 4 GiB guest at a time, about 0.6G of
+services, the rest page cache for the guest's disk). That leaves 24G for builds and
+workers. `memory.high` 28G slows the tree and reclaims from it before the cap. The cap
+was 24G until 2026-12-22, when one session, Niceforge and one 10G build filled it while
+the tree used about 7G.
 
-Commitment, not use, fills the tree: a 6G session reserves 6G whether it uses it or
-not. On Threadripper the `niceforge` class is 8G: the persistent Niceforge CI
-instance runs there in a container started with `--cgroup-parent=/experimental/niceforge`
-(one 4 GiB guest at a time, about 0.6G of services, the rest page cache for the guest's
-disk). With that and a 10G benchmark leaf committed, the 24G tree has room for one
-session or one worker at once. Agent leaves were committed back to back for over 20
-minutes on 2026-12-21, so the class was set while the tree was full: the leaves already
-admitted kept their limits and new ones waited (exit 75) until the commitments fit.
-Raising the cap is an owner decision.
+A background daemon started by a build keeps the build's leaf, and its commitment, alive
+after the build ends. A `kache-engine` daemon held a 10G leaf this way for seven minutes on
+2026-12-22. If a leaf outlives its command, read its `cgroup.procs`.
 
 ## What is not budgeted
 
 - **Login shells, ish and the tmux server.** They are the owner's control plane and
   must keep working when the tree is full. An OOM kill in a shared leaf would end
   every session in it.
-- **Sessions that were already running** when admission was enabled. Moving a live
-  session between cgroups requires signalling or migrating it, which the host rules
-  forbid; such sessions are budgeted from their next start.
-- **Clients started by absolute path** (`~/.local/bin/claude`) or from a GUI that does
-  not inherit the shim PATH, and harnesses other than `claude`, `codex` and `pi`.
-  They bypass the shims.
+- **Agent sessions** (`claude`, `codex`, `pi` and other harnesses). They had 6G leaves
+  until 2026-12-22, when out-of-memory kills ended at least four sessions in one day. Two
+  were a Claude process holding 163M, killed because tests it had started filled the leaf.
+  Clearing `memory.oom.group` does not fix this: in seven of seven trials with a 170M
+  parent and 16 growing children in one leaf, the kernel still killed the parent, because
+  each child is small when the limit is first reached. A session's own small commands
+  therefore run unbudgeted, and it must start heavy ones through `agent-admit`.
 - **Directly launched guests.** `qemu-system` or `firecracker` started by hand
   bypasses the launcher; start a guest under `agent-admit` to budget it.
 - **OpenRC services and cron jobs.** Production services have their own
