@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url"
 import { COMMANDS, COMMAND_NAMES, decodeCommand, toolSchema, type Command } from "./commands.ts"
 import { isRecord } from "./scope.ts"
 import { snapshotSource, sourceChanged, type SourceSnapshot } from "./source-manifest.ts"
-import { assertBridgeEnabled, assertBridgeParent, bridgeDelegationEnabled } from "./harnesses.ts"
+import { assertBridgeEnabled, assertBridgeParent, bridgeDelegationEnabled, SwitchSetError } from "./harnesses.ts"
 import { FX_TIER_MODELS, FX_WORKER_TARGETS, fxConnection } from "./policy.ts"
 import type { FxOptions } from "./fx.ts"
 
@@ -155,8 +155,11 @@ export function serve(load: () => Promise<Bridge> = connect, options?: ServeOpti
         rpcError(id, -32602, "Unknown tool")
         return
       }
-      assertBridgeEnabled()
-      if (sourceAtStart && sourceChanged(sourceAtStart)) {
+      const stale = sourceAtStart !== undefined && sourceChanged(sourceAtStart) !== null
+      try { assertBridgeEnabled() } catch (error) {
+        if (!stale || !(error instanceof SwitchSetError)) throw error
+      }
+      if (stale) {
         const current = await fresh(["--bridge-schemas"]) as { name: string; inputSchema: unknown }[]
         const before = new Map(tools.map(tool => [tool.name, JSON.stringify(tool.inputSchema)]))
         const after = new Map(current.map(tool => [tool.name, JSON.stringify(tool.inputSchema)]))
