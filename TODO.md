@@ -154,6 +154,15 @@ Next: 245
 - **Fix with:** root-cause
 - **Effort:** S
 
+### USR-245 · P2 · The host's low-memory guard kills small workers before the process that fills memory
+
+- **Area:** Alpine host · memory
+- **Where:** earlyoom's arguments on threadripper (`-r 0 -m 15,10 -s 90,80 --avoid ^(qemu-system-|ctrs$) -p`); host/alpine/README.md
+- **Problem:** earlyoom picks the highest `oom_score`, and admitted leaves run at `oom_score_adj` 500, so a 3 MiB worker process scores above an unadmitted process that holds tens of GiB. On 2026-12-22 at 15:38 UTC parallel `jaq` searches over Claude transcripts, started over SSH outside `agent-admit`, held up to 38 GiB each. earlyoom killed every bridge worker and the Stats observer's supervisor, which freed almost nothing, before it reached `jaq`.
+- **Recommendation:** Choose the victim by resident size (`--sort-by-rss`, present in the installed 1.9.0) and keep the avoid rule. Check on a scratch instance that a large process at adjustment 0 is chosen before a small one at 500. Changing the live service needs the owner.
+- **Fix with:** root-cause
+- **Effort:** S
+
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
 
 - **Area:** Skills
