@@ -792,8 +792,19 @@ proc gateway_vault(name: Str) -> Result[Str, Error] {
   Ok(result.out.trim())
 }
 
+pure gateway_names(provider: Str) -> List[Str] {
+  if provider == "openrouter" { ["OPENROUTER_API_KEY"] } else { ["VERCEL_TOKEN_PASS_API_KEY", "AI_GATEWAY_API_KEY", "VERCEL_OIDC_TOKEN"] }
+}
+
+proc gateway_candidate(provider: Str) -> Bool {
+  for name in gateway_names(provider) {
+    if (env.get(name) ?? "") != "" { return true }
+  }
+  process.which("vault") is Ok(_)
+}
+
 proc gateway_key(provider: Str) -> Result[Str, Error] {
-  let names = if provider == "openrouter" { ["OPENROUTER_API_KEY"] } else { ["VERCEL_TOKEN_PASS_API_KEY", "AI_GATEWAY_API_KEY", "VERCEL_OIDC_TOKEN"] }
+  let names = gateway_names(provider)
   for name in names {
     let token = env.get(name) ?? ""
     if token != "" { return Ok(token) }
@@ -835,8 +846,7 @@ proc usd(value: Any) -> Str {
 
 type RouterReport = {key: Any, credits: Any, separate_credential: Bool}
 
-proc query_openrouter() -> Result[RouterReport, Error] {
-  let token = gateway_key("openrouter")?
+proc query_openrouter(token: Str) -> Result[RouterReport, Error] {
   let response = gateway_json("OpenRouter", token, "https://openrouter.ai/api/v1/key")?
   let key = member(response, "data")
   if !is_object(key) or money_number(member(key, "usage")) == null {
@@ -850,8 +860,7 @@ proc query_openrouter() -> Result[RouterReport, Error] {
   Ok(RouterReport(key: key, credits: credits, separate_credential: management != "" and management != token))
 }
 
-proc query_vercel() -> Result[Any, Error] {
-  let token = gateway_key("vercel")?
+proc query_vercel(token: Str) -> Result[Any, Error] {
   let report = gateway_json("Vercel AI Gateway", token, "https://ai-gateway.vercel.sh/v1/credits")?
   if money_number(member(report, "balance")) == null and money_number(member(report, "total_used")) == null and !is_object(member(report, "token_pass")) {
     return Err(Failure.Failed("Vercel AI Gateway returned no recognized credit information"))
@@ -1197,7 +1206,7 @@ proc rendered(lines: List[Str]) -> Outcome { Outcome(text: lines.join("\n") + "\
 
 proc failed(problem: Error) -> Outcome { Outcome(text: "", failure: problem.message) }
 
-proc execute(name: Str) -> Outcome {
+proc execute(name: Str, token: Str) -> Outcome {
   match name {
     "claude" => match query_claude() {
       Ok(report) => rendered(render_claude(report))
@@ -1219,11 +1228,11 @@ proc execute(name: Str) -> Outcome {
       Ok(report) => rendered(render_agy(report))
       Err(problem) => failed(problem)
     }
-    "openrouter" => match query_openrouter() {
+    "openrouter" => match query_openrouter(token) {
       Ok(report) => rendered(render_openrouter(report))
       Err(problem) => failed(problem)
     }
-    "vercel" => match query_vercel() {
+    "vercel" => match query_vercel(token) {
       Ok(report) => rendered(render_vercel(report))
       Err(problem) => failed(problem)
     }
@@ -1238,8 +1247,23 @@ proc report_failure(item: Provider, message: Str) -> Unit {
   let _ = io.write_stderr(color_for(f"{item.title}: {message}", "1;31", 2) + "\n")
 }
 
+pure is_gateway(item: Provider) -> Bool {
+  item.name == "openrouter" or item.name == "vercel"
+}
+
 proc run_single(item: Provider) -> Int {
-  let outcome = execute(item.name)
+  var token = ""
+  if is_gateway(item) {
+    match gateway_key(item.name) {
+      Ok(value) => { token = value }
+      Err(problem) => {
+        if (env.get("USAGE_AUTO_GATEWAY") ?? "") == "1" { return 3 }
+        report_failure(item, problem.message)
+        return 1
+      }
+    }
+  }
+  let outcome = execute(item.name, token)
   if outcome.failure != "" {
     report_failure(item, outcome.failure)
     return 1
@@ -1257,6 +1281,7 @@ proc fan_out(items: List[Provider]) -> Result[Int, Error] {
   var overlay: Map[Bytes] = {}
   overlay["USAGE_COLOR_OUT"] = bytes.from_text(if stream_color(1) { "1" } else { "0" })
   overlay["USAGE_COLOR_ERR"] = bytes.from_text(if stream_color(2) { "1" } else { "0" })
+  overlay["USAGE_AUTO_GATEWAY"] = bytes.from_text("1")
   var running: List[Running] = []
   var handles: List[ProcessHandle] = []
   for item in items {
@@ -1267,6 +1292,7 @@ proc fan_out(items: List[Provider]) -> Result[Int, Error] {
     handles = handles.push(child)
   }
   var failures = 0
+  var reported = 0
   while handles.len() > 0 {
     let done = process.wait_timeout(handles, 100ms)?
     guard let finished = done else { continue }
@@ -1276,12 +1302,19 @@ proc fan_out(items: List[Provider]) -> Result[Int, Error] {
     let messages = entry.err.read_text()?
     if text != "" { io.write_stdout(text)? }
     if messages != "" { io.write_stderr(messages)? }
-    if code != 0 {
-      failures += 1
-      if messages == "" { report_failure(entry.item, f"exited with status {code}") }
+    if !(is_gateway(entry.item) and code == 3 and text == "" and messages == "") {
+      reported += 1
+      if code != 0 {
+        failures += 1
+        if messages == "" { report_failure(entry.item, f"exited with status {code}") }
+      }
     }
     running = [running[index] for index in range(running.len()) if index != finished.index]
     handles = [handles[index] for index in range(handles.len()) if index != finished.index]
+  }
+  if reported == 0 {
+    io.write_stderr("usage: no supported usage CLI or gateway credentials found\n")?
+    return Ok(1)
   }
   Ok(if failures > 0 { 1 } else { 0 })
 }
@@ -1315,12 +1348,9 @@ proc run_cli(argv: List[Str]) -> Int {
   }
   var available: List[Provider] = []
   for item in candidates {
-    if item.name == "openrouter" or item.name == "vercel" {
+    if is_gateway(item) {
       if selected { return run_single(item) }
-      match gateway_key(item.name) {
-        Ok(_) => { available = available.push(item) }
-        Err(_) => {}
-      }
+      if gateway_candidate(item.name) { available = available.push(item) }
       continue
     }
     match process.which(item.binary) {
@@ -1337,7 +1367,7 @@ proc run_cli(argv: List[Str]) -> Int {
     let _ = io.write_stderr("usage: no supported usage CLI or gateway credentials found\n")
     return 1
   }
-  if available.len() == 1 { return run_single(available[0]) }
+  if available.len() == 1 and !is_gateway(available[0]) { return run_single(available[0]) }
   match fan_out(available) {
     Ok(code) => code
     Err(problem) => {
