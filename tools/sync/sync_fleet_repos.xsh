@@ -9,14 +9,37 @@ use sync_report
 ## A request this command refuses, or a Stuff revision it cannot resolve.
 export error ReposError = Invalid
 
-type Repository = {repository: Str, action: Str, message: Str, failed: Bool}
+# What repomod did, or would do, with one repository. An action not listed here makes its report unreadable.
+enum Action: Str {
+  Kept = "current",
+  Updated = "updated",
+  Cloned = "cloned",
+  Fetched = "fetched",
+  Skipped = "skipped",
+  Planned = "planned",
+  Removed = "removed",
+  Untracked = "untracked",
+  Broken = "failed",
+}
+
+## How one host's run ended, or `Unknown` when this machine has no record of one.
+export enum State: Str {
+  Current = "current",
+  Partial = "partial",
+  Preview = "preview",
+  Failed = "failed",
+  Offline = "offline",
+  Unknown = "unknown",
+}
+
+type Repository = {repository: Str, action: Action, message: Str, failed: Bool}
 type Report = {schema: Int, dry_run: Bool, failed: Bool, repositories: List[Repository]}
 type Flags = {names: List[Str], dry_run: Bool, machine: Bool, show_all: Bool}
 
 ## One host's result, also the record `sync hosts status` reads back.
 export type HostRun = {
   host: Str,
-  state: Str,
+  state: State,
   revision: Str,
   finished: Int,
   detail: Str,
@@ -27,7 +50,7 @@ export type HostRun = {
 const USAGE = "usage: sync hosts repos|reconcile|status [HOST...] [--dry-run] [--json] [--show-all]"
 const STUFF = "https://github.com/laputa-systems/stuff.git"
 const LIMIT = 1200s
-const DUTY = "checkouts"
+const SHOWN: List[Action] = [.Kept, .Updated, .Cloned, .Fetched, .Skipped, .Planned, .Removed, .Untracked, .Broken]
 const UNREACHABLE = ["timed out", "Connection refused", "No route to host", "Could not resolve hostname", "Network is unreachable", "Host is down"]
 const HOST_SCRIPT = r"""
   export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH:/usr/sbin:/sbin" GIT_TERMINAL_PROMPT=0
@@ -96,26 +119,31 @@ pure last_line(text: Str) -> Str {
 
 pure counted(rows: List[Repository]) -> Map[Int] {
   var counts: Map[Int] = {}
-  for row in rows { counts = counts.set(row.action, (counts.get(row.action) ?? 0) + 1) }
+  for row in rows { counts = counts.set(f"{row.action}", (counts.get(f"{row.action}") ?? 0) + 1) }
   counts
 }
 
-pure state_of(report: Report) -> Str {
+pure state_of(report: Report) -> State {
   if report.failed {
-    "failed"
+    .Failed
   } else if report.dry_run {
-    "preview"
-  } else if [row for row in report.repositories if row.action == "fetched"].len() > 0 {
-    "partial"
+    .Preview
+  } else if [row for row in report.repositories if row.action == .Fetched].len() > 0 {
+    .Partial
   } else {
-    "current"
+    .Current
   }
+}
+
+# ssh exits 255 for its own failures and says which only in words.
+pure unreachable(code: Int, detail: Str) -> Bool {
+  code == 255 and [text for text in UNREACHABLE if text in detail].len() > 0
 }
 
 proc visit(root: Path, host: sync_fleet.Host, revision: Str, dry_run: Bool, limit: Duration) -> HostRun {
   let ran = sync_fleet.exec(root, host, script(revision, dry_run), limit)
   let finished = time.now()
-  let bare = HostRun(host: host.name, state: "failed", revision: revision, finished: finished, detail: "", counts: {}, repositories: [])
+  let bare = HostRun(host: host.name, state: .Failed, revision: revision, finished: finished, detail: "", counts: {}, repositories: [])
   match ran {
     Err(failure) => {...bare, detail: failure.message}
     Ok(found) => {
@@ -123,8 +151,7 @@ proc visit(root: Path, host: sync_fleet.Host, revision: Str, dry_run: Bool, limi
         {...bare, state: state_of(report), counts: counted(report.repositories), repositories: report.repositories}
       } else {
         let detail = last_line(found.stderr)
-        let offline = found.code == 255 and [text for text in UNREACHABLE if text in detail].len() > 0
-        {...bare, state: if offline { "offline" } else { "failed" }, detail: if detail == "" { f"exit {found.code}" } else { detail }}
+        {...bare, state: if unreachable(found.code, detail) { .Offline } else { .Failed }, detail: if found.code == 0 { "this sync cannot read repomod's report" } else if detail == "" { f"exit {found.code}" } else { detail }}
       }
     }
   }
@@ -145,22 +172,26 @@ proc remember(result: HostRun) -> Result[Unit, Error] {
 
 # The repositories a person may want to look at: failures and checkouts that kept local work.
 pure attention(rows: List[Repository]) -> List[Repository] {
-  [row for row in rows if row.failed or row.action == "fetched"]
+  [row for row in rows if row.failed or row.action == .Fetched]
 }
 
 pure summary(result: HostRun) -> Str {
   return result.detail when result.counts.is_empty()
   var parts: List[Str] = []
-  for action in ["current", "updated", "cloned", "fetched", "skipped", "planned", "failed"] {
-    let count = result.counts.get(action) ?? 0
-    let label = if action == "fetched" { "kept local work" } else if action == "planned" { "to check" } else { action }
+  for action in SHOWN {
+    let count = result.counts.get(f"{action}") ?? 0
+    let label = if action == .Fetched { "kept local work" } else if action == .Planned { "to check" } else { f"{action}" }
     if count > 0 { parts = parts.push(f"{count} {label}") }
   }
   parts.join(separator: " · ")
 }
 
-pure tint(state: Str) -> Str {
-  if state == "current" { "32" } else if state in ["failed", "unknown"] { "31" } else { "33" }
+pure tint(state: State) -> Str {
+  match state {
+    Current => "32"
+    Failed | Unknown => "31"
+    Partial | Preview | Offline => "33"
+  }
 }
 
 pure age(finished: Int, now: Int) -> Str {
@@ -175,7 +206,7 @@ proc render(command: Str, results: List[HostRun], left_alone: List[sync_registry
   for result in results { if result.host.count_chars() > width { width = result.host.count_chars() } }
   for result in results {
     let ago = if now != null and result.finished > 0 { f"  {age(result.finished, now ?? 0)}" } else { "" }
-    print f"  {sync_report.pad(result.host, width)}  {sync_report.paint(sync_report.pad(result.state, 7), tint(result.state), color)}  {summary(result)}{ago}"
+    print f"  {sync_report.pad(result.host, width)}  {sync_report.paint(sync_report.pad(f"{result.state}", 7), tint(result.state), color)}  {summary(result)}{ago}"
   }
   if left_alone.len() > 0 {
     let names = [f"{item.host} ({item.reason})" for item in left_alone]
@@ -193,12 +224,18 @@ proc render(command: Str, results: List[HostRun], left_alone: List[sync_registry
 }
 
 ## The exit status of a run: 1 when a host failed or has no result, 3 when the only trouble is a host that is offline, else 0.
-export pure status_of(states: List[Str]) -> Int {
-  if "failed" in states or "unknown" in states { 1 } else if "offline" in states { 3 } else { 0 }
+export pure status_of(states: List[State]) -> Int {
+  if [state for state in states if state == .Failed or state == .Unknown].len() > 0 {
+    1
+  } else if [state for state in states if state == .Offline].len() > 0 {
+    3
+  } else {
+    0
+  }
 }
 
 proc finish(command: Str, flags: Flags, results: List[HostRun], machines: List[sync_registry.Machine], now: Int?) -> Result[Int, Error] {
-  let left_alone = if flags.names.len() > 0 { [] } else { sync_registry.excluded(machines, DUTY) }
+  let left_alone = if flags.names.len() > 0 { [] } else { sync_registry.excluded(machines, .Checkouts) }
   let status = status_of([result.state for result in results])
   if flags.machine {
     print (json.encode({schema: 1, command: command, dry_run: flags.dry_run, ok: status == 0, hosts: results, excluded: left_alone})?)
@@ -210,7 +247,7 @@ proc finish(command: Str, flags: Flags, results: List[HostRun], machines: List[s
 
 proc repos(root: Path, flags: Flags, limit: Duration) -> Result[Int, Error] {
   let machines = sync_registry.read(root)?
-  let hosts = sync_fleet.hosts_of(sync_registry.select(machines, DUTY, flags.names)?)?
+  let hosts = sync_fleet.hosts_of(sync_registry.select(machines, .Checkouts, flags.names)?)?
   let revision = stuff_revision()?
   eprint --flush f"sync hosts repos: {[host.name for host in hosts].join(separator: " ")} (stuff {revision[..7]})"
   let started = time.monotonic()?
@@ -227,11 +264,11 @@ proc status(root: Path, flags: Flags) -> Result[Int, Error] {
   let machines = sync_registry.read(root)?
   let directory = records()?
   var results: List[HostRun] = []
-  for machine in sync_registry.select(machines, DUTY, flags.names)? {
+  for machine in sync_registry.select(machines, .Checkouts, flags.names)? {
     let recorded = try { json.decode(fp"{directory}/{machine.name}.json".read_text()?)?.require(HostRun)? }
     results = results.push(match recorded {
       Ok(found) => found
-      Err(_) => HostRun(host: machine.name, state: "unknown", revision: "", finished: 0, detail: "no recorded run from this machine", counts: {}, repositories: [])
+      Err(_) => HostRun(host: machine.name, state: .Unknown, revision: "", finished: 0, detail: "no recorded run from this machine", counts: {}, repositories: [])
     })
   }
   finish("status", flags, results, machines, time.now())

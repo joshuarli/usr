@@ -620,9 +620,8 @@ proc a_corrupted_fixture_fails_the_replay(c: xp.Case) -> Result[Unit, Error] {
 
 proc the_registry_decides_which_hosts_a_run_visits(c: xp.Case) -> Result[Unit, Error] {
   let committed = sync_registry.read(xp.repository()?)?
-  for duty in ["usr", "checkouts"] {
-    let _ = sync_registry.select(committed, duty, [])?
-  }
+  let _ = sync_registry.select(committed, .UsrItself, [])?
+  let _ = sync_registry.select(committed, .Checkouts, [])?
   start(c)?
   let _ = stuff(c)?
   registry(c, [
@@ -677,6 +676,11 @@ proc an_unusable_registry_visits_nothing(c: xp.Case) -> Result[Unit, Error] {
 proc repos_reports_each_host_and_remembers_it(c: xp.Case) -> Result[Unit, Error] {
   start(c)?
   let revision = stuff(c)?
+  registry(c, [machine("ok", "100.0.0.1"), machine("busy", "100.0.0.2"), machine("down", "100.0.0.3"), machine("new", "100.0.0.4")])?
+  behave(c, "new", "other", out: repomod([["acme/a", "rebased", "an action this sync does not know"]]))?
+  let unread = lane(c, ["hosts", "repos", "new", "--dry-run"])?
+  xp.same_int("unread exit", unread.code, 1)?
+  see("unread", unread.out, r"(?m)^  new +failed +this sync cannot read repomod's report$")?
   registry(c, [machine("ok", "100.0.0.1"), machine("busy", "100.0.0.2"), machine("down", "100.0.0.3")])?
   behave(c, "ok", "other", out: repomod([["acme/a", "current", "at tip"], ["acme/b", "updated", "fast-forwarded"]]), err: "progress\n")?
   behave(c, "busy", "other", out: repomod([["acme/a", "fetched", "worktree is dirty"], ["acme/b", "current", "at tip"]]))?

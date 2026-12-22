@@ -463,7 +463,7 @@ export proc hosts_within(root: Path, arguments: List[Str], pull_limit: Duration,
   return Err(invalid(USAGE)) when [item for item in names if item.starts_with("-")].len() > 0
   return Err(invalid("hosts: use either --all or host names, not both")) when every_host and names.len() > 0
   let machines = sync_registry.read(root.resolve() ?? root)?
-  let selected = hosts_of(sync_registry.select(machines, "usr", names)?)?
+  let selected = hosts_of(sync_registry.select(machines, .UsrItself, names)?)?
   let started = time.monotonic()?
   eprint --flush f"sync hosts {command}: {[host.name for host in selected].join(separator: " ")}"
   let limit = if let given = sync_override { given } else { sync_limit(command) }
