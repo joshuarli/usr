@@ -410,7 +410,10 @@ proc ensure_state_dir(layout: Layout) -> Result[Unit, Error] {
     let made = with root = fs.open_root(layout.common_root)? {
       root.mkdir(Path(".work/policy-claim").require(RelPath)?, parents: true, mode: 0o700)
     }
-    made?
+    match made {
+      Ok(_) => {}
+      Err(failure) => { if (failure.errno ?? 0) != 17 { return Err(failure) } }
+    }
     let work_dir = fp"{layout.common_root}/.work"
     if fs.stat(layout.common_root)?.mode.bit_and(0o2000) != 0 and fs.stat(work_dir)?.mode.bit_and(0o2000) == 0 {
       work_dir.chmod(0o2700)?
@@ -429,7 +432,10 @@ proc acquire_lock(layout: Layout) -> Result[LockState, Error] {
   let _ = candidate.remove()
   var notes: List[Str] = []
   while true {
-    candidate.mkdir()?
+    match candidate.mkdir() {
+      Ok(_) => {}
+      Err(failure) => { if (failure.errno ?? 0) != 17 { return Err(failure) } }
+    }
     match fs.rename_noreplace(candidate, layout.lock_path) {
       Ok(_) => { break }
       Err(failure) => {
