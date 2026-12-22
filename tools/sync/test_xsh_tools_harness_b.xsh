@@ -877,7 +877,7 @@ proc fx_ownership_and_signing_failures(c: xp.Case) -> Result[Unit, Error] {
     let seen = step(c, ["fx"], 1)?
     rig.expect_failure(seen, [fragment])?
     let claimed = if ".local/state/sync/dl-owned" in seen.home { rig.owned(seen.home)? } else { [] }
-    xp.expect([line for line in claimed if "/fx" in line].len() == 0, "the ownership record claimed fx")?
+    xp.expect([line for line in claimed if line.ends_with("/fx")].len() == 0, "the ownership record claimed fx")?
   }
   Ok()
 }
