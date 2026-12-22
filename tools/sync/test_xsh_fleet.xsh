@@ -2,6 +2,7 @@
 ##!
 ## Each run uses a scratch checkout, a fake ssh that answers by host name, a fake tailscale, and a policy file under the scratch root; nothing contacts a real host.
 
+use sync_registry
 use xsh_prepared as xp
 use xsh_tools_rig as rig
 
@@ -618,6 +619,10 @@ proc a_corrupted_fixture_fails_the_replay(c: xp.Case) -> Result[Unit, Error] {
 }
 
 proc the_registry_decides_which_hosts_a_run_visits(c: xp.Case) -> Result[Unit, Error] {
+  let committed = sync_registry.read(xp.repository()?)?
+  for duty in ["usr", "checkouts"] {
+    let _ = sync_registry.select(committed, duty, [])?
+  }
   start(c)?
   let _ = stuff(c)?
   registry(c, [
