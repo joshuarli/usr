@@ -59,8 +59,11 @@ The budgets come from runs in agent leaves on the Threadripper host, 2026-12-21:
   warm kache peaked at 1.57G in a 12G leaf. In a 4G leaf, `cargo test --workspace
   --no-run` peaked at 974M anonymous memory; the leaf reclaimed page cache at its
   limit and nothing was OOM-killed.
-- A Claude Code session process holds about 500M after a day. A Pi worker holds
-  about 235M.
+- A quiet Claude Code session holds about 500M after a day. A session that builds
+  in its own leaf does not: in `big-pile-of-zig` a session reached 5.8G anonymous
+  in its 6G leaf and the group kill ended it, and in a second leaf three `zig`
+  compiler processes reached 5.9G and took the session with them (2026-12-22). A Pi
+  worker holds about 235M.
 - One fat-LTO `-j8` build reached 8.3G resident, so builds of that size need their
   own `bench` leaf.
 
