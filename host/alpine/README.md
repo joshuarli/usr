@@ -202,8 +202,9 @@ nothing below it, and fails when the remount fails. Experimental workloads join 
 write is idempotent and stopping the service leaves the tree and its tasks. The `ctrs` service
 sets `memory.low` 4G and `cpu.weight` 1000 on its service cgroup and, once the engine has created them
 (it waits up to 30 s), on its container cgroups. The engine keeps its default OOM score, so ad-hoc
-containers stay killable; earlyoom's avoid rule is the process-level backstop for the production
-services. It replaced `/etc/local.d/qualification-cgroup.start`, which was removed from the
+containers stay killable; earlyoom is the process-level backstop: on threadripper it kills the largest process first
+(`--sort-by-rss`) and ignores the VM guests and the engine (`--ignore '^(qemu-system-|ctrs)'`). Both flags
+are needed together, because sorting by size makes earlyoom disregard `--avoid`. It replaced `/etc/local.d/qualification-cgroup.start`, which was removed from the
 host on 2026-12-21; qualification runs use `experimental/qualification` leaves.
 
 Provisioning creates an unencrypted Ed25519 GitHub key at `~/.ssh/github` when
