@@ -12,12 +12,12 @@
 - Before nontrivial GitHub work, check branches, PRs, issues and TODO/roadmap. Reuse matches.
 - Code Mode: batch reads, filter locally. For merged streams use `~/usr/tools/code-mode/capture CMD ...` (exit_code, stdout, stderr, null if oversized).
 - Use useful task-specific skills; don't load `do` solely for substantive work. Explicit skills require the named workflow or outcome; reading a procedure grants no scope or authority.
-- Finish authorized work in scope; try another in-scope approach if one fails. Honor permissions, explicit stops and binding warnings. State reasonable reversible assumptions. Ask only when missing facts, scope changes or ungranted consequential actions block progress. Verify outcomes; report failed/skipped checks and blockers.
+- Finish authorized work in scope; try another in-scope approach if one fails. Judge agents' findings on evidence, not deference. Honor permissions, explicit stops and binding warnings. State reversible assumptions; ask only if missing facts, scope or authority block progress. Report failed/skipped checks and blockers.
 <!-- policy:begin delegation -->
 <!-- Generated from tools/subagent-bridge/src/policy.ts; run make generate. -->
 - Before delegation, read `orchestrate`, not earlier. All scout/mechanic/worker/expert coding subagents use `subagent-bridge` by default. Claude Code expert work uses native `opus` at `medium`; explicit god escalation uses the native mapping in `orchestrate` subject to its escalation and parent-effort rules. Only scout/mechanic/worker may use tier-matched native subagents after bridge quota/backend exhaustion or when the environment sets `USR_DELEGATION=native`, with the same scope, worktree and independent parent review. The `god` tier is available only through Claude Code native subagents, never the bridge. Never route to `gemini-4-carbon` or `gpt-6-astra` or `gpt-6.1-astra` or `gpt-6.2-astra` or `claude-fable` or `fable`. With verified, safely shareable evidence and meaningful tier uncertainty, consult `decide`; unavailable advice does not block.
 <!-- policy:end delegation -->
-- Test behavior, not existence or "it runs". Keep regression tests for fixes; never weaken correct tests. Use narrow decisive checks and reuse valid evidence. Widen only for a named integration risk or explicit request; announce expensive checks first. Reserve release builds for final verification or performance.
+- Test behavior, not existence or "it runs". Keep regression tests; never weaken correct tests. Run decisive affected checks once after the final relevant edit; reuse valid results. Widen for named integration risks, regressions or requests; announce expensive checks first. Reserve release builds for final verification or performance.
 
 ## Environment and changes
 

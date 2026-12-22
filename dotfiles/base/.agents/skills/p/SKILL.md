@@ -35,7 +35,7 @@ Stop when further research is unlikely to change the prompt, method or acceptanc
 
 ## Sharpen and rewrite
 
-Identify the strongest relevant practitioner move missing from the request: primary evidence, concrete methods, failure modes, or an independent check that could falsify the result. Match rigor to the task. For empirical choices, ask for bounded experiments or comparisons only within the original authority; otherwise ask for evidence-based recommendations. Do not impose an implementation, invent numerical targets or add irrelevant tests. Keep discretionary design choices and optional expansions outside the prompt unless the user has authorized them.
+Identify the strongest relevant practitioner move missing from the request: primary evidence, concrete methods, failure modes, or an independent check that could falsify the result. Match rigor to the task. For empirical choices, ask for bounded experiments or comparisons only within the original authority; otherwise ask for evidence-based recommendations. For open-ended optimization, specify the objective, scoring method and invariants, not an algorithm unless integration requires it. Do not invent numerical targets or add irrelevant tests. Keep discretionary design choices and optional expansions outside the prompt unless the user has authorized them.
 
 Write one copy-ready prompt in the user's voice and language, understandable without this conversation. Carry essential facts, relevant paths, evidence links, constraints, permissions, deliverable and completion criteria. Include indispensable unavailable context or identify missing inputs; redact secrets and unnecessary private details. Do not invent access or claim evidence was collected when it was not.
 

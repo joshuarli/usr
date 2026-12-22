@@ -28,7 +28,7 @@ pure select_contract(harness: Harness, payload: Map[Any]) -> Str? {
   if event != "SessionStart" and event != "SubagentStart" { return null }
   let model = text_field(payload, "model")
   match harness {
-    Claude => if model == "claude-opus-5-5" { ".agents/instructions/lean.claude.md" } else { ".agents/instructions/normal.claude.md" }
+    Claude => if model == "claude-opus-5-6" or model == "claude-opus-5-5" { ".agents/instructions/lean.claude.md" } else { ".agents/instructions/normal.claude.md" }
     Codex => if model == "gpt-6.3-astra" or model == "gpt-6.2-sol" { ".agents/instructions/lean.md" } else { ".agents/instructions/AGENTS.md" }
   }
 }

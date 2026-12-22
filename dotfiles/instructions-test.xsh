@@ -14,7 +14,7 @@ type Variant = {model: Str, profile: Str}
 type Adapter = {harness: Str, relative: Str}
 type Rule = {owner: Str, text: Str}
 type Models = {claude: Str, codex: Str}
-let models = Models(claude: "claude-opus-5-5", codex: "gpt-6.3-astra")
+let models = Models(claude: "claude-opus-5-6", codex: "gpt-6.3-astra")
 
 proc xsh_cache() -> Str {
   let given = env.get("SYNC_XSH_CACHE") ?? ""
@@ -97,6 +97,9 @@ proc exact_harness_model_pairs_select_the_same_lean_contract() -> Result[Unit, E
   for harness in harnesses() {
     for event in events_of(harness) {
       assert_contract(run_hook(harness, payload_for(event, model_of(harness))?)?, event, contract_path(harness, "lean"))?
+      if harness == "claude" {
+        assert_contract(run_hook(harness, payload_for(event, "claude-opus-5-5")?)?, event, contract_path(harness, "lean"))?
+      }
     }
   }
   Ok()
@@ -104,7 +107,7 @@ proc exact_harness_model_pairs_select_the_same_lean_contract() -> Result[Unit, E
 
 proc all_other_or_missing_model_ids_select_the_complete_normal_contract() -> Result[Unit, Error] {
   let others = ["null", "\"\"", "\"opus\"", "\"sol\"", "\"astra\"", "\"gpt-6.1-terra\"", "\"gpt-6-luna\"", "\"muse-9.9\"",
-                "\"claude-sonnet-5-5\"", "\"claude-opus-5-50\"", "\"claude-opus-5-5-future\"",
+                "\"claude-sonnet-5-5\"", "\"claude-sonnet-5-6\"", "\"claude-opus-5-50\"", "\"claude-opus-5-5-future\"", "\"claude-opus-5-60\"", "\"claude-opus-5-6-future\"",
                 "\"gpt-6.1-sol\"", "\"gpt-6.2-sol-future\"", "\"openrouter/gpt-6.2-sol\"",
                 "\"gpt-6-astra\"", "\"gpt-6.1-astra\"", "\"gpt-6.2-astra\"", "\"gpt-6.2-astra-future\"", "\"openrouter/gpt-6.2-astra\"",
                 "\"gpt-6.3-astra-future\"", "\"openrouter/gpt-6.3-astra\"",
