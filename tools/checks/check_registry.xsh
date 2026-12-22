@@ -5,7 +5,6 @@
 ## The host operating systems a check can be limited to; `Everywhere` places no limit.
 export enum Platform: Str { Everywhere = "any", Darwin = "darwin", Linux = "linux" }
 
-enum Runner { Bl, Xs }
 
 ## One row of the generated table in docs/development.md: what changed, and a note appended to the commands that cover it.
 export type Area = {label: Str, note: Str = ""}
@@ -35,10 +34,6 @@ pure chk(id: Str, areas: List[Area], argv: List[Str], covers: List[Str], cwd: St
          slow: Bool = false, note: Str = "") -> Check {
   Check(id: id, areas: areas, argv: argv, covers: covers, cwd: cwd, tmpdir: tmpdir, needs: needs, platform: platform, per_file: per_file,
         sh_shebang: sh_shebang, lint: lint, xsh: xsh, slow: slow, note: note)
-}
-
-pure bl(args: List[Str]) -> List[Str] {
-  ["sh", "bootstrap/buildlib-run", "--", "-P", "-s", @args]
 }
 
 pure stem(name: Str) -> Str {
@@ -159,8 +154,6 @@ const DEVIN_GUARD = Area(label: "Devin native bridge guard")
 const STANDARDS_INPUTS = ["tools/standards/", "dotfiles/base/.local/bin/standards", "dotfiles/base/.agents/standards/",
   "dotfiles/base/.agents/instructions/coding-standards.md", "tools/sync/sync_json_text.xsh", "bootstrap/xsh-runtime.lock", "bootstrap/xsh-run",
   ".agents/standards.toml"]
-const BOOTSTRAP = ["bootstrap/buildlib-run", "bootstrap/python.lock"]
-const WORKER_REG = ["tools/pi/sync_bridge.py"]
 const XSH_RUNTIME = ["bootstrap/xsh-runtime.lock", "bootstrap/xsh-library.lock", "bootstrap/xsh-run", "bootstrap/xsh-library-run",
   "tools/sync/test_runtime_driver.xsh"]
 const WORKFLOW_LINT_INPUTS = ["tools/workflow-lint/", "dotfiles/base/.local/bin/workflow-lint", "bootstrap/xsh-runtime.lock", "bootstrap/xsh-run"]
@@ -168,16 +161,11 @@ const PI_FIXTURE = ["harnesses.json", "dotfiles/base/.pi/agent/settings.json", "
 const HOME_FIXTURE = ["harnesses.json", "host/alpine/tools-server.txt", "host/macos/Brewfile"]
 const XSH_TEST = ["dotfiles/xsh-test.sh", "dotfiles/xsh_test.xsh", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"]
 
-pure xsh_check(id: Str, script: Str, tests: List[Str], fixture: List[Str] = [], slow: Bool = false, runner: Runner = Bl, replayed: Bool = false) -> Check {
+pure xsh_check(id: Str, script: Str, tests: List[Str], fixture: List[Str] = [], slow: Bool = false, replayed: Bool = false) -> Check {
   let source = f"tools/sync/{script}"
-  let argv = match runner {
-    Bl => bl([source, @tests])
-    Xs => xs(source, tests)
-  }
-  let shared = ["sync", @XSH_RUNTIME, "tools/sync/*.xsh"]
-  let launcher = if runner == Xs { [@shared, "tools/sync/run-xsh.sh"] } else { shared }
+  let launcher = ["sync", @XSH_RUNTIME, "tools/sync/*.xsh", "tools/sync/run-xsh.sh"]
   let recordings = if replayed { [@launcher, f"tools/sync/fixtures/{stem(script)}/", "tools/sync/fixtures/update"] } else { launcher }
-  chk(id, [XSH], argv, [@recordings, @fixture, source], tmpdir: true, xsh: true, slow: slow)
+  chk(id, [XSH], xs(source, tests), [@recordings, @fixture, source], tmpdir: true, xsh: true, slow: slow)
 }
 
 proc lint_pins(root: Path) -> Result[Pins, Error] {
@@ -218,7 +206,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       tmpdir: true),
     chk("pi-runtime-profiles", [PI_RELEASE], ["sh", "tools/pi/tests/test.sh", "runtime_profiles"], ["tools/pi/tests/", "tools/pi/runtime.pin.json",
       "tools/sync/sync_*.xsh", @XSH_TEST, @XSH_RUNTIME], tmpdir: true),
-    chk("pi-sync-bridge-offline", [PI_BRIDGE_INSTALL], xs("tools/sync/test_pi_bridge_offline.xsh", []), [@WORKER_REG, @HARNESS_SWITCHES, @XSH_RUNTIME,
+    chk("pi-sync-bridge-offline", [PI_BRIDGE_INSTALL], xs("tools/sync/test_pi_bridge_offline.xsh", []), [@HARNESS_SWITCHES, @XSH_RUNTIME,
       "sync", "tools/sync/*.xsh", "tools/sync/run-xsh.sh", "tools/pi/runtime.pin.json"], tmpdir: true, note: "in a disposable checkout"),
     chk("mail", [MAIL_CLIENT], xt("mail", []), ["tools/mail/", "dotfiles/base/.local/bin/agent-mail",
       "dotfiles/base/.local/bin/agent-mail-check", "docs/mail.md", "dotfiles/base/.pi/agent/extensions/agent-mail.js",
@@ -264,38 +252,37 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("macos-free-memory", [MEMFREE], xt("macos-free-memory", []), ["dotfiles/darwin/.local/bin/macos-free-memory", "tools/macos-free-memory/", "dotfiles/macos-free-memory-test.xsh", @XSH_TEST], tmpdir: true),
     chk("sync-sh-syntax", [DAG], ["sh", "-n", "sync"], ["sync"]),
     chk("xsh-run", [XSH], ["sh", "bootstrap/xsh-run-test.sh"], ["bootstrap/xsh-run", "bootstrap/xsh-run-test.sh"], tmpdir: true),
-    xsh_check("xsh-lock", "test_xsh_lock.xsh", [], runner: Xs),
-    xsh_check("xsh-omp", "test_xsh_omp.xsh", [], runner: Xs, fixture: ["tools/sync/omp.pin.json", "tools/sync/omp-release-key.pem", "tools/sync/omp-config.yml", "tools/sync/omp-launch.sh"]),
-    xsh_check("xsh-progress", "test_xsh_progress.xsh", [], runner: Xs),
-    chk("sync-launcher", [DAG], xs("tools/sync/test_launcher.xsh", []), ["sync", @BOOTSTRAP, @XSH_RUNTIME, "tools/sync/test_launcher.xsh",
+    xsh_check("xsh-lock", "test_xsh_lock.xsh", []),
+    xsh_check("xsh-omp", "test_xsh_omp.xsh", [], fixture: ["tools/sync/omp.pin.json", "tools/sync/omp-release-key.pem", "tools/sync/omp-config.yml", "tools/sync/omp-launch.sh"]),
+    xsh_check("xsh-progress", "test_xsh_progress.xsh", []),
+    chk("sync-launcher", [DAG], xs("tools/sync/test_launcher.xsh", []), ["sync", @XSH_RUNTIME, "tools/sync/test_launcher.xsh",
       "tools/sync/sync_inventory.xsh", "tools/sync/run-xsh.sh", "tools/sync/xsh_prepared.xsh"], tmpdir: true, xsh: true),
-    xsh_check("xsh-json-text", "test_json_text.xsh", [], runner: Xs, replayed: true),
-    xsh_check("xsh-prepared", "test_xsh_prepared.xsh", [], runner: Xs, replayed: true),
-    xsh_check("xsh-bridge-worker", "test_xsh_bridge_worker.xsh", [], runner: Xs, fixture: ["harnesses.json", "tools/pi/runtime.pin.json"]),
-    xsh_check("xsh-capabilities", "test_xsh_capabilities.xsh", [], runner: Xs, replayed: true, fixture: ["tools/subagent-bridge/src/capabilities.ts",
+    xsh_check("xsh-json-text", "test_json_text.xsh", [], replayed: true),
+    xsh_check("xsh-prepared", "test_xsh_prepared.xsh", [], replayed: true),
+    xsh_check("xsh-bridge-worker", "test_xsh_bridge_worker.xsh", [], fixture: ["harnesses.json", "tools/pi/runtime.pin.json"]),
+    xsh_check("xsh-capabilities", "test_xsh_capabilities.xsh", [], replayed: true, fixture: ["tools/subagent-bridge/src/capabilities.ts",
       "tools/policy/policy.generated.json", "harnesses.json"]),
-    xsh_check("xsh-auth", "test_xsh_auth.xsh", [], runner: Xs, replayed: true),
-    xsh_check("xsh-pi-tasks", "test_xsh_pi_tasks.xsh", [], runner: Xs, replayed: true),
-    xsh_check("xsh-host", "test_xsh_host.xsh", [], runner: Xs, replayed: true),
-    xsh_check("xsh-fleet", "test_xsh_fleet.xsh", [], runner: Xs, replayed: true),
-    xsh_check("xsh-uninstall", "test_xsh_uninstall.xsh", [], runner: Xs, replayed: true),
-    xsh_check("xsh-recovery", "test_xsh_recovery.xsh", [], runner: Xs, fixture: HOME_FIXTURE, replayed: true),
-    xsh_check("xsh-rollback", "test_xsh_rollback.xsh", [], runner: Xs, fixture: HOME_FIXTURE, replayed: true),
-    xsh_check("xsh-tools-bundles", "test_xsh_tools_bundles.xsh", [], runner: Xs, fixture: ["harnesses.json"], replayed: true),
-    xsh_check("xsh-tools-harness-a", "test_xsh_tools_harness_a.xsh", [], runner: Xs, replayed: true),
-    xsh_check("xsh-tools-harness-b", "test_xsh_tools_harness_b.xsh", [], runner: Xs, replayed: true),
-    xsh_check("xsh-tools-node", "test_xsh_tools_node.xsh", [], runner: Xs, fixture: ["harnesses.json"], replayed: true),
-    xsh_check("xsh-tools-pi", "test_xsh_tools_pi.xsh", [], runner: Xs, fixture: PI_FIXTURE, replayed: true),
-    xsh_check("xsh-tools-release", "test_xsh_tools_release.xsh", [], runner: Xs, fixture: ["harnesses.json"], replayed: true),
-    xsh_check("xsh-ownership", "test_xsh_ownership.xsh", [], runner: Xs, replayed: true),
-    xsh_check("xsh-concurrency", "test_xsh_concurrency.xsh", [], runner: Xs, fixture: HOME_FIXTURE, replayed: true),
-    xsh_check("xsh-acquire", "test_xsh_acquire.xsh", [], fixture: ["sync", "harnesses.json", "tools/sync/tools.lock.json", "host/alpine/tools-server.txt"],
-      runner: Xs),
-    xsh_check("xsh-links", "test_links.xsh", [], runner: Xs, replayed: true),
-    xsh_check("xsh-integration", "test_integration.xsh", [], runner: Xs, replayed: true),
-    xsh_check("xsh-bridges", "test_xsh_bridges.xsh", [], runner: Xs, slow: true, replayed: true),
-    xsh_check("xsh-doctor", "test_xsh_doctor.xsh", [], runner: Xs, slow: true, replayed: true),
-    xsh_check("xsh-tools-archive", "test_xsh_tools_archive.xsh", [], runner: Xs, fixture: ["harnesses.json", "tools/sync/build.pin.json"], slow: true,
+    xsh_check("xsh-auth", "test_xsh_auth.xsh", [], replayed: true),
+    xsh_check("xsh-pi-tasks", "test_xsh_pi_tasks.xsh", [], replayed: true),
+    xsh_check("xsh-host", "test_xsh_host.xsh", [], replayed: true),
+    xsh_check("xsh-fleet", "test_xsh_fleet.xsh", [], replayed: true),
+    xsh_check("xsh-uninstall", "test_xsh_uninstall.xsh", [], replayed: true),
+    xsh_check("xsh-recovery", "test_xsh_recovery.xsh", [], fixture: HOME_FIXTURE, replayed: true),
+    xsh_check("xsh-rollback", "test_xsh_rollback.xsh", [], fixture: HOME_FIXTURE, replayed: true),
+    xsh_check("xsh-tools-bundles", "test_xsh_tools_bundles.xsh", [], fixture: ["harnesses.json"], replayed: true),
+    xsh_check("xsh-tools-harness-a", "test_xsh_tools_harness_a.xsh", [], replayed: true),
+    xsh_check("xsh-tools-harness-b", "test_xsh_tools_harness_b.xsh", [], replayed: true),
+    xsh_check("xsh-tools-node", "test_xsh_tools_node.xsh", [], fixture: ["harnesses.json"], replayed: true),
+    xsh_check("xsh-tools-pi", "test_xsh_tools_pi.xsh", [], fixture: PI_FIXTURE, replayed: true),
+    xsh_check("xsh-tools-release", "test_xsh_tools_release.xsh", [], fixture: ["harnesses.json"], replayed: true),
+    xsh_check("xsh-ownership", "test_xsh_ownership.xsh", [], replayed: true),
+    xsh_check("xsh-concurrency", "test_xsh_concurrency.xsh", [], fixture: HOME_FIXTURE, replayed: true),
+    xsh_check("xsh-acquire", "test_xsh_acquire.xsh", [], fixture: ["sync", "harnesses.json", "tools/sync/tools.lock.json", "host/alpine/tools-server.txt"]),
+    xsh_check("xsh-links", "test_links.xsh", [], replayed: true),
+    xsh_check("xsh-integration", "test_integration.xsh", [], replayed: true),
+    xsh_check("xsh-bridges", "test_xsh_bridges.xsh", [], slow: true, replayed: true),
+    xsh_check("xsh-doctor", "test_xsh_doctor.xsh", [], slow: true, replayed: true),
+    xsh_check("xsh-tools-archive", "test_xsh_tools_archive.xsh", [], fixture: ["harnesses.json", "tools/sync/build.pin.json"], slow: true,
       replayed: true),
     chk("fx-node-mirror", [Area(label: "FX Alpine Node mirror pins")], ["sh", "tools/subagent-bridge/experiment/fx/run-xsh.sh",
       "node-mirror-test.xsh"], ["tools/subagent-bridge/experiment/fx/", "tools/sync/sync_node.xsh", "bootstrap/xsh-run",
