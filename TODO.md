@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 248
+Next: 250
 
 ### USR-183 · P2 · Live XSH qualification covers only links and four tools, not apply, bridge or the default tool set
 
@@ -213,3 +213,21 @@ Next: 248
 - **Fix with:** none
 - **Effort:** M
 - **Blocked by:** hardware: a disposable macOS host to exercise setup/preference mutations and verify resulting state and recovery
+
+### USR-248 · P3 · Sync gives steps a scratch directory it never creates
+
+- **Area:** Sync
+- **Where:** tools/sync/sync_host.xsh (`step_tmpdir`); dotfiles/base/.local/bin/setup-kache
+- **Problem:** Without a caller's `TMPDIR`, steps run with `TMPDIR` set to the checkout's `.work/tmp`. Nothing creates it, so on sentry (2026-12-22) the kache update failed with "mkdtemp failed ... No such file or directory" until the directory was made by hand. `.work/` is disposable, so any host can lose it.
+- **Recommendation:** Create the directory in `step_tmpdir`, with a test that runs a step in a checkout that has no `.work`.
+- **Fix with:** none
+- **Effort:** S
+
+### USR-249 · P3 · A broken GitHub login makes the fleet repository sync fail as 115 HTTP 403s
+
+- **Area:** Sync · hosts
+- **Where:** `sh sync hosts repos`; tools/sync/sync_fleet_repos.xsh; the repository sync in Stuff (`fleet/repomod sync`)
+- **Problem:** sentry's stored GitHub token is invalid (`gh auth status`). The sync then calls the API without a login, uses up the small anonymous allowance and reports every repository as "GitHub HTTP 403" or 429. Nothing names the login, and `sync doctor` does not list it among the signed-out tools. Git over SSH still worked on that host.
+- **Recommendation:** Check the login once before the first repository, stop with one line that names `gh auth login`, and add GitHub to the logins `doctor` reports.
+- **Fix with:** none
+- **Effort:** S
