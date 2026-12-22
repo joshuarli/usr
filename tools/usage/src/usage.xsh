@@ -21,6 +21,8 @@ pure providers() -> List[Provider] {
     Provider(name: "dsh", title: "DeepSeek API", binary: "dsh"),
     Provider(name: "agy", title: "Antigravity", binary: "agy"),
     Provider(name: "opencode", title: "OpenCode Go", binary: "opencode"),
+    Provider(name: "openrouter", title: "OpenRouter", binary: "curl"),
+    Provider(name: "vercel", title: "Vercel AI Gateway", binary: "curl"),
   ]
 }
 
@@ -29,7 +31,7 @@ pure provider_names() -> List[Str] { [item.name for item in providers()] }
 pure help_text() -> Str {
   let listed = [f"  usage {item.name}\n    Read {item.title} usage.\n" for item in providers()].join("")
   let examples = [f"  usage {item.name}\n" for item in providers()].join("")
-  "usage: usage [claude|codex|muse|dsh|agy|opencode]\n\nRead subscription quota usage from Claude Code, Codex,\nMuse Code, OpenCode Go, and Antigravity, plus the DeepSeek API credit\nbalance. The DeepSeek balance is not\na subscription quota. With no provider, query every supported CLI installed\nhere. These reads do not submit a model prompt. Claude Code uses its\nundocumented OAuth usage endpoint and does not refresh credentials. OpenCode\nGo queries its hosted usage endpoint with the stored OAuth credential.\n\nFull reference: usage -h\n\nOptions:\n  -h, --help  show this reference\n  --version   print the name and version; on a terminal also the maintainer footer\n\nProviders:\n" + listed + "\nCommands:\n  usage version\n    Print the name and version; on a terminal also the maintainer footer.\n\nExamples:\n" + examples + "  usage version\n"
+  "usage: usage [claude|codex|muse|dsh|agy|opencode|openrouter|vercel]\n\nRead subscription quota usage from Claude Code, Codex,\nMuse Code, OpenCode Go, and Antigravity, plus the DeepSeek API credit\nbalance, OpenRouter spend and Vercel AI Gateway credits/Token Pass. API\ncredit balances are not subscription quotas. With no provider, query installed\nCLIs and gateways with available credentials (environment or unlocked vault). These reads do not submit a model prompt. Claude Code uses its\nundocumented OAuth usage endpoint and does not refresh credentials. OpenCode\nGo queries its hosted usage endpoint with the stored OAuth credential.\n\nFull reference: usage -h\n\nOptions:\n  -h, --help  show this reference\n  --version   print the name and version; on a terminal also the maintainer footer\n\nProviders:\n" + listed + "\nCommands:\n  usage version\n    Print the name and version; on a terminal also the maintainer footer.\n\nExamples:\n" + examples + "  usage version\n"
 }
 
 pure member(value: Any, key: Str) -> Any {
@@ -782,6 +784,81 @@ proc query_dsh() -> Result[Any, Error] {
   Ok(decoded)
 }
 
+proc gateway_vault(name: Str) -> Result[Str, Error] {
+  let result = run_captured("vault", [name, "--", "sh", "-c", "printf %s \"$" + name + "\""], "", 10)?
+  if result.timed_out or result.code != 0 or result.out == "" {
+    return Err(Failure.Failed(f"vault could not provide {name}"))
+  }
+  Ok(result.out)
+}
+
+proc gateway_key(provider: Str) -> Result[Str, Error] {
+  let names = if provider == "openrouter" { ["OPENROUTER_API_KEY"] } else { ["AI_GATEWAY_API_KEY", "VERCEL_TOKEN_PASS_API_KEY", "VERCEL_OIDC_TOKEN"] }
+  for name in names {
+    let token = env.get(name) ?? ""
+    if token != "" { return Ok(token) }
+  }
+  let vault_names = if provider == "openrouter" { ["OPENROUTER_API_KEY"] } else { ["VERCEL_TOKEN_PASS_API_KEY", "AI_GATEWAY_API_KEY"] }
+  if process.which("vault") is Ok(_) {
+    for name in vault_names {
+      match gateway_vault(name) {
+        Ok(token) => { return Ok(token) }
+        Err(_) => {}
+      }
+    }
+  }
+  Err(Failure.Failed(if provider == "openrouter" { "set OPENROUTER_API_KEY or unlock its vault entry" } else { "set AI_GATEWAY_API_KEY (or VERCEL_TOKEN_PASS_API_KEY / VERCEL_OIDC_TOKEN) or unlock the gateway vault entry" }))
+}
+
+proc gateway_json(service: Str, token: Str, url: Str) -> Result[Any, Error] {
+  let response = http_get(service, service + " API key", service + " usage request", token, [], url)?
+  if response.code == 401 or response.code == 403 { return Err(Failure.Failed(f"{service} rejected the credential or denied usage access")) }
+  if response.code == 429 { return Err(Failure.Failed(f"{service} rate-limited the usage request; try again later")) }
+  if response.code < 200 or response.code >= 300 { return Err(Failure.Failed(f"{service} usage endpoint returned HTTP {response.code}")) }
+  decode_object(response.body, service + " returned invalid usage JSON", service + " returned an invalid usage response")
+}
+
+proc money_number(value: Any) -> Float? {
+  if is_text(value) {
+    return match text_value(value).parse_float() {
+      Ok(number) => number
+      Err(_) => null
+    }
+  }
+  number_of(value)
+}
+
+proc usd(value: Any) -> Str {
+  guard let number = money_number(value) else { return "unknown" }
+  "USD " + number.format(4)
+}
+
+type RouterReport = {key: Any, credits: Any}
+
+proc query_openrouter() -> Result[RouterReport, Error] {
+  let token = gateway_key("openrouter")?
+  let response = gateway_json("OpenRouter", token, "https://openrouter.ai/api/v1/key")?
+  let key = member(response, "data")
+  if !is_object(key) or money_number(member(key, "usage")) == null {
+    return Err(Failure.Failed("OpenRouter returned no recognized key usage"))
+  }
+  let management = env.get("OPENROUTER_MANAGEMENT_API_KEY") ?? ""
+  let credits = match gateway_json("OpenRouter", if management != "" { management } else { token }, "https://openrouter.ai/api/v1/credits") {
+    Ok(report) => member(report, "data")
+    Err(_) => null
+  }
+  Ok(RouterReport(key: key, credits: credits))
+}
+
+proc query_vercel() -> Result[Any, Error] {
+  let token = gateway_key("vercel")?
+  let report = gateway_json("Vercel AI Gateway", token, "https://ai-gateway.vercel.sh/v1/credits")?
+  if money_number(member(report, "balance")) == null and money_number(member(report, "total_used")) == null and !is_object(member(report, "token_pass")) {
+    return Err(Failure.Failed("Vercel AI Gateway returned no recognized credit information"))
+  }
+  Ok(report)
+}
+
 proc agy_groups(result: Any) -> Any {
   if !is_object(result) { return null }
   let command = member(result, "command")
@@ -963,6 +1040,51 @@ proc render_dsh(result: Any) -> List[Str] {
   lines
 }
 
+proc render_openrouter(report: RouterReport) -> List[Str] {
+  let key = report.key
+  var lines = [heading("OpenRouter"), "  current API key (UTC periods)"]
+  for pair in [["usage_daily", "today"], ["usage_weekly", "this week"], ["usage_monthly", "this month"], ["usage", "lifetime"]] {
+    lines = lines.push(f"  {pair[1]}: {usd(member(key, pair[0]))}")
+  }
+  let limit = member(key, "limit")
+  if money_number(limit) != null {
+    let reset = text_of(member(key, "limit_reset")) ?? "lifetime"
+    lines = lines.push(f"  key cap ({reset}): {usd(limit)}; remaining: {usd(member(key, "limit_remaining"))}")
+  } else if has_member(key, "limit") and limit == null {
+    lines = lines.push("  key cap: unlimited (not account balance)")
+  }
+  let free = member(key, "free_model_daily_requests")
+  if number_of(member(free, "limit")) != null and number_of(member(free, "remaining")) != null {
+    lines = lines.push(f"  free-model requests remaining today: {display_text(member(free, "remaining"))} / {display_text(member(free, "limit"))}")
+  }
+  let total = money_number(member(report.credits, "total_credits"))
+  let used = money_number(member(report.credits, "total_usage"))
+  if total != null and used != null {
+    lines = lines.push(f"  account credits remaining: {usd(total - used)}; lifetime spend: {usd(used)}")
+  } else {
+    lines = lines.push("  account credits: unavailable (may require OPENROUTER_MANAGEMENT_API_KEY)")
+  }
+  lines
+}
+
+proc render_vercel(report: Any) -> List[Str] {
+  var lines = [heading("Vercel AI Gateway"), f"  team credits remaining: {usd(member(report, "balance"))}", f"  team lifetime spend: {usd(member(report, "total_used"))}"]
+  let pass = member(report, "token_pass")
+  if is_object(pass) {
+    lines = lines.push(f"  Token Pass remaining: {usd(member(pass, "remaining"))}; resets in {reset_delay(member(pass, "resets_at"), 1.0)}")
+    let window = member(pass, "window")
+    if is_object(window) {
+      let limit = money_number(member(window, "limit"))
+      let used = money_number(member(window, "used"))
+      lines = lines.push(f"  Token Pass window: {usd(used)} / {usd(limit)}")
+      if limit != null and limit > 0.0 and used != null {
+        lines = lines.push(window_line("Token Pass", used / limit * 100.0, member(window, "resets_at"), 1.0))
+      }
+    }
+  }
+  lines
+}
+
 proc agy_bucket_used(bucket: Any) -> Any {
   if !is_object(bucket) { return null }
   var remaining = member(bucket, "remaining_fraction")
@@ -1078,6 +1200,14 @@ proc execute(name: Str) -> Outcome {
       Ok(report) => rendered(render_agy(report))
       Err(problem) => failed(problem)
     }
+    "openrouter" => match query_openrouter() {
+      Ok(report) => rendered(render_openrouter(report))
+      Err(problem) => failed(problem)
+    }
+    "vercel" => match query_vercel() {
+      Ok(report) => rendered(render_vercel(report))
+      Err(problem) => failed(problem)
+    }
     else => match query_opencode() {
       Ok(report) => rendered(render_opencode(report))
       Err(problem) => failed(problem)
@@ -1166,6 +1296,14 @@ proc run_cli(argv: List[Str]) -> Int {
   }
   var available: List[Provider] = []
   for item in candidates {
+    if item.name == "openrouter" or item.name == "vercel" {
+      if selected { return run_single(item) }
+      match gateway_key(item.name) {
+        Ok(_) => { available = available.push(item) }
+        Err(_) => {}
+      }
+      continue
+    }
     match process.which(item.binary) {
       Ok(_) => { available = available.push(item) }
       Err(_) => {
@@ -1177,7 +1315,7 @@ proc run_cli(argv: List[Str]) -> Int {
     }
   }
   if available.len() == 0 {
-    let _ = io.write_stderr("usage: no supported subscription-usage CLI is installed\n")
+    let _ = io.write_stderr("usage: no supported usage CLI or gateway credentials found\n")
     return 1
   }
   if available.len() == 1 { return run_single(available[0]) }
