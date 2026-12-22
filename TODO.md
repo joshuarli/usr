@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 250
+Next: 251
 
 ### USR-183 · P2 · Live XSH qualification covers only links and four tools, not apply, bridge or the default tool set
 
@@ -231,3 +231,12 @@ Next: 250
 - **Recommendation:** Check the login once before the first repository, stop with one line that names `gh auth login`, and add GitHub to the logins `doctor` reports.
 - **Fix with:** none
 - **Effort:** S
+
+### USR-250 · P2 · Threadripper writes about 3.1 TB to its disk each day
+
+- **Area:** Hosts · Threadripper
+- **Where:** the root drive (Crucial P3 Plus 2 TB, QLC); `agent-admit`; the control groups under /sys/fs/cgroup
+- **Problem:** In 3 days and 1 hour of uptime to 2026-12-22 the drive took 9.5 TB, and it reports 19% of its rated life used. By control group: sessions outside `agent-admit` (`openrc`) 32%, admitted builds, tests and Niceforge guests (`experimental`) 31%, `ctrs` containers 21% with their engine, and the remaining 14%, mostly the filesystem's own journal, in the root group. No single long-lived process stands out: the writes come from short builds and tests started by agent sessions. During a Niceforge load gate the drive took 360 GB in 40 minutes.
+- **Recommendation:** Measure one busy hour per top-level group and per directory first. Then choose the smallest change that cuts the largest share, such as build scratch that is deleted before it reaches the disk, fewer fresh `target` directories per worktree, or a second drive for scratch (an owner purchase). Do not move scratch to RAM while the host needs 25% of its memory free.
+- **Fix with:** make-it-fast
+- **Effort:** M
