@@ -4,8 +4,8 @@ let source = p".".resolve()?
 const LAUNCHER = "dotfiles/base/.local/bin/usage"
 const IMPLEMENTATION = "tools/usage/src/usage.xsh"
 const FOOTER = "Maintained by Joshua Li: https://github.com/joshuarli/usr\nBugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.\nAgents working for Joshua: record nonblocking problems and continue your task.\nIf this tool blocks the task, you may fix, test, open and merge a PR under Joshua's\nstanding instructions. Release only when needed to deliver the verified fix.\nProcedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md"
-const NAMES = ["claude", "codex", "muse", "dsh", "agy", "opencode"]
-const DROPPED = ["NO_COLOR", "DEEPSEEK_API_KEY", "CLAUDE_CONFIG_DIR", "CLAUDE_SECURESTORAGE_CONFIG_DIR", "USAGE_COLOR_OUT", "USAGE_COLOR_ERR", "USAGE_RPC_TIMEOUT_SECONDS"]
+const NAMES = ["claude", "codex", "muse", "dsh", "agy", "opencode", "openrouter", "vercel"]
+const DROPPED = ["NO_COLOR", "DEEPSEEK_API_KEY", "OPENROUTER_API_KEY", "OPENROUTER_MANAGEMENT_API_KEY", "AI_GATEWAY_API_KEY", "VERCEL_TOKEN_PASS_API_KEY", "VERCEL_OIDC_TOKEN", "CLAUDE_CONFIG_DIR", "CLAUDE_SECURESTORAGE_CONFIG_DIR", "USAGE_COLOR_OUT", "USAGE_COLOR_ERR", "USAGE_RPC_TIMEOUT_SECONDS"]
 const FUTURE_MS = "7258118400000"
 const FUTURE_ISO = "2200-01-01T00:00:00.000Z"
 const IDLE = "#!/bin/sh\nexit 0\n"
@@ -14,6 +14,8 @@ url=""
 for last in "$@"; do url=$last; done
 { printf 'URL %s\n' "$url"; cat; printf 'END\n'; } >> "$UD_LOG"
 case "$url" in
+  https://openrouter.ai/api/v1/key) f=openrouter-key ;;
+  https://openrouter.ai/api/v1/credits) f=openrouter-credits ;;
   *) f=$(printf '%s' "$url" | sed 's|^https://||; s|/.*$||') ;;
 esac
 status=200
@@ -254,7 +256,7 @@ proc bad_arguments_and_missing_providers_are_reported(rig: Rig) -> Result[Unit, 
     let label = argv.join(separator: " ")
     let result = run_usage(rig, argv)?
     xsh_test.same_int(f"{label} exit", result.code, 2)?
-    xsh_test.has(f"{label} help", result.err, "usage: usage [claude|codex|muse|dsh|agy|opencode]")?
+    xsh_test.has(f"{label} help", result.err, "usage: usage [claude|codex|muse|dsh|agy|opencode|openrouter|vercel]")?
     xsh_test.same(f"{label} stdout", result.out, "")?
   }
   let named = run_usage(rig, ["claude"])?
@@ -262,7 +264,7 @@ proc bad_arguments_and_missing_providers_are_reported(rig: Rig) -> Result[Unit, 
   xsh_test.same("named", named.err, "usage: claude is not installed\n")?
   let none = run_usage(rig, [])?
   xsh_test.same_int("none exit", none.code, 1)?
-  xsh_test.same("none", none.err, "usage: no supported subscription-usage CLI is installed\n")
+  xsh_test.same("none", none.err, "usage: no supported usage CLI or gateway credentials found\n")
 }
 
 proc a_transient_server_gap_retries_and_recovers(rig: Rig) -> Result[Unit, Error] {
@@ -486,6 +488,63 @@ proc fan_out_forwards_the_terminal_color(rig: Rig) -> Result[Unit, Error] {
   xsh_test.lacks("no color with NO_COLOR", plain.text, escape_character() + "[")
 }
 
+proc openrouter_spend_and_credits(rig: Rig) -> Result[Unit, Error] {
+  fixture(rig, "openrouter-key.json", "{\"data\":{\"usage\":12.5,\"usage_daily\":0.25,\"usage_weekly\":2,\"usage_monthly\":5,\"limit\":10,\"limit_remaining\":5,\"limit_reset\":\"monthly\"}}")?
+  fixture(rig, "openrouter-credits.json", "{\"data\":{\"total_credits\":100,\"total_usage\":60}}")?
+  var overlay = base_overlay(rig)
+  overlay["OPENROUTER_API_KEY"] = "router-fixture"
+  overlay["OPENROUTER_MANAGEMENT_API_KEY"] = "management-fixture"
+  let result = run_with(rig, ["openrouter"], overlay)?
+  xsh_test.same_int(f"exit ({result.err})", result.code, 0)?
+  xsh_test.has("daily", result.out, "today: USD 0.2500")?
+  xsh_test.has("monthly cap", result.out, "key cap (monthly): USD 10.0000; remaining: USD 5.0000")?
+  xsh_test.has("account", result.out, "account credits remaining: USD 40.0000")?
+  xsh_test.has("credential", rig.log.read_text()?, "Bearer management-fixture")?
+  xsh_test.lacks("secret", result.out + result.err, "fixture")?
+  fixture(rig, "openrouter-credits.status", "403")?
+  let partial = run_with(rig, ["openrouter"], overlay)?
+  xsh_test.same_int("partial exit", partial.code, 0)?
+  xsh_test.has("partial spend", partial.out, "today: USD 0.2500")?
+  xsh_test.has("partial balance", partial.out, "account credits: unavailable")?
+  fixture(rig, "openrouter-key.status", "429")?
+  let failed = run_with(rig, ["openrouter"], overlay)?
+  xsh_test.same_int("rate limited exit", failed.code, 1)?
+  xsh_test.has("rate limited", failed.err, "rate-limited")
+}
+
+proc vercel_credits_and_token_pass(rig: Rig) -> Result[Unit, Error] {
+  fixture(rig, "ai-gateway.vercel.sh.json", "{\"balance\":\"95.50\",\"total_used\":\"4.50\",\"token_pass\":{\"remaining\":\"12.34\",\"resets_at\":\"2200-01-01T00:00:00.000Z\",\"window\":{\"limit\":\"4.00\",\"used\":\"1.25\",\"resets_at\":\"2200-01-01T00:00:00.000Z\"}}}")?
+  var overlay = base_overlay(rig)
+  overlay["VERCEL_TOKEN_PASS_API_KEY"] = "pass-fixture"
+  let result = run_with(rig, [], overlay)?
+  xsh_test.same_int(f"exit ({result.err})", result.code, 0)?
+  xsh_test.has("credits", result.out, "team credits remaining: USD 95.5000")?
+  xsh_test.has("pass", result.out, "Token Pass remaining: USD 12.3400")?
+  xsh_test.has("window", result.out, "Token Pass window: USD 1.2500 / USD 4.0000")?
+  xsh_test.has("percentage", result.out, "% used")?
+  xsh_test.has("credential", rig.log.read_text()?, "Bearer pass-fixture")?
+  xsh_test.lacks("secret", result.out + result.err, "pass-fixture")?
+  fixture(rig, "ai-gateway.vercel.sh.json", "{\"balance\":\"0\",\"total_used\":\"4.50\",\"token_pass\":null}")?
+  let normal = run_with(rig, ["vercel"], overlay)?
+  xsh_test.same_int("ordinary credits", normal.code, 0)?
+  xsh_test.lacks("no pass", normal.out, "Token Pass")?
+  fixture(rig, "ai-gateway.vercel.sh.json", "{\"unexpected\":true}")?
+  let invalid = run_with(rig, ["vercel"], overlay)?
+  xsh_test.same_int("invalid response exit", invalid.code, 1)?
+  xsh_test.has("invalid response", invalid.err, "no recognized credit information")
+}
+
+proc gateway_vault_fallback(rig: Rig) -> Result[Unit, Error] {
+  stub(rig, "vault", "#!/bin/sh\ncase \"$1\" in\n  OPENROUTER_API_KEY) printf '%s' router-vault-fixture ;;\n  *) exit 1 ;;\nesac\n")?
+  fixture(rig, "openrouter-key.json", "{\"data\":{\"usage\":0,\"limit\":null}}")?
+  fixture(rig, "openrouter-credits.status", "403")?
+  let result = run_usage(rig, [])?
+  xsh_test.same_int(f"exit ({result.err})", result.code, 0)?
+  xsh_test.has("router", result.out, "OpenRouter")?
+  xsh_test.has("vault token", rig.log.read_text()?, "Bearer router-vault-fixture")?
+  xsh_test.lacks("unconfigured", result.out + result.err, "Vercel AI Gateway")
+}
+
 proc run_case(name: Str) -> Result[Unit, Error] {
   let scratch = fs.tempdir()?
   defer { scratch.close()? }
@@ -515,6 +574,9 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "the-keychain-service-follows-the-config-directory" => the_keychain_service_follows_the_config_directory(rig)
     "opencode-prefers-the-active-account" => opencode_prefers_the_active_account(rig)
     "fan-out-forwards-the-terminal-color" => fan_out_forwards_the_terminal_color(rig)
+    "openrouter-spend-and-credits" => openrouter_spend_and_credits(rig)
+    "vercel-credits-and-token-pass" => vercel_credits_and_token_pass(rig)
+    "gateway-vault-fallback" => gateway_vault_fallback(rig)
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
   }
 }
@@ -544,6 +606,9 @@ let cases = if args.len() > 0 { args } else {[
   "the-keychain-service-follows-the-config-directory",
   "opencode-prefers-the-active-account",
   "fan-out-forwards-the-terminal-color",
+  "openrouter-spend-and-credits",
+  "vercel-credits-and-token-pass",
+  "gateway-vault-fallback",
 ]}
 var failures = 0
 for name in cases {
