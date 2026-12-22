@@ -23,6 +23,8 @@ const DESKTOP_DEVICES = ["-device", "virtio-gpu-pci", "-device", "qemu-xhci", "-
 const NPM_STAGED = "/home/josh/.cache/npm-staged"
 # Where the guest serves resolve.REPLAYED_ORIGIN from.
 const REPLAY = "/run/replay"
+# The guest runs no containers, so the container cgroups that services/ctrs waits for at each start never appear.
+const CTRS_CONF = "echo CTRS_PROTECT_WAIT=0 > /etc/conf.d/ctrs"
 # Identity material removed before a checkpoint is captured. The journey keeps
 # its test passwords, so this is the identity half of disk.xsh's seal step.
 const SEAL_IDENTITY = [
@@ -356,6 +358,7 @@ proc server_stage(rig: guest.Rig, store: Path, plan: StagePlan, head: Str, repla
       guest.must(rig, "mkdir -p /media/share && mount -t vfat -o ro /dev/vdb1 /media/share")?
     }
   }
+  guest.must(rig, CTRS_CONF)?
   prepare(rig, unreplay_commands())?
   seal_identity(rig)?
   poweroff(rig)?
@@ -419,11 +422,12 @@ proc type_tty1(rig: guest.Rig, text: Str, prompt: Str) -> Result[Unit, Error] {
   Ok(())
 }
 
-proc graphical(rig: guest.Rig, marks: List[Str]) -> Result[List[Str], Error] {
+proc graphical(rig: guest.Rig, environment: List[Str], marks: List[Str]) -> Result[List[Str], Error] {
   let started = time.monotonic()?
   boot(rig)?
   guest.login(rig)?
   fresh_identity(rig, "graphical")?
+  prepare(rig, environment)?
   verify_desktop(rig)?
   guest.must(rig, "modprobe usbhid && modprobe hid_generic")?
   guest.must(rig, "for i in $(seq 90); do tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q 'login:$' && break; sleep 1; done; tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q 'login:$'", 120000)?
@@ -666,7 +670,7 @@ proc journey_run(here: Path, root: Path, store: Path, start: journey.Start) -> R
     marks = desktop_stage(rig, store, desktop, head, fresh, environment, replay, marks)?
     begin_from(rig, store, desktop)?
   }
-  marks = graphical(rig, marks)?
+  marks = graphical(rig, environment, marks)?
   say("PASS")?
   let total = (time.monotonic()? - started) / 1000000000
   print f"vm: total {total}s"
