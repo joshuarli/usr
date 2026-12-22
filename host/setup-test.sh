@@ -21,7 +21,7 @@ provision_args() {
         . "$tmp/setup-lib.sh"
         rootfs_type() { printf '%s\n' "xfs"; }
         ensure_edge() { :; }
-        bootstrap_git() { :; }
+        checkout_git() { :; }
         installed_mode() { printf '%s\n' "${INSTALL_MODE:-server}"; }
         setup_github_ssh_key() { printf 'github-key-step\n'; }
         as_root() {
@@ -146,6 +146,57 @@ case $args in
 *install.sh*github-key-step*) fail "bootstrap wants a GitHub key on a control-plane host: $args" ;;
 *install.sh*) ;;
 *) fail "bootstrap did not reach install.sh: $args" ;;
+esac
+
+mkdir -p "$tmp/clone/bin" "$tmp/clone/root" "$tmp/clone/ada"
+cat >"$tmp/clone/bin/git" <<'GIT'
+#!/bin/sh
+printf '%s %s\n' "${AS_USER:-root}" "$*" >>"$GIT_LOG"
+[ "$1" != clone ] || { mkdir -p "$3/host/alpine" && : >"$3/host/alpine/install.sh"; }
+GIT
+chmod +x "$tmp/clone/bin/git"
+
+root_bootstrap() {
+    (
+        cd "$tmp/clone/root"
+        unset INSTALL_MODE TS_AUTHKEY
+        export USER_NAME=ada GIT_LOG="$tmp/clone/git.log"
+        uname() { printf 'Linux\n'; }
+        . "$tmp/setup-lib.sh"
+        PATH=$tmp/clone/bin:$PATH
+        HOME=$tmp/clone/root
+        rootfs_type() { printf 'xfs\n'; }
+        ensure_edge() { :; }
+        installed_mode() { printf 'control-plane\n'; }
+        id() { if [ "$*" = -u ]; then printf '0\n'; else printf '1000\n'; fi; }
+        getent() { [ "$FAKE_ACCOUNT" = present ] && printf 'ada:x:1000:1000::%s:/bin/sh\n' "$tmp/clone/ada"; }
+        su() {
+            while [ "$1" != -c ]; do shift; done
+            HOME="$tmp/clone/ada" AS_USER=ada sh -c "$2"
+        }
+        as_root() { printf '%s\n' "$*"; }
+        setup_alpine
+    ) </dev/null 2>&1
+}
+
+for run in first second; do
+    : >"$tmp/clone/git.log"
+    out=$(FAKE_ACCOUNT=present root_bootstrap) || fail "$run root bootstrap failed: $out"
+    case $out in
+    *"$tmp/clone/ada/usr/host/alpine/install.sh"*) ;;
+    *) fail "$run root bootstrap did not provision from the user's checkout: $out" ;;
+    esac
+    [ ! -e "$tmp/clone/root/usr" ] || fail "$run root bootstrap left a checkout in root's home"
+    ! grep -q '^root ' "$tmp/clone/git.log" || fail "$run root bootstrap ran git as root: $(cat "$tmp/clone/git.log")"
+    grep -q '^ada pull --ff-only$' "$tmp/clone/git.log" || fail "$run root bootstrap did not update the checkout"
+done
+
+status=0
+out=$(FAKE_ACCOUNT=missing root_bootstrap) || status=$?
+[ "$status" -ne 0 ] || fail "root bootstrap accepted a missing user: $out"
+case $out in
+*"user ada does not exist"*) ;;
+*) fail "root bootstrap refused a missing user for the wrong reason: $out" ;;
 esac
 
 mkdir -p "$tmp/ghhome/.local/bin" "$tmp/ghhome/.ssh"
