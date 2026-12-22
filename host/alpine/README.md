@@ -166,8 +166,8 @@ The server install:
 - makes `clang` and `clang++` link with lld, compiler-rt and LLVM libunwind by
   default through `/etc/clang<major>/clang.cfg` and `clang++.cfg`, so no gcc or
   binutils is needed (there is no `cc`; use `CC=clang`),
-- applies the [performance settings](#performance): the TSC kernel option and
-  CPU microcode on x86_64, a boot-time CPU policy, and kernel network and
+- applies the [performance settings](#performance): the root discard kernel option,
+  the TSC option and CPU microcode on x86_64, a boot-time CPU policy, and kernel network and
   memory settings,
 - links the enclosing checkout's dotfiles and installs the server tool profile
   as the user. It does not run the rest of `sync tools` or `host/setup-linux`; install
@@ -324,6 +324,19 @@ Settings that live in the boot configuration take effect at the next reboot;
   `tsc=reliable` is kept. It refuses `notsc`, a non-TSC `clocksource=`, or
   another `tsc=` value. On bare metal `verify.sh` requires the `tsc`
   clocksource; in a VM it accepts the hypervisor clock.
+- **Root discard** (a root disk that takes discards: SSDs and most virtual
+  disks). Without it an SSD is never told which blocks are free, and treats a
+  disk that has been written once as full. On one host with 83% of its QLC SSD
+  in use, 1 GiB was written at full speed before the rate fell to about
+  150 MB/s; after a trim, on a quieter host, it was about
+  4 GiB and 370 MB/s. Under heavy writes the
+  free space is reused within hours, so a daily `fstrim` is too rare.
+  Provisioning adds `rootflags=ro,discard` in the same place as the TSC option.
+  `ro` is what Alpine's initramfs uses by default; the root is made writable
+  later. It must be a boot option: XFS accepts `mount -o remount,discard`,
+  returns success and does nothing, so an `/etc/fstab` entry has no effect.
+  Existing `rootflags=` that name `discard` are kept, and others are refused.
+  A disk behind encryption that does not pass discards on is left alone.
 - **CPU microcode** (x86_64). `amd-ucode` and `intel-ucode` are both installed;
   the kernel loads the one for its CPU. The GRUB menu is regenerated when it
   does not load every installed microcode image.
@@ -602,7 +615,7 @@ host must be rebooted.
 ## Not managed
 
 Disks, partitions, filesystems, encryption, bootloader (apart from the TSC
-kernel option and regenerating its menu), kernel, initramfs, EFI,
+and root discard kernel options and regenerating its menu), kernel, initramfs, EFI,
 Secure Boot, networking, DNS, passwords, root account, SSH server configuration,
 authorized keys and SSH keys other than the generated GitHub key, audio routing
 and mixer state, power management (apart from the boot CPU policy) and lid

@@ -186,7 +186,7 @@ export proc preflight(host: Host, mode: Str, user_name: Str) -> Result[prov_sys.
 
 ## Why the running kernel lacks the boot configuration, or an empty string when it matches.
 export proc reboot_needed(c: prov_sys.Context) -> Result[Str, Error] {
-  let missing = tuning.cmdline_missing(prov_sys.text_or_empty(prov_sys.at(c, "/proc/cmdline"))?, c.cpu)
+  let missing = tuning.cmdline_missing(prov_sys.text_or_empty(prov_sys.at(c, "/proc/cmdline"))?, prov_tasks.kernel_options(c)?)
   if !missing.is_empty() { return Ok("the running kernel was booted without " + missing.join(" ")) }
   let clock = prov_sys.text_or_empty(prov_sys.at(c, "/sys/devices/system/clocksource/clocksource0/current_clocksource"))?.trim()
   if tuning.stable_tsc(c.cpu) and !c.cpu.hypervisor and clock != "tsc" { return Ok(f"the kernel clocksource is {clock}, not tsc") }
