@@ -689,6 +689,26 @@ proc edge_repositories() -> Result[Unit, Error] {
   Ok()
 }
 
+# The root disk decides the discard option: a partition answers through its disk, and no answer means no option.
+proc root_discard(rig: Rig) -> Result[Unit, Error] {
+  let box = sand(rig, "root-discard")?
+  let c = context(rig, box.root, "server", "aarch64")?
+  same("an unknown root disk", prov_tasks.kernel_options(c)?.join(" "), "")?
+  put(box, "/proc/self/mountinfo", "25 1 259:3 / / rw - xfs /dev/nvme0n1p3 rw\n")?
+  put(box, "/sys/devices/nvme0n1/queue/discard_max_bytes", "2199023255040\n")?
+  put(box, "/sys/devices/nvme0n1/nvme0n1p3/partition", "3\n")?
+  fp"{box.root}/sys/dev/block".mkdir(parents: true)?
+  fs.symlink(Path("../../devices/nvme0n1/nvme0n1p3"), fp"{box.root}/sys/dev/block/259:3")?
+  fs.symlink(Path("../../devices/nvme0n1"), fp"{box.root}/sys/dev/block/259:0")?
+  same("a partition of a disk that takes discards", prov_tasks.kernel_options(c)?.join(" "), "rootflags=ro,discard")?
+  put(box, "/proc/self/mountinfo", "25 1 259:0 / / rw - xfs /dev/nvme0n1 rw\n")?
+  same("a whole disk that takes discards", prov_tasks.kernel_options(c)?.join(" "), "rootflags=ro,discard")?
+  put(box, "/sys/devices/nvme0n1/queue/discard_max_bytes", "0\n")?
+  same("a disk without discard", prov_tasks.kernel_options(c)?.join(" "), "")?
+  print "ok: root discard follows the root disk"
+  Ok()
+}
+
 proc reflink_home(rig: Rig) -> Result[Unit, Error] {
   let box = sand(rig, "reflink")?
   let home = fp"{box.dir}/home"
@@ -1392,6 +1412,7 @@ proc suite(rig: Rig) -> Result[List[Str], Error] {
   failed = note(failed, "build version commands", build_version_commands(rig))
   failed = note(failed, "dwl interrupt", dwl_interrupt(rig))
   failed = note(failed, "edge repositories", edge_repositories())
+  failed = note(failed, "root discard", root_discard(rig))
   failed = note(failed, "reflink home", reflink_home(rig))
   failed = note(failed, "xfs root only", rootfs_is_xfs_only(rig))
   failed = note(failed, "ctrs engine", ctrs_engine(rig))

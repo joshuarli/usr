@@ -348,6 +348,7 @@ proc server_stage(rig: guest.Rig, store: Path, plan: StagePlan, head: Str, repla
       boot(rig)?
       guest.login(rig)?
       guest.must(rig, "grep -qw tsc=nowatchdog /proc/cmdline")?
+      guest.must(rig, "test \"$(cat /sys/block/vda/queue/discard_max_bytes)\" -gt 0 && grep -qw rootflags=ro,discard /proc/cmdline && awk '$2 == \"/\" && $4 ~ /^rw,/ && $4 ~ /(^|,)discard(,|$)/ { found = 1 } END { exit !found }' /proc/mounts")?
       guest.must(rig, "test \"$(cat /proc/sys/net/ipv4/tcp_congestion_control)\" = bbr && test \"$(cat /proc/sys/net/core/default_qdisc)\" = fq")?
       guest.mount_share(rig)?
       prepare(rig, environment)?

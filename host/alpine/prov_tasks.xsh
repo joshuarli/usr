@@ -524,20 +524,38 @@ proc microcode_images(c: prov_sys.Context) -> Result[List[Str], Error] {
   Ok([image.name() for image in found] |> sort())
 }
 
+# Whether the disk under / takes discards. A partition has no queue of its own; its disk's is one level up.
+proc root_discards(c: prov_sys.Context) -> Result[Bool, Error] {
+  let number = tuning.root_device(prov_sys.text_or_empty(prov_sys.at(c, "/proc/self/mountinfo"))?)
+  if number == "" { return Ok(false) }
+  let device = prov_sys.at(c, f"/sys/dev/block/{number}")
+  if !prov_sys.is_dir(device)? { return Ok(false) }
+  let real = device.resolve()?
+  let disk = if prov_sys.is_file(fp"{real}/partition")? { real.parent() } else { real }
+  let limit = prov_sys.text_or_empty(fp"{disk}/queue/discard_max_bytes")?.trim()
+  Ok(limit != "" and limit.parse_int()? > 0)
+}
+
+## The kernel options this host needs.
+export proc kernel_options(c: prov_sys.Context) -> Result[List[Str], Error] {
+  Ok(tuning.required_options(c.cpu, root_discards(c)?))
+}
+
 proc options_update(c: prov_sys.Context, loader: Loader) -> Result[Update, Error] {
   let text = prov_sys.at(c, loader.defaults).read_text()?
-  let options = tuning.parse_options(text, loader.key, c.cpu)?
-  Ok(Update(missing: tuning.missing(options, c.cpu), content: tuning.with_required(options, c.cpu)))
+  let required = kernel_options(c)?
+  let options = tuning.parse_options(text, loader.key, required)?
+  Ok(Update(missing: tuning.missing(options, required), content: tuning.with_required(options, required)))
 }
 
 proc boot_options_probe(c: prov_sys.Context) -> Result[prov_sys.Probe, Error] {
-  let required = tuning.required_options(c.cpu)
+  let required = kernel_options(c)?
   if required.is_empty() { return Ok(prov_sys.verdict(true, "no kernel options required")) }
   let loader = if let found = bootloader(c)? { found } else {
     return Ok(prov_sys.clash("no /etc/default/grub or /etc/update-extlinux.conf; add " + spaced(required) + " to the kernel command line by hand"))
   }
   match options_update(c, loader) {
-    Ok(update) => Ok(prov_sys.verdict(update.missing.is_empty(), if update.missing.is_empty() { f"{loader.key} keeps TSC" } else { f"{loader.key} lacks " + spaced(update.missing) }))
+    Ok(update) => Ok(prov_sys.verdict(update.missing.is_empty(), if update.missing.is_empty() { f"{loader.key} has " + spaced(required) } else { f"{loader.key} lacks " + spaced(update.missing) }))
     Err(failure) => {
       if failure is tuning.OptionsError.Unsafe {
         return Ok(prov_sys.clash(f"{prov_sys.at(c, loader.defaults)}: {failure.message}; fix {loader.key}, then rerun"))
@@ -554,7 +572,7 @@ proc boot_menu_probe(c: prov_sys.Context) -> Result[prov_sys.Probe, Error] {
     return Ok(prov_sys.clash(f"{generated} is missing; {prov_sys.at(c, loader.defaults)} does not configure the installed bootloader"))
   }
   let microcode = if loader.microcode { microcode_images(c)? } else { [] }
-  let lacking = tuning.boot_config_stale(generated.read_text()?, c.cpu, microcode)
+  let lacking = tuning.boot_config_stale(generated.read_text()?, kernel_options(c)?, microcode)
   Ok(prov_sys.verdict(lacking.is_empty(), if lacking.is_empty() { f"{generated} current" } else { f"{generated} lacks " + spaced(lacking) }))
 }
 
