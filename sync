@@ -6,6 +6,7 @@ show_help() {
   cat <<'EOF'
 Usage: sh sync [COMMAND] [OPTIONS]
 Reconcile the home configuration and managed tools; omitting COMMAND runs apply.
+`./sync` with nothing after it updates the whole fleet: it runs `sh sync hosts reconcile`.
 
 Commands:
   sh sync apply [--show-all] [--json]
@@ -115,6 +116,9 @@ Examples:
   sh sync hosts apply
 EOF
 }
+case "$0:$#" in
+  ./sync:0) set -- hosts reconcile ;;
+esac
 case ${1:-} in
   help|--help|-h) show_help; exit 0 ;;
   apply|plan|doctor|links|tools|bridge|list|launchers|uninstall|prove|check|layers|hosts)

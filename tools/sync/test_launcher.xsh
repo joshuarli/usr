@@ -7,6 +7,7 @@ const HELP = "LauncherTests.test_help_reference_and_command_pages_are_side_effec
 const DEFAULT = "LauncherTests.test_default_runs_xsh_and_spawns_no_python"
 const SELECTOR = "LauncherTests.test_a_nonempty_executor_selector_exits_2"
 const HOST_ROOT = "LauncherTests.test_a_relative_host_root_exits_2_before_any_executor_starts"
+const SHORTCUT = "LauncherTests.test_dot_slash_sync_alone_reconciles_the_fleet"
 const RUNNERS = "LauncherTests.test_check_runs_the_xsh_driver"
 const TRIPLES = ["aarch64-apple-darwin", "x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl"]
 const COMMANDS = ["apply", "plan", "doctor", "links", "tools", "bridge", "list", "launchers", "uninstall", "check", "check docs",
@@ -150,7 +151,22 @@ proc check_runs_the_xsh_driver(c: xp.Case) -> Result[Unit, Error] {
   }
 }
 
-const CASES = [HELP, DEFAULT, SELECTOR, HOST_ROOT, RUNNERS]
+proc dot_slash_sync_alone_reconciles_the_fleet(c: xp.Case) -> Result[Unit, Error] {
+  let home = empty_home(c)?
+  let runtime = fp"{c.root}/xsh"
+  runtime.write("#!/bin/sh\nwhile [ \"$1\" != -- ]; do shift; done\nshift 4\nprintf '%s\\n' \"$*\"\n", mode: 0o755)?
+  let entry = fp"{c.root}/buildlib.xsh"
+  entry.write("")?
+  let found: Map[Str] = {HOME: home.display(), PATH: FULL_PATH, SYNC_FD_XSH: runtime.display(), SYNC_FD_XSH_ENTRY: entry.display()}
+  let cases: List[List[Str]] = [["./sync", "hosts reconcile"], ["sync", ""], [launcher()?.display(), ""], ["./sync plan", "plan"]]
+  for item in cases {
+    let ran = xp.exec(["/bin/sh"] + item[0].split(" "), found, xp.repository()?)?
+    xp.same_int(f"{item[0]} exit ({ran.err})", ran.code, 0)?
+    xp.same(item[0], ran.out, item[1] + "\n")?
+  }
+}
+
+const CASES = [HELP, DEFAULT, SELECTOR, HOST_ROOT, SHORTCUT, RUNNERS]
 
 proc dispatch(c: xp.Case) -> Result[Unit, Error] {
   match c.name {
@@ -158,6 +174,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "LauncherTests.test_default_runs_xsh_and_spawns_no_python" => default_runs_xsh_and_spawns_no_python(c)
     "LauncherTests.test_a_nonempty_executor_selector_exits_2" => a_nonempty_executor_selector_exits_2(c)
     "LauncherTests.test_a_relative_host_root_exits_2_before_any_executor_starts" => a_relative_host_root_exits_2(c)
+    "LauncherTests.test_dot_slash_sync_alone_reconciles_the_fleet" => dot_slash_sync_alone_reconciles_the_fleet(c)
     "LauncherTests.test_check_runs_the_xsh_driver" => check_runs_the_xsh_driver(c)
     else => xp.fail(f"unknown case: {c.name}")
   }
