@@ -14,7 +14,7 @@ function groupAlive(pgid) {
 }
 
 const canarySource = `import { spawn } from "node:child_process"
-const child = spawn("/bin/sleep", ["300"], { stdio: "ignore" })
+const child = spawn("/bin/sleep", ["7200"], { stdio: "ignore" })
 process.stdout.write(JSON.stringify({ pid: process.pid, child: child.pid }) + "\\n")
 setInterval(() => {}, 1000)
 `
