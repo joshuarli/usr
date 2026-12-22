@@ -36,8 +36,8 @@ export async function protocolPilot(binary, scratch) {
   await new Promise(r => server.listen(0, '127.0.0.1', r))
   const settings = {
     auto_upgrade: false, cache_warming: false, session_titles: false, max_agent_steps: FX_DEFAULT_MAX_STEPS,
-    provider: 'fixture', models: { fixture: 'fixture-model' },
-    providers: { fixture: { protocol: 'openai-chat-completions', base_url: `http://127.0.0.1:${server.address().port}/v1`, auth: { type: 'none' }, model_metadata: { 'fixture-model': { context_window: 32768, max_output_tokens: 2048, supports_tool_use: true, reasoning_efforts: { high: { reasoning_effort: 'high' } } } } } },
+    provider: 'omlx', models: { omlx: 'fixture-model' },
+    providers: { omlx: { protocol: 'openai-chat-completions', base_url: `http://127.0.0.1:${server.address().port}/v1`, auth: { type: 'none' }, model_metadata: { 'fixture-model': { context_window: 32768, max_output_tokens: 2048, supports_tool_use: true, reasoning_efforts: { high: { reasoning_effort: 'high' } } } } } },
     permission: { '*': 'deny', read: 'allow', edit: 'allow', bash: { 'python3 check.py fixed': 'allow', 'python3 check.py corrected': 'allow', 'python3 slow.py': 'allow' }, shell: { 'python3 check.py fixed': 'allow', 'python3 check.py corrected': 'allow', 'python3 slow.py': 'allow' }, subagent: 'deny' },
     workspaces: { [cwd]: { enableAllProjectMcpServers: false, disabledMcpjsonServers: ['ambient'] } },
   }
@@ -49,7 +49,7 @@ export async function protocolPilot(binary, scratch) {
     let ready
     const requestReady = new Promise(r => { ready = r })
     scenario = { calls: [...calls], hold: cancelWhen === 'request', ready }
-    const args = ['ask', '--json', '--provider', 'fixture', '--model', 'fixture-model', '--effort', 'high', '--config', 'max_agent_steps=' + FX_DEFAULT_MAX_STEPS, ...(mode ? ['--permission-mode', mode] : []), ...(resume ? ['--resume', resume] : []), '--', name]
+    const args = ['ask', '--json', '--provider', 'omlx', '--model', 'fixture-model', '--effort', 'high', '--config', 'max_agent_steps=' + FX_DEFAULT_MAX_STEPS, ...(mode ? ['--permission-mode', mode] : []), ...(resume ? ['--resume', resume] : []), '--', name]
     const child = spawn(binary, args, { cwd, env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] })
     let stdout = '', stderr = '', limit = false, toolPid, toolIdentity, idleRssKiB, sampledPeakRssKiB = null
     const stop = signal => { try { process.kill(-child.pid, signal) } catch (e) { if (e.code !== 'ESRCH') throw e } }
@@ -104,7 +104,7 @@ export async function protocolPilot(binary, scratch) {
   }
   try {
     const version = execFileSync(binary, ['--version'], { env, encoding: 'utf8', timeout: 5000 }).trim()
-    assert.equal(version, '0.0.20')
+    assert.equal(version, '0.0.21')
     assert.throws(() => execFileSync('python3', ['check.py', 'fixed'], { cwd, stdio: 'pipe' }))
     const first = await run('read-write-check', [['read_file', { path: 'result.txt' }], ['write_file', { path: 'result.txt', content: 'fixed\n' }], ['shell', { action: 'run', command: 'python3 check.py fixed' }], ['subagent', { action: 'message', agent: 'forbidden', message: 'Create a child' }]])
     assert.deepEqual(first.tool_calls.map(call => call.status), ['success', 'success', 'success', 'error'])

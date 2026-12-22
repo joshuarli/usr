@@ -284,14 +284,14 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-aarch64-apple-darwin.tar.xz checksum is invalid",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-aarch64-apple-darwin.tar.xz checksum is invalid",
      "name": "tool:fx",
      "state": "failed"
     }
    ]
   },
   "stderr": [
-   "✗ Skipping fx: fx-0.0.20-aarch64-apple-darwin.tar.xz checksum is invalid"
+   "✗ Skipping fx: fx-0.0.21-aarch64-apple-darwin.tar.xz checksum is invalid"
   ],
   "stdout": []
  },
@@ -382,7 +382,7 @@
    ]
   },
   "stderr": [
-   "! Warning: keeping installed fx (fx-0.0.20-aarch64-apple-darwin.tar.xz checksum is invalid; will retry next run)"
+   "! Warning: keeping installed fx (fx-0.0.21-aarch64-apple-darwin.tar.xz checksum is invalid; will retry next run)"
   ],
   "stdout": []
  },
@@ -413,14 +413,14 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-aarch64-apple-darwin.tar.xz checksum is invalid",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-aarch64-apple-darwin.tar.xz checksum is invalid",
      "name": "tool:fx",
      "state": "failed"
     }
    ]
   },
   "stderr": [
-   "✗ Skipping fx: fx-0.0.20-aarch64-apple-darwin.tar.xz checksum is invalid"
+   "✗ Skipping fx: fx-0.0.21-aarch64-apple-darwin.tar.xz checksum is invalid"
   ],
   "stdout": []
  },
@@ -511,7 +511,7 @@
    ]
   },
   "stderr": [
-   "! Warning: keeping installed fx (fx-0.0.20-aarch64-apple-darwin.tar.xz checksum is invalid; will retry next run)"
+   "! Warning: keeping installed fx (fx-0.0.21-aarch64-apple-darwin.tar.xz checksum is invalid; will retry next run)"
   ],
   "stdout": []
  },
@@ -542,14 +542,14 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-aarch64-apple-darwin.tar.xz checksum is invalid",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-aarch64-apple-darwin.tar.xz checksum is invalid",
      "name": "tool:fx",
      "state": "failed"
     }
    ]
   },
   "stderr": [
-   "✗ Skipping fx: fx-0.0.20-aarch64-apple-darwin.tar.xz checksum is invalid"
+   "✗ Skipping fx: fx-0.0.21-aarch64-apple-darwin.tar.xz checksum is invalid"
   ],
   "stdout": []
  },
@@ -640,7 +640,7 @@
    ]
   },
   "stderr": [
-   "! Warning: keeping installed fx (fx-0.0.20-aarch64-apple-darwin.tar.xz checksum is invalid; will retry next run)"
+   "! Warning: keeping installed fx (fx-0.0.21-aarch64-apple-darwin.tar.xz checksum is invalid; will retry next run)"
   ],
   "stdout": []
  },
@@ -671,7 +671,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-aarch64-apple-darwin.tar.xz checksum mismatch",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-aarch64-apple-darwin.tar.xz checksum mismatch",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -679,7 +679,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-1 (aarch64-apple-darwin) ...",
-   "✗ Skipping fx: fx-0.0.20-aarch64-apple-darwin.tar.xz checksum mismatch"
+   "✗ Skipping fx: fx-0.0.21-aarch64-apple-darwin.tar.xz checksum mismatch"
   ],
   "stdout": []
  },
@@ -763,7 +763,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-aarch64-apple-darwin.tar.xz checksum mismatch",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-aarch64-apple-darwin.tar.xz checksum mismatch",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -771,7 +771,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-2 (aarch64-apple-darwin) ...",
-   "✗ Skipping fx: fx-0.0.20-aarch64-apple-darwin.tar.xz checksum mismatch"
+   "✗ Skipping fx: fx-0.0.21-aarch64-apple-darwin.tar.xz checksum mismatch"
   ],
   "stdout": []
  },
@@ -802,7 +802,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-aarch64-apple-darwin.tar.xz checksum mismatch",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-aarch64-apple-darwin.tar.xz checksum mismatch",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -810,7 +810,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-1 (aarch64-apple-darwin) ...",
-   "✗ Skipping fx: fx-0.0.20-aarch64-apple-darwin.tar.xz checksum mismatch"
+   "✗ Skipping fx: fx-0.0.21-aarch64-apple-darwin.tar.xz checksum mismatch"
   ],
   "stdout": []
  },
@@ -894,7 +894,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-aarch64-apple-darwin.tar.xz checksum mismatch",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-aarch64-apple-darwin.tar.xz checksum mismatch",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -902,7 +902,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-2 (aarch64-apple-darwin) ...",
-   "✗ Skipping fx: fx-0.0.20-aarch64-apple-darwin.tar.xz checksum mismatch"
+   "✗ Skipping fx: fx-0.0.21-aarch64-apple-darwin.tar.xz checksum mismatch"
   ],
   "stdout": []
  },
@@ -933,7 +933,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-aarch64-apple-darwin.tar.xz download failed",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-aarch64-apple-darwin.tar.xz download failed",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -941,7 +941,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-1 (aarch64-apple-darwin) ...",
-   "✗ Skipping fx: fx-0.0.20-aarch64-apple-darwin.tar.xz download failed"
+   "✗ Skipping fx: fx-0.0.21-aarch64-apple-darwin.tar.xz download failed"
   ],
   "stdout": []
  },
@@ -1025,7 +1025,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-aarch64-apple-darwin.tar.xz download failed",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-aarch64-apple-darwin.tar.xz download failed",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -1033,7 +1033,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-2 (aarch64-apple-darwin) ...",
-   "✗ Skipping fx: fx-0.0.20-aarch64-apple-darwin.tar.xz download failed"
+   "✗ Skipping fx: fx-0.0.21-aarch64-apple-darwin.tar.xz download failed"
   ],
   "stdout": []
  },
@@ -1064,7 +1064,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-aarch64-apple-darwin.tar.xz does not contain exactly one fx binary",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-aarch64-apple-darwin.tar.xz does not contain exactly one fx binary",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -1072,7 +1072,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-1 (aarch64-apple-darwin) ...",
-   "✗ Skipping fx: fx-0.0.20-aarch64-apple-darwin.tar.xz does not contain exactly one fx binary"
+   "✗ Skipping fx: fx-0.0.21-aarch64-apple-darwin.tar.xz does not contain exactly one fx binary"
   ],
   "stdout": []
  },
@@ -1156,7 +1156,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-aarch64-apple-darwin.tar.xz does not contain exactly one fx binary",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-aarch64-apple-darwin.tar.xz does not contain exactly one fx binary",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -1164,7 +1164,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-2 (aarch64-apple-darwin) ...",
-   "✗ Skipping fx: fx-0.0.20-aarch64-apple-darwin.tar.xz does not contain exactly one fx binary"
+   "✗ Skipping fx: fx-0.0.21-aarch64-apple-darwin.tar.xz does not contain exactly one fx binary"
   ],
   "stdout": []
  },
@@ -1195,7 +1195,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-aarch64-apple-darwin.tar.xz does not contain exactly one fx binary",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-aarch64-apple-darwin.tar.xz does not contain exactly one fx binary",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -1203,7 +1203,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-1 (aarch64-apple-darwin) ...",
-   "✗ Skipping fx: fx-0.0.20-aarch64-apple-darwin.tar.xz does not contain exactly one fx binary"
+   "✗ Skipping fx: fx-0.0.21-aarch64-apple-darwin.tar.xz does not contain exactly one fx binary"
   ],
   "stdout": []
  },
@@ -1287,7 +1287,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-aarch64-apple-darwin.tar.xz does not contain exactly one fx binary",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-aarch64-apple-darwin.tar.xz does not contain exactly one fx binary",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -1295,7 +1295,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-2 (aarch64-apple-darwin) ...",
-   "✗ Skipping fx: fx-0.0.20-aarch64-apple-darwin.tar.xz does not contain exactly one fx binary"
+   "✗ Skipping fx: fx-0.0.21-aarch64-apple-darwin.tar.xz does not contain exactly one fx binary"
   ],
   "stdout": []
  },
@@ -1326,7 +1326,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-aarch64-apple-darwin.tar.xz does not contain exactly one fx binary",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-aarch64-apple-darwin.tar.xz does not contain exactly one fx binary",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -1334,7 +1334,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-1 (aarch64-apple-darwin) ...",
-   "✗ Skipping fx: fx-0.0.20-aarch64-apple-darwin.tar.xz does not contain exactly one fx binary"
+   "✗ Skipping fx: fx-0.0.21-aarch64-apple-darwin.tar.xz does not contain exactly one fx binary"
   ],
   "stdout": []
  },
@@ -1418,7 +1418,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-aarch64-apple-darwin.tar.xz does not contain exactly one fx binary",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-aarch64-apple-darwin.tar.xz does not contain exactly one fx binary",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -1426,7 +1426,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-2 (aarch64-apple-darwin) ...",
-   "✗ Skipping fx: fx-0.0.20-aarch64-apple-darwin.tar.xz does not contain exactly one fx binary"
+   "✗ Skipping fx: fx-0.0.21-aarch64-apple-darwin.tar.xz does not contain exactly one fx binary"
   ],
   "stdout": []
  },
@@ -1457,7 +1457,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-aarch64-apple-darwin.tar.xz could not extract fx",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-aarch64-apple-darwin.tar.xz could not extract fx",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -1465,7 +1465,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-1 (aarch64-apple-darwin) ...",
-   "✗ Skipping fx: fx-0.0.20-aarch64-apple-darwin.tar.xz could not extract fx"
+   "✗ Skipping fx: fx-0.0.21-aarch64-apple-darwin.tar.xz could not extract fx"
   ],
   "stdout": []
  },
@@ -1549,7 +1549,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-aarch64-apple-darwin.tar.xz could not extract fx",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-aarch64-apple-darwin.tar.xz could not extract fx",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -1557,7 +1557,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-2 (aarch64-apple-darwin) ...",
-   "✗ Skipping fx: fx-0.0.20-aarch64-apple-darwin.tar.xz could not extract fx"
+   "✗ Skipping fx: fx-0.0.21-aarch64-apple-darwin.tar.xz could not extract fx"
   ],
   "stdout": []
  },
@@ -1840,14 +1840,14 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz checksum is invalid",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz checksum is invalid",
      "name": "tool:fx",
      "state": "failed"
     }
    ]
   },
   "stderr": [
-   "✗ Skipping fx: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz checksum is invalid"
+   "✗ Skipping fx: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz checksum is invalid"
   ],
   "stdout": []
  },
@@ -1935,7 +1935,7 @@
    ]
   },
   "stderr": [
-   "! Warning: keeping installed fx (fx-0.0.20-x86_64-unknown-linux-musl.tar.xz checksum is invalid; will retry next run)"
+   "! Warning: keeping installed fx (fx-0.0.21-x86_64-unknown-linux-musl.tar.xz checksum is invalid; will retry next run)"
   ],
   "stdout": []
  },
@@ -1966,14 +1966,14 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz checksum is invalid",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz checksum is invalid",
      "name": "tool:fx",
      "state": "failed"
     }
    ]
   },
   "stderr": [
-   "✗ Skipping fx: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz checksum is invalid"
+   "✗ Skipping fx: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz checksum is invalid"
   ],
   "stdout": []
  },
@@ -2061,7 +2061,7 @@
    ]
   },
   "stderr": [
-   "! Warning: keeping installed fx (fx-0.0.20-x86_64-unknown-linux-musl.tar.xz checksum is invalid; will retry next run)"
+   "! Warning: keeping installed fx (fx-0.0.21-x86_64-unknown-linux-musl.tar.xz checksum is invalid; will retry next run)"
   ],
   "stdout": []
  },
@@ -2092,14 +2092,14 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz checksum is invalid",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz checksum is invalid",
      "name": "tool:fx",
      "state": "failed"
     }
    ]
   },
   "stderr": [
-   "✗ Skipping fx: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz checksum is invalid"
+   "✗ Skipping fx: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz checksum is invalid"
   ],
   "stdout": []
  },
@@ -2187,7 +2187,7 @@
    ]
   },
   "stderr": [
-   "! Warning: keeping installed fx (fx-0.0.20-x86_64-unknown-linux-musl.tar.xz checksum is invalid; will retry next run)"
+   "! Warning: keeping installed fx (fx-0.0.21-x86_64-unknown-linux-musl.tar.xz checksum is invalid; will retry next run)"
   ],
   "stdout": []
  },
@@ -2218,7 +2218,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz checksum mismatch",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz checksum mismatch",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -2226,7 +2226,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-1 (x86_64-unknown-linux-musl) ...",
-   "✗ Skipping fx: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz checksum mismatch"
+   "✗ Skipping fx: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz checksum mismatch"
   ],
   "stdout": []
  },
@@ -2307,7 +2307,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz checksum mismatch",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz checksum mismatch",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -2315,7 +2315,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-2 (x86_64-unknown-linux-musl) ...",
-   "✗ Skipping fx: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz checksum mismatch"
+   "✗ Skipping fx: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz checksum mismatch"
   ],
   "stdout": []
  },
@@ -2346,7 +2346,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz checksum mismatch",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz checksum mismatch",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -2354,7 +2354,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-1 (x86_64-unknown-linux-musl) ...",
-   "✗ Skipping fx: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz checksum mismatch"
+   "✗ Skipping fx: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz checksum mismatch"
   ],
   "stdout": []
  },
@@ -2435,7 +2435,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz checksum mismatch",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz checksum mismatch",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -2443,7 +2443,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-2 (x86_64-unknown-linux-musl) ...",
-   "✗ Skipping fx: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz checksum mismatch"
+   "✗ Skipping fx: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz checksum mismatch"
   ],
   "stdout": []
  },
@@ -2474,7 +2474,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz download failed",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz download failed",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -2482,7 +2482,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-1 (x86_64-unknown-linux-musl) ...",
-   "✗ Skipping fx: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz download failed"
+   "✗ Skipping fx: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz download failed"
   ],
   "stdout": []
  },
@@ -2563,7 +2563,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz download failed",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz download failed",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -2571,7 +2571,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-2 (x86_64-unknown-linux-musl) ...",
-   "✗ Skipping fx: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz download failed"
+   "✗ Skipping fx: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz download failed"
   ],
   "stdout": []
  },
@@ -2602,7 +2602,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz does not contain exactly one fx binary",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz does not contain exactly one fx binary",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -2610,7 +2610,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-1 (x86_64-unknown-linux-musl) ...",
-   "✗ Skipping fx: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz does not contain exactly one fx binary"
+   "✗ Skipping fx: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz does not contain exactly one fx binary"
   ],
   "stdout": []
  },
@@ -2691,7 +2691,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz does not contain exactly one fx binary",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz does not contain exactly one fx binary",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -2699,7 +2699,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-2 (x86_64-unknown-linux-musl) ...",
-   "✗ Skipping fx: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz does not contain exactly one fx binary"
+   "✗ Skipping fx: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz does not contain exactly one fx binary"
   ],
   "stdout": []
  },
@@ -2730,7 +2730,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz does not contain exactly one fx binary",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz does not contain exactly one fx binary",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -2738,7 +2738,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-1 (x86_64-unknown-linux-musl) ...",
-   "✗ Skipping fx: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz does not contain exactly one fx binary"
+   "✗ Skipping fx: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz does not contain exactly one fx binary"
   ],
   "stdout": []
  },
@@ -2819,7 +2819,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz does not contain exactly one fx binary",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz does not contain exactly one fx binary",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -2827,7 +2827,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-2 (x86_64-unknown-linux-musl) ...",
-   "✗ Skipping fx: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz does not contain exactly one fx binary"
+   "✗ Skipping fx: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz does not contain exactly one fx binary"
   ],
   "stdout": []
  },
@@ -2858,7 +2858,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz does not contain exactly one fx binary",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz does not contain exactly one fx binary",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -2866,7 +2866,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-1 (x86_64-unknown-linux-musl) ...",
-   "✗ Skipping fx: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz does not contain exactly one fx binary"
+   "✗ Skipping fx: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz does not contain exactly one fx binary"
   ],
   "stdout": []
  },
@@ -2947,7 +2947,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz does not contain exactly one fx binary",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz does not contain exactly one fx binary",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -2955,7 +2955,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-2 (x86_64-unknown-linux-musl) ...",
-   "✗ Skipping fx: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz does not contain exactly one fx binary"
+   "✗ Skipping fx: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz does not contain exactly one fx binary"
   ],
   "stdout": []
  },
@@ -2986,7 +2986,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz could not extract fx",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz could not extract fx",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -2994,7 +2994,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-1 (x86_64-unknown-linux-musl) ...",
-   "✗ Skipping fx: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz could not extract fx"
+   "✗ Skipping fx: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz could not extract fx"
   ],
   "stdout": []
  },
@@ -3075,7 +3075,7 @@
    "schema": 1,
    "tasks": [
     {
-     "detail": "RuntimeError: install fx skipped: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz could not extract fx",
+     "detail": "RuntimeError: install fx skipped: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz could not extract fx",
      "name": "tool:fx",
      "state": "failed"
     }
@@ -3083,7 +3083,7 @@
   },
   "stderr": [
    "↓ Downloading fx release-2 (x86_64-unknown-linux-musl) ...",
-   "✗ Skipping fx: fx-0.0.20-x86_64-unknown-linux-musl.tar.xz could not extract fx"
+   "✗ Skipping fx: fx-0.0.21-x86_64-unknown-linux-musl.tar.xz could not extract fx"
   ],
   "stdout": []
  }

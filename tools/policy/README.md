@@ -11,12 +11,12 @@ stays recoverable after a harness is switched off. Runtime launch and probe
 guards read the switches directly. `opencode-go` controls the headless provider
 independently of the native `opencode` harness, while `pi` disables all SDK lanes.
 No enabled route means a blocked tier; generation never invents a replacement.
-`fx-worker` is an independent opt-in feature switch for the FX worker runtime:
+`fx-worker` is an independent feature switch for the FX worker runtime:
 with `fx`, `opencode-go` and `fx-worker` enabled, admission puts FX first on
 `scout`, `mechanic` and `worker`, followed by Codex, Pi OpenCode Go, Pi Vercel Token Pass and the
-terminal OpenRouter route. With the
-default `fx-worker: false`, generated routes match the Codex/Pi ladder and
-`expert` remains Pi-only. The `vercel-token-pass` switch independently controls the native Gateway provider for managed delegation; credentials must be the dedicated restricted key. `fx-worker` governs admission only: admitted FX
+terminal OpenRouter route. It is on by
+default; with `fx-worker: false`, generated routes match the Codex/Pi ladder.
+`expert` is always Pi-only. The `vercel-token-pass` switch independently controls the native Gateway provider for managed delegation; credentials must be the dedicated restricted key. `fx-worker` governs admission only: admitted FX
 sessions resume, steer and continue while `fx` and `opencode-go` stay enabled.
 
 `subagent-bridge` is an independent feature switch. When false, it

@@ -13,7 +13,7 @@ const USAGE = """    sh tools/code-mode/probe inventory           # read-only fa
     sh tools/code-mode/probe check --claude --native  # real interactive startup, no prompt sent
     sh tools/code-mode/probe check --tools       # agent-mail MCP and todo CLI pilots, loopback only
     sh tools/code-mode/probe check --pi          # Pi codemode in the installed runtime, loopback provider
-    sh tools/code-mode/probe check --fx          # FX 0.0.20 native composition, pinned binary and loopback provider
+    sh tools/code-mode/probe check --fx          # FX 0.0.21 native composition, pinned binary and loopback provider
     sh tools/code-mode/probe check --all         # every offline check except --pi and --fx, which need installed runtimes"""
 const KNOWN_FLAGS = ["--toggle", "--claude", "--native", "--tools", "--pi", "--fx", "--all"]
 const PI_CHECKS = [["codemode", "test_pi_codemode.mjs"], ["mail", "test_pi_mail.mjs"], ["subagents", "test_pi_subagents.mjs"], ["bench", "test_bench_pi.mjs"]]

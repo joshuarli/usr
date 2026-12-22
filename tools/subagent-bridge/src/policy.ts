@@ -12,8 +12,10 @@ export type { Effort } from "./tier-policy.ts"
 export type Executor = "codex" | "pi" | "fx"
 export type CliExecutor = Exclude<Executor, "pi">
 export type CliPin = { readonly model: string; readonly effort: Effort }
-export const FX_WORKER_RUNTIME_VERSION = "0.0.20" as const
-export type FxWorkerPin = CliPin & { readonly provider: "opencode-go"; readonly runtimeVersion: typeof FX_WORKER_RUNTIME_VERSION }
+export const FX_WORKER_RUNTIME_VERSION = "0.0.21"
+/** The shape of any persisted FX version, so a record admitted under an earlier release stays readable. */
+export const FX_VERSION = /^\d{1,4}\.\d{1,4}\.\d{1,4}$/
+export type FxWorkerPin = CliPin & { readonly provider: "opencode-go"; /** The FX release this pin was admitted under; only FX_WORKER_RUNTIME_VERSION can start or resume. */ readonly runtimeVersion: string }
 export type PiSelection = { readonly providerID: string; readonly id: string; readonly variant: Effort }
 export type PiDestinations = readonly [PiSelection, ...PiSelection[]]
 export type Route =
@@ -230,15 +232,15 @@ export const FX_NATIVE = {
 }
 export const FX_WORKER_TARGETS = {
   "darwin-arm64": {
-    binarySha256: "1e9e13be083845f21408c97aa54879cd883d6375db0ce62ac63f5c6af23362b1",
+    binarySha256: "dd461d7fc59a1bb9c5ce2be2c2da88ded36b106a4bdcb491d6a39305dfb67597",
     shell: "/bin/sh",
   },
   "linux-arm64": {
-    binarySha256: "eff5a4298b3908f3f1602cd7ec877947706b52ff9678a0aadb1ab873345f1adf",
+    binarySha256: "b4498250ac69aca70e6cecc450cb261e789aaaaf7903def1add8c3458dd2706e",
     shell: "/bin/bash",
   },
   "linux-x64": {
-    binarySha256: "afc339f108241e9da303720a3f9d2f71ca95caf809d793b3e00de50d5346443f",
+    binarySha256: "689b2a5a3158c272019575c345a5735f172e3e1e64352b5a851f5d6abed30845",
     shell: "/bin/bash",
   },
 } as const

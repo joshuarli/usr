@@ -116,7 +116,7 @@ The live runner records a per-session JSON line and a summary.
 
 ### FX native composition
 
-FX 0.0.20 is pinned in [`tools/subagent-bridge/experiment/fx/pin.json`](../subagent-bridge/experiment/fx/pin.json). `check --fx` uses a verified binary only:
+FX 0.0.21 is pinned in [`tools/subagent-bridge/experiment/fx/pin.json`](../subagent-bridge/experiment/fx/pin.json). `check --fx` uses a verified binary only:
 
 - `$HOME/.local/bin/fx` when its SHA-256 matches the pin (the sync-installed path);
 - otherwise `.work/tmp/fx-spike/<target>/installed-home/.local/bin/fx`, installed by `TMPDIR="$PWD/.work/tmp" node tools/subagent-bridge/experiment/fx/spike.mjs --setup`.

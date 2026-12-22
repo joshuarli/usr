@@ -24,7 +24,7 @@ test("disabled direct process launchers fail before opening output or probing ex
   try {
     const fx = makeFxAdapter({ home: root, binary: "/absent/fx", binarySha256: "0".repeat(64),
       provider: "fixture", shell: "/bin/sh", transport: "cli" }, NO_HARNESSES)
-    const selection = { model: "fixture", effort: "high", provider: "fixture", runtimeVersion: "0.0.20" } as const
+    const selection = { model: "fixture", effort: "high", provider: "fixture", runtimeVersion: "0.0.21" } as const
     assert.equal(fx.available(selection), false)
     assert.throws(() => fx.start({ ...request, selection }), /FX is disabled in harnesses.json/)
     assert.throws(() => fx.preflightResume({ ...request, selection, resume: "invalid" }), /FX is disabled in harnesses.json/)
@@ -41,7 +41,7 @@ test("the FX adapter stays off without the FX runtime switches", () => {
     ] as const) {
       const fx = makeFxAdapter({ home: root, binary: "/absent/fx", binarySha256: "0".repeat(64),
         provider: "fixture", shell: "/bin/sh", transport: "cli" }, switches)
-      const selection = { model: "fixture", effort: "high", provider: "fixture", runtimeVersion: "0.0.20" } as const
+      const selection = { model: "fixture", effort: "high", provider: "fixture", runtimeVersion: "0.0.21" } as const
       assert.equal(fx.available(selection), false)
       assert.throws(() => fx.start({ ...request, selection }), message)
       assert.throws(() => fx.preflightResume({ ...request, selection, resume: "invalid" }), message)
@@ -87,7 +87,7 @@ test("global bridge switch blocks direct adapters while native harnesses and pro
   try {
     const fx = makeFxAdapter({ home: root, binary: "/absent/fx", binarySha256: "0".repeat(64),
       provider: "fixture", shell: "/bin/sh", transport: "cli" }, switches)
-    const selection = { model: "fixture", effort: "high", provider: "fixture", runtimeVersion: "0.0.20" } as const
+    const selection = { model: "fixture", effort: "high", provider: "fixture", runtimeVersion: "0.0.21" } as const
     assert.equal(fx.available(selection), false)
     assert.throws(() => fx.start({ ...request, selection }), /subagent-bridge is disabled/)
     assert.throws(() => fx.preflightResume({ ...request, selection, resume: "invalid" }), /subagent-bridge is disabled/)

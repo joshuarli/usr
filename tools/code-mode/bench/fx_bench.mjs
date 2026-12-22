@@ -17,7 +17,7 @@ const USAGE = [
   "pi-conventional, pi-hybrid, fx-conventional and fx-shell-composed.",
   "Providers are scripted loopback fixtures; the report measures local execution, requests and tool-result bytes only.",
   "It does not measure model quality, token cost or inference speed. --reps (default 8) must be a multiple of 4.",
-  "FX_BINARY must match the checked-in 0.0.20 release pin. --pi-runtime defaults to USR_PI_RUNTIME_DIR or",
+  "FX_BINARY must match the checked-in 0.0.21 release pin. --pi-runtime defaults to USR_PI_RUNTIME_DIR or",
   "~/.local/share/pi-runtime/current. Exit status: 0 measured, 1 rejected trial or run failure, 2 usage or refusal.",
 ].join("\n");
 

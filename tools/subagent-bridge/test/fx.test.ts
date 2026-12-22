@@ -38,7 +38,7 @@ test("Scratch.close ends its children and removes the tree they are still writin
   }
 })
 
-const selection: FxSelection = { model: "fixture-model", effort: "high", provider: "fixture", runtimeVersion: "0.0.20" }
+const selection: FxSelection = { model: "fixture-model", effort: "high", provider: "fixture", runtimeVersion: "0.0.21" }
 function fixture(t: TestContext, behavior = "success", wallMs: number | null = 5000, maxSteps?: number,
   overrides?: { pin?: FxSelection; binarySha256?: string }) {
   const scratch = new Scratch()
@@ -47,7 +47,7 @@ function fixture(t: TestContext, behavior = "success", wallMs: number | null = 5
   const repo = scratch.repo(), binary = join(scratch.path, "fake-fx")
   const source = `#!${process.execPath}
 const fs=require('node:fs'),p=require('node:path');
-if(process.argv.includes('--version')){console.log('0.0.20');process.exit(0)}
+if(process.argv.includes('--version')){console.log('0.0.21');process.exit(0)}
 const args=process.argv.slice(2),id='native-fixture',dir=p.join(process.env.FX_HOME,'sessions/v2',id);
 fs.mkdirSync(p.join(process.env.FX_HOME,'sessions/v2/.tmp'),{recursive:true});fs.writeFileSync(p.join(process.env.FX_HOME,'sessions/v2/index.jsonl'),'');fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(p.join(dir,'log.jsonl'),JSON.stringify({v:1,kind:'session_created',id,workspace:process.cwd(),role:'root'})+'\\n');
 const mode=${JSON.stringify(behavior)}==='hold-once'&&args.includes('--resume')?'success':${JSON.stringify(behavior)}==='hold-once'?'hold':${JSON.stringify(behavior)};
@@ -88,7 +88,7 @@ test("native delegation suppresses the FX version subprocess", t => {
   t.after(() => scratch.close())
   try {
     const binary = join(scratch.path, "fake-fx"), marker = join(scratch.path, "version-probed")
-    const source = `#!/bin/sh\nprintf probed > '${marker}'\nprintf '0.0.20\\n'\n`
+    const source = `#!/bin/sh\nprintf probed > '${marker}'\nprintf '0.0.21\\n'\n`
     writeFileSync(binary, source, { mode: 0o755 })
     const fx = makeFxAdapter({ transport: "cli", shell: "/bin/sh", binary,
       binarySha256: createHash("sha256").update(source).digest("hex"), home: scratch.path,
@@ -100,6 +100,7 @@ test("native delegation suppresses the FX version subprocess", t => {
     delete process.env.USR_DELEGATION
     assert.equal(fx.available(selection), true)
     assert.equal(readFileSync(marker, "utf8"), "probed")
+    assert.equal(fx.available({ ...selection, runtimeVersion: "0.0.20" }), false, "a pin admitted under an earlier release cannot run")
   } finally {
     if (old === undefined) delete process.env.USR_DELEGATION
     else process.env.USR_DELEGATION = old
@@ -111,7 +112,7 @@ test("FX supervision binds final JSON to actual exit and resumes only the record
   const result = await ended(run)
   assert.equal(result.state, "succeeded")
   const resume = result.result!.sessionId!
-  assert.match(resume, /^fx:0\.0\.20:/)
+  assert.match(resume, /^fx:0\.0\.21:/)
   assert.throws(() => f.fx.start({ ...f.request, directory: f.repo.root, resume }), /worktree\/pin mismatch/)
   assert.throws(() => f.fx.start({ ...f.request, selection: { ...selection, effort: "low" }, resume }), /pin mismatch/)
   const next = f.fx.start({ ...f.request, resume })
@@ -154,7 +155,7 @@ test("a mismatched FX native session remains unknown and retains the shared work
   const bad = structuredClone(wire)
   if (bad.execution.kind !== "process" || bad.execution.executor !== "fx") throw new Error("missing FX")
   const invalid = { ...bad, execution: { ...bad.execution, selection: { ...bad.execution.selection, runtimeVersion: "unknown" } } }
-  assert.throws(() => decodeSession(invalid, f.repo.cwd, admitted.session_id), /Unsupported persisted FX version/)
+  assert.throws(() => decodeSession(invalid, f.repo.cwd, admitted.session_id), /Invalid persisted FX version/)
   assert.equal(git(f.repo.cwd, "status", "--porcelain"), "")
 })
 
@@ -324,7 +325,7 @@ function envProbeFixture(t: TestContext, configure?: (scratch: Scratch) => Parti
   const repo = scratch.repo(), binary = join(scratch.path, "fake-fx")
   const source = `#!${process.execPath}
 const fs=require('node:fs'),p=require('node:path');
-if(process.argv.includes('--version')){console.log('0.0.20');process.exit(0)}
+if(process.argv.includes('--version')){console.log('0.0.21');process.exit(0)}
 const id='native-fixture',dir=p.join(process.env.FX_HOME,'sessions/v2',id);
 fs.mkdirSync(p.join(process.env.FX_HOME,'sessions/v2/.tmp'),{recursive:true});fs.writeFileSync(p.join(process.env.FX_HOME,'sessions/v2/index.jsonl'),'');fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(p.join(dir,'log.jsonl'),JSON.stringify({v:1,kind:'session_created',id,workspace:process.cwd(),role:'root'})+'\\n');
 fs.writeFileSync(p.join(process.env.FX_HOME,'probe.json'),JSON.stringify({path:process.env.PATH,secret:process.env.PILOT_TEST_SECRET??null,scoped:process.env.USR_SCOPED_WORKER??null}));
@@ -741,7 +742,7 @@ function acpFixture(t: TestContext, behavior: string, wallMs = 5000, delegation?
   const repo = scratch.repo(), binary = join(scratch.path, "fake-fx-acp")
   const source = `#!${process.execPath}
 const fs=require('node:fs'),p=require('node:path');
-if(process.argv.includes('--version')){console.log('0.0.20');process.exit(0)}
+if(process.argv.includes('--version')){console.log('0.0.21');process.exit(0)}
 const mode=${JSON.stringify(behavior)},home=process.env.FX_HOME,args=process.argv.slice(2);
 const model=args[args.indexOf('--model')+1],effort=args[args.indexOf('--effort')+1];
 const send=m=>process.stdout.write(JSON.stringify({jsonrpc:'2.0',...m})+'\\n');
@@ -753,7 +754,7 @@ function appendCalls(rows){const log=p.join(home,'sessions/v2',sid,'log.jsonl');
 function config(){return[{id:'provider',currentValue:'fixture'},{id:'model',currentValue:mode==='wrong-pin'?'other-model':model},{id:'effort',currentValue:effort}]}
 let prompt=null;
 function handle(m){
-  if(m.method==='initialize')return send({id:m.id,result:{protocolVersion:1,agentInfo:{name:'fx',version:'0.0.20'}}});
+  if(m.method==='initialize')return send({id:m.id,result:{protocolVersion:1,agentInfo:{name:'fx',version:'0.0.21'}}});
   if(m.method==='session/new'){open('acp-native');return send({id:m.id,result:{sessionId:'acp-native',configOptions:config()}})}
   if(m.method==='session/resume'){if(!fs.existsSync(p.join(home,'sessions/v2',m.params.sessionId)))return send({id:m.id,error:{code:-32602,message:'Session not found'}});open(m.params.sessionId);return send({id:m.id,result:{configOptions:config()}})}
   if(m.method==='session/prompt'){prompt=m.id;

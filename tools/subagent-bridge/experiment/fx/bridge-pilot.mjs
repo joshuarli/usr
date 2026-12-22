@@ -3,7 +3,7 @@ import { createServer } from 'node:http'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { FIXTURE_SELECTION, FIXTURE_PORT, qualificationBridge } from './bridge.ts'
+import { FIXTURE_SELECTION, qualificationBridge } from './bridge.ts'
 import { requirePin } from './pin.mjs'
 import { FX_DEFAULT_MAX_STEPS, makeFxAdapter } from '../../src/fx.ts'
 import { dispatch } from '../../src/server.ts'
@@ -19,7 +19,8 @@ export async function bridgePilot(binary, scratch, options = {}) {
   const arithmeticAtBase = 'def add(a, b):\n    return a - b\n'
   git('init', '-q'); git('config', 'user.name', 'Fixture'); git('config', 'user.email', 'fixture@example.com')
   writeFileSync(join(repo, 'arithmetic.py'), arithmeticAtBase)
-  writeFileSync(join(repo, 'check.py'), 'import sys\nfrom arithmetic import add\nassert add(2, 3) == 5\nif sys.argv[1] == "strings": assert add("2", "3") == 5\nprint("check passed")\n')
+  // Python would reuse stale bytecode for a same-size source rewritten within one mtime second.
+  writeFileSync(join(repo, 'check.py'), 'import sys\nsys.dont_write_bytecode = True\nfrom arithmetic import add\nassert add(2, 3) == 5\nif sys.argv[1] == "strings": assert add("2", "3") == 5\nprint("check passed")\n')
   writeFileSync(join(repo, '.gitignore'), '__pycache__/\n')
   if (transport === 'acp') {
     writeFileSync(join(repo, '.fx.json'), JSON.stringify({ permission_mode: 'full-access', permission: { '*': 'allow' }, max_agent_steps: 0 }))
@@ -41,8 +42,8 @@ export async function bridgePilot(binary, scratch, options = {}) {
       res.writeHead(200, { 'content-type': 'text/event-stream' }); res.end('data: ' + JSON.stringify({ id: 'fixture', object: 'chat.completion.chunk', model: 'fixture-model', choices: [{ index: 0, delta, finish_reason: call ? 'tool_calls' : 'stop' }], usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 } }) + '\n\ndata: [DONE]\n\n')
     } catch (error) { providerError = error; res.writeHead(400); res.end('fixture rejected request') }
   })
-  await new Promise((r, reject) => server.once('error', reject).listen(FIXTURE_PORT, '127.0.0.1', r))
-  const connection = { protocol: 'openai-chat-completions', base_url: `http://127.0.0.1:${FIXTURE_PORT}/v1`, auth: { type: 'none' }, model_metadata: { 'fixture-model': { context_window: 32768, max_output_tokens: 2048, supports_tool_use: true, reasoning_efforts: { high: { reasoning_effort: 'high' } } } } }
+  await new Promise((r, reject) => server.once('error', reject).listen(0, '127.0.0.1', r))
+  const connection = { protocol: 'openai-chat-completions', base_url: `http://127.0.0.1:${server.address().port}/v1`, auth: { type: 'none' }, model_metadata: { 'fixture-model': { context_window: 32768, max_output_tokens: 2048, supports_tool_use: true, reasoning_efforts: { high: { reasoning_effort: 'high' } } } } }
   const fx = makeFxAdapter({ transport, shell: requirePin().shell, binary, binarySha256: requirePin().binary_sha256, home, provider: FIXTURE_SELECTION.provider, connection, wallMs: 15000 })
   const bridge = qualificationBridge(fx), owner = new OwnerManager(bridge), ids = []
   await owner.ensureRepo(repo)
@@ -67,8 +68,7 @@ export async function bridgePilot(binary, scratch, options = {}) {
   const sessionPath = id => join(repo, '.work/worker-bridge', id + '.json')
   const runOf = id => decodeSession(JSON.parse(readFileSync(sessionPath(id), 'utf8')), cwd, id).execution.run
   const nativeId = id => JSON.parse(readFileSync(runOf(id).output + '.native.json', 'utf8')).session_id
-  // Writing same-size sources within one mtime second lets Python reuse stale bytecode.
-  const reset = () => { writeFileSync(join(cwd, 'arithmetic.py'), arithmeticAtBase); rmSync(join(cwd, '__pycache__'), { recursive: true, force: true }) }
+  const reset = () => writeFileSync(join(cwd, 'arithmetic.py'), arithmeticAtBase)
   async function admit(title, tier = 'worker', jobScope = scope, target = bridge) {
     const admitted = await dispatch(target, { name: 'start', cwd, title, tier, scope: jobScope, brief: title })
     ids.push(admitted.session_id); return admitted
@@ -166,7 +166,6 @@ export async function bridgePilot(binary, scratch, options = {}) {
     // Failed tool, then recovery within the same turn.
     reset()
     assert.throws(() => execFileSync('python3', ['check.py', 'numbers'], { cwd, stdio: 'pipe' }), 'failed-tool recovery fixture must start from a failing check')
-    rmSync(join(cwd, '__pycache__'), { recursive: true, force: true })
     requests = []; calls = [['shell', { action: 'run', command: 'python3 check.py numbers' }], ['write_file', { path: 'arithmetic.py', content: 'def add(a, b):\n    return a + b\n' }], ['shell', { action: 'run', command: 'python3 check.py numbers' }]]; final = 'PROOF: python3 check.py numbers exited 0 after the first run failed'
     const recovering = await admit('failed tool recovery fixture')
     const recovered = await settled(recovering.session_id)
@@ -269,7 +268,6 @@ export async function bridgePilot(binary, scratch, options = {}) {
     assert.equal(git('-C', cwd, 'status', '--porcelain'), '')
     requests = []; calls = [['read_file', { path: 'arithmetic.py' }], ['write_file', { path: 'arithmetic.py', content: 'def add(a, b):\n    return a + b\n' }], ['shell', { action: 'run', command: 'python3 check.py numbers' }]]; final = 'PROOF: python3 check.py numbers exited 0 with check passed'
     assert.throws(() => execFileSync('python3', ['check.py', 'numbers'], { cwd, stdio: 'pipe' }))
-    rmSync(join(cwd, '__pycache__'), { recursive: true, force: true })
     const worker = await start('Fix arithmetic.add for numeric arguments and run python3 check.py numbers.', 'worker', scope)
     execFileSync('python3', ['check.py', 'numbers'], { cwd }); assert.throws(() => execFileSync('python3', ['check.py', 'strings'], { cwd, stdio: 'pipe' }))
     const savedPath = join(repo, '.work/worker-bridge', worker.admitted.session_id + '.json')

@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url"
 import { processStartTime, processIdentity, workerAlive, type CommandRun, type CommandResult } from "./process-run.ts"
 import { plannedCommand, type LaunchRequest } from "./launch.ts"
 import { isRecord } from "./scope.ts"
-import { isBannedModel, type CliPin } from "./policy.ts"
+import { FX_VERSION, FX_WORKER_RUNTIME_VERSION, isBannedModel, type CliPin } from "./policy.ts"
 import { contributorAllowed, contributorModel } from "./worker-env.ts"
 import { deadlineTimeout } from "./steer-deadline.ts"
 import { CHILD_SERVER, CHILD_TOOLS, cancelChildRun, childConfigPath, childTerminal, childrenQuiescent, readChildLedger, type FxChildConfig, type FxChildLimits } from "./fx-children.ts"
@@ -28,7 +28,7 @@ function budgetLimit(value: unknown, name: string, max: number): number {
     throw new Error(`Invalid FX ${name} budget: must be an integer between 1 and ${String(max)}`)
   return value as number
 }
-export type FxSelection = CliPin & { readonly provider: string; readonly runtimeVersion: "0.0.20" }
+export type FxSelection = CliPin & { readonly provider: string; readonly runtimeVersion: string }
 export type FxLaunch = Omit<LaunchRequest, "selection"> & {
   readonly selection: FxSelection
   /** Exact child pins from the root's admitted policy; only honored for an ACP adapter with delegation enabled. */
@@ -87,10 +87,11 @@ function jobFor(run: CommandRun): Job {
   const value = read(run.output + ".job.json")
   if (!isRecord(value) || typeof value.nonce !== "string" || typeof value.cwd !== "string" || typeof value.fxHome !== "string" || (value.output !== run.output || value.errors !== run.errors) || !isRecord(value.selection)) throw new Error("Invalid FX admission record")
   const selection = value.selection
-  if (typeof selection.model !== "string" || !selection.model || typeof selection.provider !== "string" || !selection.provider || selection.runtimeVersion !== "0.0.20" || !["low", "medium", "high", "xhigh", "max"].includes(String(selection.effort)) || !isAbsolute(value.cwd) || !isAbsolute(value.fxHome)) throw new Error("Invalid FX identity/pin record")
+  if (typeof selection.model !== "string" || !selection.model || typeof selection.provider !== "string" || !selection.provider || typeof selection.runtimeVersion !== "string" || !FX_VERSION.test(selection.runtimeVersion) || !["low", "medium", "high", "xhigh", "max"].includes(String(selection.effort)) || !isAbsolute(value.cwd) || !isAbsolute(value.fxHome)) throw new Error("Invalid FX identity/pin record")
   return { ...(value as Job), transport: value.transport === "acp" ? "acp" : "cli" }
 }
 const SESSION_ID = /^[a-zA-Z0-9_-]{1,128}$/
+const RESUME_PREFIX = `fx:${FX_WORKER_RUNTIME_VERSION}:`
 function nativeSession(job: Job): string | null {
   try {
     const sessions = join(job.fxHome, "sessions/v2")
@@ -111,7 +112,7 @@ function boundSession(job: Job, id: string): string | null {
   } catch { return null }
 }
 function token(job: Job, id: string): string {
-  return "fx:0.0.20:" + Buffer.from(JSON.stringify({ cwd: job.cwd, fxHome: job.fxHome, selection: job.selection, ...(job.maxSteps === undefined ? {} : { maxSteps: job.maxSteps }), id })).toString("base64url")
+  return `fx:${job.selection.runtimeVersion}:` + Buffer.from(JSON.stringify({ cwd: job.cwd, fxHome: job.fxHome, selection: job.selection, ...(job.maxSteps === undefined ? {} : { maxSteps: job.maxSteps }), id })).toString("base64url")
 }
 /** The ACP supervisor publishes the session it opened; only that exact identity is ever used. */
 function acpSession(run: CommandRun, job: Job): string | null {
@@ -249,7 +250,7 @@ export function makeFxAdapter(options: FxOptions, switches?: HarnessSwitches) {
   }
   function available(selection: FxSelection): boolean {
     if (!bridgeDelegationEnabled(switches) || !fxRuntimeEnabled(switches)) return false
-    if (isBannedModel(selection.model) || selection.provider !== options.provider || selection.runtimeVersion !== "0.0.20") return false
+    if (isBannedModel(selection.model) || selection.provider !== options.provider || selection.runtimeVersion !== FX_WORKER_RUNTIME_VERSION) return false
     try { return createHash("sha256").update(readFileSync(options.binary)).digest("hex") === options.binarySha256 && execFileSync(options.binary, ["--version"], { env, encoding: "utf8", timeout: deadlineTimeout(5000) }).trim() === selection.runtimeVersion } catch { return false }
   }
   function admitted(request: Omit<FxLaunch, "prompt">, delegating: boolean, stepsOverride?: number): { cwd: string; settings: string; maxSteps: number } {
@@ -272,8 +273,8 @@ export function makeFxAdapter(options: FxOptions, switches?: HarnessSwitches) {
   function preflightResume(request: Omit<FxLaunch, "prompt"> & { resume: string }): { cwd: string; settings: string; fxHome: string; resume: string; maxSteps: number } {
     assertBridgeEnabled(switches)
     assertFxRuntimeEnabled(switches)
-    if (!request.resume.startsWith("fx:0.0.20:")) throw new Error("Unsupported FX resume token")
-    const saved: unknown = JSON.parse(Buffer.from(request.resume.slice("fx:0.0.20:".length), "base64url").toString("utf8"))
+    if (!request.resume.startsWith(RESUME_PREFIX)) throw new Error("Unsupported FX resume token")
+    const saved: unknown = JSON.parse(Buffer.from(request.resume.slice(RESUME_PREFIX.length), "base64url").toString("utf8"))
     const savedHome = isRecord(saved) && typeof saved.fxHome === "string" && saved.fxHome.startsWith(request.logDirectory + "/") ? saved.fxHome : null
     const tokenSteps = isRecord(saved) && saved.maxSteps !== undefined ? budgetLimit(saved.maxSteps, "step", FX_MAX_STEPS) : undefined
     const requestedSteps = request.budget?.maxSteps === undefined ? undefined : budgetLimit(request.budget.maxSteps, "step", FX_MAX_STEPS)

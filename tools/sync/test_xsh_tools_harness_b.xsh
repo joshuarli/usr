@@ -465,7 +465,7 @@ pure fx_triple(platform: rig.Platform) -> Str {
 }
 
 proc fx_asset(c: xp.Case) -> Result[Str, Error] {
-  Ok(f"fx-0.0.20-{fx_triple(rig.platform_of(c)?)}.tar.xz")
+  Ok(f"fx-0.0.21-{fx_triple(rig.platform_of(c)?)}.tar.xz")
 }
 
 proc fx_stem(c: xp.Case) -> Result[Str, Error] {
@@ -1623,7 +1623,7 @@ proc a_newer_release_without_this_platform_is_skipped_and_a_pin_stays_strict(c: 
   let _ = fx_release(c, "release-2")?
   rig.feed(c, "laputa-systems/fx", [["release-2", "2026-01-03T00:00:00Z"], ["release-1", "2026-01-02T00:00:00Z"]])?
   rig.unserve(c, f"{FX_BASE}/release-2/{asset}")?
-  rig.sums(c, f"{FX_BASE}/release-2", listed("fx-0.0.20-x86_64-unknown-linux-musl.tar.xz", ZEROS))?
+  rig.sums(c, f"{FX_BASE}/release-2", listed("fx-0.0.21-x86_64-unknown-linux-musl.tar.xz", ZEROS))?
   rig.put(c, f"{FX_BASE}/release-1/{asset}", packed, {etag: "\"one\""})?
   let fell_back = step_unchecked(c, ["fx"], 0)?
   xp.has("skip line", fell_back.stderr.join(separator: "\n"), f"! fx: newest release release-2 has no {asset} for darwin/aarch64 (not in its SHA256SUMS); using release-1")?

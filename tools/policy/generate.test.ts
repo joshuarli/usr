@@ -41,7 +41,7 @@ test("a root route pin change propagates to the README table and JSON export, le
     const changed = outputs.filter(output => output.content !== output.previous)
     assert.deepEqual(changed.map(output => output.path), [JSON_PATH, "tools/subagent-bridge/README.md"])
     const table = changed.find(output => output.path === "tools/subagent-bridge/README.md")!
-    assert.ok(table.content.includes("| worker | FX `opencode-go/fixture-worker-model` (`high`, runtime `0.0.20`) |"))
+    assert.ok(table.content.includes("| worker | FX `opencode-go/fixture-worker-model` (`high`, runtime `0.0.21`) |"))
     const exported = JSON.parse(changed.find(output => output.path === JSON_PATH)!.content)
     assert.equal(exported.rootRoutes.worker[0].model, "fixture-worker-model")
     assert.deepEqual(exported.nativePi, ENABLED_POLICY.nativePi)
@@ -258,19 +258,19 @@ test("the enabled FX worker route comes first, ahead of Codex and Pi, with its p
       const fx = routes[0]!
       assert.deepEqual(fx, {
         executor: "fx", provider: "opencode-go", model: "deepseek-v4.1-flash",
-        effort: { scout: "low", mechanic: "high", worker: "high" }[tier], runtimeVersion: "0.0.20",
+        effort: { scout: "low", mechanic: "high", worker: "high" }[tier], runtimeVersion: "0.0.21",
       })
-      assert.ok(readme.includes(`FX \`opencode-go/deepseek-v4.1-flash\` (\`${fx.effort}\`, runtime \`0.0.20\`)`), tier)
+      assert.ok(readme.includes(`FX \`opencode-go/deepseek-v4.1-flash\` (\`${fx.effort}\`, runtime \`0.0.21\`)`), tier)
     }
-    assert.match(readme, /The opt-in FX worker runtime puts an FX route first on scout, mechanic and worker;/)
+    assert.match(readme, /The FX worker runtime puts an FX route first on scout, mechanic and worker;/)
     assert.deepEqual(ENABLED_POLICY.rootRoutes.expert.map(route => route.executor), ["pi", "pi"])
     const json = JSON.parse(outputs.find(output => output.path === JSON_PATH)!.content)
     assert.deepEqual(json.rootRoutes.worker[0], ENABLED_POLICY.rootRoutes.worker[0])
     assert.deepEqual(json.fxWorker.targets, POLICY.fxWorker.targets)
-    const disabledOutputs = renderOutputs(f.root, POLICY)
+    const disabledOutputs = renderOutputs(f.root, policyForHarnesses({ ...ALL_ENABLED, "fx-worker": false }))
     const disabledReadme = disabledOutputs.find(output => output.path === "tools/subagent-bridge/README.md")!.content
     assert.doesNotMatch(disabledReadme, /FX \`/)
-    assert.doesNotMatch(disabledReadme, /opt-in FX worker runtime/)
+    assert.doesNotMatch(disabledReadme, /FX worker runtime puts/)
   } finally { f.close() }
 })
 
@@ -749,7 +749,7 @@ const dimensions: Dimension[] = [
       p.rootRoutes[tier].find(route => route.executor === "fx")!.provider = "fixture-provider"
     } },
     { name: "FX " + tier + " worker route runtime", mutate: (p: MutablePolicy) => {
-      p.rootRoutes[tier].find(route => route.executor === "fx")!.runtimeVersion = "0.0.21"
+      p.rootRoutes[tier].find(route => route.executor === "fx")!.runtimeVersion = "9.9.9"
     } },
   ]),
   { name: "FX protocol", mutate: p => { p.fx.protocol = "invalid-protocol" }, rejects: /Invalid FX protocol/ },

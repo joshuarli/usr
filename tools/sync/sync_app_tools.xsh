@@ -260,7 +260,7 @@ proc install_muse(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
   Ok(sync_locked.Effect(claims: claims, removed: [], changed: true))
 }
 
-const FX_VERSION = "0.0.20"
+const FX_VERSION = "0.0.21"
 
 pure fx_platform(platform: Str, arch: Str) -> Str {
   match f"{platform}/{arch}" {

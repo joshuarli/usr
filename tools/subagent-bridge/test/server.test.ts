@@ -255,7 +255,7 @@ test("server FX wiring fails closed when the synced binary is missing or digest-
     const bin = join(home, ".local/bin")
     mkdirSync(bin, { recursive: true })
     const binary = join(bin, "fx")
-    writeFileSync(binary, "#!/bin/sh\nprintf '0.0.20\\n'\n", { mode: 0o755 })
+    writeFileSync(binary, "#!/bin/sh\nprintf '0.0.21\\n'\n", { mode: 0o755 })
     const env: NodeJS.ProcessEnv = { ...process.env, HOME: home, PATH: `${bin}:/usr/bin:/bin`, USR_OPENCODE_WORKER_TEST: "" }
     delete env.USR_NATIVE_PARENT
     delete env.OPENCODE_SESSION_ID
@@ -282,7 +282,7 @@ test("server FX wiring fails closed when the synced binary is missing or digest-
       assert.equal(mismatched.fx.backend, "fx")
       assert.equal(mismatched.fx.provider, "opencode-go")
       assert.equal(mismatched.fx.model, "deepseek-v4.1-flash")
-      assert.equal(mismatched.fx.runtimeVersion, "0.0.20")
+      assert.equal(mismatched.fx.runtimeVersion, "0.0.21")
       assert.equal(mismatched.fx.available, false)
       unlinkSync(binary)
       const missing = JSON.parse((await call(3, "tools/call", { name: "worker_model_check", arguments: { cwd, tier: "worker" } })).result.content[0].text)

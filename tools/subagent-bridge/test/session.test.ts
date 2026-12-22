@@ -25,7 +25,7 @@ const DEVIN_WORKER = { providerID: "devin", id: "swe-2.1", variant: "high" } as 
 const GO = { providerID: "opencode-go", id: "deepseek-v4.1-flash", variant: "high" } as const
 
 const PLAN = { kind: "codex-last", pi: [DEVIN_WORKER, GO], codex: CODEX } as const
-const FX_WORKER = { provider: "opencode-go", model: "deepseek-v4.1-flash", effort: "high", runtimeVersion: "0.0.20" } as const
+const FX_WORKER = { provider: "opencode-go", model: "deepseek-v4.1-flash", effort: "high", runtimeVersion: "0.0.21" } as const
 const PLAN_WITH_FX = { ...PLAN, fx: FX_WORKER } as const
 
 function baseSession(overrides: Partial<Session> = {}): Session {
@@ -243,13 +243,25 @@ test("codex-last records carry the optional FX worker route and reject mismatche
   assert.throws(() => decode(record({ plan: PLAN, execution: { kind: "process", executor: "fx", selection: FX_WORKER, run } })),
     /Execution leaves the admitted plan/)
   for (const [plan, message] of [
-    [{ ...PLAN_WITH_FX, fx: { ...FX_WORKER, runtimeVersion: "0.0.21" } }, /Unsupported persisted FX version/],
+    [{ ...PLAN_WITH_FX, fx: { ...FX_WORKER, runtimeVersion: "unknown" } }, /Invalid persisted FX version/],
     [{ ...PLAN_WITH_FX, fx: { ...FX_WORKER, provider: "other-provider" } }, /Unsupported persisted FX worker provider/],
     [{ ...PLAN_WITH_FX, fx: { ...FX_WORKER, model: "gemini-4-carbon-high" } }, /Prohibited persisted model/],
     [{ ...PLAN_WITH_FX, fx: { ...FX_WORKER, effort: "" } }, /Invalid persisted effort/],
   ] as const) {
     assert.throws(() => decode(record({ plan, execution: { kind: "transition", to: { executor: "codex", selection: CODEX } } })), message)
   }
+})
+
+test("a record admitted under an earlier FX release stays readable and keeps its pin", () => {
+  const plan = { ...PLAN_WITH_FX, fx: { ...FX_WORKER, runtimeVersion: "0.0.20" } }
+  const pi = roundTrip(record({ plan, execution: { kind: "pi", selection: GO, session_id: "ses_fixture" } }))
+  assert.deepEqual(pi.plan, plan)
+  assert.equal(backendOf(pi), "pi")
+  const fx = roundTrip(record({ plan, execution: { kind: "process", executor: "fx", selection: plan.fx, run } }))
+  assert.equal(backendOf(fx), "fx")
+  assert.deepEqual(targetOf(fx), { executor: "fx", selection: plan.fx })
+  assert.throws(() => decode(record({ plan, execution: { kind: "process", executor: "fx", selection: FX_WORKER, run } })),
+    /Execution leaves the admitted plan/)
 })
 
 test("lifecycle transitions cannot expose a previous receipt as an active run", () => {
