@@ -7,7 +7,7 @@ use xsh_test
 const ALL_COMMANDS = ["node", "npm", "dash", "shellcheck", "uvx", "busybox"]
 const PER_PUSH_XSH = ["xsh-json-text", "xsh-lock", "xsh-omp", "xsh-progress", "xsh-prepared", "xsh-capabilities", "xsh-bridge-worker", "xsh-auth", "xsh-pi-tasks", "xsh-host", "xsh-fleet",
                       "xsh-uninstall", "xsh-recovery", "xsh-rollback", "xsh-tools-bundles", "xsh-tools-harness-a", "xsh-tools-harness-b", "xsh-tools-node",
-                      "xsh-tools-pi", "xsh-tools-release", "xsh-ownership", "xsh-concurrency", "xsh-acquire", "xsh-links", "xsh-integration", "mail", "wol"]
+                      "xsh-tools-pi", "xsh-tools-release", "xsh-ownership", "xsh-concurrency", "xsh-acquire", "xsh-links", "xsh-integration", "mail", "wol", "policy-claim"]
 const SLOW_XSH = ["xsh-bridges", "xsh-doctor", "xsh-tools-archive"]
 const REPLAYED_XSH = ["xsh-auth", "xsh-bridges", "xsh-capabilities", "xsh-concurrency", "xsh-doctor", "xsh-fleet", "xsh-host", "xsh-integration", "xsh-json-text",
                       "xsh-links", "xsh-ownership", "xsh-pi-tasks", "xsh-prepared", "xsh-recovery", "xsh-rollback", "xsh-tools-archive", "xsh-tools-bundles",

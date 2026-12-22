@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { parseHarnessSwitches } from "../subagent-bridge/src/harnesses.ts"
 import { policyForHarnesses } from "../subagent-bridge/src/policy.ts"
-import { gateGenerate } from "./claim.ts"
+import { gateGenerate } from "./claim-gate.ts"
 import { renderOutputs, writeOutputs, type Output } from "./generate.ts"
 
 type ToggleSwitch = "subagent-bridge" | "devin-free" | "codex-bridge-worker" | "fx-worker"
