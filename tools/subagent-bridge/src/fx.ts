@@ -140,6 +140,21 @@ export function fxChildren(run: CommandRun): { quiescent: boolean; active: strin
   try { fxHome = jobFor(run).fxHome } catch { return { quiescent: true, active: [] } }
   return childrenQuiescent(fxHome, fxResult)
 }
+/**
+ * True when neither this root nor any child it spawned can still be running: no recorded identity is live,
+ * every spawn is accounted for, and no supervisor reported a process tree it could not confirm stopped.
+ */
+export function fxRunGone(run: CommandRun): boolean {
+  const gone = (candidate: CommandRun): boolean => {
+    if (workerAlive(candidate, false)) return false
+    if (!existsSync(candidate.output)) return true
+    const receipt = read(candidate.output)
+    return !isRecord(receipt) || receipt.transport !== "acp" || receipt.termination === "verified"
+  }
+  try {
+    return gone(run) && readChildLedger(jobFor(run).fxHome).children.every(child => child.spawn === "started" && child.run && gone(child.run))
+  } catch { return false }
+}
 /** Signal every non-terminal child of this root whose recorded process identity still matches. */
 export function cancelFxChildren(run: CommandRun): number {
   let fxHome: string
