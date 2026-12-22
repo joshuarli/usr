@@ -9,6 +9,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { hybridOwnerOps, makeHybridBridge, type Scope } from "./harness-fixtures.ts"
+import { HostBudgetBusyError } from "../src/admission.ts"
 import { stateDir, readStateDir } from "../src/git.ts"
 import { inspectStored } from "../src/inspect.ts"
 import { STEER_LIMIT, TURN_LIMIT_CONTINUATIONS, type ExecutionPlan } from "../src/session.ts"
@@ -771,6 +772,38 @@ test("parent can extend a session's attempt limit by at most two", async () => {
     m.done()
     await assert.rejects(bridge.resume(f.cwd, task.session_id, "fix", { extend_attempts: 1, extension_reason: "again" }), /extension limit/)
   } finally { f.close() }
+})
+
+test("a resume the host refuses costs no attempt and can be retried", async () => {
+  for (const executor of ["codex", "pi"] as const) {
+    const f = fixture()
+    try {
+      const m = fake(f.cwd)
+      let busy = false
+      const refuse = () => { if (busy) throw new HostBudgetBusyError("host budget busy") }
+      const bridge = makeHybridBridge(
+        piAdapter({ ...m.api, prompt: async input => { refuse(); return m.api.prompt(input) } }),
+        { ...m.command, start: request => { refuse(); return m.command.start(request) } },
+        executor === "pi" ? undefined : () => ({ kind: "leaf", target: { executor: "codex", selection: ROOT_PLANS.worker.codex } }))
+      if (executor === "pi") m.noCommand()
+      const task = await bridge.start(f.cwd, "fix", "worker", { ...f.scope, attempt_limit: 1 }, "Edit README")
+      m.done()
+      const before = await bridge.status(f.cwd, task.session_id)
+      assert.equal(before.backend, executor)
+      const lease = activeWorktreeOwner(stateDir(f.cwd), f.cwd)
+      const extension = { extend_attempts: 2, extension_reason: "Reviewed correction" }
+      busy = true
+      for (let i = 0; i < 3; i++)
+        await assert.rejects(bridge.resume(f.cwd, task.session_id, "fix", extension), HostBudgetBusyError)
+      assert.equal(activeWorktreeOwner(stateDir(f.cwd), f.cwd), lease)
+      const refused = await bridge.status(f.cwd, task.session_id)
+      assert.equal(refused.state, before.state)
+      assert.equal(refused.attempt_extensions, 0)
+      busy = false
+      await bridge.resume(f.cwd, task.session_id, "fix", extension)
+      assert.equal((await bridge.status(f.cwd, task.session_id)).attempt_extensions, 2)
+    } finally { f.close() }
+  }
 })
 
 test("Command turn cap continuation does not consume the normal retry budget", async () => {

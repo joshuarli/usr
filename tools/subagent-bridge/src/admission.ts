@@ -16,6 +16,10 @@ const ADMISSION_TIMEOUT_MS = 15_000
 export class HostBudgetBusyError extends Error {}
 /** The launcher refused the request for another reason or never finished it. Nothing started. */
 export class HostAdmissionError extends Error {}
+/** The host's admission launcher refused or never started the worker, so no route can start one now. */
+export function notAdmittedByHost(error: unknown): boolean {
+  return error instanceof HostBudgetBusyError || error instanceof HostAdmissionError
+}
 
 type Spawned = { readonly executable: string; readonly args: readonly string[]; readonly env: NodeJS.ProcessEnv }
 export type WorkerCommand =

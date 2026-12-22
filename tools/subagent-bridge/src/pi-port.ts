@@ -15,7 +15,7 @@ import { ensureTokenPassApiKey, tokenPassAuthMatches } from "./token-pass.ts"
 import { GO_TIER_MODELS, OPENROUTER_TIER_MODELS, TOKEN_PASS_TIER_MODELS, TOKEN_PASS_PROVIDER_ID, MAX_SUBAGENT_DEPTH } from "./tier-policy.ts"
 import { workerEnvironment } from "./worker-env.ts"
 import { processStartTime } from "./process-run.ts"
-import { awaitAdmission, workerCommand } from "./admission.ts"
+import { awaitAdmission, notAdmittedByHost, workerCommand } from "./admission.ts"
 
 type Result = {
   state: "succeeded" | "failed" | "cancelled" | "timed_out" | "unknown_or_interrupted"
@@ -447,7 +447,7 @@ export function piPort(testHooks: PiPortTestHooks = {}): PiPort {
       try {
         s.run = run(s, input.text, children, workerPath, prior, priorRunId)
       } catch (error) {
-        if (!prior) { s.admitting = false; save(s) }
+        if (!prior || notAdmittedByHost(error)) { s.admitting = false; save(s) }
         throw error
       }
       s.admitting = false
