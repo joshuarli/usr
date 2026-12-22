@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 247
+Next: 248
 
 ### USR-183 · P2 · Live XSH qualification covers only links and four tools, not apply, bridge or the default tool set
 
@@ -25,10 +25,19 @@ Next: 247
 
 - **Area:** Subagent bridge · host admission
 - **Where:** tools/subagent-bridge/src/admission.ts (`WORKER_BUDGET`); dotfiles/base/.local/bin/agent-admit; docs/host-admission.md
-- **Problem:** Every bridge worker reserves 4G, and a host without the experimental cgroup tree, such as the 1 GB boxes VM, admits everything without a limit. On Threadripper on 2026-12-22 the 32G pool was fully reserved while it used about 10G; the workers held 170M to 220M of anonymous memory each, and their leaves peaked at 312M to 1.3G.
-- **Recommendation:** Read each host's limits from iac inventory/hosts.toml, refuse work that does not fit, and keep memory reserved for managing the host. The limits cover sustained CPU as well as memory: boxes sustains about 0.14 of a core after a short burst, so it takes one lane that needs CPU even though a second would fit in memory. Choose the worker budget from measured peaks, including the builds and tests workers run in their own leaf, before lowering 4G. No new scheduler or daemon. Accept when the same command admits and refuses correctly on Threadripper and on boxes, and a full host refuses with exit 75 and starts nothing.
+- **Problem:** Every bridge worker reserves 4G, and a host without the experimental cgroup tree, such as the 1 GB boxes VM, admits everything without a limit. On Threadripper on 2026-12-22 the 32G pool was fully reserved while it used about 10G; the workers held 170M to 220M of anonymous memory each, and their leaves peaked at 312M to 1.3G. boxes has no cgroup filesystem mounted either, so limits alone would enforce nothing there.
+- **Recommendation:** Read each host's limits from iac inventory/hosts.toml, refuse work that does not fit, and keep memory reserved for managing the host. The limits can travel in tools/sync/hosts.json, which iac already renders from that file. Change iac and usr in one piece: iac takes no field that usr does not read. The limits cover sustained CPU as well as memory: boxes sustains about 0.14 of a core after a short burst, so it takes one lane that needs CPU even though a second would fit in memory. The second measured lane there (iac `3af2064`, 2026-12-22) took 8.5 minutes, 7.5 of them in tests, with under 240 MB of memory in use. 188 tests took 37 s and 20 s of user CPU from a full burst; once throttled, 124 of the same tests took 200 s and 146 s of user CPU, with almost no steal time reported. The guest cannot see its own throttling, so a check of load or CPU use there would admit too much: the limit has to be declared. Choose the worker budget from measured peaks, including the builds and tests workers run in their own leaf, before lowering 4G. No new scheduler or daemon. Accept when the same command admits and refuses correctly on Threadripper and on boxes, and a full host refuses with exit 75 and starts nothing.
 - **Fix with:** none
 - **Effort:** M
+
+### USR-247 · P3 · sweep runs git gc in repositories a running service owns
+
+- **Area:** Sweep · Git repositories
+- **Where:** tools/sweep/src/sweep_core.xsh (repository discovery and the `git gc` step)
+- **Problem:** `sweep` runs `git gc` in every repository under HOME, bare ones included. Niceforge serves its repositories from `~/d/nfl/forge/repositories/`, and refuses to start when one holds a file it does not expect. On 2026-12-22 a `git gc` at 00:33 left an empty `rr-cache` in `niceforge.git` and the instance refused to start with `unsafe_entry` until it was removed by hand. That sweep ran the `git gc` is likely from the time and the scope, not shown.
+- **Recommendation:** Skip a repository that carries a marker its owner sets, such as `gc.auto=0` in its own config, and let Niceforge set it on the repositories it serves. Accept when a sweep leaves such a repository byte-identical and still collects an ordinary one.
+- **Fix with:** root-cause
+- **Effort:** S
 
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
 
