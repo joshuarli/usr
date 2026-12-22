@@ -108,15 +108,6 @@ Next: 246
 - **Fix with:** single-source-of-truth
 - **Effort:** M
 
-### USR-238 · P3 · Bridge suite isolation canary sleeps 300 s and fails long full runs
-
-- **Area:** Delegation · subagent-bridge tests
-- **Where:** tools/subagent-bridge/test/suite-isolation.mjs:17
-- **Problem:** The isolation canary is a /bin/sleep 300 child, so a full bridge suite that runs longer than five minutes sees the canary gone and exits 1 even when every test passed (446 of 446 on 2026-12-20). A passing run then reads as a failure, and a real failure can be dismissed as the canary.
-- **Recommendation:** Keep the canary alive until the suite ends, for example a sleep that the harness kills on exit or one with no fixed duration, and assert it is still running at teardown.
-- **Fix with:** none
-- **Effort:** S
-
 ### USR-239 · P3 · pi-offline Muse host case fails under host load
 
 - **Area:** Pi · offline tests
