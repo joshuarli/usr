@@ -76,12 +76,11 @@ that checkout), and runs `install.sh` as root through `doas` or `sudo`. Run as
 root, it uses `~/usr` in the home of `USER_NAME` (default `josh`), which must
 already exist, and runs git as that user.
 
-If the short URL answers `error code: 1027`, the Cloudflare account has used up
-its daily Worker requests. Fetch the same script from GitHub instead:
-
-```sh
-wget -O - https://raw.githubusercontent.com/joshuarli/usr/main/host/setup.sh | sh
-```
+The short URL is a Cloudflare redirect rule on the `17166969.xyz` zone: a 302
+from `/setup.sh` to
+`https://raw.githubusercontent.com/joshuarli/usr/main/host/setup.sh`. A push to
+`main` therefore publishes the script, after GitHub's cache of a few minutes. It
+runs no Worker, so the account's daily Worker request limit does not affect it.
 
 `install.sh` first asks for the install type:
 
