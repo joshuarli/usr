@@ -62,7 +62,7 @@ proc help_is_complete_and_usage_errors_exit_two(rig: Rig) -> Result[Unit, Error]
     let shown = admit(rig, rig.scene, args)?
     xsh_test.same_int(json.encode(args)?, shown.code, 0)?
     xsh_test.has(json.encode(args)?, shown.out, "usage: agent-admit")?
-    xsh_test.has(json.encode(args)?, shown.out, "\nExamples:\n  agent-admit --session -- claude")?
+    xsh_test.has(json.encode(args)?, shown.out, "\nExamples:\n  agent-admit --class bench --name stuff-build")?
     xsh_test.has(json.encode(args)?, shown.out, "USR_ADMISSION=off")?
     xsh_test.has(json.encode(args)?, shown.out, "Maintained by Joshua Li: https://github.com/joshuarli/usr")?
   }
@@ -102,29 +102,6 @@ proc a_full_budget_refuses_without_running_the_command(rig: Rig) -> Result[Unit,
   same_list("budget", argv[2..6], ["--memory-max", "30G", "--pids-max", "64"])
 }
 
-proc sessions_join_a_leaf_they_already_run_in(rig: Rig) -> Result[Unit, Error] {
-  let unified = if p"/proc/self/cgroup".exists()? { [line for line in p"/proc/self/cgroup".read_text()?.lines() if line.starts_with("0::")] } else { [] }
-  if unified.len() != 1 {
-    print "SKIP this host has no unified cgroup hierarchy"
-    return Ok()
-  }
-  let path = unified[0].replace("0::", with: "")
-  let above = if path == "/" { "/" } else { Path(path).parent().display() }
-  let parent = if above == "/" { "" } else { above }
-  let scene = with_env(rig.scene, {USR_ADMISSION_TREE: f"/sys/fs/cgroup{parent}", USER_GIVEN: "joined"})
-  let joined = admit(rig, scene, ["--session"] + probe)?
-  xsh_test.same_int(joined.err, joined.code, 7)?
-  xsh_test.has("joined", joined.out, "|joined")?
-  same_list("launcher calls", launches(rig)?, [])
-}
-
-proc sessions_use_the_agent_preset(rig: Rig) -> Result[Unit, Error] {
-  let launched = xsh_test.exec_launched(env_argv(rig.scene) + ["/bin/sh", script.display(), "--session"] + probe, rig.root, limit: 10s)?
-  xsh_test.same_int(launched.run.err, launched.run.code, 7)?
-  same_list("session budget", launches(rig)?[0..7], ["--cgroup", f"{rig.tree}/agent/sh-{launched.pid}", "--memory-max", "6G",
-                                                     "--pids-max", "8192", "--"])
-}
-
 proc no_tree_or_the_opt_out_runs_directly(rig: Rig) -> Result[Unit, Error] {
   let ready = fp"{rig.root}/ready"
   let absent = with_env(rig.scene, {USR_ADMISSION_TREE: f"{rig.root}/absent", USER_GIVEN: "direct"})
@@ -146,8 +123,6 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "help-is-complete-and-usage-errors-exit-two" => help_is_complete_and_usage_errors_exit_two(rig)
     "the-command-starts-in-its-leaf-with-its-pid-and-environment" => the_command_starts_in_its_leaf_with_its_pid_and_environment(rig)
     "a-full-budget-refuses-without-running-the-command" => a_full_budget_refuses_without_running_the_command(rig)
-    "sessions-join-a-leaf-they-already-run-in" => sessions_join_a_leaf_they_already_run_in(rig)
-    "sessions-use-the-agent-preset" => sessions_use_the_agent_preset(rig)
     "no-tree-or-the-opt-out-runs-directly" => no_tree_or_the_opt_out_runs_directly(rig)
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
   }
@@ -155,8 +130,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
 
 let cases = if args.len() > 0 { args } else { [
   "help-is-complete-and-usage-errors-exit-two", "the-command-starts-in-its-leaf-with-its-pid-and-environment",
-  "a-full-budget-refuses-without-running-the-command", "sessions-join-a-leaf-they-already-run-in", "sessions-use-the-agent-preset",
-  "no-tree-or-the-opt-out-runs-directly",
+  "a-full-budget-refuses-without-running-the-command", "no-tree-or-the-opt-out-runs-directly",
 ] }
 var failures = 0
 for name in cases {

@@ -1067,7 +1067,7 @@ proc experimental_cgroup_service(rig: Rig) -> Result[Unit, Error] {
   let started = openrc_run(rig, box, "experimental-cgroup", conf, "start")?
   expect(started.code == 0, f"start exited {started.code}: {started.stderr}")?
   let top = "experimental"
-  for pair in [["memory.max", "24G"], ["memory.high", "22G"], ["memory.swap.max", "0"], ["cpu.weight", "50"], ["pids.max", "32768"],
+  for pair in [["memory.max", "32G"], ["memory.high", "28G"], ["memory.swap.max", "0"], ["cpu.weight", "50"], ["pids.max", "32768"],
                ["cgroup.subtree_control", "+cpu +memory +pids"], ["niceforge/memory.max", "16G"],
                ["niceforge/cgroup.subtree_control", "+cpu +memory +pids"]] {
     same(f"{top}/{pair[0]}", cgroup_text(box.root, f"{top}/{pair[0]}")?.trim(), pair[1])?
@@ -1102,7 +1102,7 @@ proc experimental_cgroup_service(rig: Rig) -> Result[Unit, Error] {
   let stopped = openrc_run(rig, box, "experimental-cgroup", conf, "stop")?
   expect(stopped.code == 0, f"stop exited {stopped.code}: {stopped.stderr}")?
   same("a task budget", cgroup_text(box.root, f"{top}/bench/job/memory.max")?.trim(), "2G")?
-  same("the limit after stop", cgroup_text(box.root, f"{top}/memory.max")?.trim(), "24G")?
+  same("the limit after stop", cgroup_text(box.root, f"{top}/memory.max")?.trim(), "32G")?
   print "ok: starting again changes nothing and stop leaves the tree and its tasks"
 
   let stranger = sand(rig, "experimental-cgroup-owner")?

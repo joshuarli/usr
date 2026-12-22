@@ -145,26 +145,6 @@ Next: 244
 - **Fix with:** root-cause
 - **Effort:** S
 
-### USR-242 · P3 · Decide the 6G session preset after Claude and Zig OOM group kills
-
-- **Area:** Host admission
-- **Where:** dotfiles/base/.local/bin/agent-admit (session_memory); docs/host-admission.md (Budgets and their evidence); docs/harness-lean.md (Launch shims)
-- **Problem:** The --session preset reserves 6G with memory.oom.group=1, so one OOM kills the whole leaf. On 2026-12-22 two Claude sessions in ~/repos/big-pile-of-zig were group-killed: one with claude itself at 5.8G anonymous in its 6G leaf, one with three zig compiler processes at about 5.9G. A quiet session still holds about 500M. Builds now belong in a bench leaf (big-pile-of-zig/AGENTS.md), but a long session alone can still reach the cap. The empty-leaf question from the same incident is not a launcher bug: smolrunners-launcher reaps unpopulated leaves older than 60s before admission sums.
-- **Recommendation:** Decide whether to raise the 6G session default (for example to 8G), keep 6G and rely on USR_SESSION_MEMORY_MAX per launch, or lower the default now that builds use bench leaves; record the choice and its evidence in docs/host-admission.md and docs/harness-lean.md.
-- **Fix with:** architect
-- **Effort:** S
-- **Blocked by:** owner: choose the default session memory budget
-
-### USR-243 · P3 · Decide whether to raise the 24G experimental cgroup tree cap on Threadripper
-
-- **Area:** Host admission
-- **Where:** host/alpine/services/experimental-cgroup (experimental_memory_max); docs/host-admission.md (Budgets and their evidence)
-- **Problem:** The experimental tree on Threadripper caps memory.max at 24G while the host has 60G RAM. On 2026-12-22 the tree reached 24G committed (niceforge 8G, one live 6G Claude session, a 10G bench leaf) and a 6G claude launch, then even a 64M probe, were refused with exit 75. The cap, not host memory, bounds all agent work, and docs/host-admission.md says raising it is an owner decision.
-- **Recommendation:** Decide whether to raise experimental_memory_max in /etc/conf.d/experimental-cgroup (for example to 32G or 40G) and update the cap and evidence in docs/host-admission.md, or keep 24G and accept that one session plus one build fills the tree.
-- **Fix with:** architect
-- **Effort:** S
-- **Blocked by:** owner: choose the experimental tree memory cap on Threadripper
-
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
 
 - **Area:** Skills
