@@ -111,12 +111,11 @@ export proc mac_packages_apply(context: Context) -> Result[Unit, Error] {
 }
 
 proc unbound_validator() -> Result[Path?, Error] {
-  if let found = on_path("unbound-checkconf")? { return Ok(found) }
   for directory in ["/usr/sbin", "/sbin", "/usr/local/sbin"] {
     let candidate = sync_inventory.host_path(f"{directory}/unbound-checkconf")?
     return Ok(candidate) when sync_inventory.runnable(candidate)
   }
-  Ok(null)
+  on_path("unbound-checkconf")
 }
 
 ## Whether this Linux host runs Alpine.
