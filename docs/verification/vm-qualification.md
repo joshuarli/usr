@@ -100,8 +100,12 @@ graphical tty1 session.
   fetches the live URL and requires byte-for-byte equality with
   `host/setup.sh`. Deployed 2026-12-20 (`deployed_on` 09:31:34Z,
   version `8e9c09537a514c4b91cc6426ed0e0754` via `cf workers get`).
-  From this host the zone returns Cloudflare error 1027 (browser
-  signature check) on every fetch, including browser User-Agents, so
-  the parity check cannot run from here until the WAF rule is relaxed
-  for this egress; the bundle was built byte-identically from
-  `host/setup.sh` via `jaq -Rs` in both deploys.
+  That deploy predates `97e2b977`, which changed `host/setup.sh`, so
+  the published copy was stale on 2026-12-22. The URL answered error
+  1027 (HTTP 429) on both dates: the account's Workers Free plan
+  allows 100,000 requests a day across all its Workers, and the
+  registry routes use them up. No WAF rule is involved. The URL and the
+  parity check work again only after the 00:00 UTC reset, until the
+  quota runs out.
+  `https://raw.githubusercontent.com/joshuarli/usr/main/host/setup.sh`
+  serves the current file without the Worker.
