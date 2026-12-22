@@ -71,5 +71,5 @@ try {
 } finally {
   if (host) await host.close();
   bridge.close();
-  rmSync(agent, { recursive: true, force: true });
+  rmSync(agent, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
 }
