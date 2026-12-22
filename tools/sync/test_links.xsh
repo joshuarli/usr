@@ -625,12 +625,10 @@ proc t69(c: xp.Case) -> Result[Unit, Error] {
   let state = fp"{c.root}/state"
   let w = owning(w0, fp"{state}/owned")
   put(w, ".tracked")?
-  state.mkdir()?
   let plan = plan_of(w)?
-  sync_ownership.set_directory_mode(state, 0o500)?
-  defer { sync_ownership.set_directory_mode(state, 0o700)? }
+  state.symlink(to: fp"{c.root}/absent/state")?
   match apply(w, plan) {
-    Ok(_) => xp.fail("a journal write into a read-only directory succeeded")?
+    Ok(_) => xp.fail("a journal write through a dangling directory link succeeded")?
     Err(failure) => raised("apply", failure, "OSError", "")?
   }
   xp.same_json("home", names_in(w.home)?, [])
