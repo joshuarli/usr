@@ -1,4 +1,4 @@
-import { cancelFxChildren, fxBudget, fxChildren, fxResult, type FxAdapter, type FxSelection } from "./fx.ts"
+import { cancelFxChildren, fxBudget, fxChildren, fxResult, fxRunGone, type FxAdapter, type FxSelection } from "./fx.ts"
 import type { PiAdapter } from "./pi-adapter.ts"
 import { randomUUID } from "node:crypto"
 import { execFileSync } from "node:child_process"
@@ -1067,6 +1067,18 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
           note: unadmitted
             ? "No worker was admitted; the worktree lease is released and the worktree is left untouched."
             : "Worker already ended at a provider usage limit with partial edits; the worktree lease is released and the edits are left untouched. Preserve the work before dispatching again." }
+      }
+      if (!ownerMode && state === "unknown_or_interrupted") {
+        const run = processRun(s), leaseDir = stateDir(s.cwd)
+        const kept = run && executorOf(s) === "fx" && !fxRunGone(run)
+          ? "part of its FX process tree is live or was not confirmed stopped"
+          : git(s.cwd, "status", "--porcelain", "--untracked-files=all") !== ""
+            ? "the worktree has uncommitted changes; commit or remove them, then cancel again" : null
+        const released = kept === null && activeWorktreeOwner(leaseDir, s.cwd) === s.id && releaseWorktree(leaseDir, s.cwd, s.id)
+        return { session_id: s.id, interrupted: false, released,
+          note: kept === null
+            ? "The run ended without a result and no recorded process is live; the worktree is clean and holds no lease for this session."
+            : "The run ended without a result, but the worktree lease is kept: " + kept + "." }
       }
       if (ownerMode && state !== "running" && state !== "queued") {
         throw new OwnerPrecheckError("not-running", "Worker run is not running (state " + state + ")")

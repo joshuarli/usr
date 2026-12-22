@@ -1,7 +1,7 @@
 import { piAdapter } from "./harness-fixtures.ts"
 import test, { after } from "node:test"
 import assert from "node:assert/strict"
-import { existsSync, readFileSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { makeWorkerBridge } from "./harness-fixtures.ts"
 import { processStartTime } from "../src/process-run.ts"
@@ -112,6 +112,48 @@ test("a dead Pi host without a result is not succeeded", async () => {
   assert.equal(snapshot.execution_state, "unknown_or_interrupted")
   assert.notEqual(snapshot.execution_state, "succeeded")
   assert.equal(snapshot.acceptance_claim, "missing")
+})
+
+test("worker_cancel releases the lease of a run that ended without a receipt only when nothing can still edit", async () => {
+  const repo = scratch.repo(), pid = scratch.alive(), id = piSession(repo, 32)
+  const bridge = makeHybridBridge(optionalPiAdapter())
+  ensureWorktree(repo.directory, repo.cwd, id)
+  writePiChild(repo, pid)
+  assert.equal((await bridge.status(repo.cwd, id)).state, "running")
+  assert.notEqual((await bridge.cancel(repo.cwd, id)).released, true)
+  assert.equal(activeWorktreeOwner(repo.directory, repo.cwd), id, "a live run keeps the lease")
+  await scratch.stop(pid)
+  assert.equal((await bridge.status(repo.cwd, id)).state, "unknown_or_interrupted")
+  assert.equal(activeWorktreeOwner(repo.directory, repo.cwd), id, "observation alone keeps the lease")
+  writeFileSync(join(repo.cwd, "stray.txt"), "partial")
+  const dirty = await bridge.cancel(repo.cwd, id)
+  assert.deepEqual([dirty.interrupted, dirty.released], [false, false])
+  assert.match(dirty.note, /uncommitted changes/)
+  assert.equal(activeWorktreeOwner(repo.directory, repo.cwd), id)
+  git(repo.cwd, "add", "stray.txt")
+  git(repo.cwd, "commit", "-qm", "test: keep the work")
+  const released = await bridge.cancel(repo.cwd, id)
+  assert.deepEqual([released.interrupted, released.released], [false, true])
+  assert.equal(activeWorktreeOwner(repo.directory, repo.cwd), null)
+})
+
+test("a live Pi host whose start time cannot be read keeps its lease", { skip: process.platform === "linux" && "start times come from /proc, which cannot be hidden here" }, async () => {
+  const repo = scratch.repo(), pid = scratch.alive(), id = piSession(repo, 33)
+  const bridge = makeHybridBridge(optionalPiAdapter())
+  ensureWorktree(repo.directory, repo.cwd, id)
+  writePiChild(repo, pid)
+  const record = join(repo.directory, PI_ID + ".pi.json"), child = JSON.parse(readFileSync(record, "utf8"))
+  writeFileSync(record, JSON.stringify({ ...child, run: { ...child.run, proc_start: processStartTime(pid) } }))
+  const bin = join(repo.directory, "slow-ps"), path = process.env.PATH
+  mkdirSync(bin)
+  writeFileSync(join(bin, "ps"), "#!/bin/sh\nexit 1\n", { mode: 0o755 })
+  process.env.PATH = bin + ":" + path
+  try {
+    assert.equal(processStartTime(pid), null)
+    assert.equal((await bridge.status(repo.cwd, id)).state, "running")
+    assert.notEqual((await bridge.cancel(repo.cwd, id)).released, true)
+    assert.equal(activeWorktreeOwner(repo.directory, repo.cwd), id)
+  } finally { process.env.PATH = path }
 })
 
 test("a dead Pi host reports its receipt once it has exited", async () => {
