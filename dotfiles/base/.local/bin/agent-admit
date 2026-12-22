@@ -7,7 +7,7 @@ classes='agent bench qualification'
 usage() {
 	cat <<EOF
 usage: $prog [--class CLASS] [--name LEAF] [--memory-max SIZE]
-       [--pids-max N] [--ready FILE] -- COMMAND [ARG...]
+       [--pids-max N] [--wait DURATION] [--ready FILE] -- COMMAND [ARG...]
 
 Run COMMAND inside its own budgeted leaf of the host's experimental cgroup
 tree, through the Niceforge launcher (doas smolrunners-launcher). The command
@@ -17,8 +17,8 @@ command runs directly. A leaf that runs out of memory is killed whole, so put
 builds and tests in one, never an interactive session.
 
 The launcher refuses with exit 75 when the tree's committed budgets have no
-room for SIZE: wait for another leaf to finish and retry. Exit 2 is a usage or
-setup error.
+room for SIZE. With --wait the refusal is retried until COMMAND starts or
+DURATION has passed, and then exits 75. Exit 2 is a usage or setup error.
 
 Options:
   --class CLASS      One of: $classes (default agent).
@@ -26,6 +26,10 @@ Options:
                      (default CLASS-PID).
   --memory-max SIZE  The leaf's memory.max, such as 4G; required.
   --pids-max N       The leaf's pids.max (default: the launcher's 4096).
+  --wait DURATION    Retry a full budget for this long: a count of s, m or h,
+                     such as 90s or 10m. COMMAND then runs as a child, and a
+                     TERM, INT or HUP to this process sends it TERM; this
+                     process dies by the signal when COMMAND does.
   --ready FILE       Create FILE inside the leaf just before COMMAND starts.
   --restore FIFO     Internal: the step inside the leaf, which reads the
                      environment from FIFO and starts COMMAND.
@@ -37,6 +41,7 @@ Environment:
 
 Examples:
   $prog --class bench --name stuff-build --memory-max 12G -- cargo build --release
+  $prog --class bench --wait 10m --memory-max 6G -- make test
   $prog --class qualification --memory-max 8G -- python3 test/qualification/run.py selftest
 EOF
 	if [ "${help_requested:-0}" -eq 1 ]; then
@@ -66,7 +71,7 @@ if [ "$#" -eq 0 ]; then
 	usage
 	exit 0
 fi
-class=agent name='' memory='' pids='' ready='' restore=''
+class=agent name='' memory='' pids='' ready='' restore='' patience=''
 while [ "$#" -gt 0 ]; do
 	case $1 in
 	-h | --help) help_requested=1; usage; exit 0 ;;
@@ -74,6 +79,7 @@ while [ "$#" -gt 0 ]; do
 	--name) need "$@"; name=$2; shift ;;
 	--memory-max) need "$@"; memory=$2; shift ;;
 	--pids-max) need "$@"; pids=$2; shift ;;
+	--wait) need "$@"; patience=$2; shift ;;
 	--ready) need "$@"; ready=$2; shift ;;
 	--restore) need "$@"; restore=$2; shift ;;
 	--) shift; break ;;
@@ -89,6 +95,19 @@ if [ -n "$restore" ]; then
 	eval "$environment"
 	if [ -n "$ready" ]; then : >"$ready" || exit 70; fi
 	exec "$@"
+fi
+
+if [ -n "$patience" ]; then
+	count=${patience%[smh]}
+	case $count in
+	'' | 0* | *[!0-9]* | ???????*) fail "--wait must be a count of s, m or h, such as 10m" ;;
+	esac
+	case $patience in
+	*s) patience=$count ;;
+	*m) patience=$((count * 60)) ;;
+	*h) patience=$((count * 3600)) ;;
+	*) fail "--wait must be a count of s, m or h, such as 10m" ;;
+	esac
 fi
 
 direct() {
@@ -133,6 +152,58 @@ self=$(realpath "$0")
 set -- --cgroup "$tree/$class/$name" --memory-max "$memory" ${pids:+--pids-max "$pids"} \
 	-- /usr/bin/env -i /bin/sh "$self" --restore "$fifo" --ready "$ready" -- "$@"
 if [ -n "${USR_ADMISSION_LAUNCHER:-}" ]; then
-	exec "$USR_ADMISSION_LAUNCHER" "$@"
+	set -- "$USR_ADMISSION_LAUNCHER" "$@"
+else
+	set -- doas -n /usr/local/bin/smolrunners-launcher "$@"
 fi
-exec doas -n /usr/local/bin/smolrunners-launcher "$@"
+[ -n "$patience" ] || exec "$@"
+
+deadline=$(($(date +%s) + patience))
+delay=1 child='' stopped='' undelivered=''
+stop() {
+	stopped=$1
+	[ -z "$child" ] || kill "$child" 2>/dev/null || undelivered=1
+}
+trap 'stop TERM' TERM
+trap 'stop INT' INT
+trap 'stop HUP' HUP
+finish() {
+	if [ -n "$stopped" ] && { [ "$1" -gt 128 ] || [ -p "$fifo" ]; }; then
+		printf '%s: stopped by SIG%s\n' "$prog" "$stopped" >&2
+		trap - "$stopped"
+		kill -s "$stopped" $$
+	fi
+	exit "$1"
+}
+exec 3<&0
+# doas runs as root until COMMAND starts, so a signal can fail to reach it at first.
+settle() {
+	[ -z "$stopped" ] || stop "$stopped"
+	status=0
+	wait "$child" || status=$?
+	while kill -0 "$child" 2>/dev/null || [ -d "/proc/$child" ]; do
+		while [ -n "$undelivered" ] && [ -d "/proc/$child" ]; do
+			sleep 1
+			if kill "$child" 2>/dev/null; then undelivered=''; fi
+		done
+		status=0
+		wait "$child" || status=$?
+	done
+	child=''
+}
+while :; do
+	"$@" <&3 3<&- &
+	child=$!
+	settle
+	# The step inside the leaf removes the FIFO before COMMAND starts, so a FIFO that is left means a refusal.
+	if [ "$status" -ne 75 ] || [ ! -p "$fifo" ]; then finish "$status"; fi
+	left=$((deadline - $(date +%s)))
+	if [ -n "$stopped" ] || [ "$left" -le 0 ]; then finish 75; fi
+	if [ "$delay" -gt "$left" ]; then delay=$left; fi
+	sleep "$delay" &
+	child=$!
+	settle
+	if [ -n "$stopped" ]; then finish 75; fi
+	delay=$((delay * 2))
+	if [ "$delay" -gt 30 ]; then delay=30; fi
+done
