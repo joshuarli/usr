@@ -114,8 +114,13 @@ setup_github_ssh_key() {
     say 'GitHub SSH key is registered'
 }
 
-bootstrap_git() {
-    GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git "$@"
+checkout_git() {
+    checkout_command="export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1; $1"
+    if [ -n "$checkout_user" ]; then
+        su -l -s /bin/sh "$checkout_user" -c "$checkout_command"
+    else
+        sh -c "$checkout_command"
+    fi
 }
 
 converted=false
@@ -221,31 +226,33 @@ setup_alpine() {
         as_root apk add --interactive=no git
     }
 
+    # When root, the checkout lives in the setup user's home and git runs as
+    # that user: root's home is closed to them, and provisioning needs their checkout.
+    checkout_user=
+    checkout_home=${HOME:-}
+    if [ "$(id -u)" -eq 0 ]; then
+        checkout_user=${USER_NAME:-josh}
+        checkout_entry=$(getent passwd "$checkout_user") ||
+            die "user $checkout_user does not exist; create it with setup-user -a $checkout_user, or set USER_NAME"
+        checkout_home=$(printf '%s\n' "$checkout_entry" | cut -d: -f6)
+    fi
+
     if [ -f ./host/alpine/install.sh ] && [ -f ./sync ]; then
         dest=$PWD
         say "using checkout at $dest"
     else
-        [ -n "${HOME:-}" ] || die 'HOME is not set; run from the usr checkout or set HOME'
-        if [ -f "$HOME/usr/host/alpine/install.sh" ]; then
-            dest=$HOME/usr
+        [ -n "$checkout_home" ] || die 'HOME is not set; run from the usr checkout or set HOME'
+        dest=$checkout_home/usr
+        if [ -f "$dest/host/alpine/install.sh" ]; then
             say "using existing checkout at $dest"
-        elif [ -e "$HOME/usr" ]; then
-            die "$HOME/usr exists but is not a usr checkout; move it aside"
+        elif [ -e "$dest" ]; then
+            die "$dest exists but is not a usr checkout; move it aside"
         else
-            say "cloning $usr_url to $HOME/usr"
-            bootstrap_git clone "$usr_url" "$HOME/usr"
-            dest=$HOME/usr
+            say "cloning $usr_url to $dest"
+            checkout_git "git clone '$usr_url' '$dest'" || die "could not clone $usr_url to $dest"
         fi
     fi
-    # Fast-forward the checkout from its upstream before provisioning, as the
-    # setup user when root so git metadata stays user-owned.
-    fetch_user=${USER_NAME:-josh}
-    if [ "$(id -u)" -eq 0 ] && [ "$(id -u "$fetch_user" 2>/dev/null || echo 1)" != 0 ]; then
-        su -l -s /bin/sh "$fetch_user" -c "cd '$dest' && GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git pull --ff-only" ||
-            die "could not update $dest; pull it by hand"
-    else
-        bootstrap_git -C "$dest" pull --ff-only || die "could not update $dest; pull it by hand"
-    fi
+    checkout_git "cd '$dest' && git pull --ff-only" || die "could not update $dest; pull it by hand"
 
     say 'provisioning Alpine'
     if [ -z "${TS_AUTHKEY:-}" ] && [ -t 2 ]; then

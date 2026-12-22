@@ -289,8 +289,11 @@ function save(s: Stored): void {
 }
 function alive(run: Run, children: Map<number, ChildProcess>): boolean {
   if (children.has(run.pid)) return true
-  const rootMatches = run.proc_start ? processStartTime(run.pid) === run.proc_start : true
-  if (rootMatches) {
+  const mayMatch = (pid: number, recorded: string): boolean => {
+    const current = processStartTime(pid)
+    return current === null || current === recorded
+  }
+  if (!run.proc_start || mayMatch(run.pid, run.proc_start)) {
     try { process.kill(run.pid, 0); return true }
     catch (error) {
       if ((error as NodeJS.ErrnoException).code === "EPERM") return true
@@ -300,7 +303,7 @@ function alive(run: Run, children: Map<number, ChildProcess>): boolean {
   // its identity, continue to report that owned survivor as part of the run
   // instead of declaring the run interrupted while it can still edit.
   for (const record of storedTree(run)) {
-    if (processStartTime(record.pid) !== record.proc_start) continue
+    if (!mayMatch(record.pid, record.proc_start)) continue
     try { process.kill(record.pid, 0); return true }
     catch (error) { if ((error as NodeJS.ErrnoException).code === "EPERM") return true }
   }

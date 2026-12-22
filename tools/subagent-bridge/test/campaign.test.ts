@@ -67,7 +67,7 @@ test("a missing root is refused", async () => {
 test("list shows state, age and worktree", async () => {
   const { status, out } = await run(["list", repoA.root])
   assert.equal(status, 0)
-  assert.match(out, new RegExp(`^${alpha} succeeded \\d+s ${repoA.cwd}\\n`, "m"))
+  assert.match(out, new RegExp(`^${alpha} succeeded \\d+[sm] ${repoA.cwd}\\n`, "m"))
 })
 
 test("list includes the continuation and steer budgets", async () => {

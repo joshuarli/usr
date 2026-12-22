@@ -34,8 +34,9 @@ agent-admit --class bench --name stuff-release --memory-max 12G -- cargo build -
 
 The launcher refuses a leaf that does not fit with exit 75. Nothing starts.
 
-- `agent-admit` exits 75 with the launcher's message. Wait for another
-  leaf to finish and retry; never rerun the command outside the budget.
+- `agent-admit` exits 75 with the launcher's message. Pass `--wait 10m` to
+  queue for room instead of writing a retry loop; it exits 75 if none appears in
+  time. Never rerun the command outside the budget.
 - The bridge returns a "host budget busy" error for that start and releases its
   admission lease, so the session can be retried. It never falls back to an
   unbudgeted worker. Any other launcher failure is a "host admission" error.

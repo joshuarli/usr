@@ -17,6 +17,8 @@ let expected: List[refs.Span] = [
   {line: 20, col: 0, text: " echo tool", shell: true, elsewhere: null},
 ]
 assert seen == expected
+let items = "- run `a '\\`x\\`'` twice\n- see `docs/after.md` now\n1. and `docs/last.md`\n"
+assert [span.text for span in refs.scan(items, false)][-2..] == ["docs/after.md", "docs/last.md"]
 let restructured = "é ``docs/path.md``\n\n.. code-block:: sh\n\n   echo tool\n\n.. code-block:: text\n\n   echo no\n"
 let expected_rst: List[refs.Span] = [
   {line: 1, col: 2, text: "docs/path.md", shell: false, elsewhere: null},

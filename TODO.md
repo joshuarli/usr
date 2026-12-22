@@ -26,10 +26,9 @@ Next: 247
 - **Area:** Subagent bridge · host admission
 - **Where:** tools/subagent-bridge/src/admission.ts (`WORKER_BUDGET`); dotfiles/base/.local/bin/agent-admit; docs/host-admission.md
 - **Problem:** Every bridge worker reserves 4G, and a host without the experimental cgroup tree, such as the 1 GB boxes VM, admits everything without a limit. On Threadripper on 2026-12-22 the 32G pool was fully reserved while it used about 10G; the workers held 170M to 220M of anonymous memory each, and their leaves peaked at 312M to 1.3G.
-- **Recommendation:** After boxes has completed a real XSH task (iac docs/roadmap.md), read each host's limits from iac inventory/hosts.toml, refuse work that does not fit, and keep memory reserved for managing the host. Choose the worker budget from measured peaks, including the builds and tests workers run in their own leaf, before lowering 4G. No new scheduler or daemon. Accept when the same command admits and refuses correctly on Threadripper and on boxes, and a full host refuses with exit 75 and starts nothing.
+- **Recommendation:** Read each host's limits from iac inventory/hosts.toml, refuse work that does not fit, and keep memory reserved for managing the host. The limits cover sustained CPU as well as memory: boxes sustains about 0.14 of a core after a short burst, so it takes one lane that needs CPU even though a second would fit in memory. Choose the worker budget from measured peaks, including the builds and tests workers run in their own leaf, before lowering 4G. No new scheduler or daemon. Accept when the same command admits and refuses correctly on Threadripper and on boxes, and a full host refuses with exit 75 and starts nothing.
 - **Fix with:** none
 - **Effort:** M
-- **Blocked by:** joshuarli/boxes:BOX-4
 
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
 
@@ -118,15 +117,6 @@ Next: 247
 - **Fix with:** single-source-of-truth
 - **Effort:** M
 
-### USR-238 · P3 · Bridge suite isolation canary sleeps 300 s and fails long full runs
-
-- **Area:** Delegation · subagent-bridge tests
-- **Where:** tools/subagent-bridge/test/suite-isolation.mjs:17
-- **Problem:** The isolation canary is a /bin/sleep 300 child, so a full bridge suite that runs longer than five minutes sees the canary gone and exits 1 even when every test passed (446 of 446 on 2026-12-20). A passing run then reads as a failure, and a real failure can be dismissed as the canary.
-- **Recommendation:** Keep the canary alive until the suite ends, for example a sleep that the harness kills on exit or one with no fixed duration, and assert it is still running at teardown.
-- **Fix with:** none
-- **Effort:** S
-
 ### USR-239 · P3 · pi-offline Muse host case fails under host load
 
 - **Area:** Pi · offline tests
@@ -152,15 +142,6 @@ Next: 247
 - **Where:** dotfiles/mail-test.xsh (client-retries-reads-not-writes)
 - **Problem:** On a GitHub Ubuntu runner on 2026-12-20 the case failed with 'write send error: expected "busy", got "timed out"' and passed on rerun with no change. The test expects the busy refusal before the client's timeout fires, so a slow runner reports the timeout instead and fails an unrelated pull request.
 - **Recommendation:** Hold the fake server busy until the client has received the busy reply, or give the write a deadline the test controls, so the outcome does not depend on runner speed.
-- **Fix with:** root-cause
-- **Effort:** S
-
-### USR-244 · P3 · An interrupted bridge session keeps its worktree lease and nothing releases it
-
-- **Area:** subagent-bridge
-- **Where:** tools/subagent-bridge/src/hybrid.ts (worker_cancel); worktree-retire's active-lease check
-- **Problem:** A worker that ends without a terminal receipt is recorded as unknown_or_interrupted. Its `.active-worktree-*` lease then stays for good. On 2026-12-22 a lane whose branch was already merged (session usrw_bc09efc7 in Stuff) could not be retired: worker_handoff rebound the job and verified that the old owner process was gone, worker_cancel returned interrupted:false and kept the lease, and worktree-retire refused because of the lease. Only deleting bridge state by hand would clear it.
-- **Recommendation:** Let worker_cancel release the lease of an unknown_or_interrupted session when its owner calls it, no recorded process identity matches a live process, and the worktree has no uncommitted changes, as it already does for blocked_partial_work. Keep refusing when a process still matches. Acceptance: a test with a missing terminal receipt and a dead PID releases the lease, and one with a live PID does not.
 - **Fix with:** root-cause
 - **Effort:** S
 

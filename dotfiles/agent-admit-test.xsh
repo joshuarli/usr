@@ -4,7 +4,7 @@ let source = p".".resolve()?
 let script = fp"{source}/dotfiles/base/.local/bin/agent-admit"
 let launcher_text = r"""#!/bin/sh
 printf '%s\n' "$@" >>"$ADMIT_TEST_LAUNCHES"
-if [ -n "${ADMIT_TEST_REFUSE:-}" ]; then
+if [ -n "${ADMIT_TEST_REFUSE:-}" ] && [ "$(grep -c '^--cgroup$' "$ADMIT_TEST_LAUNCHES")" -le "$ADMIT_TEST_REFUSE" ]; then
   echo "launcher: fixture budget is full" >&2
   exit 75
 fi
@@ -68,6 +68,7 @@ proc help_is_complete_and_usage_errors_exit_two(rig: Rig) -> Result[Unit, Error]
   }
   for args in [["--bogus", "--", "true"], ["--memory-max"], ["--memory-max", "1G"], ["--memory-max", "1G", "--"],
                ["--class", "niceforge", "--memory-max", "1G", "--", "true"], ["--name", ".hidden", "--memory-max", "1G", "--", "true"],
+               ["--wait", "10", "--memory-max", "1G", "--", "true"], ["--wait", "0s", "--memory-max", "1G", "--", "true"],
                ["--name", "a/b", "--memory-max", "1G", "--", "true"], ["--", "true"]] {
     let refused = admit(rig, rig.scene, args)?
     xsh_test.same_int(f"{json.encode(args)?} {refused.err}", refused.code, 2)?
@@ -102,6 +103,51 @@ proc a_full_budget_refuses_without_running_the_command(rig: Rig) -> Result[Unit,
   same_list("budget", argv[2..6], ["--memory-max", "30G", "--pids-max", "64"])
 }
 
+proc waiting_retries_a_refusal_and_keeps_input_environment_and_status(rig: Rig) -> Result[Unit, Error] {
+  let scene = with_env(rig.scene, {ADMIT_TEST_REFUSE: "2", USER_GIVEN: "kept"})
+  let command = ["/bin/sh", "-c", "read -r line; printf '%s|%s' \"$line\" \"$USER_GIVEN\"; exit 75"]
+  let ran = xsh_test.exec(env_argv(scene) + ["/bin/sh", script.display(), "--wait", "30s", "--memory-max", "1G", "--"] + command, rig.root,
+                          input: "typed\n", limit: 20s)?
+  xsh_test.same_int(ran.err, ran.code, 75)?
+  xsh_test.same("input and environment", ran.out, "typed|kept")?
+  xsh_test.same_int("launches", [line for line in launches(rig)? if line == "--cgroup"].len(), 3)
+}
+
+proc waiting_gives_up_at_the_deadline(rig: Rig) -> Result[Unit, Error] {
+  let marker = fp"{rig.root}/ran"
+  let refused = admit(rig, with_env(rig.scene, xsh_test.single("ADMIT_TEST_REFUSE", "99")),
+                      ["--wait", "2s", "--memory-max", "1G", "--", "/bin/sh", "-c", f"touch '{marker}'"])?
+  xsh_test.same_int(refused.err, refused.code, 75)?
+  xsh_test.expect(!marker.exists()?, "a refused command ran")
+}
+
+proc a_stopped_wait_stops_the_command(rig: Rig) -> Result[Unit, Error] {
+  let command = f"trap 'echo stopped; exit 9' TERM; : >'{rig.root}/up'; while :; do sleep 0.1; done"
+  let driver = r"""
+"$@" &
+admit=$!
+while [ ! -e up ]; do sleep 0.1; done
+kill -TERM "$admit"
+wait "$admit"
+"""
+  let ran = xsh_test.exec(env_argv(rig.scene) + ["/bin/sh", "-c", driver, "driver", "/bin/sh", script.display(), "--wait", "5s",
+                                               "--memory-max", "1G", "--", "/bin/sh", "-c", command], rig.root, limit: 10s)?
+  xsh_test.same_int(ran.err, ran.code, 9)?
+  xsh_test.same("the command got TERM", ran.out, "stopped\n")?
+  let queued = r"""
+"$@" &
+admit=$!
+while ! grep -q '^--cgroup$' launches 2>/dev/null; do sleep 0.1; done
+kill -TERM "$admit"
+wait "$admit"
+"""
+  rig.launches.remove()?
+  let waited = xsh_test.exec(env_argv(with_env(rig.scene, xsh_test.single("ADMIT_TEST_REFUSE", "99"))) +
+                             ["/bin/sh", "-c", queued, "driver", "/bin/sh", script.display(), "--wait", "1h", "--memory-max", "1G", "--", "true"],
+                             rig.root, limit: 10s)?
+  xsh_test.same_int(waited.err, waited.code, 143)
+}
+
 proc no_tree_or_the_opt_out_runs_directly(rig: Rig) -> Result[Unit, Error] {
   let ready = fp"{rig.root}/ready"
   let absent = with_env(rig.scene, {USR_ADMISSION_TREE: f"{rig.root}/absent", USER_GIVEN: "direct"})
@@ -123,6 +169,9 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "help-is-complete-and-usage-errors-exit-two" => help_is_complete_and_usage_errors_exit_two(rig)
     "the-command-starts-in-its-leaf-with-its-pid-and-environment" => the_command_starts_in_its_leaf_with_its_pid_and_environment(rig)
     "a-full-budget-refuses-without-running-the-command" => a_full_budget_refuses_without_running_the_command(rig)
+    "waiting-retries-a-refusal-and-keeps-input-environment-and-status" => waiting_retries_a_refusal_and_keeps_input_environment_and_status(rig)
+    "waiting-gives-up-at-the-deadline" => waiting_gives_up_at_the_deadline(rig)
+    "a-stopped-wait-stops-the-command" => a_stopped_wait_stops_the_command(rig)
     "no-tree-or-the-opt-out-runs-directly" => no_tree_or_the_opt_out_runs_directly(rig)
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
   }
@@ -130,7 +179,8 @@ proc run_case(name: Str) -> Result[Unit, Error] {
 
 let cases = if args.len() > 0 { args } else { [
   "help-is-complete-and-usage-errors-exit-two", "the-command-starts-in-its-leaf-with-its-pid-and-environment",
-  "a-full-budget-refuses-without-running-the-command", "no-tree-or-the-opt-out-runs-directly",
+  "a-full-budget-refuses-without-running-the-command", "waiting-retries-a-refusal-and-keeps-input-environment-and-status",
+  "waiting-gives-up-at-the-deadline", "a-stopped-wait-stops-the-command", "no-tree-or-the-opt-out-runs-directly",
 ] }
 var failures = 0
 for name in cases {

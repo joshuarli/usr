@@ -18,16 +18,19 @@ export const HARNESS_LABELS: Readonly<Record<HarnessId, string>> = {
 }
 export const HARNESS_CONFIG = new URL("../../../harnesses.json", import.meta.url)
 
+/** The file and this process's source name different switches, so one of them is stale. */
+export class SwitchSetError extends Error {}
+
 export function parseHarnessSwitches(value: unknown): HarnessSwitches {
   if (typeof value !== "object" || value === null || Array.isArray(value))
     throw new Error("harnesses.json must contain an object of boolean switches")
   const entries = Object.entries(value)
   for (const [id, enabled] of entries) {
-    if (!SWITCH_IDS.some(known => known === id)) throw new Error(`Unknown switch in harnesses.json: ${id}`)
+    if (!SWITCH_IDS.some(known => known === id)) throw new SwitchSetError(`Unknown switch in harnesses.json: ${id}`)
     if (typeof enabled !== "boolean") throw new Error(`harnesses.json: ${id} must be a boolean`)
   }
   for (const id of SWITCH_IDS)
-    if (!Object.hasOwn(value, id)) throw new Error(`Missing switch in harnesses.json: ${id}`)
+    if (!Object.hasOwn(value, id)) throw new SwitchSetError(`Missing switch in harnesses.json: ${id}`)
   return Object.freeze(Object.fromEntries(entries)) as HarnessSwitches
 }
 

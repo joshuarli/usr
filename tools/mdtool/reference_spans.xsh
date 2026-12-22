@@ -9,6 +9,7 @@ const LINE_BREAK = rx"\r\n|[\n\r\x0b\x0c\x1c-\x1e\u{85}\u{2028}\u{2029}]"
 const SPACE = rx"(?u)[\s\u{1c}-\u{1f}]+"
 const FENCE = rx"""^ {0,3}(\x60{3,}|~{3,})(.*)$"""
 const INLINE = rx"""(?u)(?<!\x60)(\x60+)(?!\x60)((?:(?!\n[ \t]*\n)[\s\S])+?)(?<!\x60)\1(?!\x60)"""
+const ITEM = rx"^\s*(?:[-*+]|[0-9]{1,9}[.)])\s"
 const RST_INLINE = rx"""(?u)\x60\x60(?=\S)(.+?)(?<=\S)\x60\x60"""
 const OTHER_REPO = rx"(?iu)\b(?:that|another|other|upstream|separate|target|consumer|downstream|host)\s+(?:[\w-]+\s+)?(?:repo|repository|checkout)\b"
 const PROMPT = rx"(?u)^\s*[$%]\s+"
@@ -49,7 +50,19 @@ pure closes(marker: List[Str], fence: Str) -> Bool {
   marker.len() == 3 and marker[1].byte_len() >= fence.byte_len() and marker[1].starts_with(fence) and marker[2].trim() == ""
 }
 
+# A code span cannot cross into the next list item, so an unpaired backtick must not shift the pairs after it.
 pure inline_spans(prose: List[Str]) -> List[Span] {
+  var output = []
+  var start = 0
+  for i in range(1, prose.len() + 1) {
+    if i < prose.len() and !ITEM.matches(prose[i]) { continue }
+    output += block_spans(prose[start..i], start)
+    start = i
+  }
+  output
+}
+
+pure block_spans(prose: List[Str], offset: Int) -> List[Span] {
   let joined = prose.join("\n")
   var line_index = 0
   var line_start = 0
@@ -65,7 +78,7 @@ pure inline_spans(prose: List[Str]) -> List[Span] {
     if parts.len() != 3 { continue }
     let col = joined.byte_slice(line_start, length: found.start - line_start).count_chars()
     let text = SPACE.replace(parts[2].trim(), with: " ")
-    output += [{line: line_index + 1, col, text, shell: false, elsewhere: null}]
+    output += [{line: offset + line_index + 1, col, text, shell: false, elsewhere: null}]
   }
   output
 }

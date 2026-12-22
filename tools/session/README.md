@@ -16,7 +16,16 @@ session-inspect inspect claude <ID>
 session-inspect inspect codex <ID> --json
 session-inspect inspect pi latest --dir /repo --json
 session-inspect handoff pi <ID> --output ~/handoff.md
+session-inspect scan claude --since 2026-12-20T16:54:58Z --match '"is_error":true' '.timestamp'
 ```
+
+`scan` runs a `jaq` filter over every Claude Code or Codex transcript record in a
+time window. It reads one file and one record at a time, so its memory follows
+the longest record rather than the store, and on a host with a [memory
+budget](../../docs/host-admission.md) it runs in its own 4G leaf. The filter cannot
+use `input` or `inputs`; aggregate the printed rows outside it. Lines that are
+not JSON are skipped, the transcript count goes to stderr, and a missing store
+exits 1.
 
 `inspect` verifies the exact session ID before printing anything. A missing or
 mismatched ID exits 1, an invalid ID or unknown harness exits 2, and a match in

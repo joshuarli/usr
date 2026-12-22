@@ -1,7 +1,7 @@
 import test, { after, type TestContext } from "node:test"
 import assert from "node:assert/strict"
 import { createHash } from "node:crypto"
-import { readFileSync, writeFileSync, mkdirSync, existsSync, watch, statSync } from "node:fs"
+import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync, watch, statSync } from "node:fs"
 import { spawn } from "node:child_process"
 import { join, dirname } from "node:path"
 import { pathToFileURL } from "node:url"
@@ -17,6 +17,7 @@ import type { CommandRun } from "../src/process-run.ts"
 import { PI_RUN_DEADLINE_MS } from "../src/tier-policy.ts"
 import { usageRecord } from "../src/usage-record.ts"
 import { stateDir } from "../src/git.ts"
+import { activeWorktreeOwner, ensureWorktree } from "../src/worktree-lease.ts"
 import { ExhaustionStore } from "../src/exhaustion.ts"
 
 const runtime = bridgeFixture(ALL_HARNESSES)
@@ -1063,6 +1064,25 @@ test("an ACP receipt without verified process-tree termination stays unknown and
   writeFileSync(run.output, JSON.stringify({ ...JSON.parse(readFileSync(run.output, "utf8")), termination: "unverified" }))
   assert.equal(fxResult(run, selection).state, "unknown_or_interrupted")
   await assert.rejects(() => f.bridge.resume(f.repo.cwd, admitted.session_id, "continue"), /not known complete/)
+  ensureWorktree(f.repo.directory, f.repo.cwd, admitted.session_id)
+  const kept = await f.bridge.cancel(f.repo.cwd, admitted.session_id)
+  assert.equal(kept.released, false)
+  assert.match(kept.note, /not confirmed stopped/)
+  rmSync(run.output)
+  assert.equal(fxResult(run, selection).state, "unknown_or_interrupted")
+  const nativePath = run.output + ".native.json", native = JSON.parse(readFileSync(nativePath, "utf8"))
+  const orphan = spawn("sleep", ["600"], { detached: true, stdio: "ignore" })
+  try {
+    writeFileSync(nativePath, JSON.stringify({ ...native, child_pid: orphan.pid }))
+    assert.equal((await f.bridge.cancel(f.repo.cwd, admitted.session_id)).released, false, "FX outlived its killed supervisor")
+    assert.equal(activeWorktreeOwner(f.repo.directory, f.repo.cwd), admitted.session_id)
+  } finally {
+    orphan.kill("SIGKILL")
+    await new Promise(resolve => orphan.once("exit", resolve))
+  }
+  writeFileSync(nativePath, JSON.stringify(native))
+  assert.equal((await f.bridge.cancel(f.repo.cwd, admitted.session_id)).released, true, "a dead supervisor with no receipt")
+  assert.equal(activeWorktreeOwner(f.repo.directory, f.repo.cwd), null)
 })
 
 test("a changed saved FX configuration refuses resumption before any attempt or transition is recorded", async t => {

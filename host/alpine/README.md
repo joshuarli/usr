@@ -72,7 +72,16 @@ switches the repositories to edge, upgrades the system, and replaces
 and rerun the command. Repeat any `INSTALL_MODE`, `USER_NAME`, or `TS_AUTHKEY`
 assignments on that second run. Once booted into edge, it installs `git` if
 missing, clones this repository over HTTPS to `~/usr` (or updates and reuses
-that checkout), and runs `install.sh` as root through `doas` or `sudo`.
+that checkout), and runs `install.sh` as root through `doas` or `sudo`. Run as
+root, it uses `~/usr` in the home of `USER_NAME` (default `josh`), which must
+already exist, and runs git as that user.
+
+If the short URL answers `error code: 1027`, the Cloudflare account has used up
+its daily Worker requests. Fetch the same script from GitHub instead:
+
+```sh
+wget -O - https://raw.githubusercontent.com/joshuarli/usr/main/host/setup.sh | sh
+```
 
 `install.sh` first asks for the install type:
 

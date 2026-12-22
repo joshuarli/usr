@@ -9,8 +9,6 @@ import { piPort } from "../src/pi-port.ts"
 import { ALL_HARNESSES, startCodex } from "./harness-fixtures.ts"
 import { PI_MODEL, Scratch } from "./worker-fixtures.ts"
 
-// The bridge reads a launcher's wait status from /proc, and only Linux hosts have the budget tree.
-const needsProc = { skip: existsSync("/proc/self/stat") ? false : "needs /proc" }
 const delay = () => new Promise((resolve) => setTimeout(resolve, 10))
 const ADMISSION_ENV = ["USR_ADMISSION", "USR_ADMISSION_TREE", "USR_ADMISSION_LAUNCHER", "XDG_RUNTIME_DIR", "FAKE_LAUNCHER_STATUS", "PATH"] as const
 
@@ -25,6 +23,9 @@ while [ "$#" -gt 0 ] && [ "$1" != -- ]; do shift; done
 shift
 exec "$@"
 `
+
+/** awaitAdmission reads the child's state from /proc, and the budget tree exists only on Linux. */
+const LEAF_START = { skip: process.platform === "linux" ? false : "starting in a leaf needs /proc" }
 
 type Host = { root: string; tree: string; log: string; bin: string; restore(): void }
 
@@ -70,7 +71,7 @@ function request(root: string) {
   return { directory: root, logDirectory: root, prompt: "work", selection: { model: "gpt-6.1-terra", effort: "high" }, access: { kind: "write" } } as const
 }
 
-test("a codex worker starts in its own budgeted leaf, keeping its process ID and environment", needsProc, async () => {
+test("a codex worker starts in its own budgeted leaf, keeping its process ID and environment", LEAF_START, async () => {
   const h = host()
   try {
     const marker = fakeCodex(h)
@@ -131,7 +132,7 @@ writeFileSync(job.resultPath + ".fixture", JSON.stringify({ pid: process.pid, sc
   return worker
 }
 
-test("a Pi worker is admitted into its leaf, and a busy budget leaves its session ready to retry", needsProc, async () => {
+test("a Pi worker is admitted into its leaf, and a busy budget leaves its session ready to retry", LEAF_START, async () => {
   const scratch = new Scratch()
   const h = host()
   try {
@@ -150,7 +151,7 @@ test("a Pi worker is admitted into its leaf, and a busy budget leaves its sessio
   } finally { h.restore(); await scratch.close() }
 })
 
-test("a refused Pi resume keeps the finished run's result", needsProc, async () => {
+test("a refused Pi resume keeps the finished run's result", LEAF_START, async () => {
   const scratch = new Scratch()
   const h = host()
   try {

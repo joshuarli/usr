@@ -72,7 +72,7 @@ export const COMMANDS: Record<CommandName, {
   },
   cancel: {
     tool: "worker_cancel", cli: "cancel", fields: ["cwd", "session_id"],
-    description: "Interrupt this owned usr worker session. Never delete the worktree or branch; parent preserves and reviews its changes. A worker that already ended at a provider usage limit with partial edits (blocked_partial_work) is not signaled; the call releases the worktree lease instead, after you preserve the work. A session whose admission never started a worker (blocked_admission) is released the same way.",
+    description: "Interrupt this owned usr worker session. Never delete the worktree or branch; parent preserves and reviews its changes. A worker that already ended at a provider usage limit with partial edits (blocked_partial_work) is not signaled; the call releases the worktree lease instead, after you preserve the work. A session whose admission never started a worker (blocked_admission) is released the same way. A run that ended without a terminal receipt (unknown_or_interrupted) is released once no recorded process is live and the worktree has no uncommitted changes; otherwise the note says why the lease is kept.",
   },
 }
 

@@ -4,7 +4,7 @@ import { randomUUID, createHash } from "node:crypto"
 import { mkdirSync, readFileSync, readdirSync, writeFileSync, realpathSync, openSync, readSync, closeSync, statSync, copyFileSync, chmodSync, existsSync } from "node:fs"
 import { join, relative, isAbsolute } from "node:path"
 import { fileURLToPath } from "node:url"
-import { processStartTime, processIdentity, workerAlive, type CommandRun, type CommandResult } from "./process-run.ts"
+import { groupAlive, processStartTime, processIdentity, workerAlive, type CommandRun, type CommandResult } from "./process-run.ts"
 import { plannedCommand, type LaunchRequest } from "./launch.ts"
 import { isRecord } from "./scope.ts"
 import { FX_VERSION, FX_WORKER_RUNTIME_VERSION, isBannedModel, type CliPin } from "./policy.ts"
@@ -140,6 +140,29 @@ export function fxChildren(run: CommandRun): { quiescent: boolean; active: strin
   let fxHome: string
   try { fxHome = jobFor(run).fxHome } catch { return { quiescent: true, active: [] } }
   return childrenQuiescent(fxHome, fxResult)
+}
+/** FX leads its own process group, so it can outlive a supervisor that was killed. */
+function executableGone(run: CommandRun, job: Job): boolean {
+  if (!existsSync(run.output + ".native.json")) return true
+  const native = read(run.output + ".native.json")
+  if (!isRecord(native) || native.nonce !== job.nonce) return false
+  return native.child_pid === null || (typeof native.child_pid === "number" && !groupAlive(native.child_pid))
+}
+/**
+ * True when neither this root nor any child it spawned can still be running: no recorded process is live,
+ * every spawn is accounted for, and each ACP receipt that exists confirms its process tree stopped.
+ */
+export function fxRunGone(run: CommandRun): boolean {
+  const gone = (candidate: CommandRun): boolean => {
+    const job = jobFor(candidate)
+    if (workerAlive(candidate, false) || !executableGone(candidate, job)) return false
+    if (!existsSync(candidate.output) || job.transport !== "acp") return true
+    const receipt = read(candidate.output)
+    return isRecord(receipt) && receipt.termination === "verified"
+  }
+  try {
+    return gone(run) && readChildLedger(jobFor(run).fxHome).children.every(child => child.spawn === "started" && child.run && gone(child.run))
+  } catch { return false }
 }
 /** Signal every non-terminal child of this root whose recorded process identity still matches. */
 export function cancelFxChildren(run: CommandRun): number {

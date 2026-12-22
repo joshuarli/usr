@@ -239,6 +239,13 @@ proc submodule_survives(common: Path, head: Str) -> Result[Bool, Error] {
   Ok(refs.out.trim() != "")
 }
 
+# The contract makes a checkout's own .work/ disposable, unless it holds further worktrees.
+proc review_needed(lane_path: Path, ignored: List[Str]) -> Result[List[Str], Error] {
+  let nested = fp"{lane_path}/.work/wt"
+  if followed_dir(nested) and !fs.children(nested)?.collect().is_empty() { return Ok(ignored) }
+  Ok([name for name in ignored if name != ".work/"])
+}
+
 proc ignored_paths(cwd: Path) -> Result[List[Str], Error] {
   let listing = git_out(cwd, ["status", "--porcelain", "--ignored=matching", "--untracked-files=all"])?
   Ok([line.byte_slice(3) for line in listing.lines() if line.starts_with("!! ")])
@@ -518,7 +525,7 @@ export proc retire_lane(request: Str, into: Str?, discard_ignored: Bool, dry_run
   if git_out(lane_path, ["status", "--porcelain", "--untracked-files=all"])?.trim() != "" {
     return Err(keep(f"kept {lane_path}: uncommitted or untracked files"))
   }
-  let ignored = ignored_paths(lane_path)?
+  let ignored = review_needed(lane_path, ignored_paths(lane_path)?)?
   let head = entry.get("HEAD") ?? ""
   let branch = entry.get("branch") ?? ""
   let detached_keep = f"kept {lane_path}: detached HEAD {head[0..12]} has no surviving branch, tag or remote-tracking ref"
