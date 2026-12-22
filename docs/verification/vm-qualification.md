@@ -98,4 +98,30 @@ graphical tty1 session.
   [Alpine README](../../host/alpine/README.md#2-provision)). On
   2026-12-22 the bytes fetched through it with `wget` in an Alpine 3.24
   container matched `main`. The VM journey pipes the script from the
-  share drive, so it does not exercise the URL or an online install.
+  share drive, so it does not exercise the URL or an online install;
+  the run below does.
+
+## Online install on NVMe (2026-12-22)
+
+One x86_64 KVM guest on Threadripper installed and provisioned from the
+published URL with unrestricted networking and nothing staged except the
+`setup-alpine` answers. The script had SHA-256 `c38a37dc…`. PASS in
+about 7 minutes from the start of the install.
+
+- **Install:** the Alpine 3.24.3 `virt` ISO, a blank 32 GiB disk on QEMU's
+  `nvme` device and `INSTALL_DISK=/dev/nvme0n1`. The live system had no
+  network until `setup-interfaces -a -r`.
+- **Boot:** the UEFI variable store was replaced with a blank one after the
+  install. The firmware found the disk, and `/` was XFS on
+  `/dev/nvme0n1p3`.
+- **Server, run as root from `/root`:** the checkout was in `/home/josh/usr`
+  with no file owned by root, and there was no `/root/usr`. After a reboot,
+  `verify.sh server` passed.
+- **Desktop, run as `josh`:** after a reboot, `verify.sh` passed.
+- **Reruns, as `josh`:** one after each mode added nothing and left
+  `/etc/apk/world` unchanged.
+
+To repeat it, drive `vm/guest.xsh` with `guest.NIC`, attach the disk with
+`-device nvme` in `vm/vm_qemu.xsh`, and pipe the URL instead of
+`/media/share/setup.sh`. It did not cover the `standard` ISO, the graphical
+login, GitHub or Tailscale login, or physical firmware.
