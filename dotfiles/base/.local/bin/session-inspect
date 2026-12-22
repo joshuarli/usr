@@ -10,4 +10,11 @@ case "$host" in
     Linux\ aarch64|Linux\ arm64) triple=aarch64-unknown-linux-musl ;;
     *) printf 'session-inspect: unsupported XSH host: %s\n' "$host" >&2; exit 2 ;;
 esac
-exec sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$root/tools/session/session.xsh" -- "$@"
+budget=''
+case "${1:-} ${2:-}" in
+    'scan ' | 'scan -h' | 'scan --help') ;;
+    'scan '*) budget=1 ;;
+esac
+set -- sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$root/tools/session/session.xsh" -- "$@"
+[ -z "$budget" ] || exec sh "$here/agent-admit" --wait 10m --memory-max 4G -- "$@"
+exec "$@"

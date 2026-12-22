@@ -66,6 +66,46 @@ proc claude(home: Path) -> Result[Path, Error] {
   Ok(main)
 }
 
+proc scan_filters_records_in_the_window() -> Result[Unit, Error] {
+  let home = fresh("scan")?
+  jsonl(fp"{home}/.claude/projects/p/one.jsonl", [
+    r"""{"timestamp": "2026-12-20T16:54:57.999Z", "type": "early", "tag": "hit"}""",
+    r"""{"timestamp": "2026-12-20T16:54:58.123Z", "type": "first", "tag": "hit", "n": {"a": 1}}""",
+    r"""{"timestamp": "2026-12-20T17:00:00Z", "type": "other", "tag": "miss"}""",
+    r"""{"timestamp": "2026-12-20T17:00:0""",
+    r"""{"timestamp": "2026-12-20T18:00:00Z", "type": "end", "tag": "hit"}"""
+  ])?
+  jsonl(fp"{home}/.claude/projects/p/one/subagents/two.jsonl", [r"""{"timestamp": "2026-12-20T17:30:00Z", "type": "child", "tag": "hit"}"""])?
+  let window = ["--since", "2026-12-20T16:54:58Z", "--until", "2026-12-20T18:00:00Z"]
+  let all = tool(home, ["scan", "claude", @window, ".type"])?
+  expect(all.code == 0 and all.out == "first\nother\nchild\n", f"window: {all.code} {all.out} {all.err}")?
+  expect("read 2 transcripts" in all.err, "count: " + all.err)?
+  let matched = tool(home, ["scan", "claude", @window, "--match", "\"hit\"", "--match", "absent", ".n // empty"])?
+  expect(matched.out == "{\"a\":1}\n", "match: " + matched.out + matched.err)?
+  for refused in [["scan", "claude", ".type"], ["scan", "claude", "--since", "yesterday", ".type"], ["scan", "pi", @window, ".type"],
+                  ["scan", "claude", @window, "[inputs]"], ["scan", "claude", @window]] {
+    let ran = tool(home, refused)?
+    expect(ran.code == 2 and ran.out == "", refused.join(separator: " ") + f": {ran.code} {ran.out}")?
+  }
+  let attached = tool(home, ["scan", f"--home={home.display()}", "--since=2026-12-20T16:54:58Z", "--match=first", "--", "claude", ".type"], with_home: false)?
+  expect(attached.out == "first\n", "attached values and --: " + attached.out + attached.err)?
+  expect(tool(home, ["scan", "claude", @window, ".message.input"])?.code == 0, "a field named input is allowed")?
+  expect(tool(home, ["scan", "claude", @window, ".type | nonsense("])?.code == 1, "a bad filter fails")?
+  expect(tool(home, ["scan", "codex", @window, ".type"])?.code == 1, "a missing store is not an empty one")
+}
+
+proc only_a_scan_enters_the_host_budget() -> Result[Unit, Error] {
+  let home = fresh("budget")?
+  let _ = claude(home)?
+  for {words, budgeted} in [{words: ["scan", "claude", "--since", "2026-12-20T16:54:58Z", ".type"], budgeted: true}, {words: ["scan", "--help"], budgeted: false},
+                            {words: ["inspect", "claude", "main1"], budgeted: false}] {
+    let ran = run.capture --text env @UNSET HOME=$home USR_ADMISSION=off sh $launcher @words
+    let entered = "runs outside the host budget" in ran.stderr
+    expect(ran.status.exit_code()? == 0 and entered == budgeted, words.join(separator: " ") + ": " + ran.stderr)?
+  }
+  Ok()
+}
+
 proc claude_records_ordered_events_and_lineage() -> Result[Unit, Error] {
   let home = fresh("claude")?
   let _ = claude(home)?
@@ -573,6 +613,8 @@ proc report(name: Str, outcome: Result[Unit, Error]) -> Bool {
 }
 
 let results = [
+  report("scan filters records in the window", scan_filters_records_in_the_window()),
+  report("only a scan enters the host budget", only_a_scan_enters_the_host_budget()),
   report("claude records ordered events and lineage", claude_records_ordered_events_and_lineage()),
   report("json layout keeps the established order and ascii", json_layout_keeps_the_established_order_and_ascii()),
   report("code mode inner calls are marked as script calls", code_mode_inner_calls_are_marked_as_script_calls()),
