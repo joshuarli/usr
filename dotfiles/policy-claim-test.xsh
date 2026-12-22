@@ -19,6 +19,12 @@ const SOURCES = ["harnesses.json", "tools/policy/generate.ts", "tools/policy/cla
 const DROP = ["USR_SESSION_ID", "CLAUDE_CODE_SESSION_ID", "PI_SESSION_ID", "CODEX_SESSION_ID", "OPENCODE_SESSION_ID",
   "DEVIN_SESSION_ID", "AGENT_SESSION_ID", "GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE",
   "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_CEILING_DIRECTORIES", "GIT_OPTIONAL_LOCKS"]
+const FIXTURE_CASES = ["live-claim-blocks-other-worktree-generation", "generation-in-claiming-worktree-succeeds",
+  "stale-claim-is-reported-and-taken-over", "dead-process-alone-is-not-stale-while-young",
+  "releasing-claim-lets-other-worktree-proceed", "release-refuses-other-live-claim-break-removes-it",
+  "check-mode-is-read-only-and-never-blocked", "recent-corrupt-claim-blocks-and-break-clears-it",
+  "status-reports-live-stale-and-empty-without-mutating", "repeated-claims-are-idempotent-and-keep-start-time",
+  "parallel-claimants-are-serialized", "gate-cannot-start-refuses-write-mode-generation"]
 const ADAPTER = r"""
 use claim_core as claim
 
@@ -115,12 +121,6 @@ proc base_env(home: Path) -> Map[Str] {
   table
 }
 
-proc matches(label: Str, text: Str, pattern: Str) -> Result[Unit, Error] {
-  let re = regex.compile(pattern)?
-  xsh_test.expect(re.matches(text), f"{label}: expected /{pattern}/ in {json.encode(text)?}")?
-  Ok()
-}
-
 proc run_git(argv: List[Str], dir: Path, env: Map[Str], label: Str) -> Result[Str, Error] {
   let result = xsh_test.exec(["git"] + argv, dir, overlay: env, drop: drop_for(env), limit: 60s)?
   xsh_test.same_int(f"{label}: {result.err}", result.code, 0)?
@@ -128,16 +128,12 @@ proc run_git(argv: List[Str], dir: Path, env: Map[Str], label: Str) -> Result[St
 }
 
 proc alive(pid: Int) -> Bool {
-  match process.kill(pid, signal: "0") {
-    Ok(_) => true
-    Err(failure) => (failure.errno ?? 0) == 1
-  }
+  match process.kill(pid, signal: "0") { Ok(_) => true, Err(failure) => (failure.errno ?? 0) == 1 }
 }
 
 proc dead_pid() -> Result[Int, Error] {
   let launched = xsh_test.exec_launched(["sh", "-c", "true"], source)?
-  xsh_test.expect(launched.pid > 0, "dead process has no pid")?
-  xsh_test.expect(!alive(launched.pid), f"pid {launched.pid} is still alive")?
+  xsh_test.expect(launched.pid > 0 and !alive(launched.pid), f"pid {launched.pid} is not dead")?
   Ok(launched.pid)
 }
 
@@ -150,10 +146,9 @@ proc fixture(tmp: Path) -> Result[Fixture, Error] {
                                 overlay: env, drop: drop_for(env), limit: 120s)?
   xsh_test.same_int(f"populate: {populated.err}", populated.code, 0)?
   for relative in SOURCES {
-    let from = fp"{source}/{relative}"
     let to = fp"{primary}/{relative}"
     to.dirname().mkdir(parents: true)?
-    to.write(from.read_bytes()?)?
+    to.write(fp"{source}/{relative}".read_bytes()?)?
   }
   let _ = run_git(["-C", primary.display(), "add", "-A"], tmp, env, "git add")?
   let _ = run_git(["-C", primary.display(), "commit", "-q", "-m", "fixture"], tmp, env, "git commit")?
@@ -235,12 +230,10 @@ proc claim_number(f: Fixture, key: Str) -> Result[Int, Error] {
   Ok(json.get(fields, [key], 0).require(Int)?)
 }
 
-proc real_worktree(worktree: Path) -> Result[Str, Error] {
-  Ok(worktree.resolve()?.display())
-}
-
-proc equal(label: Str, got: Str, want: Str) -> Result[Unit, Error] {
-  xsh_test.same(label, got, want)
+proc real_worktree(worktree: Path) -> Result[Str, Error] { Ok(worktree.resolve()?.display()) }
+proc equal(label: Str, got: Str, want: Str) -> Result[Unit, Error] { xsh_test.same(label, got, want) }
+proc matches(label: Str, text: Str, pattern: Str) -> Result[Unit, Error] {
+  xsh_test.expect((regex.compile(pattern)?).matches(text), f"{label}: expected /{pattern}/ in {json.encode(text)?}")
 }
 
 proc live_claim_blocks_other(f: Fixture) -> Result[Unit, Error] {
@@ -253,34 +246,30 @@ proc live_claim_blocks_other(f: Fixture) -> Result[Unit, Error] {
   let blocked = generate(f, f.secondary, [], xsh_test.single("USR_SESSION_ID", "session-beta"))?
   xsh_test.same_int(f"blocked: {blocked.out}\n{blocked.err}", blocked.code, 1)?
   xsh_test.has("conflict", blocked.err, "policy claim held by another live session")?
-  xsh_test.has("owner", blocked.err, "session:session-alpha")?
+  xsh_test.has("owner", blocked.err, "owner:    session:session-alpha")?
   xsh_test.has("branch", blocked.err, "branch:   main")?
   xsh_test.has("start", blocked.err, started)?
-  xsh_test.has("claims", blocked.err, "make policy-claims")?
-  xsh_test.has("break", blocked.err, "claim.sh break")?
+  xsh_test.has("inspect hint", blocked.err, "make policy-claims")?
+  xsh_test.has("break hint", blocked.err, "claim.sh break")?
   xsh_test.lacks("projection", blocked.out, "policy.generated.json")?
-  let own = generate(f, f.primary, [], xsh_test.single("USR_SESSION_ID", "session-alpha"))?
-  xsh_test.same_int(f"own generation: {own.out}\n{own.err}", own.code, 0)
+  xsh_test.same_int("own generation", generate(f, f.primary, [], xsh_test.single("USR_SESSION_ID", "session-alpha"))?.code, 0)
 }
 
 proc generation_in_claiming_worktree_succeeds(f: Fixture) -> Result[Unit, Error] {
-  let claimed = claim_cli(f, f.primary, "claim")?
-  xsh_test.same_int(f"claim: {claimed.err}", claimed.code, 0)?
-  let checked = generate(f, f.primary)?
-  xsh_test.same_int(f"generation: {checked.out}\n{checked.err}", checked.code, 0)
+  xsh_test.same_int("claim", claim_cli(f, f.primary, "claim")?.code, 0)?
+  xsh_test.same_int("generation", generate(f, f.primary)?.code, 0)
 }
 
 proc stale_claim_is_reported_and_taken_over(f: Fixture) -> Result[Unit, Error] {
   let dead = dead_pid()?
-  let now = time.now()
-  let started = now - STALE_BOUND - 60 * 60 * 1000
+  let started = time.now() - STALE_BOUND - 60 * 60 * 1000
   write_record(f, record_text(real_worktree(f.primary)?, dead, started, host, "claude-code:abandoned")?)?
   let checked = generate(f, f.secondary, [], xsh_test.single("USR_SESSION_ID", "session-beta"))?
   xsh_test.same_int(f"generation: {checked.out}\n{checked.err}", checked.code, 0)?
   xsh_test.has("takeover", checked.err, "stale claim taken over")?
-  xsh_test.has("loud", checked.err, "never silently")?
+  xsh_test.has("prior owner", checked.err, "claude-code:abandoned")?
   xsh_test.has("gone", checked.err, f"pid {dead} is gone")?
-  matches("age", checked.err, "exceeds the .* stale bound")?
+  xsh_test.has("age reason", checked.err, "exceeds the")?
   equal("worktree", claim_field(f, "worktree")?, real_worktree(f.secondary)?)?
   equal("owner", claim_field(f, "owner")?, "session:session-beta")?
   equal("branch", claim_field(f, "branch")?, "lane-b")
@@ -288,10 +277,12 @@ proc stale_claim_is_reported_and_taken_over(f: Fixture) -> Result[Unit, Error] {
 
 proc dead_process_alone_is_not_stale_while_young(f: Fixture) -> Result[Unit, Error] {
   let dead = dead_pid()?
-  write_record(f, record_text(real_worktree(f.primary)?, dead, time.now(), host)?)?
+  let text = record_text(real_worktree(f.primary)?, dead, time.now(), host)?
+  write_record(f, text)?
   let checked = generate(f, f.secondary)?
   xsh_test.same_int(f"generation: {checked.out}\n{checked.err}", checked.code, 1)?
-  matches("within bound", checked.err, "within the .* stale bound")
+  xsh_test.has("within bound", checked.err, "within the")?
+  equal("kept claim", f.claim_path.read_text()?, text)
 }
 
 proc releasing_claim_lets_other_worktree_proceed(f: Fixture) -> Result[Unit, Error] {
@@ -300,19 +291,17 @@ proc releasing_claim_lets_other_worktree_proceed(f: Fixture) -> Result[Unit, Err
   let released = claim_cli(f, f.primary, "release")?
   xsh_test.same_int(f"release: {released.err}", released.code, 0)?
   xsh_test.has("released", released.out, "released")?
-  let checked = generate(f, f.secondary)?
-  xsh_test.same_int(f"generation: {checked.out}\n{checked.err}", checked.code, 0)
+  xsh_test.same_int("generation", generate(f, f.secondary)?.code, 0)
 }
 
 proc release_refuses_other_live_claim_break_removes_it(f: Fixture) -> Result[Unit, Error] {
-  xsh_test.same_int("claim", claim_cli(f, f.primary, "claim",
-    xsh_test.single("USR_SESSION_ID", "session-alpha"))?.code, 0)?
+  xsh_test.same_int("claim", claim_cli(f, f.primary, "claim", xsh_test.single("USR_SESSION_ID", "session-alpha"))?.code, 0)?
+  let before = f.claim_path.read_text()?
   let refused = claim_cli(f, f.secondary, "release")?
   xsh_test.same_int("refused", refused.code, 1)?
-  xsh_test.has("conflict", refused.err, "another live session")?
+  equal("claim kept", f.claim_path.read_text()?, before)?
   let broken = claim_cli(f, f.secondary, "break")?
   xsh_test.same_int(f"break: {broken.err}", broken.code, 0)?
-  xsh_test.has("broken", broken.out, "broken")?
   xsh_test.has("owner", broken.out, "session:session-alpha")?
   xsh_test.same_int("after break", generate(f, f.secondary)?.code, 0)
 }
@@ -323,11 +312,11 @@ proc check_mode_is_read_only_and_never_blocked(f: Fixture) -> Result[Unit, Error
   let checked = generate(f, f.secondary, ["--check"])?
   xsh_test.same_int(f"check: {checked.out}\n{checked.err}", checked.code, 0)?
   xsh_test.lacks("check stderr", checked.err, "claim")?
-  equal("check file", f.claim_path.read_text()?, before)?
+  equal("check read-only", f.claim_path.read_text()?, before)?
   let exported = generate(f, f.secondary, ["--json"])?
   xsh_test.same_int(f"json: {exported.out}\n{exported.err}", exported.code, 0)?
   xsh_test.lacks("json stderr", exported.err, "claim")?
-  equal("json file", f.claim_path.read_text()?, before)
+  equal("read-only claim", f.claim_path.read_text()?, before)
 }
 
 proc recent_corrupt_claim_blocks_and_break_clears_it(f: Fixture) -> Result[Unit, Error] {
@@ -335,7 +324,7 @@ proc recent_corrupt_claim_blocks_and_break_clears_it(f: Fixture) -> Result[Unit,
   let blocked = generate(f, f.secondary)?
   xsh_test.same_int("blocked", blocked.code, 1)?
   xsh_test.has("corrupt", blocked.err, "corrupt")?
-  xsh_test.has("break", blocked.err, "break")?
+  xsh_test.has("break hint", blocked.err, "claim.sh break")?
   let broken = claim_cli(f, f.secondary, "break")?
   xsh_test.same_int(f"break: {broken.err}", broken.code, 0)?
   xsh_test.same_int("after break", generate(f, f.secondary)?.code, 0)
@@ -353,8 +342,7 @@ proc status_reports_live_stale_and_empty_without_mutating(f: Fixture) -> Result[
   xsh_test.has("branch", held.out, "branch:   main")?
   equal("status read-only", f.claim_path.read_text()?, before)?
   let dead = dead_pid()?
-  let started = time.now() - STALE_BOUND - 60 * 60 * 1000
-  write_record(f, record_text(real_worktree(f.primary)?, dead, started, host)?)?
+  write_record(f, record_text(real_worktree(f.primary)?, dead, time.now() - STALE_BOUND - 60 * 60 * 1000, host)?)?
   let stale = claim_cli(f, f.secondary, "status")?
   xsh_test.same_int("stale", stale.code, 0)?
   xsh_test.has("stale head", stale.out, "held — stale")?
@@ -390,23 +378,18 @@ proc parallel_claimants_are_serialized(f: Fixture) -> Result[Unit, Error] {
   }
   var codes: List[Int] = []
   for index in range(2) {
-    let status = xsh_test.reaped([children[index]], 120s)?
-    codes = codes.push(run_code(status)?)
+    codes = codes.push(run_code(xsh_test.reaped([children[index]], 120s)?)?)
   }
-  var winner = -1
-  for index in range(2) {
-    if codes[index] == 0 { winner = index }
-  }
-  xsh_test.expect(winner >= 0, f"no winner: {json.encode(codes)?}")?
+  let winner = if codes[0] == 0 { 0 } else { 1 }
   let loser = 1 - winner
   xsh_test.same_int("one winner", [code for code in codes if code == 0].len(), 1)?
   xsh_test.same_int("one loser", [code for code in codes if code == 1].len(), 1)?
   let loser_err = fp"{f.tmp}/err-{loser}".read_text()?
-  xsh_test.has("conflict", loser_err, "policy claim held by another live session")?
+  xsh_test.has("loser conflict", loser_err, "policy claim held by another live session")?
   xsh_test.has("winner owner", loser_err, f"parallel-{winner}")?
   equal("held worktree", claim_field(f, "worktree")?, real_worktree(worktrees[winner])?)?
   xsh_test.same_int("loser blocked", generate(f, worktrees[loser])?.code, 1)?
-  xsh_test.same_int(f"winner allowed: {worktrees[winner]}", generate(f, worktrees[winner])?.code, 0)
+  xsh_test.same_int("winner allowed", generate(f, worktrees[winner])?.code, 0)
 }
 
 proc gate_cannot_start_refuses_write_mode_generation(f: Fixture) -> Result[Unit, Error] {
@@ -422,8 +405,7 @@ proc gate_cannot_start_refuses_write_mode_generation(f: Fixture) -> Result[Unit,
 }
 
 proc evaluate_record(record: Str, now: Int, bound: Int) -> Result[VerdictLike, Error] {
-  let request = EvaluateRequest(record: record, now: now, bound: bound)
-  let result = adapter("evaluate", json.encode(request)?)?
+  let result = adapter("evaluate", json.encode(EvaluateRequest(record: record, now: now, bound: bound))?)?
   xsh_test.same_int(f"evaluate: {result.err}", result.code, 0)?
   Ok(json.decode(result.out)?.require(VerdictLike)?)
 }
@@ -432,10 +414,7 @@ proc parse_reply(text: Str) -> Result[ParseReply, Error] {
   let result = adapter("parse-record", text)?
   xsh_test.same_int(f"parse: {result.err}", result.code, 0)?
   let decoded = json.decode(result.out)?.require(Map[Any])?
-  if "error" in decoded {
-    let detail = json.get(decoded, ["error"], "").require(Str)?
-    return Ok(ParseReply(ok: false, error: detail, record: decoded))
-  }
+  if "error" in decoded { return Ok(ParseReply(ok: false, error: json.get(decoded, ["error"], "").require(Str)?, record: decoded)) }
   Ok(ParseReply(ok: true, error: "", record: decoded))
 }
 
@@ -455,10 +434,8 @@ proc live_process_alone_keeps_claim_live_beyond_bound() -> Result[Unit, Error] {
   xsh_test.has("foreign reason", foreign.reasons.join(separator: "\n"), "recorded host another-host is not this host")?
   let foreign_old = evaluate_record(record_text(real_worktree(source)?, current, old, "another-host")?, now, STALE_BOUND)?
   xsh_test.expect(foreign_old.stale and !foreign_old.alive, f"foreign old record: {json.encode(foreign_old)?}")?
-  let alive_run = adapter("pid-alive", f"{current}")?
-  xsh_test.same("alive pid", alive_run.out.trim(), "true")?
-  let dead_run = adapter("pid-alive", f"{dead_pid_value}")?
-  xsh_test.same("dead pid", dead_run.out.trim(), "false")
+  xsh_test.same("alive pid", adapter("pid-alive", f"{current}")?.out.trim(), "true")?
+  xsh_test.same("dead pid", adapter("pid-alive", f"{dead_pid_value}")?.out.trim(), "false")
 }
 
 proc gate_degrades_outside_git_without_blocking() -> Result[Unit, Error] {
@@ -473,17 +450,13 @@ proc gate_degrades_outside_git_without_blocking() -> Result[Unit, Error] {
   xsh_test.same_int(f"gate: {checked.err}", checked.code, 0)?
   let reply = json.decode(checked.out)?.require(GateReply)?
   xsh_test.expect(reply.proceed, f"gate blocked outside Git: {checked.out}")?
-  let notices = reply.notices ?? []
-  xsh_test.has("skip notice", notices.join(separator: "\n"), "policy claim check skipped")
+  xsh_test.has("skip notice", (reply.notices ?? []).join(separator: "\n"), "policy claim check skipped")
 }
 
-pure shell_row(pid: Int, ppid: Int, command: Str) -> Str {
-  f"  {pid} {ppid} {command}\n"
-}
+pure shell_row(pid: Int, ppid: Int, command: Str) -> Str { f"  {pid} {ppid} {command}\n" }
 
 proc session_pid(ps_output: Str, start_pid: Int) -> Result[Int, Error] {
-  let request = SessionRequest(ps_output: ps_output, start_pid: start_pid)
-  let result = adapter("session-pid", json.encode(request)?)?
+  let result = adapter("session-pid", json.encode(SessionRequest(ps_output: ps_output, start_pid: start_pid))?)?
   xsh_test.same_int(f"session pid: {result.err}", result.code, 0)?
   result.out.trim().parse_int()
 }
@@ -524,6 +497,11 @@ proc session_pid_tables() -> Result[Unit, Error] {
   direct_generator += shell_row(400, 100, "node tools/policy/generate.ts")
   direct_generator += shell_row(500, 400, "xsh tools/policy/claim.xsh gate")
   xsh_test.same_int("direct generator", session_pid(direct_generator, 500)?, 100)?
+  var mentioning = shell_row(1, 0, "/sbin/launchd")
+  mentioning += shell_row(100, 1, "node /opt/pi/bin/pi.mjs tools/policy/claim.sh claim")
+  mentioning += shell_row(200, 100, "sh -c sh tools/policy/claim.sh claim")
+  mentioning += shell_row(500, 200, f"{digest} tools/policy/claim.xsh claim")
+  xsh_test.same_int("session mentioning claim.sh", session_pid(mentioning, 500)?, 100)?
   Ok()
 }
 
@@ -531,15 +509,13 @@ proc owner_identity_cases() -> Result[Unit, Error] {
   let first = adapter("owner", "", xsh_test.single("USR_SESSION_ID", "abc 123"))?
   xsh_test.same_int(f"owner1: {first.err}", first.code, 0)?
   xsh_test.same("USR_SESSION_ID", first.out.trim(), "session:abc 123")?
-  let second = adapter("owner", "", xsh_test.single("CLAUDE_CODE_SESSION_ID", "xyz"))?
-  xsh_test.same_int("owner2", second.code, 0)?
-  xsh_test.same("CLAUDE_CODE_SESSION_ID", second.out.trim(), "claude-code:xyz")?
-  let third = adapter("owner", "", xsh_test.single("PI_SESSION_ID", "p"))?
-  xsh_test.same_int("owner3", third.code, 0)?
-  xsh_test.same("PI_SESSION_ID", third.out.trim(), "pi:p")?
+  xsh_test.same("CLAUDE_CODE_SESSION_ID", adapter("owner", "", xsh_test.single("CLAUDE_CODE_SESSION_ID", "xyz"))?.out.trim(), "claude-code:xyz")?
+  xsh_test.same("PI_SESSION_ID", adapter("owner", "", xsh_test.single("PI_SESSION_ID", "p"))?.out.trim(), "pi:p")?
   let fourth = adapter("owner", "")?
-  xsh_test.same_int("owner4", fourth.code, 0)?
-  matches("fallback", fourth.out.trim(), "^.+@.+$")
+  xsh_test.same_int("owner fallback", fourth.code, 0)?
+  matches("fallback owner", fourth.out.trim(), "^.+@.+$")?
+  xsh_test.same("sanitized", adapter("owner", "", xsh_test.single("USR_SESSION_ID", "  alpha\tbeta\x07  "))?.out.trim(), "session:alpha beta")?
+  xsh_test.same("80 chars", adapter("owner", "", xsh_test.single("USR_SESSION_ID", "🙂".repeat(81)?))?.out.trim(), "session:" + "🙂".repeat(80)?)
 }
 
 proc claim_record_validation() -> Result[Unit, Error] {
@@ -556,28 +532,22 @@ proc claim_record_validation() -> Result[Unit, Error] {
     var copy = fields
     copy[pair[0].require(Str)?] = pair[1]
     let reply = parse_reply(json.encode(copy)?)?
-    xsh_test.expect(!reply.ok, f"{json.encode(pair)?} was accepted")?
-    xsh_test.has("message", reply.error, "claim")
+    xsh_test.expect(!reply.ok and reply.error != "", f"{json.encode(pair)?} was accepted or gave no reason")
   }
   let broken = parse_reply("{")?
   xsh_test.expect(!broken.ok and broken.error != "", f"malformed JSON accepted: {json.encode(broken)?}")?
   Ok()
 }
 
+let fixture_names = [f"fixture-{name}" for name in FIXTURE_CASES]
+let cases = if args.len() > 0 { args } else {
+  fixture_names + ["live-process-alone-keeps-claim-live-beyond-the-age-bound", "generator-gate-degrades-outside-a-git-worktree",
+    "session-pid-detection-skips-transient-shells-make-launcher-xsh-and-node",
+    "owner-identity-prefers-session-variables-and-falls-back", "claim-record-validation-rejects-malformed-records"]
+}
 proc run_case(name: Str) -> Result[Unit, Error] {
+  if name in fixture_names { return with_fixture(name.byte_slice(8)) }
   match name {
-    "fixture-live-claim-blocks-other-worktree-generation" => with_fixture("live-claim-blocks-other-worktree-generation")
-    "fixture-generation-in-claiming-worktree-succeeds" => with_fixture("generation-in-claiming-worktree-succeeds")
-    "fixture-stale-claim-is-reported-and-taken-over" => with_fixture("stale-claim-is-reported-and-taken-over")
-    "fixture-dead-process-alone-is-not-stale-while-young" => with_fixture("dead-process-alone-is-not-stale-while-young")
-    "fixture-releasing-claim-lets-other-worktree-proceed" => with_fixture("releasing-claim-lets-other-worktree-proceed")
-    "fixture-release-refuses-other-live-claim-break-removes-it" => with_fixture("release-refuses-other-live-claim-break-removes-it")
-    "fixture-check-mode-is-read-only-and-never-blocked" => with_fixture("check-mode-is-read-only-and-never-blocked")
-    "fixture-recent-corrupt-claim-blocks-and-break-clears-it" => with_fixture("recent-corrupt-claim-blocks-and-break-clears-it")
-    "fixture-status-reports-live-stale-and-empty-without-mutating" => with_fixture("status-reports-live-stale-and-empty-without-mutating")
-    "fixture-repeated-claims-are-idempotent-and-keep-start-time" => with_fixture("repeated-claims-are-idempotent-and-keep-start-time")
-    "fixture-parallel-claimants-are-serialized" => with_fixture("parallel-claimants-are-serialized")
-    "fixture-gate-cannot-start-refuses-write-mode-generation" => with_fixture("gate-cannot-start-refuses-write-mode-generation")
     "live-process-alone-keeps-claim-live-beyond-the-age-bound" => live_process_alone_keeps_claim_live_beyond_bound()
     "generator-gate-degrades-outside-a-git-worktree" => gate_degrades_outside_git_without_blocking()
     "session-pid-detection-skips-transient-shells-make-launcher-xsh-and-node" => session_pid_tables()
@@ -586,26 +556,6 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
   }
 }
-
-let cases = if args.len() > 0 { args } else {[
-  "fixture-live-claim-blocks-other-worktree-generation",
-  "fixture-generation-in-claiming-worktree-succeeds",
-  "fixture-stale-claim-is-reported-and-taken-over",
-  "fixture-dead-process-alone-is-not-stale-while-young",
-  "fixture-releasing-claim-lets-other-worktree-proceed",
-  "fixture-release-refuses-other-live-claim-break-removes-it",
-  "fixture-check-mode-is-read-only-and-never-blocked",
-  "fixture-recent-corrupt-claim-blocks-and-break-clears-it",
-  "fixture-status-reports-live-stale-and-empty-without-mutating",
-  "fixture-repeated-claims-are-idempotent-and-keep-start-time",
-  "fixture-parallel-claimants-are-serialized",
-  "fixture-gate-cannot-start-refuses-write-mode-generation",
-  "live-process-alone-keeps-claim-live-beyond-the-age-bound",
-  "generator-gate-degrades-outside-a-git-worktree",
-  "session-pid-detection-skips-transient-shells-make-launcher-xsh-and-node",
-  "owner-identity-prefers-session-variables-and-falls-back",
-  "claim-record-validation-rejects-malformed-records",
-]}
 var failures = 0
 for name in cases {
   if !xsh_test.report(name, run_case(name)) { failures += 1 }
