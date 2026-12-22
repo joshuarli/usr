@@ -289,7 +289,7 @@ proc scalars_are(label: Str, fields: Fields, want: Map[Str]) -> Result[Unit, Err
 proc routes_for(tier: Str) -> Result[List[Route], Error] {
   var found: List[Route] = []
   for item in json.get(policy, ["rootRoutes", tier], []).require(List[Any])? {
-    let provider = json.get(item, ["providerID"], "").require(Str)?
+    let provider = json.get(item, ["providerID"], json.get(item, ["provider"], "")).require(Str)?
     found = found + [Route(executor: pstr(item, ["executor"])?, provider: provider, model: pstr(item, ["model"])?, effort: pstr(item, ["effort"])?)]
   }
   Ok(found)
