@@ -36,7 +36,8 @@ jobs:
             - /cache/toolchain
           files:
             - tools/sync/tools.lock.json
-            - bootstrap/python.lock
+            - bootstrap/xsh-runtime.lock
+            - bootstrap/xsh-library.lock
           dimensions:
             - runner.platform
       - id: toolchain
@@ -80,6 +81,7 @@ jobs:
             - /cache/toolchain
           files:
             - tools/sync/tools.lock.json
-            - bootstrap/python.lock
+            - bootstrap/xsh-runtime.lock
+            - bootstrap/xsh-library.lock
           dimensions:
             - runner.platform

@@ -14,8 +14,7 @@ executor (owner decision 2026-12-12): there is no Python executor rollback, and 
 from comparing with a Python run to XSH behaviour and recorded fixtures. Python is deprecated:
 add no `.py` file (`tools/python-allowlist` enforces it). Existing Python stays on that
 shrinking allowlist until ported; when you rework one, port it and remove the Python entry
-point once no caller needs it. The sync operational path runs no Python, but do not call the
-bootstrap packaging-free while it fetches the buildlib wheel.
+point once no caller needs it. Neither sync nor its bootstrap runs Python.
 
 CI dogfoods the fleet's tooling as well, although usr sits outside the fleet. Workflows install toolchains through the fleet's own paths: `rustup toolchain install` reading a committed `rust-toolchain.toml`, `laputa-systems/buildlib/setup`, and the pinned musl toolchain image. Never use a third-party setup action such as `dtolnay/rust-toolchain`; see [CI toolchains](docs/development.md#ci-toolchains).
 

@@ -4,7 +4,7 @@ root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 prefix=/opt/laputa
 archive=/cache/toolchain
 lock=$root/tools/sync/tools.lock.json
-as_runner() { runuser -u node -- env HOME=/home/node BUILDLIB_CACHE="$prefix/buildlib" "$@"; }
+as_runner() { runuser -u node -- env HOME=/home/node SYNC_XSH_CACHE="$prefix/usr-xsh" "$@"; }
 started=$(date +%s)
 took() {
     now=$(date +%s)
@@ -33,7 +33,7 @@ install_toolchain() {
     chown -R node:node "$root"
     took musl
 
-    dirs=$(as_runner sh "$root/bootstrap/buildlib-run" -m buildlib tools install node --lock "$lock" --cache "$prefix/tools")
+    dirs=$(as_runner sh "$root/tools/sync/run-xsh.sh" sync_tool_install node --lock "$lock" --cache "$prefix/tools")
     for dir in $dirs; do
         ln -sf "$dir"/* /usr/local/bin/
     done

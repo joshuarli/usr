@@ -13,7 +13,6 @@ const END = "<!-- checks:end -->"
 const TAIL = 4000
 const SUITE_USAGE = "usage: sync check [--plan|--changed|--full] [--json] [--base REV]... [--shard K/N]"
 const DOCS_USAGE = "usage: sync check docs [--check]"
-const BUILDLIB_TYPES = ".work/buildlib"
 const RUNTIME_PROBE = "tools/sync/test_runtime_driver.xsh"
 const NS_PER_MS = 1000000
 
@@ -591,43 +590,6 @@ export proc run_suite(root: Path, selected: List[reg.Check], host: Host, jobs: I
   Ok(if failed.is_empty() { 0 } else { 1 })
 }
 
-proc buildlib_wheel() -> Result[Str, Error] {
-  let ran = run.capture --text sh bootstrap/buildlib-run -- -P -s -c "import buildlib, sys; sys.stdout.write(buildlib.__file__)"
-  if !ran.status.ok { return Err(CheckError.Setup("cannot locate the buildlib wheel: buildlib-run failed")) }
-  Ok(ran.stdout.trim())
-}
-
-## Unpacks the wheel into .work/buildlib-wheels under root, named by its SHA-256, unless that copy exists, and points root/.work/buildlib at it, because ty cannot read inside a wheel. Returns the unpacked directory.
-export proc unpack_wheel(wheel: Path, root: Path) -> Result[Path, Error] {
-  let store = fp"{root}/.work/buildlib-wheels"
-  let unpacked = fp"{store}/{hash.sha256(wheel)?.hex()}"
-  store.mkdir(parents: true)?
-  if !(unpacked.is_dir() ?? false) {
-    let staging = fp"{store}/.unpack.{process.current_pid()?}"
-    let _ = run.capture --text rm -rf $staging
-    archive.extract(wheel, staging, .Zip)?
-    let placed = staging.rename(to: unpacked)
-    let _ = run.capture --text rm -rf $staging
-    if placed is Err(_) and !(unpacked.is_dir() ?? false) { return Err(CheckError.Setup(f"cannot place the unpacked wheel at {unpacked.display()}")) }
-  }
-  let link = fp"{root}/{BUILDLIB_TYPES}"
-  if !((link.is_symlink() ?? false) and link.readlink()? == unpacked) {
-    let staged = fp"{store}/.link.{process.current_pid()?}"
-    staged.remove(missing_ok: true)?
-    staged.symlink(to: unpacked)?
-    staged.rename(to: link, overwrite: true)?
-  }
-  Ok(unpacked)
-}
-
-## Points ty at the unpacked buildlib wheel, when buildlib runs from a wheel rather than a source directory.
-export proc unpack_buildlib(root: Path) -> Result[Unit, Error] {
-  let source = Path(buildlib_wheel()?)
-  let wheel = source.dirname().dirname()
-  if wheel.ext() == "whl" { let _ = unpack_wheel(wheel, root)? }
-  Ok()
-}
-
 type Finished = {id: Str, argv: List[Str], cwd: Str = ".", skipped: Str? = null, reused: Bool = false, head: Str = "", tree_fingerprint: Str = "", started_at: Str = "", finished_at: Str = "", exit_code: Int = 0, output_tail: Str = ""}
 
 pure record_of(ran: Ran) -> Finished {
@@ -669,8 +631,6 @@ proc plan_in(root: Path, bases: List[Str], registry: List[reg.Check]) -> Result[
 ## Plans the checks for the changed paths and runs the runnable ones, up to jobs at a time. A check that passed on this exact tree before is not run again. Progress goes to the error sink as each check finishes; the results, in plan order, go to the output sink as text or, with as_json, one JSON document. Returns 1 when any check failed.
 export proc run_changed(root: Path, bases: List[Str], as_json: Bool, registry: List[reg.Check], jobs: Int, sink: Sink) -> Result[Int, Error] {
   let result = plan_in(root, bases, registry)?
-  let typed = [item for item in result.checks if (item.check.id == "ty" or item.check.id == "ty-config") and item.skip == null]
-  if !typed.is_empty() { unpack_buildlib(root)? }
   let tree = fingerprint(root)?
   let total = result.checks.len()
   let runnable = [item for item in result.checks if item.skip == null].len()
@@ -920,7 +880,6 @@ export proc drive(arguments: List[Str], root: Path, sink: Sink) -> Result[Int, E
       selected = with_suite(selected, result.checks)
     }
     selected = in_shard(selected, shard ?? Shard(index: 1, count: 1))
-    if !([check for check in selected if check.id == "ty" or check.id == "ty-config"].is_empty()) { unpack_buildlib(root)? }
     return run_suite(root, selected, host_facts(registry)?, jobs, sink)
   }
   return Err(CheckError.Usage(SUITE_USAGE)) when shard != null

@@ -933,57 +933,6 @@ proc the_plan_json_has_the_documented_shape() -> Result[Unit, Error] {
   xsh_test.same("doctor fields", keys, "argv,cwd,id,runnable,skip_reason,why")
 }
 
-type Member = {name: Str, text: Str}
-
-proc le(value: Int, width: Int) -> Result[Bytes, Error] {
-  Ok(bytes.pack_le(value, width)?)
-}
-
-proc stored_zip(members: List[Member]) -> Result[Bytes, Error] {
-  var body: List[Bytes] = []
-  var directory: List[Bytes] = []
-  var offset = 0
-  for member in members {
-    let name = bytes.from_text(member.name)
-    let data = bytes.from_text(member.text)
-    let crc = hash.crc32(data)
-    let local = bytes.concat([le(67324752, 4)?, le(20, 2)?, le(0, 2)?, le(0, 2)?, le(0, 2)?, le(33, 2)?, le(crc, 4)?, le(data.len(), 4)?, le(data.len(), 4)?,
-                              le(name.len(), 2)?, le(0, 2)?, name, data])
-    directory = directory.push(bytes.concat([le(33639248, 4)?, le(20, 2)?, le(20, 2)?, le(0, 2)?, le(0, 2)?, le(0, 2)?, le(33, 2)?, le(crc, 4)?, le(data.len(), 4)?,
-                                             le(data.len(), 4)?, le(name.len(), 2)?, le(0, 2)?, le(0, 2)?, le(0, 2)?, le(0, 2)?, le(0, 4)?, le(offset, 4)?, name]))
-    body = body.push(local)
-    offset += local.len()
-  }
-  let central = bytes.concat(directory)
-  Ok(bytes.concat([bytes.concat(body), central, le(101010256, 4)?, le(0, 2)?, le(0, 2)?, le(members.len(), 2)?, le(members.len(), 2)?, le(central.len(), 4)?,
-                   le(offset, 4)?, le(0, 2)?]))
-}
-
-proc wheel_with(name: Str, version: Str) -> Result[Path, Error] {
-  let wheel = fp"{fresh(f"wheel-{name}")?}/{name}.whl"
-  wheel.write(stored_zip([Member(name: "buildlib/__init__.py", text: ""), Member(name: "buildlib/dag.py", text: f"VERSION = {version}\n")])?)?
-  Ok(wheel)
-}
-
-proc an_unpacked_wheel_is_selected_reused_and_replaced() -> Result[Unit, Error] {
-  let root = fresh("checks-wheel-root")?
-  let old = wheel_with("old", "1")?
-  let first = driver.unpack_wheel(old, root)?
-  let link = fp"{root}/.work/buildlib"
-  xsh_test.same("linked module", fp"{link}/buildlib/dag.py".read_text()?, "VERSION = 1\n")?
-  let marker = fp"{first}/buildlib/marker"
-  marker.write("kept")?
-  xsh_test.same("reused path", driver.unpack_wheel(old, root)?.display(), first.display())?
-  xsh_test.same("reused marker", marker.read_text()?, "kept")?
-  let second = driver.unpack_wheel(wheel_with("new", "2")?, root)?
-  xsh_test.expect(second.display() != first.display(), "a different wheel reused the unpacked copy")?
-  xsh_test.same("replaced link", fp"{link}/buildlib/dag.py".read_text()?, "VERSION = 2\n")?
-  xsh_test.same("kept copy", fp"{first}/buildlib/dag.py".read_text()?, "VERSION = 1\n")?
-  let kept = [name.display() for name in fp"{root}/.work/buildlib-wheels".glob("*")?] |> sort() |> collect()
-  let expected = [first.display(), second.display()] |> sort() |> collect()
-  xsh_test.same("stored copies", kept.join(separator: ","), expected.join(separator: ","))
-}
-
 proc the_runtime_probe_honors_the_link_overrides() -> Result[Unit, Error] {
   let modules = fresh("checks-runtime-modules")?
   fp"{modules}/install.xsh".write("")?
@@ -1064,7 +1013,6 @@ proc dispatch(name: Str) -> Result[Unit, Error] {
     "the-fingerprint-tracks-untracked-bytes-but-not-ignored-bytes" => the_fingerprint_tracks_untracked_bytes_but_not_ignored_bytes()
     "the-fingerprint-tracks-the-index-when-the-worktree-is-restored" => the_fingerprint_tracks_the_index_when_the_worktree_is_restored()
     "the-plan-json-has-the-documented-shape" => the_plan_json_has_the_documented_shape()
-    "an-unpacked-wheel-is-selected-reused-and-replaced" => an_unpacked_wheel_is_selected_reused_and_replaced()
     "the-runtime-probe-honors-the-link-overrides" => the_runtime_probe_honors_the_link_overrides()
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
   }
@@ -1129,7 +1077,6 @@ const CASES = ["workflow-lint-checks-follow-sources-and-workflow-changes",
          "the-fingerprint-tracks-untracked-bytes-but-not-ignored-bytes",
          "the-fingerprint-tracks-the-index-when-the-worktree-is-restored",
          "the-plan-json-has-the-documented-shape",
-         "an-unpacked-wheel-is-selected-reused-and-replaced",
          "the-runtime-probe-honors-the-link-overrides"]
 
 let wanted = if args.len() > 0 { args } else { CASES }
