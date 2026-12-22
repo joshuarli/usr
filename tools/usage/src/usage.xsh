@@ -785,15 +785,15 @@ proc query_dsh() -> Result[Any, Error] {
 }
 
 proc gateway_vault(name: Str) -> Result[Str, Error] {
-  let result = run_captured("vault", [name, "--", "sh", "-c", "printf %s \"$" + name + "\""], "", 10)?
-  if result.timed_out or result.code != 0 or result.out == "" {
+  let result = run_captured("vault", ["get", name], "", 3)?
+  if result.timed_out or result.code != 0 or result.out.trim() == "" {
     return Err(Failure.Failed(f"vault could not provide {name}"))
   }
-  Ok(result.out)
+  Ok(result.out.trim())
 }
 
 proc gateway_key(provider: Str) -> Result[Str, Error] {
-  let names = if provider == "openrouter" { ["OPENROUTER_API_KEY"] } else { ["AI_GATEWAY_API_KEY", "VERCEL_TOKEN_PASS_API_KEY", "VERCEL_OIDC_TOKEN"] }
+  let names = if provider == "openrouter" { ["OPENROUTER_API_KEY"] } else { ["VERCEL_TOKEN_PASS_API_KEY", "AI_GATEWAY_API_KEY", "VERCEL_OIDC_TOKEN"] }
   for name in names {
     let token = env.get(name) ?? ""
     if token != "" { return Ok(token) }
@@ -833,7 +833,7 @@ proc usd(value: Any) -> Str {
   "USD " + number.format(4)
 }
 
-type RouterReport = {key: Any, credits: Any}
+type RouterReport = {key: Any, credits: Any, separate_credential: Bool}
 
 proc query_openrouter() -> Result[RouterReport, Error] {
   let token = gateway_key("openrouter")?
@@ -847,7 +847,7 @@ proc query_openrouter() -> Result[RouterReport, Error] {
     Ok(report) => member(report, "data")
     Err(_) => null
   }
-  Ok(RouterReport(key: key, credits: credits))
+  Ok(RouterReport(key: key, credits: credits, separate_credential: management != "" and management != token))
 }
 
 proc query_vercel() -> Result[Any, Error] {
@@ -1042,7 +1042,7 @@ proc render_dsh(result: Any) -> List[Str] {
 
 proc render_openrouter(report: RouterReport) -> List[Str] {
   let key = report.key
-  var lines = [heading("OpenRouter"), "  current API key (UTC periods)"]
+  var lines = [heading("OpenRouter"), "  current API key (UTC periods, OpenRouter credits)"]
   for pair in [["usage_daily", "today"], ["usage_weekly", "this week"], ["usage_monthly", "this month"], ["usage", "lifetime"]] {
     lines = lines.push(f"  {pair[1]}: {usd(member(key, pair[0]))}")
   }
@@ -1051,16 +1051,32 @@ proc render_openrouter(report: RouterReport) -> List[Str] {
     let reset = text_of(member(key, "limit_reset")) ?? "lifetime"
     lines = lines.push(f"  key cap ({reset}): {usd(limit)}; remaining: {usd(member(key, "limit_remaining"))}")
   } else if has_member(key, "limit") and limit == null {
-    lines = lines.push("  key cap: unlimited (not account balance)")
+    lines = lines.push("  key cap: none (other budgets may apply)")
+  }
+  let effective = member(key, "effective_budget")
+  if money_number(member(effective, "remaining_usd")) != null {
+    let scope = text_of(member(effective, "scope")) ?? "unknown"
+    let reset = text_of(member(effective, "reset_interval")) ?? "lifetime"
+    lines = lines.push(f"  effective budget ({scope}, {reset}): {usd(member(effective, "remaining_usd"))} remaining of {usd(member(effective, "limit_usd"))}")
+    if member(effective, "resets_at") != null {
+      lines = lines.push(f"  effective budget resets in {reset_delay(member(effective, "resets_at"), 1.0)}")
+    }
+  }
+  let byok = money_number(member(key, "byok_usage"))
+  if byok != null and byok > 0.0 {
+    lines = lines.push(f"  external BYOK spend (separate): today {usd(member(key, "byok_usage_daily"))}, week {usd(member(key, "byok_usage_weekly"))}, month {usd(member(key, "byok_usage_monthly"))}, lifetime {usd(byok)}")
   }
   let free = member(key, "free_model_daily_requests")
   if number_of(member(free, "limit")) != null and number_of(member(free, "remaining")) != null {
-    lines = lines.push(f"  free-model requests remaining today: {display_text(member(free, "remaining"))} / {display_text(member(free, "limit"))}")
+    lines = lines.push(f"  free-model requests remaining today (tier counter): {display_text(member(free, "remaining"))} / {display_text(member(free, "limit"))}")
   }
   let total = money_number(member(report.credits, "total_credits"))
   let used = money_number(member(report.credits, "total_usage"))
   if total != null and used != null {
     lines = lines.push(f"  account credits remaining: {usd(total - used)}; lifetime spend: {usd(used)}")
+    if report.separate_credential {
+      lines = lines.push("  account credits read using separate management credential")
+    }
   } else {
     lines = lines.push("  account credits: unavailable (may require OPENROUTER_MANAGEMENT_API_KEY)")
   }
@@ -1068,7 +1084,7 @@ proc render_openrouter(report: RouterReport) -> List[Str] {
 }
 
 proc render_vercel(report: Any) -> List[Str] {
-  var lines = [heading("Vercel AI Gateway"), f"  team credits remaining: {usd(member(report, "balance"))}", f"  team lifetime spend: {usd(member(report, "total_used"))}"]
+  var lines = [heading("Vercel AI Gateway"), f"  team credits remaining: {usd(member(report, "balance"))}", f"  team lifetime AI Gateway credits used: {usd(member(report, "total_used"))}"]
   let pass = member(report, "token_pass")
   if is_object(pass) {
     lines = lines.push(f"  Token Pass remaining: {usd(member(pass, "remaining"))}; resets in {reset_delay(member(pass, "resets_at"), 1.0)}")
@@ -1076,9 +1092,12 @@ proc render_vercel(report: Any) -> List[Str] {
     if is_object(window) {
       let limit = money_number(member(window, "limit"))
       let used = money_number(member(window, "used"))
-      lines = lines.push(f"  Token Pass window: {usd(used)} / {usd(limit)}")
-      if limit != null and limit > 0.0 and used != null {
-        lines = lines.push(window_line("Token Pass", used / limit * 100.0, member(window, "resets_at"), 1.0))
+      lines = lines.push(f"  Token Pass 5h window: {usd(used)} / {usd(limit)}")
+      let reset = member(window, "resets_at")
+      if reset == null and used == 0.0 {
+        lines = lines.push("  5h window inactive; starts on first eligible request")
+      } else if limit != null and limit > 0.0 and used != null {
+        lines = lines.push(window_line("5h", used / limit * 100.0, reset, 1.0))
       }
     }
   }
