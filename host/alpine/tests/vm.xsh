@@ -299,7 +299,6 @@ proc server_stage(rig: guest.Rig, store: Path, plan: StagePlan, head: Str, repla
   guest.must(rig, "su josh -c 'cd ~ && git clone -q -o bundle /media/share/usr.bundle usr && cd usr && git remote add origin https://github.com/joshuarli/usr && git checkout -q -b journey && git config branch.journey.remote bundle && git config branch.journey.merge HEAD'")?
   prepare(rig, setup)?
   prepare(rig, replay)?
-  guest.must(rig, CTRS_CONF)?
   guest.must(rig, "cp /etc/apk/world /root/world.before")?
   if guest.run_code(rig, "INSTALL_MODE=desktop USER_NAME=josh sh /home/josh/usr/host/alpine/install.sh > /root/nopass.log 2>&1")? == 0 {
     return Err(fail("install accepted a user without a password"))
@@ -359,6 +358,7 @@ proc server_stage(rig: guest.Rig, store: Path, plan: StagePlan, head: Str, repla
       guest.must(rig, "mkdir -p /media/share && mount -t vfat -o ro /dev/vdb1 /media/share")?
     }
   }
+  guest.must(rig, CTRS_CONF)?
   prepare(rig, unreplay_commands())?
   seal_identity(rig)?
   poweroff(rig)?
