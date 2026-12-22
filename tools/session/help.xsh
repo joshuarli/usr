@@ -9,7 +9,7 @@ standing instructions. Release only when needed to deliver the verified fix.
 Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md"""
 
 ## The usage line of the program.
-export const USAGE = "usage: session-inspect [-h] [--version] {inspect,handoff} ..."
+export const USAGE = "usage: session-inspect [-h] [--version] {inspect,handoff,scan} ..."
 
 ## The usage text of the inspect command.
 export const INSPECT_USAGE = """usage: session-inspect inspect [-h] [--home HOME] [--dir DIR] [--json]
@@ -21,15 +21,20 @@ export const HANDOFF_USAGE = """usage: session-inspect handoff [-h] [--home HOME
                                {claude,codex,pi,opencode,devin,antigravity,fx}
                                session_id"""
 
+## The usage text of the scan command.
+export const SCAN_USAGE = """usage: session-inspect scan [-h] [--home HOME] --since TIME [--until TIME]
+                            [--match TEXT]... {claude,codex} FILTER"""
+
 ## The full help of the program.
 export const HELP = USAGE + """
 
 Inspect or export one local coding-agent session.
 
 positional arguments:
-  {inspect,handoff}
+  {inspect,handoff,scan}
     inspect          read one session as a normalized record
     handoff          render a private Markdown draft from one session
+    scan             filter the records of every session in a time window
 
 options:
   -h, --help         show this help message and exit
@@ -40,6 +45,7 @@ Examples:
   session-inspect inspect codex 01a20eb5-e359-7483-93bc-e566a01039cc --json
   session-inspect inspect pi latest --dir /repo --json
   session-inspect handoff pi 01a2148f-e088-72f4-9741-9a034070601c --output ~/handoff.md
+  session-inspect scan claude --since 2026-12-20T16:54:58Z --match '"is_error":true' '.timestamp'
 
 """ + FOOTER + "\n"
 
@@ -82,6 +88,33 @@ options:
                         stdout
 
 session-inspect handoff pi 01a2148f-e088-72f4-9741-9a034070601c --output ~/handoff.md
+"""
+
+## The full help of the scan command.
+export const SCAN_HELP = SCAN_USAGE + """
+
+Run a jaq filter over each transcript record in a time window, one file and
+one record at a time, and print what it yields: strings raw, other values as
+one line of JSON. On a host with a memory budget the scan runs in its own 4G
+leaf and waits up to 10 minutes for room.
+
+positional arguments:
+  {claude,codex}   the store to read
+  FILTER           jaq filter for one record; $file is the transcript's path.
+                   input and inputs are refused: aggregate the output instead
+
+options:
+  -h, --help       show this help message and exit
+  --home HOME      home directory holding the harness state (default: $HOME)
+  --since TIME     first record time, in UTC such as 2026-12-20T16:54:58Z
+  --until TIME     exclusive end time (default: no end)
+  --match TEXT     read only lines whose raw JSON contains TEXT; repeat for
+                   any of several. Give one whenever possible: it is far
+                   cheaper than parsing
+
+The number of transcripts read goes to stderr, so no output is not a failure.
+
+session-inspect scan codex --since 2026-12-20T16:54:58Z '.type' | sort | uniq -c
 """
 
 ## The version text.

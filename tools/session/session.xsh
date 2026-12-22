@@ -3,6 +3,7 @@
 use handoff
 use help
 use readers
+use scan
 use transcript
 
 ## What the command line asks for.
@@ -11,8 +12,10 @@ enum Target { Latest, Exact(Str) }
 
 type Invocation = {command: Action, harness: transcript.Harness, target: Target, home: Str?, directory: Str?, as_json: Bool, output: Str?}
 
+type Search = {harness: transcript.Harness, home: Str?, since: Str, end: Str?, literals: List[Str], filter: Str}
+
 ## The outcome of parsing: text to show, a usage error, or a request to run.
-enum Parsed { Show(Str), Usage(Str, Str), Run(Invocation) }
+enum Parsed { Show(Str), Usage(Str, Str), Run(Invocation), Scan(Search) }
 
 const HARNESSES = "'claude', 'codex', 'pi', 'opencode', 'devin', 'antigravity', 'fx'"
 const SESSION_ID = rx"^[A-Za-z0-9][A-Za-z0-9._-]*$"
@@ -131,6 +134,52 @@ proc parse_command(command: Action, words: List[Str]) -> Parsed {
                   directory: directory, as_json: as_json, output: output))
 }
 
+proc parse_scan(words: List[Str]) -> Parsed {
+  var positionals: List[Str] = []
+  var given: Map[Str] = {}
+  var literals: List[Str] = []
+  var index = 0
+  while index < words.len() {
+    let word = words[index]
+    index += 1
+    if word in ["-h", "--help"] { return Show(help.SCAN_HELP) }
+    if word == "--" {
+      positionals += words[index..words.len()]
+      break
+    }
+    let named = [name for name in ["--home", "--since", "--until", "--match"] if word == name or word.starts_with(name + "=")]
+    if !named.is_empty() {
+      let name = named[0]
+      var value = ""
+      if word == name {
+        if index >= words.len() { return Usage(help.SCAN_USAGE, f"argument {name}: expected one argument") }
+        value = words[index]
+        index += 1
+      } else {
+        value = word.byte_slice(name.byte_len() + 1)
+      }
+      if name == "--match" { literals += [value] } else { given[name] = value }
+      continue
+    }
+    if word.starts_with("-") { return Usage(help.SCAN_USAGE, f"unrecognized arguments: {word}") }
+    positionals += [word]
+  }
+  if positionals.len() != 2 { return Usage(help.SCAN_USAGE, "expected a store and one FILTER") }
+  if "--since" not in given { return Usage(help.SCAN_USAGE, "the following arguments are required: --since") }
+  guard let harness = harness_of(positionals[0]) else {
+    return Usage(help.SCAN_USAGE, f"argument agent: invalid choice: {quoted(positionals[0])} (choose from 'claude', 'codex')")
+  }
+  let home: Str? = if "--home" in given { given["--home"] } else { null }
+  let end: Str? = if "--until" in given { given["--until"] } else { null }
+  Scan(Search(harness:, home:, since: given["--since"], end:, literals:, filter: positionals[1]))
+}
+
+proc search(wanted: Search) -> Result[Unit, Error] {
+  let read = scan.scan(scan.Request(harness: wanted.harness, home: home_of(wanted.home)?, since: wanted.since, end: wanted.end,
+                                    literals: wanted.literals, filter: wanted.filter))?
+  io.write_stderr(f"session-inspect: read {read} transcripts\n")
+}
+
 proc parse(words: List[Str]) -> Parsed {
   if words.is_empty() { return Show(help.HELP) }
   var index = 0
@@ -141,11 +190,12 @@ proc parse(words: List[Str]) -> Parsed {
     if word.starts_with("-") and word != "-" {
       return Usage(help.USAGE, f"unrecognized arguments: {word}")
     }
+    if word == "scan" { return parse_scan(words[index + 1..words.len()]) }
     let command = match word {
       "inspect" => Inspect
       "handoff" => Handoff
       else => {
-        return Usage(help.USAGE, f"argument command: invalid choice: {quoted(word)} (choose from 'inspect', 'handoff')")
+        return Usage(help.USAGE, f"argument command: invalid choice: {quoted(word)} (choose from 'inspect', 'handoff', 'scan')")
       }
     }
     return parse_command(command, words[index + 1..words.len()])
@@ -216,6 +266,24 @@ proc home_of_output(value: Str) -> Result[Path, Error] {
   Ok(Path(value))
 }
 
+proc settled(outcome: Result[Unit, Error]) -> Int {
+  match outcome {
+    Ok(_) => 0
+    Err(transcript.SessionError.Invalid {message}) => {
+      let _ = io.write_stderr(f"session-inspect: {message}\n")
+      2
+    }
+    Err(transcript.SessionError.Failed {message}) => {
+      let _ = io.write_stderr(f"session-inspect: {message}\n")
+      1
+    }
+    Err(error) => {
+      let _ = io.write_stderr(f"session-inspect: cannot read session state: {error.message}\n")
+      1
+    }
+  }
+}
+
 proc dispatch(words: List[Str]) -> Int {
   match parse(words) {
     Show(text) => {
@@ -226,23 +294,8 @@ proc dispatch(words: List[Str]) -> Int {
       let _ = io.write_stderr(usage + "\nsession-inspect: error: " + message + "\n")
       2
     }
-    Run(invocation) => {
-      match execute(invocation) {
-        Ok(_) => 0
-        Err(transcript.SessionError.Invalid {message}) => {
-          let _ = io.write_stderr(f"session-inspect: {message}\n")
-          2
-        }
-        Err(transcript.SessionError.Failed {message}) => {
-          let _ = io.write_stderr(f"session-inspect: {message}\n")
-          1
-        }
-        Err(error) => {
-          let _ = io.write_stderr(f"session-inspect: cannot read session state: {error.message}\n")
-          1
-        }
-      }
-    }
+    Run(invocation) => settled(execute(invocation))
+    Scan(wanted) => settled(search(wanted))
   }
 }
 

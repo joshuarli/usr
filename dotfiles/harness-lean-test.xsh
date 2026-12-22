@@ -239,6 +239,18 @@ proc claude_environment_only_leaves_all_arguments_intact(rig: Rig) -> Result[Uni
   Ok()
 }
 
+proc claude_compacts_early_only_on_the_trial_host(rig: Rig) -> Result[Unit, Error] {
+  let key = "CLAUDE_CODE_AUTO_COMPACT_WINDOW"
+  xsh_test.write_exec(fp"{rig.bin}/uname", "#!/bin/sh\n[ \"$*\" = -n ] || exec /usr/bin/uname \"$@\"\nprintf '%s\\n' \"$HARNESS_TEST_NODE\"\n")?
+  let scene = with_keys(rig.scene, policy_env + ["HARNESS_TEST_KEEP", key])?
+  let trial = invoke(rig, with_env(scene, {HARNESS_TEST_NODE: "sentry"}), "claude", [])?
+  xsh_test.same("trial host", trial.env.get(key)?, "200000")?
+  let chosen = invoke(rig, with_env(scene, {HARNESS_TEST_NODE: "sentry", CLAUDE_CODE_AUTO_COMPACT_WINDOW: "300000"}), "claude", [])?
+  xsh_test.same("explicit window", chosen.env.get(key)?, "300000")?
+  let other = invoke(rig, with_env(scene, {HARNESS_TEST_NODE: "m1-max"}), "claude", [])?
+  xsh_test.expect(key not in other.env, "another host got the trial window")
+}
+
 proc devin_free_forces_the_native_model_and_clears_inherited_fallbacks(rig: Rig) -> Result[Unit, Error] {
   var scene = with_env(rig.scene, {DEVIN_MODEL: "opus", DEVIN_REFUSAL_FALLBACK: "opus,fusion"})
   scene = with_keys(scene, policy_env + ["HARNESS_TEST_KEEP", "DEVIN_MODEL", "DEVIN_REFUSAL_FALLBACK"])?
@@ -555,6 +567,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "codex-explicit-remote-is-preserved" => codex_explicit_remote_is_preserved(rig)
     "codex-option-boundary-and-similar-text-are-not-options" => codex_option_boundary_and_similar_text_are_not_options(rig)
     "claude-environment-only-leaves-all-arguments-intact" => claude_environment_only_leaves_all_arguments_intact(rig)
+    "claude-compacts-early-only-on-the-trial-host" => claude_compacts_early_only_on_the_trial_host(rig)
     "devin-free-forces-the-native-model-and-clears-inherited-fallbacks" => devin_free_forces_the_native_model_and_clears_inherited_fallbacks(rig)
     "devin-marks-both-modes-even-when-another-agent-set-ai-agent" => devin_marks_both_modes_even_when_another_agent_set_ai_agent(rig)
     "devin-free-rejects-paid-and-unpinned-launches-before-the-client" => devin_free_rejects_paid_and_unpinned_launches_before_the_client(rig)
@@ -583,6 +596,7 @@ let cases = if args.len() > 0 { args } else {[
   "arguments-and-stdio-survive-symlinked-launch", "shared-shell-selects-shims-before-managed-binaries",
   "codex-local-modes-get-one-no-daemon-flag", "codex-explicit-no-daemon-is-not-duplicated", "codex-explicit-remote-is-preserved",
   "codex-option-boundary-and-similar-text-are-not-options", "claude-environment-only-leaves-all-arguments-intact",
+  "claude-compacts-early-only-on-the-trial-host",
   "devin-free-forces-the-native-model-and-clears-inherited-fallbacks",
   "devin-marks-both-modes-even-when-another-agent-set-ai-agent", "devin-free-rejects-paid-and-unpinned-launches-before-the-client",
   "devin-launch-parser-preserves-prompt-values-and-option-boundaries", "devin-free-preserves-help-and-maintenance",
