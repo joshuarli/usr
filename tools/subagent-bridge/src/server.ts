@@ -20,10 +20,21 @@ const MAX_LINE = 100_000
 const tools = COMMAND_NAMES.map(name => ({ name: COMMANDS[name].tool, description: COMMANDS[name].description, inputSchema: toolSchema(name) }))
 const execFileAsync = promisify(execFile)
 const cliPath = fileURLToPath(new URL("./cli.ts", import.meta.url))
-async function fresh(args: string[], env?: NodeJS.ProcessEnv): Promise<unknown> {
-  const { stdout } = await execFileAsync(process.execPath, ["--experimental-strip-types", cliPath, ...args], {
+/** What the CLI reported, without the command line that execFile's own message repeats. */
+function freshFailure(error: unknown): Error {
+  const { stderr, code, signal } = isRecord(error) ? error : {}
+  const text = typeof stderr === "string" ? stderr.trim() : ""
+  const reported = text.split(/^subagent-bridge: /m)
+  const message = (reported.length > 1 && reported.at(-1)) || text.slice(-2000)
+  return new Error(message.replace(/^Error: /, "") || `the current subagent-bridge source ended with ${signal ?? code ?? "an unknown status"} and no message`, { cause: error })
+}
+async function fresh(args: string[], input = "", env?: NodeJS.ProcessEnv): Promise<unknown> {
+  const running = execFileAsync(process.execPath, ["--experimental-strip-types", cliPath, ...args], {
     maxBuffer: 2_000_000, ...(env ? { env: { ...process.env, ...env } } : {}),
   })
+  running.child.stdin?.on("error", () => { /* the CLI can exit before reading; its status and stderr say why */ })
+  running.child.stdin?.end(input)
+  const { stdout } = await running.catch((error: unknown) => { throw freshFailure(error) })
   return JSON.parse(stdout)
 }
 
@@ -176,7 +187,7 @@ export function serve(load: () => Promise<Bridge> = connect, options?: ServeOpti
             USR_BRIDGE_OWNER_ID: identity.owner_id, USR_BRIDGE_OWNER_GENERATION: String(identity.owner_generation),
           }
         }
-        const result = await fresh(["--bridge-dispatch", JSON.stringify(params)], ownerEnv)
+        const result = await fresh(["--bridge-dispatch"], JSON.stringify(params), ownerEnv)
         write({ jsonrpc: "2.0", id, result: { content: [{ type: "text", text: JSON.stringify(result) }] } })
         return
       }
