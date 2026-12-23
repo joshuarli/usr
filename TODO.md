@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 252
+Next: 253
 
 ### USR-183 · P2 · Live XSH qualification covers only links and four tools, not apply, bridge or the default tool set
 
@@ -179,6 +179,15 @@ Next: 252
 - **Problem:** sentry's stored GitHub token is invalid (`gh auth status`). The sync then calls the API without a login, uses up the small anonymous allowance and reports every repository as "GitHub HTTP 403" or 429. Nothing names the login, and `sync doctor` does not list it among the signed-out tools. Git over SSH still worked on that host.
 - **Recommendation:** Check the login once before the first repository, stop with one line that names `gh auth login`, and add GitHub to the logins `doctor` reports.
 - **Fix with:** none
+- **Effort:** S
+
+### USR-252 · P3 · Commands started with `agent-admit --wait` ignore INT and QUIT
+
+- **Area:** Hosts · admission
+- **Where:** the `"$@" <&3 3<&- &` launch in dotfiles/base/.local/bin/agent-admit; `run_step` side in the same script (`--restore`); smolrunners-launcher
+- **Problem:** `sh` starts a `&` job with SIGINT and SIGQUIT ignored, and `exec` keeps that. `SigIgn` in /proc/self/status is `1006` for a command run with `--wait` and `1000` without it. A program that respects inherited ignores then cannot be interrupted, and tests of signal handling fail only under admission: two XSH `signal-hooks.xsh` tests did until the runner reset SIGQUIT itself (xsh#1325).
+- **Recommendation:** Give the admitted command the dispositions its caller had. A POSIX shell cannot restore a signal that was ignored when it started, so reset it in a program on the path to COMMAND, such as the launcher, rather than with `trap`. Keep forwarding TERM, INT and HUP to the child. Acceptance: a test in dotfiles/agent-admit-test.xsh compares `SigIgn` with and without `--wait`.
+- **Fix with:** root-cause
 - **Effort:** S
 
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
