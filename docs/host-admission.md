@@ -116,7 +116,9 @@ The launcher refuses a leaf that does not fit with exit 75. Nothing starts.
 - A size that is larger than the host's limit or the tree's cap exits 69 at once, even with
   `--wait`, because no other leaf's end makes room for it. For a bridge worker, the bridge says
   that this host can never hold one, so on boxes a 4G worker is refused for good.
-- The bridge returns a "host budget busy" error for that start and releases its
+- While the host is busy, `worker_start` and `worker_resume` ask again every 5 s for up to 45 s
+  in the same session. After that the bridge returns a "host budget busy" error with the
+  launcher's reason, such as a full budget or a disk below the floor, and releases its
   admission lease, so the session can be retried. It never falls back to an
   unbudgeted worker. Any other launcher failure is a "host admission" error.
 
