@@ -30,7 +30,7 @@ The installed InstaBox agent skills cover the CLI. These host and fleet conventi
 - The free plan has one machine. Reuse an existing stopped box when it has what you need, and stop it when done; reserve `rm` and one-shot `run` for boxes you can discard.
 - `exec` stops a command after 60 seconds by default and 600 seconds at most. Pass `--timeout` for long builds and tests, or use `exec --background` with `jobs wait` and `jobs logs -f`. The box's own runtime cap and idle pause still apply.
 - Clone or push the revision being tested and copy only needed files with `push`, `pull` or `cp`. `GH_TOKEN` is an org Secret for HTTPS headers; git in the box still needs `gh auth setup-git` to use its placeholder.
-- Use InstaBox for disposable cloud Linux proof or work needing sudo. Use [boxes](https://github.com/joshuarli/boxes) for owned local or SSH environments, detached jobs, copies, and agent swarms.
+- Use InstaBox for disposable cloud Linux proof or work needing sudo. Use [boxes](https://github.com/joshuarli/iac/blob/master/boxes/README.md) for owned local or SSH environments, detached jobs, copies, and agent swarms.
 
 ## Development
 

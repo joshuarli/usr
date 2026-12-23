@@ -49,7 +49,7 @@ const COMMANDS: List[Subcommand] = [
   ),
   Subcommand(
     name: "serve", operands: [],
-    options: [BOXES, NATIVE, HOST, Option(name: "--program", value: "PATH", help: "the boxes to use (default: the one on PATH, or ~/repos/boxes/bin/boxes)")],
+    options: [BOXES, NATIVE, HOST, Option(name: "--program", value: "PATH", help: "the boxes to use (default: the one on PATH, or ~/repos/iac/bin/boxes)")],
     summary: "Serve the tools that act in ENV over MCP on standard input and output. swarm run starts this for each agent.",
     example: "swarm serve --boxes xsh-1 --host threadripper",
   ),
