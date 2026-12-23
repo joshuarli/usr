@@ -279,7 +279,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     xsh_check("xsh-concurrency", "test_xsh_concurrency.xsh", [], fixture: HOME_FIXTURE, replayed: true),
     xsh_check("xsh-acquire", "test_xsh_acquire.xsh", [], fixture: ["sync", "harnesses.json", "tools/sync/tools.lock.json", "host/alpine/tools-server.txt"]),
     xsh_check("xsh-links", "test_links.xsh", [], replayed: true),
-    xsh_check("xsh-integration", "test_integration.xsh", [], replayed: true),
+    xsh_check("xsh-integration", "test_integration.xsh", [], fixture: ["host/laputa/*.txt"], replayed: true),
     xsh_check("xsh-bridges", "test_xsh_bridges.xsh", [], slow: true, replayed: true),
     xsh_check("xsh-doctor", "test_xsh_doctor.xsh", [], slow: true, replayed: true),
     xsh_check("xsh-tools-archive", "test_xsh_tools_archive.xsh", [], fixture: ["harnesses.json", "tools/sync/build.pin.json"], slow: true,

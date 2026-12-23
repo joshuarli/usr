@@ -75,9 +75,9 @@ pure desktop(host: Host) -> Bool {
   [pair for pair in DESKTOP_HOSTS if pair[0] == host.platform and pair[1] == host.arch].len() > 0
 }
 
-## The platform's default tools, filtered by the server profile and the switchboard. A control-plane host has none.
+## The platform's default tools, filtered by the server profile and the switchboard. A control-plane host has none, and neither has Laputa, whose tools come from its generation.
 export proc default_tools(host: Host, server_tools: Path, switches: Map[Bool]) -> Result[List[Str], Error] {
-  return Ok([]) when host.profile == "control-plane"
+  return Ok([]) when host.profile in ["control-plane", "laputa"]
   var tools = ["fd", "rg"]
   if desktop(host) { tools += ["jaq", "usr-hook", "ast-grep", "bun"] }
   tools += "codex claude devin opencode pi fx agy muse fastermod tm ish stuff e fz srv git python3 uv cf agent-browser rage vault".split(" ")
@@ -126,8 +126,16 @@ export proc host_path(absolute: Str) -> Result[Path, Error] {
   Ok(fp"{root}{absolute}")
 }
 
+## The `ID` in the host's os-release file, or an empty string.
+export proc os_id() -> Result[Str, Error] {
+  for line in (host_path("/etc/os-release")?.read_text() ?? "").lines() {
+    return Ok(line.trim()[3..]) when line.trim().starts_with("ID=")
+  }
+  Ok("")
+}
+
 proc musl_userland() -> Result[Bool, Error] {
-  return Ok(true) when host_path("/etc/alpine-release")?.exists() ?? false
+  return Ok(true) when os_id()? == "laputa" or (host_path("/etc/alpine-release")?.exists() ?? false)
   let scratch = fs.tempdir()?
   defer { scratch.close()? }
   let out = fp"{scratch.host_path()?}/ldd"
@@ -144,6 +152,7 @@ export proc host(platform: Str, arch: Str, home: Path) -> Result[Host, Error] {
   if profile == "" and (mode.is_file() ?? false) {
     profile = mode.read_text()?.trim()
   }
+  if profile == "" and platform == "linux" and os_id()? == "laputa" { profile = "laputa" }
   let musl = if platform == "linux" and arch in ["x86_64", "aarch64"] { musl_userland()? } else { false }
   Ok(Host(platform: platform, arch: arch, profile: profile, rustup: runnable(fp"{home}/.cargo/bin/rustup"), musl: musl))
 }

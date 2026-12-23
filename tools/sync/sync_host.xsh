@@ -120,12 +120,50 @@ proc unbound_validator() -> Result[Path?, Error] {
 
 ## Whether this Linux host runs Alpine.
 export proc is_alpine() -> Result[Bool, Error] {
-  let file = sync_inventory.host_path("/etc/os-release")?
-  let text = match file.read_text() {
-    Ok(found) => found
-    Err(_) => { return Ok(false) }
+  Ok(sync_inventory.os_id()? == "alpine")
+}
+
+# The names in a command list of `host/laputa` that no directory on PATH holds.
+proc missing_commands(context: Context, list: Str) -> Result[List[Str], Error] {
+  let names = fp"{context.root}/host/laputa/{list}.txt".read_text()?.words()
+  return Err(HostError.Failed(f"host/laputa/{list}.txt is empty")) when names.is_empty()
+  var missing: List[Str] = []
+  for name in names {
+    if on_path(name)? == null { missing = missing.push(name) }
   }
-  Ok(regular(file) and [line for line in text.lines() if line.trim() == "ID=alpine"].len() > 0)
+  Ok(missing)
+}
+
+# Clone a file in the home: Git worktrees share unchanged files that way.
+proc shares_extents(home: Path) -> Result[Unit, Error] {
+  let scratch = fs.tempdir_in(home)?
+  defer { let _ = scratch.close() }
+  let source = fp"{scratch.host_path()?}/source"
+  source.write("reflink probe\n")?
+  let _ = fs.copy_file(source, fp"{scratch.host_path()?}/clone", reflink: "always")?
+  Ok()
+}
+
+## The commands usr can use but does without when the Laputa generation lacks them.
+export proc laputa_optional_missing(context: Context) -> Result[List[Str], Error] {
+  missing_commands(context, "optional")
+}
+
+## Whether the running Laputa generation carries the commands usr needs and the home can share file extents. Sync can change neither, so a miss is a conflict, which stops a run before it changes anything.
+export proc laputa_status(context: Context) -> Result[check_graph.Probe, Error] {
+  let missing = missing_commands(context, "required")?
+  if missing.len() > 0 {
+    return Ok(check_graph.Probe(current: false, detail: f"this Laputa generation lacks {missing.join(", ")}; add the packages to its profile and activate the new generation", conflict: true))
+  }
+  match shares_extents(context.home) {
+    Ok(_) => Ok(check_graph.Probe(current: true, detail: "the generation carries the required commands", conflict: false))
+    Err(failure) => Ok(check_graph.Probe(current: false, detail: f"{context.home} cannot share file extents: {failure.message}", conflict: true))
+  }
+}
+
+## Laputa's packages come from its generation, so there is nothing for sync to install.
+export proc laputa_apply() -> Result[Unit, Error] {
+  Err(HostError.Failed("sync does not install packages on Laputa"))
 }
 
 ## Whether the Alpine host's Unbound configuration validates.
