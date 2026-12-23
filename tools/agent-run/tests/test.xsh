@@ -1225,6 +1225,11 @@ proc test_remote_exact_session(launcher: Path, scratch: Path) -> Result[Unit, Er
   assert_eq_int("remote agy lane starts", launched.code, 0)?
   let waited = invoke(launcher, ["wait", out.display(), "--timeout", "60", "--json"], env_r)?
   assert_eq_int("remote agy lane finishes", waited.code, 0)?
+  let lane = fp"{r.root}/tmux-state/agent-run-pre".read_text()?.trim().parse_int()?
+  for _ in range(50) {
+    if process.kill(lane, "0") is Err(_) { break }
+    time.sleep(100ms)?
+  }
   fp"{remote_dir}/exit_code".remove()?
   fp"{r.root}/tmux-state/agent-run-pre2".write(f"{process.current_pid()?}\n")?
   let checked = invoke(launcher, ["status", out.display(), "--json"], env_r)?

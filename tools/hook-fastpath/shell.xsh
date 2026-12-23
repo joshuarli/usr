@@ -487,7 +487,7 @@ proc case_list(fixture: Fixture) -> Result[List[Case], Error] {
     make_case("exit-42", "exit 42", expect_status: 42),
     make_case("exit-126", "exit 126", expect_status: 126),
     make_case("exit-255", "exit 255", expect_status: 255),
-    make_case("exit-last-command", "/usr/bin/false", expect_status: 1),
+    make_case("exit-last-command", "env false", expect_status: 1),
     make_case("exit-not-found", "no_such_command_for_shell_check", expect_status: 127),
     make_case("exit-not-executable", ": > \"$1\"; ./\"$1\"", ["n", "not-executable-file"], expect_status: 126),
     make_case("exit-syntax-error", "if then"),
