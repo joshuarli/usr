@@ -25,20 +25,11 @@ Next: 252
 
 - **Area:** Subagent bridge · host admission
 - **Where:** host/alpine/services/experimental-cgroup; host/alpine/prov_tasks.xsh (`DEVELOPMENT` and `experimental_conf`); docs/host-admission.md; Niceforge smolrunners/crates/launcher
-- **Problem:** iac declares limits for boxes (448M reserved and one CPU lane) and `agent-admit` enforces them only through a budget tree. boxes has none so it exits 78 and starts nothing. No published `smolrunners-launcher` knows the budget tree: neither Niceforge nor smolrunners has a GitHub release and the Stuff mirror has no copy and the packaged one on Threadripper (release 5bbfbeca83b7) predates the tree. The one Threadripper uses was installed by hand. The provisioner leaves the tree out of `control-plane` hosts and its service sets 32G and 28G limits that do not fit a 963M host. Bridge workers keep 4G: on 2026-12-23 three live leaves had peaked at 823M and 1.94G and 4G and the last had reached its limit 22588 times without an OOM kill so its real need is unknown.
-- **Recommendation:** In this order: (1) publish the launcher from Niceforge `088afd94` or later with a digest and pin it in usr. (2) Mount cgroup v2 and create the boxes tree through the provisioner with `memory.max` within MemTotal less 448M so that it survives a reboot. (3) Prove on boxes that a process over its leaf's `memory.max` is killed inside the leaf while ssh stays reachable and that a second lane is refused with exit 75 and starts nothing and record that the 448M reserve holds. Also run the admit and full-host cases with the real launcher on Threadripper. Accept when the same command admits and refuses correctly on both hosts. No new scheduler or daemon.
+- **Problem:** iac declares limits for boxes (448M reserved and one CPU lane) and `agent-admit` enforces them only through a budget tree. boxes has none so it exits 78 and starts nothing. No published `smolrunners-launcher` knows the budget tree: neither Niceforge nor smolrunners has a GitHub release and the Stuff mirror has no copy and the packaged one on Threadripper (release 5bbfbeca83b7) predates the tree. The one Threadripper uses was installed by hand. The provisioner leaves the tree out of `control-plane` hosts and its service sets 32G and 28G limits that do not fit a 963M host. Bridge workers keep 4G: on 2026-12-23 three live leaves had peaked at 823M and 1.94G and 4G and the last had reached its limit 22588 times without an OOM kill so its real need is unknown. boxes also cannot fetch the launcher itself: it holds no GitHub credential and on 2026-12-23 github.com and api.github.com timed out from it while the Alpine mirror answered over IPv6. The Niceforge release is private so an anonymous request gets 404 anywhere.
+- **Recommendation:** First decide how the pinned launcher reaches boxes without a GitHub credential on it. In this order: (1) publish the launcher from Niceforge `088afd94` or later with a digest and pin it in usr. (2) Mount cgroup v2 and create the boxes tree through the provisioner with `memory.max` within MemTotal less 448M so that it survives a reboot. (3) Prove on boxes that a process over its leaf's `memory.max` is killed inside the leaf while ssh stays reachable and that a second lane is refused with exit 75 and starts nothing and record that the 448M reserve holds. Also run the admit and full-host cases with the real launcher on Threadripper. Accept when the same command admits and refuses correctly on both hosts. No new scheduler or daemon.
 - **Fix with:** none
 - **Effort:** M
-- **Blocked by:** external: a published smolrunners-launcher that knows the budget tree
-
-### USR-251 · P2 · A worker that falls back to another model competes with its own ended process for memory
-
-- **Area:** Subagent bridge · host admission
-- **Where:** `fallbackToPi` and `fallbackToProcess` in tools/subagent-bridge/src/hybrid.ts; `awaitAdmission` in tools/subagent-bridge/src/admission.ts
-- **Problem:** When a provider reports a used-up quota, the bridge starts the next route at once. The ended process's 4G leaf is still counted, so the new one needs another 4G. On a full host it is refused, and the session stops as `blocked_admission` or `blocked_fallback`, which `worker_resume` does not accept. On 2026-12-23 one git-build lane stopped twice this way, and an empty `bridge-fx-…` leaf held its 4G until it was removed by hand. `worker_cancel` and a new start recover.
-- **Recommendation:** Before a fallback starts, wait briefly for the session's own leaf to empty and remove it. If the host still refuses, keep the session retryable, so the next `worker_status` or `worker_resume` starts it. Test with a fake launcher that refuses until the first leaf is gone.
-- **Fix with:** root-cause
-- **Effort:** S
+- **Blocked by:** external: a published smolrunners-launcher that knows the budget tree, owner: choose how the private launcher reaches boxes without a GitHub credential
 
 ### USR-250 · P2 · Threadripper writes about 3.1 TB to its disk each day
 
@@ -48,6 +39,15 @@ Next: 252
 - **Recommendation:** Measure one busy hour per top-level group and per directory first. Then choose the smallest change that cuts the largest share, such as build scratch that is deleted before it reaches the disk, fewer fresh `target` directories per worktree, or a second drive for scratch (an owner purchase). Do not move scratch to RAM while the host needs 25% of its memory free.
 - **Fix with:** make-it-fast
 - **Effort:** M
+
+### USR-251 · P2 · A worker that falls back to another model competes with its own ended process for memory
+
+- **Area:** Subagent bridge · host admission
+- **Where:** `fallbackToPi` and `fallbackToProcess` in tools/subagent-bridge/src/hybrid.ts; `awaitAdmission` in tools/subagent-bridge/src/admission.ts
+- **Problem:** When a provider reports a used-up quota, the bridge starts the next route at once. The ended process's 4G leaf is still counted, so the new one needs another 4G. On a full host it is refused, and the session stops as `blocked_admission` or `blocked_fallback`, which `worker_resume` does not accept. On 2026-12-23 one git-build lane stopped twice this way, and an empty `bridge-fx-…` leaf held its 4G until it was removed by hand. `worker_cancel` and a new start recover.
+- **Recommendation:** Before a fallback starts, wait briefly for the session's own leaf to empty and remove it. If the host still refuses, keep the session retryable, so the next `worker_status` or `worker_resume` starts it. Test with a fake launcher that refuses until the first leaf is gone.
+- **Fix with:** root-cause
+- **Effort:** S
 
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
 
