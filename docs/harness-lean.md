@@ -53,7 +53,6 @@ of those harness switches.
 | --- | --- | --- |
 | `codex` | Adds `--no-daemon`, which avoids both starting and reusing the shared daemon. Does not duplicate an existing flag; leaves explicit `--remote` invocations alone. | Use `~/.local/bin/codex` for the native launcher. |
 | `claude` | Sets `CLAUDE_CODE_ENABLE_CFC=0`, so native Chrome starts off and browser work uses `agent-browser`. | `claude --chrome` explicitly opts back in. |
-| `claude` on sentry (trial) | Sets `CLAUDE_CODE_AUTO_COMPACT_WINDOW=200000`; see [the compaction trial](#claude-compaction-trial). | Set `CLAUDE_CODE_AUTO_COMPACT_WINDOW` yourself. |
 | `copilot` (pilot) | Disables automatic updates, client telemetry and session export. | Use `~/.local/bin/copilot` for the native launcher. |
 | `devin` | Sets `DEVIN_MODEL` from `devin-free` and `USR_DEVIN_NATIVE=1` for the unconditional bridge ban; free mode clears refusal fallbacks and rejects conflicting model/config/cloud overrides. | `make toggle-devin-free` selects native Fusion or SWE-2.1 Max. Fusion mode permits explicit model overrides. |
 
@@ -70,16 +69,6 @@ resolves the underlying command through that PATH. Direct invocation of a
 native launcher bypasses only its shim; tracked configuration still applies.
 The Copilot pilot requires the manual installation and qualification described
 in [Copilot setup](copilot-native.md); sync currently installs only its configuration and shim.
-
-## Claude compaction trial
-
-Since 2026-12-22 the `claude` shim on sentry sets the auto-compact window to
-200,000 tokens. Other hosts keep the default, where sessions grew to about 367,000
-tokens and the busiest averaged about 200,000 per request. Compare sentry with the
-other hosts at the next `/audit-jstack`: input tokens per request, compactions per
-session, and work repeated after a compaction. Then either move the setting to every
-host or delete it with this section. Subagents inherit it; running sessions keep
-their old window.
 
 ## Work MCP scope
 
