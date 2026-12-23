@@ -232,31 +232,31 @@ proc test_inspect_uses_saved_attempt_without_gate_policy(suite: harness.Suite) -
   harness.eq_json("job-created wait seconds", harness.at(seen[0], ["job_created_to_started_s"])?, 9.0)?
   harness.eq_json("skipped time unknown", harness.at(seen[3], ["duration_s"])?, null)?
   harness.eq_json("in-flight time unknown", harness.at(seen[4], ["duration_s"])?, null)?
-  harness.eq_json("in-flight wait known", harness.at(seen[4], ["job_created_to_started_s"])?, 9.0)?
-  harness.eq_json("in-flight observed run age", harness.at(seen[4], ["running_as_of_receipt_s"])?, 400.0)?
-  harness.eq_json("queued placeholder is not a start", harness.at(seen[5], ["job_created_to_started_s"])?, null)?
-  harness.eq_json("queued observed wait age", harness.at(seen[5], ["waiting_as_of_receipt_s"])?, 409.0)?
-  harness.eq_json("queued is not running", harness.at(seen[5], ["running_as_of_receipt_s"])?, null)?
-  harness.eq_json("canceled gate remains canceled", harness.at(seen[2], ["conclusion"])?, "cancelled")?
-  harness.eq_json("canceled is not waiting", harness.at(seen[2], ["waiting_as_of_receipt_s"])?, null)?
+  harness.eq_json("in-flight wait known", harness.at(seen[4], ["job_created_to_started_s"])?, 9.0)
+  harness.eq_json("in-flight observed run age", harness.at(seen[4], ["running_as_of_receipt_s"])?, 400.0)
+  harness.eq_json("queued placeholder is not a start", harness.at(seen[5], ["job_created_to_started_s"])?, null)
+  harness.eq_json("queued observed wait age", harness.at(seen[5], ["waiting_as_of_receipt_s"])?, 409.0)
+  harness.eq_json("queued is not running", harness.at(seen[5], ["running_as_of_receipt_s"])?, null)
+  harness.eq_json("canceled gate remains canceled", harness.at(seen[2], ["conclusion"])?, "cancelled")
+  harness.eq_json("canceled is not waiting", harness.at(seen[2], ["waiting_as_of_receipt_s"])?, null)
   for bad_observation in ["2026-12-02T00:42:00Z", "unreadable"] {
-    harness.edit_json(receipts, {fetched_at: bad_observation})?
+    harness.edit_json(receipts, {fetched_at: bad_observation})
     let stale = harness.invoke(ctx, flags)?
-    harness.succeeded("inspect untrustworthy observation time", stale)?
-    output.write(stale.stdout)?
+    harness.succeeded("inspect untrustworthy observation time", stale)
+    output.write(stale.stdout)
     let stale_jobs = harness.at_list(harness.jread(output)?, ["jobs"])?
-    harness.eq_json("stale running age unknown", harness.at(stale_jobs[4], ["running_as_of_receipt_s"])?, null)?
-    harness.eq_json("stale waiting age unknown", harness.at(stale_jobs[5], ["waiting_as_of_receipt_s"])?, null)?
+    harness.eq_json("stale running age unknown", harness.at(stale_jobs[4], ["running_as_of_receipt_s"])?, null)
+    harness.eq_json("stale waiting age unknown", harness.at(stale_jobs[5], ["waiting_as_of_receipt_s"])?, null)
   }
   let impossible = pending.set("started_at", "2026-12-02T00:43:10Z")
-  harness.edit_json(receipts, {fetched_at: "2026-12-02T00:50:00Z", jobs: jobs.set("jobs", [other, impossible, queued, skipped, prior, broken, seed, canceled])})?
+  harness.edit_json(receipts, {fetched_at: "2026-12-02T00:50:00Z", jobs: jobs.set("jobs", [other, impossible, queued, skipped, prior, broken, seed, canceled])})
   let inconsistent = harness.invoke(ctx, flags)?
-  harness.succeeded("inspect impossible start", inconsistent)?
-  output.write(inconsistent.stdout)?
+  harness.succeeded("inspect impossible start", inconsistent)
+  output.write(inconsistent.stdout)
   let inconsistent_jobs = harness.at_list(harness.jread(output)?, ["jobs"])?
-  harness.eq_json("start before creation wait unknown", harness.at(inconsistent_jobs[4], ["job_created_to_started_s"])?, null)?
-  harness.eq_json("start before creation running age unknown", harness.at(inconsistent_jobs[4], ["running_as_of_receipt_s"])?, null)?
-  harness.edit_json(receipts, {jobs: jobs})?
+  harness.eq_json("start before creation wait unknown", harness.at(inconsistent_jobs[4], ["job_created_to_started_s"])?, null)
+  harness.eq_json("start before creation running age unknown", harness.at(inconsistent_jobs[4], ["running_as_of_receipt_s"])?, null)
+  harness.edit_json(receipts, {jobs: jobs})
   let previous = harness.invoke(ctx, flags + ["--attempt", "1"])?
   harness.succeeded("inspect prior attempt", previous)?
   harness.has("prior observation", previous.stdout, "old attempt")?
