@@ -11,7 +11,8 @@ case "$(uname -sm)" in
 esac
 TMPDIR=$root/.work/tmp
 SYNC_XSH_CACHE=${SYNC_XSH_CACHE:-$TMPDIR/standards-xsh-cache}
-export TMPDIR SYNC_XSH_CACHE
+XSH_PREPARED_CACHE=$TMPDIR/standards-xsh-prepared
+export TMPDIR SYNC_XSH_CACHE XSH_PREPARED_CACHE
 mkdir -p "$TMPDIR"
 cd "$root"
 exec /bin/sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$here/reference-corpus.xsh" "$@"

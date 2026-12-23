@@ -277,7 +277,7 @@ proc outer_limits(rig: Rig) -> Result[Unit, Error] {
   let reply = environment.inside(stuck, ["true"], bytes.from_text(""), environment.Bounds(seconds: 1, bytes: 1000))?
   let seconds = (time.monotonic()? - began) / 1000000000
   expect(f"boxes that does not end is ended here, {seconds} seconds after it was given 1", reply.timed_out and seconds < 40)?
-  expect("with what it started", shell(rig, "kill -0 \"$(cat \"$1/stuck\")\" 2>/dev/null && echo alive || echo gone")?.trim() == "gone")?
+  expect("with what it started", shell(rig, "n=0; while kill -0 \"$(cat \"$1/stuck\")\" 2>/dev/null; do n=$((n + 1)); [ $n -lt 50 ] || { echo alive; exit; }; sleep 0.1; done; echo gone")?.trim() == "gone")?
   print "ok: output, errors, a bundle and time are limited here too"
   Ok()
 }

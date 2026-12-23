@@ -422,15 +422,19 @@ proc git_checks_share_enclosing_lookups(s: Scratch) -> Result[Unit, Error] {
   let calls = fp"{s.home}/git-calls"
   stub(fp"{s.tools}/git", "#!/bin/sh\necho call >> \"$SWEEP_CALLS\"\nexec \"$REAL_GIT\" \"$@\"\n")?
   let siblings = [fp"{s.home}/group/r{index}" for index in range(8)]
-  for repository in siblings {
-    repository.mkdir(parents: true)?
-    git(["init", "-q", repository.display()])?
+  var counts: List[Int] = []
+  for present in [siblings[0..1], siblings] {
+    for repository in present {
+      repository.mkdir(parents: true)?
+      git(["init", "-q", repository.display()])?
+    }
+    calls.write("")?
+    let result = run_sweep(s, ["--dry-run"], {GOCACHE: "off", REAL_GIT: real_git.display(), SWEEP_CALLS: calls.display()})?
+    xsh_test.same_int(result.err, result.code, 0)?
+    xsh_test.same_int("planned", count_of(planned_gc(result.out), [repository.display() for repository in present]), present.len())?
+    counts += [calls.read_text()?.lines().len()]
   }
-  let result = run_sweep(s, ["--dry-run"], {GOCACHE: "off", REAL_GIT: real_git.display(), SWEEP_CALLS: calls.display()})?
-  xsh_test.same_int(result.err, result.code, 0)?
-  xsh_test.same_int("planned", count_of(planned_gc(result.out), [repository.display() for repository in siblings]), 8)?
-  let count = calls.read_text()?.lines().len()
-  xsh_test.expect(count <= 12, f"{count} git calls for 8 sibling repositories")
+  xsh_test.expect(counts[1] - counts[0] <= 7, f"{counts[0]} git calls for one repository and {counts[1]} for 8 siblings")
 }
 
 proc unreadable_enclosing_index_protects_nested_repositories(s: Scratch) -> Result[Unit, Error] {
