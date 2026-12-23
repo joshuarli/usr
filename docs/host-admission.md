@@ -94,8 +94,10 @@ ssh "$host" 'mkdir -p delivery && cat >delivery/launcher' <.work/tmp/launcher
 ssh "$host" 'cat >delivery/usr.bundle' <.work/tmp/usr.bundle
 ssh "$host" "cd usr && git fetch ../delivery/usr.bundle HEAD && git checkout --detach $(git rev-parse HEAD)"
 ssh "$host" 'doas env INSTALL_MODE=control-plane LAUNCHER_FILE=$HOME/delivery/launcher sh usr/host/alpine/install.sh'
-ssh "$host" 'doas sh usr/host/alpine/verify.sh control-plane'
 ```
+
+When it asks for a reboot, reboot the host first. Then check it with
+`ssh "$host" 'doas sh usr/host/alpine/verify.sh control-plane'`.
 
 A new launcher needs a new Niceforge release (its `docs/operations.md` has the build) and a new pin.
 
