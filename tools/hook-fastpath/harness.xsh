@@ -370,7 +370,7 @@ proc run_claude(native: Path?, root: Path, hub: rc.Hub) -> Result[HarnessRun, Er
   if count_text(first, notice) != 1 or count_text(after_bash, notice) != 1 or count_text(after_write, notice) != 1 {
     return Err(fail("the SessionStart disk notice did not reach the model exactly once"))
   }
-  if !(("]: " + MAIL_TEXT) in first) or LATE_MAIL in first {
+  if !("]: " + MAIL_TEXT in first) or LATE_MAIL in first {
     return Err(fail("mail queued before the prompt was not delivered by UserPromptSubmit"))
   }
   if count_text(after_bash, LATE_MAIL) != 1 or count_text(after_write, LATE_MAIL) != 1 {

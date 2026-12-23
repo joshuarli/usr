@@ -348,7 +348,7 @@ export proc run_check(mutate: rcases.Mutation? = null, components: List[Str] = [
     null
   }
   let work = rc.work_path()
-  if !(work.exists()?) {
+  if !work.exists()? {
     work.mkdir(parents: true)?
   }
   let scratch = fs.tempdir_in(work)?
@@ -521,7 +521,7 @@ proc revision() -> Result[Str, Error] {
   let dirty_run = capture_inherited(["git", "-C", rc.root_path().display(), "status", "--porcelain", "--untracked-files=no"], 30)?
   let head_text = match head.stdout.utf8() { Ok(text) => text.trim(), Err(_) => "" }
   let dirty_text = match dirty_run.stdout.utf8() { Ok(text) => text.trim(), Err(_) => "" }
-  Ok(head_text + if dirty_text.is_empty() { "" } else { "+dirty" })
+  Ok(head_text + (if dirty_text.is_empty() { "" } else { "+dirty" }))
 }
 
 proc load_end_values() -> List[Float] {
@@ -844,7 +844,7 @@ export proc run_bench(rounds: Int, per_round: Int, seed: Int, mutate: rcases.Mut
     let world = rcases.prepare_case_named(base_case, bench_name, root, hub, arm_native, "")?
     if arm.kind == "hookc" {
       let claude_dir = world.home / ".claude"
-      if !(claude_dir.exists()?) {
+      if !claude_dir.exists()? {
         claude_dir.mkdir(parents: true)?
       }
       (claude_dir / "hookc.toml").write(HOOKC_CONFIG)?
@@ -1151,10 +1151,10 @@ export proc lane_worker_main(argv: List[Str]) -> Result[Unit, Error] {
   for call_index in range(calls) {
     let position = (worker_index + call_index) % entries.len()
     let entry = entries[position]
-    let arm_name = (any_get(entry, "arm").require(Str) ?? "")
-    let case_name = (any_get(entry, "case").require(Str) ?? "")
-    let root_text = (any_get(entry, "root").require(Str) ?? "")
-    let command = (any_get(entry, "command").require(Str) ?? "")
+    let arm_name = any_get(entry, "arm").require(Str) ?? ""
+    let case_name = any_get(entry, "case").require(Str) ?? ""
+    let root_text = any_get(entry, "root").require(Str) ?? ""
+    let command = any_get(entry, "command").require(Str) ?? ""
     var case: rcases.Case? = null
     for candidate in all_cases {
       if candidate.name == case_name {

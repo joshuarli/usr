@@ -180,7 +180,7 @@ proc github_key_apply(c: prov_sys.Context) -> Result[Unit, Error] {
   if !prov_sys.present(ssh_dir)? { ssh_dir.mkdir()? }
   fs.set_owner(ssh_dir, c.user.uid, c.user.gid)?
   ssh_dir.chmod(0o700)?
-  if !(key.exists()?) {
+  if !key.exists()? {
     let _ = prov_sys.as_user(c, "umask 077 && ssh-keygen -q -t ed25519 -N '' -f .ssh/github </dev/null")?
     print f"home: generated {key}; add this public key to your GitHub account:\n{pub.read_text()?.trim()}"
   }
@@ -1235,7 +1235,7 @@ proc major_at_least(c: prov_sys.Context, minimum: Int, tool: Str) -> Result[Bool
 proc libraries_resolve(c: prov_sys.Context, binary: Path, overlay: Map[Str]) -> Result[Bool, Error] {
   if prov_sys.kind_at(binary, true)? == "missing" { return Ok(false) }
   let shown = prov_sys.launch(c, ["ldd", binary.resolve()?.display()], overlay)?
-  Ok("not found" not in (shown.stdout + shown.stderr))
+  Ok("not found" not in shown.stdout + shown.stderr)
 }
 
 proc no_extra_nopass(c: prov_sys.Context) -> Result[Bool, Error] {

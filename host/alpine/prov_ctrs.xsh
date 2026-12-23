@@ -168,7 +168,7 @@ export proc binaries_probe(c: prov_sys.Context, source: Release) -> Result[prov_
   if held != record_of(source) {
     return Ok(prov_sys.verdict(false, f"{dir} holds {held.split(":")[0]}, not the pinned {source.tag}"))
   }
-  let missing = [candidate for candidate in paths if !(prov_sys.is_file(candidate)?)]
+  let missing = [candidate for candidate in paths if !prov_sys.is_file(candidate)?]
   if !missing.is_empty() { return Ok(prov_sys.verdict(false, f"{missing[0]} is missing")) }
   var owned = prov_sys.root_owned(c, dir, 0o755)? and prov_sys.root_owned(c, record, 0o644)?
   for candidate in paths {

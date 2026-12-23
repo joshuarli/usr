@@ -119,7 +119,7 @@ proc parse_case(line: Str, value: Any, live: Bool) -> Result[Case, Error] {
   let candidates = if wire.is_map(criteria) { wire.as_map(criteria).keys() } else { [] }
   return Err(bad) when candidates.len() < 2 or ![tier for tier in candidates if !(tier in EVAL_TIERS)].is_empty()
   return Err(reject("invalid_live_evaluation_case")) when live and ![tier for tier in candidates if !(tier in LIVE_EVAL_TIERS)].is_empty()
-  return Err(bad) when ("expected_tier" in fields) == ("acceptable_tiers" in fields)
+  return Err(bad) when "expected_tier" in fields == "acceptable_tiers" in fields
   let acceptable = acceptable_tiers(fields)?
   return Err(bad) when ![tier for tier in acceptable if !(tier in candidates)].is_empty()
   let expected: Str? = if "expected_tier" in fields { acceptable[0] } else { null }

@@ -735,7 +735,7 @@ export proc status_check_rollup(client: Client, name: Str, sha: Str) -> Result[M
         total = jv.strict_int(jv.member(table, "totalCount")) ?? 0
         nodes = nodes + jv.as_list(jv.member(table, "nodes"), "nodes")?
         let info = jv.as_object(jv.member(table, "pageInfo"), "pageInfo")?
-        let more = (jv.member(info, "hasNextPage")).require(Bool) ?? false
+        let more = jv.member(info, "hasNextPage").require(Bool) ?? false
         if !more { return Ok({total_count: total, complete: nodes.len() == total, nodes: nodes}) }
         after = jv.opt_str_field(info, "endCursor")
         if after == null or after == "" {
@@ -781,7 +781,7 @@ export proc required_checks(rules: List[Any], protection: Map[Any]) -> Result[Li
   if summary != null {
     let summary_table = jv.as_object(summary, "protection")?
     let status_checks = jv.member(summary_table, "required_status_checks")
-    let enabled = (jv.member(summary_table, "enabled")).require(Bool) ?? false
+    let enabled = jv.member(summary_table, "enabled").require(Bool) ?? false
     if enabled and status_checks != null {
       let checks_table = jv.as_object(status_checks, "required status checks")?
       if jv.opt_str_field(checks_table, "enforcement_level") != "off" {

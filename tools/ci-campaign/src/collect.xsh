@@ -180,7 +180,7 @@ proc collect_jobs(job_pages: List[JobPage], expected_total: Int?) -> Result[Jobs
     rows = rows + page.rows
     receipts = receipts + page_receipts
   }
-  for kind in (kinds |> sort-by .key) {
+  for kind in kinds |> sort-by .key {
     if kind.all_attempts and kind.one_attempt {
       return Err(invalid("run " + kind.run_id + " mixes an all-attempt jobs listing (--jobs) with attempt listings (--attempt-jobs); their totals count different collections"))
     }
@@ -190,7 +190,7 @@ proc collect_jobs(job_pages: List[JobPage], expected_total: Int?) -> Result[Jobs
     return Err(invalid("--total-jobs describes one collection, but the jobs span " + f"{stats.len()}" + " collections"))
   }
   var collections: List[evidence.CollectionState] = []
-  for stat in (stats |> sort-by .key) {
+  for stat in stats |> sort-by .key {
     var scope = stat.repo + "/actions/runs/" + stat.run_id
     let attempt = stat.attempt
     if attempt != null { scope += "/attempts/" + f"{attempt}" }
@@ -481,7 +481,7 @@ proc receipt_inputs(opts: cmdline.Opts) -> Result[Inputs, Error] {
   }
   reject_duplicates("check_runs", checks)?
   let total = jv.strict_int(jv.member(rollup, "total_count"))
-  let complete = ((jv.member(rollup, "complete")).require(Bool) ?? false) and nodes.len() == (total ?? -1)
+  let complete = (jv.member(rollup, "complete").require(Bool) ?? false) and nodes.len() == (total ?? -1)
   collections = collections.push(evidence.CollectionState(endpoint: "status_check_rollup", scope: head, total: total, rows: nodes.len(), complete: complete))
   var required: List[Entry] = []
   for check in required_checks {
@@ -937,14 +937,14 @@ export proc inspect(opts: cmdline.Opts) -> Result[Int, Error] {
     let wait_seconds = if receipt.conclusion != "skipped" and raw_wait != null and raw_wait >= 0.0 { raw_wait } else { null }
     var value = summarize_job(job, receipt)?
     value = value.set("duration_s", elapsed).set("job_created_to_started_s", wait_seconds)
-    ranked = ranked.push(InspectJob(id: receipt.id, rank: (0.0 - ((elapsed ?? -1.0) * 1000.0)).floor()?, retain: !successful or elapsed == null, value: value))
+    ranked = ranked.push(InspectJob(id: receipt.id, rank: (0.0 - (elapsed ?? -1.0) * 1000.0).floor()?, retain: !successful or elapsed == null, value: value))
   }
   if ranked.len() == 0 { return Err(invalid("receipt has no job observations for the selected attempt")) }
   var jobs: List[Map[Any]] = []
   var normal = 0
   var omitted = 0
   let by_id = ranked |> sort-by .id
-  for job in (by_id |> sort-by .rank) {
+  for job in by_id |> sort-by .rank {
     if job.retain or normal < limit {
       jobs = jobs.push(job.value)
       if !job.retain { normal += 1 }

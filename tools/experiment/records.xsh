@@ -192,8 +192,8 @@ export proc perform(root: Path, spec: definition.Definition, source: Path, hypot
       return Ok(refused)
     }
   }
-  current = state.save_state(state_dir, {...current, pending: {...(current.pending ?? state.Pending(run: "", attempt: 0, hypothesis: "",
-                                         accepted_before: "", candidate: null, contract_digest: "", started_at: "", stage: null)),
+  current = state.save_state(state_dir, {...current, pending: {...current.pending ?? state.Pending(run: "", attempt: 0, hypothesis: "",
+                                         accepted_before: "", candidate: null, contract_digest: "", started_at: "", stage: null),
                                          candidate: published, stage: "evaluate"}})?
   let executed = measure.execute(spec, root, state_dir, current, accepted.revision, published.commit, frozen, run_dir, spec.samples)?
   current = executed.state

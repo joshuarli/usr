@@ -239,7 +239,7 @@ export proc findings(files: List[Str], content: Map[Str], tracked: List[Str], si
       groups = groups.set(tree, (groups.get(tree) ?? []) + [doc])
     }
   }
-  for tree in (groups.keys() |> sort()) {
+  for tree in groups.keys() |> sort() {
     let members = groups[tree]
     if members.len() > 5 {
       out += [row(agents, 1, "T001", "warn", "docs subtree is not linked", tree + "/")]
@@ -247,7 +247,7 @@ export proc findings(files: List[Str], content: Map[Str], tracked: List[Str], si
       for doc in members { out += [row(agents, 1, "T001", "warn", "docs file is not linked directly", doc)] }
     }
   }
-  for doc in (linked.keys() |> sort()) {
+  for doc in linked.keys() |> sort() {
     if SCALAR.find(STUB.replace(content[doc], with: "")).len() < 40 {
       out += [row(doc, 1, "T005", "note", "linked document is short or only links elsewhere", doc)]
     }

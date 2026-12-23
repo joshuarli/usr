@@ -1774,7 +1774,7 @@ export proc main_with(host: Host, plan: Plan, argv: List[Str]) -> Result[Int, Er
 }
 
 ## The macos lean entry: returns the exit status of a run on this Mac.
-export proc main(argv: List[Str]) -> Result[Int, Error] {
+export proc main(...argv: List[Str]) -> Result[Int, Error] {
   main_with(terminal_host(), default_plan()?, argv)
 }
 

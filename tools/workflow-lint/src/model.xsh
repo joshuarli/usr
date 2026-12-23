@@ -109,13 +109,13 @@ export pure repr(text: Str) -> Str {
   let quote = if "'" in text and !("\"" in text) { "\"" } else { "'" }
   var out = quote
   for char in text {
-    out = out + match char {
+    out = out + (match char {
       "\\" => "\\\\"
       "\n" => "\\n"
       "\r" => "\\r"
       "\t" => "\\t"
       else => if char == quote { "\\" + char } else if unicode.printable(char) { char } else { escape(unicode.codepoint(char)) }
-    }
+    })
   }
   out + quote
 }

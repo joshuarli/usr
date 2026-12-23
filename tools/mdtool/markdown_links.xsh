@@ -133,7 +133,7 @@ export proc check_targets(root: FsRoot, base: Path, file: Str, text: Str, snapsh
         "; target has no anchors"
       } else {
         let matches = fragment.close_matches(known)
-        let suggestions = if matches.is_empty() { known[..(if known.len() < 3 { known.len() } else { 3 })] } else { matches }
+        let suggestions = if matches.is_empty() { known[..if known.len() < 3 { known.len() } else { 3 }] } else { matches }
         "; available: " + ["#" + value for value in suggestions].join(", ")
       }
       findings = findings + [finding(file, link, "L002", "error", "fragment does not exist" + hint)]
@@ -176,7 +176,7 @@ export proc line_references(root: FsRoot, base: Path, file: Str, text: Str, snap
           let target = if name == file { text } else if let supplied = inventory.contents {
             supplied.get(name) ?? { |_error| continue }
           } else if let tree = snapshot {
-            guard let found = (git_history.target_text(tree, root, base, rel) ?? { |_error| continue }) else { continue }
+            guard let found = git_history.target_text(tree, root, base, rel) ?? { |_error| continue } else { continue }
             found
           } else {
             let bytes = source.read(root, base, rel) ?? { |_error| continue }

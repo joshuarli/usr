@@ -182,7 +182,7 @@ export proc snake(event: Str) -> Str {
     if upper and index > 0 {
       out = out + "_"
     }
-    out = out + if upper { char.lower() } else { char }
+    out = out + (if upper { char.lower() } else { char })
     index += 1
   }
   out
@@ -628,7 +628,7 @@ export proc cargo_usable() -> Bool {
 ## Release-builds usr-hook and returns the binary path.
 export proc build_native(fixture: Bool) -> Result[Path, Error] {
   let work = work_path()
-  if !((work.exists()) ?? false) {
+  if !(work.exists() ?? false) {
     work.mkdir(parents: true)?
   }
   let target = work / (if fixture { "target-fixture" } else { "target" })
@@ -842,7 +842,7 @@ export proc new_world(root: Path, hub: Hub?, native: Path?) -> Result[World, Err
     let target = LINKS[relative]
     let link = home / relative
     let parent = link.parent()
-    if !(parent.exists()?) {
+    if !parent.exists()? {
       parent.mkdir(parents: true)?
     }
     fs.symlink(root_path() / target, link)?
@@ -863,7 +863,7 @@ export proc count_starts(world: World, program: Str) -> Result[World, Error] {
   let real = if is_path { Path(program) } else { process.which(program)? }
   let name = if is_path { basename(program) } else { program }
   let shim = world.root / "shim"
-  if !(shim.exists()?) {
+  if !shim.exists()? {
     shim.mkdir()?
   }
   let script = "#!/bin/sh\necho x >> " + shlex.quote(world.python_log.display()) + "\nexec " + shlex.quote(real.display()) + " \"$@\"\n"
@@ -985,7 +985,7 @@ export proc shell_argv(command: Str) -> List[Str] {
 ## Runs a command capturing bytes and child CPU time.
 export proc execute_outcome(argv: List[Str], stdin: Bytes, env: Map[Str], cwd: Path) -> Result[Outcome, Error] {
   let exec_dir = cwd.parent() / ".exec"
-  if !(exec_dir.exists()?) {
+  if !exec_dir.exists()? {
     let _ = exec_dir.mkdir(parents: true)
   }
   let pid = process.current_pid() ?? 0

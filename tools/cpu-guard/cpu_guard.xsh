@@ -178,7 +178,7 @@ export pure observe(before: Detector, now: Float, live: List[Row]) -> Result[Ver
   if limit != null and elapsed != null and elapsed != 0.0 {
     for {key, value: rate} in rates {
       if rate < FULL_CORE { continue }
-      let began = before.spinning.get(key) ?? (now - (elapsed ?? 0.0))
+      let began = before.spinning.get(key) ?? now - (elapsed ?? 0.0)
       spinning[key] = began
       if now - began >= limit {
         let pid = key.split(" ")[0]

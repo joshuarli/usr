@@ -378,7 +378,7 @@ proc linked_home(f: Fixture) -> Result[Path, Error] {
   let declared = set.from(link_texts(f, empty)?.keys())
   let listed = set.from(planned)
   let apart = oracle.only_in(listed, declared) + oracle.only_in(declared, listed)
-  oracle.expect(apart.is_empty(), f"sync plan lists links {apart[0..(if apart.len() > 5 { 5 } else { apart.len() })].join(separator: " ")} that the link manifest does not, or the reverse")?
+  oracle.expect(apart.is_empty(), f"sync plan lists links {apart[0..if apart.len() > 5 { 5 } else { apart.len() }].join(separator: " ")} that the link manifest does not, or the reverse")?
   fp"{home}/{oracle.HOME_SENTINEL}".write(oracle.sentinel_data())?
   expect_exit(execute(f, sync_call(f, home, ["links", "--json"])?)?, 0)?
   check_links(f, home, [])?
@@ -552,7 +552,7 @@ export proc validate(f: Fixture, row: Row, prepared: Prepared, outcome: Outcome)
     TodoList => {
       expect_exit(outcome, 0)?
       let data = object_of(parse_json(outcome.stdout)?, "todo list")?
-      let tickets = (member(data, "tickets").require(List[Any])) ?? []
+      let tickets = member(data, "tickets").require(List[Any]) ?? []
       oracle.expect(tickets.len() == oracle.TICKETS and int_of(member(data, "next")) == oracle.TICKETS + 1,
                     f"todo list returned {tickets.len()} tickets and Next {int_of(member(data, "next")) ?? -1}")
     }

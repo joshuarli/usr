@@ -66,7 +66,7 @@ export proc releases_cache(home: Path) -> Result[Path?, Error] {
   var walked = home
   for name in releases.components()[home.components().len()..] {
     walked = fp"{walked}/{name}"
-    return Ok(null) when (walked.is_symlink() ?? false)
+    return Ok(null) when walked.is_symlink() ?? false
   }
   Ok(releases)
 }

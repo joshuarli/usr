@@ -10,7 +10,7 @@ proc host_platform() -> Result[macos_prefs.Platform, Error] {
 
 proc run_main() -> Result[Int, Error] {
   let argv = args[1..args.len()]
-  if !argv.is_empty() and argv[0] == "lean" { return lean.main(argv[1..argv.len()]) }
+  if !argv.is_empty() and argv[0] == "lean" { return lean.main(@argv[1..argv.len()]) }
   let outcome = macos_prefs.run_cli(argv, host_platform()?)
   io.write_stdout(outcome.stdout)?
   io.write_stderr(outcome.stderr)?

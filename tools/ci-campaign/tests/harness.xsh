@@ -311,7 +311,7 @@ proc micros_text(value: Int) -> Str {
 export proc iso_moment(base_ns: Int, seconds: Float) -> Result[Str, Error] {
   let shifted = base_ns + (seconds * 1000000.0).round()? * 1000
   let calendar = time.to_calendar(shifted, true)?
-  let micros = (shifted / 1000) % 1000000
+  let micros = shifted / 1000 % 1000000
   Ok(f"{calendar.year}-{two(calendar.month)}-{two(calendar.day)}T{two(calendar.hour)}:{two(calendar.minute)}:{two(calendar.second)}.{micros_text(micros)}Z")
 }
 

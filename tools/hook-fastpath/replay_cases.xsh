@@ -72,7 +72,7 @@ proc once_rule(event: Str, texts: List[Str]) -> Rule { Rule(kind: "once", event:
 
 proc disk_dir() -> Str {
   let host = system.hostname() ?? ""
-  ".local/state/usr-disk-pressure/" + (rc.sha256_text(host)[0..16])
+  ".local/state/usr-disk-pressure/" + rc.sha256_text(host)[0..16]
 }
 
 proc standards_dir(session: Str, agent: Str = "") -> Str {
@@ -656,7 +656,7 @@ proc aged_state(world: rc.World, name: Str, days: Int) -> Result[Unit, Error] {
   announce_python(world)?
   let path = world.home / ".cache/standards-hook" / name
   path.write("old\n")?
-  let stamp_ns = (time.now() - (days * 86400 * 1000)) * 1000000
+  let stamp_ns = (time.now() - days * 86400 * 1000) * 1000000
   fs.set_times(path, atime_ns: stamp_ns, mtime_ns: stamp_ns)?
   Ok()
 }
@@ -728,7 +728,7 @@ proc write_disk_notice(world: rc.World, numeric_stamp: Bool, stamp: Int, text: S
   directory.chmod(0o700)?
   let path = directory / "notice.json"
   if numeric_stamp {
-    let value = (time.now().float() / 1000.0) + stamp.float()
+    let value = time.now().float() / 1000.0 + stamp.float()
     var data: Map[Any] = {}
     data = data.set("version", 1)
     data = data.set("notified_at", value)
@@ -751,7 +751,7 @@ proc disk_setup(world: rc.World, name: Str) -> Result[rc.World, Error] {
   } else if name == "disk/bom-claim" {
     var data: Map[Any] = {}
     data = data.set("version", 1)
-    data = data.set("notified_at", (time.now().float() / 1000.0) + 0.0)
+    data = data.set("notified_at", time.now().float() / 1000.0 + 0.0)
     write_disk_notice(world, false, 0, "\u{FEFF}" + (json.encode(data) ?? ""))?
   }
   Ok(world)
@@ -1487,7 +1487,7 @@ export proc run_case(case: Case, root: Path, hub: rc.Hub, mutation: Mutation?, v
   if variant == "corrupt-binary" {
     let corrupt = root / "corrupt-usr-hook"
     binary = corrupt
-    if !(corrupt.exists()?) {
+    if !corrupt.exists()? {
       corrupt.write(b"\x7fELF\x02\x01\x01\x00truncated", mode: 0o755)?
     }
   }

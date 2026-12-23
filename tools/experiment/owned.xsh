@@ -28,7 +28,7 @@ export proc stop_group(pgid: Int) -> Bool {
     Err(failure) => { if (failure.errno ?? 0) == 1 { leaked = true } }
   }
   let started = time.monotonic() ?? 0
-  while group_exists(pgid) and ((time.monotonic() ?? 0) - started) < 5000000000 {
+  while group_exists(pgid) and (time.monotonic() ?? 0) - started < 5000000000 {
     time.sleep(50ms)
   }
   leaked or group_exists(pgid)
@@ -47,7 +47,7 @@ export proc stop_children() -> Unit {
     let _ = process.kill_group(pgid, "TERM")
   }
   let started = time.monotonic() ?? 0
-  while !([pgid for pgid in groups if group_exists(pgid)].is_empty()) and ((time.monotonic() ?? 0) - started) < 1000000000 {
+  while ![pgid for pgid in groups if group_exists(pgid)].is_empty() and (time.monotonic() ?? 0) - started < 1000000000 {
     time.sleep(50ms)
   }
   for pgid in groups {
@@ -116,7 +116,7 @@ export proc run_owned(command: List[Str], cwd: Path, variables: Map[Str], timeou
       }
       return Ok(found)
     }
-    expired = (time.monotonic()? - began) >= budget
+    expired = time.monotonic()? - began >= budget
   }
   let _ = handle.cancel(signal: "TERM", kill_after: GRACE)
   let leaked = stop_group(pgid)

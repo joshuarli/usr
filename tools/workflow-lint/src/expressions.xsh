@@ -488,7 +488,7 @@ pure findings_for(values: List[YamlNode], ctx: Context, job: Str) -> List[rules.
     let parsed = scan(value.text)
     var previous = 0
     var line = value.line
-    let starts = (parsed.missing + [item.start for item in parsed.expressions]) |> sort()
+    let starts = parsed.missing + [item.start for item in parsed.expressions] |> sort()
     for start in starts {
       let preceding = value.text.byte_slice(previous, start - previous).split("\n")
       line = line + preceding.len() - 1
