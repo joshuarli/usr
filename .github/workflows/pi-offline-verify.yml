@@ -38,7 +38,7 @@ jobs:
           persist-credentials: false
       - uses: laputa-systems/buildlib/setup@v0.15.0
         with:
-          tools: node
+          tools: node rg jaq
           lock: tools/sync/tools.lock.json
       - name: Offline Pi package and sync acceptance
         shell: bash
