@@ -15,6 +15,24 @@ exec "$@"
 
 type Rig = {root: Path, tree: Path, launches: Path, runtime: Path, scene: Map[Str]}
 
+# A registry that declares these limits, as JSON values, for this machine, and tight ones for its neighbours.
+proc declare_limits(registry: Path, reserved: Str, lanes: Str, floor: Str) -> Result[Unit, Error] {
+  let own = (run.text uname -n)?.trim().split(".")[0]
+  let neighbour = "{\"cpu_lanes\": 1, \"disk_free_min\": \"900T\", \"memory_reserved\": \"1K\", \"name\": \"" + own + "-2\", \"reconcile\": []}"
+  registry.write("{\n  \"hosts\": [\n    " + neighbour + ",\n    {\n      \"cpu_lanes\": " + lanes + ",\n      \"disk_free_min\": " + floor + ",\n      \"memory_reserved\": " + reserved +
+                 ",\n      \"name\": \"" + own + "\",\n      \"reconcile\": [\n        \"usr\"\n      ]\n    },\n    " + neighbour +
+                 "\n  ],\n  \"kind\": \"usr-hosts\",\n  \"schema\": 1\n}\n")
+}
+
+# Declares lanes and a reserve that leaves 64M of this machine for work, or returns false where /proc/meminfo is missing.
+proc leave_64m(rig: Rig, lanes: Str) -> Result[Bool, Error] {
+  if !p"/proc/meminfo".exists()? { return Ok(false) }
+  let line = [line for line in p"/proc/meminfo".read_text()?.lines() if line.starts_with("MemTotal:")][0]
+  let total = line.replace("MemTotal:", with: "").replace("kB", with: "").trim() as Int
+  declare_limits(fp"{rig.root}/hosts.json", f"\"{total - 65536}K\"", lanes, "null")?
+  Ok(true)
+}
+
 proc build(work: Path) -> Result[Rig, Error] {
   let tree = fp"{work}/experimental"
   fp"{tree}/agent".mkdir(parents: true)?
@@ -23,9 +41,11 @@ proc build(work: Path) -> Result[Rig, Error] {
   let launcher = fp"{work}/launcher"
   xsh_test.write_exec(launcher, launcher_text)?
   let launches = fp"{work}/launches"
+  let registry = fp"{work}/hosts.json"
+  declare_limits(registry, "null", "null", "null")?
   let scene: Map[Str] = {
     HOME: work.display(), PATH: "/usr/bin:/bin", XDG_RUNTIME_DIR: runtime.display(), USR_ADMISSION_TREE: tree.display(),
-    USR_ADMISSION_LAUNCHER: launcher.display(), ADMIT_TEST_LAUNCHES: launches.display(), ADMIT_TEST_KEEP: "two words\nand a line",
+    USR_ADMISSION_REGISTRY: registry.display(), USR_ADMISSION_LAUNCHER: launcher.display(), ADMIT_TEST_LAUNCHES: launches.display(), ADMIT_TEST_KEEP: "two words\nand a line",
   }
   Ok(Rig(root: work, tree: tree, launches: launches, runtime: runtime, scene: scene))
 }
@@ -161,6 +181,121 @@ proc no_tree_or_the_opt_out_runs_directly(rig: Rig) -> Result[Unit, Error] {
   same_list("launcher calls", launches(rig)?, [])
 }
 
+proc a_host_that_declares_limits_never_runs_unbudgeted(rig: Rig) -> Result[Unit, Error] {
+  if !leave_64m(rig, "1")? { return Ok() }
+  let marker = fp"{rig.root}/ran"
+  let command = ["--", "/bin/sh", "-c", f"touch '{marker}'"]
+  let absent = with_env(rig.scene, xsh_test.single("USR_ADMISSION_TREE", f"{rig.root}/absent"))
+  for waiting in [[], ["--wait", "1h"]] {
+    let refused = admit(rig, absent, waiting + ["--memory-max", "16M"] + command)?
+    xsh_test.same_int(refused.err, refused.code, 78)?
+    xsh_test.has("no tree", refused.err, "declares admission limits, but")?
+    xsh_test.has("no tree", refused.err, "/bin/sh did not start")?
+  }
+  for cap in ["max", "67112960"] {
+    fp"{rig.tree}/memory.max".write(cap + "\n")?
+    let refused = admit(rig, rig.scene, ["--memory-max", "16M"] + command)?
+    xsh_test.same_int(f"tree at {cap}: {refused.err}", refused.code, 78)?
+  }
+  declare_limits(fp"{rig.root}/hosts.json", "\"1M\"", "null", "null")?
+  let half = admit(rig, absent, ["--memory-max", "16M"] + command)?
+  xsh_test.same_int(half.err, half.code, 78)?
+  xsh_test.has("half a declaration", half.err, "are not usable")?
+  for text in ["{", "{\"hosts\": []}"] {
+    fp"{rig.root}/hosts.json".write(text)?
+    let unknown = admit(rig, absent, ["--memory-max", "16M"] + command)?
+    xsh_test.same_int(unknown.err, unknown.code, 78)?
+    xsh_test.has("an unreadable registry", unknown.err, "cannot read")?
+  }
+  xsh_test.expect(!marker.exists()?, "a refused command ran")?
+  same_list("launcher calls", launches(rig)?, [])
+}
+
+# A df that reports these free KiB, one per call, and then keeps reporting the last; its total and used columns say otherwise.
+proc free_space(rig: Rig, readings: List[Int]) -> Result[Map[Str], Error] {
+  let bin = fp"{rig.root}/bin"
+  bin.mkdir(parents: true)?
+  fp"{rig.root}/free".write([f"{reading}" for reading in readings].join("\n") + "\n")?
+  xsh_test.write_exec(fp"{bin}/df", r"""#!/bin/sh
+printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\nmap auto x 99999999 99999999 %s 97%% /a b\n' "$(head -n 1 "$HOME/free")"
+[ "$(wc -l <"$HOME/free")" -lt 2 ] || { tail -n +2 "$HOME/free" >"$HOME/free.next"; mv "$HOME/free.next" "$HOME/free"; }
+""")?
+  Ok(with_env(rig.scene, xsh_test.single("PATH", f"{bin}:/usr/bin:/bin")))
+}
+
+proc a_disk_below_the_floor_refuses_until_there_is_space(rig: Rig) -> Result[Unit, Error] {
+  let marker = fp"{rig.root}/ran"
+  let registry = fp"{rig.root}/hosts.json"
+  let command = ["--memory-max", "1G", "--", "/bin/sh", "-c", f"echo >>'{marker}'"]
+  let absent = xsh_test.single("USR_ADMISSION_TREE", f"{rig.root}/absent")
+  let undeclared = admit(rig, free_space(rig, [1])?, command)?
+  xsh_test.same_int(f"undeclared: {undeclared.err}", undeclared.code, 0)?
+  marker.remove()?
+  rig.launches.remove()?
+  declare_limits(registry, "null", "null", "\"1G\"")?
+  for scene in [free_space(rig, [1048575])?, with_env(free_space(rig, [1048575])?, absent)] {
+    let refused = admit(rig, scene, command)?
+    xsh_test.same_int(refused.err, refused.code, 75)?
+    xsh_test.has("the free space and the floor", refused.err, f"has 1023M free, below this host's floor of 1G; /bin/sh did not start")?
+    xsh_test.has("the directory", refused.err, rig.root.name())?
+    let waited = admit(rig, scene, ["--wait", "2s"] + command)?
+    xsh_test.same_int(waited.err, waited.code, 75)?
+  }
+  xsh_test.expect(!marker.exists()?, "a refused command ran")?
+  same_list("launcher calls", launches(rig)?, [])?
+  for overlay in [xsh_test.single("USER_GIVEN", "tree"), absent] {
+    let enough = admit(rig, with_env(free_space(rig, [1048576])?, overlay), command)?
+    xsh_test.same_int(enough.err, enough.code, 0)?
+    let freed = admit(rig, with_env(free_space(rig, [5, 1048576])?, overlay), ["--wait", "30s"] + command)?
+    xsh_test.same_int(freed.err, freed.code, 0)?
+  }
+  xsh_test.same_int("commands run", marker.read_text()?.lines().len(), 4)?
+  rig.launches.remove()?
+  let filled = with_env(free_space(rig, [1048576, 1048576, 5])?, xsh_test.single("ADMIT_TEST_REFUSE", "1"))
+  let refused = admit(rig, filled, ["--wait", "3s"] + command)?
+  xsh_test.same_int(f"filled while waiting for memory: {refused.err}", refused.code, 75)?
+  xsh_test.same_int("launches", [line for line in launches(rig)? if line == "--cgroup"].len(), 1)?
+  declare_limits(registry, "null", "null", "\"plenty\"")?
+  let unusable = admit(rig, free_space(rig, [1048576])?, command)?
+  xsh_test.same_int(unusable.err, unusable.code, 78)?
+  declare_limits(registry, "null", "null", "\"1G\"")?
+  let blind = free_space(rig, [1048576])?
+  xsh_test.write_exec(fp"{rig.root}/bin/df", "#!/bin/sh\nexit 1\n")?
+  let unread = admit(rig, blind, command)?
+  xsh_test.same_int(unread.err, unread.code, 78)?
+  xsh_test.same_int("commands run", marker.read_text()?.lines().len(), 4)
+}
+
+proc a_size_the_host_can_never_hold_is_not_retried(rig: Rig) -> Result[Unit, Error] {
+  let marker = fp"{rig.root}/ran"
+  let command = ["--wait", "1h", "--memory-max", "4G", "--", "/bin/sh", "-c", f"touch '{marker}'"]
+  fp"{rig.tree}/memory.max".write("67108864\n")?
+  let small = admit(rig, rig.scene, command)?
+  xsh_test.same_int(small.err, small.code, 69)?
+  xsh_test.has("a small tree", small.err, "4G never fits")?
+  if leave_64m(rig, "1")? {
+    for tree in [rig.tree.display(), f"{rig.root}/absent"] {
+      let refused = admit(rig, with_env(rig.scene, xsh_test.single("USR_ADMISSION_TREE", tree)), command)?
+      xsh_test.same_int(refused.err, refused.code, 69)?
+    }
+  }
+  xsh_test.expect(!marker.exists()?, "a refused command ran")?
+  same_list("launcher calls", launches(rig)?, [])
+}
+
+proc each_leaf_reserves_a_lane_of_the_tree(rig: Rig) -> Result[Unit, Error] {
+  if !leave_64m(rig, "1")? { return Ok() }
+  fp"{rig.tree}/memory.max".write("67108864\n")?
+  for item in [["1", "16M", "67108864"], ["2", "16M", "33554432"], ["2", "48M", "48M"], ["1", "64M", "64M"]] {
+    let _ = leave_64m(rig, item[0])?
+    if rig.launches.exists()? { rig.launches.remove()? }
+    let ran = admit(rig, rig.scene, ["--memory-max", item[1], "--", "true"])?
+    xsh_test.same_int(ran.err, ran.code, 0)?
+    xsh_test.same(f"{item[0]} lanes, {item[1]}", launches(rig)?[3], item[2])?
+  }
+  Ok()
+}
+
 proc run_case(name: Str) -> Result[Unit, Error] {
   let scratch = fs.tempdir()?
   defer { scratch.close()? }
@@ -173,6 +308,10 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "waiting-gives-up-at-the-deadline" => waiting_gives_up_at_the_deadline(rig)
     "a-stopped-wait-stops-the-command" => a_stopped_wait_stops_the_command(rig)
     "no-tree-or-the-opt-out-runs-directly" => no_tree_or_the_opt_out_runs_directly(rig)
+    "a-host-that-declares-limits-never-runs-unbudgeted" => a_host_that_declares_limits_never_runs_unbudgeted(rig)
+    "a-disk-below-the-floor-refuses-until-there-is-space" => a_disk_below_the_floor_refuses_until_there_is_space(rig)
+    "a-size-the-host-can-never-hold-is-not-retried" => a_size_the_host_can_never_hold_is_not_retried(rig)
+    "each-leaf-reserves-a-lane-of-the-tree" => each_leaf_reserves_a_lane_of_the_tree(rig)
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
   }
 }
@@ -181,6 +320,8 @@ let cases = if args.len() > 0 { args } else { [
   "help-is-complete-and-usage-errors-exit-two", "the-command-starts-in-its-leaf-with-its-pid-and-environment",
   "a-full-budget-refuses-without-running-the-command", "waiting-retries-a-refusal-and-keeps-input-environment-and-status",
   "waiting-gives-up-at-the-deadline", "a-stopped-wait-stops-the-command", "no-tree-or-the-opt-out-runs-directly",
+  "a-host-that-declares-limits-never-runs-unbudgeted", "a-size-the-host-can-never-hold-is-not-retried",
+  "each-leaf-reserves-a-lane-of-the-tree", "a-disk-below-the-floor-refuses-until-there-is-space",
 ] }
 var failures = 0
 for name in cases {

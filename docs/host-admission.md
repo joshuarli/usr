@@ -6,8 +6,8 @@ and heavy builds start in their own budgeted leaf through the Niceforge launcher
 `doas smolrunners-launcher`. The launcher admits a leaf only while the committed
 `memory.max` of every leaf in the tree fits the tree's cap (32G), so agent work
 cannot push the production services on the same host into reclaim or OOM. On hosts
-without the tree, such as macOS and Cloud, every command below starts directly,
-as before.
+without the tree that [declare no limits](#limits-a-host-declares), such as macOS and
+Cloud, every command below starts directly.
 
 `agent-admit` is the one entry point: it runs a command in
 `experimental/CLASS/LEAF` with the requested budget, keeping the command's process
@@ -30,6 +30,38 @@ Run a heavy build or test suite in its own leaf:
 agent-admit --class bench --name stuff-release --memory-max 12G -- cargo build --release
 ```
 
+## Limits a host declares
+
+iac's `inventory/hosts.toml` can declare limits for a host. They reach usr in the rendered
+`tools/sync/hosts.json`, where `agent-admit` finds the record whose name is the host's
+own (`uname -n` up to the first dot).
+
+| Field | Meaning | Declared by |
+| --- | --- | --- |
+| `memory_reserved` | Memory that leaves may not use, so that ssh and the tailnet stay reachable. The tree may hold at most `MemTotal` less this. | boxes: 448M |
+| `cpu_lanes` | How many leaves the CPU sustains. Declared together with `memory_reserved`. | boxes: 1 |
+| `disk_free_min` | Free space below which no work starts. | threadripper: 100G |
+
+**Memory and lanes fail closed.** Such a host must have a tree whose `memory.max` is within
+its limit. Without one, `agent-admit` exits 78 and starts nothing. It also exits 78 when it
+cannot read the registry.
+
+**Lanes are reserved as memory.** Each leaf gets at least the tree's `memory.max` divided by
+`cpu_lanes`, so its `memory.max` can be larger than `--memory-max` asked for. The launcher then
+refuses one leaf too many under its own lock, without a second count that could race. The lanes
+are declared because a shared-core VM such as boxes cannot see its own throttling: it sustains
+about 0.14 of a core after a burst.
+
+**The disk floor is checked when work starts.** `agent-admit` compares it with the space the user can
+use (the available column of `df`) on the filesystem of the working directory, with or without a
+tree. It reserves nothing: work that has started can still fill the disk. The 100G on
+Threadripper is a starting value, not a measured threshold. A Niceforge load gate failed there
+with 1–3% of the 1.8 TB free and passed with 14%; 100G is between the two, at about 5%.
+
+boxes has no tree yet, so `agent-admit` refuses all work there. Its 448M leaves 515M of 963M for
+work: the idle system needs about 300M, and a measured lane used under 240M. No run has tested
+that split yet.
+
 ## When the budget is full
 
 The launcher refuses a leaf that does not fit with exit 75. Nothing starts.
@@ -37,6 +69,11 @@ The launcher refuses a leaf that does not fit with exit 75. Nothing starts.
 - `agent-admit` exits 75 with the launcher's message. Pass `--wait 10m` to
   queue for room instead of writing a retry loop; it exits 75 if none appears in
   time. Never rerun the command outside the budget.
+- Below the disk floor it also exits 75, naming the floor and the free space, and `--wait` waits
+  for space the same way.
+- A size that is larger than the host's limit or the tree's cap exits 69 at once, even with
+  `--wait`, because no other leaf's end makes room for it. For a bridge worker, the bridge says
+  that this host can never hold one, so on boxes a 4G worker is refused for good.
 - The bridge returns a "host budget busy" error for that start and releases its
   admission lease, so the session can be retried. It never falls back to an
   unbudgeted worker. Any other launcher failure is a "host admission" error.
@@ -59,7 +96,11 @@ The budgets come from runs in agent leaves on the Threadripper host, 2026-12-21:
 - One fat-LTO `-j8` build reached 8.3G resident, so builds of that size need their
   own `bench` leaf.
 
-Workers get 4G because they run builds and tests but hold little themselves.
+Workers get 4G because they run builds and tests but hold little themselves. Their peaks do not
+support less. On 2026-12-23 three live bridge leaves had peaked at 823M, 1.94G and the full
+4G; that one had reached its limit 22,588 times without an OOM kill, so part of its peak was
+reclaimable page cache, and how much it needed is not known. On 2026-12-22 leaves had peaked at
+312M to 1.3G, with 170M to 220M of anonymous memory in each worker.
 Commitment, not use, fills the tree. On Threadripper the `niceforge` class is 8G: the
 persistent Niceforge CI instance runs there in a container started with
 `--cgroup-parent=/experimental/niceforge` (one 4 GiB guest at a time, about 0.6G of

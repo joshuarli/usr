@@ -1,20 +1,26 @@
 /** Host resource admission: on a host with the experimental cgroup tree, every bridge worker starts in its own budgeted leaf. */
 import { spawnSync } from "node:child_process"
 import { existsSync, readFileSync, rmSync } from "node:fs"
+import { hostname } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 
 export const AGENT_ADMIT = fileURLToPath(new URL("../../../dotfiles/base/.local/bin/agent-admit", import.meta.url))
 export const DEFAULT_TREE = "/sys/fs/cgroup/experimental"
+const HOST_REGISTRY = fileURLToPath(new URL("../../sync/hosts.json", import.meta.url))
 /** The launcher's exit status when the tree's committed budgets have no room (EX_TEMPFAIL). */
 export const BUSY_EXIT = 75
+/** agent-admit's exit status when the host can never hold the budget (EX_UNAVAILABLE). */
+const NEVER_FITS_EXIT = 69
+/** agent-admit's exit status when the host declares limits that nothing enforces (EX_CONFIG). */
+const UNENFORCED_EXIT = 78
 /** Per-worker leaf budget; docs/host-admission.md records the measurements behind it. */
 export const WORKER_BUDGET = { memoryMax: "4G", pidsMax: 4096 } as const
 const ADMISSION_TIMEOUT_MS = 15_000
 
-/** The tree had no room for this worker. Nothing started; retry when another leaf ends. */
+/** The tree had no room for this worker, or the disk is below the host's floor. Nothing started; retry when another leaf ends. */
 export class HostBudgetBusyError extends Error {}
-/** The launcher refused the request for another reason or never finished it. Nothing started. */
+/** Admission refused for a reason that waiting does not change, or never finished. Nothing started. */
 export class HostAdmissionError extends Error {}
 /** The host's admission launcher refused or never started the worker, so no route can start one now. */
 export function notAdmittedByHost(error: unknown): boolean {
@@ -27,13 +33,22 @@ export type WorkerCommand =
   | Spawned & { readonly kind: "admitted"; readonly leaf: string; readonly ready: string | null }
 
 /** The bridge's own settings that agent-admit must see the same way inside a worker environment built from scratch. */
-const FORWARDED = ["USR_ADMISSION_TREE", "USR_ADMISSION_LAUNCHER"] as const
+const FORWARDED = ["USR_ADMISSION_TREE", "USR_ADMISSION_LAUNCHER", "USR_ADMISSION_REGISTRY"] as const
 
-/** The tree that budgets new workers, or null where it does not exist or the operator opted out. */
-export function admissionTree(env: NodeJS.ProcessEnv = process.env): string | null {
-  if (env.USR_ADMISSION === "off") return null
-  const tree = env.USR_ADMISSION_TREE || DEFAULT_TREE
-  return existsSync(tree) ? tree : null
+/** Whether iac's registry declares limits for this host. One that cannot be read counts, so agent-admit decides and says why. */
+function declaresLimits(): boolean {
+  try {
+    const { hosts } = JSON.parse(readFileSync(process.env.USR_ADMISSION_REGISTRY || HOST_REGISTRY, "utf8")) as
+      { hosts: readonly { name: string; memory_reserved?: string | null; cpu_lanes?: number | null; disk_free_min?: string | null }[] }
+    const own = hosts.find(host => host.name === hostname().split(".")[0])
+    return own !== undefined && [own.memory_reserved, own.cpu_lanes, own.disk_free_min].some(limit => limit !== undefined && limit !== null)
+  } catch { return true }
+}
+
+/** Whether agent-admit starts new workers: the host has the tree or declares limits, and the operator has not opted out. */
+function admits(): boolean {
+  if (process.env.USR_ADMISSION === "off") return false
+  return existsSync(process.env.USR_ADMISSION_TREE || DEFAULT_TREE) || declaresLimits()
 }
 
 /**
@@ -45,7 +60,7 @@ export function admissionTree(env: NodeJS.ProcessEnv = process.env): string | nu
  */
 export function workerCommand(executable: string, args: readonly string[], leaf: string, readyDir: string | null,
   env: NodeJS.ProcessEnv): WorkerCommand {
-  if (admissionTree() === null) return { kind: "direct", executable, args, env }
+  if (!admits()) return { kind: "direct", executable, args, env }
   if (!existsSync(AGENT_ADMIT)) throw new HostAdmissionError(`host admission needs ${AGENT_ADMIT}, which this checkout lacks; no worker started.`)
   const ready = readyDir === null ? null : join(readyDir, leaf + ".admitted")
   return {
@@ -64,8 +79,17 @@ function admitArguments(leaf: string, ready: string | null, command: readonly st
 export function refusal(status: number | null, leaf: string, hint = ""): HostBudgetBusyError | HostAdmissionError {
   const tail = hint ? " " + hint : ""
   if (status === BUSY_EXIT)
-    return new HostBudgetBusyError(`host budget busy: experimental/agent/${leaf} (${WORKER_BUDGET.memoryMax}) was refused and no worker started; retry when another leaf ends.${tail}`)
+    return new HostBudgetBusyError(`host budget busy: experimental/agent/${leaf} (${WORKER_BUDGET.memoryMax}) was refused and no worker started: the committed budgets leave no room for it, or the disk is below the host's free-space floor. Retry when another leaf ends or space is freed.${tail}`)
+  if (status === NEVER_FITS_EXIT)
+    return new HostAdmissionError(`this host can never hold a bridge worker: its limit is below the ${WORKER_BUDGET.memoryMax} each one reserves. No worker started; start it on another host instead of retrying.${tail}`)
+  if (status === UNENFORCED_EXIT)
+    return new HostAdmissionError(`this host's declared admission limits are not enforced or not readable, so no worker started; retrying does not help until its budget tree is set up.${tail}`)
   return new HostAdmissionError(`host admission for experimental/agent/${leaf} ended with status ${status ?? "unknown"} and no worker started.${tail}`)
+}
+
+/** Whether `status` says that admission refused, as opposed to how an admitted command ended. */
+export function isRefusal(status: number | null): boolean {
+  return status === BUSY_EXIT || status === NEVER_FITS_EXIT || status === UNENFORCED_EXIT
 }
 
 type ChildState = { readonly kind: "running" } | { readonly kind: "exited"; readonly status: number | null }

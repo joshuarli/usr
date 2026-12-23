@@ -12,13 +12,23 @@ usage: $prog [--class CLASS] [--name LEAF] [--memory-max SIZE]
 Run COMMAND inside its own budgeted leaf of the host's experimental cgroup
 tree, through the Niceforge launcher (doas smolrunners-launcher). The command
 keeps this process ID, its terminal and its whole environment, and every
-descendant stays in the leaf. On a host without the tree (macOS, Cloud) the
-command runs directly. A leaf that runs out of memory is killed whole, so put
-builds and tests in one, never an interactive session.
+descendant stays in the leaf. On a host without the tree that declares no
+limits (macOS, Cloud) the command runs directly. A leaf that runs out of memory
+is killed whole, so put builds and tests in one, never an interactive session.
 
 The launcher refuses with exit 75 when the tree's committed budgets have no
 room for SIZE. With --wait the refusal is retried until COMMAND starts or
 DURATION has passed, and then exits 75. Exit 2 is a usage or setup error.
+
+iac's host registry (tools/sync/hosts.json) can declare limits for this host:
+memory_reserved, which leaves may not use, and cpu_lanes, how many leaves its
+CPU sustains. Every leaf there reserves at least one lane's share of the tree's
+memory, so the lanes fill together with it. disk_free_min is a free-space floor:
+below it on the filesystem of the working directory, nothing starts, and that
+refusal is exit 75 like a full budget. Two refusals are final, and --wait
+does not retry them. In both, COMMAND does not start:
+  69  SIZE is more than this host can ever hold.
+  78  This host declares limits that nothing enforces, or they cannot be read.
 
 Options:
   --class CLASS      One of: $classes (default agent).
@@ -38,6 +48,8 @@ Options:
 Environment:
   USR_ADMISSION=off  Emergency opt-out: run COMMAND unbudgeted, with a warning.
   USR_ADMISSION_TREE The tree (default /sys/fs/cgroup/experimental).
+  USR_ADMISSION_REGISTRY
+                     The host registry (default: this checkout's).
 
 Examples:
   $prog --class bench --name stuff-build --memory-max 12G -- cargo build --release
@@ -60,6 +72,70 @@ EOF
 fail() {
 	printf '%s: %s\n' "$prog" "$1" >&2
 	exit 2
+}
+
+refuse() {
+	printf '%s: %s; %s did not start\n' "$prog" "$2" "$command" >&2
+	exit "$1"
+}
+
+# Prints the bytes in a size such as 448M, or fails when it is not a positive one.
+size() {
+	count=${1%[KkMmGgTt]}
+	case $count in
+	'' | 0* | *[!0-9]* | ???????????????????*) return 1 ;;
+	esac
+	case $1 in
+	*[Kk]) unit=1024 ;;
+	*[Mm]) unit=1048576 ;;
+	*[Gg]) unit=1073741824 ;;
+	*[Tt]) unit=1099511627776 ;;
+	*) unit=1 ;;
+	esac
+	[ "$((count * unit / unit))" -eq "$count" ] || return 1
+	printf '%s\n' "$((count * unit))"
+}
+
+# Prints "MEMORY_RESERVED CPU_LANES DISK_FREE_MIN" as the registry declares them for this host, each null when it does not.
+declared() {
+	node=$(uname -n)
+	awk -v node="${node%%.*}" '
+		function field(name, at) {
+			at = index($0, "\"" name "\":")
+			if (!at) return "null"
+			at = substr($0, at + length(name) + 3)
+			sub(/[,}].*/, "", at)
+			gsub(/"/, "", at)
+			return at
+		}
+		BEGIN { RS = "{"; reserved = lanes = floor = "null" }
+		{ gsub(/[ \t\r\n]/, "") }
+		index($0, "\"kind\":\"usr-hosts\"") { registry = 1 }
+		index($0, "\"name\":\"" node "\"") { reserved = field("memory_reserved"); lanes = field("cpu_lanes"); floor = field("disk_free_min") }
+		END { if (!registry) exit 1; print reserved, lanes, floor }
+	' "$registry" 2>/dev/null
+}
+
+# Whether the filesystem of the working directory has less free space for this user than the host's floor.
+crowded() {
+	[ -n "$floor" ] || return 1
+	free=$(df -Pk . 2>/dev/null | awk 'NR == 2 { for (i = NF; i > 1; i--) if ($i ~ /^[0-9]+%$/) { print $(i - 1); exit } }')
+	case $free in '' | *[!0-9]*) refuse 78 "cannot read the free space of $PWD, which this host's floor of $floor needs" ;; esac
+	[ "$((free * 1024))" -lt "$floor_bytes" ] || return 1
+	printf '%s: the filesystem of %s has %sM free, below this host'"'"'s floor of %s; %s did not start\n' \
+		"$prog" "$PWD" "$((free / 1024))" "$floor" "$command" >&2
+}
+
+await_disk() {
+	pause=1
+	while crowded; do
+		left=$((deadline - $(date +%s)))
+		[ "$left" -gt 0 ] || exit 75
+		if [ "$pause" -gt "$left" ]; then pause=$left; fi
+		sleep "$pause"
+		pause=$((pause * 2))
+		if [ "$pause" -gt 30 ]; then pause=30; fi
+	done
 }
 
 need() {
@@ -120,17 +196,55 @@ if [ "${USR_ADMISSION:-}" = off ]; then
 	direct "$@"
 fi
 tree=${USR_ADMISSION_TREE:-/sys/fs/cgroup/experimental}
-[ -d "$tree" ] || direct "$@"
+self=$(realpath "$0")
+registry=${USR_ADMISSION_REGISTRY:-${self%/dotfiles/base/.local/bin/*}/tools/sync/hosts.json}
+command=$1
+deadline=$(($(date +%s) + ${patience:-0}))
+limits=$(declared) || refuse 78 "cannot read $registry, so whether this host declares admission limits is unknown"
+floor=${limits##* } limits=${limits% *}
+if [ "$floor" = null ]; then
+	floor=''
+else
+	floor_bytes=$(size "$floor") || refuse 78 "the free-disk floor $registry declares for this host ($floor) is not usable"
+fi
+if [ ! -d "$tree" ] && [ "$limits" = 'null null' ]; then
+	await_disk
+	direct "$@"
+fi
 
 case " $classes " in
 *" $class "*) ;;
 *) fail "--class must be one of: $classes" ;;
 esac
-[ -n "$memory" ] || fail "--memory-max is required on a host with $tree"
+[ -n "$memory" ] || fail "--memory-max is required on a host with a budget"
+request=$(size "$memory") || fail "--memory-max $memory is not a positive byte count with an optional K, M, G or T"
 [ -n "$name" ] || name=$class-$$
 case $name in
 '' | .* | *[!A-Za-z0-9._-]*) fail "--name must be letters, digits, '.', '_' or '-' and not start with '.'" ;;
 esac
+
+cap=''
+if [ -d "$tree" ]; then cap=$(cat "$tree/memory.max" 2>/dev/null) || cap=''; fi
+case $cap in *[!0-9]*) cap='' ;; esac
+case $limits in
+'null null') ;;
+*)
+	lanes=${limits#* }
+	case $lanes in '' | 0* | *[!0-9]* | ?????*) lanes='' ;; esac
+	total=$(awk '$1 == "MemTotal:" { print $2 * 1024 }' /proc/meminfo 2>/dev/null) || total=''
+	if ! reserved=$(size "${limits% *}") || [ -z "$lanes" ] || [ -z "$total" ] || [ "$total" -le "$reserved" ]; then
+		refuse 78 "the admission limits $registry declares for this host ($limits) are not usable"
+	fi
+	limit=$((total - reserved))
+	[ "$request" -le "$limit" ] || refuse 69 "$memory never fits: this host has $limit bytes for work"
+	if [ -z "$cap" ] || [ "$cap" -gt "$limit" ]; then
+		refuse 78 "this host declares admission limits, but $tree does not hold work to $limit bytes"
+	fi
+	;;
+esac
+[ -z "$cap" ] || [ "$request" -le "$cap" ] || refuse 69 "$memory never fits: $tree holds $cap bytes"
+if [ -n "${limit:-}" ] && [ "$request" -lt "$((cap / lanes))" ]; then memory=$((cap / lanes)); fi
+await_disk
 
 # doas resets the environment, so it crosses into the leaf through a private FIFO,
 # never a file on disk. The writer gives up and removes the FIFO when the launcher refuses.
@@ -148,7 +262,6 @@ launcher=$$
 	rm -f "$fifo"
 ) </dev/null >/dev/null 2>&1 & )
 
-self=$(realpath "$0")
 set -- --cgroup "$tree/$class/$name" --memory-max "$memory" ${pids:+--pids-max "$pids"} \
 	-- /usr/bin/env -i /bin/sh "$self" --restore "$fifo" --ready "$ready" -- "$@"
 if [ -n "${USR_ADMISSION_LAUNCHER:-}" ]; then
@@ -158,7 +271,6 @@ else
 fi
 [ -n "$patience" ] || exec "$@"
 
-deadline=$(($(date +%s) + patience))
 delay=1 child='' stopped='' undelivered=''
 stop() {
 	stopped=$1
@@ -192,9 +304,13 @@ settle() {
 	child=''
 }
 while :; do
-	"$@" <&3 3<&- &
-	child=$!
-	settle
+	if crowded; then
+		status=75
+	else
+		"$@" <&3 3<&- &
+		child=$!
+		settle
+	fi
 	# The step inside the leaf removes the FIFO before COMMAND starts, so a FIFO that is left means a refusal.
 	if [ "$status" -ne 75 ] || [ ! -p "$fifo" ]; then finish "$status"; fi
 	left=$((deadline - $(date +%s)))

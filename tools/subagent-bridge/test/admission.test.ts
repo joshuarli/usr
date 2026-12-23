@@ -1,7 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
-import { tmpdir } from "node:os"
+import { hostname, tmpdir } from "node:os"
 import { join } from "node:path"
 import { HostAdmissionError, HostBudgetBusyError, WORKER_BUDGET, workerCommand } from "../src/admission.ts"
 import { codexResult } from "../src/codex.ts"
@@ -10,7 +10,7 @@ import { ALL_HARNESSES, startCodex } from "./harness-fixtures.ts"
 import { PI_MODEL, Scratch } from "./worker-fixtures.ts"
 
 const delay = () => new Promise((resolve) => setTimeout(resolve, 10))
-const ADMISSION_ENV = ["USR_ADMISSION", "USR_ADMISSION_TREE", "USR_ADMISSION_LAUNCHER", "XDG_RUNTIME_DIR", "FAKE_LAUNCHER_STATUS", "PATH"] as const
+const ADMISSION_ENV = ["USR_ADMISSION", "USR_ADMISSION_TREE", "USR_ADMISSION_LAUNCHER", "USR_ADMISSION_REGISTRY", "XDG_RUNTIME_DIR", "FAKE_LAUNCHER_STATUS", "PATH"] as const
 
 /** A stand-in for doas smolrunners-launcher: records its arguments, then refuses or execs the command after --. */
 const FAKE_LAUNCHER = `#!/bin/sh
@@ -29,6 +29,12 @@ const LEAF_START = { skip: process.platform === "linux" ? false : "starting in a
 
 type Host = { root: string; tree: string; log: string; bin: string; restore(): void }
 
+function declare(root: string, limits: object): string {
+  const path = join(root, "hosts.json")
+  writeFileSync(path, JSON.stringify({ hosts: [{ name: hostname().split(".")[0], reconcile: [], ...limits }], kind: "usr-hosts", schema: 1 }))
+  return path
+}
+
 function host(status?: number): Host {
   const root = mkdtempSync(join(tmpdir(), "admission-")), tree = join(root, "experimental"), bin = join(root, "bin"), log = join(root, "launcher.log")
   mkdirSync(join(tree, "agent"), { recursive: true })
@@ -39,6 +45,7 @@ function host(status?: number): Host {
   delete process.env.USR_ADMISSION
   process.env.USR_ADMISSION_TREE = tree
   process.env.USR_ADMISSION_LAUNCHER = join(root, "launcher")
+  process.env.USR_ADMISSION_REGISTRY = declare(root, { memory_reserved: null, cpu_lanes: null })
   process.env.XDG_RUNTIME_DIR = join(root, "run")
   process.env.FAKE_LAUNCHER_LOG = log
   if (status === undefined) delete process.env.FAKE_LAUNCHER_STATUS
@@ -56,6 +63,11 @@ function host(status?: number): Host {
       rmSync(root, { recursive: true, force: true })
     },
   }
+}
+
+/** A df that reports this many free KiB. */
+function fakeDf(h: Host, free: number): void {
+  writeFileSync(join(h.bin, "df"), `#!/bin/sh\nprintf 'Filesystem 1024-blocks Used Available Capacity Mounted on\\n/dev/x 9 9 ${free} 99%% /\\n'\n`, { mode: 0o755 })
 }
 
 function fakeCodex(h: Host): string {
@@ -108,13 +120,62 @@ test("another launcher failure is an admission error, not an unbudgeted start", 
   } finally { h.restore() }
 })
 
+/** The refusal of a worker on this host, checked to be final: not a busy budget, and nothing ran. */
+function finalRefusal(h: Host): string {
+  const marker = fakeCodex(h)
+  let message = ""
+  assert.throws(() => startCodex(request(h.root)), (error: unknown) => {
+    message = error instanceof Error ? error.message : ""
+    return error instanceof HostAdmissionError && !(error instanceof HostBudgetBusyError)
+  })
+  assert.equal(existsSync(marker), false, "no unbudgeted worker started")
+  assert.equal(existsSync(h.log), false, "the launcher was not asked")
+  return message
+}
+
+test("a disk below the host's floor refuses a worker as busy, with or without a tree", LEAF_START, () => {
+  const h = host()
+  try {
+    const marker = fakeCodex(h)
+    declare(h.root, { memory_reserved: null, cpu_lanes: null, disk_free_min: "1G" })
+    fakeDf(h, 1024 * 1024 - 1)
+    const busy = (error: unknown) => error instanceof HostBudgetBusyError && /free-space floor/.test(error.message)
+    assert.throws(() => startCodex(request(h.root)), busy)
+    process.env.USR_ADMISSION_TREE = join(h.root, "absent")
+    assert.throws(() => startCodex(request(h.root)), busy)
+    assert.equal(existsSync(marker), false, "no worker started")
+    assert.equal(existsSync(h.log), false, "the launcher was not asked")
+  } finally { h.restore() }
+})
+
+test("a host whose limit is below a worker's budget says so instead of asking to retry", LEAF_START, () => {
+  const h = host()
+  try {
+    writeFileSync(join(h.tree, "memory.max"), "67108864\n")
+    const message = finalRefusal(h)
+    assert.match(message, /can never hold a bridge worker.*4G.*another host instead of retrying/)
+    assert.doesNotMatch(message, /retry when/i)
+  } finally { h.restore() }
+})
+
+test("a host that declares limits it does not enforce starts no worker", LEAF_START, () => {
+  const h = host()
+  try {
+    process.env.USR_ADMISSION_TREE = join(h.root, "absent")
+    declare(h.root, { memory_reserved: "1K", cpu_lanes: null })
+    assert.match(finalRefusal(h), /limits are not enforced/)
+    writeFileSync(join(h.root, "hosts.json"), "{")
+    assert.match(finalRefusal(h), /not readable/)
+  } finally { h.restore() }
+})
+
 test("the bridge's environment decides admission, even for a worker environment built from scratch", () => {
   const h = host()
   try {
     const worker = { HOME: join(h.root, "fx-home") }
     const admitted = workerCommand("fx", ["ask"], "leaf", h.root, worker)
     assert.equal(admitted.kind, "admitted")
-    assert.deepEqual(admitted.env, { ...worker, USR_ADMISSION_TREE: h.tree, USR_ADMISSION_LAUNCHER: join(h.root, "launcher") })
+    assert.deepEqual(admitted.env, { ...worker, USR_ADMISSION_TREE: h.tree, USR_ADMISSION_LAUNCHER: join(h.root, "launcher"), USR_ADMISSION_REGISTRY: join(h.root, "hosts.json") })
     process.env.USR_ADMISSION = "off"
     assert.deepEqual(workerCommand("fx", ["ask"], "leaf", h.root, worker), { kind: "direct", executable: "fx", args: ["ask"], env: worker })
     delete process.env.USR_ADMISSION
