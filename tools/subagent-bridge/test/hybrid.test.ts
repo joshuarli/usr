@@ -774,6 +774,28 @@ test("parent can extend a session's attempt limit by at most two", async () => {
   } finally { f.close() }
 })
 
+test("a first launch the host refuses frees the worktree for the next start", async () => {
+  for (const first of ["fx", "codex"] as const) {
+    const f = fixture()
+    try {
+      const m = fake(f.cwd)
+      let busy = true
+      const start = <T,>(launch: () => T): T => { if (busy) throw new HostBudgetBusyError("host budget busy"); return launch() }
+      const command = { ...m.command, start: (request: Parameters<typeof m.command.start>[0]) => start(() => m.command.start(request)) }
+      const fx = { preflightResume: () => {}, available: () => true, start: () => start(() => ({ log: "", pid: 0 })) } as unknown as FxAdapter
+      const plan: ExecutionPlan = { ...ROOT_PLANS.worker, kind: "fx-fallback", fx: { provider: "fixture", model: "fixture", effort: "high", runtimeVersion: "0.0.21" } }
+      const bridge = makeHybridBridge(piAdapter(m.api), command, () => plan, first === "fx" ? fx : undefined)
+      for (let i = 0; i < 2; i++)
+        await assert.rejects(bridge.start(f.cwd, "refused", "worker", f.scope, "Edit README"), HostBudgetBusyError)
+      assert.equal(activeWorktreeOwner(stateDir(f.cwd), f.cwd), null)
+      if (first === "fx") continue
+      busy = false
+      const started = await bridge.start(f.cwd, "admitted", "worker", f.scope, "Edit README")
+      assert.equal(activeWorktreeOwner(stateDir(f.cwd), f.cwd), started.session_id)
+    } finally { f.close() }
+  }
+})
+
 test("a resume the host refuses costs no attempt and can be retried", async () => {
   for (const executor of ["codex", "pi"] as const) {
     const f = fixture()
