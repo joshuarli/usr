@@ -29,7 +29,12 @@ ci-campaign inspect --receipts receipts.json --limit 10
 Use `--attempt N` for an earlier attempt present in that receipt. The JSON
 keeps abnormal and untimed jobs, lists selected jobs' steps, and counts
 omitted timed successes. Job creation-to-start time can include dependency
-waiting. This is provider job observation, not a required-gate or critical-path verdict.
+waiting. A queued job has no completed creation-to-start interval, even if the
+provider supplies a placeholder start timestamp. Its `waiting_as_of_receipt_s`
+is observed from job creation to the saved receipt time; `running_as_of_receipt_s`
+is the elapsed observed time for an in-progress job. Missing or inconsistent
+timestamps leave these fields null. These are provider job observations, not a
+required-gate or critical-path verdict.
 
 The campaign coordinator is the sole writer of each record. Files are
 replaced atomically. Use `status` for JSON and `context` for the resume
