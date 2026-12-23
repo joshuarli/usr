@@ -874,7 +874,10 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
       const leaseDir = stateDir(dir)
       await claimAdmission(s, leaseDir)
       if (targetAvailable(first) && !activeExhaustion(s.cwd, first)) {
-        activateProcess(s, first, launch(s, first, prompt(s)))
+        await admitOrRelease(s, leaseDir, async () => {
+          activateProcess(s, first, launch(s, first, prompt(s)))
+          return s
+        })
         s.attempts = 1
         save(s)
         return admission(s)
@@ -887,7 +890,10 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
         transition(s, target)
         save(s)
         // Commit an admission transition before spawning. If the launch is ambiguous, retain the lease.
-        activateProcess(s, target, launch(s, target, prompt(s)))
+        await admitOrRelease(s, leaseDir, async () => {
+          activateProcess(s, target, launch(s, target, prompt(s)))
+          return s
+        })
         s.attempts = 1
         save(s)
         return admission(s)
