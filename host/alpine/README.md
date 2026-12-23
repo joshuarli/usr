@@ -100,7 +100,9 @@ runs no Worker, so the account's daily Worker request limit does not affect it.
   with or run containers with, and no tools. The prompt does not offer it; set
   `INSTALL_MODE=control-plane`. The user may do without a password here, but must
   have `*` and not `!` in its place, because `sshd` refuses even the keys of a
-  locked account.
+  locked account. When `tools/sync/hosts.json` declares `memory_reserved` for the host, it also gets the
+  budget tree below and the pinned launcher, whose file `LAUNCHER_FILE` must name the first time
+  ([delivery](../../docs/host-admission.md#the-launcher)).
 
 The server profile installs `fd`, `rg`, `jaq`, `fastermod`, `tm`, `ish`,
 `stuff`, `e`, `fz`, `fx`, `fs`, `srv`, `git`, `python3`, `uv`, `gh`, `zzz`,
@@ -204,7 +206,9 @@ configured by `/etc/conf.d/experimental-cgroup`, which names the configured user
 `memory.high` 28G, `memory.swap.max` 0, `cpu.weight` 50 and `pids.max` 32768, and the children
 `niceforge` (root-owned; its `memory.max` is `experimental_niceforge_memory_max`, 16G by default, the
 Niceforge budget of the host: the smolrunners ledger total or a persistent CI instance. A host sets its own
-with one `experimental_niceforge_memory_max="SIZE"` line in the conf.d file, which provisioning keeps) and `bench`, `agent`
+with one `experimental_niceforge_memory_max="SIZE"` line in the conf.d file, which provisioning keeps; on a host
+that declares `memory_reserved`, the tree's own limits
+[follow the reserve](../../docs/host-admission.md#limits-a-host-declares)) and `bench`, `agent`
 and `qualification` (delegated to the user). Starting it also remounts `/sys/fs/cgroup` with
 `memory_recursiveprot` (keeping `nsdelegate`), without which a parent's `memory.low` protects
 nothing below it, and fails when the remount fails. Experimental workloads join it through
