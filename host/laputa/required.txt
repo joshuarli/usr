@@ -1,1 +1,1 @@
-awk cat chmod clang cmp cp curl cut dd dirname env fd find git grep head id jaq less ln ls make mkdir mktemp mv ps readlink rg rm sed sh sha256sum sort tail tar timeout touch tr uname wc which xargs xshi
+awk cargo cat chmod clang cmp cp curl cut dd dirname e env fastermod fd find fz gh git grep head id jaq less ln ls make mkdir mktemp mv ps readlink rg rm rustc sed sh sha256sum sort tail tar timeout tmux touch tr uname wc which xargs xshi

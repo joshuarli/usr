@@ -1,1 +1,1 @@
-cargo e fastermod fz gh rustc ssh tmux
+ssh
