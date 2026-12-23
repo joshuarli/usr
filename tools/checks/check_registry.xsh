@@ -74,6 +74,7 @@ const YTDLP = Area(label: "`yt-dlp` shim")
 const GREPFIND = Area(label: "`grep` and `find` translation shims")
 const PK = Area(label: "`pk` process picker")
 const SPKILL = Area(label: "`spkill` safe pkill")
+const XSHT = Area(label: "`xsht` pinned checker")
 const AGENT_ADMIT = Area(label: "`agent-admit` host resource admission")
 const DSH = Area(label: "DeepSeek launcher")
 const CLAUDE_API = Area(label: "Claude API launcher")
@@ -325,6 +326,8 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       "dotfiles/export-cookies-test.xsh", @XSH_TEST], tmpdir: true, platform: Darwin),
     chk("pk", [PK], xt("pk", []), ["dotfiles/base/.local/bin/pk", "dotfiles/pk-test.xsh", @XSH_TEST], tmpdir: true),
     chk("spkill", [SPKILL], xt("spkill", []), ["tools/spkill/", "dotfiles/base/.local/bin/spkill", "dotfiles/spkill-test.xsh", @XSH_TEST], xsh: true),
+    chk("xsht", [XSHT], xt("xsht", []), ["dotfiles/base/.local/bin/xsht", "bootstrap/xsh-checker.lock", "dotfiles/base/.agents/instructions/xsh.md", "dotfiles/xsht-test.xsh", @XSH_TEST],
+      tmpdir: true),
     chk("agent-admit", [AGENT_ADMIT], xt("agent-admit", []), ["dotfiles/base/.local/bin/agent-admit", "dotfiles/agent-admit-test.xsh", @XSH_TEST],
       tmpdir: true),
     chk("pk-sh-syntax", [PK], ["sh", "-n", "dotfiles/base/.local/bin/pk"], ["dotfiles/base/.local/bin/pk"]),

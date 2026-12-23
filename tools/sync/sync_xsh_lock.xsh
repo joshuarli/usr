@@ -1,4 +1,4 @@
-##! Fill the XSH executor's runtime and library locks from published releases: the lock rows, the HTTPS-only fetch they come through and the scan of the buildlib modules that sync imports. xsh_lock.xsh is the command that writes them.
+##! Fill the XSH runtime, checker and library locks from published releases: the lock rows, the HTTPS-only fetch they come through and the scan of the buildlib modules that sync imports. xsh_lock.xsh is the command that writes them.
 
 use sync_fetch
 
@@ -57,12 +57,15 @@ export proc fetch(url: Str) -> Result[Bytes, Error] {
   Ok(response.body)
 }
 
-## The lock rows pinning every target's raw xsh asset of the release tag, each checked against its .sha256 sidecar.
-export proc runtime_rows(tag: Str) -> Result[List[Str], Error] {
+## The raw executables an XSH release publishes that usr pins.
+export enum Product: Str { Runtime = "xsh", Checker = "xsht" }
+
+## The lock rows pinning every target's raw asset of product in the release tag, each checked against its .sha256 sidecar.
+export proc product_rows(product: Product, tag: Str) -> Result[List[Str], Error] {
   return Err(refused(f"not an XSH release tag: {tag}")) when !regex.compile("^release-[0-9a-f]{40}$")?.matches(tag)
   var rows: List[Str] = []
   for index in range(TARGETS.len()) {
-    let name = f"xsh-{tag}-{SUFFIXES[index]}"
+    let name = f"{product}-{tag}-{SUFFIXES[index]}"
     let url = f"{RUNTIME_RELEASES}/{tag}/{name}"
     let body = fetch(url)?
     let digest = hash.sha256(body).hex()

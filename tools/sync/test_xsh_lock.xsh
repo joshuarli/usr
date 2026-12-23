@@ -1,10 +1,11 @@
-##! xsh_lock.xsh fills the XSH executor's runtime and library locks from offline release fixtures and refuses assets that cannot be pinned.
+##! xsh_lock.xsh fills the XSH runtime, checker and library locks from offline release fixtures and refuses assets that cannot be pinned.
 
 use sync_xsh_lock
 use xsh_prepared as xp
 
 const MODULE = "test_xsh_lock"
 const RUNTIME = "XshLockTests.test_runtime_rows_pin_every_target_from_the_release_sidecars"
+const CHECKER = "XshLockTests.test_checker_rows_pin_the_xsht_asset_of_every_target"
 const SIDECARS = "XshLockTests.test_runtime_refuses_a_sidecar_that_names_another_asset_or_digest"
 const LIBRARY = "XshLockTests.test_library_rows_pin_the_wheel_and_its_untested_modules"
 const REFUSED_WHEELS = "XshLockTests.test_library_refuses_a_wheel_without_sync_modules_or_with_a_wrong_record"
@@ -67,12 +68,12 @@ proc fresh(c: xp.Case) -> Offline {
   Offline(root: c.root, served: {}, count: 0)
 }
 
-proc release(offline: Offline, sidecar: Int) -> Result[Offline, Error] {
+proc release(offline: Offline, sidecar: Int, product: Str = "xsh") -> Result[Offline, Error] {
   var current = offline
   for index in range(TARGETS.len()) {
-    let name = f"xsh-{TAG}-{SUFFIXES[index]}"
+    let name = f"{product}-{TAG}-{SUFFIXES[index]}"
     let url = f"{DOWNLOADS}/{TAG}/{name}"
-    let asset = bytes.from_text(f"#!xsh {TARGETS[index]}")
+    let asset = bytes.from_text(f"#!{product} {TARGETS[index]}")
     let digest = hash.sha256(asset).hex()
     let text = if sidecar == 1 { f"{digest}  dist/{name}\n" } else if sidecar == 2 { f"{"0000000000000000000000000000000000000000000000000000000000000000"}  {name}\n" } else { f"{digest}  {name}\n" }
     current = serve(current, url, asset)?
@@ -128,16 +129,16 @@ proc lines_of(location: Path) -> Result[List[Str], Error] {
   Ok([line for line in location.read_text()?.split("\n") if line != ""])
 }
 
-proc runtime_rows_pin_every_target(c: xp.Case) -> Result[Unit, Error] {
-  let offline = release(fresh(c), 0)?
-  let ran = run_lock(c, offline, "runtime", TAG)?
-  xp.expect(ran.code == 0, f"runtime lock exited {ran.code}: {ran.err}")?
+proc rows_pin_every_target(c: xp.Case, kind: Str, product: Str) -> Result[Unit, Error] {
+  let offline = release(fresh(c), 0, product)?
+  let ran = run_lock(c, offline, kind, TAG)?
+  xp.expect(ran.code == 0, f"{kind} lock exited {ran.code}: {ran.err}")?
   var expected: List[Str] = []
   for index in range(TARGETS.len()) {
-    let asset = bytes.from_text(f"#!xsh {TARGETS[index]}")
-    expected = expected.push(f"{TARGETS[index]} {DOWNLOADS}/{TAG}/xsh-{TAG}-{SUFFIXES[index]} {asset.len()} {hash.sha256(asset).hex()} aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
+    let asset = bytes.from_text(f"#!{product} {TARGETS[index]}")
+    expected = expected.push(f"{TARGETS[index]} {DOWNLOADS}/{TAG}/{product}-{TAG}-{SUFFIXES[index]} {asset.len()} {hash.sha256(asset).hex()} aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
   }
-  xp.same_json("runtime rows", lines_of(ran.lock)?, expected)?
+  xp.same_json(f"{kind} rows", lines_of(ran.lock)?, expected)?
   xp.same_int("lock mode", xp.mode_at(ran.lock)?.bit_and(0o777), 0o644)
 }
 
@@ -267,11 +268,12 @@ proc a_redirect_to_plain_http_is_refused(c: xp.Case) -> Result[Unit, Error] {
   xp.same("a path redirect", sync_xsh_lock.redirect_target(WHEEL, "/other/w")?, "https://pypi.17166969.xyz/other/w")
 }
 
-const CASES = [RUNTIME, SIDECARS, LIBRARY, REFUSED_WHEELS, ARCHIVE, REFUSED_ARCHIVE, REDIRECT, FORGE]
+const CASES = [RUNTIME, CHECKER, SIDECARS, LIBRARY, REFUSED_WHEELS, ARCHIVE, REFUSED_ARCHIVE, REDIRECT, FORGE]
 
 proc dispatch(c: xp.Case) -> Result[Unit, Error] {
   match c.name {
-    "XshLockTests.test_runtime_rows_pin_every_target_from_the_release_sidecars" => runtime_rows_pin_every_target(c)
+    "XshLockTests.test_runtime_rows_pin_every_target_from_the_release_sidecars" => rows_pin_every_target(c, "runtime", "xsh")
+    "XshLockTests.test_checker_rows_pin_the_xsht_asset_of_every_target" => rows_pin_every_target(c, "checker", "xsht")
     "XshLockTests.test_runtime_refuses_a_sidecar_that_names_another_asset_or_digest" => runtime_refuses_a_bad_sidecar(c)
     "XshLockTests.test_library_rows_pin_the_wheel_and_its_untested_modules" => library_rows_pin_the_wheel(c)
     "XshLockTests.test_library_refuses_a_wheel_without_sync_modules_or_with_a_wrong_record" => library_refuses_a_bad_wheel(c)
