@@ -90,7 +90,7 @@ export function startCodex(request: LaunchRequest, switches?: HarnessSwitches): 
       children.delete(pid)
     })
     if (pid === undefined) throw new Error("Cannot start Codex")
-    awaitAdmission(pid, invocation, "See " + errors + ".")
+    awaitAdmission(pid, invocation, directory, "See " + errors + ".")
     children.set(pid, child)
     child.unref()
     return { pid, output, errors, started_at: request.planned_run?.started_at ?? new Date().toISOString(), proc_start: processStartTime(pid) }

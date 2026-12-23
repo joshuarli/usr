@@ -84,8 +84,13 @@ test("an older run without admission identity reports no questions", () => {
 test("an exited descendant that nothing has reaped is not a running tool", async () => {
   const child = spawn("sh", ["-c", "sleep 0.2 & exec sleep 30"], { stdio: "ignore" })
   children.push(child)
-  const unreaped = () => spawnSync("ps", ["-axo", "ppid=,stat=,comm="], { encoding: "utf8" }).stdout.split("\n")
-    .some(line => { const [ppid, state, command] = line.trim().split(/\s+/); return Number(ppid) === child.pid && state?.startsWith("Z") && command?.includes("sleep") })
+  // macOS ps names every zombie <defunct>, so the parent's own exec into sleep shows that its child was already forked.
+  const unreaped = () => {
+    const rows = spawnSync("ps", ["-axo", "pid=,ppid=,stat=,comm="], { encoding: "utf8" }).stdout.split("\n").map(line => line.trim().split(/\s+/))
+    const descendants = rows.filter(([, ppid]) => Number(ppid) === child.pid)
+    return rows.some(([pid, , , command]) => Number(pid) === child.pid && command?.includes("sleep")) &&
+      descendants.length > 0 && descendants.every(([, , state]) => state?.startsWith("Z"))
+  }
   for (const deadline = Date.now() + 5000; !unreaped() && Date.now() < deadline;)
     await new Promise(resolve => setTimeout(resolve, 20))
   assert.ok(unreaped())

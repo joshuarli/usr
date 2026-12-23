@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { hostname, tmpdir } from "node:os"
 import { join } from "node:path"
-import { HostAdmissionError, HostBudgetBusyError, WORKER_BUDGET, workerCommand } from "../src/admission.ts"
+import { HostAdmissionError, HostBudgetBusyError, launchWhenAdmitted, refusalReason, waitingForBudget, WORKER_BUDGET, workerCommand } from "../src/admission.ts"
 import { codexResult } from "../src/codex.ts"
 import { piPort } from "../src/pi-port.ts"
 import { ALL_HARNESSES, startCodex } from "./harness-fixtures.ts"
@@ -106,9 +106,36 @@ test("a full budget refuses the worker before it starts", () => {
   const h = host(75)
   try {
     const marker = fakeCodex(h)
-    assert.throws(() => startCodex(request(h.root)), HostBudgetBusyError)
+    assert.throws(() => startCodex(request(h.root)), (error: unknown) => error instanceof HostBudgetBusyError && /launcher: fake refusal/.test(error.message))
     assert.equal(existsSync(marker), false, "no unbudgeted worker started")
   } finally { h.restore() }
+})
+
+test("only a busy host is asked again, and only inside a waiting operation", async () => {
+  const launches = (failure: Error, refusals: number) => {
+    const seen = { asked: 0 }
+    return { seen, launch: () => { if (++seen.asked <= refusals) throw failure; return "started" } }
+  }
+  const busy = new HostBudgetBusyError("busy")
+  const outside = launches(busy, 1)
+  await assert.rejects(launchWhenAdmitted(outside.launch), busy)
+  assert.equal(outside.seen.asked, 1)
+  const wait = { windowMs: 5_000, retryMs: 1 }
+  const inside = launches(busy, 2)
+  assert.equal(await waitingForBudget(wait, () => launchWhenAdmitted(inside.launch)), "started")
+  assert.equal(inside.seen.asked, 3)
+  const final = new HostAdmissionError("never fits"), refused = launches(final, 1)
+  await assert.rejects(waitingForBudget(wait, () => launchWhenAdmitted(refused.launch)), final)
+  assert.equal(refused.seen.asked, 1)
+  const full = launches(busy, Infinity)
+  await assert.rejects(waitingForBudget({ windowMs: 200, retryMs: 150 }, () => launchWhenAdmitted(full.launch)), busy)
+  assert.equal(full.seen.asked, 2)
+})
+
+test("a refusal's reason is the last line of what the launcher wrote", () => {
+  assert.equal(refusalReason("note\nagent-admit: the filesystem of /w has 9M free, below this host's floor of 1G; codex did not start\n"),
+    "the filesystem of /w has 9M free, below this host's floor of 1G")
+  assert.equal(refusalReason(""), "")
 })
 
 test("another launcher failure is an admission error, not an unbudgeted start", () => {
@@ -139,7 +166,7 @@ test("a disk below the host's floor refuses a worker as busy, with or without a 
     const marker = fakeCodex(h)
     declare(h.root, { memory_reserved: null, cpu_lanes: null, disk_free_min: "1G" })
     fakeDf(h, 1024 * 1024 - 1)
-    const busy = (error: unknown) => error instanceof HostBudgetBusyError && /free-space floor/.test(error.message)
+    const busy = (error: unknown) => error instanceof HostBudgetBusyError && /free, below this host's floor/.test(error.message)
     assert.throws(() => startCodex(request(h.root)), busy)
     process.env.USR_ADMISSION_TREE = join(h.root, "absent")
     assert.throws(() => startCodex(request(h.root)), busy)

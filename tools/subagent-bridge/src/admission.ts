@@ -1,4 +1,5 @@
 /** Host resource admission: on a host with the experimental cgroup tree, every bridge worker starts in its own budgeted leaf. */
+import { AsyncLocalStorage } from "node:async_hooks"
 import { spawnSync } from "node:child_process"
 import { existsSync, readFileSync, rmSync } from "node:fs"
 import { hostname } from "node:os"
@@ -17,6 +18,9 @@ const UNENFORCED_EXIT = 78
 /** Per-worker leaf budget; docs/host-admission.md records the measurements behind it. */
 export const WORKER_BUDGET = { memoryMax: "4G", pidsMax: 4096 } as const
 const ADMISSION_TIMEOUT_MS = 15_000
+export type BudgetWait = { readonly windowMs: number; readonly retryMs: number }
+/** Codex gives an MCP tool call 60 seconds by default, so the window leaves time for the rest of the call. */
+export const BUDGET_WAIT: BudgetWait = { windowMs: 45_000, retryMs: 5_000 }
 
 /** The tree had no room for this worker, or the disk is below the host's floor. Nothing started; retry when another leaf ends. */
 export class HostBudgetBusyError extends Error {}
@@ -25,6 +29,22 @@ export class HostAdmissionError extends Error {}
 /** The host's admission launcher refused or never started the worker, so no route can start one now. */
 export function notAdmittedByHost(error: unknown): boolean {
   return error instanceof HostBudgetBusyError || error instanceof HostAdmissionError
+}
+
+const budgetWait = new AsyncLocalStorage<{ readonly until: number; readonly retryMs: number }>()
+/** Runs an operation whose worker launches may wait for room; its launches share one window. */
+export function waitingForBudget<T>(wait: BudgetWait, operation: () => T): T {
+  return budgetWait.run({ until: Date.now() + wait.windowMs, retryMs: wait.retryMs }, operation)
+}
+/** Launches a worker, trying again while the host is busy. Outside waitingForBudget it tries once. */
+export async function launchWhenAdmitted<T>(launch: () => T): Promise<T> {
+  const wait = budgetWait.getStore()
+  for (;;) {
+    try { return launch() } catch (error) {
+      if (!(error instanceof HostBudgetBusyError) || wait === undefined || Date.now() + wait.retryMs >= wait.until) throw error
+    }
+    await new Promise(resolve => setTimeout(resolve, wait.retryMs))
+  }
 }
 
 type Spawned = { readonly executable: string; readonly args: readonly string[]; readonly env: NodeJS.ProcessEnv }
@@ -75,11 +95,17 @@ function admitArguments(leaf: string, ready: string | null, command: readonly st
     "--pids-max", String(WORKER_BUDGET.pidsMax), ...(ready === null ? [] : ["--ready", ready]), "--", ...command]
 }
 
+/** agent-admit's or the launcher's own last line, which tells a full budget from a disk below the host's floor. */
+export function refusalReason(stderr: string): string {
+  const line = stderr.trim().split("\n").at(-1) ?? ""
+  return line.replace(/^agent-admit: /, "").replace(/; \S+ did not start$/, "").slice(0, 300)
+}
+
 /** The error for an admission that ended with `status` before the worker started. */
-export function refusal(status: number | null, leaf: string, hint = ""): HostBudgetBusyError | HostAdmissionError {
+export function refusal(status: number | null, leaf: string, reason: string, hint = ""): HostBudgetBusyError | HostAdmissionError {
   const tail = hint ? " " + hint : ""
   if (status === BUSY_EXIT)
-    return new HostBudgetBusyError(`host budget busy: experimental/agent/${leaf} (${WORKER_BUDGET.memoryMax}) was refused and no worker started: the committed budgets leave no room for it, or the disk is below the host's free-space floor. Retry when another leaf ends or space is freed.${tail}`)
+    return new HostBudgetBusyError(`host budget busy: experimental/agent/${leaf} (${WORKER_BUDGET.memoryMax}) was refused and no worker started: ${reason || "the launcher gave no reason"}. Retry once that has cleared.${tail}`)
   if (status === NEVER_FITS_EXIT)
     return new HostAdmissionError(`this host can never hold a bridge worker: its limit is below the ${WORKER_BUDGET.memoryMax} each one reserves. No worker started; start it on another host instead of retrying.${tail}`)
   if (status === UNENFORCED_EXIT)
@@ -114,20 +140,22 @@ function childState(pid: number): ChildState {
 }
 
 /**
- * The launcher's status for this leaf, asked again with a no-op command and reaped synchronously, for a
- * refusal whose status the kernel hid. A no-op that now fits means the refusal was a budget that has
- * since freed, which the caller retries like any busy budget.
+ * The launcher's answer for this leaf, asked again with a no-op command and reaped synchronously, for a
+ * refusal whose status the kernel hid or whose reason went to the worker's log. A no-op that now fits
+ * means the refusal was a budget that has since freed, which the caller retries like any busy budget.
  */
-function launcherStatus(command: Extract<WorkerCommand, { kind: "admitted" }>): number | null {
-  const probe = spawnSync("/bin/sh", admitArguments(command.leaf, null, ["true"]), { env: command.env, stdio: "ignore", timeout: ADMISSION_TIMEOUT_MS })
-  return probe.status === 0 ? BUSY_EXIT : probe.status
+function askAgain(command: Extract<WorkerCommand, { kind: "admitted" }>, cwd: string): { status: number | null; reason: string } {
+  const probe = spawnSync("/bin/sh", admitArguments(command.leaf, null, ["true"]),
+    { cwd, env: command.env, stdio: ["ignore", "ignore", "pipe"], encoding: "utf8", timeout: ADMISSION_TIMEOUT_MS })
+  return probe.status === 0 ? { status: BUSY_EXIT, reason: "the host was full and has since freed room" }
+    : { status: probe.status, reason: refusalReason(probe.stderr ?? "") }
 }
 
 /**
  * Blocks until the spawned child `pid` runs inside its leaf, or throws when the launcher refused it.
  * Call it before yielding to the event loop after spawning, so an early exit is still an unreaped zombie.
  */
-export function awaitAdmission(pid: number, command: WorkerCommand, hint = "", timeoutMs = ADMISSION_TIMEOUT_MS): void {
+export function awaitAdmission(pid: number, command: WorkerCommand, cwd: string, hint = "", timeoutMs = ADMISSION_TIMEOUT_MS): void {
   if (command.kind === "direct" || command.ready === null) return
   const { leaf, ready } = command
   const sleeper = new Int32Array(new SharedArrayBuffer(4))
@@ -137,7 +165,9 @@ export function awaitAdmission(pid: number, command: WorkerCommand, hint = "", t
     const state = childState(pid)
     if (state.kind === "exited") {
       if (existsSync(ready)) { rmSync(ready, { force: true }); return }
-      throw refusal(state.status ?? launcherStatus(command), leaf, hint)
+      if (state.status !== null && state.status !== BUSY_EXIT) throw refusal(state.status, leaf, "", hint)
+      const again = askAgain(command, cwd)
+      throw refusal(state.status ?? again.status, leaf, again.reason, hint)
     }
     if (Date.now() >= until) {
       try { process.kill(-pid, "SIGKILL") } catch { /* the group already ended */ }

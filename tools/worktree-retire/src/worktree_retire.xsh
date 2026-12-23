@@ -9,6 +9,8 @@ type Lane = {primary: Path, entry: Entry}
 type Proof = {ref: Str, oid: Str}
 type Submodule = {checkout: Path, common: Path}
 type Submodules = {found: List[Submodule], ignored: List[Str]}
+# https://bford.info/cachedir/: a directory whose CACHEDIR.TAG starts with this holds only regenerable data.
+const CACHE_SIGNATURE = "Signature: 8a477f597d28d172789f06886806bc55"
 type Gitdirs = {gitdir: Path, common: Path}
 type Verdict = {kind: Str?, into: Str, rev: Str}
 
@@ -246,9 +248,25 @@ proc review_needed(lane_path: Path, ignored: List[Str]) -> Result[List[Str], Err
   Ok([name for name in ignored if name != ".work/"])
 }
 
+proc tagged_cache(directory: Path) -> Bool {
+  let tag = fp"{directory}/CACHEDIR.TAG"
+  match stat_kind(tag, false) {
+    Ok(kind) => {
+      if kind != "file" { return false }
+      match tag.read_text() {
+        Ok(text) => text.starts_with(CACHE_SIGNATURE)
+        Err(_) => false
+      }
+    }
+    Err(_) => false
+  }
+}
+
+# .work/ stays listed even when tagged: review_needed decides, because it can hold worktrees.
 proc ignored_paths(cwd: Path) -> Result[List[Str], Error] {
   let listing = git_out(cwd, ["status", "--porcelain", "--ignored=matching", "--untracked-files=all"])?
-  Ok([line.byte_slice(3) for line in listing.lines() if line.starts_with("!! ")])
+  let ignored = [line.byte_slice(3) for line in listing.lines() if line.starts_with("!! ")]
+  Ok([name for name in ignored if name == ".work/" or !name.ends_with("/") or !tagged_cache(fp"{cwd}/{name}")])
 }
 
 proc collect_submodule_worktrees(lane_path: Path) -> Result[Submodules, Error] {

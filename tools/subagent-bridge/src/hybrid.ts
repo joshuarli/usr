@@ -35,7 +35,7 @@ import { beforeDeadline, deadlineTimeout, steerCleanup, steerDeadline, SteerDead
 import { workerEnvironment, contributorAllowed, contributorModel } from "./worker-env.ts"
 import { questionNotice, questionsForSession, replyToQuestion } from "./pi-supervisor.ts"
 import { ownerRecordStatus } from "./owner-record.ts"
-import { notAdmittedByHost } from "./admission.ts"
+import { BUDGET_WAIT, launchWhenAdmitted, notAdmittedByHost, waitingForBudget, type BudgetWait } from "./admission.ts"
 export type RoutedTier = BridgeTier
 export type { Scope } from "./scope.ts"
 const TERMINATION_WAIT_MS = 2000
@@ -215,7 +215,7 @@ export function hybridOwnerOps(bridge: object): HybridOwnerOps | undefined {
 
 export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, status: codexResult, cancel: cancelCodex, available: codexAvailable, session: codexSession },
   resolvePolicy: ((tier: BridgeTier) => ExecutionPlan) | undefined = undefined, fx?: FxAdapter, switches?: HarnessSwitches,
-  gates: { readonly openRouter?: () => Promise<string | null> } = {}) {
+  gates: { readonly openRouter?: () => Promise<string | null>; readonly budgetWait?: BudgetWait } = {}) {
   const planFor = (tier: BridgeTier): ExecutionPlan => resolvePolicy?.(tier) ?? selectedPlan(ROOT_PLANS[tier], switches ?? readHarnessSwitches())
   const inspection: InspectionDeps = { api, codex, fx: { status: fxResult } }
   let ownerResolver: OwnerResolver | undefined
@@ -308,7 +308,7 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
       case "codex": return codex.start({ ...request, access: accessFor(s) }, switches)
     }
   }
-  function fallbackToProcess(s: Session, target: ProcessTarget, reason: string, detail?: unknown): Session {
+  async function fallbackToProcess(s: Session, target: ProcessTarget, reason: string, detail?: unknown): Promise<Session> {
     if (!targetAvailable(target)) throw new NothingAdmittedError(reason + "; " + target.executor + " unavailable")
     if (!untouched(s)) throw new Error("Fallback forbidden after partial edits; inspect the worktree")
     ensureWorktree(stateDir(s.cwd), s.cwd, s.id)
@@ -317,7 +317,7 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
     if (detail !== undefined) s.fallback_detail = (typeof detail === "string" ? detail : JSON.stringify(detail)).slice(0, 2000)
     s.attempts = 1
     save(s)
-    activateProcess(s, target, launch(s, target, prompt(s)))
+    activateProcess(s, target, await launchWhenAdmitted(() => launch(s, target, prompt(s))))
     save(s)
     return s
   }
@@ -363,13 +363,13 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
   }
   class PiUnavailableError extends NothingAdmittedError {}
   /** The final Codex route of a codex-last plan, taken only when every earlier route is unavailable or failed before edits. */
-  function fallbackToCodex(s: Session, plan: RootPlan, reason: string, detail?: unknown): Session {
+  async function fallbackToCodex(s: Session, plan: RootPlan, reason: string, detail?: unknown): Promise<Session> {
     const target: ProcessTarget = { executor: "codex", selection: plan.codex }
     const exhausted = activeExhaustion(s.cwd, target)
     if (exhausted) throw new NothingAdmittedError("Codex is " + exhaustionLabel(target, exhausted) + "; no unexhausted bridge route remains")
     return fallbackToProcess(s, target, reason, detail)
   }
-  function fallbackToFx(s: Session, target: ProcessTarget, reason: string, detail?: unknown): Session {
+  async function fallbackToFx(s: Session, target: ProcessTarget, reason: string, detail?: unknown): Promise<Session> {
     const exhausted = activeExhaustion(s.cwd, target)
     if (exhausted) throw new NothingAdmittedError("FX is " + exhaustionLabel(target, exhausted) + "; no unexhausted bridge route remains")
     return fallbackToProcess(s, target, reason, detail)
@@ -589,7 +589,7 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
           save(s)
           if (source.plan.kind === "fx-fallback") {
             const codexTarget: ProcessTarget = { executor: "codex", selection: source.plan.codex }
-            if (targetAvailable(codexTarget) && !activeExhaustion(s.cwd, codexTarget)) fallbackToProcess(s, codexTarget, "FX provider/model exhausted or unavailable; continued on Codex before edits.", observation.error)
+            if (targetAvailable(codexTarget) && !activeExhaustion(s.cwd, codexTarget)) await fallbackToProcess(s, codexTarget, "FX provider/model exhausted or unavailable; continued on Codex before edits.", observation.error)
             else await fallbackToPi(s, source.plan, "Earlier enabled routes unavailable; continued on an approved Pi provider.", observation.error)
           } else if (source.plan.terminal && bridgePiProviderEnabled(source.plan.terminal.providerID, switches)) {
             try {
@@ -614,7 +614,7 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
           const plan = source.plan
           const fxTarget = plan.kind === "codex-last" ? fxTargetFor(plan) : undefined
           if (fxTarget && !activeExhaustion(s.cwd, fxTarget) && targetAvailable(fxTarget)) {
-            fallbackToFx(s, fxTarget, "Codex provider/model unavailable; continued on FX before edits.", observation.error)
+            await fallbackToFx(s, fxTarget, "Codex provider/model unavailable; continued on FX before edits.", observation.error)
           } else {
             try {
               await fallbackToPi(s, piFallbackPlan(plan), "Codex provider/model unavailable; continued on an approved Pi provider before edits.", observation.error)
@@ -765,143 +765,7 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
       }
     },
     async start(cwd: unknown, title: unknown, tierInput: unknown, scopeInput: unknown, brief: unknown) {
-      assertBridgeEnabled(switches)
-      const dir = checkedWorktree(cwd, true)
-      if (!isBridgeTier(tierInput)) throw new Error("Unknown bridge tier")
-      if (git(dir, "status", "--porcelain", "--untracked-files=all")) throw new Error("Worker worktree must start clean")
-      const task = required(brief, "brief", 32000)
-      const admitting_parent = admittingParentFrom(process.env)
-      const plan = planFor(tierInput)
-      if (!planEnabled(plan)) throw new Error("No enabled routes for this tier in harnesses.json")
-      if (plan.kind === "leaf") {
-        if (activeWorktreeOwner(stateDir(dir), dir)) throw new Error("Worktree already has an active worker")
-        const target: ProcessTarget = plan.target
-        const available = targetAvailable(target)
-        if (!available) throw new Error("Pinned leaf runtime/model unavailable. No fallback.")
-        const s: Session = { id: "usrw_" + randomUUID(), cwd: dir, tier: tierInput,
-          title: required(title, "title", 100), scope: scopeFor(scopeInput, tierInput, dir),
-          task, lane_branch: currentBranch(dir), plan, execution: { kind: "transition", to: target }, attempts: 0,
-          ...(admitting_parent === undefined ? {} : { admitting_parent }) }
-        const leaseDir = stateDir(dir)
-        await claimAdmission(s, leaseDir)
-        await admitOrRelease(s, leaseDir, async () => {
-          activateProcess(s, target, launch(s, target, prompt(s)))
-          return s
-        })
-        s.attempts = 1
-        save(s)
-        return admission(s)
-      }
-      if (plan.kind === "pi-only") {
-        const leaseDir = stateDir(dir)
-        if (activeWorktreeOwner(leaseDir, dir)) throw new Error("Worktree already has an active worker")
-        const store = new ExhaustionStore(leaseDir)
-        const blocked: string[] = []
-        let selection: PiSelection | undefined
-        const expertCandidates: readonly PiSelection[] = plan.terminal ? [...plan.pi, plan.terminal] : plan.pi
-        for (const candidate of expertCandidates) {
-          const target = { executor: "pi" as const, selection: candidate }
-          if (!targetEnabled(target)) continue
-          const exhausted = store.activeRoute(routeRef(target)!)
-          if (exhausted) { blocked.push(exhaustionLabel(target, exhausted)); continue }
-          if (contributorModel(candidate.providerID, candidate.id) && !contributorAllowed(dir)) {
-            blocked.push(candidate.providerID + "/" + candidate.id + " (contributor models disallowed by repository or environment policy)")
-            continue
-          }
-          let probeHeld = false
-          if (candidate.providerID === "openrouter") {
-            const gate = await openRouterGate()
-            if (gate) { blocked.push(candidate.providerID + "/" + candidate.id + " (" + gate + ")"); continue }
-            const probe = await tryOpenRouterProbe(store, routeRef(target)!)
-            if (probe === "held") { blocked.push(candidate.providerID + "/" + candidate.id + " (half-open probe in flight)"); continue }
-            probeHeld = probe === "acquired"
-          }
-          let available = false, issue: string | null = null
-          try { available = (await api(candidate).modelCheck(dir)).available }
-          catch (error) { issue = String(error) }
-          if (!available) {
-            if (probeHeld) await releaseOpenRouterProbe(dir, routeRef(target)!)
-            blocked.push(candidate.providerID + "/" + candidate.id + " variant " + candidate.variant + (issue ? " (" + issue + ")" : " (pinned Pi provider/model unavailable)"))
-            continue
-          }
-          selection = candidate
-          break
-        }
-        if (!selection)
-          throw new Error("Expert admission blocked: no pinned lane could be admitted: " + blocked.join("; ") +
-            (plan.terminal || expertCandidates.length > 1
-              ? ". Retry when a pinned provider recovers; no other model may substitute for this lane."
-              : ". This expert lane has no fallback; retry when its pinned provider recovers."))
-        const admitted: PiSelection = selection
-        const s: Session = { id: "usrw_" + randomUUID(), cwd: dir, tier: tierInput,
-          title: required(title, "title", 100), scope: scopeFor(scopeInput, tierInput, dir),
-          task, lane_branch: currentBranch(dir), plan, execution: { kind: "transition", to: { executor: "pi", selection: admitted } }, attempts: 0,
-          ...(admitting_parent === undefined ? {} : { admitting_parent }) }
-        await claimAdmission(s, leaseDir)
-        try {
-          assertTargetEnabled({ executor: "pi", selection: admitted })
-          const started = await api(admitted).start(s.cwd, s.title, prompt(s), s.tier === "scout")
-          activatePi(s, admitted, started.session_id)
-          s.attempts = 1
-          save(s)
-          if (admitted.providerID === "openrouter")
-            await releaseOpenRouterProbe(s.cwd, { executor: "pi", providerID: admitted.providerID, id: admitted.id })
-        } catch (error) {
-          if (String(error).includes("created but prompt admission failed"))
-            throw new Error(String(error) + "; worktree lease retained for session " + s.id)
-          releaseWorktree(leaseDir, dir, s.id)
-          throw error
-        }
-        return admission(s)
-      }
-      if (plan.kind === "codex-last") {
-        const s: Session = { id: "usrw_" + randomUUID(), cwd: dir, tier: tierInput,
-          title: required(title, "title", 100), scope: scopeFor(scopeInput, tierInput, dir),
-          task, lane_branch: currentBranch(dir), plan, execution: { kind: "transition", to: { executor: "pi", selection: plan.pi[0] } }, attempts: 0,
-          ...(admitting_parent === undefined ? {} : { admitting_parent }) }
-        const leaseDir = stateDir(dir)
-        await claimAdmission(s, leaseDir)
-        await admitOrRelease(s, leaseDir, () => fallbackToPiThenCodex(s, plan, "Selected the first enabled route."))
-        return admission(s)
-      }
-      const codexTarget: ProcessTarget = { executor: "codex", selection: plan.codex }
-      const fxTarget: ProcessTarget | undefined = plan.kind === "fx-fallback" ? { executor: "fx", selection: plan.fx } : undefined
-      const first: ProcessTarget = fxTarget ?? codexTarget
-      const s: Session = { id: "usrw_" + randomUUID(), cwd: dir, tier: tierInput,
-        title: required(title, "title", 100), scope: scopeFor(scopeInput, tierInput, dir),
-        task, lane_branch: currentBranch(dir), plan, execution: { kind: "transition", to: first }, attempts: 0,
-        ...(admitting_parent === undefined ? {} : { admitting_parent }) }
-      const leaseDir = stateDir(dir)
-      await claimAdmission(s, leaseDir)
-      if (targetAvailable(first) && !activeExhaustion(s.cwd, first)) {
-        await admitOrRelease(s, leaseDir, async () => {
-          activateProcess(s, first, launch(s, first, prompt(s)))
-          return s
-        })
-        s.attempts = 1
-        save(s)
-        return admission(s)
-      }
-      s.fallback_reason = fxTarget
-        ? "Pinned FX runtime/provider unavailable; continued on the next approved provider."
-        : "Codex subscription unavailable; continued on the next approved provider."
-      for (const target of fxTarget ? [codexTarget] : []) {
-        if (!targetAvailable(target) || activeExhaustion(s.cwd, target)) continue
-        transition(s, target)
-        save(s)
-        // Commit an admission transition before spawning. If the launch is ambiguous, retain the lease.
-        await admitOrRelease(s, leaseDir, async () => {
-          activateProcess(s, target, launch(s, target, prompt(s)))
-          return s
-        })
-        s.attempts = 1
-        save(s)
-        return admission(s)
-      }
-      await admitOrRelease(s, leaseDir, () => fallbackToPi(s, plan, fxTarget
-        ? "Earlier enabled routes are unavailable; continued on an approved Pi provider."
-        : "Selected an enabled Pi provider."))
-      return admission(s)
+      return waitingForBudget(gates.budgetWait ?? BUDGET_WAIT, () => runStart(cwd, title, tierInput, scopeInput, brief))
     },
     async status(cwd: unknown, id: unknown) {
       assertBridgeEnabled(switches)
@@ -922,7 +786,7 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
       return statusResponse(await inspectSession(advanced.session, stateDirectory, inspection, advanced.known), stateDirectory)
     },
     async resume(cwd: unknown, id: unknown, feedback: unknown, extension?: { extend_attempts: number; extension_reason: string }) {
-      return runResume(cwd, id, feedback, undefined, extension)
+      return waitingForBudget(gates.budgetWait ?? BUDGET_WAIT, () => runResume(cwd, id, feedback, undefined, extension))
     },
     async cancel(cwd: unknown, id: unknown) {
       return runCancel(cwd, id, false)
@@ -962,6 +826,145 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
           verification: previous ? "recorded owner process is gone" : "session had no owner" }
       })
     },
+  }
+  async function runStart(cwd: unknown, title: unknown, tierInput: unknown, scopeInput: unknown, brief: unknown) {
+    assertBridgeEnabled(switches)
+    const dir = checkedWorktree(cwd, true)
+    if (!isBridgeTier(tierInput)) throw new Error("Unknown bridge tier")
+    if (git(dir, "status", "--porcelain", "--untracked-files=all")) throw new Error("Worker worktree must start clean")
+    const task = required(brief, "brief", 32000)
+    const admitting_parent = admittingParentFrom(process.env)
+    const plan = planFor(tierInput)
+    if (!planEnabled(plan)) throw new Error("No enabled routes for this tier in harnesses.json")
+    if (plan.kind === "leaf") {
+      if (activeWorktreeOwner(stateDir(dir), dir)) throw new Error("Worktree already has an active worker")
+      const target: ProcessTarget = plan.target
+      const available = targetAvailable(target)
+      if (!available) throw new Error("Pinned leaf runtime/model unavailable. No fallback.")
+      const s: Session = { id: "usrw_" + randomUUID(), cwd: dir, tier: tierInput,
+        title: required(title, "title", 100), scope: scopeFor(scopeInput, tierInput, dir),
+        task, lane_branch: currentBranch(dir), plan, execution: { kind: "transition", to: target }, attempts: 0,
+        ...(admitting_parent === undefined ? {} : { admitting_parent }) }
+      const leaseDir = stateDir(dir)
+      await claimAdmission(s, leaseDir)
+      await admitOrRelease(s, leaseDir, async () => {
+        activateProcess(s, target, await launchWhenAdmitted(() => launch(s, target, prompt(s))))
+        return s
+      })
+      s.attempts = 1
+      save(s)
+      return admission(s)
+    }
+    if (plan.kind === "pi-only") {
+      const leaseDir = stateDir(dir)
+      if (activeWorktreeOwner(leaseDir, dir)) throw new Error("Worktree already has an active worker")
+      const store = new ExhaustionStore(leaseDir)
+      const blocked: string[] = []
+      let selection: PiSelection | undefined
+      const expertCandidates: readonly PiSelection[] = plan.terminal ? [...plan.pi, plan.terminal] : plan.pi
+      for (const candidate of expertCandidates) {
+        const target = { executor: "pi" as const, selection: candidate }
+        if (!targetEnabled(target)) continue
+        const exhausted = store.activeRoute(routeRef(target)!)
+        if (exhausted) { blocked.push(exhaustionLabel(target, exhausted)); continue }
+        if (contributorModel(candidate.providerID, candidate.id) && !contributorAllowed(dir)) {
+          blocked.push(candidate.providerID + "/" + candidate.id + " (contributor models disallowed by repository or environment policy)")
+          continue
+        }
+        let probeHeld = false
+        if (candidate.providerID === "openrouter") {
+          const gate = await openRouterGate()
+          if (gate) { blocked.push(candidate.providerID + "/" + candidate.id + " (" + gate + ")"); continue }
+          const probe = await tryOpenRouterProbe(store, routeRef(target)!)
+          if (probe === "held") { blocked.push(candidate.providerID + "/" + candidate.id + " (half-open probe in flight)"); continue }
+          probeHeld = probe === "acquired"
+        }
+        let available = false, issue: string | null = null
+        try { available = (await api(candidate).modelCheck(dir)).available }
+        catch (error) { issue = String(error) }
+        if (!available) {
+          if (probeHeld) await releaseOpenRouterProbe(dir, routeRef(target)!)
+          blocked.push(candidate.providerID + "/" + candidate.id + " variant " + candidate.variant + (issue ? " (" + issue + ")" : " (pinned Pi provider/model unavailable)"))
+          continue
+        }
+        selection = candidate
+        break
+      }
+      if (!selection)
+        throw new Error("Expert admission blocked: no pinned lane could be admitted: " + blocked.join("; ") +
+          (plan.terminal || expertCandidates.length > 1
+            ? ". Retry when a pinned provider recovers; no other model may substitute for this lane."
+            : ". This expert lane has no fallback; retry when its pinned provider recovers."))
+      const admitted: PiSelection = selection
+      const s: Session = { id: "usrw_" + randomUUID(), cwd: dir, tier: tierInput,
+        title: required(title, "title", 100), scope: scopeFor(scopeInput, tierInput, dir),
+        task, lane_branch: currentBranch(dir), plan, execution: { kind: "transition", to: { executor: "pi", selection: admitted } }, attempts: 0,
+        ...(admitting_parent === undefined ? {} : { admitting_parent }) }
+      await claimAdmission(s, leaseDir)
+      try {
+        assertTargetEnabled({ executor: "pi", selection: admitted })
+        const started = await api(admitted).start(s.cwd, s.title, prompt(s), s.tier === "scout")
+        activatePi(s, admitted, started.session_id)
+        s.attempts = 1
+        save(s)
+        if (admitted.providerID === "openrouter")
+          await releaseOpenRouterProbe(s.cwd, { executor: "pi", providerID: admitted.providerID, id: admitted.id })
+      } catch (error) {
+        if (String(error).includes("created but prompt admission failed"))
+          throw new Error(String(error) + "; worktree lease retained for session " + s.id)
+        releaseWorktree(leaseDir, dir, s.id)
+        throw error
+      }
+      return admission(s)
+    }
+    if (plan.kind === "codex-last") {
+      const s: Session = { id: "usrw_" + randomUUID(), cwd: dir, tier: tierInput,
+        title: required(title, "title", 100), scope: scopeFor(scopeInput, tierInput, dir),
+        task, lane_branch: currentBranch(dir), plan, execution: { kind: "transition", to: { executor: "pi", selection: plan.pi[0] } }, attempts: 0,
+        ...(admitting_parent === undefined ? {} : { admitting_parent }) }
+      const leaseDir = stateDir(dir)
+      await claimAdmission(s, leaseDir)
+      await admitOrRelease(s, leaseDir, () => fallbackToPiThenCodex(s, plan, "Selected the first enabled route."))
+      return admission(s)
+    }
+    const codexTarget: ProcessTarget = { executor: "codex", selection: plan.codex }
+    const fxTarget: ProcessTarget | undefined = plan.kind === "fx-fallback" ? { executor: "fx", selection: plan.fx } : undefined
+    const first: ProcessTarget = fxTarget ?? codexTarget
+    const s: Session = { id: "usrw_" + randomUUID(), cwd: dir, tier: tierInput,
+      title: required(title, "title", 100), scope: scopeFor(scopeInput, tierInput, dir),
+      task, lane_branch: currentBranch(dir), plan, execution: { kind: "transition", to: first }, attempts: 0,
+      ...(admitting_parent === undefined ? {} : { admitting_parent }) }
+    const leaseDir = stateDir(dir)
+    await claimAdmission(s, leaseDir)
+    if (targetAvailable(first) && !activeExhaustion(s.cwd, first)) {
+      await admitOrRelease(s, leaseDir, async () => {
+        activateProcess(s, first, await launchWhenAdmitted(() => launch(s, first, prompt(s))))
+        return s
+      })
+      s.attempts = 1
+      save(s)
+      return admission(s)
+    }
+    s.fallback_reason = fxTarget
+      ? "Pinned FX runtime/provider unavailable; continued on the next approved provider."
+      : "Codex subscription unavailable; continued on the next approved provider."
+    for (const target of fxTarget ? [codexTarget] : []) {
+      if (!targetAvailable(target) || activeExhaustion(s.cwd, target)) continue
+      transition(s, target)
+      save(s)
+      // Commit an admission transition before spawning. If the launch is ambiguous, retain the lease.
+      await admitOrRelease(s, leaseDir, async () => {
+        activateProcess(s, target, await launchWhenAdmitted(() => launch(s, target, prompt(s))))
+        return s
+      })
+      s.attempts = 1
+      save(s)
+      return admission(s)
+    }
+    await admitOrRelease(s, leaseDir, () => fallbackToPi(s, plan, fxTarget
+      ? "Earlier enabled routes are unavailable; continued on an approved Pi provider."
+      : "Selected an enabled Pi provider."))
+    return admission(s)
   }
   async function runResume(cwd: unknown, id: unknown, feedback: unknown, admitEffect?: OwnerEffectAdmit, extension?: { extend_attempts: number; extension_reason: string }) {
     assertBridgeEnabled(switches)
@@ -1040,7 +1043,7 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
           transition(s, target)
           s.cancel_requested = false
           save(s)
-          activateProcess(s, target, launch(s, target, text, resumeId))
+          activateProcess(s, target, await launchWhenAdmitted(() => launch(s, target, text, resumeId)))
           save(s)
         })
       }

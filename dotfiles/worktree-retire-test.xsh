@@ -439,6 +439,32 @@ proc disposable_scratch_needs_no_discard(rig: Rig) -> Result[Unit, Error] {
   absent(checkout, "lane")
 }
 
+proc tagged_cache_needs_no_discard(rig: Rig) -> Result[Unit, Error] {
+  let signature = "Signature: 8a477f597d28d172789f06886806bc55"
+  let checkout = lane(rig, "cached")?
+  let tag = fp"{checkout}/build/CACHEDIR.TAG"
+  fp"{checkout}/build".mkdir()?
+  fp"{checkout}/build/out.bin".write("x")?
+  tag.write("not a cache\n")?
+  kept(retire(rig, checkout)?, "--discard-ignored: build/")?
+  tag.write(f"# {signature}\n")?
+  kept(retire(rig, checkout)?, "--discard-ignored: build/")?
+  tag.write(f"{signature}\n# created by cargo\n")?
+  fp"{rig.repo}/.git/info/exclude".write("*.key\n.work/\n")?
+  fp"{checkout}/local.key".write("secret")?
+  let mixed = retire(rig, checkout)?
+  kept(mixed, "--discard-ignored: local.key")?
+  xsh_test.lacks("tagged cache", mixed.err, "build/")?
+  fp"{checkout}/local.key".remove()?
+  fp"{checkout}/.work/wt/inner".mkdir(parents: true)?
+  fp"{checkout}/.work/CACHEDIR.TAG".write(f"{signature}\n")?
+  kept(retire(rig, checkout)?, "--discard-ignored: .work/")?
+  fp"{checkout}/.work/wt/inner".remove()?
+  let retired = retire(rig, checkout)?
+  xsh_test.same_int(retired.err, retired.code, 0)?
+  absent(checkout, "lane")
+}
+
 proc locked_lane_is_kept(rig: Rig) -> Result[Unit, Error] {
   let checkout = lane(rig, "locked")?
   let _ = gitr(rig, ["worktree", "lock", checkout.display()])?
@@ -883,6 +909,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "dirty-lane-is-kept" => dirty_lane_is_kept(rig)
     "ignored-files-need-explicit-discard" => ignored_files_need_explicit_discard(rig)
     "disposable-scratch-needs-no-discard" => disposable_scratch_needs_no_discard(rig)
+    "tagged-cache-needs-no-discard" => tagged_cache_needs_no_discard(rig)
     "locked-lane-is-kept" => locked_lane_is_kept(rig)
     "active-or-unknown-bridge-lease-keeps-lane" => active_or_unknown_bridge_lease_keeps_lane(rig)
     "linked-submodule-lane-retires-and-dry-run-reports-submodule" => linked_submodule_lane_retires_and_dry_run_reports_submodule(rig)
@@ -921,7 +948,7 @@ let cases = if args.len() > 0 { args } else {[
   "detached-integration-checkout-survives-with-lane-branch", "another-detached-checkout-cannot-anchor-detached-lane-history",
   "detached-lane-orphaned-by-rebase-retires", "unintegrated-rebased-detached-lane-is-kept",
   "primary-checkout-cannot-be-retired", "unintegrated-lane-is-kept", "dirty-lane-is-kept", "ignored-files-need-explicit-discard",
-  "disposable-scratch-needs-no-discard",
+  "disposable-scratch-needs-no-discard", "tagged-cache-needs-no-discard",
   "locked-lane-is-kept", "active-or-unknown-bridge-lease-keeps-lane", "linked-submodule-lane-retires-and-dry-run-reports-submodule",
   "unpopulated-submodule-lane-retires", "dirty-submodule-keeps-both", "detached-submodule-without-surviving-ref-keeps-both",
   "standalone-submodule-keeps-both", "native-parent-keeps-lease-without-inspecting",
