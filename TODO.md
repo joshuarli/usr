@@ -21,23 +21,24 @@ Next: 251
 - **Effort:** S
 - **Blocked by:** hardware: a macOS arm64 host to reproduce the spawn failure
 
-### USR-246 · P2 · Admission assumes Threadripper and ignores what other hosts can hold
+### USR-246 · P2 · boxes refuses all agent work until a published launcher and a budget tree enforce its limits
 
 - **Area:** Subagent bridge · host admission
-- **Where:** tools/subagent-bridge/src/admission.ts (`WORKER_BUDGET`); dotfiles/base/.local/bin/agent-admit; docs/host-admission.md
-- **Problem:** Every bridge worker reserves 4G, and a host without the experimental cgroup tree, such as the 1 GB boxes VM, admits everything without a limit. On Threadripper on 2026-12-22 the 32G pool was fully reserved while it used about 10G; the workers held 170M to 220M of anonymous memory each, and their leaves peaked at 312M to 1.3G. boxes has no cgroup filesystem mounted either, so limits alone would enforce nothing there.
-- **Recommendation:** Read each host's limits from iac inventory/hosts.toml, refuse work that does not fit, and keep memory reserved for managing the host. The limits can travel in tools/sync/hosts.json, which iac already renders from that file. Change iac and usr in one piece: iac takes no field that usr does not read. The limits cover sustained CPU as well as memory: boxes sustains about 0.14 of a core after a short burst, so it takes one lane that needs CPU even though a second would fit in memory. The second measured lane there (iac `3af2064`, 2026-12-22) took 8.5 minutes, 7.5 of them in tests, with under 240 MB of memory in use. 188 tests took 37 s and 20 s of user CPU from a full burst; once throttled, 124 of the same tests took 200 s and 146 s of user CPU, with almost no steal time reported. The guest cannot see its own throttling, so a check of load or CPU use there would admit too much: the limit has to be declared. Choose the worker budget from measured peaks, including the builds and tests workers run in their own leaf, before lowering 4G. No new scheduler or daemon. Accept when the same command admits and refuses correctly on Threadripper and on boxes, and a full host refuses with exit 75 and starts nothing.
+- **Where:** host/alpine/services/experimental-cgroup; host/alpine/prov_tasks.xsh (`DEVELOPMENT` and `experimental_conf`); docs/host-admission.md; Niceforge smolrunners/crates/launcher
+- **Problem:** iac declares limits for boxes (448M reserved and one CPU lane) and `agent-admit` enforces them only through a budget tree. boxes has none so it exits 78 and starts nothing. No published `smolrunners-launcher` knows the budget tree: neither Niceforge nor smolrunners has a GitHub release and the Stuff mirror has no copy and the packaged one on Threadripper (release 5bbfbeca83b7) predates the tree. The one Threadripper uses was installed by hand. The provisioner leaves the tree out of `control-plane` hosts and its service sets 32G and 28G limits that do not fit a 963M host. Bridge workers keep 4G: on 2026-12-23 three live leaves had peaked at 823M and 1.94G and 4G and the last had reached its limit 22588 times without an OOM kill so its real need is unknown.
+- **Recommendation:** In this order: (1) publish the launcher from Niceforge `088afd94` or later with a digest and pin it in usr. (2) Mount cgroup v2 and create the boxes tree through the provisioner with `memory.max` within MemTotal less 448M so that it survives a reboot. (3) Prove on boxes that a process over its leaf's `memory.max` is killed inside the leaf while ssh stays reachable and that a second lane is refused with exit 75 and starts nothing and record that the 448M reserve holds. Also run the admit and full-host cases with the real launcher on Threadripper. Accept when the same command admits and refuses correctly on both hosts. No new scheduler or daemon.
 - **Fix with:** none
 - **Effort:** M
+- **Blocked by:** external: a published smolrunners-launcher that knows the budget tree
 
-### USR-247 · P3 · sweep runs git gc in repositories a running service owns
+### USR-250 · P2 · Threadripper writes about 3.1 TB to its disk each day
 
-- **Area:** Sweep · Git repositories
-- **Where:** tools/sweep/src/sweep_core.xsh (repository discovery and the `git gc` step)
-- **Problem:** `sweep` runs `git gc` in every repository under HOME, bare ones included. Niceforge serves its repositories from `~/d/nfl/forge/repositories/`, and refuses to start when one holds a file it does not expect. On 2026-12-22 a `git gc` at 00:33 left an empty `rr-cache` in `niceforge.git` and the instance refused to start with `unsafe_entry` until it was removed by hand. That sweep ran the `git gc` is likely from the time and the scope, not shown.
-- **Recommendation:** Skip a repository that carries a marker its owner sets, such as `gc.auto=0` in its own config, and let Niceforge set it on the repositories it serves. Accept when a sweep leaves such a repository byte-identical and still collects an ordinary one.
-- **Fix with:** root-cause
-- **Effort:** S
+- **Area:** Hosts · Threadripper
+- **Where:** the root drive (Crucial P3 Plus 2 TB, QLC); `agent-admit`; the control groups under /sys/fs/cgroup
+- **Problem:** In 3 days and 1 hour of uptime to 2026-12-22 the drive took 9.5 TB, and it reports 19% of its rated life used. By control group: sessions outside `agent-admit` (`openrc`) 32%, admitted builds, tests and Niceforge guests (`experimental`) 31%, `ctrs` containers 21% with their engine, and the remaining 14%, mostly the filesystem's own journal, in the root group. No single long-lived process stands out: the writes come from short builds and tests started by agent sessions. During a Niceforge load gate the drive took 360 GB in 40 minutes.
+- **Recommendation:** Measure one busy hour per top-level group and per directory first. Then choose the smallest change that cuts the largest share, such as build scratch that is deleted before it reaches the disk, fewer fresh `target` directories per worktree, or a second drive for scratch (an owner purchase). Do not move scratch to RAM while the host needs 25% of its memory free.
+- **Fix with:** make-it-fast
+- **Effort:** M
 
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
 
@@ -154,6 +155,33 @@ Next: 251
 - **Fix with:** root-cause
 - **Effort:** S
 
+### USR-247 · P3 · sweep runs git gc in repositories a running service owns
+
+- **Area:** Sweep · Git repositories
+- **Where:** tools/sweep/src/sweep_core.xsh (repository discovery and the `git gc` step)
+- **Problem:** `sweep` runs `git gc` in every repository under HOME, bare ones included. Niceforge serves its repositories from `~/d/nfl/forge/repositories/`, and refuses to start when one holds a file it does not expect. On 2026-12-22 a `git gc` at 00:33 left an empty `rr-cache` in `niceforge.git` and the instance refused to start with `unsafe_entry` until it was removed by hand. That sweep ran the `git gc` is likely from the time and the scope, not shown.
+- **Recommendation:** Skip a repository that carries a marker its owner sets, such as `gc.auto=0` in its own config, and let Niceforge set it on the repositories it serves. Accept when a sweep leaves such a repository byte-identical and still collects an ordinary one.
+- **Fix with:** root-cause
+- **Effort:** S
+
+### USR-248 · P3 · Sync gives steps a scratch directory it never creates
+
+- **Area:** Sync
+- **Where:** tools/sync/sync_host.xsh (`step_tmpdir`); dotfiles/base/.local/bin/setup-kache
+- **Problem:** Without a caller's `TMPDIR`, steps run with `TMPDIR` set to the checkout's `.work/tmp`. Nothing creates it, so on sentry (2026-12-22) the kache update failed with "mkdtemp failed ... No such file or directory" until the directory was made by hand. `.work/` is disposable, so any host can lose it.
+- **Recommendation:** Create the directory in `step_tmpdir`, with a test that runs a step in a checkout that has no `.work`.
+- **Fix with:** none
+- **Effort:** S
+
+### USR-249 · P3 · A broken GitHub login makes the fleet repository sync fail as 115 HTTP 403s
+
+- **Area:** Sync · hosts
+- **Where:** `sh sync hosts repos`; tools/sync/sync_fleet_repos.xsh; the repository sync in Stuff (`fleet/repomod sync`)
+- **Problem:** sentry's stored GitHub token is invalid (`gh auth status`). The sync then calls the API without a login, uses up the small anonymous allowance and reports every repository as "GitHub HTTP 403" or 429. Nothing names the login, and `sync doctor` does not list it among the signed-out tools. Git over SSH still worked on that host.
+- **Recommendation:** Check the login once before the first repository, stop with one line that names `gh auth login`, and add GitHub to the logins `doctor` reports.
+- **Fix with:** none
+- **Effort:** S
+
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
 
 - **Area:** Skills
@@ -213,30 +241,3 @@ Next: 251
 - **Fix with:** none
 - **Effort:** M
 - **Blocked by:** hardware: a disposable macOS host to exercise setup/preference mutations and verify resulting state and recovery
-
-### USR-248 · P3 · Sync gives steps a scratch directory it never creates
-
-- **Area:** Sync
-- **Where:** tools/sync/sync_host.xsh (`step_tmpdir`); dotfiles/base/.local/bin/setup-kache
-- **Problem:** Without a caller's `TMPDIR`, steps run with `TMPDIR` set to the checkout's `.work/tmp`. Nothing creates it, so on sentry (2026-12-22) the kache update failed with "mkdtemp failed ... No such file or directory" until the directory was made by hand. `.work/` is disposable, so any host can lose it.
-- **Recommendation:** Create the directory in `step_tmpdir`, with a test that runs a step in a checkout that has no `.work`.
-- **Fix with:** none
-- **Effort:** S
-
-### USR-249 · P3 · A broken GitHub login makes the fleet repository sync fail as 115 HTTP 403s
-
-- **Area:** Sync · hosts
-- **Where:** `sh sync hosts repos`; tools/sync/sync_fleet_repos.xsh; the repository sync in Stuff (`fleet/repomod sync`)
-- **Problem:** sentry's stored GitHub token is invalid (`gh auth status`). The sync then calls the API without a login, uses up the small anonymous allowance and reports every repository as "GitHub HTTP 403" or 429. Nothing names the login, and `sync doctor` does not list it among the signed-out tools. Git over SSH still worked on that host.
-- **Recommendation:** Check the login once before the first repository, stop with one line that names `gh auth login`, and add GitHub to the logins `doctor` reports.
-- **Fix with:** none
-- **Effort:** S
-
-### USR-250 · P2 · Threadripper writes about 3.1 TB to its disk each day
-
-- **Area:** Hosts · Threadripper
-- **Where:** the root drive (Crucial P3 Plus 2 TB, QLC); `agent-admit`; the control groups under /sys/fs/cgroup
-- **Problem:** In 3 days and 1 hour of uptime to 2026-12-22 the drive took 9.5 TB, and it reports 19% of its rated life used. By control group: sessions outside `agent-admit` (`openrc`) 32%, admitted builds, tests and Niceforge guests (`experimental`) 31%, `ctrs` containers 21% with their engine, and the remaining 14%, mostly the filesystem's own journal, in the root group. No single long-lived process stands out: the writes come from short builds and tests started by agent sessions. During a Niceforge load gate the drive took 360 GB in 40 minutes.
-- **Recommendation:** Measure one busy hour per top-level group and per directory first. Then choose the smallest change that cuts the largest share, such as build scratch that is deleted before it reaches the disk, fewer fresh `target` directories per worktree, or a second drive for scratch (an owner purchase). Do not move scratch to RAM while the host needs 25% of its memory free.
-- **Fix with:** make-it-fast
-- **Effort:** M

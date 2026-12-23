@@ -622,6 +622,13 @@ proc the_registry_decides_which_hosts_a_run_visits(c: xp.Case) -> Result[Unit, E
   let committed = sync_registry.read(xp.repository()?)?
   let _ = sync_registry.select(committed, .UsrItself, [])?
   let _ = sync_registry.select(committed, .Checkouts, [])?
+  let boxes = [machine for machine in committed if machine.name == "boxes"][0]
+  xp.expect(boxes.tailnet != null, "boxes has no tailnet address")?
+  let left_alone = sync_registry.excluded(committed, .UsrItself) + sync_registry.excluded(committed, .Checkouts)
+  xp.same("both duties leave boxes alone", [host.reason for host in left_alone if host.host == "boxes"].join(", "), "not kept current by usr, not kept current by usr")?
+  let policy = json.read(fp"{xp.repository()?}/tailscale/policy.json")?.require(Map[Any])?.get("hosts")?.require(Map[Str])?
+  xp.same_json("the tailnet policy names the registered addresses", [f"{name} {policy[name]}" for name in policy.keys()] |> sort(),
+               [f"{machine.name} {machine.tailnet ?? ""}" for machine in committed if machine.tailnet != null] |> sort())?
   start(c)?
   let _ = stuff(c)?
   registry(c, [

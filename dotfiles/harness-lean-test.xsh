@@ -241,7 +241,7 @@ proc claude_environment_only_leaves_all_arguments_intact(rig: Rig) -> Result[Uni
 
 proc claude_compacts_early_only_on_the_trial_host(rig: Rig) -> Result[Unit, Error] {
   let key = "CLAUDE_CODE_AUTO_COMPACT_WINDOW"
-  xsh_test.write_exec(fp"{rig.bin}/uname", "#!/bin/sh\n[ \"$*\" = -n ] || exec /usr/bin/uname \"$@\"\nprintf '%s\\n' \"$HARNESS_TEST_NODE\"\n")?
+  xsh_test.write_exec(fp"{rig.bin}/uname", "#!/bin/sh\n[ \"$*\" = -n ] || exec env PATH=/usr/bin:/bin uname \"$@\"\nprintf '%s\\n' \"$HARNESS_TEST_NODE\"\n")?
   let scene = with_keys(rig.scene, policy_env + ["HARNESS_TEST_KEEP", key])?
   let trial = invoke(rig, with_env(scene, {HARNESS_TEST_NODE: "sentry"}), "claude", [])?
   xsh_test.same("trial host", trial.env.get(key)?, "200000")?
