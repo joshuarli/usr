@@ -74,9 +74,9 @@ done
 ## The boxes command on this machine.
 export proc locate_boxes() -> Result[Path, Error] {
   if let Ok(found) = process.which("boxes") { return Ok(found) }
-  let checkout = fp"{env.get("HOME")?}/repos/boxes/bin/boxes"
+  let checkout = fp"{env.get("HOME")?}/repos/iac/bin/boxes"
   if checkout.exists()? { return Ok(checkout) }
-  Err(EnvironmentError.Failed("boxes is neither on PATH nor at ~/repos/boxes/bin/boxes"))
+  Err(EnvironmentError.Failed("boxes is neither on PATH nor at ~/repos/iac/bin/boxes"))
 }
 
 proc passed_variables(host: Str) -> List[Str] {

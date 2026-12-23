@@ -1,6 +1,6 @@
 # swarm
 
-`swarm` forks a [boxes](https://github.com/joshuarli/boxes) environment once for each task and starts an agent for each fork. The agents run on this machine. Their only tools act inside the forks, so in a container nothing they do to files, Git or processes reaches this machine. [What is proven and what is trusted](#what-is-proven-and-what-is-trusted) says how far that goes.
+`swarm` forks a [boxes](https://github.com/joshuarli/iac/blob/master/boxes/README.md) environment once for each task and starts an agent for each fork. The agents run on this machine. Their only tools act inside the forks, so in a container nothing they do to files, Git or processes reaches this machine. [What is proven and what is trusted](#what-is-proven-and-what-is-trusted) says how far that goes.
 
 ```sh
 swarm run --boxes xsh --host threadripper --tier worker parser.md lexer.md
@@ -34,7 +34,7 @@ Nothing is removed, whether an agent succeeds, fails or is stopped. Remove a for
 - **Output.** boxes passes on at most 1 MiB of a command's output, and as much of its errors, and ends the command once it prints more. The rest is dropped inside the environment: the container engine also serves others and must not carry what nobody reads. If boxes sends more all the same, it is cut off here at the same size. One answer holds at most 32 KiB, errors included. Control characters other than newline and tab are spelled out in it, such as `\u001b`, because a person may read the log in a terminal.
 - **Time.** boxes ends a command after 120 seconds unless the agent asks for another limit, at most an hour. If boxes does not end, it is ended here 20 seconds later.
 - **Background.** When a command ends or a limit ends it, boxes ends every process that it started. In a container the command runs in a container of its own, which shares the environment's files, `/tmp` and network, so that every process in it ends, also one that leaves its session and drops its variables, as `env -i setsid` does. In a native environment boxes ends the command's process group and session and every process below it. A process that starts a session of its own and whose parent has already exited runs on there.
-- **boxes.** These limits need `boxes exec --timeout` and `--max-output`, from boxes 0.4.0. swarm uses the boxes on `PATH`, or else `~/repos/boxes/bin/boxes`, and with `--host` the boxes of that host, which must have the same version.
+- **boxes.** These limits need `boxes exec --timeout` and `--max-output`, from boxes 0.4.0. swarm uses the boxes on `PATH`, or else `~/repos/iac/bin/boxes`, and with `--host` the boxes of that host, which must have the same version.
 
 Claude Code was chosen because it can refuse all of its own tools, a test can prove that without a model, and agent-run already runs it detached with a log and a record. Pi has the same switch but no agent-run harness, and the Pi setup here needs its extensions. FX has permission modes instead of a switch.
 
