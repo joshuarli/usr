@@ -41,19 +41,19 @@ proc arguments_and_exit_codes_pass_through() -> Result[Unit, Error] {
   let script = fp"{scratch.host_path()?}/two words.xsh"
   script.write("let total = missing_name + 1\n")?
   let refused = xsht(["check", script.display()])?
-  xsh_test.expect(refused.code != 0, "a script with an unknown name passed the check")?
+  xsh_test.same_int("exit for an unknown name", refused.code, 2)?
   xsh_test.has("check", refused.err, "missing_name")
 }
 
 proc the_written_repair_command_runs() -> Result[Unit, Error] {
   let text = fp"{source}/dotfiles/base/.agents/instructions/xsh.md".read_text()?
-  let groups = regex.compile("--only ([a-z.,-]+) FILE")?.captures(text)
+  let groups = regex.compile("`xsht (lint [^`]+) FILE`")?.captures(text)
   xsh_test.same_int("repair commands in xsh.md", groups.len(), 2)?
   let scratch = fs.tempdir()?
   defer { scratch.close()? }
   let script = fp"{scratch.host_path()?}/repair.xsh"
   script.write("let ready = false\nif not ready { print \"wait\" }\n")?
-  let fixed = xsht(["lint", "--fix", "--only", groups[1], script.display()])?
+  let fixed = xsht(groups[1].fields() + [script.display()])?
   xsh_test.same_int(f"lint exit: {fixed.err}", fixed.code, 0)?
   xsh_test.has("repaired script", script.read_text()?, "if !ready")
 }
