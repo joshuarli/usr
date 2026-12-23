@@ -17,11 +17,16 @@ export type Check = {label: Str, kind: Str, arg: Str, capability: Str}
 type Loader = {defaults: Str, key: Str, generated: Str, regenerate: List[Str], microcode: Bool}
 type SyncTask = {name: Str, state: Str, detail: Str}
 type SyncPlan = {tasks: List[SyncTask]}
+type HostLimits = {name: Str, memory_reserved: Str?}
+type HostRegistry = {hosts: List[HostLimits]}
+type LauncherPin = {schema: Int, tag: Str, target: Str, sha256: Str}
 type Update = {missing: List[Str], content: Str}
 
 const MODULES = ["tun", "tcp_bbr"]
 const CTRS_DATA_DIR = "/var/lib/ctrs"
-# What a control-plane host does without: anything to build with, run containers with, or reach GitHub with.
+const LAUNCHER = "/usr/local/bin/smolrunners-launcher"
+# What a control-plane host does without: anything to build with, run containers with, or reach GitHub with. It has a
+# budget tree only when the host registry reserves memory on it.
 const DEVELOPMENT = ["rustup", "github-key", "ctrs", "experimental-cgroup", "clang-config", "tools"]
 const FOOT = ["foot", "foot-extra-terminfo"]
 
@@ -197,6 +202,23 @@ pure experimental_service(c: prov_sys.Context) -> prov_sys.Managed {
 # The niceforge class size is a per-host operator choice (the CI budget a host gives Niceforge), so the
 # provisioner keeps one well-formed line naming it and owns everything else in the file.
 const NICEFORGE_BUDGET = rx"^experimental_niceforge_memory_max=\x22[1-9][0-9]*[KMGT]?\x22$"
+const RESERVE = rx"^experimental_memory_reserved=\x22[1-9][0-9]*[KMGT]\x22$"
+
+# The memory that the host registry keeps from work on this host, or an empty string. The host is named as agent-admit names it.
+proc memory_reserved(c: prov_sys.Context) -> Result[Str, Error] {
+  let node = prov_sys.checked(c, ["uname", "-n"])?.stdout.trim().split(".")[0]
+  let registry = fp"{c.usr}/tools/sync/hosts.json"
+  for host in json.read(registry)?.require(HostRegistry)?.hosts {
+    if host.name == node {
+      let size = host.memory_reserved ?? ""
+      if size != "" and !RESERVE.matches(f"experimental_memory_reserved=\"{size}\"") {
+        return Err(prov_sys.ProvisionError.Runtime(f"{registry} reserves {size} of memory on {node}, which is not a count of K, M, G or T"))
+      }
+      return Ok(size)
+    }
+  }
+  Ok("")
+}
 
 proc experimental_conf(c: prov_sys.Context) -> Result[prov_sys.Managed, Error] {
   let location = prov_sys.at(c, "/etc/conf.d/experimental-cgroup")
@@ -206,13 +228,22 @@ proc experimental_conf(c: prov_sys.Context) -> Result[prov_sys.Managed, Error] {
       budget = if NICEFORGE_BUDGET.matches(line) { line + "\n" } else { budget }
     }
   }
-  Ok(rendered(c, "/etc/conf.d/experimental-cgroup", 0o644, "experimental_owner=\"" + c.user.name + "\"\n" + budget))
+  let size = memory_reserved(c)?
+  let reserve = if size == "" { "" } else { f"experimental_memory_reserved=\"{size}\"\n" }
+  Ok(rendered(c, "/etc/conf.d/experimental-cgroup", 0o644, "experimental_owner=\"" + c.user.name + "\"\n" + reserve + budget))
+}
+
+# Whether every line is one the provisioner writes or keeps, so that only the host's reserve can differ.
+pure kept_conf(c: prov_sys.Context, text: Str) -> Bool {
+  let owner = f"experimental_owner=\"{c.user.name}\""
+  [line for line in text.lines() if line != owner and !NICEFORGE_BUDGET.matches(line) and !RESERVE.matches(line)].is_empty()
 }
 
 proc experimental_probe(c: prov_sys.Context) -> Result[prov_sys.Probe, Error] {
   let conf = experimental_conf(c)?
   let result = prov_sys.managed_probe(c, conf)?
-  if result.conflict and prov_sys.is_file(conf.path)? {
+  if result.conflict and prov_sys.is_plain_file(conf.path)? {
+    if kept_conf(c, conf.path.read_text()?) { return Ok(prov_sys.verdict(false, f"{conf.path} does not hold this host's declared reserve")) }
     return Ok(prov_sys.clash(f"{conf.path} delegates the tree to a different user or holds lines home does not keep (only experimental_owner and one experimental_niceforge_memory_max=\"SIZE\"); fix or remove it to provision {c.user.name}"))
   }
   Ok(prov_sys.combined([
@@ -225,7 +256,60 @@ proc experimental_probe(c: prov_sys.Context) -> Result[prov_sys.Probe, Error] {
 proc experimental_apply(c: prov_sys.Context) -> Result[Unit, Error] {
   prov_sys.managed_apply(c, experimental_conf(c)?)?
   prov_sys.managed_apply(c, experimental_service(c))?
-  prov_sys.ensure_service(c, "experimental-cgroup", "default", true)
+  let running = prov_sys.service_started(c, "experimental-cgroup")?
+  prov_sys.ensure_service(c, "experimental-cgroup", "default", true)?
+  if running { let _ = prov_sys.checked(c, ["rc-service", "experimental-cgroup", "restart"])? }
+  Ok()
+}
+
+proc launcher_pin(c: prov_sys.Context) -> Result[LauncherPin, Error] {
+  let location = fp"{c.usr}/tools/sync/launcher.pin.json"
+  let pin = json.read(location)?.require(LauncherPin)?
+  if pin.schema != 1 or !rx"^[0-9a-f]{64}$".matches(pin.sha256) {
+    return Err(prov_sys.ProvisionError.Runtime(f"{location} is not a launcher pin"))
+  }
+  if pin.target != f"{c.arch}-unknown-linux-musl" { return Err(prov_sys.ProvisionError.Runtime(f"{location} pins no launcher for {c.arch}")) }
+  Ok(pin)
+}
+
+# The release is private and a control-plane host holds no credential for it, so the operator brings the file.
+proc launcher_file() -> Result[Str, Error] {
+  env.get_or("LAUNCHER_FILE", "")
+}
+
+# The bytes of the operator's file, only when they are the pinned program.
+proc launcher_bytes(pin: LauncherPin, file: Str) -> Result[Bytes, Error] {
+  if !prov_sys.is_plain_file(Path(file))? { return Err(prov_sys.ProvisionError.Runtime(f"LAUNCHER_FILE {file} is not a regular file")) }
+  let content = Path(file).read_bytes()?
+  let found = content.sha256().hex()
+  if found != pin.sha256 { return Err(prov_sys.ProvisionError.Runtime(f"LAUNCHER_FILE {file} has digest {found}, not the pinned {pin.sha256}")) }
+  Ok(content)
+}
+
+proc launcher_installed(c: prov_sys.Context) -> Result[prov_sys.Probe, Error] {
+  let location = prov_sys.at(c, LAUNCHER)
+  let pin = launcher_pin(c)?
+  if !prov_sys.present(location)? { return Ok(prov_sys.verdict(false, f"{location} is missing")) }
+  if !prov_sys.is_plain_file(location)? { return Ok(prov_sys.clash(f"{location} exists and is not a regular file; move it aside")) }
+  let found = location.read_bytes()?.sha256().hex()
+  if found != pin.sha256 { return Ok(prov_sys.verdict(false, f"{location} has digest {found}, not the pinned {pin.sha256}")) }
+  if !prov_sys.root_owned(c, location, 0o755)? { return Ok(prov_sys.verdict(false, f"{location} needs root ownership and mode 755")) }
+  Ok(prov_sys.verdict(true, pin.tag))
+}
+
+# Without the pinned file nothing can be repaired, so that is a conflict, which stops the run before its first change.
+proc launcher_probe(c: prov_sys.Context) -> Result[prov_sys.Probe, Error] {
+  let file = launcher_file()?
+  if file != "" {
+    if let Err(failure) = launcher_bytes(launcher_pin(c)?, file) { return Ok(prov_sys.clash(failure.message)) }
+  }
+  let installed = launcher_installed(c)?
+  if installed.current or installed.conflict or file != "" { return Ok(installed) }
+  Ok(prov_sys.clash(f"{installed.detail}; set LAUNCHER_FILE to the program of {launcher_pin(c)?.tag} (docs/host-admission.md)"))
+}
+
+proc launcher_apply(c: prov_sys.Context) -> Result[Unit, Error] {
+  prov_sys.write_atomic(c, prov_sys.at(c, LAUNCHER), launcher_bytes(launcher_pin(c)?, launcher_file()?)?, 0o755)
 }
 
 pure ctrs_launcher(c: prov_sys.Context) -> prov_sys.Managed {
@@ -824,6 +908,7 @@ export proc probe_of(c: prov_sys.Context, t: dag.Task) -> Result[prov_sys.Probe,
     "github-key" => github_key_probe(c)
     "ctrs" => ctrs_probe(c)
     "experimental-cgroup" => experimental_probe(c)
+    "launcher" => launcher_probe(c)
     "clang-config" => clang_probe(c)
     "install-mode" => install_mode_probe(c)
     "dotfiles" => dotfiles_probe(c)
@@ -869,6 +954,7 @@ export proc apply_of(c: prov_sys.Context, t: dag.Task) -> Result[Unit, Error] {
     "github-key" => github_key_apply(c)
     "ctrs" => ctrs_apply(c)
     "experimental-cgroup" => experimental_apply(c)
+    "launcher" => launcher_apply(c)
     "clang-config" => clang_apply(c)
     "install-mode" => prov_sys.managed_apply(c, install_mode_file(c))
     "dotfiles" => {
@@ -917,6 +1003,7 @@ export proc verify_of(c: prov_sys.Context, t: dag.Task) -> Result[prov_sys.Probe
     "doas" => doas_verify(c)
     "sudo-shim" => sudo_verify(c)
     "ctrs" => ctrs_verify(c)
+    "launcher" => launcher_installed(c)
     "clang-config" => clang_verify(c)
     "tools" => tools_verify(c)
     "sysctl" => sysctl_verify(c)
@@ -1002,6 +1089,7 @@ pure managed_task(name: Str, needs: List[Str], location: Str, mode: Int, source:
 ## The task graph for a mode.
 export proc graph(c: prov_sys.Context) -> Result[List[dag.Task], Error] {
   let development = c.mode != "control-plane"
+  let reserving = memory_reserved(c)? != ""
   var tasks = [
     dag.holding(dag.task("apk-index", [], "apk-index", []), ["apk"]),
     dag.holding(dag.task("packages", ["apk-index"], "apk", prov_sys.packages(c)?), ["apk"]),
@@ -1021,7 +1109,8 @@ export proc graph(c: prov_sys.Context) -> Result[List[dag.Task], Error] {
     dag.task("cpu-policy", ["install-mode"], "cpu-policy", []),
     dag.task("boot-config", ["packages"], "boot-config", []),
   ]
-  if !development { tasks = [t for t in tasks if t.name not in DEVELOPMENT] }
+  if !development { tasks = [t for t in tasks if t.name not in DEVELOPMENT or (reserving and t.name == "experimental-cgroup")] }
+  if reserving or launcher_file()? != "" or prov_sys.present(prov_sys.at(c, LAUNCHER))? { tasks += [dag.task("launcher", [], "launcher", [])] }
   if c.mode == "desktop" {
     tasks += [
       dag.holding(dag.task("desktop-packages", ["packages"], "desktop-packages", prov_sys.list_file(c, "packages-desktop.txt")?), ["apk"]),

@@ -3,6 +3,13 @@ description="Create the experimental cgroup v2 budget tree"
 
 : "${experimental_root:=/sys/fs/cgroup}"
 : "${experimental_owner:=josh}"
+: "${experimental_memory_reserved:=}"
+# A host that reserves memory gives the tree the rest. One lane may fill it, and a memory.high below that would
+# stall the lane where its own limit should end it. smolrunners-launcher counts niceforge's limit as committed.
+if [ -n "$experimental_memory_reserved" ]; then
+	: "${experimental_memory_high:=max}"
+	: "${experimental_niceforge_memory_max:=0}"
+fi
 : "${experimental_memory_max:=32G}"
 : "${experimental_memory_high:=28G}"
 : "${experimental_cpu_weight:=50}"
@@ -10,6 +17,7 @@ description="Create the experimental cgroup v2 budget tree"
 : "${experimental_niceforge_memory_max:=16G}"
 : "${experimental_delegated:=bench agent qualification}"
 : "${experimental_mounts:=/proc/mounts}"
+: "${experimental_meminfo:=/proc/meminfo}"
 
 depend() {
 	need cgroups
@@ -46,12 +54,28 @@ recursiveprot() {
 	}
 }
 
+# Prints MemTotal less a size such as 448M in bytes, or nothing when that leaves nothing. A kernel update moves
+# MemTotal, so this is computed at each start.
+unreserved() {
+	awk -v size="$1" '
+		BEGIN { unit = 1; for (i = index("KMGT", substr(size, length(size))); i > 0; i--) unit *= 1024 }
+		$1 == "MemTotal:" { left = $2 * 1024 - size * unit; if (left > 0) printf "%.0f\n", left }
+	' "$experimental_meminfo"
+}
+
 # Every write is idempotent. Stopping leaves the tree and every task in it.
 start() {
 	top="$experimental_root/experimental"
 	if ! uid=$(id -u "$experimental_owner") || ! gid=$(id -g "$experimental_owner"); then
 		eerror "experimental_owner $experimental_owner is not a user"
 		return 1
+	fi
+	if [ -n "$experimental_memory_reserved" ]; then
+		experimental_memory_max=$(unreserved "$experimental_memory_reserved")
+		if [ -z "$experimental_memory_max" ]; then
+			eerror "experimental_memory_reserved $experimental_memory_reserved leaves no memory for work"
+			return 1
+		fi
 	fi
 	ebegin "Creating $top"
 	mkdir -p "$top" &&
