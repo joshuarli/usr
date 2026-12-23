@@ -1,6 +1,6 @@
 ---
 name: sentry-cli-alert
-version: 0.49.0
+version: 4.9.0
 description: Manage Sentry alert rules
 requires:
   bins: ["sentry"]
@@ -27,6 +27,23 @@ List issue alert rules
 - `-q, --query <value> - Filter rules by name`
 - `-c, --cursor <value> - Pagination cursor (use "next" for next page, "prev" for previous)`
 - `-f, --fresh - Bypass cache, re-detect projects, and fetch fresh data`
+
+**JSON Fields** (use `--json --fields` to select specific fields):
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `id` | string | Alert rule ID |
+| `name` | string | Alert rule name |
+| `status` | string | Rule status (active, disabled) |
+| `actionMatch` | string | How the conditions combine (all, any, none) |
+| `conditions` | array | Trigger conditions |
+| `actions` | array | Actions to run |
+| `frequency` | number | Minutes between notifications for the same issue |
+| `environment` | string \| null | Environment filter |
+| `owner` | string \| null | Owner (user:ID or team:ID) |
+| `projects` | array | Project slugs |
+| `dateCreated` | string | When the rule was created |
+| `detectorIds` | array | Detectors the workflow is attached to |
 
 **Examples:**
 
@@ -59,6 +76,25 @@ View an issue alert rule
 
 **Flags:**
 - `-w, --web - Open issue alert rules page in browser`
+
+**JSON Fields** (use `--json --fields` to select specific fields):
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `id` | string | Alert rule ID |
+| `name` | string | Alert rule name |
+| `status` | string | Rule status (active, disabled) |
+| `actionMatch` | string | How the conditions combine (all, any, none) |
+| `conditions` | array | Trigger conditions |
+| `actions` | array | Actions to run |
+| `frequency` | number | Minutes between notifications for the same issue |
+| `environment` | string \| null | Environment filter |
+| `owner` | string \| null | Owner (user:ID or team:ID) |
+| `projects` | array | Project slugs |
+| `dateCreated` | string | When the rule was created |
+| `detectorIds` | array | Detectors the workflow is attached to |
+| `org` | string | Organization slug |
+| `project` | string | Project slug |
 
 **Examples:**
 
@@ -190,18 +226,19 @@ Edit an issue alert rule
 |-------|------|-------------|
 | `id` | string | Alert rule ID |
 | `name` | string | Alert rule name |
-| `organizationId` | string | ID of the organization the alert belongs to |
-| `createdBy` | string \| null | ID of the user who created the alert |
-| `dateCreated` | string | When the alert was created (ISO 8601) |
-| `dateUpdated` | string | When the alert was last updated (ISO 8601) |
-| `triggers` | object \| null | Conditions on which the alert triggers |
+| `type` | string | Type of the workflow, such as alert |
+| `organizationId` | string | ID of the organization the workflow belongs to |
+| `createdBy` | string \| null | ID of the user who created the workflow |
+| `dateCreated` | string | When the workflow was created (ISO 8601) |
+| `dateUpdated` | string | When the workflow was last updated (ISO 8601) |
+| `triggers` | object \| null | Conditions on which the workflow triggers |
 | `actionFilters` | array \| null | Filters to run before actions fire, each with the actions to fire |
-| `environment` | string \| null | Name of the environment the alert is limited to. Null for all environments |
-| `config` | object | Configuration of the alert, such as frequency in minutes |
-| `detectorIds` | array \| null | IDs of the monitors connected to the alert |
-| `enabled` | boolean | Whether the alert is enabled |
-| `lastTriggered` | string \| null | When the alert last fired (ISO 8601) |
-| `owner` | string \| null | Team or user that owns the alert, such as user:123 or team:456 |
+| `environment` | string \| null | Name of the environment the workflow is limited to. Null for all environments |
+| `config` | object | Configuration of the workflow, such as frequency in minutes |
+| `detectorIds` | array \| null | IDs of the monitors connected to the workflow |
+| `enabled` | boolean | Whether the workflow is enabled |
+| `lastTriggered` | string \| null | When the workflow last fired (ISO 8601) |
+| `owner` | string \| null | Team or user that owns the workflow, such as user:123 or team:456 |
 | `org` | string | Organization slug |
 | `project` | string | Project slug |
 | `status` | string | Rule status (active, disabled) |
@@ -239,6 +276,25 @@ List metric alert rules
 - `-c, --cursor <value> - Pagination cursor (use "next" for next page, "prev" for previous)`
 - `-f, --fresh - Bypass cache, re-detect projects, and fetch fresh data`
 
+**JSON Fields** (use `--json --fields` to select specific fields):
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `config` | object | Configuration of the monitor, which depends on its type |
+| `conditionGroup` | object \| null | Conditions that decide the monitor's status |
+| `workflowIds` | array \| null | IDs of the alerts connected to the monitor |
+| `id` | string | Alert rule ID |
+| `name` | string | Alert rule name |
+| `status` | number \| string | 0 or absent when active, 1 when disabled |
+| `query` | string | Event filter |
+| `aggregate` | string | Aggregate the threshold watches |
+| `dataset` | string | Dataset the query runs on |
+| `timeWindow` | number | Time window in minutes |
+| `environment` | string \| null | Environment filter |
+| `owner` | string \| null | Owner (user:ID or team:ID) |
+| `projects` | array | Project slugs |
+| `dateCreated` | string | When the rule was created |
+
 **Examples:**
 
 ```bash
@@ -265,6 +321,28 @@ View a metric alert rule
 **Flags:**
 - `-w, --web - Open metric alert rules page in browser`
 
+**JSON Fields** (use `--json --fields` to select specific fields):
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `config` | object | Configuration of the monitor, which depends on its type |
+| `conditionGroup` | object \| null | Conditions that decide the monitor's status |
+| `workflowIds` | array \| null | IDs of the alerts connected to the monitor |
+| `id` | string | Alert rule ID |
+| `name` | string | Alert rule name |
+| `status` | number \| string | 0 or absent when active, 1 when disabled |
+| `query` | string | Event filter |
+| `aggregate` | string | Aggregate the threshold watches |
+| `dataset` | string | Dataset the query runs on |
+| `timeWindow` | number | Time window in minutes |
+| `environment` | string \| null | Environment filter |
+| `owner` | string \| null | Owner (user:ID or team:ID) |
+| `projects` | array | Project slugs |
+| `dateCreated` | string | When the rule was created |
+| `org` | string | Organization slug |
+| `workflows` | array | Workflows the rule notifies through |
+| `workflowErrors` | array | Workflows that could not be fetched |
+
 **Examples:**
 
 ```bash
@@ -281,7 +359,7 @@ sentry alert metrics view my-org/'P95 latency alert'
 sentry alert metrics view my-org/12345 --json
 ```
 
-### `sentry alert metrics create <target>`
+### `sentry alert metrics create <org>/<project> <name> <query> <trigger...>`
 
 Create a metric alert rule
 
@@ -289,16 +367,12 @@ Create a metric alert rule
 
 | Argument | Description |
 |----------|-------------|
-| `<target>` | Target project or organization |
+| `<org>/<project> <name> <query> <trigger...>` | &lt;org&gt;/&lt;project&gt;[,&lt;project&gt;...], the rule name, the query, then trigger JSON |
 
 **Flags:**
-- `--name <value> - Rule name`
-- `--query <value> - Metric query filter string`
-- `--aggregate <value> - Aggregate expression (for example count(), p95(span.duration))`
-- `--dataset <value> - Dataset: errors, events, spans, logs, metrics, sessions (error-events is errors; transaction(s) routes to spans)`
-- `--time-window <value> - Evaluation window in minutes`
-- `-t, --trigger <value>... - Trigger object JSON (repeatable, or pass one JSON array)`
-- `-p, --project <value>... - Project slug filter (repeatable or comma-separated)`
+- `--aggregate <value> - Aggregate expression (for example count(), p95(span.duration)) - (default: "count()")`
+- `--dataset <value> - Dataset: errors, events, spans, logs, metrics, sessions (error-events is errors; transaction(s) routes to spans) - (default: "spans")`
+- `--time-window <value> - Evaluation window in minutes - (default: "60")`
 - `--environment <value> - Environment filter`
 - `--owner <value> - Owner value accepted by Sentry API`
 - `--workflow <value>... - Alert (workflow) id to notify (repeatable or comma-separated)`
@@ -318,11 +392,14 @@ Create a metric alert rule
 **Examples:**
 
 ```bash
-# Alert when P95 span duration goes above 500ms
-sentry alert metrics create my-org/ --name 'P95 latency' --project my-project --query 'environment:prod' --aggregate 'p95(span.duration)' --dataset spans --time-window 5 --trigger '{"alertThreshold":500}'
+# Alert when more than 100 spans match in an hour
+sentry alert metrics create my-org/my-project 'Checkout errors' 'span.status:internal_error' '{"alertThreshold":100}'
+
+# Alert when P95 span duration goes above 500ms across two projects
+sentry alert metrics create my-org/web,api 'P95 latency' 'environment:prod' '{"alertThreshold":500}' --aggregate 'p95(span.duration)' --time-window 5
 
 # Preview an alert on any matching log line that notifies through an existing alert
-sentry alert metrics create my-org/ --name 'AI chat failures' --project my-project --query 'action:ai.chat result:error' --aggregate 'count()' --dataset logs --time-window 5 --trigger '{"alertThreshold":0,"resolveThreshold":0}' --workflow 12345 --dry-run
+sentry alert metrics create my-org/my-project 'AI chat failures' 'action:ai.chat result:error' '{"alertThreshold":0,"resolveThreshold":0}' --dataset logs --time-window 5 --workflow 12345 --dry-run
 ```
 
 ### `sentry alert metrics delete <org/rule-id-or-name>`

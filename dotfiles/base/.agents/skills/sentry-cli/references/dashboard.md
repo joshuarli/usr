@@ -1,6 +1,6 @@
 ---
 name: sentry-cli-dashboard
-version: 0.49.0
+version: 4.9.0
 description: Manage Sentry dashboards
 requires:
   bins: ["sentry"]
@@ -11,7 +11,7 @@ requires:
 
 Manage Sentry dashboards
 
-### `sentry dashboard list <org/title-filter...>`
+### `sentry dashboard list [<org>/<project>] [<name-glob>]`
 
 List dashboards
 
@@ -19,7 +19,7 @@ List dashboards
 
 | Argument | Description |
 |----------|-------------|
-| `<org/title-filter...>` | [&lt;org/project&gt;] [&lt;name-glob&gt;] |
+| `[<org>/<project>] [<name-glob>]` | [&lt;org/project&gt;] [&lt;name-glob&gt;] |
 
 **Flags:**
 - `-w, --web - Open in browser`
@@ -68,7 +68,7 @@ sentry dashboard list --json
 sentry dashboard list -w
 ```
 
-### `sentry dashboard view <org/project/dashboard...>`
+### `sentry dashboard view [<org>/<project>] <dashboard>`
 
 View a dashboard
 
@@ -76,7 +76,7 @@ View a dashboard
 
 | Argument | Description |
 |----------|-------------|
-| `<org/project/dashboard...>` | [&lt;org/project&gt;] &lt;dashboard-id-or-title&gt; |
+| `[<org>/<project>] <dashboard>` | [&lt;org/project&gt;] &lt;dashboard-id-or-title&gt; |
 
 **Flags:**
 - `-w, --web - Open in browser`
@@ -98,6 +98,7 @@ View a dashboard
 | `dateCreated` | string | Creation date (ISO 8601) |
 | `environment` | array | Environment filter |
 | `widgets` | array | Widgets with their query results |
+| `droppedData` | array | Datasets of the time-series widgets where Sentry dropped at least 5% of events unintentionally (quota, rate limits, abuse) over the dashboard's projects, environments, and period; omitted when none |
 
 **Examples:**
 
@@ -133,7 +134,7 @@ sentry dashboard view 12345 --json
 sentry dashboard view 12345 -w
 ```
 
-### `sentry dashboard create <org/project/title...>`
+### `sentry dashboard create [<org>/<project>] <title>`
 
 Create a dashboard
 
@@ -141,7 +142,7 @@ Create a dashboard
 
 | Argument | Description |
 |----------|-------------|
-| `<org/project/title...>` | [&lt;org/project&gt;] &lt;title&gt; |
+| `[<org>/<project>] <title>` | [&lt;org/project&gt;] &lt;title&gt; |
 
 **JSON Fields** (use `--json --fields` to select specific fields):
 
@@ -170,7 +171,7 @@ sentry dashboard create my-org/ 'My Dashboard'
 sentry dashboard create my-org/my-project 'My Dashboard'
 ```
 
-### `sentry dashboard widget add <org/project/dashboard/title...>`
+### `sentry dashboard widget add [<org>/<project>] <dashboard> <title>`
 
 Add a widget to a dashboard
 
@@ -178,7 +179,7 @@ Add a widget to a dashboard
 
 | Argument | Description |
 |----------|-------------|
-| `<org/project/dashboard/title...>` | [&lt;org/project&gt;] &lt;dashboard&gt; &lt;title&gt; |
+| `[<org>/<project>] <dashboard> <title>` | [&lt;org/project&gt;] &lt;dashboard&gt; &lt;title&gt; |
 
 **Flags:**
 - `-d, --display <value> - Display type (big_number, line, area, bar, table, stacked_area, top_n, text, categorical_bar, details, wheel, rage_and_dead_clicks, server_tree, agents_traces_table)`
@@ -230,7 +231,7 @@ sentry dashboard widget add 'My Dashboard' "Throughput" --display big_number --q
 sentry dashboard widget add 'My Dashboard' "Latency" --display line --dataset tracemetrics --query "p50(value,completion.duration_ms,distribution,none)" --query "p90(value,completion.duration_ms,distribution,none)"
 ```
 
-### `sentry dashboard widget edit <org/project/dashboard...>`
+### `sentry dashboard widget edit [<org>/<project>] <dashboard> <widget>`
 
 Edit a widget in a dashboard
 
@@ -238,11 +239,9 @@ Edit a widget in a dashboard
 
 | Argument | Description |
 |----------|-------------|
-| `<org/project/dashboard...>` | [&lt;org/project&gt;] &lt;dashboard-id-or-title&gt; |
+| `[<org>/<project>] <dashboard> <widget>` | [&lt;org/project&gt;] &lt;dashboard&gt; &lt;widget-index-or-title&gt; |
 
 **Flags:**
-- `-i, --index <value> - Widget index (0-based)`
-- `-t, --title <value> - Widget title to match`
 - `--new-title <value> - New widget title`
 - `-d, --display <value> - Display type (big_number, line, area, bar, table, stacked_area, top_n, text, categorical_bar, details, wheel, rage_and_dead_clicks, server_tree, agents_traces_table)`
 - `--dataset <value> - Widget dataset (default: spans). Accepts canonical names and API synonyms: spans, error-events/errors, tracemetrics/metrics, logs, issue`
@@ -268,19 +267,19 @@ Edit a widget in a dashboard
 
 ```bash
 # Change a widget's display type
-sentry dashboard widget edit 12345 --title 'Error Rate' --display bar
+sentry dashboard widget edit 12345 'Error Rate' --display bar
 
 # Change the query of a widget selected by index
-sentry dashboard widget edit 'My Dashboard' --index 0 --query p95:span.duration
+sentry dashboard widget edit 'My Dashboard' 0 --query p95:span.duration
 
 # Rename a widget
-sentry dashboard widget edit 12345 --title 'Old Name' --new-title 'New Name'
+sentry dashboard widget edit 12345 'Old Name' --new-title 'New Name'
 
 # Move and resize a widget
-sentry dashboard widget edit 12345 --index 0 --col 0 --row 0 --width 6 --height 2
+sentry dashboard widget edit 12345 0 --col 0 --row 0 --width 6 --height 2
 ```
 
-### `sentry dashboard widget delete <org/project/dashboard...>`
+### `sentry dashboard widget delete [<org>/<project>] <dashboard> <widget>`
 
 Delete a widget from a dashboard
 
@@ -290,11 +289,9 @@ Delete a widget from a dashboard
 
 | Argument | Description |
 |----------|-------------|
-| `<org/project/dashboard...>` | [&lt;org/project&gt;] &lt;dashboard-id-or-title&gt; |
+| `[<org>/<project>] <dashboard> <widget>` | [&lt;org/project&gt;] &lt;dashboard&gt; &lt;widget-index-or-title&gt; |
 
 **Flags:**
-- `-i, --index <value> - Widget index (0-based)`
-- `-t, --title <value> - Widget title to match`
 - `-y, --yes - Skip confirmation prompt`
 - `-f, --force - Force the operation without confirmation`
 - `-n, --dry-run - Show what would happen without making changes`
@@ -313,16 +310,16 @@ Delete a widget from a dashboard
 
 ```bash
 # Delete a widget by title
-sentry dashboard widget delete 'My Dashboard' --title 'Error Rate'
+sentry dashboard widget delete 'My Dashboard' 'Error Rate'
 
 # Delete a widget by index
-sentry dashboard widget delete 12345 --index 0
+sentry dashboard widget delete 12345 0
 
 # Preview the deletion
-sentry dashboard widget delete 12345 --index 0 --dry-run
+sentry dashboard widget delete 12345 0 --dry-run
 ```
 
-### `sentry dashboard revisions <org/dashboard...>`
+### `sentry dashboard revisions [<org>/<project>] <dashboard>`
 
 List dashboard revisions
 
@@ -330,7 +327,7 @@ List dashboard revisions
 
 | Argument | Description |
 |----------|-------------|
-| `<org/dashboard...>` | [&lt;org/project&gt;] &lt;dashboard-id-or-title&gt; |
+| `[<org>/<project>] <dashboard>` | [&lt;org/project&gt;] &lt;dashboard-id-or-title&gt; |
 
 **Flags:**
 - `-n, --limit <value> - Maximum number of revisions to list - (default: "25")`
@@ -365,7 +362,7 @@ sentry dashboard revisions my-org/ 12345 -c next
 sentry dashboard revisions my-org/ 12345 --json
 ```
 
-### `sentry dashboard restore <org/dashboard...>`
+### `sentry dashboard restore [<org>/<project>] <dashboard> <revision>`
 
 Restore a dashboard revision
 
@@ -373,10 +370,7 @@ Restore a dashboard revision
 
 | Argument | Description |
 |----------|-------------|
-| `<org/dashboard...>` | [&lt;org/project&gt;] &lt;dashboard-id-or-title&gt; |
-
-**Flags:**
-- `-r, --revision <value> - Revision ID to restore`
+| `[<org>/<project>] <dashboard> <revision>` | [&lt;org/project&gt;] &lt;dashboard-id-or-title&gt;, then the revision ID |
 
 **JSON Fields** (use `--json --fields` to select specific fields):
 
@@ -390,16 +384,16 @@ Restore a dashboard revision
 
 ```bash
 # Restore by dashboard title and revision number
-sentry dashboard restore 'Frontend Performance' --revision 3
+sentry dashboard restore 'Frontend Performance' 3
 
 # Restore by dashboard ID
-sentry dashboard restore 12345 --revision 42
+sentry dashboard restore 12345 42
 
 # Pass the organization explicitly
-sentry dashboard restore my-org/ 12345 --revision 42
+sentry dashboard restore my-org/ 12345 42
 
 # Output the restored dashboard as JSON
-sentry dashboard restore 12345 --revision 42 --json
+sentry dashboard restore 12345 42 --json
 ```
 
 All commands also support `--json`, `--fields`, `--help`, `--log-level`, and `--verbose` flags.
