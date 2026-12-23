@@ -1125,6 +1125,22 @@ proc experimental_cgroup_service(rig: Rig) -> Result[Unit, Error] {
   same("the limit after stop", cgroup_text(box.root, f"{top}/memory.max")?.trim(), "32G")?
   print "ok: starting again changes nothing and stop leaves the tree and its tasks"
 
+  let reserving = sand(rig, "experimental-cgroup-reserve")?
+  let reserve_mounts = fp"{reserving.dir}/mounts"
+  reserve_mounts.write(f"cgroup2 {reserving.root} cgroup2 rw,nsdelegate,memory_recursiveprot 0 0\n")?
+  let meminfo = fp"{reserving.dir}/meminfo"
+  meminfo.write("MemTotal:         986112 kB\nMemFree:          500000 kB\n")?
+  let small = merged(conf, {experimental_root: reserving.root, experimental_mounts: reserve_mounts.display(), experimental_meminfo: meminfo.display(), experimental_memory_reserved: "448M"})
+  let reserved = openrc_run(rig, reserving, "experimental-cgroup", small, "start")?
+  expect(reserved.code == 0, f"a start with a reserve exited {reserved.code}: {reserved.stderr}")?
+  for pair in [["memory.max", f"{986112 * 1024 - 448 * 1048576}"], ["memory.high", "max"], ["memory.swap.max", "0"], ["niceforge/memory.max", "0"]] {
+    same(f"a reserve's {pair[0]}", cgroup_text(reserving.root, f"{top}/{pair[0]}")?.trim(), pair[1])?
+  }
+  let greedy = sand(rig, "experimental-cgroup-greedy")?
+  let nothing = openrc_run(rig, greedy, "experimental-cgroup", merged(small, {experimental_root: greedy.root, experimental_memory_reserved: "1G"}), "start")?
+  expect(nothing.code != 0 and !fp"{greedy.root}/{top}".exists()?, "a reserve that leaves nothing must fail the start and create nothing")?
+  print "ok: a declared reserve leaves the tree the rest of the memory, and one that leaves nothing is refused"
+
   let stranger = sand(rig, "experimental-cgroup-owner")?
   let other: Map[Str] = {experimental_root: stranger.root, experimental_owner: "no-such-user-here"}
   let unknown = openrc_run(rig, stranger, "experimental-cgroup", merged(conf, other), "start")?
@@ -1160,6 +1176,84 @@ proc experimental_cgroup_task(rig: Rig) -> Result[Unit, Error] {
     same("the untouched file", conf.read_text()?, foreign)?
   }
   print "ok: the provisioner installs the service for the configured user, keeps a host's niceforge budget and a rerun changes nothing"
+  Ok()
+}
+
+const PROGRAM = "the pinned launcher\n"
+type Reserving = {box: Sand, c: prov_sys.Context}
+
+# A checkout whose registry reserves memory on the host named small, and whose pin is PROGRAM.
+proc reserving_host(rig: Rig, name: Str, node: Str) -> Result[Reserving, Error] {
+  let box = sand(rig, name)?
+  fake(box, "uname", f"echo {node}.example\n")?
+  fake(box, "rc-update", "if [ \"$1\" = show ]; then echo experimental-cgroup; fi\nexit 0\n")?
+  fake(box, "rc-service", f"printf '%s\\n' \"$*\" >> '{box.dir}/rc-service.log'\nexit 0\n")?
+  let base = context(rig, box.root, "control-plane", "x86_64")?
+  let usr = fp"{box.dir}/usr"
+  fp"{usr}/tools/sync".mkdir(parents: true)?
+  fp"{usr}/tools/sync/hosts.json".write("{\"hosts\": [{\"name\": \"small\", \"memory_reserved\": \"448M\"}, {\"name\": \"large\", \"memory_reserved\": null}]}")?
+  fp"{usr}/tools/sync/launcher.pin.json".write(json.encode({schema: 1, tag: "launcher-fixture", target: "x86_64-unknown-linux-musl", sha256: bytes.from_text(PROGRAM).sha256().hex()})?)?
+  Ok({box: box, c: rebased(base, usr.display(), rig.here, base.owner_uid, base.owner_gid)})
+}
+
+proc launcher_install(rig: Rig) -> Result[Unit, Error] {
+  let {box, c} = reserving_host(rig, "launcher", "small")?
+  let here = path_with(box)?
+  let installed = fp"{box.root}/usr/local/bin/smolrunners-launcher"
+  let good = fp"{box.dir}/good"
+  good.write(PROGRAM)?
+  let bad = fp"{box.dir}/bad"
+  bad.write("the pinned launcheR\n")?
+  let link = fp"{box.dir}/link"
+  fs.symlink(good, link)?
+  let task = dag.task("launcher", [], "launcher", [])
+  let other = scripted(box, "other", [], f"{box.dir}/changed")?
+  for refused in [{file: "", says: "set LAUNCHER_FILE"}, {file: bad.display(), says: "not the pinned"}, {file: f"{box.dir}/absent", says: "is not a regular file"}, {file: link.display(), says: "is not a regular file"}] {
+    let overlay = merged(here, {LAUNCHER_FILE: refused.file})
+    let probe = env (overlay) { prov_tasks.probe_of(c, task)? }?
+    expect(probe.conflict and refused.says in probe.detail, f"LAUNCHER_FILE=[{refused.file}] gave: {probe.detail}")?
+    same("the refused run", f"{env (overlay) { prov_cli.apply_with(c, [other, task], false)? }?}", "1")?
+    expect(!installed.exists()? and applied_names(box)?.is_empty(), "a refused launcher must change nothing")?
+  }
+  print "ok: a missing, corrupted or linked launcher file stops the run before its first change"
+
+  let given = merged(here, {LAUNCHER_FILE: good.display()})
+  let state = env (given) { prov_tasks.run_graph(c, [task], 1)? }?
+  same("the install", state[0].state, "applied")?
+  same("the program", installed.read_text()?, PROGRAM)?
+  expect(mode_of(installed.display())? == 0o755, "the launcher must be mode 755")?
+  same("the rerun without a file", env (here) { prov_tasks.run_graph(c, [task], 1)? }?[0].state, "current")?
+  expect(env (merged(here, {LAUNCHER_FILE: bad.display()})) { prov_tasks.probe_of(c, task)? }?.conflict, "a corrupted file must be refused even when the pin is installed")?
+  installed.write("another build\n")?
+  let replaced = env (here) { prov_tasks.probe_of(c, task)? }?
+  expect(replaced.conflict and "set LAUNCHER_FILE" in replaced.detail, f"another build without a file gave: {replaced.detail}")?
+  same("the replacement", env (given) { prov_tasks.run_graph(c, [task], 1)? }?[0].state, "applied")?
+  print "ok: the pinned launcher is installed from the file, and replaces another build"
+  Ok()
+}
+
+proc reserving_control_plane(rig: Rig) -> Result[Unit, Error] {
+  let {box, c} = reserving_host(rig, "reserving", "small")?
+  let here = path_with(box)?
+  let names = env (here) { [t.name for t in prov_tasks.graph(c)?] }?
+  expect("experimental-cgroup" in names and "launcher" in names and "ctrs" not in names, f"a reserving control-plane host has {names.join(", ")}")?
+  let unreserved = reserving_host(rig, "unreserved", "large")?
+  let plain = env (path_with(unreserved.box)?) { [t.name for t in prov_tasks.graph(unreserved.c)?] }?
+  expect("experimental-cgroup" not in plain and "launcher" not in plain, f"a control-plane host without a reserve has {plain.join(", ")}")?
+
+  let task = dag.task("experimental-cgroup", [], "experimental-cgroup", [])
+  let conf = fp"{box.root}/etc/conf.d/experimental-cgroup"
+  same("the first run", env (here) { prov_tasks.run_graph(c, [task], 1)? }?[0].state, "applied")?
+  let want = "experimental_owner=\"josh\"\nexperimental_memory_reserved=\"448M\"\n"
+  same("the reserve", conf.read_text()?, want)?
+  same("the rerun", env (here) { prov_tasks.run_graph(c, [task], 1)? }?[0].state, "current")?
+  conf.write(want.replace("448M", with: "256M"))?
+  let log = fp"{box.dir}/rc-service.log"
+  log.remove()?
+  same("a changed reserve", env (here) { prov_tasks.run_graph(c, [task], 1)? }?[0].state, "applied")?
+  same("the new reserve", conf.read_text()?, want)?
+  expect("experimental-cgroup restart" in log.read_text()?, "a changed reserve must reach the live tree")?
+  print "ok: a control-plane host has a tree and a launcher only when the registry reserves its memory"
   Ok()
 }
 
@@ -1420,6 +1514,8 @@ proc suite(rig: Rig) -> Result[List[Str], Error] {
   failed = note(failed, "ctrs launcher and service", ctrs_launcher_and_service(rig))
   failed = note(failed, "experimental cgroup service", experimental_cgroup_service(rig))
   failed = note(failed, "experimental cgroup task", experimental_cgroup_task(rig))
+  failed = note(failed, "launcher install", launcher_install(rig))
+  failed = note(failed, "reserving control plane", reserving_control_plane(rig))
   failed = note(failed, "ctrs protection", ctrs_protection(rig))
   failed = note(failed, "user default", user_default(rig))
   failed = note(failed, "auth key handling", auth_key_handling(rig))

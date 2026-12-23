@@ -257,7 +257,7 @@ launcher=$$
 ( (
 	export -p >"$fifo" &
 	writer=$!
-	while kill -0 "$writer" && kill -0 "$launcher"; do sleep 1; done
+	while kill -0 "$writer" && { kill -0 "$launcher" || [ -d "/proc/$launcher" ]; }; do sleep 1; done
 	kill "$writer" || :
 	rm -f "$fifo"
 ) </dev/null >/dev/null 2>&1 & )

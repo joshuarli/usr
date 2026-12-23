@@ -58,9 +58,48 @@ tree. It reserves nothing: work that has started can still fill the disk. The 10
 Threadripper is a starting value, not a measured threshold. A Niceforge load gate failed there
 with 1–3% of the 1.8 TB free and passed with 14%; 100G is between the two, at about 5%.
 
-boxes has no tree yet, so `agent-admit` refuses all work there. Its 448M leaves 515M of 963M for
-work: the idle system needs about 300M, and a measured lane used under 240M. No run has tested
-that split yet.
+**A reserve sizes the tree.** On a host that declares one, the provisioner writes it to
+`/etc/conf.d/experimental-cgroup`, and the service sets the tree's `memory.max` to `MemTotal` less the
+reserve at every start, because a kernel update can move `MemTotal`. `memory.high` is then `max`, so one
+lane may fill the tree and is ended by its own limit, and `niceforge` gets 0, because the launcher
+counts that class as committed.
+
+boxes keeps 448M of about 963M. In a VM with its image, one CPU and 960M, five commands in a row filled
+the 512M tree and were killed inside their leaf. `MemAvailable` never fell below 214M, the tree did not
+swap, and an open ssh session never paused for more than 0.3 s.
+
+## The launcher
+
+`tools/sync/launcher.pin.json` pins `smolrunners-launcher` by digest to a prerelease of the private
+Niceforge repository, for x86_64 only. The provisioner installs it as `/usr/local/bin/smolrunners-launcher`,
+owned by root, on every host that declares a reserve. It does not download it, because a control-plane
+host holds no GitHub credential. `LAUNCHER_FILE` names a local copy instead:
+
+- With a copy that is missing, not a regular file or not the pinned bytes, provisioning stops before
+  its first change.
+- Without `LAUNCHER_FILE`, provisioning passes when the pinned launcher is installed and stops when it
+  is missing or different. That includes a launcher installed by other means on a host without a reserve.
+
+Deliver both the launcher and the `usr` commit from a host that can reach GitHub. Run this in a clean `usr`
+checkout there, at the commit to install, with `host` set to the target's ssh name:
+
+```sh
+pin=tools/sync/launcher.pin.json
+mkdir -p .work/tmp
+gh release download "$(jaq -r .tag $pin)" --repo "$(jaq -r .repo $pin)" \
+  --pattern "$(jaq -r .asset $pin)" --output .work/tmp/launcher
+printf '%s  %s\n' "$(jaq -r .sha256 $pin)" .work/tmp/launcher | sha256sum -c
+git bundle create .work/tmp/usr.bundle "$(ssh "$host" git -C usr rev-parse HEAD)..HEAD"
+ssh "$host" 'mkdir -p delivery && cat >delivery/launcher' <.work/tmp/launcher
+ssh "$host" 'cat >delivery/usr.bundle' <.work/tmp/usr.bundle
+ssh "$host" "cd usr && git fetch ../delivery/usr.bundle HEAD && git checkout --detach $(git rev-parse HEAD)"
+ssh "$host" 'doas env INSTALL_MODE=control-plane LAUNCHER_FILE=$HOME/delivery/launcher sh usr/host/alpine/install.sh'
+```
+
+When it asks for a reboot, reboot the host first. Then check it with
+`ssh "$host" 'doas sh usr/host/alpine/verify.sh control-plane'`.
+
+A new launcher needs a new Niceforge release (its `docs/operations.md` has the build) and a new pin.
 
 ## When the budget is full
 
@@ -69,6 +108,9 @@ The launcher refuses a leaf that does not fit with exit 75. Nothing starts.
 - `agent-admit` exits 75 with the launcher's message. Pass `--wait 10m` to
   queue for room instead of writing a retry loop; it exits 75 if none appears in
   time. Never rerun the command outside the budget.
+- A finished leaf stays committed until its name is used again or a later admission finds it empty and
+  60 s old. On a one-lane host, a differently named command can therefore be refused for up to a
+  minute after the last one ended; `--wait 90s` covers it.
 - Below the disk floor it also exits 75, naming the floor and the free space, and `--wait` waits
   for space the same way.
 - A size that is larger than the host's limit or the tree's cap exits 69 at once, even with
