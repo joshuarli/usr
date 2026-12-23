@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 251
+Next: 252
 
 ### USR-183 · P2 · Live XSH qualification covers only links and four tools, not apply, bridge or the default tool set
 
@@ -30,6 +30,15 @@ Next: 251
 - **Fix with:** none
 - **Effort:** M
 - **Blocked by:** external: a published smolrunners-launcher that knows the budget tree
+
+### USR-251 · P2 · A worker that falls back to another model competes with its own ended process for memory
+
+- **Area:** Subagent bridge · host admission
+- **Where:** `fallbackToPi` and `fallbackToProcess` in tools/subagent-bridge/src/hybrid.ts; `awaitAdmission` in tools/subagent-bridge/src/admission.ts
+- **Problem:** When a provider reports a used-up quota, the bridge starts the next route at once. The ended process's 4G leaf is still counted, so the new one needs another 4G. On a full host it is refused, and the session stops as `blocked_admission` or `blocked_fallback`, which `worker_resume` does not accept. On 2026-12-23 one git-build lane stopped twice this way, and an empty `bridge-fx-…` leaf held its 4G until it was removed by hand. `worker_cancel` and a new start recover.
+- **Recommendation:** Before a fallback starts, wait briefly for the session's own leaf to empty and remove it. If the host still refuses, keep the session retryable, so the next `worker_status` or `worker_resume` starts it. Test with a fake launcher that refuses until the first leaf is gone.
+- **Fix with:** root-cause
+- **Effort:** S
 
 ### USR-250 · P2 · Threadripper writes about 3.1 TB to its disk each day
 
