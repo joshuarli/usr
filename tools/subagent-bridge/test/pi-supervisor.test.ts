@@ -84,8 +84,8 @@ test("an older run without admission identity reports no questions", () => {
 test("an exited descendant that nothing has reaped is not a running tool", async () => {
   const child = spawn("sh", ["-c", "sleep 0.2 & exec sleep 30"], { stdio: "ignore" })
   children.push(child)
-  const unreaped = () => spawnSync("ps", ["-axo", "ppid=,stat="], { encoding: "utf8" }).stdout.split("\n")
-    .some(line => { const [ppid, state] = line.trim().split(/\s+/); return Number(ppid) === child.pid && state?.startsWith("Z") })
+  const unreaped = () => spawnSync("ps", ["-axo", "ppid=,stat=,comm="], { encoding: "utf8" }).stdout.split("\n")
+    .some(line => { const [ppid, state, command] = line.trim().split(/\s+/); return Number(ppid) === child.pid && state?.startsWith("Z") && command?.includes("sleep") })
   for (const deadline = Date.now() + 5000; !unreaped() && Date.now() < deadline;)
     await new Promise(resolve => setTimeout(resolve, 20))
   assert.ok(unreaped())
