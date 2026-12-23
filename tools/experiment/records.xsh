@@ -3,11 +3,11 @@
 use contract
 use decision
 use definition
-use gitops
 use measure
 use owned
 use snapshot
 use state
+use stdlib.git
 use value
 
 ## What one run decided and left behind; it is written to result.json in the run's evidence directory.
@@ -59,10 +59,10 @@ export proc record_from(found: Any) -> Finding {
 
 proc advance_accepted(root: Path, current: state.State, expected: Str, candidate: Str) -> Result[state.State, Error] {
   let reference = current.accepted.ref
-  let found = gitops.git(root, ["rev-parse", reference])?
+  let found = git.commit_id(root, reference)?
   if found == candidate { return Ok({...current, accepted: {...current.accepted, revision: candidate}}) }
   value.ensure(found == expected, f"accepted ref changed during the run (expected {expected}, found {found})")?
-  let _ = gitops.git(root, ["update-ref", reference, candidate, expected])?
+  let _ = git.text(root, ["update-ref", reference, candidate, expected])?
   Ok({...current, accepted: {...current.accepted, revision: candidate}})
 }
 
@@ -165,7 +165,7 @@ export proc perform(root: Path, spec: definition.Definition, source: Path, hypot
   if !current.leaked_pgids.is_empty() { current = state.save_state(state_dir, {...current, leaked_pgids: []})? }
   current = state.cleanup_worktrees(root, current, state_dir)?
   let accepted = current.accepted
-  let ref_revision = gitops.git(root, ["rev-parse", accepted.ref])?
+  let ref_revision = git.commit_id(root, accepted.ref)?
   value.ensure(ref_revision == accepted.revision, "accepted ref moved outside the experiment; inspect before continuing")?
   let frozen = contract.at_revision(root, accepted.revision, spec)?
   let attempt = current.next_attempt

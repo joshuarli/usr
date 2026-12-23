@@ -1,5 +1,7 @@
 ##! Seed a linked worktree with the ignored paths its source allowlists.
 
+use stdlib.git
+
 const INCLUDE_FILE = ".worktreeinclude"
 const COPY_DIRECTIVE = "# worktree-copy-fallback:"
 const TEMP_PREFIX = ".worktree-prepare-"
@@ -16,11 +18,10 @@ enum Method { Cloned, Copied }
 enum Kind { Missing, Dir, File, Link, Other }
 
 # Why an entry was left alone; rendered once, for the report.
-enum Skip { Unsafe, Metadata, Special, Exists, Unavailable, Tracked(Str), NotDirectory(Str), Inside(Str), Contains(Str) }
+enum Skip { Unsafe, Undecodable, Metadata, Special, Exists, Unavailable, Tracked(Str), NotDirectory(Str), Inside(Str), Contains(Str) }
 
-type Entry = Map[Str]
-type Worktree = {root: Path, entry: Entry, entries: List[Entry]}
-type Source = {source: Path, destination: Path, worktrees: List[Entry]}
+type Worktree = {root: Path, entry: git.Worktree, entries: List[git.Worktree]}
+type Source = {source: Path, destination: Path, worktrees: List[git.Worktree]}
 type Verdict = {place: Bool, skip: Skip?}
 ## The identity, size and times of a file at one moment.
 export type Identity = {dev: Int, ino: Int, size: Int, mtime_ns: Int, ctime_ns: Int}
@@ -47,6 +48,7 @@ pure new_walk(report: Report) -> Walk {
 pure skip_text(reason: Skip) -> Str {
   match reason {
     Unsafe => "unsafe path from git"
+    Undecodable => "name is not UTF-8"
     Metadata => "repository metadata"
     Special => "not a regular file, directory or symlink"
     Exists => "destination exists"
@@ -107,19 +109,6 @@ proc summary(report: Report) {
 
 # Git
 
-proc git(cwd: Path, args: List[Str]) -> Result[Bytes, Error] {
-  let argv = ["-c", "core.quotepath=false", "-C", cwd.display()] + args
-  let found = env ({GIT_OPTIONAL_LOCKS: "0"}) { run.capture --bytes git @argv }?
-  if !found.status.ok {
-    return Err(PrepareError.Failed(f"git {args.join(" ")} failed: {found.stderr.decode_lossy().trim()}"))
-  }
-  Ok(found.stdout)
-}
-
-proc git_text(cwd: Path, args: List[Str]) -> Result[Str, Error] {
-  Ok(git(cwd, args)?.decode_lossy().trim())
-}
-
 # The names in a NUL-separated git listing, sorted and unique. A name that is not UTF-8 cannot be
 # a Path here and is dropped.
 pure names(listing: Bytes) -> List[Str] {
@@ -136,27 +125,6 @@ pure names(listing: Bytes) -> List[Str] {
     if unique.len() == 0 or unique[unique.len() - 1] != name { unique += [name] }
   }
   unique
-}
-
-proc worktree_entries(root: Path) -> Result[List[Entry], Error] {
-  let listing = git(root, ["worktree", "list", "--porcelain", "-z"])?.decode_lossy()
-  var entries: List[Entry] = []
-  for block in listing.split("\0\0") {
-    if block == "" { continue }
-    var entry: Entry = {}
-    for field in block.split("\0") {
-      if field == "" { continue }
-      let space = field.find(" ")
-      if space == null {
-        entry[field] = ""
-      } else {
-        let at = space ?? 0
-        entry[field.byte_slice(0, at)] = field.byte_slice(at + 1)
-      }
-    }
-    entries += [entry]
-  }
-  Ok(entries)
 }
 
 # Whether two paths name one file; when either cannot be read, whether they are the same text.
@@ -204,18 +172,16 @@ proc resolve_worktree(path: Path, role: Str) -> Result[Worktree, Error] {
     Err(failure) => { return Err(PrepareError.Failed(f"{role} {path.display()}: {failure.message}")) }
   }
   if kind_at(root)? != Dir { return Err(PrepareError.Failed(f"{role} {path.display()} is not a directory")) }
-  let top = git_text(root, ["rev-parse", "--show-toplevel"])?
+  let top = git.text(root, ["rev-parse", "--show-toplevel"])?.trim()
   if resolved(Path(top)).display() != root.display() {
     return Err(PrepareError.Failed(f"{role} {path.display()} is not a worktree root"))
   }
-  let entries = worktree_entries(root)?
+  let entries = git.worktrees(root)?
   for entry in entries {
-    let name = entry.get("worktree") ?? ""
-    if name == "" { continue }
-    match Path(name).resolve() {
+    match entry.path.resolve() {
       Ok(found) => {
         if found.display() == root.display() {
-          if "bare" in entry { return Err(PrepareError.Failed(f"{role} {path.display()} is a bare repository")) }
+          if entry.bare { return Err(PrepareError.Failed(f"{role} {path.display()} is a bare repository")) }
           return Ok(Worktree(root: root, entry: entry, entries: entries))
         }
       }
@@ -226,17 +192,17 @@ proc resolve_worktree(path: Path, role: Str) -> Result[Worktree, Error] {
 }
 
 proc common_dir(root: Path) -> Result[Path, Error] {
-  Ok(resolved(Path(git_text(root, ["rev-parse", "--path-format=absolute", "--git-common-dir"])?)))
+  Ok(resolved(Path(git.text(root, ["rev-parse", "--path-format=absolute", "--git-common-dir"])?.trim())))
 }
 
 proc find_source(destination: Path, source: Path?) -> Result[Source, Error] {
   let target = resolve_worktree(destination, "destination")?
-  if "locked" in target.entry { return Err(PrepareError.Failed(f"destination {target.root.display()} is locked")) }
-  if "prunable" in target.entry { return Err(PrepareError.Failed(f"destination {target.root.display()} is prunable")) }
+  if target.entry.locked != null { return Err(PrepareError.Failed(f"destination {target.root.display()} is locked")) }
+  if target.entry.prunable != null { return Err(PrepareError.Failed(f"destination {target.root.display()} is prunable")) }
   var primary: Path? = null
   for entry in target.entries {
-    if (entry.get("worktree") ?? "") != "" and "bare" not in entry {
-      primary = Path(entry.get("worktree") ?? "")
+    if !entry.bare {
+      primary = entry.path
       break
     }
   }
@@ -246,8 +212,8 @@ proc find_source(destination: Path, source: Path?) -> Result[Source, Error] {
   }
   let given = match source {
     null => {
-      match git(fs.cwd()?, ["rev-parse", "--show-toplevel"]) {
-        Ok(top) => Path(top.decode_lossy().trim())
+      match git.text(fs.cwd()?, ["rev-parse", "--show-toplevel"]) {
+        Ok(top) => Path(top.trim())
         Err(_) => { return Err(PrepareError.Failed("pass --source with the worktree to copy ignored state from")) }
       }
     }
@@ -264,8 +230,8 @@ proc find_source(destination: Path, source: Path?) -> Result[Source, Error] {
 }
 
 # The untracked files that the policy file lists.
-proc ls_policy(root: Path) -> Result[List[Str], Error] {
-  Ok(names(git(root, ["ls-files", "-z", "--others", "--ignored", f"--exclude-from={INCLUDE_FILE}"])?))
+proc ls_policy(root: Path) -> Result[git.Names, Error] {
+  git.files(root, ["--others", "--ignored", f"--exclude-from={INCLUDE_FILE}"])
 }
 
 # The paths that Git's own ignore rules also select; git check-ignore exits 1 when it selects none.
@@ -311,12 +277,10 @@ pure inside(path: Path, parent: Path) -> Bool {
   path.display() == parent.display() or path.starts_with(parent)
 }
 
-proc filter_worktrees(entries: List[Str], source: Path, worktrees: List[Entry], report: Report) -> Result[Filtered, Error] {
+proc filter_worktrees(entries: List[Str], source: Path, worktrees: List[git.Worktree], report: Report) -> Result[Filtered, Error] {
   var others: List[Path] = []
   for entry in worktrees {
-    let name = entry.get("worktree") ?? ""
-    if name == "" { continue }
-    let path = resolved(Path(name))
+    let path = resolved(entry.path)
     if same_file(path, source) or inside(source, path) { continue }
     others += [path]
   }
@@ -361,7 +325,8 @@ proc filter_worktrees(entries: List[Str], source: Path, worktrees: List[Entry], 
 # Every tracked path of a worktree and each directory above it.
 proc tracked_paths(root: Path) -> Result[Map[Bool], Error] {
   var paths: Map[Bool] = {}
-  for name in names(git(root, ["ls-files", "-z", "--cached"])?) {
+  let tracked = git.files(root, ["--cached"])?
+  for name in tracked.paths + [name.decode_lossy() for name in tracked.undecodable] {
     paths[name] = true
     for parent in ancestors(name) { paths[parent] = true }
   }
@@ -663,7 +628,10 @@ export proc prepare(destination: Path, source: Path?, copy_fallback: Fallback?) 
     null => policy_fallback(policy)?
     else => copy_fallback ?? Never
   }
-  let listed = filter_worktrees(check_ignored(found.source, ls_policy(found.source)?)?, found.source, found.worktrees, new_report())?
+  let policy_files = ls_policy(found.source)?
+  var opening = new_report()
+  for name in policy_files.undecodable { opening = skip(opening, name.decode_lossy(), Undecodable) }
+  let listed = filter_worktrees(check_ignored(found.source, policy_files.paths)?, found.source, found.worktrees, opening)?
   var report = listed.report
   var tracked = tracked_paths(found.source)?
   for {key, value} in tracked_paths(found.destination)? { tracked[key] = value }
