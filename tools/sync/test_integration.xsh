@@ -735,6 +735,38 @@ proc alpine_host_setup_from_the_host_root(c: xp.Case) -> Result[Unit, Error] {
   xp.same_json("host:alpine", found, ["check", "Unbound config valid"])
 }
 
+proc planned(rig: Rig, status: Int) -> Result[List[Any], Error] {
+  json.decode(last_of(sync(rig, ["plan", "--json"], status: status)?.out))?.require(Map[Any])?.get("tasks")?.require(List[Any])
+}
+
+proc laputa_host_verifies_its_generation(c: xp.Case) -> Result[Unit, Error] {
+  let rig = with_var(home_rig(c)?, "DL_PROFILE", "")
+  fp"{rig.root}/bin/uname".remove()?
+  fp"{rig.root}/host-root/etc".mkdir(parents: true)?
+  fp"{rig.root}/host-root/etc/os-release".write("NAME=\"Laputa Linux\"\nID=laputa\n")?
+  let shipped = [fp"{xp.repository()?}/host/laputa/{list}.txt".read_text()?.words() for list in ["required", "optional"]]
+  xp.expect("git" in shipped[0] and [name for name in shipped[1] if name in shipped[0]].is_empty(), "the required and optional commands overlap")?
+  let required = fp"{rig.root}/host/laputa/required.txt"
+  required.parent().mkdir(parents: true)?
+  required.write("sh laputa-absent-command\n")?
+  xp.same("default tools", sync(rig, ["list"])?.out, "")?
+  let tasks = planned(rig, 1)?
+  xp.expect([name for name in names_of(tasks)? if name.starts_with("tool:") or name == "host:alpine"].is_empty(), "a Laputa host plans tool installs")?
+  xp.expect("mail-mcp" in names_of(tasks)?, "a Laputa host does not plan the agent-mail registration")?
+  let refused = [item for item in tasks if field(item, "name")? == "host:laputa"]
+  xp.expect(refused.len() == 1, "host:laputa is not planned")?
+  xp.same("state", field(refused[0], "state")?, "conflict")?
+  xp.has("detail", field(refused[0], "detail")?, "this Laputa generation lacks laputa-absent-command;")?
+  let _ = sync(rig, ["apply"], status: 1)?
+  xp.expect(!xp.has_entry(fp"{rig.home}/.config"), "a refused run linked the home")?
+  required.write("sh\n")?
+  # Whether the home shares file extents depends on the filesystem that runs the test.
+  let shares = fs.copy_file(required, fp"{rig.root}/clone", reflink: "always") is Ok(_)
+  let found = [item for item in planned(rig, if shares { 0 } else { 1 })? if field(item, "name")? == "host:laputa"]
+  xp.same("complete generation", field(found[0], "state")?, if shares { "current" } else { "conflict" })?
+  xp.has("complete detail", field(found[0], "detail")?, if shares { "carries the required commands" } else { "cannot share file extents" })
+}
+
 proc bridge_report(c: xp.Case) -> Result[Unit, Error] {
   let rig = home_rig(c)?
   switch(rig, {pi: false, claude: false})?
@@ -837,7 +869,7 @@ const CASES = [
   "XshHomeIntegrationTests.test_desktop_plan_with_every_switch_on",
   "XshHomeIntegrationTests.test_desktop_plan_reports_a_disabled_bridge",
 ] 
-const LINUX_CASES = ["XshHomeIntegrationTests.test_alpine_host_setup_from_the_host_root"]
+const LINUX_CASES = ["XshHomeIntegrationTests.test_alpine_host_setup_from_the_host_root", "XshHomeIntegrationTests.test_laputa_host_verifies_its_generation"]
 const DARWIN_CASES = ["XshToolsIntegrationTests.test_bare_tools_attempts_the_macos_app_tools",
                       "XshHomeIntegrationTests.test_desktop_apply_attempts_every_default_tool_on_macos"]
 const REPLAY_CASES = [LEASE, CORRUPTED]
@@ -869,6 +901,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "XshHomeIntegrationTests.test_doctor_fails_on_unapplied_tasks_after_a_passing_legacy_doctor" => doctor_fails_on_unapplied_tasks_after_a_passing_legacy_doctor(c)
     "XshHomeIntegrationTests.test_plan_inspects_an_existing_zig_state" => plan_inspects_an_existing_zig_state(c)
     "XshHomeIntegrationTests.test_alpine_host_setup_from_the_host_root" => alpine_host_setup_from_the_host_root(c)
+    "XshHomeIntegrationTests.test_laputa_host_verifies_its_generation" => laputa_host_verifies_its_generation(c)
     "XshHomeIntegrationTests.test_bridge_report" => bridge_report(c)
     "XshHomeIntegrationTests.test_bridge_applies_mail_registration" => bridge_applies_mail_registration(c)
     "XshHomeIntegrationTests.test_doctor_report" => doctor_report(c)

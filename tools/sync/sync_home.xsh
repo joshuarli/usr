@@ -6,8 +6,8 @@ use sync_inventory
 ## The declared home graph: task names in declaration order with their prerequisites, exclusive resources and reconcile flags.
 export type Home = {declared: List[Str], needs: Map[List[Str]], resources: Map[List[Str]], reconcile: Set[Str]}
 
-## What selects the graph: the platform, whether this host runs Alpine, and the harness switchboard.
-export type Shape = {platform: Str, alpine: Bool, switches: Map[Bool]}
+## What selects the graph: the platform, whether this host runs Alpine or Laputa, and the harness switchboard.
+export type Shape = {platform: Str, alpine: Bool, laputa: Bool, switches: Map[Bool]}
 
 const BRIDGE = "subagent-bridge"
 const FIXED_TOOLS = ["uv", "nodejs", "claude", "opencode", "pi"]
@@ -19,7 +19,8 @@ proc add(home: Home, name: Str, needs: List[Str], resources: List[Str], reconcil
 
 ## The shape of this host's graph.
 export proc shape(platform: Str, switches: Map[Bool]) -> Result[Shape, Error] {
-  Ok(Shape(platform: platform, alpine: platform == "linux" and sync_host.is_alpine()?, switches: switches))
+  Ok(Shape(platform: platform, alpine: platform == "linux" and sync_host.is_alpine()?,
+           laputa: platform == "linux" and sync_inventory.os_id()? == "laputa", switches: switches))
 }
 
 ## Declare every task for `names` as Python's `graph` does; `setup` orders tools after links and host provisioning.
@@ -27,6 +28,7 @@ export proc declare(shape: Shape, names: List[Str], setup: Bool, tools_only: Boo
   var home = Home(declared: [], needs: {}, resources: {}, reconcile: set.empty())
   home = add(home, "links", [], ["home-links"], false)
   if shape.alpine { home = add(home, "host:alpine", [], ["host:packages"], true) }
+  if shape.laputa { home = add(home, "host:laputa", [], [], false) }
   if shape.platform == "darwin" { home = add(home, "host:mac-packages", [], ["host:packages"], false) }
   for tool in sync_inventory.declared(names + FIXED_TOOLS) {
     var needs: List[Str] = if setup { ["links"] } else { [] }
@@ -58,19 +60,25 @@ export proc bridge_goals(switches: Map[Bool]) -> Result[List[Str], Error] {
     if switches.get("opencode-go")? { goals = goals.push("pi-auth") }
   }
   if active and switches.get("opencode")? { goals = goals.push("opencode-mcp") }
-  if switches.get("claude")? or switches.get("codex")? or switches.get("opencode")? or switches.get("pi")? { goals = goals.push("mail-mcp") }
-  Ok(goals)
+  Ok(goals + mail_goals(switches)?)
+}
+
+proc mail_goals(switches: Map[Bool]) -> Result[List[Str], Error] {
+  let used = switches.get("claude")? or switches.get("codex")? or switches.get("opencode")? or switches.get("pi")?
+  Ok(if used { ["mail-mcp"] } else { [] })
 }
 
 ## The goals of `apply`, `plan` and `doctor`: links, the default tools, host packages, the profile's bridges, and kache.
 export proc default_goals(shape: Shape, profile: Str, tools: List[Str], rustup: Bool) -> Result[List[Str], Error] {
   var goals = ["links"] + [f"tool:{name}" for name in tools]
   if shape.platform == "darwin" { goals = goals.push("host:mac-packages") }
-  if profile not in ["server", "control-plane"] {
+  if shape.laputa { goals = goals.push("host:laputa") }
+  if profile not in ["server", "control-plane", "laputa"] {
     goals = goals + bridge_goals(shape.switches)?
   } else if !shape.switches.get(BRIDGE)? {
     goals = goals + ["claude-mcp", "pi-mcp", "opencode-mcp"]
   }
+  if profile == "laputa" { goals = goals + mail_goals(shape.switches)? }
   if shape.platform == "darwin" or rustup { goals = goals.push("kache") }
   Ok(goals)
 }

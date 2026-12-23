@@ -107,7 +107,7 @@ EOF
     exec sh "$here/xsh-run" "$target" "$runtime_lock" "${here%/*}/tools/sync/sync_library.xsh" -- \
         "$asset_kind" "$stage" "$library" "$url" "$size" "$digest" "$@"
 }
-origin=$PWD
+origin=${PWD:-$(pwd)}
 cache=${SYNC_XSH_CACHE:-${XDG_CACHE_HOME:-${HOME:?HOME is required}/.cache}/usr-xsh}
 case "$cache" in /*) ;; *) fail 'runtime cache must be an absolute path' ;; esac
 [ ! -L "$cache" ] || fail 'runtime cache is a symlink'
