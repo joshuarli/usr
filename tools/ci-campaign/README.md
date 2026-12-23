@@ -36,6 +36,29 @@ is the elapsed observed time for an in-progress job. Missing or inconsistent
 timestamps leave these fields null. These are provider job observations, not a
 required-gate or critical-path verdict.
 
+For cache transfer diagnostics, save raw job logs separately and supply their
+job IDs (the IDs must belong to the selected receipt attempt):
+
+```sh
+gh api repos/OWNER/REPO/actions/jobs/456/logs > producer.log
+ci-campaign inspect --receipts receipts.json --job-log 456=producer.log --handoff 456:789
+```
+
+Both flags are repeatable, independent of the displayed-job limit. The compact
+`cache_logs` field reports the hit kind, observed key, exact archive bytes,
+hit-to-complete-download (`download_s`), complete-download-to-restore-success
+(`extract_s`, not isolated decompressor CPU time), and hit-to-success
+(`restore_s`). These timings exclude work before the hit and after success.
+Incomplete or contradictory sequences have null metrics; no observed hits is
+not proof of a cache miss. Only the matching log events and receipt metadata
+are reported, never the raw log. The caller is responsible for supplying the
+right saved log for each job ID.
+
+`handoffs` reports an explicitly chosen producer's completion to a consumer's
+observed start (`end_to_start_s`), null for missing, skipped, queued, or
+overlapping observations. It does not infer a dependency or distinguish
+scheduler waiting from other dependencies.
+
 The campaign coordinator is the sole writer of each record. Files are
 replaced atomically. Use `status` for JSON and `context` for the resume
 brief. An exit status of 0 means the command completed. Read the verdict
