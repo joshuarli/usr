@@ -78,7 +78,7 @@ defer {
   signals.close()?
   if caught != "" {
     process.set_signal_action(caught, "default")?
-    unix.exec(process.command_argv("/bin/sh", ["sh", "-c", "kill -s \"$0\" \"$1\"", caught, f"{process.current_pid()?}"]))?
+    unix.exec(process.command_argv("/bin/kill", ["kill", "-s", caught, f"{process.current_pid()?}"]))?
   }
 }
 on SIGINT [io, fs, error] {
