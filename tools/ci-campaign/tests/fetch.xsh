@@ -208,9 +208,13 @@ proc test_inspect_uses_saved_attempt_without_gate_policy(suite: harness.Suite) -
   let broken = seed.set("id", 22).set("name", "failed").set("conclusion", "failure")
   let skipped = seed.set("id", 23).set("name", "skipped").set("conclusion", "skipped")
   let pending = seed.set("id", 24).set("name", "in flight").set("status", "in_progress").set("conclusion", null).set("completed_at", null)
+  # GitHub can supply a placeholder started_at for a queued job. Its current wait is
+  # right-censored at the observation, not a completed creation-to-start interval.
+  let queued = seed.set("id", 25).set("name", "Build the Linux test products (xsh)").set("status", "queued").set("conclusion", null).set("started_at", "2026-12-02T00:43:11Z").set("completed_at", null)
+  let canceled = seed.set("id", 26).set("name", "canceled relevant gate").set("conclusion", "cancelled")
   let prior = fetch_job(10, "old attempt")?
-  let jobs = page.set("total_count", 6).set("jobs", [other, pending, skipped, prior, broken, seed])
-  harness.edit_json(receipts, {run: run_doc, jobs: jobs, rules: []})?
+  let jobs = page.set("total_count", 8).set("jobs", [other, pending, queued, skipped, prior, broken, seed, canceled])
+  harness.edit_json(receipts, {run: run_doc, jobs: jobs, rules: [], fetched_at: "2026-12-02T00:50:00Z"})?
   let flags = ["inspect", "--receipts", receipts.display(), "--limit", "1"]
   let result = harness.invoke(ctx, flags)?
   harness.succeeded("inspect receipt", result)?
@@ -218,21 +222,46 @@ proc test_inspect_uses_saved_attempt_without_gate_policy(suite: harness.Suite) -
   output.write(result.stdout)?
   let report = harness.jread(output)?
   harness.eq_int("attempt", harness.at_int(report, ["run_attempt"])?, 2)?
-  harness.eq_int("observed", harness.at_int(report, ["observed_jobs"])?, 5)?
+  harness.eq_int("observed", harness.at_int(report, ["observed_jobs"])?, 7)?
   harness.eq_int("omitted", harness.at_int(report, ["omitted_successful_jobs"])?, 1)?
   let seen = harness.at_list(report, ["jobs"])?
   var ids: List[Int] = []
   for job in seen { ids = ids.push(harness.at_int(job, ["id"])?) }
-  harness.eq_json("sorted, cap, preserve abnormal", ids, [20, 22, 23, 24])?
+  harness.eq_json("sorted, cap, preserve abnormal", ids, [20, 22, 26, 23, 24, 25])?
   harness.eq_json("execution seconds", harness.at(seen[0], ["duration_s"])?, 60.0)?
   harness.eq_json("job-created wait seconds", harness.at(seen[0], ["job_created_to_started_s"])?, 9.0)?
-  harness.eq_json("skipped time unknown", harness.at(seen[2], ["duration_s"])?, null)?
-  harness.eq_json("in-flight time unknown", harness.at(seen[3], ["duration_s"])?, null)?
+  harness.eq_json("skipped time unknown", harness.at(seen[3], ["duration_s"])?, null)?
+  harness.eq_json("in-flight time unknown", harness.at(seen[4], ["duration_s"])?, null)?
+  harness.eq_json("in-flight wait known", harness.at(seen[4], ["job_created_to_started_s"])?, 9.0)?
+  harness.eq_json("in-flight observed run age", harness.at(seen[4], ["running_as_of_receipt_s"])?, 400.0)?
+  harness.eq_json("queued placeholder is not a start", harness.at(seen[5], ["job_created_to_started_s"])?, null)?
+  harness.eq_json("queued observed wait age", harness.at(seen[5], ["waiting_as_of_receipt_s"])?, 409.0)?
+  harness.eq_json("queued is not running", harness.at(seen[5], ["running_as_of_receipt_s"])?, null)?
+  harness.eq_json("canceled gate remains canceled", harness.at(seen[2], ["conclusion"])?, "cancelled")?
+  harness.eq_json("canceled is not waiting", harness.at(seen[2], ["waiting_as_of_receipt_s"])?, null)?
+  for bad_observation in ["2026-12-02T00:42:00Z", "unreadable"] {
+    harness.edit_json(receipts, {fetched_at: bad_observation})?
+    let stale = harness.invoke(ctx, flags)?
+    harness.succeeded("inspect untrustworthy observation time", stale)?
+    output.write(stale.stdout)?
+    let stale_jobs = harness.at_list(harness.jread(output)?, ["jobs"])?
+    harness.eq_json("stale running age unknown", harness.at(stale_jobs[4], ["running_as_of_receipt_s"])?, null)?
+    harness.eq_json("stale waiting age unknown", harness.at(stale_jobs[5], ["waiting_as_of_receipt_s"])?, null)?
+  }
+  let impossible = pending.set("started_at", "2026-12-02T00:43:10Z")
+  harness.edit_json(receipts, {fetched_at: "2026-12-02T00:50:00Z", jobs: jobs.set("jobs", [other, impossible, queued, skipped, prior, broken, seed, canceled])})?
+  let inconsistent = harness.invoke(ctx, flags)?
+  harness.succeeded("inspect impossible start", inconsistent)?
+  output.write(inconsistent.stdout)?
+  let inconsistent_jobs = harness.at_list(harness.jread(output)?, ["jobs"])?
+  harness.eq_json("start before creation wait unknown", harness.at(inconsistent_jobs[4], ["job_created_to_started_s"])?, null)?
+  harness.eq_json("start before creation running age unknown", harness.at(inconsistent_jobs[4], ["running_as_of_receipt_s"])?, null)?
+  harness.edit_json(receipts, {jobs: jobs})?
   let previous = harness.invoke(ctx, flags + ["--attempt", "1"])?
   harness.succeeded("inspect prior attempt", previous)?
   harness.has("prior observation", previous.stdout, "old attempt")?
   harness.lacks("no later jobs", previous.stdout, "same duration")?
-  harness.edit_json(receipts, {jobs: jobs.set("total_count", 7)})?
+  harness.edit_json(receipts, {jobs: jobs.set("total_count", 9)})?
   let partial = harness.invoke(ctx, flags)?
   harness.exited("partial receipt", partial, 2)?
   harness.has("partial reason", partial.stderr, "incomplete jobs receipt")?
