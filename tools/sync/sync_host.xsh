@@ -123,10 +123,10 @@ export proc is_alpine() -> Result[Bool, Error] {
   Ok(sync_inventory.os_id()? == "alpine")
 }
 
-# The names in a command list of `host/laputa` that no directory on PATH holds.
-proc missing_commands(context: Context, list: Str) -> Result[List[Str], Error] {
-  let names = fp"{context.root}/host/laputa/{list}.txt".read_text()?.words()
-  return Err(HostError.Failed(f"host/laputa/{list}.txt is empty")) when names.is_empty()
+# The names in `host/laputa/required.txt` that no directory on PATH holds.
+proc missing_commands(context: Context) -> Result[List[Str], Error] {
+  let names = fp"{context.root}/host/laputa/required.txt".read_text()?.words()
+  return Err(HostError.Failed("host/laputa/required.txt is empty")) when names.is_empty()
   var missing: List[Str] = []
   for name in names {
     if on_path(name)? == null { missing = missing.push(name) }
@@ -144,14 +144,9 @@ proc shares_extents(home: Path) -> Result[Unit, Error] {
   Ok()
 }
 
-## The commands usr can use but does without when the Laputa generation lacks them.
-export proc laputa_optional_missing(context: Context) -> Result[List[Str], Error] {
-  missing_commands(context, "optional")
-}
-
 ## Whether the running Laputa generation carries the commands usr needs and the home can share file extents. Sync can change neither, so a miss is a conflict, which stops a run before it changes anything.
 export proc laputa_status(context: Context) -> Result[check_graph.Probe, Error] {
-  let missing = missing_commands(context, "required")?
+  let missing = missing_commands(context)?
   if missing.len() > 0 {
     return Ok(check_graph.Probe(current: false, detail: f"this Laputa generation lacks {missing.join(", ")}; add the packages to its profile and activate the new generation", conflict: true))
   }

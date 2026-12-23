@@ -744,8 +744,8 @@ proc laputa_host_verifies_its_generation(c: xp.Case) -> Result[Unit, Error] {
   fp"{rig.root}/bin/uname".remove()?
   fp"{rig.root}/host-root/etc".mkdir(parents: true)?
   fp"{rig.root}/host-root/etc/os-release".write("NAME=\"Laputa Linux\"\nID=laputa\n")?
-  let shipped = [fp"{xp.repository()?}/host/laputa/{list}.txt".read_text()?.words() for list in ["required", "optional"]]
-  xp.expect("git" in shipped[0] and [name for name in shipped[1] if name in shipped[0]].is_empty(), "the required and optional commands overlap")?
+  let shipped = fp"{xp.repository()?}/host/laputa/required.txt".read_text()?.words()
+  xp.expect("git" in shipped and "ssh" in shipped, "the required commands lack git or ssh")?
   let required = fp"{rig.root}/host/laputa/required.txt"
   required.parent().mkdir(parents: true)?
   required.write("sh laputa-absent-command\n")?
