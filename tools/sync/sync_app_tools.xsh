@@ -10,7 +10,7 @@ use sync_release
 
 const MAX_BODY = 4294967296
 const MIRROR_BASE = "https://mirror.17166969.xyz/current"
-const ANTIGRAVITY_SCRIPT = "736e0e2f638f21467952c61ae2e327eb5cfd89d86474506cc10153657aed2f8b"
+const ANTIGRAVITY_SCRIPT = "abb07a17706483ac90b568548f27cca9e795813465864febc87c434586c729b9"
 const MUSE_SCRIPT = "882381728554f6b2b875a3d0279d32de17845a2f77bb11b4c95a4bee6d1f24c2"
 const GHOSTTY_ASSET = "Ghostty-Custom-aarch64-apple-darwin.dmg"
 const GHOSTTY_BUNDLE_ID = "com.joshuarli.ghostty-custom"
