@@ -64,9 +64,9 @@ reserve at every start, because a kernel update can move `MemTotal`. `memory.hig
 lane may fill the tree and is ended by its own limit, and `niceforge` gets 0, because the launcher
 counts that class as committed.
 
-boxes keeps 448M of about 963M. In a VM with its image, one CPU and 960M, five commands in a row filled
-the 512M tree and were killed inside their leaf. `MemAvailable` never fell below 214M, the tree did not
-swap, and an open ssh session never paused for more than 0.3 s.
+boxes keeps 448M of about 963M. On 2026-12-23, after a reboot, three commands in a row filled its 515M tree
+and were killed inside their leaf. `MemAvailable` never fell below 161M, and all 40 ssh logins made
+meanwhile succeeded. The host therefore takes one small command at a time, never a bridge worker.
 
 ## The launcher
 
@@ -96,7 +96,7 @@ ssh "$host" "cd usr && git fetch ../delivery/usr.bundle HEAD && git checkout --d
 ssh "$host" 'doas env INSTALL_MODE=control-plane LAUNCHER_FILE=$HOME/delivery/launcher sh usr/host/alpine/install.sh'
 ```
 
-When it asks for a reboot, reboot the host first. Then check it with
+When it asks for a reboot, reboot the host first with `doas /sbin/reboot`. Then check it with
 `ssh "$host" 'doas sh usr/host/alpine/verify.sh control-plane'`.
 
 A new launcher needs a new Niceforge release (its `docs/operations.md` has the build) and a new pin.

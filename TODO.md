@@ -21,15 +21,6 @@ Next: 252
 - **Effort:** S
 - **Blocked by:** hardware: a macOS arm64 host to reproduce the spawn failure
 
-### USR-246 · P2 · boxes refuses all agent work until its budget tree and launcher are applied
-
-- **Area:** Subagent bridge · host admission
-- **Where:** docs/host-admission.md; host/alpine/services/experimental-cgroup; host/alpine/prov_tasks.xsh (`launcher_probe` and `experimental_conf`); tools/sync/launcher.pin.json
-- **Problem:** iac declares limits for boxes (448M reserved and one CPU lane) and `agent-admit` enforces them only through a budget tree. boxes has none yet so it exits 78 and starts nothing. usr now pins a published launcher by digest and the provisioner gives boxes a tree of MemTotal less 448M. Both were proved with the image boxes was built from in a one-CPU 960M VM before and after a reboot but not on boxes itself, whose shared core throttles after a burst. Threadripper still runs a launcher installed by hand (sha256 62cad08e...), so its next provisioning run stops until `LAUNCHER_FILE` names the pinned one. Bridge workers ask for 4G, which boxes can never hold: on 2026-12-23 three live leaves had peaked at 823M and 1.94G and 4G and the last had reached its limit 22588 times without an OOM kill so their real need is unknown.
-- **Recommendation:** Deliver the usr commit and the launcher to boxes with the commands in docs/host-admission.md and reboot it, because the same run adds a kernel option. Then prove there that a process over its leaf's `memory.max` is killed inside the leaf while ssh stays reachable and that a second lane is refused with exit 75 and starts nothing and that the 448M reserve holds. Install the pinned launcher on Threadripper and run the admit and full-host cases there. Accept when the same command admits and refuses correctly on both hosts. No new scheduler or daemon.
-- **Fix with:** none
-- **Effort:** M
-
 ### USR-250 · P2 · Threadripper writes about 3.1 TB to its disk each day
 
 - **Area:** Hosts · Threadripper
