@@ -752,6 +752,7 @@ proc laputa_host_verifies_its_generation(c: xp.Case) -> Result[Unit, Error] {
   xp.same("default tools", sync(rig, ["list"])?.out, "")?
   let tasks = planned(rig, 1)?
   xp.expect([name for name in names_of(tasks)? if name.starts_with("tool:") or name == "host:alpine"].is_empty(), "a Laputa host plans tool installs")?
+  xp.expect("mail-mcp" in names_of(tasks)?, "a Laputa host does not plan the agent-mail registration")?
   let refused = [item for item in tasks if field(item, "name")? == "host:laputa"]
   xp.expect(refused.len() == 1, "host:laputa is not planned")?
   xp.same("state", field(refused[0], "state")?, "conflict")?

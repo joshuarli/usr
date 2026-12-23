@@ -60,8 +60,12 @@ export proc bridge_goals(switches: Map[Bool]) -> Result[List[Str], Error] {
     if switches.get("opencode-go")? { goals = goals.push("pi-auth") }
   }
   if active and switches.get("opencode")? { goals = goals.push("opencode-mcp") }
-  if switches.get("claude")? or switches.get("codex")? or switches.get("opencode")? or switches.get("pi")? { goals = goals.push("mail-mcp") }
-  Ok(goals)
+  Ok(goals + mail_goals(switches)?)
+}
+
+proc mail_goals(switches: Map[Bool]) -> Result[List[Str], Error] {
+  let used = switches.get("claude")? or switches.get("codex")? or switches.get("opencode")? or switches.get("pi")?
+  Ok(if used { ["mail-mcp"] } else { [] })
 }
 
 ## The goals of `apply`, `plan` and `doctor`: links, the default tools, host packages, the profile's bridges, and kache.
@@ -74,6 +78,7 @@ export proc default_goals(shape: Shape, profile: Str, tools: List[Str], rustup: 
   } else if !shape.switches.get(BRIDGE)? {
     goals = goals + ["claude-mcp", "pi-mcp", "opencode-mcp"]
   }
+  if profile == "laputa" { goals = goals + mail_goals(shape.switches)? }
   if shape.platform == "darwin" or rustup { goals = goals.push("kache") }
   Ok(goals)
 }
