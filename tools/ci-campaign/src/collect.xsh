@@ -1,5 +1,6 @@
 ##! The collect and fetch commands: normalize provider receipts or dumps into evidence.
 
+use cache_log
 use clock
 use cmdline
 use errors
@@ -922,6 +923,7 @@ export proc inspect(opts: cmdline.Opts) -> Result[Int, Error] {
   var rows: List[Map[Any]] = []
   for item in raw { rows = rows.push(jv.as_object(item, "receipts job")?) }
   reject_duplicates("jobs", rows)?
+  var selected: List[evidence.JobReceipt] = []
   var ranked: List[InspectJob] = []
   for i in range(rows.len()) {
     let job = rows[i]
@@ -930,6 +932,7 @@ export proc inspect(opts: cmdline.Opts) -> Result[Int, Error] {
       return Err(invalid("receipt job does not match its repository, run, head or attempt"))
     }
     if receipt.run_attempt != attempt { continue }
+    selected += [receipt]
     let successful = receipt.status == "completed" and receipt.conclusion == "success"
     let raw_elapsed = observe.step_duration(receipt.started_at, receipt.completed_at)
     let elapsed = if receipt.status == "completed" and receipt.conclusion != "skipped" and raw_elapsed != null and raw_elapsed >= 0.0 { raw_elapsed } else { null }
@@ -958,14 +961,59 @@ export proc inspect(opts: cmdline.Opts) -> Result[Int, Error] {
       if !job.retain { normal += 1 }
     } else { omitted += 1 }
   }
-  let report: Map[Any] = {
+  var report: Map[Any] = {
     repo: repo, run_id: run_id, head_sha: head, run_attempt: attempt, latest_receipt_attempt: latest,
     event: jv.opt_str_field(run_doc, "event"), run_created_at: jv.opt_str_field(run_doc, "created_at"),
     fetched_at: jv.opt_str_field(bundle, "fetched_at"), observed_jobs: ranked.len(),
     omitted_successful_jobs: omitted, jobs: jobs,
   }
+  let log_flags = cmdline.repeated(opts, "job_log") ?? []
+  if !log_flags.is_empty() {
+    var logs: List[Map[Any]] = []
+    var seen = []
+    for flag in log_flags {
+      let parts = flag.split("=", 1)
+      return Err(invalid("--job-log expects ID=PATH")) when parts.len() != 2 or parts[1] == ""
+      let job = inspect_job(selected, parts[0])?
+      return Err(invalid("duplicate --job-log job ID")) when job.id in seen
+      seen += [job.id]
+      let restores = cache_log.parse(fp"{parts[1]}".read_text()?)?
+      logs += [{job_id: job.id, cache_restores: restores}]
+    }
+    report = report.set("cache_logs", logs)
+  }
+  let handoff_flags = cmdline.repeated(opts, "handoff") ?? []
+  if !handoff_flags.is_empty() {
+    let handoffs: List[Map[Any]] = collect {
+      for flag in handoff_flags {
+        let parts = flag.split(":")
+        return Err(invalid("--handoff expects PRODUCER_ID:CONSUMER_ID")) when parts.len() != 2
+        let producer = inspect_job(selected, parts[0])?
+        let consumer = inspect_job(selected, parts[1])?
+        return Err(invalid("--handoff requires distinct jobs")) when producer.id == consumer.id
+        let delta = observe.step_duration(producer.completed_at, consumer.started_at)
+        let consumer_wait = observe.step_duration(consumer.created_at, consumer.started_at)
+        let producer_run = observe.step_duration(producer.started_at, producer.completed_at)
+        let known = producer.status == "completed" and producer.conclusion != "skipped" and (consumer.status ?? "") in ["completed", "in_progress"] and consumer.conclusion != "skipped" and delta != null and delta >= 0.0 and consumer_wait != null and consumer_wait >= 0.0 and producer_run != null and producer_run >= 0.0
+        yield {
+          producer_id: producer.id, producer_name: producer.name, consumer_id: consumer.id, consumer_name: consumer.name,
+          producer_completed_at: producer.completed_at, consumer_started_at: consumer.started_at,
+          end_to_start_s: if known { delta } else { null },
+        }
+      }
+    }
+    report = report.set("handoffs", handoffs)
+  }
   io.write_stdout(pyjson.dumps_compact(report)? + "\n")?
   Ok(0)
+}
+
+proc inspect_job(jobs: List[evidence.JobReceipt], id: Str) -> Result[evidence.JobReceipt, Error] {
+  let number = id.parse_int() ?? 0
+  for job in jobs {
+    return Ok(job) when job.id == number
+  }
+  Err(invalid("job ID is not in the selected receipt attempt: " + id))
 }
 
 type InspectJob = {id: Int, rank: Int, retain: Bool, value: Map[Any]}

@@ -256,6 +256,78 @@ proc test_inspect_uses_saved_attempt_without_gate_policy(suite: harness.Suite) -
   let inconsistent_jobs = harness.at_list(harness.jread(output)?, ["jobs"])?
   harness.eq_json("start before creation wait unknown", harness.at(inconsistent_jobs[4], ["job_created_to_started_s"])?, null)
   harness.eq_json("start before creation running age unknown", harness.at(inconsistent_jobs[4], ["running_as_of_receipt_s"])?, null)
+  let later = other.set("started_at", "2026-12-02T00:45:00Z").set("completed_at", "2026-12-02T00:46:00Z")
+  harness.edit_json(receipts, {jobs: jobs.set("jobs", [later, pending, queued, skipped, prior, broken, seed, canceled])})
+  let log = fp"{suite.root}/tools/ci-campaign/tests/fixtures/cache-restore.log"
+  let logged = harness.invoke(ctx, [@flags, "--job-log", "20=" + log.display(), "--handoff", "20:21", "--handoff", "20:25", "--handoff", "21:20"])?
+  harness.succeeded("cache receipt and handoffs", logged)
+  output.write(logged.stdout)
+  let extended = harness.jread(output)?
+  let restores = harness.at_list(extended, ["cache_logs"])?
+  harness.eq_int("cache job", harness.at_int(restores[0], ["job_id"])?, 20)
+  let hits = harness.at_list(restores[0], ["cache_restores"])?
+  harness.eq_int("two cache hits", hits.len(), 2)
+  harness.eq_json("tool bytes", harness.at(hits[0], ["archive_bytes"])?, 65890407)
+  harness.eq_json("Forge bytes", harness.at(hits[1], ["archive_bytes"])?, 6953399970)
+  harness.eq_json("Forge kind", harness.at(hits[1], ["hit_kind"])?, "restore_key")
+  harness.eq_json("Forge download", harness.at(hits[1], ["download_s"])?, 156.723466)
+  harness.eq_json("Forge extraction", harness.at(hits[1], ["extract_s"])?, 64.247892)
+  harness.eq_json("Forge total restore", harness.at(hits[1], ["restore_s"])?, 220.971358)
+  let handoffs = harness.at_list(extended, ["handoffs"])?
+  harness.eq_json("producer end to start", harness.at(handoffs[0], ["end_to_start_s"])?, 40.0)
+  harness.eq_json("queued placeholder", harness.at(handoffs[1], ["end_to_start_s"])?, null)
+  harness.eq_json("overlap", harness.at(handoffs[2], ["end_to_start_s"])?, null)
+  let partial_log = fp"{ctx.tmp}/partial.log"
+  let actual = log.read_text()?
+  for incomplete_text in [
+    actual.replace("Cache restored successfully", with: "omitted"),
+    actual.replace("Cache restored from key:", with: "omitted terminal:"),
+    actual.replace("2026-12-23T20:23:36.5627970Z", with: "2026-99-23T20:23:36.5627970Z").replace("2026-12-23T20:23:40.6107394Z", with: "2026-99-23T20:23:40.6107394Z"),
+    actual.replace("2026-12-23T20:23:38.8460693Z Cache restored successfully", with: "2026-12-23T20:23:38.8460693Z Cache restored successfully\n2026-12-23T20:23:38.8460693Z Cache restored successfully").replace("2026-12-23T20:27:21.5820979Z Cache restored successfully", with: "2026-12-23T20:27:21.5820979Z Cache restored successfully\n2026-12-23T20:27:21.5820979Z Cache restored successfully"),
+    actual.replace("65890407 B", with: "65890408 B").replace("6953399970 B", with: "6953399971 B"),
+    actual.replace("Cache restored from key: ", with: "Cache restored from key: wrong-"),
+    actual.replace("2026-12-23T20:23:38.8460693Z", with: "2026-12-23T20:23:38.1750146Z").replace("2026-12-23T20:27:21.5820979Z", with: "2026-12-23T20:26:17.3365049Z"),
+    actual.replace("2026-12-23T20:27:21.5820979Z", with: "2026-12-23T20:26:17.3350000Z").replace("2026-12-23T20:23:38.8460693Z", with: "2026-12-23T20:23:38.1749000Z"),
+  ] {
+    partial_log.write(incomplete_text)
+    let incomplete = harness.invoke(ctx, [@flags, "--job-log", "20=" + partial_log.display()])?
+    harness.succeeded("incomplete cache log", incomplete)
+    output.write(incomplete.stdout)
+    let partial_logs = harness.at_list(harness.jread(output)?, ["cache_logs"])?
+    let partial_hits = harness.at_list(partial_logs[0], ["cache_restores"])?
+    harness.eq_int("preserve incomplete hit observations", partial_hits.len(), 2)
+    for hit in partial_hits {
+      harness.eq_json("incomplete archive bytes", harness.at(hit, ["archive_bytes"])?, null)
+      harness.eq_json("incomplete restore", harness.at(hit, ["restore_s"])?, null)
+    }
+  }
+  let first_line = actual.split("\n")[0]
+  let first_hit = first_line + "\n" + first_line + "\n" + actual.split("\n", 1)[1]
+  partial_log.write(first_hit)
+  let overlapping = harness.invoke(ctx, [@flags, "--job-log", "20=" + partial_log.display()])?
+  harness.succeeded("overlapping same-key hits are ambiguous", overlapping)
+  output.write(overlapping.stdout)
+  let overlap_logs = harness.at_list(harness.jread(output)?, ["cache_logs"])?
+  let overlap_hits = harness.at_list(overlap_logs[0], ["cache_restores"])?
+  harness.eq_int("overlapping hits preserved", overlap_hits.len(), 3)
+  harness.eq_json("first overlapping hit unknown", harness.at(overlap_hits[0], ["restore_s"])?, null)
+  harness.eq_json("second overlapping hit unknown", harness.at(overlap_hits[1], ["restore_s"])?, null)
+  harness.eq_json("independent later hit known", harness.at(overlap_hits[2], ["restore_s"])?, 220.971358)
+  partial_log.write("2026-12-23T20:23:36.5627970Z Cache not found for input keys: missed\n")
+  let repeated = harness.invoke(ctx, [@flags, "--job-log", "20=" + log.display(), "--job-log", "21=" + partial_log.display()])?
+  harness.succeeded("repeatable logs; no observed hit", repeated)
+  output.write(repeated.stdout)
+  let repeated_logs = harness.at_list(harness.jread(output)?, ["cache_logs"])?
+  harness.eq_int("two specified job logs", repeated_logs.len(), 2)
+  harness.eq_json("miss not a hit", harness.at(repeated_logs[1], ["cache_restores"])?, [])
+  let duplicate = harness.invoke(ctx, [@flags, "--job-log", "20=" + log.display(), "--job-log", "20=" + partial_log.display()])?
+  harness.exited("duplicate job log", duplicate, 2)
+  let wrong_attempt = harness.invoke(ctx, [@flags, "--job-log", "10=" + log.display()])?
+  harness.exited("wrong attempt job", wrong_attempt, 2)
+  for invalid_pair in ["20", "20:20", "20:10"] {
+    let rejected = harness.invoke(ctx, [@flags, "--handoff", invalid_pair])?
+    harness.exited("invalid handoff", rejected, 2)
+  }
   harness.edit_json(receipts, {jobs: jobs})
   let previous = harness.invoke(ctx, flags + ["--attempt", "1"])?
   harness.succeeded("inspect prior attempt", previous)?
