@@ -98,6 +98,7 @@ const INSTRUCTIONS = Area(label: "instruction profiles and their harness adapter
 const HOOKS = Area(label: "git hooks and worktree helpers")
 const PUSH_GUARD = Area(label: "the repository pre-push hook (`.githooks`)")
 const PY_ALLOWLIST = Area(label: "a Python file, a Python-shebang script or the Python allowlist (`tools/python-allowlist`)")
+const JS_ALLOWLIST = Area(label: "a TypeScript or JavaScript file or its allowlist (`tools/js-allowlist`)")
 const XSH_FS_LINT = Area(label: "an XSH file under `tools/sync` or the file-system lint baseline (`tools/xsh-fs-lint`)")
 const ZSH = Area(label: "zsh shim")
 const SH_SHIM = Area(label: "`sh` shim and shared shell environment")
@@ -414,6 +415,8 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("pre-push-checks", [PUSH_GUARD], ["sh", ".githooks/pre-push-test.sh"], [".githooks/"], tmpdir: true),
     chk("python-allowlist", [PY_ALLOWLIST], ["sh", "tools/python-allowlist/check.sh"], ["*", "tools/python-allowlist/"], lint: true),
     chk("python-allowlist-test", [PY_ALLOWLIST], ["sh", "tools/python-allowlist/check-test.sh"], ["tools/python-allowlist/"], tmpdir: true),
+    chk("js-allowlist", [JS_ALLOWLIST], ["sh", "tools/js-allowlist/check.sh"], ["*", "tools/js-allowlist/"], lint: true),
+    chk("js-allowlist-test", [JS_ALLOWLIST], ["sh", "tools/js-allowlist/check-test.sh"], ["tools/js-allowlist/"], tmpdir: true),
     chk("xsh-fs-lint", [XSH_FS_LINT], ["sh", "tools/xsh-fs-lint/check.sh"], ["tools/sync/*.xsh", "tools/xsh-fs-lint/"], lint: true),
     chk("xsh-fs-lint-test", [XSH_FS_LINT], ["sh", "tools/xsh-fs-lint/check-test.sh"], ["tools/xsh-fs-lint/"], tmpdir: true),
     chk("worktree-remove", [HOOKS], ["sh", "worktree-remove-test.sh"], ["dotfiles/base/.local/bin/worktree-remove",
@@ -558,7 +561,7 @@ export const SUITE = [
   "pk-sh-syntax", "pk", "export-cookies", "pi-runtime-profiles", "macos-sync", "xsh-json-text", "xsh-lock", "xsh-omp", "xsh-progress", "xsh-prepared", "xsh-capabilities",
   "xsh-bridge-worker", "xsh-auth", "xsh-pi-tasks", "xsh-host", "xsh-rollback", "pi-git-guard", "actions-lock", "workflow-lint-parity",
   "workflow-lint", "pi-profile", "policy-generated", "policy-generator", "policy-claim", "devin-provider", "orchestrate",
-  "instructions", "sbx", "reset-agents", "owned-git-hook", "owned-git-hook-shellcheck", "pre-push-checks", "python-allowlist", "python-allowlist-test", "xsh-fs-lint",
+  "instructions", "sbx", "reset-agents", "owned-git-hook", "owned-git-hook-shellcheck", "pre-push-checks", "python-allowlist", "python-allowlist-test", "js-allowlist", "js-allowlist-test", "xsh-fs-lint",
   "xsh-fs-lint-test", "worktree-remove", "disk-pressure", "pi-disk-pressure", "campaign-closeout", "claude-osc7577", "zsh-shim", "zshenv", "mdtool-suite", "markdown-deleted-paths", "decide",
   "session", "agent-run", "swarm", "skills", "project-skills", "standards", "wol", "wifi",
 ]

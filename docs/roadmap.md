@@ -32,6 +32,8 @@ XSH.
 
 - **Python to XSH port (2026-12-13):** owner direction: port every remaining `.py` in usr to XSH and halve `make test` wall time. One path remains on `tools/python-allowlist/allowlist.txt`, the vendored instabox `install-files.py` (checked 2026-12-19; see the campaign status for its reason). Slices and order are in the [campaign](#campaign-python-to-xsh-port); landed slices and remaining gaps are in its status below (USR-173 closed at `d6476b6f`).
 
+- **TypeScript to XSH port (2026-12-24):** usr's own TypeScript and JavaScript moves to XSH, leaving only adapters that an SDK or a host application requires. `tools/js-allowlist/allowlist.txt` lists every remaining file and why. Slices are in the [campaign](#campaign-typescript-to-xsh-port).
+
 - **Git-native work tracking (2026-12-11):** [the shared design](https://github.com/laputa-systems/stuff/blob/main/docs/work-tracking.md) starts with a read-only XSH fixture pilot for deterministic ready and show packets. Reuse todo parsing and dependency semantics during migration; fail closed on missing prerequisites and stale evidence. Keep current todo and roadmap writers until a compatible shadow run proves the replacement. Do not put operational leases in Git.
 
 - **Wheel-free XSH bootstrap (2026-12-11):** the [review branch](https://github.com/joshuarli/usr/tree/feat/standalone-xsh-library) at `1327936b` ran a cold HTTPS `sync plan` on clean Alpine x86-64 and reused it offline with byte-identical output. All 23 records matched explicit Python rollback, and a corrupt same-size module archive was refused before publication. The standalone Buildlib archive now has immutable pre-release URLs (for example `release-936cf2c034461f0c8dca628681d57afccf14ead3` with consumer lock rows; see [Buildlib bootstrap](https://github.com/laputa-systems/buildlib/blob/main/docs/bootstrap.md)); usr still pins the 0.13.0 wheel because `bootstrap/xsh-library-run` and the lock generator accept only `wheel` rows, so the archive-row lock move remains open. The macOS desktop and real-service gates remain open. The default changed to XSH on 2026-12-12 and the rollback selector is gone; the Python executor has since been retired (`d1ecc16b`). After archive adoption, retire the wheel acquisition branches and wheel-specific lock generator first; the shared bootstrap has separate caller and rollout gates.
@@ -119,6 +121,30 @@ Owner direction (2026-12-13): usr carries no Python. Done means `tools/python-al
   - `bootstrap/xsh-library-run` hashes its lock and every module on each launch, about 30 ms on macOS. Cutting it needs a library stamp kept outside the library directory.
   - The bridges tests run 10–20% slower in XSH than in Python, at about 50 ms per `env -i` driver step.
   - The Alpine VM journey failed at its desktop install step because `build/helium.sh` compared the manifest's product version with the release tag, which also carries a package revision (`0.20.3.1-r6`). Disk space was not the cause: in a sampled run, root was 25% full and `/tmp` peaked at 273 MB of 1.9 GB. The session steps after it are unproven until a full run passes. The player release now bundles `librust_fontconfig.so.5.0.2` (v0.43.5).
+
+## Campaign: TypeScript to XSH port
+
+### Goal and acceptance
+
+No first-party TypeScript or JavaScript in usr except the adapters that a JavaScript SDK or host requires: the Pi SDK, extensions that Pi or omp loads, `actions/github-script` modules and page scripts. Done means `tools/js-allowlist/allowlist.txt` holds only those and the vendored instabox scripts. This is usr's part of [Stuff's campaign](https://github.com/laputa-systems/stuff/blob/main/docs/roadmap.md#campaign-typescript-scripting-to-xsh).
+
+### Rules
+
+- The TypeScript and its tests are the reference. A slice compares both implementations on the same inputs, then deletes the TypeScript and its allowlist lines in the same change.
+- Delete code without a consumer instead of porting it.
+- Session, lease and journal files stay readable by both sides while live sessions started by the old code exist.
+- A missing XSH feature becomes a small reproduction for the XSH repository, not a shell or Node helper.
+
+### Slices
+
+| Slice | Scope |
+| --- | --- |
+| 1 | The allowlist check, and deletion of files without a consumer |
+| 2 | Model policy, its generator, the claim gate and the toggles |
+| 3 | Bridge modules without provider I/O: scope, leases, sessions, usage, git, watch, inspect, campaign, admission, exhaustion, lane contract |
+| 4 | The MCP server and CLI, then the owner, session and hybrid lifecycle |
+| 5 | FX, Codex, OpenCode and OpenRouter adapters, and the FX qualification scripts |
+| 6 | The Pi SDK side, reduced to minimal adapters |
 
 ## Campaign: Tool Call Fast Path
 
