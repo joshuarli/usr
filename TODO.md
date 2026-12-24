@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 257
+Next: 259
 
 ### USR-255 · P1 · Adopt owned mold 3.1.0 on musl Linux and qualify native macOS ARM64
 
@@ -242,3 +242,21 @@ Next: 257
 - **Fix with:** none
 - **Effort:** M
 - **Blocked by:** hardware: a disposable macOS host to exercise setup/preference mutations and verify resulting state and recovery
+
+### USR-257 · P3 · A swarm task that found no room can only be started by hand
+
+- **Area:** Swarm
+- **Where:** tools/swarm/src/swarm.xsh (`run_swarm`, `start_agent`)
+- **Problem:** `swarm run` makes every fork and then starts one agent after another. On 2026-12-24 Threadripper had room for four of six containers, so two tasks stayed `not-started`: boxes exits 75 when the host's shared memory budget is full, and swarm has no command that starts such a task later. The two forks had to be removed and a second swarm started, whose results `swarm wait` reports apart. The first one can never exit 0.
+- **Recommendation:** Give `swarm run` a `--wait SECONDS` that tries a start again while boxes exits 75, as `agent-admit --wait` does. Test it with the stand-in for boxes: the first start of the second fork exits 75, the next one works.
+- **Fix with:** none
+- **Effort:** S
+
+### USR-258 · P3 · worker_model_check offers a provider whose quota is spent
+
+- **Area:** Delegation · subagent-bridge
+- **Where:** the availability answer of `worker_model_check` in tools/subagent-bridge/src
+- **Problem:** On 2026-12-24 two workers started on the FX gateway route ended on the provider's quota without a change, while `worker_model_check` went on listing that route as available. The Claude guard refuses native Sonnet lanes while a bridge route is listed, so mechanic and worker tasks had no route at all.
+- **Recommendation:** Remember a quota failure with the time at which the allowance returns, and list the route as exhausted until then, so that the native fallback of the policy applies.
+- **Fix with:** root-cause
+- **Effort:** S
