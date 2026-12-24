@@ -163,15 +163,6 @@ Next: 257
 - **Effort:** S
 - **Blocked by:** hardware: lisa is down
 
-### USR-247 · P3 · sweep runs git gc in repositories a running service owns
-
-- **Area:** Sweep · Git repositories
-- **Where:** tools/sweep/src/sweep_core.xsh (repository discovery and the `git gc` step)
-- **Problem:** `sweep` runs `git gc` in every repository under HOME, bare ones included. Niceforge serves its repositories from `~/d/nfl/forge/repositories/`, and refuses to start when one holds a file it does not expect. On 2026-12-22 a `git gc` at 00:33 left an empty `rr-cache` in `niceforge.git` and the instance refused to start with `unsafe_entry` until it was removed by hand. That sweep ran the `git gc` is likely from the time and the scope, not shown.
-- **Recommendation:** Skip a repository that carries a marker its owner sets, such as `gc.auto=0` in its own config, and let Niceforge set it on the repositories it serves. Accept when a sweep leaves such a repository byte-identical and still collects an ordinary one.
-- **Fix with:** root-cause
-- **Effort:** S
-
 ### USR-249 · P3 · A broken GitHub login makes the fleet repository sync fail as 115 HTTP 403s
 
 - **Area:** Sync · hosts
@@ -259,4 +250,3 @@ Next: 257
 - **Fix with:** none
 - **Effort:** M
 - **Blocked by:** hardware: a disposable macOS host to exercise setup/preference mutations and verify resulting state and recovery
-
