@@ -80,3 +80,24 @@ export proc compare(accepted: Path, base: Str, candidate: Path, head: Str) -> Re
   fail "no applicable cases" when required == 0
   Ok(Delta(required:, native: required - remaining.len(), gained:, remaining:))
 }
+
+## Applicable case ownership and outstanding evidence grouped by reason.
+export type Inventory = {ids: List[Str], incorrect: List[Str], blockers: Map[Int]}
+
+## Validate the ledger before deriving scheduling inputs.
+export proc inventory(file: Path, revision: Str) -> Result[Inventory, Error] {
+  let rows = index(json.read(file)?.require()?, revision)?
+  var ids = []
+  var incorrect = []
+  var blockers: Map[Int] = {}
+  for {key, value} in rows {
+    continue if value.outcome == Excluded
+    ids += [key]
+    if value.outcome == Incorrect { incorrect += [key] }
+    if value.outcome != Native {
+      let reason = value.row.reason
+      blockers[reason] = (blockers.get(reason) ?? 0) + 1
+    }
+  }
+  Ok(Inventory(ids:, incorrect:, blockers:))
+}

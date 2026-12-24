@@ -25,3 +25,28 @@ Each report has integer `version` 1, a 40-character Git `subject`, SHA-256 diges
 For native results the adapter hashes the same canonical observable fields on both sides. Retain full raw artifacts separately. A new reference, applicability, case set, evaluator or corpus requires an independently reviewed baseline. Compare IDs within each profile even when two profiles share a case name.
 
 The JSON delta lists gained and remaining IDs and counts required and native cases. A lost native case or invalid comparison fails before emitting a delta. Ordinary comparison permits unchanged coverage. Require a nonempty gained list for a score increase. With `--qualify`, incomplete coverage emits the delta and exits 1. Full campaign closure still requires target coverage, independent review and the owner checkpoint.
+
+## Coordinator protocol v1
+
+Run the same pinned launcher with `tools/hillclimb/runner.xsh -- STORE TRUST OPERATION`. The controller is a trusted Git repository pinned at initialization. The integration store is a **dedicated coordinator-only bare repository** with a main branch and no checkout of main. The coordinator imports reviewed worker commits by object ID. Workers have neither write access to the store nor control over the trusted checkout, runtime, environment, hooks or adapters. Use the existing orchestration scope checks and worker worktree leases in the worker clone. Never expose the integration worktree or its Git metadata to an untrusted process. The verifier must isolate any execution of candidate code and authenticate the evidence outside that isolation. This tool is a coordinator, not a sandbox.
+
+The controller root holds three tracked files. See [the disposable test controller](fixture/) for the wire format. Its synthetic approval file is exclusively for tests.
+
+- `plan.json` contains integer version 1 and a units object keyed by lowercase module names. Each owns exclusive relative file or directory paths and profile-qualified case IDs, has a needs array of prerequisite units, and lists interfaces and stop conditions. All applicable cases must have exactly one owner. Directory ownership includes descendants. Path overlaps and cycles invalidate the plan.
+- `verify.xsh TREE HEAD FOCUS` writes one complete score report to stdout within 300 seconds. Empty focus requests the full sweep. Replay additionally instruments exactly the named case, preserving the full report. Bind the corpus and evaluator digests to immutable inputs. Return nonzero on missing evidence. The controller copies its sources from the same commit on every invocation. The disposable detached candidate worktree must stay clean. Use cpu-slot for heavy Linux commands inside the adapter.
+- `review.xsh STORE BASE HEAD CONTROLLER` independently verifies review against the exact revisions within 60 seconds, returning a JSON object with those three lowercase revision fields, boolean approved, nonempty reviewer and evidence strings. It must consult a trusted review system, reject self-review and verify actual provenance. An untrusted approval file or worker narrative is never sufficient. For qualification BASE equals HEAD. No general-purpose review authority is installed by usr.
+
+| Operation | Behavior |
+| --- | --- |
+| init | Run the verifier at main, validate coverage and atomically create the initial report and state |
+| status, blockers | Show revisions, claims, remaining cases and ready units, or count outstanding cases by reason |
+| next, brief --unit U | Rank incorrect cases first, then downstream fan-out, remaining cases and lexical name. Show one ready brief |
+| claim --unit U | Return the brief and lease nonce. Start the worker at its exact base in an independent leased worktree |
+| recover --unit U --lease N | After the coordinator confirms a stale worker has stopped, release that exact claim. Reclaim explicitly on the current base |
+| run, sweep, replay --focus PROFILE:ID | Evaluate main or --head SHA. Every run checks the full denominator and previous native IDs |
+| accept, land | Supply --head SHA --unit U --lease N. Require a linear descendant, every commit in scope, full verification, an owned gain and independent approval. Accept is read-only with respect to main. Land recomputes and commits the transaction |
+| qualify | Require the accepted head, no claims, zero remaining cases on the accepted report and a fresh sweep, plus exact-head independent review |
+
+All landings sweep, including shared changes and every tenth landing. Scope review covers intermediate commits. A single Git ref transaction checks the prior state and main, stores the report and review under refs/hillclimb/{reports,reviews}/HEAD_SHA, advances main and consumes the lease. State is a versioned Git blob under refs/hillclimb/state. A crash before commit leaves the previous state and claim. After commit, status reads the advanced state. A stale claim after a different landing needs explicit recovery and a fresh base. External writes to main invalidate the store until reconciled by its coordinator. Back up all refs, including refs/hillclimb. Publication to a separate upstream stays outside this transaction.
+
+Run `sh dotfiles/xsh-test.sh hillclimb` to exercise the score controls and disposable Git lifecycle. Use the skill's attempt limits and owner gates. Never treat a successful comparison as approval to start a new milestone.

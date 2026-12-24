@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "units": {
+    "parse": {"paths":["parse"],"cases":["fixture:parse"],"needs":[],"interfaces":[],"stop":["interface"]},
+    "cli": {"paths":["cli"],"cases":["fixture:cli"],"needs":["parse"],"interfaces":["parse"],"stop":["interface"]},
+    "help": {"paths":["help"],"cases":["fixture:help"],"needs":[],"interfaces":[],"stop":["interface"]}
+  }
+}
