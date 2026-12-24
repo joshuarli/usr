@@ -4,7 +4,7 @@ This is the single plan for this repository: all current and future work, and th
 
 ## Status
 
-- **Proposed: Grok Build 2.x qualification (2026-12-24):** opt-in macOS arm64 native pilot; no production routing, installation or policy changes yet. Compare included Grok/Composer capacity against the existing worker baseline, and separately establish whether the unified CLI can be built natively for musl. See the [queued campaign](#queued-campaign-grok-build-qualification). Draft pending owner review.
+- **Grok Build 2.x qualification (2026-12-24):** stable candidate 2.0.25 identified; [isolated staging tool and owner handoff](../tools/grok-pilot/README.md) prepared. No digest fetched, executable run, authenticated inference, production routing or sync changes. Published Rust source predates unified release; musl blocked on source parity or official artifact. See the [queued campaign](#queued-campaign-grok-build-qualification).
 
 - **Queued: ThinkPad X200 compatibility (owner direction 2026-12-24):** the P8600/Penryn is the oldest supported x86-64 hardware; modern fleet optimization remains untouched. It gets one portable `xsh` and a download cache that a modern host fills, because XSH's crypto cannot run on it. No Bun or OpenCode builds. See the [campaign](#queued-campaign-x200-compatibility). No implementation or pin change yet.
 
@@ -915,4 +915,4 @@ GB-0 precedes all implementation. GB-1 and GB-4 may run in disjoint worktrees af
 
 ### Status (2026-12-24)
 
-Proposed, not implemented. No release artifact fetched or executed, source build attempted, authenticated inference run, model IDs attested, lab comparison performed or host state changed. This draft establishes the work and its stop conditions only. Next: GB-0.
+GB-0 discovery partial: the unified stable feed returned 2.0.25; official installer inspected and exact artifact/sidecar URL derived, but the digest and binary could not be retrieved here. Source at 2bdd1d6a (2026-09-29, SOURCE_REV 559751fd) predates unified release; GB-4 is blocked on source parity or an official musl artifact. Standalone XSH staging candidate, offline fixtures and exact owner handoff in [tools/grok-pilot](../tools/grok-pilot/README.md). No XSH runtime was available here, so the fixtures are unexecuted. No host state change, binary execution, authenticated inference, model attestation or lab comparison. GB-1 production sync/config integration and GB-2 adapter remain gated by the local evidence; do not claim they are complete. Next: run the offline self-test, obtain and review the vendor digest, acquire and verify the native artifact, then inspect the isolated runtime.
