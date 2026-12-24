@@ -360,27 +360,38 @@ proc ctrs_verify(c: prov_sys.Context) -> Result[prov_sys.Probe, Error] {
   Ok(prov_sys.verdict(false, f"docker info as {c.user.name} does not reach the ctrs engine within 30 seconds"))
 }
 
-# The directory the linked Cargo configuration passes to clang with -B; clang runs the ld it finds there.
-const MOLD_LINK = "/usr/local/libexec/mold/ld"
+# The directory the linked Cargo configuration passes to clang with -B, which runs the ld there, and the path that XSH's
+# and Laputa's container builds mount as their linker.
+const MOLD_LINKS = ["/usr/local/libexec/mold/ld", "/usr/local/bin/mold"]
 
 pure mold_target(c: prov_sys.Context) -> Str {
   f"{c.user.home}/.local/bin/mold"
 }
 
 proc mold_probe(c: prov_sys.Context) -> Result[prov_sys.Probe, Error] {
-  let link = prov_sys.at(c, MOLD_LINK)
   let target = mold_target(c)
-  return Ok(prov_sys.verdict(false, f"{link} is missing")) when !prov_sys.present(link)?
-  if prov_sys.kind_at(link, false)? == "symlink" and link.readlink()?.display() == target {
-    return Ok(prov_sys.verdict(true, f"selects {target}"))
+  var missing = ""
+  for name in MOLD_LINKS {
+    let link = prov_sys.at(c, name)
+    if !prov_sys.present(link)? {
+      missing = f"{link} is missing"
+    } else if prov_sys.kind_at(link, false)? != "symlink" or link.readlink()?.display() != target {
+      return Ok(prov_sys.clash(f"{link} does not link to {target}; move it aside"))
+    }
   }
-  Ok(prov_sys.clash(f"{link} does not link to {target}; move it aside"))
+  return Ok(prov_sys.verdict(false, missing)) when missing != ""
+  Ok(prov_sys.verdict(true, f"selects {target}"))
 }
 
 proc mold_apply(c: prov_sys.Context) -> Result[Unit, Error] {
-  let link = prov_sys.at(c, MOLD_LINK)
-  link.parent().mkdir(parents: true)?
-  link.symlink(to: Path(mold_target(c)))
+  for name in MOLD_LINKS {
+    let link = prov_sys.at(c, name)
+    if !prov_sys.present(link)? {
+      link.parent().mkdir(parents: true)?
+      link.symlink(to: Path(mold_target(c)))?
+    }
+  }
+  Ok()
 }
 
 proc clang_major(c: prov_sys.Context) -> Result[Int?, Error] {

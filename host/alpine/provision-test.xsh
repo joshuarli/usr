@@ -1201,14 +1201,23 @@ proc mold_link_task(rig: Rig) -> Result[Unit, Error] {
   let c = context(rig, box.root, "server", "x86_64")?
   let task = dag.task("mold-link", [], "mold-link", [])
   let link = fp"{box.root}/usr/local/libexec/mold/ld"
+  let program = fp"{box.root}/usr/local/bin/mold"
   same("the first run", prov_tasks.run_graph(c, [task], 1)?[0].state, "applied")?
-  same("the link", link.readlink()?.display(), "/home/josh/.local/bin/mold")?
+  for each in [link, program] { same(f"{each.name}", each.readlink()?.display(), "/home/josh/.local/bin/mold")? }
   same("the rerun", prov_tasks.run_graph(c, [task], 1)?[0].state, "current")?
+  program.remove()?
+  same("a host with one link", prov_tasks.run_graph(c, [task], 1)?[0].state, "applied")?
+  same("the second link", program.readlink()?.display(), "/home/josh/.local/bin/mold")?
   link.remove()?
   link.symlink(to: p"../../bin/mold")?
   same("a hand-made link", prov_tasks.run_graph(c, [task], 1)?[0].state, "failed")?
   same("the untouched link", link.readlink()?.display(), "../../bin/mold")?
-  print "ok: the provisioner links the linker directory to the user's mold and refuses another link"
+  link.remove()?
+  program.remove()?
+  program.write("another mold")?
+  same("a hand-installed mold", prov_tasks.run_graph(c, [task], 1)?[0].state, "failed")?
+  same("the untouched mold", program.read_text()?, "another mold")?
+  print "ok: the provisioner links both mold paths to the user's mold and refuses another file there"
   Ok()
 }
 

@@ -222,7 +222,8 @@ The server install:
   default through `/etc/clang<major>/clang.cfg` and `clang++.cfg`, so no gcc or
   binutils is needed (there is no `cc`; use `CC=clang`),
 - links `/usr/local/libexec/mold/ld`, where the linked Cargo configuration looks for mold,
-  to the user's `~/.local/bin/mold`, so builds use the release `sync` selected; a host
+  and `/usr/local/bin/mold`, which XSH's and Laputa's container builds mount, to the
+  user's `~/.local/bin/mold`, so builds use the release `sync` selected; a host
   without mold links with lld,
 - applies the [performance settings](#performance): the root discard kernel option,
   the TSC option and CPU microcode on x86_64, a boot-time CPU policy, and kernel network and
