@@ -1196,6 +1196,22 @@ proc reserving_host(rig: Rig, name: Str, node: Str) -> Result[Reserving, Error] 
   Ok({box: box, c: rebased(base, usr.display(), rig.here, base.owner_uid, base.owner_gid)})
 }
 
+proc mold_link_task(rig: Rig) -> Result[Unit, Error] {
+  let box = sand(rig, "mold-link")?
+  let c = context(rig, box.root, "server", "x86_64")?
+  let task = dag.task("mold-link", [], "mold-link", [])
+  let link = fp"{box.root}/usr/local/libexec/mold/ld"
+  same("the first run", prov_tasks.run_graph(c, [task], 1)?[0].state, "applied")?
+  same("the link", link.readlink()?.display(), "/home/josh/.local/bin/mold")?
+  same("the rerun", prov_tasks.run_graph(c, [task], 1)?[0].state, "current")?
+  link.remove()?
+  link.symlink(to: p"../../bin/mold")?
+  same("a hand-made link", prov_tasks.run_graph(c, [task], 1)?[0].state, "failed")?
+  same("the untouched link", link.readlink()?.display(), "../../bin/mold")?
+  print "ok: the provisioner links the linker directory to the user's mold and refuses another link"
+  Ok()
+}
+
 proc launcher_install(rig: Rig) -> Result[Unit, Error] {
   let {box, c} = reserving_host(rig, "launcher", "small")?
   let here = path_with(box)?
@@ -1383,9 +1399,9 @@ proc auth_key_handling(rig: Rig) -> Result[Unit, Error] {
 }
 
 const GOLDEN_SERVER = ["apk-index", "doas", "github-key", "install-mode", "packages", "sudo-shim", "dotfiles", "cpu-policy", "rustup", "ctrs",
-                       "experimental-cgroup", "clang-config", "kernel-modules", "boot-config", "tools", "sysctl", "login-hook", "tailscale"]
+                       "experimental-cgroup", "clang-config", "mold-link", "kernel-modules", "boot-config", "tools", "sysctl", "login-hook", "tailscale"]
 const GOLDEN_DESKTOP = ["apk-index", "doas", "github-key", "install-mode", "packages", "sudo-shim", "dotfiles", "cpu-policy", "rustup", "ctrs",
-                        "experimental-cgroup", "clang-config", "kernel-modules", "boot-config", "desktop-packages", "tools", "sysctl", "udev", "dwl", "ghostty", "helium",
+                        "experimental-cgroup", "clang-config", "mold-link", "kernel-modules", "boot-config", "desktop-packages", "tools", "sysctl", "udev", "dwl", "ghostty", "helium",
                         "volume", "home-session", "home-runtime", "login-hook", "bridge", "home-runtime-conf", "seat", "tailscale"]
 
 proc graph_order_matches_graphlib(rig: Rig) -> Result[Unit, Error] {
@@ -1514,6 +1530,7 @@ proc suite(rig: Rig) -> Result[List[Str], Error] {
   failed = note(failed, "ctrs launcher and service", ctrs_launcher_and_service(rig))
   failed = note(failed, "experimental cgroup service", experimental_cgroup_service(rig))
   failed = note(failed, "experimental cgroup task", experimental_cgroup_task(rig))
+  failed = note(failed, "mold link task", mold_link_task(rig))
   failed = note(failed, "launcher install", launcher_install(rig))
   failed = note(failed, "reserving control plane", reserving_control_plane(rig))
   failed = note(failed, "ctrs protection", ctrs_protection(rig))
