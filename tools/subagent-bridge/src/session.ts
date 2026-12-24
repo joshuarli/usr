@@ -3,7 +3,7 @@ import type { FxSelection } from "./fx.ts"
 import type { CommandRun } from "./process-run.ts"
 import type { PlannedRun } from "./launch.ts"
 import {
-  FX_VERSION, isBannedModel, type CliExecutor, type CliPin, type Executor, type FxWorkerPin, type PiDestinations, type PiOnlyPlan, type PiSelection,
+  FX_GATEWAY_PROVIDER, FX_VERSION, isBannedModel, type CliExecutor, type CliPin, type Executor, type FxWorkerPin, type PiDestinations, type PiOnlyPlan, type PiSelection,
   type RootPlan,
 } from "./policy.ts"
 import { isRecord, parseScope, requiredText, type Scope } from "./scope.ts"
@@ -25,6 +25,8 @@ export type LeafPlan = { readonly kind: "leaf"; readonly target: ProcessTarget }
 export type FxFallbackPlan = {
   readonly kind: "fx-fallback"
   readonly fx: FxSelection
+  /** FX on the Vercel Token Pass gateway, after the OpenCode Go FX route. */
+  readonly fxGateway?: FxSelection
   readonly codex: CliPin
   readonly pi: PiDestinations
 }
@@ -174,8 +176,8 @@ function fxPin(value: unknown): FxSelection {
 }
 function workerFxPin(value: unknown): FxWorkerPin {
   const selection = fxPin(value)
-  if (selection.provider !== "opencode-go") throw new Error("Unsupported persisted FX worker provider")
-  return { ...selection, provider: "opencode-go" }
+  if (selection.provider !== "opencode-go" && selection.provider !== FX_GATEWAY_PROVIDER) throw new Error("Unsupported persisted FX worker provider")
+  return { ...selection, provider: selection.provider as FxWorkerPin["provider"] }
 }
 function piSelection(value: unknown): PiSelection {
   if (!isRecord(value)) throw new Error("Invalid persisted Pi model")
@@ -220,7 +222,7 @@ function coherent(plan: AdmittedPlan, to: Target): boolean {
       if (to.executor === "pi" || to.executor !== plan.target.executor || !samePin(to.selection, plan.target.selection)) return false
       return to.executor !== "fx" || (plan.target.executor === "fx" && to.selection.provider === plan.target.selection.provider && to.selection.runtimeVersion === plan.target.selection.runtimeVersion)
     case "fx-fallback":
-      if (to.executor === "fx") return sameFx(to.selection, plan.fx)
+      if (to.executor === "fx") return sameFx(to.selection, plan.fx) || (plan.fxGateway !== undefined && sameFx(to.selection, plan.fxGateway))
       return to.executor === "codex" ? samePin(to.selection, plan.codex) :
         to.executor === "pi" && plan.pi.some(candidate => samePi(candidate, to.selection))
     case "pi-only":
@@ -228,7 +230,8 @@ function coherent(plan: AdmittedPlan, to: Target): boolean {
         (plan.terminal !== undefined && samePi(plan.terminal, to.selection)))
     case "codex-last":
       return to.executor === "codex" ? samePin(to.selection, plan.codex) :
-        to.executor === "fx" ? plan.fx !== undefined && sameFx(to.selection, plan.fx) :
+        to.executor === "fx" ? (plan.fx !== undefined && sameFx(to.selection, plan.fx)) ||
+          (plan.fxGateway !== undefined && sameFx(to.selection, plan.fxGateway)) :
         to.executor === "pi" && (plan.pi.some(candidate => samePi(candidate, to.selection)) ||
           (plan.terminal !== undefined && samePi(plan.terminal, to.selection)))
   }
@@ -246,12 +249,16 @@ function decodePlan(value: unknown): AdmittedPlan {
       if ("command" in value) throw new Error("Persisted retired executor plan; manual reconciliation required")
       const fx = decodeTarget({ executor: "fx", selection: value.fx })
       if (fx.executor !== "fx") throw new Error("Invalid persisted FX plan")
-      return { kind: "fx-fallback", fx: fx.selection, codex: pin(value.codex), pi: piList(piSelections(value.pi)) }
+      const fxGateway = value.fxGateway === undefined ? undefined : decodeTarget({ executor: "fx", selection: value.fxGateway })
+      if (value.fxGateway !== undefined && fxGateway?.executor !== "fx") throw new Error("Invalid persisted FX gateway plan")
+      return { kind: "fx-fallback", fx: fx.selection, ...(fxGateway?.executor === "fx" ? { fxGateway: fxGateway.selection } : {}),
+        codex: pin(value.codex), pi: piList(piSelections(value.pi)) }
     }
     case "codex-last":
       if ("command" in value) throw new Error("Persisted retired executor plan; manual reconciliation required")
       return { kind: "codex-last", pi: piList(piSelections(value.pi)), codex: pin(value.codex),
         ...(value.fx === undefined ? {} : { fx: workerFxPin(value.fx) }),
+        ...(value.fxGateway === undefined ? {} : { fxGateway: workerFxPin(value.fxGateway) }),
         ...(value.terminal === undefined ? {} : { terminal: piSelection(value.terminal) }) }
     case "pi-only":
       return { kind: "pi-only", pi: piList(piSelections(value.pi)),

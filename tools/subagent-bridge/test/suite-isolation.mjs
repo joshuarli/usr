@@ -67,7 +67,7 @@ try {
     throw new Error(`isolation canary is not a live detached process group: ${JSON.stringify(ready)}`)
   }
   const files = readdirSync(join(root, "test")).filter((name) => name.endsWith(".test.ts")).sort()
-  testChild = spawn(process.execPath, ["--import", "./.dev/lib/node_modules/tsx/dist/loader.mjs", "--test", ...files.map((name) => join("test", name))], {
+  testChild = spawn(process.execPath, ["--import", "./.dev/lib/node_modules/tsx/dist/loader.mjs", "--test", "--test-timeout=180000", ...files.map((name) => join("test", name))], {
     cwd: root, env: { ...process.env, TSX_TSCONFIG_PATH: "tsconfig.tsx.json", USR_ADMISSION: "off" }, stdio: "inherit",
   })
   const status = await new Promise((resolve, reject) => {

@@ -254,13 +254,18 @@ test("the enabled FX worker route comes first, ahead of Codex and Pi, with its p
     const readme = outputs.find(output => output.path === "tools/subagent-bridge/README.md")!.content
     for (const tier of ["scout", "mechanic", "worker"] as const) {
       const routes = ENABLED_POLICY.rootRoutes[tier]
-      assert.deepEqual(routes.map(route => route.executor), ["fx", "codex", "pi", "pi", "pi"])
+      assert.deepEqual(routes.map(route => route.executor), ["fx", "fx", "codex", "pi", "pi", "pi"])
       const fx = routes[0]!
       assert.deepEqual(fx, {
         executor: "fx", provider: "opencode-go", model: "deepseek-v4.1-flash",
         effort: { scout: "low", mechanic: "high", worker: "high" }[tier], runtimeVersion: "0.0.21",
       })
       assert.ok(readme.includes(`FX \`opencode-go/deepseek-v4.1-flash\` (\`${fx.effort}\`, runtime \`0.0.21\`)`), tier)
+      assert.deepEqual(routes[1], {
+        executor: "fx", provider: "gateway", model: "deepseek/deepseek-v4.1-flash-1214",
+        effort: fx.effort, runtimeVersion: "0.0.21",
+      })
+      assert.ok(readme.includes(`FX \`gateway/deepseek/deepseek-v4.1-flash-1214\` (\`${fx.effort}\`, runtime \`0.0.21\`)`), tier)
     }
     assert.match(readme, /The FX worker runtime puts an FX route first on scout, mechanic and worker;/)
     assert.deepEqual(ENABLED_POLICY.rootRoutes.expert.map(route => route.executor), ["pi", "pi", "pi"])

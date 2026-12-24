@@ -849,6 +849,17 @@ pure meet_forever(place: Str, mine: Str, other: Str) -> Str {
   "touch " + place + "/" + mine + "; i=0; while [ ! -e " + place + "/" + other + " ]; do i=$(expr $i + 1); [ $i -gt 100 ] && exit 1; sleep 0.1; done"
 }
 
+proc changed_starts_the_costliest_check_first() -> Result[Unit, Error] {
+  let root = repository("checks-run-costly-first")?
+  let directory = fresh("checks-costly-first-sink")?
+  let log = fp"{fresh("checks-costly-first-log")?}/log"
+  let selected = [covering_a("cheapone", "echo cheap >> " + log.display()), covering_a("swarm", "echo swarm >> " + log.display())]
+  fp"{root}/a.txt".write("two\n")?
+  xsh_test.same_int("exit code", changed_run(root, selected, 1, false, directory)?, 0)?
+  xsh_test.same("start order", contents(log)?.fields().join(separator: " "), "swarm cheap")?
+  xsh_test.same("output", contents(fp"{directory}/out")?, "cheapone: exit 0\nswarm: exit 0\n")
+}
+
 proc changed_reports_progress_on_stderr_as_checks_finish() -> Result[Unit, Error] {
   let root = repository("checks-run-progress")?
   let directory = fresh("checks-progress-sink")?
@@ -1016,6 +1027,7 @@ proc dispatch(name: Str) -> Result[Unit, Error] {
     "changed-from-several-bases-keeps-paths-that-differ-from-all" => changed_from_several_bases_keeps_paths_that_differ_from_all()
     "changed-reuses-a-pass-on-the-same-tree-and-reruns-failures" => changed_reuses_a_pass_on_the_same_tree_and_reruns_failures()
     "changed-runs-independent-checks-at-the-same-time" => changed_runs_independent_checks_at_the_same_time()
+    "changed-starts-the-costliest-check-first" => changed_starts_the_costliest_check_first()
     "changed-reports-progress-on-stderr-as-checks-finish" => changed_reports_progress_on_stderr_as_checks_finish()
     "a-cancelled-staged-change-is-planned-and-reported" => a_cancelled_staged_change_is_planned_and_reported()
     "a-staged-rename-and-a-cancelled-unstaged-edit-are-selected" => a_staged_rename_and_a_cancelled_unstaged_edit_are_selected()
@@ -1080,6 +1092,7 @@ const CASES = ["workflow-lint-checks-follow-sources-and-workflow-changes",
          "changed-from-several-bases-keeps-paths-that-differ-from-all",
          "changed-reuses-a-pass-on-the-same-tree-and-reruns-failures",
          "changed-runs-independent-checks-at-the-same-time",
+         "changed-starts-the-costliest-check-first",
          "changed-reports-progress-on-stderr-as-checks-finish",
          "a-cancelled-staged-change-is-planned-and-reported",
          "a-staged-rename-and-a-cancelled-unstaged-edit-are-selected",
