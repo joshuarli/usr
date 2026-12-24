@@ -26,12 +26,12 @@ proc validate(data: List[sync_json_text.Token], partial: Bool) -> Result[Input, 
   let members = sync_json_text.members(data, 0)
   let keys = [member.key for member in members]
   if "blocked_by" in keys { return Err(invalid("blocked_by: change blockers with todo block and todo unblock")) }
-  let unknown = [key for key in keys if !(key in backlog.REQUIRED) and key != "design"]
+  let unknown = [key for key in keys if !(key in backlog.REQUIRED_NEW) and key != "design"]
   if !unknown.is_empty() {
     return Err(invalid("unknown field: " + unknown.join(separator: ", ")))
   }
   if !partial {
-    let missing = [key for key in backlog.REQUIRED if !(key in keys)]
+    let missing = [key for key in backlog.REQUIRED_NEW if !(key in keys)]
     if !missing.is_empty() { return Err(invalid("missing field: " + missing.join(separator: ", "))) }
   }
   var values: Map[Str] = {}

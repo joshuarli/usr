@@ -65,12 +65,12 @@ git -c init.templateDir= init -q "$project"
 git -C "$project" remote add origin https://example.invalid/example/standalone.git
 printf 'Prefix: TST\nNext: 1\n' > "$project/TODO.md"
 (cd "$project" && "$launcher" add --json - >/dev/null <<'JSON'
-{"priority":"P2","title":"Standalone fixture","area":"Workspace","where":"README","problem":"Fixture","recommendation":"Test the declared root","fix_with":"none","effort":"S"}
+{"priority":"P2","title":"Standalone fixture","area":"Workspace","where":"README","problem":"Fixture","recommendation":"Test the declared root","acceptance":"It passes.","fix_with":"none","effort":"S"}
 JSON
 )
 # P0 is the top priority: it is accepted, sorts first, and round-trips through check.
 (cd "$project" && "$launcher" add --json - >/dev/null <<'JSON'
-{"priority":"P0","title":"Owner priority fixture","area":"Workspace","where":"README","problem":"Fixture","recommendation":"Sort it first","fix_with":"none","effort":"S"}
+{"priority":"P0","title":"Owner priority fixture","area":"Workspace","where":"README","problem":"Fixture","recommendation":"Sort it first","acceptance":"It passes.","fix_with":"none","effort":"S"}
 JSON
 )
 (cd "$project" && "$launcher" check && "$launcher" fmt --check && "$launcher" list --json) > "$workspace/p0"

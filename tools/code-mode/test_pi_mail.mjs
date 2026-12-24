@@ -295,7 +295,7 @@ const results = {};
   // The todo CLI composes through a script's bash call: the id add returns feeds show and edit.
   const todoFile = join(cwd, "TODO.md");
   writeFileSync(todoFile, "Prefix: TST\nNext: 1\n");
-  const ticket = { priority: "P3", title: "Probe", area: "x", where: "a.py", problem: "p", recommendation: "r", fix_with: "f", effort: "S" };
+  const ticket = { priority: "P3", title: "Probe", area: "x", where: "a.py", problem: "p", recommendation: "r", acceptance: "c", fix_with: "f", effort: "S" };
   const composed = await run({ code: PRELUDE + [
     "const quote = s => \"'\" + s.replace(/'/g, \"'\\\\''\") + \"'\";",
     "const todo = async (args, input) => { const r = await tools.bash({ command: (input === undefined ? '' : 'printf %s ' + quote(JSON.stringify(input)) + ' | ') + 'todo ' + args }); return { exit: r.exit_code, body: r.exit_code === 0 ? JSON.parse(r.output) : r.output }; };",
