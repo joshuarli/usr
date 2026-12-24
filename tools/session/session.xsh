@@ -156,6 +156,7 @@ proc window_options(words: List[Str], usage: Str, help_text: Str, valued: List[S
       break
     }
     if json_flag and word == "--json" {
+      if as_json { return Settled(Usage(usage, "argument --json: given twice")) }
       as_json = true
       continue
     }
@@ -170,6 +171,7 @@ proc window_options(words: List[Str], usage: Str, help_text: Str, valued: List[S
       } else {
         value = word.byte_slice(name.byte_len() + 1)
       }
+      if name in given { return Settled(Usage(usage, f"argument {name}: given twice")) }
       if name == "--match" { literals += [value] } else { given[name] = value }
       continue
     }
@@ -203,7 +205,11 @@ proc parse_cost(words: List[Str]) -> Parsed {
     Settled(outcome) => { return outcome }
     Given(found) => found
   }
-  if options.positionals != ["claude"] { return Usage(help.COST_USAGE, "expected one store (choose from 'claude')") }
+  let positionals = options.positionals
+  if positionals.len() != 1 { return Usage(help.COST_USAGE, "expected one store") }
+  if harness_of(positionals[0]) != transcript.Claude {
+    return Usage(help.COST_USAGE, f"argument agent: invalid choice: {quoted(positionals[0])} (choose from 'claude')")
+  }
   if "--since" not in options.given { return Usage(help.COST_USAGE, "the following arguments are required: --since") }
   Cost(Spending(home: named(options.given, "--home"), since: options.given["--since"], end: named(options.given, "--until"),
                 as_json: options.as_json))

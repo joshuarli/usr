@@ -144,7 +144,8 @@ proc cost_counts_each_call_once_and_weights_it() -> Result[Unit, Error] {
   let empty = tool(home, ["cost", "claude", "--since", "2027-01-01T00:00:00Z"])?
   expect(empty.code == 0 and empty.out == "no model calls in this window\n", "empty window: " + empty.out + empty.err)?
   for refused in [["cost", "claude"], ["cost", "codex", "--since", "2026-12-20T16:54:58Z"], ["cost", "claude", "--since", "yesterday"],
-                  ["cost", "claude", "--since", "2026-12-20T16:54:58Z", "--match", "x"]] {
+                  ["cost", "claude", "--since", "2026-12-20T16:54:58Z", "--match", "x"],
+                  [@window, "--since", "2026-12-20T16:54:58Z"], [@window, "--json", "--json"]] {
     expect(tool(home, refused)?.code == 2, refused.join(separator: " "))?
   }
   Ok()
