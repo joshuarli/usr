@@ -86,7 +86,7 @@ export pure reflink_refusal(home: Path, reason: Str) -> Str {
 ## Why a root filesystem other than XFS is refused: reflink-enabled XFS is the
 ## provisioning invariant, so a non-XFS root is rejected before any change.
 export pure rootfs_refusal(rootfs: Str) -> Str {
-  if rootfs == "xfs" { "" } else { f"root filesystem is {rootfs}, not xfs; reinstall Alpine with an XFS root: ROOTFS=xfs MKFS_OPTS_ROOT='-m reflink=1' (see README)" }
+  if rootfs == "xfs" { "" } else { f"root filesystem is {rootfs}, not xfs; on a fresh ext4 install host/setup.sh can convert it; otherwise reinstall Alpine with an XFS root: ROOTFS=xfs MKFS_OPTS_ROOT='-m reflink=1' (see README)" }
 }
 
 ## The filesystem type mounted at /, or "" when /proc/mounts has no root entry.

@@ -34,7 +34,8 @@ The root filesystem must be XFS with reflinks. Git worktrees share
 unchanged files with copy-on-write clones, and ext4 cannot share file
 extents. Preflight requires an `xfs` root and probes the home directory's
 filesystem with `FICLONE`, refusing before any package or repository change
-when either fails. An existing ext4 install has to be reinstalled.
+when either fails. `setup.sh` can [convert a fresh ext4 install](#convert-a-fresh-ext4-install);
+any other install has to be reinstalled.
 
 Choose:
 
@@ -61,6 +62,58 @@ with `edge/main` and `edge/community`, run `doas apk update` and
 `doas reboot` before running `install.sh`. The switch to edge is one-way, and
 packages follow the rolling branch.
 
+### Convert a fresh ext4 install
+
+For a machine that came with Alpine on ext4, such as a cloud image that
+`setup-alpine` made. Prefer the live ISO where you can boot one, and use this
+only while the machine holds nothing you cannot lose. Name the root device to
+allow it; on a terminal, `setup.sh` asks for the name instead:
+
+```sh
+wget -O - https://17166969.xyz/setup.sh | CONVERT_ROOT=/dev/vda3 sh
+reboot
+wget -O - https://17166969.xyz/setup.sh | sh
+```
+
+The first run prepares the conversion, the restart does it, and the last run
+gives the swap partition back and provisions as usual. The restart needs no
+network and shows its progress on the console.
+
+It accepts the layout that `setup-alpine` makes on one disk, on x86_64 and
+aarch64: an ext4 root, one active swap partition, and an EFI system partition
+at `/boot/efi` or, with a BIOS, an ext4 `/boot`. Anything else is refused before
+the first change: LVM, encryption, RAID, other mounted partitions, root mount
+options that are not the installer's, a swap partition too small for the copy, or a
+root partition too small for XFS. The partitions and their UUIDs stay the same.
+
+How it survives an interruption:
+
+1. `xfs-root.sh stage` turns the swap partition into a recovery filesystem with a
+   boot environment on it, keeps the boot files there, and as its last step makes
+   the machine start that environment.
+2. The environment copies the root to the recovery filesystem with owners, modes,
+   hard links, ACLs, extended attributes and capabilities, compares the copy with
+   the root, and records the copy's SHA-256. Only then does it format the root as XFS,
+   restore the files, compare them again, and rebuild the initramfs and boot menu.
+3. Its last step puts back boot files that start the new root. Until then every start of
+   the machine comes back to the environment, which starts over from the root if it is
+   still whole and from the copy if it is not.
+
+If a step fails, the environment puts the ext4 root and the boot files back and
+starts the old system; the next `setup.sh` run says why. Its boot menu has the
+same as a second entry on UEFI machines, for three seconds. If neither filesystem can
+be put in place, it keeps the copy and opens a shell on the console, so have
+console access before converting a remote machine. The copy is on the same disk: it
+protects against a power cut or a failed step, not against a disk that dies.
+
+The recovery copy stays until the next `setup.sh` run finds the system running from
+XFS, and the machine has no swap until then.
+
+`sh tests/xfs-root-vm.sh` converts real installs in QEMU: with the power cut in each
+phase, with a step that fails, and then provisions the result. It needs the network
+and a clean checkout. `VM_ARCH=x86_64` and `VM_FIRMWARE=bios` select the other
+machines.
+
 ## 2. Provision
 
 ```sh
@@ -69,7 +122,7 @@ wget -O - https://17166969.xyz/setup.sh | sh
 
 `setup.sh` detects Alpine and refuses anywhere else; on a live ISO it installs
 instead of provisioning (above). On an installed system it requires an XFS
-root before changing anything. On a stable release it
+root before changing anything, or prepares the conversion you asked for. On a stable release it
 switches the repositories to edge, upgrades the system, and replaces
 `linux-lts` with `linux-stable` where needed, then stops and asks you to reboot
 and rerun the command. Repeat any `INSTALL_MODE`, `USER_NAME`, or `TS_AUTHKEY`
@@ -621,7 +674,7 @@ host must be rebooted.
 
 ## Not managed
 
-Disks, partitions, filesystems, encryption, bootloader (apart from the TSC
+Disks, partitions, filesystems (apart from [converting a fresh ext4 root](#convert-a-fresh-ext4-install)), encryption, bootloader (apart from the TSC
 and root discard kernel options and regenerating its menu), kernel, initramfs, EFI,
 Secure Boot, networking, DNS, passwords, root account, SSH server configuration,
 authorized keys and SSH keys other than the generated GitHub key, audio routing
