@@ -1,10 +1,11 @@
 /** The bridge's reading of the model policy: route order at admission, and what each executor needs from a pin. */
-import { BANNED_MODELS, FX_NATIVE, FX_TIER_MODELS, FX_WORKER_TARGETS, GO_TIER_MODELS } from "./policy-data.generated.ts"
+import { BANNED_MODELS, FX_GATEWAY_TIER_MODELS, FX_NATIVE, FX_TIER_MODELS, FX_WORKER_TARGETS, GO_TIER_MODELS } from "./policy-data.generated.ts"
 import { HARNESS_SWITCHES, bridgeEnabled, bridgePiProviderEnabled, codexBridgeWorkerEnabled, fxWorkerEnabled, type HarnessSwitches } from "./harnesses.ts"
 import type { Effort } from "./tier-policy.ts"
 
 export {
-  BANNED_MODELS, CODEX_TIER_MODELS, FX_NATIVE, FX_TIER_MODELS, FX_WORKER_RUNTIME_VERSION, FX_WORKER_TARGETS, NATIVE_FALLBACK, ROOT_PLANS,
+  BANNED_MODELS, CODEX_TIER_MODELS, FX_GATEWAY_TIER_MODELS, FX_NATIVE, FX_TIER_MODELS, FX_WORKER_RUNTIME_VERSION, FX_WORKER_TARGETS,
+  NATIVE_FALLBACK, ROOT_PLANS,
 } from "./policy-data.generated.ts"
 export type { Effort } from "./tier-policy.ts"
 export type Executor = "codex" | "pi" | "fx"
@@ -12,7 +13,9 @@ export type CliExecutor = Exclude<Executor, "pi">
 export type CliPin = { readonly model: string; readonly effort: Effort }
 /** The shape of any persisted FX version, so a record admitted under an earlier release stays readable. */
 export const FX_VERSION = /^\d{1,4}\.\d{1,4}\.\d{1,4}$/
-export type FxWorkerPin = CliPin & { readonly provider: "opencode-go"; /** The FX release this pin was admitted under; only FX_WORKER_RUNTIME_VERSION can start or resume. */ readonly runtimeVersion: string }
+export const FX_GATEWAY_PROVIDER = FX_GATEWAY_TIER_MODELS.scout.provider
+/** FX worker providers: the OpenCode Go custom connection, or FX's built-in Vercel AI Gateway provider. */
+export type FxWorkerPin = CliPin & { readonly provider: "opencode-go" | typeof FX_GATEWAY_PROVIDER; /** The FX release this pin was admitted under; only FX_WORKER_RUNTIME_VERSION can start or resume. */ readonly runtimeVersion: string }
 export type PiSelection = { readonly providerID: string; readonly id: string; readonly variant: Effort }
 export type PiDestinations = readonly [PiSelection, ...PiSelection[]]
 export type Route =
@@ -25,6 +28,8 @@ export type RootPlan = {
   readonly pi: PiDestinations
   readonly codex: CliPin
   readonly fx?: FxWorkerPin
+  /** FX on the Vercel Token Pass gateway, after the OpenCode Go FX route. */
+  readonly fxGateway?: FxWorkerPin
   /** Terminal paid route, attempted only after every included route is unavailable and before any edit. */
   readonly terminal?: PiSelection
 }
@@ -49,16 +54,19 @@ function piRoute(pin: PiSelection) {
 export function selectedPlan(plan: AdmissionPlan, switches: HarnessSwitches = HARNESS_SWITCHES) {
   if (plan.kind !== "codex-last" || !plan.fx || !fxWorkerEnabled(switches)) return plan
   const pi: PiDestinations = [plan.pi[0], ...plan.pi.slice(1), ...(plan.terminal ? [plan.terminal] : [])]
-  return { kind: "fx-fallback" as const, fx: plan.fx, codex: plan.codex, pi }
+  return { kind: "fx-fallback" as const, fx: plan.fx, ...(plan.fxGateway ? { fxGateway: plan.fxGateway } : {}), codex: plan.codex, pi }
 }
 
 export function routesOf(plan: AdmissionPlan, switches: HarnessSwitches = HARNESS_SWITCHES): readonly Route[] {
   if (!bridgeEnabled(switches)) return []
   const selected = selectedPlan(plan, switches)
   if (selected.kind === "fx-fallback") return ([
-    { executor: "fx", ...selected.fx }, { executor: "codex", ...selected.codex }, ...selected.pi.map(piRoute),
+    { executor: "fx", ...selected.fx },
+    ...(selected.fxGateway ? [{ executor: "fx", ...selected.fxGateway } as Route] : []),
+    { executor: "codex", ...selected.codex }, ...selected.pi.map(piRoute),
   ] satisfies Route[]).filter(route => route.executor === "pi" ? bridgePiProviderEnabled(route.providerID, switches)
-    : route.executor === "fx" ? fxWorkerEnabled(switches) : codexBridgeWorkerEnabled(switches))
+    : route.executor === "fx" ? fxWorkerEnabled(switches) && (route.provider === FX_GATEWAY_PROVIDER ? switches["vercel-token-pass"] : true)
+    : codexBridgeWorkerEnabled(switches))
   const configured: Route[] = plan.kind === "pi-only" ? plan.pi.map(piRoute) : [
     ...plan.pi.map(piRoute),
     { executor: "codex", ...plan.codex },

@@ -1,4 +1,4 @@
-import { makeWorkerBridge } from "./harness-fixtures.ts"
+import { makeWorkerBridge, scratchTmpdir } from "./harness-fixtures.ts"
 import test from "node:test"
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
@@ -13,7 +13,7 @@ function git(cwd: string, ...args: string[]): string {
   return execFileSync("git", ["-C", cwd, ...args], { encoding: "utf8" }).trim()
 }
 function fixture() {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "usr-oc-")))
+  const root = realpathSync(mkdtempSync(join(scratchTmpdir(), "usr-oc-")))
   git(root, "init", "-q")
   git(root, "config", "user.email", "test@example.com")
   git(root, "config", "user.name", "Test")

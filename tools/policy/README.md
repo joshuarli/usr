@@ -12,8 +12,8 @@ guards read the switches directly. `opencode-go` controls the headless provider
 independently of the native `opencode` harness, while `pi` disables all SDK lanes.
 No enabled route means a blocked tier; generation never invents a replacement.
 `fx-worker` is an independent feature switch for the FX worker runtime:
-with `fx`, `opencode-go` and `fx-worker` enabled, admission puts FX first on
-`scout`, `mechanic` and `worker`, followed by Codex, Pi OpenCode Go, Pi Vercel Token Pass and the
+with `fx`, `opencode-go` and `fx-worker` enabled, admission puts FX on OpenCode Go first on
+`scout`, `mechanic` and `worker`, followed by FX on the Vercel Token Pass gateway (while `vercel-token-pass` is on), Codex, Pi OpenCode Go, Pi Vercel Token Pass and the
 terminal OpenRouter route. It is on by
 default; with `fx-worker: false`, generated routes match the Codex/Pi ladder.
 `expert` is always Pi-only: it admits OpenCode Go Max, then Token Pass Max, then the terminal OpenRouter Max route in order. The `vercel-token-pass` switch independently controls the native Gateway provider for managed delegation; credentials must be the dedicated restricted key. `fx-worker` governs admission only: admitted FX

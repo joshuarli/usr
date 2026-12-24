@@ -137,15 +137,15 @@
 {"name":"openrouter routing weakened","changes":[["set","nativePi.openRouterRouting.zdr",false]],"rejects":"OpenRouter routing"}
 {"name":"FX scout worker route model","changes":[["set","rootRoutes.scout.fx.model","fixture-model"]]}
 {"name":"FX scout worker route effort","changes":[["other-effort","rootRoutes.scout.fx.effort"]]}
-{"name":"FX scout worker route provider","changes":[["set","rootRoutes.scout.fx.provider","openrouter"]]}
+{"name":"FX scout worker route provider","changes":[["set","rootRoutes.scout.fx.provider","gateway"]]}
 {"name":"FX scout worker route runtime","changes":[["set","rootRoutes.scout.fx.runtimeVersion","9.9.9"]]}
 {"name":"FX mechanic worker route model","changes":[["set","rootRoutes.mechanic.fx.model","fixture-model"]]}
 {"name":"FX mechanic worker route effort","changes":[["other-effort","rootRoutes.mechanic.fx.effort"]]}
-{"name":"FX mechanic worker route provider","changes":[["set","rootRoutes.mechanic.fx.provider","openrouter"]]}
+{"name":"FX mechanic worker route provider","changes":[["set","rootRoutes.mechanic.fx.provider","gateway"]]}
 {"name":"FX mechanic worker route runtime","changes":[["set","rootRoutes.mechanic.fx.runtimeVersion","9.9.9"]]}
 {"name":"FX worker worker route model","changes":[["set","rootRoutes.worker.fx.model","fixture-model"]]}
 {"name":"FX worker worker route effort","changes":[["other-effort","rootRoutes.worker.fx.effort"]]}
-{"name":"FX worker worker route provider","changes":[["set","rootRoutes.worker.fx.provider","openrouter"]]}
+{"name":"FX worker worker route provider","changes":[["set","rootRoutes.worker.fx.provider","gateway"]]}
 {"name":"FX worker worker route runtime","changes":[["set","rootRoutes.worker.fx.runtimeVersion","9.9.9"]]}
 {"name":"FX protocol","changes":[["set","fx.protocol","invalid-protocol"]],"rejects":"unknown wire string \"invalid-protocol\""}
 {"name":"FX base URL","changes":[["set","fx.baseUrl","https://fixture.example/v1"]]}

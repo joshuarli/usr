@@ -285,9 +285,11 @@ proc fx_worker_route(f: Fixture) -> Result[Unit, Error] {
   let efforts: Map[Str] = {scout: "low", mechanic: "high", worker: "high"}
   for tier in LOWER {
     let order = [executor(route) for route in policy.routes[tier]]
-    xsh_test.expect(order == ["fx", "codex", "opencode-go", "vercel-ai-gateway", "openrouter"], f"{tier}: {order.join(", ")}")?
+    xsh_test.expect(order == ["fx", "fx", "codex", "opencode-go", "vercel-ai-gateway", "openrouter"], f"{tier}: {order.join(", ")}")?
     same_json(tier, at(exported, ["rootRoutes", tier, 0]), {executor: "fx", provider: "opencode-go", model: "deepseek-v4.1-flash", effort: efforts[tier], runtimeVersion: "0.0.21"})?
     xsh_test.has(tier, readme, f"FX `opencode-go/deepseek-v4.1-flash` (`{efforts[tier]}`, runtime `0.0.21`)")?
+    same_json(tier, at(exported, ["rootRoutes", tier, 1]), {executor: "fx", provider: "gateway", model: "deepseek/deepseek-v4.1-flash-1214", effort: efforts[tier], runtimeVersion: "0.0.21"})?
+    xsh_test.has(tier, readme, f"FX `gateway/deepseek/deepseek-v4.1-flash-1214` (`{efforts[tier]}`, runtime `0.0.21`)")?
   }
   xsh_test.has("readme", readme, "The FX worker runtime puts an FX route first on scout, mechanic and worker;")?
   xsh_test.expect([executor(route) for route in policy.routes["expert"]] == ["opencode-go", "vercel-ai-gateway", "openrouter"], "expert routes")?

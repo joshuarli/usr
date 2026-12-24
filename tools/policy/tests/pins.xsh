@@ -25,7 +25,7 @@ pure ladder(lower: Str, expert: Str) -> Map[Str] {
 }
 
 pure executor(route: data.Route) -> Str {
-  match route { data.CodexRoute(_) => "codex", data.FxRoute(_) => "fx", data.PiRoute(pin) => f"{pin.providerID}" }
+  match route { data.CodexRoute(_) => "codex", data.FxRoute(pin) => f"fx:{pin.provider}", data.PiRoute(pin) => f"{pin.providerID}" }
 }
 
 pure model_of(route: data.Route) -> Str {
@@ -48,8 +48,8 @@ proc exact(label: Str, policy: data.Policy, path: List[Any], expected: Str) -> R
 
 proc routes_follow_switches() -> Result[Unit, Error] {
   let cases: List[RouteCase] = [
-    RouteCase(name: "everything on", off: [], expected: ladder("fx codex opencode-go vercel-ai-gateway openrouter", "opencode-go vercel-ai-gateway openrouter")),
-    RouteCase(name: "no Token Pass", off: [.VercelTokenPass], expected: ladder("fx codex opencode-go openrouter", "opencode-go openrouter")),
+    RouteCase(name: "everything on", off: [], expected: ladder("fx:opencode-go fx:gateway codex opencode-go vercel-ai-gateway openrouter", "opencode-go vercel-ai-gateway openrouter")),
+    RouteCase(name: "no Token Pass", off: [.VercelTokenPass], expected: ladder("fx:opencode-go codex opencode-go openrouter", "opencode-go openrouter")),
     RouteCase(name: "no fx-worker", off: [.VercelTokenPass, .FxWorker], expected: GO_LADDER),
     RouteCase(name: "no FX runtime", off: [.VercelTokenPass, .Fx], expected: GO_LADDER),
     RouteCase(name: "no native OpenCode", off: [.VercelTokenPass, .FxWorker, .OpenCode], expected: GO_LADDER),
@@ -72,7 +72,7 @@ proc routes_follow_switches() -> Result[Unit, Error] {
 }
 
 proc routes_are_exact() -> Result[Unit, Error] {
-  let policy = fixture.without([.VercelTokenPass])
+  let policy = fixture.enabled()
   let ladders = [
     LadderCase(tier: "scout", go: .Low, codex: "gpt-6-luna", codex_effort: .Medium, paid: .Off),
     LadderCase(tier: "mechanic", go: .High, codex: "gpt-6-luna", codex_effort: .High, paid: .Low),
@@ -80,14 +80,16 @@ proc routes_are_exact() -> Result[Unit, Error] {
   ]
   for item in ladders {
     let expected = [
-      data.FxRoute(data.FxPin(provider: .GoProvider, model: "deepseek-v4.1-flash", effort: item.go, runtimeVersion: "0.0.21")),
+      data.FxRoute(data.FxPin(provider: .FxGo, model: "deepseek-v4.1-flash", effort: item.go, runtimeVersion: "0.0.21")),
+      data.FxRoute(data.FxPin(provider: .FxGateway, model: "deepseek/deepseek-v4.1-flash-1214", effort: item.go, runtimeVersion: "0.0.21")),
       data.CodexRoute(data.ModelPin(model: item.codex, effort: item.codex_effort)),
       data.PiRoute(data.PiPin(providerID: .GoProvider, id: "deepseek-v4.1-flash", variant: item.go)),
+      data.PiRoute(data.PiPin(providerID: .GatewayProvider, id: "deepseek/deepseek-v4.1-flash-1214", variant: item.paid)),
       data.PiRoute(data.PiPin(providerID: .OpenRouterProvider, id: "deepseek/deepseek-v4.1-flash-1214", variant: item.paid)),
     ]
     xsh_test.expect(policy.routes[item.tier] == expected, f"{item.tier} routes changed")?
   }
-  exact("expert", fixture.enabled(), ["rootRoutes", "expert"], r"""
+  exact("expert", policy, ["rootRoutes", "expert"], r"""
 [{"executor":"pi","providerID":"opencode-go","model":"deepseek-v4.1-flash","effort":"max"},
  {"executor":"pi","providerID":"vercel-ai-gateway","model":"deepseek/deepseek-v4.1-flash-1214","effort":"max"},
  {"executor":"pi","providerID":"openrouter","model":"deepseek/deepseek-v4.1-flash-1214","effort":"max"}]
@@ -96,6 +98,11 @@ proc routes_are_exact() -> Result[Unit, Error] {
 {"scout":{"provider":"opencode-go","model":"deepseek-v4.1-flash","effort":"low","runtimeVersion":"0.0.21"},
  "mechanic":{"provider":"opencode-go","model":"deepseek-v4.1-flash","effort":"high","runtimeVersion":"0.0.21"},
  "worker":{"provider":"opencode-go","model":"deepseek-v4.1-flash","effort":"high","runtimeVersion":"0.0.21"}}
+""")?
+  exact("FX gateway tiers", policy, ["fxWorker", "gatewayTiers"], r"""
+{"scout":{"provider":"gateway","model":"deepseek/deepseek-v4.1-flash-1214","effort":"low","runtimeVersion":"0.0.21"},
+ "mechanic":{"provider":"gateway","model":"deepseek/deepseek-v4.1-flash-1214","effort":"high","runtimeVersion":"0.0.21"},
+ "worker":{"provider":"gateway","model":"deepseek/deepseek-v4.1-flash-1214","effort":"high","runtimeVersion":"0.0.21"}}
 """)?
   xsh_test.expect(policy.pins.fxWorker.targets.keys() == ["darwin-arm64", "linux-arm64", "linux-x64"], "the FX targets changed")
 }

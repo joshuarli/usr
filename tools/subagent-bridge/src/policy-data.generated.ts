@@ -293,6 +293,26 @@ export const FX_TIER_MODELS = {
     "runtimeVersion": "0.0.21"
   }
 } as const
+export const FX_GATEWAY_TIER_MODELS = {
+  "scout": {
+    "provider": "gateway",
+    "model": "deepseek/deepseek-v4.1-flash-1214",
+    "effort": "low",
+    "runtimeVersion": "0.0.21"
+  },
+  "mechanic": {
+    "provider": "gateway",
+    "model": "deepseek/deepseek-v4.1-flash-1214",
+    "effort": "high",
+    "runtimeVersion": "0.0.21"
+  },
+  "worker": {
+    "provider": "gateway",
+    "model": "deepseek/deepseek-v4.1-flash-1214",
+    "effort": "high",
+    "runtimeVersion": "0.0.21"
+  }
+} as const
 export const FX_WORKER_RUNTIME_VERSION = "0.0.21" as const
 export const FX_WORKER_TARGETS = {
   "darwin-arm64": {
@@ -440,6 +460,12 @@ export const ROOT_PLANS = {
       "effort": "low",
       "runtimeVersion": "0.0.21"
     },
+    "fxGateway": {
+      "provider": "gateway",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "effort": "low",
+      "runtimeVersion": "0.0.21"
+    },
     "terminal": {
       "providerID": "openrouter",
       "id": "deepseek/deepseek-v4.1-flash-1214",
@@ -470,6 +496,12 @@ export const ROOT_PLANS = {
       "effort": "high",
       "runtimeVersion": "0.0.21"
     },
+    "fxGateway": {
+      "provider": "gateway",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "effort": "high",
+      "runtimeVersion": "0.0.21"
+    },
     "terminal": {
       "providerID": "openrouter",
       "id": "deepseek/deepseek-v4.1-flash-1214",
@@ -497,6 +529,12 @@ export const ROOT_PLANS = {
     "fx": {
       "provider": "opencode-go",
       "model": "deepseek-v4.1-flash",
+      "effort": "high",
+      "runtimeVersion": "0.0.21"
+    },
+    "fxGateway": {
+      "provider": "gateway",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
       "effort": "high",
       "runtimeVersion": "0.0.21"
     },
