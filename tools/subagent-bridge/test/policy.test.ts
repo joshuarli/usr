@@ -8,7 +8,7 @@ import {
 import { HARNESS_SWITCHES } from "../src/harnesses.ts"
 import { GO_TIER_MODELS, FX_TIER_TOOLS, FX_TOOL_NAMES, PI_MODEL_ALLOWLIST, TIER_TOOLS, isTier, BRIDGE_TIERS } from "../src/tier-policy.ts"
 
-test("root admission keeps ordered lower-tier fallback and gives expert only the OpenRouter Max route", () => {
+test("root admission keeps ordered lower-tier fallback and orders expert Go, Token Pass, then OpenRouter Max", () => {
   const enabled = { ...HARNESS_SWITCHES, "vercel-token-pass": false, "subagent-bridge": true, "codex-bridge-worker": true, "fx-worker": false }
   assert.deepEqual(routesOf(ROOT_PLANS.scout, enabled).map(route => route.executor), ["pi", "codex", "pi"])
   assert.deepEqual(routesOf(ROOT_PLANS.mechanic, enabled).map(route => route.executor), ["pi", "codex", "pi"])
@@ -20,12 +20,25 @@ test("root admission keeps ordered lower-tier fallback and gives expert only the
     assert.deepEqual(routes.at(-1), { executor: "pi", providerID: "openrouter", model: "deepseek/deepseek-v4.1-flash-1214", effort: { scout: "off", mechanic: "low", worker: "high" }[tier] })
     assert.deepEqual(routesOf(ROOT_PLANS[tier], { ...enabled, openrouter: false }).map(route => route.executor), ["pi", "codex"])
   }
-  assert.deepEqual(ROOT_PLANS.expert, { kind: "pi-only", pi: [{ providerID: "vercel-ai-gateway", id: "deepseek/deepseek-v4.1-flash-1214", variant: "max" }, { providerID: "openrouter", id: "deepseek/deepseek-v4.1-flash-1214", variant: "max" }] })
+  assert.deepEqual(ROOT_PLANS.expert, {
+    kind: "pi-only",
+    pi: [
+      { providerID: "opencode-go", id: "deepseek-v4.1-flash", variant: "max" },
+      { providerID: "vercel-ai-gateway", id: "deepseek/deepseek-v4.1-flash-1214", variant: "max" },
+    ],
+    terminal: { providerID: "openrouter", id: "deepseek/deepseek-v4.1-flash-1214", variant: "max" },
+  })
   assert.deepEqual(policyForHarnesses(enabled).rootRoutes.expert, [
+    { executor: "pi", providerID: "opencode-go", model: "deepseek-v4.1-flash", effort: "max" },
     { executor: "pi", providerID: "openrouter", model: "deepseek/deepseek-v4.1-flash-1214", effort: "max" },
   ])
-  assert.deepEqual(policyForHarnesses({ ...enabled, openrouter: false }).rootRoutes.expert,
-    [])
+  assert.deepEqual(policyForHarnesses({ ...enabled, openrouter: false }).rootRoutes.expert, [
+    { executor: "pi", providerID: "opencode-go", model: "deepseek-v4.1-flash", effort: "max" },
+  ])
+  assert.deepEqual(policyForHarnesses({ ...enabled, "opencode-go": false, "vercel-token-pass": true }).rootRoutes.expert, [
+    { executor: "pi", providerID: "vercel-ai-gateway", model: "deepseek/deepseek-v4.1-flash-1214", effort: "max" },
+    { executor: "pi", providerID: "openrouter", model: "deepseek/deepseek-v4.1-flash-1214", effort: "max" },
+  ])
   assert.equal(isTier("god"), false)
   assert.deepEqual([...BRIDGE_TIERS], ["scout", "mechanic", "worker", "expert"])
   for (const tier of ["scout", "mechanic", "worker"] as const) {
@@ -50,7 +63,8 @@ test("FX worker routes stay off unless both FX and fx-worker are enabled and are
     assert.deepEqual(policyForHarnesses(enabled).rootRoutes[tier], routes)
   }
   for (const switches of [base, enabled]) {
-    assert.deepEqual(routesOf(ROOT_PLANS.expert, switches).map(route => route.executor), ["pi"])
+    assert.deepEqual(routesOf(ROOT_PLANS.expert, switches).map(route => route.executor), ["pi", "pi"])
+    assert.deepEqual(routesOf(ROOT_PLANS.expert, switches).map(route => route.executor === "pi" ? route.providerID : null), ["opencode-go", "openrouter"])
     assert.ok(!routesOf(ROOT_PLANS.expert, switches).some(route => route.executor === "fx"))
   }
   assert.deepEqual(FX_TIER_MODELS, {
@@ -287,6 +301,8 @@ test("Token Pass is included capacity before metered OpenRouter at every tier", 
   const switches = { ...HARNESS_SWITCHES, "subagent-bridge": true, "vercel-token-pass": true, "fx-worker": false, "codex-bridge-worker": false }
   for (const tier of BRIDGE_TIERS) {
     const routes = routesOf(ROOT_PLANS[tier], switches)
+    assert.deepEqual(routes.map(route => route.executor === "pi" ? route.providerID : route.executor),
+      ["opencode-go", "vercel-ai-gateway", "openrouter"])
     const gateway = routes.at(-2)
     assert.equal(gateway?.executor === "pi" ? gateway.providerID : null, "vercel-ai-gateway")
     const only = routesOf(ROOT_PLANS[tier], { ...switches, "opencode-go": false, openrouter: false })

@@ -16,7 +16,7 @@ with `fx`, `opencode-go` and `fx-worker` enabled, admission puts FX first on
 `scout`, `mechanic` and `worker`, followed by Codex, Pi OpenCode Go, Pi Vercel Token Pass and the
 terminal OpenRouter route. It is on by
 default; with `fx-worker: false`, generated routes match the Codex/Pi ladder.
-`expert` is always Pi-only. The `vercel-token-pass` switch independently controls the native Gateway provider for managed delegation; credentials must be the dedicated restricted key. `fx-worker` governs admission only: admitted FX
+`expert` is always Pi-only: it admits OpenCode Go Max, then Token Pass Max, then the terminal OpenRouter Max route in order. The `vercel-token-pass` switch independently controls the native Gateway provider for managed delegation; credentials must be the dedicated restricted key. `fx-worker` governs admission only: admitted FX
 sessions resume, steer and continue while `fx` and `opencode-go` stay enabled.
 
 `subagent-bridge` is an independent feature switch. When false, it
@@ -65,7 +65,7 @@ Root admission plans and native exceptions are authored in
 [`policy.ts`](../subagent-bridge/src/policy.ts): `ROOT_PLANS` holds one typed
 `RootPlan` per admitted bridge tier (`scout`, `mechanic`, `worker`: an ordered Pi list, Codex, the optional `fx-worker` route, and the terminal OpenRouter route), and `routesOf` derives the ordered route
 list that the JSON export, the tables and the MCP summary share after applying
-the harness switches. `expert` has two exact SDK Max routes and admission-only provider fallback; native parents keep their own expert lanes. Nested Pi pins, tool sets and
+the harness switches. `expert` has three exact SDK Max routes (OpenCode Go, Token Pass, then the terminal OpenRouter route) and admission-only provider fallback; native parents keep their own expert lanes. Nested Pi pins, tool sets and
 descendant ceilings are authored in
 [`tier-policy.ts`](../subagent-bridge/src/tier-policy.ts). The first module
 composes both domains into one pure `POLICY` value. Runtime code imports these

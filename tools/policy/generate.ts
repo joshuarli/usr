@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync, renameSync, unlinkSync, lstatSync, realpat
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { POLICY, DEVIN_FREE_MODEL, DEVIN_FUSION_MODEL, isBannedModel, fxConnection, type Route } from "../subagent-bridge/src/policy.ts"
-import { isTier, PI_RUN_DEADLINE_MS, FX_TOOL_NAMES, type Tier, type BridgeTier } from "../subagent-bridge/src/tier-policy.ts"
+import { isTier, PI_RUN_DEADLINE_MS, FX_TOOL_NAMES, OPENROUTER_PROVIDER_ID, type Tier, type BridgeTier } from "../subagent-bridge/src/tier-policy.ts"
 import { gateGenerate } from "./claim-gate.ts"
 import { HARNESS_IDS, bridgeEnabled as bridgeSwitchEnabled, harnessEnabled, HARNESS_LABELS, piProviderEnabled, type HarnessId } from "../subagent-bridge/src/harnesses.ts"
 import { CAPABILITY_STATUSES, capabilityDefinitions, capabilityEvidenceTable, capabilityTable } from "../subagent-bridge/src/capabilities.ts"
@@ -108,9 +108,12 @@ function bridgeEnabled(policy: Policy): boolean {
 }
 
 function expertSummary(policy: Policy): string {
-  const [expert, terminal] = policy.rootRoutes.expert
-  if (!expert) return `The ${code("expert")} bridge tier has no enabled route and is blocked. `
-  return `The ${code("expert")} tier admits only ${routeLabel(expert)}${terminal ? `, plus the terminal OpenRouter route ${routeLabel(terminal)} when the pinned lane cannot be admitted` : ""}; unavailable or exhausted capacity blocks the lane. `
+  const routes = policy.rootRoutes.expert
+  if (!routes.length) return `The ${code("expert")} bridge tier has no enabled route and is blocked. `
+  const labels = routes.map((route, index) => index === routes.length - 1 && route.executor === "pi" && route.providerID === OPENROUTER_PROVIDER_ID
+    ? `the terminal OpenRouter route ${routeLabel(route)}` : routeLabel(route))
+  const list = labels.length === 1 ? labels[0] : labels.slice(0, -1).join(", ") + ", then " + labels.at(-1)
+  return `The ${code("expert")} tier admits only ${list}; ${routes.length > 1 ? "later routes are admission-only, and " : ""}unavailable or exhausted capacity blocks the lane. `
 }
 
 function godScope(policy: Policy): string {
@@ -332,7 +335,7 @@ function expertGuidance(policy: Policy): string {
     (parents.length ? `Native-only ${conjunction(parents)} parents keep their configured expert agent. ` : "") +
     "Reserve the lane for exceptional architectural decisions and independent adversarial review. There is no bridge tier above expert. " +
     (policy.rootRoutes.expert.length > 1
-      ? "When the pinned lane cannot be admitted before any edit, its terminal OpenRouter route (the same preferred DeepSeek 1214 at max effort) may start the lane instead; never substitute any other model for a blocked expert lane."
+      ? "When the first pinned lane cannot be admitted before any edit, the next enabled pinned Max route may start the lane instead, with the terminal OpenRouter route last when enabled; never substitute any other model for a blocked expert lane."
       : "Never substitute a weaker model for a blocked expert lane.")
 }
 

@@ -263,7 +263,9 @@ test("the enabled FX worker route comes first, ahead of Codex and Pi, with its p
       assert.ok(readme.includes(`FX \`opencode-go/deepseek-v4.1-flash\` (\`${fx.effort}\`, runtime \`0.0.21\`)`), tier)
     }
     assert.match(readme, /The FX worker runtime puts an FX route first on scout, mechanic and worker;/)
-    assert.deepEqual(ENABLED_POLICY.rootRoutes.expert.map(route => route.executor), ["pi", "pi"])
+    assert.deepEqual(ENABLED_POLICY.rootRoutes.expert.map(route => route.executor), ["pi", "pi", "pi"])
+    assert.deepEqual(ENABLED_POLICY.rootRoutes.expert.map(route => route.executor === "pi" ? route.providerID : null),
+      ["opencode-go", "vercel-ai-gateway", "openrouter"])
     const json = JSON.parse(outputs.find(output => output.path === JSON_PATH)!.content)
     assert.deepEqual(json.rootRoutes.worker[0], ENABLED_POLICY.rootRoutes.worker[0])
     assert.deepEqual(json.fxWorker.targets, POLICY.fxWorker.targets)
@@ -616,9 +618,19 @@ const dimensions: Dimension[] = [
       p.rootRoutes[tier].find(route => route.executor === "pi" && route.providerID === "opencode-go")!.model = FIXTURE_MODEL
     } },
   ]),
-  { name: "expert Token Pass route model", mutate: p => { p.rootRoutes.expert[0].model = FIXTURE_MODEL } },
-  { name: "expert OpenRouter route model", mutate: p => { p.rootRoutes.expert.at(-1)!.model = FIXTURE_MODEL } },
-  { name: "expert OpenRouter route effort", mutate: p => { p.rootRoutes.expert[0].effort = "xhigh" } },
+  ...([
+    ["OpenCode Go", "opencode-go"],
+    ["Token Pass", "vercel-ai-gateway"],
+    ["OpenRouter", "openrouter"],
+  ] as const).flatMap(([label, provider]) => [
+    { name: "expert " + label + " route model", mutate: (p: MutablePolicy) => {
+      p.rootRoutes.expert.find(route => route.executor === "pi" && route.providerID === provider)!.model = FIXTURE_MODEL
+    } },
+    { name: "expert " + label + " route effort", mutate: (p: MutablePolicy) => {
+      const route = p.rootRoutes.expert.find(candidate => candidate.executor === "pi" && candidate.providerID === provider)!
+      route.effort = otherEffort(route.effort)
+    } },
+  ]),
 
   ...(["scout", "mechanic", "worker"] as const).flatMap(tier => [
     { name: "terminal " + tier + " model", mutate: (p: MutablePolicy) => { p.rootRoutes[tier].at(-1)!.model = FIXTURE_MODEL } },

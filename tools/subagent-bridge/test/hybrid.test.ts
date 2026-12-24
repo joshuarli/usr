@@ -238,17 +238,39 @@ test("writer prompts permit publishing only the assigned lane branch", async () 
   } finally { f.close() }
 })
 
-test("expert stays on its OpenRouter Max route; Devin is never admitted", async () => {
+test("expert prefers OpenCode Go Max and never admits Devin", async () => {
   const f = fixture()
   try {
     const m = fake(f.cwd), bridge = makeHybridBridge(piAdapter(m.api), m.command, undefined, undefined, undefined, gateClosed)
     m.withDevin()
     const check = await bridge.modelCheck(f.cwd, "expert")
-    assert.deepEqual(check.primary.model, { providerID: "openrouter", id: "deepseek/deepseek-v4.1-flash-1214", variant: "max" })
-    assert.equal(check.primary.available, false)
-    assert.match(JSON.stringify(check.primary), /ZDR\/budget preflight/)
-    assert.equal(check.fallback, null)
+    assert.deepEqual(check.primary.model, { providerID: "opencode-go", id: "deepseek-v4.1-flash", variant: "max" })
+    assert.equal(check.primary.available, true)
+    assert.deepEqual(check.fallback?.model, { providerID: "openrouter", id: "deepseek/deepseek-v4.1-flash-1214", variant: "max" })
+    assert.equal(check.fallback?.available, false)
+    assert.match(JSON.stringify(check.fallback), /ZDR\/budget preflight/)
+    assert.deepEqual(check.terminal?.model, { providerID: "openrouter", id: "deepseek/deepseek-v4.1-flash-1214", variant: "max" })
     assert.equal(check.codex, null)
+    const started = await bridge.start(f.cwd, "escalate", "expert", f.scope, "Work")
+    assert.equal(started.backend, "pi")
+    assert.deepEqual((await bridge.status(f.cwd, started.session_id)).model,
+      { providerID: "opencode-go", id: "deepseek-v4.1-flash", variant: "max" })
+    assert.equal(piCreates(m.calls).length, 1)
+  } finally { f.close() }
+})
+
+test("expert blocks without launching when OpenCode Go and the terminal OpenRouter gate are unavailable", async () => {
+  const f = fixture()
+  try {
+    const m = fake(f.cwd)
+    m.withOpenRouter()
+    m.omitGo()
+    const bridge = makeHybridBridge(piAdapter(m.api), m.command, undefined, undefined, undefined, gateClosed)
+    const check = await bridge.modelCheck(f.cwd, "expert")
+    assert.deepEqual(check.primary.model, { providerID: "opencode-go", id: "deepseek-v4.1-flash", variant: "max" })
+    assert.equal(check.primary.available, false)
+    assert.deepEqual(check.fallback?.model, { providerID: "openrouter", id: "deepseek/deepseek-v4.1-flash-1214", variant: "max" })
+    assert.equal(check.fallback?.available, false)
     await assert.rejects(bridge.start(f.cwd, "escalate", "expert", f.scope, "Work"), /Expert admission blocked/)
     assert.equal(m.calls.length, 0)
   } finally { f.close() }
@@ -491,16 +513,43 @@ test("a closed OpenRouter gate blocks the terminal route without launching Pi", 
   } finally { f.close() }
 })
 
-test("expert admits only the pinned OpenRouter Max route", async () => {
+test("expert admits the terminal OpenRouter Max route only when OpenCode Go is unavailable", async () => {
   const f = fixture()
   try {
     const m = fake(f.cwd)
     m.withOpenRouter()
+    m.omitGo()
     const bridge = makeHybridBridge(piAdapter(m.api), m.command, undefined, undefined, undefined, gateOpen)
     const started = await bridge.start(f.cwd, "expert-terminal", "expert", f.scope, "Hard work")
     assert.equal(started.backend, "pi")
     assert.deepEqual((await bridge.status(f.cwd, started.session_id)).model,
       { providerID: "openrouter", id: "deepseek/deepseek-v4.1-flash-1214", variant: "max" })
+    assert.equal(piCreates(m.calls).length, 1)
+  } finally { f.close() }
+})
+
+test("expert tries Token Pass Max after OpenCode Go and before the terminal OpenRouter route", async () => {
+  const f = fixture()
+  try {
+    let gateCalls = 0
+    const m = fake(f.cwd)
+    m.withTokenPass()
+    m.withOpenRouter()
+    m.omitGo()
+    const switches = { ...ALL_HARNESSES, "vercel-token-pass": true }
+    const bridge = makeRuntimeBridge(piAdapter(m.api, switches), m.command, undefined, undefined, switches,
+      { openRouter: async () => { gateCalls++; return null } })
+    const check = await bridge.modelCheck(f.cwd, "expert")
+    assert.deepEqual(check.primary.model, { providerID: "opencode-go", id: "deepseek-v4.1-flash", variant: "max" })
+    assert.equal(check.primary.available, false)
+    assert.deepEqual(check.fallback?.model, { providerID: "vercel-ai-gateway", id: "deepseek/deepseek-v4.1-flash-1214", variant: "max" })
+    assert.equal(check.fallback?.available, true)
+    assert.deepEqual(check.terminal?.model, { providerID: "openrouter", id: "deepseek/deepseek-v4.1-flash-1214", variant: "max" })
+    const started = await bridge.start(f.cwd, "expert-token-pass", "expert", f.scope, "Hard work")
+    assert.equal(started.backend, "pi")
+    assert.deepEqual((await bridge.status(f.cwd, started.session_id)).model,
+      { providerID: "vercel-ai-gateway", id: "deepseek/deepseek-v4.1-flash-1214", variant: "max" })
+    assert.equal(gateCalls, 0)
     assert.equal(piCreates(m.calls).length, 1)
   } finally { f.close() }
 })
@@ -1552,8 +1601,12 @@ test("the FX worker route is opt-in ahead of Codex, Pi Go and the terminal route
     }
     const expert = await makeRuntimeBridge(piAdapter(m.api), m.command, undefined, stub, { ...ALL_HARNESSES, "fx-worker": true }, gateOpen).modelCheck(f.cwd, "expert")
     assert.equal("fx" in expert, false)
-    assert.deepEqual(expert.primary.model, { providerID: "openrouter", id: "deepseek/deepseek-v4.1-flash-1214", variant: "max" })
-    assert.equal(expert.fallback, null)
+    assert.equal(expert.codex, null)
+    assert.deepEqual(expert.primary.model, { providerID: "opencode-go", id: "deepseek-v4.1-flash", variant: "max" })
+    assert.equal(expert.fallback?.backend, "pi")
+    assert.deepEqual(expert.fallback?.model, { providerID: "openrouter", id: "deepseek/deepseek-v4.1-flash-1214", variant: "max" })
+    assert.equal(expert.terminal?.backend, "pi")
+    assert.deepEqual(expert.terminal?.model, { providerID: "openrouter", id: "deepseek/deepseek-v4.1-flash-1214", variant: "max" })
   } finally { f.close() }
 })
 

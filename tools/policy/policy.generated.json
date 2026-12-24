@@ -110,6 +110,12 @@
     "expert": [
       {
         "executor": "pi",
+        "providerID": "opencode-go",
+        "model": "deepseek-v4.1-flash",
+        "effort": "max"
+      },
+      {
+        "executor": "pi",
         "providerID": "vercel-ai-gateway",
         "model": "deepseek/deepseek-v4.1-flash-1214",
         "effort": "max"

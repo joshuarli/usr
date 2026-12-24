@@ -100,7 +100,8 @@ export const COPILOT_NATIVE = {
 
 /**
  * Ordered admission plan per admitted bridge tier. The lower tiers climb the
- * codex-last ladder; expert admits Token Pass Max, then the ZDR OpenRouter Max route.
+ * codex-last ladder; expert admits OpenCode Go Max, then Token Pass Max, then
+ * the ZDR OpenRouter Max route.
  */
 export const ROOT_PLANS = {
   scout: {
@@ -118,7 +119,7 @@ export const ROOT_PLANS = {
     pi: [GO_TIER_MODELS.worker, TOKEN_PASS_TIER_MODELS.worker], codex: CODEX_TIER_MODELS.worker, fx: FX_TIER_MODELS.worker,
     terminal: OPENROUTER_TIER_MODELS.worker,
   },
-  expert: { kind: "pi-only", pi: [TOKEN_PASS_TIER_MODELS.expert, OPENROUTER_TIER_MODELS.expert] },
+  expert: { kind: "pi-only", pi: [GO_TIER_MODELS.expert, TOKEN_PASS_TIER_MODELS.expert], terminal: OPENROUTER_TIER_MODELS.expert },
 } as const satisfies Record<BridgeTier, AdmissionPlan>
 
 function piRoute(pin: PiSelection) {

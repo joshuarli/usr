@@ -56,7 +56,7 @@ for (const [name, description, extra, suffix] of [
 }
 const fieldHelp: Record<string, string> = {
   CWD: "For start: existing clean, separate worktree root; for session commands: repository primary checkout or the session's own worktree (required).", TITLE: "Short task title (required).",
-  TIER: "Routing tier: scout, mechanic, worker or expert. Expert admits only to the pinned Devin SWE-2.1 max lane and never falls back (required).", SCOPE_JSON_FILE: "Path to scope JSON file (required).",
+  TIER: "Routing tier: scout, mechanic, worker or expert. Expert admits its pinned Pi Max routes in order and never substitutes another model (required).", SCOPE_JSON_FILE: "Path to scope JSON file (required).",
   BRIEF_FILE: "Path to task brief text file (required).", SESSION_ID: "Worker session ID (required).",
   FEEDBACK_FILE: "Path to feedback text file (required).", NOTE_FILE: "Path to steering note text file (required).",
   QUESTION_ID: "Pending question ID from worker_status.pending_questions (required).", REPLY_FILE: "Path to the explicit reply text file (required).",
