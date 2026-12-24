@@ -173,16 +173,6 @@ Next: 259
 - **Effort:** S
 - **Blocked by:** another repository: smolrunners-launcher has to reset both signals before it starts COMMAND
 
-### USR-256 · P3 · The fake GitHub server of the ci-campaign tests refuses connections between two requests
-
-- **Area:** CI campaign · tests
-- **Where:** tools/ci-campaign/tests/fake_github_server.sh
-- **Problem:** tools/ci-campaign/tests/fake_github_server.sh answers each connection with a new one-shot `nc -l`. Nothing listens between two of them, so a request that arrives then fails with "Connection refused". Seen on 2026-12-24 on a busy host in the fetch-over-http test; it passed twice when run alone.
-- **Recommendation:** Keep one listening socket for the whole test, for example an XSH server on linux.listen and linux.accept.
-- **Acceptance:** The fetch-over-http test passes 50 times in a row while the host is loaded, and no `nc` loop is left in the ci-campaign tests.
-- **Fix with:** none
-- **Effort:** S
-
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
 
 - **Area:** Skills
