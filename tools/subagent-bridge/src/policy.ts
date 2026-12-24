@@ -15,7 +15,9 @@ export type CliPin = { readonly model: string; readonly effort: Effort }
 export const FX_WORKER_RUNTIME_VERSION = "0.0.21"
 /** The shape of any persisted FX version, so a record admitted under an earlier release stays readable. */
 export const FX_VERSION = /^\d{1,4}\.\d{1,4}\.\d{1,4}$/
-export type FxWorkerPin = CliPin & { readonly provider: "opencode-go"; /** The FX release this pin was admitted under; only FX_WORKER_RUNTIME_VERSION can start or resume. */ readonly runtimeVersion: string }
+export const FX_GATEWAY_PROVIDER = "gateway"
+/** FX worker providers: the OpenCode Go custom connection, or FX's built-in Vercel AI Gateway provider. */
+export type FxWorkerPin = CliPin & { readonly provider: "opencode-go" | typeof FX_GATEWAY_PROVIDER; /** The FX release this pin was admitted under; only FX_WORKER_RUNTIME_VERSION can start or resume. */ readonly runtimeVersion: string }
 export type PiSelection = { readonly providerID: string; readonly id: string; readonly variant: Effort }
 export type PiDestinations = readonly [PiSelection, ...PiSelection[]]
 export type Route =
@@ -28,6 +30,8 @@ export type RootPlan = {
   readonly pi: PiDestinations
   readonly codex: CliPin
   readonly fx?: FxWorkerPin
+  /** FX on the Vercel Token Pass gateway, after the OpenCode Go FX route. */
+  readonly fxGateway?: FxWorkerPin
   /** Terminal paid route, attempted only after every included route is unavailable and before any edit. */
   readonly terminal?: PiSelection
 }
@@ -74,6 +78,12 @@ export const FX_TIER_MODELS = {
   mechanic: { provider: "opencode-go", model: GO_TIER_MODELS.mechanic.id, effort: GO_TIER_MODELS.mechanic.variant, runtimeVersion: FX_WORKER_RUNTIME_VERSION },
   worker: { provider: "opencode-go", model: GO_TIER_MODELS.worker.id, effort: GO_TIER_MODELS.worker.variant, runtimeVersion: FX_WORKER_RUNTIME_VERSION },
 } as const satisfies Record<LadderTier, FxWorkerPin>
+/** FX gateway pins spend the Vercel Token Pass subscription, never metered Gateway credits. */
+export const FX_GATEWAY_TIER_MODELS = {
+  scout: { provider: FX_GATEWAY_PROVIDER, model: TOKEN_PASS_TIER_MODELS.scout.id, effort: FX_TIER_MODELS.scout.effort, runtimeVersion: FX_WORKER_RUNTIME_VERSION },
+  mechanic: { provider: FX_GATEWAY_PROVIDER, model: TOKEN_PASS_TIER_MODELS.mechanic.id, effort: FX_TIER_MODELS.mechanic.effort, runtimeVersion: FX_WORKER_RUNTIME_VERSION },
+  worker: { provider: FX_GATEWAY_PROVIDER, model: TOKEN_PASS_TIER_MODELS.worker.id, effort: FX_TIER_MODELS.worker.effort, runtimeVersion: FX_WORKER_RUNTIME_VERSION },
+} as const satisfies Record<LadderTier, FxWorkerPin>
 
 export const CODEX_NATIVE = {
   ...CODEX_TIER_MODELS,
@@ -106,17 +116,17 @@ export const COPILOT_NATIVE = {
 export const ROOT_PLANS = {
   scout: {
     kind: "codex-last",
-    pi: [GO_TIER_MODELS.scout, TOKEN_PASS_TIER_MODELS.scout], codex: CODEX_TIER_MODELS.scout, fx: FX_TIER_MODELS.scout,
+    pi: [GO_TIER_MODELS.scout, TOKEN_PASS_TIER_MODELS.scout], codex: CODEX_TIER_MODELS.scout, fx: FX_TIER_MODELS.scout, fxGateway: FX_GATEWAY_TIER_MODELS.scout,
     terminal: OPENROUTER_TIER_MODELS.scout,
   },
   mechanic: {
     kind: "codex-last",
-    pi: [GO_TIER_MODELS.mechanic, TOKEN_PASS_TIER_MODELS.mechanic], codex: CODEX_TIER_MODELS.mechanic, fx: FX_TIER_MODELS.mechanic,
+    pi: [GO_TIER_MODELS.mechanic, TOKEN_PASS_TIER_MODELS.mechanic], codex: CODEX_TIER_MODELS.mechanic, fx: FX_TIER_MODELS.mechanic, fxGateway: FX_GATEWAY_TIER_MODELS.mechanic,
     terminal: OPENROUTER_TIER_MODELS.mechanic,
   },
   worker: {
     kind: "codex-last",
-    pi: [GO_TIER_MODELS.worker, TOKEN_PASS_TIER_MODELS.worker], codex: CODEX_TIER_MODELS.worker, fx: FX_TIER_MODELS.worker,
+    pi: [GO_TIER_MODELS.worker, TOKEN_PASS_TIER_MODELS.worker], codex: CODEX_TIER_MODELS.worker, fx: FX_TIER_MODELS.worker, fxGateway: FX_GATEWAY_TIER_MODELS.worker,
     terminal: OPENROUTER_TIER_MODELS.worker,
   },
   expert: { kind: "pi-only", pi: [GO_TIER_MODELS.expert, TOKEN_PASS_TIER_MODELS.expert], terminal: OPENROUTER_TIER_MODELS.expert },
@@ -129,16 +139,19 @@ function piRoute(pin: PiSelection) {
 export function selectedPlan(plan: AdmissionPlan, switches: HarnessSwitches = HARNESS_SWITCHES) {
   if (plan.kind !== "codex-last" || !plan.fx || !fxWorkerEnabled(switches)) return plan
   const pi: PiDestinations = [plan.pi[0], ...plan.pi.slice(1), ...(plan.terminal ? [plan.terminal] : [])]
-  return { kind: "fx-fallback" as const, fx: plan.fx, codex: plan.codex, pi }
+  return { kind: "fx-fallback" as const, fx: plan.fx, ...(plan.fxGateway ? { fxGateway: plan.fxGateway } : {}), codex: plan.codex, pi }
 }
 
 export function routesOf(plan: AdmissionPlan, switches: HarnessSwitches = HARNESS_SWITCHES): readonly Route[] {
   if (!bridgeEnabled(switches)) return []
   const selected = selectedPlan(plan, switches)
   if (selected.kind === "fx-fallback") return ([
-    { executor: "fx", ...selected.fx }, { executor: "codex", ...selected.codex }, ...selected.pi.map(piRoute),
+    { executor: "fx", ...selected.fx },
+    ...(selected.fxGateway ? [{ executor: "fx", ...selected.fxGateway } as Route] : []),
+    { executor: "codex", ...selected.codex }, ...selected.pi.map(piRoute),
   ] satisfies Route[]).filter(route => route.executor === "pi" ? bridgePiProviderEnabled(route.providerID, switches)
-    : route.executor === "fx" ? fxWorkerEnabled(switches) : codexBridgeWorkerEnabled(switches))
+    : route.executor === "fx" ? fxWorkerEnabled(switches) && (route.provider === FX_GATEWAY_PROVIDER ? switches["vercel-token-pass"] : true)
+    : codexBridgeWorkerEnabled(switches))
   const configured: Route[] = plan.kind === "pi-only" ? plan.pi.map(piRoute) : [
     ...plan.pi.map(piRoute),
     { executor: "codex", ...plan.codex },
@@ -344,6 +357,7 @@ export function policyForHarnesses(harnesses: HarnessSwitches) {
       runtimeVersion: FX_WORKER_RUNTIME_VERSION,
       targets: FX_WORKER_TARGETS,
       tiers: FX_TIER_MODELS,
+      gatewayTiers: FX_GATEWAY_TIER_MODELS,
     },
     devinSession: harnesses["devin-free"]
       ? { mode: "free", model: DEVIN_FREE_MODEL, subagentModel: DEVIN_FREE_MODEL } as const
