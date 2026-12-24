@@ -7,11 +7,11 @@ use xfs_layout
 export error StageError = Refused(message: Str)
 
 const MOUNT = "/run/xfs-recovery"
-# Tools of the conversion alone, installed under this name and removed after it. BusyBox has a tar that drops extended attributes and a mkswap that cannot set a UUID.
+# Tools of the conversion alone, installed under this name and removed after it. BusyBox has a tar that drops extended attributes, a mkswap that cannot set a UUID and no fsfreeze.
 const TOOLS = ".xfs-root"
 const TOOL_PACKAGES = ["e2fsprogs", "tar", "util-linux-misc"]
 # What the boot environment needs beside mkinitfs's own files and the host's drivers.
-const FILES = ["/sbin/mkfs.xfs", "/sbin/mkfs.ext4", "/etc/mke2fs.conf", "/bin/tar"]
+const FILES = ["/sbin/fsfreeze", "/sbin/mkfs.xfs", "/sbin/mkfs.ext4", "/etc/mke2fs.conf", "/bin/tar"]
 const MODULES = ["kernel/fs/xfs", "kernel/fs/ext4", "kernel/fs/fat", "kernel/fs/nls"]
 const GRUB_MODULES = "normal part_gpt ext2 search search_label linux echo test"
 
@@ -119,8 +119,10 @@ proc prepare_bios(options: Str) -> Result[Map[Path], Error] {
   keep("/boot", ["extlinux.conf"] + [entry.name for entry in fs.children(p"/boot")? if entry.name.starts_with("initramfs-")])?
   let directory = fp"/boot/{xfs_layout.LABEL}"
   directory.mkdir(parents: true)?
-  for name in ["vmlinuz", "initramfs"] { fp"{MOUNT}/{name}".copy(to: fp"{directory}/{name}", overwrite: true)? }
-  let start = f"  LINUX /{xfs_layout.LABEL}/vmlinuz\n  INITRD /{xfs_layout.LABEL}/initramfs\n  APPEND {options}"
+  # update-extlinux makes a menu entry of every file below /boot that is called vmlinuz*.
+  fp"{MOUNT}/vmlinuz".copy(to: fp"{directory}/kernel", overwrite: true)?
+  fp"{MOUNT}/initramfs".copy(to: fp"{directory}/initramfs", overwrite: true)?
+  let start = f"  LINUX /{xfs_layout.LABEL}/kernel\n  INITRD /{xfs_layout.LABEL}/initramfs\n  APPEND {options}"
   put(f"{MOUNT}/extlinux.conf", f"PROMPT 0\nTIMEOUT 30\nDEFAULT convert\nLABEL convert\n{start}\nLABEL restore\n{start} xfsroot=restore\n")?
   Ok({"/boot/extlinux.conf": fp"{MOUNT}/extlinux.conf"})
 }
@@ -169,7 +171,7 @@ export proc stage(here: Path) -> Result[Unit, Error] {
   let options = f"{xfs_layout.console_options(p"/proc/cmdline".read_text()?)} panic=30"
   let changes = if plan.efi { prepare_efi(plan, options)? } else { prepare_bios(options)? }
   put(f"{MOUNT}/armed", "")?
-  let _ = xfs_files.must(["sync"])?
+  xfs_files.write_back(Path(MOUNT))?
   for {key, value} in changes { xfs_files.replace(value, Path(key))? }
   unmount()?
   xfs_files.say("prepared; the next start converts the root and then starts the system from XFS")

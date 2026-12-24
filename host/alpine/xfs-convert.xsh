@@ -17,6 +17,7 @@ const FORMATTING = "/recovery/formatting"
 const FAILED = "/recovery/failed"
 const OLD = "/old"
 const NEW = "/new"
+const REPLACING = "replacing the boot files"
 const TAR = ["--numeric-owner", "--xattrs", "--xattrs-include=*", "--acls"]
 
 proc in_new(argv: List[Str]) -> Result[Str, Error] {
@@ -91,6 +92,24 @@ proc configure(name: Str) -> Result[Unit, Error] {
   Ok()
 }
 
+proc starts_root(menu: Str, uuid: Str) -> Result[Unit, Error] {
+  if f"root=UUID={uuid}" not in menu or "rootfstype=xfs" not in menu { return Err(ConvertError.Failed("the new boot menu does not start the XFS root")) }
+  Ok()
+}
+
+# The menu that extlinux is to use, in the directory of the boot environment: update-extlinux by itself moves the one in use away first.
+proc new_menu(uuid: Str) -> Result[Path, Error] {
+  let settings = fp"{NEW}/etc/update-extlinux.conf"
+  let text = settings.read_text()?
+  settings.write(text + "\noverwrite=0\n")?
+  let _ = in_new(["update-extlinux"])?
+  settings.write_atomic(text)?
+  let menu = fp"{NEW}/boot/{xfs_layout.LABEL}/extlinux.conf"
+  fp"{NEW}/boot/extlinux.conf.new".rename(to: menu, overwrite: true)?
+  starts_root(menu.read_text()?, uuid)?
+  Ok(menu)
+}
+
 # Make the restored system start from XFS. The last step replaces what the machine starts.
 proc commit(disk: Disk) -> Result[Unit, Error] {
   xfs_files.say("making the system start from XFS")?
@@ -105,8 +124,9 @@ proc commit(disk: Disk) -> Result[Unit, Error] {
     let _ = in_new(["mkinitfs", "-o", f"/boot/initramfs-{flavor.name}", release])?
   }
   if !disk.plan.efi {
-    # The environment's own entry is in extlinux.conf until this replaces the file.
-    let _ = in_new(["update-extlinux"])?
+    let menu = new_menu(disk.plan.root_uuid)?
+    xfs_files.say(REPLACING)?
+    xfs_files.replace(menu, fp"{boot}/extlinux.conf")?
     let _ = xfs_files.must(["rm", "-r", f"{boot}/{xfs_layout.LABEL}"])?
     return release()
   }
@@ -115,8 +135,9 @@ proc commit(disk: Disk) -> Result[Unit, Error] {
   let _ = in_new(["grub-install", f"--target={names.platform}", "--efi-directory=/boot/efi", f"--bootloader-id={id}", "--boot-directory=/boot", "--no-nvram"])?
   let _ = in_new(["grub-mkconfig", "-o", "/boot/grub/grub.cfg"])?
   let menu = fp"{NEW}/boot/grub/grub.cfg".read_text()?
-  if f"root=UUID={disk.plan.root_uuid}" not in menu or "rootfstype=xfs" not in menu { return Err(ConvertError.Failed("the new boot menu does not start the XFS root")) }
-  let _ = xfs_files.must(["sync"])?
+  starts_root(menu, disk.plan.root_uuid)?
+  xfs_files.write_back(Path(NEW))?
+  xfs_files.say(REPLACING)?
   let built = fp"{boot}/EFI/{id}"
   for loader in xfs_layout.efi_loaders(disk.plan.arch) { xfs_files.replace(fp"{built}/grub{names.file}.efi", fp"{boot}/{loader}")? }
   let _ = xfs_files.must(["rm", "-r", built.display()])?
@@ -138,6 +159,7 @@ proc restore(disk: Disk) -> Result[Unit, Error] {
     let _ = xfs_files.must(["mount", "-t", "ext4", disk.root, NEW])?
   }
   let boot = boot_mount(disk)?
+  xfs_files.write_back(Path(NEW))?
   xfs_files.put_back(fp"{RECOVERY}/boot", Path(boot))?
   let _ = xfs_files.must(["rm", "-rf", f"{boot}/{xfs_layout.LABEL}"])?
   release()?

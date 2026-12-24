@@ -194,6 +194,12 @@ ensure_edge() {
             apk add --interactive=no linux-stable
             apk del --interactive=no linux-lts
         fi
+        # GRUB reads XFS without its log, and init now runs from replaced files, so
+        # the shutdown cannot make the root read-only and write the log back. GRUB
+        # would start the old kernel. Freezing the root empties the log.
+        apk add --interactive=no --quiet --virtual .setup-fsfreeze util-linux-misc
+        fsfreeze -f /; fsfreeze -u /
+        apk del --interactive=no --quiet .setup-fsfreeze
     '
     converted=true
     say 'converted to edge'

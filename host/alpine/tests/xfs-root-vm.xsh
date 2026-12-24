@@ -1,5 +1,5 @@
 ##! Convert real ext4 installs to XFS in QEMU: with the power cut at each phase, with a step that fails, and into a provisioned
-##! host. Needs the network. VM_ARCH selects the guest's architecture; VM_FIRMWARE=bios starts x86_64 without UEFI.
+##! host. The installs are of the stable release, which setup.sh then switches to edge. Needs the network. VM_ARCH selects the guest's architecture; VM_FIRMWARE=bios starts x86_64 without UEFI.
 
 use vmlib.vm
 use guest
@@ -13,7 +13,7 @@ const CHECKOUT = "/home/josh/usr"
 # The share is unmounted before a conversion, which refuses every disk but the root's.
 const PLAN = "/opt/xfs-root-guest.sh"
 # The console says these when the conversion reaches the phase in which the power goes.
-const CUTS = ["copying the ext4 root", "formatting the root as xfs", "restoring the files", "making the system start from XFS"]
+const CUTS = ["copying the ext4 root", "formatting the root as xfs", "restoring the files", "making the system start from XFS", "replacing the boot files"]
 
 type Test = {rig: guest.Rig, slow: Int}
 
@@ -56,15 +56,15 @@ proc install(test: Test) -> Result[Unit, Error] {
   let iso = guest.ensure_iso(rig)?
   qemu_img(["create", "-q", "-f", "qcow2", f"{rig.work}/disk.qcow2", DISK])?
   let _ = vm_qemu.prepare_vars_store(rig.firmware, rig.work)?
-  let edge = f"{guest.MIRROR}/edge"
-  guest.install(rig, iso, installer: f"ROOTFS=ext4 APKREPOSOPTS='{edge}/main {edge}/community' DISKOPTS='-m sys -k stable /dev/vda' ERASE_DISKS=/dev/vda setup-alpine -f /media/share/answers",
+  let stable = f"{guest.MIRROR}/v3.24"
+  guest.install(rig, iso, installer: f"ROOTFS=ext4 APKREPOSOPTS='{stable}/main {stable}/community' DISKOPTS='-m sys -k lts /dev/vda' ERASE_DISKS=/dev/vda setup-alpine -f /media/share/answers",
                 timeout_ms: 900000 * test.slow)?
   let running = enter(test)?
   errdefer { let _ = vm.stop(running) }
   guest.mount_share(rig)?
   must(test, "cp /media/share/usr.bundle /media/share/xfs-root-guest.sh /opt && umount /media/share")?
   must(test, "grep -q ' / ext4 ' /proc/mounts && blkid && cat /etc/fstab /proc/swaps")?
-  must(test, f"printf '%s\\n' {edge}/main {edge}/community > /etc/apk/repositories")?
+  must(test, f"printf '%s\\n' {stable}/main {stable}/community > /etc/apk/repositories")?
   must(test, f"apk add -q git && su josh -c 'git clone -q -o bundle /opt/usr.bundle {CHECKOUT} && cd {CHECKOUT} && git remote add origin https://github.com/joshuarli/usr && git checkout -q -b journey && git config branch.journey.remote bundle && git config branch.journey.merge HEAD'")?
   must(test, "echo 'josh:*' | chpasswd -e")?
   must(test, f"sh {PLAN} plant")?
@@ -119,12 +119,18 @@ proc interrupted(test: Test) -> Result[Unit, Error] {
         return Err(failure)
       }
     }
-    time.sleep(1s)?
+    # The boot files are replaced within a second.
+    if cut != CUTS[4] { time.sleep(1s)? }
     vm.stop(running)?
   }
   running = enter(test)?
   is_xfs(test)?
   must(test, f"sh {PLAN} boot > /run/boot; ! sh {CHECKOUT}/host/alpine/xfs-root.sh stage && sh {PLAN} boot | cmp - /run/boot && findfs LABEL=xfs-recovery")?
+  say("switching to edge")?
+  must(test, setup("INSTALL_MODE=control-plane") + " || { cat /root/setup.log; false; }")?
+  guest.poweroff(test.rig, running)?
+  running = enter(test)?
+  must(test, "uname -r | grep stable && grep -q ' / xfs ' /proc/mounts && apk info -e linux-stable && ! apk info -e linux-lts")?
   say("provisioning the converted host, twice")?
   for _ in range(2) {
     must(test, setup("INSTALL_MODE=control-plane") + " || { cat /root/setup.log; false; }")?
