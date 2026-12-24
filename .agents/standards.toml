@@ -10,6 +10,7 @@ paths = [
   "/tools/workflow-lint/",
   "/tools/checks/check_registry.xsh",
   "/tools/hook-fastpath/",
+  "/tools/hillclimb/",
   "/tools/standards/",
   "/tools/skills/",
   "/tools/subagent-bridge/src/policy.ts",

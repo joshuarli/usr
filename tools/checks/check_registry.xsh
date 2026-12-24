@@ -513,6 +513,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       "dotfiles/close-stale-prs-test.xsh", @XSH_TEST], tmpdir: true),
     chk("bench", [BENCH], ["sh", "tools/bench/tests/test.sh"], ["tools/bench/", "tools/sync/sync_inventory.xsh", "tools/sync/sync_links.xsh",
       "tools/sync/sync_ownership.xsh", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"], tmpdir: true),
+    chk("hillclimb", [Area(label: "Hillclimb score comparison")], xt("hillclimb", []), ["tools/hillclimb/", "dotfiles/hillclimb-test.xsh", @XSH_TEST], tmpdir: true),
     chk("experiment", [EXPERIMENT], ["sh", "tools/experiment/tests/test.sh"], ["tools/experiment/", "experiments/", "dotfiles/base/.local/bin/experiment",
       "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"], tmpdir: true),
     chk("ci-campaign", [CI_CAMPAIGN], ["sh", "tools/ci-campaign/tests/test.sh"], ["tools/ci-campaign/", "dotfiles/base/.local/bin/ci-campaign",

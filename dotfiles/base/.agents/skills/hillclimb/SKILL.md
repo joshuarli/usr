@@ -34,6 +34,8 @@ Full correctness means all required cases in every frozen applicable profile pas
 
 ## Durable score
 
+For trusted adapters that emit version 1 reports, [compare.xsh](../../../../../tools/hillclimb/README.md) checks exact identities and prior passes. The coordinator verifies the source of both reports and runs the project evaluator independently. Never use a worker-supplied report to authorize landing.
+
 A pinned, protected corpus and evaluator produce stable case identities per profile. Separate native pass, unsupported, incorrect, blocked, delegated, untested, excluded and reference failure. Track leading metrics for diagnosis, never instead of native passing cases. Require no loss of previously accepted native case IDs; compare identities, not totals. Denominator or oracle changes are reviewed new epochs, not progress. A missing case, modified evaluator, wrong output, hidden fallback and hung subject must be rejected by controls. Store evidence and claims durably in Git and the existing repository conventions; do not invent progress when no executable gate is available.
 
 ## Stop and report

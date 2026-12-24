@@ -114,6 +114,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | instabox setup (`tools/instabox`) | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh instabox` |
 | `close-stale-prs` | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh close-stale-prs` |
 | `make bench` workloads (`tools/bench`) | `TMPDIR="$PWD/.work/tmp" sh tools/bench/tests/test.sh`; run `make bench` for a timed run |
+| Hillclimb score comparison | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh hillclimb` |
 | `tools/experiment` candidate-versus-accepted runner | `TMPDIR="$PWD/.work/tmp" sh tools/experiment/tests/test.sh`; run `experiment run --hypothesis TEXT` |
 | `ci-campaign` GitHub Actions evidence and experiment records | `TMPDIR="$PWD/.work/tmp" sh tools/ci-campaign/tests/test.sh` |
 | `tools/session` session inspector | `TMPDIR="$PWD/.work/tmp" sh tools/session/tests/test.sh` |
