@@ -9,7 +9,7 @@ standing instructions. Release only when needed to deliver the verified fix.
 Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md"""
 
 ## The usage line of the program.
-export const USAGE = "usage: session-inspect [-h] [--version] {inspect,handoff,scan} ..."
+export const USAGE = "usage: session-inspect [-h] [--version] {inspect,handoff,scan,cost} ..."
 
 ## The usage text of the inspect command.
 export const INSPECT_USAGE = """usage: session-inspect inspect [-h] [--home HOME] [--dir DIR] [--json]
@@ -25,16 +25,21 @@ export const HANDOFF_USAGE = """usage: session-inspect handoff [-h] [--home HOME
 export const SCAN_USAGE = """usage: session-inspect scan [-h] [--home HOME] --since TIME [--until TIME]
                             [--match TEXT]... {claude,codex} FILTER"""
 
+## The usage text of the cost command.
+export const COST_USAGE = """usage: session-inspect cost [-h] [--home HOME] --since TIME [--until TIME] [--json]
+                            {claude}"""
+
 ## The full help of the program.
 export const HELP = USAGE + """
 
 Inspect or export one local coding-agent session.
 
 positional arguments:
-  {inspect,handoff,scan}
+  {inspect,handoff,scan,cost}
     inspect          read one session as a normalized record
     handoff          render a private Markdown draft from one session
     scan             filter the records of every session in a time window
+    cost             show which sessions and subagents spent the tokens
 
 options:
   -h, --help         show this help message and exit
@@ -46,6 +51,7 @@ Examples:
   session-inspect inspect pi latest --dir /repo --json
   session-inspect handoff pi 01a2148f-e088-72f4-9741-9a034070601c --output ~/handoff.md
   session-inspect scan claude --since 2026-12-20T16:54:58Z --match '"is_error":true' '.timestamp'
+  session-inspect cost claude --since 2026-12-21T00:00:00Z
 
 """ + FOOTER + "\n"
 
@@ -115,6 +121,39 @@ options:
 The number of transcripts read goes to stderr, so no output is not a failure.
 
 session-inspect scan codex --since 2026-12-20T16:54:58Z '.type' | sort | uniq -c
+"""
+
+## The full help of the cost command.
+export const COST_HELP = COST_USAGE + """
+
+Show where the tokens of Claude Code sessions went, one row per session and
+subagent, grouped by model. It reads transcripts only: no request, no quota.
+
+A share is weighted by price relative to one uncached input token: 5-minute
+cache write 1.25, 1-hour cache write 2, cache read 0.1, output 5. These are
+assumed list-price ratios, not a bill. Models are never added together.
+
+columns:
+  share      part of this model's weighted total
+  calls      model calls, each counted once
+  context    average input tokens per call, cached or not
+  written, read, output
+             cache-write, cache-read and output tokens
+  >200k      calls with more than 200,000 input tokens
+  waits      calls that did nothing but Poll
+  rewrites   calls after the first that wrote more than 40,000 cache tokens
+
+positional arguments:
+  {claude}         the store to read
+
+options:
+  -h, --help       show this help message and exit
+  --home HOME      home directory holding the harness state (default: $HOME)
+  --since TIME     first call time, in UTC such as 2026-12-21T00:00:00Z
+  --until TIME     exclusive end time (default: no end)
+  --json           print the exact counts, weights and transcript paths
+
+session-inspect cost claude --since 2026-12-21T00:00:00Z
 """
 
 ## The version text.

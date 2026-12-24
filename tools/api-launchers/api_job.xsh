@@ -373,7 +373,7 @@ export proc key_descriptor(key: Str) -> Result[Int, Error] {
     close_fd(reader)
     return Err(failure)
   }
-  let written = try { write_all(writer, bytes.from_text(key)) }
+  let written = try { write_all(writer, bytes.from_text(key))? }
   close_fd(writer)
   location.remove()?
   match written {

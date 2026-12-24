@@ -36,8 +36,8 @@ proc store(harness: transcript.Harness, home: Path) -> Result[Path, Error] {
   }
 }
 
-## Print what the filter yields for every record in the window and return the number of transcripts read.
-export proc scan(request: Request) -> Result[Int, Error] {
+## The transcripts written to since the window opened, in path order.
+export proc transcripts(request: Request) -> Result[List[Str], Error] {
   if READS_AHEAD.matches(request.filter) {
     return Err(invalid("argument FILTER: input and inputs read past the current record; print rows and aggregate them outside"))
   }
@@ -50,11 +50,34 @@ export proc scan(request: Request) -> Result[Int, Error] {
   for entry in fs.files(base, false, false, ["jsonl"], true)? {
     if fs.stat(entry.path)?.mtime_ns >= since { names += [entry.path.display()] }
   }
+  Ok(names |> sort())
+}
+
+pure patterns(request: Request) -> List[Str] {
+  if request.literals.is_empty() { return ["-e", ""] }
   var wanted: List[Str] = []
   for literal in request.literals { wanted += ["-e", literal] }
-  if wanted.is_empty() { wanted = ["-e", ""] }
-  let program = WINDOW + "(" + request.filter + "\n)"
-  for name in names |> sort() {
+  wanted
+}
+
+pure program_of(request: Request) -> Str { WINDOW + "(" + request.filter + "\n)" }
+
+## What the filter yields for one transcript.
+export proc rows(request: Request, name: Str) -> Result[Str, Error] {
+  let wanted = patterns(request)
+  let end = request.end ?? ""
+  let program = program_of(request)
+  let found = run.text --accept=[0, 1] rg --no-config --text --fixed-strings --no-filename --no-line-number --color never @wanted -- $name | run jaq -Rrc --arg file $name --arg since $request.since --arg until $end $program
+  Ok(found)
+}
+
+## Print what the filter yields for every record in the window and return the number of transcripts read.
+export proc scan(request: Request) -> Result[Int, Error] {
+  let names = transcripts(request)?
+  let wanted = patterns(request)
+  let end = request.end ?? ""
+  let program = program_of(request)
+  for name in names {
     run --accept=[0, 1] rg --no-config --text --fixed-strings --no-filename --no-line-number --color never @wanted -- $name | run jaq -Rrc --arg file $name --arg since $request.since --arg until $end $program
   }
   Ok(names.len())

@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 253
+Next: 255
 
 ### USR-183 · P2 · Live XSH qualification covers only links and four tools, not apply, bridge or the default tool set
 
@@ -189,6 +189,24 @@ Next: 253
 - **Recommendation:** Give the admitted command the dispositions its caller had. A POSIX shell cannot restore a signal that was ignored when it started, so reset it in a program on the path to COMMAND, such as the launcher, rather than with `trap`. Keep forwarding TERM, INT and HUP to the child. Acceptance: a test in dotfiles/agent-admit-test.xsh compares `SigIgn` with and without `--wait`.
 - **Fix with:** root-cause
 - **Effort:** S
+
+### USR-253 · P2 · Nothing records how long jobs wait for memory or how much they use
+
+- **Area:** Hosts · admission
+- **Where:** `dotfiles/base/.local/bin/agent-admit`; `dotfiles/agent-admit-test.xsh`
+- **Problem:** `agent-admit` keeps no record, so nobody can tell whether a busy host needs more capacity or smaller requests. In the one case measured, a suite asked for 4 GB and took about 16 minutes, mostly waiting; with 2 GB it took 92 seconds. Stats cannot show this, because most jobs do not run through Boxes.
+- **Recommendation:** Append one line per admitted job to a file in the user's state directory: time, class, name, requested memory, seconds waited, peak memory (`memory.peak` of the leaf) and exit code. Never write the command line, which can hold secrets. Bound the file's size, and never fail or delay a job over it. The launcher removes the leaf, so find out first who can still read the peak. No daemon and no upload. Then compare requests with peaks for a week before anyone asks for more capacity.
+- **Fix with:** none
+- **Effort:** S
+
+### USR-254 · P2 · Opus sessions spend most of their tokens on context rather than output
+
+- **Area:** Harness cost · Claude Code
+- **Where:** `session-inspect cost` (tools/session/cost.xsh); the orchestrate and accelerate skills; the instructions, skills and tool servers loaded when a session starts
+- **Problem:** From 2026-12-21 to 2026-12-24 one Mac made 6,376 Opus 5.6 calls. Weighted by price, 84% went to context and 16% to output. The average call carried 124,000 tokens. Calls that rewrote more than 40,000 cache tokens took 14%, and calls that only waited took 6%.
+- **Recommendation:** First cut context: hand a coordinator over to a fresh session sooner, batch wake-ups, and load less at the start. Compare `session-inspect cost` for a week before and after. Then run one small trial on about 10 real tickets: Opus at low against medium effort, and Opus working directly in a fresh session against a delegated worker. Record accepted result, weighted tokens, wall time and rework. Change a default only for a clear win. Skip effort levels above medium, a native-workflow comparison and a separate caching study. The trial spends model quota, so agree on its size with the owner first.
+- **Fix with:** none
+- **Effort:** M
 
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
 

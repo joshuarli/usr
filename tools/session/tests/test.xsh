@@ -94,10 +94,68 @@ proc scan_filters_records_in_the_window() -> Result[Unit, Error] {
   expect(tool(home, ["scan", "codex", @window, ".type"])?.code == 1, "a missing store is not an empty one")
 }
 
-proc only_a_scan_enters_the_host_budget() -> Result[Unit, Error] {
+const CALL = r"""{"type": "assistant", "timestamp": "2026-12-20T17:00:0@SECOND@Z", "sessionId": "session1", "cwd": "/work/tree", "agentId": @AGENT@, "message": {"id": "@ID@", "model": "@MODEL@", "usage": {@USAGE@}, "content": [@CONTENT@]}}"""
+
+proc call(id: Str, second: Int, usage: Str, content: Str, model: Str = "large", agent: Str = "null") -> Str {
+  CALL.replace("@ID@", with: id).replace("@SECOND@", with: f"{second}").replace("@USAGE@", with: usage).replace("@CONTENT@", with: content)
+    .replace("@MODEL@", with: model).replace("@AGENT@", with: agent)
+}
+
+proc cost_counts_each_call_once_and_weights_it() -> Result[Unit, Error] {
+  let home = fresh("cost")?
+  let words = r"""{"type": "text", "text": "hi"}"""
+  let poll = r"""{"type": "tool_use", "name": "Poll"}"""
+  let shell = r"""{"type": "tool_use", "name": "Bash"}"""
+  let first = r""""input_tokens": 100, "cache_creation_input_tokens": 1000, "cache_creation": {"ephemeral_1h_input_tokens": 600}, "output_tokens": """
+  let early = call("m0", 0, first + "9", words).replace("17:00:00", with: "16:00:00")
+  let main = [
+    early,
+    call("m1", 1, first + "1", words),
+    call("m1", 1, first + "10", shell),
+    call("m2", 2, r""""cache_read_input_tokens": 1000, "output_tokens": 0""", poll),
+    call("m3", 3, r""""cache_creation_input_tokens": 40001, "cache_read_input_tokens": 160000, "output_tokens": 0""", poll + ", " + shell),
+    call("m4", 4, r""""input_tokens": 5""", words, model: "<synthetic>")
+  ]
+  jsonl(fp"{home}/.claude/projects/p/session1.jsonl", main)?
+  jsonl(fp"{home}/.claude/projects/p/session1-fork.jsonl", main)?
+  let child = fp"{home}/.claude/projects/p/session1/subagents/agent-a1.jsonl"
+  jsonl(child, [call("s1", 5, r""""input_tokens": 50000""", poll + ", " + words, agent: "\"a1\""),
+                call("s2", 6, r""""output_tokens": 7""", words, model: "small", agent: "\"a1\"")])?
+  fp"{child.parent()}/agent-a1.meta.json".write(r"""{"description": "Port the parser"}""")?
+  let window = ["cost", "claude", "--since", "2026-12-20T16:54:58Z", "--until", "2026-12-20T18:00:00Z"]
+
+  let exact = tool(home, [@window, "--json"])?
+  expect(exact.code == 0, exact.err)?
+  let models = view.elements(view.member(json.decode(exact.out)?, "models"))
+  expect([view.text_member(item, "model") ?? "" for item in models] == ["large", "small"], "models apart, largest first: " + exact.out)?
+  let agents = view.elements(view.member(models[0], "agents"))
+  expect(agents.len() == 2, "a fork repeats no call: " + exact.out)?
+  let totals = view.member(agents[0], "totals")
+  let counts = [view.integer(view.member(totals, name)) ?? -1
+                for name in ["calls", "input", "write", "read", "output", "over_200k", "wait_only", "rewrites", "context"]]
+  expect(counts == [3, 100, 41001, 161000, 10, 1, 1, 1, 67367], "main counts " + exact.out)?
+  match view.member(totals, "units").require(Float) {
+    Ok(units) => expect(units > 67951.24 and units < 67951.26, f"units {units}")?
+    Err(_) => expect(false, "units is a number")?
+  }
+
+  let shown = tool(home, window)?
+  expect("session1 tree" in shown.out and "session1   agent Port the parser" in shown.out and "58%" in shown.out, shown.out)?
+  let empty = tool(home, ["cost", "claude", "--since", "2027-01-01T00:00:00Z"])?
+  expect(empty.code == 0 and empty.out == "no model calls in this window\n", "empty window: " + empty.out + empty.err)?
+  for refused in [["cost", "claude"], ["cost", "codex", "--since", "2026-12-20T16:54:58Z"], ["cost", "claude", "--since", "yesterday"],
+                  ["cost", "claude", "--since", "2026-12-20T16:54:58Z", "--match", "x"],
+                  [@window, "--since", "2026-12-20T16:54:58Z"], [@window, "--json", "--json"]] {
+    expect(tool(home, refused)?.code == 2, refused.join(separator: " "))?
+  }
+  Ok()
+}
+
+proc only_a_store_wide_read_enters_the_host_budget() -> Result[Unit, Error] {
   let home = fresh("budget")?
   let _ = claude(home)?
   for {words, budgeted} in [{words: ["scan", "claude", "--since", "2026-12-20T16:54:58Z", ".type"], budgeted: true}, {words: ["scan", "--help"], budgeted: false},
+                            {words: ["cost", "claude", "--since", "2026-12-20T16:54:58Z"], budgeted: true}, {words: ["cost", "--help"], budgeted: false},
                             {words: ["inspect", "claude", "main1"], budgeted: false}] {
     let ran = run.capture --text env @UNSET HOME=$home USR_ADMISSION=off sh $launcher @words
     let entered = "runs outside the host budget" in ran.stderr
@@ -614,7 +672,8 @@ proc report(name: Str, outcome: Result[Unit, Error]) -> Bool {
 
 let results = [
   report("scan filters records in the window", scan_filters_records_in_the_window()),
-  report("only a scan enters the host budget", only_a_scan_enters_the_host_budget()),
+  report("cost counts each call once and weights it", cost_counts_each_call_once_and_weights_it()),
+  report("only a store-wide read enters the host budget", only_a_store_wide_read_enters_the_host_budget()),
   report("claude records ordered events and lineage", claude_records_ordered_events_and_lineage()),
   report("json layout keeps the established order and ascii", json_layout_keeps_the_established_order_and_ascii()),
   report("code mode inner calls are marked as script calls", code_mode_inner_calls_are_marked_as_script_calls()),
