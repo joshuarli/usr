@@ -1,5 +1,14 @@
 Prefix: USR
-Next: 255
+Next: 256
+
+### USR-255 · P1 · Adopt owned mold 3.1.0 on musl Linux and qualify native macOS ARM64
+
+- **Area:** Sync · host toolchains · build latency
+- **Where:** tools/sync/tools.lock.json, sync_locked.xsh, sync_inventory.xsh; dotfiles/base/.cargo/config.toml; dotfiles/linux/.local/bin/setup-mold; host/alpine/; tools/sync/xsh-live; docs/sync.md
+- **Problem:** Owner request 2026-12-24: adopt [mold 3.1.0](https://github.com/rui314/mold/releases/tag/v3.1.0). Current owned lock is 3.0.0, Linux-only; sync skips Darwin and exposes only ld.mold. Cargo musl targets select /usr/local/libexec/mold/ld independently of per-user sync; Alpine fixtures use distro mold, and setup-mold targets glibc Linux. Mach-O support is beta.
+- **Recommendation:** Coordinate with [STUF-236](https://github.com/laputa-systems/stuff/blob/556c7e38bbc4e530be1fd938a84b160306633235/TODO.md). Adopt the qualified joshuarli/mold release (upstream commit 8293c8b8f50c0fddb35cfb02ec1af445732841c0) and updated buildlib XSH library pin, never an upstream bypass. In parallel prepare offline fixtures for platform alias ownership, idempotence, 3.0.0 upgrade, digest/failed-install preservation, unmanaged alias refusal and uninstall. Retain server profile opt-in; add native arm64 Darwin installation after candidate qualification with ld64.mold, Linux with ld.mold. Reconcile host and per-user selection including the legacy setup-mold path so builds select the recorded version; do not replace system ld or require Homebrew. Use existing XSH sync and ownership boundaries. Qualify Linux x86_64 and arm64 static PIE and native C/C++/Rust links first; reproduce USR-75 on Threadripper with isolated and loaded runs and verify artifacts. For macOS, explicit per-build clang -fuse-ld=mold opt-in first; prove Rust selection, native tests, SDK/frameworks, dSYM/signing and launch against Apple ld. Retain Apple ld for unqualified workloads. Measure clean/warm end-to-end and isolated link time and peak RSS with same inputs and executable/digest receipts. Run existing sync tests and disposable native-host journeys before applying to real hosts. Acceptance: selected 3.1.0 on qualified platforms, no silent shadowing, doctor/plan, ownership and uninstall pass, CI green, measured evidence and explicit rollback. No Windows or default compact-debug.
+- **Fix with:** upgrade-the-world
+- **Effort:** L
 
 ### USR-183 · P2 · Live XSH qualification covers only links and four tools, not apply, bridge or the default tool set
 
