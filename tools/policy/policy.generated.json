@@ -13,7 +13,7 @@
     "antigravity": true,
     "copilot": true,
     "fx": true,
-    "fx-worker": true,
+    "fx-worker": false,
     "muse": true,
     "deepseek": false,
     "openrouter": true,
@@ -27,13 +27,6 @@
   ],
   "rootRoutes": {
     "scout": [
-      {
-        "executor": "fx",
-        "provider": "opencode-go",
-        "model": "deepseek-v4.1-flash",
-        "effort": "low",
-        "runtimeVersion": "0.0.21"
-      },
       {
         "executor": "pi",
         "providerID": "opencode-go",
@@ -55,13 +48,6 @@
     ],
     "mechanic": [
       {
-        "executor": "fx",
-        "provider": "opencode-go",
-        "model": "deepseek-v4.1-flash",
-        "effort": "high",
-        "runtimeVersion": "0.0.21"
-      },
-      {
         "executor": "pi",
         "providerID": "opencode-go",
         "model": "deepseek-v4.1-flash",
@@ -81,13 +67,6 @@
       }
     ],
     "worker": [
-      {
-        "executor": "fx",
-        "provider": "opencode-go",
-        "model": "deepseek-v4.1-flash",
-        "effort": "high",
-        "runtimeVersion": "0.0.21"
-      },
       {
         "executor": "pi",
         "providerID": "opencode-go",
