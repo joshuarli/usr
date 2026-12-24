@@ -85,7 +85,7 @@ export proc default_tools(host: Host, server_tools: Path, switches: Map[Bool]) -
   if host.platform == "linux" and host.arch in ["x86_64", "aarch64"] { tools += ["prek", "zzz"] }
   if host.platform == "darwin" {
     tools += ["mactop", "view", "ghostty-custom"]
-    if host.arch == "aarch64" { tools = tools.push("agent-desktop") }
+    if host.arch == "aarch64" { tools += ["agent-desktop", "mold"] }
   }
   if host.platform == "darwin" or host.rustup { tools += ["cargo-mutants", "cargo-llvm-cov"] }
   tools = tools.push("gh")

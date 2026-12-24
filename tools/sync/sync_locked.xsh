@@ -552,21 +552,19 @@ proc install_command(site: Site, activation: Activation, fetch: tool_install.Fet
 }
 
 proc install_mold(site: Site, activation: Activation, fetch: tool_install.Fetch) -> Result[Effect, Error] {
-  if site.platform != "linux" {
-    return Err(skip(site, "mold", "only x86_64 and aarch64 Linux are published"))
+  let alias = fp"{site.dest}/{if site.platform == "darwin" { "ld64.mold" } else { "ld.mold" }}"
+  if lexists(alias) and link_text(alias) != "mold" and !sync_ownership.owns(site.ownership, "F", alias)? {
+    return Err(skip(site, "mold", f"existing {alias} is not managed by sync"))
   }
   let effect = install_command(site, activation, fetch)?
   if !(fp"{site.dest}/mold".is_symlink() ?? false) {
     return Ok(effect)
   }
-  let ld_mold = fp"{site.dest}/ld.mold"
-  let claims = effect.claims.push(owned("F", ld_mold))
-  if link_text(ld_mold) == "mold" {
+  let claims = effect.claims.push(owned("F", alias))
+  if link_text(alias) == "mold" {
     return Ok(Effect(claims: claims, removed: effect.removed, changed: effect.changed))
   }
-  intend(site, [owned("F", ld_mold)])?
-  if lexists(ld_mold) { ld_mold.remove()? }
-  ld_mold.symlink(to: p"mold")?
+  link_claimed(site, alias, "mold")?
   Ok(Effect(claims: claims, removed: effect.removed, changed: true))
 }
 

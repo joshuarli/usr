@@ -164,21 +164,26 @@
     },
     "mold": {
       "assets": {
+        "aarch64-apple-darwin": {
+          "name": "mold-3.1.0-arm64-macos.tar.xz",
+          "sha256": "012dd6ffd8c2370ad9b91dfa4738f8e9910287582d2c9116637cd0be70b5f8c7",
+          "size": 5724668
+        },
         "aarch64-unknown-linux-musl": {
-          "name": "mold-3.0.0-aarch64-linux-musl.tar.xz",
-          "sha256": "aa5f79f53724025e158e500f01bdabe08b7ecbf61672a7fb34aa8d43f42c80b9",
-          "size": 3176980
+          "name": "mold-3.1.0-aarch64-linux-musl.tar.xz",
+          "sha256": "704e80e8937daf8b94d4a28f07e78b87c5323dbd02592ab8ea8f5b1c33d60db0",
+          "size": 3670148
         },
         "x86_64-unknown-linux-musl": {
-          "name": "mold-3.0.0-x86_64-linux-musl.tar.xz",
-          "sha256": "906086a5a1ee4243685a06d8f3a74eeda870e05eb5e4b0b527e4accd58dfaf57",
-          "size": 3759328
+          "name": "mold-3.1.0-x86_64-linux-musl.tar.xz",
+          "sha256": "031d33c380d1a99b2e399766b36a4186a39267aed4b606dc0235b086a9b97250",
+          "size": 4372604
         }
       },
       "product": "mold",
       "repository": "joshuarli/mold",
-      "tag": "mold-musl-3.0.0-967cac2",
-      "version": "3.0.0"
+      "tag": "mold-musl-3.1.0-5464524",
+      "version": "3.1.0"
     },
     "rg": {
       "assets": {
