@@ -628,6 +628,11 @@ proc plan_in(root: Path, bases: List[Str], registry: List[reg.Check]) -> Result[
   Ok(found)
 }
 
+## The plan positions in the order to start them: costliest recorded cost first, plan order among equals, so long checks overlap short ones instead of tailing the run.
+export pure execution_order(checks: List[Planned]) -> List[Int] {
+  [position for position in range(checks.len())] |> sort-by { |position| (0 - reg.cost(checks[position].check.id)) * 100000 + position } |> collect()
+}
+
 ## Plans the checks for the changed paths and runs the runnable ones, up to jobs at a time. A check that passed on this exact tree before is not run again. Progress goes to the error sink as each check finishes; the results, in plan order, go to the output sink as text or, with as_json, one JSON document. Returns 1 when any check failed.
 export proc run_changed(root: Path, bases: List[Str], as_json: Bool, registry: List[reg.Check], jobs: Int, sink: Sink) -> Result[Int, Error] {
   let result = plan_in(root, bases, registry)?
@@ -643,9 +648,10 @@ export proc run_changed(root: Path, bases: List[Str], as_json: Bool, registry: L
   defer { stopped(running) }
   var completed = 0
   var next = 0
+  let order = execution_order(result.checks)
   while next < total or !running.is_empty() {
     while next < total and running.len() < jobs {
-      let position = next
+      let position = order[next]
       next += 1
       let item = result.checks[position]
       if item.skip != null {
@@ -885,5 +891,6 @@ export proc drive(arguments: List[Str], root: Path, sink: Sink) -> Result[Int, E
   return Err(CheckError.Usage(SUITE_USAGE)) when shard != null
   if mode == .Preview { return show_plan(root, bases, as_json, registry, sink) }
   let half = cpu.count() / 2
-  run_changed(root, bases, as_json, registry, if half > 1 { half } else { 1 }, sink)
+  let jobs = suite_jobs(env.get("SYNC_CHECK_JOBS") ?? "", if half > 1 { half } else { 1 })?
+  run_changed(root, bases, as_json, registry, jobs, sink)
 }
