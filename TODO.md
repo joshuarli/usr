@@ -163,15 +163,6 @@ Next: 257
 - **Effort:** S
 - **Blocked by:** hardware: lisa is down
 
-### USR-241 · P3 · Mail client retry test races its busy-server timeout
-
-- **Area:** Agent mail · tests
-- **Where:** dotfiles/mail-test.xsh (client-retries-reads-not-writes)
-- **Problem:** On a GitHub Ubuntu runner on 2026-12-20 the case failed with 'write send error: expected "busy", got "timed out"' and passed on rerun with no change. The test expects the busy refusal before the client's timeout fires, so a slow runner reports the timeout instead and fails an unrelated pull request.
-- **Recommendation:** Hold the fake server busy until the client has received the busy reply, or give the write a deadline the test controls, so the outcome does not depend on runner speed.
-- **Fix with:** root-cause
-- **Effort:** S
-
 ### USR-247 · P3 · sweep runs git gc in repositories a running service owns
 
 - **Area:** Sweep · Git repositories
