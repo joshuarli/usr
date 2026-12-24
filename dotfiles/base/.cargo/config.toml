@@ -15,8 +15,9 @@ CC_KNOWN_WRAPPER_CUSTOM = "kache"
 HOST_CXX = "clang++"
 HOST_CC = "clang"
 
-# Link with the installed mold. /usr/local/libexec/mold/ld is a symlink to
-# /usr/local/bin/mold, and -B makes the C compiler driver use it as `ld`.
+# Link with the mold that sync installs. host/alpine/provision.sh links
+# /usr/local/libexec/mold/ld to ~/.local/bin/mold, and -B makes the C compiler
+# driver use it as `ld`.
 # Alpine has no `cc`, so musl targets link through clang and its lld config.
 [target.x86_64-unknown-linux-musl]
 linker = "clang"

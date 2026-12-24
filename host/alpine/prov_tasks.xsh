@@ -27,7 +27,7 @@ const CTRS_DATA_DIR = "/var/lib/ctrs"
 const LAUNCHER = "/usr/local/bin/smolrunners-launcher"
 # What a control-plane host does without: anything to build with, run containers with, or reach GitHub with. It has a
 # budget tree only when the host registry reserves memory on it.
-const DEVELOPMENT = ["rustup", "github-key", "ctrs", "experimental-cgroup", "clang-config", "tools"]
+const DEVELOPMENT = ["rustup", "github-key", "ctrs", "experimental-cgroup", "clang-config", "mold-link", "tools"]
 const FOOT = ["foot", "foot-extra-terminfo"]
 
 proc fail(message: Str) -> Result[Unit, Error] {
@@ -358,6 +358,29 @@ proc ctrs_verify(c: prov_sys.Context) -> Result[prov_sys.Probe, Error] {
     time.sleep(c.pause)?
   }
   Ok(prov_sys.verdict(false, f"docker info as {c.user.name} does not reach the ctrs engine within 30 seconds"))
+}
+
+# The directory the linked Cargo configuration passes to clang with -B; clang runs the ld it finds there.
+const MOLD_LINK = "/usr/local/libexec/mold/ld"
+
+pure mold_target(c: prov_sys.Context) -> Str {
+  f"{c.user.home}/.local/bin/mold"
+}
+
+proc mold_probe(c: prov_sys.Context) -> Result[prov_sys.Probe, Error] {
+  let link = prov_sys.at(c, MOLD_LINK)
+  let target = mold_target(c)
+  return Ok(prov_sys.verdict(false, f"{link} is missing")) when !prov_sys.present(link)?
+  if prov_sys.kind_at(link, false)? == "symlink" and link.readlink()?.display() == target {
+    return Ok(prov_sys.verdict(true, f"selects {target}"))
+  }
+  Ok(prov_sys.clash(f"{link} does not link to {target}; move it aside"))
+}
+
+proc mold_apply(c: prov_sys.Context) -> Result[Unit, Error] {
+  let link = prov_sys.at(c, MOLD_LINK)
+  link.parent().mkdir(parents: true)?
+  link.symlink(to: Path(mold_target(c)))
 }
 
 proc clang_major(c: prov_sys.Context) -> Result[Int?, Error] {
@@ -910,6 +933,7 @@ export proc probe_of(c: prov_sys.Context, t: dag.Task) -> Result[prov_sys.Probe,
     "experimental-cgroup" => experimental_probe(c)
     "launcher" => launcher_probe(c)
     "clang-config" => clang_probe(c)
+    "mold-link" => mold_probe(c)
     "install-mode" => install_mode_probe(c)
     "dotfiles" => dotfiles_probe(c)
     "tools" => tools_probe(c)
@@ -956,6 +980,7 @@ export proc apply_of(c: prov_sys.Context, t: dag.Task) -> Result[Unit, Error] {
     "experimental-cgroup" => experimental_apply(c)
     "launcher" => launcher_apply(c)
     "clang-config" => clang_apply(c)
+    "mold-link" => mold_apply(c)
     "install-mode" => prov_sys.managed_apply(c, install_mode_file(c))
     "dotfiles" => {
       let _ = prov_sys.as_user(c, sync_cmd(c, "links", false))?
@@ -1100,6 +1125,7 @@ export proc graph(c: prov_sys.Context) -> Result[List[dag.Task], Error] {
     dag.task("ctrs", ["packages"], "ctrs", []),
     dag.task("experimental-cgroup", ["packages"], "experimental-cgroup", []),
     dag.task("clang-config", ["packages"], "clang-config", []),
+    dag.task("mold-link", ["packages"], "mold-link", []),
     dag.task("install-mode", [], "install-mode", []),
     dag.task("dotfiles", ["install-mode"], "dotfiles", []),
     dag.task("tools", ["dotfiles", "rustup", "packages"], "tools", []),

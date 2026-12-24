@@ -8,17 +8,17 @@ workflows:
     '.github/workflows/ci.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/github-script@v9.0.0'
-        - 'laputa-systems/buildlib@v0.15.0'
+        - 'laputa-systems/buildlib@release-e8fc4e6f1d9f1e1f34ced0924faf5b3fbd363660'
     '.github/workflows/pi-code-mode.yml':
         - 'actions/checkout@v7.0.1'
     '.github/workflows/pi-offline-verify.yml':
         - 'actions/checkout@v7.0.1'
-        - 'laputa-systems/buildlib@v0.15.0'
+        - 'laputa-systems/buildlib@release-e8fc4e6f1d9f1e1f34ced0924faf5b3fbd363660'
     '.github/workflows/pk.yml':
         - 'actions/checkout@v7.0.1'
     '.github/workflows/policy.yml':
         - 'actions/checkout@v7.0.1'
-        - 'laputa-systems/buildlib@v0.15.0'
+        - 'laputa-systems/buildlib@release-e8fc4e6f1d9f1e1f34ced0924faf5b3fbd363660'
     '.github/workflows/usr-hook-release.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/download-artifact@v8.0.2'
@@ -50,9 +50,9 @@ dependencies:
         commit: 'sha1-cf430e030ddbb5b0abf93d22962f4752f3646cd9'
         owner_id: 44036562
         repo_id: 192625955
-    'laputa-systems/buildlib@v0.15.0':
-        ref: 'v0.15.0'
-        commit: 'sha1-251b059ba139c87f4e0b7c41ada8b852d32357c4'
+    'laputa-systems/buildlib@release-e8fc4e6f1d9f1e1f34ced0924faf5b3fbd363660':
+        ref: 'release-e8fc4e6f1d9f1e1f34ced0924faf5b3fbd363660'
+        commit: 'sha1-e8fc4e6f1d9f1e1f34ced0924faf5b3fbd363660'
         owner_id: 283495689
         repo_id: 1455604523
         uses:
