@@ -1,5 +1,6 @@
 ##! sync_host host and kache tasks on disposable homes, replayed against fixtures recorded from Python sync.
 
+use sync_locked
 use xsh_prepared as xp
 
 const MODULE = "test_xsh_host"
@@ -424,16 +425,14 @@ proc step_tmpdir_creates_the_default_scratch_directory(c: xp.Case) -> Result[Uni
   let extra = prepare(c)?
   install_script(c, "host/setup-linux", "#!/bin/sh\nset -eu\nscratch=$(mktemp -d)\nrmdir \"$scratch\"\n")?
   let work = fp"{c.root}/usr/.work"
-  let work_exists = work.exists()?
-  xp.expect(!work_exists, "the test checkout already has .work")?
+  xp.expect(!sync_locked.lexists(work), "the test checkout already has .work")?
   let with_caller = run_task(c, extra, "alpine", "apply")?
   xp.same("caller TMPDIR", last_line(with_caller[0]), "ok")?
-  let created_with_caller = work.exists()?
-  xp.expect(!created_with_caller, "a caller TMPDIR must not create .work")?
+  xp.expect(!sync_locked.lexists(work), "a caller TMPDIR must not create .work")?
   let without_caller = run_task(c, extra, "alpine", "apply", unchecked: ["TMPDIR"], drop: ["TMPDIR"])?
   xp.same("default scratch", last_line(without_caller[0]), "ok")?
   let scratch = fp"{work}/tmp"
-  xp.expect(scratch.is_dir()?, "step_tmpdir did not create the checkout scratch directory")
+  xp.expect(sync_locked.followed_dir(scratch), "step_tmpdir did not create the checkout scratch directory")
 }
 
 const PROGRESS = "HostTaskTests.test_host_setup_progress_does_not_reopen_stderr"
