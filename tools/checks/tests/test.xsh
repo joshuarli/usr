@@ -209,6 +209,14 @@ proc instruction_text_selects_every_test_that_pins_it() -> Result[Unit, Error] {
   ])
 }
 
+proc skill_edits_skip_the_fixture_machinery_checks() -> Result[Unit, Error] {
+  let edited = ids_of(planned(["dotfiles/base/.agents/skills/do/SKILL.md"], linux_host)?)
+  xsh_test.expect("skills-campaign" in edited, "a skill edit does not check the skill contents")?
+  xsh_test.expect("skills-fixtures" not in edited, "a skill edit runs the fixture machinery checks")?
+  selects([Pin(path: "dotfiles/skill_fixtures.xsh", ids: ["skills-campaign", "skills-fixtures"]),
+           Pin(path: ".agents/skills/verify-usr/scripts/links-journey.sh", ids: ["skills-fixtures"])])
+}
+
 proc native_agent_and_adapter_changes_select_their_validators() -> Result[Unit, Error] {
   var pins = [
     Pin(path: "tools/checks/checks.xsh", ids: ["sync-checks"]),
@@ -961,6 +969,7 @@ proc dispatch(name: Str) -> Result[Unit, Error] {
     "the-actions-lock-probe-runs-gh-actions-lock-version" => the_actions_lock_probe_runs_gh_actions_lock_version()
     "doctor-change-selects-the-replay-with-a-reason" => doctor_change_selects_the_replay_with_a_reason()
     "instruction-text-selects-every-test-that-pins-it" => instruction_text_selects_every_test_that_pins_it()
+    "skill-edits-skip-the-fixture-machinery-checks" => skill_edits_skip_the_fixture_machinery_checks()
     "native-agent-and-adapter-changes-select-their-validators" => native_agent_and_adapter_changes_select_their_validators()
     "policy-source-changes-select-behavioral-policy-checks" => policy_source_changes_select_behavioral_policy_checks()
     "rename-contributes-old-and-new-paths" => rename_contributes_old_and_new_paths()
@@ -1025,7 +1034,7 @@ const CASES = ["workflow-lint-checks-follow-sources-and-workflow-changes",
          "the-actions-lock-probe-runs-gh-actions-lock-version",
          "doctor-change-selects-the-replay-with-a-reason",
          "instruction-text-selects-every-test-that-pins-it",
-         "native-agent-and-adapter-changes-select-their-validators",
+         "skill-edits-skip-the-fixture-machinery-checks", "native-agent-and-adapter-changes-select-their-validators",
          "policy-source-changes-select-behavioral-policy-checks",
          "rename-contributes-old-and-new-paths",
          "deletion-selects-area-checks-but-not-per-file-checks",
