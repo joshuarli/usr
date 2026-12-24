@@ -19,11 +19,15 @@ What changed and what it affects. One short paragraph.
 
 ## Why
 
-The problem or constraint behind the change.
+The problem or constraint behind the change, and what happened before it.
 
 ## Verification
 
 The check that proves the change works and its result.
+
+## Read
+
+The files or symbols that hold the real change. Omit for a small diff.
 
 ## Decisions
 
