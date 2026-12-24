@@ -1,5 +1,7 @@
 ##! Gather the mechanical evidence the status skill reports — branch and upstream state, dirty paths, worktrees with their cherry classification, unmerged branches, submodule state, and .work size — as one JSON object, so the skill spends its judgment on outcome and gaps (USR-185).
 
+use stdlib.git
+
 error StatusError = Usage | Command
 
 type Ran = {code: Int, out: Str, err: Str}
@@ -20,12 +22,12 @@ proc run_capture(argv: List[Str]) -> Result[Ran, Error] {
   Ok(Ran(code: status.exit_code() ?? 1, out: out.read_text() ?? "", err: err.read_text() ?? ""))
 }
 
-proc git(repo: Path, args: List[Str]) -> Result[Ran, Error] {
+proc git_ran(repo: Path, args: List[Str]) -> Result[Ran, Error] {
   run_capture(["git", "-C", repo.display()] + args)
 }
 
 proc git_text(repo: Path, args: List[Str]) -> Str {
-  match git(repo, args) {
+  match git_ran(repo, args) {
     Ok(ran) => if ran.code == 0 { ran.out.trim() } else { "" }
     Err(_) => ""
   }
@@ -60,32 +62,11 @@ proc dir_size(location: Path) -> Int {
   total
 }
 
-proc text_of(value: Any) -> Str {
-  match value.require(Str) {
-    Ok(found) => found
-    Err(_) => ""
-  }
-}
-
 proc worktree_rows(repo: Path, base: Str) -> Result[List[Map[Any]], Error] {
-  var rows: List[Map[Any]] = []
-  var current: Map[Any] = {}
-  for line in lines_of(git_text(repo, ["worktree", "list", "--porcelain"])) {
-    if line.starts_with("worktree ") {
-      if current.len() > 0 { rows = rows.push(current) }
-      current = {path: line[9..line.byte_len()], head: "", branch: "", detached: false}
-    } else if line.starts_with("HEAD ") {
-      current = current.set("head", line[5..line.byte_len()])
-    } else if line.starts_with("branch ") {
-      current = current.set("branch", line[7..line.byte_len()])
-    } else if line == "detached" {
-      current = current.set("detached", true)
-    }
-  }
-  if current.len() > 0 { rows = rows.push(current) }
   var classified: List[Map[Any]] = []
-  for row in rows {
-    let head = text_of(row.get("head"))
+  for tree in git.worktrees(repo)? {
+    let head = tree.head ?? ""
+    let row: Map[Any] = {path: tree.path.display(), head: head, branch: tree.branch ?? "", detached: tree.detached}
     var unique = 0
     if head != "" and base != "" {
       let cherry = git_text(repo, ["cherry", base, head])

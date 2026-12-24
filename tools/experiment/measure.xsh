@@ -3,9 +3,9 @@
 use contract
 use decision
 use definition
-use gitops
 use owned
 use state
+use stdlib.git
 use value
 
 const USAGE_FIELDS = ["wall_ms", "tokens", "cost", "provenance", "native"]
@@ -201,7 +201,7 @@ proc measure_sides(spec: definition.Definition, root: Path, state_dir: Path, fir
   let both = [Side(name: "accepted", tree: accepted_tree, revision: accepted), Side(name: "candidate", tree: candidate_tree, revision: candidate_commit)]
   for side in both {
     current = state.register_worktree(current, state_dir, side.tree)?
-    let _ = gitops.git(root, ["worktree", "add", "--detach", side.tree.display(), side.revision])?
+    let _ = git.text(root, ["worktree", "add", "--detach", side.tree.display(), side.revision])?
   }
   match contract.materialize(accepted_tree, spec, frozen) {
     Ok(_) => {}

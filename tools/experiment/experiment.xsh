@@ -8,6 +8,7 @@ use owned
 use records
 use report
 use state
+use stdlib.git
 use value
 
 on SIGINT [process, io, error, time] { owned.die_by("INT") }
@@ -214,16 +215,16 @@ proc command_baseline(options: Options) -> Result[Int, Error] {
   let found = find_definition(options.definition)?
   let state_dir = state.state_dir_of(found.root, found.spec)?
   let operation = state.acquire(fp"{state_dir}/operation.lock")?
-  let revision = gitops.git(found.root, ["rev-parse", "--verify", options.revision + "^{commit}"])?
+  let revision = git.commit_id(found.root, options.revision)?
   state.ensure_definition_matches(found.root, revision, found.file)?
   let frozen = contract.at_revision(found.root, revision, found.spec)?
   var current = state.load_state(state_dir)?
   current = records.reconcile(found.root, found.spec, current, state_dir)?
   value.ensure(current.pending == null, "a pending operation must be reconciled before baselining")?
   let reference = current.accepted.ref
-  let existing = gitops.git(found.root, ["rev-parse", reference])?
+  let existing = git.commit_id(found.root, reference)?
   if existing != revision {
-    let _ = gitops.git(found.root, ["update-ref", reference, revision, existing])?
+    let _ = git.text(found.root, ["update-ref", reference, revision, existing])?
   }
   current = {...current, accepted: {...current.accepted, revision: revision}}
   if frozen.digest != current.contract_digest {
