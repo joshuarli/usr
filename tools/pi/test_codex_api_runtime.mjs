@@ -40,8 +40,11 @@ globalThis.fetch = async (input, init) => {
     assert.equal(process.env.OPENAI_API_KEY, "${placeholder}");
     assert.equal(process.env.PI_CODEX_API_KEY_FD, undefined);
     assert(!Object.values(process.env).some(value => value.includes("${key}")), "credential was present in the SDK environment");
-    assert.equal(body.model, "gpt-6.2-sol");
-    assert.equal(body.reasoning.effort, "medium");
+    assert.equal(body.model, process.env.FIXTURE_MODEL);
+    const updates = body.input.filter(item => item.type === "configuration_update").map(item => item.reasoning.effort);
+    const wireEffort = process.env.FIXTURE_EFFORT === "off" ? "none" : process.env.FIXTURE_EFFORT;
+    assert.equal(body.reasoning.effort, updates.length ? "medium" : wireEffort);
+    assert(updates.every(effort => effort === wireEffort), JSON.stringify(updates));
     requests++;
     const scenario = process.env.FIXTURE_SCENARIO;
     if (scenario === "interrupt") {
@@ -105,8 +108,8 @@ if (["parent-mismatch", "child-mismatch", "wire-mismatch"].includes(process.env.
 }
 `);
 
-async function start(scenario, dir, checkOnly = false, input = prompt) {
-    const trace = join(root, scenario + ".requests");
+async function start(scenario, dir, checkOnly = false, input = prompt, model = "gpt-6.2-sol", effort = "medium") {
+    const trace = join(root, [scenario, model, effort].join("-") + ".requests");
     const cwd = join(root, "workspace");
     const home = join(root, "home");
     const env = {
@@ -121,10 +124,12 @@ async function start(scenario, dir, checkOnly = false, input = prompt) {
         PI_CODING_AGENT_DIR: dir,
         FIXTURE_TRACE: trace,
         FIXTURE_SCENARIO: scenario,
+        FIXTURE_MODEL: model,
+        FIXTURE_EFFORT: effort,
     };
     const sendCredential = !checkOnly && scenario !== "missing-fd";
     if (sendCredential) env.PI_CODEX_API_KEY_FD = "3";
-    const child = spawn(process.execPath, ["--import", fixture, host, runtime, dir, ...(checkOnly ? ["--check"] : [])], {
+    const child = spawn(process.execPath, ["--import", fixture, host, runtime, dir, model, effort, ...(checkOnly ? ["--check"] : [])], {
         cwd, env, stdio: sendCredential ? ["pipe", "pipe", "pipe", "pipe"] : ["pipe", "pipe", "pipe"],
         timeout: 180000, killSignal: "SIGKILL",
     });
@@ -216,6 +221,22 @@ console.log("Tool credential placeholder proof");
     const workerAuth = join(dir, "auth.json");
     if (existsSync(workerAuth)) assert.deepEqual(JSON.parse(readFileSync(workerAuth, "utf8")), {});
 
+    for (const [model, effort] of [["gpt-6-luna", "low"], ["gpt-6-luna", "off"], ["gpt-6.2-sol", "high"], ["gpt-6.1-terra", "max"]]) {
+        const name = `selected-${model}-${effort}`;
+        const selected = await start("selected", profile(name), false, prompt, model, effort);
+        result(selected, true);
+        assert.deepEqual(selected.requests.map(request => request.body.model), [model, model, model], name);
+    }
+    for (const [model, effort, reason] of [
+        ["gpt-6.3-astra", "medium", /did not select the direct OpenAI model/], ["no-such-model", "medium", /did not select the direct OpenAI model/],
+        ["gpt-6.2-sol", "off", /does not support off reasoning/], ["gpt-6-luna", "minimal", /does not support minimal reasoning/],
+    ]) {
+        const refused = await start("refused", profile(`refused-${model}-${effort}`), true, prompt, model, effort);
+        assert.equal(refused.status, 1, JSON.stringify(refused));
+        assert.match(JSON.stringify(refused.events), reason);
+        assert.equal(refused.requests.length, 0);
+    }
+
     const toolEnv = await start("tool-env", profile("tool-env"));
     result(toolEnv, true);
     assert.equal(toolEnv.requests.length, 5);
@@ -238,7 +259,7 @@ console.log("Tool credential placeholder proof");
     const wireMismatch = await start("wire-mismatch", profile("wire-mismatch"));
     result(wireMismatch, false);
     assert.equal(wireMismatch.requests.length, 1, "an invalid child request reached transport");
-    assert.match(JSON.stringify(wireMismatch.events), /outside the pinned model and reasoning profile/);
+    assert.match(JSON.stringify(wireMismatch.events), /outside the selected model and reasoning profile/);
     const failure = await start("provider-error", profile("provider-error"), false, "/skill:fixture-user-skill check");
     result(failure, false);
     assert.equal(failure.requests.length, 1);

@@ -3,10 +3,14 @@ use pi_api
 
 const PROG = "pi-codex-api"
 const USAGE = """
-usage: pi-codex-api [-h] [prompt ...]
+usage: pi-codex-api [-h] [--model MODEL]
+                    [--effort {off,minimal,low,medium,high,xhigh,max}]
+                    [prompt ...]
 """
 const HELP_BODY = """
-usage: pi-codex-api [-h] [prompt ...]
+usage: pi-codex-api [-h] [--model MODEL]
+                    [--effort {off,minimal,low,medium,high,xhigh,max}]
+                    [prompt ...]
 
 Run a Pi coding job using CODEX_API_KEY from vault on the OpenAI Responses API.
 
@@ -15,6 +19,10 @@ positional arguments:
 
 options:
   -h, --help  show this help message and exit
+  --model MODEL
+              direct OpenAI model ID; default gpt-6.2-sol
+  --effort {off,minimal,low,medium,high,xhigh,max}
+              reasoning effort; default medium; the model must support it
 
 With no prompt, opens $EDITOR (which may include arguments).
 Requires node, git, vault, usr's verified Pi 1.10.0 runtime,
@@ -23,13 +31,16 @@ and a clean Git working tree. Install the pinned runtime with sh sync tools pi.
 Setup and examples:
   vault set CODEX_API_KEY
   pi-codex-api 'Review and fix the failing tests'
+  pi-codex-api --model gpt-6-luna 'Rename the helper and update its callers'
+  pi-codex-api --effort high 'Simplify the parser'
   pi-codex-api -- 'Explain why --help is not a prompt option here'
   pi-codex-api
 
-Uses openai/gpt-6.2-sol with medium reasoning for the parent and native workers.
-This profile fixes both settings; --model and --effort overrides are rejected.
+Defaults to openai/gpt-6.2-sol with medium reasoning. --model and --effort set
+the parent and its native workers alike; nothing else can change them.
+pi-codex-api-interactive --list-models shows the allowed models without vault.
 Use -- to end option parsing when the prompt contains literal option words.
-Native delegation is limited to a foreground Sol worker with no grandchildren.
+Native delegation is limited to a foreground worker with no grandchildren.
 Astra, alternate providers, custom worker roles, and background jobs are denied.
 
 The key must belong to the API organization linked to your ChatGPT API-credit
@@ -61,6 +72,7 @@ Exit: 0 completed; 1 runtime/protocol failure; 2 invalid options or prompt/edito
 failure; otherwise the SDK process status. Interrupts retain signal death
 (130/143 in a shell).
 """
+const EFFORTS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"]
 const USAGE_FIELDS = ["input", "output", "cacheRead", "cacheWrite"]
 
 type Job = {failed: Bool, found: Bool, result: Map[Any]}
@@ -272,11 +284,13 @@ proc project_root() -> Result[Path, Error] {
 
 proc launch(argv: List[Str]) -> Result[Int, Error] {
   let root = project_root()?
-  let parsed = pi_api.parse(PROG, [pi_api.help_spec()], argv)?
+  let parsed = pi_api.parse(PROG, [pi_api.help_spec(), pi_api.value_spec("model", ["--model"], [], false), pi_api.value_spec("effort", ["--effort"], EFFORTS, false)], argv)?
   if parsed.help {
     api_job.say(HELP_BODY + "\n\n" + pi_api.FOOTER)
     return Ok(0)
   }
+  let model = parsed.values.get("model") ?? pi_api.DEFAULT_MODEL
+  let effort = parsed.values.get("effort") ?? pi_api.DEFAULT_EFFORT
   let prompt = api_job.compose_prompt(parsed.prompt)?
   if prompt.trim() == "" { api_job.usage_fail("no prompt entered")? }
   let selected = pi_api.runtime(root)?
@@ -287,12 +301,15 @@ proc launch(argv: List[Str]) -> Result[Int, Error] {
   defer { let _ = try { scratch.close() } }
   let private = scratch.host_path()?
   let overlay = pi_api.agent_overlay(private)
-  let command = [node.display(), fp"{root}/tools/pi/codex-api.mjs".display(), selected.path.display(), private.display()]
+  let command = [node.display(), fp"{root}/tools/pi/codex-api.mjs".display(), selected.path.display(), private.display(), model, effort]
   let checked = pi_api.preflight(command, overlay)?
   if checked.timed_out { fail "Pi policy preflight timed out; no API job started" }
   if checked.signal != 0 { fail api_job.INTERRUPT_TAG + api_job.signal_name(checked.signal)? }
   if !checked.err.is_empty() { api_job.raw_complain(api_job.lossy_text(checked.err)) }
-  if checked.code != 0 or !ready_only(checked.out) { fail "Pi policy preflight failed; no API job started" }
+  if checked.code != 0 or !ready_only(checked.out, model, effort) {
+    if let reason = refusal(checked.out) { api_job.complain(f"{PROG}: {reason}") }
+    fail "Pi policy preflight failed; no API job started"
+  }
   let key = pi_api.vault_key(overlay)?
   let prompt_file = fp"{private}/prompt.json"
   prompt_file.write(f"{{\"prompt\": {json.encode(prompt)?}}}", mode: 0o600)?
@@ -303,14 +320,21 @@ proc launch(argv: List[Str]) -> Result[Int, Error] {
   report(top, log, start, outcome.code, outcome)
 }
 
-proc ready_only(output: Bytes) -> Bool {
+pure refusal(output: Bytes) -> Str? {
+  let decoded = json.decode(output.utf8() ?? "") ?? null
+  let fields = decoded.require(Map[Any]) ?? { |failure| return null }
+  if (fields.get("type") ?? null) != "pi_api.error" { return null }
+  (fields.get("message") ?? null).require(Str) ?? null
+}
+
+proc ready_only(output: Bytes, model: Str, effort: Str) -> Bool {
   let text = output.utf8() ?? ""
   let lines = text.lines()
   if lines.len() != 1 { return false }
   let decoded = json.decode(lines[0]) ?? { |failure| return false }
   let fields = decoded.require(Map[Any]) ?? { |failure| return false }
   fields.len() == 4 and (fields.get("type") ?? null) == "pi_api.ready" and (fields.get("provider") ?? null) == "openai"
-    and (fields.get("model") ?? null) == pi_api.MODEL and (fields.get("effort") ?? null) == pi_api.EFFORT
+    and (fields.get("model") ?? null) == model and (fields.get("effort") ?? null) == effort
 }
 
 api_job.watch_signals()?
