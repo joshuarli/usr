@@ -136,6 +136,76 @@ sort -t "$(printf '\t')" -k6,6nr ~/.local/state/agent-admit/jobs.tsv | head
 
 Compare requests with peaks before asking for more capacity.
 
+## Send the job records to Stats
+
+`agent-admit-stats` sends the lines of `jobs.tsv` that [Stats](https://github.com/joshuarli/stats) does not have
+yet, and exits. `agent-admit` does not call it or wait for it. Without `~/.config/agent-admit/stats.json` it does
+nothing, so a host reports only once it has that file.
+
+An event is `job.agent`, `job.bench` or `job.qualification`, with its end time, its run time and
+`waited_ms`, `requested_bytes`, `granted_bytes`, `peak_bytes` and `exit_code`. The leaf's name, the command and
+paths never leave the host; the event ID is a SHA-256 made from the whole line.
+
+| Status in the record | Outcome | Error code |
+| --- | --- | --- |
+| `0` | `ok` | |
+| `refused` | `failed`, 0 ms | `admission.refused` |
+| `137`, with a peak at the granted memory | `failed` | `exit.memory_limit` |
+| Another status above 128 | `failed` | `exit.signal` |
+| Any other status | `failed` | `exit.nonzero` |
+| `-`, a job without `--wait` | `lost` | `exit.unrecorded` |
+
+The record does not say why a job was killed. `exit.memory_limit` is therefore an inference: signal 9 at the limit is
+the kernel's out-of-memory kill unless someone sent that signal by hand. A size that can never fit (exit 69) leaves
+no line, so Stats does not see it.
+
+**Set it up.** The configuration and the token file must be closed to other users. `host` is the ID under which Stats
+has registered this machine, and the `finite` service `agent-admit` must list it:
+
+```json
+{"endpoint": "https://stats.17166969.xyz", "service": "agent-admit", "host": "h_...", "token_file": "/home/josh/.config/agent-admit/stats-token"}
+```
+
+Then add this line to the user's crontab. The file `stats-last` holds what the last run printed:
+
+```text
+*/5 * * * * /home/josh/.local/bin/agent-admit-stats >/home/josh/.local/state/agent-admit/stats-last 2>&1
+```
+
+**What it keeps.** `~/.local/state/agent-admit/stats-sent.json` says how many bytes of the record are settled, and
+their SHA-256. By that digest the program recognizes the file after its rotation to `jobs.tsv.1`. The event ID
+is made from the line, so a line that is sent twice counts once. To send the last 7 days again, delete the file.
+
+- Two jobs can have the same line. The second and later copies in one file get their own IDs. Copies on both sides of
+  a rotation count as one job.
+- When Stats does not answer, limits the rate or refuses the token, the rest waits for the next run, and the exit status is 1.
+- A line is dropped, and counted in the output, when it is older than 7 days, ends in the future, is not a whole record, or
+  is refused by Stats on its own.
+- After two rotations between two runs, the lines of the lost file are never sent. That takes about 13,000 jobs.
+
+A run with nothing to send took 17 ms and 15 MB on Threadripper on 2026-12-24, and 62 ms with a full 1 MiB record.
+
+**What limits our builds?** From a Stats checkout, with `statsctl` as its `AGENTS.md` describes:
+
+```sh
+statsctl observe application --service agent-admit --by outcome --window 24h
+statsctl hosts --window 24h
+```
+
+The first shows how many jobs failed and how long they ran, and the second which resource limited each machine. `statsctl` does not add up
+waiting times or list error codes. This read does, for at most 5,000 jobs:
+
+```sh
+now=$(date +%s)
+curl -fsS "https://stats.17166969.xyz/api/observe/agent-admit/external?from=$((now - 86400))000&to=${now}000&limit=5000" |
+  jaq -r '[.events[].event] | group_by(.operation)[] | "\(.[0].operation): \(length) jobs, waited \([.[].work.waited_ms] | add / 60000 | round) min, refused \([.[] | select(.error.code == "admission.refused")] | length), killed at the memory limit \([.[] | select(.error.code == "exit.memory_limit")] | length)"'
+```
+
+Long waits and refusals mean that the committed budgets are full; many kills at the limit mean that requests are too small.
+
+`tools/admission-stats/src/stats_producer.xsh` is a verbatim copy from Stats, pinned in `stats_producer.lock`. Never edit it: copy it again
+as [its README](https://github.com/joshuarli/stats/blob/master/packages/xsh-producer/README.md#copy-it-into-a-consumer) says.
+
 ## Emergency opt-out
 
 `USR_ADMISSION=off` starts the command directly, outside the budget, with a
