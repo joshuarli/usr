@@ -356,7 +356,9 @@ proc symlinks_are_recreated_and_special_files_are_skipped(rig: Rig) -> Result[Un
   xsh_test.has("stderr", result.err, "failed 0")
 }
 
+# APFS refuses to create such a name.
 proc names_that_are_not_utf8_are_reported(rig: Rig) -> Result[Unit, Error] {
+  if system.uname()?.sysname == "Darwin" { return Ok() }
   policy(rig, "cache/\n")?
   let _ = write(rig, "cache/plain", "data\n")?
   let made = xsh_test.exec(["/bin/sh", "-c", "printf data > \"$(printf 'cache/bad\\377')\""], rig.repo)?
