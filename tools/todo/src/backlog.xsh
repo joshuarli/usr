@@ -8,10 +8,12 @@ const TICKET_ID = "[A-Z]{3,4}-[1-9][0-9]*"
 export const PRIORITIES = ["P0", "P1", "P2", "P3", "P4"]
 ## Supported efforts in display order.
 export const EFFORTS = ["S", "M", "L"]
-const LABELS = ["Area", "Where", "Problem", "Recommendation", "Fix with", "Effort", "Design", "Blocked by"]
-const KEYS = ["area", "where", "problem", "recommendation", "fix_with", "effort", "design", "blocked_by"]
-## Required input field names in diagnostic order.
+const LABELS = ["Area", "Where", "Problem", "Recommendation", "Acceptance", "Fix with", "Effort", "Design", "Blocked by"]
+const KEYS = ["area", "where", "problem", "recommendation", "acceptance", "fix_with", "effort", "design", "blocked_by"]
+## Field names every ticket has, in diagnostic order.
 export const REQUIRED = ["area", "effort", "fix_with", "priority", "problem", "recommendation", "title", "where"]
+## Field names a new ticket needs, in diagnostic order. Older tickets may lack acceptance.
+export const REQUIRED_NEW = ["acceptance", "area", "effort", "fix_with", "priority", "problem", "recommendation", "title", "where"]
 const NAME = "[A-Za-z0-9_.-]+"
 ## Match named conditions with nonempty comma-free text.
 export const CONDITION = "^(owner|hardware|external): ([^\\s,](?:[^,]*[^\\s,])?)\\z"
@@ -152,7 +154,7 @@ proc parse_ticket(heading: Str, body: Str, line: Int, prefix: Str, next_number: 
     for found in field_start.find(lines[position]) {
       if found.start == 0 { continue }
       let label = field_start.captures(found.text)[1]
-      if label in LABELS and !(label in ["Design", "Blocked by"]) and !(label in present) {
+      if label in LABELS and !(label in ["Acceptance", "Design", "Blocked by"]) and !(label in present) {
         return Err(line_error(id, line + position, f"field \"{label}\" must start its own line"))
       }
     }

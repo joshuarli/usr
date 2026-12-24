@@ -23,10 +23,10 @@ Record the command, working directory, resolved executable, installed version or
 
 ## Nonblocking problems
 
-File the bug or missing feature in the tool's repository, not the consuming project:
+File the bug, missing feature or friction in the tool's repository, not the consuming project. Friction is extra work the tool causes although it is correct, such as repeated boilerplate, needless tool calls or rebuilds, or a misleading message. File it only when it is reproducible or has recurred, and name the consumer and the cost; do not file a one-time annoyance:
 
 1. Search its `TODO.md` (`todo list --json` from its checkout), open issues, pull requests, and active campaigns. Add evidence to an existing record instead of duplicating it.
-2. Otherwise add one ticket with `todo add --json -` including the reproduction or concrete missing-capability example, installed provenance, impact on your task, and verifiable acceptance criteria. Use the issue tracker instead only when the repository uses issues or a cross-repository discussion is needed; if both exist, cross-link them and name the canonical one.
+2. Otherwise add one ticket with `todo add --json -` including the reproduction or concrete missing-capability example, installed provenance, impact on your task, and how to verify the fix in `acceptance`. Use the issue tracker instead only when the repository uses issues or a cross-repository discussion is needed; if both exist, cross-link them and name the canonical one.
 3. Commit and push the ticket through the repository's normal workflow from a worktree under its `.work/wt/`. A note left in scratch is not filed.
 4. Use a supported workaround and continue the original task. Name the filed tickets in your report.
 
