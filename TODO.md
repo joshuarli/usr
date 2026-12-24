@@ -138,9 +138,9 @@ Next: 257
 ### USR-237 · P3 · The commit-subject rule is copied by hand into four places
 
 - **Area:** Instructions · commit policy
-- **Where:** tools/policy/contract-rules.ts (shared-rules commit line); dotfiles/base/.agents/instructions/child.claude.md:6; dotfiles/base/.config/git/owned-hook (types and pattern); laputa-systems/stuff xsh/repomod/conventional_commits.xsh (PR titles)
+- **Where:** tools/policy/contract_rules.xsh (shared-rules commit line); dotfiles/base/.agents/instructions/child.claude.md:6; dotfiles/base/.config/git/owned-hook (types and pattern); laputa-systems/stuff xsh/repomod/conventional_commits.xsh (PR titles)
 - **Problem:** The Conventional Commits types, the 72-character limit and the no-final-period rule are written out separately in the generated contract, the Claude child contract, the owned-repository commit-msg hook and Stuff's PR-title rule. A change to one, such as a new type, leaves the others enforcing or teaching the old rule.
-- **Recommendation:** Make contract-rules.ts the source within usr: generate child.claude.md's commit line from it, and add a check that the owned-hook type list and length limit match it. Keep Stuff's copy and note the cross-repo pin in that check's message.
+- **Recommendation:** Make contract_rules.xsh the source within usr: generate child.claude.md's commit line from it, and add a check that the owned-hook type list and length limit match it. Keep Stuff's copy and note the cross-repo pin in that check's message.
 - **Fix with:** single-source-of-truth
 - **Effort:** M
 
@@ -232,7 +232,7 @@ Next: 257
 ### USR-90 · P4 · Muse Pi route has no FX-side replacement design
 
 - **Area:** Delegation
-- **Where:** tools/subagent-bridge/src/policy.ts (GO_TIER_MODELS); tools/subagent-bridge/src/tier-policy.ts; docs/roadmap.md (Campaign: Runtime-independent worker bridge and FX) (Open deliverables)
+- **Where:** tools/policy/policy_data.xsh (GO_TIER_MODELS); docs/roadmap.md (Campaign: Runtime-independent worker bridge and FX) (Open deliverables)
 - **Problem:** The Muse SDK worker lane was retired in c1b9c3d2, leaving Muse Spark as an OpenCode Go Pi provider model with no FX-side replacement route. Devin is native-only and no longer supplies Pi or bridge workers; the bridge expert tier's route is the terminal OpenRouter DeepSeek 1214 Max route.
 - **Recommendation:** Decide in an RFC whether to add a native Muse ACP executor reusing the FX ACP supervisor, or keep Pi for Muse Spark permanently; Pi stays until then.
 - **Fix with:** architect
@@ -252,7 +252,7 @@ Next: 257
 ### USR-93 · P4 · Pi-lane and FX workers lack the planned pinned research tools (pi-web-access MCP)
 
 - **Area:** Delegation
-- **Where:** docs/roadmap.md (Campaign: Runtime-independent worker bridge and FX) (Phase 3 parked, grant shape); docs/verification/fx-subagent-parity-audit-2026-11-19.md (tool inventory); tools/subagent-bridge/src/tier-policy.ts (TIER_TOOLS); tools/subagent-bridge/src/fx-acp-supervisor.ts (mcp_servers); dotfiles/base/.pi/agent/settings.json (defaultExtensions)
+- **Where:** docs/roadmap.md (Campaign: Runtime-independent worker bridge and FX) (Phase 3 parked, grant shape); docs/verification/fx-subagent-parity-audit-2026-11-19.md (tool inventory); tools/policy/policy_data.xsh (TIER_TOOLS); tools/subagent-bridge/src/fx-acp-supervisor.ts (mcp_servers); dotfiles/base/.pi/agent/settings.json (defaultExtensions)
 - **Problem:** Scoped workers have no managed web tools on either lane: TIER_TOOLS grants only local discovery, coding and subagent tools, Pi child defaults carry no web extension, and FX built-ins are ungated by permissions. Phase 3 needs pi-web-access 0.48.0 in a pinned closure plus separate search credentials; the npm tarball gitHead 896d75be differs from the campaign record 438e58be, and nothing packages it yet. It is an addition, not parity.
 - **Recommendation:** If wanted, package pi-web-access through a pinned release, re-verify its source revision, grant it per-tool to approved roles through the typed tool allowlist and Pi child extensions on Pi lanes and through a scoped ACP mcp_servers entry on FX lanes, and prove search, fetch, citation and restart offline before any live check.
 - **Fix with:** none

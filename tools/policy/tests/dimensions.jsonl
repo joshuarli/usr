@@ -1,0 +1,172 @@
+{"name":"Devin session model","changes":[["set","devinSession.model","fixture-model"]],"rejects":"Devin session policy disagrees"}
+{"name":"Devin session mode","changes":[["set","devinSession.mode","fusion"]],"rejects":"Devin session policy disagrees"}
+{"name":"Devin subagent model","changes":[["set","devinSession.subagentModel",null]],"rejects":"Devin session policy disagrees"}
+{"name":"bridge codex scout model","changes":[["set","rootRoutes.scout.codex.model","fixture-model"]]}
+{"name":"bridge codex scout effort","changes":[["other-effort","rootRoutes.scout.codex.effort"]]}
+{"name":"bridge Pi OpenCode Go scout model","changes":[["set","rootRoutes.scout.opencode-go.model","fixture-model"]]}
+{"name":"bridge codex mechanic model","changes":[["set","rootRoutes.mechanic.codex.model","fixture-model"]]}
+{"name":"bridge codex mechanic effort","changes":[["other-effort","rootRoutes.mechanic.codex.effort"]]}
+{"name":"bridge Pi OpenCode Go mechanic model","changes":[["set","rootRoutes.mechanic.opencode-go.model","fixture-model"]]}
+{"name":"bridge codex worker model","changes":[["set","rootRoutes.worker.codex.model","fixture-model"]]}
+{"name":"bridge codex worker effort","changes":[["other-effort","rootRoutes.worker.codex.effort"]]}
+{"name":"bridge Pi OpenCode Go worker model","changes":[["set","rootRoutes.worker.opencode-go.model","fixture-model"]]}
+{"name":"expert OpenCode Go route model","changes":[["set","rootRoutes.expert.opencode-go.model","fixture-model"]]}
+{"name":"expert OpenCode Go route effort","changes":[["other-effort","rootRoutes.expert.opencode-go.effort"]]}
+{"name":"expert Token Pass route model","changes":[["set","rootRoutes.expert.vercel-ai-gateway.model","fixture-model"]]}
+{"name":"expert Token Pass route effort","changes":[["other-effort","rootRoutes.expert.vercel-ai-gateway.effort"]]}
+{"name":"expert OpenRouter route model","changes":[["set","rootRoutes.expert.openrouter.model","fixture-model"]]}
+{"name":"expert OpenRouter route effort","changes":[["other-effort","rootRoutes.expert.openrouter.effort"]]}
+{"name":"terminal scout model","changes":[["set","rootRoutes.scout.openrouter.model","fixture-model"]]}
+{"name":"terminal scout effort","changes":[["other-effort","rootRoutes.scout.openrouter.effort"]]}
+{"name":"terminal mechanic model","changes":[["set","rootRoutes.mechanic.openrouter.model","fixture-model"]]}
+{"name":"terminal mechanic effort","changes":[["other-effort","rootRoutes.mechanic.openrouter.effort"]]}
+{"name":"terminal worker model","changes":[["set","rootRoutes.worker.openrouter.model","fixture-model"]]}
+{"name":"terminal worker effort","changes":[["other-effort","rootRoutes.worker.openrouter.effort"]]}
+{"name":"Codex native scout model","changes":[["set","codexNative.scout.model","fixture-model"],["set","nativeFallback.codexModels.scout","fixture-model"]]}
+{"name":"Codex native scout effort","changes":[["other-effort","codexNative.scout.effort"],["other-effort","nativeFallback.codexEfforts.scout"]]}
+{"name":"Codex native mechanic model","changes":[["set","codexNative.mechanic.model","fixture-model"],["set","nativeFallback.codexModels.mechanic","fixture-model"]]}
+{"name":"Codex native mechanic effort","changes":[["other-effort","codexNative.mechanic.effort"],["other-effort","nativeFallback.codexEfforts.mechanic"]]}
+{"name":"Codex native worker model","changes":[["set","codexNative.worker.model","fixture-model"],["set","nativeFallback.codexModels.worker","fixture-model"]]}
+{"name":"Codex native worker effort","changes":[["other-effort","codexNative.worker.effort"],["other-effort","nativeFallback.codexEfforts.worker"]]}
+{"name":"Codex native expert model","changes":[["set","codexNative.expert.model","fixture-model"]]}
+{"name":"Codex native expert effort","changes":[["other-effort","codexNative.expert.effort"]]}
+{"name":"Codex native god model","changes":[["set","codexNative.god.model","fixture-model"]]}
+{"name":"Codex native god effort","changes":[["other-effort","codexNative.god.effort"]]}
+{"name":"Codex native banned model","changes":[["set","codexNative.god.model","gpt-6.1-astra-high"]],"rejects":"Prohibited model in active policy"}
+{"name":"Codex native banned retired Astra 6.2","changes":[["set","codexNative.god.model","gpt-6.2-astra-high"]],"rejects":"Prohibited model in active policy"}
+{"name":"Codex native banned Astra 6","changes":[["set","codexNative.worker.model","gpt-6-astra-high"]],"rejects":"Prohibited model in active policy"}
+{"name":"Copilot scout model","changes":[["set","copilotNative.scout.model","fixture-model"]]}
+{"name":"Copilot scout effort","changes":[["other-effort","copilotNative.scout.effort"]]}
+{"name":"Copilot mechanic model","changes":[["set","copilotNative.mechanic.model","fixture-model"]]}
+{"name":"Copilot mechanic effort","changes":[["other-effort","copilotNative.mechanic.effort"]]}
+{"name":"Copilot worker model","changes":[["set","copilotNative.worker.model","fixture-model"]]}
+{"name":"Copilot worker effort","changes":[["other-effort","copilotNative.worker.effort"]]}
+{"name":"Copilot expert model","changes":[["set","copilotNative.expert.model","fixture-model"]]}
+{"name":"Copilot expert effort","changes":[["other-effort","copilotNative.expert.effort"]]}
+{"name":"Copilot banned model","changes":[["set","copilotNative.worker.model","claude-fable-5-2"]],"rejects":"Prohibited model in active policy"}
+{"name":"Copilot Auto model","changes":[["set","copilotNative.scout.model","auto"]],"rejects":"cannot use Auto"}
+{"name":"Copilot uppercase Auto model","changes":[["set","copilotNative.scout.model","Auto"]],"rejects":"cannot use Auto"}
+{"name":"Copilot case-insensitive banned model","changes":[["set","copilotNative.worker.model","Anthropic/Claude-Fable-5-2"]],"rejects":"Prohibited model in active policy"}
+{"name":"Devin native scout model","changes":[["set","devinNative.scout.model","fixture-model"]],"rejects":"does not pin the matching SWE-2.1 variant"}
+{"name":"Devin native scout effort","changes":[["other-effort","devinNative.scout.effort"]],"rejects":"does not pin the matching SWE-2.1 variant"}
+{"name":"Devin native mechanic model","changes":[["set","devinNative.mechanic.model","fixture-model"]],"rejects":"does not pin the matching SWE-2.1 variant"}
+{"name":"Devin native mechanic effort","changes":[["other-effort","devinNative.mechanic.effort"]],"rejects":"does not pin the matching SWE-2.1 variant"}
+{"name":"Devin native worker model","changes":[["set","devinNative.worker.model","fixture-model"]],"rejects":"does not pin the matching SWE-2.1 variant"}
+{"name":"Devin native worker effort","changes":[["other-effort","devinNative.worker.effort"]],"rejects":"does not pin the matching SWE-2.1 variant"}
+{"name":"Devin native expert model","changes":[["set","devinNative.expert.model","fixture-model"]],"rejects":"does not pin the matching SWE-2.1 variant"}
+{"name":"Devin native expert effort","changes":[["other-effort","devinNative.expert.effort"]],"rejects":"does not pin the matching SWE-2.1 variant"}
+{"name":"Devin native mismatched pin","changes":[["set","devinNative.expert.model","swe-2-1-high"]],"rejects":"does not pin the matching SWE-2.1 variant"}
+{"name":"opencode scout model","changes":[["set","opencode.models.scout","opencode/fixture-free"]]}
+{"name":"opencode mechanic model","changes":[["set","opencode.models.mechanic","opencode/fixture-free"]]}
+{"name":"opencode worker model","changes":[["set","opencode.models.worker","opencode/fixture-free"]]}
+{"name":"opencode expert model","changes":[["set","opencode.models.expert","opencode/fixture-free"]]}
+{"name":"opencode scout effort","changes":[["other-effort","opencode.efforts.scout"]]}
+{"name":"opencode mechanic effort","changes":[["other-effort","opencode.efforts.mechanic"]]}
+{"name":"opencode worker effort","changes":[["other-effort","opencode.efforts.worker"]]}
+{"name":"opencode expert effort","changes":[["other-effort","opencode.efforts.expert"]]}
+{"name":"opencode scout failover agent","changes":[["set","opencode.failover.scout.agent","scout-paid-alt"]],"rejects":"Retired OpenCode failover agent scout-paid"}
+{"name":"opencode scout failover model","changes":[["set","opencode.failover.scout.model","opencode-go/fixture-paid"]]}
+{"name":"opencode scout failover banned model","changes":[["set","opencode.failover.scout.model","gemini-4-carbon-high"]],"rejects":"Prohibited model in active policy"}
+{"name":"opencode scout failover tier collision","changes":[["set","opencode.failover.scout.agent","scout"]],"rejects":"collides with tier agent"}
+{"name":"opencode scout failover duplicate agent","changes":[["set","opencode.failover.mechanic.agent","scout-paid"]],"rejects":"Duplicate OpenCode failover agent name"}
+{"name":"opencode mechanic failover model","changes":[["set","opencode.failover.mechanic.model","opencode-go/fixture-paid"]]}
+{"name":"native fallback order","changes":[["set","nativeFallback.tiers",["worker","scout","mechanic"]]]}
+{"name":"native fallback scout Claude model","changes":[["set","nativeFallback.claudeModels.scout","opus"]]}
+{"name":"native fallback mechanic Claude model","changes":[["set","nativeFallback.claudeModels.mechanic","haiku"]]}
+{"name":"native fallback worker Claude model","changes":[["set","nativeFallback.claudeModels.worker","opus"]]}
+{"name":"Claude native scout effort","changes":[["other-effort","claudeNative.scout.effort"]]}
+{"name":"Claude native mechanic effort","changes":[["other-effort","claudeNative.mechanic.effort"]]}
+{"name":"Claude native worker effort","changes":[["other-effort","claudeNative.worker.effort"]]}
+{"name":"Claude native mechanic without effort","changes":[["remove","claudeNative.mechanic.effort"]],"rejects":"missing required field effort"}
+{"name":"Claude native expert model","changes":[["set","claudeNative.expert.model","fixture-model"]]}
+{"name":"Claude native expert effort","changes":[["other-effort","claudeNative.expert.effort"]]}
+{"name":"Claude native banned model","changes":[["set","claudeNative.expert.model","claude-fable-5-2"]],"rejects":"Prohibited model in active policy"}
+{"name":"Claude native expert without effort","changes":[["remove","claudeNative.expert.effort"]],"rejects":"missing required field effort"}
+{"name":"Claude native missing expert","changes":[["remove","claudeNative.expert"]],"rejects":"Claude native pins must cover"}
+{"name":"Claude native missing god","changes":[["remove","claudeNative.god"]],"rejects":"Claude native pins must cover"}
+{"name":"Claude native god without effort","changes":[["remove","claudeNative.god.effort"]],"rejects":"missing required field effort"}
+{"name":"Claude native god effort","changes":[["other-effort","claudeNative.god.effort"]]}
+{"name":"Claude native god model","changes":[["set","claudeNative.god.model","fixture-model"]]}
+{"name":"native fallback Codex scout model drift","changes":[["set","nativeFallback.codexModels.scout","fixture-model"]],"rejects":"Codex native and fallback pins disagree"}
+{"name":"native fallback Codex scout effort drift","changes":[["other-effort","nativeFallback.codexEfforts.scout"]],"rejects":"Codex native and fallback pins disagree"}
+{"name":"native fallback Codex mechanic model drift","changes":[["set","nativeFallback.codexModels.mechanic","fixture-model"]],"rejects":"Codex native and fallback pins disagree"}
+{"name":"native fallback Codex mechanic effort drift","changes":[["other-effort","nativeFallback.codexEfforts.mechanic"]],"rejects":"Codex native and fallback pins disagree"}
+{"name":"native fallback Codex worker model drift","changes":[["set","nativeFallback.codexModels.worker","fixture-model"]],"rejects":"Codex native and fallback pins disagree"}
+{"name":"native fallback Codex worker effort drift","changes":[["other-effort","nativeFallback.codexEfforts.worker"]],"rejects":"Codex native and fallback pins disagree"}
+{"name":"antigravity direct first model","changes":[["set","antigravityDirect.models.0","fixture-direct-a"]]}
+{"name":"antigravity direct second model","changes":[["set","antigravityDirect.models.1","fixture-direct-b"]]}
+{"name":"antigravity direct list length","changes":[["append","antigravityDirect.models","fixture-direct-c"]]}
+{"name":"antigravity main model","changes":[["set","antigravityDirect.main.model","fixture-main-model"]]}
+{"name":"antigravity god model","changes":[["set","antigravityDirect.god.model","fixture-god-model"]]}
+{"name":"antigravity worker model","changes":[["set","antigravityDirect.tiers.worker.model","fixture-worker-model"]]}
+{"name":"antigravity scout effort","changes":[["other-effort","antigravityDirect.tiers.scout.effort"]]}
+{"name":"antigravity native selector","changes":[["set","antigravityDirect.tiers.mechanic.selector","pro"]]}
+{"name":"antigravity manual Carbon","changes":[["set","antigravityDirect.manualCarbon","fixture-carbon-model"]]}
+{"name":"antigravity invalid selector","changes":[["set","antigravityDirect.tiers.worker.selector","invalid"]],"rejects":"unknown wire string \"invalid\""}
+{"name":"banned family list","changes":[["set","bannedModels",["gemini-4-carbon"]]]}
+{"name":"banned family covering the direct Antigravity model","changes":[["append","bannedModels","gemini-helium"]],"rejects":"Prohibited model in active policy"}
+{"name":"banned family covering a Pi route","changes":[["append","bannedModels","deepseek-v4.1-flash"]],"rejects":"Prohibited model in active policy"}
+{"name":"native scout model","changes":[["set","nativePi.goModels.scout.id","fixture-model"]]}
+{"name":"native scout provider","changes":[["set","nativePi.goModels.scout.providerID","openrouter"]],"rejects":"FX profiles share one provider connection"}
+{"name":"native scout variant","changes":[["other-effort","nativePi.goModels.scout.variant"]]}
+{"name":"native mechanic model","changes":[["set","nativePi.goModels.mechanic.id","fixture-model"]]}
+{"name":"native mechanic variant","changes":[["other-effort","nativePi.goModels.mechanic.variant"]]}
+{"name":"native worker model","changes":[["set","nativePi.goModels.worker.id","fixture-model"]]}
+{"name":"native worker variant","changes":[["other-effort","nativePi.goModels.worker.variant"]]}
+{"name":"native expert model","changes":[["set","nativePi.goModels.expert.id","fixture-model"]]}
+{"name":"native expert variant","changes":[["other-effort","nativePi.goModels.expert.variant"]]}
+{"name":"native banned model","changes":[["set","nativePi.goModels.worker.id","gemini-4-carbon-high"]],"rejects":"Prohibited model in active policy"}
+{"name":"scout delegation","changes":[["append","nativePi.delegation.scout","mechanic"]]}
+{"name":"mechanic delegation","changes":[["without","nativePi.delegation.mechanic","scout"]]}
+{"name":"worker delegation","changes":[["without","nativePi.delegation.worker","worker"]]}
+{"name":"expert delegation","changes":[["without","nativePi.delegation.expert","scout"]]}
+{"name":"delegation to an unknown profile","changes":[["append","nativePi.delegation.scout","unknown-profile"]],"rejects":"Unknown descendant in scout"}
+{"name":"scout tools","changes":[["append","nativePi.tools.scout","fixture-tool"]]}
+{"name":"mechanic tools","changes":[["append","nativePi.tools.mechanic","fixture-tool"]]}
+{"name":"worker tools","changes":[["without","nativePi.tools.worker","subagent_supervisor"]]}
+{"name":"expert tools","changes":[["without","nativePi.tools.expert","read"]]}
+{"name":"native depth","changes":[["set","nativePi.maxSubagentDepth",3]]}
+{"name":"invalid native depth","changes":[["set","nativePi.maxSubagentDepth",0]],"rejects":"Invalid native Pi depth"}
+{"name":"native model allowlist","changes":[["append","nativePi.modelAllowlist","opencode-go/fixture-model"]]}
+{"name":"openrouter scout model","changes":[["set","nativePi.openRouterModels.scout.id","fixture-model"]]}
+{"name":"openrouter worker variant","changes":[["other-effort","nativePi.openRouterModels.worker.variant"]]}
+{"name":"openrouter delegation","changes":[["without","nativePi.openRouterDelegation.worker","openrouter-worker"]]}
+{"name":"token pass scout model","changes":[["set","nativePi.tokenPassModels.scout.id","fixture-model"]]}
+{"name":"token pass worker variant","changes":[["other-effort","nativePi.tokenPassModels.worker.variant"]]}
+{"name":"token pass delegation","changes":[["without","nativePi.tokenPassDelegation.worker","token-pass-worker"]]}
+{"name":"openrouter routing weakened","changes":[["set","nativePi.openRouterRouting.zdr",false]],"rejects":"OpenRouter routing"}
+{"name":"FX scout worker route model","changes":[["set","rootRoutes.scout.fx.model","fixture-model"]]}
+{"name":"FX scout worker route effort","changes":[["other-effort","rootRoutes.scout.fx.effort"]]}
+{"name":"FX scout worker route provider","changes":[["set","rootRoutes.scout.fx.provider","openrouter"]]}
+{"name":"FX scout worker route runtime","changes":[["set","rootRoutes.scout.fx.runtimeVersion","9.9.9"]]}
+{"name":"FX mechanic worker route model","changes":[["set","rootRoutes.mechanic.fx.model","fixture-model"]]}
+{"name":"FX mechanic worker route effort","changes":[["other-effort","rootRoutes.mechanic.fx.effort"]]}
+{"name":"FX mechanic worker route provider","changes":[["set","rootRoutes.mechanic.fx.provider","openrouter"]]}
+{"name":"FX mechanic worker route runtime","changes":[["set","rootRoutes.mechanic.fx.runtimeVersion","9.9.9"]]}
+{"name":"FX worker worker route model","changes":[["set","rootRoutes.worker.fx.model","fixture-model"]]}
+{"name":"FX worker worker route effort","changes":[["other-effort","rootRoutes.worker.fx.effort"]]}
+{"name":"FX worker worker route provider","changes":[["set","rootRoutes.worker.fx.provider","openrouter"]]}
+{"name":"FX worker worker route runtime","changes":[["set","rootRoutes.worker.fx.runtimeVersion","9.9.9"]]}
+{"name":"FX protocol","changes":[["set","fx.protocol","invalid-protocol"]],"rejects":"unknown wire string \"invalid-protocol\""}
+{"name":"FX base URL","changes":[["set","fx.baseUrl","https://fixture.example/v1"]]}
+{"name":"FX base URL gateway","changes":[["set","fx.baseUrl","https://gateway.example/v1"]],"rejects":"Invalid FX connection URL"}
+{"name":"FX context window","changes":[["set","fx.contextWindow",2000000]]}
+{"name":"FX max output tokens","changes":[["set","fx.maxOutputTokens",128000]]}
+{"name":"FX max output tokens beyond context","changes":[["set","fx.maxOutputTokens",1000000]],"rejects":"Invalid FX max output tokens"}
+{"name":"FX tool use capability","changes":[["set","fx.supportsToolUse",false]]}
+{"name":"FX vision capability","changes":[["set","fx.supportsVision",false]]}
+{"name":"FX interactive effort","changes":[["set","fx.interactiveEffort","low"]]}
+{"name":"FX auth command","changes":[["append","fx.authCommand","fixture"]]}
+{"name":"FX reasoning effort fields","changes":[["set","fx.reasoningEfforts.high.reasoning_effort","low"]]}
+{"name":"FX reasoning effort malformed","changes":[["set","fx.reasoningEfforts.high","fixture"]],"rejects":"expected Record, found Str"}
+{"name":"FX profile MCP servers","changes":[["append","fx.profileMcpServers","fixture-server"]]}
+{"name":"FX scout profile description","changes":[["set","fx.profiles.scout.description","Fixture scout."]]}
+{"name":"FX worker profile without toolbox","changes":[["without","fx.profiles.worker.tools","toolbox"]],"rejects":"must allow toolbox for skills"}
+{"name":"FX scout profile write tool","changes":[["append","fx.profiles.scout.tools","shell"]],"rejects":"FX scout profile must stay read-only"}
+{"name":"FX profile unknown tool","changes":[["append","fx.profiles.scout.tools","fixture-tool"]],"rejects":"Unknown FX tool"}
+{"name":"FX profile missing","changes":[["remove","fx.profiles.worker"]],"rejects":"Missing FX profile: worker"}
+{"name":"FX profile without configured tier","changes":[["set","fx.profiles.stray",{"description":"Stray","tools":["toolbox"]}]],"rejects":"FX profile has no configured tier"}
+{"name":"FX OpenRouter projected","changes":[["set","fx.openRouter.projected",true]],"rejects":"FX OpenRouter profiles must stay omitted"}
+{"name":"FX OpenRouter reason missing","changes":[["set","fx.openRouter.reason",""]],"rejects":"FX OpenRouter profiles must stay omitted"}
+{"name":"FX provider gateway","changes":[["set","nativePi.goModels.scout.providerID","vercel-ai-gateway"],["set","nativePi.goModels.mechanic.providerID","vercel-ai-gateway"],["set","nativePi.goModels.worker.providerID","vercel-ai-gateway"],["set","nativePi.goModels.expert.providerID","vercel-ai-gateway"]],"rejects":"FX provider must be a configured connection"}
+{"name":"FX model Muse Spark","changes":[["set","nativePi.goModels.worker.id","meta/muse-spark-1.3-contributor"]],"rejects":"Prohibited FX model"}

@@ -13,6 +13,8 @@ paths = [
   "/tools/hook-fastpath/",
   "/tools/standards/",
   "/tools/skills/",
+  "/tools/policy/policy_check.xsh",
+  "/tools/policy/policy_data.xsh",
   "/tools/subagent-bridge/src/policy.ts",
   "/tools/subagent-bridge/src/tier-policy.ts",
   "/harnesses.json",

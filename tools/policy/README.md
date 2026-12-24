@@ -30,7 +30,7 @@ or cancellation of existing work remain available for recovery.
 The Devin parent ban is stricter: it rejects every bridge CLI and MCP entry,
 including help and recovery, independently of this global switch.
 
-Rules both instruction contracts state alike (project tool selection, third-party posting, scratch and `.work`, commit format, disk pressure, shell safety) live once in [`contract-rules.ts`](contract-rules.ts) and render into the `shared-rules` block of every normal and lean contract. Native pin tables render into the orchestrate skill's `references/pins.md`, not `SKILL.md`.
+Rules both instruction contracts state alike (project tool selection, third-party posting, scratch and `.work`, commit format, disk pressure, shell safety) live once in [`contract_rules.xsh`](contract_rules.xsh) and render into the `shared-rules` block of every normal and lean contract. Native pin tables render into the orchestrate skill's `references/pins.md`, not `SKILL.md`.
 
 `make toggle-subagent-bridge` flips only this boolean, regenerates policy,
 and stages exactly those changes. It honors the policy
@@ -62,21 +62,21 @@ With the switch off, new interactive API sessions and their native children
 use direct tools. Restart the interactive API process to load a change.
 
 Root admission plans and native exceptions are authored in
-[`policy.ts`](../subagent-bridge/src/policy.ts): `ROOT_PLANS` holds one typed
-`RootPlan` per admitted bridge tier (`scout`, `mechanic`, `worker`: an ordered Pi list, Codex, the optional `fx-worker` route, and the terminal OpenRouter route), and `routesOf` derives the ordered route
+[`policy_data.xsh`](policy_data.xsh): `plan_of` gives one typed
+`AdmissionPlan` per admitted bridge tier (`scout`, `mechanic`, `worker`: an ordered Pi list, Codex, the optional `fx-worker` route, and the terminal OpenRouter route), and `routes_of` derives the ordered route
 list that the JSON export, the tables and the MCP summary share after applying
 the harness switches. `expert` has three exact SDK Max routes (OpenCode Go, Token Pass, then the terminal OpenRouter route) and admission-only provider fallback; native parents keep their own expert lanes. Nested Pi pins, tool sets and
-descendant ceilings are authored in
-[`tier-policy.ts`](../subagent-bridge/src/tier-policy.ts). The first module
-composes both domains into one pure `POLICY` value. Runtime code imports these
-typed sources; it never imports generated JSON or parses Markdown.
+descendant ceilings are authored in the same module, and `policy_for` composes
+everything into one pure `Policy` value. The TypeScript bridge imports
+[`policy-data.generated.ts`](../subagent-bridge/src/policy-data.generated.ts), a
+projection of these pins, until its modules are ported; it never parses Markdown.
 
 The [bridge safety contract](../subagent-bridge/README.md#safety-and-durability)
 owns admitted model snapshots, legacy decoding, request validation and worktree
 leases. Policy changes preserve those contracts. Session defaults other than the Devin mode and
 instruction-profile selection remain outside the policy generator's ownership.
 
-From the repository root, with the supported Node runtime:
+From the repository root:
 
 ```
 make generate
@@ -96,18 +96,19 @@ cannot select a provider connection: all five request constraints (`zdr`, `data_
 `require_parameters`, `allow_fallbacks`, `max_price`) can live in a custom connection's request
 fragment, but that applies only to the configured connection and does not bind a profile to
 OpenRouter. FX also has no fail-closed ZDR endpoint or key-budget admission preflight;
-`POLICY.fx.openRouter` records the reason.
+the `fx.openRouter` field of the export records the reason.
 `policy.generated.json` is the same deterministic export for Python consumers and the `usage routing` status view.
 `policy` prints that JSON without reading credentials or probing providers.
 Live availability belongs to `worker_model_check`.
-The installed `subagent-bridge policy` command exposes the same pure export.
+The installed `subagent-bridge policy` command prints the checked-in export, and refuses when
+its switches differ from `harnesses.json`.
 `check-generated` verifies the projections stay current.
 
 Edit the policy, run `make generate`, and review the generated diff. Session
 defaults other than the Devin mode, profile descriptions, unrelated harness settings and authored
 instructions remain outside generator ownership. Native Pi `expert` and the
 bridge's `expert` admission plan are separate allocations. `GO_TIER_MODELS` owns
-the former; `ROOT_PLANS.expert` owns the latter.
+the former; `plan_of("expert")` owns the latter.
 
 [`templates/pi-settings.json`](templates/pi-settings.json) is the authored source
 for Pi settings. Edit session defaults and per-profile custom settings there;
@@ -120,8 +121,8 @@ Custom settings survive toggling because they remain in the source template.
 
 
 Named `policy:begin` / `policy:end` blocks are the only Markdown template
-mechanism. Their reversible templates live in `generate.ts` and
-`harness-context.ts`, outside installed agent context. Native-parent instructions
+mechanism. Their reversible templates live in `policy_text.xsh` and
+`harness_context.xsh`, outside installed agent context. Native-parent instructions
 share one block so disabled harness names do not survive as empty markers;
 disabled content is removed, never hidden in comments. Rendering rejects missing, duplicate, nested, malformed and unknown
 markers before changing any output. Native profile frontmatter uses the same
@@ -149,7 +150,9 @@ the dedicated policy workflow run it. It never consults the policy claim and is
 never blocked by one. The focused regression command is:
 
 ```
-node --test tools/policy/generate.test.ts
+sh tools/policy/tests/run.sh generate
+sh tools/policy/tests/run.sh pins
+sh tools/policy/tests/run.sh toggle
 TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh policy-claim
 sh dotfiles/xsh-test.sh orchestrate
 ```
@@ -171,8 +174,7 @@ found in the environment — `USR_SESSION_ID`, then the Claude, Pi, Codex,
 OpenCode, Devin or generic agent session variables — else `user@host`), the
 branch, the worktree path, the session process id and the start time. The pid
 is chosen by walking the ancestor chain past transient `sh -c` command shells,
-`make`, the policy claim launcher, the XSH runtime and a policy generator's
-`node` process to the long-lived harness or interactive shell. The age bound is
+`make`, the policy launchers and the XSH runtime to the long-lived harness or interactive shell. The age bound is
 the final guard in both directions: no claim can be taken over within it
 whatever the guess, and an abandoned claim is always recoverable after it. Sessions on other machines or in other
 clones are out of scope: the file is local to this checkout, and a record
@@ -187,7 +189,7 @@ reports the prior record, the liveness reading and the age comparison. A
 corrupt claim file blocks with instructions until it ages past the bound.
 
 Enforcement sits where policy edits become real. Write-mode generation
-(`make generate`, `tools/policy/generate.ts`) refuses to run while another
+(`make generate`, `tools/policy/policy.sh generate`) refuses to run while another
 live session holds the claim, naming the holder's branch, owner and start time
 plus the commands to inspect or break it; a stale claim is reported and taken
 over for the calling worktree. `--check` and `--json` never consult the claim.

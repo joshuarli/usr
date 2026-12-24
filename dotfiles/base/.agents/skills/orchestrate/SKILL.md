@@ -19,7 +19,7 @@ Every writer's brief includes the Conventional Commits check, regardless of harn
 
 Native pins (agent names, models, efforts) and the per-harness exception rules are in [references/pins.md](references/pins.md). Read only the section for the harness you are running in.
 
-Before editing model policy (`tools/subagent-bridge/src/policy.ts` or `tier-policy.ts`) or regenerating its projections, claim the shared checkout-wide policy area with `make policy-claim`, inspect holders with `make policy-claims`, and release it with `make policy-release` when policy work is done.
+Before editing model policy (`tools/policy/policy_data.xsh`) or regenerating its projections, claim the shared checkout-wide policy area with `make policy-claim`, inspect holders with `make policy-claims`, and release it with `make policy-release` when policy work is done.
 
 The parent keeps task framing, orchestration, integration, and independent verification. Delegate only when context isolation, cost, parallelism, or independent scrutiny beats the overhead. No worker may broaden its scope. For constrained implementation, prescribe integration interfaces and required approaches. For open-ended optimization or research, give the objective, scoring oracle, invariants, resource budget and acceptance gate; leave algorithm choices open within scope.
 

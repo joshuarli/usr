@@ -1,8 +1,6 @@
 SHELL := /bin/sh
 .DEFAULT_GOAL := help
 
-NODE ?= node
-
 .PHONY: help update generate check-generated toggle-subagent-bridge bridge-use-fx bridge-use-pi toggle-codex-bridge-worker toggle-devin-free toggle-claude-code-mode toggle-pi-code-mode policy policy-claim policy-release policy-claims skills-check skills-generate test lint bench
 
 help: ## List targets
@@ -12,34 +10,34 @@ update: ## Detect the host and run its upgrader (plan; UPDATE_ARGS=apply to upgr
 	@sh host/update $(UPDATE_ARGS)
 
 generate: ## Refresh checked-in model policy projections
-	@$(NODE) tools/policy/generate.ts
+	@sh tools/policy/policy.sh generate
 
 check-generated: ## Check policy projections without changing files
-	@$(NODE) tools/policy/generate.ts --check
+	@sh tools/policy/policy.sh generate --check
 
 toggle-subagent-bridge: ## Flip the bridge switch, regenerate policy, and stage its changes
-	@$(NODE) tools/policy/toggle-subagent-bridge.ts
+	@sh tools/policy/policy.sh toggle subagent-bridge
 
 bridge-use-fx: ## Opt in to qualified FX bridge routes; keep native harnesses unchanged
-	@$(NODE) tools/policy/bridge-runtime.ts fx
+	@sh tools/policy/policy.sh runtime fx
 
 bridge-use-pi: ## Disable new FX bridge routes and return to the existing Pi policy
-	@$(NODE) tools/policy/bridge-runtime.ts pi
+	@sh tools/policy/policy.sh runtime pi
 
 toggle-codex-bridge-worker: ## Flip Codex bridge worker admission without changing native Codex
-	@$(NODE) tools/policy/toggle-codex-bridge-worker.ts
+	@sh tools/policy/policy.sh toggle codex-bridge-worker
 
 toggle-devin-free: ## Switch Devin between SWE-2.1 Max only and native Fusion; stage changes
-	@$(NODE) tools/policy/toggle-devin-free.ts
+	@sh tools/policy/policy.sh toggle devin-free
 
 toggle-claude-code-mode: ## Turn Claude Code's experimental Code Mode on or off for new sessions; stage the settings
 	@sh tools/code-mode/toggle
 
 toggle-pi-code-mode: ## Toggle hybrid Code Mode for qualified Pi profiles; stage policy
-	@$(NODE) tools/policy/toggle-pi-code-mode.ts
+	@sh tools/policy/policy.sh toggle pi-code-mode
 
 policy: ## Export approved model policy as JSON without provider probes
-	@$(NODE) tools/policy/generate.ts --json
+	@sh tools/policy/policy.sh generate --json
 
 policy-claim: ## Claim the checkout-wide model-policy edit area for this worktree
 	@sh tools/policy/claim.sh claim

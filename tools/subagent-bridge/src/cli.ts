@@ -1,8 +1,7 @@
 #!/usr/bin/env -S node --experimental-strip-types
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
-import { POLICY } from "./policy.ts"
-import { assertBridgeConfigured, assertBridgeEnabled, assertBridgeOwnerAccess, assertBridgeParent, bridgeDelegationEnabled } from "./harnesses.ts"
+import { assertBridgeConfigured, assertBridgeEnabled, assertBridgeOwnerAccess, assertBridgeParent, bridgeDelegationEnabled, parseHarnessSwitches, readHarnessSwitches, SWITCH_IDS } from "./harnesses.ts"
 import type { InspectionDeps } from "./inspect.ts"
 
 const WATCH_USAGE = "usage: subagent-bridge watch [--state] ROOT SESSION_ID [IDLE_MINUTES]\nexit codes: 0 finished, 2 stalled, 3 exited without a terminal result, 4 uninspectable, 5 pending question"
@@ -165,7 +164,11 @@ async function main(args: string[]): Promise<void> {
   }
   if (op === "policy") {
     if (rest.length) throw new Error("usage: subagent-bridge policy")
-    process.stdout.write(JSON.stringify(POLICY) + "\n")
+    const policy = JSON.parse(readFileSync(new URL("../../policy/policy.generated.json", import.meta.url), "utf8"))
+    const projected = parseHarnessSwitches(policy.harnesses), current = readHarnessSwitches()
+    if (SWITCH_IDS.some(id => projected[id] !== current[id]))
+      throw new Error("policy.generated.json does not match harnesses.json; run make generate")
+    process.stdout.write(JSON.stringify(policy) + "\n")
     return
   }
   if (op === "owner") {

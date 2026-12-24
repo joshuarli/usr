@@ -93,26 +93,10 @@ proc yaml_fields(block: List[Str]) -> Result[Fields, Error] {
   Ok(Fields(scalars: scalars, lists: lists))
 }
 
-proc product(term: Str) -> Result[Int, Error] {
-  var total = 1
-  for factor in term.split("*") {
-    guard let value = factor.trim().parse_int() else { return Err(xsh_test.TestError.Failed("unsupported arithmetic in Pi deadline constant")) }
-    total = total * value
-  }
-  Ok(total)
-}
-
 proc pi_run_deadline() -> Result[Int, Error] {
-  let text = fp"{source}/tools/subagent-bridge/src/tier-policy.ts".read_text()?
-  for line in text.lines() {
-    if "PI_RUN_DEADLINE_MS:" in line and ": number" in line and "=" in line {
-      let expression = line.split("=")[1].trim()
-      var total = 0
-      for term in expression.split("+") {
-        total += product(term)?
-      }
-      return Ok(total)
-    }
+  let declaration = "export const PI_RUN_DEADLINE_MS = "
+  for line in fp"{source}/tools/policy/policy_data.xsh".read_text()?.lines() {
+    return line.split(declaration)[1].parse_int() when line.starts_with(declaration)
   }
   Err(xsh_test.TestError.Failed("missing PI_RUN_DEADLINE_MS"))
 }

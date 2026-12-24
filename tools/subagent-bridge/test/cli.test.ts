@@ -1,11 +1,10 @@
 import test, { after } from "node:test"
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
-import { POLICY } from "../src/policy.ts"
 import { HARNESS_SWITCHES } from "../src/harnesses.ts"
 import { bridgeFixture } from "./bridge-fixture.ts"
 
@@ -118,14 +117,16 @@ test("relative non-worktree errors name the resolved path", () => {
   assert.match(result.stderr, new RegExp(join(process.cwd(), "missing-worktree")))
 })
 
-test("policy CLI needs only pure sources and makes no cwd, home or provider calls", () => {
+test("policy CLI prints the generated policy and makes no cwd, home or provider calls", () => {
   const root = mkdtempSync(join(tmpdir(), "usr-policy-cli-"))
   try {
     const source = join(root, "tools/subagent-bridge/src"), cwd = join(root, "empty")
     mkdirSync(source, { recursive: true })
-    copyFileSync(new URL("../../../harnesses.json", import.meta.url), join(root, "harnesses.json"))
+    mkdirSync(join(root, "tools/policy"))
+    const generated = "tools/policy/policy.generated.json"
+    for (const path of ["harnesses.json", generated]) copyFileSync(new URL("../../../" + path, import.meta.url), join(root, path))
     mkdirSync(cwd)
-    for (const file of ["cli.ts", "policy.ts", "tier-policy.ts", "scope.ts", "harnesses.ts", "capabilities.ts"]) {
+    for (const file of ["cli.ts", "harnesses.ts", "policy-data.generated.ts"]) {
       copyFileSync(fileURLToPath(new URL("../src/" + file, import.meta.url)), join(source, file))
     }
     // server.ts, provider adapters, package.json and all dependency trees are absent.
@@ -147,12 +148,17 @@ test("policy CLI needs only pure sources and makes no cwd, home or provider call
     assert.equal(second.status, 0, second.stderr)
     assert.equal(first.stdout, second.stdout)
     assert.doesNotMatch(first.stdout, /Maintained by Joshua Li:/)
-    assert.deepEqual(JSON.parse(first.stdout), POLICY)
+    assert.deepEqual(JSON.parse(first.stdout), JSON.parse(readFileSync(join(root, generated), "utf8")))
     assert.deepEqual(readdirSync(cwd), [])
     const bad = run(["policy", "ignored-argument"])
     assert.equal(bad.status, 1)
     assert.match(bad.stderr, /usage: subagent-bridge policy/)
     assert.equal(bad.stdout, "")
+    writeFileSync(join(root, "harnesses.json"), JSON.stringify({ ...HARNESS_SWITCHES, muse: !HARNESS_SWITCHES.muse }))
+    const stale = run()
+    assert.equal(stale.status, 1)
+    assert.match(stale.stderr, /policy\.generated\.json does not match harnesses\.json; run make generate/)
+    assert.equal(stale.stdout, "")
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

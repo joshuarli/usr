@@ -1,12 +1,12 @@
 import test from "node:test"
 import assert from "node:assert/strict"
+import { readFileSync } from "node:fs"
 import {
-  ANTIGRAVITY_DIRECT, BANNED_MODELS, CLAUDE_NATIVE, CODEX_NATIVE, CODEX_TIER_MODELS,
-  FX_NATIVE, FX_TIER_MODELS, FX_WORKER_RUNTIME_VERSION, FX_WORKER_TARGETS,
-  NATIVE_FALLBACK, OPENCODE_NATIVE, POLICY, ROOT_PLANS, fxConnection, isBannedModel, routesOf, policyForHarnesses,
+  BANNED_MODELS, CODEX_TIER_MODELS, FX_NATIVE, FX_TIER_MODELS, FX_WORKER_RUNTIME_VERSION, FX_WORKER_TARGETS,
+  NATIVE_FALLBACK, ROOT_PLANS, fxConnection, isBannedModel, routesOf,
 } from "../src/policy.ts"
 import { HARNESS_SWITCHES } from "../src/harnesses.ts"
-import { GO_TIER_MODELS, FX_TIER_TOOLS, FX_TOOL_NAMES, PI_MODEL_ALLOWLIST, TIER_TOOLS, isTier, BRIDGE_TIERS } from "../src/tier-policy.ts"
+import { GO_TIER_MODELS, PI_MODEL_ALLOWLIST, TIER_TOOLS, isTier, BRIDGE_TIERS } from "../src/tier-policy.ts"
 
 test("root admission keeps ordered lower-tier fallback and orders expert Go, Token Pass, then OpenRouter Max", () => {
   const enabled = { ...HARNESS_SWITCHES, "vercel-token-pass": false, "subagent-bridge": true, "codex-bridge-worker": true, "fx-worker": false }
@@ -28,14 +28,14 @@ test("root admission keeps ordered lower-tier fallback and orders expert Go, Tok
     ],
     terminal: { providerID: "openrouter", id: "deepseek/deepseek-v4.1-flash-1214", variant: "max" },
   })
-  assert.deepEqual(policyForHarnesses(enabled).rootRoutes.expert, [
+  assert.deepEqual(routesOf(ROOT_PLANS.expert, enabled), [
     { executor: "pi", providerID: "opencode-go", model: "deepseek-v4.1-flash", effort: "max" },
     { executor: "pi", providerID: "openrouter", model: "deepseek/deepseek-v4.1-flash-1214", effort: "max" },
   ])
-  assert.deepEqual(policyForHarnesses({ ...enabled, openrouter: false }).rootRoutes.expert, [
+  assert.deepEqual(routesOf(ROOT_PLANS.expert, { ...enabled, openrouter: false }), [
     { executor: "pi", providerID: "opencode-go", model: "deepseek-v4.1-flash", effort: "max" },
   ])
-  assert.deepEqual(policyForHarnesses({ ...enabled, "opencode-go": false, "vercel-token-pass": true }).rootRoutes.expert, [
+  assert.deepEqual(routesOf(ROOT_PLANS.expert, { ...enabled, "opencode-go": false, "vercel-token-pass": true }), [
     { executor: "pi", providerID: "vercel-ai-gateway", model: "deepseek/deepseek-v4.1-flash-1214", effort: "max" },
     { executor: "pi", providerID: "openrouter", model: "deepseek/deepseek-v4.1-flash-1214", effort: "max" },
   ])
@@ -60,7 +60,6 @@ test("FX worker routes stay off unless both FX and fx-worker are enabled and are
       effort: expectedEffort[tier], runtimeVersion: "0.0.21",
     })
     assert.deepEqual(routes[3], { executor: "pi", providerID: "openrouter", model: "deepseek/deepseek-v4.1-flash-1214", effort: { scout: "off", mechanic: "low", worker: "high" }[tier] })
-    assert.deepEqual(policyForHarnesses(enabled).rootRoutes[tier], routes)
   }
   for (const switches of [base, enabled]) {
     assert.deepEqual(routesOf(ROOT_PLANS.expert, switches).map(route => route.executor), ["pi", "pi"])
@@ -83,31 +82,20 @@ test("FX worker routes stay off unless both FX and fx-worker are enabled and are
 
 test("disabled routes disappear without losing configured pins or changing unrelated providers", () => {
   const enabled = { ...HARNESS_SWITCHES, "vercel-token-pass": false, "subagent-bridge": true, "codex-bridge-worker": true, "fx-worker": false }
-  const policy = policyForHarnesses(enabled)
   for (const tier of ["scout", "mechanic", "worker"] as const) {
-    assert.deepEqual(policy.rootRoutes[tier].map(route => route.executor), ["pi", "codex", "pi"])
-    const nativeOpenCodeOff = policyForHarnesses({ ...enabled, opencode: false })
-    assert.deepEqual(nativeOpenCodeOff.rootRoutes[tier], policy.rootRoutes[tier])
-    const goOff = policyForHarnesses({ ...enabled, "opencode-go": false })
-    assert.deepEqual(goOff.rootRoutes[tier].map(route => route.executor), ["codex", "pi"])
-    const openRouterOff = policyForHarnesses({ ...enabled, openrouter: false })
-    assert.deepEqual(openRouterOff.rootRoutes[tier].map(route => route.executor), ["pi", "codex"])
-    const noExecutors = policyForHarnesses({ ...enabled, pi: false, codex: false })
-    assert.deepEqual(noExecutors.rootRoutes[tier], [])
-    assert.deepEqual(noExecutors.rootRoutes.expert, [])
+    const routes = routesOf(ROOT_PLANS[tier], enabled)
+    assert.deepEqual(routes.map(route => route.executor), ["pi", "codex", "pi"])
+    assert.deepEqual(routesOf(ROOT_PLANS[tier], { ...enabled, opencode: false }), routes)
+    assert.deepEqual(routesOf(ROOT_PLANS[tier], { ...enabled, "opencode-go": false }).map(route => route.executor), ["codex", "pi"])
+    assert.deepEqual(routesOf(ROOT_PLANS[tier], { ...enabled, openrouter: false }).map(route => route.executor), ["pi", "codex"])
+    assert.deepEqual(routesOf(ROOT_PLANS[tier], { ...enabled, pi: false, codex: false }), [])
+    assert.deepEqual(routesOf(ROOT_PLANS.expert, { ...enabled, pi: false, codex: false }), [])
   }
 })
 
-test("the disabled bridge exports no routes while native tier pins remain available", () => {
+test("the disabled bridge admits no routes", () => {
   const switches = { ...HARNESS_SWITCHES, "subagent-bridge": false }
-  const policy = policyForHarnesses(switches)
-  for (const tier of BRIDGE_TIERS) {
-    assert.deepEqual(routesOf(ROOT_PLANS[tier], switches), [])
-    assert.deepEqual(policy.rootRoutes[tier], [])
-  }
-  assert.deepEqual(policy.opencode, OPENCODE_NATIVE)
-  assert.deepEqual(policy.nativeFallback, NATIVE_FALLBACK)
-  assert.deepEqual(policy.nativePi.goModels, GO_TIER_MODELS)
+  for (const tier of BRIDGE_TIERS) assert.deepEqual(routesOf(ROOT_PLANS[tier], switches), [])
 })
 
 test("bridge fallback covers only the lower tiers and native expert lanes are separate", () => {
@@ -117,60 +105,13 @@ test("bridge fallback covers only the lower tiers and native expert lanes are se
   assert.deepEqual(NATIVE_FALLBACK.codexModels, { scout: "gpt-6-luna", mechanic: "gpt-6-luna", worker: "gpt-6.1-terra" })
   assert.deepEqual(NATIVE_FALLBACK.codexEfforts, { scout: "medium", mechanic: "high", worker: "high" })
   assert.equal("claudeEffort" in NATIVE_FALLBACK, false)
-  assert.deepEqual(CLAUDE_NATIVE, {
-    scout: { model: "haiku", effort: "high" }, mechanic: { model: "sonnet", effort: "low" }, worker: { model: "sonnet", effort: "medium" },
-    expert: { model: "opus", effort: "medium" },
-    god: { model: "opus", effort: "xhigh" },
-  })
-  assert.deepEqual(OPENCODE_NATIVE.models, {
-    scout: "opencode/hy4-flash-free", mechanic: "opencode/hy4-flash-free",
-    worker: "opencode-go/deepseek-v4.1-flash", expert: "opencode-go/deepseek-v4.1-flash",
-  })
-  assert.deepEqual(OPENCODE_NATIVE.efforts, { scout: "high", mechanic: "high", worker: "high", expert: "max" })
-  assert.deepEqual(OPENCODE_NATIVE.failover, {
-    scout: { agent: "scout-paid", model: "opencode-go/hy4-flash" },
-    mechanic: { agent: "mechanic-paid", model: "opencode-go/hy4-flash" },
-  })
-  assert.equal("worker" in OPENCODE_NATIVE.failover, false)
-  assert.equal("expert" in OPENCODE_NATIVE.failover, false)
-  for (const pin of Object.values(OPENCODE_NATIVE.failover)) {
-    assert.equal(isBannedModel(pin.model), false)
-    assert.notEqual(pin.model, OPENCODE_NATIVE.models.scout)
-    assert.notEqual(pin.model, OPENCODE_NATIVE.models.mechanic)
-  }
-})
-
-test("Codex native expert and god pins do not widen bridge admission or other harness tiers", () => {
-  assert.deepEqual(CODEX_NATIVE, {
-    scout: { model: "gpt-6-luna", effort: "medium" },
-    mechanic: { model: "gpt-6-luna", effort: "high" },
-    worker: { model: "gpt-6.1-terra", effort: "high" },
-    expert: { model: "gpt-6.3-astra", effort: "medium" },
-    god: { model: "gpt-6.3-astra", effort: "high" },
-  })
-  for (const bridge of [false, true]) {
-    const policy = policyForHarnesses({ ...HARNESS_SWITCHES, "subagent-bridge": bridge })
-    assert.deepEqual(policy.codexNative, CODEX_NATIVE)
-    for (const mapping of [policy.rootRoutes, policy.opencode.models, policy.nativePi.goModels,
-      policy.devinNative, policy.copilotNative, policy.antigravityDirect.tiers])
-      assert.equal(Object.hasOwn(mapping, "god"), false)
-    assert.deepEqual(policy.tiers, ["scout", "mechanic", "worker", "expert"])
-    assert.ok(!Object.values(policy.rootRoutes).flat().some(route => route.model === CODEX_NATIVE.god.model))
-  }
-  for (const tier of NATIVE_FALLBACK.tiers) {
-    assert.equal(CODEX_NATIVE[tier].model, NATIVE_FALLBACK.codexModels[tier])
-    assert.equal(CODEX_NATIVE[tier].effort, NATIVE_FALLBACK.codexEfforts[tier])
-  }
 })
 
 test("the plans are the pins the bridge admits, and the exported routes derive from them", () => {
   assert.equal(ROOT_PLANS.worker.kind, "codex-last")
   assert.deepEqual(ROOT_PLANS.worker.codex, { model: "gpt-6.1-terra", effort: "high" })
-  for (const bridge of [true, false]) {
-    const switches = { ...HARNESS_SWITCHES, "subagent-bridge": bridge }
-    const policy = policyForHarnesses(switches)
-    for (const tier of BRIDGE_TIERS) assert.deepEqual(policy.rootRoutes[tier], routesOf(ROOT_PLANS[tier], switches))
-  }
+  const generated = JSON.parse(readFileSync(new URL("../../policy/policy.generated.json", import.meta.url), "utf8"))
+  for (const tier of BRIDGE_TIERS) assert.deepEqual(generated.rootRoutes[tier], routesOf(ROOT_PLANS[tier], generated.harnesses))
 })
 
 test("prohibited model families include every effort variant but not unrelated names", () => {
@@ -199,20 +140,18 @@ test("prohibited model families include every effort variant but not unrelated n
   ])
 })
 
-test("projection contains each native model once without widening read-only tools", () => {
+test("the Pi allowlist contains each native model once without widening read-only tools", () => {
   assert.deepEqual(PI_MODEL_ALLOWLIST, [
     "opencode-go/deepseek-v4.1-flash", "openrouter/deepseek/deepseek-v4.1-flash-1214", "vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1214",
   ])
   assert.equal(new Set(PI_MODEL_ALLOWLIST).size, PI_MODEL_ALLOWLIST.length)
   for (const tool of ["bash", "edit", "write"]) assert.equal((TIER_TOOLS.scout as readonly string[]).includes(tool), false)
-  assert.deepEqual(JSON.parse(JSON.stringify(POLICY)), POLICY)
-  assert.deepEqual(Object.keys(POLICY.rootRoutes), POLICY.tiers)
 })
 
 test("no Muse model is admitted by the bridge", () => {
-  const policy = policyForHarnesses({ ...HARNESS_SWITCHES, "vercel-token-pass": false, "subagent-bridge": true, "codex-bridge-worker": true })
+  const switches = { ...HARNESS_SWITCHES, "vercel-token-pass": false, "subagent-bridge": true, "codex-bridge-worker": true }
   for (const tier of BRIDGE_TIERS)
-    for (const route of policy.rootRoutes[tier]) {
+    for (const route of routesOf(ROOT_PLANS[tier], switches)) {
       assert.notEqual("providerID" in route ? route.providerID : null, "muse-sdk")
       assert.ok(!route.model.includes("muse-spark"), tier + " " + route.model)
       assert.ok(!route.model.startsWith("meta/muse-"), tier + " " + route.model)
@@ -224,65 +163,6 @@ test("no Muse model is admitted by the bridge", () => {
   for (const pin of Object.values(GO_TIER_MODELS)) assert.ok(!pin.id.includes("muse-spark"))
 })
 
-test("FX native policy derives Go DeepSeek tiers and scoped tools without Gateway or Spark", () => {
-  assert.equal(FX_NATIVE.protocol, "openai-chat-completions")
-  assert.equal(FX_NATIVE.baseUrl, "https://opencode.ai/inference/go/openai/v1")
-  assert.equal(FX_NATIVE.interactiveEffort, "high")
-  assert.equal(FX_NATIVE.contextWindow, 1000000)
-  assert.equal(FX_NATIVE.maxOutputTokens, 384000)
-  assert.equal(FX_NATIVE.supportsToolUse, true)
-  assert.equal(FX_NATIVE.supportsVision, true)
-  assert.deepEqual(FX_NATIVE.profileMcpServers, [])
-  assert.equal(FX_NATIVE.openRouter.projected, false)
-  assert.match(FX_NATIVE.openRouter.reason, /provider connection/)
-  assert.match(FX_NATIVE.openRouter.reason, /zdr/)
-  assert.match(FX_NATIVE.openRouter.reason, /data_collection/)
-  assert.match(FX_NATIVE.openRouter.reason, /require_parameters/)
-  assert.match(FX_NATIVE.openRouter.reason, /allow_fallbacks/)
-  assert.match(FX_NATIVE.openRouter.reason, /max_price/)
-  assert.match(FX_NATIVE.openRouter.reason, /preflight/)
-  assert.deepEqual(FX_NATIVE.authCommand, ["/bin/sh", "-c", FX_NATIVE.authCommand[2]])
-  assert.match(FX_NATIVE.authCommand[2], /opencode auth export opencode/)
-  assert.match(FX_NATIVE.authCommand[2], /x-opencode-session/)
-  assert.doesNotMatch(FX_NATIVE.authCommand[2], /Bearer|sk-[A-Za-z0-9]/)
-  assert.deepEqual(FX_NATIVE.profiles.scout.tools, FX_TIER_TOOLS.scout)
-  assert.deepEqual(FX_TIER_TOOLS.scout, ["toolbox", "read_file", "grep_files", "glob_files", "subagent"])
-  for (const tier of ["mechanic", "worker", "expert"] as const) {
-    assert.deepEqual(FX_NATIVE.profiles[tier].tools, FX_TIER_TOOLS[tier])
-    assert.deepEqual(FX_TIER_TOOLS[tier], ["toolbox", "read_file", "shell", "edit_file", "write_file", "grep_files", "glob_files", "subagent"])
-  }
-  assert.deepEqual(new Set(FX_TOOL_NAMES), new Set(["read_file", "glob_files", "grep_files", "edit_file", "write_file", "shell", "toolbox", "subagent"]))
-  for (const tier of ["scout", "mechanic", "worker", "expert"] as const)
-    for (const tool of ["shell", "edit_file", "write_file"])
-      assert.equal((FX_TIER_TOOLS.scout as readonly string[]).includes(tool), false, tier + " " + tool)
-  for (const pin of Object.values(GO_TIER_MODELS)) {
-    assert.equal(pin.providerID, "opencode-go")
-    assert.equal(pin.id, "deepseek-v4.1-flash")
-    assert.ok(Object.hasOwn(FX_NATIVE.reasoningEfforts, pin.variant))
-  }
-  assert.ok(!/gateway|spark/i.test(JSON.stringify(FX_NATIVE)))
-})
-
-test("Antigravity uses native-only Neon and Helium tiers", () => {
-  assert.deepEqual(ANTIGRAVITY_DIRECT.main, { model: "gemini-4-neon-medium", effort: "medium" })
-  assert.deepEqual(ANTIGRAVITY_DIRECT.interactive, { model: "gemini-helium-high", effort: "high" })
-  assert.deepEqual(ANTIGRAVITY_DIRECT.god, { model: "gemini-4-neon-high", effort: "high" })
-  assert.deepEqual(ANTIGRAVITY_DIRECT.tiers, {
-    scout: { name: "usr-scout", model: "gemini-helium-medium", effort: "medium", selector: "flash" },
-    mechanic: { name: "usr-mechanic", model: "gemini-helium-low", effort: "low", selector: "flash" },
-    worker: { name: "usr-worker", model: "gemini-helium-high", effort: "high", selector: "flash" },
-    expert: { name: "usr-expert", model: "gemini-helium-xhigh", effort: "xhigh", selector: "flash" },
-  })
-  assert.deepEqual(new Set(ANTIGRAVITY_DIRECT.models), new Set([
-    ANTIGRAVITY_DIRECT.main.model, ANTIGRAVITY_DIRECT.interactive.model, ANTIGRAVITY_DIRECT.god.model,
-    ...Object.values(ANTIGRAVITY_DIRECT.tiers).map(pin => pin.model),
-  ]))
-  const policy = policyForHarnesses({ ...HARNESS_SWITCHES, "vercel-token-pass": false, "subagent-bridge": true, "codex-bridge-worker": true })
-  assert.ok(Object.values(policy.rootRoutes).flat().every(route => !route.model.startsWith("gemini-4-neon-") && !route.model.startsWith("gemini-4-hydrogen-") && !route.model.startsWith("gemini-helium-")))
-  assert.equal(isBannedModel(ANTIGRAVITY_DIRECT.manualCarbon), true)
-  assert.ok(!(ANTIGRAVITY_DIRECT.models as readonly string[]).includes(ANTIGRAVITY_DIRECT.manualCarbon))
-})
-
 test("Codex bridge worker switch is independent of native Codex and cannot enable Devin", () => {
   const base = { ...HARNESS_SWITCHES, codex: true, devin: true, "subagent-bridge": true, "codex-bridge-worker": false }
   for (const tier of BRIDGE_TIERS) {
@@ -292,7 +172,6 @@ test("Codex bridge worker switch is independent of native Codex and cannot enabl
     }
     assert.ok(!routesOf(ROOT_PLANS[tier], { ...base, codex: false, "codex-bridge-worker": true }).some(route => route.executor === "codex"))
   }
-  assert.equal(policyForHarnesses(base).codexNative, CODEX_NATIVE)
   assert.ok(routesOf(ROOT_PLANS.worker, { ...base, "codex-bridge-worker": true }).some(route => route.executor === "codex"))
   assert.deepEqual(routesOf(ROOT_PLANS.worker, { ...base, "subagent-bridge": false, "codex-bridge-worker": true }), [])
 })

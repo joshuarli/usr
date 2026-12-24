@@ -42,7 +42,7 @@ Bridge tiers: `scout`, `mechanic`, `worker`, `expert`. The `expert` tier admits 
 
 ## Harness lifecycle capabilities
 
-An enabled switch means configuration and routing participation, not that every lifecycle operation was exercised on that harness. The inventory below records what was demonstrated, what is only documented, what is configured without evidence, and what has no path. It is generated from [`capabilities.ts`](../tools/subagent-bridge/src/capabilities.ts); `sh sync doctor` reports enabled harnesses whose cells are still `unverified`. `verified` always names the automated check that exercises the operation, and never follows from a file being present.
+An enabled switch means configuration and routing participation, not that every lifecycle operation was exercised on that harness. The inventory below records what was demonstrated, what is only documented, what is configured without evidence, and what has no path. It is generated from [`capabilities.xsh`](../tools/policy/capabilities.xsh); `sh sync doctor` reports enabled harnesses whose cells are still `unverified`. `verified` always names the automated check that exercises the operation, and never follows from a file being present.
 
 <!-- policy:begin capability-definitions -->
 <!-- Generated from tools/subagent-bridge/src/policy.ts; run make generate. -->
