@@ -163,15 +163,6 @@ Next: 257
 - **Effort:** S
 - **Blocked by:** hardware: lisa is down
 
-### USR-249 · P3 · A broken GitHub login makes the fleet repository sync fail as 115 HTTP 403s
-
-- **Area:** Sync · hosts
-- **Where:** `sh sync hosts repos`; tools/sync/sync_fleet_repos.xsh; the repository sync in Stuff (`fleet/repomod sync`)
-- **Problem:** sentry's stored GitHub token is invalid (`gh auth status`). The sync then calls the API without a login, uses up the small anonymous allowance and reports every repository as "GitHub HTTP 403" or 429. Nothing names the login, and `sync doctor` does not list it among the signed-out tools. Git over SSH still worked on that host.
-- **Recommendation:** Check the login once before the first repository, stop with one line that names `gh auth login`, and add GitHub to the logins `doctor` reports.
-- **Fix with:** none
-- **Effort:** S
-
 ### USR-252 · P3 · Commands started with `agent-admit --wait` ignore INT and QUIT
 
 - **Area:** Hosts · admission
