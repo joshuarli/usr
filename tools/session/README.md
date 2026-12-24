@@ -17,6 +17,7 @@ session-inspect inspect codex <ID> --json
 session-inspect inspect pi latest --dir /repo --json
 session-inspect handoff pi <ID> --output ~/handoff.md
 session-inspect scan claude --since 2026-12-20T16:54:58Z --match '"is_error":true' '.timestamp'
+session-inspect cost claude --since 2026-12-21T00:00:00Z
 ```
 
 `scan` runs a `jaq` filter over every Claude Code or Codex transcript record in a
@@ -26,6 +27,16 @@ budget](../../docs/host-admission.md) it runs in its own 4G leaf. The filter can
 use `input` or `inputs`; aggregate the printed rows outside it. Lines that are
 not JSON are skipped, the transcript count goes to stderr, and a missing store
 exits 1.
+
+`cost` shows where the tokens of Claude Code sessions went: one row per session
+and subagent, grouped by model, in the same window and budget as `scan`. It counts a
+model call once, although a transcript repeats it for each content block and a
+forked session copies it. Shares use assumed list-price ratios (uncached input 1,
+5-minute cache write 1.25, 1-hour cache write 2, cache read 0.1, output 5), so they
+compare work and are not a bill. The header line gives the two costs a session
+structure can cut: calls that wrote more than 40,000 cache tokens after the first,
+and calls that did nothing but `Poll`. `--json` prints the exact counts. For quota
+and balances use [`usage`](../usage/README.md).
 
 `inspect` verifies the exact session ID before printing anything. A missing or
 mismatched ID exits 1, an invalid ID or unknown harness exits 2, and a match in
