@@ -204,6 +204,7 @@ async function run() {
     const modelRuntime = await ModelRuntime.create({ credentials, modelsPath: null, allowModelNetwork: false });
     const model = modelRuntime.getModel(provider, modelId);
     assertDirectModel(model);
+    if (!model.reasoning) throw new Error(`${modelId} is not a reasoning model; batch jobs need one`);
     const state = { ready: false };
     const resourceLoader = new DefaultResourceLoader({
         cwd,

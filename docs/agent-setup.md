@@ -348,7 +348,7 @@ installs packages or accepts a mutable runtime selector.
 The parent and native workers use `openai/gpt-6.2-sol` at `medium` effort unless
 `--model` and `--effort` say otherwise. Both flags apply to the workers too, so a
 job on a cheap model never calls a more expensive one. The model must be a direct OpenAI
-GPT model in the pinned runtime's catalog, which
+GPT reasoning model in the pinned runtime's catalog, which
 `pi-codex-api-interactive --list-models` prints without opening vault, and it must
 support the effort. The preflight refuses anything else before it unlocks vault.
 Use `--` before literal dash-prefixed prompt words, such as

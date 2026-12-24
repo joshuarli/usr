@@ -229,6 +229,7 @@ console.log("Tool credential placeholder proof");
     }
     for (const [model, effort, reason] of [
         ["gpt-6.3-astra", "medium", /did not select the direct OpenAI model/], ["no-such-model", "medium", /did not select the direct OpenAI model/],
+        ["gpt-4.1", "off", /is not a reasoning model/],
         ["gpt-6.2-sol", "off", /does not support off reasoning/], ["gpt-6-luna", "minimal", /does not support minimal reasoning/],
     ]) {
         const refused = await start("refused", profile(`refused-${model}-${effort}`), true, prompt, model, effort);

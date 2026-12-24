@@ -161,7 +161,7 @@ proc help_and_invalid_options(rig: pi_launcher.Rig) -> Result[Unit, Error] {
     xsh_test.has(option, result.out, "pi-codex-api 'Review and fix the failing tests'")?
     xsh_test.has(option, result.out, "Maintained by Joshua Li: https://github.com/joshuarli/usr")?
   }
-  for argv in [["--model"], ["--effort", "extreme", "task"], ["--budget", "1"], ["--unknown"],
+  for argv in [["--model"], ["--model", "", "task"], ["--effort", "extreme", "task"], ["--budget", "1"], ["--unknown"],
                ["--model", "gpt-6-luna", "--model", "gpt-6.2-sol", "task"], ["task", "--effort=none"], ["task", "--unknown"]] {
     let result = pi_launcher.invoke(rig, launcher, argv)?
     xsh_test.same_int(f"{json.encode(argv)?} {result.err}", result.code, 2)?

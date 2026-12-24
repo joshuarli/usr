@@ -290,6 +290,7 @@ proc launch(argv: List[Str]) -> Result[Int, Error] {
     return Ok(0)
   }
   let model = parsed.values.get("model") ?? pi_api.DEFAULT_MODEL
+  if model.trim() == "" { api_job.usage_fail("argument --model: expected a model ID")? }
   let effort = parsed.values.get("effort") ?? pi_api.DEFAULT_EFFORT
   let prompt = api_job.compose_prompt(parsed.prompt)?
   if prompt.trim() == "" { api_job.usage_fail("no prompt entered")? }
