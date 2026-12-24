@@ -700,5 +700,29 @@
    ".local/state/dl": "dir 755",
    ".local/state/dl/zig": "file 644 text:{\"asset\": \"zig-0.17.1-aarch64-apple-darwin.tar.xz\", \"downstream_revision\": \"dddddddddddddddddddddddddddddddddddddddd\", \"identity_sha256\": \"c0164ede1481de22d30a0208e1cdc6acfb694e537bc7bb770f56c05ecd23aec4\", \"llvm_release_tag\": null, \"llvm_source_revision\": \"llllllllllllllllllllllllllllllllllllllll\", \"release_tag\": \"release-cccccccccccccccccccccccccccccccccccccccc\", \"sha256\": \"29a18a1c2dd1d230ba1b11d944f0e8904b6c899c49c07b9848e9120052f5305b\", \"upstream_revision\": \"uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu\"}\n"
   }
+ },
+ {
+  "owned": [
+   [
+    "E\t$ROOT/home/.local/bin",
+    "E\t$ROOT/home/.local/state/dl"
+   ],
+   null
+  ],
+  "report": [
+   {
+    "detail": "RuntimeError: install zig skipped: release-cccccccccccccccccccccccccccccccccccccccc zig-0.17.1-aarch64-apple-darwin.manifest.json download failed: HTTP <status>",
+    "name": "tool:zig",
+    "state": "failed"
+   }
+  ],
+  "stderr": [
+   "✗ Skipping zig: release-cccccccccccccccccccccccccccccccccccccccc zig-0.17.1-aarch64-apple-darwin.manifest.json download failed: HTTP <status>"
+  ],
+  "stdout": [],
+  "tree": {
+   ".local/bin": "dir 755",
+   ".local/state/dl": "dir 755"
+  }
  }
 ]

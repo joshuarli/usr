@@ -53,7 +53,7 @@ pure restartable(failure: Error) -> Bool {
 export pure absent(failure: Error) -> Bool {
   match failure {
     NetError.Status {status} => (status ?? 0) in [404, 410]
-    else => failure is FetchError.Offline
+    else => failure is FetchError.Offline or failure.message in ["HTTP status 404", "HTTP status 410"]
   }
 }
 
