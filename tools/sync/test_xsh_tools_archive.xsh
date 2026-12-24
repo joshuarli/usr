@@ -456,13 +456,44 @@ proc mold_claims_missing_cache_parents_for_uninstall(c: xp.Case) -> Result[Unit,
   Ok()
 }
 
-proc mold_top(c: xp.Case) -> Result[Str, Error] {
-  Ok(f"mold-3.0.0-{b.arch(c)?}-linux-musl")
+proc mold_on_macos_links_ld64_mold(c: xp.Case) -> Result[Unit, Error] {
+  use_platform(c, "darwin")?
+  let steps = trace(c, ["mold"], [plan("mold_served", 0, "3.1.0"), plan("noop")])?
+  xp.same_json("states", [states(each)? for each in steps], [["applied"], ["current"]])?
+  xp.same_json("ld64.mold", entry_of(steps[0], ".local/bin/ld64.mold")?, kit.link_of("mold"))?
+  absent(steps[0], ".local/bin/ld.mold")?
+  xp.same_json("repeat home", steps[1].home, steps[0].home)?
+  let _ = rig.sync(c, ["uninstall"])?
+  for name in ["mold", "ld64.mold"] { xp.expect(!xp.has_entry(fp"{c.root}/home/.local/bin/{name}"), f"uninstall left {name}")? }
+  Ok()
 }
 
-proc mold_body(c: xp.Case) -> Result[Bytes, Error] {
-  let top = mold_top(c)?
-  rig.packed(c, [rig.file(f"{top}/bin/mold", b.program("mold", "3.0.0"), 0o755), rig.sym(f"{top}/bin/ld.mold", "mold", 0o755),
+proc mold_upgrades_and_keeps_the_install_it_cannot_replace(c: xp.Case) -> Result[Unit, Error] {
+  use_platform(c, "linux")?
+  let steps = trace(c, ["mold"], [plan("mold_served"), plan("mold_served", 0, "3.1.0"), plan("mold_corrupted", 1, "3.2.0")])?
+  xp.same_json("states", [states(each)? for each in steps[0..2]], [["applied"], ["applied"]])?
+  let upgraded = entry_of(steps[1], ".local/bin/mold")?
+  xp.expect(json.encode(upgraded)? != json.encode(entry_of(steps[0], ".local/bin/mold")?)?, "the upgrade kept the old release")?
+  xp.same_json("the kept release", entry_of(steps[2], ".local/bin/mold")?, upgraded)?
+  xp.same_json("the kept alias", entry_of(steps[2], ".local/bin/ld.mold")?, kit.link_of("mold"))
+}
+
+proc mold_refuses_an_alias_it_does_not_own(c: xp.Case) -> Result[Unit, Error] {
+  use_platform(c, "linux")?
+  let steps = trace(c, ["mold"], [plan("mold_foreign_alias", 1)])?
+  expect_failure(steps[0], ["ld.mold is not managed by sync"])?
+  absent(steps[0], ".local/bin/mold")?
+  xp.same("the foreign alias", fp"{c.root}/home/.local/bin/ld.mold".read_text()?, "mine\n")
+}
+
+proc mold_top(c: xp.Case, version: Str) -> Result[Str, Error] {
+  if triple(c)? == "aarch64-apple-darwin" { return Ok(f"mold-{version}-arm64-macos") }
+  Ok(f"mold-{version}-{b.arch(c)?}-linux-musl")
+}
+
+proc mold_body(c: xp.Case, version: Str = "3.0.0") -> Result[Bytes, Error] {
+  let top = mold_top(c, version)?
+  rig.packed(c, [rig.file(f"{top}/bin/mold", b.program("mold", version), 0o755), rig.sym(f"{top}/bin/ld.mold", "mold", 0o755),
                  rig.sym(f"{top}/libexec/mold/ld", "../../bin/mold", 0o755), rig.file(f"{top}/share/doc/mold/LICENSE", b.bytes_of("license\n"), 0o644)], .Xz)
 }
 
@@ -1282,19 +1313,26 @@ proc bundle_acts(c: xp.Case, name: Str, arg: Any) -> Result[Unit, Error] {
       Ok()
     }
     "listed_in" => listed_in(c, arg.require(Int)?)
-    "mold_served" => mold_served(c)
+    "mold_served" => mold_served(c, arg.require(Str) ?? "3.0.0")
+    "mold_corrupted" => mold_served(c, arg.require(Str)?, corrupted: true)
+    "mold_foreign_alias" => {
+      mold_served(c, "3.1.0")?
+      let bin = fp"{c.root}/home/.local/bin"
+      bin.mkdir(parents: true)?
+      fp"{bin}/ld.mold".write("mine\n")
+    }
     "mold_served_empty_cache" => {
       fp"{home(c, ".local/share/buildlib")}".remove()?
-      mold_served(c)
+      mold_served(c, "3.0.0")
     }
     else => bctl_acts(c, name, arg)
   }
 }
 
-proc mold_served(c: xp.Case) -> Result[Unit, Error] {
-  let tag = "mold-musl-3.0.0-967cac2"
-  let top = mold_top(c)?
-  let body = mold_body(c)?
+proc mold_served(c: xp.Case, version: Str, corrupted: Bool = false) -> Result[Unit, Error] {
+  let tag = f"mold-musl-{version}-967cac2"
+  let top = mold_top(c, version)?
+  let body = mold_body(c, version)?
   var document = json.read(fp"{c.root}/tools.lock.json")?.require(Map[Any])?
   var tools = document.get("tools")?.require(Map[Any])?
   var assets: Map[Any] = {}
@@ -1307,11 +1345,11 @@ proc mold_served(c: xp.Case) -> Result[Unit, Error] {
   entry = entry.set("repository", "joshuarli/mold")
   entry = entry.set("tag", tag)
   entry = entry.set("product", "mold")
-  entry = entry.set("version", "3.0.0")
+  entry = entry.set("version", version)
   entry = entry.set("assets", assets)
   tools = tools.set("mold", entry)
   json.write(fp"{c.root}/tools.lock.json", document.set("tools", tools))?
-  rig.put(c, f"https://github.com/joshuarli/mold/releases/download/{tag}/{top}.tar.xz", body)
+  rig.put(c, f"https://github.com/joshuarli/mold/releases/download/{tag}/{top}.tar.xz", if corrupted { bytes.from_text("corrupted") } else { body })
 }
 
 proc bctl_refusal(c: xp.Case, label: Str) -> Result[Unit, Error] {
@@ -2261,6 +2299,9 @@ proc cases() -> Result[List[Str], Error] {
     "only_the_five_newest_releases_are_searched_like_python",
     "mold_installs_its_locked_tar_xz_release_like_python",
     "mold_claims_missing_cache_parents_for_uninstall",
+    "mold_on_macos_links_ld64_mold",
+    "mold_upgrades_and_keeps_the_install_it_cannot_replace",
+    "mold_refuses_an_alias_it_does_not_own",
     "bctl_installs_repeats_replaces_and_prunes_like_python",
     "bctl_keeps_a_release_a_running_process_uses_like_python",
     "bctl_refusals_and_kept_installs_match_python",
@@ -2311,6 +2352,9 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "only_the_five_newest_releases_are_searched_like_python" => only_the_five_newest_releases_are_searched(c)
     "mold_installs_its_locked_tar_xz_release_like_python" => mold_installs_its_locked_tar_xz_release(c)
     "mold_claims_missing_cache_parents_for_uninstall" => mold_claims_missing_cache_parents_for_uninstall(c)
+    "mold_on_macos_links_ld64_mold" => mold_on_macos_links_ld64_mold(c)
+    "mold_upgrades_and_keeps_the_install_it_cannot_replace" => mold_upgrades_and_keeps_the_install_it_cannot_replace(c)
+    "mold_refuses_an_alias_it_does_not_own" => mold_refuses_an_alias_it_does_not_own(c)
     "bctl_installs_repeats_replaces_and_prunes_like_python" => bctl_installs_repeats_replaces_and_prunes(c)
     "bctl_keeps_a_release_a_running_process_uses_like_python" => bctl_keeps_a_release_a_running_process_uses(c)
     "bctl_refusals_and_kept_installs_match_python" => bctl_refusals_and_kept_installs(c)

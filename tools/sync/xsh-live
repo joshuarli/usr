@@ -4,9 +4,9 @@
 ## Run one live XSH sync lifecycle on a fresh, disposable Alpine host and record
 ## the home and host state it leaves. Run it as root inside a throwaway container
 ## or VM: it installs git and curl, creates the user q, installs the provisioned
-## host's packages from host/alpine/packages.txt except tailscale, links Alpine's
-## mold as /usr/local/libexec/mold/ld for the cargo configuration, gives q rustup
-## in ~/.cargo, grants q
+## host's packages from host/alpine/packages.txt except tailscale, links
+## /usr/local/libexec/mold/ld to the mold sync installs for q, as the Alpine
+## provisioner does, gives q rustup in ~/.cargo, grants q
 ## password-less doas, marks OpenRC started,
 ## replaces a bind-mounted /etc/resolv.conf with a regular file, and lets
 ## `apply` install packages and rewrite /etc as host/setup-linux does.
@@ -67,8 +67,8 @@ su q -c "git -c safe.directory='*' clone -q '$repository' '$home/usr' && git -C 
   die "cannot clone $repository at $revision"
 grep -vx tailscale "$home/usr/host/alpine/packages.txt" | xargs apk add -q >> "$out/prepare.log" 2>&1 ||
   die "cannot install host/alpine/packages.txt (see $out/prepare.log)"
-apk add -q mold >> "$out/prepare.log" 2>&1 && mkdir -p /usr/local/libexec/mold && ln -sf /usr/bin/mold /usr/local/libexec/mold/ld ||
-  die "cannot provide /usr/local/libexec/mold/ld (see $out/prepare.log)"
+mkdir -p /usr/local/libexec/mold && ln -s "$home/.local/bin/mold" /usr/local/libexec/mold/ld ||
+  die "cannot provide /usr/local/libexec/mold/ld"
 su q -c 'rustup-init -y -q --profile minimal --default-toolchain none --no-modify-path' > "$out/rustup.log" 2>&1 || die "cannot install rustup (see $out/rustup.log)"
 printf 'usr %s\n' "$(git -c safe.directory='*' -C "$home/usr" rev-parse HEAD)" > "$out/revisions"
 
