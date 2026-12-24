@@ -1,5 +1,7 @@
 # FX prompt-cache qualification (2026-12-16)
 
+Measurement scripts named here that are not in the tree were deleted on 2026-12-24, after their results were recorded. Read one with `git show e8b34b45:PATH`.
+
 **Scope.** Prompt-cache behavior of pinned FX `0.0.20` against Pi `1.10.0` on
 OpenCode Go `deepseek-v4.1-flash` at `high` effort, for the production
 promotion gate. Work was limited to new experiment scripts under

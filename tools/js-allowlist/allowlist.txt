@@ -1,19 +1,5 @@
 # Each path is a first-party TypeScript or JavaScript file that usr still carries. A line that starts with # gives the reason for the paths below it.
 
-# delete: one-off FX measurements whose results are in docs/verification/fx-*.md; nothing runs them
-tools/subagent-bridge/experiment/fx/bench-lib.mjs
-tools/subagent-bridge/experiment/fx/bench-recovery.mjs
-tools/subagent-bridge/experiment/fx/bench-startup.mjs
-tools/subagent-bridge/experiment/fx/bench-workload.mjs
-tools/subagent-bridge/experiment/fx/cache-affinity.mjs
-tools/subagent-bridge/experiment/fx/cache-affinity.test.mjs
-tools/subagent-bridge/experiment/fx/interactive-fixture-check.mjs
-tools/subagent-bridge/experiment/fx/live-followup.mjs
-tools/subagent-bridge/experiment/fx/live-pi-tokens.mjs
-tools/subagent-bridge/experiment/fx/provider-contract-check.mjs
-tools/subagent-bridge/experiment/fx/stream-conflict-repro.mjs
-tools/subagent-bridge/experiment/fx/sync-disable-check.mjs
-
 # port, slice 2: model policy, its generator and its toggles
 tools/policy/bridge-runtime.ts
 tools/policy/capabilities.test.ts
