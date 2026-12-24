@@ -662,9 +662,10 @@ proc eval_fixture_sources_committed_and_working_tree_content(work: Path) -> Resu
   let contract = fp"{repo}/dotfiles/base/.agents/instructions/AGENTS.md"
   let skill = fp"{repo}/dotfiles/base/.agents/skills/do/SKILL.md"
   contract.parent().mkdir(parents: true)?
-  skill.parent().mkdir(parents: true)?
+  fp"{skill.parent()}/scripts".mkdir(parents: true)?
   contract.write("committed contract\n")?
   skill.write("committed skill\n")?
+  xsh_test.write_exec(fp"{skill.parent()}/scripts/run.sh", "#!/bin/sh\n")?
   let _ = git(repo, ["add", "--all"])?
   let _ = git(repo, ["commit", "-m", "test(fixtures): seed source selection"])?
   contract.write("working-tree contract\n")?
@@ -675,6 +676,9 @@ proc eval_fixture_sources_committed_and_working_tree_content(work: Path) -> Resu
   let candidate_skills = fp"{work}/candidate-skills"
   skill_fixtures.copy_skills(repo, baseline_skills, "baseline")?
   skill_fixtures.copy_skills(repo, candidate_skills, "candidate")?
+  for copied in [baseline_skills, candidate_skills] {
+    ok(cmd(["test", "-x", fp"{copied}/do/scripts/run.sh".display()])?, f"{copied} keeps a script executable")?
+  }
   xsh_test.same("baseline skill", text_of(fp"{baseline_skills}/do/SKILL.md")?, "committed skill\n")?
   xsh_test.same("candidate skill", text_of(fp"{candidate_skills}/do/SKILL.md")?, "working-tree skill\n")?
   let _ = git(repo, ["add", "--all"])?
@@ -775,7 +779,7 @@ proc run_scratch_case(name: Str) -> Result[Unit, Error] {
   }
 }
 
-## `content` reads the skills and contracts themselves; `fixtures` tests the evaluation, scratch and journey machinery, which a skill edit cannot break.
+## `content` reads the skills and contracts themselves; `fixtures` tests the evaluation, scratch and journey machinery, which copies the real skills without depending on their text.
 const CONTENT = [
   "changed-skills-reconcile-automatic-and-explicit-host-metadata", "campaign-winddown-publishes-the-handoff-and-parked-branches",
   "campaign-preflight-does-not-forbid-pushes", "burn-down-the-backlog-publishes-the-merged-result",
