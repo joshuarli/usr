@@ -21,6 +21,9 @@ tempdir dir {
   let pass = row("version", "native")
   let pending = row("ask", "untested", artifact: "")
   let gained = row("ask", "native")
+  save(accepted, BASE, [row("version", "untested", artifact: ""), pending])
+  save(candidate, HEAD, [gained, pass])
+  assert score.compare(accepted, BASE, candidate, HEAD)?.gained == ["cli:ask", "cli:version"]
   save(accepted, BASE, [pass, pending])
   save(candidate, HEAD, [gained, pass])
   let xsh = applet.current_exe()?

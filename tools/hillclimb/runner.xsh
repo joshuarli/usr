@@ -60,7 +60,7 @@ proc verify(store: Path, trust: Path, target: Str, focus: Str, temp: Path) -> Re
   let verifier = trust / "verify.xsh"
   let xsh = applet.current_exe()?
   let output = run.text --timeout=300s $xsh $verifier -- $tree $target $focus
-  fail "candidate changed during evaluation" unless git.text(tree, ["rev-parse", "HEAD"])?.trim() == target and git.text(tree, ["status", "--porcelain"])?.is_empty()
+  fail "candidate changed during evaluation" unless git.text(tree, ["rev-parse", "HEAD"])?.trim() == target and git.text(tree, ["status", "--porcelain", "--ignored", "--untracked-files=all"])?.is_empty()
   let file = temp / "observed.json"
   file.write(output)
   Ok(file)
@@ -93,6 +93,7 @@ proc require_review(store: Path, trust: Path, state: State, head: Str) -> Result
 proc execute(store: Path, trust: Path, request: Args, temp: Path) {
   let {action: op, unit, ..} = request
   fail "use a dedicated bare integration store" unless git.text(store, ["rev-parse", "--is-bare-repository"])?.trim() == "true"
+  fail "integration requires atomic reftable publication" unless git.text(store, ["rev-parse", "--show-ref-format"])?.trim() == "reftable"
   let worktrees = git.worktrees(store)?
   fail "main is checked out" if worktrees |> any { .branch == MAIN }
   let base = git.text(store, ["rev-parse", MAIN])?.trim()

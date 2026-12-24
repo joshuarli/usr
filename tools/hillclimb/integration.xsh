@@ -32,7 +32,10 @@ tempdir dir {
   }
   let _ = commit(trust, "plan.json", p"tools/hillclimb/fixture/plan.json".read_text()?)?
   let base = commit(repo, "source", "original")?
-  run git clone -q --bare $repo $store
+  let loose = dir / "loose.git"
+  run git clone -q --bare --ref-format=files $repo $loose
+  let _ = invoke(loose, trust, ["init"], reject: true)?
+  run git clone -q --bare --ref-format=reftable $repo $store
   let spec = json.read(trust / "plan.json")?.require(plan.Plan)?
   let ids = ["fixture:parse", "fixture:cli", "fixture:help"]
   var units = spec.units
@@ -40,6 +43,12 @@ tempdir dir {
   units["cli"] = plan.UnitSpec(paths: ["parse/extra"], cases: cli.cases, needs: cli.needs, interfaces: [], stop: cli.stop)
   assert plan.validate(plan.Plan(version: 1, units:), ids) is Err(_)
   assert plan.validate(plan.Plan(2, spec.units), ids) is Err(_)
+  units["cli"] = plan.UnitSpec(paths: cli.paths, cases: cli.cases, needs: ["cli"], interfaces: [], stop: cli.stop)
+  let cyclic = plan.Plan(version: 1, units:)
+  assert plan.validate(cyclic, ids) is Err(_)
+  let _ = commit(trust, "plan.json", json.encode(cyclic)?)?
+  let _ = invoke(store, trust, ["init"], reject: true)?
+  let _ = commit(trust, "plan.json", p"tools/hillclimb/fixture/plan.json".read_text()?)?
   let urgent = plan.ready(spec, base, ids, ["fixture:help"], {})?
   assert urgent[0].unit == "help"
   let _ = invoke(store, trust, ["init"])?
@@ -53,6 +62,7 @@ tempdir dir {
   let _ = invoke(store, trust, ["recover", "--unit", "parse", "--lease", old.nonce])?
   let held = json.decode(invoke(store, trust, ["claim", "--unit", "parse"])?)?.require(Claim)?
   assert held.nonce != old.nonce
+  let stale = json.decode(invoke(store, trust, ["claim", "--unit", "help"])?)?.require(Claim)?
   let bad = commit(repo, "parse", "wrong")?
   let good = commit(repo, "parse", "ready")?
   let outside = commit(repo, "help", "ready")?
@@ -74,6 +84,10 @@ tempdir dir {
   (store / "race").remove()
   let _ = invoke(store, trust, [@land, good])?
   assert tip(store)? == good
+  (store / "approval").write(outside)
+  let _ = invoke(store, trust, ["land", "--unit", "help", "--lease", stale.nonce, "--head", outside], reject: true)?
+  assert tip(store)? == good
+  let _ = invoke(store, trust, ["recover", "--unit", "help", "--lease", stale.nonce])?
   assert json.decode(invoke(store, trust, ["next"])?)?.require(plan.Brief)?.unit == "cli"
   let _ = invoke(store, trust, ["sweep"])?
   let _ = invoke(store, trust, ["qualify"], reject: true)?
@@ -82,6 +96,15 @@ tempdir dir {
   let _ = invoke(store, trust, ["status"])?
   let _ = invoke(store, trust, ["blockers"])?
   let _ = invoke(store, trust, ["run"])?
+  let fresh = json.decode(invoke(store, trust, ["claim", "--unit", "help"])?)?.require(Claim)?
+  let _ = invoke(store, trust, ["land", "--unit", "help", "--lease", fresh.nonce, "--head", outside])?
+  let last = json.decode(invoke(store, trust, ["claim", "--unit", "cli"])?)?.require(Claim)?
+  let final_head = commit(repo, "cli", "ready")?
+  run git -C $store fetch -q $repo main
+  (store / "approval").write(final_head)
+  let _ = invoke(store, trust, ["land", "--unit", "cli", "--lease", last.nonce, "--head", final_head])?
+  let _ = invoke(store, trust, ["qualify"])?
+  assert tip(store)? == final_head
   let _ = commit(trust, "tamper", "changed")?
   let _ = invoke(store, trust, ["status"], reject: true)?
 }
