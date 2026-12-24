@@ -181,15 +181,6 @@ Next: 257
 - **Fix with:** root-cause
 - **Effort:** S
 
-### USR-248 · P3 · Sync gives steps a scratch directory it never creates
-
-- **Area:** Sync
-- **Where:** tools/sync/sync_host.xsh (`step_tmpdir`); dotfiles/base/.local/bin/setup-kache
-- **Problem:** Without a caller's `TMPDIR`, steps run with `TMPDIR` set to the checkout's `.work/tmp`. Nothing creates it, so on sentry (2026-12-22) the kache update failed with "mkdtemp failed ... No such file or directory" until the directory was made by hand. `.work/` is disposable, so any host can lose it.
-- **Recommendation:** Create the directory in `step_tmpdir`, with a test that runs a step in a checkout that has no `.work`.
-- **Fix with:** none
-- **Effort:** S
-
 ### USR-249 · P3 · A broken GitHub login makes the fleet repository sync fail as 115 HTTP 403s
 
 - **Area:** Sync · hosts
