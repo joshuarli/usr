@@ -23,9 +23,9 @@ Next: 257
 ### USR-232 · P2 · Two offline XSH suites fail on hosted macOS because a program is missing
 
 - **Area:** Sync · macOS tests
-- **Where:** tools/sync/test_xsh_ownership.xsh; tools/sync/test_xsh_tools_pi.xsh; tools/sync/sync.xsh (the parallel probe stage behind `plan` and `doctor`)
-- **Problem:** The `offline (xcode-27)` job of "Verify Pi offline setup and bridge" fails `xsh-ownership` (7 cases) and `xsh-tools-pi` (the uninstall case) at fix/offline-main 157f351d, run of 2026-12-19; the Ubuntu job passes the same revision. `plan` and `doctor` exit 1 with `sync: No such file or directory (os error 2)`, so a probe spawns a program the runner lacks. The output names only the cancelled sibling worker (`cleanup error [canceled] at sync.xsh:95:19`), not the program.
-- **Recommendation:** Make the failing probe name the program it could not start, then have the fixture supply that program or the probe report it as absent. Acceptance: both suites pass in the macOS offline job, and a missing program is named in the message on either platform.
+- **Where:** tools/sync/test_xsh_ownership.xsh; tools/sync/test_xsh_tools_pi.xsh; tools/sync/sync.xsh (the parallel probe stage behind `plan` and `doctor`); tools/sync/sync_omp.xsh (`signature`, `probe`)
+- **Problem:** The `offline (xcode-27)` job of "Verify Pi offline setup and bridge" failed `xsh-ownership` (7 cases) and `xsh-tools-pi` (the uninstall case) at 157f351d on 2026-12-19 with `sync: No such file or directory (os error 2)`; it has not been rerun on a later XSH pin. The current pin names a program that `doctor` cannot start (test `test_doctor_names_a_program_it_cannot_start`). On Linux neither that run's runtime nor the current one prints the reported text for a program that cannot start, though a redirect into a missing directory does, so the macOS cause is unknown. Separately, from reading the code, the OMP probe discards a failure to start `openssl` and reports only that OMP needs installation.
+- **Recommendation:** Rerun the macOS offline job on the current pin. If it still fails, find the failing call on a macOS host, then supply what it lacks or report it as absent. Make the OMP probe name `openssl` when it cannot start it. Acceptance: both suites pass in the macOS offline job, and each probe of `plan` and `doctor` names a program it cannot start.
 - **Fix with:** root-cause
 - **Effort:** S
 - **Blocked by:** hardware: a macOS arm64 host to reproduce the spawn failure
