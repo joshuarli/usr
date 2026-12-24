@@ -39,6 +39,7 @@ rootfs_gate() {
         uname() { printf 'Linux\n'; }
         . "$tmp/setup-lib.sh"
         rootfs_type() { printf '%s\n' "$gate_type"; }
+        root_device() { printf '/dev/vda3\n'; }
         require_xfs_root
     )
 }
@@ -58,6 +59,44 @@ expect_rootfs_refusal tmpfs
 expect_rootfs_refusal ""
 status=0
 rootfs_gate xfs >/dev/null 2>&1 || fail "require_xfs_root refused an xfs root"
+
+convert_root() {
+    type=$1
+    (
+        cd "$root/.."
+        uname() { printf 'Linux\n'; }
+        . "$tmp/setup-lib.sh"
+        root_device() { printf '/dev/vda3\n'; }
+        ensure_edge() { printf 'edge-step\n'; }
+        checkout_git() { :; }
+        as_root() { printf '%s\n' "$*"; }
+        installed_mode() { printf 'control-plane\n'; }
+        rootfs_type() { printf '%s\n' "$type"; }
+        setup_alpine
+    ) </dev/null 2>&1
+}
+status=0
+out=$(CONVERT_ROOT=/dev/vda convert_root ext4) || status=$?
+[ "$status" -ne 0 ] || fail "an ext4 root was converted under another device's name: $out"
+case $out in
+*xfs-root.sh*) fail "a wrong CONVERT_ROOT reached the conversion: $out" ;;
+*'/dev/vda is not the root device /dev/vda3'*) ;;
+*) fail "a wrong CONVERT_ROOT was refused for the wrong reason: $out" ;;
+esac
+out=$(CONVERT_ROOT=/dev/vda3 convert_root ext4) || fail "the conversion of a named ext4 root failed: $out"
+case $out in
+*edge-step* | *install.sh*) fail "setup went on after preparing the conversion: $out" ;;
+*'xfs-root.sh stage'*'reboot to convert'*) ;;
+*) fail "a named ext4 root was not prepared for conversion: $out" ;;
+esac
+status=0
+out=$(CONVERT_ROOT=/dev/vda3 convert_root btrfs) || status=$?
+[ "$status" -ne 0 ] || fail "CONVERT_ROOT accepted a btrfs root: $out"
+out=$(convert_root xfs) || fail "setup on an XFS root failed: $out"
+case $out in
+*'xfs-root.sh finish'*install.sh*) ;;
+*) fail "setup on an XFS root did not finish a conversion before provisioning: $out" ;;
+esac
 
 live_iso() {
     (

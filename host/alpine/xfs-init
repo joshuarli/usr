@@ -1,0 +1,31 @@
+#!/bin/sh
+# No set -e: when init exits the kernel panics, so a step that must not fail ends in stop instead.
+# The init of the boot environment that converts the root: find the recovery filesystem and run what it holds.
+# The tools and drivers come from mkinitfs; everything else is on the recovery filesystem.
+/bin/busybox mkdir -p /usr/bin /usr/sbin /proc /sys /dev /run /recovery /old /new
+/bin/busybox --install -s
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+mount -t proc -o noexec,nosuid,nodev proc /proc
+mount -t sysfs -o noexec,nosuid,nodev sysfs /sys
+mount -t devtmpfs -o nosuid,mode=0755 devtmpfs /dev
+mount -t tmpfs -o nosuid,nodev,mode=0755 tmpfs /run
+
+stop() {
+	printf 'xfs-root: %s\n' "$1"
+	printf 'xfs-root: the recovery copy is kept; "reboot -f" tries again\n'
+	while :; do
+		setsid cttyhack sh
+		sleep 1
+	done
+}
+
+modprobe -a ext4 xfs vfat nls_cp437 nls_utf8 nls_iso8859-1 sd-mod usb-storage 2>/dev/null
+nlplug-findfs -p /sbin/mdev -t 60000 LABEL=xfs-recovery
+device=$(findfs LABEL=xfs-recovery) || stop 'the recovery filesystem was not found'
+mount -t ext4 "$device" /recovery || stop 'the recovery filesystem could not be mounted'
+action=convert
+grep -qw xfsroot=restore /proc/cmdline && action=restore
+XSH_MODULE_PATH=/recovery HOME=/run TMPDIR=/run /recovery/xsh /recovery/xfs-convert.xsh -- "$action" "$(basename "$device")" ||
+	stop 'neither XFS nor ext4 could be put in place'
+umount /recovery || sync
+reboot -f

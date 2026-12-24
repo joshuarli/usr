@@ -124,6 +124,7 @@ checkout_git() {
 }
 
 converted=false
+converting=false
 
 ## The live Alpine ISO mounts a tmpfs root and has no installed system to
 ## provision. Install from it with the XFS-first path; the installed system
@@ -205,22 +206,33 @@ rootfs_type() {
     awk '$2 == "/" { print $3; exit }' /proc/mounts 2>/dev/null
 }
 
-## Refuse a non-XFS root before any package or repository change. A live ISO
-## (tmpfs root) is not an installed system; it takes the install path instead.
+root_device() {
+    awk '$2 == "/" { print $1; exit }' /proc/mounts 2>/dev/null
+}
+
+## Provisioning needs an XFS root. An ext4 root can become one when the operator
+## names its device, in CONVERT_ROOT or at the prompt; anything else is refused
+## before any package or repository change. A live ISO (tmpfs root) is not an
+## installed system; it takes the install path instead.
 require_xfs_root() {
     found=$(rootfs_type)
     [ "$found" = xfs ] && return 0
-    die "root filesystem is not xfs (${found:-unknown}); reinstall Alpine with an XFS root: ROOTFS=xfs MKFS_OPTS_ROOT='-m reflink=1' (see host/alpine/README.md)"
+    reinstall="reinstall Alpine with an XFS root: ROOTFS=xfs MKFS_OPTS_ROOT='-m reflink=1' (see host/alpine/README.md)"
+    [ "$found" = ext4 ] || die "root filesystem is not xfs (${found:-unknown}); $reinstall"
+    device=$(root_device)
+    named=${CONVERT_ROOT:-}
+    if [ -z "$named" ] && [ -r /dev/tty ] && [ -t 2 ]; then
+        say "the root filesystem is ext4 and provisioning needs XFS. $device can be converted at the next start"
+        say 'use this only on a fresh install without data that you cannot lose'
+        named=$(tty_prompt "Type $device to convert it, or press Enter to stop: ") || die 'no answer'
+    fi
+    [ -n "$named" ] || die "root filesystem is not xfs (ext4); on a fresh install set CONVERT_ROOT=$device to convert it, or $reinstall"
+    [ "$named" = "$device" ] || die "$named is not the root device $device; nothing was changed"
+    converting=true
 }
 
-setup_alpine() {
-    require_xfs_root
-    ensure_edge
-    if [ "$converted" = true ]; then
-        say 'reboot into Alpine edge, then rerun setup.sh to provision'
-        return 0
-    fi
-
+## Set dest to a current checkout of this repository.
+ensure_checkout() {
     command -v git >/dev/null 2>&1 || {
         say 'installing git'
         as_root apk add --interactive=no git
@@ -253,6 +265,24 @@ setup_alpine() {
         fi
     fi
     checkout_git "cd '$dest' && git pull --ff-only" || die "could not update $dest; pull it by hand"
+}
+
+setup_alpine() {
+    require_xfs_root
+    if [ "$converting" = true ]; then
+        ensure_checkout
+        as_root sh "$dest/host/alpine/xfs-root.sh" stage </dev/null || die 'the root was not converted'
+        say 'reboot to convert the root to XFS, then rerun setup.sh to provision'
+        return 0
+    fi
+    ensure_edge
+    if [ "$converted" = true ]; then
+        say 'reboot into Alpine edge, then rerun setup.sh to provision'
+        return 0
+    fi
+
+    ensure_checkout
+    as_root sh "$dest/host/alpine/xfs-root.sh" finish </dev/null || die 'could not finish the conversion to XFS'
 
     say 'provisioning Alpine'
     if [ -z "${TS_AUTHKEY:-}" ] && [ -t 2 ]; then

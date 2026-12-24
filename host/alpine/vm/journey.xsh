@@ -85,6 +85,11 @@ export pure parse_options(words: List[Str], ci: Bool) -> Result[Request, Error] 
 export const SERVER_FILES = [
   "host/setup.sh",
   "host/alpine/install.sh",
+  "host/alpine/xfs-root.sh",
+  "host/alpine/xfs-root.xsh",
+  "host/alpine/xfs_stage.xsh",
+  "host/alpine/xfs_files.xsh",
+  "host/alpine/xfs_layout.xsh",
   "host/alpine/verify.sh",
   "host/alpine/provision.sh",
   "host/alpine/provision.xsh",
