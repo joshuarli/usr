@@ -100,12 +100,12 @@ proc last_line(text: Str) -> Str {
   kept[kept.len() - 1]
 }
 
-proc run_task(c: xp.Case, extra: Map[Str], task: Str, action: Str, platform: Str = "linux", unchecked: List[Str] = []) -> Result[List[Str], Error] {
+proc run_task(c: xp.Case, extra: Map[Str], task: Str, action: Str, platform: Str = "linux", unchecked: List[Str] = [], drop: List[Str] = []) -> Result[List[Str], Error] {
   var variables: Map[Str] = {SYNC_HOST_ROOT: f"{c.root}/host"}
   for pair in extra {
     variables = variables.set(pair.key, pair.value.replace("<HOME>", with: f"{c.root}/home").replace("<LANE>", with: c.root.display()))
   }
-  let found = xp.environment(c.root, variables, search: [fp"{c.root}/bin"], unchecked: unchecked)?
+  let found = xp.environment(c.root, variables, drop: drop, search: [fp"{c.root}/bin"], unchecked: unchecked)?
   let ownership = f"{c.root}/home/.local/state/sync/dl-owned"
   let ran = xp.run_script(fp"{xp.source()?}/test_host_driver.xsh", [f"{c.root}/usr", ownership, platform, task, action], found, c.root, limit: 60s)?
   xp.same_int(f"driver status: {ran.err}", ran.code, 0)?
@@ -419,6 +419,23 @@ proc a_corrupted_fixture_fails_the_replay(c: xp.Case) -> Result[Unit, Error] {
   Ok()
 }
 
+const TMPDIR_CASE = "HostTaskTests.test_step_tmpdir_creates_the_default_scratch_directory"
+proc step_tmpdir_creates_the_default_scratch_directory(c: xp.Case) -> Result[Unit, Error] {
+  let extra = prepare(c)?
+  install_script(c, "host/setup-linux", "#!/bin/sh\nset -eu\nscratch=$(mktemp -d)\nrmdir \"$scratch\"\n")?
+  let work = fp"{c.root}/usr/.work"
+  let work_exists = work.exists()?
+  xp.expect(!work_exists, "the test checkout already has .work")?
+  let with_caller = run_task(c, extra, "alpine", "apply")?
+  xp.same("caller TMPDIR", last_line(with_caller[0]), "ok")?
+  let created_with_caller = work.exists()?
+  xp.expect(!created_with_caller, "a caller TMPDIR must not create .work")?
+  let without_caller = run_task(c, extra, "alpine", "apply", unchecked: ["TMPDIR"], drop: ["TMPDIR"])?
+  xp.same("default scratch", last_line(without_caller[0]), "ok")?
+  let scratch = fp"{work}/tmp"
+  xp.expect(scratch.is_dir()?, "step_tmpdir did not create the checkout scratch directory")
+}
+
 const PROGRESS = "HostTaskTests.test_host_setup_progress_does_not_reopen_stderr"
 
 proc host_setup_progress_does_not_reopen_stderr(c: xp.Case) -> Result[Unit, Error] {
@@ -443,7 +460,7 @@ printf '%s\n' "$code" > "$9"
   xp.has("progress on stderr", progress.read_text()?, "/usr/host/setup-linux ")
 }
 
-const CASES = [INSTALLS, NEWER_CASE, BEHIND_BUT_COMPLETE, STAYS, VOUCH, FOREIGN, PROOF, EXECUTABLE, FAILURES, OVERRIDES, SCRIPTS, BREW, RELATIVE, PROGRESS,
+const CASES = [INSTALLS, NEWER_CASE, BEHIND_BUT_COMPLETE, STAYS, VOUCH, FOREIGN, PROOF, EXECUTABLE, FAILURES, OVERRIDES, SCRIPTS, BREW, RELATIVE, TMPDIR_CASE, PROGRESS,
   "HostTaskTests.test_kache_verifies_under_the_default_nightly_from_any_caller_directory"]
 const REPLAY_CASES = [CORRUPTED]
 
@@ -463,6 +480,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "HostTaskTests.test_host_setup_scripts" => host_setup_scripts(c)
     "HostTaskTests.test_homebrew_is_looked_up_beneath_the_host_root_then_on_path" => homebrew_is_looked_up_beneath_the_host_root_then_on_path(c)
     "HostTaskTests.test_relative_host_root_is_refused_without_the_launcher" => relative_host_root_is_refused_without_the_launcher(c)
+    "HostTaskTests.test_step_tmpdir_creates_the_default_scratch_directory" => step_tmpdir_creates_the_default_scratch_directory(c)
     "HostTaskTests.test_host_setup_progress_does_not_reopen_stderr" => host_setup_progress_does_not_reopen_stderr(c)
     "HostTaskTests.test_a_corrupted_fixture_fails_the_replay" => a_corrupted_fixture_fails_the_replay(c)
     else => xp.fail(f"unknown case: {c.name}")

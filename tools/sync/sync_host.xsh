@@ -47,7 +47,13 @@ proc program_of(argv: List[Str]) -> Result[Path, Error] {
 # The TMPDIR a step runs with: the caller's, else the checkout's scratch directory.
 proc step_tmpdir(context: Context) -> Result[Str, Error] {
   let scratch = env.get_or("TMPDIR", "")?
-  Ok(if scratch == "" { fp"{context.root}/.work/tmp".display() } else { scratch })
+  if scratch == "" {
+    let directory = fp"{context.root}/.work/tmp"
+    directory.mkdir(parents: true)?
+    Ok(directory.display())
+  } else {
+    Ok(scratch)
+  }
 }
 
 proc exit_of(status: Status) -> Result[Int, Error] {
