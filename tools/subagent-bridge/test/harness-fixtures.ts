@@ -5,6 +5,7 @@ import { startCodex as startRuntimeCodex } from "../src/codex.ts"
 import { makeWorkerBridge as makeRuntimeWorker } from "../src/bridge.ts"
 import { piAdapter as makeRuntimeAdapter } from "../src/pi-adapter.ts"
 import type { LaunchRequest } from "../src/launch.ts"
+import { tmpdir } from "node:os"
 export type { Scope } from "../src/hybrid.ts"
 export { hybridOwnerOps } from "../src/hybrid.ts"
 
@@ -15,6 +16,9 @@ export const GO_OFF = parseHarnessSwitches({ ...ALL_HARNESSES, "opencode-go": fa
 export const FX_OFF = parseHarnessSwitches({ ...ALL_HARNESSES, "fx-worker": false })
 export const NO_HARNESSES = parseHarnessSwitches({ ...Object.fromEntries(SWITCH_IDS.map(id => [id, false])), "subagent-bridge": true })
 process.env.OPENROUTER_API_KEY ??= "sk-or-v1-fixture-only-not-a-real-key"
+export function scratchTmpdir(): string {
+  return tmpdir().length <= 30 ? tmpdir() : "/tmp"
+}
 export function makeHybridBridge(...args: Parameters<typeof makeRuntimeBridge>) {
   return makeRuntimeBridge(args[0], args[1], args[2], args[3], args[4] ?? ALL_HARNESSES, args[5])
 }

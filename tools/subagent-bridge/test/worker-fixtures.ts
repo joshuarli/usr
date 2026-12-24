@@ -1,5 +1,5 @@
 import type { PiAdapter } from "../src/pi-adapter.ts"
-import { piAdapter } from "./harness-fixtures.ts"
+import { piAdapter, scratchTmpdir } from "./harness-fixtures.ts"
 import { execFileSync, spawn, type ChildProcess } from "node:child_process"
 import { once } from "node:events"
 import { appendFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs"
@@ -22,7 +22,7 @@ export function git(cwd: string, ...args: string[]): string {
 export type Repo = { root: string; cwd: string; directory: string; base: string }
 
 export class Scratch {
-  readonly path = realpathSync(mkdtempSync(join(tmpdir(), "usr-inspect-")))
+  readonly path = realpathSync(mkdtempSync(join(scratchTmpdir(), "usr-inspect-")))
   private children: ChildProcess[] = []
   private repos = 0
 

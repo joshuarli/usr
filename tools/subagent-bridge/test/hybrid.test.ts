@@ -1,5 +1,5 @@
 import { makeHybridBridge as makeRuntimeBridge } from "../src/hybrid.ts"
-import { ALL_HARNESSES, FX_OFF, GO_OFF, NO_HARNESSES } from "./harness-fixtures.ts"
+import { ALL_HARNESSES, FX_OFF, GO_OFF, NO_HARNESSES, scratchTmpdir } from "./harness-fixtures.ts"
 import { piAdapter } from "./harness-fixtures.ts"
 import test from "node:test"
 import assert from "node:assert/strict"
@@ -29,7 +29,7 @@ const git = (cwd: string, ...args: string[]) =>
 const shellQuote = (value: string) => "'" + value.replaceAll("'", "'\\''") + "'"
 
 function fixture() {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "usr-hybrid-")))
+  const root = realpathSync(mkdtempSync(join(scratchTmpdir(), "usr-hybrid-")))
   git(root, "init", "-q")
   git(root, "config", "user.email", "test@example.com")
   git(root, "config", "user.name", "Test")
