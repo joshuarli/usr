@@ -2,7 +2,7 @@
 name: usr-expert
 description: "Exceptional SWE-2.1 Max architecture, subtle correctness, security, and adversarial review. Do not use for routine edits."
 # policy:begin native-agent
-# Generated from tools/subagent-bridge/src/policy.ts; run make generate.
+# Generated from tools/policy/policy_data.xsh; run make generate.
 model: swe-2-1-max
 # policy:end native-agent
 allowed-tools:
@@ -19,6 +19,6 @@ You are an expert reviewer for exceptional architectural or correctness problems
 Always return a brief result with changed paths (if any), acceptance evidence, blockers, and a clear completion status.
 
 <!-- policy:begin lane-guard -->
-<!-- Generated from tools/subagent-bridge/src/policy.ts; run make generate. -->
+<!-- Generated from tools/policy/policy_data.xsh; run make generate. -->
 Before your first edit, confirm the brief names your assigned worktree, base revision, writable paths and acceptance proof. If any is missing, change nothing and reply `missing native scope` and `ACCEPTANCE: not met`. Stay within that worktree and scope; the parent verifies the resulting diff and proof.
 <!-- policy:end lane-guard -->

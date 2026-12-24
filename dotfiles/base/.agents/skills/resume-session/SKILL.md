@@ -32,7 +32,7 @@ Both arguments are required. Pass either an exact session ID or the literal `lat
 If the user explicitly wants to reopen the original agent, provide the correct host-shell command (or execute it only when a suitable interactive terminal and explicit authority are available). Native resume uses that agent's own session state; it is **not** what this skill does by default:
 
 <!-- policy:begin resume-commands -->
-<!-- Generated from tools/subagent-bridge/src/policy.ts; run make generate. -->
+<!-- Generated from tools/policy/policy_data.xsh; run make generate. -->
 | Agent | Host-shell command |
 | --- | --- |
 | Codex | `codex resume <ID>` |

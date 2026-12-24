@@ -35,8 +35,8 @@ const PI_SETTINGS_SOURCE = "tools/policy/templates/pi-settings.json"
 const PI_MODELS_SOURCE = "tools/policy/templates/pi-models.json"
 const NORMAL_SOURCE = "dotfiles/base/.agents/instructions/AGENTS.md"
 const LEAN_SOURCE = "dotfiles/base/.agents/instructions/lean.md"
-const SOURCE = "tools/subagent-bridge/src/policy.ts"
-const RULES_SOURCE = "tools/policy/contract-rules.ts"
+const SOURCE = "tools/policy/policy_data.xsh"
+const RULES_SOURCE = "tools/policy/contract_rules.xsh"
 const MARKDOWN = Marks(open: "<!-- policy:", close: " -->")
 const YAML = Marks(open: "# policy:", close: "")
 

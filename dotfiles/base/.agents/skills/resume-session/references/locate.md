@@ -5,7 +5,7 @@ Read this before reading any transcript for `resume-session` or `session-handoff
 Normalize the agent name, but never guess the session ID:
 
 <!-- policy:begin resume-locations -->
-<!-- Generated from tools/subagent-bridge/src/policy.ts; run make generate. -->
+<!-- Generated from tools/policy/policy_data.xsh; run make generate. -->
 | Agent | Names accepted | Transcript files and ID |
 | --- | --- | --- |
 | Codex | `codex` | `$CODEX_HOME/sessions` and `$CODEX_HOME/archived_sessions` (default `~/.codex/`). The session is `rollout-*.jsonl`; its ID is the first record's `payload.id` or `payload.session_id`, written bare. |
@@ -28,7 +28,7 @@ Accept an ID only when it matches the requested harness and the exact file. A su
 For harnesses without a `session-inspect` reader (Muse, DeepSeek, OMP), apply those same rules manually from their local metadata before exact-ID handoff. Never infer workspace from a project folder name, a global recency list, or the session's last shell directory; on no match, missing workspace, or tied or unorderable activity, report the candidates or limitation and ask for an exact ID.
 
 <!-- policy:begin resume-details -->
-<!-- Generated from tools/subagent-bridge/src/policy.ts; run make generate. -->
+<!-- Generated from tools/policy/policy_data.xsh; run make generate. -->
 Read only the exact local session's files:
 
 - **DeepSeek TUI:** look for the exact ID under `~/.dsh/sessions/` (or `DSH_HOME` when set; commonly compressed JSONL). Decode with an already installed reader, if available, and inspect the event structure before deriving any conclusion. Do not treat binary or compressed bytes as text.
