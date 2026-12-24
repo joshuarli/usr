@@ -68,6 +68,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | `spkill` safe pkill | `sh dotfiles/xsh-test.sh spkill` |
 | `xsht` pinned checker | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh xsht` |
 | `agent-admit` host resource admission | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh agent-admit` |
+| `agent-admit-stats` job reports to Stats (`tools/admission-stats`) | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh agent-admit-stats` |
 | DeepSeek launcher | `sh dotfiles/dsh-launcher-test.sh` and `shellcheck -s sh dotfiles/base/.local/bin/dsh dotfiles/dsh-launcher-test.sh` |
 | Claude API launcher | `sh dotfiles/claude-api-test.sh` and `shellcheck -s sh dotfiles/base/.local/bin/claude-api dotfiles/claude-api-test.sh` |
 | Claude gateway launcher (`claude-ds`) | `sh dotfiles/claude-gateways-test.sh` |

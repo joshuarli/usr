@@ -76,6 +76,7 @@ const PK = Area(label: "`pk` process picker")
 const SPKILL = Area(label: "`spkill` safe pkill")
 const XSHT = Area(label: "`xsht` pinned checker")
 const AGENT_ADMIT = Area(label: "`agent-admit` host resource admission")
+const AGENT_ADMIT_STATS = Area(label: "`agent-admit-stats` job reports to Stats (`tools/admission-stats`)")
 const DSH = Area(label: "DeepSeek launcher")
 const CLAUDE_API = Area(label: "Claude API launcher")
 const CLAUDE_GATEWAYS = Area(label: "Claude gateway launcher (`claude-ds`)")
@@ -333,6 +334,8 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       tmpdir: true),
     chk("agent-admit", [AGENT_ADMIT], xt("agent-admit", []), ["dotfiles/base/.local/bin/agent-admit", "dotfiles/agent-admit-test.xsh", @XSH_TEST],
       tmpdir: true),
+    chk("agent-admit-stats", [AGENT_ADMIT_STATS], xt("agent-admit-stats", []), ["dotfiles/base/.local/bin/agent-admit-stats", "tools/admission-stats/",
+      "dotfiles/base/.local/bin/agent-admit", "dotfiles/agent-admit-stats-test.xsh", @XSH_TEST], tmpdir: true),
     chk("pk-sh-syntax", [PK], ["sh", "-n", "dotfiles/base/.local/bin/pk"], ["dotfiles/base/.local/bin/pk"]),
     chk("pk-dash-syntax", [PK], ["dash", "-n", "dotfiles/base/.local/bin/pk"], ["dotfiles/base/.local/bin/pk"], needs: ["dash"]),
     chk("pk-shellcheck", [PK], ["shellcheck", "-s", "sh", "dotfiles/base/.local/bin/pk"], ["dotfiles/base/.local/bin/pk"], needs: ["shellcheck"]),
