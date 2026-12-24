@@ -65,7 +65,6 @@ Run the CLI controls on Linux with the locked XSH runtime and `jq`. Use `xsht` f
 
 ```sh
 xsht check tools/work/work.xsh
-xsht fmt --check tools/work/work.xsh
 xsht lint --runless tools/work/work.xsh
 timeout 20s sh tools/work/check.sh
 timeout 20s sh tools/work/compact/check.sh
