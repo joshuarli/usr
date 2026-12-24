@@ -7,7 +7,8 @@ import { fileURLToPath } from "node:url"
 import { groupAlive, processStartTime, processIdentity, workerAlive, type CommandRun, type CommandResult } from "./process-run.ts"
 import { plannedCommand, type LaunchRequest } from "./launch.ts"
 import { isRecord } from "./scope.ts"
-import { FX_VERSION, FX_WORKER_RUNTIME_VERSION, isBannedModel, type CliPin } from "./policy.ts"
+import { FX_GATEWAY_PROVIDER, FX_VERSION, FX_WORKER_RUNTIME_VERSION, isBannedModel, type CliPin } from "./policy.ts"
+import { ensureTokenPassApiKey, TOKEN_PASS_MISSING_KEY } from "./token-pass.ts"
 import { contributorAllowed, contributorModel } from "./worker-env.ts"
 import { deadlineTimeout } from "./steer-deadline.ts"
 import { CHILD_SERVER, CHILD_TOOLS, cancelChildRun, childConfigPath, childTerminal, childrenQuiescent, readChildLedger, type FxChildConfig, type FxChildLimits } from "./fx-children.ts"
@@ -271,9 +272,15 @@ export function makeFxAdapter(options: FxOptions, switches?: HarnessSwitches) {
   for (const name of Object.keys(secretEnvFiles)) {
     if (name in env || name === "FX_HOME" || name === "TMPDIR") throw new Error("FX secret env name collides with the qualified environment: " + name)
   }
+  /** The built-in gateway provider rides the same adapter; it needs the dedicated Token Pass key, never a metered Gateway key. */
+  function gatewaySelection(selection: FxSelection): boolean {
+    return selection.provider === FX_GATEWAY_PROVIDER && options.provider !== FX_GATEWAY_PROVIDER
+  }
   function available(selection: FxSelection): boolean {
     if (!bridgeDelegationEnabled(switches) || !fxRuntimeEnabled(switches)) return false
-    if (isBannedModel(selection.model) || selection.provider !== options.provider || selection.runtimeVersion !== FX_WORKER_RUNTIME_VERSION) return false
+    if (isBannedModel(selection.model) || selection.runtimeVersion !== FX_WORKER_RUNTIME_VERSION) return false
+    if (gatewaySelection(selection)) { if (!ensureTokenPassApiKey()) return false }
+    else if (selection.provider !== options.provider) return false
     try { return createHash("sha256").update(readFileSync(options.binary)).digest("hex") === options.binarySha256 && execFileSync(options.binary, ["--version"], { env, encoding: "utf8", timeout: deadlineTimeout(5000) }).trim() === selection.runtimeVersion } catch { return false }
   }
   function admitted(request: Omit<FxLaunch, "prompt">, delegating: boolean, stepsOverride?: number): { cwd: string; settings: string; maxSteps: number } {
@@ -283,13 +290,14 @@ export function makeFxAdapter(options: FxOptions, switches?: HarnessSwitches) {
     const cwd = realpathSync(request.directory), underHome = relative(home, cwd)
     if (!underHome || underHome.startsWith("..") || isAbsolute(underHome)) throw new Error("FX qualification worktree must be beneath its private HOME")
     const readOnly = request.access.kind === "read-only"
-    const connection = options.connection == null ? {} : { providers: { [options.provider]: options.connection } }
+    if (gatewaySelection(request.selection) && !ensureTokenPassApiKey()) throw new Error(TOKEN_PASS_MISSING_KEY)
+    const connection = gatewaySelection(request.selection) || options.connection == null ? {} : { providers: { [options.provider]: options.connection } }
     const maxSteps = jobBudget(request, stepsOverride).maxSteps
     // FX 0.0.20 allow rules match only single static commands, and full-access mode ignores deny rules. An ask rule
     // matches every command, so the ACP supervisor decides each writer call. `fx ask` has no client to ask.
     // FX checks polling, typing into and stopping a running command under `terminal`, not `shell`.
     const shell = readOnly ? "deny" : options.transport === "acp" ? "ask" : "allow"
-    const settings = JSON.stringify({ auto_upgrade: false, cache_warming: false, session_titles: false, max_agent_steps: maxSteps, provider: options.provider, models: { [options.provider]: request.selection.model }, ...connection, permission: { "*": "deny", read: "allow", glob: "allow", grep: "allow", edit: readOnly ? "deny" : "allow", bash: shell, shell, terminal: shell, subagent: "deny", toolbox: "deny", web_fetch: "deny", web_search: "deny", ...(delegating ? Object.fromEntries(CHILD_TOOLS.map(tool => [`mcp_${CHILD_SERVER}_${tool}`, "allow"])) : {}) }, workspaces: { [cwd]: { enableAllProjectMcpServers: false } } })
+    const settings = JSON.stringify({ auto_upgrade: false, cache_warming: false, session_titles: false, max_agent_steps: maxSteps, provider: request.selection.provider, models: { [request.selection.provider]: request.selection.model }, ...connection, permission: { "*": "deny", read: "allow", glob: "allow", grep: "allow", edit: readOnly ? "deny" : "allow", bash: shell, shell, terminal: shell, subagent: "deny", toolbox: "deny", web_fetch: "deny", web_search: "deny", ...(delegating ? Object.fromEntries(CHILD_TOOLS.map(tool => [`mcp_${CHILD_SERVER}_${tool}`, "allow"])) : {}) }, workspaces: { [cwd]: { enableAllProjectMcpServers: false } } })
     return { cwd, settings, maxSteps }
   }
   /** Validates a continuation without effects: token, worktree, pins and the saved private configuration. */
@@ -352,7 +360,15 @@ export function makeFxAdapter(options: FxOptions, switches?: HarnessSwitches) {
     const jobEnv = { ...env, FX_HOME: fxHome, TMPDIR: request.logDirectory, FX_MAX_AGENT_STEPS: String(maxSteps) }
     const jobPath = output + ".job.json"
     const transport = options.transport === "acp" ? acp : { args: cliArgs }
-    writeFileSync(jobPath, JSON.stringify({ ...job, ...transport, executable: options.binary, env: jobEnv, env_files: secretEnvFiles, wallMs: runWall, deadlineAt: admittedAt + runWall, maxSteps, exhaustion: { dir: join(fxHome, "sessions/v2"), retry_after_seconds: Math.max(1, Math.floor(runWall / 1000)) } }), { mode: 0o600 })
+    let launchSecretEnvFiles = secretEnvFiles
+    if (gatewaySelection(request.selection)) {
+      const key = ensureTokenPassApiKey()
+      if (!key) throw new Error(TOKEN_PASS_MISSING_KEY)
+      const keyFile = join(fxHome, ".token-pass-key")
+      writeFileSync(keyFile, key, { mode: 0o600 })
+      launchSecretEnvFiles = { ...secretEnvFiles, AI_GATEWAY_API_KEY: keyFile }
+    }
+    writeFileSync(jobPath, JSON.stringify({ ...job, ...transport, executable: options.binary, env: jobEnv, env_files: launchSecretEnvFiles, wallMs: runWall, deadlineAt: admittedAt + runWall, maxSteps, exhaustion: { dir: join(fxHome, "sessions/v2"), retry_after_seconds: Math.max(1, Math.floor(runWall / 1000)) } }), { mode: 0o600 })
     const supervisor = plannedCommand(process.execPath, [fileURLToPath(new URL(options.transport === "acp" ? "./fx-acp-supervisor.ts" : "./process-supervisor.ts", import.meta.url)), jobPath], request.planned_run)
     const launchEnv = { ...env, PATH: process.env.PATH }
     const leaf = "bridge-fx-" + nonce

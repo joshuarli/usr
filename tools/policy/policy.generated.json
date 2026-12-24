@@ -13,7 +13,7 @@
     "antigravity": true,
     "copilot": true,
     "fx": true,
-    "fx-worker": false,
+    "fx-worker": true,
     "muse": true,
     "deepseek": false,
     "openrouter": true,
@@ -27,6 +27,20 @@
   ],
   "rootRoutes": {
     "scout": [
+      {
+        "executor": "fx",
+        "provider": "opencode-go",
+        "model": "deepseek-v4.1-flash",
+        "effort": "low",
+        "runtimeVersion": "0.0.21"
+      },
+      {
+        "executor": "fx",
+        "provider": "gateway",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "effort": "low",
+        "runtimeVersion": "0.0.21"
+      },
       {
         "executor": "pi",
         "providerID": "opencode-go",
@@ -48,6 +62,20 @@
     ],
     "mechanic": [
       {
+        "executor": "fx",
+        "provider": "opencode-go",
+        "model": "deepseek-v4.1-flash",
+        "effort": "high",
+        "runtimeVersion": "0.0.21"
+      },
+      {
+        "executor": "fx",
+        "provider": "gateway",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "effort": "high",
+        "runtimeVersion": "0.0.21"
+      },
+      {
         "executor": "pi",
         "providerID": "opencode-go",
         "model": "deepseek-v4.1-flash",
@@ -67,6 +95,20 @@
       }
     ],
     "worker": [
+      {
+        "executor": "fx",
+        "provider": "opencode-go",
+        "model": "deepseek-v4.1-flash",
+        "effort": "high",
+        "runtimeVersion": "0.0.21"
+      },
+      {
+        "executor": "fx",
+        "provider": "gateway",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "effort": "high",
+        "runtimeVersion": "0.0.21"
+      },
       {
         "executor": "pi",
         "providerID": "opencode-go",
@@ -478,6 +520,26 @@
       "worker": {
         "provider": "opencode-go",
         "model": "deepseek-v4.1-flash",
+        "effort": "high",
+        "runtimeVersion": "0.0.21"
+      }
+    },
+    "gatewayTiers": {
+      "scout": {
+        "provider": "gateway",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "effort": "low",
+        "runtimeVersion": "0.0.21"
+      },
+      "mechanic": {
+        "provider": "gateway",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "effort": "high",
+        "runtimeVersion": "0.0.21"
+      },
+      "worker": {
+        "provider": "gateway",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
         "effort": "high",
         "runtimeVersion": "0.0.21"
       }

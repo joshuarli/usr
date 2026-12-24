@@ -23,13 +23,13 @@ import { ExhaustionStore, accountKey, type ExhaustedRoute, type RouteRef } from 
 import { ensureOpenRouterApiKey, preflightOpenRouter } from "./openrouter.ts"
 import {
   STEER_LIMIT, TURN_LIMIT_CONTINUATIONS, activatePi, activateProcess, admittingParentFrom, backendOf, decodeSession, encodeSession,
-  executorOf, isSessionId, piFallbackPlan, processRun, processTarget, targetOf, transition, type PiFallbackPlan, type ProcessExecution,
+  executorOf, isSessionId, piFallbackPlan, processRun, processTarget, targetOf, transition, type FxFallbackPlan, type PiFallbackPlan, type ProcessExecution,
   type ProcessTarget, type ExecutionPlan, type Session, type SessionOwner,
 } from "./session.ts"
 import { PI_RUN_DEADLINE_MS } from "./tier-policy.ts"
 import type { Access, PlannedRun } from "./launch.ts"
 import { assertBridgeEnabled, assertBridgeParent, assertFxRuntimeEnabled, assertFxWorkerEnabled, bridgeDelegationEnabled, assertCodexBridgeWorkerEnabled, bridgePiProviderEnabled, codexBridgeWorkerEnabled, fxRuntimeEnabled, fxWorkerEnabled, readHarnessSwitches, type HarnessSwitches } from "./harnesses.ts"
-import { ROOT_PLANS, selectedPlan, type CliExecutor, type CliPin, type PiSelection, type RootPlan } from "./policy.ts"
+import { FX_GATEWAY_PROVIDER, ROOT_PLANS, selectedPlan, type CliExecutor, type CliPin, type PiSelection, type RootPlan } from "./policy.ts"
 import { parseScope, requiredText as required, type Scope } from "./scope.ts"
 import { beforeDeadline, deadlineTimeout, steerCleanup, steerDeadline, SteerDeadlineError } from "./steer-deadline.ts"
 import { workerEnvironment, contributorAllowed, contributorModel } from "./worker-env.ts"
@@ -225,13 +225,26 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
       case "codex": return codex
     }
   }
+  function tokenPassEnabled(): boolean {
+    return (switches ?? readHarnessSwitches())["vercel-token-pass"]
+  }
+  function fxGatewayTargetFor(plan: RootPlan | FxFallbackPlan): ProcessTarget | undefined {
+    if (plan.fxGateway === undefined || !fxWorkerEnabled(switches) || !tokenPassEnabled()) return undefined
+    return { executor: "fx", selection: plan.fxGateway }
+  }
   function targetEnabled(target: ExhaustibleTarget): boolean {
     return bridgeDelegationEnabled(switches) && (target.executor === "pi" ? bridgePiProviderEnabled(target.selection.providerID, switches)
-      : target.executor === "fx" ? fxWorkerEnabled(switches) : codexBridgeWorkerEnabled(switches))
+      : target.executor === "fx" ? fxWorkerEnabled(switches) && (target.selection.provider === FX_GATEWAY_PROVIDER ? tokenPassEnabled() : true)
+      : codexBridgeWorkerEnabled(switches))
   }
   function assertTargetEnabled(target: ExhaustibleTarget): void {
     assertBridgeEnabled(switches)
-    if (target.executor === "fx") { assertFxWorkerEnabled(switches); return }
+    if (target.executor === "fx") {
+      assertFxWorkerEnabled(switches)
+      if (target.selection.provider === FX_GATEWAY_PROVIDER && !tokenPassEnabled())
+        throw new Error("FX Vercel Token Pass provider is disabled in harnesses.json")
+      return
+    }
     if (target.executor !== "pi") { assertCodexBridgeWorkerEnabled(switches); return }
     if (!targetEnabled(target)) throw new Error(`Pi provider ${target.selection.providerID} is disabled in harnesses.json`)
   }
@@ -286,15 +299,17 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
     return s.tier === "scout" ? { kind: "read-only" } : { kind: "write" }
   }
   /** Child pins come from the bridge's own policy for each tier the root may delegate to, never from the model. */
-  function childPins(tier: BridgeTier): Partial<Record<BridgeTier, FxSelection>> {
+  function childPins(tier: BridgeTier, provider?: string): Partial<Record<BridgeTier, FxSelection>> {
     const pins: Partial<Record<BridgeTier, FxSelection>> = {}
     for (const child of DELEGATION[tier]) {
       if (!isBridgeTier(child)) continue
       let plan: ExecutionPlan
       try { plan = planFor(child) } catch { continue }
+      const ladderFx = plan.kind === "fx-fallback" || plan.kind === "codex-last" ? plan : undefined
       const selection = plan.kind === "leaf" && plan.target.executor === "fx" ? plan.target.selection
-        : plan.kind === "fx-fallback" ? plan.fx
-        : plan.kind === "codex-last" && plan.fx !== undefined && fxWorkerEnabled(switches) ? plan.fx : undefined
+        : ladderFx && fxWorkerEnabled(switches)
+          ? (provider === FX_GATEWAY_PROVIDER ? ladderFx.fxGateway ?? ladderFx.fx : ladderFx.fx)
+          : undefined
       if (selection) pins[child] = selection
     }
     return pins
@@ -304,7 +319,7 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
     else assertTargetContinuable(target)
     const request = { directory: s.cwd, logDirectory: stateDir(s.cwd), prompt: text, selection: target.selection, resume, ...(planned_run ? { planned_run } : {}) }
     switch (target.executor) {
-      case "fx": { if (!fx) throw new Error("FX adapter unavailable"); return fx.start({ ...request, selection: target.selection, access: accessFor(s), delegation: { selections: childPins(s.tier) } }) }
+      case "fx": { if (!fx) throw new Error("FX adapter unavailable"); return fx.start({ ...request, selection: target.selection, access: accessFor(s), delegation: { selections: childPins(s.tier, target.selection.provider) } }) }
       case "codex": return codex.start({ ...request, access: accessFor(s) }, switches)
     }
   }
@@ -386,6 +401,12 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
     if (fxTarget && fxExhausted) skipped.push(exhaustionLabel(fxTarget, fxExhausted))
     const codexExhausted = activeExhaustion(s.cwd, codexTarget)
     const fxReason = fxTarget ? (fxExhausted ? exhaustionLabel(fxTarget, fxExhausted) : "is unavailable") : null
+    const gatewayTarget = fxGatewayTargetFor(plan)
+    const gatewayExhausted = gatewayTarget ? activeExhaustion(s.cwd, gatewayTarget) : null
+    if (gatewayTarget && !gatewayExhausted && targetAvailable(gatewayTarget))
+      return fallbackToFx(s, gatewayTarget, "Earlier enabled routes unavailable; continued on FX Vercel Token Pass before edits.", detail)
+    if (gatewayTarget && gatewayExhausted) skipped.push(exhaustionLabel(gatewayTarget, gatewayExhausted))
+    const gatewayReason = gatewayTarget ? (gatewayExhausted ? exhaustionLabel(gatewayTarget, gatewayExhausted) : "is unavailable") : null
     if (plan.terminal && bridgePiProviderEnabled(plan.terminal.providerID, switches)) {
       try {
         return await fallbackToPi(s, plan, "Earlier enabled routes are unavailable; continued on the terminal OpenRouter route before edits.", detail, skipped, [plan.terminal])
@@ -393,12 +414,14 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
         if (!(error instanceof PiUnavailableError)) throw error
         const routes = ["Codex route " + (codexExhausted ? exhaustionLabel(codexTarget, codexExhausted) : "is unavailable")]
         if (fxReason !== null) routes.push("FX route " + fxReason)
+        if (gatewayReason !== null) routes.push("FX gateway route " + gatewayReason)
         throw new NothingAdmittedError(routes.join("; ") + "; terminal OpenRouter route also unavailable: " + error.message)
       }
     }
-    if (fxTarget) {
+    if (fxTarget || gatewayTarget) {
       const routes = ["Codex route " + (codexExhausted ? exhaustionLabel(codexTarget, codexExhausted) : "is unavailable")]
       if (fxReason !== null) routes.push("FX route " + fxReason)
+      if (gatewayReason !== null) routes.push("FX gateway route " + gatewayReason)
       throw new NothingAdmittedError(routes.join("; ") + "; no unexhausted bridge route remains")
     }
     if (!codexBridgeWorkerEnabled(switches)) throw new NothingAdmittedError("No enabled bridge route remains; Codex bridge worker is disabled")
@@ -589,7 +612,12 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
           save(s)
           if (source.plan.kind === "fx-fallback") {
             const codexTarget: ProcessTarget = { executor: "codex", selection: source.plan.codex }
-            if (targetAvailable(codexTarget) && !activeExhaustion(s.cwd, codexTarget)) await fallbackToProcess(s, codexTarget, "FX provider/model exhausted or unavailable; continued on Codex before edits.", observation.error)
+            const gatewayTarget = fxGatewayTargetFor(source.plan)
+            const currentProvider = s.execution.kind === "process" && s.execution.executor === "fx" ? s.execution.selection.provider : undefined
+            if (gatewayTarget && currentProvider !== FX_GATEWAY_PROVIDER && targetAvailable(gatewayTarget) && !activeExhaustion(s.cwd, gatewayTarget))
+              await fallbackToProcess(s, gatewayTarget, "FX OpenCode Go provider exhausted or unavailable; continued on FX Vercel Token Pass before edits.", observation.error)
+            else if (targetAvailable(codexTarget) && !activeExhaustion(s.cwd, codexTarget))
+              await fallbackToProcess(s, codexTarget, "FX provider/model exhausted or unavailable; continued on Codex before edits.", observation.error)
             else await fallbackToPi(s, source.plan, "Earlier enabled routes unavailable; continued on an approved Pi provider.", observation.error)
           } else if (source.plan.terminal && bridgePiProviderEnabled(source.plan.terminal.providerID, switches)) {
             try {
@@ -755,12 +783,14 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
         : fxTargetFor(plan)
       const fxLane = fxTarget
         ? processLane(fxTarget) : null
-      const lanes = (plan.kind === "fx-fallback" ? [fxLane, codexLane, ...piLanes, terminalLane]
-        : plan.kind === "codex-last" ? [...piLanes, codexLane, fxLane, terminalLane] : [codexLane, ...piLanes])
+      const fxGatewayTarget = fxGatewayTargetFor(plan)
+      const fxGatewayLane = fxGatewayTarget ? processLane(fxGatewayTarget) : null
+      const lanes = (plan.kind === "fx-fallback" ? [fxLane, fxGatewayLane, codexLane, ...piLanes, terminalLane]
+        : plan.kind === "codex-last" ? [...piLanes, codexLane, fxLane, fxGatewayLane, terminalLane] : [codexLane, ...piLanes])
         .filter(lane => lane !== null)
       return {
         primary: lanes[0] ?? none, fallback: lanes[1] ?? null,
-        codex: codexLane, fx: fxLane, pi_fallback: piLane,
+        codex: codexLane, fx: fxLane, fx_gateway: fxGatewayLane, pi_fallback: piLane,
         terminal: terminalLane,
       }
     },
@@ -929,6 +959,7 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
     }
     const codexTarget: ProcessTarget = { executor: "codex", selection: plan.codex }
     const fxTarget: ProcessTarget | undefined = plan.kind === "fx-fallback" ? { executor: "fx", selection: plan.fx } : undefined
+    const gatewayTarget: ProcessTarget | undefined = plan.kind === "fx-fallback" ? fxGatewayTargetFor(plan) : undefined
     const first: ProcessTarget = fxTarget ?? codexTarget
     const s: Session = { id: "usrw_" + randomUUID(), cwd: dir, tier: tierInput,
       title: required(title, "title", 100), scope: scopeFor(scopeInput, tierInput, dir),
@@ -948,7 +979,7 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
     s.fallback_reason = fxTarget
       ? "Pinned FX runtime/provider unavailable; continued on the next approved provider."
       : "Codex subscription unavailable; continued on the next approved provider."
-    for (const target of fxTarget ? [codexTarget] : []) {
+    for (const target of fxTarget ? [...(gatewayTarget ? [gatewayTarget] : []), codexTarget] : []) {
       if (!targetAvailable(target) || activeExhaustion(s.cwd, target)) continue
       transition(s, target)
       save(s)

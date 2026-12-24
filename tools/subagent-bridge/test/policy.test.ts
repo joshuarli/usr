@@ -2,7 +2,7 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import {
   ANTIGRAVITY_DIRECT, BANNED_MODELS, CLAUDE_NATIVE, CODEX_NATIVE, CODEX_TIER_MODELS,
-  FX_NATIVE, FX_TIER_MODELS, FX_WORKER_RUNTIME_VERSION, FX_WORKER_TARGETS,
+  FX_GATEWAY_TIER_MODELS, FX_NATIVE, FX_TIER_MODELS, FX_WORKER_RUNTIME_VERSION, FX_WORKER_TARGETS,
   NATIVE_FALLBACK, OPENCODE_NATIVE, POLICY, ROOT_PLANS, fxConnection, isBannedModel, routesOf, policyForHarnesses,
 } from "../src/policy.ts"
 import { HARNESS_SWITCHES } from "../src/harnesses.ts"
@@ -79,6 +79,25 @@ test("FX worker routes stay off unless both FX and fx-worker are enabled and are
   assert.equal(connection.base_url, FX_NATIVE.baseUrl)
   assert.deepEqual(connection.auth, { type: "command", command: [...FX_NATIVE.authCommand] })
   assert.deepEqual(Object.keys(connection.model_metadata["deepseek-v4.1-flash"].reasoning_efforts), ["low", "high", "max"])
+})
+
+test("FX gateway routes spend Token Pass after FX Go and require the Token Pass switch", () => {
+  const on = { ...HARNESS_SWITCHES, "subagent-bridge": true, "codex-bridge-worker": true, "fx-worker": true, "vercel-token-pass": true }
+  for (const tier of ["scout", "mechanic", "worker"] as const) {
+    const routes = routesOf(ROOT_PLANS[tier], on)
+    assert.deepEqual(routes.map(route => route.executor), ["fx", "fx", "codex", "pi", "pi", "pi"])
+    assert.deepEqual(routes[1], {
+      executor: "fx", provider: "gateway", model: "deepseek/deepseek-v4.1-flash-1214",
+      effort: FX_TIER_MODELS[tier].effort, runtimeVersion: "0.0.21",
+    })
+    assert.deepEqual(routesOf(ROOT_PLANS[tier], { ...on, "vercel-token-pass": false }).map(route => route.executor), ["fx", "codex", "pi", "pi"])
+    assert.deepEqual(routesOf(ROOT_PLANS[tier], { ...on, "fx-worker": false }).some(route => route.executor === "fx"), false)
+  }
+  assert.equal(routesOf(ROOT_PLANS.expert, on).some(route => route.executor === "fx"), false)
+  assert.deepEqual(FX_GATEWAY_TIER_MODELS.worker, {
+    provider: "gateway", model: "deepseek/deepseek-v4.1-flash-1214", effort: "high", runtimeVersion: "0.0.21",
+  })
+  assert.deepEqual(policyForHarnesses(on).fxWorker.gatewayTiers, FX_GATEWAY_TIER_MODELS)
 })
 
 test("disabled routes disappear without losing configured pins or changing unrelated providers", () => {

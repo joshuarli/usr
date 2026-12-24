@@ -1,7 +1,7 @@
 import test, { after, type TestContext } from "node:test"
 import assert from "node:assert/strict"
 import { createHash } from "node:crypto"
-import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync, watch, statSync } from "node:fs"
+import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync, readdirSync, watch, statSync } from "node:fs"
 import { spawn } from "node:child_process"
 import { join, dirname } from "node:path"
 import { pathToFileURL } from "node:url"
@@ -51,10 +51,11 @@ const fs=require('node:fs'),p=require('node:path');
 if(process.argv.includes('--version')){console.log('0.0.21');process.exit(0)}
 const args=process.argv.slice(2),id='native-fixture',dir=p.join(process.env.FX_HOME,'sessions/v2',id);
 fs.mkdirSync(p.join(process.env.FX_HOME,'sessions/v2/.tmp'),{recursive:true});fs.writeFileSync(p.join(process.env.FX_HOME,'sessions/v2/index.jsonl'),'');fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(p.join(dir,'log.jsonl'),JSON.stringify({v:1,kind:'session_created',id,workspace:process.cwd(),role:'root'})+'\\n');
-const mode=${JSON.stringify(behavior)}==='hold-once'&&args.includes('--resume')?'success':${JSON.stringify(behavior)}==='hold-once'?'hold':${JSON.stringify(behavior)};
+const providerArg=args[args.indexOf('--provider')+1];
+const mode=${JSON.stringify(behavior)}==='goquota'?(providerArg==='gateway'?'success':'exhaust'):${JSON.stringify(behavior)}==='hold-once'&&args.includes('--resume')?'success':${JSON.stringify(behavior)}==='hold-once'?'hold':${JSON.stringify(behavior)};
 if(mode==='oversized')process.stdout.write('x'.repeat(1100000));
 else if(mode==='malformed')process.stdout.write('{\"exit_code\":');
-else if(!['hold','exhaust','quotafail','smallretry'].includes(mode))console.log(JSON.stringify({exit_code:0,model:${JSON.stringify(pin.model)},session_id:mode==='mismatch'?'foreign-session':id,final_output:mode==='empty'?'':'PROOF fixture\\nACCEPTANCE: met',usage:{input_tokens:1,output_tokens:1},tool_calls:mode==='webfetch'?[{name:'web_fetch',status:'success'}]:[]}));
+else if(!['hold','exhaust','quotafail','smallretry'].includes(mode))console.log(JSON.stringify({exit_code:0,model:args[args.indexOf('--model')+1]||${JSON.stringify(pin.model)},session_id:mode==='mismatch'?'foreign-session':id,final_output:mode==='empty'?'':'PROOF fixture\\nACCEPTANCE: met',usage:{input_tokens:1,output_tokens:1},tool_calls:mode==='webfetch'?[{name:'web_fetch',status:'success'}]:[]}));
 if(['exhaust','quotafail','smallretry'].includes(mode))setTimeout(()=>{
   const rec=mode==='exhaust'?{v:1,seq:2,ts:Date.now(),kind:'item',turn:1,type:'model_call',data:{outcome:'failed',failure:'rate_limited',retry_after_s:999999}}
     :mode==='quotafail'?{v:1,seq:2,ts:Date.now(),kind:'item',turn:1,type:'model_call',data:{outcome:'failed',failure:'quota'}}
@@ -735,6 +736,38 @@ test("FX quota exhaustion in the production ladder records the route and advance
     /FX route opencode-go\/deepseek-v4\.1-flash \(exhausted until .*terminal OpenRouter route also unavailable/)
   assert.equal(starts, 1)
   assert.equal(launches.length, 1)
+})
+
+test("FX OpenCode Go quota exhaustion continues on the FX Vercel Token Pass gateway", async t => {
+  const f = fixture(t, "goquota", 20000, undefined, { pin: WORKER_PIN })
+  const oldKey = process.env.VERCEL_TOKEN_PASS_API_KEY
+  process.env.VERCEL_TOKEN_PASS_API_KEY = "fixture-token-pass-key"
+  t.after(() => { if (oldKey === undefined) delete process.env.VERCEL_TOKEN_PASS_API_KEY; else process.env.VERCEL_TOKEN_PASS_API_KEY = oldKey })
+  const switches = { ...ALL_HARNESSES, "vercel-token-pass": true }
+  const bridge = makeHybridBridge(piAdapter(unusedApi()), codexLane(false).runner, undefined, f.fx, switches)
+  const admitted = await bridge.start(f.repo.cwd, "fx-gateway", "worker", ladderScope(f), "task")
+  assert.equal(admitted.backend, "fx")
+  const status = await settle(bridge, f.repo.cwd, admitted.session_id)
+  assert.equal(status.state, "succeeded")
+  assert.match(status.fallback_reason ?? "", /continued on FX Vercel Token Pass/)
+  const session = decodeSession(JSON.parse(readFileSync(join(f.repo.directory, admitted.session_id + ".json"), "utf8")), f.repo.cwd, admitted.session_id)
+  if (session.plan.kind !== "fx-fallback") throw new Error("expected an fx-fallback plan")
+  assert.equal(session.plan.fxGateway?.provider, "gateway")
+  const jobs = readdirSync(f.repo.directory).filter(name => name.endsWith(".job.json"))
+    .map(name => JSON.parse(readFileSync(join(f.repo.directory, name), "utf8")))
+  assert.equal(jobs.length, 2)
+  const gatewayJob = jobs.find(job => job.selection.provider === "gateway")
+  assert.ok(gatewayJob, "expected an FX gateway launch")
+  const settings = JSON.parse(readFileSync(join(gatewayJob.fxHome, "settings.json"), "utf8"))
+  assert.equal(settings.provider, "gateway")
+  assert.equal("providers" in settings, false)
+  const keyFile = gatewayJob.env_files?.AI_GATEWAY_API_KEY as string | undefined
+  assert.ok(keyFile)
+  assert.equal(readFileSync(keyFile, "utf8"), "fixture-token-pass-key")
+  assert.equal(statSync(keyFile).mode & 0o777, 0o600)
+  const stored = JSON.parse(readFileSync(join(stateDir(f.repo.cwd), "exhaustion.json"), "utf8")) as { routes: Record<string, unknown> }
+  assert.ok(stored.routes["fx:opencode-go/deepseek-v4.1-flash"])
+  assert.equal(stored.routes["fx:gateway/deepseek/deepseek-v4.1-flash-1214"], undefined)
 })
 
 function acpFixture(t: TestContext, behavior: string, wallMs = 5000, delegation?: { maxChildren: number; maxConcurrent: number }) {
