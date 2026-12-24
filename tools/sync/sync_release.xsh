@@ -66,7 +66,12 @@ export proc check_release_manifest(site: sync_locked.Site, tool: Str, base: Str,
   let expected = sums_for(sums, manifest_name)
   let body = match sync_fetch.get(f"{base}/{manifest_name}", MAX_TEXT_BYTES) {
     Ok(response) => response.body
-    Err(_) => bytes.from_text("")
+    Err(failure) => {
+      if !sync_fetch.absent(failure) {
+        return Err(sync_locked.skip(site, tool, f"{tag} {manifest_name} download failed: {failure.message}"))
+      }
+      bytes.from_text("")
+    }
   }
   let missing = f"{tag} {manifest_name} is missing or does not match SHA256SUMS"
   let decoded = match json.decode(body.utf8() ?? "") {

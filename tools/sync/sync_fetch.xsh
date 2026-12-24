@@ -36,9 +36,25 @@ export pure retryable(failure: Error) -> Bool {
   failure is NetError.Dns or failure is NetError.Connect or failure is NetError.ConnectTimeout
 }
 
-# A request or download with no overall result yet can also start again after a stall: the body is discarded first.
+# Whether the origin or a proxy in front of it answered that it could not serve the request right now.
+pure unavailable(failure: Error) -> Bool {
+  match failure {
+    NetError.Status {status} => (status ?? 0) in [500, 502, 503, 504]
+    else => false
+  }
+}
+
+# A request or download with no overall result yet can also start again after a stall or a server failure: the body is discarded first.
 pure restartable(failure: Error) -> Bool {
-  retryable(failure) or failure is NetError.Timeout
+  retryable(failure) or failure is NetError.Timeout or unavailable(failure)
+}
+
+## Whether a fetch failed because the origin has no such file, rather than because the request did not get through.
+export pure absent(failure: Error) -> Bool {
+  match failure {
+    NetError.Status {status} => (status ?? 0) in [404, 410]
+    else => failure is FetchError.Offline
+  }
 }
 
 # The entry a recorded URL is kept in, or null when nothing is recorded.
