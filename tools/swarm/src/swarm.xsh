@@ -8,7 +8,7 @@ use text
 
 type Task = {environment: Str, branch: Str, directory: Str, lane: Str, problem: Str?}
 # `operation` is the number under which boxes remembers the fork of `count` environments. It is saved before they are made, and `tasks` after.
-type Swarm = {schema_version: Int, boxes: Str, host: Str, source: Str, isolation: Str, allow_native: Bool, base: Str, operation: Str, count: Int, tasks: List[Task]}
+type Swarm = {schema_version: Int, boxes: Str, host: Str, source: Str, isolation: Str, allow_native: Bool, base: Str, operation: Str, count: Int, full_copy: Bool?, tasks: List[Task]}
 
 type Execution = {status: Str, detail: Str?}
 type Completion = {execution: Execution}
@@ -50,7 +50,7 @@ proc save(directory: Path, swarm: Swarm) -> Result[Unit, Error] {
 }
 
 pure fork_words(swarm: Swarm) -> List[Str] {
-  ["--operation", swarm.operation, "fork", swarm.source, "--count", f"{swarm.count}"]
+  ["--operation", swarm.operation, "fork", swarm.source, "--count", f"{swarm.count}"] + (if swarm.full_copy ?? false { [options.FULL_COPY] } else { [] })
 }
 
 proc load(directory: Path) -> Result[Swarm, Error] {
@@ -112,7 +112,7 @@ proc run_swarm(root: Path, words: options.Words) -> Result[Int, Error] {
   directory.mkdir(parents: true)?
   var swarm = Swarm(
     schema_version: 1, boxes: source.boxes.display(), host: source.host, source: source.name, isolation: environment.isolation_name(isolation), allow_native:, base:,
-    operation: bytes.from_text(f"{process.current_pid()?} {id} {time.monotonic()?}").sha256().hex().byte_slice(0, OPERATION_DIGITS), count: texts.len(), tasks: [],
+    operation: bytes.from_text(f"{process.current_pid()?} {id} {time.monotonic()?}").sha256().hex().byte_slice(0, OPERATION_DIGITS), count: texts.len(), full_copy: options.FULL_COPY in given, tasks: [],
   )
   # Saved before anything is made, so that no fork is forgotten.
   save(directory, swarm)?
