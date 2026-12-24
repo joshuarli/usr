@@ -133,9 +133,15 @@ proc foreign(root: Path) -> Result[Unit, Error] {
   status(stray, 1)?
   t.has("foreign dir", stray.err, "synced: no SKILL.md")?
   fp"{root}/.gitignore".write("/synced/\n")?
+  fp"{root}/river/commissions".mkdir(parents: true)?
+  fp"{root}/river/commissions/order.md".write("order\n")?
   let ignored = in_root("list", root, ["--json"])?
   status(ignored, 0)?
-  t.same_int("ignored dir", json.decode(ignored.out)?.require(List[Any])?.len(), 1)
+  t.same_int("ignored and commission dirs", json.decode(ignored.out)?.require(List[Any])?.len(), 1)?
+  fp"{root}/river/commissions".rename(to: fp"{root}/river/orders")?
+  let renamed = in_root("check", root)?
+  status(renamed, 1)?
+  t.has("dir without commissions", renamed.err, "river: no SKILL.md")
 }
 proc identifiers(root: Path) -> Result[Unit, Error] {
   for id in ["ä", "Upper", "0-start", "a-b"] {

@@ -784,7 +784,7 @@ test("a first launch the host refuses frees the worktree for the next start", as
       const command = { ...m.command, start: (request: Parameters<typeof m.command.start>[0]) => start(() => m.command.start(request)) }
       const fx = { preflightResume: () => {}, available: () => true, start: () => start(() => ({ log: "", pid: 0 })) } as unknown as FxAdapter
       const plan: ExecutionPlan = { ...ROOT_PLANS.worker, kind: "fx-fallback", fx: { provider: "fixture", model: "fixture", effort: "high", runtimeVersion: "0.0.21" } }
-      const bridge = makeHybridBridge(piAdapter(m.api), command, () => plan, first === "fx" ? fx : undefined)
+      const bridge = makeHybridBridge(piAdapter(m.api), command, () => plan, first === "fx" ? fx : undefined, undefined, { budgetWait: { windowMs: 0, retryMs: 0 } })
       for (let i = 0; i < 2; i++)
         await assert.rejects(bridge.start(f.cwd, "refused", "worker", f.scope, "Edit README"), HostBudgetBusyError)
       assert.equal(activeWorktreeOwner(stateDir(f.cwd), f.cwd), null)
@@ -806,7 +806,8 @@ test("a resume the host refuses costs no attempt and can be retried", async () =
       const bridge = makeHybridBridge(
         piAdapter({ ...m.api, prompt: async input => { refuse(); return m.api.prompt(input) } }),
         { ...m.command, start: request => { refuse(); return m.command.start(request) } },
-        executor === "pi" ? undefined : () => ({ kind: "leaf", target: { executor: "codex", selection: ROOT_PLANS.worker.codex } }))
+        executor === "pi" ? undefined : () => ({ kind: "leaf", target: { executor: "codex", selection: ROOT_PLANS.worker.codex } }),
+        undefined, undefined, { budgetWait: { windowMs: 0, retryMs: 0 } })
       if (executor === "pi") m.noCommand()
       const task = await bridge.start(f.cwd, "fix", "worker", { ...f.scope, attempt_limit: 1 }, "Edit README")
       m.done()
@@ -826,6 +827,32 @@ test("a resume the host refuses costs no attempt and can be retried", async () =
       assert.equal((await bridge.status(f.cwd, task.session_id)).attempt_extensions, 2)
     } finally { f.close() }
   }
+})
+
+test("a start and a resume wait for room on a busy host within one session and one attempt", async () => {
+  const f = fixture()
+  try {
+    const m = fake(f.cwd)
+    let refusals = 2, asked = 0
+    const command = { ...m.command, start: (request: Parameters<typeof m.command.start>[0]) => {
+      asked++
+      if (refusals-- > 0) throw new HostBudgetBusyError("host budget busy")
+      return m.command.start(request)
+    } }
+    const bridge = makeHybridBridge(piAdapter(m.api), command,
+      () => ({ kind: "leaf", target: { executor: "codex", selection: ROOT_PLANS.worker.codex } }),
+      undefined, undefined, { budgetWait: { windowMs: 5_000, retryMs: 1 } })
+    const task = await bridge.start(f.cwd, "waits", "worker", f.scope, "Edit README")
+    assert.equal(asked, 3)
+    assert.equal(commandCalls(m.calls).length, 1)
+    assert.equal(activeWorktreeOwner(stateDir(f.cwd), f.cwd), task.session_id)
+    m.done()
+    refusals = 2
+    await bridge.resume(f.cwd, task.session_id, "fix")
+    assert.equal(asked, 6)
+    assert.equal(commandCalls(m.calls).length, 2)
+    await assert.rejects(bridge.resume(f.cwd, task.session_id, "again"), /attempt limit/)
+  } finally { f.close() }
 })
 
 test("Command turn cap continuation does not consume the normal retry budget", async () => {

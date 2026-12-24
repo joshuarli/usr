@@ -41,12 +41,14 @@ proc parse(repo: Path, root: Path) -> Result[List[Skill], Error] {
     if !target.is_dir()? { continue }
     let file = fp"{location}/SKILL.md"
     if !file.exists()? {
+      let orders = fp"{location}/commissions"
+      if orders.exists()? and orders.is_dir()? { continue }
       let result = run.capture --text git -C $root check-ignore -q -- f"{entry.name}/"
       if result.status.ok { continue }
       let code = result.status.exit_code()?
       if code != 1 { return Err(fail(f"{relative(repo, location)}: no SKILL.md, and git check-ignore failed (exit {code})")) }
       let ignore = fp"{root}/.gitignore"
-      return Err(fail(f"{relative(repo, location)}: no SKILL.md; add it, or ignore a harness-owned directory in {relative(repo, ignore)}"))
+      return Err(fail(f"{relative(repo, location)}: no SKILL.md; add it, put standing orders for an agent under commissions/, or ignore a harness-owned directory in {relative(repo, ignore)}"))
     }
     candidates = candidates.push(location)
   }

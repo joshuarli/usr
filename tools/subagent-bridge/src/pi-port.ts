@@ -15,7 +15,7 @@ import { ensureTokenPassApiKey, tokenPassAuthMatches } from "./token-pass.ts"
 import { GO_TIER_MODELS, OPENROUTER_TIER_MODELS, TOKEN_PASS_TIER_MODELS, TOKEN_PASS_PROVIDER_ID, MAX_SUBAGENT_DEPTH } from "./tier-policy.ts"
 import { workerEnvironment } from "./worker-env.ts"
 import { processStartTime } from "./process-run.ts"
-import { awaitAdmission, notAdmittedByHost, workerCommand } from "./admission.ts"
+import { awaitAdmission, launchWhenAdmitted, notAdmittedByHost, workerCommand } from "./admission.ts"
 
 type Result = {
   state: "succeeded" | "failed" | "cancelled" | "timed_out" | "unknown_or_interrupted"
@@ -351,7 +351,7 @@ function run(s: Stored, prompt: string, children: Map<number, ChildProcess>, wor
     })
     child.on("close", () => { if (pid !== undefined) children.delete(pid) })
     if (pid === undefined) throw new Error("Cannot launch Pi SDK worker")
-    awaitAdmission(pid, invocation, "See " + errors + ".")
+    awaitAdmission(pid, invocation, s.cwd, "See " + errors + ".")
     const procStart = processStartTime(pid)
     if (!procStart) {
       try { process.kill(-pid, "SIGKILL") } catch { /* best-effort admission rollback */ }
@@ -448,7 +448,7 @@ export function piPort(testHooks: PiPortTestHooks = {}): PiPort {
       s.admitting = true
       save(s)
       try {
-        s.run = run(s, input.text, children, workerPath, prior, priorRunId)
+        s.run = await launchWhenAdmitted(() => run(s, input.text, children, workerPath, prior, priorRunId))
       } catch (error) {
         if (!prior || notAdmittedByHost(error)) { s.admitting = false; save(s) }
         throw error

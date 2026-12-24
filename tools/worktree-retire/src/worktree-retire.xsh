@@ -32,7 +32,9 @@ already gone (an interrupted removal) is finished by a rerun, which deletes the
 directory and leaves branches alone. REV resolves against the current directory when it belongs to this
 repository, otherwise against the primary checkout. Ignored files are listed
 and block removal unless --discard-ignored is given; the checkout's own .work/
-is disposable and does not count unless .work/wt holds another worktree. A branch is deleted only
+is disposable and does not count unless .work/wt holds another worktree, and an
+ignored directory with a valid CACHEDIR.TAG (such as cargo's target/) never
+counts. A branch is deleted only
 when its history is in the integration revision, a surviving ref retains that
 revision, and the branch is no longer checked out.
 

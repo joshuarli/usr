@@ -464,13 +464,6 @@ proc alpine_section(log: Log, scratch: Path, quiet: Bool) -> Result[Log, Error] 
   Ok(if ran.code == 0 { ok(next, "Unbound configuration parses") } else { dump(problem(next, "Unbound configuration fails validation"), ran.out) })
 }
 
-proc laputa_section(ctx: Context, log: Log) -> Result[Log, Error] {
-  return Ok(log) when sync_inventory.os_id()? != "laputa"
-  let next = say(log, "Laputa generation:")
-  let missing = sync_host.laputa_optional_missing(sync_host.Context(root: ctx.root, home: ctx.target, ownership: ctx.owned, platform: ctx.platform, progress_stderr: false))?
-  Ok(if missing.is_empty() { ok(next, "the optional commands are present") } else { warn(next, f"the generation lacks optional commands: {missing.join(", ")}") })
-}
-
 proc inspect(ctx: Context, scratch: Path, quiet: Bool) -> Result[Log, Error] {
   var log = Log(out: [], err: [], issues: 0, shown: 0)
   log = show(links_section(ctx, log, scratch)?, quiet)
@@ -483,7 +476,6 @@ proc inspect(ctx: Context, scratch: Path, quiet: Bool) -> Result[Log, Error] {
     log = macos_section(ctx, log, scratch, quiet)?
   } else {
     log = alpine_section(log, scratch, quiet)?
-    log = show(laputa_section(ctx, log)?, quiet)
   }
   log = show(log, quiet)
   if log.issues == 0 {

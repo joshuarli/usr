@@ -12,8 +12,4 @@ launch() {
 # Use agent-browser by default; an explicit --chrome remains available.
 export CLAUDE_CODE_ENABLE_CFC=0
 export CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS=1
-# Trial on one host: compact at 200k instead of the default window. docs/harness-lean.md says how it is judged.
-if [ "$(uname -n)" = sentry ]; then
-	export CLAUDE_CODE_AUTO_COMPACT_WINDOW="${CLAUDE_CODE_AUTO_COMPACT_WINDOW:-200000}"
-fi
 launch "$@"

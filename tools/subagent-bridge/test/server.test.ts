@@ -171,6 +171,15 @@ test("an MCP server reloads source changes and refuses changed tool schemas", as
     assert.doesNotMatch(second.result?.content?.[0]?.text ?? "", /restart/)
     assert.deepEqual(JSON.parse(second.result?.content?.[0]?.text), { fresh: true })
     assert.doesNotMatch(second.result?.content?.[0]?.text ?? "", /SyntaxError/)
+    const brief = "private brief ".repeat(300)
+    writeRequest({ jsonrpc: "2.0", id: 6, method: "tools/call", params: { name: "worker_start", arguments: {
+      cwd: "/no-worktree", title: "refused", tier: "worker", scope: { base_revision: "0".repeat(40), writable_paths: ["README"], acceptance_proof: "true exits 0", attempt_limit: 1, stop_on: "ambiguity" }, brief } } })
+    const failed = await waitFor(6)
+    const failure: string = failed.result?.content?.[0]?.text ?? ""
+    assert.equal(failed.result?.isError, true)
+    assert.match(failure, /no-worktree|worktree/)
+    assert.doesNotMatch(failure, /private brief|Command failed|bridge-dispatch/)
+    assert.ok(failure.length < 500, failure)
     const harnesses = join(source, "harnesses.ts")
     writeFileSync(harnesses, readFileSync(harnesses, "utf8").replace('"vercel-token-pass"] as const', '"vercel-token-pass", "added-later"] as const'))
     writeFileSync(join(root, "harnesses.json"), JSON.stringify({ ...HARNESS_SWITCHES, "subagent-bridge": true, "added-later": true }))

@@ -143,7 +143,8 @@ async function main(args: string[]): Promise<void> {
   if (op === "--bridge-dispatch") {
     assertBridgeEnabled()
     const { COMMAND_NAMES, COMMANDS, decodeCommand } = await import("./commands.ts")
-    const request = JSON.parse(rest[0])
+    // An MCP server started before requests moved to stdin still passes its request as an argument.
+    const request = JSON.parse(rest[0] ?? readFileSync(0, "utf8"))
     const name = COMMAND_NAMES.find(candidate => COMMANDS[candidate].tool === request.name)
     if (!name) throw new Error("Unknown tool")
     const { connect, dispatch } = await import("./server.ts")

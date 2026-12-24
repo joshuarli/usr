@@ -11,7 +11,7 @@ const MIRROR_BASE = "https://mirror.17166969.xyz/current"
 const DEVIN_BASE = "https://static.devin.ai/cli"
 const MAX_BODY = 4294967296
 const CLAUDE_RELEASES = "https://downloads.claude.ai/claude-code-releases"
-const CLAUDE_INSTALL_SHA256 = "82bf06bb220afb73889ebbaf7e6a06ac90fd245a5ece66d962d37205513b827d"
+const CLAUDE_INSTALL_SHA256 = "23ad6997c294396990bdfefcfffdbbb15b7b58818f1abae3236f988112afbf27"
 const VERSION_CORE = "[0-9]{1,9}\\.[0-9]{1,9}\\.[0-9]{1,9}"
 
 ## The tools this module installs.
