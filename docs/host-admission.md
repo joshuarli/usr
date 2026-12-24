@@ -122,6 +122,20 @@ The launcher refuses a leaf that does not fit with exit 75. Nothing starts.
   admission lease, so the session can be retried. It never falls back to an
   unbudgeted worker. Any other launcher failure is a "host admission" error.
 
+## What each job used
+
+`agent-admit` adds one line for each job to `~/.local/state/agent-admit/jobs.tsv`, also when the job was
+refused. The columns are the UTC end time, class, leaf, requested bytes, granted bytes, seconds waited,
+seconds run, peak bytes and exit status; `agent-admit --help` defines them. The peak is the leaf's
+`memory.peak`, which includes page cache, so it is an upper bound of what the job needed. The command line
+is never written, because it can hold secrets. To list the jobs that waited longest:
+
+```sh
+sort -t "$(printf '\t')" -k6,6nr ~/.local/state/agent-admit/jobs.tsv | head
+```
+
+Compare requests with peaks before asking for more capacity.
+
 ## Emergency opt-out
 
 `USR_ADMISSION=off` starts the command directly, outside the budget, with a

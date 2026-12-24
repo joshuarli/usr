@@ -48,15 +48,6 @@ Next: 257
 - **Fix with:** root-cause
 - **Effort:** S
 
-### USR-253 · P2 · Nothing records how long jobs wait for memory or how much they use
-
-- **Area:** Hosts · admission
-- **Where:** `dotfiles/base/.local/bin/agent-admit`; `dotfiles/agent-admit-test.xsh`
-- **Problem:** `agent-admit` keeps no record, so nobody can tell whether a busy host needs more capacity or smaller requests. In the one case measured, a suite asked for 4 GB and took about 16 minutes, mostly waiting; with 2 GB it took 92 seconds. Stats cannot show this, because most jobs do not run through Boxes.
-- **Recommendation:** Append one line per admitted job to a file in the user's state directory: time, class, name, requested memory, seconds waited, peak memory (`memory.peak` of the leaf) and exit code. Never write the command line, which can hold secrets. Bound the file's size, and never fail or delay a job over it. The launcher removes the leaf, so find out first who can still read the peak. No daemon and no upload. Then compare requests with peaks for a week before anyone asks for more capacity.
-- **Fix with:** none
-- **Effort:** S
-
 ### USR-254 · P2 · Opus sessions spend most of their tokens on context rather than output
 
 - **Area:** Harness cost · Claude Code
