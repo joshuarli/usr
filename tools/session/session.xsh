@@ -1,5 +1,6 @@
 ##! session-inspect: read one local coding-agent session into a normalized record, or render its handoff draft.
 
+use cost
 use handoff
 use help
 use readers
@@ -14,8 +15,10 @@ type Invocation = {command: Action, harness: transcript.Harness, target: Target,
 
 type Search = {harness: transcript.Harness, home: Str?, since: Str, end: Str?, literals: List[Str], filter: Str}
 
+type Spending = {home: Str?, since: Str, end: Str?, as_json: Bool}
+
 ## The outcome of parsing: text to show, a usage error, or a request to run.
-enum Parsed { Show(Str), Usage(Str, Str), Run(Invocation), Scan(Search) }
+enum Parsed { Show(Str), Usage(Str, Str), Run(Invocation), Scan(Search), Cost(Spending) }
 
 const HARNESSES = "'claude', 'codex', 'pi', 'opencode', 'devin', 'antigravity', 'fx'"
 const SESSION_ID = rx"^[A-Za-z0-9][A-Za-z0-9._-]*$"
@@ -134,25 +137,34 @@ proc parse_command(command: Action, words: List[Str]) -> Parsed {
                   directory: directory, as_json: as_json, output: output))
 }
 
-proc parse_scan(words: List[Str]) -> Parsed {
+type Options = {positionals: List[Str], given: Map[Str], literals: List[Str], as_json: Bool}
+
+enum Words { Settled(Parsed), Given(Options) }
+
+proc window_options(words: List[Str], usage: Str, help_text: Str, valued: List[Str], json_flag: Bool) -> Words {
   var positionals: List[Str] = []
   var given: Map[Str] = {}
   var literals: List[Str] = []
+  var as_json = false
   var index = 0
   while index < words.len() {
     let word = words[index]
     index += 1
-    if word in ["-h", "--help"] { return Show(help.SCAN_HELP) }
+    if word in ["-h", "--help"] { return Settled(Show(help_text)) }
     if word == "--" {
       positionals += words[index..words.len()]
       break
     }
-    let named = [name for name in ["--home", "--since", "--until", "--match"] if word == name or word.starts_with(name + "=")]
+    if json_flag and word == "--json" {
+      as_json = true
+      continue
+    }
+    let named = [name for name in valued if word == name or word.starts_with(name + "=")]
     if !named.is_empty() {
       let name = named[0]
       var value = ""
       if word == name {
-        if index >= words.len() { return Usage(help.SCAN_USAGE, f"argument {name}: expected one argument") }
+        if index >= words.len() { return Settled(Usage(usage, f"argument {name}: expected one argument")) }
         value = words[index]
         index += 1
       } else {
@@ -161,23 +173,54 @@ proc parse_scan(words: List[Str]) -> Parsed {
       if name == "--match" { literals += [value] } else { given[name] = value }
       continue
     }
-    if word.starts_with("-") { return Usage(help.SCAN_USAGE, f"unrecognized arguments: {word}") }
+    if word.starts_with("-") { return Settled(Usage(usage, f"unrecognized arguments: {word}")) }
     positionals += [word]
   }
+  Given(Options(positionals:, given:, literals:, as_json:))
+}
+
+pure named(given: Map[Str], option: Str) -> Str? {
+  if option in given { given[option] } else { null }
+}
+
+proc parse_scan(words: List[Str]) -> Parsed {
+  let options = match window_options(words, help.SCAN_USAGE, help.SCAN_HELP, ["--home", "--since", "--until", "--match"], false) {
+    Settled(outcome) => { return outcome }
+    Given(found) => found
+  }
+  let positionals = options.positionals
   if positionals.len() != 2 { return Usage(help.SCAN_USAGE, "expected a store and one FILTER") }
-  if "--since" not in given { return Usage(help.SCAN_USAGE, "the following arguments are required: --since") }
+  if "--since" not in options.given { return Usage(help.SCAN_USAGE, "the following arguments are required: --since") }
   guard let harness = harness_of(positionals[0]) else {
     return Usage(help.SCAN_USAGE, f"argument agent: invalid choice: {quoted(positionals[0])} (choose from 'claude', 'codex')")
   }
-  let home: Str? = if "--home" in given { given["--home"] } else { null }
-  let end: Str? = if "--until" in given { given["--until"] } else { null }
-  Scan(Search(harness:, home:, since: given["--since"], end:, literals:, filter: positionals[1]))
+  Scan(Search(harness:, home: named(options.given, "--home"), since: options.given["--since"], end: named(options.given, "--until"),
+              literals: options.literals, filter: positionals[1]))
+}
+
+proc parse_cost(words: List[Str]) -> Parsed {
+  let options = match window_options(words, help.COST_USAGE, help.COST_HELP, ["--home", "--since", "--until"], true) {
+    Settled(outcome) => { return outcome }
+    Given(found) => found
+  }
+  if options.positionals != ["claude"] { return Usage(help.COST_USAGE, "expected one store (choose from 'claude')") }
+  if "--since" not in options.given { return Usage(help.COST_USAGE, "the following arguments are required: --since") }
+  Cost(Spending(home: named(options.given, "--home"), since: options.given["--since"], end: named(options.given, "--until"),
+                as_json: options.as_json))
+}
+
+proc count_read(read: Int) -> Result[Unit, Error] {
+  io.write_stderr(f"session-inspect: read {read} transcripts\n")
 }
 
 proc search(wanted: Search) -> Result[Unit, Error] {
   let read = scan.scan(scan.Request(harness: wanted.harness, home: home_of(wanted.home)?, since: wanted.since, end: wanted.end,
                                     literals: wanted.literals, filter: wanted.filter))?
-  io.write_stderr(f"session-inspect: read {read} transcripts\n")
+  count_read(read)
+}
+
+proc spending(wanted: Spending) -> Result[Unit, Error] {
+  count_read(cost.report(cost.Request(home: home_of(wanted.home)?, since: wanted.since, end: wanted.end, as_json: wanted.as_json))?)
 }
 
 proc parse(words: List[Str]) -> Parsed {
@@ -191,11 +234,12 @@ proc parse(words: List[Str]) -> Parsed {
       return Usage(help.USAGE, f"unrecognized arguments: {word}")
     }
     if word == "scan" { return parse_scan(words[index + 1..words.len()]) }
+    if word == "cost" { return parse_cost(words[index + 1..words.len()]) }
     let command = match word {
       "inspect" => Inspect
       "handoff" => Handoff
       else => {
-        return Usage(help.USAGE, f"argument command: invalid choice: {quoted(word)} (choose from 'inspect', 'handoff', 'scan')")
+        return Usage(help.USAGE, f"argument command: invalid choice: {quoted(word)} (choose from 'inspect', 'handoff', 'scan', 'cost')")
       }
     }
     return parse_command(command, words[index + 1..words.len()])
@@ -296,6 +340,7 @@ proc dispatch(words: List[Str]) -> Int {
     }
     Run(invocation) => settled(execute(invocation))
     Scan(wanted) => settled(search(wanted))
+    Cost(wanted) => settled(spending(wanted))
   }
 }
 
