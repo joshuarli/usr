@@ -97,7 +97,7 @@ cannot select a provider connection: all five request constraints (`zdr`, `data_
 fragment, but that applies only to the configured connection and does not bind a profile to
 OpenRouter. FX also has no fail-closed ZDR endpoint or key-budget admission preflight;
 `POLICY.fx.openRouter` records the reason.
-`policy.generated.json` is the same deterministic export for Python consumers.
+`policy.generated.json` is the same deterministic export for Python consumers and the `usage routing` status view.
 `policy` prints that JSON without reading credentials or probing providers.
 Live availability belongs to `worker_model_check`.
 The installed `subagent-bridge policy` command exposes the same pure export.

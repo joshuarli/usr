@@ -31,7 +31,7 @@ pure provider_names() -> List[Str] { [item.name for item in providers()] }
 pure help_text() -> Str {
   let listed = [f"  usage {item.name}\n    Read {item.title} usage.\n" for item in providers()].join("")
   let examples = [f"  usage {item.name}\n" for item in providers()].join("")
-  "usage: usage [claude|codex|muse|dsh|agy|opencode|openrouter|vercel]\n\nRead subscription quota usage from Claude Code, Codex,\nMuse Code, OpenCode Go, and Antigravity, plus the DeepSeek API credit\nbalance, OpenRouter spend and Vercel AI Gateway credits/Token Pass. API\ncredit balances are not subscription quotas. With no provider, query installed\nCLIs and gateways with available credentials (environment or unlocked vault). These reads do not submit a model prompt. Claude Code uses its\nundocumented OAuth usage endpoint and does not refresh credentials. OpenCode\nGo queries its hosted usage endpoint with the stored OAuth credential.\n\nFull reference: usage -h\n\nOptions:\n  -h, --help  show this reference\n  --version   print the name and version; on a terminal also the maintainer footer\n\nProviders:\n" + listed + "\nCommands:\n  usage version\n    Print the name and version; on a terminal also the maintainer footer.\n\nExamples:\n" + examples + "  usage version\n"
+  "usage: usage [claude|codex|muse|dsh|agy|opencode|openrouter|vercel|routing]\n\nRead subscription quota usage from Claude Code, Codex,\nMuse Code, OpenCode Go, and Antigravity, plus the DeepSeek API credit\nbalance, OpenRouter spend and Vercel AI Gateway credits/Token Pass. API\ncredit balances are not subscription quotas. With no provider, print the\nsubagent-bridge route order then query installed CLIs and gateways with\navailable credentials (environment or unlocked vault). These reads do not\nsubmit a model prompt. Claude Code uses its undocumented OAuth usage endpoint\nand does not refresh credentials. OpenCode Go queries its hosted usage\nendpoint with the stored OAuth credential.\n\nFull reference: usage -h\n\nOptions:\n  -h, --help  show this reference\n  --version   print the name and version; on a terminal also the maintainer footer\n\nProviders:\n" + listed + "\nCommands:\n  usage routing\n    Print subagent-bridge tier routes from the generated model policy.\n  usage version\n    Print the name and version; on a terminal also the maintainer footer.\n\nExamples:\n" + examples + "  usage routing\n  usage version\n"
 }
 
 pure member(value: Any, key: Str) -> Any {
@@ -1199,6 +1199,161 @@ pure credit_float(value: Any) -> Float? {
   if number < 0.0 { 0.0 } else { number }
 }
 
+proc policy_field(table: Any, key: Str, context: Str) -> Result[Any, Error] {
+  let object = match table.require(Map[Any]) {
+    Ok(value) => value
+    Err(_) => { return Err(Failure.Failed(f"{context} must be an object")) }
+  }
+  match object.get(key) {
+    Ok(value) => Ok(value)
+    Err(_) => Err(Failure.Failed(f"{context} is missing {key}"))
+  }
+}
+
+proc policy_text(table: Any, key: Str, context: Str) -> Result[Str, Error] {
+  let value = policy_field(table, key, context)?
+  match value.require(Str) {
+    Ok(text) => if text == "" { Err(Failure.Failed(f"{context} {key} is empty")) } else { Ok(text) }
+    Err(_) => Err(Failure.Failed(f"{context} {key} must be a string"))
+  }
+}
+
+proc policy_list(table: Any, key: Str, context: Str) -> Result[List[Any], Error] {
+  let value = policy_field(table, key, context)?
+  match value.require(List[Any]) {
+    Ok(items) => Ok(items)
+    Err(_) => Err(Failure.Failed(f"{context} {key} must be a list"))
+  }
+}
+
+enum Executor: Str { Fx = "fx", Pi = "pi", Codex = "codex" }
+enum Tier: Str { Scout = "scout", Mechanic = "mechanic", Worker = "worker", Expert = "expert" }
+type Route = {executor: Executor, provider: Str, model: Str, effort: Str}
+
+pure executor_name(executor: Executor) -> Str {
+  match executor {
+    Fx => "fx"
+    Pi => "pi"
+    Codex => "codex"
+  }
+}
+
+pure tier_name(tier: Tier) -> Str {
+  match tier {
+    Scout => "scout"
+    Mechanic => "mechanic"
+    Worker => "worker"
+    Expert => "expert"
+  }
+}
+
+proc parse_executor(value: Str, context: Str) -> Result[Executor, Error] {
+  match value {
+    "fx" => Ok(.Fx)
+    "pi" => Ok(.Pi)
+    "codex" => Ok(.Codex)
+    else => Err(Failure.Failed(f"{context} has unknown executor {value}"))
+  }
+}
+
+proc parse_tier(value: Str, context: Str) -> Result[Tier, Error] {
+  match value {
+    "scout" => Ok(.Scout)
+    "mechanic" => Ok(.Mechanic)
+    "worker" => Ok(.Worker)
+    "expert" => Ok(.Expert)
+    else => Err(Failure.Failed(f"{context} has unknown tier {value}"))
+  }
+}
+
+proc parse_route(value: Any, context: Str) -> Result[Route, Error] {
+  let executor = parse_executor(policy_text(value, "executor", context)?, context)?
+  let model = policy_text(value, "model", context)?
+  let effort = policy_text(value, "effort", context)?
+  let provider = match executor {
+    Pi => policy_text(value, "providerID", context)?
+    Fx => policy_text(value, "provider", context)?
+    Codex => ""
+  }
+  Ok(Route(executor: executor, provider: provider, model: model, effort: effort))
+}
+
+pure route_label(route: Route) -> Str {
+  let target = if route.provider != "" { route.provider + "/" + route.model } else { route.model }
+  f"{executor_name(route.executor)} {target} ({route.effort})"
+}
+
+proc routing_lines() -> Result[List[Str], Error] {
+  let root = env.get("USAGE_ROOT") ?? ""
+  if root == "" { return Err(Failure.Failed("usage must be started through its launcher")) }
+  let location = fp"{root}/tools/policy/policy.generated.json"
+  let text = match location.read_text() {
+    Ok(content) => content
+    Err(problem) => { return Err(Failure.Failed(f"cannot read {location.display()}: {problem.message}")) }
+  }
+  let decoded = match json.decode(text) {
+    Ok(value) => value
+    Err(problem) => { return Err(Failure.Failed(f"invalid JSON in {location.display()}: {problem.message}")) }
+  }
+  let policy = match decoded.require(Map[Any]) {
+    Ok(table) => table
+    Err(_) => { return Err(Failure.Failed(f"{location.display()} must be a JSON object")) }
+  }
+  let place = location.display()
+  let raw_tiers = policy_list(policy, "tiers", place)?
+  var tiers: List[Tier] = []
+  for item in raw_tiers {
+    match item.require(Str) {
+      Ok(name) => { tiers = tiers.push(parse_tier(name, f"{place} tiers")?) }
+      Err(_) => { return Err(Failure.Failed(f"{place} tiers must contain strings")) }
+    }
+  }
+  if tiers.len() == 0 { return Err(Failure.Failed(f"{place} has no tiers")) }
+  let routes = match policy_field(policy, "rootRoutes", place)?.require(Map[Any]) {
+    Ok(table) => table
+    Err(_) => { return Err(Failure.Failed(f"{place} rootRoutes must be an object")) }
+  }
+  var width = 0
+  for tier in tiers { width = max_int(width, tier_name(tier).count_chars()) }
+  var lines = [heading("Subagent Bridge")]
+  for tier in tiers {
+    let name = tier_name(tier)
+    let raw = match routes.get(name) {
+      Ok(value) => value
+      Err(_) => { return Err(Failure.Failed(f"{place} rootRoutes is missing {name}")) }
+    }
+    let items = match raw.require(List[Any]) {
+      Ok(found) => found
+      Err(_) => { return Err(Failure.Failed(f"{place} rootRoutes.{name} must be a list")) }
+    }
+    if items.len() == 0 {
+      lines = lines.push(f"  {pad_end(name, width)} disabled")
+      continue
+    }
+    var labels: List[Str] = []
+    var index = 0
+    for item in items {
+      labels = labels.push(route_label(parse_route(item, f"{place} rootRoutes.{name}[{index}]")?))
+      index += 1
+    }
+    lines = lines.push(f"  {pad_end(name, width)} {labels.join(" -> ")}")
+  }
+  Ok(lines)
+}
+
+proc print_routing() -> Int {
+  match routing_lines() {
+    Ok(lines) => match io.write_stdout(lines.join("\n") + "\n") {
+      Ok(_) => 0
+      Err(_) => 1
+    }
+    Err(problem) => {
+      let _ = io.write_stderr(f"usage: {problem.message}\n")
+      1
+    }
+  }
+}
+
 type Outcome = {text: Str, failure: Str}
 type Running = {item: Provider, out: Path, err: Path}
 
@@ -1330,15 +1485,20 @@ proc print_version() -> Int {
 proc run_cli(argv: List[Str]) -> Int {
   if argv == ["--version"] or argv == ["version"] { return print_version() }
   let names = provider_names()
-  if argv == ["-h"] or argv == ["--help"] or (argv.len() == 2 and argv[0] in names and (argv[1] == "-h" or argv[1] == "--help")) {
+  if argv == ["-h"] or argv == ["--help"] or (argv.len() == 2 and (argv[0] in names or argv[0] == "routing") and (argv[1] == "-h" or argv[1] == "--help")) {
     match io.write_stdout(help_text() + "\n\n" + FOOTER + "\n") {
       Ok(_) => { return 0 }
       Err(_) => { return 1 }
     }
   }
+  if argv == ["routing"] { return print_routing() }
   if argv.len() > 1 or (argv.len() == 1 and !(argv[0] in names)) {
     let _ = io.write_stderr(help_text())
     return 2
+  }
+  if argv.len() == 0 {
+    let code = print_routing()
+    if code != 0 { return code }
   }
   var candidates = providers()
   var selected = false
