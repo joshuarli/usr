@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 253
+Next: 254
 
 ### USR-183 · P2 · Live XSH qualification covers only links and four tools, not apply, bridge or the default tool set
 
@@ -188,6 +188,15 @@ Next: 253
 - **Problem:** `sh` starts a `&` job with SIGINT and SIGQUIT ignored, and `exec` keeps that. `SigIgn` in /proc/self/status is `1006` for a command run with `--wait` and `1000` without it. A program that respects inherited ignores then cannot be interrupted, and tests of signal handling fail only under admission: two XSH `signal-hooks.xsh` tests did until the runner reset SIGQUIT itself (xsh#1325).
 - **Recommendation:** Give the admitted command the dispositions its caller had. A POSIX shell cannot restore a signal that was ignored when it started, so reset it in a program on the path to COMMAND, such as the launcher, rather than with `trap`. Keep forwarding TERM, INT and HUP to the child. Acceptance: a test in dotfiles/agent-admit-test.xsh compares `SigIgn` with and without `--wait`.
 - **Fix with:** root-cause
+- **Effort:** S
+
+### USR-253 · P2 · Nothing records how long jobs wait for memory or how much they use
+
+- **Area:** Hosts · admission
+- **Where:** `dotfiles/base/.local/bin/agent-admit`; `dotfiles/agent-admit-test.xsh`
+- **Problem:** `agent-admit` keeps no record, so nobody can tell whether a busy host needs more capacity or smaller requests. In the one case measured, a suite asked for 4 GB and took about 16 minutes, mostly waiting; with 2 GB it took 92 seconds. Stats cannot show this, because most jobs do not run through Boxes.
+- **Recommendation:** Append one line per admitted job to a file in the user's state directory: time, class, name, requested memory, seconds waited, peak memory (`memory.peak` of the leaf) and exit code. Never write the command line, which can hold secrets. Bound the file's size, and never fail or delay a job over it. The launcher removes the leaf, so find out first who can still read the peak. No daemon and no upload. Then compare requests with peaks for a week before anyone asks for more capacity.
+- **Fix with:** none
 - **Effort:** S
 
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
