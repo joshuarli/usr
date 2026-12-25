@@ -12,7 +12,8 @@ const SHEBANG = r"""^#!.*[/ ](node|nodejs|bun|deno|tsx|ts-node|tsrs)( |$)"""
 const EMBEDDED = r"""(^|[^[:alnum:]_.-])(node|nodejs|bun|deno|tsx|ts-node|tsrs)([", ]+-[-[:alnum:]=]+)*[", ]+(-[a-z]*e|--eval|--input-type)(["', =]|$)"""
 const NO_MATCH = 1
 
-type Entry = {path: Str, limit: Int?, explained: Bool}
+enum Limit { AtMost(Int), Unreadable(Str) }
+type Entry = {path: Str, limit: Limit, explained: Bool}
 
 proc script_files(root: Path) -> Result[List[Str], Error] {
   let listing = cd (root) {
@@ -31,7 +32,11 @@ pure parse(lines: List[Str]) -> List[Entry] {
       explained = true
     } else {
       let words = line.split(" ")
-      let limit = if words.len() == 2 { words[1].parse_int() ?? null } else { null }
+      let given = words[1..].join(" ")
+      let limit = match given.parse_int() {
+        Ok(size) => AtMost(size)
+        Err(_) => Unreadable(given)
+      }
       entries += [Entry(path: words[0], limit:, explained:)]
     }
   }
@@ -42,7 +47,11 @@ proc faults(root: Path, entry: Entry) -> Result[List[Str], Error] {
   let file = root / entry.path
   if !entry.explained { return Ok([f"{entry.path} has no reason above it in {ALLOWLIST}"]) }
   if !file.exists()? { return Ok([f"{entry.path} no longer exists; remove it from {ALLOWLIST}"]) }
-  guard let limit = entry.limit else { return Ok([f"{entry.path} has no size limit in {ALLOWLIST}"]) }
+  let limit = match entry.limit {
+    AtMost(size) => size
+    Unreadable("") => { return Ok([f"{entry.path} has no size limit in {ALLOWLIST}"]) }
+    Unreadable(given) => { return Ok([f"{entry.path} has the size limit '{given}' in {ALLOWLIST}, which is no number of bytes"]) }
+  }
   let size = fs.stat(file)?.size
   Ok(if size > limit { [f"{entry.path} has {size} bytes and may have {limit}; put what needs no JavaScript in XSH"] } else { [] })
 }

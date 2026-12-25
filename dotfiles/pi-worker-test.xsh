@@ -211,6 +211,7 @@ proc keys() -> Result[Unit, Error] {
   for name in ["OPENROUTER_API_KEY=", "OPENCODE_API_KEY=", "USR_BRIDGE_PARENT_ID=", "XSH_MODULE_PATH="] {
     xsh_test.expect(!(variables |> any { |line| line.starts_with(name) }), f"unexpected {name}")?
   }
+  let _ = ended(lab, id)?
   for entry in fs.children(lab.state)? {
     continue when entry.kind != "file"
     xsh_test.lacks(entry.name, entry.path.read_text()?, "token-pass-fixture")?

@@ -196,8 +196,10 @@ ensure_php() {
 # has_script NAME: package.json's "scripts" object has NAME. npm is installed by then; without it
 # (a dry run on a machine with no node) fall back to a plain text match.
 has_script() {
+  local found=''
   have npm || { grep -Eq "\"$1\"[[:space:]]*:" package.json 2>/dev/null; return; }
-  case $(npm pkg get "scripts.$1" 2>/dev/null) in
+  found=$(npm pkg get "scripts.$1") || { printf 'npm cannot read the scripts in %s/package.json\n' "$PWD" >&2; return 1; }
+  case $found in
     '"'*) return 0 ;;
   esac
   return 1

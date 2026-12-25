@@ -69,7 +69,7 @@ expect 'a file over its limit fails' 1 'a.ts has 11 bytes and may have 10'
 fresh
 printf '# port\na.ts\nsub/b.mjs ten\n' > tools/js-allowlist/allowlist.txt
 expect 'a path without a limit fails' 1 'a.ts has no size limit'
-expect 'a limit that is no number fails' 1 'sub/b.mjs has no size limit'
+expect 'a limit that is no number fails' 1 "sub/b.mjs has the size limit 'ten'"
 for manifest in package.json sub/package.json package-lock.json pnpm-lock.yaml bun.lock tsconfig.json tsconfig.build.json; do
     fresh
     : > "$manifest"

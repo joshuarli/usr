@@ -1030,6 +1030,8 @@ proc wait_exit_until(until_ns: Int) -> Result[Bool, Error] {
 proc shutdown() -> Result[Unit, Error] {
   timers_active = false
   let tree = if child_pid != null { process_tree.find(child_pid ?? 0, process_table.start_time(child_pid ?? 0), []) } else { null }
+  # Without a tree, a child that is still there could not be identified, and an empty process table means that the host does not say.
+  let nothing_ran = child_pid == null or (!process_table.exists(child_pid ?? 0) and process_table.rows() != [])
   if prompt_call_sent and !finished and session_id != null {
     send_cancel(session_id ?? "")
     if !have_response {
@@ -1050,7 +1052,7 @@ proc shutdown() -> Result[Unit, Error] {
       let _ = wait_exit_until((time.monotonic() ?? 0) + EXIT_WAIT_MS * 1000000)?
     }
   }
-  let tree_gone = if tree != null { process_tree.end(tree).gone } else { child_pid == null or process_table.rows() != [] }
+  let tree_gone = if tree != null { process_tree.end(tree).gone } else { nothing_ran }
   if error_file_handle != null {
     let file = error_file_handle
     let _ = file.close()

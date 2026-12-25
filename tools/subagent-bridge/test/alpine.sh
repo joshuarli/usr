@@ -2,7 +2,8 @@
 # Runs the bridge's suites on Alpine without a JavaScript runtime. Start it in a fresh container with the checkout mounted read-only:
 #   docker run --rm --init -v "$PWD:/checkout:ro" IMAGE sh /checkout/tools/subagent-bridge/test/alpine.sh
 set -eu
-if [ "$(id -u)" = 0 ]; then
+user=$(id -u)
+if [ "$user" = 0 ]; then
     apk add --no-cache ca-certificates curl git ripgrep >/dev/null
     adduser -D worker
     exec su worker -c "sh $0"
@@ -18,7 +19,9 @@ cd "$HOME/usr"
 mkdir -p .work/tmp
 TMPDIR=$PWD/.work/tmp
 export TMPDIR
-printf 'alpine: %s, %s\n' "$(cat /etc/alpine-release)" "$(uname -m)"
+release=$(cat /etc/alpine-release)
+machine=$(uname -m)
+printf 'alpine: %s, %s\n' "$release" "$machine"
 failed=
 for name in bridge-native bridge-worker bridge-routes bridge-effects bridge-sessions bridge-cli bridge-mcp bridge-stores bridge-scope-check codex-worker fx-worker fx-supervisors pi-worker pi-host; do
     if ! sh dotfiles/xsh-test.sh "$name"; then failed="$failed $name"; fi
