@@ -159,7 +159,7 @@ const DEVIN_GUARD = Area(label: "Devin native bridge guard")
 const STANDARDS_INPUTS = ["tools/standards/", "dotfiles/base/.local/bin/standards", "dotfiles/base/.agents/standards/",
   "dotfiles/base/.agents/instructions/coding-standards.md", "tools/sync/sync_json_text.xsh", "bootstrap/xsh-runtime.lock", "bootstrap/xsh-run",
   ".agents/standards.toml"]
-const XSH_RUNTIME = ["bootstrap/xsh-runtime.lock", "bootstrap/xsh-library.lock", "bootstrap/xsh-run", "bootstrap/xsh-library-run",
+const XSH_RUNTIME = ["bootstrap/xsh-runtime.lock", "bootstrap/xsh-runtime-portable.lock", "bootstrap/xsh-library.lock", "bootstrap/xsh-run", "bootstrap/xsh-library-run",
   "tools/sync/test_runtime_driver.xsh"]
 const WORKFLOW_LINT_INPUTS = ["tools/workflow-lint/", "dotfiles/base/.local/bin/workflow-lint", "bootstrap/xsh-runtime.lock", "bootstrap/xsh-run"]
 const PI_FIXTURE = ["harnesses.json", "dotfiles/base/.pi/agent/settings.json", "host/alpine/tools-server.txt", "host/macos/Brewfile"]
