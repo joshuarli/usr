@@ -1,7 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { copyFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, unlinkSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -13,18 +13,11 @@ import { productionFxOptions } from "../src/connect.ts"
 import { bridgeFixture } from "./bridge-fixture.ts"
 
 test("tool discovery shares policy schemas and malformed calls are refused before providers load", () => {
-  const root = mkdtempSync(join(tmpdir(), "usr-mcp-policy-"))
+  const fixture = bridgeFixture()
   try {
-    const source = join(root, "tools/subagent-bridge/src")
-    mkdirSync(source, { recursive: true })
-    writeFileSync(join(root, "harnesses.json"), JSON.stringify({ ...HARNESS_SWITCHES, "subagent-bridge": true }))
-    for (const file of ["cli.ts", "connect.ts", "commands.ts", "policy.ts", "tier-policy.ts", "scope.ts", "harnesses.ts", "policy-data.generated.ts", "usage-record.ts"]) {
-      copyFileSync(fileURLToPath(new URL("../src/" + file, import.meta.url)), join(source, file))
-    }
-    const run = (operation: string, input?: string) => spawnSync(process.execPath, ["--experimental-strip-types", join(source, "cli.ts"), operation], {
-      cwd: root, env: { ...process.env, PATH: "" }, input, encoding: "utf8", timeout: 10000,
-    })
-    const discovery = run("--bridge-schemas")
+    rmSync(join(fixture.source, "connect.ts"))
+    const run = (command: string, args: string[], input = "") => spawnSync(command, args, { cwd: fixture.root, input, encoding: "utf8", timeout: 10000 })
+    const discovery = run(fixture.launcher, ["--bridge-schemas"])
     assert.equal(discovery.status, 0, discovery.stderr)
     const tools: { name: string; description: string; inputSchema: { properties: Record<string, { enum?: unknown }>; required: unknown } }[] = JSON.parse(discovery.stdout)
     assert.deepEqual(tools.map(tool => tool.name), ["worker_model_check", "worker_start", "worker_status", "worker_resume", "worker_steer",
@@ -36,19 +29,20 @@ test("tool discovery shares policy schemas and malformed calls are refused befor
     assert.deepEqual(named("worker_start").properties.scope, SCOPE_SCHEMA)
     const scope = { base_revision: "a".repeat(40), writable_paths: ["src/"],
       acceptance_proof: "Run a focused check", attempt_limit: 1, stop_on: "Scope expansion", extra: true }
+    // A server started from the Node source runs cli.ts and passes only the parameters.
+    const oldServer = [fixture.cli, "--bridge-dispatch"]
+    assert.equal(run(process.execPath, [fixture.cli, "--bridge-schemas"]).stdout, discovery.stdout)
     for (const [name, args, message] of [
       ["worker_start", { cwd: "/no-worktree", title: "test", tier: "worker", scope, brief: "Work" }, /Unknown scope field: extra/],
       ["worker_model_check", { cwd: "/no-worktree", tier: "god" }, /Unknown bridge tier/],
       ["worker_model_check", { cwd: "/no-worktree", tier: "worker", extra: true }, /Unknown tool argument: extra/],
-    ] as const) {
-      const result = run("--bridge-dispatch", JSON.stringify({ name, arguments: args }))
+    ] as const) for (const [command, words] of [[fixture.launcher, ["--bridge-dispatch"]], [process.execPath, oldServer]] as const) {
+      const result = run(command, [...words], JSON.stringify({ name, arguments: args }))
       assert.equal(result.status, 1)
       assert.match(result.stderr, message)
       assert.equal(result.stdout, "")
     }
-  } finally {
-    rmSync(root, { recursive: true, force: true })
-  }
+  } finally { fixture.close() }
 })
 
 test("production FX adapter options bind the synced binary, target digest, shell and tier pin", () => {
@@ -83,6 +77,7 @@ test("production FX wiring fails closed when the synced binary is missing or dig
     mkdirSync(bin, { recursive: true })
     const binary = join(bin, "fx")
     writeFileSync(binary, "#!/bin/sh\nprintf '0.0.21\\n'\n", { mode: 0o755 })
+    symlinkSync(process.execPath, join(bin, "node"))
     const env: NodeJS.ProcessEnv = { ...process.env, HOME: home, PATH: `${bin}:/usr/bin:/bin`, USR_OPENCODE_WORKER_TEST: "" }
     delete env.USR_NATIVE_PARENT
     delete env.OPENCODE_SESSION_ID
@@ -90,7 +85,7 @@ test("production FX wiring fails closed when the synced binary is missing or dig
     const cwd = fileURLToPath(new URL("../../..", import.meta.url))
     const check = () => {
       const input = JSON.stringify({ name: "worker_model_check", arguments: { cwd, tier: "worker" } })
-      const result = spawnSync(process.execPath, ["--experimental-strip-types", fixture.cli, "--bridge-dispatch"], { cwd: fixture.root, env, input, encoding: "utf8", timeout: 20000 })
+      const result = spawnSync(fixture.launcher, ["--bridge-dispatch"], { cwd: fixture.root, env, input, encoding: "utf8", timeout: 20000 })
       assert.equal(result.status, 0, result.stderr)
       return JSON.parse(result.stdout)
     }

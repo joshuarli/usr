@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import type { Command } from "../src/commands.ts"
+import type { Command } from "../src/connect.ts"
 import type { CommandRun } from "../src/process-run.ts"
 import type { LaunchRequest, WriteAccess } from "../src/launch.ts"
 import type { CliPin, PiSelection, RootPlan } from "../src/policy.ts"

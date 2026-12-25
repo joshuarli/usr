@@ -20,9 +20,12 @@ export function bridgeFixture(switches: HarnessSwitches = { ...HARNESS_SWITCHES,
     const path = "dotfiles/base/.pi/agent/extensions/" + guard
     cpSync(new URL("../../../" + path, import.meta.url), join(root, path), { recursive: true })
   }
+  const launcher = "dotfiles/base/.local/bin/subagent-bridge"
+  for (const path of [launcher, "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock", "tools/policy/policy_data.xsh", "tools/policy/capabilities.xsh"])
+    cpSync(new URL("../../../" + path, import.meta.url), join(root, path))
   writeSwitches(root, switches)
   return {
-    root, source, config: join(root, "harnesses.json"), cli: join(source, "cli.ts"),
+    root, source, config: join(root, "harnesses.json"), launcher: join(root, launcher), cli: join(source, "cli.ts"),
     close: () => rmSync(root, { recursive: true, force: true }),
   }
 }

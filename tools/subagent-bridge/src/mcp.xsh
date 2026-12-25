@@ -4,7 +4,7 @@
 
 use bridge_access
 use json_record as records
-use lane_git
+use node_program
 use owner_endpoint
 use process_table
 
@@ -13,7 +13,7 @@ error ServerError = Usage | Unavailable
 # Who waits for the receipt of a command: a connection, by its number, and the request it made.
 type Waiter = {peer: Int, id: Any}
 type Run = {endpoint: owner_endpoint.Endpoint, command: owner_endpoint.Control, waiters: List[Waiter]}
-# A request that needs a process. Its ID is JSON text and its line is as received, because XSH cannot hold every JSON value.
+# A request that needs a process. Its ID is JSON text, because XSH cannot hold every JSON value.
 # The ID of a cancellation is that of the request it withdraws.
 type Request = {id: Str?, method: Str, tool: Str, cwd: Str, line: Bytes}
 type Preparation = {cwd: Str, requests: List[Request]}
@@ -91,30 +91,13 @@ proc send_text(id: Str, text: Str, failed: Bool) -> Result[Unit, Error] {
   send(id, "result", json.encode(result)?)
 }
 
-# The launcher's module path is for the bridge's own XSH programs; a worker's must not inherit it.
 proc child_environment(owner: owner_endpoint.Endpoint?) -> Result[Map[Bytes], Error] {
-  var variables: Map[Bytes] = {}
-  for entry in env.entries()? {
-    let name = entry.name.utf8() ?? ""
-    if name not in ["", "XSH_MODULE_PATH"] { variables[name] = entry.value }
-  }
+  var variables = node_program.environment()?
   if owner != null {
     variables["USR_BRIDGE_OWNER_ID"] = bytes.from_text(owner.owner_id)
     variables["USR_BRIDGE_OWNER_GENERATION"] = bytes.from_text(f"{owner.generation}")
   }
   Ok(variables)
-}
-
-proc node() -> Str {
-  let managed = fp"{env.get("HOME") ?? "/"}/.local/share/nodejs/current/bin/node"
-  match fs.stat(managed, follow_symlinks: true) {
-    Ok(found) => if found.kind == "file" and fs.executable(found.mode) { managed.display() } else { "node" }
-    Err(_) => "node"
-  }
-}
-
-proc node_program(operation: Str) -> List[Str] {
-  [node(), "--experimental-strip-types", (source.parent() / "cli.ts").display(), operation]
 }
 
 proc xsh_program(name: Str, argv: List[Str]) -> Result[List[Str], Error] {
@@ -156,6 +139,13 @@ proc start(argv: List[Str], variables: Map[Bytes], request: Bytes, purpose: Purp
                                              stderr: scratch / "err"))?
   children[f"{fd}"] = Child(output: [], errors:, purpose:, lane:)
   Ok()
+}
+
+# Runs one of the bridge's own XSH programs.
+proc start_program(name: Str, argv: List[Str], owner: owner_endpoint.Endpoint?, given: Bytes, purpose: Purpose, lane: Lane) -> Result[Unit, Error] {
+  var variables = child_environment(owner)?
+  variables["XSH_MODULE_PATH"] = bytes.from_text((root / "tools/policy").display())
+  start(xsh_program(name, argv)?, variables, given, purpose, lane)
 }
 
 # The calls a preparation holds all start when it ends, so each of them counts already.
@@ -206,8 +196,7 @@ proc open_endpoint_of(cwd: Str) -> owner_endpoint.Endpoint? {
 proc dispatch(request: Request, owner: owner_endpoint.Endpoint?) -> Result[Unit, Error] {
   return refuse(request, SHUTTING_DOWN) when refusing
   let id = request.id ?? "null"
-  let begun = child_environment(owner) ?? { |failure| return send_text(id, f"Error: {failure.message}", true) }
-  match start(node_program("--bridge-dispatch"), begun, request.line, Tool(id), lane_of(request)) {
+  match start_program("cli.xsh", ["--bridge-dispatch"], owner, request.line, Tool(id), lane_of(request)) {
     Ok(_) => Ok()
     Err(failure) => send_text(id, f"Error: {failure.message}", true)
   }
@@ -228,13 +217,7 @@ proc join_preparation(request: Request) -> Bool {
 }
 
 proc prepare(cwd: Str, requests: List[Request], lane: Lane) -> Result[Unit, Error] {
-  start(xsh_program("owner_prepare.xsh", [cwd, @endpoints.keys()])?, env_with_modules()?, b"", Preparing(Preparation(cwd:, requests:)), lane)
-}
-
-proc env_with_modules() -> Result[Map[Bytes], Error] {
-  var variables = child_environment(null)?
-  variables["XSH_MODULE_PATH"] = bytes.from_text((root / "tools/policy").display())
-  Ok(variables)
+  start_program("owner_prepare.xsh", [cwd, @endpoints.keys()], null, b"", Preparing(Preparation(cwd:, requests:)), lane)
 }
 
 proc call(request: Request) -> Result[Unit, Error] {
@@ -274,16 +257,15 @@ proc endpoint_from(cwd: Str, output: Str) -> owner_endpoint.Endpoint? {
 
 proc list_tools(id: Str) -> Result[Unit, Error] {
   return send(id, "result", "{\"tools\":[]}") when !bridge_access.delegation_enabled(root)
-  let begun = child_environment(null) ?? { |failure| return send_error(id, -32603, failure.message) }
-  match start(node_program("--bridge-schemas"), begun, b"", Listing(id), .Calls) {
+  match start_program("cli.xsh", ["--bridge-schemas"], null, b"", Listing(id), .Calls) {
     Ok(_) => Ok()
     Err(failure) => send_error(id, -32603, failure.message)
   }
 }
 
-# Node reads the JSON that XSH refuses: a lone surrogate, a number out of range, a repeated member or deep nesting.
+# Node rewrites the JSON that XSH refuses: a lone surrogate, a number out of range, a repeated member or deep nesting.
 proc read_in_node(request: Request) -> Result[Unit, Error] {
-  match start(node_program("--bridge-read"), child_environment(null)?, request.line, Reading(request), .Reads) {
+  match start(node_program.argv("--bridge-read"), child_environment(null)?, request.line, Reading(request), .Reads) {
     Ok(_) => { }
     Err(failure) => complain(f"Error: a request was lost: {failure.message}")
   }
@@ -378,7 +360,7 @@ proc take_line(line: Bytes) -> Result[Unit, Error] {
 
 proc read_back(request: Request, output: Str) -> Result[Unit, Error] {
   guard let message = records.object(json.decode(output) ?? null) else { return complain("invalid MCP JSON") }
-  let read = request_of(message, request.line)?
+  let read = request_of(message, bytes.from_text(output))?
   let id = records.text(message, "id")
   if records.field(message, "jsonrpc") == "2.0" and id != null { answer({...read, id}) } else { Ok() }
 }
@@ -512,7 +494,7 @@ proc begin_command(directory: Str, command: owner_endpoint.Control, waiter: Wait
   let begun = owner_endpoint.begin(endpoint, command) ?? { |failure| return tell_failure(waiter, failure.message) }
   match begun {
     owner_endpoint.Settled(receipt) => tell_receipt(waiter, receipt)
-    owner_endpoint.Run(request) => match start(node_program("--bridge-owner"), child_environment(endpoint)?, bytes.from_text(request), Owner(ran), .Commands) {
+    owner_endpoint.Run(request) => match start(node_program.argv("--bridge-owner"), child_environment(endpoint)?, bytes.from_text(request), Owner(ran), .Commands) {
       Ok(_) => Ok()
       Err(failure) => tell_failure(waiter, f"The command did not start: {failure.message}")
     }

@@ -34,7 +34,6 @@ tools/subagent-bridge/src/bridge.ts
 tools/subagent-bridge/src/cli.ts
 tools/subagent-bridge/src/codex-scout.ts
 tools/subagent-bridge/src/codex.ts
-tools/subagent-bridge/src/commands.ts
 tools/subagent-bridge/src/connect.ts
 tools/subagent-bridge/src/exhaustion.ts
 tools/subagent-bridge/src/fx-acp-supervisor.ts
@@ -73,7 +72,6 @@ tools/subagent-bridge/test/bridge-fixture.ts
 tools/subagent-bridge/test/bridge.test.ts
 tools/subagent-bridge/test/cli.test.ts
 tools/subagent-bridge/test/codex.test.ts
-tools/subagent-bridge/test/commands.test.ts
 tools/subagent-bridge/test/connect.test.ts
 tools/subagent-bridge/test/core.mjs
 tools/subagent-bridge/test/dev-install.test.ts

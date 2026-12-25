@@ -55,7 +55,8 @@ export pure is_session_id(value: Str) -> Bool {
   SESSION_ID.matches(value)
 }
 
-pure required(value: Any, name: Str, limit: Int = 2000) -> Result[Str, Error] {
+## A value that must be text with something in it, at most limit UTF-16 units long.
+export pure required(value: Any, name: Str, limit: Int = 2000) -> Result[Str, Error] {
   let text = value.require(Str) ?? { |_| return Err(invalid(f"Invalid {name}")) }
   return Err(invalid(f"Invalid {name}")) when text.trim() == "" or records.units(text) > limit
   Ok(text)
@@ -228,12 +229,13 @@ pure stop_text(value: Any) -> Str? {
   if records.units(joined) > 2000 { null } else { joined }
 }
 
-pure scope_of(value: Any, tier: Str) -> Result[Scope, Error] {
+## Decodes a scope and refuses one the tier may not have.
+export pure scope_of(value: Any, tier: Str) -> Result[Scope, Error] {
   let fields = SCOPE_FIELDS.join(", ")
   let scope = object(value, f"scope must be an object with fields {fields}, such as {SCOPE_EXAMPLE}")?
   for key in SCOPE_FIELDS { return Err(invalid(f"Missing scope field: {key}; {requirement(key)}")) when key not in scope }
   for {key} in scope {
-    return Err(invalid(f"Unknown scope field: {key}; allowed fields are {fields}, such as {SCOPE_EXAMPLE}")) when key not in [@SCOPE_FIELDS, "network"]
+    return Err(invalid(f"Unknown scope field: {key}; allowed fields are {fields}, such as {SCOPE_EXAMPLE}")) when key not in SCOPE_FIELDS
   }
   let base_revision = records.text(scope, "base_revision") ?? ""
   return Err(mismatch("base_revision", scope["base_revision"])) when !REVISION.matches(base_revision)
@@ -356,7 +358,8 @@ export pure decode(value: Any, id: Str) -> Result[Session, Error] {
   return Err(invalid("Execution leaves the admitted plan; manual reconciliation required")) when course.target not in plan.targets
   let title = required(records.field(record, "title"), "title", limit: 100)?
   let _ = required(records.field(record, "task"), "task", limit: 32000)?
-  let scope = scope_of(records.field(record, "scope"), tier)?
+  let saved_scope = records.field(record, "scope")
+  let scope = scope_of(if saved_scope is Map[Any] { saved_scope.remove("network") } else { saved_scope }, tier)?
   return Err(invalid("Invalid persisted attempts")) when "attempts" not in record
   let _ = counter(record, "attempts")?
   let lane_branch = if records.field(record, "lane_branch") == null { null } else { required(record["lane_branch"], "persisted lane branch", limit: 1024)? }

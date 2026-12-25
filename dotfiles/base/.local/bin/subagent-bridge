@@ -14,27 +14,23 @@ while [ -L "$script" ]; do
 done
 root=$(CDPATH='' cd -- "$(dirname "$script")/../../../.." && pwd -P)
 bridge=$root/tools/subagent-bridge/src
+program=cli
 case "${1-}:$#:${2-}:${3-}" in
     *:2:-h:|*:2:--help:) ;;
     campaign:3:wait:-h|campaign:3:ack:-h|campaign:3:list:-h) ;;
     campaign:3:wait:--help|campaign:3:ack:--help|campaign:3:list:--help) ;;
     owner:3:*:-h|owner:3:*:--help) ;;
-    scope-check:*|inspect:*|watch:*|campaign:*|mcp:*|owner:*)
-        host=$(uname -sm)
-        case "$host" in
-            Darwin\ arm64) triple=aarch64-apple-darwin ;;
-            Linux\ x86_64) triple=x86_64-unknown-linux-musl ;;
-            Linux\ aarch64|Linux\ arm64) triple=aarch64-unknown-linux-musl ;;
-            *) printf 'subagent-bridge: unsupported XSH host: %s\n' "$host" >&2; exit 2 ;;
-        esac
-        case $1 in
-            scope-check) program=scope_check ;;
-            *) program=$1 ;;
-        esac
-        shift
-        XSH_MODULE_PATH=$root/tools/policy
-        export XSH_MODULE_PATH
-        exec sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$bridge/$program.xsh" -- "$@"
-        ;;
+    policy:*|claude-agent-guard:*) exec node --experimental-strip-types "$bridge/cli.ts" "$@" ;;
+    scope-check:*) program=scope_check; shift ;;
+    inspect:*|watch:*|campaign:*|mcp:*|owner:*) program=$1; shift ;;
 esac
-exec node --experimental-strip-types "$bridge/cli.ts" "$@"
+host=$(uname -sm)
+case "$host" in
+    Darwin\ arm64) triple=aarch64-apple-darwin ;;
+    Linux\ x86_64) triple=x86_64-unknown-linux-musl ;;
+    Linux\ aarch64|Linux\ arm64) triple=aarch64-unknown-linux-musl ;;
+    *) printf 'subagent-bridge: unsupported XSH host: %s\n' "$host" >&2; exit 2 ;;
+esac
+XSH_MODULE_PATH=$root/tools/policy
+export XSH_MODULE_PATH
+exec sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$bridge/$program.xsh" -- "$@"

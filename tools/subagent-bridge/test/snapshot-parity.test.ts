@@ -2,9 +2,8 @@
 import test, { after } from "node:test"
 import assert from "node:assert/strict"
 import { execFileSync, spawn, spawnSync } from "node:child_process"
-import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
-import { fileURLToPath } from "node:url"
 import { isDeepStrictEqual } from "node:util"
 import { observeExecution, releaseOwnTerminalLease } from "../src/inspect.ts"
 import { persist } from "../src/native-delegation.ts"
@@ -20,9 +19,6 @@ import { CODEX_PIN, PI_MODEL, Scratch, codexResultLines, git, inspectStored, rea
 type Json = Record<string, unknown>
 const scratch = new Scratch()
 const checkout = bridgeFixture(ALL_HARNESSES)
-const launcher = "dotfiles/base/.local/bin/subagent-bridge"
-for (const path of [launcher, "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock", "tools/policy/policy_data.xsh", "tools/policy/capabilities.xsh"])
-  cpSync(fileURLToPath(new URL("../../../" + path, import.meta.url)), join(checkout.root, path))
 /** Without nice and ionice the server's many Git reads start three times faster and name the same command as XSH. */
 const bin = join(scratch.path, "bin")
 mkdirSync(bin)
@@ -123,7 +119,7 @@ function comparable(snapshot: any): Json {
 }
 
 async function assertSame(lanes: Lanes, env: Record<string, string> = {}): Promise<Json[]> {
-  const listed: any[] = JSON.parse(execFileSync(join(checkout.root, launcher), ["campaign", "list", "--json", lanes.repo.root], {
+  const listed: any[] = JSON.parse(execFileSync(checkout.launcher, ["campaign", "list", "--json", lanes.repo.root], {
     encoding: "utf8", maxBuffer: 1 << 28, env: { ...process.env, ...env },
   }))
   assert.deepEqual(listed.map(entry => entry.id), [...lanes.labels.keys()].sort())
@@ -270,7 +266,7 @@ test("only what the worker itself runs counts as its tool, so a silent worker is
     const listed: any[] = await assertSame(lanes)
     for (const { id, label, tool } of ran) assert.equal(listed.find(entry => entry.id === id).tool?.command ?? null, tool, label)
     for (const { id, label } of ran.filter(({ label }) => label.endsWith("without a child"))) {
-      const watched = spawnSync(join(checkout.root, launcher), ["watch", lanes.repo.root, id, "1"], { encoding: "utf8", timeout: 20000 })
+      const watched = spawnSync(checkout.launcher, ["watch", lanes.repo.root, id, "1"], { encoding: "utf8", timeout: 20000 })
       assert.match(watched.stdout, /^stalled: no executor output for 1[78]\d min/, label)
       assert.equal(watched.status, 2)
     }
@@ -367,7 +363,7 @@ test("XSH releases the leases the server writes, and only when the server would"
         const session = decodeSession(JSON.parse(readFileSync(join(directory, id + ".json"), "utf8")), cwd, id)
         const { state } = await observeExecution(session, directory, realDeps(optionalPiAdapter()))
         try { releaseOwnTerminalLease(directory, session, state) } catch { /* a damaged lease stays */ }
-      } else spawnSync(join(checkout.root, launcher), command === "watch" ? ["watch", "--state", root, id] : ["inspect", root, id])
+      } else spawnSync(checkout.launcher, command === "watch" ? ["watch", "--state", root, id] : ["inspect", root, id])
       assert.equal(existsSync(path), !wanted, command + ": " + label)
       if (wanted) claimWorktree(directory, cwd, "usrw_" + uuid())
     }
