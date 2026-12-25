@@ -434,6 +434,28 @@ proc publish_missing_sums_case(root: Path, server: Server, base: Path) -> Result
   Ok()
 }
 
+# The release job checks out only the files that the workflow lists.
+proc sparse_checkout_case(root: Path, server: Server, base: Path) -> Result[Unit, Error] {
+  reset(server)?
+  let sparse = base / "sparse"
+  let workflow = (root / ".github/workflows/usr-hook-release.yml").read_text()?
+  var listed: List[Str] = []
+  for block in workflow.split("sparse-checkout: |\n")[1..] {
+    let files = block.split("sparse-checkout-cone-mode")[0].fields()
+    if "tools/sync/github-release.sh" in files { listed = files }
+  }
+  expect(!listed.is_empty(), "no job checks out the release helper")?
+  for name in listed {
+    (sparse / name).parent().mkdir(parents: true)?
+    (root / name).copy(to: sparse / name)?
+  }
+  for needed in ["bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"] { expect(needed in listed, f"the release job does not check out {needed}")? }
+  let ran = run_client(sparse, server, base, "sparse", ["decide", "--github-output", "@github-output"], {})?
+  same("stderr", ran.stderr, "")?
+  same("exit", f"{ran.code}", "0")?
+  same("github output", ran.output, "release=false\n")
+}
+
 proc report(name: Str, outcome: Result[Unit, Error]) -> Bool {
   match outcome {
     Ok(_) => {
@@ -469,6 +491,7 @@ proc main() -> Result[Int, Error] {
   if !report("publish-uploads-every-archive-then-sha256sums-to-a-draft-and-publishes-it-last", publish_ok_case(root, server, base)) { failures += 1 }
   if !report("a-failed-upload-deletes-the-draft-and-never-publishes-it", publish_upload_failure_case(root, server, base)) { failures += 1 }
   if !report("publish-refuses-a-directory-without-sha256sums-before-creating-a-release", publish_missing_sums_case(root, server, base)) { failures += 1 }
+  if !report("the-release-job-checks-out-every-file-that-the-helper-loads", sparse_checkout_case(root, server, base)) { failures += 1 }
   Ok(failures)
 }
 

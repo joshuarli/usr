@@ -136,6 +136,7 @@ jobs:
             bootstrap/xsh-runtime.lock
             tools/sync/github-release.sh
             tools/sync/github_release.xsh
+            tools/sync/sync_net.xsh
           sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@v8.0.2
         with:
