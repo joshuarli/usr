@@ -31,6 +31,7 @@ const REFUSED = "FleetRegistryTests.test_the_registry_decides_which_hosts_a_run_
 const UNREADABLE = "FleetRegistryTests.test_an_unusable_registry_visits_nothing"
 const STATES = "FleetReposTests.test_repos_reports_each_host_and_remembers_it"
 const LOCAL_REPOS = "FleetReposTests.test_this_machine_runs_repomod_from_the_pinned_stuff_revision"
+const LOGIN = "FleetReposTests.test_a_broken_github_login_stops_before_the_first_repository"
 const CORRUPTED = "FleetReplayTests.test_a_corrupted_fixture_fails_the_replay"
 
 const FAKE_SSH = r"""#!/bin/sh
@@ -726,6 +727,7 @@ proc this_machine_runs_repomod_from_the_pinned_stuff_revision(c: xp.Case) -> Res
   let revision = stuff(c)?
   registry(c, [machine("work", "100.0.0.1")])?
   tailscale(c, "100.0.0.1\n")?
+  rig.script(c, "home/.local/bin/gh", "#!/bin/sh\nexit 0\n")?
   let found = lane(c, ["hosts", "repos"])?
   xp.same_int("exit", found.code, 0)?
   see("local", found.out, r"(?m)^  work +current +1 current$")?
@@ -737,9 +739,24 @@ proc this_machine_runs_repomod_from_the_pinned_stuff_revision(c: xp.Case) -> Res
   xp.same("preview arguments", preview.logs.get("repomod.argv")?, "sync\n--keep-archived\n--json\n--workers\n8\n--dry-run\n")
 }
 
+proc a_broken_github_login_stops_before_the_first_repository(c: xp.Case) -> Result[Unit, Error] {
+  start(c)?
+  let _ = stuff(c)?
+  registry(c, [machine("work", "100.0.0.1")])?
+  tailscale(c, "100.0.0.1\n")?
+  rig.script(c, "home/.local/bin/gh", "#!/bin/sh\nprintf '%s\\n' \"$@\" >> \"$FLEET_FAKE/log/gh.argv\"\necho 'X Failed to log in to github.com' >&2\nexit 1\n")?
+  for args in [["hosts", "repos"], ["hosts", "repos", "--dry-run"]] {
+    let found = lane(c, args)?
+    xp.same_int("exit", found.code, 1)?
+    see("one line", found.out, r"(?m)^  work +failed +gh auth status failed for github\.com: run 'gh auth login' on this host$")?
+    xp.same("one login check", found.logs.get("gh.argv")?, "auth\nstatus\n--hostname\ngithub.com\n")?
+    xp.expect("repomod.argv" not in found.logs, "repomod ran without a GitHub login")?
+  }
+}
+
 const CASES = [PLAN, BEHIND, DEFAULT, DOCTOR, PULL, APPLY, FILTER, ARGUMENTS, MAPS, REFUSALS, ORDER, NO_TAILSCALE,
                LOCAL_PLAN, LOCAL_APPLY, LOCAL_BLOCKED, LOCAL_PULL, TIMEOUTS]
-const REPLAY_CASES = [CORRUPTED, REFUSED, UNREADABLE, STATES, LOCAL_REPOS]
+const REPLAY_CASES = [CORRUPTED, REFUSED, UNREADABLE, STATES, LOCAL_REPOS, LOGIN]
 
 proc dispatch(c: xp.Case) -> Result[Unit, Error] {
   match c.name {
@@ -765,6 +782,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "FleetRegistryTests.test_an_unusable_registry_visits_nothing" => an_unusable_registry_visits_nothing(c)
     "FleetReposTests.test_repos_reports_each_host_and_remembers_it" => repos_reports_each_host_and_remembers_it(c)
     "FleetReposTests.test_this_machine_runs_repomod_from_the_pinned_stuff_revision" => this_machine_runs_repomod_from_the_pinned_stuff_revision(c)
+    "FleetReposTests.test_a_broken_github_login_stops_before_the_first_repository" => a_broken_github_login_stops_before_the_first_repository(c)
     else => xp.fail(f"unknown case: {c.name}")
   }
 }

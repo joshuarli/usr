@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 257
+Next: 259
 
 ### USR-255 · P1 · Adopt owned mold 3.1.0 on musl Linux and qualify native macOS ARM64
 
@@ -23,9 +23,9 @@ Next: 257
 ### USR-232 · P2 · Two offline XSH suites fail on hosted macOS because a program is missing
 
 - **Area:** Sync · macOS tests
-- **Where:** tools/sync/test_xsh_ownership.xsh; tools/sync/test_xsh_tools_pi.xsh; tools/sync/sync.xsh (the parallel probe stage behind `plan` and `doctor`)
-- **Problem:** The `offline (xcode-27)` job of "Verify Pi offline setup and bridge" fails `xsh-ownership` (7 cases) and `xsh-tools-pi` (the uninstall case) at fix/offline-main 157f351d, run of 2026-12-19; the Ubuntu job passes the same revision. `plan` and `doctor` exit 1 with `sync: No such file or directory (os error 2)`, so a probe spawns a program the runner lacks. The output names only the cancelled sibling worker (`cleanup error [canceled] at sync.xsh:95:19`), not the program.
-- **Recommendation:** Make the failing probe name the program it could not start, then have the fixture supply that program or the probe report it as absent. Acceptance: both suites pass in the macOS offline job, and a missing program is named in the message on either platform.
+- **Where:** tools/sync/test_xsh_ownership.xsh; tools/sync/test_xsh_tools_pi.xsh; tools/sync/sync.xsh (the parallel probe stage behind `plan` and `doctor`); tools/sync/sync_omp.xsh (`signature`, `probe`)
+- **Problem:** The `offline (xcode-27)` job of "Verify Pi offline setup and bridge" failed `xsh-ownership` (7 cases) and `xsh-tools-pi` (the uninstall case) at 157f351d on 2026-12-19 with `sync: No such file or directory (os error 2)`; it has not been rerun on a later XSH pin. The current pin names a program that `doctor` cannot start (test `test_doctor_names_a_program_it_cannot_start`). On Linux neither that run's runtime nor the current one prints the reported text for a program that cannot start, though a redirect into a missing directory does, so the macOS cause is unknown. Separately, from reading the code, the OMP probe discards a failure to start `openssl` and reports only that OMP needs installation.
+- **Recommendation:** Rerun the macOS offline job on the current pin. If it still fails, find the failing call on a macOS host, then supply what it lacks or report it as absent. Make the OMP probe name `openssl` when it cannot start it. Acceptance: both suites pass in the macOS offline job, and each probe of `plan` and `doctor` names a program it cannot start.
 - **Fix with:** root-cause
 - **Effort:** S
 - **Blocked by:** hardware: a macOS arm64 host to reproduce the spawn failure
@@ -163,51 +163,15 @@ Next: 257
 - **Effort:** S
 - **Blocked by:** hardware: lisa is down
 
-### USR-241 · P3 · Mail client retry test races its busy-server timeout
-
-- **Area:** Agent mail · tests
-- **Where:** dotfiles/mail-test.xsh (client-retries-reads-not-writes)
-- **Problem:** On a GitHub Ubuntu runner on 2026-12-20 the case failed with 'write send error: expected "busy", got "timed out"' and passed on rerun with no change. The test expects the busy refusal before the client's timeout fires, so a slow runner reports the timeout instead and fails an unrelated pull request.
-- **Recommendation:** Hold the fake server busy until the client has received the busy reply, or give the write a deadline the test controls, so the outcome does not depend on runner speed.
-- **Fix with:** root-cause
-- **Effort:** S
-
-### USR-247 · P3 · sweep runs git gc in repositories a running service owns
-
-- **Area:** Sweep · Git repositories
-- **Where:** tools/sweep/src/sweep_core.xsh (repository discovery and the `git gc` step)
-- **Problem:** `sweep` runs `git gc` in every repository under HOME, bare ones included. Niceforge serves its repositories from `~/d/nfl/forge/repositories/`, and refuses to start when one holds a file it does not expect. On 2026-12-22 a `git gc` at 00:33 left an empty `rr-cache` in `niceforge.git` and the instance refused to start with `unsafe_entry` until it was removed by hand. That sweep ran the `git gc` is likely from the time and the scope, not shown.
-- **Recommendation:** Skip a repository that carries a marker its owner sets, such as `gc.auto=0` in its own config, and let Niceforge set it on the repositories it serves. Accept when a sweep leaves such a repository byte-identical and still collects an ordinary one.
-- **Fix with:** root-cause
-- **Effort:** S
-
-### USR-249 · P3 · A broken GitHub login makes the fleet repository sync fail as 115 HTTP 403s
-
-- **Area:** Sync · hosts
-- **Where:** `sh sync hosts repos`; tools/sync/sync_fleet_repos.xsh; the repository sync in Stuff (`fleet/repomod sync`)
-- **Problem:** sentry's stored GitHub token is invalid (`gh auth status`). The sync then calls the API without a login, uses up the small anonymous allowance and reports every repository as "GitHub HTTP 403" or 429. Nothing names the login, and `sync doctor` does not list it among the signed-out tools. Git over SSH still worked on that host.
-- **Recommendation:** Check the login once before the first repository, stop with one line that names `gh auth login`, and add GitHub to the logins `doctor` reports.
-- **Fix with:** none
-- **Effort:** S
-
 ### USR-252 · P3 · Commands started with `agent-admit --wait` ignore INT and QUIT
 
 - **Area:** Hosts · admission
 - **Where:** the `"$@" <&3 3<&- &` launch in dotfiles/base/.local/bin/agent-admit; `run_step` side in the same script (`--restore`); smolrunners-launcher
-- **Problem:** `sh` starts a `&` job with SIGINT and SIGQUIT ignored, and `exec` keeps that. `SigIgn` in /proc/self/status is `1006` for a command run with `--wait` and `1000` without it. A program that respects inherited ignores then cannot be interrupted, and tests of signal handling fail only under admission: two XSH `signal-hooks.xsh` tests did until the runner reset SIGQUIT itself (xsh#1325).
+- **Problem:** `sh` starts a `&` job with SIGINT and SIGQUIT ignored, and `exec` keeps that. `SigIgn` in /proc/self/status is `1006` for a command run with `--wait` and `1000` without it. A program that respects inherited ignores then cannot be interrupted, and tests of signal handling fail only under admission: two XSH `signal-hooks.xsh` tests did until the runner reset SIGQUIT itself (xsh#1325). No clean fix exists inside usr (checked 2026-12-24, Alpine 3.24.2, BusyBox 1.37.0): `trap` cannot reset the ignore in the job's subshell, in a new `sh` or in `sh -i`; `set -m` is refused without a terminal and would move COMMAND out of the terminal's process group; the unprivileged busybox exec wrappers tried (env, nice, nohup, setsid, setpriv, flock, timeout, time, xargs, ionice) keep it; a foreground launch keeps the dispositions but defers the TERM, INT and HUP traps until COMMAND ends. `busybox inotifyd` does spawn its handler with default dispositions, but drops its exit status and never exits by itself. coreutils `env --default-signal` is not on a minimal Alpine host.
 - **Recommendation:** Give the admitted command the dispositions its caller had. A POSIX shell cannot restore a signal that was ignored when it started, so reset it in a program on the path to COMMAND, such as the launcher, rather than with `trap`. Keep forwarding TERM, INT and HUP to the child. Acceptance: a test in dotfiles/agent-admit-test.xsh compares `SigIgn` with and without `--wait`.
 - **Fix with:** root-cause
 - **Effort:** S
-
-### USR-256 · P3 · The fake GitHub server of the ci-campaign tests refuses connections between two requests
-
-- **Area:** CI campaign · tests
-- **Where:** tools/ci-campaign/tests/fake_github_server.sh
-- **Problem:** tools/ci-campaign/tests/fake_github_server.sh answers each connection with a new one-shot `nc -l`. Nothing listens between two of them, so a request that arrives then fails with "Connection refused". Seen on 2026-12-24 on a busy host in the fetch-over-http test; it passed twice when run alone.
-- **Recommendation:** Keep one listening socket for the whole test, for example an XSH server on linux.listen and linux.accept.
-- **Acceptance:** The fetch-over-http test passes 50 times in a row while the host is loaded, and no `nc` loop is left in the ci-campaign tests.
-- **Fix with:** none
-- **Effort:** S
+- **Blocked by:** another repository: smolrunners-launcher has to reset both signals before it starts COMMAND
 
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
 
@@ -269,3 +233,20 @@ Next: 257
 - **Effort:** M
 - **Blocked by:** hardware: a disposable macOS host to exercise setup/preference mutations and verify resulting state and recovery
 
+### USR-257 · P3 · A swarm task that found no room can only be started by hand
+
+- **Area:** Swarm
+- **Where:** tools/swarm/src/swarm.xsh (`run_swarm`, `start_agent`)
+- **Problem:** `swarm run` makes every fork and then starts one agent after another. On 2026-12-24 Threadripper had room for four of six containers, so two tasks stayed `not-started`: boxes exits 75 when the host's shared memory budget is full, and swarm has no command that starts such a task later. The two forks had to be removed and a second swarm started, whose results `swarm wait` reports apart. The first one can never exit 0.
+- **Recommendation:** Give `swarm run` a `--wait SECONDS` that tries a start again while boxes exits 75, as `agent-admit --wait` does. Test it with the stand-in for boxes: the first start of the second fork exits 75, the next one works.
+- **Fix with:** none
+- **Effort:** S
+
+### USR-258 · P3 · worker_model_check offers a provider whose quota is spent
+
+- **Area:** Delegation · subagent-bridge
+- **Where:** the availability answer of `worker_model_check` in tools/subagent-bridge/src
+- **Problem:** On 2026-12-24 two workers started on the FX gateway route ended on the provider's quota without a change, while `worker_model_check` went on listing that route as available. The Claude guard refuses native Sonnet lanes while a bridge route is listed, so mechanic and worker tasks had no route at all.
+- **Recommendation:** Remember a quota failure with the time at which the allowance returns, and list the route as exhausted until then, so that the native fallback of the policy applies.
+- **Fix with:** root-cause
+- **Effort:** S

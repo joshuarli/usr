@@ -25,6 +25,7 @@ const TRAILING = "XshOwnershipTests.test_state_home_spelled_with_a_trailing_slas
 const NOT_UTF8 = "XshOwnershipTests.test_record_bytes_that_are_not_utf8_fold_unchanged"
 const UNPUBLISHABLE = "XshOwnershipTests.test_a_fold_that_cannot_publish_keeps_everything_it_has_not_moved"
 const LEASE = "XshOwnershipTests.test_the_executor_waits_for_the_lease_on_the_earlier_record"
+const UNSTARTABLE = "XshOwnershipTests.test_doctor_names_a_program_it_cannot_start"
 const CORRUPTED = "XshOwnershipTests.test_a_corrupted_fixture_fails_the_replay"
 
 proc set_mode(c: xp.Case, value: Int, target: Path) -> Result[Unit, Error] {
@@ -708,6 +709,17 @@ proc a_corrupted_fixture_fails_the_replay(c: xp.Case) -> Result[Unit, Error] {
   Ok()
 }
 
+proc doctor_names_a_program_it_cannot_start(c: xp.Case) {
+  start(c)
+  # What the launcher and the link probe need, without the sh that doctor starts by name.
+  let programs = fp"{c.root}/programs"
+  programs.mkdir()
+  for name in ["uname", "dirname", "git"] { fp"{programs}/{name}".symlink(to: process.which(name)?) }
+  let ran = xp.exec(["/bin/sh", f"{c.root}/sync", "doctor"], sync_env(c)?.set("PATH", programs.display()), c.root)?
+  xp.expect(ran.code == 1, f"expected status 1, got {ran.code}: {ran.out}{ran.err}")
+  xp.has("doctor", ran.err, "executable not found: \"sh\"")
+}
+
 proc cases() -> Result[List[Str], Error] {
   let host = system.uname()?.sysname
   let root = applet.current_euid() == 0
@@ -718,7 +730,7 @@ proc cases() -> Result[List[Str], Error] {
   if !root { found = found.push(UNREADABLE) }
   found = found + [TRAILING, NOT_UTF8]
   if !root { found = found.push(UNPUBLISHABLE) }
-  Ok(found.push(LEASE))
+  Ok([@found, LEASE, UNSTARTABLE])
 }
 
 const REPLAY_CASES = [CORRUPTED]
@@ -741,6 +753,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "XshOwnershipTests.test_record_bytes_that_are_not_utf8_fold_unchanged" => record_bytes_that_are_not_utf8_fold_unchanged(c)
     "XshOwnershipTests.test_a_fold_that_cannot_publish_keeps_everything_it_has_not_moved" => a_fold_that_cannot_publish_keeps_everything_it_has_not_moved(c)
     "XshOwnershipTests.test_the_executor_waits_for_the_lease_on_the_earlier_record" => the_executor_waits_for_the_lease_on_the_earlier_record(c)
+    "XshOwnershipTests.test_doctor_names_a_program_it_cannot_start" => doctor_names_a_program_it_cannot_start(c)
     "XshOwnershipTests.test_a_corrupted_fixture_fails_the_replay" => a_corrupted_fixture_fails_the_replay(c)
     else => xp.fail(f"unknown case: {c.name}")
   }

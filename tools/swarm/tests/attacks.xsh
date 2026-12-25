@@ -255,7 +255,7 @@ proc watch_swarm(rig: Rig, place: Path) -> Result[Unit, Error] {
   let where = if rig.host == "" { [] } else { ["--host", rig.host] }
   let directory = fp"{place}/swarm"
   let here = fp"{place}/here"
-  run $program run --boxes $rig.name @where --tier scout --out $directory fp"{place}/finish" fp"{place}/fail"
+  run $program run --boxes $rig.name @where --tier scout --full-copy --out $directory fp"{place}/finish" fp"{place}/fail"
   let ended = run.capture --text --timeout=300s $program wait $directory
   for part in [f"{rig.name}-1: succeeded", "commits: 1", "changed: made", f"{rig.name}-2: failed", "not committed: part"] { expect(f"the report has {part}: {ended.stdout}{ended.stderr}", part in ended.stdout)? }
   expect("a failed agent fails the swarm", ended.status.exit_code()? == 1)?

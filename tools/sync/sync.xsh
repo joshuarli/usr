@@ -336,6 +336,18 @@ proc auth_lines() -> List[sync_report.TaskLine] {
   }
 }
 
+proc github_login_lines() -> Result[List[sync_report.TaskLine], Error] {
+  let gh = fp"{home()?}/.local/bin/gh"
+  return Ok([]) when !sync_inventory.runnable(gh)
+  let ran = try run.capture --text --timeout=8s $gh auth status --hostname github.com
+  let detail = if let Ok(found) = ran {
+    if found.status.ok { "" } else { "not signed in — gh auth login" }
+  } else {
+    "could not check — gh auth status"
+  }
+  Ok(if detail == "" { [] } else { [sync_report.TaskLine(name: "auth:github", state: "login", detail:)] })
+}
+
 proc doctor_context() -> Result[sync_doctor.Context, Error] {
   Ok(sync_doctor.Context(root: root, target: link_target()?, owned: link_state()?, platform: platform, triple: triple, switches: sync_links.read_switches(root)?,
                          worker: worker_env()?, mail: mail_env()?, opencode: opencode_env()?))
@@ -391,7 +403,7 @@ proc home_command() -> Result[Int, Error] {
     if command == "doctor" or unsettled.state == "conflict" { failures += 1 }
   }
   lines = lines + auth_lines()
-  if command == "doctor" { lines = lines + sync_auth.desktop_warnings(home()?, platform) }
+  if command == "doctor" { lines = lines + github_login_lines()? + sync_auth.desktop_warnings(home()?, platform) }
   let reported = sync_report.host()?
   if as_json {
     sync_report.render_json(command, reported, lines)?

@@ -546,6 +546,46 @@ proc second_sweep_is_refused_while_one_holds_the_home(s: Scratch) -> Result[Unit
   xsh_test.expect("Scanning" not in result.err, "the refused sweep scanned the home")
 }
 
+proc gc_auto_zero_keeps_a_repository(s: Scratch) -> Result[Unit, Error] {
+  let origin = fp"{s.home}/origin"
+  git(["init", "-q", origin.display()])?
+  git(["-C", origin.display(), "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "--allow-empty", "-m", "one"])?
+  let ordinary = fp"{s.home}/ordinary.git"
+  let served = fp"{s.home}/served.git"
+  let included = fp"{s.home}/included.git"
+  let checkout = fp"{s.home}/checkout"
+  for copy in [ordinary, served, included] {
+    git(["clone", "-q", "--bare", "--no-local", origin.display(), copy.display()])?
+  }
+  git(["clone", "-q", "--no-local", origin.display(), checkout.display()])?
+  git(["-C", checkout.display(), "worktree", "add", "-q", "--detach", f"{s.home}/lane"])?
+  git(["-C", ordinary.display(), "config", "gc.auto", "1"])?
+  git(["-C", served.display(), "config", "gc.auto", "0"])?
+  fp"{included}/owner.config".write("[gc]\n\tauto = 0\n")?
+  git(["-C", included.display(), "config", "include.path", "owner.config"])?
+  let config = fp"{checkout}/.git/config"
+  config.write(config.read_text()? + "[GC]\n\tAuto = 0\n")?
+  fp"{s.home}/.gitconfig".write("[gc]\n\tauto = 0\n")?
+  let marked = [served, included, checkout]
+  let listing = "find . | sort && find . -type f -exec cksum {} + | sort"
+  let before = [shell(listing, dir: repository)?.out for repository in marked]
+  let preview = run_sweep(s, ["--dry-run"], {GOCACHE: "off"})?
+  xsh_test.same_int(preview.err, preview.code, 0)?
+  let result = run_sweep(s, [], {GOCACHE: "off"})?
+  xsh_test.same_int(result.err, result.code, 0)?
+  for index in range(marked.len()) {
+    let repository = marked[index]
+    xsh_test.expect(shell(listing, dir: repository)?.out == before[index], f"{repository} changed")?
+    xsh_test.has("stdout", result.out, f"Skip {repository}: gc.auto=0")?
+    xsh_test.expect(repository.display() not in planned_gc(preview.out), f"{repository} is planned")?
+  }
+  for repository in [ordinary, origin] {
+    xsh_test.expect(repository.display() in planned_gc(preview.out), f"{repository} is not planned")?
+    xsh_test.has("stdout", result.out, f"Ran git gc in {repository}")?
+  }
+  Ok()
+}
+
 proc run_case(name: Str) -> Result[Unit, Error] {
   let temp = fs.tempdir()?
   defer { temp.close()? }
@@ -555,6 +595,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "recent-worktree-caches-are-removed" => recent_worktree_caches_are_removed(s)
     "macos-privacy-directories-are-skipped-only-on-macos" => macos_privacy_directories_are_skipped_only_on_macos(s)
     "git-garbage-collection" => git_garbage_collection(s)
+    "gc-auto-zero-keeps-a-repository" => gc_auto_zero_keeps_a_repository(s)
     "git-checks-share-enclosing-lookups" => git_checks_share_enclosing_lookups(s)
     "unreadable-enclosing-index-protects-nested-repositories" => unreadable_enclosing_index_protects_nested_repositories(s)
     "go-build-cache-only" => go_build_cache_only(s)
@@ -569,7 +610,8 @@ proc run_case(name: Str) -> Result[Unit, Error] {
 
 let cases = if args.len() > 0 { args } else {[
   "build-caches-are-found-and-removed-in-parallel", "recent-worktree-caches-are-removed",
-  "macos-privacy-directories-are-skipped-only-on-macos", "git-garbage-collection", "git-checks-share-enclosing-lookups",
+  "macos-privacy-directories-are-skipped-only-on-macos", "git-garbage-collection", "gc-auto-zero-keeps-a-repository",
+  "git-checks-share-enclosing-lookups",
   "unreadable-enclosing-index-protects-nested-repositories", "go-build-cache-only",
   "interrupt-stops-package-cache-child", "interrupt-stops-git-gc-child", "project-cleanup",
   "project-cleanup-finds-system-lsof-off-path", "second-sweep-is-refused-while-one-holds-the-home",
