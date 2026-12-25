@@ -353,7 +353,7 @@ proc tool_launchers(rig: Rig) -> Result[Unit, Error] {
     var launchers: Map[List[Str]] = {}
     for line in listed.lines() {
       let names = line.fields()
-      if !names.is_empty() and names[0] != "agy" { launchers[names[0]] = names[1..] }
+      if !names.is_empty() { launchers[names[0]] = names[1..] }
     }
     for tool in launchers.keys() {
       for name in launchers.get(tool)? { fp"{home}/.local/bin/{name}".write("#!/bin/sh\nexit 0\n", 0o755)? }
