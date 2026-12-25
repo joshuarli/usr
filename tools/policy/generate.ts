@@ -290,6 +290,7 @@ const NATIVE_SCOPE_WITHOUT_BRIDGE = "**Native lanes are scoped by the parent.** 
 const NORMAL_SOURCE = "dotfiles/base/.agents/instructions/AGENTS.md"
 const LEAN_SOURCE = "dotfiles/base/.agents/instructions/lean.md"
 const ROUTING_ADVICE = "- With already-verified, safe-to-share task evidence and meaningful tier uncertainty, use `decide route --guide` and one evidence-backed `decide route` advisory call before launch. Skip for direct work, trivial delegation, missing evidence, unsafe disclosure, high-risk work, or only one eligible tier. Clef-flash cannot override the deterministic tier, pinned model/provider, owner scope, permissions, or harness-specific restrictions; unavailable advice never blocks execution."
+const ANTIGRAVITY_GUIDANCE = "- Neon: turn the goal into executable acceptance evidence; settle consequential uncertainties with source, tests or a bounded experiment. As parent, split independent work into narrow Helium briefs; own integration and independently verify the full diff and decisive checks.\n- Helium: complete the assigned scope with the fewest useful tool calls; batch independent reads and checks, avoid repeated scans or speculative refactors, and escalate unresolved uncertainty with concrete evidence. As a top-level session, own acceptance and integration if delegating; as a leaf, return the result, exact proof and remaining blocker without further delegation.\n- Neon and Helium have a March 2026 knowledge cutoff and can hallucinate. Verify current APIs, versions and model identities against primary sources or the installed binary. Retry recoverable tool failures only with a bounded, in-scope approach. On unresolved model timeouts or quota exhaustion, preserve work and report the blocker; never substitute models or route around a provider refusal."
 export const NORMAL_CONTRACTS: Readonly<Record<HarnessId, string | null>> = {
   codex: NORMAL_SOURCE,
   claude: "dotfiles/base/.agents/instructions/normal.claude.md",
@@ -920,7 +921,13 @@ export function renderOutputs(root: string, policy: Policy = POLICY, sources: Re
       "routing-advice": parent === "devin" ? "" : ROUTING_ADVICE,
       "shared-rules": SHARED_RULES,
     }
-    project(path, NORMAL_SOURCE, blocks)
+    if (parent === "antigravity") {
+      const guidance = enabled(policy, parent) ? "\n" + ANTIGRAVITY_GUIDANCE : ""
+      project(path, LEAN_SOURCE, {
+        delegation: delegation(policy, false, parent) + "\n" + ROUTING_ADVICE + guidance + (direct ? "\n- " + direct : ""),
+        "shared-rules": SHARED_RULES,
+      })
+    } else project(path, NORMAL_SOURCE, blocks)
   }
   for (const [parent, path] of Object.entries(LEAN_CONTRACTS) as [HarnessId, string][])
     project(path, LEAN_SOURCE, { delegation: delegation(policy, true, parent), "shared-rules": SHARED_RULES })

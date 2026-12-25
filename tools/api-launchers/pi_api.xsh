@@ -4,10 +4,10 @@ use api_job
 use harnesses
 use sync_pi
 
-## The one model the batch profile allows.
-export const MODEL = "gpt-6.2-sol"
-## The one reasoning effort the batch profile allows.
-export const EFFORT = "medium"
+## The model of a batch job without --model.
+export const DEFAULT_MODEL = "gpt-6.2-sol"
+## The reasoning effort of a batch job without --effort.
+export const DEFAULT_EFFORT = "medium"
 ## The longest output line a Pi job may emit, in bytes.
 export const MAX_LINE = 16777216
 const PI_VERSION = "1.10.0"

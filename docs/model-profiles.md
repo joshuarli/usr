@@ -9,6 +9,7 @@ Load one user contract, not a normal contract plus model-specific corrections. N
 | Claude Code, any other or missing model | [Normal, Claude projection](../dotfiles/base/.agents/instructions/normal.claude.md) |
 | Codex, any other or missing model | [Normal](../dotfiles/base/.agents/instructions/AGENTS.md) |
 | Claude Code subagent, any model | [Child](../dotfiles/base/.agents/instructions/child.claude.md) |
+| Antigravity CLI, all models | [Lean, Antigravity projection](../dotfiles/base/.gemini/config/AGENTS.md) |
 | Oh My Pi | [Normal](../dotfiles/base/.agents/instructions/AGENTS.md), linked as `~/.omp/agent/AGENTS.md` |
 | Other harnesses | Their own normal projection at the path in [agent setup](agent-setup.md) |
 
@@ -16,9 +17,13 @@ Edit only `lean.md`, `AGENTS.md` and `child.claude.md` in `dotfiles/base/.agents
 
 The lean version keeps owner preferences and boundaries rather than general coaching. It no longer requires loading `do` merely because a task is substantive. Requested workflows and useful task-specific skills still apply; `orchestrate` still governs every delegation. Performance, structured-data and renaming procedures are read only when relevant. The shared skill catalog and its invocation metadata have not changed, so this reduces the user contract, not all context a harness may load.
 
-## Antigravity Neon guidance
+## Antigravity Neon and Helium baseline
 
-Antigravity CLI retains its normal global contract and gains a small `always_on` native rule at `~/.gemini/config/rules/neon.md`. It scopes Neon to evidence-grounded tool use and bounded acceptance checks while Helium implements delegated narrow slices. This is guidance, not an official model-card prompt template or a model-switching hook. The [Neon model card](https://deepmind.google/models/model-cards/gemini-4-neon/) reports a March 2026 knowledge cutoff and residual hallucination risk: validate post-cutoff facts and actual CLI models, not confidence alone.
+Reviewed December 24, 2026 against the [Neon model card](https://deepmind.google/models/model-cards/gemini-4-neon/), [Helium model card](https://deepmind.google/models/model-cards/gemini-helium/), [Helium launch](https://antigravity.google/blog/gemini-helium-in-google-antigravity/) and [CLI changelog](https://antigravity.google/docs/changelog/). Both cards report a March 2026 knowledge cutoff and hallucination risk; Helium also has occasional timeouts and variable token use at higher effort. The model card's 1M context is not the Antigravity CLI context limit; leave native limits unchanged.
+
+AGY uses one generated lean user contract at its existing global instruction path, including the native-only routing policy and role-specific guidance: Neon emphasizes evidence, decomposition and independent acceptance; Helium emphasizes bounded execution and escalation of unresolved uncertainty. A top-level Helium session still owns acceptance and integration, while native leaf roles never delegate. The previous always-on `rules/neon.md` is retired rather than loaded alongside it. Native role prompts, project instructions, permissions and model allocation are unchanged. This is a static harness projection, not a model selector: manual Carbon and unknown models also receive it. No startup hook, model switching or additional overlay is necessary for the supported allocation.
+
+The current native hook API provides session-start injection, but that is not a replacement for native global instructions and does not establish effective child identity. Start a fresh conversation after syncing; verify the old owned rule is retired. Compare matched tasks in the same model, effort, revision and tools against the previous normal contract; assess accepted work, scope violations, retries, wall time and actual subscription quota per accepted task. No live quality or throughput improvement is asserted by this change.
 
 See [Antigravity native tiers](antigravity-native.md) for the native model-selection limitation and runtime checks.
 
@@ -73,7 +78,7 @@ If hook commands change, review/trust them in Codex's `/hooks`; changing the sel
 
 **Change profiles by starting a fresh conversation without inherited history.** In-session model changes do not replace the selected contract. Startup/resume/clear/compaction/fork events can reload according to the reported model, but hooks cannot erase earlier messages or summaries. Resuming, forking, switching models, or spawning a child with inherited context is therefore not proof that the old contract is absent. A hidden provider fallback is also not observable here. Do not use this mechanism as a security boundary.
 
-Other harnesses retain their normal adapters. A harness that imports Claude hooks may additionally receive the normal contract if it reports a nonmatching model; the selector never guesses that an alias is Opus. `sbx` deliberately imports neither normal user hooks/settings nor the Codex override, so its private home retains the normal contract. Skills and project instructions can add their own context independently.
+Other harnesses retain their normal adapters except Antigravity, which uses its static lean projection. A harness that imports Claude hooks may additionally receive the normal contract if it reports a nonmatching model; the selector never guesses that an alias is Opus. `sbx` deliberately imports neither normal user hooks/settings nor the Codex override, so its private home retains the normal contract. Skills and project instructions can add their own context independently.
 
 ## Verify
 

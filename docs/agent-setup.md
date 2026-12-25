@@ -322,7 +322,7 @@ For Pi's full terminal UI and resumable sessions, use
 Sol/medium, offers an OpenAI-only model picker without Astra, and uses guarded
 native Pi lanes: Luna/medium scout and mechanic and Sol/medium worker and
 expert, with no god tier or automatic escalation. The batch helper
-below remains useful for one-shot jobs and retains its Sol/medium pins.
+below remains useful for one-shot jobs with one chosen model and effort.
 
 `pi-codex-api` runs a Pi SDK coding job on OpenAI's ordinary Responses API. It
 uses the same `CODEX_API_KEY` vault entry as `codex-api`, but this API route is
@@ -334,6 +334,8 @@ uses the subscription's Codex allowance rather than the API grant.
 ```sh
 vault set CODEX_API_KEY
 pi-codex-api 'Review and fix the failing tests'
+pi-codex-api --model gpt-6-luna 'Rename the helper and update its callers'
+pi-codex-api --effort high 'Simplify the parser'
 pi-codex-api
 ```
 
@@ -345,8 +347,12 @@ the installed generation's complete inventory against its release receipt and
 performs an offline SDK/policy preflight before unlocking vault. It never
 installs packages or accepts a mutable runtime selector.
 
-The parent and native workers use `openai/gpt-6.2-sol` at `medium` effort. This
-initial profile fixes both settings and rejects `--model` and `--effort`.
+The parent and native workers use `openai/gpt-6.2-sol` at `medium` effort unless
+`--model` and `--effort` say otherwise. Both flags apply to the workers too, so a
+job on a cheap model never calls a more expensive one. The model must be a direct OpenAI
+GPT reasoning model in the pinned runtime's catalog, which
+`pi-codex-api-interactive --list-models` prints without opening vault, and it must
+support the effort. The preflight refuses anything else before it unlocks vault.
 Use `--` before literal dash-prefixed prompt words, such as
 `pi-codex-api -- 'Explain --help'`.
 Delegation uses one native `pi-codex-api-worker` role, runs in the foreground,
