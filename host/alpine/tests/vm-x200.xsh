@@ -126,7 +126,7 @@ proc set_up(test: Test, answers: List[Answer], minutes: Int) -> Result[Unit, Err
 proc type_command(rig: guest.Rig, command: Str, answers: List[Answer], minutes: Int) -> Result[Int, Error] {
   let started = time.monotonic()?
   let offset = said(rig)?
-  guest.send(rig, f"{command}; echo ENDED=$?.")?
+  guest.send(rig, f"{command}; echo EN\"\"DED=$?.")?
   let ended = converse(rig, offset, answers + [Answer(prompt: "josh@homevm) password: ", reply: PASSWORD)], ["ENDED=0.", "ENDED=1.", "ENDED="], minutes)?
   say(f"{(time.monotonic()? - started) / 1000000000}s, status {if ended == 2 { "other" } else { f"{ended}" }}: {command}")?
   Ok(ended)
