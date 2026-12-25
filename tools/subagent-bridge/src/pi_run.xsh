@@ -14,7 +14,13 @@ export type Host = {pid: Int?, output: Str?, errors: Str?, started_at: Str?}
 ## What a Pi record says about its session.
 export type PiState = {state: Str, text: Str?, error: Any, usage: Map[Any]}
 
-type Lane = {worktree: Str, state_directory: Path}
+## A Pi record that belongs to a worktree.
+export type Owned = {lane: lane_git.Lane, record: Map[Any]}
+
+## The state of a Pi record's session, and the result of a run that has ended.
+export type Standing = {state: Str, result: Map[Any]?}
+
+type Asked = {channel: Path, question: Question}
 
 const PI_ID = rx"^ses_[a-zA-Z0-9_-]+$"
 const RECORD_ID = rx"^ses_[a-f0-9]{32}$"
@@ -23,26 +29,11 @@ const SEGMENT = rx"^[A-Za-z0-9._-]+$"
 const UNSAFE = rx"[^A-Za-z0-9._-]+"
 const OUTER_DASHES = rx"^-+|-+$"
 const TEXT_LIMIT = 5000
+const MESSAGE_LIMIT = 65536
 const REASONS = ["need_decision", "interview_request", "progress_update"]
 
 pure refuse(condition: Bool, message: Str) -> Result[Unit, Error] {
   if condition { Err(PiError.Invalid(message)) } else { Ok() }
-}
-
-# A Pi worker runs only in a linked worktree directly under <repo>/.work/wt.
-proc lane_of(cwd: Str) -> Result[Lane, Error] {
-  refuse(cwd.trim() == "" or records.units(cwd) > 4096, "cwd must be nonempty and at most 4096 characters")?
-  let input = path.absolute(fp"{cwd}")?.normalize()
-  let missing = PiError.Invalid(f"not a Git worktree: {input}")
-  let real = input.resolve() ?? { |_| return Err(missing) }
-  let answers = lane_git.read(real, ["rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir", "--git-dir"]) ?? { |_| return Err(missing) }
-  let places = [fp"{line}".resolve()? for line in answers.split("\n")]
-  refuse(places.len() != 3, missing.message)?
-  let common = places[1]
-  refuse(real != places[0], "cwd must be the worktree root, not a subdirectory")?
-  refuse(common == places[2], "Refusing the primary worktree")?
-  refuse(real.parent() != common.parent() / ".work" / "wt", "Worker worktrees must be immediate children of <repo>/.work/wt/")?
-  Ok(Lane(worktree: real.display(), state_directory: common.parent() / ".work" / "worker-bridge"))
 }
 
 ## The first damaged Pi record of a state directory. A Pi session's liveness is settled against all of them, so one hides the state of every other.
@@ -94,29 +85,38 @@ pure costs_of(tokens: Any) -> Map[Any] {
   {tokens: tokens, cost_reported_usd: if reported { usd } else { null }, cost_estimated_usd: if reported { null } else { usd }}
 }
 
-pure without_result(state: Str) -> PiState {
-  PiState(state:, text: null, error: null, usage: costs_of(null))
-}
-
-## The state of a Pi session, refusing a record that belongs to another worktree or model.
-export proc status(cwd: Str, id: Str, target: session_record.Target, damaged: Str?) -> Result[PiState, Error] {
+## Reads the record of a Pi session, refusing one that belongs to another worktree or model.
+export proc owned(cwd: Str, id: Str, target: session_record.Target) -> Result[Owned, Error] {
   refuse(records.units(id) > 128, "session_id must be nonempty and at most 128 characters")?
   refuse(!PI_ID.matches(id), "Invalid Pi session ID")?
-  let lane = lane_of(cwd)?
+  let lane = lane_git.worker_lane(cwd)?
   refuse(!RECORD_ID.matches(id), "Invalid Pi session ID")?
   let record = records.read(lane.state_directory / f"{id}.pi.json")?.require(Map[Any])?
   refuse(records.field(record, "id") != id or records.field(record, "cwd") != lane.worktree, "Pi worker session/worktree mismatch")?
   let model = records.field(record, "model").require(Map[Any])?
   let same = records.field(model, "id") == target.model and records.field(model, "providerID") == target.provider and records.field(model, "variant") == target.effort
   refuse(!same, "Session ownership, worktree, or model mismatch; refusing to act")?
-  refuse(damaged != null, damaged ?? "")?
-  return Ok(without_result("blocked_transition")) when records.field(record, "admitting") == true
-  return Ok(without_result("blocked_admission")) when records.field(record, "run") == null
+  Ok(Owned(lane:, record:))
+}
+
+## The state of a Pi record's session, with the result of a run that has ended.
+export proc standing(record: Map[Any]) -> Standing {
+  return Standing(state: "blocked_transition", result: null) when records.field(record, "admitting") == true
+  return Standing(state: "blocked_admission", result: null) when records.field(record, "run") == null
   let ran = records.object(record["run"]) ?? {}
-  return Ok(without_result("running")) when alive(ran)
-  let result = result_of(ran) ?? { |_| return Ok(without_result("unknown_or_interrupted")) }
+  return Standing(state: "running", result: null) when alive(ran)
+  let result = result_of(ran) ?? { |_| return Standing(state: "unknown_or_interrupted", result: null) }
+  Standing(state: records.text(result, "state") ?? "", result:)
+}
+
+## How a Pi session stands, refusing a record that belongs to another worktree or model.
+export proc status(cwd: Str, id: Str, target: session_record.Target, damaged: Str?) -> Result[PiState, Error] {
+  let found = owned(cwd, id, target)?
+  refuse(damaged != null, damaged ?? "")?
+  let stands = standing(found.record)
+  guard let result = stands.result else { return Ok(PiState(state: stands.state, text: null, error: null, usage: costs_of(null))) }
   let text = records.field(result, "text").require(Str?)?
-  Ok(PiState(state: records.text(result, "state") ?? "", text: if (text ?? "") == "" { null } else { records.tail(text ?? "", TEXT_LIMIT) },
+  Ok(PiState(state: stands.state, text: if (text ?? "") == "" { null } else { records.tail(text ?? "", TEXT_LIMIT) },
              error: records.field(result, "error"), usage: costs_of(records.field(result, "usage"))))
 }
 
@@ -176,19 +176,39 @@ proc question(channel: Path, id: Str, now: Int) -> Result[Question?, Error] {
               expires_at: if expires == null { null } else { records.iso(expires)? }))
 }
 
-## The unanswered questions of a Pi session, oldest first.
-export proc questions(host: Host, now: Int) -> Result[List[Question], Error] {
+proc unanswered(host: Host, now: Int) -> Result[List[Asked], Error] {
   let id = run_id(host)
   return Ok([]) when id == null
   let prefix = f"{safe_name(id)}-"
-  var found: List[Question] = []
+  var found: List[Asked] = []
   for channel in fs.children(channels()?) ?? { |_| return Ok([]) } {
     continue when channel.kind != "dir" or !channel.name.starts_with(prefix)
     for entry in fs.children(channel.path / "requests") ?? { |_| continue } {
       continue when !entry.name.ends_with(".json")
       let asked = question(channel.path, entry.name[..-5], now)?
-      if asked != null { found += [asked] }
+      if asked != null { found += [Asked(channel: channel.path, question: asked)] }
     }
   }
+  Ok(found)
+}
+
+## The unanswered questions of a Pi session, oldest first.
+export proc questions(host: Host, now: Int) -> Result[List[Question], Error] {
+  let found = [asked.question for asked in unanswered(host, now)?]
   Ok(found |> sort-by { |asked| f"{asked.created_at ?? ""} {asked.id}" })
+}
+
+## Answers a question of a Pi session and returns when it did.
+export proc answer(host: Host, id: Str, message: Str, now: Int) -> Result[Str, Error] {
+  refuse(message.trim() == "" or message.byte_len() > MESSAGE_LIMIT, "Reply must be non-empty and at most 64 KiB")?
+  let answered_at = records.iso(now)?
+  for asked in unanswered(host, now)? {
+    continue when asked.question.id != id
+    lane_git.make_private(asked.channel, p"replies")?
+    with replies = fs.open_root(asked.channel / "replies")? {
+      replies.write_atomic(fp"{id}.json".require()?, json.encode({type: "subagent.supervisor.reply", requestId: id, message, repliedAt: answered_at})?, mode: 0o600)?
+    }
+    return Ok(answered_at)
+  }
+  Err(PiError.Invalid(f"No pending question for this session: {id}"))
 }

@@ -4,8 +4,8 @@
 export type Activity = {pid: Int, command: Str, running_ms: Int}
 ## A recorded worker process.
 export type Run = {pid: Int, output: Str, errors: Str, started_at: Str, proc_start: Str?}
-## A live process.
-export type Row = {pid: Int, parent: Int, running_ms: Int, command: Str}
+## A live process. The host may not say its group.
+export type Row = {pid: Int, parent: Int, group: Int?, running_ms: Int, command: Str}
 
 const COMMAND_LIMIT = 160
 # The run's process only waits for the worker, its child; `codex_worker.xsh` writes the first text into its command, and `fx.ts` starts the others.
@@ -19,7 +19,7 @@ const CONTROL = rx"[\x00-\x1F\x7F-\x9F]"
 ## Every process except those that have exited and wait to be reaped; empty when the host does not say.
 export proc rows() -> List[Row] {
   let listed = process.list() ?? { |_| return [] }
-  [Row(pid: entry.pid, parent: entry.parent_pid, running_ms: entry.runtime_seconds * 1000, command: entry.argv)
+  [Row(pid: entry.pid, parent: entry.parent_pid, group: entry.pgrp, running_ms: entry.runtime_seconds * 1000, command: entry.argv)
    for entry in listed if !entry.status.starts_with("Z")]
 }
 

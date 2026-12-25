@@ -11,9 +11,9 @@ proc node() -> Str {
   }
 }
 
-## The words that run one operation of `cli.ts`.
-export proc argv(operation: Str) -> List[Str] {
-  [node(), "--experimental-strip-types", (source.parent() / "cli.ts").display(), operation]
+## The words that run one of the bridge's Node programs with an operand.
+export proc argv(operand: Str, program = "cli.ts") -> List[Str] {
+  [node(), "--experimental-strip-types", (source.parent() / program).display(), operand]
 }
 
 ## The caller's environment without the module path of the bridge's own XSH programs, which a worker must not inherit.
