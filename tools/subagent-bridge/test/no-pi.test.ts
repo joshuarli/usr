@@ -85,10 +85,9 @@ printf '%s\\n' '{"type":"item.completed","item":{"type":"agent_message","text":"
     const scope = join(root, "scope.json"), brief = join(root, "brief")
     writeFileSync(scope, JSON.stringify({ base_revision: git("rev-parse", "HEAD"), writable_paths: ["README"], acceptance_proof: "fixture proof", attempt_limit: 2, stop_on: "scope expansion" }))
     writeFileSync(brief, "Perform fixture task")
-    const cliText = (...args: string[]) => execFileSync(process.execPath, ["--import", hook, join(source, "cli.ts"), ...args], {
+    const cli = (...args: string[]) => JSON.parse(execFileSync(process.execPath, ["--import", hook, join(source, "cli.ts"), ...args], {
       encoding: "utf8", timeout: 15000, env: { PATH: bin + ":/usr/bin:/bin", HOME: home, TMPDIR: root, USR_ADMISSION: "off" },
-    })
-    const cli = (...args: string[]) => JSON.parse(cliText(...args))
+    }))
     assert.ok(cli("policy").tiers)
     const started = cli("start", cwd, "fixture", "worker", scope, brief)
     assert.equal(started.backend, "codex")
@@ -105,9 +104,6 @@ printf '%s\\n' '{"type":"item.completed","item":{"type":"agent_message","text":"
     assert.match(launched, /--enable\ngoals\n/)
     assert.doesNotMatch(launched, /--ignore-user-config/)
     assert.match(launched, /call create_goal with the required acceptance proof as its objective/)
-    assert.equal(cli("inspect", root, started.session_id).execution_state, "succeeded")
-    assert.equal(cliText("watch", "--state", root, started.session_id).trim(), "succeeded")
-    assert.ok(cli("campaign", "list", "--json", root).some((job: { id: string }) => job.id === started.session_id))
     cli("resume", cwd, started.session_id, brief)
     assert.equal((await wait()).state, "succeeded")
     assert.match(readFileSync(join(root, "args"), "utf8"), /resume\nfixture-thread/)

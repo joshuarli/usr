@@ -58,13 +58,16 @@ export pure outside(paths: List[Str], writable: List[Str]) -> List[Str] {
   }
 }
 
+## The commit a worktree is on.
+export proc head_of(cwd: Path) -> Result[Str, Error] {
+  read(cwd, ["rev-parse", "HEAD"])
+}
+
 ## Compares a writer's HEAD with its base revision and admitted branch.
-export proc lane_head(cwd: Path, base: Str, lane_branch: Str?) -> Result[LaneHead, Error] {
-  let head = read(cwd, ["rev-parse", "HEAD"])?
+export proc lane_head(cwd: Path, head: Str, base: Str, lane_branch: Str?) -> Result[LaneHead, Error] {
+  return Ok(LaneHead(head:, commits_since_base: 0, drift: null)) when head == base
   let commits_since_base = read(cwd, ["rev-list", "--count", f"{base}..{head}"])?.parse_int()?
-  let drift = if head == base {
-    null
-  } else if lane_branch == null or lane_branch == "" {
+  let drift = if lane_branch == null or lane_branch == "" {
     "no admitted branch; HEAD must equal base"
   } else if current_branch(cwd)? != lane_branch {
     f"current branch differs from admitted branch {lane_branch}"

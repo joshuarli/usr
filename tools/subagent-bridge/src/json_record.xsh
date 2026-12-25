@@ -1,0 +1,81 @@
+##! Reads JSON records that another process wrote and that may be damaged, with the limits the bridge's TypeScript server applies.
+
+## A file that is absent, or that cannot be read; the message is the one the server gives.
+export error FileError = Missing | Unreadable
+
+const ASTRAL = rx"[\x{10000}-\x{10FFFF}]"
+
+## Reads a text file; bytes that are not UTF-8 become replacement characters.
+export proc read_file(location: Path) -> Result[Str, Error] {
+  match location.read_bytes() {
+    Ok(content) => Ok(content.decode_lossy())
+    Err(failure) => Err(match failure.errno ?? 0 {
+      2 => FileError.Missing(f"ENOENT: no such file or directory, open '{location}'")
+      13 => FileError.Unreadable(f"EACCES: permission denied, open '{location}'")
+      20 => FileError.Unreadable(f"ENOTDIR: not a directory, open '{location}'")
+      21 => FileError.Unreadable("EISDIR: illegal operation on a directory, read")
+      else => FileError.Unreadable(failure.message)
+    })
+  }
+}
+
+## Reads one JSON document.
+export proc read(location: Path) -> Result[Any, Error] {
+  json.decode(read_file(location)?)
+}
+
+## The value as a JSON object, or null when it is anything else.
+export pure object(value: Any) -> Map[Any]? {
+  value.require(Map[Any]) ?? null
+}
+
+## A member of an object, or null when it is absent.
+export pure field(record: Map[Any], name: Str) -> Any {
+  record.get(name) ?? null
+}
+
+## A member of an object when it is text, or null.
+export pure text(record: Map[Any], name: Str) -> Str? {
+  field(record, name).require(Str) ?? null
+}
+
+## A member of an object when it is an integer, or null.
+export pure integer(record: Map[Any], name: Str) -> Int? {
+  field(record, name).require(Int) ?? null
+}
+
+## The length in UTF-16 units, which is how the server counts characters.
+export pure units(value: Str) -> Int {
+  ASTRAL.replace(value, with: "xx").count_chars()
+}
+
+## The start of a text, at most limit UTF-16 units long and never ending inside a character.
+export pure head(value: Str, limit: Int) -> Str {
+  let cut = value[..limit]
+  var excess = units(cut) - limit
+  return cut when excess <= 0
+  var kept = cut.count_chars()
+  while excess > 0 {
+    kept -= 1
+    excess -= units(cut[kept..kept + 1])
+  }
+  cut[..kept]
+}
+
+## The end of a text, at most limit UTF-16 units long and never starting inside a character.
+export pure tail(value: Str, limit: Int) -> Str {
+  let cut = value[-limit..]
+  var excess = units(cut) - limit
+  return cut when excess <= 0
+  var dropped = 0
+  while excess > 0 {
+    excess -= units(cut[dropped..dropped + 1])
+    dropped += 1
+  }
+  cut[dropped..]
+}
+
+## An epoch time in milliseconds as the bridge's records write it.
+export proc iso(epoch_ms: Int) -> Result[Str, Error] {
+  time.format_ms(epoch_ms, "%Y-%m-%dT%H:%M:%S.%3NZ", utc: true)
+}

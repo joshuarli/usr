@@ -1,19 +1,19 @@
 import { piAdapter } from "./harness-fixtures.ts"
 import test, { after } from "node:test"
 import assert from "node:assert/strict"
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { makeWorkerBridge } from "./harness-fixtures.ts"
 import { processStartTime } from "../src/process-run.ts"
 import { makeHybridBridge } from "./harness-fixtures.ts"
-import { fallbackNotice, inspectSession, inspectStored, type Snapshot } from "../src/inspect.ts"
+import { fallbackNotice, inspectSession, type Snapshot } from "../src/inspect.ts"
 import { ROOT_PLANS, type PiSelection } from "../src/policy.ts"
 import type { Session } from "../src/session.ts"
 import { usageRecord } from "../src/usage-record.ts"
 import { optionalPiAdapter } from "../src/optional-pi.ts"
 import { activeWorktreeOwner, claimWorktree, ensureWorktree } from "../src/worktree-lease.ts"
 import {
-  CODEX_PIN, PI_MODEL, PI_ID, Scratch, git, codexLane, codexResultLines, migrate, piSession, piSuccess, realDeps, runFor, sessionId, toolQueued,
+  CODEX_PIN, PI_MODEL, PI_ID, Scratch, git, codexLane, codexResultLines, inspectStored, migrate, piSession, piSuccess, realDeps, runFor, sessionId, toolQueued,
   treeOf, unusedApi, writeLog, writePiChild, writeSession, type Repo,
 } from "./worker-fixtures.ts"
 
@@ -54,17 +54,6 @@ test("a live Codex process with a terminal receipt is running", async () => {
   assert.equal(snapshot.last_assistant_text, null)
   assert.equal(snapshot.last_event, "shell_command: Build")
   assert.equal(snapshot.pid, pid)
-})
-
-test("inspection can omit live worktree scans and reads them after completion", async () => {
-  const repo = scratch.repo(), pid = scratch.alive()
-  const id = codexLane(repo, 91, pid, [receipt])
-  const live = await inspectStored(repo.directory, id, realDeps(), { omitRunningWorktree: true })
-  assert.equal(live.changed_paths, "unknown")
-  assert.equal(live.head_on_lane, "unknown")
-  await scratch.stop(pid)
-  const done = await inspectStored(repo.directory, id, realDeps(), { omitRunningWorktree: true })
-  assert.deepEqual(done.changed_paths, [])
 })
 
 test("a live Pi host with a terminal receipt is running", async () => {
@@ -208,15 +197,6 @@ test("a Pi host that is alive is running whatever its receipt says, and its rece
   assert.equal((await bridge.status(repo.cwd, PI_ID)).state, "succeeded")
   writePiChild(repo, pid)
   assert.equal((await bridge.status(repo.cwd, PI_ID)).state, "unknown_or_interrupted")
-})
-
-test("inspecting a repository without a state directory creates nothing", async () => {
-  const repo = scratch.repo()
-  const missing = join(repo.root, ".work", "no-such-state")
-  const snapshot = await inspectStored(missing, "usrw_01234567-89ab-cdef-0123-456789abcdef", realDeps())
-  assert.equal(snapshot.execution_state, "unknown")
-  assert.match(String(snapshot.reason), /no session record at/)
-  assert.equal(existsSync(missing), false)
 })
 
 test("worker_status advances and releases a terminal lease, which inspection alone never does", async () => {

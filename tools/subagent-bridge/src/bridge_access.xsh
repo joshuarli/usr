@@ -23,7 +23,8 @@ proc native_parent() -> Str? {
   "Native-only"
 }
 
-proc require_parent() -> Result[Unit, Error] {
+## Refuses every bridge command to a session that must use its harness's native subagents.
+export proc require_parent() -> Result[Unit, Error] {
   guard let parent = native_parent() else { return Ok() }
   Err(AccessError.Refused(if parent == "Devin" {
     "Devin sessions cannot use subagent-bridge; use Devin native subagents in both free and Fusion modes"

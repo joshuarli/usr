@@ -14,7 +14,7 @@ import type { PiSelection, RootPlan } from "./policy.ts"
 import { isRecord } from "./scope.ts"
 import { HARNESS_IDS, HARNESS_LABELS } from "./harnesses.ts"
 import {
-  STEER_LIMIT, TURN_LIMIT_CONTINUATIONS, admittedEffort, admittedModel, backendOf, decodeSession, targetOf, processTarget,
+  STEER_LIMIT, TURN_LIMIT_CONTINUATIONS, admittedEffort, admittedModel, backendOf, targetOf, processTarget,
   type FxFallbackPlan, type ProcessExecution, type ProcessTarget, type Session,
 } from "./session.ts"
 import type { Effort, Tier } from "./tier-policy.ts"
@@ -125,7 +125,6 @@ export type Known = { observation: Observation; blocked?: { state: string; notic
 type Route = { model: string | PiSelection; effort: Effort }
 type Worktree =
   | { kind: "read"; head: string; changed_paths: string[]; out_of_scope_paths: string[] }
-  | { kind: "omitted" }
   | { kind: "unreadable"; reason: string }
 export type Inspection = {
   observed_at: string
@@ -422,8 +421,8 @@ function routeOf(s: Session): Route {
   return { model: admittedModel(s), effort: admittedEffort(s) }
 }
 
-function compose(s: Session, observation: Observation, blocked?: Known["blocked"], omitRunningWorktree = false): Inspection {
-  const worktree: Worktree = omitRunningWorktree && attentionOf(observation.state) === "active" ? { kind: "omitted" } : readWorktree(s)
+function compose(s: Session, observation: Observation, blocked?: Known["blocked"]): Inspection {
+  const worktree = readWorktree(s)
   const clean = worktree.kind === "read" ? worktree.head === s.scope.base_revision && worktree.changed_paths.length === 0 : null
   const settled = blocked ?? settledState(s, observation, clean)
   const claim = acceptanceClaim(observation.final_text?.slice(-5000) ?? null)
@@ -440,10 +439,6 @@ function compose(s: Session, observation: Observation, blocked?: Known["blocked"
 
 export async function inspectSession(s: Session, directory: string, deps: InspectionDeps, known?: Known): Promise<Inspection> {
   return compose(s, known?.observation ?? await observeExecution(s, directory, deps), known?.blocked)
-}
-
-export function sessionPath(directory: string, id: string): string {
-  return join(directory, id + ".json")
 }
 
 function describe(error: unknown): string {
@@ -485,53 +480,10 @@ export function toSnapshot(i: Inspection): Snapshot {
   }
 }
 
-function unreadableSnapshot(id: string, raw: unknown, reason: string): Snapshot {
-  const record = isRecord(raw) ? raw : {}
-  const text = (value: unknown) => typeof value === "string" && value ? value : "unknown"
-  return {
-    observed_at: new Date().toISOString(), id, admitting_parent: "unknown", title: text(record.title), tier: "unknown", worktree: text(record.cwd),
-    base_revision: "unknown", head: "unknown", backend: text(record.backend), model: "unknown", effort: "unknown",
-    execution_state: "unknown", attention: "unknown", last_assistant_text: "unknown", error: reason, usage: "unknown", pid: "unknown",
-    last_activity: "unknown", last_event: "unknown", tool: null, pending_questions: [], changed_paths: "unknown", out_of_scope_paths: "unknown",
-    head_unchanged: "unknown", head_on_lane: "unknown", commits_since_base: "unknown", acceptance_claim: "unknown", stopped_on: "unknown", stop_condition_valid: "unknown", incomplete_reason: null, continuations: "unknown",
-    continuation_limit: TURN_LIMIT_CONTINUATIONS, attempt_extensions: "unknown", steers: "unknown", steer_limit: STEER_LIMIT, pending_steer: null, last_steer: null,
-    fallback_reason: "unknown", fallback_notice: "unknown", fallback_detail: "unknown", reason,
-    owner_id: null, owner_generation: null, owner_active: "unknown",
-  }
-}
-
 const TERMINAL_RELEASE_STATES = new Set(["succeeded", "failed", "turn_limit", "cancelled", "canceled", "interrupted", "timed_out"])
 
 export function releaseOwnTerminalLease(directory: string, session: Session, state: string): void {
   if (!TERMINAL_RELEASE_STATES.has(state)) return
   if (session.execution.kind === "process" && session.execution.executor === "fx" && !fxChildren(session.execution.run).quiescent) return
   if (activeWorktreeOwner(directory, session.cwd) === session.id) releaseWorktree(directory, session.cwd, session.id)
-}
-
-export async function inspectStored(directory: string, id: string, deps: InspectionDeps, options?: { omitRunningWorktree?: boolean; settleLease?: boolean }): Promise<Snapshot> {
-  const path = sessionPath(directory, id)
-  let raw: unknown
-  try {
-    raw = JSON.parse(readFileSync(path, "utf8"))
-  } catch (error) {
-    const missing = error instanceof Error && "code" in error && error.code === "ENOENT"
-    return unreadableSnapshot(id, undefined, missing ? "no session record at " + path : "unreadable session record at " + path + ": " + describe(error))
-  }
-  let session: Session
-  try {
-    if (!isRecord(raw) || typeof raw.cwd !== "string") throw new Error("Invalid persisted worker session")
-    session = decodeSession(raw, raw.cwd, id)
-  } catch (error) {
-    return unreadableSnapshot(id, raw, describe(error))
-  }
-  let observation: Observation
-  try {
-    observation = await observeExecution(session, directory, deps)
-  } catch (error) {
-    observation = withheld("unknown", describe(error), path)
-  }
-  if (options?.settleLease) {
-    try { releaseOwnTerminalLease(directory, session, observation.state) } catch { /* inspection reports the run even when its lease cannot be released */ }
-  }
-  return toSnapshot(compose(session, observation, undefined, options?.omitRunningWorktree))
 }

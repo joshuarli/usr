@@ -31,7 +31,6 @@ tools/subagent-bridge/src/tier-profile.ts
 tools/subagent-bridge/src/admission.ts
 tools/subagent-bridge/src/bounded-log.ts
 tools/subagent-bridge/src/bridge.ts
-tools/subagent-bridge/src/campaign.ts
 tools/subagent-bridge/src/cli.ts
 tools/subagent-bridge/src/codex-scout.ts
 tools/subagent-bridge/src/codex.ts
@@ -66,7 +65,6 @@ tools/subagent-bridge/src/steer-deadline.ts
 tools/subagent-bridge/src/tier-policy.ts
 tools/subagent-bridge/src/token-pass.ts
 tools/subagent-bridge/src/usage-record.ts
-tools/subagent-bridge/src/watch.ts
 tools/subagent-bridge/src/worker-env.ts
 tools/subagent-bridge/src/worktree-lease.ts
 
@@ -75,8 +73,6 @@ tools/subagent-bridge/test/admission.test.ts
 tools/subagent-bridge/test/bounded-log.test.ts
 tools/subagent-bridge/test/bridge-fixture.ts
 tools/subagent-bridge/test/bridge.test.ts
-tools/subagent-bridge/test/campaign-missing-worktree.test.ts
-tools/subagent-bridge/test/campaign.test.ts
 tools/subagent-bridge/test/cli.test.ts
 tools/subagent-bridge/test/codex.test.ts
 tools/subagent-bridge/test/commands.test.ts
@@ -90,7 +86,6 @@ tools/subagent-bridge/test/harness-fixtures.ts
 tools/subagent-bridge/test/harness-runtime.test.ts
 tools/subagent-bridge/test/harnesses.test.ts
 tools/subagent-bridge/test/hybrid.test.ts
-tools/subagent-bridge/test/inspect-cli.test.ts
 tools/subagent-bridge/test/inspect.test.ts
 tools/subagent-bridge/test/integration.test.ts
 tools/subagent-bridge/test/native-delegation.test.ts
@@ -107,12 +102,12 @@ tools/subagent-bridge/test/scope.test.ts
 tools/subagent-bridge/test/sdk-worker.test.ts
 tools/subagent-bridge/test/server.test.ts
 tools/subagent-bridge/test/session.test.ts
+tools/subagent-bridge/test/snapshot-parity.test.ts
 tools/subagent-bridge/test/suite-isolation.mjs
 tools/subagent-bridge/test/tier-fixtures.ts
 tools/subagent-bridge/test/tier-policy.test.ts
 tools/subagent-bridge/test/types.test.ts
 tools/subagent-bridge/test/usage-record.test.ts
-tools/subagent-bridge/test/watch.test.ts
 tools/subagent-bridge/test/worker-env.test.ts
 tools/subagent-bridge/test/worker-fixtures.ts
 tools/subagent-bridge/test/worktree-lease.test.ts

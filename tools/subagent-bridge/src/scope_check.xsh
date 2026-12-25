@@ -1,6 +1,7 @@
 ##! Checks a lane the bridge did not admit, such as a harness-native subagent, against its scope.
 
 use bridge_access
+use json_record as records
 use lane_git
 
 error ScopeError = Usage | Invalid
@@ -11,7 +12,6 @@ type Report = {head: Str, branch: Str?, commits_since_base: Int, head_on_lane: B
 const USAGE = "usage: subagent-bridge scope-check CWD SCOPE_JSON_FILE [BRANCH]"
 const NATIVE_ID = rx"^usrn_[a-f0-9-]{36}$"
 const REVISION = rx"^[0-9a-f]{40}$"
-const ASTRAL = rx"[\x{10000}-\x{10FFFF}]"
 const TITLE_LIMIT = 100
 const REPORT_ORDER = ["head", "branch", "commits_since_base", "head_on_lane", "drift", "changed_paths", "out_of_scope_paths", "in_scope"]
 const LANE_ORDER = ["id", "kind", "cwd", "branch", "scope", "title", "registered_at", "last_scope_check"]
@@ -20,21 +20,8 @@ proc absolute(text: Str) -> Result[Path, Error] {
   Ok(path.absolute(fp"{text}")?.normalize())
 }
 
-proc read_file(location: Path) -> Result[Str, Error] {
-  match location.read_bytes() {
-    Ok(content) => Ok(content.decode_lossy())
-    Err(failure) => Err(ScopeError.Invalid(match failure.errno ?? 0 {
-      2 => f"ENOENT: no such file or directory, open '{location}'"
-      13 => f"EACCES: permission denied, open '{location}'"
-      20 => f"ENOTDIR: not a directory, open '{location}'"
-      21 => "EISDIR: illegal operation on a directory, read"
-      else => failure.message
-    }))
-  }
-}
-
 proc read_json(location: Path) -> Result[Any, Error] {
-  let text = read_file(location)?
+  let text = records.read_file(location)?
   Ok(json.decode(text) ?? { |failure| return Err(ScopeError.Invalid(f"{location}: {failure.message}")) })
 }
 
@@ -52,7 +39,8 @@ proc admitted_branch(cwd: Path, given: Str?) -> Result[Str?, Error] {
 }
 
 proc check(cwd: Path, scope: Scope, branch: Str?) -> Result[Report, Error] {
-  let lane = lane_git.lane_head(cwd, scope.base, admitted_branch(cwd, branch)?)?
+  let admitted = admitted_branch(cwd, branch)?
+  let lane = lane_git.lane_head(cwd, lane_git.head_of(cwd)?, scope.base, admitted)?
   let changed_paths = lane_git.changes(cwd, scope.base)?
   let out_of_scope_paths = lane_git.outside(changed_paths, scope.writable)
   let head_on_lane = lane.drift == null
@@ -93,17 +81,13 @@ proc new_id() -> Result[Str, Error] {
   Ok(f"usrn_{hex[0..8]}-{hex[8..12]}-{hex[12..16]}-{hex[16..20]}-{hex[20..32]}")
 }
 
-pure utf16_length(text: Str) -> Int {
-  ASTRAL.replace(text, with: "xx").count_chars()
-}
-
 proc register(cwd: Path, scope: Any, title: Str, branch: Str?) -> Result[Int, Error] {
   let _ = scope_fields(scope)?
-  return Err(ScopeError.Invalid("Invalid native lane title")) when title.trim() == "" or utf16_length(title) > TITLE_LIMIT
+  return Err(ScopeError.Invalid("Invalid native lane title")) when title.trim() == "" or records.units(title) > TITLE_LIMIT
   let id = new_id()?
   let lane: Map[Any] = {
     id, kind: "native", cwd: cwd.display(), branch: admitted_branch(cwd, branch)?, scope, title,
-    registered_at: time.format_ms(time.now(), "%Y-%m-%dT%H:%M:%S.%3NZ", utc: true)?, last_scope_check: null,
+    registered_at: records.iso(time.now())?, last_scope_check: null,
   }
   save_lane(writable_state_directory(cwd)?, id, lane)?
   print $id

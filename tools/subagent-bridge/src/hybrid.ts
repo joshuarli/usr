@@ -695,7 +695,6 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
   }
   function statusResponse(i: Inspection, stateDirectory: string) {
     const s = i.session
-    if (i.worktree.kind === "omitted") throw new Error("Worktree inspection omitted")
     const read = i.worktree.kind === "read" ? i.worktree : null
     const head_unchanged = read ? read.head === s.scope.base_revision : "unknown"
     const lane = read ? laneHead(s) : { head_on_lane: "unknown" as const, commits_since_base: "unknown" as const }

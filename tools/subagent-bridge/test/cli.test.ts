@@ -16,8 +16,8 @@ test("Devin cannot use bridge CLI or MCP entrypoints, including global-switch re
     const fixture = bridgeFixture({ ...HARNESS_SWITCHES, "subagent-bridge": enabled })
     try {
       const env = { ...process.env, AI_AGENT: "codex_1.0_agent", USR_DEVIN_NATIVE: "1" }
-      for (const args of [[], ["--help"], ["policy"], ["--bridge-schemas"], ["inspect"],
-        ["watch"], ["cancel"], ["worker_cancel"], ["mcp"], ["start"], ["--bridge-dispatch", "not json"]]) {
+      for (const args of [[], ["--help"], ["policy"], ["--bridge-schemas"],
+        ["cancel"], ["worker_cancel"], ["mcp"], ["start"], ["--bridge-dispatch", "not json"]]) {
         const result = spawnSync(process.execPath, [fixture.cli, ...args], { env, encoding: "utf8", timeout: 2000 })
         assert.equal(result.status, 1, args.join(" "))
         assert.match(result.stderr, /Devin sessions cannot use subagent-bridge/, args.join(" "))
@@ -38,7 +38,7 @@ test("sticky native parents reject bridge entrypoints even in scoped worker proc
     try {
       for (const parent of ["opencode", "devin", "antigravity", "copilot", "unknown-parent"]) {
         const env = { ...process.env, USR_NATIVE_PARENT: parent, USR_SCOPED_WORKER: "1" }
-        for (const args of [["--help"], ["inspect"], ["cancel"], ["mcp"], ["--bridge-schemas"], ["--bridge-dispatch", "not json"]]) {
+        for (const args of [["--help"], ["cancel"], ["mcp"], ["--bridge-schemas"], ["--bridge-dispatch", "not json"]]) {
           const result = spawnSync(process.execPath, [fixture.cli, ...args], { env, encoding: "utf8", timeout: 2000 })
           assert.equal(result.status, 1, parent + ": " + args.join(" "))
           assert.match(result.stderr, /sessions cannot use subagent-bridge/)
@@ -71,11 +71,9 @@ test("native sessions expose no worker schemas and reject active commands before
     const schemas = spawnSync(process.execPath, [fixture.cli, "--bridge-schemas"], { env, encoding: "utf8", timeout: 2000 })
     assert.equal(schemas.status, 0, schemas.stderr)
     assert.deepEqual(JSON.parse(schemas.stdout), [])
-    for (const command of ["inspect", "watch", "cancel"]) {
-      const result = spawnSync(process.execPath, [fixture.cli, command], { env, encoding: "utf8", timeout: 2000 })
-      assert.match(result.stderr, new RegExp("usage: subagent-bridge " + command))
-      assert.doesNotMatch(result.stderr, /USR_DELEGATION=native/)
-    }
+    const cancel = spawnSync(process.execPath, [fixture.cli, "cancel"], { env, encoding: "utf8", timeout: 2000 })
+    assert.match(cancel.stderr, /usage: subagent-bridge cancel/)
+    assert.doesNotMatch(cancel.stderr, /USR_DELEGATION=native/)
   } finally { fixture.close() }
 })
 
@@ -86,7 +84,7 @@ test("disabled bridge refuses active commands before argument reads or provider 
     rmSync(join(disabled.source, "server.ts"))
     for (const args of [
       ["model-check", "/missing", "worker"], ["start"], ["resume"], ["steer"], ["reply"],
-      ["handoff"], ["status"], ["campaign", "wait"], ["owner", "resume"],
+      ["handoff"], ["status"], ["owner", "resume"],
       ["--bridge-dispatch", "not json"],
     ]) {
       const result = spawnSync(process.execPath, [disabled.cli, ...args], { encoding: "utf8", timeout: 2000 })
@@ -97,9 +95,6 @@ test("disabled bridge refuses active commands before argument reads or provider 
     const policy = spawnSync(process.execPath, [disabled.cli, "policy"], { encoding: "utf8", timeout: 2000 })
     assert.equal(policy.status, 0, policy.stderr)
     assert.equal(JSON.parse(policy.stdout).harnesses["subagent-bridge"], false)
-    const inspect = spawnSync(process.execPath, [disabled.cli, "inspect"], { encoding: "utf8", timeout: 2000 })
-    assert.match(inspect.stderr, /usage: subagent-bridge inspect/)
-    assert.doesNotMatch(inspect.stderr, /is disabled/)
   } finally { disabled.close() }
 })
 
