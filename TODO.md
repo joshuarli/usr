@@ -20,16 +20,6 @@ Next: 261
 - **Effort:** M
 - **Blocked by:** hardware: disposable macOS arm64 host or VM for the macOS apply lifecycle since a scratch-HOME run mutates the real brew prefix and launchd session
 
-### USR-232 · P2 · Two offline XSH suites fail on hosted macOS because a program is missing
-
-- **Area:** Sync · macOS tests
-- **Where:** tools/sync/test_xsh_ownership.xsh; tools/sync/test_xsh_tools_pi.xsh; tools/sync/sync.xsh (the parallel probe stage behind `plan` and `doctor`); tools/sync/sync_omp.xsh (`signature`, `probe`)
-- **Problem:** The `offline (xcode-27)` job of "Verify Pi offline setup and bridge" failed `xsh-ownership` (7 cases) and `xsh-tools-pi` (the uninstall case) at 157f351d on 2026-12-19 with `sync: No such file or directory (os error 2)`; it has not been rerun on a later XSH pin. The current pin names a program that `doctor` cannot start (test `test_doctor_names_a_program_it_cannot_start`). On Linux neither that run's runtime nor the current one prints the reported text for a program that cannot start, though a redirect into a missing directory does, so the macOS cause is unknown. Separately, from reading the code, the OMP probe discards a failure to start `openssl` and reports only that OMP needs installation.
-- **Recommendation:** Rerun the macOS offline job on the current pin. If it still fails, find the failing call on a macOS host, then supply what it lacks or report it as absent. Make the OMP probe name `openssl` when it cannot start it. Acceptance: both suites pass in the macOS offline job, and each probe of `plan` and `doctor` names a program it cannot start.
-- **Fix with:** root-cause
-- **Effort:** S
-- **Blocked by:** hardware: a macOS arm64 host to reproduce the spawn failure
-
 ### USR-250 · P2 · Threadripper writes about 3.1 TB to its disk each day
 
 - **Area:** Hosts · Threadripper
@@ -116,6 +106,15 @@ Next: 261
 - **Fix with:** agent-first-cli
 - **Effort:** M
 - **Blocked by:** external: OpenCode Go weekly usage limit resets 2026-12-20 ~15:45 UTC for live DeepSeek 1214 High grading runs
+
+### USR-232 · P3 · The OMP probe hides that openssl cannot start
+
+- **Area:** Sync · OMP
+- **Where:** tools/sync/sync_omp.xsh (`signature`, `probe`)
+- **Problem:** From reading the code, the OMP probe behind `plan` and `doctor` discards a failure to start `openssl` and reports only that OMP needs installation. The two macOS suites this ticket was opened for, `xsh-ownership` and `xsh-tools-pi`, pass on the current XSH pin in the `offline (xcode-27)` job (run 51733618770 at 6d9a1df9, 2026-12-25).
+- **Recommendation:** Name `openssl` when the probe cannot start it. Acceptance: a case like `test_doctor_names_a_program_it_cannot_start` with no `openssl` on PATH, where `plan` and `doctor` name it.
+- **Fix with:** none
+- **Effort:** S
 
 ### USR-235 · P3 · OMP sends a fifth of its requests with almost no prompt-cache hit
 
