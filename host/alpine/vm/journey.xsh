@@ -90,6 +90,9 @@ export const SERVER_FILES = [
   "host/alpine/xfs_stage.xsh",
   "host/alpine/xfs_files.xsh",
   "host/alpine/xfs_layout.xsh",
+  "host/alpine/continue.sh",
+  "host/alpine/continue.xsh",
+  "host/alpine/continue_state.xsh",
   "host/alpine/verify.sh",
   "host/alpine/provision.sh",
   "host/alpine/provision.xsh",
@@ -163,7 +166,8 @@ export const ANSWERS_FILE = "host/alpine/vm/answers"
 ## The CI workflow that runs the fresh journey whenever one of these changes.
 export const WORKFLOW = ".github/workflows/alpine-vm.yml"
 ## What that workflow runs, which is not an input of an image but must trigger it.
-export const CI_FILES = ["host/alpine/tests/vm.sh", "host/alpine/tests/vm-host.xsh"]
+export const CI_FILES = ["host/alpine/tests/vm.sh", "host/alpine/tests/vm-host.xsh",
+  "host/alpine/tests/continue-vm.sh", "host/alpine/tests/continue-vm.xsh", "host/alpine/tests/continue-vm-guest.sh"]
 
 ## The architecture's own package list.
 export pure arch_packages(arch: Str) -> Str {

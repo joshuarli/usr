@@ -9,6 +9,9 @@ on:
       - "host/alpine/xfs_stage.xsh"
       - "host/alpine/xfs_files.xsh"
       - "host/alpine/xfs_layout.xsh"
+      - "host/alpine/continue.sh"
+      - "host/alpine/continue.xsh"
+      - "host/alpine/continue_state.xsh"
       - "host/alpine/verify.sh"
       - "host/alpine/provision.sh"
       - "host/alpine/provision.xsh"
@@ -61,6 +64,9 @@ on:
       - ".github/workflows/alpine-vm.yml"
       - "host/alpine/tests/vm.sh"
       - "host/alpine/tests/vm-host.xsh"
+      - "host/alpine/tests/continue-vm.sh"
+      - "host/alpine/tests/continue-vm.xsh"
+      - "host/alpine/tests/continue-vm-guest.sh"
   schedule:
     - cron: "17 5 * * 1"
   workflow_dispatch:
