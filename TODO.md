@@ -20,12 +20,12 @@ Next: 261
 - **Effort:** M
 - **Blocked by:** hardware: disposable macOS arm64 host or VM for the macOS half since a scratch-HOME run changes the real brew prefix and launchd session
 
-### USR-250 · P2 · Threadripper writes about 3.1 TB to its disk each day
+### USR-250 · P2 · Threadripper writes 3 to 4 TB to its disk each day
 
 - **Area:** Hosts · Threadripper
-- **Where:** the root drive (Crucial P3 Plus 2 TB, QLC); `agent-admit`; the control groups under /sys/fs/cgroup
-- **Problem:** In 3 days and 1 hour of uptime to 2026-12-22 the drive took 9.5 TB, and it reports 19% of its rated life used. By control group: sessions outside `agent-admit` (`openrc`) 32%, admitted builds, tests and Niceforge guests (`experimental`) 31%, `ctrs` containers 21% with their engine, and the remaining 14%, mostly the filesystem's own journal, in the root group. No single long-lived process stands out: the writes come from short builds and tests started by agent sessions. During a Niceforge load gate the drive took 360 GB in 40 minutes.
-- **Recommendation:** Measure one busy hour per top-level group and per directory first. Then choose the smallest change that cuts the largest share, such as build scratch that is deleted before it reaches the disk, fewer fresh `target` directories per worktree, or a second drive for scratch (an owner purchase). Do not move scratch to RAM while the host needs 25% of its memory free.
+- **Where:** the root drive (Crucial P3 Plus 2 TB, QLC, ext4, 90% full); /sys/fs/cgroup/*/io.stat; host/alpine/config/sysctl.conf
+- **Problem:** The drive took 9.5 TB in the 3 days to 2026-12-22 and 22.0 TB in the 5.5 days to 2026-12-25. On 2026-12-25 from 09:27 to 10:12 UTC it took 81.3 GB (a rate of 2.6 TB a day): agent sessions outside `agent-admit` (`openrc`) 37%, admitted jobs (`experimental`) 26%, `ctrs` containers 19%, and 17% in no group (filesystem journal and metadata). The largest single writers were one BuildKit container (12.8 GB), the GrapheneOS build in /work/grapheneos (12.3 GB) and builds and tests in three XSH worktrees (about 9 GB). About 10 GB of the `openrc` share was usr's own XSH sync suites, run for this ticket's branch. Kache wrote 1.7 GB, the one running VM 0.2 GB, and logs almost nothing. Since boot `ctrs` wrote 5.6 TB and Niceforge guests 1.0 TB.
+- **Recommendation:** Each change belongs to its owner. XSH: `promote` in src/prepared_cache.rs rewrites a stored program of up to 6 MB to add its proof and renames it over the old one, which makes ext4 write it out at once; keep the proof in its own file. With that rewrite off and the cache removed after each case, three usr suites wrote 83 MB instead of 500 MB. ctrs: record bytes written per build, then find what the BuildKit container rewrites. jfltespr: keep the GrapheneOS `out` directory on a second drive (an owner purchase). Host owner: try `vm.dirty_expire_centisecs` at 12000 for a day, so that build files deleted within two minutes never reach the disk, at the cost of losing up to two minutes of unsynced work in a crash. Do not move scratch to RAM while the host needs 25% of its memory free. Acceptance: `wbytes` of the root io.stat grows by less than 1.5 TB over a working day.
 - **Fix with:** make-it-fast
 - **Effort:** M
 
