@@ -716,7 +716,7 @@ Validate current upstream availability, revision, license, claims and applicabil
 
 **Owner direction, 2026-12-25:** run the ordinary `host/setup.sh` on the ThinkPad X200 (Core 2 Duo P8600, Penryn: SSE4.1, no SSE4.2, POPCNT, AVX or AES) and get a usable usr environment. This is the oldest supported hardware, not a second distribution: no wider CI matrix, no second crypto library in XSH, no change to modern builds.
 
-**Design.** XSH publishes one plain x86-64 `xsh` beside a normal release. [`bootstrap/xsh-run`](sync.md) picks it by CPU features when the standard runtime has not already run here, and tells programs through `SYNC_CPU`. Its TLS, SSH and signatures refuse to run on this CPU, so sync downloads with the system curl below the same digests, limits and caches. Tools come from Alpine's packages, which target plain x86-64. Owned x86-64-v3 builds, ctrs, coding agents and what runs on Bun or Node are left out by rule and named in plan, apply and doctor ([provisioner](../host/alpine/README.md#a-cpu-older-than-x86-64-v3)).
+**Design.** XSH publishes one plain x86-64 `xsh` beside a normal release. [`bootstrap/xsh-run`](sync.md) picks it by CPU features when the standard runtime has not already run here, and tells programs through `SYNC_CPU`. Its HTTP, SSH and signatures refuse to run on this CPU, so sync downloads with the system curl below the same digests, limits and caches. Tools come from Alpine's packages, which target plain x86-64. Owned x86-64-v3 builds, ctrs, coding agents and what runs on Bun or Node are left out by rule and named in plan, apply and doctor ([provisioner](../host/alpine/README.md#a-cpu-older-than-x86-64-v3)).
 
 **Left to do:**
 

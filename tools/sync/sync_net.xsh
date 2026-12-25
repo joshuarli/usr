@@ -12,7 +12,7 @@ const DEFAULT_REDIRECTS = 3
 # Runs curl so that it stops with this process, which a hangup ends at once without stopping its children.
 const TIED_CURL = "linux.set_parent_death_signal(15)?\nunix.exec(process.command_argv(\"curl\", [\"curl\"] + args))?\n"
 
-## Whether `bootstrap/xsh-run` chose the plain x86-64 runtime for this CPU. That runtime has no TLS, SSH or signatures, and the owned x86-64-v3 programs do not run beside it.
+## Whether `bootstrap/xsh-run` chose the plain x86-64 runtime for this CPU. There the runtime's HTTP (plain HTTP too), SSH and signatures fail, and the owned x86-64-v3 programs do not run beside it.
 export proc portable() -> Result[Bool, Error] {
   Ok(env.get_or("SYNC_CPU", "")? == "portable")
 }
