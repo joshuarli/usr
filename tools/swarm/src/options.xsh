@@ -11,6 +11,8 @@ export type Words = {command: Str, operands: List[Str], options: Map[Str]}
 ## What a command line asks for.
 export enum Request { Help, CommandHelp(Str), Version, Misuse(Str), Perform(Words) }
 
+## The option of swarm run and of boxes fork for a filesystem that cannot clone files.
+export const FULL_COPY = "--full-copy"
 const BOXES = Option(name: "--boxes", value: "ENV", help: "an environment that separates its commands from its host, such as a container")
 const NATIVE = Option(name: "--native", value: "ENV", help: "instead of --boxes, an environment that may be native. A native one isolates nothing: an agent's commands run as you")
 const HOST = Option(name: "--host", value: "HOST", help: "the machine that holds ENV, as for boxes (default: $BOXES_HOST, or this machine)")
@@ -25,6 +27,7 @@ const COMMANDS: List[Subcommand] = [
       Option(name: "--tier", value: "TIER", help: "scout, mechanic, worker or expert: the model that usr's policy gives Claude Code for it"),
       Option(name: "--model", value: "ID", help: "instead of --tier, a model that the policy allows"),
       Option(name: "--effort", value: "EFFORT", help: "with --model, how hard it thinks"),
+      Option(name: FULL_COPY, value: "", help: "copy every byte of ENV for each task, as boxes needs where the filesystem cannot clone files"),
       Option(name: "--out", value: "DIR", help: "a new directory for the records and logs (default: .work/tmp/swarm/ID-ENV)"),
     ],
     summary: "Fork ENV once for each task, and start an agent for each on this machine. The agents' only tools act inside the forks. Returns when all are started. ENV's workspace must be a Git repository without uncommitted changes.",

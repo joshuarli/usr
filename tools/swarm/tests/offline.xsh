@@ -207,12 +207,12 @@ proc interrupted(rig: Rig) -> Result[Unit, Error] {
   task.write("say that it is done")?
   fp"{rig.state}/lost".write("")?
   let directory = f"{rig.state}/cut-swarm"
-  let ran = swarm(rig, ["run", "--boxes", "cut", "--tier", "scout", "--out", directory, task.display(), task.display()], "")?
+  let ran = swarm(rig, ["run", "--boxes", "cut", "--tier", "scout", "--full-copy", "--out", directory, task.display(), task.display()], "")?
   expect(f"the run fails: {ran.stderr}", ran.code == 1)?
   fp"{rig.state}/lost".remove()?
   let told = swarm(rig, ["status", directory], "")?
   let command = told.stderr.trim().split("boxes ")[-1]
-  expect(f"the record says how to find the forks: {told.stderr}", told.code == 1 and command.starts_with("--operation ") and command.ends_with(" fork cut --count 2"))?
+  expect(f"the record says how to find the forks: {told.stderr}", told.code == 1 and command.starts_with("--operation ") and command.ends_with(" fork cut --count 2 --full-copy"))?
   expect("which names them", shell(rig, "boxes $1", [command])? == "cut-1\ncut-2\n")?
   expect("and makes no others", !fp"{rig.state}/cut-3".exists()? and !fp"{rig.state}/cut-1-1".exists()?)?
   print "ok: a run that ended too early can still name its forks"

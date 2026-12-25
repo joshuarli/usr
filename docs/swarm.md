@@ -99,6 +99,7 @@ The design trusts, without proof:
 ## Limits
 
 - Containers need boxes on a Linux host. From a Mac, use `--host`.
+- A fork needs a filesystem that can clone files, such as XFS with reflink or APFS. Threadripper's ext4 cannot: pass `--full-copy`, which copies every byte of the environment for each task.
 - An environment has network access if its container has. An agent can send out what the environment holds.
 - Text that the model itself writes is in the log as Claude Code wrote it. Only the tools' answers have their control characters spelled out. File names and commit messages in a fetched branch can hold them too.
 - `agent-run` has no command that stops a lane. End its tmux session, which `agent-run status` names.
