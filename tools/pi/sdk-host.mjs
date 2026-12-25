@@ -46,14 +46,15 @@ const model = ([provider, id]) => {
 };
 
 const ops = {
-    async open({ cwd, agentDir, credentialDir = agentDir, runtimeKey, settings, selected, thinkingLevel, tools, noTools, extensions = [], builtin = [], block = [], sessionDir }) {
+    async open({ cwd, agentDir, credentialDir = agentDir, runtimeKey, settings, selected, thinkingLevel, tools, noTools, extensions = [], builtin = [], block = [], sessionDir, observe: watch = true }) {
         if (session) throw new Error('a session is open');
         models = await sdk.ModelRuntime.create({ authPath: join(credentialDir, 'auth.json'), modelsPath: join(credentialDir, 'models.json'),
             modelsStorePath: join(credentialDir, 'models-store.json') });
         if (runtimeKey) await models.setRuntimeApiKey(selected[0], runtimeKey);
         const settingsManager = settings ? sdk.SettingsManager.inMemory(settings) : sdk.SettingsManager.create(cwd, agentDir, { projectTrusted: false });
         const resourceLoader = new sdk.DefaultResourceLoader({ cwd, agentDir, settingsManager, noExtensions: true, noSkills: true, noPromptTemplates: true,
-            noThemes: true, noContextFiles: true, additionalExtensionPaths: extensions, extensionFactories: [...await builtins(builtin), observe(block)] });
+            noThemes: true, noContextFiles: true, additionalExtensionPaths: extensions,
+            extensionFactories: [...await builtins(builtin), ...(watch ? [observe(block)] : [])] });
         await resourceLoader.reload();
         const loaded = resourceLoader.getExtensions();
         if (loaded.errors.length) throw new Error('extension load errors: ' + loaded.errors.map(({ path, error }) => path + ': ' + error).join('; '));

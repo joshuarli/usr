@@ -18,6 +18,6 @@ esac
 mkdir -p "${TMPDIR:-$root/.work/tmp}"
 TMPDIR=$(CDPATH='' cd -- "${TMPDIR:-$root/.work/tmp}" && pwd -P)
 library=$(sh "$root/bootstrap/xsh-library-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$root/bootstrap/xsh-library.lock" "$here/library_path.xsh")
-XSH_MODULE_PATH=$library:$root/dotfiles:$root/tools/sync:$here
+XSH_MODULE_PATH=$library:$root/dotfiles:$root/tools/sync:$here:$root/tools/pi
 export TMPDIR XSH_MODULE_PATH
 exec sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$here/test_$group.xsh" "$root" "$@"

@@ -2,6 +2,7 @@
 
 use sync_pi
 use pi_tui
+use sdk_cases
 use xsh_test
 
 const UNREACHABLE = "http://127.0.0.1:9/"
@@ -273,14 +274,24 @@ proc test_pi_update_cannot_invoke_online_package_manager(world: World) -> Result
   Ok()
 }
 
+proc test_sdk_protocol(world: World) -> Result[Str, Error] {
+  let missing = node_unavailable()?
+  if missing != "" { return Ok(missing) }
+  sdk_cases.test_sdk_protocol(world.root, world.runtime)?
+  Ok("")
+}
+
+proc test_provider_switches_sdk(world: World) -> Result[Str, Error] {
+  let missing = node_unavailable()?
+  if missing != "" { return Ok(missing) }
+  sdk_cases.test_provider_switches(world.root, world.runtime)?
+  Ok("")
+}
+
 proc test_sdk_resolves_and_initializes_its_extensions_offline(world: World) -> Result[Str, Error] {
   let missing = node_unavailable()?
   if missing != "" { return Ok(missing) }
-  let checker = fp"{world.root}/tools/pi/verify-extensions.mjs"
-  let overlay = with_pi_offline(world).set("USR_SCOPED_WORKER", "1")
-  let result = xsh_test.exec(node_loader(world, checker, [world.runtime.display()]), world.runtime, overlay: overlay, limit: 120s)?
-  succeeded("verify-extensions", result)?
-  xsh_test.has("verify-extensions", result.out, "ok: Pi SDK bound subagents and Muse")?
+  sdk_cases.verify_extensions(world.root, world.runtime)?
   Ok("")
 }
 
@@ -319,6 +330,8 @@ proc run_case(name: Str, world: World) -> Result[Str, Error] {
     "delegated-sdk-workers-inherit-no-package-network-mode" => held(test_delegated_sdk_workers_inherit_no_package_network_mode(world))
     "direct-api-profiles-with-fixture-transport" => test_direct_api_profiles_with_fixture_transport(world)
     "pi-update-cannot-invoke-online-package-manager" => held(test_pi_update_cannot_invoke_online_package_manager(world))
+    "sdk-protocol" => test_sdk_protocol(world)
+    "provider-switches-sdk" => test_provider_switches_sdk(world)
     "sdk-resolves-and-initializes-its-extensions-offline" => test_sdk_resolves_and_initializes_its_extensions_offline(world)
     "opencode-go-protocols-and-bedrock-rejection" => test_opencode_go_protocols_and_bedrock_rejection(world)
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
@@ -330,8 +343,8 @@ const CASES = ["cli-manifest-and-idempotence", "bridge-single-closure-and-foreig
                "corrupt-cached-archive-is-not-trusted", "managed-pi-launcher-uses-only-bundle",
                "bundled-cli-and-subagent-extension-import-without-npm", "real-muse-msp-host-opens-scoped-workspace-before-turn",
                "delegated-sdk-workers-inherit-no-package-network-mode", "direct-api-profiles-with-fixture-transport",
-               "pi-update-cannot-invoke-online-package-manager", "sdk-resolves-and-initializes-its-extensions-offline",
-               "opencode-go-protocols-and-bedrock-rejection"]
+               "pi-update-cannot-invoke-online-package-manager", "sdk-protocol", "provider-switches-sdk",
+               "sdk-resolves-and-initializes-its-extensions-offline", "opencode-go-protocols-and-bedrock-rejection"]
 
 let root = Path(args[0])
 let selected = if args.len() > 1 { args[1..] } else { CASES }
