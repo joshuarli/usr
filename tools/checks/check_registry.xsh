@@ -197,7 +197,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
   let USR_HOOK_RELEASE_INPUTS = [if entry == "tools/usr-hook" { "tools/usr-hook/" } else { entry } for entry in fp"{root}/tools/sync/usr-hook-release-inputs.txt".read_text()?.fields()]
   Ok([
     chk("sync-checks", [CHECK_PLANNING], ["sh", "tools/checks/tests/test.sh"], ["tools/checks/", "bootstrap/python-lint.pin", "bootstrap/xsh-run",
-      "bootstrap/xsh-runtime.lock", "dotfiles/xsh_test.xsh", "docs/development.md", "Makefile", ".github/workflows/ci.yml", "lint"], tmpdir: true),
+      "bootstrap/xsh-runtime.lock", "dotfiles/xsh_test.xsh", "docs/development.md", "Makefile", ".github/workflows/ci.yml", ".github/workflows/pi-offline-verify.yml", "lint"], tmpdir: true),
     chk("sbx", [SBX], xt("sbx", []), ["dotfiles/base/.local/bin/sbx", "tools/sbx/", "dotfiles/sbx-test.xsh", @XSH_TEST, "docs/sbx-spec.md"], tmpdir: true),
     chk("sbx-live", [SBX], xt("sbx", ["--live"]), ["dotfiles/base/.local/bin/sbx", "tools/sbx/", "dotfiles/sbx-test.xsh", @XSH_TEST, "docs/sbx-spec.md"], tmpdir: true,
       platform: Darwin),
@@ -549,6 +549,7 @@ const COSTS: Map[Int] = {
   swarm: 130, "agent-run": 70, "xsh-tools-release": 60, "sync-checks": 45, "xsh-uninstall": 40, "xsh-integration": 38, "xsh-recovery": 35, mail: 34,
   "session-supervisor": 33, "xsh-fleet": 31, "xsh-ownership": 28, experiment: 26, "code-mode-journey": 25, "harness-lean": 22, "xsh-concurrency": 22,
   "policy-generator": 25, "skills-fixtures": 18, "code-mode-admission": 14, todo: 14, instructions: 12, usage: 12, "markdown-deleted-paths": 11, "disk-pressure": 10,
+  "grok-pilot": 31, "bridge-sessions": 15, "pi-sync-bridge-offline": 15, session: 14, "policy-toggles": 13, "policy-claim": 10, "worktree-retire": 10,
 }
 const SHORT = 3
 
