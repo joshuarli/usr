@@ -6,7 +6,7 @@ import { join, relative, isAbsolute } from "node:path"
 import { fileURLToPath } from "node:url"
 import { groupAlive, processStartTime, processIdentity, workerAlive, type CommandRun, type CommandResult } from "./process-run.ts"
 import { plannedCommand, type LaunchRequest } from "./launch.ts"
-import { isRecord } from "./scope.ts"
+import { isRecord, jsonText } from "./scope.ts"
 import { FX_GATEWAY_PROVIDER, FX_VERSION, FX_WORKER_RUNTIME_VERSION, isBannedModel, type CliPin } from "./policy.ts"
 import { ensureTokenPassApiKey, TOKEN_PASS_MISSING_KEY } from "./token-pass.ts"
 import { contributorAllowed, contributorModel } from "./worker-env.ts"
@@ -374,7 +374,7 @@ export function makeFxAdapter(options: FxOptions, switches?: HarnessSwitches) {
       writeFileSync(keyFile, key, { mode: 0o600 })
       launchSecretEnvFiles = { ...secretEnvFiles, AI_GATEWAY_API_KEY: keyFile }
     }
-    writeFileSync(jobPath, JSON.stringify({ ...job, ...transport, executable: options.binary, env: jobEnv, env_files: launchSecretEnvFiles, wallMs: runWall, deadlineAt: admittedAt + runWall, maxSteps, exhaustion: { dir: join(fxHome, "sessions/v2"), retry_after_seconds: Math.max(1, Math.floor(runWall / 1000)) } }), { mode: 0o600 })
+    writeFileSync(jobPath, jsonText({ ...job, ...transport, executable: options.binary, env: jobEnv, env_files: launchSecretEnvFiles, wallMs: runWall, deadlineAt: admittedAt + runWall, maxSteps, exhaustion: { dir: join(fxHome, "sessions/v2"), retry_after_seconds: Math.max(1, Math.floor(runWall / 1000)) } }), { mode: 0o600 })
     const supervisor = plannedCommand(process.execPath, [fileURLToPath(new URL(options.transport === "acp" ? "./fx-acp-supervisor.ts" : "./process-supervisor.ts", import.meta.url)), jobPath], request.planned_run)
     const launchEnv = { ...env, PATH: process.env.PATH }
     const leaf = leafOf("fx", output)

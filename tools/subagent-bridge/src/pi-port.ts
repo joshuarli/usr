@@ -15,6 +15,7 @@ import { ensureTokenPassApiKey, tokenPassAuthMatches } from "./token-pass.ts"
 import { GO_TIER_MODELS, OPENROUTER_TIER_MODELS, TOKEN_PASS_TIER_MODELS, TOKEN_PASS_PROVIDER_ID, MAX_SUBAGENT_DEPTH } from "./tier-policy.ts"
 import { workerEnvironment } from "./worker-env.ts"
 import { processStartTime } from "./process-run.ts"
+import { jsonText } from "./scope.ts"
 import { awaitAdmission, launchWhenAdmitted, leafOf, notAdmittedByHost, workerCommand } from "./admission.ts"
 
 type Result = {
@@ -281,7 +282,7 @@ function load(cwd: string | undefined, id: string): Stored {
 function save(s: Stored): void {
   const path = statePath(stateDir(s.cwd), s.id), temporary = path + "." + randomUUID() + ".tmp"
   try {
-    writeFileSync(temporary, JSON.stringify(s), { mode: 0o600, flag: "wx" })
+    writeFileSync(temporary, jsonText(s), { mode: 0o600, flag: "wx" })
     renameSync(temporary, path)
   } finally {
     rmSync(temporary, { force: true })

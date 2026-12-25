@@ -7,7 +7,9 @@ import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { isDeepStrictEqual } from "node:util"
 import { observeExecution, processActivity, releaseOwnTerminalLease } from "../src/inspect.ts"
+import { persist } from "../src/native-delegation.ts"
 import { optionalPiAdapter } from "../src/optional-pi.ts"
+import { piPort } from "../src/pi-port.ts"
 import { processStartTime } from "../src/process-run.ts"
 import { decodeSession } from "../src/session.ts"
 import { claimWorktree, worktreeLeasePath } from "../src/worktree-lease.ts"
@@ -256,6 +258,17 @@ test("only what Codex itself runs counts as its tool, so a silent Codex is stall
   } finally {
     for (const pid of started) process.kill(-pid, "SIGKILL")
   }
+})
+
+test("a Pi title and result cut inside a character leave every Pi session readable", async () => {
+  const lanes = new Lanes(), gone = await scratch.gone(), pi = piPort({ switches: ALL_HARNESSES })
+  const result = { state: "succeeded" as const, error: null, sessionFile: "s", runId: "r", usage: null }
+  lanes.pi("another session", gone, { ...result, text: "whole" })
+  persist(lanes.pi("a cut result", gone, undefined).output, { ...result, text: "cut \ud83d" })
+  const created = await pi.create({ cwd: lanes.repo.cwd, label: "cut \ud83d", readOnly: false, model: PI_MODEL })
+  lanes.add("a cut title", lanes.session({ execution: { kind: "pi", selection: PI_MODEL, session_id: created.id } }))
+  const listed: any[] = await assertSame(lanes)
+  assert.deepEqual(listed.map(entry => entry.execution_state), ["succeeded", "succeeded", "blocked_admission"])
 })
 
 test("both readers agree on FX runs and their damaged records", async () => {
