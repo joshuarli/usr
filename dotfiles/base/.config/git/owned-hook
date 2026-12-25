@@ -1,110 +1,21 @@
 #!/bin/sh
 # Git hooks for joshuarli and laputa-systems clones; owned-hooks.gitconfig runs this as: owned-hook EVENT [GIT-HOOK-ARGS].
-# A repository's own prek.toml selects its checks. laputa-systems clones without one get ~/.config/git/prek.toml.
-set -eu
-event=$1
-shift
-valid_forge_host() {
-    case "$1" in
-        ''|github.com|.*|*.|*..*|-*|*-|*[!a-z0-9.:-]*|*:*:*) return 1 ;;
-    esac
-    case "$1" in
-        *:*)
-            host=${1%:*}
-            port=${1##*:}
-            case "$host" in ''|.*|*.|*..*|-*|*-|*[!a-z0-9.-]*) return 1 ;; esac
-            case "$port" in ''|*[!0-9]*) return 1 ;; esac
-            [ "${#port}" -le 5 ] || return 1
-            ;;
-    esac
-    return 0
-}
-norm_host() {
-    printf '%s' "$1" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]'
-}
-forge_host=$(norm_host "${GH_HOST:-}")
-if [ -n "$forge_host" ] && ! valid_forge_host "$forge_host"; then
-    forge_host=
-fi
-remotes=$(git config --get-regexp '^remote\..*\.url$' 2>/dev/null || true)
-owned_remote=0
-laputa_remote=0
-while read -r remote_line; do
-    remote_url=${remote_line#* }
-    [ -n "$remote_url" ] || continue
-    case "$remote_url" in
-        *://*)
-            rest=${remote_url#*://}
-            authority=${rest%%/*}
-            authority=${authority##*@}
-            hostport=$(norm_host "$authority")
-            case "$rest" in
-                */*) path=${rest#*/} ;;
-                *) path= ;;
-            esac
-            ;;
-        *@*:*)
-            rest=${remote_url#*@}
-            hostport=$(norm_host "${rest%%:*}")
-            path=${rest#*:}
-            ;;
-        *) continue ;;
-    esac
-    host_ok=0
-    case "$hostport" in
-        github.com|github.com:443) host_ok=1 ;;
-        *)
-            if [ -n "$forge_host" ] && [ "$hostport" = "$forge_host" ]; then host_ok=1; fi
-            ;;
-    esac
-    [ "$host_ok" -eq 1 ] || continue
-    case "$path" in
-        laputa-systems/*) owned_remote=1; laputa_remote=1 ;;
-        joshuarli/*) owned_remote=1 ;;
-    esac
-done <<EOF
-$remotes
-EOF
-[ "$owned_remote" -eq 1 ] || exit 0
-config=prek.toml
-if [ ! -f "$config" ]; then
-    [ "$laputa_remote" -eq 1 ] || exit 0
-    config=$HOME/.config/git/prek.toml
-    [ -f "$config" ] || exit 0
-fi
-
-if [ "$event" = commit-msg ]; then
-    message=$(git stripspace --strip-comments <"$1")
-    subject=${message%%'
-'*}
-    case $subject in
-        '' | 'Merge '* | 'Revert '* | 'fixup! '* | 'squash! '* | 'amend! '*) exit 0 ;;
-    esac
-    types='feat|fix|perf|refactor|docs|test|build|ci|chore|revert'
-    if [ "${#subject}" -le 72 ] &&
-        printf '%s\n' "$subject" | grep -Eq "^($types)(\([^()]+\))?!?: ([^A-Z ]|[A-Z][^a-z]).*[^.]\$"; then
-        exit 0
-    fi
-    printf 'commit-msg: refused subject (%s characters): %s\n' "${#subject}" "$subject" >&2
-    printf 'commit-msg: write "type(scope): subject": type %s; lowercase imperative; at most 72 characters; no final period\n' "$types" >&2
-    exit 1
-fi
-
-command -v prek >/dev/null 2>&1 || exit 0
-case $event in
-    pre-commit)
-        files=$(mktemp)
-        trap 'rm -f "$files"' EXIT
-        git diff --cached --name-only --diff-filter=d -z >"$files"
-        # prek hook-impl removes unstaged edits from the tree while it runs, and sessions share checkouts; a file list avoids that.
-        prek run --config "$config" --stage pre-commit --hide-status passed --hide-status skipped --files0-from "$files"
-        ;;
-    pre-push)
-        # Git exports GIT_DIR in a linked worktree; a check that creates its own repository must not inherit it.
-        vars=$(git rev-parse --local-env-vars)
-        for var in $vars; do
-            unset "$var"
-        done
-        exec prek hook-impl --config "$config" --hook-type=pre-push -- "$@"
-        ;;
+set -u
+entry=$(realpath "$0")
+root=${entry%/dotfiles/*}
+case "$(uname -sm)" in
+    Darwin\ arm64) triple=aarch64-apple-darwin ;;
+    Linux\ x86_64) triple=x86_64-unknown-linux-musl ;;
+    Linux\ aarch64|Linux\ arm64) triple=aarch64-unknown-linux-musl ;;
+    *) exit 0 ;;
+esac
+# An asset that is not a file stops xsh-run from downloading a missing runtime while a commit waits.
+SYNC_XSH_ASSET=/dev/null sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" \
+    "$root/tools/owned-git-hook/hook.xsh" "$@"
+status=$?
+case $status in
+    0) exit 0 ;;
+    # xsh-run failed, the runtime does not accept the program, or it could not start: nothing was checked.
+    1|2|126|127) printf 'owned-hook: %s not checked: the pinned XSH runtime did not run; "sh sync" in usr installs it\n' "$1" >&2; exit 0 ;;
+    *) exit 1 ;;
 esac

@@ -16,13 +16,16 @@ Local tests cover CLI and filesystem behavior with fixtures. Network services, p
 
 Git runs a second set of hooks in clones and worktrees with a remote under `joshuarli` or `laputa-systems`. `dotfiles/base/.config/git/config` includes `owned-hooks.gitconfig` for those remotes on any host, and each hook runs `dotfiles/base/.config/git/owned-hook`, which activates only when an owned-repository remote is on `github.com` or the configured forge host (`GH_HOST`, validated like `sync_fetch`, excluding `github.com`). They run beside a repository's own `.git/hooks`. No other clone runs them, so committing in a third-party checkout never executes its hook configuration.
 
-A repository's own `prek.toml` selects its checks. A `laputa-systems` clone without one gets the default `dotfiles/base/.config/git/prek.toml`, which this repository's `prek.toml` links to. A `joshuarli` clone without one runs no hook.
+`owned-hook` starts `tools/owned-git-hook/hook.xsh` on the pinned XSH runtime. A `laputa-systems` clone always gets the checks; a `joshuarli` clone gets them when it has an `owned-hooks.toml` at its root.
 
-- `commit-msg` refuses a subject that breaks the Conventional Commits rule in the Working Contract. Merge, revert and fixup subjects pass. It does not need `prek`.
-- `pre-commit` runs the selected checks on the staged paths. They read the working tree, so a partly staged file is checked as it is on disk. The hook passes `prek` a file list because `prek` otherwise removes unstaged edits from the tree while it runs, which another session in the same checkout would see.
-- `pre-push` runs the checks a `prek.toml` declares for that stage. The default declares none: CI runs `make lint`, and a slow check can outlive the SSH connection of the push.
+- `commit-msg` refuses a subject that breaks the Conventional Commits rule in the Working Contract. Merge, revert and fixup subjects pass.
+- `pre-commit` checks the staged paths: JSON, TOML and YAML syntax with duplicate keys, private keys, added files over 2048 KB that Git LFS does not store, paths that differ only in case, and conflict markers while a merge or rebase is in progress. It reads the working tree and changes nothing, so a partly staged file is checked as it is on disk. Fixture, test, corpus and vendor directories are excluded.
 
-Without `prek`, the last two do nothing. A Git release that does not read `hook.<name>` configuration runs none of them. `--no-verify` skips all three. When the default refuses a file a repository needs, commit a `prek.toml` there.
+When a repository needs a file the hook refuses, list it in `owned-hooks.toml`: `exclude = ["path/to/file.json", "directory/"]`. An entry is an exact path, or a directory when it ends in `/`. That is the only setting, and a malformed file refuses the commit.
+
+The YAML check follows YAML 1.2: the closing bracket of a multi-line flow collection must be indented deeper than its parent key, and keys that mean the same value, such as `1` and `01`, are duplicates.
+
+A hook that cannot start the pinned runtime, because it is missing, damaged or older than the program, prints a notice and lets the commit through; it never downloads one. `sh sync` installs the runtime. A Git release that does not read `hook.<name>` configuration runs neither hook, and `--no-verify` skips both.
 
 The `python-allowlist` check (`tools/python-allowlist/check.xsh`, run through the pinned XSH runtime by `sh tools/python-allowlist/check.sh`) fails when a tracked or untracked, non-ignored `*.py` file, or text file whose first line is a Python shebang (`^#!.*python`), is missing from `tools/python-allowlist/allowlist.txt`, and when an allowlisted path no longer exists. A line that starts with `#` in the allowlist is a comment; each remaining entry says why it stays. Python is deprecated here: write new automation in XSH, and remove a path from the allowlist in the commit that deletes or ports it.
 
