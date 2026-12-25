@@ -4,7 +4,7 @@
 set -eu
 user=$(id -u)
 if [ "$user" = 0 ]; then
-    apk add --no-cache ca-certificates curl git ripgrep >/dev/null
+    apk add --no-cache bash ca-certificates curl git ripgrep >/dev/null
     adduser -D worker
     exec su worker -c "sh $0"
 fi
