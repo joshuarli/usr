@@ -843,11 +843,15 @@ pure udev_conf(c: prov_sys.Context) -> prov_sys.Managed {
   sourced(c, "/etc/rc.conf.d/10-home-udev.conf", 0o644, here_source(c, "config/udev.conf"))
 }
 
-proc udev_daemon_running(c: prov_sys.Context) -> Result[Bool, Error] {
+# Why udevd is not running, or null when it is.
+proc udev_fault(c: prov_sys.Context) -> Result[Str?, Error] {
   let pid = prov_sys.text_or_empty(prov_sys.at(c, "/run/udev.pid"))?.trim()
-  if pid == "" { return Ok(false) }
+  if pid == "" { return Ok("/run/udev.pid names no process") }
   let comm = prov_sys.text_or_empty(prov_sys.at(c, f"/proc/{pid}/comm"))?.trim()
-  Ok(comm == "udevd")
+  if comm == "" { return Ok(f"process {pid} is gone") }
+  if comm != "udevd" { return Ok(f"process {pid} is {comm}") }
+  if !prov_sys.service_started(c, "udev")? { return Ok(f"udevd runs as {pid}, but OpenRC does not count it as started") }
+  Ok(null)
 }
 
 proc udev_probe(c: prov_sys.Context) -> Result[prov_sys.Probe, Error] {
@@ -857,7 +861,7 @@ proc udev_probe(c: prov_sys.Context) -> Result[prov_sys.Probe, Error] {
     if !prov_sys.in_runlevel(c, service, "sysinit")? { return Ok(prov_sys.verdict(false, f"{service} is not in the sysinit runlevel")) }
   }
   if prov_sys.in_any_runlevel(c, "mdev")? { return Ok(prov_sys.verdict(false, "mdev is enabled")) }
-  if !prov_sys.service_started(c, "udev")? or !udev_daemon_running(c)? { return Ok(prov_sys.verdict(false, "udev is not running")) }
+  if let fault = udev_fault(c)? { return Ok(prov_sys.verdict(false, f"udev is not running: {fault}")) }
   for service in ["udev-trigger", "udev-settle"] {
     if !prov_sys.service_started(c, service)? { return Ok(prov_sys.verdict(false, f"{service} is not running")) }
   }

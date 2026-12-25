@@ -290,9 +290,15 @@ proc check_before_change(rig: Rig) -> Result[Unit, Error] {
   state.mkdir()?
   let one = scripted(clean, "first", [], f"{state}/first")?
   let two = scripted(clean, "later", ["first"], f"{state}/later")?
-  expect(prov_cli.apply_with(quiet, [two, one], false)? == 0, "a clean plan must exit 0")?
+  let updates = fp"{clean.dir}/rc-update.log"
+  fake(clean, "rc-update", f"echo \"$*\" >> '{updates}'\n")?
+  expect(env (path_with(clean)?) { prov_cli.apply_with(quiet, [two, one], false)? }? == 0, "a clean plan must exit 0")?
   same_list("applied order", applied_names(clean)?, ["first", "later"])?
   print "ok: a clean plan applies in dependency order"
+  same_list("OpenRC's cache rebuilds", lines_of(updates.display())?, ["-u"])?
+  expect(env (path_with(clean)?) { prov_cli.apply_with(quiet, [two, one], false)? }? == 0, "a current host must exit 0")?
+  same_list("rebuilds after a run without changes", lines_of(updates.display())?, ["-u"])?
+  print "ok: a run that changed something rebuilds OpenRC's dependency cache once"
   Ok()
 }
 
@@ -583,14 +589,17 @@ proc udev_manages_devices(rig: Rig) -> Result[Unit, Error] {
 
   fp"{running}/udev".remove()?
   let stopped = udev_state(box, c)?
-  expect(!stopped.current and stopped.detail == "udev is not running", f"a stopped udev must fail: {stopped.detail}")?
+  expect(!stopped.current and stopped.detail == "udev is not running: udevd runs as 123, but OpenRC does not count it as started", f"a stopped udev must fail: {stopped.detail}")?
   let verified = udev_state(box, c, true)?
-  expect(!verified.current and verified.detail == "udev is not running", f"verify must fail on a stopped udev: {verified.detail}")?
+  expect(!verified.current and verified.detail == stopped.detail, f"verify must fail on a stopped udev: {verified.detail}")?
   fp"{running}/udev".write("")?
 
   comm.write("other\n")?
   let dead = udev_state(box, c)?
-  expect(!dead.current and dead.detail == "udev is not running", f"a dead udevd must fail: {dead.detail}")?
+  expect(!dead.current and dead.detail == "udev is not running: process 123 is other", f"a reused udevd PID must fail: {dead.detail}")?
+  comm.remove()?
+  let gone = udev_state(box, c)?
+  expect(!gone.current and gone.detail == "udev is not running: process 123 is gone", f"a dead udevd must fail: {gone.detail}")?
   comm.write("udevd\n")?
 
   fp"{running}/udev-trigger".remove()?

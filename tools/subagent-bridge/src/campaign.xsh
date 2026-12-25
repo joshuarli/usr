@@ -206,9 +206,7 @@ proc list(argv: List[Str]) -> Result[Int, Error] {
 proc make_private(directory: Path) -> Result[Unit, Error] {
   var base = directory
   while !base.exists()? { base = base.parent() }
-  if base != directory {
-    with root = fs.open_root(base)? { root.mkdir(directory.relative_to(base).require()?, mode: 0o700, parents: true) }?
-  }
+  if base != directory { lane_git.make_private(base, directory.relative_to(base))? }
   directory.chmod(0o700)
 }
 

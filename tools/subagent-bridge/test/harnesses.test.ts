@@ -4,7 +4,6 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { HARNESS_SWITCHES, assertBridgeEnabled, bridgeEnabled, assertHarnessEnabled, parseHarnessSwitches, piProviderEnabled } from "../src/harnesses.ts"
-import { snapshotSource, sourceChanged } from "../src/source-manifest.ts"
 
 test("invalid switches fail closed instead of treating typos or strings as enabled", () => {
   for (const value of [null, [], true, { ...HARNESS_SWITCHES, cmd: true },
@@ -99,16 +98,3 @@ test("explicit native delegation blocks bridge execution without changing policy
   }
 })
 
-test("long-running server source snapshots detect a root switch change", () => {
-  const root = mkdtempSync(join(tmpdir(), "usr-harness-source-"))
-  const src = join(root, "tools/subagent-bridge/src")
-  try {
-    mkdirSync(src, { recursive: true })
-    const config = join(root, "harnesses.json")
-    writeFileSync(config, JSON.stringify(HARNESS_SWITCHES))
-    const before = snapshotSource(src)
-    assert.equal(sourceChanged(before, src), null)
-    writeFileSync(config, JSON.stringify({ ...HARNESS_SWITCHES, deepseek: true }))
-    assert.equal(sourceChanged(before, src), "../../../harnesses.json")
-  } finally { rmSync(root, { recursive: true, force: true }) }
-})

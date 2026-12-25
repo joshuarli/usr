@@ -8,6 +8,7 @@ type Ran = {code: Int, out: Str, err: Str}
 
 const USAGE = """
 usage: pr-watch OWNER/REPO#N [--since YYYY-MM-DDTHH:MM:SSZ]
+       pr-watch -h | --version
 
 Prints one JSON object with reviews, review_comments, issue_comments and checks.
 With --since, only items created at or after the timestamp are printed.

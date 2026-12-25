@@ -15,6 +15,7 @@ positional arguments:
 
 options:
   -h, --help            show this help message and exit
+  --version             print the name and version
   --source SOURCE       worktree to copy state from (default: the worktree
                         containing the current directory)
   --copy-fallback {never,always}

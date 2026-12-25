@@ -1,5 +1,6 @@
 import { basename, join } from "node:path"
 import { existsSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
+import { jsonText } from "./scope.ts"
 import { tierForModel, PI_RUN_DEADLINE_MS, OPENROUTER_AGENT_NAMES, OPENROUTER_PROVIDER_ID, TOKEN_PASS_AGENT_NAMES, TOKEN_PASS_PROVIDER_ID, type Tier } from "./tier-policy.ts"
 
 export type Job = {
@@ -40,7 +41,7 @@ export function role(job: Job): Tier {
 }
 export function persist(path: string, result: Result): void {
   const temporary = path + "." + process.pid + ".tmp"
-  writeFileSync(temporary, JSON.stringify(result), { mode: 0o600, flag: "wx" })
+  writeFileSync(temporary, jsonText(result), { mode: 0o600, flag: "wx" })
   renameSync(temporary, path)
 }
 export function unwrap(reply: Reply): Record<string, unknown> {

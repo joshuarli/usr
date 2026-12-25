@@ -12,6 +12,7 @@ Before git gc, sweep deletes local branches that are merged into the default bra
 
 options:
   -h, --help       show this help message and exit
+  --version        print the name and version
   -n, --dry-run    preview without changing files
   --days DAYS      minimum age of Go and project caches outside .work
                    (default: 7)

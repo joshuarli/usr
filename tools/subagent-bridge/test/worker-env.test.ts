@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { execFileSync, spawnSync } from "node:child_process"
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import test from "node:test"
@@ -70,6 +70,10 @@ test("every CLI worker launcher actually strips coordinator authority before exe
         }
       }
       assert.deepEqual(received, { USR_SCOPED_WORKER: "1" }, `${model}: ${lastError}`)
+      // The recording shell writes the exit record after the launcher ends; removing root before that races with it.
+      for (let attempt = 0; attempt < 500 && !readdirSync(root).some((name) => name.endsWith(".exit.json")); attempt++) {
+        await new Promise((resolve) => setTimeout(resolve, 10))
+      }
     }
   } finally {
     for (const [key, value] of Object.entries(previous)) {

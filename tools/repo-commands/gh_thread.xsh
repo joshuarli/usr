@@ -10,6 +10,7 @@ const REACTIONS = ["+1", "-1", "laugh", "hooray", "confused", "heart", "rocket",
 
 const USAGE = """
 usage: gh-thread <command> [args]
+       gh-thread -h | --version
 
   reply THREAD_ID --body TEXT    reply to a review thread (PRRT_...)
   resolve THREAD_ID              resolve a review thread

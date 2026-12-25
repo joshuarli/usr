@@ -21,6 +21,7 @@ usage() {
         '  -p, --port PORT list only processes listening on TCP PORT' \
         '                  (macOS via lsof, Linux via ss)' \
         '  -h, --help      show this help' \
+        '  --version       print the name and version' \
         '' \
         '  pk never escalates, never signals every query match without a' \
         '  selection, and rechecks each process record before signaling.' \
@@ -97,6 +98,9 @@ while [ "$#" -gt 0 ]; do
             shift 2
             ;;
         -h|--help) help; exit 0 ;;
+        --version)
+            printf '%s\n' 'pk 1 (source tree)'; [ ! -t 1 ] || { echo; owned_help; }
+            exit 0 ;;
         --) shift; break ;;
         -*) usage >&2; exit 2 ;;
         *) break ;;

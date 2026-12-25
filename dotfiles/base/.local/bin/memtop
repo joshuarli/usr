@@ -25,6 +25,7 @@ Show memory pressure and the largest processes on macOS or Linux.
 
   -n processes  number of processes to show (default: 12; minimum: 1)
   -h, --help    show this help
+  --version     print the name and version
 
 Examples:
   memtop -n 20
@@ -32,10 +33,12 @@ HELP
     owned_help
 }
 
-if [ "${1:-}" = --help ]; then
-    help
-    exit 0
-fi
+case ${1:-} in
+    --help) help; exit 0 ;;
+    --version)
+        printf '%s\n' 'memtop 1 (source tree)'; [ ! -t 1 ] || { echo; owned_help; }
+        exit 0 ;;
+esac
 
 while getopts n:h opt; do
     case $opt in

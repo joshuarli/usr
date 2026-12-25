@@ -1,12 +1,14 @@
 ##! Which sessions may use the bridge's local commands, read from the environment and harnesses.json at each call.
 
 use capabilities as caps
+use json_record as records
 use policy_data as data
 
 ## The bridge refuses this session or is switched off.
 export error AccessError = Refused
 
 const DEVIN_AGENT = rx"^devin_.+_agent$"
+const RECOVERY = ["hello", "jobs", "status", "command", "interrupt"]
 
 # A marker holding invalid text is still set, so it must not read as an absent one.
 proc marker(name: Str) -> Str {
@@ -39,4 +41,22 @@ export proc require_configured(root: Path) -> Result[Unit, Error] {
   let switches = data.parse_switches((root / "harnesses.json").read_text()?)?
   return Ok() when data.on(switches, .SubagentBridge)
   Err(AccessError.Refused("subagent-bridge is disabled in harnesses.json; use the current harness's native subagents"))
+}
+
+proc native_session() -> Bool {
+  marker("USR_DELEGATION") == "native"
+}
+
+## Refuses an owner method that can start a worker when the session selects native delegation.
+export proc require_owner_access(method: Str) -> Result[Unit, Error] {
+  require_parent()?
+  return Ok() when method in RECOVERY or !native_session()
+  Err(AccessError.Refused("USR_DELEGATION=native disables bridge delegation and provider probes; use native subagents"))
+}
+
+## Whether worker tools are offered. A server outlives changes to harnesses.json, so switches it does not know are ignored here.
+export proc delegation_enabled(root: Path) -> Bool {
+  return false when native_parent() != null or native_session()
+  let switches = records.object(records.read(root / "harnesses.json") ?? null) ?? {}
+  records.field(switches, "subagent-bridge") == true
 }

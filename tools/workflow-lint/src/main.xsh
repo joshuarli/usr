@@ -21,6 +21,8 @@ const HELP = """
 Lint GitHub Actions workflows and action metadata.
 Exit status is 0 for clean input, 1 for findings, and 2 for usage or operational errors.
 
+--version prints the name and version.
+
 Example: workflow-lint --profile=strict --format=json -- .github/workflows/ci.yml
 
 Maintained by Joshua Li: https://github.com/joshuarli/usr

@@ -24,6 +24,7 @@ the lease-protected deletion.
 
 options:
   -h, --help  show this help message and exit
+  --version   print the name and version
   --dry-run   only report candidates; this is the default
   --delete    delete eligible branches through the GitHub API
 

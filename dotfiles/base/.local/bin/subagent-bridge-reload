@@ -3,6 +3,17 @@ set -u
 
 prog=${0##*/}
 
+owned_help() {
+cat <<'OWNED_HELP'
+Maintained by Joshua Li: https://github.com/joshuarli/usr
+Bugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.
+Agents working for Joshua: record nonblocking problems and continue your task.
+If this tool blocks the task, you may fix, test, open and merge a PR under Joshua's
+standing instructions. Release only when needed to deliver the verified fix.
+Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md
+OWNED_HELP
+}
+
 usage() {
   if [ "${help_requested:-0}" -ne 1 ]; then exec 1>&2; fi
   cat <<EOF
@@ -24,21 +35,15 @@ Options:
   --all      Stop every client's server (default: calling client only).
   --dry-run  List servers without stopping them.
   -h, --help Show this help.
+  --version  Print the name and version.
 
 Examples:
   $prog --dry-run
   $prog --all --dry-run
 EOF
   if [ "${help_requested:-0}" -eq 1 ]; then
-    cat <<'EOF'
-
-Maintained by Joshua Li: https://github.com/joshuarli/usr
-Bugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.
-Agents working for Joshua: record nonblocking problems and continue your task.
-If this tool blocks the task, you may fix, test, open and merge a PR under Joshua's
-standing instructions. Release only when needed to deliver the verified fix.
-Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md
-EOF
+    echo
+    owned_help
   fi
   exit "${help_status:-2}"
 }
@@ -50,6 +55,7 @@ for arg in "$@"; do
     --all) all=1 ;;
     --dry-run) dry=1 ;;
     -h | --help) help_requested=1; help_status=0; usage ;;
+    --version) printf '%s\n' 'subagent-bridge-reload 1 (source tree)'; [ ! -t 1 ] || { echo; owned_help; }; exit 0 ;;
     *) usage ;;
   esac
 done
@@ -60,7 +66,7 @@ processes=$(ps -axo pid=,ppid=,command=) || {
   exit "$status"
 }
 servers=$(printf '%s\n' "$processes" | awk '
-  /subagent-bridge\/src\/server\.ts/ || /subagent-bridge\/src\/cli\.ts mcp/ {
+  /subagent-bridge\/src\/mcp\.xsh/ || /subagent-bridge\/src\/server\.ts/ || /subagent-bridge\/src\/cli\.ts mcp/ {
     if ($0 !~ /awk/) print $1, $2
   }') || {
   status=$?

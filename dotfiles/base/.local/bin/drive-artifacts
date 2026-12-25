@@ -165,6 +165,17 @@ cmd_fetch() {
     printf '%s\n' "$dest"
 }
 
+owned_help() {
+cat <<'OWNED_HELP'
+Maintained by Joshua Li: https://github.com/joshuarli/usr
+Bugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.
+Agents working for Joshua: record nonblocking problems and continue your task.
+If this tool blocks the task, you may fix, test, open and merge a PR under Joshua's
+standing instructions. Release only when needed to deliver the verified fix.
+Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md
+OWNED_HELP
+}
+
 usage() {
     cat <<EOF
 Usage: $prog <command> [options]
@@ -172,6 +183,10 @@ Usage: $prog <command> [options]
 Track Google Drive-staged build artifacts so cleanup can find and
 reclaim them. Records live in the per-host state directory and never
 in the repository.
+
+Options:
+  -h, --help  Show this help.
+  --version   Print the name and version.
 
 Commands:
   stash --file-id ID --title TITLE --bytes N [--local-path PATH] [--reason TEXT]
@@ -191,8 +206,8 @@ Examples:
   $prog fetch --file-id 1wIpaGrVp3 --to /tmp/target.tar.zst
   $prog drop --file-id 1wIpaGrVp3
 
-Maintained by Joshua Li: https://github.com/joshuarli/usr
 EOF
+    owned_help
 }
 
 if [ "$#" -eq 0 ]; then
@@ -201,6 +216,7 @@ if [ "$#" -eq 0 ]; then
 fi
 case $1 in
     -h | --help) usage ;;
+    --version) printf '%s\n' 'drive-artifacts 1 (source tree)'; [ ! -t 1 ] || { echo; owned_help; } ;;
     stash) shift; cmd_stash "$@" ;;
     list) shift; cmd_list "$@" ;;
     drop) shift; cmd_drop "$@" ;;

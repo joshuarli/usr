@@ -224,6 +224,9 @@ export proc apply_with(c: prov_sys.Context, tasks: List[dag.Task], show_all: Boo
     return Ok(1)
   }
   let results = [line_of(item.name, item.state, item.detail) for item in prov_tasks.run_graph(c, tasks, 1)?]
+  # OpenRC compares whole seconds, so its dependency cache misses a service installed in the second
+  # the cache was written. The next boot would then leave that service out.
+  if [line for line in results if line.state == "applied"].len() > 0 { let _ = prov_sys.checked(c, ["rc-update", "-u"])? }
   if !render("apply", results + prov_tasks.left_out(c)?, show_all)? { return Ok(1) }
   let reason = reboot_needed(c)?
   if reason != "" { print f"home: {reason}; reboot to apply the boot configuration" }
