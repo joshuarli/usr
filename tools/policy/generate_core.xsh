@@ -259,16 +259,7 @@ pure fx_settings(pins: data.Pins) -> Result[Str, Error] {
   let go = pins.nativePi.goModels
   let main = go["worker"]
   let used = [f"{fx.interactiveEffort}", @[f"{go[tier].variant}" for tier in go.keys()]]
-  let efforts = policy_json.effort_fields(fx.reasoningEfforts)?.require(Map[Any])?
-  let metadata = {
-    context_window: fx.contextWindow, max_output_tokens: fx.maxOutputTokens,
-    supports_tool_use: fx.supportsToolUse, supports_vision: fx.supportsVision,
-    reasoning_efforts: {[effort]: efforts[effort] for effort in efforts.keys() if effort in used},
-  }
-  let connection = {
-    protocol: fx.protocol, base_url: fx.baseUrl, auth: {type: "command", command: fx.authCommand},
-    model_metadata: {[go[tier].id]: metadata for tier in go.keys()},
-  }
+  let connection = policy_json.fx_connection(fx, [go[tier].id for tier in go.keys()], used)?
   let provider = f"{main.providerID}"
   let models = [go[tier].id for tier in data.role_order(go.keys())] |> unique-by .
   let order = [provider, @FX_ORDER, @models]

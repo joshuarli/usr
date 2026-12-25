@@ -239,8 +239,10 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("bridge-host-admission", [BRIDGE], xt("host-admission", []), ["dotfiles/host-admission-test.xsh", "tools/subagent-bridge/src/host_admission.xsh",
       "tools/subagent-bridge/src/provider_access.xsh", "tools/subagent-bridge/src/json_record.xsh", "tools/subagent-bridge/src/process_table.xsh",
       "dotfiles/base/.local/bin/agent-admit", "tools/sync/hosts.json", @XSH_TEST], tmpdir: true, xsh: true),
-    chk("bridge-codex-worker", [BRIDGE], xt("codex-worker", []), ["tools/subagent-bridge/src/", "tools/policy/policy_data.xsh", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock",
-      "harnesses.json", "dotfiles/codex-worker-test.xsh", "dotfiles/bridge_checkout.xsh", @XSH_TEST], tmpdir: true, xsh: true),
+    chk("bridge-codex-worker", [BRIDGE], xt("codex-worker", []), ["tools/subagent-bridge/src/", "tools/policy/", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock",
+      "harnesses.json", "dotfiles/base/.fx/hooks.json", "dotfiles/codex-worker-test.xsh", "dotfiles/bridge_checkout.xsh", @XSH_TEST], tmpdir: true, xsh: true),
+    chk("bridge-fx-worker", [BRIDGE], xt("fx-worker", []), ["tools/subagent-bridge/src/", "tools/subagent-bridge/test/fx-acp-fixture.sh", "tools/policy/", "bootstrap/xsh-run",
+      "bootstrap/xsh-runtime.lock", "harnesses.json", "dotfiles/base/.fx/hooks.json", "dotfiles/fx-worker-test.xsh", "dotfiles/bridge_checkout.xsh", @XSH_TEST], tmpdir: true, xsh: true),
     chk("bridge-fx-supervisors", [BRIDGE], xt("fx-supervisors", []), ["tools/subagent-bridge/src/fx_acp_supervisor.xsh", "tools/subagent-bridge/src/process_supervisor.xsh",
       "tools/subagent-bridge/src/fx_supervision.xsh", "tools/subagent-bridge/src/shell_guard.xsh", "tools/subagent-bridge/src/bridge_access.xsh", "tools/subagent-bridge/src/json_record.xsh",
       "tools/subagent-bridge/test/fx-acp-fixture.sh", "tools/subagent-bridge/test/fx-supervisors-expected.json", "tools/policy/policy_data.xsh", "dotfiles/fx-supervisors-test.xsh", @XSH_TEST],
@@ -576,6 +578,7 @@ const COSTS: Map[Int] = {
   "grok-pilot": 31, "bridge-sessions": 15, "bridge-mcp": 15, "pi-sync-bridge-offline": 15, session: 14, "policy-toggles": 13, "policy-claim": 10, "worktree-retire": 10,
   "shell-guard": 20,
   "bridge-fx-supervisors": 40,
+  "bridge-fx-worker": 30,
 }
 const SHORT = 3
 
@@ -596,7 +599,7 @@ export const SUITE = [
   "xsh-uninstall", "xsh-integration", "xsh-concurrency", "worktree-retire", "harness-lean", "pi-sync-bridge-offline", "pi-release-install", "repo-commands",
   "pk-sh-syntax", "pk", "export-cookies", "pi-runtime-profiles", "macos-sync", "xsh-json-text", "xsh-lock", "xsh-omp", "xsh-progress", "xsh-prepared", "xsh-capabilities",
   "xsh-bridge-worker", "xsh-auth", "xsh-pi-tasks", "xsh-host", "xsh-rollback", "pi-extensions", "shell-guard", "actions-lock", "workflow-lint-parity",
-  "workflow-lint", "pi-profile", "policy-generated", "policy-generator", "policy-pins", "policy-toggles", "policy-claim", "bridge-scope-check", "bridge-provider-access", "bridge-host-admission", "bridge-codex-worker", "bridge-fx-supervisors", "bridge-cli", "bridge-mcp", "bridge-sessions", "devin-provider", "orchestrate",
+  "workflow-lint", "pi-profile", "policy-generated", "policy-generator", "policy-pins", "policy-toggles", "policy-claim", "bridge-scope-check", "bridge-provider-access", "bridge-host-admission", "bridge-codex-worker", "bridge-fx-worker", "bridge-fx-supervisors", "bridge-cli", "bridge-mcp", "bridge-sessions", "devin-provider", "orchestrate",
   "instructions", "sbx", "reset-agents", "owned-git-hook", "owned-git-hook-shellcheck", "pre-push-checks", "python-allowlist", "python-allowlist-test", "js-allowlist", "js-allowlist-test", "xsh-fs-lint",
   "xsh-fs-lint-test", "worktree-remove", "disk-pressure", "campaign-closeout", "claude-osc7577", "zsh-shim", "zshenv", "mdtool-suite", "markdown-deleted-paths", "decide",
   "session", "agent-run", "swarm", "skills", "project-skills", "standards", "wol", "wifi", "grok-pilot", "xsh-grok-tools",

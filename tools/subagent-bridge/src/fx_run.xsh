@@ -162,6 +162,24 @@ export proc outcome(ran: process_table.Run, target: session_record.Target) -> co
   finished(ran, target) ?? codex_run.Outcome(state: "unknown_or_interrupted", text: null, error: null, usage: null)
 }
 
+# Base64 for URLs, without padding.
+pure url_base64(text: Str) -> Str {
+  bytes.from_text(text).base64().replace("+", with: "-").replace("/", with: "_").replace("=", with: "")
+}
+
+## The token that continues the native session of a run admitted with TARGET, or null while no session is bound to the run.
+export proc continuation(ran: process_table.Run, target: session_record.Target) -> Result[Str?, Error] {
+  let job = job_of(ran)?
+  require(job.target == target, "FX admitted pin mismatch")?
+  guard let id = (if job.acp { acp_session(ran, job) } else { cli_session(job) }) else { return Ok(null) }
+  var token: Map[Any] = {
+    cwd: job.cwd, fxHome: job.fx_home, id,
+    selection: {provider: target.provider, model: target.model, effort: target.effort, runtimeVersion: target.runtime},
+  }
+  if let steps = records.integer(read(fp"{ran.output}.job.json")?, "maxSteps") { token["maxSteps"] = steps }
+  Ok(f"fx:{target.runtime ?? ""}:{url_base64(json.encode(token)?)}")
+}
+
 proc child_ended(child: Child) -> Bool {
   return false when child.spawn != "started"
   let ran = session_record.run_of(child.run) ?? { |_| return false }

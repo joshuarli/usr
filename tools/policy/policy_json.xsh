@@ -82,6 +82,20 @@ export pure effort_fields(efforts: Map[data.FxEffort]) -> Result[Any, Error] {
   Ok(fields)
 }
 
+## FX's connection to OpenCode Go, which offers these models at these efforts.
+export pure fx_connection(fx: data.FxPins, models: List[Str], used: List[Str]) -> Result[Map[Any], Error] {
+  let efforts = effort_fields(fx.reasoningEfforts)?.require(Map[Any])?
+  let metadata = {
+    context_window: fx.contextWindow, max_output_tokens: fx.maxOutputTokens,
+    supports_tool_use: fx.supportsToolUse, supports_vision: fx.supportsVision,
+    reasoning_efforts: {[effort]: efforts[effort] for effort in efforts.keys() if effort in used},
+  }
+  Ok({
+    protocol: fx.protocol, base_url: fx.baseUrl, auth: {type: "command", command: fx.authCommand},
+    model_metadata: {[model]: metadata for model in models},
+  })
+}
+
 pure fx_fields(fx: data.FxPins) -> Result[Any, Error] {
   json.set(plain(fx)?, ["reasoningEfforts"], effort_fields(fx.reasoningEfforts)?)
 }

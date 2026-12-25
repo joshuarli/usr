@@ -258,8 +258,8 @@ proc only_a_chatgpt_login_counts() -> Result[Unit, Error] {
     command("codex", f"[ \"$1 $2\" = 'login status' ] || exit 9\n{entry.script}\n")?
     shows(entry.script, ["codex"], entry.want, overlay: {OPENAI_API_KEY: "a", CODEX_API_KEY: "b"})?
   }
-  (bin / "codex").remove()?
-  shows("no Codex command", ["codex"], "false")
+  xsh_test.write_exec(bin / "codex", "#!/nonexistent/interpreter\n")?
+  shows("a Codex command that cannot start", ["codex"], "false")
 }
 
 proc run_case(name: Str) -> Result[Unit, Error] {
