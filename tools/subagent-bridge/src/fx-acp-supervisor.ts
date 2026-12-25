@@ -224,6 +224,18 @@ function record(update: unknown): void {
   try { appendFileSync(job.events, line, { mode: 0o600 }) } catch { void stop("supervision") }
 }
 type ShellDecision = { readonly optionId: "allow_once" } | { readonly optionId: "reject_once"; readonly reason: string }
+const EMULATION_PREFIX = "__usr_agent_cmd="
+const EMULATION_SUFFIX = "; if [ -n \"${ZSH_VERSION-}\" ]; then emulate sh -c \"unset __usr_agent_cmd; $__usr_agent_cmd\"; else eval \"unset __usr_agent_cmd; $__usr_agent_cmd\"; fi"
+/** The command the worker wrote, without the sh emulation `usr-hook shellrule` wraps it in; the guards cannot see through that quoting. */
+function agentCommand(text: string): string {
+  let command = text.trim()
+  while (command.startsWith(EMULATION_PREFIX)) {
+    const quoted = command.endsWith(EMULATION_SUFFIX) ? command.slice(EMULATION_PREFIX.length, -EMULATION_SUFFIX.length) : ""
+    if (!/^'(?:[^']|'\\'')*'$/.test(quoted)) throw new Error("unrecognized shell emulation wrapper")
+    command = quoted.slice(1, -1).replaceAll("'\\''", "'").trim()
+  }
+  return command
+}
 /** Decides a writer's shell call as Pi's shell-rule and Git guard extensions do; null for every request this job may not answer. */
 function shellDecision(params: unknown): ShellDecision | null {
   if (!job.approve_shell || !recordValue(params) || !recordValue(params.toolCall)) return null
@@ -234,8 +246,9 @@ function shellDecision(params: unknown): ShellDecision | null {
   const text = action === "run" ? rawInput.command : action === "interact" ? rawInput.chars : undefined
   if (typeof text !== "string") return null
   try {
-    const git = checkGitCommand(text)
-    const reason = shellRule(text) ?? (git.block ? git.reason ?? "Git command blocked" : null)
+    const command = agentCommand(text)
+    const git = checkGitCommand(command)
+    const reason = shellRule(command) ?? (git.block ? git.reason ?? "Git command blocked" : null)
     return reason === null ? { optionId: "allow_once" } : { optionId: "reject_once", reason }
   } catch (error) { return { optionId: "reject_once", reason: "shell guard failed: " + String(error) } }
 }
