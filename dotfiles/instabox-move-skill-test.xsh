@@ -1,11 +1,10 @@
 use xsh_test
 
 let source = p".".resolve()?
-const REPO_FILES = "dotfiles/base/.agents/skills/instabox-move-repo/scripts/repo-files.xsh"
-const HISTORY = "dotfiles/base/.agents/skills/instabox-move-repo/scripts/history.xsh"
+const REPO_FILES = "dotfiles/base/.agents/skills/instabox-move-repo/scripts/repo-files.sh"
+const HISTORY = "dotfiles/base/.agents/skills/instabox-move-repo/scripts/history.sh"
 let repo_script = source / REPO_FILES
 let history_script = source / HISTORY
-let xsh = applet.current_exe()?
 const PLAN_SECRET = "FAKE-PLAN-SECRET"
 const HISTORY_SECRET = "FAKE-SECRET-TOKEN-9012"
 
@@ -54,11 +53,11 @@ proc set_ms(target: Path, ms: Int) -> Result[Unit, Error] {
 }
 
 proc run_repo(cwd: Path, argv: List[Str]) -> Result[xsh_test.Run, Error] {
-  xsh_test.exec([xsh.display(), repo_script.display()] + argv, cwd, limit: 180s)
+  xsh_test.exec(["sh", repo_script.display()] + argv, cwd, limit: 180s)
 }
 
 proc run_history(cwd: Path, home: Path, argv: List[Str]) -> Result[xsh_test.Run, Error] {
-  xsh_test.exec([xsh.display(), history_script.display()] + argv, cwd,
+  xsh_test.exec(["sh", history_script.display()] + argv, cwd,
     overlay: {HOME: home.display()}, drop: ["CLAUDE_CONFIG_DIR", "CODEX_HOME"], limit: 180s)
 }
 
