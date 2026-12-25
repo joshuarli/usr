@@ -37,11 +37,8 @@ tools/subagent-bridge/src/codex.ts
 tools/subagent-bridge/src/commands.ts
 tools/subagent-bridge/src/connect.ts
 tools/subagent-bridge/src/exhaustion.ts
-tools/subagent-bridge/src/fx-acp-supervisor.ts
 tools/subagent-bridge/src/fx-children-mcp.ts
 tools/subagent-bridge/src/fx-children.ts
-tools/subagent-bridge/src/fx-orphan-launcher.ts
-tools/subagent-bridge/src/fx-supervision.ts
 tools/subagent-bridge/src/fx.ts
 tools/subagent-bridge/src/git.ts
 tools/subagent-bridge/src/harnesses.ts
@@ -54,7 +51,6 @@ tools/subagent-bridge/src/owner-record.ts
 tools/subagent-bridge/src/owner-effect.ts
 tools/subagent-bridge/src/policy.ts
 tools/subagent-bridge/src/process-run.ts
-tools/subagent-bridge/src/process-supervisor.ts
 tools/subagent-bridge/src/scope.ts
 tools/subagent-bridge/src/session-location.ts
 tools/subagent-bridge/src/session-lock.ts
