@@ -13,11 +13,12 @@ error ServerError = Usage | Unavailable
 type Waiter = {peer: Int, id: Any}
 type Run = {endpoint: owner_endpoint.Endpoint, command: owner_endpoint.Control, waiters: List[Waiter]}
 # A request that needs a process. Its ID is JSON text and its line is as received, because XSH cannot hold every JSON value.
+# The ID of a cancellation is that of the request it withdraws.
 type Request = {id: Str?, method: Str, tool: Str, cwd: Str, line: Bytes}
 type Preparation = {cwd: Str, requests: List[Request]}
 enum Purpose { Reading(Request), Listing(Str), Preparing(Preparation), Tool(Str), Owner(Run) }
-# Each lane has its own limit, so that waiting calls never delay a cancellation or an owner's command.
-enum Lane { Calls, Cancels, Commands }
+# Each lane has its own limits, so that waiting calls never delay or refuse a cancellation or an owner's command.
+enum Lane { Calls, Cancels, Commands, Reads }
 type Child = {output: List[Bytes], errors: Int, purpose: Purpose, lane: Lane}
 type Peer = {number: Int, directory: Str, input: Bytes, output: Bytes, ended: Bool}
 # The state directory of a repository a call named, while its .git is still the same file.
@@ -31,15 +32,13 @@ const OWNER_LINE_LIMIT = 1000000
 const CHUNK = 65536
 const POLL_LIMIT = 64
 const TURN = 20ms
-const CALL_LIMIT = 24
-const CANCEL_LIMIT = 8
-const COMMAND_LIMIT = 16
 const WAITING_LIMIT = 256
-const PEER_LIMIT = 128
+const PEER_LIMIT = 96
 const FAILURE_TAIL = 2000
 const WOULD_BLOCK = [11, 35]
 const NEWLINE = b"\n"
 const NUL = rx"\x00"
+const SHUTTING_DOWN = "The server is shutting down"
 
 let source = module.path() ?? p"mcp.xsh"
 let root = source.parent().parent().parent().parent()
@@ -50,6 +49,7 @@ var input = b""
 var input_open = true
 var overlong = false
 var stopping = false
+var refusing = false
 var endpoints: Map[owner_endpoint.Endpoint] = {}
 var waiting: List[Request] = []
 var places: Map[Place] = {}
@@ -62,13 +62,13 @@ proc complain(message: Str) {
   let _ = io.flush_stderr()
 }
 
-# Without its client the server ends like at the end of input, so running commands still get their receipts.
+# Without its client the server ends like after a signal, so running commands still get their receipts.
 proc send(id: Str, member: Str, value: Str) -> Result[Unit, Error] {
   match write_out("{\"jsonrpc\":\"2.0\",\"id\":" + id + ",\"" + member + "\":" + value + "}\n") {
     Ok(_) => { }
     Err(failure) => {
       complain(f"Error: a reply was lost: {failure.message}")
-      stop() when !stopping
+      stop(true)? when !refusing
     }
   }
   Ok()
@@ -122,11 +122,15 @@ proc xsh_program(name: Str, argv: List[Str]) -> Result[List[Str], Error] {
   Ok(["sh", (root / "bootstrap/xsh-run").display(), triple, (root / "bootstrap/xsh-runtime.lock").display(), (source.parent() / name).display(), "--", @argv])
 }
 
+proc temporary() -> Result[Path, Error] {
+  let base = env.get_or("TMPDIR", "") ?? ""
+  if base == "" { Ok(p"/tmp") } else { path.absolute(fp"{base}") }
+}
+
 # The private directory only lends its files names; once both ends are open it is gone.
 proc start(argv: List[Str], variables: Map[Bytes], request: Bytes, purpose: Purpose, lane: Lane) -> Result[Unit, Error] {
   serial += 1
-  let base = fp"{env.get_or("TMPDIR", "") ?? ""}"
-  let parent = if base.display() == "" { p"/tmp" } else { path.absolute(base)? }
+  let parent = temporary()?
   parent.mkdir()?
   let name = f"subagent-bridge-{owner_id}-{serial}"
   with held = fs.open_root(parent)? { held.mkdir(fp"{name}".require()?, mode: 0o700) }?
@@ -144,12 +148,37 @@ proc start(argv: List[Str], variables: Map[Bytes], request: Bytes, purpose: Purp
   Ok()
 }
 
+# The calls a preparation holds all start when it ends, so each of them counts already.
 proc running(lane: Lane) -> Int {
-  [child for child in children.values() if child.lane == lane].len()
+  var count = 0
+  for child in children.values() {
+    continue when child.lane != lane
+    let held = match child.purpose {
+      Preparing(preparation) => preparation.requests.len()
+      else => 1
+    }
+    count += if held == 0 { 1 } else { held }
+  }
+  count
 }
 
 pure lane_of(request: Request) -> Lane {
-  if request.tool == "worker_cancel" { .Cancels } else { .Calls }
+  if request.method == "" { .Reads } else if request.tool == "worker_cancel" { .Cancels } else { .Calls }
+}
+
+pure limit_of(lane: Lane) -> Int {
+  match lane {
+    Calls => 24
+    Cancels => 8
+    Commands => 16
+    Reads => 4
+  }
+}
+
+proc refuse(request: Request, reason: Str) -> Result[Unit, Error] {
+  if request.id != null { return send_error(request.id, -32000, reason) }
+  complain(f"Error: a request was lost: {reason}")
+  Ok()
 }
 
 proc place_of(cwd: Str, directory: Str) -> Place? {
@@ -165,6 +194,7 @@ proc open_endpoint_of(cwd: Str) -> owner_endpoint.Endpoint? {
 
 # A call works without an owner; its session then cannot be controlled through one.
 proc dispatch(request: Request, owner: owner_endpoint.Endpoint?) -> Result[Unit, Error] {
+  return refuse(request, SHUTTING_DOWN) when refusing
   let id = request.id ?? "null"
   let begun = child_environment(owner) ?? { |failure| return send_text(id, f"Error: {failure.message}", true) }
   match start(node_program("--bridge-dispatch"), begun, request.line, Tool(id), lane_of(request)) {
@@ -243,7 +273,7 @@ proc list_tools(id: Str) -> Result[Unit, Error] {
 
 # Node reads the JSON that XSH refuses: a lone surrogate, a number out of range, a repeated member or deep nesting.
 proc read_in_node(request: Request) -> Result[Unit, Error] {
-  match start(node_program("--bridge-read"), child_environment(null)?, request.line, Reading(request), .Calls) {
+  match start(node_program("--bridge-read"), child_environment(null)?, request.line, Reading(request), .Reads) {
     Ok(_) => { }
     Err(failure) => complain(f"Error: a request was lost: {failure.message}")
   }
@@ -262,19 +292,28 @@ proc start_waiting() -> Result[Unit, Error] {
   let jobs = waiting
   waiting = []
   for job in jobs {
-    let lane = lane_of(job)
-    if running(lane) < (if lane == .Cancels { CANCEL_LIMIT } else { CALL_LIMIT }) { begin(job)? } else { waiting += [job] }
+    if running(lane_of(job)) < limit_of(lane_of(job)) { begin(job)? } else if stopping { refuse(job, SHUTTING_DOWN)? } else { waiting += [job] }
   }
   Ok()
 }
 
 proc enqueue(request: Request) -> Result[Unit, Error] {
-  if waiting.len() < WAITING_LIMIT {
-    waiting += [request]
-    return Ok()
-  }
-  if request.id == null { complain("Error: a request was lost: too many are waiting") } else { return send_error(request.id, -32000, "Too many requests are waiting") }
+  return refuse(request, "Too many requests are waiting") when [job for job in waiting if lane_of(job) == lane_of(request)].len() >= WAITING_LIMIT
+  waiting += [request]
   Ok()
+}
+
+# Only a request without a process of its own can be withdrawn; MCP wants no reply to it.
+proc withdraw(id: Str) {
+  waiting = [job for job in waiting if job.id != id]
+  for {key, value: child} in children {
+    match child.purpose {
+      Preparing(preparation) => {
+        children[key] = {...child, purpose: Preparing({...preparation, requests: [held for held in preparation.requests if held.id != id]})}
+      }
+      else => ()
+    }
+  }
 }
 
 proc answer(request: Request) -> Result[Unit, Error] {
@@ -286,7 +325,11 @@ proc answer(request: Request) -> Result[Unit, Error] {
     })?)
     "ping" => send(id, "result", "{}")
     "tools/list" | "tools/call" => enqueue(request)
-    "notifications/initialized" | "notifications/cancelled" => Ok()
+    "notifications/cancelled" => {
+      withdraw(id)
+      Ok()
+    }
+    "notifications/initialized" => Ok()
     else => send_error(id, -32601, f"Method not found: {request.method}")
   }
 }
@@ -301,7 +344,10 @@ proc directory_of(given: Map[Any]) -> Str {
 proc request_of(message: Map[Any], line: Bytes) -> Result[Request, Error] {
   let params = records.object(records.field(message, "params")) ?? {}
   let given = records.object(records.field(params, "arguments")) ?? {}
-  Ok(Request(id: if "id" in message { json.encode(message["id"])? } else { null }, method: records.text(message, "method") ?? "undefined",
+  let method = records.text(message, "method") ?? "undefined"
+  let holder = if method == "notifications/cancelled" { params } else { message }
+  let name = if method == "notifications/cancelled" { "requestId" } else { "id" }
+  Ok(Request(id: if name in holder { json.encode(holder[name])? } else { null }, method:,
              tool: records.text(params, "name") ?? "", cwd: directory_of(given), line:))
 }
 
@@ -471,7 +517,7 @@ proc take_owner_line(peer: Peer, line: Str) -> Result[Bool, Error] {
     owner_endpoint.Requested(id, command) => {
       let waiter = Waiter(peer: peer.number, id:)
       return Ok(true) when join_command(peer.directory, command, waiter)?
-      return Ok(false) when running(.Commands) >= COMMAND_LIMIT
+      return Ok(false) when running(.Commands) >= limit_of(.Commands)
       begin_command(peer.directory, command, waiter)?
     }
   }
@@ -614,10 +660,16 @@ proc serve_ready(fd: Int, events: List[Str]) -> Result[Unit, Error] {
   Ok()
 }
 
-proc stop() {
+# At the end of input the calls that a preparation holds still finish, because a client may send its requests and close.
+proc stop(refuse_held: Bool) -> Result[Unit, Error] {
   stopping = true
+  refusing = refuse_held
   input = b""
   for endpoint in endpoints.values() { let _ = owner_endpoint.retire(endpoint) }
+  let queued = waiting
+  waiting = []
+  for request in queued { refuse(request, SHUTTING_DOWN)? }
+  Ok()
 }
 
 proc close_all() {
@@ -642,13 +694,13 @@ proc serve(repositories: List[Str]) -> Result[Unit, Error] {
   prepare_repositories(repositories)?
   while true {
     take_requests()? when !stopping
-    if !stopping and !input_open and input.is_empty() { stop() }
     start_waiting()?
+    if !stopping and !input_open and input.is_empty() { stop(false)? }
     for {key} in peers { take_owner_requests(key)? }
     release_ended_peers()
     return Ok() when stopping and children.is_empty() and waiting == []
     let ready = ready_of(watched()?)?
-    if unix.take_signals()? != [] and !stopping { stop() }
+    if unix.take_signals()? != [] and !refusing { stop(true)? }
     for entry in ready { serve_ready(entry.fd, entry.events)? }
   }
 }

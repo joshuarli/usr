@@ -105,7 +105,7 @@ async function main(args: string[]): Promise<void> {
     const { isRecord, jsonText } = await import("./scope.ts")
     const { jsonrpc, id, method, params } = JSON.parse(readFileSync(0, "utf8"))
     const given = params?.arguments
-    process.stdout.write(jsonText({ jsonrpc, id: JSON.stringify(id), method: String(method), params: {
+    process.stdout.write(jsonText({ jsonrpc, id: JSON.stringify(method === "notifications/cancelled" ? params?.requestId : id), method: String(method), params: {
       name: String(params?.name),
       arguments: isRecord(given) && "cwd" in given ? { cwd: typeof given.cwd === "string" ? given.cwd : null } : {},
     } }) + "\n")

@@ -17,24 +17,21 @@ const CASES = [
   "a-command-runs-once", "a-crash-is-uncertain-only-after-admission", "a-new-server-never-replays", "owners-of-one-repository-count-up",
   "the-owner-client-checks-its-flags", "native-sessions-only-observe-and-interrupt", "a-broken-journal-fails-only-its-command",
   "a-held-generation-blocks-only-its-call", "a-lost-scratch-directory-is-not-missed", "every-request-gets-an-answer", "waiting-calls-delay-nothing-else",
-  "a-lost-client-loses-no-receipt",
+  "a-lost-client-loses-no-receipt", "a-burst-for-one-repository-waits-for-places", "queued-calls-are-dropped", "held-calls-are-dropped",
 ]
 const TOOLS = ["worker_model_check", "worker_start", "worker_status", "worker_resume", "worker_steer", "worker_reply", "worker_handoff", "worker_cancel"]
 const CHILD = r"""import { appendFileSync, existsSync, fstatSync, readFileSync } from "node:fs"
 const control = process.env.BRIDGE_TEST_CONTROL
-const operation = process.argv[2], input = readFileSync(0, "utf8")
+const operation = process.argv[2]
 const release = async (name) => { while (!existsSync(control + "/" + name)) await new Promise(resolve => setTimeout(resolve, 10)) }
 const fail = (text) => { process.stderr.write(text); process.exit(1) }
 appendFileSync(control + "/calls", operation + "\n")
 if (operation === "--bridge-read") {
-  const { jsonrpc, id, method, params } = JSON.parse(input)
-  console.log(JSON.stringify({ jsonrpc, id: JSON.stringify(id), method, params: { name: params?.name?.toWellFormed(), arguments: { cwd: params?.arguments.cwd } } }))
-  process.exit(0)
-}
-if (operation === "--bridge-schemas") {
+  await import("./real-cli.ts")
+} else if (operation === "--bridge-schemas") {
   console.log(JSON.stringify([{ name: "fake", description: "A fake", inputSchema: { type: "object" } }]))
 } else if (operation === "--bridge-dispatch") {
-  const { name, arguments: given } = JSON.parse(input).params
+  const { name, arguments: given } = JSON.parse(readFileSync(0, "utf8")).params
   if (name === "slow") await release("slow")
   if (name === "fail") fail("a warning\nsubagent-bridge: Error: first line\nsecond line\n")
   if (name === "silent") fail("")
@@ -43,7 +40,7 @@ if (operation === "--bridge-schemas") {
     modules: process.env.XSH_MODULE_PATH ?? null,
     exposed: [1, 2].map(fd => fstatSync(fd)).filter(found => (found.mode & 0o077) !== 0).length }))
 } else {
-  const effect = JSON.parse(input), crash = effect.text ?? ""
+  const effect = JSON.parse(readFileSync(0, "utf8")), crash = effect.text ?? ""
   if (crash === "crash before") fail("subagent-bridge: Error: lost\n")
   appendFileSync(effect.journal, JSON.stringify(effect.admitted) + "\n")
   appendFileSync(control + "/effects", effect.admitted.command_id + "\n")
@@ -727,19 +724,110 @@ proc every_request_gets_an_answer() -> Result[Unit, Error] {
   Ok()
 }
 
+proc cancel(server: Server, id: Int, more: Str = "") -> Result[Unit, Error] {
+  send(server, r"""{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":""" + f"{id}{more}" + "}}")
+}
+
+proc started(server: Server) -> Result[Int, Error] {
+  Ok([line for line in text_of(fp"{server.home}/calls")?.split("\n") if line == "--bridge-dispatch"].len())
+}
+
+proc all_places_taken(server: Server) -> Result[Unit, Error] {
+  for _ in range(500) {
+    return Ok() when started(server)? >= 24
+    time.sleep(20ms)?
+  }
+  Err(xsh_test.TestError.Failed(f"only {started(server)?} calls started"))
+}
+
+# The server holds 24 calls and 256 more wait.
 proc waiting_calls_delay_nothing_else() -> Result[Unit, Error] {
   let owned = owned()?
   let server = owned.server
-  for id in range(100, 140) { ask(server, id, "tools/call", {name: "slow"})? }
+  for id in range(100, 381) { ask(server, id, "tools/call", {name: "slow"})? }
+  let refused = reply(server, 380)?.require(Map[Any])?
+  xsh_test.has("a full queue", json.encode(refused["error"])?, "Too many requests are waiting")?
   let _ = request(server, 2, "ping")?
   let _ = works("cancel", call(server, 3, "worker_cancel")?)?
   xsh_test.same("steer", commanded(owned, "steer", "busy", "text")?, accepted("busy"))?
   let idle = [connect(owned)? for _ in range(40)]
   defer { for fd in idle { unix.close_fd(fd)? } }
   xsh_test.has("hello", receipt(owned, ["hello"])?, owned.id)?
+  for id in range(140, 380) { cancel(server, id)? }
+  let _ = request(server, 4, "ping")?
+  fp"{server.home}/slow".write("")?
+  for id in range(100, 140) { let _ = works(f"{id}", reply(server, id)?)? }
+  leave(server)?
+  xsh_test.same_int("calls", started(server)?, 41)
+}
+
+proc a_burst_for_one_repository_waits_for_places() -> Result[Unit, Error] {
+  let repository = new_repository()?
+  let server = serve(faked)?
+  for id in range(100, 140) { ask(server, id, "tools/call", {name: "slow", arguments: {cwd: repository.lane.display()}})? }
+  all_places_taken(server)?
+  time.sleep(300ms)?
+  let _ = request(server, 1, "ping")?
+  xsh_test.same_int("calls at once", started(server)?, 24)?
   fp"{server.home}/slow".write("")?
   for id in range(100, 140) { let _ = works(f"{id}", reply(server, id)?)? }
   leave(server)
+}
+
+proc shut_down(server: Server, id: Int) -> Result[Unit, Error] {
+  xsh_test.has(f"{id}", json.encode(reply(server, id)?)?, "The server is shutting down")
+}
+
+proc queued_calls_are_dropped() -> Result[Unit, Error] {
+  for reason in ["cancelled", "input", "signal", "lost client"] {
+    let out = fresh("out")
+    fs.mkfifo(out, 0o600)?
+    let reader = unix.open_fd(out, nonblock: true)?
+    let server = serve(faked, out: if reason == "lost client" { out } else { null })?
+    for id in range(100, 126) { ask(server, id, "tools/call", {name: "slow"})? }
+    all_places_taken(server)?
+    match reason {
+      "cancelled" => {
+        cancel(server, 124)?
+        cancel(server, 125, r""", "reason": "cut \ud83d" """)?
+        wait_for("the odd line", fp"{server.home}/calls", "--bridge-read")?
+        time.sleep(300ms)?
+        let _ = request(server, 1, "ping")?
+      }
+      "input" => unix.close_fd(server.input)?
+      "signal" => xsh_test.send_signal(server.child.pid, "TERM")?
+      else => {
+        unix.close_fd(reader)?
+        ask(server, 1, "ping")?
+        wait_for("lost reply", fp"{server.home}/err", "a reply was lost")?
+      }
+    }
+    if reason in ["input", "signal"] { for id in [124, 125] { shut_down(server, id)? } }
+    fp"{server.home}/slow".write("")?
+    if reason != "lost client" { for id in range(100, 124) { let _ = works(f"{reason} {id}", reply(server, id)?)? } }
+    if reason == "cancelled" { leave(server)? } else { finished(reason, server)? }
+    xsh_test.same_int(f"calls started: {reason}", started(server)?, 24)?
+    if reason == "cancelled" { xsh_test.expect(answered(server, 124)? == null and answered(server, 125)? == null, "a cancelled call got a reply")? }
+  }
+  Ok()
+}
+
+# The preparation of the repository waits for a lock, so its calls have not started.
+proc held_calls_are_dropped() -> Result[Unit, Error] {
+  let repository = new_repository()?
+  let lock = owner_directory(repository) / "generation.lock"
+  lock.mkdir()?
+  let server = serve(faked)?
+  for id in [1, 2] { ask(server, id, "tools/call", {name: "quick", arguments: {cwd: repository.lane.display()}})? }
+  cancel(server, 1)?
+  let _ = request(server, 3, "ping")?
+  xsh_test.send_signal(server.child.pid, "TERM")?
+  lock.remove()?
+  shut_down(server, 2)?
+  finished("exit", server)?
+  xsh_test.expect(answered(server, 1)? == null, "a cancelled call got a reply")?
+  xsh_test.expect(!fp"{server.home}/calls".exists()?, "a dropped call started")?
+  unix.close_fd(server.input)
 }
 
 proc a_lost_client_loses_no_receipt() -> Result[Unit, Error] {
@@ -786,12 +874,16 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "every-request-gets-an-answer" => every_request_gets_an_answer()
     "waiting-calls-delay-nothing-else" => waiting_calls_delay_nothing_else()
     "a-lost-client-loses-no-receipt" => a_lost_client_loses_no_receipt()
+    "a-burst-for-one-repository-waits-for-places" => a_burst_for_one_repository_waits_for_places()
+    "queued-calls-are-dropped" => queued_calls_are_dropped()
+    "held-calls-are-dropped" => held_calls_are_dropped()
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
   }
 }
 
 bridge_checkout.install(source, real)?
 bridge_checkout.install(source, faked)?
+fp"{faked}/tools/subagent-bridge/src/cli.ts".rename(to: fp"{faked}/tools/subagent-bridge/src/real-cli.ts")?
 fp"{faked}/tools/subagent-bridge/src/cli.ts".write(CHILD)?
 let cases = if args.len() > 0 { args } else { CASES }
 var failures = 0
