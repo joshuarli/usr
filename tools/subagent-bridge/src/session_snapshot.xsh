@@ -45,8 +45,10 @@ const PI_LOG_TAIL = 500
 const EVENT_LOG_TAIL = 65536
 const EVENT_LINES = 50
 const EVENT_TEXT = 160
-const STEER_LIMIT = 2
-const CONTINUATION_LIMIT = 2
+## How often a parent may steer one session.
+export const STEER_LIMIT = 2
+## How often a session may go on, for free, after a turn that ended too early.
+export const CONTINUATION_LIMIT = 2
 const INVALID_STOP = "stopped without a listed stop condition"
 const UNKNOWN = "unknown"
 const ORDER = [
@@ -185,11 +187,16 @@ export proc observe(session: session_record.Session, context: Context) -> Observ
   }
 }
 
-# A route that failed for want of quota or a provider would have moved on, had the worktree been untouched.
-pure stopped_fallback(session: session_record.Session, observation: Observation) -> Bool {
+## Whether a session's error says that its provider has cut it off.
+export pure cut_off(observation: Observation) -> Bool {
+  QUOTA.matches(shown(observation.error))
+}
+
+## Whether a run ended for want of its provider, so that another route may take over as long as the worktree is untouched.
+export pure can_fall_back(session: session_record.Session, observation: Observation) -> Bool {
   let error = shown(observation.error)
-  let laddered = session.plan.kind == "fx-fallback" or (session.plan.kind == "codex-last" and (session.target.executor != .Fx or session.plan.has_fx))
-  laddered and session.fallback_blocked == null and observation.state == "failed" and (QUOTA.matches(error) or UNAVAILABLE.matches(error))
+  let laddered = session.plan.kind == "fx-fallback" or (session.plan.kind == "codex-last" and (session.target.executor != .Fx or session.plan.fx != null))
+  laddered and session.fallback_blocked == null and observation.state == "failed" and (cut_off(observation) or UNAVAILABLE.matches(error))
 }
 
 pure plain(line: Str) -> Str {
@@ -231,7 +238,8 @@ pure provider_label(target: session_record.Target) -> Str {
   provider
 }
 
-pure inherited_notice(session: session_record.Session, state: Str) -> Str? {
+## What a parent should know about a session in STATE that has changed its route, or null.
+export pure inherited_notice(session: session_record.Session, state: Str) -> Str? {
   let reason = session.fallback_reason ?? ""
   return null when reason == ""
   return "Provider transition blocked; inspect the owned session before retrying." when state.starts_with("blocked")
@@ -252,6 +260,12 @@ proc read_tree(session: session_record.Session) -> Result[Worktree, Error] {
   let head = lane_git.head_of(cwd) ?? { |failure| return Ok(Unreadable(failure.message)) }
   let lane = lane_git.lane_head(cwd, head, base, if session.tier == "scout" { null } else { session.lane_branch })?
   Ok(Read(Tree(head:, changed:, outside: lane_git.outside(changed, session.scope.writable_paths), on_lane: lane.drift == null, commits: lane.commits_since_base)))
+}
+
+## Whether a turn ended without saying whether its acceptance proof holds and without naming a stop condition.
+export pure unfinished(text: Str?) -> Bool {
+  let end = records.tail(text ?? "", TEXT_LIMIT)
+  claim_of(end) == "missing" and !(end.split("\n") |> any { |line| plain(line).lower().starts_with("stopped_on:") })
 }
 
 pure untouched(worktree: Worktree, base: Str) -> Bool {
@@ -285,7 +299,7 @@ pure reason_of(observation: Observation, worktree: Worktree, notice: Str?) -> St
 ## Judges an observed session, reading its worktree only when the detail or the state calls for it.
 export proc judge(session: session_record.Session, observation: Observation, detail: Detail) -> Result[Look, Error] {
   let undecided = attention_of(observation.state) in ["needs_attention", UNKNOWN]
-  let stopped = stopped_fallback(session, observation)
+  let stopped = can_fall_back(session, observation)
   let worktree = if detail == Full or stopped or (detail == Reason and undecided) { read_tree(session)? } else { Skipped }
   let text = records.tail(observation.text ?? "", TEXT_LIMIT)
   let claim = claim_of(text)
@@ -311,6 +325,8 @@ export proc judge(session: session_record.Session, observation: Observation, det
     blocked
   } else if settled == "blocked_partial_work" {
     "The primary runner hit a provider usage limit, but the worktree already has edits, so no automatic switch happened. Inspect the worktree and decide manually; do not start a duplicate worker."
+  } else if settled == "failed" and blocked != "" {
+    blocked
   } else {
     inherited_notice(session, settled)
   }
@@ -318,7 +334,8 @@ export proc judge(session: session_record.Session, observation: Observation, det
           notice:, claim:, stopped_on:, valid_stop:, reason: reason_of(observation, worktree, notice)))
 }
 
-pure incomplete_reason(look: Look) -> Str? {
+## Why a session is incomplete, or null.
+export pure incomplete_reason(look: Look) -> Str? {
   return null when look.state != "incomplete" and (look.state != "succeeded" or look.claim == "met")
   if look.claim == "missing" {
     let text = records.head(records.tail(look.observation.text ?? "", TEXT_LIMIT).trim(), 200)
@@ -327,7 +344,8 @@ pure incomplete_reason(look: Look) -> Str? {
   if look.claim == "not_met" and !look.valid_stop { INVALID_STOP } else { null }
 }
 
-proc owner_active(directory: Path, owner: session_record.Owner) -> Bool {
+## Whether the process that owns a session still runs.
+export proc owner_active(directory: Path, owner: session_record.Owner) -> Bool {
   let record = records.object(records.read(directory / "owner" / f"{owner.id}.json") ?? null) ?? {}
   let pid = records.integer(record, "pid") ?? 0
   return false when records.field(record, "owner_id") != owner.id or records.integer(record, "owner_generation") == null or pid <= 0
@@ -339,7 +357,8 @@ pure or_unknown(value: Any) -> Any {
   if value == null { UNKNOWN } else { value }
 }
 
-pure model_of(target: session_record.Target) -> Any {
+## A session's model as reports name it.
+export pure model_of(target: session_record.Target) -> Any {
   if target.executor == .Pi { {providerID: target.provider, id: target.model, variant: target.effort} } else { target.model }
 }
 

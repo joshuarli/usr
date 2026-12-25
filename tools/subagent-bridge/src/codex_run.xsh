@@ -45,6 +45,13 @@ proc silent_exit(ran: process_table.Run) -> Str? {
   null
 }
 
+## The Codex thread a run is on, which a later turn continues, or null while the run has not named one.
+export proc thread(ran: process_table.Run) -> Str? {
+  let started = first_named(worker_log.lines(fp"{ran.output}") ?? [], ["thread.started"]) ?? {}
+  let id = records.text(started, "thread_id") ?? ""
+  if id == "" { null } else { id }
+}
+
 ## The outcome of a Codex run; a run without a trustworthy end is interrupted.
 export proc outcome(ran: process_table.Run) -> Outcome {
   return Outcome(state: "running", text: null, error: null, usage: null) when process_table.alive(ran)

@@ -372,9 +372,8 @@ export proc begin(endpoint: Endpoint, command: Control) -> Result[Start, Error] 
   })?))
 }
 
-# Only a journal that can be read proves that a command was not admitted.
-proc admitted_or_unknown(endpoint: Endpoint, command_id: Str) -> Bool {
-  let journal = journal_of(endpoint.directory, endpoint.owner_id)
+## Whether a command may have had its effect: only a journal that can be read proves that it was not admitted.
+export proc may_be_admitted(journal: Path, command_id: Str) -> Bool {
   return true when !(journal.parent().exists() ?? false)
   match journaled(journal, command_id) {
     Ok(found) => found != null
@@ -386,7 +385,7 @@ proc admitted_or_unknown(endpoint: Endpoint, command_id: Str) -> Bool {
 export proc outcome(endpoint: Endpoint, command: Control, output: Str, failure: Str) -> Any {
   let reported = records.object(json.decode(output) ?? null) ?? {}
   return reported when records.text(reported, "receipt") != null
-  return uncertain(command.command_id) when admitted_or_unknown(endpoint, command.command_id)
+  return uncertain(command.command_id) when may_be_admitted(journal_of(endpoint.directory, endpoint.owner_id), command.command_id)
   {receipt: "rejected", reason: if command.method == "interrupt" { "failed: " + records.head(failure, 240) } else { "rejected" }}
 }
 

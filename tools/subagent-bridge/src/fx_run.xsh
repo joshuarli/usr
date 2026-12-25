@@ -187,6 +187,26 @@ proc child_ended(child: Child) -> Bool {
   outcome(ran, target).state in TERMINAL
 }
 
+## The wall time and model steps an FX run was admitted with; null for a limit its record does not name.
+export type Budget = {wall_ms: Int?, steps: Int?}
+
+## The limits of an FX run.
+export proc budget(ran: process_table.Run) -> Budget {
+  let job = read(fp"{ran.output}.job.json") ?? {}
+  Budget(wall_ms: records.integer(job, "wallMs"), steps: records.integer(job, "maxSteps"))
+}
+
+## Whether nothing of an FX run is left: its processes are gone, its record proves that, and so are its children.
+export proc gone(ran: process_table.Run) -> Bool {
+  return false when process_table.alive(ran) or (process_table.rows() |> any { |row| ran.output in row.command })
+  let output = fp"{ran.output}"
+  if output.exists() ?? true {
+    let receipt = read(output) ?? { |_| return false }
+    return false when records.integer(receipt, "schema") == 2 and records.field(receipt, "termination") != "verified"
+  }
+  quiescent(ran)
+}
+
 ## Whether every child that the root owning a run ever spawned has a verified end; until then its worktree stays leased.
 export proc quiescent(ran: process_table.Run) -> Bool {
   let job = job_of(ran) ?? { |_| return true }
