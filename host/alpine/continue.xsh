@@ -79,6 +79,7 @@ proc reboot_machine(root: Str) -> Result[Unit, Error] {
   if loaded { print "setup: restarting into the loaded kernel" }
   unmount_below(root)?
   let _ = run.capture --text sync?
+  print "setup: machine is ready to restart"
   let done = run.capture --text reboot?
   if !done.status.ok { return Err(failed("could not restart the machine")) }
   Ok(())
