@@ -1093,6 +1093,11 @@ proc on_old_cpu(layout: Layout) -> Result[Layout, Error] {
 }
 
 proc old_cpu_sync(c: xp.Case) -> Result[Unit, Error] {
+  let uname = system.uname()?
+  if triple_for(uname.sysname, uname.machine) != "x86_64-unknown-linux-musl" {
+    print "note: only x86-64 Linux has a runtime for an older CPU; case skipped"
+    return Ok()
+  }
   let layout = on_old_cpu(setup(c)?)?
   xp.same("list", sync_at(c, layout, ["list"], 0)?.out, "")?
   let refused = sync_at(c, layout, ["tools", "rg", "bun"], 1)?
@@ -1296,6 +1301,10 @@ proc https_stalled_idle_bound(c: xp.Case, old_cpu: Bool = false) -> Result[Unit,
 proc transports_agree(c: xp.Case) -> Result[Unit, Error] {
   guard openssl_available()? else {
     print "note: openssl creates the loopback server's test CA; HTTPS case skipped"
+    return Ok()
+  }
+  if system.uname()?.sysname != "Linux" {
+    print "note: sync ties the system curl to its own life with a Linux call; case skipped"
     return Ok()
   }
   let https = setup_https(c, setup(c)?)?

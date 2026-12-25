@@ -85,7 +85,7 @@ Useful checks:
 agent-disk-pressure status
 agent-disk-pressure notify
 sh dotfiles/xsh-test.sh disk-pressure
-node dotfiles/pi-disk-pressure-test.mjs
+sh dotfiles/xsh-test.sh pi-extensions
 ```
 
 The tests cover strict lower/equal/upper thresholds, user-available blocks, the macOS volume choice, fresh recovery, concurrent processes, shared cooldown, corrupt/future state, symlink and FIFO refusal, unknown/error behavior, child suppression, actual configured command execution, fallback exit-status preservation, and Pi's silent/low/error paths. Linux fixture proof does not establish live macOS hook behavior or end-to-end model compliance. No test runs cleanup against a real home or repository.

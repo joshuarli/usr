@@ -806,6 +806,7 @@ function acpFixture(t: TestContext, behavior: string, wallMs = 5000, delegation?
 const fs=require('node:fs'),p=require('node:path');
 if(process.argv.includes('--version')){console.log('0.0.21');process.exit(0)}
 const mode=${JSON.stringify(behavior)},home=process.env.FX_HOME,args=process.argv.slice(2);
+if(args[0]==='hook'){if(mode==='untrusted-hook'||process.cwd().startsWith(fs.realpathSync(home)))process.exit(1);fs.writeFileSync(p.join(home,'hooks-trust.json'),JSON.stringify({args,cwd:process.cwd()}));process.exit(0)}
 const model=args[args.indexOf('--model')+1],effort=args[args.indexOf('--effort')+1];
 const send=m=>process.stdout.write(JSON.stringify({jsonrpc:'2.0',...m})+'\\n');
 let buf='',sid=null;
@@ -1103,6 +1104,54 @@ test("the ACP supervisor rejects a writer's Git hook bypass that the shell rule 
   const done = await acpSettled(f.bridge, f.repo.cwd, admitted.session_id)
   assert.equal(done.state, "succeeded", JSON.stringify(done))
   assert.match(done.last_assistant_text ?? "", /PROOF reject_once/)
+})
+
+const emulated = (command: string) => "__usr_agent_cmd='" + command.replaceAll("'", "'\\''") + "'; if [ -n \"${ZSH_VERSION-}\" ]; then emulate sh -c \"unset __usr_agent_cmd; $__usr_agent_cmd\"; else eval \"unset __usr_agent_cmd; $__usr_agent_cmd\"; fi"
+for (const [name, command, option] of [
+  ["approves an allowed command under sh emulation", emulated("git commit -m 'fix: x'"), "allow_once"],
+  ["rejects a Git hook bypass under sh emulation", emulated("git commit --no-verify -m 'skip'"), "reject_once"],
+  ["rejects a Git hook bypass under nested sh emulation", emulated(emulated("git commit --no-verify -m 'skip'")), "reject_once"],
+  ["rejects a wrapper it does not recognize", emulated("git status") + "; git commit --no-verify -m skip", "reject_once"],
+] as const) test(`the ACP supervisor ${name}`, async t => {
+  const f = acpFixture(t, "shell:" + command)
+  mkdirSync(join(f.scratch.path, ".local/bin"), { recursive: true })
+  writeFileSync(join(f.scratch.path, ".local/bin/usr-hook"), "#!/bin/sh\ncat >/dev/null\n", { mode: 0o755 })
+  const admitted = await f.bridge.start(f.repo.cwd, "fixture", "worker", f.scope, "task")
+  const done = await acpSettled(f.bridge, f.repo.cwd, admitted.session_id)
+  assert.equal(done.state, "succeeded", JSON.stringify(done))
+  assert.match(done.last_assistant_text ?? "", new RegExp("PROOF " + option))
+})
+
+test("an FX writer's private home carries the approved shell hook, and a scout's does not", async t => {
+  const f = acpFixture(t, "success")
+  const home = async (tier: "worker" | "scout") => {
+    const admitted = await f.bridge.start(f.repo.cwd, tier, tier, tier === "scout" ? { ...f.scope, writable_paths: [] } : f.scope, "task")
+    await acpSettled(f.bridge, f.repo.cwd, admitted.session_id)
+    return JSON.parse(readFileSync(acpRun(f, admitted.session_id).output + ".job.json", "utf8")).fxHome as string
+  }
+  const writer = await home("worker"), scout = await home("scout")
+  assert.equal(readFileSync(join(writer, "hooks.json"), "utf8"), readFileSync(new URL("../../../dotfiles/base/.fx/hooks.json", import.meta.url), "utf8"))
+  assert.deepEqual(JSON.parse(readFileSync(join(writer, "settings.json"), "utf8")).experimental, { hooks: true })
+  assert.deepEqual(JSON.parse(readFileSync(join(writer, "hooks-trust.json"), "utf8")), { args: ["hook", "trust", "--json"], cwd: dirname(writer) })
+  assert.equal(existsSync(join(scout, "hooks.json")), false)
+  assert.equal(JSON.parse(readFileSync(join(scout, "settings.json"), "utf8")).experimental, undefined)
+})
+
+test("an FX writer does not start when its shell hook is not approved", t => {
+  const f = acpFixture(t, "untrusted-hook")
+  assert.throws(() => f.fx.start(f.request), (error: Error) => error.constructor.name === "PreAdmissionError" && /did not approve the worker's shell hook/.test(error.message))
+})
+
+test("a session saved before the shell hook still resumes", t => {
+  const f = acpFixture(t, "success"), run = f.fx.start(f.request)
+  t.after(() => f.fx.cancel(run))
+  const { fxHome } = JSON.parse(readFileSync(run.output + ".job.json", "utf8"))
+  const path = join(fxHome, "settings.json"), { experimental, ...older } = JSON.parse(readFileSync(path, "utf8"))
+  assert.deepEqual(experimental, { hooks: true })
+  writeFileSync(path, JSON.stringify(older))
+  rmSync(join(fxHome, "hooks.json"))
+  const resume = "fx:0.0.21:" + Buffer.from(JSON.stringify({ cwd: f.repo.cwd, fxHome, selection, id: "acp-native" })).toString("base64url")
+  assert.equal(f.fx.preflightResume({ ...f.request, resume }).settings, JSON.stringify(older))
 })
 
 for (const [name, input, option] of [

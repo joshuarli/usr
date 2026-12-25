@@ -156,5 +156,9 @@ options:
 session-inspect cost claude --since 2026-12-21T00:00:00Z
 """
 
-## The version text.
-export const VERSION = "session-inspect 1 (source tree)\n\n" + FOOTER + "\n"
+const VERSION = "session-inspect 1 (source tree)\n"
+
+## The text of --version; the maintainer footer follows it on a terminal.
+export pure version_text(terminal: Bool) -> Str {
+  if terminal { VERSION + "\n" + FOOTER + "\n" } else { VERSION }
+}

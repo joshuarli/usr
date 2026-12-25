@@ -14,6 +14,7 @@ pattern. Only processes with the caller's real user ID are considered.
   --wait SECONDS      after signaling, wait up to SECONDS for every match to exit
   --many              allow more than 20 matches
   -h, --help          show this help
+  --version           print the name and version
 
 Each match is rechecked (same owner, same command line) just before it is
 signaled, so a reused PID is skipped. Processes are read from the host

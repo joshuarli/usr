@@ -235,6 +235,33 @@ tamper_stamp "$stamped_digest $stamped_size 1$stamped_rest"
 tamper_stamp "$stamped_digest $stamped_size $stamped_rest/"
 tamper_stamp "$stamped_digest $stamped_size"
 tamper_stamp ''
+# An asset that is not a file never installs: exit 69 says that no runtime is there, 1 that one is broken.
+expect_status() {
+    wanted=$1
+    got=0
+    SYNC_XSH_ASSET=/dev/null run 2>/dev/null || got=$?
+    [ "$got" = "$wanted" ] || { printf 'xsh-run without an asset: want exit %s, got %s\n' "$wanted" "$got" >&2; exit 1; }
+}
+fresh
+expect_status 0
+printf x >> "$product"
+expect_status 1
+rm -f "$product" "$stamp"
+expect_status 69
+ln -s "$work/original" "$product"
+expect_status 1
+rm "$product"
+if [ "$(id -u)" != 0 ]; then
+    chmod 000 "$work/cache"
+    expect_status 1
+    chmod 700 "$work/cache"
+fi
+kept=$SYNC_XSH_CACHE
+SYNC_XSH_CACHE=$work/absent
+expect_status 69
+[ ! -e "$work/absent" ]
+SYNC_XSH_CACHE=$kept
+fresh
 printf 'xsh-run stamp tests passed\n'
 
 # Each asset prints its name and the SYNC_CPU it was given.

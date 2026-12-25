@@ -126,6 +126,6 @@ pure every_topic(switches: List[data.SwitchState]) -> List[Topic] {
 ## The complete reference.
 export pure reference(switches: List[data.SwitchState]) -> Str {
   let topics = every_topic(switches)
-  let heading = "usage: subagent-bridge COMMAND [ARGS...]\n\nDelegate and coordinate scoped worker sessions.\n\nOptions:\n  -h, --help  Show this reference."
+  let heading = "usage: subagent-bridge COMMAND [ARGS...]\n\nDelegate and coordinate scoped worker sessions.\n\nOptions:\n  -h, --help  Show this reference.\n  --version   Print the name and version."
   [heading, page(topics), ENVIRONMENT.trim(), examples(topics), FOOTER.trim()].join("\n\n") + "\n"
 }

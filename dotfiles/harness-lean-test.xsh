@@ -471,12 +471,13 @@ proc switch_helper_bare_and_harness_help_share_full_config_independent_help(rig:
     xsh_test.expect(output == outputs[0], "the help texts differ")?
   }
   for detail in ["--auth-export", "--launch", "--version", "agy = antigravity", "dsh = deepseek", "Exit status:", "Examples:",
-                 "HOME", "PI_CODING_AGENT_DIR", "harnesses.json", ".pi/settings.json"] {
+                 "HOME", "PI_CODING_AGENT_DIR", "harnesses.json", ".pi/settings.json",
+                 "\n\nMaintained by Joshua Li: https://github.com/joshuarli/usr\n"] {
     xsh_test.has("help", outputs[0], detail)?
   }
   let result = helper_run(rig, rig.scene, ["--version"])?
   xsh_test.same_int(result.err, result.code, 0)?
-  xsh_test.same("version", result.out, "harness-enabled 1.0\n")?
+  xsh_test.same("version", result.out, "harness-enabled 1.0 (source tree)\n")?
   xsh_test.same("version stderr", result.err, "")
 }
 

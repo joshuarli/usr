@@ -138,14 +138,14 @@ Next: 267
 - **Fix with:** none
 - **Effort:** S
 
-### USR-263 · P3 · udevd was once not running after the desktop VM's reboot
+### USR-264 · P3 · standards and agent-mail miss parts of the version contract
 
-- **Area:** Hosts · Alpine desktop
-- **Where:** host/alpine/tests/vm.xsh (`graphical`, `verify_desktop`); host/alpine/prov_tasks.xsh (`udev_probe`)
-- **Problem:** On 2026-12-25 the VM journey of usr#357 (run 51794399908, first attempt) failed at the first check after the desktop reboot: "udev is not running", with 73 other tasks up to date. The second attempt of the same commit passed, that change touches no host code, and no other failed journey among the last 40 runs has this message. The check could then not say whether udevd had exited or OpenRC did not count it as started. Alpine's service runs udevd in the background with a pidfile, so a daemon that dies early still shows a successful boot. On a real desktop it could leave the session without input devices.
-- **Recommendation:** The probe now names what it saw, and the journey prints `rc-status`, the udevd process and the kernel log when verification fails. When it happens again, read those before changing anything. If udevd exits, find out why before adding any restart.
-- **Acceptance:** The cause is known and fixed, or the VM journey passes 100 further runs without it.
-- **Fix with:** root-cause
+- **Area:** Owned-tool CLI
+- **Where:** `dotfiles/base/.local/bin/standards`; `tools/standards/help.xsh`; `tools/mail/mail.xsh`; `tools/mail/mail_help.xsh`; `tools/sync/usr-hook-release-inputs.txt`; `tools/repo-commands/version.sh`
+- **Problem:** `standards` refuses `--version`, and `agent-mail --version` prints no maintainer footer on a terminal. Every other usr command with options is fixed. These files are inputs of the pinned usr-hook release, so changing them fails the `usr-hook-release` check until a new release is cut and pinned.
+- **Recommendation:** With the next usr-hook release, call `version.sh` from the `standards` launcher as the other launchers do, add `--version` to its help and refresh its reference corpus, and add the footer to `agent-mail --version` when stdout is a terminal. Then add both names to `dotfiles/owned-version-test.xsh`.
+- **Acceptance:** `sh dotfiles/xsh-test.sh owned-version` covers both commands, and the `usr-hook-release` check passes with the new pin.
+- **Fix with:** none
 - **Effort:** S
 
 ### USR-265 · P3 · A cancellation can miss an MCP call whose line Node still reads
@@ -238,4 +238,3 @@ Next: 267
 - **Fix with:** none
 - **Effort:** S
 - **Blocked by:** external: Google publishes a musl manifest for Antigravity
-

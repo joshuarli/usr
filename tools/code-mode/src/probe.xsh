@@ -16,7 +16,7 @@ const USAGE = """    sh tools/code-mode/probe inventory           # read-only fa
     sh tools/code-mode/probe check --fx          # FX 0.0.21 native composition, pinned binary and loopback provider
     sh tools/code-mode/probe check --all         # every offline check except --pi and --fx, which need installed runtimes"""
 const KNOWN_FLAGS = ["--toggle", "--claude", "--native", "--tools", "--pi", "--fx", "--all"]
-const PI_CHECKS = [["codemode", "test_pi_codemode.mjs"], ["mail", "test_pi_mail.mjs"], ["subagents", "test_pi_subagents.mjs"], ["bench", "test_bench_pi.mjs"]]
+const PI_CHECKS = [["codemode", "pi_codemode.xsh"], ["mail", "pi_mail.xsh"], ["subagents", "pi_subagents.xsh"], ["bench", "test_bench_pi.mjs"]]
 const MAIL_TEST = ["python3", "-m", "unittest", "discover", "-s", "tools/mail"]
 const BRIDGE_TEST = ["sh", "tools/sync/run-xsh.sh", "test_xsh_bridges"]
 
@@ -114,6 +114,13 @@ proc check_tools(root: Path) -> Result[Verdict, Error] {
   Ok(Verdict(ok: mail.code == 0 and registration_ok and todo.ok, detail: f"agent-mail MCP {last_line(mail.stderr)}; registration {shown}; todo journey {todo.detail}"))
 }
 
+proc pi_check_argv(root: Path, script: Str, node: Path, runtime: Path) -> Result[List[Str], Error] {
+  let file = f"{root}/tools/code-mode/{script}"
+  return Ok([node.display(), file, runtime.display()]) when script.ends_with(".mjs")
+  guard let target = fx_target()? else { return Err(admission.ProbeError.Stuck("no XSH runtime for this host")) }
+  Ok(["sh", f"{root}/bootstrap/xsh-run", xsh_triple(target), f"{root}/bootstrap/xsh-runtime.lock", file, runtime.display(), root.display()])
+}
+
 proc check_pi(root: Path) -> Result[Outcome, Error] {
   let given = env.get("USR_PI_RUNTIME_DIR") ?? ""
   let runtime = if given == "" { fp"{home()?}/.local/share/pi-runtime/current" } else { Path(given) }
@@ -126,11 +133,12 @@ proc check_pi(root: Path) -> Result[Outcome, Error] {
     Ok(found) => found
     Err(_) => { return Ok(Outcome(status: GATED, report: {gate: "node is not on PATH"})) }
   }
-  let overlay = scratch_overlay(root)?
+  var overlay = scratch_overlay(root)?
+  overlay["XSH_MODULE_PATH"] = f"{root}/dotfiles:{root}/tools/sync:{root}/tools/pi:{root}/tools/code-mode/bench"
   var reports: Map[Any] = {}
   for check in PI_CHECKS {
     let script = check[1]
-    let ran = bounded([node.display(), f"{root}/tools/code-mode/{script}", runtime.display()], overlay, PI_TIMEOUT)?
+    let ran = bounded(pi_check_argv(root, script, node, runtime)?, overlay, PI_TIMEOUT)?
     guard let result = ran else {
       return Ok(Outcome(status: 1, report: {runtime: runtime.display(), check: check[0], detail: f"{script} exceeded {PI_TIMEOUT} s"}))
     }
@@ -161,15 +169,23 @@ proc fx_target() -> Result[Str?, Error] {
   }
 }
 
-proc check_fx(root: Path) -> Result[Outcome, Error] {
-  let located = process.which("node")
-  let node = match located {
-    Ok(found) => found
-    Err(_) => { return Ok(Outcome(status: GATED, report: {gate: "node is not on PATH"})) }
+proc xsh_triple(target: Str) -> Str {
+  match target {
+    "darwin-arm64" => "aarch64-apple-darwin"
+    "linux-x64" => "x86_64-unknown-linux-musl"
+    "linux-arm64" => "aarch64-unknown-linux-musl"
+    else => ""
   }
+}
+
+proc check_fx(root: Path) -> Result[Outcome, Error] {
   let target_option = fx_target()?
   guard let target = target_option else {
     return Ok(Outcome(status: GATED, report: {gate: "no pinned FX artifact for this host"}))
+  }
+  let triple = xsh_triple(target)
+  if triple == "" {
+    return Ok(Outcome(status: GATED, report: {gate: f"no XSH runtime target for {target}"}))
   }
   let release = json.decode(fp"{root}/tools/subagent-bridge/experiment/fx/pin.json".read_text()?)?.require(FxRelease)?
   let pin = match release.targets.get(target) {
@@ -205,10 +221,14 @@ proc check_fx(root: Path) -> Result[Outcome, Error] {
     }
     return Ok(Outcome(status: GATED, report: {gate: gate, version: release.version, tag: release.tag, target: target, expected_sha256: pin.binary_sha256}))
   }
-  let overlay = scratch_overlay(root)?
-  let ran = bounded([node.display(), f"{root}/tools/code-mode/fx_checks.mjs", binary, root.display()], overlay, FX_TIMEOUT)?
+  var overlay = scratch_overlay(root)?
+  let inherited = env.get("XSH_MODULE_PATH") ?? ""
+  let bench = f"{root}/tools/code-mode/bench"
+  overlay["XSH_MODULE_PATH"] = if inherited == "" { bench } else { inherited + ":" + bench }
+  let ran = bounded(["sh", f"{root}/bootstrap/xsh-run", triple, f"{root}/bootstrap/xsh-runtime.lock",
+    f"{root}/tools/code-mode/fx_checks.xsh", binary, root.display()], overlay, FX_TIMEOUT, cwd: root)?
   guard let result = ran else {
-    return Ok(Outcome(status: 1, report: {check: "fx", binary: binary, detail: f"fx_checks.mjs exceeded {FX_TIMEOUT} s"}))
+    return Ok(Outcome(status: 1, report: {check: "fx", binary: binary, detail: f"fx_checks.xsh exceeded {FX_TIMEOUT} s"}))
   }
   let lines = result.stdout.trim().lines()
   if lines.len() > 0 {

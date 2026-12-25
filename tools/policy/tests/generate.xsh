@@ -756,12 +756,18 @@ proc shared_contracts() -> Result[Unit, Error] {
   let normal = {[f"{contract.parent}"]: contract.path for contract in generate_core.NORMAL_CONTRACTS}
   let antigravity = fixture.content(outputs, normal["antigravity"])?
   xsh_test.expect(antigravity.starts_with("# Working Contract — lean"), "Antigravity does not get the lean contract")?
-  for part in ["Neon: turn the goal into executable acceptance evidence", "Helium: complete the assigned scope", "March 2026 knowledge cutoff", "As a top-level session, own acceptance and integration", "as a leaf, return the result, exact proof and remaining blocker without further delegation", "Retry recoverable tool failures only with a bounded, in-scope approach", "never substitute models or route around a provider refusal", "decide route --guide", "Antigravity main:"] {
+  for part in ["Neon: turn the goal into executable acceptance evidence", "Helium: complete the assigned scope", "March 2026 knowledge cutoff", "As a top-level session, own acceptance and integration", "as a leaf, return the result, exact proof and remaining blocker without further delegation", "Retry recoverable tool failures only with a bounded, in-scope approach", "never substitute models or route around a provider refusal", "absolute line numbers, not a start and a count", "decide route --guide", "Antigravity main:"] {
     xsh_test.has("antigravity", antigravity, part)?
   }
   xsh_test.lacks("antigravity", antigravity, "`subagent-bridge` by default")?
   xsh_test.expect(antigravity.byte_len() < fixture.content(outputs, normal["codex"])?.byte_len(), "Antigravity's contract is not the shorter one")?
-  xsh_test.lacks("codex", fixture.content(outputs, normal["codex"])?, "Antigravity main:")
+  xsh_test.lacks("codex", fixture.content(outputs, normal["codex"])?, "Antigravity main:")?
+  let river = fixture.content(outputs, generate_core.RIVER_CONTRACT)?
+  xsh_test.same_int("river shared rules", river.split(contract_rules.shared_rules()).len() - 1, 1)?
+  for part in ["Delegate only through River's `warp` tool", "Omit `model` and `effort` when spawning", ".work/wt/<name>", "never `grep -r`", "Never route to `gemini-4-carbon`"] {
+    xsh_test.has("river", river, part)?
+  }
+  xsh_test.lacks("river", river, "Before delegation, read `orchestrate`")
 }
 
 proc coordinator_lanes(f: Fixture) -> Result[Unit, Error] {

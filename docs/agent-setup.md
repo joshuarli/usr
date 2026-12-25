@@ -31,6 +31,9 @@ Proactive cleanup uses [disk-pressure events](agent-disk-pressure.md) and runs o
 | Copilot CLI (pilot) | `~/.copilot/copilot-instructions.md` | `~/.agents/skills/` |
 | Vercel fx | `~/.fx/AGENTS.md` | `~/.fx/skills/`, `~/.agents/skills/` |
 | Grok Build ([pilot](../tools/grok-pilot/README.md), off) | `~/.grok/AGENTS.md` | `~/.agents/skills/` |
+| River Pilot (macOS) | `~/.config/river-pilot/AGENTS.md` | `~/.agents/skills/` |
+
+**River Pilot:** River runs DeepSeek-V4.1-Flash at `max` for threads and reviewers. Its generated contract is the lean one with River's own delegation, worktree and search rules. Sync links that contract and the settings files River reads but the owner does not edit in the app: `connections.toml` (sentry's tailnet address only), `updates.toml`, `worktree-cleanup.toml` and `review-effort.toml`, all under `dotfiles/darwin/.config/river-pilot/`. River rewrites `config.toml` and its installer writes the LaunchAgent, so `sync doctor` checks them instead and prints the command that restores a drifted key. The daemon asks `$SHELL` for its `PATH`; `ish` refuses to run scripts, so the LaunchAgent must set `SHELL=/bin/zsh` or River's `search` tool cannot find `rg`. Threads persist: `cleanup-sessions` does not touch River.
 
 **Native delegation:** when the root `harnesses.json` switch `subagent-bridge` is false, all enabled harnesses use native subagents directly. `make toggle-subagent-bridge` flips that one switch, regenerates instructions and MCP configuration, and stages the changes. When the bridge is enabled globally, `USR_DELEGATION=native` still selects native delegation for a host or session; it cannot reenable a globally disabled bridge. Claude and Codex retain their explicit native tier mappings. Native writers receive worktree, base revision, writable paths and acceptance proof in their brief, with no bridge registration prerequisite while disabled.
 

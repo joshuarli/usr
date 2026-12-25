@@ -38,6 +38,7 @@ Report whether Ghostty has Full Disk Access on macOS.
 
   --no-open  do not open System Settings if access is missing or unknown
   -h, --help show this help
+  --version  print the name and version
 
 Environment:
   GHOSTTY_FDA_NO_OPEN=1      suppress opening System Settings (default: 0)
@@ -51,6 +52,9 @@ Examples:
   ghostty-fda-check --no-open
 HELP
             owned_help; exit 0 ;;
+        --version)
+            printf '%s\n' 'ghostty-fda-check 1 (source tree)'; [ ! -t 1 ] || { echo; owned_help; }
+            exit 0 ;;
         *) printf 'ghostty-fda-check: unknown argument: %s\n' "$1" >&2; exit 2 ;;
     esac
 done

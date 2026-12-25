@@ -12,6 +12,7 @@ positional arguments:
 
 options:
   -h, --help     show this help message and exit
+  --version      print the name and version
   -n, --dry-run  report what would be removed without removing it
   --json         print one JSON object instead of text
   --before TIME  remove what was last modified before TIME (UTC, such as
