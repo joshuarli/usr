@@ -39,7 +39,7 @@ proc mount_points_below(root: Str) -> Result[List[Str], Error] {
 
 proc unmount_below(root: Str) -> Result[Unit, Error] {
   for point in mount_points_below(root)? {
-    let _ = run.capture --text umount point?
+    let _ = run.capture --text umount f"{point}"?
   }
   Ok(())
 }
@@ -89,7 +89,7 @@ proc revision_of(root: Str, checkout: Str) -> Result[Str, Error] {
   let given = env.get_or("SETUP_REVISION", "")?
   if given != "" { return Ok(given) }
   let repository = under(root, checkout)
-  let found = run.capture --text git -c f"safe.directory={repository}" -C repository rev-parse HEAD?
+  let found = run.capture --text git -c f"safe.directory={repository}" -C f"{repository}" rev-parse HEAD?
   if !found.status.ok { return Err(failed(f"cannot read the revision of {repository}")) }
   Ok(found.stdout.trim())
 }
@@ -120,7 +120,7 @@ proc finish_all() -> Result[Unit, Error] {
   continue_state.remove_state("/")?
   for line in prov_sys.text_or_empty(p"/etc/apk/world")?.lines() {
     if line.starts_with(continue_state.KEXEC_APK) {
-      let _ = run.capture --text apk del --quiet --interactive=no continue_state.KEXEC_APK?
+      let _ = run.capture --text apk del --quiet --interactive=no f"{continue_state.KEXEC_APK}"?
       break
     }
   }
@@ -129,19 +129,17 @@ proc finish_all() -> Result[Unit, Error] {
 }
 
 proc fail_resume(started: continue_state.State, message: Str) -> Result[Unit, Error] {
-  eprint f"setup: {message}"
   if started.starts >= continue_state.MAX_STARTS {
     continue_state.disable_service("/")?
-    eprint f"setup: {continue_state.limit_message(started)}"
-  } else {
-    eprint f"setup: phase {started.phase} will be tried again at the next start ({started.starts} of {continue_state.MAX_STARTS})"
+    return Err(failed(f"{message}\n{continue_state.limit_message(started)}"))
   }
+  eprint f"setup: phase {started.phase} will be tried again at the next start ({started.starts} of {continue_state.MAX_STARTS})"
   Err(failed(message))
 }
 
 proc checkout_at_revision(state: continue_state.State) -> Result[Bool, Error] {
   if !Path(state.checkout).is_dir()? { return Ok(false) }
-  let found = run.capture --text git -c f"safe.directory={state.checkout}" -C state.checkout rev-parse HEAD?
+  let found = run.capture --text git -c f"safe.directory={state.checkout}" -C f"{state.checkout}" rev-parse HEAD?
   Ok(found.status.ok and found.stdout.trim() == state.revision)
 }
 
@@ -173,8 +171,7 @@ proc resume_phase() -> Result[Unit, Error] {
     Ok(found) => found
     Err(failure) => {
       let _ = continue_state.disable_service("/")?
-      eprint f"setup: {failure.message}; the continuation service is disabled"
-      return Err(failed(failure.message))
+      return Err(failed(f"{failure.message}; the continuation service is disabled"))
     }
   }
   let started = continue_state.started(loaded)
@@ -187,15 +184,12 @@ proc resume_phase() -> Result[Unit, Error] {
       Err(failure) => failure.message
     }
     let message = continue_state.failed_conversion_message(reason)
-    eprint f"setup: {message}"
     finish_all()?
     return Err(failed(message))
   }
   if route == "limit" {
     continue_state.disable_service("/")?
-    let message = continue_state.limit_message(started)
-    eprint f"setup: {message}"
-    return Err(failed(message))
+    return Err(failed(continue_state.limit_message(started)))
   }
   if !(checkout_at_revision(started)?) {
     return fail_resume(started, f"the checkout {started.checkout} is not at the recorded revision {started.revision}; not pulling")

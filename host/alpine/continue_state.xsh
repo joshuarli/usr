@@ -296,7 +296,7 @@ export proc remove_continuation_files(root: Str) -> Result[Unit, Error] {
 
 ## Remove the state directory and everything in it from ROOT.
 export proc remove_state(root: Str) -> Result[Unit, Error] {
-  let _ = run.capture --text rm -rf Path(under(root, STATE_DIR))?
+  let _ = run.capture --text rm -rf f"{under(root, STATE_DIR)}"?
   Ok(())
 }
 
@@ -621,7 +621,7 @@ export proc kexec_binary(disabled_path: Path, setup_kexec: Str, apk_name: Str) -
   for candidate in ["/sbin/kexec", "/usr/sbin/kexec", "/usr/bin/kexec"] {
     if fs.access(Path(candidate), execute: true) ?? false { return Ok(candidate) }
   }
-  let _ = run.capture --text apk add --quiet --interactive=no --virtual apk_name kexec-tools?
+  let _ = run.capture --text apk add --quiet --interactive=no --virtual f"{apk_name}" kexec-tools?
   for candidate in ["/sbin/kexec", "/usr/sbin/kexec", "/usr/bin/kexec"] {
     if fs.access(Path(candidate), execute: true) ?? false { return Ok(candidate) }
   }
