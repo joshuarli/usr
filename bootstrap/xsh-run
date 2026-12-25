@@ -128,6 +128,13 @@ if [ -n "$missing" ]; then
     read_lock "$portable"
 fi
 if warm 2>/dev/null; then exec "$product" "$@"; fi
+# With SYNC_XSH_ASSET naming no file there is nothing to install from: 69 tells the caller that the
+# runtime is not installed here, and every other failure is 1. A cache that cannot be searched is a failure.
+if [ -n "${SYNC_XSH_ASSET:-}" ] && [ ! -f "$SYNC_XSH_ASSET" ] && [ ! -e "$product" ] && [ ! -L "$product" ] &&
+    { [ -x "$cache" ] || [ ! -e "$cache" ]; }; then
+    printf 'xsh-run: the pinned runtime is not installed, and SYNC_XSH_ASSET is not a regular file: %s\n' "$SYNC_XSH_ASSET" >&2
+    exit 69
+fi
 command -v sha256sum >/dev/null 2>&1 || fail 'need sha256sum'
 checksum() { sha256sum < "$1"; }
 verify() {
@@ -229,7 +236,6 @@ else
     trap 'interrupted TERM 143' TERM
     candidate=$stage/xsh
     if [ -n "${SYNC_XSH_ASSET:-}" ]; then
-        [ -f "$SYNC_XSH_ASSET" ] || fail 'preseeded XSH asset is not a regular file'
         cp "$SYNC_XSH_ASSET" "$candidate"
     else
         fetch_url=$url

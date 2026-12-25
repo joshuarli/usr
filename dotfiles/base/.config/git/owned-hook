@@ -1,13 +1,17 @@
 #!/bin/sh
 # Git hooks for joshuarli and laputa-systems clones; owned-hooks.gitconfig runs this as: owned-hook EVENT [GIT-HOOK-ARGS].
 set -u
+not_installed() {
+    printf 'owned-hook: %s not checked: %s\n' "$1" "$2" >&2
+    exit 0
+}
 entry=$(realpath "$0")
 root=${entry%/dotfiles/*}
 case "$(uname -sm)" in
     Darwin\ arm64) triple=aarch64-apple-darwin ;;
     Linux\ x86_64) triple=x86_64-unknown-linux-musl ;;
     Linux\ aarch64|Linux\ arm64) triple=aarch64-unknown-linux-musl ;;
-    *) exit 0 ;;
+    *) not_installed "$1" 'no XSH runtime is pinned for this platform' ;;
 esac
 # An asset that is not a file stops xsh-run from downloading a missing runtime while a commit waits.
 SYNC_XSH_ASSET=/dev/null sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" \
@@ -15,7 +19,10 @@ SYNC_XSH_ASSET=/dev/null sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap
 status=$?
 case $status in
     0) exit 0 ;;
-    # xsh-run failed, the runtime does not accept the program, or it could not start: nothing was checked.
-    1|2|126|127) printf 'owned-hook: %s not checked: the pinned XSH runtime did not run; "sh sync" in usr installs it\n' "$1" >&2; exit 0 ;;
-    *) exit 1 ;;
+    # hook.xsh refused the commit and said why.
+    4) exit 1 ;;
+    69) not_installed "$1" 'the pinned XSH runtime is not installed; "sh sync" in usr installs it' ;;
 esac
+printf 'owned-hook: commit refused: %s stopped with exit %s before it finished; the error is above\n' "$1" "$status" >&2
+printf 'owned-hook: if the hook itself is broken, repair usr; "git commit --no-verify" commits the repair\n' >&2
+exit 1

@@ -1,11 +1,11 @@
-##! Git hooks for joshuarli and laputa-systems clones, run as hook.xsh EVENT [GIT-HOOK-ARGS]. Exit 3 refuses the commit; docs/development.md describes the checks.
+##! Git hooks for joshuarli and laputa-systems clones, run as hook.xsh EVENT [GIT-HOOK-ARGS]. Exit 4 refuses the commit, and any other failure means that the check did not finish; docs/development.md describes the checks.
 
 type Settings = {exclude: List[Str]}
 type Staged = {path: Path, name: Str, added: Bool}
 type YamlEntry = {key: Int, value: Int}
 type YamlNode = {anchor: Str?, column: Int, end_column: Int, end_line: Int, entries: List[YamlEntry], items: List[Int], kind: Str, line: Int, style: Str, tag: Str?, target: Int?, text: Str}
 
-const REFUSED = 3
+const REFUSED = 4
 const SETTINGS = p"owned-hooks.toml"
 const MAX_ADDED_KIB = 2048
 # Up to about this many paths, searching the listing for each is faster than collecting every tracked directory.
