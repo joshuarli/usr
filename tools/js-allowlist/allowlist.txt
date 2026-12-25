@@ -134,7 +134,6 @@ tools/code-mode/bench/pi_live.mjs
 tools/code-mode/bench/pi_stats.mjs
 tools/code-mode/bench/pi_workloads.mjs
 tools/code-mode/test_bench_pi.mjs
-tools/code-mode/test_pi_mail.mjs
 tools/code-mode/test_pi_subagents.mjs
 tools/pi/codex-api-guard.mjs
 tools/pi/codex-api-interactive-child-guard.mjs

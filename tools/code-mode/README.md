@@ -62,10 +62,10 @@ sh tools/code-mode/probe check --pi   # installed runtime; USR_PI_RUNTIME_DIR se
 
 CI runs `check --pi` as a regression gate on the pinned runtime ([workflow](../../.github/workflows/pi-code-mode.yml)): macOS arm64 on the host, and Linux x64 and arm64 musl in a digest-pinned Alpine container (GitHub's JavaScript actions need glibc, so checkout stays on the host). `sh tools/code-mode/ci-pi.sh host` or `ci-pi.sh linux/arm64` runs the same steps locally: Node from `tools.lock.json`, the runtime through `ci_pi_install`, both digest-verified. The Alpine image needs `bash`, `git`, GNU `grep` (the benchmark workloads use `--include`), `procps-ng` and `python3` besides the installers' own tools. The x64 container needs a CPU with the pinned builds' x86-64-v3 floor; QEMU on Apple silicon dies with an illegal instruction, so run it on a native x64 host.
 
-`check --pi` runs three Node tests in turn. Each drives SDK sessions against a loopback provider that scripts the model's calls:
+`check --pi` runs the qualification tests below in turn. Each drives SDK sessions against a loopback provider that scripts the model's calls:
 
 - `pi_codemode.xsh` checks a hybrid script's batched reads and command, hook blocking inside a script, a read-only loadout's reach, and `only` mode's declarations. A script can call the active direct tools and every tool exposed as `codemode` or `deferred`. MCP servers default to `codemode`, so a loadout's MCP servers are reachable from its scripts.
-- `test_pi_mail.mjs` (PCM-2) registers agent-mail with Code Mode and direct exposure against a scratch loopback hub.
+- `pi_mail.xsh` (PCM-2) registers agent-mail with Code Mode and direct exposure against a scratch loopback hub.
   - One script composes `whoami`, `send`, `ask` and `list`, and feeds returned ids into later calls.
   - Pi 1.10 connects Code Mode MCP servers in the background. Calls by name and `await api("agent-mail")` wait for the namespace. `ALL_TOOLS` reflects the tools available at the start of the script, so the probe checks the exact inventory in a second script after the first has used the namespace.
   - Seven schema-invalid calls are rejected inside the script, and no mail moves.
