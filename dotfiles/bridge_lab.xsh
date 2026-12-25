@@ -1,10 +1,11 @@
 ##! A copied checkout with one repository and one lane worktree, whose workers run on fake Codex, Pi and FX commands that a test scripts.
 
 use bridge_checkout
+use bridge_pi
 use xsh_test
 
 ## Where a lab keeps its files. WORK is the lane worktree and STATE the bridge's records.
-export type Lab = {root: Path, checkout: Path, repository: Path, work: Path, state: Path}
+export type Lab = {source: Path, root: Path, checkout: Path, repository: Path, work: Path, state: Path}
 
 ## A provider's answer when its allowance is used up.
 export const QUOTA = "You have hit your usage limit. Try again in 3 hours."
@@ -35,34 +36,14 @@ say() { printf '{"type":"item.completed","item":{"type":"agent_message","text":"
 fail() { printf '{"type":"turn.failed","error":{"message":"%s"}}\n' "$1"; exit 1; }
 . "$step"
 """
-const PI = r"""if [ "$3" = --available ]; then
-  printf '%s\n' "$4" >>"$here/asked"
-  answers=
-  for provider in $(printf '%s' "$4" | tr ',{}' '\n\n\n' | sed -n 's/^"providerID":"\([^"]*\)"$/\1/p'); do
-    case " $(cat "$here/serves") " in *" $provider "*) answers=$answers,true ;; *) answers=$answers,false ;; esac
-  done
-  printf '[%s]\n' "${answers#,}"
-  exit 0
-fi
-begin pi
-job=$3
-stem=${job%.job.json}
-cp "$job" "$here/pi.$n.job"
+const PI = r"""begin pi
 env >"$here/pi.$n.env"
-answer() {
-  printf '{"state":"%s","text":%s,"error":%s,"usage":null,"runId":"run-1","sessionFile":"%s"}' "$1" "$2" "$3" "${stem%/*}/pi-sessions/one.jsonl" >"$stem.result.json"
-  exit 0
-}
-say() { answer succeeded "\"$1\"" null; }
-fail() { answer failed null "\"$1\""; }
-take_steer() {
-  while :; do
-    id=$(sed -n 's/.*"id":"\([^"]*\)".*/\1/p' "$stem.steer.ndjson" | tail -n 1)
-    [ -z "$id" ] || break
-    sleep 0.05
-  done
-  printf '{"id":"%s","ok":true,"data":{"delivery":"now"}}\n' "$id" >>"$stem.steer-receipts.ndjson"
-}
+ready
+begin_run
+printf '%s\n' "$dispatched" >"$here/pi.$n.job"
+admit
+say() { finish true "\"$1\"" null; }
+fail() { finish false null "\"$1\""; }
 . "$step"
 """
 const FX = r"""case "$1" in
@@ -91,36 +72,39 @@ export proc step(lab: Lab, runner: Str, script: Str, turn: Int = 0) -> Result[Un
   Ok()
 }
 
-## Turns these routes on and every other one off.
+## Turns these routes on and every other one off, for Pi's agents too.
 export proc routes(lab: Lab, enabled: List[Str]) -> Result[Unit, Error] {
   let location = lab.checkout / "harnesses.json"
   var switches = json.read(location)?.require(Map[Any])?
   for name in ROUTES { switches[name] = name in enabled }
   location.write(json.encode(switches)?)?
-  Ok()
+  bridge_pi.project(lab.source, lab.checkout, lab.root)
 }
 
-## Names the Pi providers that serve their models.
+## Names the Pi providers that can serve: OpenCode Go through a login of Pi's own, the gateway unless Pi has another login for it.
 export proc serve(lab: Lab, providers: List[Str]) -> Result[Unit, Error] {
-  (lab.root / "serves").write(providers.join(" "))?
-  Ok()
+  var keys: Map[Str] = {}
+  if "opencode-go" in providers { keys["opencode-go"] = "go-fixture" }
+  if "vercel-ai-gateway" not in providers { keys["vercel-ai-gateway"] = "metered-fixture" }
+  bridge_pi.logins(lab.root, keys)
 }
 
 ## Makes a lab below TEMP whose only route is Codex, which meets its proof on every turn.
 export proc create(source: Path, temp: Path, name: Str) -> Result[Lab, Error] {
   let root = temp / name
   let repository = root / "repository"
-  let lab = Lab(root:, checkout: root / "checkout", repository:, work: repository / ".work/wt/a", state: repository / ".work/worker-bridge")
+  let lab = Lab(source:, root:, checkout: root / "checkout", repository:, work: repository / ".work/wt/a", state: repository / ".work/worker-bridge")
   let commands = root / ".local/bin"
   for directory in [lab.checkout, repository, commands, root / "steps"] { directory.mkdir(parents: true)? }
   bridge_checkout.install(source, lab.checkout)?
+  bridge_pi.install(source, root)?
   let package = lab.checkout / "tools/subagent-bridge/node_modules/@earendil-works/pi-coding-agent"
   package.mkdir(parents: true)?
   (package / "package.json").write("{}")?
   let head = "#!/bin/sh\n" + TURN.replace("ROOT", with: root.display())
   let fx = head + FX.replace("FIXTURE'", with: f"{source}/tools/subagent-bridge/test/fx-acp-fixture.sh'")
   let nothing = "#!/bin/sh\nexit 1\n"
-  let scripts: Map[Str] = {codex: head + CODEX, node: head + PI, fx, vault: nothing, opencode: nothing}
+  let scripts: Map[Str] = {codex: head + CODEX, node: head + bridge_pi.FAKE + PI, fx, vault: nothing, opencode: nothing}
   for {key: command, value: script} in scripts {
     xsh_test.write_exec(commands / command, script)?
   }

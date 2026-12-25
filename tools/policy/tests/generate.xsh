@@ -569,7 +569,7 @@ proc dimensions(f: Fixture) -> Result[Unit, Error] {
       fixture.refused(dimension.name, mutated(f, doc, dimension), needle)?
     } else {
       let paths = [output.path for output in generate_core.changed(mutated(f, doc, dimension)?)]
-      xsh_test.expect([path for path in paths if path not in [fixture.JSON_PATH, fixture.BRIDGE_DATA]] != [], f"{dimension.name} changed only the data exports: {paths.join(", ")}")?
+      xsh_test.expect([path for path in paths if path != fixture.JSON_PATH] != [], f"{dimension.name} changed only the data export: {paths.join(", ")}")?
     }
   }
 }

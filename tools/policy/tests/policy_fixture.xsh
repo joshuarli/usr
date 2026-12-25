@@ -14,8 +14,6 @@ export const PINS_PATH = "dotfiles/base/.agents/skills/orchestrate/references/pi
 export const SKILL_PATH = "dotfiles/base/.agents/skills/orchestrate/SKILL.md"
 ## The bridge manual with its routing table.
 export const BRIDGE_README = "tools/subagent-bridge/README.md"
-## The policy constants the TypeScript bridge imports.
-export const BRIDGE_DATA = "tools/subagent-bridge/src/policy-data.generated.ts"
 ## The JSON export of the policy.
 export const JSON_PATH = "tools/policy/policy.generated.json"
 

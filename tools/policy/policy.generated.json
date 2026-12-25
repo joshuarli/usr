@@ -788,7 +788,7 @@
         "openrouter": "unsupported"
       },
       "evidence": {
-        "pi": "tools/subagent-bridge/test/native-delegation.test.ts"
+        "pi": "dotfiles/pi-host-test.xsh"
       }
     },
     {

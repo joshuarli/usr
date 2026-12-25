@@ -60,7 +60,7 @@ const MEMFREE = Area(label: "`macos-free-memory`")
 const ALPINE = Area(label: "Alpine provisioner (`host/alpine`)", note: "run `sh host/alpine/tests/vm.sh` for behavior changes")
 const PI_BRIDGE_INSTALL = Area(label: "Pi bridge installation or MCP registration")
 const MAIL_CLIENT = Area(label: "Agent mail hub, clients, and hooks")
-const BRIDGE = Area(label: "`tools/subagent-bridge`", note: "run `./dev-install.sh` once first")
+const BRIDGE = Area(label: "`tools/subagent-bridge`")
 const PI_PROFILE = Area(label: "Pi profile and extensions")
 const DAG = Area(label: "`sync` DAG/bootstrap")
 const CHECK_PLANNING = Area(label: "`sync check` planner and check registry")
@@ -151,7 +151,7 @@ const GENERATED_POLICY = [@CONTRACT_PROJECTIONS, "dotfiles/darwin/.config/river-
   "dotfiles/base/.agents/skills/orchestrate/SKILL.md", "dotfiles/base/.copilot/agents/",
   "dotfiles/base/.config/devin/agents/", "dotfiles/base/.gemini/config/agents/", "dotfiles/base/.pi/agent/", "dotfiles/base/.codex/config.toml",
   "dotfiles/base/.config/devin/config.json", "dotfiles/base/.config/opencode/opencode.json", "tools/subagent-bridge/README.md", "docs/pi.md",
-  "docs/agent-setup.md", "tools/sync/fx-settings.json", "tools/subagent-bridge/src/policy-data.generated.ts",
+  "docs/agent-setup.md", "tools/sync/fx-settings.json",
   "dotfiles/base/.agents/instructions/child.claude.md", "tools/owned-git-hook/hook.xsh"]
 const POLICY_TESTS = ["harnesses.json", "tools/policy/", "tools/sync/sync_json_text.xsh", "dotfiles/xsh_test.xsh", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"]
 const HARNESS_SWITCHES = ["harnesses.json", "tools/sync/harnesses.xsh", "tools/sync/harness_enabled.xsh",
@@ -223,12 +223,12 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       "dotfiles/base/.local/bin/agent-mail-check", "docs/mail.md", "dotfiles/base/.pi/agent/extensions/agent-mail.js", "tools/pi/extension-host.mjs",
       "dotfiles/mail-test.xsh", "dotfiles/base/.codex/config.toml", "dotfiles/base/.claude/settings.json", "harnesses.json", @XSH_TEST],
       tmpdir: true, xsh: true),
-    chk("bridge", [BRIDGE], ["npm", "test"], ["tools/subagent-bridge/", "dotfiles/base/.pi/agent/extensions/git-execution-guard.js",
-      "dotfiles/base/.pi/agent/extensions/shell-rule.js", "dotfiles/base/.local/bin/agent-admit", @HARNESS_SWITCHES, "tools/policy/", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock", "dotfiles/base/.local/bin/subagent-bridge"],
-      cwd: "tools/subagent-bridge", tmpdir: true,
-      needs: ["npm"], xsh: true),
-    chk("bridge-dev-install", [BRIDGE], xt("bridge-dev-install", []), ["tools/subagent-bridge/dev-install.sh", "tools/subagent-bridge/package.json",
-      "dotfiles/bridge-dev-install-test.xsh", @XSH_TEST], tmpdir: true, xsh: true),
+    chk("bridge-pi-sdk", [BRIDGE], ["sh", "tools/pi/tests/test.sh", "bridge_worker"], ["tools/subagent-bridge/src/", "tools/policy/", "harnesses.json",
+      "dotfiles/base/.pi/", "dotfiles/base/.local/bin/subagent-bridge", "dotfiles/bridge_checkout.xsh", "dotfiles/bridge_pi.xsh", "tools/pi/tests/test_bridge_worker.xsh",
+      "tools/pi/tests/sdk_cases.xsh", "tools/pi/tests/test.sh", "tools/pi/sdk_host.xsh", "tools/pi/loopback-only.mjs", "tools/pi/runtime.pin.json", @XSH_TEST],
+      tmpdir: true, needs: ["node"], xsh: true, note: "uses the installed Pi runtime; no provider requests"),
+    chk("bridge-pi-host", [BRIDGE], xt("pi-host", []), ["tools/subagent-bridge/src/", "dotfiles/base/.local/bin/subagent-bridge", "tools/policy/", "harnesses.json",
+      "dotfiles/pi-host-test.xsh", "dotfiles/bridge_checkout.xsh", "dotfiles/bridge_pi.xsh", "dotfiles/base/.pi/", @XSH_TEST], tmpdir: true, xsh: true),
     chk("bridge-scope-check", [BRIDGE], xt("bridge-scope-check", []), ["tools/subagent-bridge/src/", "dotfiles/base/.local/bin/subagent-bridge", "tools/policy/",
       "harnesses.json", "dotfiles/bridge-scope-check-test.xsh", "dotfiles/bridge_checkout.xsh", @XSH_TEST], tmpdir: true, xsh: true),
     chk("bridge-provider-access", [BRIDGE], xt("provider-access", []), ["dotfiles/provider-access-test.xsh", "tools/subagent-bridge/src/provider_access.xsh",
@@ -241,7 +241,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("bridge-fx-worker", [BRIDGE], xt("fx-worker", []), ["tools/subagent-bridge/src/", "tools/subagent-bridge/test/fx-acp-fixture.sh", "tools/policy/", "bootstrap/xsh-run",
       "bootstrap/xsh-runtime.lock", "harnesses.json", "dotfiles/base/.fx/hooks.json", "dotfiles/fx-worker-test.xsh", "dotfiles/bridge_checkout.xsh", @XSH_TEST], tmpdir: true, xsh: true),
     chk("bridge-pi-worker", [BRIDGE], xt("pi-worker", []), ["tools/subagent-bridge/src/", "tools/policy/", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock",
-      "harnesses.json", "dotfiles/pi-worker-test.xsh", "dotfiles/bridge_checkout.xsh", @XSH_TEST], tmpdir: true, xsh: true),
+      "harnesses.json", "dotfiles/pi-worker-test.xsh", "dotfiles/bridge_checkout.xsh", "dotfiles/bridge_pi.xsh", "dotfiles/base/.pi/", @XSH_TEST], tmpdir: true, xsh: true),
     chk("bridge-stores", [BRIDGE], xt("bridge-stores", []), ["tools/subagent-bridge/src/", "tools/policy/policy_data.xsh", "bootstrap/xsh-run",
       "bootstrap/xsh-runtime.lock", "dotfiles/bridge-stores-test.xsh", @XSH_TEST], tmpdir: true, xsh: true),
     chk("bridge-fx-supervisors", [BRIDGE], xt("fx-supervisors", []), ["tools/subagent-bridge/src/fx_acp_supervisor.xsh", "tools/subagent-bridge/src/process_supervisor.xsh",
@@ -253,11 +253,11 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("bridge-mcp", [BRIDGE], xt("bridge-mcp", []), ["tools/subagent-bridge/src/", "dotfiles/base/.local/bin/subagent-bridge", "tools/policy/",
       "harnesses.json", "dotfiles/bridge-mcp-test.xsh", "dotfiles/bridge_checkout.xsh", @XSH_TEST], tmpdir: true, xsh: true),
     chk("bridge-worker", [BRIDGE], xt("bridge-worker", []), ["tools/subagent-bridge/src/", "dotfiles/base/.local/bin/subagent-bridge", "tools/policy/", "bootstrap/xsh-run",
-      "bootstrap/xsh-runtime.lock", "harnesses.json", "dotfiles/base/.fx/hooks.json", "dotfiles/bridge-worker-test.xsh", "dotfiles/bridge_lab.xsh", "dotfiles/bridge_checkout.xsh", @XSH_TEST], tmpdir: true, xsh: true),
+      "bootstrap/xsh-runtime.lock", "harnesses.json", "dotfiles/base/.fx/hooks.json", "dotfiles/bridge-worker-test.xsh", "dotfiles/bridge_lab.xsh", "dotfiles/bridge_checkout.xsh", "dotfiles/bridge_pi.xsh", "dotfiles/base/.pi/", @XSH_TEST], tmpdir: true, xsh: true),
     chk("bridge-routes", [BRIDGE], xt("bridge-routes", []), ["tools/subagent-bridge/src/", "dotfiles/base/.local/bin/subagent-bridge", "tools/policy/", "bootstrap/xsh-run",
-      "bootstrap/xsh-runtime.lock", "harnesses.json", "dotfiles/base/.fx/hooks.json", "dotfiles/bridge-routes-test.xsh", "dotfiles/bridge_lab.xsh", "dotfiles/bridge_checkout.xsh", @XSH_TEST], tmpdir: true, xsh: true),
+      "bootstrap/xsh-runtime.lock", "harnesses.json", "dotfiles/base/.fx/hooks.json", "dotfiles/bridge-routes-test.xsh", "dotfiles/bridge_lab.xsh", "dotfiles/bridge_checkout.xsh", "dotfiles/bridge_pi.xsh", "dotfiles/base/.pi/", @XSH_TEST], tmpdir: true, xsh: true),
     chk("bridge-effects", [BRIDGE], xt("bridge-effects", []), ["tools/subagent-bridge/src/", "dotfiles/base/.local/bin/subagent-bridge", "tools/policy/", "bootstrap/xsh-run",
-      "bootstrap/xsh-runtime.lock", "harnesses.json", "dotfiles/base/.fx/hooks.json", "dotfiles/bridge-effects-test.xsh", "dotfiles/bridge_lab.xsh", "dotfiles/bridge_checkout.xsh", @XSH_TEST], tmpdir: true, xsh: true),
+      "bootstrap/xsh-runtime.lock", "harnesses.json", "dotfiles/base/.fx/hooks.json", "dotfiles/bridge-effects-test.xsh", "dotfiles/bridge_lab.xsh", "dotfiles/bridge_checkout.xsh", "dotfiles/bridge_pi.xsh", "dotfiles/base/.pi/", @XSH_TEST], tmpdir: true, xsh: true),
     chk("bridge-records", [BRIDGE], xt("bridge-records", []), ["tools/subagent-bridge/src/", "tools/subagent-bridge/test/session-records-expected.json", "dotfiles/base/.local/bin/subagent-bridge",
       "tools/policy/", "harnesses.json", "dotfiles/bridge-records-test.xsh", "dotfiles/bridge_checkout.xsh", @XSH_TEST], tmpdir: true, xsh: true),
     chk("bridge-sessions", [BRIDGE], xt("bridge-sessions", []), ["tools/subagent-bridge/src/", "dotfiles/base/.local/bin/subagent-bridge", "tools/policy/",
@@ -265,11 +265,11 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("pi-profile", [PI_PROFILE], xt("pi", []), ["dotfiles/base/.pi/", "dotfiles/pi-test.xsh", @XSH_TEST, "tools/policy/policy.generated.json", "tools/policy/policy_data.xsh",
       "dotfiles/base/.agents/skills/orchestrate/"]),
     chk("pi-provider-switches-sdk", [PI_PROFILE], ["sh", "tools/pi/tests/test.sh", "provider_switches"], [@HARNESS_SWITCHES,
-      "tools/subagent-bridge/src/harnesses.ts", "tools/subagent-bridge/src/policy-data.generated.ts",
+      "tools/policy/policy_data.xsh",
       "dotfiles/base/.pi/agent/extensions/provider-switches.js", "tools/pi/tests/test_provider_switches.xsh",
       "tools/pi/tests/sdk_cases.xsh", "tools/pi/tests/test.sh", "tools/pi/sdk-host.mjs", "tools/pi/sdk_host.xsh",
       "tools/pi/loopback-only.mjs", @XSH_RUNTIME],
-      tmpdir: true, needs: ["node"], xsh: true, note: "uses the bridge development install or installed runtime; no provider requests"),
+      tmpdir: true, needs: ["node"], xsh: true, note: "uses the installed Pi runtime; no provider requests"),
     chk("alpine-tuning", [ALPINE], ["sh", "host/alpine/tests/static.sh", "tuning"], ["host/alpine/tuning.xsh", "host/alpine/tuning-test.xsh",
       "host/alpine/tests/static.sh", "host/alpine/config/sysctl.conf", @XSH_RUNTIME], tmpdir: true),
     chk("alpine-provision", [ALPINE], ["sh", "host/alpine/provision.sh", "--test"], ["host/alpine/*.xsh", "host/alpine/*.sh", "host/alpine/*.txt", "host/setup.sh",
@@ -577,7 +577,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
 # What each long check takes from a 4-CPU CI runner, in seconds of one of its four check slots: the duration in a CI run's suite summary, or more for a check that keeps several CPUs busy. Runs start the costliest first and shards balance on it; a check missing here counts as SHORT. Add a check that takes more than about 10 seconds.
 const COSTS: Map[Int] = {
   "usr-hook-standards-files": 420, "usr-hook-standards-rules": 420, "ci-campaign": 210, "hook-fastpath": 200, "pi-offline": 150,
-  "xsh-tools-bundles": 115, "xsh-tools-harness-a": 110, bridge: 100, "xsh-tools-harness-b": 95, "xsh-tools-pi": 90, "xsh-tools-node": 88, "xsh-acquire": 87,
+  "xsh-tools-bundles": 115, "xsh-tools-harness-a": 110, "xsh-tools-harness-b": 95, "xsh-tools-pi": 90, "xsh-tools-node": 88, "xsh-acquire": 87,
   swarm: 130, "agent-run": 70, "xsh-tools-release": 60, "sync-checks": 45, "xsh-uninstall": 40, "xsh-integration": 38, "xsh-recovery": 35, mail: 34,
   "session-supervisor": 33, "xsh-fleet": 31, "xsh-ownership": 28, experiment: 26, "code-mode-journey": 25, "harness-lean": 22, "xsh-concurrency": 22,
   "policy-generator": 25, "skills-fixtures": 18, "code-mode-admission": 14, todo: 14, instructions: 12, usage: 12, "markdown-deleted-paths": 11, "disk-pressure": 10,
@@ -586,6 +586,8 @@ const COSTS: Map[Int] = {
   "bridge-fx-supervisors": 40,
   "bridge-fx-worker": 30,
   "bridge-pi-worker": 30,
+  "bridge-pi-host": 40,
+  "bridge-pi-sdk": 60,
   "bridge-stores": 15,
   "bridge-worker": 60,
   "bridge-routes": 25,
@@ -611,7 +613,7 @@ export const SUITE = [
   "xsh-uninstall", "xsh-integration", "xsh-concurrency", "worktree-retire", "harness-lean", "pi-sync-bridge-offline", "pi-release-install", "repo-commands",
   "pk-sh-syntax", "pk", "export-cookies", "pi-runtime-profiles", "macos-sync", "xsh-json-text", "xsh-lock", "xsh-omp", "xsh-progress", "xsh-prepared", "xsh-capabilities",
   "xsh-bridge-worker", "xsh-auth", "xsh-pi-tasks", "xsh-host", "xsh-rollback", "pi-extensions", "shell-guard", "actions-lock", "workflow-lint-parity",
-  "workflow-lint", "pi-profile", "policy-generated", "policy-generator", "policy-pins", "policy-toggles", "policy-claim", "bridge-dev-install", "bridge-scope-check", "bridge-provider-access", "bridge-host-admission", "bridge-codex-worker", "bridge-fx-worker", "bridge-pi-worker", "bridge-stores", "bridge-fx-supervisors", "bridge-cli", "bridge-mcp", "bridge-worker", "bridge-routes", "bridge-effects", "bridge-records", "bridge-sessions", "orchestrate",
+  "workflow-lint", "pi-profile", "policy-generated", "policy-generator", "policy-pins", "policy-toggles", "policy-claim", "bridge-pi-host", "bridge-scope-check", "bridge-provider-access", "bridge-host-admission", "bridge-codex-worker", "bridge-fx-worker", "bridge-pi-worker", "bridge-stores", "bridge-fx-supervisors", "bridge-cli", "bridge-mcp", "bridge-worker", "bridge-routes", "bridge-effects", "bridge-records", "bridge-sessions", "orchestrate",
   "instructions", "sbx", "reset-agents", "owned-git-hook", "owned-git-hook-shellcheck", "pre-push-checks", "python-allowlist", "python-allowlist-test", "js-allowlist", "js-allowlist-test", "xsh-fs-lint",
   "xsh-fs-lint-test", "worktree-remove", "disk-pressure", "campaign-closeout", "claude-osc7577", "zsh-shim", "zshenv", "mdtool-suite", "markdown-deleted-paths", "decide",
   "session", "agent-run", "swarm", "skills", "project-skills", "standards", "wol", "wifi", "grok-pilot", "xsh-grok-tools",

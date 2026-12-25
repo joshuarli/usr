@@ -67,9 +67,8 @@ Root admission plans and native exceptions are authored in
 list that the JSON export, the tables and the MCP summary share after applying
 the harness switches. `expert` has three exact SDK Max routes (OpenCode Go, Token Pass, then the terminal OpenRouter route) and admission-only provider fallback; native parents keep their own expert lanes. Nested Pi pins, tool sets and
 descendant ceilings are authored in the same module, and `policy_for` composes
-everything into one pure `Policy` value. The TypeScript bridge imports
-[`policy-data.generated.ts`](../subagent-bridge/src/policy-data.generated.ts), a
-projection of these pins, until its modules are ported; it never parses Markdown.
+everything into one pure `Policy` value. The bridge loads that module; it never
+parses Markdown.
 
 The [bridge safety contract](../subagent-bridge/README.md#safety-and-durability)
 owns admitted model snapshots, legacy decoding, request validation and worktree

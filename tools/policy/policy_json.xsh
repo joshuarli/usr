@@ -109,44 +109,6 @@ pure constant(name: Str, value: Any) -> Result[Member, Error] {
   member(name, value, KEY_ORDER)
 }
 
-## Prints the constants that the TypeScript bridge imports, as literal types.
-export pure bridge_module(pins: data.Pins) -> Result[Str, Error] {
-  let pi = pins.nativePi
-  let plans = {[tier]: plan_fields(data.plan_of(tier))? for tier in pins.tiers}
-  let constants = [
-    constant("HARNESS_IDS", data.HARNESSES)?,
-    constant("SWITCH_IDS", data.SWITCHES)?,
-    constant("HARNESS_LABELS", {[f"{id}"]: caps.harness_label(id) for id in data.HARNESSES})?,
-    constant("TIERS", pins.tiers)?,
-    constant("MAX_SUBAGENT_DEPTH", pi.maxSubagentDepth)?,
-    constant("PI_RUN_DEADLINE_MS", data.PI_RUN_DEADLINE_MS)?,
-    constant("DELEGATION", pi.delegation)?,
-    constant("PI_MODEL_ALLOWLIST", pi.modelAllowlist)?,
-    constant("GO_TIER_MODELS", pi.goModels)?,
-    constant("OPENROUTER_TIER_MODELS", pi.openRouterModels)?,
-    constant("OPENROUTER_AGENT_NAMES", pi.openRouterAgentNames)?,
-    constant("OPENROUTER_DELEGATION", pi.openRouterDelegation)?,
-    constant("OPENROUTER_ROUTING", pi.openRouterRouting)?,
-    constant("OPENROUTER_THINKING_LEVEL_MAP", pi.openRouterThinkingLevelMap)?,
-    constant("TOKEN_PASS_TIER_MODELS", pi.tokenPassModels)?,
-    constant("TOKEN_PASS_AGENT_NAMES", pi.tokenPassAgentNames)?,
-    constant("TOKEN_PASS_DELEGATION", pi.tokenPassDelegation)?,
-    constant("TIER_TOOLS", pi.tools)?,
-    constant("CODEX_TIER_MODELS", data.CODEX_TIER_MODELS)?,
-    constant("FX_TIER_MODELS", pins.fxWorker.tiers)?,
-    constant("FX_GATEWAY_TIER_MODELS", pins.fxWorker.gatewayTiers)?,
-    constant("FX_WORKER_RUNTIME_VERSION", pins.fxWorker.runtimeVersion)?,
-    constant("FX_WORKER_TARGETS", pins.fxWorker.targets)?,
-    constant("FX_NATIVE", fx_fields(pins.fx)?)?,
-    member("ROOT_PLANS", plans, [@data.ROLES, @PLAN_ORDER])?,
-    constant("NATIVE_FALLBACK", pins.nativeFallback)?,
-    constant("BANNED_MODELS", pins.bannedModels)?,
-    constant("LANE_PUSH_PERMISSION", orchestration.LANE_PUSH_PERMISSION)?,
-  ]
-  let exports = [f"export const {entry.name} = {ordered(entry.value, entry.order, "")?} as const" for entry in constants]
-  Ok("// Generated from tools/policy; run make generate.\n" + exports.join("\n") + "\n")
-}
-
 ## Prints policy.generated.json.
 export pure policy_json(policy: data.Policy, all: List[caps.Capability]) -> Result[Str, Error] {
   let pins = policy.pins

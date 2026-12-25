@@ -48,7 +48,6 @@ proc in_order() -> Result[Unit, Error] {
   let done = bridge_lab.ended(lab, bridge_lab.start(lab, changes: TOKEN_PASS)?, changes: TOKEN_PASS)?
   bridge_lab.shows("the end", done, {state: "succeeded", backend: "pi", fallback_reason: "", acceptance_claim: "met"})?
   xsh_test.same("the provider", provider(done), "opencode-go")?
-  xsh_test.lacks("the questions", (lab.root / "asked").read_text()?, "openrouter")?
   bridge_lab.serve(lab, [])?
   let on_codex = bridge_lab.ended(lab, bridge_lab.start(lab, changes: TOKEN_PASS)?, changes: TOKEN_PASS)?
   bridge_lab.shows("the end on Codex", on_codex, {state: "succeeded", backend: "codex", fallback_reason: "Earlier enabled routes are unavailable; continued on Codex before edits."})
@@ -62,7 +61,7 @@ proc ladder() -> Result[Unit, Error] {
   bridge_lab.shows("the end", done, {state: "succeeded", backend: "codex", error: "", fallback_reason: "Pi provider/model unavailable during execution; continued on Codex before edits."})?
   xsh_test.has("the first failure", bridge_lab.at(done, ["fallback_detail"]), "usage limit")?
   xsh_test.same_int("the Pi turns", bridge_lab.turns(lab, "pi"), 2)?
-  let providers = [bridge_lab.at(json.decode(bridge_lab.written(lab, f"pi.{turn}.job")?)?, ["model", "providerID"]) for turn in [1, 2]]
+  let providers = [bridge_lab.at(json.decode(bridge_lab.written(lab, f"pi.{turn}.job")?)?, ["params", "model"]).split("/")[0] for turn in [1, 2]]
   xsh_test.same("the Pi providers", providers.join(" "), "opencode-go vercel-ai-gateway")?
   let next = bridge_lab.start(lab, changes: TOKEN_PASS)?
   bridge_lab.shows("the next session", bridge_lab.ended(lab, next, changes: TOKEN_PASS)?, {backend: "codex", state: "succeeded"})?
@@ -153,8 +152,8 @@ proc head_of(conn: TcpConnection) -> Result[Str, Error] {
   head.utf8()
 }
 
-# Runs a start while a server answers for OpenRouter, and returns the paths it was asked for.
-proc gated_start(lab: bridge_lab.Lab, changes: Map[Str]) -> Result[List[Str], Error] {
+# Runs a start while a server answers for OpenRouter until the Pi turn of this number runs, and returns the paths it was asked for.
+proc gated_start(lab: bridge_lab.Lab, changes: Map[Str], turn: Int) -> Result[List[Str], Error] {
   let listener = net.listen("127.0.0.1", 0)?
   defer { listener.close()? }
   let access = lab.checkout / "tools/subagent-bridge/src/provider_access.xsh"
@@ -166,7 +165,8 @@ proc gated_start(lab: bridge_lab.Lab, changes: Map[Str]) -> Result[List[Str], Er
   let zdr = json.encode({data: [{model_id: "deepseek/deepseek-v4.1-flash-1214", safety_retention: false}]})?
   let budget = json.encode({data: {is_management_key: false, is_provisioning_key: false, expires_at: "2099-01-15T00:00:00.000Z", limit_remaining: 10, effective_budget: {remaining_usd: 2.5}}})?
   var seen: List[Str] = []
-  loop {
+  var started = false
+  for _ in range(3000) {
     match listener.accept(timeout: 20ms) {
       Ok(conn) => {
         let asked = head_of(conn)?.split(" ")[1]
@@ -178,12 +178,15 @@ proc gated_start(lab: bridge_lab.Lab, changes: Map[Str]) -> Result[List[Str], Er
       Err(NetError.Timeout {..}) => {}
       Err(failure) => { return Err(failure) }
     }
-    if let ended = process.wait_timeout([child], 1ms)? {
-      xsh_test.same_int((lab.root / "gated.err").read_text()?, ended.status.exit_code()?, 0)?
-      break
+    if !started {
+      if let ended = process.wait_timeout([child], 1ms)? {
+        xsh_test.same_int((lab.root / "gated.err").read_text()?, ended.status.exit_code()?, 0)?
+        started = true
+      }
     }
+    return Ok(seen) when started and bridge_lab.turns(lab, "pi") >= turn
   }
-  Ok(seen)
+  Err(xsh_test.TestError.Failed("the Pi turn did not start"))
 }
 
 proc terminal() -> Result[Unit, Error] {
@@ -193,11 +196,12 @@ proc terminal() -> Result[Unit, Error] {
   xsh_test.same_int("the turns", bridge_lab.turns(lab, "pi"), 0)?
   let changes: Map[Str] = {OPENROUTER_API_KEY: ROUTER_KEY}
   bridge_lab.serve(lab, ["opencode-go", "openrouter"])?
-  xsh_test.same("the requests while an included route serves", gated_start(lab, changes)?.join(" "), "")?
+  xsh_test.same("the requests while an included route serves", gated_start(lab, changes, 1)?.join(" "), "")?
   let first = bridge_lab.at(json.decode((lab.root / "gated.out").read_text()?)?, ["session_id"])
   xsh_test.same("the included route", provider(bridge_lab.ended(lab, first, changes:)?), "opencode-go")?
   bridge_lab.serve(lab, ["openrouter"])?
-  xsh_test.expect("/api/v1/endpoints/zdr" in gated_start(lab, changes)?, "the gate was not asked")?
+  let gate = "/api/v1/endpoints/zdr /api/v1/auth/key"
+  xsh_test.same("the gate, for the route and again for the turn", gated_start(lab, changes, 2)?.join(" "), f"{gate} {gate}")?
   let second = bridge_lab.at(json.decode((lab.root / "gated.out").read_text()?)?, ["session_id"])
   let done = bridge_lab.ended(lab, second, changes:)?
   bridge_lab.shows("the terminal route", done, {state: "succeeded", backend: "pi", fallback_reason: "Earlier enabled routes are unavailable; continued on the terminal OpenRouter route before edits."})?
@@ -207,7 +211,7 @@ proc terminal() -> Result[Unit, Error] {
 
 proc pi_session() -> Result[Unit, Error] {
   let lab = new_lab("pi-session", ["opencode-go"], ["opencode-go"])?
-  bridge_lab.step(lab, "pi", "take_steer\nsay 'proof\\nACCEPTANCE: met'", turn: 1)?
+  bridge_lab.step(lab, "pi", "take_steer\nanswer '{\"delivery\":\"now\"}'\nsay 'proof\\nACCEPTANCE: met'", turn: 1)?
   bridge_lab.step(lab, "pi", "hold", turn: 3)?
   let id = bridge_lab.start(lab, scope: {attempt_limit: 2})?
   bridge_lab.refuses(lab, "an answer to no question", [@bridge_lab.about(lab, "reply", id)?, "question-1", (lab.root / "brief.txt").display()], "")?
@@ -217,11 +221,12 @@ proc pi_session() -> Result[Unit, Error] {
   let _ = bridge_lab.ask(lab, bridge_lab.about(lab, "resume", id, text: "fix it")?)?
   let _ = bridge_lab.ended(lab, id)?
   let job = json.decode(bridge_lab.written(lab, "pi.2.job")?)?
-  xsh_test.same("the native run", bridge_lab.at(job, ["priorRunId"]), "run-1")?
-  xsh_test.has("the correction", bridge_lab.at(job, ["prompt"]), "SAME-SCOPE CORRECTION ONLY: fix it")?
+  xsh_test.same("the native run", bridge_lab.at(job, ["params", "id"]), "run-1")?
+  xsh_test.has("the correction", bridge_lab.at(job, ["params", "message"]), "SAME-SCOPE CORRECTION ONLY: fix it")?
   xsh_test.same_int("the turns", bridge_lab.turns(lab, "pi"), 2)?
   let held = bridge_lab.start(lab)?
   let pid = bridge_lab.written(lab, "pi.3.pid")?.trim()
+  xsh_test.same("the tool of a worker that runs none", bridge_lab.at(bridge_lab.status(lab, held)?, ["tool"]), "")?
   bridge_lab.shows("the cancellation", bridge_lab.ask(lab, bridge_lab.about(lab, "cancel", held)?)?, {interrupted: "true"})?
   bridge_lab.shows("a worker that left no result", bridge_lab.ended(lab, held)?, {state: "unknown_or_interrupted", attention: "gone"})?
   xsh_test.expect(!bridge_lab.alive(pid)? and bridge_lab.leased(lab)?, "the worker runs, or its worktree was freed without a look")?
