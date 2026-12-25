@@ -64,7 +64,7 @@ The explicit CLI shim is installed at `~/.local/bin/subagent-bridge`. No OpenCod
 
 ## Runtimes
 
-The bridge is XSH and runs in the pinned runtime of `bootstrap/xsh-run`. Admission, launch, status, steering, handoff, cleanup, the MCP server and the FX and Codex workers need no Node, npm or Pi package. Only a Pi route starts Node: `src/sdk-worker.ts` holds the Pi SDK session of one run, reads a job file and writes a result file. Without Node or the Pi runtime the Pi routes are unavailable and the others work. Reading the records of old Pi runs does not need the SDK.
+The bridge is XSH and runs in the pinned runtime of `bootstrap/xsh-run`. Admission, launch, status, steering, handoff, cleanup, the MCP server and the FX and Codex workers need no Node, npm or Pi package. Only a Pi run starts Node, because Pi's SDK and pi-subagents are JavaScript libraries. `src/pi_host.xsh` runs one turn: it checks the switches, credentials and tier profile, starts the run, delivers steers, reads the artifacts and writes the result. It talks to `src/sdk-worker.mjs` over JSON lines on stdin and stdout (protocol 1, described at the top of that file). The adapter holds the SDK session and decides nothing. Without Node or the Pi runtime the Pi routes are unavailable and the others work. Reading the records of old Pi runs does not need the SDK.
 
 To register the bridge without installing Pi, run `sh tools/sync/run-xsh.sh bridge_worker claude install --core` from the repository root. `check --core` checks that registration. `bridge_worker pi` registers with Pi and also accepts `--core`. These commands preserve existing dependency links and companion files. Supply executable locations through `PATH`; caller locations take priority over conventional tool directories appended by the server.
 
@@ -86,7 +86,7 @@ Devin never supplies Pi or bridge workers. Its launcher, native agents, and free
 
 ## Bounded native Pi nesting
 
-The Pi fallback is a real subagent runtime, not a prompt-only coordination promise. Its required child extension registers an inherited `allowedAgents` capability ceiling for each tier and blocks unapproved `subagent` launches (model/cwd/worktree overrides, workflow scripting, higher tiers). Upstream Pi separately enforces the depth cap at launch; an inner child cannot spawn a third layer. The bridge validates the typed tier contract against parsed agent YAML and the exact model scope **before a new child starts**. Nested calls must use `options: { agentScope: "user" }` to prevent project-scoped agent shadows; per-call model, worktree, and tool overrides fail before delegation. The pins and ceilings are authored in `tools/policy/policy_data.xsh`; the rules over them are `src/tier-policy.ts`, the required guard is `src/nested-guard.ts`, and the profile validator is `src/tier-profile.ts`.
+The Pi fallback is a real subagent runtime, not a prompt-only coordination promise. Its required child extension registers an inherited `allowedAgents` capability ceiling for each tier and blocks unapproved `subagent` launches (model/cwd/worktree overrides, workflow scripting, higher tiers). Upstream Pi separately enforces the depth cap at launch; an inner child cannot spawn a third layer. The bridge validates the typed tier contract against parsed agent YAML and the exact model scope **before a new child starts**. Nested calls must use `options: { agentScope: "user" }` to prevent project-scoped agent shadows; per-call model, worktree, and tool overrides fail before delegation. The pins and ceilings are authored in `tools/policy/policy_data.xsh`; `src/pi_child_guard.xsh` decides on a launch, and `src/pi_profile.xsh` validates the profile. The extension that each child loads is `src/child-guard.mjs`: it asks `subagent-bridge pi-child-guard`, and a call without an answer is blocked.
 
 <!-- policy:begin pi-nesting -->
 <!-- Generated from tools/policy/policy_data.xsh; run make generate. -->
@@ -249,8 +249,8 @@ Run these from the repository root with `TMPDIR="$PWD/.work/tmp"`. They use fixt
 | `sh dotfiles/xsh-test.sh codex-worker`, `fx-worker`, `pi-worker`, `fx-supervisors` | the worker runtimes |
 | `sh dotfiles/xsh-test.sh provider-access` | credentials, the OpenRouter gate and the contributor rule |
 | `sh tools/sync/run-xsh.sh test_xsh_bridge_worker`, `test_xsh_bridges` | registration |
-
-`npm test` in this directory checks the types and tests of the Pi adapter. Run `./dev-install.sh` once first: it installs the exact-pinned development packages into the ignored `.dev/` and links the installed Pi runtime.
+| `sh dotfiles/xsh-test.sh pi-host` | one Pi turn and the guard of its children, with a stand-in for the SDK process |
+| `sh tools/pi/tests/test.sh bridge_worker` | the same on the installed Pi SDK, with a loopback model |
 
 These tests do not prove live account access or SDK catalog compatibility. Before unattended use, complete a disposable one-file worktree test of each tier, pre-edit model/quota fallback, post-edit quota refusal, same-session resume and restart recovery. Never claim these checks passed without executing them.
 

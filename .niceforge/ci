@@ -15,6 +15,6 @@ case "${1:?sync, lint or bridge}" in
         as_ci env SYNC_TOLERATE="tool:agent-browser,tool:ffmpeg,tool:python3,tool:zzz,kache" sh sync
         ;;
     lint) as_ci env PATH="$home/.local/bin:$PATH" make lint ;;
-    bridge) as_ci env PATH="$home/.local/bin:$PATH" sh tools/subagent-bridge/dev-install.sh ;;
+    bridge) as_ci env PATH="$home/.local/bin:$PATH" sh tools/pi/tests/test.sh bridge_worker ;;
     *) exit 2 ;;
 esac

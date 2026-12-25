@@ -41,11 +41,11 @@ const SCOPE_FIELDS = ["base_revision", "writable_paths", "acceptance_proof", "at
 const EXPECTATIONS: Map[Str] = {
   base_revision: """40 hex characters: one string of exactly 40 lowercase hex digits (0-9, a-f), such as "0123456789abcdef0123456789abcdef01234567\"""",
   writable_paths: """an array of unique relative path strings, at most 20 items, each a non-empty string of at most 512 characters with no leading /, no *, ?, [, ] or \\ characters, and no . / .. / .git / .work segments, such as ["src/"]""",
-  acceptance_proof: """one non-empty string of at most 2000 characters, such as "cd tools/subagent-bridge && npm test exits 0\"""",
+  acceptance_proof: """one non-empty string of at most 2000 characters, such as "make test exits 0\"""",
   attempt_limit: "the integer 1 or 2, such as 1",
   stop_on: """one non-empty string, or a list of at most 20 non-empty strings, of at most 2000 characters in total, such as "Stop on: ambiguity; new dependency; ...\"""",
 }
-const SCOPE_EXAMPLE = """{"base_revision":"0123456789abcdef0123456789abcdef01234567","writable_paths":["src/"],"acceptance_proof":"cd tools/subagent-bridge && npm test exits 0","attempt_limit":1,"stop_on":"Stop on: ambiguity; new dependency; ..."}"""
+const SCOPE_EXAMPLE = """{"base_revision":"0123456789abcdef0123456789abcdef01234567","writable_paths":["src/"],"acceptance_proof":"make test exits 0","attempt_limit":1,"stop_on":"Stop on: ambiguity; new dependency; ..."}"""
 
 pure invalid(message: Str) -> Error {
   RecordError.Invalid(message)

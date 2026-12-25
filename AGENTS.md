@@ -81,7 +81,7 @@ Each bullet names its tier. *Suite* checks run in `make test` (`SUITE` in `tools
 - GitHub Actions dependency pins: run `gh actions-lock` after changing a workflow or its action dependencies, and commit `.github/workflows/actions.lock` with the changes. Run `gh actions-lock --verify-local --fail-on-warning` offline (suite) and `gh actions-lock --verify` with GitHub authentication (CI).
 - `mdtool` CLI and Markdown formats: `tools/mdtool/tests/mdtool-test.sh` (suite); `decide` CLI and JSON: `tools/decide/tests/test.sh` (suite).
 - Changed-only: about 90 registered checks, including `tools/todo/tests/parity.sh`, `dotfiles/dsh-launcher-test.sh`, the `dotfiles/*-test.py` and `*-test.sh` launcher tests, and the skills, standards and power-policy checks. `sh sync check --plan` lists the ones a change selects.
-- Pi bridge CLI, provider processes and session records: `tools/subagent-bridge/test/` (changed-only); full suite requires its documented development install.
+- Worker bridge commands, provider processes and session records: `dotfiles/bridge-*-test.xsh` and `*-worker-test.xsh` (changed-only); the Pi SDK boundary: `sh tools/pi/tests/test.sh bridge_worker` (changed-only), which needs Node and the installed Pi runtime.
 - Session inspector readers and handoff: `tools/session/tests/test.sh` (suite).
 - Grok Build headless runner, lab and qualification gates: `tools/grok-pilot/tests/test.sh` (suite); pinned installer journey: `tools/sync/test_xsh_tools_grok.xsh` (suite).
 - Pi release and runtime formats: `tools/sync/test_pi_release_install.xsh`, `tools/pi/tests/test_offline.xsh`, `tools/pi/tests/test_runtime_profiles.xsh` (suite).

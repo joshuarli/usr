@@ -48,7 +48,7 @@ export pure capabilities() -> List[Capability] {
     Capability(
       id: "native", label: "Native", detail: "Has a pinned native child path with model and effort mapping.",
       status: statuses(Unsupported, {claude: Manual, codex: Manual, opencode: Manual, devin: Manual, antigravity: Manual, copilot: Manual, pi: Verified, deepseek: Unverified}),
-      evidence: {pi: "tools/subagent-bridge/test/native-delegation.test.ts"},
+      evidence: {pi: "dotfiles/pi-host-test.xsh"},
     ),
     Capability(
       id: "lane", label: "Lane", detail: "Registers a durable lane and records its final acceptance check.",

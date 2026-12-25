@@ -15,7 +15,7 @@ on:
       - "tools/sync/tools.lock.json"
       - "dotfiles/base/.pi/**"
       - "tools/policy/templates/pi-settings.json"
-      - "tools/subagent-bridge/src/tier-policy.ts"
+      - "tools/policy/policy_data.xsh"
       - ".github/workflows/pi-code-mode.yml"
   pull_request:
     paths:
@@ -31,7 +31,7 @@ on:
       - "tools/sync/tools.lock.json"
       - "dotfiles/base/.pi/**"
       - "tools/policy/templates/pi-settings.json"
-      - "tools/subagent-bridge/src/tier-policy.ts"
+      - "tools/policy/policy_data.xsh"
       - ".github/workflows/pi-code-mode.yml"
   workflow_dispatch:
 

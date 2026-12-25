@@ -1,6 +1,7 @@
 ##! Starting, resuming, steering and stopping Pi workers from a copied checkout, with a fake Node that stands in for the Pi SDK process.
 
 use bridge_checkout
+use bridge_pi
 use xsh_test
 
 type Lab = {root: Path, checkout: Path, work: Path, state: Path}
@@ -59,39 +60,21 @@ match act() {
   Err(failure) => print f"refused{if failure is pi_worker.WorkerError.Uncertain { " uncertain" } else { "" }}: {failure.message}"
 }
 """
-const FAKE = r"""#!/bin/sh
-here='ROOT'
-[ "$1" = --experimental-strip-types ] && [ "${2##*/}" = sdk-worker.ts ] || exit 2
-if [ "$3" = --available ]; then
-  printf '%s\n' "$4" >"$here/asked"
-  cat "$here/answers"
-  exit 0
-fi
-job=$3
-stem=${job%.job.json}
-cp "$job" "$here/job"
+const FAKE = r"""printf '%s\n' "$setup" >"$here/setup"
 env >"$here/env"
-finish() {
-  printf '{"state":"%s","text":"done\\nACCEPTANCE: met","error":null,"usage":null,"runId":"run-1","sessionFile":"%s"}' "$1" "${stem%/*}/pi-sessions/one.jsonl" >"$stem.result.json"
-}
+if [ "$(cat "$here/mode")" = elsewhere ]; then ready /etc/one.jsonl; else ready; fi
+begin_run
+printf '%s\n' "$dispatched" >"$here/dispatched"
+admit
 case $(cat "$here/mode") in
-  finish) finish succeeded ;;
-  elsewhere) printf '{"state":"failed","text":null,"error":"x","usage":null,"runId":"run-1","sessionFile":"/etc/one.jsonl"}' >"$stem.result.json" ;;
+  finish|elsewhere) finish true '"done\nACCEPTANCE: met"' null ;;
   tree)
     stubborn='trap "" TERM; echo $$ >"$1"; while :; do sleep 1; done'
-    if command -v setsid >/dev/null; then setsid sh -c "$stubborn" sh "$here/child" & else set -m; sh -c "$stubborn" sh "$here/child" & fi
-    while :; do sleep 1; done ;;
-  answer|reject)
-    while :; do
-      id=$(sed -n 's/.*"id":"\([^"]*\)".*/\1/p' "$stem.steer.ndjson" | tail -n 1)
-      if [ -n "$id" ]; then
-        if [ "$(cat "$here/mode")" = answer ]; then printf '{"id":"%s","ok":true,"data":{"delivery":"now"}}\n' "$id"; else printf '{"id":"%s","ok":false,"error":"no such run"}\n' "$id"; fi >>"$stem.steer-receipts.ndjson"
-        exec sleep 30
-      fi
-      sleep 0.05
-    done ;;
-  *) exec sleep 30 ;;
+    if command -v setsid >/dev/null; then setsid sh -c "$stubborn" sh "$here/child" & else set -m; sh -c "$stubborn" sh "$here/child" & fi ;;
+  answer) take_steer; answer '{"delivery":"now"}' ;;
+  reject) take_steer; refuse "no such run" ;;
 esac
+while take; do :; done
 """
 const GO = "deepseek-v4.1-flash"
 const CHECKPOINT = "deepseek/deepseek-v4.1-flash-1214"
@@ -113,10 +96,12 @@ proc new_lab(name: Str) -> Result[Lab, Error] {
   let lab = Lab(root:, checkout: root / "checkout", work: repository / ".work/wt/a", state: repository / ".work/worker-bridge")
   for directory in [lab.checkout, repository, root / ".local/bin"] { directory.mkdir(parents: true)? }
   bridge_checkout.install(source, lab.checkout)?
+  bridge_pi.install(source, root)?
+  bridge_pi.logins(root, {"opencode-go": "go-fixture"})?
   let package = lab.checkout / "tools/subagent-bridge/node_modules/@earendil-works/pi-coding-agent"
   package.mkdir(parents: true)?
   (package / "package.json").write("{}")?
-  xsh_test.write_exec(root / ".local/bin/node", FAKE.replace("ROOT", with: root.display()))?
+  xsh_test.write_exec(root / ".local/bin/node", f"#!/bin/sh\nhere='{root}'\n" + bridge_pi.FAKE + FAKE)?
   for tool in ["vault", "opencode"] { xsh_test.write_exec(root / ".local/bin" / tool, "#!/bin/sh\nexit 1\n")? }
   let _ = bridge_checkout.git(repository, ["init", "-q", "."])?
   (repository / ".gitignore").write(".work/\n")?
@@ -155,6 +140,10 @@ proc record(lab: Lab, id: Str) -> Result[Map[Any], Error] {
   json.read(lab.state / f"{id}.pi.json")?.require(Map[Any])
 }
 
+proc at(value: Any, place: List[Any]) -> Str {
+  json.get(value, place, null).require(Str) ?? ""
+}
+
 proc ended(lab: Lab, id: Str) -> Result[Str, Error] {
   for _ in range(200) {
     let status = probe(lab, "status", id:)?
@@ -187,10 +176,10 @@ proc runs() -> Result[Unit, Error] {
   let lab = new_lab("runs")?
   let id = started(lab, "finish")?
   xsh_test.same("the end", ended(lab, id)?, "succeeded done\nACCEPTANCE: met")?
-  let job = json.read(lab.root / "job")?.require(Map[Any])?
-  xsh_test.same("the prompt", job["prompt"].require(Str)?, "do work")?
-  xsh_test.same("the worktree", job["cwd"].require(Str)?, lab.work.display())?
-  xsh_test.expect("priorRunId" not in job and job["readOnly"] == false, "a new run is not a continuation")?
+  let job = json.read(lab.root / "dispatched")?
+  xsh_test.same("the prompt", at(job, ["params", "task"]), "do work")?
+  xsh_test.same("the worktree", at(job, ["params", "cwd"]), lab.work.display())?
+  xsh_test.same("a new run", at(job, ["method"]), "spawn")?
   let ran = record(lab, id)?["run"].require(Map[Any])?
   for name in ["output", "errors", "control", "receipts"] {
     let mode = fs.stat(fp"{ran[name].require(Str)?}")?.mode.bit_and(0o777)
@@ -198,16 +187,16 @@ proc runs() -> Result[Unit, Error] {
   }
   put(lab, "mode", "hold")?
   xsh_test.same("the resume", probe(lab, "resume", text: "fix it", id:)?, "resumed")?
-  let again = json.decode(written(lab.root / "job")?)?.require(Map[Any])?
   xsh_test.same("the running state", probe(lab, "status", id:)?, "running -")?
   refuses("an overlapping resume", probe(lab, "resume", text: "more", id:)?, "Worker is running")?
-  for _ in range(200) {
-    break when "priorRunId" in (json.read(lab.root / "job")?.require(Map[Any]) ?? {})
+  for _ in range(500) {
+    break when at(json.read(lab.root / "dispatched") ?? null, ["method"]) == "resume"
     time.sleep(20ms)?
   }
-  let continued = json.read(lab.root / "job")?.require(Map[Any])?
-  xsh_test.same("the native run", continued["priorRunId"].require(Str)?, "run-1")?
-  xsh_test.same("the feedback", continued["prompt"].require(Str)?, "Parent feedback (same scope and write boundaries):\nfix it")?
+  let continued = json.read(lab.root / "dispatched")?
+  xsh_test.same("the native run", at(continued, ["params", "id"]), "run-1")?
+  xsh_test.same("the feedback", at(continued, ["params", "message"]), "Parent feedback (same scope and write boundaries):\nfix it")?
+  xsh_test.same("the session", at(json.read(lab.root / "setup")?, ["priorSessionFile"]), f"{lab.state}/pi-sessions/one.jsonl")?
   xsh_test.same("the stop", probe(lab, "cancel", id:)?, "true")
 }
 
@@ -216,7 +205,7 @@ proc keys() -> Result[Unit, Error] {
   let changes: Map[Str] = {VERCEL_TOKEN_PASS_API_KEY: "token-pass-fixture", USR_BRIDGE_PARENT_ID: "parent"}
   let id = started(lab, "finish", given: {provider: "vercel-ai-gateway", model: CHECKPOINT}, changes:)?
   let variables = written(lab.root / "env")?.lines()
-  for line in ["AI_GATEWAY_API_KEY=token-pass-fixture", "PI_OFFLINE=1", "PI_SUBAGENT_MAX_DEPTH=2", "USR_SCOPED_WORKER=1"] {
+  for line in ["AI_GATEWAY_API_KEY=token-pass-fixture", "PI_OFFLINE=1", "PI_SUBAGENT_MAX_DEPTH=2", "USR_SCOPED_WORKER=1", "USR_BRIDGE_PI_AGENT=token-pass-worker"] {
     xsh_test.expect(line in variables, f"missing {line}")?
   }
   for name in ["OPENROUTER_API_KEY=", "OPENCODE_API_KEY=", "USR_BRIDGE_PARENT_ID=", "XSH_MODULE_PATH="] {
@@ -233,20 +222,30 @@ proc availability() -> Result[Unit, Error] {
   let lab = new_lab("availability")?
   let all = [f"opencode-go {GO} high", f"opencode-go {GO} medium", f"vercel-ai-gateway {CHECKPOINT} max", f"openrouter {CHECKPOINT} max", "devin swe high"].join(",")
   let changes: Map[Str] = {VERCEL_TOKEN_PASS_API_KEY: "token-pass-fixture", OPENROUTER_API_KEY: ROUTER_KEY}
-  put(lab, "answers", "[true,true,false]")?
-  let said = probe(lab, "available", text: all, changes:)?
-  xsh_test.same("a pin Pi lacks", said, "true false false true false")?
-  xsh_test.lacks("the question", (lab.root / "asked").read_text()?, "openrouter")?
-  put(lab, "answers", "[true,true]")?
+  xsh_test.same("every key", probe(lab, "available", text: all, changes:)?, "true false true true false")?
   xsh_test.same("without keys", probe(lab, "available", text: all)?, "true false false false false")?
-  put(lab, "answers", "not json")?
-  xsh_test.same("a broken check", probe(lab, "available", text: all, changes:)?, "false false false false false")
+  bridge_pi.logins(lab.root, {})?
+  xsh_test.same("without a login", probe(lab, "available", text: all)?, "false false false false false")?
+  xsh_test.same("with a key", probe(lab, "available", text: all, changes: {OPENCODE_API_KEY: "go-fixture"})?, "true false false false false")?
+  bridge_pi.logins(lab.root, {"vercel-ai-gateway": "metered-fixture"})?
+  xsh_test.same("another gateway login", probe(lab, "available", text: all, changes:)?, "false false false true false")?
+  bridge_pi.logins(lab.root, {"vercel-ai-gateway": "token-pass-fixture"})?
+  xsh_test.same("the same gateway login", probe(lab, "available", text: all, changes:)?, "false false true true false")?
+  let models = lab.root / ".pi/agent/models.json"
+  let approved = json.read(models)?
+  models.write(json.encode(json.set(approved, ["providers", "vercel-ai-gateway", "baseUrl"], "https://example.invalid")?)?)?
+  xsh_test.same("another gateway endpoint", probe(lab, "available", text: all, changes:)?, "false false false true false")?
+  models.write("not json")?
+  xsh_test.same("damaged definitions", probe(lab, "available", text: all, changes:)?, "false false false true false")?
+  models.write(json.encode(approved)?)?
+  let worker = lab.root / ".pi/agent/agents/token-pass-worker.md"
+  worker.write(worker.read_text()?.replace("maxSubagentDepth: 2", with: "maxSubagentDepth: 3"))?
+  xsh_test.same("a changed agent", probe(lab, "available", text: all, changes:)?, "false false false true false")
 }
 
 proc absent() -> Result[Unit, Error] {
   let lab = new_lab("absent")?
   (lab.checkout / "tools/subagent-bridge/node_modules").remove()?
-  put(lab, "answers", "[true]")?
   xsh_test.same("without Pi", probe(lab, "available", text: f"opencode-go {GO} high")?, "false")
 }
 
@@ -354,7 +353,7 @@ proc foreign() -> Result[Unit, Error] {
 proc elsewhere() -> Result[Unit, Error] {
   let lab = new_lab("elsewhere")?
   let id = started(lab, "elsewhere")?
-  xsh_test.same("the end", ended(lab, id)?, "failed -")?
+  xsh_test.same("the end", ended(lab, id)?, "succeeded done\nACCEPTANCE: met")?
   refuses("the resume", probe(lab, "resume", text: "x", id:)?, "outside the owned state directory")
 }
 

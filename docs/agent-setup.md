@@ -91,7 +91,7 @@ An enabled switch means configuration and routing participation, not that every 
 | Claude Code | Bridge | `dotfiles/bridge-mcp-test.xsh` |
 | Codex | Bridge | `dotfiles/bridge-mcp-test.xsh` |
 | Pi | Bridge | `dotfiles/bridge-mcp-test.xsh` |
-| Pi | Native | `tools/subagent-bridge/test/native-delegation.test.ts` |
+| Pi | Native | `dotfiles/pi-host-test.xsh` |
 | Claude Code | Supervision | `dotfiles/bridge-sessions-test.xsh` |
 | Codex | Supervision | `dotfiles/bridge-sessions-test.xsh` |
 | Pi | Supervision | `dotfiles/bridge-sessions-test.xsh` |

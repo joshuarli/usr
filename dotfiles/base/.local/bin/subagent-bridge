@@ -23,6 +23,7 @@ case "${1-}:$#:${2-}:${3-}" in
     owner:3:*:-h|owner:3:*:--help) ;;
     scope-check:*) program=scope_check; shift ;;
     claude-agent-guard:*) program=native_guard; shift ;;
+    pi-child-guard:*) program=pi_child_guard; shift ;;
     inspect:*|watch:*|campaign:*|mcp:*|owner:*) program=$1; shift ;;
 esac
 host=$(uname -sm)

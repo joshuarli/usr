@@ -38,6 +38,16 @@ type BareOptions = {apiKey: Str}
 
 const PROOF = "PROOF: deterministic fixture completion"
 
+## The Pi runtime to test: NAMED, PI_RUNTIME, the one the bridge links, or the user's installed one.
+export proc runtime_for(root: Path, named: Str) -> Result[Path, Error] {
+  for given in [named, env.get_or("PI_RUNTIME", "")?] { return Ok(fp"{given}") when given != "" }
+  let bridge = root / "tools/subagent-bridge/node_modules"
+  if bridge.exists()? { return Ok(bridge.resolve()?.parent()) }
+  let data = env.get_or("XDG_DATA_HOME", "")?
+  let installed = (if data == "" { fp"{env.get("HOME")?}/.local/share" } else { fp"{data}" }) / "pi-runtime/current"
+  if installed.exists()? { Ok(installed) } else { Err(xsh_test.TestError.Failed(f"no Pi runtime at {installed}; install it or pass RUNTIME")) }
+}
+
 proc extension_path(runtime: Path, name: Str) -> Result[Path, Error] {
   let package_root = runtime / "node_modules" / name
   let manifest = json.decode((package_root / "package.json").read_text()?)?

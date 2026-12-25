@@ -26,7 +26,6 @@ type Edit = {path: List[Str], key: Str, value: Any}
 type Staged = {path: Path, target: Path}
 
 const JSON_PATH = "tools/policy/policy.generated.json"
-const BRIDGE_DATA_PATH = "tools/subagent-bridge/src/policy-data.generated.ts"
 const FX_SETTINGS_PATH = "tools/sync/fx-settings.json"
 const FX_PROFILE = "dotfiles/base/.fx/agents"
 const PROFILE = "dotfiles/base/.pi/agent"
@@ -419,7 +418,6 @@ proc settings_outputs(root: Path, policy: data.Policy, all: List[check.Profile],
     rewritten(root, FX_SETTINGS_PATH, fx_settings(pins)?)?,
     @[rewritten(root, f"{FX_PROFILE}/{tier}/profile.json", fx_profile(pins, tier)?)? for tier in pins.tiers],
     rewritten(root, JSON_PATH, policy_json.policy_json(policy, caps.capabilities())?)?,
-    rewritten(root, BRIDGE_DATA_PATH, policy_json.bridge_module(pins)?)?,
   ])
 }
 

@@ -1,16 +1,17 @@
-##! Starts, steers and stops the bridge's Pi workers. Pi can only be used as a library, so a worker is a Node process around it, which
-##! `sdk-worker.ts` runs. `pi_run.xsh` reads how one stands.
+##! Starts, steers and stops the bridge's Pi workers. A worker is a `pi_host.xsh` process for each turn. `pi_run.xsh` reads how one stands.
 
 use host_admission as admission
 use json_record as records
 use lane_git
-use node_program
+use pi_access
+use pi_profile
 use pi_run
 use policy_data as data
 use process_table
 use process_tree
 use provider_access as access
 use session_record
+use xsh_program
 
 ## Refused: the request breaks a rule and nothing started. Uncertain: a session exists, but whether its worker started is not known.
 export error WorkerError = Refused | Uncertain
@@ -19,13 +20,12 @@ export type Request = {lane: lane_git.Lane, title: Str, target: session_record.T
 ## What became of a steer: accepted by the worker, or pending when it did not answer in time. ANSWER is what pi-subagents said.
 export type Receipt = {request_id: Str, accepted: Bool, answer: Map[Any]}
 
-const CHECK_LIMIT = 30s
 const STEER_WAIT_MS = 5000
 const RESULT_NAME = rx"\.jsonl$"
 const RECORD_NAME = rx"^ses_[a-f0-9]{32}\.pi\.json$"
-const PINNED = [data.GO_TIER_MODELS, data.TOKEN_PASS_TIER_MODELS, data.OPENROUTER_TIER_MODELS]
 
 let source = module.path() ?? p"pi_worker.xsh"
+let checkout = source.parent().parent().parent().parent()
 
 pure refused(message: Str) -> Error {
   WorkerError.Refused(message)
@@ -35,10 +35,12 @@ proc installed() -> Bool {
   (source.parent() / "../node_modules/@earendil-works/pi-coding-agent/package.json").exists() ?? false
 }
 
-pure pinned(target: session_record.Target) -> Bool {
-  PINNED |> any { |tiers|
-    [pin for {value: pin} in tiers] |> any { |pin| f"{pin.providerID}" == target.provider and pin.id == target.model and f"{pin.variant}" == target.effort }
-  }
+# The provider of a target whose model and effort some tier has pinned, or null.
+pure pinned(target: session_record.Target) -> data.PiProvider? {
+  let provider = pi_profile.provider_of(target.provider ?? "")
+  return null when provider == null
+  for {value: pin} in pi_profile.pins_of(provider) { return provider when pin.id == target.model and f"{pin.variant}" == target.effort }
+  null
 }
 
 pure holding(names: List[Str], key: Str?) -> Map[Str]? {
@@ -47,21 +49,34 @@ pure holding(names: List[Str], key: Str?) -> Map[Str]? {
   held
 }
 
-# The credentials of one provider, or null when it has none. OpenCode's own login may also serve Pi without a key.
-proc credentials(provider: Str) -> Map[Str]? {
+# The credentials of one provider, or null when it has none. A login in Pi's own directory also serves OpenCode Go, without a key.
+proc credentials(provider: data.PiProvider) -> Map[Str]? {
   match provider {
-    "openrouter" => holding(["OPENROUTER_API_KEY"], access.openrouter_key())
-    "vercel-ai-gateway" => holding(["VERCEL_TOKEN_PASS_API_KEY", "AI_GATEWAY_API_KEY"], access.token_pass_key())
-    "opencode-go" => {
+    data.OpenRouterProvider => holding(["OPENROUTER_API_KEY"], access.openrouter_key())
+    data.GatewayProvider => holding(["VERCEL_TOKEN_PASS_API_KEY", "AI_GATEWAY_API_KEY"], access.token_pass_key())
+    data.GoProvider => {
       let key = access.opencode_key()
-      holding(if key == null { [] } else { ["OPENCODE_API_KEY"] }, key ?? "")
+      let nothing: Map[Str] = {}
+      if key == null and pi_access.signed_in(pi_profile.agent_directory(), provider) { nothing } else { holding(["OPENCODE_API_KEY"], key) }
     }
-    else => null
   }
+}
+
+# Pi's files must not redirect the gateway, and its agents must be the approved ones, or a worker would be refused after it started.
+proc gateway_ready(keys: Map[Str]) -> Result[Unit, Error] {
+  let directory = pi_profile.agent_directory()
+  pi_access.require_native(directory, .GatewayProvider, keys["AI_GATEWAY_API_KEY"])?
+  pi_profile.check(directory, data.parse_switches((checkout / "harnesses.json").read_text()?)?, .GatewayProvider)
+}
+
+proc usable(provider: data.PiProvider) -> Bool {
+  guard let keys = credentials(provider) else { return false }
+  provider != .GatewayProvider or gateway_ready(keys) is Ok(_)
 }
 
 proc environment(keys: Map[Str]) -> Result[Map[Bytes], Error] {
   var variables = access.worker_environment()?
+  variables["XSH_MODULE_PATH"] = bytes.from_text((path.absolute(checkout)? / "tools/policy").display())
   let given: Map[Str] = {PI_OFFLINE: "1", PI_SKIP_VERSION_CHECK: "1", PI_SUBAGENT_MAX_DEPTH: f"{data.MAX_SUBAGENT_DEPTH}"}
   for table in [given, keys] {
     for {key: name, value} in table { variables[name] = bytes.from_text(value) }
@@ -69,31 +84,18 @@ proc environment(keys: Map[Str]) -> Result[Map[Bytes], Error] {
   Ok(variables)
 }
 
-## Which targets Pi can run now, in the order given: the pin is approved, its provider has credentials and Pi's catalog has the model. The
-## check spends no tokens. OpenRouter's own gate in `provider_access.xsh` decides separately.
+## Which targets Pi can run now, in the order given: Pi is installed, a tier has the pin and its provider has usable credentials. The check
+## spends no tokens and starts no Node. OpenRouter's own gate in `provider_access.xsh` decides separately.
 export proc available(targets: List[session_record.Target]) -> List[Bool] {
-  let nothing = [false for _ in targets]
-  return nothing when !installed()
-  var keys: Map[Str] = {}
-  var usable: List[Str] = []
+  return [false for _ in targets] when !installed()
+  var checked: Map[Bool] = {}
+  var answers: List[Bool] = []
   for target in targets {
-    let provider = target.provider ?? ""
-    continue when !pinned(target) or provider in usable
-    guard let found = credentials(provider) else { continue }
-    usable += [provider]
-    for {key: name, value} in found { keys[name] = value }
+    let provider = pinned(target)
+    if provider != null and f"{provider}" not in checked { checked[f"{provider}"] = usable(provider) }
+    answers += [provider != null and checked[f"{provider}"]]
   }
-  let wanted = [{providerID: target.provider, id: target.model} for target in targets if (target.provider ?? "") in usable and target.provider != "openrouter"]
-  if wanted == [] { return [pinned(target) and (target.provider ?? "") in usable for target in targets] }
-  let question = json.encode(wanted) ?? { |_| return nothing }
-  let argv = [@node_program.argv("--available"), question]
-  let variables = environment(keys) ?? { |_| return nothing }
-  let ran = process.capture(process.command_argv(argv[0], argv, env: variables, env_clear: true, stdin: b"", timeout: CHECK_LIMIT)) ?? { |_| return nothing }
-  return nothing when !ran.status.ok
-  let answers = (json.decode(ran.stdout.utf8() ?? "") ?? null).require(List[Bool]) ?? []
-  return nothing when answers.len() != wanted.len()
-  let served = [wanted[index].providerID for index in range(wanted.len()) if answers[index]]
-  [pinned(target) and (target.provider in served or (target.provider == "openrouter" and "openrouter" in usable)) for target in targets]
+  answers
 }
 
 proc save(directory: Path, record: Map[Any]) -> Result[Unit, Error] {
@@ -132,8 +134,10 @@ proc launched(lane: lane_git.Lane, record: Map[Any], prompt: Str, prior: Prior?)
   let output = fp"{stem}.result.json"
   let errors = fp"{stem}.stderr"
   let model = records.field(record, "model").require(Map[Any])?
-  let provider = records.text(model, "providerID") ?? ""
-  guard let keys = credentials(provider) else { return Err(refused(f"No credentials for the Pi provider {provider}; admission refused")) }
+  let named = records.text(model, "providerID") ?? ""
+  let provider = pi_profile.provider_of(named)
+  let found = if provider == null { null } else { credentials(provider) }
+  guard let keys = found else { return Err(refused(f"No credentials for the Pi provider {named}; admission refused")) }
   lane_git.make_private(directory, p"pi-sessions")?
   private_file(fp"{stem}.steer.ndjson", "")?
   private_file(fp"{stem}.steer-receipts.ndjson", "")?
@@ -146,7 +150,7 @@ proc launched(lane: lane_git.Lane, record: Map[Any], prompt: Str, prior: Prior?)
     job["priorRunId"] = prior.run_id
   }
   private_file(fp"{stem}.job.json", json.encode(job)?)?
-  let worker = admission.worker(node_program.argv(f"{stem}.job.json"), admission.leaf_of("pi", output), environment(keys)?)?
+  let worker = admission.worker(xsh_program.argv("pi_host.xsh", given: [f"{stem}.job.json"])?, admission.leaf_of("pi", output), environment(keys)?)?
   let pid = admission.start(worker, fp"{lane.worktree}", directory, errors:, hint: f"See {errors}.")?
   guard let proc_start = process_table.start_time(pid) else {
     let _ = process.kill_group(pid, signal: "KILL")
