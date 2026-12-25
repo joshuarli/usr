@@ -37,7 +37,7 @@ prompted_args() {
     (
         cd "$root/.."
         unset USER_NAME INSTALL_MODE TS_AUTHKEY SETUP_SKIP
-        for assignment in "$@"; do export "$assignment"; done
+        for assignment in "$@"; do export "${assignment?}"; done
         uname() { printf 'Linux\n'; }
         . "$tmp/setup-lib.sh"
         have_tty() { return 0; }
@@ -92,13 +92,44 @@ rootfs_gate xfs >/dev/null 2>&1 || fail "require_xfs_root refused an xfs root"
 
 FAKE_REV=0123456789abcdef0123456789abcdef01234567
 
+mkdir -p "$tmp/target/etc"
+user_password() {
+    (
+        printf '%s\n' "josh:$1:1::" >"$tmp/target/etc/shadow"
+        uname() { printf 'Linux\n'; }
+        . "$tmp/setup-lib.sh"
+        # shellcheck disable=SC2034 # setup.sh reads both
+        resolved_user=josh resolved_mode=$2
+        chroot() {
+            printf '%s\n' "$*" >>"$tmp/chroot.log"
+            [ "$2" != chpasswd ] || cat >>"$tmp/chroot.log"
+            [ "$2" != passwd ] || return "${PASSWD_STATUS:-0}"
+        }
+        : >"$tmp/chroot.log"
+        status=0
+        set_user_password "$tmp/target" </dev/null >/dev/null 2>&1 || status=$?
+        printf '%s %s' "$status" "$(tr '\n' ' ' <"$tmp/chroot.log")"
+    )
+}
+want="0 $tmp/target chpasswd -e josh:* "
+[ "$(user_password '!' control-plane)" = "$want" ] || fail "a locked control-plane user was not limited to SSH keys: $(user_password '!' control-plane)"
+[ "$(user_password "\$6\$hash" desktop)" = '0 ' ] || fail "a usable password was changed"
+if [ -r /dev/tty ] && : 2>/dev/null </dev/tty; then
+    [ "$(user_password '!' desktop)" = "0 $tmp/target passwd josh " ] || fail "a locked desktop user was not asked for a password"
+    case $(PASSWD_STATUS=1 user_password '!' server) in
+    '1 '*) ;;
+    *) fail "a refused password was accepted" ;;
+    esac
+fi
+printf 'setup-test: the installer gives a locked user a way in\n' >&2
+
 convert_root() {
     type=$1
     shift
     (
         cd "$root/.."
         unset SETUP_SKIP SETUP_CONTINUING SETUP_CONTINUING_PHASE TS_AUTHKEY GH_TOKEN
-        for assignment in "$@"; do export "$assignment"; done
+        for assignment in "$@"; do export "${assignment?}"; done
         uname() { printf 'Linux\n'; }
         . "$tmp/setup-lib.sh"
         root_device() { printf '/dev/vda3\n'; }
@@ -147,10 +178,11 @@ boundary_setup() {
     (
         cd "$root/.."
         unset USER_NAME INSTALL_MODE SETUP_SKIP SETUP_CONTINUING SETUP_CONTINUING_PHASE TS_AUTHKEY GH_TOKEN
-        for assignment in "$@"; do export "$assignment"; done
+        for assignment in "$@"; do export "${assignment?}"; done
         uname() { printf 'Linux\n'; }
         . "$tmp/setup-lib.sh"
         rootfs_type() { printf 'xfs\n'; }
+        # shellcheck disable=SC2034 # setup.sh reads it
         ensure_edge() { converted=true; printf 'edge-step\n'; }
         checkout_git() {
             case $* in

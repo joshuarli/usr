@@ -356,6 +356,21 @@ setup_from_live_iso() {
     fi
 }
 
+## setup-alpine creates the user locked, and provisioning refuses a locked user.
+## A control plane takes SSH keys only; every other mode needs a password.
+set_user_password() {
+    [ "$(awk -F: -v u="$resolved_user" '$1 == u { print substr($2, 1, 1) }' "$1/etc/shadow")" = '!' ] || return 0
+    if [ "$resolved_mode" = control-plane ]; then
+        printf '%s:*\n' "$resolved_user" | chroot "$1" chpasswd -e
+        return
+    fi
+    say "choose a password for $resolved_user"
+    for _ in 1 2 3; do
+        if chroot "$1" passwd "$resolved_user" </dev/tty; then return 0; fi
+    done
+    return 1
+}
+
 ## Mount the installed system, place the usr checkout in the user's home, record
 ## the installed boundary and its service there, then restart.
 live_continuation() {
@@ -390,6 +405,11 @@ live_continuation() {
     if [ ! -d "$mnt$home" ]; then
         unmount_live_target "$mnt"
         say "the home directory $home of $resolved_user is missing in the new system"
+        return 1
+    fi
+    if ! set_user_password "$mnt"; then
+        unmount_live_target "$mnt"
+        say "$resolved_user has no usable password in the new system"
         return 1
     fi
     checkout_home="$home/usr"

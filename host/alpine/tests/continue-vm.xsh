@@ -94,12 +94,17 @@ proc check_guest(test: Test, rig: guest.Rig, command: Str, timeout_ms: Int = 300
   must(test, rig, f"sh /media/share/continue-vm-guest.sh {command}", timeout_ms)
 }
 
+# An installed x86 kernel puts /dev/console on a screen that these guests do not have; arm64 finds its serial port itself.
+pure serial_console(rig: guest.Rig) -> Str {
+  if rig.arch == "x86_64" { "KERNELOPTS=console=ttyS0,115200 " } else { "" }
+}
+
 proc iso_scenario(test: Test, skip_tailscale: Bool) -> Result[Unit, Error] {
   let rig = test.rig
   reset_disk(test)?
   let iso = guest.ensure_iso(rig)?
   let skip = if skip_tailscale { "tailscale" } else { "" }
-  let installer = f"cat /media/share/setup.sh | INSTALL_DISK=/dev/vda SETUP_ALPINE_FILE=/media/share/answers INSTALL_MODE=control-plane USER_NAME=josh SETUP_SKIP='{skip}' USR_URL=/media/share/usr.bundle ALPINE_MIRROR={guest.MIRROR} sh"
+  let installer = f"cat /media/share/setup.sh | {serial_console(rig)}INSTALL_DISK=/dev/vda SETUP_ALPINE_FILE=/media/share/answers INSTALL_MODE=control-plane USER_NAME=josh SETUP_SKIP='{skip}' USR_URL=/media/share/usr.bundle ALPINE_MIRROR={guest.MIRROR} sh"
   say("ISO: one setup.sh invocation")?
   let started = time.monotonic()?
   let running = guest.install_restarting(rig, iso, installer, timeout_ms: 900000 * test.slow)?
@@ -149,7 +154,7 @@ proc prepare_stable(test: Test, iso: Path) -> Result[Unit, Error] {
   let rig = test.rig
   reset_disk(test)?
   let stable = f"{guest.MIRROR}/v3.24"
-  let installer = f"ROOTFS=ext4 APKREPOSOPTS='{stable}/main {stable}/community' DISKOPTS='-m sys -k lts /dev/vda' ERASE_DISKS=/dev/vda setup-alpine -f /media/share/answers"
+  let installer = f"{serial_console(rig)}ROOTFS=ext4 APKREPOSOPTS='{stable}/main {stable}/community' DISKOPTS='-m sys -k lts /dev/vda' ERASE_DISKS=/dev/vda setup-alpine -f /media/share/answers"
   guest.install(rig, iso, installer: installer, timeout_ms: 900000 * test.slow)?
   let running = guest.boot(rig, [], 300000 * test.slow)?
   errdefer { let _ = vm.stop(running) }
