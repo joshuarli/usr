@@ -42,14 +42,20 @@ jobs:
         with:
           tools: node rg jaq
           lock: tools/sync/tools.lock.json
+      - name: Install the pinned usr-hook that the shell guard suite runs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          printf '/.work/\n' >> .git/info/exclude
+          mkdir -p .work/tmp .work/ci-home
+          HOME="$PWD/.work/ci-home" TMPDIR="$PWD/.work/tmp" sh sync tools usr-hook
+          printf '%s\n' "$PWD/.work/ci-home/.local/bin" >> "$GITHUB_PATH"
       - name: Offline Pi package and sync acceptance
         shell: bash
         env:
           SHARD: ${{ matrix.shard }}
         run: |
           set -euo pipefail
-          printf '/.work/\n' >> .git/info/exclude
-          mkdir -p .work/tmp
           # The suite skips the installer checks when the pinned XSH runtime cannot be obtained, so fail here instead.
           TMPDIR="$PWD/.work/tmp" sh tools/sync/run-xsh.sh test_runtime_driver
           # The full repository suite expects no system PyYAML C extension; isolate it
