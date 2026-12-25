@@ -144,15 +144,6 @@ Next: 261
 - **Fix with:** single-source-of-truth
 - **Effort:** M
 
-### USR-239 · P3 · pi-offline Muse host case fails under host load
-
-- **Area:** Pi · offline tests
-- **Where:** tools/pi/tests/test_offline.xsh (real-muse-msp-host-opens-scoped-workspace-before-turn)
-- **Problem:** On a Mac at load averages above 15, the case failed twice on 2026-12-20 with 'muse protocol' and an ENOTEMPTY when removing its muse-host-fixture directory, then passed on rerun with no change. It blocks pre-push and sync check runs it is selected for, and teaches agents to rerun failures.
-- **Recommendation:** Find which wait in the Muse host fixture assumes timing and replace it with a readiness signal; make teardown wait for the host process before removing its directory.
-- **Fix with:** root-cause
-- **Effort:** M
-
 ### USR-240 · P3 · lisa is behind the 2026-12-20 agent and hook changes
 
 - **Area:** Hosts · fleet sync

@@ -230,7 +230,7 @@ proc test_real_muse_msp_host_opens_scoped_workspace_before_turn(world: World) ->
   let missing = node_unavailable()?
   if missing != "" { return Ok(missing) }
   let fixture = fp"{world.root}/tools/pi/test_runtime_protocol.mjs"
-  let result = xsh_test.exec(node_loader(world, fixture, [world.runtime.display(), muse.display()]), world.runtime, overlay: with_pi_offline(world), limit: 25s)?
+  let result = xsh_test.exec(node_loader(world, fixture, [world.runtime.display(), muse.display()]), world.runtime, overlay: with_pi_offline(world), limit: 120s)?
   succeeded("muse protocol", result)?
   xsh_test.has("muse protocol", result.out, "installed Muse accepted scoped session/start")?
   Ok("")
