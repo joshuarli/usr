@@ -610,7 +610,7 @@ proc registry_ids_are_unique_and_suite_entries_exist() -> Result[Unit, Error] {
     xsh_in_suite = xsh_in_suite.push(id) when item.xsh
   }
   same_set("xsh checks in the suite", xsh_in_suite, PER_PUSH_XSH)?
-  same_set("slow checks", [item.id for item in registry if item.slow], SLOW_XSH)
+  same_set("slow checks", [item.id for item in registry if item.slow], ["bridge-fx", @SLOW_XSH])
 }
 
 proc suite_skips_xsh_checks_without_the_runtime_and_runs_the_rest() -> Result[Unit, Error] {

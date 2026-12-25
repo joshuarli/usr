@@ -72,6 +72,7 @@ pure encoded(variables: Map[Str]) -> Map[Bytes] {
 
 proc genuine(pinned: data.FxTarget, runtime: Str) -> Result[Bool, Error] {
   let location = binary()?
+  return Ok(false) when !(fs.access(fp"{pinned.shell}", execute: true) ?? false)
   return Ok(false) when hash.digest_file(location, "sha256")?.hex() != pinned.binarySha256
   let ran = process.capture(process.command_argv(location, [location.display(), "--version"], env: encoded(environment(pinned.shell, MAX_STEPS)?),
                                                  env_clear: true, stdin: b"", timeout: PROBE_LIMIT))?

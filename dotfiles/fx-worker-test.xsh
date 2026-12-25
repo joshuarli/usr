@@ -55,6 +55,7 @@ done
 export FIXTURE_PROVIDER FIXTURE_MODEL
 exec sh 'FIXTURE' "$mode" "$log" "$FX_HOME"
 """
+const FX_SHELL = rx"(FxTarget\([^)]*shell: \x22)[^\x22]*"
 const DIGEST = rx"(binarySha256: \x22)[0-9a-f]{64}"
 
 let source = p".".resolve()?
@@ -242,6 +243,11 @@ proc available() -> Result[Unit, Error] {
     xsh_test.expect("is disabled in harnesses.json" in at(answer, ["refused"]), json.encode(answer)?)?
     switched(lab, id, true)?
   }
+  let policy = lab.checkout / "tools/policy/policy_data.xsh"
+  let pinned = policy.read_text()?
+  policy.write(FX_SHELL.replace(pinned, with: r"""${1}/missing/sh"""))?
+  xsh_test.same("without the shell that FX runs commands with", probe(lab, "available")?, "false")?
+  policy.write(pinned)?
   let binary = lab.root / ".local/bin/fx"
   xsh_test.write_exec(binary, binary.read_text()? + "\n")?
   xsh_test.same("another binary", probe(lab, "available")?, "false")?
