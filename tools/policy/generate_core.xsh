@@ -50,6 +50,7 @@ export const NORMAL_CONTRACTS: List[Contract] = [
   Contract(parent: .Antigravity, path: "dotfiles/base/.gemini/config/AGENTS.md"),
   Contract(parent: .Copilot, path: "dotfiles/base/.copilot/copilot-instructions.md"),
   Contract(parent: .Fx, path: "dotfiles/base/.fx/AGENTS.md"),
+  Contract(parent: .Grok, path: "dotfiles/base/.grok/AGENTS.md"),
   Contract(parent: .Muse, path: "dotfiles/base/.config/muse/AGENTS.md"),
   Contract(parent: .DeepSeek, path: "dotfiles/base/.dsh/AGENTS.md"),
 ]

@@ -30,6 +30,7 @@ Proactive cleanup uses [disk-pressure events](agent-disk-pressure.md) and runs o
 | Pi | `~/.pi/agent/AGENTS.md` | `~/.agents/skills/` |
 | Copilot CLI (pilot) | `~/.copilot/copilot-instructions.md` | `~/.agents/skills/` |
 | Vercel fx | `~/.fx/AGENTS.md` | `~/.fx/skills/`, `~/.agents/skills/` |
+| Grok Build ([pilot](../tools/grok-pilot/README.md), off) | `~/.grok/AGENTS.md` | `~/.agents/skills/` |
 
 **Native delegation:** when the root `harnesses.json` switch `subagent-bridge` is false, all enabled harnesses use native subagents directly. `make toggle-subagent-bridge` flips that one switch, regenerates instructions and MCP configuration, and stages the changes. When the bridge is enabled globally, `USR_DELEGATION=native` still selects native delegation for a host or session; it cannot reenable a globally disabled bridge. Claude and Codex retain their explicit native tier mappings. Native writers receive worktree, base revision, writable paths and acceptance proof in their brief, with no bridge registration prerequisite while disabled.
 
@@ -70,6 +71,7 @@ An enabled switch means configuration and routing participation, not that every 
 | Antigravity | on | manual | unsupported | manual | manual | unsupported | unsupported | unsupported | verified | manual |
 | Copilot CLI | on | manual | unsupported | manual | manual | unsupported | unsupported | unsupported | unsupported | manual |
 | FX | on | manual | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | manual | manual |
+| Grok Build | off | manual | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported |
 | Muse | on | manual | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | manual | manual |
 | DeepSeek Harness | off | manual | unsupported | unverified | unsupported | unsupported | unsupported | unsupported | manual | manual |
 | OpenRouter | on | manual | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | manual | manual |

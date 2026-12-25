@@ -27,12 +27,12 @@ type Ledger = {path: Path, entries: Set[Str], proofs: Map[sync_ownership.Claim]}
 
 ## The harness and bridge switches `harnesses.json` must name exactly.
 export const SWITCH_IDS = ["antigravity", "claude", "codex", "codex-bridge-worker", "copilot", "deepseek", "devin", "devin-free",
-                    "fx", "fx-worker", "muse", "opencode", "opencode-go", "openrouter", "pi", "subagent-bridge", "vercel-token-pass"]
+                    "fx", "fx-worker", "grok", "muse", "opencode", "opencode-go", "openrouter", "pi", "subagent-bridge", "vercel-token-pass"]
 ## Each home context prefix beside the harness switch that owns it.
 export const CONTEXT_HARNESSES = [
   [".claude", "claude"], [".codex", "codex"], [".pi", "pi"],
   [".config/opencode", "opencode"], [".config/devin", "devin"], [".gemini", "antigravity"],
-  [".copilot", "copilot"], [".fx", "fx"], [".config/muse", "muse"], [".config/dsh", "deepseek"], [".dsh", "deepseek"],
+  [".copilot", "copilot"], [".fx", "fx"], [".grok", "grok"], [".config/muse", "muse"], [".config/dsh", "deepseek"], [".dsh", "deepseek"],
 ]
 const CODE_DECLARED_LINKS = [[".claude/skills", ".agents/skills"]]
 const GENERATED_CONFIGS = [".codex/config.toml", ".claude/settings.json", ".config/muse/settings.json", ".config/opencode/opencode.json"]

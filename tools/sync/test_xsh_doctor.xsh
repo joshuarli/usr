@@ -46,6 +46,7 @@ const REGISTERED = "XshDoctorTests.test_registered_bridge_is_configured_and_a_di
 const CORE = "XshDoctorTests.test_core_follows_the_pi_switch"
 const TABLES = "XshDoctorTests.test_codex_configuration_tables"
 const CODEX_LAUNCHER = "XshDoctorTests.test_codex_bridge_needs_its_launcher"
+const GROK = "XshDoctorTests.test_grok_isolation_reads_the_configured_values"
 const MAIL = "XshDoctorTests.test_mail_registered_and_unregistered"
 const OPENCODE = "XshDoctorTests.test_opencode_bridge_registered_and_absent"
 const CAPABILITIES = "XshDoctorTests.test_capability_warnings_and_unreadable_inventories"
@@ -97,7 +98,7 @@ proc harness_names(c: xp.Case) -> Result[List[Str], Error] {
 proc only(c: xp.Case, changes: Map[Bool]) -> Result[Unit, Error] {
   var found: Map[Bool] = {}
   for name in harness_names(c)? { found = found.set(name, true) }
-  found = found.set("subagent-bridge", false)
+  found = found.set("subagent-bridge", false).set("grok", false)
   for pair in changes { found = found.set(pair.key, pair.value) }
   rig.switch(c, found)
 }
@@ -108,7 +109,7 @@ proc start(c: xp.Case) -> Result[Unit, Error] {
   rig.script(c, "sync", FAKE_SYNC)?
   rig.script(c, "python-stub/python3", PYTHON_STUB)?
   git(c, ["init", "-q", c.root.display()])?
-  switch(c, {"subagent-bridge": false})
+  switch(c, {"subagent-bridge": false, grok: false})
 }
 
 proc setenv(c: xp.Case, name: Str, value: Str) -> Result[Unit, Error] {
@@ -574,6 +575,20 @@ proc codex_bridge_needs_its_launcher(c: xp.Case) -> Result[Unit, Error] {
   xp.lacks("launcher", present.out, "Codex MCP bridge launcher")
 }
 
+proc grok_isolation_reads_the_configured_values(c: xp.Case) -> Result[Unit, Error] {
+  start(c)?
+  switch(c, {grok: true})?
+  let tracked = fp"{xp.repository()?}/dotfiles/base/.grok/config.toml".read_text()?
+  let _ = put(c, "home/.grok/config.toml", tracked)?
+  says("tracked", doctor(c)?, "ok: Grok compatibility cells are off")?
+  for changed in [tracked.replace("hooks = false", with: "hooks = true"), tracked.replace("auto_update = false", with: "auto_update = true"), "# auto_update = false\n"] {
+    let _ = put(c, "home/.grok/config.toml", changed)?
+    says("changed", doctor(c)?, "problem: Grok compatibility cells")?
+  }
+  switch(c, {grok: false})?
+  xp.lacks("grok off", doctor(c)?.out, "Grok")
+}
+
 proc mail_registered_and_unregistered(c: xp.Case) -> Result[Unit, Error] {
   start(c)?
   switch(c, {pi: false, codex: false, claude: true})?
@@ -814,7 +829,7 @@ proc cases() -> Result[List[Str], Error] {
   Ok(if darwin()? { found } else { found + [ALPINE] })
 }
 
-const REPLAY_CASES = [CORRUPTED, GITHUB_LOGIN]
+const REPLAY_CASES = [CORRUPTED, GITHUB_LOGIN, GROK]
 
 proc dispatch(c: xp.Case) -> Result[Unit, Error] {
   match c.name {
@@ -836,6 +851,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "XshDoctorTests.test_core_follows_the_pi_switch" => core_follows_the_pi_switch(c)
     "XshDoctorTests.test_codex_configuration_tables" => codex_configuration_tables(c)
     "XshDoctorTests.test_codex_bridge_needs_its_launcher" => codex_bridge_needs_its_launcher(c)
+    "XshDoctorTests.test_grok_isolation_reads_the_configured_values" => grok_isolation_reads_the_configured_values(c)
     "XshDoctorTests.test_mail_registered_and_unregistered" => mail_registered_and_unregistered(c)
     "XshDoctorTests.test_opencode_bridge_registered_and_absent" => opencode_bridge_registered_and_absent(c)
     "XshDoctorTests.test_capability_warnings_and_unreadable_inventories" => capability_warnings_and_unreadable_inventories(c)

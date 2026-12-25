@@ -5,7 +5,7 @@ use check_registry as reg
 use xsh_test
 
 const ALL_COMMANDS = ["node", "npm", "dash", "shellcheck", "uvx", "busybox"]
-const PER_PUSH_XSH = ["xsh-json-text", "xsh-lock", "xsh-omp", "xsh-progress", "xsh-prepared", "xsh-capabilities", "xsh-bridge-worker", "xsh-auth", "xsh-pi-tasks", "xsh-host", "xsh-fleet",
+const PER_PUSH_XSH = ["xsh-json-text", "xsh-lock", "xsh-omp", "xsh-grok-tools", "xsh-progress", "xsh-prepared", "xsh-capabilities", "xsh-bridge-worker", "xsh-auth", "xsh-pi-tasks", "xsh-host", "xsh-fleet",
                       "xsh-uninstall", "xsh-recovery", "xsh-rollback", "xsh-tools-bundles", "xsh-tools-harness-a", "xsh-tools-harness-b", "xsh-tools-node",
                       "xsh-tools-pi", "xsh-tools-release", "xsh-ownership", "xsh-concurrency", "xsh-acquire", "xsh-links", "xsh-integration", "mail", "wol", "policy-claim",
                       "policy-generator", "policy-pins", "policy-toggles", "bridge-scope-check", "bridge-sessions"]
@@ -230,7 +230,7 @@ proc native_agent_and_adapter_changes_select_their_validators() -> Result[Unit, 
   ]
   for location in ["dotfiles/base/.copilot/copilot-instructions.md", "dotfiles/base/.config/devin/AGENTS.md",
                    "dotfiles/base/.config/muse/AGENTS.md", "dotfiles/base/.config/opencode/AGENTS.md", "dotfiles/base/.dsh/AGENTS.md", "dotfiles/base/.fx/AGENTS.md",
-                   "dotfiles/base/.gemini/config/AGENTS.md", "dotfiles/base/.pi/agent/AGENTS.md"] {
+                   "dotfiles/base/.gemini/config/AGENTS.md", "dotfiles/base/.grok/AGENTS.md", "dotfiles/base/.pi/agent/AGENTS.md"] {
     pins = pins.push(Pin(path: location, ids: ["decide", "skills-campaign", "policy-generated", "orchestrate", "instructions"]))
   }
   selects(pins)

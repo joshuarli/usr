@@ -14,6 +14,7 @@
     "copilot": true,
     "fx": true,
     "fx-worker": true,
+    "grok": false,
     "muse": true,
     "deepseek": false,
     "openrouter": true,
@@ -732,6 +733,7 @@
         "antigravity": "manual",
         "copilot": "manual",
         "fx": "manual",
+        "grok": "manual",
         "muse": "manual",
         "deepseek": "manual",
         "openrouter": "manual"
@@ -755,6 +757,7 @@
         "antigravity": "unsupported",
         "copilot": "unsupported",
         "fx": "unsupported",
+        "grok": "unsupported",
         "muse": "unsupported",
         "deepseek": "unsupported",
         "openrouter": "unsupported"
@@ -779,6 +782,7 @@
         "antigravity": "manual",
         "copilot": "manual",
         "fx": "unsupported",
+        "grok": "unsupported",
         "muse": "unsupported",
         "deepseek": "unverified",
         "openrouter": "unsupported"
@@ -801,6 +805,7 @@
         "antigravity": "manual",
         "copilot": "manual",
         "fx": "unsupported",
+        "grok": "unsupported",
         "muse": "unsupported",
         "deepseek": "unsupported",
         "openrouter": "unsupported"
@@ -821,6 +826,7 @@
         "antigravity": "unsupported",
         "copilot": "unsupported",
         "fx": "unsupported",
+        "grok": "unsupported",
         "muse": "unsupported",
         "deepseek": "unsupported",
         "openrouter": "unsupported"
@@ -845,6 +851,7 @@
         "antigravity": "unsupported",
         "copilot": "unsupported",
         "fx": "unsupported",
+        "grok": "unsupported",
         "muse": "unsupported",
         "deepseek": "unsupported",
         "openrouter": "unsupported"
@@ -869,6 +876,7 @@
         "antigravity": "unsupported",
         "copilot": "unsupported",
         "fx": "unsupported",
+        "grok": "unsupported",
         "muse": "unsupported",
         "deepseek": "unsupported",
         "openrouter": "unsupported"
@@ -893,6 +901,7 @@
         "antigravity": "verified",
         "copilot": "unsupported",
         "fx": "manual",
+        "grok": "unsupported",
         "muse": "manual",
         "deepseek": "manual",
         "openrouter": "manual"
@@ -920,6 +929,7 @@
         "antigravity": "manual",
         "copilot": "manual",
         "fx": "manual",
+        "grok": "unsupported",
         "muse": "manual",
         "deepseek": "manual",
         "openrouter": "manual"

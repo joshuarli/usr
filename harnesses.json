@@ -12,6 +12,7 @@
   "copilot": true,
   "fx": true,
   "fx-worker": true,
+  "grok": false,
   "muse": true,
   "deepseek": false,
   "openrouter": true,

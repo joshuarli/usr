@@ -119,6 +119,7 @@ const BENCH = Area(label: "`make bench` workloads (`tools/bench`)", note: "run `
 const EXPERIMENT = Area(label: "`tools/experiment` candidate-versus-accepted runner", note: "run `experiment run --hypothesis TEXT`")
 const CI_CAMPAIGN = Area(label: "`ci-campaign` GitHub Actions evidence and experiment records")
 const SESSION = Area(label: "`tools/session` session inspector")
+const GROK = Area(label: "`tools/grok-pilot` Grok Build runner, lab and qualification gates")
 const TODO = Area(label: "`todo` backlog tool (`tools/todo`)")
 const AGENT_RUN = Area(label: "`agent-run` lane launcher (`tools/agent-run`)")
 const SWARM = Area(label: "`swarm` agents in boxes environments (`tools/swarm`)",
@@ -142,7 +143,7 @@ const XSH = Area(label: "XSH `sync` executor (`tools/sync/*.xsh`), its runtime p
 const SKILL_PATHS = ["dotfiles/base/.agents/skills/", ".agents/skills/", "tools/skills/", "SKILLS.md"]
 const CONTRACT_PROJECTIONS = ["dotfiles/base/.copilot/copilot-instructions.md",
   "dotfiles/base/.config/devin/AGENTS.md", "dotfiles/base/.config/muse/AGENTS.md", "dotfiles/base/.config/opencode/AGENTS.md",
-  "dotfiles/base/.dsh/AGENTS.md", "dotfiles/base/.fx/AGENTS.md", "dotfiles/base/.gemini/config/AGENTS.md", "dotfiles/base/.pi/agent/AGENTS.md"]
+  "dotfiles/base/.dsh/AGENTS.md", "dotfiles/base/.fx/AGENTS.md", "dotfiles/base/.gemini/config/AGENTS.md", "dotfiles/base/.grok/AGENTS.md", "dotfiles/base/.pi/agent/AGENTS.md"]
 const CONTRACTS = ["dotfiles/base/.agents/instructions/", "dotfiles/base/.omp/agent/", "dotfiles/base/.codex/AGENTS.override.md", "dotfiles/base/.claude/CLAUDE.md",
   @CONTRACT_PROJECTIONS]
 const GENERATED_POLICY = [@CONTRACT_PROJECTIONS, "dotfiles/base/.agents/instructions/lean.md", "dotfiles/base/.agents/instructions/lean.claude.md",
@@ -266,6 +267,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("xsh-run", [XSH], ["sh", "bootstrap/xsh-run-test.sh"], ["bootstrap/xsh-run", "bootstrap/xsh-run-test.sh"], tmpdir: true),
     xsh_check("xsh-lock", "test_xsh_lock.xsh", []),
     xsh_check("xsh-omp", "test_xsh_omp.xsh", [], fixture: ["tools/sync/omp.pin.json", "tools/sync/omp-release-key.pem", "tools/sync/omp-config.yml", "tools/sync/omp-launch.sh"]),
+    xsh_check("xsh-grok-tools", "test_xsh_tools_grok.xsh", [], fixture: ["tools/sync/grok.pin.json"]),
     xsh_check("xsh-progress", "test_xsh_progress.xsh", []),
     chk("sync-launcher", [DAG], xs("tools/sync/test_launcher.xsh", []), ["sync", @XSH_RUNTIME, "tools/sync/test_launcher.xsh",
       "tools/sync/sync_inventory.xsh", "tools/sync/run-xsh.sh", "tools/sync/xsh_prepared.xsh"], tmpdir: true, xsh: true),
@@ -529,6 +531,8 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       "dotfiles/base/.agents/skills/optimize-ci/", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock", "tools/sync/sync_json_text.xsh"], tmpdir: true),
     chk("session", [SESSION], ["sh", "tools/session/tests/test.sh"], ["tools/session/", "dotfiles/base/.local/bin/session-inspect", "bootstrap/xsh-run",
       "bootstrap/xsh-runtime.lock", "dotfiles/base/.agents/skills/resume-session/", "dotfiles/base/.agents/skills/session-handoff/"], tmpdir: true),
+    chk("grok-pilot", [GROK], ["sh", "tools/grok-pilot/tests/test.sh"], ["tools/grok-pilot/", "dotfiles/base/.grok/", "tools/sync/grok.pin.json",
+      "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"], tmpdir: true),
     chk("macos-tool", [MACOS_TOOLS], ["sh", "host/macos/test.sh", "macos-test.xsh"], ["host/macos/macos", "host/macos/macos.xsh",
       "host/macos/macos_args.xsh", "host/macos/macos_prefs.xsh", "host/macos/plist.xsh", "host/macos/lean.xsh", "host/macos/lean-worker.xsh",
       "host/macos/macos-test.xsh", "host/macos/test.sh", @XSH_RUNTIME], tmpdir: true),
@@ -567,5 +571,5 @@ export const SUITE = [
   "workflow-lint", "pi-profile", "policy-generated", "policy-generator", "policy-pins", "policy-toggles", "policy-claim", "bridge-scope-check", "bridge-sessions", "devin-provider", "orchestrate",
   "instructions", "sbx", "reset-agents", "owned-git-hook", "owned-git-hook-shellcheck", "pre-push-checks", "python-allowlist", "python-allowlist-test", "js-allowlist", "js-allowlist-test", "xsh-fs-lint",
   "xsh-fs-lint-test", "worktree-remove", "disk-pressure", "pi-disk-pressure", "campaign-closeout", "claude-osc7577", "zsh-shim", "zshenv", "mdtool-suite", "markdown-deleted-paths", "decide",
-  "session", "agent-run", "swarm", "skills", "project-skills", "standards", "wol", "wifi",
+  "session", "agent-run", "swarm", "skills", "project-skills", "standards", "wol", "wifi", "grok-pilot", "xsh-grok-tools",
 ]
