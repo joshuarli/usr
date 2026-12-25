@@ -11,7 +11,7 @@ const COMMAND_LIMIT = 160
 # The run's process only waits for the worker, its child; `codex.ts` writes the first text into its command and `fx.ts` starts the others.
 const WAITING_COMMANDS = ["subagent-bridge exit recorder", "/process-supervisor.ts ", "/fx-acp-supervisor.ts "]
 # The bridge's own tool servers run as long as the worker does and so are no sign of work.
-const TOOL_SERVERS = ["/codex-scout.ts", "/fx-children-mcp.ts "]
+const TOOL_SERVERS = ["/codex_scout.xsh", "/fx-children-mcp.ts "]
 const NOT_PERMITTED = 1
 const NO_SUCH_PROCESS = 3
 const CONTROL = rx"[\x00-\x1F\x7F-\x9F]"
@@ -75,6 +75,35 @@ export proc start_time(pid: Int) -> Str? {
 export proc may_match(pid: Int, recorded: Str) -> Bool {
   let current = start_time(pid)
   current == null or current == recorded
+}
+
+# Null when the host does not say.
+proc working_directory(pid: Int) -> Str? {
+  if p"/proc/self/stat".exists() ?? false {
+    return match fp"/proc/{pid}/cwd".readlink() {
+      Ok(found) => found.display()
+      Err(_) => null
+    }
+  }
+  let listed = (try run.text --timeout=1s lsof -a -p $pid -d cwd -Fn) ?? { |_| return null }
+  for line in listed.lines() { return line[1..] when line.starts_with("n") }
+  null
+}
+
+proc proven(ran: Run, directory: Path, executable: Str) -> Bool {
+  let recorded = ran.proc_start ?? ""
+  return false when recorded == "" or start_time(ran.pid) != recorded
+  let current = working_directory(ran.pid)
+  return false when current != null and current != directory.display()
+  for row in rows() { return executable in row.command.lower() when row.pid == ran.pid }
+  true
+}
+
+## Asks a recorded worker's process group to end; false when nothing was asked. A live leader must have the recorded start time, work in
+## DIRECTORY and name EXECUTABLE in its command, because its PID may have been reused.
+export proc terminate(ran: Run, directory: Path, executable: Str) -> Bool {
+  return false when exists(ran.pid) and !proven(ran, directory, executable)
+  process.kill_group(ran.pid, signal: "TERM") is Ok(_)
 }
 
 ## Whether a recorded worker or its process group can still be running; an unreadable identity counts as running.

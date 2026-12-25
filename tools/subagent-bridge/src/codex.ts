@@ -56,6 +56,12 @@ export function codexAvailable(switches?: HarnessSwitches): boolean {
     return result.status === 0 && (result.stdout + result.stderr).includes("Logged in using ChatGPT")
   } catch { return false }
 }
+function scoutArguments(): string[] {
+  const machine = process.arch === "arm64" ? "aarch64" : "x86_64"
+  const target = process.platform === "darwin" ? machine + "-apple-darwin" : machine + "-unknown-linux-musl"
+  const bootstrap = fileURLToPath(new URL("../../../bootstrap/", import.meta.url))
+  return [bootstrap + "xsh-run", target, bootstrap + "xsh-runtime.lock", fileURLToPath(new URL("./codex_scout.xsh", import.meta.url)), "--"]
+}
 export function startCodex(request: LaunchRequest, switches?: HarnessSwitches): CommandRun {
   assertBridgeEnabled(switches)
   assertCodexBridgeWorkerEnabled(switches)
@@ -74,8 +80,8 @@ export function startCodex(request: LaunchRequest, switches?: HarnessSwitches): 
     "--sandbox", "danger-full-access", "--model", model,
     ...(readOnly ? ["--disable", "shell_tool", "--disable", "unified_exec",
       "--disable", "computer_use", "--disable", "browser_use", "--disable", "in_app_browser",
-      "-c", `mcp_servers.bridge_scout.command=${JSON.stringify(process.execPath)}`,
-      "-c", `mcp_servers.bridge_scout.args=${JSON.stringify(["--experimental-strip-types", fileURLToPath(new URL("./codex-scout.ts", import.meta.url))])}`] : []),
+      "-c", `mcp_servers.bridge_scout.command="/bin/sh"`,
+      "-c", `mcp_servers.bridge_scout.args=${JSON.stringify(scoutArguments())}`] : []),
     ...(resume ? ["resume", resume, text] : [text])]
   const env = workerEnvironment()
   delete env.OPENAI_API_KEY

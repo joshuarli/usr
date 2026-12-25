@@ -258,7 +258,7 @@ test("only what the worker itself runs counts as its tool, so a silent worker is
   try {
     for (const name of Object.keys(starters)) {
       await launch(name, name + " without a child", "", null)
-      await launch(name, name + " with a tool server", "sh -c 'sleep 61; :' /src/codex-scout.ts &\nsh -c 'sleep 61; :' /src/fx-children-mcp.ts x &\n", null)
+      await launch(name, name + " with a tool server", "sh -c 'sleep 61; :' /src/codex_scout.xsh &\nsh -c 'sleep 61; :' /src/fx-children-mcp.ts x &\n", null)
       await launch(name, name + " with a tool", "sleep 60 &\n", "sleep 60")
     }
     const quiet = Math.floor(Date.now() / 1000) - 3 * 3600

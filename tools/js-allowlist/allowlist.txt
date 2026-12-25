@@ -32,7 +32,6 @@ tools/subagent-bridge/src/admission.ts
 tools/subagent-bridge/src/bounded-log.ts
 tools/subagent-bridge/src/bridge.ts
 tools/subagent-bridge/src/cli.ts
-tools/subagent-bridge/src/codex-scout.ts
 tools/subagent-bridge/src/codex.ts
 tools/subagent-bridge/src/connect.ts
 tools/subagent-bridge/src/exhaustion.ts

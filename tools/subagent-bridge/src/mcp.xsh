@@ -7,6 +7,7 @@ use json_record as records
 use node_program
 use owner_endpoint
 use process_table
+use xsh_program
 
 error ServerError = Usage | Unavailable
 
@@ -100,13 +101,6 @@ proc child_environment(owner: owner_endpoint.Endpoint?) -> Result[Map[Bytes], Er
   Ok(variables)
 }
 
-proc xsh_program(name: Str, argv: List[Str]) -> Result[List[Str], Error] {
-  let host = system.uname()?
-  let machine = if host.machine == "arm64" { "aarch64" } else { host.machine }
-  let triple = if host.sysname == "Darwin" { f"{machine}-apple-darwin" } else { f"{machine}-unknown-linux-musl" }
-  Ok(["sh", (root / "bootstrap/xsh-run").display(), triple, (root / "bootstrap/xsh-runtime.lock").display(), (source.parent() / name).display(), "--", @argv])
-}
-
 proc temporary() -> Result[Path, Error] {
   let base = env.get_or("TMPDIR", "") ?? ""
   if base == "" { Ok(p"/tmp") } else { path.absolute(fp"{base}") }
@@ -145,7 +139,7 @@ proc start(argv: List[Str], variables: Map[Bytes], request: Bytes, purpose: Purp
 proc start_program(name: Str, argv: List[Str], owner: owner_endpoint.Endpoint?, given: Bytes, purpose: Purpose, lane: Lane) -> Result[Unit, Error] {
   var variables = child_environment(owner)?
   variables["XSH_MODULE_PATH"] = bytes.from_text((root / "tools/policy").display())
-  start(xsh_program(name, argv)?, variables, given, purpose, lane)
+  start(xsh_program.argv(name, given: argv)?, variables, given, purpose, lane)
 }
 
 # The calls a preparation holds all start when it ends, so each of them counts already.
