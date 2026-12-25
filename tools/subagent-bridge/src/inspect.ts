@@ -1,3 +1,4 @@
+import { EXIT_RECORDER } from "./codex.ts"
 import { fxChildren, fxResult } from "./fx.ts"
 import { activeWorktreeOwner, releaseWorktree } from "./worktree-lease.ts"
 import type { PiAdapter } from "./pi-adapter.ts"
@@ -71,7 +72,7 @@ function processRows(): ProcessRow[] | null {
   } catch { return null }
 }
 
-/** The oldest live descendant of a worker process. A live child is tool activity, not a stall. */
+/** The oldest live descendant of a worker process, which is the child of the run's process when that only records the worker's exit. */
 export function processActivity(rootPid: number | null | undefined): ToolActivity | null {
   if (!rootPid || !Number.isSafeInteger(rootPid) || rootPid <= 0) return null
   const rows = processRows()
@@ -82,15 +83,17 @@ export function processActivity(rootPid: number | null | undefined): ToolActivit
     if (list) list.push(row)
     else children.set(row.ppid, [row])
   }
+  const childrenOf = (pid: number): ProcessRow[] => children.get(pid) ?? []
+  const recorded = rows.find(row => row.pid === rootPid)?.command.includes(EXIT_RECORDER)
   let best: ProcessRow | null = null
-  const pending = [...(children.get(rootPid) ?? [])]
+  const pending = recorded ? childrenOf(rootPid).flatMap(worker => childrenOf(worker.pid)) : [...childrenOf(rootPid)]
   const seen = new Set<number>()
   while (pending.length) {
     const row = pending.pop()!
     if (seen.has(row.pid)) continue
     seen.add(row.pid)
     if (!best || row.running_ms > best.running_ms) best = row
-    pending.push(...(children.get(row.pid) ?? []))
+    pending.push(...childrenOf(row.pid))
   }
   return best ? { pid: best.pid, command: best.command.slice(0, 160), running_ms: best.running_ms } : null
 }

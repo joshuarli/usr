@@ -228,6 +228,8 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       needs: ["npm"], xsh: true),
     chk("bridge-scope-check", [BRIDGE], xt("bridge-scope-check", []), ["tools/subagent-bridge/src/", "dotfiles/base/.local/bin/subagent-bridge", "tools/policy/",
       "harnesses.json", "dotfiles/bridge-scope-check-test.xsh", "dotfiles/bridge_checkout.xsh", @XSH_TEST], tmpdir: true, needs: ["node"], xsh: true),
+    chk("bridge-mcp", [BRIDGE], xt("bridge-mcp", []), ["tools/subagent-bridge/src/", "dotfiles/base/.local/bin/subagent-bridge", "tools/policy/",
+      "harnesses.json", "dotfiles/bridge-mcp-test.xsh", "dotfiles/bridge_checkout.xsh", @XSH_TEST], tmpdir: true, needs: ["node"], xsh: true),
     chk("bridge-sessions", [BRIDGE], xt("bridge-sessions", []), ["tools/subagent-bridge/src/", "dotfiles/base/.local/bin/subagent-bridge", "tools/policy/",
       "harnesses.json", "dotfiles/bridge-sessions-test.xsh", "dotfiles/bridge_checkout.xsh", @XSH_TEST], tmpdir: true, needs: ["node"], xsh: true),
     chk("bridge-experiment-types", [BRIDGE], ["npm", "run", "typecheck:experiment"], ["tools/subagent-bridge/"],
@@ -552,7 +554,7 @@ const COSTS: Map[Int] = {
   swarm: 130, "agent-run": 70, "xsh-tools-release": 60, "sync-checks": 45, "xsh-uninstall": 40, "xsh-integration": 38, "xsh-recovery": 35, mail: 34,
   "session-supervisor": 33, "xsh-fleet": 31, "xsh-ownership": 28, experiment: 26, "code-mode-journey": 25, "harness-lean": 22, "xsh-concurrency": 22,
   "policy-generator": 25, "skills-fixtures": 18, "code-mode-admission": 14, todo: 14, instructions: 12, usage: 12, "markdown-deleted-paths": 11, "disk-pressure": 10,
-  "grok-pilot": 31, "bridge-sessions": 15, "pi-sync-bridge-offline": 15, session: 14, "policy-toggles": 13, "policy-claim": 10, "worktree-retire": 10,
+  "grok-pilot": 31, "bridge-sessions": 15, "bridge-mcp": 15, "pi-sync-bridge-offline": 15, session: 14, "policy-toggles": 13, "policy-claim": 10, "worktree-retire": 10,
 }
 const SHORT = 3
 
@@ -573,7 +575,7 @@ export const SUITE = [
   "xsh-uninstall", "xsh-integration", "xsh-concurrency", "worktree-retire", "harness-lean", "pi-sync-bridge-offline", "pi-release-install", "repo-commands",
   "pk-sh-syntax", "pk", "export-cookies", "pi-runtime-profiles", "macos-sync", "xsh-json-text", "xsh-lock", "xsh-omp", "xsh-progress", "xsh-prepared", "xsh-capabilities",
   "xsh-bridge-worker", "xsh-auth", "xsh-pi-tasks", "xsh-host", "xsh-rollback", "pi-git-guard", "actions-lock", "workflow-lint-parity",
-  "workflow-lint", "pi-profile", "policy-generated", "policy-generator", "policy-pins", "policy-toggles", "policy-claim", "bridge-scope-check", "bridge-sessions", "devin-provider", "orchestrate",
+  "workflow-lint", "pi-profile", "policy-generated", "policy-generator", "policy-pins", "policy-toggles", "policy-claim", "bridge-scope-check", "bridge-mcp", "bridge-sessions", "devin-provider", "orchestrate",
   "instructions", "sbx", "reset-agents", "owned-git-hook", "owned-git-hook-shellcheck", "pre-push-checks", "python-allowlist", "python-allowlist-test", "js-allowlist", "js-allowlist-test", "xsh-fs-lint",
   "xsh-fs-lint-test", "worktree-remove", "disk-pressure", "pi-disk-pressure", "campaign-closeout", "claude-osc7577", "zsh-shim", "zshenv", "mdtool-suite", "markdown-deleted-paths", "decide",
   "session", "agent-run", "swarm", "skills", "project-skills", "standards", "wol", "wifi", "grok-pilot", "xsh-grok-tools",

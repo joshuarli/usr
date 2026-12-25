@@ -62,34 +62,15 @@ proc save_lane(directory: Path, id: Str, lane: Map[Any]) -> Result[Unit, Error] 
   }
 }
 
-proc writable_state_directory(cwd: Path) -> Result[Path, Error] {
-  let directory = lane_git.state_directory(cwd)?
-  let checkout = directory.parent().parent()
-  let _ = lane_git.read(checkout, ["check-ignore", "-q", ".work/worker-bridge/state"])?
-  with root = fs.open_root(checkout)? {
-    root.mkdir(p".work/worker-bridge".require()?, mode: 0o700, parents: true)
-  }?
-  Ok(directory)
-}
-
-proc new_id() -> Result[Str, Error] {
-  let raw = random.secure_bytes(16)?
-  let octets = [raw.byte_at(index) ?? 0 for index in range(16)]
-  let versioned = [if index == 6 { octets[index].bit_and(15).bit_or(64) } else if index == 8 { octets[index].bit_and(63).bit_or(128) } else { octets[index] }
-                   for index in range(16)]
-  let hex = bytes.from_ints(versioned)?.hex()
-  Ok(f"usrn_{hex[0..8]}-{hex[8..12]}-{hex[12..16]}-{hex[16..20]}-{hex[20..32]}")
-}
-
 proc register(cwd: Path, scope: Any, title: Str, branch: Str?) -> Result[Int, Error] {
   let _ = scope_fields(scope)?
   return Err(ScopeError.Invalid("Invalid native lane title")) when title.trim() == "" or records.units(title) > TITLE_LIMIT
-  let id = new_id()?
+  let id = f"usrn_{records.uuid()?}"
   let lane: Map[Any] = {
     id, kind: "native", cwd: cwd.display(), branch: admitted_branch(cwd, branch)?, scope, title,
     registered_at: records.iso(time.now())?, last_scope_check: null,
   }
-  save_lane(writable_state_directory(cwd)?, id, lane)?
+  save_lane(lane_git.writable_state_directory(cwd)?, id, lane)?
   print $id
   Ok(0)
 }

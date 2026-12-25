@@ -9,10 +9,9 @@ export enum CapabilityStatus: Str { Verified = "verified", Manual = "manual", Un
 ## One operation, its status on every harness, and the named check behind each verified status.
 export type Capability = {id: Str, label: Str, detail: Str, status: Map[CapabilityStatus], evidence: Map[Str]}
 
-const SERVER_TEST = "tools/subagent-bridge/test/server.test.ts"
+const SERVER_TEST = "dotfiles/bridge-mcp-test.xsh"
 const SUPERVISOR_TEST = "tools/subagent-bridge/test/pi-supervisor.test.ts"
 const HYBRID_TEST = "tools/subagent-bridge/test/hybrid.test.ts"
-const OWNER_TEST = "tools/subagent-bridge/test/owner.test.ts"
 const SESSION_TEST = "tools/session/tests/test.sh"
 const INSTRUCTIONS_TEST = "dotfiles/instructions-test.xsh"
 const LABELS: Map[Str] = {
@@ -66,7 +65,7 @@ export pure capabilities() -> List[Capability] {
     ),
     Capability(
       id: "handoff", label: "Handoff", detail: "Rebinds a persisted job after the owning client restarts.",
-      status: bridge, evidence: parents(OWNER_TEST),
+      status: bridge, evidence: parents(HYBRID_TEST),
     ),
     Capability(
       id: "history", label: "History", detail: "Reads a retired transcript for cross-harness recovery.",

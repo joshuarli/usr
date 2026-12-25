@@ -1,6 +1,6 @@
 import { readBoundedLog } from "./bounded-log.ts"
 import { spawnSync, spawn, type ChildProcess } from "node:child_process"
-import { appendFileSync, closeSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
+import { appendFileSync, closeSync, openSync, readFileSync } from "node:fs"
 import { randomUUID } from "node:crypto"
 import { workerAlive, processStartTime, verifiedSignal, type CommandResult, type CommandRun } from "./process-run.ts"
 import { plannedCommand, type LaunchRequest } from "./launch.ts"
@@ -13,16 +13,20 @@ const children = new Map<number, ChildProcess>()
 type ExitStatus = { pid: number; code: number | null; signal: NodeJS.Signals | null }
 const CRASH_SIGNALS = new Set(["SIGABRT", "SIGBUS", "SIGFPE", "SIGILL", "SIGSEGV", "SIGSYS", "SIGTRAP", "SIGXCPU", "SIGXFSZ"])
 function exitStatusPath(output: string): string { return output + ".exit.json" }
-function recordExit(output: string, pid: number, code: number | null, signal: NodeJS.Signals | null): void {
-  if (code === null && signal === null) return
-  const path = exitStatusPath(output), temporary = path + "." + process.pid + ".tmp"
-  try {
-    writeFileSync(temporary, JSON.stringify({ pid, code, signal }), { mode: 0o600 })
-    renameSync(temporary, path)
-  } catch {
-    try { rmSync(temporary, { force: true }) } catch { /* best-effort diagnostic */ }
-  }
-}
+/** Marks a run whose process only waits for Codex, its child; `process_table.xsh` looks for the same text. */
+export const EXIT_RECORDER = "subagent-bridge exit recorder"
+/**
+ * Runs its arguments and records how they ended, because the bridge call that starts a worker does not outlive it.
+ * It stays the run's process, so a signal to the run's group ends it before it can record anything.
+ * A shell cannot tell a signal from an exit status above 128, so it records the status it saw.
+ */
+const RECORD_EXIT = `# ${EXIT_RECORDER}
+record=$1; shift
+"$@"
+status=$?
+umask 077
+printf '{"pid":%s,"code":%s,"signal":null}' "$$" "$status" > "$record.tmp" && mv -f "$record.tmp" "$record"
+exit "$status"`
 function recordedExit(run: CommandRun): ExitStatus | null {
   try {
     const value: unknown = JSON.parse(readFileSync(exitStatusPath(run.output), "utf8"))
@@ -75,7 +79,7 @@ export function startCodex(request: LaunchRequest, switches?: HarnessSwitches): 
   delete env.OPENAI_API_KEY
   delete env.CODEX_API_KEY
   try {
-    const planned = plannedCommand("codex", args, request.planned_run)
+    const planned = plannedCommand("/bin/sh", ["-c", RECORD_EXIT, "bridge-codex", exitStatusPath(output), "codex", ...args], request.planned_run)
     const leaf = leafOf("codex", output)
     const invocation = workerCommand(planned.executable, planned.args, leaf, logDirectory, env)
     const child = spawn(invocation.executable, invocation.args, { cwd: directory, env: invocation.env, detached: true, stdio: ["ignore", stdout, stderr] })
@@ -84,11 +88,7 @@ export function startCodex(request: LaunchRequest, switches?: HarnessSwitches): 
       if (pid !== undefined) children.delete(pid)
       appendFileSync(errors, "spawn error: " + error.message + "\n")
     })
-    child.on("close", (code, signal) => {
-      if (pid === undefined) return
-      recordExit(output, pid, code, signal)
-      children.delete(pid)
-    })
+    child.on("close", () => { if (pid !== undefined) children.delete(pid) })
     if (pid === undefined) throw new Error("Cannot start Codex")
     awaitAdmission(pid, invocation, directory, "See " + errors + ".")
     children.set(pid, child)

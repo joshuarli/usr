@@ -327,6 +327,90 @@
   {
    "exit": 0,
    "state": {
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {}\n}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "",
+   "stdout": "sync: unregistered subagent-bridge\n"
+  }
+ ],
+ [
+  {
+   "exit": 0,
+   "state": {
+    ".claude.json": "file 644 text:{\n  \"mcpServers\": {}\n}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "",
+   "stdout": "sync: unregistered subagent-bridge\n"
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\"mcpServers\": {\"subagent-bridge\": {\"type\": \"stdio\", \"command\": \"/opt/custom/dotfiles/base/.local/bin/subagent-bridge\", \"args\": [\"mcp\"]}}}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\"mcpServers\": {\"subagent-bridge\": {\"type\": \"stdio\", \"command\": \"subagent-bridge\", \"args\": [\"mcp\"]}}}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\"mcpServers\": {\"subagent-bridge\": {\"type\": \"stdio\", \"command\": \"<USR>/dotfiles/base/.local/bin/subagent-bridge\", \"args\": [\"mcp\", \"--repo\"]}}}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\"mcpServers\": {\"subagent-bridge\": {\"type\": \"stdio\", \"command\": \"<USR>/dotfiles/base/.local/bin/subagent-bridge\", \"args\": [\"owner\"]}}}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".claude.json": "file 644 text:{\"mcpServers\": {\"subagent-bridge\": {\"type\": \"stdio\", \"command\": \"<USR>/dotfiles/base/.local/bin/subagent-bridge\", \"args\": [\"mcp\"], \"env\": {\"A\": \"1\"}}}}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Claude worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 0,
+   "state": {
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
     ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {}\n}\n",
@@ -694,6 +778,104 @@
     ".pi": "dir 755",
     ".pi/agent": "dir 755",
     ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/opt/custom/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 0,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {}\n}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "",
+   "stdout": "sync: unregistered subagent-bridge\n"
+  }
+ ],
+ [
+  {
+   "exit": 0,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\n  \"mcpServers\": {}\n}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "",
+   "stdout": "sync: unregistered subagent-bridge\n"
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\"mcpServers\": {\"subagent-bridge\": {\"command\": \"/opt/custom/dotfiles/base/.local/bin/subagent-bridge\", \"args\": [\"mcp\"]}}}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\"mcpServers\": {\"subagent-bridge\": {\"command\": \"subagent-bridge\", \"args\": [\"mcp\"]}}}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\"mcpServers\": {\"subagent-bridge\": {\"command\": \"<USR>/dotfiles/base/.local/bin/subagent-bridge\", \"args\": [\"mcp\", \"--repo\"]}}}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\"mcpServers\": {\"subagent-bridge\": {\"command\": \"<USR>/dotfiles/base/.local/bin/subagent-bridge\", \"args\": [\"owner\"]}}}\n",
+    "usr/src": "dir 755",
+    "usr/src/server.ts": "file 644 text:export {}\n"
+   },
+   "stderr": "sync: Pi worker bridge: subagent-bridge already names a different MCP server; leaving it unchanged\n",
+   "stdout": ""
+  }
+ ],
+ [
+  {
+   "exit": 1,
+   "state": {
+    ".pi": "dir 755",
+    ".pi/agent": "dir 755",
+    ".pi/agent/mcp.json": "file 644 text:{\"mcpServers\": {\"subagent-bridge\": {\"command\": \"<USR>/dotfiles/base/.local/bin/subagent-bridge\", \"args\": [\"mcp\"], \"env\": {\"A\": \"1\"}}}}\n",
     "usr/src": "dir 755",
     "usr/src/server.ts": "file 644 text:export {}\n"
    },

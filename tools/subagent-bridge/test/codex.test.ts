@@ -105,8 +105,9 @@ test("a silent Codex exit fails with its recorded wait status instead of interru
     { script: stream([{ type: "thread.started", thread_id: "thread-silent" },
       { type: "item.completed", item: { type: "agent_message", text: "working" } }]) + "exit 0\n",
       pattern: /Codex exited with status 0 without a terminal event/, sessionId: "thread-silent" },
-    { script: stream([{ type: "thread.started", thread_id: "thread-crash" }]) + "kill -ABRT $$\n",
-      pattern: /Codex exited on SIGABRT without a terminal event/, sessionId: "thread-crash" },
+    ...[["kill -ABRT $$", 134], ["exit 129", 129], ["exit 143", 143], ["exit 255", 255]].map(([end, status]) => (
+      { script: stream([{ type: "thread.started", thread_id: "thread-crash" }]) + end + "\n",
+        pattern: new RegExp("Codex exited with status " + status + " without a terminal event"), sessionId: "thread-crash" })),
   ]
   for (const item of cases) {
     const root = mkdtempSync(join(tmpdir(), "codex-silent-")), bin = join(root, "bin")

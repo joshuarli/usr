@@ -17,17 +17,12 @@ test("Devin cannot use bridge CLI or MCP entrypoints, including global-switch re
     try {
       const env = { ...process.env, AI_AGENT: "codex_1.0_agent", USR_DEVIN_NATIVE: "1" }
       for (const args of [[], ["--help"], ["policy"], ["--bridge-schemas"],
-        ["cancel"], ["worker_cancel"], ["mcp"], ["start"], ["--bridge-dispatch", "not json"]]) {
+        ["cancel"], ["worker_cancel"], ["start"], ["--bridge-dispatch", "not json"], ["--bridge-owner"]]) {
         const result = spawnSync(process.execPath, [fixture.cli, ...args], { env, encoding: "utf8", timeout: 2000 })
         assert.equal(result.status, 1, args.join(" "))
         assert.match(result.stderr, /Devin sessions cannot use subagent-bridge/, args.join(" "))
         assert.equal(result.stdout, "")
       }
-      const server = spawnSync(process.execPath, [fixture.server], { env, encoding: "utf8", timeout: 2000 })
-      assert.equal(server.status, 1, server.stderr)
-      assert.match(server.stderr, /Devin sessions cannot use subagent-bridge/)
-      assert.doesNotMatch(server.stderr, /\n\s+at /)
-      assert.equal(server.stdout, "")
     } finally { fixture.close() }
   }
 })
@@ -38,18 +33,16 @@ test("sticky native parents reject bridge entrypoints even in scoped worker proc
     try {
       for (const parent of ["opencode", "devin", "antigravity", "copilot", "unknown-parent"]) {
         const env = { ...process.env, USR_NATIVE_PARENT: parent, USR_SCOPED_WORKER: "1" }
-        for (const args of [["--help"], ["cancel"], ["mcp"], ["--bridge-schemas"], ["--bridge-dispatch", "not json"]]) {
+        for (const args of [["--help"], ["cancel"], ["--bridge-owner"], ["--bridge-schemas"], ["--bridge-dispatch", "not json"]]) {
           const result = spawnSync(process.execPath, [fixture.cli, ...args], { env, encoding: "utf8", timeout: 2000 })
           assert.equal(result.status, 1, parent + ": " + args.join(" "))
           assert.match(result.stderr, /sessions cannot use subagent-bridge/)
           assert.equal(result.stdout, "")
         }
-        for (const entrypoint of [fixture.server, join(fixture.source, "fx-children-mcp.ts")]) {
-          const server = spawnSync(process.execPath, [entrypoint], { env, encoding: "utf8", timeout: 2000 })
-          assert.equal(server.status, 1, server.stderr)
-          assert.match(server.stderr, /sessions cannot use subagent-bridge/)
-          assert.equal(server.stdout, "")
-        }
+        const children = spawnSync(process.execPath, [join(fixture.source, "fx-children-mcp.ts")], { env, encoding: "utf8", timeout: 2000 })
+        assert.equal(children.status, 1, children.stderr)
+        assert.match(children.stderr, /sessions cannot use subagent-bridge/)
+        assert.equal(children.stdout, "")
       }
     } finally { fixture.close() }
   }
@@ -59,10 +52,9 @@ test("native sessions expose no worker schemas and reject active commands before
   const fixture = bridgeFixture()
   const env = { ...process.env, USR_DELEGATION: "native" }
   try {
-    rmSync(join(fixture.source, "server.ts"))
-    rmSync(join(fixture.source, "owner.ts"))
+    for (const file of ["connect.ts", "owner-effect.ts"]) rmSync(join(fixture.source, file))
     for (const args of [["model-check", "/missing", "worker"], ["start"], ["status"], ["resume"], ["steer"],
-      ["reply"], ["handoff"], ["owner", "resume"], ["owner", "steer"], ["--bridge-dispatch", "not json"]]) {
+      ["reply"], ["handoff"], ["--bridge-dispatch", "not json"]]) {
       const result = spawnSync(process.execPath, [fixture.cli, ...args], { env, encoding: "utf8", timeout: 2000 })
       assert.equal(result.status, 1, args.join(" "))
       assert.match(result.stderr, /USR_DELEGATION=native/, args.join(" "))
@@ -81,10 +73,10 @@ test("disabled bridge refuses active commands before argument reads or provider 
   const disabled = bridgeFixture({ ...HARNESS_SWITCHES, "subagent-bridge": false })
   try {
     // Removing the provider entrypoint makes accidental imports observable.
-    rmSync(join(disabled.source, "server.ts"))
+    rmSync(join(disabled.source, "connect.ts"))
     for (const args of [
       ["model-check", "/missing", "worker"], ["start"], ["resume"], ["steer"], ["reply"],
-      ["handoff"], ["status"], ["owner", "resume"],
+      ["handoff"], ["status"],
       ["--bridge-dispatch", "not json"],
     ]) {
       const result = spawnSync(process.execPath, [disabled.cli, ...args], { encoding: "utf8", timeout: 2000 })
@@ -124,7 +116,7 @@ test("policy CLI prints the generated policy and makes no cwd, home or provider 
     for (const file of ["cli.ts", "harnesses.ts", "policy-data.generated.ts"]) {
       copyFileSync(fileURLToPath(new URL("../src/" + file, import.meta.url)), join(source, file))
     }
-    // server.ts, provider adapters, package.json and all dependency trees are absent.
+    // connect.ts, provider adapters, package.json and all dependency trees are absent.
     const guard = join(root, "guard.mjs")
     writeFileSync(guard, [
       'import os from "node:os"',

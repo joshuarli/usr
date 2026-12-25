@@ -2,7 +2,7 @@ import { readFileSync, renameSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { processIdentity, type CommandRun } from "./process-run.ts"
 import type { FxOptions, FxSelection } from "./fx.ts"
-import { isRecord } from "./scope.ts"
+import { isRecord, jsonText } from "./scope.ts"
 import type { BridgeTier } from "./tier-policy.ts"
 
 /** Bounds on one root's controlled children: total admissions and simultaneous runs. */
@@ -53,7 +53,7 @@ export function readChildLedger(fxHome: string): FxChildLedger {
 }
 export function writeChildLedger(fxHome: string, ledger: FxChildLedger): void {
   const path = childLedgerPath(fxHome), temporary = path + ".tmp"
-  writeFileSync(temporary, JSON.stringify(ledger), { mode: 0o600 })
+  writeFileSync(temporary, jsonText(ledger), { mode: 0o600 })
   renameSync(temporary, path)
 }
 
