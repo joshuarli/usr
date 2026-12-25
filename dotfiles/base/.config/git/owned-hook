@@ -14,7 +14,7 @@ case "$(uname -sm)" in
     *) not_installed "$1" 'no XSH runtime is pinned for this platform' ;;
 esac
 # An asset that is not a file stops xsh-run from downloading a missing runtime while a commit waits.
-SYNC_XSH_ASSET=/dev/null sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" \
+SYNC_XSH_ASSET=/dev/null /bin/sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" \
     "$root/tools/owned-git-hook/hook.xsh" "$@"
 status=$?
 case $status in

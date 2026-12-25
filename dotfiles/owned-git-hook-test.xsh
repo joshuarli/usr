@@ -187,11 +187,14 @@ proc run_case(name: Str) -> Result[Unit, Error] {
       for path in ["Docs/b", "STRAßE", "TRACKED"] { git_ok(rig, ["update-index", "--add", "--cacheinfo", f"100644,{blob},{path}"])? }
       let conflicts = [f"{path}: conflicts with another path" for path in ["Docs", "STRAßE", "Straße", "TRACKED", "docs", "tracked"]]
       refused(rig, conflicts)?
-      for index in range(40) { git_ok(rig, ["update-index", "--add", "--cacheinfo", f"100644,{blob},many/{index}"])? }
+      let many = [argument for index in range(400) for argument in ["--cacheinfo", f"100644,{blob},many/{index}"]]
+      git_ok(rig, ["update-index", "--add"] + many)?
       refused(rig, conflicts)?
       git_ok(rig, ["commit", "-q", "--no-verify", "-m", "test: add conflicts"])?
       stage(rig, "other", b"x\n")?
-      accepted(rig, "an unrelated commit beside existing conflicts")
+      accepted(rig, "an unrelated commit beside existing conflicts")?
+      git_ok(rig, ["update-index", "--add"] + [argument.replace("many/", with: "more/") for argument in many])?
+      accepted(rig, "an unrelated large commit beside existing conflicts")
     }
     "markers-are-refused-only-while-merging" => {
       let main = rig_at(root, OWNED)?
