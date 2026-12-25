@@ -129,7 +129,7 @@ Owner direction (2026-12-13): usr carries no Python. Done means `tools/python-al
 
 ### Goal and acceptance
 
-No first-party TypeScript or JavaScript in usr except the adapters that a JavaScript SDK or host requires: the Pi SDK, extensions that Pi or omp loads, `actions/github-script` modules and page scripts. Done means `tools/js-allowlist/allowlist.txt` holds only those and the vendored instabox scripts. This is usr's part of [Stuff's campaign](https://github.com/laputa-systems/stuff/blob/main/docs/roadmap.md#campaign-typescript-scripting-to-xsh).
+No first-party TypeScript or JavaScript in usr except the adapters that a JavaScript SDK or host requires: the Pi SDK, extensions that Pi or omp loads, and page scripts. An adapter holds SDK or host calls only; policy, tests and fixtures around it are XSH. Done means `tools/js-allowlist/allowlist.txt` holds only those. This is usr's part of [Stuff's campaign](https://github.com/laputa-systems/stuff/blob/main/docs/roadmap.md#campaign-typescript-scripting-to-xsh).
 
 ### Rules
 
@@ -151,6 +151,8 @@ No first-party TypeScript or JavaScript in usr except the adapters that a JavaSc
 
 ### Status
 
+- **The code outside the bridge that needed no JavaScript host is ported (2026-12-25):** the swarm model server, the Pi extension tests, the CI release helpers, the FX checks and both instabox skills. `tools/pi/extension-host.mjs` is the one Node file that the extension tests need. Left outside `tools/subagent-bridge`: the FX benchmark, harness, MCP fixture and workloads in `tools/code-mode/bench`, the Pi-bound files in `tools/code-mode` and `tools/pi`, and the Git rule in `git-execution-guard.js`.
+- **The slice 4 server work is on `feat/bridge-server-xsh`.** Do not edit `tools/subagent-bridge/src` or `test` from another branch until it lands.
 - **Slices 1 and 2 are done (2026-12-24).** The policy data, generator, claim gate and toggles are XSH in `tools/policy/`. The bridge reads `tools/subagent-bridge/src/policy-data.generated.ts`, which the generator writes; slices 3 to 6 remove its readers.
 - **Slice 3 is done (2026-12-25).** `scope-check` runs in XSH: `scope_check.xsh`, `lane_git.xsh` and `bridge_access.xsh` in `tools/subagent-bridge/src/`. The launcher routes the command; its help text stays in `cli.ts`. The scope Git rules exist twice, in `lane_git.xsh` and in `git.ts`, until slice 4 ports the callers of `git.ts`.
 - **The other slice 3 modules moved to slice 4** because only TypeScript calls them. One bridge operation makes about ten or more calls into them, and an XSH process costs at least 13 ms per call, so a 100 to 140 ms operation would take two to three times as long. Inspect needs the Codex, FX and Pi result readers, so those moved with it instead of waiting for slice 5.
