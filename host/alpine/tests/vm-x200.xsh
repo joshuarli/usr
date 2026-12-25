@@ -22,7 +22,6 @@ const GITHUB_PROMPT = "in your browser... "
 const USES = [
   "test -L ~/.config/git/config || test -L ~/.config/git",
   "doas sh ~/usr/host/alpine/verify.sh server",
-  "cd ~/usr && sh sync doctor",
   "for tool in rg fd jq python3 uv gh curl git clang shellcheck less; do printf '%s: ' $tool; $tool --version 2>&1 | head -1 | grep . || exit 1; done; tmux -V && ssh -V",
   "printf 'needle\\n' > /tmp/hay && rg needle /tmp/hay && fd -g hay /tmp && echo '{\"a\":1}' | jq -e .a",
   "python3 -c 'import ssl, sqlite3, lzma; print(ssl.OPENSSL_VERSION)' && uv venv -q --clear /tmp/venv && /tmp/venv/bin/python -c 'print(1)'",
@@ -269,7 +268,7 @@ proc provision(test: Test) -> Result[Unit, Error] {
   restart(rig, 15)?
   let _ = enter_as_josh(rig)?
   set_up(test, [mode], 60, redirected: " > /tmp/setup.log 2>&1")?
-  if type_command(rig, "grep 'gh auth login' /tmp/setup.log && grep 'doas tailscale up --ssh' /tmp/setup.log && ! grep -E '^home: (added|regenerated|generated)' /tmp/setup.log", [], 2)? != 0 { return Err(failed("the repeated setup changed the system or did not say what is left to do")) }
+  if type_command(rig, "cat /tmp/setup.log; grep -q 'gh auth login' /tmp/setup.log && grep -q 'Run: doas tailscale up --ssh' /tmp/setup.log && ! grep -E '^home: (added|regenerated|generated)' /tmp/setup.log", [], 2)? != 0 { return Err(failed("the repeated setup changed the system or did not say what is left to do")) }
   log_out(rig)?
   guest.login(rig)?
   keep(test, running, "provisioned")
@@ -306,6 +305,7 @@ proc enjoy(test: Test) -> Result[Unit, Error] {
   guest.login(rig)?
   for command in USES { let _ = by_ssh(rig, command)? }
   let _ = by_ssh(rig, "cd ~/usr && sh sync")?
+  let _ = by_ssh(rig, "cd ~/usr && sh sync doctor")?
   let before = by_ssh(rig, HOME_STATE)?
   let _ = by_ssh(rig, "cd ~/usr && sh sync")?
   if by_ssh(rig, HOME_STATE)? != before { return Err(failed("a repeated sync changed the home")) }

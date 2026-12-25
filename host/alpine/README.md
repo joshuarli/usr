@@ -567,6 +567,29 @@ upstream package changes. When `CI` is set the journey is always fresh and
 refuses `--from`; the helper tests fail if the workflow stops watching a journey
 input, stops passing `--fresh`, or caches a checkpoint.
 
+### An emulated ThinkPad X200
+
+`sh tests/vm-x200.sh` proves that the public setup command works on a processor older
+than x86-64-v3. It is opt-in: run it by hand after a change to setup, the provisioner, sync
+or the XSH pin that such a machine could notice. No hook, default check or CI job runs it.
+
+It emulates a Core 2 Duo with 2 CPUs, 4 GiB, a BIOS and a SATA disk, without KVM, installs
+the stable Alpine release on ext4 as `setup-alpine` does by default, and logs in on the
+console. There it runs the command from [Provision](#2-provision), and answers and restarts
+as a person would: the `doas` password, the disk to convert, and `server`. It has no Tailscale or
+GitHub account, so it lets the first wait run out and breaks off the second. It restarts, and
+runs setup again with the messages in a file, which must end well and change nothing. Then it
+runs `verify.sh` and `sh sync doctor`, uses the shell, the tools, SSH in both directions, a
+clone and the commit hook, and syncs three times, the last without a network. An instruction that
+the processor lacks fails the run, and so does a file of a tool that such a machine leaves out.
+
+By default everything comes from what is published. `--revision HEAD` tests the committed
+checkout instead. `--keep` keeps the disk of each stage in `.work/x200`, and
+`--from STAGE` and `--until STAGE` run part of the journey on them. The result line names the log.
+
+It cannot show the laptop's firmware, Wi-Fi, graphics, suspend, heat or real speed, and it does
+not provision a desktop.
+
 ## Build a disk
 
 `disk.sh` builds a bootable disk of a `control-plane` host for another machine,
