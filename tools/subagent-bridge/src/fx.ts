@@ -9,10 +9,11 @@ import { plannedCommand, type LaunchRequest } from "./launch.ts"
 import { isRecord } from "./scope.ts"
 import { FX_GATEWAY_PROVIDER, FX_VERSION, FX_WORKER_RUNTIME_VERSION, isBannedModel, type CliPin } from "./policy.ts"
 import { ensureTokenPassApiKey, TOKEN_PASS_MISSING_KEY } from "./token-pass.ts"
-import { contributorAllowed, contributorModel } from "./worker-env.ts"
+import { FX_HOOKS_PATH, contributorAllowed, contributorModel } from "./worker-env.ts"
 import { deadlineTimeout } from "./steer-deadline.ts"
 import { CHILD_SERVER, CHILD_TOOLS, cancelChildRun, childConfigPath, childTerminal, childrenQuiescent, readChildLedger, type FxChildConfig, type FxChildLimits } from "./fx-children.ts"
 import { PI_RUN_DEADLINE_MS, type BridgeTier } from "./tier-policy.ts"
+import { PreAdmissionError } from "./bridge.ts"
 import { awaitAdmission, isRefusal, refusal, refusalReason, workerCommand } from "./admission.ts"
 
 export const FX_CAPABILITIES = { steering: "interrupt-resume", resume: "bound native session and worktree", nativeNesting: "denied", readOnly: "tool permission prevention", hostContainment: false } as const
@@ -283,7 +284,17 @@ export function makeFxAdapter(options: FxOptions, switches?: HarnessSwitches) {
     else if (selection.provider !== options.provider) return false
     try { return createHash("sha256").update(readFileSync(options.binary)).digest("hex") === options.binarySha256 && execFileSync(options.binary, ["--version"], { env, encoding: "utf8", timeout: deadlineTimeout(5000) }).trim() === selection.runtimeVersion } catch { return false }
   }
-  function admitted(request: Omit<FxLaunch, "prompt">, delegating: boolean, stepsOverride?: number): { cwd: string; settings: string; maxSteps: number } {
+  function shellHooked(request: Omit<FxLaunch, "prompt">): boolean {
+    return options.transport === "acp" && request.access.kind === "write"
+  }
+  /** FX takes its shell from the password database, not SHELL, and falls back to zsh there; the approved hook makes zsh run each command as sh. */
+  function installShellHook(fxHome: string, logDirectory: string): void {
+    copyFileSync(FX_HOOKS_PATH, join(fxHome, "hooks.json"))
+    chmodSync(join(fxHome, "hooks.json"), 0o600)
+    try { execFileSync(options.binary, ["hook", "trust", "--json"], { cwd: logDirectory, env: { ...env, FX_HOME: fxHome }, stdio: ["ignore", "pipe", "pipe"], timeout: deadlineTimeout(5000) }) }
+    catch (error) { throw new PreAdmissionError("FX did not approve the worker's shell hook: " + String(error), { cause: error }) }
+  }
+  function admitted(request: Omit<FxLaunch, "prompt">, delegating: boolean, stepsOverride?: number, hooked = shellHooked(request)): { cwd: string; settings: string; maxSteps: number } {
     if (!available(request.selection)) throw new Error("Pinned FX binary/provider unavailable")
     if (contributorModel(request.selection.provider, request.selection.model) && !contributorAllowed(request.directory))
       throw new Error("Contributor-model data-use policy forbids this FX worker")
@@ -297,7 +308,7 @@ export function makeFxAdapter(options: FxOptions, switches?: HarnessSwitches) {
     // matches every command, so the ACP supervisor decides each writer call. `fx ask` has no client to ask.
     // FX checks polling, typing into and stopping a running command under `terminal`, not `shell`.
     const shell = readOnly ? "deny" : options.transport === "acp" ? "ask" : "allow"
-    const settings = JSON.stringify({ auto_upgrade: false, cache_warming: false, session_titles: false, max_agent_steps: maxSteps, provider: request.selection.provider, models: { [request.selection.provider]: request.selection.model }, ...connection, permission: { "*": "deny", read: "allow", glob: "allow", grep: "allow", edit: readOnly ? "deny" : "allow", bash: shell, shell, terminal: shell, subagent: "deny", toolbox: "deny", web_fetch: "deny", web_search: "deny", ...(delegating ? Object.fromEntries(CHILD_TOOLS.map(tool => [`mcp_${CHILD_SERVER}_${tool}`, "allow"])) : {}) }, workspaces: { [cwd]: { enableAllProjectMcpServers: false } } })
+    const settings = JSON.stringify({ auto_upgrade: false, cache_warming: false, session_titles: false, max_agent_steps: maxSteps, provider: request.selection.provider, models: { [request.selection.provider]: request.selection.model }, ...connection, permission: { "*": "deny", read: "allow", glob: "allow", grep: "allow", edit: readOnly ? "deny" : "allow", bash: shell, shell, terminal: shell, subagent: "deny", toolbox: "deny", web_fetch: "deny", web_search: "deny", ...(delegating ? Object.fromEntries(CHILD_TOOLS.map(tool => [`mcp_${CHILD_SERVER}_${tool}`, "allow"])) : {}) }, workspaces: { [cwd]: { enableAllProjectMcpServers: false } }, ...(hooked ? { experimental: { hooks: true } } : {}) })
     return { cwd, settings, maxSteps }
   }
   /** Validates a continuation without effects: token, worktree, pins and the saved private configuration. */
@@ -312,7 +323,7 @@ export function makeFxAdapter(options: FxOptions, switches?: HarnessSwitches) {
     if (requestedSteps !== undefined && tokenSteps !== undefined && requestedSteps !== tokenSteps)
       throw new Error("FX saved connection/control configuration changed; refusing to resume")
     const stepsForSettings = requestedSteps ?? tokenSteps ?? policyMaxSteps
-    const { cwd, settings, maxSteps } = admitted(request, savedHome !== null && existsSync(childConfigPath(savedHome)), stepsForSettings)
+    const { cwd, settings, maxSteps } = admitted(request, savedHome !== null && existsSync(childConfigPath(savedHome)), stepsForSettings, savedHome !== null && existsSync(join(savedHome, "hooks.json")))
     if (!isRecord(saved) || saved.cwd !== cwd || (!isRecord(saved.selection) || saved.selection.model !== request.selection.model || saved.selection.effort !== request.selection.effort || saved.selection.provider !== request.selection.provider || saved.selection.runtimeVersion !== request.selection.runtimeVersion) || typeof saved.id !== "string" || !SESSION_ID.test(saved.id) || typeof saved.fxHome !== "string" || !saved.fxHome.startsWith(request.logDirectory + "/")) throw new Error("FX resume identity/worktree/pin mismatch")
     let current: string
     try { current = readFileSync(join(saved.fxHome, "settings.json"), "utf8") } catch { throw new Error("FX saved configuration is missing; refusing to resume") }
@@ -335,6 +346,7 @@ export function makeFxAdapter(options: FxOptions, switches?: HarnessSwitches) {
     if (!continued) {
       mkdirSync(fxHome, { mode: 0o700 })
       writeFileSync(join(fxHome, "settings.json"), settings, { mode: 0o600 })
+      if (shellHooked(request)) installShellHook(fxHome, request.logDirectory)
       for (const path of authFiles) {
         const target = join(fxHome, path.split("/").pop()!)
         if (existsSync(target)) continue
