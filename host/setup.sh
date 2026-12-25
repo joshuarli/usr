@@ -46,7 +46,7 @@ as_setup_user() {
 }
 
 github_login() {
-    if auth_status=$(as_setup_user "\$HOME/.local/bin/gh auth status --hostname github.com 2>&1"); then
+    if auth_status=$(as_setup_user "'$gh' auth status --hostname github.com 2>&1"); then
         :
     else
         if [ ! -r /dev/tty ] || [ ! -t 2 ]; then
@@ -55,9 +55,9 @@ github_login() {
             return 1
         fi
         say 'log in to GitHub and approve public-key access'
-        as_setup_user "\$HOME/.local/bin/gh auth login --hostname github.com --git-protocol https --web --skip-ssh-key --scopes admin:public_key" </dev/tty ||
+        as_setup_user "'$gh' auth login --hostname github.com --git-protocol https --web --skip-ssh-key --scopes admin:public_key" </dev/tty ||
             die 'GitHub login failed'
-        auth_status=$(as_setup_user "\$HOME/.local/bin/gh auth status --hostname github.com 2>&1") ||
+        auth_status=$(as_setup_user "'$gh' auth status --hostname github.com 2>&1") ||
             die 'GitHub login did not complete'
     fi
 
@@ -70,9 +70,9 @@ github_login() {
                 return 1
             fi
             say 'refresh GitHub access to allow SSH-key upload'
-            as_setup_user "\$HOME/.local/bin/gh auth refresh --hostname github.com --scopes admin:public_key" </dev/tty ||
+            as_setup_user "'$gh' auth refresh --hostname github.com --scopes admin:public_key" </dev/tty ||
                 die 'could not grant GitHub public-key access'
-            auth_status=$(as_setup_user "\$HOME/.local/bin/gh auth status --hostname github.com 2>&1") ||
+            auth_status=$(as_setup_user "'$gh' auth status --hostname github.com 2>&1") ||
                 die 'GitHub authentication is unavailable'
             case $auth_status in
                 *admin:public_key*) ;;
@@ -92,7 +92,9 @@ setup_github_ssh_key() {
     setup_uid=$(printf '%s\n' "$setup_entry" | cut -d: -f3)
     setup_home=$(printf '%s\n' "$setup_entry" | cut -d: -f6)
     github_key=$setup_home/.ssh/github.pub
-    [ -x "$setup_home/.local/bin/gh" ] || die 'gh is not installed for the setup user'
+    # A CPU older than x86-64-v3 gets gh from Alpine.
+    gh=$setup_home/.local/bin/gh
+    [ -x "$gh" ] || gh=$(command -v gh) || die 'gh is not installed for the setup user'
     [ -f "$github_key" ] && [ ! -L "$github_key" ] || die "missing public key: $github_key"
     [ -n "$(find "$github_key" -prune -user "$setup_uid")" ] || die "$github_key is not owned by $setup_user"
 
@@ -103,13 +105,13 @@ setup_github_ssh_key() {
     fi
 
     if [ -n "${GH_TOKEN:-}" ]; then
-        as_setup_user "\$HOME/.local/bin/gh auth status --hostname github.com" >/dev/null 2>&1 ||
+        as_setup_user "'$gh' auth status --hostname github.com" >/dev/null 2>&1 ||
             die 'GitHub rejected GH_TOKEN'
     else
         github_login || return 0
     fi
 
-    as_setup_user "\$HOME/.local/bin/gh ssh-key add \$HOME/.ssh/github.pub --title \"\$(hostname) Alpine\" --type authentication" ||
+    as_setup_user "'$gh' ssh-key add \$HOME/.ssh/github.pub --title \"\$(hostname) Alpine\" --type authentication" ||
         die 'could not upload the GitHub SSH key'
     say 'GitHub SSH key is registered'
 }

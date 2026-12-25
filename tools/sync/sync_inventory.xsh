@@ -14,8 +14,8 @@ const TOOL_EXECUTABLES = [
   ["lz", "less"], ["ghostty", "ghostty-custom"], ["ghostty-custom", "ghostty-custom"], ["player", "player"],
   ["antigravity", "agy"], ["bctl", "bctl"], ["ssh", "ssh"], ["gluon", "meson", "ninja", "gluon-build"],
 ]
-# What a CPU older than x86-64-v3 runs instead of an owned build: Alpine's package, for plain x86-64, and the program it installs.
-const ALPINE_TOOLS = [["fd", "fd", "fd"], ["rg", "ripgrep", "rg"], ["git", "git", "git"], ["python3", "python3", "python3"], ["uv", "uv", "uv"],
+## What a CPU older than x86-64-v3 runs instead of an owned build: Alpine's package, for plain x86-64, and the program it installs.
+export const ALPINE_TOOLS = [["fd", "fd", "fd"], ["rg", "ripgrep", "rg"], ["git", "git", "git"], ["python3", "python3", "python3"], ["uv", "uv", "uv"],
                       ["gh", "github-cli", "gh"], ["shuck", "shellcheck", "shellcheck"], ["lz", "less", "less"]]
 const DESKTOP_HOSTS = [["darwin", "aarch64"], ["linux", "x86_64"], ["linux", "aarch64"]]
 

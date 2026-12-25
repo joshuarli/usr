@@ -1,5 +1,6 @@
 ##! Process, file, service and managed-file helpers for the Alpine provisioner.
 
+use sync_net
 use tuning
 
 ## A failure the provisioner reports as an error.
@@ -270,7 +271,8 @@ export proc list_file(c: Context, name: Str) -> Result[List[Str], Error] {
 ## The package specs a mode installs on this architecture.
 export proc packages(c: Context) -> Result[List[Str], Error] {
   if c.mode == "control-plane" { return list_file(c, "packages-control-plane.txt") }
-  Ok(list_file(c, "packages.txt")? + list_file(c, f"packages-{c.arch}.txt")?)
+  let portable = if sync_net.portable()? { list_file(c, "packages-portable.txt")? } else { [] }
+  Ok(list_file(c, "packages.txt")? + list_file(c, f"packages-{c.arch}.txt")? + portable)
 }
 
 proc committed(c: Context, source: Path, actual: Bytes) -> Result[Bool, Error] {

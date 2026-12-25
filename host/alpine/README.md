@@ -368,6 +368,16 @@ starts the desktop.
 | XF86AudioLowerVolume, XF86AudioRaiseVolume | volume down, up |
 | Super+Escape | quit dwl |
 
+### A CPU older than x86-64-v3
+
+`bootstrap/xsh-run` finds such a CPU by its features; there is nothing to set. The
+server and desktop installs then leave out ctrs, the sync tools and their mold link,
+ghostty-custom, helium and the agent bridge, and `plan`, `apply` and `verify` list each as
+`skipped` with the reason. `packages-portable.txt` adds Alpine's builds of the shell tools
+that sync would install, without `jaq`, which only edge testing has. Logins start bash with
+ish's aliases instead of ish, and `$EDITOR` is vi. On the desktop, foot takes ghostty-custom's
+place and name.
+
 ## Performance
 
 Each setting below is applied by its own task and checked by `verify.sh`.
