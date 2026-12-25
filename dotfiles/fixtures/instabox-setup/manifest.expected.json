@@ -1,0 +1,48 @@
+{
+  "version": 3,
+  "secrets": [
+    {
+      "id": "sec_openai",
+      "name": "OPENAI_API_KEY",
+      "orgId": "org_test",
+      "version": 1,
+      "hosts": [
+        "api.openai.com"
+      ]
+    }
+  ],
+  "files": [
+    {
+      "sandboxId": "m_test",
+      "path": ".gitconfig"
+    },
+    {
+      "sandboxId": "m_test",
+      "path": ".config/git/config"
+    },
+    {
+      "sandboxId": "m_test",
+      "path": ".gitignore_global"
+    },
+    {
+      "sandboxId": "m_test",
+      "path": ".vimrc"
+    },
+    {
+      "sandboxId": "m_test",
+      "path": ".tmux.conf"
+    },
+    {
+      "sandboxId": "m_test",
+      "path": ".config/nvim/init.lua"
+    },
+    {
+      "sandboxId": "m_test",
+      "path": ".config/nvim/lazy-lock.json"
+    },
+    {
+      "sandboxId": "m_test",
+      "path": ".config/nvim/lua/plugins.lua"
+    }
+  ]
+}

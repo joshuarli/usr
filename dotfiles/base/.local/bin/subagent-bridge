@@ -13,12 +13,14 @@ while [ -L "$script" ]; do
     esac
 done
 root=$(CDPATH='' cd -- "$(dirname "$script")/../../../.." && pwd -P)
+[ "$*" != --version ] || exec /bin/sh "$root/tools/repo-commands/version.sh" subagent-bridge
 bridge=$root/tools/subagent-bridge/src
 case "${1-}:$#:${2-}:${3-}" in
     *:2:-h:|*:2:--help:) ;;
     campaign:3:wait:-h|campaign:3:ack:-h|campaign:3:list:-h) ;;
     campaign:3:wait:--help|campaign:3:ack:--help|campaign:3:list:--help) ;;
-    scope-check:*|inspect:*|watch:*|campaign:*)
+    owner:3:*:-h|owner:3:*:--help) ;;
+    scope-check:*|inspect:*|watch:*|campaign:*|mcp:*|owner:*)
         host=$(uname -sm)
         case "$host" in
             Darwin\ arm64) triple=aarch64-apple-darwin ;;

@@ -35,6 +35,7 @@ tools/subagent-bridge/src/cli.ts
 tools/subagent-bridge/src/codex-scout.ts
 tools/subagent-bridge/src/codex.ts
 tools/subagent-bridge/src/commands.ts
+tools/subagent-bridge/src/connect.ts
 tools/subagent-bridge/src/exhaustion.ts
 tools/subagent-bridge/src/fx-acp-supervisor.ts
 tools/subagent-bridge/src/fx-children-mcp.ts
@@ -49,18 +50,15 @@ tools/subagent-bridge/src/inspect.ts
 tools/subagent-bridge/src/launch.ts
 tools/subagent-bridge/src/opencode-auth.ts
 tools/subagent-bridge/src/openrouter.ts
-tools/subagent-bridge/src/owner-client.ts
 tools/subagent-bridge/src/owner-record.ts
-tools/subagent-bridge/src/owner.ts
+tools/subagent-bridge/src/owner-effect.ts
 tools/subagent-bridge/src/policy.ts
 tools/subagent-bridge/src/process-run.ts
 tools/subagent-bridge/src/process-supervisor.ts
 tools/subagent-bridge/src/scope.ts
-tools/subagent-bridge/src/server.ts
 tools/subagent-bridge/src/session-location.ts
 tools/subagent-bridge/src/session-lock.ts
 tools/subagent-bridge/src/session.ts
-tools/subagent-bridge/src/source-manifest.ts
 tools/subagent-bridge/src/steer-deadline.ts
 tools/subagent-bridge/src/tier-policy.ts
 tools/subagent-bridge/src/token-pass.ts
@@ -76,6 +74,7 @@ tools/subagent-bridge/test/bridge.test.ts
 tools/subagent-bridge/test/cli.test.ts
 tools/subagent-bridge/test/codex.test.ts
 tools/subagent-bridge/test/commands.test.ts
+tools/subagent-bridge/test/connect.test.ts
 tools/subagent-bridge/test/core.mjs
 tools/subagent-bridge/test/dev-install.test.ts
 tools/subagent-bridge/test/devin-provider.test.ts
@@ -92,15 +91,13 @@ tools/subagent-bridge/test/native-delegation.test.ts
 tools/subagent-bridge/test/native-guard.test.ts
 tools/subagent-bridge/test/no-pi.test.ts
 tools/subagent-bridge/test/openrouter.test.ts
-tools/subagent-bridge/test/owner-client-native.test.ts
-tools/subagent-bridge/test/owner.test.ts
+tools/subagent-bridge/test/owner-effect.test.ts
 tools/subagent-bridge/test/pi-port.test.ts
 tools/subagent-bridge/test/pi-supervisor.test.ts
 tools/subagent-bridge/test/policy.test.ts
 tools/subagent-bridge/test/runtime-contract.mjs
 tools/subagent-bridge/test/scope.test.ts
 tools/subagent-bridge/test/sdk-worker.test.ts
-tools/subagent-bridge/test/server.test.ts
 tools/subagent-bridge/test/session.test.ts
 tools/subagent-bridge/test/snapshot-parity.test.ts
 tools/subagent-bridge/test/suite-isolation.mjs
@@ -112,15 +109,9 @@ tools/subagent-bridge/test/worker-env.test.ts
 tools/subagent-bridge/test/worker-fixtures.ts
 tools/subagent-bridge/test/worktree-lease.test.ts
 
-# port, slice 5: FX pin qualification and the live cache re-measurement
+# port, slice 5: FX pin qualification
 tools/subagent-bridge/experiment/fx/bridge-pilot.mjs
 tools/subagent-bridge/experiment/fx/bridge.ts
-tools/subagent-bridge/experiment/fx/cache-cli.test.mjs
-tools/subagent-bridge/experiment/fx/cache-live.mjs
-tools/subagent-bridge/experiment/fx/cache-live.test.mjs
-tools/subagent-bridge/experiment/fx/cache-prefix.mjs
-tools/subagent-bridge/experiment/fx/cache-prefix.test.mjs
-tools/subagent-bridge/experiment/fx/cache-runtime.mjs
 tools/subagent-bridge/experiment/fx/live-pilot.mjs
 tools/subagent-bridge/experiment/fx/pilot.ts
 tools/subagent-bridge/experiment/fx/pin.mjs
@@ -134,9 +125,6 @@ tools/code-mode/bench/pi_live.mjs
 tools/code-mode/bench/pi_stats.mjs
 tools/code-mode/bench/pi_workloads.mjs
 tools/code-mode/test_bench_pi.mjs
-tools/code-mode/test_pi_codemode.mjs
-tools/code-mode/test_pi_mail.mjs
-tools/code-mode/test_pi_subagents.mjs
 tools/pi/codex-api-guard.mjs
 tools/pi/codex-api-interactive-child-guard.mjs
 tools/pi/codex-api-interactive-guard.mjs
@@ -157,10 +145,6 @@ tools/code-mode/bench/fx_bench.mjs
 tools/code-mode/bench/fx_harness.mjs
 tools/code-mode/bench/fx_mcp_fixture.mjs
 tools/code-mode/bench/fx_workloads.mjs
-tools/code-mode/fx_checks.mjs
-
-# port: loopback model server for the swarm test
-tools/swarm/tests/model.mjs
 
 # host: extensions that Pi loads
 dotfiles/base/.pi/agent/extensions/agent-mail.js
@@ -175,26 +159,12 @@ dotfiles/base/.pi/agent/extensions/shell-rule.js
 # host: extension that omp loads
 dotfiles/base/.omp/agent/extensions/shell-rule.js
 
-# host: tests that call a Pi extension through its JavaScript API
-dotfiles/pi-disk-pressure-test.mjs
-dotfiles/pi-git-guard-test.mjs
-dotfiles/pi-provider-switches-test.mjs
-tools/mail/pi-wakeup.mjs
+# host: loads one Pi extension for the XSH tests, which hold every expectation
+tools/pi/extension-host.mjs
 
-# host: actions/github-script modules and their tests
-.github/scripts/pnpm-release.mts
-.github/scripts/pnpm-release.test.mts
-.github/scripts/usr-hook-release.mts
-.github/scripts/usr-hook-release.test.mts
+# host: holds a Pi SDK session for an XSH parent, and keeps a fixture's fetch on loopback; XSH holds the model, workloads and expectations
+tools/pi/loopback-only.mjs
+tools/pi/sdk-host.mjs
 
 # host: page script the skill tells an agent to evaluate in a browser
 dotfiles/base/.agents/skills/refactor-dashboard-ui/references/text-fit.js
-
-# vendored: instabox upstream skill scripts, which document Node as their runtime
-dotfiles/base/.agents/skills/instabox-basic-setup/scripts/content.mjs
-dotfiles/base/.agents/skills/instabox-basic-setup/scripts/lib.mjs
-dotfiles/base/.agents/skills/instabox-basic-setup/scripts/plan.mjs
-dotfiles/base/.agents/skills/instabox-basic-setup/scripts/push.mjs
-dotfiles/base/.agents/skills/instabox-basic-setup/scripts/scan.mjs
-dotfiles/base/.agents/skills/instabox-move-repo/scripts/history.mjs
-dotfiles/base/.agents/skills/instabox-move-repo/scripts/repo-files.mjs

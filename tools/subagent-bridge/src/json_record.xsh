@@ -79,3 +79,13 @@ export pure tail(value: Str, limit: Int) -> Str {
 export proc iso(epoch_ms: Int) -> Result[Str, Error] {
   time.format_ms(epoch_ms, "%Y-%m-%dT%H:%M:%S.%3NZ", utc: true)
 }
+
+## A random identifier in the form of a version 4 UUID, as records and owners use it.
+export proc uuid() -> Result[Str, Error] {
+  let raw = random.secure_bytes(16)?
+  let octets = [raw.byte_at(index) ?? 0 for index in range(16)]
+  let versioned = [if index == 6 { octets[index].bit_and(15).bit_or(64) } else if index == 8 { octets[index].bit_and(63).bit_or(128) } else { octets[index] }
+                   for index in range(16)]
+  let hex = bytes.from_ints(versioned)?.hex()
+  Ok(f"{hex[0..8]}-{hex[8..12]}-{hex[12..16]}-{hex[16..20]}-{hex[20..32]}")
+}

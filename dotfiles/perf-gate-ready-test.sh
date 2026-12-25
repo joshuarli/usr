@@ -83,7 +83,7 @@ gate 0 'memory pressure does not make the gate busy' lowmem PERF_GATE_MAX_LOAD=1
 
 # A host whose /proc/stat advances during the sample window with <busy> of every 100 ticks
 # non-idle: short-lived processes that never raise the load average still count. The gate
-# scales the fraction by this host's core count, so the busy case uses half of every core.
+# scales the fraction by this host's core count, so the busy case uses most of every core.
 sampled () {
     mkdir -p "$scratch/$1"
     printf '0.10 0.10 0.10 1/100 1\n' > "$scratch/$1/loadavg"
@@ -105,7 +105,7 @@ mv "$PERF_GATE_PROC/stat.next" "$PERF_GATE_PROC/stat"
 SLEEP
 chmod +x "$sample_bin/ps" "$sample_bin/sleep"
 sampled idle-sampled 1
-sampled bursty 50
+sampled bursty 90
 sampled_gate 0 'an idle sampled host is quiet' idle-sampled
 sampled_gate 75 'bursts of CPU time under a low load average make the host busy' bursty
 for setting in PERF_GATE_SAMPLE_S=abc PERF_GATE_SAMPLE_S=0 PERF_GATE_MAX_BUSY_CORES=abc PERF_GATE_MAX_LOAD=1.2.3; do

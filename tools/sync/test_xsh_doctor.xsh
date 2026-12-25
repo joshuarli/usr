@@ -49,6 +49,7 @@ const CORE = "XshDoctorTests.test_core_follows_the_pi_switch"
 const TABLES = "XshDoctorTests.test_codex_configuration_tables"
 const CODEX_LAUNCHER = "XshDoctorTests.test_codex_bridge_needs_its_launcher"
 const GROK = "XshDoctorTests.test_grok_isolation_reads_the_configured_values"
+const RIVER = "XshDoctorTests.test_river_settings_and_daemon_shell_are_checked"
 const MAIL = "XshDoctorTests.test_mail_registered_and_unregistered"
 const OPENCODE = "XshDoctorTests.test_opencode_bridge_registered_and_absent"
 const CAPABILITIES = "XshDoctorTests.test_capability_warnings_and_unreadable_inventories"
@@ -600,6 +601,27 @@ proc grok_isolation_reads_the_configured_values(c: xp.Case) -> Result[Unit, Erro
   xp.lacks("grok off", doctor(c)?.out, "Grok")
 }
 
+proc river_settings_and_daemon_shell_are_checked(c: xp.Case) -> Result[Unit, Error] {
+  start(c)?
+  xp.lacks("no River", doctor(c)?.out, "River Pilot")?
+  let settings = "home/.config/river-pilot/config.toml"
+  let agent = "home/Library/LaunchAgents/ai.river.pilot.daemon.plist"
+  let pinned = "defaultModel = \"river/deepseek-ai/DeepSeek-V4.1-Flash-1214\"\ndefaultEffort = \"max\"\nupdateChannel = \"main\"\n\n[review]\nmodel = \"river/deepseek-ai/DeepSeek-V4.1-Flash-1214\"\n\n[worktrees]\nlocation = \"managed\"\n"
+  let environment = "<key>EnvironmentVariables</key>\n<dict>\n\t<key>PATH</key>\n\t<string>/bin</string>\n"
+  let _ = put(c, settings, pinned)?
+  let _ = put(c, agent, environment + "\t<key>SHELL</key>\n\t<string>/bin/zsh</string>\n</dict>\n")?
+  let matching = doctor(c)?
+  says("matching", matching, "ok: River Pilot model, effort and worktree settings match")?
+  says("shell", matching, "ok: River Pilot daemon finds tools through zsh")?
+  let _ = put(c, settings, pinned.replace("\"max\"", with: "\"xhigh\"").replace("[review]", with: "[other]"))?
+  let _ = put(c, agent, environment + "</dict>\n")?
+  let drifted = doctor(c)?
+  says("drifted", drifted, "problem: River Pilot config.toml differs in defaultEffort, review.model; run:")?
+  says("no shell", drifted, "problem: River Pilot daemon has no SHELL=/bin/zsh")?
+  let _ = put(c, settings, "not toml [")?
+  says("unreadable", doctor(c)?, "problem: River Pilot config.toml differs in defaultEffort, defaultModel, review.model, worktrees.location")
+}
+
 proc mail_registered_and_unregistered(c: xp.Case) -> Result[Unit, Error] {
   start(c)?
   switch(c, {pi: false, codex: false, claude: true})?
@@ -841,7 +863,7 @@ proc cases() -> Result[List[Str], Error] {
   Ok(if darwin()? { found } else { found + [ALPINE] })
 }
 
-const REPLAY_CASES = [CORRUPTED, GITHUB_LOGIN, GROK]
+const REPLAY_CASES = [CORRUPTED, GITHUB_LOGIN, GROK, RIVER]
 
 proc dispatch(c: xp.Case) -> Result[Unit, Error] {
   match c.name {
@@ -864,6 +886,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "XshDoctorTests.test_codex_configuration_tables" => codex_configuration_tables(c)
     "XshDoctorTests.test_codex_bridge_needs_its_launcher" => codex_bridge_needs_its_launcher(c)
     "XshDoctorTests.test_grok_isolation_reads_the_configured_values" => grok_isolation_reads_the_configured_values(c)
+    "XshDoctorTests.test_river_settings_and_daemon_shell_are_checked" => river_settings_and_daemon_shell_are_checked(c)
     "XshDoctorTests.test_mail_registered_and_unregistered" => mail_registered_and_unregistered(c)
     "XshDoctorTests.test_opencode_bridge_registered_and_absent" => opencode_bridge_registered_and_absent(c)
     "XshDoctorTests.test_capability_warnings_and_unreadable_inventories" => capability_warnings_and_unreadable_inventories(c)

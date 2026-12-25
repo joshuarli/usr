@@ -24,7 +24,7 @@ name=$1
 shift
 case $name in
     offline|untrusted|attacks) set -- "$root" "$@" ;;
-    agent) ;;
+    agent|model) ;;
     *) printf 'swarm test: unknown test %s\n' "$name" >&2; exit 2 ;;
 esac
 exec sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$here/$name.xsh" -- "$@"

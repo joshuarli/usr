@@ -105,6 +105,7 @@ export const SERVER_FILES = [
   "host/alpine/packages.txt",
   "host/alpine/tools-server.txt",
   "host/alpine/config/clang.cfg",
+  "host/alpine/config/lid-close",
   "host/alpine/config/power-policy.start",
   "host/alpine/config/profile.sh",
   "host/alpine/config/sudo",

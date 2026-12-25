@@ -19,6 +19,7 @@ positional arguments:
 
 options:
   -h, --help  show this help message and exit
+  --version   print the name and version
   --model MODEL
               direct OpenAI model ID; default gpt-6.2-sol
   --effort {off,minimal,low,medium,high,xhigh,max}

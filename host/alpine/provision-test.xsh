@@ -117,7 +117,7 @@ proc graph_shape(rig: Rig) -> Result[Unit, Error] {
   for name in ["packages", "sysctl", "boot-config", "cpu-policy", "kernel-modules", "tools", "tailscale", "sudo-shim", "ctrs"] {
     expect(name in server, f"server graph lacks {name}")?
   }
-  for name in ["desktop-packages", "dwl", "ghostty", "seat", "bridge"] {
+  for name in ["desktop-packages", "dwl", "ghostty", "seat", "bridge", "lid"] {
     expect(name not in server, f"server graph has desktop task {name}")?
   }
   print "ok: the server graph has no desktop tasks"
@@ -290,9 +290,15 @@ proc check_before_change(rig: Rig) -> Result[Unit, Error] {
   state.mkdir()?
   let one = scripted(clean, "first", [], f"{state}/first")?
   let two = scripted(clean, "later", ["first"], f"{state}/later")?
-  expect(prov_cli.apply_with(quiet, [two, one], false)? == 0, "a clean plan must exit 0")?
+  let updates = fp"{clean.dir}/rc-update.log"
+  fake(clean, "rc-update", f"echo \"$*\" >> '{updates}'\n")?
+  expect(env (path_with(clean)?) { prov_cli.apply_with(quiet, [two, one], false)? }? == 0, "a clean plan must exit 0")?
   same_list("applied order", applied_names(clean)?, ["first", "later"])?
   print "ok: a clean plan applies in dependency order"
+  same_list("OpenRC's cache rebuilds", lines_of(updates.display())?, ["-u"])?
+  expect(env (path_with(clean)?) { prov_cli.apply_with(quiet, [two, one], false)? }? == 0, "a current host must exit 0")?
+  same_list("rebuilds after a run without changes", lines_of(updates.display())?, ["-u"])?
+  print "ok: a run that changed something rebuilds OpenRC's dependency cache once"
   Ok()
 }
 
@@ -583,14 +589,17 @@ proc udev_manages_devices(rig: Rig) -> Result[Unit, Error] {
 
   fp"{running}/udev".remove()?
   let stopped = udev_state(box, c)?
-  expect(!stopped.current and stopped.detail == "udev is not running", f"a stopped udev must fail: {stopped.detail}")?
+  expect(!stopped.current and stopped.detail == "udev is not running: udevd runs as 123, but OpenRC does not count it as started", f"a stopped udev must fail: {stopped.detail}")?
   let verified = udev_state(box, c, true)?
-  expect(!verified.current and verified.detail == "udev is not running", f"verify must fail on a stopped udev: {verified.detail}")?
+  expect(!verified.current and verified.detail == stopped.detail, f"verify must fail on a stopped udev: {verified.detail}")?
   fp"{running}/udev".write("")?
 
   comm.write("other\n")?
   let dead = udev_state(box, c)?
-  expect(!dead.current and dead.detail == "udev is not running", f"a dead udevd must fail: {dead.detail}")?
+  expect(!dead.current and dead.detail == "udev is not running: process 123 is other", f"a reused udevd PID must fail: {dead.detail}")?
+  comm.remove()?
+  let gone = udev_state(box, c)?
+  expect(!gone.current and gone.detail == "udev is not running: process 123 is gone", f"a dead udevd must fail: {gone.detail}")?
   comm.write("udevd\n")?
 
   fp"{running}/udev-trigger".remove()?
@@ -1510,7 +1519,7 @@ const GOLDEN_SERVER = ["apk-index", "doas", "github-key", "install-mode", "packa
                        "experimental-cgroup", "clang-config", "mold-link", "kernel-modules", "boot-config", "tools", "sysctl", "login-hook", "tailscale"]
 const GOLDEN_DESKTOP = ["apk-index", "doas", "github-key", "install-mode", "packages", "sudo-shim", "dotfiles", "cpu-policy", "rustup", "ctrs",
                         "experimental-cgroup", "clang-config", "mold-link", "kernel-modules", "boot-config", "desktop-packages", "tools", "sysctl", "udev", "dwl", "ghostty", "helium",
-                        "volume", "home-session", "home-runtime", "login-hook", "bridge", "home-runtime-conf", "seat", "tailscale"]
+                        "volume", "home-session", "home-runtime", "login-hook", "lid", "bridge", "home-runtime-conf", "seat", "tailscale"]
 
 proc graph_order_matches_graphlib(rig: Rig) -> Result[Unit, Error] {
   for arch in ["x86_64", "aarch64"] {
@@ -1525,6 +1534,54 @@ proc graph_order_matches_graphlib(rig: Rig) -> Result[Unit, Error] {
   for name in ["openssh", "tmux", "tailscale", "git"] { expect(name in specs, f"a control-plane host lacks {name}")? }
   print "ok: a control-plane host has nothing to build or run containers with"
   Ok()
+}
+
+proc lid_suspends(rig: Rig) -> Result[Unit, Error] {
+  let box = sand(rig, "lid")?
+  let home = fp"{box.dir}/home"
+  let c = {...context(rig, box.root, "desktop", "x86_64")?, user: prov_sys.Account(name: "josh", uid: 1000, gid: 1000, home: home)}
+  let t = dag.task("lid", [], "lid", [])
+  let level = fp"{box.dir}/default"
+  let started = fp"{box.dir}/started"
+  fake(box, "rc-update", f"case $1 in show) cat '{level}' 2>/dev/null ;; add) echo \"$2 | $3\" > '{level}' ;; esac\nexit 0\n")?
+  fake(box, "rc-service", f"if [ \"$2\" = status ]; then [ -e '{started}' ]; exit; fi\n: > '{started}'\n")?
+  env (path_with(box)?) {
+    let bare = prov_tasks.probe_of(c, t)?
+    expect(bare.current and bare.detail == "no lid", "a machine without a lid was given a lid handler")?
+
+    fp"{box.root}/sys/bus/acpi/devices/PNP0C0D:00".mkdir(parents: true)?
+    expect(!prov_tasks.probe_of(c, t)?.current, "a lid without zzz is current")?
+    fp"{home}/.local/bin".mkdir(parents: true)?
+    fp"{home}/.local/bin/zzz".write("#!/bin/sh\necho first\n", 0o711)?
+    prov_tasks.apply_of(c, t)?
+    let done = prov_tasks.probe_of(c, t)?
+    expect(done.current, f"the lid is not current after it was applied: {done.detail}")?
+    expect(started.exists()?, "acpid was not started")?
+    same("the runlevel of acpid", level.read_text()?.trim(), "acpid | default")?
+    let handler = fp"{box.root}/etc/acpi/LID/00000080"
+    same("the mode of the handler", f"{mode_of(handler.display())?}", f"{0o755}")?
+
+    fp"{home}/.local/bin/zzz".write("#!/bin/sh\necho second\n", 0o711)?
+    expect(!prov_tasks.probe_of(c, t)?.current, "an older copy of zzz is current")?
+    prov_tasks.apply_of(c, t)?
+    same("the copy of zzz", fp"{box.root}/usr/local/sbin/zzz".read_text()?, "#!/bin/sh\necho second\n")?
+    print "ok: a laptop suspends with a root-owned copy of the user's zzz, and a machine without a lid is left alone"
+
+    let calls = fp"{box.dir}/calls"
+    fp"{box.root}/usr/local/sbin/zzz".write(f"#!/bin/sh\necho \"$0 $*\" >> '{calls}'\n", 0o755)?
+    let moved = fp"{box.dir}/lid-close"
+    moved.write(handler.read_text()?.replace("/proc/acpi", with: f"{box.root}/proc/acpi").replace("/usr/local/sbin", with: f"{box.root}/usr/local/sbin"), 0o755)?
+    let state = fp"{box.root}/proc/acpi/button/lid/LID/state"
+    fp"{box.root}/proc/acpi/button/lid/LID".mkdir(parents: true)?
+    state.write("state:      open\n")?
+    same("the result with an open lid", f"{exec(box.dir, [moved.display()])?.code}", "0")?
+    expect(!(calls.exists()?), "a lid that was opened again suspended the machine")?
+    state.write("state:      closed\n")?
+    same("the result with a closed lid", f"{exec(box.dir, [moved.display()])?.code}", "0")?
+    same("what a closed lid runs", calls.read_text()?.trim(), f"{box.root}/usr/local/sbin/zzz -z")?
+    print "ok: closing the lid runs zzz to suspend to memory, unless the lid is open again"
+    Ok()
+  }
 }
 
 proc executor_matches_buildlib(rig: Rig) -> Result[Unit, Error] {
@@ -1731,6 +1788,7 @@ proc suite(rig: Rig) -> Result[List[Str], Error] {
   failed = note(failed, "experimental cgroup mount", experimental_cgroup_mount(rig))
   failed = note(failed, "experimental cgroup task", experimental_cgroup_task(rig))
   failed = note(failed, "mold link task", mold_link_task(rig))
+  failed = note(failed, "lid", lid_suspends(rig))
   failed = note(failed, "launcher install", launcher_install(rig))
   failed = note(failed, "reserving control plane", reserving_control_plane(rig))
   failed = note(failed, "ctrs protection", ctrs_protection(rig))

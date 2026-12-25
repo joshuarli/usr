@@ -11,6 +11,7 @@ const OPENCODE_PREFIX = "sync: OpenCode worker bridge: "
 const MAIL_PREFIX = "sync: agent-mail: "
 const CLAUDE_PREFIX = "sync: Claude worker bridge: "
 const PI_PREFIX = "sync: Pi worker bridge: "
+const LAUNCHER = "/dotfiles/base/.local/bin/subagent-bridge"
 const STRIP_TYPES = "--experimental-strip-types"
 const OPENCODE_SCHEMA = "https://opencode.ai/config.json"
 const LEGACY_TREES = ["agent-intercom-claude", "agent-intercom-codex", "agent-intercom-opencode"]
@@ -340,6 +341,12 @@ pure known_servers(root: Str, home: Str) -> List[Str] {
     known = known.push(normalized(owner + "/usr/tools/pi-subagent-bridge/src/server.ts"))
   }
   known
+}
+
+pure known_launchers(root: Str, home: Str) -> List[Str] {
+  let base = normalized(home)
+  let username = basename(base)
+  [normalized(root + LAUNCHER), @[normalized(owner + "/usr" + LAUNCHER) for owner in [base, normalized("/Users/" + username), normalized("/home/" + username)]]]
 }
 
 proc owned_entry(ctx: OpencodeEnv, found: List[sync_json_text.Token], at: Int) -> Result[Bool, Error] {
@@ -937,8 +944,8 @@ pure worker_owner(ctx: WorkerEnv, worker: Worker) -> Path {
   Path(normalized(base + "/sync/" + worker.owner))
 }
 
-pure worker_server(ctx: WorkerEnv) -> Str {
-  normalized(ctx.root + "/tools/subagent-bridge/src/server.ts")
+pure worker_launcher(ctx: WorkerEnv) -> Str {
+  normalized(ctx.root + LAUNCHER)
 }
 
 proc managed_node(ctx: WorkerEnv) -> Str? {
@@ -953,16 +960,15 @@ proc managed_node(ctx: WorkerEnv) -> Str? {
   null
 }
 
-proc desired_entry(worker: Worker, node: Str, server: Str) -> List[sync_json_text.Token] {
+proc desired_entry(worker: Worker, launcher: Str) -> List[sync_json_text.Token] {
   let open = sync_json_text.Token(kind: "{", text: "{")
   let colon = sync_json_text.Token(kind: ":", text: ":")
   let comma = sync_json_text.Token(kind: ",", text: ",")
   var out = [open]
   if worker.claude { out = out + sync_json_text.string("type") + [colon] + sync_json_text.string("stdio") + [comma] }
-  out = out + sync_json_text.string("command") + [colon] + sync_json_text.string(node) + [comma]
+  out = out + sync_json_text.string("command") + [colon] + sync_json_text.string(launcher) + [comma]
   out = out + sync_json_text.string("args") + [colon, sync_json_text.Token(kind: "[", text: "[")]
-  out = out + sync_json_text.string(STRIP_TYPES) + [comma] + sync_json_text.string(server)
-  out + [sync_json_text.Token(kind: "]", text: "]"), sync_json_text.Token(kind: "}", text: "}")]
+  out + sync_json_text.string("mcp") + [sync_json_text.Token(kind: "]", text: "]"), sync_json_text.Token(kind: "}", text: "}")]
 }
 
 proc fingerprint_of(entry: List[sync_json_text.Token]) -> Result[Str, Error] {
@@ -980,7 +986,7 @@ proc save_owner(ctx: WorkerEnv, worker: Worker, entry: List[sync_json_text.Token
   publish(owner, "{\"fingerprint\": \"" + fingerprint_of(entry)? + "\", \"schema\": 1}\n", 384)
 }
 
-proc matches_desired(found: List[sync_json_text.Token], at: Int, worker: Worker, node: Str, server: Str) -> Bool {
+proc matches_desired(found: List[sync_json_text.Token], at: Int, worker: Worker, launcher: Str) -> Bool {
   return false when found[at].kind != "{"
   let members = sync_json_text.members(found, at)
   return false when members.len() != (if worker.claude { 3 } else { 2 })
@@ -989,11 +995,23 @@ proc matches_desired(found: List[sync_json_text.Token], at: Int, worker: Worker,
     return false when !is_text(found, kind, "stdio")
   }
   let command = if let value = sync_json_text.lookup(found, at, "command") { value } else { return false }
-  return false when !is_text(found, command, node)
+  return false when !is_text(found, command, launcher)
   let args = if let value = sync_json_text.lookup(found, at, "args") { value } else { return false }
   return false when found[args].kind != "["
   let parts = items(found, args)
-  parts.len() == 2 and is_text(found, parts[0], STRIP_TYPES) and is_text(found, parts[1], server)
+  parts.len() == 1 and is_text(found, parts[0], "mcp")
+}
+
+proc registered_program(found: List[sync_json_text.Token], command: Int, parts: List[Int]) -> Str? {
+  if parts.len() == 1 and is_text(found, parts[0], "mcp") {
+    let launcher = found[command].text
+    return if launcher.starts_with("/") and launcher.ends_with(LAUNCHER) { launcher } else { null }
+  }
+  return null when basename(found[command].text) != "node" or parts.len() != 2 or !is_text(found, parts[0], STRIP_TYPES)
+  return null when found[parts[1]].kind != "str"
+  let server = found[parts[1]].text
+  let bridge = server.ends_with("/tools/subagent-bridge/src/server.ts") or server.ends_with("/tools/pi-subagent-bridge/src/server.ts")
+  if server.starts_with("/") and bridge { server } else { null }
 }
 
 proc worker_owned(ctx: WorkerEnv, worker: Worker, found: List[sync_json_text.Token], at: Int) -> Result[Bool, Error] {
@@ -1004,22 +1022,17 @@ proc worker_owned(ctx: WorkerEnv, worker: Worker, found: List[sync_json_text.Tok
     }
   }
   let command = if let value = sync_json_text.lookup(found, at, "command") { value } else { return Ok(false) }
-  return Ok(false) when found[command].kind != "str" or basename(found[command].text) != "node"
+  return Ok(false) when found[command].kind != "str"
   let args = if let value = sync_json_text.lookup(found, at, "args") { value } else { return Ok(false) }
   return Ok(false) when found[args].kind != "["
-  let parts = items(found, args)
-  return Ok(false) when parts.len() != 2 or !is_text(found, parts[0], STRIP_TYPES)
-  return Ok(false) when found[parts[1]].kind != "str"
-  let server = found[parts[1]].text
-  return Ok(false) when !server.starts_with("/")
-  return Ok(false) when !(server.ends_with("/tools/subagent-bridge/src/server.ts") or server.ends_with("/tools/pi-subagent-bridge/src/server.ts"))
+  let program = if let value = registered_program(found, command, items(found, args)) { value } else { return Ok(false) }
   if let variables = sync_json_text.lookup(found, at, "env") {
     return Ok(false) when truthy(found, variables)
   }
   for member in sync_json_text.members(found, at) {
     return Ok(false) when member.key not in (if worker.claude { ["type", "command", "args", "env"] } else { ["command", "args", "env"] })
   }
-  return Ok(true) when server in known_servers(ctx.root, ctx.home)
+  return Ok(true) when program in known_servers(ctx.root, ctx.home) + known_launchers(ctx.root, ctx.home)
   let recorded = worker_owner_record(ctx, worker)?
   if let fingerprint = recorded {
     return Ok(fingerprint == bytes.from_text(compact(found, at)?).sha256().hex())
@@ -1077,9 +1090,8 @@ proc worker_run(ctx: WorkerEnv, worker: Worker, requested: Str, core: Bool) -> R
   let servers = sync_json_text.lookup(found, 0, "mcpServers")
   let previous = entry_of(found, servers, BRIDGE)
   let legacy = entry_of(found, servers, LEGACY_BRIDGE)
-  let node = managed_node(ctx)
-  let server = worker_server(ctx)
-  let desired = desired_entry(worker, node ?? "node", server)
+  let launcher = worker_launcher(ctx)
+  let desired = desired_entry(worker, launcher)
   if let at = previous {
     return Err(die(f"{BRIDGE} already names a different MCP server; leaving it unchanged")) when !worker_owned(ctx, worker, found, at)?
   }
@@ -1099,7 +1111,7 @@ proc worker_run(ctx: WorkerEnv, worker: Worker, requested: Str, core: Bool) -> R
     }
     if action == "install" { action = "remove" }
   }
-  let current = if let at = previous { matches_desired(found, at, worker, node ?? "node", server) } else { false }
+  let current = if let at = previous { matches_desired(found, at, worker, launcher) } else { false }
   if action == "plan" {
     if legacy != null { note(f"MCP: migrate owned {LEGACY_BRIDGE} to {BRIDGE}")? }
     if !core and !dependency_current(ctx)? { note("OFFLINE: link vendored Pi SDK and extensions")? }
@@ -1127,22 +1139,21 @@ proc worker_run(ctx: WorkerEnv, worker: Worker, requested: Str, core: Bool) -> R
   }
   return Err(die(f"usage: {worker.script} {{plan|check|install|remove}} [--core]")) when action != "install"
   if !core { install_dependency(ctx)? }
-  let located = if let found_node = managed_node(ctx) { found_node } else { return Err(die("Node.js is missing")) }
-  let entry = desired_entry(worker, located, server)
-  if !(if let at = previous { matches_desired(found, at, worker, located, server) } else { false }) or legacy != null {
+  return Err(die("Node.js is missing")) when managed_node(ctx) == null
+  if !current or legacy != null {
     if legacy != null { found = sync_json_text.remove_member(found, sync_json_text.lookup(found, 0, "mcpServers") ?? 0, LEGACY_BRIDGE) }
     if let present = sync_json_text.lookup(found, 0, "mcpServers") {
-      found = sync_json_text.set_member(found, present, BRIDGE, entry)
+      found = sync_json_text.set_member(found, present, BRIDGE, desired)
     } else {
       let open = sync_json_text.Token(kind: "{", text: "{")
       let colon = sync_json_text.Token(kind: ":", text: ":")
-      let wrapped = [open] + sync_json_text.string(BRIDGE) + [colon] + entry + [sync_json_text.Token(kind: "}", text: "}")]
+      let wrapped = [open] + sync_json_text.string(BRIDGE) + [colon] + desired + [sync_json_text.Token(kind: "}", text: "}")]
       found = sync_json_text.set_member(found, 0, "mcpServers", wrapped)
     }
     worker_update(ctx, worker, found, document.original)?
     note(f"sync: registered {BRIDGE} for {worker.registered}")?
   }
-  save_owner(ctx, worker, entry)
+  save_owner(ctx, worker, desired)
 }
 
 proc worker_result(worker: Worker, outcome: Result[Unit, Error]) -> Result[Unit, Error] {

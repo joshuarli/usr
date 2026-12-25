@@ -8,6 +8,9 @@ import { ADMITTING_PARENT_ENV } from "./session.ts"
 export const SHELL_RULE_PATH = fileURLToPath(new URL("../../../dotfiles/base/.pi/agent/extensions/shell-rule.js", import.meta.url))
 export const GIT_GUARD_PATH = fileURLToPath(new URL("../../../dotfiles/base/.pi/agent/extensions/git-execution-guard.js", import.meta.url))
 
+/** The user hook file FX workers run: it rewrites each shell command to run under sh emulation. */
+export const FX_HOOKS_PATH = fileURLToPath(new URL("../../../dotfiles/base/.fx/hooks.json", import.meta.url))
+
 /** Coordinator authority never enters scoped worker processes. */
 export function workerEnvironment(source: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...source, USR_SCOPED_WORKER: "1" }

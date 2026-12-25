@@ -75,7 +75,7 @@ function fakeDf(h: Host, free: number): void {
 function fakeCodex(h: Host): string {
   const marker = join(h.root, "codex.marker")
   writeFileSync(join(h.bin, "codex"), `#!/bin/sh
-printf '%s %s\\n' "$$" "$USR_SCOPED_WORKER" >${JSON.stringify(marker)}
+printf '%s %s\\n' "$PPID" "$USR_SCOPED_WORKER" >${JSON.stringify(marker)}
 printf '{"type":"thread.started","thread_id":"thread-1"}\\n{"type":"item.completed","item":{"type":"agent_message","text":"done"}}\\n{"type":"turn.completed"}\\n'
 `, { mode: 0o755 })
   return marker
@@ -85,7 +85,7 @@ function request(root: string) {
   return { directory: root, logDirectory: root, prompt: "work", selection: { model: "gpt-6.1-terra", effort: "high" }, access: { kind: "write" } } as const
 }
 
-test("a codex worker starts in its own budgeted leaf, keeping its process ID and environment", LEAF_START, async () => {
+test("a codex worker starts in its own budgeted leaf, under the process that records its exit", LEAF_START, async () => {
   const h = host()
   try {
     const marker = fakeCodex(h)
@@ -98,7 +98,7 @@ test("a codex worker starts in its own budgeted leaf, keeping its process ID and
     assert.ok(cgroup.startsWith(join(h.tree, "agent", "bridge-codex-")), cgroup)
     assert.equal(launched[launched.indexOf("--memory-max") + 1], WORKER_BUDGET.memoryMax)
     assert.equal(launched[launched.indexOf("--pids-max") + 1], String(WORKER_BUDGET.pidsMax))
-    assert.equal(readFileSync(marker, "utf8"), run.pid + " 1\n", "the worker kept the spawned PID and the worker environment")
+    assert.equal(readFileSync(marker, "utf8"), run.pid + " 1\n", "Codex is the child of the spawned PID, which records its exit, and has the worker environment")
     assert.deepEqual(readdirSync(join(h.root, "run", "agent-admit")), [], "the environment FIFO is gone")
     assert.deepEqual(readdirSync(h.root).filter(name => name.endsWith(".admitted")), [], "the ready marker is consumed")
   } finally { h.restore() }

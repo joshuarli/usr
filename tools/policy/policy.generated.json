@@ -763,9 +763,9 @@
         "openrouter": "unsupported"
       },
       "evidence": {
-        "claude": "tools/subagent-bridge/test/server.test.ts",
-        "codex": "tools/subagent-bridge/test/server.test.ts",
-        "pi": "tools/subagent-bridge/test/server.test.ts"
+        "claude": "dotfiles/bridge-mcp-test.xsh",
+        "codex": "dotfiles/bridge-mcp-test.xsh",
+        "pi": "dotfiles/bridge-mcp-test.xsh"
       }
     },
     {
@@ -882,9 +882,9 @@
         "openrouter": "unsupported"
       },
       "evidence": {
-        "claude": "tools/subagent-bridge/test/owner.test.ts",
-        "codex": "tools/subagent-bridge/test/owner.test.ts",
-        "pi": "tools/subagent-bridge/test/owner.test.ts"
+        "claude": "tools/subagent-bridge/test/hybrid.test.ts",
+        "codex": "tools/subagent-bridge/test/hybrid.test.ts",
+        "pi": "tools/subagent-bridge/test/hybrid.test.ts"
       }
     },
     {

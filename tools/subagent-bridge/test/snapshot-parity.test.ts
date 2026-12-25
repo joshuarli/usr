@@ -2,17 +2,19 @@
 import test, { after } from "node:test"
 import assert from "node:assert/strict"
 import { execFileSync, spawnSync } from "node:child_process"
-import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { isDeepStrictEqual } from "node:util"
-import { observeExecution, releaseOwnTerminalLease } from "../src/inspect.ts"
+import { observeExecution, processActivity, releaseOwnTerminalLease } from "../src/inspect.ts"
+import { persist } from "../src/native-delegation.ts"
 import { optionalPiAdapter } from "../src/optional-pi.ts"
+import { piPort } from "../src/pi-port.ts"
 import { processStartTime } from "../src/process-run.ts"
 import { decodeSession } from "../src/session.ts"
 import { claimWorktree, worktreeLeasePath } from "../src/worktree-lease.ts"
 import { bridgeFixture } from "./bridge-fixture.ts"
-import { ALL_HARNESSES } from "./harness-fixtures.ts"
+import { ALL_HARNESSES, startCodex } from "./harness-fixtures.ts"
 import { CODEX_PIN, PI_MODEL, Scratch, codexResultLines, git, inspectStored, realDeps, toolQueued, writeLog, type Repo } from "./worker-fixtures.ts"
 
 type Json = Record<string, unknown>
@@ -223,6 +225,50 @@ test("both readers agree on Codex runs", async () => {
   lanes.codex("scout", gone, codexResultLines("success", {}), { tier: "scout", scope: { ...(lanes.session().scope as Json), writable_paths: [] } })
   lanes.codex("no worktree", gone, codexResultLines("success", {}), { cwd: join(scratch.path, "absent") })
   await assertSame(lanes)
+})
+
+test("only what Codex itself runs counts as its tool, so a silent Codex is stalled", async () => {
+  const lanes = new Lanes(), started: number[] = [], path = process.env.PATH, codex = join(scratch.path, "codex-bin")
+  mkdirSync(codex)
+  execFileSync("mkfifo", [join(codex, "never")])
+  async function lane(label: string, body: string, ready: (pid: number, log: string) => boolean): Promise<string> {
+    writeFileSync(join(codex, "codex"), "#!/bin/sh\necho started\n" + body + "\n", { mode: 0o755 })
+    process.env.PATH = codex + ":" + path
+    const run = startCodex({ directory: lanes.repo.cwd, logDirectory: lanes.repo.directory, prompt: "do work", selection: CODEX_PIN, access: { kind: "write" } })
+    process.env.PATH = path
+    started.push(run.pid)
+    for (let tries = 0; !ready(run.pid, readFileSync(run.output, "utf8")); tries++) {
+      assert.ok(tries < 500, label + " did not start")
+      await new Promise(resolve => setTimeout(resolve, 20))
+    }
+    const id = lanes.add(label, lanes.session({ execution: { kind: "process", executor: "codex", selection: CODEX_PIN, run } }))
+    const quiet = Math.floor(Date.now() / 1000) - 3 * 3600
+    for (const file of [run.output, run.errors, join(lanes.repo.directory, id + ".json")]) utimesSync(file, quiet, quiet)
+    return id
+  }
+  try {
+    const silent = await lane("no child", `read -r line < ${join(codex, "never")}`, (_pid, log) => log.includes("started"))
+    const busy = await lane("a child", "sleep 60 &\nwait", pid => processActivity(pid)?.command === "sleep 60")
+    const listed: any[] = await assertSame(lanes)
+    assert.equal(listed.find(entry => entry.id === silent).tool, null)
+    assert.equal(listed.find(entry => entry.id === busy).tool.command, "sleep 60")
+    const watched = spawnSync(join(checkout.root, launcher), ["watch", lanes.repo.root, silent, "1"], { encoding: "utf8", timeout: 20000 })
+    assert.match(watched.stdout, /^stalled: no executor output for 1[78]\d min/)
+    assert.equal(watched.status, 2)
+  } finally {
+    for (const pid of started) process.kill(-pid, "SIGKILL")
+  }
+})
+
+test("a Pi title and result cut inside a character leave every Pi session readable", async () => {
+  const lanes = new Lanes(), gone = await scratch.gone(), pi = piPort({ switches: ALL_HARNESSES })
+  const result = { state: "succeeded" as const, error: null, sessionFile: "s", runId: "r", usage: null }
+  lanes.pi("another session", gone, { ...result, text: "whole" })
+  persist(lanes.pi("a cut result", gone, undefined).output, { ...result, text: "cut \ud83d" })
+  const created = await pi.create({ cwd: lanes.repo.cwd, label: "cut \ud83d", readOnly: false, model: PI_MODEL })
+  lanes.add("a cut title", lanes.session({ execution: { kind: "pi", selection: PI_MODEL, session_id: created.id } }))
+  const listed: any[] = await assertSame(lanes)
+  assert.deepEqual(listed.map(entry => entry.execution_state), ["succeeded", "succeeded", "blocked_admission"])
 })
 
 test("both readers agree on FX runs and their damaged records", async () => {

@@ -8,6 +8,7 @@ type Ran = {code: Int, out: Str, err: Str}
 
 const USAGE = """
 usage: archive-branch BRANCH [--readme TEXT] [--push] FILE...
+       archive-branch -h | --version
 
 Creates an orphan commit on BRANCH holding the given files (paths under
 .work/ keep that prefix) plus README.md from --readme, then refuses if any

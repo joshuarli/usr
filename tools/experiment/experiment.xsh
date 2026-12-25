@@ -145,7 +145,7 @@ proc parse(words: List[Str]) -> Parsed {
   while index < words.len() {
     let word = words[index]
     if word == "-h" or (word.starts_with("--h") and "--help".starts_with(word)) { return Show(help.MAIN_HELP) }
-    if word.starts_with("--v") and "--version".starts_with(word) { return Show(help.VERSION) }
+    if word.starts_with("--v") and "--version".starts_with(word) { return Show(help.version_text(unix.isatty(1))) }
     if word.starts_with("-") and word != "-" { index += 1; continue }
     if !(word in COMMANDS) {
       return fail("", f"argument command: invalid choice: '{word}' (choose from " + [f"'{name}'" for name in COMMANDS].join(separator: ", ") + ")")

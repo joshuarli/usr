@@ -1639,6 +1639,11 @@ proc claude_and_codex_hooks_surface_mail(rig: Rig) -> Result[Unit, Error] {
   Ok(())
 }
 
+type PiMail = {customType: Str, content: Str}
+type PiMessage = {message: PiMail}
+type PiStep = {value: Any, exec: List[Any]}
+type PiReport = {events: List[Str], steps: List[PiStep]}
+
 proc pi_extension_and_opencode_poll_wakeup(rig: Rig) -> Result[Unit, Error] {
   enroll_rig(rig)?
   let hub = start_hub(rig)?
@@ -1652,9 +1657,17 @@ proc pi_extension_and_opencode_poll_wakeup(rig: Rig) -> Result[Unit, Error] {
   if node != "" {
     var overlay = rig_overlay(rig, "recipient")
     overlay["PATH"] = f"{bin.display()}:{env.get_or("PATH", "/usr/bin:/bin")?}"
-    let ran = xsh_test.exec(["node", (source / "tools/mail/pi-wakeup.mjs").display(), (source / "dotfiles/base/.pi/agent/extensions/agent-mail.js").display()], source, overlay: overlay, input: "", limit: 60s)?
+    let turns: List[Any] = [{event: "before_agent_start"}, {event: "before_agent_start"}, {event: "before_agent_start", env: {USR_SCOPED_WORKER: "1"}}]
+    let ran = xsh_test.exec(["node", (source / "tools/pi/extension-host.mjs").display(), (source / "dotfiles/base/.pi/agent/extensions/agent-mail.js").display()], source, overlay: overlay, input: json.encode(turns)?, limit: 60s)?
     xsh_test.same_int(f"pi wakeup exit ({ran.err})", ran.code, 0)?
     xsh_test.same(f"pi wakeup stderr ({ran.out})", ran.err, "")?
+    let woken = json.decode(ran.out)?.require(PiReport)?
+    xsh_test.expect(woken.events == ["before_agent_start"], f"pi mail events: {woken.events.join(",")}")?
+    let first = woken.steps[0].value.require(PiMessage)?.message
+    xsh_test.same("pi mail type", first.customType, "usr-agent-mail")?
+    xsh_test.expect(regex.compile("^send from host/sender \\[[0-9a-f]{32}\\]: queued for pi$")?.matches(first.content), f"pi mail: {first.content}")?
+    xsh_test.expect(woken.steps[1].value == null, "pi repeats acknowledged mail")?
+    xsh_test.expect(woken.steps[2].value == null and woken.steps[2].exec.is_empty(), "a scoped pi worker checks mail")?
   }
   let opencode = json.decode((source / "dotfiles/base/.config/opencode/opencode.json").read_text()?)?.require(Map[Any])?
   let mcp_entry = opencode.get("mcp")?.require(Map[Any])?.get("servers")?.require(Map[Any])?.get("agent-mail")?.require(Map[Any])?

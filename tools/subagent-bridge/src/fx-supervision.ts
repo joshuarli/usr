@@ -1,5 +1,6 @@
 import { closeSync, openSync, readFileSync, readdirSync, readSync, renameSync, statSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
+import { jsonText } from "./scope.ts"
 
 export type ExhaustionWatch = { dir: string; retry_after_seconds: number }
 /** A spent provider allowance and when it returns, or null when the provider gave no time. */
@@ -77,6 +78,6 @@ export function secretEnvironment(base: NodeJS.ProcessEnv, files: Record<string,
 
 export function writeReceipt(output: string, receipt: Record<string, unknown>): void {
   const temporary = output + ".tmp"
-  writeFileSync(temporary, JSON.stringify(receipt), { mode: 0o600 })
+  writeFileSync(temporary, jsonText(receipt), { mode: 0o600 })
   renameSync(temporary, output)
 }

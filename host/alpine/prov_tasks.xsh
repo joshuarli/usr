@@ -726,6 +726,39 @@ proc power_apply(c: prov_sys.Context) -> Result[Unit, Error] {
   Ok()
 }
 
+pure lid_handler(c: prov_sys.Context) -> prov_sys.Managed {
+  sourced(c, "/etc/acpi/LID/00000080", 0o755, here_source(c, "config/lid-close"))
+}
+
+pure lid_zzz(c: prov_sys.Context) -> Path {
+  prov_sys.at(c, "/usr/local/sbin/zzz")
+}
+
+# acpid runs the handler as root, so it gets a copy that the user's own programs cannot replace.
+proc zzz_probe(c: prov_sys.Context) -> Result[prov_sys.Probe, Error] {
+  let copy = lid_zzz(c)
+  if !prov_sys.is_plain_file(copy)? { return Ok(prov_sys.verdict(false, f"{copy} is missing")) }
+  if copy.read_bytes()? != fp"{c.user.home}/.local/bin/zzz".read_bytes()? { return Ok(prov_sys.verdict(false, f"{copy} is another version of zzz")) }
+  if !prov_sys.root_owned(c, copy, 0o755)? { return Ok(prov_sys.verdict(false, f"{copy} needs root ownership and mode 0755")) }
+  Ok(prov_sys.verdict(true, "zzz"))
+}
+
+proc lid_probe(c: prov_sys.Context) -> Result[prov_sys.Probe, Error] {
+  if prov_sys.at(c, "/sys/bus/acpi/devices").glob("PNP0C0D:*")?.is_empty() { return Ok(prov_sys.verdict(true, "no lid")) }
+  if !prov_sys.is_file(fp"{c.user.home}/.local/bin/zzz")? { return Ok(prov_sys.verdict(false, "zzz is not installed")) }
+  Ok(prov_sys.combined([
+    zzz_probe(c)?,
+    prov_sys.managed_probe(c, lid_handler(c))?,
+    prov_sys.service_probe(c, "acpid", "default", true)?,
+  ]))
+}
+
+proc lid_apply(c: prov_sys.Context) -> Result[Unit, Error] {
+  prov_sys.write_atomic(c, lid_zzz(c), fp"{c.user.home}/.local/bin/zzz".read_bytes()?, 0o755)?
+  prov_sys.managed_apply(c, lid_handler(c))?
+  prov_sys.ensure_service(c, "acpid", "default", true)
+}
+
 proc bootloader(c: prov_sys.Context) -> Result[Loader?, Error] {
   let loaders = [
     Loader(defaults: "/etc/default/grub", key: "GRUB_CMDLINE_LINUX_DEFAULT", generated: "/boot/grub/grub.cfg",
@@ -922,11 +955,15 @@ pure udev_conf(c: prov_sys.Context) -> prov_sys.Managed {
   sourced(c, "/etc/rc.conf.d/10-home-udev.conf", 0o644, here_source(c, "config/udev.conf"))
 }
 
-proc udev_daemon_running(c: prov_sys.Context) -> Result[Bool, Error] {
+# Why udevd is not running, or null when it is.
+proc udev_fault(c: prov_sys.Context) -> Result[Str?, Error] {
   let pid = prov_sys.text_or_empty(prov_sys.at(c, "/run/udev.pid"))?.trim()
-  if pid == "" { return Ok(false) }
+  if pid == "" { return Ok("/run/udev.pid names no process") }
   let comm = prov_sys.text_or_empty(prov_sys.at(c, f"/proc/{pid}/comm"))?.trim()
-  Ok(comm == "udevd")
+  if comm == "" { return Ok(f"process {pid} is gone") }
+  if comm != "udevd" { return Ok(f"process {pid} is {comm}") }
+  if !prov_sys.service_started(c, "udev")? { return Ok(f"udevd runs as {pid}, but OpenRC does not count it as started") }
+  Ok(null)
 }
 
 proc udev_probe(c: prov_sys.Context) -> Result[prov_sys.Probe, Error] {
@@ -936,7 +973,7 @@ proc udev_probe(c: prov_sys.Context) -> Result[prov_sys.Probe, Error] {
     if !prov_sys.in_runlevel(c, service, "sysinit")? { return Ok(prov_sys.verdict(false, f"{service} is not in the sysinit runlevel")) }
   }
   if prov_sys.in_any_runlevel(c, "mdev")? { return Ok(prov_sys.verdict(false, "mdev is enabled")) }
-  if !prov_sys.service_started(c, "udev")? or !udev_daemon_running(c)? { return Ok(prov_sys.verdict(false, "udev is not running")) }
+  if let fault = udev_fault(c)? { return Ok(prov_sys.verdict(false, f"udev is not running: {fault}")) }
   for service in ["udev-trigger", "udev-settle"] {
     if !prov_sys.service_started(c, service)? { return Ok(prov_sys.verdict(false, f"{service} is not running")) }
   }
@@ -1059,6 +1096,7 @@ export proc probe_of(c: prov_sys.Context, t: dag.Task) -> Result[prov_sys.Probe,
     "kernel-modules" => modules_probe(c)
     "sysctl" => sysctl_probe(c)
     "cpu-policy" => power_probe(c)
+    "lid" => lid_probe(c)
     "boot-config" => boot_probe(c)
     "tailscale" => tailscale_probe(c)
     "desktop-packages" => desktop_packages_probe(c, t.items)
@@ -1115,6 +1153,7 @@ export proc apply_of(c: prov_sys.Context, t: dag.Task) -> Result[Unit, Error] {
     "kernel-modules" => modules_apply(c)
     "sysctl" => sysctl_apply(c)
     "cpu-policy" => power_apply(c)
+    "lid" => lid_apply(c)
     "boot-config" => boot_apply(c)
     "tailscale" => tailscale_apply(c)
     "desktop-packages" => desktop_packages_apply(c, t.items)
@@ -1283,6 +1322,7 @@ export proc graph(c: prov_sys.Context) -> Result[List[dag.Task], Error] {
       managed_task("home-runtime", ["desktop-packages"], "/etc/init.d/home-runtime", 0o755, "services/home-runtime"),
       dag.task("home-runtime-conf", ["home-runtime"], "home-runtime-conf", []),
       dag.task("seat", ["home-runtime-conf", "home-session", "udev", "dwl", "ghostty"], "seat", []),
+      dag.task("lid", ["tools"], "lid", []),
       dag.task("bridge", ["tools"], "bridge", []),
     ]
   }
