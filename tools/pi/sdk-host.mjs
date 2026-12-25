@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url';
 const PROTOCOL = 1;
 const root = join(process.argv[2], 'node_modules/@earendil-works/pi-coding-agent');
 const load = path => import(pathToFileURL(join(root, path)).href);
+const loadSibling = path => import(pathToFileURL(join(process.argv[2], 'node_modules', path)).href);
 const say = value => process.stdout.write(JSON.stringify(value) + '\n');
 const diagnostics = [];
 const writeError = console.error;
@@ -18,6 +19,8 @@ const sdk = await load('dist/index.js');
 let session;
 let models;
 let events;
+let museHost;
+let museBridge;
 
 const observe = block => pi => {
     events = pi.events;
@@ -50,14 +53,15 @@ const model = ([provider, id]) => {
 };
 
 const ops = {
-    async open({ cwd, agentDir, credentialDir = agentDir, runtimeKey, settings, selected, thinkingLevel, tools, noTools, extensions = [], builtin = [], block = [], sessionDir }) {
+    async open({ cwd, agentDir, credentialDir = agentDir, runtimeKey, settings, selected, thinkingLevel, tools, noTools, extensions = [], builtin = [], block = [], sessionDir, observe: watch = true }) {
         if (session) throw new Error('a session is open');
         models = await sdk.ModelRuntime.create({ authPath: join(credentialDir, 'auth.json'), modelsPath: join(credentialDir, 'models.json'),
             modelsStorePath: join(credentialDir, 'models-store.json') });
         if (runtimeKey) await models.setRuntimeApiKey(selected[0], runtimeKey);
         const settingsManager = settings ? sdk.SettingsManager.inMemory(settings) : sdk.SettingsManager.create(cwd, agentDir, { projectTrusted: false });
         const resourceLoader = new sdk.DefaultResourceLoader({ cwd, agentDir, settingsManager, noExtensions: true, noSkills: true, noPromptTemplates: true,
-            noThemes: true, noContextFiles: true, additionalExtensionPaths: extensions, extensionFactories: [...await builtins(builtin), observe(block)] });
+            noThemes: true, noContextFiles: true, additionalExtensionPaths: extensions,
+            extensionFactories: [...await builtins(builtin), ...(watch ? [observe(block)] : [])] });
         await resourceLoader.reload();
         const loaded = resourceLoader.getExtensions();
         if (loaded.errors.length) throw new Error('extension load errors: ' + loaded.errors.map(({ path, error }) => path + ': ' + error).join('; '));
@@ -78,7 +82,74 @@ const ops = {
     listen: ({ channel }) => { events.on(channel, data => say({ event: 'channel', channel, data })); },
     emit: ({ channel, data }) => { events.emit(channel, data); },
     diagnostics: () => diagnostics,
+    async protocol({ module: modulePath, factory, provider, api = null, baseUrl = null, context, options }) {
+        const ai = await loadSibling('@earendil-works/pi-ai/dist/index.js');
+        const providers = await loadSibling(modulePath);
+        const collection = ai.createModels();
+        collection.setProvider(providers[factory]());
+        const candidates = collection.getModels(provider);
+        const found = api ? candidates.find(entry => entry.api === api) : candidates[0];
+        if (!found) throw new Error('the runtime has no ' + provider + (api ? ' protocol ' + api : ' model'));
+        const model = baseUrl ? { ...found, baseUrl } : found;
+        const result = await collection.completeSimple(model, context, options);
+        return { stopReason: result.stopReason ?? null, content: result.content ?? [], errorMessage: result.errorMessage ?? null };
+    },
+    async call_failure({ module: modulePath, name, args = [] }) {
+        const loaded = await loadSibling(modulePath);
+        try {
+            const result = loaded[name](...args);
+            if (result && typeof result.then === 'function') void result.catch(() => {});
+            return { threw: false, message: null, stack: null };
+        } catch (error) {
+            return { threw: true, message: String(error?.message ?? error), stack: String(error?.stack ?? '') };
+        }
+    },
+    async muse_open({ hostModule, bridgeModule, spec, options }) {
+        if (museHost || museBridge) throw new Error('a Muse host is open');
+        const [{ MuseHost }, { McpBridge }] = await Promise.all([import(pathToFileURL(hostModule).href), import(pathToFileURL(bridgeModule).href)]);
+        const bridge = new McpBridge();
+        try {
+            museHost = await MuseHost.open(spec, { museBin: options.museBin, contributorMode: options.contributorMode, bridge,
+                baseDir: options.baseDir, userConfigDir: options.userConfigDir, skillsOff: async () => ({}),
+                env: { ...process.env, ...options.env } });
+        } catch (error) {
+            bridge.close();
+            throw error;
+        }
+        museBridge = bridge;
+        return { xdg: museHost.xdg ?? null, sessionId: museHost.sessionId ?? null, busy: museHost.busy === true };
+    },
+    async call_export({ module: modulePath, name, args = [] }) {
+        const loaded = await import(pathToFileURL(modulePath).href);
+        const fn = loaded[name];
+        if (typeof fn !== 'function') throw new Error('module ' + modulePath + ' has no export ' + name);
+        const revive = value => {
+            if (Array.isArray(value)) return value.map(revive);
+            if (value && typeof value === 'object') {
+                const keys = Object.keys(value);
+                if (keys.length === 1 && keys[0] === '$returns') {
+                    const answer = value.$returns;
+                    return () => answer;
+                }
+                const out = {};
+                for (const key of keys) out[key] = revive(value[key]);
+                return out;
+            }
+            return value;
+        };
+        return await fn(...revive(args));
+    },
+    async muse_close() {
+        const host = museHost;
+        const bridge = museBridge;
+        museHost = undefined;
+        museBridge = undefined;
+        try { if (host) { host.close(); await host.exited; } }
+        finally { bridge?.close(); }
+        return null;
+    },
     async close() {
+        if (museHost || museBridge) await ops.muse_close();
         await session?.extensionRunner.emit({ type: 'session_shutdown' });
         session?.dispose();
         session = undefined;
