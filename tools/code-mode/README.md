@@ -62,7 +62,7 @@ sh tools/code-mode/probe check --pi   # installed runtime; USR_PI_RUNTIME_DIR se
 
 CI runs `check --pi` as a regression gate on the pinned runtime ([workflow](../../.github/workflows/pi-code-mode.yml)): macOS arm64 on the host, and Linux x64 and arm64 musl in a digest-pinned Alpine container (GitHub's JavaScript actions need glibc, so checkout stays on the host). `sh tools/code-mode/ci-pi.sh host` or `ci-pi.sh linux/arm64` runs the same steps locally: Node from `tools.lock.json`, the runtime through `ci_pi_install`, both digest-verified. The Alpine image needs `bash`, `git`, GNU `grep` (the benchmark workloads use `--include`), `procps-ng` and `python3` besides the installers' own tools. The x64 container needs a CPU with the pinned builds' x86-64-v3 floor; QEMU on Apple silicon dies with an illegal instruction, so run it on a native x64 host.
 
-`check --pi` runs three Node tests in turn. Each drives SDK sessions against a loopback provider that scripts the model's calls:
+`check --pi` runs four checks in turn. `pi_codemode.xsh` and `pi_bench_checks.xsh` run on the pinned XSH runtime; `test_pi_mail.mjs` and `test_pi_subagents.mjs` run on Node. Each drives SDK sessions against a loopback provider that scripts the model's calls:
 
 - `pi_codemode.xsh` checks a hybrid script's batched reads and command, hook blocking inside a script, a read-only loadout's reach, and `only` mode's declarations. A script can call the active direct tools and every tool exposed as `codemode` or `deferred`. MCP servers default to `codemode`, so a loadout's MCP servers are reachable from its scripts.
 - `test_pi_mail.mjs` (PCM-2) registers agent-mail with Code Mode and direct exposure against a scratch loopback hub.
@@ -81,7 +81,7 @@ CI runs `check --pi` as a regression gate on the pinned runtime ([workflow](../.
   - Script model admission: the pinned pi-build runtime lets a `codemode` script run only classifier and image models listed in `codemode.admittedModels` of the global agent settings, and usr lists none. In every lane, `models.classify` is refused before any request, and no classifier request reaches the fixture provider. `modelScope` governs only subagent chat models, so this setting is the control for script inference.
   - `pi-codex-api-interactive` offers hybrid tools to every parent model and to its mechanic, worker and expert roles; the read-only scout keeps direct read tools. The fixture checks the toggle-off parent and child tool lists and confirms ambient MCP stays isolated. Parent scripts get no `models` global. Child scripts reach their declared tools and their `classify` calls are refused because the profile admits no script model.
 
-- `test_bench_pi.mjs` (PCM-4) checks the benchmark below.
+- `pi_bench_checks.xsh` (PCM-4) checks the benchmark below.
   - Every workload passes its oracle in each arm, and the arms do the same underlying operations.
   - Scripted models that skip, cut short or fabricate work are rejected.
   - The live runner refuses without its gates, and signals clean up.
@@ -89,9 +89,13 @@ CI runs `check --pi` as a regression gate on the pinned runtime ([workflow](../.
 
 ### Pi arms benchmark (PCM-4)
 
+On the pinned XSH runtime (use the host triple from `bootstrap/xsh-runtime.lock`; macOS arm64 is shown):
+
 ```sh
-node tools/code-mode/bench/pi_bench.mjs ~/.local/share/pi-runtime/current            # transport replay, about 2 s
-node tools/code-mode/bench/pi_bench.mjs RUNTIME --live --model PROVIDER/MODEL --max-sessions N --agent-dir DIR
+XSH_MODULE_PATH=dotfiles:tools/sync:tools/pi:tools/code-mode/bench:tools/code-mode/src \
+  sh bootstrap/xsh-run aarch64-apple-darwin bootstrap/xsh-runtime.lock tools/code-mode/bench/pi_bench.xsh ~/.local/share/pi-runtime/current
+XSH_MODULE_PATH=dotfiles:tools/sync:tools/pi:tools/code-mode/bench:tools/code-mode/src \
+  sh bootstrap/xsh-run aarch64-apple-darwin bootstrap/xsh-runtime.lock tools/code-mode/bench/pi_bench.xsh RUNTIME --live --model PROVIDER/MODEL --max-sessions N --agent-dir DIR
 ```
 
 The replay arm compares conventional, hybrid and `only` on five workloads: explore, edit-test, multi-edit, diagnose and a one-tool control.
@@ -130,10 +134,11 @@ sh tools/code-mode/probe check --fx
 The check runs `tools/code-mode/fx_checks.xsh` on the pinned XSH runtime and uses a loopback provider and a stdio fixture MCP server only; neither the checks nor the fixture need Node. It verifies toolbox progressive discovery (initial declarations and the model-visible toolbox menu), shell-composed MCP filtering through `fx mcp call` and `jaq`, a shell pipeline invoking the XSH-backed `tools/code-mode/capture` CLI, nested permission refusals for direct-denied and toolbox-hidden MCP tools (before any server `tools/call`), a scout profile with no shell or MCP access, SIGINT cancellation of a nested shell process tree with a PID-tree oracle, and session resume after a composed call retaining identity and history. See the [2026-12-16 qualification](../../docs/verification/fx-code-mode-qualification-2026-12-16.md) for measured evidence.
 
 ```sh
-node tools/code-mode/bench/fx_bench.mjs FX_BINARY [--pi-runtime RUNTIME] [--reps N] [--only ID,...] [--raw]
+XSH_MODULE_PATH=dotfiles:tools/sync:tools/pi:tools/code-mode/bench:tools/code-mode/src \
+  sh bootstrap/xsh-run aarch64-apple-darwin bootstrap/xsh-runtime.lock tools/code-mode/bench/fx_bench.xsh FX_BINARY [--pi-runtime RUNTIME] [--reps N] [--only ID,...] [--raw]
 ```
 
-`fx_bench.mjs` runs the four-arm replay benchmark on the same `pi_workloads.mjs` workloads and oracles: Pi conventional, Pi hybrid Code Mode, FX conventional, and FX shell-composed (MCP and XSH CLI/jaq filtering). It verifies the FX pin and version, defaults `--pi-runtime` to `USR_PI_RUNTIME_DIR` or `~/.local/share/pi-runtime/current`, and defaults `--reps` to 8 (a multiple of the four arms). All arms use scripted loopback providers; the report measures requests, tool-result bytes, underlying operations, wall time, setup time and local overhead. Scripted replay reports no model token usage, and live inference is never mixed into replay rows.
+`fx_bench.xsh` runs the four-arm replay benchmark on the same `pi_workloads.xsh` workloads and oracles: Pi conventional, Pi hybrid Code Mode, FX conventional, and FX shell-composed (MCP and XSH CLI/jaq filtering). It verifies the FX pin and version, defaults `--pi-runtime` to `USR_PI_RUNTIME_DIR` or `~/.local/share/pi-runtime/current`, and defaults `--reps` to 8 (a multiple of the four arms). All arms use scripted loopback providers; the report measures requests, tool-result bytes, underlying operations, wall time, setup time and local overhead. Scripted replay reports no model token usage, and live inference is never mixed into replay rows.
 
 ## Live lifecycle journey (CM-1)
 

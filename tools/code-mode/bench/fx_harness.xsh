@@ -67,6 +67,32 @@ export proc now_ms() -> Result[Int, Error] {
   Ok(time.monotonic()? / NS_PER_MS)
 }
 
+## The repository root above this module.
+export proc repo_root() -> Result[Path, Error] {
+  module_repo_root()
+}
+
+## Counts tool calls in an FX result envelope by the benchmark's tool names.
+export type ToolSummary = {ops: Map[Any], errors: Int, calls: Int}
+
+## Counts tool calls in an FX result envelope by the benchmark's tool names.
+export proc tool_call_summary(result: Any) -> Result[ToolSummary, Error] {
+  let map = as_map(result)
+  let calls = as_list(get_any(map, "tool_calls"))
+  var ops: Map[Any] = {}
+  var errors = 0
+  for call_value in calls {
+    let call = as_map(call_value)
+    if text_or(get_any(call, "status"), "") == "error" {
+      errors += 1
+    }
+    let name = text_or(get_any(call, "name"), "")
+    let key = if name == "read_file" { "read" } else if name == "edit_file" or name == "write_file" { "edit" } else if name == "shell" { "bash" } else { name }
+    ops[key] = int_or(get_any(ops, key), 0) + 1
+  }
+  Ok(ToolSummary(ops: ops, errors: errors, calls: calls.len()))
+}
+
 ## Captures INT, TERM and HUP so a session can clean up before dying by the signal.
 export proc listen_signals() -> Result[Unit, Error] {
   unix.signal_setup(["INT", "TERM", "HUP"])?
@@ -635,6 +661,8 @@ export proc run_session(
   memory: Map[Any] = {},
   mcp_env: Map[Str] = {},
   env_extra: Map[Str] = {},
+  signal_label: Str = "fx-checks",
+  extra_roots: List[Path] = [],
 ) -> Result[Outcome, Error] {
   let listener = net.listen("127.0.0.1", 0)?
   defer { let _ = listener.close() }
@@ -754,9 +782,14 @@ export proc run_session(
       reaped = true
       cleanup_group(child.pid)
       let _ = harness.root.remove()
+      for root in extra_roots {
+        let _ = root.remove()
+      }
+      let signal_name_value = pending_signals[0]
+      let shown = if signal_name_value.starts_with("SIG") { signal_name_value } else { "SIG" + signal_name_value }
+      let _ = io.write_stderr(f"{signal_label}: {shown}: stopped 1 child process(es) and removed scratch\n")
       let _ = io.flush_stdout()
       let _ = io.flush_stderr()
-      let signal_name_value = pending_signals[0]
       let _ = process.set_signal_action(signal_name_value, "default")
       let _ = process.kill(process.current_pid()?, signal_name_value)
       exit 128
