@@ -489,7 +489,6 @@ export proc missing_tools(c: prov_sys.Context) -> Result[List[Str], Error] {
   var missing: List[Str] = []
   for line in launchers {
     let names = line.fields()
-    if names[0] == "agy" { continue }
     var absent = false
     for name in names[1..] {
       if !(fs.access(fp"{c.user.home}/.local/bin/{name}", execute: true) ?? false) { absent = true }
