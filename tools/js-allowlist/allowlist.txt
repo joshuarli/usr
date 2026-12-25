@@ -119,12 +119,6 @@ tools/subagent-bridge/experiment/fx/protocol.mjs
 tools/subagent-bridge/experiment/fx/spike.mjs
 
 # SDK-bound: drives an installed Pi runtime through its JavaScript API
-tools/code-mode/bench/pi_bench.mjs
-tools/code-mode/bench/pi_harness.mjs
-tools/code-mode/bench/pi_live.mjs
-tools/code-mode/bench/pi_stats.mjs
-tools/code-mode/bench/pi_workloads.mjs
-tools/code-mode/test_bench_pi.mjs
 tools/pi/codex-api-guard.mjs
 tools/pi/codex-api-interactive-child-guard.mjs
 tools/pi/codex-api-interactive-guard.mjs
@@ -139,12 +133,6 @@ tools/pi/test_sdk_protocol.mjs
 tools/pi/tests/fixtures/tui-cold-start.mjs
 tools/pi/tests/fixtures/tui-transport.mjs
 tools/pi/verify-extensions.mjs
-
-# port, slice 5: FX checks and benchmark over a loopback provider
-tools/code-mode/bench/fx_bench.mjs
-tools/code-mode/bench/fx_harness.mjs
-tools/code-mode/bench/fx_mcp_fixture.mjs
-tools/code-mode/bench/fx_workloads.mjs
 
 # host: extensions that Pi loads
 dotfiles/base/.pi/agent/extensions/agent-mail.js

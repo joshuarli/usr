@@ -17,7 +17,8 @@ export type Turn = {result: Any, ms: Float, events: List[Any], requests: List[An
 
 type Opened = {ready: Int}
 type Reply = {id: Int?, result: Any?, ms: Float?, error: Str?, event: Str?}
-type Request = {conn: TcpConnection, body: Any}
+## One model request waiting on the scripted listener: its connection and decoded body.
+export type Request = {conn: TcpConnection, body: Any}
 type Body = {model: Str}
 
 const PROTOCOL = 1
@@ -48,8 +49,8 @@ export proc send(host: Host, id: Int, op: Str, fields: Map[Any]) -> Result[Unit,
   unix.write_all_fd(host.input, bytes.from_text(json.encode(request)? + "\n"))
 }
 
-## Starts the host for a runtime directory, its FIFOs and log in dir, with overlay added to the environment. With offline it and its Node children reach only loopback addresses.
-export proc start(root: Path, runtime: Path, dir: Path, overlay: Map[Str], offline: Bool = true) -> Result[Host, Error] {
+## Starts the host for a runtime directory, its FIFOs and log in dir, with overlay added to the environment. With offline it and its Node children reach only loopback addresses. With clean the environment is exactly overlay instead of inheriting the rest.
+export proc start(root: Path, runtime: Path, dir: Path, overlay: Map[Str], offline: Bool = true, clean: Bool = false) -> Result[Host, Error] {
   let requests = dir / "host.in"
   let replies = dir / "host.out"
   fs.mkfifo(requests, 0o600)?
@@ -63,7 +64,7 @@ export proc start(root: Path, runtime: Path, dir: Path, overlay: Map[Str], offli
   if offline { variables["NODE_OPTIONS"] = bytes.from_text(f"--import {root}/tools/pi/loopback-only.mjs") }
   let log = dir / "host.log"
   let child = spawn process.command_argv("node", ["node", f"{root}/tools/pi/sdk-host.mjs", runtime.display()],
-                                         env: variables, stdin: requests, stdout: replies, stderr: log)?
+                                         env: variables, stdin: requests, stdout: replies, stderr: log, env_clear: clean)?
   let host = Host(child: child, input: input, output: output, listener: net.listen("127.0.0.1", 0)?, log: log)
   let limit = time.monotonic()? + 60 * SECOND
   while time.monotonic()? < limit {
