@@ -110,11 +110,8 @@ proc version_smoke(staged: Path, version: Str) -> Result[Bool, Error] {
   Ok(status.exited_with(0) and f"grok {version} " in (output.read_text() ?? ""))
 }
 
-proc restore(launcher: Path, backup: Path?) {
-  let _ = launcher.remove(missing_ok: true)
-  if let kept = backup {
-    let _ = kept.rename(to: launcher, overwrite: false)
-  }
+proc undo(launcher: Path, backup: Path?) -> Result[Unit, Error] {
+  if let kept = backup { kept.rename(to: launcher, overwrite: true) } else { launcher.remove(missing_ok: true) }
 }
 
 ## Download, verify and atomically install the pinned Grok Build binary as ~/.local/bin/grok.
@@ -161,11 +158,15 @@ export proc install(site: sync_locked.Site, root: Path) -> Result[sync_locked.Ef
     fs.link(launcher, aside, follow_symlinks: false)?
     backup = aside
   }
-  staged.rename(to: launcher, overwrite: true)?
+  if let Err(failure) = staged.rename(to: launcher, overwrite: true) {
+    let _ = staged.remove(missing_ok: true)
+    if let kept = backup { let _ = kept.remove(missing_ok: true) }
+    return Err(failure)
+  }
   let recorded = match sync_locked.write_state(site, "grok", t.sha256) {
     Ok(found) => found
     Err(failure) => {
-      restore(launcher, backup)
+      if let Err(stuck) = undo(launcher, backup) { sync_locked.warn(site, f"Warning: could not restore {launcher}: {stuck.message}") }
       return Err(failure)
     }
   }

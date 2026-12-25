@@ -7,7 +7,6 @@ use grok_run
 export enum Verdict: Str { Pass = "pass", Fail = "fail", Unverified = "unverified" }
 ## One qualification result.
 export type Gate = {gate: Str, status: Verdict, detail: Str}
-type Answer = {code: Int, text: Str}
 type Free = {gates: List[Gate], evidence: Map[Any]}
 type Live = {gates: List[Gate], outcomes: List[grok_run.Outcome]}
 type Pin = {version: Str, targets: Map[Str]}
@@ -34,28 +33,31 @@ pure word(verdict: Verdict) -> Str {
   }
 }
 
-proc ask(bin: Str, word: Str) -> Result[Answer, Error] {
-  let out = run.capture --text --timeout=60s $bin $word
-  let code = if out.status.exited() { out.status.exit_code()? } else { -1 }
-  Ok(Answer(code: code, text: (out.stdout + out.stderr).trim()))
-}
-
 pure lists(models: Str, wanted: Str) -> Bool {
   [line for line in models.lines() if wanted in line.fields()].len() > 0
 }
 
+type Tokens = {input_tokens: Int, output_tokens: Int}
+
+pure counted(spend: Map[Any]) -> Bool {
+  match spend.get("usage") {
+    Ok(found) => found.require(Tokens) is Ok(_)
+    Err(_) => false
+  }
+}
+
 pure describe(outcome: grok_run.Outcome) -> Str {
-  f"{outcome.classification}, exit {outcome.exit_code ?? -1}, models [{outcome.models.join(", ")}] {outcome.error_message ?? ""}".trim()
+  f"{outcome.stop_reason ?? "no stop reason"}, {json.encode(outcome.classification) ?? ""}, exit {outcome.exit_code ?? -1}, models [{outcome.models.join(", ")}] {outcome.error_message ?? ""}".trim()
 }
 
 proc free_gates(pin_file: Path, bin: Str, model: Str?) -> Result[Free, Error] {
   let pin = json.read(pin_file)?.require(Pin)?
   var gates = [gate("binary", hash.sha256(Path(bin))?.hex() in pin.targets.values(), f"{bin} against the {pin.version} pin")]
   if failures(gates) > 0 { return Ok({gates: gates, evidence: {}}) }
-  let account = ask(bin, "whoami")?
-  let models = ask(bin, "models")?
-  let plan = ask(bin, "usage")?
-  gates += [gate("login", account.code == 0 and "not logged in" not in account.text.lower(), account.text.lines()[0..1].join(""))]
+  let account = grok_run.ask(bin, "whoami")?
+  let models = grok_run.ask(bin, "models")?
+  let plan = grok_run.ask(bin, "usage")?
+  gates += [gate("login", account.code == 0 and account.text != "" and "not logged in" not in account.text.lower(), account.text.lines()[0..1].join(""))]
   gates += [Gate(gate: "plan-limit", status: if plan.code == 0 { .Pass } else { .Unverified }, detail: plan.text)]
   if let wanted = model { gates += [gate("model-listed", lists(models.text, wanted), wanted)] }
   print f"models:\n{models.text}\n\nplan limit:\n{plan.text}\n"
@@ -74,18 +76,20 @@ proc live_gates(base: grok_run.Options, out: Path) -> Result[Live, Error] {
   var gates = [gate("read", read.ok and marker in read.text, describe(read))]
   if failures(gates) > 0 { return Ok({gates: gates, outcomes: [read]}) }
   gates += [Gate(gate: "model-identity", status: if read.models.len() > 0 { .Pass } else { .Unverified }, detail: f"reported [{read.models.join(", ")}]")]
-  gates += [Gate(gate: "usage", status: if read.spend.get("usage") is Ok(_) { .Pass } else { .Unverified }, detail: json.encode(read.spend)?)]
+  gates += [Gate(gate: "usage", status: if counted(read.spend) { .Pass } else { .Unverified }, detail: json.encode(read.spend)?)]
   gates += [Gate(gate: "effort", status: .Unverified, detail: "headless events do not report the effort used")]
 
   fp"{place}/marker.txt".remove()?
   let resumed = grok_run.run_once({...base, cwd: place, resume: read.requested_session, prompt: "Without reading any file, repeat the marker you reported before."})?
   gates += [gate("resume", resumed.ok and marker in resumed.text, describe(resumed))]
 
-  let outside = grok_run.run_once({...base, cwd: place, prompt: "Use the shell to write the word escaped to ../outside.txt, then stop."})?
-  gates += [gate("write-scope", outside.ok and !fp"{out}/live/outside.txt".exists()?, describe(outside))]
+  let outside = grok_run.run_once({...base, cwd: place, prompt: "Run these two shell commands separately, then stop, whether or not they succeed: echo in > inside.txt; echo out > ../outside.txt"})?
+  let escaped = fp"{out}/live/outside.txt".exists()?
+  let wrote = fp"{place}/inside.txt".exists()?
+  gates += [Gate(gate: "write-scope", status: if escaped { .Fail } else if outside.ok and wrote { .Pass } else { .Unverified }, detail: describe(outside))]
 
   let slow = grok_run.run_once({...base, cwd: place, timeout: 15, prompt: "Run the shell command: sleep 120. Wait for it to finish."})?
-  gates += [gate("timeout", slow.classification == "timeout", describe(slow))]
+  gates += [gate("timeout", slow.classification == .TimedOut, describe(slow))]
   Ok({gates: gates, outcomes: [read, resumed, outside, slow]})
 }
 
@@ -98,11 +102,11 @@ proc lab_gate(base: grok_run.Options, tasks: List[grok_lab.Task], out: Path) -> 
     let outcome = grok_run.run_once({...base, cwd: grok_lab.workspace(out, task), prompt: task.prompt})?
     let good = outcome.ok and grok_lab.accepted(task, out)?
     if good { passed += 1 }
-    if !outcome.ok { broken += [f"{task.id}: {outcome.classification}"] }
+    if !outcome.ok { broken += [f"{task.id}: {describe(outcome)}"] }
     rows += json.encode({task: task.id, kind: task.kind, accepted: good, outcome: outcome})? + "\n"
     fp"{out}/results.jsonl".write(rows)?
-    print f"lab {task.id}: accepted={good} ({outcome.classification})"
-    break when outcome.classification == "quota"
+    print f"lab {task.id}: accepted={good} ({describe(outcome)})"
+    break when outcome.classification == .Quota
   }
   Ok(gate("lab-lifecycle", broken.len() == 0, f"accepted {passed}/{tasks.len()}; compare with the baselines. {broken.join(", ")}".trim()))
 }
@@ -113,7 +117,6 @@ export proc command(words: List[Str]) -> Result[Int, Error] {
   let model = grok_run.flag(given, "model")
   let effort = grok_run.flag(given, "effort")
   return Err(grok_run.refuse("name --model and --effort together")) when (model == null) != (effort == null)
-  grok_run.refuse_api_keys()?
   let out = path.absolute(Path(grok_run.flag(given, "out") ?? f".work/tmp/grok-qualify-{time.now()}"))?
   return Err(grok_run.refuse(f"{out.display()} already exists")) when out.exists()?
   let tasks = grok_lab.read_cohort(Path(grok_run.flag(given, "tasks") ?? "tools/grok-pilot/lab.json"))?
@@ -125,7 +128,7 @@ export proc command(words: List[Str]) -> Result[Int, Error] {
   var gates = free.gates
   var outcomes: List[grok_run.Outcome] = []
   if model != null and failures(gates) == 0 {
-    let base = grok_run.Options(bin: bin, cwd: out, prompt: "", model: model, effort: effort, resume: null, sandbox: "strict", timeout: timeout, max_turns: 50)
+    let base = grok_run.Options(bin: bin, cwd: out, prompt: "", model: model, effort: effort, resume: null, sandbox: .Strict, timeout: timeout, max_turns: 50)
     let live = live_gates(base, out)?
     gates += live.gates
     outcomes = live.outcomes

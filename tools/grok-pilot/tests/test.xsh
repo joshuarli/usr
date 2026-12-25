@@ -5,6 +5,7 @@ use grok_run
 
 const FAKE = r"""#!/bin/sh
 printf '%s\n' "$@" > "$0.argv"
+env > "$0.env"
 case "$1" in
   whoami) if [ -f "$0.out" ]; then echo 'Not logged in'; else echo 'owner'; fi; exit 0 ;;
   models) printf 'default\n* model-a (default)\n'; exit 0 ;;
@@ -22,7 +23,7 @@ while [ $# -gt 0 ]; do
 done
 ran=$model
 end() {
-  printf '{"type":"end","stopReason":"%s","sessionId":"%s","usage":{"input_tokens":10},"modelUsage":{"%s":{"inputTokens":10}}}\n' "$1" "$sid" "$ran"
+  printf '{"type":"end","stopReason":"%s","sessionId":"%s","usage":{"input_tokens":10,"output_tokens":5},"modelUsage":{"%s":{"inputTokens":10}}}\n' "$1" "$sid" "$ran"
 }
 say() { printf '{"type":"text","data":"%s"}\n' "$1"; }
 case "$prompt" in
@@ -38,6 +39,7 @@ case "$prompt" in
   interrupt) echo '{"type":"error","message":"stopped"}'; exit 130 ;;
   Read*) cat marker.txt > "$0.memory"; say "$(cat marker.txt)"; end end_turn ;;
   Without*) [ -n "$resumed" ] && say "$(cat "$0.memory")"; end end_turn ;;
+  *outside.txt) echo in > inside.txt; [ ! -f "$0.escapes" ] || echo out > ../outside.txt; end end_turn ;;
   *sleep*) exec sleep 120 ;;
   *) end end_turn ;;
 esac
@@ -54,7 +56,7 @@ proc rig(root: Path) -> Result[Rig, Error] {
 }
 
 proc options(r: Rig, prompt: Str) -> Result[grok_run.Options, Error] {
-  Ok(grok_run.Options(bin: r.bin.display(), cwd: r.root, prompt: prompt, model: "model-a", effort: "high", resume: null, sandbox: "strict", timeout: 20, max_turns: 5))
+  Ok(grok_run.Options(bin: r.bin.display(), cwd: r.root, prompt: prompt, model: "model-a", effort: "high", resume: null, sandbox: .Strict, timeout: 20, max_turns: 5))
 }
 
 proc expect(condition: Bool, message: Str) -> Result[Unit, Error] {
@@ -62,56 +64,57 @@ proc expect(condition: Bool, message: Str) -> Result[Unit, Error] {
   Ok(())
 }
 
-proc classifies(r: Rig, prompt: Str, wanted: Str, ok: Bool) -> Result[grok_run.Outcome, Error] {
+proc classifies(r: Rig, prompt: Str, wanted: grok_run.Ending, ok: Bool) -> Result[grok_run.Outcome, Error] {
   let outcome = grok_run.run_once(options(r, prompt)?)?
-  expect(outcome.classification == wanted and outcome.ok == ok, f"{prompt}: got {outcome.classification} ok={outcome.ok}")?
+  expect(outcome.classification == wanted and outcome.ok == ok, f"{prompt}: got {json.encode(outcome)?}")?
   Ok(outcome)
 }
 
 proc terminal_states(r: Rig) -> Result[Unit, Error] {
-  let good = classifies(r, "plain", "end_turn", true)?
+  let good = classifies(r, "plain", .EndTurn, true)?
   expect(good.models == ["model-a"] and good.session_id == good.requested_session, "identity evidence missing")?
   let argv = fp"{r.bin.display()}.argv".read_text()?.lines()
   for wanted in ["--always-approve", "--no-auto-update", "--no-subagents", "strict", "model-a", "high"] {
     expect(wanted in argv, f"argv lacks {wanted}")?
   }
-  let _ = classifies(r, "refuse", "refusal", false)?
-  let _ = classifies(r, "novel", "unknown:mystery", false)?
-  let _ = classifies(r, "quota", "quota", false)?
-  let _ = classifies(r, "cut", "truncated", false)?
-  let _ = classifies(r, "interrupt", "cancelled", false)?
-  let auth = classifies(r, "auth", "error", false)?
+  let _ = classifies(r, "refuse", .Refusal, false)?
+  let _ = classifies(r, "novel", .Unknown, false)?
+  let _ = classifies(r, "quota", .Quota, false)?
+  let _ = classifies(r, "cut", .Truncated, false)?
+  let _ = classifies(r, "interrupt", .Cancelled, false)?
+  let auth = classifies(r, "auth", .Failed, false)?
   expect(auth.error_message == "Not signed in", "error message lost")?
-  let garbled = classifies(r, "garbled", "end_turn", true)?
+  let garbled = classifies(r, "garbled", .EndTurn, true)?
   expect(garbled.malformed_events == 1, "malformed line not counted")?
   Ok(())
 }
 
 proc contradicted_identity_is_not_ok(r: Rig) -> Result[Unit, Error] {
-  let swapped = classifies(r, "swap", "end_turn", false)?
+  let swapped = classifies(r, "swap", .EndTurn, false)?
   expect(swapped.models == ["other"], "substituted model not reported")?
-  let _ = classifies(r, "session", "end_turn", false)?
-  let silent = classifies(r, "silent", "end_turn", true)?
+  let _ = classifies(r, "session", .EndTurn, false)?
+  let silent = classifies(r, "silent", .EndTurn, true)?
   expect(silent.models == [] and silent.spend.keys() == [], "absent usage must stay absent")?
   Ok(())
 }
 
 proc process_failures(r: Rig) -> Result[Unit, Error] {
   let slow = grok_run.run_once({...options(r, "sleep")?, timeout: 1})?
-  expect(slow.classification == "timeout", f"timeout: got {slow.classification}")?
+  expect(slow.classification == .TimedOut, f"timeout: got {json.encode(slow)?}")?
   let plain = fp"{r.root}/not-executable"
   plain.write("x")?
   for bin in [plain, fp"{r.root}/absent"] {
     let failed = grok_run.run_once({...options(r, "x")?, bin: bin.display()})?
-    expect(failed.classification == "spawn_error", f"{bin.display()}: got {failed.classification}")?
+    expect(failed.classification == .NotStarted, f"{bin.display()}: got {json.encode(failed)?}")?
   }
   Ok(())
 }
 
 proc refusals(r: Rig) -> Result[Unit, Error] {
-  expect(grok_run.run_once({...options(r, "x")?, sandbox: "off"}) is Err(_), "ran auto-approved without a sandbox")?
-  let billed = env ({XAI_API_KEY: "k"}) { grok_run.run_once(options(r, "x")?) }?
-  expect(billed is Err(_), "ran with an API key that could bill")?
+  expect("off".require(grok_run.Sandbox) is Err(_), "accepted an unsandboxed run")?
+  let _ = env ({XAI_API_KEY: "secret-key"}) { grok_run.run_once(options(r, "plain")?)? }?
+  let seen = fp"{r.bin.display()}.env".read_text()?
+  expect("HOME=" in seen and "secret-key" not in seen, "Grok inherited an API key")?
   expect(grok_run.flags(["--nope", "x"], ["model"]) is Err(_), "accepted an unknown flag")?
   expect(grok_run.flags(["--model"], ["model"]) is Err(_), "accepted a flag without a value")?
   Ok(())
@@ -156,6 +159,11 @@ proc qualify(r: Rig) -> Result[Unit, Error] {
   let passed: Map[Str] = {binary: "pass", login: "pass", "plan-limit": "pass", "model-listed": "pass", read: "pass", "model-identity": "pass", usage: "pass",
                              effort: "unverified", resume: "pass", "write-scope": "pass", timeout: "pass", "lab-lifecycle": "pass"}
   expect(gates_of(live)? == passed, f"unexpected live gates {json.encode(gates_of(live)?)?}")?
+
+  fp"{r.bin.display()}.escapes".write("")?
+  let escaped = fp"{r.root}/escaped"
+  expect(grok_qualify.command(base + ["--out", escaped.display(), "--model", "model-a", "--effort", "high", "--timeout", "20"])? == 1, "an escaped write passed")?
+  expect(gates_of(escaped)?.get("write-scope")? == "fail" and gates_of(escaped)?.get("lab-lifecycle") is Err(_), "the lab ran after an escaped write")?
 
   let unknown = fp"{r.root}/unknown"
   expect(grok_qualify.command(base + ["--out", unknown.display(), "--model", "model-z", "--effort", "high"])? == 1, "an unlisted model passed")?

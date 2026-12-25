@@ -331,13 +331,22 @@ proc codex_section(ctx: Context, log: Log) -> Result[Log, Error] {
   }
 }
 
+type GrokCli = {auto_update: Bool}
+type GrokConfig = {cli: GrokCli, compat: Map[Map[Bool]]}
+
+proc grok_isolated(config: Path) -> Bool {
+  guard let found = try { toml.read(config)?.require(GrokConfig)? } else { return false }
+  let cells = [value for table in found.compat.values() for value in table.values()]
+  !found.cli.auto_update and found.compat.keys() == ["claude", "codex", "cursor"] and true not in cells
+}
+
 proc grok_section(ctx: Context, log: Log) -> Result[Log, Error] {
   return Ok(log) when !enabled(ctx, "grok")
   let config = fp"{ctx.target}/.grok/config.toml"
   var next = log
   next = if !is_file(config) {
     problem(next, "Grok config.toml is missing; run sync links with the grok switch on")
-  } else if !table_present(config, "\\[compat\\.claude\\]")? or !table_present(config, "\\[compat\\.cursor\\]")? or !table_present(config, "\\[compat\\.codex\\]")? or !table_present(config, "auto_update = false")? {
+  } else if !grok_isolated(config) {
     problem(next, "Grok compatibility cells or auto-update opt-out are missing from config.toml; other harnesses' configuration may be discovered")
   } else {
     ok(next, "Grok compatibility cells are off and auto-update is disabled in config.toml")

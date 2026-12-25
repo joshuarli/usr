@@ -142,7 +142,7 @@ const XSH = Area(label: "XSH `sync` executor (`tools/sync/*.xsh`), its runtime p
 const SKILL_PATHS = ["dotfiles/base/.agents/skills/", ".agents/skills/", "tools/skills/", "SKILLS.md"]
 const CONTRACT_PROJECTIONS = ["dotfiles/base/.copilot/copilot-instructions.md",
   "dotfiles/base/.config/devin/AGENTS.md", "dotfiles/base/.config/muse/AGENTS.md", "dotfiles/base/.config/opencode/AGENTS.md",
-  "dotfiles/base/.dsh/AGENTS.md", "dotfiles/base/.fx/AGENTS.md", "dotfiles/base/.gemini/config/AGENTS.md", "dotfiles/base/.pi/agent/AGENTS.md"]
+  "dotfiles/base/.dsh/AGENTS.md", "dotfiles/base/.fx/AGENTS.md", "dotfiles/base/.gemini/config/AGENTS.md", "dotfiles/base/.grok/AGENTS.md", "dotfiles/base/.pi/agent/AGENTS.md"]
 const CONTRACTS = ["dotfiles/base/.agents/instructions/", "dotfiles/base/.omp/agent/", "dotfiles/base/.codex/AGENTS.override.md", "dotfiles/base/.claude/CLAUDE.md",
   @CONTRACT_PROJECTIONS]
 const GENERATED_POLICY = [@CONTRACT_PROJECTIONS, "dotfiles/base/.agents/instructions/lean.md", "dotfiles/base/.agents/instructions/lean.claude.md",

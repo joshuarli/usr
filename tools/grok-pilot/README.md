@@ -12,7 +12,7 @@ Grok Build 2.0.25 is an optional harness. Its `grok` switch in `harnesses.json` 
    sh sync links
    ```
 
-2. Log in with your own account: `grok login`. Unset `XAI_API_KEY`; Grok falls back to it, billed per token, when no login is active, so the pilot refuses to run while it is set.
+2. Log in with your own account: `grok login`. Outside the pilot, keep `XAI_API_KEY` unset: Grok falls back to it, billed per token, when no login is active.
 
 3. Check the binary, login, models and plan limit. This runs no model:
 
@@ -28,7 +28,7 @@ Grok Build 2.0.25 is an optional harness. Its `grok` switch in `harnesses.json` 
 
 5. Read the gates it prints. `qualification.json` and `lab/results.jsonl` in the directory it names hold the evidence, including your account name, so do not commit them.
 
-To undo it, set the switch back to `false`, run `make generate` and `sh sync links`, and delete `~/.local/bin/grok` and `~/.local/state/dl/grok`. Sync never touches Grok's login or sessions.
+To undo it, set the switch back to `false`, then run `make generate` and `sh sync links`. The binary stays in `~/.local/bin` until `sh sync uninstall`, which removes everything sync installed. Sync never touches Grok's login or sessions.
 
 ## Gates
 
@@ -36,10 +36,10 @@ To undo it, set the switch back to `false`, run `make generate` and `sh sync lin
 | --- | --- |
 | `binary` | the executable's SHA-256 is in `tools/sync/grok.pin.json`; nothing else runs otherwise |
 | `login`, `model-listed` | `grok whoami` reports an account and `grok models` lists the ID |
-| `plan-limit` | `grok usage` answers; read the limit and overage terms yourself |
+| `plan-limit` | `grok usage` answers. It is `unverified` where Grok cannot report the plan there, and that does not stop the live gates: check the limit and overage terms before step 4 |
 | `read`, `resume` | the model reports a random marker, then repeats it in the resumed session after the file is gone |
 | `model-identity`, `usage` | the final event names the model that ran, and token counts; a different model fails `read` |
-| `write-scope` | the `strict` sandbox keeps a shell write out of the parent directory |
+| `write-scope` | a shell write lands in the workspace while one to the parent directory does not; `unverified` if neither was made |
 | `timeout` | a run past its limit is stopped and recorded as `timeout` |
 | `lab-lifecycle` | every lab run ends normally; the accepted count is for comparison and has no threshold |
 
@@ -59,9 +59,9 @@ Compare accepted tasks first, then usage. A missing cost is unknown, not free. T
 
 ## How it works
 
-- `tools/sync/sync_grok.xsh` downloads the pinned object, checks its SHA-256 and, on macOS, xAI's Developer ID signature, runs `--version` in a scratch home, and renames it into place. It refuses to replace a launcher sync does not own, and restores the previous one if the install cannot be recorded. Updating means editing the pin.
+- `tools/sync/sync_grok.xsh` downloads the pinned object, checks its SHA-256 and, on macOS, xAI's Developer ID signature, runs `--version` in a scratch home, and renames it into place. It refuses to replace a launcher sync does not own, and puts the previous one back if the install cannot be recorded. Updating means editing the pin.
 - `dotfiles/base/.grok/` turns off auto-update and discovery of Claude, Cursor and Codex instructions, hooks, MCP servers and skills. Grok finds `~/.agents/skills` itself, but the `strict` sandbox the pilot uses cannot read it.
-- `grok_run.xsh` makes one headless run. It passes `--always-approve`, because headless Grok refuses any tool call that needs approval, and therefore refuses to run without a sandbox. On macOS that sandbox limits files but not network access.
+- `grok_run.xsh` makes one headless run. It passes `--always-approve`, because headless Grok refuses any tool call that needs approval, and therefore refuses to run without a sandbox. On macOS that sandbox limits files but not network access, so Grok gets only `HOME`, `PATH`, `TMPDIR`, `USER` and `LANG` from your environment, which also keeps an API key from being billed.
 - The event shapes the tests use come from the user guide shipped with 2.0.25. Only the unauthenticated error has been observed live.
 
 ## Limits

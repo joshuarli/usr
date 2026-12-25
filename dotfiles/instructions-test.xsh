@@ -364,7 +364,7 @@ proc present(label: Str, text: Str, needle: Str, wanted: Bool) -> Result[Unit, E
 proc each_harness_contract_is_the_normal_source_with_only_its_own_delegation_rules() -> Result[Unit, Error] {
   let adapters = [Adapter(harness: "muse", relative: ".config/muse/AGENTS.md"),
                   Adapter(harness: "opencode", relative: ".config/opencode/AGENTS.md"), Adapter(harness: "devin", relative: ".config/devin/AGENTS.md"),
-                  Adapter(harness: "deepseek", relative: ".dsh/AGENTS.md"), Adapter(harness: "fx", relative: ".fx/AGENTS.md"),
+                  Adapter(harness: "deepseek", relative: ".dsh/AGENTS.md"), Adapter(harness: "fx", relative: ".fx/AGENTS.md"), Adapter(harness: "grok", relative: ".grok/AGENTS.md"),
                   Adapter(harness: "pi", relative: ".pi/agent/AGENTS.md"), Adapter(harness: "antigravity", relative: ".gemini/config/AGENTS.md"),
                   Adapter(harness: "copilot", relative: ".copilot/copilot-instructions.md"),
                   Adapter(harness: "claude", relative: ".agents/instructions/normal.claude.md"), Adapter(harness: "codex", relative: ".agents/instructions/AGENTS.md")]

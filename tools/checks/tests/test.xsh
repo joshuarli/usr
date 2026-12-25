@@ -229,7 +229,7 @@ proc native_agent_and_adapter_changes_select_their_validators() -> Result[Unit, 
   ]
   for location in ["dotfiles/base/.copilot/copilot-instructions.md", "dotfiles/base/.config/devin/AGENTS.md",
                    "dotfiles/base/.config/muse/AGENTS.md", "dotfiles/base/.config/opencode/AGENTS.md", "dotfiles/base/.dsh/AGENTS.md", "dotfiles/base/.fx/AGENTS.md",
-                   "dotfiles/base/.gemini/config/AGENTS.md", "dotfiles/base/.pi/agent/AGENTS.md"] {
+                   "dotfiles/base/.gemini/config/AGENTS.md", "dotfiles/base/.grok/AGENTS.md", "dotfiles/base/.pi/agent/AGENTS.md"] {
     pins = pins.push(Pin(path: location, ids: ["decide", "skills-campaign", "policy-generated", "orchestrate", "instructions"]))
   }
   selects(pins)

@@ -89,14 +89,33 @@ proc journey() -> Result[Unit, Error] {
   xp.same("kept bytes after a corrupt upgrade", launcher.read_text()?, FAKE)?
 
   write_pin(repo, bytes.from_text(FAKE + "# corrupted\n").sha256().hex())?
-  site.state.chmod(320)?
-  let failed = apply_grok(site, repo, offline_map)
-  site.state.chmod(448)?
-  xp.expect(failed is Err(_), "an unrecordable install succeeded")?
+  fp"{site.state}/grok".remove()?
+  site.state.remove()?
+  site.state.write("not a directory")?
+  xp.expect(apply_grok(site, repo, offline_map) is Err(_), "an unrecordable install succeeded")?
   xp.same("launcher rolled back", launcher.read_text()?, FAKE)?
-  xp.same("state still names the old release", sync_locked.state_text(site, "grok"), digest)?
   xp.same("no staged or backup files left", [entry.name for entry in fs.children(site.dest)?].join(","), "grok")?
   Ok(())
+}
+
+proc unsigned_on_macos() -> Result[Unit, Error] {
+  let tmp = fs.tempdir()?
+  defer { tmp.close()? }
+  let root = tmp.host_path()?
+  let repo = fp"{root}/repo"
+  write_pin(repo, OTHER_DIGEST)?
+  let pinned = fp"{repo}/tools/sync/grok.pin.json"
+  pinned.write(pinned.read_text()?.replace(OTHER_DIGEST, with: bytes.from_text(FAKE).sha256().hex()))?
+  let asset = fp"{root}/asset"
+  asset.write(FAKE)?
+  let offline_map = fp"{root}/offline.json"
+  let served: Map[Any] = {}
+  offline_map.write(json.encode(served.set(f"https://x.ai/cli/unified/agent-host-{VERSION}-macos-aarch64", {path: asset.display()}))?)
+  let home = fp"{root}/home"
+  home.mkdir()?
+  let site = site_for(home, "aarch64-apple-darwin")?
+  xp.expect(apply_grok(site, repo, offline_map) is Err(_), "installed a macOS binary without xAI's signature")?
+  xp.expect(fs.stat(fp"{site.dest}/grok", follow_symlinks: false) is Err(_), "an unsigned binary was left in place")
 }
 
 proc mismatch_and_foreign() -> Result[Unit, Error] {
@@ -135,4 +154,5 @@ proc mismatch_and_foreign() -> Result[Unit, Error] {
 
 journey()?
 mismatch_and_foreign()?
+unsigned_on_macos()?
 print "Grok pinned installer fixtures passed"

@@ -19,7 +19,7 @@ proc dispatch(words: List[Str]) -> Result[Int, Error] {
     let cwd = grok_run.flag(given, "cwd") ?? ""
     return Err(grok_run.refuse("run needs --prompt and --cwd")) when prompt == "" or cwd == ""
     let outcome = grok_run.run_once(grok_run.Options(bin: grok_qualify.binary(given)?, cwd: Path(cwd), prompt: prompt, model: grok_run.flag(given, "model"),
-      effort: grok_run.flag(given, "effort"), resume: grok_run.flag(given, "resume"), sandbox: grok_run.flag(given, "sandbox") ?? "strict",
+      effort: grok_run.flag(given, "effort"), resume: grok_run.flag(given, "resume"), sandbox: (grok_run.flag(given, "sandbox") ?? "strict").require(grok_run.Sandbox)?,
       timeout: grok_run.positive(given, "timeout", 600)?, max_turns: grok_run.positive(given, "max-turns", 50)?))?
     print (json.encode(outcome)?)
     return Ok(if outcome.ok { 0 } else { 1 })
