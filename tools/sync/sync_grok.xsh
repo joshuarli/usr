@@ -138,7 +138,7 @@ export proc download_reporting(site: sync_locked.Site, url: Str, dest: Path, int
       outcome
     } else {
       var reported = time.now()
-      while !finished.exists()? {
+      while !sync_locked.lexists(finished) {
         time.sleep(100ms)
         if time.now() - reported >= interval / 1ms {
           reported = time.now()
