@@ -19,7 +19,7 @@ export type Context = {root: Path, target: Path, owned: Path, platform: Str, tri
                        mail: sync_bridges.MailEnv, opencode: sync_bridges.OpencodeEnv}
 
 # River rewrites config.toml itself, so sync checks these keys instead of owning the file; the text is also the patch that restores them.
-const RIVER_PATCH = "{\"defaultModel\":\"river/deepseek-ai/DeepSeek-V4.1-Flash-1214\",\"defaultEffort\":\"max\",\"review\":{\"model\":\"river/deepseek-ai/DeepSeek-V4.1-Flash-1214\"},\"worktrees\":{\"location\":\"managed\"}}"
+const RIVER_PATCH = "{\"defaultModel\":\"river/deepseek-ai/DeepSeek-V4.1-Flash-1214\",\"defaultEffort\":\"max\",\"review\":{\"model\":\"river/deepseek-ai/DeepSeek-V4.1-Flash-1214\"},\"worktrees\":{\"location\":\"managed\"},\"models\":{\"river/deepseek-ai/DeepSeek-V4.1-Flash-1214\":{\"contextWindows\":[1000000,200000]}}}"
 const RIVER_CLI = "'/Applications/River Pilot.app/Contents/MacOS/river-pilot' cli"
 
 type Log = {out: List[Str], err: List[Str], issues: Int, shown: Int}
