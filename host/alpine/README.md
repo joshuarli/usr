@@ -587,7 +587,7 @@ the processor lacks fails the run, and so does a file of a tool that such a mach
 By default everything comes from what is published. `--revision HEAD` tests the committed
 checkout instead. `--keep` keeps the disk of each stage in `.work/x200`, and
 `--from STAGE` and `--until STAGE` run part of the journey on them. The result line names the log.
-On threadripper a run takes about 25 minutes after its admission and 6 GiB of disk.
+On threadripper a run took 27 minutes, and the kept disks take 6 GiB.
 
 It cannot show the laptop's firmware, Wi-Fi, graphics, suspend, heat or real speed, and it does
 not provision a desktop.
