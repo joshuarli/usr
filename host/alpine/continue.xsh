@@ -156,7 +156,7 @@ proc run_setup(state: continue_state.State) -> Result[Int, Error] {
     SETUP_REVISION: state.revision,
   }
   let ran = cd (Path(state.checkout)) {
-    env (overlay) { process.run(process.command_argv("sh", [script])) }
+    env (overlay) { process.run(process.command_argv("sh", ["sh", script])) }
   }?
   match ran {
     Ok(status) => Ok(status.shell_code()?),
