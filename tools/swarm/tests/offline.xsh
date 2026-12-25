@@ -232,7 +232,7 @@ proc crowded(rig: Rig, name: Str, refusals: Int, more: List[Str]) -> Result[Ran,
 proc no_room(rig: Rig) -> Result[Unit, Error] {
   let once = crowded(rig, "once", 1, [])?
   expect(f"without --wait a full machine is final: {once.stdout}", once.code == 1 and "once-1: started" in once.stdout and "once-2: not started" in once.stdout and "no room to start once-2" in once.stdout)?
-  let late = crowded(rig, "late", 100, ["--wait", "2"])?
+  let late = crowded(rig, "late", 100, ["--wait", "15"])?
   expect(f"--wait ends: {late.stdout}", late.code == 1 and "late-2: not started" in late.stdout and fp"{rig.state}/full-late-2".read_text()?.trim() != "99")?
   let soon = crowded(rig, "soon", 1, ["--wait", "60"])?
   expect(f"--wait starts the second fork when there is room: {soon.stdout}", soon.code == 0 and soon.stdout.split(": started").len() == 3)?
