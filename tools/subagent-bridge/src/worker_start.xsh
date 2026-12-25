@@ -105,6 +105,14 @@ proc withdraw(job: worker_record.Job) -> Result[Unit, Error] {
   Ok()
 }
 
+# FAILURE once nothing is left of the session, or what still holds the worktree.
+proc undone(job: worker_record.Job, failure: Error) -> Error {
+  match withdraw(job) {
+    Ok(_) => failure
+    Err(left) => StartError.Uncertain(f"{failure.message}; the worktree lease of session {job.session.id} could not be removed: {left.message}")
+  }
+}
+
 pure explained(job: worker_record.Job, failure: Error) -> Error {
   return failure when !(failure is worker_routes.RouteError)
   if job.session.tier == "expert" {
@@ -129,17 +137,11 @@ export proc start(request: Map[Any]) -> Result[Map[Any], Error] {
   return Err(refused(f"base_revision {base} differs from HEAD {head}")) when base != head
   settle_holder(lane)?
   worktree_lease.claim(job.directory, lane.worktree, job.session.id)?
-  let _ = worker_record.save(job) ?? { |failure|
-    withdraw(job)?
-    return Err(failure)
-  }
+  let _ = worker_record.save(job) ?? { |failure| return Err(undone(job, failure)) }
   match worker_routes.admit(job, routes, null, null, admission.budget_deadline()?) {
     Ok(admitted) => worker_report.admission(admitted)
     Err(failure) => {
-      if failure is worker_routes.RouteError or worker_launch.nothing_started(failure) {
-        withdraw(job)?
-        return Err(explained(job, failure))
-      }
+      return Err(undone(job, explained(job, failure))) when failure is worker_routes.RouteError or worker_launch.nothing_started(failure)
       Err(StartError.Uncertain(f"{failure.message}; worktree lease retained for session {job.session.id}"))
     }
   }

@@ -103,7 +103,7 @@ proc steer_pi(job: worker_record.Job, pi_id: Str, note: Str, effect: worker_sess
   worker_session.announce(effect)?
   let steering = signalling(job, note, null)?
   let receipt = pi_worker.steer(job.session.cwd, pi_id, job.session.target, note, time.now() + END_LIMIT_MS * 5) ?? { |failure|
-    let _ = worker_session.steered(steering, false)?
+    let _ = worker_session.steered(steering, false)
     return Err(failure)
   }
   if receipt.accepted {
@@ -172,7 +172,7 @@ proc steer_process(job: worker_record.Job, ran: process_table.Run, note: Str, ef
   worker_session.announce(effect)?
   let steering = signalling(job, note, ran.output)?
   let next = started_with(steering, ran, token, note) ?? { |failure|
-    let _ = worker_session.steered(worker_record.load(job.directory, job.session.id, job.session.cwd)?, false)?
+    if let Ok(current) = worker_record.load(job.directory, job.session.id, job.session.cwd) { let _ = worker_session.steered(current, false) }
     return Err(failure)
   }
   Ok(steer_answer(worker_session.steered(next, true)?, "steered", true))
@@ -253,8 +253,18 @@ proc ended_answer(job: worker_record.Job, released: Bool, note: Str) -> Map[Any]
   {session_id: job.session.id, interrupted: false, released, note}
 }
 
+const FX_LEFT = "part of its FX process tree is live or was not confirmed stopped"
+
+proc fx_left(session: session_record.Session) -> Bool {
+  match session.execution {
+    session_record.Process(ran) => session.target.executor == .Fx and !fx_run.gone(ran)
+    else => false
+  }
+}
+
 proc let_go(job: worker_record.Job, state: Str) -> Result[Map[Any], Error] {
   let session = job.session
+  return Ok(ended_answer(job, false, f"The worker ended, but the worktree lease is kept: {FX_LEFT}.")) when fx_left(session)
   let unadmitted = state == "blocked_admission"
   if unadmitted and session.target.executor == .Pi and pi_worker.may_be_live(job.directory, session.cwd)? {
     return Err(worker_session.Refusal.AlreadyRunning("A Pi run is live or was interrupted while launching in this worktree; the lease is retained. Inspect it before cancelling"))
@@ -271,12 +281,8 @@ proc let_go(job: worker_record.Job, state: Str) -> Result[Map[Any], Error] {
 
 proc settle_unclear(job: worker_record.Job) -> Result[Map[Any], Error] {
   let session = job.session
-  let live = match session.execution {
-    session_record.Process(ran) => session.target.executor == .Fx and !fx_run.gone(ran)
-    else => false
-  }
-  let kept = if live {
-    "part of its FX process tree is live or was not confirmed stopped"
+  let kept = if fx_left(session) {
+    FX_LEFT
   } else if lane_git.read(fp"{session.cwd}", ["status", "--porcelain", "--untracked-files=all"])? != "" {
     "the worktree has uncommitted changes; commit or remove them, then cancel again"
   } else {

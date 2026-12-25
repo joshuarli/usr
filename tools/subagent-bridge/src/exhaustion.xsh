@@ -149,12 +149,8 @@ proc take_lock(lock: Path) -> Result[Unit, Error] {
       Ok(_) => { return (lock / "pid").write(f"{process.current_pid()?}", mode: 0o600) }
       Err(failure) => { return Err(failure) when failure.errno != ALREADY_EXISTS }
     }
-    if lock_is_stale(lock) {
-      let _ = lock.remove()
-      continue
-    }
     return Err(StoreError.Locked("Provider exhaustion store is locked; inspect and retry safely")) when time.now() >= deadline
-    time.sleep(10ms)?
+    if lock_is_stale(lock) { let _ = lock.remove() } else { time.sleep(10ms)? }
   }
 }
 

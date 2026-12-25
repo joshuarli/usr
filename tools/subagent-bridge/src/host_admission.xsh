@@ -5,6 +5,8 @@ use process_table
 
 ## Nothing started. Busy: the tree had no room or the disk is below its floor, so retry when another leaf ends. Final: waiting changes nothing.
 export error AdmissionError = Busy(message: Str) | Final(message: Str)
+## Whether a worker runs is not known, so its worktree stays leased.
+export error StartError = Unproven
 ## A worker to start. LEAF names its budget leaf, or is null when this host does not admit workers. ENVIRONMENT is the whole environment.
 export type Worker = {argv: List[Str], environment: Map[Bytes], leaf: Str?}
 
@@ -25,6 +27,7 @@ const UNENFORCED_EXIT = 78
 const DEFAULT_TREE = "/sys/fs/cgroup/experimental"
 const START_LIMIT_MS = 15000
 const LEAF_EXIT_MS = 5000
+const KILL_LIMIT_MS = 2000
 const LIMITS = ["memory_reserved", "cpu_lanes", "disk_free_min"]
 # The bridge's own settings, which agent-admit must see the same way inside a worker environment built from scratch.
 const FORWARDED = ["USR_ADMISSION_TREE", "USR_ADMISSION_LAUNCHER", "USR_ADMISSION_REGISTRY"]
@@ -132,6 +135,15 @@ proc asked_again(started: Worker, leaf: Str, directory: Path, hint: Str) -> Erro
   refusal(if ran.status.exited() { ran.status.exit_code() ?? null } else { null }, leaf, refusal_reason(ran.stderr.decode_lossy()), hint:)
 }
 
+proc left(pid: Int) -> Result[Bool, Error] {
+  let deadline = time.monotonic()? + KILL_LIMIT_MS * 1000000
+  while process_table.exists(pid) {
+    return Ok(false) when time.monotonic()? >= deadline
+    time.sleep(10ms)?
+  }
+  Ok(true)
+}
+
 proc await_start(pid: Int, started: Worker, leaf: Str, ready: Path, directory: Path, hint: Str) {
   let deadline = time.monotonic()? + START_LIMIT_MS * 1000000
   loop {
@@ -140,6 +152,7 @@ proc await_start(pid: Int, started: Worker, leaf: Str, ready: Path, directory: P
     return Err(asked_again(started, leaf, directory, hint)) when !running
     if time.monotonic()? >= deadline {
       let _ = process.kill_group(pid, signal: "KILL")
+      return Err(StartError.Unproven(f"host admission for experimental/agent/{leaf} did not finish within {START_LIMIT_MS} ms, and process {pid} could not be stopped")) when !left(pid)?
       return Err(AdmissionError.Final(f"host admission for experimental/agent/{leaf} did not finish within {START_LIMIT_MS} ms; the worker was stopped.{if hint == "" { "" } else { f" {hint}" }}"))
     }
     time.sleep(10ms)

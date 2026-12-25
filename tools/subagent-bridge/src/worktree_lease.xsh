@@ -34,19 +34,17 @@ export proc claim(state_directory: Path, cwd: Str, session_id: Str) -> Result[Un
   return Err(LeaseError.Unrecognized("Invalid worker session ID")) when !SESSION_ID.matches(session_id)
   let lease = state_directory / name_of(cwd)
   match lease.mkdir(parents: false) {
-    Ok(_) => lease.chmod(0o700)?
+    Ok(_) => ()
     Err(failure) => {
       return Err(failure) when failure.errno != ALREADY_EXISTS
       let current = holder(state_directory, cwd)? ?? "(unidentified)"
       return Err(LeaseError.Taken(f"Worktree already has active worker {current}; inspect it before starting another"))
     }
   }
+  errdefer { let _ = lease.remove() }
+  lease.chmod(0o700)?
   with state = fs.open_root(state_directory)? {
     let owner = f"{name_of(cwd)}/owner.json"
-    errdefer {
-      let _ = state.remove(fp"{owner}".require()?)
-      let _ = state.remove(fp"{name_of(cwd)}".require()?, dir: true)
-    }
     state.write_atomic(fp"{owner}".require()?, json.encode({version: 1, cwd, session_id}, field_order: ["version", "cwd", "session_id"])? + "\n", mode: 0o600)?
     state.fsync(fp"{owner}".require()?)
   }

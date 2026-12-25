@@ -5,6 +5,7 @@ use codex_worker
 use json_record as records
 use owner_endpoint
 use session_location
+use session_lock
 use worker_control
 use worker_session
 use worktree_lease
@@ -44,6 +45,7 @@ proc receipt_of(method: Str, cwd: Str, id: Str, text: Str, effect: worker_sessio
     "interrupt" => {
       return Ok({receipt: "accepted", command_id}) when worker_control.interrupt(cwd, id, effect)?["interrupted"] == true
       let held = worker_session.hold(session_location.resolve(cwd, id)?, id)?
+      defer { let _ = session_lock.release(held.lock) }
       if worker_session.active(worker_session.observe(held.job).state) { Ok({receipt: "uncertain", command_id}) } else { Ok({receipt: "rejected", reason: "not-running"}) }
     }
     else => Err(EffectError.Invalid(f"Unknown owner command: {method}"))

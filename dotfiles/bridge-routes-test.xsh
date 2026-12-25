@@ -10,6 +10,7 @@ const CASES = [
   "no-route-takes-over-edited-work",
   "a-failed-codex-goes-on-pi",
   "fx-comes-first-when-it-is-on",
+  "a-worktree-stays-leased-while-an-fx-process-runs",
   "an-expert-stays-on-its-pinned-routes",
   "openrouter-is-asked-last",
   "a-pi-worker-is-steered-and-corrected-in-its-session",
@@ -108,6 +109,25 @@ proc fx_first() -> Result[Unit, Error] {
   bridge_lab.step(lab, "fx", "quota-refused")?
   let passed = bridge_lab.ended(lab, bridge_lab.start(lab)?)?
   bridge_lab.shows("the end on Codex", passed, {state: "succeeded", backend: "codex", fallback_reason: "FX provider/model exhausted or unavailable; continued on Codex before edits."})
+}
+
+proc fx_left() -> Result[Unit, Error] {
+  let lab = new_lab("fx-left", ["fx", "fx-worker", "opencode-go"], [])?
+  bridge_lab.step(lab, "fx", "quota-refused")?
+  let id = bridge_lab.start(lab)?
+  (lab.work / "src").mkdir()?
+  (lab.work / "src/half").write("x\n")?
+  bridge_lab.shows("the block", bridge_lab.ended(lab, id)?, {state: "blocked_partial_work", backend: "fx"})?
+  let output = json.get(json.read(lab.state / f"{id}.json")?, ["execution", "run", "output"])?.require(Str)?
+  let left = spawn process.command_argv("sh", ["sh", "-c", "sleep 60; :", "sh", output], stdin: p"/dev/null", stdout: p"/dev/null", stderr: p"/dev/null", new_session: true)?
+  defer { let _ = process.kill_group(left.pid, signal: "KILL") }
+  let kept = bridge_lab.ask(lab, bridge_lab.about(lab, "cancel", id)?)?
+  bridge_lab.shows("the first release", kept, {released: "false"})?
+  xsh_test.has("the reason", bridge_lab.at(kept, ["note"]), "FX process tree is live")?
+  xsh_test.expect(bridge_lab.leased(lab)?, "a running process lost the lease")?
+  process.kill_group(left.pid, signal: "KILL")?
+  let _ = xsh_test.reaped([left], 10s)?
+  bridge_lab.shows("the second release", bridge_lab.ask(lab, bridge_lab.about(lab, "cancel", id)?)?, {released: "true"})
 }
 
 proc expert() -> Result[Unit, Error] {
@@ -235,6 +255,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "no-route-takes-over-edited-work" => edited()
     "a-failed-codex-goes-on-pi" => from_codex()
     "fx-comes-first-when-it-is-on" => fx_first()
+    "a-worktree-stays-leased-while-an-fx-process-runs" => fx_left()
     "an-expert-stays-on-its-pinned-routes" => expert()
     "openrouter-is-asked-last" => terminal()
     "a-pi-worker-is-steered-and-corrected-in-its-session" => pi_session()

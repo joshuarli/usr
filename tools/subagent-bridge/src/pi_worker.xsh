@@ -281,9 +281,10 @@ export proc cancel(cwd: Str, id: Str, target: session_record.Target) -> Result[B
   guard let ran = records.object(records.field(found.record, "run")) else { return Ok(false) }
   let tree = process_tree.find(records.integer(ran, "pid") ?? 0, records.text(ran, "proc_start"), members_of(ran))
   return Ok(false) when tree == null
-  let _ = save(directory, with_survivors(found.record, tree))
+  let noted = save(directory, with_survivors(found.record, tree))
   let ended = process_tree.end(tree)
-  let _ = save(directory, with_survivors(found.record, if ended.gone { null } else { ended.tree }))
+  let updated = save(directory, with_survivors(found.record, if ended.gone { null } else { ended.tree }))
+  if !ended.gone and noted is Err(_) { updated? }
   Ok(ended.gone)
 }
 
