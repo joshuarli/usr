@@ -121,6 +121,23 @@ export proc ensure_reflink(dir: Path) -> Result[Unit, Error] {
   }
 }
 
+## The account that logs in to a host of this mode, refusing one whose password field would keep it out or let anyone in.
+export proc login_account(host: Host, name: Str, mode: Str) -> Result[prov_sys.Account, Error] {
+  let account = resolve_user(host, name)?
+  var password = ""
+  for line in prov_sys.text_or_empty(Path(host.root + "/etc/shadow"))?.lines() {
+    let fields = line.split(":")
+    if fields.len() >= 2 and fields[0] == name { password = fields[1] }
+  }
+  if mode == "control-plane" {
+    let disable = f"turn the password off with: echo '{name}:*' | chpasswd -e"
+    if password == "" { refuse(f"user {name} has an empty password; {disable}")? }
+    # OpenSSH without PAM refuses every login, by key too, to an account whose password field starts with "!".
+    if password.starts_with("!") { refuse(f"user {name} is locked, so sshd refuses its keys too; {disable}")? }
+  } else if !password.starts_with("$") { refuse(f"user {name} has no usable password; set one with: passwd {name}")? }
+  Ok(account)
+}
+
 ## Check every precondition and describe the host, changing nothing. SKIPPED names the optional steps this run declines.
 export proc preflight(host: Host, mode: Str, user_name: Str, skipped: List[Str] = []) -> Result[prov_sys.Context, Error] {
   let root = host.root
@@ -140,22 +157,11 @@ export proc preflight(host: Host, mode: Str, user_name: Str, skipped: List[Str] 
   if shallow.stdout.trim() != "false" {
     refuse("this checkout is shallow; home recognizes its installed files from full history: git fetch --unshallow")?
   }
-  let account = resolve_user(host, user_name)?
+  let account = login_account(host, user_name, mode)?
   if host.reflink {
     ensure_reflink(Path(root + "/"))?
     ensure_reflink(account.home)?
   }
-  var password = ""
-  for line in prov_sys.text_or_empty(Path(root + "/etc/shadow"))?.lines() {
-    let fields = line.split(":")
-    if fields.len() >= 2 and fields[0] == account.name { password = fields[1] }
-  }
-  if mode == "control-plane" {
-    let disable = f"turn the password off with: echo '{account.name}:*' | chpasswd -e"
-    if password == "" { refuse(f"user {account.name} has an empty password; {disable}")? }
-    # OpenSSH without PAM refuses every login, by key too, to an account whose password field starts with "!".
-    if password.starts_with("!") { refuse(f"user {account.name} is locked, so sshd refuses its keys too; {disable}")? }
-  } else if !password.starts_with("$") { refuse(f"user {account.name} has no usable password; set one with: passwd {account.name}")? }
   let c = prov_sys.Context(mode: mode, user: account, arch: arch, cpu: tuning.parse_cpuinfo(arch, prov_sys.text_or_empty(Path(root + "/proc/cpuinfo"))?),
                            authkey: env.get_or("TS_AUTHKEY", "")?, root: root, usr: host.usr, here: host.here,
                            owner_uid: host.owner_uid, owner_gid: host.owner_gid, pause: host.pause, skipped: skipped)

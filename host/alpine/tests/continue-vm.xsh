@@ -11,6 +11,7 @@ const PASSWORD = "homevmroot"
 const DISK = "16G"
 const COMPLETE = "setup: provisioning is complete; the continuation state and services are removed"
 const PROVISIONING = "home: installing control-plane"
+const SETUP = r"""cd /home/josh/usr && CONVERT_ROOT=$(awk '$2 == "/" { print $1 }' /proc/mounts) INSTALL_MODE=control-plane USER_NAME=josh SETUP_SKIP='' sh host/setup.sh > /root/setup.log 2>&1"""
 const KEXEC_LOADED = "restarting into the loaded conversion kernel"
 
 type Test = {rig: guest.Rig, slow: Int, assets: Path}
@@ -176,9 +177,12 @@ proc stable_scenario(test: Test) -> Result[Unit, Error] {
   guest.login(rig)?
   must(test, rig, "grep -qw kexec_load_disabled=0 /proc/cmdline && test \"$(cat /proc/sys/kernel/kexec_load_disabled)\" = 0")?
   say("stable ext4: started with kexec_load_disabled=0 for this boot")?
+  must(test, rig, f"! {{ {SETUP}; }} && grep -q 'user josh is locked' /root/setup.log && test ! -e /var/lib/usr-setup && test ! -e /boot/xfs-recovery && grep -q partition /proc/swaps")?
+  say("stable ext4: a locked account is refused before anything is converted")?
+  must(test, rig, "echo 'josh:*' | chpasswd -e")?
   let offset = guest.console_text(rig)?.count_chars()
   let started = time.monotonic()?
-  guest.send(rig, "cd /home/josh/usr && CONVERT_ROOT=$(awk '$2 == \"/\" { print $1 }' /proc/mounts) INSTALL_MODE=control-plane USER_NAME=josh SETUP_SKIP='' sh host/setup.sh > /root/setup.log 2>&1 || echo CONTINUE-FAILED")?
+  guest.send(rig, f"{SETUP} || echo CONTINUE-FAILED")?
   let watched = watch(rig, offset, [COMPLETE, "CONTINUE-FAILED"], 1800000 * test.slow)?
   if watched.found != COMPLETE { return Err(fail("the stable ext4 conversion did not complete")) }
   let ready_seconds = seconds_since(started)?

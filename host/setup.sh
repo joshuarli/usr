@@ -558,6 +558,13 @@ checkout_revision() {
     checkout_git "cd '$dest' && git rev-parse HEAD" || die "could not read the revision of $dest"
 }
 
+## Provisioning would refuse an account that cannot log in, but only after the restarts and conversions before it.
+check_account() {
+    [ "${SETUP_CONTINUING:-}" != 1 ] || return 0
+    as_root env USER_NAME="$resolved_user" INSTALL_MODE="$resolved_mode" sh "$dest/host/alpine/continue.sh" check </dev/null ||
+        die 'nothing was converted'
+}
+
 next_boundary() {
     phase=$1
     root=${2:-/}
@@ -587,6 +594,7 @@ setup_alpine() {
             die 'the converted boundary already ran before this restart; not restarting into it again'
         fi
         ensure_checkout
+        check_account
         revision=$(checkout_revision)
         warn_credentials
         as_root env \
@@ -600,6 +608,7 @@ setup_alpine() {
         return 0
     fi
     ensure_checkout
+    check_account
     ensure_edge
     if [ "$converted" = true ]; then
         next_boundary edge /
