@@ -38,7 +38,7 @@ proc reset_disk(test: Test) -> Result[Unit, Error] {
   for name in ["disk.qcow2", "vars.fd", "console.log", "serial.sock", "qmp.sock", "qemu.log"] {
     let _ = fp"{rig.work}/{name}".remove()
   }
-  let made = run.capture --text qemu-img create -q -f qcow2 fp"{rig.work}/disk.qcow2" DISK?
+  let made = run.capture --text qemu-img create -q -f qcow2 fp"{rig.work}/disk.qcow2" f"{DISK}"?
   if !made.status.ok { return Err(fail(f"qemu-img create: {made.stderr.trim()}")) }
   let _ = vm_qemu.prepare_vars_store(rig.firmware, rig.work)?
   Ok(())
