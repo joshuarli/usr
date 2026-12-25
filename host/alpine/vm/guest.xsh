@@ -187,7 +187,7 @@ export proc poweroff(rig: Rig, guest: vm.Guest) -> Result[Unit, Error] {
 ## Make the share readable at /media/share. It is the second virtio disk, or the first when the install disk is not one.
 export proc mount_share(rig: Rig) -> Result[Unit, Error] {
   let disk = if rig.config.target.block_device == "ide-hd" { "vda" } else { "vdb" }
-  must(rig, f"mkdir -p /media/share && mount -t vfat -o ro /dev/{disk}1 /media/share")
+  must(rig, f"mkdir -p /media/share && {{ grep -q ' /media/share ' /proc/mounts || mount -t vfat -o ro /dev/{disk}1 /media/share; }}")
 }
 
 # Answer setup-alpine's prompts until one of FINISHED appears in the console after OFFSET.
