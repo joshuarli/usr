@@ -167,8 +167,7 @@ export const ANSWERS_FILE = "host/alpine/vm/answers"
 ## The CI workflow that runs the fresh journey whenever one of these changes.
 export const WORKFLOW = ".github/workflows/alpine-vm.yml"
 ## What that workflow runs, which is not an input of an image but must trigger it.
-export const CI_FILES = ["host/alpine/tests/vm.sh", "host/alpine/tests/vm-host.xsh",
-  "host/alpine/tests/continue-vm.sh", "host/alpine/tests/continue-vm.xsh", "host/alpine/tests/continue-vm-guest.sh"]
+export const CI_FILES = ["host/alpine/tests/vm.sh", "host/alpine/tests/vm-host.xsh"]
 
 ## The architecture's own package list.
 export pure arch_packages(arch: Str) -> Str {

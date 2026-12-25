@@ -654,3 +654,28 @@ export proc load_kexec(target: BootTarget, root: Str, kexec_bin: Str, disabled_p
   let out = run.capture --text @argv?
   Ok(kexec_load_succeeded(out.status.shell_code()?))
 }
+
+proc armed(target: BootTarget, root: Str) -> Result[Bool, Error] {
+  let disabled_path = Path("/proc/sys/kernel/kexec_load_disabled")
+  let setup_kexec = env.get_or("SETUP_KEXEC", "")?
+  guard let binary = kexec_binary(disabled_path, setup_kexec, KEXEC_APK)? else { return Ok(false) }
+  let loaded = load_kexec(target, root, binary, disabled_path, setup_kexec, Path(KEXEC_INITRD))?
+  if loaded { install_kexec_service("/")? }
+  Ok(loaded)
+}
+
+## Load TARGET and arm its start at the next reboot, when kexec is allowed. Any failure leaves an ordinary restart, so it is only reported.
+export proc arm_kexec(target: BootTarget, root: Str) -> Bool {
+  armed(target, root) ?? { |failure|
+    eprint f"setup: kexec was not loaded: {failure.message}"
+    false
+  }
+}
+
+## Restart the machine. When that fails, the loaded kernel is disarmed, so that a later poweroff is not a restart.
+export proc restart() -> Result[Unit, Error] {
+  let done = run.capture --text reboot?
+  return Ok() when done.status.ok
+  let _ = Path(KEXEC_MARKER).remove()
+  Err(invalid("could not restart the machine"))
+}

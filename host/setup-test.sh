@@ -335,6 +335,8 @@ esac
 if [ -e "$tmp/prompt.log" ] && [ -s "$tmp/prompt.log" ]; then
     fail "SETUP_SKIP still asked a prompt: $(cat "$tmp/prompt.log")"
 fi
+out=$(prompted_args USER_NAME=ada INSTALL_MODE=server SETUP_SKIP=tailscale,github TTY_USER=ignored TTY_MODE=ignored) || fail "a comma-separated SETUP_SKIP failed: $out"
+printf '%s\n' "$out" | grep -qx "SETUP_SKIP=tailscale github" || fail "a comma-separated SETUP_SKIP was not passed on: $out"
 out=$(prompted_args USER_NAME=ada INSTALL_MODE=server SETUP_SKIP= TTY_USER=ignored TTY_MODE=ignored) || fail "an empty SETUP_SKIP setup failed: $out"
 printf '%s\n' "$out" | grep -qx "SETUP_SKIP=" || fail "an empty SETUP_SKIP was not passed on: $out"
 case $out in

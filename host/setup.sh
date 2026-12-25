@@ -106,13 +106,16 @@ step_description() {
     esac
 }
 
-validate_setup_skip() {
-    for name in $1; do
+## Print the step names in $1, which spaces or commas separate, or refuse an unknown one.
+setup_skip_steps() {
+    names=$(printf '%s' "$1" | tr ',' ' ')
+    for name in $names; do
         case " $STEPS " in
         *" $name "*) ;;
         *) die "unknown optional step $name; SETUP_SKIP chooses from: $STEPS" ;;
         esac
     done
+    printf '%s\n' "$names"
 }
 
 read_recorded_skips() {
@@ -229,8 +232,7 @@ resolve_skips() {
     steps=$(mode_steps "$resolved_mode")
     recorded=$(read_recorded_skips)
     if [ -n "${SETUP_SKIP+x}" ]; then
-        validate_setup_skip "$SETUP_SKIP"
-        resolved_skip=$SETUP_SKIP
+        resolved_skip=$(setup_skip_steps "$SETUP_SKIP") || exit 1
         return 0
     fi
     skipped=
@@ -363,7 +365,8 @@ live_continuation() {
     boot_part=$(live_partition "$disk" 1)
     live_repositories || return 1
     command -v git >/dev/null 2>&1 || as_root apk add --quiet git || return 1
-    rm -rf "$mnt" 2>/dev/null || true
+    unmount_live_target "$mnt"
+    [ ! -e "$mnt" ] || return 1
     mkdir -p "$mnt" || return 1
     chmod 700 "$mnt" || return 1
     mount -t xfs "$root_part" "$mnt" || { unmount_live_target "$mnt"; return 1; }
@@ -597,7 +600,7 @@ setup_alpine() {
 
 case $os_id in
 alpine)
-    if [ -n "${SETUP_SKIP+x}" ]; then validate_setup_skip "$SETUP_SKIP"; fi
+    if [ -n "${SETUP_SKIP+x}" ]; then setup_skip_steps "$SETUP_SKIP" >/dev/null || exit 1; fi
     case "${INSTALL_MODE:-}" in
     '' | server | desktop | control-plane) ;;
     *) die "INSTALL_MODE must be server, desktop or control-plane, not $INSTALL_MODE" ;;

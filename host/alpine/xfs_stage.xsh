@@ -217,21 +217,11 @@ export proc stage(here: Path) -> Result[Unit, Error] {
       xfs_files.say(message)?
     }
   }
-  let disabled_path = Path("/proc/sys/kernel/kexec_load_disabled")
-  let setup_kexec = env.get_or("SETUP_KEXEC", "")?
-  let binary = continue_state.kexec_binary(disabled_path, setup_kexec, continue_state.KEXEC_APK)?
-  var loaded = false
-  if let found = binary {
-    let target = continue_state.conversion_target(MOUNT, options)
-    loaded = continue_state.load_kexec(target, "/", found, disabled_path, setup_kexec, Path(continue_state.KEXEC_INITRD))?
-    if loaded { continue_state.install_kexec_service("/")? }
-  }
+  let loaded = continue_state.arm_kexec(continue_state.conversion_target(MOUNT, options), "/")
   unmount()?
   let _ = xfs_files.must(["sync"])?
   if loaded { xfs_files.say("restarting into the loaded conversion kernel")? } else { xfs_files.say("restarting to convert the root to XFS")? }
-  let done = run.capture --text reboot?
-  if !done.status.ok { return Err(refused("could not restart the machine")) }
-  Ok(())
+  continue_state.restart()
 }
 
 ## Give the swap partition back once the system runs from its XFS root. Does nothing on a system that was not converted.

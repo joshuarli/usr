@@ -51,37 +51,22 @@ proc warning_credentials() -> Result[Unit, Error] {
   Ok(())
 }
 
-proc try_kexec(root: Str) -> Result[Bool, Error] {
-  let disabled_path = Path("/proc/sys/kernel/kexec_load_disabled")
-  let setup_kexec = env.get_or("SETUP_KEXEC", "")?
-  let binary = continue_state.kexec_binary(disabled_path, setup_kexec, continue_state.KEXEC_APK)?
-  if let found = binary {
-    let target = match continue_state.boot_menu_target(root) {
-      Ok(value) => value
-      Err(_) => { return Ok(false) }
-    }
-    let loaded = continue_state.load_kexec(target, root, found, disabled_path, setup_kexec, Path(continue_state.KEXEC_INITRD))?
-    if loaded { continue_state.install_kexec_service("/")? }
-    return Ok(loaded)
-  }
-  Ok(false)
-}
-
-proc reboot_machine(root: Str) -> Result[Unit, Error] {
-  let _ = run.capture --text sync?
-  let loaded = match try_kexec(root) {
-    Ok(value) => value
+proc arm_kexec(root: Str) -> Bool {
+  match continue_state.boot_menu_target(root) {
+    Ok(target) => continue_state.arm_kexec(target, root)
     Err(failure) => {
       eprint f"setup: kexec was not loaded: {failure.message}"
       false
     }
   }
-  if loaded { print "setup: restarting into the loaded kernel" }
+}
+
+proc reboot_machine(root: Str) -> Result[Unit, Error] {
+  let _ = run.capture --text sync?
+  if arm_kexec(root) { print "setup: restarting into the loaded kernel" }
   unmount_below(root)?
   let _ = run.capture --text sync?
-  let done = run.capture --text reboot?
-  if !done.status.ok { return Err(failed("could not restart the machine")) }
-  Ok(())
+  continue_state.restart()
 }
 
 proc revision_of(root: Str, checkout: Str) -> Result[Str, Error] {
