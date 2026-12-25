@@ -1560,7 +1560,38 @@ const RECORDED = [
 
 const LINUX_ONLY = "test_fx_folder_keeps_the_set_group_id_bit_its_home_passes_down_like_python"
 
+proc antigravity_musl_refusals(c: xp.Case) -> Result[Unit, Error] {
+  start(c)?
+  rig.use_platform(c, .Linux)?
+  let host = fp"{c.root}/host-root"
+  fp"{host}/etc".mkdir(parents: true)?
+  fp"{host}/etc/alpine-release".write("3.24.0\n")?
+  rig.setenv(c, "SYNC_HOST_ROOT", host.display())?
+  let endpoint = "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64_musl.json"
+  let url = "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.1-5833254750781440/linux-x64-musl/cli_linux_x64_musl.tar.gz"
+  let packed = rig.tar([rig.text_file("antigravity", "#!/bin/sh\nexit 0\n")])?
+  begin(c)?
+  let unavailable = step_unchecked(c, ["agy"], 1)?
+  rig.expect_failure(unavailable, ["official musl manifest is unavailable"])?
+  begin(c)?
+  rig.put_text(c, endpoint, json.encode({url: url.replace("-musl", with: ""), sha512: packed.sha512().hex()})?)?
+  let wrong = step_unchecked(c, ["agy"], 1)?
+  rig.expect_failure(wrong, ["manifest does not identify an official musl archive"])?
+  begin(c)?
+  rig.put_text(c, endpoint, json.encode({url: url, sha512: bytes.from_text("different").sha512().hex()})?)?
+  rig.put(c, url, packed)?
+  let corrupt = step_unchecked(c, ["agy"], 1)?
+  rig.expect_failure(corrupt, ["musl archive checksum mismatch"])?
+  begin(c)?
+  rig.put_text(c, endpoint, json.encode({url: url, sha512: packed.sha512().hex()})?)?
+  rig.put(c, url, packed)?
+  let script = step_unchecked(c, ["agy"], 1)?
+  rig.expect_failure(script, ["musl CLI is not ELF"])?
+  xp.expect(".local/bin/agy" not in script.home, "a rejected musl payload was installed")
+}
+
 const UNRECORDED = [
+  "test_antigravity_musl_refusals",
   "test_agent_desktop_retains_two_releases",
   "test_pins_ignore_newer_releases",
   "test_a_newer_release_without_this_platform_is_skipped_and_a_pin_stays_strict",
@@ -1643,6 +1674,7 @@ proc a_newer_release_without_this_platform_is_skipped_and_a_pin_stays_strict(c: 
 
 proc dispatch(c: xp.Case) -> Result[Unit, Error] {
   match c.name[OWNER.byte_len()..c.name.byte_len()] {
+    "test_antigravity_musl_refusals" => antigravity_musl_refusals(c)
     "test_antigravity_installs_keeps_and_refuses_like_python" => antigravity_installs_keeps_and_refuses(c)
     "test_antigravity_refusals_match_python" => antigravity_refusals(c)
     "test_a_missing_bash_fails_like_python" => a_missing_bash_fails(c)
