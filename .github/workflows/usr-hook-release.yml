@@ -42,13 +42,10 @@ jobs:
         run: sh tools/sync/usr-hook-release.sh drift --github-output "$GITHUB_OUTPUT"
       - name: Release only when the sources drifted and the commit has no release
         id: decide
-        uses: actions/github-script@v9.0.0
         env:
+          GITHUB_TOKEN: ${{ github.token }}
           DRIFTED: ${{ steps.drift.outputs.drifted }}
-        with:
-          script: |
-            const { decide } = await import(`${process.env.GITHUB_WORKSPACE}/.github/scripts/usr-hook-release.mts`);
-            await decide({ github, core, repository: process.env.GITHUB_REPOSITORY, sha: process.env.SOURCE_SHA, drifted: process.env.DRIFTED });
+        run: sh tools/sync/github-release.sh decide --github-output "$GITHUB_OUTPUT"
 
   build:
     needs: preflight
@@ -135,7 +132,11 @@ jobs:
           sparse-checkout: |
             tools/usr-hook/THIRD-PARTY-NOTICES.txt
             .github/scripts/usr-hook-archive.sh
-            .github/scripts/usr-hook-release.mts
+            bootstrap/xsh-run
+            bootstrap/xsh-runtime.lock
+            tools/sync/github-release.sh
+            tools/sync/github_release.xsh
+            tools/sync/sync_net.xsh
           sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@v8.0.2
         with:
@@ -390,8 +391,6 @@ jobs:
         run: sh .github/scripts/usr-hook-archive.sh dist tools/usr-hook/THIRD-PARTY-NOTICES.txt
 
       - name: Create pre-release
-        uses: actions/github-script@v9.0.0
-        with:
-          script: |
-            const { publish } = await import(`${process.env.GITHUB_WORKSPACE}/.github/scripts/usr-hook-release.mts`);
-            await publish({ github, core, repository: process.env.GITHUB_REPOSITORY, sha: process.env.SOURCE_SHA, runId: process.env.GITHUB_RUN_ID, dir: `${process.env.GITHUB_WORKSPACE}/dist` });
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: sh tools/sync/github-release.sh publish --dir "$GITHUB_WORKSPACE/dist"

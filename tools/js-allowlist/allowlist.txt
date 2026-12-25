@@ -175,12 +175,6 @@ dotfiles/base/.omp/agent/extensions/shell-rule.js
 # host: loads one Pi extension for the XSH tests, which hold every expectation
 tools/pi/extension-host.mjs
 
-# host: actions/github-script modules and their tests
-.github/scripts/pnpm-release.mts
-.github/scripts/pnpm-release.test.mts
-.github/scripts/usr-hook-release.mts
-.github/scripts/usr-hook-release.test.mts
-
 # host: page script the skill tells an agent to evaluate in a browser
 dotfiles/base/.agents/skills/refactor-dashboard-ui/references/text-fit.js
 

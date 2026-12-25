@@ -128,7 +128,7 @@ const USAGE_TOOL = Area(label: "`usage` quota reader (`tools/usage`)")
 const INSTABOX_SETUP = Area(label: "instabox setup (`tools/instabox`)")
 const CLOSE_STALE_PRS = Area(label: "`close-stale-prs`")
 const STANDARDS = Area(label: "coding standards or the `standards` selector")
-const WORKFLOW_SCRIPTS = Area(label: "`actions/github-script` modules (`.github/scripts`)")
+const WORKFLOW_SCRIPTS = Area(label: "CI release helpers (`tools/sync/github-release.sh`)")
 const USR_HOOK = Area(label: "`usr-hook` native hooks (`tools/usr-hook`)")
 const DEBLOAT_MAC = Area(label: "`debloat-mac` macOS userspace atlas (`tools/debloat-mac`)")
 const HOOK_FASTPATH = Area(label: "tool-call hooks or their replay oracle (`tools/hook-fastpath`)",
@@ -304,7 +304,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("usr-hook-release", [INSTALLER], ["sh", "tools/sync/usr-hook-release.sh", "--test"], ["tools/sync/usr-hook-release.sh",
       "tools/sync/usr_hook_release.xsh", "tools/sync/usr_hook_release_cli.xsh", "tools/sync/test_usr_hook_release.xsh",
       "tools/sync/usr-hook-release-inputs.txt", "tools/sync/sync_usr_hook.xsh", "tools/sync/sync_fetch.xsh", "tools/sync/usr-hook.pin.json",
-      ".github/workflows/usr-hook-release.yml", ".github/scripts/usr-hook-release.mts", "bootstrap/xsh-library-run", "bootstrap/xsh-library.lock",
+      ".github/workflows/usr-hook-release.yml", "tools/sync/github_release.xsh", "bootstrap/xsh-library-run", "bootstrap/xsh-library.lock",
       "bootstrap/xsh-runtime.lock", "bootstrap/xsh-run", @USR_HOOK_RELEASE_INPUTS], tmpdir: true, xsh: true),
     chk("owned-help", [OWNED_HELP], ["sh", "dotfiles/owned-help-test.sh"], ["dotfiles/base/.local/bin/agent-admit", "dotfiles/base/.local/bin/drive-artifacts", "dotfiles/base/.local/bin/pk",
       "dotfiles/base/.local/bin/memtop", "dotfiles/base/.local/bin/ecount", "dotfiles/base/.local/bin/gr", "dotfiles/base/.local/bin/git-bench",
@@ -489,8 +489,8 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       "dotfiles/base/.claude/settings.json", "dotfiles/base/.codex/config.toml", "dotfiles/base/.config/devin/",
       "dotfiles/base/.fx/hooks.json", "dotfiles/base/.local/bin/agent-disk-pressure", "tools/agent-disk-pressure/", "dotfiles/base/.local/bin/standards", "dotfiles/base/.local/bin/agent-mail",
       "tools/mail/", "tools/standards/", "dotfiles/base/.agents/standards/"], tmpdir: true, xsh: true),
-    chk("workflow-scripts", [WORKFLOW_SCRIPTS], ["node", "--test", ".github/scripts/pnpm-release.test.mts", ".github/scripts/usr-hook-release.test.mts"],
-      [".github/scripts/"], needs: ["node"]),
+    chk("github-release", [WORKFLOW_SCRIPTS], xs("tools/sync/test_github_release.xsh", []), ["tools/sync/github-release.sh", "tools/sync/github_release.xsh",
+      "tools/sync/test_github_release.xsh", "tools/sync/sync_net.xsh", ".github/workflows/usr-hook-release.yml", @XSH_RUNTIME], tmpdir: true, xsh: true),
     chk("usr-hook", [USR_HOOK], ["env", "CARGO_TARGET_DIR=.work/target-usr-hook-test", "cargo", "test", "--quiet", "--release", "--locked",
       "--manifest-path", "tools/usr-hook/Cargo.toml"], ["tools/usr-hook/"], needs: ["cargo"]),
     chk("debloat-mac", [DEBLOAT_MAC], ["env", "CARGO_TARGET_DIR=.work/target-debloat-mac-test", "cargo", "test", "--quiet", "--release", "--locked",
