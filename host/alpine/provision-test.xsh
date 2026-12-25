@@ -1244,6 +1244,7 @@ proc experimental_cgroup_mount(rig: Rig) -> Result[Unit, Error] {
   log.remove()?
   same("a cleared option", env (here) { prov_tasks.run_graph(c, [task], 1)? }?[0].state, "applied")?
   expect("experimental-cgroup restart" in log.read_text()?, "a cleared option must restart the service that sets it")?
+  expect("--ifstopped cgroups start" in log.read_text()?, "the hierarchy must be mounted before the tree is made")?
   restores.remove()?
   let _ = cgroup_mounted(box, "rw,nsdelegate")?
   same("a restart that restores nothing", env (here) { prov_tasks.run_graph(c, [task], 1)? }?[0].state, "failed")?
@@ -1251,24 +1252,7 @@ proc experimental_cgroup_mount(rig: Rig) -> Result[Unit, Error] {
   Ok()
 }
 
-proc needs_start_first(rig: Rig) -> Result[Unit, Error] {
-  let box = sand(rig, "needs")?
-  let log = fp"{box.dir}/started"
-  log.write("")?
-  fake(box, "rc-update", "exit 0\n")?
-  fake(box, "rc-service", f"case $2 in status) grep -qx \"$1\" '{log}' ;; ineed) echo 'root cgroups ' ;; *) [ \"$1 $3\" = '--ifstopped start' ] && echo \"$2\" >> '{log}' ;; esac\n")?
-  let c = context(rig, box.root, "server", "x86_64")?
-  env (path_with(box)?) {
-    prov_sys.ensure_service(c, "experimental-cgroup", "default", true)?
-    prov_sys.ensure_service(c, "experimental-cgroup", "default", true)?
-  }
-  same_list("the services started", log.read_text()?.lines(), ["root", "cgroups", "experimental-cgroup"])?
-  print "ok: a service starts once, after what it needs"
-  Ok()
-}
-
 proc experimental_cgroup_task(rig: Rig) -> Result[Unit, Error] {
-  needs_start_first(rig)?
   let box = sand(rig, "experimental-task")?
   fake(box, "rc-update", "if [ \"$1\" = show ]; then echo experimental-cgroup; fi\nexit 0\n")?
   fake(box, "rc-service", "exit 0\n")?
@@ -1534,10 +1518,8 @@ proc auth_key_handling(rig: Rig) -> Result[Unit, Error] {
   Ok()
 }
 
-const GOLDEN_SERVER = ["apk-index", "doas", "github-key", "install-mode", "packages", "sudo-shim", "dotfiles", "cpu-policy", "rustup", "ctrs",
-                       "experimental-cgroup", "clang-config", "mold-link", "kernel-modules", "boot-config", "tools", "sysctl", "login-hook", "tailscale"]
-const GOLDEN_DESKTOP = ["apk-index", "doas", "github-key", "install-mode", "packages", "sudo-shim", "dotfiles", "cpu-policy", "rustup", "ctrs",
-                        "experimental-cgroup", "clang-config", "mold-link", "kernel-modules", "boot-config", "desktop-packages", "tools", "sysctl", "udev", "dwl", "ghostty", "helium",
+const GOLDEN_SERVER = ["apk-index", "doas", "github-key", "install-mode", "packages", "sudo-shim", "dotfiles", "cpu-policy", "rustup", "experimental-cgroup", "clang-config", "mold-link", "kernel-modules", "boot-config", "tools", "ctrs", "sysctl", "login-hook", "tailscale"]
+const GOLDEN_DESKTOP = ["apk-index", "doas", "github-key", "install-mode", "packages", "sudo-shim", "dotfiles", "cpu-policy", "rustup", "experimental-cgroup", "clang-config", "mold-link", "kernel-modules", "boot-config", "desktop-packages", "tools", "ctrs", "sysctl", "udev", "dwl", "ghostty", "helium",
                         "volume", "home-session", "home-runtime", "login-hook", "lid", "bridge", "home-runtime-conf", "seat", "tailscale"]
 
 proc graph_order_matches_graphlib(rig: Rig) -> Result[Unit, Error] {

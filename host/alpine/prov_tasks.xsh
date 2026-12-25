@@ -346,6 +346,8 @@ proc experimental_probe(c: prov_sys.Context) -> Result[prov_sys.Probe, Error] {
 proc experimental_apply(c: prov_sys.Context) -> Result[Unit, Error] {
   prov_sys.managed_apply(c, experimental_conf(c)?)?
   prov_sys.managed_apply(c, experimental_service(c))?
+  # During a boot, which is when a resumed setup runs, OpenRC does not start what a new service needs.
+  let _ = prov_sys.checked(c, ["rc-service", "--ifstopped", "cgroups", "start"])?
   let running = prov_sys.service_started(c, "experimental-cgroup")?
   prov_sys.ensure_service(c, "experimental-cgroup", "default", true)?
   if running { let _ = prov_sys.checked(c, ["rc-service", "experimental-cgroup", "restart"])? }
@@ -1294,7 +1296,7 @@ export proc graph(c: prov_sys.Context) -> Result[List[dag.Task], Error] {
     dag.task("doas", [], "doas", []),
     dag.task("sudo-shim", ["doas"], "sudo-shim", []),
     dag.task("github-key", [], "github-key", []),
-    dag.task("ctrs", ["packages"], "ctrs", []),
+    dag.task("ctrs", ["packages", "experimental-cgroup"], "ctrs", []),
     dag.task("experimental-cgroup", ["packages"], "experimental-cgroup", []),
     dag.task("clang-config", ["packages"], "clang-config", []),
     dag.task("mold-link", ["packages"], "mold-link", []),
