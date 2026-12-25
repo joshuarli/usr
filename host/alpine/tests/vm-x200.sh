@@ -7,8 +7,8 @@ usage() {
 usage: vm-x200.sh [--desktop] [--revision REVISION] [--from STAGE] [--until STAGE] [--keep]
 
 Install stock Alpine on ext4 in an emulated Core 2 Duo, run the public setup command from the
-console, answer what it asks (the doas password, the disk to convert, server), restart when it
-says so, and then use the result: checks, repeated sync, and sync without a network.
+console once, answer what it asks, wait while it restarts and carries on by itself, and then use
+the result: checks, repeated sync, and sync without a network.
 
   --desktop            choose desktop, not server, and use the graphical session
   --revision REVISION  test this committed revision of the checkout, such as HEAD, not what is
@@ -18,7 +18,7 @@ says so, and then use the result: checks, repeated sync, and sync without a netw
   --until STAGE        stop when the disk of a stage is kept
   -h, --help           show this help
 
-The stages are installed, converted, edge and provisioned. --from and --until keep the disks.
+The stages are installed and provisioned. --from and --until keep the disks.
 EOF
 }
 die() { printf 'x200: %s\n' "$*" >&2; exit 2; }
