@@ -8,8 +8,10 @@ export type Run = {pid: Int, output: Str, errors: Str, started_at: Str, proc_sta
 export type Row = {pid: Int, parent: Int, running_ms: Int, command: Str}
 
 const COMMAND_LIMIT = 160
-# The run's process only waits for the worker, its child; `codex.ts` writes this text into its command.
-const EXIT_RECORDER = "subagent-bridge exit recorder"
+# The run's process only waits for the worker, its child; `codex.ts` writes the first text into its command and `fx.ts` starts the others.
+const WAITING_COMMANDS = ["subagent-bridge exit recorder", "/process-supervisor.ts ", "/fx-acp-supervisor.ts "]
+# The bridge's own tool servers run as long as the worker does and so are no sign of work.
+const TOOL_SERVERS = ["/codex-scout.ts", "/fx-children-mcp.ts "]
 const NOT_PERMITTED = 1
 const NO_SUCH_PROCESS = 3
 const CONTROL = rx"[\x00-\x1F\x7F-\x9F]"
@@ -21,16 +23,20 @@ export proc rows() -> List[Row] {
    for entry in listed if !entry.status.starts_with("Z")]
 }
 
-pure children_of(all: List[Row], parents: List[Int]) -> List[Row] {
-  [row for row in all if row.parent in parents]
+pure one_of(row: Row, commands: List[Str]) -> Bool {
+  commands |> any { |text| text in row.command }
 }
 
-## The oldest live descendant of a worker, whose parent is the run's process when that only records the worker's exit.
+pure children_of(all: List[Row], parents: List[Int]) -> List[Row] {
+  [row for row in all if row.parent in parents and !one_of(row, TOOL_SERVERS)]
+}
+
+## The oldest live descendant of a worker, whose parent is the run's process when that only waits for the worker.
 export pure activity(all: List[Row], root: Int?) -> Activity? {
   return null when root == null or root <= 0
   var best: Row? = null
   var pending = children_of(all, [root])
-  if all |> any { |row| row.pid == root and EXIT_RECORDER in row.command } {
+  if all |> any { |row| row.pid == root and one_of(row, WAITING_COMMANDS) } {
     pending = children_of(all, [worker.pid for worker in pending])
   }
   var seen: List[Int] = []

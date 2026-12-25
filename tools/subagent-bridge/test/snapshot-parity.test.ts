@@ -1,12 +1,12 @@
 /** The server and the XSH commands read the same session files; until the server moves to XSH both must give the same answer. */
 import test, { after } from "node:test"
 import assert from "node:assert/strict"
-import { execFileSync, spawnSync } from "node:child_process"
+import { execFileSync, spawn, spawnSync } from "node:child_process"
 import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { isDeepStrictEqual } from "node:util"
-import { observeExecution, processActivity, releaseOwnTerminalLease } from "../src/inspect.ts"
+import { observeExecution, releaseOwnTerminalLease } from "../src/inspect.ts"
 import { persist } from "../src/native-delegation.ts"
 import { optionalPiAdapter } from "../src/optional-pi.ts"
 import { piPort } from "../src/pi-port.ts"
@@ -227,34 +227,53 @@ test("both readers agree on Codex runs", async () => {
   await assertSame(lanes)
 })
 
-test("only what Codex itself runs counts as its tool, so a silent Codex is stalled", async () => {
-  const lanes = new Lanes(), started: number[] = [], path = process.env.PATH, codex = join(scratch.path, "codex-bin")
-  mkdirSync(codex)
-  execFileSync("mkfifo", [join(codex, "never")])
-  async function lane(label: string, body: string, ready: (pid: number, log: string) => boolean): Promise<string> {
-    writeFileSync(join(codex, "codex"), "#!/bin/sh\necho started\n" + body + "\n", { mode: 0o755 })
-    process.env.PATH = codex + ":" + path
-    const run = startCodex({ directory: lanes.repo.cwd, logDirectory: lanes.repo.directory, prompt: "do work", selection: CODEX_PIN, access: { kind: "write" } })
-    process.env.PATH = path
+test("only what the worker itself runs counts as its tool, so a silent worker is stalled", async () => {
+  const lanes = new Lanes(), started: number[] = [], path = process.env.PATH, workers = join(scratch.path, "workers")
+  mkdirSync(workers)
+  execFileSync("mkfifo", [join(workers, "never")])
+  const starters: Record<string, (worker: string) => Json & { pid: number; output: string; errors: string }> = {
+    codex: worker => {
+      renameSync(worker, join(workers, "codex"))
+      process.env.PATH = workers + ":" + path
+      try {
+        return startCodex({ directory: lanes.repo.cwd, logDirectory: lanes.repo.directory, prompt: "do work", selection: CODEX_PIN, access: { kind: "write" } })
+      } finally { process.env.PATH = path }
+    },
+  }
+  for (const supervisor of ["process-supervisor.ts", "fx-acp-supervisor.ts"]) starters[supervisor] = worker => {
+    const run = lanes.run(0), job = run.output + ".job.json"
+    writeFileSync(job, JSON.stringify({ nonce: uuid(), executable: worker, args: [], cwd: lanes.repo.cwd, env: process.env, wallMs: 600000, output: run.output, errors: run.errors,
+      prompt: "do work", acp_log: run.output + ".acp.log", events: run.output + ".events", selection: FX_PIN, ungated_tools: [], maxSteps: 9 }))
+    const child = spawn(process.execPath, [join(checkout.source, supervisor), job], { detached: true, stdio: "ignore" })
+    return { ...run, pid: child.pid!, proc_start: processStartTime(child.pid!) }
+  }
+  const ran: { label: string; id: string; run: { output: string; errors: string }; tool: string | null }[] = []
+  async function launch(name: string, label: string, body: string, tool: string | null): Promise<void> {
+    const worker = join(workers, uuid()), ready = worker + ".ready"
+    writeFileSync(worker, "#!/bin/sh\n" + body + ": > " + ready + "\nread -r line < " + join(workers, "never") + "\n", { mode: 0o755 })
+    const run = starters[name]!(worker), codex = name === "codex"
     started.push(run.pid)
-    for (let tries = 0; !ready(run.pid, readFileSync(run.output, "utf8")); tries++) {
+    ran.push({ label, run, tool, id: lanes.add(label, lanes.session({ execution: { kind: "process", executor: codex ? "codex" : "fx", selection: codex ? CODEX_PIN : FX_PIN, run } })) })
+    for (let tries = 0; !existsSync(ready); tries++) {
       assert.ok(tries < 500, label + " did not start")
       await new Promise(resolve => setTimeout(resolve, 20))
     }
-    const id = lanes.add(label, lanes.session({ execution: { kind: "process", executor: "codex", selection: CODEX_PIN, run } }))
-    const quiet = Math.floor(Date.now() / 1000) - 3 * 3600
-    for (const file of [run.output, run.errors, join(lanes.repo.directory, id + ".json")]) utimesSync(file, quiet, quiet)
-    return id
   }
   try {
-    const silent = await lane("no child", `read -r line < ${join(codex, "never")}`, (_pid, log) => log.includes("started"))
-    const busy = await lane("a child", "sleep 60 &\nwait", pid => processActivity(pid)?.command === "sleep 60")
+    for (const name of Object.keys(starters)) {
+      await launch(name, name + " without a child", "", null)
+      await launch(name, name + " with a tool server", "sh -c 'sleep 61; :' /src/codex-scout.ts &\nsh -c 'sleep 61; :' /src/fx-children-mcp.ts x &\n", null)
+      await launch(name, name + " with a tool", "sleep 60 &\n", "sleep 60")
+    }
+    const quiet = Math.floor(Date.now() / 1000) - 3 * 3600
+    for (const { id, run } of ran) for (const file of [run.output, run.errors, join(lanes.repo.directory, id + ".json")]) if (existsSync(file)) utimesSync(file, quiet, quiet)
     const listed: any[] = await assertSame(lanes)
-    assert.equal(listed.find(entry => entry.id === silent).tool, null)
-    assert.equal(listed.find(entry => entry.id === busy).tool.command, "sleep 60")
-    const watched = spawnSync(join(checkout.root, launcher), ["watch", lanes.repo.root, silent, "1"], { encoding: "utf8", timeout: 20000 })
-    assert.match(watched.stdout, /^stalled: no executor output for 1[78]\d min/)
-    assert.equal(watched.status, 2)
+    for (const { id, label, tool } of ran) assert.equal(listed.find(entry => entry.id === id).tool?.command ?? null, tool, label)
+    for (const { id, label } of ran.filter(({ label }) => label.endsWith("without a child"))) {
+      const watched = spawnSync(join(checkout.root, launcher), ["watch", lanes.repo.root, id, "1"], { encoding: "utf8", timeout: 20000 })
+      assert.match(watched.stdout, /^stalled: no executor output for 1[78]\d min/, label)
+      assert.equal(watched.status, 2)
+    }
   } finally {
     for (const pid of started) process.kill(-pid, "SIGKILL")
   }
