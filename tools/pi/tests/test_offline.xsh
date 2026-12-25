@@ -224,10 +224,10 @@ proc test_real_muse_msp_host_opens_scoped_workspace_before_turn(world: World) ->
 }
 
 proc test_delegated_sdk_workers_inherit_no_package_network_mode(world: World) -> Result[Unit, Error] {
-  let port = fp"{world.root}/tools/subagent-bridge/src/pi-port.ts".read_text()?
+  let worker = fp"{world.root}/tools/subagent-bridge/src/pi_worker.xsh".read_text()?
   let sdk = fp"{world.root}/tools/subagent-bridge/src/sdk-worker.ts".read_text()?
-  xsh_test.has("pi-port", port, "PI_OFFLINE: \"1\"")?
-  xsh_test.has("pi-port", port, "PI_SKIP_VERSION_CHECK: \"1\"")?
+  xsh_test.has("pi_worker", worker, "PI_OFFLINE: \"1\"")?
+  xsh_test.has("pi_worker", worker, "PI_SKIP_VERSION_CHECK: \"1\"")?
   xsh_test.has("sdk-worker", sdk, "process.env.PI_OFFLINE = \"1\"")
 }
 

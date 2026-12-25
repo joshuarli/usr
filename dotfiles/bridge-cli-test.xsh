@@ -1,6 +1,6 @@
 ##! The arguments of the worker commands, as the command line and the MCP tools take them, up to the command that the worker lifecycle gets.
 ##!
-##! The copied checkout's cli.ts prints that command instead of running it.
+##! The copied checkout prints that command instead of running it.
 
 use bridge_checkout
 use xsh_test
@@ -12,6 +12,7 @@ type Bound = {tool: Str, field: Str, limit: Int}
 const CASES = [
   "every-command-reaches-the-lifecycle-once", "tool-calls-may-leave-out-the-directory", "a-scope-may-arrive-as-text", "malformed-arguments-are-refused",
   "extensions-need-a-count-and-a-reason", "text-limits-agree-with-the-schemas", "descriptions-list-the-routes-in-order", "files-that-cannot-be-read-are-named",
+  "policy-is-printed-while-it-matches-the-switches",
 ]
 const SESSION = "usrw_01234567-89ab-cdef-0123-456789abcdef"
 const BASE = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -188,6 +189,18 @@ proc files_that_cannot_be_read_are_named() -> Result[Unit, Error] {
   xsh_test.expect(ran.err.count_chars() < 250, "the pasted text is repeated in full")
 }
 
+proc policy_is_printed_while_it_matches_the_switches() -> Result[Unit, Error] {
+  let config = fp"{checkout}/harnesses.json"
+  let kept = config.read_text()?
+  defer { config.write(kept)? }
+  config.write((source / "harnesses.json").read_text()?)?
+  let committed = json.decode((source / "tools/policy/policy.generated.json").read_text()?)?
+  same_json("policy", reached("policy", bridge(["policy"])?)?, committed)?
+  let fx = json.get(json.decode(kept)?, ["fx"])?.require(Bool)?
+  config.write(json.encode(json.set(json.read(config)?, ["fx"], !fx)?)?)?
+  refused("stale", bridge(["policy"])?, "policy.generated.json does not match harnesses.json; run make generate")
+}
+
 proc run_case(name: Str) -> Result[Unit, Error] {
   match name {
     "every-command-reaches-the-lifecycle-once" => every_command_reaches_the_lifecycle_once()
@@ -198,12 +211,13 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "text-limits-agree-with-the-schemas" => text_limits_agree_with_the_schemas()
     "descriptions-list-the-routes-in-order" => descriptions_list_the_routes_in_order()
     "files-that-cannot-be-read-are-named" => files_that_cannot_be_read_are_named()
+    "policy-is-printed-while-it-matches-the-switches" => policy_is_printed_while_it_matches_the_switches()
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
   }
 }
 
 bridge_checkout.install(source, checkout)?
-fp"{checkout}/tools/subagent-bridge/src/cli.ts".write("import { readFileSync } from \"node:fs\"\nprocess.stdout.write(readFileSync(0))\n")?
+fp"{checkout}/tools/subagent-bridge/src/worker_command.xsh".write("##! Shows the command.\n\n## Returns it.\nexport proc perform(command: Map[Any]) -> Result[Map[Any], Error] { Ok(command) }\n")?
 let cases = if args.len() > 0 { args } else { CASES }
 var failures = 0
 for name in cases {

@@ -31,12 +31,17 @@ proc perform(command: commands.WorkerCommand, given: Any) -> Result[Int, Error] 
   show(json.encode(worker_command.perform(decoded)?)? + "\n")
 }
 
+pure by_name(states: List[data.SwitchState]) -> Map[Bool] {
+  {[f"{state.id}"]: state.on for state in states}
+}
+
 # The committed projection is what other tools read, so it must describe the switches in force.
 proc policy() -> Result[Int, Error] {
   let text = (root / "tools/policy/policy.generated.json").read_text()?
-  let projected = data.parse_switches(json.encode(records.field(json.decode(text)?.require(Map[Any])?, "harnesses"))?)?
-  return Err(CliError.Stale("policy.generated.json does not match harnesses.json; run make generate")) when projected != switches()?
-  show(text.trim() + "\n")
+  let policy = json.decode(text)?.require(Map[Any])?
+  let projected = data.parse_switches(json.encode(records.field(policy, "harnesses"))?)?
+  return Err(CliError.Stale("policy.generated.json does not match harnesses.json; run make generate")) when by_name(projected) != by_name(switches()?)
+  show(json.encode(policy)? + "\n")
 }
 
 # Servers started from earlier source pass only the parameters.

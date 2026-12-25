@@ -19,7 +19,6 @@ export type Request = {lane: lane_git.Lane, title: Str, target: session_record.T
 ## What became of a steer: accepted by the worker, or pending when it did not answer in time. ANSWER is what pi-subagents said.
 export type Receipt = {request_id: Str, accepted: Bool, answer: Map[Any]}
 
-const PROGRAM = "sdk-worker.ts"
 const CHECK_LIMIT = 30s
 const STEER_WAIT_MS = 5000
 const RESULT_NAME = rx"\.jsonl$"
@@ -87,7 +86,7 @@ export proc available(targets: List[session_record.Target]) -> List[Bool] {
   let wanted = [{providerID: target.provider, id: target.model} for target in targets if (target.provider ?? "") in usable and target.provider != "openrouter"]
   if wanted == [] { return [pinned(target) and (target.provider ?? "") in usable for target in targets] }
   let question = json.encode(wanted) ?? { |_| return nothing }
-  let argv = [@node_program.argv("--available", program: PROGRAM), question]
+  let argv = [@node_program.argv("--available"), question]
   let variables = environment(keys) ?? { |_| return nothing }
   let ran = process.capture(process.command_argv(argv[0], argv, env: variables, env_clear: true, stdin: b"", timeout: CHECK_LIMIT)) ?? { |_| return nothing }
   return nothing when !ran.status.ok
@@ -147,7 +146,7 @@ proc launched(lane: lane_git.Lane, record: Map[Any], prompt: Str, prior: Prior?)
     job["priorRunId"] = prior.run_id
   }
   private_file(fp"{stem}.job.json", json.encode(job)?)?
-  let worker = admission.worker(node_program.argv(f"{stem}.job.json", program: PROGRAM), admission.leaf_of("pi", output), environment(keys)?)?
+  let worker = admission.worker(node_program.argv(f"{stem}.job.json"), admission.leaf_of("pi", output), environment(keys)?)?
   let pid = admission.start(worker, fp"{lane.worktree}", directory, errors:, hint: f"See {errors}.")?
   guard let proc_start = process_table.start_time(pid) else {
     let _ = process.kill_group(pid, signal: "KILL")

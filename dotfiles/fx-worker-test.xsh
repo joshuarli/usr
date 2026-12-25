@@ -7,7 +7,7 @@ type Lab = {root: Path, checkout: Path, work: Path, logs: Path}
 
 const CASES = [
   "a-writer-runs-pinned-and-resumes", "a-scout-gets-no-shell", "an-unapproved-hook-starts-nothing", "a-changed-continuation-is-refused",
-  "a-session-saved-without-the-hook-resumes", "only-the-pinned-runtime-is-available", "a-gateway-key-stays-in-a-private-file", "fx-sees-no-credential-of-the-caller",
+  "a-session-saved-without-the-hook-resumes", "only-the-pinned-runtime-is-available", "a-supervisor-that-is-switched-off-starts-nothing", "a-gateway-key-stays-in-a-private-file", "fx-sees-no-credential-of-the-caller",
   "a-worktree-outside-home-is-refused", "a-repository-can-refuse-contributor-models", "a-planned-run-records-its-pid", "a-cancelled-run-resumes", "cancel-needs-a-proven-process",
 ]
 const PROBE = r"""use fx_run
@@ -250,6 +250,37 @@ proc available() -> Result[Unit, Error] {
   xsh_test.same("the files of refused starts", files(lab.logs)?, "")
 }
 
+proc switched_off() -> Result[Unit, Error] {
+  let lab = new_lab("switched-off")?
+  let marker = lab.root / "spawned"
+  let xsh = applet.current_exe()?.display()
+  let modules: Map[Str] = {XSH_MODULE_PATH: f"{lab.checkout}/tools/policy"}
+  let reasons: Map[Str] = {fx: "FX is disabled", "opencode-go": "OpenCode Go is disabled", "subagent-bridge": "subagent-bridge is disabled"}
+  for {key: id, value: reason} in reasons {
+    switched(lab, id, false)?
+    for script in ["process_supervisor.xsh", "fx_acp_supervisor.xsh"] {
+      let program = f"{lab.checkout}/tools/subagent-bridge/src/{script}"
+      let stem = lab.logs / f"{id}-{script}"
+      fp"{stem}.job".write(json.encode({
+        nonce: "off", executable: "/bin/sh", args: ["-c", f": >{marker}"], cwd: lab.work.display(), env: {}, env_files: {FIXTURE_SECRET: "/absent/secret"}, wallMs: 1000,
+        output: f"{stem}.out", errors: f"{stem}.err", prompt: "fixture", acp_log: f"{stem}.acp", events: f"{stem}.events",
+        selection: {provider: "fixture", model: "fixture", effort: "high"}, ungated_tools: [],
+      })?)?
+      let label = f"{script} without {id}"
+      xsh_test.same_int(label, xsh_test.exec([xsh, program, f"{stem}.job"], lab.work, overlay: modules, drop: bridge_checkout.MARKERS)?.code, 1)?
+      let receipt = json.read(fp"{stem}.out")?
+      xsh_test.same(label, at(receipt, ["reason"]) + at(receipt, ["child_pid"]), "spawn")?
+      xsh_test.has(label, at(receipt, ["stderr"]), reason)?
+      xsh_test.expect(!fp"{stem}.err".exists()?, f"{label}: the error log was opened")?
+    }
+    let orphan = xsh_test.exec([xsh, f"{lab.checkout}/tools/subagent-bridge/src/fx_acp_supervisor.xsh", "--orphan", "/bin/sh", "-c", f": >{marker}"], lab.work, overlay: modules, drop: bridge_checkout.MARKERS)?
+    xsh_test.same_int(f"an orphan without {id}", orphan.code, 1)?
+    xsh_test.has(f"an orphan without {id}", orphan.err, reason)?
+    switched(lab, id, true)?
+  }
+  xsh_test.expect(!marker.exists()?, "a command was started")
+}
+
 proc gateway() -> Result[Unit, Error] {
   let lab = new_lab("gateway")?
   let secret = "token-pass-fixture"
@@ -340,6 +371,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "a-changed-continuation-is-refused" => changed()
     "a-session-saved-without-the-hook-resumes" => hookless()
     "only-the-pinned-runtime-is-available" => available()
+    "a-supervisor-that-is-switched-off-starts-nothing" => switched_off()
     "a-gateway-key-stays-in-a-private-file" => gateway()
     "fx-sees-no-credential-of-the-caller" => clean()
     "a-worktree-outside-home-is-refused" => outside()

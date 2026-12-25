@@ -1,6 +1,7 @@
-##! How the bridge's XSH programs run the worker lifecycle, which is still a Node program.
+##! How the bridge runs the one program that needs Node: the Pi worker, which calls the Pi SDK.
 
 let source = module.path() ?? p"node_program.xsh"
+const PROGRAM = "sdk-worker.ts"
 
 # The managed Node of this host, or whichever one PATH finds.
 proc node() -> Str {
@@ -11,9 +12,9 @@ proc node() -> Str {
   }
 }
 
-## The words that run one of the bridge's Node programs with an operand.
-export proc argv(operand: Str, program = "cli.ts") -> List[Str] {
-  [node(), "--experimental-strip-types", (source.parent() / program).display(), operand]
+## The words that run the Pi worker with an operand.
+export proc argv(operand: Str) -> List[Str] {
+  [node(), "--experimental-strip-types", (source.parent() / PROGRAM).display(), operand]
 }
 
 ## The caller's environment without the module path of the bridge's own XSH programs, which a worker must not inherit.

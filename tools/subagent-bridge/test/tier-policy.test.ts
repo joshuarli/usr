@@ -6,7 +6,6 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { ALL_HARNESSES, NO_HARNESSES } from "./harness-fixtures.ts"
-import { ROOT_PLANS, routesOf } from "../src/policy.ts"
 import {
   assertDelegation, canDelegate, DELEGATION, GO_TIER_MODELS,
   OPENROUTER_TIER_MODELS, OPENROUTER_AGENT_NAMES, OPENROUTER_DELEGATION,
@@ -278,8 +277,6 @@ test("generated Pi settings and profile validation agree for independently disab
       writeFileSync(switches, JSON.stringify(scenario.switches))
       const rendered = spawnSync("sh", [join(repository, "tools/policy/tests/run.sh"), "render", root, switches], { encoding: "utf8" })
       assert.equal(rendered.status, 0, rendered.stderr)
-      const { rootRoutes } = JSON.parse(readFileSync(join(root, "tools/policy/policy.generated.json"), "utf8"))
-      for (const tier of TIERS) assert.deepEqual(rootRoutes[tier], routesOf(ROOT_PLANS[tier], scenario.switches), scenario.name)
       const home = join(root, "dotfiles/base/.pi/agent")
       for (const file of readdirSync(join(home, "agents")))
         if (!scenario.names.some(name => name + ".md" === file)) rmSync(join(home, "agents", file))
@@ -311,4 +308,46 @@ test("Token Pass tier identity preserves exact model, effort, and guard", () => 
     assert.throws(() => tierForModel(pin, tier !== "scout"), /Unapproved/)
     assert.ok(existsSync(tierGuardPath(tier, { providerID: TOKEN_PASS_PROVIDER_ID })))
   }
+})
+
+test("child-spawned-child is allowed only one level and never to a higher lane", () => {
+  // Demonstrates policy for nested delegation: a root child may spawn one equal-or-weaker child,
+  // but cannot escalate tiers and cannot start a third layer (depth > MAX_SUBAGENT_DEPTH guarded upstream).
+  assert.equal(nestedCallRefusal("worker", "subagent", {
+    agent: "scout", task: "Read proof", options: { agentScope: "user" },
+  }), undefined, "worker may spawn lower/equal child (child-spawned-child, depth 1->2)")
+  assert.equal(nestedCallRefusal("worker", "subagent", {
+    agent: "mechanic", task: "Scoped fix", options: { agentScope: "user" },
+  }), undefined)
+  assert.match(nestedCallRefusal("worker", "subagent", {
+    agent: "expert", task: "Escalate", options: { agentScope: "user" },
+  }) ?? "", /cannot delegate|Tier worker/i, "higher lane escalation must be blocked")
+  assert.match(nestedCallRefusal("mechanic", "subagent", {
+    agent: "worker", task: "Escalate", options: { agentScope: "user" },
+  }) ?? "", /cannot delegate|Tier mechanic/i)
+  assert.match(nestedCallRefusal("scout", "subagent", {
+    agent: "mechanic", task: "Edit", options: { agentScope: "user" },
+  }) ?? "", /cannot delegate|Tier scout/i)
+
+  // Installed child guard enforces a real monotonic ceiling in-process for the spawned child.
+  const callbacks = new Map<string, (...args: unknown[]) => unknown>()
+  const fakePi = { on(event: string, handler: (...args: unknown[]) => unknown) {
+    callbacks.set(event, handler)
+  } } as unknown as ExtensionAPI
+  registerTierGuard("mechanic")(fakePi)
+  const sessionId = "usr-integration-child"
+  const started = callbacks.get("session_start")
+  const launch = callbacks.get("tool_call")
+  const shutdown = callbacks.get("session_shutdown")
+  assert.ok(started && launch && shutdown)
+  started({}, { sessionManager: { getSessionId: () => sessionId } })
+  try {
+    assert.deepEqual(resolveCurrentSubagentCapabilityCeiling(sessionId)?.allowedAgents, ["mechanic", "scout"])
+    assert.equal(launch({ toolName: "subagent", input: { agent: "scout", task: "Inspect", options: { agentScope: "user" } } }), undefined)
+    assert.deepEqual(launch({ toolName: "subagent", input: { agent: "worker", task: "Escalate", options: { agentScope: "user" } } }),
+      { block: true, reason: "Tier mechanic cannot delegate to worker" })
+  } finally {
+    shutdown({})
+  }
+  assert.equal(resolveCurrentSubagentCapabilityCeiling(sessionId), undefined)
 })

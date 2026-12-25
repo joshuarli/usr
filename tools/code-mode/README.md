@@ -123,7 +123,7 @@ The live runner records a per-session JSON line and a summary.
 FX 0.0.21 is pinned in [`tools/subagent-bridge/experiment/fx/pin.json`](../subagent-bridge/experiment/fx/pin.json). `check --fx` uses a verified binary only:
 
 - `$HOME/.local/bin/fx` when its SHA-256 matches the pin (the sync-installed path);
-- otherwise `.work/tmp/fx-spike/<target>/installed-home/.local/bin/fx`, installed by `TMPDIR="$PWD/.work/tmp" node tools/subagent-bridge/experiment/fx/spike.mjs --setup`.
+- otherwise `.work/tmp/fx-spike/<target>/installed-home/.local/bin/fx`, installed by `TMPDIR="$PWD/.work/tmp" sh tools/subagent-bridge/experiment/fx/run-xsh.sh setup.xsh TARGET`.
 
 `USR_FX_BINARY` selects one path, which must still match the pinned digest and version. The check is separate like `--pi` and is not in `--all`; a missing or mismatched binary exits 3 with a `gate` naming the setup command.
 

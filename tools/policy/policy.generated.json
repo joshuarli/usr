@@ -832,9 +832,9 @@
         "openrouter": "unsupported"
       },
       "evidence": {
-        "claude": "tools/subagent-bridge/test/pi-supervisor.test.ts",
-        "codex": "tools/subagent-bridge/test/pi-supervisor.test.ts",
-        "pi": "tools/subagent-bridge/test/pi-supervisor.test.ts"
+        "claude": "dotfiles/bridge-sessions-test.xsh",
+        "codex": "dotfiles/bridge-sessions-test.xsh",
+        "pi": "dotfiles/bridge-sessions-test.xsh"
       }
     },
     {
@@ -857,9 +857,9 @@
         "openrouter": "unsupported"
       },
       "evidence": {
-        "claude": "tools/subagent-bridge/test/hybrid.test.ts",
-        "codex": "tools/subagent-bridge/test/hybrid.test.ts",
-        "pi": "tools/subagent-bridge/test/hybrid.test.ts"
+        "claude": "dotfiles/bridge-worker-test.xsh",
+        "codex": "dotfiles/bridge-worker-test.xsh",
+        "pi": "dotfiles/bridge-worker-test.xsh"
       }
     },
     {
@@ -882,9 +882,9 @@
         "openrouter": "unsupported"
       },
       "evidence": {
-        "claude": "tools/subagent-bridge/test/hybrid.test.ts",
-        "codex": "tools/subagent-bridge/test/hybrid.test.ts",
-        "pi": "tools/subagent-bridge/test/hybrid.test.ts"
+        "claude": "dotfiles/bridge-worker-test.xsh",
+        "codex": "dotfiles/bridge-worker-test.xsh",
+        "pi": "dotfiles/bridge-worker-test.xsh"
       }
     },
     {

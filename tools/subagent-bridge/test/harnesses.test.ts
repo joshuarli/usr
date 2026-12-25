@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { HARNESS_SWITCHES, assertBridgeEnabled, bridgeEnabled, assertHarnessEnabled, parseHarnessSwitches, piProviderEnabled } from "../src/harnesses.ts"
+import { PI_MODEL_ALLOWLIST, tierForModel } from "../src/tier-policy.ts"
 
 test("invalid switches fail closed instead of treating typos or strings as enabled", () => {
   for (const value of [null, [], true, { ...HARNESS_SWITCHES, cmd: true },
@@ -17,7 +18,10 @@ test("Pi providers require the harness and their own switch, independently of na
   assert.equal(piProviderEnabled("opencode-go", { ...HARNESS_SWITCHES, opencode: false }), true)
   assert.equal(piProviderEnabled("opencode-go", { ...HARNESS_SWITCHES, pi: false }), false)
   assert.equal(piProviderEnabled("opencode-go", { ...HARNESS_SWITCHES, "opencode-go": false }), false)
-  assert.equal(piProviderEnabled("devin", { ...HARNESS_SWITCHES, devin: false }), false)
+  for (const devin of [false, true]) for (const free of [false, true])
+    assert.equal(piProviderEnabled("devin", { ...HARNESS_SWITCHES, devin, "devin-free": free }), false)
+  assert.ok(!PI_MODEL_ALLOWLIST.some(pin => pin.startsWith("devin/")))
+  assert.throws(() => tierForModel({ providerID: "devin", id: "swe-2.1", variant: "max" }, false), /Unapproved/)
   assert.equal(piProviderEnabled("unknown", HARNESS_SWITCHES), false)
 })
 

@@ -534,7 +534,9 @@ bridge_checkout.install(source, checkout)?
 if args == ["record"] {
   var answers: Map[Any] = {}
   for name in CASES { answers = answers.set(name, observed(name)?) }
-  fp"{source}/{EXPECTED}".write(json.encode(answers, pretty: true)? + "\n")?
+  # One answer a line, so that a changed answer is a changed line.
+  let encoded = json.encode(answers)?.replace("{\"changes\":", with: "\n{\"changes\":")
+  fp"{source}/{EXPECTED}".write(encoded + "\n")?
   exit 0
 }
 let expected = json.read(fp"{source}/{EXPECTED}")?.require(Map[Any])?

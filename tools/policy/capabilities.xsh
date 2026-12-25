@@ -10,8 +10,8 @@ export enum CapabilityStatus: Str { Verified = "verified", Manual = "manual", Un
 export type Capability = {id: Str, label: Str, detail: Str, status: Map[CapabilityStatus], evidence: Map[Str]}
 
 const SERVER_TEST = "dotfiles/bridge-mcp-test.xsh"
-const SUPERVISOR_TEST = "tools/subagent-bridge/test/pi-supervisor.test.ts"
-const HYBRID_TEST = "tools/subagent-bridge/test/hybrid.test.ts"
+const SUPERVISOR_TEST = "dotfiles/bridge-sessions-test.xsh"
+const WORKER_TEST = "dotfiles/bridge-worker-test.xsh"
 const SESSION_TEST = "tools/session/tests/test.sh"
 const INSTRUCTIONS_TEST = "dotfiles/instructions-test.xsh"
 const LABELS: Map[Str] = {
@@ -61,11 +61,11 @@ export pure capabilities() -> List[Capability] {
     ),
     Capability(
       id: "control", label: "Control", detail: "Steers, interrupts or resumes a child through shared commands.",
-      status: bridge, evidence: parents(HYBRID_TEST),
+      status: bridge, evidence: parents(WORKER_TEST),
     ),
     Capability(
       id: "handoff", label: "Handoff", detail: "Rebinds a persisted job after the owning client restarts.",
-      status: bridge, evidence: parents(HYBRID_TEST),
+      status: bridge, evidence: parents(WORKER_TEST),
     ),
     Capability(
       id: "history", label: "History", detail: "Reads a retired transcript for cross-harness recovery.",

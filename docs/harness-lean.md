@@ -45,7 +45,7 @@ guard remains active. Other custom Pi providers retain their native behavior.
 
 When the shared bridge is enabled, disabling Pi does not remove Claude's
 bridge if Codex remains enabled. Sync registers that bridge
-in its existing `--core` mode using Node, without installing Pi or its SDK.
+in its existing `--core` mode, without installing Node, Pi or its SDK.
 Turning off `subagent-bridge` removes the owned registration regardless
 of those harness switches.
 

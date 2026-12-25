@@ -8,11 +8,6 @@ if [ -e "$here/node_modules" ] && [ ! -L "$here/node_modules" ]; then
   exit 1
 fi
 
-case ${1-} in
-  ""|--core) ;;
-  *) echo "usage: dev-install.sh [--core]" >&2; exit 1 ;;
-esac
-
 if [ ! -e "$here/node_modules" ] && [ ! -L "$here/node_modules" ]; then
   runtime="${XDG_DATA_HOME:-$HOME/.local/share}/pi-runtime/current/node_modules"
   if [ ! -d "$runtime" ]; then
@@ -22,11 +17,6 @@ if [ ! -e "$here/node_modules" ] && [ ! -L "$here/node_modules" ]; then
   ln -s "$runtime" "$here/node_modules"
 fi
 
-deps=$(cd "$here" && node - "$@" <<'JS'
-const p = require("./package.json");
-const all = process.argv[2] === "--core" ? p.devDependencies : { ...p.optionalDependencies, ...p.devDependencies };
-process.stdout.write(Object.entries(all).map(([name, version]) => `${name}@${version}`).join(" "));
-JS
-)
+deps=$(sed -n 's/^    "\([^"]*\)": "\([0-9][^"]*\)",\{0,1\}$/\1@\2/p' "$here/package.json")
 # shellcheck disable=SC2086
 npm install --global --prefix "$here/.dev" --no-audit --no-fund $deps
