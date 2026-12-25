@@ -1569,7 +1569,7 @@ proc antigravity_musl_refusals(c: xp.Case) -> Result[Unit, Error] {
   rig.setenv(c, "SYNC_HOST_ROOT", host.display())?
   let endpoint = "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64_musl.json"
   let url = "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.1-5833254750781440/linux-x64-musl/cli_linux_x64_musl.tar.gz"
-  let packed = rig.tar([rig.text_file("antigravity", "#!/bin/sh\nexit 0\n")])?
+  let packed = gzipped(c, [rig.text_file("antigravity", "#!/bin/sh\nexit 0\n")])?
   begin(c)?
   let unavailable = step_unchecked(c, ["agy"], 1)?
   rig.expect_failure(unavailable, ["official musl manifest is unavailable"])?
