@@ -93,6 +93,10 @@ proc run_case(name: Str) -> Result[Unit, Error] {
         xsh_test.same_int(subject, refusal.code, 1)?
         xsh_test.has(subject, refusal.err, f"commit-msg: refused subject ({subject.count_chars()} characters): {subject}")?
       }
+      fp"{root}/message".write(b"feat: \xff x\n")?
+      let undecodable = git(rig, ["commit", "-q", "--allow-empty", "-F", f"{root}/message"])?
+      xsh_test.same_int("undecodable subject", undecodable.code, 1)?
+      xsh_test.has("undecodable subject", undecodable.err, "commit-msg: refused subject (9 characters): feat: \u{fffd} x")?
       for subject in ["feat: add a thing", "fix(sync)!: XSH reads the lock", "docs: `sync` needs a target", longest, "Merge branch 'x'", "Revert \"Upstream Change.\"", "fixup! Upstream Change."] {
         let done = commit(rig, subject)?
         xsh_test.same_int(f"{subject}: {done.err}", done.code, 0)?
@@ -194,13 +198,16 @@ proc run_case(name: Str) -> Result[Unit, Error] {
         stage(rig, "tracked", bytes.from_text(f"{rig.repo}\n"))?
         accepted(rig, "a change on each side")?
       }
-      xsh_test.expect(git(linked, ["merge", "-q", "main"])?.code != 0, "the merge did not conflict")?
-      git_ok(linked, ["add", "tracked"])?
-      let marked = git(linked, ["commit", "-q", "--no-edit"])?
-      xsh_test.same_int("markers", marked.code, 1)?
-      xsh_test.has("markers", marked.err, "pre-commit: tracked: merge conflict marker")?
-      stage(linked, "tracked", b"resolved\n")?
-      git_ok(linked, ["commit", "-q", "--no-edit"])
+      for {rig, other} in [{rig: main, other: "side"}, {rig: linked, other: "main~1"}] {
+        xsh_test.expect(git(rig, ["-c", "rerere.enabled=false", "merge", "-q", other])?.code != 0, "the merge did not conflict")?
+        git_ok(rig, ["add", "tracked"])?
+        let marked = git(rig, ["commit", "-q", "--no-edit"])?
+        xsh_test.same_int("markers", marked.code, 1)?
+        xsh_test.has("markers", marked.err, "pre-commit: tracked: merge conflict marker")?
+        stage(rig, "tracked", b"resolved\n")?
+        git_ok(rig, ["commit", "-q", "--no-edit"])?
+      }
+      Ok()
     }
     "linked-detached-and-partial-clones-are-checked" => {
       let main = rig_at(root, OWNED)?

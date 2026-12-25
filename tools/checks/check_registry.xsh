@@ -415,7 +415,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       @XSH_TEST, "harnesses.json"], tmpdir: true),
     chk("reset-agents", [HOOKS], ["sh", "dotfiles/reset-agents-test.sh"], ["dotfiles/base/.local/bin/reset-agents",
       "dotfiles/base/.local/bin/reset-agent-home", "dotfiles/reset-agents-test.sh"]),
-    chk("owned-git-hook", [HOOKS], xt("owned-git-hook", []), ["dotfiles/base/.config/git/", "tools/owned-git-hook/", "dotfiles/owned-git-hook-test.xsh", @XSH_TEST], tmpdir: true),
+    chk("owned-git-hook", [HOOKS], xt("owned-git-hook", []), ["dotfiles/base/.config/git/", "owned-hooks.toml", "tools/owned-git-hook/", "dotfiles/owned-git-hook-test.xsh", @XSH_TEST], tmpdir: true),
     chk("owned-git-hook-shellcheck", [HOOKS], ["shellcheck", "-s", "sh", "dotfiles/base/.config/git/owned-hook"], ["dotfiles/base/.config/git/owned-hook"],
       needs: ["shellcheck"]),
     chk("pre-push-checks", [PUSH_GUARD], ["sh", ".githooks/pre-push-test.sh"], [".githooks/"], tmpdir: true),

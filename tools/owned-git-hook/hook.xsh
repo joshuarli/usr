@@ -44,12 +44,12 @@ proc hooks_apply() -> Result[Bool, Error] {
 }
 
 proc refuse_subject(message: Path) -> Result[Bool, Error] {
-  let text = (run.bytes git stripspace --strip-comments < $message ?).decode_lossy()
-  let subject = text.split("\n")[0]
+  let line = (run.bytes git stripspace --strip-comments < $message ?).split(b"\n")[0]
+  let subject = line.decode_lossy()
   return Ok(false) when subject == "" or rx"^(Merge|Revert|fixup!|squash!|amend!) ".matches(subject)
   let length = subject.count_chars()
   let shape = regex.compile(f"^({COMMIT_TYPES})(\\([^()]+\\))?!?: ([^A-Z ]|[A-Z][^a-z]).*[^.]$")?
-  return Ok(false) when length <= 72 and shape.matches(subject)
+  return Ok(false) when length <= 72 and shape.matches(subject) and line.utf8() is Ok(_)
   eprint f"commit-msg: refused subject ({length} characters): {subject}"
   eprint f"commit-msg: write \"type(scope): subject\": type {COMMIT_TYPES}; lowercase imperative; at most 72 characters; no final period"
   Ok(true)
@@ -218,7 +218,7 @@ proc problems_in(file: Staged, merging: Bool) -> Result[List[Str], Error] {
 }
 
 proc is_merging() -> Result[Bool, Error] {
-  let git_dir = env.path("GIT_DIR") ?? p".git"
+  let git_dir = Path(env.get("GIT_DIR") ?? ".git")
   Ok((git_dir / "MERGE_MSG").exists()? and ((git_dir / "MERGE_HEAD").exists()? or (git_dir / "rebase-apply").exists()? or (git_dir / "rebase-merge").exists()?))
 }
 
