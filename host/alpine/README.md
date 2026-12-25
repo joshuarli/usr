@@ -343,7 +343,8 @@ The desktop layer runs its own preflight checks before the first change, then:
   Broadwell-class graphics, while VP9 and HEVC stay on software,
 - installs `home-session` and the `home-runtime` service; the profile hook from
   the server base starts the desktop on tty1,
-- adds the user to the `seat` group and starts `seatd` and `home-runtime`.
+- adds the user to the `seat` group and starts `seatd` and `home-runtime`,
+- makes closing the lid [suspend to memory](#lid) on a machine that has one.
 
 Log out, then log in on tty1. dwl starts with a ghostty-custom terminal running
 ish. Interactive logins for the provisioned user also hand off to ish after
@@ -714,14 +715,30 @@ being silently rewritten. When `linux-stable` is among the upgraded
 packages the run reports that the running kernel is stale and the
 host must be rebooted.
 
+## Lid
+
+On a desktop install whose firmware reports a lid, closing it runs
+[`zzz`](https://github.com/laputa-systems/zzz), which suspends to memory. It never
+hibernates. BusyBox `acpid` runs `/etc/acpi/LID/00000080` as root, and that runs
+`/usr/local/sbin/zzz`, a root-owned copy of the `zzz` that sync installs; provisioning
+again refreshes the copy. A lid that is open again by then does nothing. Servers ignore
+the lid.
+
+`acpid` also gives the power button Alpine's default action, a clean poweroff.
+Executables in `/etc/zzz.d/suspend` and `/etc/zzz.d/resume` run before and after a
+suspend. Nothing locks the screen.
+
+`tests/lid-vm.sh` closes and opens an emulated ACPI lid on a machine that really
+suspends (S3).
+
 ## Not managed
 
 Disks, partitions, filesystems (apart from [converting a fresh ext4 root](#convert-a-fresh-ext4-install)), encryption, bootloader (apart from the TSC
 and root discard kernel options and regenerating its menu), kernel, initramfs, EFI,
 Secure Boot, networking, DNS, passwords, root account, SSH server configuration,
 authorized keys and SSH keys other than the generated GitHub key, audio routing
-and mixer state, power management (apart from the boot CPU policy) and lid
-handling. `setup.sh`
+and mixer state, and power management (apart from the boot CPU policy and the
+lid). `setup.sh`
 switches a stable install to edge and replaces `linux-lts` with `linux-stable`;
 the provisioner itself does not manage repositories or the kernel. The desktop
 layer installs `alsa-utils` and a `volume` helper for the media keys, but it
@@ -747,4 +764,7 @@ The VM test does not cover these. Check them after provisioning the laptop.
       H.264 or VP8; VP9 and HEVC stay on software.
 - [ ] Ctrl+Alt+F2 reaches a login and Ctrl+Alt+F1 returns to dwl.
 - [ ] Super+p screenshot lands in the clipboard.
-- [ ] Brightness, suspend and resume (not managed; note what is missing).
+- [ ] Closing the lid suspends, and opening it resumes with Wi-Fi, the panel and
+      sound working. The power use while suspended is that of S3 when
+      `/sys/power/mem_sleep` shows `[deep]`.
+- [ ] Brightness (not managed; note what is missing).
