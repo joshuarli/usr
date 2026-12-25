@@ -184,8 +184,8 @@ test("an MCP server reloads source changes and refuses changed tool schemas", as
     assert.match(failure, /no-worktree|worktree/)
     assert.doesNotMatch(failure, /private brief|Command failed|bridge-dispatch/)
     assert.ok(failure.length < 500, failure)
-    const harnesses = join(source, "harnesses.ts")
-    writeFileSync(harnesses, readFileSync(harnesses, "utf8").replace('"vercel-token-pass"] as const', '"vercel-token-pass", "added-later"] as const'))
+    const harnesses = join(source, "policy-data.generated.ts")
+    writeFileSync(harnesses, readFileSync(harnesses, "utf8").replace('  "vercel-token-pass"\n] as const', '  "vercel-token-pass",\n  "added-later"\n] as const'))
     writeFileSync(join(root, "harnesses.json"), JSON.stringify({ ...HARNESS_SWITCHES, "subagent-bridge": true, "added-later": true }))
     writeRequest({ jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "worker_model_check", arguments: { cwd: "/fresh", tier: "worker" } } })
     const switched = await waitFor(5)
@@ -210,7 +210,7 @@ test("MCP discovery shares policy schemas and rejects malformed scopes before lo
     const source = join(root, "tools/subagent-bridge/src")
     mkdirSync(source, { recursive: true })
   writeFileSync(join(root, "harnesses.json"), JSON.stringify({ ...HARNESS_SWITCHES, "subagent-bridge": true }))
-    for (const file of ["server.ts", "commands.ts", "policy.ts", "tier-policy.ts", "scope.ts", "source-manifest.ts", "harnesses.ts", "capabilities.ts", "usage-record.ts"]) {
+    for (const file of ["server.ts", "commands.ts", "policy.ts", "tier-policy.ts", "scope.ts", "source-manifest.ts", "harnesses.ts", "policy-data.generated.ts", "usage-record.ts"]) {
       copyFileSync(fileURLToPath(new URL("../src/" + file, import.meta.url)), join(source, file))
     }
     const scope = { base_revision: "a".repeat(40), writable_paths: ["src/"],

@@ -6,7 +6,7 @@ import { join } from 'node:path'
 
 const directory = fileURLToPath(new URL('.', import.meta.url))
 
-for (const script of ['cache-prefix.mjs', 'cache-affinity.mjs', 'cache-live.mjs']) {
+for (const script of ['cache-prefix.mjs', 'cache-live.mjs']) {
   test(`${script} exposes help and rejects unknown options with exit 2`, () => {
     const path = join(directory, script)
     const help = spawnSync(process.execPath, [path, '--help'], { encoding: 'utf8', timeout: 10000 })

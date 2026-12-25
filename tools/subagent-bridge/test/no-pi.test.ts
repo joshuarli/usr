@@ -6,6 +6,7 @@ import { homedir, tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { HARNESS_SWITCHES } from "../src/harnesses.ts"
+import { writeSwitches } from "./bridge-fixture.ts"
 
 test("public Codex lifecycle works with a physically Pi-free bridge", async () => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "no-pi-")))
@@ -13,7 +14,7 @@ test("public Codex lifecycle works with a physically Pi-free bridge", async () =
   try {
     const source = join(root, "tools", "subagent-bridge", "src"), bin = join(root, "bin"), home = join(root, "home")
     cpSync(new URL("../src", import.meta.url), source, { recursive: true })
-    writeFileSync(join(root, "harnesses.json"), JSON.stringify({ ...HARNESS_SWITCHES, "subagent-bridge": true, "codex-bridge-worker": true }))
+    writeSwitches(root, { ...HARNESS_SWITCHES, "subagent-bridge": true, "codex-bridge-worker": true })
     mkdirSync(bin); mkdirSync(home)
     symlinkSync(process.execPath, join(bin, "node"))
     cpSync(new URL("../../sync", import.meta.url), join(root, "tools/sync"), { recursive: true })

@@ -14,7 +14,8 @@ executor (owner decision 2026-12-12): there is no Python executor rollback, and 
 from comparing with a Python run to XSH behaviour and recorded fixtures. Python is deprecated:
 add no `.py` file (`tools/python-allowlist` enforces it). Existing Python stays on that
 shrinking allowlist until ported; when you rework one, port it and remove the Python entry
-point once no caller needs it. Neither sync nor its bootstrap runs Python.
+point once no caller needs it. Add no TypeScript or JavaScript file either:
+`tools/js-allowlist` lists the ones that remain and why. Neither sync nor its bootstrap runs Python.
 
 CI dogfoods the fleet's tooling as well, although usr sits outside the fleet. Workflows install toolchains through the fleet's own paths: `rustup toolchain install` reading a committed `rust-toolchain.toml`, `laputa-systems/buildlib/setup`, and the pinned musl toolchain image. Never use a third-party setup action such as `dtolnay/rust-toolchain`; see [CI toolchains](docs/development.md#ci-toolchains).
 
@@ -84,7 +85,7 @@ Each bullet names its tier. *Suite* checks run in `make test` (`SUITE` in `tools
 - Session inspector readers and handoff: `tools/session/tests/test.sh` (suite).
 - Grok Build headless runner, lab and qualification gates: `tools/grok-pilot/tests/test.sh` (suite); pinned installer journey: `tools/sync/test_xsh_tools_grok.xsh` (suite).
 - Pi release and runtime formats: `tools/sync/test_pi_release_install.xsh`, `tools/pi/tests/test_offline.xsh`, `tools/pi/tests/test_runtime_profiles.xsh` (suite).
-- Policy generation and projections: `tools/policy/generate.test.ts` (suite); skills metadata: `dotfiles/skills-tool-test.xsh` (changed-only).
+- Policy generation and projections: `tools/policy/tests/run.sh` with `generate`, `pins` or `toggle` (suite); skills metadata: `dotfiles/skills-tool-test.xsh` (changed-only).
 - Alpine provisioner CLI and configuration: `sh host/alpine/provision.sh --test` (`host/alpine/provision-test.xsh`), `host/alpine/tuning-test.xsh` (changed-only); VM journey is separate.
 - macOS setup sequence: `host/macos/sync-test.xsh` through `host/macos/test.sh` (suite); macOS utilities: `host/macos/macos-test.xsh`, `lean-test.xsh` through `host/macos/test.sh` (changed-only).
 - `src/wol.xsh` CLI: `dotfiles/wol-test.xsh` (suite); `src/su-exec.c`: none.

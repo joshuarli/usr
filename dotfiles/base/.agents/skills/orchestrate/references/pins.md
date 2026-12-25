@@ -3,7 +3,7 @@
 Read only the section for the harness you are running in.
 
 <!-- policy:begin native-parents -->
-<!-- Generated from tools/subagent-bridge/src/policy.ts; run make generate. -->
+<!-- Generated from tools/policy/policy_data.xsh; run make generate. -->
 **OpenCode exception:** A top-level OpenCode session never uses `subagent-bridge`, at any tier or as a fallback. Delegate only through its configured native agents or built-in `general`/`explore`. Tier pins are fixed, so a free top-level model does not relax them. The configured tier agents use these pins regardless of the top-level model:
 
 | Tier | Model | Effort |
@@ -58,7 +58,7 @@ The parent supplies the native lane worktree, written scope, acceptance proof an
 <!-- policy:end native-parents -->
 
 <!-- policy:begin coordinator-lanes -->
-<!-- Generated from tools/subagent-bridge/src/policy.ts; run make generate. -->
+<!-- Generated from tools/policy/policy_data.xsh; run make generate. -->
 **Coordinator-launched headless lanes:** Owner direction (2026-12-19) for external CLI lanes launched by a coordinator; native subagent pins above remain unchanged.
 
 - **Routing:** Use `gemini-helium-high` for workers and `gemini-helium-xhigh` for experts. Reserve `gemini-4-neon-medium` for coordinator sessions and `gemini-4-neon-high` for explicit `god` mode.

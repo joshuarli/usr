@@ -14,7 +14,7 @@
 - Use useful task-specific skills; don't load `do` solely for substantive work. Explicit skills require the named workflow or outcome; reading a procedure grants no scope or authority.
 - Finish authorized work in scope; try another in-scope approach if one fails. Judge agents' findings on evidence, not deference. Honor permissions, explicit stops and binding warnings. State reversible assumptions; ask only if missing facts, scope or authority block progress.
 <!-- policy:begin delegation -->
-<!-- Generated from tools/subagent-bridge/src/policy.ts; run make generate. -->
+<!-- Generated from tools/policy/policy_data.xsh; run make generate. -->
 - Before delegation, read `orchestrate`, not earlier. All scout/mechanic/worker/expert coding subagents use `subagent-bridge` by default. Claude Code expert work uses native `opus` at `medium`; explicit god escalation uses the native mapping in `orchestrate` subject to its escalation and parent-effort rules. Only scout/mechanic/worker may use tier-matched native subagents after bridge quota/backend exhaustion or when the environment sets `USR_DELEGATION=native`, with the same scope, worktree and independent parent review. The `god` tier is available only through Claude Code native subagents, never the bridge. Never route to `gemini-4-carbon` or `gpt-6-astra` or `gpt-6.1-astra` or `gpt-6.2-astra` or `claude-fable` or `fable`. With verified, safely shareable evidence and meaningful tier uncertainty, consult `decide`; unavailable advice does not block.
 <!-- policy:end delegation -->
 - Test behavior, not existence or "it runs". Keep regression tests; never weaken correct tests. Run decisive affected checks once after the final relevant edit; reuse valid results. Widen for named integration risks, regressions or requests; announce expensive checks first. Reserve release builds for final verification or performance.
@@ -22,7 +22,7 @@
 ## Environment and changes
 
 <!-- policy:begin shared-rules -->
-<!-- Generated from tools/policy/contract-rules.ts; run make generate. -->
+<!-- Generated from tools/policy/contract_rules.xsh; run make generate. -->
 - Prefer the smallest sufficient design: challenge new abstractions, dependencies, state and coordination; reuse or remove first. Preserve correctness, behavior and performance.
 - For substantive coding-agent plans, settle choices and pins from evidence; reuse research. Minimize the critical path: bootstrap shared interfaces once, parallelize ready disjoint slices. Deliver end to end early; overlap useful tests, proofs and benchmarks. Name executable acceptance; respect scope; avoid extra machinery.
 - macOS/Linux: prefer native search, otherwise `rg`/`fd`, not `grep`/`find`. Use `jaq`, not `jq`/`yq` or parser scripts, for structured data; for non-JSON formats read `~/.agents/instructions/structured-data.md`. Use `fastermod`, not `sed`/`perl`, for renames across a tree (`fastermod --rename OLD NEW .` is binding-aware and fails closed); non-TTY runs preview and `--apply` writes. For non-trivial renames read `~/.agents/instructions/fastermod.md`. Use the repository's compiler wrapper and linker, if declared.

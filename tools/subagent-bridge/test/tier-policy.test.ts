@@ -1,12 +1,12 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync, existsSync } from "node:fs"
+import { spawnSync } from "node:child_process"
+import { mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { dirname, join } from "node:path"
+import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { ALL_HARNESSES, NO_HARNESSES } from "./harness-fixtures.ts"
-import { policyForHarnesses } from "../src/policy.ts"
-import { renderOutputs } from "../../policy/generate.ts"
+import { ROOT_PLANS, routesOf } from "../src/policy.ts"
 import {
   assertDelegation, canDelegate, DELEGATION, GO_TIER_MODELS,
   OPENROUTER_TIER_MODELS, OPENROUTER_AGENT_NAMES, OPENROUTER_DELEGATION,
@@ -264,7 +264,6 @@ test("OpenRouter pins the exact 1214 model at none/low/high/max semantics; every
 
 test("generated Pi settings and profile validation agree for independently disabled providers", () => {
   const repository = fileURLToPath(new URL("../../..", import.meta.url))
-  const prefix = "dotfiles/base/.pi/agent/"
   const scenarios = [
     { name: "all", switches: ALL_HARNESSES, names: [...TIERS, ...Object.values(OPENROUTER_AGENT_NAMES)] },
     { name: "Token Pass only", switches: { ...ALL_HARNESSES, "vercel-token-pass": true, openrouter: false, "opencode-go": false }, names: Object.values(TOKEN_PASS_AGENT_NAMES) },
@@ -273,25 +272,24 @@ test("generated Pi settings and profile validation agree for independently disab
     { name: "none", switches: NO_HARNESSES, names: [] },
   ]
   for (const scenario of scenarios) {
-    const home = mkdtempSync(join(tmpdir(), "usr-enabled-profiles-"))
+    const root = mkdtempSync(join(tmpdir(), "usr-enabled-profiles-"))
     try {
-      const outputs = renderOutputs(repository, policyForHarnesses(scenario.switches))
-      for (const output of outputs) {
-        if (!output.path.startsWith(prefix)) continue
-        const local = output.path.slice(prefix.length)
-        const agent = /^agents\/(.+)\.md$/.exec(local)
-        if (agent && !scenario.names.some(name => name === agent[1])) continue
-        const path = join(home, local)
-        mkdirSync(dirname(path), { recursive: true })
-        writeFileSync(path, output.content)
-      }
+      const switches = join(root, "switches.json")
+      writeFileSync(switches, JSON.stringify(scenario.switches))
+      const rendered = spawnSync("sh", [join(repository, "tools/policy/tests/run.sh"), "render", root, switches], { encoding: "utf8" })
+      assert.equal(rendered.status, 0, rendered.stderr)
+      const { rootRoutes } = JSON.parse(readFileSync(join(root, "tools/policy/policy.generated.json"), "utf8"))
+      for (const tier of TIERS) assert.deepEqual(rootRoutes[tier], routesOf(ROOT_PLANS[tier], scenario.switches), scenario.name)
+      const home = join(root, "dotfiles/base/.pi/agent")
+      for (const file of readdirSync(join(home, "agents")))
+        if (!scenario.names.some(name => name + ".md" === file)) rmSync(join(home, "agents", file))
       assert.doesNotThrow(() => assertTierProfiles(home, scenario.switches), scenario.name)
       if (scenario.name === "Go only") {
         const settings = profileSettings()
         writeFileSync(join(home, "settings.json"), JSON.stringify(settings))
         assert.throws(() => assertTierProfiles(home, scenario.switches), /allowlist/)
       }
-    } finally { rmSync(home, { recursive: true, force: true }) }
+    } finally { rmSync(root, { recursive: true, force: true }) }
   }
 })
 

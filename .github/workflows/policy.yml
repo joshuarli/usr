@@ -34,7 +34,9 @@ jobs:
       - name: Check deterministic projections
         run: |
           make check-generated
-          node --test tools/policy/generate.test.ts
+          sh tools/policy/tests/run.sh generate
+          sh tools/policy/tests/run.sh pins
+          sh tools/policy/tests/run.sh toggle
       - name: Verify Devin provider preflight and conditional Pi launcher
         run: |
           node --experimental-strip-types --test tools/subagent-bridge/test/devin-provider.test.ts

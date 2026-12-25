@@ -1,5 +1,7 @@
 # FX interactive qualification (2026-12-16)
 
+Measurement scripts named here that are not in the tree were deleted on 2026-12-24, after their results were recorded. Read one with `git show e8b34b45:PATH`.
+
 **Overall verdict: not met.** Five qualification items passed; item 6 failed on a generated-settings
 contract defect. No policy, generator, generated FX settings, test, or main-checkout file was edited.
 

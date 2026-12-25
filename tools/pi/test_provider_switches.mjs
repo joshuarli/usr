@@ -22,7 +22,7 @@ try {
     const config = join(root, 'harnesses.json');
     const save = () => writeFileSync(config, JSON.stringify(switches));
     save();
-    for (const relative of ['tools/subagent-bridge/src/harnesses.ts', 'dotfiles/base/.pi/agent/extensions/provider-switches.js']) {
+    for (const relative of ['tools/subagent-bridge/src/harnesses.ts', 'tools/subagent-bridge/src/policy-data.generated.ts', 'dotfiles/base/.pi/agent/extensions/provider-switches.js']) {
         const destination = join(root, relative);
         mkdirSync(new URL('.', pathToFileURL(destination)), { recursive: true });
         copyFileSync(join(repo, relative), destination);

@@ -2,7 +2,7 @@
 name: usr-scout
 description: "Read-only evidence gathering and scoped codebase search."
 # policy:begin native-agent
-# Generated from tools/subagent-bridge/src/policy.ts; run make generate.
+# Generated from tools/policy/policy_data.xsh; run make generate.
 model: mai-code-2-flash
 reasoning-effort: low
 model-policy: required
