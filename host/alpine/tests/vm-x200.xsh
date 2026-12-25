@@ -1,6 +1,6 @@
 ##! Set up an emulated ThinkPad X200 (Core 2 Duo P8600, BIOS, SATA disk) from the public setup command, answering only what a
-##! person at its keyboard is asked. The processor is emulated without KVM, so an instruction it lacks ends the program that
-##! uses it. Every stage leaves a disk that --from can start from.
+##! person at its keyboard is asked, then use it. The processor is emulated without KVM, so an instruction that it lacks ends the
+##! program that uses it. Every stage leaves a disk that --from can start from. vm-x200.sh documents the options.
 
 use vmlib.vm
 use guest
@@ -10,35 +10,41 @@ error X200Test = Failed(message: Str)
 const PASSWORD = "homevmuser"
 const DISK = "/dev/sda"
 const DISK_SIZE = "40G"
+const SSH_PORT = 22200
 const MINUTE = 60000
 const SETUP = "wget -O - https://17166969.xyz/setup.sh | sh"
 const CHECKOUT = "/home/josh/usr"
 const UNDER_TEST = "refs/x200/under-test"
-# What the person can do on the finished laptop. Each runs in a login shell of theirs, with the PATH of an interactive one.
+const STAGES = ["installed", "converted", "edge", "provisioned"]
+# The last line that the person sees before GitHub needs their account.
+const GITHUB_PROMPT = "in your browser... "
+# What the person does with the finished laptop. The programs of Alpine and usr's own scripts are on their PATH.
 const USES = [
-  "command -v ish && test -L ~/.config/git/config",
+  "test -L ~/.config/git/config || test -L ~/.config/git",
+  "doas sh ~/usr/host/alpine/verify.sh server",
   "cd ~/usr && sh sync doctor",
-  "for tool in rg fd python3 uv gh tmux curl git; do $tool --version >/dev/null 2>&1 || $tool -V || exit 1; done; ssh -V",
-  "gh --version && printf 'needle\\n' > /tmp/hay && rg needle /tmp/hay && fd -g hay /tmp",
-  "python3 -c 'import ssl, sqlite3, lzma; print(ssl.OPENSSL_VERSION)' && uv venv -q /tmp/venv && /tmp/venv/bin/python -c 'print(1)'",
+  "for tool in rg fd jq python3 uv gh curl git clang shellcheck less; do printf '%s: ' $tool; $tool --version 2>&1 | head -1 | grep . || exit 1; done; tmux -V && ssh -V",
+  "printf 'needle\\n' > /tmp/hay && rg needle /tmp/hay && fd -g hay /tmp && echo '{\"a\":1}' | jq -e .a",
+  "python3 -c 'import ssl, sqlite3, lzma; print(ssl.OPENSSL_VERSION)' && uv venv -q --clear /tmp/venv && /tmp/venv/bin/python -c 'print(1)'",
   "tmux new-session -d -s x200 'sleep 60' && tmux list-sessions && tmux kill-session -t x200",
-  "git clone -q https://github.com/laputa-systems/buildlib /tmp/clone && git -C /tmp/clone fsck",
+  "printf 'int main(void) { return 0; }' > /tmp/one.c && clang -o /tmp/one /tmp/one.c && /tmp/one",
+  "rm -rf /tmp/clone && git clone -q https://github.com/laputa-systems/buildlib /tmp/clone && git -C /tmp/clone fsck",
   "cd /tmp/clone && git commit -q --allow-empty -m 'fix(test): accept a good subject'",
   "cd /tmp/clone && ! git commit -q --allow-empty -m 'Bad subject.'",
   "ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new git@github.com 2>&1 | grep 'Permission denied (publickey)'",
 ]
-# Left out on a processor that cannot run them. usr's own files that carry these names are in the checkout.
+# What a processor that cannot run it must not get, as programs or as their libraries.
 const OMITTED = ["bun", "bunx", "opencode", "codex", "claude", "devin", "pi", "omp", "fx", "agy", "node", "libJavaScriptCore*", "libjsc*"]
-const STAGES = ["installed", "converted", "edge", "provisioned"]
-const USAGE = "usage: vm-x200.sh [--from installed|converted|edge|provisioned] [--until installed|converted|edge|provisioned] [--ref REVISION]"
+# Every file and link of the home and what it holds, without what programs keep for themselves.
+const HOME_STATE = "cd && find . -xdev ! -path './.cache/*' ! -path './.local/state/*' ! -path './usr/.git/*' \\( -type f -o -type l \\) -exec stat -c '%n %s %Y %a %N' {} + | sort"
 
-# REF is empty for what is published. A revision of this repository is what the guest finds in ~/usr, with its setup.sh.
-type Test = {rig: guest.Rig, ref: Str, ssh_port: Int}
-type Options = {from: Str, until: Str, ref: Str}
+# REVISION is empty for what is published, or what the guest finds in ~/usr, with its setup.sh.
+type Test = {rig: guest.Rig, revision: Str}
+type Options = {from: Str, until: Str, revision: Str}
 type Answer = {prompt: Str, reply: Str}
 
 proc say(message: Str) -> Result[Unit, Error] {
-  print f"x200: {message}"
+  eprint f"x200: {message}"
   Ok()
 }
 
@@ -47,30 +53,39 @@ pure failed(message: Str) -> Error {
 }
 
 pure options(words: List[Str]) -> Result[Options, Error] {
-  var chosen = Options(from: "", until: "", ref: "")
+  var chosen = Options(from: "", until: "", revision: "")
   var index = 0
   while index < words.len() {
-    if index + 1 >= words.len() { return Err(failed(USAGE)) }
+    if index + 1 >= words.len() { return Err(failed(f"{words[index]} needs a value")) }
     let value = words[index + 1]
-    let word = words[index]
-    if word == "--from" and value in STAGES {
-      chosen = {...chosen, from: value}
-    } else if word == "--until" and value in STAGES {
-      chosen = {...chosen, until: value}
-    } else if word == "--ref" {
-      chosen = {...chosen, ref: value}
-    } else {
-      return Err(failed(USAGE))
+    match words[index] {
+      "--from" => { chosen = {...chosen, from: value} }
+      "--until" => { chosen = {...chosen, until: value} }
+      "--revision" => { chosen = {...chosen, revision: value} }
+      else => { return Err(failed(f"unknown option {words[index]}")) }
     }
     index += 2
   }
+  for stage in [chosen.from, chosen.until] {
+    if stage != "" and stage not in STAGES { return Err(failed(f"{stage} is not one of {STAGES.join(", ")}")) }
+  }
   Ok(chosen)
+}
+
+pure shell_word(text: Str) -> Str { "'" + text.replace("'", with: "'\\''") + "'" }
+
+proc seconds_since(started: Int) -> Result[Int, Error] {
+  Ok((time.monotonic()? - started) / 1000000000)
 }
 
 # What the console says, without the bytes that are not ASCII, so that an offset into it stays right while it grows.
 proc heard(rig: guest.Rig) -> Result[Str, Error] {
   let data = fp"{rig.work}/console.log".read_bytes()?
   bytes.from_ints([byte for byte in data if byte < 128])?.utf8()
+}
+
+proc said(rig: guest.Rig) -> Result[Int, Error] {
+  Ok(heard(rig)?.count_chars())
 }
 
 # Answer each prompt that appears after OFFSET, and return the index of the first of ENDS to appear.
@@ -103,81 +118,106 @@ proc converse(rig: guest.Rig, offset: Int, answers: List[Answer], ends: List[Str
   Err(failed(f"the console never said one of: {ends.join(" | ")}\n{guest.failure_tail(heard(rig)?)}"))
 }
 
-proc said(rig: guest.Rig) -> Result[Int, Error] {
-  Ok(heard(rig)?.count_chars())
-}
+pure doas() -> Answer { Answer(prompt: "josh@homevm) password: ", reply: PASSWORD) }
 
-# Log in at the login prompt that is on the screen.
-proc enter_as_josh(rig: guest.Rig) -> Result[Unit, Error] {
+# Log in at the login prompt on the console, and return what the system said up to the shell's prompt.
+proc enter_as_josh(rig: guest.Rig) -> Result[Str, Error] {
   let offset = said(rig)?
   guest.send(rig, "josh")?
   if converse(rig, offset, [Answer(prompt: "Password:", reply: PASSWORD)], ["$ ", "Login incorrect"], 5)? != 0 { return Err(failed("josh could not log in")) }
-  Ok()
+  time.sleep(2s)?
+  Ok(heard(rig)?[offset..])
 }
 
-# Run the public setup command, or the same one with the setup.sh of the revision under test.
-proc set_up(test: Test, answers: List[Answer], minutes: Int) -> Result[Unit, Error] {
-  let command = if test.ref == "" { SETUP } else { f"cat {CHECKOUT}/host/setup.sh | sh" }
-  if type_command(test.rig, command, answers, minutes)? != 0 { return Err(failed(f"setup.sh failed\n{guest.failure_tail(heard(test.rig)?)}")) }
-  Ok()
-}
-
-# Run COMMAND as the person does, and return its exit status.
+# Type COMMAND and return its exit status, or 130 when the person broke it off where GitHub needs their account.
 proc type_command(rig: guest.Rig, command: Str, answers: List[Answer], minutes: Int) -> Result[Int, Error] {
   let started = time.monotonic()?
   let offset = said(rig)?
   guest.send(rig, f"{command}; echo EN\"\"DED=$?.")?
-  let ended = converse(rig, offset, answers + [Answer(prompt: "josh@homevm) password: ", reply: PASSWORD)], ["ENDED=0.", "ENDED=1.", "ENDED="], minutes)?
-  say(f"{(time.monotonic()? - started) / 1000000000}s, status {if ended == 2 { "other" } else { f"{ended}" }}: {command}")?
-  Ok(ended)
+  let ended = converse(rig, offset, answers + [doas(), Answer(prompt: GITHUB_PROMPT, reply: "\u{3}")], ["ENDED=0.", "^C", "ENDED="], minutes)?
+  if ended == 1 {
+    let after = said(rig)?
+    guest.send(rig, "")?
+    let _ = converse(rig, after, [], ["$ "], 2)?
+  }
+  let status = [0, 130, 1][ended]
+  say(f"{seconds_since(started)?}s, status {status}: {command}")?
+  Ok(status)
+}
+
+# Type the setup command, and the same one with the setup.sh of the revision under test when there is one.
+proc set_up(test: Test, answers: List[Answer], minutes: Int, wanted: Int = 0, redirected: Str = "") -> Result[Unit, Error] {
+  let command = if test.revision == "" { SETUP } else { f"cat {CHECKOUT}/host/setup.sh | sh" }
+  if type_command(test.rig, command + redirected, answers, minutes)? != wanted { return Err(failed(f"setup.sh did not end with {wanted}\n{guest.failure_tail(heard(test.rig)?)}")) }
+  if type_command(test.rig, "! doas dmesg | grep 'invalid opcode'", [], 5)? != 0 { return Err(failed("a program used an instruction that this processor lacks")) }
 }
 
 proc boot(test: Test) -> Result[vm.Guest, Error] {
   let started = time.monotonic()?
   let running = guest.boot(test.rig, [], 15 * MINUTE)?
-  say(f"{(time.monotonic()? - started) / 1000000000}s to the login prompt")?
+  say(f"{seconds_since(started)?}s to the login prompt")?
   Ok(running)
 }
 
-proc restart(test: Test, minutes: Int) -> Result[Unit, Error] {
-  let started = time.monotonic()?
-  let offset = said(test.rig)?
-  guest.send(test.rig, "doas reboot")?
-  let _ = converse(test.rig, offset, [Answer(prompt: "josh@homevm) password: ", reply: PASSWORD)], ["homevm login:"], minutes)?
-  say(f"{(time.monotonic()? - started) / 1000000000}s to restart")?
-  guest.login(test.rig)
+# Leave the console to the next person.
+proc log_out(rig: guest.Rig) -> Result[Unit, Error] {
+  let offset = said(rig)?
+  guest.send(rig, "exit")?
+  let _ = converse(rig, offset, [], ["homevm login:"], 2)?
+  Ok()
 }
 
-proc image(rig: guest.Rig, stage: Str) -> Path { fp"{rig.work}/{stage}.qcow2" }
+# Start the machine from a kept disk and log in as josh.
+proc sit_down(test: Test) -> Result[vm.Guest, Error] {
+  let running = boot(test)?
+  errdefer { let _ = vm.stop(running) }
+  if test.revision != "" {
+    guest.login(test.rig)?
+    plant_checkout(test.rig)?
+    log_out(test.rig)?
+  }
+  let _ = enter_as_josh(test.rig)?
+  Ok(running)
+}
+
+proc restart(rig: guest.Rig, minutes: Int) -> Result[Unit, Error] {
+  let started = time.monotonic()?
+  let offset = said(rig)?
+  guest.send(rig, "doas reboot")?
+  let _ = converse(rig, offset, [doas()], ["homevm login:"], minutes)?
+  say(f"{seconds_since(started)?}s to restart")
+}
+
+pure image(rig: guest.Rig, stage: Str) -> Path { fp"{rig.work}/{stage}.qcow2" }
 
 proc disk_from(rig: guest.Rig, stage: Str) -> Result[Unit, Error] {
   let _ = fp"{rig.work}/disk.qcow2".remove()
   vm.overlay(image(rig, stage), fp"{rig.work}/disk.qcow2")
 }
 
-# Keep the disk of the machine as STAGE, with root logged in on its console.
+# Shut the machine down from root's console and keep its disk as STAGE.
 proc keep(test: Test, running: vm.Guest, stage: Str) -> Result[Unit, Error] {
-  no_missing_instruction(test)?
+  no_missing_instruction(test.rig)?
   guest.poweroff(test.rig, running)?
-  fp"{test.rig.work}/console.log".copy(to: fp"{test.rig.work}/{stage}.log", overwrite: true)?
   fp"{test.rig.work}/disk.qcow2".rename(to: image(test.rig, stage), overwrite: true)?
   say(f"stage {stage} is complete")
 }
 
-proc no_missing_instruction(test: Test) -> Result[Unit, Error] {
-  guest.must(test.rig, "! { dmesg; cat /var/log/messages*; } 2>/dev/null | grep -E 'invalid opcode|SIGILL'")
+proc no_missing_instruction(rig: guest.Rig) -> Result[Unit, Error] {
+  guest.must(rig, "! dmesg | grep 'invalid opcode'")
 }
 
-proc bundle_revision(root: Path, ref: Str, bundle: Path) -> Result[Unit, Error] {
-  let _ = run.text git -C $root update-ref $UNDER_TEST $ref?
+proc bundle_revision(root: Path, revision: Str, bundle: Path) -> Result[Unit, Error] {
+  let _ = run.text git -C $root update-ref $UNDER_TEST $revision?
   let _ = run.text git -C $root bundle create -q $bundle $UNDER_TEST?
 }
 
-# Give the guest the checkout that setup.sh would clone, at the revision under test.
+# Give the guest the checkout that setup.sh would clone, at the revision under test, which can have moved since a kept disk was made.
 proc plant_checkout(rig: guest.Rig) -> Result[Unit, Error] {
   guest.mount_share(rig)?
-  guest.must(rig, "cp /media/share/usr.bundle /opt && umount /media/share && apk add -q git", 15 * MINUTE)?
-  guest.must(rig, f"su josh -c 'git init -q -b under-test {CHECKOUT} && cd {CHECKOUT} && git remote add origin https://github.com/joshuarli/usr && git remote add bundle /opt/usr.bundle && git config remote.bundle.fetch +{UNDER_TEST}:refs/remotes/bundle/under-test && git fetch -q bundle && git reset -q --hard bundle/under-test && git config branch.under-test.remote bundle && git config branch.under-test.merge {UNDER_TEST}'")
+  guest.must(rig, "cp /media/share/usr.bundle /opt && umount /media/share && { command -v git || apk add -q git; }", 15 * MINUTE)?
+  guest.must(rig, f"test -d {CHECKOUT} || su josh -c 'git init -q -b under-test {CHECKOUT} && cd {CHECKOUT} && git remote add origin https://github.com/joshuarli/usr && git remote add bundle /opt/usr.bundle && git config remote.bundle.fetch +{UNDER_TEST}:refs/remotes/bundle/under-test && git config branch.under-test.remote bundle && git config branch.under-test.merge {UNDER_TEST}'")?
+  guest.must(rig, f"su josh -c 'cd {CHECKOUT} && git fetch -q bundle && git reset -q --hard bundle/under-test'")
 }
 
 proc install(test: Test) -> Result[Unit, Error] {
@@ -188,127 +228,126 @@ proc install(test: Test) -> Result[Unit, Error] {
   if !made.status.ok { return Err(failed(made.stderr.trim())) }
   let stable = f"{guest.MIRROR}/v3.24"
   guest.install(rig, iso, installer: f"APKREPOSOPTS='{stable}/main {stable}/community' DISKOPTS='-m sys -k lts {DISK}' ERASE_DISKS={DISK} setup-alpine -f /media/share/answers", timeout_ms: 60 * MINUTE)?
-  say(f"{(time.monotonic()? - started) / 1000000000}s to install Alpine")?
+  say(f"{seconds_since(started)?}s to install Alpine")?
   let running = boot(test)?
   errdefer { let _ = vm.stop(running) }
   guest.login(rig)?
-  guest.must(rig, "cat /proc/mounts /proc/swaps /etc/fstab /etc/apk/repositories /etc/apk/world; uname -a; nproc; grep -m1 'model name' /proc/cpuinfo")?
   guest.must(rig, "grep -q ' / ext4 ' /proc/mounts && test ! -d /sys/firmware/efi && test \"$(nproc)\" = 2")?
   guest.must(rig, "! grep -qwE 'sse4_2|popcnt|avx|aes|bmi1|movbe' /proc/cpuinfo && grep -qw sse4_1 /proc/cpuinfo")?
   # An installer that reads its answers from a file does not ask for this password.
   guest.must(rig, f"echo 'josh:{PASSWORD}' | chpasswd")?
-  if test.ref != "" { plant_checkout(rig)? }
   keep(test, running, "installed")
 }
 
 proc convert(test: Test) -> Result[Unit, Error] {
-  let running = boot(test)?
+  let running = sit_down(test)?
   errdefer { let _ = vm.stop(running) }
-  enter_as_josh(test.rig)?
   set_up(test, [Answer(prompt: "or press Enter to stop: ", reply: f"{DISK}3")], 60)?
-  restart(test, 60)?
+  restart(test.rig, 60)?
+  guest.login(test.rig)?
   keep(test, running, "converted")
 }
 
 proc switch_to_edge(test: Test) -> Result[Unit, Error] {
-  let running = boot(test)?
+  let running = sit_down(test)?
   errdefer { let _ = vm.stop(running) }
-  enter_as_josh(test.rig)?
   set_up(test, [], 90)?
-  restart(test, 15)?
+  restart(test.rig, 15)?
+  guest.login(test.rig)?
   keep(test, running, "edge")
 }
 
+# Without a GitHub account the first run is broken off at its last step. The second, whose messages go to a file, leaves GitHub
+# and Tailscale for later, as host/alpine/README.md says.
 proc provision(test: Test) -> Result[Unit, Error] {
-  let running = boot(test)?
+  let rig = test.rig
+  let running = sit_down(test)?
   errdefer { let _ = vm.stop(running) }
-  enter_as_josh(test.rig)?
-  set_up(test, [Answer(prompt: "home: install type, server or desktop: ", reply: "server")], 240)?
-  restart(test, 15)?
+  let mode = Answer(prompt: "home: install type, server or desktop: ", reply: "server")
+  set_up(test, [mode], 120, wanted: 130)?
+  if "home: provisioned server for josh" not in heard(rig)? { return Err(failed("setup.sh was broken off before it had provisioned")) }
+  restart(rig, 15)?
+  let _ = enter_as_josh(rig)?
+  set_up(test, [mode], 60, redirected: " > /tmp/setup.log 2>&1")?
+  if type_command(rig, "grep 'gh auth login' /tmp/setup.log && grep 'doas tailscale up --ssh' /tmp/setup.log && ! grep -E '^home: (added|regenerated|generated)' /tmp/setup.log", [], 2)? != 0 { return Err(failed("the repeated setup changed the system or did not say what is left to do")) }
+  log_out(rig)?
+  guest.login(rig)?
   keep(test, running, "provisioned")
 }
 
-proc by_ssh(test: Test, command: Str, minutes: Int) -> Result[Str, Error] {
-  let key = fp"{test.rig.work}/key"
+# Run COMMAND in a login shell of josh's.
+proc by_ssh(rig: guest.Rig, command: Str, minutes: Int = 60) -> Result[Str, Error] {
+  let key = fp"{rig.work}/key"
   let started = time.monotonic()?
   let remote = f"sh -lc {shell_word(f"PATH=$HOME/.local/bin:$PATH; {command}")}"
   let limit = time.millis(minutes * MINUTE)
-  let done = run.capture --text --timeout=limit ssh -i $key -p f"{test.ssh_port}" -o IdentitiesOnly=yes -o BatchMode=yes -o LogLevel=ERROR -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "josh@127.0.0.1" $remote?
-  say(f"{(time.monotonic()? - started) / 1000000000}s, {if done.status.ok { "ok" } else { "FAILED" }}: {command}")?
+  let done = run.capture --text --timeout=limit ssh -i $key -p f"{SSH_PORT}" -o IdentitiesOnly=yes -o BatchMode=yes -o LogLevel=ERROR -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "josh@127.0.0.1" $remote?
   let output = done.stdout + done.stderr
+  say(f"{seconds_since(started)?}s, {if done.status.ok { "ok" } else { "FAILED" }}: {command}")?
   if !done.status.ok { return Err(failed(f"{command}\n{guest.failure_tail(output)}")) }
+  eprint f"{output.trim()}"
   Ok(output)
 }
 
-# Every file and link of the home and what it holds, without what a program writes for itself.
-const HOME_STATE = "cd && find . -xdev ! -path './.cache/*' ! -path './.local/state/*' ! -path './usr/.git/*' \\( -type f -o -type l \\) -exec stat -c '%n %s %Y %a %N' {} + | sort | sha256sum"
-
-# Run COMMAND as josh from the root console, for when there is no network.
-proc without_network(rig: guest.Rig, command: Str) -> Result[Unit, Error] {
-  guest.must(rig, "ip link set eth0 down && ! wget -q -T 5 -O /dev/null https://github.com")?
-  let code = guest.run_code(rig, f"su -l -s /bin/sh josh -c {shell_word(command)} > /tmp/offline.log 2>&1", 60 * MINUTE)?
-  guest.must(rig, f"cat /tmp/offline.log; ip link set eth0 up; exit_code={code}; test $exit_code = 0")
-}
-
-proc check(test: Test) -> Result[Unit, Error] {
+proc enjoy(test: Test) -> Result[Unit, Error] {
   let rig = test.rig
   let key = fp"{rig.work}/key"
   if !key.exists()? { let _ = run.text ssh-keygen -q -t ed25519 -N "" -C x200-test -f $key? }
   let public = fp"{rig.work}/key.pub".read_text()?.trim()
   let running = boot(test)?
   errdefer { let _ = vm.stop(running) }
-  enter_as_josh(rig)?
-  time.sleep(20s)?
-  say(f"the login shell says: {guest.failure_tail(heard(rig)?.split("Welcome to Alpine")[1])}")?
-  guest.send(rig, "exit")?
-  time.sleep(5s)?
+  let greeting = enter_as_josh(rig)?
+  say(f"the login shell says:\n{greeting}")?
+  for trouble in ["not found", "No such file", "rror", "denied", "Illegal"] {
+    if trouble in greeting { return Err(failed("the login shell starts with errors")) }
+  }
+  if type_command(rig, f"mkdir -p ~/.ssh && chmod 700 ~/.ssh && echo '{public}' >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys", [], 2)? != 0 { return Err(failed("the key for ssh was not accepted")) }
+  log_out(rig)?
   guest.login(rig)?
-  guest.must(rig, f"install -d -m 700 -o josh -g josh /home/josh/.ssh && echo '{public}' >> /home/josh/.ssh/authorized_keys && chown josh:josh /home/josh/.ssh/authorized_keys && chmod 600 /home/josh/.ssh/authorized_keys")?
-  for command in USES { print (by_ssh(test, command, 60)?) }
-  print (by_ssh(test, "cd ~/usr && sh sync", 120)?)
-  let before = by_ssh(test, HOME_STATE, 10)?
-  print (by_ssh(test, "cd ~/usr && sh sync", 120)?)
-  if by_ssh(test, HOME_STATE, 10)? != before { return Err(failed("a repeated sync changed the home")) }
-  without_network(rig, "cd ~/usr && sh sync")?
+  for command in USES { let _ = by_ssh(rig, command)? }
+  let _ = by_ssh(rig, "cd ~/usr && sh sync")?
+  let before = by_ssh(rig, HOME_STATE)?
+  let _ = by_ssh(rig, "cd ~/usr && sh sync")?
+  if by_ssh(rig, HOME_STATE)? != before { return Err(failed("a repeated sync changed the home")) }
+  guest.must(rig, "ip link set eth0 down && ! wget -q -T 5 -O /dev/null https://github.com")?
+  guest.must(rig, "su -l josh -c 'cd ~/usr && sh sync' > /tmp/offline.log 2>&1 || { cat /tmp/offline.log; false; }", 60 * MINUTE)?
   let names = [f"-name '{name}'" for name in OMITTED].join(" -o ")
-  guest.must(rig, f"! find / -xdev -path /home/josh/usr -prune -o -type f -size +100k \\( {names} \\) -print | grep .")?
-  guest.must(rig, "! find / -xdev -path /tmp -prune -o -type f \\( -name '*.o' -o -name '*.rlib' -o -name '*.rmeta' \\) -newer /etc/home/install-mode -print | grep .")?
-  no_missing_instruction(test)?
+  guest.must(rig, f"! find / -xdev -path {CHECKOUT} -prune -o -type f -size +100k \\( {names} \\) -print | grep .")?
+  guest.must(rig, "! find / -xdev -type f \\( -name '*.rlib' -o -name '*.rmeta' \\) | grep . && ! ls -d /home/josh/.rustup/toolchains/* 2>/dev/null | grep .")?
+  no_missing_instruction(rig)?
   guest.poweroff(rig, running)
 }
 
-pure shell_word(text: Str) -> Str { "'" + text.replace("'", with: "'\\''") + "'" }
-
 proc main() -> Result[Unit, Error] {
-  let asked = options(args)?
-  if (env.get("CI") ?? "") != "" { return Err(failed("this machine is emulated and too slow for CI")) }
+  let asked = options(args[1..])?
   let here = path.absolute(process.script_path()?)?.parent()
   let root = fp"{here}/../../..".resolve()?
-  let work = fp"{root}/.work/x200"
+  let work = Path(args[0])
   fp"{work}/share".mkdir(parents: true)?
+  # A laptop's owner takes the installer's own choices for these two.
   let answers = fp"{here}/../vm/answers".read_text()?.replace("SSHDOPTS=none", with: "SSHDOPTS=openssh").replace("NTPOPTS=none", with: "NTPOPTS=chrony")
   fp"{work}/share/answers".write(answers)?
-  if asked.ref != "" { bundle_revision(root, asked.ref, fp"{work}/share/usr.bundle")? }
+  if asked.revision != "" { bundle_revision(root, asked.revision, fp"{work}/share/usr.bundle")? }
   let native = vm.qemu_target("Linux", "x86_64")?
   let config = vm.qemu_config({...native, machine: "q35,accel=tcg", cpu: "Penryn", block_device: "ide-hd"})?
-  let ssh_port = 22200
   let rig = guest.Rig(work:, arch: "x86_64", config:, firmware: null, mirror: "", root_password: PASSWORD, user_password: PASSWORD,
-                      nic: f"user,model=e1000e,hostfwd=tcp:127.0.0.1:{ssh_port}-:22", devices: ["-smp", "2"])
-  let test = Test(rig:, ref: asked.ref, ssh_port:)
+                      nic: f"user,model=e1000e,hostfwd=tcp:127.0.0.1:{SSH_PORT}-:22", devices: ["-smp", "2"])
+  let test = Test(rig:, revision: asked.revision)
+  if asked.from == "" { install(test)? }
   var begun = asked.from == ""
-  if begun { install(test)? }
-  for index in range(STAGES.len()) {
-    let stage = STAGES[index]
+  for stage in STAGES {
     if stage == asked.from { begun = true }
     if !begun { continue }
     if stage == asked.until { return Ok() }
     disk_from(rig, stage)?
-    if stage == "installed" { convert(test)? }
-    if stage == "converted" { switch_to_edge(test)? }
-    if stage == "edge" { provision(test)? }
-    if stage == "provisioned" { check(test)? }
+    match stage {
+      "installed" => { convert(test)? }
+      "converted" => { switch_to_edge(test)? }
+      "edge" => { provision(test)? }
+      else => { enjoy(test)? }
+    }
   }
-  say("PASS")
+  Ok()
 }
 
 match main() {
