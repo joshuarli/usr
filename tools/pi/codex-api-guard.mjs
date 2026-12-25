@@ -3,6 +3,8 @@ import { closeSync, fstatSync, readSync } from "node:fs";
 export const modelId = "gpt-6.2-sol";
 export const provider = "openai";
 export const effort = "medium";
+export const jobModel = "PI_CODEX_API_MODEL";
+export const jobEffort = "PI_CODEX_API_EFFORT";
 export const baseUrl = "https://api.openai.com/v1";
 export const credentialPlaceholder = "sk-pi-codex-api-placeholder";
 
@@ -35,16 +37,21 @@ export function readCredential(checkOnly = false) {
     }
 }
 
+export function allowedModel(model) {
+    return model?.provider === provider && model.api === "openai-responses" &&
+        model.baseUrl === baseUrl && model.id.startsWith("gpt-") && !/astra/i.test(model.id);
+}
+
 export function assertDirectModel(model) {
-    if (model?.id !== modelId || model.provider !== provider ||
-        model.api !== "openai-responses" || model.baseUrl !== baseUrl) {
-        throw new Error("Pi selected a model outside the direct GPT-6.2 Sol API profile");
+    const wanted = process.env[jobModel];
+    if (!allowedModel(model) || model.id !== wanted) {
+        throw new Error(`Pi did not select the direct OpenAI model '${wanted}'; list the allowed models with pi-codex-api-interactive --list-models (Astra is prohibited)`);
     }
 }
 
 export function assertSelection(ctx) {
     assertDirectModel(ctx.model);
-    if (ctx.thinkingLevel !== effort || ctx.isProjectTrusted()) {
+    if (ctx.thinkingLevel !== process.env[jobEffort] || ctx.isProjectTrusted()) {
         throw new Error("Pi selected an unexpected reasoning level or trusted project configuration");
     }
 }
@@ -61,6 +68,15 @@ export default function guardModel(pi) {
             throw error;
         }
     });
+}
+
+function requestedEffort(body) {
+    // Pi carries the effort of some models in configuration_update items and then keeps the
+    // top-level value at medium, so that the cached prompt prefix survives a change.
+    const updates = Array.isArray(body?.input) ? body.input.filter(item => item?.type === "configuration_update") : [];
+    if (!updates.length) return body?.reasoning?.effort;
+    const efforts = new Set(updates.map(item => item.reasoning?.effort));
+    return efforts.size === 1 && body.reasoning?.effort === "medium" ? [...efforts][0] : undefined;
 }
 
 export function guardResponses(key, checkOnly, abort) {
@@ -89,11 +105,10 @@ export function guardResponses(key, checkOnly, abort) {
         } catch {
             deny("Pi submitted an invalid OpenAI Responses request");
         }
-        if (body?.model !== modelId || body.reasoning?.effort !== effort ||
-            (body.service_tier !== undefined && body.service_tier !== "default") ||
-            (Array.isArray(body.input) && body.input.some(item =>
-                item?.type === "configuration_update" && item.reasoning?.effort !== effort))) {
-            deny("Pi submitted an OpenAI Responses request outside the pinned model and reasoning profile");
+        const wanted = process.env[jobEffort];
+        if (body?.model !== process.env[jobModel] || requestedEffort(body) !== (wanted === "off" ? "none" : wanted) ||
+            (body.service_tier !== undefined && body.service_tier !== "default")) {
+            deny("Pi submitted an OpenAI Responses request outside the selected model and reasoning profile");
         }
         request.headers.set("authorization", `Bearer ${key}`);
         return transport(request, { redirect: "error" });

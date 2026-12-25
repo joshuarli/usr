@@ -1,6 +1,6 @@
 import { assertChildSelection } from "./codex-api-interactive-guard.mjs";
 
-// Interactive-only guard. The batch helper retains its exact Sol/medium guard.
+// Interactive-only guard. The batch helper has a guard for its one selected model and effort.
 // The per-agent strict model scope independently binds each registered role to
 // its model; this verifies the actual child model, effort and project trust.
 export default function guardInteractiveChild(pi) {

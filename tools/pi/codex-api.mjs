@@ -2,11 +2,13 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { once } from "node:events";
-import guardModel, { assertDirectModel, assertSelection, credentialPlaceholder, effort, guardResponses, modelId, provider, readCredential } from "./codex-api-guard.mjs";
+import guardModel, { assertDirectModel, assertSelection, credentialPlaceholder, guardResponses, jobEffort, jobModel, provider, readCredential } from "./codex-api-guard.mjs";
 
 delete process.env.OSC7577_TOKEN;
-const [runtime, agentDir, mode, ...extra] = process.argv.slice(2);
+const [runtime, agentDir, modelId, effort, mode, ...extra] = process.argv.slice(2);
 const checkOnly = mode === "--check";
+process.env[jobModel] = modelId ?? "";
+process.env[jobEffort] = effort ?? "";
 const roleName = "pi-codex-api-worker";
 const codingTools = ["read", "bash", "edit", "write", "grep", "find", "ls"];
 const guardPath = fileURLToPath(new URL("./codex-api-guard.mjs", import.meta.url));
@@ -98,7 +100,7 @@ function parentGuard(registerRequiredChildExtensions, registerSubagentCapability
                 version: 1,
                 name: roleName,
                 definition: {
-                    description: "Local GPT-6.2 Sol worker for a focused delegated coding task",
+                    description: `Local ${modelId} worker for a focused delegated coding task`,
                     systemPrompt: "Complete the assigned task in the current project and report your findings or edits.",
                     model: `${provider}/${modelId}`,
                     thinking: effort,
@@ -152,8 +154,8 @@ function collectUsage(session) {
 }
 
 async function run() {
-    if (!runtime?.startsWith("/") || !agentDir?.startsWith("/") || extra.length || (mode && !checkOnly)) {
-        throw new Error("usage: codex-api.mjs RUNTIME_DIR AGENT_DIR [--check]");
+    if (!runtime?.startsWith("/") || !agentDir?.startsWith("/") || !modelId || !effort || extra.length || (mode && !checkOnly)) {
+        throw new Error("usage: codex-api.mjs RUNTIME_DIR AGENT_DIR MODEL EFFORT [--check]");
     }
     key = readCredential(checkOnly);
     const importFile = async path => {
@@ -202,6 +204,7 @@ async function run() {
     const modelRuntime = await ModelRuntime.create({ credentials, modelsPath: null, allowModelNetwork: false });
     const model = modelRuntime.getModel(provider, modelId);
     assertDirectModel(model);
+    if (!model.reasoning) throw new Error(`${modelId} is not a reasoning model; batch jobs need one`);
     const state = { ready: false };
     const resourceLoader = new DefaultResourceLoader({
         cwd,
@@ -225,6 +228,7 @@ async function run() {
         tools: [...codingTools, "subagent"],
     });
     activeSession = session;
+    if (session.thinkingLevel !== effort) throw new Error(`${modelId} does not support ${effort} reasoning`);
 
     let settled;
     let extensionError;
