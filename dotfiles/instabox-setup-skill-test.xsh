@@ -262,6 +262,9 @@ proc run_case(name: Str) -> Result[Unit, Error] {
       let scan_text = scan_inventory(rig)?
       let raw_path = fp"{fixtures}/raw-secret.json"
       plan_parse_error(rig, scan_text, rig.home / ".config/nvim/lazy-lock.json", raw_path, "possible credential in structured config", "raw")?
+      let spaced = fp"{rig.root}/spaced.json"
+      spaced.write("{\"token\"\u{a0}:\u{2028}\"short\"}\n")?
+      plan_parse_error(rig, scan_text, rig.home / ".config/nvim/lazy-lock.json", spaced, "possible credential in structured config", "spaced")?
       let missing = fp"{rig.root}/missing-file"
       plan_parse_error(rig, scan_text, rig.home / ".gitconfig", missing, "ENOENT", "missing")?
       let binary = fp"{rig.root}/binary.bin"
