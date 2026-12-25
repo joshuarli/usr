@@ -1,5 +1,6 @@
 ##! Drives Pi's real terminal editor, native worker and session lifecycle offline through a pseudo terminal, with a fixture transport that never reaches the network.
 
+use pi_api_profile
 use xsh_test
 
 const KEY = "sk-fixture-tui-only"
@@ -210,12 +211,13 @@ proc launch(runtime: Path, source: Path, mode: Mode, base: Path, fixture: Path, 
     Interrupt => "1"
     else => "0"
   }
+  let place = pi_api_profile.Place(root: source, runtime:, profile: base / "profile", sessions: base / "sessions")
+  let setup = pi_api_profile.interactive(place, pi_api_profile.Options(), pi_api_profile.codemode(source)?)?
   let words = ["/usr/bin/env", "-i", f"HOME={base}/home", f"PATH={env.get_or("PATH", "")?}", "TERM=xterm-256color",
                "PI_CODEX_API_KEY_FD=3", f"FIXTURE_TRACE={base}/trace.jsonl", f"TMPDIR={base}", f"FIXTURE_INTERRUPT={interrupt}",
                f"FIXTURE_RUNTIME={runtime}", f"FIXTURE_KEY_FILE={key_file}",
                "/bin/sh", "-c", SPAWN_KEY, "sh", fifo.display(), ready.display(),
-               node, "--expose-gc", "--import", fixture.display(), f"{source}/tools/pi/codex-api-interactive.mjs",
-               runtime.display(), f"{base}/profile", f"{base}/sessions", "{}"]
+               node, "--expose-gc", "--import", fixture.display(), f"{source}/tools/pi/codex-api.mjs", setup.display()]
   let term = unix.open_pty()?
   unix.set_window_size(32, 110, fd: term.replica)?
   let command = process.command_argv(words[0], words, cwd: fp"{base}/workspace")

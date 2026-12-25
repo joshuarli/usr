@@ -1,5 +1,6 @@
 ##! The codex-api batch and interactive runtime cases, with the scripted Responses API served from XSH over loopback.
 
+use pi_api_profile
 use sdk_host
 use xsh_test
 
@@ -444,8 +445,9 @@ proc batch_start(source: Path, root: Path, runtime: Path, scenario: Str, dir: Pa
     else => {}
   }
   if send_credential { variables["PI_CODEX_API_KEY_FD"] = bytes.from_text("3") }
-  var node_words: List[Str] = [node_path, "--import", loopback.display(), host_script.display(), runtime.display(),
-    dir.display(), model, effort]
+  let place = pi_api_profile.Place(root: source, runtime:, profile: dir, sessions: dir / "sessions")
+  let setup = pi_api_profile.batch(place, pi_api_profile.Lane(model:, thinking: effort), input)?
+  var node_words: List[Str] = [node_path, "--import", loopback.display(), host_script.display(), setup.display()]
   if check_only { node_words += ["--check"] }
   var target = node_path
   var argv: List[Str] = node_words
@@ -457,7 +459,7 @@ proc batch_start(source: Path, root: Path, runtime: Path, scenario: Str, dir: Pa
     argv = shell_argv
   }
   let child = spawn process.command_argv(target, argv, cwd: workspace, env: variables, env_clear: true,
-    stdin: bytes.from_text(json.encode({prompt: input})?), stdout: out, stderr: err)?
+    stdin: p"/dev/null", stdout: out, stderr: err)?
   defer { let _ = child.cancel() }
   if send_credential { feed_credential(fifo, key_file)? }
   let limit = time.monotonic()? + 180 * NANOS
@@ -663,10 +665,10 @@ proc files_under(dir: Path) -> Result[List[Path], Error] {
 }
 
 proc interactive_run(source: Path, root: Path, runtime: Path, scenario: Str, dir: Path, sessions: Path,
-                     options_json: Str, check_only: Bool, key_file: Path) -> Result[InteractiveRun, Error] {
+                     options: pi_api_profile.Options, check_only: Bool, key_file: Path) -> Result[InteractiveRun, Error] {
   let node_path = process.which("node")?.display()
   let loopback = source / "tools/pi/codex-api-fixture.mjs"
-  let host_script = source / "tools/pi/codex-api-interactive.mjs"
+  let host_script = source / "tools/pi/codex-api.mjs"
   let sdk_path = runtime / "node_modules/@earendil-works/pi-coding-agent/dist/index.js"
   let trace = root / f"{scenario}.trace"
   let out = root / f"{scenario}.stdout"
@@ -676,9 +678,7 @@ proc interactive_run(source: Path, root: Path, runtime: Path, scenario: Str, dir
   err.remove()?
   let listener = net.listen("127.0.0.1", 0)?
   defer { let _ = listener.close() }
-  let options: Any = json.decode(options_json)?
-  let list_models = json.get(options, ["listModels"], false).require(Bool) ?? false
-  let send_credential = !check_only and !list_models
+  let send_credential = !check_only and !options.list_models
   let fifo = root / f"{scenario}.credential"
   if send_credential { fs.mkfifo(fifo, 0o600)? }
   let parent_path = env.get_or("PATH", "")?
@@ -696,8 +696,9 @@ proc interactive_run(source: Path, root: Path, runtime: Path, scenario: Str, dir
   if scenario == "ui" { variables["PI_FIXTURE_UI"] = bytes.from_text("ok") }
   if scenario == "ui-error" { variables["PI_FIXTURE_UI"] = bytes.from_text("error") }
   if send_credential { variables["PI_CODEX_API_KEY_FD"] = bytes.from_text("3") }
-  var node_words: List[Str] = [node_path, "--import", loopback.display(), host_script.display(), runtime.display(),
-    dir.display(), sessions.display(), options_json]
+  let place = pi_api_profile.Place(root: source, runtime:, profile: dir, sessions:)
+  let setup = pi_api_profile.interactive(place, options, pi_api_profile.codemode(source)?)?
+  var node_words: List[Str] = [node_path, "--import", loopback.display(), host_script.display(), setup.display()]
   if check_only { node_words += ["--check"] }
   var target = node_path
   var argv: List[Str] = node_words
@@ -837,11 +838,10 @@ proc check_guard(root: Path, runtime: Path) -> Result[ChildScope, Error] {
     let _ = sdk_host.stop(host)
     let _ = scratch.close()
   }
-  let module_path = root / "tools/pi/codex-api-interactive-guard.mjs"
-  let scope_call = export_call(host, 100, module_path, "childModelScope", [])?
-  xsh_test.expect(scope_call.error == null and scope_call.value != null, f"childModelScope failed: {scope_call.error ?? ""}")?
-  let scope_value: Any = scope_call.value ?? null
-  let scope = scope_value.require(ChildScope)?
+  let module_path = root / "tools/pi/codex-api-guard.mjs"
+  let offered = pi_api_profile.roles(true)
+  let policy = pi_api_profile.policy(offered)
+  let scope = json.decode(json.encode(pi_api_profile.model_scope(offered, true))?)?.require(ChildScope)?
   xsh_test.expect(scope.enforce, "model scope is not enforced")?
   xsh_test.expect(scope.strict, "model scope is not strict")?
   let pins = [Pin(name: "pi-codex-api-scout", model: "gpt-6-luna", thinking: "medium"),
@@ -854,10 +854,10 @@ proc check_guard(root: Path, runtime: Path) -> Result[ChildScope, Error] {
   xsh_test.same("scope allow", json.encode(scope.allow)?, json.encode(["openai/gpt-6-luna", "openai/gpt-6.2-sol"])?)
   var catalog: List[Any] = []
   for id in scope.allow { catalog += [openai_model(id["openai/".byte_len()..])] }
-  var next_id = 101
-  let valid_catalog = export_call(host, next_id, module_path, "assertLaneCatalog", [catalog])?
+  var next_id = 100
+  let valid_catalog = export_call(host, next_id, module_path, "laneCatalog", [catalog, policy])?
   next_id += 1
-  xsh_test.expect(valid_catalog.error == null, f"assertLaneCatalog rejected the lane catalog: {valid_catalog.error ?? ""}")?
+  xsh_test.expect(valid_catalog.error == null, f"laneCatalog rejected the lane catalog: {valid_catalog.error ?? ""}")?
   var catalog_index = 0
   for entry in catalog {
     var filtered: List[Any] = []
@@ -866,27 +866,27 @@ proc check_guard(root: Path, runtime: Path) -> Result[ChildScope, Error] {
       if index != catalog_index { filtered += [other] }
       index += 1
     }
-    let refused = export_call(host, next_id, module_path, "assertLaneCatalog", [filtered])?
+    let refused = export_call(host, next_id, module_path, "laneCatalog", [filtered, policy])?
     next_id += 1
     let message = refused.error ?? ""
-    xsh_test.expect(refused.error != null and "no fallback" in message, f"assertLaneCatalog accepted a catalog without {json.encode(entry)?}")?
+    xsh_test.expect(refused.error != null and "no fallback" in message, f"laneCatalog accepted a catalog without {json.encode(entry)?}")?
     catalog_index += 1
   }
   for pin in pins {
-    let valid_child = export_call(host, next_id, module_path, "assertChildSelection", [selection_context(pin.model, pin.thinking, false)])?
+    let valid_child = export_call(host, next_id, module_path, "assertSelection", [selection_context(pin.model, pin.thinking, false), policy])?
     next_id += 1
-    xsh_test.expect(valid_child.error == null, f"assertChildSelection rejected {pin.name}: {valid_child.error ?? ""}")?
+    xsh_test.expect(valid_child.error == null, f"assertSelection rejected {pin.name}: {valid_child.error ?? ""}")?
     for invalid in [selection_context(pin.model, "max", false), selection_context(pin.model, pin.thinking, true)] {
-      let refused = export_call(host, next_id, module_path, "assertChildSelection", [invalid])?
+      let refused = export_call(host, next_id, module_path, "assertSelection", [invalid, policy])?
       next_id += 1
       let message = refused.error ?? ""
-      xsh_test.expect(refused.error != null and "outside" in message, f"assertChildSelection accepted an invalid child for {pin.name}: {message}")?
+      xsh_test.expect(refused.error != null and "outside" in message, f"assertSelection accepted an invalid child for {pin.name}: {message}")?
     }
   }
-  let astra = export_call(host, next_id, module_path, "assertChildSelection", [selection_context("gpt-6.3-astra", "medium", false)])?
+  let astra = export_call(host, next_id, module_path, "assertSelection", [selection_context("gpt-6.3-astra", "medium", false), policy])?
   next_id += 1
   let astra_message = astra.error ?? ""
-  xsh_test.expect(astra.error != null and "outside" in astra_message, f"assertChildSelection accepted Astra: {astra_message}")?
+  xsh_test.expect(astra.error != null and "outside" in astra_message, f"assertSelection accepted Astra: {astra_message}")?
   Ok(scope)
 }
 
@@ -903,13 +903,13 @@ export proc test_codex_api_interactive_runtime(root: Path, runtime: Path) -> Res
   key_file.write(KEY, mode: 0o600)?
   xsh_test.write_exec(fixture_root / "workspace/fixture-tool-env.sh", INTERACTIVE_TOOL_SCRIPT)?
   let sessions = fixture_root / "sessions"
-  let checked = interactive_run(root, fixture_root, runtime, "check", profile_dir(fixture_root, "check")?, sessions, "{}", true, key_file)?
+  let checked = interactive_run(root, fixture_root, runtime, "check", profile_dir(fixture_root, "check")?, sessions, pi_api_profile.Options(), true, key_file)?
   xsh_test.expect(checked.exit_code == 0, f"check status: {checked.stderr}")?
   let check_stdout = json.decode(checked.stdout.trim())?
-  xsh_test.same("check ready", json.encode(check_stdout)?, json.encode({type: "pi_api.ready"})?)?
+  xsh_test.same("check ready", json.encode(check_stdout)?, json.encode({type: "pi_api.ready", provider: "openai", model: "gpt-6.2-sol", effort: "medium"})?)?
   xsh_test.same_int("check requests", checked.requests.len(), 0)?
   let models = interactive_run(root, fixture_root, runtime, "models", profile_dir(fixture_root, "models")?, sessions,
-    json.encode({listModels: true})?, false, key_file)?
+    pi_api_profile.Options(list_models: true), false, key_file)?
   xsh_test.expect(models.exit_code == 0, f"models status: {models.stderr}")?
   let model_lines = models.stdout.split("\n")
   for id in scope.allow {
@@ -920,7 +920,7 @@ export proc test_codex_api_interactive_runtime(root: Path, runtime: Path) -> Res
     f"models listing exposed a forbidden provider: {models.stdout}")?
   xsh_test.same_int("models requests", models.requests.len(), 0)?
   let delegated = interactive_run(root, fixture_root, runtime, "delegated", profile_dir(fixture_root, "delegated")?, sessions,
-    json.encode({print: true, prompt: "Fixture parent prompt"})?, false, key_file)?
+    pi_api_profile.Options(print: true, prompt: "Fixture parent prompt"), false, key_file)?
   xsh_test.expect(delegated.exit_code == 0, f"delegated status: {delegated.stderr}")?
   xsh_test.same_int(f"delegated requests: {json.encode(delegated)?}", delegated.requests.len(), 3)?
   xsh_test.has("parent prompt", json.encode(json.get(delegated.requests[0], ["input"], null))?, "Fixture parent prompt")?
@@ -931,7 +931,7 @@ export proc test_codex_api_interactive_runtime(root: Path, runtime: Path) -> Res
   for role in ["scout", "mechanic", "expert"] {
     let scenario = "delegated-" + role
     let role_run = interactive_run(root, fixture_root, runtime, scenario, profile_dir(fixture_root, scenario)?,
-      fixture_root / (scenario + "-sessions"), json.encode({print: true, prompt: f"Fixture {role} prompt"})?, false, key_file)?
+      fixture_root / (scenario + "-sessions"), pi_api_profile.Options(print: true, prompt: f"Fixture {role} prompt"), false, key_file)?
     xsh_test.expect(role_run.exit_code == 0, f"{scenario} status: {role_run.stderr}")?
     xsh_test.same_int(f"{scenario} requests: {json.encode(role_run)?}", role_run.requests.len(), 3)?
     xsh_test.has(f"{scenario} child", json.encode(json.get(role_run.requests[1], ["input"], null))?, "Return the child fixture proof")?
@@ -943,12 +943,12 @@ export proc test_codex_api_interactive_runtime(root: Path, runtime: Path) -> Res
     }
   }
   let child_error = interactive_run(root, fixture_root, runtime, "child-error", profile_dir(fixture_root, "child-error")?,
-    fixture_root / "child-error-sessions", json.encode({print: true, prompt: "Fixture child failure"})?, false, key_file)?
+    fixture_root / "child-error-sessions", pi_api_profile.Options(print: true, prompt: "Fixture child failure"), false, key_file)?
   xsh_test.expect(child_error.exit_code == 0, f"child-error status: {child_error.stderr}")?
   xsh_test.same_int(f"child-error requests: {json.encode(child_error)?}", child_error.requests.len(), 3)?
   xsh_test.has("child error feedback", json.encode(json.get(child_error.requests[2], ["input"], null))?, "fixture rejection")?
   let tool_env = interactive_run(root, fixture_root, runtime, "tool-env", profile_dir(fixture_root, "tool-env")?,
-    fixture_root / "tool-env-sessions", json.encode({print: true, prompt: "Check tool environment"})?, false, key_file)?
+    fixture_root / "tool-env-sessions", pi_api_profile.Options(print: true, prompt: "Check tool environment"), false, key_file)?
   xsh_test.expect(tool_env.exit_code == 0, f"tool-env status: {tool_env.stderr}")?
   xsh_test.same_int("tool-env requests", tool_env.requests.len(), 2)?
   xsh_test.has("tool environment", json.encode(json.get(tool_env.requests[1], ["input"], null))?, "tool environment proof")?
@@ -957,19 +957,19 @@ export proc test_codex_api_interactive_runtime(root: Path, runtime: Path) -> Res
     let blocked_sessions = fixture_root / (scenario + "-sessions")
     blocked_sessions.mkdir()?
     let blocked = interactive_run(root, fixture_root, runtime, scenario, profile_dir(fixture_root, scenario)?, blocked_sessions,
-      json.encode({print: true, prompt: "Fixture block prompt"})?, false, key_file)?
+      pi_api_profile.Options(print: true, prompt: "Fixture block prompt"), false, key_file)?
     xsh_test.expect(blocked.exit_code == 0, f"{scenario} status: {blocked.stderr}")?
     xsh_test.same_int(f"{scenario} requests: {json.encode(blocked)?}", blocked.requests.len(), 2)?
     let reason_text = json.encode(json.get(blocked.requests[1], ["input"], null))?.lower()
     xsh_test.expect(blocked_pattern.matches(reason_text), f"{scenario} input lacks block reason: {reason_text}")?
   }
   let resumed = interactive_run(root, fixture_root, runtime, "resume", profile_dir(fixture_root, "resume")?, sessions,
-    json.encode({print: true, prompt: "Fixture resume prompt", continue: true})?, false, key_file)?
+    pi_api_profile.Options(print: true, prompt: "Fixture resume prompt", continue_last: true), false, key_file)?
   xsh_test.expect(resumed.exit_code == 0, f"resume status: {resumed.stderr}")?
   xsh_test.same_int("resume requests", resumed.requests.len(), 1)?
   xsh_test.has("resumed parent prompt", json.encode(json.get(resumed.requests[0], ["input"], null))?, "Fixture parent prompt")?
   let failed = interactive_run(root, fixture_root, runtime, "error", profile_dir(fixture_root, "error")?, sessions,
-    json.encode({print: true, prompt: "Fixture failure"})?, false, key_file)?
+    pi_api_profile.Options(print: true, prompt: "Fixture failure"), false, key_file)?
   xsh_test.expect(failed.exit_code != 0, f"error status: {json.encode(failed)?}")?
   xsh_test.same_int(f"error requests: {json.encode(failed)?}", failed.requests.len(), 1)?
   xsh_test.has("provider rejection", failed.stderr + failed.stdout, "fixture rejection")?
@@ -977,10 +977,10 @@ export proc test_codex_api_interactive_runtime(root: Path, runtime: Path) -> Res
   for file in files_under(sessions)? { persisted += file.read_text()? + "\n" }
   xsh_test.has("persisted error", persisted, "fixture rejection")?
   xsh_test.lacks("provider error persisted the credential", persisted, KEY)?
-  let ui = interactive_run(root, fixture_root, runtime, "ui", profile_dir(fixture_root, "ui")?, sessions, "{}", false, key_file)?
+  let ui = interactive_run(root, fixture_root, runtime, "ui", profile_dir(fixture_root, "ui")?, sessions, pi_api_profile.Options(), false, key_file)?
   xsh_test.expect(ui.exit_code == 0, f"ui status: {ui.stderr}")?
   xsh_test.same("ui trace", ui.raw, "ui-initialized")?
-  let ui_error = interactive_run(root, fixture_root, runtime, "ui-error", profile_dir(fixture_root, "ui-error")?, sessions, "{}",
+  let ui_error = interactive_run(root, fixture_root, runtime, "ui-error", profile_dir(fixture_root, "ui-error")?, sessions, pi_api_profile.Options(),
     false, key_file)?
   xsh_test.same_int(f"ui-error status: {ui_error.stderr}", ui_error.exit_code, 1)?
   xsh_test.has("ui failure", ui_error.stderr, "fixture UI failure")?

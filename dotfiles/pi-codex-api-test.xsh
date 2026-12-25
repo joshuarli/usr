@@ -1,7 +1,7 @@
 use pi_launcher
 use xsh_test
 
-type Capture = {argv: List[Str], env: Map[Str], prompt: Map[Str], profile: Str, profile_mode: Int}
+type Capture = {argv: List[Str], env: Map[Str], prompt: Str, lane: List[Str], profile: Str, profile_mode: Int, setup_mode: Int}
 
 let source = p".".resolve()?
 let launcher = fp"{source}/dotfiles/base/.local/bin/pi-codex-api"
@@ -12,6 +12,10 @@ from pathlib import Path
 import signal
 import subprocess
 import sys
+
+if sys.argv[1:] != ["descendant"]:
+    setup = json.loads(Path(sys.argv[2]).read_text())
+    lane = [setup["parent"]["model"], setup["parent"]["thinking"]]
 
 if "--check" in sys.argv:
     assert "OPENAI_API_KEY" not in os.environ
@@ -24,9 +28,9 @@ if "--check" in sys.argv:
         print('{"type":"pi_api.ready","model":"astra"}')
         sys.exit(0)
     if os.environ.get("FIXTURE_PREFLIGHT") == "refuse":
-        print(json.dumps({"type":"pi_api.error", "message":"fixture refuses " + sys.argv[4]}))
+        print(json.dumps({"type":"pi_api.error", "message":"fixture refuses " + lane[0]}))
         sys.exit(1)
-    model, effort = ("gpt-6.2-sol", "medium") if os.environ.get("FIXTURE_PREFLIGHT") == "other" else sys.argv[4:6]
+    model, effort = ("gpt-6.2-sol", "medium") if os.environ.get("FIXTURE_PREFLIGHT") == "other" else lane
     print(json.dumps({"type":"pi_api.ready", "provider":"openai", "model":model, "effort":effort}))
     sys.exit(0)
 
@@ -54,9 +58,9 @@ except OSError:
     pass
 else:
     raise AssertionError("credential descriptor still open")
-profile = Path(sys.argv[3])
-capture = {"argv":sys.argv[1:], "env":dict(os.environ), "prompt":json.load(sys.stdin),
-           "profile":str(profile), "profile_mode":profile.stat().st_mode & 0o777}
+profile = Path(setup["profile"])
+capture = {"argv":sys.argv[1:], "env":dict(os.environ), "prompt":setup["prompt"], "lane":lane,
+           "profile":str(profile), "profile_mode":profile.stat().st_mode & 0o777, "setup_mode":Path(sys.argv[2]).stat().st_mode & 0o777}
 Path(os.environ["FIXTURE_CAPTURE"]).write_text(json.dumps(capture))
 mode = os.environ.get("FIXTURE_MODE", "success")
 if mode == "block":
@@ -111,7 +115,7 @@ proc direct_key_isolation(rig: pi_launcher.Rig) -> Result[Unit, Error] {
                                   {OSC7577_TOKEN: "fixture-osc7577-token-0123456789"})?
   xsh_test.same_int(result.err, result.code, 0)?
   let capture = captured(rig)?
-  xsh_test.expect(capture.prompt == xsh_test.single("prompt", "@literal prompt --model is just text"), "prompt differs")?
+  xsh_test.expect(capture.prompt == "@literal prompt --model is just text", "prompt differs")?
   xsh_test.lacks("environment", json.encode(capture.env)?, pi_launcher.secret())?
   for name in unlock_names {
     xsh_test.expect(name not in capture.env, f"{name} reached the job")?
@@ -120,10 +124,11 @@ proc direct_key_isolation(rig: pi_launcher.Rig) -> Result[Unit, Error] {
   xsh_test.same("PI_PROGRAM_STATUS", capture.env.get("PI_PROGRAM_STATUS")?, "1")?
   xsh_test.lacks("resume report", result.out + result.err, "\x1b]7577;")?
   xsh_test.same_int("profile mode", capture.profile_mode, 0o700)?
+  xsh_test.same_int("setup mode", capture.setup_mode, 0o600)?
   xsh_test.expect(!Path(capture.profile).exists()?, "profile directory was kept")?
   xsh_test.lacks("argv", json.encode(capture.argv)?, pi_launcher.secret())?
   xsh_test.lacks("argv", json.encode(capture.argv)?, "@literal")?
-  xsh_test.expect(capture.argv[3..] == ["gpt-6.2-sol", "medium"], f"default model and effort: {json.encode(capture.argv)?}")?
+  xsh_test.expect(capture.lane == ["gpt-6.2-sol", "medium"], f"default model and effort: {json.encode(capture.argv)?}")?
   xsh_test.has("stdout", result.out, "completed |")?
   xsh_test.has("usage", result.out, "input=100 output=7 cacheRead=80 cacheWrite=0")?
   xsh_test.has("cost", result.out, "$0.000170")?
@@ -140,8 +145,8 @@ proc selected_model_and_effort_reach_the_job(rig: pi_launcher.Rig) -> Result[Uni
     let result = pi_launcher.invoke(rig, launcher, argv)?
     xsh_test.same_int(result.err, result.code, 0)?
     let capture = captured(rig)?
-    xsh_test.expect(capture.argv[3..] == ["gpt-6-luna", "low"], f"model and effort: {json.encode(capture.argv)?}")?
-    xsh_test.expect(capture.prompt == xsh_test.single("prompt", "task"), "prompt differs")?
+    xsh_test.expect(capture.lane == ["gpt-6-luna", "low"], f"model and effort: {json.encode(capture.argv)?}")?
+    xsh_test.expect(capture.prompt == "task", "prompt differs")?
   }
   Ok()
 }
@@ -173,14 +178,14 @@ proc help_and_invalid_options(rig: pi_launcher.Rig) -> Result[Unit, Error] {
 proc option_separator_preserves_literal_prompt_words(rig: pi_launcher.Rig) -> Result[Unit, Error] {
   let result = pi_launcher.invoke(rig, launcher, ["--", "--", "--model", "astra"])?
   xsh_test.same_int(result.err, result.code, 0)?
-  xsh_test.expect(captured(rig)?.prompt == xsh_test.single("prompt", "-- --model astra"), "prompt differs")
+  xsh_test.expect(captured(rig)?.prompt == "-- --model astra", "prompt differs")
 }
 
 proc editor_arguments_and_empty_prompt(rig: pi_launcher.Rig) -> Result[Unit, Error] {
   xsh_test.write_exec(fp"{rig.bin}/editor", "#!/bin/sh\n[ \"$1\" = --fixture ] || exit 1\nprintf 'Editor prompt' > \"$2\"\n")?
   let result = pi_launcher.invoke(rig, launcher, [], {EDITOR: f"{rig.bin}/editor --fixture"})?
   xsh_test.same_int(result.err, result.code, 0)?
-  xsh_test.expect(captured(rig)?.prompt == xsh_test.single("prompt", "Editor prompt"), "prompt differs")?
+  xsh_test.expect(captured(rig)?.prompt == "Editor prompt", "prompt differs")?
   for text in ["", "  "] {
     xsh_test.same_int(f"prompt {json.encode(text)?}", pi_launcher.invoke(rig, launcher, [text], {EDITOR: f"{rig.bin}/editor --fixture"})?.code, 2)?
   }

@@ -1,6 +1,7 @@
 use api_job
 use osc7577
 use pi_api
+use pi_api_profile
 
 const PROG = "pi-codex-api-interactive"
 const USAGE = """
@@ -90,16 +91,18 @@ pure specs() -> List[pi_api.Spec] {
    pi_api.flag_spec("version", ["--version"], false), pi_api.flag_spec("print_mode", ["-p", "--print"], false)]
 }
 
-pure value_json(parsed: pi_api.Parsed, dest: Str) -> Str {
-  if dest in parsed.values { json.encode(parsed.values[dest]) ?? "null" } else { "null" }
+pure chosen(parsed: pi_api.Parsed, name: Str) -> Str? {
+  if name in parsed.values { parsed.values[name] } else { null }
 }
 
-pure flag_json(parsed: pi_api.Parsed, dest: Str) -> Str {
-  if dest in parsed.flags { "true" } else { "false" }
-}
-
-pure options_json(parsed: pi_api.Parsed) -> Str {
-  f"{{\"continue\": {flag_json(parsed, "continue_session")}, \"resume\": {flag_json(parsed, "resume")}, \"session\": {value_json(parsed, "session")}, \"noSession\": {flag_json(parsed, "no_session")}, \"name\": {value_json(parsed, "name")}, \"model\": {value_json(parsed, "model")}, \"thinking\": {value_json(parsed, "thinking")}, \"fullscreen\": {flag_json(parsed, "fullscreen")}, \"listModels\": {flag_json(parsed, "list_models")}, \"print\": {flag_json(parsed, "print_mode")}, \"prompt\": {json.encode(parsed.prompt.join(" ")) ?? "\"\""}}}"
+# A path must name a session of this profile's own history, because Pi would continue any file.
+proc session_named(given: Str?, sessions: Path) -> Result[Str?, Error] {
+  if given == null { return Ok(null) }
+  let name = given ?? ""
+  if "/" not in name and !name.ends_with(".jsonl") { return Ok(name) }
+  let found = Path(name).resolve() ?? { |failure| fail f"--session names no file: {name}" }
+  if !found.display().starts_with(f"{sessions.resolve()?}/") { fail "--session paths must be inside this API profile's history; use /import to copy external history" }
+  Ok(found.display())
 }
 
 proc project_root() -> Result[Path, Error] {
@@ -127,7 +130,7 @@ proc ready_only(output: Bytes) -> Result[Bool, Error] {
   let text = output.utf8() ?? { |failure| fail "Pi API preflight returned an invalid response" }
   let decoded = json.decode(text) ?? { |failure| fail "Pi API preflight returned an invalid response" }
   match decoded.require(Map[Any]) {
-    Ok(fields) => Ok(fields.len() == 1 and (fields.get("type") ?? null) == "pi_api.ready")
+    Ok(fields) => Ok((fields.get("type") ?? null) == "pi_api.ready" and (fields.get("provider") ?? null) == "openai")
     Err(_) => Ok(false)
   }
 }
@@ -210,8 +213,14 @@ proc open_session(argv: List[Str]) -> Result[Outcome, Error] {
   let private = scratch.host_path()?
   let overlay = pi_api.agent_overlay(private)
   let sessions = session_directory()?
-  let command = [node.display(), fp"{root}/tools/pi/codex-api-interactive.mjs".display(), selected.path.display(), private.display(),
-                 sessions.display(), options_json(parsed)]
+  let options = pi_api_profile.Options(
+    continue_last: "continue_session" in parsed.flags, resume: "resume" in parsed.flags, session: session_named(chosen(parsed, "session"), sessions)?,
+    no_session: "no_session" in parsed.flags, name: chosen(parsed, "name"), model: chosen(parsed, "model"), thinking: chosen(parsed, "thinking"),
+    fullscreen: "fullscreen" in parsed.flags, list_models: "list_models" in parsed.flags, print: printing, prompt: parsed.prompt.join(" "),
+  )
+  let place = pi_api_profile.Place(root:, runtime: selected.path, profile: private, sessions:)
+  let setup = pi_api_profile.interactive(place, options, pi_api_profile.codemode(root)?)?
+  let command = [node.display(), fp"{root}/tools/pi/codex-api.mjs".display(), setup.display()]
   let checked = pi_api.preflight(command, overlay)?
   if checked.timed_out { fail "Pi API policy preflight timed out; vault was not opened" }
   if checked.signal != 0 or checked.code != 0 {

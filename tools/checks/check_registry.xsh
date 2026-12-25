@@ -213,7 +213,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       "dotfiles/base/.pi/agent/extensions/shell-rule.js", "tools/usr-hook/", @XSH_TEST], tmpdir: true, xsh: true),
     chk("pi-release-install", [PI_RELEASE], xs("tools/sync/test_pi_release_install.xsh", []), ["tools/pi/", "sync", @XSH_RUNTIME, "tools/sync/*.xsh",
       "tools/sync/run-xsh.sh"], tmpdir: true),
-    chk("pi-offline", [PI_RELEASE], ["sh", "tools/pi/tests/test.sh", "offline"], ["tools/pi/", "tools/sync/sync_*.xsh", @XSH_TEST, @XSH_RUNTIME],
+    chk("pi-offline", [PI_RELEASE], ["sh", "tools/pi/tests/test.sh", "offline"], ["tools/pi/", "tools/api-launchers/", "tools/sync/sync_*.xsh", @XSH_TEST, @XSH_RUNTIME],
       tmpdir: true),
     chk("pi-runtime-profiles", [PI_RELEASE], ["sh", "tools/pi/tests/test.sh", "runtime_profiles"], ["tools/pi/tests/", "tools/pi/runtime.pin.json",
       "tools/sync/sync_*.xsh", @XSH_TEST, @XSH_RUNTIME], tmpdir: true),

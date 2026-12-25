@@ -1,5 +1,6 @@
 use api_job
 use pi_api
+use pi_api_profile
 
 const PROG = "pi-codex-api"
 const USAGE = """
@@ -205,7 +206,7 @@ proc pump_events(reader_out: Int, reader_err: Int, log: Int, key: Str, start: In
   Ok(job)
 }
 
-proc run_job(command: List[Str], overlay: Map[Bytes], prompt: Path, log: Path, key: Str, start: Int) -> Result[Outcome, Error] {
+proc run_job(command: List[Str], overlay: Map[Bytes], log: Path, key: Str, start: Int) -> Result[Outcome, Error] {
   let scratch = fs.tempdir()?
   defer { let _ = try { scratch.close() } }
   let output = api_job.open_fifo(scratch.host_path()?, "stdout")?
@@ -226,7 +227,7 @@ proc run_job(command: List[Str], overlay: Map[Bytes], prompt: Path, log: Path, k
   var environment = overlay
   environment["PI_CODEX_API_KEY_FD"] = bytes.from_text(f"{descriptor}")
   let argv = pi_api.isolated(command, pi_api.OWN_ENVIRONMENT + ["PI_CODEX_API_KEY_FD"])?
-  let started = spawn process.command_argv(argv[0], argv, env: environment, stdin: prompt, stdout: output.location, stderr: errors.location)
+  let started = spawn process.command_argv(argv[0], argv, env: environment, stdin: p"/dev/null", stdout: output.location, stderr: errors.location)
   api_job.close_fd(descriptor)
   descriptor = -1
   api_job.close_fd(output_holder)
@@ -303,7 +304,9 @@ proc launch(argv: List[Str]) -> Result[Int, Error] {
   defer { let _ = try { scratch.close() } }
   let private = scratch.host_path()?
   let overlay = pi_api.agent_overlay(private)
-  let command = [node.display(), fp"{root}/tools/pi/codex-api.mjs".display(), selected.path.display(), private.display(), model, effort]
+  let place = pi_api_profile.Place(root:, runtime: selected.path, profile: private, sessions: private / "sessions")
+  let setup = pi_api_profile.batch(place, pi_api_profile.Lane(model:, thinking: effort), prompt)?
+  let command = [node.display(), fp"{root}/tools/pi/codex-api.mjs".display(), setup.display()]
   let checked = pi_api.preflight(command, overlay)?
   if checked.timed_out { fail "Pi policy preflight timed out; no API job started" }
   if checked.signal != 0 { fail api_job.INTERRUPT_TAG + api_job.signal_name(checked.signal)? }
@@ -313,12 +316,10 @@ proc launch(argv: List[Str]) -> Result[Int, Error] {
     fail "Pi policy preflight failed; no API job started"
   }
   let key = pi_api.vault_key(overlay)?
-  let prompt_file = fp"{private}/prompt.json"
-  prompt_file.write(f"{{\"prompt\": {json.encode(prompt)?}}}", mode: 0o600)?
   let log = api_job.log_path(top, PROG)?
   api_job.complain(f"raw log: {log}")
   let start = time.monotonic()?
-  let outcome = run_job(command, overlay, prompt_file, log, key, start)?
+  let outcome = run_job(command, overlay, log, key, start)?
   report(top, log, start, outcome.code, outcome)
 }
 
