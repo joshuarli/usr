@@ -5,7 +5,7 @@
    {
     "command": "plan",
     "counts": {
-     "apply": 23,
+     "apply": 24,
      "check": 0,
      "conflict": 0,
      "current": 1,
@@ -23,6 +23,11 @@
      {
       "detail": "Brewfile packages missing",
       "name": "host:mac-packages",
+      "state": "apply"
+     },
+     {
+      "detail": "missing agy",
+      "name": "tool:agy",
       "state": "apply"
      },
      {

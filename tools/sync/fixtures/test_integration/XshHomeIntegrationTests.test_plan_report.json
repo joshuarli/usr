@@ -10,7 +10,7 @@
    {
     "command": "plan",
     "counts": {
-     "apply": 22,
+     "apply": 23,
      "check": 0,
      "conflict": 0,
      "current": 1,
@@ -28,6 +28,11 @@
      {
       "detail": "Brewfile packages missing",
       "name": "host:mac-packages",
+      "state": "apply"
+     },
+     {
+      "detail": "missing agy",
+      "name": "tool:agy",
       "state": "apply"
      },
      {
@@ -145,6 +150,6 @@
    ".local/share": "dir 755",
    ".local/share/buildlib": "dir 755"
   },
-  "stdout": "sync plan  <host>\n  current   links              links match\n  apply     host:mac-packages  Brewfile packages missing\n  apply     tool:e             missing e\n  apply     tool:fastermod     missing fastermod\n  apply     tool:fd            missing fd\n  apply     tool:fx            missing fx\n  apply     tool:fz            missing fz\n  apply     tool:gdrive        missing gdrive\n  apply     tool:gh            missing gh\n  apply     tool:git           missing git, git-shell, git-upload-archive, git-upload-pack, git-receive-pack\n  apply     tool:ish           missing ish\n  apply     tool:jaq           tools.lock.json has no jaq asset for aarch64-apple-darwin\n  apply     tool:omp           OMP 19.8.3 needs verified installation\n  apply     tool:python3       missing python3, python3.15\n  apply     tool:rg            tools.lock.json has no rg asset for aarch64-apple-darwin\n  apply     tool:shuck         missing shellcheck\n  apply     tool:srv           missing srv\n  apply     tool:stuff         missing stuff\n  apply     tool:tm            missing tm\n  apply     tool:usr-hook      missing usr-hook\n  apply     tool:uv            missing uv\n  apply     tool:vault         missing vault\n  apply     kache              kache missing\n  ✓ 22 to apply · 1 up to date\n"
+  "stdout": "sync plan  <host>\n  current   links              links match\n  apply     host:mac-packages  Brewfile packages missing\n  apply     tool:agy           missing agy\n  apply     tool:e             missing e\n  apply     tool:fastermod     missing fastermod\n  apply     tool:fd            missing fd\n  apply     tool:fx            missing fx\n  apply     tool:fz            missing fz\n  apply     tool:gdrive        missing gdrive\n  apply     tool:gh            missing gh\n  apply     tool:git           missing git, git-shell, git-upload-archive, git-upload-pack, git-receive-pack\n  apply     tool:ish           missing ish\n  apply     tool:jaq           tools.lock.json has no jaq asset for aarch64-apple-darwin\n  apply     tool:omp           OMP 19.8.3 needs verified installation\n  apply     tool:python3       missing python3, python3.15\n  apply     tool:rg            tools.lock.json has no rg asset for aarch64-apple-darwin\n  apply     tool:shuck         missing shellcheck\n  apply     tool:srv           missing srv\n  apply     tool:stuff         missing stuff\n  apply     tool:tm            missing tm\n  apply     tool:usr-hook      missing usr-hook\n  apply     tool:uv            missing uv\n  apply     tool:vault         missing vault\n  apply     kache              kache missing\n  ✓ 23 to apply · 1 up to date\n"
  }
 ]
