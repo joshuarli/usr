@@ -111,7 +111,7 @@ proc said(rig: guest.Rig) -> Result[Int, Error] {
 proc enter_as_josh(rig: guest.Rig) -> Result[Unit, Error] {
   let offset = said(rig)?
   guest.send(rig, "josh")?
-  let _ = converse(rig, offset, [Answer(prompt: "Password:", reply: PASSWORD)], ["$ "], 5)?
+  if converse(rig, offset, [Answer(prompt: "Password:", reply: PASSWORD)], ["$ ", "Login incorrect"], 5)? != 0 { return Err(failed("josh could not log in")) }
   Ok()
 }
 
@@ -195,6 +195,8 @@ proc install(test: Test) -> Result[Unit, Error] {
   guest.must(rig, "cat /proc/mounts /proc/swaps /etc/fstab /etc/apk/repositories /etc/apk/world; uname -a; nproc; grep -m1 'model name' /proc/cpuinfo")?
   guest.must(rig, "grep -q ' / ext4 ' /proc/mounts && test ! -d /sys/firmware/efi && test \"$(nproc)\" = 2")?
   guest.must(rig, "! grep -qwE 'sse4_2|popcnt|avx|aes|bmi1|movbe' /proc/cpuinfo && grep -qw sse4_1 /proc/cpuinfo")?
+  # An installer that reads its answers from a file does not ask for this password.
+  guest.must(rig, f"echo 'josh:{PASSWORD}' | chpasswd")?
   if test.ref != "" { plant_checkout(rig)? }
   keep(test, running, "installed")
 }
