@@ -141,8 +141,6 @@ tools/pi/codex-api-interactive-child-guard.mjs
 tools/pi/codex-api-interactive-guard.mjs
 tools/pi/codex-api-interactive.mjs
 tools/pi/codex-api.mjs
-tools/pi/test_codex_api_interactive_runtime.mjs
-tools/pi/test_codex_api_runtime.mjs
 tools/pi/tests/fixtures/tui-cold-start.mjs
 tools/pi/tests/fixtures/tui-transport.mjs
 
@@ -168,7 +166,7 @@ dotfiles/base/.omp/agent/extensions/shell-rule.js
 # host: loads one Pi extension for the XSH tests, which hold every expectation
 tools/pi/extension-host.mjs
 
-# host: holds a Pi SDK session for an XSH parent, and keeps a fixture's fetch on loopback; XSH holds the model, workloads and expectations
+# host: holds a Pi SDK session for an XSH parent, and keeps a fixture's fetch on loopback with env-gated fixture hooks; XSH holds the model, workloads and expectations
 tools/pi/loopback-only.mjs
 tools/pi/sdk-host.mjs
 

@@ -92,7 +92,8 @@ const ops = {
     async call_failure({ module: modulePath, name, args = [] }) {
         const loaded = await loadSibling(modulePath);
         try {
-            await loaded[name](...args);
+            const result = loaded[name](...args);
+            if (result && typeof result.then === 'function') void result.catch(() => {});
             return { threw: false, message: null, stack: null };
         } catch (error) {
             return { threw: true, message: String(error?.message ?? error), stack: String(error?.stack ?? '') };
@@ -112,6 +113,26 @@ const ops = {
         }
         museBridge = bridge;
         return { xdg: museHost.xdg ?? null, sessionId: museHost.sessionId ?? null, busy: museHost.busy === true };
+    },
+    async call_export({ module: modulePath, name, args = [] }) {
+        const loaded = await import(pathToFileURL(modulePath).href);
+        const fn = loaded[name];
+        if (typeof fn !== 'function') throw new Error('module ' + modulePath + ' has no export ' + name);
+        const revive = value => {
+            if (Array.isArray(value)) return value.map(revive);
+            if (value && typeof value === 'object') {
+                const keys = Object.keys(value);
+                if (keys.length === 1 && keys[0] === '$returns') {
+                    const answer = value.$returns;
+                    return () => answer;
+                }
+                const out = {};
+                for (const key of keys) out[key] = revive(value[key]);
+                return out;
+            }
+            return value;
+        };
+        return await fn(...revive(args));
     },
     async muse_close() {
         const host = museHost;

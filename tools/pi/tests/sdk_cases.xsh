@@ -50,7 +50,8 @@ proc wait_message(host: sdk_host.Host, id: Int, channel: Str, seconds: Int, even
   var seen_requests = requests
   var op_done = false
   var channel_done = channel == ""
-  var result: Any = null
+  var op_result: Any = null
+  var channel_result: Any = null
   let limit = time.monotonic()? + seconds * 1000000000
   while time.monotonic()? < limit and !(op_done and channel_done) {
     if let request = sdk_host.asked(host)? {
@@ -62,20 +63,21 @@ proc wait_message(host: sdk_host.Host, id: Int, channel: Str, seconds: Int, even
       if reply.event != null {
         seen_events += [line]
         if reply.event == "channel" and reply.channel != null and reply.channel == channel {
-          result = reply.data
+          channel_result = reply.data
           channel_done = true
         }
         continue
       }
       if reply.id == id {
         if let refusal = reply.error { return Err(sdk_host.HostError.Refused(refusal)) }
-        result = reply.result
+        op_result = reply.result
         op_done = true
       }
     }
   }
   if !op_done { return Err(sdk_host.HostError.Expired(f"the Pi SDK host did not answer request {id} within {seconds} s")) }
   if !channel_done { return Err(sdk_host.HostError.Expired(f"no {channel} event arrived within {seconds} s")) }
+  let result = if channel == "" { op_result } else { channel_result }
   Ok(Waited(result: result, events: seen_events, requests: seen_requests))
 }
 

@@ -3,6 +3,7 @@
 use sync_pi
 use pi_tui
 use sdk_cases
+use codex_cases
 use xsh_test
 
 const UNREACHABLE = "http://127.0.0.1:9/"
@@ -58,10 +59,6 @@ proc base_overlay(world: World) -> Map[Str] {
   var table: Map[Str] = {}
   table = table.set("HOME", world.home.display())
   table.set("npm_config_registry", NO_NPM)
-}
-
-proc with_pi_offline(world: World) -> Map[Str] {
-  base_overlay(world).set("PI_OFFLINE", "1")
 }
 
 proc node_unavailable() -> Result[Str, Error] {
@@ -241,11 +238,8 @@ proc modes() -> List[pi_tui.Mode] {
 proc test_direct_api_profiles_with_fixture_transport(world: World) -> Result[Str, Error] {
   let missing = node_unavailable()?
   if missing != "" { return Ok(missing) }
-  let node = process.which("node")?.display()
-  for filename in ["test_codex_api_runtime.mjs", "test_codex_api_interactive_runtime.mjs"] {
-    let result = xsh_test.exec([node, fp"{world.root}/tools/pi/{filename}".display(), world.runtime.display()], world.home, overlay: with_pi_offline(world), limit: 360s)?
-    succeeded(filename, result)?
-  }
+  let _ = codex_cases.test_codex_api_runtime(world.root, world.runtime)?
+  let _ = codex_cases.test_codex_api_interactive_runtime(world.root, world.runtime)?
   for mode in modes() {
     let scratch = fs.tempdir()?
     defer { scratch.close()? }

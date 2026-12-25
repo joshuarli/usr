@@ -1,10 +1,13 @@
 #!/bin/sh
 set -eu
-[ "$#" -ge 1 ] || { printf 'usage: test.sh GROUP [CASE...]\n' >&2; exit 2; }
 here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
 root=$(CDPATH='' cd -- "$here/../../.." && pwd -P)
-group=$1
-shift
+if [ "$#" -ge 1 ]; then
+    group=$1
+    shift
+else
+    group=offline
+fi
 case "$group" in
     ''|*[!a-z_]*) printf 'pi test: invalid group: %s\n' "$group" >&2; exit 2 ;;
 esac
