@@ -98,15 +98,6 @@ Next: 261
 - **Effort:** M
 - **Blocked by:** external: OpenCode Go weekly usage limit resets 2026-12-20 ~15:45 UTC for live DeepSeek 1214 High grading runs
 
-### USR-232 · P3 · The OMP probe hides that openssl cannot start
-
-- **Area:** Sync · OMP
-- **Where:** tools/sync/sync_omp.xsh (`signature`, `probe`)
-- **Problem:** From reading the code, the OMP probe behind `plan` and `doctor` discards a failure to start `openssl` and reports only that OMP needs installation. The two macOS suites this ticket was opened for, `xsh-ownership` and `xsh-tools-pi`, pass on the current XSH pin in the `offline (xcode-27)` job (run 51733618770 at 6d9a1df9, 2026-12-25).
-- **Recommendation:** Name `openssl` when the probe cannot start it. Acceptance: a case like `test_doctor_names_a_program_it_cannot_start` with no `openssl` on PATH, where `plan` and `doctor` name it.
-- **Fix with:** none
-- **Effort:** S
-
 ### USR-235 · P3 · OMP sends a fifth of its requests with almost no prompt-cache hit
 
 - **Area:** Harness cost · OMP
