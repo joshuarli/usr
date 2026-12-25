@@ -18,7 +18,7 @@ test("Devin cannot use bridge CLI or MCP entrypoints, including global-switch re
       const env = { ...process.env, AI_AGENT: "codex_1.0_agent", USR_DEVIN_NATIVE: "1" }
       for (const args of [[], ["--help"], ["policy"], ["--bridge-schemas"],
         ["cancel"], ["worker_cancel"], ["start"], ["--bridge-dispatch", "not json"], ["--bridge-owner"]]) {
-        const result = spawnSync(process.execPath, [fixture.cli, ...args], { env, encoding: "utf8", timeout: 2000 })
+        const result = spawnSync(fixture.launcher, args, { env, encoding: "utf8", timeout: 2000 })
         assert.equal(result.status, 1, args.join(" "))
         assert.match(result.stderr, /Devin sessions cannot use subagent-bridge/, args.join(" "))
         assert.equal(result.stdout, "")
@@ -34,7 +34,7 @@ test("sticky native parents reject bridge entrypoints even in scoped worker proc
       for (const parent of ["opencode", "devin", "antigravity", "copilot", "unknown-parent"]) {
         const env = { ...process.env, USR_NATIVE_PARENT: parent, USR_SCOPED_WORKER: "1" }
         for (const args of [["--help"], ["cancel"], ["--bridge-owner"], ["--bridge-schemas"], ["--bridge-dispatch", "not json"]]) {
-          const result = spawnSync(process.execPath, [fixture.cli, ...args], { env, encoding: "utf8", timeout: 2000 })
+          const result = spawnSync(fixture.launcher, args, { env, encoding: "utf8", timeout: 2000 })
           assert.equal(result.status, 1, parent + ": " + args.join(" "))
           assert.match(result.stderr, /sessions cannot use subagent-bridge/)
           assert.equal(result.stdout, "")
@@ -55,15 +55,15 @@ test("native sessions expose no worker schemas and reject active commands before
     for (const file of ["connect.ts", "owner-effect.ts"]) rmSync(join(fixture.source, file))
     for (const args of [["model-check", "/missing", "worker"], ["start"], ["status"], ["resume"], ["steer"],
       ["reply"], ["handoff"], ["--bridge-dispatch", "not json"]]) {
-      const result = spawnSync(process.execPath, [fixture.cli, ...args], { env, encoding: "utf8", timeout: 2000 })
+      const result = spawnSync(fixture.launcher, args, { env, encoding: "utf8", timeout: 2000 })
       assert.equal(result.status, 1, args.join(" "))
       assert.match(result.stderr, /USR_DELEGATION=native/, args.join(" "))
       assert.equal(result.stdout, "")
     }
-    const schemas = spawnSync(process.execPath, [fixture.cli, "--bridge-schemas"], { env, encoding: "utf8", timeout: 2000 })
+    const schemas = spawnSync(fixture.launcher, ["--bridge-schemas"], { env, encoding: "utf8", timeout: 2000 })
     assert.equal(schemas.status, 0, schemas.stderr)
     assert.deepEqual(JSON.parse(schemas.stdout), [])
-    const cancel = spawnSync(process.execPath, [fixture.cli, "cancel"], { env, encoding: "utf8", timeout: 2000 })
+    const cancel = spawnSync(fixture.launcher, ["cancel"], { env, encoding: "utf8", timeout: 2000 })
     assert.match(cancel.stderr, /usage: subagent-bridge cancel/)
     assert.doesNotMatch(cancel.stderr, /USR_DELEGATION=native/)
   } finally { fixture.close() }
@@ -79,28 +79,28 @@ test("disabled bridge refuses active commands before argument reads or provider 
       ["handoff"], ["status"],
       ["--bridge-dispatch", "not json"],
     ]) {
-      const result = spawnSync(process.execPath, [disabled.cli, ...args], { encoding: "utf8", timeout: 2000 })
+      const result = spawnSync(disabled.launcher, args, { encoding: "utf8", timeout: 2000 })
       assert.equal(result.status, 1, args.join(" "))
       assert.match(result.stderr, /subagent-bridge is disabled.*native subagents/, args.join(" "))
       assert.equal(result.stdout, "")
     }
-    const policy = spawnSync(process.execPath, [disabled.cli, "policy"], { encoding: "utf8", timeout: 2000 })
+    const policy = spawnSync(disabled.launcher, ["policy"], { encoding: "utf8", timeout: 2000 })
     assert.equal(policy.status, 0, policy.stderr)
     assert.equal(JSON.parse(policy.stdout).harnesses["subagent-bridge"], false)
   } finally { disabled.close() }
 })
 
 test("missing command prints usage and exits 2", () => {
-  const cli = runtime.cli
-  const result = spawnSync(process.execPath, ["--experimental-strip-types", cli], { encoding: "utf8", timeout: 2000 })
+  const cli = runtime.launcher
+  const result = spawnSync(cli, [], { encoding: "utf8", timeout: 2000 })
   assert.equal(result.status, 2)
   assert.match(result.stderr, /usage: subagent-bridge/)
   assert.equal(result.stdout, "")
 })
 
 test("relative non-worktree errors name the resolved path", () => {
-  const cli = runtime.cli
-  const result = spawnSync(process.execPath, ["--experimental-strip-types", cli, "model-check", "missing-worktree", "worker"], { encoding: "utf8" })
+  const cli = runtime.launcher
+  const result = spawnSync(cli, ["model-check", "missing-worktree", "worker"], { encoding: "utf8" })
   assert.match(result.stderr, new RegExp(join(process.cwd(), "missing-worktree")))
 })
 
@@ -191,8 +191,8 @@ test("help is a complete reference with examples and the owned footer", () => {
 })
 
 test("watch help reports the 45 minute default and exit codes", () => {
-  const cli = runtime.cli
-  const result = spawnSync(process.execPath, ["--experimental-strip-types", cli, "watch", "--help"], { encoding: "utf8" })
+  const cli = runtime.launcher
+  const result = spawnSync(cli, ["watch", "--help"], { encoding: "utf8" })
   assert.equal(result.status, 0, result.stderr)
   assert.match(result.stdout, /default: 45/)
   assert.match(result.stdout, /Exit codes: 0 finished, 2 stalled, 3 exited without a terminal result, 4 uninspectable, 5 pending question/)
@@ -201,7 +201,7 @@ test("watch help reports the 45 minute default and exit codes", () => {
 test("MCP tool names alias their CLI commands, and help lists both names", () => {
   const root = mkdtempSync(join(tmpdir(), "usr-cli-alias-"))
   try {
-    const cli = runtime.cli
+    const cli = runtime.launcher
     const scope = join(root, "scope.json")
     writeFileSync(scope, JSON.stringify({
       base_revision: "0000000000000000000000000000000000000000", writable_paths: ["src"],
@@ -218,8 +218,7 @@ test("MCP tool names alias their CLI commands, and help lists both names", () =>
       ["steer", "worker_steer", ["missing-worktree", id, brief]],
       ["cancel", "worker_cancel", ["missing-worktree", id]],
     ]
-    const run = (args: string[]) => spawnSync(process.execPath,
-      ["--experimental-strip-types", cli, ...args], { encoding: "utf8", timeout: 20000 })
+    const run = (args: string[]) => spawnSync(cli, args, { encoding: "utf8", timeout: 20000 })
     for (const [cliName, toolName, probe] of pairs) {
       // No arguments: both names reach the same command decoder and fail with its canonical usage.
       const plain = run([cliName]), aliased = run([toolName])

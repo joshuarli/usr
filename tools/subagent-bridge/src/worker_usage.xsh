@@ -13,7 +13,6 @@ const TOKENS: Map[List[Str]] = {
   cache_write_tokens: ["cache_write_tokens", "cache_write", "cache_creation_input_tokens", "cacheWrite", "cacheWriteTokens"],
   total_tokens: ["total_tokens", "total", "totalTokens"],
 }
-const STAMP = rx"^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)(?:\.(\d{3}))?Z$"
 
 type Cost = {usd: Any, kind: Str}
 
@@ -52,14 +51,6 @@ pure cost_of(native: Map[Any]) -> Cost? {
   null
 }
 
-proc epoch_ms(stamp: Str) -> Int? {
-  return null when !STAMP.matches(stamp)
-  let part = STAMP.captures(stamp)
-  let whole = time.from_calendar(part[1].parse_int() ?? 0, part[2].parse_int() ?? 0, part[3].parse_int() ?? 0, hour: part[4].parse_int() ?? 0,
-                                 minute: part[5].parse_int() ?? 0, second: part[6].parse_int() ?? 0, utc: true) ?? { |_| return null }
-  whole / 1000000 + ((part[7] ?? "0").parse_int() ?? 0)
-}
-
 ## The usage record of a run that started at a recorded time.
 export proc usage(native: Any, started_at: Str?, now: Int) -> Map[Any] {
   let source = records.object(native)
@@ -68,7 +59,7 @@ export proc usage(native: Any, started_at: Str?, now: Int) -> Map[Any] {
   let estimated = cost != null and cost.kind == "estimated"
   let reported = tokens != null or (cost != null and !estimated)
   let provenance = if reported and estimated { "mixed" } else if reported { "reported" } else if estimated { "estimated" } else { "unknown" }
-  let started = if started_at == null { null } else { epoch_ms(started_at) }
+  let started = if started_at == null { null } else { records.epoch_ms(started_at) }
   let wall_ms = if started == null { null } else if now < started { 0 } else { now - started }
   {wall_ms, tokens, cost, provenance, native}
 }

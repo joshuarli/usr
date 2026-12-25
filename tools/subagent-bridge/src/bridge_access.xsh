@@ -47,11 +47,21 @@ proc native_session() -> Bool {
   marker("USR_DELEGATION") == "native"
 }
 
+proc require_delegation() -> Result[Unit, Error] {
+  return Ok() when !native_session()
+  Err(AccessError.Refused("USR_DELEGATION=native disables bridge delegation and provider probes; use native subagents"))
+}
+
+## Refuses every command that can start or probe a worker unless the bridge serves this session.
+export proc require_enabled(root: Path) -> Result[Unit, Error] {
+  require_configured(root)?
+  require_delegation()
+}
+
 ## Refuses an owner method that can start a worker when the session selects native delegation.
 export proc require_owner_access(method: Str) -> Result[Unit, Error] {
   require_parent()?
-  return Ok() when method in RECOVERY or !native_session()
-  Err(AccessError.Refused("USR_DELEGATION=native disables bridge delegation and provider probes; use native subagents"))
+  if method in RECOVERY { Ok() } else { require_delegation() }
 }
 
 ## Whether worker tools are offered. A server outlives changes to harnesses.json, so switches it does not know are ignored here.

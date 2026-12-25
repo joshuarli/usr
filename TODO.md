@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 265
+Next: 267
 
 ### USR-183 · P2 · XSH sync has no clean live lifecycle on macOS arm64 or Linux arm64
 
@@ -145,6 +145,26 @@ Next: 265
 - **Problem:** `standards` refuses `--version`, and `agent-mail --version` prints no maintainer footer on a terminal. Every other usr command with options is fixed. These files are inputs of the pinned usr-hook release, so changing them fails the `usr-hook-release` check until a new release is cut and pinned.
 - **Recommendation:** With the next usr-hook release, call `version.sh` from the `standards` launcher as the other launchers do, add `--version` to its help and refresh its reference corpus, and add the footer to `agent-mail --version` when stdout is a terminal. Then add both names to `dotfiles/owned-version-test.xsh`.
 - **Acceptance:** `sh dotfiles/xsh-test.sh owned-version` covers both commands, and the `usr-hook-release` check passes with the new pin.
+- **Fix with:** none
+- **Effort:** S
+
+### USR-265 · P3 · A cancellation can miss an MCP call whose line Node still reads
+
+- **Area:** subagent-bridge · MCP server
+- **Where:** tools/subagent-bridge/src/mcp.xsh (`take_line`, `read_back`, `withdraw`)
+- **Problem:** The server hands a request line that XSH refuses to decode, for example one with a cut surrogate or an unsafe number, to `cli.ts --bridge-read` and takes the call up when Node returns it. Until then the request has no ID in the server. A `notifications/cancelled` for it that arrives in that time finds nothing to withdraw, and the call then runs and answers as if nobody had cancelled it. The time is one start of Node, and such lines are rare.
+- **Recommendation:** Keep the cancelled IDs that match no known request while a line is being read, and drop the call in `read_back` when its ID is among them. Forget them when no line is being read.
+- **Acceptance:** A test holds `--bridge-read`, cancels the call and releases it; the call never starts.
+- **Fix with:** none
+- **Effort:** S
+
+### USR-266 · P3 · A busy MCP server can run out of descriptors where the limit is 256
+
+- **Area:** subagent-bridge · MCP server
+- **Where:** tools/subagent-bridge/src/mcp.xsh (`PEER_LIMIT`, `limit_of`)
+- **Problem:** The limits on connections and on running calls are each set without the other. macOS starts processes with a soft limit of 256 descriptors. With 95 idle owner connections, four repositories and every lane full, 3 of 8 cancellations failed under that limit on 2026-12-25. Ordinary use stays far below it.
+- **Recommendation:** Choose the limits so that their worst case fits into 256 descriptors, counting the output and error files of each call, the listeners and the pipes of a start. Lower `PEER_LIMIT` first, because idle connections cost the most.
+- **Acceptance:** Under `ulimit -n 256`, with the connections and every lane full in four repositories, all cancellations succeed.
 - **Fix with:** none
 - **Effort:** S
 

@@ -1,6 +1,6 @@
 ##! The subagent-bridge MCP server, its owner endpoints and the owner client, run through the launcher from copied checkouts.
 ##!
-##! Most cases replace cli.ts, which the server runs for every call, with a program whose effect and timing the case controls.
+##! Most cases replace cli.xsh and cli.ts, which the server runs for every call, with programs whose effect and timing the case controls.
 
 use bridge_checkout
 use xsh_test
@@ -49,6 +49,12 @@ if (operation === "--bridge-read") {
   if (crash === "wait") await release("effect")
   console.log(JSON.stringify({ receipt: "accepted", command_id: effect.admitted.command_id }))
 }
+"""
+
+const FRONT = """use node_program
+
+let argv = node_program.argv(args[0])
+unix.exec(process.command_argv(argv[0], argv, env: node_program.environment()?, env_clear: true))?
 """
 
 let source = p".".resolve()?
@@ -331,7 +337,7 @@ proc each_call_runs_the_current_source() -> Result[Unit, Error] {
   let server = serve(edited)?
   for word in ["first", "second"] {
     program.write(f"console.log(JSON.stringify('{word}'))\n")?
-    xsh_test.same(word, json.encode(works(word, call(server, serial, "worker_status")?)?)?, f"\"{word}\"")?
+    xsh_test.same(word, json.encode(works(word, call(server, serial, "worker_status", {session_id: "usrw_1"})?)?)?, f"\"{word}\"")?
     serial += 1
   }
   leave(server)
@@ -718,7 +724,7 @@ proc every_request_gets_an_answer() -> Result[Unit, Error] {
     let _ = told(server, "8")?
     send(server, r"""{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"worker_status","arguments":{"cwd":"a\u0000b"}}}""")?
     let _ = told(server, "7")?
-    if checkout == faked { xsh_test.has("the text arrives as it was sent", told(server, "0")?, "cut \\\\\\\\ud83d")? }
+    if checkout == faked { xsh_test.has("the text arrives in whole characters", told(server, "0")?, "cut \u{fffd}")? }
     leave(server)?
     xsh_test.same("stderr", text_of(fp"{server.home}/err")?, "")?
   }
@@ -745,7 +751,9 @@ proc all_places_taken(server: Server) -> Result[Unit, Error] {
 proc waiting_calls_delay_nothing_else() -> Result[Unit, Error] {
   let owned = owned()?
   let server = owned.server
-  for id in range(100, 381) { ask(server, id, "tools/call", {name: "slow"})? }
+  for id in range(100, 124) { ask(server, id, "tools/call", {name: "slow"})? }
+  all_places_taken(server)?
+  for id in range(124, 381) { ask(server, id, "tools/call", {name: "slow"})? }
   let refused = reply(server, 380)?.require(Map[Any])?
   xsh_test.has("a full queue", json.encode(refused["error"])?, "Too many requests are waiting")?
   let _ = request(server, 2, "ping")?
@@ -905,6 +913,7 @@ bridge_checkout.install(source, real)?
 bridge_checkout.install(source, faked)?
 fp"{faked}/tools/subagent-bridge/src/cli.ts".rename(to: fp"{faked}/tools/subagent-bridge/src/real-cli.ts")?
 fp"{faked}/tools/subagent-bridge/src/cli.ts".write(CHILD)?
+fp"{faked}/tools/subagent-bridge/src/cli.xsh".write(FRONT)?
 let cases = if args.len() > 0 { args } else { CASES }
 var failures = 0
 for name in cases {

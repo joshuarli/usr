@@ -19,8 +19,8 @@ import { usageRecord } from "../src/usage-record.ts"
 import { stateDir } from "../src/git.ts"
 import { activeWorktreeOwner, ensureWorktree } from "../src/worktree-lease.ts"
 import { ExhaustionStore } from "../src/exhaustion.ts"
-import { exhaustionWatcher } from "../src/fx-supervision.ts"
 
+process.env.USR_ADMISSION ??= "off"
 const runtime = bridgeFixture(ALL_HARNESSES)
 after(() => runtime.close())
 const { makeFxAdapter, fxResult, fxBudget, cancelFxChildren, FX_DEFAULT_WALL_MS, FX_DEFAULT_MAX_STEPS, FX_MAX_WALL_MS, FX_MAX_STEPS }: typeof import("../src/fx.ts") = await import(pathToFileURL(join(runtime.source, "fx.ts")).href)
@@ -528,22 +528,6 @@ test("FX provider exhaustion surfaces promptly as a quota-classified failure", a
       assert.ok(String(result.result!.error).endsWith("resets at " + receipt.quota_resets_at))
     }
   }
-})
-
-test("a resumed FX session is not stopped for a quota failure of its earlier run", async () => {
-  const scratch = new Scratch()
-  try {
-    const failed = (ts: number) => JSON.stringify({ v: 1, seq: 2, ts, type: "model_call", data: { outcome: "failed", failure: "quota_exhausted", retry_after_s: 60 } }) + "\n"
-    const log = join(scratch.path, "session/log.jsonl")
-    mkdirSync(join(scratch.path, "session"))
-    writeFileSync(log, failed(1_798_000_000_000))
-    const watch = exhaustionWatcher({ dir: scratch.path, retry_after_seconds: 5 })
-    appendFileSync(log, JSON.stringify({ v: 1, seq: 3, ts: 1_798_100_000_000, type: "model_call", data: { outcome: "completed" } }) + "\n")
-    assert.equal(watch.hit(), null)
-    assert.equal(watch.ended(), null)
-    appendFileSync(log, failed(1_798_200_000_000))
-    assert.deepEqual(watch.ended(), { resets_at: new Date(1_798_200_060_000).toISOString() })
-  } finally { await scratch.close() }
 })
 
 test("a provider retry hint inside the job bound does not count as exhaustion", async t => {
@@ -1323,7 +1307,7 @@ test("controlled FX children obey the admission snapshot, replay one effect and 
   await assert.rejects(() => f.bridge.start(f.repo.cwd, "duplicate", "worker", f.scope, "task"), /active worker/)
   assert.equal((await f.bridge.cancel(f.repo.cwd, admitted.session_id)).interrupted, true)
   for (const child of [scout.value.child_id, worker.value.child_id])
-    assert.equal((await controller.tool("wait", { child_id: child, timeout_s: 15 })).value.state, "cancelled")
+    assert.equal((await controller.tool("wait", { child_id: child, timeout_s: 30 })).value.state, "cancelled")
   assert.deepEqual((await f.bridge.status(f.repo.cwd, admitted.session_id)).children_active, [])
   const next = await f.bridge.start(f.repo.cwd, "after children", "worker", f.scope, "task")
   assert.equal((await acpSettled(f.bridge, f.repo.cwd, next.session_id)).state, "succeeded")

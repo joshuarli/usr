@@ -7,6 +7,7 @@ use worker_log
 ## What a finished or running worker process reported.
 export type Outcome = {state: Str, text: Str?, error: Any, usage: Any}
 
+const STOPPED_STATUSES = [129, 130, 137, 143]
 const CRASHES = ["SIGABRT", "SIGBUS", "SIGFPE", "SIGILL", "SIGSEGV", "SIGSYS", "SIGTRAP", "SIGXCPU", "SIGXFSZ"]
 
 # Only lines that can match are decoded, because a log holds a megabyte of other events.
@@ -30,14 +31,15 @@ pure message_of(line: Str) -> Str? {
   if records.field(item, "type") == "agent_message" { records.text(item, "text") } else { null }
 }
 
-# An exit without a terminal event is a failure only when Codex itself ended; a parent's signal is an interruption.
+# An exit without a terminal event is a failure only when Codex itself ended. A hangup, interrupt, kill or termination, which a shell
+# reports as 128 and the signal's number, is an interruption.
 proc silent_exit(ran: process_table.Run) -> Str? {
   let record = records.object(records.read(fp"{ran.output}.exit.json") ?? null) ?? {}
   return null when records.integer(record, "pid") != ran.pid
   let code = records.field(record, "code")
   let signal = records.field(record, "signal")
   if code is Int and (signal == null or signal is Str) {
-    return f"Codex exited with status {code} without a terminal event"
+    return f"Codex exited with status {code} without a terminal event" when code not in STOPPED_STATUSES
   }
   if code == null and signal is Str { return f"Codex exited on {signal} without a terminal event" when signal in CRASHES }
   null

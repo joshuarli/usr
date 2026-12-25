@@ -1,4 +1,5 @@
 import { EXIT_RECORDER } from "./codex.ts"
+import { deadlineTimeout } from "./steer-deadline.ts"
 import { fxChildren, fxResult } from "./fx.ts"
 import { activeWorktreeOwner, releaseWorktree } from "./worktree-lease.ts"
 import type { PiAdapter } from "./pi-adapter.ts"
@@ -45,6 +46,11 @@ export function attentionOf(state: string): Attention {
 
 export type ToolActivity = { pid: number; command: string; running_ms: number }
 
+/** Commands of a run's process that only wait for the worker, its child. `process_table.xsh` has the same texts. */
+const WAITING_COMMANDS = [EXIT_RECORDER, "/process_supervisor.xsh ", "/fx_acp_supervisor.xsh "]
+/** Commands of the bridge's own tool servers, which run as long as the worker does and so are no sign of work. */
+const TOOL_SERVERS = ["/codex_scout.xsh", "/fx-children-mcp.ts "]
+
 type ProcessRow = { pid: number; ppid: number; running_ms: number; command: string }
 
 function elapsedMs(value: string): number | null {
@@ -58,7 +64,7 @@ function elapsedMs(value: string): number | null {
 function processRows(): ProcessRow[] | null {
   try {
     const output = execFileSync("ps", ["-eo", "pid=,ppid=,stat=,etime=,command="], {
-      encoding: "utf8", timeout: 1000, maxBuffer: 4_000_000,
+      encoding: "utf8", timeout: deadlineTimeout(5000), maxBuffer: 4_000_000,
     })
     const rows: ProcessRow[] = []
     for (const line of output.split("\n")) {
@@ -72,7 +78,7 @@ function processRows(): ProcessRow[] | null {
   } catch { return null }
 }
 
-/** The oldest live descendant of a worker process, which is the child of the run's process when that only records the worker's exit. */
+/** The oldest live descendant of a worker process, which is the child of the run's process when that only waits for the worker. */
 export function processActivity(rootPid: number | null | undefined): ToolActivity | null {
   if (!rootPid || !Number.isSafeInteger(rootPid) || rootPid <= 0) return null
   const rows = processRows()
@@ -83,10 +89,11 @@ export function processActivity(rootPid: number | null | undefined): ToolActivit
     if (list) list.push(row)
     else children.set(row.ppid, [row])
   }
-  const childrenOf = (pid: number): ProcessRow[] => children.get(pid) ?? []
-  const recorded = rows.find(row => row.pid === rootPid)?.command.includes(EXIT_RECORDER)
+  const childrenOf = (pid: number): ProcessRow[] => (children.get(pid) ?? []).filter(row => !TOOL_SERVERS.some(text => row.command.includes(text)))
+  const root = rows.find(row => row.pid === rootPid)
+  const waits = root !== undefined && WAITING_COMMANDS.some(text => root.command.includes(text))
   let best: ProcessRow | null = null
-  const pending = recorded ? childrenOf(rootPid).flatMap(worker => childrenOf(worker.pid)) : [...childrenOf(rootPid)]
+  const pending = waits ? childrenOf(rootPid).flatMap(worker => childrenOf(worker.pid)) : [...childrenOf(rootPid)]
   const seen = new Set<number>()
   while (pending.length) {
     const row = pending.pop()!
