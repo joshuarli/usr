@@ -177,7 +177,7 @@ proc stable_scenario(test: Test) -> Result[Unit, Error] {
   guest.login(rig)?
   must(test, rig, "grep -qw kexec_load_disabled=0 /proc/cmdline && test \"$(cat /proc/sys/kernel/kexec_load_disabled)\" = 0")?
   say("stable ext4: started with kexec_load_disabled=0 for this boot")?
-  must(test, rig, f"! {{ {SETUP}; }} && grep -q 'user josh is locked' /root/setup.log && test ! -e /var/lib/usr-setup && test ! -e /boot/xfs-recovery && grep -q partition /proc/swaps")?
+  must(test, rig, f"! {{ {SETUP}; }} && grep -q 'user josh has no usable password' /root/setup.log && test ! -e /var/lib/usr-setup && test ! -e /boot/xfs-recovery && grep -q partition /proc/swaps")?
   say("stable ext4: a locked account is refused before anything is converted")?
   must(test, rig, f"echo 'josh:{PASSWORD}' | chpasswd")?
   let offset = guest.console_text(rig)?.count_chars()
