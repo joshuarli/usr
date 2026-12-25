@@ -66,6 +66,7 @@ proc command_line(rig: Rig) -> Result[Unit, Error] {
     let ran = swarm(rig, words, "")?
     expect(f"refused as misuse: {words.join(" ")}", ran.code == 2 and ran.stdout == "" and "swarm -h" in ran.stderr)?
   }
+  expect("the help names its maintainer", "Maintained by Joshua Li: https://github.com/joshuarli/usr\n" in swarm(rig, ["--help"], "")?.stdout)?
   expect("no words print the help", swarm(rig, [], "")?.stdout == swarm(rig, ["--help"], "")?.stdout)?
   print "ok: command line"
   Ok()

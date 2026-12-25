@@ -883,6 +883,12 @@ proc branch_consolidation_planning_is_constant_in_branch_count(s: Scratch) -> Re
   Ok()
 }
 
+proc help_names_the_maintainer(s: Scratch) -> Result[Unit, Error] {
+  let result = xsh_test.exec([sweep.display(), "--help"], s.home, overlay: {HOME: s.home.display()})?
+  xsh_test.same_int(result.err, result.code, 0)?
+  xsh_test.has("help", result.out, "Maintained by Joshua Li: https://github.com/joshuarli/usr\n")
+}
+
 proc run_case(name: Str) -> Result[Unit, Error] {
   let temp = fs.tempdir()?
   defer { temp.close()? }
@@ -899,6 +905,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "interrupt-stops-package-cache-child" => interrupt_stops_package_cache_child(s)
     "interrupt-stops-git-gc-child" => interrupt_stops_git_gc_child(s)
     "project-cleanup" => project_cleanup(s)
+    "help-names-the-maintainer" => help_names_the_maintainer(s)
     "project-cleanup-finds-system-lsof-off-path" => project_cleanup_finds_system_lsof_off_path(s)
     "second-sweep-is-refused-while-one-holds-the-home" => second_sweep_is_refused_while_one_holds_the_home(s)
     "merged-branches-are-consolidated-before-gc" => merged_branches_are_consolidated_before_gc(s)
@@ -912,6 +919,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
 }
 
 let cases = if args.len() > 0 { args } else {[
+  "help-names-the-maintainer",
   "build-caches-are-found-and-removed-in-parallel", "recent-worktree-caches-are-removed",
   "macos-privacy-directories-are-skipped-only-on-macos", "git-garbage-collection", "gc-auto-zero-keeps-a-repository",
   "git-checks-share-enclosing-lookups",

@@ -937,6 +937,7 @@ proc usage_errors_help_and_version() -> Result[Unit, Error] {
   let bare = command(root, [])?
   let long = command(root, ["--help"])?
   expect(long.code == 0 and "usage: experiment" in long.out, "--help")?
+  expect("Maintained by Joshua Li: https://github.com/joshuarli/usr\n" in long.out, "maintainer footer")?
   expect(bare.code == 0 and bare.out == long.out, f"bare invocation prints the help text, exit {bare.code}")?
   let version = command(root, ["--version"])?
   expect(version.code == 0 and "experiment" in version.out, "--version")?
