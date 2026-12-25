@@ -11,7 +11,7 @@ import { ALL_HARNESSES, makeHybridBridge, piAdapter, startCodex } from "./harnes
 import { PI_MODEL, Scratch } from "./worker-fixtures.ts"
 
 const delay = () => new Promise((resolve) => setTimeout(resolve, 10))
-const ADMISSION_ENV = ["USR_ADMISSION", "USR_ADMISSION_TREE", "USR_ADMISSION_LAUNCHER", "USR_ADMISSION_REGISTRY", "XDG_RUNTIME_DIR", "FAKE_LAUNCHER_STATUS", "PATH"] as const
+const ADMISSION_ENV = ["USR_ADMISSION", "USR_ADMISSION_TREE", "USR_ADMISSION_LAUNCHER", "USR_ADMISSION_REGISTRY", "XDG_RUNTIME_DIR", "XDG_STATE_HOME", "FAKE_LAUNCHER_STATUS", "PATH"] as const
 
 /** A stand-in for doas smolrunners-launcher: records its arguments, then refuses or execs the command after --. */
 const FAKE_LAUNCHER = `#!/bin/sh
@@ -48,6 +48,7 @@ function host(status?: number): Host {
   process.env.USR_ADMISSION_LAUNCHER = join(root, "launcher")
   process.env.USR_ADMISSION_REGISTRY = declare(root, { memory_reserved: null, cpu_lanes: null })
   process.env.XDG_RUNTIME_DIR = join(root, "run")
+  process.env.XDG_STATE_HOME = "/dev/null"
   process.env.FAKE_LAUNCHER_LOG = log
   if (status === undefined) delete process.env.FAKE_LAUNCHER_STATUS
   else process.env.FAKE_LAUNCHER_STATUS = String(status)
