@@ -384,6 +384,15 @@ live_continuation() {
     rest=${entry#*:}
     gid=${rest%%:*}
     home=${rest#*:}
+    if [ "$resolved_mode" = control-plane ]; then
+        shadow=$(awk -F: -v u="$resolved_user" '$1 == u { print $2; exit }' "$mnt/etc/shadow" 2>/dev/null) || shadow=
+        case $shadow in
+        '!'*)
+            sed -i "s/^$resolved_user:[^:]*:/$resolved_user:*:/" "$mnt/etc/shadow" || { unmount_live_target "$mnt"; say "could not unlock $resolved_user for control-plane"; return 1; }
+            ;;
+        '') : ;;
+        esac
+    fi
     if [ ! -d "$mnt$home" ]; then
         unmount_live_target "$mnt"
         say "the home directory $home of $resolved_user is missing in the new system"
