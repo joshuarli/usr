@@ -1,7 +1,7 @@
-##! Remembers which routes their provider has cut off, and until when. The bridge's earlier releases share the store and its lock.
+##! Remembers which routes their provider has cut off, and until when. The bridge's earlier releases share the store, but not its lock.
 
 use json_record as records
-use process_table
+use session_lock
 use session_record
 
 ## The store is damaged or stays locked; the message says what to do.
@@ -22,9 +22,7 @@ const LONGEST = 2592000000
 const TRANSIENT = 60000
 const PROBE_LEASE = 120000
 const LOCK_WAIT = 2000
-const PUBLICATION_GRACE = 250
 const REASON_LIMIT = 500
-const ALREADY_EXISTS = 17
 const UNITS: Map[Int] = {d: 86400000, h: 3600000, m: 60000, s: 1000}
 const PHRASE = rx"(?i)(?:resets?|try again|retry[\s_-]?after)\s*(?:in|after|:)?\s*(?:about\s+)?((?:\d+\s*(?:days?|hours?|minutes?|mins?|seconds?|secs?|d|h|m|s)\s*){1,6})"
 const PART = rx"(?i)(\d+)\s*(days?|hours?|minutes?|mins?|seconds?|secs?|d|h|m|s)\b"
@@ -132,25 +130,16 @@ proc stated_until(error: Str, now: Int) -> Int? {
   latest
 }
 
-proc lock_is_stale(lock: Path) -> Bool {
-  let pid = ((lock / "pid").read_text() ?? "").trim().parse_int() ?? 0
-  return !process_table.exists(pid) when pid > 0
-  let made = match fs.stat(lock) {
-    Ok(found) => found.mtime_ns / 1000000
-    Err(_) => 0
-  }
-  time.now() - made > PUBLICATION_GRACE
-}
-
-proc take_lock(lock: Path) -> Result[Unit, Error] {
+proc locked(directory: Path) -> Result[session_lock.Held, Error] {
   let deadline = time.now() + LOCK_WAIT
-  while true {
-    match lock.mkdir(parents: false) {
-      Ok(_) => { return (lock / "pid").write(f"{process.current_pid()?}", mode: 0o600) }
-      Err(failure) => { return Err(failure) when failure.errno != ALREADY_EXISTS }
+  loop {
+    match session_lock.acquire(directory / "exhaustion.json.lock") {
+      Ok(held) => { return Ok(held) }
+      Err(session_lock.LockError.Busy {..}) => ()
+      Err(failure) => { return Err(failure) }
     }
     return Err(StoreError.Locked("Provider exhaustion store is locked; inspect and retry safely")) when time.now() >= deadline
-    if lock_is_stale(lock) { let _ = lock.remove() } else { time.sleep(10ms)? }
+    time.sleep(10ms)?
   }
 }
 
@@ -195,9 +184,8 @@ export proc expired(directory: Path, target: session_record.Target, now: Int) ->
 
 ## Takes the one probe of a target's account; false when another worker holds it. A probe expires, so a dead holder blocks nobody for long.
 export proc acquire_probe(directory: Path, target: session_record.Target, now: Int) -> Result[Bool, Error] {
-  let lock = directory / "exhaustion.lock"
-  take_lock(lock)?
-  defer { let _ = lock.remove() }
+  let held = locked(directory)?
+  defer { let _ = session_lock.release(held) }
   let store = read(directory)?
   let key = account_key(target)
   return Ok(false) when key in store.probes and store.probes[key].until > now
@@ -209,9 +197,8 @@ export proc acquire_probe(directory: Path, target: session_record.Target, now: I
 
 ## Gives the probe of a target's account back.
 export proc release_probe(directory: Path, target: session_record.Target) -> Result[Unit, Error] {
-  let lock = directory / "exhaustion.lock"
-  take_lock(lock)?
-  defer { let _ = lock.remove() }
+  let held = locked(directory)?
+  defer { let _ = session_lock.release(held) }
   let store = read(directory)?
   return Ok() when account_key(target) not in store.probes
   write(directory, {...store, probes: store.probes.remove(account_key(target))})
@@ -241,9 +228,8 @@ proc judged(target: session_record.Target, error: Str, now: Int) -> Verdict {
 
 ## Records that a target's provider cut it off. An entry that still holds stays, so that looking at a failure again never extends it.
 export proc record(directory: Path, target: session_record.Target, error: Str, now: Int) -> Result[Entry, Error] {
-  let lock = directory / "exhaustion.lock"
-  take_lock(lock)?
-  defer { let _ = lock.remove() }
+  let held = locked(directory)?
+  defer { let _ = session_lock.release(held) }
   let store = read(directory)?
   let found = judged(target, error, now)
   return Ok(store.routes[found.key]) when found.key in store.routes and store.routes[found.key].until > now

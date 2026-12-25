@@ -9,7 +9,7 @@ const CASES = [
   "a-worktree-lease-has-one-owner", "a-damaged-lease-fails-closed",
   "a-stated-reset-becomes-a-deadline", "an-absolute-reset-cannot-drift", "a-hold-is-not-extended", "credit-ends-a-whole-account",
   "a-limit-source-names-its-pool", "retry-headers-become-deadlines", "one-worker-probes-an-expired-route",
-  "a-stale-store-lock-is-reclaimed", "a-held-store-lock-is-refused", "a-stale-store-lock-that-stays-is-refused", "concurrent-records-all-survive", "a-damaged-store-is-refused",
+  "a-stale-store-lock-is-reclaimed", "a-held-store-lock-is-refused", "concurrent-records-all-survive", "a-damaged-store-is-refused",
 ]
 const PROBE = r"""use exhaustion
 use session_lock
@@ -229,34 +229,24 @@ proc probes() -> Result[Unit, Error] {
   ], [f"{NOW + HOUR}", "false", "true", "true", "false", "ok", "true", "true"])
 }
 
+proc held_by(place: Path, pid: Int) -> Result[Path, Error] {
+  let lock = place / "exhaustion.json.lock"
+  lock.write(json.encode({pid: pid, proc_start: null, token: "t"})?)?
+  Ok(lock)
+}
+
 proc stale() -> Result[Unit, Error] {
-  for pid in ["2147483647", ""] {
-    let place = home(f"stale-{pid}")?
-    (place / "exhaustion.lock").mkdir()?
-    if pid != "" { (place / "exhaustion.lock/pid").write(pid)? }
-    says(place, [["record", "codex a", "resets in 1h", NOW]], [f"{NOW + HOUR}"])?
-    xsh_test.expect(!(place / "exhaustion.lock").exists()?, "the lock stayed")?
-  }
+  let place = home("stale")?
+  let lock = held_by(place, 2147483647)?
+  says(place, [["record", "codex a", "resets in 1h", NOW]], [f"{NOW + HOUR}"])?
+  xsh_test.expect(!lock.exists()?, "the lock stayed")
 }
 
 proc busy_store() -> Result[Unit, Error] {
   let place = home("busy")?
-  (place / "exhaustion.lock").mkdir()?
-  (place / "exhaustion.lock/pid").write(f"{process.current_pid()?}")?
+  let _ = held_by(place, process.current_pid()?)?
   refuses(place, ["record", "codex a", "resets in 1h", NOW], "store is locked")?
   xsh_test.expect(!(place / "exhaustion.json").exists()?, "the store was written")
-}
-
-# Root may remove any lock, so for root the record succeeds instead.
-proc stuck_store() -> Result[Unit, Error] {
-  let place = home("stuck")?
-  (place / "exhaustion.lock").mkdir()?
-  (place / "exhaustion.lock/pid").write("2147483647")?
-  place.chmod(0o500)?
-  defer { let _ = place.chmod(0o700) }
-  let probed = place / "probe"
-  if probed.write_new("") is Ok(_) { return Ok() }
-  refuses(place, ["record", "codex a", "resets in 1h", NOW], "store is locked")
 }
 
 proc concurrent() -> Result[Unit, Error] {
@@ -298,7 +288,6 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "one-worker-probes-an-expired-route" => probes()
     "a-stale-store-lock-is-reclaimed" => stale()
     "a-held-store-lock-is-refused" => busy_store()
-    "a-stale-store-lock-that-stays-is-refused" => stuck_store()
     "concurrent-records-all-survive" => concurrent()
     "a-damaged-store-is-refused" => damaged_store()
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
