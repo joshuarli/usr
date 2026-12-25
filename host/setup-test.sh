@@ -33,6 +33,36 @@ provision_args() {
     ) </dev/null 2>/dev/null
 }
 
+prompted_args() {
+    (
+        cd "$root/.."
+        unset USER_NAME INSTALL_MODE TS_AUTHKEY SETUP_SKIP
+        for assignment in "$@"; do export "${assignment?}"; done
+        uname() { printf 'Linux\n'; }
+        . "$tmp/setup-lib.sh"
+        have_tty() { return 0; }
+        rootfs_type() { printf '%s\n' xfs; }
+        ensure_edge() { :; }
+        checkout_git() { :; }
+        installed_mode() { printf '%s\n' "${RECORDED_MODE:-${INSTALL_MODE:-server}}"; }
+        read_recorded_skips() { printf '%s' "${RECORDED_SKIPS:-}"; }
+        setup_github_ssh_key() { printf 'github-key-step\n'; }
+        tty_prompt() {
+            printf '%s\n' "$1" >>"$tmp/prompt.log"
+            case $1 in
+            'user name'*) printf '%s\n' "${TTY_USER:-}" ;;
+            'install type'*) printf '%s\n' "${TTY_MODE:-}" ;;
+            tailscale:*) printf '%s\n' "${TTY_TAILSCALE:-}" ;;
+            github:*) printf '%s\n' "${TTY_GITHUB:-}" ;;
+            containers:*) printf '%s\n' "${TTY_CONTAINERS:-}" ;;
+            tools:*) printf '%s\n' "${TTY_TOOLS:-}" ;;
+            esac
+        }
+        as_root() { printf '%s\n' "$@"; }
+        setup_alpine
+    ) </dev/null 2>&1
+}
+
 rootfs_gate() {
     gate_type=$1
     (
@@ -60,15 +90,55 @@ expect_rootfs_refusal ""
 status=0
 rootfs_gate xfs >/dev/null 2>&1 || fail "require_xfs_root refused an xfs root"
 
+FAKE_REV=0123456789abcdef0123456789abcdef01234567
+
+mkdir -p "$tmp/target/etc"
+user_password() {
+    (
+        printf '%s\n' "josh:$1:1::" >"$tmp/target/etc/shadow"
+        uname() { printf 'Linux\n'; }
+        . "$tmp/setup-lib.sh"
+        # shellcheck disable=SC2034 # setup.sh reads both
+        resolved_user=josh resolved_mode=$2
+        chroot() {
+            printf '%s\n' "$*" >>"$tmp/chroot.log"
+            [ "$2" != chpasswd ] || cat >>"$tmp/chroot.log"
+            [ "$2" != passwd ] || return "${PASSWD_STATUS:-0}"
+        }
+        : >"$tmp/chroot.log"
+        status=0
+        set_user_password "$tmp/target" </dev/null >/dev/null 2>&1 || status=$?
+        printf '%s %s' "$status" "$(tr '\n' ' ' <"$tmp/chroot.log")"
+    )
+}
+want="0 $tmp/target chpasswd -e josh:* "
+[ "$(user_password '!' control-plane)" = "$want" ] || fail "a locked control-plane user was not limited to SSH keys: $(user_password '!' control-plane)"
+[ "$(user_password "\$6\$hash" desktop)" = '0 ' ] || fail "a usable password was changed"
+if (: </dev/tty) 2>/dev/null; then
+    [ "$(user_password '!' desktop)" = "0 $tmp/target passwd josh " ] || fail "a locked desktop user was not asked for a password"
+    case $(PASSWD_STATUS=1 user_password '!' server) in
+    '1 '*) ;;
+    *) fail "a refused password was accepted" ;;
+    esac
+fi
+printf 'setup-test: the installer gives a locked user a way in\n' >&2
+
 convert_root() {
     type=$1
+    shift
     (
         cd "$root/.."
+        unset SETUP_SKIP SETUP_CONTINUING SETUP_CONTINUING_PHASE TS_AUTHKEY GH_TOKEN
+        for assignment in "$@"; do export "${assignment?}"; done
         uname() { printf 'Linux\n'; }
         . "$tmp/setup-lib.sh"
         root_device() { printf '/dev/vda3\n'; }
         ensure_edge() { printf 'edge-step\n'; }
-        checkout_git() { :; }
+        checkout_git() {
+            case $* in
+            *rev-parse*) printf '%s\n' "$FAKE_REV" ;;
+            esac
+        }
         as_root() { printf '%s\n' "$*"; }
         installed_mode() { printf 'control-plane\n'; }
         rootfs_type() { printf '%s\n' "$type"; }
@@ -86,9 +156,15 @@ esac
 out=$(CONVERT_ROOT=/dev/vda3 convert_root ext4) || fail "the conversion of a named ext4 root failed: $out"
 case $out in
 *edge-step* | *install.sh*) fail "setup went on after preparing the conversion: $out" ;;
-*'xfs-root.sh stage'*'reboot to convert'*) ;;
+*xfs-root.sh*stage*) ;;
 *) fail "a named ext4 root was not prepared for conversion: $out" ;;
 esac
+for want in "USER_NAME=josh" "INSTALL_MODE=control-plane" "SETUP_SKIP=" "SETUP_CHECKOUT=" "SETUP_REVISION=$FAKE_REV"; do
+    case $out in
+    *"$want"*) ;;
+    *) fail "the conversion boundary dropped $want: $out" ;;
+    esac
+done
 status=0
 out=$(CONVERT_ROOT=/dev/vda3 convert_root btrfs) || status=$?
 [ "$status" -ne 0 ] || fail "CONVERT_ROOT accepted a btrfs root: $out"
@@ -97,6 +173,64 @@ case $out in
 *'xfs-root.sh finish'*install.sh*) ;;
 *) fail "setup on an XFS root did not finish a conversion before provisioning: $out" ;;
 esac
+
+boundary_setup() {
+    (
+        cd "$root/.."
+        unset USER_NAME INSTALL_MODE SETUP_SKIP SETUP_CONTINUING SETUP_CONTINUING_PHASE TS_AUTHKEY GH_TOKEN
+        for assignment in "$@"; do export "${assignment?}"; done
+        uname() { printf 'Linux\n'; }
+        . "$tmp/setup-lib.sh"
+        rootfs_type() { printf 'xfs\n'; }
+        # shellcheck disable=SC2034 # setup.sh reads it
+        ensure_edge() { converted=true; printf 'edge-step\n'; }
+        checkout_git() {
+            case $* in
+            *rev-parse*) printf '%s\n' "$FAKE_REV" ;;
+            esac
+        }
+        as_root() { printf '%s\n' "$*"; }
+        installed_mode() { printf 'server\n'; }
+        setup_github_ssh_key() { printf 'github-key-step\n'; }
+        setup_alpine
+    ) </dev/null 2>&1
+}
+repo_root=$(cd "$root/.." && pwd)
+out=$(boundary_setup) || fail "the edge boundary failed: $out"
+for want in "USER_NAME=josh" "INSTALL_MODE=server" "SETUP_SKIP=" "SETUP_CHECKOUT=$repo_root" "SETUP_REVISION=$FAKE_REV" "continue.sh next edge /"; do
+    case $out in
+    *"$want"*) ;;
+    *) fail "the edge boundary dropped $want: $out" ;;
+    esac
+done
+case $out in
+*github-key-step* | *install.sh* | *'reboot into Alpine edge'*) fail "setup went on after the edge boundary: $out" ;;
+esac
+status=0
+out=$(boundary_setup SETUP_CONTINUING=1 SETUP_CONTINUING_PHASE=edge) || status=$?
+[ "$status" -ne 0 ] || fail "the same edge boundary restarted twice: $out"
+case $out in
+*'the edge boundary already ran'*) ;;
+*) fail "the same edge boundary was refused for the wrong reason: $out" ;;
+esac
+case $out in
+*continue.sh* | *install.sh*) fail "the repeated edge boundary ran a command: $out" ;;
+esac
+out=$(boundary_setup TS_AUTHKEY=tskey-secret GH_TOKEN=secret-token 2>&1) || fail "the warned edge boundary failed: $out"
+case $out in
+*'TS_AUTHKEY cannot survive the restart; the Tailscale device login appears on the console instead'*) ;;
+*) fail "the edge boundary did not warn about TS_AUTHKEY: $out" ;;
+esac
+case $out in
+*'GH_TOKEN cannot survive the restart; the GitHub device login appears on the console instead'*) ;;
+*) fail "the edge boundary did not warn about GH_TOKEN: $out" ;;
+esac
+[ "$(printf '%s\n' "$out" | grep -c 'cannot survive the restart')" -eq 2 ] || fail "the credential warning was not said once per credential: $out"
+printf 'setup-test: the edge boundary records the checkout and restarts once\n' >&2
+
+out=$(CONVERT_ROOT=/dev/vda3 convert_root ext4 TS_AUTHKEY=tskey-secret 2>&1) || fail "the warned conversion failed: $out"
+[ "$(printf '%s\n' "$out" | grep -c 'TS_AUTHKEY cannot survive the restart')" -eq 1 ] || fail "the conversion boundary did not warn once about TS_AUTHKEY: $out"
+printf 'setup-test: the conversion boundary warns about credentials that cannot survive the restart\n' >&2
 
 live_iso() {
     (
@@ -150,7 +284,7 @@ esac
 [ ! -s "$tmp/live-iso.log" ] || fail "live ISO install ran setup-alpine for a non-block disk"
 
 args=$(provision_args INSTALL_MODE= USER_NAME=)
-case $args in
+case ${args#*provisioning Alpine} in
 *USER_NAME=* | *INSTALL_MODE=* | *TS_AUTHKEY=*) fail "bootstrap exported an unset or empty value: $args" ;;
 esac
 case $args in
@@ -186,6 +320,72 @@ case $args in
 *install.sh*) ;;
 *) fail "bootstrap did not reach install.sh: $args" ;;
 esac
+
+: >"$tmp/prompt.log"
+out=$(prompted_args TTY_USER=ada TTY_MODE=s TTY_TAILSCALE=n TTY_GITHUB= TTY_CONTAINERS=n TTY_TOOLS=y) || fail "the prompted setup failed: $out"
+for want in "USER_NAME=ada" "INSTALL_MODE=server" "SETUP_SKIP=tailscale containers"; do
+    printf '%s\n' "$out" | grep -qx "$want" || fail "the prompted setup lacked $want: $out"
+done
+case $out in
+*github-key-step*) ;;
+*) fail "the prompted setup skipped the GitHub key: $out" ;;
+esac
+for want in 'user name [josh]: ' 'install type, server or desktop [server]: ' \
+    'tailscale: register this host with Tailscale and enable Tailscale SSH [Y/n]: ' \
+    'github: create ~/.ssh/github and log in to GitHub to upload its public key [Y/n]: ' \
+    'containers: install and enable the ctrs container engine [Y/n]: ' \
+    'tools: install the sync tool set [Y/n]: '; do
+    grep -qF "$want" "$tmp/prompt.log" || fail "the prompt [$want] was not asked: $(cat "$tmp/prompt.log")"
+done
+printf 'setup-test: the prompts name each optional step\n' >&2
+
+: >"$tmp/prompt.log"
+out=$(prompted_args RECORDED_MODE=control-plane TTY_USER=ada TTY_MODE= TTY_TAILSCALE=y) || fail "the prompted control-plane setup failed: $out"
+for want in "USER_NAME=ada" "INSTALL_MODE=control-plane" "SETUP_SKIP="; do
+    printf '%s\n' "$out" | grep -qx "$want" || fail "the prompted control-plane setup lacked $want: $out"
+done
+case $out in
+*github-key-step*) fail "a control-plane host wanted a GitHub key: $out" ;;
+esac
+if grep -qE '^(github|containers|tools):' "$tmp/prompt.log"; then
+    fail "a control-plane host asked an optional step it does not have: $(cat "$tmp/prompt.log")"
+fi
+
+: >"$tmp/prompt.log"
+out=$(prompted_args RECORDED_SKIPS='tailscale' TTY_USER=ada TTY_MODE=s TTY_TAILSCALE= TTY_GITHUB= TTY_CONTAINERS= TTY_TOOLS=) || fail "the recorded default setup failed: $out"
+printf '%s\n' "$out" | grep -qx "SETUP_SKIP=tailscale" || fail "the recorded skip was not the default: $out"
+grep -qF 'tailscale: register this host with Tailscale and enable Tailscale SSH [y/N]: ' "$tmp/prompt.log" || fail "the recorded skip did not default to no: $(cat "$tmp/prompt.log")"
+grep -qF 'github: create ~/.ssh/github and log in to GitHub to upload its public key [Y/n]: ' "$tmp/prompt.log" || fail "an unrecorded step did not default to yes: $(cat "$tmp/prompt.log")"
+printf 'setup-test: the recorded skip is the default on a rerun\n' >&2
+
+: >"$tmp/prompt.log"
+out=$(prompted_args USER_NAME=ada INSTALL_MODE=server SETUP_SKIP="tailscale github" TTY_USER=ignored TTY_MODE=ignored) || fail "SETUP_SKIP setup failed: $out"
+printf '%s\n' "$out" | grep -qx "SETUP_SKIP=tailscale github" || fail "SETUP_SKIP was not passed on: $out"
+case $out in
+*github-key-step*) fail "a skipped GitHub step still wanted a key: $out" ;;
+esac
+if [ -e "$tmp/prompt.log" ] && [ -s "$tmp/prompt.log" ]; then
+    fail "SETUP_SKIP still asked a prompt: $(cat "$tmp/prompt.log")"
+fi
+out=$(prompted_args USER_NAME=ada INSTALL_MODE=server SETUP_SKIP=tailscale,github TTY_USER=ignored TTY_MODE=ignored) || fail "a comma-separated SETUP_SKIP failed: $out"
+printf '%s\n' "$out" | grep -qx "SETUP_SKIP=tailscale github" || fail "a comma-separated SETUP_SKIP was not passed on: $out"
+out=$(prompted_args USER_NAME=ada INSTALL_MODE=server SETUP_SKIP= TTY_USER=ignored TTY_MODE=ignored) || fail "an empty SETUP_SKIP setup failed: $out"
+printf '%s\n' "$out" | grep -qx "SETUP_SKIP=" || fail "an empty SETUP_SKIP was not passed on: $out"
+case $out in
+*github-key-step*) ;;
+*) fail "an empty SETUP_SKIP declined a step: $out" ;;
+esac
+status=0
+out=$(prompted_args USER_NAME=ada INSTALL_MODE=server SETUP_SKIP="tailscale bogus" TTY_USER=ignored TTY_MODE=ignored) || status=$?
+[ "$status" -ne 0 ] || fail "an unknown SETUP_SKIP step was accepted: $out"
+case $out in
+*"unknown optional step bogus"*) ;;
+*) fail "an unknown SETUP_SKIP step was refused for the wrong reason: $out" ;;
+esac
+case $out in
+*install.sh* | *github-key-step*) fail "an unknown SETUP_SKIP step reached a change: $out" ;;
+esac
+printf 'setup-test: SETUP_SKIP answers the steps without prompting and refuses an unknown name\n' >&2
 
 mkdir -p "$tmp/clone/bin" "$tmp/clone/root" "$tmp/clone/ada"
 cat >"$tmp/clone/bin/git" <<'GIT'
@@ -237,6 +437,15 @@ case $out in
 *"user ada does not exist"*) ;;
 *) fail "root bootstrap refused a missing user for the wrong reason: $out" ;;
 esac
+
+: >"$tmp/clone/git.log"
+out=$(FAKE_ACCOUNT=present SETUP_CONTINUING=1 root_bootstrap) || fail "the continuing root bootstrap failed: $out"
+case $out in
+*"$tmp/clone/ada/usr/host/alpine/install.sh"*) ;;
+*) fail "the continuing root bootstrap did not provision from the user's checkout: $out" ;;
+esac
+! grep -q 'pull' "$tmp/clone/git.log" || fail "the continuing root bootstrap pulled: $(cat "$tmp/clone/git.log")"
+printf 'setup-test: a continuing run uses the checkout without pulling\n' >&2
 
 mkdir -p "$tmp/ghhome/.local/bin" "$tmp/ghhome/.ssh"
 : >"$tmp/ghhome/.ssh/github.pub"

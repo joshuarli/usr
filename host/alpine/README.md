@@ -11,17 +11,30 @@ The target is a Dell XPS 13 9343 (x86_64); aarch64 is supported for VM testing.
 
 Alpine publishes no edge ISO. Boot the official Alpine 3.24 `standard` ISO.
 `setup.sh` detects the live ISO (tmpfs root) and installs edge with the
-`linux-stable` kernel on an XFS root with reflinks, asking for the disk and
-confirmation first. The live system starts without networking, so bring it up
-before fetching the script (`-a` picks DHCP on the wired interface; leave it out
-to choose, for example for Wi-Fi):
+`linux-stable` kernel on an XFS root with reflinks. Before the first change it
+asks once for the disk and confirmation, `USER_NAME` (default `josh`; passed to
+`setup-alpine` as `USEROPTS` when no answer file is given), `INSTALL_MODE`
+(`server` or `desktop`, with `control-plane` only when set) and the optional
+steps below. An answer already set is not asked; without a terminal the
+defaults hold and nothing blocks. The live system starts without networking, so
+bring it up before fetching the script (`-a` picks DHCP on the wired interface;
+leave it out to choose, for example for Wi-Fi):
 
 ```sh
 setup-interfaces -a -r
 wget -O - https://17166969.xyz/setup.sh | INSTALL_DISK=/dev/nvme0n1 sh
 ```
 
-`INSTALL_DISK` may be omitted on a terminal, which prompts for the disk.
+`INSTALL_DISK` may be omitted on a terminal, which prompts for the disk. After
+`setup-alpine` finishes, `setup.sh` mounts the new root with its `/boot` and
+EFI partitions, clones the `usr` checkout into the user's home at the recorded
+revision (`USR_URL` overrides the clone source for tests), writes the
+continuation state and service into the new system, unmounts and restarts.
+The installed system then runs the service on the console, which carries on
+through provisioning by itself: one `setup.sh` invocation installs and
+provisions the machine. A failure while placing the checkout leaves a bootable
+installed system and says how to continue by hand.
+
 The same install by hand:
 
 ```sh
@@ -46,21 +59,16 @@ Choose:
   with a VT `console=`, such as the virt ISO, add one, and it splits tty1
   keystrokes with the login).
 
-Reboot into the installed system and log in as that user.
-
-Installing edge this way means `setup.sh` does not convert the system or
-require a reboot before provisioning. A stable install is converted first and
-stops for a reboot.
-
 If Alpine is already installed from a stable release, `setup.sh` converts it
-to edge, then stops so the new kernel can boot before provisioning. Reboot and
-run the same setup command again. When running `install.sh` by hand, make the
-same change first: replace both repository lines in `/etc/apk/repositories`
-with `edge/main` and `edge/community`, run `doas apk update` and
-`doas apk upgrade --available`, and use `linux-stable` instead of `linux-lts`
-(`doas apk add linux-stable && doas apk del linux-lts`). Reboot with
-`doas reboot` before running `install.sh`. The switch to edge is one-way, and
-packages follow the rolling branch.
+to edge, upgrades the packages, replaces `linux-lts` with `linux-stable`, then
+restarts and carries on by itself; it no longer stops for a second command.
+When running `install.sh` by hand, make the same change first: replace both
+repository lines in `/etc/apk/repositories` with `edge/main` and
+`edge/community`, run `doas apk update` and `doas apk upgrade --available`,
+and use `linux-stable` instead of `linux-lts` (`doas apk add linux-stable &&
+doas apk del linux-lts`). Reboot with `doas reboot` before running
+`install.sh`. The switch to edge is one-way, and packages follow the rolling
+branch.
 
 ### Convert a fresh ext4 install
 
@@ -70,14 +78,15 @@ only while the machine holds nothing you cannot lose. Name the root device to
 allow it; on a terminal, `setup.sh` asks for the name instead:
 
 ```sh
-wget -O - https://17166969.xyz/setup.sh | CONVERT_ROOT=/dev/vda3 sh
-reboot
-wget -O - https://17166969.xyz/setup.sh | sh
+wget -O - https://17166969.xyz/setup.sh | INSTALL_MODE=control-plane CONVERT_ROOT=/dev/vda3 sh
 ```
 
-The first run prepares the conversion, the restart does it, and the last run
-gives the swap partition back and provisions as usual. The restart needs no
-network and shows its progress on the console.
+That one run prepares the conversion, restarts into the recovery environment
+that converts the root, restarts again into the XFS system, and continues
+provisioning by itself. The conversion restart needs no network and shows its
+progress on the console. A failed conversion puts the ext4 root and boot files
+back, reports the reason on the next start and removes the continuation
+service; fix the cause and run `setup.sh` again by hand.
 
 It accepts the layout that `setup-alpine` makes on one disk, on x86_64 and
 aarch64: an ext4 root, one active swap partition, and an EFI system partition
@@ -89,8 +98,9 @@ root partition too small for XFS. The partitions and their UUIDs stay the same.
 How it survives an interruption:
 
 1. `xfs-root.sh stage` turns the swap partition into a recovery filesystem with a
-   boot environment on it, keeps the boot files there, and as its last step makes
-   the machine start that environment.
+   boot environment on it, keeps the boot files there, records the continuation
+   state and service on the root, and as its last step makes the machine start
+   that environment, then restarts.
 2. The environment copies the root to the recovery filesystem with owners, modes,
    hard links, ACLs, extended attributes and capabilities, compares the copy with
    the root, and records the copy's SHA-256. Only then does it format the root as XFS,
@@ -100,19 +110,24 @@ How it survives an interruption:
    still whole and from the copy if it is not.
 
 If a step fails, the environment puts the ext4 root and the boot files back and
-starts the old system; the next `setup.sh` run says why. Its boot menu has the
-same as a second entry on UEFI machines, for three seconds. If neither filesystem can
-be put in place, it keeps the copy and opens a shell on the console, so have
-console access before converting a remote machine. The copy is on the same disk: it
-protects against a power cut or a failed step, not against a disk that dies.
+starts the old system; the continuation service reports the reason and removes
+itself. Its boot menu has the same as a second entry on UEFI machines, for three
+seconds. If neither filesystem can be put in place, it keeps the copy and opens
+a shell on the console, so have console access before converting a remote
+machine. The copy is on the same disk: it protects against a power cut or a
+failed step, not against a disk that dies.
 
-The recovery copy stays until the next `setup.sh` run finds the system running from
-XFS, and the machine has no swap until then.
+The recovery copy stays until the continuation or a `setup.sh` run finds the
+system running from XFS, and the machine has no swap until then.
 
 `sh tests/xfs-root-vm.sh` converts real installs in QEMU: with the power cut in each
 phase, with a step that fails, and then provisions the result. It needs the network
 and a clean checkout. `VM_ARCH=x86_64` and `VM_FIRMWARE=bios` select the other
-machines.
+machines. `sh tests/continue-vm.sh` qualifies the single-invocation flow from the
+ISO and from a stable ext4 install, with kexec denied and permitted, a power cut
+and a skipped step. Those journeys qualify aarch64 UEFI under QEMU HVF natively and
+x86_64 UEFI or BIOS by `VM_ARCH` and `VM_FIRMWARE`; physical hardware has not been
+qualified.
 
 ## 2. Provision
 
@@ -121,16 +136,51 @@ wget -O - https://17166969.xyz/setup.sh | sh
 ```
 
 `setup.sh` detects Alpine and refuses anywhere else; on a live ISO it installs
-instead of provisioning (above). On an installed system it requires an XFS
-root before changing anything, or prepares the conversion you asked for. On a stable release it
-switches the repositories to edge, upgrades the system, and replaces
-`linux-lts` with `linux-stable` where needed, then stops and asks you to reboot
-and rerun the command. Repeat any `INSTALL_MODE`, `USER_NAME`, or `TS_AUTHKEY`
-assignments on that second run. Once booted into edge, it installs `git` if
-missing, clones this repository over HTTPS to `~/usr` (or updates and reuses
+instead of provisioning (above). On an installed system it asks once for
+`USER_NAME`, `INSTALL_MODE` and the optional steps before changing anything,
+requires an XFS root, or prepares the conversion you asked for. On a stable
+release it switches the repositories to edge, upgrades the system, replaces
+`linux-lts` with `linux-stable` where needed, records the boundary and restarts
+itself, then continues provisioning without another command. It installs `git`
+if missing, clones this repository over HTTPS to `~/usr` (or updates and reuses
 that checkout), and runs `install.sh` as root through `doas` or `sudo`. Run as
 root, it uses `~/usr` in the home of `USER_NAME` (default `josh`), which must
 already exist, and runs git as that user.
+
+The automatic restarts (after a live ISO install, an ext4 to XFS conversion, a
+stable to edge upgrade, and provisioning that changed the kernel options) record `/var/lib/usr-setup/state.json`
+in a root-owned 0700 directory. It holds the user, mode, skipped steps, checkout
+path, revision, phase and start count, never a credential: when `TS_AUTHKEY` or
+`GH_TOKEN` was given, the run says once that it cannot survive the restart and
+that the device login appears on the console instead. The one-shot OpenRC
+service `/etc/init.d/usr-setup`, enabled in `default` after `net` and `sshd`,
+runs `continue.sh resume` in the foreground on `/dev/console` with a controlling
+terminal before the login prompts start. Resume increments the start count,
+checks the checkout is at the recorded revision without pulling, runs
+`setup.sh` as root with the recorded answers and the continuing marker, and
+removes the state, services and any temporary kexec-tools package on success.
+A failed start is left for the next boot, at most three starts per phase, after
+which the service is disabled and the state is kept with instructions to
+continue by hand; the same boundary twice in a row is an error, not a loop.
+A BIOS that tries the installer USB stick before the disk starts the installer
+again after the first restart: put the disk first, or pull the stick out once
+the console says `machine is ready to restart`. UEFI is not affected, because
+the installer puts its own boot entry first.
+
+A restart tries kexec first only when `kernel.kexec_load_disabled` is 0, the
+kernel supports kexec and `SETUP_KEXEC` is not `no`; kexec-tools is installed
+under the virtual package `.usr-setup`, which finish removes. The target is the
+default entry of the installed boot menu, with its kernel, every initrd
+including microcode images concatenated in order, and its exact options, never
+`/proc/cmdline`. After a successful `kexec -l`, a temporary service in the
+shutdown runlevel, ordered after every other service, runs `kexec -e` only
+while its `/run` marker exists; if it returns, the ordinary reboot continues.
+Alpine's stock kernel disables kexec by default (`kexec_load_disabled=1`);
+starting a kernel with the boot option `kexec_load_disabled=0` permits it for
+that boot. Provisioning never changes a sysctl, a persistent kernel option or a
+bootloader configuration, and a machine that never ran this is unchanged. For
+the conversion the target is the recovery environment that `xfs-stage` builds,
+loaded before the recovery filesystem is unmounted.
 
 The short URL is a Cloudflare redirect rule on the `17166969.xyz` zone: a 302
 from `/setup.sh` to
@@ -157,6 +207,24 @@ runs no Worker, so the account's daily Worker request limit does not affect it.
   budget tree below and the pinned launcher, whose file `LAUNCHER_FILE` must name the first time
   ([delivery](../../docs/host-admission.md#the-launcher)).
 
+Each mode offers optional steps as `NAME: what it does [Y/n]`, default yes:
+`tailscale` (service and registration), `github` (the `~/.ssh/github` key,
+`gh` login and key upload), `containers` (the ctrs engine, service, group and
+`docker` launcher) and `tools` (the sync tool set). Only steps the mode has are
+asked: `control-plane` asks only `tailscale`. Set `SETUP_SKIP="tailscale
+github"` to answer without asking, or `SETUP_SKIP=""` to decline nothing; an
+unknown name is refused before any change; without a terminal the recorded
+answer or yes holds. The provisioner records the answer in `/etc/home/skip`
+next to `install-mode`; a rerun uses it as the default, `install.sh` by hand
+asks or takes `SETUP_SKIP` the same way, and `verify.sh` and `plan` honour it:
+a skipped step has no tasks, no check and no complaint, the final report names
+the skipped steps and how to add them later, and skipping removes nothing
+already installed. Skipping `containers` removes only the ctrs task; `github`
+removes only `github-key` and the `setup.sh` key upload; `tailscale` removes
+only the task and its checks while `kernel-modules` still loads `tun`;
+`tools` removes `tools` and the desktop `bridge` task, while `login-hook` still
+installs from `dotfiles` and the tool-derived checks disappear.
+
 The server profile installs `fd`, `rg`, `jaq`, `fastermod`, `tm`, `ish`,
 `stuff`, `e`, `fz`, `fx`, `fs`, `srv`, `git`, `python3`, `uv`, `gh`, `zzz`,
 `shuck`, and `vault`. The heavy
@@ -173,14 +241,17 @@ Answer the prompt, or skip it with `INSTALL_MODE=server` or
 wget -O - https://17166969.xyz/setup.sh | INSTALL_MODE=server sh
 ```
 
-For an unattended server install, pass a Tailscale auth key and a GitHub
-token with the `admin:public_key` scope. A root run passes `GH_TOKEN` to the
-setup user's GitHub steps on stdin, not in argv or the environment of `su`:
+For an unattended server install, answer the optional steps with `SETUP_SKIP`
+and pass a Tailscale auth key and a GitHub token with the `admin:public_key`
+scope. A root run passes `GH_TOKEN` to the setup user's GitHub steps on stdin,
+not in argv or the environment of `su`. A credential cannot survive the
+automatic restarts; the console requests the device login after them:
 
 ```sh
 wget -O - https://17166969.xyz/setup.sh | \
   INSTALL_MODE=server \
   USER_NAME=josh \
+  SETUP_SKIP="" \
   TS_AUTHKEY=tskey-auth-... \
   GH_TOKEN=github_pat_... \
   sh
@@ -191,8 +262,8 @@ conversion, reboot before running these commands:
 
 ```sh
 doas apk add git && git clone https://github.com/joshuarli/usr
-doas env INSTALL_MODE=server sh usr/host/alpine/install.sh
-doas env INSTALL_MODE=desktop sh usr/host/alpine/install.sh
+doas env INSTALL_MODE=server SETUP_SKIP="" sh usr/host/alpine/install.sh
+doas env INSTALL_MODE=desktop SETUP_SKIP="" sh usr/host/alpine/install.sh
 ```
 
 The bootstrap and a direct `install.sh` invocation both default to `josh` when
@@ -289,17 +360,21 @@ prints or uploads the private key. The preflight check compares the key type and
 encoded key material and ignores the comment, so an existing valid pair passes
 regardless of either comment.
 The `setup.sh` bootstrap logs in with `gh` when needed and uploads the public
-key as an authentication key. Set `GH_TOKEN` to a token with the
-`admin:public_key` scope to skip the device login; with `GH_TOKEN` set, a rejected
-token or a skipped upload fails the run instead of printing the login command. GitHub CLI stores its token
-in `~/.config/gh/hosts.yml` with mode `0600`; without a credential store, the
-token is plain text. A setup run without a terminal prints the login command
-instead.
+key as an authentication key, unless the `github` step is skipped or the mode is
+`control-plane`. Set `GH_TOKEN` to a token with the `admin:public_key` scope to
+skip the device login; with `GH_TOKEN` set, a rejected token or a skipped upload
+fails the run instead of printing the login command. Without a credential, a
+device login nobody completes is reported, bounded in time, and does not fail or
+repeat provisioning. GitHub CLI stores its token in `~/.config/gh/hosts.yml`
+with mode `0600`; without a credential store, the token is plain text. A setup
+run without a terminal prints the login command instead.
 
-The server base also installs Tailscale. It loads `tun` through Alpine's
-`modules` OpenRC service at boot, enables and starts the `tailscale` service,
-and enables Tailscale SSH on a logged-in node. For an unattended install,
-create a reusable auth key in the Tailscale admin console and pass it during
+The server base also installs Tailscale unless the `tailscale` step is skipped.
+It loads `tun` through Alpine's `modules` OpenRC service at boot, enables and
+starts the `tailscale` service, and enables Tailscale SSH on a logged-in node.
+Without `TS_AUTHKEY`, an incomplete device login is reported, bounded in time,
+and does not fail or repeat provisioning. For an unattended install, create a
+reusable auth key in the Tailscale admin console and pass it during
 provisioning:
 
 ```sh

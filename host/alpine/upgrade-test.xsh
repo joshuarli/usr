@@ -60,7 +60,7 @@ proc context(rig: Rig, root: Str) -> Result[prov_sys.Context, Error] {
   let me = unix.id()?
   Ok(prov_sys.Context(mode: "", user: prov_sys.Account(name: "", uid: 0, gid: 0, home: Path("/")),
                      arch: "x86_64", cpu: tuning.parse_cpuinfo("x86_64", ""), authkey: "", root: root,
-                     usr: rig.usr, here: rig.here, owner_uid: me.uid, owner_gid: me.gid, pause: 0ms))
+                     usr: rig.usr, here: rig.here, owner_uid: me.uid, owner_gid: me.gid, pause: 0ms, skipped: []))
 }
 
 proc path_with(box: Sand, rig: Rig) -> Result[Map[Str], Error] {
