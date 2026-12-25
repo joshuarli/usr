@@ -163,15 +163,6 @@ Next: 261
 - **Effort:** S
 - **Blocked by:** external: a release of smolrunners-launcher with niceforge d0746d2c
 
-### USR-258 · P3 · worker_model_check offers a provider whose quota is spent
-
-- **Area:** Delegation · subagent-bridge
-- **Where:** the availability answer of `worker_model_check` in tools/subagent-bridge/src
-- **Problem:** On 2026-12-24 two workers started on the FX gateway route ended on the provider's quota without a change, while `worker_model_check` went on listing that route as available. The Claude guard refuses native Sonnet lanes while a bridge route is listed, so mechanic and worker tasks had no route at all.
-- **Recommendation:** Remember a quota failure with the time at which the allowance returns, and list the route as exhausted until then, so that the native fallback of the policy applies.
-- **Fix with:** root-cause
-- **Effort:** S
-
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
 
 - **Area:** Skills

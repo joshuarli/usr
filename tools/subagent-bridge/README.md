@@ -214,7 +214,7 @@ Exception recovery accepts only the admitted run's matching metadata and paired 
 
 ### Provider exhaustion memory
 
-A recognized provider usage limit (`429`, rate/usage/quota, insufficient credits) observed by `worker_status` is recorded per repository in `.work/worker-bridge/exhaustion.json`, keyed by executor and pinned model (Pi by provider and model). A provider-stated reset (`resets in 5d`, `retry_after_s`) becomes an absolute deadline; without one the skip lasts one hour, capped at 30 days. `worker_start` then skips still-exhausted routes at admission and names each skip in `fallback_notice`, so a known-dead Codex or OpenCode Go route is not retried before the next route. The same check filters Pi fallback destinations; an already active run keeps its admitted provider. Expired entries are ignored, a malformed store fails loudly, and removing the file resets the memory.
+A recognized provider usage limit (`429`, rate/usage/quota, insufficient credits) observed by `worker_status` is recorded per repository in `.work/worker-bridge/exhaustion.json`, keyed by executor and pinned model (Pi by provider and model). A provider-stated reset (`resets in 5d`, `retry_after_s`) becomes an absolute deadline; an FX run that the provider's quota ended counts from the time FX logged the failure; without one the skip lasts one hour, capped at 30 days. `worker_start` then skips still-exhausted routes at admission and names each skip in `fallback_notice`, so a known-dead Codex or OpenCode Go route is not retried before the next route. The same check filters Pi fallback destinations; an already active run keeps its admitted provider. Expired entries are ignored, a malformed store fails loudly, and removing the file resets the memory.
 
 ### Pi run deadline
 

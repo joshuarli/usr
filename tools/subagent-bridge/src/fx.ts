@@ -92,6 +92,7 @@ function jobFor(run: CommandRun): Job {
   return { ...(value as Job), transport: value.transport === "acp" ? "acp" : "cli" }
 }
 const SESSION_ID = /^[a-zA-Z0-9_-]{1,128}$/
+const RESET_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
 const RESUME_PREFIX = `fx:${FX_WORKER_RUNTIME_VERSION}:`
 function nativeSession(job: Job): string | null {
   try {
@@ -197,7 +198,7 @@ export function fxResult(run: CommandRun, expected: FxSelection): Status {
     }
     if (receipt.reason === "cancelled") return stopped("cancelled", "FX run cancelled; supervisor verified termination")
     if (receipt.reason === "deadline") return stopped("timed_out", `FX run reached its ${String(fxBudget(run).run_deadline_ms)} ms wall deadline and was stopped`)
-    if (receipt.reason === "exhausted") return stopped("failed", "provider quota exhaustion: FX reported a quota failure or a retry delay beyond this job's bound; terminated early")
+    if (receipt.reason === "exhausted") return stopped("failed", exhaustedError(receipt))
     if (receipt.reason !== "exit" || receipt.signal !== null || receipt.code !== 0) return stopped("failed", `${String(receipt.reason)}: FX exited ${String(receipt.code)} with signal ${String(receipt.signal)}`)
     const value: unknown = JSON.parse(receipt.stdout)
     const ungated = isRecord(value) && Array.isArray(value.tool_calls) ? value.tool_calls.find(call => isRecord(call) && (FX_UNGATED_TOOLS as readonly unknown[]).includes(call.name)) : undefined
@@ -207,6 +208,11 @@ export function fxResult(run: CommandRun, expected: FxSelection): Status {
     const result: CommandResult = { subtype: "success", sessionId: token(job, id), finalText: value.final_output, usage: fxUsage(value.usage, null, "receipt") }
     return { state: "succeeded", result, stderr: receipt.stderr }
   } catch (error) { return { state: "unknown_or_interrupted", result: null, stderr: String(error) } }
+}
+function exhaustedError(receipt: Record<string, unknown>): string {
+  const at = receipt.quota_resets_at
+  return "provider quota exhaustion: FX reported a quota failure or a retry delay beyond this job's bound; terminated early" +
+    (typeof at === "string" && RESET_TIME.test(at) ? "; resets at " + at : "")
 }
 type Status = { state: string; result: CommandResult | null; stderr: string | null }
 function acpResult(run: CommandRun, job: Job, receipt: unknown): Status {
@@ -234,7 +240,7 @@ function acpResult(run: CommandRun, job: Job, receipt: unknown): Status {
     case "step_limit": return { state: "turn_limit", result: withSession({ subtype: "max_turns", error: `FX reached its ${String(steps)}-step budget before finishing`, finalText: receipt.final_text, usage: receiptUsage }), stderr }
     case "cancelled": return stopped("cancelled", "FX run cancelled; supervisor verified termination")
     case "deadline": return stopped("timed_out", `FX run reached its ${String(fxBudget(run).run_deadline_ms)} ms wall deadline and was stopped`)
-    case "exhausted": return stopped("failed", "provider quota exhaustion: FX reported a quota failure or a retry delay beyond this job's bound; terminated early")
+    case "exhausted": return stopped("failed", exhaustedError(receipt))
     case "permission": return stopped("failed", "FX requested interactive permission; the request was denied and the run stopped as blocked")
     case "policy": return stopped("failed", `FX attempted the built-in tool ${String(receipt.policy_violation)}; the run was stopped by the policy detection stop`)
     case "pin_mismatch": return stopped("failed", "FX effective provider/model/effort differed from the admitted pins; stopped before prompting")
