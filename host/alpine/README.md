@@ -579,13 +579,15 @@ console. There it runs the command from [Provision](#2-provision), and answers a
 as a person would: the `doas` password, the disk to convert, and `server`. It has no Tailscale or
 GitHub account, so it lets the first wait run out and breaks off the second. It restarts, and
 runs setup again with the messages in a file, which must end well and change nothing. Then it
-runs `verify.sh` and `sh sync doctor`, uses the shell, the tools, SSH in both directions, a
-clone and the commit hook, and syncs three times, the last without a network. An instruction that
+uses the shell, the tools, SSH in both directions, a clone and the commit hook, runs
+`verify.sh`, `sh sync` twice and `sh sync doctor`, and starts once more without a network to
+sync there. An instruction that
 the processor lacks fails the run, and so does a file of a tool that such a machine leaves out.
 
 By default everything comes from what is published. `--revision HEAD` tests the committed
 checkout instead. `--keep` keeps the disk of each stage in `.work/x200`, and
 `--from STAGE` and `--until STAGE` run part of the journey on them. The result line names the log.
+On threadripper a run takes about 25 minutes after its admission and 6 GiB of disk.
 
 It cannot show the laptop's firmware, Wi-Fi, graphics, suspend, heat or real speed, and it does
 not provision a desktop.

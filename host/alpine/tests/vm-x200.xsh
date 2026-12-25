@@ -7,6 +7,9 @@ use guest
 
 error X200Test = Failed(message: Str)
 
+# A disk that is kept, named for what has happened to it.
+enum Stage: Str { Installed = "installed", Converted = "converted", Edge = "edge", Provisioned = "provisioned" }
+
 const PASSWORD = "homevmuser"
 const DISK = "/dev/sda"
 const DISK_SIZE = "40G"
@@ -15,7 +18,7 @@ const MINUTE = 60000
 const SETUP = "wget -O - https://17166969.xyz/setup.sh | sh"
 const CHECKOUT = "/home/josh/usr"
 const UNDER_TEST = "refs/x200/under-test"
-const STAGES = ["installed", "converted", "edge", "provisioned"]
+const STAGES: List[Stage] = [.Installed, .Converted, .Edge, .Provisioned]
 # The last line that the person sees before GitHub needs their account.
 const GITHUB_PROMPT = "in your browser... "
 # What the person does with the finished laptop. The programs of Alpine and usr's own scripts are on their PATH. The linked Git
@@ -40,7 +43,7 @@ const HOME_STATE = "cd && find . -xdev ! -path './.cache/*' ! -path './.local/st
 
 # REVISION is empty for what is published, or what the guest finds in ~/usr, with its setup.sh.
 type Test = {rig: guest.Rig, revision: Str}
-type Options = {from: Str, until: Str, revision: Str}
+type Options = {from: Stage?, until: Stage?, revision: Str}
 type Answer = {prompt: Str, reply: Str}
 
 proc say(message: Str) -> Result[Unit, Error] {
@@ -52,22 +55,24 @@ pure failed(message: Str) -> Error {
   X200Test.Failed(message)
 }
 
+pure stage_named(name: Str) -> Result[Stage, Error] {
+  for stage in STAGES { if f"{stage}" == name { return Ok(stage) } }
+  Err(failed(f"{name} is not one of {[f"{stage}" for stage in STAGES].join(", ")}"))
+}
+
 pure options(words: List[Str]) -> Result[Options, Error] {
-  var chosen = Options(from: "", until: "", revision: "")
+  var chosen = Options(from: null, until: null, revision: "")
   var index = 0
   while index < words.len() {
     if index + 1 >= words.len() { return Err(failed(f"{words[index]} needs a value")) }
     let value = words[index + 1]
     match words[index] {
-      "--from" => { chosen = {...chosen, from: value} }
-      "--until" => { chosen = {...chosen, until: value} }
+      "--from" => { chosen = {...chosen, from: stage_named(value)?} }
+      "--until" => { chosen = {...chosen, until: stage_named(value)?} }
       "--revision" => { chosen = {...chosen, revision: value} }
       else => { return Err(failed(f"unknown option {words[index]}")) }
     }
     index += 2
-  }
-  for stage in [chosen.from, chosen.until] {
-    if stage != "" and stage not in STAGES { return Err(failed(f"{stage} is not one of {STAGES.join(", ")}")) }
   }
   Ok(chosen)
 }
@@ -188,15 +193,15 @@ proc restart(rig: guest.Rig, minutes: Int) -> Result[Unit, Error] {
   say(f"{seconds_since(started)?}s to restart")
 }
 
-pure image(rig: guest.Rig, stage: Str) -> Path { fp"{rig.work}/{stage}.qcow2" }
+pure image(rig: guest.Rig, stage: Stage) -> Path { fp"{rig.work}/{stage}.qcow2" }
 
-proc disk_from(rig: guest.Rig, stage: Str) -> Result[Unit, Error] {
+proc disk_from(rig: guest.Rig, stage: Stage) -> Result[Unit, Error] {
   let _ = fp"{rig.work}/disk.qcow2".remove()
   vm.overlay(image(rig, stage), fp"{rig.work}/disk.qcow2")
 }
 
 # Shut the machine down from root's console and keep its disk as STAGE.
-proc keep(test: Test, running: vm.Guest, stage: Str) -> Result[Unit, Error] {
+proc keep(test: Test, running: vm.Guest, stage: Stage) -> Result[Unit, Error] {
   no_missing_instruction(test.rig)?
   guest.poweroff(test.rig, running)?
   fp"{test.rig.work}/disk.qcow2".rename(to: image(test.rig, stage), overwrite: true)?
@@ -236,7 +241,7 @@ proc install(test: Test) -> Result[Unit, Error] {
   guest.must(rig, "! grep -qwE 'sse4_2|popcnt|avx|aes|bmi1|movbe' /proc/cpuinfo && grep -qw sse4_1 /proc/cpuinfo")?
   # An installer that reads its answers from a file does not ask for this password.
   guest.must(rig, f"echo 'josh:{PASSWORD}' | chpasswd")?
-  keep(test, running, "installed")
+  keep(test, running, .Installed)
 }
 
 proc convert(test: Test) -> Result[Unit, Error] {
@@ -245,7 +250,7 @@ proc convert(test: Test) -> Result[Unit, Error] {
   set_up(test, [Answer(prompt: "or press Enter to stop: ", reply: f"{DISK}3")], 60)?
   restart(test.rig, 60)?
   guest.login(test.rig)?
-  keep(test, running, "converted")
+  keep(test, running, .Converted)
 }
 
 proc switch_to_edge(test: Test) -> Result[Unit, Error] {
@@ -254,7 +259,7 @@ proc switch_to_edge(test: Test) -> Result[Unit, Error] {
   set_up(test, [], 90)?
   restart(test.rig, 15)?
   guest.login(test.rig)?
-  keep(test, running, "edge")
+  keep(test, running, .Edge)
 }
 
 # Without a GitHub account the first run is broken off at its last step. The second, whose messages go to a file, leaves GitHub
@@ -272,7 +277,7 @@ proc provision(test: Test) -> Result[Unit, Error] {
   if type_command(rig, "cat /tmp/setup.log; grep -q 'gh auth login' /tmp/setup.log && grep -q 'Run: doas tailscale up --ssh' /tmp/setup.log && ! grep -E '^home: (added|regenerated|generated)' /tmp/setup.log", [], 2)? != 0 { return Err(failed("the repeated setup changed the system or did not say what is left to do")) }
   log_out(rig)?
   guest.login(rig)?
-  keep(test, running, "provisioned")
+  keep(test, running, .Provisioned)
 }
 
 # Run COMMAND in a login shell of josh's.
@@ -310,13 +315,25 @@ proc enjoy(test: Test) -> Result[Unit, Error] {
   let _ = by_ssh(rig, f"{HOME_STATE}.before")?
   let _ = by_ssh(rig, "cd ~/usr && sh sync")?
   let _ = by_ssh(rig, f"{HOME_STATE}.after && diff /tmp/home.before /tmp/home.after")?
-  guest.must(rig, "ip link set eth0 down && ! wget -q -T 5 -O /dev/null https://github.com")?
-  guest.must(rig, "su -l josh -c 'cd ~/usr && sh sync' > /tmp/offline.log 2>&1 || { cat /tmp/offline.log; false; }", 60 * MINUTE)?
   let names = [f"-name '{name}'" for name in OMITTED].join(" -o ")
   guest.must(rig, f"! find / -xdev -path {CHECKOUT} -prune -o -type f -size +100k \\( {names} \\) -print | grep .")?
   guest.must(rig, "! find / -xdev -type f \\( -name '*.rlib' -o -name '*.rmeta' \\) | grep . && ! ls -d /home/josh/.rustup/toolchains/* 2>/dev/null | grep .")?
   no_missing_instruction(rig)?
   guest.poweroff(rig, running)
+}
+
+# Sync on a laptop that was started without a network, so that no answer is left from one.
+proc travel(test: Test) -> Result[Unit, Error] {
+  let away = {...test, rig: {...test.rig, nic: "none"}}
+  let running = boot(away)?
+  errdefer { let _ = vm.stop(running) }
+  guest.login(away.rig)?
+  guest.must(away.rig, "! wget -q -T 5 -O /dev/null https://github.com")?
+  let started = time.monotonic()?
+  guest.must(away.rig, "su -l josh -c 'cd ~/usr && sh sync' > /tmp/offline.log 2>&1 || { cat /tmp/offline.log; false; }", 60 * MINUTE)?
+  say(f"{seconds_since(started)?}s to sync without a network")?
+  no_missing_instruction(away.rig)?
+  guest.poweroff(away.rig, running)
 }
 
 proc main() -> Result[Unit, Error] {
@@ -334,18 +351,21 @@ proc main() -> Result[Unit, Error] {
   let rig = guest.Rig(work:, arch: "x86_64", config:, firmware: null, mirror: "", root_password: PASSWORD, user_password: PASSWORD,
                       nic: f"user,model=e1000e,hostfwd=tcp:127.0.0.1:{SSH_PORT}-:22", devices: ["-smp", "2"])
   let test = Test(rig:, revision: asked.revision)
-  if asked.from == "" { install(test)? }
-  var begun = asked.from == ""
+  if asked.from == null { install(test)? }
+  var begun = asked.from == null
   for stage in STAGES {
     if stage == asked.from { begun = true }
     if !begun { continue }
     if stage == asked.until { return Ok() }
     disk_from(rig, stage)?
     match stage {
-      "installed" => { convert(test)? }
-      "converted" => { switch_to_edge(test)? }
-      "edge" => { provision(test)? }
-      else => { enjoy(test)? }
+      Installed => { convert(test)? }
+      Converted => { switch_to_edge(test)? }
+      Edge => { provision(test)? }
+      Provisioned => {
+        enjoy(test)?
+        travel(test)?
+      }
     }
   }
   Ok()

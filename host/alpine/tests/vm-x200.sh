@@ -52,6 +52,16 @@ done
 [ -z "$missing" ] || die "missing:$missing"
 [ -z "$from" ] || [ -f "$work/$from.qcow2" ] || die "there is no kept disk of the stage $from in $work"
 mkdir -p "$work"
+clean() { [ -n "$keep" ] || rm -rf "$work"; }
+interrupted() {
+	trap - "$1" 0
+	clean
+	printf 'x200: interrupted; %s has the progress\n' "$log" >&2
+	kill -"$1" "$$"
+}
+trap clean 0
+trap 'interrupted INT' INT
+trap 'interrupted TERM' TERM
 free=$(df -Pk "$work" | awk 'NR == 2 { print int($4 / 1048576) }')
 [ "$free" -ge 12 ] || die "$work has $free GiB free and the disks need 12"
 if [ -r /proc/meminfo ]; then
@@ -67,7 +77,6 @@ fi
 status=0
 "$@" >"$log" 2>&1 || status=$?
 if [ "$status" -ne 0 ] && [ -f "$work/console.log" ]; then cp "$work/console.log" "$log.console"; fi
-[ -n "$keep" ] || rm -rf "$work"
 if [ "$status" -eq 0 ]; then
 	printf 'x200: PASS; %s\n' "$log"
 else
