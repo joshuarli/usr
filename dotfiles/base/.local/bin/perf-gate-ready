@@ -151,7 +151,7 @@ status () {
 	disk="$(df -Pk "$path")" || die "cannot read free disk for $path"
 	disk_kib="$(printf '%s\n' "$disk" | awk 'NR == 2 { print $4 }')" || die "cannot read free disk for $path"
 	[ -n "$disk_kib" ] || die "cannot read free disk for $path"
-	line="$(awk -v cores="$cores" -v load="$load" -v tk="$total_kib" -v ak="$avail_kib" \
+	line="$(awk -v cores="$cores" -v load_avg="$load" -v tk="$total_kib" -v ak="$avail_kib" \
 		-v stk="$swap_total_kib" -v sfk="$swap_free_kib" -v dk="$disk_kib" \
 		-v min_mem="$min_mem" -v max_swap="$max_swap" -v min_disk="$min_disk" -v lane="$lane_gib" '
 		BEGIN {
@@ -167,7 +167,7 @@ status () {
 			if (disk < min_disk) reasons = reasons sprintf("disk %.0f GiB free (below %s); ", disk, min_disk)
 			verdict = reasons == "" ? "ok" : "constrained"
 			printf "%s\tcores=%d load=%.2f (%.2f/core) mem_free=%.0f%% (%.1f of %.1f GiB) swap=%.0f/%.0f MiB disk_free=%.0f GiB lanes_by_memory=%d\t%s\n",
-				verdict, cores, load, load / cores, mem_pct, ak / gib, tk / gib,
+				verdict, cores, load_avg, load_avg / cores, mem_pct, ak / gib, tk / gib,
 				swap_used / 1024, stk / 1024, disk, lanes, reasons
 		}')" || die 'cannot compute status'
 	verdict="${line%%	*}"
