@@ -18,7 +18,8 @@ const UNDER_TEST = "refs/x200/under-test"
 const STAGES = ["installed", "converted", "edge", "provisioned"]
 # The last line that the person sees before GitHub needs their account.
 const GITHUB_PROMPT = "in your browser... "
-# What the person does with the finished laptop. The programs of Alpine and usr's own scripts are on their PATH.
+# What the person does with the finished laptop. The programs of Alpine and usr's own scripts are on their PATH. The linked Git
+# configuration sends github.com over SSH, which needs the account that this person does not have.
 const USES = [
   "test -L ~/.config/git/config || test -L ~/.config/git",
   "doas sh ~/usr/host/alpine/verify.sh server",
@@ -27,7 +28,7 @@ const USES = [
   "python3 -c 'import ssl, sqlite3, lzma; print(ssl.OPENSSL_VERSION)' && uv venv -q --clear /tmp/venv && /tmp/venv/bin/python -c 'print(1)'",
   "tmux new-session -d -s x200 'sleep 60' && tmux list-sessions && tmux kill-session -t x200",
   "printf 'int main(void) { return 0; }' > /tmp/one.c && clang -o /tmp/one /tmp/one.c && /tmp/one",
-  "rm -rf /tmp/clone && git clone -q https://github.com/laputa-systems/buildlib /tmp/clone && git -C /tmp/clone fsck",
+  "rm -rf /tmp/clone && GIT_CONFIG_GLOBAL=/dev/null git clone -q https://github.com/laputa-systems/buildlib /tmp/clone && git -C /tmp/clone fsck",
   "cd /tmp/clone && git commit -q --allow-empty -m 'fix(test): accept a good subject'",
   "cd /tmp/clone && ! git commit -q --allow-empty -m 'Bad subject.'",
   "ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new git@github.com 2>&1 | grep 'Permission denied (publickey)'",
@@ -35,7 +36,7 @@ const USES = [
 # What a processor that cannot run it must not get, as programs or as their libraries.
 const OMITTED = ["bun", "bunx", "opencode", "codex", "claude", "devin", "pi", "omp", "fx", "agy", "node", "libJavaScriptCore*", "libjsc*"]
 # Every file and link of the home and what it holds, without what programs keep for themselves.
-const HOME_STATE = "cd && find . -xdev ! -path './.cache/*' ! -path './.local/state/*' ! -path './usr/.git/*' \\( -type f -o -type l \\) -exec stat -c '%n %s %Y %a %N' {} + | sort"
+const HOME_STATE = "cd && find . -xdev ! -path './.cache/*' ! -path './.local/state/*' ! -path './usr/.git/*' \\( -type f -o -type l \\) -exec stat -c '%n %s %Y %a %N' {} + | sort > /tmp/home"
 
 # REVISION is empty for what is published, or what the guest finds in ~/usr, with its setup.sh.
 type Test = {rig: guest.Rig, revision: Str}
@@ -306,9 +307,9 @@ proc enjoy(test: Test) -> Result[Unit, Error] {
   for command in USES { let _ = by_ssh(rig, command)? }
   let _ = by_ssh(rig, "cd ~/usr && sh sync")?
   let _ = by_ssh(rig, "cd ~/usr && sh sync doctor")?
-  let before = by_ssh(rig, HOME_STATE)?
+  let _ = by_ssh(rig, f"{HOME_STATE}.before")?
   let _ = by_ssh(rig, "cd ~/usr && sh sync")?
-  if by_ssh(rig, HOME_STATE)? != before { return Err(failed("a repeated sync changed the home")) }
+  let _ = by_ssh(rig, f"{HOME_STATE}.after && diff /tmp/home.before /tmp/home.after")?
   guest.must(rig, "ip link set eth0 down && ! wget -q -T 5 -O /dev/null https://github.com")?
   guest.must(rig, "su -l josh -c 'cd ~/usr && sh sync' > /tmp/offline.log 2>&1 || { cat /tmp/offline.log; false; }", 60 * MINUTE)?
   let names = [f"-name '{name}'" for name in OMITTED].join(" -o ")
