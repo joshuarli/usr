@@ -86,8 +86,178 @@ github_login() {
 
 installed_mode() { cat /etc/home/install-mode; }
 
+STEPS='tailscale github containers tools'
+
+have_tty() { [ -r /dev/tty ] && [ -t 2 ]; }
+
+mode_steps() {
+    case $1 in
+    control-plane) printf 'tailscale\n' ;;
+    *) printf 'tailscale\ngithub\ncontainers\ntools\n' ;;
+    esac
+}
+
+step_description() {
+    case $1 in
+    tailscale) printf 'register this host with Tailscale and enable Tailscale SSH' ;;
+    github) printf 'create ~/.ssh/github and log in to GitHub to upload its public key' ;;
+    containers) printf 'install and enable the ctrs container engine' ;;
+    tools) printf 'install the sync tool set' ;;
+    esac
+}
+
+validate_setup_skip() {
+    for name in $1; do
+        case " $STEPS " in
+        *" $name "*) ;;
+        *) die "unknown optional step $name; SETUP_SKIP chooses from: $STEPS" ;;
+        esac
+    done
+}
+
+read_recorded_skips() {
+    if [ -r /etc/home/skip ]; then tr '\n' ' ' </etc/home/skip; fi
+}
+
+in_skip() {
+    case " ${resolved_skip:-} " in
+    *" $1 "*) return 0 ;;
+    *) return 1 ;;
+    esac
+}
+
+ask_yes_no() {
+    default=$3
+    if [ "$default" = y ]; then hint='[Y/n]'; else hint='[y/N]'; fi
+    while :; do
+        answer=$(tty_prompt "$1: $2 $hint: ") || die "no answer for $1"
+        case $answer in
+        '') printf '%s\n' "$default"; return 0 ;;
+        y | Y | yes | YES) printf 'y\n'; return 0 ;;
+        n | N | no | NO) printf 'n\n'; return 0 ;;
+        *) printf 'setup: answer y or n for %s\n' "$1" >&2 ;;
+        esac
+    done
+}
+
+## Resolve the user name once: USER_NAME when set, otherwise the answer on a
+## terminal, otherwise josh. Only an answer or a set value is passed on.
+resolve_user() {
+    resolved_user=${USER_NAME:-}
+    pass_user=false
+    if [ -n "$resolved_user" ]; then
+        pass_user=true
+    elif have_tty; then
+        resolved_user=$(tty_prompt 'user name [josh]: ') || die 'no answer'
+        if [ -n "$resolved_user" ]; then pass_user=true; else resolved_user=josh; fi
+    else
+        resolved_user=josh
+    fi
+}
+
+## Resolve the install type once: INSTALL_MODE when set, otherwise the answer on
+## a terminal, otherwise the recorded mode or server.
+resolve_mode() {
+    resolved_mode=${INSTALL_MODE:-}
+    pass_mode=false
+    if [ -n "$resolved_mode" ]; then
+        case $resolved_mode in
+        server | desktop | control-plane) ;;
+        *) die "INSTALL_MODE must be server, desktop or control-plane, not $resolved_mode" ;;
+        esac
+        pass_mode=true
+        return 0
+    fi
+    default=server
+    recorded=$(installed_mode 2>/dev/null || true)
+    case $recorded in
+    server | desktop | control-plane) default=$recorded ;;
+    esac
+    if have_tty; then
+        answer=$(tty_prompt "install type, server or desktop [$default]: ") || die 'no answer'
+        case $answer in
+        '') resolved_mode=$default ;;
+        s | server) resolved_mode=server ;;
+        d | desktop) resolved_mode=desktop ;;
+        *) die "INSTALL_MODE must be server or desktop, not $answer" ;;
+        esac
+        pass_mode=true
+    else
+        resolved_mode=$default
+    fi
+}
+
+warn_credentials() {
+    if [ -z "${TS_AUTHKEY:-}" ] && [ -z "${GH_TOKEN:-}" ]; then return 0; fi
+    if [ -n "${TS_AUTHKEY:-}" ]; then
+        say 'TS_AUTHKEY cannot survive the restart; the Tailscale device login appears on the console instead'
+    fi
+    if [ -n "${GH_TOKEN:-}" ]; then
+        say 'GH_TOKEN cannot survive the restart; the GitHub device login appears on the console instead'
+    fi
+    SETUP_CREDENTIALS_NOTED=1
+    export SETUP_CREDENTIALS_NOTED
+}
+
+live_partition() {
+    case $1 in
+    *[0-9]) printf '%sp%s\n' "$1" "$2" ;;
+    *) printf '%s%s\n' "$1" "$2" ;;
+    esac
+}
+
+live_repositories() {
+    mirror=${ALPINE_MIRROR:-https://dl-cdn.alpinelinux.org/alpine}
+    as_root sh -c "printf '%s\n' '$mirror/edge/main' '$mirror/edge/community' > /etc/apk/repositories" || return 1
+    as_root apk update --quiet || return 1
+}
+
+unmount_live_target() {
+    mnt=$1
+    if [ -d /sys/firmware/efi ]; then
+        umount "$mnt/boot/efi" 2>/dev/null || true
+    else
+        umount "$mnt/boot" 2>/dev/null || true
+    fi
+    umount "$mnt" 2>/dev/null || true
+    rmdir "$mnt" 2>/dev/null || true
+}
+
+## Resolve the optional steps once: SETUP_SKIP when set, otherwise y/n answers on
+## a terminal with the recorded answer as the default, otherwise the recorded answer.
+resolve_skips() {
+    steps=$(mode_steps "$resolved_mode")
+    recorded=$(read_recorded_skips)
+    if [ -n "${SETUP_SKIP+x}" ]; then
+        validate_setup_skip "$SETUP_SKIP"
+        resolved_skip=$SETUP_SKIP
+        return 0
+    fi
+    skipped=
+    if have_tty; then
+        for step in $steps; do
+            case " $recorded " in
+            *" $step "*) default=n ;;
+            *) default=y ;;
+            esac
+            answer=$(ask_yes_no "$step" "$(step_description "$step")" "$default") || exit 1
+            [ "$answer" = y ] || skipped="$skipped $step"
+        done
+    else
+        for step in $steps; do
+            case " $recorded " in
+            *" $step "*) skipped="$skipped $step" ;;
+            esac
+        done
+    fi
+    resolved_skip=
+    for step in $skipped; do
+        resolved_skip="${resolved_skip:+$resolved_skip }$step"
+    done
+}
+
 setup_github_ssh_key() {
-    setup_user=${USER_NAME:-josh}
+    setup_user=${resolved_user:-${USER_NAME:-josh}}
     setup_entry=$(getent passwd "$setup_user") || die "no such user: $setup_user"
     setup_uid=$(printf '%s\n' "$setup_entry" | cut -d: -f3)
     setup_home=$(printf '%s\n' "$setup_entry" | cut -d: -f6)
@@ -157,6 +327,9 @@ setup_from_live_iso() {
     *) die 'installation not confirmed' ;;
     esac
     mirror=${ALPINE_MIRROR:-https://dl-cdn.alpinelinux.org/alpine}
+    resolve_user
+    resolve_mode
+    resolve_skips
     say "installing Alpine edge on $disk (XFS root, reflinks)"
     if [ -n "${SETUP_ALPINE_FILE:-}" ]; then
         as_root env \
@@ -165,7 +338,7 @@ setup_from_live_iso() {
             APKREPOSOPTS="$mirror/edge/main $mirror/edge/community" \
             DISKOPTS="-m sys -k stable $disk" \
             ERASE_DISKS="$disk" \
-            setup-alpine -f "$SETUP_ALPINE_FILE" </dev/tty
+            setup-alpine -f "$SETUP_ALPINE_FILE" </dev/tty || die 'setup-alpine failed'
     else
         as_root env \
             ROOTFS=xfs \
@@ -173,9 +346,82 @@ setup_from_live_iso() {
             APKREPOSOPTS="$mirror/edge/main $mirror/edge/community" \
             DISKOPTS="-m sys -k stable $disk" \
             ERASE_DISKS="$disk" \
-            setup-alpine </dev/tty
+            USEROPTS="-a -f $resolved_user $resolved_user" \
+            setup-alpine </dev/tty || die 'setup-alpine failed'
     fi
-    say 'installation complete; reboot into the installed system, then rerun setup.sh to provision'
+    if ! live_continuation "$disk"; then
+        die 'installation complete, but the usr checkout or continuation could not be installed; the installed system is bootable: reboot, log in and run setup.sh by hand'
+    fi
+}
+
+## Mount the installed system, place the usr checkout in the user's home, record
+## the installed boundary and its service there, then restart.
+live_continuation() {
+    disk=$1
+    mnt=/run/usr-setup-target
+    root_part=$(live_partition "$disk" 3)
+    boot_part=$(live_partition "$disk" 1)
+    live_repositories || return 1
+    command -v git >/dev/null 2>&1 || as_root apk add --quiet git || return 1
+    rm -rf "$mnt" 2>/dev/null || true
+    mkdir -p "$mnt" || return 1
+    chmod 700 "$mnt" || return 1
+    mount -t xfs "$root_part" "$mnt" || { unmount_live_target "$mnt"; return 1; }
+    if [ -d /sys/firmware/efi ]; then
+        mkdir -p "$mnt/boot/efi" || { unmount_live_target "$mnt"; return 1; }
+        mount -t vfat "$boot_part" "$mnt/boot/efi" || { unmount_live_target "$mnt"; return 1; }
+    else
+        mkdir -p "$mnt/boot" || { unmount_live_target "$mnt"; return 1; }
+        mount -t ext4 "$boot_part" "$mnt/boot" || { unmount_live_target "$mnt"; return 1; }
+    fi
+    entry=$(awk -F: -v u="$resolved_user" '$1 == u { print $3 ":" $4 ":" $6; exit }' "$mnt/etc/passwd" 2>/dev/null) || entry=
+    if [ -z "$entry" ]; then
+        unmount_live_target "$mnt"
+        return 1
+    fi
+    uid=${entry%%:*}
+    rest=${entry#*:}
+    gid=${rest%%:*}
+    home=${rest#*:}
+    if [ ! -d "$mnt$home" ]; then
+        unmount_live_target "$mnt"
+        return 1
+    fi
+    checkout_home="$home/usr"
+    target="$mnt$checkout_home"
+    if [ -e "$target" ]; then
+        unmount_live_target "$mnt"
+        return 1
+    fi
+    if ! git clone --quiet "${USR_URL:-$usr_url}" "$target"; then
+        unmount_live_target "$mnt"
+        return 1
+    fi
+    if ! git -C "$target" remote set-url origin "$usr_url"; then
+        unmount_live_target "$mnt"
+        return 1
+    fi
+    if ! chown -R "$uid:$gid" "$target"; then
+        unmount_live_target "$mnt"
+        return 1
+    fi
+    revision=$(git -C "$target" rev-parse HEAD 2>/dev/null) || {
+        unmount_live_target "$mnt"
+        return 1
+    }
+    warn_credentials
+    if as_root env \
+        USER_NAME="$resolved_user" \
+        INSTALL_MODE="$resolved_mode" \
+        SETUP_SKIP="${resolved_skip:-}" \
+        SETUP_CHECKOUT="$checkout_home" \
+        SETUP_REVISION="$revision" \
+        SETUP_CREDENTIALS_NOTED="${SETUP_CREDENTIALS_NOTED:-}" \
+        sh "$target/host/alpine/continue.sh" next installed "$mnt"; then
+        return 0
+    fi
+    unmount_live_target "$mnt"
+    return 1
 }
 
 ensure_edge() {
@@ -251,7 +497,7 @@ ensure_checkout() {
     checkout_user=
     checkout_home=${HOME:-}
     if [ "$(id -u)" -eq 0 ]; then
-        checkout_user=${USER_NAME:-josh}
+        checkout_user=${resolved_user:-${USER_NAME:-josh}}
         checkout_entry=$(getent passwd "$checkout_user") ||
             die "user $checkout_user does not exist; create it with setup-user -a $checkout_user, or set USER_NAME"
         checkout_home=$(printf '%s\n' "$checkout_entry" | cut -d: -f6)
@@ -272,46 +518,90 @@ ensure_checkout() {
             checkout_git "git clone '$usr_url' '$dest'" || die "could not clone $usr_url to $dest"
         fi
     fi
-    checkout_git "cd '$dest' && git pull --ff-only" || die "could not update $dest; pull it by hand"
+    if [ "${SETUP_CONTINUING:-}" != 1 ]; then
+        checkout_git "cd '$dest' && git pull --ff-only" || die "could not update $dest; pull it by hand"
+    fi
+}
+
+checkout_revision() {
+    checkout_git "cd '$dest' && git rev-parse HEAD" || die "could not read the revision of $dest"
+}
+
+next_boundary() {
+    phase=$1
+    root=${2:-/}
+    if [ "${SETUP_CONTINUING:-}" = 1 ] && [ "${SETUP_CONTINUING_PHASE:-}" = "$phase" ]; then
+        die "the $phase boundary already ran before this restart; not restarting into it again"
+    fi
+    revision=${SETUP_REVISION:-}
+    [ -n "$revision" ] || revision=$(checkout_revision)
+    warn_credentials
+    as_root env \
+        USER_NAME="$resolved_user" \
+        INSTALL_MODE="$resolved_mode" \
+        SETUP_SKIP="${resolved_skip:-}" \
+        SETUP_CHECKOUT="$dest" \
+        SETUP_REVISION="$revision" \
+        SETUP_CREDENTIALS_NOTED="${SETUP_CREDENTIALS_NOTED:-}" \
+        sh "$dest/host/alpine/continue.sh" next "$phase" "$root"
 }
 
 setup_alpine() {
+    resolve_user
+    resolve_mode
+    resolve_skips
     require_xfs_root
     if [ "$converting" = true ]; then
+        if [ "${SETUP_CONTINUING:-}" = 1 ] && [ "${SETUP_CONTINUING_PHASE:-}" = converted ]; then
+            die 'the converted boundary already ran before this restart; not restarting into it again'
+        fi
         ensure_checkout
-        as_root sh "$dest/host/alpine/xfs-root.sh" stage </dev/null || die 'the root was not converted'
-        say 'reboot to convert the root to XFS, then rerun setup.sh to provision'
+        revision=$(checkout_revision)
+        warn_credentials
+        as_root env \
+            USER_NAME="$resolved_user" \
+            INSTALL_MODE="$resolved_mode" \
+            SETUP_SKIP="${resolved_skip:-}" \
+            SETUP_CHECKOUT="$dest" \
+            SETUP_REVISION="$revision" \
+            SETUP_CREDENTIALS_NOTED="${SETUP_CREDENTIALS_NOTED:-}" \
+            sh "$dest/host/alpine/xfs-root.sh" stage </dev/null || die 'the root was not converted'
         return 0
     fi
+    ensure_checkout
     ensure_edge
     if [ "$converted" = true ]; then
-        say 'reboot into Alpine edge, then rerun setup.sh to provision'
+        next_boundary edge /
         return 0
     fi
 
-    ensure_checkout
     as_root sh "$dest/host/alpine/xfs-root.sh" finish </dev/null || die 'could not finish the conversion to XFS'
 
     say 'provisioning Alpine'
-    if [ -z "${TS_AUTHKEY:-}" ] && [ -t 2 ]; then
+    if [ -z "${TS_AUTHKEY:-}" ] && [ -t 2 ] && ! in_skip tailscale; then
         say 'if Tailscale needs authorization, open the device URL printed during provisioning'
     fi
     set --
-    for name in USER_NAME INSTALL_MODE; do
-        eval "value=\${$name:-}"
-        [ -z "$value" ] || set -- "$@" "$name=$value"
-    done
+    if [ "$pass_user" = true ]; then set -- "$@" "USER_NAME=$resolved_user"; fi
+    if [ "$pass_mode" = true ]; then set -- "$@" "INSTALL_MODE=$resolved_mode"; fi
+    set -- "$@" "SETUP_SKIP=${resolved_skip:-}"
     if [ -n "${TS_AUTHKEY:-}" ]; then
         printf '%s\n' "$TS_AUTHKEY" | as_root env "$@" sh -c 'IFS= read -r TS_AUTHKEY; export TS_AUTHKEY; exec sh "$1" </dev/null' sh "$dest/host/alpine/install.sh"
     else
         as_root env "$@" sh "$dest/host/alpine/install.sh" </dev/null
     fi
-    [ "$(installed_mode)" = control-plane ] || setup_github_ssh_key
-    [ "$converted" = false ] || say 'reboot to finish the edge upgrade'
+    if [ "${resolved_mode:-server}" != control-plane ] && ! in_skip github; then
+        setup_github_ssh_key
+    fi
 }
 
 case $os_id in
 alpine)
+    if [ -n "${SETUP_SKIP+x}" ]; then validate_setup_skip "$SETUP_SKIP"; fi
+    case "${INSTALL_MODE:-}" in
+    '' | server | desktop | control-plane) ;;
+    *) die "INSTALL_MODE must be server, desktop or control-plane, not $INSTALL_MODE" ;;
+    esac
     if [ "$(rootfs_type)" = tmpfs ]; then
         setup_from_live_iso
     else

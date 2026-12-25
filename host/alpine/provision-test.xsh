@@ -70,7 +70,7 @@ proc context(rig: Rig, root: Str, mode: Str, arch: Str) -> Result[prov_sys.Conte
   let me = unix.id()?
   Ok(prov_sys.Context(mode: mode, user: prov_sys.Account(name: "josh", uid: 1000, gid: 1000, home: p"/home/josh"), arch: arch,
                       cpu: tuning.parse_cpuinfo(arch, facts), authkey: "", root: root, usr: rig.usr, here: rig.here,
-                      owner_uid: me.uid, owner_gid: me.gid, pause: 0ms))
+                      owner_uid: me.uid, owner_gid: me.gid, pause: 0ms, skipped: []))
 }
 
 proc host_for(rig: Rig, box: Sand, name: Str) -> Result[prov_cli.Host, Error] {
@@ -248,7 +248,7 @@ proc git(dir: Str, args: List[Str]) -> Result[Unit, Error] {
 
 proc rebased(c: prov_sys.Context, usr: Str, here: Str, uid: Int, gid: Int) -> prov_sys.Context {
   prov_sys.Context(mode: c.mode, user: c.user, arch: c.arch, cpu: c.cpu, authkey: c.authkey, root: c.root, usr: usr, here: here,
-                   owner_uid: uid, owner_gid: gid, pause: c.pause)
+                   owner_uid: uid, owner_gid: gid, pause: c.pause, skipped: c.skipped)
 }
 
 proc isolated(rig: Rig, box: Sand, mode: Str, arch: Str) -> Result[prov_sys.Context, Error] {
@@ -382,7 +382,7 @@ proc tool_launchers(rig: Rig) -> Result[Unit, Error] {
   fp"{home}/.local/bin".mkdir(parents: true)?
   let c = context(rig, box.root, "server", "x86_64")?
   let ctx = prov_sys.Context(mode: c.mode, user: prov_sys.Account(name: "fixture", uid: me.uid, gid: me.gid, home: home), arch: c.arch,
-                             cpu: c.cpu, authkey: "", root: c.root, usr: rig.usr, here: rig.here, owner_uid: me.uid, owner_gid: me.gid, pause: 0ms)
+                             cpu: c.cpu, authkey: "", root: c.root, usr: rig.usr, here: rig.here, owner_uid: me.uid, owner_gid: me.gid, pause: 0ms, skipped: [])
   fake_su(box)?
   let silent = fp"{box.dir}/silent-sh"
   silent.mkdir()?
@@ -1462,7 +1462,7 @@ proc auth_key_handling(rig: Rig) -> Result[Unit, Error] {
 
   let ts = sand(rig, "ts")?
   let keyed = prov_sys.Context(mode: c.mode, user: c.user, arch: c.arch, cpu: c.cpu, authkey: KEY, root: ts.root, usr: c.usr, here: c.here,
-                               owner_uid: c.owner_uid, owner_gid: c.owner_gid, pause: 0ms)
+                               owner_uid: c.owner_uid, owner_gid: c.owner_gid, pause: 0ms, skipped: [])
   let calls = fp"{ts.dir}/calls"
   let seen = fp"{ts.dir}/seen"
   fake(ts, "rc-update", "if [ \"$1\" = show ]; then echo tailscale; fi\nexit 0\n")?
@@ -1600,6 +1600,96 @@ proc graph_validation() -> Result[Unit, Error] {
   Ok()
 }
 
+proc with_skipped(c: prov_sys.Context, skipped: List[Str]) -> prov_sys.Context {
+  prov_sys.Context(mode: c.mode, user: c.user, arch: c.arch, cpu: c.cpu, authkey: c.authkey, root: c.root, usr: c.usr, here: c.here,
+                   owner_uid: c.owner_uid, owner_gid: c.owner_gid, pause: c.pause, skipped: skipped)
+}
+
+proc graph_with_skips(rig: Rig, mode: Str, skipped: List[Str]) -> Result[List[Str], Error] {
+  let c = context(rig, rig.scratch, mode, "x86_64")?
+  let tasks = prov_tasks.graph(with_skipped(c, skipped))?
+  dag.validate(tasks)?
+  Ok([t.name for t in tasks])
+}
+
+proc optional_steps(rig: Rig) -> Result[Unit, Error] {
+  for mode in prov_sys.MODES {
+    let base = graph_with_skips(rig, mode, [])?
+    for step in prov_tasks.STEPS {
+      let names = graph_with_skips(rig, mode, [step])?
+      let removed = [name for name in prov_tasks.skipped_tasks([step]) if name in base]
+      same_list(f"the {mode} tasks when {step} is skipped", names, [name for name in base if name not in removed])?
+      if !prov_tasks.mode_has_step(mode, step) { same_list(f"the {mode} tasks when it has no {step}", names, base)? }
+      let c = with_skipped(context(rig, rig.scratch, mode, "x86_64")?, [step])
+      let lines = prov_tasks.left_out(c)?
+      let shown = [line for line in lines if line.name == step and line.state == "skipped"]
+      if prov_tasks.mode_has_step(mode, step) {
+        let called = [line.name for line in lines].join(", ")
+        expect(shown.len() == 1, f"{mode} skipping {step} is not reported skipped: {called}")
+        contains(f"the {mode} report for {step}", shown[0].detail, "add")?
+      } else {
+        expect(shown.is_empty(), f"{mode} reports skipped {step}, which it never had")?
+      }
+    }
+    let all = graph_with_skips(rig, mode, prov_tasks.STEPS)?
+    var removed: List[Str] = []
+    for step in prov_tasks.STEPS {
+      for name in prov_tasks.skipped_tasks([step]) { if name in base and name not in removed { removed += [name] } }
+    }
+    same_list(f"the {mode} tasks when every step is skipped", all, [name for name in base if name not in removed])?
+  }
+  print "ok: every optional step removes only its tasks in each mode, and nothing changes when none is skipped"
+
+  for mode in ["server", "desktop"] {
+    let box = sand(rig, f"optional-checks-{mode}")?
+    fake(box, "su", "echo ffmpeg nodejs player\n")?
+    let c = context(rig, box.root, mode, "x86_64")?
+    let full = env (path_with(box)?) { [check.label for check in prov_tasks.checks(c)?] }?
+    let cut = env (path_with(box)?) { [check.label for check in prov_tasks.checks(with_skipped(c, ["tools"]))?] }?
+    var tool_checks = ["ffmpeg reports version", "node runs"]
+    if mode == "desktop" { tool_checks += ["player reports version"] }
+    for label in tool_checks {
+      expect(label in full, f"{mode} lacks the tool check {label}")?
+      expect(label not in cut, f"{mode} skipped tools but checks {label}")?
+    }
+  }
+  print "ok: skipping tools removes its checks in every mode that has them"
+
+  let box = sand(rig, "optional-record")?
+  let c = with_skipped(context(rig, box.root, "server", "x86_64")?, ["github", "tailscale"])
+  let task = [t for t in prov_tasks.graph(c)? if t.name == "install-mode"][0]
+  same("recording the skipped steps", prov_tasks.run_graph(c, [task], 1)?[0].state, "applied")?
+  let recorded = fp"{box.root}/etc/home/skip"
+  same("the recorded skip file", recorded.read_text()?, "tailscale\ngithub\n")?
+  same("a rerun with the same steps", prov_tasks.run_graph(c, [task], 1)?[0].state, "current")?
+  let open = with_skipped(context(rig, box.root, "server", "x86_64")?, [])
+  same("a rerun that skips nothing", prov_tasks.run_graph(open, [task], 1)?[0].state, "applied")?
+  same("the emptied skip file", recorded.read_text()?, "")?
+  expect(prov_cli.skipped_summary(c) == "skipped optional steps: tailscale github; add them later by rerunning setup.sh and answering y for them",
+         f"the skip report: {prov_cli.skipped_summary(c)}")?
+  print "ok: the provisioner records the skipped steps and reports how to add them later"
+
+  let rules = sand(rig, "optional-recorded")?
+  put(rules, "/etc/home/skip", "tailscale\n")?
+  let host = host_for(rig, rules, "optional-recorded")?
+  same_list("the recorded answer as the default", prov_cli.resolve_skips(host, "server", false)?, ["tailscale"])?
+  expect(env ({SETUP_SKIP: ""}) { prov_cli.resolve_skips(host, "server", false)? }? == [], "SETUP_SKIP empty must decline nothing")?
+  same_list("SETUP_SKIP set", env ({SETUP_SKIP: "github"}) { prov_cli.resolve_skips(host, "server", false)? }?, ["github"])?
+  let refused = env ({SETUP_SKIP: "tailscale nope"}) { prov_cli.resolve_skips(host, "server", false) }?
+  match refused {
+    Ok(_) => { return Err(TestError.Failed("an unknown optional step was accepted")) }
+    Err(failure) => contains("an unknown optional step rejection", failure.message, "unknown optional step nope")?
+  }
+  let declined_c = with_skipped(context(rig, rules.root, "server", "x86_64")?, ["github", "containers", "tailscale", "tools"])
+  let planned = [line.name for line in prov_cli.plan_lines(declined_c, prov_tasks.graph(declined_c)?)?]
+  for name in ["github-key", "ctrs", "tailscale", "tools", "bridge"] {
+    expect(name not in planned, f"plan still plans {name} when its step is skipped")?
+  }
+  expect("github" in [line.name for line in prov_tasks.left_out(declined_c)? if line.state == "skipped"], "plan does not report the skipped steps")?
+  print "ok: plan and verify leave out the tasks of skipped steps and refuse an unknown name"
+  Ok()
+}
+
 proc note(failures: List[Str], name: Str, outcome: Result[Unit, Error]) -> List[Str] {
   match outcome {
     Ok(_) => failures
@@ -1644,6 +1734,7 @@ proc suite(rig: Rig) -> Result[List[Str], Error] {
   failed = note(failed, "launcher install", launcher_install(rig))
   failed = note(failed, "reserving control plane", reserving_control_plane(rig))
   failed = note(failed, "ctrs protection", ctrs_protection(rig))
+  failed = note(failed, "optional steps", optional_steps(rig))
   failed = note(failed, "user default", user_default(rig))
   failed = note(failed, "auth key handling", auth_key_handling(rig))
   Ok(failed)

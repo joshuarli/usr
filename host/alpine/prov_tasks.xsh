@@ -24,6 +24,20 @@ type HostRegistry = {hosts: List[HostLimits]}
 type LauncherPin = {schema: Int, tag: Str, target: Str, sha256: Str}
 type Update = {missing: List[Str], content: Str}
 
+## The optional steps an operator may decline, in the order they are offered. The graph is the only place that maps them to tasks.
+export const STEPS = ["tailscale", "github", "containers", "tools"]
+const STEP_DESCRIPTIONS: Map[Str] = {
+  tailscale: "register this host with Tailscale and enable Tailscale SSH",
+  github: "create ~/.ssh/github and log in to GitHub to upload its public key",
+  containers: "install and enable the ctrs container engine",
+  tools: "install the sync tool set",
+}
+const STEP_TASKS: Map[List[Str]] = {
+  tailscale: ["tailscale"],
+  github: ["github-key"],
+  containers: ["ctrs"],
+  tools: ["tools", "bridge"],
+}
 const MODULES = ["tun", "tcp_bbr"]
 const CTRS_DATA_DIR = "/var/lib/ctrs"
 const LAUNCHER = "/usr/local/bin/smolrunners-launcher"
@@ -43,6 +57,58 @@ const NEEDS_V3 = [
 
 proc fail(message: Str) -> Result[Unit, Error] {
   Err(prov_sys.ProvisionError.Runtime(message))
+}
+
+## Whether a mode offers an optional step.
+export pure mode_has_step(mode: Str, step: Str) -> Bool {
+  step in STEPS and (step == "tailscale" or mode != "control-plane")
+}
+
+## The optional steps a mode offers, in the order they are asked.
+export pure steps_for_mode(mode: Str) -> List[Str] {
+  [step for step in STEPS if mode_has_step(mode, step)]
+}
+
+## What an optional step does, for its prompt and report.
+export pure step_description(step: Str) -> Str {
+  STEP_DESCRIPTIONS.get(step) ?? ""
+}
+
+pure skip_tokens(text: Str) -> List[Str] {
+  text.replace(",", with: " ").fields()
+}
+
+## The first name in SETUP_SKIP that is not an optional step, or an empty string.
+export pure unknown_step(text: Str) -> Str {
+  for step in skip_tokens(text) {
+    if step not in STEPS { return step }
+  }
+  ""
+}
+
+## The skipped steps in offer order, without duplicates.
+export pure normalize_skips(names: List[Str]) -> List[Str] {
+  [step for step in STEPS if step in names]
+}
+
+## The content of /etc/home/skip, deterministic for a set of skipped steps.
+export pure skip_text(names: List[Str]) -> Str {
+  let chosen = normalize_skips(names)
+  if chosen.is_empty() { "" } else { chosen.join("\n") + "\n" }
+}
+
+## The skipped steps a recorded /etc/home/skip names.
+export pure recorded_skips(text: Str) -> List[Str] {
+  normalize_skips([line.trim() for line in text.lines() if line.trim() != ""])
+}
+
+## The tasks a set of skipped steps removes from a graph.
+export pure skipped_tasks(skipped: List[Str]) -> List[Str] {
+  var names: List[Str] = []
+  for step in normalize_skips(skipped) {
+    for name in STEP_TASKS.get(step) ?? [] { names += [name] }
+  }
+  names
 }
 
 pure last_chars(text: Str, count: Int) -> Str {
@@ -475,14 +541,27 @@ pure install_mode_file(c: prov_sys.Context) -> prov_sys.Managed {
   rendered(c, "/etc/home/install-mode", 0o644, f"{c.mode}\n")
 }
 
+pure skip_file(c: prov_sys.Context) -> prov_sys.Managed {
+  rendered(c, "/etc/home/skip", 0o644, skip_text(c.skipped))
+}
+
 proc install_mode_probe(c: prov_sys.Context) -> Result[prov_sys.Probe, Error] {
   let file = install_mode_file(c)
+  let result = prov_sys.managed_probe(c, file)?
+  var mode_probe = prov_sys.Probe(current: result.current, detail: if result.current { f"{file.path} records {c.mode}" } else { result.detail }, conflict: result.conflict)
   if prov_sys.is_plain_file(file.path)? {
     let recorded = (prov_sys.read_text(file.path)? ?? "").trim()
-    if recorded != c.mode { return Ok(prov_sys.verdict(false, f"{file.path} records {recorded}, not {c.mode}")) }
+    if recorded != c.mode { mode_probe = prov_sys.verdict(false, f"{file.path} records {recorded}, not {c.mode}") }
   }
-  let result = prov_sys.managed_probe(c, file)?
-  Ok(prov_sys.Probe(current: result.current, detail: if result.current { f"{file.path} records {c.mode}" } else { result.detail }, conflict: result.conflict))
+  let skip_managed = skip_file(c)
+  var skip_probe = prov_sys.managed_probe(c, skip_managed)?
+  if skip_probe.conflict and prov_sys.is_plain_file(skip_managed.path)? {
+    let text = prov_sys.text_or_empty(skip_managed.path)?
+    if unknown_step(text) == "" {
+      skip_probe = prov_sys.verdict(false, f"{skip_managed.path} records {skip_tokens(text).join(" ")}")
+    }
+  }
+  Ok(prov_sys.combined([mode_probe, skip_probe]))
 }
 
 proc dotfiles_probe(c: prov_sys.Context) -> Result[prov_sys.Probe, Error] {
@@ -1020,7 +1099,10 @@ export proc apply_of(c: prov_sys.Context, t: dag.Task) -> Result[Unit, Error] {
     "launcher" => launcher_apply(c)
     "clang-config" => clang_apply(c)
     "mold-link" => mold_apply(c)
-    "install-mode" => prov_sys.managed_apply(c, install_mode_file(c))
+    "install-mode" => {
+      prov_sys.managed_apply(c, install_mode_file(c))?
+      prov_sys.managed_apply(c, skip_file(c))
+    }
     "dotfiles" => {
       let _ = prov_sys.as_user(c, sync_cmd(c, "links", false))?
       Ok()
@@ -1152,8 +1234,11 @@ pure managed_task(name: Str, needs: List[Str], location: Str, mode: Int, source:
 
 ## The tasks a CPU older than x86-64-v3 leaves out of a mode, one skipped line each.
 export proc left_out(c: prov_sys.Context) -> Result[List[sync_report.TaskLine], Error] {
-  return Ok([]) when c.mode == "control-plane" or !sync_net.portable()?
-  Ok([sync_report.TaskLine(name: row[0], state: "skipped", detail: f"this CPU is older than x86-64-v3: {row[1]}")
+  let declined = [step for step in c.skipped if mode_has_step(c.mode, step)]
+  var lines = [sync_report.TaskLine(name: step, state: "skipped", detail: "skipped optional step; add it later by rerunning setup.sh and answering y for it")
+               for step in declined]
+  if c.mode == "control-plane" or !sync_net.portable()? { return Ok(lines) }
+  Ok(lines + [sync_report.TaskLine(name: row[0], state: "skipped", detail: f"this CPU is older than x86-64-v3: {row[1]}")
       for row in NEEDS_V3 if c.mode == "desktop" or row[0] in DEVELOPMENT])
 }
 
@@ -1206,8 +1291,12 @@ export proc graph(c: prov_sys.Context) -> Result[List[dag.Task], Error] {
     let omitted = [row[0] for row in NEEDS_V3]
     tasks = [dag.needing(t, [need for need in t.needs if need not in omitted]) for t in tasks if t.name not in omitted]
   }
+  let omitted = skipped_tasks(c.skipped)
+  if !omitted.is_empty() {
+    tasks = [dag.needing(t, [need for need in t.needs if need not in omitted]) for t in tasks if t.name not in omitted]
+  }
   let others = [t.name for t in tasks]
-  tasks += [dag.task("tailscale", others, "tailscale", [])]
+  if "tailscale" not in omitted { tasks += [dag.task("tailscale", others, "tailscale", [])] }
   Ok(tasks)
 }
 
@@ -1258,7 +1347,8 @@ export proc checks(c: prov_sys.Context) -> Result[List[Check], Error] {
   if portable {
     for name in ["fd", "rg", "git", "gh", "sshd", "less"] { found += [check_of(f"{name} installed", "command", name)] }
   }
-  let tools = prov_sys.as_user_capture(c, sync_cmd(c, "list", true))?.stdout.fields()
+  var tools: List[Str] = []
+  if "tools" not in c.skipped { tools = prov_sys.as_user_capture(c, sync_cmd(c, "list", true))?.stdout.fields() }
   if "ffmpeg" in tools {
     for name in ["ffmpeg", "ffprobe"] { found += [check_of(f"{name} reports version", "user-ok", f"'{home}/.local/bin/{name}' -version")] }
   }
