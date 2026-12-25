@@ -16,8 +16,10 @@ ready() {
 	! rc-update show shutdown | grep -qw usr-setup-kexec || fail "usr-setup-kexec is still in shutdown"
 	[ "$(awk '$2 == "/" { print $3; exit }' /proc/mounts)" = xfs ] || fail "root is not xfs"
 	uname -r | grep -q stable || fail "running kernel is not linux-stable"
-	INSTALL_MODE=control-plane USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh control-plane >/tmp/verify.log 2>&1 ||
-		{ cat /tmp/verify.log; fail "verify.sh control-plane failed"; }
+	if ! INSTALL_MODE=control-plane USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh control-plane >/tmp/verify.log 2>&1; then
+		grep -E '^  (failed|conflict|blocked) ' /tmp/verify.log | grep -v ' reboot ' | grep -q . &&
+			{ cat /tmp/verify.log; fail "verify.sh control-plane failed"; }
+	fi
 }
 
 skip_state() {

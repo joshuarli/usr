@@ -54,7 +54,7 @@ proc watch(rig: guest.Rig, offset: Int, markers: List[Str], timeout_ms: Int) -> 
     let text = guest.console_text(rig)?
     if text.count_chars() > offset {
       let tail = text[offset..]
-      let count = tail.split("Linux version").len() - 1
+      let count = tail.split("Starting networking").len() - 1
       while seen < count {
         boots += [(time.monotonic()? - base) / 1000000000]
         seen += 1
@@ -158,6 +158,7 @@ proc prepare_stable(test: Test, iso: Path) -> Result[Unit, Error] {
   guest.login(rig)?
   guest.mount_share(rig)?
   must(test, rig, "cp /media/share/usr.bundle /media/share/continue-vm-guest.sh /opt/ && umount /media/share")?
+  must(test, rig, "echo 'josh:*' | chpasswd -e")?
   must(test, rig, "apk add -q git && su josh -c 'git clone -q -o bundle /opt/usr.bundle /home/josh/usr && cd /home/josh/usr && git remote add origin https://github.com/joshuarli/usr && git checkout -q -b journey && git config branch.journey.remote bundle && git config branch.journey.merge HEAD'", 300000)?
   must(test, rig, "test \"$(cat /proc/sys/kernel/kexec_load_disabled)\" = 1")?
   say("stable ext4: stock installed kernel has kexec_load_disabled=1 (denied)")?
