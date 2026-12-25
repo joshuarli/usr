@@ -20,6 +20,10 @@ standing instructions. Release only when needed to deliver the verified fix.
 Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md
 OWNED_HELP
         exit 0 ;;
+    '') ;;
+    *)
+        printf 'ecount: unexpected argument: %s (try ecount -h)\n' "$1" >&2
+        exit 2 ;;
 esac
 set -e
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/ecount.XXXXXX")
