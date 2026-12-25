@@ -18,6 +18,7 @@ paths = [
   "/tools/subagent-bridge/src/worker_routes.xsh",
   "/tools/subagent-bridge/src/pi_child_guard.xsh",
   "/tools/subagent-bridge/src/pi_profile.xsh",
+  "/tools/api-launchers/pi_api_profile.xsh",
   "/harnesses.json",
   "/Makefile",
   "/lint",

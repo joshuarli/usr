@@ -169,7 +169,7 @@ No first-party TypeScript or JavaScript in usr except the adapters that a JavaSc
 - **The API launchers share one host (2026-12-25).** `tools/pi/codex-api.mjs` and its guard replace five files, 39 to 18 KB. `tools/api-launchers/pi_api_profile.xsh` now writes the settings, roles, model scope, prompts and guard policy that the JavaScript applies. The credential, the request guard and the terminal session stay in it, because Pi offers them only in its own process.
 - **Not ported:** the experiment that let an FX root start children of its own (`delegation`), which no production route used, and the pilot that ran the released FX binary against a loopback provider. Write the pilot in XSH before the next FX pin change; `spike.mjs` and `bridge-pilot.mjs` before this change are its reference.
 - **Rollout:** a server started before this change loses its owner commands once the checkout is updated, and one started before the CLI front loses its tools. Restart the harness sessions after the update.
-- **Next:** the test fixtures in `tools/pi/`, which hold scripted answers that XSH can serve, and `sdk-host.mjs`.
+- **Next:** the FX pilot below, and the XSH defect that can run a script's `main` twice.
 
 ## Campaign: Tool Call Fast Path
 

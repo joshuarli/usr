@@ -23,7 +23,8 @@ if env | grep -F -- "sk-fixture-only" >/dev/null; then exit 13; fi
 printf '%s\n' "tool environment proof"
 """
 
-type HttpRequest = {conn: TcpConnection, method: Str, target: Str, auth: Str, body: Any}
+## One request that a fixture model received.
+export type HttpRequest = {conn: TcpConnection, method: Str, target: Str, auth: Str, body: Any}
 type BatchRun = {exit_code: Int?, signal: Int?, stdout: Str, stderr: Str, events: List[Any], requests: List[Any]}
 type InteractiveRun = {exit_code: Int, stdout: Str, stderr: Str, raw: Str, requests: List[Any]}
 type TraceRequest = {url: Str, method: Str, body: Any}
@@ -52,79 +53,53 @@ proc parse_hex(text: Str) -> Result[Int, Error] {
   Ok(value)
 }
 
-proc decode_chunked(conn: TcpConnection, initial: Bytes) -> Result[Bytes, Error] {
-  var data = initial
+# The body of a chunked request, or null while part of it is missing.
+proc decode_chunked(data: Bytes) -> Result[Bytes?, Error] {
   var body = b""
   var offset = 0
-  while true {
-    var line_end = data.find(b"\r\n", offset)
-    while line_end == null {
-      let more = conn.recv(65536, timeout: 30s)?
-      if more.is_empty() { return Err(xsh_test.TestError.Failed("a chunked request ended early")) }
-      data = bytes.concat([data, more])
-      line_end = data.find(b"\r\n", offset)
-    }
-    let end = line_end ?? 0
-    let line = data[offset..end].utf8()?
-    let size = parse_hex(line.split(";")[0].trim())?
-    offset = end + 2
+  loop {
+    guard let line_end = data.find(b"\r\n", offset) else { return Ok(null) }
+    let size = parse_hex(data[offset..line_end].utf8()?.split(";")[0].trim())?
+    offset = line_end + 2
     if size == 0 { return Ok(body) }
-    while data.len() < offset + size + 2 {
-      let more = conn.recv(65536, timeout: 30s)?
-      if more.is_empty() { return Err(xsh_test.TestError.Failed("a chunked request ended early")) }
-      data = bytes.concat([data, more])
-    }
+    if data.len() < offset + size + 2 { return Ok(null) }
     body = bytes.concat([body, data[offset..offset + size]])
     offset += size + 2
   }
-  Err(xsh_test.TestError.Failed("a chunked request ended early"))
+}
+
+## The JSON request that DATA holds, or null while part of it is missing.
+export proc parsed_http(conn: TcpConnection, data: Bytes) -> Result[HttpRequest?, Error] {
+  guard let head_end = data.find(b"\r\n\r\n", 0) else { return Ok(null) }
+  let lines = data[..head_end].utf8()?.split("\r\n")
+  let first = lines[0].split(" ")
+  var auth = ""
+  var length = 0
+  var chunked = false
+  for line in lines[1..] {
+    let lower = line.lower()
+    if lower.starts_with("authorization:") { auth = line["authorization:".byte_len()..].trim() }
+    if lower.starts_with("content-length:") { length = lower["content-length:".byte_len()..].trim().parse_int()? }
+    if lower.starts_with("transfer-encoding:") and "chunked" in lower { chunked = true }
+  }
+  let rest = data[head_end + 4..]
+  let whole = if chunked { decode_chunked(rest)? } else if rest.len() < length { null } else { rest }
+  guard let body = whole else { return Ok(null) }
+  Ok(HttpRequest(conn:, method: first[0], target: if first.len() > 1 { first[1] } else { "" }, auth:, body: json.decode(body.utf8()?)?))
 }
 
 proc read_http(conn: TcpConnection) -> Result[HttpRequest, Error] {
-  var head = b""
-  while true {
-    let ends = regex.find_bytes("\\r\\n\\r\\n", head)?
-    if !ends.is_empty() {
-      let head_text = head[..ends[0].start].utf8()?
-      let lines = head_text.split("\r\n")
-      let first = lines[0].split(" ")
-      let method = if first.len() > 0 { first[0] } else { "" }
-      let target = if first.len() > 1 { first[1] } else { "" }
-      var auth = ""
-      var length = 0
-      var chunked = false
-      if lines.len() > 1 {
-        for line in lines[1..] {
-          let lower = line.lower()
-          if lower.starts_with("authorization:") { auth = line["authorization:".byte_len()..].trim() }
-          if lower.starts_with("content-length:") { length = lower["content-length:".byte_len()..].trim().parse_int()? }
-          if lower.starts_with("transfer-encoding:") and "chunked" in lower["transfer-encoding:".byte_len()..] { chunked = true }
-        }
-      }
-      let rest = head[ends[0].start + 4..]
-      var body_bytes = rest
-      if chunked {
-        body_bytes = decode_chunked(conn, rest)?
-      } else {
-        var size = rest.len()
-        while size < length {
-          let more = conn.recv(65536, timeout: 30s)?
-          if more.is_empty() { return Err(xsh_test.TestError.Failed("a fixture request ended early")) }
-          body_bytes = bytes.concat([body_bytes, more])
-          size += more.len()
-        }
-      }
-      let body = json.decode(body_bytes.utf8()?)?
-      return Ok(HttpRequest(conn: conn, method: method, target: target, auth: auth, body: body))
-    }
+  var data = b""
+  loop {
+    if let request = parsed_http(conn, data)? { return Ok(request) }
     let more = conn.recv(65536, timeout: 30s)?
     if more.is_empty() { return Err(xsh_test.TestError.Failed("a fixture request ended early")) }
-    head = bytes.concat([head, more])
+    data = bytes.concat([data, more])
   }
-  Err(xsh_test.TestError.Failed("a fixture request ended early"))
 }
 
-proc send_http(conn: TcpConnection, status: Str, headers: List[Str], body: Str) -> Result[Unit, Error] {
+## Answers a request and closes its connection.
+export proc send_http(conn: TcpConnection, status: Str, headers: List[Str], body: Str) -> Result[Unit, Error] {
   var head = f"HTTP/1.1 {status}\r\n"
   for header in headers { head += header + "\r\n" }
   let payload = bytes.from_text(body)
@@ -156,7 +131,8 @@ proc credential_wrapper(root: Path) -> Result[Path, Error] {
   Ok(wrapper)
 }
 
-proc function_item(id: Str, call_id: Str, name: Str, arguments: Str) -> Any {
+## A model's tool call.
+export proc function_item(id: Str, call_id: Str, name: Str, arguments: Str) -> Any {
   var item: Map[Any] = {}
   item["type"] = "function_call"
   item["id"] = id
@@ -166,7 +142,8 @@ proc function_item(id: Str, call_id: Str, name: Str, arguments: Str) -> Any {
   item
 }
 
-proc message_item(id: Str, text: Str) -> Any {
+## A model's final text.
+export proc message_item(id: Str, text: Str) -> Any {
   var annotations: List[Any] = []
   var part: Map[Any] = {}
   part["type"] = "output_text"
@@ -195,7 +172,8 @@ proc item_added(item: Any, function_call: Bool) -> Result[Any, Error] {
   Ok(copy)
 }
 
-proc completion_sse(item: Any, function_call: Bool, count: Int, runtime_usage: Bool) -> Result[Str, Error] {
+## The event stream that carries one finished item.
+export proc completion_sse(item: Any, function_call: Bool, count: Int, runtime_usage: Bool) -> Result[Str, Error] {
   let added = item_added(item, function_call)?
   var details: Map[Any] = {}
   if runtime_usage {
