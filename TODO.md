@@ -1,15 +1,6 @@
 Prefix: USR
 Next: 261
 
-### USR-255 · P1 · Adopt owned mold 3.1.0 on musl Linux and qualify native macOS ARM64
-
-- **Area:** Sync · host toolchains · build latency
-- **Where:** tools/sync/tools.lock.json, sync_locked.xsh, sync_inventory.xsh; dotfiles/base/.cargo/config.toml; dotfiles/linux/.local/bin/setup-mold; host/alpine/; tools/sync/xsh-live; docs/sync.md
-- **Problem:** Owner request 2026-12-24: adopt [mold 3.1.0](https://github.com/rui314/mold/releases/tag/v3.1.0). Done: the lock pins `mold-musl-3.1.0-5464524` for musl Linux and arm64 macOS, sync links `ld.mold` or `ld64.mold` and refuses an alias it does not own, and the Alpine provisioner links /usr/local/libexec/mold/ld to the synced mold. Open: a host whose link was made by hand must move it aside once; setup-mold still installs upstream 3.0.0 on glibc Linux, where our musl build does not run; and mold on macOS has no link times or peak RSS from a quiet Mac yet, so Apple's ld stays the default there. Mach-O support is beta.
-- **Recommendation:** Coordinate with [STUF-236](https://github.com/laputa-systems/stuff/blob/556c7e38bbc4e530be1fd938a84b160306633235/TODO.md). Adopt the qualified joshuarli/mold release (upstream commit 8293c8b8f50c0fddb35cfb02ec1af445732841c0) and updated buildlib XSH library pin, never an upstream bypass. In parallel prepare offline fixtures for platform alias ownership, idempotence, 3.0.0 upgrade, digest/failed-install preservation, unmanaged alias refusal and uninstall. Retain server profile opt-in; add native arm64 Darwin installation after candidate qualification with ld64.mold, Linux with ld.mold. Reconcile host and per-user selection including the legacy setup-mold path so builds select the recorded version; do not replace system ld or require Homebrew. Use existing XSH sync and ownership boundaries. Qualify Linux x86_64 and arm64 static PIE and native C/C++/Rust links first; reproduce USR-75 on Threadripper with isolated and loaded runs and verify artifacts. For macOS, explicit per-build clang -fuse-ld=mold opt-in first; prove Rust selection, native tests, SDK/frameworks, dSYM/signing and launch against Apple ld. Retain Apple ld for unqualified workloads. Measure clean/warm end-to-end and isolated link time and peak RSS with same inputs and executable/digest receipts. Run existing sync tests and disposable native-host journeys before applying to real hosts. Acceptance: selected 3.1.0 on qualified platforms, no silent shadowing, doctor/plan, ownership and uninstall pass, CI green, measured evidence and explicit rollback. No Windows or default compact-debug.
-- **Fix with:** upgrade-the-world
-- **Effort:** L
-
 ### USR-183 · P2 · Live XSH qualification covers only links and four tools, not apply, bridge or the default tool set
 
 - **Area:** Sync · XSH qualification
@@ -172,6 +163,17 @@ Next: 261
 - **Fix with:** root-cause
 - **Effort:** S
 - **Blocked by:** external: smolrunners-launcher has to reset both signals before it starts COMMAND
+
+### USR-255 · P3 · setup-mold installs upstream mold 3.0.0 on glibc Linux
+
+- **Area:** Host toolchains
+- **Where:** dotfiles/linux/.local/bin/setup-mold; README.md; dotfiles/owned-help-test.sh; tools/checks/check_registry.xsh; stuff `fleet/policy/owned-tools.toml`
+- **Problem:** Mold 3.1.0 is installed and in use on musl Linux and arm64 macOS, and [macOS is qualified](https://github.com/laputa-systems/stuff/blob/main/docs/stack.md#linkers) for one target at a time. What is left is `setup-mold`. It downloads rui314/mold 3.0.0 on glibc Linux, against the rule that the fleet uses its own builds. It cannot take ours, which needs the musl loader (`/lib/ld-musl-x86_64.so.1`). The fleet supports a glibc host only for running static musl binaries.
+- **Recommendation:** Delete `setup-mold`, its entries in the help test and the check registry, and its line in stuff's owned-tools policy. If glibc hosts should keep mold, have joshuarli/mold publish a static build and let `sync` install it there instead.
+- **Acceptance:** No file in usr or stuff names `setup-mold` or downloads from rui314/mold, and `sh dotfiles/owned-help-test.sh` passes.
+- **Fix with:** delete
+- **Effort:** S
+- **Blocked by:** owner: delete setup-mold or keep mold on glibc hosts
 
 ### USR-257 · P3 · A swarm task that found no room can only be started by hand
 
