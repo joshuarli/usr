@@ -30,7 +30,7 @@ tools/pi/loopback-only.mjs 1000
 tools/pi/sdk-host.mjs 10200
 
 # host: reaches into the sessions that codex-api.mjs opens, for its XSH tests
-tools/pi/codex-api-fixture.mjs 5400
+tools/pi/codex-api-fixture.mjs 5600
 
 # host: page script the skill tells an agent to evaluate in a browser
 dotfiles/base/.agents/skills/refactor-dashboard-ui/references/text-fit.js 1200

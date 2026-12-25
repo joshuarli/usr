@@ -17,7 +17,7 @@ if (key !== undefined && Object.values(process.env).some(value => value.includes
 }
 const send = globalThis.fetch;
 let requests = 0;
-const record = type => appendFileSync(process.env.FIXTURE_TRACE, JSON.stringify({ type, requests }) + '\n');
+const record = (type, seen) => appendFileSync(process.env.FIXTURE_TRACE, JSON.stringify({ type, requests, ...seen }) + '\n');
 const origin = originText ? new URL(originText) : null;
 globalThis.fetch = (input, init) => {
     const url = new URL(typeof input === 'string' || input instanceof URL ? input : input.url);
@@ -62,12 +62,19 @@ if ((bindSpec || uiMode) && sdkPath) {
             const original = prototype[method];
             prototype[method] = async function (...args) {
                 const result = await original.apply(this, args);
-                seen(this);
+                seen(this, ...args);
                 return result;
             };
         };
         after(sdk.InteractiveMode.prototype, 'init', () => record('ui-ready'));
-        after(sdk.AgentSession.prototype, 'bindExtensions', session => session.subscribe(event => { if (event.type === 'agent_settled') record('settled'); }));
+        after(sdk.AgentSession.prototype, 'bindExtensions', (session, bindings) => {
+            if (bindings?.mode === 'tui') {
+                const runtime = session.modelRuntime;
+                record('bound', { model: session.model.id, thinking: session.thinkingLevel, oauth: runtime.getProvider('openai').auth.oauth !== undefined,
+                    offered: runtime.getModels().map(model => model.provider + '/' + model.id) });
+            }
+            session.subscribe(event => { if (event.type === 'agent_settled') record('settled'); });
+        });
         after(sdk.AgentSession.prototype, 'reload', () => record('reload'));
         for (const method of ['newSession', 'fork']) after(sdk.AgentSessionRuntime.prototype, method, () => record(method));
     } else if (uiMode) {
