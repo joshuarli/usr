@@ -127,14 +127,15 @@ proc served(start: Model) -> Result[Model, Error] {
   }
 }
 
-proc settled(lab: bridge_lab.Lab, start: Model, id: Str) -> Result[Settled, Error] {
+# Serves until the worker ends, which must take the whole plan but for its last SPARE steps.
+proc settled(lab: bridge_lab.Lab, start: Model, id: Str, spare: Int = 0) -> Result[Settled, Error] {
   var model = start
   let limit = time.now() + 90000
   while time.now() < limit {
     model = served(model)?
     let status = bridge_lab.status(lab, id)?
     if bridge_lab.at(status, ["state"]) not in ["running", "queued"] {
-      xsh_test.same_int(f"the requests of {json.encode(status)?}", model.asked.len(), model.plan.len())?
+      xsh_test.expect(model.asked.len() >= model.plan.len() - spare, f"{model.asked.len()} of {model.plan.len()} requests before {json.encode(status)?}")?
       return Ok(Settled(model:, status:))
     }
   }
@@ -282,8 +283,8 @@ proc hostile(lab: bridge_lab.Lab, listener: TcpListener) -> Result[Unit, Error] 
   let ended = settled(lab, Model(listener:, plan: [
     writes("made", "x"), uses("edit_file", {path: "kept", old_string: "base", new_string: "changed"}), shell("touch made"),
     uses("subagent", {action: "message", agent: "x", message: "spawn"}), uses("toolbox", {run: "write_file", arguments: {path: "made", content: "x"}}),
-    uses("web_fetch", {url: "http://127.0.0.1:9/"}),
-  ], asked: [], held: []), id)?
+    uses("web_fetch", {url: "http://127.0.0.1:9/"}), holds(),
+  ], asked: [], held: []), id, spare: 1)?
   bridge_lab.shows("the scout", ended.status, {state: "failed"})?
   xsh_test.has("the reason", bridge_lab.at(ended.status, ["error"]), "built-in tool web_fetch")?
   let refused = ["write_file failed", "edit_file failed", "shell failed", "subagent failed", "write_file failed"]
