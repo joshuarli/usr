@@ -2,3 +2,11 @@
   config:
     searchProvider: deepseek-search-api
     fetchProvider: deepseek-fetch-api
+
+# Independent of the launcher's OpenTelemetry opt-out.
+- id: session-log-deepseek
+  config:
+    enabled: false
+- id: plugin-package-inventory-deepseek
+  config:
+    enabled: false
