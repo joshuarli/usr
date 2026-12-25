@@ -125,15 +125,6 @@ Next: 261
 - **Fix with:** root-cause
 - **Effort:** M
 
-### USR-236 · P3 · Claude Sonnet guard has no deadline of its own
-
-- **Area:** Delegation · Claude native guard
-- **Where:** tools/subagent-bridge/src/native-guard.ts; dotfiles/base/.claude/settings.json (PreToolUse Agent hook, timeout 20)
-- **Problem:** The claude-agent-guard hook that keeps native Sonnet subagents off is bounded only by Claude Code's 20 s hook timeout. When the guard stalls, the timeout lets the Agent call through, so a hang turns into an allow instead of a refusal.
-- **Recommendation:** Give the guard an internal deadline well under 20 s that denies when reached, and add a test where a stalled lookup makes the guard deny.
-- **Fix with:** none
-- **Effort:** S
-
 ### USR-237 · P3 · The commit-subject rule is copied by hand into four places
 
 - **Area:** Instructions · commit policy
