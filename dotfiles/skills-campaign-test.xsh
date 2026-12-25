@@ -254,11 +254,15 @@ proc global_instruction_adapters_resolve_to_their_selected_entry_points() -> Res
   let canonical = fp"{base}/.agents/instructions/AGENTS.md"
   let adapters = [fp"{base}/.config/devin/AGENTS.md", fp"{base}/.config/muse/AGENTS.md", fp"{base}/.dsh/AGENTS.md",
                   fp"{base}/.copilot/copilot-instructions.md", fp"{base}/.config/opencode/AGENTS.md",
-                  fp"{base}/.pi/agent/AGENTS.md", fp"{base}/.gemini/config/AGENTS.md"]
+                  fp"{base}/.pi/agent/AGENTS.md"]
   for adapter in adapters {
     xsh_test.expect(!adapter.is_symlink()?, f"adapter {adapter} is a symlink")?
     xsh_test.expect(blocks_removed(text_of(canonical)?) == blocks_removed(text_of(adapter)?), f"adapter {adapter} projects the canonical contract")?
   }
+  let agy = fp"{base}/.gemini/config/AGENTS.md"
+  let lean = fp"{base}/.agents/instructions/lean.md"
+  xsh_test.expect(!agy.is_symlink()?, "Antigravity adapter is a symlink")?
+  xsh_test.expect(blocks_removed(text_of(lean)?) == blocks_removed(text_of(agy)?), "Antigravity projects the lean contract")?
   let bootstrap = fp"{base}/.agents/instructions/bootstrap.md"
   for adapter in [fp"{base}/.claude/CLAUDE.md", fp"{base}/.codex/AGENTS.override.md"] {
     xsh_test.expect(adapter.is_symlink()?, f"{adapter} is not a symlink")?

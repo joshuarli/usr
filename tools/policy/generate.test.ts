@@ -1017,7 +1017,15 @@ test("normal and lean contracts render the shared rules from one source and carr
     assert.doesNotMatch(text, /laputa-systems\/stuff|fleet\/policy\/|repomod tools substitute|Docker is ctrs/, path)
     assert.doesNotMatch(text, /policy:begin direct-models/, path)
   }
-  assert.match(content(NORMAL_CONTRACTS.antigravity!), /Antigravity main:/)
+  const agy = content(NORMAL_CONTRACTS.antigravity!)
+  assert.match(agy, /^# Working Contract — lean/)
+  assert.match(agy, /Neon: turn the goal into executable acceptance evidence/)
+  assert.match(agy, /Helium: complete the assigned scope/)
+  assert.match(agy, /March 2026 knowledge cutoff/)
+  assert.match(agy, /decide route --guide/)
+  assert.match(agy, /Antigravity main:/)
+  assert.doesNotMatch(agy, /\x60subagent-bridge\x60 by default/)
+  assert.ok(Buffer.byteLength(agy, "utf8") < Buffer.byteLength(content(NORMAL_CONTRACTS.codex!), "utf8"))
   assert.doesNotMatch(content(NORMAL_CONTRACTS.codex!), /Antigravity main:/)
 })
 
