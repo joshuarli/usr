@@ -17,8 +17,10 @@ ready() {
 	[ "$(awk '$2 == "/" { print $3; exit }' /proc/mounts)" = xfs ] || fail "root is not xfs"
 	uname -r | grep -q stable || fail "running kernel is not linux-stable"
 	if ! INSTALL_MODE=control-plane USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh control-plane >/tmp/verify.log 2>&1; then
-		grep -E '^  (failed|conflict|blocked) ' /tmp/verify.log | grep -v ' reboot ' | grep -q . &&
-			{ cat /tmp/verify.log; fail "verify.sh control-plane failed"; }
+		if grep -E '^  (failed|conflict|blocked) ' /tmp/verify.log | grep -v ' reboot ' | grep -q .; then
+			cat /tmp/verify.log
+			fail "verify.sh control-plane failed"
+		fi
 	fi
 }
 
