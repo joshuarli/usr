@@ -351,12 +351,21 @@ proc contract_outputs(root: Path, policy: data.Policy) -> Result[List[Output], E
   let direct = text.direct_models(policy)
   let normal = read(root, NORMAL_SOURCE)?
   let lean = read(root, LEAN_SOURCE)?
+  let antigravity = collect {
+    yield text.delegation(policy, false, .Antigravity)
+    yield text.ROUTING_ADVICE
+    yield text.ANTIGRAVITY_GUIDANCE when data.on(policy.switches, .Antigravity)
+    yield "- " + direct when direct != ""
+  }
   Ok(collect {
     for contract in NORMAL_CONTRACTS {
-      let extra = if contract.parent == .Antigravity and direct != "" { "\n- " + direct } else { "" }
-      let advice = if contract.parent == .Devin { "" } else { text.ROUTING_ADVICE }
-      let blocks = [Block(id: "delegation", body: text.delegation(policy, false, contract.parent) + extra), Block(id: "routing-advice", body: advice), shared]
-      yield Output(path: contract.path, content: replace_blocks(normal, blocks, Markdown)?, previous: read(root, contract.path)?)
+      let content = if contract.parent == .Antigravity {
+        replace_blocks(lean, [Block(id: "delegation", body: antigravity.join("\n")), shared], Markdown)?
+      } else {
+        let advice = if contract.parent == .Devin { "" } else { text.ROUTING_ADVICE }
+        replace_blocks(normal, [Block(id: "delegation", body: text.delegation(policy, false, contract.parent)), Block(id: "routing-advice", body: advice), shared], Markdown)?
+      }
+      yield Output(path: contract.path, content:, previous: read(root, contract.path)?)
     }
     for contract in LEAN_CONTRACTS {
       let blocks = [Block(id: "delegation", body: text.delegation(policy, true, contract.parent)), shared]

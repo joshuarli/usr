@@ -383,7 +383,8 @@ proc each_harness_contract_is_the_normal_source_with_only_its_own_delegation_rul
     let linked = shell(f"test -L '{location.display()}'")?
     xsh_test.expect(linked.code != 0, f"{harness}: the adapter is a symlink")?
     let text = location.read_text()?
-    xsh_test.expect(blocks_removed(text) == reference, f"{harness}: the adapter differs from the normal contract outside policy blocks")?
+    let expected = if harness == "antigravity" { blocks_removed(lean.read_text()?) } else { reference }
+    xsh_test.expect(blocks_removed(text) == expected, f"{harness}: the adapter differs from its selected contract outside policy blocks")?
     let active = json.get(switches, [harness], false).require(Bool)?
     if !active {
       xsh_test.has(harness, text, "Delegation is blocked: this harness is disabled in harnesses.json")?

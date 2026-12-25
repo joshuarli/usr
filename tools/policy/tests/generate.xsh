@@ -744,7 +744,13 @@ proc shared_contracts() -> Result[Unit, Error] {
     xsh_test.expect(!rx"laputa-systems/stuff|fleet/policy/|repomod tools substitute|Docker is ctrs|policy:begin direct-models".matches(text), f"{contract.path} holds project policy")?
   }
   let normal = {[f"{contract.parent}"]: contract.path for contract in generate_core.NORMAL_CONTRACTS}
-  xsh_test.has("antigravity", fixture.content(outputs, normal["antigravity"])?, "Antigravity main:")?
+  let antigravity = fixture.content(outputs, normal["antigravity"])?
+  xsh_test.expect(antigravity.starts_with("# Working Contract — lean"), "Antigravity does not get the lean contract")?
+  for part in ["Neon: turn the goal into executable acceptance evidence", "Helium: complete the assigned scope", "March 2026 knowledge cutoff", "decide route --guide", "Antigravity main:"] {
+    xsh_test.has("antigravity", antigravity, part)?
+  }
+  xsh_test.lacks("antigravity", antigravity, "`subagent-bridge` by default")?
+  xsh_test.expect(antigravity.byte_len() < fixture.content(outputs, normal["codex"])?.byte_len(), "Antigravity's contract is not the shorter one")?
   xsh_test.lacks("codex", fixture.content(outputs, normal["codex"])?, "Antigravity main:")
 }
 
