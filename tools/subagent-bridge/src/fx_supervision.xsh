@@ -1,4 +1,4 @@
-##! Shared limits, files, guards and process-table helpers of the FX supervisors.
+##! Shared limits, files, guards and process helpers of the FX supervisors.
 
 use bridge_access
 use json_record as records
@@ -23,8 +23,6 @@ export type Watcher = {dir: Str, retry_after_seconds: Int, offsets: Map[Int], ne
 export type Scan = {watcher: Watcher, spent: Exhaustion?}
 ## A named pipe with its nonblocking read end and a write end held until the child has its own.
 export type Fifo = {location: Path, reader: Int, holder: Int}
-## One recorded descendant and its start time.
-export type Member = {pid: Int, start: Str}
 
 ## The source checkout root above a script under tools/subagent-bridge/src.
 export pure source_root(script: Path) -> Path {
@@ -137,49 +135,6 @@ export proc read_range(location: Path, offset: Int, length: Int) -> Result[Bytes
   }
   let _ = file.close()
   Ok(data)
-}
-
-## The start time of a process as ps prints it, or null when it cannot be read.
-export proc start_of(pid: Int) -> Str? {
-  let ran = try run.capture --text --timeout=2s ps -o lstart= -p $pid
-  match ran {
-    Ok(out) => {
-      if !out.status.ok { return null }
-      let text = out.stdout.trim()
-      return if text == "" { null } else { text }
-    }
-    Err(_) => null
-  }
-}
-
-## Every descendant of root and its start time, in breadth-first order.
-export proc descendants(root: Int) -> List[Member] {
-  let ran = try run.capture --text --timeout=2s ps -A -o "pid=,ppid=,lstart="
-  let rows = match ran {
-    Ok(out) => if out.status.ok { out.stdout } else { "" }
-    Err(_) => ""
-  }
-  var children: Map[List[Member]] = {}
-  for line in rows.split("\n") {
-    let fields = line.fields()
-    if fields.len() < 3 { continue }
-    guard let pid = fields[0].parse_int() else { continue }
-    guard let parent = fields[1].parse_int() else { continue }
-    let start = fields[2..].join(" ")
-    let members: List[Member] = children.get(f"{parent}") ?? []
-    children[f"{parent}"] = members + [Member(pid:, start:)]
-  }
-  var found: List[Member] = []
-  var queue: List[Int] = [root]
-  while !queue.is_empty() {
-    let head = queue[0]
-    queue = queue[1..]
-    for child in children.get(f"{head}") ?? [] {
-      found += [child]
-      queue += [child.pid]
-    }
-  }
-  found
 }
 
 ## Whether a process group still holds any member.

@@ -113,6 +113,13 @@ while IFS= read -r line; do
           prompt_id=""
           send "{\"jsonrpc\":\"2.0\",\"id\":$req,\"result\":{\"usage\":{\"inputTokens\":1}}}"
           ;;
+        detached)
+          stubborn='trap "" TERM; echo $$ >"$1.new"; mv "$1.new" "$1"; while :; do sleep 1; done'
+          if command -v setsid >/dev/null; then setsid sh -c "$stubborn" sh "$fxhome/child" & else set -m; sh -c "$stubborn" sh "$fxhome/child" & fi
+          while [ ! -s "$fxhome/child" ]; do sleep 0.1; done
+          prompt_id=""
+          send "{\"jsonrpc\":\"2.0\",\"id\":$req,\"result\":{\"stopReason\":\"end_turn\"}}"
+          ;;
         quota-*)
           append_quota
           send "{\"jsonrpc\":\"2.0\",\"method\":\"session/update\",\"params\":{\"sessionId\":\"$sid\",\"update\":{\"sessionUpdate\":\"agent_message_chunk\",\"content\":{\"type\":\"text\",\"text\":\"PROOF fixture\\nACCEPTANCE: met\"}}}}"

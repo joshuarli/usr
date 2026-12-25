@@ -16,6 +16,7 @@ const ACP_CASES = [
   "acp-quota-kept", "acp-quota-error", "acp-quota-auxiliary", "acp-deadline", "acp-cancel", "acp-spawn", "acp-secret",
 ]
 const WATCHER = "a-baselined-quota-failure-is-not-a-new-one"
+const DETACHED = "a-detached-descendant-is-ended"
 const OUTPUT_LIMIT = 1048576
 const QUOTA_RECORD = r"""{"v":1,"seq":2,"ts":1798200000000,"kind":"item","turn":1,"type":"model_call","data":{"outcome":"failed","failure":"rate_limited","retry_after_s":600}}"""
 const PIDS = rx"(\x22(?:child|supervisor)_pid\x22: ?)[1-9][0-9]*"
@@ -183,12 +184,20 @@ proc watcher() -> Result[Unit, Error] {
   xsh_test.same("the exhaustion found while running, at the end and after a later failure", ran.out.trim(), r"""[null,null,{"resets_at":"2026-12-25T12:01:00.000Z"}]""")
 }
 
+proc detached() -> Result[Unit, Error] {
+  let at = side("detached")?
+  let seen = observed(ACP, acp_job(at, "detached"), at, Expected())?
+  let child = (at.home / "child").read_text()?.trim().parse_int()?
+  xsh_test.same("the termination", json.get(json.decode(seen["receipt"])?, ["termination"], "").require(Str)?, "verified")?
+  xsh_test.expect(!(process.list()? |> any { |entry| entry.pid == child and !entry.status.starts_with("Z") }), "the detached descendant survived")
+}
+
 let wanted: Any = if recording == "" { json.read(recorded)? } else { null }
 var outcomes: Map[Any] = {}
-let cases = if args.len() > 0 { args } else { PROCESS_CASES + ACP_CASES + [WATCHER] }
+let cases = if args.len() > 0 { args } else { PROCESS_CASES + ACP_CASES + [WATCHER, DETACHED] }
 var failures = 0
 for name in cases {
-  let outcome = if name == WATCHER { watcher() } else {
+  let outcome = if name == WATCHER { watcher() } else if name == DETACHED { detached() } else {
     match if name.starts_with("acp-") { acp_case(name) } else { process_case(name) } {
       Ok(seen) => {
         outcomes[name] = seen
