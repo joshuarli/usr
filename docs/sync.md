@@ -80,7 +80,7 @@ The `host/macos/` directory is not part of the layer sync.
 
 `sh sync tools cargo-mutants` installs the newest `release-<sha>` prerelease from the `laputa-systems/cargo-mutants` fork for Linux x86_64/aarch64 (static musl) and macOS aarch64, verifies the archive against the release `SHA256SUMS`, and installs `cargo-mutants` in `~/.local/bin` without needing Cargo at install time. `sh sync tools cargo-llvm-cov` installs the pinned `v0.9.2` release tarball from `taiki-e/cargo-llvm-cov` for Linux x86_64/aarch64 (musl) and macOS aarch64, verifies the archive against a pinned SHA-256, and extracts `cargo-llvm-cov` into `~/.local/bin` without needing Cargo at install time. Both are default tools on macOS and hosts with `~/.cargo/bin/rustup`, subject to the server profile; running either tool still needs a Rust toolchain, and cargo-llvm-cov needs the rustup `llvm-tools` component.
 
-`sh sync tools prek` installs the pinned `v0.6.1` release of `j178/prek`, which runs the [owned-repository Git hooks](development.md#run-checks), for Linux x86_64 and aarch64 (static musl) and verifies the archive against a pinned SHA-256. It is in the default target set on Linux; `host/macos/Brewfile` installs `prek` on macOS.
+sync no longer installs `prek`. A copy from an earlier sync stays in `~/.local/bin`, with its ownership record, until `sh sync uninstall`.
 
 `sh sync tools zzz` installs the `zzz` CLI from the newest `release-*` release of `laputa-systems/zzz` (discovered through `releases.atom`) as a raw static binary for Linux `x86_64` and `aarch64` musl static; the release publishes no `SHA256SUMS`. `zzz` is in the default target set on Linux and skipped on other platforms. `encode` needs macOS and exits early elsewhere.
 

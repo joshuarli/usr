@@ -9,8 +9,6 @@ use sync_release
 const MAX_BODY = 4294967296
 const LLVM_COV_VERSION = "0.9.2"
 const LLVM_COV_REPOSITORY = "taiki-e/cargo-llvm-cov"
-const PREK_VERSION = "0.6.1"
-const PREK_REPOSITORY = "j178/prek"
 const APP_TOOLS = ["mactop", "view"]
 const STATIC_TOOLS = ["ish", "rage", "slsk", "shuck"]
 const MUSL_TOOLS = ["e", "fz", "fastermod", "tm", "srv", "diff-pretty", "vault", "syncthing", "stuff", "gh"]
@@ -22,7 +20,7 @@ export error ReleaseError = Command | Missing
 
 ## The tools this module installs on every platform.
 export const TOOLS = ["e", "fz", "fastermod", "tm", "srv", "diff-pretty", "vault", "rage", "stuff", "ish", "gh", "syncthing", "slsk", "bylaws", "shuck",
-                      "cargo-mutants", "gdrive", "img", "lz", "cargo-llvm-cov", "prek", "zzz"]
+                      "cargo-mutants", "gdrive", "img", "lz", "cargo-llvm-cov", "zzz"]
 
 ## Whether this module installs a tool on a platform; `mactop` and `view` also install an application on darwin.
 export pure supported(_platform: Str, tool: Str) -> Bool {
@@ -540,48 +538,28 @@ pure llvm_cov_release(platform: Str, arch: Str) -> List[Str] {
   }
 }
 
-pure prek_digest(arch: Str) -> Str {
-  match arch {
-    "aarch64" => "fd0c04a65fbfa32ad9be76de1ec8c22959dd7f1e2aab36718bfdd21ce5c50cc8"
-    "x86_64" => "438cfd5f6d9eb0e9159c62132e45bd988d352858ee60a0dc2d5edb47729d512e"
-    else => ""
-  }
-}
-
-proc install_pinned(site: sync_locked.Site, name: Str, version: Str, release: Str, asset: Str, entry: Str, digest: Str) -> Result[sync_locked.Effect, Error] {
-  if is_current(site, name, version) {
-    sync_locked.current(site, f"{name} is current ({version})")
+proc install_cargo_llvm_cov(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
+  let name = "cargo-llvm-cov"
+  let release = llvm_cov_release(site.platform, arch_of(site))
+  return Err(sync_locked.skip(site, name, f"no release binary for {site.platform}/{arch_of(site)}")) when release.len() == 0
+  let asset = f"{name}-{release[0]}.tar.gz"
+  let url = f"https://github.com/{LLVM_COV_REPOSITORY}/releases/download/v{LLVM_COV_VERSION}/{asset}"
+  if is_current(site, name, LLVM_COV_VERSION) {
+    sync_locked.current(site, f"{name} is current ({LLVM_COV_VERSION})")
     return Ok(sync_locked.Effect(claims: current_claims(site, name), removed: [], changed: false))
   }
   sync_locked.fetching(site, f"Downloading {asset} ...")
   let scratch = fs.tempdir()?
   defer { scratch.close()? }
   let archive_path = fp"{scratch.host_path()?}/{asset}"
-  if !download_file(f"{release}/{asset}", archive_path) {
+  if !download_file(url, archive_path) {
     return Err(sync_locked.skip(site, name, f"{asset} download failed"))
   }
-  return Err(sync_locked.skip(site, name, f"{asset} checksum mismatch")) when hash.sha256(archive_path)?.hex() != digest
-  let member = if let found = member_bytes(archive_path, false, entry)? { found } else {
-    return Err(sync_locked.skip(site, name, f"{asset} does not contain {entry}"))
+  return Err(sync_locked.skip(site, name, f"{asset} checksum mismatch")) when hash.sha256(archive_path)?.hex() != release[1]
+  let member = if let found = member_bytes(archive_path, false, name)? { found } else {
+    return Err(sync_locked.skip(site, name, f"{asset} does not contain {name}"))
   }
-  install_binary(site, name, stage(site, name, member)?, version)
-}
-
-proc install_cargo_llvm_cov(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
-  let name = "cargo-llvm-cov"
-  let release = llvm_cov_release(site.platform, arch_of(site))
-  return Err(sync_locked.skip(site, name, f"no release binary for {site.platform}/{arch_of(site)}")) when release.len() == 0
-  install_pinned(site, name, LLVM_COV_VERSION, f"https://github.com/{LLVM_COV_REPOSITORY}/releases/download/v{LLVM_COV_VERSION}",
-                 f"{name}-{release[0]}.tar.gz", name, release[1])
-}
-
-proc install_prek(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
-  return Err(sync_locked.skip(site, "prek", "host/macos/Brewfile installs it on macOS")) when site.platform != "linux"
-  let digest = prek_digest(arch_of(site))
-  return Err(sync_locked.skip(site, "prek", f"no release binary for {site.platform}/{arch_of(site)}")) when digest == ""
-  let archive_name = f"prek-{arch_of(site)}-unknown-linux-musl"
-  install_pinned(site, "prek", PREK_VERSION, f"https://github.com/{PREK_REPOSITORY}/releases/download/v{PREK_VERSION}",
-                 f"{archive_name}.tar.gz", f"{archive_name}/prek", digest)
+  install_binary(site, name, stage(site, name, member)?, LLVM_COV_VERSION)
 }
 
 proc install_zzz(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
@@ -627,7 +605,6 @@ export proc install(site: sync_locked.Site, ownership: Path, tool: Str) -> Resul
     "img" => install_sha_prerelease(site, "img", "joshuarli/img", "img", PRERELEASE_PLATFORMS)
     "lz" => install_sha_prerelease(site, "lz", "joshuarli/lz", "less", PRERELEASE_PLATFORMS)
     "cargo-llvm-cov" => install_cargo_llvm_cov(site)
-    "prek" => install_prek(site)
     "zzz" => install_zzz(site)
     else => {
       return Err(sync_locked.skip(site, tool, "not a release tool")) when !supported(site.platform, tool)

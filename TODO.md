@@ -148,7 +148,7 @@ Next: 260
 ### USR-237 · P3 · The commit-subject rule is copied by hand into four places
 
 - **Area:** Instructions · commit policy
-- **Where:** tools/policy/contract_rules.xsh (shared-rules commit line); dotfiles/base/.agents/instructions/child.claude.md:6; dotfiles/base/.config/git/owned-hook (types and pattern); laputa-systems/stuff xsh/repomod/conventional_commits.xsh (PR titles)
+- **Where:** tools/policy/contract_rules.xsh (shared-rules commit line); dotfiles/base/.agents/instructions/child.claude.md:6; tools/owned-git-hook/hook.xsh (types and pattern); laputa-systems/stuff xsh/repomod/conventional_commits.xsh (PR titles)
 - **Problem:** The Conventional Commits types, the 72-character limit and the no-final-period rule are written out separately in the generated contract, the Claude child contract, the owned-repository commit-msg hook and Stuff's PR-title rule. A change to one, such as a new type, leaves the others enforcing or teaching the old rule.
 - **Recommendation:** Make contract_rules.xsh the source within usr: generate child.claude.md's commit line from it, and add a check that the owned-hook type list and length limit match it. Keep Stuff's copy and note the cross-repo pin in that check's message.
 - **Fix with:** single-source-of-truth
@@ -168,7 +168,7 @@ Next: 260
 - **Area:** Hosts · fleet sync
 - **Where:** ~/usr on lisa; docs/sync.md (sh sync links, sh sync tools)
 - **Problem:** lisa was down while #260 and #264 went out, so it lacks the Claude subagent contract, the Sonnet guard, the OMP instruction links, the new usr-hook and the owned-repository Git hooks that this Mac, threadripper and m1-max have.
-- **Recommendation:** When lisa is up: git pull --ff-only in ~/usr, then sh sync plan, sh sync links, sh sync tools usr-hook, and sh sync tools prek if it is Linux; confirm with a throwaway laputa-systems clone that a bad subject is refused.
+- **Recommendation:** When lisa is up: git pull --ff-only in ~/usr, then sh sync plan, sh sync links and sh sync tools usr-hook; confirm with a throwaway laputa-systems clone that a bad subject is refused.
 - **Fix with:** none
 - **Effort:** S
 - **Blocked by:** hardware: lisa is down

@@ -779,20 +779,6 @@ proc cargo_llvm_cov_on(c: xp.Case, platform: Str) -> Result[Unit, Error] {
   expect_failure(absent[0], [f"{asset} download failed"])
 }
 
-proc prek(c: xp.Case) -> Result[Unit, Error] {
-  use_platform(c, "linux")?
-  let asset = f"prek-{arch_of("linux")}-unknown-linux-musl.tar.gz"
-  let current = compare(c, doer, ["prek"], [plan("prek_installed")])?
-  xp.expect("· prek is current (0.6.1)" in current[0].stderr, "not current")?
-  let mismatch = compare(c, doer, ["prek"], [plan("prek_replaced", 1, f"https://github.com/j178/prek/releases/download/v0.6.1/{asset}")])?
-  expect_failure(mismatch[0], [f"{asset} checksum mismatch"])?
-  let absent = compare(c, doer, ["prek"], [plan("noop", 1)])?
-  expect_failure(absent[0], [f"{asset} download failed"])?
-  use_platform(c, "darwin")?
-  let mac = compare(c, doer, ["prek"], [plan("noop", 1)])?
-  expect_failure(mac[0], ["host/macos/Brewfile installs it on macOS"])
-}
-
 proc macos_only_tools_are_skipped_on_linux(c: xp.Case) -> Result[Unit, Error] {
   use_platform(c, "linux")?
   let tools = ["mactop", "view", "bylaws"]
@@ -1406,11 +1392,6 @@ proc doer(c: xp.Case, name: Str, arg: Any) -> Result[Unit, Error] {
       kit.put(fp"{bin}/cargo-llvm-cov", "#!/bin/sh\n", 0o755)?
       kit.put(home(c, ".local/state/dl/cargo-llvm-cov"), "0.9.2\n")
     }
-    "prek_installed" => {
-      kit.put(fp"{bin}/prek", "#!/bin/sh\n", 0o755)?
-      kit.put(home(c, ".local/state/dl/prek"), "0.6.1\n")
-    }
-    "prek_replaced" => put_url(c, kit.str_of(arg)?, packed(c, [regular("prek", "x")], "gz")?)
     "llvm_replaced" => put_url(c, kit.str_of(arg)?, packed(c, [regular("cargo-llvm-cov", "x")], "gz")?)
     "release_each" => {
       for tool in strings(arg.require(List[Any])?)? { let _ = release(c, tool)? }
@@ -1430,7 +1411,7 @@ proc cases() -> Result[List[Str], Error] {
   var found: List[Str] = []
   for name in ["generic_release_tools_install_repeat_and_replace_like_python", "archive_refusals_and_kept_installs_match_python", "a_directory_at_the_launcher_is_not_an_install",
                "a_missing_quarantine_tool_fails_like_python", "failed_signing_leaves_the_staged_file_like_python", "commands_run_with_the_managed_nodejs_first_on_path",
-               "the_newest_complete_release_is_installed_when_the_newest_lacks_this_platform", "raw_stuff_release_matches_python", "sha_prerelease_tools_match_python", "zzz_matches_python", "cargo_llvm_cov_matches_python", "prek_is_pinned_on_linux",
+               "the_newest_complete_release_is_installed_when_the_newest_lacks_this_platform", "raw_stuff_release_matches_python", "sha_prerelease_tools_match_python", "zzz_matches_python", "cargo_llvm_cov_matches_python",
                "macos_only_tools_are_skipped_on_linux_like_python", "mactop_and_view_install_their_apps_like_python", "unmanaged_apps_and_agents_are_refused_untouched_like_python",
                "recorded_apps_upgrade_and_changed_ones_are_refused_like_python", "recorded_links_and_unrecorded_apps_beside_other_records_are_refused_like_python",
                "rollback_failures_are_appended_to_the_original_like_python", "an_unmanaged_app_that_appears_during_signing_survives_like_python"] {
@@ -1457,7 +1438,6 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "sha_prerelease_tools_match_python" => sha_prerelease_tools(c)
     "zzz_matches_python" => zzz(c)
     "cargo_llvm_cov_matches_python" => cargo_llvm_cov(c)
-    "prek_is_pinned_on_linux" => prek(c)
     "macos_only_tools_are_skipped_on_linux_like_python" => macos_only_tools_are_skipped_on_linux(c)
     "mactop_and_view_install_their_apps_like_python" => mactop_and_view_install_their_apps(c)
     "unmanaged_apps_and_agents_are_refused_untouched_like_python" => unmanaged_apps_and_agents_are_refused_untouched(c)
