@@ -154,7 +154,7 @@ proc portable_graph(rig: Rig) -> Result[Unit, Error] {
   let old: Map[Str] = {SYNC_CPU: "portable"}
   for case in [
     {mode: "server", dropped: ["ctrs", "mold-link", "tools"], added: []},
-    {mode: "desktop", dropped: ["ctrs", "mold-link", "tools", "ghostty", "helium", "bridge"], added: ["terminal"]},
+    {mode: "desktop", dropped: ["ctrs", "mold-link", "tools", "ghostty", "helium", "bridge", "lid"], added: ["terminal"]},
     {mode: "control-plane", dropped: [], added: []},
   ] {
     let c = context(rig, rig.scratch, case.mode, "x86_64")?
@@ -1170,7 +1170,9 @@ proc experimental_cgroup_service(rig: Rig) -> Result[Unit, Error] {
   expect(elsewhere.code != 0, "a root that is not a cgroup2 mount must fail the start")?
   mounts.write(f"cgroup2 {box.root} cgroup2 rw,nsdelegate,memory_recursiveprot 0 0\n")?
   fp"{box.dir}/mount.fail".remove()?
-  print "ok: no remount when memory_recursiveprot is on; a failed remount or a foreign root fails the start"
+  let absent = openrc_run(rig, box, "experimental-cgroup", merged(conf, {experimental_root: "/dev/null"}), "start")?
+  expect(absent.code != 0, "a tree that cannot be created must fail the start")?
+  print "ok: no remount when memory_recursiveprot is on; a failed remount, a foreign root or a missing tree fails the start"
 
   fp"{box.root}/{top}/bench/job".mkdir()?
   fp"{box.root}/{top}/bench/job/memory.max".write("2G\n")?
@@ -1242,6 +1244,7 @@ proc experimental_cgroup_mount(rig: Rig) -> Result[Unit, Error] {
   log.remove()?
   same("a cleared option", env (here) { prov_tasks.run_graph(c, [task], 1)? }?[0].state, "applied")?
   expect("experimental-cgroup restart" in log.read_text()?, "a cleared option must restart the service that sets it")?
+  expect("--ifstopped cgroups start" in log.read_text()?, "the hierarchy must be mounted before the tree is made")?
   restores.remove()?
   let _ = cgroup_mounted(box, "rw,nsdelegate")?
   same("a restart that restores nothing", env (here) { prov_tasks.run_graph(c, [task], 1)? }?[0].state, "failed")?
@@ -1515,10 +1518,8 @@ proc auth_key_handling(rig: Rig) -> Result[Unit, Error] {
   Ok()
 }
 
-const GOLDEN_SERVER = ["apk-index", "doas", "github-key", "install-mode", "packages", "sudo-shim", "dotfiles", "cpu-policy", "rustup", "ctrs",
-                       "experimental-cgroup", "clang-config", "mold-link", "kernel-modules", "boot-config", "tools", "sysctl", "login-hook", "tailscale"]
-const GOLDEN_DESKTOP = ["apk-index", "doas", "github-key", "install-mode", "packages", "sudo-shim", "dotfiles", "cpu-policy", "rustup", "ctrs",
-                        "experimental-cgroup", "clang-config", "mold-link", "kernel-modules", "boot-config", "desktop-packages", "tools", "sysctl", "udev", "dwl", "ghostty", "helium",
+const GOLDEN_SERVER = ["apk-index", "doas", "github-key", "install-mode", "packages", "sudo-shim", "dotfiles", "cpu-policy", "rustup", "experimental-cgroup", "clang-config", "mold-link", "kernel-modules", "boot-config", "tools", "ctrs", "sysctl", "login-hook", "tailscale"]
+const GOLDEN_DESKTOP = ["apk-index", "doas", "github-key", "install-mode", "packages", "sudo-shim", "dotfiles", "cpu-policy", "rustup", "experimental-cgroup", "clang-config", "mold-link", "kernel-modules", "boot-config", "desktop-packages", "tools", "ctrs", "sysctl", "udev", "dwl", "ghostty", "helium",
                         "volume", "home-session", "home-runtime", "login-hook", "lid", "bridge", "home-runtime-conf", "seat", "tailscale"]
 
 proc graph_order_matches_graphlib(rig: Rig) -> Result[Unit, Error] {

@@ -452,7 +452,7 @@ starts the desktop.
 
 `bootstrap/xsh-run` finds such a CPU by its features; there is nothing to set. The
 server and desktop installs then leave out ctrs, the sync tools and their mold link,
-ghostty-custom, helium and the agent bridge, and `plan`, `apply` and `verify` list each as
+ghostty-custom, helium, the agent bridge and suspending on lid close, and `plan`, `apply` and `verify` list each as
 `skipped` with the reason. `packages-portable.txt` adds Alpine's builds of the shell tools
 that sync would install, without `jaq`, which only edge testing has. Logins start bash with
 ish's aliases instead of ish, and `$EDITOR` is vi. On the desktop, foot takes ghostty-custom's
@@ -655,9 +655,10 @@ or the XSH pin that such a machine could notice. No hook, default check or CI jo
 
 It emulates a Core 2 Duo with 2 CPUs, 4 GiB, a BIOS and a SATA disk, without KVM, installs
 the stable Alpine release on ext4 as `setup-alpine` does by default, and logs in on the
-console. There it runs the command from [Provision](#2-provision), and answers and restarts
-as a person would: the `doas` password, the disk to convert, and `server`. It has no Tailscale or
-GitHub account, so it lets the first wait run out and breaks off the second. It restarts, and
+console. There it runs the command from [Provision](#2-provision) once and answers as a person
+would: the user name, `server`, the optional steps, the disk to convert and the `doas` password.
+It has no Tailscale or GitHub account, so it lets the first wait run out and declines the second.
+Setup restarts and carries on by itself until it says that provisioning is complete. The journey
 runs setup again with the messages in a file, which must end well and change nothing. Then it
 uses the shell, the tools, SSH in both directions, a clone and the commit hook, runs
 `verify.sh`, `sh sync` twice and `sh sync doctor`, and starts once more without a network to
