@@ -1510,37 +1510,15 @@ pure regex_escaped(text: Str) -> Str {
 proc runtime_asset(site: sync_locked.Site, tool: Str, tag: Str, triple: Str, upstream: Str) -> Result[Resolved, Error] {
   let base = f"https://github.com/{FFMPEG_REPOSITORY}/releases/download/{tag}"
   let missing = f"the {triple} runtime archive is not listed in {tag}"
-  if regex.compile("^release-[0-9a-f]{40}$")?.matches(tag) {
-    let found = if let listing = sync_release.release_listing(base, "ffmpeg-runtime", triple, upstream)? { listing } else {
-      return Err(FfmpegUnavailable.Missing(missing))
-    }
-    sync_release.check_release_manifest(site, tool, base, tag, "ffmpeg-runtime", triple, found.version, found.asset, found.sums)?
-    return Err(FfmpegUnavailable.Missing(missing)) when found.sha256.count_chars() != 64
-    var top = found.asset
-    if top.ends_with(".tar.xz") { top = top[0..top.count_chars() - 7] }
-    if top.ends_with(".zip") { top = top[0..top.count_chars() - 4] }
-    return Ok(Resolved(asset: found.asset, url: f"{base}/{found.asset}", expected: found.sha256, top: top))
+  let found = if let listing = sync_release.release_listing(base, "ffmpeg-runtime", triple, upstream)? { listing } else {
+    return Err(FfmpegUnavailable.Missing(missing))
   }
-  let sums = match sync_fetch.get(f"{base}/SHA256SUMS", MAX_TEXT) {
-    Ok(response) => response.body.utf8() ?? ""
-    Err(_) => { return Err(FfmpegUnavailable.Missing(f"SHA256SUMS is unavailable in {tag}")) }
-  }
-  let suffix = f"-{triple}-runtime.tar.gz"
-  var listed: List[List[Str]] = []
-  for line in sums.lines() {
-    let fields = line.words()
-    if fields.len() == 2 and fields[0].count_chars() == 64 and fields[1].starts_with("ffmpeg-") and fields[1].ends_with(suffix) {
-      listed = listed.push(fields)
-    }
-  }
-  return Err(FfmpegUnavailable.Missing(missing)) when listed.len() != 1
-  let expected = listed[0][0]
-  let asset = listed[0][1]
-  let name = if upstream != "" { regex_escaped(upstream) } else { ".*" }
-  let shaped = regex.compile(f"^ffmpeg-{name}\\+{regex_escaped(tag)}-{regex_escaped(triple)}-runtime\\.tar\\.gz$")?
-  let clean = regex.compile("^[A-Za-z0-9._+-]*$")?
-  return Err(FfmpegUnavailable.Missing(missing)) when !shaped.matches(asset) or !clean.matches(asset)
-  Ok(Resolved(asset: asset, url: f"{base}/{asset.replace("+", with: "%2B")}", expected: expected, top: asset[0..asset.count_chars() - 7]))
+  sync_release.check_release_manifest(site, tool, base, tag, "ffmpeg-runtime", triple, found.version, found.asset, found.sums)?
+  return Err(FfmpegUnavailable.Missing(missing)) when found.sha256.count_chars() != 64
+  var top = found.asset
+  if top.ends_with(".tar.xz") { top = top[0..top.count_chars() - 7] }
+  if top.ends_with(".zip") { top = top[0..top.count_chars() - 4] }
+  Ok(Resolved(asset: found.asset, url: f"{base}/{found.asset}", expected: found.sha256, top: top))
 }
 
 proc replace_directory(site: sync_locked.Site, tool: Str, staged: Path, target: Path) -> Result[Unit, Error] {
@@ -1601,14 +1579,12 @@ proc install_ffmpeg_release(site: sync_locked.Site, home: Path, tool: Str, tag: 
       return Err(failure)
     }
   }
-  if regex.compile("^release-[0-9a-f]{40}$")?.matches(tag) {
-    let version = resolved.top[15..resolved.top.count_chars() - triple.count_chars() - 1]
-    match check_identity(staged, triple, version, tag[8..], resolved.asset) {
-      Ok(_) => {}
-      Err(failure) => {
-        return Err(sync_locked.skip(site, tool, f"{resolved.asset}: {failure.message}")) when is_invalid(failure)
-        return Err(failure)
-      }
+  let version = resolved.top[15..resolved.top.count_chars() - triple.count_chars() - 1]
+  match check_identity(staged, triple, version, tag[8..], resolved.asset) {
+    Ok(_) => {}
+    Err(failure) => {
+      return Err(sync_locked.skip(site, tool, f"{resolved.asset}: {failure.message}")) when is_invalid(failure)
+      return Err(failure)
     }
   }
   sync_ownership.set_directory_mode(staged, 493)?
@@ -1768,7 +1744,7 @@ proc write_ffmpeg_pin(site: sync_locked.Site, home: Path, tool: Str, tags: List[
 }
 
 proc ensure_ffmpeg_runtime(site: sync_locked.Site, home: Path, tool: Str, tag: Str, upstream: Str) -> Result[Runtime, Error] {
-  let shaped = regex.compile("^(?:[0-9]{8}(?:-r[0-9]+)?|release-[0-9a-f]{40})$")?
+  let shaped = regex.compile("^release-[0-9a-f]{40}$")?
   return Err(sync_locked.skip(site, tool, f"{python_repr(tag)} is not an ffmpeg-build release tag")) when !shaped.matches(tag)
   let triple = build_triple(site.platform, arch_of(site))
   let installed_release = match install_ffmpeg_release(site, home, tool, tag, triple, upstream) {
@@ -1798,7 +1774,7 @@ proc player_runtime_pin(site: sync_locked.Site, declared: Str) -> Result[List[St
   let text = declared.trim()
   let parts = text.split("+")
   let upstream = regex.compile("^[0-9]+(?:\\.[0-9]+)*$")?
-  let tag = regex.compile("^(?:[0-9]{8}(?:-r[0-9]+)?|release-[0-9a-f]{40})$")?
+  let tag = regex.compile("^release-[0-9a-f]{40}$")?
   if parts.len() != 2 or !upstream.matches(parts[0]) or !tag.matches(parts[1]) {
     return Err(sync_locked.skip(site, "player", "the release does not declare its FFmpeg runtime as <ffmpeg>+release-<commit>"))
   }

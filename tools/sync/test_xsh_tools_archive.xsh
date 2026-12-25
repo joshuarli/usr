@@ -968,7 +968,7 @@ proc player_refusal_rows(darwin: Bool, name: Str) -> List[List[Str]] {
   let declares = "does not declare its FFmpeg runtime"
   let readme = "README must declare exactly one FFmpeg runtime"
   var rows: List[List[Str]] = [["no declaration", if darwin { declares } else { readme }], ["malformed declaration", declares], ["declaration without a plus", declares],
-                               ["declaration without version", declares], ["two pluses", declares], ["dated runtime", "SHA256SUMS is unavailable in 20250101"],
+                               ["declaration without version", declares], ["two pluses", declares], ["dated runtime", declares],
                                ["runtime not published", "runtime archive is not listed in"], ["bad digest", f"{name} checksum mismatch"], ["no checksums", "SHA256SUMS download failed"],
                                ["download", f"{name} download failed"], ["unusable tag", "is not a usable release tag"], ["program fails", "the release does not run: no display"],
                                ["silent program failure", "the release does not run: 4"], ["runtime with a bad library", "libswscale"]]
@@ -1068,24 +1068,6 @@ proc player_has_no_release_for_linux_aarch64(c: xp.Case) -> Result[Unit, Error] 
   rig.script(c, "bin/ldd", "#!/bin/sh\nprintf 'musl libc (aarch64)\\n' >&2\nexit 1\n")?
   let refused = compare(c, ["player"], [plan("player_aarch64", 1)])?
   xp.has("aarch64", details(refused[0])?.join(separator: "\n"), "no Player release for linux/aarch64")
-}
-
-proc player_installs_a_dated_runtime(c: xp.Case) -> Result[Unit, Error] {
-  let dated = "20250101"
-  for platform in ["darwin", "linux"] {
-    player_host(c, platform)?
-    let host = triple(c)?
-    let asset = f"ffmpeg-9.0.2+{dated}-{host}-runtime.tar.gz"
-    let installed = compare(c, ["player"], [plan("player_dated", 0, "installed"), plan("noop")])?
-    present(installed[0], f".local/share/ffmpeg/releases/{dated}-{host}-runtime/bin/ffmpeg")?
-    xp.same("pin digest", entry_of(installed[0], ".local/share/ffmpeg/pins/player")?[2].require(Str)?, b.digest(b.bytes_of(f"{dated}\n")))?
-    for row in [["bad digest", f"{asset} checksum mismatch"], ["unlisted", "runtime archive is not listed in"], ["listed twice", "runtime archive is not listed in"],
-                ["other version", "runtime archive is not listed in"], ["no checksums", "SHA256SUMS is unavailable in"], ["download", f"{asset} download failed"]] {
-      let refused = compare(c, ["player"], [plan("player_dated", 1, row[0])])?
-      xp.has(row[0], details(refused[0])?.join(separator: "\n"), row[1])?
-    }
-  }
-  Ok()
 }
 
 proc build_default(c: xp.Case) -> Result[Unit, Error] {
@@ -2222,7 +2204,6 @@ proc player_acts(c: xp.Case, name: Str, arg: Any) -> Result[Unit, Error] {
       file_at(fp"{home_dir}/.local/state/dl/player", "old\n")
     }
     "player_linux_layout" => player_linux_layout_act(c, kit.str_of(arg)?)
-    "player_dated" => player_dated(c, kit.str_of(arg)?)
     else => unknown_act(c, name, arg)
   }
 }
@@ -2248,30 +2229,6 @@ proc setgid_members() -> Result[List[rig.Member], Error] {
   var members: List[rig.Member] = [rig.file(each, b.program(each, "1.2.3"), 0o755) for each in b.SSH_COMMANDS]
   members = members.push(rig.dir("share/doc/", 0o700))
   Ok(members.push(rig.file("share/doc/note", b.bytes_of("note"), 0o644)))
-}
-
-proc player_dated(c: xp.Case, label: Str) -> Result[Unit, Error] {
-  let dated = "20250101"
-  let host = triple(c)?
-  let platform = platform_name_of(c)?
-  var options = b.Ffmpeg(tag: dated, feed: false)
-  match label {
-    "bad digest" => { options = b.Ffmpeg(tag: dated, feed: false, sums_digest: b.ONES) }
-    "unlisted" => { options = b.Ffmpeg(tag: dated, feed: false, listed: false) }
-    "listed twice" => {
-      var more: Map[Str] = {}
-      more = more.set(f"ffmpeg-9.0.2+{dated}-other-{host}-runtime.tar.gz", b.ZEROS)
-      options = b.Ffmpeg(tag: dated, feed: false, extra_sums: more)
-    }
-    "other version" => { options = b.Ffmpeg(tag: dated, feed: false, version: "9.0.1") }
-    "no checksums" => { options = b.Ffmpeg(tag: dated, feed: false, sums: false) }
-    "download" => { options = b.Ffmpeg(tag: dated, feed: false, status: 500) }
-    else => {}
-  }
-  let _ = b.ffmpeg_release(c)?
-  let _ = b.ffmpeg_release(c, options)?
-  let _ = player_release(c, Player(pin: f"9.0.2+{dated}"))?
-  Ok()
 }
 
 proc unknown_act(c: xp.Case, name: Str, arg: Any) -> Result[Unit, Error] {
@@ -2327,7 +2284,6 @@ proc cases() -> Result[List[Str], Error] {
     "player_binary_plists_and_layout_conflicts_match_python",
     "player_linux_layout_conflicts_match_python",
     "player_has_no_release_for_linux_aarch64_like_python",
-    "player_installs_a_dated_runtime_like_python",
     "player_vendored_releases_install_repeat_and_fail_cleanly",
     "player_vendored_replaces_legacy_runtime",
     "player_vendored_refuses_missing_fontconfig"
@@ -2380,7 +2336,6 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "player_binary_plists_and_layout_conflicts_match_python" => player_binary_plists_and_layout_conflicts(c)
     "player_linux_layout_conflicts_match_python" => player_linux_layout_conflicts(c)
     "player_has_no_release_for_linux_aarch64_like_python" => player_has_no_release_for_linux_aarch64(c)
-    "player_installs_a_dated_runtime_like_python" => player_installs_a_dated_runtime(c)
     "player_vendored_releases_install_repeat_and_fail_cleanly" => player_vendored_releases_install_repeat_and_fail_cleanly(c)
     "player_vendored_replaces_legacy_runtime" => player_vendored_replaces_legacy_runtime(c)
     "player_vendored_refuses_missing_fontconfig" => player_vendored_refuses_missing_fontconfig(c)
