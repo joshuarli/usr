@@ -9,6 +9,10 @@ use sync_release
 
 const NODE_MINIMUM = "26.12.0"
 const NODEJS_VERSION = "26.14.0"
+# Keep the community TUI and core on the same documented compatibility cohort.
+const DSH_VERSION = "0.3.0-rc.2"
+const DSH_TUI_VERSION = "0.21.3"
+const DSH_NODE_MINIMUM = "26.13.1"
 const MIRROR_BASE = "https://mirror.17166969.xyz/current"
 const UNBOUNDED = 4294967296
 const SKILLS = ["core", "webmcp-gen", "modern-web-guidance"]
@@ -958,8 +962,8 @@ proc replace_file(temporary: Path, target_file: Path, text: Str, mode: Int) -> R
   temporary.rename(to: target_file, overwrite: true)
 }
 
-proc repair_dsh_tui_patch(site: sync_locked.Site) -> Result[Bool, Error] {
-  let target_file = fp"{site.data}/dsh/lib/node_modules/@deepseek-harness-tui/dsh-tui/cordis.patch.yml"
+proc repair_dsh_tui_patch(site: sync_locked.Site, root: Path) -> Result[Bool, Error] {
+  let target_file = fp"{root}/lib/node_modules/@deepseek-harness-tui/dsh-tui/cordis.patch.yml"
   if !sync_locked.followed_file(target_file) or (target_file.is_symlink() ?? false) {
     return Err(sync_locked.skip(site, "dsh", "dsh-tui patch is missing or is a symlink"))
   }
@@ -1007,43 +1011,71 @@ proc install_dsh(site: sync_locked.Site, root: Path) -> Result[sync_locked.Effec
   }
   let search = search_path(site)?
   if which(search, "npm") == null { return unchecked(site, "dsh", "npm is required") }
-  if !node_meets_minimum(search)? { return unchecked(site, "dsh", f"Node.js {NODE_MINIMUM} or newer is required") }
-  let version = npm_view(search, "@deepseek-ai/dsh@next")?
-  if !valid_version(version)? { return unchecked(site, "dsh", "no npm release found") }
-  let tui_version = npm_view(search, "@deepseek-harness-tui/dsh-tui")?
-  if !valid_version(tui_version)? { return unchecked(site, "dsh", "no dsh-tui release found") }
+  if !node_meets_minimum(search)? { return unchecked(site, "dsh", f"Node.js {DSH_NODE_MINIMUM} or newer is required") }
+  let node = named(search, "node", ["node", "-p", "process.versions.node"], {})?
+  if node.code != 0 or !sync_release.version_at_least(node.out.trim(), DSH_NODE_MINIMUM) { return unchecked(site, "dsh", f"Node.js {DSH_NODE_MINIMUM} or newer is required") }
+  let version = DSH_VERSION
+  let tui_version = DSH_TUI_VERSION
+  if npm_view(search, f"@deepseek-ai/dsh@{version}")? != version { return unchecked(site, "dsh", "no npm release found") }
+  if npm_view(search, f"@deepseek-harness-tui/dsh-tui@{tui_version}")? != tui_version { return unchecked(site, "dsh", "no dsh-tui release found") }
   if which(search, "pnpm") == null { return Err(sync_locked.skip(site, "dsh", "pnpm is required by dsh-tui")) }
   let dsh_root = fp"{site.data}/dsh"
   let state = fp"{site.state}/dsh"
   let tui_state = fp"{site.state}/dsh-tui"
+  if sync_locked.lexists(dsh_root) and ((dsh_root.is_symlink() ?? false) or !sync_locked.followed_dir(dsh_root) or !sync_locked.followed_file(state) or !sync_locked.followed_file(tui_state)) {
+    return Err(sync_locked.skip(site, "dsh", f"{dsh_root} already exists without dl install records"))
+  }
   if sync_locked.state_text(site, "dsh") == version and sync_locked.state_text(site, "dsh-tui") == tui_version
-     and sync_locked.followed_file(fp"{dsh_root}/bin/dsh") and sync_locked.followed_file(fp"{dsh_root}/bin/dsh-tui") {
-    let repaired = repair_dsh_tui_patch(site)?
+     and sync_inventory.runnable(fp"{dsh_root}/bin/dsh") and sync_inventory.runnable(fp"{dsh_root}/bin/dsh-tui") {
+    let repaired = repair_dsh_tui_patch(site, dsh_root)?
     remove_legacy_dsh(site, search)?
     sync_locked.current(site, f"dsh and dsh-tui are current ({version}, {tui_version})")
     return Ok(sync_locked.Effect(claims: [sync_locked.owned("D", dsh_root), sync_locked.owned("F", state), sync_locked.owned("F", tui_state)],
                                  removed: [], changed: repaired))
   }
-  var claims: List[sync_ownership.Owned] = []
-  if sync_locked.lexists(dsh_root) {
-    if !sync_locked.followed_file(state) or !sync_locked.followed_file(tui_state) {
-      return Err(sync_locked.skip(site, "dsh", f"{dsh_root} already exists without dl install records"))
-    }
-  } else {
-    claims = sync_locked.claim_dirs(site, dsh_root.parent())?
-    claims = claims.push(sync_locked.owned("D", dsh_root))
+  var claims = sync_locked.claim_dirs(site, dsh_root.parent())?
+  dsh_root.parent().mkdir(parents: true)?
+  let stage = make_stage(dsh_root.parent(), "dsh.")?
+  let payload = fp"{stage}/payload"
+  let previous = fp"{stage}/previous"
+  var keep_previous = false
+  defer {
+    if !keep_previous { discard(stage) }
   }
   sync_locked.fetching(site, f"Installing dsh ({version}) and dsh-tui ({tui_version}) ...")
-  let code = inherit(search, "npm", ["npm", "install", "--global", "--prefix", dsh_root.display(), f"@deepseek-ai/dsh@{version}",
+  let code = inherit(search, "npm", ["npm", "install", "--global", "--prefix", payload.display(), f"@deepseek-ai/dsh@{version}",
                                      f"@deepseek-harness-tui/dsh-tui@{tui_version}"])?
   if code != 0 { return Err(sync_locked.skip(site, "dsh", "npm install failed")) }
-  if !sync_locked.followed_file(fp"{dsh_root}/bin/dsh") or !sync_locked.followed_file(fp"{dsh_root}/bin/dsh-tui") {
+  if !sync_inventory.runnable(fp"{payload}/bin/dsh") or !sync_inventory.runnable(fp"{payload}/bin/dsh-tui") {
     return Err(sync_locked.skip(site, "dsh", "npm packages did not install the dsh and dsh-tui commands"))
   }
-  let _ = repair_dsh_tui_patch(site)?
+  let _ = repair_dsh_tui_patch(site, payload)?
+  # npm must finish before touching the active installation. Keep the previous
+  # prefix recoverable if activation or subsequent record writes fail.
+  if sync_locked.lexists(dsh_root) {
+    if (dsh_root.is_symlink() ?? false) or !sync_locked.followed_dir(dsh_root) or !sync_locked.followed_file(state) or !sync_locked.followed_file(tui_state) {
+      return Err(sync_locked.skip(site, "dsh", f"{dsh_root} appeared during install"))
+    }
+    dsh_root.rename(to: previous)?
+    keep_previous = true
+  }
+  match payload.rename(to: dsh_root) {
+    Ok(_) => {}
+    Err(failure) => {
+      if keep_previous {
+        match previous.rename(to: dsh_root) {
+          Ok(_) => { keep_previous = false }
+          Err(_) => { sync_locked.warn(site, f"Previous dsh installation retained at {previous}") }
+        }
+      }
+      return Err(failure)
+    }
+  }
+  claims = claims.push(sync_locked.owned("D", dsh_root))
   remove_legacy_dsh(site, search)?
   claims = claims.push(sync_locked.write_state(site, "dsh", version)?)
   claims = claims.push(sync_locked.write_state(site, "dsh-tui", tui_version)?)
+  keep_previous = false
   sync_locked.ok(site, f"Installed dsh and dsh-tui under {dsh_root}")
   Ok(sync_locked.Effect(claims: claims, removed: [], changed: true))
 }

@@ -406,8 +406,8 @@ const BROWSER_FEED = "https://github.com/vercel-labs/agent-browser/releases.atom
 const PNPM_ASSETS: Map[Str] = {"darwin-arm64": "pnpm-darwin-arm64.tar.gz", "linux-arm64-musl": "pnpm-linux-arm64-musl.tar.gz", "linux-x64-musl": "pnpm-linux-x64-musl.tar.gz"}
 const BROWSER_ASSETS: Map[Str] = {"darwin-arm64": "agent-browser-darwin-arm64", "linux-arm64-musl": "agent-browser-linux-musl-arm64", "linux-x64-musl": "agent-browser-linux-musl-x64"}
 const SKILLS = ["core", "webmcp-gen", "modern-web-guidance"]
-const DSH_VIEW = "@deepseek-ai/dsh@next"
-const TUI_VIEW = "@deepseek-harness-tui/dsh-tui"
+const DSH_VIEW = "@deepseek-ai/dsh@0.3.0-rc.2"
+const TUI_VIEW = "@deepseek-harness-tui/dsh-tui@0.21.3"
 const STALE_ROW = "- id: tool-ralph\n  disabled: true\n"
 const SHELL = "#!/bin/sh\n"
 const FAKE_PNPM = r"""#!/bin/sh
@@ -908,8 +908,8 @@ proc dsh_open(c: xp.Case, o: Map[Str]) -> Result[Unit, Error] {
   let launcher = kit.home_at(c, ".local/bin/dsh")
   launcher.parent().mkdir(parents: true)?
   if xp.kind_at(launcher) != "symlink" { launcher.symlink(to: kit.home_at(c, ".local/share/dsh/bin/dsh"))? }
-  kit.view(c, DSH_VIEW, maybe(o, "dsh", "1.0.0"))?
-  kit.view(c, TUI_VIEW, maybe(o, "tui", "2.0.0"))?
+  kit.view(c, DSH_VIEW, maybe(o, "dsh", "0.3.0-rc.2"))?
+  kit.view(c, TUI_VIEW, maybe(o, "tui", "0.21.3"))?
   let variant = option(o, "patch", "patch")
   let location = kit.root_at(c, "npm-fixtures/cordis.patch.yml")
   if variant == "none" { location.remove()? } else { location.write(patch_text(variant))? }
@@ -944,8 +944,8 @@ proc dsh_installed(c: xp.Case, o: Map[Str]) -> Result[Unit, Error] {
     kit.put(fp"{directory}/cordis.patch.yml", patch_text(variant), 0o644)?
   }
   dsh_state(c).mkdir(parents: true)?
-  fp"{dsh_state(c)}/dsh".write("1.0.0\n")?
-  fp"{dsh_state(c)}/dsh-tui".write("2.0.0\n")
+  fp"{dsh_state(c)}/dsh".write("0.3.0-rc.2\n")?
+  fp"{dsh_state(c)}/dsh-tui".write("0.21.3\n")
 }
 
 proc dsh_legacy(c: xp.Case, o: Map[Str]) -> Result[Unit, Error] {
@@ -975,7 +975,16 @@ proc dsh_change(c: xp.Case, name: Str, arg: Any) -> Result[Unit, Error] {
   let root = dsh_root(c)
   match name {
     "dsh_ready" => dsh_open(c, o)
-    "dsh_view_tui" => kit.view(c, TUI_VIEW, maybe(o, "version", "2.0.0"))
+    "dsh_view_tui" => {
+      # Simulate a checked-in pin update, never a moving npm dist-tag.
+      let next = option(o, "version", "0.21.3")
+      let source = kit.root_at(c, "tools/sync/sync_node.xsh")
+      let before = source.read_text()?
+      let after = before.replace("const DSH_TUI_VERSION = \"0.21.3\"", with: f"const DSH_TUI_VERSION = \"{next}\"")
+      xp.expect(after != before, "the TUI pin did not change")?
+      source.write(after)?
+      kit.view(c, f"@deepseek-harness-tui/dsh-tui@{next}", next)
+    }
     "dsh_installed" => dsh_installed(c, o)
     "dsh_legacy" => dsh_legacy(c, o)
     "dsh_stale" => {
@@ -988,7 +997,7 @@ proc dsh_change(c: xp.Case, name: Str, arg: Any) -> Result[Unit, Error] {
       root.parent().mkdir(parents: true)?
       root.symlink(to: c.root)?
       dsh_state(c).mkdir(parents: true)?
-      fp"{dsh_state(c)}/dsh".write("1.0.0\n")
+      fp"{dsh_state(c)}/dsh".write("0.3.0-rc.2\n")
     }
     "dsh_half_recorded" => {
       fp"{dsh_state(c)}/dsh-tui".unlink()?
@@ -1002,7 +1011,7 @@ proc dsh_change(c: xp.Case, name: Str, arg: Any) -> Result[Unit, Error] {
       fp"{root}/bin".mkdir(parents: true)?
       fp"{root}/bin/dsh".write(SHELL)?
       dsh_state(c).mkdir(parents: true)?
-      fp"{dsh_state(c)}/dsh".write("1.0.0\n")
+      fp"{dsh_state(c)}/dsh".write("0.3.0-rc.2\n")
     }
     else => xp.fail(f"unknown change: {name}")
   }
@@ -1257,15 +1266,15 @@ proc release_directories_keep_the_set_group_id_bit(c: xp.Case) -> Result[Unit, E
 
 proc dsh_install_repeat_and_upgrade(c: xp.Case) -> Result[Unit, Error] {
   let tool = ["dsh"]
-  let steps = kit.journey(c, doer, [kit.go(tool), kit.go(tool), kit.act("dsh_view_tui", opts("version", "2.1.0")), kit.go(tool)], [kit.act("dsh_ready", NONE)])?
+  let steps = kit.journey(c, doer, [kit.go(tool), kit.go(tool), kit.act("dsh_view_tui", opts("version", "0.21.4")), kit.go(tool)], [kit.act("dsh_ready", NONE)])?
   let installed = steps[0]
   let current = steps[1]
   let upgraded = steps[2]
-  xp.same_json("installed dsh lines", [line for line in installed.stderr if "dsh" in line], ["↓ Installing dsh (1.0.0) and dsh-tui (2.0.0) ...", "✓ Removed dsh-tui's stale tool-ralph patch row", "✓ Installed dsh and dsh-tui under <root>/home/.local/share/dsh"])?
-  xp.same("current stderr", current.stderr[current.stderr.len() - 1], "· dsh and dsh-tui are current (1.0.0, 2.0.0)")?
-  xp.same("upgraded stderr", [line for line in upgraded.stderr if "dsh" in line][0], "↓ Installing dsh (1.0.0) and dsh-tui (2.1.0) ...")?
-  let packages = "@deepseek-ai/dsh@1.0.0 @deepseek-harness-tui/dsh-tui@2.0.0"
-  xp.same_json("install log", [line for line in installed.log if line.starts_with("npm install")], [f"npm install --global --prefix <root>/home/.local/share/dsh {packages} | {kit.NODE_PATH}"])?
+  xp.same_json("installed dsh lines", [line for line in installed.stderr if "dsh" in line], ["↓ Installing dsh (0.3.0-rc.2) and dsh-tui (0.21.3) ...", "✓ Removed dsh-tui's stale tool-ralph patch row", "✓ Installed dsh and dsh-tui under <root>/home/.local/share/dsh"])?
+  xp.same("current stderr", current.stderr[current.stderr.len() - 1], "· dsh and dsh-tui are current (0.3.0-rc.2, 0.21.3)")?
+  xp.same("upgraded stderr", [line for line in upgraded.stderr if "dsh" in line][0], "↓ Installing dsh (0.3.0-rc.2) and dsh-tui (0.21.4) ...")?
+  let packages = "@deepseek-ai/dsh@0.3.0-rc.2 @deepseek-harness-tui/dsh-tui@0.21.3"
+  xp.same_json("install log", [line for line in installed.log if line.starts_with("npm install")], [f"npm install --global --prefix <root>/home/.local/share/dsh.<stage>/payload {packages} | {kit.NODE_PATH}"])?
   xp.same("dsh record", kit.str_of(kit.entry(installed, ".local/state/dl/dsh")?[0])?, "file")?
   xp.same("dsh-tui record", kit.str_of(kit.entry(installed, ".local/state/dl/dsh-tui")?[0])?, "file")?
   let location = ".local/share/dsh/lib/node_modules/@deepseek-harness-tui/dsh-tui/cordis.patch.yml"
@@ -1273,6 +1282,9 @@ proc dsh_install_repeat_and_upgrade(c: xp.Case) -> Result[Unit, Error] {
   xp.expect("D\t<root>/home/.local/share/dsh" in kit.owned_lines(installed)?, "dsh is not claimed")?
   xp.expect("F\t<root>/home/.local/state/dl/dsh-tui" in kit.owned_lines(installed)?, "the dsh-tui record is not claimed")?
   xp.same_json("current install log", [line for line in current.log if line.starts_with("npm install")], [])?
+  # The previous journey changed the scratch checkout pin; restore it for the next scenario.
+  let source = kit.root_at(c, "tools/sync/sync_node.xsh")
+  source.write(source.read_text()?.replace("const DSH_TUI_VERSION = \"0.21.4\"", with: "const DSH_TUI_VERSION = \"0.21.3\""))?
   let repaired = kit.journey(c, doer, [kit.go(tool)], [kit.act("dsh_ready", opts("patch", "clean"))])?[0]
   xp.same("clean patch stderr", repaired.stderr[repaired.stderr.len() - 1], "✓ Installed dsh and dsh-tui under <root>/home/.local/share/dsh")
 }
@@ -1284,7 +1296,7 @@ proc legacy_steps(o: Map[Str]) -> List[kit.Step] {
 proc dsh_repairs_the_patch_and_retires_the_legacy_package(c: xp.Case) -> Result[Unit, Error] {
   let tool = ["dsh"]
   let repaired = kit.journey(c, doer, [kit.go(tool)], dsh_installed_steps(NONE) + [kit.act("dsh_stale", NONE)])?[0]
-  xp.same_json("repaired stderr", repaired.stderr[repaired.stderr.len() - 2..repaired.stderr.len()], ["✓ Removed dsh-tui's stale tool-ralph patch row", "· dsh and dsh-tui are current (1.0.0, 2.0.0)"])?
+  xp.same_json("repaired stderr", repaired.stderr[repaired.stderr.len() - 2..repaired.stderr.len()], ["✓ Removed dsh-tui's stale tool-ralph patch row", "· dsh and dsh-tui are current (0.3.0-rc.2, 0.21.3)"])?
   let mended = kit.entry(repaired, ".local/share/dsh/lib/node_modules/@deepseek-harness-tui/dsh-tui/cordis.patch.yml")?
   xp.same("patch kind", kit.str_of(mended[0])?, "file")?
   xp.same_int("patch mode", mended[1].require(Int)?, 0o640)?

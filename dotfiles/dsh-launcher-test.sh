@@ -65,6 +65,11 @@ fi
 [ "$(sed -n '1p' "$capture")" = --patch ]
 [ "$(sed -n '2p' "$capture")" = "$repo_root/dotfiles/base/.local/bin/../../.config/dsh/tui.patch.yml" ]
 [ "$(sed -n '1p' "$test_root/path" | cut -d: -f1)" = "$bin" ]
+[ "$(sed -n '1p' "$test_root/path" | cut -d: -f2)" = "$data/nodejs/current/bin" ]
+patch="$repo_root/dotfiles/base/.config/dsh/tui.patch.yml"
+for plugin in session-log-deepseek plugin-package-inventory-deepseek; do
+    awk -v id="$plugin" '$0 == "- id: " id { found = 1; next } found && /^- id:/ { exit } found && /enabled: false/ { disabled = 1; exit } END { exit !disabled }' "$patch"
+done
 
 if output=$(HOME="$home" XDG_DATA_HOME="$data" DSH_CAPTURE="$capture" \
     DSH_COMMAND_CAPTURE="$test_root/command" \
@@ -189,6 +194,11 @@ update_repo="$test_root/update-repo"
 update_launcher="$update_repo/dotfiles/base/.local/bin/dsh"
 mkdir -p "$(dirname "$update_launcher")"
 cp "$repo_root/dotfiles/base/.local/bin/dsh" "$update_launcher"
+if output=$(HOME="$home" DEEPSEEK_API_KEY=fixture-key sh "$update_launcher" headless 2>&1); then
+    printf '%s\n' 'dsh unexpectedly started without its privacy overlay' >&2
+    exit 1
+fi
+printf '%s\n' "$output" | grep -Fqx 'dsh: managed privacy configuration is missing or unreadable'
 cat > "$update_repo/sync" <<'EOF'
 #!/bin/sh
 printf '%s\n' "$@" > "$DSH_UPDATE_CAPTURE"
