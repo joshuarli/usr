@@ -21,6 +21,7 @@ type Outcome = {environment: Str, branch: Str, log: Str, status: Str, detail: St
 
 const VERSION = "1.0.0"
 const FORK_SECONDS = 1800
+const LONGEST_PAUSE_SECONDS = 30
 # What boxes asks of an operation's number.
 const OPERATION_DIGITS = 16
 const TIMED_OUT = 124
@@ -94,6 +95,23 @@ proc start_agent(root: Path, swarm: Swarm, task: Task, wanted: Str, model: List[
   Ok()
 }
 
+# Start an agent, and try again until `deadline`, in seconds of the clock, while its environment's machine has no room.
+proc start_when_room(root: Path, swarm: Swarm, task: Task, wanted: Str, model: List[Str], deadline: Int) -> Result[Unit, Error] {
+  var pause = 1
+  while true {
+    let started = start_agent(root, swarm, task, wanted, model)
+    if started is Err(environment.EnvironmentError.Full {..}) {
+      let left = deadline - time.now() / 1000
+      if left <= 0 { return started }
+      if pause == 1 { print f"{task.environment}: no room yet, trying again for {left} s" }
+      time.sleep(time.seconds(if pause < left { pause } else { left }))?
+      pause = if pause < 16 { pause * 2 } else { LONGEST_PAUSE_SECONDS }
+      continue
+    }
+    return started
+  }
+}
+
 # The environment that a command line names.
 proc named(given: Map[Str], boxes: Path) -> environment.Environment {
   environment.Environment(boxes:, host: given.get("--host") ?? env.get("BOXES_HOST") ?? "", name: given.get("--boxes") ?? given.get("--native") ?? "")
@@ -122,10 +140,11 @@ proc run_swarm(root: Path, words: options.Words) -> Result[Int, Error] {
   swarm.tasks = [Task(environment: name, branch: f"swarm/{name}-{id}", directory: f"{directory}/{name}", lane: f"{directory}/{name}/{id}-{name}", problem: "not started") for name in forks]
   save(directory, swarm)?
   if forks.len() != texts.len() { return Err(SwarmError.Failed(f"boxes made {forks.len()} forks for {texts.len()} tasks")) }
+  let deadline = time.now() / 1000 + (given.get("--wait") ?? "0").parse_int()?
   var failed = 0
   for i in range(forks.len()) {
     var task = swarm.tasks[i]
-    match start_agent(root, swarm, task, texts[i], model) {
+    match start_when_room(root, swarm, task, texts[i], model, deadline) {
       Ok(_) => { task.problem = null }
       Err(failure) => {
         task.problem = failure.message

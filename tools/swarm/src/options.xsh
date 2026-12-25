@@ -28,6 +28,7 @@ const COMMANDS: List[Subcommand] = [
       Option(name: "--model", value: "ID", help: "instead of --tier, a model that the policy allows"),
       Option(name: "--effort", value: "EFFORT", help: "with --model, how hard it thinks"),
       Option(name: FULL_COPY, value: "", help: "copy every byte of ENV for each task, as boxes needs where the filesystem cannot clone files"),
+      Option(name: "--wait", value: "SECONDS", help: "how long to try again, for all tasks together, while the machine has no room to start a fork (default: try once)"),
       Option(name: "--out", value: "DIR", help: "a new directory for the records and logs (default: .work/tmp/swarm/ID-ENV)"),
     ],
     summary: "Fork ENV once for each task, and start an agent for each on this machine. The agents' only tools act inside the forks. Returns when all are started. ENV's workspace must be a Git repository without uncommitted changes.",
@@ -153,7 +154,9 @@ pure checked(words: Words) -> Request {
   if words.command == "run" and given(words, ["--tier", "--model"]) != 1 { return misuse("run: needs either --tier TIER or --model ID") }
   if "--effort" in words.options and "--model" not in words.options { return misuse("run: --effort needs --model ID") }
   if words.command == "fetch" and "--into" not in words.options { return misuse("fetch: needs --into REPOSITORY") }
-  if words.command == "wait" and "--timeout" in words.options and (words.options["--timeout"].parse_int() ?? 0) < 1 { return misuse("wait: --timeout needs a number of seconds") }
+  for name in ["--timeout", "--wait"] {
+    if name in words.options and (words.options[name].parse_int() ?? 0) < 1 { return misuse(f"{words.command}: {name} needs a number of seconds") }
+  }
   Perform(words)
 }
 

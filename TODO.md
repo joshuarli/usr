@@ -173,15 +173,6 @@ Next: 261
 - **Effort:** S
 - **Blocked by:** external: a release of smolrunners-launcher with niceforge d0746d2c
 
-### USR-257 · P3 · A swarm task that found no room can only be started by hand
-
-- **Area:** Swarm
-- **Where:** tools/swarm/src/swarm.xsh (`run_swarm`, `start_agent`)
-- **Problem:** `swarm run` makes every fork and then starts one agent after another. On 2026-12-24 Threadripper had room for four of six containers, so two tasks stayed `not-started`: boxes exits 75 when the host's shared memory budget is full, and swarm has no command that starts such a task later. The two forks had to be removed and a second swarm started, whose results `swarm wait` reports apart. The first one can never exit 0.
-- **Recommendation:** Give `swarm run` a `--wait SECONDS` that tries a start again while boxes exits 75, as `agent-admit --wait` does. Test it with the stand-in for boxes: the first start of the second fork exits 75, the next one works.
-- **Fix with:** none
-- **Effort:** S
-
 ### USR-258 · P3 · worker_model_check offers a provider whose quota is spent
 
 - **Area:** Delegation · subagent-bridge

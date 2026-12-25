@@ -62,7 +62,7 @@ proc called(rig: Rig) -> Str { fp"{rig.state}/calls".read_text() ?? "" }
 proc command_line(rig: Rig) -> Result[Unit, Error] {
   for example in options.examples() { expect(f"example: {example}", options.parse(example.split(" ")[1..]) is options.Perform(_))? }
   for words in [["run", "--boxes", "a", "t"], ["run", "--boxes", "a", "--native", "a", "--tier", "scout", "t"], ["run", "--boxes", "a", "--tier", "scout"], ["status"], ["status", "a", "b"],
-    ["wait", "--timeout", "x", "a"], ["fetch", "a", "b"], ["serve"], ["serve", "--boxes", "a", "--boxes", "b"], ["serve", "--boxes="], ["nothing"], ["status", "--json=1", "a"]] {
+    ["wait", "--timeout", "x", "a"], ["run", "--boxes", "a", "--tier", "scout", "--wait", "0", "t"], ["fetch", "a", "b"], ["serve"], ["serve", "--boxes", "a", "--boxes", "b"], ["serve", "--boxes="], ["nothing"], ["status", "--json=1", "a"]] {
     let ran = swarm(rig, words, "")?
     expect(f"refused as misuse: {words.join(" ")}", ran.code == 2 and ran.stdout == "" and "swarm -h" in ran.stderr)?
   }
@@ -219,6 +219,28 @@ proc interrupted(rig: Rig) -> Result[Unit, Error] {
   Ok()
 }
 
+# Fork an environment for two tasks on a machine that refuses to start the second fork as often as `refusals` says.
+proc crowded(rig: Rig, name: Str, refusals: Int, more: List[Str]) -> Result[Ran, Error] {
+  let _ = make(rig, name, "container", "")?
+  let task = fp"{rig.state}/{name}-task"
+  task.write("{\"name\": \"git\", \"arguments\": {\"args\": [\"commit\", \"--allow-empty\", \"-m\", \"work\"]}}\n")?
+  fp"{rig.state}/full-{name}-2".write(f"{refusals}")?
+  swarm(rig, ["run", "--boxes", name, "--tier", "scout", "--out", f"{rig.state}/{name}-swarm"] + more + [task.display(), task.display()], "")
+}
+
+proc no_room(rig: Rig) -> Result[Unit, Error] {
+  let once = crowded(rig, "once", 1, [])?
+  expect(f"without --wait a full machine is final: {once.stdout}", once.code == 1 and "once-1: started" in once.stdout and "once-2: not started" in once.stdout and "no room to start once-2" in once.stdout)?
+  let late = crowded(rig, "late", 100, ["--wait", "2"])?
+  expect(f"--wait ends: {late.stdout}", late.code == 1 and "late-2: not started" in late.stdout and fp"{rig.state}/full-late-2".read_text()?.trim() != "99")?
+  let soon = crowded(rig, "soon", 1, ["--wait", "60"])?
+  expect(f"--wait starts the second fork when there is room: {soon.stdout}", soon.code == 0 and soon.stdout.split(": started").len() == 3)?
+  let ended = swarm(rig, ["wait", f"{rig.state}/soon-swarm", "--timeout", "60"], "")?
+  expect(f"and both hand over work: {ended.stdout}", ended.code == 0 and ended.stdout.split(": succeeded").len() == 3)?
+  print "ok: a fork that found no room is started later"
+  Ok()
+}
+
 # An agent that says it succeeded is believed only if its commits can be read.
 proc lost_work(rig: Rig) -> Result[Unit, Error] {
   let _ = make(rig, "one", "container", "")?
@@ -305,6 +327,7 @@ tempdir state {
   whole_swarm(rig)?
   interrupted(rig)?
   lost_work(rig)?
+  no_room(rig)?
   runtime(rig)?
 }
 print "swarm tests: ok"
