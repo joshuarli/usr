@@ -5,7 +5,7 @@ use check_registry as reg
 use xsh_test
 
 const ALL_COMMANDS = ["node", "npm", "dash", "shellcheck", "uvx", "busybox"]
-const PER_PUSH_XSH = ["xsh-json-text", "xsh-lock", "xsh-omp", "xsh-progress", "xsh-prepared", "xsh-capabilities", "xsh-bridge-worker", "xsh-auth", "xsh-pi-tasks", "xsh-host", "xsh-fleet",
+const PER_PUSH_XSH = ["xsh-json-text", "xsh-lock", "xsh-omp", "xsh-grok-tools", "xsh-progress", "xsh-prepared", "xsh-capabilities", "xsh-bridge-worker", "xsh-auth", "xsh-pi-tasks", "xsh-host", "xsh-fleet",
                       "xsh-uninstall", "xsh-recovery", "xsh-rollback", "xsh-tools-bundles", "xsh-tools-harness-a", "xsh-tools-harness-b", "xsh-tools-node",
                       "xsh-tools-pi", "xsh-tools-release", "xsh-ownership", "xsh-concurrency", "xsh-acquire", "xsh-links", "xsh-integration", "mail", "wol", "policy-claim"]
 const SLOW_XSH = ["xsh-bridges", "xsh-doctor", "xsh-tools-archive"]

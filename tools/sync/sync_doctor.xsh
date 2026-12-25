@@ -331,6 +331,23 @@ proc codex_section(ctx: Context, log: Log) -> Result[Log, Error] {
   }
 }
 
+proc grok_section(ctx: Context, log: Log) -> Result[Log, Error] {
+  return Ok(log) when !enabled(ctx, "grok")
+  let config = fp"{ctx.target}/.grok/config.toml"
+  var next = log
+  next = if !is_file(config) {
+    problem(next, "Grok config.toml is missing; run sync links with the grok switch on")
+  } else if !table_present(config, "\\[compat\\.claude\\]")? or !table_present(config, "\\[compat\\.cursor\\]")? or !table_present(config, "\\[compat\\.codex\\]")? or !table_present(config, "auto_update = false")? {
+    problem(next, "Grok compatibility cells or auto-update opt-out are missing from config.toml; other harnesses' configuration may be discovered")
+  } else {
+    ok(next, "Grok compatibility cells are off and auto-update is disabled in config.toml")
+  }
+  if !executable(fp"{ctx.target}/.local/bin/grok") {
+    next = problem(next, "Grok launcher is missing or not executable; run sync tools grok")
+  }
+  Ok(next)
+}
+
 proc mail_section(ctx: Context, log: Log) -> Result[Log, Error] {
   let any = enabled(ctx, "codex") or enabled(ctx, "claude") or enabled(ctx, "opencode") or enabled(ctx, "pi")
   return Ok(log) when !any
@@ -370,6 +387,7 @@ proc agent_section(ctx: Context, log: Log) -> Result[Log, Error] {
     next = worker_section(ctx, next, "Claude", true)?
   }
   next = codex_section(ctx, next)?
+  next = grok_section(ctx, next)?
   next = mail_section(ctx, next)?
   if is_file(fp"{ctx.root}/tools/sync/bridge_worker.xsh") and bridge_wanted(ctx, "pi") {
     next = worker_section(ctx, next, "Pi", false)?

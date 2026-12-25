@@ -6,7 +6,7 @@
    ".local/share/buildlib": "dir 755"
   },
   "stderr": [
-   "doctor: 4 issue(s)"
+   "doctor: 6 issue(s)"
   ],
   "stdout": [
    [],

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs"
 
 export const HARNESS_IDS = [
   "claude", "codex", "pi", "opencode", "opencode-go",
-  "devin", "antigravity", "copilot", "fx", "muse", "deepseek", "openrouter",
+  "devin", "antigravity", "copilot", "fx", "grok", "muse", "deepseek", "openrouter",
 ] as const
 export type HarnessId = (typeof HARNESS_IDS)[number]
 export const SWITCH_IDS = [...HARNESS_IDS, "subagent-bridge", "devin-free", "fx-worker", "codex-bridge-worker", "vercel-token-pass"] as const
@@ -13,7 +13,7 @@ export type HarnessSwitches = Readonly<Record<SwitchId, boolean>>
 export const HARNESS_LABELS: Readonly<Record<HarnessId, string>> = {
   claude: "Claude Code", codex: "Codex", pi: "Pi",
   opencode: "OpenCode", "opencode-go": "OpenCode Go", devin: "Devin",
-  antigravity: "Antigravity", copilot: "Copilot CLI", fx: "FX", muse: "Muse", deepseek: "DeepSeek Harness",
+  antigravity: "Antigravity", copilot: "Copilot CLI", fx: "FX", grok: "Grok Build", muse: "Muse", deepseek: "DeepSeek Harness",
   openrouter: "OpenRouter",
 }
 export const HARNESS_CONFIG = new URL("../../../harnesses.json", import.meta.url)

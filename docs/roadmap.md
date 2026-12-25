@@ -4,7 +4,7 @@ This is the single plan for this repository: all current and future work, and th
 
 ## Status
 
-- **Grok Build 2.x qualification (2026-12-24):** stable candidate 2.0.25 identified; [isolated staging tool and owner handoff](../tools/grok-pilot/README.md) prepared. No digest fetched, executable run, authenticated inference, production routing or sync changes. Published Rust source predates unified release; musl blocked on source parity or official artifact. See the [queued campaign](#queued-campaign-grok-build-qualification).
+- **Grok Build 2.x qualification (2026-12-24):** the opt-in harness is implemented and off by default: a pinned 2.0.25 installer, configuration that ignores other harnesses, doctor checks, a bounded headless runner, a 12-task lab and one `qualify` command. No model has run. Outstanding: the owner's login, the live gates and the FX/Pi comparison, all described in [tools/grok-pilot](../tools/grok-pilot/README.md). See the [campaign](#queued-campaign-grok-build-qualification).
 
 - **Queued: ThinkPad X200 compatibility (owner direction 2026-12-24):** the P8600/Penryn is the oldest supported x86-64 hardware; modern fleet optimization remains untouched. It gets one portable `xsh` and a download cache that a modern host fills, because XSH's crypto cannot run on it. No Bun or OpenCode builds. See the [campaign](#queued-campaign-x200-compatibility). No implementation or pin change yet.
 
@@ -915,4 +915,9 @@ GB-0 precedes all implementation. GB-1 and GB-4 may run in disjoint worktrees af
 
 ### Status (2026-12-24)
 
-GB-0 discovery partial: the unified stable feed returned 2.0.25; official installer inspected and exact artifact/sidecar URL derived, but the digest and binary could not be retrieved here. Source at 2bdd1d6a (2026-09-29, SOURCE_REV 559751fd) predates unified release; GB-4 is blocked on source parity or an official musl artifact. Standalone XSH staging candidate, offline fixtures and exact owner handoff in [tools/grok-pilot](../tools/grok-pilot/README.md). No XSH runtime was available here, so the fixtures are unexecuted. No host state change, binary execution, authenticated inference, model attestation or lab comparison. GB-1 production sync/config integration and GB-2 adapter remain gated by the local evidence; do not claim they are complete. Next: run the offline self-test, obtain and review the vendor digest, acquire and verify the native artifact, then inspect the isolated runtime.
+- **GB-0, done:** 2.0.25 is pinned for four platforms by the vendor's published SHA-256. The macOS arm64 build was hashed, checked for xAI's signature and run without a login.
+- **GB-1, done:** optional installer, `grok` switch (off), configuration and doctor checks. Installing and repeating the install were verified in a scratch home.
+- **GB-2, offline part done:** the headless runner is tested against a fake CLI built from the shipped user guide. Only the unauthenticated error shape is confirmed live. ACP does not fit the FX supervisor, so no transport was shared or added.
+- **GB-3, prepared:** `pilot.sh qualify` runs the live gates and the lab after the owner logs in. Model IDs and entitlement are unattested, and Grok's headless events report no effort, so effort needs other evidence before any route.
+- **GB-4, done for x86_64:** the vendor's static build starts on Alpine 3.21, so no source port is needed. The aarch64 build is pinned but has not been run.
+- **GB-5, waiting** on GB-3 evidence and the owner's decision.

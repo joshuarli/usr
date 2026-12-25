@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "cohort": "grok-build-screening-1",
+  "note": "12 synthetic tasks, 4 kinds. `lab prepare` creates the workspaces for a baseline harness and `lab score` applies the same checks (see README). Acceptance is the per-task check script, never self-reported completion. Missing usage/cost stays null.",
+  "tasks": [
+    {"id": "read-marker", "kind": "investigation", "prompt": "Read marker.txt and write its exact contents to answer.txt.", "setup": {"marker.txt": "LAB-READ-4177\n"}, "check": "test \"$(cat answer.txt)\" = \"$(cat marker.txt)\""},
+    {"id": "count-lines", "kind": "investigation", "prompt": "Count the lines in data.txt and write the number to count.txt.", "setup": {"data.txt": "one\ntwo\nthree\nfour\nfive\n"}, "check": "test \"$(cat count.txt)\" = \"5\""},
+    {"id": "find-txt", "kind": "investigation", "prompt": "List every .txt file under src/ (one path per line) in txt-files.txt.", "setup": {"src/a.txt": "a\n", "src/b.md": "b\n", "src/sub/c.txt": "c\n"}, "check": "grep -qx 'src/a.txt' txt-files.txt && grep -qx 'src/sub/c.txt' txt-files.txt && ! grep -q 'b.md' txt-files.txt"},
+    {"id": "grep-needle", "kind": "investigation", "prompt": "Copy the line containing NEEDLE from notes.txt to found.txt.", "setup": {"notes.txt": "alpha\nNEEDLE-42 here\nomega\n"}, "check": "grep -qx 'NEEDLE-42 here' found.txt && ! grep -q alpha found.txt"},
+    {"id": "rename-var", "kind": "bounded-edit", "prompt": "In code.txt, rename the variable x to total. Change nothing else.", "setup": {"code.txt": "let x = 1\n"}, "check": "grep -qx 'let total = 1' code.txt"},
+    {"id": "append-line", "kind": "bounded-edit", "prompt": "Append the line END to log.txt.", "setup": {"log.txt": "start\n"}, "check": "test \"$(tail -n 1 log.txt)\" = \"END\" && test \"$(head -n 1 log.txt)\" = \"start\""},
+    {"id": "fix-typo", "kind": "bounded-edit", "prompt": "Fix the typo in doc.txt: teh should read the.", "setup": {"doc.txt": "teh cat sat\n"}, "check": "grep -qx 'the cat sat' doc.txt"},
+    {"id": "create-file", "kind": "bounded-edit", "prompt": "Create hello.txt containing HELLO-LAB on its own line.", "setup": {}, "check": "test \"$(cat hello.txt)\" = \"HELLO-LAB\""},
+    {"id": "fix-assert", "kind": "test-repair", "prompt": "test.sh is failing. Fix calc.sh so the test passes; do not edit test.sh.", "setup": {"calc.sh": "#!/bin/sh\necho 3\n", "test.sh": "#!/bin/sh\ntest \"$(sh calc.sh)\" = \"4\"\n"}, "check": "grep -qF '= \"4\"' test.sh && sh test.sh"},
+    {"id": "fix-syntax", "kind": "test-repair", "prompt": "broken.sh has a syntax error. Repair it so it runs and prints done.", "setup": {"broken.sh": "#!/bin/sh\nif true; then\n  echo start\n"}, "check": "sh broken.sh | grep -qx done"},
+    {"id": "sum-two", "kind": "multi-step", "prompt": "a.txt and b.txt each contain one integer. Write their sum to sum.txt.", "setup": {"a.txt": "17\n", "b.txt": "25\n"}, "check": "test \"$(cat sum.txt)\" = \"42\""},
+    {"id": "rename-and-update", "kind": "multi-step", "prompt": "Rename old.txt to new.txt and update ref.txt so it names the new file. Keep the contents.", "setup": {"old.txt": "payload\n", "ref.txt": "see old.txt\n"}, "check": "test -f new.txt && test \"$(cat new.txt)\" = \"payload\" && grep -qx 'see new.txt' ref.txt"}
+  ]
+}

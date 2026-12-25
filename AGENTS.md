@@ -82,6 +82,7 @@ Each bullet names its tier. *Suite* checks run in `make test` (`SUITE` in `tools
 - Changed-only: about 90 registered checks, including `tools/todo/tests/parity.sh`, `dotfiles/dsh-launcher-test.sh`, the `dotfiles/*-test.py` and `*-test.sh` launcher tests, and the skills, standards and power-policy checks. `sh sync check --plan` lists the ones a change selects.
 - Pi bridge CLI, provider processes and session records: `tools/subagent-bridge/test/` (changed-only); full suite requires its documented development install.
 - Session inspector readers and handoff: `tools/session/tests/test.sh` (suite).
+- Grok Build headless runner, lab and qualification gates: `tools/grok-pilot/tests/test.sh` (suite); pinned installer journey: `tools/sync/test_xsh_tools_grok.xsh` (suite).
 - Pi release and runtime formats: `tools/sync/test_pi_release_install.xsh`, `tools/pi/tests/test_offline.xsh`, `tools/pi/tests/test_runtime_profiles.xsh` (suite).
 - Policy generation and projections: `tools/policy/generate.test.ts` (suite); skills metadata: `dotfiles/skills-tool-test.xsh` (changed-only).
 - Alpine provisioner CLI and configuration: `sh host/alpine/provision.sh --test` (`host/alpine/provision-test.xsh`), `host/alpine/tuning-test.xsh` (changed-only); VM journey is separate.

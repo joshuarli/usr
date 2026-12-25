@@ -70,6 +70,7 @@ An enabled switch means configuration and routing participation, not that every 
 | Antigravity | on | manual | unsupported | manual | manual | unsupported | unsupported | unsupported | verified | manual |
 | Copilot CLI | on | manual | unsupported | manual | manual | unsupported | unsupported | unsupported | unsupported | manual |
 | FX | on | manual | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | manual | manual |
+| Grok Build | off | manual | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported |
 | Muse | on | manual | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | manual | manual |
 | DeepSeek Harness | off | manual | unsupported | unverified | unsupported | unsupported | unsupported | unsupported | manual | manual |
 | OpenRouter | on | manual | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | manual | manual |

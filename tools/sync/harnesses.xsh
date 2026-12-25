@@ -1,17 +1,17 @@
 ##! Read the repository's harness switchboard and check Pi and Devin launches without probing clients.
 
 ## The harnesses harnesses.json switches, without the bridge and the Devin free tier.
-export const HARNESS_IDS = ["antigravity", "claude", "codex", "copilot", "deepseek", "devin", "fx", "muse", "opencode",
+export const HARNESS_IDS = ["antigravity", "claude", "codex", "copilot", "deepseek", "devin", "fx", "grok", "muse", "opencode",
                             "opencode-go", "pi"]
 ## The shared Pi subagent bridge switch; it does not disable any native harness.
 export const BRIDGE_ID = "subagent-bridge"
 ## Every switch harnesses.json must name, and nothing else.
 export const SWITCH_IDS = ["antigravity", "claude", "codex", "codex-bridge-worker", "copilot", "deepseek", "devin", "devin-free", "fx", "fx-worker",
-                           "muse", "opencode", "opencode-go", "openrouter", "pi", "subagent-bridge", "vercel-token-pass"]
+                           "grok", "muse", "opencode", "opencode-go", "openrouter", "pi", "subagent-bridge", "vercel-token-pass"]
 ## The command names harness-enabled accepts beside the switch IDs, each with the switch it means.
 export const CLI_HARNESSES = [["claude", "claude"], ["codex", "codex"], ["pi", "pi"], ["opencode", "opencode"],
                               ["devin", "devin"], ["agy", "antigravity"], ["antigravity", "antigravity"], ["copilot", "copilot"],
-                              ["fx", "fx"], ["muse", "muse"], ["dsh", "deepseek"]]
+                              ["fx", "fx"], ["grok", "grok"], ["muse", "muse"], ["dsh", "deepseek"]]
 
 ## The switch a command name means, or the name itself when it already is a switch ID.
 export pure canonical(name: Str) -> Str {

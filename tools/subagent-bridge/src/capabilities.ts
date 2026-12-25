@@ -97,7 +97,7 @@ export const CAPABILITIES: readonly Capability[] = [
     id: "history", label: "History",
     detail: "Reads a retired transcript for cross-harness recovery.",
     status: statuses("manual", { claude: "verified", codex: "verified", pi: "verified", opencode: "verified",
-      devin: "verified", antigravity: "verified", copilot: "unsupported" }),
+      devin: "verified", antigravity: "verified", copilot: "unsupported", grok: "unsupported" }),
     evidence: {
       claude: "tools/session/tests/test.sh",
       codex: "tools/session/tests/test.sh",
@@ -110,7 +110,7 @@ export const CAPABILITIES: readonly Capability[] = [
   {
     id: "mail", label: "Mail",
     detail: "Receives mail at a turn boundary automatically, or has a documented polling step.",
-    status: statuses("manual", { claude: "verified" }),
+    status: statuses("manual", { claude: "verified", grok: "unsupported" }),
     evidence: { claude: "dotfiles/mail-test.xsh" },
   },
 ]

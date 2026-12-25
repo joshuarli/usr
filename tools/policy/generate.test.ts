@@ -829,6 +829,7 @@ const HARNESS_TEXT = {
   antigravity: /Antigravity/,
   copilot: /Copilot/,
   fx: /\bfx\b/,
+  grok: /Grok Build/,
   muse: /Muse Code/,
   deepseek: /DeepSeek (?:Harness|TUI)/,
   openrouter: /OpenRouter terminal route/,
@@ -846,7 +847,9 @@ test("each disabled harness disappears from shared instructions and restores wit
   const f = fixture(ENABLED_POLICY)
   try {
     const baseline = context(renderOutputs(f.root, ENABLED_POLICY))
-    for (const id of HARNESS_IDS) {
+    // Grok Build is a dormant switch-only pilot: it has no shared-context routing role in either state.
+    assert.doesNotMatch(baseline, HARNESS_TEXT.grok, "grok leaked into shared context")
+    for (const id of HARNESS_IDS.filter(id => id !== "grok")) {
       assert.match(baseline, HARNESS_TEXT[id], `${id} has an enabled context projection`)
       const policy = policyForHarnesses({ ...ALL_ENABLED, [id]: false })
       const disabled = renderOutputs(f.root, policy)

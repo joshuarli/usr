@@ -300,6 +300,7 @@ export const NORMAL_CONTRACTS: Readonly<Record<HarnessId, string | null>> = {
   antigravity: "dotfiles/base/.gemini/config/AGENTS.md",
   copilot: "dotfiles/base/.copilot/copilot-instructions.md",
   fx: "dotfiles/base/.fx/AGENTS.md",
+  grok: "dotfiles/base/.grok/AGENTS.md",
   muse: "dotfiles/base/.config/muse/AGENTS.md",
   deepseek: "dotfiles/base/.dsh/AGENTS.md",
   openrouter: null,
