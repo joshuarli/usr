@@ -88,6 +88,29 @@ jobs:
           SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
         run: sh sync check --full --base HEAD^1 --shard "$SHARD"
 
+  bridge-native:
+    name: Bridge without JavaScript (${{ matrix.platform }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: linux/amd64, os: ubuntu-26.04 }
+          - { platform: linux/arm64, os: ubuntu-26.04-arm }
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run the bridge's suites on Alpine without a JavaScript runtime
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          IMAGE: alpine:3.24.2@sha256:294b683cb724975bec92580e1e685676bd4b50bda910ddb8c51d4cabeaec77e6
+        run: docker run --rm --init --platform "$PLATFORM" -v "$PWD:/checkout:ro" "$IMAGE" sh /checkout/tools/subagent-bridge/test/alpine.sh
+
   macos:
     name: macOS
     runs-on: ${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'push') && github.ref == 'refs/heads/main' && 'smol-macos-arm64-xcode27' || 'xcode-27' }}

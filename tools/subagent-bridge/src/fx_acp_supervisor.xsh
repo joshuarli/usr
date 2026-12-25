@@ -2,6 +2,8 @@
 
 use fx_supervision as fx
 use json_record as records
+use process_table
+use process_tree
 use shell_guard
 
 const MAX_LINE = 8388608
@@ -1027,7 +1029,9 @@ proc wait_exit_until(until_ns: Int) -> Result[Bool, Error] {
 
 proc shutdown() -> Result[Unit, Error] {
   timers_active = false
-  let tree = if child_pid != null { fx.descendants(child_pid ?? 0) } else { let empty: List[fx.Member] = []; empty }
+  let tree = if child_pid != null { process_tree.find(child_pid ?? 0, process_table.start_time(child_pid ?? 0), []) } else { null }
+  # Without a tree, a child that is still there could not be identified, and an empty process table means that the host does not say.
+  let nothing_ran = child_pid == null or (!process_table.exists(child_pid ?? 0) and process_table.rows() != [])
   if prompt_call_sent and !finished and session_id != null {
     send_cancel(session_id ?? "")
     if !have_response {
@@ -1048,15 +1052,7 @@ proc shutdown() -> Result[Unit, Error] {
       let _ = wait_exit_until((time.monotonic() ?? 0) + EXIT_WAIT_MS * 1000000)?
     }
   }
-  for member in tree {
-    if fx.start_of(member.pid) == member.start { let _ = process.kill(member.pid, "KILL") }
-  }
-  let _ = time.sleep(100ms)
-  var survivors = 0
-  for member in tree {
-    if fx.start_of(member.pid) == member.start { survivors += 1 }
-  }
-  let verified = child_exited
+  let tree_gone = if tree != null { process_tree.end(tree).gone } else { nothing_ran }
   if error_file_handle != null {
     let file = error_file_handle
     let _ = file.close()
@@ -1077,7 +1073,7 @@ proc shutdown() -> Result[Unit, Error] {
   }
   var group_still = false
   if child_pid != null { group_still = fx.group_alive(child_pid ?? 0) }
-  let termination = if verified and survivors == 0 and !group_still { "verified" } else { "unverified" }
+  let termination = if child_exited and tree_gone and !group_still { "verified" } else { "unverified" }
   let text = build_receipt(termination)?
   fx.write_receipt(job_output, text)?;
   Ok()

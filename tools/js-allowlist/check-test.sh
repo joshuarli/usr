@@ -16,7 +16,7 @@ fresh() {
     git init -q -b main "$work/repo"
     cd "$work/repo"
     mkdir -p tools/js-allowlist sub
-    printf '# port\na.ts\nsub/b.mjs\n' > tools/js-allowlist/allowlist.txt
+    printf '# port\na.ts 10\nsub/b.mjs 10\n' > tools/js-allowlist/allowlist.txt
     : > a.ts
     : > sub/b.mjs
     printf 'ignored.js\n' > .gitignore
@@ -59,8 +59,38 @@ fresh
 rm a.ts
 expect 'a deleted allowlisted file fails' 1 'a.ts no longer exists'
 fresh
-printf '# port\na.ts\n\nsub/b.mjs\n' > tools/js-allowlist/allowlist.txt
+printf '# port\na.ts 10\n\nsub/b.mjs 10\n' > tools/js-allowlist/allowlist.txt
 expect 'a path without a reason fails' 1 'sub/b.mjs has no reason'
+fresh
+printf '0123456789' > a.ts
+expect 'a file at its limit passes' 0
+printf '\n' >> a.ts
+expect 'a file over its limit fails' 1 'a.ts has 11 bytes and may have 10'
+fresh
+printf '# port\na.ts\nsub/b.mjs ten\n' > tools/js-allowlist/allowlist.txt
+expect 'a path without a limit fails' 1 'a.ts has no size limit'
+expect 'a limit that is no number fails' 1 "sub/b.mjs has the size limit 'ten'"
+for manifest in package.json sub/package.json package-lock.json pnpm-lock.yaml bun.lock tsconfig.json tsconfig.build.json; do
+    fresh
+    : > "$manifest"
+    expect "the manifest $manifest fails" 1 "$manifest is a JavaScript package manifest"
+done
+for runtime in node 'env node' 'env -S node --no-warnings' bun 'env tsx'; do
+    fresh
+    printf '#!/usr/bin/%s\nlet a\n' "$runtime" > sub/tool
+    expect "a script for $runtime fails" 1 'sub/tool:1 runs its file in a JavaScript runtime'
+done
+for flag in -e -pe --eval '--no-warnings -e' --input-type=module; do
+    fresh
+    printf '#!/bin/sh\nset -eu\nnode %s "let a"\n' "$flag" > sub/run.sh
+    expect "node $flag in a shell script fails" 1 'sub/run.sh:3 has JavaScript inside another script'
+done
+fresh
+printf 'let ran = capture(["%s", "%s", "let a"])\n' node '-e' > sub/run.xsh
+expect 'node with a program in an XSH argument list fails' 1 'sub/run.xsh:1 has JavaScript'
+fresh
+printf '#!/bin/sh\nnode --version\nnode "$1" -e\nrunuser -u node -- env\nsh -e node\n' > sub/run.sh
+expect 'other uses of node pass' 0
 fresh
 rm tools/js-allowlist/allowlist.txt
 expect 'a missing allowlist is unavailable, not a pass' 2

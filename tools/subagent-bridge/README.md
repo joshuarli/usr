@@ -249,6 +249,8 @@ Run these from the repository root with `TMPDIR="$PWD/.work/tmp"`. They use fixt
 | `sh dotfiles/xsh-test.sh codex-worker`, `fx-worker`, `pi-worker`, `fx-supervisors` | the worker runtimes |
 | `sh dotfiles/xsh-test.sh provider-access` | credentials, the OpenRouter gate and the contributor rule |
 | `sh tools/sync/run-xsh.sh test_xsh_bridge_worker`, `test_xsh_bridges` | registration |
+| `sh dotfiles/xsh-test.sh bridge-native` | whole Codex and FX sessions through the MCP server and the CLI while every JavaScript command is trapped |
+| `docker run --rm --init -v "$PWD:/checkout:ro" alpine sh /checkout/tools/subagent-bridge/test/alpine.sh` | the suites above, except those of the Pi SDK, on Alpine without a JavaScript runtime; CI runs it on amd64 and arm64 |
 | `sh dotfiles/xsh-test.sh pi-host` | one Pi turn and the guard of its children, with a stand-in for the SDK process |
 | `sh tools/pi/tests/test.sh bridge_worker` | the same on the installed Pi SDK, with a loopback model |
 

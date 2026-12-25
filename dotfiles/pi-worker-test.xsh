@@ -163,8 +163,8 @@ proc written(location: Path) -> Result[Str, Error] {
 }
 
 proc alive(pid: Str) -> Result[Bool, Error] {
-  let ran = xsh_test.exec(["ps", "-o", "stat=", "-p", pid], temp)?
-  Ok(ran.out.trim() != "" and !ran.out.trim().starts_with("Z"))
+  let wanted = pid.parse_int()?
+  Ok(process.list()? |> any { |entry| entry.pid == wanted and !entry.status.starts_with("Z") })
 }
 
 proc refuses(label: Str, said: Str, reason: Str) -> Result[Unit, Error] {
@@ -211,6 +211,7 @@ proc keys() -> Result[Unit, Error] {
   for name in ["OPENROUTER_API_KEY=", "OPENCODE_API_KEY=", "USR_BRIDGE_PARENT_ID=", "XSH_MODULE_PATH="] {
     xsh_test.expect(!(variables |> any { |line| line.starts_with(name) }), f"unexpected {name}")?
   }
+  let _ = ended(lab, id)?
   for entry in fs.children(lab.state)? {
     continue when entry.kind != "file"
     xsh_test.lacks(entry.name, entry.path.read_text()?, "token-pass-fixture")?
