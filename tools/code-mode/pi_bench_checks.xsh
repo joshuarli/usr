@@ -193,7 +193,7 @@ proc live_signal_is(outcome: LiveResult, want: Str) -> Bool {
 proc check_test_signals(scratch: Path) -> Result[Unit, Error] {
   let names = pi_harness.pending_signals()
   if names.len() > 0 {
-    pi_harness.signal_stop(names[0], "test_bench_pi", [scratch], null)?
+    pi_harness.signal_stop(names[0], "pi_bench_checks", [scratch], null)?
   }
   Ok(())
 }
@@ -877,7 +877,7 @@ proc checks(runtime: Path, root: Path) -> Result[Map[Any], Error] {
   let in_process = scratch / "in-process"
   in_process.mkdir()?
   let created = pi_harness.create_harness(runtime, in_process, false)?
-  let harness = pi_harness.set_signal_cleanup(created, "test_bench_pi", [scratch])
+  let harness = pi_harness.set_signal_cleanup(created, "pi_bench_checks", [scratch])
   defer { let _ = pi_harness.close_harness(harness) }
   var trials: Map[Any] = {}
   for item in wl {
