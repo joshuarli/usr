@@ -158,12 +158,12 @@ runs no Worker, so the account's daily Worker request limit does not affect it.
   ([delivery](../../docs/host-admission.md#the-launcher)).
 
 The server profile installs `fd`, `rg`, `jaq`, `fastermod`, `tm`, `ish`,
-`stuff`, `e`, `fz`, `fx`, `agy`, `fs`, `srv`, `git`, `python3`, `uv`, `gh`, `zzz`,
+`stuff`, `e`, `fz`, `fx`, `fs`, `srv`, `git`, `python3`, `uv`, `gh`, `zzz`,
 `shuck`, and `vault`. The heavy
 agent, media, sync, and build extras (`codex`, `claude`, `opencode`, `pi`,
 `agent-browser`, `cf`, `ffmpeg`, `nodejs`, `pnpm`, `syncthing`, `player`, `mold`)
 are opt-in on a server with `sh sync tools TOOL...`. The full set is installed by default
-in desktop mode. `sync tools`, `sync`, and `doctor` follow the profile recorded in
+in desktop mode. Neither profile installs `agy`, because Google publishes no musl build. `sync tools`, `sync`, and `doctor` follow the profile recorded in
 `/etc/home/install-mode`.
 
 Answer the prompt, or skip it with `INSTALL_MODE=server` or

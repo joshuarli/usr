@@ -93,11 +93,15 @@ proc default_inventory() -> Result[Unit, Error] {
       let glibc = sync_inventory.Host(platform: "linux", arch: arch, profile: profile, rustup: false, musl: false)
       xp.expect("omp" in sync_inventory.default_tools(musl, server_tools, switches)?, f"OMP missing from {profile} Linux musl {arch}")?
       xp.expect("omp" not in sync_inventory.default_tools(glibc, server_tools, switches)?, f"OMP selected on unqualified glibc {arch}")?
+      xp.expect("agy" not in sync_inventory.default_tools(musl, server_tools, switches)?, f"agy selected on {profile} Linux musl {arch}, which has no build")?
     }
   }
+  let workstation = sync_inventory.Host(platform: "linux", arch: "x86_64", profile: "", rustup: false, musl: false)
+  xp.expect("agy" in sync_inventory.default_tools(workstation, server_tools, switches)?, "agy missing from glibc Linux defaults")?
   let mac = sync_inventory.Host(platform: "darwin", arch: "aarch64", profile: "", rustup: false, musl: false)
   let intel = sync_inventory.Host(platform: "darwin", arch: "x86_64", profile: "", rustup: false, musl: false)
   xp.expect("omp" in sync_inventory.default_tools(mac, server_tools, switches)?, "OMP missing from macOS ARM64 defaults")?
+  xp.expect("agy" in sync_inventory.default_tools(mac, server_tools, switches)?, "agy missing from macOS ARM64 defaults")?
   xp.expect("omp" not in sync_inventory.default_tools(intel, server_tools, switches)?, "OMP selected on unsupported Intel macOS")?
   Ok()
 }

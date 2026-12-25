@@ -1,0 +1,262 @@
+##! Git hooks for joshuarli and laputa-systems clones, run as hook.xsh EVENT [GIT-HOOK-ARGS]. Exit 3 refuses the commit; docs/development.md describes the checks.
+
+type Settings = {exclude: List[Str]}
+type Staged = {path: Path, name: Str, added: Bool}
+type YamlEntry = {key: Int, value: Int}
+type YamlNode = {anchor: Str?, column: Int, end_column: Int, end_line: Int, entries: List[YamlEntry], items: List[Int], kind: Str, line: Int, style: Str, tag: Str?, target: Int?, text: Str}
+
+const REFUSED = 3
+const SETTINGS = p"owned-hooks.toml"
+const MAX_ADDED_KIB = 2048
+# Up to about this many paths, searching the listing for each is faster than collecting every tracked directory.
+const SEARCHED_PATHS = 40
+const COMMIT_TYPES = "feat|fix|perf|refactor|docs|test|build|ci|chore|revert"
+const YAML_CORE = "tag:yaml.org,2002:"
+
+# Directories that hold malformed files and throwaway keys on purpose.
+const EXCLUDED = rx"(^|/)([^/]*[-_.]?tests?([-_.][^/]*)?|(test|cert)data|[^/]*fixtures|corpus|examples|oracle|bogo|vendor|third[-_]party)/"
+const JSON_NAME = rx"[^/]\.(?i:ejson|geojson|ipynb|json|jsonld|piskel|xctestplan)$|(^|/)(\.(babelrc|bowerrc|csslintrc|jshintrc|mention-bot)|Pipfile\.lock)$"
+# These files are JSON with comments.
+const JSONC_NAME = rx"(^|/)([jt]sconfig[^/]*|\.oxlintrc)\.json$|(^|/)\.(vscode|devcontainer)/"
+const TOML_NAME = rx"[^/]\.(?i:toml)$|(^|/)((Cargo|poetry|uv)\.lock|([^/]*\.)?Pipfile(\.[^/]*)?)$"
+const YAML_NAME = rx"[^/]\.(?i:eyaml|yaml|yamlld|yml)$|(^|/)\.(ansible-lint|clang-format|clang-tidy|salt-lint|yamllint)$"
+const BINARY_NAME = rx"[^/]\.(?i:ai|asar|avif|bmp|bz2|bz3|dll|ear|eot|eps|exe|fits|ggb|gif|gz|icns|ico|jar|jpeg|jpg|mscz|otf|p12|pdf|png|pyz|pyzw|so|swf|tar|tgz|tif|tiff|ttf|war|wav|webp|whl|woff|woff2|zip)$"
+# TLS and SSH sources and their docs spell out key headers.
+const KEY_SOURCE_NAME = rx"\.(md|patch|py|rs|xsh|zig)$"
+const KEY = rx"BEGIN ((RSA|DSA|EC|OPENSSH|SSH2 ENCRYPTED|ENCRYPTED) )?PRIVATE KEY|BEGIN PGP PRIVATE KEY BLOCK|PuTTY-User-Key-File-2|BEGIN OpenVPN Static key V1"
+const CONFLICT = rx"(?m)^(<<<<<<<|>>>>>>>) "
+const YAML_FORBIDDEN = rx"[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x{84}\x{86}-\x{9F}\x{FEFF}\x{FFFE}\x{FFFF}]"
+
+proc forge_host() -> Str {
+  let forge = rx"\s".replace(env.get_or("GH_HOST", "") ?? "", with: "").lower()
+  if ".." not in forge and rx"^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?$".matches(forge) { forge } else { "github.com" }
+}
+
+pure owner_of(url: Str, forge: Str) -> Str {
+  let form = if "://" in url { rx"^[^/]*://(?:[^/]*@)?([^/]*)/(joshuarli|laputa-systems)/" } else { rx"^[^@]*@([^:]*):(joshuarli|laputa-systems)/" }
+  let found = form.captures(url)
+  if found.len() > 0 and found[1].lower() in ["github.com", "github.com:443", forge] { found[2] } else { "" }
+}
+
+proc hooks_apply() -> Result[Bool, Error] {
+  let remotes = run.bytes --accept=[0, 1] git config -z --get-regexp "^remote\\..*\\.url$" ?
+  let forge = forge_host()
+  let owners = [owner_of(url, forge) for entry in remotes.decode_lossy().split("\0") for url in entry.split("\n")[1..]]
+  Ok("laputa-systems" in owners or ("joshuarli" in owners and SETTINGS.exists()?))
+}
+
+proc refuse_subject(message: Path) -> Result[Bool, Error] {
+  let line = (run.bytes git stripspace --strip-comments < $message ?).split(b"\n")[0]
+  let subject = line.decode_lossy()
+  return Ok(false) when subject == "" or rx"^(Merge|Revert|fixup!|squash!|amend!) ".matches(subject)
+  let length = subject.count_chars()
+  let shape = regex.compile(f"^({COMMIT_TYPES})(\\([^()]+\\))?!?: ([^A-Z ]|[A-Z][^a-z]).*[^.]$")?
+  return Ok(false) when length <= 72 and shape.matches(subject) and line.utf8() is Ok(_)
+  eprint f"commit-msg: refused subject ({length} characters): {subject}"
+  eprint f"commit-msg: write \"type(scope): subject\": type {COMMIT_TYPES}; lowercase imperative; at most 72 characters; no final period"
+  Ok(true)
+}
+
+proc staged_files() -> Result[List[Staged], Error] {
+  let fields = (run.bytes git diff --cached --name-status --diff-filter=d -z ?).split(b"\0")
+  var staged: List[Staged] = []
+  var at = 0
+  while at + 1 < fields.len() {
+    let status = fields[at].decode_lossy()
+    let moved = status.starts_with("R") or status.starts_with("C")
+    let name = fields[if moved { at + 2 } else { at + 1 }]
+    staged = staged.push(Staged(path: Path.parse_bytes(name)?, name: name.decode_lossy(), added: status == "A"))
+    at += if moved { 3 } else { 2 }
+  }
+  Ok(staged)
+}
+
+pure with_parents(names: List[Str]) -> List[Str] {
+  let last_component = rx"(?m)/?[^/\x00]*\x00"
+  var found = names.to_set().to_list()
+  var level = found
+  while level.len() > 0 {
+    level = [name for name in last_component.replace(level.join(separator: "\0") + "\0", with: "\0").split("\0").to_set().to_list() if name != ""]
+    found += level
+  }
+  found.to_set().to_list()
+}
+
+pure occurrences(listing: Str, path: Str) -> Int {
+  listing.split(f"\0{path}/").len() + listing.split(f"\0{path}\0").len()
+}
+
+proc case_conflicts(relevant: List[Str]) -> Result[List[Str], Error] {
+  let tracked = (run.bytes git ls-files -z ?).decode_lossy()
+  let ours = with_parents(relevant)
+  if ours.len() < SEARCHED_PATHS {
+    let listing = "\0" + tracked.replace("\0", with: "\0\0")
+    let folded_listing = listing.lower()
+    return Ok([]) when [path for path in ours if occurrences(folded_listing, path.lower()) != occurrences(listing, path)].is_empty()
+  }
+  let paths = with_parents([name for name in tracked.split("\0") if name != ""])
+  let folded = paths.join(separator: "\0").lower().split("\0")
+  return Ok([]) when folded.to_set().len() == paths.len()
+  var spellings: Map[Int] = {}
+  for key in folded { spellings[key] = (spellings.get(key) ?? 0) + 1 }
+  let folded_ours = [path.lower() for path in ours].to_set()
+  Ok([f"{path}: conflicts with another path on a case-insensitive filesystem" for path in paths |> sort() if path.lower() in folded_ours and (spellings.get(path.lower()) ?? 0) > 1])
+}
+
+pure problem_of(result: Result[Any, Error]) -> Str? {
+  match result {
+    Ok(_) => null
+    Err(CodecError.Syntax {line: line, message: message, ..} | CodecError.DuplicateKey {line: line, message: message, ..}) => if line == null { message } else { f"line {line}: {message}" }
+    Err(failure) => failure.message
+  }
+}
+
+pure without_mark(text: Str) -> Str {
+  if text.starts_with("\u{feff}") { text.byte_slice(3) } else { text }
+}
+
+pure json_problem(text: Str) -> Str? {
+  let body = without_mark(text)
+  let decoded = json.decode(body)
+  if decoded is Err(CodecError.Overflow {..}) {
+    # JSON itself sets no range for numbers.
+    let number = rx"(^|[\[,:])(\s*-?)(0|[1-9][0-9]*)(?:\.([0-9]+))?(?:[eE][+-]?([0-9]+))?"
+    return problem_of(json.decode(number.replace(body, with: r"${1}${2}0.${3}${4}${5}")))
+  }
+  problem_of(decoded)
+}
+
+pure toml_problem(text: Str) -> Str? {
+  let decoded = toml.decode(text)
+  if decoded is Err(CodecError.Overflow {..}) {
+    return problem_of(toml.decode(rx"([=,\[]\s*)[+-]?(nan|inf)\b".replace(text, with: "$1 0.0")))
+  }
+  problem_of(decoded)
+}
+
+pure yaml_key(nodes: List[YamlNode], at: Int) -> Str {
+  let node = nodes[at]
+  if let target = node.target { return yaml_key(nodes, target) }
+  match node.kind {
+    "sequence" => json.encode([yaml_key(nodes, item) for item in node.items]) ?? ""
+    "mapping" => json.encode([[yaml_key(nodes, entry.key), yaml_key(nodes, entry.value)] for entry in node.entries]) ?? ""
+    "scalar" if node.style == "plain" => {
+      let value = yaml.decode(node.text) ?? node.text
+      value.require(Str) ?? json.encode(value) ?? node.text
+    }
+    else => node.text
+  }
+}
+
+pure yaml_node_problem(nodes: List[YamlNode], node: YamlNode) -> Str? {
+  var seen: Set[Str] = set.empty()
+  for entry in node.entries {
+    let key = nodes[entry.key]
+    if key.style == "plain" and key.text == "<<" {
+      let merged = nodes[nodes[entry.value].target ?? entry.value]
+      let sources = if merged.kind == "sequence" { [nodes[nodes[item].target ?? item] for item in merged.items] } else { [merged] }
+      return f"line {key.line}: a merge key needs a mapping or a list of mappings" when [source for source in sources if source.kind != "mapping"].len() > 0
+      continue
+    }
+    let name = yaml_key(nodes, entry.key)
+    return f"line {key.line}: duplicate key {name}" when name in seen
+    seen = seen.add(name)
+  }
+  let tag = node.tag ?? ""
+  return null unless tag.starts_with(YAML_CORE)
+  let kind = tag.byte_slice(YAML_CORE.byte_len())
+  if (kind == "map" and node.kind != "mapping") or (kind == "seq" and node.kind != "sequence") { return f"line {node.line}: the value is not a !!{kind}" }
+  if node.kind == "scalar" and yaml.decode(f"!!{kind} {json.encode(node.text) ?? ""}") is Err(CodecError.Syntax {..}) { return f"line {node.line}: the value is not a !!{kind}" }
+  null
+}
+
+proc yaml_values(text: Str) -> Result[Unit, Error] {
+  for document in codec.decode_all("yaml", text)? { let _ = document? }
+  Ok()
+}
+
+proc yaml_problem(text: Str) -> Str? {
+  let body = rx"^%YAML[ \t]+1\.[0-9]+".replace(without_mark(text), with: "%YAML 1.2")
+  return "a control character or byte order mark inside the text" when YAML_FORBIDDEN.matches(body)
+  match yaml_values(body) {
+    Ok(_) => return null
+    Err(CodecError.Overflow {..}) => ()
+    Err(CodecError.UnsupportedValue {..}) => ()
+    Err(CodecError.DuplicateKey {..}) => ()
+    Err(failure) => return problem_of(Err(failure))
+  }
+  # Valid YAML that an XSH value cannot hold: custom tags, keys that are not strings, merge overrides and numbers out of range.
+  match yaml.source(body) {
+    Ok(documents) => {
+      for nodes in documents {
+        for node in nodes {
+          if let problem = yaml_node_problem(nodes, node) { return problem }
+        }
+      }
+      null
+    }
+    Err(failure) => problem_of(Err(failure))
+  }
+}
+
+proc stored_by_lfs(path: Path) -> Result[Bool, Error] {
+  Ok((run.bytes git check-attr -z filter -- $path ?).ends_with(b"\0lfs\0"))
+}
+
+proc problems_in(file: Staged, merging: Bool) -> Result[List[Str], Error] {
+  let name = file.name
+  let found = fs.stat(file.path)
+  return Ok([]) when found is Err(is NotFound)
+  let info = found?
+  return Ok([]) when info.kind != "file"
+  var problems: List[Str] = []
+  if file.added and info.size > MAX_ADDED_KIB * 1024 and !stored_by_lfs(file.path)? {
+    problems += [f"{name}: {(info.size + 1023) / 1024} KB exceeds {MAX_ADDED_KIB} KB"]
+  }
+  let is_json = JSON_NAME.matches(name) and !JSONC_NAME.matches(name)
+  let is_toml = TOML_NAME.matches(name)
+  let is_yaml = YAML_NAME.matches(name)
+  let may_hold_key = !KEY_SOURCE_NAME.matches(name)
+  return Ok(problems) when BINARY_NAME.matches(name) or !(is_json or is_toml or is_yaml or may_hold_key or merging)
+  let data = file.path.read_bytes()?
+  let text = data.decode_lossy()
+  if merging and CONFLICT.matches(text) { problems += [f"{name}: merge conflict marker"] }
+  if may_hold_key and KEY.matches(text) { problems += [f"{name}: private key"] }
+  if is_json or is_toml or is_yaml {
+    let syntax = if data.utf8() is Err(_) { "not UTF-8" } else if is_json { json_problem(text) } else if is_toml { toml_problem(text) } else { yaml_problem(text) }
+    if syntax != null { problems += [f"{name}: {syntax}"] }
+  }
+  Ok(problems)
+}
+
+proc is_merging() -> Result[Bool, Error] {
+  let git_dir = env.path("GIT_DIR", fallback: p".git")?
+  Ok((git_dir / "MERGE_MSG").exists()? and ((git_dir / "MERGE_HEAD").exists()? or (git_dir / "rebase-apply").exists()? or (git_dir / "rebase-merge").exists()?))
+}
+
+pure is_listed(name: Str, exclude: List[Str]) -> Bool {
+  [path for path in exclude if name == path or (path.ends_with("/") and name.starts_with(path))].len() > 0
+}
+
+proc refuse_files() -> Result[Bool, Error] {
+  let exclude = if SETTINGS.exists()? { toml.read(SETTINGS)?.require(Settings)?.exclude } else { [] }
+  let staged = [file for file in staged_files()? if !is_listed(file.name, exclude)]
+  let checked = [file for file in staged if !EXCLUDED.matches(file.name)]
+  return Ok(false) when checked.len() == 0
+  let merging = is_merging()?
+  let found = checked |> par-map(jobs: 8) { |file| problems_in(file, merging)? } |> collect()
+  let problems = [line for lines in found for line in lines] + case_conflicts([file.name for file in staged if file.added or !EXCLUDED.matches(file.name)])?
+  for line in problems { eprint f"pre-commit: {line}" }
+  if problems.len() > 0 { eprint "pre-commit: refused; if the repository needs such a file, list its path under exclude in owned-hooks.toml" }
+  Ok(problems.len() > 0)
+}
+
+proc main(event: Str, ...rest: List[Str]) -> Result[Unit, Error] {
+  return when !hooks_apply()?
+  let refused = match event {
+    "commit-msg" => refuse_subject(Path(rest[0]))?
+    "pre-commit" => refuse_files()?
+    else => false
+  }
+  exit REFUSED when refused
+}

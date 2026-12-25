@@ -233,7 +233,7 @@ proc install_antigravity_musl(site: sync_locked.Site) -> Result[sync_locked.Effe
   return Err(sync_locked.skip(site, tool, f"{destination} already exists")) when sync_locked.lexists(destination)
   let staged = fs.temp_sibling(destination)?
   defer { if sync_locked.lexists(staged) { staged.unlink()? } }
-  staged.write(member, mode: 0o700)?
+  staged.write(member, mode: 0o755)?
   let search = search_path(site)?
   let reader = if on_path(search, "readelf") != null { "readelf" } else if on_path(search, "llvm-readelf") != null { "llvm-readelf" } else { "" }
   if reader != "" {
@@ -246,7 +246,6 @@ proc install_antigravity_musl(site: sync_locked.Site) -> Result[sync_locked.Effe
   private_home.mkdir()?
   let version = launch(site, [staged.display(), "--version"], {HOME: bytes.from_text(private_home.display())}, true)?
   return Err(sync_locked.skip(site, tool, "musl CLI failed its version smoke test")) when !version.ok
-  staged.chmod(0o755)?
   let claim = sync_locked.owned("F", destination)
   sync_locked.intend(site, [claim])?
   staged.rename(to: destination, overwrite: false)?

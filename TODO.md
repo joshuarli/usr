@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 260
+Next: 261
 
 ### USR-255 · P1 · Adopt owned mold 3.1.0 on musl Linux and qualify native macOS ARM64
 
@@ -148,7 +148,7 @@ Next: 260
 ### USR-237 · P3 · The commit-subject rule is copied by hand into four places
 
 - **Area:** Instructions · commit policy
-- **Where:** tools/policy/contract_rules.xsh (shared-rules commit line); dotfiles/base/.agents/instructions/child.claude.md:6; dotfiles/base/.config/git/owned-hook (types and pattern); laputa-systems/stuff xsh/repomod/conventional_commits.xsh (PR titles)
+- **Where:** tools/policy/contract_rules.xsh (shared-rules commit line); dotfiles/base/.agents/instructions/child.claude.md:6; tools/owned-git-hook/hook.xsh (types and pattern); laputa-systems/stuff xsh/repomod/conventional_commits.xsh (PR titles)
 - **Problem:** The Conventional Commits types, the 72-character limit and the no-final-period rule are written out separately in the generated contract, the Claude child contract, the owned-repository commit-msg hook and Stuff's PR-title rule. A change to one, such as a new type, leaves the others enforcing or teaching the old rule.
 - **Recommendation:** Make contract_rules.xsh the source within usr: generate child.claude.md's commit line from it, and add a check that the owned-hook type list and length limit match it. Keep Stuff's copy and note the cross-repo pin in that check's message.
 - **Fix with:** single-source-of-truth
@@ -168,7 +168,7 @@ Next: 260
 - **Area:** Hosts · fleet sync
 - **Where:** ~/usr on lisa; docs/sync.md (sh sync links, sh sync tools)
 - **Problem:** lisa was down while #260 and #264 went out, so it lacks the Claude subagent contract, the Sonnet guard, the OMP instruction links, the new usr-hook and the owned-repository Git hooks that this Mac, threadripper and m1-max have.
-- **Recommendation:** When lisa is up: git pull --ff-only in ~/usr, then sh sync plan, sh sync links, sh sync tools usr-hook, and sh sync tools prek if it is Linux; confirm with a throwaway laputa-systems clone that a bad subject is refused.
+- **Recommendation:** When lisa is up: git pull --ff-only in ~/usr, then sh sync plan, sh sync links and sh sync tools usr-hook; confirm with a throwaway laputa-systems clone that a bad subject is refused.
 - **Fix with:** none
 - **Effort:** S
 - **Blocked by:** hardware: lisa is down
@@ -181,7 +181,25 @@ Next: 260
 - **Recommendation:** Give the admitted command the dispositions its caller had. A POSIX shell cannot restore a signal that was ignored when it started, so reset it in a program on the path to COMMAND, such as the launcher, rather than with `trap`. Keep forwarding TERM, INT and HUP to the child. Acceptance: a test in dotfiles/agent-admit-test.xsh compares `SigIgn` with and without `--wait`.
 - **Fix with:** root-cause
 - **Effort:** S
-- **Blocked by:** another repository: smolrunners-launcher has to reset both signals before it starts COMMAND
+- **Blocked by:** external: smolrunners-launcher has to reset both signals before it starts COMMAND
+
+### USR-257 · P3 · A swarm task that found no room can only be started by hand
+
+- **Area:** Swarm
+- **Where:** tools/swarm/src/swarm.xsh (`run_swarm`, `start_agent`)
+- **Problem:** `swarm run` makes every fork and then starts one agent after another. On 2026-12-24 Threadripper had room for four of six containers, so two tasks stayed `not-started`: boxes exits 75 when the host's shared memory budget is full, and swarm has no command that starts such a task later. The two forks had to be removed and a second swarm started, whose results `swarm wait` reports apart. The first one can never exit 0.
+- **Recommendation:** Give `swarm run` a `--wait SECONDS` that tries a start again while boxes exits 75, as `agent-admit --wait` does. Test it with the stand-in for boxes: the first start of the second fork exits 75, the next one works.
+- **Fix with:** none
+- **Effort:** S
+
+### USR-258 · P3 · worker_model_check offers a provider whose quota is spent
+
+- **Area:** Delegation · subagent-bridge
+- **Where:** the availability answer of `worker_model_check` in tools/subagent-bridge/src
+- **Problem:** On 2026-12-24 two workers started on the FX gateway route ended on the provider's quota without a change, while `worker_model_check` went on listing that route as available. The Claude guard refuses native Sonnet lanes while a bridge route is listed, so mechanic and worker tasks had no route at all.
+- **Recommendation:** Remember a quota failure with the time at which the allowance returns, and list the route as exhausted until then, so that the native fallback of the policy applies.
+- **Fix with:** root-cause
+- **Effort:** S
 
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
 
@@ -243,20 +261,14 @@ Next: 260
 - **Effort:** M
 - **Blocked by:** hardware: a disposable macOS host to exercise setup/preference mutations and verify resulting state and recovery
 
-### USR-257 · P3 · A swarm task that found no room can only be started by hand
+### USR-260 · P4 · Install agy on Alpine once Google ships a musl build
 
-- **Area:** Swarm
-- **Where:** tools/swarm/src/swarm.xsh (`run_swarm`, `start_agent`)
-- **Problem:** `swarm run` makes every fork and then starts one agent after another. On 2026-12-24 Threadripper had room for four of six containers, so two tasks stayed `not-started`: boxes exits 75 when the host's shared memory budget is full, and swarm has no command that starts such a task later. The two forks had to be removed and a second swarm started, whose results `swarm wait` reports apart. The first one can never exit 0.
-- **Recommendation:** Give `swarm run` a `--wait SECONDS` that tries a start again while boxes exits 75, as `agent-admit --wait` does. Test it with the stand-in for boxes: the first start of the second fork exits 75, the next one works.
+- **Area:** Sync · Alpine
+- **Where:** tools/sync/sync_inventory.xsh (`default_tools`); host/alpine/tools-server.txt; tools/sync/sync_app_tools.xsh (`install_antigravity_musl`); docs/antigravity-native.md
+- **Problem:** Google publishes no musl manifest for Antigravity: https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64_musl.json and linux_arm64_musl.json answered 404 on 2026-12-25, and its own installer refuses musl hosts. Alpine hosts therefore leave agy out of their default tools, and `sh sync tools agy` refuses there.
+- **Recommendation:** When the manifests answer 200, add agy back to the musl defaults and to host/alpine/tools-server.txt, and correct the docs. The archive layout that `install_antigravity_musl` expects is unproven, because no musl archive has been seen.
+- **Acceptance:** `sh host/alpine/tests/vm.sh --fresh` passes with agy installed in the server and desktop profiles before the change merges.
 - **Fix with:** none
 - **Effort:** S
+- **Blocked by:** external: Google publishes a musl manifest for Antigravity
 
-### USR-258 · P3 · worker_model_check offers a provider whose quota is spent
-
-- **Area:** Delegation · subagent-bridge
-- **Where:** the availability answer of `worker_model_check` in tools/subagent-bridge/src
-- **Problem:** On 2026-12-24 two workers started on the FX gateway route ended on the provider's quota without a change, while `worker_model_check` went on listing that route as available. The Claude guard refuses native Sonnet lanes while a bridge route is listed, so mechanic and worker tasks had no route at all.
-- **Recommendation:** Remember a quota failure with the time at which the allowance returns, and list the route as exhausted until then, so that the native fallback of the policy applies.
-- **Fix with:** root-cause
-- **Effort:** S
