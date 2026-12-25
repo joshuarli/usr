@@ -159,9 +159,6 @@ tools/code-mode/bench/fx_mcp_fixture.mjs
 tools/code-mode/bench/fx_workloads.mjs
 tools/code-mode/fx_checks.mjs
 
-# port: loopback model server for the swarm test
-tools/swarm/tests/model.mjs
-
 # host: extensions that Pi loads
 dotfiles/base/.pi/agent/extensions/agent-mail.js
 dotfiles/base/.pi/agent/extensions/disk-pressure.js

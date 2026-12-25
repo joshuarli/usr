@@ -111,6 +111,6 @@ TMPDIR="$PWD/.work/tmp" sh tools/swarm/tests/test.sh
 TMPDIR="$PWD/.work/tmp" sh tools/swarm/tests/test.sh attacks HOST
 ```
 
-The first needs no model, network or container. Directories stand in for environments and a script for the agent. Its first part, `untrusted`, has a stand-in for boxes that ignores every limit and sends hostile bundles, lists and streams. The second part also runs the installed Claude Code against a server that plays the model and asks for each of Claude Code's own tools. This is skipped, with a message, where `~/.local/bin/claude` or `node` is missing.
+The first needs no model, network or container. Directories stand in for environments and a script for the agent. Its first part, `untrusted`, has a stand-in for boxes that ignores every limit and sends hostile bundles, lists and streams. The second part also runs the installed Claude Code against a server that plays the model and asks for each of Claude Code's own tools. This is skipped, with a message, where `~/.local/bin/claude` is missing.
 
 The second makes a container environment on HOST, and removes it at the end. It tries attacks planted by code inside in two ways: with the agent's tools, where they must not reach the host, and with the host's own programs on the workspace, where they must. Then it runs a whole swarm. Its largest file is 64 MiB. It is not part of `make test`.
