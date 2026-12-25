@@ -8,7 +8,7 @@ const ALL_COMMANDS = ["node", "npm", "dash", "shellcheck", "uvx", "busybox"]
 const PER_PUSH_XSH = ["xsh-json-text", "xsh-lock", "xsh-omp", "xsh-progress", "xsh-prepared", "xsh-capabilities", "xsh-bridge-worker", "xsh-auth", "xsh-pi-tasks", "xsh-host", "xsh-fleet",
                       "xsh-uninstall", "xsh-recovery", "xsh-rollback", "xsh-tools-bundles", "xsh-tools-harness-a", "xsh-tools-harness-b", "xsh-tools-node",
                       "xsh-tools-pi", "xsh-tools-release", "xsh-ownership", "xsh-concurrency", "xsh-acquire", "xsh-links", "xsh-integration", "mail", "wol", "policy-claim",
-                      "policy-generator", "policy-pins", "policy-toggles", "bridge-scope-check"]
+                      "policy-generator", "policy-pins", "policy-toggles", "bridge-scope-check", "bridge-sessions"]
 const SLOW_XSH = ["xsh-bridges", "xsh-doctor", "xsh-tools-archive"]
 const REPLAYED_XSH = ["xsh-auth", "xsh-bridges", "xsh-capabilities", "xsh-concurrency", "xsh-doctor", "xsh-fleet", "xsh-host", "xsh-integration", "xsh-json-text",
                       "xsh-links", "xsh-ownership", "xsh-pi-tasks", "xsh-prepared", "xsh-recovery", "xsh-rollback", "xsh-tools-archive", "xsh-tools-bundles",
@@ -237,8 +237,8 @@ proc native_agent_and_adapter_changes_select_their_validators() -> Result[Unit, 
 }
 
 proc policy_source_changes_select_behavioral_policy_checks() -> Result[Unit, Error] {
-  selects([Pin(path: "tools/policy/policy_data.xsh", ids: ["policy-generated", "policy-generator", "policy-pins", "policy-toggles", "bridge", "bridge-scope-check", "pi-profile"]),
-           Pin(path: "tools/subagent-bridge/src/policy-data.generated.ts", ids: ["policy-generated", "bridge", "bridge-scope-check"])])
+  selects([Pin(path: "tools/policy/policy_data.xsh", ids: ["policy-generated", "policy-generator", "policy-pins", "policy-toggles", "bridge", "bridge-scope-check", "bridge-sessions", "pi-profile"]),
+           Pin(path: "tools/subagent-bridge/src/policy-data.generated.ts", ids: ["policy-generated", "bridge", "bridge-scope-check", "bridge-sessions"])])
 }
 
 proc rename_contributes_old_and_new_paths() -> Result[Unit, Error] {

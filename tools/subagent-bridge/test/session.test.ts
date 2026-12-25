@@ -8,8 +8,7 @@ import type { PiPort } from "../src/bridge.ts"
 import { codexSession } from "../src/codex.ts"
 import type { LaunchRequest } from "../src/launch.ts"
 import { GO_OFF, makeHybridBridge } from "./harness-fixtures.ts"
-import { inspectStored } from "../src/inspect.ts"
-import { Scratch, realDeps, runFor, writeLog, writeSession, type Repo } from "./worker-fixtures.ts"
+import { Scratch, inspectStored, realDeps, runFor, writeLog, writeSession, type Repo } from "./worker-fixtures.ts"
 import {
   ADMITTING_PARENT_ENV, activatePi, activateProcess, admittingParentFrom, backendOf, decodeSession, encodeSession, processRun, targetOf,
   transition, type Session,

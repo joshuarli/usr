@@ -1,11 +1,6 @@
 #!/usr/bin/env -S node --experimental-strip-types
 import { readFileSync } from "node:fs"
-import { resolve } from "node:path"
 import { assertBridgeConfigured, assertBridgeEnabled, assertBridgeOwnerAccess, assertBridgeParent, bridgeDelegationEnabled, parseHarnessSwitches, readHarnessSwitches, SWITCH_IDS } from "./harnesses.ts"
-import type { InspectionDeps } from "./inspect.ts"
-
-const WATCH_USAGE = "usage: subagent-bridge watch [--state] ROOT SESSION_ID [IDLE_MINUTES]\nexit codes: 0 finished, 2 stalled, 3 exited without a terminal result, 4 uninspectable, 5 pending question"
-const INSPECT_USAGE = "usage: subagent-bridge inspect PATH SESSION_ID"
 
 const FOOTER = `Maintained by Joshua Li: https://github.com/joshuarli/usr
 Bugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.
@@ -88,44 +83,6 @@ async function printHelp(selected?: string): Promise<void> {
     (selected ? "See subagent-bridge -h for the complete reference.\n" : FOOTER + "\n"))
 }
 
-async function inspectionDeps(): Promise<InspectionDeps> {
-  const [{ optionalPiAdapter }, { codexResult }] = await Promise.all([
-    import("./optional-pi.ts"), import("./codex.ts"),
-  ])
-  return { api: optionalPiAdapter(), codex: { status: codexResult } }
-}
-
-async function inspect(rest: string[]): Promise<void> {
-  const [path, id] = rest
-  if (!path || !id || rest.length !== 2) throw new Error(INSPECT_USAGE)
-  const [{ inspectStored }, { isSessionId }, { resolveSessionLocation }] =
-    await Promise.all([import("./inspect.ts"), import("./session.ts"), import("./session-location.ts")])
-  if (!isSessionId(id)) throw new Error("Invalid worker ID")
-  const location = resolveSessionLocation(resolve(path), id)
-  process.stdout.write(JSON.stringify(await inspectStored(location.stateDirectory, id, await inspectionDeps(), { settleLease: true })) + "\n")
-}
-
-async function watch(rest: string[]): Promise<void> {
-  const stateOnly = rest[0] === "--state"
-  const [root, id, idle, ...extra] = stateOnly ? rest.slice(1) : rest
-  if (!root || !id || extra.length || (stateOnly && idle !== undefined) || (idle !== undefined && !/^\d+$/.test(idle))) {
-    process.stderr.write(WATCH_USAGE + "\n")
-    process.exitCode = 2
-    return
-  }
-  const { watchSession } = await import("./watch.ts")
-  process.exitCode = await watchSession(resolve(root), id, { idleMinutes: Number(idle ?? 45), stateOnly },
-    await inspectionDeps(), (text) => process.stdout.write(text))
-}
-
-async function runCampaign(rest: string[]): Promise<void> {
-  const { campaign } = await import("./campaign.ts")
-  process.exitCode = await campaign(rest, {
-    deps: await inspectionDeps(), env: process.env, cwd: process.cwd(),
-    stdout: (text) => process.stdout.write(text), stderr: (text) => process.stderr.write(text),
-  })
-}
-
 async function main(args: string[]): Promise<void> {
   assertBridgeParent()
   const [op, ...rest] = args
@@ -188,9 +145,8 @@ async function main(args: string[]): Promise<void> {
     return
   }
   // Old registrations stay inert when delegation is unavailable. Explicit
-  // native sessions retain local bookkeeping and existing-work recovery.
-  if (op === "campaign") assertBridgeConfigured()
-  else if (!["mcp", "inspect", "watch", "cancel", "worker_cancel"].includes(op)) assertBridgeEnabled()
+  // native sessions can still cancel existing work.
+  if (!["mcp", "cancel", "worker_cancel"].includes(op)) assertBridgeEnabled()
   if (op === "mcp") {
     const ownerRepos: string[] = []
     for (let i = 0; i < rest.length; i++) {
@@ -204,9 +160,6 @@ async function main(args: string[]): Promise<void> {
     serve(connect, ownerRepos.length ? { ownerRepos } : undefined)
     return
   }
-  if (op === "inspect") return inspect(rest)
-  if (op === "watch") return watch(rest)
-  if (op === "campaign") return runCampaign(rest)
   const { COMMAND_NAMES, COMMANDS, cliArguments, decodeCommand } = await import("./commands.ts")
   const name = COMMAND_NAMES.find(candidate => COMMANDS[candidate].cli === op || COMMANDS[candidate].tool === op)
   if (!name) throw new Error("usage: subagent-bridge {policy|mcp|model-check|start|status|resume|cancel|steer|reply|handoff|scope-check|claude-agent-guard|inspect|watch|campaign|owner}")

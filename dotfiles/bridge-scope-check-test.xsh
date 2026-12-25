@@ -1,3 +1,4 @@
+use bridge_checkout
 use xsh_test
 
 type Lane = {root: Path, base: Str, scope: Path}
@@ -11,12 +12,6 @@ const CASES = [
   "refuses-damaged-lane-records-and-leaves-them-alone", "refuses-a-state-directory-git-does-not-ignore",
   "concurrent-checks-never-expose-a-partial-record", "honours-native-parents-and-the-bridge-switch",
 ]
-const RUNTIME = ["dotfiles/base/.local/bin", "bootstrap", "tools/policy", "tools/subagent-bridge/src"]
-const RUNTIME_FILES = [
-  "dotfiles/base/.local/bin/subagent-bridge", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock", "tools/policy/policy_data.xsh",
-  "tools/policy/capabilities.xsh", "tools/policy/policy.generated.json", "harnesses.json",
-]
-const MARKERS = ["USR_NATIVE_PARENT", "USR_DEVIN_NATIVE", "DEVIN_SESSION_ID", "AI_AGENT", "USR_DELEGATION", "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"]
 const ID = "usrn_01234567-89ab-4def-8123-456789012345"
 
 let source = p".".resolve()?
@@ -24,22 +19,9 @@ let scratch = fs.tempdir()?
 defer { scratch.close()? }
 let temp = scratch.host_path()?.resolve()?
 let checkout = fp"{temp}/checkout"
-let bridge = f"{checkout}/dotfiles/base/.local/bin/subagent-bridge"
-
-proc install_checkout() {
-  for directory in RUNTIME { fp"{checkout}/{directory}".mkdir() }
-  let modules = [f"tools/subagent-bridge/src/{entry.name}" for entry in fs.children(fp"{source}/tools/subagent-bridge/src")? if entry.kind == "file"]
-  for name in RUNTIME_FILES + modules { fp"{source}/{name}".copy(to: fp"{checkout}/{name}") }
-  set_bridge(true)
-}
-
-proc set_bridge(enabled: Bool) {
-  let location = fp"{checkout}/harnesses.json"
-  location.write(json.encode(json.set(json.read(location)?, ["subagent-bridge"], enabled)?)?)
-}
 
 proc bridge_run(argv: List[Str], dir: Path, overlay: Map[Str] = {}) -> Result[xsh_test.Run, Error] {
-  xsh_test.exec([bridge, @argv], dir, overlay:, drop: [name for name in MARKERS if name not in overlay])
+  bridge_checkout.bridge(checkout, argv, dir, overlay)
 }
 
 proc scope_check(argv: List[Str], dir: Path, overlay: Map[Str] = {}) -> Result[xsh_test.Run, Error] {
@@ -47,9 +29,7 @@ proc scope_check(argv: List[Str], dir: Path, overlay: Map[Str] = {}) -> Result[x
 }
 
 proc git(root: Path, argv: List[Str]) -> Result[Str, Error] {
-  let ran = xsh_test.exec(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", @argv], root, drop: MARKERS)?
-  xsh_test.same_int(f"git {argv.join(" ")}: {ran.err}", ran.code, 0)?
-  Ok(ran.out.trim())
+  bridge_checkout.git(root, argv)
 }
 
 proc write_scope(lane: Path, base: Str, writable: List[Str]) -> Result[Path, Error] {
@@ -312,7 +292,8 @@ proc concurrent_checks_never_expose_a_partial_record() -> Result[Unit, Error] {
   let location = fp"{state_of(lane)}/{id}.json"
   for round in range(6) {
     fp"{lane.root}/src/a".write("x".repeat(round)?)
-    let writers = [spawn process.command_argv(bridge, [bridge, "scope-check", "--lane", id], cwd: lane.root, stdout: p"/dev/null")? for _ in range(4)]
+    let launcher = bridge_checkout.launcher(checkout)
+    let writers = [spawn process.command_argv(launcher, [launcher, "scope-check", "--lane", id], cwd: lane.root, stdout: p"/dev/null")? for _ in range(4)]
     var pending = writers
     while pending != [] {
       let _ = json.read(location)?.require(LaneRecord)?
@@ -336,12 +317,12 @@ proc honours_native_parents_and_the_bridge_switch() -> Result[Unit, Error] {
     {marker: {DEVIN_SESSION_ID: "s"}, reason: devin}, {marker: {AI_AGENT: "devin_1_agent"}, reason: devin},
   ]
   for enabled in [true, false] {
-    set_bridge(enabled)
+    bridge_checkout.set_bridge(checkout, enabled)?
     for item in cases { refused(item.reason, scope_check(argv, temp, item.marker)?, item.reason)? }
   }
   refused("disabled", scope_check([], temp)?, "subagent-bridge is disabled in harnesses.json; use the current harness's native subagents\n")?
-  set_bridge(true)
-  let unreadable = xsh_test.exec(["sh", "-c", "USR_NATIVE_PARENT=$(printf '\\377') exec \"$0\" scope-check \"$@\"", bridge, @argv], temp, drop: MARKERS)?
+  bridge_checkout.set_bridge(checkout, true)?
+  let unreadable = xsh_test.exec(["sh", "-c", "USR_NATIVE_PARENT=$(printf '\\377') exec \"$0\" scope-check \"$@\"", bridge_checkout.launcher(checkout), @argv], temp, drop: bridge_checkout.MARKERS)?
   refused("unreadable marker", unreadable, "Native-only sessions cannot use subagent-bridge")?
   let allowed: List[Map[Str]] = [{USR_DELEGATION: "native"}, {USR_DEVIN_NATIVE: "0"}, {USR_NATIVE_PARENT: ""}, {AI_AGENT: "codex_1_agent"}]
   for marker in allowed { let _ = report_of(scope_check(argv, temp, marker)?)? }
@@ -366,7 +347,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
   }
 }
 
-install_checkout()?
+bridge_checkout.install(source, checkout)?
 let cases = if args.len() > 0 { args } else { CASES }
 var failures = 0
 for name in cases {

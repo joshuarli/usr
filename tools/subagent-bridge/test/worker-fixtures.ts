@@ -8,8 +8,10 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { PiPort } from "../src/bridge.ts"
 import { codexResult } from "../src/codex.ts"
-import type { InspectionDeps } from "../src/inspect.ts"
-import { decodeSession, encodeSession, type Session } from "../src/session.ts"
+import { inspectSession, observeExecution, toSnapshot, type InspectionDeps, type Observation, type Snapshot } from "../src/inspect.ts"
+import { isRecord } from "../src/scope.ts"
+import { STEER_LIMIT, TURN_LIMIT_CONTINUATIONS, decodeSession, encodeSession, type Session } from "../src/session.ts"
+import { usageRecord } from "../src/usage-record.ts"
 import type { PiSelection } from "../src/policy.ts"
 
 export const PI_MODEL: PiSelection = { providerID: "opencode-go", id: "deepseek-v4.1-flash", variant: "high" }
@@ -172,6 +174,52 @@ export function unusedApi(): PiPort {
 
 export function realDeps(api: PiAdapter = piAdapter(unusedApi())): InspectionDeps {
   return { api, codex: { status: codexResult } }
+}
+
+function describe(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
+
+function unreadableSnapshot(id: string, raw: unknown, reason: string): Snapshot {
+  const record = isRecord(raw) ? raw : {}
+  const text = (value: unknown) => typeof value === "string" && value ? value : "unknown"
+  return {
+    observed_at: new Date().toISOString(), id, admitting_parent: "unknown", title: text(record.title), tier: "unknown", worktree: text(record.cwd),
+    base_revision: "unknown", head: "unknown", backend: text(record.backend), model: "unknown", effort: "unknown",
+    execution_state: "unknown", attention: "unknown", last_assistant_text: "unknown", error: reason, usage: "unknown", pid: "unknown",
+    last_activity: "unknown", last_event: "unknown", tool: null, pending_questions: [], changed_paths: "unknown", out_of_scope_paths: "unknown",
+    head_unchanged: "unknown", head_on_lane: "unknown", commits_since_base: "unknown", acceptance_claim: "unknown", stopped_on: "unknown", stop_condition_valid: "unknown", incomplete_reason: null, continuations: "unknown",
+    continuation_limit: TURN_LIMIT_CONTINUATIONS, attempt_extensions: "unknown", steers: "unknown", steer_limit: STEER_LIMIT, pending_steer: null, last_steer: null,
+    fallback_reason: "unknown", fallback_notice: "unknown", fallback_detail: "unknown", reason,
+    owner_id: null, owner_generation: null, owner_active: "unknown",
+  }
+}
+
+/** The server's readers applied to one stored session, for comparison with the XSH commands. */
+export async function inspectStored(directory: string, id: string, deps: InspectionDeps): Promise<Snapshot> {
+  const path = join(directory, id + ".json")
+  let raw: unknown
+  try {
+    raw = JSON.parse(readFileSync(path, "utf8"))
+  } catch (error) {
+    const missing = error instanceof Error && "code" in error && error.code === "ENOENT"
+    return unreadableSnapshot(id, undefined, missing ? "no session record at " + path : "unreadable session record at " + path + ": " + describe(error))
+  }
+  let session: Session
+  try {
+    if (!isRecord(raw) || typeof raw.cwd !== "string") throw new Error("Invalid persisted worker session")
+    session = decodeSession(raw, raw.cwd, id)
+  } catch (error) {
+    return unreadableSnapshot(id, raw, describe(error))
+  }
+  let observation: Observation
+  try {
+    observation = await observeExecution(session, directory, deps)
+  } catch (error) {
+    observation = { state: "unknown", final_text: null, error: describe(error), usage: usageRecord(null, null, new Date().toISOString()), pid: null,
+      last_activity_ms: statSync(path).mtimeMs, last_event: "", tool: null, pending_questions: [], session_id: null }
+  }
+  return toSnapshot(await inspectSession(session, directory, deps, { observation }))
 }
 
 export function collect() {
