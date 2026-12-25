@@ -313,7 +313,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       "dotfiles/base/.local/bin/ghostty-fda-check", "dotfiles/base/.local/bin/gpu-gate-ready", "dotfiles/base/.local/bin/perf-gate-ready",
       "dotfiles/base/.local/bin/reset-agent-home", "dotfiles/base/.local/bin/reset-agents", "dotfiles/base/.local/bin/setup-git-client.sh",
       "dotfiles/base/.local/bin/setup-kache", "dotfiles/base/.local/bin/worktree-create", "dotfiles/base/.local/bin/worktree-remove",
-      "dotfiles/linux/.local/bin/setup-mold", "dotfiles/owned-help-test.sh"]),
+      "dotfiles/owned-help-test.sh"]),
     chk("ctrs-docker", [CTRS], xt("ctrs-docker", []), ["dotfiles/base/.local/bin/docker", "dotfiles/darwin/.local/bin/docker",
       "dotfiles/ctrs-docker-test.xsh", @XSH_TEST, "dotfiles/base/.config/ish/config.ish", "dotfiles/base/.config/sh/config.sh"], tmpdir: true),
     chk("setup-kache", [KACHE], xt("setup-kache", []), ["dotfiles/base/.local/bin/setup-kache", "dotfiles/setup-kache-test.xsh", @XSH_TEST], tmpdir: true),
