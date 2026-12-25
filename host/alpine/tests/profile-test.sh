@@ -37,6 +37,7 @@ if [ ! -x /bin/bash ]; then
 	exit
 fi
 hook=$scratch/portable.sh
+sh_bin=$(command -v dash 2>/dev/null) || sh_bin=/bin/sh
 sed "s|^	hook=.*|	hook=$hook|" "$root/config/profile-portable.sh" >"$hook"
 mkdir -p "$home/.config/sh" "$home/.config/ish"
 cp "$usr_root/dotfiles/base/.config/sh/config.sh" "$home/.config/sh/config.sh"
@@ -51,7 +52,7 @@ for start in login env; do
 	env) set -- ; ENV=$hook ;;
 	esac
 	shown=$(printf '%s\n' 'greet you' 'alias missing' 'printf "%s\n" "$EDITOR ${BASH_VERSION:+bash} $ENV"' exit |
-		env HOME="$home" ENV="$ENV" PATH="$stubs:/usr/bin:/bin" /bin/sh -i "$@" 2>/dev/null) || :
+		env HOME="$home" ENV="$ENV" PATH="$stubs:/usr/bin:/bin" "$sh_bin" -i "$@" 2>/dev/null) || :
 	for want in 'hello you' "vi bash $hook"; do
 		case $shown in *"$want"*) ;; *)
 			printf 'profile-test: %s without ish lacks [%s]: %s\n' "$start" "$want" "$shown" >&2
