@@ -1282,6 +1282,9 @@ proc dsh_install_repeat_and_upgrade(c: xp.Case) -> Result[Unit, Error] {
   xp.expect("D\t<root>/home/.local/share/dsh" in kit.owned_lines(installed)?, "dsh is not claimed")?
   xp.expect("F\t<root>/home/.local/state/dl/dsh-tui" in kit.owned_lines(installed)?, "the dsh-tui record is not claimed")?
   xp.same_json("current install log", [line for line in current.log if line.starts_with("npm install")], [])?
+  # The previous journey changed the scratch checkout pin; restore it for the next scenario.
+  let source = kit.root_at(c, "tools/sync/sync_node.xsh")
+  source.write(source.read_text()?.replace("const DSH_TUI_VERSION = \"0.21.4\"", with: "const DSH_TUI_VERSION = \"0.21.3\""))?
   let repaired = kit.journey(c, doer, [kit.go(tool)], [kit.act("dsh_ready", opts("patch", "clean"))])?[0]
   xp.same("clean patch stderr", repaired.stderr[repaired.stderr.len() - 1], "✓ Installed dsh and dsh-tui under <root>/home/.local/share/dsh")
 }
