@@ -27,7 +27,7 @@ tools/subagent-bridge/src/pi-supervisor.ts
 tools/subagent-bridge/src/sdk-worker.ts
 tools/subagent-bridge/src/tier-profile.ts
 
-# port, slices 3 to 5: the bridge
+# port, slices 4 and 5: the bridge
 tools/subagent-bridge/src/admission.ts
 tools/subagent-bridge/src/bounded-log.ts
 tools/subagent-bridge/src/bridge.ts
@@ -56,7 +56,6 @@ tools/subagent-bridge/src/owner.ts
 tools/subagent-bridge/src/policy.ts
 tools/subagent-bridge/src/process-run.ts
 tools/subagent-bridge/src/process-supervisor.ts
-tools/subagent-bridge/src/scope-check.ts
 tools/subagent-bridge/src/scope.ts
 tools/subagent-bridge/src/server.ts
 tools/subagent-bridge/src/session-location.ts
