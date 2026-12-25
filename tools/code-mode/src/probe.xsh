@@ -161,15 +161,23 @@ proc fx_target() -> Result[Str?, Error] {
   }
 }
 
-proc check_fx(root: Path) -> Result[Outcome, Error] {
-  let located = process.which("node")
-  let node = match located {
-    Ok(found) => found
-    Err(_) => { return Ok(Outcome(status: GATED, report: {gate: "node is not on PATH"})) }
+proc xsh_triple(target: Str) -> Str {
+  match target {
+    "darwin-arm64" => "aarch64-apple-darwin"
+    "linux-x64" => "x86_64-unknown-linux-musl"
+    "linux-arm64" => "aarch64-unknown-linux-musl"
+    else => ""
   }
+}
+
+proc check_fx(root: Path) -> Result[Outcome, Error] {
   let target_option = fx_target()?
   guard let target = target_option else {
     return Ok(Outcome(status: GATED, report: {gate: "no pinned FX artifact for this host"}))
+  }
+  let triple = xsh_triple(target)
+  if triple == "" {
+    return Ok(Outcome(status: GATED, report: {gate: f"no XSH runtime target for {target}"}))
   }
   let release = json.decode(fp"{root}/tools/subagent-bridge/experiment/fx/pin.json".read_text()?)?.require(FxRelease)?
   let pin = match release.targets.get(target) {
@@ -205,10 +213,14 @@ proc check_fx(root: Path) -> Result[Outcome, Error] {
     }
     return Ok(Outcome(status: GATED, report: {gate: gate, version: release.version, tag: release.tag, target: target, expected_sha256: pin.binary_sha256}))
   }
-  let overlay = scratch_overlay(root)?
-  let ran = bounded([node.display(), f"{root}/tools/code-mode/fx_checks.mjs", binary, root.display()], overlay, FX_TIMEOUT)?
+  var overlay = scratch_overlay(root)?
+  let inherited = env.get("XSH_MODULE_PATH") ?? ""
+  let bench = f"{root}/tools/code-mode/bench"
+  overlay["XSH_MODULE_PATH"] = if inherited == "" { bench } else { inherited + ":" + bench }
+  let ran = bounded(["sh", f"{root}/bootstrap/xsh-run", triple, f"{root}/bootstrap/xsh-runtime.lock",
+    f"{root}/tools/code-mode/fx_checks.xsh", binary, root.display()], overlay, FX_TIMEOUT, cwd: root)?
   guard let result = ran else {
-    return Ok(Outcome(status: 1, report: {check: "fx", binary: binary, detail: f"fx_checks.mjs exceeded {FX_TIMEOUT} s"}))
+    return Ok(Outcome(status: 1, report: {check: "fx", binary: binary, detail: f"fx_checks.xsh exceeded {FX_TIMEOUT} s"}))
   }
   let lines = result.stdout.trim().lines()
   if lines.len() > 0 {
