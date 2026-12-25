@@ -761,7 +761,13 @@ proc shared_contracts() -> Result[Unit, Error] {
   }
   xsh_test.lacks("antigravity", antigravity, "`subagent-bridge` by default")?
   xsh_test.expect(antigravity.byte_len() < fixture.content(outputs, normal["codex"])?.byte_len(), "Antigravity's contract is not the shorter one")?
-  xsh_test.lacks("codex", fixture.content(outputs, normal["codex"])?, "Antigravity main:")
+  xsh_test.lacks("codex", fixture.content(outputs, normal["codex"])?, "Antigravity main:")?
+  let river = fixture.content(outputs, generate_core.RIVER_CONTRACT)?
+  xsh_test.same_int("river shared rules", river.split(contract_rules.shared_rules()).len() - 1, 1)?
+  for part in ["Delegate only through River's `warp` tool", "Omit `model` and `effort` when spawning", ".work/wt/<name>", "never `grep -r`", "Never route to `gemini-4-carbon`"] {
+    xsh_test.has("river", river, part)?
+  }
+  xsh_test.lacks("river", river, "Before delegation, read `orchestrate`")
 }
 
 proc coordinator_lanes(f: Fixture) -> Result[Unit, Error] {
