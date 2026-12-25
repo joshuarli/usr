@@ -1,5 +1,11 @@
 ##! The rules that every generated Working Contract shares.
 
+## The types a commit subject may start with. `make generate` copies them and the limit below into the contracts and tools/owned-git-hook/hook.xsh.
+## Stuff's PR-title rule is not generated: change xsh/repomod/conventional_commits.xsh in laputa-systems/stuff too.
+export const COMMIT_TYPES = "feat|fix|perf|refactor|docs|test|build|ci|chore|revert"
+## The most characters a commit subject may have.
+export const COMMIT_SUBJECT_MAX = 72
+
 ## The shared rules, one Markdown bullet per line.
 export pure shared_rules() -> Str {
   r"""
@@ -21,6 +27,16 @@ export pure shared_rules() -> Str {
 - Scratch and worktrees belong in repo `.work/tmp` and `.work/wt/<name>`, never system temp (`/tmp` is RAM-backed on some Linux hosts). Ignore `.work/` through `.git/info/exclude` before writing; set `TMPDIR` accordingly. `.work/` is strictly disposable: assume it can be deleted entirely. Never store durable plans, handoffs, resume state, or required results there. `docs/` is durable project documentation only: how the project works and why. Open work goes in `TODO.md` or `docs/roadmap.md`; audit, investigation and measurement evidence goes in the PR body or commit message, with any lasting conclusion folded into the topic doc it concerns. Deliver these records in the primary checkout outside `.work/`; a scratch-worktree commit or final `.work/` link is insufficient. Durable records must contain the conclusions and reproduction instructions needed without scratch artifacts.
 - Repositories live under `~/repos`, never `~/d`; `~/usr` stays where it is.
 - Proactive `cleanup` sweeps require system disk <16 GiB available; hooks notify, never poll. Without a hook, run `agent-disk-pressure notify` after the first necessary shell command in the same tool call, preserving its exit status; do likewise after out-of-space failures. Recheck `agent-disk-pressure status` before each batch; stop at >=16 GiB or unknown. Retire your own completed lanes normally. Preserve live, leased, parked and unknown work; never recursively sweep `.work/`. Workers relay pressure to the parent.
-- Commit and push completed, verified changes without waiting for another request; stage only your work, one coherent change per commit that passes its checks, lane and campaign commits included. Use Conventional Commits: `type(scope): subject`, types `feat|fix|perf|refactor|docs|test|build|ci|chore|revert`, lowercase imperative subject at most 72 characters, no final period. The body explains why; contract changes use `!` or `BREAKING CHANGE:`. Integrate by fast-forward, rebase or merge commit to preserve history. Squash-merge only for an authorized work PR in `getsentry` when the repository or target branch requires squash. Folding your own unpushed work-in-progress commits before the first push is allowed.
-""".trim()
+- Commit and push completed, verified changes without waiting for another request; stage only your work, one coherent change per commit that passes its checks, lane and campaign commits included. Use Conventional Commits: `type(scope): subject`, types `@TYPES@`, lowercase imperative subject at most @MAX@ characters, no final period. The body explains why; contract changes use `!` or `BREAKING CHANGE:`. Integrate by fast-forward, rebase or merge commit to preserve history. Squash-merge only for an authorized work PR in `getsentry` when the repository or target branch requires squash. Folding your own unpushed work-in-progress commits before the first push is allowed.
+""".trim().replace("@TYPES@", with: COMMIT_TYPES).replace("@MAX@", with: f"{COMMIT_SUBJECT_MAX}")
+}
+
+## The commit rule of the Claude child contract, one Markdown bullet.
+export pure child_commit_rule() -> Str {
+  f"- Commit only when the brief says so, staging only your work: `type(scope): subject` with a type from `{COMMIT_TYPES}`, a lowercase imperative subject of at most {COMMIT_SUBJECT_MAX} characters without a final period, and a body that says why. Never squash, merge, amend others' commits or open pull requests, issues or comments unless the brief says so."
+}
+
+## The constants of the commit-msg hook, as XSH source.
+export pure hook_constants() -> Str {
+  f"const COMMIT_TYPES = \"{COMMIT_TYPES}\"\nconst SUBJECT_MAX = {COMMIT_SUBJECT_MAX}"
 }

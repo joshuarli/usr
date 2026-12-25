@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url"
 import { isBannedModel } from "./policy.ts"
 import { assertBridgeEnabled, bridgeDelegationEnabled, assertCodexBridgeWorkerEnabled, codexBridgeWorkerEnabled, type HarnessSwitches } from "./harnesses.ts"
 import { workerEnvironment } from "./worker-env.ts"
-import { awaitAdmission, workerCommand } from "./admission.ts"
+import { awaitAdmission, leafOf, workerCommand } from "./admission.ts"
 const children = new Map<number, ChildProcess>()
 type ExitStatus = { pid: number; code: number | null; signal: NodeJS.Signals | null }
 const CRASH_SIGNALS = new Set(["SIGABRT", "SIGBUS", "SIGFPE", "SIGILL", "SIGSEGV", "SIGSYS", "SIGTRAP", "SIGXCPU", "SIGXFSZ"])
@@ -76,7 +76,7 @@ export function startCodex(request: LaunchRequest, switches?: HarnessSwitches): 
   delete env.CODEX_API_KEY
   try {
     const planned = plannedCommand("codex", args, request.planned_run)
-    const leaf = "bridge-codex-" + suffix
+    const leaf = leafOf("codex", output)
     const invocation = workerCommand(planned.executable, planned.args, leaf, logDirectory, env)
     const child = spawn(invocation.executable, invocation.args, { cwd: directory, env: invocation.env, detached: true, stdio: ["ignore", stdout, stderr] })
     const pid = child.pid

@@ -1,5 +1,6 @@
 ##! Gather the mechanical evidence the status skill reports — branch and upstream state, dirty paths, worktrees with their cherry classification, unmerged branches, submodule state, and .work size — as one JSON object, so the skill spends its judgment on outcome and gaps (USR-185).
 
+use footer
 use stdlib.git
 
 error StatusError = Usage | Command
@@ -78,6 +79,10 @@ proc worktree_rows(repo: Path, base: Str) -> Result[List[Map[Any]], Error] {
 }
 
 proc dispatch(argv: List[Str]) -> Result[Int, Error] {
+  if argv == ["-h"] or argv == ["--help"] {
+    footer.help(USAGE)
+    return Ok(0)
+  }
   if argv.len() > 1 { return Err(StatusError.Usage(USAGE)) }
   let target = if argv.len() == 1 { Path(argv[0]) } else { Path(".") }
   let root_text = git_text(target, ["rev-parse", "--show-toplevel"])

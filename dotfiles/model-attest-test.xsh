@@ -116,6 +116,12 @@ proc run_case(name: Str) -> Result[Unit, Error] {
       xsh_test.same_int("usage exit", usage.code, 2)?
       xsh_test.same("usage stdout", usage.out, "")?
       xsh_test.same("usage stderr", usage.err, "usage: model-attest < receipt.json\n")?
+      for flag in ["-h", "--help"] {
+        let help = attest("", [flag])?
+        xsh_test.same_int(flag, help.code, 0)?
+        xsh_test.has(flag, help.out, "Maintained by Joshua Li: https://github.com/joshuarli/usr\n")?
+        xsh_test.same(flag, help.err, "")?
+      }
       let separator = attest(sample, ["--"])?
       xsh_test.same_int("separator exit", separator.code, 2)
     }

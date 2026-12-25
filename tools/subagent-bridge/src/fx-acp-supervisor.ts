@@ -14,6 +14,8 @@ type AcpJob = {
 }
 type Reason = "end_turn" | "step_limit" | "refused" | "max_tokens" | "max_turn_requests" | "cancelled" | "deadline" | "exhausted"
   | "permission" | "policy" | "pin_mismatch" | "stream_error" | "protocol" | "crash" | "spawn" | "supervision"
+// FX ends a turn that the provider's quota failed as refused, or as end_turn when it kept the turn's work.
+const ENDED_ITSELF: ReadonlySet<Reason> = new Set<Reason>(["end_turn", "refused", "stream_error", "protocol", "crash"])
 const PROVIDER_STREAM_ERROR = "ConflictingIdentity"
 function namedProviderStreamError(error: unknown): string | null {
   if (typeof error !== "object" || error === null) return null
@@ -97,7 +99,7 @@ const MAX_LINE = 8_388_608, MAX_FINAL = 1_048_576, MAX_EVENTS = 16_777_216, MAX_
 const CANCEL_WAIT_MS = 5000, EXIT_WAIT_MS = 2000
 let reason: Reason | null = null, stopReason: string | null = null, sessionId: string | null = null
 let finalText = "", usage: unknown = null, stderr = "", eventBytes = 0, permissionRequests = 0, finished = false
-let policyViolation: string | null = null, streamError: string | null = null
+let policyViolation: string | null = null, streamError: string | null = null, quotaResetsAt: string | null = null
 let sessionLogPath: string | null = null, sessionLogBaseline: number | null = null
 
 function sessionModelCalls(): ModelCallUsage[] | null {
@@ -165,7 +167,7 @@ function logFileSize(path: string): number {
 function receipt(termination: "verified" | "unverified", childPid: number | null) {
   const accounting = inclusiveUsage()
   writeReceipt(job.output, { schema: 2, transport: "acp", nonce: job.nonce, supervisor_pid: process.pid, child_pid: childPid, session_id: sessionId,
-    reason, stop_reason: stopReason, stream_error: streamError, final_text: finalText, usage, ...accounting, termination, permission_requests: permissionRequests, policy_violation: policyViolation, stderr: stderr.slice(-4096) })
+    reason, stop_reason: stopReason, stream_error: streamError, quota_resets_at: quotaResetsAt, final_text: finalText, usage, ...accounting, termination, permission_requests: permissionRequests, policy_violation: policyViolation, stderr: stderr.slice(-4096) })
 }
 
 try { assertBridgeEnabled(); assertFxRuntimeEnabled() } catch (error) {
@@ -329,14 +331,21 @@ async function shutdown(): Promise<void> {
   const survivors = [...tree].filter(([pid, start]) => startOf(pid) === start)
   const verified = child.exitCode !== null || child.signalCode !== null
   try { closeSync(errorFd) } catch { /* closed */ }
+  const spent = reason && ENDED_ITSELF.has(reason) ? quotaWatch?.ended() : null
+  if (spent) { reason = "exhausted"; quotaResetsAt = spent.resets_at }
   receipt(verified && survivors.length === 0 && !(childPid && groupAlive(childPid)) ? "verified" : "unverified", childPid)
   process.exit(0)
 }
 
 for (const signal of ["SIGTERM", "SIGINT", "SIGHUP", "SIGQUIT"] as const) process.on(signal, () => void stop("cancelled"))
 const deadline = setTimeout(() => void stop("deadline"), job.wallMs)
-const exhaustionHit = job.exhaustion ? exhaustionWatcher(job.exhaustion, Date.now()) : null
-const exhaustionTimer = exhaustionHit ? setInterval(() => { if (exhaustionHit()) void stop("exhausted") }, 2000) : undefined
+const quotaWatch = job.exhaustion ? exhaustionWatcher(job.exhaustion) : null
+const exhaustionTimer = quotaWatch ? setInterval(() => {
+  const spent = quotaWatch.hit()
+  if (!spent || reason) return
+  quotaResetsAt = spent.resets_at
+  void stop("exhausted")
+}, 2000) : undefined
 void exited.then(() => { if (!finished) void stop("crash") })
 
 function logSize(): number { try { return statSync(job.acp_log).size } catch { return 0 } }

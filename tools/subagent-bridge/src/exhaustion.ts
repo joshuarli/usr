@@ -90,6 +90,13 @@ export function rateLimitResetUntil(error: unknown): number | null {
   return until > 0 && until <= Date.now() + MAX_EXHAUSTION_MS ? until : null
 }
 
+/** A reset stated as an absolute time, which a late look at the failure cannot move. */
+function statedResetUntil(error: unknown, now: number): number | null {
+  const match = /\bresets at (\d{4}-\d{2}-\d{2}T[\d:.]+Z)/i.exec(errorText(error))
+  const until = match ? Date.parse(match[1]!) : NaN
+  return Number.isFinite(until) ? Math.min(now + MAX_EXHAUSTION_MS, until) : null
+}
+
 /** The latest authoritative reset deadline stated by any supported hint, or null. */
 export function authoritativeUntil(error: unknown, now: number): number | null {
   const candidates: number[] = []
@@ -97,6 +104,8 @@ export function authoritativeUntil(error: unknown, now: number): number | null {
   if (retry !== null) candidates.push(now + retry)
   const reset = rateLimitResetUntil(error)
   if (reset !== null) candidates.push(reset)
+  const stated = statedResetUntil(error, now)
+  if (stated !== null) candidates.push(stated)
   const phrase = resetDurationMs(error)
   if (phrase !== null) candidates.push(now + phrase)
   return candidates.length ? Math.max(...candidates) : null

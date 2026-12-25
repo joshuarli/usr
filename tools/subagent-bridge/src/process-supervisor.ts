@@ -9,7 +9,7 @@ const job = JSON.parse(readFileSync(process.argv[2]!, "utf8")) as {
 }
 const MAX_BYTES = 1_048_576
 let reason: "exit" | "cancelled" | "deadline" | "oversized" | "spawn" | "supervision" | "exhausted" = "exit"
-let stdout = "", stderr = ""
+let stdout = "", stderr = "", quotaResetsAt: string | null = null
 try { assertBridgeEnabled(); assertFxRuntimeEnabled() } catch (error) {
   writeReceipt(job.output, { schema: 1, nonce: job.nonce, supervisor_pid: process.pid, child_pid: null,
     code: null, signal: null, reason: "spawn", stdout: "", stderr: String(error).slice(0, 4096) })
@@ -35,9 +35,13 @@ function stop(why: typeof reason) {
 }
 for (const signal of ["SIGTERM", "SIGINT", "SIGHUP", "SIGQUIT"] as const) process.on(signal, () => stop("cancelled"))
 const deadline = setTimeout(() => stop("deadline"), job.wallMs)
-const exhaustionHit = job.exhaustion ? exhaustionWatcher(job.exhaustion, Date.now()) : () => false
-const exhaustion = job.exhaustion
-const exhaustionTimer = exhaustion ? setInterval(() => { if (exhaustionHit()) stop("exhausted") }, 2000) : undefined
+const quotaWatch = job.exhaustion ? exhaustionWatcher(job.exhaustion) : null
+const exhaustionTimer = quotaWatch ? setInterval(() => {
+  const spent = quotaWatch.hit()
+  if (!spent || reason !== "exit") return
+  quotaResetsAt = spent.resets_at
+  stop("exhausted")
+}, 2000) : undefined
 child.stdout.setEncoding("utf8")
 child.stderr.setEncoding("utf8")
 child.stdout.on("data", (chunk: string) => {
@@ -54,8 +58,10 @@ child.stderr.on("data", (chunk: string) => {
 child.once("error", (error: Error) => { reason = "spawn"; stderr = error.message.slice(0, 4096) })
 child.once("close", (code, signal) => {
   clearTimeout(deadline); if (escalation) clearTimeout(escalation); if (exhaustionTimer) clearInterval(exhaustionTimer)
+  const spent = reason === "exit" ? quotaWatch?.ended() : null
+  if (spent) { reason = "exhausted"; quotaResetsAt = spent.resets_at }
   try { closeSync(errorFd) } catch { reason = "supervision" }
-  writeReceipt(job.output, { schema: 1, nonce: job.nonce, supervisor_pid: process.pid, child_pid: child.pid ?? null, code, signal, reason, stdout, stderr })
+  writeReceipt(job.output, { schema: 1, nonce: job.nonce, supervisor_pid: process.pid, child_pid: child.pid ?? null, code, signal, reason, quota_resets_at: quotaResetsAt, stdout, stderr })
 })
 if (child.pid) {
   try { writeFileSync(job.output + ".native.json", JSON.stringify({ nonce: job.nonce, supervisor_pid: process.pid, child_pid: child.pid }), { mode: 0o600 }) }

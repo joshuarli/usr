@@ -487,7 +487,7 @@ proc no_policy_is_silent(rig: Rig) -> Result[Unit, Error] {
 proc help_names_the_policy_and_examples(rig: Rig) -> Result[Unit, Error] {
   let result = xsh_test.exec([prepare_tool.display(), "--help"], source, overlay: rig.vars)?
   succeeded(result)?
-  for needle in ["Examples:", "worktree-prepare .work/wt/lane", "Ctrl-C", "Maintained by Joshua Li"] {
+  for needle in ["Examples:", "worktree-prepare .work/wt/lane", "Ctrl-C", "Maintained by Joshua Li: https://github.com/joshuarli/usr"] {
     xsh_test.has("help", result.out, needle)?
   }
   Ok()

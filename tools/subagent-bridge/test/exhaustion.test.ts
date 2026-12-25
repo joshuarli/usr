@@ -4,8 +4,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import {
-  ACCOUNT_EXHAUSTION_MS, DEFAULT_EXHAUSTION_MS, TRANSIENT_EXHAUSTION_MS, ExhaustionStore, accountKey,
-  freePoolKey, limitSource, rateLimitResetUntil, resetDurationMs, retryAfterMs, routeKey,
+  ACCOUNT_EXHAUSTION_MS, DEFAULT_EXHAUSTION_MS, MAX_EXHAUSTION_MS, TRANSIENT_EXHAUSTION_MS, ExhaustionStore, accountKey,
+  authoritativeUntil, freePoolKey, limitSource, rateLimitResetUntil, resetDurationMs, retryAfterMs, routeKey,
 } from "../src/exhaustion.ts"
 
 const NOW = Date.parse("2026-11-24T00:00:00.000Z")
@@ -50,6 +50,21 @@ test("repeated status observations cannot extend a provider's stated reset", asy
     await store.record(route, "429 resets in 10d")
     assert.equal(store.active(routeKey(route))?.until, NOW + 5 * DAY)
   } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test("a reset stated as a time is kept exactly, however late the failure is observed", async () => {
+  const route = { executor: "fx" as const, provider: "gateway", model: "deepseek/deepseek-v4.1-flash" }
+  const error = "provider quota exhaustion: FX reported a quota failure; resets at " + new Date(NOW + 5 * DAY).toISOString()
+  for (const [observed, active] of [[NOW, true], [NOW + 4 * DAY, true], [NOW + 5 * DAY, false], [NOW + 6 * DAY, false]] as const) {
+    const dir = mkdtempSync(join(tmpdir(), "exhaustion-at-"))
+    try {
+      const store = new ExhaustionStore(dir, () => observed)
+      assert.equal((await store.record(route, error)).until, NOW + 5 * DAY)
+      assert.equal(store.activeRoute(route) !== null, active)
+    } finally { rmSync(dir, { recursive: true, force: true }) }
+  }
+  assert.equal(authoritativeUntil("quota; resets at 2099-01-01T00:00:00.000Z", NOW), NOW + MAX_EXHAUSTION_MS)
+  assert.equal(authoritativeUntil("quota; resets at 2026-99-99T00:00:00.000Z", NOW), null)
 })
 
 test("a stale lock left by a dead process does not wedge the store", async () => {

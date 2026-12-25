@@ -237,6 +237,8 @@ test("both readers agree on FX runs and their damaged records", async () => {
     for (const log of [{ v: 2 }, { id: "other" }, { workspace: "/" }, { role: "child" }]) lanes.fx("log " + JSON.stringify(log), gone, transport, { log })
     for (const reason of ["cancelled", "deadline", "exhausted", "step_limit", "permission", "policy", "pin_mismatch", "stream_error", "exit", "odd"])
       lanes.fx("reason " + reason, gone, transport, { receipt: value => ({ ...value, reason, stream_error: "429", policy_violation: "web_fetch" }) })
+    for (const quota_resets_at of ["2026-12-30T21:55:50.000Z", "2026-12-30", "soon", 7, null])
+      lanes.fx("exhausted until " + quota_resets_at, gone, transport, { receipt: value => ({ ...value, reason: "exhausted", quota_resets_at }) })
     lanes.fx("resumed", gone, transport, { job: value => ({ ...value, resume: "session_1" }) })
     lanes.fx("resumed another", gone, transport, { job: value => ({ ...value, resume: "session_2" }) })
   }

@@ -353,6 +353,13 @@ proc server_stage(rig: guest.Rig, store: Path, plan: StagePlan, head: Str, repla
       guest.mount_share(rig)?
       prepare(rig, environment)?
       guest.must(rig, "INSTALL_MODE=server USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh server", 120000)?
+      guest.must(rig, "grep -q '^cgroup2 /sys/fs/cgroup cgroup2 [^ ]*nsdelegate,memory_recursiveprot' /proc/mounts")?
+      guest.must(rig, "unshare -m mount -t cgroup2 cgroup2 /mnt && ! grep -q memory_recursiveprot /proc/mounts")?
+      if guest.run_code(rig, "INSTALL_MODE=server USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh server > /root/cgroup.log 2>&1")? == 0 {
+        return Err(fail("verify accepted a cgroup hierarchy without memory_recursiveprot"))
+      }
+      guest.must(rig, "grep -q 'not mounted with memory_recursiveprot' /root/cgroup.log")?
+      guest.must(rig, "rc-service experimental-cgroup restart && grep -q '^cgroup2 /sys/fs/cgroup cgroup2 [^ ]*memory_recursiveprot' /proc/mounts")?
     } else {
       say("TCG guest lacks constant/nonstop TSC; skipping the TSC boot assertions")?
       guest.must(rig, "INSTALL_MODE=server USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh server", 120000)?
