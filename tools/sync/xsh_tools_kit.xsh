@@ -509,9 +509,9 @@ printf 'node %s | %s\n' "$*" "${PATH%%:*}" >> "$FAKE_LOG"
 case "$1" in -p) echo @VERSION@ ;; *) echo v@VERSION@ ;; esac
 """
 const NODE_DIGESTS: Map[Str] = {
-  "darwin-arm64": "ed2461748e9a1e17ade92ec7b2a55c23ec72f09b6ff7eeb00202bd788484a15c",
-  "linux-arm64-musl": "670be6eca85943fb8960e036126976e0ffff655ccfed705b388ac221710c3d13",
-  "linux-x64-musl": "ef5f1552b595f6d76856934f92512460cfdd62035384e4677c79f7689ae3c141",
+  "darwin-arm64": "f57163975f193461791479aaeae7705a03b2fc151f7993455c7891570ca77094",
+  "linux-arm64-musl": "27cc77bca81e534bc9cf0cfac9bd89b4f116233dec5942e8e78b530f3407b40a",
+  "linux-x64-musl": "5a5f41a473b0bd867b9b746b435be894444c88a2da8b49b7e036b1dbf505852b",
 }
 ## The mirror every Node.js release is served from.
 export const MIRROR = "https://mirror.17166969.xyz/current"
