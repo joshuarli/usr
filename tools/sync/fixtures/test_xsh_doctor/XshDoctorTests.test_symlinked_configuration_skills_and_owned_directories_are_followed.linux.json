@@ -19,7 +19,7 @@
    "  apply     tool:rg        tools.lock.json has no rg asset for x86_64-unknown-linux-musl",
    "  apply     tool:usr-hook  $ROOT/home/.local/bin/usr-hook is not a sync-managed symlink",
    "  login     auth:fx        could not check — fx status --json",
-   "  ✗ 1 conflict · 7 to apply · 1 signed out · 19 up to date",
+   "  ✗ 1 conflict · 7 to apply · 1 signed out · 17 up to date",
    "owned paths:",
    "ok: recorded files and installations exist",
    "ok: uninstall would remove every recorded path (0 drifted, 0 unverified)",

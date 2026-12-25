@@ -8,7 +8,6 @@ stuff
 e
 fz
 fx
-agy
 omp
 fs
 srv

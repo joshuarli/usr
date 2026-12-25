@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 260
+Next: 261
 
 ### USR-255 · P1 · Adopt owned mold 3.1.0 on musl Linux and qualify native macOS ARM64
 
@@ -183,6 +183,24 @@ Next: 260
 - **Effort:** S
 - **Blocked by:** external: smolrunners-launcher has to reset both signals before it starts COMMAND
 
+### USR-257 · P3 · A swarm task that found no room can only be started by hand
+
+- **Area:** Swarm
+- **Where:** tools/swarm/src/swarm.xsh (`run_swarm`, `start_agent`)
+- **Problem:** `swarm run` makes every fork and then starts one agent after another. On 2026-12-24 Threadripper had room for four of six containers, so two tasks stayed `not-started`: boxes exits 75 when the host's shared memory budget is full, and swarm has no command that starts such a task later. The two forks had to be removed and a second swarm started, whose results `swarm wait` reports apart. The first one can never exit 0.
+- **Recommendation:** Give `swarm run` a `--wait SECONDS` that tries a start again while boxes exits 75, as `agent-admit --wait` does. Test it with the stand-in for boxes: the first start of the second fork exits 75, the next one works.
+- **Fix with:** none
+- **Effort:** S
+
+### USR-258 · P3 · worker_model_check offers a provider whose quota is spent
+
+- **Area:** Delegation · subagent-bridge
+- **Where:** the availability answer of `worker_model_check` in tools/subagent-bridge/src
+- **Problem:** On 2026-12-24 two workers started on the FX gateway route ended on the provider's quota without a change, while `worker_model_check` went on listing that route as available. The Claude guard refuses native Sonnet lanes while a bridge route is listed, so mechanic and worker tasks had no route at all.
+- **Recommendation:** Remember a quota failure with the time at which the allowance returns, and list the route as exhausted until then, so that the native fallback of the policy applies.
+- **Fix with:** root-cause
+- **Effort:** S
+
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
 
 - **Area:** Skills
@@ -243,20 +261,14 @@ Next: 260
 - **Effort:** M
 - **Blocked by:** hardware: a disposable macOS host to exercise setup/preference mutations and verify resulting state and recovery
 
-### USR-257 · P3 · A swarm task that found no room can only be started by hand
+### USR-260 · P4 · Install agy on Alpine once Google ships a musl build
 
-- **Area:** Swarm
-- **Where:** tools/swarm/src/swarm.xsh (`run_swarm`, `start_agent`)
-- **Problem:** `swarm run` makes every fork and then starts one agent after another. On 2026-12-24 Threadripper had room for four of six containers, so two tasks stayed `not-started`: boxes exits 75 when the host's shared memory budget is full, and swarm has no command that starts such a task later. The two forks had to be removed and a second swarm started, whose results `swarm wait` reports apart. The first one can never exit 0.
-- **Recommendation:** Give `swarm run` a `--wait SECONDS` that tries a start again while boxes exits 75, as `agent-admit --wait` does. Test it with the stand-in for boxes: the first start of the second fork exits 75, the next one works.
+- **Area:** Sync · Alpine
+- **Where:** tools/sync/sync_inventory.xsh (`default_tools`); host/alpine/tools-server.txt; tools/sync/sync_app_tools.xsh (`install_antigravity_musl`); docs/antigravity-native.md
+- **Problem:** Google publishes no musl manifest for Antigravity: https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64_musl.json and linux_arm64_musl.json answered 404 on 2026-12-25, and its own installer refuses musl hosts. Alpine hosts therefore leave agy out of their default tools, and `sh sync tools agy` refuses there.
+- **Recommendation:** When the manifests answer 200, add agy back to the musl defaults and to host/alpine/tools-server.txt, and correct the docs. The archive layout that `install_antigravity_musl` expects is unproven, because no musl archive has been seen.
+- **Acceptance:** `sh host/alpine/tests/vm.sh --fresh` passes with agy installed in the server and desktop profiles before the change merges.
 - **Fix with:** none
 - **Effort:** S
+- **Blocked by:** external: Google publishes a musl manifest for Antigravity
 
-### USR-258 · P3 · worker_model_check offers a provider whose quota is spent
-
-- **Area:** Delegation · subagent-bridge
-- **Where:** the availability answer of `worker_model_check` in tools/subagent-bridge/src
-- **Problem:** On 2026-12-24 two workers started on the FX gateway route ended on the provider's quota without a change, while `worker_model_check` went on listing that route as available. The Claude guard refuses native Sonnet lanes while a bridge route is listed, so mechanic and worker tasks had no route at all.
-- **Recommendation:** Remember a quota failure with the time at which the allowance returns, and list the route as exhausted until then, so that the native fallback of the policy applies.
-- **Fix with:** root-cause
-- **Effort:** S
