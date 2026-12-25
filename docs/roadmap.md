@@ -1003,4 +1003,4 @@ Merged implementation, generated projections in sync, real compatible pair insta
 
 ### Status (2026-12-25)
 
-Planned from current usr and upstream documentation; implementation and live qualification not yet run.
+Partial implementation on PR #367: candidate DSH 0.3.0-rc.2 / TUI 0.21.3 pinned together; staged npm installation and previous-prefix recovery; enabled-tool inventory entry; managed Node PATH; explicit telemetry, session-log and package-inventory opt-outs; updated launcher and installer fixture source. The switch remains false pending real package/schema/integrity qualification and policy regeneration. Recorded installer fixtures still need regeneration and review against the new expected behavior. No local XSH/CI or live inference receipt yet. Activation uses two directory renames, not an atomic exchange; full interruption/ownership recovery and offline replay remain open. Do not merge as a completed reactivation until DSH-0 through DSH-4 gates pass.
