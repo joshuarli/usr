@@ -162,6 +162,10 @@ removes the state, services and any temporary kexec-tools package on success.
 A failed start is left for the next boot, at most three starts per phase, after
 which the service is disabled and the state is kept with instructions to
 continue by hand; the same boundary twice in a row is an error, not a loop.
+A BIOS that tries the installer USB stick before the disk starts the installer
+again after the first restart: put the disk first, or pull the stick out once
+the console says `machine is ready to restart`. UEFI is not affected, because
+the installer puts its own boot entry first.
 
 A restart tries kexec first only when `kernel.kexec_load_disabled` is 0, the
 kernel supports kexec and `SETUP_KEXEC` is not `no`; kexec-tools is installed
