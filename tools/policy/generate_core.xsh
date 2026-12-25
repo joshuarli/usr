@@ -37,6 +37,9 @@ const NORMAL_SOURCE = "dotfiles/base/.agents/instructions/AGENTS.md"
 const LEAN_SOURCE = "dotfiles/base/.agents/instructions/lean.md"
 const SOURCE = "tools/policy/policy_data.xsh"
 const RULES_SOURCE = "tools/policy/contract_rules.xsh"
+const RULES_BLOCKS = ["shared-rules", "commit-rule"]
+const CHILD_CONTRACT = "dotfiles/base/.agents/instructions/child.claude.md"
+const COMMIT_HOOK = "tools/owned-git-hook/hook.xsh"
 const MARKDOWN = Marks(open: "<!-- policy:", close: " -->")
 const YAML = Marks(open: "# policy:", close: "")
 
@@ -79,8 +82,8 @@ pure marker_words(line: Str, marks: Marks) -> Result[List[Str], Error] {
 }
 
 pure notice(id: Str, format: Format) -> Str {
-  if format == Yaml { return f"# Generated from {SOURCE}; run make generate." }
-  f"<!-- Generated from {if id == "shared-rules" { RULES_SOURCE } else { SOURCE }}; run make generate. -->"
+  let source = if id in RULES_BLOCKS { RULES_SOURCE } else { SOURCE }
+  if format == Yaml { f"# Generated from {source}; run make generate." } else { f"<!-- Generated from {source}; run make generate. -->" }
 }
 
 ## Replaces the text between each block's markers. Every block must appear once, and every marker must name a block.
@@ -359,6 +362,8 @@ proc contract_outputs(root: Path, policy: data.Policy) -> Result[List[Output], E
     yield "- " + direct when direct != ""
   }
   Ok(collect {
+    yield document(root, CHILD_CONTRACT, [Block(id: "commit-rule", body: contract_rules.child_commit_rule())], Markdown)?
+    yield document(root, COMMIT_HOOK, [Block(id: "commit-rule", body: contract_rules.hook_constants())], Yaml)?
     for contract in NORMAL_CONTRACTS {
       let content = if contract.parent == .Antigravity {
         replace_blocks(lean, [Block(id: "delegation", body: antigravity.join("\n")), shared], Markdown)?

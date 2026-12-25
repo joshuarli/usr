@@ -10,7 +10,11 @@ const SETTINGS = p"owned-hooks.toml"
 const MAX_ADDED_KIB = 2048
 # Up to about this many paths, searching the listing for each is faster than collecting every tracked directory.
 const SEARCHED_PATHS = 40
+# policy:begin commit-rule
+# Generated from tools/policy/contract_rules.xsh; run make generate.
 const COMMIT_TYPES = "feat|fix|perf|refactor|docs|test|build|ci|chore|revert"
+const SUBJECT_MAX = 72
+# policy:end commit-rule
 const YAML_CORE = "tag:yaml.org,2002:"
 
 # Directories that hold malformed files and throwaway keys on purpose.
@@ -51,9 +55,9 @@ proc refuse_subject(message: Path) -> Result[Bool, Error] {
   return Ok(false) when subject == "" or rx"^(Merge|Revert|fixup!|squash!|amend!) ".matches(subject)
   let length = subject.count_chars()
   let shape = regex.compile(f"^({COMMIT_TYPES})(\\([^()]+\\))?!?: ([^A-Z ]|[A-Z][^a-z]).*[^.]$")?
-  return Ok(false) when length <= 72 and shape.matches(subject) and line.utf8() is Ok(_)
+  return Ok(false) when length <= SUBJECT_MAX and shape.matches(subject) and line.utf8() is Ok(_)
   eprint f"commit-msg: refused subject ({length} characters): {subject}"
-  eprint f"commit-msg: write \"type(scope): subject\": type {COMMIT_TYPES}; lowercase imperative; at most 72 characters; no final period"
+  eprint f"commit-msg: write \"type(scope): subject\": type {COMMIT_TYPES}; lowercase imperative; at most {SUBJECT_MAX} characters; no final period"
   Ok(true)
 }
 

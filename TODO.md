@@ -125,15 +125,6 @@ Next: 261
 - **Fix with:** root-cause
 - **Effort:** M
 
-### USR-237 · P3 · The commit-subject rule is copied by hand into four places
-
-- **Area:** Instructions · commit policy
-- **Where:** tools/policy/contract_rules.xsh (shared-rules commit line); dotfiles/base/.agents/instructions/child.claude.md:6; tools/owned-git-hook/hook.xsh (types and pattern); laputa-systems/stuff xsh/repomod/conventional_commits.xsh (PR titles)
-- **Problem:** The Conventional Commits types, the 72-character limit and the no-final-period rule are written out separately in the generated contract, the Claude child contract, the owned-repository commit-msg hook and Stuff's PR-title rule. A change to one, such as a new type, leaves the others enforcing or teaching the old rule.
-- **Recommendation:** Make contract_rules.xsh the source within usr: generate child.claude.md's commit line from it, and add a check that the owned-hook type list and length limit match it. Keep Stuff's copy and note the cross-repo pin in that check's message.
-- **Fix with:** single-source-of-truth
-- **Effort:** M
-
 ### USR-240 · P3 · lisa is behind the 2026-12-20 agent and hook changes
 
 - **Area:** Hosts · fleet sync

@@ -151,7 +151,8 @@ const GENERATED_POLICY = [@CONTRACT_PROJECTIONS, "dotfiles/base/.agents/instruct
   "dotfiles/base/.agents/skills/orchestrate/SKILL.md", "dotfiles/base/.copilot/agents/",
   "dotfiles/base/.config/devin/agents/", "dotfiles/base/.gemini/config/agents/", "dotfiles/base/.pi/agent/", "dotfiles/base/.codex/config.toml",
   "dotfiles/base/.config/devin/config.json", "dotfiles/base/.config/opencode/opencode.json", "tools/subagent-bridge/README.md", "docs/pi.md",
-  "docs/agent-setup.md", "tools/sync/fx-settings.json", "tools/subagent-bridge/src/policy-data.generated.ts"]
+  "docs/agent-setup.md", "tools/sync/fx-settings.json", "tools/subagent-bridge/src/policy-data.generated.ts",
+  "dotfiles/base/.agents/instructions/child.claude.md", "tools/owned-git-hook/hook.xsh"]
 const POLICY_TESTS = ["harnesses.json", "tools/policy/", "tools/sync/sync_json_text.xsh", "dotfiles/xsh_test.xsh", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"]
 const HARNESS_SWITCHES = ["harnesses.json", "tools/sync/harnesses.xsh", "tools/sync/harness_enabled.xsh",
                           "dotfiles/base/.local/bin/harness-enabled"]
