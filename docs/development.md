@@ -110,7 +110,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | Python type-checker configuration (`ty.toml`) | `uvx ty@1.4.0 check` |
 | Markdown | `dotfiles/base/.local/bin/mdtool refs --untracked --quiet --ignore R001 --ignore R002 --ignore R003 --ignore R004 --ignore R005 --ignore R006` and `dotfiles/base/.local/bin/mdtool links --untracked FILE` for each changed match; see below for `mdtool refs`, `router`, and `check` |
 | tool-call hooks or their replay oracle (`tools/hook-fastpath`) | `TMPDIR="$PWD/.work/tmp" sh tools/hook-fastpath/tests/test.sh`; run `sh tools/hook-fastpath/replay.sh bench --reference` for a timed run |
-| instabox setup and repo-move skills | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh instabox-setup-skill` |
+| instabox setup and repo-move skills | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh instabox-setup-skill` and `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh instabox-move-skill` |
 | CI release helpers (`tools/sync/github-release.sh`) | `TMPDIR="$PWD/.work/tmp" sh tools/sync/run-xsh.sh test_github_release` |
 | `usr-hook` native hooks (`tools/usr-hook`) | `env CARGO_TARGET_DIR=.work/target-usr-hook-test cargo test --quiet --release --locked --manifest-path tools/usr-hook/Cargo.toml`, `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh notices`, `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh standards-native files`, and `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh standards-native rules` |
 | `debloat-mac` macOS userspace atlas (`tools/debloat-mac`) | `env CARGO_TARGET_DIR=.work/target-debloat-mac-test cargo test --quiet --release --locked --manifest-path tools/debloat-mac/Cargo.toml` |

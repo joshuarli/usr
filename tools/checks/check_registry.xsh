@@ -492,6 +492,8 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       "tools/mail/", "tools/standards/", "dotfiles/base/.agents/standards/"], tmpdir: true, xsh: true),
     chk("instabox-setup-skill", [INSTABOX_SKILLS], xt("instabox-setup-skill", []), ["dotfiles/base/.agents/skills/instabox-basic-setup/",
       "dotfiles/instabox-setup-skill-test.xsh", "dotfiles/fixtures/instabox-setup/", @XSH_RUNTIME, @XSH_TEST], tmpdir: true, xsh: true),
+    chk("instabox-move-skill", [INSTABOX_SKILLS], xt("instabox-move-skill", []), ["dotfiles/base/.agents/skills/instabox-move-repo/",
+      "dotfiles/instabox-move-skill-test.xsh", @XSH_RUNTIME, @XSH_TEST], tmpdir: true, xsh: true),
     chk("github-release", [WORKFLOW_SCRIPTS], xs("tools/sync/test_github_release.xsh", []), ["tools/sync/github-release.sh", "tools/sync/github_release.xsh",
       "tools/sync/test_github_release.xsh", "tools/sync/sync_net.xsh", ".github/workflows/usr-hook-release.yml", @XSH_RUNTIME], tmpdir: true, xsh: true),
     chk("usr-hook", [USR_HOOK], ["env", "CARGO_TARGET_DIR=.work/target-usr-hook-test", "cargo", "test", "--quiet", "--release", "--locked",
