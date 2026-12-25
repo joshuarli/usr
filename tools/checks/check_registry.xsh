@@ -372,7 +372,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("pk-sh-syntax", [PK], ["sh", "-n", "dotfiles/base/.local/bin/pk"], ["dotfiles/base/.local/bin/pk"]),
     chk("pk-dash-syntax", [PK], ["dash", "-n", "dotfiles/base/.local/bin/pk"], ["dotfiles/base/.local/bin/pk"], needs: ["dash"]),
     chk("pk-shellcheck", [PK], ["shellcheck", "-s", "sh", "dotfiles/base/.local/bin/pk"], ["dotfiles/base/.local/bin/pk"], needs: ["shellcheck"]),
-    chk("dsh", [DSH], ["sh", "dotfiles/dsh-launcher-test.sh"], ["dotfiles/base/.local/bin/dsh", "dotfiles/dsh-launcher-test.sh"]),
+    chk("dsh", [DSH], ["sh", "dotfiles/dsh-launcher-test.sh"], ["dotfiles/base/.local/bin/dsh", "dotfiles/dsh-launcher-test.sh", "dotfiles/base/.config/dsh/tui.patch.yml"]),
     chk("dsh-shellcheck", [DSH], ["shellcheck", "-s", "sh", "dotfiles/base/.local/bin/dsh", "dotfiles/dsh-launcher-test.sh"],
       ["dotfiles/base/.local/bin/dsh", "dotfiles/dsh-launcher-test.sh"], needs: ["shellcheck"]),
     chk("claude-api", [CLAUDE_API], ["sh", "dotfiles/claude-api-test.sh"], ["dotfiles/base/.local/bin/claude-api", "dotfiles/claude-api-test.sh"]),
