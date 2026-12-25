@@ -104,8 +104,7 @@ proc iso_scenario(test: Test, skip_tailscale: Bool) -> Result[Unit, Error] {
   say("ISO: one setup.sh invocation")?
   let started = time.monotonic()?
   let running = guest.install_restarting(rig, iso, installer, timeout_ms: 900000 * test.slow)?
-  let offset = guest.console_text(rig)?.count_chars()
-  let _ = watch(rig, offset, [READY_RESTART], 300000 * test.slow)?
+  let _ = watch(rig, 0, [READY_RESTART], 300000 * test.slow)?
   vm.stop(running)?
   let _ = fp"{rig.work}/console.log".remove()
   let second = guest.start(rig)?
