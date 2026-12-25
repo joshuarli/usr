@@ -85,7 +85,7 @@ export proc default_tools(host: Host, server_tools: Path, switches: Map[Bool]) -
   return Ok([]) when host.profile in ["control-plane", "laputa"]
   var tools = ["fd", "rg"]
   if desktop(host) { tools += ["jaq", "usr-hook", "ast-grep", "bun"] }
-  tools += "codex claude devin opencode pi fx agy muse fastermod tm ish stuff e fz srv git python3 uv cf agent-browser rage vault".split(" ")
+  tools += "codex claude devin opencode pi fx agy muse dsh fastermod tm ish stuff e fz srv git python3 uv cf agent-browser rage vault".split(" ")
   # Google publishes no musl build of Antigravity.
   if host.musl { tools = [tool for tool in tools if tool != "agy"] }
   if desktop(host) { tools += ["ffmpeg", "nodejs", "pnpm", "syncthing", "shuck", "gdrive", "img", "gluon", "lz", "ctrs", "zig"] }
