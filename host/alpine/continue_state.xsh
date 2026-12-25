@@ -546,6 +546,7 @@ export proc parse_grub_cfg(text: Str) -> Result[BootTarget, Error] {
 ## Parse an extlinux.conf and return the default label's kernel, initrds and exact options.
 export proc parse_extlinux_conf(text: Str) -> Result[BootTarget, Error] {
   var default_label = ""
+  var marked_label = ""
   var entries: List[ExtEntry] = []
   var active = false
   var label = ""
@@ -554,8 +555,8 @@ export proc parse_extlinux_conf(text: Str) -> Result[BootTarget, Error] {
   var initrds: List[Str] = []
   var options = ""
   for raw in text.lines() {
-    let line = raw.split("#")[0].trim()
-    if line == "" { continue }
+    let line = raw.trim()
+    if line == "" or line.starts_with("#") { continue }
     let word = first_word(line).upper()
     let rest = after_first_word(line)
     if word == "LABEL" {
@@ -567,7 +568,9 @@ export proc parse_extlinux_conf(text: Str) -> Result[BootTarget, Error] {
       initrds = []
       options = ""
     } else if word == "MENU" {
-      if first_word(rest).upper() == "LABEL" { menu = after_first_word(rest).trim() } else { menu = rest.trim() }
+      let setting = first_word(rest).upper()
+      if setting == "LABEL" { menu = after_first_word(rest).trim() }
+      if setting == "DEFAULT" and active { marked_label = label }
     } else if word == "KERNEL" or word == "LINUX" {
       kernel = boot_path(first_word(rest))
     } else if word == "INITRD" {
@@ -579,6 +582,7 @@ export proc parse_extlinux_conf(text: Str) -> Result[BootTarget, Error] {
     }
   }
   if active { entries += [ExtEntry(label: label, menu: menu, kernel: kernel, initrds: initrds, options: options)] }
+  if default_label.lower().ends_with("menu.c32") { default_label = marked_label }
   if default_label == "" { return Err(invalid("the boot menu has no default entry")) }
   var chosen: ExtEntry? = null
   for entry in entries {
