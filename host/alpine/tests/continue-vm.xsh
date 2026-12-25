@@ -91,7 +91,9 @@ proc login_after(rig: guest.Rig, offset: Int, timeout_ms: Int) -> Result[Unit, E
 }
 
 proc check_guest(test: Test, rig: guest.Rig, command: Str, timeout_ms: Int = 300000) -> Result[Unit, Error] {
-  guest.mount_share(rig)?
+  if guest.run_code(rig, "test -f /media/share/continue-vm-guest.sh")? != 0 {
+    guest.mount_share(rig)?
+  }
   must(test, rig, f"sh /media/share/continue-vm-guest.sh {command}", timeout_ms)
 }
 
