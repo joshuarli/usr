@@ -29,15 +29,6 @@ Next: 261
 - **Fix with:** make-it-fast
 - **Effort:** M
 
-### USR-251 · P2 · A worker that falls back to another model competes with its own ended process for memory
-
-- **Area:** Subagent bridge · host admission
-- **Where:** `fallbackToPi` and `fallbackToProcess` in tools/subagent-bridge/src/hybrid.ts; `awaitAdmission` in tools/subagent-bridge/src/admission.ts
-- **Problem:** When a provider reports a used-up quota, the bridge starts the next route at once. The ended process's 4G leaf is still counted, so the new one needs another 4G. On a full host it is refused, and the session stops as `blocked_admission` or `blocked_fallback`, which `worker_resume` does not accept. On 2026-12-23 one git-build lane stopped twice this way, and an empty `bridge-fx-…` leaf held its 4G until it was removed by hand. `worker_cancel` and a new start recover.
-- **Recommendation:** Before a fallback starts, wait briefly for the session's own leaf to empty and remove it. If the host still refuses, keep the session retryable, so the next `worker_status` or `worker_resume` starts it. Test with a fake launcher that refuses until the first leaf is gone.
-- **Fix with:** root-cause
-- **Effort:** S
-
 ### USR-254 · P2 · Opus sessions spend most of their tokens on context rather than output
 
 - **Area:** Harness cost · Claude Code

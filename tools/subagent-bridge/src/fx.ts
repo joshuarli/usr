@@ -13,7 +13,7 @@ import { contributorAllowed, contributorModel } from "./worker-env.ts"
 import { deadlineTimeout } from "./steer-deadline.ts"
 import { CHILD_SERVER, CHILD_TOOLS, cancelChildRun, childConfigPath, childTerminal, childrenQuiescent, readChildLedger, type FxChildConfig, type FxChildLimits } from "./fx-children.ts"
 import { PI_RUN_DEADLINE_MS, type BridgeTier } from "./tier-policy.ts"
-import { awaitAdmission, isRefusal, refusal, refusalReason, workerCommand } from "./admission.ts"
+import { awaitAdmission, isRefusal, leafOf, refusal, refusalReason, workerCommand } from "./admission.ts"
 
 export const FX_CAPABILITIES = { steering: "interrupt-resume", resume: "bound native session and worktree", nativeNesting: "denied", readOnly: "tool permission prevention", hostContainment: false } as const
 /** Production FX budget aligned with Pi workers: the four-hour worker deadline. */
@@ -377,7 +377,7 @@ export function makeFxAdapter(options: FxOptions, switches?: HarnessSwitches) {
     writeFileSync(jobPath, JSON.stringify({ ...job, ...transport, executable: options.binary, env: jobEnv, env_files: launchSecretEnvFiles, wallMs: runWall, deadlineAt: admittedAt + runWall, maxSteps, exhaustion: { dir: join(fxHome, "sessions/v2"), retry_after_seconds: Math.max(1, Math.floor(runWall / 1000)) } }), { mode: 0o600 })
     const supervisor = plannedCommand(process.execPath, [fileURLToPath(new URL(options.transport === "acp" ? "./fx-acp-supervisor.ts" : "./process-supervisor.ts", import.meta.url)), jobPath], request.planned_run)
     const launchEnv = { ...env, PATH: process.env.PATH }
-    const leaf = "bridge-fx-" + nonce
+    const leaf = leafOf("fx", output)
     if (request.orphan) {
       const orphan = workerCommand(process.execPath, [fileURLToPath(new URL("./fx-orphan-launcher.ts", import.meta.url)), supervisor.executable, ...supervisor.args], leaf, null, launchEnv)
       const launched = spawnSync(orphan.executable, orphan.args, { cwd, env: orphan.env, encoding: "utf8", timeout: deadlineTimeout(10000) })

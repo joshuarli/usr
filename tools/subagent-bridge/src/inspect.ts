@@ -291,7 +291,7 @@ function lastToolEvent(output: string): string {
   }
   return ""
 }
-function piRun(directory: string, piId: string): { pid: number | null; output?: string; errors?: string; receipts?: string; started_at?: string } | null {
+export function piRun(directory: string, piId: string): { pid: number | null; output?: string; errors?: string; receipts?: string; started_at?: string } | null {
   try {
     const record: unknown = JSON.parse(readFileSync(join(directory, piId + ".pi.json"), "utf8"))
     const run = isRecord(record) && isRecord(record.run) ? record.run : null

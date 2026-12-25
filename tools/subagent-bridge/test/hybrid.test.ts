@@ -878,6 +878,36 @@ test("a resume the host refuses costs no attempt and can be retried", async () =
   }
 })
 
+test("a fallback the host refuses keeps the ended run and starts at a later status", async () => {
+  for (const first of ["codex", "pi"] as const) {
+    const f = fixture()
+    try {
+      const m = fake(f.cwd)
+      let busy = false
+      const refuse = () => { if (busy) throw new HostBudgetBusyError("host budget busy") }
+      const bridge = makeHybridBridge(
+        piAdapter({ ...m.api, prompt: async input => { refuse(); return m.api.prompt(input) } }),
+        { ...m.command, start: request => { refuse(); return m.command.start(request) } },
+        () => first === "pi" ? ROOT_PLANS.worker : { ...ROOT_PLANS.worker, kind: "fx-fallback", fx: { provider: "fixture", model: "fixture", effort: "high", runtimeVersion: "0.0.21" } })
+      const task = await bridge.start(f.cwd, "fix", "worker", f.scope, "Edit README")
+      assert.equal(task.backend, first)
+      if (first === "pi") m.failPi("quota exhausted")
+      else m.failCommand("quota exhausted")
+      busy = true
+      for (let i = 0; i < 2; i++) {
+        const waiting = await bridge.status(f.cwd, task.session_id)
+        assert.deepEqual([waiting.state, waiting.attention, waiting.backend], ["queued", "active", first])
+        assert.match(waiting.fallback_notice ?? "", /worker_status.*host budget busy/)
+        assert.equal(activeWorktreeOwner(stateDir(f.cwd), f.cwd), task.session_id)
+      }
+      busy = false
+      const next = await bridge.status(f.cwd, task.session_id)
+      assert.equal(next.backend, first === "pi" ? "codex" : "pi")
+      assert.equal(activeWorktreeOwner(stateDir(f.cwd), f.cwd), task.session_id)
+    } finally { f.close() }
+  }
+})
+
 test("a start and a resume wait for room on a busy host within one session and one attempt", async () => {
   const f = fixture()
   try {

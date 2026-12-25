@@ -16,7 +16,7 @@ import { resolveSessionLocation, type SessionLocation } from "./session-location
 import { DELEGATION, isBridgeTier, type BridgeTier } from "./tier-policy.ts"
 import { changes, currentBranch, git, laneHead, outside, readStateDir, stateDir } from "./git.ts"
 import {
-  acceptanceClaim, attentionOf, fallbackNotice, fallbackSource, incompleteContinuation, inspectSession, invalidStopContinuation, observeExecution, piSteerReceipt, quota,
+  acceptanceClaim, attentionOf, fallbackNotice, fallbackSource, incompleteContinuation, inspectSession, invalidStopContinuation, observeExecution, piRun, piSteerReceipt, quota,
   runnerStatus, settledState, type Inspection, type InspectionDeps, type Known,
 } from "./inspect.ts"
 import { ExhaustionStore, accountKey, type ExhaustedRoute, type RouteRef } from "./exhaustion.ts"
@@ -35,7 +35,7 @@ import { beforeDeadline, deadlineTimeout, steerCleanup, steerDeadline, SteerDead
 import { workerEnvironment, contributorAllowed, contributorModel } from "./worker-env.ts"
 import { questionNotice, questionsForSession, replyToQuestion } from "./pi-supervisor.ts"
 import { ownerRecordStatus } from "./owner-record.ts"
-import { BUDGET_WAIT, launchWhenAdmitted, notAdmittedByHost, waitingForBudget, type BudgetWait } from "./admission.ts"
+import { BUDGET_WAIT, HostBudgetBusyError, launchWhenAdmitted, leafOf, notAdmittedByHost, releaseLeaf, waitingForBudget, type BudgetWait } from "./admission.ts"
 export type RoutedTier = BridgeTier
 export type { Scope } from "./scope.ts"
 const TERMINATION_WAIT_MS = 2000
@@ -141,6 +141,13 @@ async function withSessionLock<T>(cwd: unknown, id: unknown, work: (session: Ses
   } finally {
     lock.release()
   }
+}
+/** A fallback must not compete for memory with the ended run it replaces. */
+async function releaseEndedLeaf(s: Session): Promise<void> {
+  if (s.execution.kind === "transition") return
+  const executor = s.execution.kind === "pi" ? "pi" : s.execution.executor
+  const output = s.execution.kind === "pi" ? piRun(stateDir(s.cwd), s.execution.session_id)?.output : s.execution.run.output
+  if (output) await releaseLeaf(leafOf(executor, output))
 }
 function admittedAttribution(s: Session): string {
   const target = targetOf(s)
@@ -568,6 +575,18 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
       const clean = source === null || untouched(s)
       let state = settledState(s, observation, clean).state
       let known: Known | undefined = { observation }
+      const ended = structuredClone(s)
+      const stopped = (error: unknown, label: string, blocked: string): NonNullable<Known["blocked"]> => {
+        if (error instanceof HostBudgetBusyError) {
+          s = ended
+          save(s)
+          return { state: "queued", notice: "The fallback waits for room on this host, and the next worker_status starts it: " + error.message }
+        }
+        s.fallback_blocked = label + String(error)
+        save(s)
+        return { state: blocked, notice: s.fallback_blocked }
+      }
+      if (source && clean) await releaseEndedLeaf(s)
       const currentPi = s.execution.kind === "pi" ? s.execution.selection : undefined
       const currentPiIndex = source?.kind === "pi" && currentPi ? source.plan.pi.findIndex(pin =>
         pin.providerID === currentPi.providerID && pin.id === currentPi.id && pin.variant === currentPi.variant) : -1
@@ -587,10 +606,9 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
           state = "running"
           known = undefined
         } catch (fallbackError) {
-          s.fallback_blocked = "Codex fallback blocked: " + String(fallbackError)
-          save(s)
-          state = "blocked_fallback"
-          known = { observation, blocked: { state, notice: s.fallback_blocked } }
+          const blocked = stopped(fallbackError, "Codex fallback blocked: ", "blocked_fallback")
+          known = { observation, blocked }
+          state = blocked.state
         }
       } else if (source?.kind === "pi" && clean && source.plan.kind === "fx-fallback") {
         const current = s.execution.kind === "pi" ? s.execution.selection : undefined
@@ -601,10 +619,9 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
           state = "running"
           known = undefined
         } catch (fallbackError) {
-          s.fallback_blocked = "Fallback blocked: " + String(fallbackError)
-          save(s)
-          state = "blocked_fallback"
-          known = { observation, blocked: { state, notice: s.fallback_blocked } }
+          const blocked = stopped(fallbackError, "Fallback blocked: ", "blocked_fallback")
+          known = { observation, blocked }
+          state = blocked.state
         }
       } else if (source?.kind === "fx" && clean) {
         try {
@@ -632,10 +649,9 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
           state = "running"
           known = undefined
         } catch (fallbackError) {
-          s.fallback_blocked = "Fallback blocked: " + String(fallbackError)
-          save(s)
-          state = s.execution.kind === "transition" ? "blocked_admission" : "blocked_fallback"
-          known = { observation, blocked: { state, notice: s.fallback_blocked } }
+          const blocked = stopped(fallbackError, "Fallback blocked: ", s.execution.kind === "transition" ? "blocked_admission" : "blocked_fallback")
+          known = { observation, blocked }
+          state = blocked.state
         }
       } else if (source?.kind === "codex" && clean) {
         try {
@@ -660,10 +676,9 @@ export function makeHybridBridge(api: PiAdapter, codex = { start: startCodex, st
           state = "running"
           known = undefined
         } catch (fallbackError) {
-          s.fallback_blocked = "Fallback blocked: " + String(fallbackError)
-          save(s)
-          state = s.execution.kind === "transition" ? "blocked_admission" : "blocked_fallback"
-          known = { observation, blocked: { state, notice: s.fallback_blocked } }
+          const blocked = stopped(fallbackError, "Fallback blocked: ", s.execution.kind === "transition" ? "blocked_admission" : "blocked_fallback")
+          known = { observation, blocked }
+          state = blocked.state
         }
       }
       if (options?.continueInvalidStop && state === "succeeded" &&
