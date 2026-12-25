@@ -15,7 +15,7 @@ if [ "${1:-}" = tuning ]; then
 	exit
 fi
 [ -s tools-server.txt ] || { echo 'static: tools-server.txt is missing or empty' >&2; exit 1; }
-scripts='install.sh verify.sh provision.sh upgrade.sh build/dwl.sh build/fetch.sh build/ghostty.sh build/helium.sh config/volume config/home-session config/profile.sh config/profile-portable.sh config/terminal-portable config/sudo tests/static.sh tests/profile-test.sh tests/vm.sh tests/vm-x200.sh tests/xfs-root-vm.sh tests/xfs-root-guest.sh xfs-root.sh xfs-init disk.sh vm/module.sh vm/offline-curl.sh vm/record.sh config/power-policy.start ../setup.sh'
+scripts='install.sh verify.sh provision.sh upgrade.sh build/dwl.sh build/fetch.sh build/ghostty.sh build/helium.sh config/volume config/home-session config/profile.sh config/profile-portable.sh config/terminal-portable config/sudo tests/static.sh tests/profile-test.sh tests/vm.sh tests/vm-x200.sh tests/xfs-root-vm.sh tests/xfs-root-guest.sh tests/continue-vm.sh tests/continue-vm-guest.sh xfs-root.sh continue.sh xfs-init disk.sh vm/module.sh vm/offline-curl.sh vm/record.sh config/power-policy.start ../setup.sh'
 services='services/home-runtime services/experimental-cgroup'
 carried=services/ctrs
 
@@ -28,6 +28,7 @@ tuning
 sh provision.sh --test
 sh upgrade.sh --test
 sh xfs-root.sh --test
+sh continue.sh --test
 if command -v shellcheck >/dev/null; then
 	for script in $scripts; do
 		shellcheck -s sh -S warning "$script"
