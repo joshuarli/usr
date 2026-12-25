@@ -189,7 +189,7 @@ async function main(args: string[]): Promise<void> {
   }
   // Old registrations stay inert when delegation is unavailable. Explicit
   // native sessions retain local bookkeeping and existing-work recovery.
-  if (["scope-check", "campaign"].includes(op)) assertBridgeConfigured()
+  if (op === "campaign") assertBridgeConfigured()
   else if (!["mcp", "inspect", "watch", "cancel", "worker_cancel"].includes(op)) assertBridgeEnabled()
   if (op === "mcp") {
     const ownerRepos: string[] = []
@@ -202,32 +202,6 @@ async function main(args: string[]): Promise<void> {
     }
     const { serve, connect } = await import("./server.ts")
     serve(connect, ownerRepos.length ? { ownerRepos } : undefined)
-    return
-  }
-  if (op === "scope-check") {
-    if (rest[0] === "--lane" && rest.length === 2) {
-      const { checkNative } = await import("./scope-check.ts")
-      const result = checkNative(process.cwd(), rest[1])
-      process.stdout.write(JSON.stringify(result) + "\n")
-      if (!result.in_scope) process.exitCode = 1
-      return
-    }
-    const registerAt = rest.indexOf("--register")
-    if (registerAt >= 0) {
-      const title = rest[registerAt + 1]
-      if (!title || registerAt + 2 !== rest.length) throw new Error("usage: subagent-bridge scope-check CWD SCOPE_JSON_FILE [BRANCH] --register TITLE")
-      const [cwd, file, branch, ...extra] = rest.slice(0, registerAt)
-      if (!cwd || !file || extra.length) throw new Error("usage: subagent-bridge scope-check CWD SCOPE_JSON_FILE [BRANCH] --register TITLE")
-      const { registerNative } = await import("./scope-check.ts")
-      process.stdout.write(registerNative(cwd, JSON.parse(readFileSync(resolve(file), "utf8")), title, branch).id + "\n")
-      return
-    }
-    const [cwd, file, branch, ...extra] = rest
-    const { SCOPE_CHECK_USAGE, scopeCheck } = await import("./scope-check.ts")
-    if (!cwd || !file || extra.length) throw new Error(SCOPE_CHECK_USAGE)
-    const result = scopeCheck(resolve(cwd), JSON.parse(readFileSync(resolve(file), "utf8")), branch)
-    process.stdout.write(JSON.stringify(result) + "\n")
-    if (!result.in_scope) process.exitCode = 1
     return
   }
   if (op === "inspect") return inspect(rest)

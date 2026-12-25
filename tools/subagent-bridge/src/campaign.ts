@@ -6,7 +6,10 @@ import { inspectStored, sessionPath, type InspectionDeps, type Snapshot } from "
 import { isRecord } from "./scope.ts"
 import { STEER_LIMIT, TURN_LIMIT_CONTINUATIONS, isSessionId } from "./session.ts"
 import { systemClock, type Clock } from "./watch.ts"
-import { isNativeId, type NativeLane } from "./scope-check.ts"
+
+/** A lane that scope_check.xsh registered; its other fields pass through to --json unread. */
+type NativeLane = { id: string; kind: "native"; cwd: string; title: string; last_scope_check: { in_scope: boolean } | null }
+const NATIVE_ID = /^usrn_[a-f0-9-]{36}$/
 
 export const CAMPAIGN_POLL_MS = 10_000
 export const EXIT_TICK = 2
@@ -188,7 +191,7 @@ async function list(arguments_: string[], context: CampaignContext): Promise<num
     try { names = readdirSync(directory) } catch { continue }
     for (const name of names) {
       const id = name.endsWith(".json") ? name.slice(0, -5) : ""
-      if (!isNativeId(id)) continue
+      if (!NATIVE_ID.test(id)) continue
       const lane = JSON.parse(readFileSync(join(directory, name), "utf8")) as NativeLane
       if (lane.kind === "native" && lane.id === id) native.push(lane)
     }

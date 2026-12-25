@@ -86,7 +86,7 @@ test("disabled bridge refuses active commands before argument reads or provider 
     rmSync(join(disabled.source, "server.ts"))
     for (const args of [
       ["model-check", "/missing", "worker"], ["start"], ["resume"], ["steer"], ["reply"],
-      ["handoff"], ["status"], ["scope-check"], ["campaign", "wait"], ["owner", "resume"],
+      ["handoff"], ["status"], ["campaign", "wait"], ["owner", "resume"],
       ["--bridge-dispatch", "not json"],
     ]) {
       const result = spawnSync(process.execPath, [disabled.cli, ...args], { encoding: "utf8", timeout: 2000 })
@@ -209,96 +209,6 @@ test("watch help reports the 45 minute default and exit codes", () => {
   assert.equal(result.status, 0, result.stderr)
   assert.match(result.stdout, /default: 45/)
   assert.match(result.stdout, /Exit codes: 0 finished, 2 stalled, 3 exited without a terminal result, 4 uninspectable, 5 pending question/)
-})
-
-test("scope-check reports a native lane's changed paths, out-of-scope paths and lane drift", () => {
-  const root = mkdtempSync(join(tmpdir(), "usr-scope-check-"))
-  try {
-    const git = (...args: string[]) => {
-      const result = spawnSync("git", ["-C", root, ...args], { encoding: "utf8" })
-      assert.equal(result.status, 0, result.stderr)
-      return result.stdout.trim()
-    }
-    git("init", "-q", "-b", "lane/native")
-    git("config", "user.email", "test@example.invalid")
-    git("config", "user.name", "test")
-    mkdirSync(join(root, "src"))
-    writeFileSync(join(root, "src/a.ts"), "a\n")
-    git("add", ".")
-    git("commit", "-q", "-m", "base")
-    const base = git("rev-parse", "HEAD")
-    const scope = join(root, "..", "usr-scope-check-" + base.slice(0, 8) + ".json")
-    writeFileSync(scope, JSON.stringify({ base_revision: base, writable_paths: ["src"] }))
-    const cli = runtime.cli
-    const run = (...extra: string[]) => {
-      const result = spawnSync(process.execPath, ["--experimental-strip-types", cli, "scope-check", root, scope, ...extra], { encoding: "utf8" })
-      return { status: result.status, stderr: result.stderr, report: result.stdout ? JSON.parse(result.stdout) : null }
-    }
-    try {
-      writeFileSync(join(root, "src/a.ts"), "b\n")
-      git("commit", "-qam", "in scope")
-      writeFileSync(join(root, "src/new.ts"), "n\n")
-      let result = run("lane/native")
-      assert.equal(result.status, 0, result.stderr)
-      assert.deepEqual(result.report.changed_paths, ["src/a.ts", "src/new.ts"])
-      assert.deepEqual(result.report.out_of_scope_paths, [])
-      assert.equal(result.report.commits_since_base, 1)
-      assert.equal(result.report.in_scope, true)
-
-      writeFileSync(join(root, "README.md"), "outside\n")
-      result = run("lane/native")
-      assert.equal(result.status, 1)
-      assert.deepEqual(result.report.out_of_scope_paths, ["README.md"])
-      assert.equal(result.report.in_scope, false)
-      rmSync(join(root, "README.md"))
-
-      git("switch", "-q", "-c", "elsewhere")
-      result = run("lane/native")
-      assert.equal(result.status, 1)
-      assert.equal(result.report.head_on_lane, false)
-      assert.match(result.report.drift, /current branch differs/)
-
-      const bad = spawnSync(process.execPath, ["--experimental-strip-types", cli, "scope-check", root], { encoding: "utf8" })
-      assert.equal(bad.status, 1)
-      assert.match(bad.stderr, /usage: subagent-bridge scope-check CWD SCOPE_JSON_FILE \[BRANCH\]/)
-    } finally {
-      rmSync(scope, { force: true })
-    }
-  } finally {
-    rmSync(root, { recursive: true, force: true })
-  }
-})
-
-test("native sessions can register scope and list the last check without worker delegation", () => {
-  const root = mkdtempSync(join(tmpdir(), "usr-native-lane-"))
-  try {
-    const git = (...args: string[]) => spawnSync("git", ["-C", root, ...args], { encoding: "utf8" }).stdout.trim()
-    git("init", "-q", "-b", "lane")
-    git("config", "user.email", "test@example.invalid")
-    git("config", "user.name", "test")
-    writeFileSync(join(root, ".gitignore"), ".work/\n")
-    writeFileSync(join(root, "file"), "a")
-    git("add", ".")
-    git("commit", "-qm", "base")
-    const scope = join(root, "scope.json")
-    writeFileSync(scope, JSON.stringify({ base_revision: git("rev-parse", "HEAD"), writable_paths: ["file", "scope.json"] }))
-    const cli = runtime.cli
-    const run = (...args: string[]) => spawnSync(process.execPath, ["--experimental-strip-types", cli, ...args], {
-      cwd: root, env: { ...process.env, USR_DELEGATION: "native" }, encoding: "utf8",
-    })
-    const registration = run("scope-check", ".", "scope.json", "--register", "Native task")
-    assert.equal(registration.status, 0, registration.stderr)
-    const id = registration.stdout.trim()
-    assert.match(id, /^usrn_/)
-    writeFileSync(join(root, "file"), "b")
-    const checked = run("scope-check", "--lane", id)
-    assert.equal(checked.status, 0, checked.stderr)
-    const list = run("campaign", "list", "--json", ".")
-    assert.equal(list.status, 0, list.stderr)
-    const lane = JSON.parse(list.stdout).find((entry: { id: string }) => entry.id === id)
-    assert.equal(lane.kind, "native")
-    assert.deepEqual(lane.last_scope_check.changed_paths, ["file", "scope.json"])
-  } finally { rmSync(root, { recursive: true, force: true }) }
 })
 
 test("MCP tool names alias their CLI commands, and help lists both names", () => {
