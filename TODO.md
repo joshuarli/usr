@@ -10,15 +10,15 @@ Next: 261
 - **Fix with:** upgrade-the-world
 - **Effort:** L
 
-### USR-183 · P2 · Live XSH qualification covers only links and four tools, not apply, bridge or the default tool set
+### USR-183 · P2 · XSH sync has no clean live lifecycle on macOS arm64 or Linux arm64
 
 - **Area:** Sync · XSH qualification
-- **Where:** tools/sync/xsh-qualify (runs list, layers, launchers, plan, doctor, links and `tools rg fd jaq ctrs`); tools/sync/test_xsh_tools_journey.xsh (live, locked tools only)
-- **Problem:** The XS-5 journey runs `list`, `layers`, `launchers`, `plan`, `doctor`, `links` and `tools` for `XSH_QUALIFY_TOOLS` (default rg fd jaq ctrs) against the live network. The Linux x86-64 full default-set lifecycle, including Alpine host setup, apply, doctor, bridge, launcher smokes and uninstall, passed 2026-12-18 on a provisioned Alpine desktop guest (docs/verification/xsh-live-linux-x86_64-2026-12-16.md#requalification-2026-12-18). The macOS arm64 lifecycle has not run from its real releases and still needs real Homebrew host setup, and the Linux arm64 run has recorded doctor and residue findings in docs/verification/xsh-live-linux-arm64-2026-12-16.md.
-- **Recommendation:** Run sh sync apply, bridge, and uninstall on a disposable host per platform with the pinned runtime. Capture the home and ownership record and verify the declared tool inventory, registrations, and removal. Acceptance: dated evidence of an XSH apply of every default tool on macOS arm64, Linux x86-64 musl and Linux arm64 musl, followed by a clean XSH uninstall.
+- **Where:** tools/sync/xsh-live; docs/verification/xsh-live-linux-arm64-2026-12-16.md
+- **Problem:** `tools/sync/xsh-live` runs the full lifecycle (apply of the default tool set, doctor, bridge, launcher smokes, uninstall) on a disposable Alpine host, and Linux x86-64 passed it on 2026-12-18 (docs/verification/xsh-live-linux-x86_64-2026-12-16.md#requalification-2026-12-18). The one Linux arm64 run, on 2026-12-16, failed doctor on a missing `gluon` launcher and left unrecorded Muse files and empty directories after uninstall. Both causes were fixed later (2f745f25, f69161f8), but arm64 was not run again. The runner is Alpine only, and the lifecycle has never run on macOS arm64.
+- **Recommendation:** Run `xsh-live` once in an Alpine container on a native arm64 host. On a disposable Mac, run plan, apply, plan, doctor, bridge and uninstall with the same snapshots. Acceptance: dated evidence for both platforms of an apply of every default tool, a clean doctor and an uninstall that leaves no unrecorded file sync created.
 - **Fix with:** none
 - **Effort:** M
-- **Blocked by:** hardware: disposable macOS arm64 host or VM for the macOS apply lifecycle since a scratch-HOME run mutates the real brew prefix and launchd session
+- **Blocked by:** hardware: disposable macOS arm64 host or VM for the macOS half since a scratch-HOME run changes the real brew prefix and launchd session
 
 ### USR-250 · P2 · Threadripper writes about 3.1 TB to its disk each day
 
