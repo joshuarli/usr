@@ -18,7 +18,6 @@ for script in \
     dotfiles/base/.local/bin/ecount \
     dotfiles/base/.local/bin/gr \
     dotfiles/base/.local/bin/git-bench \
-    dotfiles/base/.local/bin/git-branch-consolidation \
     dotfiles/base/.local/bin/git-tune \
     dotfiles/base/.local/bin/gh-cancel-pr-runs \
     dotfiles/base/.local/bin/ghostty-fda-check \

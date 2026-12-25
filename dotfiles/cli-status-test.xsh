@@ -158,26 +158,6 @@ proc memtop_linux_memory_read_failure(f: Fixture) -> Result[Unit, Error] {
   fails("meminfo failure", invoke(f, "memtop")?)
 }
 
-proc branch_cleanup_requires_successful_git_queries(f: Fixture) -> Result[Unit, Error] {
-  stub(f, "git", r"""case "$*" in
-'rev-parse --show-toplevel') printf '%s\n' "$HOME";;
-'branch --show-current') echo work;;
-for-each-ref*) echo merged; exit "${FAIL_BRANCHES:-0}";;
-'worktree list --porcelain') echo "worktree $HOME"; exit "${FAIL_WORKTREES:-0}";;
-'branch -d merged') echo deleted >> "$HOME/deletions";;
-esac""")?
-  let deletions = fp"{f.root}/deletions"
-  for failure in [Failure(env: {FAIL_BRANCHES: "47"}, status: 47), Failure(env: {FAIL_WORKTREES: "48"}, status: 48)] {
-    let result = invoke(f, "git-branch-consolidation", ["--delete", "origin", "main"], extra: failure.env)?
-    xsh_test.same_int(result.err, result.code, failure.status)?
-    xsh_test.lacks("stdout", result.out, "No local branches")?
-    xsh_test.expect(!deletions.exists()?, "deleted a branch after a failed query")?
-  }
-  let result = invoke(f, "git-branch-consolidation", ["--delete", "origin", "main"])?
-  xsh_test.same_int(result.err, result.code, 0)?
-  xsh_test.same("deletions", deletions.read_text()?, "deleted\n")
-}
-
 proc bridge_reload_requires_successful_server_queries(f: Fixture) -> Result[Unit, Error] {
   for output in ["", "999999 1 node /fixture/subagent-bridge/src/server.ts"] {
     stub(f, "ps", f"printf '%s\\n' '{output}'; exit 47")?
@@ -311,7 +291,6 @@ proc run_case(name: Str) -> Result[Unit, Error] {
       }
       memtop_linux_memory_read_failure(f)
     }
-    "branch-cleanup-requires-successful-git-queries" => branch_cleanup_requires_successful_git_queries(f)
     "bridge-reload-requires-successful-server-queries" => bridge_reload_requires_successful_server_queries(f)
     "run-cancellation-preserves-earlier-failures" => run_cancellation_preserves_earlier_failures(f)
     "git-bench-rejects-sort-and-uniq-failure" => git_bench_rejects_sort_and_uniq_failure(f)
@@ -324,7 +303,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
 let cases = if args.len() > 0 { args } else {[
   "ecount-checks-all-stages", "ecount-signal-cleans-up-and-preserves-signal", "encode-batch-and-single-failures",
   "stream-parser-failure-and-filter", "memtop-required-sample-and-optional-processes", "memtop-linux-memory-read-failure",
-  "branch-cleanup-requires-successful-git-queries", "bridge-reload-requires-successful-server-queries",
+  "bridge-reload-requires-successful-server-queries",
   "run-cancellation-preserves-earlier-failures", "git-bench-rejects-sort-and-uniq-failure",
   "epub-cleanup-and-original-status", "review-count-and-signal",
 ]}
