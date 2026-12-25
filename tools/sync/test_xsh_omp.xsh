@@ -114,6 +114,8 @@ proc probe_names_what_stopped_the_signature_check() -> Result[Unit, Error] {
   defer { temp.close()? }
   let home = temp.host_path()?
   let site = sync_locked.site(home, fp"{home}/tools.lock", "x86_64-unknown-linux-musl", fp"{home}/state/dl-owned")?
+  xp.same("scratch data directory", site.data.display(), f"{home}/.local/share")?
+  xp.same("scratch state directory", site.state.display(), f"{home}/.local/state/dl")?
   let sources = [fp"{root}/tools/sync/omp-config.yml", fp"{root}/tools/sync/omp-launch.sh"]
   let digests = [hash.sha256(source)?.hex() for source in sources]
   let identity = hash.sha256(bytes.from_text(([SOURCE] + digests).join(separator: "\n"))).hex()
