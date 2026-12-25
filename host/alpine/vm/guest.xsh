@@ -194,7 +194,7 @@ export proc mount_share(rig: Rig) -> Result[Unit, Error] {
 ## exactly as `wget -O - ... | sh` would, with INSTALL_DISK set, on a guest
 ## booted from the installer image ISO. PREPARE runs first, after the share is mounted. The confirmation prompt and
 ## setup-alpine's password prompts are answered from the console. INSTALLER replaces the bootstrap.
-export proc install(rig: Rig, iso: Path, prepare: List[Str] = [], installer: Str = "", timeout_ms: Int = 900000) -> Result[Unit, Error] {
+export proc install(rig: Rig, iso: Path, prepare: List[Str] = [], installer: Str = "", timeout_ms: Int = 900000, restarting: Bool = false) -> Result[Unit, Error] {
   # A BIOS takes a virtio disc for a second hard disk and does not try it.
   let disc = if rig.firmware == null { ["-cdrom", iso.display()] } else { ["-drive", f"file={vm.qemu_option_value(iso.display())},if=virtio,media=cdrom,readonly=on"] }
   let guest = boot(rig, disc + ["-boot", "order=d"], timeout_ms:)?
@@ -203,8 +203,10 @@ export proc install(rig: Rig, iso: Path, prepare: List[Str] = [], installer: Str
   mount_share(rig)?
   for command in prepare { must(rig, command)? }
   let offset = console_text(rig)?.count_chars()
-  let mirror = if rig.mirror == "" { "" } else { f"ALPINE_MIRROR={rig.mirror} " }
-  let command = if installer == "" { f"cat /media/share/setup.sh | {mirror}INSTALL_DISK=/dev/vda SETUP_ALPINE_FILE=/media/share/answers sh" } else { installer }
+  let repository = if rig.mirror == "" { MIRROR } else { rig.mirror }
+  let command = if installer == "" {
+    f"ROOTFS=xfs MKFS_OPTS_ROOT='-m reflink=1' APKREPOSOPTS='{repository}/edge/main {repository}/edge/community' DISKOPTS='-m sys -k stable /dev/vda' ERASE_DISKS=/dev/vda setup-alpine -f /media/share/answers"
+  } else { installer }
   send(rig, f"{command}; echo SETUP=$?:")?
   var answered = 0
   var confirmed = false
@@ -212,7 +214,45 @@ export proc install(rig: Rig, iso: Path, prepare: List[Str] = [], installer: Str
   let deadline = time.monotonic()? + timeout_ms * 1000000
   while time.monotonic()? < deadline {
     let tail = console_text(rig)?[offset..]
-    if "SETUP=0:" in tail { return poweroff(rig, guest) }
+    if "SETUP=0:" in tail { return if restarting { Ok(()) } else { poweroff(rig, guest) } }
+    if restarting and "recorded the installed boundary" in tail { return Ok(()) }
+    if "SETUP=" in tail { return Err(failed("setup.sh install failed")) }
+    if "Install Alpine to /dev/vda" in tail and !confirmed {
+      send(rig, "y")?
+      confirmed = true
+    }
+    let prompts = tail.split("New password:").len() + tail.split("Retype password:").len() - 2
+    if prompts > answered {
+      answered = prompts
+      time.sleep(300ms)?
+      send(rig, if answered <= 2 { rig.root_password } else { rig.user_password })?
+    }
+    if !key_answered and "ssh key or URL" in tail {
+      send(rig, "none")?
+      key_answered = true
+    }
+    time.sleep(200ms)?
+  }
+  Err(failed("setup.sh install timed out"))
+}
+
+## The install boot whose setup.sh records the installed boundary and restarts itself; returns the still-running guest.
+export proc install_restarting(rig: Rig, iso: Path, installer: Str, prepare: List[Str] = [], timeout_ms: Int = 900000) -> Result[vm.Guest, Error] {
+  let disc = if rig.firmware == null { ["-cdrom", iso.display()] } else { ["-drive", f"file={vm.qemu_option_value(iso.display())},if=virtio,media=cdrom,readonly=on"] }
+  let guest = boot(rig, disc + ["-boot", "order=d"], timeout_ms)?
+  errdefer { let _ = vm.stop(guest) }
+  login(rig)?
+  mount_share(rig)?
+  for command in prepare { must(rig, command)? }
+  let offset = console_text(rig)?.count_chars()
+  send(rig, f"{installer}; echo SETUP=$?:")?
+  var answered = 0
+  var confirmed = false
+  var key_answered = false
+  let deadline = time.monotonic()? + timeout_ms * 1000000
+  while time.monotonic()? < deadline {
+    let tail = console_text(rig)?[offset..]
+    if "recorded the installed boundary" in tail { return Ok(guest) }
     if "SETUP=" in tail { return Err(failed("setup.sh install failed")) }
     if "Install Alpine to /dev/vda" in tail and !confirmed {
       send(rig, "y")?

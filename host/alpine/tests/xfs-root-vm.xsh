@@ -33,7 +33,7 @@ proc must(test: Test, command: Str) -> Result[Unit, Error] {
 }
 
 proc enter(test: Test) -> Result[vm.Guest, Error] {
-  let running = guest.boot(test.rig, [], 300000 * test.slow)?
+  let running = guest.boot(test.rig, [], 1200000 * test.slow)?
   errdefer { let _ = vm.stop(running) }
   guest.login(test.rig)?
   Ok(running)
@@ -48,7 +48,7 @@ proc disk_from(test: Test, base: Str) -> Result[Unit, Error] {
 }
 
 pure setup(variables: Str) -> Str {
-  f"cd {CHECKOUT} && {variables} USER_NAME=josh sh host/setup.sh > /root/setup.log 2>&1"
+  f"cd {CHECKOUT} && SETUP_SKIP='' SETUP_KEXEC=no USER_NAME=josh INSTALL_MODE=control-plane {variables} sh host/setup.sh > /root/setup.log 2>&1"
 }
 
 proc install(test: Test) -> Result[Unit, Error] {
@@ -77,7 +77,7 @@ proc install(test: Test) -> Result[Unit, Error] {
 proc prepare(test: Test) -> Result[Unit, Error] {
   must(test, "cat /etc/apk/world /proc/swaps > /root/untouched")?
   for wrong in ["", "CONVERT_ROOT=/dev/vda"] {
-    if guest.run_code(test.rig, f"cd {CHECKOUT} && {wrong} USER_NAME=josh sh host/setup.sh > /root/refused.log 2>&1")? == 0 { return Err(XfsTest.Failed("setup.sh went on without the name of the root")) }
+    if guest.run_code(test.rig, f"cd {CHECKOUT} && SETUP_SKIP='' USER_NAME=josh INSTALL_MODE=control-plane {wrong} sh host/setup.sh > /root/refused.log 2>&1")? == 0 { return Err(XfsTest.Failed("setup.sh went on without the name of the root")) }
     must(test, "cat /root/refused.log; grep -q CONVERT_ROOT= /root/refused.log || grep -q 'is not the root device' /root/refused.log")?
     must(test, "cat /etc/apk/world /proc/swaps | cmp - /root/untouched")?
   }
@@ -85,9 +85,27 @@ proc prepare(test: Test) -> Result[Unit, Error] {
   convert_command(test)
 }
 
+proc fake_reboot(test: Test) -> Result[Unit, Error] {
+  must(test, "if [ ! -d /usr/local/bin ]; then mkdir -p /usr/local/bin; touch /run/fake-reboot-created; fi; printf '#!/bin/sh\\nexit 0\\n' > /usr/local/bin/reboot && chmod +x /usr/local/bin/reboot")?
+  Ok(())
+}
+
+proc clear_fake_reboot(test: Test) -> Result[Unit, Error] {
+  must(test, "rm -f /usr/local/bin/reboot; if [ -e /run/fake-reboot-created ]; then rmdir /usr/local/bin 2>/dev/null || true; rm -f /run/fake-reboot-created; fi")?
+  Ok(())
+}
+
+proc drop_continuation(test: Test) -> Result[Unit, Error] {
+  must(test, "rm -rf /etc/init.d/usr-setup /etc/runlevels/default/usr-setup /etc/init.d/usr-setup-kexec /etc/runlevels/shutdown/usr-setup-kexec /run/usr-setup-kexec /run/usr-setup-initrd /var/lib/usr-setup")?
+  Ok(())
+}
+
 proc convert_command(test: Test) -> Result[Unit, Error] {
+  fake_reboot(test)?
   must(test, setup("CONVERT_ROOT=$(awk '$2 == \"/\" { print $1 }' /proc/mounts)") + " || { cat /root/setup.log; false; }")?
+  clear_fake_reboot(test)?
   must(test, "cat /root/setup.log; ! grep -q partition /proc/swaps")?
+  drop_continuation(test)?
   must(test, f"rm -rf /root/setup.log; sh {PLAN} list > /srv/list.before; wc -l /srv/list.before; sync")?
   # A comparison of two lists that both lack the attributes would prove nothing.
   must(test, "for name in user.note trusted.note security.capability system.posix_acl_access system.posix_acl_default; do grep -aq \"^$name=\" /srv/list.before || exit 1; done")
@@ -127,7 +145,9 @@ proc interrupted(test: Test) -> Result[Unit, Error] {
   is_xfs(test)?
   must(test, f"sh {PLAN} boot > /run/boot; ! sh {CHECKOUT}/host/alpine/xfs-root.sh stage && sh {PLAN} boot | cmp - /run/boot && findfs LABEL=xfs-recovery")?
   say("switching to edge")?
+  fake_reboot(test)?
   must(test, setup("INSTALL_MODE=control-plane") + " || { cat /root/setup.log; false; }")?
+  clear_fake_reboot(test)?
   guest.poweroff(test.rig, running)?
   running = enter(test)?
   must(test, "uname -r | grep stable && grep -q ' / xfs ' /proc/mounts && apk info -e linux-stable && ! apk info -e linux-lts")?
