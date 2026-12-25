@@ -194,8 +194,8 @@ proc legacy_binary(site: sync_locked.Site, name: Str) -> Result[Bool, Error] {
   Ok(kind.starts_with("Mach-O ") or kind.starts_with("ELF "))
 }
 
-## Google's official musl-labelled CLI feed is separate from the GitHub
-## release assets. Do not fall back to the dynamically linked glibc build.
+# Google's official musl-labelled CLI feed is separate from the GitHub
+# release assets. Do not fall back to the dynamically linked glibc build.
 proc install_antigravity_musl(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
   let tool = "antigravity"
   let arch = arch_of(site)
