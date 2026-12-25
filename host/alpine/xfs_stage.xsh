@@ -155,7 +155,7 @@ proc continuation_state() -> Result[continue_state.State, Error] {
   if checkout == "" { return Err(refused("SETUP_CHECKOUT is required to continue")) }
   var revision = env.get_or("SETUP_REVISION", "")?
   if revision == "" {
-    let found = run.capture --text git -c f"safe.directory={checkout}" -C checkout rev-parse HEAD?
+    let found = run.capture --text git -c f"safe.directory={checkout}" -C f"{checkout}" rev-parse HEAD?
     if !found.status.ok { return Err(refused(f"cannot read the revision of {checkout}")) }
     revision = found.stdout.trim()
   }

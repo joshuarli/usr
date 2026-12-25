@@ -11,6 +11,7 @@ const PASSWORD = "homevmroot"
 const DISK = "16G"
 const COMPLETE = "setup: provisioning is complete; the continuation state and services are removed"
 const PROVISIONING = "home: installing control-plane"
+const READY_RESTART = "setup: machine is ready to restart"
 const KEXEC_LOADED = "restarting into the loaded conversion kernel"
 
 type Test = {rig: guest.Rig, slow: Int, assets: Path}
@@ -104,12 +105,16 @@ proc iso_scenario(test: Test, skip_tailscale: Bool) -> Result[Unit, Error] {
   let started = time.monotonic()?
   let running = guest.install_restarting(rig, iso, installer, timeout_ms: 900000 * test.slow)?
   let offset = guest.console_text(rig)?.count_chars()
-  let cut = watch(rig, offset, [PROVISIONING], 600000 * test.slow)?
+  let _ = watch(rig, offset, [READY_RESTART], 300000 * test.slow)?
+  vm.stop(running)?
+  let _ = fp"{rig.work}/console.log".remove()
+  let second = guest.start(rig)?
+  let cut_watch = watch(rig, 0, [PROVISIONING], 600000 * test.slow)?
   let cut_at = time.monotonic()?
   let cut_seconds = seconds_since(started)?
   say(f"ISO: power cut during provisioning at {cut_seconds}s")?
-  let _ = cut
-  vm.stop(running)?
+  let _ = cut_watch
+  vm.stop(second)?
   let _ = fp"{rig.work}/console.log".remove()
   let resumed = guest.start(rig)?
   let watched = watch(rig, 0, [COMPLETE, "SETUP="], 900000 * test.slow)?
