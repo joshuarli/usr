@@ -22,7 +22,8 @@ const TOOL_SESSION = rx"session_id\x22:\x22([A-Za-z0-9_-]+)"
 
 # What the model does with one request: call a tool, end its turn with a text, or leave the request open. SESSION in an argument stands for the
 # shell session that the last tool result names.
-type Step = {tool: Str, given: Map[Any], text: Str, holds: Bool}
+type ToolCall = {name: Str, given: Map[Any]}
+enum Step { Uses(ToolCall), Says(Str), Holds }
 type Model = {listener: TcpListener, plan: List[Step], asked: List[Map[Any]], held: List[TcpConnection]}
 type Settled = {model: Model, status: Any}
 
@@ -32,11 +33,9 @@ let scratch = fs.tempdir()?
 defer { scratch.close()? }
 let temp = scratch.host_path()?.resolve()?
 
-pure uses(tool: Str, given: Map[Any]) -> Step { Step(tool:, given:, text: "", holds: false) }
+pure uses(name: Str, given: Map[Any]) -> Step { Uses(ToolCall(name:, given:)) }
 pure shell(command: Str) -> Step { uses("shell", {action: "run", command}) }
 pure writes(name: Str, content: Str) -> Step { uses("write_file", {path: name, content}) }
-pure says(text: Str) -> Step { Step(tool: "", given: {}, text:, holds: false) }
-pure holds() -> Step { Step(tool: "", given: {}, text: "", holds: true) }
 
 proc replaced(location: Path, old: Str, next: Str) -> Result[Unit, Error] {
   let text = location.read_text()?
@@ -86,21 +85,17 @@ pure results(request: Map[Any]) -> List[Str] {
   [json.encode(message.get("content") ?? null) ?? "" for message in messages if (message.get("role") ?? null) == "tool"]
 }
 
-proc answer(conn: TcpConnection, request: Map[Any], step: Step, number: Int) -> Result[Unit, Error] {
-  var delta: Map[Any] = {role: "assistant"}
-  if step.tool == "" {
-    delta["content"] = step.text
-  } else {
-    let seen = results(request)
-    let last = if seen == [] { "" } else { seen[-1].replace("\\", with: "") }
-    let found = TOOL_SESSION.captures(last)
-    let named = if found.len() > 1 { found[1] } else { "" }
-    let given = json.encode(step.given)?.replace("SESSION", with: named)
-    delta["tool_calls"] = [{index: 0, id: f"call_{number}", type: "function", function: {name: step.tool, arguments: given}}]
-  }
+proc tool_call(request: Map[Any], call: ToolCall, number: Int) -> Result[Map[Any], Error] {
+  let seen = results(request)
+  let found = TOOL_SESSION.captures(if seen == [] { "" } else { seen[-1].replace("\\", with: "") })
+  let given = json.encode(call.given)?.replace("SESSION", with: if found.len() > 1 { found[1] } else { "" })
+  Ok({role: "assistant", tool_calls: [{index: 0, id: f"call_{number}", type: "function", function: {name: call.name, arguments: given}}]})
+}
+
+proc answer(conn: TcpConnection, request: Map[Any], delta: Map[Any], reason: Str) -> Result[Unit, Error] {
   let chunk = {
     id: "fixture", object: "chat.completion.chunk", created: 1, model: request.get("model")?,
-    choices: [{index: 0, delta, finish_reason: if step.tool == "" { "stop" } else { "tool_calls" }}], usage: {prompt_tokens: 10, completion_tokens: 5, total_tokens: 15},
+    choices: [{index: 0, delta, finish_reason: reason}], usage: {prompt_tokens: 10, completion_tokens: 5, total_tokens: 15},
   }
   let body = bytes.from_text(f"data: {json.encode(chunk)?}\n\ndata: [DONE]\n\n")
   let head = f"HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\ncontent-length: {body.len()}\r\nconnection: close\r\n\r\n"
@@ -118,8 +113,11 @@ proc served(start: Model) -> Result[Model, Error] {
         let request = request_of(conn)?
         asked += [request]
         xsh_test.expect(asked.len() <= start.plan.len(), f"FX asked more often than planned: {json.encode(results(request))?}")?
-        let step = start.plan[asked.len() - 1]
-        if step.holds { held += [conn] } else { answer(conn, request, step, asked.len())? }
+        match start.plan[asked.len() - 1] {
+          Uses(call) => answer(conn, request, tool_call(request, call, asked.len())?, "tool_calls")?
+          Says(text) => answer(conn, request, {role: "assistant", content: text}, "stop")?
+          Holds => { held += [conn] }
+        }
       }
       Err(NetError.Timeout {..}) => { return Ok(Model(listener: start.listener, plan: start.plan, asked:, held:)) }
       Err(failure) => { return Err(failure) }
@@ -153,7 +151,9 @@ proc reached(start: Model, file: Path? = null) -> Result[Model, Error] {
   Err(xsh_test.TestError.Failed(f"FX did not get there in {model.asked.len()} requests"))
 }
 
-pure planned(model: Model, more: List[Step]) -> Model {
+# The turn that held a request has ended, so nothing reads the answer.
+proc planned(model: Model, more: List[Step]) -> Model {
+  for conn in model.held { let _ = conn.close() }
   Model(listener: model.listener, plan: model.plan + more, asked: model.asked, held: [])
 }
 
@@ -201,7 +201,7 @@ proc writer(lab: bridge_lab.Lab, listener: TcpListener) -> Result[Unit, Error] {
   let id = bridge_lab.start(lab, scope: {attempt_limit: 2})?
   let first = settled(lab, Model(listener:, plan: [
     shell("grep -qx fixed src/a"), writes("src/a", "fixed\n"), shell("touch src/rule-denied"), shell("grep -qx fixed src/a && git add src/a && git commit -qm 'fix: a'"),
-    shell("git commit -q --amend --no-verify"), shell("git push -q origin HEAD:refs/heads/a"), says(DONE),
+    shell("git commit -q --amend --no-verify"), shell("git push -q origin HEAD:refs/heads/a"), Says(DONE),
   ], asked: [], held: []), id)?
   bridge_lab.shows("the writer", first.status, {state: "succeeded", acceptance_claim: "met", backend: "fx", out_of_scope_paths: "[]"})?
   let expected = ["shell failed", "write_file completed", "shell failed", "shell completed", "shell failed", "shell completed"]
@@ -221,7 +221,7 @@ proc writer(lab: bridge_lab.Lab, listener: TcpListener) -> Result[Unit, Error] {
   bridge_lab.refuses(lab, "changed settings", bridge_lab.about(lab, "resume", id, text: "go on")?, "configuration changed")?
   settings.write(kept)?
   resume(lab, id)?
-  let second = settled(lab, planned(first.model, [writes("src/b", "more\n"), says(DONE)]), id)?
+  let second = settled(lab, planned(first.model, [writes("src/b", "more\n"), Says(DONE)]), id)?
   bridge_lab.shows("the correction", second.status, {state: "succeeded"})?
   xsh_test.same("the native session", native(lab, id)?, session)?
   xsh_test.same_int("the tool results that the correction starts with", results(second.model.asked[first.model.asked.len()]).len(), 6)
@@ -229,10 +229,10 @@ proc writer(lab: bridge_lab.Lab, listener: TcpListener) -> Result[Unit, Error] {
 
 proc steered(lab: bridge_lab.Lab, listener: TcpListener) -> Result[Unit, Error] {
   let id = bridge_lab.start(lab)?
-  let held = reached(Model(listener:, plan: [writes("src/a", "first\n"), holds()], asked: [], held: []))?
+  let held = reached(Model(listener:, plan: [writes("src/a", "first\n"), Holds], asked: [], held: []))?
   let session = native(lab, id)?
   bridge_lab.shows("the steer", bridge_lab.ask(lab, bridge_lab.about(lab, "steer", id, text: "look at src/b")?)?, {status: "steered"})?
-  let ended = settled(lab, planned(held, [writes("src/b", "second\n"), says(DONE)]), id)?
+  let ended = settled(lab, planned(held, [writes("src/b", "second\n"), Says(DONE)]), id)?
   bridge_lab.shows("the steered turn", ended.status, {state: "succeeded", steers: "1"})?
   xsh_test.same("the native session", native(lab, id)?, session)?
   let next = ended.model.asked[2]
@@ -252,7 +252,7 @@ proc cancelled(lab: bridge_lab.Lab, listener: TcpListener) -> Result[Unit, Error
   xsh_test.same("the termination", bridge_lab.at(json.read(fp"{run_output(lab, id)?}")?, ["termination"]), "verified")?
   xsh_test.expect(!bridge_lab.alive(pid)? and !(lab.work / "src/late").exists()?, "the cancelled command went on")?
   resume(lab, id)?
-  let after = settled(lab, planned(ended.model, [says(DONE)]), id)?
+  let after = settled(lab, planned(ended.model, [Says(DONE)]), id)?
   bridge_lab.shows("the resumed turn", after.status, {state: "succeeded"})?
   xsh_test.same_int("the tool results that the resumed turn starts with", results(after.model.asked[1]).len(), 1)
 }
@@ -264,7 +264,7 @@ proc long_command(lab: bridge_lab.Lab, listener: TcpListener) -> Result[Unit, Er
     uses("shell", {action: "interact", session_id: "SESSION", yield_time_ms: 10000}),
     uses("shell", {action: "run", command: "read line; echo \"got:$line\"; sleep 300", tty: true, yield_time_ms: 500}),
     uses("shell", {action: "interact", session_id: "SESSION", chars: "typed\n", yield_time_ms: 1000}),
-    uses("shell", {action: "stop", session_id: "SESSION"}), says(DONE),
+    uses("shell", {action: "stop", session_id: "SESSION"}), Says(DONE),
   ], asked: [], held: []), id)?
   bridge_lab.shows("the long commands", ended.status, {state: "succeeded"})?
   let seen = results(ended.model.asked[-1])
@@ -283,7 +283,7 @@ proc hostile(lab: bridge_lab.Lab, listener: TcpListener) -> Result[Unit, Error] 
   let ended = settled(lab, Model(listener:, plan: [
     writes("made", "x"), uses("edit_file", {path: "kept", old_string: "base", new_string: "changed"}), shell("touch made"),
     uses("subagent", {action: "message", agent: "x", message: "spawn"}), uses("toolbox", {run: "write_file", arguments: {path: "made", content: "x"}}),
-    uses("web_fetch", {url: "http://127.0.0.1:9/"}), holds(),
+    uses("web_fetch", {url: "http://127.0.0.1:9/"}), Holds,
   ], asked: [], held: []), id, spare: 1)?
   bridge_lab.shows("the scout", ended.status, {state: "failed"})?
   xsh_test.has("the reason", bridge_lab.at(ended.status, ["error"]), "built-in tool web_fetch")?
@@ -296,11 +296,11 @@ proc hostile(lab: bridge_lab.Lab, listener: TcpListener) -> Result[Unit, Error] 
 proc deadline(lab: bridge_lab.Lab, listener: TcpListener) -> Result[Unit, Error] {
   replaced(lab.checkout / "tools/subagent-bridge/src/fx_worker.xsh", "WALL_MS = 14400000", "WALL_MS = 10000")?
   let id = bridge_lab.start(lab, scope: {attempt_limit: 2})?
-  let ended = settled(lab, Model(listener:, plan: [writes("src/a", "first\n"), holds()], asked: [], held: []), id)?
+  let ended = settled(lab, Model(listener:, plan: [writes("src/a", "first\n"), Holds], asked: [], held: []), id)?
   bridge_lab.shows("the deadline", ended.status, {state: "timed_out", run_deadline_ms: "10000"})?
   let session = native(lab, id)?
   resume(lab, id)?
-  let after = settled(lab, planned(ended.model, [says(DONE)]), id)?
+  let after = settled(lab, planned(ended.model, [Says(DONE)]), id)?
   bridge_lab.shows("the continued turn", after.status, {state: "succeeded"})?
   xsh_test.same("the native session", native(lab, id)?, session)?
   xsh_test.same_int("the tool results that the continued turn starts with", results(after.model.asked[2]).len(), 1)
@@ -312,7 +312,7 @@ proc step_limit(lab: bridge_lab.Lab, listener: TcpListener) -> Result[Unit, Erro
   let ended = settled(lab, Model(listener:, plan: [uses("read_file", {path: "kept"}) for _ in range(20)], asked: [], held: []), id)?
   bridge_lab.shows("the step limit", ended.status, {state: "turn_limit", run_step_limit: "20"})?
   resume(lab, id)?
-  let after = settled(lab, planned(ended.model, [says(DONE)]), id)?
+  let after = settled(lab, planned(ended.model, [Says(DONE)]), id)?
   bridge_lab.shows("the continued turn", after.status, {state: "succeeded", continuations: "1"})?
   xsh_test.same("the attempts", bridge_lab.at(json.read(lab.state / f"{id}.json")?, ["attempts"]), "1")
 }
