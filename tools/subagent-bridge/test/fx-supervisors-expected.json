@@ -1,0 +1,200 @@
+{
+  "acp-bad-session": {
+    "errors": "fixture stderr\n",
+    "events": "<absent>",
+    "native": "<absent>",
+    "receipt": "{\"schema\":2,\"transport\":\"acp\",\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":0,\"session_id\":null,\"reason\":\"protocol\",\"stop_reason\":null,\"stream_error\":null,\"quota_resets_at\":null,\"final_text\":\"\",\"usage\":null,\"inclusive_usage\":null,\"usage_source\":\"receipt\",\"termination\":\"verified\",\"permission_requests\":0,\"policy_violation\":null,\"stderr\":\"fixture stderr\\nACP session identity missing\"}"
+  },
+  "acp-cancel": {
+    "errors": "fixture stderr\n",
+    "events": "<absent>",
+    "native": "{\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":0,\"session_id\":\"acp-native\"}",
+    "receipt": "{\"schema\":2,\"transport\":\"acp\",\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":0,\"session_id\":\"acp-native\",\"reason\":\"cancelled\",\"stop_reason\":\"cancelled\",\"stream_error\":null,\"quota_resets_at\":null,\"final_text\":\"\",\"usage\":null,\"inclusive_usage\":null,\"usage_source\":\"receipt\",\"termination\":\"verified\",\"permission_requests\":0,\"policy_violation\":null,\"stderr\":\"fixture stderr\\n\"}"
+  },
+  "acp-crash": {
+    "errors": "fixture stderr\n",
+    "events": "<absent>",
+    "native": "{\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":0,\"session_id\":\"acp-native\"}",
+    "receipt": "{\"schema\":2,\"transport\":\"acp\",\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":0,\"session_id\":\"acp-native\",\"reason\":\"crash\",\"stop_reason\":null,\"stream_error\":null,\"quota_resets_at\":null,\"final_text\":\"\",\"usage\":null,\"inclusive_usage\":null,\"usage_source\":\"receipt\",\"termination\":\"verified\",\"permission_requests\":0,\"policy_violation\":null,\"stderr\":\"fixture stderr\\n\"}"
+  },
+  "acp-deadline": {
+    "errors": "fixture stderr\n",
+    "events": "<absent>",
+    "native": "{\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":0,\"session_id\":\"acp-native\"}",
+    "receipt": "{\"schema\":2,\"transport\":\"acp\",\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":0,\"session_id\":\"acp-native\",\"reason\":\"deadline\",\"stop_reason\":\"cancelled\",\"stream_error\":null,\"quota_resets_at\":null,\"final_text\":\"\",\"usage\":null,\"inclusive_usage\":null,\"usage_source\":\"receipt\",\"termination\":\"verified\",\"permission_requests\":0,\"policy_violation\":null,\"stderr\":\"fixture stderr\\n\"}"
+  },
+  "acp-end-turn": {
+    "errors": "fixture stderr\n",
+    "events": "{\"at\":0,\"update\":{\"sessionUpdate\":\"tool_call\",\"toolCallId\":\"t0\",\"name\":\"read_file\",\"status\":\"pending\"}}\n{\"at\":0,\"update\":{\"sessionUpdate\":\"agent_message_chunk\",\"content\":{\"type\":\"text\",\"text\":\"PROOF fixture\\nACCEPTANCE: met\"}}}\n",
+    "native": "{\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":0,\"session_id\":\"acp-native\"}",
+    "receipt": "{\"schema\":2,\"transport\":\"acp\",\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":0,\"session_id\":\"acp-native\",\"reason\":\"end_turn\",\"stop_reason\":\"end_turn\",\"stream_error\":null,\"quota_resets_at\":null,\"final_text\":\"PROOF fixture\\nACCEPTANCE: met\",\"usage\":{\"inputTokens\":1,\"outputTokens\":1},\"inclusive_usage\":null,\"usage_source\":\"receipt\",\"termination\":\"verified\",\"permission_requests\":0,\"policy_violation\":null,\"stderr\":\"fixture stderr\\n\"}"
+  },
+  "acp-malformed": {
+    "errors": "fixture stderr\n",
+    "events": "<absent>",
+    "native": "{\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":0,\"session_id\":\"acp-native\"}",
+    "receipt": "{\"schema\":2,\"transport\":\"acp\",\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":0,\"session_id\":\"acp-native\",\"reason\":\"protocol\",\"stop_reason\":\"cancelled\",\"stream_error\":null,\"quota_resets_at\":null,\"final_text\":\"\",\"usage\":null,\"inclusive_usage\":null,\"usage_source\":\"receipt\",\"termination\":\"verified\",\"permission_requests\":0,\"policy_violation\":null,\"stderr\":\"fixture stderr\\n\"}"
+  },
+  "acp-max-tokens": {
+    "errors": "fixture stderr\n",
+    "events": "<absent>",
+    "native": "{\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":0,\"session_id\":\"acp-native\"}",
+    "receipt": "{\"schema\":2,\"transport\":\"acp\",\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":0,\"session_id\":\"acp-native\",\"reason\":\"max_tokens\",\"stop_reason\":\"max_tokens\",\"stream_error\":null,\"quota_resets_at\":null,\"final_text\":\"\",\"usage\":null,\"inclusive_usage\":null,\"usage_source\":\"receipt\",\"termination\":\"verified\",\"permission_requests\":0,\"policy_violation\":null,\"stderr\":\"fixture stderr\\n\"}"
+  },
+  "acp-max-turn": {
+    "errors": "fixture stderr\n",
+    "events": "<absent>",
+    "native": "{\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":0,\"session_id\":\"acp-native\"}",
+    "receipt": "{\"schema\":2,\"transport\":\"acp\",\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":0,\"session_id\":\"acp-native\",\"reason\":\"step_limit\",\"stop_reason\":\"max_turn_requests\",\"stream_error\":null,\"quota_resets_at\":null,\"final_text\":\"\",\"usage\":null,\"inclusive_usage\":null,\"usage_source\":\"receipt\",\"termination\":\"verified\",\"permission_requests\":0,\"policy_violation\":null,\"stderr\":\"fixture stderr\\n\"}"
+  },
+  "acp-no-stop": {
+    "errors": "fixture stderr\n",
+    "events": "<absent>",
+    "native": "{\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":0,\"session_id\":\"acp-native\"}",
+    "receipt": "{\"schema\":2,\"transport\":\"acp\",\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":0,\"session_id\":\"acp-native\",\"reason\":\"protocol\",\"stop_reason\":null,\"stream_error\":null,\"quota_resets_at\":null,\"final_text\":\"\",\"usage\":null,\"inclusive_usage\":null,\"usage_source\":\"receipt\",\"termination\":\"verified\",\"permission_requests\":0,\"policy_violation\":null,\"stderr\":\"fixture stderr\\nACP prompt failed: {\\\"jsonrpc\\\":\\\"2.0\\\",\\\"id\\\":3,\\\"result\\\":{\\\"usage\\\":{\\\"inputTokens\\\":1}}}\"}"
+  },
+  "acp-permission": {
+    "errors": "fixture stderr\n",
+    "events": "{\"at\":0,\"update\":{\"sessionUpdate\":\"permission_request_denied\",\"params\":{\"sessionId\":\"acp-native\",\"toolCall\":{\"toolCallId\":\"t1\"},\"options\":[]}}}\n",
+    "native": "{\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":0,\"session_id\":\"acp-native\"}",
+    "receipt": "{\"schema\":2,\"transport\":\"acp\",\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":0,\"session_id\":\"acp-native\",\"reason\":\"permission\",\"stop_reason\":\"cancelled\",\"stream_error\":null,\"quota_resets_at\":null,\"final_text\":\"\",\"usage\":null,\"inclusive_usage\":null,\"usage_source\":\"receipt\",\"termination\":\"verified\",\"permission_requests\":1,\"policy_violation\":null,\"stderr\":\"fixture stderr\\n\"}"
+  },
+  "acp-policy": {
+    "errors": "fixture stderr\n",
+    "events": "{\"at\":0,\"update\":{\"sessionUpdate\":\"tool_call\",\"toolCallId\":\"w1\",\"name\":\"web_fetch\",\"status\":\"pending\"}}\n",
+    "native": "{\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":0,\"session_id\":\"acp-native\"}",
+    "receipt": "{\"schema\":2,\"transport\":\"acp\",\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":0,\"session_id\":\"acp-native\",\"reason\":\"policy\",\"stop_reason\":\"cancelled\",\"stream_error\":null,\"quota_resets_at\":null,\"final_text\":\"\",\"usage\":null,\"inclusive_usage\":null,\"usage_source\":\"receipt\",\"termination\":\"verified\",\"permission_requests\":0,\"policy_violation\":\"web_fetch\",\"stderr\":\"fixture stderr\\n\"}"
+  },
+  "acp-quota-auxiliary": {
+    "errors": "fixture stderr\n",
+    "events": "{\"at\":0,\"update\":{\"sessionUpdate\":\"agent_message_chunk\",\"content\":{\"type\":\"text\",\"text\":\"PROOF fixture\\nACCEPTANCE: met\"}}}\n",
+    "native": "{\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":0,\"session_id\":\"acp-native\"}",
+    "receipt": "{\"schema\":2,\"transport\":\"acp\",\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":0,\"session_id\":\"acp-native\",\"reason\":\"end_turn\",\"stop_reason\":\"end_turn\",\"stream_error\":null,\"quota_resets_at\":null,\"final_text\":\"PROOF fixture\\nACCEPTANCE: met\",\"usage\":null,\"inclusive_usage\":null,\"usage_source\":\"receipt\",\"termination\":\"verified\",\"permission_requests\":0,\"policy_violation\":null,\"stderr\":\"fixture stderr\\n\"}"
+  },
+  "acp-quota-error": {
+    "errors": "fixture stderr\n",
+    "events": "{\"at\":0,\"update\":{\"sessionUpdate\":\"agent_message_chunk\",\"content\":{\"type\":\"text\",\"text\":\"PROOF fixture\\nACCEPTANCE: met\"}}}\n",
+    "native": "{\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":0,\"session_id\":\"acp-native\"}",
+    "receipt": "{\"schema\":2,\"transport\":\"acp\",\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":0,\"session_id\":\"acp-native\",\"reason\":\"exhausted\",\"stop_reason\":null,\"stream_error\":\"ConflictingIdentity\",\"quota_resets_at\":\"2026-12-31T00:34:26.000Z\",\"final_text\":\"PROOF fixture\\nACCEPTANCE: met\",\"usage\":null,\"inclusive_usage\":null,\"usage_source\":\"receipt\",\"termination\":\"verified\",\"permission_requests\":0,\"policy_violation\":null,\"stderr\":\"fixture stderr\\nACP prompt failed: {\\\"code\\\":-32603,\\\"message\\\":\\\"ConflictingIdentity\\\"}\"}"
+  },
+  "acp-quota-kept": {
+    "errors": "fixture stderr\n",
+    "events": "{\"at\":0,\"update\":{\"sessionUpdate\":\"agent_message_chunk\",\"content\":{\"type\":\"text\",\"text\":\"PROOF fixture\\nACCEPTANCE: met\"}}}\n",
+    "native": "{\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":0,\"session_id\":\"acp-native\"}",
+    "receipt": "{\"schema\":2,\"transport\":\"acp\",\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":0,\"session_id\":\"acp-native\",\"reason\":\"exhausted\",\"stop_reason\":\"end_turn\",\"stream_error\":null,\"quota_resets_at\":\"2026-12-31T00:34:26.000Z\",\"final_text\":\"PROOF fixture\\nACCEPTANCE: met\",\"usage\":null,\"inclusive_usage\":null,\"usage_source\":\"receipt\",\"termination\":\"verified\",\"permission_requests\":0,\"policy_violation\":null,\"stderr\":\"fixture stderr\\n\"}"
+  },
+  "acp-quota-refused": {
+    "errors": "fixture stderr\n",
+    "events": "{\"at\":0,\"update\":{\"sessionUpdate\":\"agent_message_chunk\",\"content\":{\"type\":\"text\",\"text\":\"PROOF fixture\\nACCEPTANCE: met\"}}}\n",
+    "native": "{\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":0,\"session_id\":\"acp-native\"}",
+    "receipt": "{\"schema\":2,\"transport\":\"acp\",\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":0,\"session_id\":\"acp-native\",\"reason\":\"exhausted\",\"stop_reason\":\"refused\",\"stream_error\":null,\"quota_resets_at\":\"2026-12-31T00:34:26.000Z\",\"final_text\":\"PROOF fixture\\nACCEPTANCE: met\",\"usage\":null,\"inclusive_usage\":null,\"usage_source\":\"receipt\",\"termination\":\"verified\",\"permission_requests\":0,\"policy_violation\":null,\"stderr\":\"fixture stderr\\n\"}"
+  },
+  "acp-refusal": {
+    "errors": "fixture stderr\n",
+    "events": "<absent>",
+    "native": "{\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":0,\"session_id\":\"acp-native\"}",
+    "receipt": "{\"schema\":2,\"transport\":\"acp\",\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":0,\"session_id\":\"acp-native\",\"reason\":\"refused\",\"stop_reason\":\"refused\",\"stream_error\":null,\"quota_resets_at\":null,\"final_text\":\"\",\"usage\":null,\"inclusive_usage\":null,\"usage_source\":\"receipt\",\"termination\":\"verified\",\"permission_requests\":0,\"policy_violation\":null,\"stderr\":\"fixture stderr\\n\"}"
+  },
+  "acp-refused-step": {
+    "errors": "fixture stderr\n",
+    "events": "<absent>",
+    "native": "{\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":0,\"session_id\":\"acp-native\"}",
+    "receipt": "{\"schema\":2,\"transport\":\"acp\",\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":0,\"session_id\":\"acp-native\",\"reason\":\"step_limit\",\"stop_reason\":\"refused\",\"stream_error\":null,\"quota_resets_at\":null,\"final_text\":\"\",\"usage\":null,\"inclusive_usage\":null,\"usage_source\":\"receipt\",\"termination\":\"verified\",\"permission_requests\":0,\"policy_violation\":null,\"stderr\":\"fixture stderr\\n\"}"
+  },
+  "acp-secret": {
+    "errors": "",
+    "events": "<absent>",
+    "native": "<absent>",
+    "receipt": "{\"schema\":2,\"transport\":\"acp\",\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":null,\"session_id\":null,\"reason\":\"spawn\",\"stop_reason\":null,\"stream_error\":null,\"quota_resets_at\":null,\"final_text\":\"\",\"usage\":null,\"inclusive_usage\":null,\"usage_source\":\"receipt\",\"termination\":\"verified\",\"permission_requests\":0,\"policy_violation\":null,\"stderr\":\"Error: ENOENT: no such file or directory, open '<scratch>/absent-secret'\"}"
+  },
+  "acp-session-error": {
+    "errors": "fixture stderr\n",
+    "events": "<absent>",
+    "native": "<absent>",
+    "receipt": "{\"schema\":2,\"transport\":\"acp\",\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":0,\"session_id\":null,\"reason\":\"protocol\",\"stop_reason\":null,\"stream_error\":null,\"quota_resets_at\":null,\"final_text\":\"\",\"usage\":null,\"inclusive_usage\":null,\"usage_source\":\"receipt\",\"termination\":\"verified\",\"permission_requests\":0,\"policy_violation\":null,\"stderr\":\"fixture stderr\\nACP session admission failed: {\\\"code\\\":-32602,\\\"message\\\":\\\"Session refused\\\"}\"}"
+  },
+  "acp-spawn": {
+    "errors": "",
+    "events": "<absent>",
+    "native": "<absent>",
+    "receipt": "{\"schema\":2,\"transport\":\"acp\",\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":null,\"session_id\":null,\"reason\":\"spawn\",\"stop_reason\":null,\"stream_error\":null,\"quota_resets_at\":null,\"final_text\":\"\",\"usage\":null,\"inclusive_usage\":null,\"usage_source\":\"receipt\",\"termination\":\"verified\",\"permission_requests\":0,\"policy_violation\":null,\"stderr\":\"spawn /absent/fx-nope ENOENT\"}"
+  },
+  "acp-stream-conflict": {
+    "errors": "fixture stderr\n",
+    "events": "<absent>",
+    "native": "{\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":0,\"session_id\":\"acp-native\"}",
+    "receipt": "{\"schema\":2,\"transport\":\"acp\",\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":0,\"session_id\":\"acp-native\",\"reason\":\"stream_error\",\"stop_reason\":null,\"stream_error\":\"ConflictingIdentity\",\"quota_resets_at\":null,\"final_text\":\"\",\"usage\":null,\"inclusive_usage\":null,\"usage_source\":\"receipt\",\"termination\":\"verified\",\"permission_requests\":0,\"policy_violation\":null,\"stderr\":\"fixture stderr\\nACP prompt failed: {\\\"code\\\":-32603,\\\"message\\\":\\\"ConflictingIdentity\\\"}\"}"
+  },
+  "acp-supervision": {
+    "errors": "fixture stderr\n",
+    "events": "<dir>",
+    "native": "{\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":0,\"session_id\":\"acp-native\"}",
+    "receipt": "{\"schema\":2,\"transport\":\"acp\",\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":0,\"session_id\":\"acp-native\",\"reason\":\"supervision\",\"stop_reason\":\"cancelled\",\"stream_error\":null,\"quota_resets_at\":null,\"final_text\":\"\",\"usage\":null,\"inclusive_usage\":null,\"usage_source\":\"receipt\",\"termination\":\"verified\",\"permission_requests\":0,\"policy_violation\":null,\"stderr\":\"fixture stderr\\n\"}"
+  },
+  "acp-unknown-stop": {
+    "errors": "fixture stderr\n",
+    "events": "<absent>",
+    "native": "{\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":0,\"session_id\":\"acp-native\"}",
+    "receipt": "{\"schema\":2,\"transport\":\"acp\",\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":0,\"session_id\":\"acp-native\",\"reason\":\"protocol\",\"stop_reason\":\"strange\",\"stream_error\":null,\"quota_resets_at\":null,\"final_text\":\"\",\"usage\":null,\"inclusive_usage\":null,\"usage_source\":\"receipt\",\"termination\":\"verified\",\"permission_requests\":0,\"policy_violation\":null,\"stderr\":\"fixture stderr\\n\"}"
+  },
+  "acp-wrong-agent": {
+    "errors": "fixture stderr\n",
+    "events": "<absent>",
+    "native": "<absent>",
+    "receipt": "{\"schema\":2,\"transport\":\"acp\",\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":0,\"session_id\":null,\"reason\":\"protocol\",\"stop_reason\":null,\"stream_error\":null,\"quota_resets_at\":null,\"final_text\":\"\",\"usage\":null,\"inclusive_usage\":null,\"usage_source\":\"receipt\",\"termination\":\"verified\",\"permission_requests\":0,\"policy_violation\":null,\"stderr\":\"fixture stderr\\nunexpected ACP agent: {\\\"jsonrpc\\\":\\\"2.0\\\",\\\"id\\\":1,\\\"result\\\":{\\\"protocolVersion\\\":1,\\\"agentInfo\\\":{\\\"name\\\":\\\"fx\\\",\\\"version\\\":\\\"0.0.20\\\"}}}\"}"
+  },
+  "acp-wrong-pin": {
+    "errors": "fixture stderr\n",
+    "events": "<absent>",
+    "native": "{\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":0,\"session_id\":\"acp-native\"}",
+    "receipt": "{\"schema\":2,\"transport\":\"acp\",\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":0,\"session_id\":\"acp-native\",\"reason\":\"pin_mismatch\",\"stop_reason\":null,\"stream_error\":null,\"quota_resets_at\":null,\"final_text\":\"\",\"usage\":null,\"inclusive_usage\":null,\"usage_source\":\"receipt\",\"termination\":\"verified\",\"permission_requests\":0,\"policy_violation\":null,\"stderr\":\"fixture stderr\\nACP effective model \\\"other-model\\\" differs from admitted \\\"fixture-model\\\"\"}"
+  },
+  "process-cancel": {
+    "errors": "",
+    "events": "<absent>",
+    "native": "{\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":0}",
+    "receipt": "{\"schema\":1,\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":0,\"code\":null,\"signal\":\"SIGTERM\",\"reason\":\"cancelled\",\"quota_resets_at\":null,\"stdout\":\"\",\"stderr\":\"\"}"
+  },
+  "process-deadline": {
+    "errors": "",
+    "events": "<absent>",
+    "native": "{\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":0}",
+    "receipt": "{\"schema\":1,\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":0,\"code\":null,\"signal\":\"SIGTERM\",\"reason\":\"deadline\",\"quota_resets_at\":null,\"stdout\":\"\",\"stderr\":\"\"}"
+  },
+  "process-exhausted": {
+    "errors": "",
+    "events": "<absent>",
+    "native": "{\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":0}",
+    "receipt": "{\"schema\":1,\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":0,\"code\":null,\"signal\":\"SIGTERM\",\"reason\":\"exhausted\",\"quota_resets_at\":\"2026-12-25T12:10:00.000Z\",\"stdout\":\"\",\"stderr\":\"\"}"
+  },
+  "process-exit": {
+    "errors": "err\n",
+    "events": "<absent>",
+    "native": "{\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":0}",
+    "receipt": "{\"schema\":1,\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":0,\"code\":3,\"signal\":null,\"reason\":\"exit\",\"quota_resets_at\":null,\"stdout\":\"out\\n\",\"stderr\":\"err\\n\"}"
+  },
+  "process-oversized": {
+    "errors": "",
+    "events": "<absent>",
+    "native": "{\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":0}",
+    "receipt": "{\"schema\":1,\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":0,\"code\":null,\"signal\":\"SIGTERM\",\"reason\":\"oversized\",\"quota_resets_at\":null,\"stdout\":\"<oversized>\",\"stderr\":\"\"}"
+  },
+  "process-secret": {
+    "errors": "",
+    "events": "<absent>",
+    "native": "<absent>",
+    "receipt": "{\"schema\":1,\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":null,\"code\":null,\"signal\":null,\"reason\":\"spawn\",\"stdout\":\"\",\"stderr\":\"Error: ENOENT: no such file or directory, open '<scratch>/absent-secret'\"}"
+  },
+  "process-spawn": {
+    "errors": "",
+    "events": "<absent>",
+    "native": "<absent>",
+    "receipt": "{\"schema\":1,\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":null,\"code\":-2,\"signal\":null,\"reason\":\"spawn\",\"quota_resets_at\":null,\"stdout\":\"\",\"stderr\":\"spawn /absent/fx-nope ENOENT\"}"
+  },
+  "process-supervision": {
+    "errors": "",
+    "events": "<absent>",
+    "native": "<dir>",
+    "receipt": "{\"schema\":1,\"nonce\":\"fixture\",\"supervisor_pid\":0,\"child_pid\":0,\"code\":null,\"signal\":\"SIGTERM\",\"reason\":\"supervision\",\"quota_resets_at\":null,\"stdout\":\"\",\"stderr\":\"\"}"
+  }
+}

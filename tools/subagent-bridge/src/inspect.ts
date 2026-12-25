@@ -47,7 +47,7 @@ export function attentionOf(state: string): Attention {
 export type ToolActivity = { pid: number; command: string; running_ms: number }
 
 /** Commands of a run's process that only wait for the worker, its child. `process_table.xsh` has the same texts. */
-const WAITING_COMMANDS = [EXIT_RECORDER, "/process-supervisor.ts ", "/fx-acp-supervisor.ts "]
+const WAITING_COMMANDS = [EXIT_RECORDER, "/process_supervisor.xsh ", "/fx_acp_supervisor.xsh "]
 /** Commands of the bridge's own tool servers, which run as long as the worker does and so are no sign of work. */
 const TOOL_SERVERS = ["/codex_scout.xsh", "/fx-children-mcp.ts "]
 

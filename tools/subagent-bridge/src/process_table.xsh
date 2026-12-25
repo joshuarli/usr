@@ -8,8 +8,8 @@ export type Run = {pid: Int, output: Str, errors: Str, started_at: Str, proc_sta
 export type Row = {pid: Int, parent: Int, running_ms: Int, command: Str}
 
 const COMMAND_LIMIT = 160
-# The run's process only waits for the worker, its child; `codex.ts` writes the first text into its command and `fx.ts` starts the others.
-const WAITING_COMMANDS = ["subagent-bridge exit recorder", "/process-supervisor.ts ", "/fx-acp-supervisor.ts "]
+# The run's process only waits for the worker, its child; `codex_worker.xsh` writes the first text into its command, and `fx.ts` starts the others.
+const WAITING_COMMANDS = ["subagent-bridge exit recorder", "/process_supervisor.xsh ", "/fx_acp_supervisor.xsh "]
 # The bridge's own tool servers run as long as the worker does and so are no sign of work.
 const TOOL_SERVERS = ["/codex_scout.xsh", "/fx-children-mcp.ts "]
 const NOT_PERMITTED = 1

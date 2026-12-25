@@ -5,6 +5,7 @@ import { execFileSync, spawn, spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { isDeepStrictEqual } from "node:util"
+import { xshInvocation } from "../src/fx.ts"
 import { observeExecution, releaseOwnTerminalLease } from "../src/inspect.ts"
 import { persist } from "../src/native-delegation.ts"
 import { optionalPiAdapter } from "../src/optional-pi.ts"
@@ -236,11 +237,12 @@ test("only what the worker itself runs counts as its tool, so a silent worker is
       } finally { process.env.PATH = path }
     },
   }
-  for (const supervisor of ["process-supervisor.ts", "fx-acp-supervisor.ts"]) starters[supervisor] = worker => {
+  for (const supervisor of ["process_supervisor.xsh", "fx_acp_supervisor.xsh"]) starters[supervisor] = worker => {
     const run = lanes.run(0), job = run.output + ".job.json"
     writeFileSync(job, JSON.stringify({ nonce: uuid(), executable: worker, args: [], cwd: lanes.repo.cwd, env: process.env, wallMs: 600000, output: run.output, errors: run.errors,
       prompt: "do work", acp_log: run.output + ".acp.log", events: run.output + ".events", selection: FX_PIN, ungated_tools: [], maxSteps: 9 }))
-    const child = spawn(process.execPath, [join(checkout.source, supervisor), job], { detached: true, stdio: "ignore" })
+    const root = join(checkout.source, "../../..")
+    const child = spawn("sh", xshInvocation(root, join(checkout.source, supervisor), job), { detached: true, stdio: "ignore", env: { ...process.env, XSH_MODULE_PATH: join(root, "tools/policy") } })
     return { ...run, pid: child.pid!, proc_start: processStartTime(child.pid!) }
   }
   const ran: { label: string; id: string; run: { output: string; errors: string }; tool: string | null }[] = []

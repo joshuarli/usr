@@ -8,6 +8,12 @@ const GIT_BLOCK_REASON = "Git command blocked"
 const HOOK_TIMEOUT = 5s
 const HOOK_OUTPUT_LIMIT = 1048576
 
+const EMULATION_PREFIX = "__usr_agent_cmd="
+const EMULATION_SUFFIX = r"""; if [ -n "${ZSH_VERSION-}" ]; then emulate sh -c "unset __usr_agent_cmd; $__usr_agent_cmd"; else eval "unset __usr_agent_cmd; $__usr_agent_cmd"; fi"""
+const QUOTED = rx"^'(?:[^']|'\\'')*'$"
+
+error GuardError = Unrecognized
+
 type GitResult = {block: Bool, reason: Str?}
 
 pure git_result(command: Str) -> GitResult {
@@ -16,6 +22,17 @@ pure git_result(command: Str) -> GitResult {
     return GitResult(block: true, reason: NO_VERIFY_REASON)
   }
   GitResult(block: false, reason: null)
+}
+
+## The command a worker wrote, without the sh emulation that `usr-hook shellrule` wraps it in; the rules cannot see through that quoting.
+export pure agent_command(text: Str) -> Result[Str, Error] {
+  var command = text.trim()
+  while command.starts_with(EMULATION_PREFIX) {
+    let quoted = if command.ends_with(EMULATION_SUFFIX) { command[EMULATION_PREFIX.count_chars()..command.count_chars() - EMULATION_SUFFIX.count_chars()] } else { "" }
+    return Err(GuardError.Unrecognized("unrecognized shell emulation wrapper")) when !QUOTED.matches(quoted)
+    command = quoted[1..quoted.count_chars() - 1].replace("'\\''", with: "'").trim()
+  }
+  Ok(command)
 }
 
 ## Returns the reason to block a shell command as Pi's shell-rule.js does, or null to allow it.

@@ -3,7 +3,8 @@ import assert from "node:assert/strict"
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { spawnSync } from "node:child_process"
 import { join } from "node:path"
-import { tmpdir } from "node:os"
+import { homedir, tmpdir } from "node:os"
+import { SHELL_GUARD_STUB } from "./bridge-fixture.ts"
 import { codexAvailable, startCodex } from "../src/codex.ts"
 import { makeFxAdapter } from "../src/fx.ts"
 import { optionalPiPort, diagnoseGoModel, piInstalled } from "../src/optional-pi.ts"
@@ -96,14 +97,38 @@ test("global bridge switch blocks direct adapters while native harnesses and pro
 })
 
 
+function xshTarget(): string {
+  if (process.platform === "darwin" && process.arch === "arm64") return "aarch64-apple-darwin"
+  if (process.platform === "linux" && process.arch === "x64") return "x86_64-unknown-linux-musl"
+  if (process.platform === "linux" && process.arch === "arm64") return "aarch64-unknown-linux-musl"
+  throw new Error("unsupported test host")
+}
+const xshCache = process.env.SYNC_XSH_CACHE ?? join(process.env.XDG_CACHE_HOME ?? join(homedir(), ".cache"), "usr-xsh")
 function disabledFxCheckout(switches: HarnessSwitches = NO_HARNESSES) {
   const root = mkdtempSync(join(tmpdir(), "disabled-fx-runtime-"))
   const close = () => rmSync(root, { recursive: true, force: true })
   try {
     const source = join(root, "tools/subagent-bridge/src")
     cpSync(new URL("../src", import.meta.url), source, { recursive: true })
+    mkdirSync(join(root, "bootstrap"), { recursive: true })
+    for (const path of ["bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"]) {
+      cpSync(new URL("../../../" + path, import.meta.url), join(root, path), { recursive: true })
+    }
+    mkdirSync(join(root, "tools/policy"), { recursive: true })
+    for (const path of ["tools/policy/policy_data.xsh", "tools/policy/capabilities.xsh"]) {
+      cpSync(new URL("../../../" + path, import.meta.url), join(root, path), { recursive: true })
+    }
+    writeFileSync(join(root, "tools/policy/shell_guard.xsh"), SHELL_GUARD_STUB)
     writeFileSync(join(root, "harnesses.json"), JSON.stringify(switches))
-    return { root, source, close }
+    return {
+      root, source, close,
+      supervisor(file: string, args: string[]) {
+        return spawnSync("sh", [join(root, "bootstrap/xsh-run"), xshTarget(), join(root, "bootstrap/xsh-runtime.lock"), join(source, file), ...args], {
+          encoding: "utf8", timeout: 10000,
+          env: { ...process.env, XSH_MODULE_PATH: join(root, "tools/policy"), SYNC_XSH_CACHE: xshCache },
+        })
+      },
+    }
   } catch (error) {
     close()
     throw error
@@ -115,7 +140,7 @@ for (const { label, switches, message } of [
   { label: "OpenCode Go", switches: { ...ALL_HARNESSES, "opencode-go": false }, message: /OpenCode Go is disabled in harnesses.json/ },
   { label: "bridge", switches: { ...ALL_HARNESSES, "subagent-bridge": false }, message: /subagent-bridge is disabled/ },
 ]) {
-  for (const file of ["process-supervisor.ts", "fx-acp-supervisor.ts"]) {
+  for (const file of ["process_supervisor.xsh", "fx_acp_supervisor.xsh"]) {
     test(`disabled ${label} ${file} records terminal rejection without reading secrets or spawning`, () => {
       const f = disabledFxCheckout(switches)
       try {
@@ -127,13 +152,13 @@ for (const { label, switches, message } of [
           output, errors, prompt: "fixture", acp_log: join(f.root, "acp.log"), events: join(f.root, "events"),
           selection: { provider: "fixture", model: "fixture", effort: "high" }, ungated_tools: [],
         }))
-        const result = spawnSync(process.execPath, [join(f.source, file), job], { encoding: "utf8", timeout: 5000 })
+        const result = f.supervisor(file, [job])
         assert.equal(result.status, 1, result.stderr)
         const receipt = JSON.parse(readFileSync(output, "utf8"))
         assert.equal(receipt.reason, "spawn")
         assert.equal(receipt.child_pid, null)
         assert.match(receipt.stderr, message)
-        if (file === "fx-acp-supervisor.ts") assert.equal(receipt.termination, "verified")
+        if (file === "fx_acp_supervisor.xsh") assert.equal(receipt.termination, "verified")
         assert.equal(existsSync(marker), false)
         assert.equal(existsSync(errors), false)
       } finally { f.close() }
@@ -144,8 +169,8 @@ for (const { label, switches, message } of [
     const f = disabledFxCheckout(switches)
     try {
       const marker = join(f.root, "spawned")
-      const result = spawnSync(process.execPath, [join(f.source, "fx-orphan-launcher.ts"), process.execPath,
-        "-e", `require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'spawned')`], { encoding: "utf8", timeout: 5000 })
+      const result = f.supervisor("fx_acp_supervisor.xsh", ["--orphan", process.execPath,
+        "-e", `require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'spawned')`])
       assert.equal(result.status, 1)
       assert.match(result.stderr, message)
       assert.equal(existsSync(marker), false)

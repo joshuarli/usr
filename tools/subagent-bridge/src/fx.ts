@@ -387,11 +387,15 @@ export function makeFxAdapter(options: FxOptions, switches?: HarnessSwitches) {
       launchSecretEnvFiles = { ...secretEnvFiles, AI_GATEWAY_API_KEY: keyFile }
     }
     writeFileSync(jobPath, jsonText({ ...job, ...transport, executable: options.binary, env: jobEnv, env_files: launchSecretEnvFiles, wallMs: runWall, deadlineAt: admittedAt + runWall, maxSteps, exhaustion: { dir: join(fxHome, "sessions/v2"), retry_after_seconds: Math.max(1, Math.floor(runWall / 1000)) } }), { mode: 0o600 })
-    const supervisor = plannedCommand(process.execPath, [fileURLToPath(new URL(options.transport === "acp" ? "./fx-acp-supervisor.ts" : "./process-supervisor.ts", import.meta.url)), jobPath], request.planned_run)
-    const launchEnv = { ...env, PATH: process.env.PATH }
+    const sourceRoot = fileURLToPath(new URL("../../../", import.meta.url))
+    const supervisorScript = fileURLToPath(new URL(options.transport === "acp" ? "./fx_acp_supervisor.xsh" : "./process_supervisor.xsh", import.meta.url))
+    const supervisor = plannedCommand("sh", xshInvocation(sourceRoot, supervisorScript, jobPath), request.planned_run)
+    const xshCache = process.env.SYNC_XSH_CACHE ?? join(process.env.XDG_CACHE_HOME ?? join(process.env.HOME ?? home, ".cache"), "usr-xsh")
+    const launchEnv = { ...env, PATH: process.env.PATH, XSH_MODULE_PATH: join(sourceRoot, "tools/policy"), SYNC_XSH_CACHE: xshCache }
     const leaf = leafOf("fx", output)
     if (request.orphan) {
-      const orphan = workerCommand(process.execPath, [fileURLToPath(new URL("./fx-orphan-launcher.ts", import.meta.url)), supervisor.executable, ...supervisor.args], leaf, null, launchEnv)
+      const orphanCommand = [...xshInvocation(sourceRoot, supervisorScript, "--orphan"), supervisor.executable, ...supervisor.args]
+      const orphan = workerCommand("sh", orphanCommand, leaf, null, launchEnv)
       const launched = spawnSync(orphan.executable, orphan.args, { cwd, env: orphan.env, encoding: "utf8", timeout: deadlineTimeout(10000) })
       if (orphan.kind === "admitted" && isRefusal(launched.status)) throw refusal(launched.status, leaf, refusalReason(launched.stderr))
       const pid = Number(launched.stdout.trim())
@@ -421,4 +425,13 @@ export type FxAdapter = ReturnType<typeof makeFxAdapter>
 
 function sameSelection(a: FxSelection, b: FxSelection): boolean {
   return a.model === b.model && a.effort === b.effort && a.provider === b.provider && a.runtimeVersion === b.runtimeVersion
+}
+function xshTarget(): string {
+  if (process.platform === "darwin" && process.arch === "arm64") return "aarch64-apple-darwin"
+  if (process.platform === "linux" && process.arch === "x64") return "x86_64-unknown-linux-musl"
+  if (process.platform === "linux" && process.arch === "arm64") return "aarch64-unknown-linux-musl"
+  throw new Error("Unsupported XSH host for the FX supervisor")
+}
+export function xshInvocation(sourceRoot: string, script: string, jobPath: string): string[] {
+  return [join(sourceRoot, "bootstrap/xsh-run"), xshTarget(), join(sourceRoot, "bootstrap/xsh-runtime.lock"), script, jobPath]
 }

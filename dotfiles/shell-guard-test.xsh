@@ -22,6 +22,13 @@ proc shell_outcome(command: Str) -> Outcome {
   }
 }
 
+pure agent_outcome(command: Str) -> Outcome {
+  match shell_guard.agent_command(command) {
+    Ok(value) => Outcome(ok: true, value: value, error: null)
+    Err(failure) => Outcome(ok: false, value: null, error: failure.message)
+  }
+}
+
 proc git_outcome(command: Str) -> Outcome {
   match shell_guard.git_rule(command) {
     Ok(value) => Outcome(ok: true, value: value, error: null)
@@ -51,6 +58,8 @@ if args[0] == "corpus" {
       outcomes += [shell_outcome(command)]
     } else if function == "git" {
       outcomes += [git_outcome(command)]
+    } else if function == "agent" {
+      outcomes += [agent_outcome(command)]
     } else {
       eprint "unknown adapter function"
       exit 2
@@ -178,6 +187,24 @@ proc git_rule_matches_git_execution_guard() -> Result[Unit, Error] {
   check_actual("git -C repo push --no-verify", got[5], NO_VERIFY_REASON)?
   check_actual("git commit --no-verify", got[6], NO_VERIFY_REASON)?
   check_actual("git status", got[7], null)
+}
+
+pure emulated(command: Str) -> Str {
+  "__usr_agent_cmd='" + command.replace("'", with: "'\\''") + r"""'; if [ -n "${ZSH_VERSION-}" ]; then emulate sh -c "unset __usr_agent_cmd; $__usr_agent_cmd"; else eval "unset __usr_agent_cmd; $__usr_agent_cmd"; fi"""
+}
+
+proc agent_command_sees_through_sh_emulation() -> Result[Unit, Error] {
+  let home = bare_home("emulation")?
+  let bypass = "git commit --no-verify -m 'skip'"
+  let given = ["git status", " git status ", emulated("git commit -m 'fix: x'"), emulated(bypass), emulated(emulated(bypass)), emulated("git status") + "; " + bypass, "__usr_agent_cmd='x"]
+  let got = requests("emulation", home.display(), [item("agent", command) for command in given])?
+  check_actual("a plain command", got[0], "git status")?
+  check_actual("a padded command", got[1], "git status")?
+  check_actual("an emulated command", got[2], "git commit -m 'fix: x'")?
+  check_actual("an emulated hook bypass", got[3], bypass)?
+  check_actual("a doubly emulated hook bypass", got[4], bypass)?
+  check_error("a command after the wrapper", got[5])?
+  check_error("an unfinished wrapper", got[6])
 }
 
 proc shell_rule_returns_the_hook_deny_reason() -> Result[Unit, Error] {
@@ -309,6 +336,7 @@ type Case = {name: Str, check: proc() -> Result[Unit, Error]}
 let cases: List[Case] = [
   {name: "corpus-matches-js-decisions", check: corpus_matches_js_decisions},
   {name: "git-rule-matches-git-execution-guard", check: git_rule_matches_git_execution_guard},
+  {name: "agent-command-sees-through-sh-emulation", check: agent_command_sees_through_sh_emulation},
   {name: "shell-rule-returns-the-hook-deny-reason", check: shell_rule_returns_the_hook_deny_reason},
   {name: "missing-hook-allows-the-command", check: missing_hook_allows_the_command},
   {name: "empty-home-uses-a-relative-missing-hook", check: empty_home_uses_a_relative_missing_hook},
