@@ -154,7 +154,7 @@ proc portable_graph(rig: Rig) -> Result[Unit, Error] {
   let old: Map[Str] = {SYNC_CPU: "portable"}
   for case in [
     {mode: "server", dropped: ["ctrs", "mold-link", "tools"], added: []},
-    {mode: "desktop", dropped: ["ctrs", "mold-link", "tools", "ghostty", "helium", "bridge"], added: ["terminal"]},
+    {mode: "desktop", dropped: ["ctrs", "mold-link", "tools", "ghostty", "helium", "bridge", "lid"], added: ["terminal"]},
     {mode: "control-plane", dropped: [], added: []},
   ] {
     let c = context(rig, rig.scratch, case.mode, "x86_64")?

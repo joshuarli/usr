@@ -53,6 +53,7 @@ const NEEDS_V3 = [
   ["ghostty", "ghostty-custom is an x86-64-v3 build and needs a newer OpenGL; foot takes its place"],
   ["helium", "helium is an x86-64-v3 build"],
   ["bridge", "the bridge serves coding agents, which run on Bun or Node"],
+  ["lid", "zzz is an x86-64-v3 build; closing the lid does nothing"],
 ]
 
 proc fail(message: Str) -> Result[Unit, Error] {
