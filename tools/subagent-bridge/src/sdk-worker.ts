@@ -4,8 +4,7 @@ import { appendFileSync, mkdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { createRequire } from "node:module"
-import { REQUEST, REPLY, COMPLETE, record, string, role, steerNative, unwrap, runDetails, terminal, deadlineExpiredError, dispatchParams, type Job, type Reply, type Result, type Rpc, artifactResult, executeJob, recordedUsage, type Admission } from "./native-delegation.ts"
-import { writeAdmission } from "./pi-supervisor.ts"
+import { REQUEST, REPLY, COMPLETE, record, string, role, steerNative, unwrap, runDetails, terminal, deadlineExpiredError, dispatchParams, type Job, type Reply, type Result, type Rpc, artifactResult, executeJob, recordedUsage, writeAdmission, type Admission } from "./native-delegation.ts"
 import { ensureOpenCodeApiKey } from "./opencode-auth.ts"
 import { PI_RUN_DEADLINE_MS, OPENROUTER_PROVIDER_ID, TOKEN_PASS_PROVIDER_ID, thinkingLevelForVariant } from "./tier-policy.ts"
 import { ensureOpenRouterApiKey, preflightOpenRouter, writeOpenRouterModelsPath, OPENROUTER_MISSING_KEY } from "./openrouter.ts"
@@ -260,7 +259,24 @@ async function run(job: Job, started: (admission: Admission) => void, dispatchin
   }
 }
 
+/** Whether Pi's catalog has each model with usable credentials. It spends no tokens. */
+async function available(models: readonly { providerID: string; id: string }[]): Promise<boolean[]> {
+  const runtime = await ModelRuntime.create()
+  return Promise.all(models.map(async ({ providerID, id }) => {
+    const model = runtime.getModel(providerID, id)
+    if (!model || !runtime.hasConfiguredAuth(providerID)) return false
+    if (providerID !== TOKEN_PASS_PROVIDER_ID) return true
+    try { assertTierProfiles(getAgentDir(), undefined, true) } catch { return false }
+    const key = ensureTokenPassApiKey()
+    return key !== null && await tokenPassAuthMatches(runtime, model, key)
+  }))
+}
+
 async function main(): Promise<void> {
+  if (process.argv[2] === "--available" && process.argv.length === 4) {
+    process.stdout.write(JSON.stringify(await available(JSON.parse(process.argv[3]!))) + "\n")
+    return
+  }
   if (process.argv.length !== 3) throw new Error("usage: sdk-worker.ts JOB_JSON")
   const job = JSON.parse(readFileSync(process.argv[2], "utf8")) as Job
   if (!job || typeof job.cwd !== "string" || typeof job.prompt !== "string" ||

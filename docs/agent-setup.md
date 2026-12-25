@@ -92,15 +92,15 @@ An enabled switch means configuration and routing participation, not that every 
 | Codex | Bridge | `dotfiles/bridge-mcp-test.xsh` |
 | Pi | Bridge | `dotfiles/bridge-mcp-test.xsh` |
 | Pi | Native | `tools/subagent-bridge/test/native-delegation.test.ts` |
-| Claude Code | Supervision | `tools/subagent-bridge/test/pi-supervisor.test.ts` |
-| Codex | Supervision | `tools/subagent-bridge/test/pi-supervisor.test.ts` |
-| Pi | Supervision | `tools/subagent-bridge/test/pi-supervisor.test.ts` |
-| Claude Code | Control | `tools/subagent-bridge/test/hybrid.test.ts` |
-| Codex | Control | `tools/subagent-bridge/test/hybrid.test.ts` |
-| Pi | Control | `tools/subagent-bridge/test/hybrid.test.ts` |
-| Claude Code | Handoff | `tools/subagent-bridge/test/hybrid.test.ts` |
-| Codex | Handoff | `tools/subagent-bridge/test/hybrid.test.ts` |
-| Pi | Handoff | `tools/subagent-bridge/test/hybrid.test.ts` |
+| Claude Code | Supervision | `dotfiles/bridge-sessions-test.xsh` |
+| Codex | Supervision | `dotfiles/bridge-sessions-test.xsh` |
+| Pi | Supervision | `dotfiles/bridge-sessions-test.xsh` |
+| Claude Code | Control | `dotfiles/bridge-worker-test.xsh` |
+| Codex | Control | `dotfiles/bridge-worker-test.xsh` |
+| Pi | Control | `dotfiles/bridge-worker-test.xsh` |
+| Claude Code | Handoff | `dotfiles/bridge-worker-test.xsh` |
+| Codex | Handoff | `dotfiles/bridge-worker-test.xsh` |
+| Pi | Handoff | `dotfiles/bridge-worker-test.xsh` |
 | Claude Code | History | `tools/session/tests/test.sh` |
 | Codex | History | `tools/session/tests/test.sh` |
 | Pi | History | `tools/session/tests/test.sh` |

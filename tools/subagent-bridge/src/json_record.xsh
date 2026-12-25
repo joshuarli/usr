@@ -25,6 +25,16 @@ export proc read(location: Path) -> Result[Any, Error] {
   json.decode(read_file(location)?)
 }
 
+## Adds a value as one line to a private file, creating it when it is missing. Readers never see part of a line.
+export proc append(location: Path, value: Any) -> Result[Unit, Error] {
+  let line = bytes.from_text(json.encode(value)? + "\n")
+  if !location.exists()? { let _ = location.write_new("")?; location.chmod(0o600)? }
+  let descriptor = unix.open_fd(location, write: true, flags: ["append"])?
+  defer { let _ = unix.close_fd(descriptor) }
+  return Err(FileError.Unreadable(f"{location} took only part of a line")) when unix.write_fd(descriptor, line)? != line.len()
+  Ok()
+}
+
 ## The value as a JSON object, or null when it is anything else.
 export pure object(value: Any) -> Map[Any]? {
   value.require(Map[Any]) ?? null

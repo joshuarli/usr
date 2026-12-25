@@ -1,10 +1,17 @@
 ##! Git reads that decide whether a lane stayed on its branch and inside its writable paths.
 
+use json_record as records
+
 ## A Git command that could not run or exited unsuccessfully; status is null when it never exited.
 export error GitError = Failed(message: Str, status: Int?)
 
 ## Where a lane's HEAD stands against its base revision, and why it left the lane if it did.
 export type LaneHead = {head: Str, commits_since_base: Int, drift: Str?}
+
+## A directory in which no worker may run.
+export error LaneError = Refused
+## A worktree that may hold a worker, and the directory of its repository's records.
+export type Lane = {worktree: Str, state_directory: Path}
 
 const READ_LIMIT = 10s
 const SCAN_LIMIT = 60s
@@ -80,6 +87,25 @@ export proc lane_head(cwd: Path, head: Str, base: Str, lane_branch: Str?) -> Res
     null
   }
   Ok(LaneHead(head:, commits_since_base:, drift:))
+}
+
+## Checks that CWD is the root of a linked worktree directly under <repo>/.work/wt, the only place a worker runs. The parent owns the
+## worktree, so nothing here creates, cleans or removes one.
+export proc worker_lane(cwd: Str) -> Result[Lane, Error] {
+  return Err(LaneError.Refused("cwd must be nonempty and at most 4096 characters")) when cwd.trim() == "" or records.units(cwd) > 4096
+  let input = path.absolute(fp"{cwd}")?.normalize()
+  let missing = LaneError.Refused(f"not a Git worktree: {input}")
+  let real = input.resolve() ?? { |_| return Err(missing) }
+  let answers = read(real, ["rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir", "--git-dir"]) ?? { |_| return Err(missing) }
+  let places = [fp"{line}".resolve()? for line in answers.split("\n")]
+  return Err(missing) when places.len() != 3
+  let common = places[1]
+  return Err(LaneError.Refused("cwd must be the worktree root, not a subdirectory")) when real != places[0]
+  return Err(LaneError.Refused("Refusing the primary worktree")) when common == places[2]
+  if real.parent() != common.parent() / ".work" / "wt" {
+    return Err(LaneError.Refused("Worker worktrees must be immediate children of <repo>/.work/wt/"))
+  }
+  Ok(Lane(worktree: real.display(), state_directory: common.parent() / ".work" / "worker-bridge"))
 }
 
 ## The directory that holds this repository's lane and session records.

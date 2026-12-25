@@ -1,6 +1,6 @@
 import { basename, join } from "node:path"
-import { existsSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
-import { jsonText } from "./scope.ts"
+import { existsSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
+import { randomUUID } from "node:crypto"
 import { tierForModel, PI_RUN_DEADLINE_MS, OPENROUTER_AGENT_NAMES, OPENROUTER_PROVIDER_ID, TOKEN_PASS_AGENT_NAMES, TOKEN_PASS_PROVIDER_ID, type Tier } from "./tier-policy.ts"
 
 export type Job = {
@@ -38,6 +38,21 @@ export function string(value: unknown): string | null {
 }
 export function role(job: Job): Tier {
   return tierForModel(job.model, job.readOnly)
+}
+/** Encodes a value for the bridge's XSH programs, whose JSON reader refuses a lone surrogate, such as a text cut in the middle of an emoji. */
+function jsonText(value: unknown): string {
+  return JSON.stringify(value, (_key, member: unknown) => typeof member === "string" ? member.toWellFormed() : member)
+}
+export function writeAdmission(output: string, runId: string, asyncDir: string | null): void {
+  const path = output.replace(/\.result\.json$/, ".admission.json")
+  if (path === output || existsSync(path)) return
+  const temporary = path + "." + randomUUID() + ".tmp"
+  try {
+    writeFileSync(temporary, JSON.stringify({ runId, asyncDir, admitted_at: new Date().toISOString() }), { mode: 0o600, flag: "wx" })
+    renameSync(temporary, path)
+  } finally {
+    rmSync(temporary, { force: true })
+  }
 }
 export function persist(path: string, result: Result): void {
   const temporary = path + "." + process.pid + ".tmp"

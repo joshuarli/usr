@@ -4,14 +4,14 @@
 export type Activity = {pid: Int, command: Str, running_ms: Int}
 ## A recorded worker process.
 export type Run = {pid: Int, output: Str, errors: Str, started_at: Str, proc_start: Str?}
-## A live process.
-export type Row = {pid: Int, parent: Int, running_ms: Int, command: Str}
+## A live process. The host may not say its group.
+export type Row = {pid: Int, parent: Int, group: Int?, running_ms: Int, command: Str}
 
 const COMMAND_LIMIT = 160
-# The run's process only waits for the worker, its child; `codex_worker.xsh` writes the first text into its command, and `fx.ts` starts the others.
+# The run's process only waits for the worker, its child; `codex_worker.xsh` writes the first text into its command, and `fx_worker.xsh` starts the others.
 const WAITING_COMMANDS = ["subagent-bridge exit recorder", "/process_supervisor.xsh ", "/fx_acp_supervisor.xsh "]
 # The bridge's own tool servers run as long as the worker does and so are no sign of work.
-const TOOL_SERVERS = ["/codex_scout.xsh", "/fx-children-mcp.ts "]
+const TOOL_SERVERS = ["/codex_scout.xsh"]
 const NOT_PERMITTED = 1
 const NO_SUCH_PROCESS = 3
 const CONTROL = rx"[\x00-\x1F\x7F-\x9F]"
@@ -19,7 +19,7 @@ const CONTROL = rx"[\x00-\x1F\x7F-\x9F]"
 ## Every process except those that have exited and wait to be reaped; empty when the host does not say.
 export proc rows() -> List[Row] {
   let listed = process.list() ?? { |_| return [] }
-  [Row(pid: entry.pid, parent: entry.parent_pid, running_ms: entry.runtime_seconds * 1000, command: entry.argv)
+  [Row(pid: entry.pid, parent: entry.parent_pid, group: entry.pgrp, running_ms: entry.runtime_seconds * 1000, command: entry.argv)
    for entry in listed if !entry.status.starts_with("Z")]
 }
 
@@ -52,12 +52,23 @@ export pure activity(all: List[Row], root: Int?) -> Activity? {
   Activity(pid: best.pid, command: CONTROL.replace(best.command, with: " ").trim()[..COMMAND_LIMIT], running_ms: best.running_ms)
 }
 
-## Whether a process exists, whoever owns it.
+# An ended process that waits to be reaped still takes signals.
+proc ended(pid: Int) -> Bool {
+  let stat = fp"/proc/{pid}/stat".read_bytes() ?? { |_| return false }
+  stat.decode_lossy().split(")")[-1].fields()[..1] == ["Z"]
+}
+
+## Whether a process runs, whoever owns it.
 export proc exists(pid: Int) -> Bool {
   match process.kill(pid, signal: "0") {
-    Ok(_) => true
-    Err(failure) => failure.errno == NOT_PERMITTED
+    Ok(_) => !ended(pid)
+    Err(failure) => failure.errno == NOT_PERMITTED and !ended(pid)
   }
+}
+
+proc group_runs(group: Int) -> Bool {
+  let all = rows()
+  all == [] or (all |> any { |row| row.group == null or row.group == group })
 }
 
 ## The kernel's start time of a process in the form session records hold, or null when it cannot be read.
@@ -102,7 +113,8 @@ proc proven(ran: Run, directory: Path, executable: Str) -> Bool {
 ## Asks a recorded worker's process group to end; false when nothing was asked. A live leader must have the recorded start time, work in
 ## DIRECTORY and name EXECUTABLE in its command, because its PID may have been reused.
 export proc terminate(ran: Run, directory: Path, executable: Str) -> Bool {
-  return false when exists(ran.pid) and !proven(ran, directory, executable)
+  let ours = if exists(ran.pid) { proven(ran, directory, executable) } else { group_runs(ran.pid) }
+  return false when !ours
   process.kill_group(ran.pid, signal: "TERM") is Ok(_)
 }
 
@@ -110,7 +122,7 @@ export proc terminate(ran: Run, directory: Path, executable: Str) -> Bool {
 export proc alive(ran: Run) -> Bool {
   if !exists(ran.pid) {
     return match process.kill_group(ran.pid, signal: "0") {
-      Ok(_) => true
+      Ok(_) => group_runs(ran.pid)
       Err(failure) => failure.errno != NO_SUCH_PROCESS
     }
   }

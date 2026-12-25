@@ -162,11 +162,49 @@ export proc outcome(ran: process_table.Run, target: session_record.Target) -> co
   finished(ran, target) ?? codex_run.Outcome(state: "unknown_or_interrupted", text: null, error: null, usage: null)
 }
 
+# Base64 for URLs, without padding.
+pure url_base64(text: Str) -> Str {
+  bytes.from_text(text).base64().replace("+", with: "-").replace("/", with: "_").replace("=", with: "")
+}
+
+## The token that continues the native session of a run admitted with TARGET, or null while no session is bound to the run.
+export proc continuation(ran: process_table.Run, target: session_record.Target) -> Result[Str?, Error] {
+  let job = job_of(ran)?
+  require(job.target == target, "FX admitted pin mismatch")?
+  guard let id = (if job.acp { acp_session(ran, job) } else { cli_session(job) }) else { return Ok(null) }
+  var token: Map[Any] = {
+    cwd: job.cwd, fxHome: job.fx_home, id,
+    selection: {provider: target.provider, model: target.model, effort: target.effort, runtimeVersion: target.runtime},
+  }
+  if let steps = records.integer(read(fp"{ran.output}.job.json")?, "maxSteps") { token["maxSteps"] = steps }
+  Ok(f"fx:{target.runtime ?? ""}:{url_base64(json.encode(token)?)}")
+}
+
 proc child_ended(child: Child) -> Bool {
   return false when child.spawn != "started"
   let ran = session_record.run_of(child.run) ?? { |_| return false }
   let target = session_record.fx_target(child.selection) ?? { |_| return false }
   outcome(ran, target).state in TERMINAL
+}
+
+## The wall time and model steps an FX run was admitted with; null for a limit its record does not name.
+export type Budget = {wall_ms: Int?, steps: Int?}
+
+## The limits of an FX run.
+export proc budget(ran: process_table.Run) -> Budget {
+  let job = read(fp"{ran.output}.job.json") ?? {}
+  Budget(wall_ms: records.integer(job, "wallMs"), steps: records.integer(job, "maxSteps"))
+}
+
+## Whether nothing of an FX run is left: its processes are gone, its record proves that, and so are its children.
+export proc gone(ran: process_table.Run) -> Bool {
+  return false when process_table.alive(ran) or (process_table.rows() |> any { |row| ran.output in row.command })
+  let output = fp"{ran.output}"
+  if output.exists() ?? true {
+    let receipt = read(output) ?? { |_| return false }
+    return false when records.integer(receipt, "schema") == 2 and records.field(receipt, "termination") != "verified"
+  }
+  quiescent(ran)
 }
 
 ## Whether every child that the root owning a run ever spawned has a verified end; until then its worktree stays leased.

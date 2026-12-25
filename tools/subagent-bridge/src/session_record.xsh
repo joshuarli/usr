@@ -15,8 +15,9 @@ export type Target = {executor: Executor, provider: Str?, model: Str, effort: St
 export enum Execution { Process(process_table.Run), PiSession(Str), Transition(Bool) }
 ## The scope a session was admitted with.
 export type Scope = {base_revision: Str, writable_paths: List[Str], stop_on: Str}
-## The admission ladder: its kind, every destination it allows, and whether it names a first FX route.
-export type Plan = {kind: Str, targets: List[Target], has_fx: Bool}
+## The routes a session was admitted with. An fx-fallback plan starts on FX and ends with every Pi route, a codex-last plan starts on Pi and may
+## end on a terminal route, a pi-only plan never leaves Pi, and a leaf plan has one process route.
+export type Plan = {kind: Str, pi: List[Target], codex: Target?, fx: Target?, gateway: Target?, terminal: Target?}
 ## The owner process that manages a session.
 export type Owner = {id: Str, generation: Int}
 ## A decoded session record.
@@ -134,38 +135,43 @@ pure target_of(value: Any) -> Result[Target, Error] {
   }
 }
 
-pure plan_of(value: Any) -> Result[Plan, Error] {
+## Decodes the plan a session was admitted with.
+export pure plan_of(value: Any) -> Result[Plan, Error] {
   let plan = object(value, "Invalid persisted worker plan")?
   let kind = records.text(plan, "kind") ?? ""
   match kind {
     "leaf" => {
       let target = target_of(records.field(plan, "target"))?
       return Err(invalid("A leaf plan requires a subprocess runtime")) when target.executor == Pi
-      Ok(Plan(kind:, targets: [target], has_fx: target.executor == Fx))
+      let on_fx = target.executor == Fx
+      Ok(Plan(kind:, pi: [], codex: if on_fx { null } else { target }, fx: if on_fx { target } else { null }, gateway: null, terminal: null))
     }
     "fx-fallback" => {
       return Err(invalid("Persisted retired executor plan; manual reconciliation required")) when "command" in plan
-      let fx = [fx_target(records.field(plan, key))? for key in ["fx", "fxGateway"] if key in plan or key == "fx"]
-      let codex = codex_target(records.field(plan, "codex"))?
-      Ok(Plan(kind:, targets: [@fx, codex, @pi_targets(records.field(plan, "pi"))?], has_fx: true))
+      Ok(Plan(kind:, fx: fx_target(records.field(plan, "fx"))?, gateway: if "fxGateway" in plan { fx_target(plan["fxGateway"])? } else { null },
+              codex: codex_target(records.field(plan, "codex"))?, pi: pi_targets(records.field(plan, "pi"))?, terminal: null))
     }
     "codex-last" => {
       return Err(invalid("Persisted retired executor plan; manual reconciliation required")) when "command" in plan
-      let pi = pi_targets(records.field(plan, "pi"))?
-      let codex = codex_target(records.field(plan, "codex"))?
-      let fx = [fx_worker_target(plan[key])? for key in ["fx", "fxGateway"] if key in plan]
-      Ok(Plan(kind:, targets: [@pi, codex, @fx, @terminal_targets(plan)?], has_fx: "fx" in plan))
+      Ok(Plan(kind:, pi: pi_targets(records.field(plan, "pi"))?, codex: codex_target(records.field(plan, "codex"))?,
+              fx: if "fx" in plan { fx_worker_target(plan["fx"])? } else { null }, gateway: if "fxGateway" in plan { fx_worker_target(plan["fxGateway"])? } else { null },
+              terminal: terminal_of(plan)?))
     }
-    "pi-only" => {
-      let pi = pi_targets(records.field(plan, "pi"))?
-      Ok(Plan(kind:, targets: [@pi, @terminal_targets(plan)?], has_fx: false))
-    }
+    "pi-only" => Ok(Plan(kind:, pi: pi_targets(records.field(plan, "pi"))?, codex: null, fx: null, gateway: null, terminal: terminal_of(plan)?))
     else => Err(invalid("Invalid persisted worker plan"))
   }
 }
 
-pure terminal_targets(plan: Map[Any]) -> Result[List[Target], Error] {
-  if "terminal" in plan { Ok([pi_target(plan["terminal"])?]) } else { Ok([]) }
+pure terminal_of(plan: Map[Any]) -> Result[Target?, Error] {
+  if "terminal" in plan { Ok(pi_target(plan["terminal"])?) } else { Ok(null) }
+}
+
+pure destinations(plan: Plan) -> List[Target] {
+  var found = plan.pi
+  for target in [plan.codex, plan.fx, plan.gateway, plan.terminal] {
+    if target != null { found += [target] }
+  }
+  found
 }
 
 ## Decodes the recorded process of a run.
@@ -327,13 +333,15 @@ pure owner_of(record: Map[Any]) -> Result[Owner?, Error] {
   Ok(Owner(id:, generation:))
 }
 
+## Whether a text can name the parent that admits a session.
+export pure is_parent_id(value: Str) -> Bool {
+  value not in ["", "unknown"] and records.units(value) <= 256 and value == value.trim() and !LINE_BREAKING.matches(value)
+}
+
 pure parent_of(record: Map[Any]) -> Result[Str?, Error] {
   return Ok(null) when "admitting_parent" not in record
   let parent = records.text(record, "admitting_parent") ?? ""
-  if parent in ["", "unknown"] or records.units(parent) > 256 or parent != parent.trim() or LINE_BREAKING.matches(parent) {
-    return Err(invalid("Invalid persisted admitting parent"))
-  }
-  Ok(parent)
+  if is_parent_id(parent) { Ok(parent) } else { Err(invalid("Invalid persisted admitting parent")) }
 }
 
 ## Decodes the record stored under a session ID.
@@ -355,7 +363,7 @@ export pure decode(value: Any, id: Str) -> Result[Session, Error] {
   if version != 5 and plan.kind == "codex-last" {
     return Err(invalid("The codex-last plan requires session schema 5; manual reconciliation required"))
   }
-  return Err(invalid("Execution leaves the admitted plan; manual reconciliation required")) when course.target not in plan.targets
+  return Err(invalid("Execution leaves the admitted plan; manual reconciliation required")) when course.target not in destinations(plan)
   let title = required(records.field(record, "title"), "title", limit: 100)?
   let _ = required(records.field(record, "task"), "task", limit: 32000)?
   let saved_scope = records.field(record, "scope")

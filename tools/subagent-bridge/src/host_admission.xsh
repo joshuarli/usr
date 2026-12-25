@@ -5,8 +5,13 @@ use process_table
 
 ## Nothing started. Busy: the tree had no room or the disk is below its floor, so retry when another leaf ends. Final: waiting changes nothing.
 export error AdmissionError = Busy(message: Str) | Final(message: Str)
+## Whether a worker runs is not known, so its worktree stays leased.
+export error StartError = Unproven
 ## A worker to start. LEAF names its budget leaf, or is null when this host does not admit workers. ENVIRONMENT is the whole environment.
 export type Worker = {argv: List[Str], environment: Map[Bytes], leaf: Str?}
+
+## Where a run that the session already recorded writes.
+export type Planned = {output: Str, errors: Str, started_at: Str}
 
 ## The launcher's exit status when the tree's committed budgets have no room (EX_TEMPFAIL).
 export const BUSY_EXIT = 75
@@ -22,9 +27,13 @@ const UNENFORCED_EXIT = 78
 const DEFAULT_TREE = "/sys/fs/cgroup/experimental"
 const START_LIMIT_MS = 15000
 const LEAF_EXIT_MS = 5000
+const KILL_LIMIT_MS = 2000
 const LIMITS = ["memory_reserved", "cpu_lanes", "disk_free_min"]
 # The bridge's own settings, which agent-admit must see the same way inside a worker environment built from scratch.
 const FORWARDED = ["USR_ADMISSION_TREE", "USR_ADMISSION_LAUNCHER", "USR_ADMISSION_REGISTRY"]
+# A session that recorded where its run will write finds the worker by this PID when the bridge ends before it can record one.
+const RECORD_PID = r"""printf "%s\n" "$$" > "$1" || exit 1; shift; exec "$@"
+"""
 const PREFIX = rx"^agent-admit: "
 const SUFFIX = rx"; [^ \t]+ did not start$"
 
@@ -63,6 +72,11 @@ proc declares_limits() -> Bool {
 proc admits() -> Bool {
   return false when setting("USR_ADMISSION", "") == "off"
   (fp"{setting("USR_ADMISSION_TREE", DEFAULT_TREE)}".exists() ?? false) or declares_limits()
+}
+
+## ARGV for a run that the session planned: it first records its PID beside the planned output.
+export pure recording(argv: List[Str], planned: Planned?) -> List[Str] {
+  if planned == null { argv } else { ["/bin/sh", "-c", RECORD_PID, "bridge-launch", f"{planned.output}.pid", @argv] }
 }
 
 ## The worker that runs ARGV in the leaf LEAF when this host admits workers, and as it is otherwise.
@@ -121,6 +135,15 @@ proc asked_again(started: Worker, leaf: Str, directory: Path, hint: Str) -> Erro
   refusal(if ran.status.exited() { ran.status.exit_code() ?? null } else { null }, leaf, refusal_reason(ran.stderr.decode_lossy()), hint:)
 }
 
+proc left(pid: Int) -> Result[Bool, Error] {
+  let deadline = time.monotonic()? + KILL_LIMIT_MS * 1000000
+  while process_table.exists(pid) {
+    return Ok(false) when time.monotonic()? >= deadline
+    time.sleep(10ms)?
+  }
+  Ok(true)
+}
+
 proc await_start(pid: Int, started: Worker, leaf: Str, ready: Path, directory: Path, hint: Str) {
   let deadline = time.monotonic()? + START_LIMIT_MS * 1000000
   loop {
@@ -129,6 +152,7 @@ proc await_start(pid: Int, started: Worker, leaf: Str, ready: Path, directory: P
     return Err(asked_again(started, leaf, directory, hint)) when !running
     if time.monotonic()? >= deadline {
       let _ = process.kill_group(pid, signal: "KILL")
+      return Err(StartError.Unproven(f"host admission for experimental/agent/{leaf} did not finish within {START_LIMIT_MS} ms, and process {pid} could not be stopped")) when !left(pid)?
       return Err(AdmissionError.Final(f"host admission for experimental/agent/{leaf} did not finish within {START_LIMIT_MS} ms; the worker was stopped.{if hint == "" { "" } else { f" {hint}" }}"))
     }
     time.sleep(10ms)
@@ -136,16 +160,17 @@ proc await_start(pid: Int, started: Worker, leaf: Str, ready: Path, directory: P
 }
 
 ## Starts a worker in DIRECTORY as the leader of its own session, and returns its PID once it runs, in its leaf when it has one. OUTPUT and
-## ERRORS must not exist. HINT ends the message of a refusal.
-export proc start(started: Worker, directory: Path, output: Path, errors: Path, hint = "") -> Result[Int, Error] {
+## ERRORS must not exist; without them the worker writes its own records. LOGS holds the marker of its start. HINT ends the message of a refusal.
+export proc start(started: Worker, directory: Path, logs: Path, output: Path? = null, errors: Path? = null, hint = "") -> Result[Int, Error] {
   for each in [output, errors] {
+    continue when each == null
     each.write_new("")
     each.chmod(0o600)
   }
-  let ready = fp"{output.parent()}/{started.leaf ?? "direct"}.admitted"
+  let ready = fp"{logs}/{started.leaf ?? "direct"}.admitted"
   let argv = if let leaf = started.leaf { admitted(leaf, ready, started.argv) } else { started.argv }
   let command = process.command_argv(argv[0], argv, cwd: directory, env: started.environment, env_clear: true, stdin: p"/dev/null",
-                                     stdout: output, stderr: errors, stdout_append: true, stderr_append: true, new_session: true)
+                                     stdout: output ?? p"/dev/null", stderr: errors ?? p"/dev/null", stdout_append: true, stderr_append: true, new_session: true)
   let child = process.spawn(command)?
   if let leaf = started.leaf { await_start(child.pid, started, leaf, ready, directory, hint) }
   Ok(child.pid)

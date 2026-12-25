@@ -37,7 +37,5 @@ jobs:
           sh tools/policy/tests/run.sh generate
           sh tools/policy/tests/run.sh pins
           sh tools/policy/tests/run.sh toggle
-      - name: Verify Devin provider preflight and conditional Pi launcher
-        run: |
-          node --experimental-strip-types --test tools/subagent-bridge/test/devin-provider.test.ts
-          sh tools/pi/tests/test.sh runtime_profiles
+      - name: Verify the conditional Pi launcher
+        run: sh tools/pi/tests/test.sh runtime_profiles

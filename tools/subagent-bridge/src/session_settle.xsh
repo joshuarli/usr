@@ -13,5 +13,5 @@ export proc release_ended(session: session_record.Session, state: Str, directory
     session_record.Process(ran) => { return when session.target.executor == .Fx and !fx_run.quiescent(ran) }
     else => ()
   }
-  worktree_lease.release(directory, session.cwd, session.id) ?? { |_| () }
+  let _ = worktree_lease.release(directory, session.cwd, session.id) ?? false
 }

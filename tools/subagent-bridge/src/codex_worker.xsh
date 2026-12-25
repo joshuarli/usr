@@ -11,10 +11,8 @@ use xsh_program
 ## Codex may not run this work.
 export error CodexError = Refused
 
-## Where a run that the session already recorded writes.
-export type Planned = {output: Str, errors: Str, started_at: Str}
 ## One Codex turn. RESUME names the thread to continue. A read-only worker is a scout, which owns no paths and gets no shell.
-export type Request = {directory: Path, logs: Path, prompt: Str, model: Str, effort: Str, read_only: Bool, resume: Str?, planned: Planned?}
+export type Request = {directory: Path, logs: Path, prompt: Str, model: Str, effort: Str, read_only: Bool, resume: Str?, planned: admission.Planned?}
 
 const API_KEYS = ["OPENAI_API_KEY", "CODEX_API_KEY"]
 
@@ -28,10 +26,6 @@ status=$?
 umask 077
 printf '{"pid":%s,"code":%s,"signal":null}' "$$" "$status" > "$record.tmp" && mv -f "$record.tmp" "$record"
 exit "$status"
-"""
-
-# A session that recorded where its run will write finds the worker by this PID when the bridge ends before it can record one.
-const RECORD_PID = r"""printf "%s\n" "$$" > "$1" || exit 1; shift; exec "$@"
 """
 
 let source = module.path() ?? p"codex_worker.xsh"
@@ -63,13 +57,12 @@ export proc start(request: Request) -> Result[process_table.Run, Error] {
   require_codex(path.absolute(source.parent() / "../../..")?)?
   return Err(CodexError.Refused(f"Prohibited Codex model: {request.model}")) when data.banned(request.model, data.BANNED_MODELS)
   let stem = (request.logs / records.uuid()?).display()
-  let planned = request.planned ?? Planned(output: f"{stem}.codex.ndjson", errors: f"{stem}.codex.stderr", started_at: records.iso(time.now())?)
+  let planned = request.planned ?? admission.Planned(output: f"{stem}.codex.ndjson", errors: f"{stem}.codex.stderr", started_at: records.iso(time.now())?)
   let recorded = ["/bin/sh", "-c", RECORD_EXIT, "bridge-codex", f"{planned.output}.exit.json", "codex", @arguments(request)?]
-  let argv = if request.planned == null { recorded } else { ["/bin/sh", "-c", RECORD_PID, "bridge-launch", f"{planned.output}.pid", @recorded] }
   let environment = {name: value for {key: name, value} in access.worker_environment()? if name not in API_KEYS}
   let output = fp"{planned.output}"
-  let worker = admission.worker(argv, admission.leaf_of("codex", output), environment)?
-  let pid = admission.start(worker, request.directory, output, fp"{planned.errors}", hint: f"See {planned.errors}.")?
+  let worker = admission.worker(admission.recording(recorded, request.planned), admission.leaf_of("codex", output), environment)?
+  let pid = admission.start(worker, request.directory, output.parent(), output:, errors: fp"{planned.errors}", hint: f"See {planned.errors}.")?
   Ok(process_table.Run(pid:, output: planned.output, errors: planned.errors, started_at: planned.started_at, proc_start: process_table.start_time(pid)))
 }
 

@@ -1,15 +1,15 @@
 ##! The command line of the worker commands, their help, and the tool calls of the MCP server.
 ##!
-##! It checks the arguments and becomes the Node process that holds the worker lifecycle.
+##! Each command checks its arguments and then runs in this process.
 
 use bridge_access
 use commands
 use help
 use json_record as records
-use node_program
 use policy_data as data
+use worker_command
 
-error CliError = Usage | Unknown
+error CliError = Usage | Unknown | Stale
 
 const USAGE = "usage: subagent-bridge COMMAND [ARGS...]"
 const COMMANDS = "usage: subagent-bridge {policy|mcp|model-check|start|status|resume|cancel|steer|reply|handoff|scope-check|claude-agent-guard|inspect|watch|campaign|owner}"
@@ -28,9 +28,20 @@ proc show(text: Str) -> Result[Int, Error] {
 
 proc perform(command: commands.WorkerCommand, given: Any) -> Result[Int, Error] {
   let decoded = commands.decode(command, given, (fs.cwd() ?? p"").display())?
-  let argv = node_program.argv("--bridge-run")
-  unix.exec(process.command_argv(argv[0], argv, env: node_program.environment()?, env_clear: true, stdin: bytes.from_text(json.encode(decoded)?)))?
-  Ok(1)
+  show(json.encode(worker_command.perform(decoded)?)? + "\n")
+}
+
+pure by_name(states: List[data.SwitchState]) -> Map[Bool] {
+  {[f"{state.id}"]: state.on for state in states}
+}
+
+# The committed projection is what other tools read, so it must describe the switches in force.
+proc policy() -> Result[Int, Error] {
+  let text = (root / "tools/policy/policy.generated.json").read_text()?
+  let policy = json.decode(text)?.require(Map[Any])?
+  let projected = data.parse_switches(json.encode(records.field(policy, "harnesses"))?)?
+  return Err(CliError.Stale("policy.generated.json does not match harnesses.json; run make generate")) when by_name(projected) != by_name(switches()?)
+  show(json.encode(policy)? + "\n")
 }
 
 # Servers started from earlier source pass only the parameters.
@@ -43,6 +54,7 @@ proc call_tool() -> Result[Int, Error] {
 }
 
 proc run_words(words: List[Str]) -> Result[Int, Error] {
+  if words[0] == "policy" { return if words.len() == 1 { policy() } else { Err(CliError.Usage("usage: subagent-bridge policy")) } }
   let command = commands.of_word(words[0])
   if command == null or command.name != "cancel" { bridge_access.require_enabled(root)? }
   return Err(CliError.Usage(COMMANDS)) when command == null

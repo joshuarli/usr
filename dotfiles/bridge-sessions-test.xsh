@@ -130,7 +130,10 @@ proc write_record(lane: Lane, n: Int, execution: Any, extra: Map[Any]) -> Result
   })?)?
   record = json.set(record, ["execution"], execution)?
   for {key, value} in extra { record = json.set(record, [key], json.decode(json.encode(value)?)?)? }
-  (lane.directory / f"{id_of(n)}.json").write(json.encode(record)?)?
+  # A command that polls the records must not see a half-written one.
+  let whole = lane.directory / f"{id_of(n)}.new"
+  whole.write(json.encode(record)?)?
+  whole.rename(to: lane.directory / f"{id_of(n)}.json", overwrite: true)?
   Ok(id_of(n))
 }
 

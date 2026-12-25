@@ -28,6 +28,8 @@ const KEY_LIMIT = 4096
 const REQUEST_TIMEOUT = 10s
 const LARGEST_BUDGET = 1.0e300
 const PARENT_ID = "USR_BRIDGE_PARENT_ID"
+# A client started from a desktop has a short PATH, which these complete.
+const TOOL_DIRECTORIES = ["/opt/homebrew/bin", "/opt/homebrew/opt/rustup/bin"]
 
 proc variable(name: Str) -> Str {
   env.get_or(name, "") ?? ""
@@ -147,10 +149,19 @@ export proc contributor_allowed(worker_directory: Path) -> Bool {
   }
 }
 
+proc tool_path() -> Str {
+  var parts = [part for part in variable("PATH").split(":") if part != ""]
+  for each in [f"{variable("HOME")}/.local/bin", @TOOL_DIRECTORIES] {
+    if each not in parts { parts += [each] }
+  }
+  parts.join(":")
+}
+
 ## The environment of a worker process, without the authority of the coordinator that starts it.
 export proc worker_environment() -> Result[Map[Bytes], Error] {
   var variables = {name: value for {key: name, value} in node_program.environment()? if name != PARENT_ID}
   variables["USR_SCOPED_WORKER"] = b"1"
+  variables["PATH"] = bytes.from_text(tool_path())
   Ok(variables)
 }
 

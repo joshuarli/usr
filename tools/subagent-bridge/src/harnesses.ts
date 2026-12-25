@@ -33,25 +33,6 @@ export function harnessEnabled(id: HarnessId, switches: HarnessSwitches = readHa
   return switches[id]
 }
 
-export function codexBridgeWorkerEnabled(switches: HarnessSwitches = readHarnessSwitches()): boolean {
-  return switches.codex && switches["codex-bridge-worker"]
-}
-
-export function assertCodexBridgeWorkerEnabled(switches?: HarnessSwitches): void {
-  assertHarnessEnabled("codex", switches)
-  if (!codexBridgeWorkerEnabled(switches)) throw new Error("Codex bridge worker is disabled in harnesses.json")
-}
-
-/** Continuation permission: the FX runtime may run, so admitted FX sessions may resume and steer. */
-export function fxRuntimeEnabled(switches: HarnessSwitches = readHarnessSwitches()): boolean {
-  return switches.fx && switches["opencode-go"]
-}
-
-/** Admission preference: new bridge work may be routed to FX. */
-export function fxWorkerEnabled(switches: HarnessSwitches = readHarnessSwitches()): boolean {
-  return fxRuntimeEnabled(switches) && switches["fx-worker"]
-}
-
 export const BRIDGE_DISABLED = "subagent-bridge is disabled in harnesses.json; use the current harness's native subagents"
 const BRIDGE_NATIVE_SESSION = "USR_DELEGATION=native disables bridge delegation and provider probes; use native subagents"
 
@@ -75,11 +56,6 @@ export function assertBridgeParent(): void {
   if (parent) throw new Error(parent === "Devin"
     ? "Devin sessions cannot use subagent-bridge; use Devin native subagents in both free and Fusion modes"
     : `${parent} sessions cannot use subagent-bridge; use native subagents`)
-}
-
-/** Runtime availability only; deterministic policy projections use bridgeEnabled. */
-export function bridgeDelegationEnabled(switches: HarnessSwitches = readHarnessSwitches()): boolean {
-  return bridgeEnabled(switches) && nativeParent() === undefined && process.env.USR_DELEGATION !== "native"
 }
 
 export function assertBridgeEnabled(switches?: HarnessSwitches): void {
@@ -107,12 +83,3 @@ export function assertHarnessEnabled(id: HarnessId, switches?: HarnessSwitches):
   if (!harnessEnabled(id, switches)) throw new Error(`${HARNESS_LABELS[id]} is disabled in harnesses.json`)
 }
 
-export function assertFxRuntimeEnabled(switches?: HarnessSwitches): void {
-  assertHarnessEnabled("fx", switches)
-  assertHarnessEnabled("opencode-go", switches)
-}
-
-export function assertFxWorkerEnabled(switches?: HarnessSwitches): void {
-  assertFxRuntimeEnabled(switches)
-  if (!fxWorkerEnabled(switches)) throw new Error("FX worker admission is disabled in harnesses.json")
-}

@@ -21,9 +21,9 @@ open_session() {
 }
 
 config_options() {
-  model=fixture-model
+  model=${FIXTURE_MODEL:-fixture-model}
   if [ "$mode" = "wrong-pin" ]; then model=other-model; fi
-  printf '[{"id":"provider","currentValue":"fixture"},{"id":"model","currentValue":"%s"},{"id":"effort","currentValue":"high"}]' "$model"
+  printf '[{"id":"provider","currentValue":"%s"},{"id":"model","currentValue":"%s"},{"id":"effort","currentValue":"high"}]' "${FIXTURE_PROVIDER:-fixture}" "$model"
 }
 
 append_quota() {

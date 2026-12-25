@@ -257,9 +257,9 @@ proc list_tools(id: Str) -> Result[Unit, Error] {
   }
 }
 
-# Node rewrites the JSON that XSH refuses: a lone surrogate, a number out of range, a repeated member or deep nesting.
-proc read_in_node(request: Request) -> Result[Unit, Error] {
-  match start(node_program.argv("--bridge-read"), child_environment(null)?, request.line, Reading(request), .Reads) {
+# The reading takes longer than a turn of the loop may.
+proc repair(request: Request) -> Result[Unit, Error] {
+  match start_program("mcp_repair.xsh", [], null, request.line, Reading(request), .Reads) {
     Ok(_) => { }
     Err(failure) => complain(f"Error: a request was lost: {failure.message}")
   }
@@ -270,7 +270,7 @@ proc begin(request: Request) -> Result[Unit, Error] {
   match request.method {
     "tools/call" => call(request)
     "tools/list" => list_tools(request.id ?? "null")
-    else => read_in_node(request)
+    else => repair(request)
   }
 }
 
@@ -488,7 +488,7 @@ proc begin_command(directory: Str, command: owner_endpoint.Control, waiter: Wait
   let begun = owner_endpoint.begin(endpoint, command) ?? { |failure| return tell_failure(waiter, failure.message) }
   match begun {
     owner_endpoint.Settled(receipt) => tell_receipt(waiter, receipt)
-    owner_endpoint.Run(request) => match start(node_program.argv("--bridge-owner"), child_environment(endpoint)?, bytes.from_text(request), Owner(ran), .Commands) {
+    owner_endpoint.Run(request) => match start_program("owner_effect.xsh", [], endpoint, bytes.from_text(request), Owner(ran), .Commands) {
       Ok(_) => Ok()
       Err(failure) => tell_failure(waiter, f"The command did not start: {failure.message}")
     }

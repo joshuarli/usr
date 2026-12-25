@@ -21,8 +21,8 @@ case "${1-}:$#:${2-}:${3-}" in
     campaign:3:wait:-h|campaign:3:ack:-h|campaign:3:list:-h) ;;
     campaign:3:wait:--help|campaign:3:ack:--help|campaign:3:list:--help) ;;
     owner:3:*:-h|owner:3:*:--help) ;;
-    policy:*|claude-agent-guard:*) exec node --experimental-strip-types "$bridge/cli.ts" "$@" ;;
     scope-check:*) program=scope_check; shift ;;
+    claude-agent-guard:*) program=native_guard; shift ;;
     inspect:*|watch:*|campaign:*|mcp:*|owner:*) program=$1; shift ;;
 esac
 host=$(uname -sm)

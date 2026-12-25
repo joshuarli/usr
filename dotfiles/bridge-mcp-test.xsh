@@ -1,6 +1,6 @@
 ##! The subagent-bridge MCP server, its owner endpoints and the owner client, run through the launcher from copied checkouts.
 ##!
-##! Most cases replace cli.xsh and cli.ts, which the server runs for every call, with programs whose effect and timing the case controls.
+##! Most cases replace the programs that the server runs for calls and owner commands with ones whose effect and timing the case controls.
 
 use bridge_checkout
 use xsh_test
@@ -13,7 +13,7 @@ type Owned = {server: Server, repository: Repository, id: Str, target: Map[Any]}
 const CASES = [
   "the-server-answers-the-mcp-handshake", "bad-lines-do-not-stop-the-server", "a-bridge-that-is-off-is-inert", "native-parents-are-refused",
   "the-switch-is-read-at-every-call", "each-call-runs-the-current-source", "failures-carry-the-reported-message", "a-slow-call-blocks-nothing",
-  "a-stopped-server-finishes-its-calls", "a-call-gets-its-owner-but-not-the-module-path", "an-owner-serves-only-its-jobs", "bad-owner-requests-are-refused",
+  "a-stopped-server-finishes-its-calls", "a-call-gets-its-owner", "an-owner-serves-only-its-jobs", "bad-owner-requests-are-refused",
   "a-command-runs-once", "a-crash-is-uncertain-only-after-admission", "a-new-server-never-replays", "owners-of-one-repository-count-up",
   "the-owner-client-checks-its-flags", "native-sessions-only-observe-and-interrupt", "a-broken-journal-fails-only-its-command",
   "a-held-generation-blocks-only-its-call", "a-lost-scratch-directory-is-not-missed", "every-request-gets-an-answer", "waiting-calls-delay-nothing-else",
@@ -21,41 +21,61 @@ const CASES = [
   "a-killed-server-s-scratch-directories-are-removed",
 ]
 const TOOLS = ["worker_model_check", "worker_start", "worker_status", "worker_resume", "worker_steer", "worker_reply", "worker_handoff", "worker_cancel"]
-const CHILD = r"""import { appendFileSync, existsSync, fstatSync, readFileSync } from "node:fs"
-const control = process.env.BRIDGE_TEST_CONTROL
-const operation = process.argv[2]
-const release = async (name) => { while (!existsSync(control + "/" + name)) await new Promise(resolve => setTimeout(resolve, 10)) }
-const fail = (text) => { process.stderr.write(text); process.exit(1) }
-appendFileSync(control + "/calls", operation + "\n")
-if (operation === "--bridge-read") {
-  await import("./real-cli.ts")
-} else if (operation === "--bridge-schemas") {
-  console.log(JSON.stringify([{ name: "fake", description: "A fake", inputSchema: { type: "object" } }]))
-} else if (operation === "--bridge-dispatch") {
-  const { name, arguments: given } = JSON.parse(readFileSync(0, "utf8")).params
-  if (name === "slow") await release("slow")
-  if (name === "fail") fail("a warning\nsubagent-bridge: Error: first line\nsecond line\n")
-  if (name === "silent") fail("")
-  if (name === "absent") fail("subagent-bridge: Error: Unknown tool\n")
-  console.log(JSON.stringify({ name, given: JSON.stringify(given), owner: process.env.USR_BRIDGE_OWNER_ID ?? null, generation: process.env.USR_BRIDGE_OWNER_GENERATION ?? null,
-    modules: process.env.XSH_MODULE_PATH ?? null,
-    exposed: [1, 2].map(fd => fstatSync(fd)).filter(found => (found.mode & 0o077) !== 0).length }))
-} else {
-  const effect = JSON.parse(readFileSync(0, "utf8")), crash = effect.text ?? ""
-  if (crash === "crash before") fail("subagent-bridge: Error: lost\n")
-  appendFileSync(effect.journal, JSON.stringify(effect.admitted) + "\n")
-  appendFileSync(control + "/effects", effect.admitted.command_id + "\n")
-  if (crash === "crash after") fail("subagent-bridge: Error: lost\n")
-  if (crash === "wait") await release("effect")
-  console.log(JSON.stringify({ receipt: "accepted", command_id: effect.admitted.command_id }))
+const FAKE = r"""use json_record as records
+
+let control = fp"{env.get("BRIDGE_TEST_CONTROL")?}"
+
+proc note(name: Str, line: Str) -> Result[Unit, Error] {
+  let _ = (control / name).write_new("")
+  let descriptor = unix.open_fd(control / name, write: true, flags: ["append"])?
+  defer { let _ = unix.close_fd(descriptor) }
+  unix.write_all_fd(descriptor, bytes.from_text(line + "\n"))
+}
+
+proc release(name: Str) -> Result[Unit, Error] {
+  while !(control / name).exists()? { time.sleep(10ms)? }
+  Ok()
+}
+
+proc fail(text: Str) -> Result[Unit, Error] {
+  io.write_stderr(text)?
+  exit 1
 }
 """
-
-const FRONT = """use node_program
-
-let argv = node_program.argv(args[0])
-unix.exec(process.command_argv(argv[0], argv, env: node_program.environment()?, env_clear: true))?
+const CALLS = FAKE + r"""
+note("calls", args[0])?
+if args[0] == "--bridge-schemas" {
+  print (json.encode([{name: "fake", description: "A fake", inputSchema: {type: "object"}}])?)
+  exit 0
+}
+let params = json.decode(io.stdin_bytes()?.decode_lossy())?.require(Map[Any])?["params"].require(Map[Any])?
+match records.text(params, "name") ?? "" {
+  "slow" => release("slow")?
+  "fail" => fail("a warning\nsubagent-bridge: Error: first line\nsecond line\n")?
+  "silent" => fail("")?
+  "absent" => fail("subagent-bridge: Error: Unknown tool\n")?
+  else => ()
+}
+let exposed = [name for name in ["1", "2"] if fs.stat(fp"/dev/fd/{name}", follow_symlinks: true)?.mode.bit_and(0o077) != 0].len()
+print (json.encode({
+  name: params["name"], given: json.encode(records.field(params, "arguments"))?, owner: env.get("USR_BRIDGE_OWNER_ID") ?? null,
+  generation: env.get("USR_BRIDGE_OWNER_GENERATION") ?? null, exposed,
+})?)
 """
+const EFFECTS = FAKE + r"""
+let effect = json.decode(io.stdin_bytes()?.decode_lossy())?.require(Map[Any])?
+let crash = records.text(effect, "text") ?? ""
+let admitted = effect["admitted"].require(Map[Any])?
+let id = admitted["command_id"].require(Str)?
+note("calls", "effect")?
+if crash == "crash before" { fail("subagent-bridge: Error: lost\n")? }
+records.append(fp"{effect["journal"].require(Str)?}", admitted)?
+note("effects", id)?
+if crash == "crash after" { fail("subagent-bridge: Error: lost\n")? }
+if crash == "wait" { release("effect")? }
+print (json.encode({receipt: "accepted", command_id: id})?)
+"""
+const REPAIRS = "note(\"calls\", \"repair\")?\n"
 
 let source = p".".resolve()?
 let scratch = fs.tempdir()?
@@ -285,7 +305,7 @@ proc bad_lines_do_not_stop_the_server() -> Result[Unit, Error] {
 proc a_bridge_that_is_off_is_inert() -> Result[Unit, Error] {
   let bare = fresh("bare")
   bridge_checkout.install(source, bare)?
-  for name in ["hybrid.ts", "connect.ts", "owner-effect.ts"] { fp"{bare}/tools/subagent-bridge/src/{name}".remove()? }
+  fp"{bare}/tools/subagent-bridge/src/owner_effect.xsh".remove()?
   for entry in [Inert(enabled: false, extra: {}, text: "subagent-bridge is disabled"), Inert(enabled: true, extra: {USR_DELEGATION: "native"}, text: "USR_DELEGATION=native")] {
     bridge_checkout.set_bridge(bare, entry.enabled)?
     let repository = new_repository()?
@@ -333,10 +353,10 @@ proc the_switch_is_read_at_every_call() -> Result[Unit, Error] {
 proc each_call_runs_the_current_source() -> Result[Unit, Error] {
   let edited = fresh("edited")
   bridge_checkout.install(source, edited)?
-  let program = fp"{edited}/tools/subagent-bridge/src/cli.ts"
+  let program = fp"{edited}/tools/subagent-bridge/src/cli.xsh"
   let server = serve(edited)?
   for word in ["first", "second"] {
-    program.write(f"console.log(JSON.stringify('{word}'))\n")?
+    program.write(f"print \"\\\"{word}\\\"\"\n")?
     xsh_test.same(word, json.encode(works(word, call(server, serial, "worker_status", {session_id: "usrw_1"})?)?)?, f"\"{word}\"")?
     serial += 1
   }
@@ -389,7 +409,7 @@ proc a_stopped_server_finishes_its_calls() -> Result[Unit, Error] {
   Ok()
 }
 
-proc a_call_gets_its_owner_but_not_the_module_path() -> Result[Unit, Error] {
+proc a_call_gets_its_owner() -> Result[Unit, Error] {
   let repository = new_repository()?
   let server = serve(faked)?
   for given in [{cwd: "/no-worktree"}, {}] {
@@ -401,7 +421,6 @@ proc a_call_gets_its_owner_but_not_the_module_path() -> Result[Unit, Error] {
   let id = owners(repository)?[0]
   xsh_test.same("owner", json.get(seen, ["owner"])?.require(Str)?, id)?
   xsh_test.same("generation", json.get(seen, ["generation"])?.require(Str)?, "1")?
-  xsh_test.same("module path", json.encode(json.get(seen, ["modules"])?)?, "null")?
   leave(server)
 }
 
@@ -799,7 +818,7 @@ proc queued_calls_are_dropped() -> Result[Unit, Error] {
       "cancelled" => {
         cancel(server, 124)?
         cancel(server, 125, r""", "reason": "cut \ud83d" """)?
-        wait_for("the odd line", fp"{server.home}/calls", "--bridge-read")?
+        wait_for("the odd line", fp"{server.home}/calls", "repair")?
         time.sleep(300ms)?
         let _ = request(server, 1, "ping")?
       }
@@ -886,7 +905,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "failures-carry-the-reported-message" => failures_carry_the_reported_message()
     "a-slow-call-blocks-nothing" => a_slow_call_blocks_nothing()
     "a-stopped-server-finishes-its-calls" => a_stopped_server_finishes_its_calls()
-    "a-call-gets-its-owner-but-not-the-module-path" => a_call_gets_its_owner_but_not_the_module_path()
+    "a-call-gets-its-owner" => a_call_gets_its_owner()
     "an-owner-serves-only-its-jobs" => an_owner_serves_only_its_jobs()
     "bad-owner-requests-are-refused" => bad_owner_requests_are_refused()
     "a-command-runs-once" => a_command_runs_once()
@@ -911,9 +930,11 @@ proc run_case(name: Str) -> Result[Unit, Error] {
 
 bridge_checkout.install(source, real)?
 bridge_checkout.install(source, faked)?
-fp"{faked}/tools/subagent-bridge/src/cli.ts".rename(to: fp"{faked}/tools/subagent-bridge/src/real-cli.ts")?
-fp"{faked}/tools/subagent-bridge/src/cli.ts".write(CHILD)?
-fp"{faked}/tools/subagent-bridge/src/cli.xsh".write(FRONT)?
+let programs = fp"{faked}/tools/subagent-bridge/src"
+(programs / "cli.xsh").write(CALLS)?
+(programs / "owner_effect.xsh").write(EFFECTS)?
+let repair = (programs / "mcp_repair.xsh").read_text()?
+(programs / "mcp_repair.xsh").write(FAKE + repair.replace("error RepairError = Invalid\n", with: "error RepairError = Invalid\n" + REPAIRS))?
 let cases = if args.len() > 0 { args } else { CASES }
 var failures = 0
 for name in cases {

@@ -12,6 +12,7 @@ const CASES = [
 ]
 const PROBE = r"""use codex_run
 use codex_worker
+use host_admission as admission
 use process_table
 
 type Given = {directory: Str, prompt: Str, model: Str, effort: Str, read_only: Bool, resume: Str?, output: Str?}
@@ -20,7 +21,7 @@ let given = json.decode(args[1])?
 match args[0] {
   "start" => {
     let asked = given.require(Given)?
-    let planned = if let output = asked.output { codex_worker.Planned(output:, errors: f"{output}.err", started_at: "2026-01-02T03:04:05.000Z") } else { null }
+    let planned = if let output = asked.output { admission.Planned(output:, errors: f"{output}.err", started_at: "2026-01-02T03:04:05.000Z") } else { null }
     match codex_worker.start(codex_worker.Request(directory: fp"{asked.directory}", logs: fp"{asked.directory}", prompt: asked.prompt, model: asked.model,
                                                   effort: asked.effort, read_only: asked.read_only, resume: asked.resume, planned:)) {
       Ok(ran) => print (json.encode(ran)?)

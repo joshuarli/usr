@@ -4,7 +4,10 @@ import { join } from "node:path"
 import {
   OPENROUTER_MODEL_ID, OPENROUTER_PROVIDER_ID, OPENROUTER_ROUTING, OPENROUTER_THINKING_LEVEL_MAP,
 } from "./tier-policy.ts"
-import { isRecord } from "./scope.ts"
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+}
 
 export const OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 export const OPENROUTER_PREFLIGHT_TTL_MS = 5 * 60 * 1000

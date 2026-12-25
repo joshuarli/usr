@@ -27,7 +27,7 @@ use provider_access as access
 proc started() -> Result[Int, Error] {
   let output = fp"{args[1]}/one.codex.ndjson"
   let worker = admission.worker(args[2..], admission.leaf_of("codex", output), access.worker_environment()?)?
-  admission.start(worker, fp"{args[1]}", output, fp"{args[1]}/one.stderr", hint: "See the log.")
+  admission.start(worker, fp"{args[1]}", fp"{args[1]}", output:, errors: fp"{args[1]}/one.stderr", hint: "See the log.")
 }
 
 proc attempts(failure: Error, refusals: Int, window_ms: Int, pause_ms: Int) -> Result[Str, Error] {

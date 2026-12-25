@@ -217,7 +217,7 @@ proc check_fx(root: Path) -> Result[Outcome, Error] {
     let gate = if override != "" {
       f"USR_FX_BINARY does not match pinned FX {release.version} binary sha256 {pin.binary_sha256}: {checked.join("; ")}"
     } else {
-      f"no pinned FX {release.version} binary for {target} matched sha256 {pin.binary_sha256} ({checked.join("; ")}); run: TMPDIR=\"$PWD/.work/tmp\" node tools/subagent-bridge/experiment/fx/spike.mjs --setup"
+      f"no pinned FX {release.version} binary for {target} matched sha256 {pin.binary_sha256} ({checked.join("; ")}); run: TMPDIR=\"$PWD/.work/tmp\" sh tools/subagent-bridge/experiment/fx/run-xsh.sh setup.xsh {target}"
     }
     return Ok(Outcome(status: GATED, report: {gate: gate, version: release.version, tag: release.tag, target: target, expected_sha256: pin.binary_sha256}))
   }
