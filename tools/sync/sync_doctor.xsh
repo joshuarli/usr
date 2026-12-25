@@ -399,10 +399,16 @@ proc river_section(ctx: Context, log: Log) -> Result[Log, Error] {
     problem(log, f"River Pilot config.toml differs in {drifted.join(", ")}; run: {RIVER_CLI} act set_config patch:='{RIVER_PATCH}'")
   }
   let environment = if is_file(agent) { agent.read_text()? } else { "" }
+  let tools = f"{ctx.target}/.local/bin"
+  let found_path = rx"<key>PATH</key>\s*<string>([^<]*)</string>".captures(environment)
+  let directories = if found_path.len() == 2 { found_path[1].split(":") } else { UNBOUND_DIRECTORIES }
+  let reachable = if tools in directories { ok(next, "River Pilot daemon PATH has ~/.local/bin") } else {
+    problem(next, f"River Pilot daemon PATH lacks {tools}, so its search tool cannot find rg; run: plutil -replace EnvironmentVariables.PATH -string \"{(directories + [tools]).join(":")}\" {agent}, then reload the ai.river.pilot.daemon LaunchAgent")
+  }
   Ok(if rx"<key>SHELL</key>\s*<string>/bin/zsh</string>".matches(environment) {
-    ok(next, "River Pilot daemon finds tools through zsh")
+    ok(reachable, "River Pilot daemon runs commands through zsh")
   } else {
-    problem(next, f"River Pilot daemon has no SHELL=/bin/zsh, so its tools cannot find rg; run: plutil -replace EnvironmentVariables.SHELL -string /bin/zsh {agent}, then reload the ai.river.pilot.daemon LaunchAgent")
+    problem(reachable, f"River Pilot daemon has no SHELL=/bin/zsh, so its commands cannot load the login PATH; run: plutil -replace EnvironmentVariables.SHELL -string /bin/zsh {agent}, then reload the ai.river.pilot.daemon LaunchAgent")
   })
 }
 
