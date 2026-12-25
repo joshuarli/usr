@@ -18,6 +18,7 @@ const CASES = [
   "the-owner-client-checks-its-flags", "native-sessions-only-observe-and-interrupt", "a-broken-journal-fails-only-its-command",
   "a-held-generation-blocks-only-its-call", "a-lost-scratch-directory-is-not-missed", "every-request-gets-an-answer", "waiting-calls-delay-nothing-else",
   "a-lost-client-loses-no-receipt", "a-burst-for-one-repository-waits-for-places", "queued-calls-are-dropped", "held-calls-are-dropped",
+  "a-killed-server-s-scratch-directories-are-removed",
 ]
 const TOOLS = ["worker_model_check", "worker_start", "worker_status", "worker_resume", "worker_steer", "worker_reply", "worker_handoff", "worker_cancel"]
 const CHILD = r"""import { appendFileSync, existsSync, fstatSync, readFileSync } from "node:fs"
@@ -830,6 +831,24 @@ proc held_calls_are_dropped() -> Result[Unit, Error] {
   unix.close_fd(server.input)
 }
 
+proc a_killed_server_s_scratch_directories_are_removed() -> Result[Unit, Error] {
+  let place = fresh("scratch")
+  let gone = serve(faked)?
+  leave(gone)?
+  let identity = "00000000-0000-4000-8000-000000000001-7"
+  let abandoned = f"subagent-bridge-{gone.child.pid}-{identity}"
+  let kept = [f"subagent-bridge-{process.current_pid()?}-{identity}", f"subagent-bridge-{gone.child.pid}-notes"]
+  for name in kept + [abandoned] {
+    (place / name).mkdir()?
+    (place / name / "out").write("")?
+  }
+  let server = serve(faked, extra: {TMPDIR: place.display()})?
+  let _ = works("call", call(server, 1, "quick")?)?
+  xsh_test.expect(!(place / abandoned).exists()?, "the directory of a dead server is still there")?
+  for name in kept { xsh_test.expect((place / name / "out").exists()?, f"{name} is gone")? }
+  leave(server)
+}
+
 proc a_lost_client_loses_no_receipt() -> Result[Unit, Error] {
   let out = fresh("out")
   fs.mkfifo(out, 0o600)?
@@ -877,6 +896,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "a-burst-for-one-repository-waits-for-places" => a_burst_for_one_repository_waits_for_places()
     "queued-calls-are-dropped" => queued_calls_are_dropped()
     "held-calls-are-dropped" => held_calls_are_dropped()
+    "a-killed-server-s-scratch-directories-are-removed" => a_killed_server_s_scratch_directories_are_removed()
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
   }
 }

@@ -6,6 +6,7 @@ use bridge_access
 use json_record as records
 use lane_git
 use owner_endpoint
+use process_table
 
 error ServerError = Usage | Unavailable
 
@@ -39,6 +40,7 @@ const WOULD_BLOCK = [11, 35]
 const NEWLINE = b"\n"
 const NUL = rx"\x00"
 const SHUTTING_DOWN = "The server is shutting down"
+const SCRATCH_NAME = rx"^subagent-bridge-([0-9]+)-[0-9a-f-]{36}-[0-9]+$"
 
 let source = module.path() ?? p"mcp.xsh"
 let root = source.parent().parent().parent().parent()
@@ -127,12 +129,20 @@ proc temporary() -> Result[Path, Error] {
   if base == "" { Ok(p"/tmp") } else { path.absolute(fp"{base}") }
 }
 
+# A server that was killed while it started a process leaves its private directory.
+proc sweep() {
+  for entry in fs.children(temporary() ?? { |_| return }) ?? { |_| return } {
+    continue when !SCRATCH_NAME.matches(entry.name)
+    if !process_table.exists(SCRATCH_NAME.captures(entry.name)[1].parse_int() ?? 0) { let _ = entry.path.remove() }
+  }
+}
+
 # The private directory only lends its files names; once both ends are open it is gone.
 proc start(argv: List[Str], variables: Map[Bytes], request: Bytes, purpose: Purpose, lane: Lane) -> Result[Unit, Error] {
   serial += 1
   let parent = temporary()?
   parent.mkdir()?
-  let name = f"subagent-bridge-{owner_id}-{serial}"
+  let name = f"subagent-bridge-{process.current_pid()?}-{owner_id}-{serial}"
   with held = fs.open_root(parent)? { held.mkdir(fp"{name}".require()?, mode: 0o700) }?
   let scratch = parent / name
   defer { let _ = scratch.remove() }
@@ -722,6 +732,7 @@ proc main() -> Result[Unit, Error] {
   bridge_access.require_parent()?
   let repositories = repositories_of(args)?
   owner_id = records.uuid()?
+  sweep()
   serve(repositories)
 }
 
