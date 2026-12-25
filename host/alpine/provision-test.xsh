@@ -1441,6 +1441,13 @@ proc auth_key_handling(rig: Rig) -> Result[Unit, Error] {
   same("the key file mode", fp"{seen}.mode".read_text()?.trim(), "-rw-------")?
   expect(!(Path(fp"{seen}.path".read_text()?.trim()).exists() ?? false), "the key file outlived the command")?
   print "ok: tailscale up reads the key from a private file, not argv"
+
+  let logged_out = env (path_with(ts)?) { prov_tasks.tailscale_reminder(keyed)? }?
+  same("the reminder of a logged-out node", logged_out, "Tailscale is logged out. Run: doas tailscale up --ssh")?
+  fake(ts, "tailscale", "echo '{\"BackendState\": \"Running\"}'\n")?
+  let online = env (path_with(ts)?) { prov_tasks.tailscale_reminder(keyed)? }?
+  same("the reminder of a node that is online", online, "")?
+  print "ok: a run ends with the command that logs in to tailscale until the node is"
   Ok()
 }
 

@@ -786,10 +786,15 @@ proc tailscale_apply(c: prov_sys.Context) -> Result[Unit, Error] {
   } else if unix.isatty(2) {
     eprint "home: Tailscale device authorization is required; open the URL printed below"
     if !prov_sys.interactive(c, ["tailscale", "up", "--ssh", "--timeout=120s"])? {
-      eprint "home: Tailscale authorization did not finish; run: doas tailscale up --ssh"
+      eprint "home: Tailscale authorization did not finish"
     }
   }
   Ok()
+}
+
+## What the operator still has to run while the node is logged out, or nothing.
+export proc tailscale_reminder(c: prov_sys.Context) -> Result[Str, Error] {
+  Ok(if tailscale_state(c)? == "NeedsLogin" { "Tailscale is logged out. Run: doas tailscale up --ssh" } else { "" })
 }
 
 proc tailscale_verify(c: prov_sys.Context) -> Result[prov_sys.Probe, Error] {

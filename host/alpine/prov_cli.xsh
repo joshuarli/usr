@@ -232,6 +232,8 @@ export proc apply_with(c: prov_sys.Context, tasks: List[dag.Task], show_all: Boo
   } else {
     print f"home: provisioned desktop. Log out, then log in as {c.user.name} on tty1. Run: doas sh usr/host/alpine/verify.sh"
   }
+  let reminder = if "tailscale" in [t.name for t in tasks] { prov_tasks.tailscale_reminder(c)? } else { "" }
+  if reminder != "" { print f"home: {reminder}" }
   Ok(0)
 }
 
