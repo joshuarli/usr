@@ -235,6 +235,8 @@ Without a local-runtime pair, `sh sync` runs the XSH executor from two checked-i
 
 - `bootstrap/xsh-runtime.lock` pins one raw `xsh` executable per target: `TARGET HTTPS_URL BYTE_COUNT SHA256 SOURCE_REVISION`.
 - `bootstrap/xsh-runtime-portable.lock` pins the same XSH revision built for plain x86-64, as one `x86_64-unknown-linux-musl` row. `xsh-run` takes it when `/proc/cpuinfo` lacks a feature the standard runtime needs (x86-64-v3, ADX, AES, PCLMULQDQ) and then exports `SYNC_CPU=portable`, the only place XSH code learns this; an inherited `SYNC_CPU` is dropped. `SYNC_CPUINFO` names a file to read instead, for tests and for recording another machine's downloads.
+
+  That runtime has no TLS, so `tools/sync/sync_net.xsh` sends its requests through the system curl, with the same limits, credential rules and typed failures. Owned builds need x86-64-v3 too: `sync` installs no tool, agent, bridge or kache there, reports them as `skipped` with the reason in `plan`, `apply` and `doctor`, and refuses one named to `sync tools`.
 - `bootstrap/xsh-library.lock` pins buildlib's XSH modules: one `wheel HTTPS_URL BYTE_COUNT SHA256` row for the laputa-buildlib wheel, which ships them under `buildlib/xsh/`, and one `module NAME SHA256` row per module. It pins laputa-buildlib 0.13.0.
 - `bootstrap/xsh-checker.lock` pins the raw `xsht` executable of the same XSH revision, in the runtime lock's format. Sync does not use it: the `xsht` launcher in `~/.local/bin` runs it through `xsh-run`, which caches it beside the runtime, and `~/.agents/instructions/xsh.md` sends agents to its embedded guide.
 

@@ -42,6 +42,12 @@ const CASES = [
   "HttpsLibraryFetchTests.test_https_fetch_refuses_bad_statuses_bodies_and_redirects",
   "HttpsLibraryFetchTests.test_an_interrupted_library_fetch_stops_the_fetch_and_publishes_nothing",
   "HttpsLibraryFetchTests.test_a_stalled_body_fails_within_the_idle_bound",
+  "HttpsLibraryFetchTests.test_the_system_curl_answers_like_the_runtime_client",
+  "OldCpuTests.test_sync_leaves_out_what_the_cpu_cannot_run_and_says_why",
+  "OldCpuTests.test_absolute_and_relative_https_redirects_are_followed",
+  "OldCpuTests.test_https_fetch_refuses_bad_statuses_bodies_and_redirects",
+  "OldCpuTests.test_an_interrupted_library_fetch_stops_the_fetch_and_publishes_nothing",
+  "OldCpuTests.test_a_stalled_body_fails_within_the_idle_bound",
 ]
 
 type Layout = {
@@ -1077,11 +1083,36 @@ proc run_openssl(layout: Layout, directory: Path, arguments: List[Str]) -> Resul
   Ok()
 }
 
+# The launcher of this layout sees a CPU older than x86-64-v3 and takes the portable lock; sync then downloads through the system curl.
+proc on_old_cpu(layout: Layout) -> Result[Layout, Error] {
+  fp"{layout.checkout}/bootstrap/xsh-runtime-portable.lock".write(layout.runtime_row)?
+  let cpuinfo = fp"{layout.root}/cpuinfo"
+  cpuinfo.write("flags\t\t: fpu sse2 ssse3 sse4_1\n")?
+  script(fp"{layout.bin}/curl", f"#!/bin/sh\nexec '{process.which("curl")?}' \"$@\"\n")?
+  Ok({...layout, env: layout.env.set("SYNC_CPUINFO", cpuinfo.display())})
+}
+
+proc old_cpu_sync(c: xp.Case) -> Result[Unit, Error] {
+  let layout = on_old_cpu(setup(c)?)?
+  xp.same("list", sync_at(c, layout, ["list"], 0)?.out, "")?
+  let refused = sync_at(c, layout, ["tools", "rg", "bun"], 1)?
+  xp.has("tools refusal", refused.err, "this CPU is older than x86-64-v3: Alpine packages provide rg (ripgrep); this CPU is older than x86-64-v3, which these are built for or run on: bun")?
+  for arguments in [["tools", "--json"], ["bridge", "--json"], ["plan", "--json"]] {
+    let report = json.decode(sync_at(c, layout, arguments, 0)?.out)?.require(Map[Any])?
+    let tasks = report.get("tasks")?.require(List[Map[Str]])?
+    let states = [f"{task.get("name")?} {task.get("state")?}" for task in tasks]
+    xp.same_json(arguments[0], states, (if arguments[0] == "plan" { ["links current"] } else { [] }) + ["tools:alpine skipped", "tools:v3 skipped"])?
+    xp.has("Alpine's part", tasks[tasks.len() - 2].get("detail")?, "fd (fd), rg (ripgrep), git (git), python3 (python3), uv (uv), gh (github-cli)")?
+    xp.has("the rest", tasks[tasks.len() - 1].get("detail")?, "claude")?
+  }
+  Ok()
+}
+
 proc setup_https(c: xp.Case, layout: Layout) -> Result[Https, Error] {
   let directory = fp"{c.root}/tls"
   directory.mkdir()?
   fp"{directory}/ca.cnf".write("[req]\ndistinguished_name = dn\nx509_extensions = ca\nprompt = no\n[dn]\nCN = usr test CA\n[ca]\nbasicConstraints = critical,CA:TRUE\nkeyUsage = critical,keyCertSign,cRLSign\nsubjectKeyIdentifier = hash\n")?
-  fp"{directory}/leaf.ext".write("subjectAltName=IP:127.0.0.1\nbasicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=serverAuth\nauthorityKeyIdentifier=keyid\n")?
+  fp"{directory}/leaf.ext".write("subjectAltName=IP:127.0.0.1,DNS:localhost\nbasicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=serverAuth\nauthorityKeyIdentifier=keyid\n")?
   let key = ["genpkey", "-algorithm", "EC", "-pkeyopt", "ec_paramgen_curve:P-256", "-pkeyopt", "ec_param_enc:named_curve"]
   run_openssl(layout, directory, key + ["-out", "ca.key"])?
   run_openssl(layout, directory, key + ["-out", "leaf.key"])?
@@ -1170,13 +1201,12 @@ proc start_stalled(c: xp.Case, https: Https, label: Str) -> Result[Launch, Error
   Ok(started)
 }
 
-proc https_redirects_followed(c: xp.Case) -> Result[Unit, Error] {
+proc https_redirects_followed(c: xp.Case, old_cpu: Bool = false) -> Result[Unit, Error] {
   guard openssl_available()? else {
     print "note: openssl creates the loopback server's test CA; HTTPS case skipped"
     return Ok()
   }
-  let base = setup(c)?
-  let https = setup_https(c, base)?
+  let https = setup_https(c, if old_cpu { on_old_cpu(setup(c)?)? } else { setup(c)? })?
   defer { https.server.cancel(kill_after: 1s) }
   let layout = pin_path(https.layout, https.origin, "/absolute")?
   let _ = sync_at(c, layout, ["list"], 0)?
@@ -1184,13 +1214,12 @@ proc https_redirects_followed(c: xp.Case) -> Result[Unit, Error] {
   Ok()
 }
 
-proc https_bad_responses(c: xp.Case) -> Result[Unit, Error] {
+proc https_bad_responses(c: xp.Case, old_cpu: Bool = false) -> Result[Unit, Error] {
   guard openssl_available()? else {
     print "note: openssl creates the loopback server's test CA; HTTPS case skipped"
     return Ok()
   }
-  let base = setup(c)?
-  let https = setup_https(c, base)?
+  let https = setup_https(c, if old_cpu { on_old_cpu(setup(c)?)? } else { setup(c)? })?
   defer { https.server.cancel(kill_after: 1s) }
   let cases = [
     {path: "/missing", reason: "HTTP status 404"},
@@ -1206,13 +1235,12 @@ proc https_bad_responses(c: xp.Case) -> Result[Unit, Error] {
   Ok()
 }
 
-proc https_interrupted_library_fetch(c: xp.Case) -> Result[Unit, Error] {
+proc https_interrupted_library_fetch(c: xp.Case, old_cpu: Bool = false) -> Result[Unit, Error] {
   guard openssl_available()? else {
     print "note: openssl creates the loopback server's test CA; HTTPS case skipped"
     return Ok()
   }
-  let base = setup(c)?
-  let https = setup_https(c, base)?
+  let https = setup_https(c, if old_cpu { on_old_cpu(setup(c)?)? } else { setup(c)? })?
   defer { https.server.cancel(kill_after: 1s) }
   let pinned = pin_path(https.layout, https.origin, "/stalled")?
   for group in [false, true] {
@@ -1249,13 +1277,12 @@ proc https_interrupted_library_fetch(c: xp.Case) -> Result[Unit, Error] {
   Ok()
 }
 
-proc https_stalled_idle_bound(c: xp.Case) -> Result[Unit, Error] {
+proc https_stalled_idle_bound(c: xp.Case, old_cpu: Bool = false) -> Result[Unit, Error] {
   guard openssl_available()? else {
     print "note: openssl creates the loopback server's test CA; HTTPS case skipped"
     return Ok()
   }
-  let base = setup(c)?
-  let https = setup_https(c, base)?
+  let https = setup_https(c, if old_cpu { on_old_cpu(setup(c)?)? } else { setup(c)? })?
   defer { https.server.cancel(kill_after: 1s) }
   let layout = pin_path(https.layout, https.origin, "/stalled")?
   let started = time.monotonic()?
@@ -1264,6 +1291,34 @@ proc https_stalled_idle_bound(c: xp.Case) -> Result[Unit, Error] {
   xp.expect(elapsed < 90000000000, f"the stalled body took {elapsed} ns, over the 90 s bound")?
   assert_refused(layout, ran, "buildlib XSH library acquisition failed")?
   Ok()
+}
+
+proc transports_agree(c: xp.Case) -> Result[Unit, Error] {
+  guard openssl_available()? else {
+    print "note: openssl creates the loopback server's test CA; HTTPS case skipped"
+    return Ok()
+  }
+  let https = setup_https(c, setup(c)?)?
+  defer { https.server.cancel(kill_after: 1s) }
+  let calls = https.layout.calls
+  script(fp"{https.layout.bin}/curl", f"#!/bin/sh\nprintf '%s\\n' \"$*\" >> '{calls}'\nexec '{process.which("curl")?}' \"$@\"\n")?
+  let limit = f"{https.layout.wheel.len()}"
+  var answers: List[List[Str]] = []
+  for tier in ["", "portable"] {
+    let directory = fp"{c.root}/net-{tier}"
+    directory.mkdir()?
+    let ran = xp.run_script(fp"{xp.source()?}/test_net_driver.xsh", [https.origin, limit, directory.display()], https.layout.env.set("SYNC_CPU", tier), directory)?
+    xp.expect(ran.code == 0, f"transport '{tier}' exited {ran.code}: {ran.err}")?
+    answers = answers.push(ran.out.lines())
+    xp.expect(xp.has_entry(calls) == (tier == "portable"), f"transport '{tier}' used the wrong client")?
+  }
+  for index in range(answers[0].len()) { xp.same("answer", answers[1][index], answers[0][index])? }
+  xp.same_int("answers", answers[1].len(), answers[0].len())?
+  for line in ["get /echo sent: Bearer \"quoted\\secret|usr-sync|-", "get /cross sent: -|usr-sync|-", "download /cross sent: -|usr-sync|-", "get /loop: Redirect", "download /unsized left: no file 0"] {
+    xp.expect(line in answers[1], f"no answer {line}")?
+  }
+  let arguments = calls.read_text()?
+  xp.expect("secret" not in arguments and "://" not in arguments, "a credential or URL reached curl's arguments")
 }
 
 proc dispatch(c: xp.Case) -> Result[Unit, Error] {
@@ -1293,6 +1348,12 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "HttpsLibraryFetchTests.test_https_fetch_refuses_bad_statuses_bodies_and_redirects" => https_bad_responses(c)
     "HttpsLibraryFetchTests.test_an_interrupted_library_fetch_stops_the_fetch_and_publishes_nothing" => https_interrupted_library_fetch(c)
     "HttpsLibraryFetchTests.test_a_stalled_body_fails_within_the_idle_bound" => https_stalled_idle_bound(c)
+    "HttpsLibraryFetchTests.test_the_system_curl_answers_like_the_runtime_client" => transports_agree(c)
+    "OldCpuTests.test_sync_leaves_out_what_the_cpu_cannot_run_and_says_why" => old_cpu_sync(c)
+    "OldCpuTests.test_absolute_and_relative_https_redirects_are_followed" => https_redirects_followed(c, old_cpu: true)
+    "OldCpuTests.test_https_fetch_refuses_bad_statuses_bodies_and_redirects" => https_bad_responses(c, old_cpu: true)
+    "OldCpuTests.test_an_interrupted_library_fetch_stops_the_fetch_and_publishes_nothing" => https_interrupted_library_fetch(c, old_cpu: true)
+    "OldCpuTests.test_a_stalled_body_fails_within_the_idle_bound" => https_stalled_idle_bound(c, old_cpu: true)
     else => xp.fail(f"unknown case: {c.name}")
   }
 }

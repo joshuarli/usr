@@ -5,6 +5,7 @@ use sync_capabilities
 use sync_host
 use sync_inventory
 use sync_locked
+use sync_net
 use sync_ownership
 use sync_uninstall
 
@@ -221,8 +222,18 @@ proc proofs_row(ctx: Context, log: Log) -> Result[Log, Error] {
   Ok(next)
 }
 
+proc alpine_programs_section(ctx: Context, log: Log) -> Result[Log, Error] {
+  let host = sync_inventory.host(ctx.platform, ctx.triple.split("-")[0], ctx.target)?
+  let tools = sync_inventory.default_tools(host, fp"{ctx.root}/host/alpine/tools-server.txt", ctx.switches)?
+  let absent = [program for program in sync_inventory.alpine_programs(tools) if !(process.which(program[0]) is Ok(_))]
+  if absent.len() == 0 { return Ok(ok(log, "the programs Alpine provides for this CPU are installed")) }
+  let packages = [program[1] for program in absent].join(separator: " ")
+  Ok(problem(log, f"programs Alpine provides for this CPU are missing: apk add {packages}"))
+}
+
 proc tools_section(ctx: Context, log: Log, scratch: Path) -> Result[Log, Error] {
   var next = say(log, "default tools:")
+  if sync_net.portable()? { return alpine_programs_section(ctx, next) }
   let listed = sync_command(ctx, ["list"], {}, scratch, "tools", false)?
   if listed.code != 0 {
     return Ok(dump(problem(next, "could not read sync default tools"), listed.err))
@@ -391,6 +402,7 @@ proc capability_section(ctx: Context, log: Log) -> Result[Log, Error] {
 }
 
 proc agent_section(ctx: Context, log: Log) -> Result[Log, Error] {
+  if sync_net.portable()? { return Ok(ok(log, "agent configuration is skipped: no agent runs on this CPU")) }
   var next = say(log, "agent configuration:")
   if is_file(fp"{ctx.root}/tools/sync/bridge_worker.xsh") and bridge_wanted(ctx, "claude") {
     next = worker_section(ctx, next, "Claude", true)?

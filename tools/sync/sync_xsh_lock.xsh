@@ -1,6 +1,7 @@
 ##! Fill the XSH runtime, checker and library locks from published releases: the lock rows, the HTTPS-only fetch they come through and the scan of the buildlib modules that sync imports. xsh_lock.xsh is the command that writes them.
 
 use sync_fetch
+use sync_net
 
 ## A release asset, redirect or wheel that cannot be pinned.
 export error LockError = Refused
@@ -34,8 +35,8 @@ proc online(url: Str) -> Result[Bytes, Error] {
     let authorization = sync_fetch.forge_authorization(target)?
     var headers = [{name: "User-Agent", value: "usr-sync"}]
     if authorization != "" { headers = headers.push({name: "Authorization", value: authorization}) }
-    let response = match net.request({url: target, method: "GET", max_body_bytes: BODY_LIMIT, fail_status: true, redirects: 0,
-                                      redirect_limit: "return", timeout: 120s, headers: headers}) {
+    let response = match sync_net.request({url: target, method: "GET", max_body_bytes: BODY_LIMIT, fail_status: true, redirects: 0,
+                                           redirect_limit: "return", timeout: 120s, headers: headers}) {
       Ok(found) => found
       Err(failure) => { return Err(sync_fetch.forge_failure(failure, target)?) }
     }
