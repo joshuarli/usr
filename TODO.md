@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 261
+Next: 263
 
 ### USR-183 · P2 · XSH sync has no clean live lifecycle on macOS arm64 or Linux arm64
 
@@ -27,6 +27,16 @@ Next: 261
 - **Problem:** From 2026-12-21 to 2026-12-24 one Mac made 6,376 Opus 5.6 calls. Weighted by price, 84% went to context and 16% to output. The average call carried 124,000 tokens. Calls that rewrote more than 40,000 cache tokens took 14%, and calls that only waited took 6%.
 - **Recommendation:** First cut context: hand a coordinator over to a fresh session sooner, batch wake-ups, and load less at the start. Compare `session-inspect cost` for a week before and after. Then run one small trial on about 10 real tickets: Opus at low against medium effort, and Opus working directly in a fresh session against a delegated worker. Record accepted result, weighted tokens, wall time and rework. Change a default only for a clear win. Skip effort levels above medium, a native-workflow comparison and a separate caching study. The trial spends model quota, so agree on its size with the owner first.
 - **Fix with:** none
+- **Effort:** M
+
+### USR-261 · P2 · The FX pilot's root worker with children ends as unknown_or_interrupted
+
+- **Area:** subagent-bridge · FX
+- **Where:** tools/subagent-bridge/experiment/fx/bridge-pilot.mjs:109 (childScenario); src/fx.ts:210,224
+- **Problem:** On Linux x86-64 with FX 0.0.21, `npm run spike:fx -- --local` fails: the root worker that spawns a scout and a writing child makes its edit in scope, then ends with the state `unknown_or_interrupted` and no error text instead of `succeeded`. It fails the same way at usr 15bb8439 (2026-12-25), so the port of the MCP server did not cause it. The scenario passed on FX 0.0.20. The pin moved to 0.0.21 on 2026-12-22, when FX became the first choice for new workers. The FX port (slice 5) comes after the rest of slice 4 and would carry the fault along.
+- **Recommendation:** Read the run's receipt and stderr to see which branch of `fxResult` gave the state, then run the scenario on FX 0.0.20 to tell a changed runtime from an error in the bridge. Report the reason in the status, where `error` is null today.
+- **Acceptance:** `npm run spike:fx -- --local` passes on Linux x86-64.
+- **Fix with:** root-cause
 - **Effort:** M
 
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
@@ -117,6 +127,16 @@ Next: 261
 - **Fix with:** none
 - **Effort:** S
 - **Blocked by:** external: a release of smolrunners-launcher with niceforge d0746d2c
+
+### USR-262 · P3 · The core typecheck of the bridge fails with 11 errors
+
+- **Area:** subagent-bridge · tests
+- **Where:** tools/subagent-bridge/tsconfig.core.json; src/pi-port.ts, src/sdk-worker.ts, src/tier-profile.ts
+- **Problem:** `npm run test:core` stops at its typecheck, so it never reaches `test/core.mjs`. `tsconfig.core.json` clears `paths`, and without them TypeScript finds only the untyped JavaScript of `@earendil-works/pi-coding-agent` and `yaml` (TS7016, and the TS7006 errors that follow). No other check runs this script. It fails the same way at usr 15bb8439. These files stay in TypeScript until slice 6 of the port.
+- **Recommendation:** Decide what the core check proves. If it proves that the core compiles without Pi, exclude the Pi files from `tsconfig.core.json` and make any core import of them an error. Then run it with `npm test`.
+- **Acceptance:** `npm run test:core` passes, and it fails when a core module imports a Pi module.
+- **Fix with:** none
+- **Effort:** S
 
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
 
