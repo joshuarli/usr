@@ -1,4 +1,4 @@
-##! Fail when a tools/sync XSH file has more bare file predicates or chmod calls than its baseline records, or a count fell without the baseline following.
+##! Fail when a tools/sync XSH file has more bare file predicates, chmod calls or direct HTTP calls than its baseline records, or a count fell without the baseline following.
 
 error LintError = Violations | Unavailable
 
@@ -20,6 +20,12 @@ proc rules() -> List[Rule] {
       needles: [".chmod("],
       owner: "tools/sync/sync_ownership.xsh",
       instead: "sync_ownership.set_directory_mode or make_private for a directory, which keep an inherited set-group-ID bit and refuse a symlink",
+    ),
+    Rule(
+      name: "net",
+      needles: ["net.request(", "net.download("],
+      owner: "tools/sync/sync_net.xsh",
+      instead: "sync_net.request or download, because the runtime's HTTP client, plain HTTP included, fails on a CPU older than x86-64-v3",
     ),
   ]
 }
@@ -61,7 +67,7 @@ proc violations(root: Path) -> Result[List[Str], Error] {
   let files = checked_files(root)?
   var found: List[Str] = []
   for name in files {
-    let text = fp"{root}/{name}".read_text()?
+    let text = fp"{root}/{name}".read_text()?.replace("sync_net.", with: "")
     for rule in rules() {
       let key = f"{rule.name} {name}"
       if name == rule.owner {

@@ -184,9 +184,10 @@ export proc poweroff(rig: Rig, guest: vm.Guest) -> Result[Unit, Error] {
   vm.stop(guest)
 }
 
-## Make the share readable at /media/share.
+## Make the share readable at /media/share. It is the second virtio disk, or the first when the install disk is not one.
 export proc mount_share(rig: Rig) -> Result[Unit, Error] {
-  must(rig, "mkdir -p /media/share && mount -t vfat -o ro /dev/vdb1 /media/share")
+  let disk = if rig.config.target.block_device == "ide-hd" { "vda" } else { "vdb" }
+  must(rig, f"mkdir -p /media/share && mount -t vfat -o ro /dev/{disk}1 /media/share")
 }
 
 ## The install boot: pipe the public bootstrap itself from the share drive,

@@ -24,8 +24,9 @@ export proc prepare_vars_store(firmware: vm.Firmware?, work: Path) -> Result[Pat
 
 ## The full QEMU argv for one boot: install disk, share drive, serial console
 ## socket and log, QMP socket, headless display. Without FIRMWARE the machine
-## starts from its BIOS. NIC describes the network
-## card; extra devices and drives go last.
+## starts from its BIOS. The target's block device "ide-hd" puts the install disk
+## on the machine's own disk controller, and every other one on virtio. NIC
+## describes the network card; extra devices and drives go last.
 export proc qemu_command_argv(
   config: vm.QemuConfig,
   firmware: vm.Firmware?,
@@ -39,7 +40,8 @@ export proc qemu_command_argv(
   extra: List[Str],
 ) -> Result[List[Str], Error] {
   let target = config.target
-  let cpu = if target.arch == "x86_64" and !("+invtsc" in target.cpu) { f"{target.cpu},+invtsc" } else { target.cpu }
+  let cpu = if target.arch == "x86_64" and target.cpu in ["host", "max"] { f"{target.cpu},+invtsc" } else { target.cpu }
+  let disk_bus = if target.block_device == "ide-hd" { "ide" } else { "virtio" }
   let serial = vm.console_argv(serial_socket, console_log)?
   let uefi = if let found = firmware {
     ["-drive", f"if=pflash,format=raw,unit=0,readonly=on,file={vm.qemu_option_value(found.code.display())}",
@@ -53,7 +55,7 @@ export proc qemu_command_argv(
     "-m", "4096",
     "-smp", "4",
     @uefi,
-    "-drive", f"file={disk},if=virtio",
+    "-drive", f"file={disk},if={disk_bus}",
     "-drive", f"file=fat:ro:{share},format=raw,if=virtio,readonly=on",
     "-nic", nic,
     "-display", "none",

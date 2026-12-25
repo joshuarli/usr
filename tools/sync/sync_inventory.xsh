@@ -1,5 +1,7 @@
 ##! Select sync's tool inventory and prerequisite closure exactly as Python sync does.
 
+use sync_report
+
 const NODE_RUNTIME_TOOLS = ["cf", "pi", "dsh"]
 const ALWAYS_DECLARED = ["uv", "nodejs", "claude", "opencode", "pi"]
 const CLI_HARNESSES = [
@@ -12,6 +14,9 @@ const TOOL_EXECUTABLES = [
   ["lz", "less"], ["ghostty", "ghostty-custom"], ["ghostty-custom", "ghostty-custom"], ["player", "player"],
   ["antigravity", "agy"], ["bctl", "bctl"], ["ssh", "ssh"], ["gluon", "meson", "ninja", "gluon-build"],
 ]
+## What a CPU older than x86-64-v3 runs instead of an owned build: Alpine's package, for plain x86-64, and the program it installs.
+export const ALPINE_TOOLS = [["fd", "fd", "fd"], ["rg", "ripgrep", "rg"], ["git", "git", "git"], ["python3", "python3", "python3"], ["uv", "uv", "uv"],
+                      ["gh", "github-cli", "gh"], ["shuck", "shellcheck", "shellcheck"], ["lz", "less", "less"]]
 const DESKTOP_HOSTS = [["darwin", "aarch64"], ["linux", "x86_64"], ["linux", "aarch64"]]
 
 ## The host facts that select the default tool profile.
@@ -111,6 +116,28 @@ export proc default_tools(host: Host, server_tools: Path, switches: Map[Bool]) -
     if install_enabled(tool, switches)? { enabled = enabled.push(tool) }
   }
   Ok(enabled)
+}
+
+## The programs Alpine's packages provide in place of `tools` on a CPU older than x86-64-v3, each with its package.
+export pure alpine_programs(tools: List[Str]) -> List[List[Str]] {
+  [[row[2], row[1]] for row in ALPINE_TOOLS if row[0] in tools]
+}
+
+## What sync leaves out on a CPU older than x86-64-v3 of the `tools` it would install elsewhere, and why.
+export pure left_out(tools: List[Str]) -> List[sync_report.TaskLine] {
+  let packaged = [row for row in ALPINE_TOOLS if row[0] in tools]
+  let named = [row[0] for row in packaged]
+  let rest = [tool for tool in tools if tool not in named]
+  let because = "this CPU is older than x86-64-v3"
+  var lines: List[sync_report.TaskLine] = []
+  if named.len() > 0 {
+    let sources = [f"{row[0]} ({row[1]})" for row in packaged].join(separator: ", ")
+    lines = lines.push(sync_report.TaskLine(name: "tools:alpine", state: "skipped", detail: f"{because}: Alpine packages provide {sources}"))
+  }
+  if rest.len() > 0 {
+    lines = lines.push(sync_report.TaskLine(name: "tools:v3", state: "skipped", detail: f"{because}, which these are built for or run on: {rest.join(separator: ", ")}"))
+  }
+  lines
 }
 
 ## Whether a path is an executable file after following links.

@@ -1,6 +1,7 @@
 ##! Fill the XSH runtime, checker and library locks from published releases: the lock rows, the HTTPS-only fetch they come through and the scan of the buildlib modules that sync imports. xsh_lock.xsh is the command that writes them.
 
 use sync_fetch
+use sync_net
 
 ## A release asset, redirect or wheel that cannot be pinned.
 export error LockError = Refused
@@ -34,8 +35,8 @@ proc online(url: Str) -> Result[Bytes, Error] {
     let authorization = sync_fetch.forge_authorization(target)?
     var headers = [{name: "User-Agent", value: "usr-sync"}]
     if authorization != "" { headers = headers.push({name: "Authorization", value: authorization}) }
-    let response = match net.request({url: target, method: "GET", max_body_bytes: BODY_LIMIT, fail_status: true, redirects: 0,
-                                      redirect_limit: "return", timeout: 120s, headers: headers}) {
+    let response = match sync_net.request({url: target, method: "GET", max_body_bytes: BODY_LIMIT, fail_status: true, redirects: 0,
+                                           redirect_limit: "return", timeout: 120s, headers: headers}) {
       Ok(found) => found
       Err(failure) => { return Err(sync_fetch.forge_failure(failure, target)?) }
     }
@@ -60,20 +61,46 @@ export proc fetch(url: Str) -> Result[Bytes, Error] {
 ## The raw executables an XSH release publishes that usr pins.
 export enum Product: Str { Runtime = "xsh", Checker = "xsht" }
 
+proc asset_row(target: Str, release: Str, name: Str, revision: Str) -> Result[Str, Error] {
+  let url = f"{RUNTIME_RELEASES}/{release}/{name}"
+  let body = fetch(url)?
+  let digest = hash.sha256(body).hex()
+  return Err(refused(f"{name} is empty")) when body.is_empty()
+  return Err(refused(f"{name} does not match its .sha256 sidecar")) when fetch(url + ".sha256")?.utf8()? != f"{digest}  {name}\n"
+  Ok(f"{target} {url} {body.len()} {digest} {revision}")
+}
+
 ## The lock rows pinning every target's raw asset of product in the release tag, each checked against its .sha256 sidecar.
 export proc product_rows(product: Product, tag: Str) -> Result[List[Str], Error] {
   return Err(refused(f"not an XSH release tag: {tag}")) when !regex.compile("^release-[0-9a-f]{40}$")?.matches(tag)
+  let revision = tag.replace("release-", with: "")
   var rows: List[Str] = []
-  for index in range(TARGETS.len()) {
-    let name = f"{product}-{tag}-{SUFFIXES[index]}"
-    let url = f"{RUNTIME_RELEASES}/{tag}/{name}"
-    let body = fetch(url)?
-    let digest = hash.sha256(body).hex()
-    return Err(refused(f"{name} is empty")) when body.is_empty()
-    return Err(refused(f"{name} does not match its .sha256 sidecar")) when fetch(url + ".sha256")?.utf8()? != f"{digest}  {name}\n"
-    rows = rows.push(f"{TARGETS[index]} {url} {body.len()} {digest} " + tag.replace("release-", with: ""))
-  }
+  for index in range(TARGETS.len()) { rows = rows.push(asset_row(TARGETS[index], tag, f"{product}-{tag}-{SUFFIXES[index]}", revision)?) }
   Ok(rows)
+}
+
+## The lock beside the runtime lock that pins the same XSH revision built for plain x86-64. While it exists, both move together.
+export pure portable_lock(lock: Path) -> Path {
+  fp"{lock.parent()}/{lock.name().replace(".lock", with: "")}-portable.lock"
+}
+
+## The one row pinning the plain x86-64 runtime published for the release tag, which has its own release portable-REVISION.
+export proc portable_row(tag: Str) -> Result[Str, Error] {
+  return Err(refused(f"not an XSH release tag: {tag}")) when !regex.compile("^release-[0-9a-f]{40}$")?.matches(tag)
+  let revision = tag.replace("release-", with: "")
+  match asset_row("x86_64-unknown-linux-musl", f"portable-{revision}", f"xsh-portable-{revision}-x86_64-linux-musl", revision) {
+    Ok(row) => Ok(row)
+    Err(failure) => Err(refused(f"cannot pin a portable runtime for {tag}: {failure.message}; publish portable-{revision} first, or delete the portable lock to drop CPUs older than x86-64-v3"))
+  }
+}
+
+## The XSH revision a runtime lock pins for x86_64 Linux.
+export proc x86_revision(lock: Path) -> Result[Str, Error] {
+  for line in lock.read_text()?.lines() {
+    let fields = line.fields()
+    return Ok(fields[4]) when fields.len() == 5 and fields[0] == "x86_64-unknown-linux-musl"
+  }
+  Err(refused(f"{lock} pins no x86_64 Linux runtime"))
 }
 
 proc use_lines(text: Str) -> List[Str] {

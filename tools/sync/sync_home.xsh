@@ -83,6 +83,11 @@ export proc default_goals(shape: Shape, profile: Str, tools: List[Str], rustup: 
   Ok(goals)
 }
 
+## The goals of `apply`, `plan` and `doctor` on a CPU older than x86-64-v3, which runs no owned tool, agent, bridge or kache.
+export pure portable_goals(shape: Shape) -> List[Str] {
+  if shape.alpine { ["links", "host:alpine"] } else { ["links"] }
+}
+
 ## The goals of `tools`: the chosen tools, plus pi-auth when Pi uses the default agent directory with opencode-go.
 export proc tools_goals(switches: Map[Bool], chosen: List[Str], agent_dir: Str) -> Result[List[Str], Error] {
   var goals = [f"tool:{name}" for name in chosen]

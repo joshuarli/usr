@@ -368,6 +368,16 @@ starts the desktop.
 | XF86AudioLowerVolume, XF86AudioRaiseVolume | volume down, up |
 | Super+Escape | quit dwl |
 
+### A CPU older than x86-64-v3
+
+`bootstrap/xsh-run` finds such a CPU by its features; there is nothing to set. The
+server and desktop installs then leave out ctrs, the sync tools and their mold link,
+ghostty-custom, helium and the agent bridge, and `plan`, `apply` and `verify` list each as
+`skipped` with the reason. `packages-portable.txt` adds Alpine's builds of the shell tools
+that sync would install, without `jaq`, which only edge testing has. Logins start bash with
+ish's aliases instead of ish, and `$EDITOR` is vi. On the desktop, foot takes ghostty-custom's
+place and name.
+
 ## Performance
 
 Each setting below is applied by its own task and checked by `verify.sh`.
@@ -556,6 +566,31 @@ on KVM for a pull request that changes any input of the journey, and weekly for
 upstream package changes. When `CI` is set the journey is always fresh and
 refuses `--from`; the helper tests fail if the workflow stops watching a journey
 input, stops passing `--fresh`, or caches a checkpoint.
+
+### An emulated ThinkPad X200
+
+`sh tests/vm-x200.sh` proves that the public setup command works on a processor older
+than x86-64-v3. It is opt-in: run it by hand after a change to setup, the provisioner, sync
+or the XSH pin that such a machine could notice. No hook, default check or CI job runs it.
+
+It emulates a Core 2 Duo with 2 CPUs, 4 GiB, a BIOS and a SATA disk, without KVM, installs
+the stable Alpine release on ext4 as `setup-alpine` does by default, and logs in on the
+console. There it runs the command from [Provision](#2-provision), and answers and restarts
+as a person would: the `doas` password, the disk to convert, and `server`. It has no Tailscale or
+GitHub account, so it lets the first wait run out and breaks off the second. It restarts, and
+runs setup again with the messages in a file, which must end well and change nothing. Then it
+uses the shell, the tools, SSH in both directions, a clone and the commit hook, runs
+`verify.sh`, `sh sync` twice and `sh sync doctor`, and starts once more without a network to
+sync there. An instruction that
+the processor lacks fails the run, and so does a file of a tool that such a machine leaves out.
+
+By default everything comes from what is published. `--revision HEAD` tests the committed
+checkout instead. `--keep` keeps the disk of each stage in `.work/x200`, and
+`--from STAGE` and `--until STAGE` run part of the journey on them. The result line names the log.
+On threadripper a run took 27 minutes, and the kept disks take 6 GiB.
+
+It cannot show the laptop's firmware, Wi-Fi, graphics, suspend, heat or real speed, and it does
+not provision a desktop.
 
 ## Build a disk
 

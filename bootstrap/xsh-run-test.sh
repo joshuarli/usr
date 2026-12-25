@@ -15,7 +15,7 @@ spawn_shim() {
     else
         tool=$(PATH=$orig_path; command -v "$1") || return 0
     fi
-    printf '%s\n' '#!/bin/sh' "printf '%s\\n' $1 >> \"\$SPAWN_LOG\"" "exec $tool \"\$@\"" > "$work/bin/$1"
+    printf '%s\n' '#!/bin/sh' "printf '%s\\n' $1 >> \"\$SPAWN_LOG\"" "PATH='$orig_path' exec $tool \"\$@\"" > "$work/bin/$1"
     chmod 700 "$work/bin/$1"
 }
 for tool in ls find cmp id mkdir wc stat mktemp; do spawn_shim "$tool"; done
@@ -236,6 +236,79 @@ tamper_stamp "$stamped_digest $stamped_size $stamped_rest/"
 tamper_stamp "$stamped_digest $stamped_size"
 tamper_stamp ''
 printf 'xsh-run stamp tests passed\n'
+
+# Each asset prints its name and the SYNC_CPU it was given.
+mkdir "$work/cpu"
+cpu_asset() {
+    printf '%s\n' '#!/bin/sh' "[ \"\${1:-}\" = --startup ] || printf '%s %s\\n' $1 \"\${SYNC_CPU-unset}\"" > "$work/cpu/$1"
+    chmod 700 "$work/cpu/$1"
+    cpu_size=$(wc -c < "$work/cpu/$1")
+    cpu_sum=$(sha256sum < "$work/cpu/$1")
+    cpu_digest=${cpu_sum%% *}
+    row "$((cpu_size + 0))" "$cpu_digest" > "$work/cpu/$2"
+}
+cpu_asset standard runtime.lock
+standard_digest=$cpu_digest
+cpu_asset portable runtime-portable.lock
+portable_digest=$cpu_digest
+baseline='fpu vme de pse tsc msr pae mce cx8 apic sep cmov pat clflush mmx fxsr sse sse2 ht syscall nx lm'
+printf 'processor\t: 0\nmodel name\t: P8600\nflags\t\t: %s\nvmx flags\t: avx avx2\n' "$baseline pni ssse3 cx16 sse4_1 xsave lahf_lm" > "$work/cpu/penryn"
+modern="$baseline pni ssse3 cx16 sse4_1 sse4_2 popcnt lahf_lm avx avx2 bmi1 bmi2 f16c fma abm movbe xsave adx aes"
+printf 'processor\t: 0\nflags\t\t: %s pclmulqdq\n' "$modern" > "$work/cpu/modern"
+printf 'processor\t: 0\nflags\t\t: %s\n' "$modern" > "$work/cpu/no-pclmulqdq"
+printf 'processor\t: 0\n' > "$work/cpu/flagless"
+run_cpu() {
+    case "$shell" in
+        'busybox sh') set -- "$@" busybox sh ;;
+        'bash --posix') set -- "$@" bash --posix ;;
+        *) set -- "$@" "$shell" ;;
+    esac
+    asset=$1 cpuinfo=$2
+    shift 2
+    SYNC_XSH_CACHE=$work/cpu/cache SYNC_XSH_ASSET=$work/cpu/$asset SYNC_CPUINFO=${cpuinfo:+$work/cpu/$cpuinfo} SYNC_CPU=inherited \
+        "$@" "$root/bootstrap/xsh-run" "$target" "$work/cpu/runtime.lock" ignored
+}
+expect_cpu() {
+    said=$(run_cpu "$1" "$2")
+    [ "$said" = "$3" ] || { printf 'xsh-run with CPU %s: want %s, got %s\n' "${2:-of this host}" "$3" "$said" >&2; exit 1; }
+}
+refuse_cpu() {
+    if run_cpu "$1" "$2" > /dev/null 2> "$work/cpu/refusal"; then
+        printf 'xsh-run with CPU %s was not refused\n' "$2" >&2
+        exit 1
+    fi
+    refusal=$(cat "$work/cpu/refusal")
+    case "$refusal" in *"$3"*) ;; *) printf 'want %s, got %s\n' "$3" "$refusal" >&2; exit 1 ;; esac
+}
+one_ls() {
+    : > "$SPAWN_LOG"
+    expect_cpu "$@"
+    { read -r first && ! read -r _; } < "$SPAWN_LOG" && [ "$first" = ls ]
+}
+expect_cpu standard modern 'standard unset'
+[ ! -e "$work/cpu/cache/$portable_digest" ]
+one_ls standard '' 'standard unset'
+one_ls standard modern 'standard unset'
+# The standard runtime cached above does not stop a CPU that cannot run it from getting the other.
+expect_cpu portable penryn 'portable portable'
+one_ls portable penryn 'portable portable'
+expect_cpu portable no-pclmulqdq 'portable portable'
+one_ls standard '' 'standard unset'
+refuse_cpu portable flagless 'no CPU flags in SYNC_CPUINFO'
+refuse_cpu portable absent 'no CPU flags in SYNC_CPUINFO'
+printf x >> "$work/cpu/cache/$portable_digest"
+refuse_cpu portable penryn 'corrupt cached runtime'
+rm "$work/cpu/cache/$portable_digest"
+refuse_cpu standard penryn 'runtime size or SHA-256 mismatch'
+[ ! -e "$work/cpu/cache/$portable_digest" ] && [ -e "$work/cpu/cache/$standard_digest" ]
+mv "$work/cpu/runtime-portable.lock" "$work/cpu/kept"
+refuse_cpu portable penryn 'this CPU lacks popcnt sse4_2 avx avx2 bmi1 bmi2 f16c fma abm movbe adx aes pclmulqdq, which the standard runtime needs'
+refuse_cpu portable no-pclmulqdq "this CPU lacks pclmulqdq, which the standard runtime needs, and there is no $work/cpu/runtime-portable.lock"
+expect_cpu standard modern 'standard unset'
+mv "$work/cpu/kept" "$work/cpu/runtime-portable.lock"
+printf 'aarch64-unknown-linux-musl https://example.com/xsh 1 %s %040d\n' "$portable_digest" 0 > "$work/cpu/runtime-portable.lock"
+refuse_cpu portable penryn 'no runtime pinned for x86_64-unknown-linux-musl'
+printf 'xsh-run CPU tests passed\n'
 
 # Forge routing for the pinned runtime fetch: GH_HOST rewrites owned github.com URLs
 # and selects the enterprise token, while GitHub defaults and third parties stay unchanged.

@@ -3,6 +3,7 @@ use prov_cli
 use prov_ctrs
 use prov_sys
 use prov_tasks
+use sync_inventory
 use tuning
 
 error TestError = Failed
@@ -134,6 +135,36 @@ proc graph_shape(rig: Rig) -> Result[Unit, Error] {
   expect("amd-ucode" in specs and "intel-ucode" in specs, "microcode must ship for both x86 vendors")?
   expect("amd-ucode" not in prov_sys.packages(context(rig, rig.scratch, "server", "aarch64")?)?, "aarch64 must not install amd-ucode")?
   print "ok: microcode ships for both x86 vendors"
+  Ok()
+}
+
+# A CPU older than x86-64-v3, as bootstrap/xsh-run reports it.
+proc portable_graph(rig: Rig) -> Result[Unit, Error] {
+  let old: Map[Str] = {SYNC_CPU: "portable"}
+  for case in [
+    {mode: "server", dropped: ["ctrs", "mold-link", "tools"], added: []},
+    {mode: "desktop", dropped: ["ctrs", "mold-link", "tools", "ghostty", "helium", "bridge"], added: ["terminal"]},
+    {mode: "control-plane", dropped: [], added: []},
+  ] {
+    let c = context(rig, rig.scratch, case.mode, "x86_64")?
+    let usual = graph_names(rig, case.mode, "x86_64")?
+    let names = env (old) { graph_names(rig, case.mode, "x86_64")? }?
+    same_list(f"the {case.mode} tasks an old CPU drops", [name for name in usual if name not in names] |> sort(), case.dropped |> sort())?
+    same_list(f"the {case.mode} tasks an old CPU adds", [name for name in names if name not in usual], case.added)?
+    let named = env (old) { prov_tasks.left_out(c)? }?
+    same_list(f"the {case.mode} skipped lines", [line.name for line in named if line.state == "skipped"], case.dropped)?
+    expect(prov_tasks.left_out(c)?.is_empty(), "a modern CPU leaves nothing out")?
+  }
+  let c = context(rig, rig.scratch, "desktop", "x86_64")?
+  let tasks = env (old) { prov_tasks.graph(c)? }?
+  let desktop = [t for t in tasks if t.name == "desktop-packages"][0]
+  expect(desktop.kind == "apk" and "foot" in desktop.items, "an old CPU's desktop must install foot, not remove it")?
+  let packages = [t for t in tasks if t.name == "packages"][0].items
+  for row in sync_inventory.ALPINE_TOOLS {
+    expect(row[1] in packages, f"sync leaves {row[0]} to the Alpine package {row[1]}, which no list installs")?
+  }
+  expect("ripgrep" not in prov_sys.packages(c)?, "a modern CPU gets ripgrep from sync")?
+  print "ok: a CPU older than x86-64-v3 drops what it cannot run, names it, and installs what sync leaves to Alpine"
   Ok()
 }
 
@@ -472,6 +503,12 @@ proc desktop_checks(rig: Rig) -> Result[Unit, Error] {
     expect(available == (id == "0x8086"), f"intel-dri capability for GPU vendor {id}")?
   }
   print "ok: VA-API decode is capability-gated on an Intel GPU"
+
+  fake(box, "su", "exit 0\n")?
+  let old = env (merged(path_with(box)?, {SYNC_CPU: "portable"})) { [check.label for check in prov_tasks.checks(desktop)?] }?
+  let absent = [label for label in old if "ghostty" in label or "helium" in label or "VA-API" in label]
+  expect(absent.is_empty() and "foot installed" in old and "gh installed" in old, f"an old CPU verifies {old.join(", ")}")?
+  print "ok: an old CPU verifies the packages that replace what it leaves out"
   Ok()
 }
 
@@ -1404,6 +1441,13 @@ proc auth_key_handling(rig: Rig) -> Result[Unit, Error] {
   same("the key file mode", fp"{seen}.mode".read_text()?.trim(), "-rw-------")?
   expect(!(Path(fp"{seen}.path".read_text()?.trim()).exists() ?? false), "the key file outlived the command")?
   print "ok: tailscale up reads the key from a private file, not argv"
+
+  let logged_out = env (path_with(ts)?) { prov_tasks.tailscale_reminder(keyed)? }?
+  same("the reminder of a logged-out node", logged_out, "Tailscale is logged out. Run: doas tailscale up --ssh")?
+  fake(ts, "tailscale", "echo '{\"BackendState\": \"Running\"}'\n")?
+  let online = env (path_with(ts)?) { prov_tasks.tailscale_reminder(keyed)? }?
+  same("the reminder of a node that is online", online, "")?
+  print "ok: a run ends with the command that logs in to tailscale until the node is"
   Ok()
 }
 
@@ -1515,6 +1559,7 @@ proc suite(rig: Rig) -> Result[List[Str], Error] {
   fp"{rig.scratch}".mkdir(parents: true)?
   var failed: List[Str] = []
   failed = note(failed, "graph shape", graph_shape(rig))
+  failed = note(failed, "old CPU graph", portable_graph(rig))
   failed = note(failed, "graph order", graph_order_matches_graphlib(rig))
   failed = note(failed, "failed probe", failed_probe_is_a_failed_check(rig))
   failed = note(failed, "checkout preflight", recognizes_a_checkout(rig))

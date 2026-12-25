@@ -259,6 +259,7 @@ key_upload() {
         export USER_NAME=josh LOG="$tmp/gh.log" HOME="$tmp/ghhome"
         uname() { printf 'Linux\n'; }
         . "$tmp/setup-lib.sh"
+        PATH=$tmp/packages:$PATH
         id() { if [ "${1:-}" = -u ]; then printf '%s\n' "$FAKE_UID"; else command id "$@"; fi; }
         getent() { printf 'josh:x:%s:%s::%s:/bin/sh\n' "$(command id -u)" "$(command id -g)" "$tmp/ghhome"; }
         su() {
@@ -297,6 +298,12 @@ status=0
 key_upload FAKE_UID=1 GH_TOKEN=good-token || status=$?
 [ "$status" -ne 0 ] || fail 'a skipped upload with GH_TOKEN set exited 0'
 ! uploaded || fail 'a foreign-account run registered the key'
+
+mkdir "$tmp/packages"
+mv "$tmp/ghhome/.local/bin/gh" "$tmp/packages/gh"
+status=0
+key_upload FAKE_UID=0 GH_TOKEN=good-token || status=$?
+[ "$status" -eq 0 ] && uploaded || fail "a host with Alpine's gh did not register the key: $(cat "$tmp/key.out")"
 
 os_id=
 if [ -r /etc/os-release ]; then

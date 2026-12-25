@@ -29,29 +29,32 @@ forge_host_is_valid() {
 target=$1
 lock=$2
 shift 2
-url='' size='' digest='' revision=''
-while read -r row_target row_url row_size row_digest row_revision extra || [ -n "$row_target" ]; do
-    [ -z "$extra" ] || fail 'invalid runtime lock record'
-    case "$row_target" in
-        aarch64-apple-darwin|aarch64-unknown-linux-musl|x86_64-unknown-linux-musl) ;;
-        *) fail "unknown target in runtime lock: $row_target" ;;
-    esac
-    case "$row_url" in https://?*) ;; *) fail 'runtime URL must use HTTPS' ;; esac
-    case "$row_size" in ''|0|0*|*[!0-9]*) fail 'invalid runtime size' ;; esac
-    [ "${#row_digest}" -eq 64 ] || fail 'invalid runtime SHA-256'
-    case "$row_digest" in *[!0-9a-f]*) fail 'invalid runtime SHA-256' ;; esac
-    [ "${#row_revision}" -eq 40 ] || fail 'invalid runtime source revision'
-    case "$row_revision" in *[!0-9a-f]*) fail 'invalid runtime source revision' ;; esac
-    if [ "$row_target" = "$target" ]; then
-        [ -z "$url" ] || fail "duplicate runtime for $target"
-        url=$row_url size=$row_size digest=$row_digest revision=$row_revision
-    fi
-done < "$lock"
-[ -n "$revision" ] || fail "no runtime pinned for $target in $lock"
 cache=${SYNC_XSH_CACHE:-${XDG_CACHE_HOME:-${HOME:?HOME is required}/.cache}/usr-xsh}
 case "$cache" in /*) ;; *) fail 'runtime cache must be an absolute path' ;; esac
-product=$cache/$digest
-stamp=$product.stamp
+read_lock() {
+    url='' size='' digest='' revision=''
+    while read -r row_target row_url row_size row_digest row_revision extra || [ -n "$row_target" ]; do
+        [ -z "$extra" ] || fail 'invalid runtime lock record'
+        case "$row_target" in
+            aarch64-apple-darwin|aarch64-unknown-linux-musl|x86_64-unknown-linux-musl) ;;
+            *) fail "unknown target in runtime lock: $row_target" ;;
+        esac
+        case "$row_url" in https://?*) ;; *) fail 'runtime URL must use HTTPS' ;; esac
+        case "$row_size" in ''|0|0*|*[!0-9]*) fail 'invalid runtime size' ;; esac
+        [ "${#row_digest}" -eq 64 ] || fail 'invalid runtime SHA-256'
+        case "$row_digest" in *[!0-9a-f]*) fail 'invalid runtime SHA-256' ;; esac
+        [ "${#row_revision}" -eq 40 ] || fail 'invalid runtime source revision'
+        case "$row_revision" in *[!0-9a-f]*) fail 'invalid runtime source revision' ;; esac
+        if [ "$row_target" = "$target" ]; then
+            [ -z "$url" ] || fail "duplicate runtime for $target"
+            url=$row_url size=$row_size digest=$row_digest revision=$row_revision
+        fi
+    done < "$1"
+    [ -n "$revision" ] || fail "no runtime pinned for $target in $1"
+    product=$cache/$digest
+    stamp=$product.stamp
+}
+read_lock "$lock"
 # Warm launch: shell builtins and one ls, no hash and no other process. It accepts only what
 # the full check below would, so any doubt (an unsupported test operator, a changed file, a
 # stale or odd stamp) falls through to that check. The stamp must be strictly newer than the
@@ -70,7 +73,7 @@ warm() {
         ! IFS= read -r more && [ -z "$more" ] || return 1
     } < "$stamp"
     listing=$(LC_ALL=C ls -ilnd -- "$cache" "$product" "$stamp") || return 1
-    seen=''
+    seen='' first=''
     while read -r inode mode links owner group bytes month day year name; do
         case "$inode:$links" in *[!0-9:]*|:*|*:) return 1 ;; esac
         case "$name" in
@@ -83,7 +86,7 @@ warm() {
         [ "$name" = "$stamp" ] || case "$mode" in ?????w*|????????w*) return 1 ;; esac
         case "$seen" in *"|$name|"*) return 1 ;; esac
         seen="$seen|$name|"
-        [ -n "${first:-}" ] || first=$owner
+        [ -n "$first" ] || first=$owner
         [ "$owner" = "$first" ] || return 1
     done <<EOF
 $listing
@@ -95,7 +98,35 @@ EOF
     [ "$stamped_digest" = "$digest" ] && [ "$stamped_size" = "$size" ] || return 1
     [ "$inode $mode $links $owner $group $bytes $month $day $year $name" = "$current" ]
 }
-first=''
+# The standard x86_64 runtime needs x86-64-v3 (its /proc/cpuinfo names, with pni for SSE3 and abm
+# for LZCNT) and the ADX, AES and PCLMULQDQ its cryptography uses.
+missing_features() {
+    cpuinfo=${SYNC_CPUINFO:-/proc/cpuinfo} flags='' missing=''
+    if [ -r "$cpuinfo" ]; then
+        while IFS=: read -r field value; do
+            case "$field" in flags*) flags="$value "; break ;; esac
+        done < "$cpuinfo"
+    fi
+    if [ -z "$flags" ]; then
+        [ -z "${SYNC_CPUINFO:-}" ] || fail "no CPU flags in SYNC_CPUINFO: $cpuinfo"
+        return 0
+    fi
+    for feature in cx16 lahf_lm popcnt pni ssse3 sse4_1 sse4_2 avx avx2 bmi1 bmi2 f16c fma abm movbe xsave adx aes pclmulqdq; do
+        case "$flags" in *" $feature "*) ;; *) missing="$missing $feature" ;; esac
+    done
+}
+# A stamped standard runtime has already run here, so only a miss, or SYNC_CPUINFO, asks about the
+# CPU. SYNC_CPU=portable tells the program which runtime was chosen; an inherited value is dropped.
+unset SYNC_CPU
+if [ -z "${SYNC_CPUINFO:-}" ] && warm 2>/dev/null; then exec "$product" "$@"; fi
+missing=''
+[ "$target" != x86_64-unknown-linux-musl ] || missing_features
+if [ -n "$missing" ]; then
+    portable=${lock%.lock}-portable.lock
+    [ -f "$portable" ] || fail "this CPU lacks$missing, which the standard runtime needs, and there is no $portable"
+    export SYNC_CPU=portable
+    read_lock "$portable"
+fi
 if warm 2>/dev/null; then exec "$product" "$@"; fi
 command -v sha256sum >/dev/null 2>&1 || fail 'need sha256sum'
 checksum() { sha256sum < "$1"; }
