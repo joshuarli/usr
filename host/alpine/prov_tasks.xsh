@@ -3,6 +3,8 @@
 use dag
 use prov_ctrs
 use prov_sys
+use sync_net
+use sync_report
 use tuning
 
 ## A task state observed without changing anything.
@@ -29,6 +31,15 @@ const LAUNCHER = "/usr/local/bin/smolrunners-launcher"
 # budget tree only when the host registry reserves memory on it.
 const DEVELOPMENT = ["rustup", "github-key", "ctrs", "experimental-cgroup", "clang-config", "mold-link", "tools"]
 const FOOT = ["foot", "foot-extra-terminfo"]
+# What a host with a CPU older than x86-64-v3 does without, and why.
+const NEEDS_V3 = [
+  ["ctrs", "ctrs and its microVM guests are x86-64-v3 builds"],
+  ["mold-link", "sync's mold is an x86-64-v3 build; clang links with lld"],
+  ["tools", "sync's tools are x86-64-v3 builds or run on Bun; Alpine packages provide the shell tools"],
+  ["ghostty", "ghostty-custom is an x86-64-v3 build and needs a newer OpenGL; foot takes its place"],
+  ["helium", "helium is an x86-64-v3 build"],
+  ["bridge", "the bridge serves coding agents, which run on Bun or Node"],
+]
 
 proc fail(message: Str) -> Result[Unit, Error] {
   Err(prov_sys.ProvisionError.Runtime(message))
@@ -1121,10 +1132,19 @@ pure managed_task(name: Str, needs: List[Str], location: Str, mode: Int, source:
   dag.task(name, needs, "managed", file_item(location, mode, source))
 }
 
+## The tasks a CPU older than x86-64-v3 leaves out of a mode, one skipped line each.
+export proc left_out(c: prov_sys.Context) -> Result[List[sync_report.TaskLine], Error] {
+  return Ok([]) when c.mode == "control-plane" or !sync_net.portable()?
+  Ok([sync_report.TaskLine(name: row[0], state: "skipped", detail: f"this CPU is older than x86-64-v3: {row[1]}")
+      for row in NEEDS_V3 if c.mode == "desktop" or row[0] in DEVELOPMENT])
+}
+
 ## The task graph for a mode.
 export proc graph(c: prov_sys.Context) -> Result[List[dag.Task], Error] {
   let development = c.mode != "control-plane"
   let reserving = memory_reserved(c)? != ""
+  let portable = sync_net.portable()?
+  let specs = prov_sys.list_file(c, "packages-desktop.txt")?
   var tasks = [
     dag.holding(dag.task("apk-index", [], "apk-index", []), ["apk"]),
     dag.holding(dag.task("packages", ["apk-index"], "apk", prov_sys.packages(c)?), ["apk"]),
@@ -1139,7 +1159,8 @@ export proc graph(c: prov_sys.Context) -> Result[List[dag.Task], Error] {
     dag.task("install-mode", [], "install-mode", []),
     dag.task("dotfiles", ["install-mode"], "dotfiles", []),
     dag.task("tools", ["dotfiles", "rustup", "packages"], "tools", []),
-    managed_task("login-hook", [if development { "tools" } else { "dotfiles" }], "/etc/profile.d/home-session.sh", 0o644, "config/profile.sh"),
+    managed_task("login-hook", [if development { "tools" } else { "dotfiles" }], "/etc/profile.d/home-session.sh", 0o644,
+                 if portable and development { "config/profile-portable.sh" } else { "config/profile.sh" }),
     dag.task("kernel-modules", ["packages"], "kernel-modules", []),
     dag.task("sysctl", ["kernel-modules"], "sysctl", []),
     dag.task("cpu-policy", ["install-mode"], "cpu-policy", []),
@@ -1149,7 +1170,7 @@ export proc graph(c: prov_sys.Context) -> Result[List[dag.Task], Error] {
   if reserving or launcher_file()? != "" or prov_sys.present(prov_sys.at(c, LAUNCHER))? { tasks += [dag.task("launcher", [], "launcher", [])] }
   if c.mode == "desktop" {
     tasks += [
-      dag.holding(dag.task("desktop-packages", ["packages"], "desktop-packages", prov_sys.list_file(c, "packages-desktop.txt")?), ["apk"]),
+      dag.holding(if portable { dag.task("desktop-packages", ["packages"], "apk", specs + ["foot"]) } else { dag.task("desktop-packages", ["packages"], "desktop-packages", specs) }, ["apk"]),
       dag.task("udev", ["desktop-packages"], "udev", []),
       dag.holding(dag.task("dwl", ["desktop-packages"], "dwl", []), ["apk"]),
       dag.reconciling(dag.holding(dag.task("ghostty", ["desktop-packages"], "ghostty", []), ["apk"])),
@@ -1161,6 +1182,11 @@ export proc graph(c: prov_sys.Context) -> Result[List[dag.Task], Error] {
       dag.task("seat", ["home-runtime-conf", "home-session", "udev", "dwl", "ghostty"], "seat", []),
       dag.task("bridge", ["tools"], "bridge", []),
     ]
+  }
+  if portable {
+    if c.mode == "desktop" { tasks += [managed_task("terminal", ["desktop-packages"], "/usr/local/bin/ghostty-custom", 0o755, "config/terminal-portable")] }
+    let omitted = [row[0] for row in NEEDS_V3]
+    tasks = [dag.needing(t, [need for need in t.needs if need not in omitted]) for t in tasks if t.name not in omitted]
   }
   let others = [t.name for t in tasks]
   tasks += [dag.task("tailscale", others, "tailscale", [])]
@@ -1210,6 +1236,10 @@ export proc checks(c: prov_sys.Context) -> Result[List[Check], Error] {
   }
   for tool in ["clang", "ld.lld", "llc"] { found += [check_of(f"{tool} is version 23 or newer", "version23", tool)] }
   found += common
+  let portable = sync_net.portable()?
+  if portable {
+    for name in ["fd", "rg", "git", "gh", "sshd", "less"] { found += [check_of(f"{name} installed", "command", name)] }
+  }
   let tools = prov_sys.as_user_capture(c, sync_cmd(c, "list", true))?.stdout.fields()
   if "ffmpeg" in tools {
     for name in ["ffmpeg", "ffprobe"] { found += [check_of(f"{name} reports version", "user-ok", f"'{home}/.local/bin/{name}' -version")] }
@@ -1228,6 +1258,7 @@ export proc checks(c: prov_sys.Context) -> Result[List[Check], Error] {
     check_of("ghostty build dependencies removed", "apk-absent", ".home-ghostty-build"),
     check_of("amixer installed", "command", "amixer"),
   ]
+  if portable { found = [check for check in found if !check.label.starts_with("ghostty")] + [check_of("foot installed", "command", "foot")] }
   for name in ["bemenu-run", "grim", "slurp", "wl-copy"] { found += [check_of(f"{name} installed", "command", name)] }
   found += [
     check_of("Vulkan ICD installed", "any-json", "/usr/share/vulkan/icd.d"),
@@ -1241,7 +1272,7 @@ export proc checks(c: prov_sys.Context) -> Result[List[Check], Error] {
       check_of("player reports version", "user-ok", f"'{home}/.local/bin/player' --version"),
     ]
   }
-  if c.arch == "x86_64" {
+  if c.arch == "x86_64" and !portable {
     found += [
       check_of("helium tag recorded", "tag-matches", "/usr/local/share/home/helium.tag"),
       check_of("helium shared libraries resolve", "helium-libraries", "/usr/local/lib/helium/current"),

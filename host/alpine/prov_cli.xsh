@@ -223,8 +223,8 @@ export proc apply_with(c: prov_sys.Context, tasks: List[dag.Task], show_all: Boo
     eprint "home: resolve each conflict, then rerun; nothing was changed"
     return Ok(1)
   }
-  let results = prov_tasks.run_graph(c, tasks, 1)?
-  if !render("apply", [line_of(item.name, item.state, item.detail) for item in results], show_all)? { return Ok(1) }
+  let results = [line_of(item.name, item.state, item.detail) for item in prov_tasks.run_graph(c, tasks, 1)?]
+  if !render("apply", results + prov_tasks.left_out(c)?, show_all)? { return Ok(1) }
   let reason = reboot_needed(c)?
   if reason != "" { print f"home: {reason}; reboot to apply the boot configuration" }
   if c.mode != "desktop" {
@@ -238,7 +238,7 @@ export proc apply_with(c: prov_sys.Context, tasks: List[dag.Task], show_all: Boo
 ## Verify every task's postcondition and the runtime checks; the exit code.
 export proc verify_with(c: prov_sys.Context, tasks: List[dag.Task], show_all: Bool) -> Result[Int, Error] {
   dag.validate(tasks)?
-  var lines: List[sync_report.TaskLine] = []
+  var lines = prov_tasks.left_out(c)?
   for t in dag.order(tasks) {
     let found = prov_tasks.verify_guarded(c, t)
     lines += [line_of(t.name, if found.conflict { "conflict" } else if found.current { "current" } else { "failed" }, found.detail)]
@@ -336,7 +336,7 @@ proc dispatch(host: Host, parsed: Parsed) -> Result[Int, Error] {
   let mode = if parsed.mode != "" { parsed.mode } else if installed != "" { installed } else { "desktop" }
   let c = preflight(host, mode, account_name)?
   if parsed.command == "verify" { return verify_with(c, prov_tasks.graph(c)?, parsed.all) }
-  let lines = plan_lines(c, prov_tasks.graph(c)?)?
+  let lines = plan_lines(c, prov_tasks.graph(c)?)? + prov_tasks.left_out(c)?
   Ok(if render(f"plan {mode}", lines, true)? { 0 } else { 1 })
 }
 

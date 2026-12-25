@@ -31,3 +31,34 @@ if ! HOME=$home PATH=$stubs /bin/sh -ic ". \"\$1\"" profile "$root/config/profil
 fi
 
 printf '%s\n' 'profile-test: interactive ish finds user-local tools'
+
+if [ ! -x /bin/bash ]; then
+	printf '%s\n' 'profile-test: skipped the profile for a CPU that cannot run ish: no /bin/bash'
+	exit
+fi
+hook=$scratch/portable.sh
+sed "s|^	hook=.*|	hook=$hook|" "$root/config/profile-portable.sh" >"$hook"
+mkdir -p "$home/.config/sh" "$home/.config/ish"
+cp "$usr_root/dotfiles/base/.config/sh/config.sh" "$home/.config/sh/config.sh"
+cat >"$home/.config/ish/config.ish" <<'EOF'
+set PAGER less
+alias  greet  printf '%s %s\n' hello
+alias missing no-such-program-anywhere now
+EOF
+for start in login env; do
+	case $start in
+	login) set -- -c '. "$0"' "$hook"; ENV='' ;;
+	env) set -- ; ENV=$hook ;;
+	esac
+	shown=$(printf '%s\n' 'greet you' 'alias missing' 'printf "%s\n" "$EDITOR ${BASH_VERSION:+bash} $ENV"' exit |
+		env HOME="$home" ENV="$ENV" PATH="$stubs:/usr/bin:/bin" /bin/sh -i "$@" 2>/dev/null) || :
+	for want in 'hello you' "vi bash $hook"; do
+		case $shown in *"$want"*) ;; *)
+			printf 'profile-test: %s without ish lacks [%s]: %s\n' "$start" "$want" "$shown" >&2
+			exit 1
+			;;
+		esac
+	done
+	case $shown in *no-such-program*) printf '%s\n' 'profile-test: an alias hides a command behind a missing program' >&2; exit 1 ;; esac
+done
+printf '%s\n' 'profile-test: without ish, a login and a nested shell are bash with the ish aliases'

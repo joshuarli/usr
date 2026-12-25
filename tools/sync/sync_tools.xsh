@@ -10,6 +10,7 @@ use sync_harness_tools
 use sync_inventory
 use sync_links
 use sync_locked
+use sync_net
 use sync_node
 use sync_omp
 use sync_ownership
@@ -177,6 +178,13 @@ export proc supported(platform: Str, tool: Str) -> Bool {
   sync_release_tools.supported(platform, tool) or sync_archive_tools.supported(platform, tool) or sync_app_tools.supported(platform, tool)
 }
 
+## Report what a command leaves out on a CPU older than x86-64-v3, when that is everything it would do; returns 0.
+export proc left_out(command: Str, arguments: List[Str], skipped: List[sync_report.TaskLine]) -> Result[Int, Error] {
+  let host = sync_report.host()?
+  if "--json" in arguments { sync_report.render_json(command, host, skipped)? } else { sync_report.render(command, host, skipped, false)? }
+  Ok(0)
+}
+
 ## Reconcile the named tools, or the platform defaults, and print the report; returns the exit status.
 export proc tools(root: Path, triple: Str, ownership: Path, arguments: List[Str], observe: check_graph.Observe,
                   install: check_graph.Apply) -> Result[Int, Error] {
@@ -186,6 +194,11 @@ export proc tools(root: Path, triple: Str, ownership: Path, arguments: List[Str]
   let switches = sync_links.read_switches(root)?
   let chosen = if names.len() > 0 { names } else {
     sync_inventory.default_tools(sync_inventory.host(platform, triple.split("-")[0], home)?, fp"{root}/host/alpine/tools-server.txt", switches)?
+  }
+  if sync_net.portable()? {
+    let skipped = sync_inventory.left_out(chosen)
+    if names.len() > 0 { return Err(ToolsError.Invalid([line.detail for line in skipped].join(separator: "; "))) }
+    return left_out("tools", arguments, skipped)
   }
   if names.len() > 0 {
     var disabled: List[Str] = []
