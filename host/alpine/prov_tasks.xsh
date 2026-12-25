@@ -239,6 +239,18 @@ pure kept_conf(c: prov_sys.Context, text: Str) -> Bool {
   [line for line in text.lines() if line != owner and !NICEFORGE_BUDGET.matches(line) and !RESERVE.matches(line)].is_empty()
 }
 
+# Whether the memory.low that services/ctrs sets reaches the containers below it. Every cgroup2 mount made from the
+# host's cgroup namespace replaces these options for the whole host, so a started service does not prove them.
+proc recursiveprot_probe(c: prov_sys.Context) -> Result[prov_sys.Probe, Error] {
+  var options: List[Str] = []
+  for line in prov_sys.text_or_empty(prov_sys.at(c, "/proc/mounts"))?.lines() {
+    let fields = line.fields()
+    if fields.len() > 3 and fields[1] == "/sys/fs/cgroup" and fields[2] == "cgroup2" { options = fields[3].split(",") }
+  }
+  let held = "memory_recursiveprot" in options
+  Ok(prov_sys.verdict(held, if held { "/sys/fs/cgroup has memory_recursiveprot" } else { "/sys/fs/cgroup is not mounted with memory_recursiveprot, so memory.low protects no container" }))
+}
+
 proc experimental_probe(c: prov_sys.Context) -> Result[prov_sys.Probe, Error] {
   let conf = experimental_conf(c)?
   let result = prov_sys.managed_probe(c, conf)?
@@ -250,6 +262,7 @@ proc experimental_probe(c: prov_sys.Context) -> Result[prov_sys.Probe, Error] {
     result,
     prov_sys.managed_probe(c, experimental_service(c))?,
     prov_sys.service_probe(c, "experimental-cgroup", "default", true)?,
+    recursiveprot_probe(c)?,
   ]))
 }
 
