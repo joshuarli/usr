@@ -8,7 +8,11 @@ const PROTOCOL = 1;
 const root = join(process.argv[2], 'node_modules/@earendil-works/pi-coding-agent');
 const load = path => import(pathToFileURL(join(root, path)).href);
 const say = value => process.stdout.write(JSON.stringify(value) + '\n');
-console.log = console.info = console.debug = console.error;
+const diagnostics = [];
+const writeError = console.error;
+console.log = console.info = console.debug = writeError;
+console.error = (...parts) => { diagnostics.push(parts.map(part => String(part)).join(' ')); writeError(...parts); };
+console.warn = (...parts) => { diagnostics.push(parts.map(part => String(part)).join(' ')); writeError(...parts); };
 
 const sdk = await load('dist/index.js');
 let session;
@@ -73,6 +77,7 @@ const ops = {
     models: ({ provider }) => ({ ids: models.getAllModels(provider).map(({ id }) => id), auth: models.hasConfiguredAuth(provider) }),
     listen: ({ channel }) => { events.on(channel, data => say({ event: 'channel', channel, data })); },
     emit: ({ channel, data }) => { events.emit(channel, data); },
+    diagnostics: () => diagnostics,
     async close() {
         await session?.extensionRunner.emit({ type: 'session_shutdown' });
         session?.dispose();

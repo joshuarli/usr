@@ -74,7 +74,7 @@ CI runs `check --pi` as a regression gate on the pinned runtime ([workflow](../.
   - Scripts get MCP results as `{content: [{type: "text", text: JSON}]}` with no `structuredContent`.
   - A failed nested `bash` resolves to `{output, exit_code}` instead of throwing.
   - Pi coerces wrongly typed scalars (`text: 5` is sent as `"5"`) rather than rejecting them.
-- `test_pi_subagents.mjs` (PCM-3) runs the real `pi-subagents` extension and agent profiles with the toggle's settings.
+- `pi_subagents.xsh` (PCM-3) runs the real `pi-subagents` extension and agent profiles with the toggle's settings.
   - The shipped OpenCode Go lanes use direct tools. An explicit fixture opt-in checks that lane scripts reach exactly the declared direct tools and that scouts cannot reach `bash`, `edit` or `write`.
   - Model pins, capability ceilings and the depth limit hold.
   - In the parent, scripts cannot spawn a child: `subagent` is model-only, and `subagent_launch` only records an approval and starts nothing. `bg_wait` only waits on existing work.

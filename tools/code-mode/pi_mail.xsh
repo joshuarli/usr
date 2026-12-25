@@ -74,10 +74,6 @@ proc same_json(label: Str, got: Any, want: Any) -> Result[Unit, Error] {
   xsh_test.same(label, json.encode(got)?, json.encode(want)?)
 }
 
-proc head_chars(text: Str, count: Int) -> Str {
-  if text.count_chars() <= count { text } else { text[..count] }
-}
-
 proc bytes_overlay(overlay: Map[Str]) -> Map[Bytes] {
   {key: bytes.from_text(value) for {key, value} in overlay}
 }
@@ -383,6 +379,7 @@ proc qualify(runtime: Path, source: Path) -> Result[Any, Error] {
   let bin = source / "dotfiles/base/.local/bin"
   agent_dir.mkdir(parents: true)?
   cwd.mkdir()?
+  (dir / "tmp").mkdir()?
   (config / "agent-mail").mkdir(parents: true)?
   (config / "agent-mail").chmod(0o700)?
   (config / "sh").mkdir(parents: true)?
@@ -396,6 +393,7 @@ proc qualify(runtime: Path, source: Path) -> Result[Any, Error] {
   base_env["PI_CODING_AGENT_DIR"] = agent_dir.display()
   base_env["PI_OFFLINE"] = "1"
   base_env["PI_SKIP_VERSION_CHECK"] = "1"
+  base_env["TMPDIR"] = (dir / "tmp").display()
   base_env["PATH"] = bin.display() + ":" + inherited_path
   base_env["AGENT_MAIL_SESSION"] = "pisession"
   base_env["REPOMOD_ROOT"] = cwd.display()
