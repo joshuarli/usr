@@ -369,17 +369,18 @@ live_continuation() {
     [ ! -e "$mnt" ] || return 1
     mkdir -p "$mnt" || return 1
     chmod 700 "$mnt" || return 1
-    mount -t xfs "$root_part" "$mnt" || { unmount_live_target "$mnt"; return 1; }
+    mount -t xfs "$root_part" "$mnt" || { unmount_live_target "$mnt"; say "could not mount the new root at $mnt"; return 1; }
     if [ -d /sys/firmware/efi ]; then
-        mkdir -p "$mnt/boot/efi" || { unmount_live_target "$mnt"; return 1; }
-        mount -t vfat "$boot_part" "$mnt/boot/efi" || { unmount_live_target "$mnt"; return 1; }
+        mkdir -p "$mnt/boot/efi" || { unmount_live_target "$mnt"; say "could not create the EFI directory on the new root"; return 1; }
+        mount -t vfat "$boot_part" "$mnt/boot/efi" || { unmount_live_target "$mnt"; say "could not mount $boot_part at $mnt/boot/efi"; return 1; }
     else
-        mkdir -p "$mnt/boot" || { unmount_live_target "$mnt"; return 1; }
-        mount -t ext4 "$boot_part" "$mnt/boot" || { unmount_live_target "$mnt"; return 1; }
+        mkdir -p "$mnt/boot" || { unmount_live_target "$mnt"; say "could not create /boot on the new root"; return 1; }
+        mount -t ext4 "$boot_part" "$mnt/boot" || { unmount_live_target "$mnt"; say "could not mount $boot_part at $mnt/boot"; return 1; }
     fi
     entry=$(awk -F: -v u="$resolved_user" '$1 == u { print $3 ":" $4 ":" $6; exit }' "$mnt/etc/passwd" 2>/dev/null) || entry=
     if [ -z "$entry" ]; then
         unmount_live_target "$mnt"
+        say "the installed system has no user $resolved_user"
         return 1
     fi
     uid=${entry%%:*}
@@ -388,30 +389,36 @@ live_continuation() {
     home=${rest#*:}
     if [ ! -d "$mnt$home" ]; then
         unmount_live_target "$mnt"
+        say "the home directory $home of $resolved_user is missing in the new system"
         return 1
     fi
     checkout_home="$home/usr"
     target="$mnt$checkout_home"
     if [ -e "$target" ]; then
         unmount_live_target "$mnt"
+        say "$checkout_home already exists in the new system"
         return 1
     fi
     if ! git clone --quiet "${USR_URL:-$usr_url}" "$target"; then
         unmount_live_target "$mnt"
+        say "could not clone ${USR_URL:-$usr_url} to $checkout_home"
         return 1
     fi
     if ! git -C "$target" remote set-url origin "$usr_url"; then
         unmount_live_target "$mnt"
+        say "could not set the origin of $checkout_home to $usr_url"
         return 1
     fi
     if ! chown -R "$uid:$gid" "$target"; then
         unmount_live_target "$mnt"
+        say "could not give $resolved_user ownership of $checkout_home"
         return 1
     fi
-    revision=$(git -C "$target" rev-parse HEAD 2>/dev/null) || {
+    if ! revision=$(git -c "safe.directory=$target" -C "$target" rev-parse HEAD); then
         unmount_live_target "$mnt"
+        say "could not read the revision of $checkout_home"
         return 1
-    }
+    fi
     warn_credentials
     if as_root env \
         USER_NAME="$resolved_user" \
@@ -424,6 +431,7 @@ live_continuation() {
         return 0
     fi
     unmount_live_target "$mnt"
+    say "continue.sh could not record the installed boundary"
     return 1
 }
 

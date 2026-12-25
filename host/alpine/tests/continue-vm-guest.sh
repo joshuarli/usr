@@ -27,7 +27,7 @@ skip_state() {
 		! rc-service tailscale status >/dev/null 2>&1 || fail "tailscale is running"
 		INSTALL_MODE=control-plane USER_NAME=josh sh /home/josh/usr/host/alpine/provision.sh plan control-plane >/tmp/plan.log 2>&1 ||
 			{ cat /tmp/plan.log; fail "plan control-plane failed"; }
-		grep -q '^  skipped  tailscale ' /tmp/plan.log || fail "plan does not report tailscale skipped"
+		grep -q '^  skipped   tailscale ' /tmp/plan.log || fail "plan does not report tailscale skipped"
 		! grep -E '^  (failed|conflict|blocked) ' /tmp/plan.log || { cat /tmp/plan.log; fail "plan complains about a skipped step"; }
 	fi
 }

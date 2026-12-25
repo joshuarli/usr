@@ -14,4 +14,7 @@ if [ "${1:-}" = --test ]; then
 	exec sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$here/continue-test.xsh"
 fi
 command -v curl >/dev/null || apk add --quiet curl
+command -v git >/dev/null || apk add --quiet git
+[ -n "${HOME:-}" ] || HOME=/root
+export HOME
 exec sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$here/continue.xsh" "$@"

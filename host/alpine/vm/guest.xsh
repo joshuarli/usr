@@ -239,7 +239,7 @@ export proc install(rig: Rig, iso: Path, prepare: List[Str] = [], installer: Str
 ## The install boot whose setup.sh records the installed boundary and restarts itself; returns the still-running guest.
 export proc install_restarting(rig: Rig, iso: Path, installer: Str, prepare: List[Str] = [], timeout_ms: Int = 900000) -> Result[vm.Guest, Error] {
   let disc = if rig.firmware == null { ["-cdrom", iso.display()] } else { ["-drive", f"file={vm.qemu_option_value(iso.display())},if=virtio,media=cdrom,readonly=on"] }
-  let guest = boot(rig, disc + ["-boot", "order=d"], timeout_ms)?
+  let guest = boot(rig, disc + ["-boot", "once=d,order=c"], timeout_ms)?
   errdefer { let _ = vm.stop(guest) }
   login(rig)?
   mount_share(rig)?
