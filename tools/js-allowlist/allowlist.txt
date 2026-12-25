@@ -172,11 +172,8 @@ dotfiles/base/.pi/agent/extensions/shell-rule.js
 # host: extension that omp loads
 dotfiles/base/.omp/agent/extensions/shell-rule.js
 
-# host: tests that call a Pi extension through its JavaScript API
-dotfiles/pi-disk-pressure-test.mjs
-dotfiles/pi-git-guard-test.mjs
-dotfiles/pi-provider-switches-test.mjs
-tools/mail/pi-wakeup.mjs
+# host: loads one Pi extension for the XSH tests, which hold every expectation
+tools/pi/extension-host.mjs
 
 # host: actions/github-script modules and their tests
 .github/scripts/pnpm-release.mts
