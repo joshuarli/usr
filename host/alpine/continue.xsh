@@ -80,7 +80,7 @@ proc revision_of(root: Str, checkout: Str) -> Result[Str, Error] {
 }
 
 proc record_boundary(phase: Str, root: Str) -> Result[Unit, Error] {
-  if phase not in continue_state.PHASES { return Err(failed(f"usage: continue.sh next installed|converted|edge [ROOT], not {phase}")) }
+  if phase not in continue_state.PHASES { return Err(failed(f"usage: continue.sh next PHASE [ROOT], with PHASE one of {continue_state.PHASES.join(", ")}, not {phase}")) }
   let user = env.get_or("USER_NAME", "josh")?
   let mode = env.get_or("INSTALL_MODE", "server")?
   let skip_given = env.get_or("SETUP_SKIP", "")?
@@ -149,6 +149,17 @@ proc run_setup(state: continue_state.State) -> Result[Int, Error] {
   }
 }
 
+# Provisioning can change the kernel's options, and only a restart applies them.
+proc restart_reason(state: continue_state.State) -> Result[Str, Error] {
+  prov_cli.reboot_needed(prov_cli.preflight(prov_cli.real_host()?, state.mode, state.user, state.skipped)?)
+}
+
+proc last_restart(state: continue_state.State, reason: Str) -> Result[Unit, Error] {
+  continue_state.write_state("/", continue_state.next_state("provisioned", state, state.user, state.mode, state.skipped, state.checkout, state.revision)?)?
+  print f"setup: {reason}; restarting once more to apply the boot configuration"
+  reboot_machine("/")
+}
+
 proc resume_phase() -> Result[Unit, Error] {
   if unix.id()?.euid != 0 { return Err(failed("run as root")) }
   let state_path = Path(continue_state.STATE_FILE)
@@ -163,6 +174,7 @@ proc resume_phase() -> Result[Unit, Error] {
   continue_state.write_state("/", started)?
   let rootfs = prov_cli.root_filesystem(prov_sys.text_or_empty(p"/proc/mounts")?)
   let route = continue_state.resume_route(started, rootfs)
+  if route == "done" { return finish_all() }
   if route == "failed-conversion" {
     let reason = match xfs_stage.last_failure() {
       Ok(found) => found ?? ""
@@ -183,8 +195,8 @@ proc resume_phase() -> Result[Unit, Error] {
   match run_setup(started) {
     Ok(code) => {
       if code == 0 {
-        finish_all()?
-        return Ok(())
+        let reason = restart_reason(started)?
+        return if reason == "" { finish_all() } else { last_restart(started, reason) }
       }
       return fail_resume(started, f"setup.sh for phase {started.phase} exited {code}")
     }
@@ -196,7 +208,7 @@ proc main() -> Result[Unit, Error] {
   if args.is_empty() { return Err(failed("usage: continue.sh next PHASE [ROOT] | resume | finish")) }
   match args[0] {
     "next" => {
-      if args.len() < 2 or args.len() > 3 { return Err(failed("usage: continue.sh next installed|converted|edge [ROOT]")) }
+      if args.len() < 2 or args.len() > 3 { return Err(failed("usage: continue.sh next PHASE [ROOT]")) }
       let root = if args.len() == 3 { args[2] } else { "/" }
       record_boundary(args[1], root)
     }

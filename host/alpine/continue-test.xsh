@@ -155,7 +155,7 @@ proc state_rules() -> Result[Unit, Error] {
   refused("an unordered step", continue_state.validate_state({...state, skipped: ["github", "tailscale"]}), "offer order")?
   refused("a relative checkout", continue_state.validate_state({...state, checkout: "usr"}), "absolute path")?
   refused("a short revision", continue_state.validate_state({...state, revision: "abc"}), "full commit id")?
-  refused("an unknown phase", continue_state.validate_state({...state, phase: "done"}), "installed, converted or edge")?
+  refused("an unknown phase", continue_state.validate_state({...state, phase: "done"}), "installed, converted, edge, provisioned")?
   refused("negative starts", continue_state.validate_state({...state, starts: -1}), "negative")?
   refused("a malformed state", continue_state.parse_state("{not json"), "not valid JSON")?
   refused("a state missing a field", continue_state.parse_state("{\"user\":\"josh\"}"), "malformed")?
@@ -229,6 +229,7 @@ proc phase_rules() -> Result[Unit, Error] {
   same("the fourth start is over the limit", continue_state.resume_route(sample_state("edge", 4), "xfs"), "limit")?
   same("a conversion that left ext4 fails", continue_state.resume_route(sample_state("converted", 1), "ext4"), "failed-conversion")?
   same("a conversion that left ext4 beats the limit", continue_state.resume_route(sample_state("converted", 9), "ext4"), "failed-conversion")?
+  same("the restart after provisioning runs setup no more", continue_state.resume_route(sample_state("provisioned", 9), "xfs"), "done")?
   let reason = continue_state.failed_conversion_message("the recovery copy is damaged")
   expect("the recovery copy is damaged" in reason and "service is removed" in reason, f"failed conversion message: {reason}")?
   let limit = continue_state.limit_message(sample_state("edge", 4))

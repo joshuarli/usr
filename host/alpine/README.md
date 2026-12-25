@@ -147,8 +147,8 @@ that checkout), and runs `install.sh` as root through `doas` or `sudo`. Run as
 root, it uses `~/usr` in the home of `USER_NAME` (default `josh`), which must
 already exist, and runs git as that user.
 
-The three automatic restarts (after a live ISO install, an ext4 to XFS
-conversion and a stable to edge upgrade) record `/var/lib/usr-setup/state.json`
+The automatic restarts (after a live ISO install, an ext4 to XFS conversion, a
+stable to edge upgrade, and provisioning that changed the kernel options) record `/var/lib/usr-setup/state.json`
 in a root-owned 0700 directory. It holds the user, mode, skipped steps, checkout
 path, revision, phase and start count, never a credential: when `TS_AUTHKEY` or
 `GH_TOKEN` was given, the run says once that it cannot survive the restart and

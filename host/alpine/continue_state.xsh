@@ -16,8 +16,8 @@ type GrubItem = {title: Str, target: BootTarget?, path: List[Int]}
 type Open = {kind: Str, title: Str, path: List[Int], kernel: Str, initrds: List[Str], options: Str, depth: Int}
 type ExtEntry = {label: Str, menu: Str, kernel: Str, initrds: List[Str], options: Str}
 
-## The phases a restart carries the operator through.
-export const PHASES = ["installed", "converted", "edge"]
+## The phases a restart carries the operator through. The last one only starts the kernel with the options that provisioning configured.
+export const PHASES = ["installed", "converted", "edge", "provisioned"]
 ## Where the state directory lives on the target root.
 export const STATE_DIR = "/var/lib/usr-setup"
 ## The one state file below the state directory.
@@ -72,7 +72,7 @@ export pure validate_state(state: State) -> Result[State, Error] {
     return Err(invalid(f"state checkout {state.checkout} is not an absolute path"))
   }
   if !REVISION.matches(state.revision) { return Err(invalid(f"state revision {state.revision} is not a full commit id")) }
-  if state.phase not in PHASES { return Err(invalid(f"state phase {state.phase} is not installed, converted or edge")) }
+  if state.phase not in PHASES { return Err(invalid(f"state phase {state.phase} is not one of {PHASES.join(", ")}")) }
   if state.starts < 0 { return Err(invalid(f"state starts {state.starts} is negative")) }
   Ok(state)
 }
@@ -150,7 +150,7 @@ export proc write_state(root: Str, state: State) -> Result[Unit, Error] {
 
 ## The state a new phase records: the same boundary twice is an error and each phase starts its count over.
 export pure next_state(phase: Str, previous: State?, user: Str, mode: Str, skipped: List[Str], checkout: Str, revision: Str) -> Result[State, Error] {
-  if phase not in PHASES { return Err(invalid(f"phase {phase} is not installed, converted or edge")) }
+  if phase not in PHASES { return Err(invalid(f"phase {phase} is not one of {PHASES.join(", ")}")) }
   if let prior = previous {
     if prior.phase == phase { return Err(invalid(f"the {phase} boundary already ran; refusing to restart into it again")) }
   }
@@ -165,6 +165,7 @@ export pure started(state: State) -> State {
 
 ## What resume does after counting the start and observing the root filesystem.
 export pure resume_route(state: State, rootfs: Str) -> Str {
+  if state.phase == "provisioned" { return "done" }
   if state.phase == "converted" and rootfs != "xfs" { "failed-conversion" } else if state.starts > MAX_STARTS { "limit" } else { "run" }
 }
 
