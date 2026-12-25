@@ -94,7 +94,7 @@ and are not claimed without measurement.
 | Claude Code | `disableBundledSkills=true` removes vendor-bundled skills and model-visible built-in commands while retaining personal/project/plugin skills. Existing Remote Control and Workflows opt-outs remain. Chrome stays off by default through the shim; web search/fetch remain available. |
 | OpenCode v2 | Native browser, web search/fetch, MCP and native subagents remain enabled under the existing permissions. |
 | Devin | `auto_update=false` stops automatic downloads/installation; update checks may still occur. Other harness imports are disabled. Both modes keep native subagents enabled and ban the Pi bridge; see [Devin modes](agent-setup.md#devin-free-and-fusion-modes). |
-| DeepSeek Harness | Its existing launcher sets `DSH_TELEMETRY_DISABLED=1` for both TUI and headless paths. This disables OTel delivery, not the separate session-log contribution plugin. |
+| DeepSeek Harness | The managed launcher sets `DSH_TELEMETRY_DISABLED=1` and requires the tracked overlay, which explicitly disables the separate session-log and package-inventory plugins for TUI and headless paths. Verify the effective configuration against the pinned upstream release before activation. |
 | Pi | Existing offline package policy, four core coding tools and explicit extensions remain. Its launch shim checks the central switch. |
 | Muse | Existing telemetry opt-out remains; the Notion and Sentry MCP servers were removed from the tracked settings. No browser/tool removal was verified. |
 | Antigravity CLI | Native settings remain upstream-owned. Its documented `/browser` is on demand; no supported persistent browser-off switch was verified. |
