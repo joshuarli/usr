@@ -8,6 +8,8 @@ type YamlNode = {anchor: Str?, column: Int, end_column: Int, end_line: Int, entr
 const REFUSED = 3
 const SETTINGS = p"owned-hooks.toml"
 const MAX_ADDED_KIB = 2048
+# Up to about this many paths, searching the listing for each is faster than collecting every tracked directory.
+const SEARCHED_PATHS = 40
 const COMMIT_TYPES = "feat|fix|perf|refactor|docs|test|build|ci|chore|revert"
 const YAML_CORE = "tag:yaml.org,2002:"
 
@@ -80,15 +82,25 @@ pure with_parents(names: List[Str]) -> List[Str] {
   found.to_set().to_list()
 }
 
+pure occurrences(listing: Str, path: Str) -> Int {
+  listing.split(f"\0{path}/").len() + listing.split(f"\0{path}\0").len()
+}
+
 proc case_conflicts(relevant: List[Str]) -> Result[List[Str], Error] {
-  let tracked = (run.bytes git ls-files -z ?).decode_lossy().split("\0")
-  let paths = with_parents([name for name in tracked if name != ""])
+  let tracked = (run.bytes git ls-files -z ?).decode_lossy()
+  let ours = with_parents(relevant)
+  if ours.len() < SEARCHED_PATHS {
+    let listing = "\0" + tracked.replace("\0", with: "\0\0")
+    let folded_listing = listing.lower()
+    return Ok([]) when [path for path in ours if occurrences(folded_listing, path.lower()) != occurrences(listing, path)].is_empty()
+  }
+  let paths = with_parents([name for name in tracked.split("\0") if name != ""])
   let folded = paths.join(separator: "\0").lower().split("\0")
   return Ok([]) when folded.to_set().len() == paths.len()
   var spellings: Map[Int] = {}
   for key in folded { spellings[key] = (spellings.get(key) ?? 0) + 1 }
-  let ours = [path.lower() for path in with_parents(relevant)].to_set()
-  Ok([f"{path}: conflicts with another path on a case-insensitive filesystem" for path in paths |> sort() if path.lower() in ours and (spellings.get(path.lower()) ?? 0) > 1])
+  let folded_ours = [path.lower() for path in ours].to_set()
+  Ok([f"{path}: conflicts with another path on a case-insensitive filesystem" for path in paths |> sort() if path.lower() in folded_ours and (spellings.get(path.lower()) ?? 0) > 1])
 }
 
 pure problem_of(result: Result[Any, Error]) -> Str? {
@@ -218,7 +230,7 @@ proc problems_in(file: Staged, merging: Bool) -> Result[List[Str], Error] {
 }
 
 proc is_merging() -> Result[Bool, Error] {
-  let git_dir = Path(env.get("GIT_DIR") ?? ".git")
+  let git_dir = env.path("GIT_DIR", fallback: p".git")?
   Ok((git_dir / "MERGE_MSG").exists()? and ((git_dir / "MERGE_HEAD").exists()? or (git_dir / "rebase-apply").exists()? or (git_dir / "rebase-merge").exists()?))
 }
 

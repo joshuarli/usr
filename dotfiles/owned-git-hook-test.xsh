@@ -185,7 +185,10 @@ proc run_case(name: Str) -> Result[Unit, Error] {
       for path in ["docs/a", "Straße"] { git_ok(rig, ["update-index", "--add", "--cacheinfo", f"100644,{blob},{path}"])? }
       git_ok(rig, ["commit", "-q", "--no-verify", "-m", "test: add names"])?
       for path in ["Docs/b", "STRAßE", "TRACKED"] { git_ok(rig, ["update-index", "--add", "--cacheinfo", f"100644,{blob},{path}"])? }
-      refused(rig, [f"{path}: conflicts with another path" for path in ["Docs", "STRAßE", "Straße", "TRACKED", "docs", "tracked"]])?
+      let conflicts = [f"{path}: conflicts with another path" for path in ["Docs", "STRAßE", "Straße", "TRACKED", "docs", "tracked"]]
+      refused(rig, conflicts)?
+      for index in range(40) { git_ok(rig, ["update-index", "--add", "--cacheinfo", f"100644,{blob},many/{index}"])? }
+      refused(rig, conflicts)?
       git_ok(rig, ["commit", "-q", "--no-verify", "-m", "test: add conflicts"])?
       stage(rig, "other", b"x\n")?
       accepted(rig, "an unrelated commit beside existing conflicts")
