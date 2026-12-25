@@ -12,6 +12,7 @@ positional arguments:
 
 options:
   -h, --help         show this help message and exit
+  --version          print the name and version
   --into INTO        integration revision resolved against the current
                      directory when it belongs to this repository
   --discard-ignored  allow removal of ignored files

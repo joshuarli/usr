@@ -17,6 +17,7 @@ positional arguments:
 
 options:
   -h, --help   show this help message and exit
+  --version    print the name and version
   --ro DIR     additional read-only host directory (repeatable; default: none)
   --rw DIR     additional read/write host directory (repeatable; default:
                none)

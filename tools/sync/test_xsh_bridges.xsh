@@ -93,7 +93,7 @@ proc digests_in(text: Str, open: Str, close: Str, upper: Bool) -> Result[Str, Er
 proc substituted(h: Home, text: Str) -> Result[Str, Error] {
   let names = host_names()?
   let replaced = text.replace("<HOME>", with: h.path.display()).replace("<USR>", with: h.usr.display())
-                     .replace("<SERVER>", with: f"{h.usr}/" + SERVER_PATH).replace("<PROJECT>", with: f"{h.usr}/tools/subagent-bridge")
+                     .replace("<SERVER>", with: f"{h.usr}/" + SERVER_PATH).replace("<LAUNCHER>", with: f"{h.usr}/dotfiles/base/.local/bin/subagent-bridge").replace("<PROJECT>", with: f"{h.usr}/tools/subagent-bridge")
                      .replace("<HOSTKEY>", with: names[0]).replace("<HOSTTRIPLE>", with: names[1])
   fingerprints(replaced)
 }
@@ -1168,7 +1168,14 @@ proc workers_recognize_owned_entries(c: xp.Case) -> Result[Unit, Error] {
       [put(".claude.json", "{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"/opt/node/\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<SERVER>\"\n      ]\n    }\n  }\n}\n", 0o644)],
       [put(".claude.json", "{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<SERVER>\"\n      ]\n    }\n  }\n}\n", 0o644)],
       [put(".claude.json", "{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n", 0o644)],
-      [put(".claude.json", "{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/opt/custom/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n", 0o644)]
+      [put(".claude.json", "{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/opt/custom/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n", 0o644)],
+      [put(".claude.json", "{\"mcpServers\": {\"subagent-bridge\": {\"type\": \"stdio\", \"command\": \"<LAUNCHER>\", \"args\": [\"mcp\"]}}}\n", 0o644)],
+      [put(".claude.json", "{\"mcpServers\": {\"subagent-bridge\": {\"type\": \"stdio\", \"command\": \"/Users/home/usr/dotfiles/base/.local/bin/subagent-bridge\", \"args\": [\"mcp\"]}}}\n", 0o644)],
+      [put(".claude.json", "{\"mcpServers\": {\"subagent-bridge\": {\"type\": \"stdio\", \"command\": \"/opt/custom/dotfiles/base/.local/bin/subagent-bridge\", \"args\": [\"mcp\"]}}}\n", 0o644)],
+      [put(".claude.json", "{\"mcpServers\": {\"subagent-bridge\": {\"type\": \"stdio\", \"command\": \"subagent-bridge\", \"args\": [\"mcp\"]}}}\n", 0o644)],
+      [put(".claude.json", "{\"mcpServers\": {\"subagent-bridge\": {\"type\": \"stdio\", \"command\": \"<LAUNCHER>\", \"args\": [\"mcp\", \"--repo\"]}}}\n", 0o644)],
+      [put(".claude.json", "{\"mcpServers\": {\"subagent-bridge\": {\"type\": \"stdio\", \"command\": \"<LAUNCHER>\", \"args\": [\"owner\"]}}}\n", 0o644)],
+      [put(".claude.json", "{\"mcpServers\": {\"subagent-bridge\": {\"type\": \"stdio\", \"command\": \"<LAUNCHER>\", \"args\": [\"mcp\"], \"env\": {\"A\": \"1\"}}}}\n", 0o644)]
     ]
   let pi: List[List[Op]] = [
       [put(".pi/agent/mcp.json", "{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<SERVER>\"\n      ]\n    }\n  }\n}\n", 0o644)],
@@ -1197,7 +1204,14 @@ proc workers_recognize_owned_entries(c: xp.Case) -> Result[Unit, Error] {
       [put(".pi/agent/mcp.json", "{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"/opt/node/\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<SERVER>\"\n      ]\n    }\n  }\n}\n", 0o644)],
       [put(".pi/agent/mcp.json", "{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<SERVER>\"\n      ]\n    }\n  }\n}\n", 0o644)],
       [put(".pi/agent/mcp.json", "{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n", 0o644)],
-      [put(".pi/agent/mcp.json", "{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/opt/custom/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n", 0o644)]
+      [put(".pi/agent/mcp.json", "{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/opt/custom/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n", 0o644)],
+      [put(".pi/agent/mcp.json", "{\"mcpServers\": {\"subagent-bridge\": {\"command\": \"<LAUNCHER>\", \"args\": [\"mcp\"]}}}\n", 0o644)],
+      [put(".pi/agent/mcp.json", "{\"mcpServers\": {\"subagent-bridge\": {\"command\": \"/Users/home/usr/dotfiles/base/.local/bin/subagent-bridge\", \"args\": [\"mcp\"]}}}\n", 0o644)],
+      [put(".pi/agent/mcp.json", "{\"mcpServers\": {\"subagent-bridge\": {\"command\": \"/opt/custom/dotfiles/base/.local/bin/subagent-bridge\", \"args\": [\"mcp\"]}}}\n", 0o644)],
+      [put(".pi/agent/mcp.json", "{\"mcpServers\": {\"subagent-bridge\": {\"command\": \"subagent-bridge\", \"args\": [\"mcp\"]}}}\n", 0o644)],
+      [put(".pi/agent/mcp.json", "{\"mcpServers\": {\"subagent-bridge\": {\"command\": \"<LAUNCHER>\", \"args\": [\"mcp\", \"--repo\"]}}}\n", 0o644)],
+      [put(".pi/agent/mcp.json", "{\"mcpServers\": {\"subagent-bridge\": {\"command\": \"<LAUNCHER>\", \"args\": [\"owner\"]}}}\n", 0o644)],
+      [put(".pi/agent/mcp.json", "{\"mcpServers\": {\"subagent-bridge\": {\"command\": \"<LAUNCHER>\", \"args\": [\"mcp\"], \"env\": {\"A\": \"1\"}}}}\n", 0o644)]
     ]
   for helper in WORKER_HELPERS {
     let variants = if helper == "claude" { claude } else { pi }
@@ -1211,16 +1225,16 @@ proc workers_recognize_owned_entries(c: xp.Case) -> Result[Unit, Error] {
 proc workers_record_ownership_of_a_current_registration(c: xp.Case) -> Result[Unit, Error] {
   start(c)?
   let claude: List[List[Op]] = [
-      [put("bin/node", "#!/bin/sh\n", 0o755), put(".claude.json", "{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<SERVER>\"\n      ]\n    }\n  }\n}\n", 0o644)],
-      [put("bin/node", "#!/bin/sh\n", 0o755), put(".claude.json", "{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<SERVER>\"\n      ]\n    }\n  }\n}\n", 0o644), put(".local/state/sync/claude-mcp-owner.json", "{\n  \"schema\": 1,\n  \"fingerprint\": \"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"\n}\n", 0o644)],
-      [put("bin/node", "#!/bin/sh\n", 0o755), put(".claude.json", "{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<SERVER>\"\n      ]\n    }\n  }\n}\n", 0o644), put(".local/state/sync/claude-mcp-owner.json", "{\n  \"schema\": 1,\n  \"fingerprint\": \"zz\"\n}\n", 0o644)],
-      [put("bin/node", "#!/bin/sh\n", 0o755), put(".claude.json", "{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<SERVER>\"\n      ]\n    }\n  }\n}\n", 0o644), put(".local/state/sync/claude-mcp-owner.json", "{\n  \"schema\": 1,\n  \"fingerprint\": \"<FP>{\\\"args\\\":[\\\"--experimental-strip-types\\\",\\\"<SERVER>\\\"],\\\"command\\\":\\\"<HOME>/bin/node\\\",\\\"type\\\":\\\"stdio\\\"}</FP>\"\n}\n", 0o644)]
+      [put("bin/node", "#!/bin/sh\n", 0o755), put(".claude.json", "{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<LAUNCHER>\",\n      \"args\": [\n        \"mcp\"\n      ]\n    }\n  }\n}\n", 0o644)],
+      [put("bin/node", "#!/bin/sh\n", 0o755), put(".claude.json", "{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<LAUNCHER>\",\n      \"args\": [\n        \"mcp\"\n      ]\n    }\n  }\n}\n", 0o644), put(".local/state/sync/claude-mcp-owner.json", "{\n  \"schema\": 1,\n  \"fingerprint\": \"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"\n}\n", 0o644)],
+      [put("bin/node", "#!/bin/sh\n", 0o755), put(".claude.json", "{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<LAUNCHER>\",\n      \"args\": [\n        \"mcp\"\n      ]\n    }\n  }\n}\n", 0o644), put(".local/state/sync/claude-mcp-owner.json", "{\n  \"schema\": 1,\n  \"fingerprint\": \"zz\"\n}\n", 0o644)],
+      [put("bin/node", "#!/bin/sh\n", 0o755), put(".claude.json", "{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<LAUNCHER>\",\n      \"args\": [\n        \"mcp\"\n      ]\n    }\n  }\n}\n", 0o644), put(".local/state/sync/claude-mcp-owner.json", "{\n  \"schema\": 1,\n  \"fingerprint\": \"<FP>{\\\"args\\\":[\\\"mcp\\\"],\\\"command\\\":\\\"<LAUNCHER>\\\",\\\"type\\\":\\\"stdio\\\"}</FP>\"\n}\n", 0o644)]
     ]
   let pi: List[List[Op]] = [
-      [put("bin/node", "#!/bin/sh\n", 0o755), put(".pi/agent/mcp.json", "{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<SERVER>\"\n      ]\n    }\n  }\n}\n", 0o644)],
-      [put("bin/node", "#!/bin/sh\n", 0o755), put(".pi/agent/mcp.json", "{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<SERVER>\"\n      ]\n    }\n  }\n}\n", 0o644), put(".local/state/sync/pi-mcp-owner.json", "{\n  \"schema\": 1,\n  \"fingerprint\": \"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"\n}\n", 0o644)],
-      [put("bin/node", "#!/bin/sh\n", 0o755), put(".pi/agent/mcp.json", "{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<SERVER>\"\n      ]\n    }\n  }\n}\n", 0o644), put(".local/state/sync/pi-mcp-owner.json", "{\n  \"schema\": 1,\n  \"fingerprint\": \"zz\"\n}\n", 0o644)],
-      [put("bin/node", "#!/bin/sh\n", 0o755), put(".pi/agent/mcp.json", "{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<SERVER>\"\n      ]\n    }\n  }\n}\n", 0o644), put(".local/state/sync/pi-mcp-owner.json", "{\n  \"schema\": 1,\n  \"fingerprint\": \"<FP>{\\\"args\\\":[\\\"--experimental-strip-types\\\",\\\"<SERVER>\\\"],\\\"command\\\":\\\"<HOME>/bin/node\\\"}</FP>\"\n}\n", 0o644)]
+      [put("bin/node", "#!/bin/sh\n", 0o755), put(".pi/agent/mcp.json", "{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"<LAUNCHER>\",\n      \"args\": [\n        \"mcp\"\n      ]\n    }\n  }\n}\n", 0o644)],
+      [put("bin/node", "#!/bin/sh\n", 0o755), put(".pi/agent/mcp.json", "{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"<LAUNCHER>\",\n      \"args\": [\n        \"mcp\"\n      ]\n    }\n  }\n}\n", 0o644), put(".local/state/sync/pi-mcp-owner.json", "{\n  \"schema\": 1,\n  \"fingerprint\": \"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"\n}\n", 0o644)],
+      [put("bin/node", "#!/bin/sh\n", 0o755), put(".pi/agent/mcp.json", "{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"<LAUNCHER>\",\n      \"args\": [\n        \"mcp\"\n      ]\n    }\n  }\n}\n", 0o644), put(".local/state/sync/pi-mcp-owner.json", "{\n  \"schema\": 1,\n  \"fingerprint\": \"zz\"\n}\n", 0o644)],
+      [put("bin/node", "#!/bin/sh\n", 0o755), put(".pi/agent/mcp.json", "{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"<LAUNCHER>\",\n      \"args\": [\n        \"mcp\"\n      ]\n    }\n  }\n}\n", 0o644), put(".local/state/sync/pi-mcp-owner.json", "{\n  \"schema\": 1,\n  \"fingerprint\": \"<FP>{\\\"args\\\":[\\\"mcp\\\"],\\\"command\\\":\\\"<LAUNCHER>\\\"}</FP>\"\n}\n", 0o644)]
     ]
   for helper in WORKER_HELPERS {
     let variants = if helper == "claude" { claude } else { pi }
@@ -1318,14 +1332,14 @@ proc workers_unreadable_owner_records(c: xp.Case) -> Result[Unit, Error] {
       [put(".claude.json", "{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/opt/custom/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n", 0o644), folder(".local/state/sync/claude-mcp-owner.json")],
       [link(".local/state/sync/claude-mcp-owner.json", "missing.json")],
       [put(".local/state/sync/claude-mcp-owner.json", "{", 0o644)],
-      [put("bin/node", "#!/bin/sh\n", 0o755), put(".claude.json", "{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<SERVER>\"\n      ]\n    }\n  }\n}\n", 0o644), put(".local/state/sync/claude-mcp-owner.json", "nope", 0o644)]
+      [put("bin/node", "#!/bin/sh\n", 0o755), put(".claude.json", "{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"type\": \"stdio\",\n      \"command\": \"<LAUNCHER>\",\n      \"args\": [\n        \"mcp\"\n      ]\n    }\n  }\n}\n", 0o644), put(".local/state/sync/claude-mcp-owner.json", "nope", 0o644)]
     ]
   let pi: List[List[Op]] = [
       [put(".pi/agent/mcp.json", "{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/opt/custom/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n", 0o644), put("elsewhere.json", "{}", 0o644), link(".local/state/sync/pi-mcp-owner.json", "<HOME>/elsewhere.json")],
       [put(".pi/agent/mcp.json", "{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"/opt/custom/tools/subagent-bridge/src/server.ts\"\n      ]\n    }\n  }\n}\n", 0o644), folder(".local/state/sync/pi-mcp-owner.json")],
       [link(".local/state/sync/pi-mcp-owner.json", "missing.json")],
       [put(".local/state/sync/pi-mcp-owner.json", "{", 0o644)],
-      [put("bin/node", "#!/bin/sh\n", 0o755), put(".pi/agent/mcp.json", "{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"<HOME>/bin/node\",\n      \"args\": [\n        \"--experimental-strip-types\",\n        \"<SERVER>\"\n      ]\n    }\n  }\n}\n", 0o644), put(".local/state/sync/pi-mcp-owner.json", "nope", 0o644)]
+      [put("bin/node", "#!/bin/sh\n", 0o755), put(".pi/agent/mcp.json", "{\n  \"mcpServers\": {\n    \"subagent-bridge\": {\n      \"command\": \"<LAUNCHER>\",\n      \"args\": [\n        \"mcp\"\n      ]\n    }\n  }\n}\n", 0o644), put(".local/state/sync/pi-mcp-owner.json", "nope", 0o644)]
     ]
   for helper in WORKER_HELPERS {
     let variants = if helper == "claude" { claude } else { pi }

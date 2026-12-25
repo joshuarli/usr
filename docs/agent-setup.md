@@ -83,9 +83,9 @@ An enabled switch means configuration and routing participation, not that every 
 | --- | --- | --- |
 | Claude Code | Contract | `dotfiles/instructions-test.xsh` |
 | Codex | Contract | `dotfiles/instructions-test.xsh` |
-| Claude Code | Bridge | `tools/subagent-bridge/test/server.test.ts` |
-| Codex | Bridge | `tools/subagent-bridge/test/server.test.ts` |
-| Pi | Bridge | `tools/subagent-bridge/test/server.test.ts` |
+| Claude Code | Bridge | `dotfiles/bridge-mcp-test.xsh` |
+| Codex | Bridge | `dotfiles/bridge-mcp-test.xsh` |
+| Pi | Bridge | `dotfiles/bridge-mcp-test.xsh` |
 | Pi | Native | `tools/subagent-bridge/test/native-delegation.test.ts` |
 | Claude Code | Supervision | `tools/subagent-bridge/test/pi-supervisor.test.ts` |
 | Codex | Supervision | `tools/subagent-bridge/test/pi-supervisor.test.ts` |
@@ -93,9 +93,9 @@ An enabled switch means configuration and routing participation, not that every 
 | Claude Code | Control | `tools/subagent-bridge/test/hybrid.test.ts` |
 | Codex | Control | `tools/subagent-bridge/test/hybrid.test.ts` |
 | Pi | Control | `tools/subagent-bridge/test/hybrid.test.ts` |
-| Claude Code | Handoff | `tools/subagent-bridge/test/owner.test.ts` |
-| Codex | Handoff | `tools/subagent-bridge/test/owner.test.ts` |
-| Pi | Handoff | `tools/subagent-bridge/test/owner.test.ts` |
+| Claude Code | Handoff | `tools/subagent-bridge/test/hybrid.test.ts` |
+| Codex | Handoff | `tools/subagent-bridge/test/hybrid.test.ts` |
+| Pi | Handoff | `tools/subagent-bridge/test/hybrid.test.ts` |
 | Claude Code | History | `tools/session/tests/test.sh` |
 | Codex | History | `tools/session/tests/test.sh` |
 | Pi | History | `tools/session/tests/test.sh` |

@@ -417,7 +417,7 @@ proc desktop_stage(rig: guest.Rig, store: Path, plan: StagePlan, head: Str, repl
 # present, so a non-Intel guest verifies everything software-side and
 # reports the hardware checks as absent rather than failing them.
 proc verify_desktop(rig: guest.Rig) -> Result[Unit, Error] {
-  guest.must(rig, "USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh > /root/verify-desktop.log 2>&1 || { cat /root/verify-desktop.log; false; }", 600000)?
+  guest.must(rig, "USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh > /root/verify-desktop.log 2>&1 || { cat /root/verify-desktop.log; rc-status -a; ps -o pid,stat,args | grep '[u]devd'; dmesg | tail -40; false; }", 600000)?
   Ok()
 }
 

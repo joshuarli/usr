@@ -235,7 +235,7 @@ proc parse(words: List[Str]) -> Parsed {
   while index < words.len() {
     let word = words[index]
     if word == "-h" or abbreviates(word, "--help") { return Show(help.HELP) }
-    if abbreviates(word, "--version") { return Show(help.VERSION) }
+    if abbreviates(word, "--version") { return Show(help.version_text(unix.isatty(1))) }
     if word.starts_with("-") and word != "-" {
       return Usage(help.USAGE, f"unrecognized arguments: {word}")
     }

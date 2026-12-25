@@ -9,19 +9,16 @@ export type HarnessSwitches = Readonly<Record<SwitchId, boolean>>
 
 export const HARNESS_CONFIG = new URL("../../../harnesses.json", import.meta.url)
 
-/** The file and this process's source name different switches, so one of them is stale. */
-export class SwitchSetError extends Error {}
-
 export function parseHarnessSwitches(value: unknown): HarnessSwitches {
   if (typeof value !== "object" || value === null || Array.isArray(value))
     throw new Error("harnesses.json must contain an object of boolean switches")
   const entries = Object.entries(value)
   for (const [id, enabled] of entries) {
-    if (!SWITCH_IDS.some(known => known === id)) throw new SwitchSetError(`Unknown switch in harnesses.json: ${id}`)
+    if (!SWITCH_IDS.some(known => known === id)) throw new Error(`Unknown switch in harnesses.json: ${id}`)
     if (typeof enabled !== "boolean") throw new Error(`harnesses.json: ${id} must be a boolean`)
   }
   for (const id of SWITCH_IDS)
-    if (!Object.hasOwn(value, id)) throw new SwitchSetError(`Missing switch in harnesses.json: ${id}`)
+    if (!Object.hasOwn(value, id)) throw new Error(`Missing switch in harnesses.json: ${id}`)
   return Object.freeze(Object.fromEntries(entries)) as HarnessSwitches
 }
 
@@ -56,7 +53,7 @@ export function fxWorkerEnabled(switches: HarnessSwitches = readHarnessSwitches(
 }
 
 export const BRIDGE_DISABLED = "subagent-bridge is disabled in harnesses.json; use the current harness's native subagents"
-export const BRIDGE_NATIVE_SESSION = "USR_DELEGATION=native disables bridge delegation and provider probes; use native subagents"
+const BRIDGE_NATIVE_SESSION = "USR_DELEGATION=native disables bridge delegation and provider probes; use native subagents"
 
 /** Read at the point of use so a running server cannot retain stale permission. */
 export function bridgeEnabled(switches: HarnessSwitches = readHarnessSwitches()): boolean {
@@ -80,28 +77,15 @@ export function assertBridgeParent(): void {
     : `${parent} sessions cannot use subagent-bridge; use native subagents`)
 }
 
-/** Local bookkeeping may remain available when the session selects native delegation. */
-export function assertBridgeConfigured(switches?: HarnessSwitches): void {
-  assertBridgeParent()
-  if (!bridgeEnabled(switches)) throw new Error(BRIDGE_DISABLED)
-}
-
 /** Runtime availability only; deterministic policy projections use bridgeEnabled. */
 export function bridgeDelegationEnabled(switches: HarnessSwitches = readHarnessSwitches()): boolean {
   return bridgeEnabled(switches) && nativeParent() === undefined && process.env.USR_DELEGATION !== "native"
 }
 
 export function assertBridgeEnabled(switches?: HarnessSwitches): void {
-  assertBridgeConfigured(switches)
-  if (process.env.USR_DELEGATION === "native") throw new Error(BRIDGE_NATIVE_SESSION)
-}
-
-/** Owner reads and interruption cannot launch a provider; all other methods require delegation. */
-export function assertBridgeOwnerAccess(method: unknown): void {
   assertBridgeParent()
-  if (process.env.USR_DELEGATION === "native" &&
-      !["hello", "jobs", "status", "command", "interrupt"].some(allowed => allowed === method))
-    throw new Error(BRIDGE_NATIVE_SESSION)
+  if (!bridgeEnabled(switches)) throw new Error(BRIDGE_DISABLED)
+  if (process.env.USR_DELEGATION === "native") throw new Error(BRIDGE_NATIVE_SESSION)
 }
 
 /** Pi is a harness; its subscription backends can be disabled independently. */

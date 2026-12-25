@@ -91,6 +91,7 @@ export const MAIN_HELP = """
 
   Options:
     -h, --help        Show this help text
+    --version         Print the name and version
 
   Examples:
     agent-run run codex --tier worker --cwd /path/to/repo --brief brief.md

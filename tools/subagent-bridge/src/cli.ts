@@ -1,9 +1,10 @@
 #!/usr/bin/env -S node --experimental-strip-types
 import { execFile } from "node:child_process"
 import { readFileSync } from "node:fs"
+import { enableCompileCache } from "node:module"
 import { fileURLToPath } from "node:url"
 import { promisify } from "node:util"
-import { assertBridgeConfigured, assertBridgeEnabled, assertBridgeOwnerAccess, assertBridgeParent, bridgeDelegationEnabled, parseHarnessSwitches, readHarnessSwitches, SWITCH_IDS } from "./harnesses.ts"
+import { assertBridgeEnabled, assertBridgeParent, bridgeDelegationEnabled, parseHarnessSwitches, readHarnessSwitches, SWITCH_IDS } from "./harnesses.ts"
 
 const FOOTER = `Maintained by Joshua Li: https://github.com/joshuarli/usr
 Bugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.
@@ -81,13 +82,14 @@ async function printHelp(selected?: string): Promise<void> {
     return `usage: subagent-bridge ${item.usage}\n${item.description}\n${item.details.length ? item.details.map(detail => "  " + detail).join("\n") : "  Options: none."}`
   })
   const examples = keys.map(key => "  subagent-bridge " + entries[key].example).join("\n")
-  const heading = selected ? "Options:\n  -h, --help  Show this help.\n\n" : "usage: subagent-bridge COMMAND [ARGS...]\n\nDelegate and coordinate scoped worker sessions.\n\nOptions:\n  -h, --help  Show this reference.\n\n"
+  const heading = selected ? "Options:\n  -h, --help  Show this help.\n\n" : "usage: subagent-bridge COMMAND [ARGS...]\n\nDelegate and coordinate scoped worker sessions.\n\nOptions:\n  -h, --help  Show this reference.\n  --version   Print the name and version.\n\n"
   process.stdout.write(heading + blocks.join("\n\n") + (selected ? "" : "\n\n" + ENVIRONMENT) + "\n\nExamples:\n" + examples + "\n\n" +
     (selected ? "See subagent-bridge -h for the complete reference.\n" : FOOTER + "\n"))
 }
 
 async function main(args: string[]): Promise<void> {
   assertBridgeParent()
+  enableCompileCache(fileURLToPath(new URL("../.cache", import.meta.url)))
   const [op, ...rest] = args
   if (!op) {
     process.stderr.write("usage: subagent-bridge COMMAND [ARGS...]\n")
@@ -96,18 +98,37 @@ async function main(args: string[]): Promise<void> {
   }
   if (op === "--bridge-schemas") {
     const { COMMAND_NAMES, COMMANDS, toolSchema } = await import("./commands.ts")
-    process.stdout.write(JSON.stringify(bridgeDelegationEnabled() ? COMMAND_NAMES.map(name => ({ name: COMMANDS[name].tool, inputSchema: toolSchema(name) })) : []) + "\n")
+    process.stdout.write(JSON.stringify(bridgeDelegationEnabled() ? COMMAND_NAMES.map(name => ({ name: COMMANDS[name].tool, description: COMMANDS[name].description, inputSchema: toolSchema(name) })) : []) + "\n")
+    return
+  }
+  if (op === "--bridge-read") {
+    const { isRecord, jsonText } = await import("./scope.ts")
+    const { jsonrpc, id, method, params } = JSON.parse(readFileSync(0, "utf8"))
+    const given = params?.arguments
+    process.stdout.write(jsonText({ jsonrpc, id: JSON.stringify(method === "notifications/cancelled" ? params?.requestId : id), method: String(method), params: {
+      name: String(params?.name),
+      arguments: isRecord(given) && "cwd" in given ? { cwd: typeof given.cwd === "string" ? given.cwd : null } : {},
+    } }) + "\n")
     return
   }
   if (op === "--bridge-dispatch") {
     assertBridgeEnabled()
     const { COMMAND_NAMES, COMMANDS, decodeCommand } = await import("./commands.ts")
-    // An MCP server started before requests moved to stdin still passes its request as an argument.
-    const request = JSON.parse(rest[0] ?? readFileSync(0, "utf8"))
+    // MCP servers started from earlier source pass only the parameters, and the oldest pass them as an argument.
+    const message = JSON.parse(rest[0] ?? readFileSync(0, "utf8"))
+    const request = message.jsonrpc === undefined ? message : message.params ?? {}
     const name = COMMAND_NAMES.find(candidate => COMMANDS[candidate].tool === request.name)
     if (!name) throw new Error("Unknown tool")
-    const { connect, dispatch } = await import("./server.ts")
-    process.stdout.write(JSON.stringify(await dispatch(await connect(), decodeCommand(name, request.arguments))) + "\n")
+    const command = decodeCommand(name, request.arguments)
+    const { connect, dispatch } = await import("./connect.ts")
+    const { jsonText } = await import("./scope.ts")
+    process.stdout.write(jsonText(await dispatch(await connect(), command)) + "\n")
+    return
+  }
+  if (op === "--bridge-owner") {
+    const { runProductionOwnerEffect } = await import("./owner-effect.ts")
+    const { jsonText } = await import("./scope.ts")
+    process.stdout.write(jsonText(await runProductionOwnerEffect(JSON.parse(readFileSync(0, "utf8")))) + "\n")
     return
   }
   if (args.length === 1 && (op === "--help" || op === "-h")) return printHelp()
@@ -131,11 +152,6 @@ async function main(args: string[]): Promise<void> {
     process.stdout.write(JSON.stringify(policy) + "\n")
     return
   }
-  if (op === "owner") {
-    assertBridgeConfigured()
-    assertBridgeOwnerAccess(rest[0])
-    return (await import("./owner-client.ts")).runOwnerCli(rest)
-  }
   if (op === "claude-agent-guard") {
     if (rest.length) throw new Error("usage: subagent-bridge claude-agent-guard")
     const { nativeSonnetDenial } = await import("./native-guard.ts")
@@ -147,27 +163,13 @@ async function main(args: string[]): Promise<void> {
       hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: reason } }) + "\n")
     return
   }
-  // Old registrations stay inert when delegation is unavailable. Explicit
-  // native sessions can still cancel existing work.
-  if (!["mcp", "cancel", "worker_cancel"].includes(op)) assertBridgeEnabled()
-  if (op === "mcp") {
-    const ownerRepos: string[] = []
-    for (let i = 0; i < rest.length; i++) {
-      if (op === "mcp" && rest[i] === "--repo" && rest[i + 1]) {
-        ownerRepos.push(rest[++i])
-      } else {
-        throw new Error("usage: subagent-bridge mcp [--repo <dir>]")
-      }
-    }
-    const { serve, connect } = await import("./server.ts")
-    serve(connect, ownerRepos.length ? { ownerRepos } : undefined)
-    return
-  }
+  // Explicit native sessions can still cancel existing work.
+  if (!["cancel", "worker_cancel"].includes(op)) assertBridgeEnabled()
   const { COMMAND_NAMES, COMMANDS, cliArguments, decodeCommand } = await import("./commands.ts")
   const name = COMMAND_NAMES.find(candidate => COMMANDS[candidate].cli === op || COMMANDS[candidate].tool === op)
   if (!name) throw new Error("usage: subagent-bridge {policy|mcp|model-check|start|status|resume|cancel|steer|reply|handoff|scope-check|claude-agent-guard|inspect|watch|campaign|owner}")
   const command = decodeCommand(name, cliArguments(name, rest, path => readFileSync(path, "utf8")))
-  const { connect, dispatch } = await import("./server.ts")
+  const { connect, dispatch } = await import("./connect.ts")
   const result = await dispatch(await connect({ recovery: command.name === "cancel" }), command)
   process.stdout.write(JSON.stringify(result) + "\n")
 }

@@ -107,7 +107,7 @@ No release-pin update follows merely from a newer pi-build commit. The [audit ba
 | Owned surface | Responsibility |
 | --- | --- |
 | [FX adapter](../../tools/subagent-bridge/src/fx.ts), [process supervisor](../../tools/subagent-bridge/src/process-supervisor.ts) | Recover native identity independently of final JSON; support bidirectional ACP under owned-process supervision |
-| [Lifecycle](../../tools/subagent-bridge/src/hybrid.ts), [session state](../../tools/subagent-bridge/src/session.ts), [owner controls](../../tools/subagent-bridge/src/owner.ts) | Async admission, actual budgets, correlated receipts and restart reconciliation |
+| [Lifecycle](../../tools/subagent-bridge/src/hybrid.ts), [session state](../../tools/subagent-bridge/src/session.ts), [owner controls](../../tools/subagent-bridge/src/owner-effect.ts) | Async admission, actual budgets, correlated receipts and restart reconciliation |
 | [Tier policy](../../tools/subagent-bridge/src/tier-policy.ts), [route policy](../../tools/subagent-bridge/src/policy.ts), [lease](../../tools/subagent-bridge/src/worktree-lease.ts) | Exact authority, controlled descendants, group quiescence before lease release |
 | [Pi port](../../tools/subagent-bridge/src/pi-port.ts), [native delegation](../../tools/subagent-bridge/src/native-delegation.ts), [nested guard](../../tools/subagent-bridge/src/nested-guard.ts) | Behavioral oracles for continuation, controls and consumed nesting semantics |
 | [FX runner](../../tools/subagent-bridge/experiment/fx/spike.mjs), [live pilot](../../tools/subagent-bridge/experiment/fx/live-pilot.mjs), [scripts](../../tools/subagent-bridge/package.json) | Real-binary fixtures, exact live-route comparisons and bounded measurement |

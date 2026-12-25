@@ -82,6 +82,11 @@ function scopeExample(): string {
   })
 }
 
+/** Encodes a value for the bridge's XSH programs, whose JSON reader refuses a lone surrogate, such as a text cut in the middle of an emoji. */
+export function jsonText(value: unknown): string {
+  return JSON.stringify(value, (_key, member: unknown) => typeof member === "string" ? member.toWellFormed() : member)
+}
+
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value)
 }

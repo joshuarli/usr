@@ -8,6 +8,8 @@ export type Run = {pid: Int, output: Str, errors: Str, started_at: Str, proc_sta
 export type Row = {pid: Int, parent: Int, running_ms: Int, command: Str}
 
 const COMMAND_LIMIT = 160
+# The run's process only waits for the worker, its child; `codex.ts` writes this text into its command.
+const EXIT_RECORDER = "subagent-bridge exit recorder"
 const NOT_PERMITTED = 1
 const NO_SUCH_PROCESS = 3
 const CONTROL = rx"[\x00-\x1F\x7F-\x9F]"
@@ -19,11 +21,18 @@ export proc rows() -> List[Row] {
    for entry in listed if !entry.status.starts_with("Z")]
 }
 
-## The oldest live descendant of a process.
+pure children_of(all: List[Row], parents: List[Int]) -> List[Row] {
+  [row for row in all if row.parent in parents]
+}
+
+## The oldest live descendant of a worker, whose parent is the run's process when that only records the worker's exit.
 export pure activity(all: List[Row], root: Int?) -> Activity? {
   return null when root == null or root <= 0
   var best: Row? = null
-  var pending = [row for row in all if row.parent == root]
+  var pending = children_of(all, [root])
+  if all |> any { |row| row.pid == root and EXIT_RECORDER in row.command } {
+    pending = children_of(all, [worker.pid for worker in pending])
+  }
   var seen: List[Int] = []
   while pending != [] {
     let row = pending[-1]
@@ -31,7 +40,7 @@ export pure activity(all: List[Row], root: Int?) -> Activity? {
     continue when row.pid in seen
     seen += [row.pid]
     best = if best == null or row.running_ms > best.running_ms { row } else { best }
-    pending += [child for child in all if child.parent == row.pid]
+    pending += children_of(all, [row.pid])
   }
   return null when best == null
   Activity(pid: best.pid, command: CONTROL.replace(best.command, with: " ").trim()[..COMMAND_LIMIT], running_ms: best.running_ms)

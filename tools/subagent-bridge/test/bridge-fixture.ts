@@ -22,7 +22,7 @@ export function bridgeFixture(switches: HarnessSwitches = { ...HARNESS_SWITCHES,
   }
   writeSwitches(root, switches)
   return {
-    root, source, config: join(root, "harnesses.json"), cli: join(source, "cli.ts"), server: join(source, "server.ts"),
+    root, source, config: join(root, "harnesses.json"), cli: join(source, "cli.ts"),
     close: () => rmSync(root, { recursive: true, force: true }),
   }
 }

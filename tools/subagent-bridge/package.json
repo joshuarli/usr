@@ -12,7 +12,6 @@
     "yaml": "2.8.3"
   },
   "scripts": {
-    "start": "node --experimental-strip-types src/server.ts",
     "test": ".dev/bin/tsrs -p tsconfig.json --noEmit && node test/suite-isolation.mjs",
     "test:fx": ".dev/bin/tsrs -p tsconfig.experiment.json --noEmit && USR_ADMISSION=off node --test test/fx.test.ts",
     "spike:fx": "node experiment/fx/spike.mjs",

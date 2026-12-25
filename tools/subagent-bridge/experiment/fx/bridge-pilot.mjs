@@ -3,12 +3,10 @@ import { createServer } from 'node:http'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { FIXTURE_SELECTION, qualificationBridge } from './bridge.ts'
+import { FIXTURE_SELECTION, ownerCommand, qualificationBridge } from './bridge.ts'
 import { requirePin } from './pin.mjs'
 import { FX_DEFAULT_MAX_STEPS, makeFxAdapter } from '../../src/fx.ts'
-import { dispatch } from '../../src/server.ts'
-import { OwnerManager } from '../../src/owner.ts'
-import { ownerJobs, ownerResume, ownerSteer, ownerInterrupt } from '../../src/owner-client.ts'
+import { dispatch } from '../../src/connect.ts'
 import { decodeSession } from '../../src/session.ts'
 
 export async function bridgePilot(binary, scratch, options = {}) {
@@ -45,8 +43,7 @@ export async function bridgePilot(binary, scratch, options = {}) {
   await new Promise((r, reject) => server.once('error', reject).listen(0, '127.0.0.1', r))
   const connection = { protocol: 'openai-chat-completions', base_url: `http://127.0.0.1:${server.address().port}/v1`, auth: { type: 'none' }, model_metadata: { 'fixture-model': { context_window: 32768, max_output_tokens: 2048, supports_tool_use: true, reasoning_efforts: { high: { reasoning_effort: 'high' } } } } }
   const fx = makeFxAdapter({ transport, shell: requirePin().shell, binary, binarySha256: requirePin().binary_sha256, home, provider: FIXTURE_SELECTION.provider, connection, wallMs: 15000 })
-  const bridge = qualificationBridge(fx), owner = new OwnerManager(bridge), ids = []
-  await owner.ensureRepo(repo)
+  const bridge = qualificationBridge(fx), ids = []
   const base = git('rev-parse', 'HEAD'), scope = { base_revision: base, writable_paths: ['arithmetic.py'], acceptance_proof: 'python3 check.py numbers exits zero; correction also passes python3 check.py strings', attempt_limit: 2, stop_on: 'scope expansion, unavailable proof or dependencies' }
   async function wait(id) {
     const deadline = Date.now() + 20000
@@ -274,12 +271,9 @@ export async function bridgePilot(binary, scratch, options = {}) {
     const before = decodeSession(JSON.parse(readFileSync(savedPath, 'utf8')), cwd, worker.admitted.session_id)
     verifyNativeCheck(before.execution.run, 'python3 check.py numbers', cwd, transport)
     const beforeToken = fx.status(before.execution.run, before.execution.selection).result.sessionId
-    const job = (await ownerJobs(repo, owner.ownerId)).find(item => item.job_id === worker.admitted.session_id)
-    const target = { job_id: job.job_id, run_id: job.run_id, owner_generation: job.owner_generation }
     requests = []; calls = [['write_file', { path: 'arithmetic.py', content: 'def add(a, b):\n    return int(a) + int(b)\n' }], ['shell', { action: 'run', command: 'python3 check.py strings' }]]; final = 'PROOF: python3 check.py strings exited 0 with check passed'
-    const command = { target, command_id: 'fixture-correction', feedback: 'The same function must also accept numeric string arguments. Run python3 check.py strings. Keep the same file scope.' }
-    assert.equal((await ownerResume(repo, owner.ownerId, command)).receipt, 'accepted')
-    assert.equal((await ownerResume(repo, owner.ownerId, command)).receipt, 'accepted')
+    const correction = { method: 'resume', cwd, job_id: worker.admitted.session_id, command_id: 'fixture-correction', text: 'The same function must also accept numeric string arguments. Run python3 check.py strings. Keep the same file scope.' }
+    assert.equal((await ownerCommand(bridge, correction)).receipt, 'accepted')
     const corrected = await wait(worker.admitted.session_id)
     assert.equal(corrected.state, 'succeeded'); assert.deepEqual(corrected.out_of_scope_paths, [])
     assert.equal(requests.length, 3); assert.ok(requests[0].messages.some(message => message.role === 'tool'))
@@ -298,13 +292,10 @@ export async function bridgePilot(binary, scratch, options = {}) {
     const activeWire = decodeSession(JSON.parse(readFileSync(join(repo, '.work/worker-bridge', active.session_id + '.json'), 'utf8')), cwd, active.session_id)
     const steeringToken = fx.session(activeWire.execution.run, activeWire.execution.selection)
     assert.ok(steeringToken)
-    const activeJob = (await ownerJobs(repo, owner.ownerId)).find(item => item.job_id === active.session_id)
-    const activeTarget = { job_id: activeJob.job_id, run_id: activeJob.run_id, owner_generation: activeJob.owner_generation }
     holdAt = 0; requests = []; calls = [['write_file', { path: 'arithmetic.py', content: 'def add(a, b):\n    return int(a) + int(b)\n' }], ['shell', { action: 'run', command: 'python3 check.py strings' }]]
     final = 'PROOF: steered python3 check.py strings exited 0'
-    const steeringCommand = { target: activeTarget, command_id: 'fixture-steering', note: 'Same scope: support numeric strings and run python3 check.py strings.' }
-    assert.equal((await ownerSteer(repo, owner.ownerId, steeringCommand)).receipt, 'accepted')
-    assert.equal((await ownerSteer(repo, owner.ownerId, steeringCommand)).receipt, 'accepted')
+    const steeringCommand = { method: 'steer', cwd, job_id: active.session_id, command_id: 'fixture-steering', text: 'Same scope: support numeric strings and run python3 check.py strings.' }
+    assert.equal((await ownerCommand(bridge, steeringCommand)).receipt, 'accepted')
     const steering = await wait(active.session_id)
     assert.equal(steering.state, 'succeeded'); assert.equal(steering.steers, 1)
     const steeredWire = decodeSession(JSON.parse(readFileSync(join(repo, '.work/worker-bridge', active.session_id + '.json'), 'utf8')), cwd, active.session_id)
@@ -317,9 +308,7 @@ export async function bridgePilot(binary, scratch, options = {}) {
     const pending = await dispatch(bridge, { name: 'start', cwd, title: 'interrupt after edit fixture', tier: 'worker', scope, brief: 'Fix arithmetic.add and wait for parent control.' })
     ids.push(pending.session_id)
     await boundedBarrier(interruptBarrier)
-    const pendingJob = (await ownerJobs(repo, owner.ownerId)).find(item => item.job_id === pending.session_id)
-    const pendingTarget = { job_id: pendingJob.job_id, run_id: pendingJob.run_id, owner_generation: pendingJob.owner_generation }
-    assert.equal((await ownerInterrupt(repo, owner.ownerId, { target: pendingTarget, command_id: 'fixture-interrupt' })).receipt, 'accepted')
+    assert.equal((await ownerCommand(bridge, { method: 'interrupt', cwd, job_id: pending.session_id, command_id: 'fixture-interrupt' })).receipt, 'accepted')
     const interruption = await wait(pending.session_id)
     assert.equal(interruption.state, 'cancelled')
     assert.match(readFileSync(join(cwd, 'arithmetic.py'), 'utf8'), /a \+ b/)
@@ -374,12 +363,12 @@ export async function bridgePilot(binary, scratch, options = {}) {
         benchmark = afterGate.status === 0 ? { status: 'measured', verdict: 'inconclusive for live runtime performance', gate_before: gate.status, gate_after: afterGate.status, scope: 'same FX runtime, provider, pins, prompt and read/write/check workload; adapter supervision versus shared bridge admission/observation; process-cold, filesystem-warm', limiter: 'subprocess launch, Python check, synchronous Git/ps observation and 25ms polling; no model inference', adapter: summary('adapter'), bridge: summary('bridge'), samples } : { status: 'deferred', reason: 'perf gate deferred: host busy; contaminated timing samples discarded', gate_after: afterGate.status, memory_samples: samples.map(({ kind, sampled_peak_native_rss_kib }) => ({ kind, sampled_peak_native_rss_kib })) }
       }
     }
-    const report = { transport, acp, benchmark, platform: process.platform + '-' + process.arch, root, capabilities: fx.capabilities, backend: 'fx', deterministic_provider: true, live_provider: false, scout: scout.result, worker: worker.result, correction: corrected, native_session_preserved: true, owner_replay: 'one effect', steering, interruption, partial_write_preserved: true, acceptance_commands: ['python3 check.py numbers', 'python3 check.py strings'] }
+    const report = { transport, acp, benchmark, platform: process.platform + '-' + process.arch, root, capabilities: fx.capabilities, backend: 'fx', deterministic_provider: true, live_provider: false, scout: scout.result, worker: worker.result, correction: corrected, native_session_preserved: true, steering, interruption, partial_write_preserved: true, acceptance_commands: ['python3 check.py numbers', 'python3 check.py strings'] }
     writeFileSync(join(root, 'report.json'), JSON.stringify(report, null, 2)); writeFileSync(join(root, 'requests.json'), JSON.stringify(requests, null, 2))
     return report
   } finally {
     for (const id of ids) { try { await dispatch(bridge, { name: 'cancel', cwd, session_id: id }) } catch {} }
-    await owner.close(); server.closeAllConnections(); await new Promise(r => server.close(r))
+    server.closeAllConnections(); await new Promise(r => server.close(r))
   }
 }
 
