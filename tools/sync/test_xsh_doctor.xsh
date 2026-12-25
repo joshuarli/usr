@@ -3,6 +3,7 @@
 use sync_capabilities
 use sync_inventory
 use sync_locked
+use sync_ownership
 use xsh_prepared as xp
 use xsh_tools_rig as rig
 
@@ -22,6 +23,7 @@ exec sh "$(dirname -- "$0")/sync.real" "$@"
 """
 const PYTHON_STUB = "#!/bin/sh\necho python-attempted >&2\nexit 99\n"
 const STUB = "#!/bin/sh\nexit 0\n"
+const MUSL_LDD = "#!/bin/sh\necho 'musl libc (x86_64)' >&2\nexit 1\n"
 const VALIDATOR = r"""#!/bin/sh
 [ "$1" = "@CONFIG@" ] || exit 9
 echo "$1: checked"
@@ -108,6 +110,7 @@ proc start(c: xp.Case) -> Result[Unit, Error] {
   fp"{c.root}/sync".rename(to: fp"{c.root}/sync.real")?
   rig.script(c, "sync", FAKE_SYNC)?
   rig.script(c, "python-stub/python3", PYTHON_STUB)?
+  if !darwin()? { rig.script(c, "bin/ldd", MUSL_LDD)? }
   git(c, ["init", "-q", c.root.display()])?
   switch(c, {"subagent-bridge": false, grok: false})
 }
@@ -119,7 +122,15 @@ proc setenv(c: xp.Case, name: Str, value: Str) -> Result[Unit, Error] {
 proc stub(c: xp.Case, names: List[Str]) -> Result[Unit, Error] {
   fp"{c.root}/home/.local/bin".mkdir(parents: true)?
   for name in names { rig.script(c, f"home/.local/bin/{name}", STUB)? }
+  if "omp" in names { record_omp(c)? }
   Ok()
+}
+
+## Records the omp stub as sync's own: the plan refuses to replace an omp launcher sync did not record.
+proc record_omp(c: xp.Case) -> Result[Unit, Error] {
+  let record = fp"{c.root}/home/.local/state/sync/dl-owned"
+  record.parent().mkdir(parents: true)?
+  sync_ownership.merge(record, [sync_locked.owned("F", fp"{c.root}/home/.local/bin/omp")], [])
 }
 
 proc words(text: Str) -> List[Str] {
@@ -678,7 +689,8 @@ proc symlinked_configuration_skills_and_owned_directories_are_followed(c: xp.Cas
   fp"{c.root}/home/.codex/config.toml".symlink(to: put(c, "codex-config.toml", MAIL_TABLE)?)?
   let linked = fp"{c.root}/home/linked-dir"
   linked.symlink(to: fp"{c.root}/dotfiles")?
-  let _ = put(c, "home/.local/state/sync/dl-owned", f"D\t{linked}\n")?
+  let recorded = fp"{c.root}/home/.local/state/sync/dl-owned".read_text()?
+  let _ = put(c, "home/.local/state/sync/dl-owned", recorded + f"D\t{linked}\n")?
   let ran = compare(c)?
   says("skills", ran, "ok: shared agent skills are available or not declared")?
   says("codex", ran, "ok: Codex agent-mail MCP server is configured")?
