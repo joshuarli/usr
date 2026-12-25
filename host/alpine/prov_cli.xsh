@@ -263,7 +263,7 @@ proc ask_mode() -> Result[Str, Error] {
     Ok(found) => found
     Err(_) => { return Err(prov_sys.ProvisionError.Refusal("no terminal for the install type prompt; set INSTALL_MODE=server or INSTALL_MODE=desktop")) }
   }
-  let input = unix.open_fd(p"/dev/tty")?
+  let input = unix.open_fd(p"/dev/tty", nonblock: false)?
   defer {
     let _ = unix.close_fd(input)
     let _ = unix.close_fd(tty)
