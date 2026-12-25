@@ -64,15 +64,6 @@ proc with_pi_offline(world: World) -> Map[Str] {
   base_overlay(world).set("PI_OFFLINE", "1")
 }
 
-proc node_loader(world: World, script: Path, arguments: List[Str]) -> List[Str] {
-  let node = process.which("node") ?? p"node"
-  let head = [node.display()]
-  match world.profile {
-    Full => head + ["--import", fp"{world.runtime}/node_modules/tsx/dist/loader.mjs".display(), script.display()] + arguments
-    HeadlessUsr => head + [script.display()] + arguments
-  }
-}
-
 proc node_unavailable() -> Result[Str, Error] {
   let node = match process.which("node") {
     Ok(found) => found
@@ -230,10 +221,8 @@ proc test_real_muse_msp_host_opens_scoped_workspace_before_turn(world: World) ->
   }
   let missing = node_unavailable()?
   if missing != "" { return Ok(missing) }
-  let fixture = fp"{world.root}/tools/pi/test_runtime_protocol.mjs"
-  let result = xsh_test.exec(node_loader(world, fixture, [world.runtime.display(), muse.display()]), world.runtime, overlay: with_pi_offline(world), limit: 120s)?
-  succeeded("muse protocol", result)?
-  xsh_test.has("muse protocol", result.out, "installed Muse accepted scoped session/start")?
+  let line = sdk_cases.test_runtime_protocol(world.root, world.runtime, muse)?
+  xsh_test.has("muse protocol", line, "installed Muse accepted scoped session/start")?
   Ok("")
 }
 
@@ -291,22 +280,21 @@ proc test_provider_switches_sdk(world: World) -> Result[Str, Error] {
 proc test_sdk_resolves_and_initializes_its_extensions_offline(world: World) -> Result[Str, Error] {
   let missing = node_unavailable()?
   if missing != "" { return Ok(missing) }
-  sdk_cases.verify_extensions(world.root, world.runtime)?
+  let line = sdk_cases.verify_extensions(world.root, world.runtime)?
+  xsh_test.has("verify-extensions", line, "ok: Pi SDK bound subagents and Muse")?
   Ok("")
 }
 
 proc test_opencode_go_protocols_and_bedrock_rejection(world: World) -> Result[Str, Error] {
   let missing = node_unavailable()?
   if missing != "" { return Ok(missing) }
-  let checker = fp"{world.root}/tools/pi/test_provider_protocols.mjs"
-  let node = process.which("node")?.display()
-  let result = xsh_test.exec([node, checker.display(), world.runtime.display(), world.pin.profile], world.runtime, overlay: with_pi_offline(world), limit: 60s)?
-  succeeded("provider protocols", result)?
+  let lines = sdk_cases.test_provider_protocols(world.root, world.runtime, world.pin.profile)?
+  let out = lines.join("\n") + "\n"
   for api in ["openai-completions", "anthropic-messages", "google-generative-ai", "openai-responses"] {
-    xsh_test.has(api, result.out, f"ok: OpenCode Go {api} returned fixture completion")?
+    xsh_test.has(api, out, f"ok: OpenCode Go {api} returned fixture completion")?
   }
   match world.profile {
-    HeadlessUsr => { xsh_test.has("bedrock", result.out, "ok: Bedrock fails explicitly")? }
+    HeadlessUsr => { xsh_test.has("bedrock", out, "ok: Bedrock fails explicitly")? }
     Full => {}
   }
   Ok("")

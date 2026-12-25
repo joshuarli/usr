@@ -143,8 +143,6 @@ tools/pi/codex-api-interactive.mjs
 tools/pi/codex-api.mjs
 tools/pi/test_codex_api_interactive_runtime.mjs
 tools/pi/test_codex_api_runtime.mjs
-tools/pi/test_provider_protocols.mjs
-tools/pi/test_runtime_protocol.mjs
 tools/pi/tests/fixtures/tui-cold-start.mjs
 tools/pi/tests/fixtures/tui-transport.mjs
 

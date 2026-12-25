@@ -17,7 +17,8 @@ export type Turn = {result: Any, ms: Float, events: List[Any], requests: List[An
 
 type Opened = {ready: Int}
 type Reply = {id: Int?, result: Any?, ms: Float?, error: Str?, event: Str?}
-type Request = {conn: TcpConnection, body: Any}
+## One accepted model request: its connection and decoded JSON body.
+export type Request = {conn: TcpConnection, body: Any}
 type Body = {model: Str}
 
 const PROTOCOL = 1
@@ -152,6 +153,15 @@ export proc answer(request: Request, step: Step, turn: Int) -> Result[Unit, Erro
   let finish = if asked.len() == 0 { "stop" } else { "tool_calls" }
   let body = bytes.from_text(chunk(model, said, null)? + chunk(model, {}, finish)? + "data: [DONE]\n\n")
   request.conn.send(bytes.from_text(f"HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\ncontent-length: {body.len()}\r\nconnection: close\r\n\r\n"), timeout: 10s)?
+  request.conn.send(body, timeout: 30s)?
+  request.conn.close()?
+  Ok()
+}
+
+## Sends text as a complete HTTP 200 response with content_type and closes the connection.
+export proc respond(request: Request, content_type: Str, text: Str) -> Result[Unit, Error] {
+  let body = bytes.from_text(text)
+  request.conn.send(bytes.from_text(f"HTTP/1.1 200 OK\r\ncontent-type: {content_type}\r\ncontent-length: {body.len()}\r\nconnection: close\r\n\r\n"), timeout: 10s)?
   request.conn.send(body, timeout: 30s)?
   request.conn.close()?
   Ok()

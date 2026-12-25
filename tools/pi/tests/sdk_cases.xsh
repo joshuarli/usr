@@ -23,6 +23,18 @@ type PlainModel = {id: Str, name: Str, reasoning: Bool, input: List[Str], contex
 type PlainProvider = {baseUrl: Str, api: Str, apiKey: Str, models: List[PlainModel]}
 type PlainModels = {providers: Map[PlainProvider]}
 type ModelCatalog = {ids: List[Str], auth: Bool}
+type MuseInfo = {xdg: Str?, sessionId: Str?, busy: Bool}
+type TrustEntry = {decision: Str?}
+type Trust = {projects: Map[TrustEntry]}
+type ProtocolResult = {stopReason: Str?, content: List[Any], errorMessage: Str?}
+type ContentPart = {type: Str, text: Str?}
+type Thrown = {threw: Bool, message: Str?, stack: Str?}
+type Served = {reply: Any, calls: Int}
+type FixtureCase = {api: Str, events: Str, done: Bool}
+type UserMessage = {role: Str, content: Str, timestamp: Int}
+type Context = {messages: List[UserMessage]}
+type CompleteOptions = {apiKey: Str, maxTokens: Int}
+type BareOptions = {apiKey: Str}
 
 const PROOF = "PROOF: deterministic fixture completion"
 
@@ -57,6 +69,7 @@ proc wait_message(host: sdk_host.Host, id: Int, channel: Str, seconds: Int, even
       }
       if reply.id == id {
         if let refusal = reply.error { return Err(sdk_host.HostError.Refused(refusal)) }
+        result = reply.result
         op_done = true
       }
     }
@@ -248,8 +261,8 @@ export proc test_provider_switches(root: Path, runtime: Path) -> Result[Unit, Er
   Ok(())
 }
 
-## Loads the subagents and Muse extensions offline and checks their registration, bundled model catalog, no refresh and no package manager use.
-export proc verify_extensions(root: Path, runtime: Path) -> Result[Unit, Error] {
+## Loads the subagents and Muse extensions offline and checks their registration, bundled model catalog, no refresh and no package manager use, returning the success line.
+export proc verify_extensions(root: Path, runtime: Path) -> Result[Str, Error] {
   let scratch = fs.tempdir()?
   defer { scratch.close()? }
   let agent_dir = scratch.host_path()?
@@ -286,6 +299,191 @@ export proc verify_extensions(root: Path, runtime: Path) -> Result[Unit, Error] 
   for name in ["npm", "npx"] {
     xsh_test.expect(!(agent_dir / f"{name}.called").exists()?, f"Runtime invoked {name}")?
   }
-  print "ok: Pi SDK bound subagents and Muse; offline catalog policy and pinned Muse models verified; npm and npx were unused"
-  Ok(())
+  Ok("ok: Pi SDK bound subagents and Muse; offline catalog policy and pinned Muse models verified; npm and npx were unused")
+}
+
+proc simple_op(host: sdk_host.Host, id: Int, op: Str, fields: Map[Any], seconds: Int) -> Result[Waited, Error] {
+  sdk_host.send(host, id, op, fields)?
+  wait_message(host, id, "", seconds, [], [])
+}
+
+proc sse(events_json: Str, done: Bool) -> Result[Str, Error] {
+  let events = json.decode(events_json)?.require(List[Any])?
+  var text = ""
+  for event in events {
+    match json.get(event, ["type"]) {
+      Ok(kind) => { text += f"event: {kind.require(Str)?}\n" }
+      Err(_) => {}
+    }
+    text += f"data: {json.encode(event)?}\n\n"
+  }
+  if done { text += "data: [DONE]\n\n" }
+  Ok(text)
+}
+
+proc serve_protocol(host: sdk_host.Host, id: Int, fields: Map[Any], text: Str, seconds: Int) -> Result[Served, Error] {
+  sdk_host.send(host, id, "protocol", fields)?
+  var calls = 0
+  var result: Any = null
+  var done = false
+  let limit = time.monotonic()? + seconds * 1000000000
+  while time.monotonic()? < limit and !done {
+    if let request = sdk_host.asked(host)? {
+      calls += 1
+      sdk_host.respond(request, "text/event-stream", text)?
+    }
+    for line in sdk_host.arrived(host)? {
+      let reply = line.require(WireReply)?
+      if reply.event != null { continue }
+      if reply.id == id {
+        if let refusal = reply.error { return Err(sdk_host.HostError.Refused(refusal)) }
+        result = reply.result
+        done = true
+      }
+    }
+  }
+  if !done { return Err(sdk_host.HostError.Expired(f"the provider protocol did not answer within {seconds} s")) }
+  Ok(Served(reply: result, calls: calls))
+}
+
+## Starts the installed Muse host in a disposable XDG environment and checks its scoped trust file, mode, auth absence, session/start stop point and XDG cleanup, returning the success line.
+export proc test_runtime_protocol(root: Path, runtime: Path, muse_bin: Path) -> Result[Str, Error] {
+  let scratch = fs.tempdir()?
+  defer { scratch.close()? }
+  let dir = scratch.host_path()?
+  let workspace = dir / "worktree"
+  workspace.mkdir()?
+  let xdg = dir / ".config"
+  let env_overlay: Map[Str] = {HOME: dir.display(), XDG_CONFIG_HOME: xdg.display(), XDG_DATA_HOME: f"{dir}/.local/share",
+    MUSE_NO_AUTO_UPDATE: "1", MUSE_CONTRIBUTOR_MODE: "off", PI_OFFLINE: "1", npm_config_registry: "http://127.0.0.1:9"}
+  let version = match xsh_test.exec([muse_bin.display(), "--version"], p".", overlay: env_overlay, limit: 60s) {
+    Ok(ran) => if ran.code == 0 { Ok(ran) } else {
+      Err(xsh_test.TestError.Failed(f"Muse executable unavailable in disposable environment: {ran.err}"))
+    }
+    Err(failure) => Err(xsh_test.TestError.Failed(f"Muse executable unavailable in disposable environment: {failure.message}"))
+  }
+  let _ = version?
+  let package_root = runtime / "node_modules/pi-muse-subscription"
+  let manifest = json.decode((package_root / "package.json").read_text()?)?
+  let suffix = if manifest.require(PiManifest)?.pi.extensions[0].ends_with(".js") { "js" } else { "ts" }
+  let overlay: Map[Str] = {}
+  let host = sdk_host.start(root, runtime, dir, overlay, offline: false)?
+  defer { let _ = sdk_host.stop(host) }
+  let spec = {cwd: workspace.display(), model: "muse-spark-1.3", systemPrompt: "fixture",
+    tools: [{name: "read", description: "fixture", parameters: {type: "object"}}], toolsHash: "fixture",
+    open: {kind: "fresh"}, ephemeral: false}
+  let options = {museBin: muse_bin.display(), contributorMode: "off", baseDir: f"{dir}/.pi/agent/muse-sdk",
+    userConfigDir: f"{xdg}/muse", env: env_overlay}
+  let opened = match sdk_host.ask(host, "muse_open", {hostModule: f"{package_root}/src/host.{suffix}",
+    bridgeModule: f"{package_root}/src/bridge.{suffix}", spec: spec, options: options}, plan: []) {
+    Ok(turn) => turn
+    Err(failure) => { return Err(xsh_test.TestError.Failed("Muse session/start failed: " + failure.message)) }
+  }
+  let info = opened.result.require(MuseInfo)?
+  let xdg_text = info.xdg ?? ""
+  xsh_test.expect(!xdg_text.is_empty(), "Muse host did not create its private XDG config")?
+  let host_xdg = Path(xdg_text)
+  let trust_path = host_xdg / "muse/trust.json"
+  let auth_path = host_xdg / "muse/auth.json"
+  var detail = "null"
+  var trusted = false
+  if trust_path.exists()? {
+    let decoded = json.decode(trust_path.read_text()?)?
+    detail = json.encode(decoded)?
+    let trust = decoded.require(Trust)?
+    if trust.projects.len() == 1 {
+      for {key, value} in trust.projects {
+        if key == workspace.display() and (value.decision ?? "") == "trusted" { trusted = true }
+      }
+    }
+  }
+  xsh_test.expect(trusted, f"Muse host trust.json does not trust exactly the scoped workspace: {detail}")?
+  let trust_mode = fs.stat(trust_path)?.mode.bit_and(0o777)
+  xsh_test.expect(trust_mode == 0o600, f"Muse host trust.json mode {trust_mode} != 600")?
+  xsh_test.expect(!auth_path.exists()?, "Muse fixture unexpectedly linked account authentication")?
+  xsh_test.expect(!info.busy and !(info.sessionId ?? "").is_empty(), "Muse host did not stop at session/start")?
+  let _ = sdk_host.ask(host, "muse_close", {})?
+  xsh_test.expect(!host_xdg.exists()?, "Muse host exited without removing its private XDG config")?
+  Ok("ok: installed Muse accepted scoped session/start before turn/start, trusting only the scoped workspace")
+}
+
+## Serves the scripted protocol SSE bodies to Pi AI's OpenCode Go providers through the loopback listener, and checks the headless profile closure, Bedrock refusal and bundled stream error, returning the success lines.
+export proc test_provider_protocols(root: Path, runtime: Path, profile: Str) -> Result[List[Str], Error] {
+  if profile != "full" and profile != "headless-usr" {
+    return Err(xsh_test.TestError.Failed("usage: node tools/verify-providers.mjs RUNTIME PROFILE"))
+  }
+  let scratch = fs.tempdir()?
+  defer { scratch.close()? }
+  let dir = scratch.host_path()?
+  let overlay: Map[Str] = {}
+  let host = sdk_host.start(root, runtime, dir, overlay)?
+  defer { let _ = sdk_host.stop(host) }
+  var lines: List[Str] = []
+  let proof = "PROOF: transport preserved"
+  let fixtures = [
+    FixtureCase(api: "openai-completions", done: true,
+      events: r"""[{"id":"fixture","object":"chat.completion.chunk","choices":[{"index":0,"delta":{"role":"assistant","content":"PROOF: transport preserved"},"finish_reason":null}]},{"id":"fixture","object":"chat.completion.chunk","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}]"""),
+    FixtureCase(api: "anthropic-messages", done: false,
+      events: r"""[{"type":"message_start","message":{"id":"msg_fixture","type":"message","role":"assistant","model":"fixture","content":[],"stop_reason":null,"stop_sequence":null,"usage":{"input_tokens":1,"output_tokens":0}}},{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}},{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"PROOF: transport preserved"}},{"type":"content_block_stop","index":0},{"type":"message_delta","delta":{"stop_reason":"end_turn","stop_sequence":null},"usage":{"output_tokens":1}},{"type":"message_stop"}]"""),
+    FixtureCase(api: "google-generative-ai", done: false,
+      events: r"""[{"candidates":[{"index":0,"content":{"role":"model","parts":[{"text":"PROOF: transport preserved"}]},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":1,"candidatesTokenCount":1,"totalTokenCount":2}}]"""),
+    FixtureCase(api: "openai-responses", done: false,
+      events: r"""[{"type":"response.created","response":{"id":"resp_fixture","object":"response","created_at":1,"status":"in_progress","output":[],"usage":{"input_tokens":1,"output_tokens":1,"total_tokens":2,"input_tokens_details":{"cached_tokens":0},"output_tokens_details":{"reasoning_tokens":0}}}},{"type":"response.output_item.added","output_index":0,"item":{"id":"item_fixture","type":"message","role":"assistant","status":"in_progress","content":[]}},{"type":"response.content_part.added","output_index":0,"content_index":0,"part":{"type":"output_text","text":"","annotations":[]}},{"type":"response.output_text.delta","output_index":0,"content_index":0,"delta":"PROOF: transport preserved"},{"type":"response.output_item.done","output_index":0,"item":{"id":"item_fixture","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"PROOF: transport preserved","annotations":[]}]}},{"type":"response.completed","response":{"id":"resp_fixture","object":"response","created_at":1,"status":"completed","output":[{"id":"item_fixture","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"PROOF: transport preserved","annotations":[]}]}],"usage":{"input_tokens":1,"output_tokens":1,"total_tokens":2,"input_tokens_details":{"cached_tokens":0},"output_tokens_details":{"reasoning_tokens":0}}}}]"""),
+  ]
+  var next_id = 10
+  for fixture in fixtures {
+    let body = sse(fixture.events, fixture.done)?
+    let fields: Map[Any] = {module: "@earendil-works/pi-ai/dist/providers/opencode-go.js", factory: "opencodeGoProvider",
+      provider: "opencode-go", api: fixture.api, baseUrl: f"http://127.0.0.1:{host.listener.port}/v1",
+      context: Context(messages: [UserMessage(role: "user", content: "Return proof", timestamp: 1)]),
+      options: CompleteOptions(apiKey: "fixture-only", maxTokens: 64)}
+    let served = serve_protocol(host, next_id, fields, body, 60)?
+    next_id += 1
+    let result = served.reply.require(ProtocolResult)?
+    xsh_test.same(f"OpenCode Go {fixture.api} stop reason", result.stopReason ?? "", "stop")?
+    var text = ""
+    for part_any in result.content {
+      let part = part_any.require(ContentPart)?
+      if part.type == "text" { text += part.text ?? "" }
+    }
+    xsh_test.same(f"OpenCode Go {fixture.api} completion", text, proof)?
+    xsh_test.same_int(f"OpenCode Go {fixture.api} requests", served.calls, 1)?
+    lines += [f"ok: OpenCode Go {fixture.api} returned fixture completion"]
+  }
+  if profile == "headless-usr" {
+    for name in ["tsx", "esbuild", "@esbuild", "@aws-sdk", "@smithy", "@aws/lambda-invoke-store"] {
+      xsh_test.expect(!(runtime / "node_modules" / name).exists()?, f"{name} must be absent")?
+    }
+    for name in ["pi-subagents", "pi-muse-subscription"] {
+      let package_root = runtime / "node_modules" / name
+      let manifest = json.decode((package_root / "package.json").read_text()?)?
+      var compiled = manifest.require(PiManifest)?.pi.extensions.len() > 0
+      for entry in manifest.require(PiManifest)?.pi.extensions {
+        if !entry.ends_with(".js") { compiled = false }
+      }
+      xsh_test.expect(compiled, f"{name} extensions must end in .js")?
+      var typescript = false
+      for entry in fs.walk(package_root, gitignore: false, hidden: true)? {
+        if entry.path.display().ends_with(".ts") { typescript = true }
+      }
+      xsh_test.expect(!typescript, f"{name} must execute compiled JavaScript")?
+    }
+    let bedrock = simple_op(host, next_id, "protocol", {module: "@earendil-works/pi-ai/dist/providers/amazon-bedrock.js",
+      factory: "amazonBedrockProvider", provider: "amazon-bedrock", api: null, baseUrl: null,
+      context: {messages: []}, options: BareOptions(apiKey: "fixture-only")}, 60)?
+    next_id += 1
+    let result = bedrock.result.require(ProtocolResult)?
+    xsh_test.same("Bedrock stop reason", result.stopReason ?? "", "error")?
+    xsh_test.has("Bedrock error", result.errorMessage ?? "", "Amazon Bedrock is unavailable in pi-headless-usr")?
+    let thrown = simple_op(host, next_id, "call_failure", {module: "@earendil-works/pi-coding-agent/dist/bundle/chunks/bedrock-converse-stream.js",
+      name: "stream", args: []}, 60)?
+    next_id += 1
+    let failed = thrown.result.require(Thrown)?
+    xsh_test.expect(failed.threw, "the bundled Bedrock stream did not throw")?
+    xsh_test.has("bundled Bedrock error", failed.message ?? "", "Amazon Bedrock is unavailable in pi-headless-usr")?
+    let pattern = regex.compile("bedrock-converse-stream\\.js:[0-9]+:[0-9]+")?
+    xsh_test.expect(pattern.matches(failed.stack ?? ""), f"bundled Bedrock stack lacks its file location: {failed.stack ?? ""}")?
+    lines += ["ok: Bedrock fails explicitly through the SDK lazy API and bundled implementation"]
+  }
+  Ok(lines)
 }
