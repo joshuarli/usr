@@ -25,7 +25,12 @@ for (const path of [launcher, "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock",
 const bin = join(scratch.path, "bin")
 mkdirSync(bin)
 for (const name of ["git", "ps"]) symlinkSync(execFileSync("sh", ["-c", "command -v " + name], { encoding: "utf8" }).trim(), join(bin, name))
-after(async () => { checkout.close(); await scratch.close() })
+let descendant: number | undefined
+after(async () => {
+  if (descendant) process.kill(descendant)
+  checkout.close()
+  await scratch.close()
+})
 
 const FX_PIN = { model: "fx-model", effort: "high", provider: "opencode-go", runtimeVersion: "0.0.20" }
 /** A Pi session costs the server many Git reads, so its records get fewer replacements. */
@@ -203,7 +208,9 @@ test("both readers agree on Codex runs", async () => {
     if (change) writeFileSync(join(lanes.repo.directory, "owner", owner_id + ".json"), JSON.stringify({ owner_id, ...ownerRecord, ...change }))
     lanes.codex("owner " + JSON.stringify(change), gone, codexResultLines("success", {}), { owner: { owner_id, owner_generation: 3 } })
   }
-  const listed = await assertSame(lanes)
+  const listed: any[] = await assertSame(lanes)
+  descendant = listed.find(entry => entry.tool)?.tool.pid
+  assert.ok(descendant, "a live child is reported")
   assert.deepEqual([...new Set(listed.map(entry => entry.owner_active))].sort(), [false, true, "unknown"].sort())
   assert.ok(new Set(listed.map(entry => entry.execution_state)).size >= 8, "the runs cover most states")
   writeFileSync(join(lanes.repo.cwd, "README"), "changed\n")

@@ -39,7 +39,8 @@ proc admitted_branch(cwd: Path, given: Str?) -> Result[Str?, Error] {
 }
 
 proc check(cwd: Path, scope: Scope, branch: Str?) -> Result[Report, Error] {
-  let lane = lane_git.lane_head(cwd, lane_git.head_of(cwd)?, scope.base, admitted_branch(cwd, branch)?)?
+  let admitted = admitted_branch(cwd, branch)?
+  let lane = lane_git.lane_head(cwd, lane_git.head_of(cwd)?, scope.base, admitted)?
   let changed_paths = lane_git.changes(cwd, scope.base)?
   let out_of_scope_paths = lane_git.outside(changed_paths, scope.writable)
   let head_on_lane = lane.drift == null
