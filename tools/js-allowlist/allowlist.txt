@@ -1,40 +1,43 @@
-# Each path is a first-party TypeScript or JavaScript file that usr still carries. A line that starts with # gives the reason for the paths below it.
+# Each line is a TypeScript or JavaScript file that usr still carries and the most bytes it may have. A line that starts with # gives the reason for the paths below it.
+# A limit is a little above the present size. Raise one only for more calls into the JavaScript library that the file needs; decisions belong in XSH.
 
 # SDK-bound: the first holds the Pi SDK session of one bridge run and relays messages, the second is loaded by pi-subagents in each child; both ask XSH for every decision
-tools/subagent-bridge/src/child-guard.mjs
-tools/subagent-bridge/src/sdk-worker.mjs
+tools/subagent-bridge/src/child-guard.mjs 1600
+tools/subagent-bridge/src/sdk-worker.mjs 5100
 
 # SDK-bound: drives an installed Pi runtime through its JavaScript API
-tools/pi/codex-api-guard.mjs
-tools/pi/codex-api-interactive-child-guard.mjs
-tools/pi/codex-api-interactive-guard.mjs
-tools/pi/codex-api-interactive.mjs
-tools/pi/codex-api.mjs
-tools/pi/tests/fixtures/tui-cold-start.mjs
-tools/pi/tests/fixtures/tui-transport.mjs
+tools/pi/codex-api-guard.mjs 5500
+tools/pi/codex-api-interactive-child-guard.mjs 700
+tools/pi/codex-api-interactive-guard.mjs 9700
+tools/pi/codex-api-interactive.mjs 14300
+tools/pi/codex-api.mjs 15100
+tools/pi/tests/fixtures/tui-cold-start.mjs 3000
+tools/pi/tests/fixtures/tui-transport.mjs 4700
 
 # host: extensions that Pi loads
-dotfiles/base/.pi/agent/extensions/agent-mail.js
-dotfiles/base/.pi/agent/extensions/disk-pressure.js
-dotfiles/base/.pi/agent/extensions/git-execution-guard.js
-dotfiles/base/.pi/agent/extensions/pi-goal/goal-state.ts
-dotfiles/base/.pi/agent/extensions/pi-goal/index.ts
-dotfiles/base/.pi/agent/extensions/pi-goal/usage.ts
-dotfiles/base/.pi/agent/extensions/provider-switches.js
-dotfiles/base/.pi/agent/extensions/shell-rule.js
+dotfiles/base/.pi/agent/extensions/agent-mail.js 900
+dotfiles/base/.pi/agent/extensions/disk-pressure.js 900
+dotfiles/base/.pi/agent/extensions/git-execution-guard.js 1000
+dotfiles/base/.pi/agent/extensions/provider-switches.js 2900
+dotfiles/base/.pi/agent/extensions/shell-rule.js 1000
 
 # host: extension that omp loads
-dotfiles/base/.omp/agent/extensions/shell-rule.js
+dotfiles/base/.omp/agent/extensions/shell-rule.js 1000
 
 # host: loads one Pi extension for the XSH tests, which hold every expectation
-tools/pi/extension-host.mjs
+tools/pi/extension-host.mjs 2200
 
 # host: holds a Pi SDK session for an XSH parent, and keeps a fixture's fetch on loopback; XSH holds the model, workloads and expectations
-tools/pi/loopback-only.mjs
-tools/pi/sdk-host.mjs
+tools/pi/loopback-only.mjs 1000
+tools/pi/sdk-host.mjs 10200
 
 # host: reaches into the sessions that codex-api.mjs opens, for its XSH tests
-tools/pi/codex-api-fixture.mjs
+tools/pi/codex-api-fixture.mjs 4200
 
 # host: page script the skill tells an agent to evaluate in a browser
-dotfiles/base/.agents/skills/refactor-dashboard-ui/references/text-fit.js
+dotfiles/base/.agents/skills/refactor-dashboard-ui/references/text-fit.js 1200
+
+# vendored: the unmodified pi-goal extension that Pi loads; see PROVENANCE.md beside it
+dotfiles/base/.pi/agent/extensions/pi-goal/goal-state.ts 4352
+dotfiles/base/.pi/agent/extensions/pi-goal/index.ts 18364
+dotfiles/base/.pi/agent/extensions/pi-goal/usage.ts 576

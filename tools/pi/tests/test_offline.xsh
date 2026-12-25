@@ -182,8 +182,6 @@ proc test_managed_pi_launcher_uses_only_bundle(world: World) -> Result[Str, Erro
   Ok("")
 }
 
-const IMPORT_EXTENSION = "const { pathToFileURL } = await import('node:url'); await import(pathToFileURL(process.env.EXTENSION).href); console.log('extension-ok')"
-
 proc test_bundled_cli_and_subagent_extension_import_without_npm(world: World) -> Result[Str, Error] {
   let missing = node_unavailable()?
   if missing != "" { return Ok(missing) }
@@ -192,22 +190,12 @@ proc test_bundled_cli_and_subagent_extension_import_without_npm(world: World) ->
   let version = xsh_test.exec([node, bundle.display(), "--version"], world.home, overlay: base_overlay(world), limit: 25s)?
   succeeded("bundled cli", version)?
   xsh_test.has("version", version.out, world.pin.version)?
-  let overlay = base_overlay(world)
-  match world.profile {
-    HeadlessUsr => {
-      let result = xsh_test.exec([node, "--input-type=module", "-e", IMPORT_EXTENSION], world.runtime,
-                              overlay: overlay.set("EXTENSION", fp"{world.runtime}/node_modules/pi-subagents/index.js".display()), limit: 25s)?
-      succeeded("subagents extension", result)?
-      xsh_test.has("subagents extension", result.out, "extension-ok")?
-    }
-    Full => {
-      let loader = fp"{world.runtime}/node_modules/tsx/dist/loader.mjs".display()
-      let result = xsh_test.exec([node, "--import", loader, "--input-type=module", "-e", IMPORT_EXTENSION], world.runtime,
-                              overlay: overlay.set("EXTENSION", fp"{world.runtime}/node_modules/pi-subagents/index.ts".display()), limit: 25s)?
-      succeeded("subagents extension", result)?
-      xsh_test.has("subagents extension", result.out, "extension-ok")?
-    }
+  let package = world.runtime / "node_modules/pi-subagents"
+  let argv = match world.profile {
+    HeadlessUsr => [node, (package / "index.js").display()]
+    Full => [node, "--import", (world.runtime / "node_modules/tsx/dist/loader.mjs").display(), (package / "index.ts").display()]
   }
+  succeeded("subagents extension", xsh_test.exec(argv, world.runtime, overlay: base_overlay(world), limit: 25s)?)?
   Ok("")
 }
 
