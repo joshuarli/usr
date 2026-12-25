@@ -1,5 +1,6 @@
 ##! Offline Pi Code Mode subagent qualification: pi_subagents.xsh RUNTIME [SOURCE_ROOT]. Real pi-subagents profiles, script model admission and the interactive API profile run against scripted loopback providers.
 
+use pi_api_profile
 use sdk_host
 use xsh_test
 
@@ -815,17 +816,6 @@ proc serve_http(conn: TcpConnection, steps: List[Any], count: Int, trace: Path, 
   Ok(index)
 }
 
-proc prepare_codemode_off(source: Path, root: Path) -> Result[Path, Error] {
-  let repo = root / "codemode-off-repo"
-  let tools_pi = repo / "tools/pi"
-  let _ = fs.copy_tree(source / "tools/pi", tools_pi, parents: true, overwrite: true)?
-  (tools_pi / "codemode-policy.json").write("{\"enabled\":false}")?
-  let link = repo / "dotfiles"
-  let present = link.exists() ?? false
-  if !present { link.symlink(to: source / "dotfiles")? }
-  Ok(tools_pi / "codex-api-interactive.mjs")
-}
-
 proc feed_fifo_key(fifo: Path, ready: Path, key: Str) -> Result[Unit, Error] {
   for _ in range(400) {
     match unix.open_fd(fifo, write: true, nonblock: true) {
@@ -859,12 +849,10 @@ proc feed_fifo_key(fifo: Path, ready: Path, key: Str) -> Result[Unit, Error] {
   Err(fail("the credential pipe never gained a reader"))
 }
 
-proc run_api(runtime: Path, source: Path, root: Path, name: Str, steps: List[Any], preseed: Str, options: Map[Any], codex_host: Path,
-  api_home: Path, api_workspace: Path, code_mode: Map[Any], mcp_config: Map[Any], node: Str, triple: Str) -> Result[ApiRun, Error] {
+proc run_api(runtime: Path, source: Path, root: Path, name: Str, steps: List[Any], options: pi_api_profile.Options, scripted: Bool,
+  api_home: Path, api_workspace: Path, node: Str) -> Result[ApiRun, Error] {
   let profile = root / ("api-profile-" + name)
   profile.mkdir()?
-  if preseed == "settings" { (profile / "settings.json").write(json.encode(code_mode)?)? }
-  if preseed == "mcp" { (profile / "mcp.json").write(json.encode(mcp_config)?)? }
   let trace = root / (name + ".trace")
   let steps_file = root / (name + ".steps.json")
   steps_file.write(json.encode(steps)?)?
@@ -889,10 +877,10 @@ proc run_api(runtime: Path, source: Path, root: Path, name: Str, steps: List[Any
   if cache_home != "" { env_text["XDG_CACHE_HOME"] = cache_home }
   let xsh_cache_env = env.get("SYNC_XSH_CACHE") ?? ""
   if xsh_cache_env != "" { env_text["SYNC_XSH_CACHE"] = xsh_cache_env }
-  var option_map: Map[Any] = {print: true, prompt: "Run the fixture."}
-  for {key, value} in options { option_map[key] = value }
+  let place = pi_api_profile.Place(root: source, runtime:, profile:, sessions:)
+  let setup = pi_api_profile.interactive(place, options, scripted)?
   let words = ["/bin/sh", "-c", SPAWN_KEY, "sh", fifo.display(), ready.display(), node, "--import",
-    (source / "tools/pi/loopback-only.mjs").display(), codex_host.display(), runtime.display(), profile.display(), sessions.display(), json.encode(option_map)?]
+    (source / "tools/pi/loopback-only.mjs").display(), (source / "tools/pi/codex-api.mjs").display(), setup.display()]
   let command = process.command_argv("/bin/sh", words, cwd: api_workspace, env: bytes_overlay(env_text), env_clear: true,
     stdin: p"/dev/null", stdout: out_path, stderr: err_path)
   let child = spawn command?
@@ -1258,13 +1246,12 @@ proc qualify(runtime: Path, source: Path) -> Result[Any, Error] {
     (target / "settings.json").write(json.encode(code_mode)?)?
     (target / "mcp.json").write(json.encode(interactive_mcp)?)?
   }
-  let codex_host = source / "tools/pi/codex-api-interactive.mjs"
-  var no_options: Map[Any] = {}
+  let printed = pi_api_profile.Options(print: true, prompt: "Run the fixture.")
   let api_parent_code = [
     "const attempt = async (name, args) => { try { await tools[name](args); return 'ran'; } catch (error) { return 'failed: ' + String(error.message).slice(0, 120); } };",
     "return JSON.stringify({ models: typeof models, all: ALL_TOOLS.map(tool => tool.name).sort(), subagent: await attempt('subagent', { agent: 'pi-codex-api-scout', task: 'x' }), ping: await attempt('mcp__fixture__ping', {}) });"].join(separator: "\n")
   let parent_steps: List[Any] = [{call: "codemode", args: {code: api_parent_code}}, {call: "mcp__fixture__ping", args: {}}, {text: "done"}]
-  let parent = run_api(runtime, source, dir, "parent", parent_steps, "", no_options, codex_host, api_home, api_workspace, code_mode, interactive_mcp, node, triple)?
+  let parent = run_api(runtime, source, dir, "parent", parent_steps, printed, true, api_home, api_workspace, node)?
   xsh_test.same_int("the interactive parent exits: " + parent.stderr, parent.status, 0)?
   xsh_test.same_int("the interactive parent makes three requests", parent.bodies.len(), 3)?
   xsh_test.same("the interactive parent uses the default model", field_text(parent.bodies[0], "model"), "gpt-6.2-sol")?
@@ -1288,19 +1275,17 @@ proc qualify(runtime: Path, source: Path) -> Result[Any, Error] {
   interactive_result["parentReach"] = parent_reach
   let done_steps: List[Any] = [{text: "done"}]
   for name in ["luna", "sol-high"] {
-    var opts: Map[Any] = {}
-    if name == "luna" { opts["model"] = "gpt-6-luna" } else { opts["thinking"] = "high" }
-    let ordinary = run_api(runtime, source, dir, name, done_steps, "", opts, codex_host, api_home, api_workspace, code_mode, interactive_mcp, node, triple)?
+    let opts = if name == "luna" { pi_api_profile.Options(print: true, prompt: "Run the fixture.", model: "gpt-6-luna") } else { pi_api_profile.Options(print: true, prompt: "Run the fixture.", thinking: "high") }
+    let ordinary = run_api(runtime, source, dir, name, done_steps, opts, true, api_home, api_workspace, node)?
     xsh_test.same_int(name + " exits: " + ordinary.stderr, ordinary.status, 0)?
     same_json(name + " parent offers codemode", api_tools(ordinary.bodies[0]), parent_offered)?
   }
-  let codemode_off_host = prepare_codemode_off(source, dir)?
   let off_steps: List[Any] = [
     {call: "subagent", args: {agent: "pi-codex-api-worker", task: "Probe rollback.", async: false}},
     {text: "child done"},
     {text: "parent done"}
   ]
-  let disabled = run_api(runtime, source, dir, "codemode-off", off_steps, "", no_options, codemode_off_host, api_home, api_workspace, code_mode, interactive_mcp, node, triple)?
+  let disabled = run_api(runtime, source, dir, "codemode-off", off_steps, printed, false, api_home, api_workspace, node)?
   xsh_test.same_int("codemode-off exits: " + disabled.stderr, disabled.status, 0)?
   same_json("codemode-off models", [model_of(body) for body in disabled.bodies], ["gpt-6.2-sol", "gpt-6.2-sol", "gpt-6.2-sol"])?
   same_json("codemode-off parent tools", api_tools(disabled.bodies[0]), [name for name in parent_offered if name != "codemode"])?
@@ -1315,7 +1300,7 @@ proc qualify(runtime: Path, source: Path) -> Result[Any, Error] {
         {text: "child done"},
         {text: "parent done"}
       ]
-      let ordinary = run_api(runtime, source, dir, agent, ordinary_steps, "", no_options, codex_host, api_home, api_workspace, code_mode, interactive_mcp, node, triple)?
+      let ordinary = run_api(runtime, source, dir, agent, ordinary_steps, printed, true, api_home, api_workspace, node)?
       xsh_test.same_int(agent + " exits: " + ordinary.stderr, ordinary.status, 0)?
       same_json(agent + " models", [model_of(body) for body in ordinary.bodies], ["gpt-6.2-sol", role_model, "gpt-6.2-sol"])?
       same_json(agent + " tools", api_tools(ordinary.bodies[1]), role_tools)?
@@ -1331,7 +1316,7 @@ proc qualify(runtime: Path, source: Path) -> Result[Any, Error] {
       {text: "child done"},
       {text: "parent done"}
     ]
-    let role_run = run_api(runtime, source, dir, agent, role_steps, "", no_options, codex_host, api_home, api_workspace, code_mode, interactive_mcp, node, triple)?
+    let role_run = run_api(runtime, source, dir, agent, role_steps, printed, true, api_home, api_workspace, node)?
     xsh_test.same_int(agent + " exits: " + role_run.stderr, role_run.status, 0)?
     xsh_test.same_int(agent + " request count", role_run.bodies.len(), 4)?
     same_json(agent + " request models", [model_of(body) for body in role_run.bodies], ["gpt-6.2-sol", role_model, role_model, "gpt-6.2-sol"])?
@@ -1361,11 +1346,16 @@ proc qualify(runtime: Path, source: Path) -> Result[Any, Error] {
   results["interactive"] = interactive_result
   let spawn_present_after = spawn_marker.exists()?
   xsh_test.expect(!spawn_present_after, "ambient MCP servers must not start in the interactive profile")?
-  let unreachable_steps: List[Any] = [{text: "unreachable"}]
-  for name in ["settings", "mcp"] {
-    let refused_run = run_api(runtime, source, dir, "preseed-" + name, unreachable_steps, name, no_options, codex_host, api_home, api_workspace, code_mode, interactive_mcp, node, triple)?
-    xsh_test.expect(refused_run.status != 0, "a profile that already holds " + name + ".json must be refused")?
-    xsh_test.same_int("preseed " + name + " requests", refused_run.bodies.len(), 0)?
+  let preseeded: Map[Any] = {settings: code_mode, mcp: interactive_mcp}
+  for {key: name, value: held} in preseeded {
+    let profile = dir / f"api-profile-preseed-{name}"
+    profile.mkdir()?
+    (profile / f"{name}.json").write(json.encode(held)?)?
+    let place = pi_api_profile.Place(root: source, runtime:, profile:, sessions: dir / "api-sessions-preseed")
+    match pi_api_profile.interactive(place, printed, true) {
+      Ok(_) => { return Err(fail(f"a profile that already holds {name}.json must be refused")) }
+      Err(refused) => xsh_test.has(name, refused.message, "unexpected configuration")?
+    }
   }
   for line in diagnostic_lines {
     let allowed = line.starts_with("[pi-subagents] extensions: [] override") or line.starts_with("Failed to resolve nested foreground launch metadata")

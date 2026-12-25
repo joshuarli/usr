@@ -16,6 +16,8 @@ if (key !== undefined && Object.values(process.env).some(value => value.includes
     throw new Error('credential was present in the initial SDK environment');
 }
 const send = globalThis.fetch;
+let requests = 0;
+const record = (type, seen) => appendFileSync(process.env.FIXTURE_TRACE, JSON.stringify({ type, requests, ...seen }) + '\n');
 const origin = originText ? new URL(originText) : null;
 globalThis.fetch = (input, init) => {
     const url = new URL(typeof input === 'string' || input instanceof URL ? input : input.url);
@@ -29,6 +31,7 @@ globalThis.fetch = (input, init) => {
         if (placeholder !== undefined && process.env.OPENAI_API_KEY !== placeholder) throw new Error('fixture OpenAI placeholder was not installed');
         if (process.env.PI_CODEX_API_KEY_FD !== undefined) throw new Error('fixture credential descriptor remained in the environment');
         if (key !== undefined && Object.values(process.env).some(value => value.includes(key))) throw new Error('credential was present in the SDK environment');
+        requests++;
         const target = new URL(request.url);
         target.protocol = origin.protocol;
         target.host = origin.host;
@@ -52,7 +55,29 @@ if ((bindSpec || uiMode) && sdkPath) {
             if (hit && kind === 'payload') this.agent.onPayload = payload => ({ ...payload, model: value });
         };
     }
-    if (uiMode) {
+    if (uiMode === 'drive') {
+        // A collected signal would drop Pi's abort of a held request only now and then; collecting here makes that fail every run.
+        process.on('SIGINT', () => globalThis.gc());
+        const after = (prototype, method, seen) => {
+            const original = prototype[method];
+            prototype[method] = async function (...args) {
+                const result = await original.apply(this, args);
+                seen(this, ...args);
+                return result;
+            };
+        };
+        after(sdk.InteractiveMode.prototype, 'init', () => record('ui-ready'));
+        after(sdk.AgentSession.prototype, 'bindExtensions', (session, bindings) => {
+            if (bindings?.mode === 'tui') {
+                const runtime = session.modelRuntime;
+                record('bound', { model: session.model.id, thinking: session.thinkingLevel, oauth: runtime.getProvider('openai').auth.oauth !== undefined,
+                    offered: runtime.getModels().map(model => model.provider + '/' + model.id) });
+            }
+            session.subscribe(event => { if (event.type === 'agent_settled') record('settled'); });
+        });
+        after(sdk.AgentSession.prototype, 'reload', () => record('reload'));
+        for (const method of ['newSession', 'fork']) after(sdk.AgentSessionRuntime.prototype, method, () => record(method));
+    } else if (uiMode) {
         const assert = (await import('node:assert/strict')).default;
         sdk.InteractiveMode.prototype.run = async function () {
             assert(this.runtimeHost.session.extensionRunner.getCommand('goal'));

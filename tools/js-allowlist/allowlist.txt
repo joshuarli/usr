@@ -5,14 +5,12 @@
 tools/subagent-bridge/src/child-guard.mjs 1600
 tools/subagent-bridge/src/sdk-worker.mjs 5100
 
-# SDK-bound: drives an installed Pi runtime through its JavaScript API
-tools/pi/codex-api-guard.mjs 5500
-tools/pi/codex-api-interactive-child-guard.mjs 700
-tools/pi/codex-api-interactive-guard.mjs 9700
-tools/pi/codex-api-interactive.mjs 14300
-tools/pi/codex-api.mjs 15100
-tools/pi/tests/fixtures/tui-cold-start.mjs 3000
-tools/pi/tests/fixtures/tui-transport.mjs 4700
+# SDK-bound: the first opens the Pi session of the API launchers with its own terminal UI and swaps in the vault key, the second checks the model inside each session; XSH writes the policy that both apply
+tools/pi/codex-api-guard.mjs 2000
+tools/pi/codex-api.mjs 17200
+
+# SDK-bound: sends the first requests of a cold Pi process to a loopback server at the one hook that does not load Pi; XSH serves the answers
+tools/pi/tests/fixtures/tui-cold-start.mjs 700
 
 # host: extensions that Pi loads
 dotfiles/base/.pi/agent/extensions/agent-mail.js 900
@@ -32,7 +30,7 @@ tools/pi/loopback-only.mjs 1000
 tools/pi/sdk-host.mjs 10200
 
 # host: reaches into the sessions that codex-api.mjs opens, for its XSH tests
-tools/pi/codex-api-fixture.mjs 4200
+tools/pi/codex-api-fixture.mjs 5600
 
 # host: page script the skill tells an agent to evaluate in a browser
 dotfiles/base/.agents/skills/refactor-dashboard-ui/references/text-fit.js 1200

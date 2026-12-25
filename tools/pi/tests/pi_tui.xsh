@@ -1,5 +1,7 @@
-##! Drives Pi's real terminal editor, native worker and session lifecycle offline through a pseudo terminal, with a fixture transport that never reaches the network.
+##! Drives Pi's real terminal editor, native worker and session lifecycle offline through a pseudo terminal, with a scripted model on loopback.
 
+use codex_cases
+use pi_api_profile
 use xsh_test
 
 const KEY = "sk-fixture-tui-only"
@@ -18,9 +20,11 @@ export enum Mode: Str {
   ColdStart = "cold-start",
 }
 
-type Pty = {master: Int, replica: Int, pid: Int, chunks: List[Bytes], status: Status?}
-
-type Trace = {path: Path, events: List[Map[Any]]}
+type Asked = {call: Str, authorized: Bool, model: Str, effort: Str}
+type Terminal = {master: Int, replica: Int, name: Str}
+type Arriving = {conn: TcpConnection, data: Bytes}
+# The terminal, the program behind it and the model that answers it. A model that holds never answers.
+type Pty = {master: Int, replica: Int, pid: Int, chunks: List[Bytes], status: Status?, model: TcpListener, asked: List[Asked], holds: Bool, arriving: List[Arriving]}
 
 enum Awaiting: Str {
   Event = "event",
@@ -60,7 +64,72 @@ proc pump(start: Pty) -> Result[Pty, Error] {
   for event in unix.reap_child_events()? {
     if event.pid == start.pid { status = event.status }
   }
-  Ok(Pty(master: start.master, replica: start.replica, pid: start.pid, chunks: chunks, status: status))
+  answered(Pty(master: start.master, replica: start.replica, pid: start.pid, chunks:, status:, model: start.model, asked: start.asked, holds: start.holds, arriving: start.arriving))
+}
+
+proc asked_of(request: codex_cases.HttpRequest) -> Result[Asked, Error] {
+  let base = json.get(request.body, ["reasoning", "effort"], "").require(Str)?
+  let updates = [item for item in json.get(request.body, ["input"], []).require(List[Any])? if json.get(item, ["type"], "") == "configuration_update"]
+  xsh_test.expect(updates == [] or base == EFFORT, f"effort changed before the update: {base}")?
+  Ok(Asked(call: f"{request.method} {request.target}", authorized: request.auth == f"Bearer {KEY}", model: json.get(request.body, ["model"], "").require(Str)?,
+           effort: if updates == [] { base } else { json.get(updates[-1], ["reasoning", "effort"], "").require(Str)? }))
+}
+
+proc answer(conn: TcpConnection, count: Int) -> Result[Unit, Error] {
+  let task: Map[Any] = {agent: "pi-codex-api-worker", task: "Return the native worker proof"}
+  let item = if count == 1 { codex_cases.function_item("fc_tui", "call_tui", "subagent", json.encode(task)?) } else { codex_cases.message_item(f"message_{count}", f"Fixture TUI answer {count}") }
+  codex_cases.send_http(conn, "200 OK", ["content-type: text/event-stream"], codex_cases.completion_sse(item, count == 1, count, false)?)
+}
+
+# Takes what has arrived without waiting for the rest: Pi stops sending while its terminal output is not read. The first answer delegates to a native worker.
+proc answered(term: Pty) -> Result[Pty, Error] {
+  var arriving = term.arriving
+  match term.model.accept(timeout: 1ms) {
+    Ok(conn) => { arriving += [Arriving(conn:, data: b"")] }
+    Err(NetError.Timeout {..}) => {}
+    Err(failure) => { return Err(failure) }
+  }
+  var asked = term.asked
+  var waiting: List[Arriving] = []
+  for one in arriving {
+    let more = match one.conn.recv(65536, timeout: 1ms) {
+      Ok(chunk) => chunk
+      Err(NetError.Timeout {..}) => b""
+      Err(failure) => { return Err(failure) }
+    }
+    let data = bytes.concat([one.data, more])
+    let complete = if more.is_empty() { null } else { codex_cases.parsed_http(one.conn, data)? }
+    if let request = complete {
+      asked += [asked_of(request)?]
+      if !term.holds {
+        answer(one.conn, asked.len())?
+        continue
+      }
+    }
+    waiting += [Arriving(conn: one.conn, data:)]
+  }
+  Ok(Pty(master: term.master, replica: term.replica, pid: term.pid, chunks: term.chunks, status: term.status, model: term.model, asked:, holds: term.holds, arriving: waiting))
+}
+
+proc asked_as_pinned(term: Pty, least: Int) -> Result[Unit, Error] {
+  xsh_test.expect(term.asked.len() >= least, f"expected {least} requests, saw {term.asked.len()}")?
+  for asked in term.asked { xsh_test.expect(asked == Asked(call: "POST /v1/responses", authorized: true, model: MODEL, effort: EFFORT), f"a request differs from the pin: {json.encode(asked)?}")? }
+  Ok()
+}
+
+# Every interactive session, including those /new and /fork open, offers only the pinned provider and no OAuth login.
+proc bound_as_pinned(trace: Path, least: Int) -> Result[Unit, Error] {
+  let bound = [event for event in read_trace(trace)? if field_text(event, "type") == "bound"]
+  xsh_test.expect(bound.len() >= least, f"expected {least} interactive sessions, saw {bound.len()}")?
+  for event in bound {
+    xsh_test.same("session model", field_text(event, "model"), MODEL)?
+    xsh_test.same("session thinking", field_text(event, "thinking"), EFFORT)?
+    xsh_test.expect(json.get(event, ["oauth"], null) == false, "an OAuth login is offered")?
+    let offered = json.get(event, ["offered"], []).require(List[Str])?
+    xsh_test.expect(!offered.is_empty(), "no model is offered")?
+    for name in offered { xsh_test.expect(name.starts_with("openai/") and !("astra" in name.lower()), f"{name} is offered")? }
+  }
+  Ok()
 }
 
 proc read_trace(location: Path) -> Result[List[Map[Any]], Error] {
@@ -83,11 +152,6 @@ proc field_int(event: Map[Any], key: Str) -> Int {
   value.require(Int) ?? 0
 }
 
-proc field_flag(event: Map[Any], key: Str) -> Bool {
-  let value: Any = event.get(key) ?? false
-  value.require(Bool) ?? false
-}
-
 proc has_event(events: List[Map[Any]], kind: Str, requests: Int) -> Bool {
   for event in events {
     if field_text(event, "type") == kind and field_int(event, "requests") >= requests { return true }
@@ -100,13 +164,7 @@ proc satisfied(term: Pty, events: List[Map[Any]], kind: Awaiting, subject: Str, 
     Event => has_event(events, subject, requests)
     Output => bytes.from_text(subject) in output_of(term)
     Exited => exited(term)
-    Requests => {
-      var unauthorized = false
-      for event in events {
-        if !field_flag(event, "auth") { unauthorized = true }
-      }
-      events.len() >= requests or unauthorized
-    }
+    Requests => term.asked.len() >= requests
   }
 }
 
@@ -199,34 +257,33 @@ proc stop(start: Pty) -> Pty {
   term
 }
 
-proc launch(runtime: Path, source: Path, mode: Mode, base: Path, fixture: Path, node: Str) -> Result[Pty, Error] {
+proc launch(runtime: Path, source: Path, mode: Mode, base: Path, fixture: Path, node: Str, model: TcpListener, term: Terminal) -> Result[Pty, Error] {
   let key_file = fp"{base}/key"
   key_file.write(KEY, mode: 0o600)?
   let fifo = fp"{base}/credential"
   let made = process.run(process.command_argv("mkfifo", ["mkfifo", fifo.display()]))?
   xsh_test.same_int("mkfifo", made.exit_code()?, 0)?
   let ready = fp"{base}/credential-opened"
-  let interrupt = match mode {
-    Interrupt => "1"
-    else => "0"
+  let holds = match mode {
+    Interrupt => true
+    else => false
   }
+  let place = pi_api_profile.Place(root: source, runtime:, profile: base / "profile", sessions: base / "sessions")
+  let setup = pi_api_profile.interactive(place, pi_api_profile.Options(), pi_api_profile.codemode(source)?)?
   let words = ["/usr/bin/env", "-i", f"HOME={base}/home", f"PATH={env.get_or("PATH", "")?}", "TERM=xterm-256color",
-               "PI_CODEX_API_KEY_FD=3", f"FIXTURE_TRACE={base}/trace.jsonl", f"TMPDIR={base}", f"FIXTURE_INTERRUPT={interrupt}",
-               f"FIXTURE_RUNTIME={runtime}", f"FIXTURE_KEY_FILE={key_file}",
+               "PI_CODEX_API_KEY_FD=3", f"FIXTURE_TRACE={base}/trace.jsonl", f"TMPDIR={base}",
+               f"PI_FIXTURE_ORIGIN=http://127.0.0.1:{model.port}", f"PI_FIXTURE_KEY_FILE={key_file}", "PI_FIXTURE_UI=drive",
+               f"PI_FIXTURE_SDK={runtime}/node_modules/@earendil-works/pi-coding-agent/dist/index.js", f"PI_FIXTURE_UNDICI={runtime}/node_modules/undici/index.js",
                "/bin/sh", "-c", SPAWN_KEY, "sh", fifo.display(), ready.display(),
-               node, "--expose-gc", "--import", fixture.display(), f"{source}/tools/pi/codex-api-interactive.mjs",
-               runtime.display(), f"{base}/profile", f"{base}/sessions", "{}"]
-  let term = unix.open_pty()?
+               node, "--expose-gc", "--import", fixture.display(), f"{source}/tools/pi/codex-api.mjs", setup.display()]
   unix.set_window_size(32, 110, fd: term.replica)?
   let command = process.command_argv(words[0], words, cwd: fp"{base}/workspace")
   let child = unix.spawn_with_tty(command, term.name)?
-  let started = Pty(master: term.master, replica: term.replica, pid: child.pid, chunks: [], status: null)
+  let started = Pty(master: term.master, replica: term.replica, pid: child.pid, chunks: [], status: null, model:, asked: [], holds:, arriving: [])
   match write_key(fifo, ready) {
     Ok(_) => {}
     Err(failure) => {
       let _ = stop(started)
-      let _ = unix.close_fd(term.master)
-      let _ = unix.close_fd(term.replica)
       return Err(failure)
     }
   }
@@ -237,16 +294,7 @@ proc cold_start(start: Pty, trace: Path, before: Any) -> Result[Pty, Error] {
   var term = wait_for(start, trace, .Output, "OpenAI API", 0, "cold native TUI")?
   type_text(term, PROMPT)?
   term = wait_for(term, trace, .Requests, "", 3, "parent and native worker requests")?
-  let events = read_trace(trace)?
-  for event in events {
-    xsh_test.expect(!field_flag(event, "hasUpdate") or field_text(event, "baseEffort") == EFFORT, f"effort changed before the update: {json.encode(event)?}")?
-    xsh_test.expect(field_flag(event, "auth"), f"fixture authorization missing: {json.encode(events)?}")?
-  }
-  xsh_test.expect(events.len() >= 3, f"expected 3 requests, saw {events.len()}")?
-  for event in events[0..3] {
-    xsh_test.same("model", field_text(event, "model"), MODEL)?
-    xsh_test.same("effort", field_text(event, "effort"), EFFORT)?
-  }
+  asked_as_pinned(term, 3)?
   type_text(term, EOT)?
   term = wait_for(term, trace, .Exited, "", 0, "Ctrl-D exit")?
   xsh_test.same_int("exit code\n" + tail_of(term), exit_code_of(term), 0)?
@@ -259,17 +307,15 @@ proc cold_start(start: Pty, trace: Path, before: Any) -> Result[Pty, Error] {
 proc interrupted(start: Pty, trace: Path, before: Any, sessions: Path) -> Result[Pty, Error] {
   var term = wait_for(start, trace, .Event, "ui-ready", 0, "native TUI")?
   type_text(term, PROMPT)?
-  term = wait_for(term, trace, .Event, "request", 0, "active request")?
+  term = wait_for(term, trace, .Requests, "", 1, "active request")?
   process.kill(term.pid, "INT")?
   term = wait_for(term, trace, .Exited, "", 0, "SIGINT cleanup")?
   let status = if let found = term.status { found } else { return Err(xsh_test.TestError.Failed("no exit status")) }
   xsh_test.killed_by("SIGINT cleanup\n" + tail_of(term), status, 2)?
   terminal_restored(term, before, "interrupt left the terminal in raw mode")?
-  var requests = 0
-  for event in read_trace(trace)? {
-    if field_text(event, "type") == "request" { requests += 1 }
-  }
-  xsh_test.same_int("requests before the interrupt", requests, 1)?
+  xsh_test.same_int("requests before the interrupt", term.asked.len(), 1)?
+  asked_as_pinned(term, 1)?
+  bound_as_pinned(trace, 1)?
   for history in sessions.glob("*.jsonl")? {
     for line in history.read_text()?.lines() {
       if !line.is_empty() { let _ = json.decode(line)? }
@@ -303,6 +349,8 @@ proc session_lifecycle(start: Pty, trace: Path, before: Any, sessions: Path) -> 
   xsh_test.same_int("exit code\n" + tail_of(term), exit_code_of(term), 0)?
   terminal_restored(term, before, "Pi left the terminal in raw mode")?
   no_credential_echoed(term)?
+  asked_as_pinned(term, 6)?
+  bound_as_pinned(trace, 3)?
   xsh_test.expect(sessions.glob("*.jsonl")?.len() >= 3, "new/fork sessions were not retained")?
   print "ok: real Pi TUI, native worker, /new, /reload, /fork, Ctrl-D and terminal restoration"
   Ok(term)
@@ -316,15 +364,22 @@ export proc drive(runtime: Path, root: Path, mode: Mode, scratch: Path) -> Resul
   let trace = fp"{scratch}/trace.jsonl"
   let fixture = match mode {
     ColdStart => fp"{root}/tools/pi/tests/fixtures/tui-cold-start.mjs"
-    else => fp"{root}/tools/pi/tests/fixtures/tui-transport.mjs"
+    else => fp"{root}/tools/pi/codex-api-fixture.mjs"
   }
-  let started = launch(runtime, source, mode, scratch, fixture, node)?
+  let model = net.listen("127.0.0.1", 0)?
+  defer { let _ = model.close() }
+  let pty = unix.open_pty()?
+  defer {
+    let _ = unix.close_fd(pty.master)
+    let _ = unix.close_fd(pty.replica)
+  }
+  let terminal = Terminal(master: pty.master, replica: pty.replica, name: pty.name)
+  let started = launch(runtime, source, mode, scratch, fixture, node, model, terminal)?
   let before: Any = unix.tty_attrs(started.master)?
   var term = started
   defer {
     term = stop(term)
-    let _ = unix.close_fd(term.master)
-    let _ = unix.close_fd(term.replica)
+    for waiting in term.arriving { let _ = waiting.conn.close() }
   }
   match mode {
     Session => { term = session_lifecycle(started, trace, before, fp"{scratch}/sessions")? }
