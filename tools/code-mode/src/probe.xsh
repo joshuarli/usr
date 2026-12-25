@@ -16,7 +16,7 @@ const USAGE = """    sh tools/code-mode/probe inventory           # read-only fa
     sh tools/code-mode/probe check --fx          # FX 0.0.21 native composition, pinned binary and loopback provider
     sh tools/code-mode/probe check --all         # every offline check except --pi and --fx, which need installed runtimes"""
 const KNOWN_FLAGS = ["--toggle", "--claude", "--native", "--tools", "--pi", "--fx", "--all"]
-const PI_CHECKS = [["codemode", "pi_codemode.xsh"], ["mail", "test_pi_mail.mjs"], ["subagents", "test_pi_subagents.mjs"], ["bench", "test_bench_pi.mjs"]]
+const PI_CHECKS = [["codemode", "pi_codemode.xsh"], ["mail", "pi_mail.xsh"], ["subagents", "pi_subagents.xsh"], ["bench", "test_bench_pi.mjs"]]
 const MAIL_TEST = ["python3", "-m", "unittest", "discover", "-s", "tools/mail"]
 const BRIDGE_TEST = ["sh", "tools/sync/run-xsh.sh", "test_xsh_bridges"]
 
