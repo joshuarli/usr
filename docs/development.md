@@ -41,7 +41,7 @@ When changing workflow dependencies, run `gh actions-lock` with GitHub authentic
 | `sync check` planner and check registry | `TMPDIR="$PWD/.work/tmp" sh tools/checks/tests/test.sh` |
 | `dotfiles/base/.local/bin/sbx` or its policy spec | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh sbx` and on macOS `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh sbx --live` |
 | `tools/decide` | `TMPDIR="$PWD/.work/tmp" sh tools/decide/tests/test.sh` |
-| Pi Git tool-call guard | `node dotfiles/pi-git-guard-test.mjs` (no Pi login or network) |
+| Pi Git tool-call guard | `node dotfiles/pi-git-guard-test.mjs` (no Pi login or network) and `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh shell-guard` |
 | Pi release pin, installer, launcher, or SDK closure | `TMPDIR="$PWD/.work/tmp" sh tools/sync/run-xsh.sh test_pi_release_install`, `TMPDIR="$PWD/.work/tmp" sh tools/pi/tests/test.sh offline`, and `TMPDIR="$PWD/.work/tmp" sh tools/pi/tests/test.sh runtime_profiles` |
 | Pi bridge installation or MCP registration | `TMPDIR="$PWD/.work/tmp" sh tools/sync/run-xsh.sh test_pi_bridge_offline` (in a disposable checkout) |
 | Agent mail hub, clients, and hooks | `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh mail` |

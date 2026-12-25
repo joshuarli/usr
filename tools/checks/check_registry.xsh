@@ -206,6 +206,9 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       "dotfiles/base/.agents/skills/orchestrate/"], tmpdir: true),
     chk("pi-git-guard", [GUARD], ["node", "dotfiles/pi-git-guard-test.mjs"], ["dotfiles/pi-git-guard-test.mjs",
       "dotfiles/base/.pi/agent/extensions/git-execution-guard.js", "dotfiles/base/.pi/agent/extensions/shell-rule.js"], needs: ["node"], note: "no Pi login or network"),
+    chk("shell-guard", [GUARD], xt("shell-guard", []), ["dotfiles/shell-guard-test.xsh", "tools/subagent-bridge/src/shell_guard.xsh",
+      "tools/subagent-bridge/test/shell-guard-corpus.json", "dotfiles/base/.pi/agent/extensions/git-execution-guard.js",
+      "dotfiles/base/.pi/agent/extensions/shell-rule.js", "tools/usr-hook/", @XSH_TEST], tmpdir: true, xsh: true),
     chk("pi-release-install", [PI_RELEASE], xs("tools/sync/test_pi_release_install.xsh", []), ["tools/pi/", "sync", @XSH_RUNTIME, "tools/sync/*.xsh",
       "tools/sync/run-xsh.sh"], tmpdir: true),
     chk("pi-offline", [PI_RELEASE], ["sh", "tools/pi/tests/test.sh", "offline"], ["tools/pi/", "tools/sync/sync_*.xsh", @XSH_TEST, @XSH_RUNTIME],
@@ -552,6 +555,7 @@ const COSTS: Map[Int] = {
   "session-supervisor": 33, "xsh-fleet": 31, "xsh-ownership": 28, experiment: 26, "code-mode-journey": 25, "harness-lean": 22, "xsh-concurrency": 22,
   "policy-generator": 25, "skills-fixtures": 18, "code-mode-admission": 14, todo: 14, instructions: 12, usage: 12, "markdown-deleted-paths": 11, "disk-pressure": 10,
   "grok-pilot": 31, "bridge-sessions": 15, "bridge-mcp": 15, "pi-sync-bridge-offline": 15, session: 14, "policy-toggles": 13, "policy-claim": 10, "worktree-retire": 10,
+  "shell-guard": 20,
 }
 const SHORT = 3
 
@@ -571,7 +575,7 @@ export const SUITE = [
   "xsh-tools-release", "experiment", "xsh-recovery", "pi-offline", "xsh-fleet", "mail", "xsh-links", "xsh-ownership", "skills-campaign", "skills-fixtures",
   "xsh-uninstall", "xsh-integration", "xsh-concurrency", "worktree-retire", "harness-lean", "pi-sync-bridge-offline", "pi-release-install", "repo-commands",
   "pk-sh-syntax", "pk", "export-cookies", "pi-runtime-profiles", "macos-sync", "xsh-json-text", "xsh-lock", "xsh-omp", "xsh-progress", "xsh-prepared", "xsh-capabilities",
-  "xsh-bridge-worker", "xsh-auth", "xsh-pi-tasks", "xsh-host", "xsh-rollback", "pi-git-guard", "actions-lock", "workflow-lint-parity",
+  "xsh-bridge-worker", "xsh-auth", "xsh-pi-tasks", "xsh-host", "xsh-rollback", "pi-git-guard", "shell-guard", "actions-lock", "workflow-lint-parity",
   "workflow-lint", "pi-profile", "policy-generated", "policy-generator", "policy-pins", "policy-toggles", "policy-claim", "bridge-scope-check", "bridge-mcp", "bridge-sessions", "devin-provider", "orchestrate",
   "instructions", "sbx", "reset-agents", "owned-git-hook", "owned-git-hook-shellcheck", "pre-push-checks", "python-allowlist", "python-allowlist-test", "js-allowlist", "js-allowlist-test", "xsh-fs-lint",
   "xsh-fs-lint-test", "worktree-remove", "disk-pressure", "pi-disk-pressure", "campaign-closeout", "claude-osc7577", "zsh-shim", "zshenv", "mdtool-suite", "markdown-deleted-paths", "decide",
