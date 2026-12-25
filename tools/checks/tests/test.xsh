@@ -539,6 +539,17 @@ proc ci_runs_the_suite_and_the_checks_for_the_changed_files() -> Result[Unit, Er
   xsh_test.same("shards", listed_shards.join(separator: ","), [f"{index + 1}" for index in range(listed_shards.len())].join(separator: ","))
 }
 
+proc the_pi_workflow_runs_every_shard_on_each_host() -> Result[Unit, Error] {
+  let workflow = fp"{source}/.github/workflows/pi-offline-verify.yml".read_text()?
+  xsh_test.expect("sh sync check --shard \"$SHARD\"" in workflow and r"SHARD: ${{ matrix.shard }}" in workflow, "the suite does not run the matrix shard")?
+  let rows = [line.trim() for line in workflow.lines() if line.trim().starts_with("- { os:")]
+  xsh_test.same("matrix", rows.join(separator: "\n"), [
+    "- { os: ubuntu-26.04, shard: 1/1 }",
+    "- { os: xcode-27, shard: 1/2 }",
+    "- { os: xcode-27, shard: 2/2 }",
+  ].join(separator: "\n"))
+}
+
 proc every_check_runs_in_exactly_one_shard() -> Result[Unit, Error] {
   let suite = each_lookup(reg.SUITE)?
   let planned_checks = driver.plan(changes_of(["bootstrap/xsh-run", "a/one.sh", "b/two.sh"]), linux_host, head_of, registry)?.checks
@@ -1005,6 +1016,7 @@ proc dispatch(name: Str) -> Result[Unit, Error] {
     "lint-script-runs-ruff-at-the-pinned-version" => lint_script_runs_ruff_at_the_pinned_version()
     "make-test-runs-the-suite-and-nothing-else" => make_test_runs_the_suite_and_nothing_else()
     "ci-runs-the-suite-and-the-checks-for-the-changed-files" => ci_runs_the_suite_and_the_checks_for_the_changed_files()
+    "the-pi-workflow-runs-every-shard-on-each-host" => the_pi_workflow_runs_every_shard_on_each_host()
     "every-check-runs-in-exactly-one-shard" => every_check_runs_in_exactly_one_shard()
     "shards-balance-recorded-costs-and-start-the-costliest-first" => shards_balance_recorded_costs_and_start_the_costliest_first()
     "a-shard-is-a-position-within-a-count" => a_shard_is_a_position_within_a_count()
@@ -1070,6 +1082,7 @@ const CASES = ["workflow-lint-checks-follow-sources-and-workflow-changes",
          "lint-script-runs-ruff-at-the-pinned-version",
          "make-test-runs-the-suite-and-nothing-else",
          "ci-runs-the-suite-and-the-checks-for-the-changed-files",
+         "the-pi-workflow-runs-every-shard-on-each-host",
          "every-check-runs-in-exactly-one-shard",
          "shards-balance-recorded-costs-and-start-the-costliest-first",
          "a-shard-is-a-position-within-a-count",
