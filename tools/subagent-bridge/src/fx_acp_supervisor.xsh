@@ -779,6 +779,8 @@ proc service(timeout_ms: Int) -> Result[Unit, Error] {
   } else {
     unix.poll_fds(watches, timeout: time.millis(timeout_ms))?
   }
+  let arrived = unix.take_signals()?
+  if !arrived.is_empty() { trigger_stop("cancelled") }
   for entry in ready {
     if !stdout_eof and reader_fd != null and entry.fd == (reader_fd ?? -1) {
       let chunk = fx.read_chunk(reader_fd ?? -1)
@@ -815,6 +817,8 @@ proc service(timeout_ms: Int) -> Result[Unit, Error] {
       child_handle = null
     }
   }
+  let late_signals = unix.take_signals()?
+  if !late_signals.is_empty() { trigger_stop("cancelled") }
   if child_exited and stdout_eof and stderr_eof and !child_closed {
     child_closed = true
     if !finished { trigger_stop("crash") }

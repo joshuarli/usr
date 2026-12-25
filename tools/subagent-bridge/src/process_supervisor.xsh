@@ -212,6 +212,8 @@ proc main() -> Result[Unit, Error] {
         } else {
           unix.poll_fds(watches, timeout: time.millis(timeout_ms))?
         }
+        let arrived = unix.take_signals()?
+        if !arrived.is_empty() { stop_for("cancelled", child) }
         for entry in ready {
           if entry.fd == out_fifo.reader and !stdout_eof {
             let chunk = fx.read_chunk(out_fifo.reader)
@@ -247,6 +249,8 @@ proc main() -> Result[Unit, Error] {
             }
           }
         }
+        let late_signals = unix.take_signals()?
+        if !late_signals.is_empty() { stop_for("cancelled", child) }
       }
       if reason == "exit" and watcher != null {
         let watched = watcher
