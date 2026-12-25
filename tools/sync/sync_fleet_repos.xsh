@@ -55,6 +55,10 @@ const UNREACHABLE = ["timed out", "Connection refused", "No route to host", "Cou
 const HOST_SCRIPT = r"""
   export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH:/usr/sbin:/sbin" GIT_TERMINAL_PROMPT=0
   set -eu
+  if command -v gh >/dev/null && ! gh auth status --hostname github.com >/dev/null 2>&1; then
+    echo "gh auth status failed for github.com: run 'gh auth login' on this host" >&2
+    exit 1
+  fi
   base="${XDG_CACHE_HOME:-$HOME/.cache}/usr/fleet-stuff"
   tree="$base/$revision"
   if [ ! -d "$tree" ]; then

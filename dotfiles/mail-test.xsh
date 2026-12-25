@@ -332,6 +332,14 @@ proc stop_fake_server(server: FakeServer) {
   let _ = server.handle.cancel(signal: "TERM", kill_after: 2s)
 }
 
+## Suspends the server for a second, so its next replies are as late as on a stalled runner.
+proc stall_fake_server(server: FakeServer) -> Result[ProcessHandle, Error] {
+  process.kill(server.handle.pid, signal: "STOP")
+  let argv = ["/bin/sh", "-c", f"sleep 1; kill -CONT {server.handle.pid}"]
+  let resume = spawn process.command_argv(argv[0], argv)?
+  Ok(resume)
+}
+
 ## The number of accepted connections once wanted of them are logged, after a pause in which an unexpected extra one would show.
 proc settled_accepts(path: Path, wanted: Int) -> Result[Int, Error] {
   for _ in range(500) {
@@ -712,6 +720,8 @@ proc client_retries_reads_not_writes(rig: Rig) -> Result[Unit, Error] {
     ClientOp(op: "name", fields: "[[\"alias\",\"alias\"]]"),
   ]
   let ok_empty = ok_action("{\"result\":[]}")?
+  # Longer than any stall, so a server that answers is never reported as timed out.
+  let answered_ms = 10000
   let busy_body = "{\"error\":\"busy\"}"
   var busy_read_actions: List[Str] = []
   for _ in range(5) {
@@ -722,7 +732,7 @@ proc client_retries_reads_not_writes(rig: Rig) -> Result[Unit, Error] {
   defer { stop_fake_server(busy_reads) }
   let busy_read_url = f"http://127.0.0.1:{busy_reads.port}"
   for item in read_ops {
-    let response = client_probe(rig, busy_read_url, item.op, 500, item.fields)?
+    let response = client_probe(rig, busy_read_url, item.op, answered_ms, item.fields)?
     let table = response.require(Map[Any])?
     let ok = table.get("ok")?.require(Bool)?
     xsh_test.expect(ok, f"read {item.op} did not recover from 503: {json.encode(response)?}")?
@@ -737,8 +747,10 @@ proc client_retries_reads_not_writes(rig: Rig) -> Result[Unit, Error] {
   let busy_writes = start_fake_server(rig, "busy-writes", busy_write_actions)?
   defer { stop_fake_server(busy_writes) }
   let busy_write_url = f"http://127.0.0.1:{busy_writes.port}"
+  let resume = stall_fake_server(busy_writes)?
+  defer { let _ = resume.cancel(signal: "TERM", kill_after: 1s) }
   for item in write_ops {
-    let response = client_probe(rig, busy_write_url, item.op, 500, item.fields)?
+    let response = client_probe(rig, busy_write_url, item.op, answered_ms, item.fields)?
     let table = response.require(Map[Any])?
     let ok = table.get("ok")?.require(Bool)?
     xsh_test.expect(!ok, f"write {item.op} retried a 503")?
@@ -755,7 +767,7 @@ proc client_retries_reads_not_writes(rig: Rig) -> Result[Unit, Error] {
   defer { stop_fake_server(hung_reads) }
   let hang_read_url = f"http://127.0.0.1:{hung_reads.port}"
   for item in read_ops {
-    let response = client_probe(rig, hang_read_url, item.op, 1000, item.fields)?
+    let response = client_probe(rig, hang_read_url, item.op, 3000, item.fields)?
     let table = response.require(Map[Any])?
     let ok = table.get("ok")?.require(Bool)?
     xsh_test.expect(ok, f"read {item.op} did not retry after a timeout: {json.encode(response)?}")?
@@ -782,14 +794,14 @@ proc client_retries_reads_not_writes(rig: Rig) -> Result[Unit, Error] {
   let close_reads = start_fake_server(rig, "close-reads", [mode_action("close", "")?, ok_empty])?
   defer { stop_fake_server(close_reads) }
   let close_read_url = f"http://127.0.0.1:{close_reads.port}"
-  let recovered = client_probe(rig, close_read_url, "pending", 500, "[]")?
+  let recovered = client_probe(rig, close_read_url, "pending", answered_ms, "[]")?
   let recovered_table = recovered.require(Map[Any])?
   xsh_test.expect(recovered_table.get("ok")?.require(Bool)?, "read did not retry a hangup")?
   xsh_test.same_int("close read accept count", settled_accepts(close_reads.log, 2)?, 2)?
   let close_writes = start_fake_server(rig, "close-writes", [mode_action("close", "")?])?
   defer { stop_fake_server(close_writes) }
   let close_write_url = f"http://127.0.0.1:{close_writes.port}"
-  let failed = client_probe(rig, close_write_url, "send", 500, "[[\"to\",\"host/other\"],[\"text\",\"hello\"]]")?
+  let failed = client_probe(rig, close_write_url, "send", answered_ms, "[[\"to\",\"host/other\"],[\"text\",\"hello\"]]")?
   let failed_table = failed.require(Map[Any])?
   xsh_test.expect(!failed_table.get("ok")?.require(Bool)?, "write retried a hangup")?
   xsh_test.same("close write error", failed_table.get("error")?.require(Str)?, "Remote end closed connection without response")?

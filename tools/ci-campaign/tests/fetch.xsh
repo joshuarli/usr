@@ -344,16 +344,55 @@ proc test_inspect_uses_saved_attempt_without_gate_policy(suite: harness.Suite) -
   harness.finish(ctx)
 }
 
-proc fetch_over_http(suite: harness.Suite, name: Str, port: Int, prefix: Str) -> Result[Unit, Error] {
-  let ctx = harness.context(suite, name)?
-  let base = f"http://127.0.0.1:{port}{prefix}"
-  let server_dir = fp"{ctx.tmp}/server"
+## Start the fake GitHub server over a directory; the caller ends its process group.
+proc start_fake_server(suite: harness.Suite, ctx: harness.Ctx, server_dir: Path) -> Result[ProcessHandle, Error] {
   server_dir.mkdir(parents: true)?
-  install_routes(server_dir, github_routes(base)?)?
-  let script = f"{suite.root}/{FIXTURES_DIR}/fake_github_server.sh"
-  let server = spawn process.command_argv("/bin/sh", ["sh", script, server_dir.display(), f"{port}"], stdin: p"/dev/null", stdout: fp"{ctx.tmp}/server.out", stderr: fp"{ctx.tmp}/server.err", new_session: true)?
+  let script = f"{suite.root}/{FIXTURES_DIR}/fake_github_server.xsh"
+  let server = spawn process.command_argv(suite.xsh, [suite.xsh, script, server_dir], stdin: p"/dev/null", stdout: fp"{ctx.tmp}/server.out", stderr: fp"{ctx.tmp}/server.err", new_session: true)?
+  Ok(server)
+}
+
+proc fake_server_port(ctx: harness.Ctx, server_dir: Path) -> Result[Int, Error] {
+  let port_file = fp"{server_dir}/port"
+  for attempt in range(600) {
+    if port_file.exists()? { return Ok(port_file.read_text()? as Int) }
+    time.sleep(50ms)?
+  }
+  let errors = fp"{ctx.tmp}/server.err".read_text() ?? ""
+  Err(harness.failure("the fake server never listened: " + errors))
+}
+
+proc response_of(connection: TcpConnection) -> Result[Str, Error] {
+  connection.send(bytes.from_text("GET /absent HTTP/1.1\r\nHost: fake\r\n\r\n"))?
+  var got = b""
+  while true {
+    let piece = connection.recv(65536, timeout: 30s)?
+    break when piece.is_empty()
+    got = bytes.concat([got, piece])
+  }
+  Ok(got.utf8()?)
+}
+
+proc test_fake_server_accepts_while_serving(suite: harness.Suite) -> Result[Unit, Error] {
+  let ctx = harness.context(suite, "fake-server")?
+  let server_dir = fp"{ctx.tmp}/server"
+  let server = start_fake_server(suite, ctx, server_dir)?
   defer { let _ = process.kill_group(server.pid, "TERM") }
-  time.sleep(500ms)?
+  let port = fake_server_port(ctx, server_dir)?
+  let first = net.connect("127.0.0.1", port)?
+  let second = net.connect("127.0.0.1", port)?
+  harness.has("first response", response_of(first)?, "HTTP/1.1 404")?
+  harness.has("second response", response_of(second)?, "HTTP/1.1 404")?
+  harness.finish(ctx)
+}
+
+proc fetch_over_http(suite: harness.Suite, name: Str, prefix: Str) -> Result[Unit, Error] {
+  let ctx = harness.context(suite, name)?
+  let server_dir = fp"{ctx.tmp}/server"
+  let server = start_fake_server(suite, ctx, server_dir)?
+  defer { let _ = process.kill_group(server.pid, "TERM") }
+  let base = f"http://127.0.0.1:{fake_server_port(ctx, server_dir)?}{prefix}"
+  install_routes(server_dir, github_routes(base)?)?
   let unused_gh = install_gh(ctx, [])?
   let out = fp"{ctx.tmp}/receipts.json"
   let result = harness.invoke_in(suite, ctx.tmp, fetch_args(out, f"{FETCH_RUN}"), {PATH: unused_gh.display(), GITHUB_API_URL: base, GH_TOKEN: "github-token", GH_ENTERPRISE_TOKEN: "test-token"})?
@@ -386,9 +425,8 @@ proc fetch_over_http(suite: harness.Suite, name: Str, port: Int, prefix: Str) ->
 }
 
 proc test_fetch_over_http_sends_a_host_only_its_own_token(suite: harness.Suite) -> Result[Unit, Error] {
-  let port = 20000 + time.now() / 1000000 % 20000
-  fetch_over_http(suite, "fetch-http", port, "")?
-  fetch_over_http(suite, "fetch-http-enterprise", port + 1, "/api/v3")
+  fetch_over_http(suite, "fetch-http", "")?
+  fetch_over_http(suite, "fetch-http-enterprise", "/api/v3")
 }
 
 proc test_fetch_through_gh_names_the_configured_host(suite: harness.Suite) -> Result[Unit, Error] {
@@ -563,6 +601,7 @@ proc main_tests(suite: harness.Suite) -> Int {
   var failures = 0
   failures += harness.report("fetch through gh feeds collect", test_fetch_through_gh_feeds_collect(suite))
   failures += harness.report("inspect saved job observations by attempt", test_inspect_uses_saved_attempt_without_gate_policy(suite))
+  failures += harness.report("fake server accepts a request while serving another", test_fake_server_accepts_while_serving(suite))
   failures += harness.report("fetch over http sends a host only its own token", test_fetch_over_http_sends_a_host_only_its_own_token(suite))
   failures += harness.report("fetch through gh names the configured host", test_fetch_through_gh_names_the_configured_host(suite))
   failures += harness.report("fetch refuses two different hosts", test_fetch_refuses_two_different_hosts(suite))

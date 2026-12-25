@@ -651,6 +651,15 @@ proc tracked_targets(settings: Settings, repositories: List[Repository]) -> Resu
   Ok(found)
 }
 
+# git is asked only when the config text could set gc.auto, so that the git calls of a sweep do not
+# grow with every repository.
+proc opted_out(settings: Settings, repository: Repository) -> Result[Bool, Error] {
+  let text = (fp"{repository.common}/config".read_text() ?? "auto").lower()
+  if "auto" not in text and "include" not in text { return Ok(false) }
+  let found = git(repository.root, settings.home, ["config", "--local", "--includes", "--type=int", "--get", "gc.auto"])?
+  Ok(found.code == 0 and found.out.utf8()?.trim() == "0")
+}
+
 proc finish_collection(finished: Running, code: Int) -> Bool {
   let notes = finished.err.read_text() ?? ""
   if notes != "" { eprint $notes }
@@ -740,6 +749,10 @@ proc sweep_git_repositories(settings: Settings, markers: List[Path], scratch: Pa
   }
   var keyed: List[Keyed] = []
   for {key, value} in chosen {
+    if opted_out(settings, value)? {
+      print f"Skip {value.root}: gc.auto=0 in its config"
+      continue
+    }
     keyed += [Keyed(key: value.root.display(), repository: value)]
   }
   let ordered = [row.repository for row in keyed |> sort-by .key]

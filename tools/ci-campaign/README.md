@@ -77,8 +77,8 @@ interrupt ends the process by the signal after printing a notice.
   keeps existing records readable. Record schema 2, evidence schema 3 and
   receipts schema 1 are unchanged.
 - `tests/test.sh` runs the groups `tests/*.xsh` in parallel on the pinned
-  runtime. `tests/fake_gh.sh` and `tests/fake_github_server.sh` are the
-  offline GitHub fakes; the server needs `nc`.
+  runtime. `tests/fake_gh.sh` and `tests/fake_github_server.xsh` are the
+  offline GitHub fakes.
 
 ## Source
 

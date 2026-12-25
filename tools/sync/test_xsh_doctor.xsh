@@ -55,6 +55,7 @@ const HOMEBREW = "XshDoctorTests.test_homebrew_and_the_posix_shell_selection"
 const ALPINE = "XshDoctorTests.test_alpine_dns_reads_the_host_root_not_the_real_etc"
 const CORRUPT_CACHE = "XshDoctorTests.test_a_corrupted_cached_tool_payload_is_reported_repaired_and_current"
 const DOCKER_CONTEXT = "XshDoctorTests.test_docker_context_divergence_is_reported"
+const GITHUB_LOGIN = "XshDoctorTests.test_a_broken_github_login_is_listed_as_signed_out"
 
 type Seen = {stdout: List[Str], stderr: List[Str], passed: Bool, quiet_stderr: List[Str]?}
 
@@ -796,13 +797,24 @@ proc docker_context_divergence_is_reported(c: xp.Case) -> Result[Unit, Error] {
   xp.lacks("absent quiet", absent.out, "currentContext")
 }
 
+proc a_broken_github_login_is_listed_as_signed_out(c: xp.Case) -> Result[Unit, Error] {
+  start(c)?
+  healthy(c)?
+  let signed_in = doctor(c)?
+  xp.lacks("signed in", signed_in.out, "auth:github")?
+  rig.script(c, "home/.local/bin/gh", "#!/bin/sh\n[ \"$*\" != 'auth status --hostname github.com' ] || exit 1\nexit 0\n")?
+  let broken = doctor(c)?
+  xp.expect(rx"auth:github +not signed in — gh auth login".matches(broken.out), f"signed out: {broken.out}")?
+  xp.same_int("advisory", broken.code, signed_in.code)
+}
+
 proc cases() -> Result[List[Str], Error] {
   let found = [HEALTHY, DEFAULT_HOME, LINK_PLAN, PLAN_COUNTS, OWNED, BLOCKERS, DRIFTED, INTENTS, VERSIONS, LAUNCHERS, GLUON, UNREADABLE, SWITCHES, REGISTERED, CORE,
                TABLES, CODEX_LAUNCHER, MAIL, OPENCODE, CAPABILITIES, INSTRUCTIONS, SYMLINKED, HOMEBREW, CORRUPT_CACHE, DOCKER_CONTEXT]
   Ok(if darwin()? { found } else { found + [ALPINE] })
 }
 
-const REPLAY_CASES = [CORRUPTED]
+const REPLAY_CASES = [CORRUPTED, GITHUB_LOGIN]
 
 proc dispatch(c: xp.Case) -> Result[Unit, Error] {
   match c.name {
@@ -833,6 +845,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "XshDoctorTests.test_alpine_dns_reads_the_host_root_not_the_real_etc" => alpine_dns_reads_the_host_root_not_the_real_etc(c)
     "XshDoctorTests.test_a_corrupted_cached_tool_payload_is_reported_repaired_and_current" => a_corrupted_cached_tool_payload_is_reported_repaired_and_current(c)
     "XshDoctorTests.test_docker_context_divergence_is_reported" => docker_context_divergence_is_reported(c)
+    "XshDoctorTests.test_a_broken_github_login_is_listed_as_signed_out" => a_broken_github_login_is_listed_as_signed_out(c)
     else => xp.fail(f"unknown case: {c.name}")
   }
 }
