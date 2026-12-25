@@ -15,6 +15,11 @@ root=$(CDPATH='' cd -- "$here/../.." && pwd -P)
 entry=$here/$module.xsh
 [ -f "$entry" ] || { printf 'run-xsh: no %s\n' "$entry" >&2; exit 2; }
 cd "$root"
+# These override a test's scratch home, so a test would write into the real one. The sh shim in
+# ~/.local/bin sets them again, so the runner below is started with /bin/sh.
+case "$module" in
+    test_*) unset XDG_DATA_HOME XDG_STATE_HOME ;;
+esac
 xsh=${SYNC_LINKS_XSH:-}
 buildlib=${SYNC_LINKS_XSH_BUILDLIB:-}
 if [ -n "$xsh$buildlib" ]; then
@@ -34,4 +39,4 @@ case "$host" in
     Linux\ aarch64|Linux\ arm64) triple=aarch64-unknown-linux-musl ;;
     *) printf 'run-xsh: unsupported XSH host: %s\n' "$host" >&2; exit 2 ;;
 esac
-exec sh "$root/bootstrap/xsh-library-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$root/bootstrap/xsh-library.lock" "$entry" "$@"
+exec /bin/sh "$root/bootstrap/xsh-library-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$root/bootstrap/xsh-library.lock" "$entry" "$@"
