@@ -60,7 +60,7 @@ processes=$(ps -axo pid=,ppid=,command=) || {
   exit "$status"
 }
 servers=$(printf '%s\n' "$processes" | awk '
-  /subagent-bridge\/src\/server\.ts/ || /subagent-bridge\/src\/cli\.ts mcp/ {
+  /subagent-bridge\/src\/mcp\.xsh/ || /subagent-bridge\/src\/server\.ts/ || /subagent-bridge\/src\/cli\.ts mcp/ {
     if ($0 !~ /awk/) print $1, $2
   }') || {
   status=$?

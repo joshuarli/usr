@@ -19,6 +19,9 @@ test("public Codex lifecycle works with a physically Pi-free bridge", async () =
     symlinkSync(process.execPath, join(bin, "node"))
     cpSync(new URL("../../sync", import.meta.url), join(root, "tools/sync"), { recursive: true })
     cpSync(new URL("../package.json", import.meta.url), join(root, "tools/subagent-bridge/package.json"))
+    for (const path of ["bootstrap/xsh-run", "bootstrap/xsh-runtime.lock", "tools/policy/policy_data.xsh", "tools/policy/capabilities.xsh", "dotfiles/base/.local/bin/subagent-bridge"]) {
+      cpSync(new URL("../../../" + path, import.meta.url), join(root, path))
+    }
     writeFileSync(join(home, ".claude.json"), JSON.stringify({ mcpServers: { foreign: { command: "preserve" } } }))
     const prepared = join(root, "xsh-prepared")
     mkdirSync(prepared, { mode: 0o700 })
@@ -79,12 +82,15 @@ printf '%s\\n' '{"type":"item.completed","item":{"type":"agent_message","text":"
 `, { mode: 0o755 })
     git("init", "-q"); git("config", "user.name", "Fixture"); git("config", "user.email", "fixture@example.com")
     writeFileSync(join(root, "README"), "fixture\n"); git("add", "README"); git("commit", "-qm", "fixture")
-    writeFileSync(join(root, ".git/info/exclude"), "/.work/\n/tools/\n/bin/\n/home/\n/trap.mjs\n/args\n/scope.json\n/brief\n")
+    writeFileSync(join(root, ".git/info/exclude"), "/.work/\n/tools/\n/bootstrap/\n/dotfiles/\n/xsh-prepared/\n/bin/\n/home/\n/trap.mjs\n/args\n/scope.json\n/brief\n")
     const cwd = join(root, ".work/wt/lane")
     mkdirSync(join(root, ".work/wt"), { recursive: true }); git("worktree", "add", "-qb", "lane", cwd)
     const scope = join(root, "scope.json"), brief = join(root, "brief")
     writeFileSync(scope, JSON.stringify({ base_revision: git("rev-parse", "HEAD"), writable_paths: ["README"], acceptance_proof: "fixture proof", attempt_limit: 2, stop_on: "scope expansion" }))
     writeFileSync(brief, "Perform fixture task")
+    const launcher = join(root, "dotfiles/base/.local/bin/subagent-bridge")
+    const launcherEnv = { PATH: bin + ":/usr/bin:/bin", HOME: home, TMPDIR: root, USR_ADMISSION: "off", NODE_OPTIONS: "--import " + hook, SYNC_XSH_CACHE: cache, XSH_PREPARED_CACHE: prepared }
+    const owner = (...args: string[]) => JSON.parse(execFileSync(launcher, ["owner", ...args], { encoding: "utf8", timeout: 15000, env: launcherEnv }))
     const cli = (...args: string[]) => JSON.parse(execFileSync(process.execPath, ["--import", hook, join(source, "cli.ts"), ...args], {
       encoding: "utf8", timeout: 15000, env: { PATH: bin + ":/usr/bin:/bin", HOME: home, TMPDIR: root, USR_ADMISSION: "off" },
     }))
@@ -109,9 +115,7 @@ printf '%s\\n' '{"type":"item.completed","item":{"type":"agent_message","text":"
     assert.match(readFileSync(join(root, "args"), "utf8"), /resume\nfixture-thread/)
     assert.throws(() => cli("steer", cwd, started.session_id, brief), /finished|inactive|running/)
     cli("cancel", cwd, started.session_id)
-    const child = spawn(process.execPath, ["--import", hook, join(source, "cli.ts"), "mcp", "--repo", root], {
-      env: { PATH: bin + ":/usr/bin:/bin", HOME: home, TMPDIR: root, USR_ADMISSION: "off" }, stdio: ["pipe", "pipe", "pipe"],
-    })
+    const child = spawn(launcher, ["mcp", "--repo", root], { env: launcherEnv, stdio: ["pipe", "pipe", "pipe"] })
     let output = "", errors = ""
     child.stdout.on("data", chunk => { output += chunk })
     child.stderr.on("data", chunk => { errors += chunk })
@@ -130,20 +134,19 @@ printf '%s\\n' '{"type":"item.completed","item":{"type":"agent_message","text":"
       const job = JSON.parse(admitted.result.content[0].text)
       const ownerDir = join(root, ".work/worker-bridge/owner")
       const ownerFile = readdirSync(ownerDir).find(name => name.endsWith(".json") && name !== "generation.json")!
-      const owner = JSON.parse(readFileSync(join(ownerDir, ownerFile), "utf8"))
-      const ownerArgs = ["--repo", root, "--owner", owner.owner_id]
-      assert.equal(cli("owner", "hello", ...ownerArgs).owner_protocol, 1)
-      const jobs = cli("owner", "jobs", ...ownerArgs)
+      const ownerArgs = ["--repo", root, "--owner", JSON.parse(readFileSync(join(ownerDir, ownerFile), "utf8")).owner_id]
+      assert.equal(owner("hello", ...ownerArgs).owner_protocol, 1)
+      const jobs = owner("jobs", ...ownerArgs)
       assert.equal(jobs.length, 1)
       assert.equal(jobs[0].job_id, job.session_id)
       const target = ["--job", jobs[0].job_id, "--run", jobs[0].run_id, "--generation", String(jobs[0].owner_generation)]
-      assert.equal(cli("owner", "status", ...ownerArgs, ...target).job_id, job.session_id)
+      assert.equal(owner("status", ...ownerArgs, ...target).job_id, job.session_id)
       await new Promise(resolve => setTimeout(resolve, 100))
       rmSync(join(root, "hold"))
-      const steerArgs = ["owner", "steer", ...ownerArgs, ...target, "--command", "fixture-steer", "--note", "same scope correction"]
-      assert.equal(cli(...steerArgs).receipt, "accepted")
+      const steerArgs = ["steer", ...ownerArgs, ...target, "--command", "fixture-steer", "--note", "same scope correction"]
+      assert.equal(owner(...steerArgs).receipt, "accepted")
       const argsAfterSteer = readFileSync(join(root, "args"), "utf8")
-      assert.equal(cli(...steerArgs).receipt, "accepted")
+      assert.equal(owner(...steerArgs).receipt, "accepted")
       assert.equal(readFileSync(join(root, "args"), "utf8"), argsAfterSteer)
       assert.equal((await wait(job.session_id)).state, "succeeded")
 
@@ -161,9 +164,9 @@ printf '%s\\n' '{"type":"item.completed","item":{"type":"agent_message","text":"
       await new Promise(resolve => setTimeout(resolve, 100))
       assert.equal(cli("cancel", cwd, cancelled.session_id).interrupted, true)
       assert.notEqual((await wait(cancelled.session_id)).state, "running")
-      const cancelJob = cli("owner", "jobs", ...ownerArgs).find((entry: { job_id: string }) => entry.job_id === cancelled.session_id)
+      const cancelJob = owner("jobs", ...ownerArgs).find((entry: { job_id: string }) => entry.job_id === cancelled.session_id)
       const cancelTarget = ["--job", cancelJob.job_id, "--run", cancelJob.run_id, "--generation", String(cancelJob.owner_generation)]
-      assert.deepEqual(cli("owner", "interrupt", ...ownerArgs, ...cancelTarget, "--command", "fixture-interrupt"),
+      assert.deepEqual(owner("interrupt", ...ownerArgs, ...cancelTarget, "--command", "fixture-interrupt"),
         { receipt: "rejected", reason: "not-running" })
       rmSync(join(root, "hold"))
 

@@ -7,9 +7,8 @@ import { fileURLToPath } from 'node:url'
 import { makeHybridBridge } from '../../src/hybrid.ts'
 import { optionalPiAdapter } from '../../src/optional-pi.ts'
 import { makeFxAdapter } from '../../src/fx.ts'
-import { dispatch } from '../../src/server.ts'
-import { OwnerManager } from '../../src/owner.ts'
-import { ownerJobs, ownerResume } from '../../src/owner-client.ts'
+import { dispatch } from '../../src/connect.ts'
+import { ownerCommand } from './bridge.ts'
 import { codexAvailable } from '../../src/codex.ts'
 import { CODEX_TIER_MODELS, ROOT_PLANS } from '../../src/policy.ts'
 import { workerEnvironment } from '../../src/worker-env.ts'
@@ -409,7 +408,7 @@ function nativeSessionIds(fxHome) {
   } catch { return [] }
 }
 
-export async function runContinuation(bridge, owner, repo, wt, multi) {
+export async function runContinuation(bridge, repo, wt, multi) {
   const record = { attempted: false, nativeSession: false }
   try {
     const sessionPath = join(repo, '.work', 'worker-bridge', multi.session_id + '.json')
@@ -422,10 +421,7 @@ export async function runContinuation(bridge, owner, repo, wt, multi) {
     const nativeId = ids[0]
     record.nativeSession = true
     record.attempted = true
-    const job = (await ownerJobs(repo, owner.ownerId)).find(item => item.job_id === multi.session_id)
-    if (!job) { record.reason = 'owner-job-missing'; record.attempted = false; return record }
-    const target = { job_id: job.job_id, run_id: job.run_id, owner_generation: job.owner_generation }
-    const receipt = await ownerResume(repo, owner.ownerId, { target, command_id: 'live-continuation-1', feedback: CONTINUATION_PROMPT })
+    const receipt = await ownerCommand(bridge, { method: 'resume', cwd: wt, job_id: multi.session_id, command_id: 'live-continuation-1', text: CONTINUATION_PROMPT })
     record.receipt = receipt.receipt
     if (receipt.receipt !== 'accepted') { record.accepted = false; return record }
     record.accepted = true
@@ -477,7 +473,6 @@ export async function livePilot(binary, scratch, requested) {
   }
   const { name, profile } = selected
   const report = { mode: 'live', transport: LIVE_TRANSPORT, profile: name, provider: profile.provider, probe_result: selected.probe_result ?? null, selections: profile.selections, runtime: pin.version, scope: BOUNDS, production_routing: false, paid_gateway: false, root: runRoot, jobs: [] }
-  let owner = null
   try {
     const home = join(runRoot, 'home'), repo = join(home, 'repo')
     mkdirSync(home, { recursive: true })
@@ -490,8 +485,6 @@ export async function livePilot(binary, scratch, requested) {
       extraEnv: { CARGO_HOME: join(LIVE_BASE, 'cargo-home') },
     })
     const bridge = liveBridge(fx, profile.selections)
-    owner = new OwnerManager(bridge)
-    await owner.ensureRepo(repo)
     const jobs = []
     report.jobs = jobs
     let providerBlocked = false
@@ -518,7 +511,7 @@ export async function livePilot(binary, scratch, requested) {
     if (multi) {
       continuation = providerBlocked
         ? { attempted: false, nativeSession: false, reason: 'provider-blocked' }
-        : await runContinuation(bridge, owner, repo, join(repo, '.work', 'wt', 'fx-multi'), multi)
+        : await runContinuation(bridge, repo, join(repo, '.work', 'wt', 'fx-multi'), multi)
       if (continuation.state !== undefined && continuation.state !== 'succeeded') {
         const probe = auth.probe ? await auth.probe() : null
         continuation.provider_block = classifyJobBlock({ state: continuation.state, lastText: continuation.last_assistant_text ?? '', elapsedMs: 0, wallMs: BOUNDS.wall_ms_per_job, stderrTail: '', probe })
@@ -565,7 +558,6 @@ export async function livePilot(binary, scratch, requested) {
     console.log(JSON.stringify({ status: 'failed', profile: name, error: report.error }))
     return { status: 'failed', exitCode: 1, report }
   } finally {
-    if (owner) await owner.close().catch(() => {})
     if (auth?.secretDir) rmSync(auth.secretDir, { recursive: true, force: true })
   }
 }

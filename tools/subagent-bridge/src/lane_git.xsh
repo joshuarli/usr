@@ -8,6 +8,7 @@ export type LaneHead = {head: Str, commits_since_base: Int, drift: Str?}
 
 const READ_LIMIT = 10s
 const SCAN_LIMIT = 60s
+const ALREADY_EXISTS = 17
 
 # Optional locks stay off so that a check never refreshes the index of the lane it reads.
 proc output(cwd: Path, argv: List[Str], limit: Duration) -> Result[Bytes, Error] {
@@ -85,4 +86,26 @@ export proc lane_head(cwd: Path, head: Str, base: Str, lane_branch: Str?) -> Res
 export proc state_directory(cwd: Path) -> Result[Path, Error] {
   let common = read(cwd, ["rev-parse", "--path-format=absolute", "--git-common-dir"])?
   Ok(fp"{common}".parent() / ".work" / "worker-bridge")
+}
+
+## The same directory, created when it is missing; a repository that does not ignore it is refused.
+export proc writable_state_directory(cwd: Path) -> Result[Path, Error] {
+  let directory = state_directory(cwd)?
+  let checkout = directory.parent().parent()
+  let _ = read(checkout, ["check-ignore", "-q", ".work/worker-bridge/state"])?
+  make_private(checkout, p".work/worker-bridge")?
+  Ok(directory)
+}
+
+# FsRoot.mkdir fails when another process creates one of the directories first (XSH 5490e600), so each such failure is one directory fewer to make.
+proc make_private(base: Path, relative: Path) -> Result[Unit, Error] {
+  with root = fs.open_root(base)? {
+    for _ in relative.display().split("/") {
+      match root.mkdir(relative.require()?, mode: 0o700, parents: true) {
+        Ok(_) => { return Ok() }
+        Err(failure) => { return Err(failure) when failure.errno != ALREADY_EXISTS }
+      }
+    }
+    root.mkdir(relative.require()?, mode: 0o700, parents: true)
+  }
 }

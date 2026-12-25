@@ -176,6 +176,12 @@ proc bridge_reload_requires_successful_server_queries(f: Fixture) -> Result[Unit
     xsh_test.lacks("stdout", result.out, "would stop")?
   }
   unstub(f, "awk")?
+  for command in ["xsh /fixture/subagent-bridge/src/mcp.xsh", "node /fixture/subagent-bridge/src/server.ts"] {
+    stub(f, "ps", f"case \"$*\" in *command=*-p*|*-p*command=*) echo client;; *) echo '999999 1 {command}';; esac")?
+    let listed = invoke(f, "subagent-bridge-reload", ["--all", "--dry-run"])?
+    xsh_test.same_int(listed.err, listed.code, 0)?
+    xsh_test.has(command, listed.out, "would stop server 999999 (client 1")?
+  }
   stub(f, "ps", "exit 0")?
   let result = invoke(f, "subagent-bridge-reload", ["--all", "--dry-run"])?
   xsh_test.same_int(result.err, result.code, 0)?
