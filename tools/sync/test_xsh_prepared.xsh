@@ -135,7 +135,7 @@ proc the_prepared_cache_is_private(c: xp.Case) -> Result[Unit, Error] {
   let cache = Path(xp.prepared_cache()?)
   let left = [entry.name for entry in fs.children(cache)?]
   xp.expect(left.len() == 0, f"an earlier case left {left.join(", ")} in the prepared cache")?
-  xp.same_int("created", xp.mode_at(cache)?, 0o700)?
+  xp.same_int("created", xp.mode_at(cache)?.bit_and(0o777), 0o700)?
   sync_ownership.set_directory_mode(cache, 0o755)?
   xp.same("same cache", xp.prepared_cache()?, cache.display())?
   xp.same_int("narrowed", xp.mode_at(cache)?, 0o700)

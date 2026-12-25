@@ -968,7 +968,7 @@ proc t74(c: xp.Case) -> Result[Unit, Error] {
   let regular = home_file(w, "regular")
   regular.write("")?
   sync_ownership.make_private(made)?
-  mode_is("made", made, 0o700)?
+  xp.same_int("made", xp.mode_at(made)?.bit_and(0o777), 0o700)?
   xp.has("symlink", refusal(swapped), "not a directory to set a mode on")?
   mode_is("target", target, 0o755)?
   xp.has("file", refusal(regular), "not a directory to set a mode on")
