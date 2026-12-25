@@ -268,7 +268,11 @@ that declares `memory_reserved`, the tree's own limits
 [follow the reserve](../../docs/host-admission.md#limits-a-host-declares)) and `bench`, `agent`
 and `qualification` (delegated to the user). Starting it also remounts `/sys/fs/cgroup` with
 `memory_recursiveprot` (keeping `nsdelegate`), without which a parent's `memory.low` protects
-nothing below it, and fails when the remount fails. Experimental workloads join it through
+nothing below it, and fails when the remount fails. The options belong to the whole host: any later
+`mount -t cgroup2` from the host's cgroup namespace that does not name them clears both, even in a private
+mount namespace. Provisioning therefore checks the live mount: `verify` fails without `memory_recursiveprot`,
+and `apply` restarts the service, which restores that option; `nsdelegate` returns at the next boot or with
+`mount -o remount,nsdelegate,memory_recursiveprot /sys/fs/cgroup`. Experimental workloads join it through
 `doas smolrunners-launcher --cgroup /sys/fs/cgroup/experimental/<class>/<leaf>`, or through
 `agent-admit`, which also keeps their environment ([host admission](../../docs/host-admission.md)). Every
 write is idempotent and stopping the service leaves the tree and its tasks. The `ctrs` service

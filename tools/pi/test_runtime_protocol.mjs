@@ -18,7 +18,7 @@ const xdg = join(agent, ".config");
 const env = { ...process.env, HOME: agent, XDG_CONFIG_HOME: xdg,
   XDG_DATA_HOME: join(agent, ".local", "share"), MUSE_NO_AUTO_UPDATE: "1",
   MUSE_CONTRIBUTOR_MODE: "off", PI_OFFLINE: "1" };
-const version = spawnSync(museBin, ["--version"], { env, encoding: "utf8", timeout: 5000 });
+const version = spawnSync(museBin, ["--version"], { env, encoding: "utf8", timeout: 60000 });
 if (version.error || version.status !== 0) {
   rmSync(agent, { recursive: true, force: true });
   throw new Error("Muse executable unavailable in disposable environment: " + String(version.error ?? version.stderr));
@@ -66,10 +66,15 @@ try {
     throw new Error(`Muse host trust.json mode ${(statSync(trustPath).mode & 0o777).toString(8)} != 600`);
   if (existsSync(authPath)) throw new Error("Muse fixture unexpectedly linked account authentication");
   if (host.busy || !host.sessionId) throw new Error("Muse host did not stop at session/start");
-  await host.close();
+  host.close();
+  await host.exited;
+  if (existsSync(hostXdg)) throw new Error("Muse host exited without removing its private XDG config");
   console.log("ok: installed Muse accepted scoped session/start before turn/start, trusting only the scoped workspace");
 } finally {
-  if (host) await host.close();
+  if (host) {
+    host.close();
+    await host.exited;
+  }
   bridge.close();
   rmSync(agent, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
 }

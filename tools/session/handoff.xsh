@@ -1,25 +1,14 @@
 ##! Render a normalized session as the redacted Markdown handoff draft and write it privately.
 
+use stdlib.redact
 use transcript
 
 const EXCERPT_LIMIT = 1600
 const PRIVATE_FILE = 384
 const PRIVATE_DIRECTORY = 448
 
-const BEARER = rx"(?i)\b(bearer\s+)[A-Za-z0-9._~+/=-]+"
-const TOKEN = rx"\b(?:sk|pk|ghp|gho|ghu|ghs|ghr|xox[abp])[-_][A-Za-z0-9_-]{12,}\b"
-const ACCESS_KEY = rx"\bAKIA[0-9A-Z]{16}\b"
-const ASSIGNMENT = rx"(?i)\b(password|passwd|secret|token|api[_-]?key)\s*[:=]\s*\S+"
-
-proc redact(value: Str) -> Str {
-  let bearer = BEARER.replace(value, with: "$1[redacted]")
-  let token = TOKEN.replace(bearer, with: "[redacted]")
-  let access = ACCESS_KEY.replace(token, with: "[redacted]")
-  ASSIGNMENT.replace(access, with: "$1[redacted]")
-}
-
 proc excerpt(value: Str) -> Str {
-  let text = redact(value).trim()
+  let text = redact.text(value).trim()
   if text.count_chars() <= EXCERPT_LIMIT { return text }
   text[0..EXCERPT_LIMIT] + "\n[truncated]"
 }

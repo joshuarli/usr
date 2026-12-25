@@ -16,6 +16,7 @@ const FX_VERSION = rx"^\d{1,4}\.\d{1,4}\.\d{1,4}$"
 const NATIVE_ID = rx"^[a-zA-Z0-9_-]{1,128}$"
 const UNGATED_TOOLS = ["web_fetch", "web_search"]
 const TERMINAL = ["succeeded", "failed", "turn_limit", "cancelled", "timed_out"]
+const RESET_TIME = rx"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$"
 const EXHAUSTED = "provider quota exhaustion: FX reported a quota failure or a retry delay beyond this job's bound; terminated early"
 
 pure require(condition: Bool, message: Str) -> Result[Unit, Error] {
@@ -80,6 +81,11 @@ pure shown(record: Map[Any], name: Str) -> Result[Str, Error] {
   if value is Str { Ok(value) } else { json.encode(value) }
 }
 
+pure exhausted(receipt: Map[Any]) -> Str {
+  let at = records.text(receipt, "quota_resets_at") ?? ""
+  if RESET_TIME.matches(at) { f"{EXHAUSTED}; resets at {at}" } else { EXHAUSTED }
+}
+
 pure ended(state: Str, error: Any = null, text: Str = "", usage: Any = null) -> codex_run.Outcome {
   codex_run.Outcome(state:, text:, error:, usage:)
 }
@@ -91,7 +97,7 @@ proc cli_outcome(ran: process_table.Run, job: Job, receipt: Map[Any]) -> Result[
   let reason = records.field(receipt, "reason")
   return Ok(ended("cancelled")) when reason == "cancelled"
   return Ok(ended("timed_out")) when reason == "deadline"
-  return Ok(ended("failed", error: EXHAUSTED)) when reason == "exhausted"
+  return Ok(ended("failed", error: exhausted(receipt))) when reason == "exhausted"
   if reason != "exit" or "signal" not in receipt or receipt["signal"] != null or records.field(receipt, "code") != 0 {
     return Ok(ended("failed", error: f"{shown(receipt, "reason")?}: FX exited {shown(receipt, "code")?} with signal {shown(receipt, "signal")?}"))
   }
@@ -129,7 +135,7 @@ proc acp_outcome(ran: process_table.Run, job: Job, receipt: Map[Any]) -> Result[
     "step_limit" => { return Ok(ended("turn_limit", text:, usage:)) }
     "cancelled" => { return Ok(ended("cancelled", text:, usage:)) }
     "deadline" => { return Ok(ended("timed_out", text:, usage:)) }
-    "exhausted" => EXHAUSTED
+    "exhausted" => exhausted(receipt)
     "permission" => "FX requested interactive permission; the request was denied and the run stopped as blocked"
     "policy" => f"FX attempted the built-in tool {shown(receipt, "policy_violation")?}; the run was stopped by the policy detection stop"
     "pin_mismatch" => "FX effective provider/model/effort differed from the admitted pins; stopped before prompting"

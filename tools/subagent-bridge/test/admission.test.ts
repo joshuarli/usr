@@ -3,14 +3,15 @@ import assert from "node:assert/strict"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { hostname, tmpdir } from "node:os"
 import { join } from "node:path"
-import { HostAdmissionError, HostBudgetBusyError, launchWhenAdmitted, refusalReason, waitingForBudget, WORKER_BUDGET, workerCommand } from "../src/admission.ts"
-import { codexResult } from "../src/codex.ts"
+import { BUSY_EXIT, HostAdmissionError, HostBudgetBusyError, launchWhenAdmitted, refusalReason, waitingForBudget, WORKER_BUDGET, workerCommand } from "../src/admission.ts"
+import { cancelCodex, codexResult, codexSession } from "../src/codex.ts"
 import { piPort } from "../src/pi-port.ts"
-import { ALL_HARNESSES, startCodex } from "./harness-fixtures.ts"
+import { ROOT_PLANS } from "../src/policy.ts"
+import { ALL_HARNESSES, makeHybridBridge, piAdapter, startCodex } from "./harness-fixtures.ts"
 import { PI_MODEL, Scratch } from "./worker-fixtures.ts"
 
 const delay = () => new Promise((resolve) => setTimeout(resolve, 10))
-const ADMISSION_ENV = ["USR_ADMISSION", "USR_ADMISSION_TREE", "USR_ADMISSION_LAUNCHER", "USR_ADMISSION_REGISTRY", "XDG_RUNTIME_DIR", "FAKE_LAUNCHER_STATUS", "PATH"] as const
+const ADMISSION_ENV = ["USR_ADMISSION", "USR_ADMISSION_TREE", "USR_ADMISSION_LAUNCHER", "USR_ADMISSION_REGISTRY", "XDG_RUNTIME_DIR", "XDG_STATE_HOME", "FAKE_LAUNCHER_STATUS", "PATH"] as const
 
 /** A stand-in for doas smolrunners-launcher: records its arguments, then refuses or execs the command after --. */
 const FAKE_LAUNCHER = `#!/bin/sh
@@ -47,6 +48,7 @@ function host(status?: number): Host {
   process.env.USR_ADMISSION_LAUNCHER = join(root, "launcher")
   process.env.USR_ADMISSION_REGISTRY = declare(root, { memory_reserved: null, cpu_lanes: null })
   process.env.XDG_RUNTIME_DIR = join(root, "run")
+  process.env.XDG_STATE_HOME = "/dev/null"
   process.env.FAKE_LAUNCHER_LOG = log
   if (status === undefined) delete process.env.FAKE_LAUNCHER_STATUS
   else process.env.FAKE_LAUNCHER_STATUS = String(status)
@@ -236,6 +238,38 @@ test("a Pi worker is admitted into its leaf, and a busy budget leaves its sessio
     const refused = await port.create({ cwd: repo.cwd, label: "refused", readOnly: false, model: PI_MODEL })
     await assert.rejects(port.prompt({ sessionID: refused.id, cwd: repo.cwd, text: "run" }), HostBudgetBusyError)
     assert.equal((await port.active({ cwd: repo.cwd, orAdmitting: true })).includes(refused.id), false, "a refused launch is not possibly live")
+  } finally { h.restore(); await scratch.close() }
+})
+
+test("a fallback gives back the ended worker's leaf before it asks for its own", LEAF_START, async () => {
+  const scratch = new Scratch()
+  const h = host()
+  try {
+    writeFileSync(join(h.root, "launcher"), `#!/bin/sh
+for leaf in ${JSON.stringify(join(h.tree, "agent"))}/*/; do
+  if [ -d "$leaf" ]; then echo "launcher: no room" >&2; exit ${BUSY_EXIT}; fi
+done
+mkdir "$2"
+while [ "$1" != -- ]; do shift; done
+shift
+exec "$@"
+`, { mode: 0o755 })
+    writeFileSync(join(h.bin, "codex"), `#!/bin/sh
+printf '{"type":"thread.started","thread_id":"thread-1"}\\n{"type":"turn.failed","error":{"message":"quota exhausted"}}\\n'
+exit 1
+`, { mode: 0o755 })
+    const repo = scratch.repo(), port = piPort({ workerPath: piWorker(h.root), switches: ALL_HARNESSES })
+    const models = async () => [{ id: PI_MODEL.id, providerID: PI_MODEL.providerID, variants: [{ id: "high" }], enabled: true, status: "active" }]
+    const codex = { available: () => true, start: startCodex, status: codexResult, cancel: cancelCodex, session: codexSession }
+    const bridge = makeHybridBridge(piAdapter({ ...port, models }), codex,
+      () => ({ ...ROOT_PLANS.worker, kind: "fx-fallback", pi: [PI_MODEL], fx: { provider: "fixture", model: "fixture", effort: "high", runtimeVersion: "0.0.21" } }))
+    const task = await bridge.start(repo.cwd, "falls back", "worker",
+      { base_revision: repo.base, writable_paths: ["README"], acceptance_proof: "fixture", attempt_limit: 1, stop_on: "never" }, "Edit README")
+    assert.equal(task.backend, "codex")
+    let status = await bridge.status(repo.cwd, task.session_id)
+    for (let i = 0; i < 300 && status.backend === "codex" && status.state === "running"; i++) { await delay(); status = await bridge.status(repo.cwd, task.session_id) }
+    assert.equal(status.backend, "pi", status.fallback_notice ?? status.state)
+    assert.equal(readdirSync(join(h.tree, "agent")).filter(name => name.startsWith("bridge-codex-")).length, 0)
   } finally { h.restore(); await scratch.close() }
 })
 

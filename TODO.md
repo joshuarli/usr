@@ -1,52 +1,24 @@
 Prefix: USR
 Next: 261
 
-### USR-255 · P1 · Adopt owned mold 3.1.0 on musl Linux and qualify native macOS ARM64
-
-- **Area:** Sync · host toolchains · build latency
-- **Where:** tools/sync/tools.lock.json, sync_locked.xsh, sync_inventory.xsh; dotfiles/base/.cargo/config.toml; dotfiles/linux/.local/bin/setup-mold; host/alpine/; tools/sync/xsh-live; docs/sync.md
-- **Problem:** Owner request 2026-12-24: adopt [mold 3.1.0](https://github.com/rui314/mold/releases/tag/v3.1.0). Done: the lock pins `mold-musl-3.1.0-5464524` for musl Linux and arm64 macOS, sync links `ld.mold` or `ld64.mold` and refuses an alias it does not own, and the Alpine provisioner links /usr/local/libexec/mold/ld to the synced mold. Open: a host whose link was made by hand must move it aside once; setup-mold still installs upstream 3.0.0 on glibc Linux, where our musl build does not run; and mold on macOS has no link times or peak RSS from a quiet Mac yet, so Apple's ld stays the default there. Mach-O support is beta.
-- **Recommendation:** Coordinate with [STUF-236](https://github.com/laputa-systems/stuff/blob/556c7e38bbc4e530be1fd938a84b160306633235/TODO.md). Adopt the qualified joshuarli/mold release (upstream commit 8293c8b8f50c0fddb35cfb02ec1af445732841c0) and updated buildlib XSH library pin, never an upstream bypass. In parallel prepare offline fixtures for platform alias ownership, idempotence, 3.0.0 upgrade, digest/failed-install preservation, unmanaged alias refusal and uninstall. Retain server profile opt-in; add native arm64 Darwin installation after candidate qualification with ld64.mold, Linux with ld.mold. Reconcile host and per-user selection including the legacy setup-mold path so builds select the recorded version; do not replace system ld or require Homebrew. Use existing XSH sync and ownership boundaries. Qualify Linux x86_64 and arm64 static PIE and native C/C++/Rust links first; reproduce USR-75 on Threadripper with isolated and loaded runs and verify artifacts. For macOS, explicit per-build clang -fuse-ld=mold opt-in first; prove Rust selection, native tests, SDK/frameworks, dSYM/signing and launch against Apple ld. Retain Apple ld for unqualified workloads. Measure clean/warm end-to-end and isolated link time and peak RSS with same inputs and executable/digest receipts. Run existing sync tests and disposable native-host journeys before applying to real hosts. Acceptance: selected 3.1.0 on qualified platforms, no silent shadowing, doctor/plan, ownership and uninstall pass, CI green, measured evidence and explicit rollback. No Windows or default compact-debug.
-- **Fix with:** upgrade-the-world
-- **Effort:** L
-
-### USR-183 · P2 · Live XSH qualification covers only links and four tools, not apply, bridge or the default tool set
+### USR-183 · P2 · XSH sync has no clean live lifecycle on macOS arm64 or Linux arm64
 
 - **Area:** Sync · XSH qualification
-- **Where:** tools/sync/xsh-qualify (runs list, layers, launchers, plan, doctor, links and `tools rg fd jaq ctrs`); tools/sync/test_xsh_tools_journey.xsh (live, locked tools only)
-- **Problem:** The XS-5 journey runs `list`, `layers`, `launchers`, `plan`, `doctor`, `links` and `tools` for `XSH_QUALIFY_TOOLS` (default rg fd jaq ctrs) against the live network. The Linux x86-64 full default-set lifecycle, including Alpine host setup, apply, doctor, bridge, launcher smokes and uninstall, passed 2026-12-18 on a provisioned Alpine desktop guest (docs/verification/xsh-live-linux-x86_64-2026-12-16.md#requalification-2026-12-18). The macOS arm64 lifecycle has not run from its real releases and still needs real Homebrew host setup, and the Linux arm64 run has recorded doctor and residue findings in docs/verification/xsh-live-linux-arm64-2026-12-16.md.
-- **Recommendation:** Run sh sync apply, bridge, and uninstall on a disposable host per platform with the pinned runtime. Capture the home and ownership record and verify the declared tool inventory, registrations, and removal. Acceptance: dated evidence of an XSH apply of every default tool on macOS arm64, Linux x86-64 musl and Linux arm64 musl, followed by a clean XSH uninstall.
+- **Where:** tools/sync/xsh-live; docs/verification/xsh-live-linux-arm64-2026-12-16.md
+- **Problem:** `tools/sync/xsh-live` runs the full lifecycle (apply of the default tool set, doctor, bridge, launcher smokes, uninstall) on a disposable Alpine host, and Linux x86-64 passed it on 2026-12-18 (docs/verification/xsh-live-linux-x86_64-2026-12-16.md#requalification-2026-12-18). The one Linux arm64 run, on 2026-12-16, failed doctor on a missing `gluon` launcher and left unrecorded Muse files and empty directories after uninstall. Both causes were fixed later (2f745f25, f69161f8), but arm64 was not run again. The runner is Alpine only, and the lifecycle has never run on macOS arm64.
+- **Recommendation:** Run `xsh-live` once in an Alpine container on a native arm64 host. On a disposable Mac, run plan, apply, plan, doctor, bridge and uninstall with the same snapshots. Acceptance: dated evidence for both platforms of an apply of every default tool, a clean doctor and an uninstall that leaves no unrecorded file sync created.
 - **Fix with:** none
 - **Effort:** M
-- **Blocked by:** hardware: disposable macOS arm64 host or VM for the macOS apply lifecycle since a scratch-HOME run mutates the real brew prefix and launchd session
+- **Blocked by:** hardware: disposable macOS arm64 host or VM for the macOS half since a scratch-HOME run changes the real brew prefix and launchd session
 
-### USR-232 · P2 · Two offline XSH suites fail on hosted macOS because a program is missing
-
-- **Area:** Sync · macOS tests
-- **Where:** tools/sync/test_xsh_ownership.xsh; tools/sync/test_xsh_tools_pi.xsh; tools/sync/sync.xsh (the parallel probe stage behind `plan` and `doctor`); tools/sync/sync_omp.xsh (`signature`, `probe`)
-- **Problem:** The `offline (xcode-27)` job of "Verify Pi offline setup and bridge" failed `xsh-ownership` (7 cases) and `xsh-tools-pi` (the uninstall case) at 157f351d on 2026-12-19 with `sync: No such file or directory (os error 2)`; it has not been rerun on a later XSH pin. The current pin names a program that `doctor` cannot start (test `test_doctor_names_a_program_it_cannot_start`). On Linux neither that run's runtime nor the current one prints the reported text for a program that cannot start, though a redirect into a missing directory does, so the macOS cause is unknown. Separately, from reading the code, the OMP probe discards a failure to start `openssl` and reports only that OMP needs installation.
-- **Recommendation:** Rerun the macOS offline job on the current pin. If it still fails, find the failing call on a macOS host, then supply what it lacks or report it as absent. Make the OMP probe name `openssl` when it cannot start it. Acceptance: both suites pass in the macOS offline job, and each probe of `plan` and `doctor` names a program it cannot start.
-- **Fix with:** root-cause
-- **Effort:** S
-- **Blocked by:** hardware: a macOS arm64 host to reproduce the spawn failure
-
-### USR-250 · P2 · Threadripper writes about 3.1 TB to its disk each day
+### USR-250 · P2 · Threadripper writes 3 to 4 TB to its disk each day
 
 - **Area:** Hosts · Threadripper
-- **Where:** the root drive (Crucial P3 Plus 2 TB, QLC); `agent-admit`; the control groups under /sys/fs/cgroup
-- **Problem:** In 3 days and 1 hour of uptime to 2026-12-22 the drive took 9.5 TB, and it reports 19% of its rated life used. By control group: sessions outside `agent-admit` (`openrc`) 32%, admitted builds, tests and Niceforge guests (`experimental`) 31%, `ctrs` containers 21% with their engine, and the remaining 14%, mostly the filesystem's own journal, in the root group. No single long-lived process stands out: the writes come from short builds and tests started by agent sessions. During a Niceforge load gate the drive took 360 GB in 40 minutes.
-- **Recommendation:** Measure one busy hour per top-level group and per directory first. Then choose the smallest change that cuts the largest share, such as build scratch that is deleted before it reaches the disk, fewer fresh `target` directories per worktree, or a second drive for scratch (an owner purchase). Do not move scratch to RAM while the host needs 25% of its memory free.
+- **Where:** the root drive (Crucial P3 Plus 2 TB, QLC, ext4, 90% full); /sys/fs/cgroup/*/io.stat; host/alpine/config/sysctl.conf
+- **Problem:** The drive took 9.5 TB in the 3 days to 2026-12-22 and 22.0 TB in the 5.5 days to 2026-12-25. On 2026-12-25 from 09:27 to 10:12 UTC it took 81.3 GB (a rate of 2.6 TB a day): agent sessions outside `agent-admit` (`openrc`) 37%, admitted jobs (`experimental`) 26%, `ctrs` containers 19%, and 17% in no group (filesystem journal and metadata). The largest single writers were one BuildKit container (12.8 GB), the GrapheneOS build in /work/grapheneos (12.3 GB) and builds and tests in three XSH worktrees (about 9 GB). About 10 GB of the `openrc` share was usr's own XSH sync suites, run for this ticket's branch. Kache wrote 1.7 GB, the one running VM 0.2 GB, and logs almost nothing. Since boot `ctrs` wrote 5.6 TB and Niceforge guests 1.0 TB.
+- **Recommendation:** Each change belongs to its owner. XSH: `promote` in src/prepared_cache.rs rewrites a stored program of up to 6 MB to add its proof and renames it over the old one, which makes ext4 write it out at once; keep the proof in its own file. With that rewrite off and the cache removed after each case, three usr suites wrote 83 MB instead of 500 MB. ctrs: record bytes written per build, then find what the BuildKit container rewrites. jfltespr: keep the GrapheneOS `out` directory on a second drive (an owner purchase). Host owner: try `vm.dirty_expire_centisecs` at 12000 for a day, so that build files deleted within two minutes never reach the disk, at the cost of losing up to two minutes of unsynced work in a crash. Do not move scratch to RAM while the host needs 25% of its memory free. Acceptance: `wbytes` of the root io.stat grows by less than 1.5 TB over a working day.
 - **Fix with:** make-it-fast
 - **Effort:** M
-
-### USR-251 · P2 · A worker that falls back to another model competes with its own ended process for memory
-
-- **Area:** Subagent bridge · host admission
-- **Where:** `fallbackToPi` and `fallbackToProcess` in tools/subagent-bridge/src/hybrid.ts; `awaitAdmission` in tools/subagent-bridge/src/admission.ts
-- **Problem:** When a provider reports a used-up quota, the bridge starts the next route at once. The ended process's 4G leaf is still counted, so the new one needs another 4G. On a full host it is refused, and the session stops as `blocked_admission` or `blocked_fallback`, which `worker_resume` does not accept. On 2026-12-23 one git-build lane stopped twice this way, and an empty `bridge-fx-…` leaf held its 4G until it was removed by hand. `worker_cancel` and a new start recover.
-- **Recommendation:** Before a fallback starts, wait briefly for the session's own leaf to empty and remove it. If the host still refuses, keep the session retryable, so the next `worker_status` or `worker_resume` starts it. Test with a fake launcher that refuses until the first leaf is gone.
-- **Fix with:** root-cause
-- **Effort:** S
 
 ### USR-254 · P2 · Opus sessions spend most of their tokens on context rather than output
 
@@ -126,33 +98,6 @@ Next: 261
 - **Fix with:** root-cause
 - **Effort:** M
 
-### USR-236 · P3 · Claude Sonnet guard has no deadline of its own
-
-- **Area:** Delegation · Claude native guard
-- **Where:** tools/subagent-bridge/src/native-guard.ts; dotfiles/base/.claude/settings.json (PreToolUse Agent hook, timeout 20)
-- **Problem:** The claude-agent-guard hook that keeps native Sonnet subagents off is bounded only by Claude Code's 20 s hook timeout. When the guard stalls, the timeout lets the Agent call through, so a hang turns into an allow instead of a refusal.
-- **Recommendation:** Give the guard an internal deadline well under 20 s that denies when reached, and add a test where a stalled lookup makes the guard deny.
-- **Fix with:** none
-- **Effort:** S
-
-### USR-237 · P3 · The commit-subject rule is copied by hand into four places
-
-- **Area:** Instructions · commit policy
-- **Where:** tools/policy/contract_rules.xsh (shared-rules commit line); dotfiles/base/.agents/instructions/child.claude.md:6; tools/owned-git-hook/hook.xsh (types and pattern); laputa-systems/stuff xsh/repomod/conventional_commits.xsh (PR titles)
-- **Problem:** The Conventional Commits types, the 72-character limit and the no-final-period rule are written out separately in the generated contract, the Claude child contract, the owned-repository commit-msg hook and Stuff's PR-title rule. A change to one, such as a new type, leaves the others enforcing or teaching the old rule.
-- **Recommendation:** Make contract_rules.xsh the source within usr: generate child.claude.md's commit line from it, and add a check that the owned-hook type list and length limit match it. Keep Stuff's copy and note the cross-repo pin in that check's message.
-- **Fix with:** single-source-of-truth
-- **Effort:** M
-
-### USR-239 · P3 · pi-offline Muse host case fails under host load
-
-- **Area:** Pi · offline tests
-- **Where:** tools/pi/tests/test_offline.xsh (real-muse-msp-host-opens-scoped-workspace-before-turn)
-- **Problem:** On a Mac at load averages above 15, the case failed twice on 2026-12-20 with 'muse protocol' and an ENOTEMPTY when removing its muse-host-fixture directory, then passed on rerun with no change. It blocks pre-push and sync check runs it is selected for, and teaches agents to rerun failures.
-- **Recommendation:** Find which wait in the Muse host fixture assumes timing and replace it with a readiness signal; make teardown wait for the host process before removing its directory.
-- **Fix with:** root-cause
-- **Effort:** M
-
 ### USR-240 · P3 · lisa is behind the 2026-12-20 agent and hook changes
 
 - **Area:** Hosts · fleet sync
@@ -168,28 +113,10 @@ Next: 261
 - **Area:** Hosts · admission
 - **Where:** the `"$@" <&3 3<&- &` launch in dotfiles/base/.local/bin/agent-admit; `run_step` side in the same script (`--restore`); smolrunners-launcher
 - **Problem:** `sh` starts a `&` job with SIGINT and SIGQUIT ignored, and `exec` keeps that. `SigIgn` in /proc/self/status is `1006` for a command run with `--wait` and `1000` without it. A program that respects inherited ignores then cannot be interrupted, and tests of signal handling fail only under admission: two XSH `signal-hooks.xsh` tests did until the runner reset SIGQUIT itself (xsh#1325). No clean fix exists inside usr (checked 2026-12-24, Alpine 3.24.2, BusyBox 1.37.0): `trap` cannot reset the ignore in the job's subshell, in a new `sh` or in `sh -i`; `set -m` is refused without a terminal and would move COMMAND out of the terminal's process group; the unprivileged busybox exec wrappers tried (env, nice, nohup, setsid, setpriv, flock, timeout, time, xargs, ionice) keep it; a foreground launch keeps the dispositions but defers the TERM, INT and HUP traps until COMMAND ends. `busybox inotifyd` does spawn its handler with default dispositions, but drops its exit status and never exits by itself. coreutils `env --default-signal` is not on a minimal Alpine host.
-- **Recommendation:** Give the admitted command the dispositions its caller had. A POSIX shell cannot restore a signal that was ignored when it started, so reset it in a program on the path to COMMAND, such as the launcher, rather than with `trap`. Keep forwarding TERM, INT and HUP to the child. Acceptance: a test in dotfiles/agent-admit-test.xsh compares `SigIgn` with and without `--wait`.
-- **Fix with:** root-cause
-- **Effort:** S
-- **Blocked by:** external: smolrunners-launcher has to reset both signals before it starts COMMAND
-
-### USR-257 · P3 · A swarm task that found no room can only be started by hand
-
-- **Area:** Swarm
-- **Where:** tools/swarm/src/swarm.xsh (`run_swarm`, `start_agent`)
-- **Problem:** `swarm run` makes every fork and then starts one agent after another. On 2026-12-24 Threadripper had room for four of six containers, so two tasks stayed `not-started`: boxes exits 75 when the host's shared memory budget is full, and swarm has no command that starts such a task later. The two forks had to be removed and a second swarm started, whose results `swarm wait` reports apart. The first one can never exit 0.
-- **Recommendation:** Give `swarm run` a `--wait SECONDS` that tries a start again while boxes exits 75, as `agent-admit --wait` does. Test it with the stand-in for boxes: the first start of the second fork exits 75, the next one works.
+- **Recommendation:** Niceforge's launcher resets both signals before it starts COMMAND (branch `fix/launcher-signals` of joshuarli/niceforge, d0746d2c). Once it is merged and released, pin that release in tools/sync/launcher.pin.json. Keep forwarding TERM, INT and HUP to the child. Acceptance: on a host with the new launcher, `SigIgn` in /proc/self/status is the same with and without `--wait`.
 - **Fix with:** none
 - **Effort:** S
-
-### USR-258 · P3 · worker_model_check offers a provider whose quota is spent
-
-- **Area:** Delegation · subagent-bridge
-- **Where:** the availability answer of `worker_model_check` in tools/subagent-bridge/src
-- **Problem:** On 2026-12-24 two workers started on the FX gateway route ended on the provider's quota without a change, while `worker_model_check` went on listing that route as available. The Claude guard refuses native Sonnet lanes while a bridge route is listed, so mechanic and worker tasks had no route at all.
-- **Recommendation:** Remember a quota failure with the time at which the allowance returns, and list the route as exhausted until then, so that the native fallback of the policy applies.
-- **Fix with:** root-cause
-- **Effort:** S
+- **Blocked by:** external: a release of smolrunners-launcher with niceforge d0746d2c
 
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
 

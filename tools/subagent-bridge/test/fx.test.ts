@@ -1,7 +1,7 @@
 import test, { after, type TestContext } from "node:test"
 import assert from "node:assert/strict"
 import { createHash } from "node:crypto"
-import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync, readdirSync, watch, statSync } from "node:fs"
+import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync, readdirSync, watch, statSync, appendFileSync } from "node:fs"
 import { spawn } from "node:child_process"
 import { join, dirname } from "node:path"
 import { pathToFileURL } from "node:url"
@@ -19,6 +19,7 @@ import { usageRecord } from "../src/usage-record.ts"
 import { stateDir } from "../src/git.ts"
 import { activeWorktreeOwner, ensureWorktree } from "../src/worktree-lease.ts"
 import { ExhaustionStore } from "../src/exhaustion.ts"
+import { exhaustionWatcher } from "../src/fx-supervision.ts"
 
 const runtime = bridgeFixture(ALL_HARNESSES)
 after(() => runtime.close())
@@ -516,8 +517,33 @@ test("FX provider exhaustion surfaces promptly as a quota-classified failure", a
     const result = await ended(run)
     assert.equal(result.state, "failed")
     assert.match(String(result.result!.error), /quota exhaustion/)
-    assert.equal(JSON.parse(readReceipt(run)!).reason, "exhausted")
+    const receipt = JSON.parse(readReceipt(run)!)
+    assert.equal(receipt.reason, "exhausted")
+    if (behavior === "quotafail") {
+      assert.equal(receipt.quota_resets_at, null)
+      assert.doesNotMatch(String(result.result!.error), /resets at/)
+    } else {
+      const wait = Date.parse(receipt.quota_resets_at) - Date.now()
+      assert.ok(wait > 999_900_000 && wait <= 999_999_000, String(wait))
+      assert.ok(String(result.result!.error).endsWith("resets at " + receipt.quota_resets_at))
+    }
   }
+})
+
+test("a resumed FX session is not stopped for a quota failure of its earlier run", async () => {
+  const scratch = new Scratch()
+  try {
+    const failed = (ts: number) => JSON.stringify({ v: 1, seq: 2, ts, type: "model_call", data: { outcome: "failed", failure: "quota_exhausted", retry_after_s: 60 } }) + "\n"
+    const log = join(scratch.path, "session/log.jsonl")
+    mkdirSync(join(scratch.path, "session"))
+    writeFileSync(log, failed(1_798_000_000_000))
+    const watch = exhaustionWatcher({ dir: scratch.path, retry_after_seconds: 5 })
+    appendFileSync(log, JSON.stringify({ v: 1, seq: 3, ts: 1_798_100_000_000, type: "model_call", data: { outcome: "completed" } }) + "\n")
+    assert.equal(watch.hit(), null)
+    assert.equal(watch.ended(), null)
+    appendFileSync(log, failed(1_798_200_000_000))
+    assert.deepEqual(watch.ended(), { resets_at: new Date(1_798_200_060_000).toISOString() })
+  } finally { await scratch.close() }
 })
 
 test("a provider retry hint inside the job bound does not count as exhaustion", async t => {
@@ -726,8 +752,10 @@ test("FX quota exhaustion in the production ladder records the route and advance
   assert.match(status.fallback_reason ?? "", /FX provider\/model exhausted or unavailable; continued on the terminal OpenRouter route/)
   assert.deepEqual(launches, ["openrouter/deepseek/deepseek-v4.1-flash-1214"])
   assert.equal(starts, 1)
-  const stored = JSON.parse(readFileSync(join(stateDir(f.repo.cwd), "exhaustion.json"), "utf8")) as { routes: Record<string, { reason: string }> }
-  assert.match(stored.routes["fx:opencode-go/deepseek-v4.1-flash"]?.reason ?? "", /provider quota exhaustion/)
+  const stored = JSON.parse(readFileSync(join(stateDir(f.repo.cwd), "exhaustion.json"), "utf8")) as { routes: Record<string, { reason: string; until: number }> }
+  const spent = stored.routes["fx:opencode-go/deepseek-v4.1-flash"]
+  assert.match(spent?.reason ?? "", /provider quota exhaustion/)
+  assert.ok(spent!.until - Date.now() > 999_000_000, "the route is skipped until the reset FX reported")
   gateOpen = false
   const second = join(f.repo.root, ".work", "wt", "b")
   git(f.repo.root, "worktree", "add", "-qb", "lane-b", second)
@@ -797,6 +825,12 @@ function handle(m){
     if(mode==='child-hold'&&child)return;
     if(mode==='child-hold'){const gate=setInterval(()=>{if(fs.existsSync(process.env.FIXTURE_GATE)){clearInterval(gate);send({method:'session/update',params:{sessionId:sid,update:{sessionUpdate:'agent_message_chunk',content:{type:'text',text:'PROOF root\\nACCEPTANCE: met'}}}});send({id:m.id,result:{stopReason:'end_turn'}})}},50);return}
     if(mode==='webfetch')return send({method:'session/update',params:{sessionId:sid,update:{sessionUpdate:'tool_call',toolCallId:'w1',name:'web_fetch',status:'pending'}}});
+    if(mode.startsWith('quota-')){
+      const spent={outcome:'failed',provider:'fixture',model:'fixture-model',failure:'quota_exhausted',retry_after_s:477266};
+      appendCalls(mode==='quota-auxiliary'?[{purpose:'turn',outcome:'completed',provider:'fixture',model:'fixture-model'},{purpose:'compaction',...spent}]:[{purpose:'turn',...spent}]);
+      send({method:'session/update',params:{sessionId:sid,update:{sessionUpdate:'agent_message_chunk',content:{type:'text',text:'PROOF fixture\\nACCEPTANCE: met'}}}});
+      if(mode==='quota-error')return send({id:m.id,error:{code:-32603,message:'ConflictingIdentity'}});
+      return send({id:m.id,result:{stopReason:mode==='quota-refused'?'refused':'end_turn'}})}
     if(mode==='stream-conflict')return send({id:m.id,error:{code:-32603,message:'ConflictingIdentity'}});
     if(mode.startsWith('shell:'))return send({id:'shell-1',method:'session/request_permission',params:{sessionId:sid,toolCall:{toolCallId:'s1',name:'shell',kind:'execute',status:'pending',rawInput:{action:'run',command:mode.slice(6)}},options:[]}});
     if(mode.startsWith('session:'))return send({id:'shell-1',method:'session/request_permission',params:{sessionId:sid,toolCall:{toolCallId:'s1',name:'shell',kind:'execute',status:'pending',rawInput:JSON.parse(mode.slice(8))},options:[]}});
@@ -988,6 +1022,26 @@ test("an ACP worker whose effective pins differ from admission stops before prom
   const done = await acpSettled(f.bridge, f.repo.cwd, admitted.session_id)
   assert.equal(done.state, "failed")
   assert.match(String(done.error), /differed from the admitted pins/)
+})
+
+test("an ACP run that the provider's quota ended is recorded as exhausted until the reset", async t => {
+  for (const behavior of ["quota-refused", "quota-kept", "quota-error"]) {
+    const f = acpFixture(t, behavior)
+    const admitted = await f.bridge.start(f.repo.cwd, "fixture", "worker", f.scope, "task")
+    const run = acpRun(f, admitted.session_id)
+    await acpSettled(f.bridge, f.repo.cwd, admitted.session_id)
+    const receipt = JSON.parse(readFileSync(run.output, "utf8"))
+    assert.equal(receipt.reason, "exhausted", behavior)
+    const spent = new ExhaustionStore(stateDir(f.repo.cwd)).activeRoute({ executor: "fx", provider: selection.provider, model: selection.model })
+    assert.equal(spent?.until, Date.parse(receipt.quota_resets_at), behavior)
+    assert.ok(spent!.until - Date.now() > 477_000_000, behavior)
+  }
+})
+
+test("a quota failure outside the turn does not fail an ACP run that finished", async t => {
+  const f = acpFixture(t, "quota-auxiliary")
+  const admitted = await f.bridge.start(f.repo.cwd, "fixture", "worker", f.scope, "task")
+  assert.equal((await acpSettled(f.bridge, f.repo.cwd, admitted.session_id)).state, "succeeded")
 })
 
 test("an ACP provider stream ConflictingIdentity surfaces as a named failed run", async t => {

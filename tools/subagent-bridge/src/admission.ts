@@ -1,9 +1,9 @@
 /** Host resource admission: on a host with the experimental cgroup tree, every bridge worker starts in its own budgeted leaf. */
 import { AsyncLocalStorage } from "node:async_hooks"
 import { spawnSync } from "node:child_process"
-import { existsSync, readFileSync, rmSync } from "node:fs"
+import { existsSync, readFileSync, rmdirSync, rmSync } from "node:fs"
 import { hostname } from "node:os"
-import { join } from "node:path"
+import { basename, join } from "node:path"
 import { fileURLToPath } from "node:url"
 
 export const AGENT_ADMIT = fileURLToPath(new URL("../../../dotfiles/base/.local/bin/agent-admit", import.meta.url))
@@ -18,6 +18,7 @@ const UNENFORCED_EXIT = 78
 /** Per-worker leaf budget; docs/host-admission.md records the measurements behind it. */
 export const WORKER_BUDGET = { memoryMax: "4G", pidsMax: 4096 } as const
 const ADMISSION_TIMEOUT_MS = 15_000
+const LEAF_EXIT_MS = 5_000
 export type BudgetWait = { readonly windowMs: number; readonly retryMs: number }
 /** Codex gives an MCP tool call 60 seconds by default, so the window leaves time for the rest of the call. */
 export const BUDGET_WAIT: BudgetWait = { windowMs: 45_000, retryMs: 5_000 }
@@ -54,6 +55,25 @@ export type WorkerCommand =
 
 /** The bridge's own settings that agent-admit must see the same way inside a worker environment built from scratch. */
 const FORWARDED = ["USR_ADMISSION_TREE", "USR_ADMISSION_LAUNCHER", "USR_ADMISSION_REGISTRY"] as const
+
+/** The leaf of the worker run that writes `output`. */
+export function leafOf(executor: "codex" | "fx" | "pi", output: string): string {
+  return "bridge-" + executor + "-" + basename(output).split(".")[0]
+}
+
+/**
+ * Removes an ended worker's leaf, so its memory no longer counts against the tree. The kernel refuses while
+ * a process of the worker is still leaving; after `waitMs` the leaf stays and the launcher removes it later.
+ */
+export async function releaseLeaf(leaf: string, waitMs = LEAF_EXIT_MS): Promise<void> {
+  const path = join(process.env.USR_ADMISSION_TREE || DEFAULT_TREE, "agent", leaf), until = Date.now() + waitMs
+  for (;;) {
+    try { rmdirSync(path); return } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EBUSY" || Date.now() >= until) return
+    }
+    await new Promise(resolve => setTimeout(resolve, 50))
+  }
+}
 
 /** Whether iac's registry declares limits for this host. One that cannot be read counts, so agent-admit decides and says why. */
 function declaresLimits(): boolean {

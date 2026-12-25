@@ -1,5 +1,7 @@
 ##! Put small text files on an orphan archive branch through a temporary git index, mirroring their .work paths, without touching the primary checkout (USR-185).
 
+use footer
+
 error BranchError = Usage | Command | Refused
 
 type Ran = {code: Int, out: Str, err: Str}
@@ -73,6 +75,10 @@ proc looks_secret(location: Path) -> Result[Bool, Error] {
 }
 
 proc dispatch(argv: List[Str]) -> Result[Int, Error] {
+  if argv == ["-h"] or argv == ["--help"] {
+    footer.help(USAGE)
+    return Ok(0)
+  }
   if argv.len() < 2 { return Err(BranchError.Usage(USAGE)) }
   let branch = argv[0]
   var readme = ""

@@ -3,8 +3,9 @@
 # process's variables, as in a native environment, but the system's PATH, as an image would have, so that programs of
 # the caller's PATH do not answer for the environment. A directory "bin" beside a workspace comes first on it.
 # $BOXES_DATA/calls has every call, and crossed, beside a workspace, what the last command sent out of it. Where there is
-# a file "lost", the answer to a fork is lost. Like boxes, exec --timeout and --max-output end the command's process group
-# and exit 124 and 123, and the second passes on no more than the limit of its output.
+# a file "lost", the answer to a fork is lost. A file full-NAME has how many more times exec finds no room to start NAME.
+# Like boxes, exec --timeout and --max-output end the command's process group and exit 124 and 123, and the second passes
+# on no more than the limit of its output.
 set -eu
 state=$BOXES_DATA
 host=
@@ -37,6 +38,12 @@ case $verb in
     cat "$made" ;;
   exec)
     shift
+    refusals=$(cat "$state/full-$name" 2>/dev/null || echo 0)
+    if [ "$refusals" -gt 0 ]; then
+      echo "$((refusals - 1))" >"$state/full-$name"
+      echo "boxes: no room to start $name" >&2
+      exit 75
+    fi
     cd "$state/$name/workspace"
     if [ "$seconds$bytes" = 00 ]; then
       ended=$(mktemp)

@@ -747,6 +747,12 @@ proc shared_contracts() -> Result[Unit, Error] {
     xsh_test.same_int(f"{contract.path} shared rules", text.split(contract_rules.shared_rules()).len() - 1, 1)?
     xsh_test.expect(!rx"laputa-systems/stuff|fleet/policy/|repomod tools substitute|Docker is ctrs|policy:begin direct-models".matches(text), f"{contract.path} holds project policy")?
   }
+  for copy in [
+    {path: "dotfiles/base/.agents/instructions/child.claude.md", rule: contract_rules.child_commit_rule()},
+    {path: "tools/owned-git-hook/hook.xsh", rule: contract_rules.hook_constants()},
+  ] {
+    xsh_test.same_int(f"{copy.path} commit rule", fixture.content(outputs, copy.path)?.split(copy.rule).len() - 1, 1)?
+  }
   let normal = {[f"{contract.parent}"]: contract.path for contract in generate_core.NORMAL_CONTRACTS}
   let antigravity = fixture.content(outputs, normal["antigravity"])?
   xsh_test.expect(antigravity.starts_with("# Working Contract — lean"), "Antigravity does not get the lean contract")?

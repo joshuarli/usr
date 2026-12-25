@@ -637,7 +637,7 @@ proc handoff_redacts_and_writes_a_private_new_file() -> Result[Unit, Error] {
   expect(ran.out.trim() == output.display(), f"path {ran.out}")?
   let text = output.read_text()?
   expect("# Session handoff: claude main1" in text and "## Next action" in text, "sections")?
-  expect(!("ghp_abcdefghijklmnop" in text) and "token[redacted]" in text, "redaction")?
+  expect(!("ghp_abcdefghijklmnop" in text) and "token=[redacted]" in text, "redaction")?
   expect(fs.stat(output)?.mode.bit_and(511) == 384, "file mode 0600")?
   expect(fs.stat(output.parent())?.mode.bit_and(511) == 448, "directory mode 0700")?
   let again = tool(home, ["handoff", "claude", "main1", "--output", output.display()])?

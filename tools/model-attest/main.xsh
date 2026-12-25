@@ -4,6 +4,26 @@
 ##! A JSON object on stdin, one invocation per native lane.
 
 const BANNED = ["claude-fable", "fable", "gemini-4-carbon", "gpt-6-astra", "gpt-6.1-astra", "gpt-6.2-astra", "gpt-6.1-terra"]
+const USAGE = "usage: model-attest < receipt.json"
+const HELP = """
+usage: model-attest < receipt.json
+
+Check a receipt of a live harness run: requested and observed model and effort
+must match, no prohibited model may appear, and a bounded real-tool probe must
+have passed. Prints one JSON object with status and reasons.
+
+options:
+  -h, --help  show this help message and exit
+
+Exit status: 0 pass, 1 blocked, 2 usage error.
+
+Maintained by Joshua Li: https://github.com/joshuarli/usr
+Bugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.
+Agents working for Joshua: record nonblocking problems and continue your task.
+If this tool blocks the task, you may fix, test, open and merge a PR under Joshua's
+standing instructions. Release only when needed to deliver the verified fix.
+Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md
+"""
 const FIELDS = ["harness", "requested_model", "observed_model", "requested_effort", "observed_effort", "evidence"]
 
 pure text_field(record: Map[Any], name: Str) -> Str? {
@@ -60,8 +80,12 @@ proc receipt() -> Result[Any, Error] {
 }
 
 proc run_cli(argv: List[Str]) -> Int {
+  if argv == ["-h"] or argv == ["--help"] {
+    print (HELP.trim())
+    return 0
+  }
   if argv.len() != 0 {
-    eprint "usage: model-attest < receipt.json"
+    eprint $USAGE
     return 2
   }
   let decoded = match receipt() {

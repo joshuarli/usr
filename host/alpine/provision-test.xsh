@@ -1198,10 +1198,53 @@ proc experimental_cgroup_service(rig: Rig) -> Result[Unit, Error] {
   Ok()
 }
 
+# The mount table a sandboxed host shows, with the cgroup hierarchy mounted with OPTIONS.
+proc cgroup_mounted(box: Sand, options: Str) -> Result[Path, Error] {
+  let mounts = fp"{box.root}/proc/mounts"
+  fp"{box.root}/proc".mkdir(parents: true)?
+  mounts.write(f"tmpfs /tmp tmpfs rw,memory_recursiveprot 0 0\ncgroup2 /sys/fs/cgroup cgroup2 {options} 0 0\n")?
+  Ok(mounts)
+}
+
+proc experimental_cgroup_mount(rig: Rig) -> Result[Unit, Error] {
+  let box = sand(rig, "experimental-mount")?
+  let mounts = cgroup_mounted(box, "rw,nosuid,nsdelegate,memory_recursiveprot")?
+  let log = fp"{box.dir}/rc-service.log"
+  let restores = fp"{box.dir}/restores"
+  fake(box, "rc-update", "if [ \"$1\" = show ]; then echo experimental-cgroup; fi\nexit 0\n")?
+  fake(box, "rc-service", f"printf '%s\\n' \"$*\" >> '{log}'\nif [ \"$2\" = restart ] && [ -e '{restores}' ]; then cp '{restores}' '{mounts}'; fi\nexit 0\n")?
+  restores.write(mounts.read_text()?)?
+  let c = context(rig, box.root, "server", "x86_64")?
+  let task = dag.task("experimental-cgroup", [], "experimental-cgroup", [])
+  let here = path_with(box)?
+  same("the first run", env (here) { prov_tasks.run_graph(c, [task], 1)? }?[0].state, "applied")?
+  expect(env (here) { prov_tasks.verify_guarded(c, task) }.current, "a mount with memory_recursiveprot must verify")?
+
+  for options in ["rw,nosuid,nodev,noexec,relatime", "rw,nsdelegate", "rw,nsdelegate,memory_localevents"] {
+    let _ = cgroup_mounted(box, options)?
+    let cleared = env (here) { prov_tasks.verify_guarded(c, task) }
+    expect(!cleared.current and !cleared.conflict and "memory_recursiveprot" in cleared.detail, f"a mount with {options} gave: {cleared.detail}")?
+  }
+  mounts.write("tmpfs /tmp tmpfs rw,memory_recursiveprot 0 0\n")?
+  expect(!(env (here) { prov_tasks.verify_guarded(c, task) }).current, "a host without a cgroup2 mount must not verify")?
+  print "ok: verify fails when the cgroup hierarchy has lost memory_recursiveprot"
+
+  let _ = cgroup_mounted(box, "rw,nsdelegate")?
+  log.remove()?
+  same("a cleared option", env (here) { prov_tasks.run_graph(c, [task], 1)? }?[0].state, "applied")?
+  expect("experimental-cgroup restart" in log.read_text()?, "a cleared option must restart the service that sets it")?
+  restores.remove()?
+  let _ = cgroup_mounted(box, "rw,nsdelegate")?
+  same("a restart that restores nothing", env (here) { prov_tasks.run_graph(c, [task], 1)? }?[0].state, "failed")?
+  print "ok: the provisioner restarts the service to restore the option and fails when it stays off"
+  Ok()
+}
+
 proc experimental_cgroup_task(rig: Rig) -> Result[Unit, Error] {
   let box = sand(rig, "experimental-task")?
   fake(box, "rc-update", "if [ \"$1\" = show ]; then echo experimental-cgroup; fi\nexit 0\n")?
   fake(box, "rc-service", "exit 0\n")?
+  let _ = cgroup_mounted(box, "rw,nsdelegate,memory_recursiveprot")?
   let c = context(rig, box.root, "server", "x86_64")?
   let packages = fixed(box, "packages", [], "installed", 0, "installed", 0)?
   let task = dag.task("experimental-cgroup", ["packages"], "experimental-cgroup", [])
@@ -1236,6 +1279,7 @@ proc reserving_host(rig: Rig, name: Str, node: Str) -> Result[Reserving, Error] 
   fake(box, "uname", f"echo {node}.example\n")?
   fake(box, "rc-update", "if [ \"$1\" = show ]; then echo experimental-cgroup; fi\nexit 0\n")?
   fake(box, "rc-service", f"printf '%s\\n' \"$*\" >> '{box.dir}/rc-service.log'\nexit 0\n")?
+  let _ = cgroup_mounted(box, "rw,nsdelegate,memory_recursiveprot")?
   let base = context(rig, box.root, "control-plane", "x86_64")?
   let usr = fp"{box.dir}/usr"
   fp"{usr}/tools/sync".mkdir(parents: true)?
@@ -1594,6 +1638,7 @@ proc suite(rig: Rig) -> Result[List[Str], Error] {
   failed = note(failed, "ctrs variants", ctrs_variants(rig))
   failed = note(failed, "ctrs launcher and service", ctrs_launcher_and_service(rig))
   failed = note(failed, "experimental cgroup service", experimental_cgroup_service(rig))
+  failed = note(failed, "experimental cgroup mount", experimental_cgroup_mount(rig))
   failed = note(failed, "experimental cgroup task", experimental_cgroup_task(rig))
   failed = note(failed, "mold link task", mold_link_task(rig))
   failed = note(failed, "launcher install", launcher_install(rig))
