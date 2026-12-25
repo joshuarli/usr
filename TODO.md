@@ -181,7 +181,7 @@ Next: 260
 - **Recommendation:** Give the admitted command the dispositions its caller had. A POSIX shell cannot restore a signal that was ignored when it started, so reset it in a program on the path to COMMAND, such as the launcher, rather than with `trap`. Keep forwarding TERM, INT and HUP to the child. Acceptance: a test in dotfiles/agent-admit-test.xsh compares `SigIgn` with and without `--wait`.
 - **Fix with:** root-cause
 - **Effort:** S
-- **Blocked by:** another repository: smolrunners-launcher has to reset both signals before it starts COMMAND
+- **Blocked by:** external: smolrunners-launcher has to reset both signals before it starts COMMAND
 
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
 
