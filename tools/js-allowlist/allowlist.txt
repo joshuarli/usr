@@ -134,7 +134,6 @@ tools/code-mode/bench/pi_live.mjs
 tools/code-mode/bench/pi_stats.mjs
 tools/code-mode/bench/pi_workloads.mjs
 tools/code-mode/test_bench_pi.mjs
-tools/code-mode/test_pi_codemode.mjs
 tools/code-mode/test_pi_mail.mjs
 tools/code-mode/test_pi_subagents.mjs
 tools/pi/codex-api-guard.mjs
@@ -173,6 +172,10 @@ dotfiles/base/.omp/agent/extensions/shell-rule.js
 
 # host: loads one Pi extension for the XSH tests, which hold every expectation
 tools/pi/extension-host.mjs
+
+# host: holds a Pi SDK session for an XSH parent, and keeps a fixture's fetch on loopback; XSH holds the model, workloads and expectations
+tools/pi/loopback-only.mjs
+tools/pi/sdk-host.mjs
 
 # host: page script the skill tells an agent to evaluate in a browser
 dotfiles/base/.agents/skills/refactor-dashboard-ui/references/text-fit.js

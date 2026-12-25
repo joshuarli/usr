@@ -64,7 +64,7 @@ CI runs `check --pi` as a regression gate on the pinned runtime ([workflow](../.
 
 `check --pi` runs three Node tests in turn. Each drives SDK sessions against a loopback provider that scripts the model's calls:
 
-- `test_pi_codemode.mjs` checks a hybrid script's batched reads and command, hook blocking inside a script, a read-only loadout's reach, and `only` mode's declarations. A script can call the active direct tools and every tool exposed as `codemode` or `deferred`. MCP servers default to `codemode`, so a loadout's MCP servers are reachable from its scripts.
+- `pi_codemode.xsh` checks a hybrid script's batched reads and command, hook blocking inside a script, a read-only loadout's reach, and `only` mode's declarations. A script can call the active direct tools and every tool exposed as `codemode` or `deferred`. MCP servers default to `codemode`, so a loadout's MCP servers are reachable from its scripts.
 - `test_pi_mail.mjs` (PCM-2) registers agent-mail with Code Mode and direct exposure against a scratch loopback hub.
   - One script composes `whoami`, `send`, `ask` and `list`, and feeds returned ids into later calls.
   - Pi 1.10 connects Code Mode MCP servers in the background. Calls by name and `await api("agent-mail")` wait for the namespace. `ALL_TOOLS` reflects the tools available at the start of the script, so the probe checks the exact inventory in a second script after the first has used the namespace.
