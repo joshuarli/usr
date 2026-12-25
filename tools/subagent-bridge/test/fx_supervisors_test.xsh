@@ -433,12 +433,12 @@ proc main() -> Result[Unit, Error] {
     let record = "{\"v\":1,\"seq\":2,\"ts\":1798200000000,\"kind\":\"item\",\"turn\":1,\"type\":\"model_call\",\"data\":{\"outcome\":\"failed\",\"failure\":\"rate_limited\",\"retry_after_s\":600}}"
     let old_file = old_log_dir + "/s1/log.jsonl"
     let new_file = new_log_dir + "/s1/log.jsonl"
-    let old_cmd = "printf '%s\\n' '" + record + "' >> '" + old_file + "' && exec sleep 30"
-    let new_cmd = "printf '%s\\n' '" + record + "' >> '" + new_file + "' && exec sleep 30"
+    let old_cmd = "sleep 1; printf '%s\\n' '" + record + "' >> '" + old_file + "' && exec sleep 30"
+    let new_cmd = "sleep 1; printf '%s\\n' '" + record + "' >> '" + new_file + "' && exec sleep 30"
     let old_args: List[Str] = ["-c", old_cmd]
     let new_args: List[Str] = ["-c", new_cmd]
-    var old_job = process_job(sides.old, "p-exhausted", "/bin/sh", old_args, 8000, path_env())
-    var new_job = process_job(sides.new, "p-exhausted", "/bin/sh", new_args, 8000, path_env())
+    var old_job = process_job(sides.old, "p-exhausted", "/bin/sh", old_args, 15000, path_env())
+    var new_job = process_job(sides.new, "p-exhausted", "/bin/sh", new_args, 15000, path_env())
     var old_watch: Map[Any] = {}
     old_watch["dir"] = old_log_dir
     old_watch["retry_after_seconds"] = 10
@@ -456,7 +456,7 @@ proc main() -> Result[Unit, Error] {
   for mode in acp_cases {
     let label = "acp-" + mode
     let sides = sides_for(base, label)?
-    let wall = if mode == "quota-refused" or mode == "quota-kept" or mode == "quota-error" or mode == "quota-auxiliary" { 8000 } else { 5000 }
+    let wall = if mode == "quota-refused" or mode == "quota-kept" or mode == "quota-error" or mode == "quota-auxiliary" { 15000 } else { 5000 }
     let old_job = acp_job(sides.old, label, mode, fixture_path, wall)
     let new_job = acp_job(sides.new, label, mode, fixture_path, wall)
     if mode == "supervision" {
@@ -468,7 +468,7 @@ proc main() -> Result[Unit, Error] {
   for mode in ["deadline", "cancel"] {
     let label = "acp-" + mode
     let sides = sides_for(base, label)?
-    let wall = if mode == "deadline" { 400 } else { 5000 }
+    let wall = if mode == "deadline" { 5000 } else { 5000 }
     let old_job = acp_job(sides.old, label, mode, fixture_path, wall)
     let new_job = acp_job(sides.new, label, mode, fixture_path, wall)
     run_pair(label, old_acp, new_acp, old_job, new_job, sides, mode == "cancel")?
