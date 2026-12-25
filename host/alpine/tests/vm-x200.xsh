@@ -8,9 +8,9 @@ use guest
 
 error X200Test = Failed(message: Str)
 
-# A disk that is kept, named for what has happened to it.
 enum Mode: Str { Server = "server", Desktop = "desktop" }
 
+# A disk that is kept, named for what has happened to it.
 enum Stage: Str { Installed = "installed", Converted = "converted", Edge = "edge", Provisioned = "provisioned" }
 
 const PASSWORD = "homevmuser"
