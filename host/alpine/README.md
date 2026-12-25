@@ -584,13 +584,15 @@ uses the shell, the tools, SSH in both directions, a clone and the commit hook, 
 sync there. An instruction that
 the processor lacks fails the run, and so does a file of a tool that such a machine leaves out.
 
+`--desktop` answers `desktop` instead, logs in at the screen and types a command in the terminal
+of the graphical session. The screen is a virtio one without 3D, where wlroots draws in software.
+
 By default everything comes from what is published. `--revision HEAD` tests the committed
 checkout instead. `--keep` keeps the disk of each stage in `.work/x200`, and
 `--from STAGE` and `--until STAGE` run part of the journey on them. The result line names the log.
 On threadripper a run took 27 minutes, and the kept disks take 6 GiB.
 
-It cannot show the laptop's firmware, Wi-Fi, graphics, suspend, heat or real speed, and it does
-not provision a desktop.
+It cannot show the laptop's firmware, Wi-Fi, graphics driver, suspend, heat or real speed.
 
 ## Build a disk
 

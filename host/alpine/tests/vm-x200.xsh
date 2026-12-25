@@ -3,11 +3,14 @@
 ##! program that uses it. Every stage leaves a disk that --from can start from. vm-x200.sh documents the options.
 
 use vmlib.vm
+use vm_qemu
 use guest
 
 error X200Test = Failed(message: Str)
 
 # A disk that is kept, named for what has happened to it.
+enum Mode: Str { Server = "server", Desktop = "desktop" }
+
 enum Stage: Str { Installed = "installed", Converted = "converted", Edge = "edge", Provisioned = "provisioned" }
 
 const PASSWORD = "homevmuser"
@@ -21,11 +24,12 @@ const UNDER_TEST = "refs/x200/under-test"
 const STAGES: List[Stage] = [.Installed, .Converted, .Edge, .Provisioned]
 # The last line that the person sees before GitHub needs their account.
 const GITHUB_PROMPT = "in your browser... "
+# A screen with kernel mode setting and no 3D, in place of the laptop's.
+const SCREEN = ["-device", "virtio-gpu-pci"]
 # What the person does with the finished laptop. The programs of Alpine and usr's own scripts are on their PATH. The linked Git
 # configuration sends github.com over SSH, which needs the account that this person does not have.
 const USES = [
   "test -L ~/.config/git/config || test -L ~/.config/git",
-  "doas sh ~/usr/host/alpine/verify.sh server",
   "for tool in rg fd jq python3 uv gh curl git clang shellcheck less; do printf '%s: ' $tool; $tool --version 2>&1 | head -1 | grep . || exit 1; done; tmux -V && ssh -V",
   "printf 'needle\\n' > /tmp/hay && rg needle /tmp/hay && fd -g hay /tmp && echo '{\"a\":1}' | jq -e .a",
   "python3 -c 'import ssl, sqlite3, lzma; print(ssl.OPENSSL_VERSION)' && uv venv -q --clear /tmp/venv && /tmp/venv/bin/python -c 'print(1)'",
@@ -37,13 +41,13 @@ const USES = [
   "ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new git@github.com 2>&1 | grep 'Permission denied (publickey)'",
 ]
 # What a processor that cannot run it must not get, as programs or as their libraries.
-const OMITTED = ["bun", "bunx", "opencode", "codex", "claude", "devin", "pi", "omp", "fx", "agy", "node", "libJavaScriptCore*", "libjsc*"]
+const OMITTED = ["bun", "bunx", "opencode", "codex", "claude", "devin", "pi", "omp", "fx", "agy", "node", "libJavaScriptCore*", "libjsc*", "helium", "ghostty-custom"]
 # Every file and link of the home and what it holds, without what programs keep for themselves.
 const HOME_STATE = "cd && find . -xdev ! -path './.cache/*' ! -path './.local/state/*' ! -path './usr/.git/*' \\( -type f -o -type l \\) -exec stat -c '%n %s %Y %a %N' {} + | sort > /tmp/home"
 
 # REVISION is empty for what is published, or what the guest finds in ~/usr, with its setup.sh.
-type Test = {rig: guest.Rig, revision: Str}
-type Options = {from: Stage?, until: Stage?, revision: Str}
+type Test = {rig: guest.Rig, revision: Str, mode: Mode}
+type Options = {from: Stage?, until: Stage?, revision: Str, mode: Mode}
 type Answer = {prompt: Str, reply: Str}
 
 proc say(message: Str) -> Result[Unit, Error] {
@@ -61,9 +65,14 @@ pure stage_named(name: Str) -> Result[Stage, Error] {
 }
 
 pure options(words: List[Str]) -> Result[Options, Error] {
-  var chosen = Options(from: null, until: null, revision: "")
+  var chosen = Options(from: null, until: null, revision: "", mode: .Server)
   var index = 0
   while index < words.len() {
+    if words[index] == "--desktop" {
+      chosen = {...chosen, mode: .Desktop}
+      index += 1
+      continue
+    }
     if index + 1 >= words.len() { return Err(failed(f"{words[index]} needs a value")) }
     let value = words[index + 1]
     match words[index] {
@@ -268,9 +277,9 @@ proc provision(test: Test) -> Result[Unit, Error] {
   let rig = test.rig
   let running = sit_down(test)?
   errdefer { let _ = vm.stop(running) }
-  let mode = Answer(prompt: "home: install type, server or desktop: ", reply: "server")
+  let mode = Answer(prompt: "home: install type, server or desktop: ", reply: f"{test.mode}")
   set_up(test, [mode], 120, wanted: 130)?
-  if "home: provisioned server for josh" not in heard(rig)? { return Err(failed("setup.sh was broken off before it had provisioned")) }
+  if f"home: provisioned {test.mode}" not in heard(rig)? { return Err(failed("setup.sh was broken off before it had provisioned")) }
   restart(rig, 15)?
   let _ = enter_as_josh(rig)?
   set_up(test, [mode], 60, redirected: " > /tmp/setup.log 2>&1")?
@@ -294,6 +303,28 @@ proc by_ssh(rig: guest.Rig, command: Str, minutes: Int = 60) -> Result[Str, Erro
   Ok(output)
 }
 
+# Type TEXT on the laptop's keyboard once PROMPT is the last thing on its first screen.
+proc type_at(rig: guest.Rig, prompt: Str, text: Str) -> Result[Unit, Error] {
+  let shown = f"tr -s ' ' < /dev/vcs1 | sed 's/ *$//' | grep -q '{prompt}$'"
+  guest.must(rig, f"for i in $(seq 120); do {shown} && break; sleep 1; done; {shown}", 5 * MINUTE)?
+  vm.qmp_run(fp"{rig.work}/qmp.sock", vm_qemu.type_steps(text + "\n")?, MINUTE)
+}
+
+# Log in at the screen, which starts the graphical session, and use its terminal. The screen has no 3D, so wlroots draws in software.
+proc use_screen(rig: guest.Rig) -> Result[Unit, Error] {
+  let started = time.monotonic()?
+  guest.must(rig, "echo 'export WLR_RENDERER=pixman' > /etc/profile.d/00-vm-renderer.sh")?
+  type_at(rig, "login:", "josh")?
+  type_at(rig, "Password:", PASSWORD)?
+  let session = "pidof dwl && pidof foot && test \"$(stat -c %U /run/user/$(id -u josh)/wayland-0)\" = josh"
+  guest.must(rig, f"for i in $(seq 180); do {session} && break; sleep 1; done; {session} || {{ cat /run/user/*/dwl.log; false; }}", 10 * MINUTE)?
+  time.sleep(10s)?
+  vm.qmp_run(fp"{rig.work}/qmp.sock", vm_qemu.type_steps("touch /tmp/typed-in-foot\n")?, MINUTE)?
+  vm_qemu.screendump(fp"{rig.work}/qmp.sock", fp"{rig.work}/desktop.ppm")?
+  guest.must(rig, "for i in $(seq 60); do test -e /tmp/typed-in-foot && break; sleep 1; done; test \"$(stat -c %U /tmp/typed-in-foot)\" = josh", 2 * MINUTE)?
+  say(f"{seconds_since(started)?}s from the login at the screen to a command in its terminal")
+}
+
 proc enjoy(test: Test) -> Result[Unit, Error] {
   let rig = test.rig
   let key = fp"{rig.work}/key"
@@ -309,6 +340,8 @@ proc enjoy(test: Test) -> Result[Unit, Error] {
   if type_command(rig, f"mkdir -p ~/.ssh && chmod 700 ~/.ssh && echo '{public}' >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys", [], 2)? != 0 { return Err(failed("the key for ssh was not accepted")) }
   log_out(rig)?
   guest.login(rig)?
+  let _ = by_ssh(rig, f"doas sh ~/usr/host/alpine/verify.sh {test.mode}")?
+  if test.mode == .Desktop { use_screen(rig)? }
   for command in USES { let _ = by_ssh(rig, command)? }
   let _ = by_ssh(rig, "cd ~/usr && sh sync")?
   let _ = by_ssh(rig, "cd ~/usr && sh sync doctor")?
@@ -349,8 +382,8 @@ proc main() -> Result[Unit, Error] {
   let native = vm.qemu_target("Linux", "x86_64")?
   let config = vm.qemu_config({...native, machine: "q35,accel=tcg", cpu: "Penryn", block_device: "ide-hd"})?
   let rig = guest.Rig(work:, arch: "x86_64", config:, firmware: null, mirror: "", root_password: PASSWORD, user_password: PASSWORD,
-                      nic: f"user,model=e1000e,hostfwd=tcp:127.0.0.1:{SSH_PORT}-:22", devices: ["-smp", "2"])
-  let test = Test(rig:, revision: asked.revision)
+                      nic: f"user,model=e1000e,hostfwd=tcp:127.0.0.1:{SSH_PORT}-:22", devices: ["-smp", "2"] + (if asked.mode == .Desktop { SCREEN } else { [] }))
+  let test = Test(rig:, revision: asked.revision, mode: asked.mode)
   if asked.from == null { install(test)? }
   var begun = asked.from == null
   for stage in STAGES {
