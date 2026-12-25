@@ -34,7 +34,8 @@ proc jsonl(file: Path, lines: List[Str]) -> Result[Unit, Error] {
 
 proc tool(home: Path, words: List[Str], with_home: Bool = true) -> Result[Run, Error] {
   let home_words = if with_home { ["--home", home.display()] } else { [] }
-  let ran = run.capture --text env @UNSET HOME=$home sh $launcher @words @home_words
+  # The one test of the budget sets this too; the others must not wait for the host's free memory.
+  let ran = run.capture --text env @UNSET HOME=$home USR_ADMISSION=off sh $launcher @words @home_words
   Ok(Run(code: ran.status.exit_code()?, out: ran.stdout, err: ran.stderr))
 }
 
