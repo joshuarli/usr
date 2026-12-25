@@ -1,4 +1,5 @@
 import { EXIT_RECORDER } from "./codex.ts"
+import { deadlineTimeout } from "./steer-deadline.ts"
 import { fxChildren, fxResult } from "./fx.ts"
 import { activeWorktreeOwner, releaseWorktree } from "./worktree-lease.ts"
 import type { PiAdapter } from "./pi-adapter.ts"
@@ -63,7 +64,7 @@ function elapsedMs(value: string): number | null {
 function processRows(): ProcessRow[] | null {
   try {
     const output = execFileSync("ps", ["-eo", "pid=,ppid=,stat=,etime=,command="], {
-      encoding: "utf8", timeout: 1000, maxBuffer: 4_000_000,
+      encoding: "utf8", timeout: deadlineTimeout(5000), maxBuffer: 4_000_000,
     })
     const rows: ProcessRow[] = []
     for (const line of output.split("\n")) {
