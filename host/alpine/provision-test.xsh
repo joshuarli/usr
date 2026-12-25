@@ -94,13 +94,22 @@ proc applied_names(box: Sand) -> Result[List[Str], Error] {
   Ok(log.read_text()?.lines())
 }
 
-proc graph_names(rig: Rig, mode: Str, arch: Str) -> Result[List[Str], Error] {
+proc graph_tasks(rig: Rig, mode: Str, arch: Str) -> Result[List[dag.Task], Error] {
   let c = context(rig, rig.scratch, mode, arch)?
-  Ok([t.name for t in dag.order(prov_tasks.graph(c)?)])
+  Ok(dag.order(prov_tasks.graph(c)?))
 }
 
-proc before(order: List[Str], first: Str, then: Str) -> Result[Unit, Error] {
-  expect(index_of(order, first) < index_of(order, then), f"{first} must run before {then}")
+proc graph_names(rig: Rig, mode: Str, arch: Str) -> Result[List[Str], Error] {
+  Ok([t.name for t in graph_tasks(rig, mode, arch)?])
+}
+
+proc before(ordered: List[dag.Task], first: Str, then: Str) -> Result[Unit, Error] {
+  var needed = [then]
+  for i in range(ordered.len()) {
+    let t = ordered[ordered.len() - 1 - i]
+    if t.name in needed { needed += t.needs }
+  }
+  expect(first != then and first in needed, f"{then} must need {first}")
 }
 
 proc graph_shape(rig: Rig) -> Result[Unit, Error] {
@@ -117,17 +126,19 @@ proc graph_shape(rig: Rig) -> Result[Unit, Error] {
   expect([name for name in server if name not in desktop].is_empty() and desktop.len() > server.len(), "the desktop graph does not layer on the server graph")?
   print "ok: the desktop graph layers on the server graph"
 
-  before(desktop, "apk-index", "packages")?
-  before(desktop, "packages", "clang-config")?
-  before(desktop, "packages", "boot-config")?
-  before(desktop, "doas", "sudo-shim")?
-  before(desktop, "kernel-modules", "sysctl")?
-  before(desktop, "install-mode", "dotfiles")?
-  before(desktop, "dotfiles", "tools")?
-  before(desktop, "rustup", "tools")?
-  before(desktop, "tools", "login-hook")?
-  before(desktop, "packages", "ctrs")?
-  before(desktop, "dwl", "seat")?
+  let tasks = graph_tasks(rig, "desktop", "x86_64")?
+  before(tasks, "apk-index", "packages")?
+  before(tasks, "packages", "clang-config")?
+  before(tasks, "packages", "boot-config")?
+  before(tasks, "doas", "sudo-shim")?
+  before(tasks, "kernel-modules", "sysctl")?
+  before(tasks, "install-mode", "dotfiles")?
+  before(tasks, "dotfiles", "tools")?
+  before(tasks, "rustup", "tools")?
+  before(tasks, "tools", "login-hook")?
+  before(tasks, "packages", "ctrs")?
+  before(tasks, "clang-config", "dwl")?
+  before(tasks, "dwl", "seat")?
   same("the last task", desktop[desktop.len() - 1], "tailscale")?
   print "ok: tasks run in dependency order and tailscale runs last"
 

@@ -1177,7 +1177,7 @@ export proc graph(c: prov_sys.Context) -> Result[List[dag.Task], Error] {
     tasks += [
       dag.holding(if portable { dag.task("desktop-packages", ["packages"], "apk", specs + ["foot"]) } else { dag.task("desktop-packages", ["packages"], "desktop-packages", specs) }, ["apk"]),
       dag.task("udev", ["desktop-packages"], "udev", []),
-      dag.holding(dag.task("dwl", ["desktop-packages"], "dwl", []), ["apk"]),
+      dag.holding(dag.task("dwl", ["desktop-packages", "clang-config"], "dwl", []), ["apk"]),
       dag.reconciling(dag.holding(dag.task("ghostty", ["desktop-packages"], "ghostty", []), ["apk"])),
       dag.reconciling(dag.holding(dag.task("helium", ["desktop-packages"], "helium", []), ["apk"])),
       managed_task("volume", ["desktop-packages"], "/usr/local/bin/volume", 0o755, "config/volume"),
