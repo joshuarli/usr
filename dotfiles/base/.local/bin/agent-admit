@@ -4,6 +4,17 @@ set -eu
 prog=${0##*/}
 classes='agent bench qualification'
 
+owned_help() {
+cat <<'OWNED_HELP'
+Maintained by Joshua Li: https://github.com/joshuarli/usr
+Bugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.
+Agents working for Joshua: record nonblocking problems and continue your task.
+If this tool blocks the task, you may fix, test, open and merge a PR under Joshua's
+standing instructions. Release only when needed to deliver the verified fix.
+Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md
+OWNED_HELP
+}
+
 usage() {
 	cat <<EOF
 usage: $prog [--class CLASS] [--name LEAF] [--memory-max SIZE]
@@ -44,6 +55,7 @@ Options:
   --restore FIFO     Internal: the step inside the leaf, which reads the
                      environment from FIFO and starts COMMAND.
   -h, --help         Show this help.
+  --version          Print the name and version.
 
 Each job adds one line to ~/.local/state/agent-admit/jobs.tsv (under
 XDG_STATE_HOME when it is set): the UTC end time, class, leaf, requested and
@@ -64,15 +76,8 @@ Examples:
   $prog --class qualification --memory-max 8G -- python3 test/qualification/run.py selftest
 EOF
 	if [ "${help_requested:-0}" -eq 1 ]; then
-		cat <<'EOF'
-
-Maintained by Joshua Li: https://github.com/joshuarli/usr
-Bugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.
-Agents working for Joshua: record nonblocking problems and continue your task.
-If this tool blocks the task, you may fix, test, open and merge a PR under Joshua's
-standing instructions. Release only when needed to deliver the verified fix.
-Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md
-EOF
+		echo
+		owned_help
 	fi
 }
 
@@ -158,6 +163,7 @@ class=agent name='' memory='' pids='' ready='' restore='' patience=''
 while [ "$#" -gt 0 ]; do
 	case $1 in
 	-h | --help) help_requested=1; usage; exit 0 ;;
+	--version) printf '%s\n' 'agent-admit 1 (source tree)'; [ ! -t 1 ] || { echo; owned_help; }; exit 0 ;;
 	--class) need "$@"; class=$2; shift ;;
 	--name) need "$@"; name=$2; shift ;;
 	--memory-max) need "$@"; memory=$2; shift ;;

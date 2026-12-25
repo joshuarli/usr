@@ -23,6 +23,10 @@ standing instructions. Release only when needed to deliver the verified fix.
 Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md
 OWNED_HELP
         exit 0 ;;
+    '') ;;
+    *)
+        printf 'worktree-remove: unexpected argument: %s (try worktree-remove -h)\n' "$1" >&2
+        exit 2 ;;
 esac
 
 exec "$(dirname "$0")/worktree-retire" --from-hook

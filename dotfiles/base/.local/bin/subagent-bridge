@@ -13,6 +13,7 @@ while [ -L "$script" ]; do
     esac
 done
 root=$(CDPATH='' cd -- "$(dirname "$script")/../../../.." && pwd -P)
+[ "$*" != --version ] || exec /bin/sh "$root/tools/repo-commands/version.sh" subagent-bridge
 bridge=$root/tools/subagent-bridge/src
 case "${1-}:$#:${2-}:${3-}" in
     *:2:-h:|*:2:--help:) ;;

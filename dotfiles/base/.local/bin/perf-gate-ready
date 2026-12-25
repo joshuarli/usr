@@ -1,5 +1,16 @@
 #!/bin/sh
 
+owned_help() {
+cat <<'OWNED_HELP'
+Maintained by Joshua Li: https://github.com/joshuarli/usr
+Bugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.
+Agents working for Joshua: record nonblocking problems and continue your task.
+If this tool blocks the task, you may fix, test, open and merge a PR under Joshua's
+standing instructions. Release only when needed to deliver the verified fix.
+Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md
+OWNED_HELP
+}
+
 case ${1:-} in
     -h|--help)
         printf '%s\n' 'usage: perf-gate-ready [-1] | perf-gate-ready -s [PATH]'
@@ -10,6 +21,7 @@ Check host load for a reliable performance measurement, or report resource statu
   -s       report memory, swap and disk status
   PATH     optional filesystem path in status mode (default: .)
   -h, --help  show this help
+  --version   print the name and version
 
 Exit status: 0 quiet, 75 busy, 1 host state unreadable, 2 invalid setting.
 
@@ -29,14 +41,10 @@ Examples:
   perf-gate-ready -1
   perf-gate-ready -s .
 HELP
-cat <<'OWNED_HELP'
-Maintained by Joshua Li: https://github.com/joshuarli/usr
-Bugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.
-Agents working for Joshua: record nonblocking problems and continue your task.
-If this tool blocks the task, you may fix, test, open and merge a PR under Joshua's
-standing instructions. Release only when needed to deliver the verified fix.
-Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md
-OWNED_HELP
+        owned_help
+        exit 0 ;;
+    --version)
+        printf '%s\n' 'perf-gate-ready 1 (source tree)'; [ ! -t 1 ] || { echo; owned_help; }
         exit 0 ;;
 esac
 # Two jobs, on macOS and Linux. Gate mode tells whether the host is quiet enough to trust a

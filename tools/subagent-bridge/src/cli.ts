@@ -81,7 +81,7 @@ async function printHelp(selected?: string): Promise<void> {
     return `usage: subagent-bridge ${item.usage}\n${item.description}\n${item.details.length ? item.details.map(detail => "  " + detail).join("\n") : "  Options: none."}`
   })
   const examples = keys.map(key => "  subagent-bridge " + entries[key].example).join("\n")
-  const heading = selected ? "Options:\n  -h, --help  Show this help.\n\n" : "usage: subagent-bridge COMMAND [ARGS...]\n\nDelegate and coordinate scoped worker sessions.\n\nOptions:\n  -h, --help  Show this reference.\n\n"
+  const heading = selected ? "Options:\n  -h, --help  Show this help.\n\n" : "usage: subagent-bridge COMMAND [ARGS...]\n\nDelegate and coordinate scoped worker sessions.\n\nOptions:\n  -h, --help  Show this reference.\n  --version   Print the name and version.\n\n"
   process.stdout.write(heading + blocks.join("\n\n") + (selected ? "" : "\n\n" + ENVIRONMENT) + "\n\nExamples:\n" + examples + "\n\n" +
     (selected ? "See subagent-bridge -h for the complete reference.\n" : FOOTER + "\n"))
 }

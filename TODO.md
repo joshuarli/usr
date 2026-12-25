@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 264
+Next: 265
 
 ### USR-183 · P2 · XSH sync has no clean live lifecycle on macOS arm64 or Linux arm64
 
@@ -126,6 +126,16 @@ Next: 264
 - **Recommendation:** The probe now names what it saw, and the journey prints `rc-status`, the udevd process and the kernel log when verification fails. When it happens again, read those before changing anything. If udevd exits, find out why before adding any restart.
 - **Acceptance:** The cause is known and fixed, or the VM journey passes 100 further runs without it.
 - **Fix with:** root-cause
+- **Effort:** S
+
+### USR-264 · P3 · standards and agent-mail miss parts of the version contract
+
+- **Area:** Owned-tool CLI
+- **Where:** `dotfiles/base/.local/bin/standards`; `tools/standards/help.xsh`; `tools/mail/mail.xsh`; `tools/mail/mail_help.xsh`; `tools/sync/usr-hook-release-inputs.txt`; `tools/repo-commands/version.sh`
+- **Problem:** `standards` refuses `--version`, and `agent-mail --version` prints no maintainer footer on a terminal. Every other usr command with options is fixed. These files are inputs of the pinned usr-hook release, so changing them fails the `usr-hook-release` check until a new release is cut and pinned.
+- **Recommendation:** With the next usr-hook release, call `version.sh` from the `standards` launcher as the other launchers do, add `--version` to its help and refresh its reference corpus, and add the footer to `agent-mail --version` when stdout is a terminal. Then add both names to `dotfiles/owned-version-test.xsh`.
+- **Acceptance:** `sh dotfiles/xsh-test.sh owned-version` covers both commands, and the `usr-hook-release` check passes with the new pin.
+- **Fix with:** none
 - **Effort:** S
 
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl

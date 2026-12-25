@@ -17,6 +17,7 @@ positional arguments:
 
 options:
   -h, --help    show this help message and exit
+  --version     print the name and version
   --cores N     stop when average CPU use exceeds N cores (default: half the
                 host cores, at least 1)
   --window S    averaging window in seconds (default: 20)
