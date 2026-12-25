@@ -32,7 +32,7 @@ XSH.
 
 - **Python to XSH port (2026-12-13):** owner direction: port every remaining `.py` in usr to XSH and halve `make test` wall time. One path remains on `tools/python-allowlist/allowlist.txt`, the vendored instabox `install-files.py` (checked 2026-12-19; see the campaign status for its reason). Slices and order are in the [campaign](#campaign-python-to-xsh-port); landed slices and remaining gaps are in its status below (USR-173 closed at `d6476b6f`).
 
-- **TypeScript to XSH port (2026-12-24):** usr's own TypeScript and JavaScript moves to XSH, leaving only adapters that an SDK or a host application requires. `tools/js-allowlist/allowlist.txt` lists every remaining file and why. The policy and its generator are ported; the bridge is next. Slices and status are in the [campaign](#campaign-typescript-to-xsh-port).
+- **TypeScript to XSH port (2026-12-24):** usr's own TypeScript and JavaScript moves to XSH, leaving only adapters that an SDK or a host application requires. `tools/js-allowlist/allowlist.txt` lists every remaining file and why. The policy, its generator and `scope-check` are ported; the bridge server and its modules are next. Slices and status are in the [campaign](#campaign-typescript-to-xsh-port).
 
 - **Git-native work tracking (2026-12-11):** [the shared design](https://github.com/laputa-systems/stuff/blob/main/docs/work-tracking.md) starts with a read-only XSH fixture pilot for deterministic ready and show packets. Reuse todo parsing and dependency semantics during migration; fail closed on missing prerequisites and stale evidence. Keep current todo and roadmap writers until a compatible shadow run proves the replacement. Do not put operational leases in Git.
 
@@ -141,15 +141,18 @@ No first-party TypeScript or JavaScript in usr except the adapters that a JavaSc
 | --- | --- |
 | 1 | The allowlist check, and deletion of files without a consumer |
 | 2 | Model policy, its generator, the claim gate and the toggles |
-| 3 | Bridge modules without provider I/O: scope, leases, sessions, usage, git, watch, inspect, campaign, admission, exhaustion |
-| 4 | The MCP server and CLI, then the owner, session and hybrid lifecycle |
+| 3 | `subagent-bridge scope-check`, the bridge command that shares no work with a running worker |
+| 4 | The MCP server and CLI with the modules only they call (scope, leases, sessions, usage, git, admission, exhaustion), then inspect, watch and campaign, then the owner, session and hybrid lifecycle |
 | 5 | FX, Codex, OpenCode and OpenRouter adapters, and the FX qualification scripts |
 | 6 | The Pi SDK side, reduced to minimal adapters |
 
 ### Status
 
 - **Slices 1 and 2 are done (2026-12-24).** The policy data, generator, claim gate and toggles are XSH in `tools/policy/`. The bridge reads `tools/subagent-bridge/src/policy-data.generated.ts`, which the generator writes; slices 3 to 6 remove its readers.
-- **Next:** slice 3. `lane-contract.ts` moved with the policy in slice 2.
+- **Slice 3 is done (2026-12-25).** `scope-check` runs in XSH: `scope_check.xsh`, `lane_git.xsh` and `bridge_access.xsh` in `tools/subagent-bridge/src/`. The launcher routes the command; its help text stays in `cli.ts`. The scope Git rules exist twice, in `lane_git.xsh` and in `git.ts`, until slice 4 ports the callers of `git.ts`.
+- **The other slice 3 modules moved to slice 4** because only TypeScript calls them. One bridge operation makes about ten or more calls into them, and an XSH process costs at least 13 ms per call, so a 100 to 140 ms operation would take two to three times as long. `campaign list` over 50 sessions takes about 4 s in one process and would take about 18 s with one inspect process per session. Inspect also needs the Codex, FX and Pi result readers, which slice 5 owns; port those readers with it.
+- **Session, lease, admission and journal files are unchanged so far.** Slice 4 must prove them readable and writable from both sides, including one lease and one admission slot contended from each side.
+- **Next:** slice 4. `lane-contract.ts` moved with the policy in slice 2.
 
 ## Campaign: Tool Call Fast Path
 
