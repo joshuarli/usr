@@ -685,6 +685,11 @@ export proc run_session(
   }
   write_profiles(profile, profiles)?
 
+  # FX runs commands in a login shell: Alpine's /etc/profile replaces PATH, and usr's sh reports a missing config.sh.
+  fp"{home}/.profile".write(f"export PATH='{harness.shellPath}'\n")?
+  fp"{home}/.config/sh".mkdir(parents: true)?
+  fp"{home}/.config/sh/config.sh".write("")?
+
   var environment: Map[Str] = {}
   environment["PATH"] = harness.shellPath
   environment["HOME"] = home.display()

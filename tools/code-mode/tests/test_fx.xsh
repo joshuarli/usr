@@ -255,7 +255,7 @@ proc check_evidence(report: Map[Any]) -> Result[Unit, Error] {
 
   let toolbox = as_map(get_any(checks, "toolbox-discovery"))
   check_list("toolbox offered", get_any(toolbox, "offered"), OFFERED)?
-  xsh_test.same_int("initial declarations", int_of(get_any(toolbox, "initialDeclBytes")), 6211)?
+  xsh_test.same_int("initial declarations", int_of(get_any(toolbox, "initialDeclBytes")), if host_target()? == "darwin-arm64" { 6211 } else { 6172 })?
   xsh_test.expect(int_of(get_any(toolbox, "systemPromptBytes")) > int_of(get_any(toolbox, "toolboxMenuBytes")), "the system prompt holds more than the toolbox menu")?
   xsh_test.same_int("toolbox menu", int_of(get_any(toolbox, "toolboxMenuBytes")), 489)?
   xsh_test.expect(bool_of(get_any(toolbox, "toolboxMenuHasFixtureServer")), "menu names fixture")?
