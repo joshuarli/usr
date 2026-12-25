@@ -529,7 +529,7 @@
      "state": "applied"
     },
     {
-     "detail": "RuntimeError: install player skipped: SHA256SUMS is unavailable in 20250101",
+     "detail": "RuntimeError: install player skipped: the release does not declare its FFmpeg runtime as <ffmpeg>+release-<commit>",
      "name": "tool:player",
      "state": "failed"
     }
@@ -540,7 +540,7 @@
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
    "↓ Downloading Player-aarch64-apple-darwin.zip ...",
    "xattr: No such xattr: com.apple.quarantine",
-   "✗ Skipping player: SHA256SUMS is unavailable in 20250101"
+   "✗ Skipping player: the release does not declare its FFmpeg runtime as <ffmpeg>+release-<commit>"
   ],
   "stdout": [],
   "tree": {
@@ -2993,7 +2993,7 @@
      "state": "applied"
     },
     {
-     "detail": "RuntimeError: install player skipped: SHA256SUMS is unavailable in 20250101",
+     "detail": "RuntimeError: install player skipped: the release does not declare its FFmpeg runtime as <ffmpeg>+release-<commit>",
      "name": "tool:player",
      "state": "failed"
     }
@@ -3003,7 +3003,7 @@
    "↓ Downloading ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz ...",
    "✓ Installed $ROOT/home/.local/bin/ffmpeg and $ROOT/home/.local/bin/ffprobe (release-1111111111111111111111111111111111111111)",
    "↓ Downloading player-x86_64-linux-musl.tar.gz ...",
-   "✗ Skipping player: SHA256SUMS is unavailable in 20250101"
+   "✗ Skipping player: the release does not declare its FFmpeg runtime as <ffmpeg>+release-<commit>"
   ],
   "stdout": [],
   "tree": {
