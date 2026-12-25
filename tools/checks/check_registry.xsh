@@ -196,7 +196,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
   let USR_HOOK_RELEASE_INPUTS = [if entry == "tools/usr-hook" { "tools/usr-hook/" } else { entry } for entry in fp"{root}/tools/sync/usr-hook-release-inputs.txt".read_text()?.fields()]
   Ok([
     chk("sync-checks", [CHECK_PLANNING], ["sh", "tools/checks/tests/test.sh"], ["tools/checks/", "bootstrap/python-lint.pin", "bootstrap/xsh-run",
-      "bootstrap/xsh-runtime.lock", "dotfiles/xsh_test.xsh", "docs/development.md", "Makefile", ".github/workflows/ci.yml", "lint"], tmpdir: true),
+      "bootstrap/xsh-runtime.lock", "dotfiles/xsh_test.xsh", "docs/development.md", "Makefile", ".github/workflows/ci.yml", ".github/workflows/pi-offline-verify.yml", "lint"], tmpdir: true),
     chk("sbx", [SBX], xt("sbx", []), ["dotfiles/base/.local/bin/sbx", "tools/sbx/", "dotfiles/sbx-test.xsh", @XSH_TEST, "docs/sbx-spec.md"], tmpdir: true),
     chk("sbx-live", [SBX], xt("sbx", ["--live"]), ["dotfiles/base/.local/bin/sbx", "tools/sbx/", "dotfiles/sbx-test.xsh", @XSH_TEST, "docs/sbx-spec.md"], tmpdir: true,
       platform: Darwin),
