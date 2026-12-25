@@ -290,9 +290,15 @@ proc check_before_change(rig: Rig) -> Result[Unit, Error] {
   state.mkdir()?
   let one = scripted(clean, "first", [], f"{state}/first")?
   let two = scripted(clean, "later", ["first"], f"{state}/later")?
-  expect(prov_cli.apply_with(quiet, [two, one], false)? == 0, "a clean plan must exit 0")?
+  let updates = fp"{clean.dir}/rc-update.log"
+  fake(clean, "rc-update", f"echo \"$*\" >> '{updates}'\n")?
+  expect(env (path_with(clean)?) { prov_cli.apply_with(quiet, [two, one], false)? }? == 0, "a clean plan must exit 0")?
   same_list("applied order", applied_names(clean)?, ["first", "later"])?
   print "ok: a clean plan applies in dependency order"
+  same_list("OpenRC's cache rebuilds", lines_of(updates.display())?, ["-u"])?
+  expect(env (path_with(clean)?) { prov_cli.apply_with(quiet, [two, one], false)? }? == 0, "a current host must exit 0")?
+  same_list("rebuilds after a run without changes", lines_of(updates.display())?, ["-u"])?
+  print "ok: a run that changed something rebuilds OpenRC's dependency cache once"
   Ok()
 }
 

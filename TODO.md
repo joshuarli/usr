@@ -118,16 +118,6 @@ Next: 265
 - **Effort:** S
 - **Blocked by:** external: a release of smolrunners-launcher with niceforge d0746d2c
 
-### USR-263 · P3 · udevd was once not running after the desktop VM's reboot
-
-- **Area:** Hosts · Alpine desktop
-- **Where:** host/alpine/tests/vm.xsh (`graphical`, `verify_desktop`); host/alpine/prov_tasks.xsh (`udev_probe`)
-- **Problem:** On 2026-12-25 the VM journey of usr#357 (run 51794399908, first attempt) failed at the first check after the desktop reboot: "udev is not running", with 73 other tasks up to date. The second attempt of the same commit passed, that change touches no host code, and no other failed journey among the last 40 runs has this message. The check could then not say whether udevd had exited or OpenRC did not count it as started. Alpine's service runs udevd in the background with a pidfile, so a daemon that dies early still shows a successful boot. On a real desktop it could leave the session without input devices.
-- **Recommendation:** The probe now names what it saw, and the journey prints `rc-status`, the udevd process and the kernel log when verification fails. When it happens again, read those before changing anything. If udevd exits, find out why before adding any restart.
-- **Acceptance:** The cause is known and fixed, or the VM journey passes 100 further runs without it.
-- **Fix with:** root-cause
-- **Effort:** S
-
 ### USR-264 · P3 · standards and agent-mail miss parts of the version contract
 
 - **Area:** Owned-tool CLI
