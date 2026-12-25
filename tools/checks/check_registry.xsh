@@ -548,6 +548,7 @@ const COSTS: Map[Int] = {
   swarm: 130, "agent-run": 70, "xsh-tools-release": 60, "sync-checks": 45, "xsh-uninstall": 40, "xsh-integration": 38, "xsh-recovery": 35, mail: 34,
   "session-supervisor": 33, "xsh-fleet": 31, "xsh-ownership": 28, experiment: 26, "code-mode-journey": 25, "harness-lean": 22, "xsh-concurrency": 22,
   "policy-generator": 25, "skills-fixtures": 18, "code-mode-admission": 14, todo: 14, instructions: 12, usage: 12, "markdown-deleted-paths": 11, "disk-pressure": 10,
+  "grok-pilot": 31, "bridge-sessions": 15, "pi-sync-bridge-offline": 15, session: 14, "policy-toggles": 13, "policy-claim": 10, "worktree-retire": 10,
 }
 const SHORT = 3
 
