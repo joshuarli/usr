@@ -93,9 +93,7 @@ printf '%s\\n' '{"type":"item.completed","item":{"type":"agent_message","text":"
     const launcher = join(root, "dotfiles/base/.local/bin/subagent-bridge")
     const launcherEnv = { PATH: bin + ":/usr/bin:/bin", HOME: home, TMPDIR: root, USR_ADMISSION: "off", [ADMITTING_PARENT_ENV]: "fixture-parent", NODE_OPTIONS: "--import " + hook, SYNC_XSH_CACHE: cache, XSH_PREPARED_CACHE: prepared }
     const owner = (...args: string[]) => JSON.parse(execFileSync(launcher, ["owner", ...args], { encoding: "utf8", timeout: 15000, env: launcherEnv }))
-    const cli = (...args: string[]) => JSON.parse(execFileSync(process.execPath, ["--import", hook, join(source, "cli.ts"), ...args], {
-      encoding: "utf8", timeout: 15000, env: { PATH: bin + ":/usr/bin:/bin", HOME: home, TMPDIR: root, USR_ADMISSION: "off" },
-    }))
+    const cli = (...args: string[]) => JSON.parse(execFileSync(launcher, args, { encoding: "utf8", timeout: 15000, env: Object.fromEntries(Object.entries(launcherEnv).filter(([name]) => name !== ADMITTING_PARENT_ENV)) }))
     assert.ok(cli("policy").tiers)
     const started = cli("start", cwd, "fixture", "worker", scope, brief)
     assert.equal(started.backend, "codex")

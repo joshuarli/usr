@@ -1,12 +1,12 @@
 /** The server and the XSH commands read the same session files; until the server moves to XSH both must give the same answer. */
 import test, { after } from "node:test"
 import assert from "node:assert/strict"
-import { execFileSync, spawnSync } from "node:child_process"
-import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs"
+import { execFileSync, spawn, spawnSync } from "node:child_process"
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
-import { fileURLToPath } from "node:url"
 import { isDeepStrictEqual } from "node:util"
-import { observeExecution, processActivity, releaseOwnTerminalLease } from "../src/inspect.ts"
+import { xshInvocation } from "../src/fx.ts"
+import { observeExecution, releaseOwnTerminalLease } from "../src/inspect.ts"
 import { persist } from "../src/native-delegation.ts"
 import { optionalPiAdapter } from "../src/optional-pi.ts"
 import { piPort } from "../src/pi-port.ts"
@@ -20,9 +20,6 @@ import { CODEX_PIN, PI_MODEL, Scratch, codexResultLines, git, inspectStored, rea
 type Json = Record<string, unknown>
 const scratch = new Scratch()
 const checkout = bridgeFixture(ALL_HARNESSES)
-const launcher = "dotfiles/base/.local/bin/subagent-bridge"
-for (const path of [launcher, "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock", "tools/policy/policy_data.xsh", "tools/policy/capabilities.xsh"])
-  cpSync(fileURLToPath(new URL("../../../" + path, import.meta.url)), join(checkout.root, path))
 /** Without nice and ionice the server's many Git reads start three times faster and name the same command as XSH. */
 const bin = join(scratch.path, "bin")
 mkdirSync(bin)
@@ -123,7 +120,7 @@ function comparable(snapshot: any): Json {
 }
 
 async function assertSame(lanes: Lanes, env: Record<string, string> = {}): Promise<Json[]> {
-  const listed: any[] = JSON.parse(execFileSync(join(checkout.root, launcher), ["campaign", "list", "--json", lanes.repo.root], {
+  const listed: any[] = JSON.parse(execFileSync(checkout.launcher, ["campaign", "list", "--json", lanes.repo.root], {
     encoding: "utf8", maxBuffer: 1 << 28, env: { ...process.env, ...env },
   }))
   assert.deepEqual(listed.map(entry => entry.id), [...lanes.labels.keys()].sort())
@@ -195,7 +192,7 @@ test("both readers agree on Codex runs", async () => {
     { type: "event", event: { type: "tool_queued", toolName: "x", input: { command: ["a", 1] } } }, codexResultLines("success", { finalText: "ok" }), "{\"type\":\"turn.comp"])
   const filler = { type: "item.completed", item: { type: "reasoning", text: "x".repeat(1000) } }
   lanes.codex("a log beyond the read limit", gone, [codexResultLines("success", { finalText: "old" }), ...Array(1500).fill(filler), codexResultLines("success", { finalText: "new" })])
-  for (const exit of [{ code: 1, signal: null }, { code: null, signal: "SIGSEGV" }, { code: null, signal: "SIGTERM" }, { code: null, signal: null }, { code: 1.5, signal: null }, { code: 1, signal: null, pid: 1 }]) {
+  for (const exit of [{ code: 1, signal: null }, { code: 129, signal: null }, { code: 130, signal: null }, { code: 137, signal: null }, { code: 143, signal: null }, { code: 134, signal: null }, { code: null, signal: "SIGSEGV" }, { code: null, signal: "SIGTERM" }, { code: null, signal: null }, { code: 1.5, signal: null }, { code: 1, signal: null, pid: 1 }]) {
     const run = lanes.run(gone)
     writeLog(run.output, [{ type: "thread.started", thread_id: "t" }])
     writeFileSync(run.output + ".exit.json", JSON.stringify({ pid: gone, ...exit }))
@@ -227,34 +224,54 @@ test("both readers agree on Codex runs", async () => {
   await assertSame(lanes)
 })
 
-test("only what Codex itself runs counts as its tool, so a silent Codex is stalled", async () => {
-  const lanes = new Lanes(), started: number[] = [], path = process.env.PATH, codex = join(scratch.path, "codex-bin")
-  mkdirSync(codex)
-  execFileSync("mkfifo", [join(codex, "never")])
-  async function lane(label: string, body: string, ready: (pid: number, log: string) => boolean): Promise<string> {
-    writeFileSync(join(codex, "codex"), "#!/bin/sh\necho started\n" + body + "\n", { mode: 0o755 })
-    process.env.PATH = codex + ":" + path
-    const run = startCodex({ directory: lanes.repo.cwd, logDirectory: lanes.repo.directory, prompt: "do work", selection: CODEX_PIN, access: { kind: "write" } })
-    process.env.PATH = path
+test("only what the worker itself runs counts as its tool, so a silent worker is stalled", async () => {
+  const lanes = new Lanes(), started: number[] = [], path = process.env.PATH, workers = join(scratch.path, "workers")
+  mkdirSync(workers)
+  execFileSync("mkfifo", [join(workers, "never")])
+  const starters: Record<string, (worker: string) => Json & { pid: number; output: string; errors: string }> = {
+    codex: worker => {
+      renameSync(worker, join(workers, "codex"))
+      process.env.PATH = workers + ":" + path
+      try {
+        return startCodex({ directory: lanes.repo.cwd, logDirectory: lanes.repo.directory, prompt: "do work", selection: CODEX_PIN, access: { kind: "write" } })
+      } finally { process.env.PATH = path }
+    },
+  }
+  for (const supervisor of ["process_supervisor.xsh", "fx_acp_supervisor.xsh"]) starters[supervisor] = worker => {
+    const run = lanes.run(0), job = run.output + ".job.json"
+    writeFileSync(job, JSON.stringify({ nonce: uuid(), executable: worker, args: [], cwd: lanes.repo.cwd, env: process.env, wallMs: 600000, output: run.output, errors: run.errors,
+      prompt: "do work", acp_log: run.output + ".acp.log", events: run.output + ".events", selection: FX_PIN, ungated_tools: [], maxSteps: 9 }))
+    const root = join(checkout.source, "../../..")
+    const child = spawn("sh", xshInvocation(root, join(checkout.source, supervisor), job), { detached: true, stdio: "ignore", env: { ...process.env, XSH_MODULE_PATH: join(root, "tools/policy") } })
+    return { ...run, pid: child.pid!, proc_start: processStartTime(child.pid!) }
+  }
+  const ran: { label: string; id: string; run: { output: string; errors: string }; tool: string | null }[] = []
+  async function launch(name: string, label: string, body: string, tool: string | null): Promise<void> {
+    const worker = join(workers, uuid()), ready = worker + ".ready"
+    writeFileSync(worker, "#!/bin/sh\n" + body + ": > " + ready + "\nread -r line < " + join(workers, "never") + "\n", { mode: 0o755 })
+    const run = starters[name]!(worker), codex = name === "codex"
     started.push(run.pid)
-    for (let tries = 0; !ready(run.pid, readFileSync(run.output, "utf8")); tries++) {
+    ran.push({ label, run, tool, id: lanes.add(label, lanes.session({ execution: { kind: "process", executor: codex ? "codex" : "fx", selection: codex ? CODEX_PIN : FX_PIN, run } })) })
+    for (let tries = 0; !existsSync(ready); tries++) {
       assert.ok(tries < 500, label + " did not start")
       await new Promise(resolve => setTimeout(resolve, 20))
     }
-    const id = lanes.add(label, lanes.session({ execution: { kind: "process", executor: "codex", selection: CODEX_PIN, run } }))
-    const quiet = Math.floor(Date.now() / 1000) - 3 * 3600
-    for (const file of [run.output, run.errors, join(lanes.repo.directory, id + ".json")]) utimesSync(file, quiet, quiet)
-    return id
   }
   try {
-    const silent = await lane("no child", `read -r line < ${join(codex, "never")}`, (_pid, log) => log.includes("started"))
-    const busy = await lane("a child", "sleep 60 &\nwait", pid => processActivity(pid)?.command === "sleep 60")
+    for (const name of Object.keys(starters)) {
+      await launch(name, name + " without a child", "", null)
+      await launch(name, name + " with a tool server", "sh -c 'sleep 61; :' /src/codex_scout.xsh &\nsh -c 'sleep 61; :' /src/fx-children-mcp.ts x &\n", null)
+      await launch(name, name + " with a tool", "sleep 60 &\n", "sleep 60")
+    }
+    const quiet = Math.floor(Date.now() / 1000) - 3 * 3600
+    for (const { id, run } of ran) for (const file of [run.output, run.errors, join(lanes.repo.directory, id + ".json")]) if (existsSync(file)) utimesSync(file, quiet, quiet)
     const listed: any[] = await assertSame(lanes)
-    assert.equal(listed.find(entry => entry.id === silent).tool, null)
-    assert.equal(listed.find(entry => entry.id === busy).tool.command, "sleep 60")
-    const watched = spawnSync(join(checkout.root, launcher), ["watch", lanes.repo.root, silent, "1"], { encoding: "utf8", timeout: 20000 })
-    assert.match(watched.stdout, /^stalled: no executor output for 1[78]\d min/)
-    assert.equal(watched.status, 2)
+    for (const { id, label, tool } of ran) assert.equal(listed.find(entry => entry.id === id).tool?.command ?? null, tool, label)
+    for (const { id, label } of ran.filter(({ label }) => label.endsWith("without a child"))) {
+      const watched = spawnSync(checkout.launcher, ["watch", lanes.repo.root, id, "1"], { encoding: "utf8", timeout: 20000 })
+      assert.match(watched.stdout, /^stalled: no executor output for 1[78]\d min/, label)
+      assert.equal(watched.status, 2)
+    }
   } finally {
     for (const pid of started) process.kill(-pid, "SIGKILL")
   }
@@ -348,7 +365,7 @@ test("XSH releases the leases the server writes, and only when the server would"
         const session = decodeSession(JSON.parse(readFileSync(join(directory, id + ".json"), "utf8")), cwd, id)
         const { state } = await observeExecution(session, directory, realDeps(optionalPiAdapter()))
         try { releaseOwnTerminalLease(directory, session, state) } catch { /* a damaged lease stays */ }
-      } else spawnSync(join(checkout.root, launcher), command === "watch" ? ["watch", "--state", root, id] : ["inspect", root, id])
+      } else spawnSync(checkout.launcher, command === "watch" ? ["watch", "--state", root, id] : ["inspect", root, id])
       assert.equal(existsSync(path), !wanted, command + ": " + label)
       if (wanted) claimWorktree(directory, cwd, "usrw_" + uuid())
     }

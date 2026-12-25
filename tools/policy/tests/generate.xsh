@@ -764,7 +764,7 @@ proc shared_contracts() -> Result[Unit, Error] {
   xsh_test.lacks("codex", fixture.content(outputs, normal["codex"])?, "Antigravity main:")?
   let river = fixture.content(outputs, generate_core.RIVER_CONTRACT)?
   xsh_test.same_int("river shared rules", river.split(contract_rules.shared_rules()).len() - 1, 1)?
-  for part in ["Delegate only through River's `warp` tool", "Omit `model` and `effort` when spawning", ".work/wt/<name>", "never `grep -r`", "Never route to `gemini-4-carbon`"] {
+  for part in ["Delegate only through River's `warp` tool", "Omit `model` and `effort` when spawning", ".work/wt/<name>", "never `grep -r`", "update `scratchpad`", "Never route to `gemini-4-carbon`"] {
     xsh_test.has("river", river, part)?
   }
   xsh_test.lacks("river", river, "Before delegation, read `orchestrate`")

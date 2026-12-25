@@ -3,6 +3,7 @@
 ## A file that is absent, or that cannot be read; the message is the one the server gives.
 export error FileError = Missing | Unreadable
 
+const STAMP = rx"^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)(?:\.(\d{1,9}))?(?:Z|\+00:00)$"
 const ASTRAL = rx"[\x{10000}-\x{10FFFF}]"
 
 ## Reads a text file; bytes that are not UTF-8 become replacement characters.
@@ -78,6 +79,15 @@ export pure tail(value: Str, limit: Int) -> Str {
 ## An epoch time in milliseconds as the bridge's records write it.
 export proc iso(epoch_ms: Int) -> Result[Str, Error] {
   time.format_ms(epoch_ms, "%Y-%m-%dT%H:%M:%S.%3NZ", utc: true)
+}
+
+## The epoch time in milliseconds of a UTC timestamp, or null when the text is anything else.
+export proc epoch_ms(stamp: Str) -> Int? {
+  return null when !STAMP.matches(stamp)
+  let part = STAMP.captures(stamp)
+  let whole = time.from_calendar(part[1].parse_int() ?? 0, part[2].parse_int() ?? 0, part[3].parse_int() ?? 0, hour: part[4].parse_int() ?? 0,
+                                 minute: part[5].parse_int() ?? 0, second: part[6].parse_int() ?? 0, utc: true) ?? { |_| return null }
+  whole / 1000000 + ((part[7] + "000")[..3].parse_int() ?? 0)
 }
 
 ## A random identifier in the form of a version 4 UUID, as records and owners use it.

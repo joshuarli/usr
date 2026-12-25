@@ -97,6 +97,18 @@ test("an exited descendant that nothing has reaped is not a running tool", async
   assert.equal(processActivity(child.pid), null)
 })
 
+test("a tool is reported although listing the processes takes over a second", () => {
+  const child = spawn("sh", ["-c", "sleep 30 & wait; :"], { stdio: "ignore" })
+  children.push(child)
+  const root = temp("slow-ps-"), path = process.env.PATH
+  try {
+    const ps = spawnSync("sh", ["-c", "command -v ps"], { encoding: "utf8" }).stdout.trim()
+    writeFileSync(join(root, "ps"), "#!/bin/sh\nsleep 1.2\nexec " + ps + " \"$@\"\n", { mode: 0o755 })
+    process.env.PATH = root + ":" + path
+    assert.match(processActivity(child.pid)?.command ?? "", /sleep 30/)
+  } finally { process.env.PATH = path }
+})
+
 test("a live descendant is reported as a running tool with its age", async () => {
   const child = spawn("sh", ["-c", "sleep 30 & wait; :"], { stdio: "ignore" })
   children.push(child)

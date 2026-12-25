@@ -105,7 +105,7 @@ test("a silent Codex exit fails with its recorded wait status instead of interru
     { script: stream([{ type: "thread.started", thread_id: "thread-silent" },
       { type: "item.completed", item: { type: "agent_message", text: "working" } }]) + "exit 0\n",
       pattern: /Codex exited with status 0 without a terminal event/, sessionId: "thread-silent" },
-    ...[["kill -ABRT $$", 134], ["exit 129", 129], ["exit 143", 143], ["exit 255", 255]].map(([end, status]) => (
+    ...[["kill -ABRT $$", 134], ["exit 1", 1], ["exit 255", 255]].map(([end, status]) => (
       { script: stream([{ type: "thread.started", thread_id: "thread-crash" }]) + end + "\n",
         pattern: new RegExp("Codex exited with status " + status + " without a terminal event"), sessionId: "thread-crash" })),
   ]
@@ -127,32 +127,22 @@ test("a silent Codex exit fails with its recorded wait status instead of interru
   }
 })
 
-test("scout exposes only read-only file tools and bounds file reads", async () => {
-  const { spawn } = await import("node:child_process")
-  const root = mkdtempSync(join(tmpdir(), "codex-scout-"))
-  writeFileSync(join(root, "fixture"), "first\nneedle\n")
-  const child = spawn(process.execPath, ["--experimental-strip-types", "src/codex-scout.ts"], { cwd: process.cwd(), stdio: ["pipe", "pipe", "pipe"] })
-  try {
-    const requests = [
-      { jsonrpc: "2.0", id: 1, method: "tools/list" },
-      { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "read_file", arguments: { path: join(root, "fixture") } } },
-      { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "search_files", arguments: { pattern: "needle", path: join(root, "fixture") } } },
-      { jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "read_file", arguments: { path: root } } },
-      { jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "shell", arguments: {} } },
-    ]
-    let output = ""
-    child.stdout.setEncoding("utf8")
-    child.stdout.on("data", (chunk: string) => { output += chunk })
-    child.stdin.end(requests.map((request) => JSON.stringify(request)).join("\n") + "\n")
-    await new Promise<void>((resolve, reject) => { child.on("error", reject); child.on("close", () => resolve()) })
-    const responses = output.trim().split("\n").map((line) => JSON.parse(line))
-    assert.deepEqual(responses[0].result.tools.map((tool: { name: string }) => tool.name), ["read_file", "search_files", "list_files"])
-    assert.ok(responses[0].result.tools.every((tool: { annotations: { readOnlyHint: boolean } }) => tool.annotations.readOnlyHint))
-    assert.match(responses[1].result.content[0].text, /first\nneedle/)
-    assert.match(responses[2].result.content[0].text, /2:needle/)
-    assert.equal(responses[3].result.isError, true)
-    assert.equal(responses[4].result.isError, true)
-  } finally { child.kill(); rmSync(root, { recursive: true, force: true }) }
+test("a Codex ended by a hangup, interrupt, kill or termination is interrupted, whoever sent it", async () => {
+  for (const end of ["kill -HUP $$", "kill -INT $$", "kill -KILL $$", "kill -TERM $$", "exit 137"]) {
+    const root = mkdtempSync(join(tmpdir(), "codex-stopped-")), bin = join(root, "bin")
+    mkdirSync(bin)
+    const oldPath = process.env.PATH
+    try {
+      writeFileSync(join(bin, "codex"), "#!/bin/sh\nprintf '%s\\n' '" + JSON.stringify({ type: "thread.started", thread_id: "thread-stopped" }) + "'\n" + end + "\n", { mode: 0o755 })
+      process.env.PATH = bin + ":" + oldPath
+      const run = startCodex(request(root))
+      let result = codexResult(run)
+      for (let i = 0; i < 200 && result.state === "running"; i++) { await delay(); result = codexResult(run) }
+      assert.equal(result.state, "interrupted", end)
+      assert.equal(result.result, null)
+      assert.match(readFileSync(run.output + ".exit.json", "utf8"), /"code":(129|130|137|143)/)
+    } finally { process.env.PATH = oldPath; rmSync(root, { recursive: true, force: true }) }
+  }
 })
 
 test("cancel signals a CLI-started codex worker after identity check (USR-79)", async () => {

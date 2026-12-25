@@ -2,11 +2,22 @@
 import { realpathSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
-import type { Command } from "./commands.ts"
 import { assertBridgeEnabled, assertBridgeParent } from "./harnesses.ts"
 import { FX_TIER_MODELS, FX_WORKER_TARGETS, fxConnection } from "./policy.ts"
 import type { FxOptions } from "./fx.ts"
+import type { Scope } from "./scope.ts"
+import type { BridgeTier } from "./tier-policy.ts"
 
+/** A command whose arguments `commands.xsh` has checked. */
+export type Command =
+  | { readonly name: "model_check"; readonly cwd: string; readonly tier: BridgeTier }
+  | { readonly name: "start"; readonly cwd: string; readonly title: string; readonly tier: BridgeTier; readonly scope: Scope; readonly brief: string }
+  | { readonly name: "status"; readonly cwd: string; readonly session_id: string }
+  | { readonly name: "resume"; readonly cwd: string; readonly session_id: string; readonly feedback: string; readonly extension?: { extend_attempts: number; extension_reason: string } }
+  | { readonly name: "steer"; readonly cwd: string; readonly session_id: string; readonly note: string }
+  | { readonly name: "reply"; readonly cwd: string; readonly session_id: string; readonly question_id: string; readonly message: string }
+  | { readonly name: "handoff"; readonly cwd: string; readonly session_id: string }
+  | { readonly name: "cancel"; readonly cwd: string; readonly session_id: string }
 export type Bridge = ReturnType<typeof import("./hybrid.ts").makeHybridBridge>
 
 export function productionFxOptions(env: NodeJS.ProcessEnv = process.env, platform = `${process.platform}-${process.arch}`): FxOptions | null {

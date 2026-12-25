@@ -11,6 +11,8 @@ import { workerEnvironment } from "./worker-env.ts"
 import { awaitAdmission, leafOf, workerCommand } from "./admission.ts"
 const children = new Map<number, ChildProcess>()
 type ExitStatus = { pid: number; code: number | null; signal: NodeJS.Signals | null }
+/** What a shell reports for a command ended by SIGHUP, SIGINT, SIGKILL or SIGTERM: someone or the host stopped it, so no other route may take over. */
+const STOPPED_STATUSES = new Set([129, 130, 137, 143])
 const CRASH_SIGNALS = new Set(["SIGABRT", "SIGBUS", "SIGFPE", "SIGILL", "SIGSEGV", "SIGSYS", "SIGTRAP", "SIGXCPU", "SIGXFSZ"])
 function exitStatusPath(output: string): string { return output + ".exit.json" }
 /** Marks a run whose process only waits for Codex, its child; `process_table.xsh` looks for the same text. */
@@ -54,6 +56,12 @@ export function codexAvailable(switches?: HarnessSwitches): boolean {
     return result.status === 0 && (result.stdout + result.stderr).includes("Logged in using ChatGPT")
   } catch { return false }
 }
+function scoutArguments(): string[] {
+  const machine = process.arch === "arm64" ? "aarch64" : "x86_64"
+  const target = process.platform === "darwin" ? machine + "-apple-darwin" : machine + "-unknown-linux-musl"
+  const bootstrap = fileURLToPath(new URL("../../../bootstrap/", import.meta.url))
+  return [bootstrap + "xsh-run", target, bootstrap + "xsh-runtime.lock", fileURLToPath(new URL("./codex_scout.xsh", import.meta.url)), "--"]
+}
 export function startCodex(request: LaunchRequest, switches?: HarnessSwitches): CommandRun {
   assertBridgeEnabled(switches)
   assertCodexBridgeWorkerEnabled(switches)
@@ -72,8 +80,8 @@ export function startCodex(request: LaunchRequest, switches?: HarnessSwitches): 
     "--sandbox", "danger-full-access", "--model", model,
     ...(readOnly ? ["--disable", "shell_tool", "--disable", "unified_exec",
       "--disable", "computer_use", "--disable", "browser_use", "--disable", "in_app_browser",
-      "-c", `mcp_servers.bridge_scout.command=${JSON.stringify(process.execPath)}`,
-      "-c", `mcp_servers.bridge_scout.args=${JSON.stringify(["--experimental-strip-types", fileURLToPath(new URL("./codex-scout.ts", import.meta.url))])}`] : []),
+      "-c", `mcp_servers.bridge_scout.command="/bin/sh"`,
+      "-c", `mcp_servers.bridge_scout.args=${JSON.stringify(scoutArguments())}`] : []),
     ...(resume ? ["resume", resume, text] : [text])]
   const env = workerEnvironment()
   delete env.OPENAI_API_KEY
@@ -116,7 +124,7 @@ export function codexResult(run: CommandRun): { state: string; result: CommandRe
   const sessionId = stream.find((event) => event.type === "thread.started")?.thread_id
   if (!terminal) {
     const exit = recordedExit(run)
-    if (exit !== null && (exit.code !== null || CRASH_SIGNALS.has(exit.signal ?? ""))) {
+    if (exit !== null && (exit.code !== null ? !STOPPED_STATUSES.has(exit.code) : CRASH_SIGNALS.has(exit.signal ?? ""))) {
       const result: CommandResult = { subtype: "error", ...(sessionId ? { sessionId } : {}), error: silentExitError(exit) }
       return { state: "failed", result, stderr: null }
     }
