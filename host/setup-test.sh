@@ -10,6 +10,17 @@ trap 'exit 1' HUP INT TERM
 
 fail() { printf 'setup-test: %s\n' "$*" >&2; exit 1; }
 
+export_assignments() {
+    for item in "$@"; do
+        case $item in
+        *=*) ;;
+        *) fail "not an assignment: $item" ;;
+        esac
+        item_name=${item%%=*}
+        export "$item_name=${item#*=}"
+    done
+}
+
 sed '/^case \$os_id in$/,$d' "$root/setup.sh" >"$tmp/setup-lib.sh"
 
 provision_args() {
@@ -37,7 +48,7 @@ prompted_args() {
     (
         cd "$root/.."
         unset USER_NAME INSTALL_MODE TS_AUTHKEY SETUP_SKIP
-        for assignment in "$@"; do export "$assignment"; done
+        export_assignments "$@"
         uname() { printf 'Linux\n'; }
         . "$tmp/setup-lib.sh"
         have_tty() { return 0; }
@@ -98,7 +109,7 @@ convert_root() {
     (
         cd "$root/.."
         unset SETUP_SKIP SETUP_CONTINUING SETUP_CONTINUING_PHASE TS_AUTHKEY GH_TOKEN
-        for assignment in "$@"; do export "$assignment"; done
+        export_assignments "$@"
         uname() { printf 'Linux\n'; }
         . "$tmp/setup-lib.sh"
         root_device() { printf '/dev/vda3\n'; }
@@ -147,11 +158,11 @@ boundary_setup() {
     (
         cd "$root/.."
         unset USER_NAME INSTALL_MODE SETUP_SKIP SETUP_CONTINUING SETUP_CONTINUING_PHASE TS_AUTHKEY GH_TOKEN
-        for assignment in "$@"; do export "$assignment"; done
+        export_assignments "$@"
         uname() { printf 'Linux\n'; }
         . "$tmp/setup-lib.sh"
         rootfs_type() { printf 'xfs\n'; }
-        ensure_edge() { converted=true; printf 'edge-step\n'; }
+        ensure_edge() { converted=true; : "$converted"; printf 'edge-step\n'; }
         checkout_git() {
             case $* in
             *rev-parse*) printf '%s\n' "$FAKE_REV" ;;
