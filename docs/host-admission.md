@@ -134,7 +134,10 @@ is never written, because it can hold secrets. To list the jobs that waited long
 sort -t "$(printf '\t')" -k6,6nr ~/.local/state/agent-admit/jobs.tsv | head
 ```
 
-Compare requests with peaks before asking for more capacity.
+Compare requests with peaks before asking for more capacity. In the first 21 hours of records
+(2026-12-24 to 12-25), the jobs of 20 seconds and more reserved 481 GB-hours and peaked at 359, so most
+reservations fit. The waste was in 4 GB: 122 of its 224 jobs peaked below 1 GB, and 212 of the 267
+refusals were requests for 4 GB. Reserve 1 or 2 GB for a command that does not compile or start a VM.
 
 ## Send the job records to Stats
 
