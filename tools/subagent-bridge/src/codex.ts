@@ -13,17 +13,19 @@ const children = new Map<number, ChildProcess>()
 type ExitStatus = { pid: number; code: number | null; signal: NodeJS.Signals | null }
 const CRASH_SIGNALS = new Set(["SIGABRT", "SIGBUS", "SIGFPE", "SIGILL", "SIGSEGV", "SIGSYS", "SIGTRAP", "SIGXCPU", "SIGXFSZ"])
 function exitStatusPath(output: string): string { return output + ".exit.json" }
+/** Marks a run whose process only waits for Codex, its child; `process_table.xsh` looks for the same text. */
+export const EXIT_RECORDER = "subagent-bridge exit recorder"
 /**
  * Runs its arguments and records how they ended, because the bridge call that starts a worker does not outlive it.
  * It stays the run's process, so a signal to the run's group ends it before it can record anything.
+ * A shell cannot tell a signal from an exit status above 128, so it records the status it saw.
  */
-const RECORD_EXIT = `record=$1; shift
+const RECORD_EXIT = `# ${EXIT_RECORDER}
+record=$1; shift
 "$@"
 status=$?
-code=$status signal=null
-if [ "$status" -gt 128 ] && name=$(kill -l "$status" 2>/dev/null); then code=null signal="\\"SIG\${name#SIG}\\""; fi
 umask 077
-printf '{"pid":%s,"code":%s,"signal":%s}' "$$" "$code" "$signal" > "$record.tmp" && mv -f "$record.tmp" "$record"
+printf '{"pid":%s,"code":%s,"signal":null}' "$$" "$status" > "$record.tmp" && mv -f "$record.tmp" "$record"
 exit "$status"`
 function recordedExit(run: CommandRun): ExitStatus | null {
   try {
