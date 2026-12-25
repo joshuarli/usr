@@ -101,21 +101,34 @@ async function main(args: string[]): Promise<void> {
     process.stdout.write(JSON.stringify(bridgeDelegationEnabled() ? COMMAND_NAMES.map(name => ({ name: COMMANDS[name].tool, description: COMMANDS[name].description, inputSchema: toolSchema(name) })) : []) + "\n")
     return
   }
+  if (op === "--bridge-read") {
+    const { isRecord, jsonText } = await import("./scope.ts")
+    const { jsonrpc, id, method, params } = JSON.parse(readFileSync(0, "utf8"))
+    const given = params?.arguments
+    process.stdout.write(jsonText({ jsonrpc, id: JSON.stringify(id), method: String(method), params: {
+      name: String(params?.name),
+      arguments: isRecord(given) && "cwd" in given ? { cwd: typeof given.cwd === "string" ? given.cwd : null } : {},
+    } }) + "\n")
+    return
+  }
   if (op === "--bridge-dispatch") {
     assertBridgeEnabled()
     const { COMMAND_NAMES, COMMANDS, decodeCommand } = await import("./commands.ts")
-    // An MCP server started before requests moved to stdin still passes its request as an argument.
-    const request = JSON.parse(rest[0] ?? readFileSync(0, "utf8"))
+    // MCP servers started from earlier source pass only the parameters, and the oldest pass them as an argument.
+    const message = JSON.parse(rest[0] ?? readFileSync(0, "utf8"))
+    const request = message.jsonrpc === undefined ? message : message.params ?? {}
     const name = COMMAND_NAMES.find(candidate => COMMANDS[candidate].tool === request.name)
     if (!name) throw new Error("Unknown tool")
     const command = decodeCommand(name, request.arguments)
     const { connect, dispatch } = await import("./connect.ts")
-    process.stdout.write(JSON.stringify(await dispatch(await connect(), command)) + "\n")
+    const { jsonText } = await import("./scope.ts")
+    process.stdout.write(jsonText(await dispatch(await connect(), command)) + "\n")
     return
   }
   if (op === "--bridge-owner") {
     const { runProductionOwnerEffect } = await import("./owner-effect.ts")
-    process.stdout.write(JSON.stringify(await runProductionOwnerEffect(JSON.parse(readFileSync(0, "utf8")))) + "\n")
+    const { jsonText } = await import("./scope.ts")
+    process.stdout.write(jsonText(await runProductionOwnerEffect(JSON.parse(readFileSync(0, "utf8")))) + "\n")
     return
   }
   if (args.length === 1 && (op === "--help" || op === "-h")) return printHelp()

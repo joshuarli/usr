@@ -30,7 +30,7 @@ import { PI_RUN_DEADLINE_MS } from "./tier-policy.ts"
 import type { Access, PlannedRun } from "./launch.ts"
 import { assertBridgeEnabled, assertBridgeParent, assertFxRuntimeEnabled, assertFxWorkerEnabled, bridgeDelegationEnabled, assertCodexBridgeWorkerEnabled, bridgePiProviderEnabled, codexBridgeWorkerEnabled, fxRuntimeEnabled, fxWorkerEnabled, readHarnessSwitches, type HarnessSwitches } from "./harnesses.ts"
 import { FX_GATEWAY_PROVIDER, ROOT_PLANS, selectedPlan, type CliExecutor, type CliPin, type PiSelection, type RootPlan } from "./policy.ts"
-import { parseScope, requiredText as required, type Scope } from "./scope.ts"
+import { jsonText, parseScope, requiredText as required, type Scope } from "./scope.ts"
 import { beforeDeadline, deadlineTimeout, steerCleanup, steerDeadline, SteerDeadlineError } from "./steer-deadline.ts"
 import { workerEnvironment, contributorAllowed, contributorModel } from "./worker-env.ts"
 import { questionNotice, questionsForSession, replyToQuestion } from "./pi-supervisor.ts"
@@ -76,7 +76,7 @@ function exhaustionLabel(target: ExhaustibleTarget, entry: ExhaustedRoute): stri
 function save(s: Session): void {
   const path = pathFor(s.cwd, s.id), tmp = path + "." + randomUUID() + ".tmp"
   try {
-    writeFileSync(tmp, JSON.stringify(encodeSession(s)), { mode: 0o600 })
+    writeFileSync(tmp, jsonText(encodeSession(s)), { mode: 0o600 })
     renameSync(tmp, path)
   } finally {
     rmSync(tmp, { force: true })

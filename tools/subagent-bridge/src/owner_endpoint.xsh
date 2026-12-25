@@ -23,6 +23,7 @@ const OWNER_ID = rx"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 const UNSAFE = rx"[/\\\x00]"
 const ALREADY_EXISTS = 17
 const GENERATION_WAIT = 5000
+const LOCKED = "Another process holds the owner generation lock"
 const TEXT_LIMIT = 32000
 const ID_LIMIT = 128
 
@@ -72,32 +73,60 @@ proc write_private(directory: Path, name: Str, text: Str) -> Result[Unit, Error]
   }
 }
 
-# Servers written in TypeScript take the same lock, a directory, so it cannot become a file lock while they run.
-proc next_generation(owner: Path) -> Result[Int, Error] {
-  let lock = owner / "generation.lock"
-  let deadline = time.now() + GENERATION_WAIT
+# The kernel frees this lock when its holder dies, so only one process at a time judges the directory lock below.
+proc election_lock(owner: Path, deadline: Int) -> Result[FsLock, Error] {
   while true {
-    match lock.mkdir(parents: false) {
-      Ok(_) => { break }
-      Err(failure) => {
-        return Err(failure) when failure.errno != ALREADY_EXISTS or time.now() >= deadline
+    match fs.lock(owner / "generation.flock", nonblocking: true, mode: 0o600) {
+      Ok(held) => { return Ok(held) }
+      Err(is WouldBlock) => {
+        return Err(OwnerError.Invalid(LOCKED)) when time.now() >= deadline
         time.sleep(10ms)?
       }
+      Err(failure) => { return Err(failure) }
     }
   }
-  defer { lock.remove()? }
-  let counter = owner / "generation.json"
-  let current = if counter.exists()? { records.integer(records.object(records.read(counter)?) ?? {}, "generation") ?? -1 } else { 0 }
-  return Err(OwnerError.Invalid("Invalid persisted owner generation counter")) when current < 0
-  write_private(owner, "generation.json", json.encode({generation: current + 1})? + "\n")?
-  Ok(current + 1)
 }
 
-## Opens the endpoint of a repository: a new generation, a listening socket and the discovery file that names it.
-export proc open(directory: Path, owner_id: Str) -> Result[Endpoint, Error] {
+# Servers written in TypeScript take only this directory lock, for milliseconds. One that stays belongs to a process that died.
+proc directory_lock(lock: Path, deadline: Int) -> Result[Unit, Error] {
+  while true {
+    match lock.mkdir(parents: false) {
+      Ok(_) => { return Ok() }
+      Err(failure) => { return Err(failure) when failure.errno != ALREADY_EXISTS }
+    }
+    let made = match fs.stat(lock) {
+      Ok(found) => found.mtime_ns / 1000000
+      Err(_) => time.now()
+    }
+    if time.now() - made >= GENERATION_WAIT {
+      lock.remove()?
+    } else {
+      return Err(OwnerError.Invalid(LOCKED)) when time.now() >= deadline
+      time.sleep(10ms)?
+    }
+  }
+}
+
+## Creates a repository's private owner directory and takes its next generation. It can wait for other processes for some seconds.
+export proc take_generation(directory: Path) -> Result[Int, Error] {
   let owner = owner_directory(directory)
   private_directory(owner)?
-  let generation = next_generation(owner)?
+  let deadline = time.now() + GENERATION_WAIT
+  with held = election_lock(owner, deadline)? {
+    let lock = owner / "generation.lock"
+    directory_lock(lock, deadline)?
+    defer { lock.remove()? }
+    let counter = owner / "generation.json"
+    let current = if counter.exists()? { records.integer(records.object(records.read(counter)?) ?? {}, "generation") ?? -1 } else { 0 }
+    return Err(OwnerError.Invalid("Invalid persisted owner generation counter")) when current < 0
+    write_private(owner, "generation.json", json.encode({generation: current + 1})? + "\n")?
+    current + 1
+  }
+}
+
+## Opens the endpoint of a repository, under a generation taken for it: a listening socket and the discovery file that names it.
+export proc open(directory: Path, owner_id: Str, generation: Int) -> Result[Endpoint, Error] {
+  let owner = owner_directory(directory)
   private_directory(owner / owner_id)?
   let socket = owner / f"{owner_id}.sock"
   socket.remove()?
@@ -119,9 +148,9 @@ export proc retire(endpoint: Endpoint) -> Result[Unit, Error] {
 
 ## Closes the endpoint and removes its socket and discovery file; the journal stays.
 export proc close(endpoint: Endpoint) -> Result[Unit, Error] {
-  retire(endpoint)?
   unix.close_fd(endpoint.listener)?
-  socket_of(endpoint).remove()
+  socket_of(endpoint).remove()?
+  retire(endpoint)
 }
 
 ## A reply line that carries a result.
@@ -204,10 +233,15 @@ pure uncertain(command_id: Str) -> Any {
   {receipt: "uncertain", command_id}
 }
 
-proc journaled(journal: Path, command_id: Str) -> Entry? {
+proc journaled(journal: Path, command_id: Str) -> Result[Entry?, Error] {
   var admitted: Entry? = null
   var settled: Entry? = null
-  for line in (records.read_file(journal) ?? "").split("\n") {
+  let text = match records.read_file(journal) {
+    Ok(found) => found
+    Err(records.FileError.Missing) => ""
+    Err(failure) => { return Err(failure) }
+  }
+  for line in text.split("\n") {
     continue when command_id not in line and "\\" not in line
     let record = records.object(json.decode(line) ?? null) ?? {}
     continue when records.text(record, "command_id") != command_id
@@ -218,13 +252,13 @@ proc journaled(journal: Path, command_id: Str) -> Entry? {
       else => ()
     }
   }
-  if settled == null { admitted } else { settled }
+  Ok(if settled == null { admitted } else { settled })
 }
 
 proc recorded(directory: Path, command_id: Str) -> Result[Entry?, Error] {
   let owners = [entry.name for entry in fs.children(owner_directory(directory))? if entry.kind == "dir" and is_owner_id(entry.name)]
   for owner_id in owners |> sort() {
-    let found = journaled(journal_of(directory, owner_id), command_id)
+    let found = journaled(journal_of(directory, owner_id), command_id)?
     if found != null { return Ok(found) }
   }
   Ok(null)
@@ -304,7 +338,7 @@ pure valid_id(value: Any) -> Bool {
 
 ## Answers one request line. Commands in flight are named by their IDs, because their journal entries look abandoned.
 export proc answer(endpoint: Endpoint, line: Str, in_flight: List[Str], closing: Bool) -> Result[Answer, Error] {
-  let value = json.decode(line) ?? { |_| return Ok(Ready(reply_error(null, -32700, "Parse error")?)) }
+  let value = json.decode(line) ?? { |failure| return Ok(Ready(reply_error(null, -32700, f"Parse error: {failure.message}")?)) }
   guard let request = value.require(Map[Any]) else { return Ok(Ready(reply_error(null, -32600, "Invalid Request")?)) }
   let id = records.field(request, "id")
   let shown = if valid_id(id) { id } else { null }
@@ -315,7 +349,8 @@ export proc answer(endpoint: Endpoint, line: Str, in_flight: List[Str], closing:
   }
 }
 
-pure reply_error(id: Any, code: Int, message: Str) -> Result[Str, Error] {
+## A reply line that carries an error.
+export pure reply_error(id: Any, code: Int, message: Str) -> Result[Str, Error] {
   Ok(json.encode({jsonrpc: "2.0", id, error: {code, message}}, field_order: ["jsonrpc", "id", "error"])? + "\n")
 }
 
@@ -337,15 +372,26 @@ export proc begin(endpoint: Endpoint, command: Control) -> Result[Start, Error] 
   })?))
 }
 
-## Records the outcome of a command that ran. Without a receipt from its process, the journal tells whether the effect may have happened.
-export proc settle(endpoint: Endpoint, command: Control, output: Str, failure: Str) -> Result[Any, Error] {
-  let reported = records.object(json.decode(output) ?? null) ?? {}
-  let receipt: Any = if records.text(reported, "receipt") != null {
-    reported
-  } else if journaled(journal_of(endpoint.directory, endpoint.owner_id), command.command_id) != null {
-    uncertain(command.command_id)
-  } else {
-    {receipt: "rejected", reason: if command.method == "interrupt" { "failed: " + records.head(failure, 240) } else { "rejected" }}
+# Only a journal that can be read proves that a command was not admitted.
+proc admitted_or_unknown(endpoint: Endpoint, command_id: Str) -> Bool {
+  let journal = journal_of(endpoint.directory, endpoint.owner_id)
+  return true when !(journal.parent().exists() ?? false)
+  match journaled(journal, command_id) {
+    Ok(found) => found != null
+    Err(_) => true
   }
-  record_result(endpoint, command, receipt)
+}
+
+## The outcome of a command that ran. Without a receipt from its process, the journal tells whether the effect may have happened.
+export proc outcome(endpoint: Endpoint, command: Control, output: Str, failure: Str) -> Any {
+  let reported = records.object(json.decode(output) ?? null) ?? {}
+  return reported when records.text(reported, "receipt") != null
+  return uncertain(command.command_id) when admitted_or_unknown(endpoint, command.command_id)
+  {receipt: "rejected", reason: if command.method == "interrupt" { "failed: " + records.head(failure, 240) } else { "rejected" }}
+}
+
+## Journals the outcome of a command.
+export proc settle(endpoint: Endpoint, command: Control, receipt: Any) -> Result[Unit, Error] {
+  let _ = record_result(endpoint, command, receipt)?
+  Ok()
 }

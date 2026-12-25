@@ -1,4 +1,6 @@
 ##! Serves the worker tools over MCP and each repository's owner endpoint. Every call runs in a process of its own, so it always uses the current source.
+##!
+##! One loop serves everything, so nothing in it may wait for another process, and a failure ends only the request it belongs to.
 
 use bridge_access
 use json_record as records
@@ -10,9 +12,16 @@ error ServerError = Usage | Unavailable
 # Who waits for the receipt of a command: a connection, by its number, and the request it made.
 type Waiter = {peer: Int, id: Any}
 type Run = {endpoint: owner_endpoint.Endpoint, command: owner_endpoint.Control, waiters: List[Waiter]}
-enum Purpose { Listing(Any), Tool(Any), Owner(Run) }
-type Child = {output: List[Bytes], errors: Path, purpose: Purpose}
+# A request that needs a process. Its ID is JSON text and its line is as received, because XSH cannot hold every JSON value.
+type Request = {id: Str?, method: Str, tool: Str, cwd: Str, line: Bytes}
+type Preparation = {cwd: Str, requests: List[Request]}
+enum Purpose { Reading(Request), Listing(Str), Preparing(Preparation), Tool(Str), Owner(Run) }
+# Each lane has its own limit, so that waiting calls never delay a cancellation or an owner's command.
+enum Lane { Calls, Cancels, Commands }
+type Child = {output: List[Bytes], errors: Int, purpose: Purpose, lane: Lane}
 type Peer = {number: Int, directory: Str, input: Bytes, output: Bytes, ended: Bool}
+# The state directory of a repository a call named, while its .git is still the same file.
+type Place = {directory: Str, device: Int, inode: Int, born: Int?}
 
 const USAGE = "usage: subagent-bridge mcp [--repo <dir>]"
 const PREFIX = "subagent-bridge: "
@@ -21,47 +30,66 @@ const MCP_LINE_LIMIT = 100000
 const OWNER_LINE_LIMIT = 1000000
 const CHUNK = 65536
 const POLL_LIMIT = 64
-const CHILD_LIMIT = 24
-const PEER_LIMIT = 24
+const TURN = 20ms
+const CALL_LIMIT = 24
+const CANCEL_LIMIT = 8
+const COMMAND_LIMIT = 16
+const WAITING_LIMIT = 256
+const PEER_LIMIT = 128
 const FAILURE_TAIL = 2000
 const WOULD_BLOCK = [11, 35]
 const NEWLINE = b"\n"
+const NUL = rx"\x00"
 
 let source = module.path() ?? p"mcp.xsh"
 let root = source.parent().parent().parent().parent()
 
 var owner_id = ""
-var scratch = p"."
 var serial = 0
 var input = b""
 var input_open = true
 var overlong = false
 var stopping = false
 var endpoints: Map[owner_endpoint.Endpoint] = {}
+var waiting: List[Request] = []
+var places: Map[Place] = {}
 var children: Map[Child] = {}
 var peers: Map[Peer] = {}
 
+# A client may close stderr and keep using the server.
 proc complain(message: Str) {
-  io.write_stderr(PREFIX + message + "\n")?
-  io.flush_stderr()?
+  let _ = io.write_stderr(PREFIX + message + "\n")
+  let _ = io.flush_stderr()
 }
 
-proc send(id: Any, member: Str, value: Str) -> Result[Unit, Error] {
-  io.write_stdout("{\"jsonrpc\":\"2.0\",\"id\":" + json.encode(id)? + ",\"" + member + "\":" + value + "}\n")?
+# Without its client the server ends like at the end of input, so running commands still get their receipts.
+proc send(id: Str, member: Str, value: Str) -> Result[Unit, Error] {
+  match write_out("{\"jsonrpc\":\"2.0\",\"id\":" + id + ",\"" + member + "\":" + value + "}\n") {
+    Ok(_) => { }
+    Err(failure) => {
+      complain(f"Error: a reply was lost: {failure.message}")
+      stop() when !stopping
+    }
+  }
+  Ok()
+}
+
+proc write_out(text: Str) -> Result[Unit, Error] {
+  io.write_stdout(text)?
   io.flush_stdout()
 }
 
-proc send_error(id: Any, code: Int, message: Str) -> Result[Unit, Error] {
+proc send_error(id: Str, code: Int, message: Str) -> Result[Unit, Error] {
   send(id, "error", json.encode({code, message})?)
 }
 
-proc send_text(id: Any, text: Str, failed: Bool) -> Result[Unit, Error] {
+proc send_text(id: Str, text: Str, failed: Bool) -> Result[Unit, Error] {
   var result: Map[Any] = {content: [{type: "text", text}]}
   if failed { result["isError"] = true }
   send(id, "result", json.encode(result)?)
 }
 
-# The launcher's module path is for this program; a worker's own XSH programs must not inherit it.
+# The launcher's module path is for the bridge's own XSH programs; a worker's must not inherit it.
 proc child_environment(owner: owner_endpoint.Endpoint?) -> Result[Map[Bytes], Error] {
   var variables: Map[Bytes] = {}
   for entry in env.entries()? {
@@ -83,67 +111,198 @@ proc node() -> Str {
   }
 }
 
-proc start(operation: Str, request: Str, owner: owner_endpoint.Endpoint?, purpose: Purpose) -> Result[Unit, Error] {
+proc node_program(operation: Str) -> List[Str] {
+  [node(), "--experimental-strip-types", (source.parent() / "cli.ts").display(), operation]
+}
+
+proc xsh_program(name: Str, argv: List[Str]) -> Result[List[Str], Error] {
+  let host = system.uname()?
+  let machine = if host.machine == "arm64" { "aarch64" } else { host.machine }
+  let triple = if host.sysname == "Darwin" { f"{machine}-apple-darwin" } else { f"{machine}-unknown-linux-musl" }
+  Ok(["sh", (root / "bootstrap/xsh-run").display(), triple, (root / "bootstrap/xsh-runtime.lock").display(), (source.parent() / name).display(), "--", @argv])
+}
+
+# The private directory only lends its files names; once both ends are open it is gone.
+proc start(argv: List[Str], variables: Map[Bytes], request: Bytes, purpose: Purpose, lane: Lane) -> Result[Unit, Error] {
   serial += 1
-  let output = scratch / f"{serial}"
-  let errors = scratch / f"{serial}.err"
-  let argv = [node(), "--experimental-strip-types", (source.parent() / "cli.ts").display(), operation]
-  fs.mkfifo(output, 0o600)?
-  defer { output.remove()? }
-  let fd = unix.open_fd(output, nonblock: true)?
-  errdefer { unix.close_fd(fd)? }
-  let _ = process.spawn(process.command_argv(argv[0], argv, env: child_environment(owner)?, env_clear: true, stdin: bytes.from_text(request),
-                                             stdout: output, stderr: errors))?
-  children[f"{fd}"] = Child(output: [], errors:, purpose:)
+  let base = fp"{env.get_or("TMPDIR", "") ?? ""}"
+  let parent = if base.display() == "" { p"/tmp" } else { path.absolute(base)? }
+  parent.mkdir()?
+  let name = f"subagent-bridge-{owner_id}-{serial}"
+  with held = fs.open_root(parent)? { held.mkdir(fp"{name}".require()?, mode: 0o700) }?
+  let scratch = parent / name
+  defer { let _ = scratch.remove() }
+  fs.mkfifo(scratch / "out", 0o600)?
+  let fd = unix.open_fd(scratch / "out", nonblock: true)?
+  errdefer { close_fd(fd) }
+  (scratch / "err").write("", mode: 0o600)?
+  let errors = unix.open_fd(scratch / "err")?
+  errdefer { close_fd(errors) }
+  let _ = process.spawn(process.command_argv(argv[0], argv, env: variables, env_clear: true, stdin: request, stdout: scratch / "out",
+                                             stderr: scratch / "err"))?
+  children[f"{fd}"] = Child(output: [], errors:, purpose:, lane:)
   Ok()
 }
 
-proc open_endpoint(directory: Str) -> Result[owner_endpoint.Endpoint, Error] {
-  if directory in endpoints { return Ok(endpoints[directory]) }
-  let endpoint = owner_endpoint.open(fp"{directory}", owner_id)?
-  endpoints[directory] = endpoint
-  Ok(endpoint)
+proc running(lane: Lane) -> Int {
+  [child for child in children.values() if child.lane == lane].len()
 }
 
-proc endpoint_for(cwd: Str) -> Result[owner_endpoint.Endpoint, Error] {
-  return Err(ServerError.Unavailable("Invalid repo")) when cwd.trim() == ""
-  open_endpoint(lane_git.writable_state_directory(path.absolute(fp"{cwd}")?)?.display())
+pure lane_of(request: Request) -> Lane {
+  if request.tool == "worker_cancel" { .Cancels } else { .Calls }
+}
+
+proc place_of(cwd: Str, directory: Str) -> Place? {
+  let found = fs.stat(fp"{cwd}/.git") ?? { |_| return null }
+  Place(directory:, device: found.dev, inode: found.ino, born: found.birth_ns)
+}
+
+proc open_endpoint_of(cwd: Str) -> owner_endpoint.Endpoint? {
+  let known = places.get(cwd) ?? null
+  return null when known == null or place_of(cwd, known.directory) != known
+  endpoints.get(known.directory) ?? null
 }
 
 # A call works without an owner; its session then cannot be controlled through one.
-proc calling_owner(params: Map[Any]) -> owner_endpoint.Endpoint? {
-  return null when !bridge_access.delegation_enabled(root)
-  let given = records.object(records.field(params, "arguments")) ?? {}
-  let cwd = if "cwd" in given { records.text(given, "cwd") ?? "" } else { (fs.cwd() ?? p"").display() }
-  endpoint_for(cwd) ?? null
+proc dispatch(request: Request, owner: owner_endpoint.Endpoint?) -> Result[Unit, Error] {
+  let id = request.id ?? "null"
+  let begun = child_environment(owner) ?? { |failure| return send_text(id, f"Error: {failure.message}", true) }
+  match start(node_program("--bridge-dispatch"), begun, request.line, Tool(id), lane_of(request)) {
+    Ok(_) => Ok()
+    Err(failure) => send_text(id, f"Error: {failure.message}", true)
+  }
 }
 
-proc answer(message: Map[Any]) -> Result[Unit, Error] {
-  return Ok() when "id" not in message
-  let id = message["id"]
-  let method = records.text(message, "method") ?? "undefined"
-  match method {
+proc join_preparation(request: Request) -> Bool {
+  for {key, value: child} in children {
+    match child.purpose {
+      Preparing(preparation) => {
+        continue when preparation.cwd != request.cwd or child.lane != lane_of(request)
+        children[key] = {...child, purpose: Preparing({...preparation, requests: preparation.requests + [request]})}
+        return true
+      }
+      else => ()
+    }
+  }
+  false
+}
+
+proc prepare(cwd: Str, requests: List[Request], lane: Lane) -> Result[Unit, Error] {
+  start(xsh_program("owner_prepare.xsh", [cwd, @endpoints.keys()])?, env_with_modules()?, b"", Preparing(Preparation(cwd:, requests:)), lane)
+}
+
+proc env_with_modules() -> Result[Map[Bytes], Error] {
+  var variables = child_environment(null)?
+  variables["XSH_MODULE_PATH"] = bytes.from_text((root / "tools/policy").display())
+  Ok(variables)
+}
+
+proc call(request: Request) -> Result[Unit, Error] {
+  return dispatch(request, null) when request.cwd == "" or !bridge_access.delegation_enabled(root)
+  let owner = open_endpoint_of(request.cwd)
+  return dispatch(request, owner) when owner != null or stopping
+  return Ok() when join_preparation(request)
+  match prepare(request.cwd, [request], lane_of(request)) {
+    Ok(_) => Ok()
+    Err(_) => dispatch(request, null)
+  }
+}
+
+proc prepared(preparation: Preparation, output: Str, failure: Str) -> Result[Unit, Error] {
+  let owner = endpoint_from(preparation.cwd, output)
+  if owner == null and preparation.requests == [] and !stopping { complain(failure) }
+  for request in preparation.requests { dispatch(request, owner)? }
+  Ok()
+}
+
+proc endpoint_from(cwd: Str, output: Str) -> owner_endpoint.Endpoint? {
+  let found = records.object(json.decode(output) ?? null) ?? {}
+  let directory = records.text(found, "directory") ?? ""
+  return null when directory == ""
+  let place = place_of(cwd, directory)
+  if place != null { places[cwd] = place }
+  return endpoints[directory] when directory in endpoints
+  let generation = records.integer(found, "generation")
+  return null when generation == null or stopping
+  let endpoint = owner_endpoint.open(fp"{directory}", owner_id, generation) ?? { |failure|
+    complain(f"Error: no owner endpoint for {directory}: {failure.message}")
+    return null
+  }
+  endpoints[directory] = endpoint
+  endpoint
+}
+
+proc list_tools(id: Str) -> Result[Unit, Error] {
+  return send(id, "result", "{\"tools\":[]}") when !bridge_access.delegation_enabled(root)
+  let begun = child_environment(null) ?? { |failure| return send_error(id, -32603, failure.message) }
+  match start(node_program("--bridge-schemas"), begun, b"", Listing(id), .Calls) {
+    Ok(_) => Ok()
+    Err(failure) => send_error(id, -32603, failure.message)
+  }
+}
+
+# Node reads the JSON that XSH refuses: a lone surrogate, a number out of range, a repeated member or deep nesting.
+proc read_in_node(request: Request) -> Result[Unit, Error] {
+  match start(node_program("--bridge-read"), child_environment(null)?, request.line, Reading(request), .Calls) {
+    Ok(_) => { }
+    Err(failure) => complain(f"Error: a request was lost: {failure.message}")
+  }
+  Ok()
+}
+
+proc begin(request: Request) -> Result[Unit, Error] {
+  match request.method {
+    "tools/call" => call(request)
+    "tools/list" => list_tools(request.id ?? "null")
+    else => read_in_node(request)
+  }
+}
+
+proc start_waiting() -> Result[Unit, Error] {
+  let jobs = waiting
+  waiting = []
+  for job in jobs {
+    let lane = lane_of(job)
+    if running(lane) < (if lane == .Cancels { CANCEL_LIMIT } else { CALL_LIMIT }) { begin(job)? } else { waiting += [job] }
+  }
+  Ok()
+}
+
+proc enqueue(request: Request) -> Result[Unit, Error] {
+  if waiting.len() < WAITING_LIMIT {
+    waiting += [request]
+    return Ok()
+  }
+  if request.id == null { complain("Error: a request was lost: too many are waiting") } else { return send_error(request.id, -32000, "Too many requests are waiting") }
+  Ok()
+}
+
+proc answer(request: Request) -> Result[Unit, Error] {
+  let id = request.id
+  return Ok() when id == null
+  match request.method {
     "initialize" => send(id, "result", json.encode({
       protocolVersion: "2025-06-18", capabilities: {tools: {listChanged: false}}, serverInfo: {name: "subagent-bridge", version: "0.3.0"},
     })?)
     "ping" => send(id, "result", "{}")
-    "tools/list" => {
-      return send(id, "result", "{\"tools\":[]}") when !bridge_access.delegation_enabled(root)
-      match start("--bridge-schemas", "", null, Listing(id)) {
-        Ok(_) => Ok()
-        Err(failure) => send_error(id, -32603, failure.message)
-      }
-    }
-    "tools/call" => {
-      let params = records.object(records.field(message, "params")) ?? {}
-      match start("--bridge-dispatch", json.encode(params)?, calling_owner(params), Tool(id)) {
-        Ok(_) => Ok()
-        Err(failure) => send_text(id, f"Error: {failure.message}", true)
-      }
-    }
+    "tools/list" | "tools/call" => enqueue(request)
     "notifications/initialized" | "notifications/cancelled" => Ok()
-    else => send_error(id, -32601, f"Method not found: {method}")
+    else => send_error(id, -32601, f"Method not found: {request.method}")
   }
+}
+
+# Empty when the directory cannot be used; the call itself then says what is wrong with it.
+proc directory_of(given: Map[Any]) -> Str {
+  let cwd = if "cwd" in given { (records.text(given, "cwd") ?? "").trim() } else { (fs.cwd() ?? { |_| return "" }).display() }
+  return "" when cwd == "" or NUL.matches(cwd)
+  (path.absolute(fp"{cwd}") ?? { |_| return "" }).display()
+}
+
+proc request_of(message: Map[Any], line: Bytes) -> Result[Request, Error] {
+  let params = records.object(records.field(message, "params")) ?? {}
+  let given = records.object(records.field(params, "arguments")) ?? {}
+  Ok(Request(id: if "id" in message { json.encode(message["id"])? } else { null }, method: records.text(message, "method") ?? "undefined",
+             tool: records.text(params, "name") ?? "", cwd: directory_of(given), line:))
 }
 
 proc take_line(line: Bytes) -> Result[Unit, Error] {
@@ -151,14 +310,25 @@ proc take_line(line: Bytes) -> Result[Unit, Error] {
     overlong = false
     return complain("oversized MCP request")
   }
-  let value = json.decode(line.decode_lossy()) ?? { |_| return complain("invalid MCP JSON") }
-  let message = records.object(value) ?? {}
-  if records.field(message, "jsonrpc") == "2.0" { answer(message) } else { Ok() }
+  let text = line.decode_lossy().trim()
+  match json.decode(text) {
+    Ok(value) => {
+      let message = records.object(value) ?? {}
+      if records.field(message, "jsonrpc") == "2.0" { answer(request_of(message, line)?) } else { Ok() }
+    }
+    Err(_) => if text.starts_with("{") { enqueue(Request(id: null, method: "", tool: "", cwd: "", line:)) } else { complain("invalid MCP JSON") }
+  }
 }
 
-# Requests stay in the buffer while the limit of running calls is reached.
+proc read_back(request: Request, output: Str) -> Result[Unit, Error] {
+  guard let message = records.object(json.decode(output) ?? null) else { return complain("invalid MCP JSON") }
+  let read = request_of(message, request.line)?
+  let id = records.text(message, "id")
+  if records.field(message, "jsonrpc") == "2.0" and id != null { answer({...read, id}) } else { Ok() }
+}
+
 proc take_requests() -> Result[Unit, Error] {
-  while children.len() < CHILD_LIMIT {
+  while true {
     let end = input.find(NEWLINE)
     if end == null {
       if !input_open and !input.is_empty() {
@@ -175,7 +345,6 @@ proc take_requests() -> Result[Unit, Error] {
     input = input[end + 1..]
     take_line(line)?
   }
-  Ok()
 }
 
 # Null means that nothing waits; empty bytes mean that the other end is closed.
@@ -193,15 +362,19 @@ proc read_input() {
   input = bytes.concat([input, chunk])
 }
 
+proc close_fd(fd: Int) {
+  let _ = unix.close_fd(fd)
+}
+
 proc drop_peer(key: Str) {
-  unix.close_fd(key.parse_int()?)?
+  close_fd(key.parse_int() ?? -1)
   peers = peers.remove(key)
 }
 
 proc flush(key: Str) {
   var peer = peers[key]
   while !peer.output.is_empty() {
-    match unix.write_fd(key.parse_int()?, peer.output) {
+    match unix.write_fd(key.parse_int() ?? -1, peer.output) {
       Ok(count) => { peer.output = peer.output[count..] }
       Err(failure) => {
         if (failure.errno ?? 0) not in WOULD_BLOCK {
@@ -221,6 +394,16 @@ proc tell(number: Int, line: Str) {
     peers[key] = {...peer, output: bytes.concat([peer.output, bytes.from_text(line)])}
     flush(key)
   }
+}
+
+proc tell_receipt(waiter: Waiter, receipt: Any) -> Result[Unit, Error] {
+  tell(waiter.peer, owner_endpoint.reply(waiter.id, receipt)?)
+  Ok()
+}
+
+proc tell_failure(waiter: Waiter, message: Str) -> Result[Unit, Error] {
+  tell(waiter.peer, owner_endpoint.reply_error(waiter.id, -32603, message)?)
+  Ok()
 }
 
 proc running_commands(directory: Str) -> List[Str] {
@@ -243,7 +426,7 @@ proc join_command(directory: Str, command: owner_endpoint.Control, waiter: Waite
         if ran.command.request_hash == command.request_hash {
           children[key] = {...child, purpose: Owner({...ran, waiters: ran.waiters + [waiter]})}
         } else {
-          tell(waiter.peer, owner_endpoint.reply(waiter.id, owner_endpoint.conflict())?)
+          tell_receipt(waiter, owner_endpoint.conflict())?
         }
         return Ok(true)
       }
@@ -253,41 +436,62 @@ proc join_command(directory: Str, command: owner_endpoint.Control, waiter: Waite
   Ok(false)
 }
 
-proc take_command(directory: Str, command: owner_endpoint.Control, waiter: Waiter) -> Result[Unit, Error] {
-  return Ok() when join_command(directory, command, waiter)?
-  let endpoint = endpoints[directory]
-  let request = match owner_endpoint.begin(endpoint, command)? {
-    owner_endpoint.Settled(receipt) => { return tell(waiter.peer, owner_endpoint.reply(waiter.id, receipt)?) }
-    owner_endpoint.Run(request) => request
+# An effect may have happened even when its receipt cannot be journaled, so the reply then says both.
+proc conclude(ran: Run, output: Str, failure: Str) -> Result[Unit, Error] {
+  let receipt = owner_endpoint.outcome(ran.endpoint, ran.command, output, failure)
+  match owner_endpoint.settle(ran.endpoint, ran.command, receipt) {
+    Ok(_) => { for waiter in ran.waiters { tell_receipt(waiter, receipt)? } }
+    Err(problem) => {
+      let message = f"Command {ran.command.command_id} ended with the receipt {json.encode(receipt)?}, which could not be journaled: {problem.message}"
+      complain(f"Error: {message}")
+      for waiter in ran.waiters { tell_failure(waiter, message)? }
+    }
   }
-  match start("--bridge-owner", request, endpoint, Owner(Run(endpoint:, command:, waiters: [waiter]))) {
-    Ok(_) => Ok()
-    Err(failure) => tell(waiter.peer, owner_endpoint.reply(waiter.id, owner_endpoint.settle(endpoint, command, "", failure.message)?)?)
+  Ok()
+}
+
+proc begin_command(directory: Str, command: owner_endpoint.Control, waiter: Waiter) -> Result[Unit, Error] {
+  let endpoint = endpoints[directory]
+  let ran = Run(endpoint:, command:, waiters: [waiter])
+  let begun = owner_endpoint.begin(endpoint, command) ?? { |failure| return tell_failure(waiter, failure.message) }
+  match begun {
+    owner_endpoint.Settled(receipt) => tell_receipt(waiter, receipt)
+    owner_endpoint.Run(request) => match start(node_program("--bridge-owner"), child_environment(endpoint)?, bytes.from_text(request), Owner(ran), .Commands) {
+      Ok(_) => Ok()
+      Err(failure) => tell_failure(waiter, f"The command did not start: {failure.message}")
+    }
   }
 }
 
-proc take_owner_line(peer: Peer, line: Str) -> Result[Unit, Error] {
-  return Ok() when line == ""
+# False when the line has to wait for another command to end.
+proc take_owner_line(peer: Peer, line: Str) -> Result[Bool, Error] {
+  return Ok(true) when line == ""
   match owner_endpoint.answer(endpoints[peer.directory], line, running_commands(peer.directory), stopping)? {
     owner_endpoint.Ready(reply) => tell(peer.number, reply)
-    owner_endpoint.Requested(id, command) => take_command(peer.directory, command, Waiter(peer: peer.number, id:))
+    owner_endpoint.Requested(id, command) => {
+      let waiter = Waiter(peer: peer.number, id:)
+      return Ok(true) when join_command(peer.directory, command, waiter)?
+      return Ok(false) when running(.Commands) >= COMMAND_LIMIT
+      begin_command(peer.directory, command, waiter)?
+    }
   }
+  Ok(true)
 }
 
 proc take_owner_requests(key: Str) -> Result[Unit, Error] {
-  while children.len() < CHILD_LIMIT and key in peers {
+  while key in peers {
     let peer = peers[key]
     let end = peer.input.find(NEWLINE)
     return Ok() when end == null and (!peer.ended or peer.input.is_empty())
     let line = if end == null { peer.input } else { peer.input[..end] }
-    peers[key] = {...peer, input: if end == null { b"" } else { peer.input[end + 1..] }}
-    take_owner_line(peer, line.decode_lossy().trim())?
+    return Ok() when !take_owner_line(peer, line.decode_lossy().trim())?
+    if key in peers { peers[key].input = if end == null { b"" } else { peer.input[end + 1..] } }
   }
   Ok()
 }
 
 proc read_peer(key: Str) {
-  let chunk = read_chunk(key.parse_int()?)
+  let chunk = read_chunk(key.parse_int() ?? -1)
   if chunk == null { return }
   let peer = peers[key]
   let held = bytes.concat([peer.input, chunk])
@@ -314,16 +518,28 @@ pure reported(errors: Str) -> Str {
   f"Error: {if tail == "" { "the bridge call ended without a result or a message" } else { tail }}"
 }
 
+proc last_errors(fd: Int) -> Str {
+  var held = b""
+  while true {
+    let chunk = read_chunk(fd) ?? b""
+    if chunk.is_empty() { return held.decode_lossy() }
+    held = bytes.concat([held, chunk])
+    if held.len() > 2 * CHUNK { held = held[held.len() - CHUNK..] }
+  }
+}
+
 proc finish(key: Str) -> Result[Unit, Error] {
   let child = children[key]
   children = children.remove(key)
-  unix.close_fd(key.parse_int()?)?
+  close_fd(key.parse_int() ?? -1)
   let output = bytes.concat(child.output).decode_lossy().trim()
-  let failure = reported(records.read_file(child.errors) ?? "")
-  child.errors.remove()?
+  let failure = reported(last_errors(child.errors))
+  close_fd(child.errors)
   let complete = json.decode(output) is Ok(_)
   match child.purpose {
+    Reading(request) => read_back(request, output)
     Listing(id) => if complete { send(id, "result", "{\"tools\":" + output + "}") } else { send_error(id, -32603, failure) }
+    Preparing(preparation) => prepared(preparation, output, failure)
     Tool(id) => if complete {
       send_text(id, output, false)
     } else if failure == UNKNOWN_TOOL {
@@ -331,16 +547,12 @@ proc finish(key: Str) -> Result[Unit, Error] {
     } else {
       send_text(id, failure, true)
     }
-    Owner(ran) => {
-      let receipt = owner_endpoint.settle(ran.endpoint, ran.command, output, failure)?
-      for waiter in ran.waiters { tell(waiter.peer, owner_endpoint.reply(waiter.id, receipt)?) }
-      Ok()
-    }
+    Owner(ran) => conclude(ran, output, failure)
   }
 }
 
 proc read_child(key: Str) -> Result[Unit, Error] {
-  let chunk = read_chunk(key.parse_int()?)
+  let chunk = read_chunk(key.parse_int() ?? -1)
   return Ok() when chunk == null
   return finish(key) when chunk.is_empty()
   children[key].output += [chunk]
@@ -365,16 +577,26 @@ proc release_ended_peers() {
 
 type Watch = {fd: Int, events: List[Str]}
 
-# Input and new connections wait while calls and connections use up what one poll can watch.
+# New connections wait while the server holds as many as it may.
 proc watched() -> Result[List[Watch], Error] {
   var watches = [Watch(fd: key.parse_int()?, events: ["readable"]) for key in children.keys()]
+  if input_open and !stopping { watches += [Watch(fd: 0, events: ["readable"])] }
   for {key, value: peer} in peers {
     let events = [@(if peer.ended { [] } else { ["readable"] }), @(if peer.output.is_empty() { [] } else { ["writable"] })]
     watches += [Watch(fd: key.parse_int()?, events:)] when events != []
   }
-  if input_open and !stopping and children.len() < CHILD_LIMIT { watches += [Watch(fd: 0, events: ["readable"])] }
   if peers.len() < PEER_LIMIT { watches += [Watch(fd: endpoint.listener, events: ["readable"]) for endpoint in endpoints.values()] }
-  Ok(watches[..POLL_LIMIT])
+  Ok(watches)
+}
+
+# One poll takes 64 descriptors; more of them are looked at in turns.
+proc ready_of(watches: List[Watch]) -> Result[List[Watch], Error] {
+  return unix.poll_fds(watches) when watches.len() <= POLL_LIMIT
+  var ready: List[Watch] = []
+  for turn in range((watches.len() + POLL_LIMIT - 1) / POLL_LIMIT) {
+    ready += unix.poll_fds(watches[turn * POLL_LIMIT..(turn + 1) * POLL_LIMIT], timeout: if turn == 0 { TURN } else { 0ms })?
+  }
+  Ok(ready)
 }
 
 proc serve_ready(fd: Int, events: List[Str]) -> Result[Unit, Error] {
@@ -395,32 +617,37 @@ proc serve_ready(fd: Int, events: List[Str]) -> Result[Unit, Error] {
 proc stop() {
   stopping = true
   input = b""
-  for endpoint in endpoints.values() { owner_endpoint.retire(endpoint)? }
+  for endpoint in endpoints.values() { let _ = owner_endpoint.retire(endpoint) }
 }
 
 proc close_all() {
   for {key} in peers { drop_peer(key) }
-  for endpoint in endpoints.values() { owner_endpoint.close(endpoint)? }
+  for endpoint in endpoints.values() { let _ = owner_endpoint.close(endpoint) }
+}
+
+proc prepare_repositories(repositories: List[Str]) -> Result[Unit, Error] {
+  return Ok() when !bridge_access.delegation_enabled(root)
+  for repository in repositories {
+    match prepare(path.absolute(fp"{repository}")?.display(), [], .Calls) {
+      Ok(_) => ()
+      Err(failure) => complain(f"Error: {failure.message}")
+    }
+  }
+  Ok()
 }
 
 proc serve(repositories: List[Str]) -> Result[Unit, Error] {
   unix.signal_setup(["INT", "TERM"])?
   defer { close_all() }
-  if bridge_access.delegation_enabled(root) {
-    for repository in repositories {
-      let _ = endpoint_for(repository) ?? { |failure|
-        complain(f"Error: {failure.message}")
-        break
-      }
-    }
-  }
+  prepare_repositories(repositories)?
   while true {
     take_requests()? when !stopping
+    if !stopping and !input_open and input.is_empty() { stop() }
+    start_waiting()?
     for {key} in peers { take_owner_requests(key)? }
     release_ended_peers()
-    if !stopping and !input_open and input.is_empty() { stop() }
-    return Ok() when stopping and children.is_empty()
-    let ready = unix.poll_fds(watched()?)?
+    return Ok() when stopping and children.is_empty() and waiting == []
+    let ready = ready_of(watched()?)?
     if unix.take_signals()? != [] and !stopping { stop() }
     for entry in ready { serve_ready(entry.fd, entry.events)? }
   }
@@ -443,11 +670,7 @@ proc main() -> Result[Unit, Error] {
   bridge_access.require_parent()?
   let repositories = repositories_of(args)?
   owner_id = records.uuid()?
-  tempdir directory {
-    scratch = directory
-    serve(repositories)?
-  }
-  Ok()
+  serve(repositories)
 }
 
 match main() {

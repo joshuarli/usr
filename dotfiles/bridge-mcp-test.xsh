@@ -15,25 +15,33 @@ const CASES = [
   "the-switch-is-read-at-every-call", "each-call-runs-the-current-source", "failures-carry-the-reported-message", "a-slow-call-blocks-nothing",
   "a-stopped-server-finishes-its-calls", "a-call-gets-its-owner-but-not-the-module-path", "an-owner-serves-only-its-jobs", "bad-owner-requests-are-refused",
   "a-command-runs-once", "a-crash-is-uncertain-only-after-admission", "a-new-server-never-replays", "owners-of-one-repository-count-up",
-  "the-owner-client-checks-its-flags", "native-sessions-only-observe-and-interrupt",
+  "the-owner-client-checks-its-flags", "native-sessions-only-observe-and-interrupt", "a-broken-journal-fails-only-its-command",
+  "a-held-generation-blocks-only-its-call", "a-lost-scratch-directory-is-not-missed", "every-request-gets-an-answer", "waiting-calls-delay-nothing-else",
+  "a-lost-client-loses-no-receipt",
 ]
 const TOOLS = ["worker_model_check", "worker_start", "worker_status", "worker_resume", "worker_steer", "worker_reply", "worker_handoff", "worker_cancel"]
-const CHILD = r"""import { appendFileSync, existsSync, readFileSync } from "node:fs"
+const CHILD = r"""import { appendFileSync, existsSync, fstatSync, readFileSync } from "node:fs"
 const control = process.env.BRIDGE_TEST_CONTROL
 const operation = process.argv[2], input = readFileSync(0, "utf8")
 const release = async (name) => { while (!existsSync(control + "/" + name)) await new Promise(resolve => setTimeout(resolve, 10)) }
 const fail = (text) => { process.stderr.write(text); process.exit(1) }
 appendFileSync(control + "/calls", operation + "\n")
+if (operation === "--bridge-read") {
+  const { jsonrpc, id, method, params } = JSON.parse(input)
+  console.log(JSON.stringify({ jsonrpc, id: JSON.stringify(id), method, params: { name: params?.name?.toWellFormed(), arguments: { cwd: params?.arguments.cwd } } }))
+  process.exit(0)
+}
 if (operation === "--bridge-schemas") {
   console.log(JSON.stringify([{ name: "fake", description: "A fake", inputSchema: { type: "object" } }]))
 } else if (operation === "--bridge-dispatch") {
-  const { name, arguments: given } = JSON.parse(input)
+  const { name, arguments: given } = JSON.parse(input).params
   if (name === "slow") await release("slow")
   if (name === "fail") fail("a warning\nsubagent-bridge: Error: first line\nsecond line\n")
   if (name === "silent") fail("")
   if (name === "absent") fail("subagent-bridge: Error: Unknown tool\n")
-  console.log(JSON.stringify({ name, given, owner: process.env.USR_BRIDGE_OWNER_ID ?? null, generation: process.env.USR_BRIDGE_OWNER_GENERATION ?? null,
-    modules: process.env.XSH_MODULE_PATH ?? null }))
+  console.log(JSON.stringify({ name, given: JSON.stringify(given), owner: process.env.USR_BRIDGE_OWNER_ID ?? null, generation: process.env.USR_BRIDGE_OWNER_GENERATION ?? null,
+    modules: process.env.XSH_MODULE_PATH ?? null,
+    exposed: [1, 2].map(fd => fstatSync(fd)).filter(found => (found.mode & 0o077) !== 0).length }))
 } else {
   const effect = JSON.parse(input), crash = effect.text ?? ""
   if (crash === "crash before") fail("subagent-bridge: Error: lost\n")
@@ -72,7 +80,7 @@ proc new_repository() -> Result[Repository, Error] {
   Ok(Repository(root:, lane:, directory: fp"{root}/.work/worker-bridge", base: bridge_checkout.git(lane, ["rev-parse", "HEAD"])?))
 }
 
-proc serve(checkout: Path, argv: List[Str] = [], extra: Map[Str] = {}, dir: Path = temp) -> Result[Server, Error] {
+proc serve(checkout: Path, argv: List[Str] = [], extra: Map[Str] = {}, dir: Path = temp, out: Path? = null) -> Result[Server, Error] {
   let home = fresh("server")
   home.mkdir()?
   let pipe = fp"{home}/in"
@@ -80,11 +88,11 @@ proc serve(checkout: Path, argv: List[Str] = [], extra: Map[Str] = {}, dir: Path
   let reader = unix.open_fd(pipe, nonblock: true)?
   defer { unix.close_fd(reader)? }
   let input = unix.open_fd(pipe, write: true)?
-  let given: Map[Str] = {BRIDGE_TEST_CONTROL: home.display(), ...extra}
+  let given: Map[Str] = {BRIDGE_TEST_CONTROL: home.display(), GIT_CEILING_DIRECTORIES: temp.parent().display(), ...extra}
   let values: Map[Bytes] = {key: bytes.from_text(value) for {key, value} in given}
   let unset = [word for name in bridge_checkout.MARKERS if name not in extra for word in ["-u", name]]
   let child = spawn process.command_argv("/usr/bin/env", ["/usr/bin/env", @unset, bridge_checkout.launcher(checkout), "mcp", @argv],
-                                          cwd: dir, env: values, stdin: pipe, stdout: fp"{home}/out", stderr: fp"{home}/err")?
+                                          cwd: dir, env: values, stdin: pipe, stdout: out ?? fp"{home}/out", stderr: fp"{home}/err")?
   Ok(Server(child:, input:, home:))
 }
 
@@ -174,11 +182,13 @@ proc wait_for(label: Str, location: Path, text: Str) -> Result[Unit, Error] {
   xsh_test.has(label, text_of(location)?, text)
 }
 
-proc owner_id_of(server: Server, repository: Repository) -> Result[Str, Error] {
-  let _ = request(server, 1, "ping")?
-  let found = owners(repository)?
-  xsh_test.same_int("owners", found.len(), 1)?
-  Ok(found[0])
+proc opened(repository: Repository, count: Int) -> Result[List[Str], Error] {
+  for _ in range(1000) {
+    let found = owners(repository)?
+    return Ok(found) when found.len() >= count
+    time.sleep(10ms)?
+  }
+  Err(xsh_test.TestError.Failed(f"fewer than {count} owners in {repository.directory}"))
 }
 
 proc owner(checkout: Path, repository: Repository, id: Str, argv: List[Str], extra: Map[Str] = {}) -> Result[xsh_test.Run, Error] {
@@ -232,10 +242,10 @@ proc write_session(repository: Repository, digit: Int, owner: Any) -> Result[Str
   Ok(id)
 }
 
-proc owned() -> Result[Owned, Error] {
+proc owned(out: Path? = null) -> Result[Owned, Error] {
   let repository = new_repository()?
-  let server = serve(faked, ["--repo", repository.root.display()])?
-  let id = owner_id_of(server, repository)?
+  let server = serve(faked, ["--repo", repository.root.display()], out:)?
+  let id = opened(repository, 1)?[0]
   let job = write_session(repository, 1, {owner_id: id, owner_generation: 1})?
   let ran = owner(faked, repository, id, ["jobs"])?
   let listed = json.decode(ran.out)?.require(List[Any])?
@@ -355,7 +365,7 @@ proc a_stopped_server_finishes_its_calls() -> Result[Unit, Error] {
   for signalled in [true, false] {
     let repository = new_repository()?
     let server = serve(faked, ["--repo", repository.root.display()])?
-    let id = owner_id_of(server, repository)?
+    let id = opened(repository, 1)?[0]
     ask(server, 2, "tools/call", {name: "slow"})?
     wait_for("dispatch", fp"{server.home}/calls", "dispatch")?
     if signalled { xsh_test.send_signal(server.child.pid, "TERM")? }
@@ -378,9 +388,12 @@ proc a_stopped_server_finishes_its_calls() -> Result[Unit, Error] {
 proc a_call_gets_its_owner_but_not_the_module_path() -> Result[Unit, Error] {
   let repository = new_repository()?
   let server = serve(faked)?
-  let foreign = works("foreign", call(server, 1, "quick", {cwd: "/no-worktree"})?)?
-  xsh_test.same("no owner", json.encode(json.get(foreign, ["owner"])?)?, "null")?
-  let seen = works("owned", call(server, 2, "quick", {cwd: repository.lane.display()})?)?
+  for given in [{cwd: "/no-worktree"}, {}] {
+    serial += 1
+    let foreign = works("foreign", call(server, serial, "quick", given)?)?
+    xsh_test.same("no owner", json.encode(json.get(foreign, ["owner"])?)?, "null")?
+  }
+  let seen = works("owned", call(server, 1, "quick", {cwd: repository.lane.display()})?)?
   let id = owners(repository)?[0]
   xsh_test.same("owner", json.get(seen, ["owner"])?.require(Str)?, id)?
   xsh_test.same("generation", json.get(seen, ["generation"])?.require(Str)?, "1")?
@@ -441,12 +454,24 @@ proc an_owner_serves_only_its_jobs() -> Result[Unit, Error] {
   leave(owned.server)
 }
 
+proc connect(owned: Owned) -> Result[Int, Error] {
+  unix.connect_stream(owner_directory(owned.repository) / f"{owned.id}.sock", 5s)
+}
+
+proc received(fd: Int) -> Result[Str, Error] {
+  xsh_test.expect(unix.poll_fds([{fd, events: ["readable"]}], timeout: 10s)? != [], "no answer")?
+  unix.read_fd(fd, 65536)?.utf8()
+}
+
 proc raw(owned: Owned, line: Str) -> Result[Str, Error] {
-  let fd = unix.connect_stream(owner_directory(owned.repository) / f"{owned.id}.sock", 5s)?
+  let fd = connect(owned)?
   defer { unix.close_fd(fd)? }
   unix.write_all_fd(fd, bytes.from_text(line + "\n"))?
-  xsh_test.expect(unix.poll_fds([{fd, events: ["readable"]}], timeout: 10s)? != [], "no answer")?
-  Ok(unix.read_fd(fd, 65536)?.utf8()?)
+  received(fd)
+}
+
+pure steer(owned: Owned, id: Str, note: Str) -> Result[Str, Error] {
+  json.encode({jsonrpc: "2.0", id: 1, method: "steer", params: {target: owned.target, command_id: id, note}})
 }
 
 proc bad_owner_requests_are_refused() -> Result[Unit, Error] {
@@ -520,7 +545,7 @@ proc a_new_server_never_replays() -> Result[Unit, Error] {
 
   let server = serve(faked, ["--repo", owned.repository.root.display()])?
   let _ = request(server, 1, "ping")?
-  let id = [found for found in owners(owned.repository)? if found != owned.id][0]
+  let id = [found for found in opened(owned.repository, 2)? if found != owned.id][0]
   let next = {...owned, server, id}
   xsh_test.has("hello", receipt(next, ["hello"])?, "\"owner_generation\":2")?
   xsh_test.same("lost", receipt(next, ["command", "--command", "lost"])?, uncertain("lost"))?
@@ -541,7 +566,7 @@ proc count_up() -> Result[Unit, Error] {
   let repository = new_repository()?
   let servers = [serve(faked, ["--repo", repository.root.display()])? for _ in range(6)]
   for server in servers { let _ = request(server, 1, "ping")? }
-  let generations = [json.get(json.read(owner_directory(repository) / f"{id}.json")?, ["owner_generation"])?.require(Int)? for id in owners(repository)?]
+  let generations = [json.get(json.read(owner_directory(repository) / f"{id}.json")?, ["owner_generation"])?.require(Int)? for id in opened(repository, 6)?]
   xsh_test.same("generations", [f"{generation}" for generation in generations |> sort()].join(" "), "1 2 3 4 5 6")?
   for server in servers { leave(server)? }
   Ok()
@@ -591,6 +616,150 @@ proc native_sessions_only_observe_and_interrupt() -> Result[Unit, Error] {
   leave(owned.server)
 }
 
+proc a_broken_journal_fails_only_its_command() -> Result[Unit, Error] {
+  let owned = owned()?
+  let other = new_repository()?
+  let _ = works("other repository", call(owned.server, 2, "quick", {cwd: other.lane.display()})?)?
+  let neighbour = {...owned, repository: other, id: opened(other, 1)?[0]}
+  ask(owned.server, 3, "tools/call", {name: "slow"})?
+  let journal = owner_directory(owned.repository) / owned.id / "commands.jsonl"
+  let effects = fp"{owned.server.home}/effects"
+
+  journal.mkdir()?
+  xsh_test.has("unreadable", raw(owned, steer(owned, "unreadable", "text")?)?, "\"code\":-32603")?
+  xsh_test.has("unreadable", receipt(neighbour, ["hello"])?, neighbour.id)?
+  journal.remove()?
+  journal.parent().chmod(0o500)?
+  let refused = raw(owned, steer(owned, "unwritable", "text")?)?
+  xsh_test.has("unwritable", refused, "\"code\":-32603")?
+  xsh_test.has("unwritable", refused, "unwritable")?
+  journal.parent().chmod(0o700)?
+  xsh_test.same("no effect", text_of(effects)?, "")?
+  xsh_test.same("repaired", commanded(owned, "steer", "repaired", "text")?, accepted("repaired"))?
+
+  let client = connect(owned)?
+  defer { unix.close_fd(client)? }
+  unix.write_all_fd(client, bytes.from_text(steer(owned, "removed", "wait")? + "\n"))?
+  wait_for("effect", effects, "removed")?
+  owned.repository.directory.remove()?
+  fp"{owned.server.home}/effect".write("")?
+  let lost = received(client)?
+  xsh_test.has("removed", lost, "\"code\":-32603")?
+  xsh_test.has("the receipt is still told", lost, "\\\"receipt\\\":\\\"accepted\\\"")?
+  xsh_test.has("the receipt is still told", text_of(fp"{owned.server.home}/err")?, "\"receipt\":\"accepted\"")?
+  unix.write_all_fd(client, bytes.from_text(steer(owned, "later", "text")? + "\n"))?
+  xsh_test.has("later", received(client)?, "\"id\":1")?
+  xsh_test.has("neighbour", receipt(neighbour, ["hello"])?, neighbour.id)?
+  fp"{owned.server.home}/slow".write("")?
+  let _ = works("slow", reply(owned.server, 3)?)?
+  leave(owned.server)
+}
+
+proc a_held_generation_blocks_only_its_call() -> Result[Unit, Error] {
+  let repository = new_repository()?
+  let lock = owner_directory(repository) / "generation.lock"
+  lock.mkdir()?
+  let server = serve(faked)?
+  ask(server, 1, "tools/call", {name: "quick", arguments: {cwd: repository.lane.display()}})?
+  let _ = works("another call", call(server, 2, "quick", {cwd: temp.display()})?)?
+  let _ = request(server, 3, "ping")?
+  xsh_test.expect(answered(server, 1)? == null, "the call did not wait for the lock")?
+  fs.set_times(lock, mtime_sec: 946684800)?
+  xsh_test.same("generation", json.get(works("abandoned lock", reply(server, 1)?)?, ["generation"])?.require(Str)?, "1")?
+  xsh_test.expect(!lock.exists()?, "the lock is still there")?
+
+  let second = serve(faked)?
+  with _held = fs.lock(owner_directory(repository) / "generation.flock", mode: 0o600)? {
+    ask(second, 1, "tools/call", {name: "quick", arguments: {cwd: repository.lane.display()}})?
+    let _ = request(second, 2, "ping")?
+    xsh_test.expect(answered(second, 1)? == null, "the call did not wait for the other owner")?
+  }?
+  xsh_test.same("generation", json.get(works("released lock", reply(second, 1)?)?, ["generation"])?.require(Str)?, "2")?
+  leave(second)?
+  leave(server)
+}
+
+proc a_lost_scratch_directory_is_not_missed() -> Result[Unit, Error] {
+  let place = fresh("scratch")
+  place.mkdir()?
+  let repository = new_repository()?
+  let server = serve(faked, ["--repo", repository.root.display()], {TMPDIR: place.display()})?
+  let _ = opened(repository, 1)?
+  ask(server, 1, "tools/call", {name: "slow"})?
+  wait_for("slow", fp"{server.home}/calls", "--bridge-dispatch")?
+  xsh_test.same_int("files a cleaner could remove", [entry for entry in fs.children(place)?].len(), 0)?
+  place.remove()?
+  fp"{server.home}/slow".write("")?
+  let _ = works("slow", reply(server, 1)?)?
+  let seen = works("next", call(server, 2, "quick", {cwd: repository.lane.display()})?)?
+  xsh_test.same("files others can read", json.encode(json.get(seen, ["exposed"])?)?, "0")?
+  leave(server)
+}
+
+proc told(server: Server, id: Str) -> Result[Str, Error] {
+  for _ in range(500) {
+    for line in text_of(fp"{server.home}/out")?.split("\n") { return Ok(line) when line.starts_with("{\"jsonrpc\":\"2.0\",\"id\":" + id + ",") and line.ends_with("}") }
+    time.sleep(20ms)?
+  }
+  Err(xsh_test.TestError.Failed(f"no reply to {id}: {text_of(fp"{server.home}/err")?}"))
+}
+
+# XSH's JSON reader refuses all of these except the last; a JavaScript client can send each of them.
+proc every_request_gets_an_answer() -> Result[Unit, Error] {
+  let nested = "[".repeat(300)? + "]".repeat(300)?
+  let values = ["\"cut \\ud83d\"", "1e400", "12345678901234567890", nested, "1, \"note\": 2", "\"\\u0000\""]
+  for checkout in [real, faked] {
+    let server = serve(checkout)?
+    for index in range(values.len()) {
+      send(server, "{\"jsonrpc\":\"2.0\",\"id\":" + f"{index}" + ",\"method\":\"tools/call\",\"params\":{\"name\":\"worker_status\",\"arguments\":{\"cwd\":\"/no-worktree\",\"note\":" + values[index] + "}}}")?
+      xsh_test.has(values[index], told(server, f"{index}")?, "\"content\"")?
+    }
+    send(server, r"""{"jsonrpc":"2.0","id":"\ud83d","method":"ping"}""")?
+    let _ = told(server, "\"\\ud83d\"")?
+    send(server, r"""{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"\ud83d","arguments":"none"}}""")?
+    let _ = told(server, "8")?
+    send(server, r"""{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"worker_status","arguments":{"cwd":"a\u0000b"}}}""")?
+    let _ = told(server, "7")?
+    if checkout == faked { xsh_test.has("the text arrives as it was sent", told(server, "0")?, "cut \\\\\\\\ud83d")? }
+    leave(server)?
+    xsh_test.same("stderr", text_of(fp"{server.home}/err")?, "")?
+  }
+  Ok()
+}
+
+proc waiting_calls_delay_nothing_else() -> Result[Unit, Error] {
+  let owned = owned()?
+  let server = owned.server
+  for id in range(100, 140) { ask(server, id, "tools/call", {name: "slow"})? }
+  let _ = request(server, 2, "ping")?
+  let _ = works("cancel", call(server, 3, "worker_cancel")?)?
+  xsh_test.same("steer", commanded(owned, "steer", "busy", "text")?, accepted("busy"))?
+  let idle = [connect(owned)? for _ in range(40)]
+  defer { for fd in idle { unix.close_fd(fd)? } }
+  xsh_test.has("hello", receipt(owned, ["hello"])?, owned.id)?
+  fp"{server.home}/slow".write("")?
+  for id in range(100, 140) { let _ = works(f"{id}", reply(server, id)?)? }
+  leave(server)
+}
+
+proc a_lost_client_loses_no_receipt() -> Result[Unit, Error] {
+  let out = fresh("out")
+  fs.mkfifo(out, 0o600)?
+  let reader = unix.open_fd(out, nonblock: true)?
+  let owned = owned(out)?
+  let client = connect(owned)?
+  defer { unix.close_fd(client)? }
+  unix.write_all_fd(client, bytes.from_text(steer(owned, "last", "wait")? + "\n"))?
+  wait_for("effect", fp"{owned.server.home}/effects", "last")?
+  unix.close_fd(reader)?
+  ask(owned.server, 1, "ping")?
+  wait_for("lost reply", fp"{owned.server.home}/err", "a reply was lost")?
+  fp"{owned.server.home}/effect".write("")?
+  xsh_test.has("receipt", received(client)?, "\"receipt\":\"accepted\"")?
+  finished("exit", owned.server)?
+  unix.close_fd(owned.server.input)
+}
+
 proc run_case(name: Str) -> Result[Unit, Error] {
   match name {
     "the-server-answers-the-mcp-handshake" => the_server_answers_the_mcp_handshake()
@@ -611,6 +780,12 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "owners-of-one-repository-count-up" => owners_of_one_repository_count_up()
     "the-owner-client-checks-its-flags" => the_owner_client_checks_its_flags()
     "native-sessions-only-observe-and-interrupt" => native_sessions_only_observe_and_interrupt()
+    "a-broken-journal-fails-only-its-command" => a_broken_journal_fails_only_its_command()
+    "a-held-generation-blocks-only-its-call" => a_held_generation_blocks_only_its_call()
+    "a-lost-scratch-directory-is-not-missed" => a_lost_scratch_directory_is_not_missed()
+    "every-request-gets-an-answer" => every_request_gets_an_answer()
+    "waiting-calls-delay-nothing-else" => waiting_calls_delay_nothing_else()
+    "a-lost-client-loses-no-receipt" => a_lost_client_loses_no_receipt()
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
   }
 }
