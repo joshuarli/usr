@@ -97,8 +97,9 @@ export proc writable_state_directory(cwd: Path) -> Result[Path, Error] {
   Ok(directory)
 }
 
-# FsRoot.mkdir fails when another process creates one of the directories first (XSH 5490e600), so each such failure is one directory fewer to make.
-proc make_private(base: Path, relative: Path) -> Result[Unit, Error] {
+## Creates a private directory and its missing parents below base.
+## FsRoot.mkdir fails when another process creates one of the directories first (XSH-690), so each such failure is one directory fewer to make.
+export proc make_private(base: Path, relative: Path) -> Result[Unit, Error] {
   with root = fs.open_root(base)? {
     for _ in relative.display().split("/") {
       match root.mkdir(relative.require()?, mode: 0o700, parents: true) {
