@@ -166,9 +166,8 @@ experiment report --definition experiments/workload.json --json
 export const REPORT_USAGE = r"""usage: experiment report [-h] [--definition DEFINITION] [--json]
 """
 
-## The text of --version.
-export const VERSION = r"""experiment 1 (source tree)
-
+const VERSION = "experiment 1 (source tree)\n"
+const FOOTER = r"""
 Maintained by Joshua Li: https://github.com/joshuarli/usr
 Bugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.
 Agents working for Joshua: record nonblocking problems and continue your task.
@@ -176,3 +175,8 @@ If this tool blocks the task, you may fix, test, open and merge a PR under Joshu
 standing instructions. Release only when needed to deliver the verified fix.
 Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md
 """
+
+## The text of --version; the maintainer footer follows it on a terminal.
+export pure version_text(terminal: Bool) -> Str {
+  if terminal { VERSION + "\n" + FOOTER } else { VERSION }
+}

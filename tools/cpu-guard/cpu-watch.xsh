@@ -26,6 +26,7 @@ positional arguments:
 
 options:
   -h, --help     show this help message and exit
+  --version      print the name and version
   --cores N      host core count for scaling thresholds (default: the host's)
   --interval S   expected seconds since the previous sample (default: 60)
   --kill         stop `act` findings (orphans only); report-only without it

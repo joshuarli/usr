@@ -13,6 +13,7 @@ case "$self" in
     *) here=. ;;
 esac
 root=$here/../../../..
+[ "$*" != --version ] || exec /bin/sh "$root/tools/repo-commands/version.sh" codex-api
 host=$(uname -sm)
 case "$host" in
     Darwin\ arm64) triple=aarch64-apple-darwin ;;
