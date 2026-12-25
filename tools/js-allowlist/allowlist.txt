@@ -124,15 +124,8 @@ tools/pi/codex-api-interactive-child-guard.mjs
 tools/pi/codex-api-interactive-guard.mjs
 tools/pi/codex-api-interactive.mjs
 tools/pi/codex-api.mjs
-tools/pi/test_codex_api_interactive_runtime.mjs
-tools/pi/test_codex_api_runtime.mjs
-tools/pi/test_provider_protocols.mjs
-tools/pi/test_provider_switches.mjs
-tools/pi/test_runtime_protocol.mjs
-tools/pi/test_sdk_protocol.mjs
 tools/pi/tests/fixtures/tui-cold-start.mjs
 tools/pi/tests/fixtures/tui-transport.mjs
-tools/pi/verify-extensions.mjs
 
 # host: extensions that Pi loads
 dotfiles/base/.pi/agent/extensions/agent-mail.js
@@ -153,6 +146,9 @@ tools/pi/extension-host.mjs
 # host: holds a Pi SDK session for an XSH parent, and keeps a fixture's fetch on loopback; XSH holds the model, workloads and expectations
 tools/pi/loopback-only.mjs
 tools/pi/sdk-host.mjs
+
+# host: reaches into the sessions that codex-api.mjs opens, for its XSH tests
+tools/pi/codex-api-fixture.mjs
 
 # host: page script the skill tells an agent to evaluate in a browser
 dotfiles/base/.agents/skills/refactor-dashboard-ui/references/text-fit.js

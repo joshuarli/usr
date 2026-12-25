@@ -49,8 +49,8 @@ export proc send(host: Host, id: Int, op: Str, fields: Map[Any]) -> Result[Unit,
   unix.write_all_fd(host.input, bytes.from_text(json.encode(request)? + "\n"))
 }
 
-## Starts the host for a runtime directory, its FIFOs and log in dir, with overlay added to the environment. With offline it and its Node children reach only loopback addresses. With clean the environment is exactly overlay instead of inheriting the rest.
-export proc start(root: Path, runtime: Path, dir: Path, overlay: Map[Str], offline: Bool = true, clean: Bool = false) -> Result[Host, Error] {
+## Starts the host for a runtime directory, its FIFOs and log in dir, with overlay added to the environment. With offline it and its Node children reach only loopback addresses. The names in drop are removed from the inherited environment, and with clean none of it is inherited.
+export proc start(root: Path, runtime: Path, dir: Path, overlay: Map[Str], offline: Bool = true, drop: List[Str] = [], clean: Bool = false) -> Result[Host, Error] {
   let requests = dir / "host.in"
   let replies = dir / "host.out"
   fs.mkfifo(requests, 0o600)?
@@ -60,11 +60,18 @@ export proc start(root: Path, runtime: Path, dir: Path, overlay: Map[Str], offli
   let reader = unix.open_fd(requests, nonblock: true)?
   defer { unix.close_fd(reader)? }
   let input = unix.open_fd(requests, write: true)?
-  var variables = {key: bytes.from_text(value) for {key, value} in overlay}
+  var variables: Map[Bytes] = {}
+  if !clean and drop.len() > 0 {
+    for entry in env.entries()? {
+      let name = entry.name.utf8()?
+      if name not in drop { variables[name] = entry.value }
+    }
+  }
+  for {key, value} in overlay { variables[key] = bytes.from_text(value) }
   if offline { variables["NODE_OPTIONS"] = bytes.from_text(f"--import {root}/tools/pi/loopback-only.mjs") }
   let log = dir / "host.log"
   let child = spawn process.command_argv("node", ["node", f"{root}/tools/pi/sdk-host.mjs", runtime.display()],
-                                         env: variables, stdin: requests, stdout: replies, stderr: log, env_clear: clean)?
+                                         env: variables, stdin: requests, stdout: replies, stderr: log, env_clear: clean or drop.len() > 0)?
   let host = Host(child: child, input: input, output: output, listener: net.listen("127.0.0.1", 0)?, log: log)
   let limit = time.monotonic()? + 60 * SECOND
   while time.monotonic()? < limit {
@@ -146,6 +153,15 @@ export proc answer(request: Request, step: Step, turn: Int) -> Result[Unit, Erro
   let finish = if asked.len() == 0 { "stop" } else { "tool_calls" }
   let body = bytes.from_text(chunk(model, said, null)? + chunk(model, {}, finish)? + "data: [DONE]\n\n")
   request.conn.send(bytes.from_text(f"HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\ncontent-length: {body.len()}\r\nconnection: close\r\n\r\n"), timeout: 10s)?
+  request.conn.send(body, timeout: 30s)?
+  request.conn.close()?
+  Ok()
+}
+
+## Sends text as a complete HTTP 200 response with content_type and closes the connection.
+export proc respond(request: Request, content_type: Str, text: Str) -> Result[Unit, Error] {
+  let body = bytes.from_text(text)
+  request.conn.send(bytes.from_text(f"HTTP/1.1 200 OK\r\ncontent-type: {content_type}\r\ncontent-length: {body.len()}\r\nconnection: close\r\n\r\n"), timeout: 10s)?
   request.conn.send(body, timeout: 30s)?
   request.conn.close()?
   Ok()
