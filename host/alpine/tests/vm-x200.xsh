@@ -145,11 +145,11 @@ proc enter_as_josh(rig: guest.Rig) -> Result[Str, Error] {
 }
 
 # Type COMMAND and say whether it ended well.
-proc type_command(rig: guest.Rig, command: Str, minutes: Int) -> Result[Bool, Error] {
+proc type_command(rig: guest.Rig, command: Str, minutes: Int, answers: List[Answer] = []) -> Result[Bool, Error] {
   let started = time.monotonic()?
   let offset = said(rig)?
   guest.send(rig, f"{command}; echo EN\"\"DED=$?.")?
-  let good = converse(rig, offset, [doas()], ["ENDED=0.", "ENDED="], minutes)? == 0
+  let good = converse(rig, offset, answers + [doas()], ["ENDED=0.", "ENDED="], minutes)? == 0
   say(f"{seconds_since(started)?}s, {if good { "ok" } else { "FAILED" }}: {command}")?
   Ok(good)
 }
@@ -264,7 +264,9 @@ proc provision(test: Test) -> Result[Unit, Error] {
   if "invalid opcode" in transcript { return Err(failed("a program used an instruction that this processor lacks")) }
   let _ = converse(rig, offset + before.count_chars(), [], ["homevm login:"], 15)?
   let _ = enter_as_josh(rig)?
-  if !type_command(rig, f"{setup_command(test)} > /tmp/setup.log 2>&1", 60)? { return Err(failed("the repeated setup failed")) }
+  # With its messages in a file, setup.sh asks nothing, and the installer asks for the type.
+  let mode = Answer(prompt: "home: install type, server or desktop: ", reply: f"{test.mode}")
+  if !type_command(rig, f"{setup_command(test)} > /tmp/setup.log 2>&1", 60, answers: [mode])? { return Err(failed("the repeated setup failed")) }
   if !type_command(rig, "cat /tmp/setup.log; grep -q 'Run: doas tailscale up --ssh' /tmp/setup.log && ! grep -E '^home: (added|regenerated|generated)' /tmp/setup.log", 2)? { return Err(failed("the repeated setup changed the system or did not say what is left to do")) }
   log_out(rig)?
   guest.login(rig)?
