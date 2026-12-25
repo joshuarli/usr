@@ -86,6 +86,37 @@ for arg in "$@"; do
 done
 exec "$REAL_GIT" "$@"
 """
+let branch_log_wrapper = """#!/bin/sh
+printf '%s\\n' "$*" >> "$SWEEP_GIT_LOG"
+for arg in "$@"; do
+  if [ "$arg" = fetch ] || [ "$arg" = ls-remote ]; then
+    echo "unexpected network git command: $*" >&2
+    exit 43
+  fi
+done
+exec "$REAL_GIT" "$@"
+"""
+let moving_branch_wrapper = """#!/bin/sh
+printf '%s\\n' "$*" >> "$SWEEP_GIT_LOG"
+for arg in "$@"; do
+  if [ "$arg" = fetch ] || [ "$arg" = ls-remote ]; then
+    echo "unexpected network git command: $*" >&2
+    exit 43
+  fi
+done
+case "$*" in
+*"for-each-ref"*"refs/heads/moving"*)
+  dir=
+  prev=
+  for arg in "$@"; do
+    if [ "$prev" = -C ]; then dir=$arg; fi
+    prev=$arg
+  done
+  "$REAL_GIT" -C "$dir" branch -f moving "$SWEEP_MOVING_OID"
+  ;;
+esac
+exec "$REAL_GIT" "$@"
+"""
 
 proc xsh_cache() -> Str {
   let given = env.get("SYNC_XSH_CACHE") ?? ""
@@ -586,6 +617,272 @@ proc gc_auto_zero_keeps_a_repository(s: Scratch) -> Result[Unit, Error] {
   Ok()
 }
 
+proc git_out(args: List[Str], dir: Path = source) -> Str {
+  xsh_test.exec(["git"] + args, dir)?.out.trim()
+}
+
+proc has_branch(repo: Path, name: Str) -> Bool {
+  xsh_test.exec(["git", "-C", repo.display(), "show-ref", "--verify", "--quiet", f"refs/heads/{name}"], source)?.code == 0
+}
+
+proc seed_origin(s: Scratch, name: Str) -> Path {
+  let origin = fp"{s.home}/{name}.git"
+  let seed = fp"{s.home}/.{name}-seed"
+  git(["init", "-q", "--bare", "-b", "main", origin.display()])?
+  git(["init", "-q", "-b", "main", seed.display()])?
+  git(["-C", seed.display(), "-c", "user.name=t", "-c", "user.email=t@e", "commit", "-q", "--allow-empty", "-m", "initial"])?
+  git(["-C", seed.display(), "remote", "add", "origin", origin.display()])?
+  git(["-C", seed.display(), "push", "-q", "origin", "main"])?
+  git(["--git-dir", origin.display(), "symbolic-ref", "HEAD", "refs/heads/main"])?
+  origin
+}
+
+proc clone_of(s: Scratch, origin: Path, name: Str) -> Path {
+  let repo = fp"{s.home}/{name}"
+  git(["clone", "-q", "--no-local", origin.display(), repo.display()])?
+  git(["-C", repo.display(), "config", "user.name", "t"])?
+  git(["-C", repo.display(), "config", "user.email", "t@e"])?
+  repo
+}
+
+proc branch_vars(s: Scratch, log: Path, wrapper: Str = branch_log_wrapper) -> Map[Str] {
+  stub(fp"{s.tools}/git", wrapper)?
+  {GOCACHE: "off", REAL_GIT: process.which("git")?.display(), SWEEP_GIT_LOG: log.display()}
+}
+
+proc calls_of(log: Path) -> List[Str] {
+  if !log.exists()? { return [] }
+  log.read_text()?.lines()
+}
+
+proc planned_branches(output: Str) -> List[Str] {
+  let prefix = "Would delete merged local branch "
+  [line.split(" in ", 1)[0].byte_slice(prefix.byte_len()) for line in output.lines() if line.starts_with(prefix)]
+}
+
+proc deleted_branches(output: Str) -> List[Str] {
+  let prefix = "Deleted merged local branch "
+  [line.split(" in ", 1)[0].byte_slice(prefix.byte_len()) for line in output.lines() if line.starts_with(prefix)]
+}
+
+proc merged_branches_are_consolidated_before_gc(s: Scratch) -> Result[Unit, Error] {
+  let origin = seed_origin(s, "upstream")
+  let repo = clone_of(s, origin, "work")
+  git(["-C", repo.display(), "commit", "-q", "--allow-empty", "-m", "second"])?
+  let tip = git_out(["-C", repo.display(), "rev-parse", "HEAD"])
+  let parent = git_out(["-C", repo.display(), "rev-parse", "HEAD~1"])
+  git(["--git-dir", fp"{repo}/.git".display(), "update-ref", "refs/remotes/origin/main", tip])?
+  git(["-C", repo.display(), "branch", "merged-old", parent])?
+  git(["-C", repo.display(), "branch", "merged-tip", tip])?
+  git(["-C", repo.display(), "branch", "checked-out", tip])?
+  let lane = fp"{repo}/.work/wt/lane"
+  git(["-C", repo.display(), "worktree", "add", "-q", lane.display(), "checked-out"])?
+  git(["-C", repo.display(), "worktree", "lock", lane.display()])?
+  git(["-C", repo.display(), "checkout", "-q", "-b", "unmerged"])?
+  git(["-C", repo.display(), "commit", "-q", "--allow-empty", "-m", "unmerged work"])?
+  git(["-C", repo.display(), "checkout", "-q", "main"])?
+  let log = fp"{s.home}/git-log"
+  let vars = branch_vars(s, log)
+  let preview = run_sweep(s, ["--dry-run"], vars)?
+  xsh_test.same_int(preview.err, preview.code, 0)?
+  let expected = ["refs/heads/merged-old", "refs/heads/merged-tip"]
+  xsh_test.expect(planned_branches(preview.out) == expected,
+                  f"preview branches differ: {json.encode(planned_branches(preview.out)?)?} vs {json.encode(expected)?}")?
+  xsh_test.has("stdout", preview.out, f"Would run git gc in {repo}")?
+  for name in ["merged-old", "merged-tip", "checked-out", "unmerged", "main"] {
+    xsh_test.expect(has_branch(repo, name), f"dry run removed {name}")?
+  }
+  xsh_test.same_int("dry run deleted branches", [call for call in calls_of(log) if " branch -d " in call].len(), 0)?
+  log.write("")?
+  let applied = run_sweep(s, [], vars)?
+  xsh_test.same_int(applied.err, applied.code, 0)?
+  xsh_test.expect(deleted_branches(applied.out) == expected, "deleted branches differ")?
+  for name in ["merged-old", "merged-tip"] {
+    xsh_test.expect(!has_branch(repo, name), f"{name} was kept")?
+  }
+  for name in ["checked-out", "unmerged", "main"] {
+    xsh_test.expect(has_branch(repo, name), f"{name} was removed")?
+  }
+  let deletions = [call for call in calls_of(log) if " branch -d " in call]
+  xsh_test.same_int("batched deletions", deletions.len(), 1)?
+  xsh_test.same_int("gc runs", [call for call in calls_of(log) if " gc " in call and f"-C {repo.display()}" in call].len(), 1)?
+  xsh_test.expect([call for call in calls_of(log) if " fetch " in call].len() == 0, "a fetch was issued")?
+  Ok()
+}
+
+proc branch_consolidation_requires_matching_default_and_clean_state(s: Scratch) -> Result[Unit, Error] {
+  let origin = seed_origin(s, "upstream")
+  let repo = clone_of(s, origin, "work")
+  git(["-C", repo.display(), "commit", "-q", "--allow-empty", "-m", "second"])?
+  let tip = git_out(["-C", repo.display(), "rev-parse", "HEAD"])
+  let parent = git_out(["-C", repo.display(), "rev-parse", "HEAD~1"])
+  git(["--git-dir", fp"{repo}/.git".display(), "update-ref", "refs/remotes/origin/main", tip])?
+  git(["-C", repo.display(), "branch", "candidate", parent])?
+  let log = fp"{s.home}/git-log"
+  let vars = branch_vars(s, log)
+  let head = fp"{repo}/.git/refs/remotes/origin/HEAD"
+  let saved = head.read_text()?
+  head.remove()?
+  let missing = run_sweep(s, [], vars)?
+  xsh_test.same_int(missing.err, missing.code, 0)?
+  xsh_test.expect(has_branch(repo, "candidate"), "deleted without origin/HEAD")?
+  head.write(saved)?
+  git(["-C", repo.display(), "reset", "-q", "--hard", parent])?
+  let lagging = run_sweep(s, [], vars)?
+  xsh_test.same_int(lagging.err, lagging.code, 0)?
+  xsh_test.expect(has_branch(repo, "candidate"), "deleted with a lagging local main")?
+  git(["-C", repo.display(), "reset", "-q", "--hard", tip])?
+  let tracking = fp"{repo}/.git/refs/remotes/origin/main"
+  tracking.write(parent + "\n")?
+  let stale = run_sweep(s, [], vars)?
+  xsh_test.same_int(stale.err, stale.code, 0)?
+  xsh_test.expect(has_branch(repo, "candidate"), "deleted with a rewritten remote-tracking ref")?
+  tracking.write(tip + "\n")?
+  fp"{repo}/.git/shallow".write(tip + "\n")?
+  let shallow = run_sweep(s, [], vars)?
+  xsh_test.same_int(shallow.err, shallow.code, 0)?
+  xsh_test.expect(has_branch(repo, "candidate"), "deleted in a shallow repository")?
+  fp"{repo}/.git/shallow".remove()?
+  fp"{repo}/.git/MERGE_HEAD".write(tip + "\n")?
+  let merging = run_sweep(s, [], vars)?
+  xsh_test.same_int(merging.err, merging.code, 0)?
+  xsh_test.expect(has_branch(repo, "candidate"), "deleted during an active merge")?
+  fp"{repo}/.git/MERGE_HEAD".remove()?
+  git(["-C", repo.display(), "config", "gc.auto", "0"])?
+  let opted_out = run_sweep(s, [], vars)?
+  xsh_test.same_int(opted_out.err, opted_out.code, 0)?
+  xsh_test.expect(has_branch(repo, "candidate"), "deleted in an opted-out repository")?
+  xsh_test.has("stdout", opted_out.out, f"Skip {repo}: gc.auto=0")?
+  git(["-C", repo.display(), "config", "--unset", "gc.auto"])?
+  let clean = run_sweep(s, [], vars)?
+  xsh_test.same_int(clean.err, clean.code, 0)?
+  xsh_test.expect(!has_branch(repo, "candidate"), "the eligible branch was not deleted")?
+  Ok()
+}
+
+proc branch_consolidation_honors_upstream_and_concurrent_changes(s: Scratch) -> Result[Unit, Error] {
+  let origin = seed_origin(s, "upstream")
+  let repo = clone_of(s, origin, "work")
+  git(["-C", repo.display(), "commit", "-q", "--allow-empty", "-m", "second"])?
+  let tip = git_out(["-C", repo.display(), "rev-parse", "HEAD"])
+  let initial = git_out(["-C", repo.display(), "rev-parse", "main~1"])
+  git(["--git-dir", fp"{repo}/.git".display(), "update-ref", "refs/remotes/origin/main", tip])?
+  git(["--git-dir", fp"{repo}/.git".display(), "update-ref", "refs/remotes/origin/other", initial])?
+  git(["-C", repo.display(), "branch", "upstream-protected", tip])?
+  git(["-C", repo.display(), "config", "branch.upstream-protected.remote", "origin"])?
+  git(["-C", repo.display(), "config", "branch.upstream-protected.merge", "refs/heads/other"])?
+  git(["-C", repo.display(), "branch", "moving", tip])?
+  git(["-C", repo.display(), "branch", "steady", tip])?
+  git(["-C", repo.display(), "branch", "gone-upstream", tip])?
+  git(["-C", repo.display(), "config", "branch.gone-upstream.remote", "origin"])?
+  git(["-C", repo.display(), "config", "branch.gone-upstream.merge", "refs/heads/deleted"])?
+  let log = fp"{s.home}/git-log"
+  let vars = with_vars(branch_vars(s, log), {SWEEP_MOVING_OID: initial})
+  git(["-C", repo.display(), "checkout", "-q", "--detach", initial])?
+  let behind = run_sweep(s, ["--dry-run"], vars)?
+  xsh_test.same_int(behind.err, behind.code, 0)?
+  xsh_test.expect(planned_branches(behind.out) == [], f"planned a branch that HEAD does not contain: {behind.out}")?
+  git(["-C", repo.display(), "checkout", "-q", "main"])?
+  let preview = run_sweep(s, ["--dry-run"], vars)?
+  xsh_test.same_int(preview.err, preview.code, 0)?
+  xsh_test.expect(planned_branches(preview.out) == ["refs/heads/gone-upstream", "refs/heads/moving", "refs/heads/steady"],
+                  f"preview branches differ: {preview.out}")?
+  stub(fp"{s.tools}/git", moving_branch_wrapper)?
+  let result = run_sweep(s, [], vars)?
+  xsh_test.same_int(result.err, result.code, 0)?
+  xsh_test.expect(deleted_branches(result.out) == ["refs/heads/gone-upstream", "refs/heads/steady"], f"unexpected run: {result.out}")?
+  xsh_test.expect(has_branch(repo, "upstream-protected"), "deleted a branch ahead of its upstream")?
+  xsh_test.expect(has_branch(repo, "moving"), "deleted a branch whose tip moved during planning")?
+  xsh_test.expect(!has_branch(repo, "steady"), "the safe branch was not deleted")?
+  Ok()
+}
+
+proc branch_consolidation_survives_a_refused_batch(s: Scratch) -> Result[Unit, Error] {
+  let origin = seed_origin(s, "upstream")
+  let repo = clone_of(s, origin, "work")
+  git(["-C", repo.display(), "branch", "locked"])?
+  git(["-C", repo.display(), "branch", "steady"])?
+  let vars = branch_vars(s, fp"{s.home}/git-log")
+  fp"{repo}/.git/refs/heads/locked.lock".write("")?
+  let result = run_sweep(s, [], vars)?
+  xsh_test.same_int(result.err, result.code, 1)?
+  xsh_test.has("stderr", result.err, f"Skip {repo}: git branch -d refused")?
+  xsh_test.expect(has_branch(repo, "locked"), "deleted a branch git refused to delete")?
+  for name in ["locked", "steady"] {
+    xsh_test.expect(has_branch(repo, name) == (f"refs/heads/{name}" not in deleted_branches(result.out)), f"{name} is misreported: {result.out}")?
+  }
+  xsh_test.has("stdout", result.out, f"Ran git gc in {repo}")
+}
+
+proc branch_consolidation_covers_bare_detached_and_linked_worktrees(s: Scratch) -> Result[Unit, Error] {
+  let origin = seed_origin(s, "upstream")
+  let work = clone_of(s, origin, "work")
+  git(["-C", work.display(), "commit", "-q", "--allow-empty", "-m", "second"])?
+  let tip = git_out(["-C", work.display(), "rev-parse", "HEAD"])
+  let parent = git_out(["-C", work.display(), "rev-parse", "HEAD~1"])
+  git(["--git-dir", fp"{work}/.git".display(), "update-ref", "refs/remotes/origin/main", tip])?
+  git(["-C", work.display(), "branch", "old", parent])?
+  git(["-C", work.display(), "checkout", "-q", "--detach"])?
+  let lane = fp"{work}/.work/wt/lane"
+  git(["-C", work.display(), "worktree", "add", "-q", "--detach", lane.display()])?
+  let bare = fp"{s.home}/bare.git"
+  git(["clone", "-q", "--bare", "--no-local", origin.display(), bare.display()])?
+  git(["--git-dir", bare.display(), "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main"])?
+  git(["--git-dir", bare.display(), "update-ref", "refs/remotes/origin/main", "refs/heads/main"])?
+  git(["--git-dir", bare.display(), "branch", "old", "main"])?
+  let log = fp"{s.home}/git-log"
+  let vars = branch_vars(s, log)
+  let preview = run_sweep(s, ["--dry-run"], vars)?
+  xsh_test.same_int(preview.err, preview.code, 0)?
+  xsh_test.expect((planned_branches(preview.out) |> sort-by .) ==
+                  ["refs/heads/old", "refs/heads/old"],
+                  f"preview branches differ: {json.encode(planned_branches(preview.out)?)?}")?
+  let applied = run_sweep(s, [], vars)?
+  xsh_test.same_int(applied.err, applied.code, 0)?
+  xsh_test.expect((deleted_branches(applied.out) |> sort-by .) == ["refs/heads/old", "refs/heads/old"], "deleted branches differ")?
+  let calls = calls_of(log)
+  xsh_test.same_int("one deletion batch per common directory", [call for call in calls if " branch -d " in call].len(), 2)?
+  xsh_test.same_int("one gc for linked worktrees",
+                    [call for call in calls if " gc " in call and (f"-C {work.display()}" in call or f"-C {lane.display()}" in call)].len(), 1)?
+  Ok()
+}
+
+pure planning_calls(calls: List[Str]) -> Int {
+  [call for call in calls if " branch -d " not in call and " gc " not in call and " config " not in call and
+   "refs/heads/merged-" not in call].len()
+}
+
+proc branch_consolidation_planning_is_constant_in_branch_count(s: Scratch) -> Result[Unit, Error] {
+  let origin = seed_origin(s, "upstream")
+  let repo = clone_of(s, origin, "work")
+  let log = fp"{s.home}/git-log"
+  let vars = branch_vars(s, log)
+  let plain = run_sweep(s, [], vars)?
+  xsh_test.same_int(plain.err, plain.code, 0)?
+  xsh_test.same_int("planning calls with only a default branch", [call for call in calls_of(log) if "for-each-ref" in call or "worktree" in call].len(), 0)?
+  log.write("")?
+  git(["-C", repo.display(), "branch", "merged-one"])?
+  git(["-C", repo.display(), "pack-refs", "--all"])?
+  let single = run_sweep(s, [], vars)?
+  xsh_test.same_int(single.err, single.code, 0)?
+  xsh_test.expect(deleted_branches(single.out) == ["refs/heads/merged-one"], "a packed branch was not deleted")?
+  let baseline = planning_calls(calls_of(log))
+  git(["-C", repo.display(), "commit", "-q", "--allow-empty", "-m", "second"])?
+  let tip = git_out(["-C", repo.display(), "rev-parse", "HEAD"])
+  git(["--git-dir", fp"{repo}/.git".display(), "update-ref", "refs/remotes/origin/main", tip])?
+  let _ = shell(f"cd '{repo}' && for i in $(seq -w 0 99); do git branch \"merged-$i\" '{tip}'; done")
+  log.write("")?
+  let heavy = run_sweep(s, [], vars)?
+  xsh_test.same_int(heavy.err, heavy.code, 0)?
+  xsh_test.same_int("100 branches removed", deleted_branches(heavy.out).len(), 100)?
+  let calls = calls_of(log)
+  let planning = planning_calls(calls)
+  let deletions = [call for call in calls if " branch -d " in call].len()
+  xsh_test.same_int("planning calls do not grow with branch count", planning, baseline)?
+  xsh_test.same_int("bounded deletion calls", deletions, 1)?
+  Ok()
+}
+
 proc run_case(name: Str) -> Result[Unit, Error] {
   let temp = fs.tempdir()?
   defer { temp.close()? }
@@ -604,6 +901,12 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "project-cleanup" => project_cleanup(s)
     "project-cleanup-finds-system-lsof-off-path" => project_cleanup_finds_system_lsof_off_path(s)
     "second-sweep-is-refused-while-one-holds-the-home" => second_sweep_is_refused_while_one_holds_the_home(s)
+    "merged-branches-are-consolidated-before-gc" => merged_branches_are_consolidated_before_gc(s)
+    "branch-consolidation-requires-matching-default-and-clean-state" => branch_consolidation_requires_matching_default_and_clean_state(s)
+    "branch-consolidation-honors-upstream-and-concurrent-changes" => branch_consolidation_honors_upstream_and_concurrent_changes(s)
+    "branch-consolidation-survives-a-refused-batch" => branch_consolidation_survives_a_refused_batch(s)
+    "branch-consolidation-covers-bare-detached-and-linked-worktrees" => branch_consolidation_covers_bare_detached_and_linked_worktrees(s)
+    "branch-consolidation-planning-is-constant-in-branch-count" => branch_consolidation_planning_is_constant_in_branch_count(s)
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
   }
 }
@@ -615,6 +918,9 @@ let cases = if args.len() > 0 { args } else {[
   "unreadable-enclosing-index-protects-nested-repositories", "go-build-cache-only",
   "interrupt-stops-package-cache-child", "interrupt-stops-git-gc-child", "project-cleanup",
   "project-cleanup-finds-system-lsof-off-path", "second-sweep-is-refused-while-one-holds-the-home",
+  "merged-branches-are-consolidated-before-gc", "branch-consolidation-requires-matching-default-and-clean-state",
+  "branch-consolidation-honors-upstream-and-concurrent-changes", "branch-consolidation-covers-bare-detached-and-linked-worktrees",
+  "branch-consolidation-planning-is-constant-in-branch-count", "branch-consolidation-survives-a-refused-batch",
 ]}
 var failures = 0
 for name in cases {

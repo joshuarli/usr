@@ -152,6 +152,40 @@ proc mismatch_and_foreign() -> Result[Unit, Error] {
   Ok(())
 }
 
+proc served_slowly() -> Result[Unit, Error] {
+  let tmp = fs.tempdir()?
+  defer { tmp.close()? }
+  let root = tmp.host_path()?
+  let listener = net.listen("127.0.0.1", 0)?
+  defer { let _ = listener.close() }
+  let directory = fp"{root}/download"
+  directory.mkdir()?
+  let dest = fp"{directory}/asset"
+  let printed = fp"{root}/printed"
+  let exe = xp.runtime()?.exe
+  let argv = [exe, f"{xp.source()?}/test_xsh_tools_grok.xsh", "--", f"http://127.0.0.1:{listener.port}/asset", dest.display()]
+  let child = spawn process.command_argv(exe, argv, env: {SYNC_XSH_OFFLINE_URLS: "", DL_COLOR: "never"}, stdin: p"/dev/null", stdout: printed, stderr: fp"{root}/err")?
+  let connection = listener.accept(timeout: 20s)?
+  let _ = connection.recv(65536, timeout: 10s)?
+  let half = "x".repeat(2097152)?
+  connection.send(bytes.from_text(f"HTTP/1.1 200 OK\r\nContent-Length: {half.byte_len() * 2}\r\nConnection: close\r\n\r\n{half}"), timeout: 10s)?
+  let deadline = time.now() + 20000
+  while "asset: 2 MiB received" not in (printed.read_text() ?? "") and time.now() < deadline { time.sleep(50ms) }
+  xp.has("progress before the body ends", printed.read_text()?, "asset: 2 MiB received")?
+  connection.send(bytes.from_text(half), timeout: 10s)?
+  connection.close()?
+  let done = process.wait_timeout([child], 20s)?
+  xp.expect(done != null, "the download did not end with its body")?
+  xp.same_int("downloaded size", fs.stat(dest)?.size, half.byte_len() * 2)
+}
+
+if args.len() == 2 {
+  let site = sync_locked.site(p".", p"lock", LINUX, p"ownership")?
+  sync_grok.download_reporting(site, args[0], Path(args[1]), interval: 200ms)?
+  exit 0
+}
+
+served_slowly()?
 journey()?
 mismatch_and_foreign()?
 unsigned_on_macos()?
