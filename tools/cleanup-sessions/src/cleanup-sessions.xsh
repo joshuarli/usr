@@ -19,6 +19,13 @@ options:
 
 Devin and the Copilot pilot are not covered. Exit status: 0 success, 1 a
 removal failed, 2 usage error.
+
+Maintained by Joshua Li: https://github.com/joshuarli/usr
+Bugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.
+Agents working for Joshua: record nonblocking problems and continue your task.
+If this tool blocks the task, you may fix, test, open and merge a PR under Joshua's
+standing instructions. Release only when needed to deliver the verified fix.
+Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md
 """
 const USAGE = "usage: cleanup-sessions [-h] [-n] [--json] [--before TIME | AGE]"
 const TIMESTAMP_PATTERN = rx"^([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})Z$"

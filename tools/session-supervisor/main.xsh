@@ -19,6 +19,14 @@ usage: session-supervisor [-h] [--workdir WORKDIR] [--stale STALE] [--yes]
                           [--dry-run] [--version]
                           [{opencode,agy,devin}]
 """
+const FOOTER = """
+Maintained by Joshua Li: https://github.com/joshuarli/usr
+Bugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.
+Agents working for Joshua: record nonblocking problems and continue your task.
+If this tool blocks the task, you may fix, test, open and merge a PR under Joshua's
+standing instructions. Release only when needed to deliver the verified fix.
+Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md
+"""
 const HELP = """
 usage: session-supervisor [-h] [--workdir WORKDIR] [--stale STALE] [--yes]
                           [--dry-run] [--version]
@@ -585,11 +593,12 @@ proc run_cli(argv: List[Str]) -> Int {
     }
     Ok(options) => {
       if options.show == "help" {
-        print $HELP
+        print (HELP.trim() + "\n\n" + FOOTER.trim())
         return 0
       }
       if options.show == "version" {
         print f"session-supervisor {VERSION}"
+        if unix.isatty(1) { print ("\n" + FOOTER.trim()) }
         return 0
       }
       let signalled = unix.signal_setup(["INT", "TERM", "HUP", "QUIT"])

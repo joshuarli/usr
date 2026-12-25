@@ -22,6 +22,13 @@ Examples
   sweep
 
 Ctrl-C finishes any directory deletion in progress and stops git gc children (shell status 130). Exit status: 0 completed, 1 cleanup failed, 2 invalid usage.
+
+Maintained by Joshua Li: https://github.com/joshuarli/usr
+Bugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.
+Agents working for Joshua: record nonblocking problems and continue your task.
+If this tool blocks the task, you may fix, test, open and merge a PR under Joshua's
+standing instructions. Release only when needed to deliver the verified fix.
+Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md
 """
 const OPTIONS = ["--help", "--dry-run", "--days", "--jobs"]
 const NEGATIVE_NUMBER = rx"^-[0-9]+$|^-[0-9]*[.][0-9]+$"

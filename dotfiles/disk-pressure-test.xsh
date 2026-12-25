@@ -375,7 +375,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
       let overlay = {HOME: root, XDG_STATE_HOME: state.display()}
       let help = xsh_test.exec(["sh", tool.display(), "--help"], source, overlay: {HOME: root.display(), XDG_STATE_HOME: state.display()})?
       xsh_test.same_int(help.err, help.code, 0)?
-      for needle in ["usage: agent-disk-pressure [-h] [{status,notify,hook}]", "Examples:", "Maintained by Joshua Li", "agent-disk-pressure hook < event.json"] {
+      for needle in ["usage: agent-disk-pressure [-h] [{status,notify,hook}]", "Examples:", "Maintained by Joshua Li: https://github.com/joshuarli/usr", "agent-disk-pressure hook < event.json"] {
         xsh_test.has("help", help.out, needle)?
       }
       let bare = xsh_test.exec(["sh", tool.display()], source, overlay: {HOME: root.display(), XDG_STATE_HOME: state.display()})?

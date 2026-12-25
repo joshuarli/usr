@@ -92,7 +92,7 @@ proc published(root: Path, lane: Str) -> Result[Str, Error] {
 proc help_and_usage() -> Result[Unit, Error] {
   let help = command(source, ["-h"])?
   expect(help == command(source, ["--help"])? and help == command(source, [])?, "bare invocation and help differ")?
-  expect(f"{name} publish --path" in help and "Examples:\n" in help and "Maintained by Joshua Li:" in help, "primary help")?
+  expect(f"{name} publish --path" in help and "Examples:\n" in help and "Maintained by Joshua Li: https://github.com/joshuarli/usr\n" in help, "primary help")?
   for entry in ["begin", "publish", "allow", "check", "cancel", "hook"] {
     expect(f"{name} {entry}" in command(source, [entry, "-h"])?, f"help for {entry}")?
   }

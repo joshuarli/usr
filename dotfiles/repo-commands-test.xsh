@@ -158,18 +158,33 @@ proc archive_branch_case() -> Result[Unit, Error] {
   Ok()
 }
 
+proc help_case() -> Result[Unit, Error] {
+  for name in ["gh-thread", "pr-watch", "repo-status", "archive-branch"] {
+    for flag in ["-h", "--help"] {
+      let ran = run_tool(name, [flag], scratch.host_path()?, {})?
+      xsh_test.expect(ran.code == 0, f"{name} {flag} exit {ran.code}: {ran.err}")?
+      xsh_test.has(name, ran.out, f"usage: {name} ")?
+      xsh_test.has(name, ran.out, "Maintained by Joshua Li: https://github.com/joshuarli/usr\n")?
+      xsh_test.same(f"{name} stderr", ran.err, "")?
+    }
+  }
+  Ok()
+}
+
 proc run_case(name: Str) -> Result[Unit, Error] {
   match name {
     "gh-thread-reply-resolve-react" => gh_thread_case()
     "pr-watch-filters-since" => pr_watch_case()
     "repo-status-evidence" => repo_status_case()
     "archive-branch-roundtrip-and-secret-refusal" => archive_branch_case()
+    "help-ends-with-the-maintainer-footer" => help_case()
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
   }
 }
 
 let cases = if args.len() > 0 { args } else { [
   "gh-thread-reply-resolve-react", "pr-watch-filters-since", "repo-status-evidence", "archive-branch-roundtrip-and-secret-refusal",
+  "help-ends-with-the-maintainer-footer",
 ] }
 var failures = 0
 for name in cases {

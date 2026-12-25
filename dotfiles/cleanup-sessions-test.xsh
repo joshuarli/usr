@@ -155,7 +155,9 @@ proc run_case(name: Str) -> Result[Unit, Error] {
         xsh_test.same(location.display(), location.read_text()?, "x")?
       }
       xsh_test.has("dry run", invoke(home, ["--dry-run"])?.out, "copilot")?
-      xsh_test.has("help", invoke(home, ["--help"])?.out, "Copilot")
+      let help = invoke(home, ["--help"])?.out
+      xsh_test.has("help", help, "Copilot")?
+      xsh_test.has("help", help, "Maintained by Joshua Li: https://github.com/joshuarli/usr\n")
     }
     "age-argument-moves-the-cutoff" => {
       let session = touch(fp"{home}/.pi/agent/sessions/--repo--/a.jsonl", recent)?
