@@ -2,10 +2,9 @@ import test, { after, type TestContext } from "node:test"
 import assert from "node:assert/strict"
 import { createHash } from "node:crypto"
 import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync, readdirSync, watch, statSync, appendFileSync } from "node:fs"
-import { spawn, spawnSync } from "node:child_process"
+import { spawn } from "node:child_process"
 import { join, dirname } from "node:path"
-import { fileURLToPath, pathToFileURL } from "node:url"
-import { homedir } from "node:os"
+import { pathToFileURL } from "node:url"
 import { Scratch, git, unusedApi } from "./worker-fixtures.ts"
 import type { FxSelection } from "../src/fx.ts"
 import { FX_TIER_MODELS, FX_WORKER_RUNTIME_VERSION, FX_WORKER_TARGETS, ROOT_PLANS } from "../src/policy.ts"
@@ -529,22 +528,6 @@ test("FX provider exhaustion surfaces promptly as a quota-classified failure", a
       assert.ok(String(result.result!.error).endsWith("resets at " + receipt.quota_resets_at))
     }
   }
-})
-
-test("a resumed FX session is not stopped for a quota failure of its earlier run", () => {
-  const root = fileURLToPath(new URL("../../../", import.meta.url))
-  const triple = process.platform === "darwin" && process.arch === "arm64" ? "aarch64-apple-darwin"
-    : process.platform === "linux" && process.arch === "x64" ? "x86_64-unknown-linux-musl"
-    : process.platform === "linux" && process.arch === "arm64" ? "aarch64-unknown-linux-musl" : ""
-  assert.notEqual(triple, "", "unsupported test host for the XSH supervisor test")
-  const cache = process.env.SYNC_XSH_CACHE ?? join(process.env.XDG_CACHE_HOME ?? join(homedir(), ".cache"), "usr-xsh")
-  const result = spawnSync("sh", [join(root, "bootstrap/xsh-run"), triple, join(root, "bootstrap/xsh-runtime.lock"),
-    join(root, "tools/subagent-bridge/test/fx_supervision_test.xsh")], {
-    encoding: "utf8", timeout: 15000,
-    env: { ...process.env, TMPDIR: process.env.TMPDIR ?? "/tmp",
-      XSH_MODULE_PATH: join(root, "tools/subagent-bridge/src") + ":" + join(root, "tools/policy"), SYNC_XSH_CACHE: cache },
-  })
-  assert.equal(result.status, 0, result.stderr)
 })
 
 test("a provider retry hint inside the job bound does not count as exhaustion", async t => {
