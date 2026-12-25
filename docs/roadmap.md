@@ -152,7 +152,13 @@ No first-party TypeScript or JavaScript in usr except the adapters that a JavaSc
 - **Slice 3 is done (2026-12-25).** `scope-check` runs in XSH: `scope_check.xsh`, `lane_git.xsh` and `bridge_access.xsh` in `tools/subagent-bridge/src/`. The launcher routes the command; its help text stays in `cli.ts`. The scope Git rules exist twice, in `lane_git.xsh` and in `git.ts`, until slice 4 ports the callers of `git.ts`.
 - **The other slice 3 modules moved to slice 4** because only TypeScript calls them. One bridge operation makes about ten or more calls into them, and an XSH process costs at least 13 ms per call, so a 100 to 140 ms operation would take two to three times as long. `campaign list` over 50 sessions takes about 4 s in one process and would take about 18 s with one inspect process per session. Inspect also needs the Codex, FX and Pi result readers, which slice 5 owns; port those readers with it.
 - **Session, lease, admission and journal files are unchanged so far.** Slice 4 must prove them readable and writable from both sides, including one lease and one admission slot contended from each side.
-- **Next:** slice 4. `lane-contract.ts` moved with the policy in slice 2.
+- **Slice 4 is blocked on XSH (2026-12-25).** The MCP server process also owns one Unix socket per repository (the [owner endpoint](../tools/subagent-bridge/README.md#owner-endpoint-v1)), and XSH cannot serve it:
+  - `linux.socket`, `linux.bind`, `linux.listen` and `linux.accept` fail on macOS, and `unix` has only `connect_stream`.
+  - A socket path over the system limit (107 bytes on Linux, 103 on macOS) cannot be bound or connected. The Node code changes directory and uses the file name; in XSH, `linux.bind` ignores a `cd` scope and `unix.connect_stream` makes the path absolute. On the Linux host 11 of 19 owner directories need more than 107 bytes.
+  - Wanted as well, not blocking: `unix.poll_fds` does not return for a signal captured by `unix.signal_setup`, so a server that finishes its running calls on SIGTERM, as today's does, has to wake on a timer.
+- **The rest of the server works in XSH.** A throwaway server used one `unix.poll_fds` loop over stdin and one FIFO per child. It answered other requests while a child ran, streamed output, cancelled a child with its descendants, and survived killed children and binary output. It started in 3 ms and used 16 MB, against 71 ms and 79 MB for the Node server.
+- **Planned boundary, to confirm when the gap closes:** XSH owns the MCP server, the owner endpoint and all state files. Each tool call runs in its own child process with JSON on stdin and stdout, as calls do today after a source change. TypeScript keeps only the Pi worker and the Pi model lookup.
+- **Next:** resume slice 4 when a pinned XSH release can listen on a Unix socket on both systems with long paths. `lane-contract.ts` moved with the policy in slice 2.
 
 ## Campaign: Tool Call Fast Path
 
