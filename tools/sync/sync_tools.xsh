@@ -5,6 +5,7 @@ use sync_app_tools
 use sync_archive_tools
 use sync_bundles
 use sync_fetch
+use sync_grok
 use sync_harness_tools
 use sync_inventory
 use sync_links
@@ -32,6 +33,7 @@ export pure claims_lease(ownership: Path, pid: Int) -> Path {
 ## Observe one tool as Python sync's `installed` probe does.
 export proc probe(site: sync_locked.Site, root: Path, tool: Str) -> Result[check_graph.Probe, Error] {
   if tool == "omp" { return sync_omp.probe(site, root) }
+  if tool == "grok" { return sync_grok.probe(site, root) }
   if tool == "usr-hook" {
     let observed = sync_usr_hook.observe(site, root)?
     return Ok(check_graph.Probe(current: observed.state == "current", detail: observed.detail, conflict: false))
@@ -98,6 +100,8 @@ export proc apply(site: sync_locked.Site, root: Path, ownership: Path, tool: Str
     sync_harness_tools.install(site, tool)
   } else if tool == "pi" {
     sync_pi.install(site, root)
+  } else if tool == "grok" {
+    sync_grok.install(site, root)
   } else if sync_release_tools.supported(site.platform, tool) {
     sync_release_tools.install(site, ownership, tool)
   } else if tool in sync_node.TOOLS {
@@ -169,6 +173,7 @@ export proc supported(platform: Str, tool: Str) -> Bool {
   return true when tool in sync_locked.TOOLS or tool in sync_bundles.TOOLS or tool in sync_node.TOOLS
   return true when tool in sync_harness_tools.TOOLS
   return true when tool == "pi"
+  return true when tool == "grok"
   sync_release_tools.supported(platform, tool) or sync_archive_tools.supported(platform, tool) or sync_app_tools.supported(platform, tool)
 }
 

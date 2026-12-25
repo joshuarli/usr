@@ -580,7 +580,7 @@ pure harness_text() -> List[HarnessText] {
     HarnessText(id: .Pi, pattern: rx"\bPi\b"), HarnessText(id: .OpenCode, pattern: rx"OpenCode(?:[^ ]| [^G]| G[^o]|$)"),
     HarnessText(id: .OpenCodeGo, pattern: rx"OpenCode Go"), HarnessText(id: .Devin, pattern: rx"\bDevin\b"),
     HarnessText(id: .Antigravity, pattern: rx"Antigravity"), HarnessText(id: .Copilot, pattern: rx"Copilot"),
-    HarnessText(id: .Fx, pattern: rx"\bfx\b"), HarnessText(id: .Muse, pattern: rx"Muse Code"),
+    HarnessText(id: .Fx, pattern: rx"\bfx\b"), HarnessText(id: .Grok, pattern: rx"Grok Build"), HarnessText(id: .Muse, pattern: rx"Muse Code"),
     HarnessText(id: .DeepSeek, pattern: rx"DeepSeek (?:Harness|TUI)"), HarnessText(id: .OpenRouter, pattern: rx"OpenRouter terminal route"),
   ]
 }
@@ -594,6 +594,10 @@ proc disabled_harness(f: Fixture) -> Result[Unit, Error] {
   let texts = harness_text()
   xsh_test.expect([text.id for text in texts] == data.HARNESSES, "a harness has no context pattern")?
   for text in texts {
+    if text.id == .Grok {
+      xsh_test.expect(!text.pattern.matches(baseline), "the dormant grok pilot leaked into shared context")?
+      continue
+    }
     xsh_test.expect(text.pattern.matches(baseline), f"{text.id} has no enabled context")?
     let policy = fixture.without([text.id])
     let disabled = render(f, policy)?
@@ -610,7 +614,7 @@ proc disabled_harness(f: Fixture) -> Result[Unit, Error] {
 proc recovery_sources(f: Fixture) -> Result[Unit, Error] {
   let outputs = render(f, data.policy_for(fixture.all_switches(false)))?
   let off = fixture.content(outputs, HISTORY)?
-  let unrecorded: List[data.Switch] = [.Copilot, .OpenCodeGo, .OpenRouter]
+  let unrecorded: List[data.Switch] = [.Copilot, .Grok, .OpenCodeGo, .OpenRouter]
   for text in harness_text() {
     xsh_test.expect(text.id in unrecorded or text.pattern.matches(off), f"{text.id} history disappeared")?
   }

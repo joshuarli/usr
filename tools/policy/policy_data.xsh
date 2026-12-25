@@ -1,9 +1,9 @@
 ##! The model policy: typed tiers, efforts, switches, model pins and route plans, and the pure rules over them.
 
-## A checkout switch in harnesses.json. The first twelve are harnesses.
+## A checkout switch in harnesses.json. The first thirteen are harnesses.
 export enum Switch: Str {
   Claude = "claude", Codex = "codex", Pi = "pi", OpenCode = "opencode", OpenCodeGo = "opencode-go", Devin = "devin",
-  Antigravity = "antigravity", Copilot = "copilot", Fx = "fx", Muse = "muse", DeepSeek = "deepseek", OpenRouter = "openrouter",
+  Antigravity = "antigravity", Copilot = "copilot", Fx = "fx", Grok = "grok", Muse = "muse", DeepSeek = "deepseek", OpenRouter = "openrouter",
   SubagentBridge = "subagent-bridge", DevinFree = "devin-free", FxWorker = "fx-worker",
   CodexBridgeWorker = "codex-bridge-worker", VercelTokenPass = "vercel-token-pass"
 }
@@ -107,7 +107,7 @@ export type Policy = {switches: List[SwitchState], routes: Map[List[Route]], dev
 export error SwitchError = Invalid
 
 ## The switches that are harnesses, in display order.
-export const HARNESSES: List[Switch] = [Claude, Codex, Pi, OpenCode, OpenCodeGo, Devin, Antigravity, Copilot, Fx, Muse, DeepSeek, OpenRouter]
+export const HARNESSES: List[Switch] = [Claude, Codex, Pi, OpenCode, OpenCodeGo, Devin, Antigravity, Copilot, Fx, Grok, Muse, DeepSeek, OpenRouter]
 ## Every switch.
 export const SWITCHES: List[Switch] = [@HARNESSES, SubagentBridge, DevinFree, FxWorker, CodexBridgeWorker, VercelTokenPass]
 

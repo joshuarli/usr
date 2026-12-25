@@ -17,7 +17,7 @@ const SESSION_TEST = "tools/session/tests/test.sh"
 const INSTRUCTIONS_TEST = "dotfiles/instructions-test.xsh"
 const LABELS: Map[Str] = {
   claude: "Claude Code", codex: "Codex", pi: "Pi", opencode: "OpenCode", "opencode-go": "OpenCode Go", devin: "Devin",
-  antigravity: "Antigravity", copilot: "Copilot CLI", fx: "FX", muse: "Muse", deepseek: "DeepSeek Harness", openrouter: "OpenRouter",
+  antigravity: "Antigravity", copilot: "Copilot CLI", fx: "FX", grok: "Grok Build", muse: "Muse", deepseek: "DeepSeek Harness", openrouter: "OpenRouter",
 }
 
 ## A harness's name in prose.
@@ -70,12 +70,12 @@ export pure capabilities() -> List[Capability] {
     ),
     Capability(
       id: "history", label: "History", detail: "Reads a retired transcript for cross-harness recovery.",
-      status: statuses(Manual, {claude: Verified, codex: Verified, pi: Verified, opencode: Verified, devin: Verified, antigravity: Verified, copilot: Unsupported}),
+      status: statuses(Manual, {claude: Verified, codex: Verified, pi: Verified, opencode: Verified, devin: Verified, antigravity: Verified, copilot: Unsupported, grok: Unsupported}),
       evidence: {...parents(SESSION_TEST), opencode: SESSION_TEST, devin: SESSION_TEST, antigravity: SESSION_TEST},
     ),
     Capability(
       id: "mail", label: "Mail", detail: "Receives mail at a turn boundary automatically, or has a documented polling step.",
-      status: statuses(Manual, {claude: Verified}), evidence: {claude: "dotfiles/mail-test.xsh"},
+      status: statuses(Manual, {claude: Verified, grok: Unsupported}), evidence: {claude: "dotfiles/mail-test.xsh"},
     ),
   ]
 }

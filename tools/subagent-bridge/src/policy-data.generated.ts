@@ -9,6 +9,7 @@ export const HARNESS_IDS = [
   "antigravity",
   "copilot",
   "fx",
+  "grok",
   "muse",
   "deepseek",
   "openrouter"
@@ -23,6 +24,7 @@ export const SWITCH_IDS = [
   "antigravity",
   "copilot",
   "fx",
+  "grok",
   "muse",
   "deepseek",
   "openrouter",
@@ -42,6 +44,7 @@ export const HARNESS_LABELS = {
   "antigravity": "Antigravity",
   "copilot": "Copilot CLI",
   "fx": "FX",
+  "grok": "Grok Build",
   "muse": "Muse",
   "deepseek": "DeepSeek Harness",
   "openrouter": "OpenRouter"
