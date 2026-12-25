@@ -13,6 +13,7 @@ const ARCHIVE = "XshLockTests.test_library_rows_pin_the_archive_and_its_untested
 const REFUSED_ARCHIVE = "XshLockTests.test_library_refuses_an_archive_without_sync_modules"
 const REDIRECT = "XshLockTests.test_a_redirect_to_plain_http_is_refused_and_the_old_lock_kept"
 const FORGE = "XshLockTests.test_forge_routes_owned_lock_downloads_and_keeps_lock_urls_host_neutral"
+const PORTABLE = "XshLockTests.test_the_portable_lock_moves_with_the_runtime_lock_or_not_at_all"
 const TAG = "release-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 const LIBRARY_TAG = "release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 const LIBRARY_DOWNLOADS = "https://github.com/laputa-systems/buildlib/releases/download"
@@ -268,7 +269,48 @@ proc a_redirect_to_plain_http_is_refused(c: xp.Case) -> Result[Unit, Error] {
   xp.same("a path redirect", sync_xsh_lock.redirect_target(WHEEL, "/other/w")?, "https://pypi.17166969.xyz/other/w")
 }
 
-const CASES = [RUNTIME, CHECKER, SIDECARS, LIBRARY, REFUSED_WHEELS, ARCHIVE, REFUSED_ARCHIVE, REDIRECT, FORGE]
+proc the_portable_lock_moves_with_the_runtime_lock(c: xp.Case) -> Result[Unit, Error] {
+  let repository = xp.repository()?
+  let kept = fp"{repository}/bootstrap/xsh-runtime.lock"
+  let kept_portable = sync_xsh_lock.portable_lock(kept)
+  if xp.has_file(kept_portable) {
+    xp.same("the repository's portable revision", sync_xsh_lock.x86_revision(kept_portable)?, sync_xsh_lock.x86_revision(kept)?)?
+  }
+  let offline = release(fresh(c), 0)?
+  let lock = fp"{c.root}/runtime.lock"
+  let portable = fp"{c.root}/runtime-portable.lock"
+  let revision = TAG.replace("release-", with: "")
+  xp.same_int("runtime alone", run_lock(c, offline, "runtime", TAG)?.code, 0)?
+  xp.expect(!xp.has_entry(portable), "runtime created a portable lock nobody asked for")?
+  let name = f"xsh-portable-{revision}-x86_64-linux-musl"
+  let url = f"{DOWNLOADS}/portable-{revision}/{name}"
+  let asset = bytes.from_text("#!xsh portable")
+  let digest = hash.sha256(asset).hex()
+  let published = serve(serve(offline, url, asset)?, url + ".sha256", bytes.from_text(f"{digest}  {name}\n"))?
+  let mapping = fp"{c.root}/urls.json"
+  mapping.write(json.encode(published.served)?)?
+  let found = xp.environment(c.root, {SYNC_XSH_OFFLINE_URLS: mapping.display()})?
+  let entry = fp"{xp.source()?}/xsh_lock.xsh"
+  let first = xp.run_script(entry, ["portable", TAG, "--lock", lock.display()], found, repository)?
+  xp.expect(first.code == 0, f"portable lock exited {first.code}: {first.err}")?
+  let row = f"x86_64-unknown-linux-musl {url} {asset.len()} {digest} {revision}"
+  xp.same_json("portable row", lines_of(portable)?, [row])?
+  let other = xp.run_script(entry, ["portable", LIBRARY_TAG, "--lock", lock.display()], found, repository)?
+  xp.same_int("another revision exit", other.code, 1)?
+  xp.has("another revision", other.err, f"pins {TAG}, not {LIBRARY_TAG}")?
+  lock.write("previous\n")?
+  portable.write("previous\n")?
+  let unpublished = run_lock(c, offline, "runtime", TAG)?
+  xp.same_int("unpublished exit", unpublished.code, 1)?
+  xp.has("unpublished", unpublished.err, f"publish portable-{revision} first")?
+  xp.same("the kept runtime lock", lock.read_text()?, "previous\n")?
+  xp.same("the kept portable lock", portable.read_text()?, "previous\n")?
+  xp.same_int("both", run_lock(c, published, "runtime", TAG)?.code, 0)?
+  xp.same_json("moved portable row", lines_of(portable)?, [row])?
+  xp.same("moved revision", sync_xsh_lock.x86_revision(lock)?, revision)
+}
+
+const CASES = [RUNTIME, CHECKER, SIDECARS, LIBRARY, REFUSED_WHEELS, ARCHIVE, REFUSED_ARCHIVE, REDIRECT, FORGE, PORTABLE]
 
 proc dispatch(c: xp.Case) -> Result[Unit, Error] {
   match c.name {
@@ -281,6 +323,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "XshLockTests.test_library_refuses_an_archive_without_sync_modules" => library_refuses_a_bad_archive(c)
     "XshLockTests.test_a_redirect_to_plain_http_is_refused_and_the_old_lock_kept" => a_redirect_to_plain_http_is_refused(c)
     "XshLockTests.test_forge_routes_owned_lock_downloads_and_keeps_lock_urls_host_neutral" => forge_routes_owned_lock_downloads_and_keeps_lock_urls_host_neutral(c)
+    "XshLockTests.test_the_portable_lock_moves_with_the_runtime_lock_or_not_at_all" => the_portable_lock_moves_with_the_runtime_lock(c)
     else => xp.fail(f"unknown case: {c.name}")
   }
 }
