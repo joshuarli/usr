@@ -17,4 +17,8 @@ command -v curl >/dev/null || apk add --quiet curl
 command -v git >/dev/null || apk add --quiet git
 [ -n "${HOME:-}" ] || HOME=/root
 export HOME
+if [ "$(id -u)" -eq 0 ]; then
+    cache=${SYNC_XSH_CACHE:-${XDG_CACHE_HOME:-${HOME}/.cache}/usr-xsh}
+    rm -rf "$cache"
+fi
 exec sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$here/continue.xsh" "$@"
