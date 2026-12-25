@@ -187,11 +187,14 @@ proc run_case(name: Str) -> Result[Unit, Error] {
       for path in ["Docs/b", "STRAßE", "TRACKED"] { git_ok(rig, ["update-index", "--add", "--cacheinfo", f"100644,{blob},{path}"])? }
       let conflicts = [f"{path}: conflicts with another path" for path in ["Docs", "STRAßE", "Straße", "TRACKED", "docs", "tracked"]]
       refused(rig, conflicts)?
-      for index in range(40) { git_ok(rig, ["update-index", "--add", "--cacheinfo", f"100644,{blob},many/{index}"])? }
+      let many = [argument for index in range(400) for argument in ["--cacheinfo", f"100644,{blob},many/{index}"]]
+      git_ok(rig, ["update-index", "--add"] + many)?
       refused(rig, conflicts)?
       git_ok(rig, ["commit", "-q", "--no-verify", "-m", "test: add conflicts"])?
       stage(rig, "other", b"x\n")?
-      accepted(rig, "an unrelated commit beside existing conflicts")
+      accepted(rig, "an unrelated commit beside existing conflicts")?
+      git_ok(rig, ["update-index", "--add"] + [argument.replace("many/", with: "more/") for argument in many])?
+      accepted(rig, "an unrelated large commit beside existing conflicts")
     }
     "markers-are-refused-only-while-merging" => {
       let main = rig_at(root, OWNED)?
@@ -280,24 +283,49 @@ proc run_case(name: Str) -> Result[Unit, Error] {
       let invalid_rig = rig_at(fp"{root}/forge-invalid", "https://forge.example/laputa-systems/example")?
       xsh_test.same_int("invalid GH_HOST stays alone", commit(invalid_rig, "up", {GH_HOST: "forge.example/x"})?.code, 0)
     }
-    "a-runtime-that-is-not-ready-never-stops-a-commit" => {
+    "a-missing-runtime-lets-the-commit-through" => {
       let rig = rig_at(root, OWNED)?
       xsh_test.write_exec(fp"{rig.bin}/curl", "#!/bin/sh\necho fetched >> \"$HOME/fetched\"\nexit 1\n")?
-      let digests = [line.words()[3] for line in fp"{source}/bootstrap/xsh-runtime.lock".read_lines()?]
+      fp"{root}/empty".mkdir()?
+      for cache in ["absent", "empty"] {
+        stage(rig, "bad.json", bytes.from_text("{" + cache))?
+        let done = commit(rig, "Any Style.", {SYNC_XSH_CACHE: f"{root}/{cache}"})?
+        xsh_test.same_int(f"{cache}: {done.err}", done.code, 0)?
+        for event in ["pre-commit", "commit-msg"] { xsh_test.has("notice", done.err, f"owned-hook: {event} not checked: the pinned XSH runtime is not installed")? }
+      }
+      xsh_test.expect(!fp"{rig.home}/fetched".exists()?, "the hook downloaded a runtime")
+    }
+    "a-check-that-does-not-finish-refuses-the-commit" => {
+      let rig = rig_at(root, OWNED)?
       let damaged = fp"{root}/damaged"
       damaged.mkdir()?
       damaged.chmod(0o700)?
-      for digest in digests { fp"{damaged}/{digest}".write("partial", mode: 0o700)? }
-      for cache in [fp"{root}/empty", damaged] {
-        stage(rig, "bad.json", b"{")?
-        let done = commit(rig, "Any Style.", {SYNC_XSH_CACHE: cache.display()})?
-        xsh_test.same_int(f"{cache}: {done.err}", done.code, 0)?
-        xsh_test.has("notice", done.err, "owned-hook: pre-commit not checked")?
-        stage(rig, "bad.json", b"[")?
+      for line in fp"{source}/bootstrap/xsh-runtime.lock".read_lines()? { fp"{damaged}/{line.words()[3]}".write("partial", mode: 0o700)? }
+      let refusal = commit(rig, "feat: add files", {SYNC_XSH_CACHE: damaged.display()})?
+      xsh_test.same_int("damaged runtime", refusal.code, 1)?
+      xsh_test.has("damaged runtime", refusal.err, "corrupt cached runtime: remove")?
+      xsh_test.has("damaged runtime", refusal.err, "owned-hook: commit refused: pre-commit stopped with exit 1")?
+      git_ok(rig, ["commit", "-q", "--allow-empty", "--no-verify", "-m", "fix: repair the hook"], {SYNC_XSH_CACHE: damaged.display()})?
+
+      let entry = fake_usr(root, fp"{source}/bootstrap/xsh-run".read_text()?)?
+      let usr = fp"{root}/usr"
+      fp"{usr}/bootstrap/xsh-runtime.lock".write(fp"{source}/bootstrap/xsh-runtime.lock".read_text()?)?
+      fp"{usr}/tools/owned-git-hook".mkdir(parents: true)?
+      let program = fp"{usr}/tools/owned-git-hook/hook.xsh"
+      let cache: Map[Str] = {SYNC_XSH_CACHE: runtime_cache()?}
+      for {text, wanted} in [{text: "let x: Int = \"text\"\n", wanted: 2}, {text: "let _ = p\"missing\".read_text()?\n", wanted: 3}] {
+        program.write(text)?
+        let done = xsh_test.exec([entry.display(), "pre-commit"], rig.repo, overlay: cache)?
+        xsh_test.same_int(text, done.code, 1)?
+        xsh_test.has(text, done.err, f"pre-commit stopped with exit {wanted}")?
       }
-      xsh_test.expect(!fp"{rig.home}/fetched".exists()?, "the hook downloaded a runtime")?
-      let entry = fake_usr(root, "exit \"$FAKE_STATUS\"\n")?
-      for {status, wanted} in [{status: 0, wanted: 0}, {status: 1, wanted: 0}, {status: 2, wanted: 0}, {status: 126, wanted: 0}, {status: 127, wanted: 0}, {status: 3, wanted: 1}, {status: 101, wanted: 1}] {
+      program.remove()?
+      xsh_test.same_int("missing program", xsh_test.exec([entry.display(), "pre-commit"], rig.repo, overlay: cache)?.code, 1)?
+      fp"{usr}/bootstrap/xsh-run".remove()?
+      xsh_test.same_int("missing launcher", xsh_test.exec([entry.display(), "pre-commit"], rig.repo, overlay: cache)?.code, 1)?
+
+      fp"{usr}/bootstrap/xsh-run".write("exit \"$FAKE_STATUS\"\n")?
+      for {status, wanted} in [{status: 0, wanted: 0}, {status: 69, wanted: 0}, {status: 1, wanted: 1}, {status: 2, wanted: 1}, {status: 3, wanted: 1}, {status: 4, wanted: 1}, {status: 101, wanted: 1}, {status: 126, wanted: 1}, {status: 127, wanted: 1}, {status: 130, wanted: 1}] {
         let done = xsh_test.exec([entry.display(), "pre-commit"], rig.repo, overlay: {FAKE_STATUS: f"{status}"})?
         xsh_test.same_int(f"launcher exit {status}", done.code, wanted)?
       }
@@ -310,7 +338,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
 let cases = ["subjects-are-checked", "each-check-refuses-its-files", "valid-and-excluded-files-pass", "any-file-name-is-checked", "deleted-renamed-and-missing-files-pass",
              "the-working-tree-is-read-and-left-alone", "names-that-differ-in-case-conflict", "markers-are-refused-only-while-merging", "linked-detached-and-partial-clones-are-checked",
              "a-repository-lists-its-own-exclusions", "other-repositories-are-left-alone", "every-owned-remote-form-is-checked", "configured-forge-host-activates-owned-hooks",
-             "a-runtime-that-is-not-ready-never-stops-a-commit"]
+             "a-missing-runtime-lets-the-commit-through", "a-check-that-does-not-finish-refuses-the-commit"]
 var failed = 0
 for name in if args.len() == 0 { cases } else { args } {
   if !xsh_test.report(name, run_case(name)) { failed += 1 }

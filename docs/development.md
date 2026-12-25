@@ -25,7 +25,7 @@ When a repository needs a file the hook refuses, list it in `owned-hooks.toml`: 
 
 The YAML check follows YAML 1.2: the closing bracket of a multi-line flow collection must be indented deeper than its parent key, and keys that mean the same value, such as `1` and `01`, are duplicates.
 
-A hook that cannot start the pinned runtime, because it is missing, damaged or older than the program, prints a notice and lets the commit through; it never downloads one. `sh sync` installs the runtime. A Git release that does not read `hook.<name>` configuration runs neither hook, and `--no-verify` skips both.
+When the pinned runtime is not installed, the hook prints a notice and lets the commit through; it never downloads one. `sh sync` installs the runtime. Every other failure refuses the commit: a damaged runtime, a runtime that rejects the program, or an error inside the program. If the hook itself is broken, commit its repair with `--no-verify`. A Git release that does not read `hook.<name>` configuration runs neither hook, and `--no-verify` skips both.
 
 The `python-allowlist` check (`tools/python-allowlist/check.xsh`, run through the pinned XSH runtime by `sh tools/python-allowlist/check.sh`) fails when a tracked or untracked, non-ignored `*.py` file, or text file whose first line is a Python shebang (`^#!.*python`), is missing from `tools/python-allowlist/allowlist.txt`, and when an allowlisted path no longer exists. A line that starts with `#` in the allowlist is a comment; each remaining entry says why it stays. Python is deprecated here: write new automation in XSH, and remove a path from the allowlist in the commit that deletes or ports it.
 

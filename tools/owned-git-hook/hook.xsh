@@ -1,15 +1,15 @@
-##! Git hooks for joshuarli and laputa-systems clones, run as hook.xsh EVENT [GIT-HOOK-ARGS]. Exit 3 refuses the commit; docs/development.md describes the checks.
+##! Git hooks for joshuarli and laputa-systems clones, run as hook.xsh EVENT [GIT-HOOK-ARGS]. Exit 4 refuses the commit, and any other failure means that the check did not finish; docs/development.md describes the checks.
 
 type Settings = {exclude: List[Str]}
-type Staged = {path: Path, name: Str, added: Bool}
+type Staged = {raw: Bytes, name: Str, added: Bool}
 type YamlEntry = {key: Int, value: Int}
 type YamlNode = {anchor: Str?, column: Int, end_column: Int, end_line: Int, entries: List[YamlEntry], items: List[Int], kind: Str, line: Int, style: Str, tag: Str?, target: Int?, text: Str}
 
-const REFUSED = 3
+const REFUSED = 4
 const SETTINGS = p"owned-hooks.toml"
 const MAX_ADDED_KIB = 2048
 # Up to about this many paths, searching the listing for each is faster than collecting every tracked directory.
-const SEARCHED_PATHS = 40
+const SEARCHED_PATHS = 400
 # policy:begin commit-rule
 # Generated from tools/policy/contract_rules.xsh; run make generate.
 const COMMIT_TYPES = "feat|fix|perf|refactor|docs|test|build|ci|chore|revert"
@@ -42,8 +42,15 @@ pure owner_of(url: Str, forge: Str) -> Str {
   if found.len() > 0 and found[1].lower() in ["github.com", "github.com:443", forge] { found[2] } else { "" }
 }
 
-proc hooks_apply() -> Result[Bool, Error] {
-  let remotes = run.bytes --accept=[0, 1] git config -z --get-regexp "^remote\\..*\\.url$" ?
+proc remote_urls() -> Result[Bytes, Error] {
+  run.bytes --accept=[0, 1] git config -z --get-regexp "^remote\\..*\\.url$"
+}
+
+proc staged_names() -> Result[Bytes, Error] {
+  run.bytes git diff --cached --name-status --diff-filter=d -z
+}
+
+proc hooks_apply(remotes: Bytes) -> Result[Bool, Error] {
   let forge = forge_host()
   let owners = [owner_of(url, forge) for entry in remotes.decode_lossy().split("\0") for url in entry.split("\n")[1..]]
   Ok("laputa-systems" in owners or ("joshuarli" in owners and SETTINGS.exists()?))
@@ -61,49 +68,56 @@ proc refuse_subject(message: Path) -> Result[Bool, Error] {
   Ok(true)
 }
 
-proc staged_files() -> Result[List[Staged], Error] {
-  let fields = (run.bytes git diff --cached --name-status --diff-filter=d -z ?).split(b"\0")
+pure staged_files(listing: Bytes) -> List[Staged] {
+  let fields = listing.split(b"\0")
   var staged: List[Staged] = []
   var at = 0
   while at + 1 < fields.len() {
-    let status = fields[at].decode_lossy()
-    let moved = status.starts_with("R") or status.starts_with("C")
-    let name = fields[if moved { at + 2 } else { at + 1 }]
-    staged = staged.push(Staged(path: Path.parse_bytes(name)?, name: name.decode_lossy(), added: status == "A"))
+    let moved = fields[at].starts_with(b"R") or fields[at].starts_with(b"C")
+    let raw = fields[if moved { at + 2 } else { at + 1 }]
+    staged = staged.push(Staged(raw: raw, name: raw.decode_lossy(), added: fields[at] == b"A"))
     at += if moved { 3 } else { 2 }
   }
-  Ok(staged)
+  staged
 }
 
 pure with_parents(names: List[Str]) -> List[Str] {
-  let last_component = rx"(?m)/?[^/\x00]*\x00"
-  var found = names.to_set().to_list()
-  var level = found
-  while level.len() > 0 {
-    level = [name for name in last_component.replace(level.join(separator: "\0") + "\0", with: "\0").split("\0").to_set().to_list() if name != ""]
-    found += level
+  var directories: Set[Str] = set.empty()
+  var last = ""
+  for name in names {
+    # Git lists names in order, so most share the directory of the name before.
+    continue when name.starts_with(last) and name.find("/", start: last.byte_len()) == null
+    var end = 0
+    var slash = name.find("/")
+    while slash != null {
+      directories = directories.add(name.byte_slice(0, slash))
+      end = slash + 1
+      slash = name.find("/", start: end)
+    }
+    last = name.byte_slice(0, end)
   }
-  found.to_set().to_list()
+  names + directories.to_list()
 }
 
-pure occurrences(listing: Str, path: Str) -> Int {
-  listing.split(f"\0{path}/").len() + listing.split(f"\0{path}\0").len()
+pure occurrences(listing: Bytes, path: Str) -> Int {
+  listing.split(bytes.from_text(f"\0{path}/")).len() + listing.split(bytes.from_text(f"\0{path}\0")).len()
 }
 
 proc case_conflicts(relevant: List[Str]) -> Result[List[Str], Error] {
   let tracked = (run.bytes git ls-files -z ?).decode_lossy()
-  let ours = with_parents(relevant)
-  if ours.len() < SEARCHED_PATHS {
+  if relevant.len() < SEARCHED_PATHS {
+    let ours = with_parents(relevant)
     let listing = "\0" + tracked.replace("\0", with: "\0\0")
-    let folded_listing = listing.lower()
-    return Ok([]) when [path for path in ours if occurrences(folded_listing, path.lower()) != occurrences(listing, path)].is_empty()
+    let exact = bytes.from_text(listing)
+    let folded = bytes.from_text(listing.lower())
+    return Ok([]) when [path for path in ours if occurrences(folded, path.lower()) != occurrences(exact, path)].is_empty()
   }
   let paths = with_parents([name for name in tracked.split("\0") if name != ""])
   let folded = paths.join(separator: "\0").lower().split("\0")
   return Ok([]) when folded.to_set().len() == paths.len()
   var spellings: Map[Int] = {}
   for key in folded { spellings[key] = (spellings.get(key) ?? 0) + 1 }
-  let folded_ours = [path.lower() for path in ours].to_set()
+  let folded_ours = [path.lower() for path in with_parents(relevant)].to_set()
   Ok([f"{path}: conflicts with another path on a case-insensitive filesystem" for path in paths |> sort() if path.lower() in folded_ours and (spellings.get(path.lower()) ?? 0) > 1])
 }
 
@@ -207,14 +221,20 @@ proc stored_by_lfs(path: Path) -> Result[Bool, Error] {
   Ok((run.bytes git check-attr -z filter -- $path ?).ends_with(b"\0lfs\0"))
 }
 
+pure holds_key(data: Bytes) -> Bool {
+  # Every form of KEY contains one of these, and searching for them is far cheaper than the expression.
+  (data.find(b"BEGIN ") != null or data.find(b"PuTTY-User-Key-File-2") != null) and KEY.matches(data.decode_lossy())
+}
+
 proc problems_in(file: Staged, merging: Bool) -> Result[List[Str], Error] {
   let name = file.name
-  let found = fs.stat(file.path)
+  let path = Path.parse_bytes(file.raw)?
+  let found = fs.stat(path)
   return Ok([]) when found is Err(is NotFound)
   let info = found?
   return Ok([]) when info.kind != "file"
   var problems: List[Str] = []
-  if file.added and info.size > MAX_ADDED_KIB * 1024 and !stored_by_lfs(file.path)? {
+  if file.added and info.size > MAX_ADDED_KIB * 1024 and !stored_by_lfs(path)? {
     problems += [f"{name}: {(info.size + 1023) / 1024} KB exceeds {MAX_ADDED_KIB} KB"]
   }
   let is_json = JSON_NAME.matches(name) and !JSONC_NAME.matches(name)
@@ -222,12 +242,14 @@ proc problems_in(file: Staged, merging: Bool) -> Result[List[Str], Error] {
   let is_yaml = YAML_NAME.matches(name)
   let may_hold_key = !KEY_SOURCE_NAME.matches(name)
   return Ok(problems) when BINARY_NAME.matches(name) or !(is_json or is_toml or is_yaml or may_hold_key or merging)
-  let data = file.path.read_bytes()?
-  let text = data.decode_lossy()
-  if merging and CONFLICT.matches(text) { problems += [f"{name}: merge conflict marker"] }
-  if may_hold_key and KEY.matches(text) { problems += [f"{name}: private key"] }
+  let data = path.read_bytes()?
+  if merging and CONFLICT.matches(data.decode_lossy()) { problems += [f"{name}: merge conflict marker"] }
+  if may_hold_key and holds_key(data) { problems += [f"{name}: private key"] }
   if is_json or is_toml or is_yaml {
-    let syntax = if data.utf8() is Err(_) { "not UTF-8" } else if is_json { json_problem(text) } else if is_toml { toml_problem(text) } else { yaml_problem(text) }
+    let syntax = match data.utf8() {
+      Err(_) => "not UTF-8"
+      Ok(text) => if is_json { json_problem(text) } else if is_toml { toml_problem(text) } else { yaml_problem(text) }
+    }
     if syntax != null { problems += [f"{name}: {syntax}"] }
   }
   Ok(problems)
@@ -242,24 +264,38 @@ pure is_listed(name: Str, exclude: List[Str]) -> Bool {
   [path for path in exclude if name == path or (path.ends_with("/") and name.starts_with(path))].len() > 0
 }
 
-proc refuse_files() -> Result[Bool, Error] {
-  let exclude = if SETTINGS.exists()? { toml.read(SETTINGS)?.require(Settings)?.exclude } else { [] }
-  let staged = [file for file in staged_files()? if !is_listed(file.name, exclude)]
-  let checked = [file for file in staged if !EXCLUDED.matches(file.name)]
-  return Ok(false) when checked.len() == 0
+proc file_problems(files: List[Staged]) -> Result[List[Str], Error] {
   let merging = is_merging()?
-  let found = checked |> par-map(jobs: 8) { |file| problems_in(file, merging)? } |> collect()
-  let problems = [line for lines in found for line in lines] + case_conflicts([file.name for file in staged if file.added or !EXCLUDED.matches(file.name)])?
+  let found = files |> par-map(jobs: 8) { |file| problems_in(file, merging)? } |> collect()
+  Ok([line for lines in found for line in lines])
+}
+
+proc refuse_files(listing: Bytes) -> Result[Bool, Error] {
+  let exclude = if SETTINGS.exists()? { toml.read(SETTINGS)?.require(Settings)?.exclude } else { [] }
+  let staged = [file for file in staged_files(listing) if exclude.is_empty() or !is_listed(file.name, exclude)]
+  var checked: List[Staged] = []
+  var names: List[Str] = []
+  for file in staged {
+    let excluded = EXCLUDED.matches(file.name)
+    if !excluded { checked += [file] }
+    if file.added or !excluded { names += [file.name] }
+  }
+  return Ok(false) when checked.is_empty()
+  # Git lists the tracked names while the files are read.
+  let found = [true, false] |> par-map(jobs: 2) { |in_files| if in_files { file_problems(checked)? } else { case_conflicts(names)? } } |> collect()
+  let problems = found[0] + found[1]
   for line in problems { eprint f"pre-commit: {line}" }
   if problems.len() > 0 { eprint "pre-commit: refused; if the repository needs such a file, list its path under exclude in owned-hooks.toml" }
   Ok(problems.len() > 0)
 }
 
 proc main(event: Str, ...rest: List[Str]) -> Result[Unit, Error] {
-  return when !hooks_apply()?
   let refused = match event {
-    "commit-msg" => refuse_subject(Path(rest[0]))?
-    "pre-commit" => refuse_files()?
+    "commit-msg" => hooks_apply(remote_urls()?)? and refuse_subject(Path(rest[0]))?
+    "pre-commit" => {
+      let answers = [true, false] |> par-map(jobs: 2) { |remotes| if remotes { remote_urls()? } else { staged_names()? } } |> collect()
+      hooks_apply(answers[0])? and refuse_files(answers[1])?
+    }
     else => false
   }
   exit REFUSED when refused
