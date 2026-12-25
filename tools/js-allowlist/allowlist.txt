@@ -178,10 +178,5 @@ tools/pi/extension-host.mjs
 dotfiles/base/.agents/skills/refactor-dashboard-ui/references/text-fit.js
 
 # vendored: instabox upstream skill scripts, which document Node as their runtime
-dotfiles/base/.agents/skills/instabox-basic-setup/scripts/content.mjs
-dotfiles/base/.agents/skills/instabox-basic-setup/scripts/lib.mjs
-dotfiles/base/.agents/skills/instabox-basic-setup/scripts/plan.mjs
-dotfiles/base/.agents/skills/instabox-basic-setup/scripts/push.mjs
-dotfiles/base/.agents/skills/instabox-basic-setup/scripts/scan.mjs
 dotfiles/base/.agents/skills/instabox-move-repo/scripts/history.mjs
 dotfiles/base/.agents/skills/instabox-move-repo/scripts/repo-files.mjs

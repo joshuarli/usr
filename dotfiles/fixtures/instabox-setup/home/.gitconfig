@@ -1,0 +1,15 @@
+[user]
+  name = Test User
+  email = test@example.invalid
+[core]
+  excludesfile = ~/.gitignore_global
+  hooksPath = @HOME@/git-hooks
+[credential]
+  helper = osxkeychain
+  password = SENTINEL_GIT_PASSWORD_123456
+[commit]
+  gpgsign = true
+[url "git@github.com:"]
+  insteadOf = https://github.com/
+[url "ssh://git@example.com/"]
+  pushInsteadOf = https://example.com/

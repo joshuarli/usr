@@ -1,0 +1,5 @@
+[credential]
+  helper = store
+  password = SENTINEL_XDG_GIT_PASSWORD
+[user]
+  email = other@example.invalid
