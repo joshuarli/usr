@@ -18,10 +18,15 @@ patch_file="${script_dir}/../../.config/dsh/tui.patch.yml"
 dsh_install_root="${XDG_DATA_HOME:-${HOME}/.local/share}/dsh"
 dsh_bin="${dsh_install_root}/bin/dsh"
 tui_bin="${dsh_install_root}/bin/dsh-tui"
-PATH="${dsh_install_root}/bin:${PATH:-}"
+node_dir="${XDG_DATA_HOME:-${HOME}/.local/share}/nodejs/current/bin"
+PATH="${dsh_install_root}/bin:${node_dir}:${PATH:-}"
 export PATH
 
 run_with_api_key() {
+    if [ ! -r "$patch_file" ]; then
+        printf '%s\n' 'dsh: managed privacy configuration is missing or unreadable' >&2
+        return 1
+    fi
     if command -v vault >/dev/null 2>&1; then
         exec vault DEEPSEEK_API_KEY -- "$@"
     fi
