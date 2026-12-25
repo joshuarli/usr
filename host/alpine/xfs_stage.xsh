@@ -1,5 +1,7 @@
 ##! The parts of the conversion that run on the installed system: prepare the boot environment before it, and give the swap partition back after it.
 
+use continue_state
+use prov_tasks
 use xfs_files
 use xfs_layout
 
@@ -142,6 +144,41 @@ proc undo(device: Str) -> Result[Str, Error] {
   Ok(reason)
 }
 
+proc continuation_state() -> Result[continue_state.State, Error] {
+  let user = env.get_or("USER_NAME", "josh")?
+  let mode = env.get_or("INSTALL_MODE", "server")?
+  let skip_given = env.get_or("SETUP_SKIP", "")?
+  let unknown = prov_tasks.unknown_step(skip_given)
+  if unknown != "" { return Err(refused(f"unknown optional step {unknown}")) }
+  let skipped = prov_tasks.normalize_skips(skip_given.replace(",", with: " ").fields())
+  let checkout = env.get_or("SETUP_CHECKOUT", "")?
+  if checkout == "" { return Err(refused("SETUP_CHECKOUT is required to continue")) }
+  var revision = env.get_or("SETUP_REVISION", "")?
+  if revision == "" {
+    let found = run.capture --text git -c f"safe.directory={checkout}" -C f"{checkout}" rev-parse HEAD?
+    if !found.status.ok { return Err(refused(f"cannot read the revision of {checkout}")) }
+    revision = found.stdout.trim()
+  }
+  let state_path = Path(continue_state.STATE_FILE)
+  let previous = if state_path.exists()? { continue_state.read_state(state_path, 0)? } else { null }
+  continue_state.next_state("converted", previous, user, mode, skipped, checkout, revision)
+}
+
+proc record_conversion(state: continue_state.State) -> Result[Unit, Error] {
+  continue_state.write_state("/", state)?
+  continue_state.install_service("/", state.checkout)
+}
+
+## The reason the last conversion put the ext4 root back, reclaiming the swap partition; null when there is no recovery filesystem.
+export proc last_failure() -> Result[Str?, Error] {
+  if let left = recovery_device()? {
+    let reason = undo(left)?
+    if reason != "" { return Ok(reason) }
+    return Ok(null)
+  }
+  Ok(null)
+}
+
 ## Prepare the conversion of this system's root. Nothing on the root changes but the packages that the converted system needs; the next start converts it.
 export proc stage(here: Path) -> Result[Unit, Error] {
   # The boot files that undo puts back start an ext4 root.
@@ -154,6 +191,7 @@ export proc stage(here: Path) -> Result[Unit, Error] {
   let plan = xfs_layout.layout(facts()?)?
   let release = system.uname()?.release
   if !fp"/lib/modules/{release}".is_dir()? { return Err(refused(f"the running kernel {release} is no longer installed; reboot first")) }
+  let continuation = continuation_state()?
   let words = release.split("-")
   let flavor = words[words.len() - 1]
   xfs_files.say("installing what the conversion needs")?
@@ -171,10 +209,19 @@ export proc stage(here: Path) -> Result[Unit, Error] {
   let options = f"{xfs_layout.console_options(p"/proc/cmdline".read_text()?)} panic=30"
   let changes = if plan.efi { prepare_efi(plan, options)? } else { prepare_bios(options)? }
   put(f"{MOUNT}/armed", "")?
+  record_conversion(continuation)?
   xfs_files.write_back(Path(MOUNT))?
   for {key, value} in changes { xfs_files.replace(value, Path(key))? }
+  if env.get_or("SETUP_CREDENTIALS_NOTED", "")? != "1" {
+    for message in continue_state.credential_warnings(env.get_or("TS_AUTHKEY", "")? != "", env.get_or("GH_TOKEN", "")? != "") {
+      xfs_files.say(message)?
+    }
+  }
+  let loaded = continue_state.arm_kexec(continue_state.conversion_target(MOUNT, options), "/")
   unmount()?
-  xfs_files.say("prepared; the next start converts the root and then starts the system from XFS")
+  let _ = xfs_files.must(["sync"])?
+  if loaded { xfs_files.say("restarting into the loaded conversion kernel")? } else { xfs_files.say("restarting to convert the root to XFS")? }
+  continue_state.restart()
 }
 
 ## Give the swap partition back once the system runs from its XFS root. Does nothing on a system that was not converted.

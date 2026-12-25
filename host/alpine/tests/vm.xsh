@@ -300,14 +300,14 @@ proc server_stage(rig: guest.Rig, store: Path, plan: StagePlan, head: Str, repla
   prepare(rig, setup)?
   prepare(rig, replay)?
   guest.must(rig, "cp /etc/apk/world /root/world.before")?
-  if guest.run_code(rig, "INSTALL_MODE=desktop USER_NAME=josh sh /home/josh/usr/host/alpine/install.sh > /root/nopass.log 2>&1")? == 0 {
+  if guest.run_code(rig, "INSTALL_MODE=desktop USER_NAME=josh SETUP_SKIP='' sh /home/josh/usr/host/alpine/install.sh > /root/nopass.log 2>&1")? == 0 {
     return Err(fail("install accepted a user without a password"))
   }
   guest.must(rig, "grep -q 'josh has no usable password' /root/nopass.log && cmp /etc/apk/world /root/world.before")?
   guest.must(rig, "echo 'josh:" + USER_PW + "' | chpasswd")?
-  guest.must(rig, "cd /home/josh/usr && INSTALL_MODE=server USER_NAME=josh sh host/setup.sh > /root/server.log 2>&1 || { cat /root/server.log; false; }", 1800000)?
+  guest.must(rig, "cd /home/josh/usr && INSTALL_MODE=server USER_NAME=josh SETUP_SKIP='' sh host/setup.sh > /root/server.log 2>&1 || { cat /root/server.log; false; }", 1800000)?
   if rig.arch != "x86_64" {
-    guest.must(rig, "INSTALL_MODE=server USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh server", 120000)?
+    guest.must(rig, "INSTALL_MODE=server USER_NAME=josh SETUP_SKIP='' sh /home/josh/usr/host/alpine/verify.sh server", 120000)?
   }
   guest.must(rig, "apk info -e tailscale")?
   guest.must(rig, "rc-update show default | grep -qw tailscale")?
@@ -323,7 +323,7 @@ proc server_stage(rig: guest.Rig, store: Path, plan: StagePlan, head: Str, repla
   guest.must(rig, "cp /etc/apk/world /root/world.server")?
   guest.must(rig, "! find /home/josh/usr -user root | grep .")?
   guest.must(rig, "find /etc/sysctl.d/90-home.conf /etc/modules /etc/default/grub /boot /etc/profile.d/home-session.sh /etc/doas.d /etc/clang*/ -type f 2>/dev/null | sort | xargs sha256sum > /root/server.sums")?
-  guest.must(rig, "INSTALL_MODE=server USER_NAME=josh sh /home/josh/usr/host/alpine/install.sh > /root/server-rerun.log 2>&1 || { cat /root/server-rerun.log; false; }", 600000)?
+  guest.must(rig, "INSTALL_MODE=server USER_NAME=josh SETUP_SKIP='' sh /home/josh/usr/host/alpine/install.sh > /root/server-rerun.log 2>&1 || { cat /root/server-rerun.log; false; }", 600000)?
   guest.must(rig, "! grep -E '^home: (added|regenerated|generated)' /root/server-rerun.log && sha256sum -c -s /root/server.sums && cmp /etc/apk/world /root/world.server")?
   guest.must(rig, "sh /home/josh/usr/host/alpine/provision.sh plan server > /root/plan-server.log; cat /root/plan-server.log; ! grep -E '^  (apply|conflict) ' /root/plan-server.log | grep -v -E ' (apk-index|tailscale) '", 300000)?
   guest.must(rig, "cmp /home/josh/usr/host/alpine/config/sysctl.conf /etc/sysctl.d/90-home.conf")?
@@ -333,12 +333,12 @@ proc server_stage(rig: guest.Rig, store: Path, plan: StagePlan, head: Str, repla
     guest.must(rig, "apk info -e amd-ucode && apk info -e intel-ucode && grep -q amd-ucode.img /boot/grub/grub.cfg && grep -q intel-ucode.img /boot/grub/grub.cfg")?
     if guest.run_code(rig, "grep -q constant_tsc /proc/cpuinfo && grep -q nonstop_tsc /proc/cpuinfo")? == 0 {
       guest.must(rig, "grep -q \"tsc=nowatchdog\" /etc/default/grub && grep -q \"tsc=nowatchdog\" /boot/grub/grub.cfg")?
-      if guest.run_code(rig, "INSTALL_MODE=server USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh server > /root/preboot.log 2>&1")? == 0 {
+      if guest.run_code(rig, "INSTALL_MODE=server USER_NAME=josh SETUP_SKIP='' sh /home/josh/usr/host/alpine/verify.sh server > /root/preboot.log 2>&1")? == 0 {
         return Err(fail("verify accepted a kernel booted without tsc=nowatchdog"))
       }
       guest.must(rig, "grep -q 'booted without tsc=nowatchdog' /root/preboot.log")?
       guest.must(rig, "cp /etc/default/grub /root/grub.good && sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT=\"/GRUB_CMDLINE_LINUX_DEFAULT=\"clocksource=hpet /' /etc/default/grub")?
-      if guest.run_code(rig, "INSTALL_MODE=server USER_NAME=josh sh /home/josh/usr/host/alpine/install.sh > /root/clock.log 2>&1")? == 0 {
+      if guest.run_code(rig, "INSTALL_MODE=server USER_NAME=josh SETUP_SKIP='' sh /home/josh/usr/host/alpine/install.sh > /root/clock.log 2>&1")? == 0 {
         return Err(fail("install accepted a non-TSC clocksource option"))
       }
       guest.must(rig, "grep -q 'clocksource=hpet selects another clocksource' /root/clock.log && cmp /etc/apk/world /root/world.server")?
@@ -352,17 +352,17 @@ proc server_stage(rig: guest.Rig, store: Path, plan: StagePlan, head: Str, repla
       guest.must(rig, "test \"$(cat /proc/sys/net/ipv4/tcp_congestion_control)\" = bbr && test \"$(cat /proc/sys/net/core/default_qdisc)\" = fq")?
       guest.mount_share(rig)?
       prepare(rig, environment)?
-      guest.must(rig, "INSTALL_MODE=server USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh server", 120000)?
+      guest.must(rig, "INSTALL_MODE=server USER_NAME=josh SETUP_SKIP='' sh /home/josh/usr/host/alpine/verify.sh server", 120000)?
       guest.must(rig, "grep -q '^cgroup2 /sys/fs/cgroup cgroup2 [^ ]*nsdelegate,memory_recursiveprot' /proc/mounts")?
       guest.must(rig, "unshare -m mount -t cgroup2 cgroup2 /mnt && ! grep -q memory_recursiveprot /proc/mounts")?
-      if guest.run_code(rig, "INSTALL_MODE=server USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh server > /root/cgroup.log 2>&1")? == 0 {
+      if guest.run_code(rig, "INSTALL_MODE=server USER_NAME=josh SETUP_SKIP='' sh /home/josh/usr/host/alpine/verify.sh server > /root/cgroup.log 2>&1")? == 0 {
         return Err(fail("verify accepted a cgroup hierarchy without memory_recursiveprot"))
       }
       guest.must(rig, "grep -q 'not mounted with memory_recursiveprot' /root/cgroup.log")?
       guest.must(rig, "rc-service experimental-cgroup restart && grep -q '^cgroup2 /sys/fs/cgroup cgroup2 [^ ]*memory_recursiveprot' /proc/mounts")?
     } else {
       say("TCG guest lacks constant/nonstop TSC; skipping the TSC boot assertions")?
-      guest.must(rig, "INSTALL_MODE=server USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh server", 120000)?
+      guest.must(rig, "INSTALL_MODE=server USER_NAME=josh SETUP_SKIP='' sh /home/josh/usr/host/alpine/verify.sh server", 120000)?
       guest.must(rig, "mkdir -p /media/share && mount -t vfat -o ro /dev/vdb1 /media/share")?
     }
   }
@@ -382,7 +382,7 @@ proc desktop_stage(rig: guest.Rig, store: Path, plan: StagePlan, head: Str, repl
   prepare(rig, environment)?
   prepare(rig, replay)?
   guest.must(rig, "grep -q '^tty0::respawn' /etc/inittab || echo 'tty0::respawn:/sbin/getty 38400 tty0' >> /etc/inittab")?
-  if guest.run_code(rig, "INSTALL_MODE=desktop USER_NAME=josh sh /home/josh/usr/host/alpine/install.sh > /root/tty0.log 2>&1")? == 0 {
+  if guest.run_code(rig, "INSTALL_MODE=desktop USER_NAME=josh SETUP_SKIP='' sh /home/josh/usr/host/alpine/install.sh > /root/tty0.log 2>&1")? == 0 {
     return Err(fail("install accepted a tty0 getty that shares tty1"))
   }
   guest.must(rig, "grep -q 'getty on tty0 shares the tty1 console' /root/tty0.log && cmp /etc/apk/world /root/world.server")?
@@ -390,17 +390,17 @@ proc desktop_stage(rig: guest.Rig, store: Path, plan: StagePlan, head: Str, repl
   guest.must(rig, "echo 'export WLR_RENDERER=pixman' > /etc/profile.d/00-vm-renderer.sh")?
   guest.must(rig, "find /boot /etc/network /etc/fstab /etc/inittab /etc/doas.conf /etc/doas.d /etc/apk/repositories /etc/hostname /etc/modules -type f 2>/dev/null | sort | xargs sha256sum > /root/baseline")?
   guest.must(rig, "echo 'echo unmanaged' > /etc/profile.d/home-session.sh")?
-  if guest.run_code(rig, "INSTALL_MODE=desktop USER_NAME=josh sh /home/josh/usr/host/alpine/install.sh > /root/conflict.log 2>&1")? == 0 {
+  if guest.run_code(rig, "INSTALL_MODE=desktop USER_NAME=josh SETUP_SKIP='' sh /home/josh/usr/host/alpine/install.sh > /root/conflict.log 2>&1")? == 0 {
     return Err(fail("install accepted an unmanaged conflicting file"))
   }
   guest.must(rig, "grep -q 'home-session.sh exists and was not installed by home' /root/conflict.log || { cat /root/conflict.log; false; }")?
   guest.must(rig, "grep -qx 'echo unmanaged' /etc/profile.d/home-session.sh && cmp /etc/apk/world /root/world.server")?
   guest.must(rig, "rm /etc/profile.d/home-session.sh")?
   let managed = "/usr/local/bin/dwl /usr/local/bin/ghostty-custom /usr/local/share/home/ghostty-custom.tag /usr/local/bin/home-session /usr/local/bin/sudo /etc/init.d/home-runtime /etc/conf.d/home-runtime /etc/profile.d/home-session.sh /etc/clang*/clang.cfg /etc/clang*/clang++.cfg"
-  guest.must(rig, "INSTALL_MODE=desktop USER_NAME=josh sh /home/josh/usr/host/alpine/install.sh > /root/install.log 2>&1 || { cat /root/install.log; su josh -c 'cd ~/usr && sh sync tools' 2>&1 | tail -80; false; }", 2400000)?
+  guest.must(rig, "INSTALL_MODE=desktop USER_NAME=josh SETUP_SKIP='' sh /home/josh/usr/host/alpine/install.sh > /root/install.log 2>&1 || { cat /root/install.log; su josh -c 'cd ~/usr && sh sync tools' 2>&1 | tail -80; false; }", 2400000)?
   verify_desktop(rig)?
   guest.must(rig, f"stat -c '%n %Y %a' {managed} > /root/mtimes && cp /etc/apk/world /root/world.first")?
-  guest.must(rig, "INSTALL_MODE=desktop USER_NAME=josh sh /home/josh/usr/host/alpine/install.sh > /root/rerun.log 2>&1 || { cat /root/rerun.log; false; }", 1200000)?
+  guest.must(rig, "INSTALL_MODE=desktop USER_NAME=josh SETUP_SKIP='' sh /home/josh/usr/host/alpine/install.sh > /root/rerun.log 2>&1 || { cat /root/rerun.log; false; }", 1200000)?
   guest.must(rig, "! grep -E '^home: (added|regenerated|generated)' /root/rerun.log")?
   guest.must(rig, "sh /home/josh/usr/host/alpine/provision.sh plan desktop > /root/plan.log; cat /root/plan.log; ! grep -E '^  (apply|conflict) ' /root/plan.log | grep -v -E ' (apk-index|tailscale) '", 600000)?
   guest.must(rig, f"stat -c '%n %Y %a' {managed} | cmp - /root/mtimes && cmp /etc/apk/world /root/world.first")?

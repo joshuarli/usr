@@ -606,20 +606,29 @@ proc river_settings_and_daemon_shell_are_checked(c: xp.Case) -> Result[Unit, Err
   xp.lacks("no River", doctor(c)?.out, "River Pilot")?
   let settings = "home/.config/river-pilot/config.toml"
   let agent = "home/Library/LaunchAgents/ai.river.pilot.daemon.plist"
-  let pinned = "defaultModel = \"river/deepseek-ai/DeepSeek-V4.1-Flash-1214\"\ndefaultEffort = \"max\"\nupdateChannel = \"main\"\n\n[review]\nmodel = \"river/deepseek-ai/DeepSeek-V4.1-Flash-1214\"\n\n[worktrees]\nlocation = \"managed\"\n"
-  let environment = "<key>EnvironmentVariables</key>\n<dict>\n\t<key>PATH</key>\n\t<string>/bin</string>\n"
+  let pinned = "defaultModel = \"river/deepseek-ai/DeepSeek-V4.1-Flash-1214\"\ndefaultEffort = \"max\"\nupdateChannel = \"main\"\n\n[review]\nmodel = \"river/deepseek-ai/DeepSeek-V4.1-Flash-1214\"\n\n[worktrees]\nlocation = \"managed\"\n\n[models.\"river/deepseek-ai/DeepSeek-V4.1-Flash-1214\"]\ncontextWindows = [1000000, 200000]\n"
+  let narrow = "<key>EnvironmentVariables</key>\n<dict>\n\t<key>PATH</key>\n\t<string>/bin</string>\n"
+  let environment = narrow.replace("/bin", with: f"/bin:{c.root}/home/.local/bin")
+  let shell = "\t<key>SHELL</key>\n\t<string>/bin/zsh</string>\n</dict>\n"
   let _ = put(c, settings, pinned)?
-  let _ = put(c, agent, environment + "\t<key>SHELL</key>\n\t<string>/bin/zsh</string>\n</dict>\n")?
+  let _ = put(c, agent, environment + shell)?
   let matching = doctor(c)?
   says("matching", matching, "ok: River Pilot model, effort and worktree settings match")?
-  says("shell", matching, "ok: River Pilot daemon finds tools through zsh")?
+  says("shell", matching, "ok: River Pilot daemon runs commands through zsh")?
+  says("tools directory", matching, "ok: River Pilot daemon PATH has ~/.local/bin")?
+  let _ = put(c, agent, narrow + shell)?
+  let unreachable = doctor(c)?
+  says("no tools directory", unreachable, f"problem: River Pilot daemon PATH lacks {c.root}/home/.local/bin, so its search tool cannot find rg; run: plutil -replace EnvironmentVariables.PATH -string \"/bin:{c.root}/home/.local/bin\"")?
+  says("shell without tools directory", unreachable, "ok: River Pilot daemon runs commands through zsh")?
+  let _ = put(c, settings, pinned.replace("1000000, 200000", with: "200000, 1000000"))?
+  says("window order", doctor(c)?, "problem: River Pilot config.toml differs in models.river/deepseek-ai/DeepSeek-V4.1-Flash-1214.contextWindows; run:")?
   let _ = put(c, settings, pinned.replace("\"max\"", with: "\"xhigh\"").replace("[review]", with: "[other]"))?
   let _ = put(c, agent, environment + "</dict>\n")?
   let drifted = doctor(c)?
   says("drifted", drifted, "problem: River Pilot config.toml differs in defaultEffort, review.model; run:")?
   says("no shell", drifted, "problem: River Pilot daemon has no SHELL=/bin/zsh")?
   let _ = put(c, settings, "not toml [")?
-  says("unreadable", doctor(c)?, "problem: River Pilot config.toml differs in defaultEffort, defaultModel, review.model, worktrees.location")
+  says("unreadable", doctor(c)?, "problem: River Pilot config.toml differs in defaultEffort, defaultModel, models.river/deepseek-ai/DeepSeek-V4.1-Flash-1214.contextWindows, review.model, worktrees.location")
 }
 
 proc mail_registered_and_unregistered(c: xp.Case) -> Result[Unit, Error] {

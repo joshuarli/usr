@@ -277,6 +277,8 @@ else
     chmod 700 "$candidate"
     touch -t 200001010000 "$candidate"
     "$candidate" --startup || fail 'verified runtime failed its startup smoke check'
+    # A crash must not leave a published name whose bytes never reached the disk.
+    sync "$candidate" || fail 'the verified runtime could not be written to disk'
     # An exclusive hard link publishes only complete bytes, without replacing
     # a concurrent verified install or moving into a directory at this name.
     mv "$candidate" "$stage/$digest"

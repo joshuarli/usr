@@ -9,6 +9,9 @@ on:
       - "host/alpine/xfs_stage.xsh"
       - "host/alpine/xfs_files.xsh"
       - "host/alpine/xfs_layout.xsh"
+      - "host/alpine/continue.sh"
+      - "host/alpine/continue.xsh"
+      - "host/alpine/continue_state.xsh"
       - "host/alpine/verify.sh"
       - "host/alpine/provision.sh"
       - "host/alpine/provision.xsh"
@@ -62,6 +65,9 @@ on:
       - ".github/workflows/alpine-vm.yml"
       - "host/alpine/tests/vm.sh"
       - "host/alpine/tests/vm-host.xsh"
+      - "host/alpine/tests/continue-vm.sh"
+      - "host/alpine/tests/continue-vm.xsh"
+      - "host/alpine/tests/continue-vm-guest.sh"
   schedule:
     - cron: "17 5 * * 1"
   workflow_dispatch:
@@ -94,3 +100,29 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: sh host/alpine/tests/vm.sh --fresh
+
+  continue:
+    name: One setup command across restarts (x86_64, ${{ matrix.firmware }}, KVM)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        firmware: [uefi, bios]
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          # The guest clones a bundle of HEAD, which needs HEAD's parents.
+          fetch-depth: 0
+
+      - name: Prepare the VM host
+        run: sh bootstrap/xsh-run x86_64-unknown-linux-musl bootstrap/xsh-runtime.lock host/alpine/tests/vm-host.xsh
+
+      - name: Install from the ISO and convert a stable ext4 system
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VM_FIRMWARE: ${{ matrix.firmware }}
+        run: sh host/alpine/tests/continue-vm.sh

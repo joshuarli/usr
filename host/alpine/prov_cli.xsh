@@ -121,8 +121,25 @@ export proc ensure_reflink(dir: Path) -> Result[Unit, Error] {
   }
 }
 
-## Check every precondition and describe the host, changing nothing.
-export proc preflight(host: Host, mode: Str, user_name: Str) -> Result[prov_sys.Context, Error] {
+## The account that logs in to a host of this mode, refusing one whose password field would keep it out or let anyone in.
+export proc login_account(host: Host, name: Str, mode: Str) -> Result[prov_sys.Account, Error] {
+  let account = resolve_user(host, name)?
+  var password = ""
+  for line in prov_sys.text_or_empty(Path(host.root + "/etc/shadow"))?.lines() {
+    let fields = line.split(":")
+    if fields.len() >= 2 and fields[0] == name { password = fields[1] }
+  }
+  if mode == "control-plane" {
+    let disable = f"turn the password off with: echo '{name}:*' | chpasswd -e"
+    if password == "" { refuse(f"user {name} has an empty password; {disable}")? }
+    # OpenSSH without PAM refuses every login, by key too, to an account whose password field starts with "!".
+    if password.starts_with("!") { refuse(f"user {name} is locked, so sshd refuses its keys too; {disable}")? }
+  } else if !password.starts_with("$") { refuse(f"user {name} has no usable password; set one with: passwd {name}")? }
+  Ok(account)
+}
+
+## Check every precondition and describe the host, changing nothing. SKIPPED names the optional steps this run declines.
+export proc preflight(host: Host, mode: Str, user_name: Str, skipped: List[Str] = []) -> Result[prov_sys.Context, Error] {
   let root = host.root
   if host.euid != 0 { refuse("run as root, for example: doas sh usr/host/alpine/install.sh")? }
   if (os_release(root)?.get("ID") ?? "") != "alpine" { refuse("this provisioner supports only Alpine Linux")? }
@@ -130,7 +147,7 @@ export proc preflight(host: Host, mode: Str, user_name: Str) -> Result[prov_sys.
   if refusal != "" { refuse(refusal)? }
   let scout = prov_sys.Context(mode: mode, user: prov_sys.Account(name: user_name, uid: 0, gid: 0, home: Path(root + "/")),
                                arch: "", cpu: tuning.parse_cpuinfo("", ""), authkey: "", root: root, usr: host.usr, here: host.here,
-                               owner_uid: host.owner_uid, owner_gid: host.owner_gid, pause: host.pause)
+                               owner_uid: host.owner_uid, owner_gid: host.owner_gid, pause: host.pause, skipped: skipped)
   let arch = prov_sys.checked(scout, ["apk", "--print-arch"])?.stdout.trim()
   if arch not in ["x86_64", "aarch64"] { refuse(f"architecture {arch} is not supported")? }
   let rootfs = root_filesystem(prov_sys.text_or_empty(Path(root + "/proc/mounts"))?)
@@ -140,25 +157,14 @@ export proc preflight(host: Host, mode: Str, user_name: Str) -> Result[prov_sys.
   if shallow.stdout.trim() != "false" {
     refuse("this checkout is shallow; home recognizes its installed files from full history: git fetch --unshallow")?
   }
-  let account = resolve_user(host, user_name)?
+  let account = login_account(host, user_name, mode)?
   if host.reflink {
     ensure_reflink(Path(root + "/"))?
     ensure_reflink(account.home)?
   }
-  var password = ""
-  for line in prov_sys.text_or_empty(Path(root + "/etc/shadow"))?.lines() {
-    let fields = line.split(":")
-    if fields.len() >= 2 and fields[0] == account.name { password = fields[1] }
-  }
-  if mode == "control-plane" {
-    let disable = f"turn the password off with: echo '{account.name}:*' | chpasswd -e"
-    if password == "" { refuse(f"user {account.name} has an empty password; {disable}")? }
-    # OpenSSH without PAM refuses every login, by key too, to an account whose password field starts with "!".
-    if password.starts_with("!") { refuse(f"user {account.name} is locked, so sshd refuses its keys too; {disable}")? }
-  } else if !password.starts_with("$") { refuse(f"user {account.name} has no usable password; set one with: passwd {account.name}")? }
   let c = prov_sys.Context(mode: mode, user: account, arch: arch, cpu: tuning.parse_cpuinfo(arch, prov_sys.text_or_empty(Path(root + "/proc/cpuinfo"))?),
                            authkey: env.get_or("TS_AUTHKEY", "")?, root: root, usr: host.usr, here: host.here,
-                           owner_uid: host.owner_uid, owner_gid: host.owner_gid, pause: host.pause)
+                           owner_uid: host.owner_uid, owner_gid: host.owner_gid, pause: host.pause, skipped: skipped)
   if mode == "server" and prov_sys.list_file(c, "tools-server.txt")?.is_empty() {
     refuse("tools-server.txt is missing or empty; the server tool profile cannot be selected")?
   }
@@ -235,9 +241,17 @@ export proc apply_with(c: prov_sys.Context, tasks: List[dag.Task], show_all: Boo
   } else {
     print f"home: provisioned desktop. Log out, then log in as {c.user.name} on tty1. Run: doas sh usr/host/alpine/verify.sh"
   }
+  let skipped_here = skipped_summary(c)
+  if skipped_here != "" { print f"home: {skipped_here}" }
   let reminder = if "tailscale" in [t.name for t in tasks] { prov_tasks.tailscale_reminder(c)? } else { "" }
   if reminder != "" { print f"home: {reminder}" }
   Ok(0)
+}
+
+## The final report line naming the skipped optional steps and how to add them later, or an empty string.
+export pure skipped_summary(c: prov_sys.Context) -> Str {
+  let declined = [step for step in prov_tasks.steps_for_mode(c.mode) if step in c.skipped]
+  if declined.is_empty() { "" } else { f"skipped optional steps: {declined.join(" ")}; add them later by rerunning setup.sh and answering y for them" }
 }
 
 ## Verify every task's postcondition and the runtime checks; the exit code.
@@ -260,7 +274,10 @@ export proc verify_with(c: prov_sys.Context, tasks: List[dag.Task], show_all: Bo
   }
   let reason = reboot_needed(c)?
   if reason != "" { lines += [line_of("reboot", "failed", f"{reason}; reboot to apply the boot configuration")] }
-  Ok(if render(f"verify {c.mode}", lines, show_all)? { 0 } else { 1 })
+  let healthy = render(f"verify {c.mode}", lines, show_all)?
+  let skipped_here = skipped_summary(c)
+  if skipped_here != "" { print f"home: {skipped_here}" }
+  Ok(if healthy { 0 } else { 1 })
 }
 
 proc ask_mode() -> Result[Str, Error] {
@@ -299,6 +316,69 @@ export proc choose_mode(given: Str) -> Result[Str, Error] {
   ask_mode()
 }
 
+proc terminal_available() -> Result[Bool, Error] {
+  match unix.open_fd(p"/dev/tty", write: true) {
+    Ok(fd) => {
+      let _ = unix.close_fd(fd)
+      Ok(true)
+    }
+    Err(_) => Ok(false),
+  }
+}
+
+proc read_tty_line(input: Int) -> Result[Str, Error] {
+  var answer = ""
+  var finished = false
+  while !finished {
+    let chunk = unix.read_fd(input, 1)?
+    if chunk.is_empty() { refuse("no answer on the terminal")? }
+    let letter = chunk.utf8() ?? ""
+    if letter == "\n" { finished = true } else { answer += letter }
+  }
+  Ok(answer)
+}
+
+proc ask_step(tty: Int, input: Int, step: Str, default_yes: Bool) -> Result[Bool, Error] {
+  let hint = if default_yes { "[Y/n]" } else { "[y/N]" }
+  while true {
+    let _ = unix.write_fd(tty, bytes.from_text(f"home: {step}: {prov_tasks.step_description(step)} {hint}: "))?
+    let answer = read_tty_line(input)?.trim()
+    if answer == "" { return Ok(default_yes) }
+    if answer in ["y", "Y", "yes", "YES"] { return Ok(true) }
+    if answer in ["n", "N", "no", "NO"] { return Ok(false) }
+    let _ = unix.write_fd(tty, bytes.from_text("home: answer y or n\n"))?
+  }
+  Ok(true)
+}
+
+## The optional steps this command declines: SETUP_SKIP when set, the recorded answer as the default, asked for on a terminal when APPLY is true.
+export proc resolve_skips(host: Host, mode: Str, asking: Bool) -> Result[List[Str], Error] {
+  let recorded = prov_tasks.recorded_skips(prov_sys.text_or_empty(Path(host.root + "/etc/home/skip"))?)
+  match env.get("SETUP_SKIP") {
+    Ok(given) => {
+      let unknown = prov_tasks.unknown_step(given)
+      if unknown != "" { refuse(f"unknown optional step {unknown}; SETUP_SKIP chooses from: {prov_tasks.STEPS.join(" ")}")? }
+      return Ok(prov_tasks.normalize_skips(given.replace(",", with: " ").fields()))
+    }
+    Err(_) => {}
+  }
+  if !asking or !(terminal_available()?) { return Ok(prov_tasks.normalize_skips(recorded)) }
+  let tty = match unix.open_fd(p"/dev/tty", write: true) {
+    Ok(found) => found
+    Err(_) => { return Ok(prov_tasks.normalize_skips(recorded)) }
+  }
+  let input = unix.open_fd(p"/dev/tty", nonblock: false)?
+  defer {
+    let _ = unix.close_fd(input)
+    let _ = unix.close_fd(tty)
+  }
+  var skipped: List[Str] = []
+  for step in prov_tasks.steps_for_mode(mode) {
+    if !(ask_step(tty, input, step, step not in recorded)?) { skipped += [step] }
+  }
+  Ok(prov_tasks.normalize_skips(skipped))
+}
+
 pure usage_error(prefix: Str, message: Str) -> Exit {
   Exit(code: 2, message: f"{prefix}\n{message}")
 }
@@ -335,11 +415,13 @@ proc dispatch(host: Host, parsed: Parsed) -> Result[Int, Error] {
   if parsed.command == "apply" {
     let mode = choose_mode(if parsed.mode != "" { parsed.mode } else { env.get_or("INSTALL_MODE", "")? })?
     print f"home: installing {mode}"
-    let c = preflight(host, mode, account_name)?
+    let skipped = resolve_skips(host, mode, true)?
+    let c = preflight(host, mode, account_name, skipped)?
     return apply_with(c, prov_tasks.graph(c)?, parsed.all)
   }
   let mode = if parsed.mode != "" { parsed.mode } else if installed != "" { installed } else { "desktop" }
-  let c = preflight(host, mode, account_name)?
+  let skipped = resolve_skips(host, mode, false)?
+  let c = preflight(host, mode, account_name, skipped)?
   if parsed.command == "verify" { return verify_with(c, prov_tasks.graph(c)?, parsed.all) }
   let lines = plan_lines(c, prov_tasks.graph(c)?)? + prov_tasks.left_out(c)?
   Ok(if render(f"plan {mode}", lines, true)? { 0 } else { 1 })

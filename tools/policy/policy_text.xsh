@@ -69,7 +69,9 @@ export pure river_guidance(policy: data.Policy) -> Str {
   [
     f"- Delegate only through River's `warp` tool; `orchestrate`, `decide` and `subagent-bridge` do not apply here. Omit `model` and `effort` when spawning so a child keeps this thread's model and effort; pass others only when Joshua names them. Never route to {codes(policy.pins.bannedModels, " or ")}. The spawning thread scopes, verifies, reviews and integrates.",
     "- Before editing a shared checkout, call `create_worktree` with `destination` set to the absolute path of `.work/wt/<name>` in that repository. That folder is Joshua's standing choice for every thread.",
-    "- Search with the `search` tool, or `rg` in the shell, never `grep -r`. Read a file once; later read only lines you have not seen, that changed, or that compaction dropped.",
+    "- Search with `search` or `rg`, never `grep -r`. Read only the relevant ranges. Filter large command results locally to counts, failures and short excerpts. Preserve exit status.",
+    "- For long tasks, update `scratchpad` at milestones with the current diff, key APIs and paths, verified results, blockers and next concrete action. After compaction, check what changed and resume there. Reopen only missing or stale details.",
+    "- If investigation repeats without a new finding, try a focused test or a different approach. When checking workers, compare their diffs and test results with the last checkpoint. Redirect a stalled worker to one verifiable step or resolve its blocker.",
   ].join("\n")
 }
 

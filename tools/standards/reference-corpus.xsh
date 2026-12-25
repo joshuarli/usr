@@ -191,6 +191,7 @@ proc main() -> Result[Unit, Error] {
   }) {
     run git clone --quiet --shared --no-checkout -- $source $repo
     cd (repo) {
+      run git config core.abbrev 8
       run git update-ref HEAD $BASE
       run git read-tree --reset -u $BASE
     }

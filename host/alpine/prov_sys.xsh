@@ -9,8 +9,8 @@ export error ProvisionError = Runtime | Missing | Refusal
 ## The configured login account.
 export type Account = {name: Str, uid: Int, gid: Int, home: Path}
 
-## Everything a task needs to know about the host it provisions; root prefixes every system path and the owner is the identity managed files are chowned to.
-export type Context = {mode: Str, user: Account, arch: Str, cpu: tuning.Cpu, authkey: Str, root: Str, usr: Str, here: Str, owner_uid: Int, owner_gid: Int, pause: Duration}
+## Everything a task needs to know about the host it provisions; root prefixes every system path and the owner is the identity managed files are chowned to. SKIPPED names the optional steps this run declines.
+export type Context = {mode: Str, user: Account, arch: Str, cpu: tuning.Cpu, authkey: Str, root: Str, usr: Str, here: Str, owner_uid: Int, owner_gid: Int, pause: Duration, skipped: List[Str]}
 
 ## One observation of a task: whether it holds, why not, and whether the cause is a conflict that needs the operator.
 export type Probe = {current: Bool, detail: Str, conflict: Bool}
