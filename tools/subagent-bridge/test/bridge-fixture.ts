@@ -1,7 +1,15 @@
-import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { HARNESS_SWITCHES, type HarnessSwitches } from "../src/harnesses.ts"
+
+/** Writes a checkout's switch file and the policy export that matches it. */
+export function writeSwitches(root: string, switches: HarnessSwitches): void {
+  writeFileSync(join(root, "harnesses.json"), JSON.stringify(switches))
+  const policy = JSON.parse(readFileSync(new URL("../../policy/policy.generated.json", import.meta.url), "utf8"))
+  mkdirSync(join(root, "tools/policy"), { recursive: true })
+  writeFileSync(join(root, "tools/policy/policy.generated.json"), JSON.stringify({ ...policy, harnesses: switches }))
+}
 
 /** A real switch file for subprocess tests; never mutate the user's checkout. */
 export function bridgeFixture(switches: HarnessSwitches = { ...HARNESS_SWITCHES, "subagent-bridge": true }) {
@@ -12,10 +20,9 @@ export function bridgeFixture(switches: HarnessSwitches = { ...HARNESS_SWITCHES,
     const path = "dotfiles/base/.pi/agent/extensions/" + guard
     cpSync(new URL("../../../" + path, import.meta.url), join(root, path), { recursive: true })
   }
-  const config = join(root, "harnesses.json")
-  writeFileSync(config, JSON.stringify(switches))
+  writeSwitches(root, switches)
   return {
-    root, source, config, cli: join(source, "cli.ts"), server: join(source, "server.ts"),
+    root, source, config: join(root, "harnesses.json"), cli: join(source, "cli.ts"), server: join(source, "server.ts"),
     close: () => rmSync(root, { recursive: true, force: true }),
   }
 }

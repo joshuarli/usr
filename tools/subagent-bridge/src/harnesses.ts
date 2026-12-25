@@ -1,21 +1,12 @@
 /** Checkout-wide switches for harnesses, providers and bridge delegation. No provider probes. */
 import { readFileSync } from "node:fs"
+import { HARNESS_IDS, HARNESS_LABELS, SWITCH_IDS } from "./policy-data.generated.ts"
 
-export const HARNESS_IDS = [
-  "claude", "codex", "pi", "opencode", "opencode-go",
-  "devin", "antigravity", "copilot", "fx", "muse", "deepseek", "openrouter",
-] as const
+export { HARNESS_IDS, HARNESS_LABELS, SWITCH_IDS } from "./policy-data.generated.ts"
 export type HarnessId = (typeof HARNESS_IDS)[number]
-export const SWITCH_IDS = [...HARNESS_IDS, "subagent-bridge", "devin-free", "fx-worker", "codex-bridge-worker", "vercel-token-pass"] as const
 export type SwitchId = (typeof SWITCH_IDS)[number]
 export type HarnessSwitches = Readonly<Record<SwitchId, boolean>>
 
-export const HARNESS_LABELS: Readonly<Record<HarnessId, string>> = {
-  claude: "Claude Code", codex: "Codex", pi: "Pi",
-  opencode: "OpenCode", "opencode-go": "OpenCode Go", devin: "Devin",
-  antigravity: "Antigravity", copilot: "Copilot CLI", fx: "FX", muse: "Muse", deepseek: "DeepSeek Harness",
-  openrouter: "OpenRouter",
-}
 export const HARNESS_CONFIG = new URL("../../../harnesses.json", import.meta.url)
 
 /** The file and this process's source name different switches, so one of them is stale. */

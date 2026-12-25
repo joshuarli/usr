@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process"
 import { realpathSync } from "node:fs"
 import { dirname, relative, resolve, sep } from "node:path"
 import { deadlineTimeout } from "./steer-deadline.ts"
-import { LANE_PUSH_PERMISSION } from "./lane-contract.ts"
+import { LANE_PUSH_PERMISSION } from "./policy-data.generated.ts"
 import { isRecord } from "./scope.ts"
 import { HostAdmissionError, HostBudgetBusyError } from "./admission.ts"
 

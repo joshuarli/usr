@@ -2,7 +2,7 @@
 name: usr-scout
 description: Read-only codebase reconnaissance and evidence gathering with minimal context cost.
 # policy:begin native-agent
-# Generated from tools/subagent-bridge/src/policy.ts; run make generate.
+# Generated from tools/policy/policy_data.xsh; run make generate.
 model: flash
 subagent: true
 mainAgent: false

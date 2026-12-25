@@ -36,16 +36,16 @@ Proactive cleanup uses [disk-pressure events](agent-disk-pressure.md) and runs o
 **Routing coverage:** instruction profiles and enabled harnesses share [orchestrate](../dotfiles/base/.agents/skills/orchestrate/SKILL.md), except Devin, which uses its native orchestration in both free and Fusion modes. The skill exits early in Devin; its generated routes and native-parent rules govern the other harnesses. This is instruction policy, not an interception hook. `decide` is advisory only and is not part of Devin delegation.
 
 <!-- policy:begin routing-summary -->
-<!-- Generated from tools/subagent-bridge/src/policy.ts; run make generate. -->
+<!-- Generated from tools/policy/policy_data.xsh; run make generate. -->
 Bridge tiers: `scout`, `mechanic`, `worker`, `expert`. The `expert` tier admits only Pi `opencode-go/deepseek-v4.1-flash` (`max`), Pi `vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1214` (`max`), then the terminal OpenRouter route Pi `openrouter/deepseek/deepseek-v4.1-flash-1214` (`max`); later routes are admission-only, and unavailable or exhausted capacity blocks the lane. Devin is native-only and never supplies bridge workers. Codex bridge workers are disabled; native Codex is unaffected. The OpenRouter terminal route admits only `deepseek/deepseek-v4.1-flash-1214` at each tier's pinned effort, after every included route, under strict ZDR and spend gates that fail closed. The FX worker runtime puts an FX route first on scout, mechanic and worker; it fails closed when its pinned binary is unavailable or mismatched, and expert has no FX route. Claude Code expert assignments use native subagents pinned to `opus` at `medium`. Top-level OpenCode, Devin, Antigravity, Copilot CLI and Muse parents keep their native expert agents. The `god` tier is native to Codex and Claude Code only and never a bridge tier. The model families `gemini-4-carbon` and `gpt-6-astra` and `gpt-6.1-astra` and `gpt-6.2-astra` and `claude-fable` and `fable` are prohibited, including every effort variant.
 <!-- policy:end routing-summary -->
 
 ## Harness lifecycle capabilities
 
-An enabled switch means configuration and routing participation, not that every lifecycle operation was exercised on that harness. The inventory below records what was demonstrated, what is only documented, what is configured without evidence, and what has no path. It is generated from [`capabilities.ts`](../tools/subagent-bridge/src/capabilities.ts); `sh sync doctor` reports enabled harnesses whose cells are still `unverified`. `verified` always names the automated check that exercises the operation, and never follows from a file being present.
+An enabled switch means configuration and routing participation, not that every lifecycle operation was exercised on that harness. The inventory below records what was demonstrated, what is only documented, what is configured without evidence, and what has no path. It is generated from [`capabilities.xsh`](../tools/policy/capabilities.xsh); `sh sync doctor` reports enabled harnesses whose cells are still `unverified`. `verified` always names the automated check that exercises the operation, and never follows from a file being present.
 
 <!-- policy:begin capability-definitions -->
-<!-- Generated from tools/subagent-bridge/src/policy.ts; run make generate. -->
+<!-- Generated from tools/policy/policy_data.xsh; run make generate. -->
 - **Contract:** Loads a generated instruction projection at session start.
 - **Bridge:** Delegates through the shared MCP bridge instead of a native-only path.
 - **Native:** Has a pinned native child path with model and effort mapping.
@@ -58,7 +58,7 @@ An enabled switch means configuration and routing participation, not that every 
 <!-- policy:end capability-definitions -->
 
 <!-- policy:begin capability-matrix -->
-<!-- Generated from tools/subagent-bridge/src/policy.ts; run make generate. -->
+<!-- Generated from tools/policy/policy_data.xsh; run make generate. -->
 | Harness | Switch | Contract | Bridge | Native | Lane | Supervision | Control | Handoff | History | Mail |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Claude Code | on | verified | verified | manual | manual | verified | verified | verified | verified | verified |
@@ -76,7 +76,7 @@ An enabled switch means configuration and routing participation, not that every 
 <!-- policy:end capability-matrix -->
 
 <!-- policy:begin capability-evidence -->
-<!-- Generated from tools/subagent-bridge/src/policy.ts; run make generate. -->
+<!-- Generated from tools/policy/policy_data.xsh; run make generate. -->
 | Harness | Capability | Named check |
 | --- | --- | --- |
 | Claude Code | Contract | `dotfiles/instructions-test.xsh` |

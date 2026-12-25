@@ -1,4 +1,4 @@
-##! Shared model-policy edit claim: record validation, lock protocol, liveness, gate and CLI.
+##! Shared model-policy edit claim: record validation, lock protocol, liveness, generation gate and CLI.
 
 error ClaimError = Failed(message: Str)
 ## A claim goes stale only when its recorded process is gone AND it is older than this bound.
@@ -9,7 +9,8 @@ const SCHEMA = 1
 const PS_ROW = rx"^\s*(\d+)\s+(\d+)\s+(.*\S)\s*$"
 const SHELL_COMMAND = rx"(?:^|\s)-c(?:\s|$)"
 const XSH_DIGEST = rx"^[0-9a-f]{64}$"
-const USAGE = "usage: sh tools/policy/claim.sh <claim|release|status|break|gate> [DIR]"
+const LAUNCHERS = ["claim.sh", "policy.sh"]
+const USAGE = "usage: sh tools/policy/claim.sh <claim|release|status|break>"
 
 ## The checkout-wide policy claim record stored in claim.json, schema 1.
 export type ClaimRecord = {schema_version: Int, area: Str, owner: Str, branch: Str?, worktree: Str,
@@ -18,7 +19,8 @@ export type ClaimRecord = {schema_version: Int, area: Str, owner: Str, branch: S
 export type Verdict = {stale: Bool, alive: Bool, age_ms: Int, host_matches: Bool, reasons: List[Str]}
 type Layout = {worktree: Path, common_root: Path, state_dir: Path, claim_path: Path, lock_path: Path}
 type Row = {ppid: Int, args: Str}
-type Gate = {proceed: Bool, notices: List[Str], message: Str}
+## Whether policy projections may be written, what to report first, and why not.
+export type Gate = {proceed: Bool, notices: List[Str], message: Str}
 enum ClaimState { NoClaim, ValidClaim(ClaimRecord), CorruptClaim(Str, Int) }
 enum OutcomeKind { Acquired, AlreadyHeld, TookOver, Conflict, ReleaseNone, Released, RemovedStale, RemovedBroken }
 type Outcome = {kind: OutcomeKind, record: ClaimRecord? = null, prior: ClaimRecord? = null,
@@ -126,7 +128,7 @@ export proc owner_identity() -> Result[Str, Error] {
   Ok(f"{user}@{system.hostname()?}")
 }
 
-## Find the invoking session process id from ps output, skipping transient shells, make, launchers, XSH and node.
+## Find the invoking session process id from ps output, skipping transient shells, make, launchers and XSH.
 export pure session_pid_from(ps_output: Str, start_pid: Int) -> Int {
   var rows: Map[Row] = {}
   for line in ps_output.split("\n") {
@@ -147,10 +149,9 @@ export pure session_pid_from(ps_output: Str, start_pid: Int) -> Int {
     let build = command == "make" or command == "gmake"
     let operands = if words.len() > 1 { [word for word in words[1..] if !word.starts_with("-")] } else { [] }
     let script_word = if operands.len() > 0 { operands[0] } else { "" }
-    let launcher = command == "claim.sh" or (shell and Path(script_word).basename() == "claim.sh")
+    let launcher = command in LAUNCHERS or (shell and Path(script_word).basename() in LAUNCHERS)
     let xsh_runtime = command == "xsh" or XSH_DIGEST.matches(command)
-    let node_generator = command == "node" and "tools/policy/" in script_word
-    if !transient_shell and !build and !launcher and !xsh_runtime and !node_generator { return current }
+    if !transient_shell and !build and !launcher and !xsh_runtime { return current }
     current = row.ppid
   }
   start_pid
@@ -296,7 +297,8 @@ proc release(cwd: Path, now_ms: Int, force: Bool) -> Result[Outcome, Error] {
   }
 }
 
-proc gate_generate(root: Path, now_ms: Int) -> Gate {
+## Decides whether this checkout may write policy projections now, taking the claim when it may.
+export proc gate_generate(root: Path, now_ms: Int) -> Gate {
   let layout = match repo_layout(root) {
     Ok(value) => value
     Err(failure) => { return Gate(proceed: true, notices: [f"policy claim check skipped: {root.display()} is not in a Git worktree ({failure.message.split("\n")[0]})"], message: "") }
@@ -349,18 +351,11 @@ proc out_line(text: Str) -> Result[Unit, Error] { io.write_stdout(text + "\n") }
 ## Run one claim command, returning its exit status.
 export proc run_cli(argv: List[Str], cwd: Path) -> Result[Int, Error] {
   let command = if argv.len() > 0 { argv[0] } else { "" }
-  if !(command in ["claim", "release", "status", "break", "gate"]) or (command == "gate" and argv.len() > 2) or (command != "gate" and argv.len() != 1) {
+  if command not in ["claim", "release", "status", "break"] or argv.len() != 1 {
     eprint $USAGE
     return Ok(2)
   }
   let now_ms = time.now()
-  if command == "gate" {
-    let root = if argv.len() == 2 { Path(argv[1]) } else { cwd }
-    let gate = gate_generate(root, now_ms)
-    let reply = if gate.proceed { json.encode({proceed: true, notices: gate.notices})? } else { json.encode({proceed: false, message: gate.message})? }
-    out_line(reply)?
-    return Ok(0)
-  }
   if command == "status" {
     out_line(status_text(cwd, now_ms)?)?
     return Ok(0)

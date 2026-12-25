@@ -2,7 +2,7 @@
 name: token-pass-mechanic
 description: Mechanical changes with DeepSeek V4.1 Flash 1214 via Vercel Token Pass (low reasoning).
 # policy:begin native-profile
-# Generated from tools/subagent-bridge/src/policy.ts; run make generate.
+# Generated from tools/policy/policy_data.xsh; run make generate.
 model: vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1214
 thinking: low
 tools:

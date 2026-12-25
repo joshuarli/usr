@@ -13,4 +13,21 @@ while [ -L "$script" ]; do
     esac
 done
 root=$(CDPATH='' cd -- "$(dirname "$script")/../../../.." && pwd -P)
-exec node --experimental-strip-types "$root/tools/subagent-bridge/src/cli.ts" "$@"
+bridge=$root/tools/subagent-bridge/src
+case "${1-}:$#:${2-}" in
+    scope-check:2:-h|scope-check:2:--help) ;;
+    scope-check:*)
+        host=$(uname -sm)
+        case "$host" in
+            Darwin\ arm64) triple=aarch64-apple-darwin ;;
+            Linux\ x86_64) triple=x86_64-unknown-linux-musl ;;
+            Linux\ aarch64|Linux\ arm64) triple=aarch64-unknown-linux-musl ;;
+            *) printf 'subagent-bridge: unsupported XSH host: %s\n' "$host" >&2; exit 2 ;;
+        esac
+        shift
+        XSH_MODULE_PATH=$root/tools/policy
+        export XSH_MODULE_PATH
+        exec sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$bridge/scope_check.xsh" -- "$@"
+        ;;
+esac
+exec node --experimental-strip-types "$bridge/cli.ts" "$@"

@@ -2,7 +2,7 @@
 name: usr-worker
 description: "Bounded substantive implementation and verification in the assigned lane."
 # policy:begin native-agent
-# Generated from tools/subagent-bridge/src/policy.ts; run make generate.
+# Generated from tools/policy/policy_data.xsh; run make generate.
 model: mai-code-2
 reasoning-effort: medium
 model-policy: required
@@ -18,6 +18,6 @@ Work only in the assigned worktree and writable paths. Do not change requirement
 Do not launch another subagent or use the Pi bridge. Do not substitute models or reasoning effort. Report any inability to honor the assigned model or scope.
 
 <!-- policy:begin lane-guard -->
-<!-- Generated from tools/subagent-bridge/src/policy.ts; run make generate. -->
+<!-- Generated from tools/policy/policy_data.xsh; run make generate. -->
 Before your first edit, confirm the brief names your assigned worktree, base revision, writable paths and acceptance proof. If any is missing, change nothing and reply `missing native scope` and `ACCEPTANCE: not met`. Stay within that worktree and scope; the parent verifies the resulting diff and proof.
 <!-- policy:end lane-guard -->

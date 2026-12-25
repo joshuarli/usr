@@ -2,7 +2,7 @@
 name: openrouter-worker
 description: Substantive implementation with DeepSeek V4.1 Flash 1214 via OpenRouter (high reasoning).
 # policy:begin native-profile
-# Generated from tools/subagent-bridge/src/policy.ts; run make generate.
+# Generated from tools/policy/policy_data.xsh; run make generate.
 model: openrouter/deepseek/deepseek-v4.1-flash-1214
 thinking: high
 tools:

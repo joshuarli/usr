@@ -98,6 +98,7 @@ const INSTRUCTIONS = Area(label: "instruction profiles and their harness adapter
 const HOOKS = Area(label: "git hooks and worktree helpers")
 const PUSH_GUARD = Area(label: "the repository pre-push hook (`.githooks`)")
 const PY_ALLOWLIST = Area(label: "a Python file, a Python-shebang script or the Python allowlist (`tools/python-allowlist`)")
+const JS_ALLOWLIST = Area(label: "a TypeScript or JavaScript file or its allowlist (`tools/js-allowlist`)")
 const XSH_FS_LINT = Area(label: "an XSH file under `tools/sync` or the file-system lint baseline (`tools/xsh-fs-lint`)")
 const ZSH = Area(label: "zsh shim")
 const SH_SHIM = Area(label: "`sh` shim and shared shell environment")
@@ -149,7 +150,8 @@ const GENERATED_POLICY = [@CONTRACT_PROJECTIONS, "dotfiles/base/.agents/instruct
   "dotfiles/base/.agents/skills/orchestrate/SKILL.md", "dotfiles/base/.copilot/agents/",
   "dotfiles/base/.config/devin/agents/", "dotfiles/base/.gemini/config/agents/", "dotfiles/base/.pi/agent/", "dotfiles/base/.codex/config.toml",
   "dotfiles/base/.config/devin/config.json", "dotfiles/base/.config/opencode/opencode.json", "tools/subagent-bridge/README.md", "docs/pi.md",
-  "docs/agent-setup.md", "tools/sync/fx-settings.json"]
+  "docs/agent-setup.md", "tools/sync/fx-settings.json", "tools/subagent-bridge/src/policy-data.generated.ts"]
+const POLICY_TESTS = ["harnesses.json", "tools/policy/", "tools/sync/sync_json_text.xsh", "dotfiles/xsh_test.xsh", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"]
 const HARNESS_SWITCHES = ["harnesses.json", "tools/sync/harnesses.xsh", "tools/sync/harness_enabled.xsh",
                           "dotfiles/base/.local/bin/harness-enabled"]
 const DEVIN_GUARD = Area(label: "Devin native bridge guard")
@@ -219,21 +221,24 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       "tools/subagent-bridge/src/codex.ts", "tools/subagent-bridge/src/command.ts", "tools/subagent-bridge/test/worker-env.test.ts"],
       needs: ["node"]),
     chk("bridge", [BRIDGE], ["npm", "test"], ["tools/subagent-bridge/", "dotfiles/base/.pi/agent/extensions/git-execution-guard.js",
-      "dotfiles/base/.pi/agent/extensions/shell-rule.js", "dotfiles/base/.local/bin/agent-admit", @HARNESS_SWITCHES, "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"],
+      "dotfiles/base/.pi/agent/extensions/shell-rule.js", "dotfiles/base/.local/bin/agent-admit", @HARNESS_SWITCHES, "tools/policy/", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"],
       cwd: "tools/subagent-bridge", tmpdir: true,
       needs: ["npm"]),
-    chk("bridge-experiment-types", [BRIDGE], ["npm", "run", "typecheck:experiment"], ["tools/subagent-bridge/", "tools/policy/"],
+    chk("bridge-scope-check", [BRIDGE], xt("bridge-scope-check", []), ["tools/subagent-bridge/src/", "dotfiles/base/.local/bin/subagent-bridge", "tools/policy/",
+      "harnesses.json", "dotfiles/bridge-scope-check-test.xsh", @XSH_TEST], tmpdir: true, needs: ["node"], xsh: true),
+    chk("bridge-experiment-types", [BRIDGE], ["npm", "run", "typecheck:experiment"], ["tools/subagent-bridge/"],
       cwd: "tools/subagent-bridge", tmpdir: true, needs: ["npm"]),
     chk("devin-provider", [DEVIN_PROVIDER], ["node", "--experimental-strip-types", "--test", "tools/subagent-bridge/test/devin-provider.test.ts"],
-      ["harnesses.json", "tools/subagent-bridge/src/harnesses.ts",
+      ["harnesses.json", "tools/subagent-bridge/src/harnesses.ts", "tools/subagent-bridge/src/policy-data.generated.ts",
       "tools/subagent-bridge/src/tier-policy.ts", "tools/subagent-bridge/test/devin-provider.test.ts"], needs: ["node"]),
-    chk("pi-profile", [PI_PROFILE], xt("pi", []), ["dotfiles/base/.pi/", "dotfiles/pi-test.xsh", @XSH_TEST, "tools/policy/policy.generated.json",
+    chk("pi-profile", [PI_PROFILE], xt("pi", []), ["dotfiles/base/.pi/", "dotfiles/pi-test.xsh", @XSH_TEST, "tools/policy/policy.generated.json", "tools/policy/policy_data.xsh",
       "dotfiles/base/.agents/skills/orchestrate/"]),
     chk("pi-provider-switches", [PI_PROFILE], ["node", "dotfiles/pi-provider-switches-test.mjs"], [@HARNESS_SWITCHES,
-      "tools/subagent-bridge/src/harnesses.ts", "dotfiles/base/.pi/agent/extensions/provider-switches.js",
+      "tools/subagent-bridge/src/harnesses.ts", "tools/subagent-bridge/src/policy-data.generated.ts", "dotfiles/base/.pi/agent/extensions/provider-switches.js",
       "dotfiles/pi-provider-switches-test.mjs"], needs: ["node"]),
     chk("pi-provider-switches-sdk", [PI_PROFILE], ["node", "tools/pi/test_provider_switches.mjs"], [@HARNESS_SWITCHES,
-      "tools/subagent-bridge/src/harnesses.ts", "dotfiles/base/.pi/agent/extensions/provider-switches.js", "tools/pi/test_provider_switches.mjs"],
+      "tools/subagent-bridge/src/harnesses.ts", "tools/subagent-bridge/src/policy-data.generated.ts",
+      "dotfiles/base/.pi/agent/extensions/provider-switches.js", "tools/pi/test_provider_switches.mjs"],
       needs: ["node"], note: "requires bridge development install; no provider requests"),
     chk("alpine-tuning", [ALPINE], ["sh", "host/alpine/tests/static.sh", "tuning"], ["host/alpine/tuning.xsh", "host/alpine/tuning-test.xsh",
       "host/alpine/tests/static.sh", "host/alpine/config/sysctl.conf", @XSH_RUNTIME], tmpdir: true),
@@ -265,7 +270,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     xsh_check("xsh-json-text", "test_json_text.xsh", [], replayed: true),
     xsh_check("xsh-prepared", "test_xsh_prepared.xsh", [], replayed: true),
     xsh_check("xsh-bridge-worker", "test_xsh_bridge_worker.xsh", [], fixture: ["harnesses.json", "tools/pi/runtime.pin.json"]),
-    xsh_check("xsh-capabilities", "test_xsh_capabilities.xsh", [], replayed: true, fixture: ["tools/subagent-bridge/src/capabilities.ts",
+    xsh_check("xsh-capabilities", "test_xsh_capabilities.xsh", [], replayed: true, fixture: ["tools/policy/capabilities.xsh",
       "tools/policy/policy.generated.json", "harnesses.json"]),
     xsh_check("xsh-auth", "test_xsh_auth.xsh", [], replayed: true),
     xsh_check("xsh-pi-tasks", "test_xsh_pi_tasks.xsh", [], replayed: true),
@@ -389,15 +394,13 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("standards-manifest", [STANDARDS], ["dotfiles/base/.local/bin/standards", "manifest", "--check"], STANDARDS_INPUTS, tmpdir: true),
     chk("standards-xsh", [STANDARDS], ["sh", "tools/standards/reference-corpus.sh", "check"], STANDARDS_INPUTS),
     chk("standards-declared", [STANDARDS], ["sh", "tools/standards/declared-test.sh"], STANDARDS_INPUTS, tmpdir: true),
-    chk("policy-generated", [POLICY], ["node", "tools/policy/generate.ts", "--check"], ["harnesses.json", "tools/subagent-bridge/src/harnesses.ts",
-      "tools/policy/", "tools/subagent-bridge/src/policy.ts", "tools/subagent-bridge/src/capabilities.ts",
-      "tools/subagent-bridge/src/tier-policy.ts", @GENERATED_POLICY], needs: ["node"]),
-    chk("policy-generator", [POLICY], ["node", "--test", "tools/policy/generate.test.ts", "tools/policy/capabilities.test.ts",
-      "tools/policy/toggle-subagent-bridge.test.ts", "tools/policy/toggle-pi-code-mode.test.ts"], ["harnesses.json",
-      "tools/subagent-bridge/src/harnesses.ts", "tools/subagent-bridge/src/capabilities.ts", "tools/subagent-bridge/src/policy.ts",
-      "tools/subagent-bridge/src/tier-policy.ts", "tools/policy/"], needs: ["node"]),
+    chk("policy-generated", [POLICY], ["sh", "tools/policy/policy.sh", "generate", "--check"], ["harnesses.json", "tools/policy/",
+      "tools/sync/sync_json_text.xsh", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock", @GENERATED_POLICY]),
+    chk("policy-generator", [POLICY], ["sh", "tools/policy/tests/run.sh", "generate"], POLICY_TESTS, tmpdir: true, xsh: true),
+    chk("policy-pins", [POLICY], ["sh", "tools/policy/tests/run.sh", "pins"], POLICY_TESTS, tmpdir: true, xsh: true),
+    chk("policy-toggles", [POLICY], ["sh", "tools/policy/tests/run.sh", "toggle"], POLICY_TESTS, tmpdir: true, xsh: true),
     chk("policy-claim", [POLICY], xt("policy-claim", []), ["tools/policy/claim.xsh", "tools/policy/claim_core.xsh",
-      "tools/policy/claim.sh", "tools/policy/claim-gate.ts", "tools/policy/generate.ts", "tools/policy/toggle.ts",
+      "tools/policy/claim.sh", "tools/policy/policy.sh", "tools/policy/policy_cli.xsh", "tools/policy/tests/render.xsh",
       "dotfiles/policy-claim-test.xsh", @XSH_TEST], tmpdir: true, xsh: true),
     chk("orchestrate", [ORCHESTRATE], xt("orchestrate", []), ["dotfiles/base/.agents/skills/orchestrate/", "dotfiles/orchestrate-test.xsh", @XSH_TEST,
       @CONTRACTS, "tools/policy/policy.generated.json", "dotfiles/base/.copilot/",
@@ -414,6 +417,8 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("pre-push-checks", [PUSH_GUARD], ["sh", ".githooks/pre-push-test.sh"], [".githooks/"], tmpdir: true),
     chk("python-allowlist", [PY_ALLOWLIST], ["sh", "tools/python-allowlist/check.sh"], ["*", "tools/python-allowlist/"], lint: true),
     chk("python-allowlist-test", [PY_ALLOWLIST], ["sh", "tools/python-allowlist/check-test.sh"], ["tools/python-allowlist/"], tmpdir: true),
+    chk("js-allowlist", [JS_ALLOWLIST], ["sh", "tools/js-allowlist/check.sh"], ["*", "tools/js-allowlist/"], lint: true),
+    chk("js-allowlist-test", [JS_ALLOWLIST], ["sh", "tools/js-allowlist/check-test.sh"], ["tools/js-allowlist/"], tmpdir: true),
     chk("xsh-fs-lint", [XSH_FS_LINT], ["sh", "tools/xsh-fs-lint/check.sh"], ["tools/sync/*.xsh", "tools/xsh-fs-lint/"], lint: true),
     chk("xsh-fs-lint-test", [XSH_FS_LINT], ["sh", "tools/xsh-fs-lint/check-test.sh"], ["tools/xsh-fs-lint/"], tmpdir: true),
     chk("worktree-remove", [HOOKS], ["sh", "worktree-remove-test.sh"], ["dotfiles/base/.local/bin/worktree-remove",
@@ -536,7 +541,7 @@ const COSTS: Map[Int] = {
   "xsh-tools-bundles": 115, "xsh-tools-harness-a": 110, bridge: 100, "xsh-tools-harness-b": 95, "xsh-tools-pi": 90, "xsh-tools-node": 88, "xsh-acquire": 87,
   swarm: 130, "agent-run": 70, "xsh-tools-release": 60, "sync-checks": 45, "xsh-uninstall": 40, "xsh-integration": 38, "xsh-recovery": 35, mail: 34,
   "session-supervisor": 33, "xsh-fleet": 31, "xsh-ownership": 28, experiment: 26, "code-mode-journey": 25, "harness-lean": 22, "xsh-concurrency": 22,
-  "skills-fixtures": 18, "code-mode-admission": 14, todo: 14, instructions: 12, usage: 12, "markdown-deleted-paths": 11, "policy-generator": 11, "disk-pressure": 10,
+  "policy-generator": 25, "skills-fixtures": 18, "code-mode-admission": 14, todo: 14, instructions: 12, usage: 12, "markdown-deleted-paths": 11, "disk-pressure": 10,
 }
 const SHORT = 3
 
@@ -557,8 +562,8 @@ export const SUITE = [
   "xsh-uninstall", "xsh-integration", "xsh-concurrency", "worktree-retire", "harness-lean", "pi-sync-bridge-offline", "pi-release-install", "repo-commands",
   "pk-sh-syntax", "pk", "export-cookies", "pi-runtime-profiles", "macos-sync", "xsh-json-text", "xsh-lock", "xsh-omp", "xsh-progress", "xsh-prepared", "xsh-capabilities",
   "xsh-bridge-worker", "xsh-auth", "xsh-pi-tasks", "xsh-host", "xsh-rollback", "pi-git-guard", "actions-lock", "workflow-lint-parity",
-  "workflow-lint", "pi-profile", "policy-generated", "policy-generator", "policy-claim", "devin-provider", "orchestrate",
-  "instructions", "sbx", "reset-agents", "owned-git-hook", "owned-git-hook-shellcheck", "pre-push-checks", "python-allowlist", "python-allowlist-test", "xsh-fs-lint",
+  "workflow-lint", "pi-profile", "policy-generated", "policy-generator", "policy-pins", "policy-toggles", "policy-claim", "bridge-scope-check", "devin-provider", "orchestrate",
+  "instructions", "sbx", "reset-agents", "owned-git-hook", "owned-git-hook-shellcheck", "pre-push-checks", "python-allowlist", "python-allowlist-test", "js-allowlist", "js-allowlist-test", "xsh-fs-lint",
   "xsh-fs-lint-test", "worktree-remove", "disk-pressure", "pi-disk-pressure", "campaign-closeout", "claude-osc7577", "zsh-shim", "zshenv", "mdtool-suite", "markdown-deleted-paths", "decide",
   "session", "agent-run", "swarm", "skills", "project-skills", "standards", "wol", "wifi",
 ]
