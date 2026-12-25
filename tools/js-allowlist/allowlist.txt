@@ -112,15 +112,9 @@ tools/subagent-bridge/test/worker-env.test.ts
 tools/subagent-bridge/test/worker-fixtures.ts
 tools/subagent-bridge/test/worktree-lease.test.ts
 
-# port, slice 5: FX pin qualification and the live cache re-measurement
+# port, slice 5: FX pin qualification
 tools/subagent-bridge/experiment/fx/bridge-pilot.mjs
 tools/subagent-bridge/experiment/fx/bridge.ts
-tools/subagent-bridge/experiment/fx/cache-cli.test.mjs
-tools/subagent-bridge/experiment/fx/cache-live.mjs
-tools/subagent-bridge/experiment/fx/cache-live.test.mjs
-tools/subagent-bridge/experiment/fx/cache-prefix.mjs
-tools/subagent-bridge/experiment/fx/cache-prefix.test.mjs
-tools/subagent-bridge/experiment/fx/cache-runtime.mjs
 tools/subagent-bridge/experiment/fx/live-pilot.mjs
 tools/subagent-bridge/experiment/fx/pilot.ts
 tools/subagent-bridge/experiment/fx/pin.mjs
