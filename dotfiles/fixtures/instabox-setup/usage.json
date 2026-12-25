@@ -1,0 +1,8 @@
+{
+  "limits": {
+    "vault": {
+      "maxItems": 20,
+      "maxBytes": 200000
+    }
+  }
+}

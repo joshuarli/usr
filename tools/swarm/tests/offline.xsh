@@ -232,7 +232,7 @@ proc crowded(rig: Rig, name: Str, refusals: Int, more: List[Str]) -> Result[Ran,
 proc no_room(rig: Rig) -> Result[Unit, Error] {
   let once = crowded(rig, "once", 1, [])?
   expect(f"without --wait a full machine is final: {once.stdout}", once.code == 1 and "once-1: started" in once.stdout and "once-2: not started" in once.stdout and "no room to start once-2" in once.stdout)?
-  let late = crowded(rig, "late", 100, ["--wait", "2"])?
+  let late = crowded(rig, "late", 100, ["--wait", "15"])?
   expect(f"--wait ends: {late.stdout}", late.code == 1 and "late-2: not started" in late.stdout and fp"{rig.state}/full-late-2".read_text()?.trim() != "99")?
   let soon = crowded(rig, "soon", 1, ["--wait", "60"])?
   expect(f"--wait starts the second fork when there is room: {soon.stdout}", soon.code == 0 and soon.stdout.split(": started").len() == 3)?
@@ -261,8 +261,8 @@ proc lost_work(rig: Rig) -> Result[Unit, Error] {
 # Claude Code itself, with a server in the place of its model that asks for the tools of this machine.
 proc runtime(rig: Rig) -> Result[Unit, Error] {
   let claude = fp"{env.get("HOME")?}/.local/bin/claude"
-  if !claude.exists()? or process.which("node") is Err(_) {
-    print "skipped: Claude Code with a scripted model needs ~/.local/bin/claude and node"
+  if !claude.exists()? {
+    print "skipped: Claude Code with a scripted model needs ~/.local/bin/claude"
     return Ok()
   }
   let _ = make(rig, "real", "container", "")?
@@ -282,7 +282,7 @@ proc runtime(rig: Rig) -> Result[Unit, Error] {
   fp"{rig.state}/real-task".write(f"do it @{note} and @{rig.state}/notes/ and \"@{note}\"")?
   let bin = fp"{rig.state}/real-bin"
   let _ = shell(rig, r"""mkdir -p "$1"; printf '#!/bin/sh\nport=$(cat "%s/port")\nexport HOME="%s" ANTHROPIC_BASE_URL="http://127.0.0.1:$port" ANTHROPIC_API_KEY=scripted CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1\nexec "%s" "$@"\n' "$2" "$3" "$4" >"$1/claude"; chmod 755 "$1/claude" """, [bin.display(), rig.state.display(), home.display(), claude.display()])?
-  let model = spawn run node fp"{rig.root}/tools/swarm/tests/model.mjs" fp"{rig.state}/calls.json" fp"{rig.state}/port" fp"{rig.state}/requests" ?
+  let model = spawn run sh fp"{rig.root}/tools/swarm/tests/test.sh" model fp"{rig.state}/calls.json" fp"{rig.state}/port" fp"{rig.state}/requests" ?
   defer { let _ = model.cancel() }
   let variables = rig.variables.set("PATH", f"{bin}:{rig.variables["PATH"]}")
   let real = Rig(root: rig.root, state: rig.state, variables:)

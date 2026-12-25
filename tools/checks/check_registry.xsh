@@ -125,10 +125,11 @@ const AGENT_RUN = Area(label: "`agent-run` lane launcher (`tools/agent-run`)")
 const SWARM = Area(label: "`swarm` agents in boxes environments (`tools/swarm`)",
   note: "`sh tools/swarm/tests/test.sh attacks HOST` needs a machine where boxes runs containers")
 const USAGE_TOOL = Area(label: "`usage` quota reader (`tools/usage`)")
+const INSTABOX_SKILLS = Area(label: "instabox setup and repo-move skills")
 const INSTABOX_SETUP = Area(label: "instabox setup (`tools/instabox`)")
 const CLOSE_STALE_PRS = Area(label: "`close-stale-prs`")
 const STANDARDS = Area(label: "coding standards or the `standards` selector")
-const WORKFLOW_SCRIPTS = Area(label: "`actions/github-script` modules (`.github/scripts`)")
+const WORKFLOW_SCRIPTS = Area(label: "CI release helpers (`tools/sync/github-release.sh`)")
 const USR_HOOK = Area(label: "`usr-hook` native hooks (`tools/usr-hook`)")
 const DEBLOAT_MAC = Area(label: "`debloat-mac` macOS userspace atlas (`tools/debloat-mac`)")
 const HOOK_FASTPATH = Area(label: "tool-call hooks or their replay oracle (`tools/hook-fastpath`)",
@@ -146,7 +147,7 @@ const CONTRACT_PROJECTIONS = ["dotfiles/base/.copilot/copilot-instructions.md",
   "dotfiles/base/.dsh/AGENTS.md", "dotfiles/base/.fx/AGENTS.md", "dotfiles/base/.gemini/config/AGENTS.md", "dotfiles/base/.grok/AGENTS.md", "dotfiles/base/.pi/agent/AGENTS.md"]
 const CONTRACTS = ["dotfiles/base/.agents/instructions/", "dotfiles/base/.omp/agent/", "dotfiles/base/.codex/AGENTS.override.md", "dotfiles/base/.claude/CLAUDE.md",
   @CONTRACT_PROJECTIONS]
-const GENERATED_POLICY = [@CONTRACT_PROJECTIONS, "dotfiles/base/.agents/instructions/lean.md", "dotfiles/base/.agents/instructions/lean.claude.md",
+const GENERATED_POLICY = [@CONTRACT_PROJECTIONS, "dotfiles/darwin/.config/river-pilot/AGENTS.md", "dotfiles/base/.agents/instructions/lean.md", "dotfiles/base/.agents/instructions/lean.claude.md",
   "dotfiles/base/.agents/instructions/normal.claude.md", "dotfiles/base/.agents/instructions/AGENTS.md",
   "dotfiles/base/.agents/skills/orchestrate/SKILL.md", "dotfiles/base/.copilot/agents/",
   "dotfiles/base/.config/devin/agents/", "dotfiles/base/.gemini/config/agents/", "dotfiles/base/.pi/agent/", "dotfiles/base/.codex/config.toml",
@@ -204,8 +205,10 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("decide", [DECIDE], ["sh", "tools/decide/tests/test.sh"], ["tools/decide/", "dotfiles/base/.local/bin/decide", "bootstrap/xsh-run",
       "bootstrap/xsh-runtime.lock", "tools/sync/sync_json_text.xsh", @CONTRACTS, "dotfiles/base/.agents/skills/do/",
       "dotfiles/base/.agents/skills/orchestrate/"], tmpdir: true),
-    chk("pi-git-guard", [GUARD], ["node", "dotfiles/pi-git-guard-test.mjs"], ["dotfiles/pi-git-guard-test.mjs",
-      "dotfiles/base/.pi/agent/extensions/git-execution-guard.js", "dotfiles/base/.pi/agent/extensions/shell-rule.js"], needs: ["node"], note: "no Pi login or network"),
+    chk("pi-extensions", [GUARD, PI_PROFILE, HOOKS], xt("pi-extensions", []), ["dotfiles/base/.pi/agent/extensions/disk-pressure.js",
+      "dotfiles/base/.pi/agent/extensions/git-execution-guard.js", "dotfiles/base/.pi/agent/extensions/shell-rule.js",
+      "dotfiles/base/.pi/agent/extensions/provider-switches.js", "dotfiles/base/.omp/agent/extensions/shell-rule.js",
+      "tools/pi/extension-host.mjs", "dotfiles/pi-extensions-test.xsh", @XSH_TEST], tmpdir: true, needs: ["node"], note: "no Pi login or network"),
     chk("pi-release-install", [PI_RELEASE], xs("tools/sync/test_pi_release_install.xsh", []), ["tools/pi/", "sync", @XSH_RUNTIME, "tools/sync/*.xsh",
       "tools/sync/run-xsh.sh"], tmpdir: true),
     chk("pi-offline", [PI_RELEASE], ["sh", "tools/pi/tests/test.sh", "offline"], ["tools/pi/", "tools/sync/sync_*.xsh", @XSH_TEST, @XSH_RUNTIME],
@@ -215,7 +218,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("pi-sync-bridge-offline", [PI_BRIDGE_INSTALL], xs("tools/sync/test_pi_bridge_offline.xsh", []), [@HARNESS_SWITCHES, @XSH_RUNTIME,
       "sync", "tools/sync/*.xsh", "tools/sync/run-xsh.sh", "tools/pi/runtime.pin.json"], tmpdir: true, note: "in a disposable checkout"),
     chk("mail", [MAIL_CLIENT], xt("mail", []), ["tools/mail/", "dotfiles/base/.local/bin/agent-mail",
-      "dotfiles/base/.local/bin/agent-mail-check", "docs/mail.md", "dotfiles/base/.pi/agent/extensions/agent-mail.js",
+      "dotfiles/base/.local/bin/agent-mail-check", "docs/mail.md", "dotfiles/base/.pi/agent/extensions/agent-mail.js", "tools/pi/extension-host.mjs",
       "dotfiles/mail-test.xsh", "dotfiles/base/.codex/config.toml", "dotfiles/base/.claude/settings.json", "harnesses.json", @XSH_TEST],
       tmpdir: true, xsh: true),
     chk("worker-env", [BRIDGE], ["node", "--experimental-strip-types", "--test", "tools/subagent-bridge/test/worker-env.test.ts"],
@@ -239,9 +242,6 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       "tools/subagent-bridge/src/tier-policy.ts", "tools/subagent-bridge/test/devin-provider.test.ts"], needs: ["node"]),
     chk("pi-profile", [PI_PROFILE], xt("pi", []), ["dotfiles/base/.pi/", "dotfiles/pi-test.xsh", @XSH_TEST, "tools/policy/policy.generated.json", "tools/policy/policy_data.xsh",
       "dotfiles/base/.agents/skills/orchestrate/"]),
-    chk("pi-provider-switches", [PI_PROFILE], ["node", "dotfiles/pi-provider-switches-test.mjs"], [@HARNESS_SWITCHES,
-      "tools/subagent-bridge/src/harnesses.ts", "tools/subagent-bridge/src/policy-data.generated.ts", "dotfiles/base/.pi/agent/extensions/provider-switches.js",
-      "dotfiles/pi-provider-switches-test.mjs"], needs: ["node"]),
     chk("pi-provider-switches-sdk", [PI_PROFILE], ["node", "tools/pi/test_provider_switches.mjs"], [@HARNESS_SWITCHES,
       "tools/subagent-bridge/src/harnesses.ts", "tools/subagent-bridge/src/policy-data.generated.ts",
       "dotfiles/base/.pi/agent/extensions/provider-switches.js", "tools/pi/test_provider_switches.mjs"],
@@ -307,7 +307,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("usr-hook-release", [INSTALLER], ["sh", "tools/sync/usr-hook-release.sh", "--test"], ["tools/sync/usr-hook-release.sh",
       "tools/sync/usr_hook_release.xsh", "tools/sync/usr_hook_release_cli.xsh", "tools/sync/test_usr_hook_release.xsh",
       "tools/sync/usr-hook-release-inputs.txt", "tools/sync/sync_usr_hook.xsh", "tools/sync/sync_fetch.xsh", "tools/sync/usr-hook.pin.json",
-      ".github/workflows/usr-hook-release.yml", ".github/scripts/usr-hook-release.mts", "bootstrap/xsh-library-run", "bootstrap/xsh-library.lock",
+      ".github/workflows/usr-hook-release.yml", "tools/sync/github_release.xsh", "bootstrap/xsh-library-run", "bootstrap/xsh-library.lock",
       "bootstrap/xsh-runtime.lock", "bootstrap/xsh-run", @USR_HOOK_RELEASE_INPUTS], tmpdir: true, xsh: true),
     chk("owned-help", [OWNED_HELP], ["sh", "dotfiles/owned-help-test.sh"], ["dotfiles/base/.local/bin/agent-admit", "dotfiles/base/.local/bin/drive-artifacts", "dotfiles/base/.local/bin/pk",
       "dotfiles/base/.local/bin/memtop", "dotfiles/base/.local/bin/ecount", "dotfiles/base/.local/bin/gr", "dotfiles/base/.local/bin/git-bench",
@@ -439,8 +439,6 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       "tools/worktree-prepare/", "dotfiles/worktree-prepare-test.xsh", @XSH_TEST, "docs/worktree-cow.md", "docs/sync.md"], tmpdir: true),
     chk("disk-pressure", [HOOKS], xt("disk-pressure", []), ["dotfiles/base/.local/bin/agent-disk-pressure", "tools/agent-disk-pressure/", "dotfiles/disk-pressure-test.xsh", @XSH_TEST,
       "dotfiles/base/.codex/config.toml", "dotfiles/base/.claude/settings.json", "docs/agent-disk-pressure.md"], tmpdir: true),
-    chk("pi-disk-pressure", [HOOKS], ["node", "dotfiles/pi-disk-pressure-test.mjs"], ["dotfiles/base/.pi/agent/extensions/disk-pressure.js",
-      "dotfiles/pi-disk-pressure-test.mjs"], needs: ["node"]),
     chk("campaign-closeout", [HOOKS], ["sh", "dotfiles/codex-campaign-closeout-test.sh"], ["dotfiles/base/.local/bin/codex-campaign-closeout",
       "dotfiles/base/.local/bin/codex_campaign_closeout.xsh", "dotfiles/codex-campaign-closeout-test.sh", "dotfiles/codex-campaign-closeout-test.xsh",
       "tools/sync/sync_json_text.xsh", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"], tmpdir: true),
@@ -497,8 +495,12 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       "dotfiles/base/.claude/settings.json", "dotfiles/base/.codex/config.toml", "dotfiles/base/.config/devin/",
       "dotfiles/base/.fx/hooks.json", "dotfiles/base/.local/bin/agent-disk-pressure", "tools/agent-disk-pressure/", "dotfiles/base/.local/bin/standards", "dotfiles/base/.local/bin/agent-mail",
       "tools/mail/", "tools/standards/", "dotfiles/base/.agents/standards/"], tmpdir: true, xsh: true),
-    chk("workflow-scripts", [WORKFLOW_SCRIPTS], ["node", "--test", ".github/scripts/pnpm-release.test.mts", ".github/scripts/usr-hook-release.test.mts"],
-      [".github/scripts/"], needs: ["node"]),
+    chk("instabox-setup-skill", [INSTABOX_SKILLS], xt("instabox-setup-skill", []), ["dotfiles/base/.agents/skills/instabox-basic-setup/",
+      "dotfiles/instabox-setup-skill-test.xsh", "dotfiles/fixtures/instabox-setup/", @XSH_RUNTIME, @XSH_TEST], tmpdir: true, xsh: true),
+    chk("instabox-move-skill", [INSTABOX_SKILLS], xt("instabox-move-skill", []), ["dotfiles/base/.agents/skills/instabox-move-repo/",
+      "dotfiles/instabox-move-skill-test.xsh", @XSH_RUNTIME, @XSH_TEST], tmpdir: true, xsh: true),
+    chk("github-release", [WORKFLOW_SCRIPTS], xs("tools/sync/test_github_release.xsh", []), ["tools/sync/github-release.sh", "tools/sync/github_release.xsh",
+      "tools/sync/test_github_release.xsh", "tools/sync/sync_net.xsh", ".github/workflows/usr-hook-release.yml", @XSH_RUNTIME], tmpdir: true, xsh: true),
     chk("usr-hook", [USR_HOOK], ["env", "CARGO_TARGET_DIR=.work/target-usr-hook-test", "cargo", "test", "--quiet", "--release", "--locked",
       "--manifest-path", "tools/usr-hook/Cargo.toml"], ["tools/usr-hook/"], needs: ["cargo"]),
     chk("debloat-mac", [DEBLOAT_MAC], ["env", "CARGO_TARGET_DIR=.work/target-debloat-mac-test", "cargo", "test", "--quiet", "--release", "--locked",
@@ -513,6 +515,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("code-mode-toggle", [CODE_MODE], ["sh", "tools/code-mode/tests/test.sh", "toggle"], ["tools/code-mode/", "dotfiles/base/.claude/settings.json",
       "dotfiles/base/.local/lib/harness-shims/claude", @XSH_TEST], tmpdir: true),
     chk("code-mode-admission", [CODE_MODE], ["sh", "tools/code-mode/tests/test.sh", "admission"], ["tools/code-mode/", @XSH_TEST], tmpdir: true),
+    chk("code-mode-fx", [CODE_MODE], ["sh", "tools/code-mode/tests/test.sh", "fx"], ["tools/code-mode/", "tools/subagent-bridge/experiment/fx/pin.json", @XSH_TEST], tmpdir: true, xsh: true),
     chk("code-mode-probe", [CODE_MODE], ["sh", "tools/code-mode/tests/test.sh", "probe"], ["tools/code-mode/", @XSH_TEST], tmpdir: true),
     chk("code-mode-journey", [CODE_MODE], ["sh", "tools/code-mode/tests/test.sh", "journey"], ["tools/code-mode/", @XSH_TEST], tmpdir: true),
     chk("code-mode-lifecycle", [CODE_MODE], ["sh", "tools/code-mode/tests/test.sh", "lifecycle"], ["tools/code-mode/", @XSH_TEST], tmpdir: true),
@@ -574,9 +577,9 @@ export const SUITE = [
   "xsh-tools-release", "experiment", "xsh-recovery", "pi-offline", "xsh-fleet", "mail", "xsh-links", "xsh-ownership", "skills-campaign", "skills-fixtures",
   "xsh-uninstall", "xsh-integration", "xsh-concurrency", "worktree-retire", "harness-lean", "pi-sync-bridge-offline", "pi-release-install", "repo-commands",
   "pk-sh-syntax", "pk", "export-cookies", "pi-runtime-profiles", "macos-sync", "xsh-json-text", "xsh-lock", "xsh-omp", "xsh-progress", "xsh-prepared", "xsh-capabilities",
-  "xsh-bridge-worker", "xsh-auth", "xsh-pi-tasks", "xsh-host", "xsh-rollback", "pi-git-guard", "actions-lock", "workflow-lint-parity",
+  "xsh-bridge-worker", "xsh-auth", "xsh-pi-tasks", "xsh-host", "xsh-rollback", "pi-extensions", "actions-lock", "workflow-lint-parity",
   "workflow-lint", "pi-profile", "policy-generated", "policy-generator", "policy-pins", "policy-toggles", "policy-claim", "bridge-scope-check", "bridge-mcp", "bridge-sessions", "devin-provider", "orchestrate",
   "instructions", "sbx", "reset-agents", "owned-git-hook", "owned-git-hook-shellcheck", "pre-push-checks", "python-allowlist", "python-allowlist-test", "js-allowlist", "js-allowlist-test", "xsh-fs-lint",
-  "xsh-fs-lint-test", "worktree-remove", "disk-pressure", "pi-disk-pressure", "campaign-closeout", "claude-osc7577", "zsh-shim", "zshenv", "mdtool-suite", "markdown-deleted-paths", "decide",
+  "xsh-fs-lint-test", "worktree-remove", "disk-pressure", "campaign-closeout", "claude-osc7577", "zsh-shim", "zshenv", "mdtool-suite", "markdown-deleted-paths", "decide",
   "session", "agent-run", "swarm", "skills", "project-skills", "standards", "wol", "wifi", "grok-pilot", "xsh-grok-tools",
 ]

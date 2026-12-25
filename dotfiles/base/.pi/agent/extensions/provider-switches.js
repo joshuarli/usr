@@ -1,10 +1,13 @@
-import { realpathSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 const MANAGED_PROVIDERS = new Set(['opencode-go', 'devin']);
 
-export function providerBlockReason(provider, switches) {
+function providerBlockReason(provider, switches) {
+    for (const id of ['pi', 'opencode-go']) {
+        if (typeof switches[id] !== 'boolean') throw new Error(`${id} must be a boolean`);
+    }
     if (!switches.pi) return 'Pi is disabled in usr/harnesses.json.';
     if (MANAGED_PROVIDERS.has(provider) && (provider === 'devin' || !switches[provider])) {
         return `Pi provider '${provider}' is disabled in usr/harnesses.json. Choose an enabled provider/model with /model or --provider and --model.`;
@@ -12,7 +15,7 @@ export function providerBlockReason(provider, switches) {
     return undefined;
 }
 
-export function registerProviderSwitches(pi, readSwitches) {
+function registerProviderSwitches(pi, readSwitches) {
     function blocked(ctx, provider = ctx.model?.provider) {
         let reason;
         try {
@@ -42,11 +45,10 @@ export function registerProviderSwitches(pi, readSwitches) {
     pi.on('cache_warming_decision', (_event, ctx) => blocked(ctx) ? { action: 'stop' } : undefined);
 }
 
-export default async function providerSwitches(pi) {
+export default function providerSwitches(pi) {
     // Pi's extension loader preserves an installed symlink's pathname in
     // import.meta.url. Resolve its tracked source before locating the checkout.
     const source = dirname(realpathSync(fileURLToPath(import.meta.url)));
-    const helper = pathToFileURL(resolve(source, '../../../../../tools/subagent-bridge/src/harnesses.ts'));
-    const { readHarnessSwitches } = await import(helper.href);
-    registerProviderSwitches(pi, readHarnessSwitches);
+    const config = resolve(source, '../../../../../harnesses.json');
+    registerProviderSwitches(pi, () => JSON.parse(readFileSync(config, 'utf8')));
 }

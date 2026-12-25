@@ -16,8 +16,7 @@ export function bridgeFixture(switches: HarnessSwitches = { ...HARNESS_SWITCHES,
   const root = mkdtempSync(join(tmpdir(), "usr-bridge-checkout-"))
   const source = join(root, "tools/subagent-bridge/src")
   cpSync(new URL("../src", import.meta.url), source, { recursive: true })
-  for (const guard of ["shell-rule.js", "git-execution-guard.js"]) {
-    const path = "dotfiles/base/.pi/agent/extensions/" + guard
+  for (const path of [".pi/agent/extensions/shell-rule.js", ".pi/agent/extensions/git-execution-guard.js", ".fx/hooks.json"].map(name => "dotfiles/base/" + name)) {
     cpSync(new URL("../../../" + path, import.meta.url), join(root, path), { recursive: true })
   }
   writeSwitches(root, switches)
