@@ -4,7 +4,6 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, 
 import { spawnSync } from "node:child_process"
 import { join } from "node:path"
 import { homedir, tmpdir } from "node:os"
-import { SHELL_GUARD_STUB } from "./bridge-fixture.ts"
 import { codexAvailable, startCodex } from "../src/codex.ts"
 import { makeFxAdapter } from "../src/fx.ts"
 import { optionalPiPort, diagnoseGoModel, piInstalled } from "../src/optional-pi.ts"
@@ -118,7 +117,6 @@ function disabledFxCheckout(switches: HarnessSwitches = NO_HARNESSES) {
     for (const path of ["tools/policy/policy_data.xsh", "tools/policy/capabilities.xsh"]) {
       cpSync(new URL("../../../" + path, import.meta.url), join(root, path), { recursive: true })
     }
-    writeFileSync(join(root, "tools/policy/shell_guard.xsh"), SHELL_GUARD_STUB)
     writeFileSync(join(root, "harnesses.json"), JSON.stringify(switches))
     return {
       root, source, close,
