@@ -137,6 +137,13 @@ proc fail_resume(started: continue_state.State, message: Str) -> Result[Unit, Er
   Err(failed(message))
 }
 
+proc boundary_changed(started: continue_state.State) -> Result[Bool, Error] {
+  let path = Path(continue_state.STATE_FILE)
+  if !path.exists()? { return Ok(false) }
+  let current = continue_state.read_state(path, 0)?
+  Ok(current.phase != started.phase)
+}
+
 proc checkout_at_revision(state: continue_state.State) -> Result[Bool, Error] {
   if !Path(state.checkout).is_dir()? { return Ok(false) }
   let found = run.capture --text git -c f"safe.directory={state.checkout}" -C f"{state.checkout}" rev-parse HEAD?
@@ -197,13 +204,23 @@ proc resume_phase() -> Result[Unit, Error] {
   print f"setup: continuing {started.phase} for {started.user} on start {started.starts}"
   match run_setup(started) {
     Ok(code) => {
+      if boundary_changed(started)? {
+        print "setup: a new boundary was recorded; the restart carries on"
+        return Ok(())
+      }
       if code == 0 {
         finish_all()?
         return Ok(())
       }
       return fail_resume(started, f"setup.sh for phase {started.phase} exited {code}")
     }
-    Err(failure) => return fail_resume(started, f"setup.sh for phase {started.phase} could not run: {failure.message}")
+    Err(failure) => {
+      if boundary_changed(started)? {
+        print "setup: a new boundary was recorded; the restart carries on"
+        return Ok(())
+      }
+      return fail_resume(started, f"setup.sh for phase {started.phase} could not run: {failure.message}")
+    }
   }
 }
 
