@@ -123,7 +123,7 @@ proc iso_scenario(test: Test, skip_tailscale: Bool) -> Result[Unit, Error] {
   say(f"ISO: from ISO boot to ready: {ready_seconds}s (power cut at {cut_seconds}s)")?
   say(f"ISO: from the power cut to ready: {after_cut}s")?
   show_transitions("ISO", watched.boots)?
-  guest.login(rig)?
+  login_after(rig, 0, 300000 * test.slow)?
   let console = guest.console_text(rig)?
   if "restarting into the loaded kernel" in console { return Err(fail("kexec loaded on the stock ISO kernel")) }
   check_guest(test, rig, "ready")?
