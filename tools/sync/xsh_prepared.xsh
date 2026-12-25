@@ -108,9 +108,10 @@ export proc has_dir(location: Path) -> Bool {
   followed_kind(location) == "dir"
 }
 
-## The permission bits of location without following a final symlink.
+## The permission bits of location, without following a final symlink. The set-group-ID bit is left out: a
+## directory takes it from the parent the test root happens to have.
 export proc mode_at(location: Path) -> Result[Int, Error] {
-  Ok(fs.stat(location)?.mode.bit_and(4095))
+  Ok(fs.stat(location)?.mode.bit_and(0o5777))
 }
 
 ## Prints the outcome of one named case and says whether it passed.
