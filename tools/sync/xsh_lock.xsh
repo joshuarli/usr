@@ -19,7 +19,7 @@ proc fill(kind: LockKind, release: Str, lock: Path) -> Result[Unit, Error] {
   match kind {
     Runtime => {
       let rows = sync_xsh_lock.product_rows(.Runtime, release)?
-      if portable.exists()? { sync_xsh_lock.write_lock(portable, [sync_xsh_lock.portable_row(release)?])? }
+      if fs.stat(portable) is Ok(_) { sync_xsh_lock.write_lock(portable, [sync_xsh_lock.portable_row(release)?])? }
       sync_xsh_lock.write_lock(lock, rows)
     }
     Portable => {

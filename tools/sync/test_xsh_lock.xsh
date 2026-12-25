@@ -273,7 +273,7 @@ proc the_portable_lock_moves_with_the_runtime_lock(c: xp.Case) -> Result[Unit, E
   let repository = xp.repository()?
   let kept = fp"{repository}/bootstrap/xsh-runtime.lock"
   let kept_portable = sync_xsh_lock.portable_lock(kept)
-  if kept_portable.exists()? {
+  if xp.has_file(kept_portable) {
     xp.same("the repository's portable revision", sync_xsh_lock.x86_revision(kept_portable)?, sync_xsh_lock.x86_revision(kept)?)?
   }
   let offline = release(fresh(c), 0)?
