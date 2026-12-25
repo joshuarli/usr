@@ -1,12 +1,12 @@
 ##! sync doctor through the XSH executor, checked against recordings on a disposable home, with Python unavailable to the XSH run.
 
+use sync_capabilities
 use sync_inventory
 use sync_locked
 use xsh_prepared as xp
 use xsh_tools_rig as rig
 
 const MODULE = "test_xsh_doctor"
-const FEATURES = ["subagent-bridge", "devin-free", "fx-worker", "codex-bridge-worker"]
 const BRIDGE_TABLE = "[mcp_servers.subagent-bridge]\ncommand = 'x'\n"
 const MAIL_TABLE = "[mcp_servers.agent-mail]\ncommand = 'agent-mail'\n"
 const NOISE = r"^sh: .*/\.config/sh/config\.sh not readable, continuing without shared environment$"
@@ -163,7 +163,7 @@ proc healthy(c: xp.Case) -> Result[Unit, Error] {
 
 proc policy(c: xp.Case, marks: Map[Str] = {}) -> Result[Unit, Error] {
   var names: List[Str] = []
-  for name in harness_names(c)? { if name not in FEATURES { names = names.push(name) } }
+  for name in harness_names(c)? { if name not in sync_capabilities.FEATURE_SWITCHES { names = names.push(name) } }
   var capabilities: List[Any] = []
   let kinds: List[Str] = ["resume", "fork"]
   for kind in kinds {
