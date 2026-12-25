@@ -583,14 +583,17 @@ proc udev_manages_devices(rig: Rig) -> Result[Unit, Error] {
 
   fp"{running}/udev".remove()?
   let stopped = udev_state(box, c)?
-  expect(!stopped.current and stopped.detail == "udev is not running", f"a stopped udev must fail: {stopped.detail}")?
+  expect(!stopped.current and stopped.detail == "udev is not running: udevd runs as 123, but OpenRC does not count it as started", f"a stopped udev must fail: {stopped.detail}")?
   let verified = udev_state(box, c, true)?
-  expect(!verified.current and verified.detail == "udev is not running", f"verify must fail on a stopped udev: {verified.detail}")?
+  expect(!verified.current and verified.detail == stopped.detail, f"verify must fail on a stopped udev: {verified.detail}")?
   fp"{running}/udev".write("")?
 
   comm.write("other\n")?
   let dead = udev_state(box, c)?
-  expect(!dead.current and dead.detail == "udev is not running", f"a dead udevd must fail: {dead.detail}")?
+  expect(!dead.current and dead.detail == "udev is not running: process 123 is other", f"a reused udevd PID must fail: {dead.detail}")?
+  comm.remove()?
+  let gone = udev_state(box, c)?
+  expect(!gone.current and gone.detail == "udev is not running: process 123 is gone", f"a dead udevd must fail: {gone.detail}")?
   comm.write("udevd\n")?
 
   fp"{running}/udev-trigger".remove()?
