@@ -163,6 +163,11 @@ export pure started(state: State) -> State {
   State(user: state.user, mode: state.mode, skipped: state.skipped, checkout: state.checkout, revision: state.revision, phase: state.phase, starts: state.starts + 1)
 }
 
+## Whether the setup.sh run that resume began has asked for another restart. The machine is then on its way down, and the new phase waits for the next start.
+export pure restart_pending(began: State, now: State) -> Bool {
+  now.phase != began.phase
+}
+
 ## What resume does after counting the start and observing the root filesystem.
 export pure resume_route(state: State, rootfs: Str) -> Str {
   if state.phase == "provisioned" { return "done" }
@@ -583,7 +588,10 @@ export proc parse_extlinux_conf(text: Str) -> Result[BootTarget, Error] {
     }
   }
   if active { entries += [ExtEntry(label: label, menu: menu, kernel: kernel, initrds: initrds, options: options)] }
-  if default_label.lower().ends_with("menu.c32") { default_label = marked_label }
+  if default_label.lower().ends_with("menu.c32") {
+    # The menu starts on its first entry when none is marked, as after the default kernel was replaced.
+    default_label = if marked_label == "" and !entries.is_empty() { entries[0].label } else { marked_label }
+  }
   if default_label == "" { return Err(invalid("the boot menu has no default entry")) }
   var chosen: ExtEntry? = null
   for entry in entries {

@@ -195,6 +195,7 @@ proc resume_phase() -> Result[Unit, Error] {
   match run_setup(started) {
     Ok(code) => {
       if code == 0 {
+        if continue_state.restart_pending(started, continue_state.read_state(state_path, 0)?) { return Ok(()) }
         let reason = restart_reason(started)?
         return if reason == "" { finish_all() } else { last_restart(started, reason) }
       }

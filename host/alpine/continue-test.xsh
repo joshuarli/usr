@@ -230,6 +230,8 @@ proc phase_rules() -> Result[Unit, Error] {
   same("a conversion that left ext4 fails", continue_state.resume_route(sample_state("converted", 1), "ext4"), "failed-conversion")?
   same("a conversion that left ext4 beats the limit", continue_state.resume_route(sample_state("converted", 9), "ext4"), "failed-conversion")?
   same("the restart after provisioning runs setup no more", continue_state.resume_route(sample_state("provisioned", 9), "xfs"), "done")?
+  expect(continue_state.restart_pending(sample_state("converted", 1), sample_state("edge", 0)), "a boundary recorded by setup.sh must wait for its restart")?
+  expect(!continue_state.restart_pending(sample_state("edge", 1), sample_state("edge", 1)), "setup.sh that recorded no boundary has provisioned the host")?
   let reason = continue_state.failed_conversion_message("the recovery copy is damaged")
   expect("the recovery copy is damaged" in reason and "service is removed" in reason, f"failed conversion message: {reason}")?
   let limit = continue_state.limit_message(sample_state("edge", 4))
@@ -350,7 +352,9 @@ proc menu_rules() -> Result[Unit, Error] {
   same("extlinux menu kernel", marked.kernel, "/boot/vmlinuz-stable")?
   same_list("extlinux menu initrds", marked.initrds, ["/boot/intel-ucode.img", "/boot/initramfs-stable"])?
   same("extlinux menu options", marked.options, "root=UUID=aaaaaaaa modules=xfs quiet rootfstype=xfs")?
-  refused_parse("an unmarked extlinux menu", continue_state.parse_extlinux_conf(EXTLINUX_MENU.replace("  MENU DEFAULT\n", with: "")), "no default entry")?
+  let unmarked = continue_state.parse_extlinux_conf(EXTLINUX_MENU.replace("  MENU DEFAULT\n", with: ""))?
+  same("an unmarked extlinux menu starts on its first entry", unmarked.kernel, "/boot/vmlinuz-lts")?
+  refused_parse("an empty extlinux menu", continue_state.parse_extlinux_conf("DEFAULT menu.c32\n"), "no default entry")?
   print "ok: extlinux.conf picks its default label and maps its boot paths"
   Ok()
 }
