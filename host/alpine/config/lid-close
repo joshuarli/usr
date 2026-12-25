@@ -1,0 +1,5 @@
+#!/bin/sh
+for state in /proc/acpi/button/lid/*/state; do
+	[ ! -r "$state" ] || ! grep -q open "$state" || exit 0
+done
+exec /usr/local/sbin/zzz -z
