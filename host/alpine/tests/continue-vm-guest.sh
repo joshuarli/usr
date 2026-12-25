@@ -4,7 +4,7 @@ set -eu
 fail() { printf 'continue-vm-guest: %s\n' "$*" >&2; exit 1; }
 
 ready() {
-	[ "$(cat /etc/home/install-mode)" = control-plane ] || fail "install-mode is not control-plane"
+	[ "$(cat /etc/home/install-mode)" = "$1" ] || fail "install-mode is not $1"
 	for path in /etc/init.d/usr-setup /etc/runlevels/default/usr-setup /var/lib/usr-setup \
 		/etc/init.d/usr-setup-kexec /etc/runlevels/shutdown/usr-setup-kexec \
 		/run/usr-setup-kexec /run/usr-setup-initrd; do
@@ -16,8 +16,8 @@ ready() {
 	! rc-update show shutdown | grep -qw usr-setup-kexec || fail "usr-setup-kexec is still in shutdown"
 	[ "$(awk '$2 == "/" { print $3; exit }' /proc/mounts)" = xfs ] || fail "root is not xfs"
 	uname -r | grep -q stable || fail "running kernel is not linux-stable"
-	INSTALL_MODE=control-plane USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh control-plane >/tmp/verify.log 2>&1 ||
-		{ cat /tmp/verify.log; fail "verify.sh control-plane failed"; }
+	INSTALL_MODE=$1 USER_NAME=josh sh /home/josh/usr/host/alpine/verify.sh "$1" >/tmp/verify.log 2>&1 ||
+		{ cat /tmp/verify.log; fail "verify.sh $1 failed"; }
 }
 
 skip_state() {
@@ -45,7 +45,7 @@ kexec_menu() {
 }
 
 case "$1" in
-ready) ready ;;
+ready) ready "$2" ;;
 skip) skip_state "$2" ;;
 kexec-menu) kexec_menu ;;
 kexec-status)

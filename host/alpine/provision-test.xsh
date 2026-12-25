@@ -1170,7 +1170,9 @@ proc experimental_cgroup_service(rig: Rig) -> Result[Unit, Error] {
   expect(elsewhere.code != 0, "a root that is not a cgroup2 mount must fail the start")?
   mounts.write(f"cgroup2 {box.root} cgroup2 rw,nsdelegate,memory_recursiveprot 0 0\n")?
   fp"{box.dir}/mount.fail".remove()?
-  print "ok: no remount when memory_recursiveprot is on; a failed remount or a foreign root fails the start"
+  let absent = openrc_run(rig, box, "experimental-cgroup", merged(conf, {experimental_root: "/dev/null"}), "start")?
+  expect(absent.code != 0, "a tree that cannot be created must fail the start")?
+  print "ok: no remount when memory_recursiveprot is on; a failed remount, a foreign root or a missing tree fails the start"
 
   fp"{box.root}/{top}/bench/job".mkdir()?
   fp"{box.root}/{top}/bench/job/memory.max".write("2G\n")?
@@ -1249,7 +1251,24 @@ proc experimental_cgroup_mount(rig: Rig) -> Result[Unit, Error] {
   Ok()
 }
 
+proc needs_start_first(rig: Rig) -> Result[Unit, Error] {
+  let box = sand(rig, "needs")?
+  let log = fp"{box.dir}/started"
+  log.write("")?
+  fake(box, "rc-update", "exit 0\n")?
+  fake(box, "rc-service", f"case $2 in status) grep -qx \"$1\" '{log}' ;; ineed) echo 'root cgroups ' ;; *) [ \"$1 $3\" = '--ifstopped start' ] && echo \"$2\" >> '{log}' ;; esac\n")?
+  let c = context(rig, box.root, "server", "x86_64")?
+  env (path_with(box)?) {
+    prov_sys.ensure_service(c, "experimental-cgroup", "default", true)?
+    prov_sys.ensure_service(c, "experimental-cgroup", "default", true)?
+  }
+  same_list("the services started", log.read_text()?.lines(), ["root", "cgroups", "experimental-cgroup"])?
+  print "ok: a service starts once, after what it needs"
+  Ok()
+}
+
 proc experimental_cgroup_task(rig: Rig) -> Result[Unit, Error] {
+  needs_start_first(rig)?
   let box = sand(rig, "experimental-task")?
   fake(box, "rc-update", "if [ \"$1\" = show ]; then echo experimental-cgroup; fi\nexit 0\n")?
   fake(box, "rc-service", "exit 0\n")?

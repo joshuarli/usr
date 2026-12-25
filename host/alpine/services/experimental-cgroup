@@ -96,8 +96,11 @@ start() {
 			chown "$uid:$gid" "$top/$class" "$top/$class/cgroup.procs" "$top/$class/cgroup.threads" "$top/$class/cgroup.subtree_control"
 		status=$?
 	done
-	[ "$status" -ne 0 ] || recursiveprot
-	eend "$?"
+	if [ "$status" -eq 0 ]; then
+		recursiveprot
+		status=$?
+	fi
+	eend "$status"
 }
 
 stop() {

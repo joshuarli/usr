@@ -231,10 +231,15 @@ export proc service_started(c: Context, service: Str) -> Result[Bool, Error] {
   succeeds(c, ["rc-service", service, "status"])
 }
 
-## Enable a service in a runlevel and optionally start it.
+## Enable a service in a runlevel and optionally start it, after the services it needs. OpenRC starts those itself, but not
+## during a boot: until every service of the runlevel is up, which is when a resumed setup runs, it takes them for started.
 export proc ensure_service(c: Context, service: Str, level: Str, start: Bool) -> Result[Unit, Error] {
   if !in_runlevel(c, service, level)? { let _ = checked(c, ["rc-update", "add", service, level])? }
-  if start { let _ = checked(c, ["rc-service", "--ifstopped", service, "start"])? }
+  if start and !service_started(c, service)? {
+    for wanted in checked(c, ["rc-service", service, "ineed"])?.stdout.fields() + [service] {
+      let _ = checked(c, ["rc-service", "--ifstopped", wanted, "start"])?
+    }
+  }
   Ok()
 }
 
