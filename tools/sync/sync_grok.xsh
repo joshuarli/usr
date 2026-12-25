@@ -114,6 +114,43 @@ proc undo(launcher: Path, backup: Path?) -> Result[Unit, Error] {
   if let kept = backup { kept.rename(to: launcher, overwrite: true) } else { launcher.remove(missing_ok: true) }
 }
 
+proc received(directory: Path) -> Int {
+  var largest = 0
+  if let Ok(entries) = fs.children(directory) {
+    for entry in entries {
+      if let Ok(info) = fs.stat(fp"{directory}/{entry.name}", follow_symlinks: false) {
+        if info.size > largest { largest = info.size }
+      }
+    }
+  }
+  largest
+}
+
+## Download `url` to `dest`, whose directory must hold nothing else, and report the MiB received every `interval`.
+export proc download_reporting(site: sync_locked.Site, url: Str, dest: Path, interval: Duration = 10s) -> Result[Unit, Error] {
+  let control = fs.tempdir()?
+  defer { control.close()? }
+  let finished = fp"{control.host_path()?}/finished"
+  let outcomes = ["fetch", "watch"] |> par-map(jobs: 2) { |role|
+    if role == "fetch" {
+      let outcome = sync_fetch.download(url, MAX_BINARY, dest)
+      finished.write("")?
+      outcome
+    } else {
+      var reported = time.now()
+      while !sync_locked.lexists(finished) {
+        time.sleep(100ms)
+        if time.now() - reported >= interval / 1ms {
+          reported = time.now()
+          sync_locked.fetching(site, f"{dest.name()}: {received(dest.parent()) / 1048576} MiB received")
+        }
+      }
+      Ok()
+    }
+  } |> collect()
+  outcomes[0]
+}
+
 ## Download, verify and atomically install the pinned Grok Build binary as ~/.local/bin/grok.
 ## A failed verification keeps any installed launcher untouched. The previous launcher is
 ## hard-linked aside before the rename and restored if recording the install fails.
@@ -131,7 +168,7 @@ export proc install(site: sync_locked.Site, root: Path) -> Result[sync_locked.Ef
   let scratch = fs.tempdir()?
   defer { scratch.close()? }
   let downloaded = fp"{scratch.host_path()?}/{t.asset}"
-  match sync_fetch.download(f"{p.feed}/{t.asset}", MAX_BINARY, downloaded) {
+  match download_reporting(site, f"{p.feed}/{t.asset}", downloaded) {
     Ok(_) => {}
     Err(failure) => {
       if sync_inventory.runnable(launcher) {
