@@ -158,7 +158,7 @@ runs no Worker, so the account's daily Worker request limit does not affect it.
   ([delivery](../../docs/host-admission.md#the-launcher)).
 
 The server profile installs `fd`, `rg`, `jaq`, `fastermod`, `tm`, `ish`,
-`stuff`, `e`, `fz`, `fx`, `fs`, `srv`, `git`, `python3`, `uv`, `gh`, `zzz`,
+`stuff`, `e`, `fz`, `fx`, `agy`, `fs`, `srv`, `git`, `python3`, `uv`, `gh`, `zzz`,
 `shuck`, and `vault`. The heavy
 agent, media, sync, and build extras (`codex`, `claude`, `opencode`, `pi`,
 `agent-browser`, `cf`, `ffmpeg`, `nodejs`, `pnpm`, `syncthing`, `player`, `mold`)
