@@ -279,6 +279,19 @@ proc service_rules() -> Result[Unit, Error] {
   let base = scratch.host_path()?
   let bin = fp"{base}/bin"
   bin.mkdir()?
+  fp"{bin}/cttyhack".write("#!/bin/sh\nexec \"$@\"\n", 0o755)?
+  fp"{base}/host/alpine".mkdir(parents: true)?
+  fp"{base}/host/alpine/continue.sh".write("echo \"$1\"\nenv\n")?
+  let console = fp"{base}/console"
+  let resume = fp"{base}/resume-service"
+  resume.write(continue_state.service_text(base.display()).replace("</dev/console >/dev/console", with: f"</dev/null >{console}"), 0o755)?
+  let resumed = env ({PATH: f"{bin}:{env.get_or("PATH", "/usr/bin:/bin")?}", RC_SVCNAME: "usr-setup", RC_OPENRC_PID: "1"}) {
+    run.capture --text sh -c r""". "$1"; start""" sh resume.display()?
+  }?
+  let seen = console.read_text()?
+  expect(resumed.status.ok and seen.starts_with("resume\n") and "HOME=/root" in seen, f"the resume service did not run continue.sh resume: {resumed.stderr}{seen}")?
+  expect("RC_" not in seen, f"setup must not inherit OpenRC's variables: {seen}")?
+  print "ok: the resume service runs setup without OpenRC's own variables"
   let log = fp"{base}/kexec.log"
   let kexec = fp"{bin}/kexec"
   kexec.write(r"""#!/bin/sh

@@ -1170,7 +1170,9 @@ proc experimental_cgroup_service(rig: Rig) -> Result[Unit, Error] {
   expect(elsewhere.code != 0, "a root that is not a cgroup2 mount must fail the start")?
   mounts.write(f"cgroup2 {box.root} cgroup2 rw,nsdelegate,memory_recursiveprot 0 0\n")?
   fp"{box.dir}/mount.fail".remove()?
-  print "ok: no remount when memory_recursiveprot is on; a failed remount or a foreign root fails the start"
+  let absent = openrc_run(rig, box, "experimental-cgroup", merged(conf, {experimental_root: "/dev/null"}), "start")?
+  expect(absent.code != 0, "a tree that cannot be created must fail the start")?
+  print "ok: no remount when memory_recursiveprot is on; a failed remount, a foreign root or a missing tree fails the start"
 
   fp"{box.root}/{top}/bench/job".mkdir()?
   fp"{box.root}/{top}/bench/job/memory.max".write("2G\n")?

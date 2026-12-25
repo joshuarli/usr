@@ -219,7 +219,7 @@ export pure credential_warnings(ts_given: Bool, gh_given: Bool) -> List[Str] {
   messages
 }
 
-## The POSIX sh OpenRC one-shot that runs resume in the foreground on the console with a controlling terminal.
+## The POSIX sh OpenRC one-shot that runs resume in the foreground on the console with a controlling terminal. It drops OpenRC's own variables, which would make the services that setup starts skip what they need.
 export pure service_text(checkout: Str) -> Str {
   f"""#!/sbin/openrc-run
 description="Complete the recorded Alpine setup"
@@ -229,10 +229,11 @@ depend() {{
 }}
 
 start() {{
+    set -- env -i HOME=/root TERM="${{TERM:-linux}}" PATH="$PATH" sh '{checkout}/host/alpine/continue.sh' resume
     if command -v cttyhack >/dev/null 2>&1; then
-        cttyhack sh '{checkout}/host/alpine/continue.sh' resume </dev/console >/dev/console 2>&1
+        cttyhack "$@" </dev/console >/dev/console 2>&1
     else
-        setsid -c sh '{checkout}/host/alpine/continue.sh' resume </dev/console >/dev/console 2>&1
+        setsid -c "$@" </dev/console >/dev/console 2>&1
     fi
     return 0
 }}
