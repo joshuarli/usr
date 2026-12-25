@@ -1903,6 +1903,28 @@ test("a silent Codex exit before edits continues on the terminal route with its 
   } finally { process.env.PATH = oldPath; f.close() }
 })
 
+test("a Codex that something killed is interrupted and no other route starts", async () => {
+  const f = fixture(), bin = join(f.root, ".work", "codex-bin"), oldPath = process.env.PATH
+  try {
+    mkdirSync(bin, { recursive: true })
+    writeFileSync(join(bin, "codex"), '#!/bin/sh\nprintf \'{"type":"thread.started","thread_id":"thread-killed"}\\n\'\nkill -KILL $$\n', { mode: 0o755 })
+    process.env.PATH = bin + ":" + oldPath
+    const m = fake(f.cwd); m.withOpenRouter()
+    const codex = { ...noCodex, available: () => true }
+    const bridge = makeHybridBridge(piAdapter(m.api), codex, undefined, undefined, GO_OFF, gateOpen)
+    const started = await bridge.start(f.cwd, "killed", "worker", f.scope, "Do scoped work")
+    let status = await bridge.status(f.cwd, started.session_id)
+    for (let i = 0; i < 300 && status.state === "running"; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      status = await bridge.status(f.cwd, started.session_id)
+    }
+    assert.equal(status.backend, "codex")
+    assert.equal(status.state, "interrupted")
+    assert.equal((await bridge.status(f.cwd, started.session_id)).backend, "codex")
+    assert.equal(piCreates(m.calls).length, 0)
+  } finally { process.env.PATH = oldPath; f.close() }
+})
+
 test("a silent Codex exit after edits blocks partial work without fallback", async () => {
   const f = fixture(), bin = join(f.root, ".work", "codex-bin"), oldPath = process.env.PATH
   try {

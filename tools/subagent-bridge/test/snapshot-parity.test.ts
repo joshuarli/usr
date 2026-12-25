@@ -195,7 +195,7 @@ test("both readers agree on Codex runs", async () => {
     { type: "event", event: { type: "tool_queued", toolName: "x", input: { command: ["a", 1] } } }, codexResultLines("success", { finalText: "ok" }), "{\"type\":\"turn.comp"])
   const filler = { type: "item.completed", item: { type: "reasoning", text: "x".repeat(1000) } }
   lanes.codex("a log beyond the read limit", gone, [codexResultLines("success", { finalText: "old" }), ...Array(1500).fill(filler), codexResultLines("success", { finalText: "new" })])
-  for (const exit of [{ code: 1, signal: null }, { code: null, signal: "SIGSEGV" }, { code: null, signal: "SIGTERM" }, { code: null, signal: null }, { code: 1.5, signal: null }, { code: 1, signal: null, pid: 1 }]) {
+  for (const exit of [{ code: 1, signal: null }, { code: 129, signal: null }, { code: 130, signal: null }, { code: 137, signal: null }, { code: 143, signal: null }, { code: 134, signal: null }, { code: null, signal: "SIGSEGV" }, { code: null, signal: "SIGTERM" }, { code: null, signal: null }, { code: 1.5, signal: null }, { code: 1, signal: null, pid: 1 }]) {
     const run = lanes.run(gone)
     writeLog(run.output, [{ type: "thread.started", thread_id: "t" }])
     writeFileSync(run.output + ".exit.json", JSON.stringify({ pid: gone, ...exit }))

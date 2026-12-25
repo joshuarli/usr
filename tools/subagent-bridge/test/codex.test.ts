@@ -105,7 +105,7 @@ test("a silent Codex exit fails with its recorded wait status instead of interru
     { script: stream([{ type: "thread.started", thread_id: "thread-silent" },
       { type: "item.completed", item: { type: "agent_message", text: "working" } }]) + "exit 0\n",
       pattern: /Codex exited with status 0 without a terminal event/, sessionId: "thread-silent" },
-    ...[["kill -ABRT $$", 134], ["exit 129", 129], ["exit 143", 143], ["exit 255", 255]].map(([end, status]) => (
+    ...[["kill -ABRT $$", 134], ["exit 1", 1], ["exit 255", 255]].map(([end, status]) => (
       { script: stream([{ type: "thread.started", thread_id: "thread-crash" }]) + end + "\n",
         pattern: new RegExp("Codex exited with status " + status + " without a terminal event"), sessionId: "thread-crash" })),
   ]
@@ -123,6 +123,24 @@ test("a silent Codex exit fails with its recorded wait status instead of interru
       assert.equal(result.result?.sessionId, item.sessionId)
       assert.match(String(result.result?.error), item.pattern)
       assert.match(readFileSync(run.output + ".exit.json", "utf8"), new RegExp('"pid":' + run.pid))
+    } finally { process.env.PATH = oldPath; rmSync(root, { recursive: true, force: true }) }
+  }
+})
+
+test("a Codex ended by a hangup, interrupt, kill or termination is interrupted, whoever sent it", async () => {
+  for (const end of ["kill -HUP $$", "kill -INT $$", "kill -KILL $$", "kill -TERM $$", "exit 137"]) {
+    const root = mkdtempSync(join(tmpdir(), "codex-stopped-")), bin = join(root, "bin")
+    mkdirSync(bin)
+    const oldPath = process.env.PATH
+    try {
+      writeFileSync(join(bin, "codex"), "#!/bin/sh\nprintf '%s\\n' '" + JSON.stringify({ type: "thread.started", thread_id: "thread-stopped" }) + "'\n" + end + "\n", { mode: 0o755 })
+      process.env.PATH = bin + ":" + oldPath
+      const run = startCodex(request(root))
+      let result = codexResult(run)
+      for (let i = 0; i < 200 && result.state === "running"; i++) { await delay(); result = codexResult(run) }
+      assert.equal(result.state, "interrupted", end)
+      assert.equal(result.result, null)
+      assert.match(readFileSync(run.output + ".exit.json", "utf8"), /"code":(129|130|137|143)/)
     } finally { process.env.PATH = oldPath; rmSync(root, { recursive: true, force: true }) }
   }
 })

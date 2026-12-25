@@ -11,6 +11,8 @@ import { workerEnvironment } from "./worker-env.ts"
 import { awaitAdmission, leafOf, workerCommand } from "./admission.ts"
 const children = new Map<number, ChildProcess>()
 type ExitStatus = { pid: number; code: number | null; signal: NodeJS.Signals | null }
+/** What a shell reports for a command ended by SIGHUP, SIGINT, SIGKILL or SIGTERM: someone or the host stopped it, so no other route may take over. */
+const STOPPED_STATUSES = new Set([129, 130, 137, 143])
 const CRASH_SIGNALS = new Set(["SIGABRT", "SIGBUS", "SIGFPE", "SIGILL", "SIGSEGV", "SIGSYS", "SIGTRAP", "SIGXCPU", "SIGXFSZ"])
 function exitStatusPath(output: string): string { return output + ".exit.json" }
 /** Marks a run whose process only waits for Codex, its child; `process_table.xsh` looks for the same text. */
@@ -116,7 +118,7 @@ export function codexResult(run: CommandRun): { state: string; result: CommandRe
   const sessionId = stream.find((event) => event.type === "thread.started")?.thread_id
   if (!terminal) {
     const exit = recordedExit(run)
-    if (exit !== null && (exit.code !== null || CRASH_SIGNALS.has(exit.signal ?? ""))) {
+    if (exit !== null && (exit.code !== null ? !STOPPED_STATUSES.has(exit.code) : CRASH_SIGNALS.has(exit.signal ?? ""))) {
       const result: CommandResult = { subtype: "error", ...(sessionId ? { sessionId } : {}), error: silentExitError(exit) }
       return { state: "failed", result, stderr: null }
     }
