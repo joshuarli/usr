@@ -15,7 +15,7 @@ spawn_shim() {
     else
         tool=$(PATH=$orig_path; command -v "$1") || return 0
     fi
-    printf '%s\n' '#!/bin/sh' "printf '%s\\n' $1 >> \"\$SPAWN_LOG\"" "exec $tool \"\$@\"" > "$work/bin/$1"
+    printf '%s\n' '#!/bin/sh' "printf '%s\\n' $1 >> \"\$SPAWN_LOG\"" "PATH='$orig_path' exec $tool \"\$@\"" > "$work/bin/$1"
     chmod 700 "$work/bin/$1"
 }
 for tool in ls find cmp id mkdir wc stat mktemp; do spawn_shim "$tool"; done
