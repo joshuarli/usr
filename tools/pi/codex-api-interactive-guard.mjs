@@ -1,4 +1,4 @@
-import { baseUrl, credentialPlaceholder, modelId, provider } from "./codex-api-guard.mjs";
+import { allowedModel, baseUrl, credentialPlaceholder, modelId, provider } from "./codex-api-guard.mjs";
 import codemodePolicy from "./codemode-policy.json" with { type: "json" };
 
 export const codingTools = ["read", "bash", "edit", "write", "grep", "find", "ls"];
@@ -37,11 +37,6 @@ export function assertChildSelection(ctx) {
         !Object.values(roles).some(role => role.model === ctx.model.id && role.thinking === ctx.thinkingLevel)) {
         throw new Error("Pi child selected a model or reasoning level outside the interactive API lane policy");
     }
-}
-
-export function allowedModel(model) {
-    return model?.provider === provider && model.api === "openai-responses" &&
-        model.baseUrl === baseUrl && model.id.startsWith("gpt-") && !/astra/i.test(model.id);
 }
 
 export function assertParent(ctx) {

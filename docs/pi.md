@@ -33,8 +33,9 @@ The first-party bridge, harness configuration, the consumer pin, installation an
 
 [`pi-codex-api`](agent-setup.md#pi-codex-api-direct-api-credit-runs) uses the pinned
 SDK with a private invocation profile and `CODEX_API_KEY` from vault. It selects
-OpenAI's ordinary Responses API, fixes the parent and native worker to
-`gpt-6.2-sol` at medium, and rejects Astra and alternate billing routes. The
+OpenAI's ordinary Responses API, holds the parent and native worker to one model
+and effort (`gpt-6.2-sol` at medium, or `--model` and `--effort`), and rejects
+Astra and alternate billing routes. The
 normal managed Pi profile and saved credentials are unchanged. The helper
 requires the verified Pi 1.10.0 release; it fails before reading vault when the
 installed runtime is older, missing, or modified.
