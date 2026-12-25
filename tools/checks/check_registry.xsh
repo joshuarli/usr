@@ -261,6 +261,8 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       "bootstrap/xsh-runtime.lock", "harnesses.json", "dotfiles/base/.fx/hooks.json", "dotfiles/bridge-routes-test.xsh", "dotfiles/bridge_lab.xsh", "dotfiles/bridge_checkout.xsh", @XSH_TEST], tmpdir: true, xsh: true),
     chk("bridge-effects", [BRIDGE], xt("bridge-effects", []), ["tools/subagent-bridge/src/", "dotfiles/base/.local/bin/subagent-bridge", "tools/policy/", "bootstrap/xsh-run",
       "bootstrap/xsh-runtime.lock", "harnesses.json", "dotfiles/base/.fx/hooks.json", "dotfiles/bridge-effects-test.xsh", "dotfiles/bridge_lab.xsh", "dotfiles/bridge_checkout.xsh", @XSH_TEST], tmpdir: true, xsh: true),
+    chk("bridge-records", [BRIDGE], xt("bridge-records", []), ["tools/subagent-bridge/src/", "tools/subagent-bridge/test/session-records-expected.json", "dotfiles/base/.local/bin/subagent-bridge",
+      "tools/policy/", "harnesses.json", "dotfiles/bridge-records-test.xsh", "dotfiles/bridge_checkout.xsh", @XSH_TEST], tmpdir: true, xsh: true),
     chk("bridge-sessions", [BRIDGE], xt("bridge-sessions", []), ["tools/subagent-bridge/src/", "dotfiles/base/.local/bin/subagent-bridge", "tools/policy/",
       "harnesses.json", "dotfiles/bridge-sessions-test.xsh", "dotfiles/bridge_checkout.xsh", @XSH_TEST], tmpdir: true, needs: ["node"], xsh: true),
     chk("bridge-experiment-types", [BRIDGE], ["npm", "run", "typecheck:experiment"], ["tools/subagent-bridge/"],
@@ -593,6 +595,7 @@ const COSTS: Map[Int] = {
   "bridge-stores": 15,
   "bridge-worker": 60,
   "bridge-routes": 25,
+  "bridge-records": 60,
   "bridge-effects": 15,
 }
 const SHORT = 3
@@ -614,7 +617,7 @@ export const SUITE = [
   "xsh-uninstall", "xsh-integration", "xsh-concurrency", "worktree-retire", "harness-lean", "pi-sync-bridge-offline", "pi-release-install", "repo-commands",
   "pk-sh-syntax", "pk", "export-cookies", "pi-runtime-profiles", "macos-sync", "xsh-json-text", "xsh-lock", "xsh-omp", "xsh-progress", "xsh-prepared", "xsh-capabilities",
   "xsh-bridge-worker", "xsh-auth", "xsh-pi-tasks", "xsh-host", "xsh-rollback", "pi-extensions", "shell-guard", "actions-lock", "workflow-lint-parity",
-  "workflow-lint", "pi-profile", "policy-generated", "policy-generator", "policy-pins", "policy-toggles", "policy-claim", "bridge-scope-check", "bridge-provider-access", "bridge-host-admission", "bridge-codex-worker", "bridge-fx-worker", "bridge-pi-worker", "bridge-stores", "bridge-fx-supervisors", "bridge-cli", "bridge-mcp", "bridge-worker", "bridge-routes", "bridge-effects", "bridge-sessions", "devin-provider", "orchestrate",
+  "workflow-lint", "pi-profile", "policy-generated", "policy-generator", "policy-pins", "policy-toggles", "policy-claim", "bridge-scope-check", "bridge-provider-access", "bridge-host-admission", "bridge-codex-worker", "bridge-fx-worker", "bridge-pi-worker", "bridge-stores", "bridge-fx-supervisors", "bridge-cli", "bridge-mcp", "bridge-worker", "bridge-routes", "bridge-effects", "bridge-records", "bridge-sessions", "devin-provider", "orchestrate",
   "instructions", "sbx", "reset-agents", "owned-git-hook", "owned-git-hook-shellcheck", "pre-push-checks", "python-allowlist", "python-allowlist-test", "js-allowlist", "js-allowlist-test", "xsh-fs-lint",
   "xsh-fs-lint-test", "worktree-remove", "disk-pressure", "campaign-closeout", "claude-osc7577", "zsh-shim", "zshenv", "mdtool-suite", "markdown-deleted-paths", "decide",
   "session", "agent-run", "swarm", "skills", "project-skills", "standards", "wol", "wifi", "grok-pilot", "xsh-grok-tools",

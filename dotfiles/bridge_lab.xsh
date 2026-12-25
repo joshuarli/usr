@@ -273,6 +273,6 @@ export proc rewrite(lab: Lab, id: Str, members: Map[Any]) -> Result[Unit, Error]
 
 ## Whether a process runs.
 export proc alive(pid: Str) -> Result[Bool, Error] {
-  let ran = xsh_test.exec(["ps", "-o", "stat=", "-p", pid], p"/")?
-  Ok(ran.out.trim() != "" and !ran.out.trim().starts_with("Z"))
+  let wanted = pid.trim().parse_int()?
+  Ok(process.list()? |> any { |entry| entry.pid == wanted and !entry.status.starts_with("Z") })
 }

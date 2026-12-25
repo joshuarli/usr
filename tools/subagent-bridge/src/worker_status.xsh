@@ -102,5 +102,7 @@ export proc status(given: Str, id: Str) -> Result[Map[Any], Error] {
     Err(failure) => { return if failure is worker_session.Refusal.SteerPending { only_look(place, id) } else { Err(failure) } }
   }
   let look = if let seen = advanced.seen { snapshots.judge(advanced.job.session, seen, .Full)? } else { look_at(advanced.job)? }
+  # The route that was just started has failed already. The ladder is finite, so this ends.
+  if advanced.seen == null and look.state == "failed" and snapshots.can_fall_back(look.session, look.observation) { return status(given, id) }
   worker_report.status(if advanced.waiting == null { look } else { {...look, state: "queued", notice: advanced.waiting} }, place.state_directory)
 }
