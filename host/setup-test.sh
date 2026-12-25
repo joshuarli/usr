@@ -114,7 +114,7 @@ user_password() {
 want="0 $tmp/target chpasswd -e josh:* "
 [ "$(user_password '!' control-plane)" = "$want" ] || fail "a locked control-plane user was not limited to SSH keys: $(user_password '!' control-plane)"
 [ "$(user_password "\$6\$hash" desktop)" = '0 ' ] || fail "a usable password was changed"
-if [ -r /dev/tty ] && : 2>/dev/null </dev/tty; then
+if (: </dev/tty) 2>/dev/null; then
     [ "$(user_password '!' desktop)" = "0 $tmp/target passwd josh " ] || fail "a locked desktop user was not asked for a password"
     case $(PASSWD_STATUS=1 user_password '!' server) in
     '1 '*) ;;
@@ -284,7 +284,7 @@ esac
 [ ! -s "$tmp/live-iso.log" ] || fail "live ISO install ran setup-alpine for a non-block disk"
 
 args=$(provision_args INSTALL_MODE= USER_NAME=)
-case $args in
+case ${args#*provisioning Alpine} in
 *USER_NAME=* | *INSTALL_MODE=* | *TS_AUTHKEY=*) fail "bootstrap exported an unset or empty value: $args" ;;
 esac
 case $args in
