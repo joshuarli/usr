@@ -11,7 +11,7 @@ error X200Test = Failed(message: Str)
 enum Mode: Str { Server = "server", Desktop = "desktop" }
 
 # A disk that is kept, named for what has happened to it.
-enum Stage: Str { Installed = "installed", Converted = "converted", Edge = "edge", Provisioned = "provisioned" }
+enum Stage: Str { Installed = "installed", Provisioned = "provisioned" }
 
 const PASSWORD = "homevmuser"
 const DISK = "/dev/sda"
@@ -21,9 +21,10 @@ const MINUTE = 60000
 const SETUP = "wget -O - https://17166969.xyz/setup.sh | sh"
 const CHECKOUT = "/home/josh/usr"
 const UNDER_TEST = "refs/x200/under-test"
-const STAGES: List[Stage] = [.Installed, .Converted, .Edge, .Provisioned]
-# The last line that the person sees before GitHub needs their account.
-const GITHUB_PROMPT = "in your browser... "
+const STAGES: List[Stage] = [.Installed, .Provisioned]
+const COMPLETE = "setup: provisioning is complete"
+# What setup says when it stops after one of its own restarts.
+const STOPPED = ["will be tried again at the next start", "the continuation service is disabled"]
 # A screen with kernel mode setting and no 3D, in place of the laptop's.
 const SCREEN = ["-device", "virtio-gpu-pci"]
 # What the person does with the finished laptop. The programs of Alpine and usr's own scripts are on their PATH. The linked Git
@@ -143,27 +144,19 @@ proc enter_as_josh(rig: guest.Rig) -> Result[Str, Error] {
   Ok(heard(rig)?[offset..])
 }
 
-# Type COMMAND and return its exit status, or 130 when the person broke it off where GitHub needs their account.
-proc type_command(rig: guest.Rig, command: Str, answers: List[Answer], minutes: Int) -> Result[Int, Error] {
+# Type COMMAND and say whether it ended well.
+proc type_command(rig: guest.Rig, command: Str, minutes: Int) -> Result[Bool, Error] {
   let started = time.monotonic()?
   let offset = said(rig)?
   guest.send(rig, f"{command}; echo EN\"\"DED=$?.")?
-  let ended = converse(rig, offset, answers + [doas(), Answer(prompt: GITHUB_PROMPT, reply: "\u{3}")], ["ENDED=0.", "^C", "ENDED="], minutes)?
-  if ended == 1 {
-    let after = said(rig)?
-    guest.send(rig, "")?
-    let _ = converse(rig, after, [], ["$ "], 2)?
-  }
-  let status = [0, 130, 1][ended]
-  say(f"{seconds_since(started)?}s, status {status}: {command}")?
-  Ok(status)
+  let good = converse(rig, offset, [doas()], ["ENDED=0.", "ENDED="], minutes)? == 0
+  say(f"{seconds_since(started)?}s, {if good { "ok" } else { "FAILED" }}: {command}")?
+  Ok(good)
 }
 
-# Type the setup command, and the same one with the setup.sh of the revision under test when there is one.
-proc set_up(test: Test, answers: List[Answer], minutes: Int, wanted: Int = 0, redirected: Str = "") -> Result[Unit, Error] {
-  let command = if test.revision == "" { SETUP } else { f"cat {CHECKOUT}/host/setup.sh | sh" }
-  if type_command(test.rig, command + redirected, answers, minutes)? != wanted { return Err(failed(f"setup.sh did not end with {wanted}\n{guest.failure_tail(heard(test.rig)?)}")) }
-  if type_command(test.rig, "! doas dmesg | grep 'invalid opcode'", [], 5)? != 0 { return Err(failed("a program used an instruction that this processor lacks")) }
+# The setup command, or the setup.sh of the revision under test when there is one.
+pure setup_command(test: Test) -> Str {
+  if test.revision == "" { SETUP } else { f"cat {CHECKOUT}/host/setup.sh | sh" }
 }
 
 proc boot(test: Test) -> Result[vm.Guest, Error] {
@@ -192,14 +185,6 @@ proc sit_down(test: Test) -> Result[vm.Guest, Error] {
   }
   let _ = enter_as_josh(test.rig)?
   Ok(running)
-}
-
-proc restart(rig: guest.Rig, minutes: Int) -> Result[Unit, Error] {
-  let started = time.monotonic()?
-  let offset = said(rig)?
-  guest.send(rig, "doas reboot")?
-  let _ = converse(rig, offset, [doas()], ["homevm login:"], minutes)?
-  say(f"{seconds_since(started)?}s to restart")
 }
 
 pure image(rig: guest.Rig, stage: Stage) -> Path { fp"{rig.work}/{stage}.qcow2" }
@@ -241,7 +226,8 @@ proc install(test: Test) -> Result[Unit, Error] {
   let made = run.capture --text qemu-img create -q -f qcow2 fp"{rig.work}/disk.qcow2" $DISK_SIZE?
   if !made.status.ok { return Err(failed(made.stderr.trim())) }
   let stable = f"{guest.MIRROR}/v3.24"
-  guest.install(rig, iso, installer: f"APKREPOSOPTS='{stable}/main {stable}/community' DISKOPTS='-m sys -k lts {DISK}' ERASE_DISKS={DISK} setup-alpine -f /media/share/answers", timeout_ms: 60 * MINUTE)?
+  # The console of these tests is the serial port, and it must show the kernel's reports of a missing instruction.
+  guest.install(rig, iso, installer: f"APKREPOSOPTS='{stable}/main {stable}/community' KERNELOPTS='console=ttyS0,115200 loglevel=7' DISKOPTS='-m sys -k lts {DISK}' ERASE_DISKS={DISK} setup-alpine -f /media/share/answers", timeout_ms: 60 * MINUTE)?
   say(f"{seconds_since(started)?}s to install Alpine")?
   let running = boot(test)?
   errdefer { let _ = vm.stop(running) }
@@ -253,37 +239,33 @@ proc install(test: Test) -> Result[Unit, Error] {
   keep(test, running, .Installed)
 }
 
-proc convert(test: Test) -> Result[Unit, Error] {
-  let running = sit_down(test)?
-  errdefer { let _ = vm.stop(running) }
-  set_up(test, [Answer(prompt: "or press Enter to stop: ", reply: f"{DISK}3")], 60)?
-  restart(test.rig, 60)?
-  guest.login(test.rig)?
-  keep(test, running, .Converted)
-}
-
-proc switch_to_edge(test: Test) -> Result[Unit, Error] {
-  let running = sit_down(test)?
-  errdefer { let _ = vm.stop(running) }
-  set_up(test, [], 90)?
-  restart(test.rig, 15)?
-  guest.login(test.rig)?
-  keep(test, running, .Edge)
-}
-
-# Without a GitHub account the first run is broken off at its last step. The second, whose messages go to a file, leaves GitHub
-# and Tailscale for later, as host/alpine/README.md says.
+# One setup command converts the root, moves to edge and provisions, with its own restarts. The person has no Tailscale or
+# GitHub account: the wait for the first runs out, and they decline the second.
 proc provision(test: Test) -> Result[Unit, Error] {
   let rig = test.rig
   let running = sit_down(test)?
   errdefer { let _ = vm.stop(running) }
-  let mode = Answer(prompt: "home: install type, server or desktop: ", reply: f"{test.mode}")
-  set_up(test, [mode], 120, wanted: 130)?
-  if f"home: provisioned {test.mode}" not in heard(rig)? { return Err(failed("setup.sh was broken off before it had provisioned")) }
-  restart(rig, 15)?
+  let answers = [
+    Answer(prompt: "user name [josh]: ", reply: ""),
+    Answer(prompt: "install type, server or desktop [server]: ", reply: f"{test.mode}"),
+    Answer(prompt: "upload its public key [Y/n]: ", reply: "n"),
+    Answer(prompt: "[Y/n]: ", reply: ""),
+    Answer(prompt: "or press Enter to stop: ", reply: f"{DISK}3"),
+    doas(),
+  ]
+  let started = time.monotonic()?
+  let offset = said(rig)?
+  guest.send(rig, f"{setup_command(test)} || echo EN\"\"DED")?
+  if converse(rig, offset, answers, [COMPLETE, "ENDED"] + STOPPED, 240)? != 0 { return Err(failed(f"setup.sh did not finish\n{guest.failure_tail(heard(rig)?)}")) }
+  let transcript = heard(rig)?[offset..]
+  let before = transcript.split(COMPLETE)[0]
+  say(f"{seconds_since(started)?}s and {before.split("Linux version").len() - 1} restarts from the setup command to a provisioned {test.mode}")?
+  if f"home: provisioned {test.mode}" not in before { return Err(failed("setup.sh completed without provisioning")) }
+  if "invalid opcode" in transcript { return Err(failed("a program used an instruction that this processor lacks")) }
+  let _ = converse(rig, offset + before.count_chars(), [], ["homevm login:"], 15)?
   let _ = enter_as_josh(rig)?
-  set_up(test, [mode], 60, redirected: " > /tmp/setup.log 2>&1")?
-  if type_command(rig, "cat /tmp/setup.log; grep -q 'gh auth login' /tmp/setup.log && grep -q 'Run: doas tailscale up --ssh' /tmp/setup.log && ! grep -E '^home: (added|regenerated|generated)' /tmp/setup.log", [], 2)? != 0 { return Err(failed("the repeated setup changed the system or did not say what is left to do")) }
+  if !type_command(rig, f"{setup_command(test)} > /tmp/setup.log 2>&1", 60)? { return Err(failed("the repeated setup failed")) }
+  if !type_command(rig, "cat /tmp/setup.log; grep -q 'Run: doas tailscale up --ssh' /tmp/setup.log && ! grep -E '^home: (added|regenerated|generated)' /tmp/setup.log", 2)? { return Err(failed("the repeated setup changed the system or did not say what is left to do")) }
   log_out(rig)?
   guest.login(rig)?
   keep(test, running, .Provisioned)
@@ -337,7 +319,7 @@ proc enjoy(test: Test) -> Result[Unit, Error] {
   for trouble in ["not found", "No such file", "rror", "denied", "Illegal"] {
     if trouble in greeting { return Err(failed("the login shell starts with errors")) }
   }
-  if type_command(rig, f"mkdir -p ~/.ssh && chmod 700 ~/.ssh && echo '{public}' >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys", [], 2)? != 0 { return Err(failed("the key for ssh was not accepted")) }
+  if !type_command(rig, f"mkdir -p ~/.ssh && chmod 700 ~/.ssh && echo '{public}' >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys", 2)? { return Err(failed("the key for ssh was not accepted")) }
   log_out(rig)?
   guest.login(rig)?
   let _ = by_ssh(rig, f"doas sh ~/usr/host/alpine/verify.sh {test.mode}")?
@@ -392,9 +374,7 @@ proc main() -> Result[Unit, Error] {
     if stage == asked.until { return Ok() }
     disk_from(rig, stage)?
     match stage {
-      Installed => { convert(test)? }
-      Converted => { switch_to_edge(test)? }
-      Edge => { provision(test)? }
+      Installed => { provision(test)? }
       Provisioned => {
         enjoy(test)?
         travel(test)?
