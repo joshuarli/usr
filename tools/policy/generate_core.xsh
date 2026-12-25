@@ -59,6 +59,8 @@ export const LEAN_CONTRACTS: List[Contract] = [
   Contract(parent: .Codex, path: LEAN_SOURCE),
   Contract(parent: .Claude, path: "dotfiles/base/.agents/instructions/lean.claude.md"),
 ]
+## The contract every River Pilot thread reads. River has no harness switch: its app is installed by hand on macOS.
+export const RIVER_CONTRACT = "dotfiles/darwin/.config/river-pilot/AGENTS.md"
 const FX_ORDER = [
   "protocol", "base_url", "auth", "type", "command", "model_metadata", "context_window", "max_output_tokens",
   "supports_tool_use", "supports_vision", "reasoning_efforts", "off", "low", "medium", "high", "xhigh", "max",
@@ -368,6 +370,8 @@ proc contract_outputs(root: Path, policy: data.Policy) -> Result[List[Output], E
       }
       yield Output(path: contract.path, content:, previous: read(root, contract.path)?)
     }
+    let river = [Block(id: "delegation", body: text.river_guidance(policy)), shared]
+    yield Output(path: RIVER_CONTRACT, content: replace_blocks(lean, river, Markdown)?, previous: read_if_present(root, RIVER_CONTRACT)?)
     for contract in LEAN_CONTRACTS {
       let blocks = [Block(id: "delegation", body: text.delegation(policy, true, contract.parent)), shared]
       yield Output(path: contract.path, content: replace_blocks(lean, blocks, Markdown)?, previous: read(root, contract.path)?)

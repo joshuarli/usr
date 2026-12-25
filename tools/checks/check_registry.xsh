@@ -146,7 +146,7 @@ const CONTRACT_PROJECTIONS = ["dotfiles/base/.copilot/copilot-instructions.md",
   "dotfiles/base/.dsh/AGENTS.md", "dotfiles/base/.fx/AGENTS.md", "dotfiles/base/.gemini/config/AGENTS.md", "dotfiles/base/.grok/AGENTS.md", "dotfiles/base/.pi/agent/AGENTS.md"]
 const CONTRACTS = ["dotfiles/base/.agents/instructions/", "dotfiles/base/.omp/agent/", "dotfiles/base/.codex/AGENTS.override.md", "dotfiles/base/.claude/CLAUDE.md",
   @CONTRACT_PROJECTIONS]
-const GENERATED_POLICY = [@CONTRACT_PROJECTIONS, "dotfiles/base/.agents/instructions/lean.md", "dotfiles/base/.agents/instructions/lean.claude.md",
+const GENERATED_POLICY = [@CONTRACT_PROJECTIONS, "dotfiles/darwin/.config/river-pilot/AGENTS.md", "dotfiles/base/.agents/instructions/lean.md", "dotfiles/base/.agents/instructions/lean.claude.md",
   "dotfiles/base/.agents/instructions/normal.claude.md", "dotfiles/base/.agents/instructions/AGENTS.md",
   "dotfiles/base/.agents/skills/orchestrate/SKILL.md", "dotfiles/base/.copilot/agents/",
   "dotfiles/base/.config/devin/agents/", "dotfiles/base/.gemini/config/agents/", "dotfiles/base/.pi/agent/", "dotfiles/base/.codex/config.toml",

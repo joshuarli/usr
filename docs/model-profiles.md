@@ -10,6 +10,7 @@ Load one user contract, not a normal contract plus model-specific corrections. N
 | Codex, any other or missing model | [Normal](../dotfiles/base/.agents/instructions/AGENTS.md) |
 | Claude Code subagent, any model | [Child](../dotfiles/base/.agents/instructions/child.claude.md) |
 | Antigravity CLI, all models | [Lean, Antigravity projection](../dotfiles/base/.gemini/config/AGENTS.md) |
+| River Pilot, all models | [Lean, River projection](../dotfiles/darwin/.config/river-pilot/AGENTS.md) |
 | Oh My Pi | [Normal](../dotfiles/base/.agents/instructions/AGENTS.md), linked as `~/.omp/agent/AGENTS.md` |
 | Other harnesses | Their own normal projection at the path in [agent setup](agent-setup.md) |
 

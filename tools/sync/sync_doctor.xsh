@@ -17,6 +17,10 @@ const UNBOUND_DIRECTORIES = ["/usr/local/sbin", "/usr/local/bin", "/usr/sbin", "
 export type Context = {root: Path, target: Path, owned: Path, platform: Str, triple: Str, switches: Map[Bool], worker: sync_bridges.WorkerEnv,
                        mail: sync_bridges.MailEnv, opencode: sync_bridges.OpencodeEnv}
 
+# River rewrites config.toml itself, so sync checks these keys instead of owning the file; the text is also the patch that restores them.
+const RIVER_PATCH = "{\"defaultModel\":\"river/deepseek-ai/DeepSeek-V4.1-Flash-1214\",\"defaultEffort\":\"max\",\"review\":{\"model\":\"river/deepseek-ai/DeepSeek-V4.1-Flash-1214\"},\"worktrees\":{\"location\":\"managed\"}}"
+const RIVER_CLI = "'/Applications/River Pilot.app/Contents/MacOS/river-pilot' cli"
+
 type Log = {out: List[Str], err: List[Str], issues: Int, shown: Int}
 
 type Ran = {code: Int, out: Str, err: Str}
@@ -357,6 +361,40 @@ proc grok_section(ctx: Context, log: Log) -> Result[Log, Error] {
   Ok(next)
 }
 
+pure river_drift(wanted: Map[Any], found: Any, prefix: Str) -> List[Str] {
+  collect {
+    for key in wanted.keys() {
+      let want = wanted[key]
+      let have = if found is Map[Any] { found.get(key) ?? null } else { null }
+      if want is Map[Any] {
+        yield @river_drift(want, have, f"{prefix}{key}.")
+      } else if have != want {
+        yield prefix + key
+      }
+    }
+  }
+}
+
+proc river_section(ctx: Context, log: Log) -> Result[Log, Error] {
+  let config = fp"{ctx.target}/.config/river-pilot/config.toml"
+  let agent = fp"{ctx.target}/Library/LaunchAgents/ai.river.pilot.daemon.plist"
+  return Ok(log) when !is_file(config) and !is_file(agent)
+  let found: Any = match toml.read(config) {
+    Ok(read) => read
+    Err(_) => null
+  }
+  let drifted = river_drift(json.decode(RIVER_PATCH)?.require(Map[Any])?, found, "")
+  let next = if drifted == [] { ok(log, "River Pilot model, effort and worktree settings match") } else {
+    problem(log, f"River Pilot config.toml differs in {drifted.join(", ")}; run: {RIVER_CLI} act set_config patch:='{RIVER_PATCH}'")
+  }
+  let environment = if is_file(agent) { agent.read_text()? } else { "" }
+  Ok(if rx"<key>SHELL</key>\s*<string>/bin/zsh</string>".matches(environment) {
+    ok(next, "River Pilot daemon finds tools through zsh")
+  } else {
+    problem(next, f"River Pilot daemon has no SHELL=/bin/zsh, so its tools cannot find rg; run: plutil -replace EnvironmentVariables.SHELL -string /bin/zsh {agent}, then reload the ai.river.pilot.daemon LaunchAgent")
+  })
+}
+
 proc mail_section(ctx: Context, log: Log) -> Result[Log, Error] {
   let any = enabled(ctx, "codex") or enabled(ctx, "claude") or enabled(ctx, "opencode") or enabled(ctx, "pi")
   return Ok(log) when !any
@@ -397,6 +435,7 @@ proc agent_section(ctx: Context, log: Log) -> Result[Log, Error] {
   }
   next = codex_section(ctx, next)?
   next = grok_section(ctx, next)?
+  next = river_section(ctx, next)?
   next = mail_section(ctx, next)?
   if is_file(fp"{ctx.root}/tools/sync/bridge_worker.xsh") and bridge_wanted(ctx, "pi") {
     next = worker_section(ctx, next, "Pi", false)?

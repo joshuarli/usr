@@ -64,6 +64,15 @@ pure through_fx(route: data.Route) -> Bool {
   }
 }
 
+## How a River Pilot thread delegates, makes worktrees and reads code.
+export pure river_guidance(policy: data.Policy) -> Str {
+  [
+    f"- Delegate only through River's `warp` tool; `orchestrate`, `decide` and `subagent-bridge` do not apply here. Omit `model` and `effort` when spawning so a child keeps this thread's model and effort; pass others only when Joshua names them. Never route to {codes(policy.pins.bannedModels, " or ")}. The spawning thread scopes, verifies, reviews and integrates.",
+    "- Before editing a shared checkout, call `create_worktree` with `destination` set to the absolute path of `.work/wt/<name>` in that repository. That folder is Joshua's standing choice for every thread.",
+    "- Search with the `search` tool, or `rg` in the shell, never `grep -r`. Read a file once; later read only lines you have not seen, that changed, or that compaction dropped.",
+  ].join("\n")
+}
+
 ## The table of each tier's first route and its fallbacks.
 export pure routing_table(policy: data.Policy) -> Str {
   let rows = collect {
