@@ -9,7 +9,7 @@ case "$(uname -sm)" in
 	Linux\ aarch64|Linux\ arm64) triple=aarch64-unknown-linux-musl ;;
 	*) printf 'xfs-root: no pinned XSH runtime for %s\n' "$(uname -sm)" >&2; exit 2 ;;
 esac
-XSH_MODULE_PATH=$here
+XSH_MODULE_PATH=$here:$root/tools/sync
 export XSH_MODULE_PATH
 if [ "${1:-}" = --test ]; then
 	exec sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$here/xfs-root-test.xsh"
