@@ -18,7 +18,8 @@ const CASES = [
   "the-owner-client-checks-its-flags", "native-sessions-only-observe-and-interrupt", "a-broken-journal-fails-only-its-command",
   "a-held-generation-blocks-only-its-call", "a-lost-scratch-directory-is-not-missed", "every-request-gets-an-answer", "waiting-calls-delay-nothing-else",
   "a-lost-client-loses-no-receipt", "a-burst-for-one-repository-waits-for-places", "queued-calls-are-dropped", "held-calls-are-dropped",
-  "a-killed-server-s-scratch-directories-are-removed",
+  "a-killed-server-s-scratch-directories-are-removed", "a-full-server-fits-into-256-descriptors",
+  "calls-still-being-read-are-dropped",
 ]
 const TOOLS = ["worker_model_check", "worker_start", "worker_status", "worker_resume", "worker_steer", "worker_reply", "worker_handoff", "worker_cancel"]
 const FAKE = r"""use json_record as records
@@ -51,6 +52,7 @@ if args[0] == "--bridge-schemas" {
 let params = json.decode(io.stdin_bytes()?.decode_lossy())?.require(Map[Any])?["params"].require(Map[Any])?
 match records.text(params, "name") ?? "" {
   "slow" => release("slow")?
+  "worker_cancel" => { if records.field(params, "arguments") == {hold: true} { release("cancel")? } }
   "fail" => fail("a warning\nsubagent-bridge: Error: first line\nsecond line\n")?
   "silent" => fail("")?
   "absent" => fail("subagent-bridge: Error: Unknown tool\n")?
@@ -75,7 +77,10 @@ if crash == "crash after" { fail("subagent-bridge: Error: lost\n")? }
 if crash == "wait" { release("effect")? }
 print (json.encode({receipt: "accepted", command_id: id})?)
 """
-const REPAIRS = "note(\"calls\", \"repair\")?\n"
+const REPAIRS = r"""note("calls", "repair")?
+let given = io.stdin_bytes()?
+if given.find(b"hold") != null { release("repair")? }
+"""
 
 let source = p".".resolve()?
 let scratch = fs.tempdir()?
@@ -104,7 +109,7 @@ proc new_repository() -> Result[Repository, Error] {
   Ok(Repository(root:, lane:, directory: fp"{root}/.work/worker-bridge", base: bridge_checkout.git(lane, ["rev-parse", "HEAD"])?))
 }
 
-proc serve(checkout: Path, argv: List[Str] = [], extra: Map[Str] = {}, dir: Path = temp, out: Path? = null) -> Result[Server, Error] {
+proc serve(checkout: Path, argv: List[Str] = [], extra: Map[Str] = {}, dir: Path = temp, out: Path? = null, limit: Int? = null) -> Result[Server, Error] {
   let home = fresh("server")
   home.mkdir()?
   let pipe = fp"{home}/in"
@@ -115,7 +120,8 @@ proc serve(checkout: Path, argv: List[Str] = [], extra: Map[Str] = {}, dir: Path
   let given: Map[Str] = {BRIDGE_TEST_CONTROL: home.display(), GIT_CEILING_DIRECTORIES: temp.parent().display(), ...extra}
   let values: Map[Bytes] = {key: bytes.from_text(value) for {key, value} in given}
   let unset = [word for name in bridge_checkout.MARKERS if name not in extra for word in ["-u", name]]
-  let child = spawn process.command_argv("/usr/bin/env", ["/usr/bin/env", @unset, bridge_checkout.launcher(checkout), "mcp", @argv],
+  let limited = if limit == null { [] } else { ["/bin/sh", "-c", f"ulimit -Sn {limit}; exec \"$@\"", "sh"] }
+  let child = spawn process.command_argv("/usr/bin/env", ["/usr/bin/env", @unset, @limited, bridge_checkout.launcher(checkout), "mcp", @argv],
                                           cwd: dir, env: values, stdin: pipe, stdout: out ?? fp"{home}/out", stderr: fp"{home}/err")?
   Ok(Server(child:, input:, home:))
 }
@@ -876,6 +882,91 @@ proc a_killed_server_s_scratch_directories_are_removed() -> Result[Unit, Error] 
   leave(server)
 }
 
+proc counted(label: Str, server: Server, name: Str, line: Str, count: Int) -> Result[Unit, Error] {
+  var seen = 0
+  for _ in range(1000) {
+    seen = [found for found in text_of(fp"{server.home}/{name}")?.split("\n") if found.starts_with(line)].len()
+    return Ok() when seen >= count
+    time.sleep(20ms)?
+  }
+  Err(xsh_test.TestError.Failed(f"{label}: {seen} of {count} started: {text_of(fp"{server.home}/err")?}"))
+}
+
+# A call whose line the server cannot read by itself.
+proc ask_oddly(server: Server, id: Int, note: Str = "") -> Result[Unit, Error] {
+  send(server, "{\"jsonrpc\":\"2.0\",\"id\":" + f"{id}" + r""","method":"tools/call","params":{"name":"quick","arguments":{"note":" """ + note + r""" \ud83d"}}}""")
+}
+
+# Four lines are read at once. The cancellation that cannot be read either has ended when call 4 takes its place, and call 5 still waits.
+proc calls_still_being_read_are_dropped() -> Result[Unit, Error] {
+  let server = serve(faked)?
+  let released = fp"{server.home}/repair"
+  ask_oddly(server, 6, "hold")?
+  counted("the first reading", server, "calls", "repair", 1)?
+  cancel(server, 7)?
+  let _ = request(server, 9, "ping")?
+  released.write("")?
+  let _ = works("6", reply(server, 6)?)?
+  ask_oddly(server, 7)?
+  let _ = works("a cancellation is forgotten when nothing is being read", reply(server, 7)?)?
+  released.remove()?
+
+  for id in [1, 2, 3] { ask_oddly(server, id, "hold")? }
+  cancel(server, 2, r""", "reason": "cut \ud83d" """)?
+  for id in [4, 5] { ask_oddly(server, id, "hold")? }
+  counted("readings", server, "calls", "repair", 7)?
+  for id in [1, 5] { cancel(server, id)? }
+  let _ = request(server, 10, "ping")?
+  released.write("")?
+  for id in [3, 4] { let _ = works(f"{id}", reply(server, id)?)? }
+  leave(server)?
+  xsh_test.same_int("calls started", started(server)?, 4)?
+  for id in [1, 2, 5] { xsh_test.expect(answered(server, id)? == null, f"the cancelled call {id} got a reply")? }
+  xsh_test.same("stderr", text_of(fp"{server.home}/err")?, "")
+}
+
+# macOS starts processes with 256 descriptors. Every lane is full, in four repositories, with 95 idle connections besides.
+# The server may leave connections waiting, so the rest only connect after the first that gets no answer.
+proc a_full_server_fits_into_256_descriptors() -> Result[Unit, Error] {
+  let repositories = [new_repository()? for _ in range(4)]
+  let server = serve(faked, [word for repository in repositories for word in ["--repo", repository.root.display()]], limit: 256)?
+  let places = [Owned(server:, repository:, id: opened(repository, 1)?[0], target: {}) for repository in repositories]
+  let job = write_session(places[0].repository, 1, {owner_id: places[0].id, owner_generation: 1})?
+  let run_id = json.get(json.decode(owner(faked, places[0].repository, places[0].id, ["jobs"])?.out)?.require(List[Any])?[0], ["run_id"])?
+  let target: Map[Any] = {job_id: job, run_id, owner_generation: 1}
+  let owned = {...places[0], target}
+  # Commands that start together can lose one while they all create the journal, so the first of them runs alone.
+  xsh_test.same("first command", commanded(owned, "steer", "first", "text")?, accepted("first"))?
+  let commands = connect(owned)?
+  defer { unix.close_fd(commands)? }
+  for index in range(16) { unix.write_all_fd(commands, bytes.from_text(steer(owned, f"held-{index}", "wait")? + "\n"))? }
+  counted("commands", server, "effects", "held-", 16)?
+  var idle: List[Int] = []
+  defer { for fd in idle { unix.close_fd(fd)? } }
+  var taken = true
+  for index in range(95) {
+    idle += [connect(places[index % 4])?]
+    if taken {
+      unix.write_all_fd(idle[index], bytes.from_text("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"hello\"}\n"))?
+      taken = unix.poll_fds([{fd: idle[index], events: ["readable"]}], timeout: 2s)? != []
+    }
+  }
+  for id in range(100, 124) { ask(server, id, "tools/call", {name: "slow", arguments: {cwd: repositories[id % 4].lane.display()}})? }
+  all_places_taken(server)?
+  for id in range(200, 204) { send(server, "{\"jsonrpc\":\"2.0\",\"id\":" + f"{id}" + r""","method":"ping","params":{"note":"hold \ud83d"}}""")? }
+  counted("odd lines", server, "calls", "repair", 4)?
+  for id in range(300, 308) { ask(server, id, "tools/call", {name: "worker_cancel", arguments: {hold: true}})? }
+  for id in [1, 2] { let _ = request(server, id, "ping")? }
+  for id in range(300, 308) { xsh_test.same(f"cancellation {id} ended", json.encode(answered(server, id)?)?, "null")? }
+  counted("cancellations", server, "calls", "--bridge-dispatch", 32)?
+  for name in ["cancel", "repair", "slow", "effect"] { fp"{server.home}/{name}".write("")? }
+  for id in range(300, 308) { let _ = works(f"cancellation {id}", reply(server, id)?)? }
+  for id in range(100, 124) { let _ = works(f"call {id}", reply(server, id)?)? }
+  for id in range(200, 204) { let _ = reply(server, id)? }
+  leave(server)?
+  xsh_test.same("stderr", text_of(fp"{server.home}/err")?, "")
+}
+
 proc a_lost_client_loses_no_receipt() -> Result[Unit, Error] {
   let out = fresh("out")
   fs.mkfifo(out, 0o600)?
@@ -923,6 +1014,8 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "a-burst-for-one-repository-waits-for-places" => a_burst_for_one_repository_waits_for_places()
     "queued-calls-are-dropped" => queued_calls_are_dropped()
     "held-calls-are-dropped" => held_calls_are_dropped()
+    "calls-still-being-read-are-dropped" => calls_still_being_read_are_dropped()
+    "a-full-server-fits-into-256-descriptors" => a_full_server_fits_into_256_descriptors()
     "a-killed-server-s-scratch-directories-are-removed" => a_killed_server_s_scratch_directories_are_removed()
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
   }
@@ -934,7 +1027,8 @@ let programs = fp"{faked}/tools/subagent-bridge/src"
 (programs / "cli.xsh").write(CALLS)?
 (programs / "owner_effect.xsh").write(EFFECTS)?
 let repair = (programs / "mcp_repair.xsh").read_text()?
-(programs / "mcp_repair.xsh").write(FAKE + repair.replace("error RepairError = Invalid\n", with: "error RepairError = Invalid\n" + REPAIRS))?
+let watched_repair = repair.replace("error RepairError = Invalid\n", with: "error RepairError = Invalid\n" + REPAIRS)
+(programs / "mcp_repair.xsh").write(FAKE + watched_repair.replace("io.stdin_bytes()?.decode", with: "given.decode"))?
 let cases = if args.len() > 0 { args } else { CASES }
 var failures = 0
 for name in cases {
