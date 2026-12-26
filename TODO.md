@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 275
+Next: 276
 
 ### USR-183 · P2 · XSH sync has no clean live lifecycle on macOS arm64 or Linux arm64
 
@@ -28,6 +28,16 @@ Next: 275
 - **Recommendation:** First cut context: hand a coordinator over to a fresh session sooner, batch wake-ups, and load less at the start. Compare `session-inspect cost` for a week before and after. Then run one small trial on about 10 real tickets: Opus at low against medium effort, and Opus working directly in a fresh session against a delegated worker. Record accepted result, weighted tokens, wall time and rework. Change a default only for a clear win. Skip effort levels above medium, a native-workflow comparison and a separate caching study. The trial spends model quota, so agree on its size with the owner first.
 - **Fix with:** none
 - **Effort:** M
+
+### USR-275 · P2 · The usr-hook retirement recording still expects proofs that sync now drops
+
+- **Area:** XSH sync · tests
+- **Where:** tools/sync/fixtures/test_integration/XshToolsIntegrationTests.test_usr_hook_install_and_retirement.json
+- **Problem:** 2d9c05ec2 makes `merge` drop the proofs of retired paths, as intended, but this recording still holds them. `xsh-integration` fails on main since then, and with it an Ubuntu job of every pull request that runs it: runs 51910500738, 51911127198, 51914805240 and 51916012267.
+- **Recommendation:** Record the case again and check that only the retired proofs went.
+- **Acceptance:** `xsh-integration` passes; the recording keeps the proof of the one payload that sync still claims.
+- **Fix with:** none
+- **Effort:** S
 
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
 
