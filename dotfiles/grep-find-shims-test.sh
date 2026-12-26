@@ -303,6 +303,7 @@ for tool in grep find; do
             src=0
             (
                 # Two wrappers that run each other use processor time until this ends them.
+                # shellcheck disable=SC3045 # dash, BusyBox ash, Bash and macOS's sh all have -t.
                 ulimit -t 5
                 PATH="$path:$tool_bin:/usr/bin:/bin"
                 exec "${path%%:*}/$tool" "$@"
