@@ -16,8 +16,9 @@ Pins used by this evidence:
   [`tools/sync/xfx.pin.json`](../../tools/sync/xfx.pin.json); darwin-arm64
   sha256 `498fd566…`, linux-x64 sha256 `ff209171…` from this host; XFX's own
   rebuilds can differ in digest and are recorded where used).
-- XD: `8a4477c` (PR #19) and `4daec72` (PR #20, paired resource sampler and
-  `native_rollback` guard). XD's own pilot document is
+- XD: `8a4477c` (PR #19; run A used this plus PR #20's branch code) and
+  `4daec72` (PR #20 merged: paired resource sampler and `native_rollback`
+  guard; run B). XD's own pilot document is
   [`docs/d6-pilot.md`](https://github.com/laputa-systems/xd/blob/4daec72087538ba10eebf30a62c9448bb150f2a4/docs/d6-pilot.md).
 - XSH runtime `52c07fac`.
 
@@ -78,8 +79,8 @@ block it. Paired resource numbers come from the cgroup leaf (`cpu.stat`
 `usage_usec`, `memory.peak`) and `wall_ms` in the evidence JSONL; the model is
 the scripted loopback, so token and cache numbers are not part of these runs.
 
-- **Run A** (`usr-rev 1638253b`, xfx `c56bf12`, xd `8a4477c` + PR #20 code,
-  xsh `52c07fac`): full `--all` 8/8 pass, `code=0`; rollback through the lab
+- **Run A** (`usr-rev 1638253b`, xfx `c56bf12`, xd `8a4477c` + PR #20 branch code
+  (merged as `4daec72`), xsh `52c07fac`): full `--all` 8/8 pass, `code=0`; rollback through the lab
   hook: `naive_resume=failed native_changed=true attempts=1->2
   route_switches=1 model_requests=4 control=equal admission=real result=pass`.
   Resources (one shared-host sample): baseline `a-inc` 109 ms CPU / 28.6 MB
@@ -87,8 +88,9 @@ the scripted loopback, so token and cache numbers are not part of these runs.
   `worker_disconnect` `c-inc` 53 / 20.1 vs `c-p` 126 / 62.0; rollback
   `rb-lane` 161 / 25.0 vs `rb-control` 115 / 26.4.
 - **Run B** (`usr-rev 5d99a40f`, xfx `c56bf12`, xd `4daec72`, XSH `52c07fac`,
-  linux-x64 artifact sha256 `458d7ea7…` rebuilt by XFX; the host copy
-  `ff209171…` is byte-different but the same pinned revision): **7/8 pass,
+  linux-x64 artifact sha256 `458d7ea7…` rebuilt by XD's `dev/pilot.xsh` on
+  threadripper from the `c56bf12` export; the XFX host copy pinned in usr is
+  `ff209171…`, byte-different, same pinned revision): **7/8 pass,
   code=1; rollback fails by design of the lab model.** The D6 rollback
   scenario launches its pilot worker on the `Fx` target with the xfx artifact
   impersonating `fx 0.0.21` on the `omlx` profile, so the session target
@@ -109,7 +111,8 @@ the scripted loopback, so token and cache numbers are not part of these runs.
   record, lease and worktree with `route_switches`); the threadripper lab
   cannot start an `Xfx` target without usr's trusted-side proxy.
 
-Earlier baseline sample at the same pins (docs table from run `1ef3e421`):
+Earlier baseline sample at the D6 usr pin `1ec3e421` and xfx `c56bf12` (docs
+table from run `1ef3e421`):
 incumbent FX 109 ms CPU / 24.5 MB peak RSS / 1070 ms wall vs pilot XFX
 `c56bf12` 417 ms / 100.0 MB / 2016 ms.
 
