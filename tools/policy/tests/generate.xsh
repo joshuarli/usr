@@ -325,7 +325,9 @@ proc xfx_worker_route(f: Fixture) -> Result[Unit, Error] {
   let offs: List[List[data.Switch]] = [[.XfxWorker], [.Xfx]]
   for off in offs {
     let disabled = render(f, fixture.without(off))?
-    xsh_test.lacks(f"disabled {off[0]}", fixture.content(disabled, fixture.BRIDGE_README)?, "XFX")?
+    let disabled_readme = fixture.content(disabled, fixture.BRIDGE_README)?
+    xsh_test.lacks(f"disabled {off[0]}", disabled_readme, "XFX `opencode-go/")?
+    xsh_test.lacks(f"disabled {off[0]}", disabled_readme, "The opt-in XFX worker runtime puts")?
     xsh_test.lacks(f"disabled {off[0]}", fixture.content(disabled, fixture.JSON_PATH)?, "\"executor\": \"xfx\"")?
   }
   Ok(())

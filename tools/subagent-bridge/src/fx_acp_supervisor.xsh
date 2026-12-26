@@ -1,6 +1,7 @@
 ##! Drives one FX ACP worker over newline JSON-RPC, accounting usage and verifying its termination.
 
 use fx_supervision as fx
+use host_admission as admission
 use json_record as records
 use process_table
 use process_tree
@@ -25,7 +26,8 @@ type Job = {
   nonce: Str, executable: Str, args: List[Str], cwd: Str, env_base: Any, env_files: Any,
   wall_ms: Int, output: Str, errors: Str, prompt: Str, resume: Str?, acp_log: Str, events: Str,
   fx_home: Str?, selection: Selection, exhaustion: fx.ExhaustionWatch?, ungated_tools: List[Str],
-  approve_shell: Bool, raw: Map[Any], raw_text: Str,
+  approve_shell: Bool, raw: Map[Any], raw_text: Str, executor: Str, proxy_pid: Int?, proxy_start: Str?, proxy_leaf: Str?,
+  parent_pid_file: Str?,
 }
 type Watch = {fd: Int, events: List[Str]}
 type Decision = {option_id: Str, reason: Str?}
@@ -47,6 +49,11 @@ var job_resume: Str? = null
 var job_acp_log = ""
 var job_events = ""
 var job_fx_home: Str? = null
+var job_executor = "fx"
+var job_proxy_pid: Int? = null
+var job_proxy_start: Str? = null
+var job_proxy_leaf: Str? = null
+var job_parent_pid_file: Str? = null
 var job_provider = ""
 var job_model = ""
 var job_effort = ""
@@ -123,6 +130,16 @@ proc parse_job(text: Str) -> Result[Job, Error] {
   var fx_home: Str? = null
   let raw_home = records.field(job, "fxHome")
   if raw_home is Str { fx_home = raw_home }
+  let executor_text = records.text(job, "executor") ?? "fx"
+  var proxy_pid: Int? = null
+  var proxy_start: Str? = null
+  var proxy_leaf: Str? = null
+  if let proxy = records.object(records.field(job, "proxy")) {
+    proxy_pid = records.integer(proxy, "pid")
+    proxy_start = records.text(proxy, "proc_start")
+    proxy_leaf = records.text(proxy, "leaf")
+  }
+  let parent_pid_file = records.text(job, "parent_pid_file")
   var exhaustion: fx.ExhaustionWatch? = null
   let raw_exhaustion = records.field(job, "exhaustion")
   if raw_exhaustion != null {
@@ -141,7 +158,7 @@ proc parse_job(text: Str) -> Result[Job, Error] {
          acp_log: records.field(job, "acp_log").require(Str)?,
          events: records.field(job, "events").require(Str)?,
          fx_home:, selection:, exhaustion:, ungated_tools: tools, approve_shell: approve,
-         raw: job, raw_text: text))
+         raw: job, raw_text: text, executor: executor_text, proxy_pid:, proxy_start:, proxy_leaf:, parent_pid_file:))
 }
 
 proc error_text(failure: Error) -> Str {
@@ -1027,6 +1044,21 @@ proc wait_exit_until(until_ns: Int) -> Result[Bool, Error] {
   Ok(child_closed)
 }
 
+proc stop_proxy() {
+  if job_proxy_pid != null {
+    let proxy = process_table.Run(pid: job_proxy_pid ?? 0, output: "", errors: "", started_at: "", proc_start: job_proxy_start)
+    if process_table.alive(proxy) {
+      let _ = process.kill(proxy.pid, "TERM")
+      let deadline = time.now() + 1000
+      while process_table.alive(proxy) and time.now() < deadline { let _ = time.sleep(20ms) }
+      if process_table.alive(proxy) { let _ = process.kill(proxy.pid, "KILL") }
+    }
+  }
+  if let leaf = job_proxy_leaf {
+    let _ = admission.release_leaf(leaf)
+  }
+}
+
 proc shutdown() -> Result[Unit, Error] {
   timers_active = false
   let tree = if child_pid != null { process_tree.find(child_pid ?? 0, process_table.start_time(child_pid ?? 0), []) } else { null }
@@ -1053,6 +1085,7 @@ proc shutdown() -> Result[Unit, Error] {
     }
   }
   let tree_gone = if tree != null { process_tree.end(tree).gone } else { nothing_ran }
+  stop_proxy()
   if error_file_handle != null {
     let file = error_file_handle
     let _ = file.close()
@@ -1096,6 +1129,11 @@ proc main() -> Result[Int, Error] {
   job_acp_log = parsed.acp_log
   job_events = parsed.events
   job_fx_home = parsed.fx_home
+  job_executor = parsed.executor
+  job_proxy_pid = parsed.proxy_pid
+  job_proxy_start = parsed.proxy_start
+  job_proxy_leaf = parsed.proxy_leaf
+  job_parent_pid_file = parsed.parent_pid_file
   job_provider = parsed.selection.provider
   job_model = parsed.selection.model
   job_effort = parsed.selection.effort
@@ -1108,9 +1146,13 @@ proc main() -> Result[Int, Error] {
   let source = module.path() ?? p"fx_acp_supervisor.xsh"
   let root = fx.source_root(source)
   supervisor_pid = process.current_pid()?
-  match fx.assert_enabled(root) {
+  if let parent_file = job_parent_pid_file {
+    let _ = fx.write_receipt(parent_file, f"{supervisor_pid}\n")
+  }
+  match fx.assert_enabled(root, job_executor) {
     Ok(_) => ()
     Err(failure) => {
+      stop_proxy()
       reason = "spawn"
       stderr_text = error_text(failure)
       let text = build_receipt("verified")?
@@ -1122,7 +1164,12 @@ proc main() -> Result[Int, Error] {
   let error_file = match fs.open_file(errors_path, writable: true, create: true, exclusive: true) {
     Ok(file) => file
     Err(failure) => {
-      fail failure.message
+      stop_proxy()
+      reason = "spawn"
+      stderr_text = error_text(failure)
+      let text = build_receipt("verified")?
+      fx.write_receipt(job_output, text)?
+      return Ok(1)
     }
   }
   error_file_handle = error_file
@@ -1130,6 +1177,7 @@ proc main() -> Result[Int, Error] {
   let child_env = match fx.secret_environment(job_env_base, job_env_files) {
     Ok(environment) => environment
     Err(failure) => {
+      stop_proxy()
       let _ = error_file.close()
       error_file_handle = null
       reason = "spawn"

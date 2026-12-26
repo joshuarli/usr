@@ -31,6 +31,8 @@ pure selection(target: session_record.Target) -> Result[Str, Error] {
     session_record.Codex => [member("model", target.model)?, member("effort", target.effort)?]
     session_record.Fx => [member("model", target.model)?, member("effort", target.effort)?, member("provider", target.provider)?,
                           member("runtimeVersion", target.runtime)?]
+    session_record.Xfx => [member("model", target.model)?, member("effort", target.effort)?, member("provider", target.provider)?,
+                           member("runtimeVersion", target.runtime)?]
     session_record.Pi => [member("providerID", target.provider)?, member("id", target.model)?, member("variant", target.effort)?]
   }))
 }

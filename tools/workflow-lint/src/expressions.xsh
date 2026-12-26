@@ -375,15 +375,20 @@ pure context(docs: List[model.Document]) -> Context {
       if matrix.kind != "" { matrices = matrices.push(id) }
       if matrix.kind == "mapping" {
         var names: List[Str] = []
+        var dynamic_include = false
         for pair in model.pairs(doc, matrix) {
           if pair.key.kind != "scalar" { continue }
-          if pair.key.text == "include" and pair.value.kind == "sequence" {
-            for item in model.items(doc, pair.value) { names = names + model.keys(doc, item) }
+          if pair.key.text == "include" {
+            if pair.value.kind == "sequence" {
+              for item in model.items(doc, pair.value) { names = names + model.keys(doc, item) }
+            } else if pair.value.kind == "scalar" and whole(pair.value.text) {
+              dynamic_include = true
+            }
           } else if pair.key.text != "exclude" {
             names = names.push(pair.key.text)
           }
         }
-        matrix_keys = matrix_keys.set(id, names)
+        if !dynamic_include { matrix_keys = matrix_keys.set(id, names) }
       }
       if model.get(doc, job, "steps").kind == "sequence" {
         let ids = [model.get(doc, step, "id") for step in model.step_mappings(doc, job)]
