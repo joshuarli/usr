@@ -39,7 +39,7 @@ Pins used by this evidence:
   `da66e46` and `22e8b12` (`release-22e8b12…`: darwin-arm64 `9a5881a1…`,
   linux-arm64 `0ab23af4…`, linux-x64 `174adb4c…`; adds status/doctor, settings
   generate, prefix_hash, hooks/MCP/trust, toolbox, subscription status, qwen4);
-  c56bf12 stays the pilot record and both real-artifact cases pass on it.
+  c56bf12 stays the pilot record; both real-artifact cases pass on the pinned archive.
 
 ## What landed in usr
 
