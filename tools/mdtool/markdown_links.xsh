@@ -6,6 +6,7 @@ use git_history
 use metadata
 use site_routes
 use rst_anchors
+use baskingspot_routes
 
 ## One local Markdown finding, in source order.
 export type Finding = {file: Str, line: Int, col: Int, code: Str, severity: Str, message: Str, target: Str}
@@ -79,6 +80,13 @@ export proc check_targets(root: FsRoot, base: Path, file: Str, text: Str, snapsh
       }
       var name = spelling
       var classification = if permitted { kind(root, base, name, snapshot) ?? "" } else { "" }
+      if classification == "" and permitted and site == null {
+        let route = baskingspot_routes.target(root, file, text, path, snapshot, inventory.known)?
+        if let routed = route {
+          name = routed
+          classification = "file"
+        }
+      }
       if classification == "" {
         if let own = site {
           if let routed = site_routes.target(own, spelling, absolute, inventory.known, inventory.sites) {

@@ -11,7 +11,7 @@ case "$(uname -sm)" in
 esac
 export XSH_MODULE_PATH="$root/tools/mdtool"
 sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$root/tools/mdtool/prose_pointers_test.xsh"
-for test in anchors check-findings consumers duplicates markdown-references metadata references-audit references-commands references-spans router rst source-comments template-links; do
+for test in anchors check-findings consumers duplicates markdown-references metadata references-audit references-commands references-spans router rst site-links source-comments template-links; do
     sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$here/$test-test.xsh"
 done
 sh "$here/metadata-test.sh"
