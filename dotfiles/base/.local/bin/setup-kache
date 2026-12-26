@@ -224,6 +224,20 @@ pinned_channel() {
     done
 }
 
+# Replace the content of a file with that of a temporary one, in one step: cargo may read the file at any time, and a setup that is
+# stopped must not leave half of it. The mode stays, and so does a symlink to the file.
+replace_file() {
+    new=$1; target=$(realpath "$2") || return 1
+    if ! cmp -s "$new" "$target"; then
+        stage=$(mktemp "$target.XXXXXX") || return 1
+        if ! { cp -p "$target" "$stage" && cat "$new" > "$stage" && mv -f "$stage" "$target"; }; then
+            rm -f "$stage"
+            return 1
+        fi
+    fi
+    rm -f "$new"
+}
+
 # Ensure a `key = value` line exists under a [section] header in a TOML file.
 # Idempotent: does nothing when the key is already present anywhere in the
 # file, preserves comments and all other content, creates the file/section
@@ -243,8 +257,7 @@ ensure_toml_key() {
             { print }
             !done && /^[[:space:]]*\['"$section"'\][[:space:]]*$/ { print line; done = 1 }
         ' "$file" > "$tmp" || die "cannot update $file"
-        cat "$tmp" > "$file" || die "cannot write $file"
-        rm -f "$tmp"
+        replace_file "$tmp" "$file" || die "cannot write $file"
     else
         printf '\n[%s]\n%s = %s\n' "$section" "$key" "$value" >> "$file"
     fi
@@ -268,8 +281,7 @@ refresh_kache_key() {
             }
             { print }
         ' "$file" > "$tmp"
-        cat "$tmp" > "$file"
-        rm -f "$tmp"
+        replace_file "$tmp" "$file" || die "cannot write $file"
     fi
     ensure_toml_key "$file" "$section" "$key" "$value"
 }
@@ -314,8 +326,7 @@ strip_cargo_config() {
         { flush(); print }
         END { flush() }
     ' "$cfg" > "$tmp" || die "cannot strip $cfg"
-    cat "$tmp" > "$cfg" || die "cannot write $cfg"
-    rm -f "$tmp"
+    replace_file "$tmp" "$cfg" || die "cannot write $cfg"
     if grep -Eq 'kache' "$cfg"; then
         log "warning: $cfg still mentions kache, left in place:"
         grep -En 'kache' "$cfg" || true

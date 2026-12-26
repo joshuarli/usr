@@ -128,16 +128,6 @@ Next: 274
 - **Fix with:** none
 - **Effort:** S
 
-### USR-272 · P3 · setup-kache leaves cargo without its settings while it writes them
-
-- **Area:** Owned-tool CLI · setup-kache
-- **Where:** `refresh_kache_key`, `ensure_toml_key` and `strip_cargo_config` in dotfiles/base/.local/bin/setup-kache
-- **Problem:** Each key is refreshed with `cat "$tmp" > "$file"`, also when nothing changed. The shell empties `~/.cargo/config.toml` before `cat` starts, so a cargo that starts then runs without the user's settings, such as `net.offline` or `build.jobs`. In a loop of 100 refreshes 40% of the reads missed them. A setup that is stopped at that moment leaves the file empty, and the settings are lost.
-- **Recommendation:** Write a file beside it and rename it, only when the content differs. Keep the mode and a symlink.
-- **Acceptance:** A test looks at the file whenever new content is being written; the user's settings are always there, also after `uninstall`.
-- **Fix with:** none
-- **Effort:** S
-
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
 
 - **Area:** Skills
