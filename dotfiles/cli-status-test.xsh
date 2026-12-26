@@ -106,7 +106,14 @@ proc encode_batch_and_single_failures(f: Fixture) -> Result[Unit, Error] {
   unstub(f, "wc")?
   xsh_test.expect(!output.exists()?, "wc failure left a result that later runs skip")?
   stub(f, "awk", "echo 0; exit 23")?
-  fails("awk failure", invoke(f, "encode", ["archive-720p-cq52", media.display()])?)?
+  let second = fp"{media}/another.mov"
+  second.write("original")?
+  let both = invoke(f, "encode", ["archive-720p-cq52", media.display()])?
+  fails("awk failure", both)?
+  xsh_test.same_int("videos tried", [line for line in both.out.lines() if line.starts_with("Encoding: ")].len(), 2)?
+  let names = [entry.name for entry in fs.children(media)?] |> sort()
+  xsh_test.same("files after two failures", names.join(separator: " "), "another.mov video.mov")?
+  second.unlink()?
   unstub(f, "awk")?
   xsh_test.expect(!output.exists()?, "awk failure left a result that later runs skip")?
   stub(f, "ffmpeg", "exit 0")?

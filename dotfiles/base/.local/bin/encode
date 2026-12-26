@@ -166,6 +166,8 @@ encode_one() {
     fi
 
     echo "Encoding: $src"
+    # A failure of the last file can have left its folder.
+    cleanup || return 1
     part_dir=$(mktemp -d "${src%/*}/.encode.XXXXXX") || return 1
     part="$part_dir/part.mp4"
     status=0
