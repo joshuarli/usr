@@ -134,11 +134,10 @@ export pure summary(policy: data.Policy) -> Str {
   if [route for route in scouts if through_openrouter(route)] != [] {
     text += "The OpenRouter terminal route admits only `deepseek/deepseek-v4.1-flash-1214` at each tier's pinned effort, after every included route, under strict ZDR and spend gates that fail closed. "
   }
-  if [route for route in scouts if through_fx(route)] != [] {
-    text += "The FX worker runtime puts an FX route first on scout, mechanic and worker; it fails closed when its pinned binary is unavailable or mismatched, and expert has no FX route. "
-  }
   if [route for route in scouts if through_xfx(route)] != [] {
-    text += "The opt-in XFX worker runtime puts an XFX route first on scout, mechanic and worker; it fails closed when its pinned runtime is unavailable or mismatched, and expert has no XFX route. "
+    text += "The opt-in XFX worker runtime puts an XFX route first on scout, mechanic and worker, ahead of the existing ladder; expert has no XFX route. "
+  } else if [route for route in scouts if through_fx(route)] != [] {
+    text += "The FX worker runtime puts an FX route first on scout, mechanic and worker; it fails closed when its pinned binary is unavailable or mismatched, and expert has no FX route. "
   }
   if enabled(policy, .Claude) { text += f"Claude Code expert assignments use native subagents pinned to {claude_expert(pins)}. " }
   if parents != [] { text += f"Top-level {conjunction(parents)} parents keep their native expert agents. " }

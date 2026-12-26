@@ -316,7 +316,8 @@ proc xfx_worker_route(f: Fixture) -> Result[Unit, Error] {
     same_json(tier, at(document, ["rootRoutes", tier, 0]), {executor: "xfx", provider: "opencode-go", model: "deepseek-v4.1-flash", effort: efforts[tier], runtimeVersion: "0.0.21"})?
     xsh_test.has(tier, readme, f"| {tier} | XFX `opencode-go/deepseek-v4.1-flash` (`{efforts[tier]}`, runtime `0.0.21`) |")?
   }
-  xsh_test.has("readme", readme, "The opt-in XFX worker runtime puts an XFX route first on scout, mechanic and worker;")?
+  xsh_test.has("readme", readme, "The opt-in XFX worker runtime puts an XFX route first on scout, mechanic and worker, ahead of the existing ladder; expert has no XFX route.")?
+  xsh_test.lacks("readme", readme, "The FX worker runtime puts an FX route first")?
   xsh_test.has("export", exported, "\"executor\": \"xfx\"")?
   same_json("runtime", at(document, ["xfxWorker", "runtimeVersion"]), data.XFX_WORKER_RUNTIME_VERSION)?
   xsh_test.expect([executor(route) for route in policy.routes["expert"]] == ["opencode-go", "vercel-ai-gateway", "openrouter"], "expert routes")?

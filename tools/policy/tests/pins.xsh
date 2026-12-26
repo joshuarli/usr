@@ -53,6 +53,11 @@ proc routes_follow_switches() -> Result[Unit, Error] {
     RouteCase(name: "everything on", off: [], expected: ladder("xfx:opencode-go fx:opencode-go fx:gateway codex opencode-go vercel-ai-gateway openrouter", "opencode-go vercel-ai-gateway openrouter")),
     RouteCase(name: "no xfx-worker", off: [.XfxWorker], expected: ladder("fx:opencode-go fx:gateway codex opencode-go vercel-ai-gateway openrouter", "opencode-go vercel-ai-gateway openrouter")),
     RouteCase(name: "no xfx", off: [.Xfx], expected: ladder("fx:opencode-go fx:gateway codex opencode-go vercel-ai-gateway openrouter", "opencode-go vercel-ai-gateway openrouter")),
+    RouteCase(name: "fx worker off but xfx on", off: [.VercelTokenPass, .FxWorker], expected: ladder("xfx:opencode-go codex opencode-go openrouter", "opencode-go openrouter")),
+    
+    RouteCase(name: "fx off xfx on without token pass", off: [.VercelTokenPass, .Fx], expected: ladder("xfx:opencode-go codex opencode-go openrouter", "opencode-go openrouter")),
+    RouteCase(name: "xfx on without OpenCode Go", off: [.OpenCodeGo], expected: ladder("vercel-ai-gateway codex openrouter", "vercel-ai-gateway openrouter")),
+    RouteCase(name: "xfx on without bridge", off: [.SubagentBridge], expected: ladder("", "")),
     RouteCase(name: "no OpenCodeGo", off: [.OpenCodeGo], expected: ladder("vercel-ai-gateway codex openrouter", "vercel-ai-gateway openrouter")),
     RouteCase(name: "no Token Pass", off: [.VercelTokenPass, .XfxWorker], expected: ladder("fx:opencode-go codex opencode-go openrouter", "opencode-go openrouter")),
     RouteCase(name: "no fx-worker", off: [.VercelTokenPass, .FxWorker, .XfxWorker], expected: GO_LADDER),
