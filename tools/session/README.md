@@ -9,6 +9,8 @@ It currently reads Claude Code, Codex, Pi, OpenCode, Devin, Antigravity, and FX.
 other harnesses documented in `resume-session` (including OMP, best effort) still use their native transcript
 paths manually until a tested reader exists.
 
+XFX and XD adoption is tracked by the [XFX + XD adoption campaign](../../docs/roadmap.md#campaign-xfx--xd-adoption-and-harness-retirement). XFX is to emit a typed, versioned producer observation interface (`session.observe/v1`) from its canonical `~/.local/state/xfx/sessions` store; the planned XFX reader reads those structured records rather than scraping another transcript format, and XD durable tasks are observed read-only through the same interface. The existing FX reader stays available for pre-migration FX history under `$FX_HOME/sessions/v2` (`~/.fx` default), which migration must never overwrite or delete, and for historical audit evidence after uninstall; the Pi and Codex readers stay available for the same historical evidence.
+
 ## Commands
 
 ```sh
