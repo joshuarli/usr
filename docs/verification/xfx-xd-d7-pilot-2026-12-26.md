@@ -165,7 +165,8 @@ quota.
      probe resolves; the worker environment built by `xfx_worker` never
      includes it). In the copied checkout set `harnesses.json`
      `subagent-bridge`, `fx`, `fx-worker`, `opencode-go`, `xfx` and
-     `xfx-worker` to true (production keeps them false).
+     `xfx-worker` to true (production keeps `xfx` and `xfx-worker` false and
+     the other four at their defaults).
   2. Extract the pinned `xfx-darwin-arm64.tar.xz` (sha256 `498fd566…`, from
      `tools/sync/xfx.pin.json`) into
      `$HOME/.local/share/buildlib/cache/xfx/<sha256>/`, make `xfx` and
