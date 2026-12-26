@@ -187,6 +187,23 @@ proc kache_moves_to_a_newer_release(c: xp.Case) -> Result[Unit, Error] {
   xp.same("current", step(c, extra, "kache", "status")?, "true kache installed")
 }
 
+proc kache_is_behind_while_an_earlier_daemon_runs(c: xp.Case) -> Result[Unit, Error] {
+  let extra = prepare(c)?
+  rustup(c)?
+  let answering = SETUP_KACHE.replace("#!/bin/sh\\necho kache\\n", with: "#!/bin/sh\\n[ \"$*\" = \"daemon status --json\" ] || exit 1\\n/bin/cat \"$HOME/daemon.json\"\\n")?
+  install_script(c, "dotfiles/base/.local/bin/setup-kache", answering)?
+  publish(c, [TAG])?
+  xp.same("applied", last_line(run_task(c, extra, "kache", "apply")?[0]), "ok")?
+  for pair in [["{\"epoch\": 7, \"daemon_epoch\": 7}", "true kache installed"], ["{\"epoch\": 7, \"daemon_epoch\": null}", "true kache installed"],
+               ["{\"epoch\": 7, \"daemon_epoch\": 0}", "true kache installed"], ["no daemon", "true kache installed"], ["{\"epoch\": 7}", "true kache installed"],
+               ["{\"epoch\": 7, \"daemon_epoch\": 6}", "false kache still runs the daemon of an earlier install"]] {
+    fp"{c.root}/home/daemon.json".write(pair[0])?
+    xp.same(pair[0], last_line(run_task(c, extra, "kache", "status")?[0]), pair[1])?
+  }
+  fp"{c.root}/home/daemon.json".remove()?
+  xp.same("a kache that cannot say", last_line(run_task(c, extra, "kache", "status")?[0]), "true kache installed")
+}
+
 proc kache_stays_current_unless_the_release_feed_names_another_release(c: xp.Case) -> Result[Unit, Error] {
   var extra = prepare(c)?
   rustup(c)?
@@ -420,6 +437,7 @@ proc a_corrupted_fixture_fails_the_replay(c: xp.Case) -> Result[Unit, Error] {
   Ok()
 }
 
+const DAEMON_CASE = "HostTaskTests.test_kache_is_behind_while_an_earlier_daemon_runs"
 const TMPDIR_CASE = "HostTaskTests.test_step_tmpdir_creates_the_default_scratch_directory"
 proc step_tmpdir_creates_the_default_scratch_directory(c: xp.Case) -> Result[Unit, Error] {
   let extra = prepare(c)?
@@ -459,7 +477,7 @@ printf '%s\n' "$code" > "$9"
   xp.has("progress on stderr", progress.read_text()?, "/usr/host/setup-linux ")
 }
 
-const CASES = [INSTALLS, NEWER_CASE, BEHIND_BUT_COMPLETE, STAYS, VOUCH, FOREIGN, PROOF, EXECUTABLE, FAILURES, OVERRIDES, SCRIPTS, BREW, RELATIVE, TMPDIR_CASE, PROGRESS,
+const CASES = [INSTALLS, NEWER_CASE, BEHIND_BUT_COMPLETE, STAYS, VOUCH, FOREIGN, PROOF, EXECUTABLE, FAILURES, OVERRIDES, SCRIPTS, BREW, RELATIVE, TMPDIR_CASE, PROGRESS, DAEMON_CASE,
   "HostTaskTests.test_kache_verifies_under_the_default_nightly_from_any_caller_directory"]
 const REPLAY_CASES = [CORRUPTED]
 
@@ -467,6 +485,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
   match c.name {
     "HostTaskTests.test_kache_installs_records_and_reports_current" => kache_installs_records_and_reports_current(c)
     "HostTaskTests.test_kache_moves_to_a_newer_release" => kache_moves_to_a_newer_release(c)
+    "HostTaskTests.test_kache_is_behind_while_an_earlier_daemon_runs" => kache_is_behind_while_an_earlier_daemon_runs(c)
     "HostTaskTests.test_kache_verifies_under_the_default_nightly_from_any_caller_directory" => kache_verifies_under_the_default_nightly_from_any_caller_directory(c)
     "HostTaskTests.test_kache_stays_current_when_the_newest_release_cannot_install" => kache_stays_current_when_the_newest_release_cannot_install(c)
     "HostTaskTests.test_kache_stays_current_unless_the_release_feed_names_another_release" => kache_stays_current_unless_the_release_feed_names_another_release(c)
