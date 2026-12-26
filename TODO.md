@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 283
+Next: 284
 
 ### USR-183 · P2 · XSH sync has no clean live lifecycle on macOS arm64 or Linux arm64
 
@@ -248,3 +248,13 @@ Next: 283
 - **Fix with:** none
 - **Effort:** S
 - **Blocked by:** owner: approve a change to what setup does on a real host
+
+### USR-283 · P3 · cpu-guard keeps a runaway tree running on macOS when nobody reads its stderr
+
+- **Area:** Host tools · cpu-guard
+- **Where:** tools/cpu-guard/main.xsh (`step`, `supervise`)
+- **Problem:** The guard prints why it stops a tree before it stops it. XSH holds printed lines back until it starts a program, prints a lot or ends. On macOS the stop starts `ps` first, so the print is written out there and waits for as long as a full terminal or pipe is not read, and nothing is stopped. The same goes for leftover processes after the command exits. Linux reads /proc instead and stops the tree. Seen on Linux with a copy of the guard that takes the `ps` route.
+- **Recommendation:** Stop the tree first and print afterwards, with text collected before the stop.
+- **Fix with:** none
+- **Effort:** S
+- **Blocked by:** none
