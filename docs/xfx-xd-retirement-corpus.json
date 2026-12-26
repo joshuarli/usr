@@ -9,7 +9,7 @@
       "id": "G1",
       "name": "corpus-complete",
       "required": true,
-      "acceptance": "Every required item in this corpus passes with FX and Pi absent or unused by the replacement path; the qualification runner prints one pass line per item and exits 0."
+      "acceptance": "Every required item in this corpus passes with FX, Pi and Codex absent or unused by the replacement path (Claude Code stays native); the qualification runner prints one pass line per item and exits 0."
     },
     {
       "id": "G2",
@@ -45,7 +45,7 @@
       "id": "G7",
       "name": "principal-retirement",
       "required": true,
-      "acceptance": "The principal explicitly approves retiring FX, retiring Pi and retiring Codex after G1-G6 pass; Claude Code stays native."
+      "acceptance": "The principal explicitly approves retiring FX, retiring Pi and retiring Codex after G1-G6 and G9 pass (G8 stays deferred); Claude Code stays native."
     },
     {
       "id": "G8",
@@ -626,7 +626,7 @@
       "replacement": "xfx+usr",
       "required": true,
       "check": "fixture",
-      "acceptance": "usrs policy can admit the subscription route only opt-in and keeps authority over model/effort/budgets; generated config and pins are reproducible; default routes unchanged without principal approval."
+      "acceptance": "usr policy can admit the subscription route only opt-in and keeps authority over model/effort/budgets; generated config and pins are reproducible; default routes unchanged without principal approval."
     },
     {
       "id": "CG-02",
@@ -873,12 +873,12 @@
     },
     {
       "id": "XD-05",
-      "capability": "Safe retention and migration boundaries (FX and Pi history preserved)",
+      "capability": "Safe retention and migration boundaries (FX, Pi and Codex history preserved)",
       "incumbent": "fx+pi",
       "replacement": "usr+xfx+xd",
       "required": true,
       "check": "fixture",
-      "acceptance": "Migration never overwrites or deletes FX or Pi history; retention/cleanup covers XFX/XD sessions per documented policy; historical readers stay available after uninstall; audit evidence is not lost."
+      "acceptance": "Migration never overwrites or deletes FX, Pi or Codex history; retention/cleanup covers XFX/XD sessions per documented policy and refuses deletion of active or unresolved durable sessions and referenced evidence; historical readers stay available after uninstall; audit evidence is not lost."
     },
     {
       "id": "XD-06",
@@ -896,7 +896,7 @@
       "replacement": "xd",
       "required": true,
       "check": "live+fixture",
-      "acceptance": "Each named recovery case has recorded evidence and the expected outcome (fenced, retried, reconciled or refused); no lost acknowledged commit."
+      "acceptance": "Each named recovery case has recorded evidence and the expected outcome (fenced, retried, reconciled or refused); no lost acknowledged commit; includes A2 wakeup and handoff cases."
     },
     {
       "id": "XD-08",
@@ -905,7 +905,7 @@
       "replacement": "usr",
       "required": true,
       "check": "document",
-      "acceptance": "D6 and opt-in rollout leave the incumbent coordinator and FX/Pi default routes untouched and reversible; pilot cannot take production claims."
+      "acceptance": "D6 and opt-in rollout leave the incumbent coordinator and FX, Pi and Codex default routes untouched and reversible; pilot cannot take production claims."
     },
     {
       "id": "XD-09",
@@ -987,6 +987,24 @@
       "required": true,
       "check": "fixture",
       "acceptance": "A recorded scratch-home journey installs a pinned XFX, repeats without network, rolls back to the previous pin, and uninstalls; HOME and TARGET under .work."
+    },
+    {
+      "id": "SY-06",
+      "capability": "Buildlib verified relocatable XFX closure (launcher, modules, runtime bundled; works with FX/Pi/Codex binaries denied or absent)",
+      "incumbent": "fx+pi+codex",
+      "replacement": "usr-sync+xfx",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "Installed XFX closure runs with FX/Pi/Codex binaries absent or denied, including native Claude Code coordination remaining functional; closure verifies against pinned digests."
+    },
+    {
+      "id": "CG-13",
+      "capability": "Claude Code remains native and unaffected across XFX/XD adoption, subscription route and retirement",
+      "incumbent": "claude",
+      "replacement": "usr-native",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "Claude Code native coordination, hooks, MCP and session reader fixtures pass unchanged at each landing; no third-party Claude subscription integration or Claude impersonation."
     }
   ]
 }
