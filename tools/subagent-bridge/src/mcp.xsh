@@ -57,6 +57,8 @@ var stopping = false
 var refusing = false
 var endpoints: Map[owner_endpoint.Endpoint] = {}
 var waiting: List[Request] = []
+# What the client cancelled while a line was being read, because that line may hold the request.
+var cancelled: List[Str] = []
 var places: Map[Place] = {}
 var children: Map[Child] = {}
 var peers: Map[Peer] = {}
@@ -291,8 +293,14 @@ proc enqueue(request: Request) -> Result[Unit, Error] {
   Ok()
 }
 
+# A line that waits for a place is still to be read.
+proc reading() -> Bool {
+  running(.Reads) > 0 or [job for job in waiting if lane_of(job) == Reads] != []
+}
+
 # Only a request without a process of its own can be withdrawn; MCP wants no reply to it.
 proc withdraw(id: Str) {
+  if reading() and id not in cancelled { cancelled += [id] }
   waiting = [job for job in waiting if job.id != id]
   for {key, value: child} in children {
     match child.purpose {
@@ -358,7 +366,7 @@ proc read_back(request: Request, output: Str) -> Result[Unit, Error] {
   guard let message = records.object(json.decode(output) ?? null) else { return complain("invalid MCP JSON") }
   let read = request_of(message, bytes.from_text(output))?
   let id = records.text(message, "id")
-  if records.field(message, "jsonrpc") == "2.0" and id != null { answer({...read, id}) } else { Ok() }
+  if records.field(message, "jsonrpc") == "2.0" and id != null and id not in cancelled { answer({...read, id}) } else { Ok() }
 }
 
 proc take_requests() -> Result[Unit, Error] {
@@ -683,6 +691,7 @@ proc serve(repositories: List[Str]) -> Result[Unit, Error] {
   while true {
     take_requests()? when !stopping
     start_waiting()?
+    cancelled = [] when !reading()
     if !stopping and !input_open and input.is_empty() { stop(false)? }
     for {key} in peers { take_owner_requests(key)? }
     release_ended_peers()

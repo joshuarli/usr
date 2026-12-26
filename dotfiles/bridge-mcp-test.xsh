@@ -19,6 +19,7 @@ const CASES = [
   "a-held-generation-blocks-only-its-call", "a-lost-scratch-directory-is-not-missed", "every-request-gets-an-answer", "waiting-calls-delay-nothing-else",
   "a-lost-client-loses-no-receipt", "a-burst-for-one-repository-waits-for-places", "queued-calls-are-dropped", "held-calls-are-dropped",
   "a-killed-server-s-scratch-directories-are-removed", "a-full-server-fits-into-256-descriptors",
+  "calls-still-being-read-are-dropped",
 ]
 const TOOLS = ["worker_model_check", "worker_start", "worker_status", "worker_resume", "worker_steer", "worker_reply", "worker_handoff", "worker_cancel"]
 const FAKE = r"""use json_record as records
@@ -891,6 +892,39 @@ proc counted(label: Str, server: Server, name: Str, line: Str, count: Int) -> Re
   Err(xsh_test.TestError.Failed(f"{label}: {seen} of {count} started: {text_of(fp"{server.home}/err")?}"))
 }
 
+# A call whose line the server cannot read by itself.
+proc ask_oddly(server: Server, id: Int, note: Str = "") -> Result[Unit, Error] {
+  send(server, "{\"jsonrpc\":\"2.0\",\"id\":" + f"{id}" + r""","method":"tools/call","params":{"name":"quick","arguments":{"note":" """ + note + r""" \ud83d"}}}""")
+}
+
+# Four lines are read at once. The cancellation that cannot be read either has ended when call 4 takes its place, and call 5 still waits.
+proc calls_still_being_read_are_dropped() -> Result[Unit, Error] {
+  let server = serve(faked)?
+  let released = fp"{server.home}/repair"
+  ask_oddly(server, 6, "hold")?
+  counted("the first reading", server, "calls", "repair", 1)?
+  cancel(server, 7)?
+  let _ = request(server, 9, "ping")?
+  released.write("")?
+  let _ = works("6", reply(server, 6)?)?
+  ask_oddly(server, 7)?
+  let _ = works("a cancellation is forgotten when nothing is being read", reply(server, 7)?)?
+  released.remove()?
+
+  for id in [1, 2, 3] { ask_oddly(server, id, "hold")? }
+  cancel(server, 2, r""", "reason": "cut \ud83d" """)?
+  for id in [4, 5] { ask_oddly(server, id, "hold")? }
+  counted("readings", server, "calls", "repair", 7)?
+  for id in [1, 5] { cancel(server, id)? }
+  let _ = request(server, 10, "ping")?
+  released.write("")?
+  for id in [3, 4] { let _ = works(f"{id}", reply(server, id)?)? }
+  leave(server)?
+  xsh_test.same_int("calls started", started(server)?, 4)?
+  for id in [1, 2, 5] { xsh_test.expect(answered(server, id)? == null, f"the cancelled call {id} got a reply")? }
+  xsh_test.same("stderr", text_of(fp"{server.home}/err")?, "")
+}
+
 # macOS starts processes with 256 descriptors. Every lane is full, in four repositories, with 95 idle connections besides.
 # The server may leave connections waiting, so the rest only connect after the first that gets no answer.
 proc a_full_server_fits_into_256_descriptors() -> Result[Unit, Error] {
@@ -980,6 +1014,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "a-burst-for-one-repository-waits-for-places" => a_burst_for_one_repository_waits_for_places()
     "queued-calls-are-dropped" => queued_calls_are_dropped()
     "held-calls-are-dropped" => held_calls_are_dropped()
+    "calls-still-being-read-are-dropped" => calls_still_being_read_are_dropped()
     "a-full-server-fits-into-256-descriptors" => a_full_server_fits_into_256_descriptors()
     "a-killed-server-s-scratch-directories-are-removed" => a_killed_server_s_scratch_directories_are_removed()
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))

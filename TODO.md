@@ -128,16 +128,6 @@ Next: 267
 - **Fix with:** none
 - **Effort:** S
 
-### USR-265 · P3 · A cancellation can miss an MCP call whose line is still being repaired
-
-- **Area:** subagent-bridge · MCP server
-- **Where:** tools/subagent-bridge/src/mcp.xsh (`take_line`, `read_back`, `withdraw`)
-- **Problem:** The server hands a request line that XSH refuses to decode, for example one with a cut surrogate or an unsafe number, to `mcp_repair.xsh` and takes the call up when that program returns it. Until then the request has no ID in the server. A `notifications/cancelled` for it that arrives in that time finds nothing to withdraw, and the call then runs and answers as if nobody had cancelled it. The time is one start of a program, and such lines are rare.
-- **Recommendation:** Keep the cancelled IDs that match no known request while a line is being read, and drop the call in `read_back` when its ID is among them. Forget them when no line is being read.
-- **Acceptance:** A test holds `mcp_repair.xsh`, cancels the call and releases it; the call never starts.
-- **Fix with:** none
-- **Effort:** S
-
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
 
 - **Area:** Skills
