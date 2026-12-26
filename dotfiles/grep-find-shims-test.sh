@@ -290,8 +290,10 @@ POSIXLY_CORRECT=1
 export POSIXLY_CORRECT
 asks_rg '' -rn alpha .
 unset POSIXLY_CORRECT
-# On macOS /bin/sh is Bash.
-if bash_bin=$(command -v bash); then
+# On macOS /bin/sh is Bash. The `bash` on PATH can be a wrapper.
+bash_bin=/bin/bash
+[ -x "$bash_bin" ] || bash_bin=/usr/bin/bash
+if [ -x "$bash_bin" ]; then
     ln -s "$bash_bin" "$scratch/sh"
     : > "$scratch/rg.args"
     PATH="$fake_path" "$scratch/sh" "$shim_dir/grep" -rn alpha . > /dev/null 2>&1 < /dev/null || :
