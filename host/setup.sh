@@ -455,31 +455,61 @@ live_continuation() {
     return 1
 }
 
-ensure_edge() {
+edge_repositories() {
     # Edge's VERSION_ID names the next release (3.25.0) right after a stable release, so the repositories decide.
-    if awk '{ sub(/#.*/, "") } NF { n++; if ($1 !~ /\/edge\/(main|community)\/*$/) other = 1 }
-            END { exit !(n && !other) }' /etc/apk/repositories 2>/dev/null; then
+    awk '{ sub(/#.*/, "") } NF { n++; if ($1 !~ /\/edge\/(main|community)\/*$/) other = 1 }
+         END { exit !(n && !other) }' /etc/apk/repositories 2>/dev/null
+}
+
+## Earlier versions of ensure_edge wrote the edge repositories first, so a stopped
+## upgrade left them behind. Edge never carries a patch release such as 3.24.2. On a
+## host that was never provisioned, linux-lts shows an upgrade stopped before the
+## kernel; a provisioned server may keep linux-lts by choice.
+edge_unfinished() {
+    case ${os_version:-} in
+    *[!0-9.]* | '' | *.0) ;;
+    *.*.*) return 0 ;;
+    esac
+    [ -z "$(installed_mode 2>/dev/null || true)" ] && apk info -e linux-lts >/dev/null 2>&1
+}
+
+## Upgrade a stable install to edge. /etc/apk/repositories changes last, because it
+## records that the upgrade is done: a run stopped before that is repeated whole.
+ensure_edge() {
+    if ! edge_repositories; then
+        resumed=false
+        say "converting Alpine ${os_version:-unknown} to edge; this upgrades every package"
+    elif edge_unfinished; then
+        resumed=true
+        say "an earlier upgrade of Alpine ${os_version:-unknown} to edge did not finish; repeating it"
+    else
         return 0
     fi
-    say "converting Alpine ${os_version:-unknown} to edge; this upgrades every package"
     as_root sh -ec '
-        printf "%s\n" \
-            https://dl-cdn.alpinelinux.org/alpine/edge/main \
-            https://dl-cdn.alpinelinux.org/alpine/edge/community \
-            >/etc/apk/repositories
-        apk update --quiet
-        apk upgrade --available --interactive=no
+        edge=/etc/apk/repositories.setup-edge
+        if [ "$1" = true ]; then
+            cat /etc/apk/repositories >"$edge"
+        else
+            printf "%s\n" \
+                https://dl-cdn.alpinelinux.org/alpine/edge/main \
+                https://dl-cdn.alpinelinux.org/alpine/edge/community \
+                >"$edge"
+        fi
+        chmod 644 "$edge"
+        apk --repositories-file "$edge" update --quiet
+        apk --repositories-file "$edge" upgrade --available --interactive=no
         if apk info -e linux-lts >/dev/null 2>&1; then
-            apk add --interactive=no linux-stable
-            apk del --interactive=no linux-lts
+            apk --repositories-file "$edge" add --interactive=no linux-stable
+            apk --repositories-file "$edge" del --interactive=no linux-lts
         fi
         # GRUB reads XFS without its log, and init now runs from replaced files, so
         # the shutdown cannot make the root read-only and write the log back. GRUB
         # would start the old kernel. Freezing the root empties the log.
-        apk add --interactive=no --quiet --virtual .setup-fsfreeze util-linux-misc
+        apk --repositories-file "$edge" add --interactive=no --quiet --virtual .setup-fsfreeze util-linux-misc
         fsfreeze -f /; fsfreeze -u /
-        apk del --interactive=no --quiet .setup-fsfreeze
-    '
+        apk --repositories-file "$edge" del --interactive=no --quiet .setup-fsfreeze
+        mv "$edge" /etc/apk/repositories
+    ' sh "$resumed" || die 'the upgrade to edge stopped; run setup.sh again to repeat it'
     converted=true
     say 'converted to edge'
 }

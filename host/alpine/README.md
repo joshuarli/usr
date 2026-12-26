@@ -62,6 +62,10 @@ Choose:
 If Alpine is already installed from a stable release, `setup.sh` converts it
 to edge, upgrades the packages, replaces `linux-lts` with `linux-stable`, then
 restarts and carries on by itself; it no longer stops for a second command.
+`/etc/apk/repositories` changes last, so the next run repeats an upgrade that
+stopped halfway. It also repeats one that an earlier version left with the edge
+repositories: a host still on a patch release such as 3.24.2, or one with
+`linux-lts` that was never provisioned.
 When running `install.sh` by hand, make the same change first: replace both
 repository lines in `/etc/apk/repositories` with `edge/main` and
 `edge/community`, run `doas apk update` and `doas apk upgrade --available`,
@@ -143,8 +147,8 @@ wget -O - https://17166969.xyz/setup.sh | sh
 instead of provisioning (above). On an installed system it asks once for
 `USER_NAME`, `INSTALL_MODE` and the optional steps before changing anything,
 requires an XFS root, or prepares the conversion you asked for. On a stable
-release it switches the repositories to edge, upgrades the system, replaces
-`linux-lts` with `linux-stable` where needed, records the boundary and restarts
+release it upgrades the system to edge, replaces `linux-lts` with
+`linux-stable` where needed, switches the repositories, records the boundary and restarts
 itself, then continues provisioning without another command. It installs `git`
 if missing, clones this repository over HTTPS to `~/usr` (or updates and reuses
 that checkout), and runs `install.sh` as root through `doas` or `sudo`. Run as

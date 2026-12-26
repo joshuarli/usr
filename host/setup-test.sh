@@ -174,6 +174,114 @@ case $out in
 *) fail "setup on an XFS root did not finish a conversion before provisioning: $out" ;;
 esac
 
+# A stable install moves to edge once, whole. $edge/state holds one file per fact that the stand-in apk changes.
+edge=$tmp/edge
+mkdir -p "$edge/bin" "$edge/etc/apk" "$edge/state"
+sed "s#/etc/apk/#$edge/etc/apk/#g; s#/etc/home/#$edge/etc/home/#g" "$tmp/setup-lib.sh" >"$edge/setup-lib.sh"
+cat >"$edge/bin/apk" <<'EOF'
+#!/bin/sh
+set -eu
+repositories=$EDGE_BOX/etc/apk/repositories
+if [ "$1" = --repositories-file ]; then repositories=$2; shift 2; fi
+command=$1
+[ "$command" != info ] || { [ -e "$EDGE_BOX/state/$3" ]; exit; }
+for name in "$@"; do :; done
+printf 'apk %s %s\n' "$command" "$name" >>"$EDGE_BOX/log"
+[ "${FAIL_AT:-}" != "$command $name" ] || exit 1
+if grep -v /edge/ "$repositories" >>"$EDGE_BOX/log"; then exit 1; fi
+case $command in
+add) : >"$EDGE_BOX/state/$name" ;;
+del) rm -f "$EDGE_BOX/state/$name" ;;
+esac
+EOF
+cat >"$edge/bin/fsfreeze" <<'EOF'
+#!/bin/sh
+printf 'fsfreeze %s\n' "$1" >>"$EDGE_BOX/log"
+[ "${FAIL_AT:-}" != "fsfreeze $1" ]
+EOF
+chmod +x "$edge/bin/apk" "$edge/bin/fsfreeze"
+ensure_edge_run() {
+    (
+        : >"$edge/log"
+        uname() { printf 'Linux\n'; }
+        . "$edge/setup-lib.sh"
+        PATH=$edge/bin:$PATH
+        EDGE_BOX=$edge
+        export PATH EDGE_BOX
+        # shellcheck disable=SC2034 # setup.sh reads it
+        os_version=$1
+        as_root() { "$@"; }
+        ensure_edge
+        printf 'converted=%s\n' "$converted"
+    ) 2>&1
+}
+whole='apk update --quiet
+apk upgrade --interactive=no
+apk add linux-stable
+apk del linux-lts
+apk add util-linux-misc
+fsfreeze -f
+fsfreeze -u
+apk del .setup-fsfreeze'
+stable_box() {
+    rm -rf "${edge:?}/state" "${edge:?}/etc"
+    mkdir -p "$edge/state" "$edge/etc/apk"
+    : >"$edge/state/linux-lts"
+    printf 'https://mirror.test/alpine/v3.24/%s\n' main community >"$edge/etc/apk/repositories"
+}
+edge_box() {
+    stable_box
+    printf 'https://mirror.test/alpine/edge/%s\n' main community >"$edge/etc/apk/repositories"
+}
+for step in 'update --quiet' 'upgrade --interactive=no' 'add linux-stable' 'del linux-lts' 'add util-linux-misc' 'fsfreeze -f' 'fsfreeze -u' 'del .setup-fsfreeze'; do
+    stable_box
+    cp "$edge/etc/apk/repositories" "$edge/before"
+    status=0
+    out=$(FAIL_AT=$step ensure_edge_run 3.24.2) || status=$?
+    [ "$status" -ne 0 ] || fail "an upgrade that failed at '$step' passed: $out"
+    cmp -s "$edge/before" "$edge/etc/apk/repositories" || fail "an upgrade that failed at '$step' already counts as edge"
+    # The stopped run may have replaced the release file and the kernel.
+    out=$(ensure_edge_run 3.26.0_alpha20261225) || fail "the upgrade that stopped at '$step' did not finish: $out"
+    case $out in *converted=true*) ;; *) fail "the upgrade that stopped at '$step' was skipped: $out" ;; esac
+    grep -q '^apk upgrade' "$edge/log" && grep -q '^fsfreeze -u' "$edge/log" || fail "the upgrade that stopped at '$step' was not repeated: $(cat "$edge/log")"
+    [ -e "$edge/state/linux-stable" ] && [ ! -e "$edge/state/linux-lts" ] || fail "the upgrade that stopped at '$step' kept the old kernel"
+    out=$(ensure_edge_run 3.26.0_alpha20261225) || fail "a finished upgrade failed: $out"
+    [ "$out" = converted=false ] && [ ! -s "$edge/log" ] || fail "a finished upgrade ran again: $out"
+done
+stable_box
+out=$(ensure_edge_run 3.24.2) || fail "the upgrade to edge failed: $out"
+[ "$(cat "$edge/log")" = "$whole" ] || fail "the upgrade to edge ran other steps: $(cat "$edge/log")"
+[ "$(cat "$edge/etc/apk/repositories")" = 'https://dl-cdn.alpinelinux.org/alpine/edge/main
+https://dl-cdn.alpinelinux.org/alpine/edge/community' ] || fail "the upgrade recorded other repositories: $(cat "$edge/etc/apk/repositories")"
+[ "$(ls "$edge/etc/apk")" = repositories ] || fail "the upgrade left files behind: $(ls "$edge/etc/apk")"
+
+# Hosts where an earlier version stopped halfway have the edge repositories already.
+for version in 3.24.2 3.26.0_alpha20261225; do
+    edge_box
+    cp "$edge/etc/apk/repositories" "$edge/before"
+    out=$(ensure_edge_run "$version") || fail "an unfinished upgrade on $version failed: $out"
+    [ "$(cat "$edge/log")" = "$whole" ] || fail "an unfinished upgrade on $version was not repeated: $(cat "$edge/log")"
+    cmp -s "$edge/before" "$edge/etc/apk/repositories" || fail "repeating an upgrade changed the mirror"
+done
+edge_box
+rm "$edge/state/linux-lts"
+mkdir -p "$edge/etc/home"
+printf 'server\n' >"$edge/etc/home/install-mode"
+out=$(ensure_edge_run 3.24.2) || fail "a provisioned host between releases failed: $out"
+case $out in *converted=true*) ;; *) fail "a provisioned host with stable packages was skipped: $out" ;; esac
+for version in 3.25.0 3.26.0_alpha20261225; do
+    edge_box
+    rm "$edge/state/linux-lts"
+    out=$(ensure_edge_run "$version") || fail "an edge host on $version failed: $out"
+    [ "$out" = converted=false ] || fail "an edge host on $version was upgraded again: $out"
+    edge_box
+    mkdir -p "$edge/etc/home"
+    printf 'server\n' >"$edge/etc/home/install-mode"
+    out=$(ensure_edge_run "$version") || fail "a provisioned server with linux-lts on $version failed: $out"
+    [ "$out" = converted=false ] || fail "a provisioned server on $version lost linux-lts: $out"
+done
+printf 'setup-test: an upgrade to edge that stops halfway is repeated whole\n' >&2
+
 boundary_setup() {
     (
         cd "$root/.."
