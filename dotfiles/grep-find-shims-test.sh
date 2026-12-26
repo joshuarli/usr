@@ -68,6 +68,12 @@ fail() {
     nfailed=$((nfailed + 1))
 }
 
+# Shows what the last comparison saw, since macOS runs this only on GitHub.
+show_difference() {
+    diff "$scratch/real.sorted" "$scratch/shim.sorted" | sed -n '1,6s/^/    /p' || :
+    sed -n '1,3s/^/    stderr: /p' "$scratch/shim.err"
+}
+
 compare_grep() {
     label=$1
     shift
@@ -93,6 +99,7 @@ compare_grep_sorted() {
     sort "$scratch/shim.out" > "$scratch/shim.sorted"
     if [ "$rrc" != "$src" ] || ! cmp -s "$scratch/real.sorted" "$scratch/shim.sorted"; then
         fail "grep $label (real rc=$rrc shim rc=$src)"
+        show_difference
         return
     fi
     printf 'ok: grep %s\n' "$label"
@@ -296,7 +303,7 @@ bash_bin=/bin/bash
 if [ -x "$bash_bin" ]; then
     ln -s "$bash_bin" "$scratch/sh"
     : > "$scratch/rg.args"
-    PATH="$fake_path" "$scratch/sh" "$shim_dir/grep" -rn alpha . > /dev/null 2>&1 < /dev/null || :
+    PATH="$fake_path" "$scratch/sh" "$shim_dir/grep" -rn 'alph*a\.b' . > /dev/null 2>&1 < /dev/null || :
     if [ -s "$scratch/rg.args" ]; then
         printf '%s\n' 'ok: grep asks rg when sh is Bash'
     else
@@ -403,6 +410,7 @@ while [ "$generated" -lt 700 ]; do
     done
     if [ "$rrc" != "$src" ] || ! cmp -s "$scratch/real.sorted" "$scratch/shim.sorted"; then
         fail "generated grep in $locale (real rc=$rrc shim rc=$src): $*"
+        show_difference
     fi
     generated=$((generated + 1))
 done

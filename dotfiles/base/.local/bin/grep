@@ -120,7 +120,8 @@ add_needles() {
                 ;;
             # Plain as well, but the needles are kept in quotes.
             \"|\') end_run ;;
-            [][.^\$*+?\(\)\{\}\|\\])
+            # Bash 3.2, macOS's sh, takes `[.` in a set for the start of a named character.
+            [].^\$*+?\(\)\{\}\|\\[])
                 case "$mode$char" in
                     fixed\\) end_run ;;
                     fixed*|bre[]+?\(\)\{\}\|]|ere]) run=$run$char ;;
@@ -132,7 +133,7 @@ add_needles() {
                     [be]re\\)
                         take_char
                         case "$mode$char" in
-                            [be]re[][.*^\$]|ere[+?\(\)\{\}\|]) run=$run$char ;;
+                            [be]re[].*^\$[]|ere[+?\(\)\{\}\|]) run=$run$char ;;
                             [be]re[\\bBwWsS\<\>]) end_run ;;
                             bre\|) end_alternative || return 1 ;;
                             *) return 1 ;;
@@ -289,16 +290,17 @@ all_needles || exec "$system" "$@"
 quote_word "$system"
 exec 3>&1 4>&2
 # The list ends in /dev/null when rg read everything. One system grep gets the whole list, so that context separators
-# and the exit code are its own; without a status it never ran, because the list was too long or incomplete.
+# and the exit code are its own; without a status it never ran, because the list was too long or incomplete. On 255
+# xargs stops at once. Its -x won't do: on macOS that runs the command for each file by itself.
 status=$(
     {
         listed=0
         eval "$rg --no-config --no-ignore --hidden --text --encoding none --files-with-matches --null \
             --fixed-strings $needles -- $paths" 2>/dev/null </dev/null || listed=$?
         [ "$listed" -gt 1 ] || printf '/dev/null\0'
-    } | eval "xargs -0 -x -n 100000 -s 500000 sh -c '
+    } | eval "xargs -0 -n 100000 -s 500000 sh -c '
             for last; do :; done
-            [ \"\$last\" = /dev/null ] || exit 0
+            [ \"\$last\" = /dev/null ] || exit 255
             status=0
             \"\$@\" >&3 2>&4 3>&- 4>&- || status=\$?
             printf %s \"\$status\"
