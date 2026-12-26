@@ -678,8 +678,8 @@ It cannot show the laptop's firmware, Wi-Fi, graphics driver, suspend, heat or r
 
 ## Build a disk
 
-`disk.sh` builds a bootable disk of a `control-plane` host for another machine,
-in QEMU on a host of the same architecture:
+`disk.sh` builds a bootable disk of a `control-plane` or a `server` host for another
+machine, in QEMU on a host of the same architecture:
 
 ```sh
 sh host/alpine/disk.sh lock --lock ~/alpine/packages.lock --store ~/alpine/store
@@ -688,12 +688,21 @@ sh host/alpine/disk.sh build --lock ~/alpine/packages.lock --store ~/alpine/stor
 
 Both need a clean checkout, so keep these files outside it.
 
+With `--mode server` the disk is one to build on. It leaves out a key for GitHub, `ctrs`
+and sync's tools except `mold`, `jaq`, `rg` and `fd`. Where a launcher is pinned for the
+architecture, the store must hold it before either command, as its release is private:
+
+```sh
+install -m 600 /usr/local/bin/smolrunners-launcher ~/alpine/store/"$(jaq -r .sha256 tools/sync/launcher.pin.json)"
+```
+
 - `lock` installs from Alpine's mirror as it is now, keeps every file it used in
   the store under its SHA-256, writes their paths and digests to the lock and
   prints what changed. It keeps no disk. Run it again to update.
-- `build` installs from the store alone and fails if the lock lists something the
-  store does not hold, or if the guest asks for something the lock does not list.
-  Keep the store: Alpine's edge mirror deletes old versions. The same lock gives
+- `build` first downloads what the lock lists and the store does not hold, and fails
+  if the mirror has it no more or has something else. Then it installs from the store
+  alone, and fails if the guest asks for something the lock does not list. Keep the
+  store: Alpine's edge mirror deletes old versions. The same lock gives
   the same packages, not the same bytes.
 
 The guest's disk, logs and sockets are in a new directory below `.work` in the checkout,
@@ -703,12 +712,12 @@ the directory stays.
 
 In both, the guest can reach one address, at which QEMU answers with
 `vm/serve.xsh`. The host downloads for it, and seeds the pinned XSH runtime and
-library, which would otherwise come from GitHub. `lock` downloads each file whole
-before the guest gets any of it, so on a slow connection `apk` in the guest may
-give up; what was downloaded stays in the store. The disk gets the committed `HEAD` of this checkout.
+library, which would otherwise come from GitHub. While `lock` downloads a file the
+guest gets what has arrived, because `apk` gives up when nothing comes for a minute, and
+a download that breaks off is continued. The disk gets the committed `HEAD` of this checkout.
 
 Before a disk is written, it is started on firmware that has never seen it, and
-`verify.sh control-plane` must pass there. `--finish SCRIPT` then runs a script
+`verify.sh` must pass there for the mode. `--finish SCRIPT` then runs a script
 as root in the guest, for what only one kind of machine needs. Give it to both
 commands, since what it installs belongs in the lock.
 
@@ -738,7 +747,7 @@ A finishing script that installs a private key fails the build. What it leaves i
 on the list is removed.
 
 `build` writes `disk.qcow2` and, last, `manifest.json` with the `usr` commit and
-the SHA-256 of the lock, the finishing script and the disk, and records that the disk
+the SHA-256 of the lock, the finishing script and the disk, and records the mode and that the disk
 is sealed, with the digest of the residue contract that examined it.
 
 ## 4. Recover
