@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 292
+Next: 296
 
 ### USR-183 · P2 · XSH sync has no clean live lifecycle on macOS arm64 or Linux arm64
 
@@ -258,3 +258,42 @@ Next: 292
 - **Fix with:** none
 - **Effort:** S
 - **Blocked by:** owner: decide whether a notice may repeat while the disk is full, and approve a usr-hook release
+
+### USR-292 · P3 · Tool installs replace a user's own command without saying so
+
+- **Area:** Sync · tools
+- **Where:** tools/sync/sync_locked.xsh (`link_symlink`); tools/sync/sync_release_tools.xsh (`install_binary`)
+- **Problem:** With a script of the user's own at `~/.local/bin/fd`, `sh sync tools fd` replaces it with sync's link and prints only "1 applied"; the script is gone. The locked tools and the single-binary release tools, among them `e`, `tm`, `srv`, `gh` and `vault`, do this for files and links. `fx`, Node.js, pnpm, Zig, Pi, `ctrs`, `grok` and the macOS apps refuse instead. The recorded case `generic_fresh` in `test_xsh_tools_release.xsh` adopts launchers without a record on purpose, so a plain refusal would stop hosts whose tools are older than sync's records.
+- **Recommendation:** When the ownership record does not name the launcher, move it to `NAME.before-sync` beside it, print that, and install. Nothing is lost and no host stops. Refusing is the stricter choice.
+- **Fix with:** none
+- **Effort:** S
+- **Blocked by:** owner: choose between moving the old command aside and refusing
+
+### USR-293 · P4 · Installing fx drops the settings behind a linked settings file
+
+- **Area:** Sync · fx
+- **Where:** tools/sync/sync_app_tools.xsh (`fx_settings`)
+- **Problem:** When `~/.fx/settings.json` is a symlink, sync removes the link and writes a new file from `fx-settings.json` alone, so every setting in the linked file stops applying. It prints only "Wrote" and the path. The linked file itself is kept, and `test_fx_settings_edge_cases` records this behaviour. For Claude and Pi, sync refuses a linked settings file.
+- **Recommendation:** Read the settings through the link, merge the managed keys into them as for a regular file, and say that the link was replaced.
+- **Fix with:** none
+- **Effort:** S
+- **Blocked by:** owner: choose between merging the linked settings and refusing
+
+### USR-294 · P4 · Installing a tool deletes hidden files beside its launcher
+
+- **Area:** Sync · tools
+- **Where:** tools/sync/sync_ownership.xsh (`is_temporary`)
+- **Problem:** After it replaces `~/.local/bin/NAME`, sync removes what a killed writer staged there. The pattern also accepts Python `mkstemp` names, any eight of `[a-z0-9_]`, so a user's own `.fd.original` or `.fd.disabled` is deleted without a word when `fd` is installed. The recovery and concurrency tests clean up after a killed Python sync on purpose.
+- **Recommendation:** Python sync is retired. Accept only the names the XSH executor stages, and drop the Python cases from those tests.
+- **Fix with:** none
+- **Effort:** S
+- **Blocked by:** owner: agree that sync no longer cleans up after a killed Python sync
+
+### USR-295 · P3 · The ownership record of a tool install is not flushed before its rename
+
+- **Area:** Sync · ownership record
+- **Where:** tools/sync/sync_ownership.xsh (`publish`)
+- **Problem:** docs/sync.md says that the ownership records are flushed to disk before they are renamed into place. The link code does that. Tool installs and `prove` write and rename without a flush, as a system call trace shows. After a power cut a filesystem that delays writes, such as XFS, can then hold an empty `dl-owned` or `dl-owned.verified.json`. Sync reads an empty record as no records, and an empty manifest stops `sync links` with "unexpected end of file". No power cut was tried.
+- **Recommendation:** Flush the file with a barrier before the rename, as the link code does, with a power-cut test like the one for the XFS conversion.
+- **Fix with:** none
+- **Effort:** S
