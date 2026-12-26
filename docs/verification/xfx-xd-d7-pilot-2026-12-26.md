@@ -3,7 +3,8 @@
 Evidence for the principal's D7 decision (authorized 2026-12-26 08:25Z:
 steps 1–2, the opt-in pilot beside the incumbent with rollback armed; step 3,
 any default route change, G6/G7 and release publication remain with the
-principal). No production default changed: `harnesses.json` keeps
+principal), in the [XFX + XD adoption campaign](../roadmap.md#campaign-xfx--xd-adoption-and-harness-retirement).
+No production default changed: `harnesses.json` keeps
 `xfx: false` and `xfx-worker: false`; `fx`, `fx-worker`, `opencode-go` and
 `subagent-bridge` keep their defaults.
 
@@ -20,7 +21,14 @@ Pins used by this evidence:
   `4daec72` (PR #20 merged: paired resource sampler and `native_rollback`
   guard; run B). XD's own pilot document is
   [`docs/d6-pilot.md`](https://github.com/laputa-systems/xd/blob/4daec72087538ba10eebf30a62c9448bb150f2a4/docs/d6-pilot.md).
-- XSH runtime `52c07fac`.
+- XSH: the XD/XFX pilot runner `dev/pilot.xsh` and the XFX `c56bf12` archive
+  ran on XSH `52c07fac` (XD's pin); usr's own pinned runtime is release
+  `5490e600653dcc7ff29de5d278e29ed51073e8ac`
+  ([`bootstrap/xsh-runtime.lock`](../../bootstrap/xsh-runtime.lock), binary
+  sha256 `64a277b8…` on macOS arm64 and `29f48529…` on Linux x86_64, the
+  `usr_xsh` value in the threadripper evidence).
+- XD's own record of the step-2 reruns is in its `docs/d6-pilot.md` (XD docs
+  PR #21, not merged at the time of writing; the linked commit is `4daec72`).
 
 ## What landed in usr
 
@@ -31,9 +39,10 @@ Pins used by this evidence:
 | #403 | `5d99a40f` | Parent-only `worker_rollback` / `rollback CWD SESSION_ID FEEDBACK_FILE` route switch gated on the incumbent FX route, refusals and tests |
 
 Checks on the merged heads: CI green on #400 (13 passed) and #403 (12 passed);
-locally `sh dotfiles/xsh-test.sh xfx-worker` 12 cases (including
-`a-real-artifact-runs-and-recovers` with the pinned `c56bf12` archive on
-macOS arm64), `fx-worker` 14, `bridge-worker` 23, `bridge-cli` 9,
+locally `sh dotfiles/xsh-test.sh xfx-worker` 12 cases, and 13 with
+`XFX_REAL_ARTIFACT=<archive>` (the extra
+`a-real-artifact-runs-and-recovers` ran the pinned `c56bf12` archive on macOS
+arm64); `fx-worker` 14, `bridge-worker` 23, `bridge-cli` 9,
 `tools/checks/tests/test.sh` 63, `tools/policy/tests/run.sh generate` 35,
 `make check-generated`, `mdtool links` 0 findings.
 
@@ -55,20 +64,21 @@ repository with one lane worktree; `USR_ADMISSION=off`).
   the provider error to a typed refusal: receipt schema 2, transport `acp`,
   reason `protocol`, `stop_reason: refusal`, `termination: verified`,
   `final_text: ""`, usage null, cost null, wall 7088 ms; session state
-  `failed`, no permission requests. Direct probes confirmed the route needs
-  `x-opencode-session` (HTTP 400 `MissingSessionID` without it) and returns
-  the same 429 with it.
+  `failed`, no permission requests. Direct observations during the run (not
+  retained as repo artifacts): a POST without `x-opencode-session` answers
+  HTTP 400 `MissingSessionID`, and with the header it answers the same 429.
 - Credential isolation: a token canary scan of the namespace found the token
   only in the trusted-side file (`trusted/auth.json`); absent from the worker
   environment, job record, settings, session log and proxy logs.
 - Outcome: NOT PASSED — blocked by provider quota (`$0` spent; "Use balance"
-  was not enabled). No other approved credential is reachable here: the vault
-  has no `VERCEL_TOKEN_PASS_API_KEY`, `OPENROUTER_API_KEY` or
-  `OPENCODE_API_KEY`, and the environment has none. Sign in with ChatGPT stays
-  parked (principal: not the subscription yet). The same bounded run is ready
-  to repeat once the weekly Go limit resets (2026-12-27 ~23:34Z) or the
-  principal names another approved route; the FX incumbent comparison on the
-  same prompt hits the same Go limit.
+  was not enabled). Direct observations of the environment at run time (not
+  retained as repo artifacts): the vault answered no value for
+  `VERCEL_TOKEN_PASS_API_KEY`, `OPENROUTER_API_KEY` or `OPENCODE_API_KEY`, and
+  the environment set none. Sign in with ChatGPT stays parked (principal: not
+  the subscription yet). The same bounded run is ready to repeat once the
+  weekly Go limit resets (2026-12-27 ~23:34Z) or the principal names another
+  approved route; the FX incumbent comparison on the same prompt would use
+  the same Go route and hit the same limit.
 
 ## Step 2 — capped opt-in pilot on threadripper
 
@@ -111,17 +121,22 @@ the scripted loopback, so token and cache numbers are not part of these runs.
   record, lease and worktree with `route_switches`); the threadripper lab
   cannot start an `Xfx` target without usr's trusted-side proxy.
 
-Earlier baseline sample at the D6 usr pin `1ec3e421` and xfx `c56bf12` (docs
-table from run `1ef3e421`):
-incumbent FX 109 ms CPU / 24.5 MB peak RSS / 1070 ms wall vs pilot XFX
-`c56bf12` 417 ms / 100.0 MB / 2016 ms.
+Earlier sample at the D6 usr pin `1ec3e4215d4f…` and xfx `c56bf12` (`res-test2`
+evidence on threadripper, admission real): incumbent FX 109 ms CPU / 24.5 MB
+peak RSS (24,547,328 B) / 2308 ms wall vs pilot XFX `c56bf12` 417 ms / 100.0 MB
+(100,048,896 B) / 2290 ms wall; the ACP receipts' own `usage.wall_ms` were 1070
+and 2016 ms. The XD `docs/d6-pilot.md` paired-resources table at the same pins
+(`res-all2`) reads 158 ms / 29.0 MB / 2538 ms vs 474 ms / 102.1 MB / 2382 ms.
 
-Comparison shape for the principal: the scripted pilot shows the XFX path is
-functionally complete on the D6 scenarios (admission, lease, cancel,
-disconnect/recovery, rollback) and carries roughly 3–4x the CPU and ~3.6x the
-peak RSS of the incumbent FX worker on threadripper under host admission, at
-similar wall time; the cold-start cost is in process and runtime overhead, not
-the provider. Live-provider token/cache and wall numbers wait on the Go quota.
+Comparison shape for the principal: the scripted pilot shows the XFX path
+completes the D6 scenarios (admission, lease, cancel, disconnect/recovery) and
+that rollback works through usr's `xfx-fallback` route tests; the threadripper
+lab's rollback model cannot exercise native `worker_rollback` (run B). On
+single noisy samples it uses about 3× the incumbent FX worker's CPU (2.4–5.9×;
+the 5.9× is against a 109 ms incumbent) and 3.5–4.1× its peak RSS on
+threadripper under host admission, at similar wall time; the cold-start cost
+is in process and runtime overhead, not the provider. Live-provider
+token/cache and wall numbers wait on the Go quota.
 
 ## Not proven / open
 
@@ -137,11 +152,35 @@ the provider. Live-provider token/cache and wall numbers wait on the Go quota.
 
 - usr tests: `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh xfx-worker`
   (add `XFX_REAL_ARTIFACT=<archive>` for the real-artifact case).
-- Live bounded turn: the scratch script used on macOS arm64 is described in
-  `docs/xfx-xd-state.md` (XFX worker contract); it stages a digest-named
-  payload from the pinned archive, writes the sync-managed launcher, points
-  `fx.baseUrl`/auth command at a trusted-side file in the scratch checkout and
-  calls `worker_start` with a one-line brief.
+- Live bounded turn (macOS arm64, scratch namespace; the disposable runner
+  was not committed):
+  1. Create a scratch namespace with HOME, TMPDIR, a copied usr checkout
+     (`bridge_checkout.install`), and a fresh Git repository with one lane
+     worktree; set `USR_ADMISSION=off`, `USR_BRIDGE_PARENT_ID=live-turn`, and
+     PATH to the namespace bin first.
+  2. Extract the pinned `xfx-darwin-arm64.tar.xz` (sha256 `498fd566…`, from
+     `tools/sync/xfx.pin.json`) into
+     `$HOME/.local/share/buildlib/cache/xfx/<sha256>/`, make `xfx` and
+     `bin/xsh` executable, and write the sync-managed launcher
+     `$HOME/.local/bin/xfx`: `#!/bin/sh` then
+     `exec '<payload>/xfx' "$@"`.
+  3. Obtain the OpenCode Go token from the caller's `opencode auth export
+     opencode` (active entry) and write the trusted-side auth file
+     `<ns>/trusted/auth.json` (mode 0600):
+     `{"token":"…","headers":{"x-opencode-session":"live-turn-session"}}`.
+     In the scratch checkout, replace the `FX_AUTH` `authCommand` with
+     `["/bin/cat","<that file>"]` and keep `fx.baseUrl` at
+     `https://opencode.ai/inference/go/openai/v1` (or a scripted loopback
+     server for offline runs). The token stays out of the worker environment,
+     settings and records; the bridge's proxy reads it on the trusted side.
+  4. Write a one-line scout scope (`base_revision` = lane HEAD,
+     `writable_paths: []`, `acceptance_proof`, `attempt_limit: 1`, `stop_on`)
+     and a brief ("Reply with the single word READY…"); run `subagent-bridge
+     start <worktree> Live scout <scope.json> <brief.txt>`, poll `status`
+     until terminal (bounded), and read the record's receipt, job record and
+     `fx observe --json --session`.
+  5. Scan every file in the namespace (except the trusted auth file) for the
+     token string; assert zero hits.
 - Pilot: `xsh dev/pilot.xsh --all --usr-src ~/repos/usr --usr-rev
   5d99a40fe2e18a25d08b6e620ca806e0338073ce --xfx-src ~/repos/xfx --xfx-rev
   c56bf126057508af6ba7ef584d0602077ff72c2a --evidence FILE` on threadripper;
