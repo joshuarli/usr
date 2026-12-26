@@ -211,7 +211,7 @@ pure command_of(method: Str, params: Map[Any]) -> Result[Control, Error] {
 
 proc append(endpoint: Endpoint, entry: Map[Any]) -> Result[Unit, Error] {
   let journal = journal_of(endpoint.directory, endpoint.owner_id)
-  journal.write("", mode: 0o600)? when !journal.exists()?
+  records.ensure(journal)?
   let fd = unix.open_fd(journal, write: true, flags: ["append"])?
   defer { unix.close_fd(fd)? }
   unix.write_all_fd(fd, bytes.from_text(json.encode(entry, field_order: JOURNAL_ORDER)? + "\n"))

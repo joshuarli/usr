@@ -128,16 +128,6 @@ Next: 268
 - **Fix with:** none
 - **Effort:** S
 
-### USR-267 · P3 · Owner commands that create the journal together can lose an entry
-
-- **Area:** subagent-bridge · owner endpoint
-- **Where:** `append` in tools/subagent-bridge/src/json_record.xsh; `append` in tools/subagent-bridge/src/owner_endpoint.xsh
-- **Problem:** Both look for the journal and then create it. When two commands are the first of an owner, the second creation fails with "File exists" and that command is rejected. When the server creates it to journal a refusal while a command starts, it empties the file and the command's `admitted` entry is gone. A server that starts after a crash would then run that command again. Of 10 rounds with 16 writers at once, one lost an entry.
-- **Recommendation:** Create the file in one step that never touches an existing one, in one place for both.
-- **Acceptance:** A test holds every creator between the look and the creation; all commands are accepted and the journal keeps every entry.
-- **Fix with:** none
-- **Effort:** S
-
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
 
 - **Area:** Skills
