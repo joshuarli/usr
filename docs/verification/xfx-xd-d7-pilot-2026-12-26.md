@@ -9,9 +9,9 @@ No production default changed: `harnesses.json` keeps
 `subagent-bridge` keep their defaults.
 
 **Owner decision (2026-12-26 14:05Z): skip the bounded live-provider turn and
-keep D7 offline-only for now.** Steps 1–2 stay offline-only; the live items
-below are deferred by owner decision, not pending work. The prepared live
-harness and its command stay documented under [Reproduction](#reproduction)
+keep D7 offline-only for now.** D7 stays offline-only; the live items below
+are deferred by owner decision, not pending work. The prepared live harness
+and its command stay documented under [Reproduction](#reproduction)
 for if the owner re-authorizes a live turn.
 
 Pins used by this evidence:
@@ -192,8 +192,8 @@ only the older `Fx`-wrapper lab model. On single noisy samples it uses
 about 3× the incumbent FX worker's CPU (2.4–5.9×; the 5.9× is against a 109 ms
 incumbent) and 3.1–4.1× its peak RSS on threadripper under host admission, at
 similar wall time; the cold-start cost is in process and runtime overhead, not
-the provider. Live-provider token/cache and wall numbers wait on the Go
-quota.
+the provider. Live-provider token/cache and wall numbers are deferred with
+the skipped live turn.
 
 ## Not proven / open
 
@@ -207,6 +207,7 @@ offline-only for now):
   command are under [Reproduction](#reproduction).
 
 Remaining open items (not deferred by that decision):
+
 - Cache telemetry and the ≥90% warm-prefix reuse target: telemetry is part of
   A3/A1 (per-request usage rows) and is not measured by this pilot.
 - G5 reversible opt-in rollout: scratch-home install/pin revert/switch-off
@@ -266,10 +267,9 @@ Remaining open items (not deferred by that decision):
   scenario requires the archive via `--xfx-archive` or `D6_XFX_ARCHIVE`); the
   live scenario stays offline (`--live-selftest`).
 - Bounded live turn (re-authorization only; skipped by principal decision
-  2026-12-26 14:05Z): the steps 1–5 above, run on the current pin with the
-  `xfx-darwin-arm64.tar.xz` named by `tools/sync/xfx.pin.json` (at
-  `bee4eb1`, sha256 `bcbea168…`; the step 2 wording keeps the `c56bf12`
-  pilot-time asset), then `xfx observe --json` with the job record's
-  `fxHome`, and the token canary scan. The scratch runner used for the
-  2026-12-26 attempt lives at `.work/tmp/live-turn/` (disposable) and is
-  reproduced by these steps.
+  2026-12-26 14:05Z): run the steps above against the current pin's
+  `xfx-darwin-arm64.tar.xz` (at `bee4eb1`, sha256 `bcbea168…`), substituting
+  it for step 2's pilot-time `c56bf12`/`498fd566…` asset; steps 4–5 already
+  cover `xfx observe --json` with the job record's `fxHome` and the token
+  canary scan. The scratch runner used for the 2026-12-26 attempt lives at
+  `.work/tmp/live-turn/` (disposable) and is reproduced by these steps.
