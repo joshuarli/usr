@@ -3,7 +3,7 @@
 use markdown_links as links
 
 const SECTION = rx"(?iu)(?:§\s*|\b(?:section|sec\.|clause|chapter|milestone)\s+)\d+(?:\.\d+)*[a-z]?\b"
-const STANDARD = rx"(?iu)\b(?:RFCs?|PEPs?|ISO|IEC|IEEE|ECMA\w*|POSIX|W3C|WHATWG|IETF|SARIF|Unicode|UAX|UTS|TR\d+|OAuth|OpenAPI|Promises/A\+|spec\w*|standards?)\b|https?://"
+const STANDARD = rx"(?iu)\b(?:RFCs?|PEPs?|ISO|IEC|IEEE\d*|ECMA\w*|POSIX|W3C|WHATWG|IETF|SARIF|Unicode|UAX|UTS|TR\d+|OAuth|OpenAPI|Promises/A\+|spec\w*|standards?)\b|https?://"
 const LABEL = rx"(?u)\b(?:M\d{1,2}|Phase\s+\d+)\b"
 const PLAN = rx"(?iu)\b(?:milestones?|roadmap|plan(?:ned|s)?|rollout|TODO|FIXME|XXX|follow[- ]?ups?|defer(?:red)?|not yet|for now|temporar(?:y|ily)|later|until|ships?|lands?)\b"
 const VENDORED = rx"""(?u)(?:^|/)(?:vendor(?:ed)?|third[_-]party|node_modules|external)/|\.min\.js$|(?:^|/)lib\.[\w.]+\.d\.ts$"""

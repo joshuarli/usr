@@ -25,11 +25,13 @@ pure ladder(lower: Str, expert: Str) -> Map[Str] {
 }
 
 pure executor(route: data.Route) -> Str {
-  match route { data.CodexRoute(_) => "codex", data.FxRoute(pin) => f"fx:{pin.provider}", data.PiRoute(pin) => f"{pin.providerID}" }
+  match route {
+    data.CodexRoute(_) => "codex", data.FxRoute(pin) => f"fx:{pin.provider}", data.XfxRoute(pin) => f"xfx:{pin.provider}", data.PiRoute(pin) => f"{pin.providerID}"
+  }
 }
 
 pure model_of(route: data.Route) -> Str {
-  match route { data.CodexRoute(pin) => pin.model, data.FxRoute(pin) => pin.model, data.PiRoute(pin) => pin.id }
+  match route { data.CodexRoute(pin) => pin.model, data.FxRoute(pin) => pin.model, data.XfxRoute(pin) => pin.model, data.PiRoute(pin) => pin.id }
 }
 
 proc same_names(label: Str, got: List[Str], want: List[Str]) -> Result[Unit, Error] {
@@ -48,17 +50,22 @@ proc exact(label: Str, policy: data.Policy, path: List[Any], expected: Str) -> R
 
 proc routes_follow_switches() -> Result[Unit, Error] {
   let cases: List[RouteCase] = [
-    RouteCase(name: "everything on", off: [], expected: ladder("fx:opencode-go fx:gateway codex opencode-go vercel-ai-gateway openrouter", "opencode-go vercel-ai-gateway openrouter")),
-    RouteCase(name: "no Token Pass", off: [.VercelTokenPass], expected: ladder("fx:opencode-go codex opencode-go openrouter", "opencode-go openrouter")),
-    RouteCase(name: "no fx-worker", off: [.VercelTokenPass, .FxWorker], expected: GO_LADDER),
-    RouteCase(name: "no FX runtime", off: [.VercelTokenPass, .Fx], expected: GO_LADDER),
-    RouteCase(name: "no native OpenCode", off: [.VercelTokenPass, .FxWorker, .OpenCode], expected: GO_LADDER),
+    RouteCase(name: "everything on", off: [], expected: ladder("xfx:opencode-go fx:opencode-go fx:gateway codex opencode-go vercel-ai-gateway openrouter", "opencode-go vercel-ai-gateway openrouter")),
+    RouteCase(name: "no xfx-worker", off: [.XfxWorker], expected: ladder("fx:opencode-go fx:gateway codex opencode-go vercel-ai-gateway openrouter", "opencode-go vercel-ai-gateway openrouter")),
+    RouteCase(name: "no xfx", off: [.Xfx], expected: ladder("fx:opencode-go fx:gateway codex opencode-go vercel-ai-gateway openrouter", "opencode-go vercel-ai-gateway openrouter")),
+    RouteCase(name: "fx worker off but xfx on", off: [.FxWorker], expected: ladder("xfx:opencode-go codex opencode-go vercel-ai-gateway openrouter", "opencode-go vercel-ai-gateway openrouter")),
+    RouteCase(name: "fx off but xfx on", off: [.Fx], expected: ladder("xfx:opencode-go codex opencode-go vercel-ai-gateway openrouter", "opencode-go vercel-ai-gateway openrouter")),
+    RouteCase(name: "no OpenCodeGo", off: [.OpenCodeGo], expected: ladder("vercel-ai-gateway codex openrouter", "vercel-ai-gateway openrouter")),
+    RouteCase(name: "no Token Pass", off: [.VercelTokenPass, .XfxWorker], expected: ladder("fx:opencode-go codex opencode-go openrouter", "opencode-go openrouter")),
+    RouteCase(name: "no fx-worker", off: [.VercelTokenPass, .FxWorker, .XfxWorker], expected: GO_LADDER),
+    RouteCase(name: "no FX runtime", off: [.VercelTokenPass, .Fx, .XfxWorker], expected: GO_LADDER),
+    RouteCase(name: "no native OpenCode", off: [.VercelTokenPass, .FxWorker, .OpenCode, .XfxWorker], expected: GO_LADDER),
     RouteCase(name: "no OpenCode Go", off: [.VercelTokenPass, .OpenCodeGo], expected: ladder("codex openrouter", "openrouter")),
-    RouteCase(name: "no OpenRouter", off: [.VercelTokenPass, .FxWorker, .OpenRouter], expected: ladder("opencode-go codex", "opencode-go")),
-    RouteCase(name: "no Pi or Codex", off: [.VercelTokenPass, .FxWorker, .Pi, .Codex], expected: ladder("", "")),
-    RouteCase(name: "no Codex", off: [.VercelTokenPass, .FxWorker, .Codex], expected: ladder("opencode-go openrouter", "opencode-go openrouter")),
-    RouteCase(name: "no Codex bridge worker", off: [.VercelTokenPass, .FxWorker, .CodexBridgeWorker], expected: ladder("opencode-go openrouter", "opencode-go openrouter")),
-    RouteCase(name: "Token Pass before OpenRouter", off: [.FxWorker, .CodexBridgeWorker], expected: ladder("opencode-go vercel-ai-gateway openrouter", "opencode-go vercel-ai-gateway openrouter")),
+    RouteCase(name: "no OpenRouter", off: [.VercelTokenPass, .FxWorker, .OpenRouter, .XfxWorker], expected: ladder("opencode-go codex", "opencode-go")),
+    RouteCase(name: "no Pi or Codex", off: [.VercelTokenPass, .FxWorker, .Pi, .Codex, .XfxWorker], expected: ladder("", "")),
+    RouteCase(name: "no Codex", off: [.VercelTokenPass, .FxWorker, .Codex, .XfxWorker], expected: ladder("opencode-go openrouter", "opencode-go openrouter")),
+    RouteCase(name: "no Codex bridge worker", off: [.VercelTokenPass, .FxWorker, .CodexBridgeWorker, .XfxWorker], expected: ladder("opencode-go openrouter", "opencode-go openrouter")),
+    RouteCase(name: "Token Pass before OpenRouter", off: [.FxWorker, .CodexBridgeWorker, .XfxWorker], expected: ladder("opencode-go vercel-ai-gateway openrouter", "opencode-go vercel-ai-gateway openrouter")),
     RouteCase(name: "only Token Pass", off: [.OpenCodeGo, .OpenRouter, .CodexBridgeWorker], expected: ladder("vercel-ai-gateway", "vercel-ai-gateway")),
     RouteCase(name: "no bridge", off: [.SubagentBridge], expected: ladder("", "")),
   ]
@@ -80,6 +87,7 @@ proc routes_are_exact() -> Result[Unit, Error] {
   ]
   for item in ladders {
     let expected = [
+      data.XfxRoute(data.XfxPin(provider: .XfxGo, model: "deepseek-v4.1-flash", effort: item.go, runtimeVersion: "0.0.21")),
       data.FxRoute(data.FxPin(provider: .FxGo, model: "deepseek-v4.1-flash", effort: item.go, runtimeVersion: "0.0.21")),
       data.FxRoute(data.FxPin(provider: .FxGateway, model: "deepseek/deepseek-v4.1-flash-1214", effort: item.go, runtimeVersion: "0.0.21")),
       data.CodexRoute(data.ModelPin(model: item.codex, effort: item.codex_effort)),
@@ -104,7 +112,13 @@ proc routes_are_exact() -> Result[Unit, Error] {
  "mechanic":{"provider":"gateway","model":"deepseek/deepseek-v4.1-flash-1214","effort":"high","runtimeVersion":"0.0.21"},
  "worker":{"provider":"gateway","model":"deepseek/deepseek-v4.1-flash-1214","effort":"high","runtimeVersion":"0.0.21"}}
 """)?
-  xsh_test.expect(policy.pins.fxWorker.targets.keys() == ["darwin-arm64", "linux-arm64", "linux-x64"], "the FX targets changed")
+  xsh_test.expect(policy.pins.fxWorker.targets.keys() == ["darwin-arm64", "linux-arm64", "linux-x64"], "the FX targets changed")?
+  exact("XFX worker tiers", policy, ["xfxWorker", "tiers"], r"""
+{"scout":{"provider":"opencode-go","model":"deepseek-v4.1-flash","effort":"low","runtimeVersion":"0.0.21"},
+ "mechanic":{"provider":"opencode-go","model":"deepseek-v4.1-flash","effort":"high","runtimeVersion":"0.0.21"},
+ "worker":{"provider":"opencode-go","model":"deepseek-v4.1-flash","effort":"high","runtimeVersion":"0.0.21"}}
+""")?
+  xsh_test.same("XFX runtime", policy.pins.xfxWorker.runtimeVersion, data.XFX_WORKER_RUNTIME_VERSION)
 }
 
 proc bridge_off() -> Result[Unit, Error] {

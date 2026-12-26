@@ -50,6 +50,7 @@ pure route_label(route: data.Route) -> Str {
     data.CodexRoute(pin) => f"Codex `{pin.model}` (`{pin.effort}`)"
     data.PiRoute(pin) => f"Pi `{data.pi_model(pin)}` (`{pin.variant}`)"
     data.FxRoute(pin) => f"FX `{pin.provider}/{pin.model}` (`{pin.effort}`, runtime `{pin.runtimeVersion}`)"
+    data.XfxRoute(pin) => f"XFX `{pin.provider}/{pin.model}` (`{pin.effort}`, runtime `{pin.runtimeVersion}`)"
   }
 }
 
@@ -60,6 +61,13 @@ pure through_openrouter(route: data.Route) -> Bool {
 pure through_fx(route: data.Route) -> Bool {
   match route {
     data.FxRoute(_) => true
+    else => false
+  }
+}
+
+pure through_xfx(route: data.Route) -> Bool {
+  match route {
+    data.XfxRoute(_) => true
     else => false
   }
 }
@@ -126,7 +134,9 @@ export pure summary(policy: data.Policy) -> Str {
   if [route for route in scouts if through_openrouter(route)] != [] {
     text += "The OpenRouter terminal route admits only `deepseek/deepseek-v4.1-flash-1214` at each tier's pinned effort, after every included route, under strict ZDR and spend gates that fail closed. "
   }
-  if [route for route in scouts if through_fx(route)] != [] {
+  if [route for route in scouts if through_xfx(route)] != [] {
+    text += "The opt-in XFX worker runtime puts an XFX route first on scout, mechanic and worker, ahead of the existing ladder; expert has no XFX route. "
+  } else if [route for route in scouts if through_fx(route)] != [] {
     text += "The FX worker runtime puts an FX route first on scout, mechanic and worker; it fails closed when its pinned binary is unavailable or mismatched, and expert has no FX route. "
   }
   if enabled(policy, .Claude) { text += f"Claude Code expert assignments use native subagents pinned to {claude_expert(pins)}. " }

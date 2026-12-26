@@ -4,6 +4,7 @@
 export error FileError = Missing | Unreadable
 
 const STAMP = rx"^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)(?:\.(\d{1,9}))?(?:Z|\+00:00)$"
+const ALREADY_EXISTS = 17
 const ASTRAL = rx"[\x{10000}-\x{10FFFF}]"
 
 ## Reads a text file; bytes that are not UTF-8 become replacement characters.
@@ -25,10 +26,22 @@ export proc read(location: Path) -> Result[Any, Error] {
   json.decode(read_file(location)?)
 }
 
+## Makes sure that a private file is there. Of processes that create it together one does, and none touches what another has written.
+export proc ensure(location: Path) -> Result[Unit, Error] {
+  return Ok() when location.exists()?
+  let staged = fp"{location}.{uuid()?}.tmp"
+  staged.write("", mode: 0o600)?
+  defer { let _ = staged.remove() }
+  match staged.hardlink(at: location) {
+    Ok(_) => Ok()
+    Err(failure) => if failure.errno == ALREADY_EXISTS { Ok() } else { Err(failure) }
+  }
+}
+
 ## Adds a value as one line to a private file, creating it when it is missing. Readers never see part of a line.
 export proc append(location: Path, value: Any) -> Result[Unit, Error] {
   let line = bytes.from_text(json.encode(value)? + "\n")
-  if !location.exists()? { let _ = location.write_new("")?; location.chmod(0o600)? }
+  ensure(location)?
   let descriptor = unix.open_fd(location, write: true, flags: ["append"])?
   defer { let _ = unix.close_fd(descriptor) }
   return Err(FileError.Unreadable(f"{location} took only part of a line")) when unix.write_fd(descriptor, line)? != line.len()

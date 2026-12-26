@@ -32,17 +32,13 @@ proc gone(holder: Holder) -> Bool {
   !process_table.exists(holder.pid) or (holder.proc_start != null and !process_table.may_match(holder.pid, holder.proc_start ?? ""))
 }
 
-# Another process may replace the lock between the look and the move, so what was moved is looked at again and put back.
+# One process at a time judges and removes a dead holder's lock, so none removes the lock that another has taken since. The guard ends with
+# its process, and its file stays, because removing it would let two processes lock different files.
 proc reclaim(file: Path, token: Str) -> Result[Unit, Error] {
-  let moved = fp"{file}.{records.uuid()?}.dead"
-  match file.rename(to: moved) {
-    Ok(_) => ()
-    Err(is NotFound) => { return Ok() }
-    Err(failure) => { return Err(failure) }
+  with _guard = fs.lock(fp"{file}.reclaim", mode: 0o600)? {
+    let seen = holder_of(file)?
+    if seen != null and seen.token == token { file.remove()? }
   }
-  let seen = holder_of(moved) ?? null
-  if seen == null or seen.token != token { let _ = moved.hardlink(at: file) }
-  moved.remove()
 }
 
 ## Takes the lock, first from a holder that has provably ended.

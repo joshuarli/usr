@@ -735,6 +735,11 @@ proc list_tests() -> Result[Unit, Error] {
       Ok(_) => { return Err(VmTestError.Failed(f"accepted the list {bad}")) }
     }
   }
+  let root = fp"{path.absolute(process.script_path()?)?.parent()}/../../..".resolve()?
+  for arch in ["x86_64", "aarch64"] {
+    let pin = store.tool_pins(root, arch, ["mold"])?[0]
+    expect(pin.url.starts_with("https://github.com/joshuarli/mold/releases/download/") and pin.name.ends_with(f"-{arch}-linux-musl.tar.xz"), f"mold for {arch}: {pin.url}")?
+  }
   Ok()
 }
 
@@ -749,8 +754,9 @@ proc asked(scratch: Path, request: Str, mirror: Str = "") -> Result[Answer, Erro
   input.write(request)?
   let more = if mirror == "" { [] } else { [mirror] }
   let search = f"{scratch}/bin:{env.get("PATH") ?? ""}"
-  let out = run.capture --text env f"PATH={search}" sh fp"{vm_dir}/module.sh" run fp"{vm_dir}/serve.xsh" fp"{scratch}/list" fp"{scratch}/store" $refused @more < $input?
-  Ok(Answer(text: out.stdout, refused: refused.read_text()?))
+  let out = run.capture --text env f"PATH={search}" sh fp"{vm_dir}/module.sh" run fp"{vm_dir}/serve.xsh" fp"{scratch}/list" fp"{scratch}/store" $refused @more < $input > fp"{scratch}/answer" ?
+  expect(out.status.ok, f"serve.xsh failed: {out.stderr}")?
+  Ok(Answer(text: fp"{scratch}/answer".read_text()?, refused: refused.read_text()?))
 }
 
 proc serve_tests() -> Result[Unit, Error] {
@@ -782,7 +788,7 @@ proc serve_tests() -> Result[Unit, Error] {
   Ok()
 }
 
-# A stand-in for curl writes the content it is given, whatever the address.
+# A stand-in for curl adds the content it is given to its output file, whatever the address.
 proc download_tests() -> Result[Unit, Error] {
   let scratch = fp"{path.absolute(p".work/tmp")?}/vm-test-download"
   fp"{scratch}/store".mkdir(parents: true)?
@@ -792,12 +798,21 @@ proc download_tests() -> Result[Unit, Error] {
   fp"{scratch}/list".write("")?
   fp"{scratch}/store/{sha256}".write("other bytes")?
   let curl = fp"{scratch}/bin/curl"
-  curl.write("#!/bin/sh\nwhile [ \"$1\" != -o ]; do shift; done\nprintf package >\"$2\"\n")?
+  # The connection breaks once, in the middle of the file, and what follows waits for the guest to have the beginning.
+  curl.write(f"#!/bin/sh\nwhile [ \"$1\" != -o ]; do shift; done\n[ -s \"$2\" ] && {{ printf age >>\"$2\"; exit; }}\nprintf pack >>\"$2\"\nfor _ in 1 2 3 4 5 6 7 8 9 10; do grep -q pack {scratch}/answer && exit 18; sleep 1; done\n")?
   curl.chmod(0o755)?
   let got = asked(scratch, "GET /alpine/edge/main/new.apk HTTP/1.1\r\n\r\n", mirror: "https://mirror.invalid/alpine")?
-  expect(got.text.ends_with("\r\n\r\npackage"), f"a download over a damaged stored file was answered with {got.text}")?
+  same("a file is sent while it is downloaded", got.text, "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\npackage")?
   same("the download is listed", fp"{scratch}/list".read_text()?, f"edge/main/new.apk {sha256}\n")?
+  same("the damaged stored file is replaced", fp"{scratch}/store/{sha256}".read_text()?, "package")?
   same("nothing refused", got.refused, "")?
+  curl.write("#!/bin/sh\nwhile [ \"$1\" != -o ]; do shift; done\nprintf package >>\"$2\"\n")?
+  let asked_size = asked(scratch, "HEAD /alpine/edge/main/size.apk HTTP/1.1\r\n\r\n", mirror: "https://mirror.invalid/alpine")?
+  same("only the size is sent for HEAD", asked_size.text, "HTTP/1.1 200 OK\r\nContent-Length: 7\r\nConnection: close\r\n\r\n")?
+  curl.write("#!/bin/sh\nwhile [ \"$1\" != -o ]; do shift; done\n[ -s \"$2\" ] || printf pack >>\"$2\"\necho 'broken' >&2\nexit 18\n")?
+  let cut = asked(scratch, "GET /alpine/edge/main/cut.apk HTTP/1.1\r\n\r\n", mirror: "https://mirror.invalid/alpine")?
+  same("nothing follows what a guest already has", cut.text, "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\npack")?
+  same("a cut download is recorded", cut.refused, "GET /alpine/edge/main/cut.apk HTTP/1.1: https://mirror.invalid/alpine/edge/main/cut.apk: broken\n")?
   curl.write("#!/bin/sh\necho 'no such file' >&2\nexit 22\n")?
   let failed = asked(scratch, "GET /alpine/edge/main/gone.apk HTTP/1.1\r\n\r\n", mirror: "https://mirror.invalid/alpine")?
   same("a failed download is recorded", failed.refused, "GET /alpine/edge/main/gone.apk HTTP/1.1: https://mirror.invalid/alpine/edge/main/gone.apk: no such file\n")?

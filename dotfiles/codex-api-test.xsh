@@ -183,6 +183,47 @@ proc invoke(rig: Rig, argv: List[Str], extra: Map[Str] = {}) -> Result[xsh_test.
   xsh_test.exec(clean_argv(rig, extra, ["/bin/sh", launcher.display()] + argv), rig.repo, limit: 60s)
 }
 
+# A copy of the command in which two jobs both read the ignore rules before either of them adds its own.
+proc held_launcher(rig: Rig) -> Result[Path, Error] {
+  let checkout = fp"{rig.work}/checkout"
+  let program = "tools/api-launchers/api_job.xsh"
+  let programs = [f"tools/api-launchers/{entry.name}" for entry in fs.children(fp"{source}/tools/api-launchers")? if entry.kind == "file"]
+  for name in ["dotfiles/base/.local/bin/codex-api", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock", "tools/policy/policy.generated.json"] + programs {
+    fp"{checkout}/{name}".parent().mkdir(parents: true)?
+    fp"{source}/{name}".copy(to: fp"{checkout}/{name}")?
+  }
+  let text = fp"{checkout}/{program}".read_text()?
+  let reading = "  let existing = if entry_kind(exclude) == \"\" { \"\" } else { exclude.read_text()? }\n"
+  xsh_test.has("where the rules are read", text, reading)?
+  let hold = f"  fp\"{rig.work}/read-{{process.current_pid()?}}\".write(\"\")?\n  while !p\"{rig.work}/go\".exists()? {{ time.sleep(10ms)? }}\n"
+  fp"{checkout}/{program}".write(text.replace(reading, with: reading + hold))?
+  Ok(fp"{checkout}/dotfiles/base/.local/bin/codex-api")
+}
+
+proc jobs_started_together_keep_the_private_ignore_rules(rig: Rig) -> Result[Unit, Error] {
+  let held = held_launcher(rig)?
+  let exclude = fp"{rig.repo}/.git/info/exclude"
+  exclude.write("secrets.env\nnotes/")?
+  let jobs = [spawn process.command_argv("/usr/bin/env", clean_argv(rig, {}, ["/bin/sh", held.display(), f"job {index}"]), cwd: rig.repo,
+                                         stdout: fp"{rig.work}/out-{index}", stderr: fp"{rig.work}/err-{index}")? for index in range(2)]
+  for _ in range(1000) {
+    break when rig.work.glob("read-*")?.len() == 2
+    time.sleep(10ms)?
+  }
+  xsh_test.same_int("jobs that read the rules", rig.work.glob("read-*")?.len(), 2)?
+  exclude.write(exclude.read_text()? + "\nadded-meanwhile\n")?
+  fp"{rig.work}/go".write("")?
+  for index in range(2) {
+    xsh_test.same_int(f"job {index}: {fp"{rig.work}/err-{index}".read_text()?}", xsh_test.reaped([jobs[index]], 30s)?.exit_code()?, 0)?
+  }
+  let rules = [line for line in exclude.read_text()?.lines() if line != ""]
+  for rule in ["secrets.env", "notes/", "added-meanwhile", ".work/"] {
+    xsh_test.expect(rule in rules, f"{rule} is missing from the ignore rules: {rules.join(" ")}")?
+  }
+  let _ = invoke(rig, ["once more"])?
+  xsh_test.same_int("rules after another job", [line for line in exclude.read_text()?.lines() if line != ""].len(), rules.len())
+}
+
 proc run_guard(rig: Rig, input: Str) -> Result[xsh_test.Run, Error] {
   xsh_test.exec(clean_argv(rig, {}, ["/bin/sh", launcher.display(), "--guard-spawn"]), rig.repo, input: input, limit: 30s)
 }
@@ -543,6 +584,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "late-error-preserves-last-usage-snapshot" => late_error_preserves_last_usage_snapshot(rig)
     "subscription-credit-restriction-is-readable-and-not-repeated" => subscription_credit_restriction_is_readable_and_not_repeated(rig)
     "final-git-failure-is-reported-without-losing-codex-status" => final_git_failure_is_reported_without_losing_codex_status(rig)
+    "jobs-started-together-keep-the-private-ignore-rules" => jobs_started_together_keep_the_private_ignore_rules(rig)
     "interrupt-stops-child-and-descendant-and-keeps-partial-log" => interrupt_stops_child_and_descendant_and_keeps_partial_log(rig)
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
   }
@@ -557,7 +599,7 @@ let cases = if args.len() > 0 { args } else {[
   "vault-unlock-retains-controlling-terminal", "failure-events-truncation-and-process-exit-cannot-look-successful",
   "usage-is-last-snapshot-and-unknown-events-are-retained", "late-error-preserves-last-usage-snapshot",
   "subscription-credit-restriction-is-readable-and-not-repeated", "final-git-failure-is-reported-without-losing-codex-status",
-  "interrupt-stops-child-and-descendant-and-keeps-partial-log",
+  "interrupt-stops-child-and-descendant-and-keeps-partial-log", "jobs-started-together-keep-the-private-ignore-rules",
 ]}
 var failures = 0
 for name in cases {
