@@ -242,6 +242,21 @@ export proc stage(here: Path) -> Result[Unit, Error] {
   continue_state.restart()
 }
 
+## Remove the conversion's own files from the boot partitions below ROOT_DIR. A power cut after the conversion replaced the boot files
+## and before it removed these leaves them, and the machine then starts from XFS and never comes back to the conversion. An ext4
+## root keeps them: its next start may be the conversion.
+export proc clear_boot_files(root_dir: Path, filesystem: Str) -> Result[Unit, Error] {
+  if filesystem != "xfs" { return Ok() }
+  for name in ["boot", "boot/efi/EFI"] {
+    let left = fp"{root_dir}/{name}/{xfs_layout.LABEL}"
+    if !left.exists()? { continue }
+    let _ = xfs_files.must(["rm", "-r", left.display()])?
+    let _ = xfs_files.must(["sync"])?
+    xfs_files.say(f"removed {left.display()}, which an interrupted conversion left behind")?
+  }
+  Ok()
+}
+
 ## Give the swap partition back once the system runs from its XFS root. Does nothing on a system that was not converted.
 export proc finish() -> Result[Unit, Error] {
   let _ = alone(LOCK)?
@@ -250,6 +265,7 @@ export proc finish() -> Result[Unit, Error] {
     reclaim(device)?
     xfs_files.say("the root is XFS; the recovery copy is gone and the swap partition is back")?
   }
+  clear_boot_files(p"/", xfs_layout.root_filesystem(p"/proc/mounts".read_text()?))?
   if !["" for line in p"/etc/apk/world".read_text()?.lines() if line.starts_with(TOOLS)].is_empty() {
     let _ = xfs_files.must(["apk", "del", "--quiet", "--interactive=no", TOOLS])?
   }

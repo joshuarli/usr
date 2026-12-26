@@ -112,6 +112,26 @@ proc runs_alone() -> Result[Unit, Error] {
   Ok()
 }
 
+# The last step of the conversion removes its boot files, and a power cut can come just before it.
+proc clears_only_its_own_boot_files() -> Result[Unit, Error] {
+  let scratch = fs.tempdir()?
+  defer { let _ = scratch.close() }
+  let root = scratch.host_path()?
+  let own = ["boot/xfs-recovery/kernel", "boot/efi/EFI/xfs-recovery/grubx64.efi"]
+  let others = ["boot/vmlinuz-stable", "boot/efi/EFI/alpine/grubx64.efi", "boot/efi/EFI/boot/bootx64.efi"]
+  for name in own + others {
+    let file = fp"{root}/{name}"
+    file.parent().mkdir(parents: true)?
+    file.write(name)?
+  }
+  xfs_stage.clear_boot_files(root, "ext4")?
+  for name in own + others { expect(fp"{root}/{name}".exists()?, f"{name} was removed under an ext4 root")? }
+  for _ in range(2) { xfs_stage.clear_boot_files(root, "xfs")? }
+  for name in own { expect(!fp"{root}/{name}".parent().exists()?, f"{name} is still there")? }
+  for name in others { expect(fp"{root}/{name}".read_text()? == name, f"{name} was changed")? }
+  Ok()
+}
+
 proc edits_only_the_root() -> Result[Unit, Error] {
   let fstab = xfs_layout.xfs_fstab(FSTAB)?
   expect(fstab == FSTAB.replace("ext4	rw,relatime 0 1", with: "xfs	rw,relatime	0 1"), f"fstab: {fstab}")?
@@ -136,6 +156,8 @@ proc main() -> Result[Unit, Error] {
   print "ok: the recovery filesystem of another system is refused"
   runs_alone()?
   print "ok: a second run is refused"
+  clears_only_its_own_boot_files()?
+  print "ok: only the conversion's own boot files are cleared, and only under an XFS root"
   edits_only_the_root()?
   print "ok: the edits change only the root's filesystem"
   Ok()

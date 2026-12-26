@@ -153,6 +153,8 @@ proc interrupted(test: Test) -> Result[Unit, Error] {
   guest.poweroff(test.rig, running)?
   running = enter(test)?
   must(test, "uname -r | grep stable && grep -q ' / xfs ' /proc/mounts && apk info -e linux-stable && ! apk info -e linux-lts")?
+  # A power cut just before the conversion removes its boot files leaves them; the cut above hits that moment only by chance.
+  must(test, "left=/boot; [ ! -d /boot/efi/EFI ] || left=/boot/efi/EFI; mkdir -p $left/xfs-recovery && touch $left/xfs-recovery/left")?
   say("provisioning the converted host, twice")?
   for _ in range(2) {
     must(test, setup("INSTALL_MODE=control-plane") + " || { cat /root/setup.log; false; }")?
