@@ -184,9 +184,19 @@ proc authorization(words: List[Str]) -> Result[Grant, Error] {
   let ran = process.capture(process.command_argv(words[0], words, stdin: b"", timeout: 15s))?
   if !ran.status.ok { fail "provider authorization command failed" }
   let decoded = json.decode(ran.stdout.utf8() ?? "")?.require(Map[Any])?
-  let token = decoded.get("token") ?? ""
-  if token is Str { if (token.require(Str) ?? "") != "" { return Ok({token: token.require(Str) ?? "", headers: []}) } }
-  Err(fail("provider authorization returned no token"))
+  var token = ""
+  let raw_token = decoded.get("token") ?? null
+  if raw_token is Str { token = raw_token.require(Str) ?? "" }
+  if token == "" { fail "provider authorization returned no token" }
+  var headers: List[Header] = []
+  let raw_headers = decoded.get("headers") ?? null
+  if raw_headers is Map[Any] {
+    let fields = raw_headers.require(Map[Any]) ?? {}
+    for {key: name, value} in fields {
+      if value is Str and name != "" { headers += [Header(name: name, value: value.require(Str) ?? "")] }
+    }
+  }
+  Ok({token: token, headers: headers})
 }
 
 proc main() -> Result[Unit, Error] {
@@ -194,8 +204,7 @@ proc main() -> Result[Unit, Error] {
   let upstream = option("--upstream")?
   let model = option("--model")?
   let auth_file = option("--auth-file")?
-  let parent_text = option("--parent")?
-  let parent = parent_text.parse_int()?
+  let parent_file = option("--parent-file")?
   let words = (json.decode(fp"{auth_file}".read_text()?)?).require(List[Str])?
   if words.is_empty() { fail "empty authorization command" }
   let grant = authorization(words)?
@@ -205,7 +214,11 @@ proc main() -> Result[Unit, Error] {
   temporary.rename(to: fp"{port_file}", overwrite: true)?
   var ready = true
   while ready {
-    if !process_table.exists(parent) { break }
+    let parent_text = (fp"{parent_file}".read_text() ?? "").trim()
+    if parent_text != "" {
+      let parent = parent_text.parse_int() ?? 0
+      if parent <= 0 or !process_table.exists(parent) { break }
+    }
     let accepted = listener.accept(timeout: 1s)
     match accepted {
       Ok(conn) => {

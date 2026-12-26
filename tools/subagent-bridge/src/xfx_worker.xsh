@@ -1,11 +1,9 @@
 ##! Starts, continues and stops the bridge's opt-in XFX workers, which run the pinned `xfx acp` artifact under `fx_acp_supervisor.xsh` through a trusted-side loopback provider proxy.
 
-use fx_run
 use fx_supervision
 use host_admission as admission
 use json_record as records
 use policy_data as data
-use policy_json
 use process_table
 use provider_access as access
 use session_record
@@ -269,19 +267,42 @@ proc private_file(location: Path, text: Str) -> Result[Unit, Error] {
   location.chmod(0o600)
 }
 
+proc private_replace(location: Path, text: Str) -> Result[Unit, Error] {
+  location.write(text, mode: 0o600)?
+  location.chmod(0o600)
+}
+
+proc stop_proxy(proxy: Proxy, directory: Path) {
+  let ran = process_table.Run(pid: proxy.pid, output: "", errors: "", started_at: "", proc_start: proxy.proc_start)
+  let _ = process_table.terminate(ran, directory, "proxy")
+}
+
 proc start_proxy(request: Request, plan: admission.Planned, home: Path, model: Str) -> Result[Proxy, Error] {
   let port_path = fp"{port_file(plan)}"
   let auth_path = fp"{plan.output}.proxy.auth.json"
   let words: List[Str] = [@data.pins().fx.authCommand]
-  private_file(auth_path, json.encode(words)?)?
   let upstream = f"{data.pins().fx.baseUrl}/chat/completions"
   let argv = xsh_program.argv("xfx_provider_proxy.xsh", ["--port-file", port_path.display(), "--upstream", upstream, "--model", model,
                                                           "--auth-file", auth_path.display(), "--parent-file", parent_file(plan)])?
   var variables = environment("/bin/sh", MAX_STEPS)?
   variables["FX_HOME"] = home.display()
   let worker = admission.worker(argv, "", supervisor_environment(variables)?)?
-  let pid = admission.start(worker, request.logs, request.logs, fp"{plan.output}.proxy.out", fp"{plan.output}.proxy.err")?
-  let port = wait_port(port_path)?
+  private_file(auth_path, json.encode(words)?)?
+  let pid = match admission.start(worker, request.logs, request.logs, fp"{plan.output}.proxy.out", fp"{plan.output}.proxy.err") {
+    Ok(found) => found
+    Err(failure) => { let _ = auth_path.remove(); return Err(failure) }
+  }
+  let port = match wait_port(port_path) {
+    Ok(found) => found
+    Err(failure) => {
+      let _ = process.kill(pid, "KILL")
+      let _ = auth_path.remove()
+      let _ = port_path.remove()
+      let _ = fp"{plan.output}.proxy.out".remove()
+      let _ = fp"{plan.output}.proxy.err".remove()
+      return Err(failure)
+    }
+  }
   Ok(Proxy(pid:, proc_start: process_table.start_time(pid), port:))
 }
 
@@ -295,8 +316,6 @@ proc supervisor_environment(variables: Map[Str]) -> Result[Map[Bytes], Error] {
 
 proc fresh(request: Request, home: Path, port: Int) -> Result[Saved, Error] {
   let grant = admitted(request, MAX_STEPS, port)?
-  home.mkdir(parents: false)?
-  home.chmod(0o700)?
   private_file(home / "settings.json", json.encode(grant.settings)?)?
   Ok(Saved(home:, id: "", max_steps: MAX_STEPS, grant: grant))
 }
@@ -308,19 +327,22 @@ export proc start(request: Request) -> Result[process_table.Run, Error] {
   let plan = request.planned ?? admission.Planned(output:, errors: f"{output}.stderr", started_at: records.iso(time.now())?)
   let resumed = request.resume != null
   var home = fp"{request.logs}/{nonce}.xfx-home"
-  if resumed {
-    let found = decoded_token(request.resume ?? "")?
-    home = fp"{records.text(found, "fxHome") ?? ""}"
+  if let token = request.resume {
+    home = saved(request, token, 0)?.home
+  } else {
+    let _ = admitted(request, MAX_STEPS, 0)?
+    home.mkdir(parents: false)?
+    home.chmod(0o700)
   }
   let proxy = start_proxy(request, plan, home, request.target.model)?
-  let session = match if resumed { saved(request, request.resume ?? "", proxy.port) } else { fresh(request, home, proxy.port) } {
-    Ok(found) => found
-    Err(failure) => {
-      let _ = process_table.terminate(process_table.Run(pid: proxy.pid, output: "", errors: "", started_at: "", proc_start: proxy.proc_start), request.directory, "proxy")
-      return Err(failure)
-    }
+  errdefer { stop_proxy(proxy, request.logs) }
+  let session = if resumed {
+    let found = saved(request, request.resume ?? "", proxy.port)?
+    private_replace(home / "settings.json", json.encode(found.grant.settings)?)?
+    found
+  } else {
+    fresh(request, home, proxy.port)?
   }
-  private_file(home / "settings.json", json.encode(session.grant.settings)?)?
   let target = request.target
   let log = f"{plan.output}.acp.log"
   let job = fp"{plan.output}.job.json"

@@ -131,9 +131,9 @@ proc main_loop(args: Args) -> Result[Unit, Error] {
       if args.mode == "crash" { exit 0 }
       let body = provider_reply(args, args.home)?
       if args.mode == "hold" { pending_prompt = id_value; continue }
+      send({jsonrpc: "2.0", method: "session/update", params: {sessionId: SESSION_ID, update: {sessionUpdate: "tool_call", toolCallId: "t0", name: "read_file", status: "pending"}}})
       send({jsonrpc: "2.0", method: "session/update", params: {sessionId: SESSION_ID, update: {sessionUpdate: "agent_message_chunk",
                                                                                            content: {type: "text", text: "PROOF fixture\nACCEPTANCE: met"}}}})
-      send({jsonrpc: "2.0", method: "session/update", params: {sessionId: SESSION_ID, update: {sessionUpdate: "tool_call", toolCallId: "t0", name: "read_file", status: "pending"}}})
       if args.log != "" {
         let _ = fp"{args.log}.fixture".write(f"ok {body.byte_len()}\n")
       }
