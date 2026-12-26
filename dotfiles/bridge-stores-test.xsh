@@ -154,8 +154,9 @@ proc late_reclaim() -> Result[Unit, Error] {
   appears(place / "seen")?
   let quick = command(place, [["lock", "s"], ["until", "done"]])?
   let first = spawn process.command_argv(quick[0], quick, cwd: place, env: overlay, stdout: place / "first")?
+  # The file is missing for a moment, between the end of the dead lock and the new one.
   for _ in range(1000) {
-    break when "2147483647" not in (place / "s").read_text()?
+    break when "2147483647" not in ((place / "s").read_text() ?? "2147483647")
     time.sleep(10ms)?
   }
   (place / "go-seen").write("")?
