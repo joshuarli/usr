@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 289
+Next: 290
 
 ### USR-183 · P2 · XSH sync has no clean live lifecycle on macOS arm64 or Linux arm64
 
@@ -258,3 +258,12 @@ Next: 289
 - **Fix with:** none
 - **Effort:** S
 - **Blocked by:** owner: decide whether a notice may repeat while the disk is full, and approve a usr-hook release
+
+### USR-289 · P2 · A sync killed while it replaces a link makes every later sync fail
+
+- **Area:** Sync · links
+- **Where:** tools/sync/sync_links.xsh (`recover`); tools/sync/sync.xsh (`reconcile_links`)
+- **Problem:** When a file moves to another layer, sync stages and journals the new link, then removes the old one. A run killed between those steps leaves the old link beside a valid journal. Recovery accepts only the staged link or an empty destination there, so every later `sync links` and `sync apply` stops with "pending link destination changed" until someone deletes the journal by hand. A flush error on the journal's directory does the same: the staged link is removed and the journal stays.
+- **Recommendation:** Finish the replacement when the old link is still sync's own, drop a journal whose link was never published, and plan again after a recovery. Keep refusing a link or file the user put there.
+- **Fix with:** none
+- **Effort:** S
