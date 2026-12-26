@@ -210,9 +210,9 @@ Remaining open items (not deferred by that decision):
 
 - Cache telemetry and the ≥90% warm-prefix reuse target: telemetry is part of
   A3/A1 (per-request usage rows) and is not measured by this pilot.
-- G5 reversible opt-in rollout: scratch-home install/pin revert/switch-off
-  tests exist (`tools/sync/test_xsh_tools_xfx.xsh`, #387); the threadripper
-  namespace pilot is isolated evidence, not a rollback on a production host.
+- G5 passes in the ledger on the scratch-home route (install, pin revert,
+  switch-off and uninstall fixtures in `tools/sync/test_xsh_tools_xfx.xsh`;
+  commands in `docs/sync.md`); this pilot is not a production-host rollout.
 - Default changes, G6/G7 and release publication: not done, not requested.
 
 ## Reproduction
