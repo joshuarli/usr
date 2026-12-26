@@ -81,7 +81,7 @@ proc arm_launchers(c: xp.Case) -> Result[Str, Error] {
 
 proc arm_record(c: xp.Case) -> Result[Str, Error] {
   let _ = rc.gate(c, "record")?
-  rc.inject(c, "sync_ownership.xsh", "file.write(value, mode: mode)?", "record", only: "dest.name().ends_with(\".verified.json\") and \"\\\"\\\"\" not in value")?
+  rc.inject(c, "sync_ownership.xsh", "fs.fsync(file, durability: .Barrier)?", "record", only: "dest.name().ends_with(\".verified.json\") and \"\\\"\\\"\" not in value")?
   Ok("record")
 }
 
