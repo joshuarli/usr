@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 297
+Next: 298
 
 ### USR-183 · P2 · XSH sync has no clean live lifecycle on macOS arm64 or Linux arm64
 
@@ -199,11 +199,11 @@ Next: 297
 - **Effort:** S
 - **Blocked by:** external: Google publishes a musl manifest for Antigravity
 
-### USR-296 · P1 · The grep and find wrappers miss matches without saying so
+### USR-297 · P4 · The find wrapper does nothing any more
 
 - **Area:** Dotfiles · search wrappers
-- **Where:** dotfiles/base/.local/bin/grep; dotfiles/base/.local/bin/find; dotfiles/grep-find-shims-test.sh
-- **Problem:** Both hand a call to rg or fd unless it has one of a few forms known to differ, and many more differ. Compared with GNU grep 3.11 on 3,000 generated calls, 637 gave other output or another exit code. `grep 'a$b'`, `grep 'a^b'` and `grep '[a&&b]'` find nothing. `grep -rl` and `grep -rc` leave out files with a zero byte. `grep -r TEXT` without a path reads a pipe on standard input instead of the directory. `grep '*x'` and `grep '[]a]'` are errors. For find, `-name '[[:digit:]]*'` finds nothing, `?` misses a character of more than one byte, a name that is not UTF-8 is printed as another name, and a folder that can't be read is left out with exit code 0. Two different versions of a wrapper on PATH run each other without end.
-- **Recommendation:** Hand a call to rg or fd only in a form known to give the original's answer, and test by comparing with the original over generated calls.
+- **Where:** dotfiles/base/.local/bin/find; dotfiles/grep-find-shims-test.sh; tools/usr-hook/README.md (Shell rule)
+- **Problem:** The wrapper runs the system find for every call and costs a few milliseconds each time. The hook's README still says that it hands calls to fd. It is an input of the pinned usr-hook release, so changing it needs a new release. Nobody has measured fd against the macOS find.
+- **Recommendation:** Measure both on a Mac. Unless fd is much faster there, delete the wrapper with the next usr-hook release and correct the README.
 - **Fix with:** none
-- **Effort:** M
+- **Effort:** S
