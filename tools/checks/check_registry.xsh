@@ -119,6 +119,7 @@ const BENCH = Area(label: "`make bench` workloads (`tools/bench`)", note: "run `
 const EXPERIMENT = Area(label: "`tools/experiment` candidate-versus-accepted runner", note: "run `experiment run --hypothesis TEXT`")
 const CI_CAMPAIGN = Area(label: "`ci-campaign` GitHub Actions evidence and experiment records")
 const SESSION = Area(label: "`tools/session` session inspector")
+const XFX_ADOPTION = Area(label: "XFX + XD adoption campaign corpus and inventory (`tools/xfx-adoption`)")
 const GROK = Area(label: "`tools/grok-pilot` Grok Build runner, lab and qualification gates")
 const TODO = Area(label: "`todo` backlog tool (`tools/todo`)")
 const AGENT_RUN = Area(label: "`agent-run` lane launcher (`tools/agent-run`)")
@@ -569,6 +570,9 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       "dotfiles/base/.agents/skills/optimize-ci/", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock", "tools/sync/sync_json_text.xsh"], tmpdir: true),
     chk("session", [SESSION], ["sh", "tools/session/tests/test.sh"], ["tools/session/", "dotfiles/base/.local/bin/session-inspect", "bootstrap/xsh-run",
       "bootstrap/xsh-runtime.lock", "dotfiles/base/.agents/skills/resume-session/", "dotfiles/base/.agents/skills/session-handoff/"], tmpdir: true),
+    chk("xfx-adoption", [XFX_ADOPTION], ["sh", "tools/xfx-adoption/tests/test.sh", "inventory"], ["tools/xfx-adoption/",
+      "docs/xfx-xd-retirement-corpus.json", "docs/verification/xfx-xd-inventory-2026-12-26.md", "bootstrap/xsh-run",
+      "bootstrap/xsh-runtime.lock"], tmpdir: true),
     chk("grok-pilot", [GROK], ["sh", "tools/grok-pilot/tests/test.sh"], ["tools/grok-pilot/", "dotfiles/base/.grok/", "tools/sync/grok.pin.json",
       "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"], tmpdir: true),
     chk("macos-tool", [MACOS_TOOLS], ["sh", "host/macos/test.sh", "macos-test.xsh"], ["host/macos/macos", "host/macos/macos.xsh",
