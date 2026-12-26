@@ -148,13 +148,16 @@ with `xfx-worker: false` or `xfx: false`; disabling `fx` refuses it.
 
 Verification: `sh dotfiles/xsh-test.sh xfx-worker` covers the fake-pinned
 route, proxy isolation, refusals, cancellation, crash resume and full bridge
-admission/resume. With the pinned `xfx-darwin-arm64.tar.xz` artifact (sha256
-`498fd5662327b44ee0454fb771c32e907c8f65cdc2cc8f2051e6e8c750c1b771`,
-`release-c56bf12…`), `XFX_REAL_ARTIFACT=<archive> sh dotfiles/xsh-test.sh
-xfx-worker a-real-artifact-runs-and-recovers` passed end to end: real `xfx acp`
-outcome succeeded with receipt `termination: verified` and proxy token
-isolation, clean `xfx observe --json`, then SIGKILL of the `xfx acp` child
-mid-turn, `observe` `lifecycle` `interrupted`, and a successful resume.
+admission/resume. With the pinned `xfx-darwin-arm64.tar.xz` artifact
+(`release-cca82b1…`, sha256
+`fec9fc02ca252c095730531ca5c7755586017f73c33ab807a3b308f9e6355718`),
+`XFX_REAL_ARTIFACT=<archive> sh dotfiles/xsh-test.sh xfx-worker
+a-real-artifact-runs-and-recovers a-real-xfx-session-rolls-back-to-fx` passed
+end to end: real `xfx acp` outcome succeeded with receipt `termination:
+verified` and proxy token isolation, clean `xfx observe --json`, then SIGKILL
+of the `xfx acp` child mid-turn, `observe` `lifecycle` `interrupted`, and a
+successful resume; the rollback case runs the pilot on the `Xfx` target and
+`worker_rollback` onto a fresh incumbent FX session in the same record.
 The D7 opt-in pilot evidence (bounded live-provider turn and the threadripper
 paired pilot) is in
 [`docs/verification/xfx-xd-d7-pilot-2026-12-26.md`](verification/xfx-xd-d7-pilot-2026-12-26.md).

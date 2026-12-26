@@ -28,6 +28,10 @@ Pins used by this evidence:
   ([`bootstrap/xsh-runtime.lock`](../../bootstrap/xsh-runtime.lock), binary
   sha256 `64a277b8…` on macOS arm64 and `29f48529…` on Linux x86_64, the
   `usr_xsh` value in the threadripper evidence).
+- After the pilot, usr bumped its XFX pin to `cca82b1` (`release-cca82b1…`:
+  darwin-arm64 `fec9fc02…`, linux-arm64 `10f04c58…`, linux-x64 `1e3daf7d…`);
+  the c56bf12 pins above stay the pilot record. Both real-artifact xfx-worker
+  cases pass with the `cca82b1` darwin archive.
 
 ## What landed in usr
 
