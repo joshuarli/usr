@@ -152,13 +152,20 @@ cmd_fetch() {
     # shellcheck disable=SC2016 # $vars are jaq's, not the shell's
     want=$(printf '%s' "$old" | jaq --arg id "$file_id" -r '[.[] | select(.file_id == $id) | .bytes][0] // empty')
     [ -n "$want" ] || fail "no record for file id: $file_id"
-    gwscli drive download_file_content --fileId "$file_id" -o "$dest" >/dev/null \
+    path=$dest
+    [ ! -L "$path" ] || path=$(readlink -f "$path")
+    if [ -e "$path" ] && [ ! -f "$path" ]; then fail "not a regular file: $dest"; fi
+    # The download becomes PATH only once it is whole, so a failed one leaves a file already there as it was.
+    part_dir=$(mktemp -d "$(dirname -- "$path")/.$prog.XXXXXX")
+    trap 'rm -rf "$part_dir"' EXIT
+    trap 'exit 129' HUP
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+    gwscli drive download_file_content --fileId "$file_id" -o "$part_dir/part" >/dev/null \
         || fail "download failed for file id: $file_id"
-    got=$(wc -c <"$dest" | tr -d '[:space:]')
-    if [ "$got" != "$want" ]; then
-        rm -f "$dest"
-        fail "size mismatch for $file_id: registry says $want bytes, downloaded $got"
-    fi
+    got=$(wc -c <"$part_dir/part" | tr -d '[:space:]')
+    [ "$got" = "$want" ] || fail "size mismatch for $file_id: registry says $want bytes, downloaded $got"
+    mv -f -- "$part_dir/part" "$path"
     printf '%s\n' "$dest"
 }
 
@@ -195,7 +202,8 @@ Commands:
       with gwscli drive trash_file in your own terminal.
   fetch --file-id ID --to PATH
       Download a stashed artifact with gwscli and verify its size
-      against the record.
+      against the record. A file at PATH is replaced only by a whole
+      download.
 
 Examples:
   $prog stash --file-id 1wIpaGrVp3 --title target.tar.zst --bytes 5242880 --reason disk-pressure
