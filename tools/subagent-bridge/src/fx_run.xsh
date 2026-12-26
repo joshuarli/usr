@@ -7,7 +7,7 @@ use session_record
 
 error FxError = Invalid
 
-type Job = {nonce: Str, cwd: Str, fx_home: Str, target: session_record.Target, resume: Str?, acp: Bool}
+type Job = {nonce: Str, cwd: Str, fx_home: Str, target: session_record.Target, resume: Str?, acp: Bool, executor: session_record.Executor}
 type Child = {spawn: Str, run: Any, selection: Any}
 
 const RECORD_LIMIT = 16777216
@@ -18,6 +18,10 @@ const UNGATED_TOOLS = ["web_fetch", "web_search"]
 const TERMINAL = ["succeeded", "failed", "turn_limit", "cancelled", "timed_out"]
 const RESET_TIME = rx"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$"
 const EXHAUSTED = "provider quota exhaustion: FX reported a quota failure or a retry delay beyond this job's bound; terminated early"
+
+pure label(job: Job) -> Str {
+  if job.executor == .Xfx { "XFX" } else { "FX" }
+}
 
 pure require(condition: Bool, message: Str) -> Result[Unit, Error] {
   if condition { Ok() } else { Err(FxError.Invalid(message)) }
@@ -40,8 +44,9 @@ proc job_of(ran: process_table.Run) -> Result[Job, Error] {
   require(cwd.starts_with("/") and fx_home.starts_with("/") and model != "" and provider != "" and FX_VERSION.matches(runtime) and
           effort in ["low", "medium", "high", "xhigh", "max"], "Invalid FX identity/pin record")?
   require(records.text(record, "output") == ran.output and records.text(record, "errors") == ran.errors, "Invalid FX admission record")?
+  let executor = if records.text(record, "executor") == "xfx" { session_record.Xfx } else { session_record.Fx }
   Ok(Job(nonce: records.field(record, "nonce").require(Str)?, cwd:, fx_home:, resume: records.text(record, "resume"),
-         target: session_record.Target(executor: .Fx, provider:, model:, effort:, runtime:), acp: records.field(record, "transport") == "acp"))
+         target: session_record.Target(executor:, provider:, model:, effort:, runtime:), acp: records.field(record, "transport") == "acp", executor:))
 }
 
 # The saved FX session exists, is a root session and was created for this job's worktree.
@@ -92,24 +97,24 @@ pure ended(state: Str, error: Any = null, text: Str = "", usage: Any = null) -> 
 
 proc cli_outcome(ran: process_table.Run, job: Job, receipt: Map[Any]) -> Result[codex_run.Outcome, Error] {
   require(records.field(receipt, "schema") == 1 and records.field(receipt, "nonce") == job.nonce and records.field(receipt, "supervisor_pid") == ran.pid and
-          records.field(receipt, "stderr") is Str, "Invalid FX termination receipt")?
+          records.field(receipt, "stderr") is Str, f"Invalid {label(job)} termination receipt")?
   let stdout = records.field(receipt, "stdout").require(Str)?
   let reason = records.field(receipt, "reason")
   return Ok(ended("cancelled")) when reason == "cancelled"
   return Ok(ended("timed_out")) when reason == "deadline"
   return Ok(ended("failed", error: exhausted(receipt))) when reason == "exhausted"
   if reason != "exit" or "signal" not in receipt or receipt["signal"] != null or records.field(receipt, "code") != 0 {
-    return Ok(ended("failed", error: f"{shown(receipt, "reason")?}: FX exited {shown(receipt, "code")?} with signal {shown(receipt, "signal")?}"))
+    return Ok(ended("failed", error: f"{shown(receipt, "reason")?}: {label(job)} exited {shown(receipt, "code")?} with signal {shown(receipt, "signal")?}"))
   }
   let result = json.decode(stdout)?.require(Map[Any])?
   for value in records.field(result, "tool_calls").require(List[Any]) ?? [] {
     let tool = records.text(records.object(value) ?? {}, "name") ?? ""
-    return Ok(ended("failed", error: f"FX used the built-in tool {tool}; the run is not accepted")) when tool in UNGATED_TOOLS
+    return Ok(ended("failed", error: f"{label(job)} used the built-in tool {tool}; the run is not accepted")) when tool in UNGATED_TOOLS
   }
   let id = cli_session(job)
   let text = records.text(result, "final_output") ?? ""
   require(records.field(result, "exit_code") == 0 and records.field(result, "model") == job.target.model and id != null and
-          records.field(result, "session_id") == id and text.trim() != "", "FX result/native session mismatch or missing final response")?
+          records.field(result, "session_id") == id and text.trim() != "", f"{label(job)} result/native session mismatch or missing final response")?
   Ok(ended("succeeded", text:, usage: usage_of(records.field(result, "usage"), null, "receipt")))
 }
 
@@ -121,30 +126,30 @@ proc acp_outcome(ran: process_table.Run, job: Job, receipt: Map[Any]) -> Result[
   require(records.field(receipt, "schema") == 2 and records.field(receipt, "transport") == "acp" and records.field(receipt, "nonce") == job.nonce and
           records.field(receipt, "supervisor_pid") == ran.pid and records.field(receipt, "stderr") is Str and reason != null and
           (inclusive == null or inclusive is Map[Any]) and ("usage_source" not in receipt or source in ["acp+events", "events", "receipt"]),
-          "Invalid FX ACP termination receipt")?
-  require(records.field(receipt, "termination") == "verified", "FX process tree termination unverified")?
+          f"Invalid {label(job)} ACP termination receipt")?
+  require(records.field(receipt, "termination") == "verified", f"{label(job)} process tree termination unverified")?
   let id = acp_session(ran, job)
   let named = receipt.get("session_id")?
-  require(named == null or (named is Str and (id == null or named == id)), "FX ACP receipt names a different native session")?
+  require(named == null or (named is Str and (id == null or named == id)), f"{label(job)} ACP receipt names a different native session")?
   let usage = usage_of(records.field(receipt, "usage"), inclusive, source)
   let failure = match reason ?? "" {
     "end_turn" => {
-      require(id != null, "FX ACP completed without a bound native session")?
+      require(id != null, f"{label(job)} ACP completed without a bound native session")?
       return Ok(ended("succeeded", text:, usage:))
     }
     "step_limit" => { return Ok(ended("turn_limit", text:, usage:)) }
     "cancelled" => { return Ok(ended("cancelled", text:, usage:)) }
     "deadline" => { return Ok(ended("timed_out", text:, usage:)) }
     "exhausted" => exhausted(receipt)
-    "permission" => "FX requested interactive permission; the request was denied and the run stopped as blocked"
-    "policy" => f"FX attempted the built-in tool {shown(receipt, "policy_violation")?}; the run was stopped by the policy detection stop"
-    "pin_mismatch" => "FX effective provider/model/effort differed from the admitted pins; stopped before prompting"
+    "permission" => f"{label(job)} requested interactive permission; the request was denied and the run stopped as blocked"
+    "policy" => f"{label(job)} attempted the built-in tool {shown(receipt, "policy_violation")?}; the run was stopped by the policy detection stop"
+    "pin_mismatch" => f"{label(job)} effective provider/model/effort differed from the admitted pins; stopped before prompting"
     "stream_error" => {
       let error = records.text(receipt, "stream_error") ?? ""
       require(error != "", "Invalid FX ACP termination receipt")?
-      f"FX provider stream error: {error}"
+      f"{label(job)} provider stream error: {error}"
     }
-    else => f"{reason ?? ""}: FX ACP run ended without completing (stop reason {shown(receipt, "stop_reason")?})"
+    else => f"{reason ?? ""}: {label(job)} ACP run ended without completing (stop reason {shown(receipt, "stop_reason")?})"
   }
   Ok(ended("failed", error: failure, text:, usage:))
 }
@@ -152,7 +157,7 @@ proc acp_outcome(ran: process_table.Run, job: Job, receipt: Map[Any]) -> Result[
 proc finished(ran: process_table.Run, target: session_record.Target) -> Result[codex_run.Outcome, Error] {
   let job = job_of(ran)?
   let receipt = read(fp"{ran.output}")?
-  require(job.target == target, "FX admitted pin mismatch")?
+  require(job.target == target, f"{label(job)} admitted pin mismatch")?
   if job.acp { acp_outcome(ran, job, receipt) } else { cli_outcome(ran, job, receipt) }
 }
 
@@ -170,14 +175,14 @@ pure url_base64(text: Str) -> Str {
 ## The token that continues the native session of a run admitted with TARGET, or null while no session is bound to the run.
 export proc continuation(ran: process_table.Run, target: session_record.Target) -> Result[Str?, Error] {
   let job = job_of(ran)?
-  require(job.target == target, "FX admitted pin mismatch")?
+  require(job.target == target, f"{label(job)} admitted pin mismatch")?
   guard let id = (if job.acp { acp_session(ran, job) } else { cli_session(job) }) else { return Ok(null) }
   var token: Map[Any] = {
     cwd: job.cwd, fxHome: job.fx_home, id,
     selection: {provider: target.provider, model: target.model, effort: target.effort, runtimeVersion: target.runtime},
   }
   if let steps = records.integer(read(fp"{ran.output}.job.json")?, "maxSteps") { token["maxSteps"] = steps }
-  Ok(f"fx:{target.runtime ?? ""}:{url_base64(json.encode(token)?)}")
+  Ok(f"{job.executor}:{target.runtime ?? ""}:{url_base64(json.encode(token)?)}")
 }
 
 proc child_ended(child: Child) -> Bool {

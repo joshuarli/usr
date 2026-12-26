@@ -38,6 +38,8 @@ enum InjectionCase: Str {
   SafeControls = "workflow_run ids and github-script env reads stay clean",
 }
 
+type MatrixFinding = {id: rules.Rule, line: Int}
+
 error CheckError =
   Usage |
   DuplicateSource(file: Str) |
@@ -57,7 +59,8 @@ error CheckError =
   DefaultFailed(code: Int, stdout: Str, stderr: Str) |
   NegativeControl(actual: List[rules.Finding]) |
   CliContract(case: CliCase) |
-  Injection(case: InjectionCase, observed: List[Str])
+  Injection(case: InjectionCase, observed: List[Str]) |
+  MatrixContract(observed: List[MatrixFinding])
 
 type Source = {filepath: Str, source: Str}
 type InjectionSample = {case: InjectionCase, name: Str, source: Str, expected: Int}
@@ -331,6 +334,55 @@ proc injection_contract(root: Path, folder: FsRoot) -> Result[Unit, Error] {
   Ok()
 }
 
+proc matrix_contract(root: Path, folder: FsRoot) -> Result[Unit, Error] {
+  let cwd = fp"{folder.host_path()?}/matrix-contract"
+  cwd.mkdir()?
+  let source = r"""on: push
+jobs:
+  hosts:
+    runs-on: ubuntu-latest
+    steps: [{run: echo hosts}]
+  dynamic:
+    needs: hosts
+    strategy:
+      matrix:
+        os: [linux]
+        include: ${{ fromJSON(needs.hosts.outputs.include) }}
+    runs-on: ${{ matrix.unknown }}
+    steps:
+      - run: echo ${{ fromJSON() }}
+  static:
+    strategy:
+      matrix:
+        os: [linux]
+        include: [{arch: arm}]
+    runs-on: ${{ matrix.typo }}
+    steps: [{run: 'echo ${{ matrix.arch }}'}]
+  bad-list:
+    strategy:
+      matrix:
+        include: wrong
+        exclude: [wrong]
+    runs-on: ubuntu-latest
+    steps: [{run: echo bad}]
+  bad-expression:
+    strategy:
+      matrix:
+        include: ${{ fromJSON( }}
+    runs-on: ubuntu-latest
+    steps: [{run: echo bad}]
+"""
+  fp"{cwd}/workflow.yml".write(source)?
+  let found = findings(root, cwd, ["workflow.yml"], .Default)?
+  let observed = [MatrixFinding(id: row.id, line: row.line) for row in found]
+  let expected = [MatrixFinding(id: .InvalidExpression, line: 14), MatrixFinding(id: .UndefinedProperty, line: 20),
+    MatrixFinding(id: .InvalidMatrix, line: 25), MatrixFinding(id: .InvalidMatrix, line: 26),
+    MatrixFinding(id: .ExpressionSyntax, line: 32)]
+  if observed != expected { return Err(CheckError.MatrixContract(observed)) }
+  print "workflow-lint matrix: dynamic include, static keys, invalid lists and expressions"
+  Ok()
+}
+
 proc parity(root: Path) -> Result[Unit, Error] {
   let fixtures = fp"{root}/tools/workflow-lint"
   let folder = fs.tempdir()?
@@ -362,6 +414,7 @@ proc parity(root: Path) -> Result[Unit, Error] {
   cli_contract(root, folder)?
   lock_contract(root, folder)?
   injection_contract(root, folder)?
+  matrix_contract(root, folder)?
   let kinds = [entry.kind for entry in exceptions] |> sort-by { f"{.}" } |> unique-by .
   let counts = [f"{kind}={[entry for entry in exceptions if entry.kind == kind].len()}" for kind in kinds].join(separator: ", ")
   print f"workflow-lint strict corpus parity: {files.len()} files, {baseline.len()} frozen findings, {actual.len()} workflow-lint findings, {paths.len()} divergences ({counts})"
@@ -425,6 +478,7 @@ pure describe_error(problem: Error) -> Str {
       let seen = observed.join(separator: ", ")
       f"template-injection: {case}: observed [{seen}]"
     }
+    CheckError.MatrixContract {observed} => f"matrix contract: observed {(json.encode(observed) ?? "encoding failed")}"
     else => problem.message
   }
 }

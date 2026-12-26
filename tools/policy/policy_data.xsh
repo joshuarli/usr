@@ -5,7 +5,7 @@ export enum Switch: Str {
   Claude = "claude", Codex = "codex", Pi = "pi", OpenCode = "opencode", OpenCodeGo = "opencode-go", Devin = "devin",
   Antigravity = "antigravity", Copilot = "copilot", Fx = "fx", Grok = "grok", Muse = "muse", DeepSeek = "deepseek", OpenRouter = "openrouter",
   Xfx = "xfx",
-  SubagentBridge = "subagent-bridge", DevinFree = "devin-free", FxWorker = "fx-worker",
+  SubagentBridge = "subagent-bridge", DevinFree = "devin-free", FxWorker = "fx-worker", XfxWorker = "xfx-worker",
   CodexBridgeWorker = "codex-bridge-worker", VercelTokenPass = "vercel-token-pass"
 }
 
@@ -17,6 +17,9 @@ export enum PiProvider: Str { GoProvider = "opencode-go", OpenRouterProvider = "
 
 ## A provider that FX reaches: the OpenCode Go connection, or its built-in Vercel AI Gateway provider.
 export enum FxProvider: Str { FxGo = "opencode-go", FxGateway = "gateway" }
+
+## The provider an XFX worker reaches: the OpenCode Go connection.
+export enum XfxProvider: Str { XfxGo = "opencode-go" }
 
 ## The model class an Antigravity custom agent may select.
 export enum Selector: Str { Flash = "flash", Pro = "pro" }
@@ -40,12 +43,14 @@ export type AgentPin = {name: Str, model: Str, effort: Effort}
 export type PiPin = {providerID: PiProvider, id: Str, variant: Effort}
 ## An FX worker pin and the only FX release that may run it.
 export type FxPin = {provider: FxProvider, model: Str, effort: Effort, runtimeVersion: Str}
+## An opt-in XFX worker pin and the only XFX release that may run it.
+export type XfxPin = {provider: XfxProvider, model: Str, effort: Effort, runtimeVersion: Str}
 
 ## One admitted route for bridge work.
-export enum Route { CodexRoute(ModelPin), PiRoute(PiPin), FxRoute(FxPin) }
+export enum Route { CodexRoute(ModelPin), PiRoute(PiPin), FxRoute(FxPin), XfxRoute(XfxPin) }
 
-## The ordered admission plan of a tier that may use every executor. The FX gateway route follows the FX OpenCode Go route.
-export type LadderPlan = {pi: List[PiPin], codex: ModelPin, fx: FxPin, fxGateway: FxPin, terminal: PiPin}
+## The ordered admission plan of a tier that may use every executor. The FX gateway route follows the FX OpenCode Go route, and the opt-in XFX route comes first.
+export type LadderPlan = {pi: List[PiPin], codex: ModelPin, fx: FxPin, fxGateway: FxPin, xfx: XfxPin, terminal: PiPin}
 ## The ordered admission plan of a tier that only Pi runs.
 export type PiOnlyPlan = {pi: List[PiPin], terminal: PiPin}
 ## The admission plan of one bridge tier. Its terminal route is paid and comes after every included route.
@@ -85,6 +90,8 @@ export type FxPins = {
 export type FxTarget = {binarySha256: Str, shell: Str}
 ## The FX worker runtime. Gateway pins spend the Vercel Token Pass subscription, never metered Gateway credits.
 export type FxWorkerPins = {runtimeVersion: Str, targets: Map[FxTarget], tiers: Map[FxPin], gatewayTiers: Map[FxPin]}
+## The opt-in XFX worker runtime and its tier pins.
+export type XfxWorkerPins = {runtimeVersion: Str, tiers: Map[XfxPin]}
 ## The lower tiers' native fallback models.
 export type NativeFallback = {tiers: List[Str], claudeModels: Map[Str], codexModels: Map[Str], codexEfforts: Map[Effort]}
 ## One Antigravity native agent.
@@ -95,7 +102,7 @@ export type AntigravityPins = {
 }
 ## Every pin that does not depend on a switch.
 export type Pins = {
-  tiers: List[Str], nativePi: NativePi, opencode: OpenCodePins, fx: FxPins, fxWorker: FxWorkerPins, devinNative: Map[AgentPin],
+  tiers: List[Str], nativePi: NativePi, opencode: OpenCodePins, fx: FxPins, fxWorker: FxWorkerPins, xfxWorker: XfxWorkerPins, devinNative: Map[AgentPin],
   copilotNative: Map[AgentPin], codexNative: Map[ModelPin], nativeFallback: NativeFallback, claudeNative: Map[ModelPin],
   antigravityDirect: AntigravityPins, bannedModels: List[Str]
 }
@@ -110,7 +117,7 @@ export error SwitchError = Invalid
 ## The switches that are harnesses, in display order.
 export const HARNESSES: List[Switch] = [Claude, Codex, Pi, OpenCode, OpenCodeGo, Devin, Antigravity, Copilot, Fx, Grok, Muse, DeepSeek, OpenRouter, Xfx]
 ## Every switch.
-export const SWITCHES: List[Switch] = [@HARNESSES, SubagentBridge, DevinFree, FxWorker, CodexBridgeWorker, VercelTokenPass]
+export const SWITCHES: List[Switch] = [@HARNESSES, SubagentBridge, DevinFree, FxWorker, XfxWorker, CodexBridgeWorker, VercelTokenPass]
 
 ## The bridge tiers, weakest first.
 export const TIERS = ["scout", "mechanic", "worker", "expert"]
@@ -192,6 +199,8 @@ const CODEX_NATIVE: Map[ModelPin] = {
 
 ## The FX release that may start or resume bridge work.
 export const FX_WORKER_RUNTIME_VERSION = "0.0.21"
+## The XFX release that may start bridge work on the opt-in XFX route.
+export const XFX_WORKER_RUNTIME_VERSION = "0.0.21"
 const FX_TARGETS: Map[FxTarget] = {
   "darwin-arm64": FxTarget(binarySha256: "dd461d7fc59a1bb9c5ce2be2c2da88ded36b106a4bdcb491d6a39305dfb67597", shell: "/bin/sh"),
   "linux-arm64": FxTarget(binarySha256: "b4498250ac69aca70e6cecc450cb261e789aaaaf7903def1add8c3458dd2706e", shell: "/bin/bash"),
@@ -324,11 +333,17 @@ export pure fx_worker_enabled(switches: List[SwitchState]) -> Bool {
   on(switches, Fx) and on(switches, OpenCodeGo) and on(switches, FxWorker)
 }
 
+## Whether new bridge work may go to XFX under these switches.
+export pure xfx_worker_enabled(switches: List[SwitchState]) -> Bool {
+  on(switches, Xfx) and on(switches, OpenCodeGo) and on(switches, XfxWorker)
+}
+
 pure route_enabled(route: Route, switches: List[SwitchState]) -> Bool {
   match route {
     CodexRoute(_) => on(switches, Codex) and on(switches, CodexBridgeWorker)
     PiRoute(pin) => pi_provider_enabled(pin.providerID, switches)
     FxRoute(pin) => fx_worker_enabled(switches) and (pin.provider != .FxGateway or on(switches, VercelTokenPass))
+    XfxRoute(_) => xfx_worker_enabled(switches)
   }
 }
 
@@ -337,7 +352,7 @@ export pure plan_of(tier: Str) -> AdmissionPlan {
   let pi = [GO_TIER_MODELS[tier], TOKEN_PASS_TIER_MODELS[tier]]
   let terminal = OPENROUTER_TIER_MODELS[tier]
   if tier in CODEX_TIER_MODELS {
-    CodexLast(LadderPlan(pi:, codex: CODEX_TIER_MODELS[tier], fx: fx_pin(tier), fxGateway: fx_gateway_pin(tier), terminal:))
+    CodexLast(LadderPlan(pi:, codex: CODEX_TIER_MODELS[tier], fx: fx_pin(tier), fxGateway: fx_gateway_pin(tier), xfx: xfx_pin(tier), terminal:))
   } else {
     PiOnly(PiOnlyPlan(pi:, terminal:))
   }
@@ -348,7 +363,9 @@ export pure routes_of(plan: AdmissionPlan, switches: List[SwitchState]) -> List[
   return [] when !on(switches, SubagentBridge)
   let ordered = match plan {
     PiOnly(only) => [PiRoute(pin) for pin in [@only.pi, only.terminal]]
-    CodexLast(ladder) => if fx_worker_enabled(switches) {
+    CodexLast(ladder) => if xfx_worker_enabled(switches) {
+      [XfxRoute(ladder.xfx), FxRoute(ladder.fx), FxRoute(ladder.fxGateway), CodexRoute(ladder.codex), @[PiRoute(pin) for pin in [@ladder.pi, ladder.terminal]]]
+    } else if fx_worker_enabled(switches) {
       [FxRoute(ladder.fx), FxRoute(ladder.fxGateway), CodexRoute(ladder.codex), @[PiRoute(pin) for pin in [@ladder.pi, ladder.terminal]]]
     } else {
       [@[PiRoute(pin) for pin in ladder.pi], CodexRoute(ladder.codex), PiRoute(ladder.terminal)]
@@ -364,6 +381,11 @@ pure fx_pin(tier: Str) -> FxPin {
 
 pure fx_gateway_pin(tier: Str) -> FxPin {
   {...fx_pin(tier), provider: FxGateway, model: TOKEN_PASS_TIER_MODELS[tier].id}
+}
+
+pure xfx_pin(tier: Str) -> XfxPin {
+  let pin = GO_TIER_MODELS[tier]
+  XfxPin(provider: XfxGo, model: pin.id, effort: pin.variant, runtimeVersion: XFX_WORKER_RUNTIME_VERSION)
 }
 
 pure fx_tools(tier: Str) -> List[Str] {
@@ -415,6 +437,7 @@ export pure pins() -> Pins {
       openRouter: FxOpenRouter(false, "FX profiles cannot select a provider connection: their model and effort use the session provider, so OpenRouter profiles cannot coexist with the OpenCode Go main provider. All five OpenRouter constraints (zdr, data_collection, require_parameters, allow_fallbacks, max_price) are expressible in a custom connection's request fragment, but that fragment applies only to the configured connection and does not bind a profile to OpenRouter. FX also has no fail-closed ZDR endpoint or key-budget admission preflight."),
     ),
     fxWorker: FxWorkerPins(runtimeVersion: FX_WORKER_RUNTIME_VERSION, targets: FX_TARGETS, tiers: {tier: fx_pin(tier) for tier in ladder}, gatewayTiers: {tier: fx_gateway_pin(tier) for tier in ladder}),
+    xfxWorker: XfxWorkerPins(runtimeVersion: XFX_WORKER_RUNTIME_VERSION, tiers: {tier: xfx_pin(tier) for tier in ladder}),
     devinNative: DEVIN_NATIVE, copilotNative: COPILOT_NATIVE, codexNative: CODEX_NATIVE,
     nativeFallback: NativeFallback(
       tiers: role_order(ladder),

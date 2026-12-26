@@ -55,10 +55,12 @@ Closing a ticket also removes it from the Blocked by fields of this backlog. Whe
 
 Check also fails on a malformed Blocked by field, a closed or unknown blocker, and a cycle through this backlog, including one that passes through another repository's backlog. It reads other checkouts only for `OWNER/REPO:ID` blockers.
 
+Plain text and fenced examples after a ticket’s fields belong to that ticket until the next ticket or a level-one or level-two heading outside a fence. Formatting and priority changes move that body with its ticket. Explicit inter-ticket sections remain in their original slots; a final explicit section remains the footer, including when tickets are added or closed. Bare terminal prose belongs to the last ticket: give a standalone footer its own `##` heading to keep it at the end. Closing a ticket retains its non-field text in the preceding gap (or preamble if it was first).
+
 Changes use a lock covering the read–modify–write transaction and an atomic replacement in the backlog directory. Git checkouts keep the lock in their worktree-specific Git directory; other directories use `.todo.lock`. The lock serializes cooperating processes in one checkout, not different worktrees. A single integrator owns cross-worktree changes. The tool preserves text outside ticket fields and retains unchanged ticket text; every write collapses runs of blank lines to one, and formatting orders tickets by priority and ID. It does not commit changes or determine whether work is complete.
 
 ## Launcher and checks
 
-`sh sync links` links the base-layer [todo launcher](../../dotfiles/base/.local/bin/todo) into `~/.local/bin`. The launcher uses the dotfiles checkout’s pinned XSH runtime. [tools/todo/run.sh](run.sh) resolves to the same launcher for use from the checkout.
+`sh sync links` links the base-layer [todo launcher](../../dotfiles/base/.local/bin/todo) into `~/.local/bin`. The launcher uses the dotfiles checkout’s pinned XSH runtime. [tools/todo/run.sh](run.sh) invokes the same launcher for use from the checkout, directly or with `sh`.
 
 Run `TMPDIR="$PWD/.work/tmp" sh tools/todo/tests/parity.sh` from the checkout root to replay the recorded CLI outputs and file changes and verify concurrent ticket allocation. The benchmark’s `todo-list`, `todo-check`, and `todo-add` workloads also use the base-layer launcher.

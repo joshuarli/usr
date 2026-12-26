@@ -125,10 +125,57 @@ proc concurrent(sample: Concurrent, launcher: Path, scratch: Path) -> Result[Uni
   Ok()
 }
 
+proc attachment_ticket(id: Str, priority: Str, title: Str, acceptance: Bool = false) -> Str {
+  f"### {id} · {priority} · {title}\n\n- **Area:** Test\n- **Where:** Fixture\n- **Problem:** Example\n- **Recommendation:** Preserve it\n" +
+    (if acceptance { "- **Acceptance:** It passes.\n" } else { "" }) +
+    "- **Fix with:** none\n- **Effort:** S\n"
+}
+
+proc check_attachment_change(launcher: Path, directory: Path, words: List[Str], request: Str, expected: Str) -> Result[Unit, Error] {
+  let input = fp"{directory}/stdin"
+  input.write(request)?
+  cd (directory) {
+    let result = run.capture --text $launcher @words < $input
+    if !result.status.exited_with(0) { return Err(ParityError.Mismatch(f"attachment {words.join(separator: " ")}: {result.stderr}")) }
+    let actual = fp"{directory}/TODO.md".read_text()?
+    if actual != expected { return Err(ParityError.Mismatch(f"attachment {words.join(separator: " ")}: expected ticket bodies to retain their IDs\n{actual}")) }
+    let check = run.capture --text $launcher check --json
+    if !check.status.exited_with(0) { return Err(ParityError.Mismatch(f"attachment check: {check.stdout}{check.stderr}")) }
+  }
+  Ok()
+}
+
+proc attachments(launcher: Path, scratch: Path) -> Result[Unit, Error] {
+  let temp = fs.tempdir_in(scratch)?
+  let directory = temp.host_path()?.resolve()?
+  let head = "Prefix: ABC\nNext: 3\n\nPreamble.\n\n"
+  let next = head.replace("Next: 3", with: "Next: 4")
+  let a = attachment_ticket("ABC-1", "P4", "First")
+  let b = attachment_ticket("ABC-2", "P1", "Second")
+  let c = attachment_ticket("ABC-3", "P0", "New", acceptance: true)
+  let a_edited = attachment_ticket("ABC-1", "P0", "First")
+  let a_gap = "\nProse for ABC-1.\n\n```text\n## Inside the example, not a section\nEXAMPLE_FOR_ABC_1\n```\n\n"
+  let b_gap = "\nEXAMPLE_FOR_ABC_2\n\n"
+  let footer = "## Footer\n\nFooter note.\n"
+  fp"{directory}/TODO.md".write(head + a + a_gap + b + b_gap + footer)?
+  let sorted = head + b + b_gap + a + a_gap + footer
+  check_attachment_change(launcher, directory, ["fmt"], "", sorted)?
+  check_attachment_change(launcher, directory, ["fmt"], "", sorted)?
+  let added = next + c + "\n" + b + b_gap + a + a_gap + footer
+  let request = json.encode({priority: "P0", title: "New", area: "Test", where: "Fixture", problem: "Example", recommendation: "Preserve it", acceptance: "It passes.", fix_with: "none", effort: "S"})?
+  check_attachment_change(launcher, directory, ["add", "--json", "-"], request, added)?
+  check_attachment_change(launcher, directory, ["edit", "ABC-1", "--json", "-"], "{\"priority\":\"P0\"}", next + a_edited + a_gap + c + "\n" + b + b_gap + footer)?
+  check_attachment_change(launcher, directory, ["close", "ABC-3"], "", next + a_edited + a_gap + b + b_gap + footer)?
+  check_attachment_change(launcher, directory, ["close", "ABC-1"], "", next + a_gap.byte_slice(1) + b + b_gap + footer)?
+  print "todo attachments: exact sort, add, edit, close, footer and fenced-heading controls"
+  Ok()
+}
+
 proc main() -> Result[Unit, Error] {
   let root = Path(args[0])
   let launcher = Path(args[1])
   let scratch = Path(env.get("TMPDIR")?).resolve()?
+  attachments(launcher, scratch)?
   let corpus = json.read(fp"{root}/tools/todo/tests/fixtures/replay.json")?.require(Corpus)?
   var failures = 0
   let results = corpus.cases |> par-map(jobs: 4) { |sample|

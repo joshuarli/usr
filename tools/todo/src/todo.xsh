@@ -7,6 +7,7 @@ use workspace
 
 type Input = {keys: List[Str], values: Map[Str], remove_design: Bool}
 type Order = {priority: Str, number: Str, ticket: backlog.Ticket}
+type Gap = {attachment: Str, spacing: Str, section: Str}
 
 proc invalid(message: Str) -> Error {
   backlog.TodoError.Invalid(message)
@@ -95,10 +96,53 @@ proc with_edits(ticket: backlog.Ticket, input: Input) -> Result[backlog.Ticket, 
   rendered(backlog.Ticket(id: ticket.id, values: values, keys: keys, blockers: ticket.blockers, raw: "", gap: ticket.gap))
 }
 
-proc save(location: Path, head: Str, tickets: List[backlog.Ticket]) -> Result[Unit, Error] {
-  let gaps = [ticket.gap for ticket in tickets]
+# A ticket heading owns its body through the next ticket or explicit H1/H2
+# section. Section headings inside fenced examples are ordinary content.
+proc gap_parts(gap: Str) -> Result[Gap, Error] {
+  let boundaries = regex.compile("(?m)^ {0,3}(?:`{3,}|~{3,}|#{1,2}[ \t]+)[^\n]*")?
+  let fences = regex.compile("^ {0,3}(`{3,}|~{3,})(.*)$")?
+  var fence = ""
+  var section_start = gap.byte_len()
+  for found in boundaries.find(gap) {
+    let delimiter = fences.captures(found.text)
+    if !delimiter.is_empty() {
+      let marker = delimiter[1]
+      if fence == "" {
+        fence = marker
+      } else if marker.starts_with(fence) and delimiter[2].trim() == "" {
+        fence = ""
+      }
+    } else if fence == "" {
+      section_start = found.start
+      break
+    }
+  }
+  let body = gap.byte_slice(0, section_start)
+  let section = gap.byte_slice(section_start)
+  if body.trim() == "" { return Ok(Gap(attachment: "", spacing: body, section:)) }
+  # Keep one newline with a nonempty body; the other blank lines belong to
+  # the original slot, not the ticket. A terminal body may lack a newline.
+  let trailing = regex.compile("(?:\n[ \t]*)+\\z")?.find(body)
+  let end = if trailing.is_empty() { body.byte_len() } else { trailing[0].start + 1 }
+  Ok(Gap(attachment: body.byte_slice(0, end), spacing: body.byte_slice(end), section:))
+}
+
+proc save(location: Path, head: Str, tickets: List[backlog.Ticket], footer: Str) -> Result[Unit, Error] {
+  let gaps = [gap_parts(ticket.gap)? for ticket in tickets]
+  var attachments: Map[Str] = {}
+  for i in range(0, tickets.len()) {
+    attachments = attachments.set(tickets[i].id, gaps[i].attachment)
+  }
   let ordered = sorted(tickets)?
-  let text = head + [ordered[i].raw + gaps[i] for i in range(0, ordered.len())].join(separator: "")
+  let parts = collect {
+    for i in range(0, ordered.len()) {
+      let attachment = attachments.get(ordered[i].id)?
+      let slot = gaps[i].spacing + gaps[i].section
+      let separator = if attachment != "" and !attachment.ends_with("\n") and !slot.starts_with("\n") and (i + 1 < ordered.len() or slot != "" or footer != "") { "\n" } else { "" }
+      yield ordered[i].raw + attachment + separator + slot
+    }
+  }
+  let text = head + parts.join(separator: "") + footer
   let normalized = regex.compile("\n[ \t]*(?:\n[ \t]*)+")?.replace(text, with: "\n\n")
   let mode = fs.stat(location, follow_symlinks: true)?.mode.bit_and(4095)
   let directory = fs.open_root(location.dirname())?
@@ -113,8 +157,17 @@ proc require_id(options: arguments.Options) -> Result[Str, Error] {
 proc update(location: Path, data: backlog.Backlog, options: arguments.Options, stdin: List[sync_json_text.Token]) -> Result[Int, Error] {
   var head = data.head
   var tickets = data.tickets
+  # A final explicit section is a footer, not an attachment or a slot that
+  # moves into the ticket list when a record is added or closed.
+  var footer = ""
+  if !tickets.is_empty() {
+    let last = tickets.len() - 1
+    let parts = gap_parts(tickets[last].gap)?
+    footer = parts.section
+    tickets[last] = with_gap(tickets[last], parts.attachment + parts.spacing)
+  }
   if options.command == "fmt" {
-    save(location, head, tickets)?
+    save(location, head, tickets, footer)?
     return Ok(0)
   }
   if options.command == "add" {
@@ -129,7 +182,7 @@ proc update(location: Path, data: backlog.Backlog, options: arguments.Options, s
         tickets[last] = with_gap(tickets[last], tickets[last].gap + "\n")
       }
     }
-    save(location, head, tickets + [record])?
+    save(location, head, tickets + [record], footer)?
     print (output.ticket(record)?)
     return Ok(0)
   }
@@ -152,7 +205,7 @@ proc update(location: Path, data: backlog.Backlog, options: arguments.Options, s
         tickets[i] = with_blockers(tickets[i], [blocker for blocker in tickets[i].blockers if blocker != id])?
       }
     }
-    save(location, head, tickets)?
+    save(location, head, tickets, footer)?
     if !dependents.is_empty() {
       let local = blockers.local_source(location, data, tickets)
       let unblocked = [output.quote(ticket.id)? for ticket in tickets if ticket.id in dependents and blockers.ready(local, ticket)?]
@@ -183,7 +236,7 @@ proc update(location: Path, data: backlog.Backlog, options: arguments.Options, s
     record = with_edits(record, validate(stdin, true)?)?
   }
   tickets[index] = record
-  save(location, head, tickets)?
+  save(location, head, tickets, footer)?
   print (output.ticket(record)?)
   Ok(0)
 }

@@ -10,7 +10,7 @@ const ENDED = ["succeeded", "failed", "turn_limit", "cancelled", "canceled", "in
 export proc release_ended(session: session_record.Session, state: Str, directory: Path) {
   return when state not in ENDED
   match session.execution {
-    session_record.Process(ran) => { return when session.target.executor == .Fx and !fx_run.quiescent(ran) }
+    session_record.Process(ran) => { return when (session.target.executor == session_record.Fx or session.target.executor == session_record.Xfx) and !fx_run.quiescent(ran) }
     else => ()
   }
   let _ = worktree_lease.release(directory, session.cwd, session.id) ?? false

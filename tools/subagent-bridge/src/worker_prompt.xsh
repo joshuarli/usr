@@ -29,6 +29,7 @@ export pure text(job: worker_record.Job) -> Str {
       "A nested child may not delegate again; never launch a new subagent-bridge CLI/MCP session yourself.",
     ]
     session_record.Fx => []
+    session_record.Xfx => []
     session_record.Codex => if scout {
       ["Use bridge_scout tools to inspect the actual files. Never claim a shell command ran; report only tool output you observed.",
        "You are a leaf worker: do not spawn subagents."]

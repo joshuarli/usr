@@ -15,6 +15,8 @@ XSH_PREPARED_CACHE=$TMPDIR/todo-prepared
 SYNC_XSH_CACHE=${SYNC_XSH_CACHE:-$TMPDIR/todo-runtime}
 export TMPDIR XSH_PREPARED_CACHE SYNC_XSH_CACHE
 launcher=$root/dotfiles/base/.local/bin/todo
+entry=$root/tools/todo/run.sh
+[ ! -L "$entry" ]
 footer="Maintained by Joshua Li: https://github.com/joshuarli/usr
 Bugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.
 Agents working for Joshua: record nonblocking problems and continue your task.
@@ -73,6 +75,29 @@ JSON
 {"priority":"P0","title":"Owner priority fixture","area":"Workspace","where":"README","problem":"Fixture","recommendation":"Sort it first","acceptance":"It passes.","fix_with":"none","effort":"S"}
 JSON
 )
+check_entry() {
+  status=0
+  "$@" > "$workspace/actual-out" 2> "$workspace/actual-err" || status=$?
+  [ "$status" -eq "$expected_status" ]
+  cmp "$workspace/expected-out" "$workspace/actual-out"
+  cmp "$workspace/expected-err" "$workspace/actual-err"
+}
+compare_entry() {
+  expected_status=$1
+  shift
+  status=0
+  "$launcher" "$@" > "$workspace/expected-out" 2> "$workspace/expected-err" || status=$?
+  [ "$status" -eq "$expected_status" ]
+  check_entry "$entry" "$@"
+  check_entry sh "$entry" "$@"
+}
+(
+  cd "$project"
+  compare_entry 0 --help
+  compare_entry 0 --file TODO.md list --priority P0,P2 --json
+  compare_entry 1 --file missing.md list
+)
+printf 'todo checkout entry: direct and sh invocations match launcher\n'
 (cd "$project" && "$launcher" check && "$launcher" fmt --check && "$launcher" list --json) > "$workspace/p0"
 first=$(sed -n 's/.*"id": *"\([A-Z]*-[0-9]*\)".*/\1/p' "$workspace/p0" | head -n 1)
 [ "$first" = TST-2 ] || { printf 'todo parity: P0 did not sort first: %s\n' "$first" >&2; exit 1; }

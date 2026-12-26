@@ -112,6 +112,10 @@ pure check_routes(policy: data.Policy) -> Result[Unit, Error] {
           model(pin.model, policy.pins)
           identifier(pin.runtimeVersion)
         }
+        data.XfxRoute(pin) => {
+          model(pin.model, policy.pins)
+          identifier(pin.runtimeVersion)
+        }
       }
     }
   }

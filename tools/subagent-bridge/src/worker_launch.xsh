@@ -3,6 +3,7 @@
 use codex_worker
 use fx_worker
 use host_admission as admission
+use xfx_worker
 use lane_git
 use pi_run
 use pi_worker
@@ -20,9 +21,13 @@ pure fx_request(job: worker_record.Job, target: session_record.Target, prompt: S
   fx_worker.Request(directory: fp"{job.session.cwd}", logs: job.directory, prompt:, target:, read_only: read_only(job), resume: token, planned:)
 }
 
+pure xfx_request(job: worker_record.Job, target: session_record.Target, prompt: Str, token: Str?, planned: admission.Planned?) -> xfx_worker.Request {
+  xfx_worker.Request(directory: fp"{job.session.cwd}", logs: job.directory, prompt:, target:, read_only: read_only(job), resume: token, planned:)
+}
+
 ## Whether a failure proves that no worker started.
 export pure nothing_started(failure: Error) -> Bool {
-  failure is admission.AdmissionError or failure is codex_worker.CodexError or failure is fx_worker.FxError
+  failure is admission.AdmissionError or failure is codex_worker.CodexError or failure is fx_worker.FxError or failure is xfx_worker.XfxError
 }
 
 # TOKEN names the native session to continue. Until DEADLINE the turn waits for room on the host.
@@ -30,6 +35,8 @@ proc turn(job: worker_record.Job, target: session_record.Target, prompt: Str, to
   loop {
     let ran = if target.executor == .Fx {
       fx_worker.start(fx_request(job, target, prompt, token, planned))
+    } else if target.executor == .Xfx {
+      xfx_worker.start(xfx_request(job, target, prompt, token, planned))
     } else {
       codex_worker.start(codex_worker.Request(directory: fp"{job.session.cwd}", logs: job.directory, prompt:, model: target.model, effort: target.effort,
                                               read_only: read_only(job), resume: token, planned:))
@@ -70,6 +77,7 @@ export proc check_again(job: worker_record.Job, token: Str) -> Result[Unit, Erro
   match session.target.executor {
     session_record.Pi => pi_worker.preflight_resume(session.cwd, token, session.target)
     session_record.Fx => fx_worker.preflight_resume(fx_request(job, session.target, "", token, null))
+    session_record.Xfx => xfx_worker.preflight_resume(xfx_request(job, session.target, "", token, null))
     session_record.Codex => Ok()
   }
 }
@@ -100,6 +108,25 @@ export proc again(job: worker_record.Job, token: Str, lead: Str, note: Str, memb
       if failure is admission.AdmissionError {
         let _ = worker_record.save(job)?
         if !held { let _ = worktree_lease.release(job.directory, job.session.cwd, job.session.id)? }
+      }
+      Err(failure)
+    }
+  }
+}
+
+## Starts a fresh native session for a settled job on TARGET, with LEAD and NOTE after its usual prompt. A launch refused by host admission restores the record and the lease.
+export proc refresh(job: worker_record.Job, target: session_record.Target, lead: Str, note: Str, members: Map[Any], deadline: Int?) -> Result[worker_record.Job, Error] {
+  let session = job.session
+  let held = worktree_lease.holder(job.directory, session.cwd)? == session.id
+  worktree_lease.ensure(job.directory, session.cwd, session.id)?
+  let next = worker_record.save(worker_record.moving(job, target, members: members.set("cancel_requested", null))?)?
+  let prompt = f"{worker_prompt.text(next)}\n{lead}{note}"
+  match turn(next, target, prompt, null, null, deadline) {
+    Ok(ran) => worker_record.save(worker_record.on_process(next, target, ran)?)
+    Err(failure) => {
+      if failure is admission.AdmissionError {
+        let _ = worker_record.save(job)?
+        if !held { let _ = worktree_lease.release(job.directory, session.cwd, session.id)? }
       }
       Err(failure)
     }

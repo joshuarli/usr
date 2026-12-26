@@ -68,7 +68,8 @@ type Definition = {target: Str, line: Int}
 export type Scan = {targets: List[links.Link], missing: List[links.Finding], unused: List[links.Finding], definition_lines: List[Int]}
 type View = {raw: List[Str], clean: List[Str]}
 
-pure split_lines(text: Str) -> List[Str] {
+## Split lines using the same boundaries as Markdown reference scanning.
+export pure split_lines(text: Str) -> List[Str] {
   var start = 0
   collect {
     for sep in LINE_END.find(text) {

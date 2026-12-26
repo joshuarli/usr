@@ -98,6 +98,70 @@ strings and epoch seconds as pre-`8356123` compatibility, when the compact
 emitter wrote the session directory mtime in seconds; the same applies to
 `latest` and window comparisons.
 
+## XFX worker contract (opt-in)
+
+`xfx-worker` is an opt-in bridge route, off by default: `harnesses.json` keeps
+`xfx: false` and `xfx-worker: false`. With `subagent-bridge`, `xfx`,
+`opencode-go` and `xfx-worker` enabled, an XFX route comes first on `scout`,
+`mechanic` and `worker`; `expert` stays Pi-only. With the switches off, the
+incumbent FX/Pi ladder is unchanged.
+
+A worker is `xfx acp` over stdio, launched by `fx_acp_supervisor.xsh` from the
+sync-managed `~/.local/bin/xfx` launcher selecting the pinned payload under
+`~/.local/share/buildlib/cache/xfx/<sha256>`. The trusted-side loopback
+provider proxy (`xfx_provider_proxy.xsh`) is the only holder of the OpenCode Go
+token: it runs `data.pins().fx.authCommand`, keeps the token in memory, and
+forwards streaming `POST /v1/chat/completions` to `data.pins().fx.baseUrl`
+with `Authorization: Bearer` and the command's `x-opencode-session` header.
+Worker settings (`settings.json`, mode 0600) name only the loopback
+`http://127.0.0.1:<port>/v1` connection with `openai-chat-completions` and
+`auth: {type: "none"}`; the token never enters the job record, settings,
+worker environment or session files. The proxy rejects non-POST and
+non-stream requests and other models, rejects upstream responses that are not
+event streams, and relays a non-200 upstream status so the worker fails.
+Writers get `read_file`, `write_file`, `edit_file` and `shell` with shell
+prompts answered by the supervisor; scouts get `read_file` only and deny shell
+and edit. No FX-only hook trust step runs for XFX.
+
+Resume tokens are `xfx:0.0.21:<base64url>` and bind the worktree, native
+session, provider/model/effort, pin and saved settings; resume normalizes the
+loopback port, refuses any other settings change, and rewrites settings to the
+new proxy port. `xfx acp` speaks ACP over stdio. After a hard kill mid-turn
+(`turn_pending` or `effect_pending`), ACP `session/resume` calls XFX recovery:
+it appends `turn_interrupted`, abandons the pending turn from the committed
+prefix, and never replays the abandoned prompt or pending effects.
+`xfx observe --json --session <id>` reports a `lifecycle` entry with
+`kind: "interrupted"`; the resumed turn then runs and commits normally.
+Rollback is disabling the `xfx-worker` switch (or `xfx`) in `harnesses.json`:
+new XFX admissions stop while the incumbent FX/Pi ladder is unchanged, and
+admitted XFX sessions stay continuable while `xfx` and `opencode-go` remain
+enabled. Production defaults stay off.
+
+`worker_rollback CWD SESSION_ID FEEDBACK_FILE` (parent only) rolls a settled
+session back to its admitted incumbent FX route: it requires the session
+settled and in scope, increments `attempts` within `attempt_limit` plus
+extensions, records `route_switches` with the previous native session id when
+the pilot's `.native.json` exists, and starts a fresh FX native session in the
+same worktree, lease and session record. Its gate is the incumbent FX route
+(`fx` and `opencode-go` enabled, pinned binary available), so it still works
+with `xfx-worker: false` or `xfx: false`; disabling `fx` refuses it.
+
+Verification: `sh dotfiles/xsh-test.sh xfx-worker` covers the fake-pinned
+route, proxy isolation, refusals, cancellation, crash resume and full bridge
+admission/resume. With the pinned `xfx-darwin-arm64.tar.xz` artifact
+(`release-bee4eb1…`, sha256
+`bcbea1688ee99967dc78e54f806f836b62cd86cb9479741ae35ea3b59fd0ee33`),
+`XFX_REAL_ARTIFACT=<archive> sh dotfiles/xsh-test.sh xfx-worker
+a-real-artifact-runs-and-recovers a-real-xfx-session-rolls-back-to-fx` passed
+end to end: real `xfx acp` outcome succeeded with receipt `termination:
+verified` and proxy token isolation, clean `xfx observe --json`, then SIGKILL
+of the `xfx acp` child mid-turn, `observe` `lifecycle` `interrupted`, and a
+successful resume; the rollback case runs the pilot on the `Xfx` target and
+`worker_rollback` onto a fresh incumbent FX session in the same record.
+The D7 opt-in pilot evidence (bounded live-provider turn and the threadripper
+paired pilot) is in
+[`docs/verification/xfx-xd-d7-pilot-2026-12-26.md`](verification/xfx-xd-d7-pilot-2026-12-26.md).
+
 ## Copy-on-first-use migration boundary
 
 XFX's roadmap still lists the canonical XDG writer and copy-on-first-use

@@ -278,8 +278,8 @@ export proc quoted(value: Str?) -> Result[Str, Error] {
   json.encode(value)
 }
 
-## Whether the bridge and FX runtime switches allow this supervisor.
-export proc assert_enabled(root: Path) -> Result[Unit, Error] {
+## Whether the bridge and the worker runtime switches allow this supervisor. EXECUTOR names the runtime: `fx` or the opt-in `xfx`.
+export proc assert_enabled(root: Path, executor: Str = "fx") -> Result[Unit, Error] {
   bridge_access.require_parent()?
   let switches = data.parse_switches((root / "harnesses.json").read_text()?)?
   if !data.on(switches, .SubagentBridge) {
@@ -288,7 +288,13 @@ export proc assert_enabled(root: Path) -> Result[Unit, Error] {
   if (env.get_or("USR_DELEGATION", "") ?? "unreadable") == "native" {
     fail "USR_DELEGATION=native disables bridge delegation and provider probes; use native subagents"
   }
-  if !data.on(switches, .Fx) { fail "FX is disabled in harnesses.json" }
+  if executor == "xfx" {
+    if !data.on(switches, .Xfx) { fail "XFX is disabled in harnesses.json" }
+  } else if executor == "fx" {
+    if !data.on(switches, .Fx) { fail "FX is disabled in harnesses.json" }
+  } else {
+    fail "Unknown worker executor"
+  }
   if !data.on(switches, .OpenCodeGo) { fail "OpenCode Go is disabled in harnesses.json" }
   Ok()
 }

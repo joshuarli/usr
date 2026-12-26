@@ -6,7 +6,7 @@ use stdlib.git
 error HistoryError = Invalid(message: Str)
 const MAX_BYTES = 2 * 1024 * 1024
 
-type Blob = {oid: Str, size: Int}
+type Blob = {oid: Str, size: Int, regular: Bool}
 
 ## Historical tree paths and blob addresses, read lazily by blob ID.
 export type Tree = {base: Path, names: List[Str], blobs: Map[Blob]}
@@ -20,7 +20,7 @@ export proc open(base: Path, revision: Str) -> Result[Tree, Error] {
   var blobs: Map[Blob] = {}
   for entry in files {
     guard let size = sizes.get(entry.object_id) else { return Err(HistoryError.Invalid(f"missing Git blob {entry.object_id}")) }
-    blobs = blobs.set(entry.path, Blob(oid: entry.object_id, size: size))
+    blobs = blobs.set(entry.path, Blob(oid: entry.object_id, size: size, regular: entry.kind == .Blob))
   }
   Ok(Tree(base:, names: blobs.keys() |> sort(), blobs:))
 }
@@ -44,6 +44,13 @@ export proc blob_text(snapshot: Tree, entry: RelPath) -> Result[Str?, Error] {
   let limit = if blob.size < 8192 { blob.size } else { 8192 }
   if "\0" in found.byte_slice(0, length: limit) { return Ok(null) }
   Ok(found)
+}
+
+## Read a historical regular file without treating a symlink blob as content.
+export proc regular_blob_text(snapshot: Tree, entry: RelPath) -> Result[Str?, Error] {
+  let blob = snapshot.blobs.get(entry.display()) ?? { |_error| return Ok(null) }
+  return Ok(null) unless blob.regular
+  blob_text(snapshot, entry)
 }
 
 ## Old-tree destinations take precedence; the legacy command checks live

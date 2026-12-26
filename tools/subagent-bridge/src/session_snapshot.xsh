@@ -155,7 +155,7 @@ proc observe_pi(session: session_record.Session, id: Str, record: Path, context:
 }
 
 proc observe_process(session: session_record.Session, ran: process_table.Run, record: Path, context: Context) -> Observation {
-  let outcome = if session.target.executor == .Fx { fx_run.outcome(ran, session.target) } else { codex_run.outcome(ran) }
+  let outcome = if session.target.executor == session_record.Fx or session.target.executor == session_record.Xfx { fx_run.outcome(ran, session.target) } else { codex_run.outcome(ran) }
   let cancelled = session.cancel_requested and outcome.state in ["failed", "interrupted"]
   let error: Any = if cancelled {
     null
@@ -195,7 +195,7 @@ export pure cut_off(observation: Observation) -> Bool {
 ## Whether a run ended for want of its provider, so that another route may take over as long as the worktree is untouched.
 export pure can_fall_back(session: session_record.Session, observation: Observation) -> Bool {
   let error = shown(observation.error)
-  let laddered = session.plan.kind == "fx-fallback" or (session.plan.kind == "codex-last" and (session.target.executor != .Fx or session.plan.fx != null))
+  let laddered = session.plan.kind in ["fx-fallback", "xfx-fallback"] or (session.plan.kind == "codex-last" and (session.target.executor != .Fx or session.plan.fx != null))
   laddered and session.fallback_blocked == null and observation.state == "failed" and (cut_off(observation) or UNAVAILABLE.matches(error))
 }
 
@@ -228,6 +228,7 @@ pure continued_on(target: session_record.Target) -> Str {
   match target.executor {
     session_record.Codex => "Codex"
     session_record.Fx => "FX"
+    session_record.Xfx => "XFX"
     session_record.Pi => f"{provider_label(target)} via the Pi SDK"
   }
 }

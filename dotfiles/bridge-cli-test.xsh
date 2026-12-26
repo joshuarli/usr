@@ -83,7 +83,7 @@ proc every_command_reaches_the_lifecycle_once() -> Result[Unit, Error] {
   }
   let lines: Map[List[Str]] = {
     model_check: ["cwd", "tier"], start: ["cwd", "title", "tier", "scope", "brief"], status: ["cwd", "session_id"], resume: ["cwd", "session_id", "feedback"],
-    steer: ["cwd", "session_id", "note"], reply: ["cwd", "session_id", "question_id", "message"], handoff: ["cwd", "session_id"], cancel: ["cwd", "session_id"],
+    rollback: ["cwd", "session_id", "feedback"], steer: ["cwd", "session_id", "note"], reply: ["cwd", "session_id", "question_id", "message"], handoff: ["cwd", "session_id"], cancel: ["cwd", "session_id"],
   }
   for {key: name, value: fields} in lines {
     var expected: Map[Any] = {field: sample()[field] for field in fields}
@@ -126,6 +126,7 @@ proc malformed_arguments_are_refused() -> Result[Unit, Error] {
     Refusal(tool: "worker_start", given: with_member(start, "scope", scope()), message: "scouts are read-only"),
     Refusal(tool: "worker_start", given: with_member(start, "scope", with_member(scope(), "network", true)), message: "Unknown scope field: network"),
     Refusal(tool: "worker_status", given: with_member(status, "session_id", 7), message: "Invalid session_id"),
+    Refusal(tool: "worker_rollback", given: status, message: "Missing tool argument: feedback"),
     Refusal(tool: "worker_steer", given: with_member(status, "note", ""), message: "Invalid note"),
     Refusal(tool: "worker_cancel", given: with_member(status, "note", "n"), message: "Unknown tool argument: note"),
     Refusal(tool: "worker_none", given: status, message: "Unknown tool"),
@@ -170,8 +171,13 @@ proc descriptions_list_the_routes_in_order() -> Result[Unit, Error] {
   defer { config.write(kept)? }
   var switches = {key: true for {key} in json.decode(kept)?.require(Map[Any])?}
   switches["vercel-token-pass"] = false
+  switches["xfx-worker"] = false
   config.write(json.encode(switches)?)?
   xsh_test.has("every route", bridge(["--bridge-schemas"])?.out, "(scout: fx then codex then pi then pi; mechanic: fx then codex then pi then pi; worker: fx then codex then pi then pi; expert: pi then pi)")?
+  switches["xfx-worker"] = true
+  config.write(json.encode(switches)?)?
+  xsh_test.has("opt-in XFX", bridge(["--bridge-schemas"])?.out, "(scout: xfx then fx then codex then pi then pi; mechanic: xfx then fx then codex then pi then pi; worker: xfx then fx then codex then pi then pi; expert: pi then pi)")?
+  switches["xfx-worker"] = false
   switches["opencode-go"] = false
   config.write(json.encode(switches)?)?
   for argv in [["--bridge-schemas"], ["start", "--help"]] {

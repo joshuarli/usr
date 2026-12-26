@@ -16,6 +16,7 @@ export pure selection(target: session_record.Target) -> Map[Any] {
   match target.executor {
     session_record.Codex => {model: target.model, effort: target.effort}
     session_record.Fx => {provider: target.provider, model: target.model, effort: target.effort, runtimeVersion: target.runtime}
+    session_record.Xfx => {provider: target.provider, model: target.model, effort: target.effort, runtimeVersion: target.runtime}
     session_record.Pi => {providerID: target.provider, id: target.model, variant: target.effort}
   }
 }
@@ -82,7 +83,7 @@ export pure on_pi(job: Job, target: session_record.Target, id: Str) -> Result[Jo
 export proc save(job: Job) -> Result[Job, Error] {
   let ran = process_of(job)?
   var record = job.record
-  record["schema_version"] = if job.session.plan.kind in ["codex-last", "pi-only"] { 5 } else { 3 }
+  record["schema_version"] = if job.session.plan.kind in ["codex-last", "pi-only", "xfx-fallback"] { 5 } else { 3 }
   record["backend"] = session_record.backend(job.session)
   record = if ran == null { record.remove("command_run") } else { record.set("command_run", run_record(ran)) }
   let id = pi_id(job)

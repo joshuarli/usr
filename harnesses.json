@@ -12,6 +12,7 @@
   "copilot": true,
   "fx": true,
   "fx-worker": true,
+  "xfx-worker": false,
   "grok": true,
   "muse": true,
   "deepseek": false,
