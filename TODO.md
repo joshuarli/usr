@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 267
+Next: 268
 
 ### USR-183 · P2 · XSH sync has no clean live lifecycle on macOS arm64 or Linux arm64
 
@@ -125,6 +125,16 @@ Next: 267
 - **Problem:** `standards` refuses `--version`, and `agent-mail --version` prints no maintainer footer on a terminal. Every other usr command with options is fixed. These files are inputs of the pinned usr-hook release, so changing them fails the `usr-hook-release` check until a new release is cut and pinned.
 - **Recommendation:** With the next usr-hook release, call `version.sh` from the `standards` launcher as the other launchers do, add `--version` to its help and refresh its reference corpus, and add the footer to `agent-mail --version` when stdout is a terminal. Then add both names to `dotfiles/owned-version-test.xsh`.
 - **Acceptance:** `sh dotfiles/xsh-test.sh owned-version` covers both commands, and the `usr-hook-release` check passes with the new pin.
+- **Fix with:** none
+- **Effort:** S
+
+### USR-267 · P3 · Owner commands that create the journal together can lose an entry
+
+- **Area:** subagent-bridge · owner endpoint
+- **Where:** `append` in tools/subagent-bridge/src/json_record.xsh; `append` in tools/subagent-bridge/src/owner_endpoint.xsh
+- **Problem:** Both look for the journal and then create it. When two commands are the first of an owner, the second creation fails with "File exists" and that command is rejected. When the server creates it to journal a refusal while a command starts, it empties the file and the command's `admitted` entry is gone. A server that starts after a crash would then run that command again. Of 10 rounds with 16 writers at once, one lost an entry.
+- **Recommendation:** Create the file in one step that never touches an existing one, in one place for both.
+- **Acceptance:** A test holds every creator between the look and the creation; all commands are accepted and the journal keeps every entry.
 - **Fix with:** none
 - **Effort:** S
 
