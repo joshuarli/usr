@@ -553,6 +553,8 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("code-mode-admission", [CODE_MODE], ["sh", "tools/code-mode/tests/test.sh", "admission"], ["tools/code-mode/", @XSH_TEST], tmpdir: true),
     chk("code-mode-fx", [CODE_MODE], ["sh", "tools/code-mode/tests/test.sh", "fx"], ["tools/code-mode/", "tools/subagent-bridge/experiment/fx/pin.json", @XSH_TEST], tmpdir: true, xsh: true,
       needs: ["fx"]),
+    chk("code-mode-xfx", [CODE_MODE], ["sh", "tools/code-mode/tests/test.sh", "xfx"], ["tools/code-mode/", "tools/sync/xfx.pin.json", "tools/session/", @XSH_TEST], tmpdir: true, xsh: true,
+      note: "offline cases run always; XFX_REAL_ARTIFACT adds the pinned-artifact checks and four-arm replay"),
     chk("code-mode-probe", [CODE_MODE], ["sh", "tools/code-mode/tests/test.sh", "probe"], ["tools/code-mode/", @XSH_TEST], tmpdir: true),
     chk("code-mode-journey", [CODE_MODE], ["sh", "tools/code-mode/tests/test.sh", "journey"], ["tools/code-mode/", @XSH_TEST], tmpdir: true),
     chk("code-mode-lifecycle", [CODE_MODE], ["sh", "tools/code-mode/tests/test.sh", "lifecycle"], ["tools/code-mode/", @XSH_TEST], tmpdir: true),
