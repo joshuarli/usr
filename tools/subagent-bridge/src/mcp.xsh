@@ -33,6 +33,12 @@ const MCP_LINE_LIMIT = 100000
 const OWNER_LINE_LIMIT = 1000000
 const CHUNK = 65536
 const POLL_LIMIT = 64
+# A pipe that poll calls writable takes this much without waiting.
+const PIECE = 512
+# With this much waiting for the client, the server reads no more of its requests.
+const OUTPUT_LIMIT = 100000
+# How long a server that was told to end waits for the client to read the last replies.
+const LAST_REPLIES = 2000000000
 const TURN = 20ms
 const WAITING_LIMIT = 256
 # A running call takes three descriptors: its two files and the process. With every lane full, this many connections leave about 20 of
@@ -52,6 +58,9 @@ var owner_id = ""
 var serial = 0
 var input = b""
 var input_open = true
+# Replies that the client has not taken yet.
+var output = b""
+var leaving_at: Int? = null
 var overlong = false
 var stopping = false
 var refusing = false
@@ -63,27 +72,41 @@ var places: Map[Place] = {}
 var children: Map[Child] = {}
 var peers: Map[Peer] = {}
 
-# A client may close stderr and keep using the server.
+proc writable(fd: Int) -> Bool {
+  (unix.poll_fds([Watch(fd:, events: ["writable"])], timeout: 0ms) ?? []) != []
+}
+
+# A client may close stderr, or never read it, and keep using the server. What does not fit is dropped.
 proc complain(message: Str) {
-  let _ = io.write_stderr(PREFIX + message + "\n")
-  let _ = io.flush_stderr()
+  let text = bytes.from_text(PREFIX + message + "\n")
+  var at = 0
+  while at < text.len() and writable(2) {
+    at += unix.write_fd(2, text[at..][..PIECE]) ?? { |_| return }
+  }
 }
 
 # Without its client the server ends like after a signal, so running commands still get their receipts.
 proc send(id: Str, member: Str, value: Str) -> Result[Unit, Error] {
-  match write_out("{\"jsonrpc\":\"2.0\",\"id\":" + id + ",\"" + member + "\":" + value + "}\n") {
-    Ok(_) => { }
-    Err(failure) => {
-      complain(f"Error: a reply was lost: {failure.message}")
-      stop(true)? when !refusing
-    }
-  }
-  Ok()
+  output = bytes.concat([output, bytes.from_text("{\"jsonrpc\":\"2.0\",\"id\":" + id + ",\"" + member + "\":" + value + "}\n")])
+  flush_output()
 }
 
-proc write_out(text: Str) -> Result[Unit, Error] {
-  io.write_stdout(text)?
-  io.flush_stdout()
+# A client that is slow to read, or has stopped, must not hold up the owners' commands or a signal.
+proc flush_output() -> Result[Unit, Error] {
+  var at = 0
+  while at < output.len() and writable(1) {
+    match unix.write_fd(1, output[at..][..PIECE]) {
+      Ok(count) => { at += count }
+      Err(failure) => {
+        output = b""
+        complain(f"Error: a reply was lost: {failure.message}")
+        stop(true)? when !refusing
+        return Ok()
+      }
+    }
+  }
+  output = output[at..]
+  Ok()
 }
 
 proc send_error(id: Str, code: Int, message: Str) -> Result[Unit, Error] {
@@ -622,7 +645,8 @@ type Watch = {fd: Int, events: List[Str]}
 # New connections wait while the server holds as many as it may.
 proc watched() -> Result[List[Watch], Error] {
   var watches = [Watch(fd: key.parse_int()?, events: ["readable"]) for key in children.keys()]
-  if input_open and !stopping { watches += [Watch(fd: 0, events: ["readable"])] }
+  if !output.is_empty() { watches += [Watch(fd: 1, events: ["writable"])] }
+  if input_open and !stopping and output.len() < OUTPUT_LIMIT { watches += [Watch(fd: 0, events: ["readable"])] }
   for {key, value: peer} in peers {
     let events = [@(if peer.ended { [] } else { ["readable"] }), @(if peer.output.is_empty() { [] } else { ["writable"] })]
     watches += [Watch(fd: key.parse_int()?, events:)] when events != []
@@ -633,6 +657,7 @@ proc watched() -> Result[List[Watch], Error] {
 
 # One poll takes 64 descriptors; more of them are looked at in turns.
 proc ready_of(watches: List[Watch]) -> Result[List[Watch], Error] {
+  return unix.poll_fds(watches, timeout: TURN) when leaving_at != null and watches.len() <= POLL_LIMIT
   return unix.poll_fds(watches) when watches.len() <= POLL_LIMIT
   var ready: List[Watch] = []
   for turn in range((watches.len() + POLL_LIMIT - 1) / POLL_LIMIT) {
@@ -644,6 +669,7 @@ proc ready_of(watches: List[Watch]) -> Result[List[Watch], Error] {
 proc serve_ready(fd: Int, events: List[Str]) -> Result[Unit, Error] {
   let key = f"{fd}"
   return read_input() when fd == 0
+  return flush_output() when fd == 1
   return read_child(key) when key in children
   if key in peers {
     flush(key) when "writable" in events
@@ -695,7 +721,12 @@ proc serve(repositories: List[Str]) -> Result[Unit, Error] {
     if !stopping and !input_open and input.is_empty() { stop(false)? }
     for {key} in peers { take_owner_requests(key)? }
     release_ended_peers()
-    return Ok() when stopping and children.is_empty() and waiting == []
+    if stopping and children.is_empty() and waiting == [] {
+      return Ok() when output.is_empty()
+      let now = time.monotonic()?
+      if leaving_at == null and refusing { leaving_at = now + LAST_REPLIES }
+      return Ok() when now > (leaving_at ?? now)
+    }
     let ready = ready_of(watched()?)?
     if unix.take_signals()? != [] and !refusing { stop(true)? }
     for entry in ready { serve_ready(entry.fd, entry.events)? }

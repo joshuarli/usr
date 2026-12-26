@@ -533,6 +533,11 @@ proc pending_links(ownership: Path) -> Result[List[Pending], Error] {
   Ok(pending)
 }
 
+## The links an interrupted run left journaled: sync may have made them, and the ownership record may not name them yet.
+export proc unfinished(ownership: Path) -> Result[List[Path], Error] {
+  Ok([entry.path for entry in pending_links(ownership)?])
+}
+
 ## Read location-only ownership records as `KIND<TAB>PATH` lines.
 export proc records(ownership: Path) -> Result[Set[Str], Error] {
   var entries: Set[Str] = set.empty()
@@ -962,6 +967,10 @@ proc finish(entry: Pending, root: FsRoot, parent: RelPath?) -> Result[Unit, Erro
     }
     root.remove(staged)?
   }
+  retire(entry)
+}
+
+proc retire(entry: Pending) -> Result[Unit, Error] {
   entry.journal.unlink()?
   let _ = entry.journal.parent().remove_dir()
   Ok()
@@ -978,6 +987,14 @@ proc discard_strays(root: FsRoot, parent: RelPath?) -> Result[Unit, Error] {
   Ok()
 }
 
+# A run killed between journaling a replacement and removing the link it replaces leaves that old link in place: sync's own by proof, or a legacy adapter.
+proc superseded_link(target: Path, location: Path, current: Snapshot, proofs: Map[sync_ownership.Claim]) -> Result[Bool, Error] {
+  if current.kind != "symlink" { return Ok(false) }
+  let legacy = legacy_text(location.strip_prefix(target)?.display())
+  if legacy != null and legacy == current.text { return Ok(true) }
+  proof_matches(location, "F", proofs)
+}
+
 type Recovery = {owner: Ledger, performed: List[Str]}
 
 proc recover(planned: Plan, root: FsRoot, owner: Ledger) -> Result[Recovery, Error] {
@@ -989,18 +1006,20 @@ proc recover(planned: Plan, root: FsRoot, owner: Ledger) -> Result[Recovery, Err
     updated = opened.owner
     let destination = rooted_name(opened.relative, entry.path.name())?
     let stage = rooted_snapshot(root, rooted_name(opened.relative, entry.stage)?)?
-    if stage.kind == "absent" {
-      if !matches(rooted_snapshot(root, destination)?, entry) {
+    return Err(LinkError.Apply(f"pending link stage changed: {entry.path}")) when stage.kind != "absent" and !matches(stage, entry)
+    let current = rooted_snapshot(root, destination)?
+    if !matches(current, entry) {
+      if current.kind != "absent" and !superseded_link(planned.target, entry.path, current, updated.proofs)? {
         return Err(LinkError.Apply(f"pending link destination changed: {entry.path}"))
       }
-    } else if !matches(stage, entry) {
-      return Err(LinkError.Apply(f"pending link stage changed: {entry.path}"))
-    }
-    let current = rooted_snapshot(root, destination)?
-    if current.kind == "absent" {
+      if stage.kind == "absent" {
+        # The staged link never reached the disk, or a failed journal write removed it: nothing was published, so the next plan redoes it.
+        retire(entry)?
+        performed = performed.push(f"FORGET: {entry.path} (unpublished link)")
+        continue
+      }
+      if current.kind != "absent" { root.remove(destination)? }
       root.rename(from: rooted_name(opened.relative, entry.stage)?, to: destination)?
-    } else if !matches(current, entry) {
-      return Err(LinkError.Apply(f"pending link destination changed: {entry.path}"))
     }
     updated = own(updated, "F", entry.path)?
     finish(entry, root, opened.relative)?
