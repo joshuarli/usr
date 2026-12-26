@@ -1208,7 +1208,19 @@ proc query_xfx() -> Result[XfxReport, Error] {
   if home == "" { return Err(Failure.Failed("HOME is not set")) }
   let documents = match observe.documents(Path(home)) {
     Ok(found) => found
-    Err(problem) => { return Err(Failure.Failed(problem.message), cause: problem) }
+    Err(problem) => {
+      if problem.message.starts_with("no XFX session store") {
+        return Ok(XfxReport(sessions: 0, requests: 0, duplicates: 0, without_request_id: 0,
+                            purposes: XfxPurposes(primary: 0, auxiliary: 0, compaction: 0, aborted: 0, interrupted: 0),
+                            statuses: XfxStatuses(completed: 0, aborted: 0, interrupted: 0, failed: 0),
+                            input_tokens: XfxTotal(known_sum: null, unknown_rows: 0),
+                            output_tokens: XfxTotal(known_sum: null, unknown_rows: 0),
+                            reasoning_tokens: XfxTotal(known_sum: null, unknown_rows: 0),
+                            cache_read_tokens: XfxTotal(known_sum: null, unknown_rows: 0),
+                            cache_write_tokens: XfxTotal(known_sum: null, unknown_rows: 0)))
+      }
+      return Err(Failure.Failed(problem.message), cause: problem)
+    }
   }
   var seen: Map[Str] = {}
   var duplicates = 0

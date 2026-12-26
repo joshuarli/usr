@@ -202,6 +202,20 @@ proc stop_upstream(upstream: Upstream) {
   let _ = upstream.handle.cancel(signal: "TERM", kill_after: 2s)
 }
 
+proc kill_left_children(root: Path) {
+  let entries = match fs.walk(root, gitignore: false, hidden: true) {
+    Ok(found) => found
+    Err(_) => { return }
+  }
+  for entry in entries {
+    if entry.path.basename() != "child" { continue }
+    let pid = (entry.path.read_text() ?? "").trim().parse_int() ?? 0
+    if pid > 0 {
+      let _ = process.kill(pid, signal: "KILL")
+    }
+  }
+}
+
 proc start_upstream(root: Path, mode: Str) -> Result[Upstream, Error] {
   let port_file = root / f"upstream-{mode}.port"
   let requests = root / f"upstream-{mode}.requests"
@@ -925,6 +939,7 @@ proc quota() -> Result[Unit, Error] {
 proc descendant() -> Result[Unit, Error] {
   let lab = new_lab("descendant", "sse")?
   defer { stop_upstream(lab.upstream) }
+  defer { kill_left_children(lab.root) }
   mode(lab, "detached")?
   let ran = succeeded(lab)?
   let output = at(json.decode(ran)?, ["output"])
@@ -942,6 +957,7 @@ proc descendant() -> Result[Unit, Error] {
 proc receipts() -> Result[Unit, Error] {
   let lab = new_lab("receipts", "sse")?
   defer { stop_upstream(lab.upstream) }
+  defer { kill_left_children(lab.root) }
   mode(lab, "escaped")?
   let ran = probe(lab, "start")?
   xsh_test.expect("refused" not in ran, ran)?

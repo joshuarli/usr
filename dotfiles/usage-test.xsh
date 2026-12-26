@@ -734,6 +734,21 @@ proc xfx_conflicting_duplicate_request_is_refused(rig: Rig) -> Result[Unit, Erro
   xsh_test.has("conflict", result.err, "conflicting duplicate request_id req-conflict")
 }
 
+proc xfx_without_session_store_reports_zero_sessions(rig: Rig) -> Result[Unit, Error] {
+  stub(rig, "xfx", XFX_STUB)?
+  let result = run_usage(rig, ["xfx"])?
+  xsh_test.same_int(f"exit ({result.err})", result.code, 0)?
+  xsh_test.same("stderr", result.err, "")?
+  xsh_test.has("zero sessions", result.out, "  sessions: 0\n")?
+  xsh_test.has("no requests", result.out, "  requests: 0 (primary 0, auxiliary 0, compaction 0, aborted 0, interrupted 0)\n")?
+  xsh_test.has("no inferred tokens", result.out, "  input_tokens: -\n")?
+  xsh_test.lacks("no inferred zero", result.out, "  input_tokens: 0\n")?
+  let plain = run_usage(rig, [])?
+  xsh_test.same_int(f"plain exit ({plain.err})", plain.code, 0)?
+  xsh_test.has("plain xfx", plain.out, "XFX\n  sessions: 0\n")?
+  xsh_test.same("plain stderr", plain.err, "")
+}
+
 proc run_case(name: Str) -> Result[Unit, Error] {
   let scratch = fs.tempdir()?
   defer { scratch.close()? }
@@ -772,6 +787,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "xfx-reports-inclusive-receipt-totals" => xfx_reports_inclusive_receipt_totals(rig)
     "xfx-unknown-totals-stay-unknown" => xfx_unknown_totals_stay_unknown(rig)
     "xfx-conflicting-duplicate-request-is-refused" => xfx_conflicting_duplicate_request_is_refused(rig)
+    "xfx-without-session-store-reports-zero-sessions" => xfx_without_session_store_reports_zero_sessions(rig)
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
   }
 }
@@ -810,6 +826,7 @@ let cases = if args.len() > 0 { args } else {[
   "xfx-reports-inclusive-receipt-totals",
   "xfx-unknown-totals-stay-unknown",
   "xfx-conflicting-duplicate-request-is-refused",
+  "xfx-without-session-store-reports-zero-sessions",
 ]}
 var failures = 0
 for name in cases {

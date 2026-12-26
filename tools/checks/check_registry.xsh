@@ -564,7 +564,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("swarm", [SWARM], ["sh", "tools/swarm/tests/test.sh"], ["tools/swarm/", "tools/agent-run/src/", "dotfiles/base/.local/bin/swarm",
       "dotfiles/base/.local/bin/agent-run", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock", "tools/sync/sync_fetch.xsh", "tools/policy/policy.generated.json"], tmpdir: true),
     chk("usage", [USAGE_TOOL], xt("usage", []), ["tools/usage/", "dotfiles/base/.local/bin/usage", "dotfiles/usage-test.xsh", "tools/session/observe.xsh",
-      "tools/xfx-telemetry/", @XSH_TEST], tmpdir: true),
+      "tools/session/instant.xsh", "tools/session/transcript.xsh", "tools/session/view.xsh", "tools/xfx-telemetry/", @XSH_TEST], tmpdir: true),
     chk("instabox-setup", [INSTABOX_SETUP], xt("instabox", []), ["tools/instabox/", "dotfiles/instabox-test.xsh", @XSH_TEST], tmpdir: true),
     chk("close-stale-prs", [CLOSE_STALE_PRS], xt("close-stale-prs", []), ["tools/close-stale-prs/", "dotfiles/base/.local/bin/close-stale-prs",
       "dotfiles/close-stale-prs-test.xsh", @XSH_TEST], tmpdir: true),

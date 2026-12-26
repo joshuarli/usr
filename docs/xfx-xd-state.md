@@ -221,8 +221,8 @@ Restore never overwrites an existing canonical store:
   claiming a restore was clean.
 
 `tools/session/tests/test.xsh` (`xd-backup-restore-preserves-state-and-classifies-doubt`)
-runs the procedure in scratch homes with the landed XD CLI surface (xd `main`
-`22c99917`): it copies XFX sessions, runs `xd.xsh backup`, refuses existing backup
+runs the procedure in scratch homes against a fixture that models the landed XD
+CLI contract (xd `main` `22c99917`; no XD binary runs): it copies XFX sessions, runs `xd.xsh backup`, refuses existing backup
 targets and canonical-store overwrites, opens the backup as the restored store,
 and proves generation bump, doubt classification, unknown retention, post-backup
 signal exclusion, restore digests, check/path, and `cleanup-sessions` retention of
@@ -294,5 +294,6 @@ effect row is the audit record (`state`, `resolution`, `note`, `attempts`,
 `result`, `payload`). `tools/session/tests/test.xsh`
 (`xd-unresolved-effects-stay-in-cost-and-resolve-audited`) proves the usr cost
 and read-only audit views, doubt refusal, applied and not-applied outcomes,
-audit fields and the attempt bound against the landed XD CLI contract at xd
-`main` `22c99917`; the usr readers and tests never open an XD SQLite store.
+audit fields and the attempt bound against a fixture that models the landed XD
+CLI contract (xd `main` `22c99917`); the usr readers and tests never open an
+XD SQLite store.
