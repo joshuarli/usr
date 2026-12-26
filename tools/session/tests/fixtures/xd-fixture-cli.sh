@@ -8,6 +8,9 @@ set -eu
 
 state_of() { printf '%s.xdstate' "$1"; }
 
+EFFECT_APPLIED='.tasks |= map(if .task_id == $task then .effects |= map(if .number == $number then .state = "applied" | .resolution = "applied" | .result = $result else . end) else . end)'
+EFFECT_REJECTED='.tasks |= map(if .task_id == $task then .effects |= map(if .number == $number then .state = "rejected" | .resolution = "rejected" | .note = $note else . end) else . end)'
+EFFECT_NOT_APPLIED='.tasks |= map(if .task_id == $task then .effects |= map(if .number == $number then .state = "pending" | .resolution = "not_applied" | .note = $note | .attempts = $next else . end) else . end)'
 now_ms() { echo $(( $(date +%s) * 1000 )); }
 
 require_state() {
@@ -106,17 +109,17 @@ case "$command" in
     attempts=$(jaq -r --arg task "$task" --argjson number "$number" '.tasks[] | select(.task_id == $task) | .effects[] | select(.number == $number) | (.attempts // 0)' "$state")
     case "$mode" in
       applied)
-        jaq -c --arg task "$task" --argjson number "$number" --argjson result "$arg" '.tasks |= map(if .task_id == $task then .effects |= map(if .number == $number then .state = "applied" | .resolution = "applied" | .result = $result else . end) else . end)' "$state" > "$state.tmp"
+        jaq -c --arg task "$task" --argjson number "$number" --argjson result "$arg" "$EFFECT_APPLIED" "$state" > "$state.tmp"
         ;;
       rejected)
-        jaq -c --arg task "$task" --argjson number "$number" --arg note "$arg" '.tasks |= map(if .task_id == $task then .effects |= map(if .number == $number then .state = "rejected" | .resolution = "rejected" | .note = $note else . end) else . end)' "$state" > "$state.tmp"
+        jaq -c --arg task "$task" --argjson number "$number" --arg note "$arg" "$EFFECT_REJECTED" "$state" > "$state.tmp"
         ;;
       not-applied)
         if [ "$attempts" -ge 100 ]; then
           printf 'xd fixture: effect %s %s reached the 100 attempt bound\n' "$task" "$number" >&2
           exit 1
         fi
-        jaq -c --arg task "$task" --argjson number "$number" --arg note "$arg" --argjson next "$((attempts + 1))" '.tasks |= map(if .task_id == $task then .effects |= map(if .number == $number then .state = "pending" | .resolution = "not_applied" | .note = $note | .attempts = $next else . end) else . end)' "$state" > "$state.tmp"
+        jaq -c --arg task "$task" --argjson number "$number" --arg note "$arg" --argjson next "$((attempts + 1))" "$EFFECT_NOT_APPLIED" "$state" > "$state.tmp"
         ;;
       *)
         rm -f "$state.tmp"
