@@ -8,6 +8,12 @@ No production default changed: `harnesses.json` keeps
 `xfx: false` and `xfx-worker: false`; `fx`, `fx-worker`, `opencode-go` and
 `subagent-bridge` keep their defaults.
 
+**Owner decision (2026-12-26 14:05Z): skip the bounded live-provider turn and
+keep D7 offline-only for now.** D7 stays offline-only; the live items below
+are deferred by owner decision, not pending work. The prepared live harness
+and its command stay documented under [Reproduction](#reproduction)
+for if the owner re-authorizes a live turn.
+
 Pins used by this evidence:
 
 - usr: `1638253b630998a8d10fadd19769fa4c05c8cca9` (PR #400, xfx-worker bridge)
@@ -80,10 +86,14 @@ repository with one lane worktree; `USR_ADMISSION=off`).
   retained as repo artifacts): the vault answered no value for
   `VERCEL_TOKEN_PASS_API_KEY`, `OPENROUTER_API_KEY` or `OPENCODE_API_KEY`, and
   the environment set none. Sign in with ChatGPT stays parked (principal: not
-  the subscription yet). The same bounded run is ready to repeat once the
-  weekly Go limit resets (2026-12-27 ~23:34Z) or the principal names another
-  approved route; the FX incumbent comparison on the same prompt would use
-  the same Go route and hit the same limit.
+  the subscription yet). The run was ready to repeat once the weekly Go
+  limit reset (2026-12-27 ~23:34Z) or on another approved route; the FX
+  incumbent comparison on the same prompt would use the same Go route and
+  hit the same limit.
+- Decision (2026-12-26 14:05Z): the principal chose to skip the bounded
+  live-provider turn and keep D7 offline-only for now. No live re-run is
+  scheduled; the harness and command remain as recorded under Reproduction
+  if the owner re-authorizes.
 
 ## Step 2 — capped opt-in pilot on threadripper
 
@@ -182,15 +192,22 @@ only the older `Fx`-wrapper lab model. On single noisy samples it uses
 about 3× the incumbent FX worker's CPU (2.4–5.9×; the 5.9× is against a 109 ms
 incumbent) and 3.1–4.1× its peak RSS on threadripper under host admission, at
 similar wall time; the cold-start cost is in process and runtime overhead, not
-the provider. Live-provider token/cache and wall numbers wait on the Go
-quota.
+the provider. Live-provider token/cache and wall numbers are deferred with
+the skipped live turn.
 
 ## Not proven / open
 
-- G2 live approved-provider check: blocked as above; no live success yet. The
-  bounded live turn is to be re-run with the same scripted command after the
-  OpenCode Go weekly reset (2026-12-27 ~23:34Z) or on a principal-named
-  approved route.
+Deferred by owner decision (2026-12-26 14:05Z: skip the live turn, D7
+offline-only for now):
+
+- G2 live approved-provider check: the bounded live turn was blocked by the
+  OpenCode Go weekly quota and is skipped by principal decision (no live
+  success recorded). Live token/cache numbers and a native `worker_rollback`
+  run against a live provider are deferred with it; the prepared harness and
+  command are under [Reproduction](#reproduction).
+
+Remaining open items (not deferred by that decision):
+
 - Cache telemetry and the ≥90% warm-prefix reuse target: telemetry is part of
   A3/A1 (per-request usage rows) and is not measured by this pilot.
 - G5 reversible opt-in rollout: scratch-home install/pin revert/switch-off
@@ -249,3 +266,10 @@ quota.
   xfx-linux-x64.tar.xz> --evidence FILE` on threadripper (the `rollback_xfx`
   scenario requires the archive via `--xfx-archive` or `D6_XFX_ARCHIVE`); the
   live scenario stays offline (`--live-selftest`).
+- Bounded live turn (re-authorization only; skipped by principal decision
+  2026-12-26 14:05Z): run the steps above against the current pin's
+  `xfx-darwin-arm64.tar.xz` (at `bee4eb1`, sha256 `bcbea168…`), substituting
+  it for step 2's pilot-time `c56bf12`/`498fd566…` asset; steps 4–5 already
+  cover `xfx observe --json` with the job record's `fxHome` and the token
+  canary scan. The scratch runner used for the 2026-12-26 attempt lives at
+  `.work/tmp/live-turn/` (disposable) and is reproduced by these steps.
