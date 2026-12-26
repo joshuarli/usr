@@ -498,15 +498,34 @@ proc scoped_profile() -> Result[Unit, Error] {
     xsh_test.same_int(f"{name} mode", fs.stat(home / name, follow_symlinks: false)?.mode.bit_and(0o777), 0o600)?
   }
   let hooks = json.read(home / "hooks.json")?
-  let groups = json.get(hooks, ["hooks", "PreToolUse"], []).require(List[Any])?
-  xsh_test.same_int("hook groups", groups.len(), 1)?
-  let group = groups[0]
-  xsh_test.same("hook matcher", at(group, ["matcher"]), "shell")?
-  let handlers = json.get(group, ["hooks"], []).require(List[Any])?
-  xsh_test.same_int("hook handlers", handlers.len(), 1)?
-  xsh_test.same("handler type", json.get(handlers[0], ["type"], "").require(Str)?, "command")
-  let command = json.get(handlers[0], ["command"], "").require(Str)?
-  xsh_test.expect("exec \"$h\" shellrule" in command and "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" " in command, f"hook command: {command}")?
+  let hook_events = ["PreToolUse", "PostToolUse", "UserPromptSubmit", "SessionStart", "Stop"]
+  let hook_counts: Map[Int] = {PreToolUse: 1, PostToolUse: 3, UserPromptSubmit: 1, SessionStart: 1, Stop: 1}
+  let hook_matchers: Map[List[Str]] = {
+    PreToolUse: ["shell"], PostToolUse: ["shell|edit_file|write_file", "edit_file|write_file", ""],
+    UserPromptSubmit: [""], SessionStart: [""], Stop: [""],
+  }
+  let hook_args: Map[List[Str]] = {
+    PreToolUse: ["shellrule"], PostToolUse: ["disk", "standards", "mail PostToolUse"],
+    UserPromptSubmit: ["mail UserPromptSubmit"], SessionStart: ["disk"], Stop: ["mail Stop"],
+  }
+  let hook_timeouts: Map[List[Int]] = {
+    PreToolUse: [5], PostToolUse: [5, 5, 10], UserPromptSubmit: [10], SessionStart: [5], Stop: [10],
+  }
+  for event in hook_events {
+    let groups = json.get(hooks, ["hooks", event], []).require(List[Any])?
+    xsh_test.same_int(f"{event} hook groups", groups.len(), hook_counts.get(event) ?? 0)?
+    let matchers = hook_matchers[event]
+    let arguments = hook_args[event]
+    for index in range(groups.len()) {
+      xsh_test.same(f"{event} hook matcher", at(groups[index], ["matcher"]), matchers[index])?
+      let handlers = json.get(groups[index], ["hooks"], []).require(List[Any])?
+      xsh_test.same_int(f"{event} hook handlers", handlers.len(), 1)?
+      xsh_test.same("handler type", json.get(handlers[0], ["type"], "").require(Str)?, "command")
+      xsh_test.same_int(f"{event} hook timeout", json.get(handlers[0], ["timeout"], 0).require(Int)?, hook_timeouts[event][index])?
+      let command = json.get(handlers[0], ["command"], "").require(Str)?
+      xsh_test.expect(f"exec \"$h\" {arguments[index]}" in command and "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" " in command, f"hook command: {command}")?
+    }
+  }
   let trust = json.read(home / "hooks-trust.json")?
   xsh_test.same("trust version", at(trust, ["version"]), "1")?
   let approved = json.get(trust, ["approved"], []).require(List[Any])?

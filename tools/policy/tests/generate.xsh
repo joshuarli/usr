@@ -23,6 +23,39 @@ const XFX_HOOKS = "tools/policy/tests/fixtures/xfx-hooks-trust.json"
 const XFX_GO_PROFILES = ["scout", "mechanic", "worker", "interactive"]
 const XFX_ROUTE_PROFILES = ["gateway", "openrouter", "subscription"]
 const XFX_PROFILES = [@XFX_GO_PROFILES, @XFX_ROUTE_PROFILES]
+const XFX_HOOK_EVENTS = ["PreToolUse", "PostToolUse", "UserPromptSubmit", "SessionStart", "Stop"]
+const XFX_HOOK_COUNTS: Map[Int] = {PreToolUse: 1, PostToolUse: 3, UserPromptSubmit: 1, SessionStart: 1, Stop: 1}
+type XfxHookCase = {event: Str, index: Int, matcher: Str, argv: Str, timeout: Int, command: Str, payload: Str, output: Str}
+const XFX_HOOK_CASES: List[XfxHookCase] = [
+  XfxHookCase(event: "PreToolUse", index: 0, matcher: "shell", argv: "shellrule", timeout: 5,
+    command: "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" shellrule; exec true",
+    payload: "{\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"shell\",\"tool_input\":{\"action\":\"run\",\"command\":\"git reset --hard HEAD\"},\"tool_use_id\":\"t1\",\"cwd\":\"/tmp\",\"session_id\":\"s1\"}",
+    output: "\"permissionDecision\":\"deny\""),
+  XfxHookCase(event: "PostToolUse", index: 0, matcher: "shell|edit_file|write_file", argv: "disk", timeout: 5,
+    command: "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" disk; exec \"$HOME/.local/bin/agent-disk-pressure\" hook",
+    payload: "{\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"shell\",\"tool_input\":{\"action\":\"run\",\"command\":\"ls\"},\"tool_use_id\":\"t2\",\"tool_response\":{\"text\":\"ok\",\"success\":true},\"cwd\":\"/tmp\",\"session_id\":\"s1\"}",
+    output: ""),
+  XfxHookCase(event: "PostToolUse", index: 1, matcher: "edit_file|write_file", argv: "standards", timeout: 5,
+    command: "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" standards; exec \"$HOME/.local/bin/standards\" hook",
+    payload: "{\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"edit_file\",\"tool_input\":{\"path\":\"a.txt\"},\"tool_use_id\":\"t3\",\"tool_response\":{\"text\":\"ok\",\"success\":true},\"cwd\":\"/tmp\",\"session_id\":\"s1\"}",
+    output: "\"additionalContext\":\"standards fixture\""),
+  XfxHookCase(event: "PostToolUse", index: 2, matcher: "", argv: "mail PostToolUse", timeout: 10,
+    command: "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" mail PostToolUse; exec agent-mail hook PostToolUse",
+    payload: "{\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"read_file\",\"tool_input\":{\"path\":\"a.txt\"},\"tool_use_id\":\"t4\",\"tool_response\":{\"text\":\"ok\",\"success\":true},\"cwd\":\"/tmp\",\"session_id\":\"s1\"}",
+    output: "\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"mail fixture\""),
+  XfxHookCase(event: "UserPromptSubmit", index: 0, matcher: "", argv: "mail UserPromptSubmit", timeout: 10,
+    command: "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" mail UserPromptSubmit; exec agent-mail hook UserPromptSubmit",
+    payload: "{\"hook_event_name\":\"UserPromptSubmit\",\"prompt\":\"check mail\",\"cwd\":\"/tmp\",\"session_id\":\"s1\"}",
+    output: "\"hookEventName\":\"UserPromptSubmit\",\"additionalContext\":\"mail fixture\""),
+  XfxHookCase(event: "SessionStart", index: 0, matcher: "", argv: "disk", timeout: 5,
+    command: "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" disk; exec \"$HOME/.local/bin/agent-disk-pressure\" hook",
+    payload: "{\"hook_event_name\":\"SessionStart\",\"source\":\"startup\",\"cwd\":\"/tmp\",\"session_id\":\"s1\"}",
+    output: ""),
+  XfxHookCase(event: "Stop", index: 0, matcher: "", argv: "mail Stop", timeout: 10,
+    command: "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" mail Stop; exec agent-mail hook Stop",
+    payload: "{\"hook_event_name\":\"Stop\",\"stop_hook_active\":false,\"last_assistant_message\":\"done\",\"cwd\":\"/tmp\",\"session_id\":\"s1\"}",
+    output: "\"hookEventName\":\"Stop\",\"additionalContext\":\"mail fixture\""),
+]
 const LOWER = ["scout", "mechanic", "worker"]
 const HISTORY = "dotfiles/base/.agents/skills/resume-session/references/locate.md"
 const CONTEXT = ["dotfiles/base/.agents/instructions/AGENTS.md", "dotfiles/base/.agents/instructions/lean.md",
@@ -368,30 +401,45 @@ proc xfx_generated(binary: Path, policy: Path, endpoint: Str, name: Str) -> Resu
 
 proc xfx_hooks(f: Fixture) -> Result[Unit, Error] {
   let hooks = json.decode(xfx_profiles.hooks_json()?)?
-  let groups = json.get(hooks, ["hooks", "PreToolUse"], []).require(List[Any])?
-  xsh_test.same_int("XFX hook groups", groups.len(), 1)?
-  xsh_test.same("XFX hook matcher", at(groups[0], ["matcher"]).require(Str)?, "shell")?
-  let handlers = at(groups[0], ["hooks"]).require(List[Any])?
-  xsh_test.same_int("XFX hook handlers", handlers.len(), 1)?
-  let command = at(handlers[0], ["command"]).require(Str)?
-  xsh_test.has("XFX hook command", command, "exec \"$h\" shellrule")?
+  let table = json.get(hooks, ["hooks"], {}).require(Map[Any])?
+  xsh_test.same("XFX hook events", ([name for name in table.keys()] |> sort).join(","), ([@XFX_HOOK_EVENTS] |> sort).join(","))?
   let golden = json.decode(fp"{source}/{XFX_HOOKS}".read_text()?)?
+  xsh_test.has("XFX hook golden source", at(golden, ["recorded_from"]).require(Str)?, "d88a92e")?
   let trust = json.decode(xfx_profiles.hooks_trust(f.root)?)?
   xsh_test.same_int("XFX hook trust version", at(trust, ["version"]).require(Int)?, 1)?
   xsh_test.same("XFX hook trust path", at(trust, ["approved", 0, "path"]).require(Str)?, f"{f.root}/hooks.json")?
   xsh_test.same("XFX hook trust digest", at(trust, ["approved", 0, "hooks_sha256"]).require(Str)?, at(golden, ["hooks_sha256"]).require(Str)?)?
   let bin = f.root / ".local/bin"
   bin.mkdir(parents: true)?
-  let recorded = f.root / "hook-args.txt"
-  let captured = f.root / "hook-stdin.txt"
-  let body = "#!/bin/sh\nprintf '%s\\n' \"$*\" > '" + recorded.display() + "'\ncat > '" + captured.display() + "'\nprintf '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"fixture\"}}\\n'\n"
+  let recorded = f.root / "hook-log.txt"
+  let body = "#!/bin/sh\ninput=$(cat)\nprintf '%s|%s\\n' \"$*\" \"$input\" >> '" + recorded.display() + "'\n" +
+    "case \"$1\" in\n" +
+    "  shellrule) printf '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"fixture\"}}\\n' ;;\n" +
+    "  standards) printf '{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"standards fixture\"}}\\n' ;;\n" +
+    "  mail) printf '{\"hookSpecificOutput\":{\"hookEventName\":\"%s\",\"additionalContext\":\"mail fixture\"}}\\n' \"$2\" ;;\n" +
+    "esac\n"
   (bin / "usr-hook").write(body, mode: 0o755)?
-  let payload = "{\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"shell\",\"tool_input\":{\"action\":\"run\",\"command\":\"git reset --hard HEAD\"},\"tool_use_id\":\"t1\",\"cwd\":\"/tmp\",\"session_id\":\"s1\"}"
-  let ran = xsh_test.exec(["sh", "-c", command], f.root, overlay: {HOME: f.root.display()}, input: payload)?
-  xsh_test.same_int(f"XFX hook exit: {ran.err}", ran.code, 0)?
-  xsh_test.has("XFX hook output", ran.out, "\"permissionDecision\":\"deny\"")?
-  xsh_test.same("XFX hook argv", recorded.read_text()?.trim(), "shellrule")?
-  xsh_test.same("XFX hook stdin", captured.read_text()?, payload)?
+  for expected in XFX_HOOK_CASES {
+    let groups = json.get(hooks, ["hooks", expected.event], []).require(List[Any])?
+    xsh_test.same_int(f"{expected.event} hook groups", groups.len(), XFX_HOOK_COUNTS.get(expected.event) ?? 0)?
+    let group = groups[expected.index]
+    xsh_test.same(f"{expected.event} hook matcher", at(group, ["matcher"]).require(Str)?, expected.matcher)?
+    let handlers = at(group, ["hooks"]).require(List[Any])?
+    xsh_test.same_int(f"{expected.event} hook handlers", handlers.len(), 1)?
+    xsh_test.same("XFX hook handler type", at(handlers[0], ["type"]).require(Str)?, "command")?
+    xsh_test.same_int(f"{expected.event} hook timeout", at(handlers[0], ["timeout"]).require(Int)?, expected.timeout)?
+    let command = at(handlers[0], ["command"]).require(Str)?
+    xsh_test.same(f"{expected.event} hook command", command, expected.command)?
+    let ran = xsh_test.exec(["sh", "-c", command], f.root, overlay: {HOME: f.root.display()}, input: expected.payload)?
+    xsh_test.same_int(f"{expected.event} hook exit: {ran.err}", ran.code, 0)?
+    if !expected.output.is_empty() {
+      xsh_test.has(f"{expected.event} hook output", ran.out, expected.output)?
+    } else {
+      xsh_test.same(f"{expected.event} hook output", ran.out, "")?
+    }
+  }
+  let lines = [f"{expected.argv}|{expected.payload}" for expected in XFX_HOOK_CASES]
+  xsh_test.same("XFX hook invocations", recorded.read_text()?, lines.join("\n") + "\n")?
   Ok()
 }
 

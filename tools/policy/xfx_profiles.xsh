@@ -7,11 +7,20 @@ export const SCHEMA = "xfx.settings.generate/v1"
 ## A profile that cannot be rendered from the typed policy.
 export error XfxProfileError = Invalid
 
-type HookEntry = {matcher: Str, command: Str, timeout: Int}
+## Hook events XFX reads from hooks.json, in parse order.
+export const HOOK_EVENTS = ["PreToolUse", "PostToolUse", "UserPromptSubmit", "SessionStart", "Stop"]
 
-# XFX parses only the PreToolUse event; shellrule is the one usr-hook component that acts on that event.
+type HookEntry = {event: Str, matcher: Str, command: Str, timeout: Int}
+
+# Retained by principal decision (docs/verification/xfx-xd-retirement-2026-12-26.md:144): disk-pressure, mail, shellrule and standards.
 const HOOKS: List[HookEntry] = [
-  HookEntry(matcher: "shell", command: "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" shellrule; exec true", timeout: 5),
+  HookEntry(event: "PreToolUse", matcher: "shell", command: "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" shellrule; exec true", timeout: 5),
+  HookEntry(event: "PostToolUse", matcher: "shell|edit_file|write_file", command: "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" disk; exec \"$HOME/.local/bin/agent-disk-pressure\" hook", timeout: 5),
+  HookEntry(event: "PostToolUse", matcher: "edit_file|write_file", command: "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" standards; exec \"$HOME/.local/bin/standards\" hook", timeout: 5),
+  HookEntry(event: "PostToolUse", matcher: "", command: "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" mail PostToolUse; exec agent-mail hook PostToolUse", timeout: 10),
+  HookEntry(event: "UserPromptSubmit", matcher: "", command: "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" mail UserPromptSubmit; exec agent-mail hook UserPromptSubmit", timeout: 10),
+  HookEntry(event: "SessionStart", matcher: "", command: "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" disk; exec \"$HOME/.local/bin/agent-disk-pressure\" hook", timeout: 5),
+  HookEntry(event: "Stop", matcher: "", command: "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" mail Stop; exec agent-mail hook Stop", timeout: 10),
 ]
 
 proc invalid(message: Str) -> Error {
@@ -91,12 +100,17 @@ export proc settings(pins: data.Pins, name: Str) -> Result[Str, Error] {
   }
 }
 
-## Renders the FX-compatible PreToolUse hook file for the scoped XFX profile.
-export proc hooks_json() -> Result[Str, Error] {
-  let groups = [{
+pure groups_for(event: Str) -> List[Any] {
+  [{
     matcher: entry.matcher, hooks: [{type: "command", command: entry.command, timeout: entry.timeout}],
-  } for entry in HOOKS]
-  Ok(json.encode({hooks: {PreToolUse: groups}}, pretty: true)? + "\n")
+  } for entry in HOOKS if entry.event == event]
+}
+
+## Renders the FX-compatible hook file for the scoped XFX profile, grouped per event in parse order.
+export proc hooks_json() -> Result[Str, Error] {
+  var hooks: Map[Any] = {}
+  for event in HOOK_EVENTS { hooks[event] = groups_for(event) }
+  Ok(json.encode({hooks: hooks}, pretty: true)? + "\n")
 }
 
 pure u64le(value: Int) -> Result[Bytes, Error] {
@@ -110,20 +124,24 @@ pure u64le(value: Int) -> Result[Bytes, Error] {
 }
 
 pure hook_digest(entry: HookEntry) -> Result[Str, Error] {
-  let payload = f"PreToolUse\u{0}{entry.matcher}\u{0}shell\u{0}{entry.command}\u{0}{entry.timeout * 1000}\u{0}proceed"
+  let payload = f"{entry.event}\u{0}{entry.matcher}\u{0}shell\u{0}{entry.command}\u{0}{entry.timeout * 1000}\u{0}proceed"
   Ok(hash.sha256(bytes.from_text(payload)).hex())
 }
 
 ## Renders hooks-trust.json approving the profile hooks.json at HOME.
 export proc hooks_trust(home: Path) -> Result[Str, Error] {
   var parts: List[Bytes] = []
-  for entry in HOOKS {
-    let digest = hook_digest(entry)?
-    let id = digest[0..12]
-    let id_bytes = bytes.from_text(id)
-    parts = parts.push(u64le(id_bytes.len())?)
-    parts = parts.push(id_bytes)
-    parts = parts.push(bytes.from_text(digest))
+  for event in HOOK_EVENTS {
+    for entry in HOOKS {
+      if entry.event == event {
+        let digest = hook_digest(entry)?
+        let id = digest[0..12]
+        let id_bytes = bytes.from_text(id)
+        parts = parts.push(u64le(id_bytes.len())?)
+        parts = parts.push(id_bytes)
+        parts = parts.push(bytes.from_text(digest))
+      }
+    }
   }
   let document: Map[Any] = {
     version: 1, folders: [], approved: [{path: f"{home}/hooks.json", hooks_sha256: bytes.concat(parts).hex()}],
