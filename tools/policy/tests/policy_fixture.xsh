@@ -83,6 +83,7 @@ pure route_of(pin: RoutePin) -> data.Route {
   match pin.executor {
     "codex" => data.CodexRoute(data.ModelPin(model: pin.model, effort: pin.effort))
     "fx" => data.FxRoute(data.FxPin(provider: pin.provider ?? .FxGo, model: pin.model, effort: pin.effort, runtimeVersion: pin.runtimeVersion ?? ""))
+    "xfx" => data.XfxRoute(data.XfxPin(provider: .XfxGo, model: pin.model, effort: pin.effort, runtimeVersion: pin.runtimeVersion ?? ""))
     else => data.PiRoute(data.PiPin(providerID: pin.providerID ?? .GoProvider, id: pin.model, variant: pin.effort))
   }
 }

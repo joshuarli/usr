@@ -22,10 +22,10 @@ const KEY_ORDER = [
   "openRouterThinkingLevelMap", "tokenPassModels", "tokenPassAgentNames", "tokenPassDelegation", "tools",
   "maxSubagentDepth", "modelAllowlist", "executor", "providerID", "id", "label", "detail", "status", "evidence",
   "variant", "provider", "model", "subagentModel", "effort", "selector", "runtimeVersion", "targets", "scout",
-  "mechanic", "worker", "expert", "god", "tiers", "gatewayTiers", "manualCarbon", "claudeModels", "codexModels", "codexEfforts",
+  "mechanic", "worker", "expert", "god", "tiers", "gatewayTiers", "xfxWorker", "manualCarbon", "claudeModels", "codexModels", "codexEfforts",
   "opencode", "opencode-go", "devin", "antigravity", "copilot", "fx", "grok", "muse", "deepseek", "openrouter", "xfx",
 ]
-const PLAN_ORDER = ["kind", "pi", "codex", "fx", "fxGateway", "terminal", "provider", "model", "effort", "runtimeVersion", "providerID", "id", "variant"]
+const PLAN_ORDER = ["kind", "pi", "codex", "fx", "fxGateway", "xfx", "terminal", "provider", "model", "effort", "runtimeVersion", "providerID", "id", "variant"]
 
 ## Prints a value as JSON indented by two spaces, with every object's keys in the given order.
 export pure ordered(value: Any, order: List[Str], indent: Str) -> Result[Str, Error] {
@@ -62,12 +62,13 @@ pure route_fields(route: data.Route) -> Result[Any, Error] {
     data.CodexRoute(pin) => plain({executor: "codex", model: pin.model, effort: pin.effort})
     data.PiRoute(pin) => plain({executor: "pi", providerID: pin.providerID, model: pin.id, effort: pin.variant})
     data.FxRoute(pin) => plain({executor: "fx", provider: pin.provider, model: pin.model, effort: pin.effort, runtimeVersion: pin.runtimeVersion})
+    data.XfxRoute(pin) => plain({executor: "xfx", provider: pin.provider, model: pin.model, effort: pin.effort, runtimeVersion: pin.runtimeVersion})
   }
 }
 
 pure plan_fields(plan: data.AdmissionPlan) -> Result[Any, Error] {
   match plan {
-    data.CodexLast(ladder) => plain({kind: "codex-last", pi: ladder.pi, codex: ladder.codex, fx: ladder.fx, fxGateway: ladder.fxGateway, terminal: ladder.terminal})
+    data.CodexLast(ladder) => plain({kind: "codex-last", pi: ladder.pi, codex: ladder.codex, fx: ladder.fx, fxGateway: ladder.fxGateway, xfx: ladder.xfx, terminal: ladder.terminal})
     data.PiOnly(only) => plain({kind: "pi-only", pi: only.pi, terminal: only.terminal})
   }
 }
@@ -123,6 +124,7 @@ export pure policy_json(policy: data.Policy, all: List[caps.Capability]) -> Resu
     constant("opencode", pins.opencode)?,
     constant("fx", fx_fields(pins.fx)?)?,
     constant("fxWorker", pins.fxWorker)?,
+    constant("xfxWorker", pins.xfxWorker)?,
     constant("devinSession", policy.devinSession)?,
     constant("devinNative", pins.devinNative)?,
     constant("copilotNative", pins.copilotNative)?,

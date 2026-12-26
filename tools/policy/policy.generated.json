@@ -14,6 +14,7 @@
     "copilot": true,
     "fx": true,
     "fx-worker": true,
+    "xfx-worker": false,
     "grok": true,
     "muse": true,
     "deepseek": false,
@@ -542,6 +543,29 @@
       "worker": {
         "provider": "gateway",
         "model": "deepseek/deepseek-v4.1-flash-1214",
+        "effort": "high",
+        "runtimeVersion": "0.0.21"
+      }
+    }
+  },
+  "xfxWorker": {
+    "runtimeVersion": "0.0.21",
+    "tiers": {
+      "scout": {
+        "provider": "opencode-go",
+        "model": "deepseek-v4.1-flash",
+        "effort": "low",
+        "runtimeVersion": "0.0.21"
+      },
+      "mechanic": {
+        "provider": "opencode-go",
+        "model": "deepseek-v4.1-flash",
+        "effort": "high",
+        "runtimeVersion": "0.0.21"
+      },
+      "worker": {
+        "provider": "opencode-go",
+        "model": "deepseek-v4.1-flash",
         "effort": "high",
         "runtimeVersion": "0.0.21"
       }
