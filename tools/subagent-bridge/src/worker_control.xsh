@@ -339,7 +339,6 @@ export proc rollback(given: Str, id: Str, feedback: Str, effect: worker_session.
   defer { let _ = session_lock.release(held.lock) }
   let job = held.job
   let session = job.session
-  require_continuable(job)?
   let observation = worker_session.observe(job)
   if worker_session.active(observation.state) or observation.state in ["interrupted", "unknown_or_interrupted"] {
     return Err(worker_session.Refusal.AlreadyRunning(f"Worker run not known complete (state {observation.state})"))
@@ -354,10 +353,18 @@ export proc rollback(given: Str, id: Str, feedback: Str, effect: worker_session.
   if target == session.target {
     return Err(worker_session.Refusal.Invalid("The session is already on the incumbent FX route; use worker_resume"))
   }
+  if !worker_routes.continuable(target, worker_routes.switches()?) {
+    return Err(worker_session.Refusal.Invalid(f"The incumbent FX route {worker_routes.name_of(target)} is disabled in harnesses.json"))
+  }
   if !fx_worker.available(target) {
     return Err(worker_session.Refusal.Invalid("The incumbent FX worker is unavailable or not pinned"))
   }
-  let earlier = records.field(job.record, "route_switches").require(List[Any]) ?? []
+  var earlier: List[Any] = []
+  let raw_switches = records.field(job.record, "route_switches")
+  if raw_switches != null {
+    if !(raw_switches is List[Any]) { return Err(worker_session.Refusal.Invalid("Persisted route_switches is malformed; refusing to roll back")) }
+    earlier = raw_switches.require(List[Any]) ?? []
+  }
   var prior_id = ""
   let prior_execution = records.object(records.field(job.record, "execution")) ?? {}
   let prior_run = records.object(records.field(prior_execution, "run")) ?? {}

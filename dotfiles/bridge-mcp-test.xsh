@@ -21,7 +21,7 @@ const CASES = [
   "a-killed-server-s-scratch-directories-are-removed", "a-full-server-fits-into-256-descriptors",
   "calls-still-being-read-are-dropped", "commands-that-create-the-journal-together-are-all-kept",
 ]
-const TOOLS = ["worker_model_check", "worker_start", "worker_status", "worker_resume", "worker_steer", "worker_reply", "worker_handoff", "worker_cancel"]
+const TOOLS = ["worker_model_check", "worker_start", "worker_status", "worker_resume", "worker_rollback", "worker_steer", "worker_reply", "worker_handoff", "worker_cancel"]
 const FAKE = r"""use json_record as records
 
 let control = fp"{env.get("BRIDGE_TEST_CONTROL")?}"

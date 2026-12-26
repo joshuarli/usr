@@ -139,9 +139,12 @@ enabled. Production defaults stay off.
 
 `worker_rollback CWD SESSION_ID FEEDBACK_FILE` (parent only) rolls a settled
 session back to its admitted incumbent FX route: it requires the session
-settled and in scope, increments `attempts` within the attempt limit, records
-`route_switches` with the previous native session, and starts a fresh FX
-native session in the same worktree, lease and session record.
+settled and in scope, increments `attempts` within `attempt_limit` plus
+extensions, records `route_switches` with the previous native session id when
+the pilot's `.native.json` exists, and starts a fresh FX native session in the
+same worktree, lease and session record. Its gate is the incumbent FX route
+(`fx` and `opencode-go` enabled, pinned binary available), so it still works
+with `xfx-worker: false` or `xfx: false`; disabling `fx` refuses it.
 
 Verification: `sh dotfiles/xsh-test.sh xfx-worker` covers the fake-pinned
 route, proxy isolation, refusals, cancellation, crash resume and full bridge

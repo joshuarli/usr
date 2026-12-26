@@ -83,7 +83,7 @@ proc every_command_reaches_the_lifecycle_once() -> Result[Unit, Error] {
   }
   let lines: Map[List[Str]] = {
     model_check: ["cwd", "tier"], start: ["cwd", "title", "tier", "scope", "brief"], status: ["cwd", "session_id"], resume: ["cwd", "session_id", "feedback"],
-    steer: ["cwd", "session_id", "note"], reply: ["cwd", "session_id", "question_id", "message"], handoff: ["cwd", "session_id"], cancel: ["cwd", "session_id"],
+    rollback: ["cwd", "session_id", "feedback"], steer: ["cwd", "session_id", "note"], reply: ["cwd", "session_id", "question_id", "message"], handoff: ["cwd", "session_id"], cancel: ["cwd", "session_id"],
   }
   for {key: name, value: fields} in lines {
     var expected: Map[Any] = {field: sample()[field] for field in fields}
@@ -126,6 +126,7 @@ proc malformed_arguments_are_refused() -> Result[Unit, Error] {
     Refusal(tool: "worker_start", given: with_member(start, "scope", scope()), message: "scouts are read-only"),
     Refusal(tool: "worker_start", given: with_member(start, "scope", with_member(scope(), "network", true)), message: "Unknown scope field: network"),
     Refusal(tool: "worker_status", given: with_member(status, "session_id", 7), message: "Invalid session_id"),
+    Refusal(tool: "worker_rollback", given: status, message: "Missing tool argument: feedback"),
     Refusal(tool: "worker_steer", given: with_member(status, "note", ""), message: "Invalid note"),
     Refusal(tool: "worker_cancel", given: with_member(status, "note", "n"), message: "Unknown tool argument: note"),
     Refusal(tool: "worker_none", given: status, message: "Unknown tool"),

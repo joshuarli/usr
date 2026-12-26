@@ -13,6 +13,7 @@ const CASES = [
   "a-writer-runs-pinned-and-resumes", "a-scout-gets-no-shell", "switched-off-starts-nothing", "only-the-pinned-runtime-is-available",
   "a-changed-continuation-is-refused", "a-cancelled-run-resumes", "hard-kill-resume-contract", "proxy-refuses-non-stream",
   "a-writer-runs-through-the-bridge", "rollback-keeps-admitted-sessions-continuable", "a-settled-xfx-session-rolls-back-to-fx",
+  "rollback-is-refused-without-an-incumbent-or-attempt",
 ]
 const REAL_CASE = "a-real-artifact-runs-and-recovers"
 const TOKEN = "opencode-go-token-canary-7f3a"
@@ -736,6 +737,7 @@ proc bridge_rollback() -> Result[Unit, Error] {
   let id = bridge_lab.start(lab, tier: "worker", scope: {attempt_limit: 2}, changes:)?
   let ended = bridge_lab.ended(lab, id, changes:)?
   bridge_lab.shows("the pilot worker", ended, {state: "succeeded", acceptance_claim: "met", backend: "xfx"})?
+  bridge_lab.routes(lab, ["opencode-go", "fx", "fx-worker"])?
   let answer = bridge_lab.ask(lab, bridge_lab.about(lab, "rollback", id, text: "continue on the incumbent route")?, changes:)?
   bridge_lab.shows("the rollback", answer, {status: "admitted", backend: "fx"})?
   let rolled = bridge_lab.ended(lab, id, changes:)?
@@ -750,8 +752,37 @@ proc bridge_rollback() -> Result[Unit, Error] {
   xsh_test.expect(output.ends_with(".fx.json"), f"the incumbent output is {output}")?
   let incumbent_job = json.read(fp"{output}.job.json")?
   xsh_test.same("the incumbent run resume", bridge_lab.at(incumbent_job, ["resume"]), "")?
+  xsh_test.has("the incumbent prompt lead", bridge_lab.at(incumbent_job, ["prompt"]), "ROUTE ROLLBACK CONTINUATION")?
+  xsh_test.has("the incumbent prompt feedback", bridge_lab.at(incumbent_job, ["prompt"]), "continue on the incumbent route")?
   xsh_test.expect(bridge_lab.at(record, ["execution", "executor"]) == "fx", "the executor")?
   xsh_test.expect(!bridge_lab.leased(lab)?, "the lease was not released after the rollback")?
+  Ok()
+}
+
+proc rollback_refusals() -> Result[Unit, Error] {
+  let limited = new_bridge_lab("bridge-rollback-limited")?
+  defer { stop_upstream(limited.upstream) }
+  bridge_lab.routes(limited.lab, ["xfx", "xfx-worker", "opencode-go", "fx", "fx-worker"])?
+  bridge_lab.step(limited.lab, "fx", "end-turn")?
+  let changes: Map[Str] = {XDG_DATA_HOME: f"{limited.lab.root}/.local/share"}
+  let first = bridge_lab.start(limited.lab, tier: "worker", scope: {attempt_limit: 1}, changes:)?
+  let ended = bridge_lab.ended(limited.lab, first, changes:)?
+  bridge_lab.shows("the pilot", ended, {state: "succeeded", acceptance_claim: "met", backend: "xfx"})?
+  bridge_lab.refuses(limited.lab, "attempt limit", bridge_lab.about(limited.lab, "rollback", first, text: "go on")?, "Task attempt limit reached", changes:)?
+  bridge_lab.routes(limited.lab, ["xfx", "xfx-worker", "opencode-go", "fx-worker"])?
+  let second = bridge_lab.start(limited.lab, tier: "worker", scope: {attempt_limit: 2}, changes:)?
+  let ended2 = bridge_lab.ended(limited.lab, second, changes:)?
+  bridge_lab.shows("the second pilot", ended2, {state: "succeeded", acceptance_claim: "met", backend: "xfx"})?
+  bridge_lab.refuses(limited.lab, "without fx", bridge_lab.about(limited.lab, "rollback", second, text: "go on")?, "incumbent FX route opencode-go/deepseek-v4.1-flash is disabled in harnesses.json", changes:)?
+  let incumbent = new_bridge_lab("bridge-rollback-incumbent")?
+  defer { stop_upstream(incumbent.upstream) }
+  bridge_lab.routes(incumbent.lab, ["fx", "fx-worker", "opencode-go"])?
+  bridge_lab.step(incumbent.lab, "fx", "end-turn")?
+  let changes2: Map[Str] = {XDG_DATA_HOME: f"{incumbent.lab.root}/.local/share"}
+  let on_fx = bridge_lab.start(incumbent.lab, tier: "worker", scope: {attempt_limit: 2}, changes: changes2)?
+  let ended3 = bridge_lab.ended(incumbent.lab, on_fx, changes: changes2)?
+  bridge_lab.shows("the FX worker", ended3, {state: "succeeded", acceptance_claim: "met", backend: "fx"})?
+  bridge_lab.refuses(incumbent.lab, "already on FX", bridge_lab.about(incumbent.lab, "rollback", on_fx, text: "go on")?, "The session is already on the incumbent FX route; use worker_resume", changes2)?
   Ok()
 }
 
@@ -919,6 +950,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "a-writer-runs-through-the-bridge" => bridge()
     "rollback-keeps-admitted-sessions-continuable" => rollback_continuation()
     "a-settled-xfx-session-rolls-back-to-fx" => bridge_rollback()
+    "rollback-is-refused-without-an-incumbent-or-attempt" => rollback_refusals()
     "a-real-artifact-runs-and-recovers" => real_artifact()
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
   }

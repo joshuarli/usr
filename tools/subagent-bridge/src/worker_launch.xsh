@@ -114,7 +114,7 @@ export proc again(job: worker_record.Job, token: Str, lead: Str, note: Str, memb
   }
 }
 
-## Starts a fresh native session for a settled job on TARGET, with LEAD and NOTE after its usual prompt. A refused launch restores the record and the lease.
+## Starts a fresh native session for a settled job on TARGET, with LEAD and NOTE after its usual prompt. A launch refused by host admission restores the record and the lease.
 export proc refresh(job: worker_record.Job, target: session_record.Target, lead: Str, note: Str, members: Map[Any], deadline: Int?) -> Result[worker_record.Job, Error] {
   let session = job.session
   let held = worktree_lease.holder(job.directory, session.cwd)? == session.id
