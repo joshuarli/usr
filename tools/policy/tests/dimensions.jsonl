@@ -170,3 +170,15 @@
 {"name":"FX OpenRouter reason missing","changes":[["set","fx.openRouter.reason",""]],"rejects":"FX OpenRouter profiles must stay omitted"}
 {"name":"FX provider gateway","changes":[["set","nativePi.goModels.scout.providerID","vercel-ai-gateway"],["set","nativePi.goModels.mechanic.providerID","vercel-ai-gateway"],["set","nativePi.goModels.worker.providerID","vercel-ai-gateway"],["set","nativePi.goModels.expert.providerID","vercel-ai-gateway"]],"rejects":"FX provider must be a configured connection"}
 {"name":"FX model Muse Spark","changes":[["set","nativePi.goModels.worker.id","meta/muse-spark-1.3-contributor"]],"rejects":"Prohibited FX model"}
+{"name":"XFX endpoint","changes":[["set","xfx.endpoint","http://127.0.0.1:4200/v1"]]}
+{"name":"XFX endpoint non-loopback","changes":[["set","xfx.endpoint","https://fixture.example/v1"]],"rejects":"Invalid XFX endpoint"}
+{"name":"XFX scout profile write tool","changes":[["append","xfx.profiles.scout.tools","shell"]],"rejects":"XFX scout profile must stay read-only"}
+{"name":"XFX interactive profile without toolbox","changes":[["without","xfx.profiles.interactive.tools","toolbox"]],"rejects":"XFX profile toolbox scope disagrees"}
+{"name":"XFX interactive profile flag","changes":[["set","xfx.profiles.interactive.interactive",false]],"rejects":"XFX interactive flag disagrees"}
+{"name":"XFX profile unknown tool","changes":[["append","xfx.profiles.worker.tools","subagent"]],"rejects":"Unknown XFX tool"}
+{"name":"XFX profile missing","changes":[["remove","xfx.profiles.worker"]],"rejects":"Missing XFX profile: worker"}
+{"name":"XFX OpenRouter profile","changes":[["set","xfx.profiles.openrouter-scout",{"tools":["read_file"],"interactive":false}]],"rejects":"XFX profiles must cover"}
+{"name":"XFX OpenRouter projected","changes":[["set","xfx.openRouter.projected",true]],"rejects":"XFX OpenRouter profiles must stay omitted"}
+{"name":"XFX OpenRouter reason missing","changes":[["set","xfx.openRouter.reason",""]],"rejects":"XFX OpenRouter profiles must stay omitted"}
+{"name":"XFX worker tier model","changes":[["set","xfxWorker.tiers.worker.model","fixture-model"]]}
+{"name":"XFX worker tier effort","changes":[["other-effort","xfxWorker.tiers.worker.effort"]]}

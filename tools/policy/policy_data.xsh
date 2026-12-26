@@ -92,6 +92,10 @@ export type FxTarget = {binarySha256: Str, shell: Str}
 export type FxWorkerPins = {runtimeVersion: Str, targets: Map[FxTarget], tiers: Map[FxPin], gatewayTiers: Map[FxPin]}
 ## The opt-in XFX worker runtime and its tier pins.
 export type XfxWorkerPins = {runtimeVersion: Str, tiers: Map[XfxPin]}
+## One XFX native profile: its tool scope and whether it is the interactive profile.
+export type XfxProfile = {tools: List[Str], interactive: Bool}
+## The XFX loopback route, native profiles and omitted OpenRouter profiles.
+export type XfxPins = {endpoint: Str, profiles: Map[XfxProfile], openRouter: FxOpenRouter}
 ## The lower tiers' native fallback models.
 export type NativeFallback = {tiers: List[Str], claudeModels: Map[Str], codexModels: Map[Str], codexEfforts: Map[Effort]}
 ## One Antigravity native agent.
@@ -102,7 +106,7 @@ export type AntigravityPins = {
 }
 ## Every pin that does not depend on a switch.
 export type Pins = {
-  tiers: List[Str], nativePi: NativePi, opencode: OpenCodePins, fx: FxPins, fxWorker: FxWorkerPins, xfxWorker: XfxWorkerPins, devinNative: Map[AgentPin],
+  tiers: List[Str], nativePi: NativePi, opencode: OpenCodePins, fx: FxPins, fxWorker: FxWorkerPins, xfxWorker: XfxWorkerPins, xfx: XfxPins, devinNative: Map[AgentPin],
   copilotNative: Map[AgentPin], codexNative: Map[ModelPin], nativeFallback: NativeFallback, claudeNative: Map[ModelPin],
   antigravityDirect: AntigravityPins, bannedModels: List[Str]
 }
@@ -177,6 +181,11 @@ const WRITE_TOOLS = ["read", "bash", "edit", "write", "grep", "find", "ls", "sub
 const TIER_TOOLS: Map[List[Str]] = {scout: READ_TOOLS, mechanic: WRITE_TOOLS, worker: WRITE_TOOLS, expert: WRITE_TOOLS}
 ## Every tool FX provides.
 export const FX_TOOL_NAMES = ["read_file", "glob_files", "grep_files", "edit_file", "write_file", "shell", "toolbox", "subagent"]
+## Every tool XFX provides and the tool scopes of its native profiles.
+export const XFX_TOOL_NAMES = ["read_file", "write_file", "edit_file", "shell", "toolbox"]
+const XFX_SCOUT_TOOLS = ["read_file"]
+const XFX_WRITER_TOOLS = ["read_file", "write_file", "edit_file", "shell"]
+const XFX_INTERACTIVE_TOOLS = ["read_file", "write_file", "edit_file", "shell", "toolbox"]
 const FX_TOOL_FOR_PI_TOOL: Map[Str] = {
   read: "read_file", bash: "shell", edit: "edit_file", write: "write_file", grep: "grep_files", find: "glob_files", ls: "glob_files",
   subagent: "subagent", subagent_supervisor: "subagent",
@@ -438,6 +447,16 @@ export pure pins() -> Pins {
     ),
     fxWorker: FxWorkerPins(runtimeVersion: FX_WORKER_RUNTIME_VERSION, targets: FX_TARGETS, tiers: {tier: fx_pin(tier) for tier in ladder}, gatewayTiers: {tier: fx_gateway_pin(tier) for tier in ladder}),
     xfxWorker: XfxWorkerPins(runtimeVersion: XFX_WORKER_RUNTIME_VERSION, tiers: {tier: xfx_pin(tier) for tier in ladder}),
+    xfx: XfxPins(
+      endpoint: "http://127.0.0.1:4100/v1",
+      profiles: {
+        scout: XfxProfile(tools: XFX_SCOUT_TOOLS, interactive: false),
+        mechanic: XfxProfile(tools: XFX_WRITER_TOOLS, interactive: false),
+        worker: XfxProfile(tools: XFX_WRITER_TOOLS, interactive: false),
+        interactive: XfxProfile(tools: XFX_INTERACTIVE_TOOLS, interactive: true),
+      },
+      openRouter: FxOpenRouter(false, "XFX profiles pin the generated loopback OpenCode Go connection only, so OpenRouter ZDR profiles stay omitted: XFX settings select one provider route, and the five OpenRouter constraints (zdr, data_collection, require_parameters, allow_fallbacks, max_price) cannot bind a profile to OpenRouter. There is no fail-closed ZDR endpoint or key-budget preflight."),
+    ),
     devinNative: DEVIN_NATIVE, copilotNative: COPILOT_NATIVE, codexNative: CODEX_NATIVE,
     nativeFallback: NativeFallback(
       tiers: role_order(ladder),
