@@ -5,13 +5,15 @@
 use bridge_checkout
 use xsh_test
 
+type FullPipe = {location: Path, reader: Int}
 type Server = {child: ProcessHandle, input: Int, home: Path}
 type Repository = {root: Path, lane: Path, directory: Path, base: Str}
 type Inert = {enabled: Bool, extra: Map[Str], text: Str}
 type Owned = {server: Server, repository: Repository, id: Str, target: Map[Any]}
 
 const CASES = [
-  "the-server-answers-the-mcp-handshake", "bad-lines-do-not-stop-the-server", "a-bridge-that-is-off-is-inert", "native-parents-are-refused",
+  "the-server-answers-the-mcp-handshake", "bad-lines-do-not-stop-the-server",
+  "complaints-that-nobody-reads-do-not-stop-the-server", "a-client-that-stops-reading-holds-up-nobody", "a-bridge-that-is-off-is-inert", "native-parents-are-refused",
   "the-switch-is-read-at-every-call", "each-call-runs-the-current-source", "failures-carry-the-reported-message", "a-slow-call-blocks-nothing",
   "a-stopped-server-finishes-its-calls", "a-call-gets-its-owner", "an-owner-serves-only-its-jobs", "bad-owner-requests-are-refused",
   "a-command-runs-once", "a-crash-is-uncertain-only-after-admission", "a-new-server-never-replays", "owners-of-one-repository-count-up",
@@ -120,7 +122,7 @@ proc new_repository() -> Result[Repository, Error] {
   Ok(Repository(root:, lane:, directory: fp"{root}/.work/worker-bridge", base: bridge_checkout.git(lane, ["rev-parse", "HEAD"])?))
 }
 
-proc serve(checkout: Path, argv: List[Str] = [], extra: Map[Str] = {}, dir: Path = temp, out: Path? = null, limit: Int? = null) -> Result[Server, Error] {
+proc serve(checkout: Path, argv: List[Str] = [], extra: Map[Str] = {}, dir: Path = temp, out: Path? = null, err: Path? = null, limit: Int? = null) -> Result[Server, Error] {
   let home = fresh("server")
   home.mkdir()?
   let pipe = fp"{home}/in"
@@ -133,8 +135,22 @@ proc serve(checkout: Path, argv: List[Str] = [], extra: Map[Str] = {}, dir: Path
   let unset = [word for name in bridge_checkout.MARKERS if name not in extra for word in ["-u", name]]
   let limited = if limit == null { [] } else { ["/bin/sh", "-c", f"ulimit -Sn {limit}; exec \"$@\"", "sh"] }
   let child = spawn process.command_argv("/usr/bin/env", ["/usr/bin/env", @unset, @limited, bridge_checkout.launcher(checkout), "mcp", @argv],
-                                          cwd: dir, env: values, stdin: pipe, stdout: out ?? fp"{home}/out", stderr: fp"{home}/err")?
+                                          cwd: dir, env: values, stdin: pipe, stdout: out ?? fp"{home}/out", stderr: err ?? fp"{home}/err")?
   Ok(Server(child:, input:, home:))
+}
+
+# A pipe with no room left. While the returned reader is open and does not read, a write to it waits.
+proc full_pipe() -> Result[FullPipe, Error] {
+  let location = fresh("full")
+  fs.mkfifo(location, 0o600)?
+  let reader = unix.open_fd(location, nonblock: true)?
+  let writer = unix.open_fd(location, write: true, nonblock: true)?
+  for size in [4096, 1] {
+    let piece = bytes.from_text("x".repeat(size)?)
+    while unix.write_fd(writer, piece) is Ok(_) { }
+  }
+  unix.close_fd(writer)?
+  Ok(FullPipe(location:, reader:))
 }
 
 proc send(server: Server, line: Str) -> Result[Unit, Error] {
@@ -317,6 +333,15 @@ proc bad_lines_do_not_stop_the_server() -> Result[Unit, Error] {
   xsh_test.same_int(ran.err, ran.code, 0)?
   xsh_test.same("replies", ran.out, "{\"jsonrpc\":\"2.0\",\"id\":\"a\u{2028}b\",\"result\":{}}\n{\"jsonrpc\":\"2.0\",\"id\":9,\"result\":{}}\n")?
   xsh_test.same("complaints", ran.err, "subagent-bridge: invalid MCP JSON\nsubagent-bridge: oversized MCP request\n")
+}
+
+proc complaints_that_nobody_reads_do_not_stop_the_server() -> Result[Unit, Error] {
+  let errors = full_pipe()?
+  let server = serve(faked, err: errors.location)?
+  send(server, "not json")?
+  xsh_test.same("ping", json.encode(json.get(request(server, 1, "ping")?, ["result"])?)?, "{}")?
+  leave(server)?
+  unix.close_fd(errors.reader)
 }
 
 proc a_bridge_that_is_off_is_inert() -> Result[Unit, Error] {
@@ -1027,10 +1052,28 @@ proc a_lost_client_loses_no_receipt() -> Result[Unit, Error] {
   unix.close_fd(owned.server.input)
 }
 
+# The client is still there, but reads nothing.
+proc a_client_that_stops_reading_holds_up_nobody() -> Result[Unit, Error] {
+  let replies = full_pipe()?
+  let owned = owned(replies.location)?
+  ask(owned.server, 1, "ping")?
+  let client = connect(owned)?
+  defer { unix.close_fd(client)? }
+  fp"{owned.server.home}/effect".write("")?
+  unix.write_all_fd(client, bytes.from_text(steer(owned, "last", "wait")? + "\n"))?
+  xsh_test.has("receipt", received(client)?, "\"receipt\":\"accepted\"")?
+  xsh_test.send_signal(owned.server.child.pid, "TERM")?
+  finished("exit", owned.server)?
+  unix.close_fd(owned.server.input)?
+  unix.close_fd(replies.reader)
+}
+
 proc run_case(name: Str) -> Result[Unit, Error] {
   match name {
     "the-server-answers-the-mcp-handshake" => the_server_answers_the_mcp_handshake()
     "bad-lines-do-not-stop-the-server" => bad_lines_do_not_stop_the_server()
+    "complaints-that-nobody-reads-do-not-stop-the-server" => complaints_that_nobody_reads_do_not_stop_the_server()
+    "a-client-that-stops-reading-holds-up-nobody" => a_client_that_stops_reading_holds_up_nobody()
     "a-bridge-that-is-off-is-inert" => a_bridge_that_is_off_is_inert()
     "native-parents-are-refused" => native_parents_are_refused()
     "the-switch-is-read-at-every-call" => the_switch_is_read_at_every_call()
