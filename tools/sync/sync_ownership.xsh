@@ -409,6 +409,29 @@ export proc is_temporary(name: Str, entry: Str) -> Result[Bool, Error] {
   Ok(suffix.matches(entry.byte_slice(prefix.byte_len())))
 }
 
+## Remove what a killed run staged for `directory/name` through `fs.temp_sibling`: regular files and links named `.NAME.`, six alphanumerics and `.tmp`. The caller holds the writer lease.
+export proc discard_staged(directory: Path, name: Str) -> Result[Unit, Error] {
+  let prefix = f".{name}."
+  let suffix = regex.compile("^[A-Za-z0-9]{6}\\.tmp$")?
+  for entry in entry_names(directory)? {
+    if entry.starts_with(prefix) and suffix.matches(entry.byte_slice(prefix.byte_len())) and entry_kind(fp"{directory}/{entry}")? != "dir" {
+      fp"{directory}/{entry}".remove(missing_ok: true)?
+    }
+  }
+  Ok()
+}
+
+## Replace a settings or credential file in one rename. Its text is staged owner-only beside it, under a name the next call for the same file removes, so a killed run leaves no lasting copy.
+export proc replace_private(dest: Path, value: Str, mode: Int) -> Result[Unit, Error] {
+  discard_staged(dest.parent(), dest.name())?
+  let staged = fs.temp_sibling(dest)?
+  defer { let _ = staged.remove(missing_ok: true) }
+  staged.write(value, mode: 384)?
+  staged.chmod(mode)?
+  fs.fsync(staged)?
+  staged.rename(to: dest, overwrite: true)
+}
+
 ## Remove temporaries a killed writer left for `directory/name`; the caller holds the writer lease.
 export proc discard_temporaries(directory: Path, name: Str) -> Result[Unit, Error] {
   return Ok() when !(directory.is_dir() ?? false) or (directory.is_symlink() ?? false)

@@ -2,6 +2,7 @@
 
 use check_graph
 use sync_json_text
+use sync_ownership
 
 ## A pi task failure, carrying Python sync's `Class: message` detail.
 export error PiTaskError = Failed
@@ -128,12 +129,7 @@ export proc auth_apply(home: Path) -> Result[Unit, Error] {
   let agent = location.parent()
   agent.mkdir(parents: true)?
   let merged = sync_json_text.set_member(found, 0, PROVIDER, sync_json_text.tokens(ENTRY)?)
-  let stage = fs.tempdir_in(agent)?
-  defer { let _ = stage.close() }
-  let staged = fp"{stage.host_path()?}/auth.json"
-  staged.write(sync_json_text.render(merged, true)? + "\n")?
-  staged.chmod(384)?
-  staged.rename(to: location, overwrite: true)
+  sync_ownership.replace_private(location, sync_json_text.render(merged, true)? + "\n", 384)
 }
 
 proc package_problem(root: Path) -> Result[Str?, Error] {

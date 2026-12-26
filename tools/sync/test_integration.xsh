@@ -198,6 +198,64 @@ proc links_converge_before_and_after_source_removal(c: xp.Case) -> Result[Unit, 
   xp.check(c.fixture, home_state(rig)?)
 }
 
+# Journals a link at `.bashrc` as a killed run leaves it: `staged` keeps the staged link, otherwise the destination already is that link.
+proc journal_link(rig: Rig, staged: Bool) -> Result[Path, Error] {
+  let dest = fp"{rig.home}/.bashrc"
+  let text = dest.readlink()?
+  let stage = ".sync-link-" + repeated("0", 32).join("")
+  let link = if staged { fp"{rig.home}/{stage}" } else { dest }
+  if staged { link.symlink(to: text)? }
+  let meta = fs.stat(link, follow_symlinks: false)?
+  let folder = fp"{rig.home}/.local/state/sync/dl-owned.pending-links"
+  folder.mkdir()?
+  let journal = fp"{folder}/{hash.sha256(bytes.from_text(dest.display())).hex()}.json"
+  journal.write(json.encode({path: dest.display(), target: rig.home.display(), stage: stage, text: text.display(), device: meta.dev, inode: meta.ino})? + "\n",
+                mode: 0o600)?
+  Ok(journal)
+}
+
+proc links_replan_what_an_interrupted_run_was_changing(c: xp.Case) -> Result[Unit, Error] {
+  let rig = links_rig(c)?
+  let _ = sync(rig, ["links"])?
+  let journal = journal_link(rig, true)?
+  fp"{rig.root}/dotfiles/base/.bashrc".rename(to: fp"{rig.root}/dotfiles/linux/.bashrc")?
+  git(rig, ["-C", rig.root.display(), "add", "dotfiles"])?
+  let _ = sync(rig, ["links"])?
+  xp.expect(!xp.has_entry(journal), "the journal was not removed")?
+  xp.same("link", fp"{rig.home}/.bashrc".resolve()?.display(), f"{rig.root}/dotfiles/linux/.bashrc")
+}
+
+proc uninstall_refuses_an_unfinished_link(c: xp.Case) -> Result[Unit, Error] {
+  let rig = links_rig(c)?
+  let _ = sync(rig, ["links"])?
+  let dest = fp"{rig.home}/.bashrc"
+  let journal = journal_link(rig, false)?
+  let owned = fp"{rig.home}/.local/state/sync/dl-owned"
+  owned.write([line + "\n" for line in owned.read_text()?.lines() if line != f"F\t{dest}"].join(""))?
+  xp.has("the refusal", sync(rig, ["uninstall"], status: 1)?.err, f"an interrupted run left links unfinished: {dest}; run `sh sync links` first")?
+  xp.expect(xp.has_entry(dest) and xp.has_entry(owned), "the refused uninstall removed something")?
+  let _ = sync(rig, ["links"])?
+  let _ = sync(rig, ["uninstall"])?
+  xp.expect(!xp.has_entry(dest) and !xp.has_entry(journal), "the finished link survived uninstall")
+}
+
+proc a_killed_runs_copy_of_the_claude_settings_is_removed(c: xp.Case) -> Result[Unit, Error] {
+  let rig = links_rig(c)?
+  let _ = sync(rig, ["links"])?
+  let settings = fp"{rig.home}/.claude.json"
+  settings.write("{\"mcpServers\": {\"mine\": {\"command\": \"x\"}, \"agent-mail\": {\"type\": \"stdio\", \"command\": \"agent-mail\", \"args\": [\"mcp\"]}}}\n", mode: 0o600)?
+  let copy = fp"{rig.home}/..claude.json.aB3dE6.tmp"
+  copy.write(settings.read_text()?, mode: 0o600)?
+  let mine = fp"{rig.home}/..claude.json.original"
+  mine.write("mine")?
+  let _ = sync(rig, ["uninstall"])?
+  let after = settings.read_text()?
+  xp.has("the user's server", after, "mine")?
+  xp.lacks("sync's server", after, "agent-mail")?
+  xp.expect(!xp.has_entry(copy), "a killed run's copy of the settings was left")?
+  xp.same("a user's own copy", mine.read_text()?, "mine")
+}
+
 proc conflict_and_tolerance(c: xp.Case) -> Result[Unit, Error] {
   let rig = links_rig(c)?
   fp"{rig.home}/.bashrc".write("custom")?
@@ -844,6 +902,9 @@ proc desktop_apply_attempts_every_default_tool_on_macos(c: xp.Case) -> Result[Un
 const CASES = [
   "XshLinksIntegrationTests.test_links_report_and_state",
   "XshLinksIntegrationTests.test_links_converge_before_and_after_source_removal",
+  "XshLinksIntegrationTests.test_links_replan_what_an_interrupted_run_was_changing",
+  "XshLinksIntegrationTests.test_uninstall_refuses_an_unfinished_link",
+  "XshLinksIntegrationTests.test_a_killed_runs_copy_of_the_claude_settings_is_removed",
   "XshLinksIntegrationTests.test_conflict_and_tolerance",
   "XshLinksIntegrationTests.test_links_create_parent_directories_with_private_write_access",
   "XshLinksIntegrationTests.test_layers_reject_duplicate_owners",
@@ -878,6 +939,9 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
   match c.name {
     "XshLinksIntegrationTests.test_links_report_and_state" => links_report_and_state(c)
     "XshLinksIntegrationTests.test_links_converge_before_and_after_source_removal" => links_converge_before_and_after_source_removal(c)
+    "XshLinksIntegrationTests.test_links_replan_what_an_interrupted_run_was_changing" => links_replan_what_an_interrupted_run_was_changing(c)
+    "XshLinksIntegrationTests.test_uninstall_refuses_an_unfinished_link" => uninstall_refuses_an_unfinished_link(c)
+    "XshLinksIntegrationTests.test_a_killed_runs_copy_of_the_claude_settings_is_removed" => a_killed_runs_copy_of_the_claude_settings_is_removed(c)
     "XshLinksIntegrationTests.test_conflict_and_tolerance" => conflict_and_tolerance(c)
     "XshLinksIntegrationTests.test_links_create_parent_directories_with_private_write_access" => links_create_parent_directories_with_private_write_access(c)
     "XshLinksIntegrationTests.test_layers_reject_duplicate_owners" => layers_reject_duplicate_owners(c)

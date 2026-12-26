@@ -57,7 +57,9 @@ proc install(test: Test) -> Result[Unit, Error] {
   qemu_img(["create", "-q", "-f", "qcow2", f"{rig.work}/disk.qcow2", DISK])?
   let _ = vm_qemu.prepare_vars_store(rig.firmware, rig.work)?
   let stable = f"{guest.MIRROR}/v3.24"
-  guest.install(rig, iso, installer: f"ROOTFS=ext4 APKREPOSOPTS='{stable}/main {stable}/community' DISKOPTS='-m sys -k lts /dev/vda' ERASE_DISKS=/dev/vda setup-alpine -f /media/share/answers",
+  # An installed x86 kernel puts /dev/console, where the conversion reports, on a screen that this guest does not have.
+  let console = if rig.arch == "x86_64" { "KERNELOPTS=console=ttyS0,115200 " } else { "" }
+  guest.install(rig, iso, installer: f"{console}ROOTFS=ext4 APKREPOSOPTS='{stable}/main {stable}/community' DISKOPTS='-m sys -k lts /dev/vda' ERASE_DISKS=/dev/vda setup-alpine -f /media/share/answers",
                 timeout_ms: 900000 * test.slow)?
   let running = enter(test)?
   errdefer { let _ = vm.stop(running) }
