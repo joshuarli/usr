@@ -29,16 +29,6 @@ Next: 301
 - **Fix with:** none
 - **Effort:** M
 
-### USR-300 · P2 · todo drops the indentation after a blank line and replaces a symlinked backlog
-
-- **Area:** todo
-- **Where:** tools/todo/src/todo.xsh; tools/todo/tests/parity.xsh
-- **Problem:** Every write, also one to another ticket, removes the spaces and tabs at the start of a line that follows a blank line. That breaks indented code, fenced examples and list items with a second paragraph anywhere in the file. When TODO.md is a symlink, a write puts a regular file in its place and leaves the linked backlog unchanged.
-- **Recommendation:** Collapse blank lines only up to the start of the next line, and resolve the backlog's path before locking and writing it.
-- **Acceptance:** sh tools/todo/tests/parity.sh passes with cases for both.
-- **Fix with:** none
-- **Effort:** S
-
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
 
 - **Area:** rust toolchain
@@ -208,4 +198,3 @@ Next: 301
 - **Fix with:** none
 - **Effort:** S
 - **Blocked by:** external: Google publishes a musl manifest for Antigravity
-

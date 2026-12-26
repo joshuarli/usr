@@ -171,11 +171,49 @@ proc attachments(launcher: Path, scratch: Path) -> Result[Unit, Error] {
   Ok()
 }
 
+# A write keeps the text around ticket fields, down to the indentation after a blank line.
+proc indentation(launcher: Path, scratch: Path) -> Result[Unit, Error] {
+  let temp = fs.tempdir_in(scratch)?
+  let directory = temp.host_path()?.resolve()?
+  let head = "Prefix: ABC\nNext: 3\n\n- Preamble\n\n  still in the item\n\n"
+  let a = attachment_ticket("ABC-1", "P1", "First")
+  let a_gap = "\nExample:\n\n    four spaces\n\n\ta tab\n\n```sh\nif true; then\n\n  run\nfi\n```\n\n"
+  let b = attachment_ticket("ABC-2", "P2", "Second")
+  let footer = "\n## Footer\n\n1. step\n\n   more of the step\n"
+  fp"{directory}/TODO.md".write(head + a + a_gap + b + footer)?
+  check_attachment_change(launcher, directory, ["fmt"], "", head + a + a_gap + b + footer)?
+  let edited = attachment_ticket("ABC-2", "P3", "Second")
+  check_attachment_change(launcher, directory, ["edit", "ABC-2", "--json", "-"], "{\"priority\":\"P3\"}", head + a + a_gap + edited + footer)?
+  fp"{directory}/TODO.md".write(head + a + "\n \n\t\n" + a_gap + edited + footer)?
+  check_attachment_change(launcher, directory, ["fmt"], "", head + a + a_gap + edited + footer)?
+  print "todo indentation: kept in the preamble, a ticket's text and the footer"
+  Ok()
+}
+
+# A backlog that is a symlink is changed where it lives, and the link stays.
+proc symlinked(launcher: Path, scratch: Path) -> Result[Unit, Error] {
+  let temp = fs.tempdir_in(scratch)?
+  let directory = temp.host_path()?.resolve()?
+  let real = fp"{directory}/notes/backlog.md"
+  let location = fp"{directory}/TODO.md"
+  let head = "Prefix: ABC\nNext: 2\n\n"
+  real.parent().mkdir()?
+  real.write(head + attachment_ticket("ABC-1", "P2", "First"))?
+  location.symlink(to: p"notes/backlog.md")?
+  let edited = head + attachment_ticket("ABC-1", "P1", "First")
+  check_attachment_change(launcher, directory, ["edit", "ABC-1", "--json", "-"], "{\"priority\":\"P1\"}", edited)?
+  if !location.is_symlink()? or real.read_text()? != edited { return Err(ParityError.Mismatch("a write replaced the backlog's symlink")) }
+  print "todo symlink: the linked backlog is changed and the link stays"
+  Ok()
+}
+
 proc main() -> Result[Unit, Error] {
   let root = Path(args[0])
   let launcher = Path(args[1])
   let scratch = Path(env.get("TMPDIR")?).resolve()?
   attachments(launcher, scratch)?
+  indentation(launcher, scratch)?
+  symlinked(launcher, scratch)?
   let corpus = json.read(fp"{root}/tools/todo/tests/fixtures/replay.json")?.require(Corpus)?
   var failures = 0
   let results = corpus.cases |> par-map(jobs: 4) { |sample|

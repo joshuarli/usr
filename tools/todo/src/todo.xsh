@@ -143,10 +143,11 @@ proc save(location: Path, head: Str, tickets: List[backlog.Ticket], footer: Str)
     }
   }
   let text = head + parts.join(separator: "") + footer
-  let normalized = regex.compile("\n[ \t]*(?:\n[ \t]*)+")?.replace(text, with: "\n\n")
-  let mode = fs.stat(location, follow_symlinks: true)?.mode.bit_and(4095)
-  let directory = fs.open_root(location.dirname())?
-  directory.write_atomic(Path(location.basename()).require(RelPath)?, normalized, mode: mode)
+  let normalized = regex.compile("\n(?:[ \t]*\n)+")?.replace(text, with: "\n\n")
+  let target = location.resolve()?
+  let mode = fs.stat(target, follow_symlinks: true)?.mode.bit_and(4095)
+  let directory = fs.open_root(target.dirname())?
+  directory.write_atomic(Path(target.basename()).require(RelPath)?, normalized, mode: mode)
 }
 
 proc require_id(options: arguments.Options) -> Result[Str, Error] {
@@ -294,7 +295,7 @@ proc execute(options: arguments.Options, tool_root: Path) -> Result[Int, Error] 
   let name = options.filename ?? ""
   let location = workspace.locate(if name == "" { "TODO.md" } else { name })?
   if options.command in ["add", "edit", "block", "unblock", "close"] or (options.command == "fmt" and !options.check_only) {
-    let lease = lock_for(location)?
+    let lease = lock_for(location.resolve()?)?
     let status = update(location, backlog.parse(backlog.read(location)?)?, options, stdin)
     fs.unlock(lease)?
     return status
