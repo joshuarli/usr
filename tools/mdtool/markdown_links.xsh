@@ -79,12 +79,14 @@ export proc check_targets(root: FsRoot, base: Path, file: Str, text: Str, snapsh
         continue
       }
       var name = spelling
+      var generated_api = false
       var classification = if permitted { kind(root, base, name, snapshot) ?? "" } else { "" }
       if classification == "" and permitted and site == null {
         let route = baskingspot_routes.target(root, file, text, path, snapshot, inventory.known)?
         if let routed = route {
           name = routed
           classification = "file"
+          generated_api = true
         }
       }
       if classification == "" {
@@ -101,6 +103,10 @@ export proc check_targets(root: FsRoot, base: Path, file: Str, text: Str, snapsh
       }
       let relative = Path(name).require(RelPath)?
       if fragment == "" { continue }
+      if generated_api {
+        findings += [finding(file, link, "L002", "error", "fragment cannot be verified from template-generated API content")]
+        continue
+      }
       if classification == "dir" {
         findings = findings + [finding(file, link, "L002", "error", "directory has no fragment")]
         continue
