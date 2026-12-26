@@ -15,10 +15,10 @@ No enabled route means a blocked tier; generation never invents a replacement.
 with `fx`, `opencode-go` and `fx-worker` enabled, admission puts FX on OpenCode Go first on
 `scout`, `mechanic` and `worker`, followed by FX on the Vercel Token Pass gateway (while `vercel-token-pass` is on), Codex, Pi OpenCode Go, Pi Vercel Token Pass and the
 terminal OpenRouter route. It is on by
-default; with `fx-worker: false`, generated routes match the Codex/Pi ladder.
+default; with `fx-worker: false` (and `xfx-worker` off), generated routes match the Codex/Pi ladder.
 `xfx-worker` is an independent, off-by-default feature switch for the opt-in XFX worker runtime:
 with `xfx`, `opencode-go` and `xfx-worker` enabled, admission puts an XFX route first on
-`scout`, `mechanic` and `worker`, ahead of the existing ladder; `expert` has no XFX route. The XFX worker path itself is carried by the xfx-worker bridge PR, which
+`scout`, `mechanic` and `worker`, ahead of the existing ladder, and the FX-first description above then applies only to the routes after it; `expert` has no XFX route. The XFX worker path itself is carried by the xfx-worker bridge PR, which
 consumes these pins and switches.
 `expert` is always Pi-only: it admits OpenCode Go Max, then Token Pass Max, then the terminal OpenRouter Max route in order. The `vercel-token-pass` switch independently controls the native Gateway provider for managed delegation; credentials must be the dedicated restricted key. `fx-worker` governs admission only: admitted FX
 sessions resume, steer and continue while `fx` and `opencode-go` stay enabled.
