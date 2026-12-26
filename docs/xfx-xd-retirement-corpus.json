@@ -1,0 +1,1010 @@
+{
+  "schema": 1,
+  "frozen": "2026-12-26",
+  "campaign": "Campaign: XFX + XD adoption and harness retirement",
+  "authority": "Frozen 2026-12-26 by principal steering (request 641325df) and amended 2026-12-26 (request b0e86d1f, roadmap a1968da on main, xfx 1a9fec3): retirement covers FX, Pi and Codex, Claude Code stays native, and the ChatGPT subscription provider route (XFX X6) is in scope. Changing a required item, replacement, acceptance or gate needs principal approval.",
+  "retirement_rule": "FX, Pi and Codex are retired only after every required item passes with its replacement working without them, live approved provider checks and recovery evidence are recorded, independent read-only review approves, the rollout is reversible and opt-in, and the principal approves the production default change and the retirement. Claude Code stays native and unaffected. Until then FX stays the production default on scout, mechanic and worker, Pi stays installed as the fallback and the only expert route, and Codex stays installed and enabled.",
+  "gates": [
+    {
+      "id": "G1",
+      "name": "corpus-complete",
+      "required": true,
+      "acceptance": "Every required item in this corpus passes with FX, Pi and Codex absent or unused by the replacement path (Claude Code stays native); the qualification runner prints one pass line per item and exits 0."
+    },
+    {
+      "id": "G2",
+      "name": "live-approved-providers",
+      "required": true,
+      "acceptance": "Bounded live checks against owner-approved provider credentials and models pass for the replacement routes (OpenCode Go, Vercel Token Pass, Sign in with ChatGPT subscription under official consent, terminal OpenRouter ZDR where routed); no unauthorized metered inference."
+    },
+    {
+      "id": "G3",
+      "name": "recovery-evidence",
+      "required": true,
+      "acceptance": "Recovery evidence covers interrupted and abandoned turns, permission waits, coordinator kill/reboot, worker disconnect/reconnect, duplicate events, stale owner fencing and uncertain effects, with aborted work still counted in token and cost audits."
+    },
+    {
+      "id": "G4",
+      "name": "independent-review",
+      "required": true,
+      "acceptance": "An independent read-only review (River DeepSeek reviewer child acceptable) approves each substantial landing and the D7 adoption proposal against exact revisions."
+    },
+    {
+      "id": "G5",
+      "name": "reversible-opt-in-rollout",
+      "required": true,
+      "acceptance": "Opt-in rollout on a scratch home or selected host is reversible by pin/switch revert, documented command by command, and verified without changing the production default."
+    },
+    {
+      "id": "G6",
+      "name": "principal-production-default",
+      "required": true,
+      "acceptance": "The principal explicitly approves any production default change (XFX-100 routes, switch defaults, pins). Absent that approval the default stays as it is."
+    },
+    {
+      "id": "G7",
+      "name": "principal-retirement",
+      "required": true,
+      "acceptance": "The principal explicitly approves retiring FX, retiring Pi and retiring Codex after G1-G6 and G9 pass (G8 stays deferred); Claude Code stays native."
+    },
+    {
+      "id": "G8",
+      "name": "performance-deferred",
+      "required": true,
+      "acceptance": "No performance gate or optimization blocks functional qualification; performance measurement waits until functional correctness is complete."
+    },
+    {
+      "id": "G9",
+      "name": "chatgpt-subscription-integration",
+      "required": true,
+      "acceptance": "XFX X6 Sign in with ChatGPT route is integrated in usr policy/usage/audit/cache telemetry with opt-in, keyless worker boundary, negative controls and owner-consented bounded live check; cache telemetry and deterministic prefix correctness are proven as part of functional correctness, with the >=90% eligible-prefix reuse warm-turn target aspirational and measured only after 100% admitted functional correctness."
+    }
+  ],
+  "consumers": [
+    {
+      "id": "FX-01",
+      "capability": "Bridge scout, mechanic and worker admission and execution through the FX ACP worker",
+      "incumbent": "fx",
+      "replacement": "xfx",
+      "required": true,
+      "check": "fixture+live",
+      "acceptance": "Offline bridge fixtures admit and complete an XFX worker on scout, mechanic and worker; one bounded live run is recorded."
+    },
+    {
+      "id": "FX-02",
+      "capability": "FX on the Vercel Token Pass gateway route for bridge tiers",
+      "incumbent": "fx",
+      "replacement": "xfx",
+      "required": true,
+      "check": "fixture+live",
+      "acceptance": "XFX gateway route admission resolves the dedicated Token Pass key through a private mode-0600 secret file and fails closed without it; bounded live run recorded."
+    },
+    {
+      "id": "FX-03",
+      "capability": "ACP supervision: session/new, effective provider/model/effort check, cancellation, deadline, quota stop, process-tree confirmation",
+      "incumbent": "fx",
+      "replacement": "xfx",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "Bridge supervisor fixtures pass against XFX ACP: model identity check, cancel/deadline/quota stops, descendant confirmation, unverified/unknown receipts."
+    },
+    {
+      "id": "FX-04",
+      "capability": "FX quota exhaustion classification and pre-edit fallback to the next enabled route",
+      "incumbent": "fx",
+      "replacement": "xfx",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "Fixture proves XFX quota exhaustion records the route and falls back in the same order without substituting a model."
+    },
+    {
+      "id": "FX-05",
+      "capability": "Bridge writer permissions and guards: shell rule, Git guard, usr-hook shellrule, editor env, terminal calls",
+      "incumbent": "fx",
+      "replacement": "xfx",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "XFX writer fixtures run the same allowed/rejected shell and Git commands as Pi and FX writers under the shared guards; scouts stay read-only."
+    },
+    {
+      "id": "FX-06",
+      "capability": "FX settings and native profiles generated from the shared typed policy",
+      "incumbent": "fx",
+      "replacement": "xfx",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "Generated XFX settings and profiles match the typed policy: DeepSeek OpenCode Go pin, per-tier effort, tool scopes, no hand-maintained settings, OpenRouter ZDR profiles omitted."
+    },
+    {
+      "id": "FX-07",
+      "capability": "FX interactive session: canonical instructions/AGENTS.md, project instructions, skills discovery, native subagent profiles",
+      "incumbent": "fx",
+      "replacement": "xfx",
+      "required": true,
+      "check": "live",
+      "acceptance": "A live XFX interactive session loads the generated contract once, discovers skills and project instructions, and uses generated native profiles without other harnesses' config."
+    },
+    {
+      "id": "FX-08",
+      "capability": "FX interactive resume after exit and kill -9, and harness disable behavior",
+      "incumbent": "fx",
+      "replacement": "xfx",
+      "required": true,
+      "check": "live",
+      "acceptance": "Resume after normal exit and kill -9 continues the same session identity; disabling the switch prunes only owned artifacts."
+    },
+    {
+      "id": "FX-09",
+      "capability": "Historical FX session reader (session-inspect fx, resume-session, session-handoff)",
+      "incumbent": "fx",
+      "replacement": "usr-native",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "After FX is uninstalled, existing ~/.fx session transcripts stay readable and exact-ID/latest/handoff fixtures pass unchanged."
+    },
+    {
+      "id": "FX-10",
+      "capability": "Session inspection for new XFX sessions: inspect, latest, scan, cost, handoff",
+      "incumbent": "fx",
+      "replacement": "xfx+usr",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "session-inspect reads XFX sessions through the session.observe/v1 producer records: ordered events, workspace, lineage, usage/cache, extent and explicit unknowns."
+    },
+    {
+      "id": "FX-11",
+      "capability": "Resume-session and session-handoff for XFX sessions",
+      "incumbent": "fx",
+      "replacement": "xfx+usr",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "resume-session locates an XFX session by exact ID or latest workspace match; session-handoff renders the redacted Markdown draft from the structured record."
+    },
+    {
+      "id": "FX-12",
+      "capability": "cleanup-sessions coverage for FX sessions",
+      "incumbent": "fx",
+      "replacement": "usr-native",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "cleanup-sessions removes expired XFX session state only under its canonical location, never FX history, never follows symlinks, and reports per-harness counts."
+    },
+    {
+      "id": "FX-13",
+      "capability": "FX installation, version pinning, sync, doctor, uninstall and rollback",
+      "incumbent": "fx",
+      "replacement": "usr-sync+xfx",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "Pinned XFX installer verifies per-target digests, installs, reports in plan/doctor, uninstalls owned artifacts only, and rollback is a pin/switch revert verified on a scratch home."
+    },
+    {
+      "id": "FX-14",
+      "capability": "FX authentication status probe in sync plan/doctor",
+      "incumbent": "fx",
+      "replacement": "xfx+usr",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "Read-only XFX login probe reports not-signed-in without printing account data or credential material, skips absent binaries, never changes exit status."
+    },
+    {
+      "id": "FX-15",
+      "capability": "FX usage and cost accounting, including auxiliary/compaction model calls and aborted work",
+      "incumbent": "fx",
+      "replacement": "xfx+usr",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "XFX observation records every model request and auxiliary call; usr usage/cost reports inclusive totals and keeps aborted turns in accounting."
+    },
+    {
+      "id": "FX-16",
+      "capability": "FX Code Mode qualification and tool-result filtering",
+      "incumbent": "fx",
+      "replacement": "xfx",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "tools/code-mode fixtures pass for XFX (deterministic filtering and four-arm replay), with Code Mode executions visible in session observation."
+    },
+    {
+      "id": "FX-17",
+      "capability": "Agent mail, hooks and .agents/instructions exposure in the interactive harness",
+      "incumbent": "fx",
+      "replacement": "xfx",
+      "required": true,
+      "check": "fixture+live",
+      "acceptance": "XFX exposes the shared agent-mail MCP, usr-hook hooks and .agents/instructions with fixtures and one live check."
+    },
+    {
+      "id": "FX-18",
+      "capability": "Inclusive compaction accounting (retire the bridge auxiliary-call workaround)",
+      "incumbent": "fx",
+      "replacement": "xfx",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "XFX records compaction/auxiliary usage natively; the bridge workaround is deleted and usage totals stay equal in the fixture."
+    },
+    {
+      "id": "FX-19",
+      "capability": "Historical FX session history preserved and readable after retirement",
+      "incumbent": "fx",
+      "replacement": "usr-native",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "Migration never overwrites or deletes ~/.fx session history; an audit fixture reads pre-migration FX evidence after XFX adoption and after FX removal."
+    },
+    {
+      "id": "FX-20",
+      "capability": "FX qualification lab and test entrypoints replaced by XFX equivalents",
+      "incumbent": "fx",
+      "replacement": "xfx+usr",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "Check registry and bridge fixtures cover XFX with the FX lab either ported or removed; no check silently depends on the FX binary."
+    },
+    {
+      "id": "FX-21",
+      "capability": "Provider session affinity and cache routing (x-opencode-session header)",
+      "incumbent": "fx",
+      "replacement": "xfx",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "XFX generates a stable per-session/provider affinity header with the same persisted-id and override contract."
+    },
+    {
+      "id": "FX-22",
+      "capability": "FX provider and interactive diagnostic commands (status/doctor/usage equivalents)",
+      "incumbent": "fx",
+      "replacement": "xfx",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "XFX exposes read-only status/doctor equivalents that sync and operators can call without prompting a model."
+    },
+    {
+      "id": "FX-23",
+      "capability": "FX and Codex side-by-side selection in the bridge ladder (fx-worker, codex-bridge-worker switches, admission order and fallback)",
+      "incumbent": "fx+codex",
+      "replacement": "xfx",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "Opt-in XFX routes slot into the same immutable admission snapshot; FX/Codex ladder order and switches stay unchanged until principal approval; fallback exhaustion is tested."
+    },
+    {
+      "id": "PI-01",
+      "capability": "Bridge worker on Pi OpenCode Go (DeepSeek pins)",
+      "incumbent": "pi",
+      "replacement": "xfx",
+      "required": true,
+      "check": "fixture+live",
+      "acceptance": "XFX worker completes the same mapped tiers on OpenCode Go; offline fixtures and one bounded live run are recorded."
+    },
+    {
+      "id": "PI-02",
+      "capability": "Pi on Vercel Token Pass gateway route",
+      "incumbent": "pi",
+      "replacement": "xfx",
+      "required": true,
+      "check": "fixture+live",
+      "acceptance": "XFX Token Pass route passes admission, fail-closed key handling and a bounded live check."
+    },
+    {
+      "id": "PI-03",
+      "capability": "Pi terminal OpenRouter ZDR route (DeepSeek 1214 only, fail-closed ZDR and spend gates)",
+      "incumbent": "pi",
+      "replacement": "xfx",
+      "required": true,
+      "check": "fixture+live",
+      "acceptance": "XFX holds the same single approved model under strict ZDR and spend gates, refuses other models and fails closed; bounded live check recorded."
+    },
+    {
+      "id": "PI-04",
+      "capability": "Expert tier routing (Pi opencode-go, token pass, OpenRouter at max)",
+      "incumbent": "pi",
+      "replacement": "xfx",
+      "required": true,
+      "check": "fixture+live",
+      "acceptance": "XFX admits expert routes at max with the same order, pins and fallback; native expert agents in parent harnesses are unchanged or mapped explicitly."
+    },
+    {
+      "id": "PI-05",
+      "capability": "Pi native delegation: scoped SDK host, pi-subagents spawn/resume, model/effort mapping, allowedAgents, one-level nesting",
+      "incumbent": "pi",
+      "replacement": "xfx",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "XFX native child path with pinned model/effort mapping, child scope ceilings and retained-session continuation passes fixtures; no grandchild capability beyond the ceiling."
+    },
+    {
+      "id": "PI-06",
+      "capability": "Orchestrate/native-parent pins and bridge routing policy for Pi",
+      "incumbent": "pi",
+      "replacement": "xfx+usr",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "Generated pins and routing summaries name XFX where Pi was named; policy generation and claim checks pass."
+    },
+    {
+      "id": "PI-07",
+      "capability": "Pi interactive terminal UI: skills, settings, compaction, session navigation",
+      "incumbent": "pi",
+      "replacement": "xfx",
+      "required": true,
+      "check": "live",
+      "acceptance": "XFX interactive session covers instructions, skills, compaction, session navigation and resume with a bounded live interactive qualification."
+    },
+    {
+      "id": "PI-08",
+      "capability": "Pi Code Mode hybrid tool and its policy toggle",
+      "incumbent": "pi",
+      "replacement": "xfx",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "XFX Code Mode passes the same check/replay and policy switch behavior; Pi hybrid path removed only at retirement."
+    },
+    {
+      "id": "PI-09",
+      "capability": "Historical Pi session reader (session-inspect pi)",
+      "incumbent": "pi",
+      "replacement": "usr-native",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "Existing ~/.pi session transcripts stay readable after Pi is uninstalled; exact-ID/latest/handoff fixtures pass unchanged."
+    },
+    {
+      "id": "PI-10",
+      "capability": "Resume-session and session-handoff for historical Pi sessions",
+      "incumbent": "pi",
+      "replacement": "usr-native",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "resume-session locate rules and session-handoff keep the Pi reader documented and tested after retirement."
+    },
+    {
+      "id": "PI-11",
+      "capability": "Pi scan and cost coverage for historical audit evidence",
+      "incumbent": "pi",
+      "replacement": "usr-native",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "Historical Pi transcripts stay in audit coverage with documented reader; no loss of evidence."
+    },
+    {
+      "id": "PI-12",
+      "capability": "Pi extensions: agent-mail, run-entry extension, pi-goal, git-execution-guard and shell-guard",
+      "incumbent": "pi",
+      "replacement": "xfx+usr-native",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "Each extension's behavior is provided by XFX configuration/hooks or usr-native code, or is explicitly removed by principal decision; fixtures cover the retained behavior."
+    },
+    {
+      "id": "PI-13",
+      "capability": "Pi API-credit launchers: pi-codex-api and pi-codex-api-interactive",
+      "incumbent": "pi",
+      "replacement": "xfx",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "Either XFX provides an equivalent direct-API launcher under the same vault/private-session/strict-model contract, or the principal approves retiring this capability; no silent loss."
+    },
+    {
+      "id": "PI-14",
+      "capability": "Pinned Pi runtime closure (pi-build release, tools/pi/runtime.pin.json) and Node requirement",
+      "incumbent": "pi",
+      "replacement": "removed",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "After retirement no production path requires the Pi runtime or Node for bridge/session/agent use; allowlists and sync no longer list it."
+    },
+    {
+      "id": "PI-15",
+      "capability": "cleanup-sessions coverage for Pi sessions",
+      "incumbent": "pi",
+      "replacement": "usr-native",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "Pi sessions stay covered by cleanup-sessions by default as a historical store, or only removed after principal approval."
+    },
+    {
+      "id": "PI-16",
+      "capability": "Pi installation, pin, sync, doctor, uninstall and rollback",
+      "incumbent": "pi",
+      "replacement": "removed",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "After retirement the Pi switch/installer are removed or historical-only; scratch-home sync plans pass and rollback is a revert."
+    },
+    {
+      "id": "PI-17",
+      "capability": "Pi authentication and credential seeding (pi-auth from OpenCode login)",
+      "incumbent": "pi",
+      "replacement": "xfx+usr",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "XFX auth/credential resolution uses the same OpenCode login with a documented read-only probe; no credential duplication."
+    },
+    {
+      "id": "PI-18",
+      "capability": "Pi settings templates and profiles generated from typed policy (templates/pi-settings.json, modelScope, agentOverrides)",
+      "incumbent": "pi",
+      "replacement": "xfx",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "Generated XFX settings/profiles cover the equivalent tier and approval settings; generated check passes."
+    },
+    {
+      "id": "PI-19",
+      "capability": "Pi MCP registrations (agent-mail, bridge) managed by sync",
+      "incumbent": "pi",
+      "replacement": "xfx+usr",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "XFX MCP/agent-mail exposure is synced and registered like other harnesses; old Pi registrations are removed by sync after retirement."
+    },
+    {
+      "id": "PI-20",
+      "capability": "Provider credential sharing (OpenCode Go token resolution)",
+      "incumbent": "pi",
+      "replacement": "xfx",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "XFX resolves the OpenCode Go credential at runtime without embedding secrets in settings or config."
+    },
+    {
+      "id": "PI-21",
+      "capability": "Historical Pi session history preserved and readable after retirement",
+      "incumbent": "pi",
+      "replacement": "usr-native",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "Retirement never overwrites or deletes ~/.pi session history; audit and session tools still read it."
+    },
+    {
+      "id": "PI-22",
+      "capability": "Pi SDK host in the bridge (pi_host.xsh, sdk-worker.mjs) and its Node dependency",
+      "incumbent": "pi",
+      "replacement": "removed",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "No bridge path requires Node or the Pi SDK after retirement; bridge-native runs without either installed."
+    },
+    {
+      "id": "PI-23",
+      "capability": "Pi expert bridge and native expert routes during transition",
+      "incumbent": "pi",
+      "replacement": "xfx",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "Until the principal approves retirement, Pi expert routes keep working while XFX expert routes are added opt-in; both never split one admitted job."
+    },
+    {
+      "id": "PI-24",
+      "capability": "Muse Spark Pi provider route (USR-90) and Pi web-research addition (USR-93)",
+      "incumbent": "pi",
+      "replacement": "owner-decision",
+      "required": true,
+      "check": "document",
+      "acceptance": "USR-90 and USR-93 are settled in the inventory: replaced, deferred with explicit owner decision, or removed; Pi retirement is not blocked by undecided additions."
+    },
+    {
+      "id": "PI-25",
+      "capability": "Pi/ChatGPT subscription overlap: subscription provider credentials and usage reporting stay distinct from API-key routes",
+      "incumbent": "pi+codex",
+      "replacement": "xfx",
+      "required": true,
+      "check": "document+fixture",
+      "acceptance": "Policy, usage and audit keep subscription plan limits and quota events separate from API billing and never treat unknown usage as zero."
+    },
+    {
+      "id": "CX-01",
+      "capability": "Codex bridge worker (switch codex-bridge-worker, Codex API-key and subscription worker routes in the bridge ladder)",
+      "incumbent": "codex",
+      "replacement": "xfx",
+      "required": true,
+      "check": "fixture+live",
+      "acceptance": "Codex bridge worker fixtures run on XFX with equal admission, budgets, guards and terminal receipts; the off-by-default switch behavior is preserved or retired by principal decision."
+    },
+    {
+      "id": "CX-02",
+      "capability": "Codex native CLI harness: tracked config.toml, generated node_repl MCP block, hooks and instruction override",
+      "incumbent": "codex",
+      "replacement": "xfx",
+      "required": true,
+      "check": "fixture+live",
+      "acceptance": "Retained Codex daily workflows run in XFX (instructions, skills, hooks, MCP scoping) or are explicitly removed by principal decision; native Claude Code coordination still works."
+    },
+    {
+      "id": "CX-03",
+      "capability": "Codex native delegation pins (orchestrate tier pins, god tier, native child mapping)",
+      "incumbent": "codex",
+      "replacement": "xfx",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "Every admitted Codex native delegation workflow has an XFX or native Claude Code equivalent with pinned model/effort; unavailable tiers fail closed rather than silently substituting."
+    },
+    {
+      "id": "CX-04",
+      "capability": "Codex session reader, resume-session, session-handoff and scan/cost history",
+      "incumbent": "codex",
+      "replacement": "usr-native",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "Historical Codex transcripts stay readable read-only after uninstall; exact-ID/latest/handoff/scan/cost fixtures pass unchanged."
+    },
+    {
+      "id": "CX-05",
+      "capability": "Codex API-credit launcher (codex-api) and direct API-credit workflows",
+      "incumbent": "codex",
+      "replacement": "xfx",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "Either XFX provides an equivalent direct-API launcher under the same vault/private-session/strict-model contract, or the principal approves retiring the capability; no silent loss."
+    },
+    {
+      "id": "CX-06",
+      "capability": "Codex worker state and records (.codex.ndjson, stderr, session records, handoff/continuation across client restart)",
+      "incumbent": "codex",
+      "replacement": "xfx+usr",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "Worker records, handoff and continuation fixtures pass for XFX; old Codex records stay readable and cleanup-safe."
+    },
+    {
+      "id": "CX-07",
+      "capability": "Codex routes and pins in typed policy (CodexLast ladder, CODEX_TIER_MODELS, generated projections, usage routing view)",
+      "incumbent": "codex",
+      "replacement": "xfx+usr",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "Policy export, routing tables and usage routing name XFX for replacement routes; Codex pins removed only at retirement; make generate/check-generated/policy tests pass."
+    },
+    {
+      "id": "CX-08",
+      "capability": "Codex installation, release update, auth probe and doctor checks in sync",
+      "incumbent": "codex",
+      "replacement": "usr-sync",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "After retirement no production path installs or requires Codex; scratch-home sync plans pass and rollback is a revert; old auth/login probe behavior is handled."
+    },
+    {
+      "id": "CX-09",
+      "capability": "Codex MCP registration and bridge MCP surface (tracked config.toml, per-host generated config, tool-call hook conformance)",
+      "incumbent": "codex",
+      "replacement": "xfx+usr",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "XFX MCP and hook conformance fixtures pass; sync removes owned Codex MCP registrations after retirement; foreign config preserved."
+    },
+    {
+      "id": "CX-10",
+      "capability": "Codex worker supervision: status, steer, interrupt, resume and handoff through shared commands",
+      "incumbent": "codex",
+      "replacement": "xfx+usr",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "XFX supervision fixtures cover status, pending question, live activity, steer/interrupt/resume and restart handoff with the same typed state guarantees."
+    },
+    {
+      "id": "CX-11",
+      "capability": "Codex subscription login status probe and auth handling in sync plan/doctor",
+      "incumbent": "codex",
+      "replacement": "xfx+usr",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "XFX subscription auth probe is read-only, prints no account data or credential material, skips absent binaries and never changes exit status."
+    },
+    {
+      "id": "CX-12",
+      "capability": "Codex historical store and credentials preserved and readable after retirement",
+      "incumbent": "codex",
+      "replacement": "usr-native",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "Retirement never overwrites or deletes ~/.codex history; audit and session tools still read it; no credential deletion."
+    },
+    {
+      "id": "CX-13",
+      "capability": "Codex hooks (notices, guard, mail, hook-fastpath registrations) and shared instruction override",
+      "incumbent": "codex",
+      "replacement": "xfx+usr",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "Retained hook behavior is covered by XFX/USR fixtures or explicitly removed by principal decision; hook-fastpath conformance passes."
+    },
+    {
+      "id": "CX-14",
+      "capability": "Codex CLI workflows that call qwen4 and other harness-independent helpers",
+      "incumbent": "codex",
+      "replacement": "xfx+usr",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "Named operator workflows work in XFX without the Codex binary installed; dependent helpers remain harness-independent."
+    },
+    {
+      "id": "CG-01",
+      "capability": "XFX X6 Sign in with ChatGPT subscription provider adopted in usr typed policy (provider/model/effort/budget authority, opt-in switch, pin and generated config)",
+      "incumbent": "codex+pi",
+      "replacement": "xfx+usr",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "usr policy can admit the subscription route only opt-in and keeps authority over model/effort/budgets; generated config and pins are reproducible; default routes unchanged without principal approval."
+    },
+    {
+      "id": "CG-02",
+      "capability": "Official Sign in with ChatGPT consent, entitlement discovery and bounded live subscription checks (G2)",
+      "incumbent": "codex",
+      "replacement": "xfx+usr",
+      "required": true,
+      "check": "live",
+      "acceptance": "Owner-consented bounded live check records entitlement, model/effort, successful turn and limit events; no API-key fallback; no unauthorized spend or account access."
+    },
+    {
+      "id": "CG-03",
+      "capability": "Trusted credential lifecycle and keyless worker transport boundary for the subscription route",
+      "incumbent": "codex",
+      "replacement": "xfx+usr",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "Tokens never appear in worker env/files, transcripts, XD, telemetry, CLI output or tool scope; refresh/rotation/revocation/expiry handled on the trusted side; contract documented in usr."
+    },
+    {
+      "id": "CG-04",
+      "capability": "Per-request cache telemetry from XFX consumed by usage/stats/audit-jstack (input, cached input, cache write, output, reasoning, request/lineage identity, retries, unknowns)",
+      "incumbent": "codex+pi",
+      "replacement": "xfx+usr",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "usage/stats/audit-jstack aggregate returned counters per actual request, separate primary/auxiliary/interrupted, no double counting, unknown values explicit, no prompts or credentials in telemetry."
+    },
+    {
+      "id": "CG-05",
+      "capability": "Token-weighted cache reuse and eligible unchanged-prefix aggregation and audit (cache epochs for compaction/config/model changes)",
+      "incumbent": "codex+pi",
+      "replacement": "xfx+usr",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "usr computes token-weighted cached/input ratio and eligible-prefix reuse per session with cache epochs and miss reasons; fixtures cover warm append-only, compaction, restart and unknown usage."
+    },
+    {
+      "id": "CG-06",
+      "capability": "Matched comparison against incumbent Codex subscription (same account/model/effort/tasks/budgets; long tool sequences, compaction, idle, process restart, XD recovery)",
+      "incumbent": "codex",
+      "replacement": "xfx+usr",
+      "required": true,
+      "check": "live+document",
+      "acceptance": "Done only after 100% admitted functional correctness; records quality, quota, plan-limit events, time and token evidence with isolated cohorts and alternating order; informational, not a gate before correctness."
+    },
+    {
+      "id": "CG-07",
+      "capability": "ChatGPT subscription route parity for Codex interactive and bridge worker workflows (including long tool sequences and cancellation)",
+      "incumbent": "codex",
+      "replacement": "xfx",
+      "required": true,
+      "check": "fixture+live",
+      "acceptance": "Every admitted Codex subscription workflow runs on XFX with equal permission, budget, cancellation and truthful terminal state; stop on limit, declined consent, revoked access or ambiguous completion."
+    },
+    {
+      "id": "CG-08",
+      "capability": "Subscription usage, limits and plan-limit events in usr usage/status (distinct from API billing and quota)",
+      "incumbent": "codex+pi",
+      "replacement": "xfx+usr",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "usage report distinguishes subscription limits/plan-limit events from API billing and quota; missing values are unknown, not zero; no model prompt."
+    },
+    {
+      "id": "CG-09",
+      "capability": "Account/workspace identity, revocation, expiry and ambiguous-completion handling recorded in admission/resume receipts",
+      "incumbent": "codex",
+      "replacement": "xfx+usr",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "Admitted policy and resume receipts pin model/effort/account; entitlement is rechecked; unknown account or model stops rather than silently switching; no blind retry of ambiguous inference or tools."
+    },
+    {
+      "id": "CG-10",
+      "capability": "Negative controls: no legacy Codex login token reuse, no private backend, no browser automation, no API-key fallback, no unexpected hosted tools/fields",
+      "incumbent": "codex",
+      "replacement": "xfx+usr",
+      "required": true,
+      "check": "fixture+review",
+      "acceptance": "Negative fixtures and review confirm the subscription route uses only documented public endpoints and refuses unsupported features explicitly."
+    },
+    {
+      "id": "CG-11",
+      "capability": "Cache telemetry and deterministic prefix projection verified for XD durable recovery and stable session identity",
+      "incumbent": "none",
+      "replacement": "xfx+xd+usr",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "Append-only projection preserves reusable prefix bytes/items across turns and XD resume, records cache epochs, and usr audit proves the prefix unchanged or records the miss reason."
+    },
+    {
+      "id": "CG-12",
+      "capability": "Stats and audit ingestion of XFX/XD usage and cache metrics",
+      "incumbent": "codex+pi",
+      "replacement": "usr-native",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "stats/telemetry consumer reads aggregate request-level metrics without prompts/credentials; unknown and unavailable values explicit; no double counting across retries."
+    },
+    {
+      "id": "OB-01",
+      "capability": "Producer-side typed versioned session observation interface session.observe/v1 in XFX with schema doc and golden fixtures",
+      "incumbent": "fx+pi",
+      "replacement": "xfx",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "XFX emits session.observe/v1 records (for example xfx observe --json) from its durable store and legacy FX-compatible log; schema doc and golden fixtures exist; consumer fixtures validate them."
+    },
+    {
+      "id": "OB-02",
+      "capability": "Conversation history: ordered messages, summaries, tool calls and results",
+      "incumbent": "fx+pi",
+      "replacement": "xfx",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "v1 records carry ordered conversation entries with role, kind, text, timestamp, tool, call_id, status and truncation; unknown fields explicit."
+    },
+    {
+      "id": "OB-03",
+      "capability": "Lineage and workspace identity (session id, parent/resumed_from, resolved cwd and worktree)",
+      "incumbent": "fx+pi",
+      "replacement": "xfx",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "Every v1 record header carries stable session id, workspace identity and lineage; latest resolution and subagent exclusion use recorded fields, never guesses."
+    },
+    {
+      "id": "OB-04",
+      "capability": "Model requests, usage and cache statistics per request and session totals",
+      "incumbent": "fx+pi",
+      "replacement": "xfx",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "v1 records distinguish primary and auxiliary/compaction requests with input, output, reasoning, cache read/write counters and model/effort actually observed; missing values are unknown, not zero."
+    },
+    {
+      "id": "OB-05",
+      "capability": "Tool calls, results and permission decisions",
+      "incumbent": "fx+pi",
+      "replacement": "xfx",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "Each call carries tool, arguments, result digest/text extent and the permission decision (allow, deny, ask with resolution, stop, guard rejection)."
+    },
+    {
+      "id": "OB-06",
+      "capability": "Skill invocation and Code Mode execution records",
+      "incumbent": "fx+pi",
+      "replacement": "xfx",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "v1 records mark skill loads/invocations and Code Mode cell origin, nested operations and waits separately from direct model calls."
+    },
+    {
+      "id": "OB-07",
+      "capability": "Retries, abandoned turns, interrupted work and aborted-work accounting",
+      "incumbent": "fx+pi",
+      "replacement": "xfx",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "v1 records expose retries, abandoned/uncommitted turns and interrupted work; aborted work remains in token/cost audit totals even when excluded from the committed conversation."
+    },
+    {
+      "id": "OB-08",
+      "capability": "XD task identity, waiting state, recovery and uncertain effects in observation records",
+      "incumbent": "none",
+      "replacement": "xd",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "Read-only observation exposes xd task id/kind/version, waiting state (permission, signal, deadline), recovery attempts and uncertain effects (Doubt/unknown/resolve)."
+    },
+    {
+      "id": "OB-09",
+      "capability": "usr session tooling consumes v1 records directly (session-inspect inspect/latest/scan/cost/handoff)",
+      "incumbent": "fx+pi",
+      "replacement": "xfx+usr",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "session-inspect has XFX and XD readers over v1 records; no new transcript scraper for XFX/XD; fixtures cover positive, negative, truncated and unknown cases."
+    },
+    {
+      "id": "OB-10",
+      "capability": "audit-jstack consumes structured XFX/XD records directly while keeping bounded read-only fleet auditing",
+      "incumbent": "fx+pi",
+      "replacement": "xfx+xd+usr",
+      "required": true,
+      "check": "document+fixture",
+      "acceptance": "Audit-jstack session reference documents XFX/XD stores and v1 record fields; fleet audit stays read-only, per-host, bounded, no full-store dumps."
+    },
+    {
+      "id": "OB-11",
+      "capability": "Version negotiation: additive v1, consumers refuse unknown major, fixtures guard drift",
+      "incumbent": "none",
+      "replacement": "xfx+usr",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "A version-mismatch fixture is refused with a clear error; v1 field removals or renames fail the consumer fixture."
+    },
+    {
+      "id": "OB-12",
+      "capability": "Read-only XD store observation interface for usr audit and tooling",
+      "incumbent": "none",
+      "replacement": "xd+usr",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "usr reads xd task/effect/ledger state read-only (WAL-safe, no writes, no daemon start) with a documented schema and coverage gaps as unknowns."
+    },
+    {
+      "id": "XD-01",
+      "capability": "XD durable driver connected to actual XFX entrypoints (CLI/ACP/coordinator), not fixture-only",
+      "incumbent": "none",
+      "replacement": "xfx+xd",
+      "required": true,
+      "check": "fixture+live",
+      "acceptance": "An opt-in default-off XFX entrypoint selects the xd driver end to end; integrations/xd/tests/driver.xsh and a CLI/ACP fixture pass with the shared runtime pin."
+    },
+    {
+      "id": "XD-02",
+      "capability": "usr bridge launches and observes durable jobs through existing admission, claims, leases and sandboxing",
+      "incumbent": "none",
+      "replacement": "usr+xd",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "An admitted usr lane selects the durable XFX worker; claims/leases/sandbox are the existing usr mechanisms; no second coordinator."
+    },
+    {
+      "id": "XD-03",
+      "capability": "Canonical XDG state layout and stable session identity for XFX and XD",
+      "incumbent": "fx+pi",
+      "replacement": "xfx+xd+usr",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "State lives under ~/.local/state/xfx/sessions, ~/.local/state/xfx/index.sqlite, ~/.local/state/xd/interactive.sqlite and ~/.local/state/xd/fleet.sqlite (or the approved equivalent) with stable 32-hex session ids and documented env overrides."
+    },
+    {
+      "id": "XD-04",
+      "capability": "Backup and restore for XFX and XD state",
+      "incumbent": "none",
+      "replacement": "xfx+xd+usr",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "Documented backup/restore procedure restores sessions and xd stores with pending/in-flight effects classified in doubt and no silent data loss; fixture proves it."
+    },
+    {
+      "id": "XD-05",
+      "capability": "Safe retention and migration boundaries (FX, Pi and Codex history preserved)",
+      "incumbent": "fx+pi",
+      "replacement": "usr+xfx+xd",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "Migration never overwrites or deletes FX, Pi or Codex history; retention/cleanup covers XFX/XD sessions per documented policy and refuses deletion of active or unresolved durable sessions and referenced evidence; historical readers stay available after uninstall; audit evidence is not lost."
+    },
+    {
+      "id": "XD-06",
+      "capability": "D6 controlled fleet pilot: isolated namespace on Threadripper with real usr admission, claims and sandboxing and a bounded XFX worker",
+      "incumbent": "fx+pi",
+      "replacement": "xfx+xd+usr",
+      "required": true,
+      "check": "live+document",
+      "acceptance": "Isolated fleet namespace run records real usr admission, claims, sandboxing and a bounded XFX worker; incumbent is preserved and does not simultaneously control pilot claims."
+    },
+    {
+      "id": "XD-07",
+      "capability": "Recovery evidence: kill/reboot coordinator, disconnect/reconnect worker, duplicate event, pending approval, stale owner",
+      "incumbent": "none",
+      "replacement": "xd",
+      "required": true,
+      "check": "live+fixture",
+      "acceptance": "Each named recovery case has recorded evidence and the expected outcome (fenced, retried, reconciled or refused); no lost acknowledged commit; includes A2 wakeup and handoff cases."
+    },
+    {
+      "id": "XD-08",
+      "capability": "Incumbent rollback path: production coordinator stays intact until principal approval",
+      "incumbent": "fx+pi",
+      "replacement": "usr",
+      "required": true,
+      "check": "document",
+      "acceptance": "D6 and opt-in rollout leave the incumbent coordinator and FX, Pi and Codex default routes untouched and reversible; pilot cannot take production claims."
+    },
+    {
+      "id": "XD-09",
+      "capability": "D7 promotion proposal with independent review and principal approval",
+      "incumbent": "none",
+      "replacement": "xd",
+      "required": true,
+      "check": "review",
+      "acceptance": "D7 proposal states exact pins, evidence, gaps, rollback and the decision requested; independent review approves; principal answer is recorded before production use."
+    },
+    {
+      "id": "XD-10",
+      "capability": "Common XSH runtime pin shared by XFX, XD and usr",
+      "incumbent": "none",
+      "replacement": "xfx+xd+usr",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "One pinned XSH release loads XFX, XD gate.xsh and usr tools; the D4 driver fixture and both repos' suites pass under that pin."
+    },
+    {
+      "id": "XD-11",
+      "capability": "Uncertain effects accounted in token/cost audits and through an operator resolve path",
+      "incumbent": "none",
+      "replacement": "xd+xfx+usr",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "Unknown/Doubt effects are visible read-only to usr audit and remain in cost accounting until resolved; resolve Applied/NotApplied is bounded and audited."
+    },
+    {
+      "id": "XD-12",
+      "capability": "No second coordinator, duplicated agent loop or new daemon without demonstrated necessity",
+      "incumbent": "none",
+      "replacement": "usr+xfx+xd",
+      "required": true,
+      "check": "review",
+      "acceptance": "Review confirms usr owns policy/admission/claims, XFX owns model/tools/transcript, XD owns durable tasks/storage/recovery; no new daemon."
+    },
+    {
+      "id": "SY-01",
+      "capability": "Pinned XFX installer for macOS arm64, Linux arm64 and Linux x86-64 with verified per-target digests and rollback",
+      "incumbent": "fx+pi",
+      "replacement": "usr-sync",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "Installer verifies asset name, size and SHA-256, installs into the managed cache with launcher and receipt, fails closed on mismatch, and rollback is a pin/switch revert."
+    },
+    {
+      "id": "SY-02",
+      "capability": "Generated XFX configuration and native profiles from the shared typed policy",
+      "incumbent": "fx+pi",
+      "replacement": "usr-policy",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "make generate renders XFX settings and profiles; make check-generated and policy generate/pins/toggle tests pass; no hand-maintained duplication."
+    },
+    {
+      "id": "SY-03",
+      "capability": "harnesses.json xfx switch (off by default) and projections",
+      "incumbent": "fx+pi",
+      "replacement": "usr-policy",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "An xfx switch exists off by default; disabled projections drop XFX from routes/instructions; enabling is opt-in and explicitly gated by principal approval for production."
+    },
+    {
+      "id": "SY-04",
+      "capability": "sync plan, doctor, auth probe, uninstall for XFX",
+      "incumbent": "fx+pi",
+      "replacement": "usr-sync",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "Scratch-home sync plan/doctor/auth/uninstall fixtures pass: owned artifacts only, foreign files preserved, absent binary skipped."
+    },
+    {
+      "id": "SY-05",
+      "capability": "Scratch-home install, pin, upgrade and rollback evidence without touching the host",
+      "incumbent": "fx+pi",
+      "replacement": "usr-sync",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "A recorded scratch-home journey installs a pinned XFX, repeats without network, rolls back to the previous pin, and uninstalls; HOME and TARGET under .work."
+    },
+    {
+      "id": "SY-06",
+      "capability": "Buildlib verified relocatable XFX closure (launcher, modules, runtime bundled; works with FX/Pi/Codex binaries denied or absent)",
+      "incumbent": "fx+pi+codex",
+      "replacement": "usr-sync+xfx",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "Installed XFX closure runs with FX/Pi/Codex binaries absent or denied, including native Claude Code coordination remaining functional; closure verifies against pinned digests."
+    },
+    {
+      "id": "CG-13",
+      "capability": "Claude Code remains native and unaffected across XFX/XD adoption, subscription route and retirement",
+      "incumbent": "claude",
+      "replacement": "usr-native",
+      "required": true,
+      "check": "fixture",
+      "acceptance": "Claude Code native coordination, hooks, MCP and session reader fixtures pass unchanged at each landing; no third-party Claude subscription integration or Claude impersonation."
+    }
+  ]
+}

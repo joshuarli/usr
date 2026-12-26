@@ -19,6 +19,8 @@ default; with `fx-worker: false`, generated routes match the Codex/Pi ladder.
 `expert` is always Pi-only: it admits OpenCode Go Max, then Token Pass Max, then the terminal OpenRouter Max route in order. The `vercel-token-pass` switch independently controls the native Gateway provider for managed delegation; credentials must be the dedicated restricted key. `fx-worker` governs admission only: admitted FX
 sessions resume, steer and continue while `fx` and `opencode-go` stay enabled.
 
+The [XFX + XD adoption campaign](../../docs/roadmap.md#campaign-xfx--xd-adoption-and-harness-retirement) plans an independent `xfx` switch, off by default, generated from the same typed policy for the opt-in XFX harness and worker routes. It also plans the opt-in Sign in with ChatGPT subscription provider route (XFX X6), keeping usr policy as the authority over provider, model, effort and budgets. Until the principal approves a production default change, `fx`, `fx-worker`, `pi`, `codex` and `codex-bridge-worker` keep their current defaults and enabling `xfx` or the subscription route is opt-in only.
+
 `subagent-bridge` is an independent feature switch. When false, it
 removes bridge routes and Codex MCP registration, makes Claude/Pi sync remove
 owned bridge registrations, and projects native delegation and scope checks
