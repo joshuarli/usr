@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 296
+Next: 301
 
 ### USR-183 · P2 · XSH sync has no clean live lifecycle on macOS arm64 or Linux arm64
 
@@ -148,6 +148,16 @@ Next: 296
 - **Effort:** S
 - **Blocked by:** owner: approve a change to what the provisioner does on a real host
 
+### USR-292 · P3 · Tool installs replace a user's own command without saying so
+
+- **Area:** Sync · tools
+- **Where:** tools/sync/sync_locked.xsh (`link_symlink`); tools/sync/sync_release_tools.xsh (`install_binary`)
+- **Problem:** With a script of the user's own at `~/.local/bin/fd`, `sh sync tools fd` replaces it with sync's link and prints only "1 applied"; the script is gone. The locked tools and the single-binary release tools, among them `e`, `tm`, `srv`, `gh` and `vault`, do this for files and links. `fx`, Node.js, pnpm, Zig, Pi, `ctrs`, `grok` and the macOS apps refuse instead. The recorded case `generic_fresh` in `test_xsh_tools_release.xsh` adopts launchers without a record on purpose, so a plain refusal would stop hosts whose tools are older than sync's records.
+- **Recommendation:** When the ownership record does not name the launcher, move it to `NAME.before-sync` beside it, print that, and install. Nothing is lost and no host stops. Refusing is the stricter choice.
+- **Fix with:** none
+- **Effort:** S
+- **Blocked by:** owner: choose between moving the old command aside and refusing
+
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
 
 - **Area:** Skills
@@ -257,17 +267,7 @@ Next: 296
 - **Recommendation:** Give the standards notice even when it cannot be saved. It then comes again at each edit until there is room. Leave the disk notice as documented, or decide to give it once per event while no space is left. Either change needs the reference and the native hook, and so a usr-hook release.
 - **Fix with:** none
 - **Effort:** S
-- **Blocked by:** owner: decide whether a notice may repeat while the disk is full, and approve a usr-hook release
-
-### USR-292 · P3 · Tool installs replace a user's own command without saying so
-
-- **Area:** Sync · tools
-- **Where:** tools/sync/sync_locked.xsh (`link_symlink`); tools/sync/sync_release_tools.xsh (`install_binary`)
-- **Problem:** With a script of the user's own at `~/.local/bin/fd`, `sh sync tools fd` replaces it with sync's link and prints only "1 applied"; the script is gone. The locked tools and the single-binary release tools, among them `e`, `tm`, `srv`, `gh` and `vault`, do this for files and links. `fx`, Node.js, pnpm, Zig, Pi, `ctrs`, `grok` and the macOS apps refuse instead. The recorded case `generic_fresh` in `test_xsh_tools_release.xsh` adopts launchers without a record on purpose, so a plain refusal would stop hosts whose tools are older than sync's records.
-- **Recommendation:** When the ownership record does not name the launcher, move it to `NAME.before-sync` beside it, print that, and install. Nothing is lost and no host stops. Refusing is the stricter choice.
-- **Fix with:** none
-- **Effort:** S
-- **Blocked by:** owner: choose between moving the old command aside and refusing
+- **Blocked by:** owner: decide whether a notice may repeat while the disk is full and approve a usr-hook release
 
 ### USR-293 · P4 · Installing fx drops the settings behind a linked settings file
 
