@@ -7,7 +7,7 @@ const ALWAYS_DECLARED = ["uv", "nodejs", "claude", "opencode", "pi"]
 const CLI_HARNESSES = [
   ["claude", "claude"], ["codex", "codex"], ["pi", "pi"], ["opencode", "opencode"],
   ["devin", "devin"], ["agy", "antigravity"], ["antigravity", "antigravity"], ["copilot", "copilot"],
-  ["fx", "fx"], ["grok", "grok"], ["muse", "muse"], ["dsh", "deepseek"],
+  ["fx", "fx"], ["grok", "grok"], ["muse", "muse"], ["dsh", "deepseek"], ["xfx", "xfx"],
 ]
 const TOOL_EXECUTABLES = [
   ["nodejs", "node", "npm"], ["ffmpeg", "ffmpeg", "ffprobe"], ["shuck", "shellcheck"], ["opencode", "opencode"],

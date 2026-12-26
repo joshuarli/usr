@@ -18,6 +18,7 @@ use sync_pi
 use sync_release_tools
 use sync_report
 use sync_usr_hook
+use sync_xfx
 
 ## A tools request the XSH executor refuses.
 export error ToolsError = Unsupported | Invalid
@@ -39,6 +40,7 @@ export proc probe(site: sync_locked.Site, root: Path, tool: Str) -> Result[check
     let observed = sync_usr_hook.observe(site, root)?
     return Ok(check_graph.Probe(current: observed.state == "current", detail: observed.detail, conflict: false))
   }
+  if tool == "xfx" { return sync_xfx.probe(site, root) }
   let selected = sync_locked.activation(site, tool)?
   if let found = selected {
     let observed = sync_locked.observe(site, found)?
@@ -95,6 +97,8 @@ export proc apply(site: sync_locked.Site, root: Path, ownership: Path, tool: Str
     sync_omp.install(site, root)
   } else if tool == "usr-hook" {
     sync_usr_hook.install(site, root, ownership, fetch_release)
+  } else if tool == "xfx" {
+    sync_xfx.install(site, root, ownership, fetch_release)
   } else if tool in sync_bundles.TOOLS {
     sync_bundles.install(site, tool, ownership)
   } else if tool in sync_harness_tools.TOOLS {
@@ -170,7 +174,7 @@ proc soft_names(order: List[Str], needs: Map[List[Str]], outcomes: Map[check_gra
 
 ## Whether the XSH executor can install a tool on a platform.
 export proc supported(platform: Str, tool: Str) -> Bool {
-  return true when tool in ["usr-hook", "omp"]
+  return true when tool in ["usr-hook", "omp", "xfx"]
   return true when tool in sync_locked.TOOLS or tool in sync_bundles.TOOLS or tool in sync_node.TOOLS
   return true when tool in sync_harness_tools.TOOLS
   return true when tool == "pi"

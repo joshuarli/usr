@@ -23,7 +23,7 @@ const KEY_ORDER = [
   "maxSubagentDepth", "modelAllowlist", "executor", "providerID", "id", "label", "detail", "status", "evidence",
   "variant", "provider", "model", "subagentModel", "effort", "selector", "runtimeVersion", "targets", "scout",
   "mechanic", "worker", "expert", "god", "tiers", "gatewayTiers", "manualCarbon", "claudeModels", "codexModels", "codexEfforts",
-  "opencode", "opencode-go", "devin", "antigravity", "copilot", "fx", "grok", "muse", "deepseek", "openrouter",
+  "opencode", "opencode-go", "devin", "antigravity", "copilot", "fx", "grok", "muse", "deepseek", "openrouter", "xfx",
 ]
 const PLAN_ORDER = ["kind", "pi", "codex", "fx", "fxGateway", "terminal", "provider", "model", "effort", "runtimeVersion", "providerID", "id", "variant"]
 

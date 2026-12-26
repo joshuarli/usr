@@ -380,12 +380,17 @@ proc home_command() -> Result[Int, Error] {
   let zig_state = fp"{env.path("XDG_STATE_HOME", fallback: fp"{home()?}/.local/state")?}/dl/zig"
   let inspect_zig = command in ["plan", "doctor"] and ((zig_state.exists() ?? false) or (zig_state.is_symlink() ?? false))
   if inspect_zig { chosen = chosen.push("zig") }
+  let xfx_state = fp"{env.path("XDG_STATE_HOME", fallback: fp"{home()?}/.local/state")?}/dl/xfx"
+  let xfx_launcher = fp"{home()?}/.local/bin/xfx"
+  let inspect_xfx = command in ["plan", "doctor"] and (sync_locked.lexists(xfx_state) or sync_locked.lexists(xfx_launcher))
+  if inspect_xfx { chosen = chosen.push("xfx") }
   let shape = sync_home.shape(platform, switches)?
   let full = sync_home.declare(shape, chosen, setup, false)?
   var goals = if sync_net.portable()? {
     sync_home.portable_goals(shape)
   } else if command == "bridge" { sync_home.bridge_goals(switches)? } else { sync_home.default_goals(shape, host.profile, tool_list()?, host.rustup)? }
   if inspect_zig { goals = goals.push("tool:zig") }
+  if inspect_xfx { goals = goals.push("tool:xfx") }
   let graph = check_graph.prepare(full.declared, full.needs, goals)?
   for name in graph.order {
     let ready = command in ["plan", "doctor"] or appliable(name)

@@ -18,7 +18,8 @@
     "muse": true,
     "deepseek": false,
     "openrouter": true,
-    "vercel-token-pass": true
+    "vercel-token-pass": true,
+    "xfx": false
   },
   "tiers": [
     "scout",
@@ -736,7 +737,8 @@
         "grok": "manual",
         "muse": "manual",
         "deepseek": "manual",
-        "openrouter": "manual"
+        "openrouter": "manual",
+        "xfx": "unsupported"
       },
       "evidence": {
         "claude": "dotfiles/instructions-test.xsh",
@@ -760,7 +762,8 @@
         "grok": "unsupported",
         "muse": "unsupported",
         "deepseek": "unsupported",
-        "openrouter": "unsupported"
+        "openrouter": "unsupported",
+        "xfx": "unsupported"
       },
       "evidence": {
         "claude": "dotfiles/bridge-mcp-test.xsh",
@@ -785,7 +788,8 @@
         "grok": "unsupported",
         "muse": "unsupported",
         "deepseek": "unverified",
-        "openrouter": "unsupported"
+        "openrouter": "unsupported",
+        "xfx": "unsupported"
       },
       "evidence": {
         "pi": "dotfiles/pi-host-test.xsh"
@@ -808,7 +812,8 @@
         "grok": "unsupported",
         "muse": "unsupported",
         "deepseek": "unsupported",
-        "openrouter": "unsupported"
+        "openrouter": "unsupported",
+        "xfx": "unsupported"
       },
       "evidence": {}
     },
@@ -829,7 +834,8 @@
         "grok": "unsupported",
         "muse": "unsupported",
         "deepseek": "unsupported",
-        "openrouter": "unsupported"
+        "openrouter": "unsupported",
+        "xfx": "unsupported"
       },
       "evidence": {
         "claude": "dotfiles/bridge-sessions-test.xsh",
@@ -854,7 +860,8 @@
         "grok": "unsupported",
         "muse": "unsupported",
         "deepseek": "unsupported",
-        "openrouter": "unsupported"
+        "openrouter": "unsupported",
+        "xfx": "unsupported"
       },
       "evidence": {
         "claude": "dotfiles/bridge-worker-test.xsh",
@@ -879,7 +886,8 @@
         "grok": "unsupported",
         "muse": "unsupported",
         "deepseek": "unsupported",
-        "openrouter": "unsupported"
+        "openrouter": "unsupported",
+        "xfx": "unsupported"
       },
       "evidence": {
         "claude": "dotfiles/bridge-worker-test.xsh",
@@ -904,7 +912,8 @@
         "grok": "unsupported",
         "muse": "manual",
         "deepseek": "manual",
-        "openrouter": "manual"
+        "openrouter": "manual",
+        "xfx": "unsupported"
       },
       "evidence": {
         "claude": "tools/session/tests/test.sh",
@@ -932,7 +941,8 @@
         "grok": "unsupported",
         "muse": "manual",
         "deepseek": "manual",
-        "openrouter": "manual"
+        "openrouter": "manual",
+        "xfx": "unsupported"
       },
       "evidence": {
         "claude": "dotfiles/mail-test.xsh"
