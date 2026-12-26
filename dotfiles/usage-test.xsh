@@ -641,6 +641,7 @@ const XFX_UNKNOWN_SESSION = "c1b2c3d4e5f60718293a4b5c6d7e8f92"
 const XFX_STUB = r"""#!/bin/sh
 printf 'args=%s home=%s\n' "$*" "$HOME" >> "$UD_FIX/xfx.log"
 if [ "$1" = "subscription" ]; then
+  if [ -f "$UD_FIX/subscription.fail" ]; then cat "$UD_FIX/subscription.fail" >&2; exit 1; fi
   if [ -f "$UD_FIX/subscription.json" ]; then cat "$UD_FIX/subscription.json"; else printf '%s' '{"account":null,"configured":false,"entitlement":{"cached":false,"expired":true,"expires_at":null,"fetched_at":null,"model_count":null},"host_id":null,"limits":{"known":false,"last_event":null},"plan_usage":false}'; fi
   exit 0
 fi
@@ -826,6 +827,17 @@ proc xfx_subscription_rejects_malformed_status(rig: Rig) -> Result[Unit, Error] 
   Ok()
 }
 
+proc xfx_subscription_failure_stderr_is_not_echoed(rig: Rig) -> Result[Unit, Error] {
+  stub(rig, "xfx", XFX_STUB)?
+  fixture(rig, "subscription.fail", "xfx: subscription status failed: CANARY-FAIL account CANARY-FAIL-TOKEN\n")?
+  let result = run_usage(rig, ["xfx-subscription"])?
+  xsh_test.same_int("failure exit", result.code, 1)?
+  xsh_test.same("failure stdout", result.out, "")?
+  xsh_test.has("failure message", result.err, "XFX subscription status exited with status 1")?
+  xsh_test.lacks("no canary", result.out + result.err, "CANARY-FAIL")?
+  Ok()
+}
+
 proc xfx_subscription_is_skipped_when_xfx_is_missing(rig: Rig) -> Result[Unit, Error] {
   muse_stub(rig, "exit 1")?
   fixture(rig, "muse.last.json", allowance(26))?
@@ -910,6 +922,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "xfx-subscription-reports-plan-limits-and-event" => xfx_subscription_reports_plan_limits_and_event(rig)
     "xfx-subscription-unknown-limits-stay-unknown" => xfx_subscription_unknown_limits_stay_unknown(rig)
     "xfx-subscription-rejects-malformed-status" => xfx_subscription_rejects_malformed_status(rig)
+    "xfx-subscription-failure-stderr-is-not-echoed" => xfx_subscription_failure_stderr_is_not_echoed(rig)
     "xfx-subscription-is-skipped-when-xfx-is-missing" => xfx_subscription_is_skipped_when_xfx_is_missing(rig)
     "xfx-subscription-stays-separate-from-api-billing" => xfx_subscription_stays_separate_from_api_billing(rig)
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
@@ -955,6 +968,7 @@ let cases = if args.len() > 0 { args } else {[
   "xfx-subscription-reports-plan-limits-and-event",
   "xfx-subscription-unknown-limits-stay-unknown",
   "xfx-subscription-rejects-malformed-status",
+  "xfx-subscription-failure-stderr-is-not-echoed",
   "xfx-subscription-is-skipped-when-xfx-is-missing",
   "xfx-subscription-stays-separate-from-api-billing",
 ]}

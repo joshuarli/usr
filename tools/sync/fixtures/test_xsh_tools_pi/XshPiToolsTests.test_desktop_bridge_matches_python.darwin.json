@@ -104,6 +104,7 @@
    "sync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)",
    "sync: registered agent-mail MCP server for Claude Code",
    "sync: registered agent-mail MCP server for Pi",
+   "sync: registered agent-mail MCP server for XFX",
    "sync: registered subagent-bridge for Claude Code",
    "sync: registered subagent-bridge for Pi",
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)",
@@ -133,6 +134,23 @@
     "file",
     384,
     "e396fc46942031521946221012438d31d3a44097c7a075cdeb73077352aba969"
+   ],
+   ".fx": [
+    "dir",
+    493
+   ],
+   ".fx/profiles": [
+    "dir",
+    493
+   ],
+   ".fx/profiles/interactive": [
+    "dir",
+    493
+   ],
+   ".fx/profiles/interactive/mcp.json": [
+    "file",
+    384,
+    "1fc4cdcaf3d71520284738cc903b60394eea062a50b38f37cc8816318ae041ac"
    ],
    ".local": [
     "dir",
@@ -500,6 +518,23 @@
     384,
     "e396fc46942031521946221012438d31d3a44097c7a075cdeb73077352aba969"
    ],
+   ".fx": [
+    "dir",
+    493
+   ],
+   ".fx/profiles": [
+    "dir",
+    493
+   ],
+   ".fx/profiles/interactive": [
+    "dir",
+    493
+   ],
+   ".fx/profiles/interactive/mcp.json": [
+    "file",
+    384,
+    "1fc4cdcaf3d71520284738cc903b60394eea062a50b38f37cc8816318ae041ac"
+   ],
    ".local": [
     "dir",
     493
@@ -785,7 +820,8 @@
    "LINK: <root>/home/.pi/agent/settings.json -> ../../../dotfiles/base/.pi/agent/settings.json",
    "sync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)",
    "sync: registered agent-mail MCP server for Claude Code",
-   "sync: registered agent-mail MCP server for Pi"
+   "sync: registered agent-mail MCP server for Pi",
+   "sync: registered agent-mail MCP server for XFX"
   ],
   "stdout": [],
   "tree": {
@@ -793,6 +829,23 @@
     "file",
     384,
     "b8ca28540be1ff802d26532badc3a43dc4dade1f8d8577ec344d08519fa23d17"
+   ],
+   ".fx": [
+    "dir",
+    493
+   ],
+   ".fx/profiles": [
+    "dir",
+    493
+   ],
+   ".fx/profiles/interactive": [
+    "dir",
+    493
+   ],
+   ".fx/profiles/interactive/mcp.json": [
+    "file",
+    384,
+    "1fc4cdcaf3d71520284738cc903b60394eea062a50b38f37cc8816318ae041ac"
    ],
    ".local": [
     "dir",
@@ -931,6 +984,23 @@
     384,
     "b8ca28540be1ff802d26532badc3a43dc4dade1f8d8577ec344d08519fa23d17"
    ],
+   ".fx": [
+    "dir",
+    493
+   ],
+   ".fx/profiles": [
+    "dir",
+    493
+   ],
+   ".fx/profiles/interactive": [
+    "dir",
+    493
+   ],
+   ".fx/profiles/interactive/mcp.json": [
+    "file",
+    384,
+    "1fc4cdcaf3d71520284738cc903b60394eea062a50b38f37cc8816318ae041ac"
+   ],
    ".local": [
     "dir",
     493
@@ -1058,6 +1128,7 @@
   "stderr": [
    "sync: agent-mail is not enrolled on this host; copy host.json from the hub host (docs/mail.md)",
    "sync: registered agent-mail MCP server for Claude Code",
+   "sync: registered agent-mail MCP server for XFX",
    "sync: registered subagent-bridge for Claude Code",
    "· nodejs is current (26.14.0, npm 11.1.0 bundled)"
   ],
@@ -1067,6 +1138,23 @@
     "file",
     384,
     "e396fc46942031521946221012438d31d3a44097c7a075cdeb73077352aba969"
+   ],
+   ".fx": [
+    "dir",
+    493
+   ],
+   ".fx/profiles": [
+    "dir",
+    493
+   ],
+   ".fx/profiles/interactive": [
+    "dir",
+    493
+   ],
+   ".fx/profiles/interactive/mcp.json": [
+    "file",
+    384,
+    "1fc4cdcaf3d71520284738cc903b60394eea062a50b38f37cc8816318ae041ac"
    ],
    ".local": [
     "dir",
@@ -1201,6 +1289,23 @@
     "file",
     384,
     "e396fc46942031521946221012438d31d3a44097c7a075cdeb73077352aba969"
+   ],
+   ".fx": [
+    "dir",
+    493
+   ],
+   ".fx/profiles": [
+    "dir",
+    493
+   ],
+   ".fx/profiles/interactive": [
+    "dir",
+    493
+   ],
+   ".fx/profiles/interactive/mcp.json": [
+    "file",
+    384,
+    "1fc4cdcaf3d71520284738cc903b60394eea062a50b38f37cc8816318ae041ac"
    ],
    ".local": [
     "dir",

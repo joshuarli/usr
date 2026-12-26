@@ -1361,8 +1361,6 @@ proc query_xfx_subscription() -> Result[XfxSubscription, Error] {
   }
   if result.timed_out { return Err(Failure.Failed("XFX subscription status timed out after 20 seconds")) }
   if result.code != 0 {
-    let detail = result.err.trim()
-    if detail != "" { return Err(Failure.Failed("XFX subscription status failed: " + detail)) }
     return Err(Failure.Failed(f"XFX subscription status exited with status {result.code}"))
   }
   parse_xfx_subscription(result.out)

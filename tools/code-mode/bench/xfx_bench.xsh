@@ -491,7 +491,7 @@ proc run_four_arm_bench(binary: Str, pi_runtime: Path, reps: Int, only: List[Str
       trials = trials.push(trial)
     }
   }
-  pi_harness.check_signals("fx-bench", signal_roots)?
+  pi_harness.check_signals("xfx-bench", signal_roots)?
   let summary = summarize(trials, workloads)?
   var arms: Map[Any] = {}
   arms["pi-conventional"] = "Pi direct tools only, no codemode"

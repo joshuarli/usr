@@ -902,7 +902,8 @@ proc run_main() -> Result[Int, Error] {
   }
   let binary = args[0]
   let root = if args.len() > 1 { Path(args[1]) } else { script_repo_root()? }
-  let scratch_text = env.get("TMPDIR") ?? "/tmp"
+  let scratch_text = env.get_or("TMPDIR", "") ?? ""
+  if scratch_text == "" { return Err(fail("TMPDIR is required for the XFX fixture scratch directory")) }
   let scratch_base = path.absolute(Path(scratch_text))?
   let harness = xfx_harness.create_harness(binary, scratch_base)?
   defer { let _ = xfx_harness.close_harness(harness) }

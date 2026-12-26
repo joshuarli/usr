@@ -4,18 +4,14 @@ use policy_data as data
 
 ## The schema XFX prints for generated settings.
 export const SCHEMA = "xfx.settings.generate/v1"
-## The native XFX profiles generated from policy.
-export const PROFILES = ["scout", "mechanic", "worker", "interactive"]
 ## A profile that cannot be rendered from the typed policy.
 export error XfxProfileError = Invalid
 
 type HookEntry = {matcher: Str, command: Str, timeout: Int}
 
+# XFX parses only the PreToolUse event; shellrule is the one usr-hook component that acts on that event.
 const HOOKS: List[HookEntry] = [
   HookEntry(matcher: "shell", command: "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" shellrule; exec true", timeout: 5),
-  HookEntry(matcher: "shell|edit_file|write_file", command: "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" disk; exec \"$HOME/.local/bin/agent-disk-pressure\" hook", timeout: 5),
-  HookEntry(matcher: "edit_file|write_file", command: "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" standards; exec \"$HOME/.local/bin/standards\" hook", timeout: 5),
-  HookEntry(matcher: "", command: "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" mail UserPromptSubmit; exec agent-mail hook UserPromptSubmit", timeout: 10),
 ]
 
 proc invalid(message: Str) -> Error {

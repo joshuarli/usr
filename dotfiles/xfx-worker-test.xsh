@@ -396,35 +396,6 @@ proc secrets_in(directory: Path) -> Result[List[Str], Error] {
   Ok(hits)
 }
 
-proc le64(value: Int) -> Result[Bytes, Error] {
-  var rest = value
-  var out: List[Int] = []
-  for _ in range(8) {
-    out = out.push(rest % 256)
-    rest = rest / 256
-  }
-  bytes.from_ints(out)?
-}
-
-proc trust_digest(hooks: Any) -> Result[Str, Error] {
-  var parts: List[Bytes] = []
-  for group in json.get(hooks, ["hooks", "PreToolUse"], []).require(List[Any])? {
-    let matcher = json.get(group, ["matcher"], "").require(Str)?
-    for handler in json.get(group, ["hooks"], []).require(List[Any])? {
-      let command = json.get(handler, ["command"], "").require(Str)?
-      let timeout = json.get(handler, ["timeout"], 60).require(Int)?
-      let payload = f"PreToolUse\u{0}{matcher}\u{0}shell\u{0}{command}\u{0}{timeout * 1000}\u{0}proceed"
-      let digest = bytes.from_text(payload).sha256().hex()
-      let id = digest[0..12]
-      let id_bytes = bytes.from_text(id)
-      parts = parts.push(le64(id_bytes.len())?)
-      parts = parts.push(id_bytes)
-      parts = parts.push(bytes.from_text(digest))
-    }
-  }
-  Ok(bytes.concat(parts).hex())
-}
-
 proc scoped_profile() -> Result[Unit, Error] {
   let lab = new_lab("scoped-profile", "sse")?
   defer { stop_upstream(lab.upstream) }
@@ -450,25 +421,21 @@ proc scoped_profile() -> Result[Unit, Error] {
   }
   let hooks = json.read(home / "hooks.json")?
   let groups = json.get(hooks, ["hooks", "PreToolUse"], []).require(List[Any])?
-  xsh_test.same_int("hook groups", groups.len(), 4)?
-  var commands: Map[Str] = {}
-  for group in groups {
-    let matcher = json.get(group, ["matcher"], "").require(Str)?
-    let handlers = json.get(group, ["hooks"], []).require(List[Any])?
-    xsh_test.same_int(f"handlers for {matcher}", handlers.len(), 1)?
-    let handler = handlers[0]
-    xsh_test.same("handler type", json.get(handler, ["type"], "").require(Str)?, "command")
-    commands[matcher] = json.get(handler, ["command"], "").require(Str)?
-  }
-  for pair in [["shell", "exec \"$h\" shellrule"], ["shell|edit_file|write_file", "exec \"$h\" disk"], ["edit_file|write_file", "exec \"$h\" standards"], ["", "exec \"$h\" mail UserPromptSubmit"]] {
-    xsh_test.expect(pair[0] in commands and pair[1] in commands[pair[0]] and "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" " in commands[pair[0]], f"missing hook {pair[0]}")?
-  }
+  xsh_test.same_int("hook groups", groups.len(), 1)?
+  let group = groups[0]
+  xsh_test.same("hook matcher", at(group, ["matcher"]), "shell")?
+  let handlers = json.get(group, ["hooks"], []).require(List[Any])?
+  xsh_test.same_int("hook handlers", handlers.len(), 1)?
+  xsh_test.same("handler type", json.get(handlers[0], ["type"], "").require(Str)?, "command")
+  let command = json.get(handlers[0], ["command"], "").require(Str)?
+  xsh_test.expect("exec \"$h\" shellrule" in command and "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" " in command, f"hook command: {command}")?
   let trust = json.read(home / "hooks-trust.json")?
   xsh_test.same("trust version", at(trust, ["version"]), "1")?
   let approved = json.get(trust, ["approved"], []).require(List[Any])?
   xsh_test.same_int("approved count", approved.len(), 1)?
   xsh_test.same("approved path", at(approved[0], ["path"]), f"{home}/hooks.json")?
-  xsh_test.same("approved hash", at(approved[0], ["hooks_sha256"]), trust_digest(hooks)?)?
+  let golden = json.read(lab.checkout / "tools/policy/tests/fixtures/xfx-hooks-trust.json")?
+  xsh_test.same("approved hash", at(approved[0], ["hooks_sha256"]), at(golden, ["hooks_sha256"]))?
   let mcp = json.read(home / "mcp.json")?
   xsh_test.same("mcp servers", json.encode(mcp)?, json.encode({mcp: {"agent-mail": {command: "agent-mail", args: ["mcp"]}}})?)?
   let agents = home / ".agents/instructions/AGENTS.md"

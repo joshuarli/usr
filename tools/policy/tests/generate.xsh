@@ -5,6 +5,7 @@ use policy_cli
 use policy_data as data
 use policy_fixture as fixture
 use policy_text
+use xfx_profiles
 use xsh_test
 
 type Fixture = {root: Path, paths: List[Str]}
@@ -18,6 +19,7 @@ const MODELS_TEMPLATE = "tools/policy/templates/pi-models.json"
 const OPENCODE = "dotfiles/base/.config/opencode/opencode.json"
 const FX_SETTINGS = "tools/sync/fx-settings.json"
 const XFX_GOLDEN = "tools/policy/tests/fixtures/xfx-settings-generate.json"
+const XFX_HOOKS = "tools/policy/tests/fixtures/xfx-hooks-trust.json"
 const XFX_PROFILES = ["scout", "mechanic", "worker", "interactive"]
 const LOWER = ["scout", "mechanic", "worker"]
 const HISTORY = "dotfiles/base/.agents/skills/resume-session/references/locate.md"
@@ -362,7 +364,37 @@ proc xfx_generated(binary: Path, policy: Path, endpoint: Str, name: Str) -> Resu
   json.decode(ran.out.trim())?
 }
 
+proc xfx_hooks(f: Fixture) -> Result[Unit, Error] {
+  let hooks = json.decode(xfx_profiles.hooks_json()?)?
+  let groups = json.get(hooks, ["hooks", "PreToolUse"], []).require(List[Any])?
+  xsh_test.same_int("XFX hook groups", groups.len(), 1)?
+  xsh_test.same("XFX hook matcher", at(groups[0], ["matcher"]).require(Str)?, "shell")?
+  let handlers = at(groups[0], ["hooks"]).require(List[Any])?
+  xsh_test.same_int("XFX hook handlers", handlers.len(), 1)?
+  let command = at(handlers[0], ["command"]).require(Str)?
+  xsh_test.has("XFX hook command", command, "exec \"$h\" shellrule")?
+  let golden = json.decode(fp"{source}/{XFX_HOOKS}".read_text()?)?
+  let trust = json.decode(xfx_profiles.hooks_trust(f.root)?)?
+  xsh_test.same_int("XFX hook trust version", at(trust, ["version"]).require(Int)?, 1)?
+  xsh_test.same("XFX hook trust path", at(trust, ["approved", 0, "path"]).require(Str)?, f"{f.root}/hooks.json")?
+  xsh_test.same("XFX hook trust digest", at(trust, ["approved", 0, "hooks_sha256"]).require(Str)?, at(golden, ["hooks_sha256"]).require(Str)?)?
+  let bin = f.root / ".local/bin"
+  bin.mkdir(parents: true)?
+  let recorded = f.root / "hook-args.txt"
+  let captured = f.root / "hook-stdin.txt"
+  let body = "#!/bin/sh\nprintf '%s\\n' \"$*\" > '" + recorded.display() + "'\ncat > '" + captured.display() + "'\nprintf '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"fixture\"}}\\n'\n"
+  (bin / "usr-hook").write(body, mode: 0o755)?
+  let payload = "{\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"shell\",\"tool_input\":{\"action\":\"run\",\"command\":\"git reset --hard HEAD\"},\"tool_use_id\":\"t1\",\"cwd\":\"/tmp\",\"session_id\":\"s1\"}"
+  let ran = xsh_test.exec(["sh", "-c", command], f.root, overlay: {HOME: f.root.display()}, input: payload)?
+  xsh_test.same_int(f"XFX hook exit: {ran.err}", ran.code, 0)?
+  xsh_test.has("XFX hook output", ran.out, "\"permissionDecision\":\"deny\"")?
+  xsh_test.same("XFX hook argv", recorded.read_text()?.trim(), "shellrule")?
+  xsh_test.same("XFX hook stdin", captured.read_text()?, payload)?
+  Ok()
+}
+
 proc xfx_projection(f: Fixture) -> Result[Unit, Error] {
+  xfx_hooks(f)?
   let policy = fixture.enabled()
   let outputs = render(f, policy)?
   let xfx = policy.pins.xfx
