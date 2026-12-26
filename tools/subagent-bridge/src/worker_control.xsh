@@ -330,3 +330,56 @@ export proc interrupt(given: Str, id: Str, effect: worker_session.Effect) -> Res
   return Err(worker_session.Refusal.NotRunning(f"Worker run is not running (state {state})")) when !worker_session.active(state)
   stop(held.job, effect)
 }
+
+const ROLLBACK_LEAD = "ROUTE ROLLBACK CONTINUATION: the previous worker route ended on a settled session. The acknowledged work already in this worktree is kept; continue from it without redoing it. Parent note: "
+
+## Rolls a settled session back to its incumbent FX route with a fresh native session in the same worktree, lease and session record.
+export proc rollback(given: Str, id: Str, feedback: Str, effect: worker_session.Effect?) -> Result[Map[Any], Error] {
+  let held = hold(given, id)?
+  defer { let _ = session_lock.release(held.lock) }
+  let job = held.job
+  let session = job.session
+  let observation = worker_session.observe(job)
+  if worker_session.active(observation.state) or observation.state in ["interrupted", "unknown_or_interrupted"] {
+    return Err(worker_session.Refusal.AlreadyRunning(f"Worker run not known complete (state {observation.state})"))
+  }
+  require_settled(job, "rollback")?
+  let attempts = records.integer(job.record, "attempts") ?? 0
+  let allowed = records.integer(records.object(records.field(job.record, "scope")) ?? {}, "attempt_limit") ?? 1
+  if attempts >= allowed + session.extensions { return Err(worker_session.Refusal.AttemptLimit("Task attempt limit reached")) }
+  let incumbent = session.plan.fx
+  return Err(worker_session.Refusal.Invalid("No incumbent FX route is admitted for this session")) when incumbent == null
+  let target = incumbent ?? session.target
+  if target == session.target {
+    return Err(worker_session.Refusal.Invalid("The session is already on the incumbent FX route; use worker_resume"))
+  }
+  if !worker_routes.continuable(target, worker_routes.switches()?) {
+    return Err(worker_session.Refusal.Invalid(f"The incumbent FX route {worker_routes.name_of(target)} is disabled in harnesses.json"))
+  }
+  if !fx_worker.available(target) {
+    return Err(worker_session.Refusal.Invalid("The incumbent FX worker is unavailable or not pinned"))
+  }
+  var earlier: List[Any] = []
+  let raw_switches = records.field(job.record, "route_switches")
+  if raw_switches != null {
+    if !(raw_switches is List[Any]) { return Err(worker_session.Refusal.Invalid("Persisted route_switches is malformed; refusing to roll back")) }
+    earlier = raw_switches.require(List[Any]) ?? []
+  }
+  var prior_id = ""
+  let prior_execution = records.object(records.field(job.record, "execution")) ?? {}
+  let prior_run = records.object(records.field(prior_execution, "run")) ?? {}
+  let prior_output = records.text(prior_run, "output") ?? ""
+  if prior_output != "" {
+    if let Ok(native) = records.read(fp"{prior_output}.native.json") {
+      prior_id = records.text(records.object(native) ?? {}, "session_id") ?? ""
+    }
+  }
+  var switches = earlier
+  var entry: Map[Any] = {from: session_record.backend(session), to: f"{target.executor}", at: records.iso(time.now())?}
+  if prior_id != "" { entry["previous_native"] = prior_id }
+  switches += [entry]
+  let members: Map[Any] = {attempts: attempts + 1, route_switches: switches}
+  worker_session.announce(effect)?
+  let next = worker_launch.refresh(job, target, ROLLBACK_LEAD, feedback, members, admission.budget_deadline()?)?
+  worker_report.admission(next)
+}
