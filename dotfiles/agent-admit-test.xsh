@@ -366,6 +366,60 @@ proc jobs_that_end_together_keep_the_history(rig: Rig) -> Result[Unit, Error] {
   xsh_test.same("new lines", ([line.split("\t")[2] for line in lines if line != "x"] |> sort()).join(" "), "first second")
 }
 
+# Stands in for the kernel: the lock is always free, and removing a cgroup takes its control files with it.
+proc fake_cgroups(rig: Rig) -> Result[Map[Str], Error] {
+  let bin = fp"{rig.root}/bin"
+  bin.mkdir()?
+  xsh_test.write_exec(bin / "flock", "#!/bin/sh\n[ \"$1 $2\" = \"-n $USR_ADMISSION_TREE\" ] || exit 64\nshift 2\nexec \"$@\"\n")?
+  xsh_test.write_exec(bin / "rmdir", "#!/bin/sh\nexec rm -r \"$@\"\n")?
+  Ok(with_env(rig.scene, xsh_test.single("PATH", f"{bin}:/usr/bin:/bin:/usr/sbin:/sbin")))
+}
+
+proc fill(leaf: Path, populated: Int) -> Result[Unit, Error] {
+  fp"{leaf}/below".mkdir(parents: true)?
+  fp"{leaf}/memory.peak".write("4096\n")?
+  fp"{leaf}/cgroup.events".write(f"populated {populated}\nfrozen 0\n")?
+}
+
+proc an_ended_job_gives_its_reservation_back(rig: Rig) -> Result[Unit, Error] {
+  let scene = fake_cgroups(rig)?
+  let leaf = fp"{rig.tree}/agent/probe"
+  let job = ["--name", "probe", "--memory-max", "1M", "--", "true"]
+  fill(leaf, 0)?
+  let waited = admit(rig, scene, ["--wait", "5s"] + job)?
+  xsh_test.same_int(waited.err, waited.code, 0)?
+  xsh_test.expect(!leaf.exists()?, "the leaf outlived a job with --wait")?
+  xsh_test.same("the peak was read first", recorded(rig, 1)?[0][7], "4096")?
+  fill(leaf, 0)?
+  let direct = admit(rig, scene, job)?
+  xsh_test.same_int(direct.err, direct.code, 0)?
+  for _ in range(400) {
+    break when !leaf.exists()?
+    time.sleep(20ms)?
+  }
+  xsh_test.expect(!leaf.exists()?, "the leaf outlived a job without --wait")?
+  xsh_test.same("the peak was read first", recorded(rig, 2)?[1][7], "4096")?
+  fill(leaf, 1)?
+  let left = admit(rig, scene, ["--wait", "5s"] + job)?
+  xsh_test.same_int(left.err, left.code, 0)?
+  xsh_test.expect(fp"{leaf}/below".exists()?, "a leaf that a process still uses was removed")?
+  fp"{leaf}/cgroup.events".write("populated 0\n")?
+  for _ in range(400) {
+    break when !leaf.exists()?
+    time.sleep(20ms)?
+  }
+  xsh_test.expect(!leaf.exists()?, "the leaf stayed after its last process ended")
+}
+
+proc an_unrecorded_job_leaves_no_line(rig: Rig) -> Result[Unit, Error] {
+  let job = ["--unrecorded", "--wait", "1s", "--memory-max", "1M", "--", "true"]
+  let ran = admit(rig, rig.scene, job)?
+  xsh_test.same_int(ran.err, ran.code, 0)?
+  let refused = admit(rig, with_env(rig.scene, xsh_test.single("ADMIT_TEST_REFUSE", "99")), job)?
+  xsh_test.same_int(refused.err, refused.code, 75)?
+  xsh_test.expect(!fp"{rig.root}/.local/state/agent-admit/jobs.tsv".exists()?, "a line was written")
+}
+
 proc run_case(name: Str) -> Result[Unit, Error] {
   let scratch = fs.tempdir()?
   defer { scratch.close()? }
@@ -384,6 +438,8 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "each-leaf-reserves-a-lane-of-the-tree" => each_leaf_reserves_a_lane_of_the_tree(rig)
     "each-job-leaves-one-line-without-its-command" => each_job_leaves_one_line_without_its_command(rig)
     "jobs-that-end-together-keep-the-history" => jobs_that_end_together_keep_the_history(rig)
+    "an-ended-job-gives-its-reservation-back" => an_ended_job_gives_its_reservation_back(rig)
+    "an-unrecorded-job-leaves-no-line" => an_unrecorded_job_leaves_no_line(rig)
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
   }
 }
@@ -394,6 +450,7 @@ let cases = if args.len() > 0 { args } else { [
   "waiting-gives-up-at-the-deadline", "a-stopped-wait-stops-the-command", "no-tree-or-the-opt-out-runs-directly",
   "a-host-that-declares-limits-never-runs-unbudgeted", "a-size-the-host-can-never-hold-is-not-retried",
   "each-leaf-reserves-a-lane-of-the-tree", "each-job-leaves-one-line-without-its-command", "jobs-that-end-together-keep-the-history", "a-disk-below-the-floor-refuses-until-there-is-space",
+  "an-ended-job-gives-its-reservation-back", "an-unrecorded-job-leaves-no-line",
 ] }
 var failures = 0
 for name in cases {

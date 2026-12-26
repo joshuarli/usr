@@ -49,15 +49,15 @@ Next: 296
 - **Effort:** M
 - **Blocked by:** hardware: Linux host with clang 23.1.3 and mold 3.0.0 under load to reproduce the link segfault and capture a core/backtrace; not reproducible on this Mac
 
-### USR-141 · P3 · Verify su-exec privilege transition behavior
+### USR-141 · P3 · Decide whether su-exec should refuse a user number that has no account
 
-- **Area:** Tests · privilege transitions
-- **Where:** src/su-exec.c
-- **Problem:** The utility changes supplementary groups, gid, uid and HOME before exec, but no test verifies these privileged runtime transitions.
-- **Recommendation:** Exercise named and numeric identities, explicit groups, exec and failure paths in an isolated privileged environment.
+- **Area:** Privilege transitions
+- **Where:** src/su-exec.c; dotfiles/su-exec-test.xsh (`numbers_without_an_account`)
+- **Problem:** `su-exec 5005 COMMAND`, run as root with no account 5005, gives the command user 5005 but keeps root's group 0. The original su-exec (0.2 and 0.3) does the same, so scripts may rely on it; the test records it. Also, `su-exec` without a command prints its usage and exits 0, as the original did up to 0.2; 0.3 exits 1.
+- **Recommendation:** Keep the group as it is, so that su-exec stays a drop-in replacement, and callers who want another group write `5005:5005`. Exit 1 without a command, as 0.3 does.
 - **Fix with:** none
-- **Effort:** M
-- **Blocked by:** hardware: an isolated privileged (root) environment to exercise su-exec uid/gid/group/HOME transitions and failure paths
+- **Effort:** S
+- **Blocked by:** owner: choose between the original's behavior and refusing a number without an account
 
 ### USR-142 · P3 · Verify tailnet policy operations in an isolated environment
 

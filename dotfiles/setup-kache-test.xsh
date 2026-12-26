@@ -15,6 +15,43 @@ case "$1" in
     doctor) echo '{"issues": 0}'; echo "doctor:${RUSTUP_TOOLCHAIN-}" >> "$FIXTURE/toolchains" ;;
 esac
 """
+# A kache whose daemon runs the program of the time in $FIXTURE/running, as long as that file is there.
+let fake_kache_with_daemon = r"""#!/bin/sh
+engine=${0%/*}/kache-engine
+case "$1 $2" in
+    "--version ") echo "kache 9.9.9" ;;
+    "doctor --json") echo '{"issues": 0}' ;;
+    "daemon status")
+        installed=$(stat -c %Y "$engine" 2>/dev/null || stat -f %m "$engine")
+        running=$(cat "$FIXTURE/running" 2>/dev/null) || running=null
+        printf '{\n  "version": "9.9.9",\n  "epoch": %s,\n  "daemon_version": "9.9.9",\n  "daemon_epoch": %s,\n  "socket": "/home/x/.cache/kache/daemon.sock"\n}\n' "$installed" "$running" ;;
+    "daemon restart")
+        echo restart >> "$FIXTURE/daemon-log"
+        [ ! -f "$FIXTURE/stuck" ] || { echo "still draining" >&2; exit 1; }
+        stat -c %Y "$engine" > "$FIXTURE/running" 2>/dev/null || stat -f %m "$engine" > "$FIXTURE/running" ;;
+esac
+"""
+# The sockets of the host: the daemon's own, one of another daemon, and that of a compile for as many calls as $FIXTURE/busy says.
+let fake_sockets = r"""#!/bin/sh
+case "${0##*/} $*" in
+    "cat /proc/net/unix") line='0000000000000000: 00000003 00000000 00000000 0001 03 4242 ' ;;
+    "lsof -n -P -U -F n") echo p701; line=n ;;
+    cat*) exec /bin/cat "$@" ;;
+    *) exit 1 ;;
+esac
+[ ! -f "$FIXTURE/unknown" ] || exit 1
+busy=$(/bin/cat "$FIXTURE/busy" 2>/dev/null) || busy=0
+echo "$line/home/x/other/daemon.sock"
+echo "$line/home/x/.cache/kache/daemon.sock"
+echo "$line/home/x/.cache/kache/daemon.sock.old"
+if [ "$busy" -gt 0 ]; then
+    echo $((busy - 1)) > "$FIXTURE/busy"
+    echo busy >> "$FIXTURE/daemon-log"
+    echo "$line/home/x/.cache/kache/daemon.sock"
+else
+    echo idle >> "$FIXTURE/daemon-log"
+fi
+"""
 let fake_curl = r"""#!/bin/sh
 out=
 auth=
@@ -585,6 +622,75 @@ proc explicit_version_stays_strict_and_names_what_the_release_has(rig: Rig) -> R
   xsh_test.has("message", pinned.err, "is not available in release-newest")
 }
 
+const NEXT_TAG = "release-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+
+# Publish the two programs of a release for `platform`.
+proc daemon_release(rig: Rig, platform: Str, release: Str) -> Result[Unit, Error] {
+  var sums = ""
+  for name in ["kache", "kache-engine"] {
+    let member = f"{name}-{platform}"
+    make_archive(fp"{rig.fixture}/assets/{member}.zip", "zip", member, fake_kache_with_daemon + f"# {name} {release}\n", true)?
+    sums += f"{digest(fp"{rig.fixture}/assets/{member}.zip")?}  {member}.zip\n"
+  }
+  fp"{rig.fixture}/assets/SHA256SUMS".write(sums)?
+}
+
+# Install `release` and return what setup did to the daemon meanwhile, repeats of one word dropped.
+proc daemon_steps(rig: Rig, release: Str, args: List[Str] = []) -> Result[Outcome, Error] {
+  let log = fp"{rig.fixture}/daemon-log"
+  log.write("")?
+  let result = run_script(rig, ["--version", release] + args)?
+  xsh_test.same_int(result.err, result.code, 0)?
+  Ok(Outcome(out: result.out + result.err, runs: [line for line in log.read_text()?.lines() if !line.is_empty()]))
+}
+
+proc daemon_of_another_release_is_restarted_once_it_is_idle(rig: Rig) -> Result[Unit, Error] {
+  for name in ["cat", "lsof"] { fake(rig, name, fake_sockets)? }
+  fake(rig, "sleep", "#!/bin/sh\n")?
+  for host in [{os: "Linux", arch: "x86_64", platform: triple}, {os: "Darwin", arch: "arm64", platform: "aarch64-apple-darwin"}] {
+    fake(rig, "uname", f"#!/bin/sh\ncase \"$1\" in -s) echo {host.os} ;; -m) echo {host.arch} ;; esac\n")?
+    let engine = fp"{rig.cargo_bin}/kache-engine"
+    let running = fp"{rig.fixture}/running"
+    let busy = fp"{rig.fixture}/busy"
+    let cleared = shell(f"rm -rf '{rig.cargo_bin}' '{running}' '{busy}'")?
+    xsh_test.same_int(cleared.err, cleared.code, 0)?
+
+    daemon_release(rig, host.platform, "one")?
+    same_words(f"{host.os}: no daemon", daemon_steps(rig, tag)?.runs, [])?
+    let aged = shell(f"touch -t 202601020304 '{engine}' && '{rig.cargo_bin}/kache' daemon status | sed -n 's/^  \"epoch\": \\([0-9]*\\),$/\\1/p' > '{running}'")?
+    xsh_test.same_int(aged.err, aged.code, 0)?
+    let first = running.read_text()?
+    same_words(f"{host.os}: the same release", daemon_steps(rig, tag)?.runs, [])?
+    same_words(f"{host.os}: the same release forced", daemon_steps(rig, tag, ["--force"])?.runs, [])?
+
+    daemon_release(rig, host.platform, "two")?
+    busy.write("4\n")?
+    same_words(f"{host.os}: another release", daemon_steps(rig, NEXT_TAG)?.runs, ["busy", "busy", "busy", "busy", "idle", "idle", "idle", "restart"])?
+    xsh_test.expect(running.read_text()? != first, f"{host.os}: the old daemon runs")?
+    same_words(f"{host.os}: that release again", daemon_steps(rig, NEXT_TAG)?.runs, [])?
+
+    # Builds that never pause keep their daemon, and a later run restarts it.
+    running.write(first)?
+    busy.write("1000\n")?
+    let kept = daemon_steps(rig, NEXT_TAG)?
+    xsh_test.has(host.os, kept.out, "run 'kache daemon restart' when no build is running")?
+    xsh_test.has(host.os, kept.out, "ready, verified")?
+    same_words(f"{host.os}: busy", distinct(kept.runs), ["busy"])?
+    busy.write("0\n")?
+    same_words(f"{host.os}: idle later", daemon_steps(rig, NEXT_TAG)?.runs, ["idle", "idle", "idle", "restart"])?
+
+    running.write(first)?
+    fp"{rig.fixture}/stuck".write("")?
+    xsh_test.has(host.os, daemon_steps(rig, NEXT_TAG)?.out, "the old kache daemon is still running")?
+    fp"{rig.fixture}/stuck".remove()?
+
+    fp"{rig.fixture}/unknown".write("")?
+    same_words(f"{host.os}: sockets unknown", daemon_steps(rig, NEXT_TAG)?.runs, [])?
+    fp"{rig.fixture}/unknown".remove()?
+  }
+  Ok()
+}
+
 proc run_case(name: Str) -> Result[Unit, Error] {
   let scratch = fs.tempdir()?
   defer { scratch.close()? }
@@ -614,6 +720,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "only-the-newest-ten-releases-are-checked" => only_the_newest_ten_releases_are_checked(rig)
     "explicit-version-stays-strict-and-names-what-the-release-has" => explicit_version_stays_strict_and_names_what_the_release_has(rig)
     "forge-routes-feed-and-downloads-with-its-token" => forge_routes_feed_and_downloads_with_its_token(rig)
+    "daemon-of-another-release-is-restarted-once-it-is-idle" => daemon_of_another_release_is_restarted_once_it_is_idle(rig)
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
   }
 }
@@ -629,6 +736,7 @@ let cases = if args.len() > 0 { args } else {[
   "tar-xz-install", "newest-release-without-this-platform-is-skipped", "release-without-checksums-yet-is-skipped",
   "no-release-with-this-platform-names-the-triple-and-releases", "only-the-newest-ten-releases-are-checked",
   "explicit-version-stays-strict-and-names-what-the-release-has", "forge-routes-feed-and-downloads-with-its-token",
+  "daemon-of-another-release-is-restarted-once-it-is-idle",
 ]}
 var failures = 0
 for name in cases {

@@ -35,11 +35,11 @@ Pins used by this evidence:
   ([`bootstrap/xsh-runtime.lock`](../../bootstrap/xsh-runtime.lock), binary
   sha256 `64a277b8…` on macOS arm64 and `29f48529…` on Linux x86_64, the
   `usr_xsh` value in the threadripper evidence).
-- After the pilot, usr bumped its XFX pin first to `cca82b1` and then to
-  `bee4eb1` (`release-bee4eb1…`: darwin-arm64 `bcbea168…`, linux-arm64
-  `fe4bda78…`, linux-x64 `b8e4f51c…`); the c56bf12 pins above stay the pilot
-  record. Both real-artifact xfx-worker cases pass with the pinned darwin
-  archive.
+- After the pilot, usr bumped its XFX pin through `cca82b1`, `bee4eb1`,
+  `da66e46` and `22e8b12` (`release-22e8b12…`: darwin-arm64 `9a5881a1…`,
+  linux-arm64 `0ab23af4…`, linux-x64 `174adb4c…`; adds status/doctor, settings
+  generate, prefix_hash, hooks/MCP/trust, toolbox, subscription status, qwen4);
+  c56bf12 stays the pilot record; both real-artifact cases pass on the pinned archive.
 
 ## What landed in usr
 
@@ -268,7 +268,7 @@ Remaining open items (not deferred by that decision):
   live scenario stays offline (`--live-selftest`).
 - Bounded live turn (re-authorization only; skipped by principal decision
   2026-12-26 14:05Z): run the steps above against the current pin's
-  `xfx-darwin-arm64.tar.xz` (at `bee4eb1`, sha256 `bcbea168…`), substituting
+  `xfx-darwin-arm64.tar.xz` (at `22e8b12`, sha256 `9a5881a1…`), substituting
   it for step 2's pilot-time `c56bf12`/`498fd566…` asset; steps 4–5 already
   cover `xfx observe --json` with the job record's `fxHome` and the token
   canary scan. The scratch runner used for the 2026-12-26 attempt lives at
