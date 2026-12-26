@@ -232,6 +232,7 @@ pure strategy(doc: model.Document, value: YamlNode, label: Str) -> List[rules.Di
   for pair in model.pairs(doc, matrix) {
     let name = pair.key.text
     if pair.key.kind != "scalar" or !(name in ["include", "exclude"]) { continue }
+    if pair.value.kind == "scalar" and expressions.whole(pair.value.text) { continue }
     if pair.value.kind != "sequence" {
       findings = findings.push(rules.report(pair.value, .InvalidMatrix, f"{label} matrix '{name}' must be a list"))
     } else {
