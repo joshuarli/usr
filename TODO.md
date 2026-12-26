@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 290
+Next: 291
 
 ### USR-183 · P2 · XSH sync has no clean live lifecycle on macOS arm64 or Linux arm64
 
@@ -258,3 +258,12 @@ Next: 290
 - **Fix with:** none
 - **Effort:** S
 - **Blocked by:** owner: decide whether a notice may repeat while the disk is full, and approve a usr-hook release
+
+### USR-290 · P3 · Uninstall reports success and leaves a link from a killed sync
+
+- **Area:** Sync · uninstall
+- **Where:** tools/sync/sync.xsh (`uninstall`)
+- **Problem:** A run killed after it published a new link, and before it recorded it, leaves the link and its journal. `sync uninstall` reads only the ownership record, so it removes the rest and exits 0 while that link stays in the home and points into the checkout.
+- **Recommendation:** Refuse to uninstall while a link is pending, and name `sh sync links` as the way to finish it.
+- **Fix with:** none
+- **Effort:** S
