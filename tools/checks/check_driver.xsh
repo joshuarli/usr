@@ -11,7 +11,7 @@ const DOC = "docs/development.md"
 const BEGIN = "<!-- checks:begin -->"
 const END = "<!-- checks:end -->"
 const TAIL = 4000
-const SUITE_USAGE = "usage: sync check [--plan|--changed|--full] [--json] [--base REV]... [--shard K/N]"
+const SUITE_USAGE = "usage: sync check [--plan|--changed|--full] [--json] [--base REV]... [--shard K/N] [--only ID[,ID...]]"
 const DOCS_USAGE = "usage: sync check docs [--check]"
 const RUNTIME_PROBE = "tools/sync/test_runtime_driver.xsh"
 const NS_PER_MS = 1000000
@@ -851,6 +851,8 @@ export proc drive(arguments: List[Str], root: Path, sink: Sink) -> Result[Int, E
   var as_json = false
   var bases: List[Str] = []
   var shard: Shard? = null
+  var only: List[Str] = []
+  var only_given = false
   var at = 0
   while at < arguments.len() {
     let word = arguments[at]
@@ -864,6 +866,10 @@ export proc drive(arguments: List[Str], root: Path, sink: Sink) -> Result[Int, E
     } else if word == "--shard" and shard == null and at < arguments.len() {
       shard = shard_of(arguments[at])?
       at += 1
+    } else if word == "--only" and at < arguments.len() {
+      only_given = true
+      for name in arguments[at].split(",") { only = only.push(name) when name != "" and !(name in only) }
+      at += 1
     } else if word == "--json" {
       as_json = true
     } else if word == "--base" and at < arguments.len() {
@@ -872,6 +878,15 @@ export proc drive(arguments: List[Str], root: Path, sink: Sink) -> Result[Int, E
     } else {
       return Err(CheckError.Usage(SUITE_USAGE))
     }
+  }
+  if only_given {
+    return Err(CheckError.Usage(SUITE_USAGE)) when only.is_empty() or mode != .Suite or as_json or shard != null or !bases.is_empty()
+    let selected = by_id(registry, only)?
+    for check in selected {
+      return Err(CheckError.Usage(f"--only cannot run per-file check {check.id}")) when check.per_file
+    }
+    let jobs = suite_jobs(env.get("SYNC_CHECK_JOBS") ?? "", cpu.count())?
+    return run_suite(root, selected, host_facts(registry)?, jobs, sink)
   }
   if mode == .Suite or mode == .Full {
     return Err(CheckError.Usage(SUITE_USAGE)) when as_json or (mode == .Suite and !bases.is_empty())
