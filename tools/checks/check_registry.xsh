@@ -106,6 +106,7 @@ const MDTOOL = Area(label: "a hook or `mdtool`")
 const PERF_GATE = Area(label: "`perf-gate-ready`")
 const GPU_GATE = Area(label: "`gpu-gate-ready`")
 const WOL = Area(label: "`src/wol.xsh`")
+const SU_EXEC = Area(label: "`src/su-exec.c`", note: "its identity cases need root, which only GitHub's Linux runners are sure to give")
 const WIFI = Area(label: "`wifi` benchmark and SSID profiles (`wifi/`)")
 const SETUP_LINUX = Area(label: "`host/setup-linux`")
 const HOST_UPDATE = Area(label: "`host/update` and `make update`")
@@ -498,6 +499,7 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("gpu-gate-ready-dash", [GPU_GATE], ["dash", "dotfiles/gpu-gate-ready-test.sh"], ["dotfiles/base/.local/bin/gpu-gate-ready",
       "dotfiles/gpu-gate-ready-test.sh"], needs: ["dash"]),
     chk("wol", [WOL], xt("wol", []), ["src/wol.xsh", "dotfiles/wol-test.xsh", @XSH_TEST], tmpdir: true, xsh: true),
+    chk("su-exec", [SU_EXEC], xt("su-exec", []), ["src/su-exec.c", "dotfiles/su-exec-test.xsh", @XSH_TEST], tmpdir: true, platform: Linux, xsh: true),
     chk("wifi", [WIFI], xt("wifi", []), ["wifi/bin/", "dotfiles/wifi-test.xsh", @XSH_TEST], tmpdir: true, platform: Darwin),
     chk("host-update", [HOST_UPDATE], ["sh", "host/update-test.sh"], ["host/update", "host/update-test.sh", "Makefile"], tmpdir: true),
     chk("host-update-shellcheck", [HOST_UPDATE], ["shellcheck", "-s", "sh", "host/update", "host/update-test.sh"],
@@ -640,5 +642,5 @@ export const SUITE = [
   "workflow-lint", "pi-profile", "policy-generated", "policy-generator", "policy-pins", "policy-toggles", "policy-claim", "bridge-native", "bridge-pi-host", "bridge-scope-check", "bridge-provider-access", "bridge-host-admission", "bridge-codex-worker", "bridge-fx-worker", "bridge-xfx-worker", "bridge-pi-worker", "bridge-stores", "bridge-fx-supervisors", "bridge-cli", "bridge-mcp", "bridge-worker", "bridge-routes", "bridge-effects", "bridge-records", "bridge-sessions", "orchestrate",
   "instructions", "sbx", "reset-agents", "owned-git-hook", "owned-git-hook-shellcheck", "pre-push-checks", "python-allowlist", "python-allowlist-test", "js-allowlist", "js-allowlist-test", "xsh-fs-lint",
   "xsh-fs-lint-test", "worktree-remove", "disk-pressure", "campaign-closeout", "claude-osc7577", "zsh-shim", "zshenv", "mdtool-suite", "markdown-deleted-paths", "decide",
-  "session", "xfx-adoption-d6", "xfx-telemetry", "agent-run", "swarm", "skills", "project-skills", "standards", "wol", "wifi", "grok-pilot", "xsh-grok-tools",
+  "session", "xfx-adoption-d6", "xfx-telemetry", "agent-run", "swarm", "skills", "project-skills", "standards", "wol", "su-exec", "wifi", "grok-pilot", "xsh-grok-tools",
 ]

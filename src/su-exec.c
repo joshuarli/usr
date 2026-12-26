@@ -19,10 +19,28 @@ static void usage(int exitcode)
 	exit(exitcode);
 }
 
+/* Read a user or group number. Returns 0 when the text is a name, not a number.
+ * A number that no user or group can have is refused: cut down to 32 bits,
+ * 4294967296 would be root, and -1 means "leave unchanged" to the kernel. */
+static int parse_id(const char *kind, const char *text, id_t *id)
+{
+	char *end;
+	long long number;
+
+	/* An overflow gives LLONG_MIN or LLONG_MAX, out of range as well. */
+	number = strtoll(text, &end, 10);
+	if (*end != '\0')
+		return 0;
+	if (number < 0 || number >= (id_t)-1)
+		errx(1, "%s number out of range: %s", kind, text);
+	*id = number;
+	return 1;
+}
+
 int main(int argc, char *argv[])
 {
 	char *user, *group, **cmdargv;
-	char *end;
+	id_t id;
 
 	uid_t uid = getuid();
 	gid_t gid = getgid();
@@ -40,9 +58,8 @@ int main(int argc, char *argv[])
 
 	struct passwd *pw = NULL;
 	if (user[0] != '\0') {
-		uid_t nuid = strtol(user, &end, 10);
-		if (*end == '\0')
-			uid = nuid;
+		if (parse_id("user", user, &id))
+			uid = id;
 		else {
 			pw = getpwnam(user);
 			if (pw == NULL)
@@ -52,6 +69,9 @@ int main(int argc, char *argv[])
 	if (pw == NULL) {
 		pw = getpwuid(uid);
 	}
+	/* A number without an account names no group, so the caller's stays:
+	 * for root, "5005" keeps group 0 and "5005:5005" does not. The original
+	 * su-exec does the same. */
 	if (pw != NULL) {
 		uid = pw->pw_uid;
 		gid = pw->pw_gid;
@@ -63,9 +83,8 @@ int main(int argc, char *argv[])
 		/* group was specified, ignore grouplist for setgroups later */
 		pw = NULL;
 
-		gid_t ngid = strtol(group, &end, 10);
-		if (*end == '\0')
-			gid = ngid;
+		if (parse_id("group", group, &id))
+			gid = id;
 		else {
 			struct group *gr = getgrnam(group);
 			if (gr == NULL)
