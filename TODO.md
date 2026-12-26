@@ -29,6 +29,16 @@ Next: 298
 - **Fix with:** none
 - **Effort:** M
 
+### USR-278 · P2 · An upgrade from stable to edge that stops halfway counts as done
+
+- **Area:** Host · Alpine
+- **Where:** host/setup.sh (`ensure_edge`)
+- **Problem:** `ensure_edge` writes the edge repositories first and then updates, upgrades and replaces `linux-lts`. The repositories are also its only sign that the upgrade is done. After one failed `apk update`, or a power cut during the upgrade, the next run skips the upgrade, the kernel, the freeze that lets GRUB read the new files, and the restart, and provisions a mix of stable and edge packages. A run with a failing stand-in `apk` showed it: the second run calls no `apk` command.
+- **Recommendation:** Run `apk` with a repositories file of its own (`--repositories-file`) and move it to /etc/apk/repositories as the last step, so that a stopped upgrade is repeated whole. A host already in this state needs `apk update`, `apk upgrade --available`, `linux-stable` in place of `linux-lts`, and a restart. Acceptance: a setup-test case that stops at each step and is run again, and `sh host/alpine/tests/continue-vm.sh`.
+- **Fix with:** none
+- **Effort:** S
+- **Blocked by:** owner: approve a change to what setup does on a real host
+
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
 
 - **Area:** rust toolchain
@@ -39,15 +49,15 @@ Next: 298
 - **Effort:** M
 - **Blocked by:** hardware: Linux host with clang 23.1.3 and mold 3.0.0 under load to reproduce the link segfault and capture a core/backtrace; not reproducible on this Mac
 
-### USR-141 · P3 · Verify su-exec privilege transition behavior
+### USR-141 · P3 · Decide whether su-exec should refuse a user number that has no account
 
-- **Area:** Tests · privilege transitions
-- **Where:** src/su-exec.c
-- **Problem:** The utility changes supplementary groups, gid, uid and HOME before exec, but no test verifies these privileged runtime transitions.
-- **Recommendation:** Exercise named and numeric identities, explicit groups, exec and failure paths in an isolated privileged environment.
+- **Area:** Privilege transitions
+- **Where:** src/su-exec.c; dotfiles/su-exec-test.xsh (`numbers_without_an_account`)
+- **Problem:** `su-exec 5005 COMMAND`, run as root with no account 5005, gives the command user 5005 but keeps root's group 0. The original su-exec (0.2 and 0.3) does the same, so scripts may rely on it; the test records it. Also, `su-exec` without a command prints its usage and exits 0, as the original did up to 0.2; 0.3 exits 1.
+- **Recommendation:** Keep the group as it is, so that su-exec stays a drop-in replacement, and callers who want another group write `5005:5005`. Exit 1 without a command, as 0.3 does.
 - **Fix with:** none
-- **Effort:** M
-- **Blocked by:** hardware: an isolated privileged (root) environment to exercise su-exec uid/gid/group/HOME transitions and failure paths
+- **Effort:** S
+- **Blocked by:** owner: choose between the original's behavior and refusing a number without an account
 
 ### USR-142 · P3 · Verify tailnet policy operations in an isolated environment
 
@@ -128,6 +138,16 @@ Next: 298
 - **Fix with:** none
 - **Effort:** S
 
+### USR-279 · P3 · A ctrs install that stops halfway counts as the new release
+
+- **Area:** Host · Alpine
+- **Where:** host/alpine/prov_ctrs.xsh (`install`, `binaries_probe`)
+- **Problem:** `install` writes the record of the new release before the engine and the agent, because binaries without a record count as somebody else's. `binaries_probe` trusts that record and does not look at the binaries. When a write fails after the record, for example on a full disk, every later run reports the new release while the old engine or agent stays. A provision test that takes the agent's place showed it.
+- **Recommendation:** Write a record that names no complete release first, then both binaries, then the real record.
+- **Fix with:** none
+- **Effort:** S
+- **Blocked by:** owner: approve a change to what the provisioner does on a real host
+
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
 
 - **Area:** Skills
@@ -205,5 +225,82 @@ Next: 298
 - **Where:** dotfiles/base/.local/bin/find; dotfiles/grep-find-shims-test.sh; tools/usr-hook/README.md (Shell rule)
 - **Problem:** The wrapper runs the system find for every call and costs a few milliseconds each time. The hook's README still says that it hands calls to fd. It is an input of the pinned usr-hook release, so changing it needs a new release. Nobody has measured fd against the macOS find.
 - **Recommendation:** Measure both on a Mac. Unless fd is much faster there, delete the wrapper with the next usr-hook release and correct the README.
+
+### USR-280 · P4 · A conversion that could not restart cannot be run again before a reboot
+
+- **Area:** Host · Alpine
+- **Where:** host/alpine/xfs_stage.xsh (`stage`, `record_conversion`)
+- **Problem:** When a step after `record_conversion` fails, `stage` puts the boot files and the swap back but leaves the `converted` state and its service. The next run then ends with "the converted boundary already ran; refusing to restart into it again". After a reboot the service removes both and reports that the last conversion put the ext4 root back, although none ran. Seen with a stand-in `reboot` that fails.
+- **Recommendation:** Remove the state and the service in the same `errdefer` that puts the boot files back.
+- **Fix with:** none
+- **Effort:** S
+- **Blocked by:** owner: approve a change to what setup does on a real host
+
+### USR-281 · P4 · A ghostty install that stops halfway stops setup or keeps no terminfo
+
+- **Area:** Host · Alpine desktop
+- **Where:** host/alpine/build/ghostty.sh; host/alpine/prov_tasks.xsh (`ghostty_probe`)
+- **Problem:** The script installs the binary, then its tag, then the terminfo entries. Stopped after the binary, the next run calls the binary somebody else's and stops before its first change. Stopped after the tag, the probe reports the release as installed, and the terminfo entries are never written.
+- **Recommendation:** Write the tag last and the binary directly before it, and let the probe look for the terminfo entry.
+- **Fix with:** none
+- **Effort:** S
+- **Blocked by:** owner: approve a change to what the provisioner does on a real host
+
+### USR-282 · P4 · A new Unbound config stays unused when setup stops before the restart
+
+- **Area:** Host · DNS
+- **Where:** host/setup-linux; host/macos/setup-macos (`step_dns`)
+- **Problem:** Both scripts restart Unbound only in the run that writes the config. When that run stops in between, later runs find the config in place and Unbound answering, and leave it on the old config until it is restarted. A run of setup-linux that was stopped there, with stand-in tools, showed it; setup-macos has the same order.
+- **Recommendation:** Restart Unbound before the config counts as installed, for example by moving a checked copy into place only right before the restart and by comparing the config's time with the start of the process.
+- **Fix with:** none
+- **Effort:** S
+- **Blocked by:** owner: approve a change to what setup does on a real host
+
+### USR-288 · P4 · On a full disk the standards and disk notices are dropped without a word
+
+- **Area:** Agent hooks · standards · disk pressure
+- **Where:** tools/standards/standards.xsh (`hook`); tools/usr-hook/src/standards.rs (`answer`); tools/agent-disk-pressure/src/agent_disk_pressure.xsh; tools/usr-hook/src/disk.rs (`notification`)
+- **Problem:** Both hooks save that they gave a notice before they give it. When the save fails, they print nothing and exit 0. So while the disk is full, an edit starts no coding standard, and the notice about low disk space, which would matter most then, is not given again. docs/agent-disk-pressure.md chooses this for the disk notice, so that two cleaners do not start at once; for the standards nothing says it is meant. Seen with a full state directory, for the standards with the native hook and the reference, for the disk notice with the native hook.
+- **Recommendation:** Give the standards notice even when it cannot be saved. It then comes again at each edit until there is room. Leave the disk notice as documented, or decide to give it once per event while no space is left. Either change needs the reference and the native hook, and so a usr-hook release.
+- **Fix with:** none
+- **Effort:** S
+- **Blocked by:** owner: decide whether a notice may repeat while the disk is full, and approve a usr-hook release
+
+### USR-292 · P3 · Tool installs replace a user's own command without saying so
+
+- **Area:** Sync · tools
+- **Where:** tools/sync/sync_locked.xsh (`link_symlink`); tools/sync/sync_release_tools.xsh (`install_binary`)
+- **Problem:** With a script of the user's own at `~/.local/bin/fd`, `sh sync tools fd` replaces it with sync's link and prints only "1 applied"; the script is gone. The locked tools and the single-binary release tools, among them `e`, `tm`, `srv`, `gh` and `vault`, do this for files and links. `fx`, Node.js, pnpm, Zig, Pi, `ctrs`, `grok` and the macOS apps refuse instead. The recorded case `generic_fresh` in `test_xsh_tools_release.xsh` adopts launchers without a record on purpose, so a plain refusal would stop hosts whose tools are older than sync's records.
+- **Recommendation:** When the ownership record does not name the launcher, move it to `NAME.before-sync` beside it, print that, and install. Nothing is lost and no host stops. Refusing is the stricter choice.
+- **Fix with:** none
+- **Effort:** S
+- **Blocked by:** owner: choose between moving the old command aside and refusing
+
+### USR-293 · P4 · Installing fx drops the settings behind a linked settings file
+
+- **Area:** Sync · fx
+- **Where:** tools/sync/sync_app_tools.xsh (`fx_settings`)
+- **Problem:** When `~/.fx/settings.json` is a symlink, sync removes the link and writes a new file from `fx-settings.json` alone, so every setting in the linked file stops applying. It prints only "Wrote" and the path. The linked file itself is kept, and `test_fx_settings_edge_cases` records this behaviour. For Claude and Pi, sync refuses a linked settings file.
+- **Recommendation:** Read the settings through the link, merge the managed keys into them as for a regular file, and say that the link was replaced.
+- **Fix with:** none
+- **Effort:** S
+- **Blocked by:** owner: choose between merging the linked settings and refusing
+
+### USR-294 · P4 · Installing a tool deletes hidden files beside its launcher
+
+- **Area:** Sync · tools
+- **Where:** tools/sync/sync_ownership.xsh (`is_temporary`)
+- **Problem:** After it replaces `~/.local/bin/NAME`, sync removes what a killed writer staged there. The pattern also accepts Python `mkstemp` names, any eight of `[a-z0-9_]`, so a user's own `.fd.original` or `.fd.disabled` is deleted without a word when `fd` is installed. The recovery and concurrency tests clean up after a killed Python sync on purpose.
+- **Recommendation:** Python sync is retired. Accept only the names the XSH executor stages, and drop the Python cases from those tests.
+- **Fix with:** none
+- **Effort:** S
+- **Blocked by:** owner: agree that sync no longer cleans up after a killed Python sync
+
+### USR-295 · P3 · The ownership record of a tool install is not flushed before its rename
+
+- **Area:** Sync · ownership record
+- **Where:** tools/sync/sync_ownership.xsh (`publish`)
+- **Problem:** docs/sync.md says that the ownership records are flushed to disk before they are renamed into place. The link code does that. Tool installs and `prove` write and rename without a flush, as a system call trace shows. After a power cut a filesystem that delays writes, such as XFS, can then hold an empty `dl-owned` or `dl-owned.verified.json`. Sync reads an empty record as no records, and an empty manifest stops `sync links` with "unexpected end of file". No power cut was tried.
+- **Recommendation:** Flush the file with a barrier before the rename, as the link code does, with a power-cut test like the one for the XFS conversion.
 - **Fix with:** none
 - **Effort:** S

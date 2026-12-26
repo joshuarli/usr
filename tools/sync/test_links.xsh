@@ -1452,6 +1452,77 @@ proc t84_restore_owned_codex_config(c: xp.Case) -> Result[Unit, Error] {
   xp.same_json("uncompleted claim", refused.conflicts, [f"{dest} already exists and is not the declared file"])
 }
 
+# The state a run killed after journaling the replacement of `.tracked`, and before removing the old link, leaves behind.
+proc killed_replacement(w: World) -> Result[Interrupted, Error] {
+  put(w, ".tracked")?
+  track(w)?
+  settle(w)?
+  let dest = home_file(w, ".tracked")
+  let text = point(dest)?.replace("dotfiles/base", with: "dotfiles/linux")
+  fp"{w.root}/dotfiles/base/.tracked".rename(to: fp"{w.root}/dotfiles/linux/.tracked")?
+  track(w)?
+  xp.same_json("actions", acts(plan_of(w)?), [f"replace {dest}"])?
+  let stage = home_file(w, ZERO_STAGE)
+  stage.symlink(to: Path(text))?
+  let meta = fs.stat(stage, follow_symlinks: false)?
+  let folder = Path(f"{w.owned}.pending-links")
+  folder.mkdir()?
+  sync_ownership.make_private(folder)?
+  let journal = fp"{folder}/{hash.sha256(bytes.from_text(dest.display())).hex()}.json"
+  journal.write(json.encode({path: dest.display(), target: w.home.display(), stage: ZERO_STAGE, text: text, device: meta.dev, inode: meta.ino})? + "\n",
+                mode: 0o600)?
+  Ok(Interrupted(destination: dest, journal: journal))
+}
+
+proc t85_killed_replacement_is_finished(c: xp.Case) -> Result[Unit, Error] {
+  let w = world(c)?
+  let found = killed_replacement(w)?
+  let _ = apply(w, plan_of(w)?)?
+  xp.same("link", sync_links.resolve(found.destination)?.display(), f"{w.root}/dotfiles/linux/.tracked")?
+  xp.expect(!linked(home_file(w, ZERO_STAGE)), "the stage was left")?
+  xp.expect(!xp.has_entry(found.journal), "the journal was not removed")?
+  xp.expect(sync_ownership.owns(w.owned, "F", found.destination)?, "the finished link has no matching proof")?
+  xp.expect(converged_now(w)?, "the plan did not converge after recovery")
+}
+
+proc t86_killed_replacement_keeps_a_link_the_user_changed(c: xp.Case) -> Result[Unit, Error] {
+  let w = world(c)?
+  let found = killed_replacement(w)?
+  found.destination.unlink()?
+  found.destination.symlink(to: fp"{w.root}/foreign")?
+  apply_raises(w, plan_of(w)?, "LinkApplyError", "pending link destination changed")?
+  xp.same("foreign link", point(found.destination)?, f"{w.root}/foreign")?
+  found.destination.unlink()?
+  found.destination.write("mine")?
+  apply_raises(w, plan_of(w)?, "LinkApplyError", "pending link destination changed")?
+  xp.same("foreign file", found.destination.read_text()?, "mine")
+}
+
+proc t87_journal_without_its_stage_is_dropped_and_redone(c: xp.Case) -> Result[Unit, Error] {
+  let w = world(c)?
+  let found = killed_replacement(w)?
+  let old = point(found.destination)?
+  home_file(w, ZERO_STAGE).unlink()?
+  let _ = apply(w, plan_of(w)?)?
+  xp.same("old link", point(found.destination)?, old)?
+  xp.expect(!xp.has_entry(found.journal), "the journal was not removed")?
+  let _ = apply(w, plan_of(w)?)?
+  xp.same("link", sync_links.resolve(found.destination)?.display(), f"{w.root}/dotfiles/linux/.tracked")?
+  xp.expect(converged_now(w)?, "the plan did not converge after the replacement was redone")
+}
+
+proc t88_journal_without_stage_or_destination_is_dropped_and_redone(c: xp.Case) -> Result[Unit, Error] {
+  let w = world(c)?
+  let found = killed_replacement(w)?
+  home_file(w, ZERO_STAGE).unlink()?
+  found.destination.unlink()?
+  let _ = apply(w, plan_of(w)?)?
+  let _ = apply(w, plan_of(w)?)?
+  xp.same("link", sync_links.resolve(found.destination)?.display(), f"{w.root}/dotfiles/linux/.tracked")?
+  xp.expect(!xp.has_entry(found.journal), "the journal was not removed")?
+  xp.expect(converged_now(w)?, "the plan did not converge after the link was made again")
+}
+
 const CASES = [
   "XshLinkTests.test_01_clean_plan_and_no_mutation",
   "XshLinkTests.test_02_foreign_file_conflicts_even_in_plan",
@@ -1535,6 +1606,10 @@ const CASES = [
   "XshLinkTests.test_82_unproved_owned_generated_config_link_migrates",
   "XshLinkTests.test_83_unowned_source_symlink_migrates_to_generated_config",
   "XshLinkTests.test_84_restore_owned_codex_config",
+  "XshLinkTests.test_85_killed_replacement_is_finished",
+  "XshLinkTests.test_86_killed_replacement_keeps_a_link_the_user_changed",
+  "XshLinkTests.test_87_journal_without_its_stage_is_dropped_and_redone",
+  "XshLinkTests.test_88_journal_without_stage_or_destination_is_dropped_and_redone",
 ]
 const REPLAY_CASES = [CORRUPTED]
 
@@ -1622,6 +1697,10 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "XshLinkTests.test_82_unproved_owned_generated_config_link_migrates" => t82_unproved_owned_generated_config_link_migrates(c)
     "XshLinkTests.test_83_unowned_source_symlink_migrates_to_generated_config" => t83_unowned_source_symlink_migrates_to_generated_config(c)
     "XshLinkTests.test_84_restore_owned_codex_config" => t84_restore_owned_codex_config(c)
+    "XshLinkTests.test_85_killed_replacement_is_finished" => t85_killed_replacement_is_finished(c)
+    "XshLinkTests.test_86_killed_replacement_keeps_a_link_the_user_changed" => t86_killed_replacement_keeps_a_link_the_user_changed(c)
+    "XshLinkTests.test_87_journal_without_its_stage_is_dropped_and_redone" => t87_journal_without_its_stage_is_dropped_and_redone(c)
+    "XshLinkTests.test_88_journal_without_stage_or_destination_is_dropped_and_redone" => t88_journal_without_stage_or_destination_is_dropped_and_redone(c)
     "XshLinkTests.test_a_corrupted_fixture_fails_the_replay" => a_corrupted_fixture_fails_the_replay(c)
     else => xp.fail(f"unknown case: {c.name}")
   }

@@ -9,6 +9,9 @@ export type Members = Map[Str]
 ## The tree after a sample: every remembered member, and those of them still running.
 export type Tree = {members: Members, live: List[Row]}
 
+## What tells one process from a later one with the same id, and its process group.
+export type Identity = {start: Str, group: Int}
+
 type Mark = {at: Float, used: Float}
 
 ## The detector's memory between samples.
@@ -88,9 +91,37 @@ export proc sample_ps() -> Result[Map[Row], Error] {
   parse_ps(out.stdout)
 }
 
+proc has_proc() -> Result[Bool, Error] {
+  p"/proc/self/stat".exists()
+}
+
 ## Samples the process table the way the host exposes it: /proc where there is one, ps otherwise.
 export proc sample(ticks: Int) -> Result[Map[Row], Error] {
-  if p"/proc/self/stat".exists()? { sample_proc(ticks) } else { sample_ps() }
+  if has_proc()? { sample_proc(ticks) } else { sample_ps() }
+}
+
+## Reads the start time and process group of single processes, for when the whole table cannot be sampled. A process
+## that cannot be read is left out.
+export proc identities(pids: List[Str]) -> Map[Identity] {
+  var found: Map[Identity] = {}
+  if pids.len() == 0 { return found }
+  if has_proc() ?? false {
+    for pid in pids {
+      guard let stat = fp"/proc/{pid}/stat".read_text() else { continue }
+      let words = stat.split(")")[-1].fields()
+      if words.len() < 20 { continue }
+      found[pid] = Identity(start: words[19], group: words[2].parse_int() ?? 0)
+    }
+    return found
+  }
+  # ps exits 1 when some of them are gone, so its lines count and its status does not.
+  let listed = pids.join(",")
+  guard let out = env ({LC_ALL: "C"}) { run.capture --text ps -o "pid=,pgid=,lstart=" -p $listed } else { return found }
+  for line in out.stdout.lines() {
+    let words = line.fields()
+    if words.len() == 7 { found[words[0]] = Identity(start: words[2..7].join(" "), group: words[1].parse_int() ?? 0) }
+  }
+  found
 }
 
 pure lookup(procs: Map[Row], id: Str) -> Row? {

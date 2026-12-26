@@ -1,6 +1,7 @@
 ##! Remove or check the OpenCode worker bridge and the agent-mail MCP registration.
 
 use sync_json_text
+use sync_ownership
 use sync_pi
 
 const BRIDGE = "subagent-bridge"
@@ -152,17 +153,6 @@ proc read_all(location: Path) -> Result[Str, Error] {
   }
 }
 
-proc publish(dest: Path, value: Str, mode: Int) -> Result[Unit, Error] {
-  let stage = fs.tempdir_in(dest.parent())?
-  defer { stage.close()? }
-  let file = fp"{stage.host_path()?}/record"
-  file.write(value)?
-  file.chmod(mode)?
-  fs.fsync(file)?
-  file.rename(to: dest, overwrite: true)
-}
-
-
 proc parse_body(text: Str) -> Result[List[sync_json_text.Token], Error] {
   match sync_json_text.tokens(text) {
     Ok(found) => Ok(found)
@@ -273,7 +263,7 @@ proc write_json(file: Path, found: List[sync_json_text.Token], original: Str?, c
     return Err(die(concurrent)) when read_all(file)? != before
   }
   let mode = if original != null and exists_following(file) { fs.stat(file, follow_symlinks: true)?.mode.bit_and(4095) } else { 384 }
-  publish(file, payload, mode)
+  sync_ownership.replace_private(file, payload, mode)
 }
 
 proc remove_file(location: Path) -> Result[Unit, Error] {
@@ -983,7 +973,7 @@ proc save_owner(ctx: WorkerEnv, worker: Worker, entry: List[sync_json_text.Token
   let owner = worker_owner(ctx, worker)
   owner.parent().mkdir(parents: true)?
   return Err(die(f"refusing symlinked MCP ownership record: {owner}")) when is_symlink(owner)
-  publish(owner, "{\"fingerprint\": \"" + fingerprint_of(entry)? + "\", \"schema\": 1}\n", 384)
+  sync_ownership.replace_private(owner, "{\"fingerprint\": \"" + fingerprint_of(entry)? + "\", \"schema\": 1}\n", 384)
 }
 
 proc matches_desired(found: List[sync_json_text.Token], at: Int, worker: Worker, launcher: Str) -> Bool {

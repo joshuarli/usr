@@ -261,6 +261,23 @@ proc wanted_tag(context: Context, installed: Str) -> Result[Str, Error] {
   Ok(resolved_tag(context)? ?? tags[0])
 }
 
+# Whether kache's running daemon is another program than the installed one, which setup-kache restarts once no build uses it. Its status gives the times of both files.
+proc daemon_outdated(context: Context, binary: Path) -> Result[Bool, Error] {
+  let scratch = fs.tempdir()?
+  defer { scratch.close()? }
+  let out = fp"{scratch.host_path()?}/out"
+  let argv = [binary.display(), "daemon", "status", "--json"]
+  let plan = process.command_argv(sync_locked.ENV_PROGRAM, [sync_locked.ENV_PROGRAM, @sync_locked.scrub_argv(argv)], cwd: context.root, env: {HOME: context.home.display(), TMPDIR: step_tmpdir(context)?}, stdout: out, stderr: p"/dev/null")
+  return Ok(false) when exit_of(process.run(plan)?)? != 0
+  let status = match json.decode(out.read_text() ?? "") {
+    Ok(found) => found.require(Map[Any]) ?? {}
+    Err(_) => { return Ok(false) }
+  }
+  let installed = (status.get("epoch") ?? null).require(Int) ?? 0
+  let running = (status.get("daemon_epoch") ?? null).require(Int) ?? 0
+  Ok(installed != 0 and running != 0 and installed != running)
+}
+
 ## Whether the managed kache install is current, or report a kache installed outside sync.
 export proc kache_status(context: Context) -> Result[check_graph.Probe, Error] {
   let custom = env.get_or("KACHE", "")?
@@ -274,6 +291,7 @@ export proc kache_status(context: Context) -> Result[check_graph.Probe, Error] {
   let installed = recorded_tag(binary)
   let wanted = wanted_tag(context, installed)?
   return Ok(check_graph.Probe(current: false, detail: f"kache {installed} is behind {wanted}", conflict: false)) when wanted != "" and wanted != installed
+  return Ok(check_graph.Probe(current: false, detail: "kache still runs the daemon of an earlier install", conflict: false)) when daemon_outdated(context, binary)?
   Ok(check_graph.Probe(current: true, detail: "kache installed", conflict: false))
 }
 
