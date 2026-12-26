@@ -47,6 +47,10 @@ proc citation_failures(root: Path, doc_text: Str) -> Result[Int, Error] {
   var failures: List[Str] = []
   for line in doc_text.split("\n") {
     let pieces = line.split("`")
+    if pieces.len() % 2 == 0 {
+      failures += [f"unbalanced backticks in line: {line.trim()}"]
+      continue
+    }
     var index = 1
     while index + 1 < pieces.len() {
       let span = pieces[index].trim()

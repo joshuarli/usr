@@ -161,6 +161,14 @@ proc optional_gate_rejected() -> Result[Unit, Error] {
   expect_failure("non-required gate rejected", root, "corpus gate G1 is not required")
 }
 
+proc unbalanced_backticks_rejected() -> Result[Unit, Error] {
+  let _ = prepare("unbalanced")?
+  let doc = case_file("unbalanced", "docs/verification/xfx-xd-inventory-2026-12-26.md")
+  let text = doc.read_text()?
+  doc.write(text + "\n`tools/xfx-adoption/inventory.xsh:1`, tools/harnesses.json:999`\n")?
+  expect_doc_failure("unbalanced backticks rejected", doc, "unbalanced backticks in line")
+}
+
 proc malformed_citation_rejected() -> Result[Unit, Error] {
   let _ = prepare("malformed")?
   let doc = case_file("malformed", "docs/verification/xfx-xd-inventory-2026-12-26.md")
@@ -202,6 +210,8 @@ optional_consumer_rejected()?
 print "ok: rejects non-required consumer"
 optional_gate_rejected()?
 print "ok: rejects non-required gate"
+unbalanced_backticks_rejected()?
+print "ok: rejects unbalanced backticks"
 malformed_citation_rejected()?
 print "ok: rejects malformed citation"
 escaping_citation_rejected()?
