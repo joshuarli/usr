@@ -113,3 +113,22 @@ export proc again(job: worker_record.Job, token: Str, lead: Str, note: Str, memb
     }
   }
 }
+
+## Starts a fresh native session for a settled job on TARGET, with LEAD and NOTE after its usual prompt. A refused launch restores the record and the lease.
+export proc refresh(job: worker_record.Job, target: session_record.Target, lead: Str, note: Str, members: Map[Any], deadline: Int?) -> Result[worker_record.Job, Error] {
+  let session = job.session
+  let held = worktree_lease.holder(job.directory, session.cwd)? == session.id
+  worktree_lease.ensure(job.directory, session.cwd, session.id)?
+  let next = worker_record.save(worker_record.moving(job, target, members: members.set("cancel_requested", null))?)?
+  let prompt = f"{worker_prompt.text(next)}\n{lead}{note}"
+  match turn(next, target, prompt, null, null, deadline) {
+    Ok(ran) => worker_record.save(worker_record.on_process(next, target, ran)?)
+    Err(failure) => {
+      if failure is admission.AdmissionError {
+        let _ = worker_record.save(job)?
+        if !held { let _ = worktree_lease.release(job.directory, session.cwd, session.id)? }
+      }
+      Err(failure)
+    }
+  }
+}

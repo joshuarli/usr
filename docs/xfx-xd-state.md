@@ -137,6 +137,12 @@ new XFX admissions stop while the incumbent FX/Pi ladder is unchanged, and
 admitted XFX sessions stay continuable while `xfx` and `opencode-go` remain
 enabled. Production defaults stay off.
 
+`worker_rollback CWD SESSION_ID FEEDBACK_FILE` (parent only) rolls a settled
+session back to its admitted incumbent FX route: it requires the session
+settled and in scope, increments `attempts` within the attempt limit, records
+`route_switches` with the previous native session, and starts a fresh FX
+native session in the same worktree, lease and session record.
+
 Verification: `sh dotfiles/xsh-test.sh xfx-worker` covers the fake-pinned
 route, proxy isolation, refusals, cancellation, crash resume and full bridge
 admission/resume. With the pinned `xfx-darwin-arm64.tar.xz` artifact (sha256

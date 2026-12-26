@@ -12,7 +12,7 @@ type Lab = {root: Path, checkout: Path, work: Path, logs: Path, upstream: Upstre
 const CASES = [
   "a-writer-runs-pinned-and-resumes", "a-scout-gets-no-shell", "switched-off-starts-nothing", "only-the-pinned-runtime-is-available",
   "a-changed-continuation-is-refused", "a-cancelled-run-resumes", "hard-kill-resume-contract", "proxy-refuses-non-stream",
-  "a-writer-runs-through-the-bridge", "rollback-keeps-admitted-sessions-continuable",
+  "a-writer-runs-through-the-bridge", "rollback-keeps-admitted-sessions-continuable", "a-settled-xfx-session-rolls-back-to-fx",
 ]
 const REAL_CASE = "a-real-artifact-runs-and-recovers"
 const TOKEN = "opencode-go-token-canary-7f3a"
@@ -726,6 +726,35 @@ proc bridge() -> Result[Unit, Error] {
 }
 
 
+proc bridge_rollback() -> Result[Unit, Error] {
+  let found = new_bridge_lab("bridge-rollback")?
+  defer { stop_upstream(found.upstream) }
+  let lab = found.lab
+  bridge_lab.routes(lab, ["xfx", "xfx-worker", "opencode-go", "fx", "fx-worker"])?
+  bridge_lab.step(lab, "fx", "end-turn")?
+  let changes: Map[Str] = {XDG_DATA_HOME: f"{lab.root}/.local/share"}
+  let id = bridge_lab.start(lab, tier: "worker", scope: {attempt_limit: 2}, changes:)?
+  let ended = bridge_lab.ended(lab, id, changes:)?
+  bridge_lab.shows("the pilot worker", ended, {state: "succeeded", acceptance_claim: "met", backend: "xfx"})?
+  let answer = bridge_lab.ask(lab, bridge_lab.about(lab, "rollback", id, text: "continue on the incumbent route")?, changes:)?
+  bridge_lab.shows("the rollback", answer, {status: "admitted", backend: "fx"})?
+  let rolled = bridge_lab.ended(lab, id, changes:)?
+  bridge_lab.shows("the incumbent worker", rolled, {state: "succeeded", acceptance_claim: "met", backend: "fx"})?
+  let record = json.read(lab.state / f"{id}.json")?
+  xsh_test.same("the attempts", bridge_lab.at(record, ["attempts"]), "2")?
+  xsh_test.same("the route switch from", bridge_lab.at(record, ["route_switches", 0, "from"]), "xfx")?
+  xsh_test.same("the route switch to", bridge_lab.at(record, ["route_switches", 0, "to"]), "fx")?
+  xsh_test.same("the previous native session", bridge_lab.at(record, ["route_switches", 0, "previous_native"]), "0123456789abcdef0123456789abcdef")?
+  xsh_test.same("the plan kind", bridge_lab.at(record, ["plan", "kind"]), "xfx-fallback")?
+  let output = bridge_lab.at(record, ["execution", "run", "output"])
+  xsh_test.expect(output.ends_with(".fx.json"), f"the incumbent output is {output}")?
+  let incumbent_job = json.read(fp"{output}.job.json")?
+  xsh_test.same("the incumbent run resume", bridge_lab.at(incumbent_job, ["resume"]), "")?
+  xsh_test.expect(bridge_lab.at(record, ["execution", "executor"]) == "fx", "the executor")?
+  xsh_test.expect(!bridge_lab.leased(lab)?, "the lease was not released after the rollback")?
+  Ok()
+}
+
 proc new_real_lab(name: Str, artifact: Path, mode: Str) -> Result[Lab, Error] {
   let host = system.uname()?
   let machine = if host.machine in ["arm64", "aarch64"] { "arm64" } else { "x64" }
@@ -889,6 +918,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "proxy-refuses-non-stream" => proxy_refuses()
     "a-writer-runs-through-the-bridge" => bridge()
     "rollback-keeps-admitted-sessions-continuable" => rollback_continuation()
+    "a-settled-xfx-session-rolls-back-to-fx" => bridge_rollback()
     "a-real-artifact-runs-and-recovers" => real_artifact()
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
   }
