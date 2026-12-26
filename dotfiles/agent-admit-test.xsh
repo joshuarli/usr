@@ -339,6 +339,33 @@ proc each_job_leaves_one_line_without_its_command(rig: Rig) -> Result[Unit, Erro
   xsh_test.same("an unwritable record", unwritable.err, "")
 }
 
+# The first job is held in the middle of the rotation while a second one ends.
+proc jobs_that_end_together_keep_the_history(rig: Rig) -> Result[Unit, Error] {
+  let state = fp"{rig.root}/.local/state/agent-admit"
+  state.mkdir(parents: true)?
+  let log = state / "jobs.tsv"
+  log.write("x\n".repeat(524288)?)?
+  let bin = fp"{rig.root}/bin"
+  bin.mkdir()?
+  xsh_test.write_exec(fp"{bin}/mv", f"#!/bin/sh\n: >'{rig.root}/rotating'\nwhile [ ! -e '{rig.root}/go' ]; do sleep 0.05; done\nexec /bin/mv \"$@\"\n")?
+  let job = ["--wait", "5s", "--memory-max", "1M", "--", "true"]
+  let held = with_env(rig.scene, xsh_test.single("PATH", f"{bin}:/usr/bin:/bin"))
+  let first = spawn process.command_argv("/usr/bin/env", env_argv(held) + ["/bin/sh", script.display(), "--name", "first"] + job, cwd: rig.root)?
+  let rotating = fp"{rig.root}/rotating"
+  for _ in range(400) {
+    break when rotating.exists()?
+    time.sleep(20ms)?
+  }
+  xsh_test.expect(rotating.exists()?, "the full record was not rotated")?
+  let second = admit(rig, rig.scene, ["--name", "second"] + job)?
+  xsh_test.same_int(second.err, second.code, 0)?
+  fp"{rig.root}/go".write("")?
+  xsh_test.same_int("the first job", xsh_test.reaped([first], 10s)?.exit_code()?, 0)?
+  let lines = (state / "jobs.tsv.1").read_text()?.lines() + (if log.exists()? { log.read_text()?.lines() } else { [] })
+  xsh_test.same_int("old lines", [line for line in lines if line == "x"].len(), 524288)?
+  xsh_test.same("new lines", ([line.split("\t")[2] for line in lines if line != "x"] |> sort()).join(" "), "first second")
+}
+
 proc run_case(name: Str) -> Result[Unit, Error] {
   let scratch = fs.tempdir()?
   defer { scratch.close()? }
@@ -356,6 +383,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "a-size-the-host-can-never-hold-is-not-retried" => a_size_the_host_can_never_hold_is_not_retried(rig)
     "each-leaf-reserves-a-lane-of-the-tree" => each_leaf_reserves_a_lane_of_the_tree(rig)
     "each-job-leaves-one-line-without-its-command" => each_job_leaves_one_line_without_its_command(rig)
+    "jobs-that-end-together-keep-the-history" => jobs_that_end_together_keep_the_history(rig)
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
   }
 }
@@ -365,7 +393,7 @@ let cases = if args.len() > 0 { args } else { [
   "a-full-budget-refuses-without-running-the-command", "waiting-retries-a-refusal-and-keeps-input-environment-and-status",
   "waiting-gives-up-at-the-deadline", "a-stopped-wait-stops-the-command", "no-tree-or-the-opt-out-runs-directly",
   "a-host-that-declares-limits-never-runs-unbudgeted", "a-size-the-host-can-never-hold-is-not-retried",
-  "each-leaf-reserves-a-lane-of-the-tree", "each-job-leaves-one-line-without-its-command", "a-disk-below-the-floor-refuses-until-there-is-space",
+  "each-leaf-reserves-a-lane-of-the-tree", "each-job-leaves-one-line-without-its-command", "jobs-that-end-together-keep-the-history", "a-disk-below-the-floor-refuses-until-there-is-space",
 ] }
 var failures = 0
 for name in cases {

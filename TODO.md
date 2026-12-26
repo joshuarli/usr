@@ -128,16 +128,6 @@ Next: 272
 - **Fix with:** none
 - **Effort:** S
 
-### USR-269 · P3 · Jobs that end together can erase the admission history
-
-- **Area:** Hosts · admission
-- **Where:** `record` in dotfiles/base/.local/bin/agent-admit
-- **Problem:** At 1 MiB a job renames `jobs.tsv` to `jobs.tsv.1`. Two jobs that end together both see the full file. The second then renames the new file, which holds one line, over the 1 MiB that the first has just moved. With eight jobs ending together, 2 of 12 rounds lost all 55,000 old lines. `agent-admit-stats` cannot send lines that are gone.
-- **Recommendation:** Let one job at a time rotate, and look at the size again under the lock.
-- **Acceptance:** A test holds one job in the rotation while another ends; every line is in one of the two files.
-- **Fix with:** none
-- **Effort:** S
-
 ### USR-270 · P3 · drive-artifacts can empty a registry that was just written
 
 - **Area:** Owned-tool CLI · drive-artifacts
