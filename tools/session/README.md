@@ -58,8 +58,9 @@ stderr, and a missing store exits 1. For XFX it reads one validated
 window compares the document's latest recorded timestamp, `--match` is refused,
 and filters traverse `.entries`, `.usage`, `.tool_calls`, `.skills`,
 `.lifecycle` and `.xd`; only the JSON observation record path is covered, not a
-raw XFX stream. For XFX the selected observations are held in memory together,
-so memory follows the window's selected sessions.
+raw XFX stream. For XFX every document in the store is validated first and the
+selected ones are held in memory together, so memory follows the whole store
+plus the window's selected sessions.
 
 `cost` shows where the tokens of Claude Code sessions went: one row per session
 and subagent, grouped by model, in the same window and budget as `scan`. It counts a

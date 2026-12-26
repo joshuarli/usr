@@ -6,9 +6,10 @@ Remove session transcripts and per-session state from Claude, Codex, Pi, Muse,
 Antigravity, FX, XFX and OpenCode when last modified before a cutoff: AGE ago,
 TIME, or by default the last completed /audit-jstack run recorded in
 ~/.local/state/audit-jstack/last-audit (7d ago when that file is absent). XFX
-cleanup touches only canonical ~/.local/state/xfx (or $XFX_STATE_HOME) and
-retains sessions with an active writer lock, an in-flight effect record, or a
-live or unresolved xd task reference.
+cleanup touches only canonical 32-hex session directories under
+~/.local/state/xfx/sessions/v2 (or $XFX_STATE_HOME) and retains sessions with an
+active writer lock, an in-flight effect record, a live or unresolved xd task
+reference, or an xd store it cannot verify.
 
 positional arguments:
   AGE            minimum age such as 30m, 12h, 7d or 2w
@@ -254,6 +255,17 @@ type Reference = {kind: ReferenceKind, session: Str?}
 type Collected = {ok: Bool, sessions: List[Str], notes: List[Str]}
 type XdGuard = {available: Bool, sessions: List[Str], notes: List[Str]}
 
+## The kind at a path, null when it is missing; any other stat failure is returned as an error so callers can fail closed.
+proc kind_checked(location: Path) -> Result[Str?, Error] {
+  match fs.stat(location, follow_symlinks: false) {
+    Ok(info) => Ok(info.kind)
+    Err(failure) => {
+      if failure.errno == 2 or failure.errno == 20 { return Ok(null) }
+      Err(failure)
+    }
+  }
+}
+
 proc kind_at(location: Path) -> Str? {
   match fs.stat(location, follow_symlinks: false) {
     Ok(info) => info.kind
@@ -368,13 +380,25 @@ proc collect_refs(output: Str, field: Str, sessions: List[Str], ok: Bool, notes:
 proc probe_xd(home: Path) -> XdGuard {
   let root = xd_state_home(home)
   var xd_guard = XdGuard(available: true, sessions: [], notes: [])
-  let root_kind = kind_at(root)
+  let root_kind = match kind_checked(root) {
+    Ok(found) => found
+    Err(failure) => {
+      return XdGuard(available: false, sessions: [],
+                     notes: [f"cannot inspect xd state home {root}: {failure.message}; cannot verify xd stores"])
+    }
+  }
   if root_kind != null and root_kind != "dir" {
     return XdGuard(available: false, sessions: [],
                    notes: [f"xd state home {root} is not a trusted directory ({root_kind}); cannot verify xd stores"])
   }
   for store in [fp"{root}/interactive.sqlite", fp"{root}/fleet.sqlite"] {
-    let store_kind = kind_at(store)
+    let store_kind = match kind_checked(store) {
+      Ok(found) => found
+      Err(failure) => {
+        return XdGuard(available: false, sessions: [],
+                       notes: [f"cannot inspect xd store {store}: {failure.message}; cannot verify xd stores"])
+      }
+    }
     if store_kind == null { continue }
     if store_kind != "file" {
       return XdGuard(available: false, sessions: [],

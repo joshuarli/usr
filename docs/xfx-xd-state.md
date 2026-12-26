@@ -56,10 +56,11 @@ checkpoint, transcript, blob or log files, and never opens XD SQLite files:
   subagents and compaction children. Sessions rank by their last recorded
   timestamp; the fallback when a candidate set records no timestamps is the
   session directory mtime.
-- `scan xfx --since TIME [--until TIME] FILTER` validates one
-  `session.observe/v1` document per session and feeds the sessions in the
-  window to the filter as single structured records; memory follows the
-  selected documents, not one record. The window compares the latest recorded
+- `scan xfx --since TIME [--until TIME] FILTER` validates every
+  `session.observe/v1` document in the canonical and legacy stores, keeps the
+  selected sessions as structured records and feeds them to the filter in one
+  batch; memory follows the whole store plus the selected copies, unlike the
+  line-at-a-time Claude and Codex scan. The window compares the latest recorded
   timestamp in each document. `--match` is refused because a document is not a
   raw line stream. Filters can traverse `.entries`, `.usage`, `.tool_calls`,
   `.skills`, `.lifecycle` and `.xd`.
@@ -90,10 +91,12 @@ The producer command must be on `PATH` as `xfx`; the XD JSON-line interface is
 `xd.xsh`. A missing executable, a missing store and an unreadable store exit
 non-zero with a diagnostic for `scan` and `cost`; `inspect` refuses a missing
 session; consumers never guess a session or substitute another store.
-Timestamps in `session.observe/v1` may be epoch milliseconds (legacy and
-per-request rows), epoch seconds (the current XFX compact emitter writes the
-session directory mtime in seconds) or ISO 8601; usr normalizes all three.
-XFX is asked to emit one unit (milliseconds) in its next emitter change.
+Timestamps in `session.observe/v1` are epoch milliseconds or null at XFX main
+`8356123` (the contract's unit for session `created_at`/`updated_at`, entries,
+usage, skills, lifecycle and xd `waiting.deadline`). usr also accepts ISO 8601
+strings and epoch seconds as pre-`8356123` compatibility, when the compact
+emitter wrote the session directory mtime in seconds; the same applies to
+`latest` and window comparisons.
 
 ## Copy-on-first-use migration boundary
 

@@ -1,4 +1,4 @@
-##! Filter many session transcripts one record at a time, so memory follows the longest record and not the store.
+##! Filter many session transcripts one record at a time for Claude and Codex, so memory follows the longest record; XFX reads structured observation documents instead.
 
 use observe
 use transcript

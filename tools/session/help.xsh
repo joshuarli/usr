@@ -102,9 +102,11 @@ session-inspect handoff pi 01a2148f-e088-72f4-9741-9a034070601c --output ~/hando
 export const SCAN_HELP = SCAN_USAGE + """
 
 Run a jaq filter over each transcript record in a time window, one file and
-one record at a time, and print what it yields: strings raw, other values as
-one line of JSON. On a host with a memory budget the scan runs in its own 4G
-leaf and waits up to 10 minutes for room.
+one record at a time for Claude and Codex, and print what it yields: strings
+raw, other values as one line of JSON. For XFX it validates each
+session.observe/v1 document in the store and filters the selected documents in
+one batch, so memory follows the store. On a host with a memory budget the
+scan runs in its own 4G leaf and waits up to 10 minutes for room.
 
 positional arguments:
   {claude,codex,xfx}

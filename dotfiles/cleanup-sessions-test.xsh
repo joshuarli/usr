@@ -188,6 +188,24 @@ exit 0
       check_presence(kept, true)?
       Ok()
     }
+    "xfx-retains-when-xd-store-is-unreadable" => {
+      let kept_id = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa03"
+      let kept = fp"{state}/sessions/v2/{kept_id}"
+      let _ = touch(fp"{kept}/checkpoint.json", old)?
+      let _ = age_tree(kept, old)?
+      let xd_root = fp"{home}/.local/state/xd"
+      let _ = touch(fp"{xd_root}/interactive.sqlite", old, contents: "fixture")?
+      xd_root.chmod(0)?
+      let result = invoke(home, ["--json"])?
+      xd_root.chmod(0o700)?
+      xsh_test.same_int(result.err, result.code, 0)?
+      let report = json.decode(result.out)?.require(Report)?
+      var retained = 0
+      for row in report.harnesses { if row.harness == "xfx" { retained = row.retained } }
+      xsh_test.same_int("unreadable xd state retained", retained, 1)?
+      check_presence(kept, true)?
+      Ok()
+    }
     "xfx-skips-non-session-directories" => {
       let canonical_id = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa02"
       let canonical = fp"{state}/sessions/v2/{canonical_id}"
@@ -332,6 +350,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "xfx-retains-when-xd-cannot-be-verified" => xfx_case(name)
     "xfx-never-follows-symlinks" => xfx_case(name)
     "xfx-retains-when-xd-store-is-not-regular" => xfx_case(name)
+    "xfx-retains-when-xd-store-is-unreadable" => xfx_case(name)
     "xfx-skips-non-session-directories" => xfx_case(name)
     "xfx-preserves-legacy-stores" => xfx_case(name)
     "a-session-directory-with-a-recent-file-is-kept" => {
@@ -462,7 +481,7 @@ let cases = if args.len() > 0 { args } else {[
   "removes-only-sessions-older-than-the-default-week-in-every-harness", "muse-projections-age-out-with-their-sessions",
   "xfx-removes-only-expired-canonical-sessions", "xfx-retains-active-lock-and-inflight-effects",
   "xfx-retains-sessions-referenced-by-xd", "xfx-retains-when-xd-cannot-be-verified", "xfx-never-follows-symlinks",
-  "xfx-retains-when-xd-store-is-not-regular", "xfx-skips-non-session-directories",
+  "xfx-retains-when-xd-store-is-not-regular", "xfx-retains-when-xd-store-is-unreadable", "xfx-skips-non-session-directories",
   "xfx-preserves-legacy-stores",
   "a-session-directory-with-a-recent-file-is-kept", "dry-run-reports-without-removing",
   "unqualified-copilot-state-is-preserved-and-reported", "age-argument-moves-the-cutoff",

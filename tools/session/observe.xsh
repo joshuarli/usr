@@ -114,7 +114,7 @@ proc check_string_list(value: Any, where: Str) -> Result[Unit, Error] {
   Ok()
 }
 
-## A recorded timestamp as microseconds since the epoch: an integer below 100000000000 is epoch seconds (the XFX compact emitter's folder mtime), a larger integer is epoch milliseconds (the legacy and per-request form), a string is ISO 8601, null stays null.
+## A recorded timestamp as microseconds since the epoch: an integer below 100000000000 is epoch seconds (compatibility with XFX before 8356123, whose compact emitter wrote the folder mtime in seconds), a larger integer is epoch milliseconds (the legacy, per-request and current compact form), a string is ISO 8601, null stays null.
 export proc time_micros(value: Any) -> Result[Int?, Error] {
   if value == null { return Ok(null) }
   if let ticks = view.integer(value) {
@@ -132,7 +132,7 @@ export proc time_micros(value: Any) -> Result[Int?, Error] {
 proc check_time(value: Any, where: Str) -> Result[Unit, Error] {
   if value == null { return Ok(()) }
   if value is Int or view.string(value) != null { return Ok(()) }
-  Err(bad(where, "expected a timestamp string, epoch milliseconds, or null"))
+  Err(bad(where, "expected a timestamp string, epoch milliseconds, legacy epoch seconds, or null"))
 }
 
 proc time_text(value: Any) -> Result[Str?, Error] {
