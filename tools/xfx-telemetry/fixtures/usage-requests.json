@@ -5,9 +5,19 @@
     "id": "0123456789abcdef0123456789abcdef",
     "store_root": "/home/example/.local/state/xfx/sessions/v2/0123456789abcdef0123456789abcdef",
     "provenance": "xfx",
-    "workspace": {"cwd": "/work/tree", "worktree": null},
-    "lineage": {"parent_id": null, "relation": null, "resumed_from": null},
-    "producer": {"harness": "xfx", "version": "0.0.21"},
+    "workspace": {
+      "cwd": "/work/tree",
+      "worktree": null
+    },
+    "lineage": {
+      "parent_id": null,
+      "relation": null,
+      "resumed_from": null
+    },
+    "producer": {
+      "harness": "xfx",
+      "version": "0.0.21"
+    },
     "created_at": null,
     "updated_at": null
   },
@@ -27,7 +37,12 @@
       "cache_write_tokens": 80,
       "cache_epoch": "epoch-a",
       "status": "completed",
-      "unknown": []
+      "unknown": [
+        "effort_observed"
+      ],
+      "prompt_tokens": 100,
+      "model_observed": "plan-model",
+      "effort_observed": null
     },
     {
       "request_id": "r-primary-2",
@@ -43,7 +58,12 @@
       "cache_write_tokens": 0,
       "cache_epoch": "epoch-a",
       "status": "completed",
-      "unknown": []
+      "unknown": [
+        "effort_observed"
+      ],
+      "prompt_tokens": 200,
+      "model_observed": "plan-model",
+      "effort_observed": null
     },
     {
       "request_id": "r-primary-2",
@@ -59,7 +79,12 @@
       "cache_write_tokens": 0,
       "cache_epoch": "epoch-a",
       "status": "completed",
-      "unknown": []
+      "unknown": [
+        "effort_observed"
+      ],
+      "prompt_tokens": 200,
+      "model_observed": "plan-model",
+      "effort_observed": null
     },
     {
       "request_id": "r-aux-1",
@@ -75,7 +100,13 @@
       "cache_write_tokens": 40,
       "cache_epoch": "epoch-a",
       "status": "completed",
-      "unknown": ["reasoning_tokens"]
+      "unknown": [
+        "reasoning_tokens",
+        "effort_observed"
+      ],
+      "prompt_tokens": 60,
+      "model_observed": "plan-model",
+      "effort_observed": null
     },
     {
       "request_id": "r-compact-1",
@@ -91,7 +122,12 @@
       "cache_write_tokens": 100,
       "cache_epoch": "epoch-b",
       "status": "completed",
-      "unknown": []
+      "unknown": [
+        "effort_observed"
+      ],
+      "prompt_tokens": 500,
+      "model_observed": "plan-model",
+      "effort_observed": null
     },
     {
       "request_id": "r-primary-3",
@@ -107,7 +143,12 @@
       "cache_write_tokens": 0,
       "cache_epoch": "epoch-b",
       "status": "completed",
-      "unknown": []
+      "unknown": [
+        "effort_observed"
+      ],
+      "prompt_tokens": 445,
+      "model_observed": "plan-model",
+      "effort_observed": null
     },
     {
       "request_id": "r-abort-1",
@@ -123,7 +164,13 @@
       "cache_write_tokens": 0,
       "cache_epoch": "epoch-b",
       "status": "aborted",
-      "unknown": ["reasoning_tokens"]
+      "unknown": [
+        "reasoning_tokens",
+        "effort_observed"
+      ],
+      "prompt_tokens": 450,
+      "model_observed": "plan-model",
+      "effort_observed": null
     },
     {
       "request_id": "r-interrupt-1",
@@ -139,7 +186,17 @@
       "cache_write_tokens": null,
       "cache_epoch": "epoch-b",
       "status": "interrupted",
-      "unknown": ["output_tokens", "reasoning_tokens", "cache_read_tokens", "cache_write_tokens"]
+      "unknown": [
+        "output_tokens",
+        "reasoning_tokens",
+        "cache_read_tokens",
+        "cache_write_tokens",
+        "prompt_tokens",
+        "effort_observed"
+      ],
+      "prompt_tokens": null,
+      "model_observed": "plan-model",
+      "effort_observed": null
     },
     {
       "request_id": null,
@@ -155,7 +212,17 @@
       "cache_write_tokens": null,
       "cache_epoch": null,
       "status": "completed",
-      "unknown": ["reasoning_tokens", "cache_read_tokens", "cache_write_tokens", "request_id"]
+      "unknown": [
+        "reasoning_tokens",
+        "cache_read_tokens",
+        "cache_write_tokens",
+        "request_id",
+        "prompt_tokens",
+        "effort_observed"
+      ],
+      "prompt_tokens": null,
+      "model_observed": "plan-model",
+      "effort_observed": null
     }
   ],
   "tool_calls": [],

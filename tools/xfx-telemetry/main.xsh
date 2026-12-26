@@ -33,10 +33,13 @@ type Document = {schema: Str, version: Int, session: SessionIn, usage: List[Any]
 type UsageRow = {
   request_id: Str?,
   model: Str?,
+  model_observed: Str?,
   effort: Str?,
+  effort_observed: Str?,
   purpose: Str,
   turn_id: Int?,
   input_tokens: Int?,
+  prompt_tokens: Int?,
   output_tokens: Int?,
   reasoning_tokens: Int?,
   cache_read_tokens: Int?,
@@ -50,11 +53,14 @@ type RowReport = {
   request_id: Str?,
   turn_id: Int?,
   model: Str?,
+  model_observed: Str?,
   effort: Str?,
+  effort_observed: Str?,
   purpose: Str,
   status: Str,
   cache_epoch: Str?,
   input_tokens: Int?,
+  prompt_tokens: Int?,
   output_tokens: Int?,
   reasoning_tokens: Int?,
   cache_read_tokens: Int?,
@@ -175,6 +181,16 @@ proc validate_row(row: UsageRow, position: Int) -> Result[Unit, Error] {
     return Err(invalid(f"usage row {position}: unsupported status {row.status}"))
   }
   check_count(row.input_tokens, "input_tokens", position)?
+  check_count(row.prompt_tokens, "prompt_tokens", position)?
+  if let prompt = row.prompt_tokens {
+    if let input = row.input_tokens {
+      if let read = row.cache_read_tokens {
+        if input + read != prompt {
+          return Err(invalid(f"usage row {position}: prompt_tokens {prompt} != input_tokens {input} + cache_read_tokens {read}"))
+        }
+      }
+    }
+  }
   check_count(row.output_tokens, "output_tokens", position)?
   check_count(row.reasoning_tokens, "reasoning_tokens", position)?
   check_count(row.cache_read_tokens, "cache_read_tokens", position)?
@@ -222,8 +238,9 @@ proc ratio_of(cache_read: Int, input: Int, requests: Int) -> Float? {
 }
 
 proc row_report(row: UsageRow) -> RowReport {
-  RowReport(request_id: row.request_id, turn_id: row.turn_id, model: row.model, effort: row.effort, purpose: row.purpose,
-            status: row.status, cache_epoch: row.cache_epoch, input_tokens: row.input_tokens, output_tokens: row.output_tokens,
+  RowReport(request_id: row.request_id, turn_id: row.turn_id, model: row.model, model_observed: row.model_observed, effort: row.effort,
+            effort_observed: row.effort_observed, purpose: row.purpose, status: row.status, cache_epoch: row.cache_epoch,
+            input_tokens: row.input_tokens, prompt_tokens: row.prompt_tokens, output_tokens: row.output_tokens,
             reasoning_tokens: row.reasoning_tokens, cache_read_tokens: row.cache_read_tokens, cache_write_tokens: row.cache_write_tokens,
             unknown: row.unknown)
 }
@@ -491,10 +508,11 @@ proc render_text(report: Report) -> Result[Str, Error] {
   if report.session.parent_id != null or report.session.relation != null or report.session.resumed_from != null {
     lines = lines + [f"lineage parent={opt_text(report.session.parent_id)} relation={opt_text(report.session.relation)} resumed_from={opt_text(report.session.resumed_from)}"]
   }
-  let request_headers = ["request", "turn", "purpose", "status", "epoch", "model/effort", "input", "cache_read", "cache_write", "output", "reasoning"]
+  let request_headers = ["request", "turn", "purpose", "status", "epoch", "model/effort", "observed", "input", "cache_read", "cache_write", "prompt", "output", "reasoning"]
   let request_rows = [[opt_text(row.request_id), opt_int(row.turn_id), row.purpose, row.status, opt_text(row.cache_epoch),
-                       f"{opt_text(row.model)}/{opt_text(row.effort)}", opt_int(row.input_tokens), opt_int(row.cache_read_tokens),
-                       opt_int(row.cache_write_tokens), opt_int(row.output_tokens), opt_int(row.reasoning_tokens)] for row in report.requests]
+                       f"{opt_text(row.model)}/{opt_text(row.effort)}", f"{opt_text(row.model_observed)}/{opt_text(row.effort_observed)}",
+                       opt_int(row.input_tokens), opt_int(row.cache_read_tokens), opt_int(row.cache_write_tokens), opt_int(row.prompt_tokens),
+                       opt_int(row.output_tokens), opt_int(row.reasoning_tokens)] for row in report.requests]
   lines = lines + ["", table(request_headers, request_rows), "? means unknown (null); it is never zero", ""]
   let purpose_headers = ["purpose", "requests", "input_tokens", "cache_read_tokens", "cache_write_tokens", "output_tokens", "reasoning_tokens"]
   var purpose_rows: List[List[Str]] = []

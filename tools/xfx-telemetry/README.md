@@ -22,9 +22,12 @@ success and 2 on invalid input, refusal or a usage error.
 
 From `session`: `id`, `provenance`, `workspace.cwd`, and `lineage`
 (`parent_id`, `relation`, `resumed_from`). From each `usage` row: `request_id`,
-`model`, `effort`, `purpose`, `turn_id`, `status`, `input_tokens`,
-`output_tokens`, `reasoning_tokens`, `cache_read_tokens`, `cache_write_tokens`,
-`cache_epoch` and `unknown`. `entries`, `tool_calls`, `skills`, `lifecycle` and
+`model`, `model_observed`, `effort`, `effort_observed`, `purpose`, `turn_id`,
+`status`, `input_tokens`, `prompt_tokens`, `output_tokens`, `reasoning_tokens`,
+`cache_read_tokens`, `cache_write_tokens`, `cache_epoch` and `unknown`.
+`model`/`effort` are the configured request values and
+`model_observed`/`effort_observed` the provider-reported ones; the report
+passes them through and never infers a missing value. `entries`, `tool_calls`, `skills`, `lifecycle` and
 `xd` are not read.
 
 `purpose` is one of `primary`, `auxiliary`, `compaction`, `aborted`,
@@ -34,12 +37,14 @@ and is listed in the row's `unknown` array. It is never treated as zero.
 
 ## Token semantics and exact formulas
 
-`input_tokens` is the returned uncached input for the request; `cache_read_tokens`
-is the input served from the provider cache; `cache_write_tokens` is input
-written to the cache; `output_tokens` and `reasoning_tokens` are returned
-output counters. Total returned prompt tokens are
-`input_tokens + cache_read_tokens + cache_write_tokens`; all three are reported
-separately and no token category is inferred.
+`input_tokens` is the returned uncategorized/uncached input for the request;
+`prompt_tokens` is the provider prompt total (cached + uncached);
+`cache_read_tokens` is the input served from the provider cache;
+`cache_write_tokens` is input written to the cache; `output_tokens` and
+`reasoning_tokens` are returned output counters. When `prompt_tokens`,
+`input_tokens` and `cache_read_tokens` are all known the tool requires
+`prompt_tokens == input_tokens + cache_read_tokens` and refuses a disagreeing
+row (exit 2). No token category is inferred.
 
 **Per-request rows.** One row per actual request, in document order after
 deduplication. A row with a non-null `request_id` is counted at most once. An
