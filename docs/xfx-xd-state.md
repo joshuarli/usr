@@ -1,0 +1,186 @@
+# XFX and XD state, observation and retention
+
+This document describes the canonical on-disk boundary for XFX and XD, how usr
+reads them without scraping raw stores or writing into them, and the rules for
+migration, backup/restore and retention. The producer contract is
+[`session.observe/v1`](https://github.com/laputa-systems/xfx/blob/64387399298d65823769bf1555e1fda228242666/docs/session-observation.md)
+at XFX revision `64387399298d65823769bf1555e1fda228242666`, emitted at XFX `main`
+`e81fe44705354581b728f1200842a11e1a6f1c9b`; frozen consumer fixtures live in
+[`tools/session/fixtures/observe-v1`](../tools/session/fixtures/observe-v1/README.md) and
+follow xd `e9fcb1e` (`xd.xsh observe STORE --jsonl`).
+
+## Canonical state layout
+
+| Store | Environment override | Default path | Contents |
+| --- | --- | --- | --- |
+| XFX state | `XFX_STATE_HOME` | `~/.local/state/xfx` | `sessions/v2/<32-hex>/` (checkpoint, transcript entries, blobs, request/outcome/effect records), derived `index.sqlite`, and `writer-<session>.lock` when the canonical writer takes the lock |
+| XD state | `XD_STATE_HOME`, else `XDG_STATE_HOME/xd` | `~/.local/state/xd` | `interactive.sqlite`, `fleet.sqlite`, and xd's `<store>.gate` / `<store>.wake` sidecars |
+| Legacy FX home | `FX_HOME` | `~/.fx` | profile settings, FX-compatible `sessions/v2/<id>/log.jsonl` history, and the current emitter's `writer-<id>.lock` until the canonical writer adopts `XFX_STATE_HOME` |
+
+`XFX_STATE_HOME` follows the XFX contract: when unset or empty it defaults to
+`$HOME/.local/state/xfx`. XD follows the XD state resolver: `XD_STATE_HOME`
+wins, then `$XDG_STATE_HOME/xd`, then `$HOME/.local/state/xd`. The legacy FX
+home is never used as the XFX state home; `FX_HOME` retains profile settings and
+FX-compatible history.
+
+A canonical XFX session directory is `sessions/v2/<id>/`, where `<id>` is the
+stable 32-hex session identity. The identity is identical across copy-on-first-
+use migration and resume. `index.sqlite` is derived and rebuildable from the
+files; losing it loses no authority or evidence. Session files and directories
+are private (mode 0700/0600) and contain no credentials.
+
+XD stores are SQLite databases owned by XD. usr never opens them directly. It
+uses `xd.xsh` JSON lines (`observe`, `list`, `unresolved`) and the XFX `xd`
+observation array documented in `session.observe/v1`; reads are read-only,
+WAL-safe, start no owner or daemon, and create no files.
+
+## Reading interface
+
+`session-inspect` consumes the versioned producer boundary and never parses XFX
+checkpoint, transcript, blob or log files, and never opens XD SQLite files:
+
+- `session-inspect inspect xfx <ID> --json` runs `xfx observe --json --session
+  <ID>` with the resolved state roots and consumes `session.observe/v1`. It
+  verifies the returned `session.id`, refuses `session.observe/v2` or missing
+  required v1 fields, and prints the normalized record plus `usage` (per-request
+  tokens, cache read/write, cache epoch, purpose, status and explicit
+  `unknown` lists), `tool_calls` (arguments/results digests and permission
+  decision/resolution/outcome/guard/timeout), `skills`/Code Mode cells,
+  `lifecycle`, and the embedded `xd` array.
+- `inspect xfx latest --dir DIR` resolves from recorded `session.workspace.cwd`
+  fields among root sessions in the canonical and legacy stores, excluding
+  subagents and compaction children. Sessions rank by their last recorded
+  timestamp; the fallback when a candidate set records no timestamps is the
+  session directory mtime.
+- `scan xfx --since TIME [--until TIME] FILTER` reads one validated
+  `session.observe/v1` document at a time as a single structured record; the
+  window compares the latest recorded timestamp in the document. `--match` is
+  refused because a document is not a raw line stream. Filters can traverse
+  `.entries`, `.usage`, `.tool_calls`, `.skills`, `.lifecycle` and `.xd`.
+- `cost xfx --since TIME [--until TIME] [--json]` counts each model request
+  once by `request_id` (a duplicate in a forked or resumed view is skipped), and
+  reports `primary`, `auxiliary`, `compaction`, `aborted` and `interrupted`
+  requests separately. Null token values stay unknown, never zero: totals carry
+  the sum of known values plus unknown counts, or `null` when all values are
+  unknown. A request with a null timestamp uses the session `updated_at` for
+  the window and increments `session_timestamp_fallback_calls`; when neither is
+  recorded it increments `unknown_timestamp_calls` and stays outside the
+  window. The current XFX emitter reports per-turn totals in `usage` (with
+  `request_id`, reasoning and cache fields null and listed in `unknown`); each
+  emitted row is still counted once. This is the JSON observation record path,
+  not a raw XFX stream parser.
+- `handoff xfx <ID>` renders the existing redacted Markdown draft from the
+  structured record, labeling script-origin and uncommitted entries.
+- `inspect xd <TASK-ID>` invokes `xd.xsh observe <store> --jsonl` in the
+  canonical XD store and returns one task element in the
+  `session.observe/v1` xd task shape with explicit unknowns for fields the
+  observation does not report (workspace, payload/input/checkpoint/result
+  content). It neither opens the database nor starts an owner.
+- `inspect fx`, `inspect pi`, `inspect codex` and their handoff, scan/cost
+  historical paths remain available for pre-migration history and after
+  uninstall. They never require FX, Pi or Codex to run.
+
+The producer command must be on `PATH` as `xfx`; the XD JSON-line interface is
+`xd.xsh`. A missing executable or unreadable store exits non-zero with a
+diagnostic; consumers never guess a session or substitute another store.
+
+## Copy-on-first-use migration boundary
+
+Migration from the FX-compatible log to the canonical XFX store is explicit and
+copy-on-first-use:
+
+1. The session is copied from the legacy location under a temporary name, its
+   digest is verified, and the copy is published atomically under
+   `$XFX_STATE_HOME/sessions/v2/<id>/`.
+2. The original `$FX_HOME` files stay in place: migration never overwrites,
+   truncates, moves or deletes `~/.fx`. It does not touch `~/.pi` or `~/.codex`
+   history either.
+3. Session IDs are preserved exactly. If a canonical compact store already
+   exists for an ID, it wins and the legacy log is not copied over it.
+4. An interrupted activation leaves only a temporary unpublished directory;
+   the legacy original and any previously published canonical session remain
+   intact. Re-running migration publishes the verified copy or reports the
+   existing canonical session.
+5. Canonical tooling (`session-inspect` XFX/XD readers and `cleanup-sessions`
+   XFX coverage) never uses the legacy paths as an XFX deletion target. The
+   legacy readers stay separate and read-only.
+
+The consumer fixtures in `tools/session/tests/test.xsh` create legacy
+`~/.fx`, `~/.pi` and `~/.codex` files, run the XFX inspect, latest, handoff,
+scan and cost paths, and assert that none of the legacy files change or
+disappear.
+
+## Backup and restore
+
+Stop XFX writers and XD owners before taking a backup, or accept that an
+automatic backup is a crash-consistent snapshot:
+
+- XFX: copy `$XFX_STATE_HOME/sessions/v2` (and optionally the rebuildable
+  `index.sqlite`) to a private backup location, preserving modes and the
+  32-hex directory names. A backup taken while a writer is active can contain
+  a `request.json` or `effect-<turn>-<key>.json`; treat it as suspect.
+- XD: `xd.xsh backup interactive <file>` (or `fleet`) copies the store into a
+  new file safely while leaving the original in place. The canonical stores
+  are `xd.xsh path interactive` and `xd.xsh path fleet` under the state home.
+
+Restore never overwrites an existing canonical store:
+
+- Restore XFX sessions into an empty `$XFX_STATE_HOME/sessions/v2` or a new
+  scratch state home, then verify session IDs and digests before moving the
+  restored state into place.
+- Restore XD with a new file, then open it as the canonical store only when the
+  original is no longer running. A restored XD store carries its restored flag:
+  in-flight and pending effects are classified in doubt/unknown and wait for
+  `xd.xsh unresolved` / `resolve`; never run the original and restored copies
+  of the same XD store at the same time.
+- On restore, any XFX session carrying an `effect-<turn>-<key>.json` record, or
+  referenced by an unresolved XD effect or live task, is unresolved evidence in
+  doubt. `cleanup-sessions` refuses to delete it, and the readers expose its
+  lifecycle, committed/uncommitted entries and effect records rather than
+  claiming a restore was clean.
+
+The fixtures in `dotfiles/cleanup-sessions-test.xsh` and
+`tools/session/tests/test.xsh` exercise restored XFX session evidence and
+unresolved XD effects in scratch homes and prove the restored evidence stays in
+doubt (`effect-<turn>-<key>.json` records, unresolved/live xd references) and
+is retained (`xfx-retains-active-lock-and-inflight-effects`,
+`xfx-retains-sessions-referenced-by-xd`) while readers expose it without
+claiming a clean restore.
+
+## Retention and refusal rules
+
+`cleanup-sessions` keeps historical FX, Pi and Codex coverage and adds XFX
+coverage limited to the canonical `$XFX_STATE_HOME/sessions/v2/<id>/`
+directories. It never follows a symlinked state root, `sessions` directory,
+store root or session entry; a symlinked entry is neither measured nor removed.
+It never touches `~/.fx`, `~/.pi` or `~/.codex` through the XFX path.
+
+An expired canonical XFX session is retained (counted per harness in JSON and
+text) when any of these hold:
+
+- a `writer-<id>.lock` is actively held by a running XFX or XD writer (checked in
+  the canonical state home, the session directory and the legacy FX home, for
+  the same preserved session ID);
+- the session directory contains an `effect-<turn>-<key>.json` in-flight effect
+  record;
+- `xd.xsh unresolved` reports an effect whose payload references the session,
+  or `xd.xsh list` reports a live task whose input references it;
+- an existing canonical XD store cannot be queried through `xd.xsh` (missing
+  executable, failed command, malformed JSON or unmappable payload), so the
+  consumer cannot prove the session is unreferenced; the retained note names
+  the failure.
+
+XD stores themselves are not deleted by age: finished tasks are pruned with
+`xd.xsh prune`, and unresolved effects stay until `resolve`. Historical FX,
+Pi and Codex stores keep their existing `cleanup-sessions` age rules; they are
+separate from the canonical XFX store and from its refusal checks.
+
+## Historical readers
+
+After FX, Pi or Codex is uninstalled, `session-inspect` still reads historical
+FX (`$FX_HOME/sessions/v2`), Pi (`~/.pi/agent/sessions`) and Codex
+(`$CODEX_HOME/sessions`, `archived_sessions`) records through their existing
+readers, and `handoff` still renders their drafts. The XFX observation reader
+can also read a session whose provenance is `legacy`; `provenance` and
+`store_root` identify that the records came from the FX-compatible store. No
+migration or cleanup step removes those stores.

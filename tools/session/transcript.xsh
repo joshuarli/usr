@@ -13,24 +13,27 @@ export const TOOL_LIMIT = 4000
 export error SessionError = Invalid(message: Str) | Failed(message: Str)
 
 ## What an event records.
-export enum Kind: Str { Message = "message", ToolCall = "tool_call", ToolResult = "tool_result", Summary = "summary", System = "system" }
+export enum Kind: Str { Message = "message", ToolCall = "tool_call", ToolResult = "tool_result", Summary = "summary", System = "system", CompactionEntry = "compaction" }
 
 ## How a session relates to the one that started it.
-export enum Relation: Str { Root = "root", Child = "child", Subagent = "subagent" }
+export enum Relation: Str { Root = "root", Child = "child", Subagent = "subagent", Compacted = "compaction" }
 
 ## The harnesses a reader exists for.
-export enum Harness: Str { Claude = "claude", Codex = "codex", Pi = "pi", Opencode = "opencode", Devin = "devin", Antigravity = "antigravity", Fx = "fx" }
+export enum Harness: Str { Claude = "claude", Codex = "codex", Pi = "pi", Opencode = "opencode", Devin = "devin", Antigravity = "antigravity", Fx = "fx", Xfx = "xfx", Xd = "xd" }
 
 ## One JSON object member whose value is already encoded.
 export type Member = {name: Str, encoded: Str}
 
 ## One conversation event; absent optional fields are not printed.
 export type Event = {role: Str, kind: Kind, text: Str, truncated: Bool, timestamp: Str?, tool: Str?, call_id: Str?,
-                     status: Str?, script: Bool}
+                     status: Str?, script: Bool, committed: Bool?}
 
 ## One normalized session.
 export type Transcript = {harness: Harness, id: Str, workspace: Str?, transcript: Str, extent: List[Member], parent_id: Str?,
-                      relation: Relation, agent_id: Str?, events: List[Event], unknowns: List[Str]}
+                      relation: Relation, agent_id: Str?, events: List[Event], unknowns: List[Str], store_root: Str?,
+                      provenance: Str?, producer: Any?, resumed_from: Str?, worktree: Str?, created_at: Str?,
+                      updated_at: Str?, usage: List[Any]?, tool_calls: List[Any]?, skills: List[Any]?,
+                      lifecycle: List[Any]?, xd: List[Any]?, xd_error: Str?}
 
 ## Text capped at the limit, with a marker when it was cut.
 export type Capped = {text: Str, truncated: Bool}
@@ -48,6 +51,7 @@ pure kind_name(kind: Kind) -> Str {
     ToolResult => "tool_result"
     Summary => "summary"
     System => "system"
+    CompactionEntry => "compaction"
   }
 }
 
@@ -56,6 +60,7 @@ pure relation_name(relation: Relation) -> Str {
     Root => "root"
     Child => "child"
     Subagent => "subagent"
+    Compacted => "compaction"
   }
 }
 
@@ -69,6 +74,8 @@ export pure harness_name(harness: Harness) -> Str {
     Devin => "devin"
     Antigravity => "antigravity"
     Fx => "fx"
+    Xfx => "xfx"
+    Xd => "xd"
   }
 }
 
@@ -78,10 +85,10 @@ proc nonempty(value: Str?) -> Str? {
 
 ## Build an event, capping its text at the text limit.
 export proc event(role: Str, kind: Kind, text: Str, timestamp: Str? = null, tool: Str? = null, call_id: Str? = null,
-                  status: Str? = null, script: Bool = false) -> Event {
+                  status: Str? = null, script: Bool = false, truncated: Bool = false, committed: Bool? = null) -> Event {
   let capped = cap(text, TEXT_LIMIT)
-  Event(role: role, kind: kind, text: capped.text, truncated: capped.truncated, timestamp: nonempty(timestamp),
-        tool: nonempty(tool), call_id: nonempty(call_id), status: nonempty(status), script: script)
+  Event(role: role, kind: kind, text: capped.text, truncated: capped.truncated or truncated, timestamp: nonempty(timestamp),
+        tool: nonempty(tool), call_id: nonempty(call_id), status: nonempty(status), script: script, committed: committed)
 }
 
 const NON_PRINTABLE = rx"[^\x00-\x7e]"
@@ -186,7 +193,31 @@ export proc finish(harness: Harness, id: Str, transcript: Str, workspace: Str?, 
     if !(entry in unique) { unique = unique + [entry] }
   }
   Transcript(harness: harness, id: id, workspace: workspace, transcript: transcript, extent: extent, parent_id: parent_id,
-         relation: relation, agent_id: agent_id, events: events, unknowns: unique)
+         relation: relation, agent_id: agent_id, events: events, unknowns: unique, store_root: null, provenance: null,
+         producer: null, resumed_from: null, worktree: null, created_at: null, updated_at: null, usage: null,
+         tool_calls: null, skills: null, lifecycle: null, xd: null, xd_error: null)
+}
+
+## Finish an observation-backed record whose usage is explicit rather than unknown.
+export proc observed(harness: Harness, id: Str, transcript: Str, workspace: Str?, parent_id: Str?, relation: Relation,
+                     events: List[Event], extent: List[Member], unknowns: List[Str], store_root: Str?, provenance: Str?,
+                     producer: Any?, resumed_from: Str?, worktree: Str?, created_at: Str?, updated_at: Str?,
+                     usage: List[Any], tool_calls: List[Any], skills: List[Any], lifecycle: List[Any],
+                     xd: List[Any], xd_error: Str?, usage_unknown: Str?) -> Transcript {
+  var found = unknowns
+  if workspace == null { found = found + ["workspace not recorded"] }
+  if events.is_empty() { found = found + ["no conversation events recognized"] }
+  if [item for item in events if item.timestamp != null].is_empty() { found = found + ["timestamps not recorded"] }
+  if let note = usage_unknown { found = found + [note] }
+  var unique: List[Str] = []
+  for entry in found {
+    if !(entry in unique) { unique = unique + [entry] }
+  }
+  Transcript(harness: harness, id: id, workspace: workspace, transcript: transcript, extent: extent, parent_id: parent_id,
+         relation: relation, agent_id: null, events: events, unknowns: unique, store_root: store_root,
+         provenance: provenance, producer: producer, resumed_from: resumed_from, worktree: worktree,
+         created_at: created_at, updated_at: updated_at, usage: usage, tool_calls: tool_calls, skills: skills,
+         lifecycle: lifecycle, xd: xd, xd_error: xd_error)
 }
 
 proc padding(width: Int) -> Str {
@@ -234,22 +265,40 @@ proc event_object(index: Int, item: Event, indent: Int) -> Result[Str, Error] {
     if let text = pair.value { members = members + [text_extent(pair.name, text)?] }
   }
   if item.script { members = members + [text_extent("origin", "script")?] }
+  if let committed = item.committed { members = members + [flag_extent("committed", committed)] }
   Ok(object(members, indent))
 }
 
 ## The record as the inspector prints it with --json: indent two, members in the order Python wrote them.
 export proc render(item: Transcript) -> Result[Str, Error] {
-  let session = object([Member(name: "id", encoded: quote(item.id)?), Member(name: "workspace", encoded: optional(item.workspace)?),
-                        Member(name: "transcript", encoded: quote(item.transcript)?),
-                        Member(name: "extent", encoded: object(item.extent, 4))], 2)
-  let lineage = object([Member(name: "parent_id", encoded: optional(item.parent_id)?),
-                        Member(name: "relation", encoded: quote(relation_name(item.relation))?), Member(name: "agent_id", encoded: optional(item.agent_id)?)], 2)
+  var session_members = [Member(name: "id", encoded: quote(item.id)?), Member(name: "workspace", encoded: optional(item.workspace)?),
+                         Member(name: "transcript", encoded: quote(item.transcript)?),
+                         Member(name: "extent", encoded: object(item.extent, 4))]
+  if let place = item.worktree { session_members = session_members + [Member(name: "worktree", encoded: quote(place)?)] }
+  if let root = item.store_root { session_members = session_members + [Member(name: "store_root", encoded: quote(root)?)] }
+  if let provenance = item.provenance { session_members = session_members + [Member(name: "provenance", encoded: quote(provenance)?)] }
+  if let producer = item.producer { session_members = session_members + [Member(name: "producer", encoded: json.encode(producer)?)] }
+  if let created = item.created_at { session_members = session_members + [Member(name: "created_at", encoded: quote(created)?)] }
+  if let updated = item.updated_at { session_members = session_members + [Member(name: "updated_at", encoded: quote(updated)?)] }
+  let session = object(session_members, 2)
+  var lineage_members = [Member(name: "parent_id", encoded: optional(item.parent_id)?),
+                         Member(name: "relation", encoded: quote(relation_name(item.relation))?),
+                         Member(name: "agent_id", encoded: optional(item.agent_id)?)]
+  if let prior = item.resumed_from { lineage_members = lineage_members + [Member(name: "resumed_from", encoded: quote(prior)?)] }
+  let lineage = object(lineage_members, 2)
   var rows: List[Str] = []
   for index in range(item.events.len()) {
     rows = rows + [event_object(index, item.events[index], 4)?]
   }
   let unknowns = array([quote(entry)? for entry in item.unknowns], 2)
-  Ok(object([number_extent("schema", SCHEMA), Member(name: "harness", encoded: quote(harness_name(item.harness))?),
+  var top = [number_extent("schema", SCHEMA), Member(name: "harness", encoded: quote(harness_name(item.harness))?),
              Member(name: "session", encoded: session), Member(name: "lineage", encoded: lineage),
-             Member(name: "events", encoded: array(rows, 2)), Member(name: "unknowns", encoded: unknowns)], 0))
+             Member(name: "events", encoded: array(rows, 2)), Member(name: "unknowns", encoded: unknowns)]
+  if let usage = item.usage { top = top + [Member(name: "usage", encoded: json.encode(usage)?)] }
+  if let calls = item.tool_calls { top = top + [Member(name: "tool_calls", encoded: json.encode(calls)?)] }
+  if let skills = item.skills { top = top + [Member(name: "skills", encoded: json.encode(skills)?)] }
+  if let lifecycle = item.lifecycle { top = top + [Member(name: "lifecycle", encoded: json.encode(lifecycle)?)] }
+  if let xd = item.xd { top = top + [Member(name: "xd", encoded: json.encode(xd)?)] }
+  if let error = item.xd_error { top = top + [Member(name: "xd_error", encoded: quote(error)?)] }
+  Ok(object(top, 0))
 }
