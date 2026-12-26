@@ -162,6 +162,39 @@ The D7 opt-in pilot evidence (bounded live-provider turn and the threadripper
 paired pilot) is in
 [`docs/verification/xfx-xd-d7-pilot-2026-12-26.md`](verification/xfx-xd-d7-pilot-2026-12-26.md).
 
+## Durable driver contract (XD-01/XD-02)
+
+XD is inspect/steer only (`xd.xsh` list, show, unresolved, submit, signal,
+cancel, resolve, prune, check, backup, observe, path and adopt); it has no
+daemon, server or `run`. The durable driver is the XFX library module
+`integrations/xd/src/xd_driver.xsh` (xfx PR #2/#3, xfx `main` `32f1a9b`;
+contract at xfx `docs/d4-xd-driver.md`). It exports `KIND = "xfx.turn"`,
+`VERSION = 1`, `kinds()`, `turn_input(session, prompt, home, config)` returning
+`{v, session, home}` (prompt, text and tool output stay in XFX's compact store;
+xd values are compact receipts), `options()` returning `{crash_at,
+crash_operation, stop_on_idle, store_path, permission_timeout_ms}`,
+`permission_key(session, request_id)` returning `permit-<sha48>`, and
+`drive(owner, "turn", options)` returning `Report {status, verdict, outcome,
+due, generation}` with status `done`, `crashed` or `idle`.
+
+The recommended usr bridge shape shells out (never links) to a short XSH owner
+program, one process per drive call holding the store's single-owner lock, as
+`OWNER_SCRIPT` in xd `dev/pilot.xsh`: `xdrt.open(store, xd_driver.kinds())`,
+submit root `model.Child(name: "turn", kind: xd_driver.KIND, version:
+xd_driver.VERSION, input)` with `xdrt.submit(owner.db, root, time.now())`,
+`cd workspace { xd_driver.drive(owner, "turn", xd_driver.options()) }`,
+`xdrt.close(owner)`, then print the Report as one JSON line. `stop_on_idle:
+true` drives until idle/Done and `store_path: store` lets Idle park on the gate
+socket. Runtime pins: shared XSH `52c07fac`; `XSH_MODULE_PATH` is xfx `src`,
+xfx `integrations/xd/src` and the xd checkout root; xd `main` `22c99917` is
+current (the D4 fixture docs pinned xd `eafe3ac`/`d09b4f97`; runtime and API
+unchanged through `22c99917`).
+
+The usr bridge stays opt-in behind `xfx-worker`; usr keeps claims, leases and
+sandboxing with no second coordinator or daemon. usr's bridge does not yet
+select the xd driver end to end: that selection and a usr CLI/ACP fixture
+under the shared pin remain.
+
 ## Copy-on-first-use migration boundary
 
 XFX's roadmap still lists the canonical XDG writer and copy-on-first-use
