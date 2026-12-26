@@ -109,8 +109,15 @@ proc observe_links() -> Result[check_graph.Probe, Error] {
 }
 
 proc reconcile_links(progress_to_stderr: Bool) -> Result[Unit, Error] {
+  let first = plan_links()?
+  apply_links(first, progress_to_stderr)?
+  # A plan leaves out the links an interrupted run was changing; once those are recovered, plan them like any other.
+  if first.pending.len() > 0 { apply_links(plan_links()?, progress_to_stderr)? }
+  Ok()
+}
+
+proc apply_links(plan: sync_links.Plan, progress_to_stderr: Bool) -> Result[Unit, Error] {
   let state = link_state()?
-  let plan = plan_links()?
   if plan.conflicts.len() > 0 {
     return Err(sync_links.LinkError.Apply("link conflicts: " + plan.conflicts.join(separator: "; ")))
   }
@@ -472,6 +479,11 @@ proc uninstall() -> Result[Int, Error] {
   let inventory = sync_uninstall.records(state)?
   let kache = if [item for item in inventory if item.kind == "K"].len() > 0 { managed_kache()? } else { home()? }
   sync_uninstall.verify(home()?, kache, inventory, manifest)?
+  let unfinished = sync_links.unfinished(state)?
+  if unfinished.len() > 0 {
+    let named = [location.display() for location in unfinished].join(separator: ", ")
+    return Err(DispatchError.Failed(f"an interrupted run left links unfinished: {named}; run `sh sync links` first; preserving all files"))
+  }
   bridge_removal(sync_bridges.claude_run(worker_env()?, "remove", false), "Claude MCP removal")?
   bridge_removal(sync_bridges.pi_run(worker_env()?, "remove", false), "Pi MCP removal")?
   bridge_removal(sync_bridges.opencode_remove(opencode_env()?), "OpenCode MCP removal")?

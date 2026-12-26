@@ -134,7 +134,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" mail PostToolUse; exec agent-mail hook PostToolUse"
+            "command": "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" mail PostToolUse; exec agent-mail hook PostToolUse",
+            "timeout": 10
           }
         ]
       }
@@ -144,7 +145,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" mail UserPromptSubmit; exec agent-mail hook UserPromptSubmit"
+            "command": "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" mail UserPromptSubmit; exec agent-mail hook UserPromptSubmit",
+            "timeout": 10
           }
         ]
       }
@@ -154,7 +156,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" mail Stop; exec agent-mail hook Stop"
+            "command": "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" mail Stop; exec agent-mail hook Stop",
+            "timeout": 10
           }
         ]
       }
