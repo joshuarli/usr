@@ -394,11 +394,15 @@ export proc recorded(ownership: Path, kind: Str, location: Path) -> Result[Bool,
   Ok(false)
 }
 
+# Replace an ownership record. Its bytes reach the disk before its name does, so a power cut leaves the old record or the new
+# one, never an empty file; the name does before the install activates what the record claims.
 proc publish(dest: Path, value: Str, mode: Int) -> Result[Unit, Error] {
   let file = fs.temp_sibling(dest)?
   defer { let _ = file.remove() }
   file.write(value, mode: mode)?
-  file.rename(to: dest, overwrite: true)
+  fs.fsync(file, durability: .Barrier)?
+  file.rename(to: dest, overwrite: true)?
+  fs.fsync(dest.parent(), durability: .Barrier)
 }
 
 ## Whether `entry` is a writer's temporary for a sibling named `name`: `.NAME.` and eight `[a-z0-9_]` from Python's mkstemp, six alphanumerics and `.tmp` from temp_sibling, or `tmp.PID.NANOS` from a rooted atomic write.

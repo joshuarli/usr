@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 296
+Next: 301
 
 ### USR-183 · P2 · XSH sync has no clean live lifecycle on macOS arm64 or Linux arm64
 
@@ -147,15 +147,6 @@ Next: 296
 - **Fix with:** none
 - **Effort:** S
 - **Blocked by:** owner: approve a change to what the provisioner does on a real host
-
-### USR-295 · P3 · The ownership record of a tool install is not flushed before its rename
-
-- **Area:** Sync · ownership record
-- **Where:** tools/sync/sync_ownership.xsh (`publish`)
-- **Problem:** docs/sync.md says that the ownership records are flushed to disk before they are renamed into place. The link code does that. Tool installs and `prove` write and rename without a flush, as a system call trace shows. After a power cut a filesystem that delays writes, such as XFS, can then hold an empty `dl-owned` or `dl-owned.verified.json`. Sync reads an empty record as no records, and an empty manifest stops `sync links` with "unexpected end of file". No power cut was tried.
-- **Recommendation:** Flush the file with a barrier before the rename, as the link code does, with a power-cut test like the one for the XFS conversion.
-- **Fix with:** none
-- **Effort:** S
 
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
 
