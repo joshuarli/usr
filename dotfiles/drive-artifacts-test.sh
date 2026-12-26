@@ -43,6 +43,12 @@ check_fails() {
     fi
 }
 
+registry=$test_root/state/usr-drive-artifacts/artifacts.json
+# Creating the file before taking the lock could empty one that another first command has just filled.
+check "list works before any stash" run list
+[ "$(run list --json)" = '[]' ] || { printf 'FAIL: nothing stashed lists as empty\n'; fail_count=$((fail_count + 1)); }
+[ ! -e "$registry" ] || { printf 'FAIL: only a change writes the registry\n'; fail_count=$((fail_count + 1)); }
+
 check "stash records an artifact" run stash --file-id abc --title x.tar --bytes 16 --reason test
 check "duplicate stash upserts" run stash --file-id abc --title x.tar --bytes 32 --reason again
 [ "$(run list --json | jaq 'length')" = 1 ] || { printf 'FAIL: upsert kept one record\n'; fail_count=$((fail_count + 1)); }

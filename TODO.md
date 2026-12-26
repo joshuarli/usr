@@ -128,16 +128,6 @@ Next: 272
 - **Fix with:** none
 - **Effort:** S
 
-### USR-270 · P3 · drive-artifacts can empty a registry that was just written
-
-- **Area:** Owned-tool CLI · drive-artifacts
-- **Where:** `ensure_registry` in dotfiles/base/.local/bin/drive-artifacts
-- **Problem:** Every command creates a missing registry before it takes the lock, with a write that empties the file. When another first command records an artifact in between, that record is gone although the command said `stashed`. Then nothing on the host names the file in Drive.
-- **Recommendation:** Read a missing registry as an empty list, and let only a change write the file.
-- **Acceptance:** `list` on a new host prints `[]` and creates no file; a delayed first `stash` keeps the record of another one.
-- **Fix with:** none
-- **Effort:** S
-
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
 
 - **Area:** Skills
