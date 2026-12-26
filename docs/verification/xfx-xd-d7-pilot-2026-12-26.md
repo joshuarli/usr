@@ -27,8 +27,9 @@ Pins used by this evidence:
   ([`bootstrap/xsh-runtime.lock`](../../bootstrap/xsh-runtime.lock), binary
   sha256 `64a277b8…` on macOS arm64 and `29f48529…` on Linux x86_64, the
   `usr_xsh` value in the threadripper evidence).
-- XD's own record of the step-2 reruns is in its `docs/d6-pilot.md` (XD docs
-  PR #21, not merged at the time of writing; the linked commit is `4daec72`).
+- XD's `docs/d6-pilot.md` at `4daec72` (linked above) carries the paired
+  resource table; the step-2 rerun lines live in XD docs PR #21, unmerged at
+  the time of writing.
 
 ## What landed in usr
 
@@ -129,14 +130,15 @@ and 2016 ms. The XD `docs/d6-pilot.md` paired-resources table at the same pins
 (`res-all2`) reads 158 ms / 29.0 MB / 2538 ms vs 474 ms / 102.1 MB / 2382 ms.
 
 Comparison shape for the principal: the scripted pilot shows the XFX path
-completes the D6 scenarios (admission, lease, cancel, disconnect/recovery) and
-that rollback works through usr's `xfx-fallback` route tests; the threadripper
-lab's rollback model cannot exercise native `worker_rollback` (run B). On
-single noisy samples it uses about 3× the incumbent FX worker's CPU (2.4–5.9×;
-the 5.9× is against a 109 ms incumbent) and 3.5–4.1× its peak RSS on
-threadripper under host admission, at similar wall time; the cold-start cost
-is in process and runtime overhead, not the provider. Live-provider
-token/cache and wall numbers wait on the Go quota.
+completes the D6 scenarios (admission, lease, disconnect/recovery, and the
+cancel path inside `uncertain_effect`) and that rollback works through usr's
+`xfx-fallback` route tests; the threadripper lab's rollback model cannot
+exercise native `worker_rollback` (run B). On single noisy samples it uses
+about 3× the incumbent FX worker's CPU (2.4–5.9×; the 5.9× is against a 109 ms
+incumbent) and 3.1–4.1× its peak RSS on threadripper under host admission, at
+similar wall time; the cold-start cost is in process and runtime overhead, not
+the provider. Live-provider token/cache and wall numbers wait on the Go
+quota.
 
 ## Not proven / open
 
@@ -156,8 +158,14 @@ token/cache and wall numbers wait on the Go quota.
   was not committed):
   1. Create a scratch namespace with HOME, TMPDIR, a copied usr checkout
      (`bridge_checkout.install`), and a fresh Git repository with one lane
-     worktree; set `USR_ADMISSION=off`, `USR_BRIDGE_PARENT_ID=live-turn`, and
-     PATH to the namespace bin first.
+     worktree; copy the pinned XSH runtime product into the namespace cache
+     and set `SYNC_XSH_CACHE` to it; set `USR_ADMISSION=off`,
+     `USR_BRIDGE_PARENT_ID=live-turn`, PATH to the namespace bin first, and
+     `OPENCODE_API_KEY=<token>` for the bridge process (so its availability
+     probe resolves; the worker environment built by `xfx_worker` never
+     includes it). In the copied checkout set `harnesses.json`
+     `subagent-bridge`, `fx`, `fx-worker`, `opencode-go`, `xfx` and
+     `xfx-worker` to true (production keeps them false).
   2. Extract the pinned `xfx-darwin-arm64.tar.xz` (sha256 `498fd566…`, from
      `tools/sync/xfx.pin.json`) into
      `$HOME/.local/share/buildlib/cache/xfx/<sha256>/`, make `xfx` and
@@ -178,9 +186,10 @@ token/cache and wall numbers wait on the Go quota.
      and a brief ("Reply with the single word READY…"); run `subagent-bridge
      start <worktree> Live scout <scope.json> <brief.txt>`, poll `status`
      until terminal (bounded), and read the record's receipt, job record and
-     `fx observe --json --session`.
-  5. Scan every file in the namespace (except the trusted auth file) for the
-     token string; assert zero hits.
+     `XFX_STATE_HOME=<job record fxHome> xfx observe --json --session <native
+     session id>`.
+  5. Scan every file in the namespace for the token string; assert the only
+     hit is the trusted auth file.
 - Pilot: `xsh dev/pilot.xsh --all --usr-src ~/repos/usr --usr-rev
   5d99a40fe2e18a25d08b6e620ca806e0338073ce --xfx-src ~/repos/xfx --xfx-rev
   c56bf126057508af6ba7ef584d0602077ff72c2a --evidence FILE` on threadripper;
