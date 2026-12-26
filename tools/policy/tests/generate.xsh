@@ -30,6 +30,7 @@ const CASES = [
   "malformed-pi-models-overlays-are-refused",
   "fx-settings-and-profiles-derive-from-the-go-pins",
   "the-fx-worker-route-comes-first-with-its-pinned-runtime",
+  "the-xfx-worker-route-comes-first-when-enabled",
   "check-mode-reports-stale-content-and-writes-nothing",
   "generation-preserves-authored-prose-and-settings",
   "opencode-failover-agents-mirror-their-tier",
@@ -115,6 +116,7 @@ proc no_change(label: Str, f: Fixture, policy: data.Policy) -> Result[Unit, Erro
 pure first_route_model(policy: data.Policy, tier: Str, model: Str) -> data.Policy {
   let first = match policy.routes[tier][0] {
     data.FxRoute(pin) => data.FxRoute({...pin, model: model})
+    data.XfxRoute(pin) => data.XfxRoute({...pin, model: model})
     data.CodexRoute(pin) => data.CodexRoute({...pin, model: model})
     data.PiRoute(pin) => data.PiRoute({...pin, id: model})
   }
@@ -125,7 +127,7 @@ proc root_route_pin(f: Fixture) -> Result[Unit, Error] {
   let policy = first_route_model(fixture.enabled(), "worker", "fixture-worker-model")
   let changed = generate_core.changed(render(f, policy)?)
   xsh_test.expect([output.path for output in changed] == [fixture.JSON_PATH, fixture.BRIDGE_README], "a route pin changed other outputs")?
-  xsh_test.has("table", fixture.content(changed, fixture.BRIDGE_README)?, "| worker | FX `opencode-go/fixture-worker-model` (`high`, runtime `0.0.21`) |")?
+  xsh_test.has("table", fixture.content(changed, fixture.BRIDGE_README)?, "| worker | XFX `opencode-go/fixture-worker-model` (`high`, runtime `0.0.21`) |")?
   let exported = json.decode(fixture.content(changed, fixture.JSON_PATH)?)?
   same_json("route", at(exported, ["rootRoutes", "worker", 0, "model"]), "fixture-worker-model")?
   same_json("nativePi", at(exported, ["nativePi"]), at(fixture.document(fixture.enabled())?, ["nativePi"]))?
@@ -274,11 +276,13 @@ proc fx_projection(f: Fixture) -> Result[Unit, Error] {
 }
 
 pure executor(route: data.Route) -> Str {
-  match route { data.CodexRoute(_) => "codex", data.FxRoute(_) => "fx", data.PiRoute(pin) => f"{pin.providerID}" }
+  match route {
+    data.CodexRoute(_) => "codex", data.FxRoute(_) => "fx", data.XfxRoute(_) => "xfx", data.PiRoute(pin) => f"{pin.providerID}"
+  }
 }
 
 proc fx_worker_route(f: Fixture) -> Result[Unit, Error] {
-  let policy = fixture.enabled()
+  let policy = fixture.without([.XfxWorker])
   let outputs = render(f, policy)?
   let readme = fixture.content(outputs, fixture.BRIDGE_README)?
   let exported = json.decode(fixture.content(outputs, fixture.JSON_PATH)?)?
@@ -294,9 +298,36 @@ proc fx_worker_route(f: Fixture) -> Result[Unit, Error] {
   xsh_test.has("readme", readme, "The FX worker runtime puts an FX route first on scout, mechanic and worker;")?
   xsh_test.expect([executor(route) for route in policy.routes["expert"]] == ["opencode-go", "vercel-ai-gateway", "openrouter"], "expert routes")?
   xsh_test.expect(at(exported, ["fxWorker", "targets"]) != null, "the export has no FX targets")?
-  let off = rendered(f, fixture.without([.FxWorker]), fixture.BRIDGE_README)?
+  let off = rendered(f, fixture.without([.FxWorker, .XfxWorker]), fixture.BRIDGE_README)?
   xsh_test.lacks("disabled", off, "FX `")?
   xsh_test.lacks("disabled", off, "FX worker runtime puts")
+}
+
+proc xfx_worker_route(f: Fixture) -> Result[Unit, Error] {
+  let policy = fixture.enabled()
+  let outputs = render(f, policy)?
+  let readme = fixture.content(outputs, fixture.BRIDGE_README)?
+  let exported = fixture.content(outputs, fixture.JSON_PATH)?
+  let document = json.decode(exported)?
+  let efforts: Map[Str] = {scout: "low", mechanic: "high", worker: "high"}
+  for tier in LOWER {
+    let order = [executor(route) for route in policy.routes[tier]]
+    xsh_test.expect(order == ["xfx", "fx", "fx", "codex", "opencode-go", "vercel-ai-gateway", "openrouter"], f"{tier}: {order.join(", ")}")?
+    same_json(tier, at(document, ["rootRoutes", tier, 0]), {executor: "xfx", provider: "opencode-go", model: "deepseek-v4.1-flash", effort: efforts[tier], runtimeVersion: "0.0.21"})?
+    xsh_test.has(tier, readme, f"| {tier} | XFX `opencode-go/deepseek-v4.1-flash` (`{efforts[tier]}`, runtime `0.0.21`) |")?
+  }
+  xsh_test.has("readme", readme, "The opt-in XFX worker runtime puts an XFX route first on scout, mechanic and worker;")?
+  xsh_test.has("export", exported, "\"executor\": \"xfx\"")?
+  same_json("runtime", at(document, ["xfxWorker", "runtimeVersion"]), data.XFX_WORKER_RUNTIME_VERSION)?
+  xsh_test.expect([executor(route) for route in policy.routes["expert"]] == ["opencode-go", "vercel-ai-gateway", "openrouter"], "expert routes")?
+  xsh_test.expect(at(document, ["rootRoutes", "expert", 0, "executor"]) == "pi", "expert has an XFX route")?
+  let offs: List[List[data.Switch]] = [[.XfxWorker], [.Xfx]]
+  for off in offs {
+    let disabled = render(f, fixture.without(off))?
+    xsh_test.lacks(f"disabled {off[0]}", fixture.content(disabled, fixture.BRIDGE_README)?, "XFX")?
+    xsh_test.lacks(f"disabled {off[0]}", fixture.content(disabled, fixture.JSON_PATH)?, "\"executor\": \"xfx\"")?
+  }
+  Ok(())
 }
 
 proc check_mode(f: Fixture) -> Result[Unit, Error] {
@@ -841,6 +872,7 @@ proc dispatch(name: Str, f: Fixture) -> Result[Unit, Error] {
     "malformed-pi-models-overlays-are-refused" => malformed_overlays(f)
     "fx-settings-and-profiles-derive-from-the-go-pins" => fx_projection(f)
     "the-fx-worker-route-comes-first-with-its-pinned-runtime" => fx_worker_route(f)
+    "the-xfx-worker-route-comes-first-when-enabled" => xfx_worker_route(f)
     "check-mode-reports-stale-content-and-writes-nothing" => check_mode(f)
     "generation-preserves-authored-prose-and-settings" => authored_content(f)
     "opencode-failover-agents-mirror-their-tier" => opencode_failover(f)
