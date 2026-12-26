@@ -66,7 +66,7 @@ proc all_pass(corpus: Corpus) -> Str {
   lines.join(separator: "\n") + "\n"
 }
 
-proc run_case(label: Str, text: Str, expected_code: Int, needles: List[Str]) -> Result[Unit, Error] {
+proc run_case(label: Str, text: Str, expected_code: Int, needles: List[Str], absent: List[Str] = []) -> Result[Unit, Error] {
   let file = temp / f"evidence-{label}.md"
   file.write(text)?
   let ran = run_qualify(["--evidence", file.display()])?
@@ -75,7 +75,24 @@ proc run_case(label: Str, text: Str, expected_code: Int, needles: List[Str]) -> 
   for needle in needles {
     expect(label, needle in combined, f"missing '{needle}' in: {combined.trim()}")?
   }
+  for needle in absent {
+    expect(label, needle not in combined, f"unexpected '{needle}' in: {combined.trim()}")?
+  }
   print f"ok: {label}"
+  Ok()
+}
+
+proc stderr_prefix_case(corpus: Corpus) -> Result[Unit, Error] {
+  let base = all_pass(corpus)
+  let broken = base.replace("| FX-01 | pass |", with: "| FX-01 | wibble |").replace("| FX-02 | pass |", with: "| FX-02 | wibble |")
+  let file = temp / "evidence-stderr-prefix.md"
+  file.write(broken)?
+  let ran = run_qualify(["--evidence", file.display()])?
+  expect("stderr-prefix", ran.code == 1, f"expected exit 1, got {ran.code}")?
+  expect("stderr-prefix", ran.err.starts_with("qualify: "), f"unexpected stderr: {ran.err.trim()}")?
+  expect("stderr-prefix", "evidence error(s): FX-01: invalid status wibble" in ran.err, f"missing joined detail in: {ran.err.trim()}")?
+  expect("stderr-prefix", "evidence error(s):  +" not in ran.err, f"literal plus in: {ran.err.trim()}")?
+  print "ok: stderr-prefix"
   Ok()
 }
 
@@ -88,10 +105,14 @@ proc synthetic_tests(corpus: Corpus) -> Result[Unit, Error] {
   run_case("invalid-status", invalid, 1, ["invalid status wibble", "INVALID FX-01"])?
   let no_evidence = base.replace(f"| FX-01 | pass | {CITE} |", with: "| FX-01 | pass | - |")
   run_case("pass-without-evidence", no_evidence, 1, ["FX-01: pass requires evidence"])?
+  let no_reference = base.replace(f"| FX-01 | pass | {CITE} |", with: "| FX-01 | pass | done |")
+  run_case("pass-without-reference", no_reference, 1, ["FX-01: pass evidence requires a backticked path:line reference"], ["ok: 105 required items pass"])?
   let missing_gate = [line for line in base.split("\n") if !line.starts_with("| G9 |")].join(separator: "\n") + "\n"
   run_case("missing-gate", missing_gate, 1, ["missing gate row for G9"])?
   let owner = base.replace("| G6 | pass |", with: "| G6 | owner-decision |").replace("| G7 | pass |", with: "| G7 | owner-decision |")
   run_case("principal-decision", owner, 3, ["pending principal decision", "G6 principal-production-default", "G7 principal-retirement"])?
+  let no_approval = base.replace(f"| G6 | pass | principal approval recorded at {CITE} |", with: f"| G6 | pass | {CITE} |")
+  run_case("approval-reference", no_approval, 1, ["G6: pass requires a recorded approval reference"])?
   let g2 = base.replace(f"| G2 | pass | live-check recorded 2026-12-26 at {CITE} |", with: f"| G2 | pass | {CITE} |")
   run_case("g2-live-record", g2, 1, ["G2: pass requires a dated live-check record"])?
   let g8_pass = base.replace("| G8 | deferred |", with: "| G8 | pass |")
@@ -102,6 +123,17 @@ proc synthetic_tests(corpus: Corpus) -> Result[Unit, Error] {
   run_case("out-of-bounds-reference", out_of_bounds, 1, ["outside 1.."])?
   let duplicate = base + f"| FX-01 | pass | {CITE} | 2026-12-26 | synthetic duplicate |\n"
   run_case("duplicate-row", duplicate, 1, ["duplicate evidence row for FX-01"])?
+  let duplicate_gate = base + f"| G1 | pending | - | 2026-12-26 | synthetic duplicate |\n"
+  run_case("duplicate-gate", duplicate_gate, 1, ["duplicate evidence row for G1"])?
+  let unknown_gate = base + "| G10 | pending | - | 2026-12-26 | synthetic unknown gate |\n"
+  run_case("unknown-gate-id", unknown_gate, 1, ["unknown gate id G10"])?
+  let unknown_row = base + f"| ZZ-01 | pass | {CITE} | 2026-12-26 | synthetic unknown row |\n"
+  run_case("unknown-row", unknown_row, 1, ["ZZ-01: unknown evidence row id"])?
+  let pending_marker_date = base.replace("| FX-01 | pass |", with: "| FX-01 | pending |").replace(f"| FX-01 | pending | {CITE} | 2026-12-26 |", with: f"| FX-01 | pending | {CITE} | - |")
+  run_case("pending-placeholder-date", pending_marker_date, 1, ["PENDING FX-01"], ["FX-01: invalid date"])?
+  let pending_bad_date = base.replace("| FX-01 | pass |", with: "| FX-01 | pending |").replace(f"| FX-01 | pending | {CITE} | 2026-12-26 |", with: f"| FX-01 | pending | {CITE} | 2026-13-99 |")
+  run_case("pending-invalid-date", pending_bad_date, 1, ["FX-01: invalid date 2026-13-99"])?
+  stderr_prefix_case(corpus)?
   Ok()
 }
 

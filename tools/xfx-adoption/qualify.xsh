@@ -301,6 +301,10 @@ proc parse_rows(doc_text: Str) -> Result[Parsed, Error] {
     Ok(compiled) => compiled
     Err(failure) => { return Err(invalid(f"cannot compile gate row pattern: {failure.message}")) }
   }
+  let separator_pattern = match regex.compile("^:?-+:?$") {
+    Ok(compiled) => compiled
+    Err(failure) => { return Err(invalid(f"cannot compile separator pattern: {failure.message}")) }
+  }
   var rows: List[Row] = []
   var failures: List[Str] = []
   let lines = doc_text.split("\n")
@@ -311,7 +315,11 @@ proc parse_rows(doc_text: Str) -> Result[Parsed, Error] {
     let cells = [cell.trim() for cell in line.split("|")]
     if cells.len() < 2 { continue }
     let id = cells[1]
-    if !consumer_pattern.matches(id) and !gate_pattern.matches(id) { continue }
+    if id == "" or id == "ID" or separator_pattern.matches(id) { continue }
+    if !consumer_pattern.matches(id) and !gate_pattern.matches(id) {
+      failures += [f"{id}: unknown evidence row id at line {number}"]
+      continue
+    }
     if cells.len() < 7 {
       failures += [f"{id}: malformed evidence row at line {number}; expected ID, Status, Evidence, Date and Notes columns"]
       rows += [Row(id: id, raw_status: "", status: null, evidence: "", date: "", notes: "", line: number)]
@@ -320,6 +328,26 @@ proc parse_rows(doc_text: Str) -> Result[Parsed, Error] {
     rows += [Row(id: id, raw_status: cells[2], status: parse_status(cells[2]), evidence: cells[3], date: cells[4], notes: cells[5], line: number)]
   }
   Ok(Parsed(rows: rows, failures: failures))
+}
+
+proc evidence_reference(evidence: Str) -> Bool {
+  let range_pattern = match regex.compile("^([A-Za-z0-9_.@/+~-]+):([0-9]+)-([0-9]+)$") {
+    Ok(compiled) => compiled
+    Err(_) => { return false }
+  }
+  let single_pattern = match regex.compile("^([A-Za-z0-9_.@/+~-]+):([0-9]+)$") {
+    Ok(compiled) => compiled
+    Err(_) => { return false }
+  }
+  let pieces = evidence.split("`")
+  if pieces.len() < 3 { return false }
+  var index = 1
+  while index + 1 < pieces.len() {
+    let span = pieces[index].trim()
+    if range_pattern.matches(span) or single_pattern.matches(span) { return true }
+    index += 2
+  }
+  false
 }
 
 proc validate_row(row: Row, is_gate: Bool) -> List[Str] {
@@ -333,6 +361,8 @@ proc validate_row(row: Row, is_gate: Bool) -> List[Str] {
   if status == .Pass {
     if placeholder(row.evidence) {
       failures += [f"{row.id}: pass requires evidence"]
+    } else if !evidence_reference(row.evidence) {
+      failures += [f"{row.id}: pass evidence requires a backticked path:line reference"]
     }
     if !valid_date(row.date) {
       failures += [f"{row.id}: pass requires a YYYY-MM-DD date"]
@@ -342,8 +372,13 @@ proc validate_row(row: Row, is_gate: Bool) -> List[Str] {
         failures += ["G2: pass requires a dated live-check record"]
       }
     }
+    if is_gate and (row.id == "G6" or row.id == "G7") {
+      if !("approval" in row.evidence.lower()) {
+        failures += [f"{row.id}: pass requires a recorded approval reference"]
+      }
+    }
   } else {
-    if row.date != "" and !valid_date(row.date) {
+    if !placeholder(row.date) and !valid_date(row.date) {
       failures += [f"{row.id}: invalid date {row.date}"]
     }
     if is_gate and row.id == "G8" and status == .Deferred {
@@ -549,7 +584,8 @@ proc check(root: Path, corpus_path: Path, evidence_path: Path, status_mode: Bool
   io.write_stdout(out_lines.join(separator: "\n") + "\n")?
   if failures.len() > 0 {
     let shown = failures[0..if failures.len() > 20 { 20 } else { failures.len() }]
-    eprint f"qualify: {failures.len()} evidence error(s): " + shown.join(separator: "; ")
+    let detail = shown.join(separator: "; ")
+    eprint f"qualify: {failures.len()} evidence error(s): {detail}"
   }
   Ok(code)
 }
