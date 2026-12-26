@@ -60,6 +60,7 @@ Some configured commands require separately installed tools:
 | --- | --- |
 | [`stream`](../dotfiles/base/.local/bin/stream) | MPV, selected by `MPV`, `/Applications/mpv.app/Contents/MacOS/mpv`, or `mpv` on `PATH`. `fz` is optional; a numbered menu is available without it. |
 | `du` and `pp` aliases in ish and xshi | `duf` and `procs`, respectively; sync does not install them. |
+| [Boss settings](../dotfiles/linux/.config/boss/boss.toml) | [Boss](https://github.com/joshuarli/boss), which iac runs on Threadripper; other hosts ignore them. |
 | [imv configuration](../dotfiles/linux/.config/imv/config) | A separately installed `imv`; it is absent from the Alpine desktop package list. |
 
 macOS memory inspection treats Watchman as optional. Linux sandbox prerequisites remain in the [sbx reference](sbx-spec.md#linux-backend-out-of-scope).
