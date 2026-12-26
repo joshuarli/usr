@@ -19,9 +19,10 @@ Pins used by this evidence:
   rebuilds can differ in digest and are recorded where used).
 - XD: `8a4477c` (PR #19; run A used this plus PR #20's branch code),
   `4daec72` (PR #20 merged: paired resource sampler and `native_rollback`
-  guard; run B) and `f5565df5` (PR #21 merged: the step-2 rerun lines and
-  paired table). XD's own pilot document is
-  [`docs/d6-pilot.md`](https://github.com/laputa-systems/xd/blob/f5565df575377ca0f5dcb6a09739563172e70447/docs/d6-pilot.md).
+  guard; run B), `f5565df5` (PR #21 merged: the step-2 rerun lines and paired
+  table) and `c321f6d6` (PR #22 merged: the `rollback_xfx` lab scenario on
+  the real `Xfx` target). XD's own pilot document is
+  [`docs/d6-pilot.md`](https://github.com/laputa-systems/xd/blob/c321f6d6f75d1e6c5208b8e4b8c34a4fc8a1781b/docs/d6-pilot.md).
 - XSH: the XD/XFX pilot runner `dev/pilot.xsh` and the XFX `c56bf12` archive
   ran on XSH `52c07fac` (XD's pin); usr's own pinned runtime is release
   `5490e600653dcc7ff29de5d278e29ed51073e8ac`
@@ -118,8 +119,29 @@ the scripted loopback, so token and cache numbers are not part of these runs.
   `c-p` 528 / 102.1; `duplicate_result` 48 / 18.6; `stale_owner` 113 / 25.7;
   `pending_approval` 128 / 26.6; `uncertain_effect` 98 / 30.8; rollback
   `rb-lane` 509 / 104.1 (the incumbent leg never ran).
+- **Run C — XD's `rollback_xfx` lab scenario at the real `Xfx` target**
+  (`xd c321f6d6`, PR #22; `usr-rev 5d99a40f`, threadripper x86_64
+  admission=real): `dev/pilot.xsh --all` now runs `rollback_xfx` when the usr
+  source has `proc rollback(`; the lab enables `xfx`/`xfx-worker`/`fx`/
+  `fx-worker`/`opencode-go`, extracts the archive named by `--xfx-archive`
+  after checking it against the copied usr pin, installs the sync-managed
+  launcher, puts a lab `opencode` token source on PATH and a scripted model
+  behind usr's trusted-side loopback proxy. `worker_start` admits the real
+  `Xfx` target (`xfx-fallback` plan, provider `opencode-go`, proxy leaf
+  `bridge-xfx-proxy-<nonce>`); the pilot writes `rollback.txt` and ends
+  incomplete; native `worker_rollback` admits the incumbent FX route with a
+  fresh native session (no `resume`, prompt with `ROUTE ROLLBACK CONTINUATION`
+  + feedback); the incumbent completes; `attempts` 1->2; `route_switches[0]`
+  `{from: xfx, to: fx, previous_native: <32-hex pilot id>}`; incumbent native
+  differs; 4 model requests, no replay; outcome equals the uninterrupted
+  control; a second rollback is refused; no `bridge-xfx*` admission leaves
+  remain; canary absent from settings/job/session/incumbent records. Result on
+  threadripper: full `--all` 8/8 pass, code=0,
+  `d6 rollback_xfx pilot=pass incumbent=pass plan=xfx-fallback native_rollback=accepted target=xfx->fx attempts=1->2 route_switches=1 previous_native=xfx_native model_requests=4 control=equal admission=real result=pass`;
+  macOS arm64 (admission=off) gives the same line. Older usr pins without
+  `proc rollback(` still run the lab-hook `rollback` scenario (run A).
 - **Native `worker_rollback` end to end on the real `xfx-fallback` route
-  (offline, usr bridge fixture, not the threadripper lab)**: usr test
+  (offline, usr bridge fixture)**: usr test
   `a-real-xfx-session-rolls-back-to-fx` (real `xfx acp` `c56bf12` artifact,
   scripted loopback SSE upstream behind the trusted-side proxy, fake
   incumbent FX fixture) starts a worker through `worker_start` (`xfx-fallback`
@@ -138,9 +160,9 @@ the scripted loopback, so token and cache numbers are not part of these runs.
   `rollback-is-refused-without-an-incumbent-or-attempt`: attempt limit, `fx`
   off, `opencode-go` off (destination gate), unpinned FX binary, and a session
   already on the incumbent FX route (the same guard a fallen-back `plan.fx`
-  target hits). The threadripper lab still runs its rollback scenario on the
-  `Fx` wrapper target; XD is asked to add an `Xfx`-target rollback scenario
-  that uses usr's real route (needs the trusted-side proxy in the lab).
+  target hits). The threadripper lab now exercises the same native route in
+  its `rollback_xfx` scenario (run C above); older usr pins keep the `Fx`
+  wrapper model (run B).
 
 Earlier sample at the D6 usr pin `1ec3e4215d4f…` and xfx `c56bf12` (`res-test2`
 evidence on threadripper, admission real): incumbent FX 109 ms CPU / 24.5 MB
@@ -151,9 +173,10 @@ and 2016 ms. The XD `docs/d6-pilot.md` paired-resources table at the same pins
 
 Comparison shape for the principal: the scripted pilot shows the XFX path
 completes the D6 scenarios (admission, lease, disconnect/recovery, and the
-cancel path inside `uncertain_effect`) and that rollback works through usr's
-`xfx-fallback` route tests; the threadripper lab's rollback model cannot
-exercise native `worker_rollback` (run B). On single noisy samples it uses
+cancel path inside `uncertain_effect`), and native `worker_rollback` on the
+real `Xfx` route is exercised both by usr's real-artifact test and by XD's
+`rollback_xfx` lab scenario (run C, threadripper 8/8, code=0); run B's 7/8 is
+only the older `Fx`-wrapper lab model. On single noisy samples it uses
 about 3× the incumbent FX worker's CPU (2.4–5.9×; the 5.9× is against a 109 ms
 incumbent) and 3.1–4.1× its peak RSS on threadripper under host admission, at
 similar wall time; the cold-start cost is in process and runtime overhead, not
@@ -162,7 +185,10 @@ quota.
 
 ## Not proven / open
 
-- G2 live approved-provider check: blocked as above; no live success yet.
+- G2 live approved-provider check: blocked as above; no live success yet. The
+  bounded live turn is to be re-run with the same scripted command after the
+  OpenCode Go weekly reset (2026-12-27 ~23:34Z) or on a principal-named
+  approved route.
 - Cache telemetry and the ≥90% warm-prefix reuse target: telemetry is part of
   A3/A1 (per-request usage rows) and is not measured by this pilot.
 - G5 reversible opt-in rollout: scratch-home install/pin revert/switch-off
