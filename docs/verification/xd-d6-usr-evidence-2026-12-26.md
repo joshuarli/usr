@@ -79,8 +79,8 @@ Required and meaningful members:
 | `scope` | Exactly `base_revision`, `writable_paths`, `acceptance_proof`, `attempt_limit`, `stop_on`; scopes are read-only only for `scout`, writers need non-empty unique relative paths, `attempt_limit` is 1 or 2 (`tools/subagent-bridge/src/session_record.xsh:239`, `tools/subagent-bridge/src/session_record.xsh:41`). Its `base_revision` must be 40 lowercase hex and equal lane `HEAD` at admission. |
 | `plan` | `plan_of` accepts `leaf`, `fx-fallback`, `codex-last`, `pi-only`; an `fx-fallback` record has `fx`, `fxGateway`, `codex`, `pi` (`tools/subagent-bridge/src/session_record.xsh:139`). With FX enabled, `worker_routes.plan` writes `fx-fallback` (`tools/subagent-bridge/src/worker_routes.xsh:38`). |
 | `attempts` | Required non-negative integer in the record; first turn is 1 (`tools/subagent-bridge/src/session_record.xsh:371`, `tools/subagent-bridge/src/worker_routes.xsh:159`). Additional counters are `continuations`, `steers`, and `attempt_extensions` (lifetime cap 2) (`tools/subagent-bridge/src/session_record.xsh:273`). |
-| `execution` | `kind: process` with `executor` (`fx`, `pi`, `codex`), `selection`, and `run {pid, output, errors, started_at, proc_start}`; `kind: pi` with `session_id`; `kind: transition` with `to` and optional `previous_run`/`pi_id` (`tools/subagent-bridge/src/session_record.xsh:191`, `tools/subagent-bridge/src/worker_record.xsh:62`, `tools/subagent-bridge/src/worker_record.xsh:72`). The selected target must remain in the admitted plan (`tools/subagent-bridge/src/session_record.xsh:366`). |
-| `execution.selection` | FX selection is exactly `{provider, model, effort, runtimeVersion}`; provider must be `opencode-go` or `gateway`, runtime matches `^\d{1,4}\.\d{1,4}\.\d{1,4}$`, banned models are refused (`tools/subagent-bridge/src/session_record.xsh:99`, `tools/subagent-bridge/src/session_record.xsh:38`). Pi selection is `{providerID, id, variant}` (`tools/subagent-bridge/src/session_record.xsh:114`); Codex selection is `{model, effort}`. |
+| `execution` | `kind: process` with `executor` (`fx` or `codex`; Pi is rejected as a process execution, `tools/subagent-bridge/src/session_record.xsh:196`), `selection`, and `run {pid, output, errors, started_at, proc_start}`; `kind: pi` with `session_id`; `kind: transition` with `to` and optional `previous_run`/`pi_id` (`tools/subagent-bridge/src/session_record.xsh:191`, `tools/subagent-bridge/src/worker_record.xsh:62`, `tools/subagent-bridge/src/worker_record.xsh:72`). The selected target must remain in the admitted plan (`tools/subagent-bridge/src/session_record.xsh:366`). |
+| `execution.selection` | FX selection carries `{provider, model, effort, runtimeVersion}` (extra keys are not rejected); `fx_target` does not itself restrict the provider, while `fx_worker_target` (the `codex-last` path) and admission-time `fx_worker.checked` require `opencode-go` or `gateway`; runtime matches `^\d{1,4}\.\d{1,4}\.\d{1,4}$`, banned models are refused (`tools/subagent-bridge/src/session_record.xsh:99`, `tools/subagent-bridge/src/session_record.xsh:108`, `tools/subagent-bridge/src/fx_worker.xsh:28`, `tools/subagent-bridge/src/fx_worker.xsh:86`, `tools/subagent-bridge/src/session_record.xsh:38`). Pi selection is `{providerID, id, variant}` (`tools/subagent-bridge/src/session_record.xsh:114`); Codex selection is `{model, effort}`. |
 | `lane_branch`, `admitting_parent` | Optional; branch limit 1024 (`tools/subagent-bridge/src/session_record.xsh:373`); parent is one line, ≤ 256 chars, not `"unknown"` (`tools/subagent-bridge/src/session_record.xsh:336`). `USR_BRIDGE_PARENT_ID` sets it at admission (`tools/subagent-bridge/src/worker_start.xsh:73`). |
 | `owner` | Optional `{owner_id, owner_generation}`; owner ID is UUID, generation ≥ 1 (`tools/subagent-bridge/src/session_record.xsh:326`). MCP admits set it from `USR_BRIDGE_OWNER_ID`/`USR_BRIDGE_OWNER_GENERATION` (`tools/subagent-bridge/src/worker_control.xsh:223`, `tools/subagent-bridge/src/worker_start.xsh:96`); CLI admissions have no owner and their jobs are not controllable through an owner endpoint until `worker_handoff`. |
 | `cancel_requested` | Optional boolean; absent decodes as false (`tools/subagent-bridge/src/session_record.xsh:374`). Set before signaling a cancel/interrupt attempt (`tools/subagent-bridge/src/worker_control.xsh:296`). |
@@ -469,8 +469,10 @@ TMPDIR="$PWD/.work/tmp" sh tools/subagent-bridge/experiment/fx/run-xsh.sh setup.
 
 with `TARGET` one of the three table names; `setup.xsh` requires its scratch
 path to resolve to `<repo>/.work/tmp`, validates tag/asset shape, downloads
-only through the offline URL fixture after checking the buildlib lock, checks
-the archive SHA-256 and extracted binary SHA-256 against `pin.json`, installs
+the buildlib library asset directly over HTTPS and checks it against
+`xsh-library.lock`, maps the FX release archive through the offline URL fixture
+(`SYNC_XSH_OFFLINE_URLS`), checks the archive SHA-256 and extracted binary
+SHA-256 against `pin.json`, installs
 under `<repo>/.work/tmp/fx-spike/<target>/installed-home/.local/bin/fx`, writes
 the download receipt `<home>/.local/state/dl/fx` as
 `<tag>:<archive-sha256>` and runs `sh sync tools fx` in an `env -i` environment
@@ -537,14 +539,20 @@ lands:
 
 What the current fixtures can and cannot drive unchanged:
 
-- `dotfiles/xsh-test.sh bridge-routes`, `bridge-worker`, `bridge-effects`,
-  `bridge-mcp` and the `fx-worker-test` / `fx-supervisors-test` fixtures all
-  use a fake `fx` installed at the scratch `$HOME/.local/bin/fx`, with the
-  copied checkout's policy digest rewritten to that fake script. They cannot
-  drive a real `xfx acp` binary unchanged because the binary path is hardcoded,
-  the SHA-256 pin is compiled into policy, `--version` must equal `0.0.21`,
-  writers require `hook trust --json` to exit 0, and the settings/hook/session
-  log conventions are FX-shaped. `tools/subagent-bridge/test/fx-acp-fixture.sh`
+- `dotfiles/xsh-test.sh bridge-routes`, `bridge-worker`, `bridge-effects` and
+  the `fx-worker-test` fixture all use a fake `fx` installed at the scratch
+  `$HOME/.local/bin/fx`, with the copied checkout's policy digest rewritten to
+  that fake script. They cannot drive a real `xfx acp` binary unchanged because
+  the binary path is hardcoded, the SHA-256 pin is compiled into policy,
+  `--version` must equal `0.0.21`, writers require `hook trust --json` to exit
+  0, and the settings/hook/session log conventions are FX-shaped.
+  `dotfiles/bridge-mcp-test.xsh` only installs `real`/`faked` checkouts and
+  replaces `cli.xsh`/`owner_effect.xsh` (no FX worker runs, no policy digest
+  rewrite). `dotfiles/fx-supervisors-test.xsh` runs the supervisors directly
+  with `tools/subagent-bridge/test/fx-acp-fixture.sh` as the job's
+  `executable` (no `bridge_checkout` install, no `.local/bin/fx`, no digest
+  rewrite), so its job-executable path can take another ACP binary subject to
+  the ACP version/pin checks. `tools/subagent-bridge/test/fx-acp-fixture.sh`
   is an ACP stand-in only (initialize/version `0.0.21`, session/new/resume,
   configOptions provider/model/effort, prompt/update/cancel modes); it can
   exercise the supervisor and is reused behind our fake `xfx`, but it does not
@@ -591,9 +599,12 @@ For D6 evidence sent from the isolated namespace to XD or committed here:
   session logs) stays private in the isolated namespace under `.work/tmp` and
   is not copied into XD or commits. XD fixtures should carry only the
   sanitized enum/int/opaque-id fixtures derived from this contract.
-- The fixture at `tools/xfx-adoption-d6/` is offline and writes only under its
-  namespace; its test asserts that the outer HOME, the source policy,
-  `harnesses.json` and production `.work/worker-bridge` are unchanged.
+- The fixture at `tools/xfx-adoption-d6/` runs under `.work/tmp` and writes
+  only there (its namespace plus `XSH_PREPARED_CACHE` under `.work/tmp`),
+  reading a warm caller XSH cache; its test uses one scratch directory per
+  case and removes it at exit, and asserts that the outer HOME, the source
+  policy, `harnesses.json` and the repository's production bridge state
+  directory derived from `git rev-parse --git-common-dir` are unchanged.
 
 ## 4. Recovery test matrix
 
@@ -619,7 +630,7 @@ Git; usr never resets or deletes a worktree or branch on cancel/recovery
 Until the principal approves D7, the incumbent remains untouched:
 
 - FX 0.0.21 pins in `tools/subagent-bridge/experiment/fx/pin.json`,
-  `tools/policy/policy_data.xsh:193` and `harnesses.json:1` are unchanged; no
+  `tools/policy/policy_data.xsh:193` (the `harnesses.json` switches are unchanged) are unchanged; no
   usr default route changed. The fixture copies the checkout and patches only
   its copy; all candidate state lives under the isolated namespace
   (`<namespace>/home/.local/state/xfx`, `<namespace>/home/.local/state/xd`,
@@ -629,7 +640,8 @@ Until the principal approves D7, the incumbent remains untouched:
   from `git --git-common-dir`, `tools/subagent-bridge/src/lane_git.xsh:112`),
   the lease identity hashes that worktree path
   (`tools/subagent-bridge/src/worktree_lease.xsh:11`), and HOME/state/cache
-  are namespace paths. Production journals and source files are explicitly
+  are namespace paths. The repository's production bridge state directory (from
+  `git rev-parse --git-common-dir`) and source files are explicitly
   fingerprinted unchanged before/after in the fixture and test.
 - Rollback is deleting the namespace (or stopping its processes and removing
   `.work/tmp/xfx-adoption-d6.*`); the incumbent scratch FX install, production

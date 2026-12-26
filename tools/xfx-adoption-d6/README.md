@@ -13,12 +13,16 @@ copied checkout's policy binary digest is pointed at that wrapper only inside
 the namespace. The fixture seeds the pinned XSH runtime from the caller's cache
 and does not use the network or provider credentials.
 
-`run.sh` prints one JSON summary and writes `summary.json` in the namespace.
-`test.sh` runs the XSH test: it checks the documented session-record fields,
-the full admission/settings/receipt record, lease release, candidate state
-layout, the cancel path, refusal of namespaces outside `.work/tmp`, and that
-the caller HOME, source checkout and production `.work/worker-bridge` journal
-are unchanged.
+`run.sh` prints one JSON summary and writes `summary.json` in the namespace
+(by default a fresh directory under `.work/tmp`; the test passes one scratch
+directory per case, removed at exit). `test.sh` runs the XSH test under
+`.work/tmp`, reading a warm caller XSH cache and sharing
+`XSH_PREPARED_CACHE` under `.work/tmp`: it checks the documented session-record
+fields, the full admission/settings/receipt record, lease release, candidate
+state layout, the cancel path, refusal of namespaces outside `.work/tmp`, and
+that the outer scratch HOME, the source policy and harnesses hashes, and the
+repository's production bridge state directory (from
+`git rev-parse --git-common-dir`) are unchanged.
 
 Requirements: run from the usr repository with `TMPDIR="$PWD/.work/tmp"` (the
 test wrapper sets it). The fixture requires `fx`, `fx-worker`, `opencode-go`

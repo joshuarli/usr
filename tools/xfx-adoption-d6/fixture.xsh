@@ -171,7 +171,8 @@ proc main() -> Result[Unit, Error] {
   return Err(failed(f"namespace must be beneath {base_real.display()}/")) when !ns.display().starts_with(base_real.display() + "/")
   if [entry.name for entry in fs.children(ns)?] != [] { return Err(failed("namespace must be an empty directory")) }
 
-  let production_journal = repo / ".work/worker-bridge"
+  let common = bridge_checkout.git(repo, ["rev-parse", "--path-format=absolute", "--git-common-dir"])?
+  let production_journal = fp"{common}".parent() / ".work/worker-bridge"
   let production_before = fingerprint(production_journal)?
   let policy_before = (repo / "tools/policy/policy_data.xsh").read_bytes()?.sha256().hex()
   let harnesses_before = (repo / "harnesses.json").read_bytes()?.sha256().hex()

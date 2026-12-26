@@ -72,6 +72,12 @@ proc run_fixture(scenario: Str, outer: Path, cache: Str, ns: Str = "") -> Result
   xsh_test.exec(words, source, overlay:, drop:)
 }
 
+proc production_state_dir(repo: Path) -> Result[Path, Error] {
+  let ran = xsh_test.exec(["git", "-C", repo.display(), "rev-parse", "--path-format=absolute", "--git-common-dir"], source)?
+  xsh_test.same_int(f"git common dir: {ran.err}", ran.code, 0)?
+  Ok(fp"{ran.out.trim()}".parent() / ".work/worker-bridge")
+}
+
 proc outer_home() -> Result[Path, Error] {
   let outer = temp / "outer-home"
   for directory in [outer / ".local/bin", outer / ".local/state/xfx", outer / ".local/state/xd", outer / ".cache/usr-xsh"] {
@@ -200,7 +206,7 @@ proc check_namespace(summary: Map[Any], outer: Path, outer_before: List[Str], pr
   let ns = fp"{at(summary, ["namespace"])}"
   let base = (source / ".work/tmp").resolve()?
   xsh_test.expect(at(summary, ["namespace"]).starts_with(base.display() + "/"), f"namespace {ns} is outside .work/tmp")?
-  xsh_test.same("production journal", fingerprint(source / ".work/worker-bridge")?.join("\n"), production_before.join("\n"))?
+  xsh_test.same("production journal", fingerprint(production_state_dir(source)?)?.join("\n"), production_before.join("\n"))?
   xsh_test.same("outer home", fingerprint(outer)?.join("\n"), outer_before.join("\n"))?
   xsh_test.expect(!(temp / "outer-called").exists()?, "the outer HOME fx command ran")?
   xsh_test.same("source policy", (source / "tools/policy/policy_data.xsh").read_bytes()?.sha256().hex(), policy_before)?
@@ -219,10 +225,12 @@ proc check_namespace(summary: Map[Any], outer: Path, outer_before: List[Str], pr
 proc end_turn(cache: Str) -> Result[Unit, Error] {
   let outer = outer_home()?
   let outer_before = fingerprint(outer)?
-  let production_before = fingerprint(source / ".work/worker-bridge")?
+  let production_before = fingerprint(production_state_dir(source)?)?
   let policy_before = (source / "tools/policy/policy_data.xsh").read_bytes()?.sha256().hex()
   let harnesses_before = (source / "harnesses.json").read_bytes()?.sha256().hex()
-  let ran = run_fixture("end-turn", outer, cache)?
+  let ns_path = temp / "ns-end-turn"
+  ns_path.mkdir(parents: true)?
+  let ran = run_fixture("end-turn", outer, cache, ns_path.display())?
   let summary = summary_of(ran, "end-turn")?
   xsh_test.same("scenario", at(summary, ["scenario"]), "end-turn")?
   xsh_test.same("state", at(summary, ["status"]), "succeeded")?
@@ -240,10 +248,12 @@ proc end_turn(cache: Str) -> Result[Unit, Error] {
 proc cancel_path(cache: Str) -> Result[Unit, Error] {
   let outer = outer_home()?
   let outer_before = fingerprint(outer)?
-  let production_before = fingerprint(source / ".work/worker-bridge")?
+  let production_before = fingerprint(production_state_dir(source)?)?
   let policy_before = (source / "tools/policy/policy_data.xsh").read_bytes()?.sha256().hex()
   let harnesses_before = (source / "harnesses.json").read_bytes()?.sha256().hex()
-  let ran = run_fixture("cancel", outer, cache)?
+  let ns_path = temp / "ns-cancel"
+  ns_path.mkdir(parents: true)?
+  let ran = run_fixture("cancel", outer, cache, ns_path.display())?
   let summary = summary_of(ran, "cancel")?
   xsh_test.same("scenario", at(summary, ["scenario"]), "cancel")?
   xsh_test.same("state", at(summary, ["status"]), "cancelled")?
