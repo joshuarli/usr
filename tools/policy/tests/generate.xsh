@@ -582,6 +582,7 @@ pure harness_text() -> List[HarnessText] {
     HarnessText(id: .Antigravity, pattern: rx"Antigravity"), HarnessText(id: .Copilot, pattern: rx"Copilot"),
     HarnessText(id: .Fx, pattern: rx"\bfx\b"), HarnessText(id: .Grok, pattern: rx"Grok Build"), HarnessText(id: .Muse, pattern: rx"Muse Code"),
     HarnessText(id: .DeepSeek, pattern: rx"DeepSeek (?:Harness|TUI)"), HarnessText(id: .OpenRouter, pattern: rx"OpenRouter terminal route"),
+    HarnessText(id: .Xfx, pattern: rx"XFX"),
   ]
 }
 
@@ -614,7 +615,7 @@ proc disabled_harness(f: Fixture) -> Result[Unit, Error] {
 proc recovery_sources(f: Fixture) -> Result[Unit, Error] {
   let outputs = render(f, data.policy_for(fixture.all_switches(false)))?
   let off = fixture.content(outputs, HISTORY)?
-  let unrecorded: List[data.Switch] = [.Copilot, .Grok, .OpenCodeGo, .OpenRouter]
+  let unrecorded: List[data.Switch] = [.Copilot, .Grok, .OpenCodeGo, .OpenRouter, .Xfx]
   for text in harness_text() {
     xsh_test.expect(text.id in unrecorded or text.pattern.matches(off), f"{text.id} history disappeared")?
   }

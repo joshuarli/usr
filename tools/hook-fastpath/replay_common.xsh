@@ -82,7 +82,7 @@ export const HOOK_CONFIGS: Map[Str] = {claude: "dotfiles/base/.claude/settings.j
 ## In-process extension sources per harness.
 export const IN_PROCESS: Map[List[Str]] = {pi: ["dotfiles/base/.pi/agent/extensions/git-execution-guard.js", "dotfiles/base/.pi/agent/extensions/shell-rule.js", "dotfiles/base/.pi/agent/extensions/disk-pressure.js", "dotfiles/base/.pi/agent/extensions/agent-mail.js"]}
 ## Harnesses with no hooks.
-export const NO_HOOKS = ["opencode", "opencode-go", "antigravity", "copilot", "fx", "fx-worker", "grok", "muse", "openrouter", "subagent-bridge", "vercel-token-pass"]
+export const NO_HOOKS = ["opencode", "opencode-go", "antigravity", "copilot", "fx", "fx-worker", "xfx", "grok", "muse", "openrouter", "subagent-bridge", "vercel-token-pass"]
 ## Codex config path relative to the repository root.
 export const CODEX_CONFIG = "dotfiles/base/.codex/config.toml"
 ## Standards directory relative to the repository root.

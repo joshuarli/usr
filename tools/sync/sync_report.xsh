@@ -106,7 +106,7 @@ export proc render(command: Str, host: Str, lines: List[TaskLine], show_all: Boo
   print f"{paint(f"sync {command}", "1", color)}  {host}"
   let versions = command in ["plan", "doctor"]
   let shown = [line for line in lines if show_all or line.state not in HIDDEN or
-               (versions and line.name in ["tool:claude", "tool:codex", "tool:opencode"])]
+               (versions and line.name in ["tool:claude", "tool:codex", "tool:opencode", "tool:xfx"])]
   for row in format_rows(shown, color) {
     print $row
   }

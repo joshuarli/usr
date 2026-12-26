@@ -16,5 +16,6 @@
   "muse": true,
   "deepseek": false,
   "openrouter": true,
-  "vercel-token-pass": true
+  "vercel-token-pass": true,
+  "xfx": false
 }
