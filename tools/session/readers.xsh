@@ -296,10 +296,10 @@ proc pi_matches(paths: List[Path], identifier: Str) -> List[Path] {
 
 ## Pi sessions are matched by their session record or file suffix.
 export proc pi(root: Path, identifier: Str) -> Result[transcript.Transcript, Error] {
-  let configured = environment_path("PI_CODING_AGENT_DIR", fp"{root}/.pi/agent")
-  let base = environment_path("PI_CODING_AGENT_SESSION_DIR", fp"{configured}/sessions")
+  let base = pi_store(root)
   var found = pi_matches(matches(base, f"**/*{identifier}*.jsonl")?, identifier)
   if found.is_empty() { found = pi_matches(matches(base, "**/*.jsonl")?, identifier) }
+
   let entry = one(found, "pi", identifier)?
   let read = read_jsonl(entry)?
   var first: Map[Any] = {}
@@ -963,8 +963,8 @@ proc codex_latest(root: Path) -> Result[List[Latest], Error] {
 }
 
 proc pi_latest(root: Path) -> Result[List[Latest], Error] {
-  let configured = environment_path("PI_CODING_AGENT_DIR", fp"{root}/.pi/agent")
-  let base = environment_path("PI_CODING_AGENT_SESSION_DIR", fp"{configured}/sessions")
+  let base = pi_store(root)
+
   var rows: List[Latest] = []
   for entry in matches(base, "**/*.jsonl")? {
     if !is_file(entry) { continue }
@@ -1191,4 +1191,27 @@ export proc read(harness: transcript.Harness, root: Path, identifier: Str) -> Re
     transcript.Xfx => observe.read(root, identifier)
     transcript.Xd => Err(failed("xd tasks are read through the task view, not the session reader"))
   }
+}
+
+## The Pi header fields of one session file.
+export type PiHeader = {session: Bool, id: Str?, workspace: Str?, parent: Str?}
+
+## The Pi session store resolved from the home directory and environment overrides.
+export proc pi_store(root: Path) -> Path {
+  let configured = environment_path("PI_CODING_AGENT_DIR", fp"{root}/.pi/agent")
+  environment_path("PI_CODING_AGENT_SESSION_DIR", fp"{configured}/sessions")
+}
+
+## The Pi session header of one transcript file, or the filename suffix when no session record leads it.
+export proc pi_header(entry: Path) -> Result[PiHeader, Error] {
+  let pieces = stem(entry).split("_")
+  let fallback = pieces[pieces.len() - 1]
+  if let record = first_record(entry) {
+    if view.text_member(record, "type") == "session" {
+      let identifier = either(nonempty(view.text_member(record, "id")), fallback)
+      return Ok(PiHeader(session: true, id: identifier, workspace: view.string(record.get("cwd") ?? null),
+                        parent: view.string(record.get("parentSession") ?? null)))
+    }
+  }
+  Ok(PiHeader(session: false, id: fallback, workspace: null, parent: null))
 }

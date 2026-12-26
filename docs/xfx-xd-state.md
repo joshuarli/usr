@@ -60,7 +60,7 @@ checkpoint, transcript, blob or log files, and never opens XD SQLite files:
   `session.observe/v1` document in the canonical and legacy stores, keeps the
   selected sessions as structured records and feeds them to the filter in one
   batch; memory follows the whole store plus the selected copies, unlike the
-  line-at-a-time Claude and Codex scan. The window compares the latest recorded
+  line-at-a-time Claude, Codex and Pi scan. The window compares the latest recorded
   timestamp in each document. `--match` is refused because a document is not a
   raw line stream. Filters can traverse `.entries`, `.usage`, `.tool_calls`,
   `.skills`, `.lifecycle` and `.xd`.
@@ -75,7 +75,7 @@ checkpoint, transcript, blob or log files, and never opens XD SQLite files:
   window. The current XFX emitter reports per-turn totals in `usage` (with
   `request_id`, reasoning and cache fields null and listed in `unknown`); each
   emitted row is still counted once. This is the JSON observation record path,
-  not a raw XFX stream parser.
+  not a raw XFX stream parser. Unresolved xd effects in `doubt` or `unknown` state are listed in `unresolved_effects` regardless of the window until resolved.
 - `handoff xfx <ID>` renders the existing redacted Markdown draft from the
   structured record, labeling script-origin and uncommitted entries.
 - `inspect xd <TASK-ID>` invokes `xd.xsh observe <store> --jsonl` in the
@@ -85,7 +85,7 @@ checkpoint, transcript, blob or log files, and never opens XD SQLite files:
   content). It neither opens the database nor starts an owner.
 - `inspect fx`, `inspect pi`, `inspect codex` and their handoff, scan/cost
   historical paths remain available for pre-migration history and after
-  uninstall. They never require FX, Pi or Codex to run.
+  uninstall; Pi JSONL is read by inspect, latest, handoff, scan and cost, and they never require FX, Pi or Codex to run.
 
 The producer command must be on `PATH` as `xfx`; the XD JSON-line interface is
 `xd.xsh`. A missing executable, a missing store and an unreadable store exit
@@ -192,43 +192,43 @@ disappear. No fixture performs a migration because none is implemented yet.
 
 ## Backup and restore
 
-Stop XFX writers and XD owners before taking a backup, or accept that an
-automatic backup is a crash-consistent snapshot:
+Stop XFX writers and XD owners before taking a backup, or accept that an automatic backup is a crash-consistent snapshot:
 
 - XFX: copy `$XFX_STATE_HOME/sessions/v2` (and optionally the rebuildable
   `index.sqlite`) to a private backup location, preserving modes and the
   32-hex directory names. A backup taken while a writer is active can contain
   a `request.json` or `effect-<turn>-<key>.json`; treat it as suspect.
-- XD: `xd.xsh backup interactive <file>` (or `fleet`) copies the store into a
-  new file safely while leaving the original in place. The canonical stores
-  are `xd.xsh path interactive` and `xd.xsh path fleet` under the state home.
+- XD: `xd.xsh backup interactive <file>` (or `fleet`) uses `VACUUM INTO` a mode 0600
+  `<file>.partial`, sets `restored=1` in the copy, syncs and renames it to `<file>`,
+  refusing an existing `<file>` or `<file>.partial`; the source stays unmodified.
+  The canonical stores are `xd.xsh path interactive`/`fleet`; `xd.xsh check` verifies.
 
 Restore never overwrites an existing canonical store:
 
 - Restore XFX sessions into an empty `$XFX_STATE_HOME/sessions/v2` or a new
   scratch state home, then verify session IDs and digests before moving the
   restored state into place.
-- Restore XD with a new file, then open it as the canonical store only when the
-  original is no longer running. A restored XD store carries its restored flag:
-  in-flight and pending effects are classified in doubt/unknown and wait for
-  `xd.xsh unresolved` / `resolve`; never run the original and restored copies
-  of the same XD store at the same time.
+- XD has no restore-into command: a restored store is opened as the canonical
+  store only when the original is no longer running. Its first open bumps the
+  generation to `max(generation+1, wall-clock ms)`, sets `restored=2` and puts
+  pending, in-flight and new effects in `doubt`; effects already `unknown` stay
+  `unknown` and wait for `xd.xsh resolve`. Signals after the backup are not in the
+  copy; never run the original and restored copies at the same time.
 - On restore, any XFX session carrying an `effect-<turn>-<key>.json` record, or
   referenced by an unresolved XD effect or live task, is unresolved evidence in
   doubt. `cleanup-sessions` refuses to delete it, and the readers expose its
   lifecycle, committed/uncommitted entries and effect records rather than
   claiming a restore was clean.
 
-No automated backup/restore test exists yet; backup and restore are operator
-procedures on the boundary above. `dotfiles/cleanup-sessions-test.xsh` and
-`tools/session/tests/test.xsh` cover the retention side in scratch homes:
-active writer locks, `effect-<turn>-<key>.json` records, live/unresolved XD
-references and unverifiable XD stores retain expired sessions
-(`xfx-retains-active-lock-and-inflight-effects`,
-`xfx-retains-sessions-referenced-by-xd`,
-`xfx-retains-when-xd-store-is-not-regular`). The readers expose lifecycle
-events, committed flags and the XD `xd` array with effect states; they do not
-read XFX `effect-*.json` files directly.
+`tools/session/tests/test.xsh` (`xd-backup-restore-preserves-state-and-classifies-doubt`)
+runs the procedure in scratch homes with the landed XD CLI surface (xd `main`
+`22c99917`): it copies XFX sessions, runs `xd.xsh backup`, refuses existing backup
+targets and canonical-store overwrites, opens the backup as the restored store,
+and proves generation bump, doubt classification, unknown retention, post-backup
+signal exclusion, restore digests, check/path, and `cleanup-sessions` retention of
+effect-carrying, XD-referenced and live-task sessions with no silent data loss.
+The readers expose lifecycle events, committed flags and the XD `xd` array with
+effect states; they do not read XFX `effect-*.json` files directly.
 
 ## Retention and refusal rules
 
@@ -272,3 +272,27 @@ readers, and `handoff` still renders their drafts. The XFX observation reader
 can also read a session whose provenance is `legacy`; `provenance` and
 `store_root` identify that the records came from the FX-compatible store. No
 migration or cleanup step removes those stores.
+
+## Uncertain effect accounting and operator resolve
+
+`cost xfx` lists every embedded xd effect whose state is `doubt` or `unknown` in
+`unresolved_effects` (JSON) and a trailing text block, from every session in the
+store regardless of the time window, until an operator resolves or reconciles
+it; settled `applied`, `rejected`, `not_applied` and `resolved` effects, and
+ordinary `pending` effects, are excluded. `unknown` stays explicit in the
+reported state and note. `inspect xd` and `inspect xfx --json` expose the same
+effect rows read-only; usr never writes an XD store and executes only `xd.xsh`
+read commands (`observe`, `list`, `unresolved`).
+
+Recovery is XD-owned: `xd.xsh resolve <store> <task> <number> applied <json>`
+records `applied` with the result, `rejected <note>` records `rejected` with
+the note, and `not-applied <note>` returns the effect to `pending` retry with
+`attempts` incremented and the note recorded. Only `unknown` effects resolve;
+`doubt` is refused, and `not-applied` retries are bounded at 100 attempts per
+effect (an `applied` or `rejected` outcome still settles the effect). The
+effect row is the audit record (`state`, `resolution`, `note`, `attempts`,
+`result`, `payload`). `tools/session/tests/test.xsh`
+(`xd-unresolved-effects-stay-in-cost-and-resolve-audited`) proves the usr cost
+and read-only audit views, doubt refusal, applied and not-applied outcomes,
+audit fields and the attempt bound against the landed XD CLI contract at xd
+`main` `22c99917`; the usr readers and tests never open an XD SQLite store.
