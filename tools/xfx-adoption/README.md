@@ -1,6 +1,6 @@
 # xfx-adoption
 
-A0 inventory checks for the XFX + XD adoption and harness retirement campaign. The checker validates the frozen corpus and its inventory document; it does not install or run any harness, touch host state, or change production defaults.
+A0 inventory checks and the A4 retirement qualification runner for the XFX + XD adoption and harness retirement campaign. The checkers validate the frozen corpus, its inventory document and the per-item retirement evidence table; they do not install or run any harness, touch host state, run live providers, record principal approval, or change production defaults.
 
 ## Check
 
@@ -16,10 +16,34 @@ TMPDIR="$PWD/.work/tmp" sh tools/xfx-adoption/tests/test.sh inventory
 
 The test group runs the check against the real repository and against mutated scratch copies that must fail for schema, count, missing row, replacement, slice, missing path, out-of-bounds line, backwards range, duplicate row, non-required consumer or gate, unbalanced backticks, malformed citation, and dot-segment escape.
 
+## Qualify
+
+```sh
+TMPDIR="$PWD/.work/tmp" sh tools/xfx-adoption/tests/test.sh qualify
+TMPDIR="$PWD/.work/tmp" sh tools/xfx-adoption/tests/test.sh qualify --status
+TMPDIR="$PWD/.work/tmp" sh tools/xfx-adoption/tests/test.sh qualify --evidence PATH
+```
+
+`qualify.xsh` reads `docs/xfx-xd-retirement-corpus.json` and the A4 evidence table [docs/verification/xfx-xd-retirement-2026-12-26.md](../../docs/verification/xfx-xd-retirement-2026-12-26.md). Each row has `ID`, `Status`, `Evidence`, `Date` and `Notes`. It:
+
+- Requires one row for every required corpus consumer (`pass`, `fail`, `pending`, `blocked` or `owner-decision`) and every gate `G1`-`G9` (also `deferred` for `G8`), rejects duplicate or unknown rows, and fails on missing rows.
+- Prints one line per required corpus item (`PASS FX-01 ...`, `PENDING PI-13 ...`, `MISSING ...`, `INVALID ...`), then reports counts and the exact pending count (`pending: N of 105 required items not pass`).
+- Requires evidence and a `YYYY-MM-DD` date on every `pass` row; gate `G2` `pass` also requires a dated `live-check` record. Backticked `path:line` citations in the evidence document must resolve within file bounds.
+- Exits `0` only when all 105 required items pass, gates `G1`-`G5` and `G9` pass, gates `G6` and `G7` pass with recorded principal approval, and gate `G8` is `deferred`.
+- Exits `3` with `pending principal decision` when every item and other gate is satisfied but `G6` or `G7` is `owner-decision`; exits `1` for incomplete or invalid evidence; exits `2` for usage errors.
+
+`--status` prints counts per status, counts per slice group (`FX`, `PI`, `CX`, `CG`, `OB`, `XD`, `SY`) and the gate table instead of the per-item lines; it uses the same exit status. `--evidence PATH` and `--corpus PATH` override the default repository-relative paths.
+
+`test_qualify.xsh` runs synthetic fixtures (all-pass exits 0; missing row, invalid status, pass without evidence, missing gate row, `G2` without a live record, `G8` not deferred, missing or out-of-bounds citation and duplicate row fail; `G6`/`G7` owner-decision exits 3 with the pending-principal message; `--status` reports counts and gate table) and then runs the real evidence qualification, exiting with its status. `--tests-only` runs only the synthetic tests; `--evidence`, `--corpus` and `--status` are forwarded to the real evidence check. On the current evidence table the real qualification prints `pending: 104 of 105 required items not pass` (PI-24 has merged A0 inventory evidence) and exits 1; the runner is the acceptance harness for the future A4 qualification, not a pass today.
+
 ## Files
 
-- [inventory.xsh](inventory.xsh): checker, invoked directly as `inventory.xsh ROOT [CORPUS] [DOC]` on the pinned XSH runtime.
-- [tests/test.sh](tests/test.sh) and [tests/test_inventory.xsh](tests/test_inventory.xsh): `inventory` test group.
+- [inventory.xsh](inventory.xsh): inventory checker, invoked directly as `inventory.xsh ROOT [CORPUS] [DOC]` on the pinned XSH runtime.
+- [qualify.xsh](qualify.xsh): qualification runner, invoked directly as `qualify.xsh ROOT [--status] [--evidence PATH] [--corpus PATH]` on the pinned XSH runtime.
+- [tests/test.sh](tests/test.sh): runner for the `inventory` and `qualify` test groups.
+- [tests/test_inventory.xsh](tests/test_inventory.xsh): `inventory` test group.
+- [tests/test_qualify.xsh](tests/test_qualify.xsh): `qualify` synthetic test group and real evidence check.
 - [Inventory document](../../docs/verification/xfx-xd-inventory-2026-12-26.md): frozen consumer inventory and 105-row corpus mapping.
+- [Retirement evidence table](../../docs/verification/xfx-xd-retirement-2026-12-26.md): 105 consumer rows and 9 gate rows.
 
-The check is registered as the `xfx-adoption` row in `tools/checks/check_registry.xsh`.
+The inventory check is registered as the `xfx-adoption` row in `tools/checks/check_registry.xsh`.
