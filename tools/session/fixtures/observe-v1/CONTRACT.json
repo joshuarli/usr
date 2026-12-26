@@ -1,0 +1,11 @@
+{
+  "schema": "session.observe/v1",
+  "version": 1,
+  "producer": "https://github.com/laputa-systems/xfx",
+  "contract_revision": "e81fe44705354581b728f1200842a11e1a6f1c9b",
+  "contract_path": "docs/session-observation.md",
+  "frozen": "2026-12-26",
+  "contract_doc_revision": "64387399298d65823769bf1555e1fda228242666",
+  "xd_revision": "e9fcb1e",
+  "fixtures": "session.observe/v1"
+}

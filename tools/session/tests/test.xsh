@@ -7,11 +7,13 @@ error TestError = Failed(message: Str)
 type Run = {code: Int, out: Str, err: Str}
 
 const UNSET = ["-u", "CLAUDE_CONFIG_DIR", "-u", "CODEX_HOME", "-u", "PI_CODING_AGENT_SESSION_DIR", "-u", "PI_CODING_AGENT_DIR",
-               "-u", "XDG_DATA_HOME", "-u", "ANTIGRAVITY_HOME", "-u", "DEVIN_SESSIONS_DIR", "-u", "FX_HOME"]
+               "-u", "XDG_DATA_HOME", "-u", "ANTIGRAVITY_HOME", "-u", "DEVIN_SESSIONS_DIR", "-u", "FX_HOME",
+               "-u", "XFX_STATE_HOME", "-u", "XD_STATE_HOME", "-u", "XDG_STATE_HOME", "-u", "XFX_XD_DIR"]
 
 let source = Path(args[0])
 let launcher = fp"{source}/dotfiles/base/.local/bin/session-inspect"
 let fixtures = fp"{source}/tools/session/tests/fixtures"
+let golden = fp"{source}/tools/session/fixtures"
 let scratch = fs.tempdir()?
 defer { scratch.close()? }
 let temp = scratch.host_path()?
@@ -32,11 +34,82 @@ proc jsonl(file: Path, lines: List[Str]) -> Result[Unit, Error] {
   file.write(lines.join(separator: "\n") + "\n")
 }
 
-proc tool(home: Path, words: List[Str], with_home: Bool = true) -> Result[Run, Error] {
+proc tool(home: Path, words: List[Str], with_home: Bool = true, overlay: Map[Str] = {}) -> Result[Run, Error] {
   let home_words = if with_home { ["--home", home.display()] } else { [] }
+  let extra = [f"{key}={value}" for {key, value} in overlay]
   # The one test of the budget sets this too; the others must not wait for the host's free memory.
-  let ran = run.capture --text env @UNSET HOME=$home USR_ADMISSION=off sh $launcher @words @home_words
+  let ran = run.capture --text env @UNSET HOME=$home USR_ADMISSION=off @extra sh $launcher @words @home_words
   Ok(Run(code: ran.status.exit_code()?, out: ran.stdout, err: ran.stderr))
+}
+
+proc write_script(location: Path, text: Str) -> Result[Unit, Error] {
+  location.parent().mkdir(true)?
+  location.write(text, mode: 0o755)?
+  Ok()
+}
+
+proc fixture_bin(home: Path, name: Str, text: Str, source_dir: Path) -> Result[Map[Str], Error] {
+  let bin = fp"{home}/fake-bin"
+  write_script(fp"{bin}/{name}", text.replace("@SOURCE@", with: source_dir.display()))?
+  Ok({PATH: f"{bin.display()}:{env.get_or("PATH", "")?}"})
+}
+
+const XFX_SCRIPT = """#!/bin/sh
+id=""
+xd=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --session) shift; id="$1" ;;
+    --xd-store) shift; xd="$1" ;;
+  esac
+  shift
+done
+file="@SOURCE@/$id.json"
+if [ ! -f "$file" ]; then
+  printf 'session not found: %s\\n' "$id" >&2
+  exit 1
+fi
+cat "$file"
+"""
+
+const XD_SCRIPT = """#!/bin/sh
+if [ "$1" != "observe" ]; then
+  printf 'unsupported fake xd command\\n' >&2
+  exit 2
+fi
+cat "@SOURCE@/observe.jsonl"
+"""
+
+proc fake_stores(home: Path) -> Result[Map[Str], Error] {
+  let source_dir = fp"{home}/observation-fixtures"
+  source_dir.mkdir(true)?
+  let env_words = fixture_bin(home, "xfx", XFX_SCRIPT, source_dir)?
+  let _ = fixture_bin(home, "xd.xsh", XD_SCRIPT, source_dir)?
+  Ok(env_words)
+}
+
+proc load_fixture(name: Str) -> Result[Str, Error] {
+  fp"{golden}/observe-v1/{name}.json".read_text()
+}
+
+proc install_fixture(home: Path, session_id: Str, name: Str) -> Result[Unit, Error] {
+  let text = load_fixture(name)?
+  fp"{home}/observation-fixtures/{session_id}.json".write(text)?
+  Ok()
+}
+
+proc install_document(home: Path, session_id: Str, document: Str) -> Result[Unit, Error] {
+  fp"{home}/observation-fixtures/{session_id}.json".write(document)?
+  Ok()
+}
+
+proc state_session(home: Path, session_id: Str) -> Result[Unit, Error] {
+  fp"{home}/.local/state/xfx/sessions/v2/{session_id}".mkdir(true)?
+  Ok()
+}
+
+proc document_with_id(text: Str, old_id: Str, new_id: Str) -> Str {
+  text.replace(old_id, with: new_id)
 }
 
 proc inspect(home: Path, agent: Str, identifier: Str) -> Result[Any, Error] {
@@ -658,6 +731,363 @@ proc help_and_version_carry_the_owned_footer() -> Result[Unit, Error] {
   expect(usage.code == 2 and "the following arguments are required: agent, session_id" in usage.err, f"usage: {usage.code} {usage.err}")
 }
 
+proc xfx_tool(home: Path, env_words: Map[Str], words: List[Str]) -> Result[Run, Error] {
+  tool(home, words, overlay: env_words)
+}
+
+proc xfx_inspect(home: Path, env_words: Map[Str], identifier: Str) -> Result[Any, Error] {
+  let ran = xfx_tool(home, env_words, ["inspect", "xfx", identifier, "--json"])?
+  expect(ran.code == 0, f"inspect xfx {identifier}: exit {ran.code}: {ran.err}")?
+  json.decode(ran.out)
+}
+
+proc xfx_fixtures_validate_and_normalize() -> Result[Unit, Error] {
+  let home = fresh("xfx-fixtures")?
+  let env_words = fake_stores(home)?
+  let fixtures_list = [
+    {name: "positive", id: "a1b2c3d4e5f60718293a4b5c6d7e8f90"},
+    {name: "truncated", id: "b2c3d4e5f60718293a4b5c6d7e8f90a1"},
+    {name: "unknown-values", id: "c3d4e5f60718293a4b5c6d7e8f90a1b2"},
+    {name: "aborted", id: "d4e5f60718293a4b5c6d7e8f90a1b2c3"},
+    {name: "permissions", id: "e5f60718293a4b5c6d7e8f90a1b2c3d4"},
+    {name: "code-mode", id: "f60718293a4b5c6d7e8f90a1b2c3d4e5"},
+    {name: "xd-waiting-unknown-effect", id: "0718293a4b5c6d7e8f90a1b2c3d4e5f6"},
+    {name: "legacy-provenance", id: "18293a4b5c6d7e8f90a1b2c3d4e5f607"}
+  ]
+  for entry in fixtures_list { install_fixture(home, entry.id, entry.name)? }
+
+  let positive = xfx_inspect(home, env_words, "a1b2c3d4e5f60718293a4b5c6d7e8f90") ?
+  expect(view.text_member(positive, "harness") == "xfx", "xfx harness")?
+  expect(view.text_member(view.member(positive, "session"), "provenance") == "xfx", "xfx provenance")?
+  expect(view.text_member(view.member(positive, "session"), "workspace") == "/repo", "xfx workspace")?
+  expect(kinds(positive) == ["message", "message", "tool_call", "tool_result"], "xfx kinds " + kinds(positive).join(separator: ","))?
+  expect(view.elements(view.member(positive, "usage")).len() == 2, "xfx usage rows")?
+  expect(view.elements(view.member(positive, "tool_calls")).len() == 1, "xfx tool call rows")?
+  let permission = view.member(view.elements(view.member(positive, "tool_calls"))[0], "permission")
+  expect(view.text_member(permission, "decision") == "allow" and view.text_member(permission, "outcome") == "allowed", "xfx permission")?
+  expect(view.elements(view.member(positive, "skills")).len() == 1 and view.elements(view.member(positive, "lifecycle")).len() == 1, "xfx skills and lifecycle")?
+  expect(view.elements(view.member(positive, "xd")).is_empty(), "xfx xd empty")?
+  let first_event = events_of(positive)[0]
+  expect(view.text_member(first_event, "timestamp") == "2026-12-26T10:00:01Z", "xfx event timestamp " + (view.text_member(first_event, "timestamp") ?? "null"))?
+  expect(view.text_member(view.member(positive, "session"), "updated_at") == "2026-12-26T10:05:00Z",
+         "xfx session updated_at " + (view.text_member(view.member(positive, "session"), "updated_at") ?? "null"))?
+
+  let truncated = xfx_inspect(home, env_words, "b2c3d4e5f60718293a4b5c6d7e8f90a1") ?
+  let truncated_events = events_of(truncated)
+  expect(view.is_true(view.member(truncated_events[1], "truncated")), "truncated flag")?
+  expect(view.text_member(view.member(truncated, "session"), "worktree") == "/repo/.work/wt/truncated", "worktree")?
+  let truncated_unknowns = [view.string(item) ?? "" for item in view.elements(view.member(truncated, "unknowns"))]
+  expect("1 entries carry only a text digest" in truncated_unknowns, "digest-only unknown: " + truncated_unknowns.join(separator: "; "))?
+
+  let unknown = xfx_inspect(home, env_words, "c3d4e5f60718293a4b5c6d7e8f90a1b2") ?
+  let unknown_usage = view.elements(view.member(unknown, "usage"))[0]
+  expect(view.member(unknown_usage, "input_tokens") == null and view.member(unknown_usage, "cache_read_tokens") == null, "unknown tokens stay null")?
+  let unknown_unknowns = [view.string(item) ?? "" for item in view.elements(view.member(unknown, "unknowns"))]
+  expect("workspace not recorded" in unknown_unknowns, "unknown workspace")?
+  expect("1 model requests carry unknown fields" in unknown_unknowns, "unknown usage note: " + unknown_unknowns.join(separator: "; "))?
+  expect(view.elements(view.member(unknown, "tool_calls"))[0].require(Map[Any])?.get("permission")?.require(Map[Any])?.get("outcome")? == "pending", "pending ask")?
+
+  let aborted = xfx_inspect(home, env_words, "d4e5f60718293a4b5c6d7e8f90a1b2c3") ?
+  let aborted_events = events_of(aborted)
+  let uncommitted = [item for item in aborted_events if view.member(item, "committed") == false]
+  expect(uncommitted.len() == 2, f"uncommitted entries: {uncommitted.len()}")?
+  let aborted_usage = view.elements(view.member(aborted, "usage"))
+  let purposes = [view.text_member(item, "purpose") ?? "" for item in aborted_usage]
+  expect(purposes == ["primary", "auxiliary", "compaction", "aborted", "interrupted"], "purposes " + purposes.join(separator: ","))?
+  expect(view.text_member(view.member(aborted, "lineage"), "resumed_from") == "ffffffffffffffffffffffffffffffff", "resumed_from")?
+
+  let permissions = xfx_inspect(home, env_words, "e5f60718293a4b5c6d7e8f90a1b2c3d4") ?
+  let decisions = [view.text_member(view.member(item, "permission"), "decision") ?? "" for item in view.elements(view.member(permissions, "tool_calls"))]
+  let outcomes = [view.text_member(view.member(item, "permission"), "outcome") ?? "" for item in view.elements(view.member(permissions, "tool_calls"))]
+  expect(decisions == ["allow", "deny", "ask", "ask", "guard_reject", "stop"], "decisions " + decisions.join(separator: ","))?
+  expect(outcomes == ["allowed", "denied", "allowed", "pending", "denied", "stopped"], "outcomes " + outcomes.join(separator: ","))?
+
+  let code_mode = xfx_inspect(home, env_words, "f60718293a4b5c6d7e8f90a1b2c3d4e5") ?
+  let mode_events = events_of(code_mode)
+  expect(view.text_member(mode_events[2], "origin") == "script", "script origin")?
+  let skills = view.elements(view.member(code_mode, "skills"))
+  expect(skills.len() == 3 and view.integer(view.member(skills[2], "waits")) == 2, "code mode waits")?
+
+  let waiting = xfx_inspect(home, env_words, "0718293a4b5c6d7e8f90a1b2c3d4e5f6") ?
+  let tasks = view.elements(view.member(waiting, "xd"))
+  expect(tasks.len() == 2 and view.text_member(tasks[0], "task_id") == "task-wait-1", "embedded xd")?
+  let waiting_state = view.member(tasks[0], "waiting")
+  expect(view.text_member(waiting_state, "signals") == null and view.elements(view.member(waiting_state, "signals")).len() == 1, "waiting signals")?
+  let states = [view.text_member(item, "state") ?? "" for item in view.elements(view.member(tasks[0], "effects"))]
+  expect(states == ["applied", "unknown", "doubt", "resolved"], "effect states " + states.join(separator: ","))?
+
+  let legacy = xfx_inspect(home, env_words, "18293a4b5c6d7e8f90a1b2c3d4e5f607") ?
+  expect(view.text_member(view.member(legacy, "session"), "provenance") == "legacy", "legacy provenance")?
+  expect(view.text_member(view.member(legacy, "session"), "store_root") == "/home/me/.fx", "legacy store root")?
+  Ok()
+}
+
+proc xfx_seconds_fallback_and_missing_store() -> Result[Unit, Error] {
+  let home = fresh("xfx-seconds")?
+  let env_words = fake_stores(home)?
+  let session_id = "31415926535897932384626433832795"
+  let seconds_doc = r"""{"schema":"session.observe/v1","version":1,"session":{"id":"@ID@","store_root":"/state","provenance":"xfx","workspace":{"cwd":"/repo","worktree":null},"lineage":{"parent_id":null,"relation":null,"resumed_from":null},"producer":{"harness":"xfx","version":"0.0.21"},"created_at":null,"updated_at":1798287000},"entries":[],"usage":[{"request_id":"r-1","model":"m","effort":"low","purpose":"primary","turn_id":1,"timestamp":null,"input_tokens":10,"output_tokens":2,"reasoning_tokens":null,"cache_read_tokens":null,"cache_write_tokens":null,"cache_epoch":null,"status":"completed","unknown":["reasoning_tokens","cache_read_tokens","cache_write_tokens"]}],"tool_calls":[],"skills":[],"lifecycle":[],"xd":[],"xd_error":null}""".replace("@ID@", with: session_id)
+  install_document(home, session_id, seconds_doc)?
+  state_session(home, session_id)?
+  let window = ["--since", "2026-12-26T09:00:00Z", "--until", "2026-12-26T13:00:00Z"]
+  let cost_run = tool(home, ["cost", "xfx", @window, "--json"], overlay: env_words)?
+  expect(cost_run.code == 0, f"seconds cost: {cost_run.code} {cost_run.err}")?
+  let report = json.decode(cost_run.out)?
+  expect(view.integer(view.member(report, "session_timestamp_fallback_calls")) == 1 and
+         view.integer(view.member(report, "unknown_timestamp_calls")) == 0, "seconds fallback: " + cost_run.out)?
+  let models = view.elements(view.member(report, "models"))
+  expect(models.len() == 1 and view.integer(view.member(view.member(models[0], "totals"), "calls")) == 1, "seconds model: " + cost_run.out)?
+  let scan_run = tool(home, ["scan", "xfx", @window, ".session.id"], overlay: env_words)?
+  expect(scan_run.code == 0 and scan_run.out.trim() == session_id, f"seconds scan: {scan_run.code} {scan_run.out} {scan_run.err}")?
+
+  let bare = fresh("xfx-bare")?
+  let missing_scan = tool(bare, ["scan", "xfx", "--since", "2026-12-26T09:00:00Z", ".session.id"])?
+  expect(missing_scan.code == 1 and "no XFX session store" in missing_scan.err, f"missing scan: {missing_scan.code} {missing_scan.err}")?
+  let missing_cost = tool(bare, ["cost", "xfx", "--since", "2026-12-26T09:00:00Z", "--json"])?
+  expect(missing_cost.code == 1 and "no XFX session store" in missing_cost.err, f"missing cost: {missing_cost.code} {missing_cost.err}")?
+  fp"{bare}/.local/state/xfx/sessions".mkdir(true)?
+  fp"{bare}/.local/state/xfx/sessions/v2".write("not a directory\n")?
+  let unreadable = tool(bare, ["scan", "xfx", "--since", "2026-12-26T09:00:00Z", ".session.id"])?
+  expect(unreadable.code == 1 and "no XFX session store" in unreadable.err, f"unreadable scan: {unreadable.code} {unreadable.err}")?
+  Ok()
+}
+
+proc xfx_errors_and_version_mismatch() -> Result[Unit, Error] {
+  let home = fresh("xfx-errors")?
+  let env_words = fake_stores(home)?
+  let positive = load_fixture("positive")?
+  let mismatched = positive.replace("a1b2c3d4e5f60718293a4b5c6d7e8f90", with: "other")
+  install_document(home, "mismatch", mismatched)?
+  install_fixture(home, "293a4b5c6d7e8f90a1b2c3d4e5f60718", "version-mismatch")?
+  fp"{home}/observation-fixtures/malformed.json".write(r"""{"schema": "session.observe/v1", "version": 1}""")?
+  let missing = xfx_tool(home, env_words, ["inspect", "xfx", "missing"])?
+  expect(missing.code == 1 and "session not found" in missing.err, f"missing: {missing.code} {missing.err}")?
+  let version = xfx_tool(home, env_words, ["inspect", "xfx", "293a4b5c6d7e8f90a1b2c3d4e5f60718"])?
+  expect(version.code == 1 and "unsupported session observation schema" in version.err, f"version: {version.code} {version.err}")?
+  let mismatch = xfx_tool(home, env_words, ["inspect", "xfx", "mismatch"])?
+  expect(mismatch.code == 1 and "xfx observation records other, not mismatch" in mismatch.err, f"mismatch: {mismatch.code} {mismatch.err}")?
+  let malformed = xfx_tool(home, env_words, ["inspect", "xfx", "malformed"])?
+  expect(malformed.code == 1 and "missing field" in malformed.err, f"malformed: {malformed.code} {malformed.err}")?
+  let bad_id = xfx_tool(home, env_words, ["inspect", "xfx", "../bad"])?
+  expect(bad_id.code == 2 and "invalid session ID" in bad_id.err, f"bad id: {bad_id.code} {bad_id.err}")?
+  let no_exec_home = fresh("xfx-no-exec")?
+  let no_exec = tool(no_exec_home, ["inspect", "xfx", "missing"], overlay: {PATH: "/usr/bin:/bin"})?
+  expect(no_exec.code == 1 and "xfx executable not found on PATH" in no_exec.err, f"no xfx: {no_exec.code} {no_exec.err}")?
+  Ok()
+}
+
+proc xfx_latest_handoff_and_state_home() -> Result[Unit, Error] {
+  let home = fresh("xfx-latest")?
+  let repo = fresh("xfx-latest-repo")?
+  let env_words = fake_stores(home)?
+  let positive = load_fixture("positive")?
+  let aborted = load_fixture("aborted")?
+  let code_mode = load_fixture("code-mode")?
+  let newer = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  let newest = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  let child = "cccccccccccccccccccccccccccccccc"
+  let custom = "dddddddddddddddddddddddddddddddd"
+  let repo_text = repo.display()
+  let older_doc = positive.replace("a1b2c3d4e5f60718293a4b5c6d7e8f90", with: newer).replace("/repo", with: repo_text)
+  let newer_doc = aborted.replace("d4e5f60718293a4b5c6d7e8f90a1b2c3", with: newest).replace("/repo", with: repo_text)
+  let child_doc = code_mode.replace("f60718293a4b5c6d7e8f90a1b2c3d4e5", with: child).replace("/repo", with: repo_text)
+    .replace("\"relation\": null", with: "\"relation\": \"subagent\"")
+    .replace("\"parent_id\": null", with: "\"parent_id\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"")
+  let custom_doc = positive.replace("a1b2c3d4e5f60718293a4b5c6d7e8f90", with: custom).replace("/repo", with: repo_text)
+  install_document(home, newer, older_doc)?
+  install_document(home, newest, newer_doc)?
+  install_document(home, child, child_doc)?
+  install_document(home, custom, custom_doc)?
+  for id in [newer, newest, child] { state_session(home, id)? }
+  let latest = xfx_tool(home, env_words, ["inspect", "xfx", "latest", "--dir", repo_text, "--json"])?
+  expect(latest.code == 0, f"xfx latest: {latest.code} {latest.err}")?
+  expect(view.text_member(view.member(json.decode(latest.out)?, "session"), "id") == newest, "xfx latest id")?
+
+  let custom_root = fp"{home}/custom-state"
+  fp"{custom_root}/sessions/v2/{custom}".mkdir(true)?
+  var override = env_words
+  override["XFX_STATE_HOME"] = custom_root.display()
+  let overridden = tool(home, ["inspect", "xfx", "latest", "--dir", repo_text, "--json"], overlay: override)?
+  expect(overridden.code == 0, f"override latest: {overridden.code} {overridden.err}")?
+  expect(view.text_member(view.member(json.decode(overridden.out)?, "session"), "id") == custom, "XFX_STATE_HOME override")?
+
+  let draft = xfx_tool(home, env_words, ["handoff", "xfx", newer])?
+  expect(draft.code == 0 and "# Session handoff: xfx " + newer in draft.out, f"handoff: {draft.code} {draft.err}")?
+  expect("token=[redacted]" in draft.out, "handoff redaction")?
+  let aborted_draft = xfx_tool(home, env_words, ["handoff", "xfx", newest])?
+  expect(aborted_draft.code == 0 and "(uncommitted)" in aborted_draft.out, "handoff uncommitted")?
+  let missing = xfx_tool(home, env_words, ["handoff", "xfx", "missing"])?
+  expect(missing.code == 1 and "session not found" in missing.err, f"handoff missing: {missing.code} {missing.err}")?
+  Ok()
+}
+
+proc xfx_cost_counts_each_request_once_and_separately() -> Result[Unit, Error] {
+  let home = fresh("xfx-cost")?
+  let env_words = fake_stores(home)?
+  let positive = "a1b2c3d4e5f60718293a4b5c6d7e8f90"
+  let aborted = "d4e5f60718293a4b5c6d7e8f90a1b2c3"
+  let duplicate = "cccccccccccccccccccccccccccccc01"
+  let unknown = "c3d4e5f60718293a4b5c6d7e8f90a1b2"
+  install_fixture(home, positive, "positive")?
+  install_fixture(home, aborted, "aborted")?
+  install_fixture(home, unknown, "unknown-values")?
+  let copied = load_fixture("positive")?.replace(positive, with: duplicate)
+  install_document(home, duplicate, copied)?
+  for id in [positive, aborted, duplicate, unknown] { state_session(home, id)? }
+  let window = ["cost", "xfx", "--since", "2026-12-26T09:00:00Z", "--until", "2026-12-26T13:00:00Z"]
+  let exact = tool(home, [@window, "--json"], overlay: env_words)?
+  expect(exact.code == 0, f"cost xfx: {exact.code} {exact.err}")?
+  let report = json.decode(exact.out)?
+  expect(view.text_member(report, "harness") == "xfx", "cost harness")?
+  expect(view.integer(view.member(report, "duplicates_skipped")) == 2, "duplicate skipped: " + exact.out)?
+  expect(view.integer(view.member(report, "unknown_timestamp_calls")) == 1, "unknown timestamps: " + exact.out)?
+  expect(view.integer(view.member(report, "session_timestamp_fallback_calls")) == 0, "fallback timestamps: " + exact.out)?
+  let models = view.elements(view.member(report, "models"))
+  expect(models.len() == 1, f"models: {models.len()} {exact.out}")?
+  let model = models[0]
+  let totals = view.member(model, "totals")
+  expect(view.integer(view.member(totals, "calls")) == 7, "total calls: " + exact.out)?
+  expect(view.integer(view.member(totals, "input_tokens")) == 1160 and view.integer(view.member(totals, "output_tokens")) == 131,
+         "token totals: " + exact.out)?
+  let unknowns = view.member(totals, "unknown")
+  expect(view.integer(view.member(unknowns, "reasoning_tokens")) == 2 and
+         view.integer(view.member(unknowns, "cache_read_tokens")) == 1 and
+         view.integer(view.member(unknowns, "cache_write_tokens")) == 1, "unknown counts: " + exact.out)?
+  let purposes = view.elements(view.member(model, "purposes"))
+  var counts: Map[Int] = {}
+  for item in purposes {
+    counts[view.text_member(item, "purpose") ?? ""] = view.integer(view.member(view.member(item, "totals"), "calls")) ?? -1
+  }
+  expect(counts.get("primary")? == 2 and counts.get("auxiliary")? == 2 and counts.get("compaction")? == 1 and
+         counts.get("aborted")? == 1 and counts.get("interrupted")? == 1, "purpose counts: " + exact.out)?
+  expect(view.elements(view.member(model, "sessions")).len() == 2, "sessions: " + exact.out)?
+  let shown = tool(home, window, overlay: env_words)?
+  expect(shown.code == 0 and "aborted: calls 1" in shown.out and "interrupted: calls 1" in shown.out and
+         "compaction: calls 1" in shown.out, f"cost text: {shown.out} {shown.err}")?
+  let empty = tool(home, ["cost", "xfx", "--since", "2027-01-01T00:00:00Z"], overlay: env_words)?
+  expect(empty.code == 0 and empty.out == "no model requests in this window\n", f"empty xfx cost: {empty.out} {empty.err}")?
+  let fallback_home = fresh("xfx-cost-fallback")?
+  let fallback_words = fake_stores(fallback_home)?
+  let fallback_doc = load_fixture("unknown-values")?.replace("\"updated_at\": null", with: "\"updated_at\": 1798287000000")
+  install_document(fallback_home, unknown, fallback_doc)?
+  state_session(fallback_home, unknown)?
+  let fallback = tool(fallback_home, [@window, "--json"], overlay: fallback_words)?
+  expect(fallback.code == 0, f"fallback cost: {fallback.code} {fallback.err}")?
+  let fallback_report = json.decode(fallback.out)?
+  expect(view.integer(view.member(fallback_report, "session_timestamp_fallback_calls")) == 1 and
+         view.integer(view.member(fallback_report, "unknown_timestamp_calls")) == 0, "fallback counting: " + fallback.out)?
+  let fallback_models = view.elements(view.member(fallback_report, "models"))
+  expect(fallback_models.len() == 1 and view.text_member(fallback_models[0], "model") == "unknown", "fallback model: " + fallback.out)?
+  expect(view.integer(view.member(view.member(fallback_models[0], "totals"), "calls")) == 1, "fallback calls: " + fallback.out)?
+  Ok()
+}
+
+proc xfx_scan_reads_structured_documents() -> Result[Unit, Error] {
+  let home = fresh("xfx-scan")?
+  let env_words = fake_stores(home)?
+  let positive = "a1b2c3d4e5f60718293a4b5c6d7e8f90"
+  let aborted = "d4e5f60718293a4b5c6d7e8f90a1b2c3"
+  install_fixture(home, positive, "positive")?
+  install_fixture(home, aborted, "aborted")?
+  for id in [positive, aborted] { state_session(home, id)? }
+  let all = tool(home, ["scan", "xfx", "--since", "2026-12-26T09:00:00Z", ".session.id"], overlay: env_words)?
+  expect(all.code == 0 and all.out == positive + "\n" + aborted + "\n", f"scan xfx: {all.code} {all.out} {all.err}")?
+  expect("read 2 sessions" in all.err, "scan count: " + all.err)?
+  let early = tool(home, ["scan", "xfx", "--since", "2026-12-26T09:00:00Z", "--until", "2026-12-26T11:00:00Z", ".session.id"],
+                   overlay: env_words)?
+  expect(early.code == 0 and early.out == positive + "\n", f"scan until: {early.out} {early.err}")?
+  let filtered = tool(home, ["scan", "xfx", "--since", "2026-12-26T09:00:00Z",
+                             ".usage[] | select(.purpose == \"aborted\") | .request_id"], overlay: env_words)?
+  expect(filtered.code == 0 and filtered.out == "req-abort\n", f"scan filter: {filtered.out} {filtered.err}")?
+  for refused in [["scan", "xfx", "--since", "2026-12-26T09:00:00Z", "--match", "x", ".session.id"],
+                  ["scan", "xfx", "--since", "2026-12-26T09:00:00Z", "[inputs]"]] {
+    let ran = tool(home, refused, overlay: env_words)?
+    expect(ran.code == 2, refused.join(separator: " ") + f": {ran.code} {ran.err}")?
+  }
+  Ok()
+}
+
+proc xd_task_view_reads_observe_jsonl() -> Result[Unit, Error] {
+  let home = fresh("xd-view")?
+  let env_words = fake_stores(home)?
+  fp"{home}/observation-fixtures/observe.jsonl".write(fp"{golden}/xd/observe.jsonl".read_text()?)?
+  let store = fp"{home}/.local/state/xd/interactive.sqlite"
+  store.parent().mkdir(true)?
+  store.write("fixture")?
+  let found = tool(home, ["inspect", "xd", "task-wait-1", "--json"], overlay: env_words)?
+  expect(found.code == 0, f"xd inspect: {found.code} {found.err}")?
+  let document = json.decode(found.out)?
+  expect(view.text_member(document, "harness") == "xd" and view.text_member(document, "store") == store.display(), "xd header")?
+  let task = view.member(document, "task")
+  expect(view.text_member(task, "task_id") == "task-wait-1" and view.text_member(task, "phase") == "sleeping", "xd task")?
+  let effects = view.elements(view.member(task, "effects"))
+  let states = [view.text_member(item, "state") ?? "" for item in effects]
+  expect(states == ["applied", "unknown", "doubt", "resolved"], "xd effect states " + states.join(separator: ","))?
+  expect(view.text_member(view.member(task, "waiting"), "parked") == null and view.is_true(view.member(view.member(task, "waiting"), "parked")), "xd waiting")?
+  expect(view.integer(view.member(view.member(task, "recovery"), "generation")) == 4, "xd recovery")?
+  let unknowns = [view.string(item) ?? "" for item in view.elements(view.member(document, "unknowns"))]
+  expect("workspace not recorded by xd" in unknowns, "xd unknowns")?
+  let shown = tool(home, ["inspect", "xd", "task-wait-1"], overlay: env_words)?
+  expect(shown.code == 0 and "harness: xd" in shown.out and "task: task-wait-1" in shown.out and
+         "effects: 4 (1 unknown)" in shown.out, f"xd text: {shown.code} {shown.out} {shown.err}")?
+  let missing = tool(home, ["inspect", "xd", "missing"], overlay: env_words)?
+  expect(missing.code == 1 and "no xd task missing was found" in missing.err, f"xd missing: {missing.code} {missing.err}")?
+  let latest = tool(home, ["inspect", "xd", "latest"], overlay: env_words)?
+  expect(latest.code == 1 and "xd tasks do not record a workspace" in latest.err, f"xd latest: {latest.code} {latest.err}")?
+  let no_store_home = fresh("xd-nostore")?
+  let no_words = fake_stores(no_store_home)?
+  let no_store = tool(no_store_home, ["inspect", "xd", "task-wait-1"], overlay: no_words)?
+  expect(no_store.code == 1 and "xd store is missing" in no_store.err, f"xd no store: {no_store.code} {no_store.err}")?
+  let handoff = tool(home, ["handoff", "xd", "task-wait-1"], overlay: env_words)?
+  expect(handoff.code == 2 and "invalid choice" in handoff.err, f"xd handoff: {handoff.code} {handoff.err}")?
+  let no_exec_home = fresh("xd-no-exec")?
+  let no_exec_store = fp"{no_exec_home}/.local/state/xd/interactive.sqlite"
+  no_exec_store.parent().mkdir(true)?
+  no_exec_store.write("fixture")?
+  let no_exec = tool(no_exec_home, ["inspect", "xd", "task-wait-1"], overlay: {PATH: "/usr/bin:/bin"})?
+  expect(no_exec.code == 1 and "xd.xsh executable not found on PATH" in no_exec.err, f"no xd.xsh: {no_exec.code} {no_exec.err}")?
+  Ok()
+}
+
+proc xfx_readers_preserve_legacy_history() -> Result[Unit, Error] {
+  let home = fresh("xfx-preserve")?
+  let repo = fresh("xfx-preserve-repo")?
+  let env_words = fake_stores(home)?
+  let fx_log = fp"{home}/.fx/sessions/v2/legacyfx/log.jsonl"
+  let pi_log = fp"{home}/.pi/agent/sessions/p/2026-01-01_pi.jsonl"
+  let codex_log = fp"{home}/.codex/sessions/2026/01/01/rollout-a.jsonl"
+  jsonl(fx_log, [r"""{"v":1,"seq":1,"ts":1700000000000,"kind":"session_created","id":"legacyfx","workspace":"/repo","role":"root"}"""])?
+  jsonl(pi_log, [r"""{"type":"session","id":"pi","cwd":"/repo","parentSession":null}"""])?
+  jsonl(codex_log, [r"""{"type":"session_meta","payload":{"id":"codex"}}"""])?
+  let fx_before = fx_log.read_text()?
+  let pi_before = pi_log.read_text()?
+  let codex_before = codex_log.read_text()?
+  let session_id = "a1b2c3d4e5f60718293a4b5c6d7e8f90"
+  let repo_text = repo.display()
+  let doc = load_fixture("positive")?.replace("/repo", with: repo_text)
+  install_document(home, session_id, doc)?
+  let legacy_doc = load_fixture("legacy-provenance")?.replace("18293a4b5c6d7e8f90a1b2c3d4e5f607", with: "legacyfx")
+    .replace("/repo", with: repo_text)
+  install_document(home, "legacyfx", legacy_doc)?
+  state_session(home, session_id)?
+  let inspected = xfx_tool(home, env_words, ["inspect", "xfx", session_id, "--json"])?
+  expect(inspected.code == 0, f"preserve inspect: {inspected.code} {inspected.err}")?
+  let latest = xfx_tool(home, env_words, ["inspect", "xfx", "latest", "--dir", repo_text, "--json"])?
+  expect(latest.code == 0, f"preserve latest: {latest.code} {latest.err}")?
+  let draft = xfx_tool(home, env_words, ["handoff", "xfx", session_id])?
+  expect(draft.code == 0, f"preserve handoff: {draft.code} {draft.err}")?
+  let cost = xfx_tool(home, env_words, ["cost", "xfx", "--since", "2026-12-26T09:00:00Z"])?
+  expect(cost.code == 0, f"preserve cost: {cost.code} {cost.err}")?
+  let scanned = xfx_tool(home, env_words, ["scan", "xfx", "--since", "2026-12-26T09:00:00Z", ".session.id"])?
+  expect(scanned.code == 0, f"preserve scan: {scanned.code} {scanned.err}")?
+  expect(fx_log.read_text()? == fx_before, "legacy FX history changed")?
+  expect(pi_log.read_text()? == pi_before, "legacy Pi history changed")?
+  expect(codex_log.read_text()? == codex_before, "legacy Codex history changed")?
+  let fx_read = xfx_tool(home, env_words, ["inspect", "fx", "legacyfx"])?
+  expect(fx_read.code == 0 and fx_read.out != "", f"legacy FX reader: {fx_read.code} {fx_read.err}")?
+  Ok()
+}
+
 proc report(name: Str, outcome: Result[Unit, Error]) -> Bool {
   match outcome {
     Ok(_) => {
@@ -695,7 +1125,15 @@ let results = [
   report("latest resolves codex pi and devin", latest_resolves_codex_pi_and_devin()),
   report("malformed database fails without a traceback", malformed_database_fails_without_a_traceback()),
   report("handoff redacts and writes a private new file", handoff_redacts_and_writes_a_private_new_file()),
-  report("help and version carry the owned footer", help_and_version_carry_the_owned_footer())
+  report("help and version carry the owned footer", help_and_version_carry_the_owned_footer()),
+  report("xfx fixtures validate and normalize", xfx_fixtures_validate_and_normalize()),
+  report("xfx errors and version mismatch", xfx_errors_and_version_mismatch()),
+  report("xfx seconds fallback and missing store", xfx_seconds_fallback_and_missing_store()),
+  report("xfx latest, handoff and state home", xfx_latest_handoff_and_state_home()),
+  report("xfx cost counts each request once and separately", xfx_cost_counts_each_request_once_and_separately()),
+  report("xfx scan reads structured documents", xfx_scan_reads_structured_documents()),
+  report("xd task view reads observe jsonl", xd_task_view_reads_observe_jsonl()),
+  report("xfx readers preserve legacy history", xfx_readers_preserve_legacy_history())
 ]
 let failed = [passed for passed in results if !passed]
 exit 1 unless failed.is_empty()
