@@ -103,8 +103,12 @@ pure payload(site: sync_locked.Site, record: Str) -> Path {
   fp"{site.cache}/xfx/{record}"
 }
 
+pure shell_quote(text: Str) -> Str {
+  "'" + text.replace("'", with: "'\"'\"'") + "'"
+}
+
 pure launcher_text(directory: Path) -> Str {
-  f"#!/bin/sh\nexec \"{directory}/xfx\" \"$@\"\n"
+  f"#!/bin/sh\nexec {shell_quote(f"{directory}/xfx")} \"$@\"\n"
 }
 
 proc launcher_target(site: sync_locked.Site, launcher: Path) -> Str {
@@ -113,10 +117,12 @@ proc launcher_target(site: sync_locked.Site, launcher: Path) -> Str {
   let lines = text.split("\n")
   if lines.len() != 3 or lines[0] != "#!/bin/sh" or lines[2] != "" { return "" }
   let line = lines[1]
-  let prefix = "exec \""
-  let suffix = "\" \"$@\""
+  let prefix = "exec '"
+  let suffix = "' \"$@\""
   if !line.starts_with(prefix) or !line.ends_with(suffix) or line.byte_len() <= prefix.byte_len() + suffix.byte_len() { return "" }
-  let program = line.byte_slice(prefix.byte_len(), length: line.byte_len() - prefix.byte_len() - suffix.byte_len())
+  let quoted = line.byte_slice(prefix.byte_len(), length: line.byte_len() - prefix.byte_len() - suffix.byte_len())
+  if "'" in quoted { return "" }
+  let program = quoted.replace("'\"'\"'", with: "'")
   if !program.ends_with("/xfx") { return "" }
   let directory = program.byte_slice(0, length: program.byte_len() - 4)
   let prefix_dir = f"{site.cache}/xfx/"
@@ -163,7 +169,13 @@ proc regular(location: Path) -> Bool {
 
 proc payload_valid(site: sync_locked.Site, record: Str) -> Bool {
   let directory = payload(site, record)
-  if (directory.is_symlink() ?? false) { return false }
+  if (directory.is_symlink() ?? false) or !sync_locked.followed_dir(directory) { return false }
+  let names = [entry.name for entry in fs.children(directory)? |> collect()] |> sort
+  if names != (PAYLOAD_NAMES |> sort) { return false }
+  for name in ["bin", "modules", "src"] {
+    let child = fp"{directory}/{name}"
+    if (child.is_symlink() ?? false) or !sync_locked.followed_dir(child) { return false }
+  }
   for name in ["xfx", "bin/xsh", "xsht-config.ini", "src/main.xsh"] {
     if !regular(fp"{directory}/{name}") { return false }
   }
@@ -316,7 +328,12 @@ proc stage(site: sync_locked.Site, pin: Pin, asset: Asset, fetch: tool_install.F
     return Err(refused(f"the XFX launcher printed {smoke.version}, pinned {VERSION}"))
   }
   let final = payload(site, asset.sha256)
-  if sync_locked.lexists(final) { final.remove()? }
+  if sync_locked.lexists(final) {
+    if !payload_valid(site, asset.sha256) {
+      return Err(refused(f"{final} exists but is not an XFX payload; remove it by hand"))
+    }
+    final.remove()?
+  }
   tree.rename(to: final, overwrite: false)?
   Ok(final)
 }
@@ -395,7 +412,28 @@ proc retire(site: sync_locked.Site, ownership: Path) -> Result[sync_locked.Effec
     sync_locked.ok(site, f"Removed the xfx record {state}")
     payload(site, record)
   }
-  if sync_locked.lexists(state) { state.remove()? }
+  if sync_locked.lexists(state) {
+    let proofs = match sync_ownership.load(ownership) {
+      Ok(found) => found
+      Err(failure) => {
+        sync_locked.warn(site, f"Warning: keeping the xfx record {state}; cannot read ownership: {failure.message}")
+        return Ok(sync_locked.UNCHANGED)
+      }
+    }
+    let proof = match proofs.get(state.display()) {
+      Ok(found) => found
+      Err(_) => null
+    }
+    let fingerprint = match sync_ownership.fingerprint(state, "F") {
+      Ok(found) => found
+      Err(_) => ""
+    }
+    if !regular(state) or proof == null or proof.kind != "F" or proof.fingerprint != fingerprint {
+      sync_locked.warn(site, f"Warning: keeping {state}; it is not a sync-managed record")
+      return Ok(sync_locked.UNCHANGED)
+    }
+    state.remove()?
+  }
   removed = removed.push(state)
   if sync_locked.followed_dir(cache) and !(cache.is_symlink() ?? false) {
     removed = removed + retire_payloads(site, ownership, cache, active)?

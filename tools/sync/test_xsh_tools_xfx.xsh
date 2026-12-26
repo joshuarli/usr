@@ -188,7 +188,7 @@ proc install_repeat_plan_doctor_auth_uninstall(c: xp.Case) -> Result[Unit, Error
   let installed = task_named(first, "tool:xfx")?
   xp.same("install state", installed.get("state")?.require(Str)?, "applied")?
   xp.same("install detail", installed.get("detail")?.require(Str)?, "xfx 0.0.21 is current")?
-  xp.same("launcher text", launcher.read_text()?, f"#!/bin/sh\nexec \"{payload}/xfx\" \"$@\"\n")?
+  xp.same("launcher text", launcher.read_text()?, f"#!/bin/sh\nexec '{payload}/xfx' \"$@\"\n")?
   xp.same_int("launcher mode", fs.stat(launcher)?.mode.bit_and(0o777), 0o755)?
   xp.same("state record", state.read_text()?.trim(), digest)?
   for file in ["xfx", "bin/xsh", "src/main.xsh", "modules/mcp.xsh", "xsht-config.ini"] {
@@ -293,21 +293,21 @@ proc pin_revert_and_switch_off(c: xp.Case) -> Result[Unit, Error] {
   let second = rig.sync(c, ["tools", "xfx", "--json"], 0)?
   xp.same("B applied", task_named(second, "tool:xfx")?.get("state")?.require(Str)?, "applied")?
   xp.same("B record", state.read_text()?.trim(), digest_b)?
-  xp.same("B launcher", launcher.read_text()?, f"#!/bin/sh\nexec \"{payload_b}/xfx\" \"$@\"\n")?
+  xp.same("B launcher", launcher.read_text()?, f"#!/bin/sh\nexec '{payload_b}/xfx' \"$@\"\n")?
 
   rig.clear_urls(c)?
   write_pin(c.root, archive_a.len(), digest_a)?
   let rollback = rig.sync(c, ["tools", "xfx", "--json"], 0)?
   xp.same("rollback applied", task_named(rollback, "tool:xfx")?.get("state")?.require(Str)?, "applied")?
   xp.same("rollback record", state.read_text()?.trim(), digest_a)?
-  xp.same("rollback launcher", launcher.read_text()?, f"#!/bin/sh\nexec \"{payload_a}/xfx\" \"$@\"\n")?
+  xp.same("rollback launcher", launcher.read_text()?, f"#!/bin/sh\nexec '{payload_a}/xfx' \"$@\"\n")?
   xp.expect(xp.has_file(fp"{payload_a}/src/main.xsh"), "the rolled-back payload is missing")?
   xp.expect(xp.has_file(fp"{payload_b}/src/main.xsh"), "the previous payload was deleted")?
 
   rig.switch(c, {xfx: false})?
   let refused = rig.sync(c, ["tools", "xfx"], 1)?
   xp.has("switch off refusal", refused.err, "disabled in harnesses.json: xfx")?
-  xp.same("switch off keeps launcher", launcher.read_text()?, f"#!/bin/sh\nexec \"{payload_a}/xfx\" \"$@\"\n")?
+  xp.same("switch off keeps launcher", launcher.read_text()?, f"#!/bin/sh\nexec '{payload_a}/xfx' \"$@\"\n")?
 
   rig.setenv(c, "XFX_PIN", f"{c.root}/absent.pin.json")?
   rig.switch(c, {xfx: true})?

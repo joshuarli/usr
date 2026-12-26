@@ -1,6 +1,6 @@
 ##! The model policy: typed tiers, efforts, switches, model pins and route plans, and the pure rules over them.
 
-## A checkout switch in harnesses.json. The first thirteen are harnesses.
+## A checkout switch in harnesses.json. The first fourteen are harnesses.
 export enum Switch: Str {
   Claude = "claude", Codex = "codex", Pi = "pi", OpenCode = "opencode", OpenCodeGo = "opencode-go", Devin = "devin",
   Antigravity = "antigravity", Copilot = "copilot", Fx = "fx", Grok = "grok", Muse = "muse", DeepSeek = "deepseek", OpenRouter = "openrouter",
