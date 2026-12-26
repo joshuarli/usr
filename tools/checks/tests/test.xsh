@@ -740,9 +740,22 @@ proc the_command_line_rejects_what_it_does_not_define() -> Result[Unit, Error] {
 }
 
 proc only_runs_the_named_checks() -> Result[Unit, Error] {
-  xsh_test.same_int("one check", driver.drive(["--only", "policy-generated"], source, quiet)?, 0)
-  xsh_test.same_int("two checks", driver.drive(["--only", "policy-generated,policy-pins"], source, quiet)?, 0)
-  xsh_test.same_int("a repeated id runs once", driver.drive(["--only", "policy-generated,policy-generated"], source, quiet)?, 0)
+  let directory = fresh("checks-only")?
+  let recorded = driver.Sink(out: capture_out, err: capture_err)
+  let once = env ({CHECKS_TEST_DIR: directory.display()}) { driver.drive(["--only", "policy-generated,policy-generated"], source, recorded)? }?
+  xsh_test.same_int("a repeated id exits 0", once, 0)?
+  let out_text = contents(fp"{directory}/out")?
+  let headings = [line for line in out_text.lines() if line == "== policy-generated"]
+  xsh_test.expect(headings.len() <= 1, f"policy-generated ran {headings.len()} times")?
+  let err_text = contents(fp"{directory}/err")?
+  let summaries = [before_duration(line.trim()) for line in summary_of(err_text)]
+  xsh_test.same("a repeated id runs once", summaries.join(separator: ","), "policy-generated: exit 0")?
+  let directory2 = fresh("checks-only-two")?
+  let both = env ({CHECKS_TEST_DIR: directory2.display()}) { driver.drive(["--only", "policy-generated,policy-pins"], source, recorded)? }?
+  xsh_test.same_int("two checks exit 0", both, 0)?
+  let err_both = contents(fp"{directory2}/err")?
+  let both_summaries = [before_duration(line.trim()) for line in summary_of(err_both)]
+  xsh_test.same("two checks run in order", both_summaries.join(separator: ","), "policy-generated: exit 0,policy-pins: exit 0")?
   Ok()
 }
 

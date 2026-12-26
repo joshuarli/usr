@@ -1,4 +1,7 @@
 ##! Qualify the frozen XFX/XD retirement corpus against the per-item evidence table.
+##! --status counts items and gates, --verify re-runs the checks named by pass rows,
+##! --lint gates evidence integrity alone (exit 0 with pending rows, 1 on any evidence
+##! error); the three modes are mutually exclusive and exit 2 together.
 ##!
 ##! Usage: qualify.xsh ROOT [--status|--verify|--lint] [--evidence PATH] [--corpus PATH]
 
@@ -60,7 +63,9 @@ what remains. --status, --verify and --lint are mutually exclusive.
 Exit status: 0 only when all 105 required items pass and all gates are satisfied
 (G6/G7 pass with recorded principal approval, G8 deferred); 3 when all items and
 other gates pass but G6 or G7 is owner-decision (pending principal decision);
-1 for incomplete, missing, invalid or unverified evidence; 2 for usage errors."""
+1 for incomplete, missing, invalid or unverified evidence; 2 for usage errors.
+With --lint the exit status is 0 when every row, citation and check reference is
+valid and 1 on any evidence error, whatever the pending count."""
 
 proc invalid(message: Str) -> Error {
   QualifyError.Invalid(message)
