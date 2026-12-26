@@ -22,4 +22,4 @@ The test group runs the check against the real repository and against mutated sc
 - [tests/test.sh](tests/test.sh) and [tests/test_inventory.xsh](tests/test_inventory.xsh): `inventory` test group.
 - [Inventory document](../../docs/verification/xfx-xd-inventory-2026-12-26.md): frozen consumer inventory and 105-row corpus mapping.
 
-The check is not registered in `tools/checks/check_registry.xsh` yet; campaign integration owns registration.
+The check is registered as the `xfx-adoption` row in `tools/checks/check_registry.xsh`, which also covers `docs/development.md`.

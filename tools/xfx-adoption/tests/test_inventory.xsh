@@ -144,6 +144,40 @@ proc duplicate_row() -> Result[Unit, Error] {
   expect_failure("duplicate mapping row rejected", root, "duplicate mapping row for FX-01")
 }
 
+
+proc optional_consumer_rejected() -> Result[Unit, Error] {
+  let root = prepare("optional-consumer")?
+  let corpus = case_file("optional-consumer", "docs/xfx-xd-retirement-corpus.json")
+  let text = corpus.read_text()?
+  corpus.write(text.replace("\"id\": \"FX-01\",\n      \"capability\": \"Bridge scout, mechanic and worker admission and execution through the FX ACP worker\",\n      \"incumbent\": \"fx\",\n      \"replacement\": \"xfx\",\n      \"required\": true,", with: "\"id\": \"FX-01\",\n      \"capability\": \"Bridge scout, mechanic and worker admission and execution through the FX ACP worker\",\n      \"incumbent\": \"fx\",\n      \"replacement\": \"xfx\",\n      \"required\": false,"))?
+  expect_failure("non-required consumer rejected", root, "corpus consumer FX-01 is not required")
+}
+
+proc optional_gate_rejected() -> Result[Unit, Error] {
+  let root = prepare("optional-gate")?
+  let corpus = case_file("optional-gate", "docs/xfx-xd-retirement-corpus.json")
+  let text = corpus.read_text()?
+  corpus.write(text.replace("\"id\": \"G1\",\n      \"name\": \"corpus-complete\",\n      \"required\": true,", with: "\"id\": \"G1\",\n      \"name\": \"corpus-complete\",\n      \"required\": false,"))?
+  expect_failure("non-required gate rejected", root, "corpus gate G1 is not required")
+}
+
+proc malformed_citation_rejected() -> Result[Unit, Error] {
+  let _ = prepare("malformed")?
+  let doc = case_file("malformed", "docs/verification/xfx-xd-inventory-2026-12-26.md")
+  let text = doc.read_text()?
+  doc.write(text + "\n`tools/xfx-adoption/inventory.xsh:1-`\n")?
+  expect_doc_failure("malformed citation rejected", doc, "malformed citation")
+}
+
+proc escaping_citation_rejected() -> Result[Unit, Error] {
+  let _ = prepare("escape")?
+  let doc = case_file("escape", "docs/verification/xfx-xd-inventory-2026-12-26.md")
+  let text = doc.read_text()?
+  doc.write(text + "\n`../../../../../../etc/hosts:1`\n")?
+  expect_doc_failure("dot-segment escape rejected", doc, "repository-relative without dot segments")
+}
+
+
 real_repository()?
 print "ok: repository inventory passes"
 wrong_schema()?
@@ -164,3 +198,11 @@ backwards_range_citation()?
 print "ok: rejects backwards citation range"
 duplicate_row()?
 print "ok: rejects duplicate mapping row"
+optional_consumer_rejected()?
+print "ok: rejects non-required consumer"
+optional_gate_rejected()?
+print "ok: rejects non-required gate"
+malformed_citation_rejected()?
+print "ok: rejects malformed citation"
+escaping_citation_rejected()?
+print "ok: rejects dot-segment escape"

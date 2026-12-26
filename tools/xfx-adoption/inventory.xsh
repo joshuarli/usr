@@ -34,6 +34,14 @@ proc citation_failures(root: Path, doc_text: Str) -> Result[Int, Error] {
     Ok(compiled) => compiled
     Err(failure) => { return Err(InventoryError.Invalid(f"cannot compile citation pattern: {failure.message}")) }
   }
+  let citation_start = match regex.compile("^[A-Za-z0-9_.@/+~-]+:[0-9]") {
+    Ok(compiled) => compiled
+    Err(failure) => { return Err(InventoryError.Invalid(f"cannot compile citation start pattern: {failure.message}")) }
+  }
+  let root_resolved = match root.resolve() {
+    Ok(value) => value.display()
+    Err(failure) => { return Err(InventoryError.Invalid(f"cannot resolve repository root {root.display()}: {failure.message}")) }
+  }
   var counts: Map[Int] = {}
   var citations = 0
   var failures: List[Str] = []
@@ -58,31 +66,57 @@ proc citation_failures(root: Path, doc_text: Str) -> Result[Int, Error] {
           last = first
         }
       }
-      if path_text != "" {
-        citations += 1
-        let location = fp"{root}/{path_text}"
-        let checked = match fs.stat(location, follow_symlinks: true) {
-          Ok(stat) => {
-            if stat.kind != "file" {
-              failures += [f"{path_text}:{first}: cited path is not a file"]
-              -1
-            } else {
-              match counts.get(path_text) {
-                Ok(value) => value
-                Err(_) => {
-                  match location.read_text() {
-                    Ok(content) => { let total = line_count(content); counts[path_text] = total; total }
-                    Err(failure) => { failures += [f"{path_text}:{first}: cannot read cited path ({failure.message})"]; -1 }
-                  }
+      if path_text == "" {
+        if citation_start.matches(span) {
+          failures += [f"malformed citation `{span}`"]
+        }
+        index += 2
+        continue
+      }
+      citations += 1
+      var unsafe = path_text.starts_with("/")
+      for part in path_text.split("/") {
+        if part == "" or part == "." or part == ".." { unsafe = true }
+      }
+      if unsafe {
+        failures += [f"{path_text}:{first}: citation path must be repository-relative without dot segments"]
+        index += 2
+        continue
+      }
+      let location = match fp"{root}/{path_text}".resolve() {
+        Ok(value) => value
+        Err(failure) => {
+          failures += [f"{path_text}:{first}: missing cited path ({failure.message})"]
+          index += 2
+          continue
+        }
+      }
+      if !location.display().starts_with(root_resolved + "/") {
+        failures += [f"{path_text}:{first}: citation path resolves outside the repository"]
+        index += 2
+        continue
+      }
+      let checked = match fs.stat(location, follow_symlinks: false) {
+        Ok(stat) => {
+          if stat.kind != "file" {
+            failures += [f"{path_text}:{first}: cited path is not a file"]
+            -1
+          } else {
+            match counts.get(path_text) {
+              Ok(value) => value
+              Err(_) => {
+                match location.read_text() {
+                  Ok(content) => { let total = line_count(content); counts[path_text] = total; total }
+                  Err(failure) => { failures += [f"{path_text}:{first}: cannot read cited path ({failure.message})"]; -1 }
                 }
               }
             }
           }
-          Err(failure) => { failures += [f"{path_text}:{first}: missing cited path ({failure.message})"]; -1 }
         }
-        if checked >= 0 and (first < 1 or last < first or last > checked) {
-          failures += [f"{path_text}:{first}: lines {first}-{last} are outside 1..{checked}"]
-        }
+        Err(failure) => { failures += [f"{path_text}:{first}: missing cited path ({failure.message})"]; -1 }
+      }
+      if checked >= 0 and (first < 1 or last < first or last > checked) {
+        failures += [f"{path_text}:{first}: lines {first}-{last} are outside 1..{checked}"]
       }
       index += 2
     }
@@ -116,11 +150,15 @@ proc check(root: Path, corpus_path: Path, doc_path: Path) -> Result[Report, Erro
     if consumer.id == "" or consumer.capability == "" or consumer.acceptance == "" {
       return Err(InventoryError.Invalid(f"corpus consumer {consumer.id} is missing required text"))
     }
+    if !consumer.required {
+      return Err(InventoryError.Invalid(f"corpus consumer {consumer.id} is not required"))
+    }
     replacements[consumer.id] = consumer.replacement
   }
   var gate_ids: Map[Bool] = {}
   for gate in corpus.gates {
     if gate.id == "" or gate.id in gate_ids { return Err(InventoryError.Invalid(f"duplicate or empty gate id {gate.id}")) }
+    if !gate.required { return Err(InventoryError.Invalid(f"corpus gate {gate.id} is not required")) }
     gate_ids[gate.id] = true
   }
   let doc_text = match doc_path.read_text() {
