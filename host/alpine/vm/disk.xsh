@@ -1,4 +1,4 @@
-##! Build a bootable disk of an Alpine host in the control-plane mode, from packages that a lock lists.
+##! Build a bootable disk of an Alpine host in the control-plane or the server mode, from packages that a lock lists.
 
 use vmlib.vm
 use guest
@@ -9,12 +9,18 @@ use vm_qemu
 
 error DiskError = Failed(message: Str)
 
+enum Mode { ControlPlane, Server }
+
 # Without OUT a new lock is made. WORK is where the directory for the guest's disk, logs and sockets is made.
-type Request = {lock: Path, store: Path, out: Path?, finish: Path?, work: Path?}
+type Request = {mode: Mode, lock: Path, store: Path, out: Path?, finish: Path?, work: Path?}
 # COMMAND puts a random text, which the guest reads from FILE in the share, where a machine would keep its own.
 type Plant = {what: Str, file: Str, command: Str}
 
-const USAGE = "usage: disk.sh build --lock FILE --store DIRECTORY --out DIRECTORY [--finish SCRIPT] [--work DIRECTORY]\n       disk.sh lock --lock FILE --store DIRECTORY [--finish SCRIPT] [--work DIRECTORY]"
+const USAGE = "usage: disk.sh build --lock FILE --store DIRECTORY --out DIRECTORY [--mode control-plane|server] [--finish SCRIPT] [--work DIRECTORY]\n       disk.sh lock --lock FILE --store DIRECTORY [--mode control-plane|server] [--finish SCRIPT] [--work DIRECTORY]"
+# What a server disk leaves out: a key of its own at GitHub, the container engine, and sync's tools except these.
+const SERVER_SKIPS = "github containers tools"
+const SERVER_TOOLS = ["mold", "jaq", "rg", "fd"]
+const LAUNCHER = "smolrunners-launcher"
 const DISK_SIZE = "8G"
 const USER = "josh"
 # Known only while the disk is being built: sealing turns both passwords off.
@@ -48,39 +54,61 @@ proc qemu_img(argv: List[Str]) -> Result[Unit, Error] {
   Ok()
 }
 
+pure mode_name(mode: Mode) -> Str {
+  match mode {
+    ControlPlane => "control-plane"
+    Server => "server"
+  }
+}
+
+pure mode_of(name: Str) -> Result[Mode, Error] {
+  match name {
+    "control-plane" => Ok(.ControlPlane)
+    "server" => Ok(.Server)
+    else => Err(failed(USAGE))
+  }
+}
+
 pure requested(words: List[Str]) -> Result[Request, Error] {
   var given: Map[Str] = {}
   if words.len() % 2 == 0 or words[0] not in ["build", "lock"] { return Err(failed(USAGE)) }
   for i in range(words.len() / 2) {
     let name = words[i * 2 + 1]
-    if name not in ["--lock", "--store", "--out", "--finish", "--work"] or name in given { return Err(failed(USAGE)) }
+    if name not in ["--mode", "--lock", "--store", "--out", "--finish", "--work"] or name in given { return Err(failed(USAGE)) }
     given[name] = words[i * 2 + 2]
   }
   if "--lock" not in given or "--store" not in given or "--out" in given != (words[0] == "build") { return Err(failed(USAGE)) }
-  Ok(Request(lock: fp"{given.get("--lock")?}", store: fp"{given.get("--store")?}",
+  Ok(Request(mode: mode_of(given.get("--mode") ?? "control-plane")?,
+             lock: fp"{given.get("--lock")?}", store: fp"{given.get("--store")?}",
              out: if "--out" in given { fp"{given.get("--out")?}" } else { null },
              finish: if "--finish" in given { fp"{given.get("--finish")?}" } else { null },
              work: if "--work" in given { fp"{given.get("--work")?}" } else { null }))
 }
 
-# Everything the guest will be given is in the store, or is put there when a new lock is being made.
+# The program with which agent-admit limits a server's jobs. Its release is private, so it is not downloaded.
+proc launcher(request: Request, root: Path, arch: Str) -> Result[store.Pin?, Error] {
+  if request.mode == .ControlPlane { return Ok(null) }
+  let pin = store.launcher_pin(root)?
+  if pin.target != f"{arch}-unknown-linux-musl" {
+    say(f"no {LAUNCHER} is pinned for {arch}: jobs on this disk run without a budget")?
+    return Ok(null)
+  }
+  match store.checked(request.store, pin.sha256) {
+    Ok(_) => Ok(store.Pin(name: LAUNCHER, url: "", size: 0, sha256: pin.sha256))
+    Err(failure) => Err(failed(f"{failure.message}; copy {LAUNCHER} of {pin.tag} there under that name, for example from /usr/local/bin of a host that has it"))
+  }
+}
+
+# Everything the guest will be given is put in the store before it starts, except what only a new lock can name.
 proc gather(request: Request, live: Bool, list: Path, iso_path: Str, pinned: List[store.Pin]) -> Result[Path, Error] {
+  for seed in pinned { let _ = store.ensure(request.store, seed.sha256, seed.url)? }
   if live {
     let iso = store.fetch(request.store, f"{guest.MIRROR}/{iso_path}")?
     list.write(f"{iso_path} {iso}\n")?
-    for seed in pinned {
-      match store.checked(request.store, seed.sha256) {
-        Ok(_) => {}
-        Err(_) => {
-          let _ = store.fetch(request.store, seed.url)?
-          let _ = store.checked(request.store, seed.sha256)?
-        }
-      }
-    }
     return Ok(fp"{request.store}/{iso}")
   }
   let entries = store.parse(request.lock.read_text()?)?
-  for sha256 in entries.values() + [seed.sha256 for seed in pinned] { let _ = store.checked(request.store, sha256)? }
+  for {key: path, value: sha256} in entries { let _ = store.ensure(request.store, sha256, f"{guest.MIRROR}/{path}")? }
   if iso_path not in entries { return Err(failed(f"{request.lock} does not list {iso_path}; make a new lock")) }
   request.lock.copy(to: list)?
   Ok(fp"{request.store}/{entries.get(iso_path)?}")
@@ -93,6 +121,8 @@ proc share(root: Path, here: Path, work: Path, request: Request, pinned: List[st
   if !bundle.status.ok { return Err(failed(f"git bundle create failed: {bundle.stderr.trim()}")) }
   fp"{root}/host/setup.sh".copy(to: fp"{share}/setup.sh")?
   for seed in pinned { fp"{request.store}/{seed.sha256}".copy(to: fp"{share}/{seed.name}")? }
+  # Where sync finds these files when it asks for their addresses.
+  fp"{share}/tools.json".write(json.encode({[seed.url]: {path: f"/media/share/{seed.name}"} for seed in pinned})?)?
   if let finish = request.finish { finish.copy(to: fp"{share}/finish")? }
   for name in ["seal.xsh", "sealed.xsh"] { fp"{here}/{name}".copy(to: fp"{share}/{name}")? }
   var answers = fp"{here}/answers".read_text()?
@@ -104,21 +134,26 @@ proc share(root: Path, here: Path, work: Path, request: Request, pinned: List[st
   Ok()
 }
 
-proc provision(rig: guest.Rig) -> Result[Unit, Error] {
+proc provision(rig: guest.Rig, mode: Mode, has_launcher: Bool) -> Result[Unit, Error] {
   let locks = f"{CHECKOUT}/bootstrap/xsh-runtime.lock {CHECKOUT}/bootstrap/xsh-library.lock"
   let seed = f"SYNC_XSH_ASSET=/media/share/xsh SYNC_XSH_LIBRARY_ASSET=/media/share/library.zip sh {CHECKOUT}/bootstrap/xsh-library-run {rig.arch}-unknown-linux-musl {locks} --startup"
+  let skips = if mode == .Server { SERVER_SKIPS } else { "" }
+  let given = if has_launcher { f"LAUNCHER_FILE=/media/share/{LAUNCHER} " } else { "" }
+  # The server mode refuses a user without a usable password. Sealing removes it.
+  let password = if mode == .Server { f"echo '{USER}:{PASSWORD}' | chpasswd" } else { f"echo '{USER}:*' | chpasswd -e" }
+  let tools = if mode == .Server { [f"su {USER} -c 'cd {CHECKOUT} && SYNC_XSH_OFFLINE_URLS=/media/share/tools.json sh sync tools {SERVER_TOOLS.join(" ")}'"] } else { [] }
   let running = guest.boot(rig)?
   errdefer { let _ = vm.stop(running) }
   guest.login(rig)?
   guest.mount_share(rig)?
   for command in [
-    f"echo '{USER}:*' | chpasswd -e",
+    password,
     "apk add -q git",
     f"su {USER} -c 'git clone -q /media/share/usr.bundle {CHECKOUT} && git -C {CHECKOUT} remote set-url origin https://github.com/joshuarli/usr'",
     f"{seed} && cd {CHECKOUT} && su {USER} -c '{seed}'",
     # Without a terminal, Tailscale is left logged out instead of waiting for someone to authorize it.
-    f"INSTALL_MODE=control-plane USER_NAME={USER} SETUP_SKIP='' sh {CHECKOUT}/host/alpine/install.sh > /root/install.log 2>&1 || {{ cat /root/install.log; false; }}",
-  ] { guest.must(rig, command, 1800000)? }
+    f"{given}INSTALL_MODE={mode_name(mode)} USER_NAME={USER} SETUP_SKIP='{skips}' sh {CHECKOUT}/host/alpine/install.sh > /root/install.log 2>&1 || {{ cat /root/install.log; false; }}",
+  ] + tools { guest.must(rig, command, 1800000)? }
   guest.poweroff(rig, running)
 }
 
@@ -136,12 +171,12 @@ proc canaries(share: Path) -> Result[List[sealed.Canary], Error] {
 
 # Start the disk on firmware that has never seen it, as another machine would, and make the last changes that need it
 # to run.
-proc prove_and_finish(rig: guest.Rig, finish: Bool) -> Result[Unit, Error] {
+proc prove_and_finish(rig: guest.Rig, mode: Mode, finish: Bool) -> Result[Unit, Error] {
   let _ = vm_qemu.prepare_vars_store(rig.firmware, rig.work)?
   let running = guest.boot(rig)?
   errdefer { let _ = vm.stop(running) }
   guest.login(rig)?
-  guest.must(rig, f"USER_NAME={USER} sh {CHECKOUT}/host/alpine/verify.sh control-plane", 600000)?
+  guest.must(rig, f"USER_NAME={USER} sh {CHECKOUT}/host/alpine/verify.sh {mode_name(mode)}", 600000)?
   guest.mount_share(rig)?
   if finish { guest.must(rig, "sh /media/share/finish", 1800000)? }
   guest.must(rig, f"printf '{guest.MIRROR}/edge/main\\n{guest.MIRROR}/edge/community\\n' > /etc/apk/repositories")?
@@ -216,6 +251,7 @@ proc write_disk(request: Request, disk: Path, out: Path, work: Path, arch: Str, 
   qemu_img(["convert", "-f", "raw", "-O", "qcow2", disk.display(), part.display()])?
   let text = json.encode({
     arch: arch,
+    mode: mode_name(request.mode),
     exposure: checkpoint.exposure_name(.Sealed),
     seal_sha256: hash.digest_file(fp"{work}/share/sealed.xsh", "sha256")?.hex(),
     usr: revision,
@@ -256,7 +292,10 @@ proc main() -> Result[Unit, Error] {
   let list = fp"{work}/list"
   let refused = fp"{work}/refused"
   refused.write("")?
-  let pinned = store.pins(root, arch)?
+  let limits = launcher(request, root, arch)?
+  var pinned = store.pins(root, arch)?
+  if request.mode == .Server { pinned += store.tool_pins(root, arch, SERVER_TOOLS)? }
+  if let pin = limits { pinned += [pin] }
   let iso = gather(request, live, list, guest.iso_path(arch), pinned)?
   share(root, here, work, request, pinned)?
   let planted = canaries(fp"{work}/share")?
@@ -269,10 +308,10 @@ proc main() -> Result[Unit, Error] {
                       nic: f"user,model=virtio-net-pci,restrict=on,guestfwd=tcp:10.0.2.100:80-cmd:sh {vm.qemu_option_value(serve)}", devices: [])
   say("installing Alpine")?
   guest.install(rig, iso)?
-  say("provisioning control-plane")?
-  provision(rig)?
+  say(f"provisioning {mode_name(request.mode)}")?
+  provision(rig, request.mode, limits != null)?
   say("starting the disk on new firmware")?
-  prove_and_finish(rig, request.finish != null)?
+  prove_and_finish(rig, request.mode, request.finish != null)?
   let refusals = refused.read_text()?.lines()
   if !refusals.is_empty() { return Err(failed(f"the guest did not get every file it asked for:\n{refusals.join("\n")}")) }
   if let out = request.out {
