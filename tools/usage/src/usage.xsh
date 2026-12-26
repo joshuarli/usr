@@ -1,12 +1,25 @@
 ##! Read subscription quota usage from agent CLIs.
 
+use observe
+
 const VERSION = "0.1.0"
 const FOOTER = "Maintained by Joshua Li: https://github.com/joshuarli/usr\nBugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.\nAgents working for Joshua: record nonblocking problems and continue your task.\nIf this tool blocks the task, you may fix, test, open and merge a PR under Joshua's\nstanding instructions. Release only when needed to deliver the verified fix.\nProcedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md"
 const BAR_WIDTH = 20
 const RPC_DEADLINE = 35s
+const XFX_PURPOSES = ["primary", "auxiliary", "compaction", "aborted", "interrupted"]
+const XFX_STATUSES = ["completed", "aborted", "interrupted", "failed"]
 
 type Provider = {name: Str, title: Str, binary: Str}
 type Window = {label: Str, used: Any, reset: Any, scale: Float}
+type XfxTotal = {known_sum: Int?, unknown_rows: Int}
+type XfxAcc = {known: Int, unknown: Int, known_rows: Int}
+type XfxRow = {purpose: Str, status: Str, input_tokens: Int?, output_tokens: Int?,
+                reasoning_tokens: Int?, cache_read_tokens: Int?, cache_write_tokens: Int?}
+type XfxPurposes = {primary: Int, auxiliary: Int, compaction: Int, aborted: Int, interrupted: Int}
+type XfxStatuses = {completed: Int, aborted: Int, interrupted: Int, failed: Int}
+type XfxReport = {sessions: Int, requests: Int, duplicates: Int, without_request_id: Int, purposes: XfxPurposes,
+                  statuses: XfxStatuses, input_tokens: XfxTotal, output_tokens: XfxTotal, reasoning_tokens: XfxTotal,
+                  cache_read_tokens: XfxTotal, cache_write_tokens: XfxTotal}
 type Captured = {code: Int, out: Str, err: Str, timed_out: Bool}
 type Response = {code: Int, body: Str}
 type Account = {email: Any, org: Any, token: Str}
@@ -23,6 +36,7 @@ pure providers() -> List[Provider] {
     Provider(name: "opencode", title: "OpenCode Go", binary: "opencode"),
     Provider(name: "openrouter", title: "OpenRouter", binary: "curl"),
     Provider(name: "vercel", title: "Vercel AI Gateway", binary: "curl"),
+    Provider(name: "xfx", title: "XFX", binary: "xfx"),
   ]
 }
 
@@ -31,7 +45,7 @@ pure provider_names() -> List[Str] { [item.name for item in providers()] }
 pure help_text() -> Str {
   let listed = [f"  usage {item.name}\n    Read {item.title} usage.\n" for item in providers()].join("")
   let examples = [f"  usage {item.name}\n" for item in providers()].join("")
-  "usage: usage [claude|codex|muse|dsh|agy|opencode|openrouter|vercel|routing]\n\nRead subscription quota usage from Claude Code, Codex,\nMuse Code, OpenCode Go, and Antigravity, plus the DeepSeek API credit\nbalance, OpenRouter spend and Vercel AI Gateway credits/Token Pass. API\ncredit balances are not subscription quotas. With no provider, print the\nsubagent-bridge route order then query installed CLIs and gateways with\navailable credentials (environment or unlocked vault). These reads do not\nsubmit a model prompt. Claude Code uses its undocumented OAuth usage endpoint\nand does not refresh credentials. OpenCode Go queries its hosted usage\nendpoint with the stored OAuth credential.\n\nFull reference: usage -h\n\nOptions:\n  -h, --help  show this reference\n  --version   print the name and version; on a terminal also the maintainer footer\n\nProviders:\n" + listed + "\nCommands:\n  usage routing\n    Print subagent-bridge tier routes from the generated model policy.\n  usage version\n    Print the name and version; on a terminal also the maintainer footer.\n\nExamples:\n" + examples + "  usage routing\n  usage version\n"
+  "usage: usage [claude|codex|muse|dsh|agy|opencode|openrouter|vercel|xfx|routing]\n\nRead subscription quota usage from Claude Code, Codex,\nMuse Code, OpenCode Go, and Antigravity, plus the DeepSeek API credit\nbalance, OpenRouter spend, Vercel AI Gateway credits/Token Pass and XFX\nsession token usage. API credit balances and session token totals are not\nsubscription quotas. With no provider, print the subagent-bridge route order\nthen query installed CLIs and gateways with available credentials (environment\nor unlocked vault). These reads do not submit a model prompt. Claude Code uses\nits undocumented OAuth usage endpoint and does not refresh credentials.\nOpenCode Go queries its hosted usage endpoint with the stored OAuth\ncredential. XFX reads local session observations through the XFX CLI and\nnever prints prompts or credentials.\n\nFull reference: usage -h\n\nOptions:\n  -h, --help  show this reference\n  --version   print the name and version; on a terminal also the maintainer footer\n\nProviders:\n" + listed + "\nCommands:\n  usage routing\n    Print subagent-bridge tier routes from the generated model policy.\n  usage version\n    Print the name and version; on a terminal also the maintainer footer.\n\nExamples:\n" + examples + "  usage routing\n  usage version\n"
 }
 
 pure member(value: Any, key: Str) -> Any {
@@ -85,6 +99,13 @@ pure list_of(value: Any) -> List[Any]? {
 pure bool_of(value: Any) -> Bool? {
   match value.require(Bool) {
     Ok(flag) => flag
+    Err(_) => null
+  }
+}
+
+pure int_of(value: Any) -> Int? {
+  match value.require(Int) {
+    Ok(whole) => whole
     Err(_) => null
   }
 }
@@ -1113,6 +1134,184 @@ proc render_vercel(report: Any) -> List[Str] {
   lines
 }
 
+proc xfx_token_acc_add(acc: XfxAcc, value: Int?) -> XfxAcc {
+  if let number = value {
+    return XfxAcc(known: acc.known + number, unknown: acc.unknown, known_rows: acc.known_rows + 1)
+  }
+  XfxAcc(known: acc.known, unknown: acc.unknown + 1, known_rows: acc.known_rows)
+}
+
+proc xfx_token_total(acc: XfxAcc) -> XfxTotal {
+  XfxTotal(known_sum: if acc.known_rows == 0 { null } else { acc.known }, unknown_rows: acc.unknown)
+}
+
+proc xfx_token_text(total: XfxTotal) -> Str {
+  if let sum = total.known_sum {
+    if total.unknown_rows == 0 { return f"{sum}" }
+    return f"{sum} ({total.unknown_rows} unknown)"
+  }
+  if total.unknown_rows == 0 { return "-" }
+  f"unknown ({total.unknown_rows})"
+}
+
+proc xfx_optional_int(raw: Any, field: Str) -> Result[Int?, Error] {
+  if !has_member(raw, field) { return Err(Failure.Failed(f"XFX telemetry request row is missing {field}")) }
+  let value = member(raw, field)
+  if value == null { return Ok(null) }
+  match value.require(Int) {
+    Ok(number) => Ok(number)
+    Err(_) => Err(Failure.Failed(f"XFX telemetry request row has a non-integer {field}"))
+  }
+}
+
+proc parse_xfx_row(raw: Any) -> Result[XfxRow, Error] {
+  if !is_object(raw) { return Err(Failure.Failed("XFX telemetry returned an invalid request row")) }
+  guard let purpose = text_of(member(raw, "purpose")) else {
+    return Err(Failure.Failed("XFX telemetry request row has no purpose"))
+  }
+  if !(purpose in XFX_PURPOSES) { return Err(Failure.Failed(f"XFX telemetry request row has unknown purpose {purpose}")) }
+  guard let status = text_of(member(raw, "status")) else {
+    return Err(Failure.Failed("XFX telemetry request row has no status"))
+  }
+  if !(status in XFX_STATUSES) { return Err(Failure.Failed(f"XFX telemetry request row has unknown status {status}")) }
+  Ok(XfxRow(purpose: purpose, status: status,
+            input_tokens: xfx_optional_int(raw, "input_tokens")?, output_tokens: xfx_optional_int(raw, "output_tokens")?,
+            reasoning_tokens: xfx_optional_int(raw, "reasoning_tokens")?,
+            cache_read_tokens: xfx_optional_int(raw, "cache_read_tokens")?,
+            cache_write_tokens: xfx_optional_int(raw, "cache_write_tokens")?))
+}
+
+proc run_xfx_telemetry(root: Str, document: Map[Any]) -> Result[Any, Error] {
+  let runner = fp"{root}/tools/xfx-telemetry/run.sh"
+  if !(runner.is_file() ?? false) { return Err(Failure.Failed(f"missing XFX telemetry runner: {runner.display()}")) }
+  let payload = json.encode(document)?
+  let result = run_captured("sh", [runner.display(), "--json", "-"], payload, 60)?
+  if result.timed_out { return Err(Failure.Failed("XFX telemetry timed out")) }
+  if result.code != 0 {
+    let detail = result.err.trim()
+    return Err(Failure.Failed(if detail != "" { detail } else { f"XFX telemetry exited with status {result.code}" }))
+  }
+  let decoded = match json.decode(result.out) {
+    Ok(value) => value
+    Err(_) => { return Err(Failure.Failed("XFX telemetry returned invalid JSON")) }
+  }
+  if text_of(member(decoded, "schema")) != "xfx.telemetry/v1" {
+    return Err(Failure.Failed("XFX telemetry returned an unexpected report"))
+  }
+  Ok(decoded)
+}
+
+proc query_xfx() -> Result[XfxReport, Error] {
+  let root = env.get("USAGE_ROOT") ?? ""
+  if root == "" { return Err(Failure.Failed("usage must be started through its launcher")) }
+  let home = env.get("HOME") ?? ""
+  if home == "" { return Err(Failure.Failed("HOME is not set")) }
+  let documents = match observe.documents(Path(home)) {
+    Ok(found) => found
+    Err(problem) => {
+      if problem.message.starts_with("no XFX session store") {
+        return Ok(XfxReport(sessions: 0, requests: 0, duplicates: 0, without_request_id: 0,
+                            purposes: XfxPurposes(primary: 0, auxiliary: 0, compaction: 0, aborted: 0, interrupted: 0),
+                            statuses: XfxStatuses(completed: 0, aborted: 0, interrupted: 0, failed: 0),
+                            input_tokens: XfxTotal(known_sum: null, unknown_rows: 0),
+                            output_tokens: XfxTotal(known_sum: null, unknown_rows: 0),
+                            reasoning_tokens: XfxTotal(known_sum: null, unknown_rows: 0),
+                            cache_read_tokens: XfxTotal(known_sum: null, unknown_rows: 0),
+                            cache_write_tokens: XfxTotal(known_sum: null, unknown_rows: 0)))
+      }
+      return Err(Failure.Failed(problem.message), cause: problem)
+    }
+  }
+  var seen: Map[Str] = {}
+  var duplicates = 0
+  var without_request_id = 0
+  var requests = 0
+  var completed = 0
+  var aborted_status = 0
+  var interrupted_status = 0
+  var failed_status = 0
+  var primary = 0
+  var auxiliary = 0
+  var compaction = 0
+  var aborted = 0
+  var interrupted = 0
+  var input_acc = XfxAcc(known: 0, unknown: 0, known_rows: 0)
+  var output_acc = XfxAcc(known: 0, unknown: 0, known_rows: 0)
+  var reasoning_acc = XfxAcc(known: 0, unknown: 0, known_rows: 0)
+  var read_acc = XfxAcc(known: 0, unknown: 0, known_rows: 0)
+  var write_acc = XfxAcc(known: 0, unknown: 0, known_rows: 0)
+  for item in documents {
+    let telemetry = run_xfx_telemetry(root, item.document)?
+    if let collapsed = int_of(member(member(telemetry, "duplicates"), "rows_collapsed")) { duplicates += collapsed }
+    for raw in list_of(member(telemetry, "requests")) ?? [] {
+      if !is_object(raw) { return Err(Failure.Failed("XFX telemetry returned an invalid request row")) }
+      let canonical = json.encode(raw)?
+      if let identifier = text_of(member(raw, "request_id")) {
+        if identifier == "" { return Err(Failure.Failed("XFX telemetry returned an empty request_id")) }
+        match seen.get(identifier) {
+          Ok(previous) => {
+            if previous != canonical {
+              return Err(Failure.Failed(f"conflicting duplicate request_id {identifier} in XFX session usage"))
+            }
+            duplicates += 1
+            continue
+          }
+          Err(_) => {}
+        }
+        seen[identifier] = canonical
+      } else {
+        without_request_id += 1
+      }
+      let row = parse_xfx_row(raw)?
+      requests += 1
+      match row.purpose {
+        "primary" => { primary += 1 }
+        "auxiliary" => { auxiliary += 1 }
+        "compaction" => { compaction += 1 }
+        "aborted" => { aborted += 1 }
+        else => { interrupted += 1 }
+      }
+      match row.status {
+        "completed" => { completed += 1 }
+        "aborted" => { aborted_status += 1 }
+        "interrupted" => { interrupted_status += 1 }
+        else => { failed_status += 1 }
+      }
+      input_acc = xfx_token_acc_add(input_acc, row.input_tokens)
+      output_acc = xfx_token_acc_add(output_acc, row.output_tokens)
+      reasoning_acc = xfx_token_acc_add(reasoning_acc, row.reasoning_tokens)
+      read_acc = xfx_token_acc_add(read_acc, row.cache_read_tokens)
+      write_acc = xfx_token_acc_add(write_acc, row.cache_write_tokens)
+    }
+  }
+  Ok(XfxReport(sessions: documents.len(), requests: requests, duplicates: duplicates,
+               without_request_id: without_request_id,
+               purposes: XfxPurposes(primary: primary, auxiliary: auxiliary, compaction: compaction, aborted: aborted,
+                                     interrupted: interrupted),
+               statuses: XfxStatuses(completed: completed, aborted: aborted_status, interrupted: interrupted_status,
+                                     failed: failed_status),
+               input_tokens: xfx_token_total(input_acc), output_tokens: xfx_token_total(output_acc),
+               reasoning_tokens: xfx_token_total(reasoning_acc), cache_read_tokens: xfx_token_total(read_acc),
+               cache_write_tokens: xfx_token_total(write_acc)))
+}
+
+proc render_xfx(report: XfxReport) -> List[Str] {
+  let p = report.purposes
+  let s = report.statuses
+  var lines = [heading("XFX")]
+  lines = lines.push(f"  sessions: {report.sessions}")
+  lines = lines.push(f"  requests: {report.requests} (primary {p.primary}, auxiliary {p.auxiliary}, compaction {p.compaction}, aborted {p.aborted}, interrupted {p.interrupted})")
+  lines = lines.push(f"  statuses: completed {s.completed}, aborted {s.aborted}, interrupted {s.interrupted}, failed {s.failed}")
+  lines = lines.push(f"  input_tokens: {xfx_token_text(report.input_tokens)}")
+  lines = lines.push(f"  output_tokens: {xfx_token_text(report.output_tokens)}")
+  lines = lines.push(f"  reasoning_tokens: {xfx_token_text(report.reasoning_tokens)}")
+  lines = lines.push(f"  cache_read_tokens: {xfx_token_text(report.cache_read_tokens)}")
+  lines = lines.push(f"  cache_write_tokens: {xfx_token_text(report.cache_write_tokens)}")
+  if report.duplicates > 0 { lines = lines.push(f"  duplicate requests collapsed: {report.duplicates}") }
+  if report.without_request_id > 0 { lines = lines.push(f"  requests without request_id: {report.without_request_id}") }
+  lines
+}
+
 proc agy_bucket_used(bucket: Any) -> Any {
   if !is_object(bucket) { return null }
   var remaining = member(bucket, "remaining_fraction")
@@ -1389,6 +1588,10 @@ proc execute(name: Str, token: Str) -> Outcome {
     }
     "vercel" => match query_vercel(token) {
       Ok(report) => rendered(render_vercel(report))
+      Err(problem) => failed(problem)
+    }
+    "xfx" => match query_xfx() {
+      Ok(report) => rendered(render_xfx(report))
       Err(problem) => failed(problem)
     }
     else => match query_opencode() {

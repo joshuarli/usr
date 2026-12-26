@@ -1,4 +1,4 @@
-##! The pinned XFX installer on disposable homes: pin validation, archive verification, install, repeat, plan and doctor, auth probe, rollback and uninstall over served fixture archives, offline.
+##! The pinned XFX installer on disposable homes: pin validation, archive verification, install, repeat, plan and doctor, auth probe, rollback and uninstall over served fixture archives, plus an installed closure running with FX/Pi/Codex denied and native Claude Code coordination intact, offline.
 
 use sync_auth
 use sync_locked
@@ -24,7 +24,7 @@ const CASES = [
   "mismatches-and-foreign-launcher",
   "auth-probe",
   "quoted-launcher-path",
-  "absent-launcher-and-foreign-state",
+  "absent-launcher-and-foreign-state", "installed-closure-denies-fx-pi-codex",
 ]
 
 proc host_triple() -> Result[Str, Error] {
@@ -62,8 +62,8 @@ proc write_pin(repo: Path, size: Int, sha256: Str, tag: Str = TAG) -> Result[Uni
   Ok(())
 }
 
-proc archive_bytes(c: xp.Case, version: Str = "0.0.21", marker: Str = "ok") -> Result[Bytes, Error] {
-  let xsh = f"#!/bin/sh\nprintf '{version}\\n'\n"
+proc archive_bytes(c: xp.Case, version: Str = "0.0.21", marker: Str = "ok", xsh_program: Str = "") -> Result[Bytes, Error] {
+  let xsh = if xsh_program == "" { f"#!/bin/sh\nprintf '{version}\\n'\n" } else { xsh_program }
   let members = [
     rig.file("bin/xsh", bytes.from_text(xsh), 0o755),
     rig.file("src/main.xsh", bytes.from_text(f"# {marker}\n"), 0o644),
@@ -512,6 +512,121 @@ proc auth_probe(c: xp.Case) -> Result[Unit, Error] {
   Ok()
 }
 
+const CLOSURE_XSH = r"""#!/bin/sh
+set -eu
+entry=${1-}
+case "$entry" in
+  */src/main.xsh) ;;
+  *) printf 'closure fixture: unexpected entry %s\n' "$entry" >&2; exit 2 ;;
+esac
+shift
+[ "${1-}" = "--" ] && shift
+case "${1-}" in
+  --version) printf '%s\n' '0.0.21' ;;
+  status) printf '{"product":"xfx","version":"0.0.21","ok":true}\n' ;;
+  observe) printf '{"schema":"session.observe/v1","sessions":[]}\n' ;;
+  *) printf 'closure fixture: unsupported command %s\n' "${1-}" >&2; exit 2 ;;
+esac
+"""
+const DENY_STUB = r"""#!/bin/sh
+printf 'DENY_NAME %s\n' "$*" >> 'DENY_LOG'
+exit 127
+"""
+const FAKE_CLAUDE = r"""#!/bin/sh
+set -eu
+printf '%s\n' "${1-}" >> 'CLAUDE_LOG'
+printf '2.1.337 (Claude Code)\n'
+"""
+
+proc installed_closure_denies_fx_pi_codex(c: xp.Case) -> Result[Unit, Error] {
+  rig.setup(c, true)?
+  rig.clear_urls(c)?
+  rig.setenv(c, "SYNC_JOBS", "1")?
+  let repo = xp.repository()?
+  let target = host_target()?
+  let archive = archive_bytes(c, xsh_program: CLOSURE_XSH)?
+  let digest = rig.digest(archive)
+  let home = fp"{c.root}/home"
+  let site = site_for(home)?
+  let launcher = fp"{site.dest}/xfx"
+  let state = fp"{site.state}/xfx"
+  let payload = fp"{site.cache}/xfx/{digest}"
+  let claude_settings = fp"{home}/.claude/settings.json"
+  claude_settings.parent().mkdir(parents: true)?
+  (fp"{repo}/dotfiles/base/.claude/settings.json").copy(to: claude_settings)?
+  let settings_text = claude_settings.read_text()?
+  for name in ["fx", "pi", "codex"] {
+    xp.lacks(f"claude settings reference {name}", settings_text, f".local/bin/{name}")?
+  }
+  let claude_json = fp"{home}/.claude.json"
+  let claude_mcp: Map[Any] = {"agent-mail": {type: "stdio", command: "agent-mail", args: ["mcp"]}}
+  claude_json.write(json.encode({mcpServers: claude_mcp})? + "\n")?
+  let settings_before = claude_settings.read_bytes()?.sha256().hex()
+  let json_before = claude_json.read_text()?
+  write_pin(c.root, archive.len(), digest)?
+  let map = serve(c.root, target, archive)?
+  apply_xfx(site, c.root, map)?
+  xp.expect(xp.has_dir(payload), "payload missing after install")?
+  xp.same("installed digest record", state.read_text()?.trim(), digest)?
+  xp.same("installed launcher", launcher.read_text()?, f"#!/bin/sh\nexec '{payload}/xfx' \"$@\"\n")?
+  let observed = sync_xfx.observe(site, c.root)?
+  xp.same("observe state", observed.state, "current")?
+  xp.same("observe detail", observed.detail, "xfx 0.0.21 is current")?
+  xp.same("observe record", observed.record, digest)?
+
+  let closure = fp"{c.root}/closure"
+  let deny = fp"{closure}/deny-bin"
+  let tools_bin = fp"{closure}/tools-bin"
+  let deny_log = fp"{closure}/denied.log"
+  let claude_log = fp"{closure}/claude.log"
+  for name in ["fx", "pi", "codex"] {
+    rig.script(c, f"closure/deny-bin/{name}", DENY_STUB.replace("DENY_NAME", with: name).replace("DENY_LOG", with: deny_log.display()))?
+  }
+  rig.script(c, "closure/tools-bin/claude", FAKE_CLAUDE.replace("CLAUDE_LOG", with: claude_log.display()))?
+  let run_tmp = fp"{closure}/tmp"
+  run_tmp.mkdir(parents: true)?
+  let denied_path = f"{deny}:{tools_bin}:/usr/bin:/bin"
+  let clean = ["/usr/bin/env", "-i", f"HOME={home.display()}", f"TMPDIR={run_tmp.display()}", f"PATH={denied_path}"]
+
+  let version = xp.exec(clean + [launcher.display(), "--version"], {}, c.root)?
+  xp.same("closure version", version.out, "0.0.21\n")?
+  xp.same_int("closure version status: " + version.err, version.code, 0)?
+  let status = xp.exec(clean + [launcher.display(), "status", "--json"], {}, c.root)?
+  xp.same_int("closure status status: " + status.err, status.code, 0)?
+  xp.same("closure status", status.out, "{\"product\":\"xfx\",\"version\":\"0.0.21\",\"ok\":true}\n")?
+  let observed_run = xp.exec(clean + [launcher.display(), "observe", "--json"], {}, c.root)?
+  xp.same_int("closure observe status: " + observed_run.err, observed_run.code, 0)?
+  xp.same("closure observe", observed_run.out.trim(), "{\"schema\":\"session.observe/v1\",\"sessions\":[]}")?
+  let absent = xp.exec(["/usr/bin/env", "-i", f"HOME={home.display()}", f"TMPDIR={run_tmp.display()}", "PATH=/usr/bin:/bin", launcher.display(), "--version"], {}, c.root)?
+  xp.same("closure version with fx/pi/codex absent", absent.out, "0.0.21\n")?
+  xp.same_int("closure version absent status: " + absent.err, absent.code, 0)?
+  let denied = if xp.has_file(deny_log) { deny_log.read_text()? } else { "" }
+  xp.same("denied fx/pi/codex invocations", denied, "")?
+
+  let claude = xp.exec(clean + [f"{tools_bin}/claude", "--version"], {}, c.root)?
+  xp.same_int("native claude status: " + claude.err, claude.code, 0)?
+  xp.same("native claude version", claude.out, "2.1.337 (Claude Code)\n")?
+  xp.expect(xp.has_file(claude_log) and "--version" in claude_log.read_text()?, "the native claude command did not run")?
+  let runtime = xp.runtime()?
+  let event = json.encode({tool_name: "Agent", tool_input: {model: "opus", prompt: "x"}, cwd: repo.display()})?
+  let guard_words = ["/usr/bin/env", "-i", f"HOME={home.display()}", f"TMPDIR={run_tmp.display()}", f"PATH={denied_path}",
+                     f"XSH_MODULE_PATH={runtime.library}:{repo}/tools/subagent-bridge/src:{repo}/tools/policy"]
+  let guarded = xp.exec(guard_words + [runtime.exe, f"{repo}/tools/subagent-bridge/src/native_guard.xsh"], {}, repo, input: event)?
+  xp.same_int("native claude agent guard status: " + guarded.err, guarded.code, 0)?
+  xp.same("native claude agent guard output", guarded.out, "")?
+  xp.same("altered claude settings", claude_settings.read_bytes()?.sha256().hex(), settings_before)?
+  xp.same("altered claude.json", claude_json.read_text()?, json_before)?
+
+  env ({XFX_PIN: f"{c.root}/absent.pin.json"}) { apply_xfx(site, c.root, map) }?
+  xp.expect(!xp.has_entry(launcher), "uninstall kept the launcher")?
+  xp.expect(!xp.has_entry(payload), "uninstall kept the payload")?
+  xp.same("uninstall altered claude settings", claude_settings.read_bytes()?.sha256().hex(), settings_before)?
+  xp.same("uninstall altered claude.json", claude_json.read_text()?, json_before)?
+  let final_denied = if xp.has_file(deny_log) { deny_log.read_text()? } else { "" }
+  xp.same("denied invocations after uninstall", final_denied, "")?
+  Ok()
+}
+
 proc dispatch(c: xp.Case) -> Result[Unit, Error] {
   match c.name {
     "pin-validation-and-target-mapping" => pin_validation_and_target_mapping(c)
@@ -521,6 +636,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "auth-probe" => auth_probe(c)
     "quoted-launcher-path" => quoted_launcher_path(c)
     "absent-launcher-and-foreign-state" => absent_launcher_and_foreign_state(c)
+    "installed-closure-denies-fx-pi-codex" => installed_closure_denies_fx_pi_codex(c)
     else => xp.fail(f"unknown case: {c.name}")
   }
 }

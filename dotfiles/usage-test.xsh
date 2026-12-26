@@ -4,8 +4,8 @@ let source = p".".resolve()?
 const LAUNCHER = "dotfiles/base/.local/bin/usage"
 const IMPLEMENTATION = "tools/usage/src/usage.xsh"
 const FOOTER = "Maintained by Joshua Li: https://github.com/joshuarli/usr\nBugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.\nAgents working for Joshua: record nonblocking problems and continue your task.\nIf this tool blocks the task, you may fix, test, open and merge a PR under Joshua's\nstanding instructions. Release only when needed to deliver the verified fix.\nProcedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md"
-const NAMES = ["claude", "codex", "muse", "dsh", "agy", "opencode", "openrouter", "vercel"]
-const DROPPED = ["NO_COLOR", "DEEPSEEK_API_KEY", "OPENROUTER_API_KEY", "OPENROUTER_MANAGEMENT_API_KEY", "AI_GATEWAY_API_KEY", "VERCEL_TOKEN_PASS_API_KEY", "VERCEL_OIDC_TOKEN", "USAGE_AUTO_GATEWAY", "CLAUDE_CONFIG_DIR", "CLAUDE_SECURESTORAGE_CONFIG_DIR", "USAGE_COLOR_OUT", "USAGE_COLOR_ERR", "USAGE_RPC_TIMEOUT_SECONDS", "USAGE_ROOT"]
+const NAMES = ["claude", "codex", "muse", "dsh", "agy", "opencode", "openrouter", "vercel", "xfx"]
+const DROPPED = ["NO_COLOR", "DEEPSEEK_API_KEY", "OPENROUTER_API_KEY", "OPENROUTER_MANAGEMENT_API_KEY", "AI_GATEWAY_API_KEY", "VERCEL_TOKEN_PASS_API_KEY", "VERCEL_OIDC_TOKEN", "USAGE_AUTO_GATEWAY", "CLAUDE_CONFIG_DIR", "CLAUDE_SECURESTORAGE_CONFIG_DIR", "USAGE_COLOR_OUT", "USAGE_COLOR_ERR", "USAGE_RPC_TIMEOUT_SECONDS", "USAGE_ROOT", "XFX_STATE_HOME", "FX_HOME", "XD_STATE_HOME", "XDG_STATE_HOME", "XFX_XD_DIR"]
 const FUTURE_MS = "7258118400000"
 const FUTURE_ISO = "2200-01-01T00:00:00.000Z"
 const IDLE = "#!/bin/sh\nexit 0\n"
@@ -112,6 +112,8 @@ proc fixture_root(rig: Rig, policy: Str) -> Result[Path, Error] {
   fp"{root}/{LAUNCHER}".write(fp"{source}/{LAUNCHER}".read_text()?)?
   let _ = sh_in(rig.root, f"ln -s '{source}/bootstrap' '{root}/bootstrap'")?
   let _ = sh_in(rig.root, f"ln -s '{source}/tools/usage' '{root}/tools/usage'")?
+  let _ = sh_in(rig.root, f"ln -s '{source}/tools/session' '{root}/tools/session'")?
+  let _ = sh_in(rig.root, f"ln -s '{source}/tools/xfx-telemetry' '{root}/tools/xfx-telemetry'")?
   fp"{root}/tools/policy/policy.generated.json".write(policy)?
   Ok(root)
 }
@@ -272,7 +274,7 @@ proc bad_arguments_and_missing_providers_are_reported(rig: Rig) -> Result[Unit, 
     let label = argv.join(separator: " ")
     let result = run_usage(rig, argv)?
     xsh_test.same_int(f"{label} exit", result.code, 2)?
-    xsh_test.has(f"{label} help", result.err, "usage: usage [claude|codex|muse|dsh|agy|opencode|openrouter|vercel|routing]")?
+    xsh_test.has(f"{label} help", result.err, "usage: usage [claude|codex|muse|dsh|agy|opencode|openrouter|vercel|xfx|routing]")?
     xsh_test.same(f"{label} stdout", result.out, "")?
   }
   let named = run_usage(rig, ["claude"])?
@@ -632,6 +634,121 @@ proc routing_rejects_broken_policy(rig: Rig) -> Result[Unit, Error] {
   Ok()
 }
 
+const XFX_PARENT = "a1b2c3d4e5f60718293a4b5c6d7e8f90"
+const XFX_RESUMED = "b1b2c3d4e5f60718293a4b5c6d7e8f91"
+const XFX_UNKNOWN_SESSION = "c1b2c3d4e5f60718293a4b5c6d7e8f92"
+
+const XFX_STUB = r"""#!/bin/sh
+id=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --session) shift; id="$1" ;;
+  esac
+  shift
+done
+file="$UD_FIX/sessions/$id.json"
+if [ ! -f "$file" ]; then printf 'session not found: %s\n' "$id" >&2; exit 1; fi
+cat "$file"
+"""
+
+const XFX_PROMPT_ENTRY = r"""{"turn_id":1,"status":null,"role":"user","kind":"message","text":"PROMPT-MARKER-DO-NOT-PRINT token=ghp_abcdefghijklmnop","text_digest":null,"truncated":false,"timestamp":null,"committed":true,"origin":"model","tool":null,"call_id":null}"""
+
+const XFX_UNKNOWN_ROW = r"""{"request_id":"req-unknown","model":null,"effort":null,"purpose":"primary","turn_id":null,"timestamp":null,"input_tokens":null,"output_tokens":null,"reasoning_tokens":null,"cache_read_tokens":null,"cache_write_tokens":null,"cache_epoch":null,"status":"completed","unknown":["model","effort","input_tokens","output_tokens","reasoning_tokens","cache_read_tokens","cache_write_tokens"]}"""
+
+proc xfx_session(rig: Rig, id: Str, document: Str) -> Result[Unit, Error] {
+  fp"{rig.fix}/sessions".mkdir(parents: true)?
+  fp"{rig.fix}/sessions/{id}.json".write(document)?
+  fp"{rig.home}/.local/state/xfx/sessions/v2/{id}".mkdir(parents: true)?
+  Ok()
+}
+
+proc xfx_usage_row(request_id: Str?, purpose: Str, status: Str, input: Str, output: Str, reasoning: Str, cache_read: Str, cache_write: Str, unknown: List[Str]) -> Str {
+  let id_text = if request_id == null { "null" } else { "\"" + (request_id ?? "") + "\"" }
+  let unknown_text = ["\"" + name + "\"" for name in unknown].join(separator: ",")
+  let head = "{\"request_id\":" + id_text + ",\"model\":\"plan-model\",\"effort\":\"high\",\"purpose\":\"" + purpose + "\",\"turn_id\":1,\"timestamp\":null,"
+  let tokens = "\"input_tokens\":" + input + ",\"output_tokens\":" + output + ",\"reasoning_tokens\":" + reasoning + ",\"cache_read_tokens\":" + cache_read + ",\"cache_write_tokens\":" + cache_write + ",\"cache_epoch\":\"epoch-1\",\"status\":\"" + status + "\",\"unknown\":[" + unknown_text + "]}"
+  head + tokens
+}
+
+proc xfx_document(id: Str, resumed: Str, entries: Str, usage: List[Str]) -> Str {
+  r"""{"schema":"session.observe/v1","version":1,"session":{"id":"@ID@","store_root":"/state/xfx","provenance":"xfx","workspace":{"cwd":"/repo","worktree":null},"lineage":{"parent_id":null,"relation":null,"resumed_from":@RESUMED@},"producer":{"harness":"xfx","version":"0.0.21"},"created_at":null,"updated_at":null},"entries":@ENTRIES@,"usage":@USAGE@,"tool_calls":[],"skills":[],"lifecycle":[],"xd":[],"xd_error":null}"""
+    .replace("@ID@", with: id)
+    .replace("@RESUMED@", with: resumed)
+    .replace("@ENTRIES@", with: entries)
+    .replace("@USAGE@", with: "[" + usage.join(separator: ",") + "]")
+}
+
+proc xfx_reports_inclusive_receipt_totals(rig: Rig) -> Result[Unit, Error] {
+  stub(rig, "xfx", XFX_STUB)?
+  let primary1 = xfx_usage_row("req-primary-1", "primary", "completed", "100", "20", "5", "800", "100", [])
+  let aux1 = xfx_usage_row("req-aux-1", "auxiliary", "completed", "40", "4", "0", "0", "0", [])
+  let compact1 = xfx_usage_row("req-compact-1", "compaction", "completed", "500", "60", "null", "200", "300", ["reasoning_tokens"])
+  let abort1 = xfx_usage_row("req-abort-1", "aborted", "aborted", "50", "0", "null", "400", "0", ["reasoning_tokens"])
+  let interrupt1 = xfx_usage_row("req-interrupt-1", "interrupted", "interrupted", "60", "null", "3", "null", "null", ["output_tokens", "cache_read_tokens", "cache_write_tokens"])
+  let parent_doc = xfx_document(XFX_PARENT, "null", "[" + XFX_PROMPT_ENTRY + "]", [primary1, aux1, compact1, abort1, interrupt1])
+  let primary2 = xfx_usage_row("req-primary-2", "primary", "completed", "10", "2", "1", "0", "0", [])
+  let noid = xfx_usage_row(null, "primary", "completed", "7", "null", "null", "null", "null", ["output_tokens", "reasoning_tokens", "cache_read_tokens", "cache_write_tokens"])
+  let resumed_doc = xfx_document(XFX_RESUMED, "\"" + XFX_PARENT + "\"", "[]", [primary1, aux1, primary2, noid])
+  let unknown_doc = xfx_document(XFX_UNKNOWN_SESSION, "null", "[]", [XFX_UNKNOWN_ROW])
+  xfx_session(rig, XFX_PARENT, parent_doc)?
+  xfx_session(rig, XFX_RESUMED, resumed_doc)?
+  xfx_session(rig, XFX_UNKNOWN_SESSION, unknown_doc)?
+  let result = run_usage(rig, ["xfx"])?
+  xsh_test.same_int(f"exit ({result.err})", result.code, 0)?
+  xsh_test.same("stderr", result.err, "")?
+  let expected = "XFX\n  sessions: 3\n  requests: 8 (primary 4, auxiliary 1, compaction 1, aborted 1, interrupted 1)\n  statuses: completed 6, aborted 1, interrupted 1, failed 0\n  input_tokens: 767 (1 unknown)\n  output_tokens: 86 (3 unknown)\n  reasoning_tokens: 9 (4 unknown)\n  cache_read_tokens: 1400 (3 unknown)\n  cache_write_tokens: 400 (3 unknown)\n  duplicate requests collapsed: 2\n  requests without request_id: 1\n"
+  xsh_test.same("output", result.out, expected)?
+  xsh_test.lacks("prompt marker", result.out + result.err, "PROMPT-MARKER-DO-NOT-PRINT")?
+  xsh_test.lacks("credential", result.out + result.err, "ghp_abcdefghijklmnop")?
+  let plain = run_usage(rig, [])?
+  xsh_test.same_int(f"plain exit ({plain.err})", plain.code, 0)?
+  xsh_test.has("plain routing", plain.out, "Subagent Bridge\n")?
+  xsh_test.has("plain xfx", plain.out, "XFX\n  sessions: 3\n")?
+  xsh_test.same("plain stderr", plain.err, "")
+}
+
+proc xfx_unknown_totals_stay_unknown(rig: Rig) -> Result[Unit, Error] {
+  stub(rig, "xfx", XFX_STUB)?
+  xfx_session(rig, XFX_UNKNOWN_SESSION, xfx_document(XFX_UNKNOWN_SESSION, "null", "[]", [XFX_UNKNOWN_ROW]))?
+  let result = run_usage(rig, ["xfx"])?
+  xsh_test.same_int(f"exit ({result.err})", result.code, 0)?
+  xsh_test.has("requests", result.out, "  requests: 1 (primary 1, auxiliary 0, compaction 0, aborted 0, interrupted 0)\n")?
+  xsh_test.has("input", result.out, "  input_tokens: unknown (1)\n")?
+  xsh_test.has("output", result.out, "  output_tokens: unknown (1)\n")?
+  xsh_test.has("reasoning", result.out, "  reasoning_tokens: unknown (1)\n")?
+  xsh_test.has("cache read", result.out, "  cache_read_tokens: unknown (1)\n")?
+  xsh_test.has("cache write", result.out, "  cache_write_tokens: unknown (1)\n")?
+  xsh_test.lacks("no inferred zero", result.out, "_tokens: 0\n")
+}
+
+proc xfx_conflicting_duplicate_request_is_refused(rig: Rig) -> Result[Unit, Error] {
+  stub(rig, "xfx", XFX_STUB)?
+  let first = xfx_usage_row("req-conflict", "primary", "completed", "10", "2", "1", "0", "0", [])
+  let second = xfx_usage_row("req-conflict", "primary", "completed", "20", "2", "1", "0", "0", [])
+  xfx_session(rig, XFX_PARENT, xfx_document(XFX_PARENT, "null", "[]", [first]))?
+  xfx_session(rig, XFX_RESUMED, xfx_document(XFX_RESUMED, "null", "[]", [second]))?
+  let result = run_usage(rig, ["xfx"])?
+  xsh_test.same_int("exit", result.code, 1)?
+  xsh_test.same("stdout", result.out, "")?
+  xsh_test.has("prefix", result.err, "XFX: ")?
+  xsh_test.has("conflict", result.err, "conflicting duplicate request_id req-conflict")
+}
+
+proc xfx_without_session_store_reports_zero_sessions(rig: Rig) -> Result[Unit, Error] {
+  stub(rig, "xfx", XFX_STUB)?
+  let result = run_usage(rig, ["xfx"])?
+  xsh_test.same_int(f"exit ({result.err})", result.code, 0)?
+  xsh_test.same("stderr", result.err, "")?
+  xsh_test.has("zero sessions", result.out, "  sessions: 0\n")?
+  xsh_test.has("no requests", result.out, "  requests: 0 (primary 0, auxiliary 0, compaction 0, aborted 0, interrupted 0)\n")?
+  xsh_test.has("no inferred tokens", result.out, "  input_tokens: -\n")?
+  xsh_test.lacks("no inferred zero", result.out, "  input_tokens: 0\n")?
+  let plain = run_usage(rig, [])?
+  xsh_test.same_int(f"plain exit ({plain.err})", plain.code, 0)?
+  xsh_test.has("plain xfx", plain.out, "XFX\n  sessions: 0\n")?
+  xsh_test.same("plain stderr", plain.err, "")
+}
+
 proc run_case(name: Str) -> Result[Unit, Error] {
   let scratch = fs.tempdir()?
   defer { scratch.close()? }
@@ -667,6 +784,10 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "routing-prints-policy-order" => routing_prints_policy_order(rig)
     "default-usage-prints-routing-before-providers" => default_usage_prints_routing_before_providers(rig)
     "routing-rejects-broken-policy" => routing_rejects_broken_policy(rig)
+    "xfx-reports-inclusive-receipt-totals" => xfx_reports_inclusive_receipt_totals(rig)
+    "xfx-unknown-totals-stay-unknown" => xfx_unknown_totals_stay_unknown(rig)
+    "xfx-conflicting-duplicate-request-is-refused" => xfx_conflicting_duplicate_request_is_refused(rig)
+    "xfx-without-session-store-reports-zero-sessions" => xfx_without_session_store_reports_zero_sessions(rig)
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
   }
 }
@@ -702,6 +823,10 @@ let cases = if args.len() > 0 { args } else {[
   "routing-prints-policy-order",
   "default-usage-prints-routing-before-providers",
   "routing-rejects-broken-policy",
+  "xfx-reports-inclusive-receipt-totals",
+  "xfx-unknown-totals-stay-unknown",
+  "xfx-conflicting-duplicate-request-is-refused",
+  "xfx-without-session-store-reports-zero-sessions",
 ]}
 var failures = 0
 for name in cases {
