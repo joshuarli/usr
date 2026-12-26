@@ -1,16 +1,6 @@
 Prefix: USR
 Next: 302
 
-### USR-301 · P1 · encode trashes the original of a video that it could not read whole
-
-- **Area:** Dotfiles · encode
-- **Where:** dotfiles/base/.local/bin/encode; dotfiles/cli-status-test.xsh
-- **Problem:** ffmpeg exits 0 for a source that is cut short or damaged, and leaves out what it can't read. The result is smaller, so encode moves the original to the trash. A 20-second Matroska file cut in half gave 10 seconds and lost its original. An interrupted run leaves part of a video under the final name, which later runs skip as done. Where sh is Bash, as on macOS, Ctrl-C ends one ffmpeg and the batch goes on to the next file.
-- **Recommendation:** Keep both files when ffmpeg reports an error or the result is shorter than the source. Write into a folder beside the source, rename when done, and stop on a signal.
-- **Acceptance:** sh dotfiles/xsh-test.sh cli-status passes with cases for a damaged source, a short result and an interrupt.
-- **Fix with:** none
-- **Effort:** S
-
 ### USR-183 · P2 · XSH sync has no clean live lifecycle on macOS arm64 or Linux arm64
 
 - **Area:** Sync · XSH qualification
@@ -307,4 +297,3 @@ Next: 302
 - **Fix with:** none
 - **Effort:** S
 - **Blocked by:** owner: agree that sync no longer cleans up after a killed Python sync
-
