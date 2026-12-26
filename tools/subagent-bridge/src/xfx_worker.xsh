@@ -289,6 +289,8 @@ proc start_proxy(request: Request, plan: admission.Planned, home: Path, model: S
                                                           "--auth-file", auth_path.display(), "--parent-file", parent_file(plan)])?
   var variables = environment("/bin/sh", MAX_STEPS)?
   variables["FX_HOME"] = home.display()
+  let session_override = env.get_or("FX_OPENCODE_SESSION", "") ?? ""
+  if session_override != "" { variables["FX_OPENCODE_SESSION"] = session_override }
   let leaf = admission.leaf_of("xfx-proxy", fp"{plan.output}")
   let worker = admission.worker(argv, leaf, supervisor_environment(variables)?)?
   private_file(auth_path, json.encode(words)?)?

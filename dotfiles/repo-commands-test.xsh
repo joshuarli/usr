@@ -158,6 +158,57 @@ proc archive_branch_case() -> Result[Unit, Error] {
   Ok()
 }
 
+proc archive_branch_keeps_existing_branches() -> Result[Unit, Error] {
+  let repo = scratch_repo("archive-existing")?
+  fp"{repo}/.work".mkdir(parents: true)?
+  fp"{repo}/.work/one.txt".write("one\n")?
+  fp"{repo}/.work/two.txt".write("two\n")?
+  let overlay: Map[Str] = {PATH: base_path}
+  let _ = git_ok(repo, ["branch", "work"])?
+  xsh_test.same_int("first archive", run_tool("archive-branch", ["archive/one", ".work/one.txt"], repo, overlay)?.code, 0)?
+  let _ = git_ok(repo, ["update-ref", "refs/remotes/origin/archive/pushed", "HEAD"])?
+  for branch in ["main", "work", "archive/one", "archive/pushed"] {
+    let before = git_ok(repo, ["for-each-ref", "--format=%(refname) %(objectname)"])?
+    let ran = run_tool("archive-branch", [branch, ".work/two.txt"], repo, overlay)?
+    xsh_test.same_int(f"{branch} exit", ran.code, 1)?
+    xsh_test.has(f"{branch} message", ran.err, "refusing to replace refs/")?
+    xsh_test.same(f"refs after {branch}", git_ok(repo, ["for-each-ref", "--format=%(refname) %(objectname)"])?, before)?
+  }
+  let unpushed = run_tool("archive-branch", ["archive/two", "--push", ".work/two.txt"], repo, overlay)?
+  xsh_test.same_int("failed push exit", unpushed.code, 1)?
+  xsh_test.has("failed push message", unpushed.err, "archived on the local branch archive/two at ")?
+  xsh_test.same("kept archive", git_ok(repo, ["ls-tree", "-r", "--name-only", "archive/two"])?, ".work/two.txt")
+}
+
+# A file named from a subfolder is the one checked for credentials, stored and named, and its bytes are stored unchanged.
+proc archive_branch_stores_the_named_file() -> Result[Unit, Error] {
+  let repo = scratch_repo("archive-paths")?
+  fp"{repo}/sub".mkdir()?
+  fp"{repo}/note.txt".write("from the root\n")?
+  fp"{repo}/sub/note.txt".write("from sub\r\n")?
+  fp"{repo}/.gitattributes".write("*.txt text eol=lf\n")?
+  let overlay: Map[Str] = {PATH: base_path}
+  let relative = run_tool("archive-branch", ["archive/relative", "note.txt"], fp"{repo}/sub", overlay)?
+  xsh_test.same_int(f"relative exit: {relative.err}", relative.code, 0)?
+  xsh_test.same("relative path", git_ok(repo, ["ls-tree", "-r", "--name-only", "archive/relative"])?, "sub/note.txt")?
+  xsh_test.same("stored size", git_ok(repo, ["cat-file", "-s", "archive/relative:sub/note.txt"])?, "10")?
+  let absolute = run_tool("archive-branch", ["archive/absolute", f"{repo}/sub/note.txt"], repo, overlay)?
+  xsh_test.same_int(f"absolute exit: {absolute.err}", absolute.code, 0)?
+  xsh_test.same("absolute path", git_ok(repo, ["ls-tree", "-r", "--name-only", "archive/absolute"])?, "sub/note.txt")?
+  fp"{repo}/latin1.txt".write(b"caf\xe9 token=abc123\n")?
+  fp"{repo}/README.md".write("the project\n")?
+  for {key: file, value: message} in {"latin1.txt": "looks like it holds a credential", "README.md": "--readme writes README.md",
+                                      [f"{root}/AGENTS.md"]: "outside ", sub: "not a regular file"} {
+    let ran = run_tool("archive-branch", ["archive/refused", "--readme", "text", file], repo, overlay)?
+    xsh_test.same_int(f"{file} exit", ran.code, 1)?
+    xsh_test.has(file, ran.err, message)?
+  }
+  for name in ["bad..name", "-x"] {
+    xsh_test.same_int(f"branch {name}", run_tool("archive-branch", [name, "note.txt"], repo, overlay)?.code, 2)?
+  }
+  Ok()
+}
+
 proc help_case() -> Result[Unit, Error] {
   for name in ["gh-thread", "pr-watch", "repo-status", "archive-branch"] {
     for flag in ["-h", "--help"] {
@@ -177,6 +228,8 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "pr-watch-filters-since" => pr_watch_case()
     "repo-status-evidence" => repo_status_case()
     "archive-branch-roundtrip-and-secret-refusal" => archive_branch_case()
+    "archive-branch-keeps-existing-branches" => archive_branch_keeps_existing_branches()
+    "archive-branch-stores-the-named-file" => archive_branch_stores_the_named_file()
     "help-ends-with-the-maintainer-footer" => help_case()
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
   }
@@ -184,7 +237,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
 
 let cases = if args.len() > 0 { args } else { [
   "gh-thread-reply-resolve-react", "pr-watch-filters-since", "repo-status-evidence", "archive-branch-roundtrip-and-secret-refusal",
-  "help-ends-with-the-maintainer-footer",
+  "archive-branch-keeps-existing-branches", "archive-branch-stores-the-named-file", "help-ends-with-the-maintainer-footer",
 ] }
 var failures = 0
 for name in cases {

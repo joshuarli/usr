@@ -55,8 +55,61 @@ proc ensure_log(home: Str, cwd: Str) -> Result[Unit, Error] {
 }
 
 proc config_options(args: Args) -> List[Any] {
-  [{id: "provider", currentValue: args.provider}, {id: "model", currentValue: args.model}, {id: "effort", currentValue: args.effort},
+  let provider = if args.mode == "wrong-provider" { "other-provider" } else { args.provider }
+  let model = if args.mode == "wrong-model" { "other-model" } else { args.model }
+  let effort = if args.mode == "wrong-effort" { "low" } else { args.effort }
+  [{id: "provider", currentValue: provider}, {id: "model", currentValue: model}, {id: "effort", currentValue: effort},
    {id: "mode", currentValue: "ask"}]
+}
+
+proc append_model_call(args: Args, cause: Str) -> Result[Unit, Error] {
+  let location = fp"{args.home}/sessions/v2/{SESSION_ID}/log.jsonl"
+  let row = json.encode({v: 1, seq: 2, ts: 1798200000000, kind: "item", turn: 1, type: "model_call",
+                         data: {purpose: "turn", outcome: "failed", failure: cause, provider: args.provider, model: args.model, retry_after_s: 477266}})?
+  location.write((location.read_text() ?? "") + row + "\n", mode: 0o600)?
+  Ok()
+}
+
+var held_child: ProcessHandle? = null
+
+proc parent_of(pid: Int) -> Int {
+  match process.capture(process.command_argv("ps", ["ps", "-o", "ppid=", "-p", f"{pid}"])) {
+    Ok(ran) => (ran.stdout.utf8() ?? "").trim().parse_int() ?? 0
+    Err(_) => 0
+  }
+}
+
+proc detach(args: Args) -> Result[Int, Error] {
+  let pidfile = fp"{args.home}/child"
+  let _ = pidfile.remove()
+  let script = "trap '' TERM; echo $$ > \"$1\"; while :; do sleep 1; done"
+  held_child = spawn process.command_argv("sh", ["sh", "-c", script, "sh", pidfile.display()], stdin: p"/dev/null", stdout: p"/dev/null", stderr: p"/dev/null")?
+  for _ in range(500) {
+    let text = pidfile.read_text() ?? ""
+    if text.trim() != "" { return Ok(text.trim().parse_int() ?? 0) }
+    time.sleep(20ms)?
+  }
+  Err(failed("the detached child did not start"))
+}
+
+proc escape(args: Args) -> Result[Int, Error] {
+  let pidfile = fp"{args.home}/child"
+  let _ = pidfile.remove()
+  let launcher = fp"{args.home}/orphan.sh"
+  launcher.write("trap '' TERM\necho $$ > \"$1\"\nwhile :; do sleep 1; done\n", mode: 0o700)?
+  let helper = spawn process.command_argv("sh", ["sh", "-c", "sh \"$0\" \"$1\" </dev/null >/dev/null 2>&1 &", launcher.display(), pidfile.display()],
+                                          same_group: true, stdin: p"/dev/null", stdout: p"/dev/null", stderr: p"/dev/null")?
+  let _ = process.wait_timeout([helper], 5s)?
+  let self = process.current_pid()?
+  for _ in range(500) {
+    let text = pidfile.read_text() ?? ""
+    if text.trim() != "" {
+      let pid = text.trim().parse_int() ?? 0
+      if pid > 0 and parent_of(pid) != self { return Ok(pid) }
+    }
+    time.sleep(20ms)?
+  }
+  Err(failed("the escaped child did not reparent"))
 }
 
 proc provider_reply(args: Args, home: Str) -> Result[Str, Error] {
@@ -108,8 +161,9 @@ proc main_loop(args: Args) -> Result[Unit, Error] {
       Err(_) => {}
     }
     if method == "initialize" {
+      let agent_version = if args.mode == "wrong-agent" { "0.0.20" } else { "0.0.21" }
       reply(id_value, {protocolVersion: 1, agentCapabilities: {loadSession: true, sessionCapabilities: {resume: {}}},
-                 agentInfo: {name: "xfx", version: "0.0.21"}, authMethods: []})
+                 agentInfo: {name: "xfx", version: agent_version}, authMethods: []})
       continue
     }
     if method == "session/new" or method == "session/resume" {
@@ -129,8 +183,13 @@ proc main_loop(args: Args) -> Result[Unit, Error] {
     }
     if method == "session/prompt" {
       if args.mode == "crash" { exit 0 }
+      if args.mode == "deadline" { pending_prompt = id_value; continue }
+      if args.mode == "quota" { append_model_call(args, "quota_exhausted")?; pending_prompt = id_value; continue }
+      if args.mode == "rate-limit" { append_model_call(args, "rate_limited")?; pending_prompt = id_value; continue }
       let body = provider_reply(args, args.home)?
       if args.mode == "hold" { pending_prompt = id_value; continue }
+      if args.mode == "detached" { let _ = detach(args)? }
+      if args.mode == "escaped" { let _ = escape(args)? }
       send({jsonrpc: "2.0", method: "session/update", params: {sessionId: SESSION_ID, update: {sessionUpdate: "tool_call", toolCallId: "t0", name: "read_file", status: "pending"}}})
       send({jsonrpc: "2.0", method: "session/update", params: {sessionId: SESSION_ID, update: {sessionUpdate: "agent_message_chunk",
                                                                                            content: {type: "text", text: "PROOF fixture\nACCEPTANCE: met"}}}})

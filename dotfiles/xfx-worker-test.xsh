@@ -12,7 +12,10 @@ type Lab = {root: Path, checkout: Path, work: Path, logs: Path, upstream: Upstre
 const CASES = [
   "a-writer-runs-pinned-and-resumes", "a-scout-gets-no-shell", "switched-off-starts-nothing", "only-the-pinned-runtime-is-available",
   "a-changed-continuation-is-refused", "a-cancelled-run-resumes", "hard-kill-resume-contract", "proxy-refuses-non-stream",
-  "a-writer-runs-through-the-bridge", "rollback-keeps-admitted-sessions-continuable", "a-settled-xfx-session-rolls-back-to-fx",
+  "a-writer-runs-through-the-bridge", "a-scout-completes-through-the-bridge", "a-mechanic-completes-through-the-bridge",
+  "provider-session-affinity", "an-effective-identity-mismatch-stops-the-turn", "a-deadline-stops-the-turn",
+  "a-quota-stop-stops-the-turn", "a-descendant-is-confirmed-and-ended", "unverified-and-unknown-receipts-are-unknown",
+  "rollback-keeps-admitted-sessions-continuable", "a-settled-xfx-session-rolls-back-to-fx",
   "rollback-is-refused-without-an-incumbent-or-attempt",
 ]
 const REAL_CASE = "a-real-artifact-runs-and-recovers"
@@ -166,7 +169,7 @@ case "$*" in
   *) exit 1 ;;
 esac
 """
-const EXTRA_DROPS = ["VERCEL_TOKEN_PASS_API_KEY", "OPENCODE_API_KEY", "USR_CONTRIBUTOR_MODE", "AI_GATEWAY_API_KEY", "OPENAI_API_KEY"]
+const EXTRA_DROPS = ["VERCEL_TOKEN_PASS_API_KEY", "OPENCODE_API_KEY", "USR_CONTRIBUTOR_MODE", "AI_GATEWAY_API_KEY", "OPENAI_API_KEY", "FX_OPENCODE_SESSION"]
 
 let source = p".".resolve()?
 let scratch = fs.tempdir()?
@@ -197,6 +200,20 @@ proc payload_digest() -> Str {
 
 proc stop_upstream(upstream: Upstream) {
   let _ = upstream.handle.cancel(signal: "TERM", kill_after: 2s)
+}
+
+proc kill_left_children(root: Path) {
+  let entries = match fs.walk(root, gitignore: false, hidden: true) {
+    Ok(found) => found
+    Err(_) => { return }
+  }
+  for entry in entries {
+    if entry.path.basename() != "child" { continue }
+    let pid = (entry.path.read_text() ?? "").trim().parse_int() ?? 0
+    if pid > 0 {
+      let _ = process.kill(pid, signal: "KILL")
+    }
+  }
 }
 
 proc start_upstream(root: Path, mode: Str) -> Result[Upstream, Error] {
@@ -728,6 +745,253 @@ proc bridge() -> Result[Unit, Error] {
 }
 
 
+proc tier_bridge(tier: Str) -> Result[Unit, Error] {
+  let found = new_bridge_lab(f"bridge-{tier}")?
+  defer { stop_upstream(found.upstream) }
+  let lab = found.lab
+  let changes: Map[Str] = {XDG_DATA_HOME: f"{lab.root}/.local/share"}
+  let id = bridge_lab.start(lab, tier: tier, scope: {attempt_limit: 1}, changes: changes)?
+  xsh_test.expect(bridge_lab.leased(lab)?, f"{tier}: the worktree was not leased")?
+  let record = json.read(lab.state / f"{id}.json")?
+  let effort = if tier == "scout" { "low" } else { "high" }
+  xsh_test.same(f"{tier}: the tier", bridge_lab.at(record, ["tier"]), tier)?
+  xsh_test.same(f"{tier}: the plan kind", bridge_lab.at(record, ["plan", "kind"]), "xfx-fallback")?
+  xsh_test.same(f"{tier}: the plan provider", bridge_lab.at(record, ["plan", "xfx", "provider"]), PROVIDER)?
+  xsh_test.same(f"{tier}: the plan model", bridge_lab.at(record, ["plan", "xfx", "model"]), MODEL)?
+  xsh_test.same(f"{tier}: the plan effort", bridge_lab.at(record, ["plan", "xfx", "effort"]), effort)?
+  xsh_test.same(f"{tier}: the plan runtime", bridge_lab.at(record, ["plan", "xfx", "runtimeVersion"]), RUNTIME)?
+  xsh_test.same(f"{tier}: the backend", bridge_lab.at(record, ["backend"]), "xfx")?
+  xsh_test.same(f"{tier}: the executor", bridge_lab.at(record, ["execution", "executor"]), "xfx")?
+  let output = bridge_lab.at(record, ["execution", "run", "output"])
+  xsh_test.expect(output.ends_with(".xfx.json"), f"{tier}: the output is {output}")?
+  let job = json.read(fp"{output}.job.json")?
+  xsh_test.same(f"{tier}: the selection provider", at(job, ["selection", "provider"]), PROVIDER)?
+  xsh_test.same(f"{tier}: the selection model", at(job, ["selection", "model"]), MODEL)?
+  xsh_test.same(f"{tier}: the selection effort", at(job, ["selection", "effort"]), effort)?
+  let args = [value.require(Str)? for value in json.get(job, ["args"], []).require(List[Any])?]
+  xsh_test.same(f"{tier}: the launcher arguments", args.join(" "),
+                f"acp --provider {PROVIDER} --model {MODEL} --effort {effort} --log-file {output}.acp.log")?
+  xsh_test.same(f"{tier}: the shell approval", at(job, ["approve_shell"]), if tier == "scout" { "false" } else { "true" })?
+  let home = at(job, ["fxHome"])
+  let settings = json.read(fp"{home}/settings.json")?
+  let tools = [value.require(Str)? for value in json.get(settings, ["tools"], []).require(List[Any])?]
+  xsh_test.same(f"{tier}: the model", at(settings, ["models", PROVIDER]), MODEL)?
+  if tier == "scout" {
+    xsh_test.same(f"{tier}: the tools", tools.join(" "), "read_file")?
+    xsh_test.same(f"{tier}: the shell permission", at(settings, ["permission", "shell"]), "deny")?
+    xsh_test.same(f"{tier}: the bash permission", at(settings, ["permission", "bash"]), "deny")?
+    xsh_test.same(f"{tier}: the edit permission", at(settings, ["permission", "edit"]), "deny")?
+  } else {
+    xsh_test.same(f"{tier}: the tools", tools.join(" "), "read_file write_file edit_file shell")?
+    xsh_test.same(f"{tier}: the shell permission", at(settings, ["permission", "shell"]), "ask")?
+    xsh_test.same(f"{tier}: the edit permission", at(settings, ["permission", "edit"]), "allow")?
+  }
+  let ended = bridge_lab.ended(lab, id, changes: changes)?
+  bridge_lab.shows(f"{tier}: the worker", ended, {state: "succeeded", acceptance_claim: "met", backend: "xfx"})?
+  let receipt = json.read(fp"{output}")?
+  xsh_test.same(f"{tier}: the receipt reason", at(receipt, ["reason"]), "end_turn")?
+  xsh_test.same(f"{tier}: the receipt termination", at(receipt, ["termination"]), "verified")?
+  xsh_test.same(f"{tier}: the receipt text", at(receipt, ["final_text"]), TEXT)?
+  let requests = requests_of(found.upstream)?
+  xsh_test.same_int(f"{tier}: the upstream requests", requests.len(), 1)?
+  let headers = headers_of(requests[0])
+  xsh_test.same(f"{tier}: the upstream authorization", headers.get("authorization") ?? "", f"Bearer {TOKEN}")?
+  xsh_test.expect((headers.get("x-opencode-session") ?? "") != "", f"{tier}: the session header is missing")?
+  xsh_test.expect((fp"{output}.acp.log.fixture".read_text() ?? "").starts_with("ok "), f"{tier}: the fixture saw no streamed reply")?
+  xsh_test.expect(!bridge_lab.leased(lab)?, f"{tier}: the lease was not released")?
+  Ok()
+}
+
+proc affinity_start(lab: Lab, label: Str, given: Map[Any] = {}, changes: Map[Str] = {}) -> Result[Str, Error] {
+  let ran = probe(lab, "start", given:, changes:)?
+  xsh_test.expect("refused" not in ran, f"{label}: {ran}")?
+  let outcome = ended(lab, ran, given:)?
+  xsh_test.expect(at(outcome, ["state"]) == "succeeded" and at(outcome, ["text"]) == TEXT, f"{label}: {json.encode(outcome)?}")?
+  Ok(ran)
+}
+
+proc affinity() -> Result[Unit, Error] {
+  let lab = new_lab("affinity", "sse")?
+  defer { stop_upstream(lab.upstream) }
+  let ran = affinity_start(lab, "first")?
+  let first = headers_of(requests_of(lab.upstream)?[0]).get("x-opencode-session") ?? ""
+  xsh_test.expect(first != "", "the initial session header is missing")?
+  let home = at(job(ran)?, ["fxHome"])
+  let session_file = fp"{home}/.opencode-session"
+  xsh_test.same("the persisted session id", (session_file.read_text() ?? "").trim(), first)?
+  xsh_test.same_int("the persisted session mode", fs.stat(session_file, follow_symlinks: false)?.mode.bit_and(0o777), 0o600)?
+  let token = probe(lab, "token", ran:)?
+  let _ = affinity_start(lab, "resume", given: {resume: token})?
+  let requests = requests_of(lab.upstream)?
+  xsh_test.same_int("the upstream requests after resume", requests.len(), 2)?
+  xsh_test.same("the first session header", headers_of(requests[0]).get("x-opencode-session") ?? "", first)?
+  xsh_test.same("the resumed session header", headers_of(requests[1]).get("x-opencode-session") ?? "", first)?
+  xsh_test.same("the persisted id after resume", (session_file.read_text() ?? "").trim(), first)?
+  let fresh = affinity_start(lab, "second")?
+  let second = headers_of(requests_of(lab.upstream)?[2]).get("x-opencode-session") ?? ""
+  xsh_test.expect(second != "" and second != first, f"the second session header is {second}")?
+  let second_home = at(job(fresh)?, ["fxHome"])
+  xsh_test.same("the second persisted id", (fp"{second_home}/.opencode-session".read_text() ?? "").trim(), second)?
+  let override = "affinity-override-fixture"
+  let overridden = affinity_start(lab, "override", changes: {FX_OPENCODE_SESSION: override})?
+  let third = headers_of(requests_of(lab.upstream)?[3]).get("x-opencode-session") ?? ""
+  xsh_test.same("the overridden header", third, override)?
+  let override_home = at(job(overridden)?, ["fxHome"])
+  xsh_test.expect(!(fp"{override_home}/.opencode-session").exists()?, "an overridden session persisted an id")?
+  let override_token = probe(lab, "token", ran: overridden)?
+  let _ = affinity_start(lab, "override resume", given: {resume: override_token}, changes: {FX_OPENCODE_SESSION: override})?
+  let fourth = headers_of(requests_of(lab.upstream)?[4]).get("x-opencode-session") ?? ""
+  xsh_test.same("the resumed overridden header", fourth, override)?
+  Ok()
+}
+
+proc identity_mismatch() -> Result[Unit, Error] {
+  let lab = new_lab("identity", "sse")?
+  defer { stop_upstream(lab.upstream) }
+  let pins: List[List[Str]] = [
+    ["wrong-provider", "provider", "other-provider"], ["wrong-model", "model", "other-model"], ["wrong-effort", "effort", "low"],
+  ]
+  for entry in pins {
+    mode(lab, entry[0])?
+    let ran = probe(lab, "start")?
+    xsh_test.expect("refused" not in ran, ran)?
+    let outcome = ended(lab, ran)?
+    xsh_test.same(f"{entry[0]}: the outcome", at(outcome, ["state"]), "failed")?
+    xsh_test.has(f"{entry[0]}: the error", at(outcome, ["error"]), "XFX effective provider/model/effort differed from the admitted pins")?
+    let output = at(json.decode(ran)?, ["output"])
+    let receipt = json.read(fp"{output}")?
+    xsh_test.same(f"{entry[0]}: the reason", at(receipt, ["reason"]), "pin_mismatch")?
+    xsh_test.same(f"{entry[0]}: the termination", at(receipt, ["termination"]), "verified")?
+    xsh_test.has(f"{entry[0]}: the effective value", at(receipt, ["stderr"]), f"ACP effective {entry[1]} \"{entry[2]}\" differs from admitted")?
+  }
+  xsh_test.same_int("the identity upstream requests", requests_of(lab.upstream)?.len(), 0)?
+  mode(lab, "wrong-agent")?
+  let ran = probe(lab, "start")?
+  xsh_test.expect("refused" not in ran, ran)?
+  let outcome = ended(lab, ran)?
+  xsh_test.same("wrong-agent: the outcome", at(outcome, ["state"]), "failed")?
+  xsh_test.has("wrong-agent: the error", at(outcome, ["error"]), "protocol: XFX ACP run ended without completing")?
+  let receipt = json.read(fp"{at(json.decode(ran)?, ["output"])}")?
+  xsh_test.same("wrong-agent: the reason", at(receipt, ["reason"]), "protocol")?
+  xsh_test.has("wrong-agent: the agent", at(receipt, ["stderr"]), "unexpected ACP agent")?
+  xsh_test.same_int("the runtime upstream requests", requests_of(lab.upstream)?.len(), 0)?
+  Ok()
+}
+
+proc deadline() -> Result[Unit, Error] {
+  let lab = new_lab("deadline", "sse")?
+  defer { stop_upstream(lab.upstream) }
+  mode(lab, "deadline")?
+  let root = lab.root / "deadline"
+  let home = root / "home"
+  let work = root / "work"
+  let logs = root / "logs"
+  for directory in [home, work, logs] { directory.mkdir(parents: true)? }
+  let output = f"{logs}/deadline.out"
+  let log = f"{output}.acp.log"
+  var job: Map[Any] = {
+    transport: "acp", executor: "xfx", nonce: "deadline", cwd: work.display(), fxHome: home.display(), output: output, errors: f"{output}.err",
+    prompt: "fixture task", acp_log: log, events: f"{output}.events.ndjson", executable: f"{lab.root}/.local/bin/xfx",
+    args: ["acp", "--provider", PROVIDER, "--model", MODEL, "--effort", "high", "--log-file", log],
+    selection: {provider: PROVIDER, model: MODEL, effort: "high", runtimeVersion: RUNTIME},
+    ungated_tools: [], approve_shell: true, env_files: {}, wallMs: 2000, maxSteps: 1000,
+    env: {HOME: lab.root.display(), FX_HOME: home.display(), PATH: f"{lab.root}/.local/bin:/usr/bin:/bin:/usr/sbin:/sbin"},
+    exhaustion: {dir: f"{home}/sessions/v2", retry_after_seconds: 2},
+  }
+  let job_path = fp"{output}.job.json"
+  job_path.write(json.encode(job)?, mode: 0o600)?
+  let xsh = applet.current_exe()?.display()
+  let modules: Map[Str] = {XSH_MODULE_PATH: f"{lab.checkout}/tools/policy"}
+  let drops = [name for name in [@bridge_checkout.MARKERS, @EXTRA_DROPS]]
+  let ran = xsh_test.exec([xsh, f"{lab.checkout}/tools/subagent-bridge/src/fx_acp_supervisor.xsh", job_path.display()], work,
+                          overlay: modules, drop: drops, limit: 30s)?
+  xsh_test.same_int(f"the deadline supervisor: {ran.err}", ran.code, 0)?
+  let receipt = json.read(fp"{output}")?
+  xsh_test.same("the deadline reason", at(receipt, ["reason"]), "deadline")?
+  xsh_test.same("the deadline termination", at(receipt, ["termination"]), "verified")?
+  let supervisor_pid = json.get(receipt, ["supervisor_pid"], 0).require(Int)?
+  let recorded: Map[Any] = {pid: supervisor_pid, output: output, errors: f"{output}.err", started_at: "", proc_start: null}
+  let outcome = json.decode(probe(lab, "outcome", ran: json.encode(recorded)?)?)?
+  xsh_test.same("the deadline outcome", at(outcome, ["state"]), "timed_out")?
+  Ok()
+}
+
+proc quota() -> Result[Unit, Error] {
+  let lab = new_lab("quota", "sse")?
+  defer { stop_upstream(lab.upstream) }
+  for mode_name in ["quota", "rate-limit"] {
+    mode(lab, mode_name)?
+    let ran = probe(lab, "start")?
+    xsh_test.expect("refused" not in ran, ran)?
+    let outcome = ended(lab, ran)?
+    xsh_test.same(f"{mode_name}: the outcome", at(outcome, ["state"]), "failed")?
+    xsh_test.has(f"{mode_name}: the error", at(outcome, ["error"]), "provider quota exhaustion")?
+    let receipt = json.read(fp"{at(json.decode(ran)?, ["output"])}")?
+    xsh_test.same(f"{mode_name}: the reason", at(receipt, ["reason"]), "exhausted")?
+    xsh_test.same(f"{mode_name}: the stop reason", at(receipt, ["stop_reason"]), "cancelled")?
+    xsh_test.expect(at(receipt, ["quota_resets_at"]) != "", f"{mode_name}: no quota reset time")?
+    xsh_test.same(f"{mode_name}: the termination", at(receipt, ["termination"]), "verified")?
+  }
+  xsh_test.same_int("the quota upstream requests", requests_of(lab.upstream)?.len(), 0)?
+  Ok()
+}
+
+proc descendant() -> Result[Unit, Error] {
+  let lab = new_lab("descendant", "sse")?
+  defer { stop_upstream(lab.upstream) }
+  defer { kill_left_children(lab.root) }
+  mode(lab, "detached")?
+  let ran = succeeded(lab)?
+  let output = at(json.decode(ran)?, ["output"])
+  let receipt = json.read(fp"{output}")?
+  xsh_test.same("the descendant reason", at(receipt, ["reason"]), "end_turn")?
+  xsh_test.same("the descendant termination", at(receipt, ["termination"]), "verified")?
+  let home = at(job(ran)?, ["fxHome"])
+  let child = (fp"{home}/child".read_text() ?? "").trim().parse_int()?
+  xsh_test.expect(child > 0, "the detached descendant recorded no pid")?
+  xsh_test.expect(!(process.list()? |> any { |entry| entry.pid == child and !entry.status.starts_with("Z") }),
+                  f"the detached descendant {child} survived")?
+  Ok()
+}
+
+proc receipts() -> Result[Unit, Error] {
+  let lab = new_lab("receipts", "sse")?
+  defer { stop_upstream(lab.upstream) }
+  defer { kill_left_children(lab.root) }
+  mode(lab, "escaped")?
+  let ran = probe(lab, "start")?
+  xsh_test.expect("refused" not in ran, ran)?
+  let outcome = ended(lab, ran)?
+  xsh_test.same("the unverified outcome", at(outcome, ["state"]), "unknown_or_interrupted")?
+  let output = at(json.decode(ran)?, ["output"])
+  let receipt = json.read(fp"{output}")?
+  xsh_test.same("the unverified reason", at(receipt, ["reason"]), "end_turn")?
+  xsh_test.same("the unverified termination", at(receipt, ["termination"]), "unverified")?
+  let home = at(job(ran)?, ["fxHome"])
+  let orphan = (fp"{home}/child".read_text() ?? "").trim().parse_int()?
+  xsh_test.expect(orphan > 0, "the escaped descendant recorded no pid")?
+  let native = json.read(fp"{output}.native.json")?
+  let child_pid = json.get(native, ["child_pid"], 0).require(Int)?
+  xsh_test.expect(child_pid > 0, "the supervisor recorded no child pid")?
+  let _ = process.kill_group(child_pid, signal: "KILL")
+  for _ in range(200) {
+    if !(process.list()? |> any { |entry| entry.pid == orphan and !entry.status.starts_with("Z") }) { break }
+    time.sleep(20ms)?
+  }
+  xsh_test.expect(!(process.list()? |> any { |entry| entry.pid == orphan and !entry.status.starts_with("Z") }),
+                  "the escaped descendant survived cleanup")?
+  mode(lab, "end-turn")?
+  let done = succeeded(lab)?
+  let done_output = at(json.decode(done)?, ["output"])
+  fp"{done_output}".remove()?
+  let missing = json.decode(probe(lab, "outcome", ran: done)?)?
+  xsh_test.same("a missing receipt", at(missing, ["state"]), "unknown_or_interrupted")?
+  fp"{done_output}".write("not-json\n")?
+  let broken = json.decode(probe(lab, "outcome", ran: done)?)?
+  xsh_test.same("a malformed receipt", at(broken, ["state"]), "unknown_or_interrupted")?
+  Ok()
+}
+
 proc bridge_rollback() -> Result[Unit, Error] {
   let found = new_bridge_lab("bridge-rollback")?
   defer { stop_upstream(found.upstream) }
@@ -1032,6 +1296,14 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "hard-kill-resume-contract" => crash()
     "proxy-refuses-non-stream" => proxy_refuses()
     "a-writer-runs-through-the-bridge" => bridge()
+    "a-scout-completes-through-the-bridge" => tier_bridge("scout")
+    "a-mechanic-completes-through-the-bridge" => tier_bridge("mechanic")
+    "provider-session-affinity" => affinity()
+    "an-effective-identity-mismatch-stops-the-turn" => identity_mismatch()
+    "a-deadline-stops-the-turn" => deadline()
+    "a-quota-stop-stops-the-turn" => quota()
+    "a-descendant-is-confirmed-and-ended" => descendant()
+    "unverified-and-unknown-receipts-are-unknown" => receipts()
     "rollback-keeps-admitted-sessions-continuable" => rollback_continuation()
     "a-settled-xfx-session-rolls-back-to-fx" => bridge_rollback()
     "rollback-is-refused-without-an-incumbent-or-attempt" => rollback_refusals()

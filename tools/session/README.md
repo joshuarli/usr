@@ -47,20 +47,20 @@ session-inspect cost claude --since 2026-12-21T00:00:00Z
 session-inspect cost xfx --since 2026-12-21T00:00:00Z --json
 ```
 
-`scan` runs a `jaq` filter over every Claude Code, Codex or XFX record in a
-time window. For Claude Code and Codex it reads one file and one record at a
+`scan` runs a `jaq` filter over every Claude Code, Codex, Pi or XFX record in a
+time window. For Claude Code, Codex and Pi it reads one file and one record at a
 time, so its memory follows the longest record rather than the store, and on a
 host with a [memory budget](../../docs/host-admission.md) it runs in its own 4G
-leaf. The filter cannot use `input` or `inputs`; aggregate the printed rows
-outside it. Lines that are not JSON are skipped, the transcript count goes to
-stderr, and a missing store exits 1. For XFX it reads one validated
+leaf; Pi resolves `$PI_CODING_AGENT_SESSION_DIR`, `$PI_CODING_AGENT_DIR/sessions`
+then `~/.pi/agent/sessions`. The filter cannot use `input` or `inputs`; aggregate
+the rows outside it. Lines that are not JSON are skipped, the transcript count
+goes to stderr, and a missing store exits 1. For XFX it reads one validated
 `session.observe/v1` document per session as a single structured record, so the
 window compares the document's latest recorded timestamp, `--match` is refused,
-and filters traverse `.entries`, `.usage`, `.tool_calls`, `.skills`,
-`.lifecycle` and `.xd`; only the JSON observation record path is covered, not a
-raw XFX stream. For XFX every document in the store is validated first and the
-selected ones are held in memory together, so memory follows the whole store
-plus the window's selected sessions.
+and filters traverse `.entries`, `.usage`, `.tool_calls`, `.skills`, `.lifecycle`
+and `.xd`; only the JSON observation record path is covered, not a raw XFX
+stream. For XFX every document in the store is validated first and the selected
+ones are held in memory together, so memory follows the whole store plus the window's selected sessions.
 
 `cost` shows where the tokens of Claude Code sessions went: one row per session
 and subagent, grouped by model, in the same window and budget as `scan`. It counts a
@@ -83,7 +83,7 @@ current emitter reports per-turn totals in `usage` with `request_id`, reasoning
 and cache fields null and listed in `unknown`; XFX `8639817` later emits
 per-request rows additively within v1. Every emitted row is still counted once.
 This is the JSON observation record path; it does not depend on an emitter
-stream shape.
+stream shape. Unresolved xd effects in `doubt` or `unknown` state are listed in `unresolved_effects` regardless of the window until resolved.
 
 `inspect xd <TASK-ID>` invokes `xd.xsh observe <store> --jsonl` in the canonical
 XD store and selects one task element in the `session.observe/v1` xd task shape,
@@ -182,6 +182,27 @@ deletes FX, Pi or Codex history.
 SQLite databases are opened read-only through the runtime's `sqlite` module. JSONL files are read as bytes and parsed
 one record at a time, so a malformed line is counted and skipped instead of
 hiding the rest of the session.
+
+`cost pi` reads Pi assistant `message.usage` records (`input`, `output`,
+`cacheRead`, `cacheWrite`, `reasoning`) from `$PI_CODING_AGENT_SESSION_DIR`,
+`$PI_CODING_AGENT_DIR/sessions`, then `~/.pi/agent/sessions`, in the same window
+as `scan pi`. It counts each model request once by `responseId` (falling back to
+the record id), keeps missing or null token fields unknown (never zero) with the
+same totals and `unknown` counts as `cost xfx`, and reports assistant messages
+without a usage object in `missing_usage_calls` and requests without a recorded
+timestamp in `unknown_timestamp_calls`. Pi's recorded catalog `cost` object is
+not used; the report counts tokens only.
+
+`cost xfx` also prints `unresolved_effects` for embedded xd effects in `doubt`
+or `unknown` state, from every session in the store regardless of the time
+window, until an operator resolves them with `xd.xsh resolve`; `unknown` stays
+explicit in `state` and `note`. `inspect xd` and `inspect xfx --json` show the
+same states read-only. See [XFX and XD state](../../docs/xfx-xd-state.md) for
+the backup/restore and resolve boundary.
+
+The `xd-fixture-cli.sh` and `xfx-fixture-observe.sh` test fixtures model the
+landed XD operator CLI and producer boundary for scratch-home backup/restore
+and unresolved-effect tests without a live `xd.xsh` or `xfx` binary.
 
 ## Checks
 
