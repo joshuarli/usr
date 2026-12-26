@@ -10,6 +10,7 @@ case "$(uname -sm)" in
     *) exit 2 ;;
 esac
 export XSH_MODULE_PATH="$root/tools/mdtool"
+sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$root/tools/mdtool/prose_pointers_test.xsh"
 for test in anchors check-findings consumers duplicates markdown-references metadata references-audit references-commands references-spans router rst source-comments; do
     sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$here/$test-test.xsh"
 done
