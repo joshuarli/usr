@@ -82,6 +82,33 @@ check_fails "fetch rejects unknown id" run fetch --file-id missing --to "$test_r
 check "drop forgets a record" run drop --file-id abc
 [ "$(run list --json | jaq 'length')" = 0 ] || { printf 'FAIL: registry empty after drop\n'; fail_count=$((fail_count + 1)); }
 
+# A stopped command must not go on without the lock: its write would drop what another command recorded meanwhile.
+mkdir -p "$test_root/slow"
+cat >"$test_root/slow/jaq" <<EOF
+#!/bin/sh
+if [ "\$1" = -n ]; then
+    : >"$test_root/held"
+    while [ ! -e "$test_root/go" ]; do sleep 0.05; done
+elif [ -e "$test_root/go" ]; then
+    sleep 1
+fi
+exec "$(command -v jaq)" "\$@"
+EOF
+chmod +x "$test_root/slow/jaq"
+check "stash before the stopped command" run stash --file-id first --title x --bytes 1
+HOME="$test_root/home" XDG_STATE_HOME="$test_root/state" PATH="$test_root/slow:$PATH" \
+    sh "$tool" stash --file-id stopped --title x --bytes 1 >/dev/null 2>&1 &
+stopped=$!
+while [ ! -e "$test_root/held" ]; do sleep 0.05; done
+kill -TERM "$stopped"
+: >"$test_root/go"
+check "stash after the stopped command" run stash --file-id second --title x --bytes 1
+status=0
+wait "$stopped" || status=$?
+[ "$status" = 143 ] || { printf 'FAIL: a stopped command exits 143, not %s\n' "$status"; fail_count=$((fail_count + 1)); }
+[ "$(run list --json | jaq -r 'map(.file_id) | join(" ")')" = "first second" ] \
+    || { printf 'FAIL: a stopped command changed the registry\n'; fail_count=$((fail_count + 1)); }
+
 printf 'corrupt' >"$test_root/state/usr-drive-artifacts/artifacts.json"
 check_fails "corrupt registry fails loudly" run list
 

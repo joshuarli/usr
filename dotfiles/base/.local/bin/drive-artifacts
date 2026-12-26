@@ -22,7 +22,10 @@ with_lock() {
         [ "$tries" -ge 50 ] && fail "registry locked: $lock_dir"
         sleep 0.1
     done
-    trap 'rmdir "$lock_dir"' EXIT HUP INT TERM
+    trap 'rmdir "$lock_dir"' EXIT
+    trap 'exit 129' HUP
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
     "$@"
     status=$?
     rmdir "$lock_dir"
