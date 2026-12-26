@@ -160,7 +160,7 @@ non-stream requests and other models, rejects upstream responses that are not
 event streams, and relays a non-200 upstream status so the worker fails.
 Writers get `read_file`, `write_file`, `edit_file` and `shell` with shell
 prompts answered by the supervisor; scouts get `read_file` only and deny shell
-and edit. Each run's `FX_HOME` also receives the generated `hooks.json` (the usr-hook `shellrule` PreToolUse guard), its approved `hooks-trust.json`, the agent-mail `mcp.json` and a copy of `.agents/instructions`; no `xfx trust` call runs for profile-layer files.
+and edit. Each run's `FX_HOME` also receives the generated `hooks.json` (the usr-hook `shellrule` PreToolUse guard plus disk-pressure, standards and mail handlers on SessionStart/UserPromptSubmit/PostToolUse/Stop), its approved `hooks-trust.json`, the agent-mail `mcp.json` and a copy of `.agents/instructions`; no `xfx trust` call runs for profile-layer files.
 
 Resume tokens are `xfx:0.0.21:<base64url>` and bind the worktree, native
 session, provider/model/effort, pin and saved settings; resume normalizes the
@@ -190,8 +190,8 @@ route, proxy isolation, refusals, cancellation, crash resume, full bridge
 admission/resume and the subscription broker fixtures (keyless transport, key
 file lifecycle, admission refusals, typed provider stops, ignored legacy Codex
 login, receipts and resume pins, bridge route and scout permissions). With the pinned `xfx-darwin-arm64.tar.xz` artifact
-(`release-22e8b12…`, sha256
-`9a5881a1784818099d966222890b8f1bb211fa65ea1a5db084546a9bcf9459f5`),
+(`release-d88a92e…`, sha256
+`61e2aa9e5d1eb5ee91668ad73fcd60cecdbe0c393d473229b9869f0f1bca9dfd`),
 `XFX_REAL_ARTIFACT=<archive> sh dotfiles/xsh-test.sh xfx-worker
 a-real-artifact-runs-and-recovers a-real-xfx-session-rolls-back-to-fx` passed
 end to end: real `xfx acp` outcome succeeded with receipt `termination:
