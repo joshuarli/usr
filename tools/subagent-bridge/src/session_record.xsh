@@ -8,7 +8,7 @@ use process_table
 export error RecordError = Invalid
 
 ## The program or SDK that runs a worker.
-export enum Executor: Str { Codex = "codex", Pi = "pi", Fx = "fx" }
+export enum Executor: Str { Codex = "codex", Pi = "pi", Fx = "fx", Xfx = "xfx" }
 ## An executor with its pinned model. Codex has no provider, and only FX pins a runtime version.
 export type Target = {executor: Executor, provider: Str?, model: Str, effort: Str, runtime: Str?}
 ## How far a session has come: a started process, a Pi session, or an interrupted change of executor.
@@ -17,7 +17,7 @@ export enum Execution { Process(process_table.Run), PiSession(Str), Transition(B
 export type Scope = {base_revision: Str, writable_paths: List[Str], stop_on: Str}
 ## The routes a session was admitted with. An fx-fallback plan starts on FX and ends with every Pi route, a codex-last plan starts on Pi and may
 ## end on a terminal route, a pi-only plan never leaves Pi, and a leaf plan has one process route.
-export type Plan = {kind: Str, pi: List[Target], codex: Target?, fx: Target?, gateway: Target?, terminal: Target?}
+export type Plan = {kind: Str, pi: List[Target], codex: Target?, fx: Target?, gateway: Target?, xfx: Target?, terminal: Target?}
 ## The owner process that manages a session.
 export type Owner = {id: Str, generation: Int}
 ## A decoded session record.
@@ -36,6 +36,7 @@ const LINE_BREAKING = rx"[\x00-\x1F\x7F-\x9F\x{2028}\x{2029}]"
 const PATTERN = rx"[*?\[\]\\\x00]"
 const EFFORTS = ["off", "low", "medium", "high", "xhigh", "max"]
 const FX_WORKER_PROVIDERS = ["opencode-go", "gateway"]
+const XFX_WORKER_PROVIDERS = ["opencode-go"]
 const LIFECYCLE = "Invalid persisted worker lifecycle; manual reconciliation required"
 const SCOPE_FIELDS = ["base_revision", "writable_paths", "acceptance_proof", "attempt_limit", "stop_on"]
 const EXPECTATIONS: Map[Str] = {
@@ -105,6 +106,18 @@ export pure fx_target(value: Any) -> Result[Target, Error] {
   Ok(Target(executor: Fx, provider: required(records.field(pin, "provider"), "FX provider", limit: 128)?, model:, effort:, runtime:))
 }
 
+## Decodes the pin of an opt-in XFX run.
+export pure xfx_target(value: Any) -> Result[Target, Error] {
+  let pin = object(value, "Invalid persisted XFX version")?
+  let runtime = records.text(pin, "runtimeVersion") ?? ""
+  return Err(invalid("Invalid persisted XFX version")) when !FX_VERSION.matches(runtime)
+  let model = model_of(records.field(pin, "model"))?
+  let effort = effort_of(records.field(pin, "effort"))?
+  let provider = required(records.field(pin, "provider"), "XFX provider", limit: 128)?
+  return Err(invalid("Unsupported persisted XFX worker provider")) when provider not in XFX_WORKER_PROVIDERS
+  Ok(Target(executor: Xfx, provider:, model:, effort:, runtime:))
+}
+
 pure fx_worker_target(value: Any) -> Result[Target, Error] {
   let target = fx_target(value)?
   return Err(invalid("Unsupported persisted FX worker provider")) when (target.provider ?? "") not in FX_WORKER_PROVIDERS
@@ -129,6 +142,7 @@ pure target_of(value: Any) -> Result[Target, Error] {
   let selection = records.field(record, "selection")
   match records.text(record, "executor") {
     "fx" => fx_target(selection)
+    "xfx" => xfx_target(selection)
     "pi" => pi_target(selection)
     "codex" => codex_target(selection)
     else => Err(invalid(LIFECYCLE))
@@ -144,20 +158,25 @@ export pure plan_of(value: Any) -> Result[Plan, Error] {
       let target = target_of(records.field(plan, "target"))?
       return Err(invalid("A leaf plan requires a subprocess runtime")) when target.executor == Pi
       let on_fx = target.executor == Fx
-      Ok(Plan(kind:, pi: [], codex: if on_fx { null } else { target }, fx: if on_fx { target } else { null }, gateway: null, terminal: null))
+      Ok(Plan(kind:, pi: [], codex: if on_fx { null } else { target }, fx: if on_fx { target } else { null }, gateway: null, xfx: null, terminal: null))
     }
     "fx-fallback" => {
       return Err(invalid("Persisted retired executor plan; manual reconciliation required")) when "command" in plan
       Ok(Plan(kind:, fx: fx_target(records.field(plan, "fx"))?, gateway: if "fxGateway" in plan { fx_target(plan["fxGateway"])? } else { null },
-              codex: codex_target(records.field(plan, "codex"))?, pi: pi_targets(records.field(plan, "pi"))?, terminal: null))
+              codex: codex_target(records.field(plan, "codex"))?, pi: pi_targets(records.field(plan, "pi"))?, xfx: null, terminal: null))
+    }
+    "xfx-fallback" => {
+      Ok(Plan(kind:, fx: fx_target(records.field(plan, "fx"))?, gateway: fx_target(records.field(plan, "fxGateway"))?,
+              xfx: xfx_target(records.field(plan, "xfx"))?, codex: codex_target(records.field(plan, "codex"))?, pi: pi_targets(records.field(plan, "pi"))?,
+              terminal: null))
     }
     "codex-last" => {
       return Err(invalid("Persisted retired executor plan; manual reconciliation required")) when "command" in plan
       Ok(Plan(kind:, pi: pi_targets(records.field(plan, "pi"))?, codex: codex_target(records.field(plan, "codex"))?,
               fx: if "fx" in plan { fx_worker_target(plan["fx"])? } else { null }, gateway: if "fxGateway" in plan { fx_worker_target(plan["fxGateway"])? } else { null },
-              terminal: terminal_of(plan)?))
+              xfx: if "xfx" in plan { xfx_target(plan["xfx"])? } else { null }, terminal: terminal_of(plan)?))
     }
-    "pi-only" => Ok(Plan(kind:, pi: pi_targets(records.field(plan, "pi"))?, codex: null, fx: null, gateway: null, terminal: terminal_of(plan)?))
+    "pi-only" => Ok(Plan(kind:, pi: pi_targets(records.field(plan, "pi"))?, codex: null, fx: null, gateway: null, xfx: null, terminal: terminal_of(plan)?))
     else => Err(invalid("Invalid persisted worker plan"))
   }
 }
@@ -168,7 +187,7 @@ pure terminal_of(plan: Map[Any]) -> Result[Target?, Error] {
 
 pure destinations(plan: Plan) -> List[Target] {
   var found = plan.pi
-  for target in [plan.codex, plan.fx, plan.gateway, plan.terminal] {
+  for target in [plan.codex, plan.fx, plan.gateway, plan.xfx, plan.terminal] {
     if target != null { found += [target] }
   }
   found
@@ -357,11 +376,11 @@ export pure decode(value: Any, id: Str) -> Result[Session, Error] {
   }
   let plan = plan_of(records.field(record, "plan"))?
   let course = course_of(records.field(record, "execution"))?
-  if version == 2 and (plan.kind in ["leaf", "fx-fallback"] or course.target.executor == Fx) {
+  if version == 2 and (plan.kind in ["leaf", "fx-fallback", "xfx-fallback"] or course.target.executor in [Fx, Xfx]) {
     return Err(invalid("FX/leaf routes require session schema 3; manual reconciliation required"))
   }
-  if version != 5 and plan.kind == "codex-last" {
-    return Err(invalid("The codex-last plan requires session schema 5; manual reconciliation required"))
+  if version != 5 and plan.kind in ["codex-last", "xfx-fallback"] {
+    return Err(invalid(f"The {plan.kind} plan requires session schema 5; manual reconciliation required"))
   }
   return Err(invalid("Execution leaves the admitted plan; manual reconciliation required")) when course.target not in destinations(plan)
   let title = required(records.field(record, "title"), "title", limit: 100)?

@@ -61,7 +61,7 @@ export proc drift(job: worker_record.Job) -> Result[Str?, Error] {
 export proc native_session(job: worker_record.Job) -> Result[Str?, Error] {
   match job.session.execution {
     session_record.PiSession(id) => Ok(id)
-    session_record.Process(ran) => if job.session.target.executor == .Fx { fx_run.continuation(ran, job.session.target) } else { Ok(codex_run.thread(ran)) }
+    session_record.Process(ran) => if job.session.target.executor in [.Fx, .Xfx] { fx_run.continuation(ran, job.session.target) } else { Ok(codex_run.thread(ran)) }
     session_record.Transition(_) => Ok(null)
   }
 }

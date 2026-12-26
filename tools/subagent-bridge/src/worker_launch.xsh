@@ -3,6 +3,7 @@
 use codex_worker
 use fx_worker
 use host_admission as admission
+use xfx_worker
 use lane_git
 use pi_run
 use pi_worker
@@ -20,9 +21,13 @@ pure fx_request(job: worker_record.Job, target: session_record.Target, prompt: S
   fx_worker.Request(directory: fp"{job.session.cwd}", logs: job.directory, prompt:, target:, read_only: read_only(job), resume: token, planned:)
 }
 
+pure xfx_request(job: worker_record.Job, target: session_record.Target, prompt: Str, token: Str?, planned: admission.Planned?) -> xfx_worker.Request {
+  xfx_worker.Request(directory: fp"{job.session.cwd}", logs: job.directory, prompt:, target:, read_only: read_only(job), resume: token, planned:)
+}
+
 ## Whether a failure proves that no worker started.
 export pure nothing_started(failure: Error) -> Bool {
-  failure is admission.AdmissionError or failure is codex_worker.CodexError or failure is fx_worker.FxError
+  failure is admission.AdmissionError or failure is codex_worker.CodexError or failure is fx_worker.FxError or failure is xfx_worker.XfxError
 }
 
 # TOKEN names the native session to continue. Until DEADLINE the turn waits for room on the host.
@@ -30,6 +35,8 @@ proc turn(job: worker_record.Job, target: session_record.Target, prompt: Str, to
   loop {
     let ran = if target.executor == .Fx {
       fx_worker.start(fx_request(job, target, prompt, token, planned))
+    } else if target.executor == .Xfx {
+      xfx_worker.start(xfx_request(job, target, prompt, token, planned))
     } else {
       codex_worker.start(codex_worker.Request(directory: fp"{job.session.cwd}", logs: job.directory, prompt:, model: target.model, effort: target.effort,
                                               read_only: read_only(job), resume: token, planned:))
@@ -70,6 +77,7 @@ export proc check_again(job: worker_record.Job, token: Str) -> Result[Unit, Erro
   match session.target.executor {
     session_record.Pi => pi_worker.preflight_resume(session.cwd, token, session.target)
     session_record.Fx => fx_worker.preflight_resume(fx_request(job, session.target, "", token, null))
+    session_record.Xfx => xfx_worker.preflight_resume(xfx_request(job, session.target, "", token, null))
     session_record.Codex => Ok()
   }
 }
