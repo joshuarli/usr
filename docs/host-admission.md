@@ -27,8 +27,11 @@ A bridge worker always gets its own leaf. Interactive sessions are
 Run a heavy build or test suite in its own leaf:
 
 ```sh
-agent-admit --class bench --name stuff-release --memory-max 12G -- cargo build --release
+agent-admit --class bench --name stuff-release --memory-max 4G -- cargo build --release
 ```
+
+Start low and raise the size when a job is killed at its limit: a reservation counts in full against the
+tree while the job runs, whether or not it is used.
 
 ## Limits a host declares
 
@@ -116,9 +119,102 @@ The launcher refuses a leaf that does not fit with exit 75. Nothing starts.
 - A size that is larger than the host's limit or the tree's cap exits 69 at once, even with
   `--wait`, because no other leaf's end makes room for it. For a bridge worker, the bridge says
   that this host can never hold one, so on boxes a 4G worker is refused for good.
-- The bridge returns a "host budget busy" error for that start and releases its
+- While the host is busy, `worker_start` and `worker_resume` ask again every 5 s for up to 45 s
+  in the same session. After that the bridge returns a "host budget busy" error with the
+  launcher's reason, such as a full budget or a disk below the floor, and releases its
   admission lease, so the session can be retried. It never falls back to an
   unbudgeted worker. Any other launcher failure is a "host admission" error.
+
+## What each job used
+
+`agent-admit` adds one line for each job to `~/.local/state/agent-admit/jobs.tsv`, also when the job was
+refused. The columns are the UTC end time, class, leaf, requested bytes, granted bytes, seconds waited,
+seconds run, peak bytes, exit status, and the bytes read from and written to disk; `agent-admit --help`
+defines them. The disk counts are the leaf's `io.stat`. They leave out what a container engine wrote for the job and
+what the kernel wrote back after the job ended. The peak is the leaf's
+`memory.peak`, which includes page cache, so it is an upper bound of what the job needed. The command line
+is never written, because it can hold secrets. To list the jobs that waited longest:
+
+```sh
+sort -t "$(printf '\t')" -k6,6nr ~/.local/state/agent-admit/jobs.tsv | head
+```
+
+Compare requests with peaks before asking for more capacity. In the first 21 hours of records
+(2026-12-24 to 12-25), the jobs of 20 seconds and more reserved 481 GB-hours and peaked at 359, so most
+reservations fit. The waste was in 4 GB: 122 of its 224 jobs peaked below 1 GB, and 212 of the 274
+refusals were requests for 4 GB. Reserve 1 or 2 GB for a command that does not compile or start a VM.
+The jobs of 30 seconds and more that reserved 12 GB until 2026-12-25 used 15% of it on average (31 jobs), and none
+passed 8.4 GB. The examples here and in `--help` asked for 12 GB; that size was copied from them.
+
+## Send the job records to Stats
+
+`agent-admit-stats` sends the lines of `jobs.tsv` that [Stats](https://github.com/joshuarli/stats) does not have
+yet, and exits. `agent-admit` does not call it or wait for it. Without `~/.config/agent-admit/stats.json` it does
+nothing, so a host reports only once it has that file.
+
+An event is `job.agent`, `job.bench` or `job.qualification`, with its end time, its run time and
+`waited_ms`, `requested_bytes`, `granted_bytes`, `peak_bytes`, `exit_code`, `read_bytes` and `written_bytes`. The leaf's name, the command and
+paths never leave the host; the event ID is a SHA-256 made from the whole line.
+
+| Status in the record | Outcome | Error code |
+| --- | --- | --- |
+| `0` | `ok` | |
+| `refused` | `failed`, 0 ms | `admission.refused` |
+| `137`, with a peak at the granted memory | `failed` | `exit.memory_limit` |
+| Another status above 128 | `failed` | `exit.signal` |
+| Any other status | `failed` | `exit.nonzero` |
+| `-`, a job without `--wait` | `lost` | `exit.unrecorded` |
+
+The record does not say why a job was killed. `exit.memory_limit` is therefore an inference: signal 9 at the limit is
+the kernel's out-of-memory kill unless someone sent that signal by hand. A size that can never fit (exit 69) leaves
+no line, so Stats does not see it.
+
+**Set it up.** The configuration and the token file must be closed to other users. `host` is the ID under which Stats
+has registered this machine, and the `finite` service `agent-admit` must list it:
+
+```json
+{"endpoint": "https://stats.17166969.xyz", "service": "agent-admit", "host": "h_...", "token_file": "/home/josh/.config/agent-admit/stats-token"}
+```
+
+Then add this line to the user's crontab. The file `stats-last` holds what the last run printed:
+
+```text
+*/5 * * * * /home/josh/.local/bin/agent-admit-stats >/home/josh/.local/state/agent-admit/stats-last 2>&1
+```
+
+**What it keeps.** `~/.local/state/agent-admit/stats-sent.json` says how many bytes of the record are settled, and
+their SHA-256. By that digest the program recognizes the file after its rotation to `jobs.tsv.1`. The event ID
+is made from the line, so a line that is sent twice counts once. To send the last 7 days again, delete the file.
+
+- Two jobs can have the same line. The second and later copies in one file get their own IDs. Copies on both sides of
+  a rotation count as one job.
+- When Stats does not answer, limits the rate or refuses the token, the rest waits for the next run, and the exit status is 1.
+- A line is dropped, and counted in the output, when it is older than 7 days, ends in the future, is not a whole record, or
+  is refused by Stats on its own.
+- After two rotations between two runs, the lines of the lost file are never sent. That takes about 13,000 jobs.
+
+A run with nothing to send took 17 ms and 15 MB on Threadripper on 2026-12-24, and 62 ms with a full 1 MiB record.
+
+**What limits our builds?** From a Stats checkout, with `statsctl` as its `AGENTS.md` describes:
+
+```sh
+statsctl observe application --service agent-admit --by outcome --window 24h
+statsctl hosts --window 24h
+```
+
+The first shows how many jobs failed and how long they ran, and the second which resource limited each machine. `statsctl` does not add up
+waiting times or list error codes. This read does, for at most 5,000 jobs:
+
+```sh
+now=$(date +%s)
+curl -fsS "https://stats.17166969.xyz/api/observe/agent-admit/external?from=$((now - 86400))000&to=${now}000&limit=5000" |
+  jaq -r '[.events[].event] | group_by(.operation)[] | "\(.[0].operation): \(length) jobs, waited \([.[].work.waited_ms] | add / 60000 | round) min, refused \([.[] | select(.error.code == "admission.refused")] | length), killed at the memory limit \([.[] | select(.error.code == "exit.memory_limit")] | length)"'
+```
+
+Long waits and refusals mean that the committed budgets are full; many kills at the limit mean that requests are too small.
+
+`tools/admission-stats/src/stats_producer.xsh` is a verbatim copy from Stats, pinned in `stats_producer.lock`. Never edit it: copy it again
+as [its README](https://github.com/joshuarli/stats/blob/master/packages/xsh-producer/README.md#copy-it-into-a-consumer) says.
 
 ## Emergency opt-out
 

@@ -8,7 +8,7 @@ use text
 
 type Task = {environment: Str, branch: Str, directory: Str, lane: Str, problem: Str?}
 # `operation` is the number under which boxes remembers the fork of `count` environments. It is saved before they are made, and `tasks` after.
-type Swarm = {schema_version: Int, boxes: Str, host: Str, source: Str, isolation: Str, allow_native: Bool, base: Str, operation: Str, count: Int, tasks: List[Task]}
+type Swarm = {schema_version: Int, boxes: Str, host: Str, source: Str, isolation: Str, allow_native: Bool, base: Str, operation: Str, count: Int, full_copy: Bool?, tasks: List[Task]}
 
 type Execution = {status: Str, detail: Str?}
 type Completion = {execution: Execution}
@@ -21,6 +21,7 @@ type Outcome = {environment: Str, branch: Str, log: Str, status: Str, detail: St
 
 const VERSION = "1.0.0"
 const FORK_SECONDS = 1800
+const LONGEST_PAUSE_SECONDS = 30
 # What boxes asks of an operation's number.
 const OPERATION_DIGITS = 16
 const TIMED_OUT = 124
@@ -50,7 +51,7 @@ proc save(directory: Path, swarm: Swarm) -> Result[Unit, Error] {
 }
 
 pure fork_words(swarm: Swarm) -> List[Str] {
-  ["--operation", swarm.operation, "fork", swarm.source, "--count", f"{swarm.count}"]
+  ["--operation", swarm.operation, "fork", swarm.source, "--count", f"{swarm.count}"] + (if swarm.full_copy ?? false { [options.FULL_COPY] } else { [] })
 }
 
 proc load(directory: Path) -> Result[Swarm, Error] {
@@ -94,6 +95,23 @@ proc start_agent(root: Path, swarm: Swarm, task: Task, wanted: Str, model: List[
   Ok()
 }
 
+# Start an agent, and try again until `deadline`, in seconds of the clock, while its environment's machine has no room.
+proc start_when_room(root: Path, swarm: Swarm, task: Task, wanted: Str, model: List[Str], deadline: Int) -> Result[Unit, Error] {
+  var pause = 1
+  while true {
+    let started = start_agent(root, swarm, task, wanted, model)
+    if started is Err(environment.EnvironmentError.Full {..}) {
+      let left = deadline - time.now() / 1000
+      if left <= 0 { return started }
+      if pause == 1 { print f"{task.environment}: no room yet, trying again for {left} s" }
+      time.sleep(time.seconds(if pause < left { pause } else { left }))?
+      pause = if pause < 16 { pause * 2 } else { LONGEST_PAUSE_SECONDS }
+      continue
+    }
+    return started
+  }
+}
+
 # The environment that a command line names.
 proc named(given: Map[Str], boxes: Path) -> environment.Environment {
   environment.Environment(boxes:, host: given.get("--host") ?? env.get("BOXES_HOST") ?? "", name: given.get("--boxes") ?? given.get("--native") ?? "")
@@ -112,7 +130,7 @@ proc run_swarm(root: Path, words: options.Words) -> Result[Int, Error] {
   directory.mkdir(parents: true)?
   var swarm = Swarm(
     schema_version: 1, boxes: source.boxes.display(), host: source.host, source: source.name, isolation: environment.isolation_name(isolation), allow_native:, base:,
-    operation: bytes.from_text(f"{process.current_pid()?} {id} {time.monotonic()?}").sha256().hex().byte_slice(0, OPERATION_DIGITS), count: texts.len(), tasks: [],
+    operation: bytes.from_text(f"{process.current_pid()?} {id} {time.monotonic()?}").sha256().hex().byte_slice(0, OPERATION_DIGITS), count: texts.len(), full_copy: options.FULL_COPY in given, tasks: [],
   )
   # Saved before anything is made, so that no fork is forgotten.
   save(directory, swarm)?
@@ -122,10 +140,11 @@ proc run_swarm(root: Path, words: options.Words) -> Result[Int, Error] {
   swarm.tasks = [Task(environment: name, branch: f"swarm/{name}-{id}", directory: f"{directory}/{name}", lane: f"{directory}/{name}/{id}-{name}", problem: "not started") for name in forks]
   save(directory, swarm)?
   if forks.len() != texts.len() { return Err(SwarmError.Failed(f"boxes made {forks.len()} forks for {texts.len()} tasks")) }
+  let deadline = time.now() / 1000 + (given.get("--wait") ?? "0").parse_int()?
   var failed = 0
   for i in range(forks.len()) {
     var task = swarm.tasks[i]
-    match start_agent(root, swarm, task, texts[i], model) {
+    match start_when_room(root, swarm, task, texts[i], model, deadline) {
       Ok(_) => { task.problem = null }
       Err(failure) => {
         task.problem = failure.message

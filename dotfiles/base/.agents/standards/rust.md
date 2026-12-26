@@ -3,7 +3,7 @@ name = "rust"
 summary = "Rust follows the Google Rust Style Guide: clear modules and imports, borrowed inputs and unique ownership, matched error contracts, compatible public APIs, and justified unsafe code, without formatters."
 
 [[trigger]]
-paths = ["*.rs", "Cargo.toml", "clippy.toml", "rust-toolchain.toml"]
+paths = ["*.rs", "Cargo.toml", "rust-toolchain.toml"]
 
 [examples]
 match = ["src/main.rs", "crates/core/src/lib.rs", "Cargo.toml"]
@@ -130,9 +130,11 @@ Complete applicable changes throughout scope. Do not add traits, newtypes, crate
 
 ### Verify
 
-Use existing build wrappers and the affected Cargo packages, targets, and supported feature combinations for checking, tests, and Clippy; check public docs and examples when changed. Verify the intended files and features were actually checked. Do not assume `--all-features` is valid.
+Use existing build wrappers and the affected Cargo packages, targets, and supported feature combinations for `cargo check` and tests; check public docs and examples when changed. Verify the intended files and features were actually checked. Do not assume `--all-features` is valid.
 
-Favor correctness and substantive performance lints. Do not blanket-enable pedantic, nursery, or restriction groups, force verbosity, or run blanket autofixes. Keep useful existing checks. For unsafe or synchronization edits, establish the pointer, aliasing, lifetime, pinning, and ordering invariants actually affected. Use existing Miri, model-checking, and sanitizer gates where available; neither a `SAFETY:` comment nor passing ordinary tests proves soundness.
+Do not run Clippy or add it: no `cargo clippy`, `clippy.toml`, `[lints.clippy]`, `clippy::` attributes, or toolchain component. Use `cargo check`, with `CARGO_BUILD_WARNINGS=deny` where warnings must fail. A fork keeps what upstream already has.
+
+Favor correctness lints from rustc. Do not force verbosity, or run blanket autofixes. Keep useful existing checks. For unsafe or synchronization edits, establish the pointer, aliasing, lifetime, pinning, and ordering invariants actually affected. Use existing Miri, model-checking, and sanitizer gates where available; neither a `SAFETY:` comment nor passing ordinary tests proves soundness.
 
 Exercise affected behavior and callers. Use existing representative measurements for performance claims.
 

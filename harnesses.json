@@ -12,8 +12,10 @@
   "copilot": true,
   "fx": true,
   "fx-worker": true,
+  "grok": true,
   "muse": true,
   "deepseek": false,
   "openrouter": true,
-  "vercel-token-pass": true
+  "vercel-token-pass": true,
+  "xfx": false
 }

@@ -1,5 +1,6 @@
-##! Filter many session transcripts one record at a time, so memory follows the longest record and not the store.
+##! Filter many session transcripts one record at a time for Claude and Codex, so memory follows the longest record; XFX reads structured observation documents instead.
 
+use observe
 use transcript
 
 ## One scan: a store, a half-open time window, literal prefilters and the jaq filter each record passes through.
@@ -36,8 +37,8 @@ proc store(harness: transcript.Harness, home: Path) -> Result[Path, Error] {
   }
 }
 
-## Print what the filter yields for every record in the window and return the number of transcripts read.
-export proc scan(request: Request) -> Result[Int, Error] {
+## The transcripts written to since the window opened, in path order.
+export proc transcripts(request: Request) -> Result[List[Str], Error] {
   if READS_AHEAD.matches(request.filter) {
     return Err(invalid("argument FILTER: input and inputs read past the current record; print rows and aggregate them outside"))
   }
@@ -50,11 +51,71 @@ export proc scan(request: Request) -> Result[Int, Error] {
   for entry in fs.files(base, false, false, ["jsonl"], true)? {
     if fs.stat(entry.path)?.mtime_ns >= since { names += [entry.path.display()] }
   }
+  Ok(names |> sort())
+}
+
+pure patterns(request: Request) -> List[Str] {
+  if request.literals.is_empty() { return ["-e", ""] }
   var wanted: List[Str] = []
   for literal in request.literals { wanted += ["-e", literal] }
-  if wanted.is_empty() { wanted = ["-e", ""] }
-  let program = WINDOW + "(" + request.filter + "\n)"
-  for name in names |> sort() {
+  wanted
+}
+
+pure program_of(request: Request) -> Str { WINDOW + "(" + request.filter + "\n)" }
+
+## What the filter yields for one transcript.
+export proc rows(request: Request, name: Str) -> Result[Str, Error] {
+  let wanted = patterns(request)
+  let end = request.end ?? ""
+  let program = program_of(request)
+  let found = run.text --accept=[0, 1] rg --no-config --text --fixed-strings --no-filename --no-line-number --color never @wanted -- $name | run jaq -Rrc --arg file $name --arg since $request.since --arg until $end $program
+  Ok(found)
+}
+
+proc xfx_scan(request: Request) -> Result[Int, Error] {
+  if READS_AHEAD.matches(request.filter) {
+    return Err(invalid("argument FILTER: input and inputs read past the current record; print rows and aggregate them outside"))
+  }
+  if !request.literals.is_empty() {
+    return Err(invalid("argument --match: scan xfx reads one structured session.observe/v1 document per record; filter inside FILTER instead"))
+  }
+  let since_ns = instant_of(request.since, "--since")?
+  let since = since_ns / 1000
+  var until_value: Int? = null
+  if let end = request.end { until_value = instant_of(end, "--until")? / 1000 }
+  let docs = observe.documents(request.home)?
+  var selected: List[Str] = []
+  var unknown_stamps = 0
+  for item in docs {
+    let stamp = observe.document_stamp(item.document)?
+    if let value = stamp {
+      if value < since { continue }
+      if let limit = until_value { if value >= limit { continue } }
+      selected = selected + [json.encode(item.document)?]
+    } else {
+      unknown_stamps += 1
+    }
+  }
+  if unknown_stamps > 0 {
+    let _ = io.write_stderr(f"session-inspect: {unknown_stamps} xfx sessions have no recorded timestamp\n")
+  }
+  let scratch = fs.tempdir()?
+  let gathered = fp"{scratch.host_path()?}/observations.jsonl"
+  let body = if selected.is_empty() { "" } else { selected.join(separator: "\n") + "\n" }
+  gathered.write(body)
+  let found = run.text jaq -rc $request.filter $gathered
+  io.write_stdout(found)?
+  Ok(docs.len())
+}
+
+## Print what the filter yields for every record in the window and return the number of transcripts read.
+export proc scan(request: Request) -> Result[Int, Error] {
+  if request.harness == transcript.Xfx { return xfx_scan(request) }
+  let names = transcripts(request)?
+  let wanted = patterns(request)
+  let end = request.end ?? ""
+  let program = program_of(request)
+  for name in names {
     run --accept=[0, 1] rg --no-config --text --fixed-strings --no-filename --no-line-number --color never @wanted -- $name | run jaq -Rrc --arg file $name --arg since $request.since --arg until $end $program
   }
   Ok(names.len())

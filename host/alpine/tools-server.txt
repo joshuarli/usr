@@ -16,7 +16,6 @@ python3
 uv
 gh
 gdrive
-prek
 zzz
 shuck
 vault

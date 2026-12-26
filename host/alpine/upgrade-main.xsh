@@ -10,7 +10,7 @@ proc main() -> Result[Int, Error] {
   let c = prov_sys.Context(mode: "", user: prov_sys.Account(name: "", uid: 0, gid: 0, home: Path("/")),
                            arch: "", cpu: tuning.parse_cpuinfo("", ""), authkey: "", root: "",
                            usr: here.parent().parent().display(), here: here.display(),
-                           owner_uid: 0, owner_gid: 0, pause: 1s)
+                           owner_uid: 0, owner_gid: 0, pause: 1s, skipped: [])
   let running = match system.uname() {
     Ok(info) => info.release
     Err(_) => ""

@@ -7,15 +7,11 @@ type SessionRequest = {ps_output: Str, start_pid: Int}
 type EvaluateRequest = {record: Str, now: Int, bound: Int}
 type VerdictLike = {stale: Bool, alive: Bool, age_ms: Int, host_matches: Bool, reasons: List[Str]}
 type ParseReply = {ok: Bool, error: Str, record: Map[Any]}
-type GateReply = {proceed: Bool, notices: List[Str]?}
+type GateReply = {proceed: Bool, notices: List[Str], message: Str}
 
 const STALE_BOUND = 12 * 60 * 60 * 1000
-const SOURCES = ["harnesses.json", "tools/policy/generate.ts", "tools/policy/claim-gate.ts", "tools/policy/claim.xsh",
-  "tools/policy/claim_core.xsh", "tools/policy/claim.sh", "tools/policy/harness-context.ts", "tools/policy/contract-rules.ts",
-  "tools/policy/orchestration.ts", "tools/policy/package.json", "tools/subagent-bridge/src/policy.ts",
-  "tools/subagent-bridge/src/capabilities.ts", "tools/subagent-bridge/src/lane-contract.ts",
-  "tools/subagent-bridge/src/harnesses.ts", "tools/subagent-bridge/src/tier-policy.ts",
-  "tools/subagent-bridge/package.json", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock"]
+const SOURCES = ["tools/policy/claim.sh", "tools/policy/policy.sh", "tools/sync/sync_json_text.xsh", "bootstrap/xsh-run",
+  "bootstrap/xsh-runtime.lock"]
 const DROP = ["USR_SESSION_ID", "CLAUDE_CODE_SESSION_ID", "PI_SESSION_ID", "CODEX_SESSION_ID", "OPENCODE_SESSION_ID",
   "DEVIN_SESSION_ID", "AGENT_SESSION_ID", "GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE",
   "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_CEILING_DIRECTORIES", "GIT_OPTIONAL_LOCKS"]
@@ -24,7 +20,7 @@ const FIXTURE_CASES = ["live-claim-blocks-other-worktree-generation", "generatio
   "releasing-claim-lets-other-worktree-proceed", "release-refuses-other-live-claim-break-removes-it",
   "check-mode-is-read-only-and-never-blocked", "recent-corrupt-claim-blocks-and-break-clears-it",
   "status-reports-live-stale-and-empty-without-mutating", "repeated-claims-are-idempotent-and-keep-start-time",
-  "parallel-claimants-are-serialized", "gate-cannot-start-refuses-write-mode-generation"]
+  "parallel-claimants-are-serialized", "unreadable-claim-refuses-write-mode-generation"]
 const ADAPTER = r"""
 use claim_core as claim
 
@@ -56,6 +52,9 @@ match mode {
     let record = claim.parse_record(request.record)?
     print (json.encode(claim.evaluate(record, request.now, request.bound)?)?)
   }
+  "gate" => {
+    print (json.encode(claim.gate_generate(Path(payload), time.now()))?)
+  }
   "pid-alive" => {
     let pid = payload.parse_int()?
     print (if claim.pid_alive(pid) { "true" } else { "false" })
@@ -74,20 +73,6 @@ let adapter_root = fs.tempdir()?
 defer { adapter_root.close()? }
 let adapter_file = fp"{adapter_root.host_path()?}/adapter.xsh"
 adapter_file.write(ADAPTER)?
-let populate_script = fp"{adapter_root.host_path()?}/populate.ts"
-populate_script.write(r"""
-import { mkdirSync, writeFileSync } from "node:fs"
-import { dirname, join } from "node:path"
-import { pathToFileURL } from "node:url"
-const source = process.argv[2]
-const target = process.argv[3]
-const { renderOutputs } = await import(pathToFileURL(join(source, "tools/policy/generate.ts")).href)
-for (const output of renderOutputs(source)) {
-  const full = join(target, output.path)
-  mkdirSync(dirname(full), { recursive: true })
-  writeFileSync(full, output.content)
-}
-""")?
 
 proc xsh_cache() -> Str {
   let given = env.get("SYNC_XSH_CACHE") ?? ""
@@ -142,10 +127,11 @@ proc fixture(tmp: Path) -> Result[Fixture, Error] {
   let primary = fp"{tmp}/repo"
   let secondary = fp"{tmp}/repo-b"
   let _ = run_git(["init", "-q", "-b", "main", primary.display()], tmp, env, "git init")?
-  let populated = xsh_test.exec(["node", populate_script.display(), source.display(), primary.display()], tmp,
+  let populated = xsh_test.exec(["sh", fp"{source}/tools/policy/tests/run.sh".display(), "render", primary.display(), fp"{source}/harnesses.json".display()], tmp,
                                 overlay: env, drop: drop_for(env), limit: 120s)?
   xsh_test.same_int(f"populate: {populated.err}", populated.code, 0)?
-  for relative in SOURCES {
+  let modules = [f"tools/policy/{file.basename()}" for file in source.glob("tools/policy/*.xsh")?]
+  for relative in SOURCES + modules {
     let to = fp"{primary}/{relative}"
     to.dirname().mkdir(parents: true)?
     to.write(fp"{source}/{relative}".read_bytes()?)?
@@ -174,7 +160,7 @@ proc with_fixture(name: Str) -> Result[Unit, Error] {
     "status-reports-live-stale-and-empty-without-mutating" => status_reports_live_stale_and_empty_without_mutating(f)
     "repeated-claims-are-idempotent-and-keep-start-time" => repeated_claims_are_idempotent_and_keep_start_time(f)
     "parallel-claimants-are-serialized" => parallel_claimants_are_serialized(f)
-    "gate-cannot-start-refuses-write-mode-generation" => gate_cannot_start_refuses_write_mode_generation(f)
+    "unreadable-claim-refuses-write-mode-generation" => unreadable_claim_refuses_write_mode_generation(f)
     else => { return Err(xsh_test.TestError.Failed(f"unknown fixture case: {name}")) }
   }
   outcome?
@@ -183,7 +169,7 @@ proc with_fixture(name: Str) -> Result[Unit, Error] {
 
 proc generate(f: Fixture, worktree: Path, args: List[Str] = [], extra: Map[Str] = {}) -> Result[xsh_test.Run, Error] {
   let env = merge(f.env, extra)
-  let argv: List[Str] = ["node", fp"{worktree}/tools/policy/generate.ts".display()] + args
+  let argv: List[Str] = ["sh", fp"{worktree}/tools/policy/policy.sh".display(), "generate"] + args
   xsh_test.exec(argv, worktree, overlay: env, drop: drop_for(env), limit: 120s)
 }
 
@@ -392,15 +378,15 @@ proc parallel_claimants_are_serialized(f: Fixture) -> Result[Unit, Error] {
   xsh_test.same_int("winner allowed", generate(f, worktrees[winner])?.code, 0)
 }
 
-proc gate_cannot_start_refuses_write_mode_generation(f: Fixture) -> Result[Unit, Error] {
+proc unreadable_claim_refuses_write_mode_generation(f: Fixture) -> Result[Unit, Error] {
   let projection = fp"{f.primary}/tools/policy/policy.generated.json"
   let before = projection.read_bytes()?
-  fp"{f.primary}/tools/policy/claim.sh".unlink()?
+  f.claim_path.mkdir(parents: true)?
   let checked = generate(f, f.primary)?
   xsh_test.same_int(f"refuse: {checked.out}\n{checked.err}", checked.code, 1)?
-  xsh_test.has("message", checked.err, "policy claim gate could not start")?
+  xsh_test.has("message", checked.err, "policy claim could not be read")?
   xsh_test.same("no output", checked.out, "")?
-  xsh_test.expect(projection.read_bytes()? == before, "projection changed while gate was unavailable")?
+  xsh_test.expect(projection.read_bytes()? == before, "projection changed while the claim was unreadable")?
   Ok()
 }
 
@@ -444,13 +430,11 @@ proc gate_degrades_outside_git_without_blocking() -> Result[Unit, Error] {
   let tmp = scratch.host_path()?
   let nogit = fp"{tmp}/nogit"
   nogit.mkdir()?
-  let env = merge(base_env(tmp), xsh_test.single("GIT_CEILING_DIRECTORIES", tmp.display()))
-  let checked = xsh_test.exec(["sh", fp"{source}/tools/policy/claim.sh".display(), "gate", nogit.display()], tmp,
-                              overlay: env, drop: drop_for(env), limit: 120s)?
+  let checked = adapter("gate", nogit.display(), xsh_test.single("GIT_CEILING_DIRECTORIES", tmp.display()))?
   xsh_test.same_int(f"gate: {checked.err}", checked.code, 0)?
   let reply = json.decode(checked.out)?.require(GateReply)?
   xsh_test.expect(reply.proceed, f"gate blocked outside Git: {checked.out}")?
-  xsh_test.has("skip notice", (reply.notices ?? []).join(separator: "\n"), "policy claim check skipped")
+  xsh_test.has("skip notice", reply.notices.join(separator: "\n"), "policy claim check skipped")
 }
 
 pure shell_row(pid: Int, ppid: Int, command: Str) -> Str { f"  {pid} {ppid} {command}\n" }
@@ -489,13 +473,13 @@ proc session_pid_tables() -> Result[Unit, Error] {
   generator += shell_row(100, 1, "node /opt/pi/bin/pi.mjs")
   generator += shell_row(200, 100, "sh -c make generate")
   generator += shell_row(300, 200, "make generate")
-  generator += shell_row(400, 300, "node tools/policy/generate.ts")
-  generator += shell_row(500, 400, f"{digest} tools/policy/claim.xsh gate")
+  generator += shell_row(400, 300, "sh tools/policy/policy.sh generate")
+  generator += shell_row(500, 400, f"{digest} tools/policy/policy.xsh -- generate")
   xsh_test.same_int("generator gate", session_pid(generator, 500)?, 100)?
   var direct_generator = shell_row(1, 0, "/sbin/launchd")
   direct_generator += shell_row(100, 1, "zsh")
-  direct_generator += shell_row(400, 100, "node tools/policy/generate.ts")
-  direct_generator += shell_row(500, 400, "xsh tools/policy/claim.xsh gate")
+  direct_generator += shell_row(400, 100, "sh tools/policy/policy.sh generate")
+  direct_generator += shell_row(500, 400, "xsh tools/policy/policy.xsh -- generate")
   xsh_test.same_int("direct generator", session_pid(direct_generator, 500)?, 100)?
   var mentioning = shell_row(1, 0, "/sbin/launchd")
   mentioning += shell_row(100, 1, "node /opt/pi/bin/pi.mjs tools/policy/claim.sh claim")
@@ -542,7 +526,7 @@ proc claim_record_validation() -> Result[Unit, Error] {
 let fixture_names = [f"fixture-{name}" for name in FIXTURE_CASES]
 let cases = if args.len() > 0 { args } else {
   fixture_names + ["live-process-alone-keeps-claim-live-beyond-the-age-bound", "generator-gate-degrades-outside-a-git-worktree",
-    "session-pid-detection-skips-transient-shells-make-launcher-xsh-and-node",
+    "session-pid-detection-skips-transient-shells-make-launchers-and-xsh",
     "owner-identity-prefers-session-variables-and-falls-back", "claim-record-validation-rejects-malformed-records"]
 }
 proc run_case(name: Str) -> Result[Unit, Error] {
@@ -550,7 +534,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
   match name {
     "live-process-alone-keeps-claim-live-beyond-the-age-bound" => live_process_alone_keeps_claim_live_beyond_bound()
     "generator-gate-degrades-outside-a-git-worktree" => gate_degrades_outside_git_without_blocking()
-    "session-pid-detection-skips-transient-shells-make-launcher-xsh-and-node" => session_pid_tables()
+    "session-pid-detection-skips-transient-shells-make-launchers-and-xsh" => session_pid_tables()
     "owner-identity-prefers-session-variables-and-falls-back" => owner_identity_cases()
     "claim-record-validation-rejects-malformed-records" => claim_record_validation()
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))

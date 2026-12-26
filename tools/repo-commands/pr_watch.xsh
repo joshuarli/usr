@@ -1,11 +1,14 @@
 ##! Print the reviews, review comments, issue comments and checks a pull request collected, optionally only those created at or after a timestamp, so watch loops poll one command instead of retyping four gh calls (USR-185).
 
+use footer
+
 error WatchError = Usage | Command
 
 type Ran = {code: Int, out: Str, err: Str}
 
 const USAGE = """
 usage: pr-watch OWNER/REPO#N [--since YYYY-MM-DDTHH:MM:SSZ]
+       pr-watch -h | --version
 
 Prints one JSON object with reviews, review_comments, issue_comments and checks.
 With --since, only items created at or after the timestamp are printed.
@@ -108,6 +111,10 @@ proc check_rows(pr: Str, repo: Str, since: Str) -> Result[List[Any], Error] {
 }
 
 proc dispatch(argv: List[Str]) -> Result[Int, Error] {
+  if argv == ["-h"] or argv == ["--help"] {
+    footer.help(USAGE)
+    return Ok(0)
+  }
   if argv.len() < 1 { return Err(usage("OWNER/REPO#N is required")) }
   let spec = argv[0]
   let parts = spec.split("#")

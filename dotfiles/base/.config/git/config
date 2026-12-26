@@ -34,7 +34,7 @@
     l = log
     unstage = reset --
 
-# Hooks for owned repositories only: a hook here also runs in every other clone, where it would execute upstream's prek.toml.
+# Hooks for owned repositories only: a hook here also runs in every other clone, whose commits follow other rules.
 # The host is broadened so a configured forge can activate them; owned-hook validates the remote host is github.com or GH_HOST.
 [includeIf "hasconfig:remote.*.url:git@*:joshuarli/**"]
     path = owned-hooks.gitconfig

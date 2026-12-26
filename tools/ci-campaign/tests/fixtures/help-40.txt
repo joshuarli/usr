@@ -405,6 +405,8 @@ usage: ci-campaign inspect
                            --receipts RECEIPTS
                            [--attempt ATTEMPT]
                            [--limit LIMIT]
+                           [--job-log JOB_LOG]
+                           [--handoff HANDOFF]
 
 Print JSON timings and outcomes for jobs in one saved workflow attempt.
 
@@ -422,6 +424,15 @@ options:
                   successful jobs;
                   keep all other jobs
                   (default: 10)
+  --job-log JOB_LOG
+                  saved raw job log
+                  ID=PATH (repeatable)
+                  (default: None)
+  --handoff HANDOFF
+                  caller-selected PROD
+                  UCER_ID:CONSUMER_ID
+                  (repeatable)
+                  (default: None)
 
 Example: ci-campaign inspect --receipts receipts.json --attempt 1
 Defaults to the receipt's latest attempt. Job creation-to-start time may include dependency waits; this does not infer gate policy or workflow conclusions.

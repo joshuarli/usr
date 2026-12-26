@@ -5,9 +5,10 @@ use check_registry as reg
 use xsh_test
 
 const ALL_COMMANDS = ["node", "npm", "dash", "shellcheck", "uvx", "busybox"]
-const PER_PUSH_XSH = ["xsh-json-text", "xsh-lock", "xsh-omp", "xsh-progress", "xsh-prepared", "xsh-capabilities", "xsh-bridge-worker", "xsh-auth", "xsh-pi-tasks", "xsh-host", "xsh-fleet",
+const PER_PUSH_XSH = ["xsh-json-text", "xsh-lock", "xsh-omp", "xsh-grok-tools", "xsh-progress", "xsh-prepared", "xsh-capabilities", "xsh-bridge-worker", "xsh-auth", "xsh-pi-tasks", "xsh-host", "xsh-fleet",
                       "xsh-uninstall", "xsh-recovery", "xsh-rollback", "xsh-tools-bundles", "xsh-tools-harness-a", "xsh-tools-harness-b", "xsh-tools-node",
-                      "xsh-tools-pi", "xsh-tools-release", "xsh-ownership", "xsh-concurrency", "xsh-acquire", "xsh-links", "xsh-integration", "mail", "wol", "policy-claim"]
+                      "xsh-tools-pi", "xsh-tools-release", "xsh-tools-xfx", "xsh-ownership", "xsh-concurrency", "xsh-acquire", "xsh-links", "xsh-integration", "shell-guard", "mail", "wol", "policy-claim",
+                      "policy-generator", "policy-pins", "policy-toggles", "bridge-native", "bridge-pi-host", "bridge-scope-check", "bridge-provider-access", "bridge-host-admission", "bridge-codex-worker", "bridge-fx-worker", "bridge-pi-worker", "bridge-stores", "bridge-fx-supervisors", "bridge-cli", "bridge-mcp", "bridge-worker", "bridge-routes", "bridge-effects", "bridge-records", "bridge-sessions"]
 const SLOW_XSH = ["xsh-bridges", "xsh-doctor", "xsh-tools-archive"]
 const REPLAYED_XSH = ["xsh-auth", "xsh-bridges", "xsh-capabilities", "xsh-concurrency", "xsh-doctor", "xsh-fleet", "xsh-host", "xsh-integration", "xsh-json-text",
                       "xsh-links", "xsh-ownership", "xsh-pi-tasks", "xsh-prepared", "xsh-recovery", "xsh-rollback", "xsh-tools-archive", "xsh-tools-bundles",
@@ -209,6 +210,14 @@ proc instruction_text_selects_every_test_that_pins_it() -> Result[Unit, Error] {
   ])
 }
 
+proc skill_edits_skip_the_fixture_machinery_checks() -> Result[Unit, Error] {
+  let edited = ids_of(planned(["dotfiles/base/.agents/skills/do/SKILL.md"], linux_host)?)
+  xsh_test.expect("skills-campaign" in edited, "a skill edit does not check the skill contents")?
+  xsh_test.expect("skills-fixtures" not in edited, "a skill edit runs the fixture machinery checks")?
+  selects([Pin(path: "dotfiles/skill_fixtures.xsh", ids: ["skills-campaign", "skills-fixtures"]),
+           Pin(path: ".agents/skills/verify-usr/scripts/links-journey.sh", ids: ["skills-fixtures"])])
+}
+
 proc native_agent_and_adapter_changes_select_their_validators() -> Result[Unit, Error] {
   var pins = [
     Pin(path: "tools/checks/checks.xsh", ids: ["sync-checks"]),
@@ -217,19 +226,18 @@ proc native_agent_and_adapter_changes_select_their_validators() -> Result[Unit, 
     Pin(path: "dotfiles/base/.copilot/agents/usr-scout.agent.md", ids: ["policy-generated", "orchestrate"]),
     Pin(path: "dotfiles/base/.gemini/config/agents/usr-scout.md", ids: ["policy-generated"]),
     Pin(path: "tools/policy/policy.generated.json", ids: ["orchestrate"]),
-    Pin(path: "tools/subagent-bridge/src/capabilities.ts", ids: ["policy-generated", "policy-generator", "xsh-capabilities"]),
+    Pin(path: "tools/policy/capabilities.xsh", ids: ["policy-generated", "policy-generator", "xsh-capabilities"]),
   ]
   for location in ["dotfiles/base/.copilot/copilot-instructions.md", "dotfiles/base/.config/devin/AGENTS.md",
                    "dotfiles/base/.config/muse/AGENTS.md", "dotfiles/base/.config/opencode/AGENTS.md", "dotfiles/base/.dsh/AGENTS.md", "dotfiles/base/.fx/AGENTS.md",
-                   "dotfiles/base/.gemini/config/AGENTS.md", "dotfiles/base/.pi/agent/AGENTS.md"] {
+                   "dotfiles/base/.gemini/config/AGENTS.md", "dotfiles/base/.grok/AGENTS.md", "dotfiles/base/.pi/agent/AGENTS.md"] {
     pins = pins.push(Pin(path: location, ids: ["decide", "skills-campaign", "policy-generated", "orchestrate", "instructions"]))
   }
   selects(pins)
 }
 
 proc policy_source_changes_select_behavioral_policy_checks() -> Result[Unit, Error] {
-  selects([Pin(path: "tools/subagent-bridge/src/policy.ts", ids: ["policy-generated", "policy-generator"]),
-           Pin(path: "tools/subagent-bridge/src/tier-policy.ts", ids: ["policy-generated", "policy-generator"])])
+  selects([Pin(path: "tools/policy/policy_data.xsh", ids: ["policy-generated", "policy-generator", "policy-pins", "policy-toggles", "bridge-pi-sdk", "bridge-native", "bridge-pi-host", "bridge-scope-check", "bridge-provider-access", "bridge-codex-worker", "bridge-fx-worker", "bridge-pi-worker", "bridge-stores", "bridge-fx-supervisors", "bridge-cli", "bridge-mcp", "bridge-worker", "bridge-routes", "bridge-effects", "bridge-records", "bridge-sessions", "pi-profile", "pi-provider-switches-sdk"])])
 }
 
 proc rename_contributes_old_and_new_paths() -> Result[Unit, Error] {
@@ -530,6 +538,17 @@ proc ci_runs_the_suite_and_the_checks_for_the_changed_files() -> Result[Unit, Er
   xsh_test.same("shards", listed_shards.join(separator: ","), [f"{index + 1}" for index in range(listed_shards.len())].join(separator: ","))
 }
 
+proc the_pi_workflow_runs_every_shard_on_each_host() -> Result[Unit, Error] {
+  let workflow = fp"{source}/.github/workflows/pi-offline-verify.yml".read_text()?
+  xsh_test.expect("sh sync check --shard \"$SHARD\"" in workflow and r"SHARD: ${{ matrix.shard }}" in workflow, "the suite does not run the matrix shard")?
+  let rows = [line.trim() for line in workflow.lines() if line.trim().starts_with("- { os:")]
+  xsh_test.same("matrix", rows.join(separator: "\n"), [
+    "- { os: ubuntu-26.04, shard: 1/1 }",
+    "- { os: xcode-27, shard: 1/2 }",
+    "- { os: xcode-27, shard: 2/2 }",
+  ].join(separator: "\n"))
+}
+
 proc every_check_runs_in_exactly_one_shard() -> Result[Unit, Error] {
   let suite = each_lookup(reg.SUITE)?
   let planned_checks = driver.plan(changes_of(["bootstrap/xsh-run", "a/one.sh", "b/two.sh"]), linux_host, head_of, registry)?.checks
@@ -591,7 +610,7 @@ proc registry_ids_are_unique_and_suite_entries_exist() -> Result[Unit, Error] {
     xsh_in_suite = xsh_in_suite.push(id) when item.xsh
   }
   same_set("xsh checks in the suite", xsh_in_suite, PER_PUSH_XSH)?
-  same_set("slow checks", [item.id for item in registry if item.slow], SLOW_XSH)
+  same_set("slow checks", [item.id for item in registry if item.slow], ["bridge-fx", @SLOW_XSH])
 }
 
 proc suite_skips_xsh_checks_without_the_runtime_and_runs_the_rest() -> Result[Unit, Error] {
@@ -841,6 +860,17 @@ pure meet_forever(place: Str, mine: Str, other: Str) -> Str {
   "touch " + place + "/" + mine + "; i=0; while [ ! -e " + place + "/" + other + " ]; do i=$(expr $i + 1); [ $i -gt 100 ] && exit 1; sleep 0.1; done"
 }
 
+proc changed_starts_the_costliest_check_first() -> Result[Unit, Error] {
+  let root = repository("checks-run-costly-first")?
+  let directory = fresh("checks-costly-first-sink")?
+  let log = fp"{fresh("checks-costly-first-log")?}/log"
+  let selected = [covering_a("cheapone", "echo cheap >> " + log.display()), covering_a("swarm", "echo swarm >> " + log.display())]
+  fp"{root}/a.txt".write("two\n")?
+  xsh_test.same_int("exit code", changed_run(root, selected, 1, false, directory)?, 0)?
+  xsh_test.same("start order", contents(log)?.fields().join(separator: " "), "swarm cheap")?
+  xsh_test.same("output", contents(fp"{directory}/out")?, "cheapone: exit 0\nswarm: exit 0\n")
+}
+
 proc changed_reports_progress_on_stderr_as_checks_finish() -> Result[Unit, Error] {
   let root = repository("checks-run-progress")?
   let directory = fresh("checks-progress-sink")?
@@ -961,6 +991,7 @@ proc dispatch(name: Str) -> Result[Unit, Error] {
     "the-actions-lock-probe-runs-gh-actions-lock-version" => the_actions_lock_probe_runs_gh_actions_lock_version()
     "doctor-change-selects-the-replay-with-a-reason" => doctor_change_selects_the_replay_with_a_reason()
     "instruction-text-selects-every-test-that-pins-it" => instruction_text_selects_every_test_that_pins_it()
+    "skill-edits-skip-the-fixture-machinery-checks" => skill_edits_skip_the_fixture_machinery_checks()
     "native-agent-and-adapter-changes-select-their-validators" => native_agent_and_adapter_changes_select_their_validators()
     "policy-source-changes-select-behavioral-policy-checks" => policy_source_changes_select_behavioral_policy_checks()
     "rename-contributes-old-and-new-paths" => rename_contributes_old_and_new_paths()
@@ -984,6 +1015,7 @@ proc dispatch(name: Str) -> Result[Unit, Error] {
     "lint-script-runs-ruff-at-the-pinned-version" => lint_script_runs_ruff_at_the_pinned_version()
     "make-test-runs-the-suite-and-nothing-else" => make_test_runs_the_suite_and_nothing_else()
     "ci-runs-the-suite-and-the-checks-for-the-changed-files" => ci_runs_the_suite_and_the_checks_for_the_changed_files()
+    "the-pi-workflow-runs-every-shard-on-each-host" => the_pi_workflow_runs_every_shard_on_each_host()
     "every-check-runs-in-exactly-one-shard" => every_check_runs_in_exactly_one_shard()
     "shards-balance-recorded-costs-and-start-the-costliest-first" => shards_balance_recorded_costs_and_start_the_costliest_first()
     "a-shard-is-a-position-within-a-count" => a_shard_is_a_position_within_a_count()
@@ -1007,6 +1039,7 @@ proc dispatch(name: Str) -> Result[Unit, Error] {
     "changed-from-several-bases-keeps-paths-that-differ-from-all" => changed_from_several_bases_keeps_paths_that_differ_from_all()
     "changed-reuses-a-pass-on-the-same-tree-and-reruns-failures" => changed_reuses_a_pass_on_the_same_tree_and_reruns_failures()
     "changed-runs-independent-checks-at-the-same-time" => changed_runs_independent_checks_at_the_same_time()
+    "changed-starts-the-costliest-check-first" => changed_starts_the_costliest_check_first()
     "changed-reports-progress-on-stderr-as-checks-finish" => changed_reports_progress_on_stderr_as_checks_finish()
     "a-cancelled-staged-change-is-planned-and-reported" => a_cancelled_staged_change_is_planned_and_reported()
     "a-staged-rename-and-a-cancelled-unstaged-edit-are-selected" => a_staged_rename_and_a_cancelled_unstaged_edit_are_selected()
@@ -1025,7 +1058,7 @@ const CASES = ["workflow-lint-checks-follow-sources-and-workflow-changes",
          "the-actions-lock-probe-runs-gh-actions-lock-version",
          "doctor-change-selects-the-replay-with-a-reason",
          "instruction-text-selects-every-test-that-pins-it",
-         "native-agent-and-adapter-changes-select-their-validators",
+         "skill-edits-skip-the-fixture-machinery-checks", "native-agent-and-adapter-changes-select-their-validators",
          "policy-source-changes-select-behavioral-policy-checks",
          "rename-contributes-old-and-new-paths",
          "deletion-selects-area-checks-but-not-per-file-checks",
@@ -1048,6 +1081,7 @@ const CASES = ["workflow-lint-checks-follow-sources-and-workflow-changes",
          "lint-script-runs-ruff-at-the-pinned-version",
          "make-test-runs-the-suite-and-nothing-else",
          "ci-runs-the-suite-and-the-checks-for-the-changed-files",
+         "the-pi-workflow-runs-every-shard-on-each-host",
          "every-check-runs-in-exactly-one-shard",
          "shards-balance-recorded-costs-and-start-the-costliest-first",
          "a-shard-is-a-position-within-a-count",
@@ -1071,6 +1105,7 @@ const CASES = ["workflow-lint-checks-follow-sources-and-workflow-changes",
          "changed-from-several-bases-keeps-paths-that-differ-from-all",
          "changed-reuses-a-pass-on-the-same-tree-and-reruns-failures",
          "changed-runs-independent-checks-at-the-same-time",
+         "changed-starts-the-costliest-check-first",
          "changed-reports-progress-on-stderr-as-checks-finish",
          "a-cancelled-staged-change-is-planned-and-reported",
          "a-staged-rename-and-a-cancelled-unstaged-edit-are-selected",

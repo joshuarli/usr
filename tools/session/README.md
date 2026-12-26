@@ -5,9 +5,31 @@ and renders the existing Markdown handoff draft from it. It is read-only: it
 never launches the source CLI, resumes a session, imports credentials, or writes
 into the source harness's state.
 
-It currently reads Claude Code, Codex, Pi, OpenCode, Devin, Antigravity, and FX. The
-other harnesses documented in `resume-session` (including OMP, best effort) still use their native transcript
+It reads Claude Code, Codex, Pi, OpenCode, Devin, Antigravity and FX, plus XFX
+sessions through XFX's versioned `session.observe/v1` producer interface and XD
+tasks through `xd.xsh` JSON lines. The other harnesses documented in
+`resume-session` (including OMP, best effort) still use their native transcript
 paths manually until a tested reader exists.
+
+XFX and XD adoption is tracked by the [XFX + XD adoption campaign](../../docs/roadmap.md#campaign-xfx--xd-adoption-and-harness-retirement). The XFX
+reader runs `xfx observe --json` against the canonical `$XFX_STATE_HOME` store
+and consumes the structured records; it never scrapes checkpoint, transcript or
+log files, and XD tasks are read only through `xd.xsh` JSON lines, never by
+opening the XD SQLite stores. The existing FX reader stays available for
+pre-migration FX history under `$FX_HOME/sessions/v2` (`~/.fx` default), which
+migration must never overwrite or delete, and for historical audit evidence
+after uninstall; the Pi and Codex readers stay available for the same historical
+evidence. [XFX and XD state](../../docs/xfx-xd-state.md) documents the canonical
+layout, env overrides, migration boundary, backup/restore and retention rules.
+
+The `session.observe/v1` golden fixtures are frozen from the signed contract
+(`docs/session-observation.md` at XFX `6438739`) and the landed emitter at XFX
+`e81fe44705354581b728f1200842a11e1a6f1c9b`; the embedded xd element fixture
+follows xd `e9fcb1e` (`xd.xsh observe STORE --jsonl`). XFX `main` `8639817`
+later emits per-request usage rows additively within v1 (request id, purpose,
+token/cache/unknown fields, and aborted/interrupted rows); the consumer accepts
+both shapes, and the fixtures keep the earlier summary-row shape. See
+[`fixtures/observe-v1`](fixtures/observe-v1/README.md).
 
 ## Commands
 
@@ -15,17 +37,59 @@ paths manually until a tested reader exists.
 session-inspect inspect claude <ID>
 session-inspect inspect codex <ID> --json
 session-inspect inspect pi latest --dir /repo --json
+session-inspect inspect xfx latest --dir /repo --json
+session-inspect inspect xd <TASK-ID> --json
 session-inspect handoff pi <ID> --output ~/handoff.md
+session-inspect handoff xfx <ID> --output ~/handoff.md
 session-inspect scan claude --since 2026-12-20T16:54:58Z --match '"is_error":true' '.timestamp'
+session-inspect scan xfx --since 2026-12-20T16:54:58Z '.usage[] | select(.purpose == "aborted")'
+session-inspect cost claude --since 2026-12-21T00:00:00Z
+session-inspect cost xfx --since 2026-12-21T00:00:00Z --json
 ```
 
-`scan` runs a `jaq` filter over every Claude Code or Codex transcript record in a
-time window. It reads one file and one record at a time, so its memory follows
-the longest record rather than the store, and on a host with a [memory
-budget](../../docs/host-admission.md) it runs in its own 4G leaf. The filter cannot
-use `input` or `inputs`; aggregate the printed rows outside it. Lines that are
-not JSON are skipped, the transcript count goes to stderr, and a missing store
-exits 1.
+`scan` runs a `jaq` filter over every Claude Code, Codex or XFX record in a
+time window. For Claude Code and Codex it reads one file and one record at a
+time, so its memory follows the longest record rather than the store, and on a
+host with a [memory budget](../../docs/host-admission.md) it runs in its own 4G
+leaf. The filter cannot use `input` or `inputs`; aggregate the printed rows
+outside it. Lines that are not JSON are skipped, the transcript count goes to
+stderr, and a missing store exits 1. For XFX it reads one validated
+`session.observe/v1` document per session as a single structured record, so the
+window compares the document's latest recorded timestamp, `--match` is refused,
+and filters traverse `.entries`, `.usage`, `.tool_calls`, `.skills`,
+`.lifecycle` and `.xd`; only the JSON observation record path is covered, not a
+raw XFX stream. For XFX every document in the store is validated first and the
+selected ones are held in memory together, so memory follows the whole store
+plus the window's selected sessions.
+
+`cost` shows where the tokens of Claude Code sessions went: one row per session
+and subagent, grouped by model, in the same window and budget as `scan`. It counts a
+model call once, although a transcript repeats it for each content block and a
+forked session copies it. Shares use assumed list-price ratios (uncached input 1,
+5-minute cache write 1.25, 1-hour cache write 2, cache read 0.1, output 5), so they
+compare work and are not a bill. The header line gives the two costs a session
+structure can cut: calls that wrote more than 40,000 cache tokens after the first,
+and calls that did nothing but `Poll`. `--json` prints the exact counts. For quota
+and balances use [`usage`](../usage/README.md).
+
+`cost xfx` reads the structured `usage` arrays. It counts each model request
+once by `request_id` (falling back to session and row position when the emitter
+leaves it null), separates `primary`, `auxiliary`, `compaction`, `aborted` and
+`interrupted` requests, and keeps unknown token fields unknown (never zero). A
+request without a recorded timestamp uses the session `updated_at` for the
+window and is counted in `session_timestamp_fallback_calls`; when neither is
+recorded it is counted in `unknown_timestamp_calls` outside the window. The
+current emitter reports per-turn totals in `usage` with `request_id`, reasoning
+and cache fields null and listed in `unknown`; XFX `8639817` later emits
+per-request rows additively within v1. Every emitted row is still counted once.
+This is the JSON observation record path; it does not depend on an emitter
+stream shape.
+
+`inspect xd <TASK-ID>` invokes `xd.xsh observe <store> --jsonl` in the canonical
+XD store and selects one task element in the `session.observe/v1` xd task shape,
+with explicit unknowns for fields the observation does not report (workspace,
+payload/input/checkpoint/result content). It neither opens the database nor
+starts an owner.
 
 `inspect` verifies the exact session ID before printing anything. A missing or
 mismatched ID exits 1, an invalid ID or unknown harness exits 2, and a match in
@@ -39,7 +103,8 @@ matching sessions rank by their last recorded event timestamp, falling back to
 transcript modification time only when the matching set records no timestamps.
 No match, missing or mixed timestamps, and tied newest activity exit 1 rather
 than choosing. Antigravity transcripts record no workspace, so `latest` fails
-for that harness.
+for that harness. XD tasks record no workspace, so `latest` fails for XD and
+needs an exact task ID.
 
 `inspect --json` is raw local evidence: transcript text is not redacted. Do
 not paste it into a shared channel; use `handoff` for the redacted draft.
@@ -71,17 +136,27 @@ labeled as claims, and no workspace check is implied.
 ```
 
 Events are in source order and carry only fields the source actually records:
-`role`, `kind` (`message`, `tool_call`, `tool_result`, `summary`, `system`),
-`text`, `timestamp`, `tool`, `call_id`, `status`, `origin`, and `truncated`.
-`origin` is `script` for a call that a Claude Code Mode `REPL` script made rather
-than the model; the handoff draft labels those calls. Text is capped
-at 20,000 characters and tool input at 4,000; a cap sets `truncated`.
+`role`, `kind` (`message`, `tool_call`, `tool_result`, `summary`, `system`,
+`compaction`), `text`, `timestamp`, `tool`, `call_id`, `status`, `origin`,
+`truncated`, and for XFX `committed`. `origin` is `script` for a call that a
+Code Mode `REPL` script made rather than the model; the handoff draft labels
+those calls and uncommitted entries. Text is capped at 20,000 characters and
+tool input at 4,000; a cap sets `truncated`.
+
+For XFX the record is additive: `session` carries `store_root`, `provenance`,
+`producer` and any `worktree`; `lineage` carries `resumed_from`; events carry
+`committed`; and the top-level record includes `usage`, `tool_calls`, `skills`,
+`lifecycle` and `xd` arrays copied from the `session.observe/v1` document after
+validation. Each validation requires the v1 fields and types, refuses another
+major schema version, ignores additive unknown fields, and reports digest-only
+or truncated text, missing roles/workspace/timestamps and unknown token fields
+in `unknowns` instead of filling them with guesses.
 
 `extent` states what was read: JSONL byte, line, record, and malformed-line
-counts, or SQLite message counts. `trailing_incomplete` marks a malformed final
-record. `unknowns` names fields the reader could not establish, such as a
-missing workspace, parent, timestamps, or usage; those are never filled with
-guesses.
+counts, SQLite message counts, or `observe-v1` section counts. `trailing_incomplete`
+marks a malformed final record. `unknowns` names fields the reader could not
+establish, such as a missing workspace, parent, timestamps, or usage; those are
+never filled with guesses.
 
 ## Readers
 
@@ -94,10 +169,15 @@ guesses.
 | Devin | `$DEVIN_SESSIONS_DIR` or `$XDG_DATA_HOME/devin/cli/transcripts`; `sessions.db` supplies metadata | root `session_id` |
 | Antigravity | `$ANTIGRAVITY_HOME/brain` (default `~/.gemini/antigravity-cli/brain`) | conversation directory name |
 | FX | `$FX_HOME/sessions/v2` (default `~/.fx/sessions/v2`) | session directory name and first `session_created` record's `id` |
+| XFX | `$XFX_STATE_HOME` (default `~/.local/state/xfx`) via `xfx observe --json`; legacy `$FX_HOME/sessions/v2` is read through the producer when no compact session exists | `session.id` in `session.observe/v1`, verified against the requested ID |
+| XD | `xd.xsh observe` over `$XD_STATE_HOME/interactive.sqlite` (default `~/.local/state/xd/interactive.sqlite`) | `task_id` in the `xd.xsh observe` JSON line |
 
 FX logs include only turns with a `turn_committed` record; uncommitted trailing
 events and interrupted turns are skipped. A tool result uses its stored blob from
 `blobs/` when `artifact_ref` names one, falling back to the inline `preview`.
+The FX historical reader is unchanged and remains separate from XFX; the XFX
+reader never parses those files directly and migration never overwrites or
+deletes FX, Pi or Codex history.
 
 SQLite databases are opened read-only through the runtime's `sqlite` module. JSONL files are read as bytes and parsed
 one record at a time, so a malformed line is counted and skipped instead of
@@ -112,3 +192,6 @@ sh sync check --changed
 
 The tool is XSH on the runtime pinned in `bootstrap/xsh-runtime.lock`; the tests run the shipped
 `session-inspect` launcher against scratch homes, with SQLite fixtures built by the runtime's `sqlite` module.
+The XFX and XD tests serve the shared golden fixtures from `fixtures/observe-v1` and
+`fixtures/xd` through scratch `xfx` and `xd.xsh` executables, so the consumer
+boundary is exercised without a live harness binary.

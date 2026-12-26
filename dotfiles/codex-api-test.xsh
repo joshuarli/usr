@@ -216,6 +216,7 @@ proc help_and_invalid_options_do_not_touch_vault(rig: Rig) -> Result[Unit, Error
     let result = invoke(rig, [flag])?
     xsh_test.same_int(f"{flag} {result.err}", result.code, 0)?
     xsh_test.has(flag, result.out, "vault set CODEX_API_KEY")?
+    xsh_test.has(flag, result.out, "Maintained by Joshua Li: https://github.com/joshuarli/usr")?
     xsh_test.has(flag, result.out, "default: gpt-6.2-sol")?
     xsh_test.same(f"{flag} stderr", result.err, "")?
   }

@@ -45,6 +45,17 @@ explicit `nexus/auto` entry until a reviewed Pi catalog update is available.
 Do not change the managed default or overwrite an unrelated saved Fireworks
 credential. Named router entitlement varies by plan.
 
+## XFX migration
+
+The [XFX + XD adoption campaign](roadmap.md#campaign-xfx--xd-adoption-and-harness-retirement)
+is the long-term home for automated Nexus inference. Keep the native OpenCode
+configuration as a transitional manual path. Do not add a second provider
+runtime, new TypeScript/JavaScript automation, or a Pi-specific bridge expansion
+solely for Nexus. Qualify the OpenAI-compatible transport in XFX and add the
+opt-in route to usr's XSH policy (`tools/policy/policy_data.xsh`) only after its
+model, effort, entitlement and budget contract is established. Existing route
+ordering and defaults remain unchanged; see [#310](https://github.com/joshuarli/usr/issues/310).
+
 ## Qualification and billing
 
 First make a short, explicit request in a disposable directory and confirm
@@ -60,10 +71,10 @@ Automatic subagent-bridge admission is deliberately not enabled in this
 initial integration. Its typed policy requires an exact model/effort contract;
 a generic Auto alias does not establish that contract. Qualify a fixed
 entitled model, or explicitly define a separate Auto tier policy, before
-adding an opt-in bridge route. Never route an exhausted promotional allocation
+adding an opt-in XFX worker route. Never route an exhausted promotional allocation
 to a metered key silently.
 
-References: [Nexus API](https://docs.fireworks.ai/nexus/apis-and-sdks),
-[Nexus Auto](https://docs.fireworks.ai/nexus/auto),
+References: [Nexus API](https://docs.fireworks.ai/nexus),
+[Nexus Auto](https://docs.fireworks.ai/nexus/harnesses/opencode),
 [Pi](https://docs.fireworks.ai/nexus/harnesses/pi),
 [OpenCode V2 provider configuration](https://opencode.ai/docs/providers).

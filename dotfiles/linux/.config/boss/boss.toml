@@ -1,0 +1,43 @@
+# Settings for https://github.com/joshuarli/boss on Threadripper. This repository is public: no secrets here.
+
+origin = "https://boss.17166969.xyz"
+listen = "127.0.0.1:18790"
+state = "~/.local/state/boss"
+orders = "orders.md"
+
+[model]
+command = [
+  "claude", "-p", "--model", "sonnet", "--effort", "medium", "--restricted", "--tools", "",
+  "--strict-mcp-config", "--mcp-config", "tools.json", "--allowedTools", "mcp__boss",
+  "--disable-slash-commands", "--no-session-persistence",
+]
+timeout_seconds = 900
+
+# Coding agents through usr's bridge, which owns their models, limits and budgets.
+[workers]
+command = ["subagent-bridge"]
+repositories = ["~/usr", "~/repos", "~/repos/laputa-systems"]
+most = 4
+look_seconds = 30
+
+# Every prompt carries the output of these commands to the model provider.
+[[facts]]
+name = "Open pull requests: the 50 updated most recently"
+command = [
+  "gh", "search", "prs", "--author", "@me", "--state", "open", "--sort", "updated", "--limit", "50",
+  "--json", "repository,number,title,isDraft,updatedAt",
+  "--template", '{{range .}}{{.repository.nameWithOwner}}#{{.number}} {{if .isDraft}}(draft) {{end}}{{.title}}, updated {{.updatedAt}}{{"\n"}}{{end}}',
+]
+
+[[facts]]
+name = "Workers on Threadripper that run, or stopped in the last two days"
+command = ["sh", "-c", '''
+set -eu
+cd "$HOME"
+workers=$(subagent-bridge campaign list --json $(ls -d usr/.work/worker-bridge repos/*/.work/worker-bridge repos/laputa-systems/*/.work/worker-bridge 2>/dev/null | sed 's,/[.]work/worker-bridge$,,'))
+printf '%s' "$workers" | jaq -r '
+  [.[] | select(.last_activity != "unknown" and .last_activity != null)
+    | select(.execution_state == "running" or (.last_activity | sub("[.][0-9]+"; "") | fromdateiso8601) > now - 172800)]
+  | sort_by(.last_activity) | reverse | .[:40]
+  | if length == 0 then "None." else .[] | "\(.title): \(.execution_state), attention \(.attention), last active \(.last_activity), in \(.worktree)" end'
+''']

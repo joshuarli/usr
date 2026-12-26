@@ -18,7 +18,6 @@ for script in \
     dotfiles/base/.local/bin/ecount \
     dotfiles/base/.local/bin/gr \
     dotfiles/base/.local/bin/git-bench \
-    dotfiles/base/.local/bin/git-branch-consolidation \
     dotfiles/base/.local/bin/git-tune \
     dotfiles/base/.local/bin/gh-cancel-pr-runs \
     dotfiles/base/.local/bin/ghostty-fda-check \
@@ -29,8 +28,7 @@ for script in \
     dotfiles/base/.local/bin/setup-git-client.sh \
     dotfiles/base/.local/bin/setup-kache \
     dotfiles/base/.local/bin/worktree-create \
-    dotfiles/base/.local/bin/worktree-remove \
-    dotfiles/linux/.local/bin/setup-mold
+    dotfiles/base/.local/bin/worktree-remove
 do
     for option in -h --help; do
         output=$(HOME="$scratch/home" TMPDIR="$scratch/tmp" PATH="$scratch/bin" /bin/sh "$root/$script" "$option" </dev/null)

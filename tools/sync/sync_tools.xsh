@@ -5,10 +5,12 @@ use sync_app_tools
 use sync_archive_tools
 use sync_bundles
 use sync_fetch
+use sync_grok
 use sync_harness_tools
 use sync_inventory
 use sync_links
 use sync_locked
+use sync_net
 use sync_node
 use sync_omp
 use sync_ownership
@@ -16,6 +18,7 @@ use sync_pi
 use sync_release_tools
 use sync_report
 use sync_usr_hook
+use sync_xfx
 
 ## A tools request the XSH executor refuses.
 export error ToolsError = Unsupported | Invalid
@@ -32,10 +35,12 @@ export pure claims_lease(ownership: Path, pid: Int) -> Path {
 ## Observe one tool as Python sync's `installed` probe does.
 export proc probe(site: sync_locked.Site, root: Path, tool: Str) -> Result[check_graph.Probe, Error] {
   if tool == "omp" { return sync_omp.probe(site, root) }
+  if tool == "grok" { return sync_grok.probe(site, root) }
   if tool == "usr-hook" {
     let observed = sync_usr_hook.observe(site, root)?
     return Ok(check_graph.Probe(current: observed.state == "current", detail: observed.detail, conflict: false))
   }
+  if tool == "xfx" { return sync_xfx.probe(site, root) }
   let selected = sync_locked.activation(site, tool)?
   if let found = selected {
     let observed = sync_locked.observe(site, found)?
@@ -92,12 +97,16 @@ export proc apply(site: sync_locked.Site, root: Path, ownership: Path, tool: Str
     sync_omp.install(site, root)
   } else if tool == "usr-hook" {
     sync_usr_hook.install(site, root, ownership, fetch_release)
+  } else if tool == "xfx" {
+    sync_xfx.install(site, root, ownership, fetch_release)
   } else if tool in sync_bundles.TOOLS {
     sync_bundles.install(site, tool, ownership)
   } else if tool in sync_harness_tools.TOOLS {
     sync_harness_tools.install(site, tool)
   } else if tool == "pi" {
     sync_pi.install(site, root)
+  } else if tool == "grok" {
+    sync_grok.install(site, root)
   } else if sync_release_tools.supported(site.platform, tool) {
     sync_release_tools.install(site, ownership, tool)
   } else if tool in sync_node.TOOLS {
@@ -165,11 +174,19 @@ proc soft_names(order: List[Str], needs: Map[List[Str]], outcomes: Map[check_gra
 
 ## Whether the XSH executor can install a tool on a platform.
 export proc supported(platform: Str, tool: Str) -> Bool {
-  return true when tool in ["usr-hook", "omp"]
+  return true when tool in ["usr-hook", "omp", "xfx"]
   return true when tool in sync_locked.TOOLS or tool in sync_bundles.TOOLS or tool in sync_node.TOOLS
   return true when tool in sync_harness_tools.TOOLS
   return true when tool == "pi"
+  return true when tool == "grok"
   sync_release_tools.supported(platform, tool) or sync_archive_tools.supported(platform, tool) or sync_app_tools.supported(platform, tool)
+}
+
+## Report what a command leaves out on a CPU older than x86-64-v3, when that is everything it would do; returns 0.
+export proc left_out(command: Str, arguments: List[Str], skipped: List[sync_report.TaskLine]) -> Result[Int, Error] {
+  let host = sync_report.host()?
+  if "--json" in arguments { sync_report.render_json(command, host, skipped)? } else { sync_report.render(command, host, skipped, false)? }
+  Ok(0)
 }
 
 ## Reconcile the named tools, or the platform defaults, and print the report; returns the exit status.
@@ -181,6 +198,11 @@ export proc tools(root: Path, triple: Str, ownership: Path, arguments: List[Str]
   let switches = sync_links.read_switches(root)?
   let chosen = if names.len() > 0 { names } else {
     sync_inventory.default_tools(sync_inventory.host(platform, triple.split("-")[0], home)?, fp"{root}/host/alpine/tools-server.txt", switches)?
+  }
+  if sync_net.portable()? {
+    let skipped = sync_inventory.left_out([name for name in chosen if name not in sync_inventory.PORTABLE_TOOLS])
+    if names.len() > 0 { return Err(ToolsError.Invalid([line.detail for line in skipped].join(separator: "; "))) when skipped.len() > 0 }
+    return left_out("tools", arguments, skipped)
   }
   if names.len() > 0 {
     var disabled: List[Str] = []

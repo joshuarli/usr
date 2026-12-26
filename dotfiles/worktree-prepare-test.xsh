@@ -356,6 +356,21 @@ proc symlinks_are_recreated_and_special_files_are_skipped(rig: Rig) -> Result[Un
   xsh_test.has("stderr", result.err, "failed 0")
 }
 
+# APFS refuses to create such a name.
+proc names_that_are_not_utf8_are_reported(rig: Rig) -> Result[Unit, Error] {
+  if system.uname()?.sysname == "Darwin" { return Ok() }
+  policy(rig, "cache/\n")?
+  let _ = write(rig, "cache/plain", "data\n")?
+  let made = xsh_test.exec(["/bin/sh", "-c", "printf data > \"$(printf 'cache/bad\\377')\""], rig.repo)?
+  xsh_test.same_int(made.err, made.code, 0)?
+  let destination = worktree(rig, "undecodable")?
+  let result = prepare(rig, destination, ["--copy-fallback", "always"])?
+  succeeded(result)?
+  content(fp"{destination}/cache/plain", "data\n")?
+  xsh_test.has("stderr", result.err, "name is not UTF-8")?
+  xsh_test.has("stderr", result.err, "skipped 1")
+}
+
 proc repeated_skip_reasons_are_aggregated(rig: Rig) -> Result[Unit, Error] {
   policy(rig, "cache/\n")?
   for index in range(5) {
@@ -472,7 +487,7 @@ proc no_policy_is_silent(rig: Rig) -> Result[Unit, Error] {
 proc help_names_the_policy_and_examples(rig: Rig) -> Result[Unit, Error] {
   let result = xsh_test.exec([prepare_tool.display(), "--help"], source, overlay: rig.vars)?
   succeeded(result)?
-  for needle in ["Examples:", "worktree-prepare .work/wt/lane", "Ctrl-C", "Maintained by Joshua Li"] {
+  for needle in ["Examples:", "worktree-prepare .work/wt/lane", "Ctrl-C", "Maintained by Joshua Li: https://github.com/joshuarli/usr"] {
     xsh_test.has("help", result.out, needle)?
   }
   Ok()
@@ -499,6 +514,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "symlinked-destination-directory-is-not-followed" => symlinked_destination_directory_is_not_followed(rig)
     "changed-source-is-detected" => changed_source_is_detected(rig)
     "symlinks-are-recreated-and-special-files-are-skipped" => symlinks_are_recreated_and_special_files_are_skipped(rig)
+    "names-that-are-not-utf8-are-reported" => names_that_are_not_utf8_are_reported(rig)
     "repeated-skip-reasons-are-aggregated" => repeated_skip_reasons_are_aggregated(rig)
     "nested-repository-directory-is-copied-without-git-metadata" => nested_repository_directory_is_copied_without_git_metadata(rig)
     "old-ignored-state-is-copied-exactly" => old_ignored_state_is_copied_exactly(rig)
@@ -521,7 +537,7 @@ let cases = if args.len() > 0 { args } else {[
   "source-is-the-invoking-worktree-or-an-explicit-one", "copy-fallback-is-a-policy-choice", "copy-fallback-on-a-file-system-that-cannot-clone",
   "default-policy-does-not-duplicate-without-copy-on-write", "symlinked-destination-directory-is-not-followed",
   "changed-source-is-detected", "symlinks-are-recreated-and-special-files-are-skipped",
-  "repeated-skip-reasons-are-aggregated", "nested-repository-directory-is-copied-without-git-metadata",
+  "names-that-are-not-utf8-are-reported", "repeated-skip-reasons-are-aggregated", "nested-repository-directory-is-copied-without-git-metadata",
   "old-ignored-state-is-copied-exactly", "policy-must-be-a-regular-file", "conflicting-copy-directives-are-refused",
   "primary-checkout-is-not-a-preparation-destination", "interrupt-dies-by-sigint-and-a-rerun-resumes",
   "interrupt-dies-by-sigterm-and-a-rerun-resumes", "no-policy-is-silent", "help-names-the-policy-and-examples",

@@ -6,8 +6,9 @@
 
 use text
 
-## Why an operation did not happen. `Refused` is a decision made here, and `Failed` is what boxes or the environment reported.
-export error EnvironmentError = Refused | Failed
+## Why an operation did not happen. `Refused` is a decision made here, `Failed` is what boxes or the environment reported,
+## and `Full` says that the environment's machine had no room to start it, so nothing ran.
+export error EnvironmentError = Refused | Failed | Full
 
 ## What separates an environment from the machine that holds it.
 export enum Isolation { Native, Container, Vm }
@@ -36,6 +37,8 @@ const ERROR_BYTES = 131072
 # How boxes exec reports that its --timeout or its --max-output ended a command.
 const TIMED_OUT = 124
 const TOO_MUCH = 123
+# How boxes reports that the memory its machine shares among environments is taken (EX_TEMPFAIL).
+const NO_ROOM = 75
 # How long boxes may take beyond the command's own limit before it is ended here.
 const GRACE_SECONDS = 20
 # What boxes itself needs. Everything else of this process's variables, such as a model credential, stays here.
@@ -74,9 +77,9 @@ done
 ## The boxes command on this machine.
 export proc locate_boxes() -> Result[Path, Error] {
   if let Ok(found) = process.which("boxes") { return Ok(found) }
-  let checkout = fp"{env.get("HOME")?}/repos/boxes/bin/boxes"
+  let checkout = fp"{env.get("HOME")?}/repos/iac/bin/boxes"
   if checkout.exists()? { return Ok(checkout) }
-  Err(EnvironmentError.Failed("boxes is neither on PATH nor at ~/repos/boxes/bin/boxes"))
+  Err(EnvironmentError.Failed("boxes is neither on PATH nor at ~/repos/iac/bin/boxes"))
 }
 
 proc passed_variables(host: Str) -> List[Str] {
@@ -131,7 +134,10 @@ export pure whole(reply: Reply, what: Str) -> Result[Bytes, Error] {
   if reply.timed_out { return Err(EnvironmentError.Failed(f"{what}: it took too long")) }
   # What sends more is cut off, so its status then tells nothing.
   if reply.cut { return Err(EnvironmentError.Failed(f"{what}: more than {reply.output.len()} bytes")) }
-  if reply.status != 0 { return Err(EnvironmentError.Failed(f"{what}: {if reply.errors.trim() == "" { f"exit status {reply.status}" } else { reply.errors.trim() }}")) }
+  if reply.status != 0 {
+    let problem = f"{what}: {if reply.errors.trim() == "" { f"exit status {reply.status}" } else { reply.errors.trim() }}"
+    return Err(if reply.status == NO_ROOM { EnvironmentError.Full(problem) } else { EnvironmentError.Failed(problem) })
+  }
   Ok(reply.output)
 }
 

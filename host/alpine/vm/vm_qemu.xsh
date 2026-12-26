@@ -5,11 +5,13 @@ use vmlib.vm
 
 ## A fresh, zero-filled UEFI variable store: 64 MiB for aarch64 virt and the
 ## template size for x86_64 q35, so no stale boot entries override `-boot
-## order`. The template is never written.
-export proc prepare_vars_store(firmware: vm.Firmware, work: Path) -> Result[Path, Error] {
+## order`. The template is never written. A BIOS machine has no firmware here and
+## gets no store.
+export proc prepare_vars_store(firmware: vm.Firmware?, work: Path) -> Result[Path, Error] {
   let dest = fp"{work}/vars.fd"
-  let count = if "x86_64" in firmware.code.display() {
-    firmware.vars.metadata()?.size / 1024
+  guard let found = firmware else { return Ok(dest) }
+  let count = if "x86_64" in found.code.display() {
+    found.vars.metadata()?.size / 1024
   } else {
     65536
   }
@@ -21,11 +23,13 @@ export proc prepare_vars_store(firmware: vm.Firmware, work: Path) -> Result[Path
 }
 
 ## The full QEMU argv for one boot: install disk, share drive, serial console
-## socket and log, QMP socket, headless display. NIC describes the network
-## card; extra devices and drives go last.
+## socket and log, QMP socket, headless display. Without FIRMWARE the machine
+## starts from its BIOS. The target's block device "ide-hd" puts the install disk
+## on the machine's own disk controller, and every other one on virtio. NIC
+## describes the network card; extra devices and drives go last.
 export proc qemu_command_argv(
   config: vm.QemuConfig,
-  firmware: vm.Firmware,
+  firmware: vm.Firmware?,
   vars_store: Path,
   disk: Path,
   share: Path,
@@ -36,8 +40,13 @@ export proc qemu_command_argv(
   extra: List[Str],
 ) -> Result[List[Str], Error] {
   let target = config.target
-  let cpu = if target.arch == "x86_64" and !("+invtsc" in target.cpu) { f"{target.cpu},+invtsc" } else { target.cpu }
+  let cpu = if target.arch == "x86_64" and target.cpu in ["host", "max"] { f"{target.cpu},+invtsc" } else { target.cpu }
+  let disk_bus = if target.block_device == "ide-hd" { "ide" } else { "virtio" }
   let serial = vm.console_argv(serial_socket, console_log)?
+  let uefi = if let found = firmware {
+    ["-drive", f"if=pflash,format=raw,unit=0,readonly=on,file={vm.qemu_option_value(found.code.display())}",
+     "-drive", f"if=pflash,format=raw,unit=1,file={vm.qemu_option_value(vars_store.display())}"]
+  } else { [] }
   [
     config.qemu.display(),
     "-M", target.machine,
@@ -45,9 +54,8 @@ export proc qemu_command_argv(
     "-cpu", cpu,
     "-m", "4096",
     "-smp", "4",
-    "-drive", f"if=pflash,format=raw,unit=0,readonly=on,file={vm.qemu_option_value(firmware.code.display())}",
-    "-drive", f"if=pflash,format=raw,unit=1,file={vm.qemu_option_value(vars_store.display())}",
-    "-drive", f"file={disk},if=virtio",
+    @uefi,
+    "-drive", f"file={disk},if={disk_bus}",
     "-drive", f"file=fat:ro:{share},format=raw,if=virtio,readonly=on",
     "-nic", nic,
     "-display", "none",

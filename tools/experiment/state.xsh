@@ -4,6 +4,7 @@ use contract
 use decision
 use definition
 use gitops
+use stdlib.git
 use value
 
 ## The accepted revision and the experiment-owned ref that names it.
@@ -145,7 +146,7 @@ export proc save_state(state_dir: Path, state: State) -> Result[State, Error] {
 export proc next_attempt(root: Path, experiment: Str) -> Result[Int, Error] {
   let prefix = "refs/experiments/" + experiment + "/"
   var highest = 0
-  for reference in gitops.git(root, ["for-each-ref", "--format=%(refname)", prefix])?.lines() {
+  for reference in git.text(root, ["for-each-ref", "--format=%(refname)", prefix])?.lines() {
     if reference.starts_with(prefix) {
       let suffix = reference.byte_slice(prefix.byte_len())
       let found = suffix.parse_int() ?? -1
@@ -218,13 +219,13 @@ export proc cleanup_worktrees(root: Path, state: State, state_dir: Path) -> Resu
       }
       if !inside { return Err(value.failure(f"refusing to remove an experiment worktree outside {runtime.display()}")) }
     }
-    let _ = gitops.git(root, ["worktree", "unlock", target.display()])
-    let _ = gitops.git(root, ["worktree", "remove", "--force", target.display()])
+    let _ = git.text(root, ["worktree", "unlock", target.display()])
+    let _ = git.text(root, ["worktree", "remove", "--force", target.display()])
     if kind_of(target) != null {
       let _ = target.remove()
     }
   }
-  let _ = gitops.git(root, ["worktree", "prune"])?
+  let _ = git.text(root, ["worktree", "prune"])?
   save_state(state_dir, {...state, worktrees: []})
 }
 
@@ -234,7 +235,7 @@ export proc register_worktree(state: State, state_dir: Path, target: Path) -> Re
 }
 
 proc update_ref(root: Path, reference: Str, revision: Str) -> Result[Unit, Error] {
-  let _ = gitops.git(root, ["update-ref", "--stdin"], input: bytes.from_text(f"create {reference} {revision}\n"))?
+  let _ = git.text(root, ["update-ref", "--stdin"], input: bytes.from_text(f"create {reference} {revision}\n"))?
   Ok()
 }
 
@@ -262,7 +263,7 @@ export proc ensure_definition_matches(root: Path, revision: Str, source: Path) -
   if gitops.optional(root, ["rev-parse", "--verify", revision + ":" + relative]) == null {
     return Err(value.failure("experiment definition is not committed at the accepted revision; commit it and run experiment baseline --revision HEAD"))
   }
-  if gitops.raw(root, ["show", revision + ":" + relative])? != source.read_bytes()? {
+  if git.output(root, ["show", revision + ":" + relative])? != source.read_bytes()? {
     return Err(value.failure("the experiment definition differs from the accepted revision; commit it and run experiment baseline --revision HEAD"))
   }
   Ok()
@@ -273,7 +274,7 @@ export proc initialize(root: Path, spec: definition.Definition, source: Path) ->
   let state_dir = state_dir_of(root, spec)?
   value.private_dir(state_dir)?
   let ref_name = accepted_ref(spec.id)
-  let head = gitops.head(root)?
+  let head = git.commit_id(root, "HEAD")?
   var ref_value = gitops.optional(root, ["rev-parse", "--verify", ref_name])
   if kind_of(state_file(state_dir)) != null {
     let state = load_state(state_dir)?

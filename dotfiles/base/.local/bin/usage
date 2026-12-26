@@ -11,5 +11,6 @@ case "$host" in
     *) printf 'usage: unsupported XSH host: %s\n' "$host" >&2; exit 2 ;;
 esac
 USAGE_LAUNCHER=$entry
-export USAGE_LAUNCHER
+USAGE_ROOT=$root
+export USAGE_LAUNCHER USAGE_ROOT
 exec sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$root/tools/usage/src/usage.xsh" "$@"

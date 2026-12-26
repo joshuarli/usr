@@ -62,7 +62,7 @@ jobs:
         timeout: 10m
         run: sh .niceforge/ci lint
       - id: bridge
-        name: Install the bridge development tooling
+        name: Run a bridge worker on the installed Pi SDK
         shell: bash
         timeout: 10m
         run: sh .niceforge/ci bridge

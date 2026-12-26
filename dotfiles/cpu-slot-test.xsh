@@ -216,6 +216,7 @@ proc help_goes_to_stdout_and_exits_zero(setup: Setup) -> Result[Unit, Error] {
     xsh_test.same_int(result.err, result.code, 0)?
     xsh_test.has("stdout", result.out, "usage: cpu-slot [-h] {run,status} ...")?
     xsh_test.has("stdout", result.out, "cpu-slot run --cpus 4 -- lake build")?
+    xsh_test.has("maintainer", result.out, "Maintained by Joshua Li: https://github.com/joshuarli/usr\n")?
     xsh_test.same("stderr", result.err, "")?
   }
   let run_help = slot(setup, ["run", "-h"], limit: 10s)?

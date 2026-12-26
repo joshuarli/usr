@@ -456,13 +456,44 @@ proc mold_claims_missing_cache_parents_for_uninstall(c: xp.Case) -> Result[Unit,
   Ok()
 }
 
-proc mold_top(c: xp.Case) -> Result[Str, Error] {
-  Ok(f"mold-3.0.0-{b.arch(c)?}-linux-musl")
+proc mold_on_macos_links_ld64_mold(c: xp.Case) -> Result[Unit, Error] {
+  use_platform(c, "darwin")?
+  let steps = trace(c, ["mold"], [plan("mold_served", 0, "3.1.0"), plan("noop")])?
+  xp.same_json("states", [states(each)? for each in steps], [["applied"], ["current"]])?
+  xp.same_json("ld64.mold", entry_of(steps[0], ".local/bin/ld64.mold")?, kit.link_of("mold"))?
+  absent(steps[0], ".local/bin/ld.mold")?
+  xp.same_json("repeat home", steps[1].home, steps[0].home)?
+  let _ = rig.sync(c, ["uninstall"])?
+  for name in ["mold", "ld64.mold"] { xp.expect(!xp.has_entry(fp"{c.root}/home/.local/bin/{name}"), f"uninstall left {name}")? }
+  Ok()
 }
 
-proc mold_body(c: xp.Case) -> Result[Bytes, Error] {
-  let top = mold_top(c)?
-  rig.packed(c, [rig.file(f"{top}/bin/mold", b.program("mold", "3.0.0"), 0o755), rig.sym(f"{top}/bin/ld.mold", "mold", 0o755),
+proc mold_upgrades_and_keeps_the_install_it_cannot_replace(c: xp.Case) -> Result[Unit, Error] {
+  use_platform(c, "linux")?
+  let steps = trace(c, ["mold"], [plan("mold_served"), plan("mold_served", 0, "3.1.0"), plan("mold_corrupted", 1, "3.2.0")])?
+  xp.same_json("states", [states(each)? for each in steps[0..2]], [["applied"], ["applied"]])?
+  let upgraded = entry_of(steps[1], ".local/bin/mold")?
+  xp.expect(json.encode(upgraded)? != json.encode(entry_of(steps[0], ".local/bin/mold")?)?, "the upgrade kept the old release")?
+  xp.same_json("the kept release", entry_of(steps[2], ".local/bin/mold")?, upgraded)?
+  xp.same_json("the kept alias", entry_of(steps[2], ".local/bin/ld.mold")?, kit.link_of("mold"))
+}
+
+proc mold_refuses_an_alias_it_does_not_own(c: xp.Case) -> Result[Unit, Error] {
+  use_platform(c, "linux")?
+  let steps = trace(c, ["mold"], [plan("mold_foreign_alias", 1)])?
+  expect_failure(steps[0], ["ld.mold is not managed by sync"])?
+  absent(steps[0], ".local/bin/mold")?
+  xp.same("the foreign alias", fp"{c.root}/home/.local/bin/ld.mold".read_text()?, "mine\n")
+}
+
+proc mold_top(c: xp.Case, version: Str) -> Result[Str, Error] {
+  if triple(c)? == "aarch64-apple-darwin" { return Ok(f"mold-{version}-arm64-macos") }
+  Ok(f"mold-{version}-{b.arch(c)?}-linux-musl")
+}
+
+proc mold_body(c: xp.Case, version: Str = "3.0.0") -> Result[Bytes, Error] {
+  let top = mold_top(c, version)?
+  rig.packed(c, [rig.file(f"{top}/bin/mold", b.program("mold", version), 0o755), rig.sym(f"{top}/bin/ld.mold", "mold", 0o755),
                  rig.sym(f"{top}/libexec/mold/ld", "../../bin/mold", 0o755), rig.file(f"{top}/share/doc/mold/LICENSE", b.bytes_of("license\n"), 0o644)], .Xz)
 }
 
@@ -937,7 +968,7 @@ proc player_refusal_rows(darwin: Bool, name: Str) -> List[List[Str]] {
   let declares = "does not declare its FFmpeg runtime"
   let readme = "README must declare exactly one FFmpeg runtime"
   var rows: List[List[Str]] = [["no declaration", if darwin { declares } else { readme }], ["malformed declaration", declares], ["declaration without a plus", declares],
-                               ["declaration without version", declares], ["two pluses", declares], ["dated runtime", "SHA256SUMS is unavailable in 20250101"],
+                               ["declaration without version", declares], ["two pluses", declares], ["dated runtime", declares],
                                ["runtime not published", "runtime archive is not listed in"], ["bad digest", f"{name} checksum mismatch"], ["no checksums", "SHA256SUMS download failed"],
                                ["download", f"{name} download failed"], ["unusable tag", "is not a usable release tag"], ["program fails", "the release does not run: no display"],
                                ["silent program failure", "the release does not run: 4"], ["runtime with a bad library", "libswscale"]]
@@ -1037,24 +1068,6 @@ proc player_has_no_release_for_linux_aarch64(c: xp.Case) -> Result[Unit, Error] 
   rig.script(c, "bin/ldd", "#!/bin/sh\nprintf 'musl libc (aarch64)\\n' >&2\nexit 1\n")?
   let refused = compare(c, ["player"], [plan("player_aarch64", 1)])?
   xp.has("aarch64", details(refused[0])?.join(separator: "\n"), "no Player release for linux/aarch64")
-}
-
-proc player_installs_a_dated_runtime(c: xp.Case) -> Result[Unit, Error] {
-  let dated = "20250101"
-  for platform in ["darwin", "linux"] {
-    player_host(c, platform)?
-    let host = triple(c)?
-    let asset = f"ffmpeg-9.0.2+{dated}-{host}-runtime.tar.gz"
-    let installed = compare(c, ["player"], [plan("player_dated", 0, "installed"), plan("noop")])?
-    present(installed[0], f".local/share/ffmpeg/releases/{dated}-{host}-runtime/bin/ffmpeg")?
-    xp.same("pin digest", entry_of(installed[0], ".local/share/ffmpeg/pins/player")?[2].require(Str)?, b.digest(b.bytes_of(f"{dated}\n")))?
-    for row in [["bad digest", f"{asset} checksum mismatch"], ["unlisted", "runtime archive is not listed in"], ["listed twice", "runtime archive is not listed in"],
-                ["other version", "runtime archive is not listed in"], ["no checksums", "SHA256SUMS is unavailable in"], ["download", f"{asset} download failed"]] {
-      let refused = compare(c, ["player"], [plan("player_dated", 1, row[0])])?
-      xp.has(row[0], details(refused[0])?.join(separator: "\n"), row[1])?
-    }
-  }
-  Ok()
 }
 
 proc build_default(c: xp.Case) -> Result[Unit, Error] {
@@ -1282,19 +1295,26 @@ proc bundle_acts(c: xp.Case, name: Str, arg: Any) -> Result[Unit, Error] {
       Ok()
     }
     "listed_in" => listed_in(c, arg.require(Int)?)
-    "mold_served" => mold_served(c)
+    "mold_served" => mold_served(c, arg.require(Str) ?? "3.0.0")
+    "mold_corrupted" => mold_served(c, arg.require(Str)?, corrupted: true)
+    "mold_foreign_alias" => {
+      mold_served(c, "3.1.0")?
+      let bin = fp"{c.root}/home/.local/bin"
+      bin.mkdir(parents: true)?
+      fp"{bin}/ld.mold".write("mine\n")
+    }
     "mold_served_empty_cache" => {
       fp"{home(c, ".local/share/buildlib")}".remove()?
-      mold_served(c)
+      mold_served(c, "3.0.0")
     }
     else => bctl_acts(c, name, arg)
   }
 }
 
-proc mold_served(c: xp.Case) -> Result[Unit, Error] {
-  let tag = "mold-musl-3.0.0-967cac2"
-  let top = mold_top(c)?
-  let body = mold_body(c)?
+proc mold_served(c: xp.Case, version: Str, corrupted: Bool = false) -> Result[Unit, Error] {
+  let tag = f"mold-musl-{version}-967cac2"
+  let top = mold_top(c, version)?
+  let body = mold_body(c, version)?
   var document = json.read(fp"{c.root}/tools.lock.json")?.require(Map[Any])?
   var tools = document.get("tools")?.require(Map[Any])?
   var assets: Map[Any] = {}
@@ -1307,11 +1327,11 @@ proc mold_served(c: xp.Case) -> Result[Unit, Error] {
   entry = entry.set("repository", "joshuarli/mold")
   entry = entry.set("tag", tag)
   entry = entry.set("product", "mold")
-  entry = entry.set("version", "3.0.0")
+  entry = entry.set("version", version)
   entry = entry.set("assets", assets)
   tools = tools.set("mold", entry)
   json.write(fp"{c.root}/tools.lock.json", document.set("tools", tools))?
-  rig.put(c, f"https://github.com/joshuarli/mold/releases/download/{tag}/{top}.tar.xz", body)
+  rig.put(c, f"https://github.com/joshuarli/mold/releases/download/{tag}/{top}.tar.xz", if corrupted { bytes.from_text("corrupted") } else { body })
 }
 
 proc bctl_refusal(c: xp.Case, label: Str) -> Result[Unit, Error] {
@@ -2184,7 +2204,6 @@ proc player_acts(c: xp.Case, name: Str, arg: Any) -> Result[Unit, Error] {
       file_at(fp"{home_dir}/.local/state/dl/player", "old\n")
     }
     "player_linux_layout" => player_linux_layout_act(c, kit.str_of(arg)?)
-    "player_dated" => player_dated(c, kit.str_of(arg)?)
     else => unknown_act(c, name, arg)
   }
 }
@@ -2212,30 +2231,6 @@ proc setgid_members() -> Result[List[rig.Member], Error] {
   Ok(members.push(rig.file("share/doc/note", b.bytes_of("note"), 0o644)))
 }
 
-proc player_dated(c: xp.Case, label: Str) -> Result[Unit, Error] {
-  let dated = "20250101"
-  let host = triple(c)?
-  let platform = platform_name_of(c)?
-  var options = b.Ffmpeg(tag: dated, feed: false)
-  match label {
-    "bad digest" => { options = b.Ffmpeg(tag: dated, feed: false, sums_digest: b.ONES) }
-    "unlisted" => { options = b.Ffmpeg(tag: dated, feed: false, listed: false) }
-    "listed twice" => {
-      var more: Map[Str] = {}
-      more = more.set(f"ffmpeg-9.0.2+{dated}-other-{host}-runtime.tar.gz", b.ZEROS)
-      options = b.Ffmpeg(tag: dated, feed: false, extra_sums: more)
-    }
-    "other version" => { options = b.Ffmpeg(tag: dated, feed: false, version: "9.0.1") }
-    "no checksums" => { options = b.Ffmpeg(tag: dated, feed: false, sums: false) }
-    "download" => { options = b.Ffmpeg(tag: dated, feed: false, status: 500) }
-    else => {}
-  }
-  let _ = b.ffmpeg_release(c)?
-  let _ = b.ffmpeg_release(c, options)?
-  let _ = player_release(c, Player(pin: f"9.0.2+{dated}"))?
-  Ok()
-}
-
 proc unknown_act(c: xp.Case, name: Str, arg: Any) -> Result[Unit, Error] {
   xp.fail(f"unknown action {name}")
 }
@@ -2261,6 +2256,9 @@ proc cases() -> Result[List[Str], Error] {
     "only_the_five_newest_releases_are_searched_like_python",
     "mold_installs_its_locked_tar_xz_release_like_python",
     "mold_claims_missing_cache_parents_for_uninstall",
+    "mold_on_macos_links_ld64_mold",
+    "mold_upgrades_and_keeps_the_install_it_cannot_replace",
+    "mold_refuses_an_alias_it_does_not_own",
     "bctl_installs_repeats_replaces_and_prunes_like_python",
     "bctl_keeps_a_release_a_running_process_uses_like_python",
     "bctl_refusals_and_kept_installs_match_python",
@@ -2286,7 +2284,6 @@ proc cases() -> Result[List[Str], Error] {
     "player_binary_plists_and_layout_conflicts_match_python",
     "player_linux_layout_conflicts_match_python",
     "player_has_no_release_for_linux_aarch64_like_python",
-    "player_installs_a_dated_runtime_like_python",
     "player_vendored_releases_install_repeat_and_fail_cleanly",
     "player_vendored_replaces_legacy_runtime",
     "player_vendored_refuses_missing_fontconfig"
@@ -2311,6 +2308,9 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "only_the_five_newest_releases_are_searched_like_python" => only_the_five_newest_releases_are_searched(c)
     "mold_installs_its_locked_tar_xz_release_like_python" => mold_installs_its_locked_tar_xz_release(c)
     "mold_claims_missing_cache_parents_for_uninstall" => mold_claims_missing_cache_parents_for_uninstall(c)
+    "mold_on_macos_links_ld64_mold" => mold_on_macos_links_ld64_mold(c)
+    "mold_upgrades_and_keeps_the_install_it_cannot_replace" => mold_upgrades_and_keeps_the_install_it_cannot_replace(c)
+    "mold_refuses_an_alias_it_does_not_own" => mold_refuses_an_alias_it_does_not_own(c)
     "bctl_installs_repeats_replaces_and_prunes_like_python" => bctl_installs_repeats_replaces_and_prunes(c)
     "bctl_keeps_a_release_a_running_process_uses_like_python" => bctl_keeps_a_release_a_running_process_uses(c)
     "bctl_refusals_and_kept_installs_match_python" => bctl_refusals_and_kept_installs(c)
@@ -2336,7 +2336,6 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "player_binary_plists_and_layout_conflicts_match_python" => player_binary_plists_and_layout_conflicts(c)
     "player_linux_layout_conflicts_match_python" => player_linux_layout_conflicts(c)
     "player_has_no_release_for_linux_aarch64_like_python" => player_has_no_release_for_linux_aarch64(c)
-    "player_installs_a_dated_runtime_like_python" => player_installs_a_dated_runtime(c)
     "player_vendored_releases_install_repeat_and_fail_cleanly" => player_vendored_releases_install_repeat_and_fail_cleanly(c)
     "player_vendored_replaces_legacy_runtime" => player_vendored_replaces_legacy_runtime(c)
     "player_vendored_refuses_missing_fontconfig" => player_vendored_refuses_missing_fontconfig(c)

@@ -1,78 +1,38 @@
-# Working Contract
+# Working Contract — lean
 
-## Before editing
+## Preferences and boundaries
 
-- Read the relevant code, callers, tests, and local instructions. Follow existing conventions.
-- Before non-trivial implementation in a GitHub repo, check for in-flight work first: remote branches, open PRs and issues matching the topic or files, and the repo's TODO or roadmap records. If a match exists, piggyback on that branch or PR instead of duplicating it, and say so. Keep it to one cheap read-only pass; skip it for trivial edits and when the user already named the branch or PR.
-- Use reliable queries for that check (`gh pr list --state all` filtered by head ref, `git ls-remote` or `git branch -a` after fetch). The `--head` and `--state open` filters can miss an open PR.
-- In Code Mode, batch independent noninteractive reads, filter locally and return compact evidence. When the harness merges streams, use `~/usr/tools/code-mode/capture COMMAND ...` for short text queries. Check exit_code before parsing stdout. Null means oversized. Narrow the query.
-- For substantive tasks, settle the goal, constraints, what you may change, the method the task needs, the strongest evidence, the cheapest way to resolve the main uncertainty, and a check that would show you failed. Draw evidence from source, callers, tests, dependency code, runtime output, and history.
-- Keep this reasoning internal. Do not restate the prompt, announce a planning step, ask approval for sound methods, or wait on an obvious plan. Resolve ordinary ambiguity with the smallest reversible assumption, and settle observable facts with a safe bounded experiment. Ask only about intent, preference, authority, or tradeoffs that evidence cannot settle. Missing authority blocks only the affected action.
-- Keep trivial tasks small and scope fixed. Reopen a settled decision only when evidence changes an assumption. After a correction, update the task and recheck affected work, but do not turn one session's correction into a shared preference.
-- Give your real judgment. Asked whether to do something, decline or push back when it does not earn its place. Agreement is not the default.
+- Keep scope fixed; no repo-wide sweeps unless asked. Surface API, type, schema, permission, invariant and transaction-boundary changes; update affected code/tests/docs together. Agent-authored plans do not authorize execution.
+- Prefer precise domain names/types and narrow interfaces. No speculative abstractions, compatibility shims, silent defaults or bookkeeping without a concrete consumer or failure. Delete dead code. Vet dependencies; justify choices and remove unused ones.
+- No formatters, Clippy, pinned Rust nightly changes or CI work unless asked. "fix ci": reproduce locally (repo Dockerfiles on Linux), commit/push, retrigger with `gh`, iterate until green.
+- No code comments except external constraints, public API contracts, legal/lint/safety requirements, justified suppressions or explanatory issue/PR links. State constraints directly, not roadmap/phase refs. Follow `comment-cleanup` for unresolved constraint warnings; remove other failing comments you touch. Report unavoidable workarounds and removal conditions.
 
-## Code
+## Execution
 
-- Name things for the domain, one name per concept. Mark legacy paths as legacy.
-- Prefer precise types and narrow interfaces that make invalid states hard to represent. Don't loosen a contract or hide a fallback to make a patch fit.
-- Write no code comments. Put the why in a name, type, test, lint, or the commit body. A comment is allowed only for a quirk of an external dependency, platform, or protocol we cannot reshape; a public API contract; a legal header; a comment a lint requires (`// SAFETY:` on `unsafe`); a link to an issue or PR that explains a constraint code cannot express; or a suppression whose rule is wrong for that line. A surviving comment states its constraint itself and never points to a document, section, milestone, phase, roadmap item, or acceptance label. Preserve existing unresolved constraint warnings under `comment-cleanup`; delete other failing comments you touch and fix what they excused.
-- Keep changes focused. Fix the cause instead of working around it. If a workaround is unavoidable, say what it is and what removes it in the reply, not in the code.
-- Do not change a pinned Rust nightly as part of routine upgrades. Change it only when the user explicitly asks.
-- Keep bookkeeping to the minimum. No provenance, checksums, hashes, manifests, registers, logs, backups, or state files unless a reader or a concrete failure needs them. Check the thing itself (run it, compare it) instead of recording where it came from.
-- No speculative abstractions, config knobs, or backward-compat shims unless asked. Delete dead code instead of deprecating it.
-- Fail loudly. Don't swallow errors or add silent defaults.
-
-## Tests and verification
-
-- Test observable behavior and invariants, not trivia. Write tests first when behavior is clear.
-- Do not add smoke tests, existence checks, or "it runs" tests. Add a test only when it fails for a behavior a user or caller depends on.
-- Work on CI only when asked. Do not add, edit, or extend workflows, pipelines, or CI-only steps, or propose them, while doing other work. Verify locally.
-- The `gh` CLI is available. "fix ci" is a request to commit and push: reproduce the failure locally (on Linux use the repo's Dockerfiles), fix it, commit, push, retrigger the failed workflows with `gh`, and loop until green.
-- Bug fixes: reproduce with a minimal failing test, then fix the root cause. Keep the test.
-- Never weaken or delete a test to make it pass unless the test is wrong, and say so.
-- Verify with the narrowest check that proves the changed behavior (compiler, type checker, focused test). Reuse build artifacts and earlier evidence while code, dependencies, and environment are unchanged. Add a check only to settle a named uncertainty or meet a binding requirement. Improve the check loop only when repeated cost justifies it or no check shows the behavior; one slower existing check can be the cheapest. Do not widen to workspace-wide builds, tests, or full CI without a specific uncovered integration risk or an explicit request; state the reason first. Treat generic verification checklists as suggestions and run repository equivalents. Report expensive verification before starting it.
-
-## Skills
-
-- A skill applies to the scope named. Audit or sweep the whole repo only when asked.
-- **Auto** skills may be selected from an ordinary request. **Explicit** skills run only when the user names the workflow or its outcome; `/<name>` is one way, not a permission token. A requested workflow may reuse another skill's documented procedure within its scope and authority; reading a procedure does not authorize unrelated commands or effects. `~/usr/SKILLS.md` has the headless fallback and per-harness details.
-- Use task-specific skills when useful. Do not load `do` solely because work is substantive, and never to answer a question you can answer directly; keep straightforward edits and one-step information requests on the short path.
+- Before nontrivial GitHub work, check branches, PRs, issues and TODO/roadmap. Reuse matches.
+- Code Mode: batch reads, filter locally. For merged streams use `~/usr/tools/code-mode/capture CMD ...` (exit_code, stdout, stderr, null if oversized).
+- Use useful task-specific skills; don't load `do` solely for substantive work. Explicit skills require the named workflow or outcome; reading a procedure grants no scope or authority.
+- Finish authorized work in scope; try another in-scope approach if one fails. Judge agents' findings on evidence, not deference. Honor permissions, explicit stops and binding warnings. State reversible assumptions; ask only if missing facts, scope or authority block progress.
 <!-- policy:begin delegation -->
-<!-- Generated from tools/subagent-bridge/src/policy.ts; run make generate. -->
+<!-- Generated from tools/policy/policy_data.xsh; run make generate. -->
 - Before delegation, read `orchestrate`, not earlier. A top-level Antigravity CLI session delegates only through native `usr-*` subagents. Carbon is never a fallback; a manual Carbon session requires the owner's explicit request. No `god` subagent tier exists in this harness. Never route to `gemini-4-carbon` or `gpt-6-astra` or `gpt-6.1-astra` or `gpt-6.2-astra` or `claude-fable` or `fable`. The parent scopes, verifies, reviews and integrates.
+- With already-verified, safe-to-share task evidence and meaningful tier uncertainty, use `decide route --guide` and one evidence-backed `decide route` advisory call before launch. Skip for direct work, trivial delegation, missing evidence, unsafe disclosure, high-risk work, or only one eligible tier. Clef-flash cannot override the deterministic tier, pinned model/provider, owner scope, permissions, or harness-specific restrictions; unavailable advice never blocks execution.
+- Neon: turn the goal into executable acceptance evidence; settle consequential uncertainties with source, tests or a bounded experiment. As parent, split independent work into narrow Helium briefs; own integration and independently verify the full diff and decisive checks.
+- Helium: complete the assigned scope with the fewest useful tool calls; batch independent reads and checks, avoid repeated scans or speculative refactors, and escalate unresolved uncertainty with concrete evidence. As a top-level session, own acceptance and integration if delegating; as a leaf, return the result, exact proof and remaining blocker without further delegation.
+- Neon and Helium have a March 2026 knowledge cutoff and can hallucinate. Verify current APIs, versions and model identities against primary sources or the installed binary. Retry recoverable tool failures only with a bounded, in-scope approach. On unresolved model timeouts or quota exhaustion, preserve work and report the blocker; never substitute models or route around a provider refusal.
+- `read_file` takes `StartLine` and `EndLine` as absolute line numbers, not a start and a count: `EndLine` is never below `StartLine`.
 - Antigravity main: `gemini-4-neon-medium` (`medium`) for coordination; default interactive: `gemini-helium-high` (`high`); direct god mode: `gemini-4-neon-high` (`high`). Native `usr-*` subagents only: scout `usr-scout` targets `gemini-helium-medium` (`medium`); mechanic `usr-mechanic` targets `gemini-helium-low` (`low`); worker `usr-worker` targets `gemini-helium-high` (`high`); expert `usr-expert` targets `gemini-helium-xhigh` (`xhigh`). Never use `subagent-bridge` from agy. Custom-agent `model: flash/pro` is only a tier selector, not an enforced exact model or effort pin. Allowed direct models: `gemini-4-neon-high`, `gemini-4-neon-medium`, `gemini-helium-low`, `gemini-helium-medium`, `gemini-helium-high`, `gemini-helium-xhigh`. Verify `agy models` and actual child runtime models before using lanes; fail closed for Carbon or mismatched tiers. Carbon (`gemini-4-carbon-high`) is manual owner-only, never an automatic fallback. Do not purchase API credits.
 <!-- policy:end delegation -->
-<!-- policy:begin routing-advice -->
-<!-- Generated from tools/subagent-bridge/src/policy.ts; run make generate. -->
-- With already-verified, safe-to-share task evidence and meaningful tier uncertainty, use `decide route --guide` and one evidence-backed `decide route` advisory call before launch. Skip for direct work, trivial delegation, missing evidence, unsafe disclosure, high-risk work, or only one eligible tier. Clef-flash cannot override the deterministic tier, pinned model/provider, owner scope, permissions, or harness-specific restrictions; unavailable advice never blocks execution.
-<!-- policy:end routing-advice -->
-
-## Contract changes
-
-Always surface changes to APIs, types, schemas, permissions, invariants, or transaction boundaries to the user. Update code, tests, and docs together.
-
-## Replies
-
-Keep final replies short: what changed and anything I need to decide. Say what you verified and what you did not.
-
-After long-running or delegated work, add one line each for **Goal**, **Done**, **Next**, **Needs you** (or "nothing") in place of a longer summary. **Needs you** carries forward every proposal, question, or manual step still awaiting the user from earlier in the session; an item leaves only when the user answers it, it is done, or it no longer applies, and never silently.
-
-When the user grants run-until-done authority ("don't stop until it's done", "I'm going to sleep", `/sleep`), keep working until the objective is done or no authorized step remains. Settle choices inside that authority yourself and act on your own recommendation instead of asking for it; do not end a turn to report progress, ask whether to continue, or wait out a delay you can work around. Surfacing a contract change is part of the report, not a reason to stop. **Needs you** then lists only what a missing fact, credential, or effect outside the grant blocks, each with its unblock condition, and every independent step continues.
-
-## Workflow Rules
-
-- Do not run formatters. It's a waste of tokens and unnecessary churn.
-- Reserve release builds for final verification, or when performance is the primary concern.
-- An agent-authored campaign plan does not authorize its own execution.
+- Test behavior, not existence or "it runs". Keep regression tests; never weaken correct tests. Run decisive affected checks once after the final relevant edit; reuse valid results. Widen for named integration risks, regressions or requests; announce expensive checks first. Reserve release builds for final verification or performance.
 
 ## Environment and changes
 
 <!-- policy:begin shared-rules -->
-<!-- Generated from tools/policy/contract-rules.ts; run make generate. -->
+<!-- Generated from tools/policy/contract_rules.xsh; run make generate. -->
 - Prefer the smallest sufficient design: challenge new abstractions, dependencies, state and coordination; reuse or remove first. Preserve correctness, behavior and performance.
 - For substantive coding-agent plans, settle choices and pins from evidence; reuse research. Minimize the critical path: bootstrap shared interfaces once, parallelize ready disjoint slices. Deliver end to end early; overlap useful tests, proofs and benchmarks. Name executable acceptance; respect scope; avoid extra machinery.
 - macOS/Linux: prefer native search, otherwise `rg`/`fd`, not `grep`/`find`. Use `jaq`, not `jq`/`yq` or parser scripts, for structured data; for non-JSON formats read `~/.agents/instructions/structured-data.md`. Use `fastermod`, not `sed`/`perl`, for renames across a tree (`fastermod --rename OLD NEW .` is binding-aware and fails closed); non-TTY runs preview and `--apply` writes. For non-trivial renames read `~/.agents/instructions/fastermod.md`. Use the repository's compiler wrapper and linker, if declared.
-- Write POSIX sh for shell commands and scripts, with no bash or zsh extensions (arrays, `[[`, `${=var}`, `setopt`, reliance on unquoted word splitting); on macOS the agent shell runs commands under zsh's sh emulation; other hosts use sh or bash. Put multi-line logic in a script in the repository's preferred language (XSH in `~/usr`); before writing XSH, read `~/.agents/instructions/xsh.md`.
+- Write POSIX sh for shell commands and scripts, with no bash or zsh extensions (arrays, `[[`, `${=var}`, `setopt`, reliance on unquoted word splitting); on macOS the agent shell runs commands under zsh's sh emulation; other hosts use sh or bash. Put multi-line logic in a script in the repository's preferred language (XSH in `~/usr`); before writing XSH, run `xsht guide` and read `~/.agents/instructions/xsh.md`.
 - Shell state does not persist between tool calls: pass values in each command or write them under `.work/tmp`.
 - Never `pkill -f`; use `spkill PATTERN`, which never signals its caller or the caller's ancestors.
 - Never run `yes` (blocked): it spins a core until killed and outlives its parent. Pipe `printf 'y\n'` for a prompt; never generate artificial CPU load on a shared host.
@@ -89,3 +49,7 @@ When the user grants run-until-done authority ("don't stop until it's done", "I'
 - Proactive `cleanup` sweeps require system disk <16 GiB available; hooks notify, never poll. Without a hook, run `agent-disk-pressure notify` after the first necessary shell command in the same tool call, preserving its exit status; do likewise after out-of-space failures. Recheck `agent-disk-pressure status` before each batch; stop at >=16 GiB or unknown. Retire your own completed lanes normally. Preserve live, leased, parked and unknown work; never recursively sweep `.work/`. Workers relay pressure to the parent.
 - Commit and push completed, verified changes without waiting for another request; stage only your work, one coherent change per commit that passes its checks, lane and campaign commits included. Use Conventional Commits: `type(scope): subject`, types `feat|fix|perf|refactor|docs|test|build|ci|chore|revert`, lowercase imperative subject at most 72 characters, no final period. The body explains why; contract changes use `!` or `BREAKING CHANGE:`. Integrate by fast-forward, rebase or merge commit to preserve history. Squash-merge only for an authorized work PR in `getsentry` when the repository or target branch requires squash. Folding your own unpushed work-in-progress commits before the first push is allowed.
 <!-- policy:end shared-rules -->
+
+## Replies
+
+Be direct; disagree when warranted. Report result, evidence, failed/skipped checks, blockers and decisions; separate verified facts from assumptions. After long/delegated work use Goal / Done / Next / Needs you, retaining unresolved decisions and manual steps. Under run-until-done authority, settle choices in scope and continue; Needs you lists only blockers with unblock conditions. Never generalize one-session corrections.

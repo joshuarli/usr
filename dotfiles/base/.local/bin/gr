@@ -22,6 +22,9 @@ standing instructions. Release only when needed to deliver the verified fix.
 Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md
 OWNED_HELP
         exit 0 ;;
+    -*)
+        printf 'gr: unknown option: %s (try gr -h)\n' "$1" >&2
+        exit 2 ;;
 esac
 if [ -n "$1" ]; then
     git reset HEAD~"$1"

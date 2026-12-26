@@ -9,7 +9,7 @@ metadata:
 
 Use the user's chosen org and sandbox IDs. Secrets are shared within an org. A sandbox that selects a Secret gets a placeholder in its environment; the outbound proxy puts the token into HTTPS request headers sent to the Secret's allowed hosts, and nowhere else. Other org sandboxes whose selection is `all`, including future sandboxes, can also use a newly saved Secret. Updating an existing Secret affects every sandbox already selecting it.
 
-Only tokens in the built-in registry (`TOKEN_HOSTS` in `scripts/lib.mjs`) are saved, each for its service's API hosts: for example `ANTHROPIC_API_KEY` for `api.anthropic.com`, `OPENAI_API_KEY` for `api.openai.com`, `GH_TOKEN` and `GITHUB_TOKEN` for `api.github.com` and `github.com`. Every other credential-looking export becomes a manual step. Secrets work only for clients that send the token in an HTTPS header (Basic auth included); database URLs and signing keys need their own setup on the box. git over HTTPS (`github.com`) also needs git to get the placeholder from a credential helper such as `gh auth setup-git` on the box.
+Only tokens in the built-in registry (`TOKEN_HOSTS` in `scripts/lib.xsh`) are saved, each for its service's API hosts: for example `ANTHROPIC_API_KEY` for `api.anthropic.com`, `OPENAI_API_KEY` for `api.openai.com`, `GH_TOKEN` and `GITHUB_TOKEN` for `api.github.com` and `github.com`. Every other credential-looking export becomes a manual step. Secrets work only for clients that send the token in an HTTPS header (Basic auth included); database URLs and signing keys need their own setup on the box. git over HTTPS (`github.com`) also needs git to get the placeholder from a credential helper such as `gh auth setup-git` on the box.
 
 Git and editor configuration is copied separately, once, to the named running sandboxes. It is not stored as Secrets, does not consume Secret quota, and is not reapplied on start or resume. This skill moves no repository or agent history. Use `instabox-move-repo` for code and conversation history.
 
@@ -19,14 +19,15 @@ Git and editor configuration is copied separately, once, to the named running sa
 | Git | Files under the selected sandbox's home | `.gitconfig`, `.config/git/config`, global gitignore |
 | Editor and terminal | Files under the selected sandbox's home | `.vimrc`, nvim config without plugin checkouts, `.tmux.conf` |
 
-The scripts beside this file require Node 18+ locally and Python 3 in sandboxes receiving config files:
+The scripts beside this file run on the pinned XSH runtime locally and require Python 3 in sandboxes receiving config files. The `.sh` commands are thin launchers for the XSH modules:
 
 | Script | Responsibility |
 | --- | --- |
-| `scan.mjs` | Read-only inventory of names, source locations, sizes and manual setup requirements; no credential values in output |
-| `plan.mjs` | Write and strictly parse the editable plan, binding it to an org and Secret metadata |
-| `push.mjs` | Read approved values into memory, validate all inputs and quotas, save Secrets with their registry hosts through CLI stdin, merge sandbox selections, and copy config |
-| `content.mjs` | Rewrite HOME paths, remove recognized credential lines, and adapt git/editor configuration for Linux |
+| `scan.sh` (`scan.xsh`) | Read-only inventory of names, source locations, sizes and manual setup requirements; no credential values in output |
+| `plan.sh` (`plan.xsh`) | Write and strictly parse the editable plan, binding it to an org and Secret metadata |
+| `push.sh` (`push.xsh`) | Read approved values into memory, validate all inputs and quotas, save Secrets with their registry hosts through CLI stdin, merge sandbox selections, and copy config |
+| `content.xsh` | Rewrite HOME paths, remove recognized credential lines, and adapt git/editor configuration for Linux |
+| `lib.xsh` | Token registry, limits, path and format checks, and ordered JSON helpers |
 | `install-files.py` | Install ordinary config files privately, refusing symlinks and unsafe paths; no Secret-store or legacy Vault access |
 
 Never print credential values, shell startup files, credential-bearing config, or `gh auth token` output. Do not run these scripts against the user's machine unless their request authorizes this setup. Scripts may read credentials internally; their output is limited to names, sizes and outcomes. If a value cannot be obtained, let the user supply it through the hidden prompt of `instabox secrets set NAME --org ORG --host HOST`.
@@ -38,7 +39,7 @@ instabox whoami
 instabox org ls --json
 S=~/.claude/skills/instabox-basic-setup/scripts # or the installed ~/.agents/skills path
 W=$(mktemp -d)
-node "$S/scan.mjs" > "$W/scan.json"
+sh "$S/scan.sh" > "$W/scan.json"
 ORG_ID=<stable-org-id>
 instabox secrets ls --org "$ORG_ID" --json > "$W/secrets.json"
 instabox usage --json | jq '.limits.vault // {}' > "$W/limits.json"
@@ -51,7 +52,7 @@ Use `instabox get <box> --json` to resolve each intended sandbox to its stable `
 ## 2. Prepare a concrete plan
 
 ```bash
-node "$S/plan.mjs" write --scan "$W/scan.json" --secrets "$W/secrets.json" \
+sh "$S/plan.sh" write --scan "$W/scan.json" --secrets "$W/secrets.json" \
   --org "$ORG_ID" --sandbox <sandbox-id> > "$W/plan.md"
 ```
 
@@ -64,7 +65,7 @@ Show the concrete names, allowed hosts, org and target sandboxes. Obtain any cho
 Parse the approved plan:
 
 ```bash
-node "$S/plan.mjs" parse --scan "$W/scan.json" --secrets "$W/secrets.json" \
+sh "$S/plan.sh" parse --scan "$W/scan.json" --secrets "$W/secrets.json" \
   --org "$ORG_ID" --limits "$W/limits.json" "$W/plan.md" > "$W/selection.json"
 ```
 
@@ -73,8 +74,8 @@ Exit 1 identifies malformed or missing rows, a changed org/catalog, a scan with 
 ## 3. Dry-run, then apply the approved selection
 
 ```bash
-node "$S/push.mjs" --selection "$W/selection.json" --dry-run
-node "$S/push.mjs" --selection "$W/selection.json"
+sh "$S/push.sh" --selection "$W/selection.json" --dry-run
+sh "$S/push.sh" --selection "$W/selection.json"
 ```
 
 The dry-run reads the approved credential sources and prepares filtered config, but makes no writes to InstaBox and does not change its local manifest. Sourcing a shell startup file may run its local initialization code; an approved keychain-backed source may invoke its lookup. Values remain in memory and CLI stdin, never in the plan, manifest, arguments or logs. Review the dry-run's metadata before applying any action not yet authorized.

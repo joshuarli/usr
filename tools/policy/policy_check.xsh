@@ -1,0 +1,254 @@
+##! The rules a policy must meet before anything is generated from it.
+
+use capabilities as caps
+use policy_data as data
+
+## A policy that breaks one of the rules here.
+export error PolicyError = Invalid
+
+## One Pi tier profile: its agent name, its pin and the children it may start.
+export type Profile = {name: Str, tier: Str, pin: data.PiPin, allowed: List[Str]}
+
+const BLOCKED_PROVIDERS = ["gateway", "codex", "grok", "google"]
+const MAX_AUTH_ARGUMENTS = 16
+const MAX_AUTH_ARGUMENT = 1024
+const FX_WRITE_TOOLS = ["shell", "edit_file", "write_file"]
+
+pure need(holds: Bool, message: Str) -> Result[Unit, Error] {
+  if holds { Ok() } else { Err(PolicyError.Invalid(message)) }
+}
+
+## Rejects a value that is not a plain identifier, so no pin can carry Markdown or YAML syntax into generated text.
+export pure identifier(value: Str) -> Result[Unit, Error] {
+  need(regex.compile("^[a-zA-Z0-9_./#:-]+$")?.matches(value), f"Invalid policy identifier: {value}")
+}
+
+pure agent_name(value: Str) -> Result[Bool, Error] {
+  Ok(regex.compile("^[a-z][a-z0-9-]*$")?.matches(value))
+}
+
+pure mentions_gateway(value: Str) -> Bool {
+  "gateway" in value.lower() or "spark" in value.lower()
+}
+
+pure repeated(values: List[Str]) -> Bool {
+  set.from(values).len() != values.len()
+}
+
+pure model(value: Str, pins: data.Pins) -> Result[Unit, Error] {
+  identifier(value)
+  need(!data.banned(value, pins.bannedModels), f"Prohibited model in active policy: {value}")
+}
+
+pure known_tier(name: Str, tiers: List[Str]) -> Result[Unit, Error] {
+  need(name in tiers, f"Unknown native policy tier: {name}")
+}
+
+pure named_profiles(tiers: List[Str], models: Map[data.PiPin], names: Map[Str], children: Map[List[Str]], label: Str) -> Result[List[Profile], Error] {
+  Ok(collect {
+    for tier in data.role_order(models.keys()) {
+      known_tier(tier, tiers)
+      need(tier in names and tier in children, f"Missing {label} profile mapping: {tier}")
+      yield Profile(name: names[tier], tier:, pin: models[tier], allowed: children[tier])
+    }
+  })
+}
+
+## Every Pi tier profile, enabled or not.
+export pure profiles(pins: data.Pins) -> Result[List[Profile], Error] {
+  let pi = pins.nativePi
+  let own = {[tier]: tier for tier in pi.goModels.keys()}
+  Ok([
+    @named_profiles(pins.tiers, pi.goModels, own, pi.delegation, "OpenCode Go")?,
+    @named_profiles(pins.tiers, pi.openRouterModels, pi.openRouterAgentNames, pi.openRouterDelegation, "OpenRouter")?,
+    @named_profiles(pins.tiers, pi.tokenPassModels, pi.tokenPassAgentNames, pi.tokenPassDelegation, "Token Pass")?,
+  ])
+}
+
+pure check_fx(pins: data.Pins) -> Result[Unit, Error] {
+  let fx = pins.fx
+  need(regex.compile("^https://[^ \t\r\n]+$")?.matches(fx.baseUrl) and !mentions_gateway(fx.baseUrl), f"Invalid FX connection URL: {fx.baseUrl}")
+  need(fx.contextWindow >= 1, "Invalid FX context window")
+  need(fx.maxOutputTokens >= 1 and fx.maxOutputTokens < fx.contextWindow, "Invalid FX max output tokens")
+  let oversized = [argument for argument in fx.authCommand if argument == "" or argument.count_chars() > MAX_AUTH_ARGUMENT]
+  need(fx.authCommand != [] and fx.authCommand.len() <= MAX_AUTH_ARGUMENTS and oversized == [], "Invalid FX auth command")
+  need(f"{fx.interactiveEffort}" in fx.reasoningEfforts, f"Missing FX reasoning effort: {fx.interactiveEffort}")
+  need(!fx.openRouter.projected and fx.openRouter.reason.trim() != "", "FX OpenRouter profiles must stay omitted with a recorded reason")
+  need(!repeated(fx.profileMcpServers) and "" not in fx.profileMcpServers, "Invalid FX profile MCP server list")
+  need(!pins.nativePi.goModels.is_empty(), "FX requires model pins")
+  let go = pins.nativePi.goModels
+  let models = [go[tier] for tier in data.role_order(go.keys())]
+  let provider = models[0].providerID
+  need(f"{provider}" not in BLOCKED_PROVIDERS and !mentions_gateway(f"{provider}"), f"FX provider must be a configured connection: {provider}")
+  for pin in models {
+    need(pin.providerID == provider, f"FX profiles share one provider connection: {pin.providerID}")
+    need(!mentions_gateway(pin.id) and !data.banned(pin.id, pins.bannedModels), f"Prohibited FX model: {pin.id}")
+    need(f"{pin.variant}" in fx.reasoningEfforts, f"Missing FX reasoning effort: {pin.variant}")
+  }
+  for name in data.role_order(fx.profiles.keys()) { need(name in pins.tiers, f"FX profile has no configured tier: {name}") }
+  for tier in pins.tiers {
+    need(tier in go, f"Missing FX model pin: {tier}")
+    need(tier in fx.profiles, f"Missing FX profile: {tier}")
+    let profile = fx.profiles[tier]
+    need(profile.description.trim() != "", f"Missing FX profile description: {tier}")
+    need(profile.tools != [], f"Missing FX profile tools: {tier}")
+    need(!repeated(profile.tools), f"Duplicate FX profile tool: {tier}")
+    for tool in profile.tools { need(tool in data.FX_TOOL_NAMES, f"Unknown FX tool: {tool}") }
+    need("toolbox" in profile.tools, f"FX profile must allow toolbox for skills: {tier}")
+    let writes = [tool for tool in profile.tools if tool in FX_WRITE_TOOLS]
+    need(tier != "scout" or writes == [], "FX scout profile must stay read-only")
+  }
+  Ok()
+}
+
+pure check_routes(policy: data.Policy) -> Result[Unit, Error] {
+  for tier in policy.pins.tiers {
+    identifier(tier)
+    for route in policy.routes[tier] {
+      match route {
+        data.CodexRoute(pin) => { model(pin.model, policy.pins) }
+        data.PiRoute(pin) => { model(pin.id, policy.pins) }
+        data.FxRoute(pin) => {
+          model(pin.model, policy.pins)
+          identifier(pin.runtimeVersion)
+        }
+      }
+    }
+  }
+  Ok()
+}
+
+pure check_pi(pins: data.Pins) -> Result[List[Profile], Error] {
+  let pi = pins.nativePi
+  let all = profiles(pins)?
+  for profile in all {
+    identifier(profile.name)
+    model(profile.pin.id, pins)
+    need(profile.tier in pi.tools, f"Missing native constraints: {profile.name}")
+    for value in [@profile.allowed, @pi.tools[profile.tier]] { identifier(value) }
+  }
+  let names = [profile.name for profile in all]
+  for profile in all {
+    let unknown = [name for name in profile.allowed if name not in names]
+    need(unknown == [], f"Unknown descendant in {profile.name}")
+  }
+  let routing = pi.openRouterRouting
+  let strict = routing.zdr and routing.data_collection == "deny" and routing.require_parameters and !routing.allow_fallbacks
+  let capped = routing.max_price.prompt == "0.15" and routing.max_price.completion == "0.60"
+  need(strict and capped, "OpenRouter routing must stay strict ZDR with data_collection deny, require_parameters, no fallbacks and the pinned price caps")
+  Ok(all)
+}
+
+pure check_antigravity(pins: data.Pins) -> Result[Unit, Error] {
+  let direct = pins.antigravityDirect
+  for value in [@direct.models, direct.main.model, direct.interactive.model, direct.god.model] { model(value, pins) }
+  let agents = [direct.tiers[tier] for tier in data.role_order(direct.tiers.keys())]
+  need(!repeated([pin.name for pin in agents]), "Duplicate Antigravity native agent name")
+  for pin in agents {
+    identifier(pin.name)
+    model(pin.model, pins)
+  }
+  identifier(direct.manualCarbon)
+}
+
+pure check_opencode(pins: data.Pins) -> Result[Unit, Error] {
+  let native = pins.opencode
+  for tier in data.role_order(native.models.keys()) { model(native.models[tier], pins) }
+  let tiers = data.role_order(native.efforts.keys())
+  for tier in tiers { known_tier(tier, pins.tiers) }
+  var agents = []
+  for tier in data.role_order(native.failover.keys()) {
+    let pin = native.failover[tier]
+    known_tier(tier, pins.tiers)
+    need(tier in tiers, f"OpenCode failover has no configured tier: {tier}")
+    need(agent_name(pin.agent)?, f"Invalid OpenCode failover agent name: {pin.agent}")
+    need(pin.agent not in tiers, f"OpenCode failover agent collides with tier agent: {pin.agent}")
+    need(pin.agent not in agents, f"Duplicate OpenCode failover agent name: {pin.agent}")
+    agents += [pin.agent]
+    model(pin.model, pins)
+  }
+  Ok()
+}
+
+pure check_devin(policy: data.Policy) -> Result[Unit, Error] {
+  let table = policy.pins.devinNative
+  for tier in data.role_order(table.keys()) {
+    let pin = table[tier]
+    need(pin.name == f"usr-{tier}", f"Invalid Devin native agent name: {pin.name}")
+    model(pin.model, policy.pins)
+    need(pin.model == f"swe-2-1-{pin.effort}", f"Devin native {tier} does not pin the matching SWE-2.1 variant")
+    need(pin.model == data.DEVIN_FREE_MODEL, f"Devin native {tier} must use SWE-2.1 Max")
+  }
+  let session = policy.devinSession
+  let agrees = if data.on(policy.switches, .DevinFree) {
+    session.mode == .Free and session.model == data.DEVIN_FREE_MODEL and session.subagentModel == data.DEVIN_FREE_MODEL
+  } else {
+    session.mode == .Fusion and session.model == data.DEVIN_FUSION_MODEL and session.subagentModel == null
+  }
+  need(agrees, "Devin session policy disagrees with devin-free")
+}
+
+pure check_copilot(pins: data.Pins) -> Result[Unit, Error] {
+  let table = pins.copilotNative
+  for tier in data.role_order(table.keys()) {
+    let pin = table[tier]
+    need(pin.name == f"usr-{tier}", f"Invalid Copilot native agent name: {pin.name}")
+    model(pin.model.lower(), pins)
+    need(pin.model.lower() != "auto", "Copilot native agents cannot use Auto")
+  }
+  Ok()
+}
+
+pure check_native(pins: data.Pins) -> Result[Unit, Error] {
+  let fallback = pins.nativeFallback
+  for tier in data.role_order(fallback.claudeModels.keys()) { model(fallback.claudeModels[tier], pins) }
+  let covered = [@fallback.tiers, "expert", "god"]
+  let missing = [tier for tier in covered if tier not in pins.claudeNative]
+  need(pins.claudeNative.len() == covered.len() and missing == [], "Claude native pins must cover the fallback tiers, expert and god")
+  for tier in covered { model(pins.claudeNative[tier].model, pins) }
+  let mapped = fallback.codexModels.len() == fallback.tiers.len() and fallback.codexEfforts.len() == fallback.tiers.len()
+  need(mapped, "Codex native fallback must map every fallback tier")
+  let unpinned = [tier for tier in covered if tier not in pins.codexNative]
+  need(pins.codexNative.len() == covered.len() and unpinned == [], "Codex native pins must cover the fallback tiers, expert and god")
+  for tier in covered { model(pins.codexNative[tier].model, pins) }
+  for tier in fallback.tiers {
+    let pin = pins.codexNative[tier]
+    need(pin.model == fallback.codexModels[tier] and pin.effort == fallback.codexEfforts[tier], f"Codex native and fallback pins disagree for {tier}")
+  }
+  Ok()
+}
+
+## Checks a policy and returns its Pi tier profiles.
+export pure check_policy(policy: data.Policy) -> Result[List[Profile], Error] {
+  let pins = policy.pins
+  need(!repeated(pins.tiers), "Duplicate policy tier")
+  need(pins.nativePi.maxSubagentDepth >= 1, "Invalid native Pi depth")
+  check_routes(policy)
+  let all = check_pi(pins)?
+  check_antigravity(pins)
+  check_opencode(pins)
+  check_devin(policy)
+  check_copilot(pins)
+  check_native(pins)
+  check_fx(pins)
+  Ok(all)
+}
+
+## Checks that every capability has a status on every harness and a named check behind each verified one.
+export pure check_capabilities(all: List[caps.Capability]) -> Result[Unit, Error] {
+  var ids = []
+  let harnesses = [f"{id}" for id in data.HARNESSES]
+  for capability in all {
+    need(capability.id not in ids, f"Duplicate capability: {capability.id}")
+    ids += [capability.id]
+    identifier(capability.label)
+    need(capability.detail.trim() != "", f"Missing capability detail: {capability.id}")
+    for id in harnesses {
+      need(id in capability.status, f"Capability {capability.id} has no status for {id}")
+      let named = (capability.evidence.get(id) ?? "") != ""
+      need(capability.status[id] != .Verified or named, f"Capability {capability.id} is verified on {id} without a named check")
+    }
+    for id in capability.evidence.keys() { need(id in harnesses, f"Capability {capability.id} names an unknown harness: {id}") }
+  }
+  Ok()
+}

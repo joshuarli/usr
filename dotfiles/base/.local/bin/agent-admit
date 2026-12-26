@@ -4,6 +4,17 @@ set -eu
 prog=${0##*/}
 classes='agent bench qualification'
 
+owned_help() {
+cat <<'OWNED_HELP'
+Maintained by Joshua Li: https://github.com/joshuarli/usr
+Bugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.
+Agents working for Joshua: record nonblocking problems and continue your task.
+If this tool blocks the task, you may fix, test, open and merge a PR under Joshua's
+standing instructions. Release only when needed to deliver the verified fix.
+Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md
+OWNED_HELP
+}
+
 usage() {
 	cat <<EOF
 usage: $prog [--class CLASS] [--name LEAF] [--memory-max SIZE]
@@ -44,6 +55,17 @@ Options:
   --restore FIFO     Internal: the step inside the leaf, which reads the
                      environment from FIFO and starts COMMAND.
   -h, --help         Show this help.
+  --version          Print the name and version.
+
+Each job adds one line to ~/.local/state/agent-admit/jobs.tsv (under
+XDG_STATE_HOME when it is set): the UTC end time, class, leaf, requested and
+granted bytes, seconds waited, seconds run, peak bytes, exit status, and the
+bytes read from and written to disk. The status is "refused" when COMMAND did
+not start and "-" without --wait, which leaves nobody to read it. COMMAND
+itself is never recorded. At 1 MiB the file becomes jobs.tsv.1.
+
+With --wait, a job of 30 seconds or more that peaked below a quarter of a
+reservation of 4G or more says so on standard error.
 
 Environment:
   USR_ADMISSION=off  Emergency opt-out: run COMMAND unbudgeted, with a warning.
@@ -52,20 +74,13 @@ Environment:
                      The host registry (default: this checkout's).
 
 Examples:
-  $prog --class bench --name stuff-build --memory-max 12G -- cargo build --release
+  $prog --class bench --name stuff-build --memory-max 4G -- cargo build --release
   $prog --class bench --wait 10m --memory-max 6G -- make test
   $prog --class qualification --memory-max 8G -- python3 test/qualification/run.py selftest
 EOF
 	if [ "${help_requested:-0}" -eq 1 ]; then
-		cat <<'EOF'
-
-Maintained by Joshua Li: https://github.com/joshuarli/usr
-Bugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.
-Agents working for Joshua: record nonblocking problems and continue your task.
-If this tool blocks the task, you may fix, test, open and merge a PR under Joshua's
-standing instructions. Release only when needed to deliver the verified fix.
-Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md
-EOF
+		echo
+		owned_help
 	fi
 }
 
@@ -151,6 +166,7 @@ class=agent name='' memory='' pids='' ready='' restore='' patience=''
 while [ "$#" -gt 0 ]; do
 	case $1 in
 	-h | --help) help_requested=1; usage; exit 0 ;;
+	--version) printf '%s\n' 'agent-admit 1 (source tree)'; [ ! -t 1 ] || { echo; owned_help; }; exit 0 ;;
 	--class) need "$@"; class=$2; shift ;;
 	--name) need "$@"; name=$2; shift ;;
 	--memory-max) need "$@"; memory=$2; shift ;;
@@ -199,7 +215,8 @@ tree=${USR_ADMISSION_TREE:-/sys/fs/cgroup/experimental}
 self=$(realpath "$0")
 registry=${USR_ADMISSION_REGISTRY:-${self%/dotfiles/base/.local/bin/*}/tools/sync/hosts.json}
 command=$1
-deadline=$(($(date +%s) + ${patience:-0}))
+asked=$(date +%s)
+deadline=$((asked + ${patience:-0}))
 limits=$(declared) || refuse 78 "cannot read $registry, so whether this host declares admission limits is unknown"
 floor=${limits##* } limits=${limits% *}
 if [ "$floor" = null ]; then
@@ -243,8 +260,43 @@ case $limits in
 	;;
 esac
 [ -z "$cap" ] || [ "$request" -le "$cap" ] || refuse 69 "$memory never fits: $tree holds $cap bytes"
-if [ -n "${limit:-}" ] && [ "$request" -lt "$((cap / lanes))" ]; then memory=$((cap / lanes)); fi
+granted=$request
+if [ -n "${limit:-}" ] && [ "$request" -lt "$((cap / lanes))" ]; then memory=$((cap / lanes)) granted=$memory; fi
 await_disk
+began=$(date +%s)
+
+# Appends this job's line, with STATUS as the last field. Losing the line must never change or delay the job.
+record() {
+	(
+		[ -d "$HOME" ] || exit 0
+		ended=$(date +%s) peak=-
+		ran=$((ended - began)) moved=$(printf -- '-\t-')
+		if [ "$1" = refused ]; then
+			ran=0 began=$ended
+		else
+			peak=$(cat "$tree/$class/$name/memory.peak") || peak=-
+			# Device 7 is loop: its bytes reach the disk below it and would count twice.
+			if [ -r "$tree/$class/$name/io.stat" ]; then
+				moved=$(awk '$1 !~ /^7:/ { for (i = 2; i <= NF; i++) { split($i, field, "="); sum[field[1]] += field[2] } }
+					END { printf "%.0f\t%.0f", sum["rbytes"], sum["wbytes"] }' "$tree/$class/$name/io.stat")
+			fi
+		fi
+		log=${XDG_STATE_HOME:-$HOME/.local/state}/agent-admit
+		mkdir -p -m 700 "$log"
+		if [ "$(wc -c <"$log/jobs.tsv")" -ge 1048576 ]; then mv "$log/jobs.tsv" "$log/jobs.tsv.1"; fi
+		printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$class" "$name" \
+			"$request" "$granted" "$((began - asked))" "$ran" "$peak" "$1" "$moved" >>"$log/jobs.tsv"
+	) </dev/null >/dev/null 2>&1 || :
+}
+
+# An unused reservation keeps other jobs waiting, and only the caller can ask for less.
+advise() {
+	[ "$request" -ge 4294967296 ] && [ "$(($(date +%s) - began))" -ge 30 ] || return 0
+	used=$(cat "$tree/$class/$name/memory.peak" 2>/dev/null) || return 0
+	[ "$((used * 4))" -lt "$request" ] || return 0
+	printf '%s: %s peaked at %s MiB of the %s MiB it reserved; reserve less next time\n' \
+		"$prog" "$name" "$((used / 1048576))" "$((request / 1048576))" >&2
+}
 
 # doas resets the environment, so it crosses into the leaf through a private FIFO,
 # never a file on disk. The writer gives up and removes the FIFO when the launcher refuses.
@@ -258,8 +310,14 @@ launcher=$$
 	export -p >"$fifo" &
 	writer=$!
 	while kill -0 "$writer" && { kill -0 "$launcher" || [ -d "/proc/$launcher" ]; }; do sleep 1; done
-	kill "$writer" || :
+	status=-
+	if kill "$writer"; then status=refused; fi
 	rm -f "$fifo"
+	# Without --wait, COMMAND replaces this process, so only this watcher is left to record it.
+	if [ -z "$patience" ]; then
+		while kill -0 "$launcher" || [ -d "/proc/$launcher" ]; do sleep 1; done
+		record "$status"
+	fi
 ) </dev/null >/dev/null 2>&1 & )
 
 set -- --cgroup "$tree/$class/$name" --memory-max "$memory" ${pids:+--pids-max "$pids"} \
@@ -280,6 +338,7 @@ trap 'stop TERM' TERM
 trap 'stop INT' INT
 trap 'stop HUP' HUP
 finish() {
+	if [ -p "$fifo" ]; then record refused; else record "$1"; advise; fi
 	if [ -n "$stopped" ] && { [ "$1" -gt 128 ] || [ -p "$fifo" ]; }; then
 		printf '%s: stopped by SIG%s\n' "$prog" "$stopped" >&2
 		trap - "$stopped"
@@ -307,6 +366,7 @@ while :; do
 	if crowded; then
 		status=75
 	else
+		began=$(date +%s)
 		"$@" <&3 3<&- &
 		child=$!
 		settle

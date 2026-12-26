@@ -29,7 +29,35 @@ ci-campaign inspect --receipts receipts.json --limit 10
 Use `--attempt N` for an earlier attempt present in that receipt. The JSON
 keeps abnormal and untimed jobs, lists selected jobs' steps, and counts
 omitted timed successes. Job creation-to-start time can include dependency
-waiting. This is provider job observation, not a required-gate or critical-path verdict.
+waiting. A queued job has no completed creation-to-start interval, even if the
+provider supplies a placeholder start timestamp. Its `waiting_as_of_receipt_s`
+is observed from job creation to the saved receipt time; `running_as_of_receipt_s`
+is the elapsed observed time for an in-progress job. Missing or inconsistent
+timestamps leave these fields null. These are provider job observations, not a
+required-gate or critical-path verdict.
+
+For cache transfer diagnostics, save raw job logs separately and supply their
+job IDs (the IDs must belong to the selected receipt attempt):
+
+```sh
+gh api repos/OWNER/REPO/actions/jobs/456/logs > producer.log
+ci-campaign inspect --receipts receipts.json --job-log 456=producer.log --handoff 456:789
+```
+
+Both flags are repeatable, independent of the displayed-job limit. The compact
+`cache_logs` field reports the hit kind, observed key, exact archive bytes,
+hit-to-complete-download (`download_s`), complete-download-to-restore-success
+(`extract_s`, not isolated decompressor CPU time), and hit-to-success
+(`restore_s`). These timings exclude work before the hit and after success.
+Incomplete or contradictory sequences have null metrics; no observed hits is
+not proof of a cache miss. Only the matching log events and receipt metadata
+are reported, never the raw log. The caller is responsible for supplying the
+right saved log for each job ID.
+
+`handoffs` reports an explicitly chosen producer's completion to a consumer's
+observed start (`end_to_start_s`), null for missing, skipped, queued, or
+overlapping observations. It does not infer a dependency or distinguish
+scheduler waiting from other dependencies.
 
 The campaign coordinator is the sole writer of each record. Files are
 replaced atomically. Use `status` for JSON and `context` for the resume
@@ -49,8 +77,8 @@ interrupt ends the process by the signal after printing a notice.
   keeps existing records readable. Record schema 2, evidence schema 3 and
   receipts schema 1 are unchanged.
 - `tests/test.sh` runs the groups `tests/*.xsh` in parallel on the pinned
-  runtime. `tests/fake_gh.sh` and `tests/fake_github_server.sh` are the
-  offline GitHub fakes; the server needs `nc`.
+  runtime. `tests/fake_gh.sh` and `tests/fake_github_server.xsh` are the
+  offline GitHub fakes.
 
 ## Source
 

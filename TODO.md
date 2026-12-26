@@ -1,49 +1,39 @@
 Prefix: USR
-Next: 253
+Next: 267
 
-### USR-183 · P2 · Live XSH qualification covers only links and four tools, not apply, bridge or the default tool set
+### USR-183 · P2 · XSH sync has no clean live lifecycle on macOS arm64 or Linux arm64
 
 - **Area:** Sync · XSH qualification
-- **Where:** tools/sync/xsh-qualify (runs list, layers, launchers, plan, doctor, links and `tools rg fd jaq ctrs`); tools/sync/test_xsh_tools_journey.xsh (live, locked tools only)
-- **Problem:** The XS-5 journey runs `list`, `layers`, `launchers`, `plan`, `doctor`, `links` and `tools` for `XSH_QUALIFY_TOOLS` (default rg fd jaq ctrs) against the live network. The Linux x86-64 full default-set lifecycle, including Alpine host setup, apply, doctor, bridge, launcher smokes and uninstall, passed 2026-12-18 on a provisioned Alpine desktop guest (docs/verification/xsh-live-linux-x86_64-2026-12-16.md#requalification-2026-12-18). The macOS arm64 lifecycle has not run from its real releases and still needs real Homebrew host setup, and the Linux arm64 run has recorded doctor and residue findings in docs/verification/xsh-live-linux-arm64-2026-12-16.md.
-- **Recommendation:** Run sh sync apply, bridge, and uninstall on a disposable host per platform with the pinned runtime. Capture the home and ownership record and verify the declared tool inventory, registrations, and removal. Acceptance: dated evidence of an XSH apply of every default tool on macOS arm64, Linux x86-64 musl and Linux arm64 musl, followed by a clean XSH uninstall.
+- **Where:** tools/sync/xsh-live; docs/verification/xsh-live-linux-arm64-2026-12-16.md
+- **Problem:** `tools/sync/xsh-live` runs the full lifecycle (apply of the default tool set, doctor, bridge, launcher smokes, uninstall) on a disposable Alpine host, and Linux x86-64 passed it on 2026-12-18 (docs/verification/xsh-live-linux-x86_64-2026-12-16.md#requalification-2026-12-18). The one Linux arm64 run, on 2026-12-16, failed doctor on a missing `gluon` launcher and left unrecorded Muse files and empty directories after uninstall. Both causes were fixed later (2f745f25, f69161f8), but arm64 was not run again. The runner is Alpine only, and the lifecycle has never run on macOS arm64.
+- **Recommendation:** Run `xsh-live` once in an Alpine container on a native arm64 host. On a disposable Mac, run plan, apply, plan, doctor, bridge and uninstall with the same snapshots. Acceptance: dated evidence for both platforms of an apply of every default tool, a clean doctor and an uninstall that leaves no unrecorded file sync created.
 - **Fix with:** none
 - **Effort:** M
-- **Blocked by:** hardware: disposable macOS arm64 host or VM for the macOS apply lifecycle since a scratch-HOME run mutates the real brew prefix and launchd session
+- **Blocked by:** hardware: disposable macOS arm64 host or VM for the macOS half since a scratch-HOME run changes the real brew prefix and launchd session
 
-### USR-232 · P2 · Two offline XSH suites fail on hosted macOS because a program is missing
-
-- **Area:** Sync · macOS tests
-- **Where:** tools/sync/test_xsh_ownership.xsh; tools/sync/test_xsh_tools_pi.xsh; tools/sync/sync.xsh (the parallel probe stage behind `plan` and `doctor`)
-- **Problem:** The `offline (xcode-27)` job of "Verify Pi offline setup and bridge" fails `xsh-ownership` (7 cases) and `xsh-tools-pi` (the uninstall case) at fix/offline-main 157f351d, run of 2026-12-19; the Ubuntu job passes the same revision. `plan` and `doctor` exit 1 with `sync: No such file or directory (os error 2)`, so a probe spawns a program the runner lacks. The output names only the cancelled sibling worker (`cleanup error [canceled] at sync.xsh:95:19`), not the program.
-- **Recommendation:** Make the failing probe name the program it could not start, then have the fixture supply that program or the probe report it as absent. Acceptance: both suites pass in the macOS offline job, and a missing program is named in the message on either platform.
-- **Fix with:** root-cause
-- **Effort:** S
-- **Blocked by:** hardware: a macOS arm64 host to reproduce the spawn failure
-
-### USR-250 · P2 · Threadripper writes about 3.1 TB to its disk each day
+### USR-250 · P2 · Threadripper writes 3 to 4 TB to its disk each day
 
 - **Area:** Hosts · Threadripper
-- **Where:** the root drive (Crucial P3 Plus 2 TB, QLC); `agent-admit`; the control groups under /sys/fs/cgroup
-- **Problem:** In 3 days and 1 hour of uptime to 2026-12-22 the drive took 9.5 TB, and it reports 19% of its rated life used. By control group: sessions outside `agent-admit` (`openrc`) 32%, admitted builds, tests and Niceforge guests (`experimental`) 31%, `ctrs` containers 21% with their engine, and the remaining 14%, mostly the filesystem's own journal, in the root group. No single long-lived process stands out: the writes come from short builds and tests started by agent sessions. During a Niceforge load gate the drive took 360 GB in 40 minutes.
-- **Recommendation:** Measure one busy hour per top-level group and per directory first. Then choose the smallest change that cuts the largest share, such as build scratch that is deleted before it reaches the disk, fewer fresh `target` directories per worktree, or a second drive for scratch (an owner purchase). Do not move scratch to RAM while the host needs 25% of its memory free.
+- **Where:** the root drive (Crucial P3 Plus 2 TB, QLC, ext4, 90% full); /sys/fs/cgroup/*/io.stat; host/alpine/config/sysctl.conf
+- **Problem:** The drive took 9.5 TB in the 3 days to 2026-12-22 and 22.0 TB in the 5.5 days to 2026-12-25. On 2026-12-25 from 09:27 to 10:12 UTC it took 81.3 GB (a rate of 2.6 TB a day): agent sessions outside `agent-admit` (`openrc`) 37%, admitted jobs (`experimental`) 26%, `ctrs` containers 19%, and 17% in no group (filesystem journal and metadata). The largest single writers were one BuildKit container (12.8 GB), the GrapheneOS build in /work/grapheneos (12.3 GB) and builds and tests in three XSH worktrees (about 9 GB). About 10 GB of the `openrc` share was usr's own XSH sync suites, run for this ticket's branch. Kache wrote 1.7 GB, the one running VM 0.2 GB, and logs almost nothing. Since boot `ctrs` wrote 5.6 TB and Niceforge guests 1.0 TB.
+- **Recommendation:** Each change belongs to its owner. XSH: `promote` in src/prepared_cache.rs rewrites a stored program of up to 6 MB to add its proof and renames it over the old one, which makes ext4 write it out at once; keep the proof in its own file. With that rewrite off and the cache removed after each case, three usr suites wrote 83 MB instead of 500 MB. ctrs: record bytes written per build, then find what the BuildKit container rewrites. jfltespr: keep the GrapheneOS `out` directory on a second drive (an owner purchase). Host owner: try `vm.dirty_expire_centisecs` at 12000 for a day, so that build files deleted within two minutes never reach the disk, at the cost of losing up to two minutes of unsynced work in a crash. Do not move scratch to RAM while the host needs 25% of its memory free. Acceptance: `wbytes` of the root io.stat grows by less than 1.5 TB over a working day.
 - **Fix with:** make-it-fast
 - **Effort:** M
 
-### USR-251 · P2 · A worker that falls back to another model competes with its own ended process for memory
+### USR-254 · P2 · Opus sessions spend most of their tokens on context rather than output
 
-- **Area:** Subagent bridge · host admission
-- **Where:** `fallbackToPi` and `fallbackToProcess` in tools/subagent-bridge/src/hybrid.ts; `awaitAdmission` in tools/subagent-bridge/src/admission.ts
-- **Problem:** When a provider reports a used-up quota, the bridge starts the next route at once. The ended process's 4G leaf is still counted, so the new one needs another 4G. On a full host it is refused, and the session stops as `blocked_admission` or `blocked_fallback`, which `worker_resume` does not accept. On 2026-12-23 one git-build lane stopped twice this way, and an empty `bridge-fx-…` leaf held its 4G until it was removed by hand. `worker_cancel` and a new start recover.
-- **Recommendation:** Before a fallback starts, wait briefly for the session's own leaf to empty and remove it. If the host still refuses, keep the session retryable, so the next `worker_status` or `worker_resume` starts it. Test with a fake launcher that refuses until the first leaf is gone.
-- **Fix with:** root-cause
-- **Effort:** S
+- **Area:** Harness cost · Claude Code
+- **Where:** `session-inspect cost` (tools/session/cost.xsh); the orchestrate and accelerate skills; the instructions, skills and tool servers loaded when a session starts
+- **Problem:** From 2026-12-21 to 2026-12-24 one Mac made 6,376 Opus 5.6 calls. Weighted by price, 84% went to context and 16% to output. The average call carried 124,000 tokens. Calls that rewrote more than 40,000 cache tokens took 14%, and calls that only waited took 6%.
+- **Recommendation:** First cut context: hand a coordinator over to a fresh session sooner, batch wake-ups, and load less at the start. Compare `session-inspect cost` for a week before and after. Then run one small trial on about 10 real tickets: Opus at low against medium effort, and Opus working directly in a fresh session against a delegated worker. Record accepted result, weighted tokens, wall time and rework. Change a default only for a clear win. Skip effort levels above medium, a native-workflow comparison and a separate caching study. The trial spends model quota, so agree on its size with the owner first.
+- **Fix with:** none
+- **Effort:** M
 
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
 
 - **Area:** rust toolchain
 - **Where:** dotfiles cargo config (linker clang, -B/usr/local/libexec/mold); Linux host, clang 23.1.3, mold 3.0.0
-- **Problem:** On 2026-11-15 several XSH cargo test builds failed with linking with clang failed: signal 11 (SIGSEGV), with 48 GiB free and under heavy unrelated host load; a retry usually succeeds, but one crash left an 18 KiB build_script_build that cargo treated as fresh, so every later build failed until the target directory was deleted.
+- **Problem:** On 2026-11-15 several XSH cargo test builds failed with linking with clang failed: signal 11 (SIGSEGV), with 48 GiB free and under heavy unrelated host load; a retry usually succeeds, but one crash left an 18 KiB build_script_build that cargo treated as fresh, so every later build failed until the target directory was deleted. On 2026-12-24 it did not reproduce on Threadripper: 600 clang links with that host's own hand-installed mold 3.0.0 (`2cb82cad`) and 360 each with the released 3.0.0 (`967cac2`) and 3.1.0, at a load average of 60 to 127 on 32 CPUs, each output checked, gave no crash and no bad file.
 - **Recommendation:** Capture a crashing link (RUSTC_LOG or -Clink-arg=-v plus a core dump) to tell a mold crash from a clang driver crash, then report upstream or pin a mold release; meanwhile document deleting the target directory after a crashed link.
 - **Fix with:** A reproduced crash with a core or backtrace and the mold/clang versions
 - **Effort:** M
@@ -108,86 +98,54 @@ Next: 253
 - **Fix with:** root-cause
 - **Effort:** M
 
-### USR-236 · P3 · Claude Sonnet guard has no deadline of its own
-
-- **Area:** Delegation · Claude native guard
-- **Where:** tools/subagent-bridge/src/native-guard.ts; dotfiles/base/.claude/settings.json (PreToolUse Agent hook, timeout 20)
-- **Problem:** The claude-agent-guard hook that keeps native Sonnet subagents off is bounded only by Claude Code's 20 s hook timeout. When the guard stalls, the timeout lets the Agent call through, so a hang turns into an allow instead of a refusal.
-- **Recommendation:** Give the guard an internal deadline well under 20 s that denies when reached, and add a test where a stalled lookup makes the guard deny.
-- **Fix with:** none
-- **Effort:** S
-
-### USR-237 · P3 · The commit-subject rule is copied by hand into four places
-
-- **Area:** Instructions · commit policy
-- **Where:** tools/policy/contract-rules.ts (shared-rules commit line); dotfiles/base/.agents/instructions/child.claude.md:6; dotfiles/base/.config/git/owned-hook (types and pattern); laputa-systems/stuff xsh/repomod/conventional_commits.xsh (PR titles)
-- **Problem:** The Conventional Commits types, the 72-character limit and the no-final-period rule are written out separately in the generated contract, the Claude child contract, the owned-repository commit-msg hook and Stuff's PR-title rule. A change to one, such as a new type, leaves the others enforcing or teaching the old rule.
-- **Recommendation:** Make contract-rules.ts the source within usr: generate child.claude.md's commit line from it, and add a check that the owned-hook type list and length limit match it. Keep Stuff's copy and note the cross-repo pin in that check's message.
-- **Fix with:** single-source-of-truth
-- **Effort:** M
-
-### USR-239 · P3 · pi-offline Muse host case fails under host load
-
-- **Area:** Pi · offline tests
-- **Where:** tools/pi/tests/test_offline.xsh (real-muse-msp-host-opens-scoped-workspace-before-turn)
-- **Problem:** On a Mac at load averages above 15, the case failed twice on 2026-12-20 with 'muse protocol' and an ENOTEMPTY when removing its muse-host-fixture directory, then passed on rerun with no change. It blocks pre-push and sync check runs it is selected for, and teaches agents to rerun failures.
-- **Recommendation:** Find which wait in the Muse host fixture assumes timing and replace it with a readiness signal; make teardown wait for the host process before removing its directory.
-- **Fix with:** root-cause
-- **Effort:** M
-
 ### USR-240 · P3 · lisa is behind the 2026-12-20 agent and hook changes
 
 - **Area:** Hosts · fleet sync
 - **Where:** ~/usr on lisa; docs/sync.md (sh sync links, sh sync tools)
 - **Problem:** lisa was down while #260 and #264 went out, so it lacks the Claude subagent contract, the Sonnet guard, the OMP instruction links, the new usr-hook and the owned-repository Git hooks that this Mac, threadripper and m1-max have.
-- **Recommendation:** When lisa is up: git pull --ff-only in ~/usr, then sh sync plan, sh sync links, sh sync tools usr-hook, and sh sync tools prek if it is Linux; confirm with a throwaway laputa-systems clone that a bad subject is refused.
+- **Recommendation:** When lisa is up: git pull --ff-only in ~/usr, then sh sync plan, sh sync links and sh sync tools usr-hook; confirm with a throwaway laputa-systems clone that a bad subject is refused.
 - **Fix with:** none
 - **Effort:** S
 - **Blocked by:** hardware: lisa is down
-
-### USR-241 · P3 · Mail client retry test races its busy-server timeout
-
-- **Area:** Agent mail · tests
-- **Where:** dotfiles/mail-test.xsh (client-retries-reads-not-writes)
-- **Problem:** On a GitHub Ubuntu runner on 2026-12-20 the case failed with 'write send error: expected "busy", got "timed out"' and passed on rerun with no change. The test expects the busy refusal before the client's timeout fires, so a slow runner reports the timeout instead and fails an unrelated pull request.
-- **Recommendation:** Hold the fake server busy until the client has received the busy reply, or give the write a deadline the test controls, so the outcome does not depend on runner speed.
-- **Fix with:** root-cause
-- **Effort:** S
-
-### USR-247 · P3 · sweep runs git gc in repositories a running service owns
-
-- **Area:** Sweep · Git repositories
-- **Where:** tools/sweep/src/sweep_core.xsh (repository discovery and the `git gc` step)
-- **Problem:** `sweep` runs `git gc` in every repository under HOME, bare ones included. Niceforge serves its repositories from `~/d/nfl/forge/repositories/`, and refuses to start when one holds a file it does not expect. On 2026-12-22 a `git gc` at 00:33 left an empty `rr-cache` in `niceforge.git` and the instance refused to start with `unsafe_entry` until it was removed by hand. That sweep ran the `git gc` is likely from the time and the scope, not shown.
-- **Recommendation:** Skip a repository that carries a marker its owner sets, such as `gc.auto=0` in its own config, and let Niceforge set it on the repositories it serves. Accept when a sweep leaves such a repository byte-identical and still collects an ordinary one.
-- **Fix with:** root-cause
-- **Effort:** S
-
-### USR-248 · P3 · Sync gives steps a scratch directory it never creates
-
-- **Area:** Sync
-- **Where:** tools/sync/sync_host.xsh (`step_tmpdir`); dotfiles/base/.local/bin/setup-kache
-- **Problem:** Without a caller's `TMPDIR`, steps run with `TMPDIR` set to the checkout's `.work/tmp`. Nothing creates it, so on sentry (2026-12-22) the kache update failed with "mkdtemp failed ... No such file or directory" until the directory was made by hand. `.work/` is disposable, so any host can lose it.
-- **Recommendation:** Create the directory in `step_tmpdir`, with a test that runs a step in a checkout that has no `.work`.
-- **Fix with:** none
-- **Effort:** S
-
-### USR-249 · P3 · A broken GitHub login makes the fleet repository sync fail as 115 HTTP 403s
-
-- **Area:** Sync · hosts
-- **Where:** `sh sync hosts repos`; tools/sync/sync_fleet_repos.xsh; the repository sync in Stuff (`fleet/repomod sync`)
-- **Problem:** sentry's stored GitHub token is invalid (`gh auth status`). The sync then calls the API without a login, uses up the small anonymous allowance and reports every repository as "GitHub HTTP 403" or 429. Nothing names the login, and `sync doctor` does not list it among the signed-out tools. Git over SSH still worked on that host.
-- **Recommendation:** Check the login once before the first repository, stop with one line that names `gh auth login`, and add GitHub to the logins `doctor` reports.
-- **Fix with:** none
-- **Effort:** S
 
 ### USR-252 · P3 · Commands started with `agent-admit --wait` ignore INT and QUIT
 
 - **Area:** Hosts · admission
 - **Where:** the `"$@" <&3 3<&- &` launch in dotfiles/base/.local/bin/agent-admit; `run_step` side in the same script (`--restore`); smolrunners-launcher
-- **Problem:** `sh` starts a `&` job with SIGINT and SIGQUIT ignored, and `exec` keeps that. `SigIgn` in /proc/self/status is `1006` for a command run with `--wait` and `1000` without it. A program that respects inherited ignores then cannot be interrupted, and tests of signal handling fail only under admission: two XSH `signal-hooks.xsh` tests did until the runner reset SIGQUIT itself (xsh#1325).
-- **Recommendation:** Give the admitted command the dispositions its caller had. A POSIX shell cannot restore a signal that was ignored when it started, so reset it in a program on the path to COMMAND, such as the launcher, rather than with `trap`. Keep forwarding TERM, INT and HUP to the child. Acceptance: a test in dotfiles/agent-admit-test.xsh compares `SigIgn` with and without `--wait`.
-- **Fix with:** root-cause
+- **Problem:** `sh` starts a `&` job with SIGINT and SIGQUIT ignored, and `exec` keeps that. `SigIgn` in /proc/self/status is `1006` for a command run with `--wait` and `1000` without it. A program that respects inherited ignores then cannot be interrupted, and tests of signal handling fail only under admission: two XSH `signal-hooks.xsh` tests did until the runner reset SIGQUIT itself (xsh#1325). No clean fix exists inside usr (checked 2026-12-24, Alpine 3.24.2, BusyBox 1.37.0): `trap` cannot reset the ignore in the job's subshell, in a new `sh` or in `sh -i`; `set -m` is refused without a terminal and would move COMMAND out of the terminal's process group; the unprivileged busybox exec wrappers tried (env, nice, nohup, setsid, setpriv, flock, timeout, time, xargs, ionice) keep it; a foreground launch keeps the dispositions but defers the TERM, INT and HUP traps until COMMAND ends. `busybox inotifyd` does spawn its handler with default dispositions, but drops its exit status and never exits by itself. coreutils `env --default-signal` is not on a minimal Alpine host.
+- **Recommendation:** Niceforge's launcher resets both signals before it starts COMMAND (branch `fix/launcher-signals` of joshuarli/niceforge, d0746d2c). Once it is merged and released, pin that release in tools/sync/launcher.pin.json. Keep forwarding TERM, INT and HUP to the child. Acceptance: on a host with the new launcher, `SigIgn` in /proc/self/status is the same with and without `--wait`.
+- **Fix with:** none
+- **Effort:** S
+- **Blocked by:** external: a release of smolrunners-launcher with niceforge d0746d2c
+
+### USR-264 · P3 · standards and agent-mail miss parts of the version contract
+
+- **Area:** Owned-tool CLI
+- **Where:** `dotfiles/base/.local/bin/standards`; `tools/standards/help.xsh`; `tools/mail/mail.xsh`; `tools/mail/mail_help.xsh`; `tools/sync/usr-hook-release-inputs.txt`; `tools/repo-commands/version.sh`
+- **Problem:** `standards` refuses `--version`, and `agent-mail --version` prints no maintainer footer on a terminal. Every other usr command with options is fixed. These files are inputs of the pinned usr-hook release, so changing them fails the `usr-hook-release` check until a new release is cut and pinned.
+- **Recommendation:** With the next usr-hook release, call `version.sh` from the `standards` launcher as the other launchers do, add `--version` to its help and refresh its reference corpus, and add the footer to `agent-mail --version` when stdout is a terminal. Then add both names to `dotfiles/owned-version-test.xsh`.
+- **Acceptance:** `sh dotfiles/xsh-test.sh owned-version` covers both commands, and the `usr-hook-release` check passes with the new pin.
+- **Fix with:** none
+- **Effort:** S
+
+### USR-265 · P3 · A cancellation can miss an MCP call whose line is still being repaired
+
+- **Area:** subagent-bridge · MCP server
+- **Where:** tools/subagent-bridge/src/mcp.xsh (`take_line`, `read_back`, `withdraw`)
+- **Problem:** The server hands a request line that XSH refuses to decode, for example one with a cut surrogate or an unsafe number, to `mcp_repair.xsh` and takes the call up when that program returns it. Until then the request has no ID in the server. A `notifications/cancelled` for it that arrives in that time finds nothing to withdraw, and the call then runs and answers as if nobody had cancelled it. The time is one start of a program, and such lines are rare.
+- **Recommendation:** Keep the cancelled IDs that match no known request while a line is being read, and drop the call in `read_back` when its ID is among them. Forget them when no line is being read.
+- **Acceptance:** A test holds `mcp_repair.xsh`, cancels the call and releases it; the call never starts.
+- **Fix with:** none
+- **Effort:** S
+
+### USR-266 · P3 · A busy MCP server can run out of descriptors where the limit is 256
+
+- **Area:** subagent-bridge · MCP server
+- **Where:** tools/subagent-bridge/src/mcp.xsh (`PEER_LIMIT`, `limit_of`)
+- **Problem:** The limits on connections and on running calls are each set without the other. macOS starts processes with a soft limit of 256 descriptors. With 95 idle owner connections, four repositories and every lane full, 3 of 8 cancellations failed under that limit on 2026-12-25. Ordinary use stays far below it.
+- **Recommendation:** Choose the limits so that their worst case fits into 256 descriptors, counting the output and error files of each call, the listeners and the pipes of a start. Lower `PEER_LIMIT` first, because idle connections cost the most.
+- **Acceptance:** Under `ulimit -n 256`, with the connections and every lane full in four repositories, all cancellations succeed.
+- **Fix with:** none
 - **Effort:** S
 
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
@@ -213,7 +171,7 @@ Next: 253
 ### USR-90 · P4 · Muse Pi route has no FX-side replacement design
 
 - **Area:** Delegation
-- **Where:** tools/subagent-bridge/src/policy.ts (GO_TIER_MODELS); tools/subagent-bridge/src/tier-policy.ts; docs/roadmap.md (Campaign: Runtime-independent worker bridge and FX) (Open deliverables)
+- **Where:** tools/policy/policy_data.xsh (GO_TIER_MODELS); docs/roadmap.md (Campaign: Runtime-independent worker bridge and FX) (Open deliverables)
 - **Problem:** The Muse SDK worker lane was retired in c1b9c3d2, leaving Muse Spark as an OpenCode Go Pi provider model with no FX-side replacement route. Devin is native-only and no longer supplies Pi or bridge workers; the bridge expert tier's route is the terminal OpenRouter DeepSeek 1214 Max route.
 - **Recommendation:** Decide in an RFC whether to add a native Muse ACP executor reusing the FX ACP supervisor, or keep Pi for Muse Spark permanently; Pi stays until then.
 - **Fix with:** architect
@@ -233,7 +191,7 @@ Next: 253
 ### USR-93 · P4 · Pi-lane and FX workers lack the planned pinned research tools (pi-web-access MCP)
 
 - **Area:** Delegation
-- **Where:** docs/roadmap.md (Campaign: Runtime-independent worker bridge and FX) (Phase 3 parked, grant shape); docs/verification/fx-subagent-parity-audit-2026-11-19.md (tool inventory); tools/subagent-bridge/src/tier-policy.ts (TIER_TOOLS); tools/subagent-bridge/src/fx-acp-supervisor.ts (mcp_servers); dotfiles/base/.pi/agent/settings.json (defaultExtensions)
+- **Where:** docs/roadmap.md (Campaign: Runtime-independent worker bridge and FX) (Phase 3 parked, grant shape); docs/verification/fx-subagent-parity-audit-2026-11-19.md (tool inventory); tools/policy/policy_data.xsh (TIER_TOOLS); tools/subagent-bridge/src/fx-acp-supervisor.ts (mcp_servers); dotfiles/base/.pi/agent/settings.json (defaultExtensions)
 - **Problem:** Scoped workers have no managed web tools on either lane: TIER_TOOLS grants only local discovery, coding and subagent tools, Pi child defaults carry no web extension, and FX built-ins are ungated by permissions. Phase 3 needs pi-web-access 0.48.0 in a pinned closure plus separate search credentials; the npm tarball gitHead 896d75be differs from the campaign record 438e58be, and nothing packages it yet. It is an addition, not parity.
 - **Recommendation:** If wanted, package pi-web-access through a pinned release, re-verify its source revision, grant it per-tool to approved roles through the typed tool allowlist and Pi child extensions on Pi lanes and through a scoped ACP mcp_servers entry on FX lanes, and prove search, fetch, citation and restart offline before any live check.
 - **Fix with:** none
@@ -249,3 +207,14 @@ Next: 253
 - **Fix with:** none
 - **Effort:** M
 - **Blocked by:** hardware: a disposable macOS host to exercise setup/preference mutations and verify resulting state and recovery
+
+### USR-260 · P4 · Install agy on Alpine once Google ships a musl build
+
+- **Area:** Sync · Alpine
+- **Where:** tools/sync/sync_inventory.xsh (`default_tools`); host/alpine/tools-server.txt; tools/sync/sync_app_tools.xsh (`install_antigravity_musl`); docs/antigravity-native.md
+- **Problem:** Google publishes no musl manifest for Antigravity: https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64_musl.json and linux_arm64_musl.json answered 404 on 2026-12-25, and its own installer refuses musl hosts. Alpine hosts therefore leave agy out of their default tools, and `sh sync tools agy` refuses there.
+- **Recommendation:** When the manifests answer 200, add agy back to the musl defaults and to host/alpine/tools-server.txt, and correct the docs. The archive layout that `install_antigravity_musl` expects is unproven, because no musl archive has been seen.
+- **Acceptance:** `sh host/alpine/tests/vm.sh --fresh` passes with agy installed in the server and desktop profiles before the change merges.
+- **Fix with:** none
+- **Effort:** S
+- **Blocked by:** external: Google publishes a musl manifest for Antigravity

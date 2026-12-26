@@ -12,39 +12,36 @@ export type Repository = {place: Path, scratch: Path, deadline: Int}
 
 # Git refuses to allocate more than this at once, on every system. It allocates an object as a whole, by the size that
 # the object claims, so this has to exceed the largest one that is allowed.
-const LARGEST_ALLOCATION = "128m"
-# For Git as a whole, where the system can limit that. macOS cannot.
-const MEMORY_KIB = "4194304"
+const LARGEST_ALLOCATION = b"128m"
+# For each process of Git, where the system can limit that. macOS cannot.
+const MEMORY_BYTES = 4294967296
 # Of what it prints, all of which is read into memory here. The lists of 16 MiB of directories take less.
 const OUTPUT_BYTES = 67108864
 const COMPLAINT_BYTES = 2000
 # As many as macOS and Linux follow at most.
 const MOST_LINKS = 40
 
-const WITHIN_LIMITS = r"""ulimit -v "$1" 2>/dev/null
-bytes=$2 kept=$3
-shift 3
-{ git "$@"; echo "$?" >"$kept/ended"; } | head -c "$bytes" >"$kept/printed"
-exit "$(cat "$kept/ended")"
-"""
 const SETTINGS = ["-c", "fetch.fsckObjects=true", "-c", "pack.threads=1", "-c", "core.deltaBaseCacheLimit=16m", "-c", "gc.auto=0", "-c", "maintenance.auto=false"]
 
 # Without the settings of the user and the system, and the variables that name those settings.
-const NO_SETTINGS = ["GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null"]
+const NO_SETTINGS: Map[Bytes] = {GIT_CONFIG_NOSYSTEM: b"1", GIT_CONFIG_GLOBAL: b"/dev/null"}
 const NAMES_OF_SETTINGS = ["XDG_CONFIG_HOME", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_CONFIG_NOSYSTEM"]
 
 type Ended = {code: Int, output: Bytes, errors: Str}
 
-proc captured(repository: Repository, variables: List[Str], words: List[Str], input: Path, milliseconds: Int) -> Result[Ended, Error] {
-  let out = run.capture --bytes --timeout=time.millis(milliseconds) /usr/bin/env -i @variables /bin/sh -c $WITHIN_LIMITS git $MEMORY_KIB f"{OUTPUT_BYTES + 1}" $repository.scratch -C $repository.place @SETTINGS @words < $input
-  let complaint = text.decoded(out.stderr.slice(0, COMPLAINT_BYTES)).trim()
-  let output = fp"{repository.scratch}/printed".read_bytes()?
-  if output.len() > OUTPUT_BYTES { return Err(environment.EnvironmentError.Refused(f"Git printed more than {OUTPUT_BYTES} bytes about it")) }
-  Ok(Ended(code: out.status.exit_code() ?? 1, output:, errors: complaint))
+proc captured(repository: Repository, variables: Map[Bytes], words: List[Str], input: Path, milliseconds: Int) -> Result[Ended, Error] {
+  let git = process.command_argv("git", ["git", "-C", repository.place.display()] + SETTINGS + words, env: variables, env_clear: true, stdin: input, timeout: time.millis(milliseconds))
+  let address_space = if system.uname()?.sysname == "Linux" { MEMORY_BYTES } else { null }
+  match process.capture(git, max_output: OUTPUT_BYTES, address_space:) {
+    Ok(out) => Ok(Ended(code: out.status.exit_code() ?? 1, output: out.stdout, errors: text.decoded(out.stderr.slice(0, COMPLAINT_BYTES)).trim()))
+    Err(ProcessError.CaptureLimit {..}) => Err(environment.EnvironmentError.Refused(f"Git printed more than {OUTPUT_BYTES} bytes about it"))
+    Err(failure) => Err(failure)
+  }
 }
 
-proc run_git(repository: Repository, settings: List[Str], words: List[Str], input: Path) -> Result[Ended, Error] {
-  let variables = [f"PATH={env.get("PATH")?}", f"TMPDIR={repository.scratch.display()}", "LC_ALL=C", f"HOME={env.get("HOME")?}", "GIT_TERMINAL_PROMPT=0", f"GIT_ALLOC_LIMIT={LARGEST_ALLOCATION}"] + settings
+proc run_git(repository: Repository, settings: Map[Bytes], words: List[Str], input: Path) -> Result[Ended, Error] {
+  var variables: Map[Bytes] = {PATH: bytes.from_text(env.get("PATH")?), TMPDIR: repository.scratch.bytes(), LC_ALL: b"C", HOME: bytes.from_text(env.get("HOME")?), GIT_TERMINAL_PROMPT: b"0", GIT_ALLOC_LIMIT: LARGEST_ALLOCATION}
+  for name in settings.keys() { variables[name] = settings[name] }
   let late = environment.EnvironmentError.Refused("the time for all of its checks is over")
   let left = (repository.deadline - time.monotonic()?) / 1000000
   if left < 1 { return Err(late) }
@@ -87,7 +84,8 @@ export proc agrees(repository: Repository, words: List[Str]) -> Result[Bool, Err
 
 # What Git, with the owner's settings as at a checkout, says in a directory. These commands run no program.
 proc asked_there(repository: Repository, place: Str, words: List[Str]) -> Result[Ended, Error] {
-  let settings = [f"{name}={env.get(name) ?? ""}" for name in NAMES_OF_SETTINGS if env.get(name) is Ok(_)]
+  var settings: Map[Bytes] = {}
+  for name in NAMES_OF_SETTINGS { if let Ok(value) = env.get(name) { settings[name] = bytes.from_text(value) } }
   run_git(Repository(place: Path(place), scratch: repository.scratch, deadline: repository.deadline), settings, ["rev-parse"] + words, p"/dev/null")
 }
 

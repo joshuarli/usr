@@ -1,0 +1,219 @@
+{
+  "schema": "session.observe/v1",
+  "version": 1,
+  "session": {
+    "id": "d4e5f60718293a4b5c6d7e8f90a1b2c3",
+    "store_root": "/home/me/.local/state/xfx",
+    "provenance": "xfx",
+    "workspace": {
+      "cwd": "/repo",
+      "worktree": null
+    },
+    "lineage": {
+      "parent_id": null,
+      "relation": null,
+      "resumed_from": "ffffffffffffffffffffffffffffffff"
+    },
+    "producer": {
+      "harness": "xfx",
+      "version": "0.0.21"
+    },
+    "created_at": 1798286400000,
+    "updated_at": 1798287000000
+  },
+  "entries": [
+    {
+      "turn_id": 1,
+      "status": null,
+      "role": "user",
+      "kind": "message",
+      "text": "First try",
+      "text_digest": null,
+      "truncated": false,
+      "timestamp": 1798286401000,
+      "committed": true,
+      "origin": "model",
+      "tool": null,
+      "call_id": null
+    },
+    {
+      "turn_id": 1,
+      "status": null,
+      "role": "assistant",
+      "kind": "message",
+      "text": "Done",
+      "text_digest": null,
+      "truncated": false,
+      "timestamp": 1798286405000,
+      "committed": true,
+      "origin": "model",
+      "tool": null,
+      "call_id": null
+    },
+    {
+      "turn_id": 2,
+      "status": null,
+      "role": "user",
+      "kind": "message",
+      "text": "Abandoned work",
+      "text_digest": null,
+      "truncated": false,
+      "timestamp": 1798286460000,
+      "committed": false,
+      "origin": "model",
+      "tool": null,
+      "call_id": null
+    },
+    {
+      "turn_id": 2,
+      "status": null,
+      "role": "assistant",
+      "kind": "message",
+      "text": "Partial answer",
+      "text_digest": null,
+      "truncated": false,
+      "timestamp": 1798286465000,
+      "committed": false,
+      "origin": "model",
+      "tool": null,
+      "call_id": null
+    }
+  ],
+  "usage": [
+    {
+      "request_id": "req-primary",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "effort": "high",
+      "purpose": "primary",
+      "turn_id": 1,
+      "timestamp": 1798286402000,
+      "input_tokens": 100,
+      "output_tokens": 20,
+      "reasoning_tokens": 5,
+      "cache_read_tokens": 800,
+      "cache_write_tokens": 100,
+      "cache_epoch": "epoch-a",
+      "status": "completed",
+      "unknown": []
+    },
+    {
+      "request_id": "req-aux",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "effort": "low",
+      "purpose": "auxiliary",
+      "turn_id": 1,
+      "timestamp": 1798286403000,
+      "input_tokens": 40,
+      "output_tokens": 4,
+      "reasoning_tokens": 0,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": 0,
+      "cache_epoch": "epoch-a",
+      "status": "completed",
+      "unknown": []
+    },
+    {
+      "request_id": "req-compact",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "effort": "high",
+      "purpose": "compaction",
+      "turn_id": 1,
+      "timestamp": 1798286404000,
+      "input_tokens": 500,
+      "output_tokens": 60,
+      "reasoning_tokens": null,
+      "cache_read_tokens": 200,
+      "cache_write_tokens": 300,
+      "cache_epoch": "epoch-a",
+      "status": "completed",
+      "unknown": [
+        "reasoning_tokens"
+      ]
+    },
+    {
+      "request_id": "req-abort",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "effort": "high",
+      "purpose": "aborted",
+      "turn_id": 2,
+      "timestamp": 1798286462000,
+      "input_tokens": 150,
+      "output_tokens": 0,
+      "reasoning_tokens": null,
+      "cache_read_tokens": 1000,
+      "cache_write_tokens": 0,
+      "cache_epoch": "epoch-a",
+      "status": "aborted",
+      "unknown": [
+        "reasoning_tokens"
+      ]
+    },
+    {
+      "request_id": "req-interrupt",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "effort": "high",
+      "purpose": "interrupted",
+      "turn_id": 2,
+      "timestamp": 1798286466000,
+      "input_tokens": 200,
+      "output_tokens": 12,
+      "reasoning_tokens": 3,
+      "cache_read_tokens": null,
+      "cache_write_tokens": null,
+      "cache_epoch": null,
+      "status": "interrupted",
+      "unknown": [
+        "cache_read_tokens",
+        "cache_write_tokens"
+      ]
+    }
+  ],
+  "tool_calls": [],
+  "skills": [],
+  "lifecycle": [
+    {
+      "kind": "retry",
+      "turn_id": 1,
+      "timestamp": 1798286402000,
+      "class": null,
+      "detail": "retry after stream error"
+    },
+    {
+      "kind": "abandoned_turn",
+      "turn_id": 2,
+      "timestamp": 1798286520000,
+      "class": null,
+      "detail": "uncommitted turn dropped"
+    },
+    {
+      "kind": "interrupted",
+      "turn_id": 2,
+      "timestamp": 1798286521000,
+      "class": null,
+      "detail": null
+    },
+    {
+      "kind": "error",
+      "turn_id": 2,
+      "timestamp": 1798286522000,
+      "class": "quota",
+      "detail": "quota exhausted"
+    },
+    {
+      "kind": "cancelled",
+      "turn_id": 2,
+      "timestamp": 1798286523000,
+      "class": null,
+      "detail": "user stopped"
+    },
+    {
+      "kind": "stop",
+      "turn_id": 1,
+      "timestamp": 1798286405000,
+      "class": null,
+      "detail": "end_turn"
+    }
+  ],
+  "xd": [],
+  "xd_error": null
+}

@@ -2,6 +2,8 @@
 use sync_omp
 use sync_inventory
 use sync_links
+use sync_locked
+use sync_ownership
 use xsh_prepared as xp
 
 const VERSION = "19.8.3"
@@ -93,15 +95,53 @@ proc default_inventory() -> Result[Unit, Error] {
       let glibc = sync_inventory.Host(platform: "linux", arch: arch, profile: profile, rustup: false, musl: false)
       xp.expect("omp" in sync_inventory.default_tools(musl, server_tools, switches)?, f"OMP missing from {profile} Linux musl {arch}")?
       xp.expect("omp" not in sync_inventory.default_tools(glibc, server_tools, switches)?, f"OMP selected on unqualified glibc {arch}")?
+      xp.expect("agy" not in sync_inventory.default_tools(musl, server_tools, switches)?, f"agy selected on {profile} Linux musl {arch}, which has no build")?
     }
   }
+  let workstation = sync_inventory.Host(platform: "linux", arch: "x86_64", profile: "", rustup: false, musl: false)
+  xp.expect("agy" in sync_inventory.default_tools(workstation, server_tools, switches)?, "agy missing from glibc Linux defaults")?
   let mac = sync_inventory.Host(platform: "darwin", arch: "aarch64", profile: "", rustup: false, musl: false)
   let intel = sync_inventory.Host(platform: "darwin", arch: "x86_64", profile: "", rustup: false, musl: false)
   xp.expect("omp" in sync_inventory.default_tools(mac, server_tools, switches)?, "OMP missing from macOS ARM64 defaults")?
+  xp.expect("agy" in sync_inventory.default_tools(mac, server_tools, switches)?, "agy missing from macOS ARM64 defaults")?
   xp.expect("omp" not in sync_inventory.default_tools(intel, server_tools, switches)?, "OMP selected on unsupported Intel macOS")?
   Ok()
 }
 
+proc probe_names_what_stopped_the_signature_check() -> Result[Unit, Error] {
+  let root = fs.cwd()?
+  let temp = fs.tempdir()?
+  defer { temp.close()? }
+  let home = temp.host_path()?
+  let site = sync_locked.site(home, fp"{home}/tools.lock", "x86_64-unknown-linux-musl", fp"{home}/state/dl-owned")?
+  xp.same("scratch data directory", site.data.display(), f"{home}/.local/share")?
+  xp.same("scratch state directory", site.state.display(), f"{home}/.local/state/dl")?
+  let sources = [fp"{root}/tools/sync/omp-config.yml", fp"{root}/tools/sync/omp-launch.sh"]
+  let digests = [hash.sha256(source)?.hex() for source in sources]
+  let identity = hash.sha256(bytes.from_text(([SOURCE] + digests).join(separator: "\n"))).hex()
+  let generation = fp"{site.data}/omp-native/releases/{VERSION}-{TARGET}-{identity}"
+  for directory in [generation, site.dest, site.state, site.ownership.parent()] { directory.mkdir(parents: true)? }
+  let _ = fs.copy_file(sources[0], fp"{generation}/config.yml")?
+  let _ = fs.copy_file(sources[1], fp"{generation}/launch")?
+  for name in ["omp", "signature"] { fp"{generation}/{name}".write("not signed\n")? }
+  fp"{generation}/manifest".write(manifest)?
+  let launcher = fp"{site.dest}/omp"
+  let receipt = fp"{site.state}/omp"
+  launcher.symlink(to: fp"{generation}/launch")?
+  receipt.write(generation.basename())?
+  sync_ownership.merge(site.ownership, [sync_locked.owned("F", launcher), sync_locked.owned("F", receipt)], [])?
+  let programs = fp"{home}/programs"
+  programs.mkdir()?
+  fp"{programs}/openssl".symlink(to: process.which("false")?)?
+  let refused = env ({PATH: programs.display()}) { sync_omp.probe(site, root)? }?
+  xp.expect(!refused.current and !refused.conflict, f"unsigned generation: {refused.detail}")?
+  xp.has("unsigned generation", refused.detail, "signature did not verify")?
+  let stopped = env ({PATH: home.display()}) { sync_omp.probe(site, root)? }?
+  xp.expect(!stopped.current and !stopped.conflict, f"no openssl: {stopped.detail}")?
+  xp.has("no openssl", stopped.detail, "cannot start openssl")
+}
+
 default_inventory()?
 config_policy()?
+probe_names_what_stopped_the_signature_check()?
 print "OMP manifest contract passed"

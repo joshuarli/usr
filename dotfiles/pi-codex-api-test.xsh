@@ -1,7 +1,7 @@
 use pi_launcher
 use xsh_test
 
-type Capture = {argv: List[Str], env: Map[Str], prompt: Map[Str], profile: Str, profile_mode: Int}
+type Capture = {argv: List[Str], env: Map[Str], prompt: Str, lane: List[Str], profile: Str, profile_mode: Int, setup_mode: Int}
 
 let source = p".".resolve()?
 let launcher = fp"{source}/dotfiles/base/.local/bin/pi-codex-api"
@@ -13,6 +13,10 @@ import signal
 import subprocess
 import sys
 
+if sys.argv[1:] != ["descendant"]:
+    setup = json.loads(Path(sys.argv[2]).read_text())
+    lane = [setup["parent"]["model"], setup["parent"]["thinking"]]
+
 if "--check" in sys.argv:
     assert "OPENAI_API_KEY" not in os.environ
     assert "CODEX_API_KEY" not in os.environ
@@ -23,7 +27,11 @@ if "--check" in sys.argv:
     if os.environ.get("FIXTURE_PREFLIGHT") == "invalid":
         print('{"type":"pi_api.ready","model":"astra"}')
         sys.exit(0)
-    print(json.dumps({"type":"pi_api.ready", "provider":"openai", "model":"gpt-6.2-sol", "effort":"medium"}))
+    if os.environ.get("FIXTURE_PREFLIGHT") == "refuse":
+        print(json.dumps({"type":"pi_api.error", "message":"fixture refuses " + lane[0]}))
+        sys.exit(1)
+    model, effort = ("gpt-6.2-sol", "medium") if os.environ.get("FIXTURE_PREFLIGHT") == "other" else lane
+    print(json.dumps({"type":"pi_api.ready", "provider":"openai", "model":model, "effort":effort}))
     sys.exit(0)
 
 if sys.argv[1:] == ["descendant"]:
@@ -50,9 +58,9 @@ except OSError:
     pass
 else:
     raise AssertionError("credential descriptor still open")
-profile = Path(sys.argv[3])
-capture = {"argv":sys.argv[1:], "env":dict(os.environ), "prompt":json.load(sys.stdin),
-           "profile":str(profile), "profile_mode":profile.stat().st_mode & 0o777}
+profile = Path(setup["profile"])
+capture = {"argv":sys.argv[1:], "env":dict(os.environ), "prompt":setup["prompt"], "lane":lane,
+           "profile":str(profile), "profile_mode":profile.stat().st_mode & 0o777, "setup_mode":Path(sys.argv[2]).stat().st_mode & 0o777}
 Path(os.environ["FIXTURE_CAPTURE"]).write_text(json.dumps(capture))
 mode = os.environ.get("FIXTURE_MODE", "success")
 if mode == "block":
@@ -107,7 +115,7 @@ proc direct_key_isolation(rig: pi_launcher.Rig) -> Result[Unit, Error] {
                                   {OSC7577_TOKEN: "fixture-osc7577-token-0123456789"})?
   xsh_test.same_int(result.err, result.code, 0)?
   let capture = captured(rig)?
-  xsh_test.expect(capture.prompt == xsh_test.single("prompt", "@literal prompt --model is just text"), "prompt differs")?
+  xsh_test.expect(capture.prompt == "@literal prompt --model is just text", "prompt differs")?
   xsh_test.lacks("environment", json.encode(capture.env)?, pi_launcher.secret())?
   for name in unlock_names {
     xsh_test.expect(name not in capture.env, f"{name} reached the job")?
@@ -116,9 +124,11 @@ proc direct_key_isolation(rig: pi_launcher.Rig) -> Result[Unit, Error] {
   xsh_test.same("PI_PROGRAM_STATUS", capture.env.get("PI_PROGRAM_STATUS")?, "1")?
   xsh_test.lacks("resume report", result.out + result.err, "\x1b]7577;")?
   xsh_test.same_int("profile mode", capture.profile_mode, 0o700)?
+  xsh_test.same_int("setup mode", capture.setup_mode, 0o600)?
   xsh_test.expect(!Path(capture.profile).exists()?, "profile directory was kept")?
   xsh_test.lacks("argv", json.encode(capture.argv)?, pi_launcher.secret())?
   xsh_test.lacks("argv", json.encode(capture.argv)?, "@literal")?
+  xsh_test.expect(capture.lane == ["gpt-6.2-sol", "medium"], f"default model and effort: {json.encode(capture.argv)?}")?
   xsh_test.has("stdout", result.out, "completed |")?
   xsh_test.has("usage", result.out, "input=100 output=7 cacheRead=80 cacheWrite=0")?
   xsh_test.has("cost", result.out, "$0.000170")?
@@ -130,6 +140,25 @@ proc direct_key_isolation(rig: pi_launcher.Rig) -> Result[Unit, Error] {
   xsh_test.same("git status", xsh_test.exec(["git", "status", "--porcelain"], rig.repo)?.out, "")
 }
 
+proc selected_model_and_effort_reach_the_job(rig: pi_launcher.Rig) -> Result[Unit, Error] {
+  for argv in [["--model", "gpt-6-luna", "--effort", "low", "task"], ["task", "--effort=low", "--model=gpt-6-luna"]] {
+    let result = pi_launcher.invoke(rig, launcher, argv)?
+    xsh_test.same_int(result.err, result.code, 0)?
+    let capture = captured(rig)?
+    xsh_test.expect(capture.lane == ["gpt-6-luna", "low"], f"model and effort: {json.encode(capture.argv)?}")?
+    xsh_test.expect(capture.prompt == "task", "prompt differs")?
+  }
+  Ok()
+}
+
+proc refused_selection_says_why_before_vault(rig: pi_launcher.Rig) -> Result[Unit, Error] {
+  let refused = pi_launcher.invoke(rig, launcher, ["--model", "gpt-6.3-astra", "test"], {FIXTURE_PREFLIGHT: "refuse"})?
+  xsh_test.same_int("refused", refused.code, 1)?
+  xsh_test.has("stderr", refused.err, "fixture refuses gpt-6.3-astra")?
+  xsh_test.same_int("another model", pi_launcher.invoke(rig, launcher, ["--model", "gpt-6-luna", "test"], {FIXTURE_PREFLIGHT: "other"})?.code, 1)?
+  no_vault("refused selection", rig)
+}
+
 proc help_and_invalid_options(rig: pi_launcher.Rig) -> Result[Unit, Error] {
   for option in ["--help", "-h"] {
     let result = pi_launcher.invoke(rig, launcher, [option])?
@@ -137,8 +166,8 @@ proc help_and_invalid_options(rig: pi_launcher.Rig) -> Result[Unit, Error] {
     xsh_test.has(option, result.out, "pi-codex-api 'Review and fix the failing tests'")?
     xsh_test.has(option, result.out, "Maintained by Joshua Li: https://github.com/joshuarli/usr")?
   }
-  for argv in [["--model", "astra"], ["--effort", "high"], ["--budget", "1"], ["--unknown"],
-               ["task", "--model", "astra"], ["task", "--effort=high"], ["task", "--unknown"]] {
+  for argv in [["--model"], ["--model", "", "task"], ["--effort", "extreme", "task"], ["--budget", "1"], ["--unknown"],
+               ["--model", "gpt-6-luna", "--model", "gpt-6.2-sol", "task"], ["task", "--effort=none"], ["task", "--unknown"]] {
     let result = pi_launcher.invoke(rig, launcher, argv)?
     xsh_test.same_int(f"{json.encode(argv)?} {result.err}", result.code, 2)?
   }
@@ -149,14 +178,14 @@ proc help_and_invalid_options(rig: pi_launcher.Rig) -> Result[Unit, Error] {
 proc option_separator_preserves_literal_prompt_words(rig: pi_launcher.Rig) -> Result[Unit, Error] {
   let result = pi_launcher.invoke(rig, launcher, ["--", "--", "--model", "astra"])?
   xsh_test.same_int(result.err, result.code, 0)?
-  xsh_test.expect(captured(rig)?.prompt == xsh_test.single("prompt", "-- --model astra"), "prompt differs")
+  xsh_test.expect(captured(rig)?.prompt == "-- --model astra", "prompt differs")
 }
 
 proc editor_arguments_and_empty_prompt(rig: pi_launcher.Rig) -> Result[Unit, Error] {
   xsh_test.write_exec(fp"{rig.bin}/editor", "#!/bin/sh\n[ \"$1\" = --fixture ] || exit 1\nprintf 'Editor prompt' > \"$2\"\n")?
   let result = pi_launcher.invoke(rig, launcher, [], {EDITOR: f"{rig.bin}/editor --fixture"})?
   xsh_test.same_int(result.err, result.code, 0)?
-  xsh_test.expect(captured(rig)?.prompt == xsh_test.single("prompt", "Editor prompt"), "prompt differs")?
+  xsh_test.expect(captured(rig)?.prompt == "Editor prompt", "prompt differs")?
   for text in ["", "  "] {
     xsh_test.same_int(f"prompt {json.encode(text)?}", pi_launcher.invoke(rig, launcher, [text], {EDITOR: f"{rig.bin}/editor --fixture"})?.code, 2)?
   }
@@ -256,6 +285,8 @@ proc run_case(name: Str) -> Result[Unit, Error] {
   let rig = pi_launcher.build(scratch.host_path()?, node_source)?
   match name {
     "direct-key-isolation-prompt-and-private-cleanup" => direct_key_isolation(rig)
+    "selected-model-and-effort-reach-the-job" => selected_model_and_effort_reach_the_job(rig)
+    "refused-selection-says-why-before-vault" => refused_selection_says_why_before_vault(rig)
     "help-and-invalid-options-have-no-side-effects" => help_and_invalid_options(rig)
     "option-separator-preserves-literal-prompt-words" => option_separator_preserves_literal_prompt_words(rig)
     "editor-arguments-and-empty-prompt" => editor_arguments_and_empty_prompt(rig)
@@ -271,7 +302,8 @@ proc run_case(name: Str) -> Result[Unit, Error] {
 }
 
 let cases = if args.len() > 0 { args } else {[
-  "direct-key-isolation-prompt-and-private-cleanup", "help-and-invalid-options-have-no-side-effects",
+  "direct-key-isolation-prompt-and-private-cleanup", "selected-model-and-effort-reach-the-job",
+  "refused-selection-says-why-before-vault", "help-and-invalid-options-have-no-side-effects",
   "option-separator-preserves-literal-prompt-words", "editor-arguments-and-empty-prompt",
   "preflight-and-integrity-failure-happen-before-vault", "dirty-tree-stops-before-unlock",
   "saved-oauth-tokens-and-invalid-keys-are-rejected", "success-record-never-hides-runtime-or-protocol-failures",

@@ -1,5 +1,7 @@
 # FX vs Pi matched harness benchmark (2026-12-16)
 
+Measurement scripts named here that are not in the tree were deleted on 2026-12-24, after their results were recorded. Read one with `git show e8b34b45:PATH`.
+
 **Scope.** Harness-overhead, token-efficiency, tool/session-growth and recovery comparison of pinned FX
 `0.0.20` against pinned Pi `1.10.0` using identical OpenCode Go `deepseek-v4.1-flash` inference at
 `high` effort for live tasks, and deterministic loopback fixtures for local measurements. Measurements

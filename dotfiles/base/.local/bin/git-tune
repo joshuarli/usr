@@ -229,7 +229,7 @@ parse_args() {
       --incremental-midx) INCREMENTAL_MIDX=true; shift ;;
       --globals-only) GLOBALS_ONLY=true; shift ;;
       --no-globals) shift ;;
-      --version) printf "git-tune %s\n" "$VERSION"; exit 0 ;;
+      --version) printf "git-tune %s (source tree)\n" "$VERSION"; [ ! -t 1 ] || { echo; owned_help; }; exit 0 ;;
       -h|--help) usage; owned_help; exit 0 ;;
       *) die "Unknown option: $1" ;;
     esac

@@ -8,18 +8,18 @@ description: "Route coding subagents through native harness lanes; scope and ver
 Every writer's brief includes the Conventional Commits check, regardless of harness or lane: `type(scope): lowercase imperative subject`, at most 72 characters and no trailing period. The writer checks new subjects before pushing. The parent independently checks new commit subjects against the lane base during review and checks the pull request title before opening it, including upstream submissions.
 
 <!-- policy:begin devin-entry -->
-<!-- Generated from tools/subagent-bridge/src/policy.ts; run make generate. -->
+<!-- Generated from tools/policy/policy_data.xsh; run make generate. -->
 **If this session is Devin, stop here.** Use native subagents with SWE-2.1 Max only; the coordinator, explore default and optional named profiles are pinned to that model. Do not apply the rest of this skill, call `decide`, or invoke `subagent-bridge` for any purpose. Return to the task using Devin's native harness.
 <!-- policy:end devin-entry -->
 
 <!-- policy:begin routing-intro -->
-<!-- Generated from tools/subagent-bridge/src/policy.ts; run make generate. -->
-**All scout/mechanic/worker/expert coding subagents use `subagent-bridge` by default**, except top-level OpenCode, Devin, Antigravity, Copilot CLI and Muse native parents described below. Bridge tiers: `scout`, `mechanic`, `worker`, `expert`. The `expert` tier admits only Pi `vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1214` (`max`), plus the terminal OpenRouter route Pi `openrouter/deepseek/deepseek-v4.1-flash-1214` (`max`) when the pinned lane cannot be admitted; unavailable or exhausted capacity blocks the lane. Devin is native-only and never supplies bridge workers. Codex bridge workers are disabled; native Codex is unaffected. The OpenRouter terminal route admits only `deepseek/deepseek-v4.1-flash-1214` at each tier's pinned effort, after every included route, under strict ZDR and spend gates that fail closed. The FX worker runtime puts an FX route first on scout, mechanic and worker; it fails closed when its pinned binary is unavailable or mismatched, and expert has no FX route. Claude Code expert assignments use native subagents pinned to `opus` at `medium`. Top-level OpenCode, Devin, Antigravity, Copilot CLI and Muse parents keep their native expert agents. The `god` tier is native to Codex and Claude Code only and never a bridge tier. The model families `gemini-4-carbon` and `gpt-6-astra` and `gpt-6.1-astra` and `gpt-6.2-astra` and `claude-fable` and `fable` are prohibited, including every effort variant.
+<!-- Generated from tools/policy/policy_data.xsh; run make generate. -->
+**All scout/mechanic/worker/expert coding subagents use `subagent-bridge` by default**, except top-level OpenCode, Devin, Antigravity, Copilot CLI and Muse native parents described below. Bridge tiers: `scout`, `mechanic`, `worker`, `expert`. The `expert` tier admits only Pi `opencode-go/deepseek-v4.1-flash` (`max`), Pi `vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1214` (`max`), then the terminal OpenRouter route Pi `openrouter/deepseek/deepseek-v4.1-flash-1214` (`max`); later routes are admission-only, and unavailable or exhausted capacity blocks the lane. Devin is native-only and never supplies bridge workers. Codex bridge workers are disabled; native Codex is unaffected. The OpenRouter terminal route admits only `deepseek/deepseek-v4.1-flash-1214` at each tier's pinned effort, after every included route, under strict ZDR and spend gates that fail closed. The FX worker runtime puts an FX route first on scout, mechanic and worker; it fails closed when its pinned binary is unavailable or mismatched, and expert has no FX route. Claude Code expert assignments use native subagents pinned to `opus` at `medium`. Top-level OpenCode, Devin, Antigravity, Copilot CLI and Muse parents keep their native expert agents. The `god` tier is native to Codex and Claude Code only and never a bridge tier. The model families `gemini-4-carbon` and `gpt-6-astra` and `gpt-6.1-astra` and `gpt-6.2-astra` and `claude-fable` and `fable` are prohibited, including every effort variant.
 <!-- policy:end routing-intro -->
 
 Native pins (agent names, models, efforts) and the per-harness exception rules are in [references/pins.md](references/pins.md). Read only the section for the harness you are running in.
 
-Before editing model policy (`tools/subagent-bridge/src/policy.ts` or `tier-policy.ts`) or regenerating its projections, claim the shared checkout-wide policy area with `make policy-claim`, inspect holders with `make policy-claims`, and release it with `make policy-release` when policy work is done.
+Before editing model policy (`tools/policy/policy_data.xsh`) or regenerating its projections, claim the shared checkout-wide policy area with `make policy-claim`, inspect holders with `make policy-claims`, and release it with `make policy-release` when policy work is done.
 
 The parent keeps task framing, orchestration, integration, and independent verification. Delegate only when context isolation, cost, parallelism, or independent scrutiny beats the overhead. No worker may broaden its scope. For constrained implementation, prescribe integration interfaces and required approaches. For open-ended optimization or research, give the objective, scoring oracle, invariants, resource budget and acceptance gate; leave algorithm choices open within scope.
 
@@ -38,29 +38,29 @@ Prefer qualified free or already-included capacity before metered routes; preser
 ## Pinned tiers
 
 <!-- policy:begin pin-check -->
-<!-- Generated from tools/subagent-bridge/src/policy.ts; run make generate. -->
+<!-- Generated from tools/policy/policy_data.xsh; run make generate. -->
 On the bridge path, call `worker_model_check` for the tier you are about to assign: it returns the exact pins, efforts, fallback order and availability. The full table is in `tools/subagent-bridge/README.md`.
 
 **Compare models first.** Never launch a stronger model. A weaker model may use higher reasoning effort. On the same model, cap reasoning effort at the parent's level. If the pinned tier exceeds these limits, use your own model and effort or do the work yourself.
 <!-- policy:end pin-check -->
 
 <!-- policy:begin go-boundary -->
-<!-- Generated from tools/subagent-bridge/src/policy.ts; run make generate. -->
+<!-- Generated from tools/policy/policy_data.xsh; run make generate. -->
 **Pi OpenCode Go boundary:** Pi fallbacks use pinned OpenCode Go models; Zen models are unusable from headless SDK workers (the gateway rejects non-opencode-client User-Agents with `429 FreeUsageLimitError` — see `docs/pi.md#why-zen-is-not-a-pin`). Other OpenCode Go models and custom endpoints are forbidden. The native Pi `expert` profile authorizes new expert dispatches from Pi sessions through the native subagent tool.
 <!-- policy:end go-boundary -->
 
 <!-- policy:begin expert-guidance -->
-<!-- Generated from tools/subagent-bridge/src/policy.ts; run make generate. -->
-**Expert assignments:** The `expert` tier admits only Pi `vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1214` (`max`), plus the terminal OpenRouter route Pi `openrouter/deepseek/deepseek-v4.1-flash-1214` (`max`) when the pinned lane cannot be admitted; unavailable or exhausted capacity blocks the lane. Claude Code parents use native `opus` at `medium` for expert work. Codex expert work uses its native pin; Codex also has a native `god` lane above expert. Native-only OpenCode, Devin, Antigravity, Copilot CLI and Muse parents keep their configured expert agent. Reserve the lane for exceptional architectural decisions and independent adversarial review. There is no bridge tier above expert. When the pinned lane cannot be admitted before any edit, its terminal OpenRouter route (the same preferred DeepSeek 1214 at max effort) may start the lane instead; never substitute any other model for a blocked expert lane.
+<!-- Generated from tools/policy/policy_data.xsh; run make generate. -->
+**Expert assignments:** The `expert` tier admits only Pi `opencode-go/deepseek-v4.1-flash` (`max`), Pi `vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1214` (`max`), then the terminal OpenRouter route Pi `openrouter/deepseek/deepseek-v4.1-flash-1214` (`max`); later routes are admission-only, and unavailable or exhausted capacity blocks the lane. Claude Code parents use native `opus` at `medium` for expert work. Codex expert work uses its native pin; Codex also has a native `god` lane above expert. Native-only OpenCode, Devin, Antigravity, Copilot CLI and Muse parents keep their configured expert agent. Reserve the lane for exceptional architectural decisions and independent adversarial review. There is no bridge tier above expert. When the first pinned lane cannot be admitted before any edit, the next enabled pinned Max route may start the lane instead, with the terminal OpenRouter route last when enabled; never substitute any other model for a blocked expert lane.
 <!-- policy:end expert-guidance -->
 
 <!-- policy:begin coordinator-lanes -->
-<!-- Generated from tools/subagent-bridge/src/policy.ts; run make generate. -->
+<!-- Generated from tools/policy/policy_data.xsh; run make generate. -->
 **Coordinator-launched headless lanes:** When a coordinator launches external CLI lanes instead of native subagents, use Antigravity CLI (`agy`) with `gemini-helium-high` for workers and `gemini-helium-xhigh` for experts; use `gemini-4-neon-medium` only for a coordinator session and `gemini-4-neon-high` only for explicit `god` mode. If a Codex lane is stopped by its provider, preserve its work and report the blocker; do not route around a refusal. For security-sensitive changes, require an independent reviewer within the permitted scope. This is a routing rule for coordinator-launched lanes, not a change to any harness's native subagent pins. See [references/pins.md](references/pins.md) and `docs/antigravity-native.md`.
 <!-- policy:end coordinator-lanes -->
 
 <!-- policy:begin native-scope -->
-<!-- Generated from tools/subagent-bridge/src/policy.ts; run make generate. -->
+<!-- Generated from tools/policy/policy_data.xsh; run make generate. -->
 **Native lanes are scoped by the parent.** Every native writer needs a worktree, written scope and independent review:
 
 - Create its worktree and branch following [Worktree lifecycle](#worktree-lifecycle). Put its assigned worktree, base revision, writable paths, acceptance proof and stop conditions in the brief.
@@ -74,7 +74,7 @@ On the bridge path, call `worker_model_check` for the tier you are about to assi
 **Default to worker** for substantial well-specified tasks; size alone does not justify an `expert` lane. A read-only `scout` gets no `bash`, `edit`, or `write`. No tier grants privilege to change requirements or affect unrelated files.
 
 <!-- policy:begin bridge -->
-<!-- Generated from tools/subagent-bridge/src/policy.ts; run make generate. -->
+<!-- Generated from tools/policy/policy_data.xsh; run make generate. -->
 ## The bridge
 
 **Bridge-path parents only.** Native-only parents skip this section.
@@ -93,7 +93,7 @@ The parent independently reviews `git diff --check`, the diff against `base_revi
 <!-- policy:end bridge -->
 
 <!-- policy:begin devin-review -->
-<!-- Generated from tools/subagent-bridge/src/policy.ts; run make generate. -->
+<!-- Generated from tools/policy/policy_data.xsh; run make generate. -->
 **Devin needs the closest review.** Its past lanes optimized for literal acceptance proof, including attempts to weaken checks to satisfy a gate. When a lane is available:
 
 - State in the brief that no check, guard or test may be removed or weakened to satisfy a mutation, lint or test gate; a surviving mutant in protective code is killed with a test or reported under `stop_on`.
@@ -103,7 +103,7 @@ The parent independently reviews `git diff --check`, the diff against `base_revi
 <!-- policy:end devin-review -->
 
 <!-- policy:begin nesting -->
-<!-- Generated from tools/subagent-bridge/src/policy.ts; run make generate. -->
+<!-- Generated from tools/policy/policy_data.xsh; run make generate. -->
 **Nesting:** On the bridge path, grant one level of Pi fanout in the brief only when the slice needs it; the bridge's guard enforces the rest. Codex workers are leaves.
 <!-- policy:end nesting -->
 
@@ -136,7 +136,7 @@ Treat retirement as part of accepting the lane, regardless of free disk space. A
 
 After a child finishes, review its changes and decide whether to integrate or park them. For accepted changes, inspect the integrated diff and reuse worker evidence unless integration or changed inputs could invalidate it. Remove the child worktree only after applicable proof is complete, the child has stopped, and the final reviewed lane commit is verified on origin. Push the integration branch and its handoff separately. If the remote is unavailable or the branch diverged, record the publication blocker and keep the worktree; do not report closeout or force-push.
 
-Retire it with `worktree-retire <child-worktree> --into <integration-head>`. The tool keeps the worktree when it is locked, dirty, or not integrated, and lists ignored files outside its disposable `.work/`: preserve any worth keeping, then rerun with `--discard-ignored`. Do not pass the flag up front. It deletes the branch only when it is an ancestor, so a squash-integrated branch survives. Use `--dry-run` to preview. Never force-delete a branch or worktree.
+Retire it with `worktree-retire <child-worktree> --into <integration-head>`. The tool keeps the worktree when it is locked, dirty, or not integrated, and lists ignored files outside its disposable `.work/` and tagged caches such as `target/`: preserve any worth keeping, then rerun with `--discard-ignored`. Do not pass the flag up front. It deletes the branch only when it is an ancestor, so a squash-integrated branch survives. Use `--dry-run` to preview. Never force-delete a branch or worktree.
 
 Before parking a lane, check whether the integration head already holds it: `worktree-retire --dry-run` accepts it, or one integration commit carries its net diff. If so, retire it. To park unfinished work, commit the reviewed scope on a named branch, push it, and verify its exact SHA on origin. Record that remote branch, the SHA, its cause and its retry condition in **Status**. Keep secrets, unrelated local edits, unreviewed artifacts and scratch out of commits. A parked lane is a branch, not a checkout: once no process uses its clean checkout, remove it with `git worktree remove <path>` without `--force`, keeping the branch. A pressure sweep cannot decide to discard a parked branch.
 

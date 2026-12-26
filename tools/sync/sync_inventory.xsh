@@ -1,17 +1,22 @@
 ##! Select sync's tool inventory and prerequisite closure exactly as Python sync does.
 
+use sync_report
+
 const NODE_RUNTIME_TOOLS = ["cf", "pi", "dsh"]
 const ALWAYS_DECLARED = ["uv", "nodejs", "claude", "opencode", "pi"]
 const CLI_HARNESSES = [
   ["claude", "claude"], ["codex", "codex"], ["pi", "pi"], ["opencode", "opencode"],
   ["devin", "devin"], ["agy", "antigravity"], ["antigravity", "antigravity"], ["copilot", "copilot"],
-  ["fx", "fx"], ["muse", "muse"], ["dsh", "deepseek"],
+  ["fx", "fx"], ["grok", "grok"], ["muse", "muse"], ["dsh", "deepseek"], ["xfx", "xfx"],
 ]
 const TOOL_EXECUTABLES = [
   ["nodejs", "node", "npm"], ["ffmpeg", "ffmpeg", "ffprobe"], ["shuck", "shellcheck"], ["opencode", "opencode"],
   ["lz", "less"], ["ghostty", "ghostty-custom"], ["ghostty-custom", "ghostty-custom"], ["player", "player"],
   ["antigravity", "agy"], ["bctl", "bctl"], ["ssh", "ssh"], ["gluon", "meson", "ninja", "gluon-build"],
 ]
+## What a CPU older than x86-64-v3 runs instead of an owned build: Alpine's package, for plain x86-64, and the program it installs.
+export const ALPINE_TOOLS = [["fd", "fd", "fd"], ["rg", "ripgrep", "rg"], ["git", "git", "git"], ["python3", "python3", "python3"], ["uv", "uv", "uv"],
+                      ["gh", "github-cli", "gh"], ["shuck", "shellcheck", "shellcheck"], ["lz", "less", "less"]]
 const DESKTOP_HOSTS = [["darwin", "aarch64"], ["linux", "x86_64"], ["linux", "aarch64"]]
 
 ## The host facts that select the default tool profile.
@@ -81,11 +86,13 @@ export proc default_tools(host: Host, server_tools: Path, switches: Map[Bool]) -
   var tools = ["fd", "rg"]
   if desktop(host) { tools += ["jaq", "usr-hook", "ast-grep", "bun"] }
   tools += "codex claude devin opencode pi fx agy muse fastermod tm ish stuff e fz srv git python3 uv cf agent-browser rage vault".split(" ")
+  # Google publishes no musl build of Antigravity.
+  if host.musl { tools = [tool for tool in tools if tool != "agy"] }
   if desktop(host) { tools += ["ffmpeg", "nodejs", "pnpm", "syncthing", "shuck", "gdrive", "img", "gluon", "lz", "ctrs", "zig"] }
-  if host.platform == "linux" and host.arch in ["x86_64", "aarch64"] { tools += ["prek", "zzz"] }
+  if host.platform == "linux" and host.arch in ["x86_64", "aarch64"] { tools = tools.push("zzz") }
   if host.platform == "darwin" {
     tools += ["mactop", "view", "ghostty-custom"]
-    if host.arch == "aarch64" { tools = tools.push("agent-desktop") }
+    if host.arch == "aarch64" { tools += ["agent-desktop", "mold"] }
   }
   if host.platform == "darwin" or host.rustup { tools += ["cargo-mutants", "cargo-llvm-cov"] }
   tools = tools.push("gh")
@@ -109,6 +116,31 @@ export proc default_tools(host: Host, server_tools: Path, switches: Map[Bool]) -
     if install_enabled(tool, switches)? { enabled = enabled.push(tool) }
   }
   Ok(enabled)
+}
+
+## The programs Alpine's packages provide in place of `tools` on a CPU older than x86-64-v3, each with its package.
+export pure alpine_programs(tools: List[Str]) -> List[List[Str]] {
+  [[row[2], row[1]] for row in ALPINE_TOOLS if row[0] in tools]
+}
+
+## Owned tools whose plain x86-64 build runs on a CPU older than x86-64-v3.
+export const PORTABLE_TOOLS = ["zzz"]
+
+## What sync leaves out on a CPU older than x86-64-v3 of the `tools` it would install elsewhere, and why.
+export pure left_out(tools: List[Str]) -> List[sync_report.TaskLine] {
+  let packaged = [row for row in ALPINE_TOOLS if row[0] in tools]
+  let named = [row[0] for row in packaged]
+  let rest = [tool for tool in tools if tool not in named and tool not in PORTABLE_TOOLS]
+  let because = "this CPU is older than x86-64-v3"
+  var lines: List[sync_report.TaskLine] = []
+  if named.len() > 0 {
+    let sources = [f"{row[0]} ({row[1]})" for row in packaged].join(separator: ", ")
+    lines = lines.push(sync_report.TaskLine(name: "tools:alpine", state: "skipped", detail: f"{because}: Alpine packages provide {sources}"))
+  }
+  if rest.len() > 0 {
+    lines = lines.push(sync_report.TaskLine(name: "tools:v3", state: "skipped", detail: f"{because}, which these are built for or run on: {rest.join(separator: ", ")}"))
+  }
+  lines
 }
 
 ## Whether a path is an executable file after following links.

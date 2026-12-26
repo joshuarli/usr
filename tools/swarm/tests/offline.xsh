@@ -62,10 +62,11 @@ proc called(rig: Rig) -> Str { fp"{rig.state}/calls".read_text() ?? "" }
 proc command_line(rig: Rig) -> Result[Unit, Error] {
   for example in options.examples() { expect(f"example: {example}", options.parse(example.split(" ")[1..]) is options.Perform(_))? }
   for words in [["run", "--boxes", "a", "t"], ["run", "--boxes", "a", "--native", "a", "--tier", "scout", "t"], ["run", "--boxes", "a", "--tier", "scout"], ["status"], ["status", "a", "b"],
-    ["wait", "--timeout", "x", "a"], ["fetch", "a", "b"], ["serve"], ["serve", "--boxes", "a", "--boxes", "b"], ["serve", "--boxes="], ["nothing"], ["status", "--json=1", "a"]] {
+    ["wait", "--timeout", "x", "a"], ["run", "--boxes", "a", "--tier", "scout", "--wait", "0", "t"], ["fetch", "a", "b"], ["serve"], ["serve", "--boxes", "a", "--boxes", "b"], ["serve", "--boxes="], ["nothing"], ["status", "--json=1", "a"]] {
     let ran = swarm(rig, words, "")?
     expect(f"refused as misuse: {words.join(" ")}", ran.code == 2 and ran.stdout == "" and "swarm -h" in ran.stderr)?
   }
+  expect("the help names its maintainer", "Maintained by Joshua Li: https://github.com/joshuarli/usr\n" in swarm(rig, ["--help"], "")?.stdout)?
   expect("no words print the help", swarm(rig, [], "")?.stdout == swarm(rig, ["--help"], "")?.stdout)?
   print "ok: command line"
   Ok()
@@ -207,15 +208,37 @@ proc interrupted(rig: Rig) -> Result[Unit, Error] {
   task.write("say that it is done")?
   fp"{rig.state}/lost".write("")?
   let directory = f"{rig.state}/cut-swarm"
-  let ran = swarm(rig, ["run", "--boxes", "cut", "--tier", "scout", "--out", directory, task.display(), task.display()], "")?
+  let ran = swarm(rig, ["run", "--boxes", "cut", "--tier", "scout", "--full-copy", "--out", directory, task.display(), task.display()], "")?
   expect(f"the run fails: {ran.stderr}", ran.code == 1)?
   fp"{rig.state}/lost".remove()?
   let told = swarm(rig, ["status", directory], "")?
   let command = told.stderr.trim().split("boxes ")[-1]
-  expect(f"the record says how to find the forks: {told.stderr}", told.code == 1 and command.starts_with("--operation ") and command.ends_with(" fork cut --count 2"))?
+  expect(f"the record says how to find the forks: {told.stderr}", told.code == 1 and command.starts_with("--operation ") and command.ends_with(" fork cut --count 2 --full-copy"))?
   expect("which names them", shell(rig, "boxes $1", [command])? == "cut-1\ncut-2\n")?
   expect("and makes no others", !fp"{rig.state}/cut-3".exists()? and !fp"{rig.state}/cut-1-1".exists()?)?
   print "ok: a run that ended too early can still name its forks"
+  Ok()
+}
+
+# Fork an environment for two tasks on a machine that refuses to start the second fork as often as `refusals` says.
+proc crowded(rig: Rig, name: Str, refusals: Int, more: List[Str]) -> Result[Ran, Error] {
+  let _ = make(rig, name, "container", "")?
+  let task = fp"{rig.state}/{name}-task"
+  task.write("{\"name\": \"git\", \"arguments\": {\"args\": [\"commit\", \"--allow-empty\", \"-m\", \"work\"]}}\n")?
+  fp"{rig.state}/full-{name}-2".write(f"{refusals}")?
+  swarm(rig, ["run", "--boxes", name, "--tier", "scout", "--out", f"{rig.state}/{name}-swarm"] + more + [task.display(), task.display()], "")
+}
+
+proc no_room(rig: Rig) -> Result[Unit, Error] {
+  let once = crowded(rig, "once", 1, [])?
+  expect(f"without --wait a full machine is final: {once.stdout}", once.code == 1 and "once-1: started" in once.stdout and "once-2: not started" in once.stdout and "no room to start once-2" in once.stdout)?
+  let late = crowded(rig, "late", 100, ["--wait", "15"])?
+  expect(f"--wait ends: {late.stdout}", late.code == 1 and "late-2: not started" in late.stdout and fp"{rig.state}/full-late-2".read_text()?.trim() != "99")?
+  let soon = crowded(rig, "soon", 1, ["--wait", "60"])?
+  expect(f"--wait starts the second fork when there is room: {soon.stdout}", soon.code == 0 and soon.stdout.split(": started").len() == 3)?
+  let ended = swarm(rig, ["wait", f"{rig.state}/soon-swarm", "--timeout", "60"], "")?
+  expect(f"and both hand over work: {ended.stdout}", ended.code == 0 and ended.stdout.split(": succeeded").len() == 3)?
+  print "ok: a fork that found no room is started later"
   Ok()
 }
 
@@ -238,8 +261,8 @@ proc lost_work(rig: Rig) -> Result[Unit, Error] {
 # Claude Code itself, with a server in the place of its model that asks for the tools of this machine.
 proc runtime(rig: Rig) -> Result[Unit, Error] {
   let claude = fp"{env.get("HOME")?}/.local/bin/claude"
-  if !claude.exists()? or process.which("node") is Err(_) {
-    print "skipped: Claude Code with a scripted model needs ~/.local/bin/claude and node"
+  if !claude.exists()? {
+    print "skipped: Claude Code with a scripted model needs ~/.local/bin/claude"
     return Ok()
   }
   let _ = make(rig, "real", "container", "")?
@@ -259,7 +282,7 @@ proc runtime(rig: Rig) -> Result[Unit, Error] {
   fp"{rig.state}/real-task".write(f"do it @{note} and @{rig.state}/notes/ and \"@{note}\"")?
   let bin = fp"{rig.state}/real-bin"
   let _ = shell(rig, r"""mkdir -p "$1"; printf '#!/bin/sh\nport=$(cat "%s/port")\nexport HOME="%s" ANTHROPIC_BASE_URL="http://127.0.0.1:$port" ANTHROPIC_API_KEY=scripted CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1\nexec "%s" "$@"\n' "$2" "$3" "$4" >"$1/claude"; chmod 755 "$1/claude" """, [bin.display(), rig.state.display(), home.display(), claude.display()])?
-  let model = spawn run node fp"{rig.root}/tools/swarm/tests/model.mjs" fp"{rig.state}/calls.json" fp"{rig.state}/port" fp"{rig.state}/requests" ?
+  let model = spawn run sh fp"{rig.root}/tools/swarm/tests/test.sh" model fp"{rig.state}/calls.json" fp"{rig.state}/port" fp"{rig.state}/requests" ?
   defer { let _ = model.cancel() }
   let variables = rig.variables.set("PATH", f"{bin}:{rig.variables["PATH"]}")
   let real = Rig(root: rig.root, state: rig.state, variables:)
@@ -305,6 +328,7 @@ tempdir state {
   whole_swarm(rig)?
   interrupted(rig)?
   lost_work(rig)?
+  no_room(rig)?
   runtime(rig)?
 }
 print "swarm tests: ok"

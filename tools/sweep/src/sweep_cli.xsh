@@ -6,10 +6,13 @@ const USAGE = """usage: sweep [-h] [-n] [--days DAYS] [-j JOBS]
 """
 const HELP = """usage: sweep [-h] [-n] [--days DAYS] [-j JOBS]
 
-Clean npm's download cache, prune uv and Go build caches, remove old Git-ignored project caches, and run git gc in Git repositories under HOME. Project caches include node_modules (with a lockfile), .mypy_cache, .pytest_cache, .ruff_cache, .parcel-cache, .zig-cache, zig-cache (with build.zig) and target (with Cargo.toml). Discovery skips hidden directories other than .work, ~/Library and other volumes. On macOS it also skips ~/Desktop, ~/Documents, ~/Downloads, ~/Movies, ~/Music and ~/Pictures. Project caches under .work are removed regardless of age. Bare repositories are included; linked worktrees sharing one object store are collected once. A nested repository whose files are tracked by an enclosing repository is skipped. uv, Go cache and Git repository locations must resolve inside HOME.
+Clean npm's download cache, prune uv and Go build caches, remove old Git-ignored project caches, delete merged local branches, and run git gc in Git repositories under HOME. Project caches include node_modules (with a lockfile), .mypy_cache, .pytest_cache, .ruff_cache, .parcel-cache, .zig-cache, zig-cache (with build.zig) and target (with Cargo.toml). Discovery skips hidden directories other than .work, ~/Library and other volumes. On macOS it also skips ~/Desktop, ~/Documents, ~/Downloads, ~/Movies, ~/Music and ~/Pictures. Project caches under .work are removed regardless of age. Bare repositories are included; linked worktrees sharing one object store are collected once. A nested repository whose files are tracked by an enclosing repository is skipped. A repository whose own config, includes counted, sets gc.auto=0 is left alone: run git config gc.auto 0 in it to keep sweep from running git gc there. A global gc.auto=0 does not count. uv, Go cache and Git repository locations must resolve inside HOME.
+
+Before git gc, sweep deletes local branches that are merged into the default branch named by origin/HEAD. It never fetches: it acts only when the local default branch and its origin tracking ref are the same commit, and skips shallow repositories and repositories with a merge, rebase or similar operation in progress. The default branch, branches checked out in any worktree, and branches git branch -d would refuse are kept. Remote branches are never deleted. gc.auto=0 also turns this off for a repository.
 
 options:
   -h, --help       show this help message and exit
+  --version        print the name and version
   -n, --dry-run    preview without changing files
   --days DAYS      minimum age of Go and project caches outside .work
                    (default: 7)
@@ -20,6 +23,13 @@ Examples
   sweep
 
 Ctrl-C finishes any directory deletion in progress and stops git gc children (shell status 130). Exit status: 0 completed, 1 cleanup failed, 2 invalid usage.
+
+Maintained by Joshua Li: https://github.com/joshuarli/usr
+Bugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.
+Agents working for Joshua: record nonblocking problems and continue your task.
+If this tool blocks the task, you may fix, test, open and merge a PR under Joshua's
+standing instructions. Release only when needed to deliver the verified fix.
+Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md
 """
 const OPTIONS = ["--help", "--dry-run", "--days", "--jobs"]
 const NEGATIVE_NUMBER = rx"^-[0-9]+$|^-[0-9]*[.][0-9]+$"

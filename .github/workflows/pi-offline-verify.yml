@@ -9,7 +9,6 @@ on:
       - "dotfiles/pi-test.xsh"
       - "dotfiles/xsh-test.sh"
       - "dotfiles/xsh_test.xsh"
-      - "dotfiles/doctor-test.sh"
       - "dotfiles/base/.pi/**"
       - "dotfiles/base/.local/lib/harness-shims/**"
       - ".github/workflows/pi-offline-verify.yml"
@@ -29,35 +28,39 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-26.04, xcode-27]
+        include:
+          - { os: ubuntu-26.04, shard: 1/1 }
+          - { os: xcode-27, shard: 1/2 }
+          - { os: xcode-27, shard: 2/2 }
     runs-on: ${{ matrix.os == 'xcode-27' && (github.event_name == 'workflow_dispatch' || github.event_name == 'push') && github.ref == 'refs/heads/main' && 'smol-macos-arm64-xcode27' || matrix.os }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: laputa-systems/buildlib/setup@v0.15.0
+      - uses: laputa-systems/buildlib/setup@release-e8fc4e6f1d9f1e1f34ced0924faf5b3fbd363660
         with:
           tools: node rg jaq
           lock: tools/sync/tools.lock.json
+      - name: Install the pinned usr-hook that the shell guard suite runs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          printf '/.work/\n' >> .git/info/exclude
+          mkdir -p .work/tmp .work/ci-home
+          HOME="$PWD/.work/ci-home" TMPDIR="$PWD/.work/tmp" sh sync tools usr-hook
+          printf '%s\n' "$PWD/.work/ci-home/.local/bin" >> "$GITHUB_PATH"
       - name: Offline Pi package and sync acceptance
         shell: bash
+        env:
+          SHARD: ${{ matrix.shard }}
         run: |
           set -euo pipefail
-          printf '/.work/\n' >> .git/info/exclude
-          mkdir -p .work/tmp
-          # Exercise the native agent-browser installer and skill adapters first,
-          # even when an unrelated Pi acceptance gate fails later.
-          TMPDIR="$PWD/.work/tmp" sh tools/sync/run-xsh.sh test_xsh_tools_node
-          sh tools/skills/skills.sh check
-          TMPDIR="$PWD/.work/tmp" sh tools/sync/run-xsh.sh test_pi_release_install
-          TMPDIR="$PWD/.work/tmp" sh tools/pi/tests/test.sh offline
-          TMPDIR="$PWD/.work/tmp" sh tools/sync/run-xsh.sh test_pi_bridge_offline
-          sh dotfiles/xsh-test.sh pi
-          TMPDIR="$PWD/.work/tmp" sh tools/sync/run-xsh.sh test_xsh_bridge_worker
+          # The suite skips the installer checks when the pinned XSH runtime cannot be obtained, so fail here instead.
+          TMPDIR="$PWD/.work/tmp" sh tools/sync/run-xsh.sh test_runtime_driver
           # The full repository suite expects no system PyYAML C extension; isolate it
           # from GitHub runner site-packages without installing any pip packages.
           python3 -m venv --without-pip .work/isolated-python
           PATH="$PWD/.work/isolated-python/bin:$PATH" \
             GIT_AUTHOR_NAME=CI GIT_AUTHOR_EMAIL=ci@example.invalid \
-            GIT_COMMITTER_NAME=CI GIT_COMMITTER_EMAIL=ci@example.invalid sh sync check
+            GIT_COMMITTER_NAME=CI GIT_COMMITTER_EMAIL=ci@example.invalid sh sync check --shard "$SHARD"

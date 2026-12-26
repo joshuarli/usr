@@ -1,9 +1,9 @@
 ##! Read a bounded, immutable Git tree for the links baseline. Never materialize it.
 
 use source
+use stdlib.git
 
 error HistoryError = Invalid(message: Str)
-const OID = rx"^(?:[0-9a-f]{40}|[0-9a-f]{64})$"
 const MAX_BYTES = 2 * 1024 * 1024
 
 type Blob = {oid: Str, size: Int}
@@ -11,30 +11,16 @@ type Blob = {oid: Str, size: Int}
 ## Historical tree paths and blob addresses, read lazily by blob ID.
 export type Tree = {base: Path, names: List[Str], blobs: Map[Blob]}
 
-proc git(base: Path, argv: List[Str]) -> Result[Str, Error] {
-  let result = run.capture --text git --no-lazy-fetch -c core.fsmonitor=false -C $base @argv
-  if !result.status.ok { return Err(HistoryError.Invalid(result.stderr.trim())) }
-  Ok(result.stdout)
-}
-
-## Resolve an exact tree and list entries; object IDs never become Git options.
+## List the files of a commit's tree with their sizes.
 export proc open(base: Path, revision: Str) -> Result[Tree, Error] {
-  let oid = git(base, ["rev-parse", "--verify", "--end-of-options", revision + "^{tree}"])?.trim()
-  if !OID.matches(oid) { return Err(HistoryError.Invalid("invalid Git tree object ID")) }
-  let items = git(base, ["ls-tree", "-r", "-l", "-z", "--full-tree", oid])?.split("\0")
+  let listed = git.tree(base, git.commit_id(base, revision)?)?
+  if !listed.undecodable.is_empty() { return Err(HistoryError.Invalid("a Git tree path is not UTF-8")) }
+  let files = [entry for entry in listed.entries if entry.kind != .Gitlink]
+  let sizes = git.blob_sizes(base, [entry.object_id for entry in files])?
   var blobs: Map[Blob] = {}
-  for item in items {
-    if item == "" { continue }
-    let fields = item.split("\t")
-    if fields.len() < 2 { return Err(HistoryError.Invalid("malformed Git tree entry")) }
-    let key = fields[1..].join("\t")
-    let entry = Path(key).require(RelPath)?
-    let header = fields[0].fields()
-    if header.len() != 4 or header[1] != "blob" { continue }
-    if !OID.matches(header[2]) { return Err(HistoryError.Invalid("invalid Git blob object ID")) }
-    let size = json.decode(header[3])?.require(Int)?
-    if size < 0 { return Err(HistoryError.Invalid("negative Git blob size")) }
-    blobs = blobs.set(entry.display(), Blob(oid: header[2], size: size))
+  for entry in files {
+    guard let size = sizes.get(entry.object_id) else { return Err(HistoryError.Invalid(f"missing Git blob {entry.object_id}")) }
+    blobs = blobs.set(entry.path, Blob(oid: entry.object_id, size: size))
   }
   Ok(Tree(base:, names: blobs.keys() |> sort(), blobs:))
 }
@@ -43,9 +29,8 @@ export proc open(base: Path, revision: Str) -> Result[Tree, Error] {
 ## so a shallow pull-request checkout still sees the deletions the request makes.
 export proc deleted(base: Path) -> Result[Map[Bool], Error] {
   var gone: Map[Bool] = {}
-  let born = run.capture --text git -C $base rev-parse --verify --quiet HEAD
-  if !born.status.ok { return Ok(gone) }
-  for name in git(base, ["log", "-m", "--no-renames", "--diff-filter=D", "--name-only", "--format=", "-z"])?.split("\0") {
+  if git.commit_id(base, "HEAD") is Err(_) { return Ok(gone) }
+  for name in git.text(base, ["log", "-m", "--no-renames", "--diff-filter=D", "--name-only", "--format=", "-z"])?.split("\0") {
     if name.trim() != "" { gone = gone.set(name, true) }
   }
   Ok(gone)
@@ -55,8 +40,7 @@ export proc deleted(base: Path) -> Result[Map[Bool], Error] {
 export proc blob_text(snapshot: Tree, entry: RelPath) -> Result[Str?, Error] {
   let blob = snapshot.blobs.get(entry.display()) ?? { |_error| return Ok(null) }
   if blob.size > MAX_BYTES { return Ok(null) }
-  let found = git(snapshot.base, ["cat-file", "blob", blob.oid])?
-  if found.byte_len() != blob.size { return Err(HistoryError.Invalid("Git blob size changed while reading")) }
+  let found = git.read_blobs(snapshot.base, [blob.oid])?.get(blob.oid)?.utf8()?
   let limit = if blob.size < 8192 { blob.size } else { 8192 }
   if "\0" in found.byte_slice(0, length: limit) { return Ok(null) }
   Ok(found)

@@ -117,7 +117,7 @@ proc provision(rig: guest.Rig) -> Result[Unit, Error] {
     f"su {USER} -c 'git clone -q /media/share/usr.bundle {CHECKOUT} && git -C {CHECKOUT} remote set-url origin https://github.com/joshuarli/usr'",
     f"{seed} && cd {CHECKOUT} && su {USER} -c '{seed}'",
     # Without a terminal, Tailscale is left logged out instead of waiting for someone to authorize it.
-    f"INSTALL_MODE=control-plane USER_NAME={USER} sh {CHECKOUT}/host/alpine/install.sh > /root/install.log 2>&1 || {{ cat /root/install.log; false; }}",
+    f"INSTALL_MODE=control-plane USER_NAME={USER} SETUP_SKIP='' sh {CHECKOUT}/host/alpine/install.sh > /root/install.log 2>&1 || {{ cat /root/install.log; false; }}",
   ] { guest.must(rig, command, 1800000)? }
   guest.poweroff(rig, running)
 }

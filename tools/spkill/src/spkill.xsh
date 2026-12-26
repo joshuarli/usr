@@ -14,6 +14,7 @@ pattern. Only processes with the caller's real user ID are considered.
   --wait SECONDS      after signaling, wait up to SECONDS for every match to exit
   --many              allow more than 20 matches
   -h, --help          show this help
+  --version           print the name and version
 
 Each match is rechecked (same owner, same command line) just before it is
 signaled, so a reused PID is skipped. Processes are read from the host
@@ -36,7 +37,7 @@ Bugs and features: TODO.md in that repository (follow its AGENTS.md), or its iss
 Agents working for Joshua: record nonblocking problems and continue your task.
 If this tool blocks the task, you may fix, test, open and merge a PR under Joshua's
 standing instructions. Release only when needed to deliver the verified fix.
-Entryedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md
+Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md
 """
 const USAGE = "usage: spkill [-SIGNAL | -s SIGNAL] [--list] [--wait SECONDS] [--many] PATTERN"
 const MAX_MATCHES = 20

@@ -14,10 +14,12 @@
     "copilot": true,
     "fx": true,
     "fx-worker": true,
+    "grok": true,
     "muse": true,
     "deepseek": false,
     "openrouter": true,
-    "vercel-token-pass": true
+    "vercel-token-pass": true,
+    "xfx": false
   },
   "tiers": [
     "scout",
@@ -31,6 +33,13 @@
         "executor": "fx",
         "provider": "opencode-go",
         "model": "deepseek-v4.1-flash",
+        "effort": "low",
+        "runtimeVersion": "0.0.21"
+      },
+      {
+        "executor": "fx",
+        "provider": "gateway",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
         "effort": "low",
         "runtimeVersion": "0.0.21"
       },
@@ -62,6 +71,13 @@
         "runtimeVersion": "0.0.21"
       },
       {
+        "executor": "fx",
+        "provider": "gateway",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "effort": "high",
+        "runtimeVersion": "0.0.21"
+      },
+      {
         "executor": "pi",
         "providerID": "opencode-go",
         "model": "deepseek-v4.1-flash",
@@ -89,6 +105,13 @@
         "runtimeVersion": "0.0.21"
       },
       {
+        "executor": "fx",
+        "provider": "gateway",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "effort": "high",
+        "runtimeVersion": "0.0.21"
+      },
+      {
         "executor": "pi",
         "providerID": "opencode-go",
         "model": "deepseek-v4.1-flash",
@@ -108,6 +131,12 @@
       }
     ],
     "expert": [
+      {
+        "executor": "pi",
+        "providerID": "opencode-go",
+        "model": "deepseek-v4.1-flash",
+        "effort": "max"
+      },
       {
         "executor": "pi",
         "providerID": "vercel-ai-gateway",
@@ -496,6 +525,26 @@
         "effort": "high",
         "runtimeVersion": "0.0.21"
       }
+    },
+    "gatewayTiers": {
+      "scout": {
+        "provider": "gateway",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "effort": "low",
+        "runtimeVersion": "0.0.21"
+      },
+      "mechanic": {
+        "provider": "gateway",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "effort": "high",
+        "runtimeVersion": "0.0.21"
+      },
+      "worker": {
+        "provider": "gateway",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "effort": "high",
+        "runtimeVersion": "0.0.21"
+      }
     }
   },
   "devinSession": {
@@ -685,9 +734,11 @@
         "antigravity": "manual",
         "copilot": "manual",
         "fx": "manual",
+        "grok": "manual",
         "muse": "manual",
         "deepseek": "manual",
-        "openrouter": "manual"
+        "openrouter": "manual",
+        "xfx": "unsupported"
       },
       "evidence": {
         "claude": "dotfiles/instructions-test.xsh",
@@ -708,14 +759,16 @@
         "antigravity": "unsupported",
         "copilot": "unsupported",
         "fx": "unsupported",
+        "grok": "unsupported",
         "muse": "unsupported",
         "deepseek": "unsupported",
-        "openrouter": "unsupported"
+        "openrouter": "unsupported",
+        "xfx": "unsupported"
       },
       "evidence": {
-        "claude": "tools/subagent-bridge/test/server.test.ts",
-        "codex": "tools/subagent-bridge/test/server.test.ts",
-        "pi": "tools/subagent-bridge/test/server.test.ts"
+        "claude": "dotfiles/bridge-mcp-test.xsh",
+        "codex": "dotfiles/bridge-mcp-test.xsh",
+        "pi": "dotfiles/bridge-mcp-test.xsh"
       }
     },
     {
@@ -732,12 +785,14 @@
         "antigravity": "manual",
         "copilot": "manual",
         "fx": "unsupported",
+        "grok": "unsupported",
         "muse": "unsupported",
         "deepseek": "unverified",
-        "openrouter": "unsupported"
+        "openrouter": "unsupported",
+        "xfx": "unsupported"
       },
       "evidence": {
-        "pi": "tools/subagent-bridge/test/native-delegation.test.ts"
+        "pi": "dotfiles/pi-host-test.xsh"
       }
     },
     {
@@ -754,9 +809,11 @@
         "antigravity": "manual",
         "copilot": "manual",
         "fx": "unsupported",
+        "grok": "unsupported",
         "muse": "unsupported",
         "deepseek": "unsupported",
-        "openrouter": "unsupported"
+        "openrouter": "unsupported",
+        "xfx": "unsupported"
       },
       "evidence": {}
     },
@@ -774,14 +831,16 @@
         "antigravity": "unsupported",
         "copilot": "unsupported",
         "fx": "unsupported",
+        "grok": "unsupported",
         "muse": "unsupported",
         "deepseek": "unsupported",
-        "openrouter": "unsupported"
+        "openrouter": "unsupported",
+        "xfx": "unsupported"
       },
       "evidence": {
-        "claude": "tools/subagent-bridge/test/pi-supervisor.test.ts",
-        "codex": "tools/subagent-bridge/test/pi-supervisor.test.ts",
-        "pi": "tools/subagent-bridge/test/pi-supervisor.test.ts"
+        "claude": "dotfiles/bridge-sessions-test.xsh",
+        "codex": "dotfiles/bridge-sessions-test.xsh",
+        "pi": "dotfiles/bridge-sessions-test.xsh"
       }
     },
     {
@@ -798,14 +857,16 @@
         "antigravity": "unsupported",
         "copilot": "unsupported",
         "fx": "unsupported",
+        "grok": "unsupported",
         "muse": "unsupported",
         "deepseek": "unsupported",
-        "openrouter": "unsupported"
+        "openrouter": "unsupported",
+        "xfx": "unsupported"
       },
       "evidence": {
-        "claude": "tools/subagent-bridge/test/hybrid.test.ts",
-        "codex": "tools/subagent-bridge/test/hybrid.test.ts",
-        "pi": "tools/subagent-bridge/test/hybrid.test.ts"
+        "claude": "dotfiles/bridge-worker-test.xsh",
+        "codex": "dotfiles/bridge-worker-test.xsh",
+        "pi": "dotfiles/bridge-worker-test.xsh"
       }
     },
     {
@@ -822,14 +883,16 @@
         "antigravity": "unsupported",
         "copilot": "unsupported",
         "fx": "unsupported",
+        "grok": "unsupported",
         "muse": "unsupported",
         "deepseek": "unsupported",
-        "openrouter": "unsupported"
+        "openrouter": "unsupported",
+        "xfx": "unsupported"
       },
       "evidence": {
-        "claude": "tools/subagent-bridge/test/owner.test.ts",
-        "codex": "tools/subagent-bridge/test/owner.test.ts",
-        "pi": "tools/subagent-bridge/test/owner.test.ts"
+        "claude": "dotfiles/bridge-worker-test.xsh",
+        "codex": "dotfiles/bridge-worker-test.xsh",
+        "pi": "dotfiles/bridge-worker-test.xsh"
       }
     },
     {
@@ -846,9 +909,11 @@
         "antigravity": "verified",
         "copilot": "unsupported",
         "fx": "manual",
+        "grok": "unsupported",
         "muse": "manual",
         "deepseek": "manual",
-        "openrouter": "manual"
+        "openrouter": "manual",
+        "xfx": "unsupported"
       },
       "evidence": {
         "claude": "tools/session/tests/test.sh",
@@ -873,9 +938,11 @@
         "antigravity": "manual",
         "copilot": "manual",
         "fx": "manual",
+        "grok": "unsupported",
         "muse": "manual",
         "deepseek": "manual",
-        "openrouter": "manual"
+        "openrouter": "manual",
+        "xfx": "unsupported"
       },
       "evidence": {
         "claude": "dotfiles/mail-test.xsh"

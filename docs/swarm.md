@@ -1,6 +1,6 @@
 # swarm
 
-`swarm` forks a [boxes](https://github.com/joshuarli/boxes) environment once for each task and starts an agent for each fork. The agents run on this machine. Their only tools act inside the forks, so in a container nothing they do to files, Git or processes reaches this machine. [What is proven and what is trusted](#what-is-proven-and-what-is-trusted) says how far that goes.
+`swarm` forks a [boxes](https://github.com/joshuarli/iac/blob/master/boxes/README.md) environment once for each task and starts an agent for each fork. The agents run on this machine. Their only tools act inside the forks, so in a container nothing they do to files, Git or processes reaches this machine. [What is proven and what is trusted](#what-is-proven-and-what-is-trusted) says how far that goes.
 
 ```sh
 swarm run --boxes xsh --host threadripper --tier worker parser.md lexer.md
@@ -16,7 +16,7 @@ swarm fetch .work/tmp/swarm/ID-xsh xsh-1 --into ~/repos/xsh
 2. It refuses a workspace that is not a Git repository or has uncommitted changes, because a fork would carry them into every agent's result.
 3. It writes `swarm.json`, runs `boxes --operation ID fork --count`, and adds the names of the forks before any agent starts. If it is killed in between, `swarm status` prints the `boxes` command that names the forks: boxes answers a repeated ID with the first result.
 4. In each fork it starts the branch `swarm/ENV-ID`. If the fork has no Git identity, it gets `ENV@swarm.invalid`.
-5. It starts one detached Claude Code lane for each fork through [agent-run](agent-run.md) with `--only-mcp`. The agent starts in an empty directory outside any repository, because Claude Code tells its model the working directory and the state of the repository around it. The log that `swarm status` names grows while the agent works.
+5. It starts one detached Claude Code lane for each fork through [agent-run](agent-run.md) with `--only-mcp`. The agent starts in an empty directory outside any repository, because Claude Code tells its model the working directory and the state of the repository around it. The log that `swarm status` names grows while the agent works. If the machine has no room for a fork (boxes exits 75), the task is not started. `--wait SECONDS` tries such starts again for that long, counted for all tasks together, and `swarm run` returns only then.
 
 `swarm status` and `swarm wait` report each agent's state, branch, commits, changed files and uncommitted files. They read `swarm.json` and the lanes' records, so they work after the shell that started the run is gone. What they say about commits and files is what the environment says. Only `swarm fetch` checks it.
 
@@ -34,7 +34,7 @@ Nothing is removed, whether an agent succeeds, fails or is stopped. Remove a for
 - **Output.** boxes passes on at most 1 MiB of a command's output, and as much of its errors, and ends the command once it prints more. The rest is dropped inside the environment: the container engine also serves others and must not carry what nobody reads. If boxes sends more all the same, it is cut off here at the same size. One answer holds at most 32 KiB, errors included. Control characters other than newline and tab are spelled out in it, such as `\u001b`, because a person may read the log in a terminal.
 - **Time.** boxes ends a command after 120 seconds unless the agent asks for another limit, at most an hour. If boxes does not end, it is ended here 20 seconds later.
 - **Background.** When a command ends or a limit ends it, boxes ends every process that it started. In a container the command runs in a container of its own, which shares the environment's files, `/tmp` and network, so that every process in it ends, also one that leaves its session and drops its variables, as `env -i setsid` does. In a native environment boxes ends the command's process group and session and every process below it. A process that starts a session of its own and whose parent has already exited runs on there.
-- **boxes.** These limits need `boxes exec --timeout` and `--max-output`, from boxes 0.4.0. swarm uses the boxes on `PATH`, or else `~/repos/boxes/bin/boxes`, and with `--host` the boxes of that host, which must have the same version.
+- **boxes.** These limits need `boxes exec --timeout` and `--max-output`, from boxes 0.4.0. swarm uses the boxes on `PATH`, or else `~/repos/iac/bin/boxes`, and with `--host` the boxes of that host, which must have the same version.
 
 Claude Code was chosen because it can refuse all of its own tools, a test can prove that without a model, and agent-run already runs it detached with a log and a record. Pi has the same switch but no agent-run harness, and the Pi setup here needs its extensions. FX has permission modes instead of a switch.
 
@@ -99,6 +99,7 @@ The design trusts, without proof:
 ## Limits
 
 - Containers need boxes on a Linux host. From a Mac, use `--host`.
+- A fork needs a filesystem that can clone files, such as XFS with reflink or APFS. Threadripper's ext4 cannot: pass `--full-copy`, which copies every byte of the environment for each task.
 - An environment has network access if its container has. An agent can send out what the environment holds.
 - Text that the model itself writes is in the log as Claude Code wrote it. Only the tools' answers have their control characters spelled out. File names and commit messages in a fetched branch can hold them too.
 - `agent-run` has no command that stops a lane. End its tmux session, which `agent-run status` names.
@@ -110,6 +111,6 @@ TMPDIR="$PWD/.work/tmp" sh tools/swarm/tests/test.sh
 TMPDIR="$PWD/.work/tmp" sh tools/swarm/tests/test.sh attacks HOST
 ```
 
-The first needs no model, network or container. Directories stand in for environments and a script for the agent. Its first part, `untrusted`, has a stand-in for boxes that ignores every limit and sends hostile bundles, lists and streams. The second part also runs the installed Claude Code against a server that plays the model and asks for each of Claude Code's own tools. This is skipped, with a message, where `~/.local/bin/claude` or `node` is missing.
+The first needs no model, network or container. Directories stand in for environments and a script for the agent. Its first part, `untrusted`, has a stand-in for boxes that ignores every limit and sends hostile bundles, lists and streams. The second part also runs the installed Claude Code against a server that plays the model and asks for each of Claude Code's own tools. This is skipped, with a message, where `~/.local/bin/claude` is missing.
 
 The second makes a container environment on HOST, and removes it at the end. It tries attacks planted by code inside in two ways: with the agent's tools, where they must not reach the host, and with the host's own programs on the workspace, where they must. Then it runs a whole swarm. Its largest file is 64 MiB. It is not part of `make test`.

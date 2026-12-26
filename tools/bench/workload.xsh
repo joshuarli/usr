@@ -438,7 +438,7 @@ proc todo_copy(f: Fixture) -> Result[Prepared, Error] {
   git(f, tree, ["init", "-q"])?
   let input = fp"{tree}.json"
   input.write(json.encode({priority: "P2", title: "benchmark added ticket", area: "Bench", where: "tools/bench/bench.xsh",
-                           problem: "A representative ticket body.", recommendation: "Keep it.", fix_with: "none", effort: "S"})?)?
+                           problem: "A representative ticket body.", recommendation: "Keep it.", acceptance: "It stays.", fix_with: "none", effort: "S"})?)?
   Ok(Prepared(call: tool_call(f, f"{bin(f)}/todo", ["add", "--json", "-"], tree, input), home: tree, before: {}))
 }
 

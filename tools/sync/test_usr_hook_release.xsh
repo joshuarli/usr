@@ -362,11 +362,11 @@ proc the_workflow_builds_and_publishes_every_pinned_target() -> Result[Unit, Err
     has("target", workflow, triple)?
   }
   for needle in ["workflow_dispatch", "pull_request:", r"SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}",
-                 "sh tools/sync/usr-hook-release.sh drift", r"if: needs.preflight.outputs.release == 'true'", "usr-hook-release.mts",
+                 "sh tools/sync/usr-hook-release.sh drift", r"if: needs.preflight.outputs.release == 'true'", "sh tools/sync/github-release.sh publish",
                  r"usr-hook-${{ matrix.target }}", "--bin usr-hook", "--locked"] {
     has("workflow", workflow, needle)?
   }
-  let publisher = fp"{args[0]}/.github/scripts/usr-hook-release.mts".read_text()?
+  let publisher = fp"{args[0]}/tools/sync/github_release.xsh".read_text()?
   for needle in ["SHA256SUMS", ".tar.xz", "prerelease: true", "usr-hook-release-"] {
     has("publisher", publisher, needle)?
   }

@@ -12,8 +12,8 @@ case "$host" in
 esac
 budget=''
 case "${1:-} ${2:-}" in
-    'scan ' | 'scan -h' | 'scan --help') ;;
-    'scan '*) budget=1 ;;
+    'scan ' | 'scan -h' | 'scan --help' | 'cost ' | 'cost -h' | 'cost --help') ;;
+    'scan '* | 'cost '*) budget=1 ;;
 esac
 set -- sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$root/tools/session/session.xsh" -- "$@"
 [ -z "$budget" ] || exec sh "$here/agent-admit" --wait 10m --memory-max 4G -- "$@"

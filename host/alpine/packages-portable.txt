@@ -1,0 +1,6 @@
+fd
+ripgrep
+git
+github-cli
+openssh
+less

@@ -2,6 +2,8 @@
 
 use sync_pi
 use pi_tui
+use sdk_cases
+use codex_cases
 use xsh_test
 
 const UNREACHABLE = "http://127.0.0.1:9/"
@@ -57,19 +59,6 @@ proc base_overlay(world: World) -> Map[Str] {
   var table: Map[Str] = {}
   table = table.set("HOME", world.home.display())
   table.set("npm_config_registry", NO_NPM)
-}
-
-proc with_pi_offline(world: World) -> Map[Str] {
-  base_overlay(world).set("PI_OFFLINE", "1")
-}
-
-proc node_loader(world: World, script: Path, arguments: List[Str]) -> List[Str] {
-  let node = process.which("node") ?? p"node"
-  let head = [node.display()]
-  match world.profile {
-    Full => head + ["--import", fp"{world.runtime}/node_modules/tsx/dist/loader.mjs".display(), script.display()] + arguments
-    HeadlessUsr => head + [script.display()] + arguments
-  }
 }
 
 proc node_unavailable() -> Result[Str, Error] {
@@ -193,8 +182,6 @@ proc test_managed_pi_launcher_uses_only_bundle(world: World) -> Result[Str, Erro
   Ok("")
 }
 
-const IMPORT_EXTENSION = "const { pathToFileURL } = await import('node:url'); await import(pathToFileURL(process.env.EXTENSION).href); console.log('extension-ok')"
-
 proc test_bundled_cli_and_subagent_extension_import_without_npm(world: World) -> Result[Str, Error] {
   let missing = node_unavailable()?
   if missing != "" { return Ok(missing) }
@@ -203,22 +190,12 @@ proc test_bundled_cli_and_subagent_extension_import_without_npm(world: World) ->
   let version = xsh_test.exec([node, bundle.display(), "--version"], world.home, overlay: base_overlay(world), limit: 25s)?
   succeeded("bundled cli", version)?
   xsh_test.has("version", version.out, world.pin.version)?
-  let overlay = base_overlay(world)
-  match world.profile {
-    HeadlessUsr => {
-      let result = xsh_test.exec([node, "--input-type=module", "-e", IMPORT_EXTENSION], world.runtime,
-                              overlay: overlay.set("EXTENSION", fp"{world.runtime}/node_modules/pi-subagents/index.js".display()), limit: 25s)?
-      succeeded("subagents extension", result)?
-      xsh_test.has("subagents extension", result.out, "extension-ok")?
-    }
-    Full => {
-      let loader = fp"{world.runtime}/node_modules/tsx/dist/loader.mjs".display()
-      let result = xsh_test.exec([node, "--import", loader, "--input-type=module", "-e", IMPORT_EXTENSION], world.runtime,
-                              overlay: overlay.set("EXTENSION", fp"{world.runtime}/node_modules/pi-subagents/index.ts".display()), limit: 25s)?
-      succeeded("subagents extension", result)?
-      xsh_test.has("subagents extension", result.out, "extension-ok")?
-    }
+  let package = world.runtime / "node_modules/pi-subagents"
+  let argv = match world.profile {
+    HeadlessUsr => [node, (package / "index.js").display()]
+    Full => [node, "--import", (world.runtime / "node_modules/tsx/dist/loader.mjs").display(), (package / "index.ts").display()]
   }
+  succeeded("subagents extension", xsh_test.exec(argv, world.runtime, overlay: base_overlay(world), limit: 25s)?)?
   Ok("")
 }
 
@@ -229,19 +206,15 @@ proc test_real_muse_msp_host_opens_scoped_workspace_before_turn(world: World) ->
   }
   let missing = node_unavailable()?
   if missing != "" { return Ok(missing) }
-  let fixture = fp"{world.root}/tools/pi/test_runtime_protocol.mjs"
-  let result = xsh_test.exec(node_loader(world, fixture, [world.runtime.display(), muse.display()]), world.runtime, overlay: with_pi_offline(world), limit: 25s)?
-  succeeded("muse protocol", result)?
-  xsh_test.has("muse protocol", result.out, "installed Muse accepted scoped session/start")?
+  let line = sdk_cases.test_runtime_protocol(world.root, world.runtime, muse)?
+  xsh_test.has("muse protocol", line, "installed Muse accepted scoped session/start")?
   Ok("")
 }
 
 proc test_delegated_sdk_workers_inherit_no_package_network_mode(world: World) -> Result[Unit, Error] {
-  let port = fp"{world.root}/tools/subagent-bridge/src/pi-port.ts".read_text()?
-  let sdk = fp"{world.root}/tools/subagent-bridge/src/sdk-worker.ts".read_text()?
-  xsh_test.has("pi-port", port, "PI_OFFLINE: \"1\"")?
-  xsh_test.has("pi-port", port, "PI_SKIP_VERSION_CHECK: \"1\"")?
-  xsh_test.has("sdk-worker", sdk, "process.env.PI_OFFLINE = \"1\"")
+  let worker = fp"{world.root}/tools/subagent-bridge/src/pi_worker.xsh".read_text()?
+  xsh_test.has("pi_worker", worker, "PI_OFFLINE: \"1\"")?
+  xsh_test.has("pi_worker", worker, "PI_SKIP_VERSION_CHECK: \"1\"")
 }
 
 proc modes() -> List[pi_tui.Mode] {
@@ -251,11 +224,8 @@ proc modes() -> List[pi_tui.Mode] {
 proc test_direct_api_profiles_with_fixture_transport(world: World) -> Result[Str, Error] {
   let missing = node_unavailable()?
   if missing != "" { return Ok(missing) }
-  let node = process.which("node")?.display()
-  for filename in ["test_codex_api_runtime.mjs", "test_codex_api_interactive_runtime.mjs"] {
-    let result = xsh_test.exec([node, fp"{world.root}/tools/pi/{filename}".display(), world.runtime.display()], world.home, overlay: with_pi_offline(world), limit: 360s)?
-    succeeded(filename, result)?
-  }
+  let _ = codex_cases.test_codex_api_runtime(world.root, world.runtime)?
+  let _ = codex_cases.test_codex_api_interactive_runtime(world.root, world.runtime)?
   for mode in modes() {
     let scratch = fs.tempdir()?
     defer { scratch.close()? }
@@ -273,29 +243,38 @@ proc test_pi_update_cannot_invoke_online_package_manager(world: World) -> Result
   Ok()
 }
 
+proc test_sdk_protocol(world: World) -> Result[Str, Error] {
+  let missing = node_unavailable()?
+  if missing != "" { return Ok(missing) }
+  sdk_cases.test_sdk_protocol(world.root, world.runtime)?
+  Ok("")
+}
+
+proc test_provider_switches_sdk(world: World) -> Result[Str, Error] {
+  let missing = node_unavailable()?
+  if missing != "" { return Ok(missing) }
+  sdk_cases.test_provider_switches(world.root, world.runtime)?
+  Ok("")
+}
+
 proc test_sdk_resolves_and_initializes_its_extensions_offline(world: World) -> Result[Str, Error] {
   let missing = node_unavailable()?
   if missing != "" { return Ok(missing) }
-  let checker = fp"{world.root}/tools/pi/verify-extensions.mjs"
-  let overlay = with_pi_offline(world).set("USR_SCOPED_WORKER", "1")
-  let result = xsh_test.exec(node_loader(world, checker, [world.runtime.display()]), world.runtime, overlay: overlay, limit: 120s)?
-  succeeded("verify-extensions", result)?
-  xsh_test.has("verify-extensions", result.out, "ok: Pi SDK bound subagents and Muse")?
+  let line = sdk_cases.verify_extensions(world.root, world.runtime)?
+  xsh_test.has("verify-extensions", line, "ok: Pi SDK bound subagents and Muse")?
   Ok("")
 }
 
 proc test_opencode_go_protocols_and_bedrock_rejection(world: World) -> Result[Str, Error] {
   let missing = node_unavailable()?
   if missing != "" { return Ok(missing) }
-  let checker = fp"{world.root}/tools/pi/test_provider_protocols.mjs"
-  let node = process.which("node")?.display()
-  let result = xsh_test.exec([node, checker.display(), world.runtime.display(), world.pin.profile], world.runtime, overlay: with_pi_offline(world), limit: 60s)?
-  succeeded("provider protocols", result)?
+  let lines = sdk_cases.test_provider_protocols(world.root, world.runtime, world.pin.profile)?
+  let out = lines.join("\n") + "\n"
   for api in ["openai-completions", "anthropic-messages", "google-generative-ai", "openai-responses"] {
-    xsh_test.has(api, result.out, f"ok: OpenCode Go {api} returned fixture completion")?
+    xsh_test.has(api, out, f"ok: OpenCode Go {api} returned fixture completion")?
   }
   match world.profile {
-    HeadlessUsr => { xsh_test.has("bedrock", result.out, "ok: Bedrock fails explicitly")? }
+    HeadlessUsr => { xsh_test.has("bedrock", out, "ok: Bedrock fails explicitly")? }
     Full => {}
   }
   Ok("")
@@ -319,6 +298,8 @@ proc run_case(name: Str, world: World) -> Result[Str, Error] {
     "delegated-sdk-workers-inherit-no-package-network-mode" => held(test_delegated_sdk_workers_inherit_no_package_network_mode(world))
     "direct-api-profiles-with-fixture-transport" => test_direct_api_profiles_with_fixture_transport(world)
     "pi-update-cannot-invoke-online-package-manager" => held(test_pi_update_cannot_invoke_online_package_manager(world))
+    "sdk-protocol" => test_sdk_protocol(world)
+    "provider-switches-sdk" => test_provider_switches_sdk(world)
     "sdk-resolves-and-initializes-its-extensions-offline" => test_sdk_resolves_and_initializes_its_extensions_offline(world)
     "opencode-go-protocols-and-bedrock-rejection" => test_opencode_go_protocols_and_bedrock_rejection(world)
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
@@ -330,8 +311,8 @@ const CASES = ["cli-manifest-and-idempotence", "bridge-single-closure-and-foreig
                "corrupt-cached-archive-is-not-trusted", "managed-pi-launcher-uses-only-bundle",
                "bundled-cli-and-subagent-extension-import-without-npm", "real-muse-msp-host-opens-scoped-workspace-before-turn",
                "delegated-sdk-workers-inherit-no-package-network-mode", "direct-api-profiles-with-fixture-transport",
-               "pi-update-cannot-invoke-online-package-manager", "sdk-resolves-and-initializes-its-extensions-offline",
-               "opencode-go-protocols-and-bedrock-rejection"]
+               "pi-update-cannot-invoke-online-package-manager", "sdk-protocol", "provider-switches-sdk",
+               "sdk-resolves-and-initializes-its-extensions-offline", "opencode-go-protocols-and-bedrock-rejection"]
 
 let root = Path(args[0])
 let selected = if args.len() > 1 { args[1..] } else { CASES }

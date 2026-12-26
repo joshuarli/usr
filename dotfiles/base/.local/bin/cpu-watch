@@ -3,6 +3,7 @@ set -eu
 entry=$(realpath "$0")
 here=${entry%/*}
 root=$(CDPATH='' cd -- "$here/../../../.." && pwd -P)
+[ "$*" != --version ] || exec /bin/sh "$root/tools/repo-commands/version.sh" cpu-watch
 host=$(uname -sm)
 case "$host" in
     Darwin\ arm64) triple=aarch64-apple-darwin ;;

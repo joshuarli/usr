@@ -5,7 +5,7 @@ const LAUNCHER = "dotfiles/base/.local/bin/usage"
 const IMPLEMENTATION = "tools/usage/src/usage.xsh"
 const FOOTER = "Maintained by Joshua Li: https://github.com/joshuarli/usr\nBugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.\nAgents working for Joshua: record nonblocking problems and continue your task.\nIf this tool blocks the task, you may fix, test, open and merge a PR under Joshua's\nstanding instructions. Release only when needed to deliver the verified fix.\nProcedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md"
 const NAMES = ["claude", "codex", "muse", "dsh", "agy", "opencode", "openrouter", "vercel"]
-const DROPPED = ["NO_COLOR", "DEEPSEEK_API_KEY", "OPENROUTER_API_KEY", "OPENROUTER_MANAGEMENT_API_KEY", "AI_GATEWAY_API_KEY", "VERCEL_TOKEN_PASS_API_KEY", "VERCEL_OIDC_TOKEN", "USAGE_AUTO_GATEWAY", "CLAUDE_CONFIG_DIR", "CLAUDE_SECURESTORAGE_CONFIG_DIR", "USAGE_COLOR_OUT", "USAGE_COLOR_ERR", "USAGE_RPC_TIMEOUT_SECONDS"]
+const DROPPED = ["NO_COLOR", "DEEPSEEK_API_KEY", "OPENROUTER_API_KEY", "OPENROUTER_MANAGEMENT_API_KEY", "AI_GATEWAY_API_KEY", "VERCEL_TOKEN_PASS_API_KEY", "VERCEL_OIDC_TOKEN", "USAGE_AUTO_GATEWAY", "CLAUDE_CONFIG_DIR", "CLAUDE_SECURESTORAGE_CONFIG_DIR", "USAGE_COLOR_OUT", "USAGE_COLOR_ERR", "USAGE_RPC_TIMEOUT_SECONDS", "USAGE_ROOT"]
 const FUTURE_MS = "7258118400000"
 const FUTURE_ISO = "2200-01-01T00:00:00.000Z"
 const IDLE = "#!/bin/sh\nexit 0\n"
@@ -103,6 +103,22 @@ proc run_with(rig: Rig, argv: List[Str], overlay: Map[Str]) -> Result[xsh_test.R
 
 proc run_usage(rig: Rig, argv: List[Str]) -> Result[xsh_test.Run, Error] {
   run_with(rig, argv, base_overlay(rig))
+}
+
+proc fixture_root(rig: Rig, policy: Str) -> Result[Path, Error] {
+  let root = fp"{rig.root}/fixture-root"
+  fp"{root}/dotfiles/base/.local/bin".mkdir(parents: true)?
+  fp"{root}/tools/policy".mkdir(parents: true)?
+  fp"{root}/{LAUNCHER}".write(fp"{source}/{LAUNCHER}".read_text()?)?
+  let _ = sh_in(rig.root, f"ln -s '{source}/bootstrap' '{root}/bootstrap'")?
+  let _ = sh_in(rig.root, f"ln -s '{source}/tools/usage' '{root}/tools/usage'")?
+  fp"{root}/tools/policy/policy.generated.json".write(policy)?
+  Ok(root)
+}
+
+proc run_root_usage(rig: Rig, root: Path, argv: List[Str]) -> Result[xsh_test.Run, Error] {
+  let overlay = base_overlay(rig)
+  xsh_test.exec(["sh", f"{root}/{LAUNCHER}"] + argv, rig.root, overlay: overlay, drop: unset_names(overlay), limit: 120s)
 }
 
 pure unset_names(overlay: Map[Str]) -> List[Str] {
@@ -248,15 +264,15 @@ proc documented_examples_parse(rig: Rig) -> Result[Unit, Error] {
     xsh_test.expect(result.code == 0 or result.code == 1, f"{line}: exit {result.code}, {result.err}")?
     xsh_test.lacks(line, result.err, "Options:")?
   }
-  xsh_test.same_int("examples seen", seen, NAMES.len() + 1)
+  xsh_test.same_int("examples seen", seen, NAMES.len() + 2)
 }
 
 proc bad_arguments_and_missing_providers_are_reported(rig: Rig) -> Result[Unit, Error] {
-  for argv in [["nonsense"], ["claude", "codex"], ["--bogus"]] {
+  for argv in [["nonsense"], ["claude", "codex"], ["routing", "codex"], ["--bogus"]] {
     let label = argv.join(separator: " ")
     let result = run_usage(rig, argv)?
     xsh_test.same_int(f"{label} exit", result.code, 2)?
-    xsh_test.has(f"{label} help", result.err, "usage: usage [claude|codex|muse|dsh|agy|opencode|openrouter|vercel]")?
+    xsh_test.has(f"{label} help", result.err, "usage: usage [claude|codex|muse|dsh|agy|opencode|openrouter|vercel|routing]")?
     xsh_test.same(f"{label} stdout", result.out, "")?
   }
   let named = run_usage(rig, ["claude"])?
@@ -564,6 +580,58 @@ proc gateway_vault_fallback(rig: Rig) -> Result[Unit, Error] {
   xsh_test.has("explicit missing", explicit.err, "unlock its vault entry")
 }
 
+const ROUTING_POLICY = r"""{"schema_version":1,"harnesses":{"subagent-bridge":true},"tiers":["scout","worker","expert"],"rootRoutes":{"scout":[{"executor":"fx","provider":"opencode-go","model":"deepseek-v4.1-flash","effort":"low","runtimeVersion":"0.0.21"},{"executor":"pi","providerID":"opencode-go","model":"deepseek-v4.1-flash","effort":"low"}],"worker":[],"expert":[{"executor":"codex","model":"gpt-6.1-terra","effort":"high"}]}}"""
+
+proc routing_prints_policy_order(rig: Rig) -> Result[Unit, Error] {
+  let root = fixture_root(rig, ROUTING_POLICY)?
+  let result = run_root_usage(rig, root, ["routing"])?
+  xsh_test.same_int(f"exit ({result.err})", result.code, 0)?
+  xsh_test.same("stdout", result.out, "Subagent Bridge\n  scout  fx opencode-go/deepseek-v4.1-flash (low) -> pi opencode-go/deepseek-v4.1-flash (low)\n  worker disabled\n  expert codex gpt-6.1-terra (high)\n")?
+  xsh_test.same("stderr", result.err, "")?
+  let help = run_root_usage(rig, root, ["routing", "-h"])?
+  xsh_test.same_int(f"routing help exit ({help.err})", help.code, 0)?
+  xsh_test.has("routing help", help.out, "usage routing")?
+  let plain = run_root_usage(rig, root, [])?
+  xsh_test.same_int("no providers exit", plain.code, 1)?
+  xsh_test.same("plain routing", plain.out, result.out)?
+  xsh_test.has("no providers stderr", plain.err, "no supported usage CLI or gateway credentials found")?
+  Ok()
+}
+
+proc default_usage_prints_routing_before_providers(rig: Rig) -> Result[Unit, Error] {
+  let root = fixture_root(rig, ROUTING_POLICY)?
+  muse_stub(rig, "exit 1")?
+  fixture(rig, "muse.last.json", allowance(26))?
+  let result = run_root_usage(rig, root, [])?
+  xsh_test.same_int(f"exit ({result.err})", result.code, 0)?
+  xsh_test.has("routing", result.out, "Subagent Bridge\n")?
+  xsh_test.has("muse", result.out, "Muse Code")?
+  xsh_test.has("routing first", result.out.split("Muse Code")[0], "  expert codex gpt-6.1-terra (high)")?
+  xsh_test.same("stderr", result.err, "")?
+}
+
+proc routing_rejects_broken_policy(rig: Rig) -> Result[Unit, Error] {
+  let root = fixture_root(rig, "{")?
+  let broken = run_root_usage(rig, root, ["routing"])?
+  xsh_test.same_int("broken exit", broken.code, 1)?
+  xsh_test.has("broken message", broken.err, "invalid JSON")?
+  xsh_test.same("broken stdout", broken.out, "")?
+  let policy = fp"{root}/tools/policy/policy.generated.json"
+  policy.remove()?
+  let missing = run_root_usage(rig, root, ["routing"])?
+  xsh_test.same_int("missing exit", missing.code, 1)?
+  xsh_test.has("missing message", missing.err, "cannot read")?
+  policy.write("{\"tiers\":[\"scout\"],\"rootRoutes\":{\"scout\":[{\"executor\":\"fx\",\"model\":\"m\",\"effort\":\"low\"}]}}")?
+  let incomplete = run_root_usage(rig, root, ["routing"])?
+  xsh_test.same_int("incomplete exit", incomplete.code, 1)?
+  xsh_test.has("incomplete message", incomplete.err, "rootRoutes.scout[0] is missing provider")?
+  policy.write("{\"tiers\":[\"scout\"],\"rootRoutes\":{\"scout\":[{\"executor\":\"bogus\",\"model\":\"m\",\"effort\":\"low\"}]}}")?
+  let unknown = run_root_usage(rig, root, ["routing"])?
+  xsh_test.same_int("unknown executor exit", unknown.code, 1)?
+  xsh_test.has("unknown executor message", unknown.err, "rootRoutes.scout[0] has unknown executor bogus")?
+  Ok()
+}
+
 proc run_case(name: Str) -> Result[Unit, Error] {
   let scratch = fs.tempdir()?
   defer { scratch.close()? }
@@ -596,6 +664,9 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "openrouter-spend-and-credits" => openrouter_spend_and_credits(rig)
     "vercel-credits-and-token-pass" => vercel_credits_and_token_pass(rig)
     "gateway-vault-fallback" => gateway_vault_fallback(rig)
+    "routing-prints-policy-order" => routing_prints_policy_order(rig)
+    "default-usage-prints-routing-before-providers" => default_usage_prints_routing_before_providers(rig)
+    "routing-rejects-broken-policy" => routing_rejects_broken_policy(rig)
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
   }
 }
@@ -628,6 +699,9 @@ let cases = if args.len() > 0 { args } else {[
   "openrouter-spend-and-credits",
   "vercel-credits-and-token-pass",
   "gateway-vault-fallback",
+  "routing-prints-policy-order",
+  "default-usage-prints-routing-before-providers",
+  "routing-rejects-broken-policy",
 ]}
 var failures = 0
 for name in cases {

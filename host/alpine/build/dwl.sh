@@ -3,7 +3,7 @@ set -eu
 cd "$(dirname "$0")/.."
 . build/fetch.sh
 version=0.9
-sha=9ba8eed891e096aa4420aa84055e8fc89f7bc85712dc168a6a62238908dd2ff7
+sha=5c2b4394af3a69e9e631dd4d2fe1ad28cceac6a51092af37717efc2bb3939e9d
 source=https://mirror.17166969.xyz/current/dwl-$version.tar.xz
 packages='make pkgconf patch wayland-dev wayland-protocols libinput-dev libxkbcommon-dev wlroots0.20-dev'
 build_inputs=$(mktemp)

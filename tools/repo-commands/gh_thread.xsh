@@ -1,5 +1,7 @@
 ##! Reply to, resolve, or react on a GitHub pull-request review thread or comment, so skills do not retype the GraphQL and REST plumbing (USR-185).
 
+use footer
+
 error GhThreadError = Usage | Command
 
 type Ran = {code: Int, out: Str, err: Str}
@@ -8,6 +10,7 @@ const REACTIONS = ["+1", "-1", "laugh", "hooray", "confused", "heart", "rocket",
 
 const USAGE = """
 usage: gh-thread <command> [args]
+       gh-thread -h | --version
 
   reply THREAD_ID --body TEXT    reply to a review thread (PRRT_...)
   resolve THREAD_ID              resolve a review thread
@@ -49,6 +52,10 @@ proc flag_value(argv: List[Str], flag: Str) -> Result[Str, Error] {
 }
 
 proc dispatch(argv: List[Str]) -> Result[Int, Error] {
+  if argv == ["-h"] or argv == ["--help"] {
+    footer.help(USAGE)
+    return Ok(0)
+  }
   if argv.len() == 0 { return Err(usage("a command is required")) }
   let command = argv[0]
   let rest = argv[1..]

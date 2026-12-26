@@ -7,7 +7,9 @@
     "**/dotfiles/base/.dsh/AGENTS.md",
     "**/dotfiles/base/.fx/AGENTS.md",
     "**/dotfiles/base/.gemini/config/AGENTS.md",
+    "**/dotfiles/base/.grok/AGENTS.md",
     "**/dotfiles/base/.omp/agent/AGENTS.md",
-    "**/dotfiles/base/.pi/agent/AGENTS.md"
+    "**/dotfiles/base/.pi/agent/AGENTS.md",
+    "**/dotfiles/darwin/.config/river-pilot/AGENTS.md"
   ]
 }

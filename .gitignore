@@ -16,8 +16,6 @@ sessions/
 
 node_modules
 
-tools/subagent-bridge/.dev/
-
 # Cargo build output from a run without CARGO_TARGET_DIR under .work/.
 /target/
 /tools/usr-hook/target/

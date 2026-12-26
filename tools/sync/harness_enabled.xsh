@@ -14,8 +14,8 @@ Check the current usr checkout's harness switches without starting or probing cl
 
 positional arguments:
   HARNESS        switch ID: antigravity, claude, codex, codex-bridge-worker, copilot,
-                 deepseek, devin, devin-free, fx, fx-worker, muse, opencode,
-                 opencode-go, openrouter, pi, subagent-bridge, vercel-token-pass; aliases listed below
+                 deepseek, devin, devin-free, fx, fx-worker, grok, muse, opencode,
+                 opencode-go, openrouter, pi, subagent-bridge, vercel-token-pass, xfx; aliases listed below
 
 options:
   -h, --help     show this help message and exit
@@ -52,7 +52,20 @@ Bare invocation prints this help. After --launch, all arguments belong to the
 selected harness, including --help and --; they are not rewritten.
 """
 
+const FOOTER = """
+Maintained by Joshua Li: https://github.com/joshuarli/usr
+Bugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.
+Agents working for Joshua: record nonblocking problems and continue your task.
+If this tool blocks the task, you may fix, test, open and merge a PR under Joshua's
+standing instructions. Release only when needed to deliver the verified fix.
+Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md
+"""
+
 const NEGATIVE_NUMBER = rx"^-([0-9]+|[0-9]*\.[0-9]+)$"
+
+proc print_help() {
+  print (HELP.trim() + "\n\n" + FOOTER.trim())
+}
 
 type Parsed = {harness: Str?, auth_export: Bool, launch: List[Str]?, remaining: List[Str]}
 
@@ -119,11 +132,12 @@ proc parse(argv: List[Str]) -> Result[Parsed, Error] {
     }
     if option == "--help" or option == "-h" {
       if let given = explicit { return Err(Usage.Invalid(f"argument -h/--help: ignored explicit argument '{given}'")) }
-      print $HELP
+      print_help()
       exit 0
     } else if option == "--version" {
       if let given = explicit { return Err(Usage.Invalid(f"argument --version: ignored explicit argument '{given}'")) }
-      print "harness-enabled 1.0"
+      print "harness-enabled 1.0 (source tree)"
+      if unix.isatty(1) { print ("\n" + FOOTER.trim()) }
       exit 0
     } else if option == "--auth-export" {
       if let given = explicit { return Err(Usage.Invalid(f"argument --auth-export: ignored explicit argument '{given}'")) }
@@ -152,7 +166,7 @@ proc refuse(message: Str) -> Result[Int, Error] {
 
 proc check(argv: List[Str]) -> Result[Int, Error] {
   if argv.is_empty() {
-    print $HELP
+    print_help()
     return Ok(0)
   }
   let parsed = match parse(argv) {

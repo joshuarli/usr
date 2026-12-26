@@ -1,12 +1,13 @@
 ##! sync doctor through the XSH executor, checked against recordings on a disposable home, with Python unavailable to the XSH run.
 
+use sync_capabilities
 use sync_inventory
 use sync_locked
+use sync_ownership
 use xsh_prepared as xp
 use xsh_tools_rig as rig
 
 const MODULE = "test_xsh_doctor"
-const FEATURES = ["subagent-bridge", "devin-free", "fx-worker", "codex-bridge-worker"]
 const BRIDGE_TABLE = "[mcp_servers.subagent-bridge]\ncommand = 'x'\n"
 const MAIL_TABLE = "[mcp_servers.agent-mail]\ncommand = 'agent-mail'\n"
 const NOISE = r"^sh: .*/\.config/sh/config\.sh not readable, continuing without shared environment$"
@@ -22,6 +23,7 @@ exec sh "$(dirname -- "$0")/sync.real" "$@"
 """
 const PYTHON_STUB = "#!/bin/sh\necho python-attempted >&2\nexit 99\n"
 const STUB = "#!/bin/sh\nexit 0\n"
+const MUSL_LDD = "#!/bin/sh\necho 'musl libc (x86_64)' >&2\nexit 1\n"
 const VALIDATOR = r"""#!/bin/sh
 [ "$1" = "@CONFIG@" ] || exit 9
 echo "$1: checked"
@@ -46,6 +48,8 @@ const REGISTERED = "XshDoctorTests.test_registered_bridge_is_configured_and_a_di
 const CORE = "XshDoctorTests.test_core_follows_the_pi_switch"
 const TABLES = "XshDoctorTests.test_codex_configuration_tables"
 const CODEX_LAUNCHER = "XshDoctorTests.test_codex_bridge_needs_its_launcher"
+const GROK = "XshDoctorTests.test_grok_isolation_reads_the_configured_values"
+const RIVER = "XshDoctorTests.test_river_settings_and_daemon_shell_are_checked"
 const MAIL = "XshDoctorTests.test_mail_registered_and_unregistered"
 const OPENCODE = "XshDoctorTests.test_opencode_bridge_registered_and_absent"
 const CAPABILITIES = "XshDoctorTests.test_capability_warnings_and_unreadable_inventories"
@@ -55,6 +59,7 @@ const HOMEBREW = "XshDoctorTests.test_homebrew_and_the_posix_shell_selection"
 const ALPINE = "XshDoctorTests.test_alpine_dns_reads_the_host_root_not_the_real_etc"
 const CORRUPT_CACHE = "XshDoctorTests.test_a_corrupted_cached_tool_payload_is_reported_repaired_and_current"
 const DOCKER_CONTEXT = "XshDoctorTests.test_docker_context_divergence_is_reported"
+const GITHUB_LOGIN = "XshDoctorTests.test_a_broken_github_login_is_listed_as_signed_out"
 
 type Seen = {stdout: List[Str], stderr: List[Str], passed: Bool, quiet_stderr: List[Str]?}
 
@@ -96,7 +101,7 @@ proc harness_names(c: xp.Case) -> Result[List[Str], Error] {
 proc only(c: xp.Case, changes: Map[Bool]) -> Result[Unit, Error] {
   var found: Map[Bool] = {}
   for name in harness_names(c)? { found = found.set(name, true) }
-  found = found.set("subagent-bridge", false)
+  found = found.set("subagent-bridge", false).set("grok", false)
   for pair in changes { found = found.set(pair.key, pair.value) }
   rig.switch(c, found)
 }
@@ -106,8 +111,9 @@ proc start(c: xp.Case) -> Result[Unit, Error] {
   fp"{c.root}/sync".rename(to: fp"{c.root}/sync.real")?
   rig.script(c, "sync", FAKE_SYNC)?
   rig.script(c, "python-stub/python3", PYTHON_STUB)?
+  if !darwin()? { rig.script(c, "bin/ldd", MUSL_LDD)? }
   git(c, ["init", "-q", c.root.display()])?
-  switch(c, {"subagent-bridge": false})
+  switch(c, {"subagent-bridge": false, grok: false})
 }
 
 proc setenv(c: xp.Case, name: Str, value: Str) -> Result[Unit, Error] {
@@ -117,7 +123,15 @@ proc setenv(c: xp.Case, name: Str, value: Str) -> Result[Unit, Error] {
 proc stub(c: xp.Case, names: List[Str]) -> Result[Unit, Error] {
   fp"{c.root}/home/.local/bin".mkdir(parents: true)?
   for name in names { rig.script(c, f"home/.local/bin/{name}", STUB)? }
+  if "omp" in names { record_omp(c)? }
   Ok()
+}
+
+## Records the omp stub as sync's own: the plan refuses to replace an omp launcher sync did not record.
+proc record_omp(c: xp.Case) -> Result[Unit, Error] {
+  let record = fp"{c.root}/home/.local/state/sync/dl-owned"
+  record.parent().mkdir(parents: true)?
+  sync_ownership.merge(record, [sync_locked.owned("F", fp"{c.root}/home/.local/bin/omp")], [])
 }
 
 proc words(text: Str) -> List[Str] {
@@ -161,7 +175,7 @@ proc healthy(c: xp.Case) -> Result[Unit, Error] {
 
 proc policy(c: xp.Case, marks: Map[Str] = {}) -> Result[Unit, Error] {
   var names: List[Str] = []
-  for name in harness_names(c)? { if name not in FEATURES { names = names.push(name) } }
+  for name in harness_names(c)? { if name not in sync_capabilities.FEATURE_SWITCHES { names = names.push(name) } }
   var capabilities: List[Any] = []
   let kinds: List[Str] = ["resume", "fork"]
   for kind in kinds {
@@ -573,6 +587,50 @@ proc codex_bridge_needs_its_launcher(c: xp.Case) -> Result[Unit, Error] {
   xp.lacks("launcher", present.out, "Codex MCP bridge launcher")
 }
 
+proc grok_isolation_reads_the_configured_values(c: xp.Case) -> Result[Unit, Error] {
+  start(c)?
+  switch(c, {grok: true})?
+  let tracked = fp"{xp.repository()?}/dotfiles/base/.grok/config.toml".read_text()?
+  let _ = put(c, "home/.grok/config.toml", tracked)?
+  says("tracked", doctor(c)?, "ok: Grok compatibility cells are off")?
+  for changed in [tracked.replace("hooks = false", with: "hooks = true"), tracked.replace("auto_update = false", with: "auto_update = true"), "# auto_update = false\n"] {
+    let _ = put(c, "home/.grok/config.toml", changed)?
+    says("changed", doctor(c)?, "problem: Grok compatibility cells")?
+  }
+  switch(c, {grok: false})?
+  xp.lacks("grok off", doctor(c)?.out, "Grok")
+}
+
+proc river_settings_and_daemon_shell_are_checked(c: xp.Case) -> Result[Unit, Error] {
+  start(c)?
+  xp.lacks("no River", doctor(c)?.out, "River Pilot")?
+  let settings = "home/.config/river-pilot/config.toml"
+  let agent = "home/Library/LaunchAgents/ai.river.pilot.daemon.plist"
+  let pinned = "defaultModel = \"river/deepseek-ai/DeepSeek-V4.1-Flash-1214\"\ndefaultEffort = \"max\"\nupdateChannel = \"main\"\n\n[review]\nmodel = \"river/deepseek-ai/DeepSeek-V4.1-Flash-1214\"\n\n[worktrees]\nlocation = \"managed\"\n\n[models.\"river/deepseek-ai/DeepSeek-V4.1-Flash-1214\"]\ncontextWindows = [1000000, 200000]\n"
+  let narrow = "<key>EnvironmentVariables</key>\n<dict>\n\t<key>PATH</key>\n\t<string>/bin</string>\n"
+  let environment = narrow.replace("/bin", with: f"/bin:{c.root}/home/.local/bin")
+  let shell = "\t<key>SHELL</key>\n\t<string>/bin/zsh</string>\n</dict>\n"
+  let _ = put(c, settings, pinned)?
+  let _ = put(c, agent, environment + shell)?
+  let matching = doctor(c)?
+  says("matching", matching, "ok: River Pilot model, effort and worktree settings match")?
+  says("shell", matching, "ok: River Pilot daemon runs commands through zsh")?
+  says("tools directory", matching, "ok: River Pilot daemon PATH has ~/.local/bin")?
+  let _ = put(c, agent, narrow + shell)?
+  let unreachable = doctor(c)?
+  says("no tools directory", unreachable, f"problem: River Pilot daemon PATH lacks {c.root}/home/.local/bin, so its search tool cannot find rg; run: plutil -replace EnvironmentVariables.PATH -string \"/bin:{c.root}/home/.local/bin\"")?
+  says("shell without tools directory", unreachable, "ok: River Pilot daemon runs commands through zsh")?
+  let _ = put(c, settings, pinned.replace("1000000, 200000", with: "200000, 1000000"))?
+  says("window order", doctor(c)?, "problem: River Pilot config.toml differs in models.river/deepseek-ai/DeepSeek-V4.1-Flash-1214.contextWindows; run:")?
+  let _ = put(c, settings, pinned.replace("\"max\"", with: "\"xhigh\"").replace("[review]", with: "[other]"))?
+  let _ = put(c, agent, environment + "</dict>\n")?
+  let drifted = doctor(c)?
+  says("drifted", drifted, "problem: River Pilot config.toml differs in defaultEffort, review.model; run:")?
+  says("no shell", drifted, "problem: River Pilot daemon has no SHELL=/bin/zsh")?
+  let _ = put(c, settings, "not toml [")?
+  says("unreadable", doctor(c)?, "problem: River Pilot config.toml differs in defaultEffort, defaultModel, models.river/deepseek-ai/DeepSeek-V4.1-Flash-1214.contextWindows, review.model, worktrees.location")
+}
+
 proc mail_registered_and_unregistered(c: xp.Case) -> Result[Unit, Error] {
   start(c)?
   switch(c, {pi: false, codex: false, claude: true})?
@@ -662,7 +720,8 @@ proc symlinked_configuration_skills_and_owned_directories_are_followed(c: xp.Cas
   fp"{c.root}/home/.codex/config.toml".symlink(to: put(c, "codex-config.toml", MAIL_TABLE)?)?
   let linked = fp"{c.root}/home/linked-dir"
   linked.symlink(to: fp"{c.root}/dotfiles")?
-  let _ = put(c, "home/.local/state/sync/dl-owned", f"D\t{linked}\n")?
+  let recorded = fp"{c.root}/home/.local/state/sync/dl-owned".read_text()?
+  let _ = put(c, "home/.local/state/sync/dl-owned", recorded + f"D\t{linked}\n")?
   let ran = compare(c)?
   says("skills", ran, "ok: shared agent skills are available or not declared")?
   says("codex", ran, "ok: Codex agent-mail MCP server is configured")?
@@ -796,13 +855,24 @@ proc docker_context_divergence_is_reported(c: xp.Case) -> Result[Unit, Error] {
   xp.lacks("absent quiet", absent.out, "currentContext")
 }
 
+proc a_broken_github_login_is_listed_as_signed_out(c: xp.Case) -> Result[Unit, Error] {
+  start(c)?
+  healthy(c)?
+  let signed_in = doctor(c)?
+  xp.lacks("signed in", signed_in.out, "auth:github")?
+  rig.script(c, "home/.local/bin/gh", "#!/bin/sh\n[ \"$*\" != 'auth status --hostname github.com' ] || exit 1\nexit 0\n")?
+  let broken = doctor(c)?
+  xp.expect(rx"auth:github +not signed in — gh auth login".matches(broken.out), f"signed out: {broken.out}")?
+  xp.same_int("advisory", broken.code, signed_in.code)
+}
+
 proc cases() -> Result[List[Str], Error] {
   let found = [HEALTHY, DEFAULT_HOME, LINK_PLAN, PLAN_COUNTS, OWNED, BLOCKERS, DRIFTED, INTENTS, VERSIONS, LAUNCHERS, GLUON, UNREADABLE, SWITCHES, REGISTERED, CORE,
                TABLES, CODEX_LAUNCHER, MAIL, OPENCODE, CAPABILITIES, INSTRUCTIONS, SYMLINKED, HOMEBREW, CORRUPT_CACHE, DOCKER_CONTEXT]
   Ok(if darwin()? { found } else { found + [ALPINE] })
 }
 
-const REPLAY_CASES = [CORRUPTED]
+const REPLAY_CASES = [CORRUPTED, GITHUB_LOGIN, GROK, RIVER]
 
 proc dispatch(c: xp.Case) -> Result[Unit, Error] {
   match c.name {
@@ -824,6 +894,8 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "XshDoctorTests.test_core_follows_the_pi_switch" => core_follows_the_pi_switch(c)
     "XshDoctorTests.test_codex_configuration_tables" => codex_configuration_tables(c)
     "XshDoctorTests.test_codex_bridge_needs_its_launcher" => codex_bridge_needs_its_launcher(c)
+    "XshDoctorTests.test_grok_isolation_reads_the_configured_values" => grok_isolation_reads_the_configured_values(c)
+    "XshDoctorTests.test_river_settings_and_daemon_shell_are_checked" => river_settings_and_daemon_shell_are_checked(c)
     "XshDoctorTests.test_mail_registered_and_unregistered" => mail_registered_and_unregistered(c)
     "XshDoctorTests.test_opencode_bridge_registered_and_absent" => opencode_bridge_registered_and_absent(c)
     "XshDoctorTests.test_capability_warnings_and_unreadable_inventories" => capability_warnings_and_unreadable_inventories(c)
@@ -833,6 +905,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "XshDoctorTests.test_alpine_dns_reads_the_host_root_not_the_real_etc" => alpine_dns_reads_the_host_root_not_the_real_etc(c)
     "XshDoctorTests.test_a_corrupted_cached_tool_payload_is_reported_repaired_and_current" => a_corrupted_cached_tool_payload_is_reported_repaired_and_current(c)
     "XshDoctorTests.test_docker_context_divergence_is_reported" => docker_context_divergence_is_reported(c)
+    "XshDoctorTests.test_a_broken_github_login_is_listed_as_signed_out" => a_broken_github_login_is_listed_as_signed_out(c)
     else => xp.fail(f"unknown case: {c.name}")
   }
 }

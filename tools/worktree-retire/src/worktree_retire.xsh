@@ -1,14 +1,17 @@
 ##! Remove a lane worktree under .work/wt only when its work is safely integrated.
 
+use stdlib.git
+
 ## Raised when a worktree is kept; the message is the reason printed on standard error.
 export error Retire = Kept
 
 type Run = {code: Int, out: Str, err: Str}
-type Entry = Map[Str]
-type Lane = {primary: Path, entry: Entry}
+type Lane = {primary: Path, entry: git.Worktree}
 type Proof = {ref: Str, oid: Str}
 type Submodule = {checkout: Path, common: Path}
 type Submodules = {found: List[Submodule], ignored: List[Str]}
+# https://bford.info/cachedir/: a directory whose CACHEDIR.TAG starts with this holds only regenerable data.
+const CACHE_SIGNATURE = "Signature: 8a477f597d28d172789f06886806bc55"
 type Gitdirs = {gitdir: Path, common: Path}
 type Verdict = {kind: Str?, into: Str, rev: Str}
 
@@ -85,32 +88,11 @@ proc soft_resolve(lane_path: Path) -> Path {
   }
 }
 
-proc worktree_entries(cwd: Path) -> Result[List[Entry], Error] {
-  let listing = git_out(cwd, ["worktree", "list", "--porcelain", "-z"])?
-  var entries: List[Entry] = []
-  for block in listing.split("\0\0") {
-    if block == "" { continue }
-    var entry: Entry = {}
-    for field in block.split("\0") {
-      if field == "" { continue }
-      let space = field.find(" ")
-      if space == null {
-        entry[field] = ""
-      } else {
-        let at = space ?? 0
-        entry[field.byte_slice(0, at)] = field.byte_slice(at + 1)
-      }
-    }
-    entries += [entry]
-  }
-  Ok(entries)
-}
-
 proc registered_lane(lane_path: Path, caller: Path) -> Result[Lane, Error] {
   if under(caller, lane_path) { return Err(keep(f"refusing {lane_path}: current directory is inside the worktree")) }
-  let entries = worktree_entries(lane_path)?
-  if entries.len() == 0 or "bare" in entries[0] { return Err(keep(f"refusing {lane_path}: repository has no primary checkout")) }
-  let primary = soft_resolve(Path(entries[0].get("worktree") ?? ""))
+  let entries = git.worktrees(lane_path)?
+  if entries.len() == 0 or entries[0].bare { return Err(keep(f"refusing {lane_path}: repository has no primary checkout")) }
+  let primary = soft_resolve(entries[0].path)
   if same_path(lane_path, primary) { return Err(keep(f"refusing {lane_path}: primary checkout")) }
   let common = Path(chomp(git_out(lane_path, ["rev-parse", "--path-format=absolute", "--git-common-dir"])?))
   if !same_path(soft_resolve(common), fp"{primary}/.git") {
@@ -122,7 +104,7 @@ proc registered_lane(lane_path: Path, caller: Path) -> Result[Lane, Error] {
   let top = chomp(git_out(lane_path, ["rev-parse", "--show-toplevel"])?)
   if !same_path(Path(top), lane_path) { return Err(keep(f"refusing {lane_path}: expected the Git worktree root")) }
   for entry in entries[1..] {
-    if (entry.get("worktree") ?? "") == lane_path.display() and "prunable" not in entry and "HEAD" in entry {
+    if entry.path == lane_path and entry.prunable == null and entry.head != null {
       return Ok(Lane(primary: primary, entry: entry))
     }
   }
@@ -246,9 +228,25 @@ proc review_needed(lane_path: Path, ignored: List[Str]) -> Result[List[Str], Err
   Ok([name for name in ignored if name != ".work/"])
 }
 
+proc tagged_cache(directory: Path) -> Bool {
+  let tag = fp"{directory}/CACHEDIR.TAG"
+  match stat_kind(tag, false) {
+    Ok(kind) => {
+      if kind != "file" { return false }
+      match tag.read_text() {
+        Ok(text) => text.starts_with(CACHE_SIGNATURE)
+        Err(_) => false
+      }
+    }
+    Err(_) => false
+  }
+}
+
+# .work/ stays listed even when tagged: review_needed decides, because it can hold worktrees.
 proc ignored_paths(cwd: Path) -> Result[List[Str], Error] {
   let listing = git_out(cwd, ["status", "--porcelain", "--ignored=matching", "--untracked-files=all"])?
-  Ok([line.byte_slice(3) for line in listing.lines() if line.starts_with("!! ")])
+  let ignored = [line.byte_slice(3) for line in listing.lines() if line.starts_with("!! ")]
+  Ok([name for name in ignored if name == ".work/" or !name.ends_with("/") or !tagged_cache(fp"{cwd}/{name}")])
 }
 
 proc collect_submodule_worktrees(lane_path: Path) -> Result[Submodules, Error] {
@@ -266,10 +264,10 @@ proc collect_submodule_worktrees(lane_path: Path) -> Result[Submodules, Error] {
       return Err(keep(f"kept {lane_path}: submodule {rel} contains nested modules at {dirs.gitdir}/modules; removing the lane could destroy that repository"))
     }
     let resolved = soft_resolve(sub)
-    var matched: Entry? = null
-    for entry in worktree_entries(dirs.common)? {
-      if "prunable" in entry or "HEAD" not in entry { continue }
-      if same_path(soft_resolve(Path(entry.get("worktree") ?? "")), resolved) {
+    var matched: git.Worktree? = null
+    for entry in git.worktrees(dirs.common)? {
+      if entry.prunable != null or entry.head == null { continue }
+      if same_path(soft_resolve(entry.path), resolved) {
         matched = entry
         break
       }
@@ -277,7 +275,7 @@ proc collect_submodule_worktrees(lane_path: Path) -> Result[Submodules, Error] {
     guard let match_entry = matched else {
       return Err(keep(f"kept {lane_path}: submodule {rel} worktree at {sub} is not a registered linked worktree"))
     }
-    if "locked" in match_entry { return Err(keep(f"kept {lane_path}: submodule {rel} worktree is locked")) }
+    if match_entry.locked != null { return Err(keep(f"kept {lane_path}: submodule {rel} worktree is locked")) }
     if git_out(sub, ["status", "--porcelain", "--untracked-files=all"])?.trim() != "" {
       return Err(keep(f"kept {lane_path}: submodule {rel} has uncommitted or untracked files"))
     }
@@ -290,8 +288,8 @@ proc collect_submodule_worktrees(lane_path: Path) -> Result[Submodules, Error] {
         return Err(keep(f"kept {lane_path}: submodule {rel} contains nested submodule {nested[1]}; refusing"))
       }
     }
-    let head = match_entry.get("HEAD") ?? ""
-    let branch = match_entry.get("branch") ?? ""
+    let head = match_entry.head ?? ""
+    let branch = match_entry.branch ?? ""
     if branch == "" and !submodule_survives(dirs.common, head)? {
       return Err(keep(f"kept {lane_path}: submodule {rel} detached HEAD {head[0..12]} has no surviving branch, tag or remote-tracking ref"))
     }
@@ -319,10 +317,10 @@ proc surviving_ref(primary: Path, revision: Str, branch: Str) -> Result[Proof?, 
 
 proc survives_removal(primary: Path, lane_path: Path, revision: Str, branch: Str) -> Result[Bool, Error] {
   if surviving_ref(primary, revision, branch)? != null { return Ok(true) }
-  for entry in worktree_entries(primary)? {
-    let where = entry.get("worktree") ?? ""
-    if where == lane_path.display() or "prunable" in entry or "HEAD" not in entry or "detached" not in entry { continue }
-    if followed_dir(Path(where)) and is_ancestor(primary, revision, entry.get("HEAD") ?? "")? { return Ok(true) }
+  for entry in git.worktrees(primary)? {
+    if entry.path == lane_path or entry.prunable != null or !entry.detached { continue }
+    guard let head = entry.head else { continue }
+    if followed_dir(entry.path) and is_ancestor(primary, revision, head)? { return Ok(true) }
   }
   Ok(false)
 }
@@ -396,8 +394,8 @@ proc integrated(lane_path: Path, head: Str, into: Str) -> Result[Str?, Error] {
 proc delete_branch(primary: Path, lane_path: Path, branch: Str, head: Str, into: Str, dry_run: Bool) -> Result[Str, Error] {
   let name = drop_prefix(branch, "refs/heads/")
   let kept = if dry_run { "would keep" } else { "kept" }
-  for entry in worktree_entries(primary)? {
-    if (entry.get("branch") ?? "") == branch and (entry.get("worktree") ?? "") != lane_path.display() {
+  for entry in git.worktrees(primary)? {
+    if entry.branch == branch and entry.path != lane_path {
       return Ok(f"{kept} branch {name} (checked out in another worktree)")
     }
   }
@@ -478,11 +476,11 @@ proc half_removed_primary(lane_path: Path) -> Result[Path?, Error] {
   guard let gitdir = leftover_gitdir(lane_path)? else { return Ok(null) }
   let resolved = soft_resolve(primary)
   if !same_path(gitdir.parent(), fp"{resolved}/.git/worktrees") or followed_exists(gitdir) { return Ok(null) }
-  let entries = worktree_entries(primary)?
-  if entries.len() == 0 or "bare" in entries[0] { return Ok(null) }
-  if !same_path(soft_resolve(Path(entries[0].get("worktree") ?? "")), resolved) { return Ok(null) }
+  let entries = git.worktrees(primary)?
+  if entries.len() == 0 or entries[0].bare { return Ok(null) }
+  if !same_path(soft_resolve(entries[0].path), resolved) { return Ok(null) }
   for entry in entries {
-    if same_path(soft_resolve(Path(entry.get("worktree") ?? "")), lane_path) { return Ok(null) }
+    if same_path(soft_resolve(entry.path), lane_path) { return Ok(null) }
   }
   Ok(primary)
 }
@@ -520,14 +518,14 @@ export proc retire_lane(request: Str, into: Str?, discard_ignored: Bool, dry_run
   let lane = registered_lane(lane_path, caller)?
   let primary = lane.primary
   let entry = lane.entry
-  if "locked" in entry { return Err(keep(f"kept {lane_path}: worktree is locked")) }
+  if entry.locked != null { return Err(keep(f"kept {lane_path}: worktree is locked")) }
   let submodules = collect_submodule_worktrees(lane_path)?
   if git_out(lane_path, ["status", "--porcelain", "--untracked-files=all"])?.trim() != "" {
     return Err(keep(f"kept {lane_path}: uncommitted or untracked files"))
   }
   let ignored = review_needed(lane_path, ignored_paths(lane_path)?)?
-  let head = entry.get("HEAD") ?? ""
-  let branch = entry.get("branch") ?? ""
+  let head = entry.head ?? ""
+  let branch = entry.branch ?? ""
   let detached_keep = f"kept {lane_path}: detached HEAD {head[0..12]} has no surviving branch, tag or remote-tracking ref"
   let orphaned_detached = branch == "" and surviving_ref(primary, head, branch)? == null
   if into == null and orphaned_detached { return Err(keep(detached_keep)) }

@@ -1,0 +1,65 @@
+{
+  "schema": "session.observe/v1",
+  "version": 1,
+  "session": {
+    "id": "18293a4b5c6d7e8f90a1b2c3d4e5f607",
+    "store_root": "/home/me/.fx",
+    "provenance": "legacy",
+    "workspace": {
+      "cwd": "/repo",
+      "worktree": null
+    },
+    "lineage": {
+      "parent_id": null,
+      "relation": null,
+      "resumed_from": null
+    },
+    "producer": {
+      "harness": "xfx",
+      "version": "0.0.21"
+    },
+    "created_at": 1798300800000,
+    "updated_at": 1798300810000
+  },
+  "entries": [
+    {
+      "turn_id": 1,
+      "status": null,
+      "role": "user",
+      "kind": "message",
+      "text": "Legacy history",
+      "text_digest": null,
+      "truncated": false,
+      "timestamp": 1798300801000,
+      "committed": true,
+      "origin": "model",
+      "tool": null,
+      "call_id": null
+    }
+  ],
+  "usage": [
+    {
+      "request_id": "legacy-req",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "effort": "high",
+      "purpose": "primary",
+      "turn_id": 1,
+      "timestamp": 1798300802000,
+      "input_tokens": 70,
+      "output_tokens": 8,
+      "reasoning_tokens": null,
+      "cache_read_tokens": 250,
+      "cache_write_tokens": 30,
+      "cache_epoch": null,
+      "status": "completed",
+      "unknown": [
+        "reasoning_tokens"
+      ]
+    }
+  ],
+  "tool_calls": [],
+  "skills": [],
+  "lifecycle": [],
+  "xd": [],
+  "xd_error": null
+}

@@ -5,6 +5,7 @@ use sync_capabilities
 use sync_host
 use sync_inventory
 use sync_locked
+use sync_net
 use sync_ownership
 use sync_uninstall
 
@@ -16,6 +17,10 @@ const UNBOUND_DIRECTORIES = ["/usr/local/sbin", "/usr/local/bin", "/usr/sbin", "
 ## What doctor inspects: the checkout, the link target, the ownership record, the host platform, the harness switches, and the helper environments sync already builds.
 export type Context = {root: Path, target: Path, owned: Path, platform: Str, triple: Str, switches: Map[Bool], worker: sync_bridges.WorkerEnv,
                        mail: sync_bridges.MailEnv, opencode: sync_bridges.OpencodeEnv}
+
+# River rewrites config.toml itself, so sync checks these keys instead of owning the file; the text is also the patch that restores them.
+const RIVER_PATCH = "{\"defaultModel\":\"river/deepseek-ai/DeepSeek-V4.1-Flash-1214\",\"defaultEffort\":\"max\",\"review\":{\"model\":\"river/deepseek-ai/DeepSeek-V4.1-Flash-1214\"},\"worktrees\":{\"location\":\"managed\"},\"models\":{\"river/deepseek-ai/DeepSeek-V4.1-Flash-1214\":{\"contextWindows\":[1000000,200000]}}}"
+const RIVER_CLI = "'/Applications/River Pilot.app/Contents/MacOS/river-pilot' cli"
 
 type Log = {out: List[Str], err: List[Str], issues: Int, shown: Int}
 
@@ -221,8 +226,18 @@ proc proofs_row(ctx: Context, log: Log) -> Result[Log, Error] {
   Ok(next)
 }
 
+proc alpine_programs_section(ctx: Context, log: Log) -> Result[Log, Error] {
+  let host = sync_inventory.host(ctx.platform, ctx.triple.split("-")[0], ctx.target)?
+  let tools = sync_inventory.default_tools(host, fp"{ctx.root}/host/alpine/tools-server.txt", ctx.switches)?
+  let absent = [program for program in sync_inventory.alpine_programs(tools) if !(process.which(program[0]) is Ok(_))]
+  if absent.len() == 0 { return Ok(ok(log, "the programs Alpine provides for this CPU are installed")) }
+  let packages = [program[1] for program in absent].join(separator: " ")
+  Ok(problem(log, f"programs Alpine provides for this CPU are missing: apk add {packages}"))
+}
+
 proc tools_section(ctx: Context, log: Log, scratch: Path) -> Result[Log, Error] {
   var next = say(log, "default tools:")
+  if sync_net.portable()? { return alpine_programs_section(ctx, next) }
   let listed = sync_command(ctx, ["list"], {}, scratch, "tools", false)?
   if listed.code != 0 {
     return Ok(dump(problem(next, "could not read sync default tools"), listed.err))
@@ -331,6 +346,72 @@ proc codex_section(ctx: Context, log: Log) -> Result[Log, Error] {
   }
 }
 
+type GrokCli = {auto_update: Bool}
+type GrokConfig = {cli: GrokCli, compat: Map[Map[Bool]]}
+
+proc grok_isolated(config: Path) -> Bool {
+  guard let found = try { toml.read(config)?.require(GrokConfig)? } else { return false }
+  let cells = [value for table in found.compat.values() for value in table.values()]
+  !found.cli.auto_update and found.compat.keys() == ["claude", "codex", "cursor"] and true not in cells
+}
+
+proc grok_section(ctx: Context, log: Log) -> Result[Log, Error] {
+  return Ok(log) when !enabled(ctx, "grok")
+  let config = fp"{ctx.target}/.grok/config.toml"
+  var next = log
+  next = if !is_file(config) {
+    problem(next, "Grok config.toml is missing; run sync links with the grok switch on")
+  } else if !grok_isolated(config) {
+    problem(next, "Grok compatibility cells or auto-update opt-out are missing from config.toml; other harnesses' configuration may be discovered")
+  } else {
+    ok(next, "Grok compatibility cells are off and auto-update is disabled in config.toml")
+  }
+  if !executable(fp"{ctx.target}/.local/bin/grok") {
+    next = problem(next, "Grok launcher is missing or not executable; run sync tools grok")
+  }
+  Ok(next)
+}
+
+pure river_drift(wanted: Map[Any], found: Any, prefix: Str) -> List[Str] {
+  collect {
+    for key in wanted.keys() {
+      let want = wanted[key]
+      let have = if found is Map[Any] { found.get(key) ?? null } else { null }
+      if want is Map[Any] {
+        yield @river_drift(want, have, f"{prefix}{key}.")
+      } else if have != want {
+        yield prefix + key
+      }
+    }
+  }
+}
+
+proc river_section(ctx: Context, log: Log) -> Result[Log, Error] {
+  let config = fp"{ctx.target}/.config/river-pilot/config.toml"
+  let agent = fp"{ctx.target}/Library/LaunchAgents/ai.river.pilot.daemon.plist"
+  return Ok(log) when !is_file(config) and !is_file(agent)
+  let found: Any = match toml.read(config) {
+    Ok(read) => read
+    Err(_) => null
+  }
+  let drifted = river_drift(json.decode(RIVER_PATCH)?.require(Map[Any])?, found, "")
+  let next = if drifted == [] { ok(log, "River Pilot model, effort and worktree settings match") } else {
+    problem(log, f"River Pilot config.toml differs in {drifted.join(", ")}; run: {RIVER_CLI} act set_config patch:='{RIVER_PATCH}'")
+  }
+  let environment = if is_file(agent) { agent.read_text()? } else { "" }
+  let tools = f"{ctx.target}/.local/bin"
+  let found_path = rx"<key>PATH</key>\s*<string>([^<]*)</string>".captures(environment)
+  let directories = if found_path.len() == 2 { found_path[1].split(":") } else { UNBOUND_DIRECTORIES }
+  let reachable = if tools in directories { ok(next, "River Pilot daemon PATH has ~/.local/bin") } else {
+    problem(next, f"River Pilot daemon PATH lacks {tools}, so its search tool cannot find rg; run: plutil -replace EnvironmentVariables.PATH -string \"{(directories + [tools]).join(":")}\" {agent}, then reload the ai.river.pilot.daemon LaunchAgent")
+  }
+  Ok(if rx"<key>SHELL</key>\s*<string>/bin/zsh</string>".matches(environment) {
+    ok(reachable, "River Pilot daemon runs commands through zsh")
+  } else {
+    problem(reachable, f"River Pilot daemon has no SHELL=/bin/zsh, so its commands cannot load the login PATH; run: plutil -replace EnvironmentVariables.SHELL -string /bin/zsh {agent}, then reload the ai.river.pilot.daemon LaunchAgent")
+  })
+}
+
 proc mail_section(ctx: Context, log: Log) -> Result[Log, Error] {
   let any = enabled(ctx, "codex") or enabled(ctx, "claude") or enabled(ctx, "opencode") or enabled(ctx, "pi")
   return Ok(log) when !any
@@ -365,11 +446,14 @@ proc capability_section(ctx: Context, log: Log) -> Result[Log, Error] {
 }
 
 proc agent_section(ctx: Context, log: Log) -> Result[Log, Error] {
+  if sync_net.portable()? { return Ok(ok(log, "agent configuration is skipped: no agent runs on this CPU")) }
   var next = say(log, "agent configuration:")
   if is_file(fp"{ctx.root}/tools/sync/bridge_worker.xsh") and bridge_wanted(ctx, "claude") {
     next = worker_section(ctx, next, "Claude", true)?
   }
   next = codex_section(ctx, next)?
+  next = grok_section(ctx, next)?
+  next = river_section(ctx, next)?
   next = mail_section(ctx, next)?
   if is_file(fp"{ctx.root}/tools/sync/bridge_worker.xsh") and bridge_wanted(ctx, "pi") {
     next = worker_section(ctx, next, "Pi", false)?
@@ -464,13 +548,6 @@ proc alpine_section(log: Log, scratch: Path, quiet: Bool) -> Result[Log, Error] 
   Ok(if ran.code == 0 { ok(next, "Unbound configuration parses") } else { dump(problem(next, "Unbound configuration fails validation"), ran.out) })
 }
 
-proc laputa_section(ctx: Context, log: Log) -> Result[Log, Error] {
-  return Ok(log) when sync_inventory.os_id()? != "laputa"
-  let next = say(log, "Laputa generation:")
-  let missing = sync_host.laputa_optional_missing(sync_host.Context(root: ctx.root, home: ctx.target, ownership: ctx.owned, platform: ctx.platform, progress_stderr: false))?
-  Ok(if missing.is_empty() { ok(next, "the optional commands are present") } else { warn(next, f"the generation lacks optional commands: {missing.join(", ")}") })
-}
-
 proc inspect(ctx: Context, scratch: Path, quiet: Bool) -> Result[Log, Error] {
   var log = Log(out: [], err: [], issues: 0, shown: 0)
   log = show(links_section(ctx, log, scratch)?, quiet)
@@ -483,7 +560,6 @@ proc inspect(ctx: Context, scratch: Path, quiet: Bool) -> Result[Log, Error] {
     log = macos_section(ctx, log, scratch, quiet)?
   } else {
     log = alpine_section(log, scratch, quiet)?
-    log = show(laputa_section(ctx, log)?, quiet)
   }
   log = show(log, quiet)
   if log.issues == 0 {

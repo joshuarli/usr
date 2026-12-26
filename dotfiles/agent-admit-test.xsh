@@ -296,6 +296,49 @@ proc each_leaf_reserves_a_lane_of_the_tree(rig: Rig) -> Result[Unit, Error] {
   Ok()
 }
 
+proc recorded(rig: Rig, count: Int) -> Result[List[List[Str]], Error] {
+  let log = fp"{rig.root}/.local/state/agent-admit/jobs.tsv"
+  let deadline = time.monotonic()? + 8000000000
+  while time.monotonic()? < deadline and (!log.exists()? or log.read_text()?.lines().len() < count) { time.sleep(50ms)? }
+  let lines = log.read_text()?.lines()
+  xsh_test.same_int("recorded jobs", lines.len(), count)?
+  Ok([line.split("\t") for line in lines])
+}
+
+proc each_job_leaves_one_line_without_its_command(rig: Rig) -> Result[Unit, Error] {
+  let leaf = fp"{rig.tree}/bench/probe"
+  leaf.mkdir(parents: true)?
+  fp"{leaf}/memory.peak".write("4096\n")?
+  fp"{leaf}/io.stat".write("7:0 rbytes=9 wbytes=9 rios=1\n259:0 rbytes=10 wbytes=5000000000 rios=1 dbytes=3\n8:0 rbytes=1 wbytes=2\n")?
+  let job = ["--class", "bench", "--name", "probe", "--memory-max", "1M", "--", "/bin/sh", "-c", "exit 9", "secret"]
+  let waited = admit(rig, with_env(rig.scene, xsh_test.single("ADMIT_TEST_REFUSE", "1")), ["--wait", "30s"] + job)?
+  xsh_test.same_int(waited.err, waited.code, 9)?
+  let first = recorded(rig, 1)?[0]
+  same_list("a waiting job", first[1..5], ["bench", "probe", "1048576", "1048576"])?
+  xsh_test.expect(first[5] as Int >= 1, f"seconds waited: {first[5]}")?
+  same_list("its peak, status and disk traffic", first[7..], ["4096", "9", "11", "5000000002"])?
+  fp"{leaf}/io.stat".remove()?
+  let direct = admit(rig, rig.scene, job)?
+  xsh_test.same_int(direct.err, direct.code, 9)?
+  same_list("a job that replaces the launcher", recorded(rig, 2)?[1][7..], ["4096", "-", "-", "-"])?
+  rig.launches.remove()?
+  let refused = admit(rig, with_env(rig.scene, xsh_test.single("ADMIT_TEST_REFUSE", "99")), ["--wait", "1s"] + job)?
+  xsh_test.same_int(refused.err, refused.code, 75)?
+  same_list("a refused job", recorded(rig, 3)?[2][6..], ["0", "-", "refused", "-", "-"])?
+  let log = fp"{rig.root}/.local/state/agent-admit/jobs.tsv"
+  xsh_test.expect("secret" not in log.read_text()?, "the command was recorded")?
+  rig.launches.remove()?
+  log.write("x\n".repeat(524288)?)?
+  let full = admit(rig, rig.scene, ["--wait", "5s"] + job)?
+  xsh_test.same_int(full.err, full.code, 9)?
+  xsh_test.same_int("lines after the file was full", log.read_text()?.lines().len(), 1)?
+  log.remove()?
+  log.mkdir()?
+  let unwritable = admit(rig, rig.scene, ["--wait", "5s"] + job)?
+  xsh_test.same_int(unwritable.err, unwritable.code, 9)?
+  xsh_test.same("an unwritable record", unwritable.err, "")
+}
+
 proc run_case(name: Str) -> Result[Unit, Error] {
   let scratch = fs.tempdir()?
   defer { scratch.close()? }
@@ -312,6 +355,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "a-disk-below-the-floor-refuses-until-there-is-space" => a_disk_below_the_floor_refuses_until_there_is_space(rig)
     "a-size-the-host-can-never-hold-is-not-retried" => a_size_the_host_can_never_hold_is_not_retried(rig)
     "each-leaf-reserves-a-lane-of-the-tree" => each_leaf_reserves_a_lane_of_the_tree(rig)
+    "each-job-leaves-one-line-without-its-command" => each_job_leaves_one_line_without_its_command(rig)
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
   }
 }
@@ -321,7 +365,7 @@ let cases = if args.len() > 0 { args } else { [
   "a-full-budget-refuses-without-running-the-command", "waiting-retries-a-refusal-and-keeps-input-environment-and-status",
   "waiting-gives-up-at-the-deadline", "a-stopped-wait-stops-the-command", "no-tree-or-the-opt-out-runs-directly",
   "a-host-that-declares-limits-never-runs-unbudgeted", "a-size-the-host-can-never-hold-is-not-retried",
-  "each-leaf-reserves-a-lane-of-the-tree", "a-disk-below-the-floor-refuses-until-there-is-space",
+  "each-leaf-reserves-a-lane-of-the-tree", "each-job-leaves-one-line-without-its-command", "a-disk-below-the-floor-refuses-until-there-is-space",
 ] }
 var failures = 0
 for name in cases {

@@ -23,6 +23,22 @@ cleanup_staged_resolv() {
 
 trap cleanup_staged_resolv 0
 
+# A default route over a link that has its carrier.
+online() {
+    routes=$(ip -4 route show default) || die "could not read the default route"
+    routes6=$(ip -6 route show default 2>/dev/null) || routes6=
+    links=$(awk '$1 == "default" { for (i = 2; i < NF; i++) if ($i == "dev") print $(i + 1) }' <<EOF
+$routes
+$routes6
+EOF
+    )
+    for link in $links; do
+        carrier=$(cat "/sys/class/net/$link/carrier" 2>/dev/null) || continue
+        [ "$carrier" != 1 ] || return 0
+    done
+    return 1
+}
+
 if [ "$(uname -s)" != Linux ]; then
     die "Linux only"
 fi
@@ -66,6 +82,7 @@ command -v unbound-checkconf >/dev/null 2>&1 || die "unbound-checkconf is missin
 command -v rc-service >/dev/null 2>&1 || die "OpenRC rc-service is missing"
 command -v rc-update >/dev/null 2>&1 || die "OpenRC rc-update is missing"
 command -v nslookup >/dev/null 2>&1 || die "nslookup is required to verify DNS"
+command -v ip >/dev/null 2>&1 || die "ip is required to verify DNS"
 command -v curl >/dev/null 2>&1 || die "curl is missing after installation"
 command -v zipinfo >/dev/null 2>&1 || die "zipinfo is missing after installation"
 
@@ -110,18 +127,26 @@ else
     as_root rc-service unbound start
 fi
 
-attempt=1
-unbound_ready=false
-while [ "$attempt" -le 10 ]; do
-    if nslookup -type=A example.com 127.0.0.1; then
-        info "Unbound answered a localhost DNS query"
-        unbound_ready=true
-        break
-    fi
-    attempt=$((attempt + 1))
-    sleep 1
-done
-$unbound_ready || die "Unbound did not resolve example.com through 127.0.0.1"
+check_dns=true
+if ! $config_changed && ! online; then
+    check_dns=false
+    info "This host is offline; DNS was not checked"
+fi
+
+if $check_dns; then
+    attempt=1
+    unbound_ready=false
+    while [ "$attempt" -le 10 ]; do
+        if nslookup -type=A example.com 127.0.0.1; then
+            info "Unbound answered a localhost DNS query"
+            unbound_ready=true
+            break
+        fi
+        attempt=$((attempt + 1))
+        sleep 1
+    done
+    $unbound_ready || die "Unbound did not resolve example.com through 127.0.0.1"
+fi
 
 command -v lsattr >/dev/null 2>&1 || die "lsattr is required to verify $resolv_conf"
 [ ! -L "$resolv_conf" ] || die "$resolv_conf is a symlink; replace it with a regular file before setup"
@@ -159,7 +184,9 @@ case $resolv_flags in
     *i*) die "$resolv_conf is still immutable" ;;
 esac
 
-if nslookup -type=A example.com; then
+if ! $check_dns; then
+    :
+elif nslookup -type=A example.com; then
     info "System DNS resolved example.com through Unbound"
 else
     die "system DNS did not resolve example.com through Unbound"

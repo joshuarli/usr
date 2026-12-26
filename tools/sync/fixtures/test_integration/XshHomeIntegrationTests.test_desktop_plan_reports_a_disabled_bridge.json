@@ -10,7 +10,7 @@
    {
     "command": "plan",
     "counts": {
-     "apply": 52,
+     "apply": 53,
      "check": 0,
      "conflict": 0,
      "current": 3,
@@ -163,6 +163,11 @@
      {
       "detail": "missing mactop",
       "name": "tool:mactop",
+      "state": "apply"
+     },
+     {
+      "detail": "tools.lock.json has no mold asset for aarch64-apple-darwin",
+      "name": "tool:mold",
       "state": "apply"
      },
      {

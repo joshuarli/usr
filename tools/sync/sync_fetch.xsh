@@ -5,11 +5,10 @@
 ##!
 ##! Owned repositories (owners `joshuarli` and `laputa-systems`) can be served by a private forge instead of GitHub: when `GH_HOST` names a host other than github.com, every `https://github.com/OWNER/...` and `https://api.github.com/repos/OWNER/...` URL of an owned repository is fetched from `https://HOST/OWNER/...` and `https://HOST/api/v3/repos/OWNER/...` instead, with the forge's token (`GH_ENTERPRISE_TOKEN`, else `GITHUB_ENTERPRISE_TOKEN`) sent to that origin only. Other repositories stay on GitHub, and with `GH_HOST` unset nothing changes.
 
-## One response header.
-export type Header = {name: Str, value: Str}
+use sync_net
 
 ## One fetched response after redirects; `etag` is the response's stripped ETag header, or empty.
-export type Response = {status: Int, body: Bytes, url: Str, etag: Str, headers: List[Header]}
+export type Response = {status: Int, body: Bytes, url: Str, etag: Str, headers: List[sync_net.Header]}
 
 ## A fetch that did not produce a usable response.
 export error FetchError = Status | Offline | Forge
@@ -36,9 +35,25 @@ export pure retryable(failure: Error) -> Bool {
   failure is NetError.Dns or failure is NetError.Connect or failure is NetError.ConnectTimeout
 }
 
-# A request or download with no overall result yet can also start again after a stall: the body is discarded first.
+# Whether the origin or a proxy in front of it answered that it could not serve the request right now.
+pure unavailable(failure: Error) -> Bool {
+  match failure {
+    NetError.Status {status} => (status ?? 0) in [500, 502, 503, 504]
+    else => false
+  }
+}
+
+# A request or download with no overall result yet can also start again after a stall or a server failure: the body is discarded first.
 pure restartable(failure: Error) -> Bool {
-  retryable(failure) or failure is NetError.Timeout
+  retryable(failure) or failure is NetError.Timeout or unavailable(failure)
+}
+
+## Whether a fetch failed because the origin has no such file, rather than because the request did not get through.
+export pure absent(failure: Error) -> Bool {
+  match failure {
+    NetError.Status {status} => (status ?? 0) in [404, 410]
+    else => failure is FetchError.Offline or failure.message in ["HTTP status 404", "HTTP status 410"]
+  }
 }
 
 # The entry a recorded URL is kept in, or null when nothing is recorded.
@@ -152,10 +167,10 @@ proc offline(url: Str, fixture_map: Path, max_body_bytes: Int, ranged: Bool, aut
   return Err(FetchError.Status(f"response body exceeds {max_body_bytes} bytes")) when size > max_body_bytes
   let body = if source != null and method == "GET" { (source ?? Path("")).read_bytes()? } else { bytes.from_text("") }
   let etag = if "etag" in entry { entry.get("etag")?.require(Str)?.trim() } else { "" }
-  var headers: List[Header] = []
+  var headers: List[sync_net.Header] = []
   if "headers" in entry {
     for pair in entry.get("headers")?.require(Map[Str])? {
-      headers = headers.push(Header(name: pair.key, value: pair.value))
+      headers = headers.push(sync_net.Header(name: pair.key, value: pair.value))
     }
   }
   Ok(Response(status: served.status, body: body, url: served.target, etag: etag, headers: headers))
@@ -309,10 +324,10 @@ proc send(url: Str, max_body_bytes: Int, ranged: Bool, method: Str, timeout: Dur
   if authorization != "" { sent = sent.push({name: "Authorization", value: authorization}) }
   if ranged { sent = sent.push(range) }
   var tries = 0
-  var response: NetResponse? = null
+  var response: sync_net.Answer? = null
   while response == null {
     tries += 1
-    match net.request({url: url, method: method, max_body_bytes: max_body_bytes, fail_status: true, connect_timeout: CONNECT_TIMEOUT, timeout: timeout, headers: sent}) {
+    match sync_net.request({url: url, method: method, max_body_bytes: max_body_bytes, fail_status: true, connect_timeout: CONNECT_TIMEOUT, timeout: timeout, headers: sent}) {
       Ok(found) => { response = found }
       Err(failure) => {
         if tries >= DOWNLOAD_ATTEMPTS or !restartable(failure) {
@@ -324,10 +339,10 @@ proc send(url: Str, max_body_bytes: Int, ranged: Bool, method: Str, timeout: Dur
     }
   }
   let final_response = if let found = response { found } else { return Err(FetchError.Offline("retry produced no response")) }
-  var headers: List[Header] = []
+  var headers: List[sync_net.Header] = []
   var etag = ""
   for header in final_response.headers {
-    headers = headers.push(Header(name: header.name, value: header.value))
+    headers = headers.push(sync_net.Header(name: header.name, value: header.value))
     if etag == "" and header.name.lower() == "etag" { etag = header.value.trim() }
   }
   if ranged or method == "HEAD" { keep(url, "", 0, etag, 0)? } else { keep_body(url, final_response.body, etag)? }
@@ -386,8 +401,8 @@ proc fetch_to(url: Str, max_body_bytes: Int, dest: Path, idle: Duration) -> Resu
   var tries = 0
   while true {
     tries += 1
-    match net.download({url: url, dest: dest, max_body_bytes: max_body_bytes, fail_status: true, connect_timeout: CONNECT_TIMEOUT,
-                        tls_timeout: idle, headers_timeout: idle, body_idle_timeout: idle, headers: sent}) {
+    match sync_net.download({url: url, dest: dest, max_body_bytes: max_body_bytes, fail_status: true, connect_timeout: CONNECT_TIMEOUT,
+                             tls_timeout: idle, headers_timeout: idle, body_idle_timeout: idle, headers: sent}) {
       Ok(_) => return keep_file(url, dest, "")
       Err(failure) => {
         if tries >= DOWNLOAD_ATTEMPTS or !restartable(failure) {
@@ -432,9 +447,9 @@ export proc download_https(url: Str, max_body_bytes: Int, dest: Path, timeout: D
     if authorization != "" { headers = headers.push({name: "Authorization", value: authorization}) }
     while status < 0 {
       tries += 1
-      match net.download({url: target, dest: dest, overwrite: true, max_body_bytes: max_body_bytes, fail_status: true,
-                          redirects: 0, redirect_limit: "return", timeout: timeout, connect_timeout: connect, body_idle_timeout: idle,
-                          headers: headers}) {
+      match sync_net.download({url: target, dest: dest, overwrite: true, max_body_bytes: max_body_bytes, fail_status: true,
+                               redirects: 0, redirect_limit: "return", timeout: timeout, connect_timeout: connect, body_idle_timeout: idle,
+                               headers: headers}) {
         Ok(found) => {
           status = found.status
           locations = [header.value for header in found.headers if header.name.lower() == "location"]

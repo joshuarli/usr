@@ -1,5 +1,7 @@
 # FX live qualification and production budgets (2026-12-16)
 
+Measurement scripts named here that are not in the tree were deleted on 2026-12-24, after their results were recorded. Read one with `git show e8b34b45:PATH`.
+
 **Verdict for live pilot USR-87: failed.** The Go probe succeeded and the first two FX ACP jobs
 (scout and focused fix) completed with independently verified results. The third FX job (`multi`)
 and its one allowed same-session continuation both failed at the provider stream boundary with FX

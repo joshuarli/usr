@@ -1,0 +1,50 @@
+{
+  "schema": "session.observe/v1",
+  "version": 1,
+  "session": {
+    "id": "11111111111111111111111111111111",
+    "provenance": "xfx",
+    "workspace": {"cwd": "/work/tree", "worktree": null},
+    "lineage": {"parent_id": null, "relation": null, "resumed_from": null},
+    "producer": {"harness": "xfx", "version": "0.0.21"}
+  },
+  "entries": [],
+  "usage": [
+    {
+      "request_id": "dup-1",
+      "model": "plan-model",
+      "effort": "medium",
+      "purpose": "primary",
+      "turn_id": 1,
+      "timestamp": null,
+      "input_tokens": 10,
+      "output_tokens": 3,
+      "reasoning_tokens": 1,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": 0,
+      "cache_epoch": "e1",
+      "status": "completed",
+      "unknown": []
+    },
+    {
+      "request_id": "dup-1",
+      "model": "plan-model",
+      "effort": "medium",
+      "purpose": "primary",
+      "turn_id": 1,
+      "timestamp": null,
+      "input_tokens": 11,
+      "output_tokens": 3,
+      "reasoning_tokens": 1,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": 0,
+      "cache_epoch": "e1",
+      "status": "completed",
+      "unknown": []
+    }
+  ],
+  "tool_calls": [],
+  "skills": [],
+  "lifecycle": [],
+  "xd": []
+}

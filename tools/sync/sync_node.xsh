@@ -181,11 +181,11 @@ proc download(url: Str, dest: Path) -> Bool {
 
 pure node_digest(target: Str) -> Str {
   match target {
-    "darwin-arm64" => "ed2461748e9a1e17ade92ec7b2a55c23ec72f09b6ff7eeb00202bd788484a15c"
-    "linux-arm64" => "0af6ae087025c25735f571b807d7e9d13b6ad55e5f726e6f904f8afa55257841"
-    "linux-arm64-musl" => "670be6eca85943fb8960e036126976e0ffff655ccfed705b388ac221710c3d13"
-    "linux-x64" => "ee507b08ec5891df5214f038531a657c3e7ffadf1eb9fd3fafc4fd2f4e841eff"
-    else => "ef5f1552b595f6d76856934f92512460cfdd62035384e4677c79f7689ae3c141"
+    "darwin-arm64" => "f57163975f193461791479aaeae7705a03b2fc151f7993455c7891570ca77094"
+    "linux-arm64" => "58fe2d2072ccdae29e42ee49f66c734f159fc8651f97db8810888163ee940052"
+    "linux-arm64-musl" => "27cc77bca81e534bc9cf0cfac9bd89b4f116233dec5942e8e78b530f3407b40a"
+    "linux-x64" => "af4cd12f3fba69799876ec5fba7d076f50e113bdba135bceb6dc15b4a448c11e"
+    else => "5a5f41a473b0bd867b9b746b435be894444c88a2da8b49b7e036b1dbf505852b"
   }
 }
 

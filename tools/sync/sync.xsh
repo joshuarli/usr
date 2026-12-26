@@ -12,6 +12,7 @@ use sync_host
 use sync_inventory
 use sync_links
 use sync_locked
+use sync_net
 use sync_ownership
 use sync_pi_tasks
 use sync_report
@@ -180,9 +181,18 @@ proc launchers() -> Result[Int, Error] {
   Ok(0)
 }
 
-proc tool_list() -> Result[List[Str], Error] {
+# The default tools of this host with an x86-64-v3 CPU.
+proc standard_tools() -> Result[List[Str], Error] {
   let host = sync_inventory.host(platform, arch, home()?)?
   sync_inventory.default_tools(host, fp"{root}/host/alpine/tools-server.txt", sync_links.read_switches(root)?)
+}
+
+proc tool_list() -> Result[List[Str], Error] {
+  if sync_net.portable()? { Ok([]) } else { standard_tools() }
+}
+
+proc left_out() -> Result[List[sync_report.TaskLine], Error] {
+  if sync_net.portable()? { Ok(sync_inventory.left_out(standard_tools()?)) } else { Ok([]) }
 }
 
 proc list() -> Result[Int, Error] {
@@ -326,6 +336,7 @@ proc appliable(name: Str) -> Bool {
 }
 
 proc auth_lines() -> List[sync_report.TaskLine] {
+  if sync_net.portable() ?? false { return [] }
   let switches = match sync_links.read_switches(root) {
     Ok(found) => found
     Err(failure) => { return [sync_report.TaskLine(name: "auth:error", state: "login", detail: f"could not check — {python_class(failure)}: {failure.message}")] }
@@ -334,6 +345,18 @@ proc auth_lines() -> List[sync_report.TaskLine] {
     Ok(found) => found
     Err(failure) => [sync_report.TaskLine(name: "auth:error", state: "login", detail: f"could not check — OSError: {failure.message}")]
   }
+}
+
+proc github_login_lines() -> Result[List[sync_report.TaskLine], Error] {
+  let gh = if sync_net.portable()? { p"/usr/bin/gh" } else { fp"{home()?}/.local/bin/gh" }
+  return Ok([]) when !sync_inventory.runnable(gh)
+  let ran = try run.capture --text --timeout=8s $gh auth status --hostname github.com
+  let detail = if let Ok(found) = ran {
+    if found.status.ok { "" } else { "not signed in — gh auth login" }
+  } else {
+    "could not check — gh auth status"
+  }
+  Ok(if detail == "" { [] } else { [sync_report.TaskLine(name: "auth:github", state: "login", detail:)] })
 }
 
 proc doctor_context() -> Result[sync_doctor.Context, Error] {
@@ -349,6 +372,7 @@ proc home_command() -> Result[Int, Error] {
     return Err(DispatchError.Failed(f"{command} cannot mutate host tools with TARGET different from HOME; use sync links")) when !same_home()?
     settle_state()?
   }
+  if command == "bridge" and sync_net.portable()? { return sync_tools.left_out(command, arguments, left_out()?) }
   let setup = command in ["apply", "plan", "doctor"]
   let switches = sync_links.read_switches(root)?
   let host = sync_inventory.host(platform, arch, home()?)?
@@ -356,10 +380,17 @@ proc home_command() -> Result[Int, Error] {
   let zig_state = fp"{env.path("XDG_STATE_HOME", fallback: fp"{home()?}/.local/state")?}/dl/zig"
   let inspect_zig = command in ["plan", "doctor"] and ((zig_state.exists() ?? false) or (zig_state.is_symlink() ?? false))
   if inspect_zig { chosen = chosen.push("zig") }
+  let xfx_state = fp"{env.path("XDG_STATE_HOME", fallback: fp"{home()?}/.local/state")?}/dl/xfx"
+  let xfx_launcher = fp"{home()?}/.local/bin/xfx"
+  let inspect_xfx = command in ["plan", "doctor"] and (sync_locked.lexists(xfx_state) or sync_locked.lexists(xfx_launcher))
+  if inspect_xfx { chosen = chosen.push("xfx") }
   let shape = sync_home.shape(platform, switches)?
   let full = sync_home.declare(shape, chosen, setup, false)?
-  var goals = if command == "bridge" { sync_home.bridge_goals(switches)? } else { sync_home.default_goals(shape, host.profile, tool_list()?, host.rustup)? }
+  var goals = if sync_net.portable()? {
+    sync_home.portable_goals(shape)
+  } else if command == "bridge" { sync_home.bridge_goals(switches)? } else { sync_home.default_goals(shape, host.profile, tool_list()?, host.rustup)? }
   if inspect_zig { goals = goals.push("tool:zig") }
+  if inspect_xfx { goals = goals.push("tool:xfx") }
   let graph = check_graph.prepare(full.declared, full.needs, goals)?
   for name in graph.order {
     let ready = command in ["plan", "doctor"] or appliable(name)
@@ -372,8 +403,8 @@ proc home_command() -> Result[Int, Error] {
   }
   let as_json = "--json" in arguments
   if command in ["apply", "bridge"] {
-    let extra = if command == "apply" { auth_lines() } else { [] }
-    return sync_tools.execute(command, arguments, link_state()?, ownership_file()?, graph, tasks, extra)
+    let logins = if command == "apply" { auth_lines() } else { [] }
+    return sync_tools.execute(command, arguments, link_state()?, ownership_file()?, graph, tasks, left_out()? + logins)
   }
   let probes = check_graph.inspect(graph, tasks, cpu.count())?
   var lines: List[sync_report.TaskLine] = []
@@ -390,8 +421,8 @@ proc home_command() -> Result[Int, Error] {
     lines = lines.push(unsettled)
     if command == "doctor" or unsettled.state == "conflict" { failures += 1 }
   }
-  lines = lines + auth_lines()
-  if command == "doctor" { lines = lines + sync_auth.desktop_warnings(home()?, platform) }
+  lines = lines + left_out()? + auth_lines()
+  if command == "doctor" { lines = lines + github_login_lines()? + sync_auth.desktop_warnings(home()?, platform) }
   let reported = sync_report.host()?
   if as_json {
     sync_report.render_json(command, reported, lines)?

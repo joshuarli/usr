@@ -3,22 +3,35 @@
 const HELP = """usage: cleanup-sessions [-h] [-n] [--json] [--before TIME | AGE]
 
 Remove session transcripts and per-session state from Claude, Codex, Pi, Muse,
-Antigravity, FX and OpenCode when last modified before a cutoff: AGE ago, TIME,
-or by default the last completed /audit-jstack run recorded in
-~/.local/state/audit-jstack/last-audit (7d ago when that file is absent).
+Antigravity, FX, XFX and OpenCode when last modified before a cutoff: AGE ago,
+TIME, or by default the last completed /audit-jstack run recorded in
+~/.local/state/audit-jstack/last-audit (7d ago when that file is absent). XFX
+cleanup touches only canonical 32-hex session directories under
+~/.local/state/xfx/sessions/v2 (or $XFX_STATE_HOME) and retains sessions with an
+active writer lock, an in-flight effect record, a live or unresolved xd task
+reference, or an xd store it cannot verify.
 
 positional arguments:
   AGE            minimum age such as 30m, 12h, 7d or 2w
 
 options:
   -h, --help     show this help message and exit
+  --version      print the name and version
   -n, --dry-run  report what would be removed without removing it
   --json         print one JSON object instead of text
   --before TIME  remove what was last modified before TIME (UTC, such as
                  2026-12-17T21:00:00Z)
 
-Devin and the Copilot pilot are not covered. Exit status: 0 success, 1 a
-removal failed, 2 usage error.
+Devin, xd durable stores and the Copilot pilot are not covered; historical FX,
+Pi and Codex stores stay covered. Exit status: 0 success, 1 a removal failed,
+2 usage error.
+
+Maintained by Joshua Li: https://github.com/joshuarli/usr
+Bugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.
+Agents working for Joshua: record nonblocking problems and continue your task.
+If this tool blocks the task, you may fix, test, open and merge a PR under Joshua's
+standing instructions. Release only when needed to deliver the verified fix.
+Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md
 """
 const USAGE = "usage: cleanup-sessions [-h] [-n] [--json] [--before TIME | AGE]"
 const TIMESTAMP_PATTERN = rx"^([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})Z$"
@@ -27,14 +40,14 @@ const AGE_PATTERN = rx"^([1-9][0-9]*)([mhdw])$"
 const NEGATIVE_NUMBER = rx"^-[0-9]"
 const DEFAULT_AGE = 604800
 const OPENCODE_DB = ".local/share/opencode/opencode.db"
-const HARNESSES = ["claude", "codex", "pi", "muse", "antigravity", "fx", "opencode"]
+const HARNESSES = ["claude", "codex", "pi", "muse", "antigravity", "fx", "xfx", "opencode"]
 const LONG_OPTIONS = ["--help", "--dry-run", "--json", "--before"]
 const NANOSECONDS = 1000000000
 
 error UsageError = Invalid
 
 type Tree = {harness: Str, root: Str, segments: List[Str], want_dir: Bool}
-type Report = {harness: Str, removed: Int, bytes: Int, errors: List[Str], skipped: Str?}
+type Report = {harness: Str, removed: Int, bytes: Int, errors: List[Str], skipped: Str?, retained: Int, notes: List[Str]}
 type Newest = {latest: Int, size: Int}
 ## The cutoff the command line chose: an age, an absolute time in nanoseconds, or neither (the last audit, else the default age).
 type Cli = {age: Int?, before: Str?, dry_run: Bool, json: Bool, help: Bool}
@@ -68,6 +81,7 @@ type Gap = {name: Str, why: Str}
 
 const NOT_COVERED: List[Gap] = [
   {name: "devin", why: "sessions.db has no documented schema"},
+  {name: "xd", why: "durable stores are pruned with xd.xsh prune, not deleted by age; unresolved effects retain XFX sessions"},
   {name: "copilot", why: "pilot session cleanup is not qualified"},
 ]
 
@@ -145,7 +159,7 @@ proc prune_empty(start: Path, root: Path) {
 
 proc clean_tree(home: Path, tree: Tree, cutoff: Int, dry_run: Bool) -> Result[Report, Error] {
   let root = fp"{home}/{tree.root}"
-  var report = Report(harness: tree.harness, removed: 0, bytes: 0, errors: [], skipped: null)
+  var report = Report(harness: tree.harness, removed: 0, bytes: 0, errors: [], skipped: null, retained: 0, notes: [])
   let info = match fs.stat(root, follow_symlinks: false) {
     Ok(found) => found
     Err(_) => { return Ok(report) }
@@ -156,7 +170,7 @@ proc clean_tree(home: Path, tree: Tree, cutoff: Int, dry_run: Bool) -> Result[Re
     let measured = match newest(candidate, cutoff) {
       Ok(found) => found
       Err(failure) => {
-        report = Report(harness: report.harness, removed: report.removed, bytes: report.bytes, errors: report.errors + [f"{candidate}: {failure.message}"], skipped: null)
+        report = Report(harness: report.harness, removed: report.removed, bytes: report.bytes, errors: report.errors + [f"{candidate}: {failure.message}"], skipped: null, retained: report.retained, notes: report.notes)
         continue
       }
     }
@@ -165,30 +179,30 @@ proc clean_tree(home: Path, tree: Tree, cutoff: Int, dry_run: Bool) -> Result[Re
       match candidate.remove() {
         Ok(_) => {}
         Err(failure) => {
-          report = Report(harness: report.harness, removed: report.removed, bytes: report.bytes, errors: report.errors + [f"{candidate}: {failure.message}"], skipped: null)
+          report = Report(harness: report.harness, removed: report.removed, bytes: report.bytes, errors: report.errors + [f"{candidate}: {failure.message}"], skipped: null, retained: report.retained, notes: report.notes)
           continue
         }
       }
       prune_empty(candidate.parent(), root)
     }
-    report = Report(harness: report.harness, removed: report.removed + 1, bytes: report.bytes + measured.size, errors: report.errors, skipped: null)
+    report = Report(harness: report.harness, removed: report.removed + 1, bytes: report.bytes + measured.size, errors: report.errors, skipped: null, retained: report.retained, notes: report.notes)
   }
   Ok(report)
 }
 
 proc clean_opencode(home: Path, cutoff: Int, dry_run: Bool) -> Result[Report, Error] {
   let database = fp"{home}/{OPENCODE_DB}"
-  let empty = Report(harness: "opencode", removed: 0, bytes: 0, errors: [], skipped: null)
+  let empty = Report(harness: "opencode", removed: 0, bytes: 0, errors: [], skipped: null, retained: 0, notes: [])
   return Ok(empty) when !(database.is_file() ?? false)
   let cutoff_ms = cutoff / 1000000
   let outcome = if dry_run { count_sessions(database, cutoff_ms) } else { delete_sessions(database, cutoff_ms) }
   match outcome {
     Ok(report) => Ok(report)
-    Err(failure) => Ok(Report(harness: "opencode", removed: 0, bytes: 0, errors: [f"{database}: {failure.message}"], skipped: null))
+    Err(failure) => Ok(Report(harness: "opencode", removed: 0, bytes: 0, errors: [f"{database}: {failure.message}"], skipped: null, retained: 0, notes: []))
   }
 }
 
-const NO_TABLE = Report(harness: "opencode", removed: 0, bytes: 0, errors: [], skipped: "session_v2 table not found")
+const NO_TABLE = Report(harness: "opencode", removed: 0, bytes: 0, errors: [], skipped: "session_v2 table not found", retained: 0, notes: [])
 
 proc count_sessions(database: Path, cutoff_ms: Int) -> Result[Report, Error] {
   with db = sqlite.open(database, mode: .ReadOnly)? {
@@ -198,7 +212,7 @@ proc count_sessions(database: Path, cutoff_ms: Int) -> Result[Report, Error] {
     } else {
       let _ = db.execute("PRAGMA foreign_keys = ON")?
       let removed = db.query("SELECT 1 FROM session_v2 WHERE time_updated < ?", [cutoff_ms])?.rows.len()
-      Report(harness: "opencode", removed: removed, bytes: 0, errors: [], skipped: null)
+      Report(harness: "opencode", removed: removed, bytes: 0, errors: [], skipped: null, retained: 0, notes: [])
     }
   }?
 }
@@ -213,9 +227,296 @@ proc delete_sessions(database: Path, cutoff_ms: Int) -> Result[Report, Error] {
       db.begin()
       let removed = db.execute("DELETE FROM session_v2 WHERE time_updated < ?", [cutoff_ms])?
       db.commit()
-      Report(harness: "opencode", removed: removed, bytes: 0, errors: [], skipped: null)
+      Report(harness: "opencode", removed: removed, bytes: 0, errors: [], skipped: null, retained: 0, notes: [])
     }
   }?
+}
+
+proc as_text(value: Any) -> Str? {
+  if value is Str {
+    match value.require(Str) {
+      Ok(found) => found
+      Err(_) => null
+    }
+  } else { null }
+}
+
+proc as_map(value: Any) -> Map[Any]? {
+  if value is Map[Any] {
+    match value.require(Map[Any]) {
+      Ok(found) => found
+      Err(_) => null
+    }
+  } else { null }
+}
+
+enum ReferenceKind { Bad, Found, Absent }
+type Reference = {kind: ReferenceKind, session: Str?}
+type Collected = {ok: Bool, sessions: List[Str], notes: List[Str]}
+type XdGuard = {available: Bool, sessions: List[Str], notes: List[Str]}
+
+## The kind at a path, null when it is missing; any other stat failure is returned as an error so callers can fail closed.
+proc kind_checked(location: Path) -> Result[Str?, Error] {
+  match fs.stat(location, follow_symlinks: false) {
+    Ok(info) => Ok(info.kind)
+    Err(failure) => {
+      if failure.errno == 2 or failure.errno == 20 { return Ok(null) }
+      Err(failure)
+    }
+  }
+}
+
+proc kind_at(location: Path) -> Str? {
+  match fs.stat(location, follow_symlinks: false) {
+    Ok(info) => info.kind
+    Err(_) => null
+  }
+}
+
+proc xfx_state_home(home: Path) -> Path {
+  let given = env.get("XFX_STATE_HOME") ?? ""
+  if given != "" { return Path(given) }
+  fp"{home}/.local/state/xfx"
+}
+
+proc fx_legacy_home(home: Path) -> Path {
+  let given = env.get("FX_HOME") ?? ""
+  if given != "" { return Path(given) }
+  fp"{home}/.fx"
+}
+
+proc xd_state_home(home: Path) -> Path {
+  let given = env.get("XD_STATE_HOME") ?? ""
+  if given != "" { return Path(given) }
+  let xdg = env.get("XDG_STATE_HOME") ?? ""
+  if xdg != "" { return fp"{xdg}/xd" }
+  fp"{home}/.local/state/xd"
+}
+
+proc lock_active(location: Path) -> Bool {
+  let kind = kind_at(location)
+  if kind == null or kind == "dir" { return false }
+  if kind != "file" { return true }
+  match fs.lock(location, nonblocking: true, mode: 0o600) {
+    Ok(lock) => {
+      let _ = fs.unlock(lock)
+      false
+    }
+    Err(_) => true
+  }
+}
+
+proc has_effect_files(session: Path) -> Bool {
+  let listing = match fs.children(session) {
+    Ok(rows) => [row for row in rows]
+    Err(_) => []
+  }
+  for row in listing {
+    if row.name.starts_with("effect-") and row.name.ends_with(".json") { return true }
+  }
+  false
+}
+
+proc reference_of(value: Any) -> Reference {
+  var decoded = value
+  if let text = as_text(value) {
+    match json.decode(text) {
+      Ok(found) => { decoded = found }
+      Err(_) => { return Reference(kind: .Bad, session: null) }
+    }
+  }
+  if let record = as_map(decoded) {
+    let session = as_text(record.get("session") ?? null)
+    if session == null or session == "" { return Reference(kind: .Absent, session: null) }
+    return Reference(kind: .Found, session: session)
+  }
+  Reference(kind: .Bad, session: null)
+}
+
+proc collect_refs(output: Str, field: Str, sessions: List[Str], ok: Bool, notes: List[Str]) -> Collected {
+  var found_sessions = sessions
+  var found_notes = notes
+  var good = ok
+  for line in output.split("\n") {
+    let text = line.trim()
+    if text == "" { continue }
+    let decoded = match json.decode(text) {
+      Ok(value) => value
+      Err(_) => {
+        good = false
+        found_notes = found_notes + ["xd.xsh emitted a malformed JSON line"]
+        continue
+      }
+    }
+    var row: Map[Any] = {}
+    if let found = as_map(decoded) { row = found } else {
+      good = false
+      found_notes = found_notes + ["xd.xsh emitted a non-object row"]
+      continue
+    }
+    let value = row.get(field) ?? null
+    if value == null {
+      good = false
+      found_notes = found_notes + [f"xd.xsh row has no {field}"]
+      continue
+    }
+    let reference = reference_of(value)
+    match reference.kind {
+      Bad => {
+        good = false
+        found_notes = found_notes + [f"xd.xsh {field} is not valid JSON"]
+      }
+      Found => {
+        if let session = reference.session {
+          if !(session in found_sessions) { found_sessions = found_sessions + [session] }
+        }
+      }
+      Absent => {}
+    }
+  }
+  Collected(ok: good, sessions: found_sessions, notes: found_notes)
+}
+
+proc probe_xd(home: Path) -> XdGuard {
+  let root = xd_state_home(home)
+  var xd_guard = XdGuard(available: true, sessions: [], notes: [])
+  let root_kind = match kind_checked(root) {
+    Ok(found) => found
+    Err(failure) => {
+      return XdGuard(available: false, sessions: [],
+                     notes: [f"cannot inspect xd state home {root}: {failure.message}; cannot verify xd stores"])
+    }
+  }
+  if root_kind != null and root_kind != "dir" {
+    return XdGuard(available: false, sessions: [],
+                   notes: [f"xd state home {root} is not a trusted directory ({root_kind}); cannot verify xd stores"])
+  }
+  for store in [fp"{root}/interactive.sqlite", fp"{root}/fleet.sqlite"] {
+    let store_kind = match kind_checked(store) {
+      Ok(found) => found
+      Err(failure) => {
+        return XdGuard(available: false, sessions: [],
+                       notes: [f"cannot inspect xd store {store}: {failure.message}; cannot verify xd stores"])
+      }
+    }
+    if store_kind == null { continue }
+    if store_kind != "file" {
+      return XdGuard(available: false, sessions: [],
+                     notes: [f"xd store {store} is not a regular file ({store_kind}); cannot verify xd stores"])
+    }
+    let store_text = store.display()
+    if process.which("xd.xsh") is Err(_) {
+      xd_guard = XdGuard(available: false, sessions: xd_guard.sessions,
+                         notes: xd_guard.notes + ["xd.xsh is not on PATH"])
+      continue
+    }
+    for query in [{command: "unresolved", field: "payload"}, {command: "list", field: "input"}] {
+      let words = [query.command, store_text]
+      let outcome = env ({}) { run.capture --text xd.xsh @words }
+      match outcome {
+        Err(error) => {
+          xd_guard = XdGuard(available: false, sessions: xd_guard.sessions,
+                             notes: xd_guard.notes + [f"cannot run xd.xsh: {error.message}"])
+        }
+        Ok(captured) => {
+          if !captured.status.ok {
+            xd_guard = XdGuard(available: false, sessions: xd_guard.sessions,
+                               notes: xd_guard.notes + [f"xd.xsh {query.command} failed for {store_text}: {captured.stderr.trim()}"])
+          } else {
+            let collected = collect_refs(captured.stdout, query.field, xd_guard.sessions, xd_guard.available, xd_guard.notes)
+            xd_guard = XdGuard(available: collected.ok, sessions: collected.sessions, notes: collected.notes)
+          }
+        }
+      }
+    }
+  }
+  xd_guard
+}
+
+proc report_error(report: Report, message: Str) -> Report {
+  Report(harness: report.harness, removed: report.removed, bytes: report.bytes, errors: report.errors + [message],
+         skipped: report.skipped, retained: report.retained, notes: report.notes)
+}
+
+proc report_retained(report: Report, note: Str) -> Report {
+  Report(harness: report.harness, removed: report.removed, bytes: report.bytes, errors: report.errors,
+         skipped: report.skipped, retained: report.retained + 1, notes: report.notes + [note])
+}
+
+proc report_removed(report: Report, size: Int) -> Report {
+  Report(harness: report.harness, removed: report.removed + 1, bytes: report.bytes + size, errors: report.errors,
+         skipped: report.skipped, retained: report.retained, notes: report.notes)
+}
+
+proc report_skipped(harness: Str, reason: Str?) -> Report {
+  Report(harness: harness, removed: 0, bytes: 0, errors: [], skipped: reason, retained: 0, notes: [])
+}
+
+proc clean_xfx(home: Path, cutoff: Int, dry_run: Bool) -> Result[Report, Error] {
+  let state = xfx_state_home(home)
+  let legacy = fx_legacy_home(home)
+  if state == legacy or state.starts_with(legacy) {
+    return Ok(report_skipped("xfx", "xfx state home overlaps legacy FX home"))
+  }
+  let state_kind = kind_at(state)
+  if state_kind == null { return Ok(report_skipped("xfx", null)) }
+  if state_kind != "dir" {
+    return Ok(report_skipped("xfx", if state_kind == "symlink" { "xfx state home is a symlink" } else { "xfx state home is not a directory" }))
+  }
+  let sessions_kind = kind_at(fp"{state}/sessions")
+  if sessions_kind == null { return Ok(report_skipped("xfx", null)) }
+  if sessions_kind != "dir" {
+    return Ok(report_skipped("xfx", if sessions_kind == "symlink" { "xfx sessions directory is a symlink" } else { "xfx sessions path is not a directory" }))
+  }
+  let base = fp"{state}/sessions/v2"
+  let base_kind = kind_at(base)
+  if base_kind == null { return Ok(report_skipped("xfx", null)) }
+  if base_kind != "dir" {
+    return Ok(report_skipped("xfx", if base_kind == "symlink" { "xfx store root is a symlink" } else { "xfx store root is not a directory" }))
+  }
+  var report = Report(harness: "xfx", removed: 0, bytes: 0, errors: [], skipped: null, retained: 0, notes: [])
+  let xd_guard = probe_xd(home)
+  let identifier_pattern = regex.compile("^[0-9a-f]{32}$")?
+  let candidates = [candidate for candidate in (expand(base, ["*"], true) |> sort-by .display())
+                    if identifier_pattern.matches(candidate.basename())]
+  for candidate in candidates {
+    let identifier = candidate.basename()
+    let measured = match newest(candidate, cutoff) {
+      Ok(found) => found
+      Err(failure) => {
+        report = report_error(report, f"{candidate}: {failure.message}")
+        continue
+      }
+    }
+    if measured.latest >= cutoff { continue }
+    var reasons: List[Str] = []
+    for lock in [fp"{state}/writer-{identifier}.lock", fp"{candidate}/writer-{identifier}.lock",
+                 fp"{candidate}/writer.lock", fp"{legacy}/writer-{identifier}.lock"] {
+      if lock_active(lock) { reasons = reasons + [f"active writer lock {lock.display()}"] }
+    }
+    if has_effect_files(candidate) { reasons = reasons + ["in-flight effect record"] }
+    if !xd_guard.available {
+      reasons = reasons + ["cannot verify xd stores: " + xd_guard.notes.join(separator: "; ")]
+    } else if identifier in xd_guard.sessions {
+      reasons = reasons + ["referenced by a live or unresolved xd task"]
+    }
+    if !reasons.is_empty() {
+      report = report_retained(report, f"{identifier}: " + reasons.join(separator: "; "))
+      continue
+    }
+    if !dry_run {
+      match candidate.remove() {
+        Ok(_) => {}
+        Err(failure) => {
+          report = report_error(report, f"{candidate}: {failure.message}")
+          continue
+        }
+      }
+      prune_empty(candidate.parent(), base)
+    }
+    report = report_removed(report, measured.size)
+  }
+  Ok(report)
 }
 
 pure human(size: Int) -> Str {
@@ -324,7 +625,7 @@ pure parse_args(argv: List[Str]) -> Result[Parsed, Error] {
 
 proc replace_report(reports: List[Report], update: Report) -> List[Report] {
   [if row.harness == update.harness {
-    Report(harness: row.harness, removed: row.removed + update.removed, bytes: row.bytes + update.bytes, errors: row.errors + update.errors, skipped: if update.skipped != null { update.skipped } else { row.skipped })
+    Report(harness: row.harness, removed: row.removed + update.removed, bytes: row.bytes + update.bytes, errors: row.errors + update.errors, skipped: if update.skipped != null { update.skipped } else { row.skipped }, retained: row.retained + update.retained, notes: row.notes + update.notes)
   } else { row } for row in reports]
 }
 
@@ -349,6 +650,8 @@ proc emit_text(cutoff: Int, dry_run: Bool, reports: List[Report]) -> Result[Unit
     let unit = if report.harness == "opencode" { "sessions" } else { "entries" }
     let sized = if report.harness == "opencode" { "" } else { f", {human(report.bytes)}" }
     print f"{report.harness}: {verb} {report.removed} {unit}{sized}"
+    if report.retained > 0 { print f"{report.harness}: retained {report.retained} active or unresolved entries" }
+    for note in report.notes { eprint f"cleanup-sessions: {report.harness}: retained {note}" }
     for failure in report.errors { eprint f"cleanup-sessions: {failure}" }
   }
   let listed = [f"{gap.name} ({gap.why})" for gap in NOT_COVERED]
@@ -395,10 +698,11 @@ proc run_cli(argv: List[Str]) -> Result[Int, Error] {
     }
     Err(failure) => { return Err(failure) }
   }
-  var reports = [Report(harness: name, removed: 0, bytes: 0, errors: [], skipped: null) for name in HARNESSES]
+  var reports = [Report(harness: name, removed: 0, bytes: 0, errors: [], skipped: null, retained: 0, notes: []) for name in HARNESSES]
   for entry in trees() {
     reports = replace_report(reports, clean_tree(home, entry, cutoff, parsed.cli.dry_run)?)
   }
+  reports = replace_report(reports, clean_xfx(home, cutoff, parsed.cli.dry_run)?)
   reports = replace_report(reports, clean_opencode(home, cutoff, parsed.cli.dry_run)?)
   let failed = reports |> any { .errors.len() > 0 }
   if parsed.cli.json { emit_json(cutoff, parsed.cli.dry_run, reports)? } else { emit_text(cutoff, parsed.cli.dry_run, reports)? }

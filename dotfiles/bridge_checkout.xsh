@@ -1,0 +1,44 @@
+##! A copied checkout for the XSH tests of the subagent-bridge commands.
+
+use xsh_test
+
+const DIRECTORIES = ["dotfiles/base/.local/bin", "dotfiles/base/.fx", "bootstrap", "tools/policy", "tools/subagent-bridge/src"]
+const FILES = [
+  "dotfiles/base/.local/bin/subagent-bridge", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock", "tools/policy/policy_data.xsh",
+  "tools/policy/capabilities.xsh", "tools/policy/orchestration.xsh", "tools/policy/policy_json.xsh", "dotfiles/base/.fx/hooks.json", "tools/policy/policy.generated.json", "harnesses.json",
+]
+
+## Variables that mark a native parent or redirect Git, removed from every fixture command.
+export const MARKERS = ["USR_NATIVE_PARENT", "USR_DEVIN_NATIVE", "DEVIN_SESSION_ID", "AI_AGENT", "USR_DELEGATION", "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"]
+
+## Copies the bridge sources, launcher and pinned runtime entry from source into checkout and turns the bridge on.
+export proc install(source: Path, checkout: Path) -> Result[Unit, Error] {
+  for directory in DIRECTORIES { fp"{checkout}/{directory}".mkdir()? }
+  let modules = [f"tools/subagent-bridge/src/{entry.name}" for entry in fs.children(fp"{source}/tools/subagent-bridge/src")? if entry.kind == "file"]
+  for name in FILES + modules { fp"{source}/{name}".copy(to: fp"{checkout}/{name}")? }
+  set_bridge(checkout, true)
+}
+
+## Sets the bridge switch of the copied checkout.
+export proc set_bridge(checkout: Path, enabled: Bool) -> Result[Unit, Error] {
+  let location = fp"{checkout}/harnesses.json"
+  location.write(json.encode(json.set(json.read(location)?, ["subagent-bridge"], enabled)?)?)?
+  Ok()
+}
+
+## The launcher of the copied checkout.
+export pure launcher(checkout: Path) -> Str {
+  f"{checkout}/dotfiles/base/.local/bin/subagent-bridge"
+}
+
+## Runs a bridge command from the copied checkout without the caller's markers.
+export proc bridge(checkout: Path, argv: List[Str], dir: Path, overlay: Map[Str] = {}) -> Result[xsh_test.Run, Error] {
+  xsh_test.exec([launcher(checkout), @argv], dir, overlay:, drop: [name for name in MARKERS if name not in overlay])
+}
+
+## Runs Git in root as a fixture author and returns its trimmed output.
+export proc git(root: Path, argv: List[Str]) -> Result[Str, Error] {
+  let ran = xsh_test.exec(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", @argv], root, drop: MARKERS)?
+  xsh_test.same_int(f"git {argv.join(" ")}: {ran.err}", ran.code, 0)?
+  Ok(ran.out.trim())
+}

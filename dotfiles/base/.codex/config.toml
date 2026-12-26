@@ -483,7 +483,7 @@ command = "/Applications/ChatGPT.app/Contents/MacOS/ChatGPT"
 enabled = false
 
 # policy:begin bridge-mcp
-# Generated from tools/subagent-bridge/src/policy.ts; run make generate.
+# Generated from tools/policy/policy_data.xsh; run make generate.
 [mcp_servers.subagent-bridge]
 command = "subagent-bridge"
 args = ["mcp"]

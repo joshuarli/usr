@@ -1603,6 +1603,7 @@ proc cases() -> Result[List[Str], Error] {
   found = found.push("XshFetchAuthorizationTests.test_download_https_routes_owned_urls_and_keeps_github_credential_free")
   found = found.push("XshFetchAuthorizationTests.test_lookup_and_connect_failures_retry_then_fail")
   found = found.push("XshFetchAuthorizationTests.test_a_silent_server_times_out_and_is_retried")
+  found = found.push("XshFetchAuthorizationTests.test_a_server_failure_is_retried_and_a_missing_file_is_not")
   Ok(found)
 }
 
@@ -1642,6 +1643,34 @@ proc a_silent_server_times_out_and_is_retried(c: xp.Case) -> Result[Unit, Error]
   Ok()
 }
 
+# What sync_fetch.get prints for a server that answers each connection with the next of these status lines, and fails if it asks more or fewer times.
+proc answered(c: xp.Case, label: Str, statuses: List[Str]) -> Result[Str, Error] {
+  let listener = net.listen("127.0.0.1", 0)?
+  defer { let _ = listener.close() }
+  let directory = fp"{c.scratch}/answered-{label}"
+  directory.mkdir(parents: true)?
+  let printed = fp"{directory}/out"
+  let driver = fp"{xp.source()?}/test_fetch_driver.xsh"
+  let variables = xp.environment(directory)?.set("XSH_MODULE_PATH", xp.module_path()?).set("SYNC_XSH_OFFLINE_URLS", "")
+  let words = ["/usr/bin/env", "-i"] + xp.assignments_for(variables) + [xp.runtime()?.exe, driver.display(), "--", f"http://127.0.0.1:{listener.port}/"]
+  let child = spawn process.command_argv("/usr/bin/env", words, cwd: directory, stdin: p"/dev/null", stdout: printed, stderr: fp"{directory}/err")?
+  for status in statuses {
+    let connection = listener.accept(timeout: 20s)?
+    let _ = connection.recv(65536, timeout: 10s)?
+    connection.send(bytes.from_text(f"HTTP/1.1 {status}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"), timeout: 10s)?
+    connection.close()?
+  }
+  xp.expect(process.wait_timeout([child], 20s)? != null, f"{label}: the fetch did not end after {statuses.len()} answers")?
+  xp.expect(!(listener.accept(timeout: 100ms) is Ok(_)), f"{label}: the fetch asked again")?
+  Ok(printed.read_text()?.trim())
+}
+
+proc a_server_failure_is_retried_and_a_missing_file_is_not(c: xp.Case) -> Result[Unit, Error] {
+  xp.same("recovers", answered(c, "recovers", ["503 Service Unavailable", "502 Bad Gateway", "200 OK"])?, "ok 200")?
+  xp.has("gives up", answered(c, "gives-up", ["500 Internal Server Error", "504 Gateway Timeout", "503 Service Unavailable"])?, "503")?
+  xp.has("missing", answered(c, "missing", ["404 Not Found"])?, "404")
+}
+
 proc dispatch(c: xp.Case) -> Result[Unit, Error] {
   if !c.name.starts_with("XshFetchAuthorizationTests.") { kit.node_setup(c)? }
   match c.name {
@@ -1676,6 +1705,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "XshFetchAuthorizationTests.test_download_https_routes_owned_urls_and_keeps_github_credential_free" => download_https_routes_owned_urls_and_keeps_github_credential_free(c)
     "XshFetchAuthorizationTests.test_lookup_and_connect_failures_retry_then_fail" => lookup_and_connect_failures_retry_then_fail(c)
     "XshFetchAuthorizationTests.test_a_silent_server_times_out_and_is_retried" => a_silent_server_times_out_and_is_retried(c)
+    "XshFetchAuthorizationTests.test_a_server_failure_is_retried_and_a_missing_file_is_not" => a_server_failure_is_retried_and_a_missing_file_is_not(c)
     else => xp.fail(f"unknown case: {c.name}")
   }
 }

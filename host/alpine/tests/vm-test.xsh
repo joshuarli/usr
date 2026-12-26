@@ -631,11 +631,11 @@ proc resolve_tests() -> Result[Unit, Error] {
   stale.write("stale")?
   let fresh = fp"{cas}/blobs/{repeated("f", 64)}"
   fresh.write("fresh")?
-  run touch -d "2000-01-01" $stale fp"{cas}/blobs/{package_sha}" fp"{cas}/blobs/{feed_sha}"
+  run touch -t 200001010000 $stale fp"{cas}/blobs/{package_sha}" fp"{cas}/blobs/{feed_sha}"
   let older = json.encode(resolve.Manifest(schema: resolve.SCHEMA, arch: "x86_64", basis: repeated("b", 64), artifacts: [artifact(package_url, package_sha, package.len())]))? + "\n"
   let older_digest = bytes.from_text(older).sha256().hex()
   fp"{cas}/manifests/x86_64-{older_digest}.json".write(older)?
-  run touch -d "2001-01-01" fp"{cas}/manifests/x86_64-{older_digest}.json"
+  run touch -t 200101010000 fp"{cas}/manifests/x86_64-{older_digest}.json"
   let pruned = resolve.prune(cas, 1, [])?
   expect(pruned.manifests == 1 and pruned.removed_manifests == 1 and pruned.removed_blobs == 1, f"prune kept {pruned.manifests}, removed {pruned.removed_manifests} manifests and {pruned.removed_blobs} bodies")?
   expect(named.exists()? and !stale.exists()? and fresh.exists()? and fp"{cas}/blobs/{feed_sha}".exists()?, "prune must keep the newest manifest, its bodies and recent bodies, and remove the rest")?

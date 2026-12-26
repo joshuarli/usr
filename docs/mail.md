@@ -123,7 +123,7 @@ channel messages.
 | Codex | The tracked `UserPromptSubmit`, `PostToolUse` and `Stop` hooks in `~/.codex/config.toml`, the same commands as Claude's, with trusted hashes kept by `sh tools/hook-fastpath/replay.sh codex-trust --write` |
 | Pi | The `agent-mail.js` extension runs `agent-mail-check --ack` before each agent run and adds the messages as a context message when the exit status is 3; scoped workers skip it |
 | OpenCode | No hook runs. Poll explicitly: call `pending` (without `ack`) at the start of each turn and before reporting completion, then `pending` with `ack` once the messages are handled. `agent-mail-check` is the shell form |
-| Devin, Antigravity, Copilot, fx, Muse | No `agent-mail` registration; these harnesses neither send nor receive mail |
+| Devin, Antigravity, Copilot, fx, Grok Build, Muse | No `agent-mail` registration; these harnesses neither send nor receive mail |
 
 `sh dotfiles/xsh-test.sh mail` (source `dotfiles/mail-test.xsh`) proves each row
 offline against a scratch hub: it runs the registered Claude and Codex hook

@@ -57,6 +57,7 @@ proc signature(root: Path, directory: Path) -> Result[Unit, Error] {
   let key = fp"{root}/tools/sync/omp-release-key.pem"
   let argv = ["openssl", "dgst", "-sha256", "-verify", key.display(), "-signature", sig.display(), message.display()]
   let status = process.run(process.command_argv("openssl", argv, stdin: p"/dev/null", stdout: p"/dev/null", stderr: p"/dev/null", timeout: 10s))?
+  return Err(refused("cannot start openssl to verify the OMP manifest signature")) when status.kind == "exec"
   return Err(refused("OMP manifest signature did not verify")) when !status.exited_with(0)
   Ok()
 }
@@ -129,8 +130,13 @@ export proc probe(site: sync_locked.Site, root: Path) -> Result[check_graph.Prob
   let p = pin(root)?
   let t = target(site)?
   let directory = generation(site, root, p, t)?
-  let current = sync_locked.link_text(launcher) == fp"{directory}/launch".display() and sync_locked.state_text(site, "omp") == directory.basename() and (verify(root, directory, p, t) ?? false)
-  Ok(check_graph.Probe(current: current, detail: if current { f"OMP {p.version} is current" } else { f"OMP {p.version} needs verified installation" }, conflict: false))
+  let wanted = f"OMP {p.version} needs verified installation"
+  let selected = sync_locked.link_text(launcher) == fp"{directory}/launch".display() and sync_locked.state_text(site, "omp") == directory.basename()
+  if !selected { return Ok(check_graph.Probe(current: false, detail: wanted, conflict: false)) }
+  match verify(root, directory, p, t) {
+    Ok(verified) => Ok(check_graph.Probe(current: verified, detail: if verified { f"OMP {p.version} is current" } else { wanted }, conflict: false))
+    Err(failure) => Ok(check_graph.Probe(current: false, detail: f"{wanted}: {failure.message}", conflict: false))
+  }
 }
 
 proc stage(site: sync_locked.Site, root: Path, p: Pin, t: Target, final: Path) -> Result[Unit, Error] {
@@ -179,7 +185,7 @@ export proc install(site: sync_locked.Site, root: Path) -> Result[sync_locked.Ef
   let directories = sync_locked.claim_dirs(site, final.parent())?
   final.parent().mkdir(parents: true)?
   if sync_locked.lexists(final) {
-    return Err(refused("existing OMP generation is not owned and verified; refusing to overwrite")) when !sync_ownership.owns(site.ownership, "D", final)? or !(verify(root, final, p, t) ?? false)
+    return Err(refused("existing OMP generation is not owned and verified; refusing to overwrite")) when !sync_ownership.owns(site.ownership, "D", final)? or !verify(root, final, p, t)?
   } else {
     stage(site, root, p, t, final)?
   }

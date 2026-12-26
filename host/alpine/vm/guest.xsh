@@ -6,8 +6,8 @@ use vm_qemu
 ## Why the guest did not do what was asked.
 export error GuestError = Failed(message: Str)
 
-## One guest. WORK holds its disk, its logs and the files it can read at /media/share. MIRROR replaces the bootstrap's own package mirror unless it is empty. NIC is QEMU's description of its network card, DEVICES more arguments for QEMU.
-export type Rig = {work: Path, arch: Str, config: vm.QemuConfig, firmware: vm.Firmware, mirror: Str, root_password: Str, user_password: Str, nic: Str, devices: List[Str]}
+## One guest. WORK holds its disk, its logs and the files it can read at /media/share. MIRROR replaces the bootstrap's own package mirror unless it is empty. NIC is QEMU's description of its network card, DEVICES more arguments for QEMU. Without FIRMWARE the machine starts from its BIOS.
+export type Rig = {work: Path, arch: Str, config: vm.QemuConfig, firmware: vm.Firmware?, mirror: Str, root_password: Str, user_password: Str, nic: Str, devices: List[Str]}
 
 ## Where Alpine's packages and releases come from.
 export const MIRROR = "https://dl-cdn.alpinelinux.org/alpine"
@@ -109,8 +109,8 @@ export proc run_code(rig: Rig, command: Str, timeout_ms: Int = 300000) -> Result
   Ok(reply.status)
 }
 
-## Boot the guest and wait for its login prompt.
-export proc boot(rig: Rig, extra: List[Str] = []) -> Result[vm.Guest, Error] {
+## Start the guest, and return at once.
+export proc start(rig: Rig, extra: List[Str] = []) -> Result[vm.Guest, Error] {
   let serial_socket = fp"{rig.work}/serial.sock"
   let qmp_socket = fp"{rig.work}/qmp.sock"
   let console_log = fp"{rig.work}/console.log"
@@ -118,10 +118,16 @@ export proc boot(rig: Rig, extra: List[Str] = []) -> Result[vm.Guest, Error] {
                                        fp"{rig.work}/share", serial_socket, console_log, qmp_socket, rig.nic, rig.devices + extra)?
   let _ = serial_socket.remove()
   let _ = qmp_socket.remove()
-  let guest = vm.start(rig.config.qemu, argv, console_log, fp"{rig.work}/qemu.log")?
+  vm.start(rig.config.qemu, argv, console_log, fp"{rig.work}/qemu.log")
+}
+
+## Boot the guest and wait for its login prompt.
+export proc boot(rig: Rig, extra: List[Str] = [], timeout_ms: Int = 180000) -> Result[vm.Guest, Error] {
+  let console_log = fp"{rig.work}/console.log"
+  let guest = start(rig, extra)?
   errdefer { let _ = vm.stop(guest) }
   let started = time.monotonic()?
-  match vm.watch(guest, "login:", [], started, started + 180000000000) {
+  match vm.watch(guest, "login:", [], started, started + timeout_ms * 1000000) {
     Ok(_) => Ok(guest),
     Err(vm.VmError.Deadline {phase: _}) => Err(failed("timed out waiting for: login:")),
     Err(vm.VmError.Exited {..}) => Err(failed(f"QEMU exited before login: {vm.qemu_log_text(console_log, fp"{rig.work}/qemu.log")?.trim()}")),
@@ -178,31 +184,21 @@ export proc poweroff(rig: Rig, guest: vm.Guest) -> Result[Unit, Error] {
   vm.stop(guest)
 }
 
-## Make the share readable at /media/share.
+## Make the share readable at /media/share. It is the second virtio disk, or the first when the install disk is not one.
 export proc mount_share(rig: Rig) -> Result[Unit, Error] {
-  must(rig, "mkdir -p /media/share && mount -t vfat -o ro /dev/vdb1 /media/share")
+  let disk = if rig.config.target.block_device == "ide-hd" { "vda" } else { "vdb" }
+  must(rig, f"mkdir -p /media/share && {{ grep -q ' /media/share ' /proc/mounts || mount -t vfat -o ro /dev/{disk}1 /media/share; }}")
 }
 
-## The install boot: pipe the public bootstrap itself from the share drive,
-## exactly as `wget -O - ... | sh` would, with INSTALL_DISK set, on a guest
-## booted from the installer image ISO. PREPARE runs first, after the share is mounted. The confirmation prompt and
-## setup-alpine's password prompts are answered from the console.
-export proc install(rig: Rig, iso: Path, prepare: List[Str] = []) -> Result[Unit, Error] {
-  let guest = boot(rig, ["-drive", f"file={vm.qemu_option_value(iso.display())},if=virtio,media=cdrom,readonly=on", "-boot", "order=d"])?
-  errdefer { let _ = vm.stop(guest) }
-  login(rig)?
-  mount_share(rig)?
-  for command in prepare { must(rig, command)? }
-  let offset = console_text(rig)?.count_chars()
-  let mirror = if rig.mirror == "" { "" } else { f"ALPINE_MIRROR={rig.mirror} " }
-  send(rig, f"cat /media/share/setup.sh | {mirror}INSTALL_DISK=/dev/vda SETUP_ALPINE_FILE=/media/share/answers sh; echo SETUP=$?:")?
+# Answer setup-alpine's prompts until one of FINISHED appears in the console after OFFSET.
+proc answer_installer(rig: Rig, offset: Int, finished: Str, timeout_ms: Int) -> Result[Unit, Error] {
   var answered = 0
   var confirmed = false
   var key_answered = false
-  let deadline = time.monotonic()? + 900000000000
+  let deadline = time.monotonic()? + timeout_ms * 1000000
   while time.monotonic()? < deadline {
     let tail = console_text(rig)?[offset..]
-    if "SETUP=0:" in tail { return poweroff(rig, guest) }
+    if finished in tail { return Ok(()) }
     if "SETUP=" in tail { return Err(failed("setup.sh install failed")) }
     if "Install Alpine to /dev/vda" in tail and !confirmed {
       send(rig, "y")?
@@ -221,6 +217,37 @@ export proc install(rig: Rig, iso: Path, prepare: List[Str] = []) -> Result[Unit
     time.sleep(200ms)?
   }
   Err(failed("setup.sh install timed out"))
+}
+
+# Boot the installer image, run INSTALLER from the share and return the still-running guest once FINISHED appears.
+proc run_installer(rig: Rig, iso: Path, prepare: List[Str], installer: Str, finished: Str, timeout_ms: Int) -> Result[vm.Guest, Error] {
+  # A BIOS takes a virtio disc for a second hard disk and does not try it.
+  let disc = if rig.firmware == null { ["-cdrom", iso.display()] } else { ["-drive", f"file={vm.qemu_option_value(iso.display())},if=virtio,media=cdrom,readonly=on"] }
+  let guest = boot(rig, disc + ["-boot", "order=d"], timeout_ms:)?
+  errdefer { let _ = vm.stop(guest) }
+  login(rig)?
+  mount_share(rig)?
+  for command in prepare { must(rig, command)? }
+  let offset = console_text(rig)?.count_chars()
+  send(rig, f"{installer}; echo SETUP=$?:")?
+  answer_installer(rig, offset, finished, timeout_ms)?
+  Ok(guest)
+}
+
+## Install edge on XFS with the setup-alpine settings of setup.sh, from the installer image ISO, and power the guest off.
+## PREPARE runs first, after the share is mounted. INSTALLER replaces the setup-alpine command. The whole bootstrap, which
+## restarts into the installed system by itself, is install_restarting's.
+export proc install(rig: Rig, iso: Path, prepare: List[Str] = [], installer: Str = "", timeout_ms: Int = 900000) -> Result[Unit, Error] {
+  let repository = if rig.mirror == "" { MIRROR } else { rig.mirror }
+  let command = if installer == "" {
+    f"ROOTFS=xfs MKFS_OPTS_ROOT='-m reflink=1' APKREPOSOPTS='{repository}/edge/main {repository}/edge/community' DISKOPTS='-m sys -k stable /dev/vda' ERASE_DISKS=/dev/vda setup-alpine -f /media/share/answers"
+  } else { installer }
+  poweroff(rig, run_installer(rig, iso, prepare, command, "SETUP=0:", timeout_ms)?)
+}
+
+## The install boot whose setup.sh records the installed boundary and restarts itself; returns the still-running guest.
+export proc install_restarting(rig: Rig, iso: Path, installer: Str, prepare: List[Str] = [], timeout_ms: Int = 900000) -> Result[vm.Guest, Error] {
+  run_installer(rig, iso, prepare, installer, "setup: machine is ready to restart", timeout_ms)
 }
 
 ## The installer image in the rig's work directory, downloaded and checksum-verified when it is not there.

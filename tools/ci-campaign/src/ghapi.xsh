@@ -4,6 +4,7 @@ use errors
 use jv
 use ordered
 use pyjson
+use stdlib.redact
 
 ## The public GitHub API.
 export const API_URL = "https://api.github.com"
@@ -48,20 +49,13 @@ export type RequiredCheck = {context: Str, app_id: Int?, source: Str}
 
 type UrlParts = {scheme: Str, netloc: Str, hostname: Str, route: Str, query: Str}
 
-## Text with credentials in URLs hidden.
-export proc redact(value: Str) -> Str {
-  match regex.compile("(https?://)[^/@\\s]+@") {
-    Ok(pattern) => pattern.replace(value, with: "$1[redacted]@")
-    Err(_) => value
-  }
-}
-
 proc api_error(message: Str) -> Error {
-  GhError.Api(redact(message))
+  GhError.Api(redact.text(message))
 }
 
 proc transport_error(message: Str, transient: Bool) -> Error {
-  if transient { GhError.Transient(redact(message)) } else { GhError.Permanent(redact(message)) }
+  let shown = redact.text(message)
+  if transient { GhError.Transient(shown) } else { GhError.Permanent(shown) }
 }
 
 ## The name a transport records in a receipts bundle.

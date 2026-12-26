@@ -1,0 +1,159 @@
+{
+  "schema": "session.observe/v1",
+  "version": 1,
+  "session": {
+    "id": "a1b2c3d4e5f60718293a4b5c6d7e8f90",
+    "store_root": "/home/me/.local/state/xfx",
+    "provenance": "xfx",
+    "workspace": {
+      "cwd": "/repo",
+      "worktree": null
+    },
+    "lineage": {
+      "parent_id": null,
+      "relation": null,
+      "resumed_from": null
+    },
+    "producer": {
+      "harness": "xfx",
+      "version": "0.0.21"
+    },
+    "created_at": 1798279200000,
+    "updated_at": 1798279500000
+  },
+  "entries": [
+    {
+      "turn_id": 1,
+      "status": null,
+      "role": "user",
+      "kind": "message",
+      "text": "Fix it. token=ghp_abcdefghijklmnop",
+      "text_digest": null,
+      "truncated": false,
+      "timestamp": 1798279201000,
+      "committed": true,
+      "origin": "model",
+      "tool": null,
+      "call_id": null
+    },
+    {
+      "turn_id": 1,
+      "status": null,
+      "role": "assistant",
+      "kind": "message",
+      "text": "Plan",
+      "text_digest": null,
+      "truncated": false,
+      "timestamp": 1798279202000,
+      "committed": true,
+      "origin": "model",
+      "tool": null,
+      "call_id": null
+    },
+    {
+      "turn_id": 1,
+      "status": "requested",
+      "role": "assistant",
+      "kind": "tool_call",
+      "text": "{\"command\":\"ls\"}",
+      "text_digest": null,
+      "truncated": false,
+      "timestamp": 1798279203000,
+      "committed": true,
+      "origin": "model",
+      "tool": "shell",
+      "call_id": "call-1"
+    },
+    {
+      "turn_id": 1,
+      "status": "success",
+      "role": "tool",
+      "kind": "tool_result",
+      "text": "ok",
+      "text_digest": null,
+      "truncated": false,
+      "timestamp": 1798279204000,
+      "committed": true,
+      "origin": "model",
+      "tool": "shell",
+      "call_id": "call-1"
+    }
+  ],
+  "usage": [
+    {
+      "request_id": "req-1",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "effort": "high",
+      "purpose": "primary",
+      "turn_id": 1,
+      "timestamp": 1798279202000,
+      "input_tokens": 120,
+      "output_tokens": 30,
+      "reasoning_tokens": 10,
+      "cache_read_tokens": 1000,
+      "cache_write_tokens": 200,
+      "cache_epoch": "epoch-1",
+      "status": "completed",
+      "unknown": []
+    },
+    {
+      "request_id": "req-2",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "effort": "high",
+      "purpose": "auxiliary",
+      "turn_id": 1,
+      "timestamp": 1798279205000,
+      "input_tokens": 50,
+      "output_tokens": 5,
+      "reasoning_tokens": 0,
+      "cache_read_tokens": 900,
+      "cache_write_tokens": 0,
+      "cache_epoch": "epoch-1",
+      "status": "completed",
+      "unknown": []
+    }
+  ],
+  "tool_calls": [
+    {
+      "call_id": "call-1",
+      "tool": "shell",
+      "turn_id": 1,
+      "arguments_digest": "1111111111111111111111111111111111111111111111111111111111111111",
+      "arguments_text": "{\"command\":\"ls\"}",
+      "result_digest": "2222222222222222222222222222222222222222222222222222222222222222",
+      "result_text": "ok",
+      "result_status": "success",
+      "duration_ms": 12,
+      "permission": {
+        "decision": "allow",
+        "resolution": null,
+        "outcome": "allowed",
+        "guard": "shell",
+        "timeout": false
+      },
+      "committed": true,
+      "result_truncated": false
+    }
+  ],
+  "skills": [
+    {
+      "kind": "skill",
+      "skill_id": "manual",
+      "action": "load",
+      "digest": "3333333333333333333333333333333333333333333333333333333333333333",
+      "turn_id": 1,
+      "timestamp": 1798279201000
+    }
+  ],
+  "lifecycle": [
+    {
+      "kind": "stop",
+      "turn_id": 1,
+      "timestamp": 1798279500000,
+      "class": null,
+      "detail": null
+    }
+  ],
+  "xd": [],
+  "xd_error": null
+}

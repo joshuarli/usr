@@ -10,8 +10,8 @@ use sync_release
 
 const MAX_BODY = 4294967296
 const MIRROR_BASE = "https://mirror.17166969.xyz/current"
-const ANTIGRAVITY_SCRIPT = "736e0e2f638f21467952c61ae2e327eb5cfd89d86474506cc10153657aed2f8b"
-const MUSE_SCRIPT = "882381728554f6b2b875a3d0279d32de17845a2f77bb11b4c95a4bee6d1f24c2"
+const ANTIGRAVITY_SCRIPT = "abb07a17706483ac90b568548f27cca9e795813465864febc87c434586c729b9"
+const MUSE_SCRIPT = "774443377dd816b3bbbc55576c403bb3a39d48d98f4b4f34fe223fe8f446475e"
 const GHOSTTY_ASSET = "Ghostty-Custom-aarch64-apple-darwin.dmg"
 const GHOSTTY_BUNDLE_ID = "com.joshuarli.ghostty-custom"
 const GHOSTTY_NAMES = ["ghostty", "ghostty-custom"]
@@ -194,10 +194,72 @@ proc legacy_binary(site: sync_locked.Site, name: Str) -> Result[Bool, Error] {
   Ok(kind.starts_with("Mach-O ") or kind.starts_with("ELF "))
 }
 
+# Google's official musl-labelled CLI feed is separate from the GitHub
+# release assets. Do not fall back to the dynamically linked glibc build.
+proc install_antigravity_musl(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
+  let tool = "antigravity"
+  let arch = arch_of(site)
+  let platform = if arch == "x86_64" { "linux_amd64_musl" } else if arch == "aarch64" { "linux_arm64_musl" } else { "" }
+  return Err(sync_locked.skip(site, tool, "no musl CLI for this architecture")) when platform == ""
+  let endpoint = f"https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/{platform}.json"
+  let response = match sync_fetch.get(endpoint, 65536) {
+    Ok(found) => found
+    Err(_) => { return Err(sync_locked.skip(site, tool, "official musl manifest is unavailable")) }
+  }
+  let manifest = json.decode(response.body.utf8() ?? "")?.require(Map[Any])?
+  let url = manifest.get("url")?.require(Str)?
+  let expected = manifest.get("sha512")?.require(Str)?
+  let file_arch = if arch == "x86_64" { "x64" } else { "arm64" }
+  let prefix = "https://storage.googleapis.com/antigravity-public/antigravity-cli/"
+  if !url.starts_with(prefix) or !url.ends_with(f"/cli_linux_{file_arch}_musl.tar.gz") or url.find("-musl/") == null {
+    return Err(sync_locked.skip(site, tool, "manifest does not identify an official musl archive"))
+  }
+  return Err(sync_locked.skip(site, tool, "invalid musl archive SHA512")) when !regex.compile("^[0-9a-f]{128}$")?.matches(expected)
+  let scratch = fs.tempdir()?
+  defer { scratch.close()? }
+  let base = scratch.host_path()?
+  let packed = fp"{base}/agy.tar.gz"
+  sync_locked.fetching(site, f"Downloading Antigravity CLI ({platform}) ...")
+  return Err(sync_locked.skip(site, tool, "musl archive download failed")) when !download_file(url, packed)
+  return Err(sync_locked.skip(site, tool, "musl archive checksum mismatch")) when hash.digest_file(packed, "sha512")?.hex() != expected
+  let names = archive_names(packed, false) ?? []
+  let candidates = [name for name in names if name in ["antigravity", "./antigravity", "agy", "./agy"]]
+  return Err(sync_locked.skip(site, tool, "musl archive must contain exactly one CLI binary")) when candidates.len() != 1
+  let member = if let found = member_bytes(packed, candidates[0])? { found } else {
+    return Err(sync_locked.skip(site, tool, "could not extract musl CLI"))
+  }
+  return Err(sync_locked.skip(site, tool, "musl CLI is not ELF")) when member.len() < 4 or member.slice(0, 4).hex() != "7f454c46"
+  let destination = fp"{site.dest}/agy"
+  return Err(sync_locked.skip(site, tool, f"{destination} already exists")) when sync_locked.lexists(destination)
+  let staged = fs.temp_sibling(destination)?
+  defer { if sync_locked.lexists(staged) { staged.unlink()? } }
+  staged.write(member, mode: 0o755)?
+  let search = search_path(site)?
+  let reader = if on_path(search, "readelf") != null { "readelf" } else if on_path(search, "llvm-readelf") != null { "llvm-readelf" } else { "" }
+  if reader != "" {
+    let inspected = launch(site, [reader, "-l", "-d", staged.display()], {LC_ALL: bytes.from_text("C")}, true)?
+    if !inspected.ok or inspected.out.find("INTERP") != null or inspected.out.find("(NEEDED)") != null {
+      return Err(sync_locked.skip(site, tool, "musl CLI has external dynamic dependencies or invalid ELF"))
+    }
+  }
+  let private_home = fp"{base}/home"
+  private_home.mkdir()?
+  let version = launch(site, [staged.display(), "--version"], {HOME: bytes.from_text(private_home.display())}, true)?
+  return Err(sync_locked.skip(site, tool, "musl CLI failed its version smoke test")) when !version.ok
+  let claim = sync_locked.owned("F", destination)
+  sync_locked.intend(site, [claim])?
+  staged.rename(to: destination, overwrite: false)?
+  sync_locked.ok(site, f"Installed Antigravity CLI ({destination})")
+  Ok(sync_locked.Effect(claims: [claim], removed: [], changed: true))
+}
+
 proc install_antigravity(site: sync_locked.Site) -> Result[sync_locked.Effect, Error] {
   if installed(site, "agy") {
     sync_locked.current(site, "agy is installed")
     return Ok(sync_locked.UNCHANGED)
+  }
+  if site.platform == "linux" and sync_inventory.host(site.platform, arch_of(site), site.home)?.musl {
+    return install_antigravity_musl(site)
   }
   sync_locked.fetching(site, "Installing Antigravity CLI ...")
   let scratch = fs.tempdir()?

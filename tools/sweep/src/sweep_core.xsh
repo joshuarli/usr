@@ -25,6 +25,9 @@ type Nesting = {target: Path, subject: Path, tree: Path}
 type Span = {start: Int, end: Int}
 type Running = {repository: Repository, err: Path}
 type Keyed = {key: Str, repository: Repository}
+type MergedRef = {oid: Str, upstream_track: Str?}
+type BranchPlan = {candidates: List[Str], expected: Map[Str]}
+type BranchOutcome = {repository: Repository, eligible: List[Str], deleted: List[Str], reason: Str}
 
 let CACHES = [
   Cache(name: "node_modules", stem: "node_modules"), Cache(name: ".mypy_cache", stem: "mypy_cache"),
@@ -39,8 +42,14 @@ let HEX16 = rx"^[0-9a-f]{16}$"
 let GO_COMMANDS = ["go", "compile", "link", "cgo", "asm"]
 let LSOF_PATHS = ["/usr/sbin/lsof", "/usr/bin/lsof", "/sbin/lsof", "/bin/lsof"]
 const GO_README = "This directory holds cached build artifacts from the Go build system."
+const OPERATION_FILES = ["MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "BISECT_LOG", "REBASE_HEAD",
+                         "AUTO_MERGE", "rebase-merge", "rebase-apply", "sequencer"]
+const DELETE_BATCH = 1024
+const REF_FORMAT = "--format=%(refname)%00%(objectname)%00%(upstream)%00%(upstream:track,nobracket)"
 const NEVER = 9223372036854775807
 const NANOS = 1000000
+let BRANCH_NAME = rx"^[A-Za-z0-9_][A-Za-z0-9._/-]*$"
+let OID = rx"^[0-9a-f]{40}$|^[0-9a-f]{64}$"
 
 pure stem_of(name: Str) -> Str? {
   for cache in CACHES {
@@ -183,13 +192,21 @@ proc exec(argv: List[Str], cwd: Path, stdin: Bytes, overlay: Map[Bytes], watch: 
   Ok(Out(code: code ?? 1, out: out.read_bytes()?, err: notes))
 }
 
-proc git(project: Path, home: Path, args: List[Str]) -> Result[Out, Error] {
+proc git_argv(project: Path, args: List[Str]) -> Result[List[Str], Error] {
   var prefix: List[Str] = []
   for entry in env.list()? {
     if entry.name.starts_with("GIT_") { prefix += ["-u", entry.name] }
   }
   let launcher = if prefix.len() > 0 { ["env"] + prefix } else { [] }
-  exec(launcher + ["git", "-c", "core.fsmonitor=false", "-C", project.display()] + args, home, bytes.from_text(""), {}, false)
+  Ok(launcher + ["git", "-c", "core.fsmonitor=false", "-C", project.display()] + args)
+}
+
+proc git(project: Path, home: Path, args: List[Str]) -> Result[Out, Error] {
+  exec(git_argv(project, args)?, home, bytes.from_text(""), {}, false)
+}
+
+proc git_watch(project: Path, home: Path, args: List[Str]) -> Result[Out, Error] {
+  exec(git_argv(project, args)?, home, bytes.from_text(""), {}, true)
 }
 
 proc untracked(target: Path, home: Path) -> Result[Bool, Error] {
@@ -651,6 +668,15 @@ proc tracked_targets(settings: Settings, repositories: List[Repository]) -> Resu
   Ok(found)
 }
 
+# git is asked only when the config text could set gc.auto, so that the git calls of a sweep do not
+# grow with every repository.
+proc opted_out(settings: Settings, repository: Repository) -> Result[Bool, Error] {
+  let text = (fp"{repository.common}/config".read_text() ?? "auto").lower()
+  if "auto" not in text and "include" not in text { return Ok(false) }
+  let found = git(repository.root, settings.home, ["config", "--local", "--includes", "--type=int", "--get", "gc.auto"])?
+  Ok(found.code == 0 and found.out.utf8()?.trim() == "0")
+}
+
 proc finish_collection(finished: Running, code: Int) -> Bool {
   let notes = finished.err.read_text() ?? ""
   if notes != "" { eprint $notes }
@@ -667,17 +693,12 @@ proc collect_repositories(settings: Settings, ordered: List[Repository], scratch
   var next = 0
   var handles: List[ProcessHandle] = []
   var running: List[Running] = []
-  var prefix: List[Str] = []
-  for entry in env.list()? {
-    if entry.name.starts_with("GIT_") { prefix += ["-u", entry.name] }
-  }
-  let launcher = if prefix.len() > 0 { ["env"] + prefix } else { [] }
   while next < ordered.len() or handles.len() > 0 {
     while next < ordered.len() and handles.len() < settings.jobs {
       let repository = ordered[next]
       let err = fp"{scratch}/gc-{next}.err"
       next += 1
-      let argv = launcher + ["git", "-c", "core.fsmonitor=false", "-C", repository.root.display(), "gc", "--quiet"]
+      let argv = git_argv(repository.root, ["gc", "--quiet"])?
       let started = try { spawn process.command_argv(argv[0], argv, cwd: settings.home, stdout: p"/dev/null", stderr: err)? }
       match started {
         Ok(child) => {
@@ -704,6 +725,241 @@ proc collect_repositories(settings: Settings, ordered: List[Repository], scratch
     handles = [handles[position] for position in range(handles.len()) if position != done.index]
     running = [running[position] for position in range(running.len()) if position != done.index]
     failed = finish_collection(finished, done.status.shell_code()?) or failed
+  }
+  Ok(failed)
+}
+
+pure branch_name_ok(name: Str) -> Bool {
+  BRANCH_NAME.matches(name) and !name.ends_with(".lock") and !name.ends_with(".") and
+    !name.ends_with("/") and "//" not in name and ".." not in name and "@{" not in name
+}
+
+proc exists_literal(target: Path) -> Bool {
+  match lstat_kind(target, false) {
+    Ok(kind) => kind != null
+    Err(_) => true
+  }
+}
+
+proc operation_pending(common: Path) -> Bool {
+  for name in OPERATION_FILES {
+    if exists_literal(fp"{common}/{name}") { return true }
+  }
+  let linked = fp"{common}/worktrees"
+  if !is_dir(linked) { return false }
+  match fs.children(linked) {
+    Ok(rows) => {
+      for row in rows {
+        for name in OPERATION_FILES {
+          if exists_literal(fp"{linked}/{row.name}/{name}") { return true }
+        }
+      }
+      false
+    }
+    Err(_) => true
+  }
+}
+
+proc read_oid(location: Path) -> Str? {
+  let text = match location.read_text() {
+    Ok(found) => found.trim()
+    Err(_) => { return null }
+  }
+  let oid = text.split(" ", 1)[0].trim()
+  if OID.matches(oid) { return oid }
+  null
+}
+
+# Starts no process, so a repository with only its default branch adds no git call to a sweep.
+proc has_other_branches(common: Path, packed: Str, local: Str) -> Bool {
+  match fs.children(fp"{common}/refs/heads") {
+    Ok(rows) => {
+      for row in rows {
+        if f"refs/heads/{row.name}" != local { return true }
+      }
+    }
+    Err(_) => { return true }
+  }
+  if " refs/heads/" not in packed { return false }
+  for line in packed.lines() {
+    if " refs/heads/" in line and !line.ends_with(f" {local}") { return true }
+  }
+  false
+}
+
+proc ref_oid(common: Path, packed: Str, refname: Str) -> Str? {
+  if let found = read_oid(fp"{common}/{refname}") { return found }
+  for line in packed.lines() {
+    if line.starts_with("#") or line.starts_with("^") { continue }
+    let fields = line.split(" ", 1)
+    if fields.len() == 2 and fields[1].trim() == refname {
+      let oid = fields[0].trim()
+      if OID.matches(oid) { return oid }
+    }
+  }
+  null
+}
+
+proc remote_default(common: Path, remote: Str) -> Str? {
+  let text = match fp"{common}/refs/remotes/{remote}/HEAD".read_text() {
+    Ok(found) => found.trim()
+    Err(_) => { return null }
+  }
+  let prefix = f"ref: refs/remotes/{remote}/"
+  if !text.starts_with(prefix) { return null }
+  let name = text.byte_slice(prefix.byte_len())
+  if branch_name_ok(name) { return name }
+  null
+}
+
+# upstream_track is null without a configured upstream, "" when both tips match, "gone" when the upstream ref is missing.
+pure merged_refs(output: Str) -> Map[MergedRef] {
+  var found: Map[MergedRef] = {}
+  for row in output.split("\n") {
+    let fields = row.split("\0")
+    if fields.len() == 4 and fields[0].starts_with("refs/heads/") and OID.matches(fields[1]) {
+      found[fields[0]] = MergedRef(oid: fields[1], upstream_track: if fields[2] == "" { null } else { fields[3] })
+    }
+  }
+  found
+}
+
+# git branch -d requires a branch to be merged into its upstream, or into HEAD when it has no existing upstream.
+pure deletable(ref: MergedRef, in_head: Bool) -> Bool {
+  let track = ref.upstream_track ?? "gone"
+  if track == "gone" { in_head } else { !track.starts_with("ahead") }
+}
+
+proc ref_names(result: Out) -> Map[Bool] {
+  var found: Map[Bool] = {}
+  for line in (result.out.utf8() ?? "").lines() {
+    if line.starts_with("refs/heads/") { found[line.trim()] = true }
+  }
+  found
+}
+
+proc worktree_branches(result: Out) -> Map[Bool] {
+  var found: Map[Bool] = {}
+  for line in (result.out.utf8() ?? "").lines() {
+    if line.starts_with("branch ") { found[line.byte_slice("branch ".byte_len())] = true }
+  }
+  found
+}
+
+proc plan_branches(settings: Settings, repository: Repository) -> Result[BranchPlan?, Error] {
+  guard let main = remote_default(repository.common, "origin") else { return Ok(null) }
+  let local = "refs/heads/" + main
+  let tracking = "refs/remotes/origin/" + main
+  let packed = fp"{repository.common}/packed-refs".read_text() ?? ""
+  if !has_other_branches(repository.common, packed, local) { return Ok(null) }
+  if exists_literal(fp"{repository.common}/shallow") or operation_pending(repository.common) { return Ok(null) }
+  guard let oid = ref_oid(repository.common, packed, local) else { return Ok(null) }
+  if ref_oid(repository.common, packed, tracking) != oid { return Ok(null) }
+  let merged = git_watch(repository.root, settings.home,
+                         ["for-each-ref", REF_FORMAT, f"--merged={oid}", "refs/heads"])?
+  if merged.code != 0 { return Err(Sweep.Failed("could not enumerate merged local branches")) }
+  let reachable = merged_refs(merged.out.utf8()?)
+  if reachable.keys().len() <= 1 { return Ok(null) }
+  let worktrees = git_watch(repository.root, settings.home, ["worktree", "list", "--porcelain"])?
+  if worktrees.code != 0 { return Err(Sweep.Failed("could not inspect worktrees")) }
+  let checked_out = worktree_branches(worktrees)
+  let idle = [refname for refname in reachable.keys() if refname != local and refname not in checked_out]
+  if idle.len() == 0 { return Ok(null) }
+  let head = git_watch(repository.root, settings.home, ["for-each-ref", "--format=%(refname)", "--merged=HEAD", "refs/heads"])?
+  if head.code != 0 { return Err(Sweep.Failed("could not enumerate branches merged into HEAD")) }
+  let in_head = ref_names(head)
+  var candidates: List[Str] = []
+  var expected: Map[Str] = {}
+  for refname in idle |> sort-by . {
+    let found = reachable.get(refname)?
+    if !deletable(found, refname in in_head) { continue }
+    candidates += [refname.byte_slice("refs/heads/".byte_len())]
+    expected[refname] = found.oid
+  }
+  Ok(BranchPlan(candidates: candidates, expected: expected))
+}
+
+pure same_tip(current: Map[MergedRef], plan: BranchPlan, refname: Str) -> Bool {
+  match current.get(refname) {
+    Ok(found) => found.oid == (plan.expected.get(refname) ?? "")
+    Err(_) => false
+  }
+}
+
+proc consolidate_one(settings: Settings, repository: Repository) -> Result[BranchOutcome, Error] {
+  let plan = match plan_branches(settings, repository) {
+    Ok(found) => found
+    Err(failure) => {
+      if stopped(failure) { return Err(failure) }
+      return Ok(BranchOutcome(repository: repository, eligible: [], deleted: [], reason: failure.message))
+    }
+  }
+  guard let chosen = plan else {
+    return Ok(BranchOutcome(repository: repository, eligible: [], deleted: [], reason: ""))
+  }
+  if settings.dry_run {
+    return Ok(BranchOutcome(repository: repository, eligible: chosen.candidates, deleted: [], reason: ""))
+  }
+  var deleted: List[Str] = []
+  var reason = ""
+  var start = 0
+  while start < chosen.candidates.len() {
+    let batch = chosen.candidates[start..lesser(start + DELETE_BATCH, chosen.candidates.len())]
+    let current_refs = git_watch(repository.root, settings.home,
+                                 ["for-each-ref", REF_FORMAT] +
+                                 [f"refs/heads/{branch}" for branch in batch])?
+    if current_refs.code != 0 {
+      reason = "could not recheck local branch tips"
+      break
+    }
+    let current = merged_refs(current_refs.out.utf8()?)
+    let safe = [branch for branch in batch if same_tip(current, chosen, f"refs/heads/{branch}")]
+    if safe.len() > 0 {
+      let result = git_watch(repository.root, settings.home, ["branch", "-d", "--"] + safe)?
+      if result.code != 0 {
+        reason = "git branch -d refused one or more local branches"
+        let after = git_watch(repository.root, settings.home, ["for-each-ref", "--format=%(refname)", "refs/heads"])?
+        if after.code == 0 {
+          let remaining = ref_names(after)
+          for branch in safe {
+            if f"refs/heads/{branch}" not in remaining { deleted += [branch] }
+          }
+        }
+        break
+      }
+      deleted += safe
+    }
+    start += DELETE_BATCH
+  }
+  Ok(BranchOutcome(repository: repository, eligible: chosen.candidates, deleted: deleted, reason: reason))
+}
+
+proc consolidate_branches(settings: Settings, ordered: List[Repository]) -> Result[Bool, Error] {
+  if ordered.len() == 0 { return Ok(false) }
+  var failed = false
+  for span in spans(ordered.len(), settings.jobs * 4) {
+    let batch = ordered[span.start..span.end]
+    let outcomes = batch |> par-map(jobs: settings.jobs) { |repository| consolidate_one(settings, repository) }
+    for outcome in outcomes {
+      let row = match outcome {
+        Ok(found) => found
+        Err(failure) => { return Err(failure) }
+      }
+      if row.reason != "" {
+        eprint f"Skip {row.repository.root}: {row.reason}"
+        failed = true
+      }
+      if settings.dry_run {
+        for branch in row.eligible {
+          print f"Would delete merged local branch refs/heads/{branch} in {row.repository.root}"
+        }
+      } else {
+        for branch in row.deleted {
+          print f"Deleted merged local branch refs/heads/{branch} in {row.repository.root}"
+        }
+      }
+    }
+    check_interrupt()?
   }
   Ok(failed)
 }
@@ -740,14 +996,20 @@ proc sweep_git_repositories(settings: Settings, markers: List[Path], scratch: Pa
   }
   var keyed: List[Keyed] = []
   for {key, value} in chosen {
+    if opted_out(settings, value)? {
+      print f"Skip {value.root}: gc.auto=0 in its config"
+      continue
+    }
     keyed += [Keyed(key: value.root.display(), repository: value)]
   }
   let ordered = [row.repository for row in keyed |> sort-by .key]
+  let consolidation_failed = consolidate_branches(settings, ordered)?
   if settings.dry_run {
     for repository in ordered { print f"Would run git gc in {repository.root}" }
-    return Ok(false)
+    return Ok(consolidation_failed)
   }
-  collect_repositories(settings, ordered, scratch)
+  let gc_failed = collect_repositories(settings, ordered, scratch)?
+  Ok(gc_failed or consolidation_failed)
 }
 
 

@@ -1,0 +1,199 @@
+{
+  "version": 5,
+  "home": "@HOME@",
+  "platform": "@PLATFORM@",
+  "items": [
+    {
+      "id": "env:GH_TOKEN",
+      "section": "tokens",
+      "kind": "env",
+      "name": "GH_TOKEN",
+      "source": {
+        "type": "cmd",
+        "argv": [
+          "gh",
+          "auth",
+          "token",
+          "--hostname",
+          "github.com"
+        ]
+      },
+      "from": "`gh auth token`",
+      "checked": true,
+      "note": "GitHub account octotest; gh uses it on the box; git over HTTPS needs its own sign-in"
+    },
+    {
+      "id": "env:OPENAI_API_KEY",
+      "section": "tokens",
+      "kind": "env",
+      "name": "OPENAI_API_KEY",
+      "source": {
+        "type": "rc",
+        "file": "@HOME@/.zshenv",
+        "name": "OPENAI_API_KEY"
+      },
+      "from": "~/.zshenv:3",
+      "checked": true
+    },
+    {
+      "id": "env:ANTHROPIC_API_KEY",
+      "section": "tokens",
+      "kind": "env",
+      "name": "ANTHROPIC_API_KEY",
+      "source": {
+        "type": "rc",
+        "file": "@HOME@/.zshrc",
+        "name": "ANTHROPIC_API_KEY"
+      },
+      "from": "~/.zshrc:1",
+      "checked": false,
+      "reason": "your shell reads it from the macOS keychain: checking it runs that lookup once, at push time"
+    },
+    {
+      "id": "env:GEMINI_API_KEY",
+      "section": "tokens",
+      "kind": "env",
+      "name": "GEMINI_API_KEY",
+      "source": {
+        "type": "env",
+        "name": "GEMINI_API_KEY"
+      },
+      "from": "this shell’s environment",
+      "checked": true
+    },
+    {
+      "id": "file:.gitconfig",
+      "section": "git",
+      "kind": "file",
+      "path": ".gitconfig",
+      "files": [
+        {
+          "path": ".gitconfig",
+          "src": "@HOME@/.gitconfig",
+          "transform": "gitconfig",
+          "bytes": @BYTES@
+        }
+      ],
+      "bytes": @BYTES@,
+      "checked": true,
+      "note": "osxkeychain and other macOS-only lines, credentials and commit signing left out"
+    },
+    {
+      "id": "file:.config/git/config",
+      "section": "git",
+      "kind": "file",
+      "path": ".config/git/config",
+      "files": [
+        {
+          "path": ".config/git/config",
+          "src": "@HOME@/.config/git/config",
+          "transform": "gitconfig",
+          "bytes": @BYTES@
+        }
+      ],
+      "bytes": @BYTES@,
+      "checked": true,
+      "note": "macOS-only lines and credentials left out"
+    },
+    {
+      "id": "file:.gitignore_global",
+      "section": "git",
+      "kind": "file",
+      "path": ".gitignore_global",
+      "files": [
+        {
+          "path": ".gitignore_global",
+          "src": "@HOME@/.gitignore_global",
+          "transform": "text",
+          "bytes": @BYTES@
+        }
+      ],
+      "bytes": @BYTES@,
+      "checked": true,
+      "note": "your global gitignore"
+    },
+    {
+      "id": "file:.vimrc",
+      "section": "editor",
+      "kind": "file",
+      "path": ".vimrc",
+      "files": [
+        {
+          "path": ".vimrc",
+          "src": "@HOME@/.vimrc",
+          "transform": "text",
+          "bytes": @BYTES@
+        }
+      ],
+      "bytes": @BYTES@,
+      "checked": true
+    },
+    {
+      "id": "file:.tmux.conf",
+      "section": "editor",
+      "kind": "file",
+      "path": ".tmux.conf",
+      "files": [
+        {
+          "path": ".tmux.conf",
+          "src": "@HOME@/.tmux.conf",
+          "transform": "text",
+          "bytes": @BYTES@
+        }
+      ],
+      "bytes": @BYTES@,
+      "checked": true
+    },
+    {
+      "id": "files:.config/nvim",
+      "section": "editor",
+      "kind": "file",
+      "path": ".config/nvim",
+      "files": [
+        {
+          "path": ".config/nvim/init.lua",
+          "src": "@HOME@/.config/nvim/init.lua",
+          "transform": "text",
+          "bytes": @BYTES@
+        },
+        {
+          "path": ".config/nvim/lazy-lock.json",
+          "src": "@HOME@/.config/nvim/lazy-lock.json",
+          "transform": "raw",
+          "bytes": @BYTES@
+        },
+        {
+          "path": ".config/nvim/lua/plugins.lua",
+          "src": "@HOME@/.config/nvim/lua/plugins.lua",
+          "transform": "text",
+          "bytes": @BYTES@
+        }
+      ],
+      "bytes": @BYTES@,
+      "checked": true,
+      "note": "plugins are not copied: your plugin manager installs them on the box"
+    }
+  ],
+  "manual": [
+    {
+      "what": "CUSTOM_API_KEY (~/.zshenv:4)",
+      "why": "this skill does not know which HTTPS API hosts it is for",
+      "todo": "if its client sends it in an HTTPS header, `instabox secrets set CUSTOM_API_KEY --org <org> --host <api-host>` and select it on the box; other credentials need their own setup there"
+    },
+    {
+      "what": "INSTABOX_API_KEY (~/.zshenv:5)",
+      "why": "Secrets reserve this variable name for sandbox or trust configuration",
+      "todo": "if a box needs it, set it there by hand"
+    },
+    {
+      "what": "DATABASE_URL (~/.zshenv:6)",
+      "why": "this skill does not know which HTTPS API hosts it is for",
+      "todo": "if its client sends it in an HTTPS header, `instabox secrets set DATABASE_URL --org <org> --host <api-host>` and select it on the box; other credentials need their own setup there"
+    },
+    {
+      "what": "Claude Code sign-in",
+      "why": "@CLAUDE_WHY@",
+      "todo": "skip it: ANTHROPIC_API_KEY is in the plan, and Claude Code uses that; or run `claude`, then /login, on each box"
+    }
+  ]
+}

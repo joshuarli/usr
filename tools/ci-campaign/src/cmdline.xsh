@@ -791,6 +791,8 @@ pure commands() -> List[CommandSpec] {
         option("--receipts", KindText, true, [], null, "bundle written by fetch"),
         option("--attempt", KindWhole, false, [], null, "attempt number (default: latest recorded run attempt)"),
         option("--limit", KindWhole, false, [], "10", "maximum timed successful jobs; keep all other jobs"),
+        option("--job-log", KindRepeated, false, [], null, "saved raw job log ID=PATH (repeatable)"),
+        option("--handoff", KindRepeated, false, [], null, "caller-selected PRODUCER_ID:CONSUMER_ID (repeatable)"),
       ],
     ),
     CommandSpec(

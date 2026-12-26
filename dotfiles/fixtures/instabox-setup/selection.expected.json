@@ -1,0 +1,164 @@
+{
+  "version": 5,
+  "home": "@HOME@",
+  "orgId": "org_test",
+  "sandboxes": [
+    "m_test"
+  ],
+  "items": [
+    {
+      "id": "env:OPENAI_API_KEY",
+      "section": "tokens",
+      "kind": "env",
+      "name": "OPENAI_API_KEY",
+      "source": {
+        "type": "rc",
+        "file": "@HOME@/.zshenv",
+        "name": "OPENAI_API_KEY"
+      },
+      "from": "~/.zshenv:3",
+      "expected": null
+    },
+    {
+      "id": "file:.gitconfig",
+      "section": "git",
+      "kind": "file",
+      "path": ".gitconfig",
+      "files": [
+        {
+          "path": ".gitconfig",
+          "src": "@HOME@/.gitconfig",
+          "transform": "gitconfig",
+          "bytes": 587
+        }
+      ],
+      "bytes": 587,
+      "note": "osxkeychain and other macOS-only lines, credentials and commit signing left out"
+    },
+    {
+      "id": "file:.config/git/config",
+      "section": "git",
+      "kind": "file",
+      "path": ".config/git/config",
+      "files": [
+        {
+          "path": ".config/git/config",
+          "src": "@HOME@/.config/git/config",
+          "transform": "gitconfig",
+          "bytes": 139
+        }
+      ],
+      "bytes": 139,
+      "note": "macOS-only lines and credentials left out"
+    },
+    {
+      "id": "file:.gitignore_global",
+      "section": "git",
+      "kind": "file",
+      "path": ".gitignore_global",
+      "files": [
+        {
+          "path": ".gitignore_global",
+          "src": "@HOME@/.gitignore_global",
+          "transform": "text",
+          "bytes": 76
+        }
+      ],
+      "bytes": 76,
+      "note": "your global gitignore"
+    },
+    {
+      "id": "file:.vimrc",
+      "section": "editor",
+      "kind": "file",
+      "path": ".vimrc",
+      "files": [
+        {
+          "path": ".vimrc",
+          "src": "@HOME@/.vimrc",
+          "transform": "text",
+          "bytes": 192
+        }
+      ],
+      "bytes": 192
+    },
+    {
+      "id": "file:.tmux.conf",
+      "section": "editor",
+      "kind": "file",
+      "path": ".tmux.conf",
+      "files": [
+        {
+          "path": ".tmux.conf",
+          "src": "@HOME@/.tmux.conf",
+          "transform": "text",
+          "bytes": 169
+        }
+      ],
+      "bytes": 169
+    },
+    {
+      "id": "files:.config/nvim",
+      "section": "editor",
+      "kind": "file",
+      "path": ".config/nvim",
+      "files": [
+        {
+          "path": ".config/nvim/init.lua",
+          "src": "@HOME@/.config/nvim/init.lua",
+          "transform": "text",
+          "bytes": 116
+        },
+        {
+          "path": ".config/nvim/lazy-lock.json",
+          "src": "@HOME@/.config/nvim/lazy-lock.json",
+          "transform": "raw",
+          "bytes": 30
+        },
+        {
+          "path": ".config/nvim/lua/plugins.lua",
+          "src": "@HOME@/.config/nvim/lua/plugins.lua",
+          "transform": "text",
+          "bytes": 10
+        }
+      ],
+      "bytes": 156,
+      "note": "plugins are not copied: your plugin manager installs them on the box"
+    }
+  ],
+  "manual": [
+    {
+      "what": "CUSTOM_API_KEY (~/.zshenv:4)",
+      "why": "this skill does not know which HTTPS API hosts it is for",
+      "todo": "if its client sends it in an HTTPS header, `instabox secrets set CUSTOM_API_KEY --org <org> --host <api-host>` and select it on the box; other credentials need their own setup there"
+    },
+    {
+      "what": "INSTABOX_API_KEY (~/.zshenv:5)",
+      "why": "Secrets reserve this variable name for sandbox or trust configuration",
+      "todo": "if a box needs it, set it there by hand"
+    },
+    {
+      "what": "DATABASE_URL (~/.zshenv:6)",
+      "why": "this skill does not know which HTTPS API hosts it is for",
+      "todo": "if its client sends it in an HTTPS header, `instabox secrets set DATABASE_URL --org <org> --host <api-host>` and select it on the box; other credentials need their own setup there"
+    },
+    {
+      "what": "Claude Code sign-in",
+      "why": "@CLAUDE_WHY@",
+      "todo": "skip it: ANTHROPIC_API_KEY is in the plan, and Claude Code uses that; or run `claude`, then /login, on each box"
+    }
+  ],
+  "skipped": [
+    "env:GH_TOKEN",
+    "env:ANTHROPIC_API_KEY",
+    "env:GEMINI_API_KEY"
+  ],
+  "leftover": [],
+  "secrets": {
+    "items": 3,
+    "maxItems": 100,
+    "stayingBytes": 150,
+    "maxBytes": 262144
+  },
+  "fileBytes": 1319
+}
