@@ -146,6 +146,8 @@ proc usage_report() -> Result[Unit, Error] {
   let epochs = [at_text(item, ["cache_epoch"]) ?? "?" for item in requests]
   expect(epochs == ["epoch-a", "epoch-a", "epoch-a", "epoch-b", "epoch-b", "epoch-b", "epoch-b", "?"], f"row epochs {epochs.join(separator: ",")}")?
   expect(at_int(requests[0], ["input_tokens"]) == 100 and at_int(requests[0], ["cache_read_tokens"]) == 0, "row tokens")?
+  expect(at_int(requests[0], ["prompt_tokens"]) == 100 and at_int(requests[1], ["prompt_tokens"]) == 200, "row prompt totals")?
+  expect(at_text(requests[0], ["model_observed"]) == "plan-model" and at(requests[0], ["effort_observed"]) == null, "observed identity passthrough")?
   expect(at_int(requests[6], ["cache_read_tokens"]) == null and "cache_read_tokens" in elements(at(requests[6], ["unknown"])), "unknown cache field listed")?
 
   expect(at_int(report, ["statuses", "completed"]) == 6, "completed count")?
@@ -277,6 +279,8 @@ proc refusals_and_errors() -> Result[Unit, Error] {
     {name: "negative", text: row_doc(VALID_ROW.replace("\"input_tokens\":10", with: "\"input_tokens\":-1")), needle: "negative"},
     {name: "empty-id", text: row_doc(VALID_ROW.replace("\"request_id\":\"x\"", with: "\"request_id\":\"\"")), needle: "request_id is empty"},
     {name: "missing-unknown", text: row_doc(VALID_ROW.replace(",\"unknown\":[]", with: "")), needle: "unknown"},
+    {name: "prompt-mismatch", text: row_doc(VALID_ROW.replace("\"input_tokens\":10", with: "\"input_tokens\":10,\"prompt_tokens\":7")), needle: "prompt_tokens 7 != input_tokens 10 + cache_read_tokens 0"},
+    {name: "negative-prompt", text: row_doc(VALID_ROW.replace("\"input_tokens\":10", with: "\"input_tokens\":10,\"prompt_tokens\":-2")), needle: "prompt_tokens is negative"},
   ]
   for case in cases {
     base.write(case.text)?

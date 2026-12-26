@@ -3,10 +3,11 @@
 **Status.** Lane A3 consumer contract and offline telemetry consumer for the
 [usr XFX + XD adoption campaign](../roadmap.md#campaign-xfx--xd-adoption-and-harness-retirement).
 usr base is `34015beb`; the telemetry producer interface is XFX's
-`session.observe/v1`. XFX main `952912e` already emits per-request usage rows
-(`request_id`, `purpose`, token and cache counters, `cache_epoch`, `unknown`);
-XFX X6 Sign in with ChatGPT is a separate new provider profile, not part of the
-frozen FX-parity denominator, and is not implemented at `952912e`. This pass adds this
+`session.observe/v1`. XFX main `8639817` already emits per-request usage rows
+(`request_id`, `purpose`, uncached `input_tokens`, `prompt_tokens`, token and
+cache counters, `cache_epoch`, configured and observed `model`/`effort`,
+`unknown`); XFX X6 Sign in with ChatGPT is a separate new provider profile, not
+part of the frozen FX-parity denominator, and is not implemented at `8639817`. This pass adds this
 contract, the [xfx-telemetry](../../tools/xfx-telemetry/README.md) consumer and
 its fixtures/tests. It edits no policy, route, generated configuration, sync
 installer, session, usage or audit tool, and it makes no live sign-in, account
@@ -132,7 +133,7 @@ pass alone.
 
 Producer command: `xfx observe --json` emitting `session.observe/v1`. usr reads
 only structured records, never a parallel transcript parser. XFX's X6 direction
-requires one receipt per actual model request; XFX main `952912e` already
+requires one receipt per actual model request; XFX main `8639817` already
 populates per-request `usage` rows for its current providers, and the X6 route
 must do the same; an aggregate-only emitter stays honest by reporting one row
 with `request_id: null` and the absent fields listed in `unknown`.
@@ -151,11 +152,13 @@ with `request_id: null` and the absent fields listed in `unknown`.
 | Field | usr requirement |
 | --- | --- |
 | `request_id` | Opaque unique id per actual model request, stable across retries of that attempt; `null` only when unrecorded, then listed in `unknown` |
-| `model`, `effort` | Actually observed model and effort, not configured defaults; nullable when unrecorded |
+| `model`, `effort` | Configured request model and effort; nullable when unrecorded |
+| `model_observed`, `effort_observed` | Model and effort actually returned or reported by the provider; `null` when absent and listed in `unknown`; a mismatch with the configured model is refused by the producer |
 | `purpose` | One of `primary`, `auxiliary`, `compaction`, `aborted`, `interrupted` |
 | `turn_id` | Turn identity within the session, or `null` |
 | `timestamp` | Recorded time when available, else `null` |
-| `input_tokens` | Returned uncached input tokens (see normalization below) |
+| `input_tokens` | Returned uncategorized/uncached input tokens (see normalization below) |
+| `prompt_tokens` | Returned provider prompt total (cached + uncached), emitted separately so the cache denominator is checkable; `null` when unreported |
 | `output_tokens` | Returned output tokens |
 | `reasoning_tokens` | Returned reasoning tokens, separate from output; not added again |
 | `cache_read_tokens` | Returned input tokens served from provider cache |
@@ -166,11 +169,14 @@ with `request_id: null` and the absent fields listed in `unknown`.
 
 **Token normalization pinned by usr.** Counters are returned values recorded
 separately; nothing is estimated from text. usr consumes `input_tokens` as
-uncached new input, excluding `cache_read_tokens` and `cache_write_tokens`;
-total returned prompt tokens are `input_tokens + cache_read_tokens +
-cache_write_tokens` when known. If a provider returns OpenAI-style inclusive
+uncategorized/uncached new input, excluding `cache_read_tokens`; total returned
+prompt tokens are reported separately as `prompt_tokens` and must equal
+`input_tokens + cache_read_tokens` when all three are known (XFX `8639817`
+enforces this and refuses a cache read larger than the prompt total).
+`tools/xfx-telemetry` refuses a row whose known `prompt_tokens` disagrees with
+`input_tokens + cache_read_tokens`. If a provider returns OpenAI-style inclusive
 input with cached tokens as a subset (as the incumbent FX qualification found
-for FX), the XFX producer normalizes to uncached input before emitting
+for FX), the XFX producer subtracts the cache read before emitting
 `session.observe/v1`. Reasoning stays separate from output and is never added
 to it again. A token field is a non-negative integer or `null`; when `null` it
 is listed in `unknown` and is never emitted or consumed as `0`. `cache_epoch`
@@ -363,7 +369,7 @@ aggregates when approved; this contract records the method and no measurement.
 | CG-01 | Section 2 fixes opt-in route, pins, budgets, generated configuration, receipts and unchanged defaults. Policy entries, generated projection and fixture land as follow-ups (Section 10); not implemented in this pass. |
 | CG-02 | Section 7 is the G2 live-check plan: consent, entitlement discovery, bounded checks, stop on limit; parked pending owner credentials/budget and XFX X6. |
 | CG-03 | Section 3 documents the trusted credential lifecycle and keyless worker transport boundary; fixtures and review land with XFX X6 and the coordinated broker boundary. |
-| CG-04 | `tools/xfx-telemetry` consumes per-request rows, separates all five purposes, deduplicates by `request_id`, keeps unknowns explicit and never reads prompts/credentials; tests cover the mixed and golden fixtures. Producer per-request emission landed at XFX `952912e` (the X6 route itself is not implemented yet); folding the report into usage/stats/audit-jstack follows Section 10. |
+| CG-04 | `tools/xfx-telemetry` consumes per-request rows, separates all five purposes, deduplicates by `request_id`, keeps unknowns explicit and never reads prompts/credentials; tests cover the mixed and golden fixtures. Producer per-request emission landed at XFX `8639817` (the X6 route itself is not implemented yet); folding the report into usage/stats/audit-jstack follows Section 10. |
 | CG-05 | `tools/xfx-telemetry` computes token-weighted cache reuse and eligible unchanged-prefix reuse per session with epoch boundaries, warm/cold counts and unknown exclusions; fixtures cover warm append-only, compaction epoch change and unknown cache usage. Restart/XD-resume fixtures and cross-session audit come with CG-11 and the usage/session integration. |
 | CG-06 | Section 8 defines the matched incumbent comparison, isolation, alternating order, scenarios, metrics and gate. No live run; parked after full correctness. |
 | CG-07 | X6 provider parity for interactive and bridge workflows is XFX-owned and verified through usr admission/worker receipts; policy/worker follow-ups are in Section 10. Not satisfied in this pass. |
@@ -375,7 +381,7 @@ aggregates when approved; this contract records the method and no measurement.
 | CG-13 | No Claude Code reader, launcher, hook, MCP or native coordination changes in this pass; Claude Code stays native and unaffected. Re-run its fixtures at each X6 landing. |
 | PI-25 | Sections 5 and 6 keep subscription plan limits/quota events separate from API-key routes and never treat unknown as zero; `tools/xfx-telemetry` tests the unknown/known distinction. `tools/usage` separation is a follow-up. |
 | CX-05 | Out of scope of the subscription pass and unchanged: the direct API-credit `codex-api` capability is not replaced by X6 (X6 forbids API-key fallback). It remains until XFX provides an equivalent launcher under the same contract or the principal approves retiring it. |
-| OB-04 | `tools/xfx-telemetry` produces per-request rows and session totals separating primary, auxiliary, compaction, aborted and interrupted requests with input, output, reasoning, cache read/write and observed model/effort, keeping missing fields unknown. Producer per-request usage landed at XFX `952912e`; the X6 route itself is not implemented yet. |
+| OB-04 | `tools/xfx-telemetry` produces per-request rows and session totals separating primary, auxiliary, compaction, aborted and interrupted requests with input, output, reasoning, cache read/write and observed model/effort, keeping missing fields unknown. Producer per-request usage landed at XFX `8639817`; the X6 route itself is not implemented yet. |
 
 ## 10. Follow-ups once XFX X6 lands (not implemented here)
 
@@ -431,4 +437,4 @@ sh sync check --changed
 
 No live command, sign-in, credential read or model request was run. XFX X6 was
 not implemented or modified; only XFX's existing `session.observe/v1` contract at
-`952912e` is consumed.
+`8639817` is consumed.
