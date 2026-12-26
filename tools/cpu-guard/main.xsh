@@ -193,10 +193,13 @@ proc step(child: ProcessHandle, command: Str, options: Options, cores: Float, ti
   let verdict = cpu_guard.observe(detector, time.monotonic()?.float() / 1000000000.0, seen.live)?
   let reason = verdict.reason
   if reason != null {
-    eprint f"cpu-guard: stopping {command}: {reason ?? ""}\n{cpu_guard.hottest(seen.live)?}"
-    let stopped = stop(child, state, options.grace, ticks)?
-    let _ = reap(child, stopped)?
-    return Ok(Step(state: stopped, detector: verdict.detector, outcome: STOPPED))
+    # A print waits while nobody reads stderr, so the tree is stopped first.
+    let hottest = cpu_guard.hottest(seen.live)?
+    let stopped = stop(child, state, options.grace, ticks)
+    eprint f"cpu-guard: stopping {command}: {reason ?? ""}\n{hottest}"
+    let ended = stopped?
+    let _ = reap(child, ended)?
+    return Ok(Step(state: ended, detector: verdict.detector, outcome: STOPPED))
   }
   let received = unix.take_signals()?
   if received.len() > 0 {
@@ -213,8 +216,9 @@ proc step(child: ProcessHandle, command: Str, options: Options, cores: Float, ti
     let after = refresh(child, state, ticks)?
     let leftover = [row for row in after.live if row.pid != child.pid]
     if leftover.len() > 0 {
+      let stopped = stop(child, after.state, options.grace, ticks)
       eprint f"cpu-guard: stopping {leftover.len()} leftover descendants of {command}"
-      let _ = stop(child, after.state, options.grace, ticks)?
+      let _ = stopped?
     }
     return Ok(Step(state: after.state, detector: verdict.detector, outcome: state.exited))
   }
@@ -236,8 +240,8 @@ proc supervise(child: ProcessHandle, options: Options, cores: Float) -> Int {
         if next.outcome != null { return next.outcome ?? FAILED }
       }
       Err(problem) => {
-        eprint f"cpu-guard: sampling failed: {problem.message}"
         let _ = stop(child, state, options.grace, ticks)
+        eprint f"cpu-guard: sampling failed: {problem.message}"
         return FAILED
       }
     }

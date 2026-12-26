@@ -95,6 +95,37 @@ proc none_alive(label: Str, pids: List[Int]) -> Result[Unit, Error] {
   Ok()
 }
 
+# Starts the guard with a stderr that is full and that nobody reads. Only the ps route starts a program
+# after a print, which is what makes XSH write it out, so on Linux a copy of the guard takes that route.
+# Null where ps cannot serve it.
+proc unread_guard(dir: Path, argv: List[Str]) -> Result[ProcessHandle?, Error] {
+  if xsh_test.exec(["ps", "-A", "-o", "pid=,ppid=,time=,lstart=,command="], source)?.code != 0 { return Ok(null) }
+  var command = [tool.display()]
+  if p"/proc/self/stat".exists()? {
+    let route = "if p\"/proc/self/stat\".exists()? { sample_proc(ticks) }"
+    let library_text = fp"{source}/tools/cpu-guard/cpu_guard.xsh".read_text()?
+    xsh_test.has("the choice between /proc and ps", library_text, route)?
+    fp"{dir}/cpu_guard.xsh".write(library_text.replace(route, with: "if false { sample_proc(ticks) }"))?
+    fp"{dir}/main.xsh".write(fp"{source}/tools/cpu-guard/main.xsh".read_text()?)?
+    command = [xsh.display(), f"{dir}/main.xsh", "--"]
+  }
+  let stuck = r"""mkfifo "$1"; exec 3<>"$1"; yes >&3 & sleep 1; kill $!; shift; exec "$@" 2>&3 3>&-"""
+  let words = ["sh", "-c", stuck, "sh", f"{dir}/unread"] + command + argv
+  Ok(spawn process.command_argv("sh", words, cwd: source, stdin: p"/dev/null", stdout: p"/dev/null", stderr: p"/dev/null")?)
+}
+
+proc ended(label: Str, pidfile: Path) -> Result[Unit, Error] {
+  for _ in range(300) {
+    if pidfile.exists()? and !pidfile.read_text()?.trim().is_empty() {
+      var living = 0
+      for pid in pids_in(pidfile)? { if alive(pid)? { living += 1 } }
+      return Ok() when living == 0
+    }
+    time.sleep(50ms)?
+  }
+  Err(xsh_test.TestError.Failed(f"{label}: the tree outlived the guard's limit by far, or never started"))
+}
+
 proc pids_in(location: Path) -> Result[List[Int], Error] {
   Ok([line.trim().parse_int() ?? 0 for line in location.read_text()?.lines() if !line.trim().is_empty()])
 }
@@ -239,6 +270,23 @@ proc run_case(name: Str) -> Result[Unit, Error] {
       xsh_test.has("stderr", result.err, "leftover")?
       none_alive("leftover", pids_in(pidfile)?)
     }
+    "a-tree-is-stopped-when-nobody-reads-stderr" => {
+      defer { stop_marked(dir.display())? }
+      let pidfile = fp"{dir}/spinner"
+      let started = unread_guard(dir, ["--cores", "0.5", "--window", "2", "--interval", "0.25", "--grace", "1", "--",
+                                       "sh", "-c", r"""echo $$ > "$1"; """ + spin, "sh", pidfile.display()])?
+      guard let child = started else { return Ok() }
+      defer { child.cancel("KILL")? }
+      ended("over the limit", pidfile)
+    }
+    "leftovers-are-stopped-when-nobody-reads-stderr" => {
+      let pidfile = fp"{dir}/sleeper"
+      let started = unread_guard(dir, ["--interval", "0.25", "--grace", "1", "--",
+                                       "sh", "-c", r"""sleep 60 & echo $! > "$1"; sleep 1""", "sh", pidfile.display()])?
+      guard let child = started else { return Ok() }
+      defer { child.cancel("KILL")? }
+      ended("leftover", pidfile)
+    }
     "a-signal-to-the-guard-stops-the-tree" => {
       let pidfile = fp"{dir}/sleeper"
       let child = spawn process.command_argv(tool.display(), [tool.display(), "--interval", "0.25", "--grace", "1", "--",
@@ -271,7 +319,8 @@ let cases = if args.len() > 0 { args } else {[
   "help-names-the-maintainer-and-support-route", "status-passes-through", "option-parsing-follows-the-argparse-contract",
   "a-tree-over-its-core-limit-is-stopped-including-detached-grandchildren",
   "a-single-spinner-is-stopped-by-spin-even-under-the-core-limit", "light-work-completes",
-  "leftover-descendants-are-stopped-when-the-command-exits", "a-signal-to-the-guard-stops-the-tree",
+  "leftover-descendants-are-stopped-when-the-command-exits", "a-tree-is-stopped-when-nobody-reads-stderr",
+  "leftovers-are-stopped-when-nobody-reads-stderr", "a-signal-to-the-guard-stops-the-tree",
 ]}
 var failures = 0
 for name in cases {
