@@ -199,10 +199,10 @@ proc parse_scan(words: List[Str]) -> Parsed {
   if positionals.len() != 2 { return Usage(help.SCAN_USAGE, "expected a store and one FILTER") }
   if "--since" not in options.given { return Usage(help.SCAN_USAGE, "the following arguments are required: --since") }
   guard let harness = harness_of(positionals[0]) else {
-    return Usage(help.SCAN_USAGE, f"argument agent: invalid choice: {quoted(positionals[0])} (choose from 'claude', 'codex', 'xfx')")
+    return Usage(help.SCAN_USAGE, f"argument agent: invalid choice: {quoted(positionals[0])} (choose from 'claude', 'codex', 'pi', 'xfx')")
   }
-  if harness != transcript.Claude and harness != transcript.Codex and harness != transcript.Xfx {
-    return Usage(help.SCAN_USAGE, f"argument agent: invalid choice: {quoted(positionals[0])} (choose from 'claude', 'codex', 'xfx')")
+  if harness != transcript.Claude and harness != transcript.Codex and harness != transcript.Pi and harness != transcript.Xfx {
+    return Usage(help.SCAN_USAGE, f"argument agent: invalid choice: {quoted(positionals[0])} (choose from 'claude', 'codex', 'pi', 'xfx')")
   }
   Scan(Search(harness:, home: named(options.given, "--home"), since: options.given["--since"], end: named(options.given, "--until"),
               literals: options.literals, filter: positionals[1]))
@@ -216,8 +216,8 @@ proc parse_cost(words: List[Str]) -> Parsed {
   let positionals = options.positionals
   if positionals.len() != 1 { return Usage(help.COST_USAGE, "expected one store") }
   let harness = harness_of(positionals[0])
-  if harness == null or (harness != transcript.Claude and harness != transcript.Xfx) {
-    return Usage(help.COST_USAGE, f"argument agent: invalid choice: {quoted(positionals[0])} (choose from 'claude', 'xfx')")
+  if harness == null or (harness != transcript.Claude and harness != transcript.Pi and harness != transcript.Xfx) {
+    return Usage(help.COST_USAGE, f"argument agent: invalid choice: {quoted(positionals[0])} (choose from 'claude', 'pi', 'xfx')")
   }
   if "--since" not in options.given { return Usage(help.COST_USAGE, "the following arguments are required: --since") }
   Cost(Spending(harness: harness ?? transcript.Claude, home: named(options.given, "--home"), since: options.given["--since"],

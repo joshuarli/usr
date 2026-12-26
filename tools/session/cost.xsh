@@ -2,6 +2,7 @@
 
 use instant
 use observe
+use readers
 use scan
 use transcript
 use tui
@@ -22,10 +23,17 @@ type UsageTotals = {calls: Int, input_tokens: Int?, output_tokens: Int?, reasoni
 type PurposeCost = {purpose: Str, totals: UsageTotals}
 type SessionCost = {session: Str, workspace: Str?, totals: UsageTotals, purposes: List[PurposeCost]}
 type ModelCost = {model: Str, totals: UsageTotals, purposes: List[PurposeCost], sessions: List[SessionCost]}
+type XfxEffect = {session: Str, task: Str, key: Str, operation: Str, state: Str, note: Str?, resolution: Str?}
 type XfxReport = {harness: Str, since: Str, until: Str?, models: List[ModelCost], duplicates_skipped: Int,
-                  unknown_timestamp_calls: Int, session_timestamp_fallback_calls: Int}
+                  unknown_timestamp_calls: Int, session_timestamp_fallback_calls: Int, unresolved_effects: List[XfxEffect]}
 type XfxCall = {request: Str, session: Str, workspace: Str?, model: Str, purpose: Str, input_tokens: Int?,
                 output_tokens: Int?, reasoning_tokens: Int?, cache_read_tokens: Int?, cache_write_tokens: Int?}
+type PiCall = {request: Str, session: Str, workspace: Str?, model: Str, input_tokens: Int?, output_tokens: Int?,
+               reasoning_tokens: Int?, cache_read_tokens: Int?, cache_write_tokens: Int?}
+type PiSessionCost = {session: Str, workspace: Str?, totals: UsageTotals}
+type PiModelCost = {model: Str, totals: UsageTotals, sessions: List[PiSessionCost]}
+type PiReport = {harness: Str, since: Str, until: Str?, models: List[PiModelCost], duplicates_skipped: Int,
+                 unknown_timestamp_calls: Int, missing_usage_calls: Int}
 
 const XFX_PURPOSES = ["primary", "auxiliary", "compaction", "aborted", "interrupted"]
 
@@ -36,6 +44,14 @@ const CALL = r"""select(.type == "assistant" and (.message.usage | type) == "obj
    write_1h: ($usage.cache_creation.ephemeral_1h_input_tokens // 0), read: ($usage.cache_read_input_tokens // 0),
    output: ($usage.output_tokens // 0),
    tools: [$message.content[]? | select(.type == "tool_use") | .name], text: any($message.content[]?; .type == "text")}"""
+
+const PI_PROJECT = r"""fromjson?
+| select(type == "object" and .type == "message" and (.message | type) == "object" and .message.role == "assistant")
+| .message as $m
+| (if ($m.usage | type) == "object" then $m.usage else {} end) as $u
+| {record: (.id // null), response: ($m.responseId // null), at: (.timestamp // null), model: ($m.model // null),
+   has_usage: (($m.usage | type) == "object"), input: ($u.input // null), output: ($u.output // null),
+   reasoning: ($u.reasoning // null), cache_read: ($u.cacheRead // null), cache_write: ($u.cacheWrite // null)}"""
 
 const REPORT = r"""def most(f): map(f) | max;
 def sum(f): map(f) | add // 0;
@@ -187,7 +203,7 @@ proc totals_line(totals: UsageTotals) -> Result[Str, Error] {
 }
 
 proc rendered_xfx(report: XfxReport) -> Result[Str, Error] {
-  if report.models.is_empty() { return Ok("no model requests in this window\n") }
+  if report.models.is_empty() and report.unresolved_effects.is_empty() { return Ok("no model requests in this window\n") }
   var lines: List[Str] = []
   for model in report.models {
     var counts: List[Str] = []
@@ -214,6 +230,13 @@ proc rendered_xfx(report: XfxReport) -> Result[Str, Error] {
   if report.unknown_timestamp_calls > 0 {
     lines = lines + [f"{report.unknown_timestamp_calls} model requests have no recorded timestamp and are outside the window"]
   }
+  if !report.unresolved_effects.is_empty() {
+    lines = lines + [f"{report.unresolved_effects.len()} unresolved xd effects in doubt or unknown; resolve with xd.xsh resolve:"]
+    for effect in report.unresolved_effects {
+      let note = if let text = effect.note { f" ({text})" } else { "" }
+      lines = lines + [f"  {effect.session} {effect.task} {effect.key} {effect.operation}: {effect.state}{note}"]
+    }
+  }
   Ok(lines.join(separator: "\n") + "\n")
 }
 
@@ -228,7 +251,21 @@ proc xfx_report(request: Request) -> Result[Int, Error] {
   var duplicates = 0
   var unknown_timestamps = 0
   var fallback_calls = 0
+  var unresolved_effects: List[XfxEffect] = []
   for item in docs {
+    for task in view.elements(view.member(item.document, "xd")) {
+      let task_id = view.text_member(task, "task_id") ?? "unknown"
+      for effect in view.elements(view.member(task, "effects")) {
+        let state = view.text_member(effect, "state") ?? "unknown"
+        if state == "doubt" or state == "unknown" {
+          unresolved_effects = unresolved_effects + [XfxEffect(session: item.id, task: task_id,
+                                                               key: view.text_member(effect, "key") ?? "unknown",
+                                                               operation: view.text_member(effect, "operation") ?? "unknown",
+                                                               state: state, note: view.text_member(effect, "note"),
+                                                               resolution: view.text_member(effect, "resolution"))]
+        }
+      }
+    }
     let session = view.fields(view.member(item.document, "session")) ?? {}
     let workspace_map = view.fields(view.member(session, "workspace"))
     let workspace = if let ws = workspace_map { view.string(ws.get("cwd") ?? null) } else { null }
@@ -288,7 +325,7 @@ proc xfx_report(request: Request) -> Result[Int, Error] {
   }
   let report = XfxReport(harness: "xfx", since: request.since, until: request.end, models: models,
                          duplicates_skipped: duplicates, unknown_timestamp_calls: unknown_timestamps,
-                         session_timestamp_fallback_calls: fallback_calls)
+                         session_timestamp_fallback_calls: fallback_calls, unresolved_effects: unresolved_effects)
   if request.as_json {
     io.write_stdout(json.encode(report, pretty: true)? + "\n")?
   } else {
@@ -297,9 +334,131 @@ proc xfx_report(request: Request) -> Result[Int, Error] {
   Ok(docs.len())
 }
 
+proc pi_totals_of(calls: List[PiCall]) -> UsageTotals {
+  var inputs: List[Int?] = []
+  var outputs: List[Int?] = []
+  var reasonings: List[Int?] = []
+  var reads: List[Int?] = []
+  var writes: List[Int?] = []
+  for call in calls {
+    inputs = inputs + [call.input_tokens]
+    outputs = outputs + [call.output_tokens]
+    reasonings = reasonings + [call.reasoning_tokens]
+    reads = reads + [call.cache_read_tokens]
+    writes = writes + [call.cache_write_tokens]
+  }
+  UsageTotals(calls: calls.len(), input_tokens: sum_known(inputs), output_tokens: sum_known(outputs),
+              reasoning_tokens: sum_known(reasonings), cache_read_tokens: sum_known(reads),
+              cache_write_tokens: sum_known(writes),
+              unknown: UnknownCounts(input_tokens: missing(inputs), output_tokens: missing(outputs),
+                                     reasoning_tokens: missing(reasonings), cache_read_tokens: missing(reads),
+                                     cache_write_tokens: missing(writes)))
+}
+
+proc rendered_pi(report: PiReport) -> Result[Str, Error] {
+  if report.models.is_empty() { return Ok("no model requests in this window\n") }
+  var lines: List[Str] = []
+  for model in report.models {
+    lines = lines + [f"{model.model}: calls {model.totals.calls}", "  total: " + totals_line(model.totals)?]
+    for session in model.sessions {
+      let place = session.workspace ?? "unknown"
+      lines = lines + [f"  session {session.session} {place}: " + totals_line(session.totals)?]
+    }
+    lines = lines + [""]
+  }
+  if report.duplicates_skipped > 0 {
+    lines = lines + [f"{report.duplicates_skipped} duplicate model requests skipped by request id"]
+  }
+  if report.unknown_timestamp_calls > 0 {
+    lines = lines + [f"{report.unknown_timestamp_calls} model requests have no recorded timestamp and are outside the window"]
+  }
+  if report.missing_usage_calls > 0 {
+    lines = lines + [f"{report.missing_usage_calls} pi assistant messages record no usage object; their token fields stay unknown"]
+  }
+  Ok(lines.join(separator: "\n") + "\n")
+}
+
+proc pi_report(request: Request) -> Result[Int, Error] {
+  let since_ns = scan.instant_of(request.since, "--since")?
+  let since = since_ns / 1000
+  var until_value: Int? = null
+  if let end = request.end { until_value = scan.instant_of(end, "--until")? / 1000 }
+  let window = scan.Request(harness: transcript.Pi, home: request.home, since: request.since, end: request.end,
+                            literals: [], filter: PI_PROJECT)
+  let names = scan.transcripts(window)?
+  var calls: List[PiCall] = []
+  var seen: List[Str] = []
+  var duplicates = 0
+  var unknown_timestamps = 0
+  var missing_usage = 0
+  for name in names {
+    let header = readers.pi_header(Path(name))?
+    let session = header.id ?? "unknown"
+    let projected = run.text jaq -Rrc $PI_PROJECT -- $name
+    var position = 0
+    for line in projected.split("\n") {
+      if line.trim() == "" { continue }
+      let raw = json.decode(line)?
+      var stamp: Int? = null
+      if let text = view.text_member(raw, "at") {
+        if text != "" { stamp = instant.parse_timestamp(text)? }
+      }
+      let response = view.text_member(raw, "response")
+      let record = view.text_member(raw, "record")
+      let key = if response != null and response != "" {
+        response ?? ""
+      } else if record != null and record != "" {
+        record ?? ""
+      } else {
+        f"{session}:{position}"
+      }
+      position += 1
+      if stamp == null {
+        unknown_timestamps += 1
+        continue
+      }
+      let at = stamp ?? 0
+      if at < since { continue }
+      if let limit = until_value { if at >= limit { continue } }
+      if key in seen { duplicates += 1; continue }
+      seen = seen + [key]
+      if !view.is_true(view.member(raw, "has_usage")) { missing_usage += 1 }
+      calls = calls + [PiCall(request: key, session: session, workspace: header.workspace,
+                              model: view.text_member(raw, "model") ?? "unknown",
+                              input_tokens: view.integer(view.member(raw, "input")),
+                              output_tokens: view.integer(view.member(raw, "output")),
+                              reasoning_tokens: view.integer(view.member(raw, "reasoning")),
+                              cache_read_tokens: view.integer(view.member(raw, "cache_read")),
+                              cache_write_tokens: view.integer(view.member(raw, "cache_write")))]
+    }
+  }
+  var models: List[PiModelCost] = []
+  for model in unique_sorted([call.model for call in calls]) {
+    let model_calls = [call for call in calls if call.model == model]
+    var sessions: List[PiSessionCost] = []
+    for session in unique_sorted([call.session for call in model_calls]) {
+      let session_calls = [call for call in model_calls if call.session == session]
+      var place: Str? = null
+      for call in session_calls { if place == null { place = call.workspace } }
+      sessions = sessions + [PiSessionCost(session: session, workspace: place, totals: pi_totals_of(session_calls))]
+    }
+    models = models + [PiModelCost(model: model, totals: pi_totals_of(model_calls), sessions: sessions)]
+  }
+  let report = PiReport(harness: "pi", since: request.since, until: request.end, models: models,
+                        duplicates_skipped: duplicates, unknown_timestamp_calls: unknown_timestamps,
+                        missing_usage_calls: missing_usage)
+  if request.as_json {
+    io.write_stdout(json.encode(report, pretty: true)? + "\n")?
+  } else {
+    io.write_stdout(rendered_pi(report)?)?
+  }
+  Ok(names.len())
+}
+
 ## Print the report and return the number of transcripts or sessions read.
 export proc report(request: Request) -> Result[Int, Error] {
   if request.harness == transcript.Xfx { return xfx_report(request) }
+  if request.harness == transcript.Pi { return pi_report(request) }
   let window = scan.Request(harness: transcript.Claude, home: request.home, since: request.since, end: request.end,
                             literals: ["\"usage\""], filter: CALL)
   let names = scan.transcripts(window)?

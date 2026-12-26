@@ -23,11 +23,11 @@ export const HANDOFF_USAGE = """usage: session-inspect handoff [-h] [--home HOME
 
 ## The usage text of the scan command.
 export const SCAN_USAGE = """usage: session-inspect scan [-h] [--home HOME] --since TIME [--until TIME]
-                            [--match TEXT]... {claude,codex,xfx} FILTER"""
+                            [--match TEXT]... {claude,codex,pi,xfx} FILTER"""
 
 ## The usage text of the cost command.
 export const COST_USAGE = """usage: session-inspect cost [-h] [--home HOME] --since TIME [--until TIME] [--json]
-                            {claude,xfx}"""
+                            {claude,pi,xfx}"""
 
 ## The full help of the program.
 export const HELP = USAGE + """
@@ -102,14 +102,14 @@ session-inspect handoff pi 01a2148f-e088-72f4-9741-9a034070601c --output ~/hando
 export const SCAN_HELP = SCAN_USAGE + """
 
 Run a jaq filter over each transcript record in a time window, one file and
-one record at a time for Claude and Codex, and print what it yields: strings
-raw, other values as one line of JSON. For XFX it validates each
+one record at a time for Claude, Codex and Pi, and print what it yields:
+strings raw, other values as one line of JSON. For XFX it validates each
 session.observe/v1 document in the store and filters the selected documents in
 one batch, so memory follows the store. On a host with a memory budget the
 scan runs in its own 4G leaf and waits up to 10 minutes for room.
 
 positional arguments:
-  {claude,codex,xfx}
+  {claude,codex,pi,xfx}
                    the store to read; xfx reads session.observe/v1 documents
   FILTER           jaq filter for one record; $file is the transcript's path.
                    input and inputs are refused: aggregate the output instead
@@ -131,8 +131,9 @@ session-inspect scan codex --since 2026-12-20T16:54:58Z '.type' | sort | uniq -c
 ## The full help of the cost command.
 export const COST_HELP = COST_USAGE + """
 
-Show where the tokens of Claude Code sessions went, one row per session and
-subagent, grouped by model. It reads transcripts only: no request, no quota.
+Show where the tokens of Claude Code, Pi and XFX sessions went, grouped by
+model. It reads transcripts only: no request, no quota. Pi and XFX reports
+count each model request once and keep missing token fields unknown, never zero.
 
 A share is weighted by price relative to one uncached input token: 5-minute
 cache write 1.25, 1-hour cache write 2, cache read 0.1, output 5. These are
@@ -149,7 +150,7 @@ columns:
   rewrites   calls after the first that wrote more than 40,000 cache tokens
 
 positional arguments:
-  {claude}         the store to read
+  {claude,pi,xfx}  the store to read
 
 options:
   -h, --help       show this help message and exit
