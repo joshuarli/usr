@@ -225,6 +225,20 @@ proc links_replan_what_an_interrupted_run_was_changing(c: xp.Case) -> Result[Uni
   xp.same("link", fp"{rig.home}/.bashrc".resolve()?.display(), f"{rig.root}/dotfiles/linux/.bashrc")
 }
 
+proc uninstall_refuses_an_unfinished_link(c: xp.Case) -> Result[Unit, Error] {
+  let rig = links_rig(c)?
+  let _ = sync(rig, ["links"])?
+  let dest = fp"{rig.home}/.bashrc"
+  let journal = journal_link(rig, false)?
+  let owned = fp"{rig.home}/.local/state/sync/dl-owned"
+  owned.write([line + "\n" for line in owned.read_text()?.lines() if line != f"F\t{dest}"].join(""))?
+  xp.has("the refusal", sync(rig, ["uninstall"], status: 1)?.err, f"an interrupted run left links unfinished: {dest}; run `sh sync links` first")?
+  xp.expect(xp.has_entry(dest) and xp.has_entry(owned), "the refused uninstall removed something")?
+  let _ = sync(rig, ["links"])?
+  let _ = sync(rig, ["uninstall"])?
+  xp.expect(!xp.has_entry(dest) and !xp.has_entry(journal), "the finished link survived uninstall")
+}
+
 proc conflict_and_tolerance(c: xp.Case) -> Result[Unit, Error] {
   let rig = links_rig(c)?
   fp"{rig.home}/.bashrc".write("custom")?
@@ -872,6 +886,7 @@ const CASES = [
   "XshLinksIntegrationTests.test_links_report_and_state",
   "XshLinksIntegrationTests.test_links_converge_before_and_after_source_removal",
   "XshLinksIntegrationTests.test_links_replan_what_an_interrupted_run_was_changing",
+  "XshLinksIntegrationTests.test_uninstall_refuses_an_unfinished_link",
   "XshLinksIntegrationTests.test_conflict_and_tolerance",
   "XshLinksIntegrationTests.test_links_create_parent_directories_with_private_write_access",
   "XshLinksIntegrationTests.test_layers_reject_duplicate_owners",
@@ -907,6 +922,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "XshLinksIntegrationTests.test_links_report_and_state" => links_report_and_state(c)
     "XshLinksIntegrationTests.test_links_converge_before_and_after_source_removal" => links_converge_before_and_after_source_removal(c)
     "XshLinksIntegrationTests.test_links_replan_what_an_interrupted_run_was_changing" => links_replan_what_an_interrupted_run_was_changing(c)
+    "XshLinksIntegrationTests.test_uninstall_refuses_an_unfinished_link" => uninstall_refuses_an_unfinished_link(c)
     "XshLinksIntegrationTests.test_conflict_and_tolerance" => conflict_and_tolerance(c)
     "XshLinksIntegrationTests.test_links_create_parent_directories_with_private_write_access" => links_create_parent_directories_with_private_write_access(c)
     "XshLinksIntegrationTests.test_layers_reject_duplicate_owners" => layers_reject_duplicate_owners(c)

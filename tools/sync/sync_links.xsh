@@ -533,6 +533,11 @@ proc pending_links(ownership: Path) -> Result[List[Pending], Error] {
   Ok(pending)
 }
 
+## The links an interrupted run left journaled: sync may have made them, and the ownership record may not name them yet.
+export proc unfinished(ownership: Path) -> Result[List[Path], Error] {
+  Ok([entry.path for entry in pending_links(ownership)?])
+}
+
 ## Read location-only ownership records as `KIND<TAB>PATH` lines.
 export proc records(ownership: Path) -> Result[Set[Str], Error] {
   var entries: Set[Str] = set.empty()

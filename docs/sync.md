@@ -394,7 +394,7 @@ New link and replacement writes stage a uniquely identified symlink in the desti
 
 A run stopped before it removed the link it was replacing leaves that old link in place: when the ownership proof still matches it, or it is a legacy adapter with its exact old target, recovery replaces it with the staged link. A link or file the user put there instead is refused and kept.
 
-If interruption removes the stage but leaves its journal, recovery accepts the destination with the exact recorded device, inode and link text. When the destination is absent or still the old link, nothing was published, so recovery drops the journal. After any recovery `sync links` plans again and finishes in the same run. A foreign replacement with identical text is refused. Inspect any identity conflict instead of deleting unknown pending state.
+If interruption removes the stage but leaves its journal, recovery accepts the destination with the exact recorded device, inode and link text. When the destination is absent or still the old link, nothing was published, so recovery drops the journal. After any recovery `sync links` plans again and finishes in the same run. A foreign replacement with identical text is refused. Inspect any identity conflict instead of deleting unknown pending state. `sync uninstall` refuses while a link is pending, because the ownership record may not name it yet; run `sync links` first.
 
 ### Ownership writer serialization
 

@@ -479,6 +479,11 @@ proc uninstall() -> Result[Int, Error] {
   let inventory = sync_uninstall.records(state)?
   let kache = if [item for item in inventory if item.kind == "K"].len() > 0 { managed_kache()? } else { home()? }
   sync_uninstall.verify(home()?, kache, inventory, manifest)?
+  let unfinished = sync_links.unfinished(state)?
+  if unfinished.len() > 0 {
+    let named = [location.display() for location in unfinished].join(separator: ", ")
+    return Err(DispatchError.Failed(f"an interrupted run left links unfinished: {named}; run `sh sync links` first; preserving all files"))
+  }
   bridge_removal(sync_bridges.claude_run(worker_env()?, "remove", false), "Claude MCP removal")?
   bridge_removal(sync_bridges.pi_run(worker_env()?, "remove", false), "Pi MCP removal")?
   bridge_removal(sync_bridges.opencode_remove(opencode_env()?), "OpenCode MCP removal")?
