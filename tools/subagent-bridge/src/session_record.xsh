@@ -36,7 +36,6 @@ const LINE_BREAKING = rx"[\x00-\x1F\x7F-\x9F\x{2028}\x{2029}]"
 const PATTERN = rx"[*?\[\]\\\x00]"
 const EFFORTS = ["off", "low", "medium", "high", "xhigh", "max"]
 const FX_WORKER_PROVIDERS = ["opencode-go", "gateway"]
-const XFX_WORKER_PROVIDERS = ["opencode-go"]
 const LIFECYCLE = "Invalid persisted worker lifecycle; manual reconciliation required"
 const SCOPE_FIELDS = ["base_revision", "writable_paths", "acceptance_proof", "attempt_limit", "stop_on"]
 const EXPECTATIONS: Map[Str] = {
@@ -114,7 +113,7 @@ export pure xfx_target(value: Any) -> Result[Target, Error] {
   let model = model_of(records.field(pin, "model"))?
   let effort = effort_of(records.field(pin, "effort"))?
   let provider = required(records.field(pin, "provider"), "XFX provider", limit: 128)?
-  return Err(invalid("Unsupported persisted XFX worker provider")) when provider not in XFX_WORKER_PROVIDERS
+  return Err(invalid("Unsupported persisted XFX worker provider")) when provider != "opencode-go"
   Ok(Target(executor: Xfx, provider:, model:, effort:, runtime:))
 }
 
