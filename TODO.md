@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 276
+Next: 283
 
 ### USR-183 · P2 · XSH sync has no clean live lifecycle on macOS arm64 or Linux arm64
 
@@ -28,6 +28,25 @@ Next: 276
 - **Recommendation:** First cut context: hand a coordinator over to a fresh session sooner, batch wake-ups, and load less at the start. Compare `session-inspect cost` for a week before and after. Then run one small trial on about 10 real tickets: Opus at low against medium effort, and Opus working directly in a fresh session against a delegated worker. Record accepted result, weighted tokens, wall time and rework. Change a default only for a clear win. Skip effort levels above medium, a native-workflow comparison and a separate caching study. The trial spends model quota, so agree on its size with the owner first.
 - **Fix with:** none
 - **Effort:** M
+
+### USR-276 · P2 · The XFS conversion erases the recovery copy of another system's disk
+
+- **Area:** Host · Alpine
+- **Where:** host/alpine/xfs_stage.xsh (`recovery_device`, `undo`, `reclaim`); host/alpine/xfs_layout.xsh
+- **Problem:** `recovery_device` takes the first filesystem labelled `xfs-recovery` on any disk. A conversion that stops after it formatted the root keeps the files only there. When that disk is attached to another Alpine host to rescue it, `setup.sh` on that host runs `xfs-root.sh finish`, which writes a swap header over the copy and reports success. `stage` on an ext4 host does the same, and first puts the other system's boot files into its own EFI partition. Both were seen with stand-in tools in a scratch root.
+- **Recommendation:** Refuse a recovery filesystem that is not on the disk of the running root, before anything is mounted or changed, and ask for the disk to be detached.
+- **Fix with:** none
+- **Effort:** S
+
+### USR-278 · P2 · An upgrade from stable to edge that stops halfway counts as done
+
+- **Area:** Host · Alpine
+- **Where:** host/setup.sh (`ensure_edge`)
+- **Problem:** `ensure_edge` writes the edge repositories first and then updates, upgrades and replaces `linux-lts`. The repositories are also its only sign that the upgrade is done. After one failed `apk update`, or a power cut during the upgrade, the next run skips the upgrade, the kernel, the freeze that lets GRUB read the new files, and the restart, and provisions a mix of stable and edge packages. A run with a failing stand-in `apk` showed it: the second run calls no `apk` command.
+- **Recommendation:** Run `apk` with a repositories file of its own (`--repositories-file`) and move it to /etc/apk/repositories as the last step, so that a stopped upgrade is repeated whole. A host already in this state needs `apk update`, `apk upgrade --available`, `linux-stable` in place of `linux-lts`, and a restart. Acceptance: a setup-test case that stops at each step and is run again, and `sh host/alpine/tests/continue-vm.sh`.
+- **Fix with:** none
+- **Effort:** S
+- **Blocked by:** owner: approve a change to what setup does on a real host
 
 ### USR-75 · P3 · clang plus mold host links intermittently segfault and leave truncated artifacts
 
@@ -128,6 +147,25 @@ Next: 276
 - **Fix with:** none
 - **Effort:** S
 
+### USR-277 · P3 · Two conversions at once leave a machine that does not start
+
+- **Area:** Host · Alpine
+- **Where:** host/alpine/xfs_stage.xsh (`stage`, `finish`, `last_failure`)
+- **Problem:** Nothing stops a second `setup.sh` while the first prepares the conversion. The second finds the first one's recovery filesystem, takes it for a leftover and makes it swap again. The first run then goes on, replaces the boot files and restarts into a loader whose filesystem is gone, and exits 0. Seen with stand-in tools in a scratch root.
+- **Recommendation:** Hold one lock for the whole of `stage`, `finish` and `last_failure`, and refuse a second run.
+- **Fix with:** none
+- **Effort:** S
+
+### USR-279 · P3 · A ctrs install that stops halfway counts as the new release
+
+- **Area:** Host · Alpine
+- **Where:** host/alpine/prov_ctrs.xsh (`install`, `binaries_probe`)
+- **Problem:** `install` writes the record of the new release before the engine and the agent, because binaries without a record count as somebody else's. `binaries_probe` trusts that record and does not look at the binaries. When a write fails after the record, for example on a full disk, every later run reports the new release while the old engine or agent stays. A provision test that takes the agent's place showed it.
+- **Recommendation:** Write a record that names no complete release first, then both binaries, then the real record.
+- **Fix with:** none
+- **Effort:** S
+- **Blocked by:** owner: approve a change to what the provisioner does on a real host
+
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
 
 - **Area:** Skills
@@ -198,3 +236,33 @@ Next: 276
 - **Fix with:** none
 - **Effort:** S
 - **Blocked by:** external: Google publishes a musl manifest for Antigravity
+
+### USR-280 · P4 · A conversion that could not restart cannot be run again before a reboot
+
+- **Area:** Host · Alpine
+- **Where:** host/alpine/xfs_stage.xsh (`stage`, `record_conversion`)
+- **Problem:** When a step after `record_conversion` fails, `stage` puts the boot files and the swap back but leaves the `converted` state and its service. The next run then ends with "the converted boundary already ran; refusing to restart into it again". After a reboot the service removes both and reports that the last conversion put the ext4 root back, although none ran. Seen with a stand-in `reboot` that fails.
+- **Recommendation:** Remove the state and the service in the same `errdefer` that puts the boot files back.
+- **Fix with:** none
+- **Effort:** S
+- **Blocked by:** owner: approve a change to what setup does on a real host
+
+### USR-281 · P4 · A ghostty install that stops halfway stops setup or keeps no terminfo
+
+- **Area:** Host · Alpine desktop
+- **Where:** host/alpine/build/ghostty.sh; host/alpine/prov_tasks.xsh (`ghostty_probe`)
+- **Problem:** The script installs the binary, then its tag, then the terminfo entries. Stopped after the binary, the next run calls the binary somebody else's and stops before its first change. Stopped after the tag, the probe reports the release as installed, and the terminfo entries are never written.
+- **Recommendation:** Write the tag last and the binary directly before it, and let the probe look for the terminfo entry.
+- **Fix with:** none
+- **Effort:** S
+- **Blocked by:** owner: approve a change to what the provisioner does on a real host
+
+### USR-282 · P4 · A new Unbound config stays unused when setup stops before the restart
+
+- **Area:** Host · DNS
+- **Where:** host/setup-linux; host/macos/setup-macos (`step_dns`)
+- **Problem:** Both scripts restart Unbound only in the run that writes the config. When that run stops in between, later runs find the config in place and Unbound answering, and leave it on the old config until it is restarted. A run of setup-linux that was stopped there, with stand-in tools, showed it; setup-macos has the same order.
+- **Recommendation:** Restart Unbound before the config counts as installed, for example by moving a checked copy into place only right before the restart and by comparing the config's time with the start of the process.
+- **Fix with:** none
+- **Effort:** S
+- **Blocked by:** owner: approve a change to what setup does on a real host
