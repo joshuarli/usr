@@ -138,15 +138,6 @@ Next: 283
 - **Fix with:** none
 - **Effort:** S
 
-### USR-277 · P3 · Two conversions at once leave a machine that does not start
-
-- **Area:** Host · Alpine
-- **Where:** host/alpine/xfs_stage.xsh (`stage`, `finish`, `last_failure`)
-- **Problem:** Nothing stops a second `setup.sh` while the first prepares the conversion. The second finds the first one's recovery filesystem, takes it for a leftover and makes it swap again. The first run then goes on, replaces the boot files and restarts into a loader whose filesystem is gone, and exits 0. Seen with stand-in tools in a scratch root.
-- **Recommendation:** Hold one lock for the whole of `stage`, `finish` and `last_failure`, and refuse a second run.
-- **Fix with:** none
-- **Effort:** S
-
 ### USR-279 · P3 · A ctrs install that stops halfway counts as the new release
 
 - **Area:** Host · Alpine

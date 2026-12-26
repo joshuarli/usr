@@ -9,6 +9,7 @@ use xfs_layout
 export error StageError = Refused(message: Str)
 
 const MOUNT = "/run/xfs-recovery"
+const LOCK = p"/run/xfs-root.lock"
 # Tools of the conversion alone, installed under this name and removed after it. BusyBox has a tar that drops extended attributes, a mkswap that cannot set a UUID and no fsfreeze.
 const TOOLS = ".xfs-root"
 const TOOL_PACKAGES = ["e2fsprogs", "tar", "util-linux-misc"]
@@ -43,6 +44,16 @@ proc used_kib() -> Result[Int, Error] {
 proc facts() -> Result[xfs_layout.Facts, Error] {
   Ok(xfs_layout.Facts(mounts: p"/proc/mounts".read_text()?, swaps: p"/proc/swaps".read_text()?, fstab: p"/etc/fstab".read_text()?,
                       arch: system.uname()?.machine, efi: p"/sys/firmware/efi".exists()?, parts: partitions()?, used_kib: used_kib()?))
+}
+
+## Hold the lock FILE until this process ends, or refuse: a second run would reclaim the recovery filesystem that the first
+## one is filling, and the first would then make the machine start from it.
+export proc alone(file: Path) -> Result[FsLock, Error] {
+  match fs.lock(file, nonblocking: true) {
+    Ok(held) => Ok(held)
+    Err(is WouldBlock) => Err(refused("another run is preparing or finishing the conversion; wait for it to end"))
+    Err(failure) => Err(failure)
+  }
 }
 
 # The device of this system's recovery filesystem, or null when there is none. One on another disk is an error.
@@ -174,6 +185,7 @@ proc record_conversion(state: continue_state.State) -> Result[Unit, Error] {
 
 ## The reason the last conversion put the ext4 root back, reclaiming the swap partition; null when there is no recovery filesystem.
 export proc last_failure() -> Result[Str?, Error] {
+  let _ = alone(LOCK)?
   if let left = recovery_device()? {
     let reason = undo(left)?
     if reason != "" { return Ok(reason) }
@@ -184,6 +196,7 @@ export proc last_failure() -> Result[Str?, Error] {
 
 ## Prepare the conversion of this system's root. Nothing on the root changes but the packages that the converted system needs; the next start converts it.
 export proc stage(here: Path) -> Result[Unit, Error] {
+  let _ = alone(LOCK)?
   # The boot files that undo puts back start an ext4 root.
   let kind = xfs_layout.root_filesystem(p"/proc/mounts".read_text()?)
   if kind != "ext4" { return Err(refused(f"the root filesystem is {kind}, not ext4")) }
@@ -231,6 +244,7 @@ export proc stage(here: Path) -> Result[Unit, Error] {
 
 ## Give the swap partition back once the system runs from its XFS root. Does nothing on a system that was not converted.
 export proc finish() -> Result[Unit, Error] {
+  let _ = alone(LOCK)?
   if let device = recovery_device()? {
     if xfs_layout.root_filesystem(p"/proc/mounts".read_text()?) != "xfs" { return Err(refused("the root is not XFS; the recovery copy is kept")) }
     reclaim(device)?

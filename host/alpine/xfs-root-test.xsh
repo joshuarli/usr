@@ -1,6 +1,7 @@
 ##! What the conversion to XFS accepts, refuses and edits, without a machine.
 
 use xfs_layout
+use xfs_stage
 
 error TestError = Failed(message: Str)
 
@@ -97,6 +98,20 @@ proc refuses_the_recovery_of_another_system() -> Result[Unit, Error] {
   }
 }
 
+proc runs_alone() -> Result[Unit, Error] {
+  let scratch = fs.tempdir()?
+  defer { let _ = scratch.close() }
+  let file = fp"{scratch.host_path()?}/lock"
+  let first = xfs_stage.alone(file)?
+  match xfs_stage.alone(file) {
+    Ok(_) => { return Err(TestError.Failed("two runs held the lock at once")) }
+    Err(failure) => expect("another run" in failure.message, failure.message)?
+  }
+  fs.unlock(first)?
+  let _ = xfs_stage.alone(file)?
+  Ok()
+}
+
 proc edits_only_the_root() -> Result[Unit, Error] {
   let fstab = xfs_layout.xfs_fstab(FSTAB)?
   expect(fstab == FSTAB.replace("ext4	rw,relatime 0 1", with: "xfs	rw,relatime	0 1"), f"fstab: {fstab}")?
@@ -119,6 +134,8 @@ proc main() -> Result[Unit, Error] {
   print "ok: too little room is refused"
   refuses_the_recovery_of_another_system()?
   print "ok: the recovery filesystem of another system is refused"
+  runs_alone()?
+  print "ok: a second run is refused"
   edits_only_the_root()?
   print "ok: the edits change only the root's filesystem"
   Ok()
