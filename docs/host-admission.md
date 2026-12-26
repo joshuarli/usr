@@ -111,9 +111,9 @@ The launcher refuses a leaf that does not fit with exit 75. Nothing starts.
 - `agent-admit` exits 75 with the launcher's message. Pass `--wait 10m` to
   queue for room instead of writing a retry loop; it exits 75 if none appears in
   time. Never rerun the command outside the budget.
-- A finished leaf stays committed until its name is used again or a later admission finds it empty and
-  60 s old. On a one-lane host, a differently named command can therefore be refused for up to a
-  minute after the last one ended; `--wait 90s` covers it.
+- `agent-admit` removes the leaf when its job ends, so the reservation is free within
+  about a second. A process that outlives the command keeps the leaf; if it ends more than 5 s later,
+  the leaf stays committed until its name is used again or a later admission finds it empty and 60 s old.
 - Below the disk floor it also exits 75, naming the floor and the free space, and `--wait` waits
   for space the same way.
 - A size that is larger than the host's limit or the tree's cap exits 69 at once, even with
@@ -128,9 +128,9 @@ The launcher refuses a leaf that does not fit with exit 75. Nothing starts.
 ## What each job used
 
 `agent-admit` adds one line for each job to `~/.local/state/agent-admit/jobs.tsv`, also when the job was
-refused. The columns are the UTC end time, class, leaf, requested bytes, granted bytes, seconds waited,
-seconds run, peak bytes, exit status, and the bytes read from and written to disk; `agent-admit --help`
-defines them. The disk counts are the leaf's `io.stat`. They leave out what a container engine wrote for the job and
+refused. When the bridge asks a second time why a start was refused, that adds no line. The columns are the UTC
+end time, class, leaf, requested bytes, granted bytes, seconds waited, seconds run, peak bytes, exit status, and
+the bytes read from and written to disk; `agent-admit --help` defines them. The disk counts are the leaf's `io.stat`. They leave out what a container engine wrote for the job and
 what the kernel wrote back after the job ended. The peak is the leaf's
 `memory.peak`, which includes page cache, so it is an upper bound of what the job needed. The command line
 is never written, because it can hold secrets. To list the jobs that waited longest:
@@ -158,12 +158,13 @@ paths never leave the host; the event ID is a SHA-256 made from the whole line.
 
 | Status in the record | Outcome | Error code |
 | --- | --- | --- |
-| `0` | `ok` | |
 | `refused` | `failed`, 0 ms | `admission.refused` |
 | `137`, with a peak at the granted memory | `failed` | `exit.memory_limit` |
-| Another status above 128 | `failed` | `exit.signal` |
-| Any other status | `failed` | `exit.nonzero` |
-| `-`, a job without `--wait` | `lost` | `exit.unrecorded` |
+| Any other status, and `-`, a job without `--wait` | `ok` | |
+
+A failure is therefore something that admission did to a job. How the command itself ended is only in `exit_code`,
+which a job without `--wait` does not have: a failing test is not a fault of the host. Events of release `1`, sent until
+2026-12-26, counted every status but `0` as a failure.
 
 The record does not say why a job was killed. `exit.memory_limit` is therefore an inference: signal 9 at the limit is
 the kernel's out-of-memory kill unless someone sent that signal by hand. A size that can never fit (exit 69) leaves
@@ -202,13 +203,14 @@ statsctl observe application --service agent-admit --by outcome --window 24h
 statsctl hosts --window 24h
 ```
 
-The first shows how many jobs failed and how long they ran, and the second which resource limited each machine. `statsctl` does not add up
-waiting times or list error codes. This read does, for at most 5,000 jobs:
+The first shows how many jobs were refused or killed at their memory limit and how long all jobs ran, and
+the second which resource limited each machine. `statsctl` does not add up
+waiting times, list error codes or count commands that ended with an error. This read does, for at most 5,000 jobs:
 
 ```sh
 now=$(date +%s)
 curl -fsS "https://stats.17166969.xyz/api/observe/agent-admit/external?from=$((now - 86400))000&to=${now}000&limit=5000" |
-  jaq -r '[.events[].event] | group_by(.operation)[] | "\(.[0].operation): \(length) jobs, waited \([.[].work.waited_ms] | add / 60000 | round) min, refused \([.[] | select(.error.code == "admission.refused")] | length), killed at the memory limit \([.[] | select(.error.code == "exit.memory_limit")] | length)"'
+  jaq -r '[.events[].event] | group_by(.operation)[] | "\(.[0].operation): \(length) jobs, waited \([.[].work.waited_ms] | add / 60000 | round) min, refused \([.[] | select(.error.code == "admission.refused")] | length), killed at the memory limit \([.[] | select(.error.code == "exit.memory_limit")] | length), command failed \([.[] | select(.outcome == "ok" and (.work.exit_code // 0) != 0)] | length)"'
 ```
 
 Long waits and refusals mean that the committed budgets are full; many kills at the limit mean that requests are too small.

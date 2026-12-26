@@ -99,7 +99,7 @@ proc nothing_happens_without_a_configuration(rig: Rig) {
   xsh_test.same_int("requests", requests(rig)?.len(), 0)
 }
 
-proc each_kind_of_end_has_its_own_code_and_no_name_is_sent(rig: Rig) {
+proc only_admission_failures_fail_and_no_name_is_sent(rig: Rig) {
   let ends = [
     job(70, ["secret-leaf", "4096", "8192", "3", "2", "1024", "0", "11", "5000000002"], class: "agent")?,
     job(60, ["secret-leaf", "4096", "4096", "0", "2", "1024", "7", "-", "-"])?,
@@ -124,11 +124,11 @@ proc each_kind_of_end_has_its_own_code_and_no_name_is_sent(rig: Rig) {
   }
   let expected = [
     r"""job.agent ok - 2000 {"exit_code":0,"granted_bytes":8192,"peak_bytes":1024,"read_bytes":11,"requested_bytes":4096,"waited_ms":3000,"written_bytes":5000000002}""",
-    r"""job.bench failed exit.nonzero 2000 {"exit_code":7,"granted_bytes":4096,"peak_bytes":1024,"requested_bytes":4096,"waited_ms":0}""",
+    r"""job.bench ok - 2000 {"exit_code":7,"granted_bytes":4096,"peak_bytes":1024,"requested_bytes":4096,"waited_ms":0}""",
     r"""job.bench failed exit.memory_limit 2000 {"exit_code":137,"granted_bytes":4096,"peak_bytes":4096,"requested_bytes":4096,"waited_ms":0}""",
-    r"""job.bench failed exit.signal 2000 {"exit_code":137,"granted_bytes":4096,"peak_bytes":1024,"requested_bytes":4096,"waited_ms":0}""",
+    r"""job.bench ok - 2000 {"exit_code":137,"granted_bytes":4096,"peak_bytes":1024,"requested_bytes":4096,"waited_ms":0}""",
     r"""job.qualification failed admission.refused 0 {"granted_bytes":4096,"requested_bytes":4096,"waited_ms":600000}""",
-    r"""job.bench lost exit.unrecorded 2000 {"granted_bytes":4096,"requested_bytes":4096,"waited_ms":0}""",
+    r"""job.bench ok - 2000 {"granted_bytes":4096,"requested_bytes":4096,"waited_ms":0}""",
     r"""job.bench ok - 0 {"duration_unknown":1,"exit_code":0,"granted_bytes":4096,"peak_bytes":1024,"requested_bytes":4096,"waited_ms":0}""",
   ]
   xsh_test.same("events", said.join("\n"), expected.join("\n"))
@@ -276,7 +276,7 @@ exec "$@"
   xsh_test.same_int("refused job", xsh_test.exec(argv, rig.home, overlay: {...scene, FULL: "1"}, drop: ["XDG_STATE_HOME"])?.code, 75)
   sends(rig, 0, "2 stored, 0 already known\n")
   let body = requests(rig)?[0]
-  for part in ["\"code\":\"exit.nonzero\"", "\"code\":\"admission.refused\"", "\"peak_bytes\":512", "\"requested_bytes\":4096"] { xsh_test.has("request", body, part) }
+  for part in ["\"exit_code\":7", "\"code\":\"admission.refused\"", "\"peak_bytes\":512", "\"requested_bytes\":4096"] { xsh_test.has("request", body, part) }
 }
 
 proc the_stats_producer_is_the_pinned_copy(_: Rig) {
@@ -301,7 +301,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
   match name {
     "help-is-shown-and-an-argument-is-refused" => help_is_shown_and_an_argument_is_refused(rig)
     "nothing-happens-without-a-configuration" => nothing_happens_without_a_configuration(rig)
-    "each-kind-of-end-has-its-own-code-and-no-name-is-sent" => each_kind_of_end_has_its_own_code_and_no_name_is_sent(rig)
+    "only-admission-failures-fail-and-no-name-is-sent" => only_admission_failures_fail_and_no_name_is_sent(rig)
     "a-line-counts-once-even-without-the-mark" => a_line_counts_once_even_without_the_mark(rig)
     "identical-lines-are-separate-jobs" => identical_lines_are_separate_jobs(rig)
     "a-half-written-line-waits-for-its-end" => a_half_written_line_waits_for_its_end(rig)
@@ -322,7 +322,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
 let cases = if !args.is_empty() { args } else { [
   "help-is-shown-and-an-argument-is-refused",
   "nothing-happens-without-a-configuration",
-  "each-kind-of-end-has-its-own-code-and-no-name-is-sent",
+  "only-admission-failures-fail-and-no-name-is-sent",
   "a-line-counts-once-even-without-the-mark",
   "identical-lines-are-separate-jobs",
   "a-half-written-line-waits-for-its-end",

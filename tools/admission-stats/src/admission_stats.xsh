@@ -7,7 +7,7 @@
 use stats_producer
 
 # The version of the translation from a line to an event. Stats keeps the first event it got for a line.
-const RELEASE = "1"
+const RELEASE = "2"
 const USAGE = """usage: agent-admit-stats
 
 Sends the job records of agent-admit that Stats does not have yet, and exits.
@@ -33,8 +33,6 @@ const ENDED = rx"^([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{
 # again after agent-admit has renamed jobs.tsv to jobs.tsv.1. Without a mark, or if neither file begins with these bytes,
 # every line is sent again, and Stats counts none of them twice.
 type Mark = {bytes: Int, sha256: Str}
-
-type Ending = {outcome: Str, code: Str?}
 
 # One line of the record. `copy` numbers the lines with the same text in one file from 1, and `end` is where it ends.
 type Line = {text: Str, copy: Int, file: Bytes, end: Int}
@@ -75,14 +73,13 @@ proc unsettled(state: Path, mark: Mark?) -> Result[List[Line], Error] {
   Ok(lines_after(previous, settled)? + lines_after(current, 0)?)
 }
 
-# A record without --wait has no exit status, and agent-admit does not record why a job was killed: at the memory limit,
-# signal 9 means the kernel's out-of-memory kill unless someone sent it by hand.
-pure ending(status: Str, exit_code: Int, peak: Int?, granted: Int) -> Ending {
-  return Ending(outcome: "ok", code: null) when status == "0"
-  return Ending(outcome: "failed", code: "admission.refused") when status == "refused"
-  return Ending(outcome: "lost", code: "exit.unrecorded") when status == "-"
-  return Ending(outcome: "failed", code: "exit.memory_limit") when exit_code == 137 and peak != null and peak >= granted
-  Ending(outcome: "failed", code: if exit_code > 128 { "exit.signal" } else { "exit.nonzero" })
+# Why a job failed, or null. Only what admission did to a job is a failure: how its command ended says nothing about the host, so
+# that is only in the exit code, which a record without --wait does not have. agent-admit does not record why a job was killed: at the
+# memory limit, signal 9 means the kernel's out-of-memory kill unless someone sent it by hand.
+pure failure(status: Str, exit_code: Int, peak: Int?, granted: Int) -> Str? {
+  return "admission.refused" when status == "refused"
+  return "exit.memory_limit" when exit_code == 137 and peak != null and peak >= granted
+  null
 }
 
 # The operation of a line, or an error if the line is not a whole record of agent-admit.
@@ -97,7 +94,7 @@ proc operation(config: stats_producer.Config, line: Line) -> Result[stats_produc
   let peak = if cells[7] == "-" { null } else { cells[7] as Int }
   let exited = cells[8] not in ["refused", "-"]
   let exit_code = if exited { cells[8] as Int } else { 0 }
-  let ended = ending(cells[8], exit_code, peak, granted)
+  let code = failure(cells[8], exit_code, peak, granted)
   var work: Map[Int] = {waited_ms: cells[5] as Int * 1000, requested_bytes: cells[3] as Int, granted_bytes: granted}
   if peak != null { work["peak_bytes"] = peak }
   if exited { work["exit_code"] = exit_code }
@@ -110,8 +107,8 @@ proc operation(config: stats_producer.Config, line: Line) -> Result[stats_produc
   if !measured { work["duration_unknown"] = 1 }
   let record = if line.copy == 1 { line.text } else { f"{line.text}\n{line.copy}" }
   Ok(stats_producer.Operation(
-    id: stats_producer.event_id(config, record), ended_ms:, name: f"job.{cells[1]}", outcome: ended.outcome,
-    duration_ms: if measured { ran_ms } else { 0 }, work:, release: RELEASE, error_code: ended.code,
+    id: stats_producer.event_id(config, record), ended_ms:, name: f"job.{cells[1]}", outcome: if code == null { "ok" } else { "failed" },
+    duration_ms: if measured { ran_ms } else { 0 }, work:, release: RELEASE, error_code: code,
   ))
 }
 

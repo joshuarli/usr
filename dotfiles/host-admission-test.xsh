@@ -146,7 +146,12 @@ proc starts_in_leaf() -> Result[Unit, Error] {
 
 proc full_budget() -> Result[Unit, Error] {
   let host = new_host("full")?
-  refused(host, start(host, changes: {FAKE_LAUNCHER_STATUS: "75"})?, "busy", "launcher: fake refusal", true)
+  refused(host, start(host, changes: {FAKE_LAUNCHER_STATUS: "75", XDG_STATE_HOME: f"{host.root}/state"})?, "busy", "launcher: fake refusal", true)?
+  xsh_test.same_int("launches", [line for line in host.log.read_text()?.lines() if line == "--cgroup"].len(), 2)?
+  let log = host.root / "state/agent-admit/jobs.tsv"
+  eventually(log)?
+  time.sleep(2500ms)?
+  xsh_test.same_int("lines for one refused start", log.read_text()?.lines().len(), 1)
 }
 
 proc other_failure() -> Result[Unit, Error] {

@@ -93,7 +93,7 @@ export proc worker(argv: List[Str], leaf: Str, environment: Map[Bytes]) -> Resul
 }
 
 proc admitted(leaf: Str, ready: Path?, argv: List[Str]) -> List[Str] {
-  let marker = if ready == null { [] } else { ["--ready", ready.display()] }
+  let marker = if ready == null { ["--unrecorded"] } else { ["--ready", ready.display()] }
   ["/bin/sh", launcher().display(), "--class", "agent", "--name", leaf, "--memory-max", MEMORY_MAX, "--pids-max", f"{PIDS_MAX}", @marker, "--", @argv]
 }
 

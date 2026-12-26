@@ -54,6 +54,8 @@ Options:
   --ready FILE       Create FILE inside the leaf just before COMMAND starts.
   --restore FIFO     Internal: the step inside the leaf, which reads the
                      environment from FIFO and starts COMMAND.
+  --unrecorded       Internal: write no line for this job. The bridge asks a
+                     second time why a start was refused, which is not a job.
   -h, --help         Show this help.
   --version          Print the name and version.
 
@@ -162,7 +164,7 @@ if [ "$#" -eq 0 ]; then
 	usage
 	exit 0
 fi
-class=agent name='' memory='' pids='' ready='' restore='' patience=''
+class=agent name='' memory='' pids='' ready='' restore='' patience='' unrecorded=''
 while [ "$#" -gt 0 ]; do
 	case $1 in
 	-h | --help) help_requested=1; usage; exit 0 ;;
@@ -174,6 +176,7 @@ while [ "$#" -gt 0 ]; do
 	--wait) need "$@"; patience=$2; shift ;;
 	--ready) need "$@"; ready=$2; shift ;;
 	--restore) need "$@"; restore=$2; shift ;;
+	--unrecorded) unrecorded=1 ;;
 	--) shift; break ;;
 	*) usage >&2; exit 2 ;;
 	esac
@@ -267,6 +270,7 @@ began=$(date +%s)
 
 # Appends this job's line, with STATUS as the last field. Losing the line must never change or delay the job.
 record() {
+	[ -z "$unrecorded" ] || return 0
 	(
 		[ -d "$HOME" ] || exit 0
 		ended=$(date +%s) peak=-
@@ -303,6 +307,24 @@ advise() {
 		"$prog" "$name" "$((used / 1048576))" "$((request / 1048576))" >&2
 }
 
+# A finished leaf keeps its reservation until it is removed. The launcher holds the tree's lock while it fills a leaf, so a new
+# job of the same name never loses its leaf here. A process that outlives COMMAND keeps the leaf, and the launcher
+# removes it later, as it does every leaf on a host without flock.
+vacate() {
+	flock -n "$tree" sh -c 'grep -qx "populated 0" "$1/cgroup.events" && find "$1" -depth -type d -exec rmdir {} \;' sh "$leaf" >/dev/null 2>&1 || :
+	[ ! -d "$leaf" ]
+}
+release() {
+	leaf=$tree/$class/$name
+	vacate && return
+	( (
+		for _ in 1 2 3 4 5; do
+			sleep 1
+			if vacate; then break; fi
+		done
+	) 3<&- </dev/null >/dev/null 2>&1 & )
+}
+
 # doas resets the environment, so it crosses into the leaf through a private FIFO,
 # never a file on disk. The writer gives up and removes the FIFO when the launcher refuses.
 state=${XDG_RUNTIME_DIR:-$HOME/.cache}/agent-admit
@@ -322,6 +344,7 @@ launcher=$$
 	if [ -z "$patience" ]; then
 		while kill -0 "$launcher" || [ -d "/proc/$launcher" ]; do sleep 1; done
 		record "$status"
+		[ "$status" = refused ] || release
 	fi
 ) </dev/null >/dev/null 2>&1 & )
 
@@ -343,7 +366,7 @@ trap 'stop TERM' TERM
 trap 'stop INT' INT
 trap 'stop HUP' HUP
 finish() {
-	if [ -p "$fifo" ]; then record refused; else record "$1"; advise; fi
+	if [ -p "$fifo" ]; then record refused; else record "$1"; advise; release; fi
 	if [ -n "$stopped" ] && { [ "$1" -gt 128 ] || [ -p "$fifo" ]; }; then
 		printf '%s: stopped by SIG%s\n' "$prog" "$stopped" >&2
 		trap - "$stopped"
