@@ -258,7 +258,7 @@ const FX_LEFT = "part of its FX process tree is live or was not confirmed stoppe
 
 proc fx_left(session: session_record.Session) -> Bool {
   match session.execution {
-    session_record.Process(ran) => session.target.executor in [.Fx, .Xfx] and !fx_run.gone(ran)
+    session_record.Process(ran) => (session.target.executor == session_record.Fx or session.target.executor == session_record.Xfx) and !fx_run.gone(ran)
     else => false
   }
 }

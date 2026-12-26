@@ -155,7 +155,7 @@ proc observe_pi(session: session_record.Session, id: Str, record: Path, context:
 }
 
 proc observe_process(session: session_record.Session, ran: process_table.Run, record: Path, context: Context) -> Observation {
-  let outcome = if session.target.executor in [.Fx, .Xfx] { fx_run.outcome(ran, session.target) } else { codex_run.outcome(ran) }
+  let outcome = if session.target.executor == session_record.Fx or session.target.executor == session_record.Xfx { fx_run.outcome(ran, session.target) } else { codex_run.outcome(ran) }
   let cancelled = session.cancel_requested and outcome.state in ["failed", "interrupted"]
   let error: Any = if cancelled {
     null

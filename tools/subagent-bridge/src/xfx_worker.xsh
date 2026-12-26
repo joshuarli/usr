@@ -58,7 +58,7 @@ proc payload_directory() -> Result[Path, Error] {
   Ok(base / "buildlib/cache/xfx")
 }
 
-## The pinned asset digest of this host's XFX archive from tools/sync/xfx.pin.json.
+# The pinned asset digest of this host's XFX archive from tools/sync/xfx.pin.json.
 proc pinned_digest() -> Result[Str, Error] {
   let pin_path = fp"{checkout()?}/tools/sync/xfx.pin.json"
   let text = match pin_path.read_text() {
@@ -223,7 +223,7 @@ pure decoded_token(token: Str) -> Result[Map[Any], Error] {
   }
 }
 
-## The settings that must stay identical across a resumed turn; the loopback proxy port changes every launch.
+# The settings that must stay identical across a resumed turn; the loopback proxy port changes every launch.
 pure core(settings: Map[Any]) -> Str {
   let text = json.encode(settings)?
   let base = "http://127.0.0.1:"
