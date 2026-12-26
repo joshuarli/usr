@@ -59,6 +59,6 @@ Changes use a lock covering the read–modify–write transaction and an atomic 
 
 ## Launcher and checks
 
-`sh sync links` links the base-layer [todo launcher](../../dotfiles/base/.local/bin/todo) into `~/.local/bin`. The launcher uses the dotfiles checkout’s pinned XSH runtime. [tools/todo/run.sh](run.sh) resolves to the same launcher for use from the checkout.
+`sh sync links` links the base-layer [todo launcher](../../dotfiles/base/.local/bin/todo) into `~/.local/bin`. The launcher uses the dotfiles checkout’s pinned XSH runtime. [tools/todo/run.sh](run.sh) invokes the same launcher for use from the checkout, directly or with `sh`.
 
 Run `TMPDIR="$PWD/.work/tmp" sh tools/todo/tests/parity.sh` from the checkout root to replay the recorded CLI outputs and file changes and verify concurrent ticket allocation. The benchmark’s `todo-list`, `todo-check`, and `todo-add` workloads also use the base-layer launcher.
