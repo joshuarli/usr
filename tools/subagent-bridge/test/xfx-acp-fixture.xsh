@@ -5,6 +5,7 @@
 const SESSION_ID = "0123456789abcdef0123456789abcdef"
 
 type Args = {mode: Str, home: Str, provider: Str, model: Str, effort: Str, log: Str}
+type Answer = {text: Str, refusal: Str, byte_len: Int}
 
 proc parse_args(words: List[Str]) -> Result[Args, Error] {
   var mode = ""
@@ -112,9 +113,110 @@ proc escape(args: Args) -> Result[Int, Error] {
   Err(failed("the escaped child did not reparent"))
 }
 
-proc provider_reply(args: Args, home: Str) -> Result[Str, Error] {
+proc get_or_null(map: Map[Any], key: Str) -> Any {
+  match map.get(key) {
+    Ok(value) => value
+    Err(_) => null
+  }
+}
+
+proc as_object(value: Any) -> Map[Any] {
+  match value.require(Map[Any]) {
+    Ok(found) => found
+    Err(_) => {
+      let empty: Map[Any] = {}
+      empty
+    }
+  }
+}
+
+proc text_of(value: Any) -> Str {
+  if value is Str { return value.require(Str) ?? "" }
+  ""
+}
+
+proc error_code_of(fields: Map[Any]) -> Str {
+  let error_map = as_object(get_or_null(fields, "error"))
+  let code = text_of(get_or_null(error_map, "code"))
+  if code != "" { return code }
+  let kind = text_of(get_or_null(error_map, "type"))
+  if kind != "" { return kind }
+  let top = text_of(get_or_null(fields, "code"))
+  if top != "" { return top }
+  let raw = get_or_null(fields, "error")
+  if raw is Str { return raw.require(Str) ?? "" }
+  ""
+}
+
+proc subscription_reply(args: Args, home: Str) -> Result[Answer, Error] {
+  let settings = json.decode(fp"{home}/settings.json".read_text()?)?.require(Map[Any])?
+  let provider = text_of(get_or_null(settings, "provider"))
+  let providers = as_object(get_or_null(settings, "providers"))
+  let connection = as_object(get_or_null(providers, provider))
+  let base = text_of(get_or_null(connection, "base_url"))
+  let protocol = text_of(get_or_null(connection, "protocol"))
+  let auth = as_object(get_or_null(connection, "auth"))
+  if provider != "subscription" or protocol != "openai-responses" or text_of(get_or_null(auth, "type")) != "broker" {
+    return Err(failed("subscription profile contract mismatch"))
+  }
+  let key = env.get_or("XFX_BROKER_KEY", "") ?? ""
+  if key == "" { return Err(failed("missing XFX_BROKER_KEY")) }
+  let home_env = env.get_or("HOME", "") ?? ""
+  if home_env != "" { let _ = fp"{home_env}/xfx-acp-saw-key".write("present\n", mode: 0o600) }
+  let body = json.encode({model: args.model, input: [{role: "user", content: "say hello"}], store: false, stream: true,
+                          reasoning: {effort: args.effort}})?
+  let answer = net.request({method: "POST", url: f"{base}/responses",
+                            headers: [{name: "Content-Type", value: "application/json"}, {name: "Authorization", value: f"Bearer {key}"}],
+                            body: bytes.from_text(body), timeout: 10s, redirects: 0, max_body_bytes: 1048576})?
+  let text_body = answer.body.utf8() ?? ""
+  if answer.status != 200 {
+    var code = ""
+    match json.decode(text_body) {
+      Ok(value) => { code = error_code_of(as_object(value)) }
+      Err(_) => ()
+    }
+    let message = if code == "" { f"subscription route rejected ({answer.status})" } else { f"subscription route rejected ({answer.status}): {code}" }
+    let _ = io.write_stderr(f"xfx acp: provider stop: {message}\n")
+    return Ok(Answer(text: "", refusal: message, byte_len: text_body.byte_len()))
+  }
+  var text = ""
+  var refusal = ""
+  var completed = false
+  for line in text_body.split("\n") {
+    let trimmed = line.trim()
+    if !trimmed.starts_with("data:") { continue }
+    let payload = trimmed.byte_slice(5).trim()
+    if payload == "" or payload == "[DONE]" { continue }
+    let decoded = match json.decode(payload) {
+      Ok(value) => value
+      Err(_) => { continue }
+    }
+    let fields = as_object(decoded)
+    let kind = text_of(get_or_null(fields, "type"))
+    if kind == "response.output_text.delta" {
+      text += text_of(get_or_null(fields, "delta"))
+    } else if kind == "response.failed" or kind == "error" {
+      let response_map = as_object(get_or_null(fields, "response"))
+      var code = error_code_of(fields)
+      if kind == "response.failed" { code = error_code_of(response_map) }
+      if code == "" { code = "unknown" }
+      refusal = f"provider response failed: {code}"
+    } else if kind == "response.completed" {
+      completed = true
+    }
+  }
+  if refusal != "" {
+    let _ = io.write_stderr(f"xfx acp: provider stop: {refusal}\n")
+    return Ok(Answer(text: "", refusal:, byte_len: text_body.byte_len()))
+  }
+  if !completed or text == "" { return Err(failed("subscription broker returned no completed response")) }
+  Ok(Answer(text:, refusal: "", byte_len: text_body.byte_len()))
+}
+
+proc provider_reply(args: Args, home: Str) -> Result[Answer, Error] {
   let settings = json.decode(fp"{home}/settings.json".read_text()?)?.require(Map[Any])?
   let provider = settings.get("provider")?.require(Str)?
+  if provider == "subscription" { return subscription_reply(args, home) }
   let providers = settings.get("providers")?.require(Map[Any])?
   let connection = providers.get(provider)?.require(Map[Any])?
   let base = connection.get("base_url")?.require(Str)?
@@ -128,7 +230,7 @@ proc provider_reply(args: Args, home: Str) -> Result[Str, Error] {
   }
   let body = answer.body as Str
   if !kind.starts_with("text/event-stream") or !("data: [DONE]" in body) { return Err(failed("provider proxy did not stream an event stream")) }
-  Ok(body)
+  Ok(Answer(text: "", refusal: "", byte_len: body.byte_len()))
 }
 
 proc reply(id_value: Any, result: Any) {
@@ -186,15 +288,27 @@ proc main_loop(args: Args) -> Result[Unit, Error] {
       if args.mode == "deadline" { pending_prompt = id_value; continue }
       if args.mode == "quota" { append_model_call(args, "quota_exhausted")?; pending_prompt = id_value; continue }
       if args.mode == "rate-limit" { append_model_call(args, "rate_limited")?; pending_prompt = id_value; continue }
+      if args.mode == "gate" {
+        let home_env = env.get_or("HOME", "") ?? ""
+        for _ in range(1500) {
+          if home_env == "" or ((fp"{home_env}/xfx-release").exists() ?? false) { break }
+          time.sleep(10ms)?
+        }
+      }
       let body = provider_reply(args, args.home)?
+      if body.refusal != "" {
+        reply(id_value, {stopReason: "refusal", errorCode: body.refusal})
+        continue
+      }
       if args.mode == "hold" { pending_prompt = id_value; continue }
       if args.mode == "detached" { let _ = detach(args)? }
       if args.mode == "escaped" { let _ = escape(args)? }
       send({jsonrpc: "2.0", method: "session/update", params: {sessionId: SESSION_ID, update: {sessionUpdate: "tool_call", toolCallId: "t0", name: "read_file", status: "pending"}}})
+      let final_text = if body.text != "" { body.text } else { "PROOF fixture\nACCEPTANCE: met" }
       send({jsonrpc: "2.0", method: "session/update", params: {sessionId: SESSION_ID, update: {sessionUpdate: "agent_message_chunk",
-                                                                                           content: {type: "text", text: "PROOF fixture\nACCEPTANCE: met"}}}})
+                                                                                           content: {type: "text", text: final_text}}}})
       if args.log != "" {
-        let _ = fp"{args.log}.fixture".write(f"ok {body.byte_len()}\n")
+        let _ = fp"{args.log}.fixture".write(f"ok {body.byte_len}\n")
       }
       reply(id_value, {stopReason: "end_turn", usage: {totalTokens: 2, inputTokens: 1, outputTokens: 1}})
       continue

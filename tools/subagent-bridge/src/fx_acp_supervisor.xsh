@@ -77,6 +77,8 @@ var permission_requests = 0
 var finished = false
 var policy_violation: Str? = null
 var stream_error: Str? = null
+var provider_stop: Str? = null
+var provider_stop_kind: Str? = null
 var quota_resets_at: Str? = null
 var session_log_path: Str? = null
 var session_log_baseline: Int? = null
@@ -477,6 +479,14 @@ proc build_receipt(termination: Str) -> Result[Str, Error] {
     "\"policy_violation\":" + fx.quoted(policy_violation)?,
     "\"stderr\":" + json.encode(records.tail(stderr_text, 4096))?,
   ]
+  if provider_stop != null {
+    parts += ["\"provider_stop\":" + fx.quoted(provider_stop)?]
+    parts += ["\"provider_stop_kind\":" + fx.quoted(provider_stop_kind)?]
+  }
+  let subscription_raw = records.field(job_raw, "subscription")
+  if subscription_raw != null { parts += ["\"subscription\":" + json.encode(subscription_raw)?] }
+  let budgets_raw = records.field(job_raw, "budgets")
+  if budgets_raw != null { parts += ["\"budgets\":" + json.encode(budgets_raw)?] }
   Ok("{" + parts.join(",") + "}")
 }
 
@@ -492,6 +502,47 @@ proc mcp_servers_json() -> Result[Str, Error] {
   if value == null { return Ok("[]") }
   let path: List[Union[Str, Int]] = ["mcp_servers"]
   ordered_json(job_raw_text, value, path)
+}
+
+proc provider_stop_message(text: Str) -> Bool {
+  match regex.compile("^(subscription route rejected \\([0-9]{3}\\)(: [A-Za-z0-9_.-]{1,64})?|provider response failed: [A-Za-z0-9_.-]{1,64}|provider stream error: [A-Za-z0-9_.-]{1,64})$") {
+    Ok(compiled) => compiled.matches(text)
+    Err(_) => false
+  }
+}
+
+proc provider_stop_kind_of(message: Str) -> Str {
+  var code = ""
+  var status = 0
+  if "subscription route rejected (" in message {
+    let rest = message["subscription route rejected (".count_chars()..]
+    if let close = rest.find(")") {
+      status = rest[..close].trim().parse_int() ?? 0
+      let tail = rest[close + 1..]
+      if tail.starts_with(": ") { code = tail[2..].trim() }
+    }
+  } else if "provider response failed: " in message {
+    code = message["provider response failed: ".count_chars()..].trim()
+  } else if "provider stream error: " in message {
+    code = message["provider stream error: ".count_chars()..].trim()
+  }
+  if code == "subscription_sharing_usage_limit_exceeded" { return "plan_limit" }
+  if code == "subscription_sharing_user_not_eligible" { return "ineligible" }
+  if code == "subscription_sharing_usage_unavailable" { return "usage_unavailable" }
+  if code == "subscription_sharing_user_unavailable" { return "user_unavailable" }
+  if code == "subscription_sharing_unsupported_capability" { return "unsupported_capability" }
+  if code == "subscription_sharing_route_not_supported" { return "route_not_supported" }
+  if code == "subscription_sharing_invalid_user" { return "invalid_credential" }
+  if code == "chatpass_v2_scope_not_authorized" or code == "chatpass_v2_invalid_authorization_context" { return "scope_denied" }
+  if code == "model_not_entitled" { return "model_not_entitled" }
+  if code == "unauthorized" { return "invalid_credential" }
+  if status == 401 { return "invalid_credential" }
+  if status == 429 { return "plan_limit" }
+  if code != "" {
+    if "provider response failed: " in message or "provider stream error: " in message { return "provider_failure" }
+    return "rejected"
+  }
+  "rejected"
 }
 
 proc named_provider_stream_error(value: Any) -> Str? {
@@ -1015,6 +1066,17 @@ proc apply_prompt_response() -> Result[Unit, Error] {
     usage_json = "null"
   }
   let stop_text = stop_reason ?? ""
+  let typed_stop = records.text(outcome, "errorCode") ?? ""
+  if stop_text == "refusal" {
+    if typed_stop != "" and provider_stop_message(typed_stop) {
+      provider_stop = typed_stop
+      provider_stop_kind = provider_stop_kind_of(typed_stop)
+      trigger_stop("provider_stop")
+    } else {
+      trigger_stop("refusal")
+    }
+    return Ok()
+  }
   if stop_text == "max_turn_requests" or (stop_text == "refused" and "outcome_kind=step_limit" in log_since(prompt_offset)) {
     trigger_stop("step_limit")
     return Ok()
@@ -1044,6 +1106,16 @@ proc wait_exit_until(until_ns: Int) -> Result[Bool, Error] {
   Ok(child_closed)
 }
 
+proc cleanup_broker_key() {
+  if let files = as_map(job_env_files) {
+    let raw = records.field(files, "XFX_BROKER_KEY")
+    if raw is Str {
+      let path = raw.require(Str) ?? ""
+      if path != "" { let _ = fp"{path}".remove() }
+    }
+  }
+}
+
 proc stop_proxy() {
   if job_proxy_pid != null {
     let proxy = process_table.Run(pid: job_proxy_pid ?? 0, output: "", errors: "", started_at: "", proc_start: job_proxy_start)
@@ -1057,6 +1129,7 @@ proc stop_proxy() {
   if let leaf = job_proxy_leaf {
     let _ = admission.release_leaf(leaf)
   }
+  cleanup_broker_key()
 }
 
 proc shutdown() -> Result[Unit, Error] {

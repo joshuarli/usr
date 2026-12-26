@@ -106,6 +106,45 @@ emitter wrote the session directory mtime in seconds; the same applies to
 `mechanic` and `worker`; `expert` stays Pi-only. With the switches off, the
 incumbent FX/Pi ladder is unchanged.
 
+The opt-in subscription route adds the XFX `subscription` provider behind the
+`xfx-subscription` switch, which `harnesses.json` also keeps `false`; direct
+admission requires `xfx`, `opencode-go`, `xfx-worker` and `xfx-subscription`.
+The generated `dotfiles/base/.fx/profiles/subscription/settings.json` names
+only the loopback `openai-responses` connection with `auth: {type: "broker"}`
+and a `http://127.0.0.1:0/v1` placeholder. XFX owns the trusted-side credential
+store and its serialized refresh, rotation, revocation and expiry; usr never
+reads it and never runs `xfx subscription login`. Legacy Codex login state
+(`~/.codex/auth.json`) is ignored and never copied. Before every launch and
+resume, usr runs the bounded read-only `xfx subscription status --json` probe
+and refuses with a typed message when the sign-in is not configured, plan usage
+is not granted, the account or host identity is unknown, the cached
+entitlement is expired or has no models, or the status shape is invalid. The
+trusted-side broker (`xfx subscription broker --key-file ABS --port N`) runs as
+a child of the launch in a mode-0700 directory beside the job record, outside
+the worker `FX_HOME`; the broker writes its fresh per-launch key there with
+mode 0600, usr passes the absolute key-file path and a free loopback port, and
+the key file is removed and the broker stopped at turn teardown and on launch
+failure. The key reaches the `xfx acp` child only as `XFX_BROKER_KEY` through
+the supervisor's `env_files` secret mapping, so it is absent from settings, the
+job record, session record, supervisor receipt, logs, events, FX_HOME and
+transcripts; XFX scrubs `XFX_BROKER_KEY` from shell, MCP and editor tool
+children (`src/composition/environment.xsh` `scrubbed_env`). Workers keep the
+same permission profile as OpenCode Go: scouts get `read_file` only and deny
+shell and edit; writers get `read_file`, `write_file`, `edit_file` and `shell`.
+Admission and resume pin provider, model (`XFX_SUBSCRIPTION_MODEL`), effort
+(`XFX_SUBSCRIPTION_EFFORT`), runtime, account subject and host id in the job
+record, supervisor receipt and session record under `subscription` (`account`,
+`host_id`, `entitlement` outcome `cached` or explicit `unknown`), with the
+declared budgets recorded (`maxAgentSteps` enforced as `max_agent_steps` and
+`wallMs` as the run deadline, the remaining tool-call, output-token, attempt
+and continuation bounds kept as policy data). A resume with a changed account
+or bad entitlement is refused instead of switching. XFX typed provider stops
+(`subscription route rejected (<status>): <code>`, `provider response failed:
+<code>`) end the turn as receipt reason `provider_stop` with
+`provider_stop_kind` (`plan_limit`, `model_not_entitled`, `invalid_credential`,
+`usage_unavailable`, `ineligible`, `scope_denied`, ...), never retried blindly
+and never falling back to an API key.
+
 A worker is `xfx acp` over stdio, launched by `fx_acp_supervisor.xsh` from the
 sync-managed `~/.local/bin/xfx` launcher selecting the pinned payload under
 `~/.local/share/buildlib/cache/xfx/<sha256>`. The trusted-side loopback
@@ -147,8 +186,10 @@ same worktree, lease and session record. Its gate is the incumbent FX route
 with `xfx-worker: false` or `xfx: false`; disabling `fx` refuses it.
 
 Verification: `sh dotfiles/xsh-test.sh xfx-worker` covers the fake-pinned
-route, proxy isolation, refusals, cancellation, crash resume and full bridge
-admission/resume. With the pinned `xfx-darwin-arm64.tar.xz` artifact
+route, proxy isolation, refusals, cancellation, crash resume, full bridge
+admission/resume and the subscription broker fixtures (keyless transport, key
+file lifecycle, admission refusals, typed provider stops, ignored legacy Codex
+login, receipts and resume pins, bridge route and scout permissions). With the pinned `xfx-darwin-arm64.tar.xz` artifact
 (`release-22e8b12…`, sha256
 `9a5881a1784818099d966222890b8f1bb211fa65ea1a5db084546a9bcf9459f5`),
 `XFX_REAL_ARTIFACT=<archive> sh dotfiles/xsh-test.sh xfx-worker

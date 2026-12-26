@@ -3,6 +3,7 @@
 use codex_worker
 use fx_worker
 use host_admission as admission
+use json_record as records
 use xfx_worker
 use lane_git
 use pi_run
@@ -48,13 +49,20 @@ proc turn(job: worker_record.Job, target: session_record.Target, prompt: Str, to
   }
 }
 
+proc pinned_subscription(job: worker_record.Job, ran: process_table.Run) -> Result[worker_record.Job, Error] {
+  let record = records.object(records.read(fp"{ran.output}.job.json") ?? null) ?? {}
+  let pin = records.field(record, "subscription")
+  worker_record.save(worker_record.changed(job, {subscription: pin})?)
+}
+
 ## Takes the worktree and gives a session its first turn on TARGET, with MEMBERS of its record changed.
 export proc fresh(job: worker_record.Job, target: session_record.Target, members: Map[Any], deadline: Int?) -> Result[worker_record.Job, Error] {
   let session = job.session
   worktree_lease.ensure(job.directory, session.cwd, session.id)?
   let next = worker_record.save(worker_record.moving(job, target, members:)?)?
   if target.executor != .Pi {
-    return worker_record.save(worker_record.on_process(next, target, turn(next, target, worker_prompt.text(next), null, null, deadline)?)?)
+    let ran = turn(next, target, worker_prompt.text(next), null, null, deadline)?
+    return pinned_subscription(worker_record.save(worker_record.on_process(next, target, ran)?)?, ran)
   }
   let lane = lane_git.Lane(worktree: session.cwd, state_directory: job.directory)
   let id = pi_worker.start(pi_worker.Request(lane:, title: session.title, target:, read_only: read_only(job), prompt: worker_prompt.pi_text(next)), deadline)?
@@ -96,7 +104,8 @@ proc started_again(job: worker_record.Job, token: Str, lead: Str, note: Str, mem
     pi_worker.resume(session.cwd, token, target, lead + note, deadline)?
     return worker_record.save(worker_record.on_pi(next, target, token)?)
   }
-  worker_record.save(worker_record.on_process(next, target, turn_again(next, token, lead, note, null, deadline)?)?)
+  let ran = turn_again(next, token, lead, note, null, deadline)?
+  pinned_subscription(worker_record.save(worker_record.on_process(next, target, ran)?)?, ran)
 }
 
 ## Gives a session another turn on its own target. When the host admits no worker, the record and the lease go back to what they were.
@@ -122,7 +131,7 @@ export proc refresh(job: worker_record.Job, target: session_record.Target, lead:
   let next = worker_record.save(worker_record.moving(job, target, members: members.set("cancel_requested", null))?)?
   let prompt = f"{worker_prompt.text(next)}\n{lead}{note}"
   match turn(next, target, prompt, null, null, deadline) {
-    Ok(ran) => worker_record.save(worker_record.on_process(next, target, ran)?)
+    Ok(ran) => pinned_subscription(worker_record.save(worker_record.on_process(next, target, ran)?)?, ran)
     Err(failure) => {
       if failure is admission.AdmissionError {
         let _ = worker_record.save(job)?

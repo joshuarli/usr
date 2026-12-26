@@ -149,6 +149,11 @@ proc acp_outcome(ran: process_table.Run, job: Job, receipt: Map[Any]) -> Result[
       require(error != "", "Invalid FX ACP termination receipt")?
       f"{label(job)} provider stream error: {error}"
     }
+    "provider_stop" => {
+      let stop = records.text(receipt, "provider_stop") ?? ""
+      require(stop != "", f"Invalid {label(job)} ACP termination receipt")?
+      f"{label(job)} {stop}"
+    }
     else => f"{reason ?? ""}: {label(job)} ACP run ended without completing (stop reason {shown(receipt, "stop_reason")?})"
   }
   Ok(ended("failed", error: failure, text:, usage:))
@@ -181,7 +186,10 @@ export proc continuation(ran: process_table.Run, target: session_record.Target) 
     cwd: job.cwd, fxHome: job.fx_home, id,
     selection: {provider: target.provider, model: target.model, effort: target.effort, runtimeVersion: target.runtime},
   }
-  if let steps = records.integer(read(fp"{ran.output}.job.json")?, "maxSteps") { token["maxSteps"] = steps }
+  let job_record = read(fp"{ran.output}.job.json")?
+  if let steps = records.integer(job_record, "maxSteps") { token["maxSteps"] = steps }
+  let subscription_pin = records.field(job_record, "subscription")
+  if subscription_pin != null { token["subscription"] = subscription_pin }
   Ok(f"{job.executor}:{target.runtime ?? ""}:{url_base64(json.encode(token)?)}")
 }
 
