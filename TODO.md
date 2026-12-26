@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 284
+Next: 285
 
 ### USR-183 · P2 · XSH sync has no clean live lifecycle on macOS arm64 or Linux arm64
 
@@ -248,3 +248,13 @@ Next: 284
 - **Fix with:** none
 - **Effort:** S
 - **Blocked by:** owner: approve a change to what setup does on a real host
+
+### USR-284 · P3 · cpu-guard leaves processes running when it cannot list the processes
+
+- **Area:** Host tools · cpu-guard
+- **Where:** tools/cpu-guard/main.xsh (`refresh`, `stop`)
+- **Problem:** When listing the processes fails, for example because `ps` cannot start or no file descriptors are left, the stop lists them again first and gives up. Only the end of the guard's own runtime then ends the job's process group, without the `--grace` period, and a child that left the group keeps running. When the list comes back empty, the guard sees nothing and never stops anything. When it fails as the command exits, the guard also reports 125 instead of the command's status. Seen with a stand-in `ps` and with a guard that had no descriptors left.
+- **Recommendation:** Treat a list without the guard itself as failed. Without a list, signal the command's process group and each remembered process whose start time can still be read and is the same, and name those that cannot be checked.
+- **Fix with:** none
+- **Effort:** S
+- **Blocked by:** none
