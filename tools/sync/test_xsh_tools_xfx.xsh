@@ -23,6 +23,7 @@ const CASES = [
   "pin-revert-and-switch-off",
   "mismatches-and-foreign-launcher",
   "auth-probe",
+  "quoted-launcher-path",
 ]
 
 proc host_triple() -> Result[Str, Error] {
@@ -423,6 +424,34 @@ proc mismatches_and_foreign_launcher(c: xp.Case) -> Result[Unit, Error] {
   Ok()
 }
 
+proc quoted_launcher_path(c: xp.Case) -> Result[Unit, Error] {
+  rig.setup(c, true)?
+  rig.clear_urls(c)?
+  let repo = c.root
+  let target = host_target()?
+  let archive = archive_bytes(c, "0.0.21", "Q")?
+  let digest = rig.digest(archive)
+  write_pin(repo, archive.len(), digest)?
+  let map = serve(repo, target, archive)?
+  let home = fp"{repo}/quo'te-home"
+  fp"{home}/.local/bin".mkdir(parents: true)?
+  let site = site_for(home)?
+  apply_xfx(site, repo, map)?
+  let launcher = fp"{site.dest}/xfx"
+  let payload = fp"{site.cache}/xfx/{digest}"
+  let expected = "#!/bin/sh\nexec '" + f"{payload}/xfx".replace("'", with: "'\"'\"'") + "' \"$@\"\n"
+  xp.same("quoted launcher", launcher.read_text()?, expected)?
+  let observed = sync_xfx.observe(site, repo)?
+  xp.same("quoted launcher observed", observed.state, "current")?
+  let repeated = apply_xfx(site, repo, map)?
+  xp.expect(!xp.has_entry(launcher) == false, "repeat removed the quoted launcher")?
+  xp.same("quoted launcher repeat", launcher.read_text()?, expected)?
+  env ({XFX_PIN: f"{repo}/absent.pin.json"}) { apply_xfx(site, repo, map) }?
+  xp.expect(!xp.has_entry(launcher), "quoted launcher was not retired")?
+  xp.expect(!xp.has_entry(payload), "quoted payload was not retired")?
+  Ok()
+}
+
 proc auth_probe(c: xp.Case) -> Result[Unit, Error] {
   let home = fp"{c.root}/home"
   fp"{home}/.local/bin".mkdir(parents: true)?
@@ -456,6 +485,7 @@ proc dispatch(c: xp.Case) -> Result[Unit, Error] {
     "pin-revert-and-switch-off" => pin_revert_and_switch_off(c)
     "mismatches-and-foreign-launcher" => mismatches_and_foreign_launcher(c)
     "auth-probe" => auth_probe(c)
+    "quoted-launcher-path" => quoted_launcher_path(c)
     else => xp.fail(f"unknown case: {c.name}")
   }
 }

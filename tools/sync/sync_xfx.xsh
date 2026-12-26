@@ -121,9 +121,8 @@ proc launcher_target(site: sync_locked.Site, launcher: Path) -> Str {
   let suffix = "' \"$@\""
   if !line.starts_with(prefix) or !line.ends_with(suffix) or line.byte_len() <= prefix.byte_len() + suffix.byte_len() { return "" }
   let quoted = line.byte_slice(prefix.byte_len(), length: line.byte_len() - prefix.byte_len() - suffix.byte_len())
-  if "'" in quoted { return "" }
   let program = quoted.replace("'\"'\"'", with: "'")
-  if !program.ends_with("/xfx") { return "" }
+  if !program.ends_with("/xfx") or program.replace("'", with: "'\"'\"'") != quoted { return "" }
   let directory = program.byte_slice(0, length: program.byte_len() - 4)
   let prefix_dir = f"{site.cache}/xfx/"
   if !directory.starts_with(prefix_dir) { return "" }
@@ -409,35 +408,38 @@ proc retire(site: sync_locked.Site, ownership: Path) -> Result[sync_locked.Effec
   } else {
     let record = sync_locked.state_text(site, "xfx")
     return Ok(sync_locked.UNCHANGED) when record == ""
-    sync_locked.ok(site, f"Removed the xfx record {state}")
     payload(site, record)
   }
   if sync_locked.lexists(state) {
-    let proofs = match sync_ownership.load(ownership) {
-      Ok(found) => found
+    let owned = match sync_ownership.load(ownership) {
+      Ok(proofs) => {
+        match proofs.get(state.display()) {
+          Ok(proof) => match sync_ownership.fingerprint(state, "F") {
+            Ok(found) => regular(state) and proof.kind == "F" and proof.fingerprint == found
+            Err(_) => false
+          }
+          Err(_) => false
+        }
+      }
       Err(failure) => {
         sync_locked.warn(site, f"Warning: keeping the xfx record {state}; cannot read ownership: {failure.message}")
-        return Ok(sync_locked.UNCHANGED)
+        false
       }
     }
-    let proof = match proofs.get(state.display()) {
-      Ok(found) => found
-      Err(_) => null
-    }
-    let fingerprint = match sync_ownership.fingerprint(state, "F") {
-      Ok(found) => found
-      Err(_) => ""
-    }
-    if !regular(state) or proof == null or proof.kind != "F" or proof.fingerprint != fingerprint {
+    if owned {
+      state.remove()?
+      removed = removed.push(state)
+      sync_locked.ok(site, f"Removed the xfx record {state}")
+    } else if regular(state) {
       sync_locked.warn(site, f"Warning: keeping {state}; it is not a sync-managed record")
-      return Ok(sync_locked.UNCHANGED)
+    } else if sync_locked.followed_dir(state) and !(state.is_symlink() ?? false) {
+      sync_locked.warn(site, f"Warning: keeping {state}; it is not a regular file")
     }
-    state.remove()?
   }
-  removed = removed.push(state)
   if sync_locked.followed_dir(cache) and !(cache.is_symlink() ?? false) {
     removed = removed + retire_payloads(site, ownership, cache, active)?
   }
+  return Ok(sync_locked.UNCHANGED) when removed.len() == 0
   Ok(sync_locked.Effect(claims: [], removed: removed, changed: true))
 }
 
