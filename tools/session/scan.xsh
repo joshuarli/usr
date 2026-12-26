@@ -1,6 +1,7 @@
-##! Filter many session transcripts one record at a time for Claude and Codex, so memory follows the longest record; XFX reads structured observation documents instead.
+##! Filter many session transcripts one record at a time for Claude, Codex and Pi, so memory follows the longest record; XFX reads structured observation documents instead.
 
 use observe
+use readers
 use transcript
 
 ## One scan: a store, a half-open time window, literal prefilters and the jaq filter each record passes through.
@@ -33,7 +34,8 @@ proc store(harness: transcript.Harness, home: Path) -> Result[Path, Error] {
       let base = env.get("CODEX_HOME") ?? f"{home}/.codex"
       Ok(fp"{base}/sessions")
     }
-    else => Err(invalid(f"scan reads claude and codex transcripts, not {transcript.harness_name(harness)}"))
+    transcript.Pi => Ok(readers.pi_store(home))
+    else => Err(invalid(f"scan reads claude, codex and pi transcripts, not {transcript.harness_name(harness)}"))
   }
 }
 

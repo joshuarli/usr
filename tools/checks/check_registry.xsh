@@ -123,6 +123,7 @@ const SESSION = Area(label: "`tools/session` session inspector")
 const XFX_ADOPTION = Area(label: "XFX + XD adoption campaign corpus and inventory (`tools/xfx-adoption`)")
 const GROK = Area(label: "`tools/grok-pilot` Grok Build runner, lab and qualification gates")
 const TODO = Area(label: "`todo` backlog tool (`tools/todo`)")
+const BACKLOG = Area(label: "This repository's backlog (`TODO.md`)")
 const AGENT_RUN = Area(label: "`agent-run` lane launcher (`tools/agent-run`)")
 const SWARM = Area(label: "`swarm` agents in boxes environments (`tools/swarm`)",
   note: "`sh tools/swarm/tests/test.sh attacks HOST` needs a machine where boxes runs containers")
@@ -551,7 +552,8 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
     chk("code-mode-toggle", [CODE_MODE], ["sh", "tools/code-mode/tests/test.sh", "toggle"], ["tools/code-mode/", "dotfiles/base/.claude/settings.json",
       "dotfiles/base/.local/lib/harness-shims/claude", @XSH_TEST], tmpdir: true),
     chk("code-mode-admission", [CODE_MODE], ["sh", "tools/code-mode/tests/test.sh", "admission"], ["tools/code-mode/", @XSH_TEST], tmpdir: true),
-    chk("code-mode-fx", [CODE_MODE], ["sh", "tools/code-mode/tests/test.sh", "fx"], ["tools/code-mode/", "tools/subagent-bridge/experiment/fx/pin.json", @XSH_TEST], tmpdir: true, xsh: true),
+    chk("code-mode-fx", [CODE_MODE], ["sh", "tools/code-mode/tests/test.sh", "fx"], ["tools/code-mode/", "tools/subagent-bridge/experiment/fx/pin.json", @XSH_TEST], tmpdir: true, xsh: true,
+      needs: ["fx"]),
     chk("code-mode-probe", [CODE_MODE], ["sh", "tools/code-mode/tests/test.sh", "probe"], ["tools/code-mode/", @XSH_TEST], tmpdir: true),
     chk("code-mode-journey", [CODE_MODE], ["sh", "tools/code-mode/tests/test.sh", "journey"], ["tools/code-mode/", @XSH_TEST], tmpdir: true),
     chk("code-mode-lifecycle", [CODE_MODE], ["sh", "tools/code-mode/tests/test.sh", "lifecycle"], ["tools/code-mode/", @XSH_TEST], tmpdir: true),
@@ -560,11 +562,13 @@ export proc registry(root: Path) -> Result[List[Check], Error] {
       "dotfiles/base/.local/bin/todo", @XSH_TEST], tmpdir: true),
     chk("todo", [TODO], ["sh", "tools/todo/tests/parity.sh"], ["tools/todo/", "dotfiles/base/.local/bin/todo", "bootstrap/xsh-run",
       "bootstrap/xsh-runtime.lock", "tools/sync/sync_json_text.xsh"], tmpdir: true),
+    chk("backlog", [BACKLOG], ["sh", "dotfiles/base/.local/bin/todo", "check"], ["TODO.md", "tools/todo/src/", "dotfiles/base/.local/bin/todo"]),
     chk("agent-run", [AGENT_RUN], ["sh", "tools/agent-run/tests/test.sh"], ["tools/agent-run/", "dotfiles/base/.local/bin/agent-run", "bootstrap/xsh-run",
       "bootstrap/xsh-runtime.lock", "tools/sync/sync_json_text.xsh", "tools/sync/sync_fetch.xsh", "tools/policy/policy.generated.json"], tmpdir: true),
     chk("swarm", [SWARM], ["sh", "tools/swarm/tests/test.sh"], ["tools/swarm/", "tools/agent-run/src/", "dotfiles/base/.local/bin/swarm",
       "dotfiles/base/.local/bin/agent-run", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock", "tools/sync/sync_fetch.xsh", "tools/policy/policy.generated.json"], tmpdir: true),
-    chk("usage", [USAGE_TOOL], xt("usage", []), ["tools/usage/", "dotfiles/base/.local/bin/usage", "dotfiles/usage-test.xsh", @XSH_TEST], tmpdir: true),
+    chk("usage", [USAGE_TOOL], xt("usage", []), ["tools/usage/", "dotfiles/base/.local/bin/usage", "dotfiles/usage-test.xsh", "tools/session/observe.xsh",
+      "tools/session/instant.xsh", "tools/session/transcript.xsh", "tools/session/view.xsh", "tools/xfx-telemetry/", @XSH_TEST], tmpdir: true),
     chk("instabox-setup", [INSTABOX_SETUP], xt("instabox", []), ["tools/instabox/", "dotfiles/instabox-test.xsh", @XSH_TEST], tmpdir: true),
     chk("close-stale-prs", [CLOSE_STALE_PRS], xt("close-stale-prs", []), ["tools/close-stale-prs/", "dotfiles/base/.local/bin/close-stale-prs",
       "dotfiles/close-stale-prs-test.xsh", @XSH_TEST], tmpdir: true),
