@@ -12,5 +12,6 @@ case "$host" in
 esac
 USAGE_LAUNCHER=$entry
 USAGE_ROOT=$root
-export USAGE_LAUNCHER USAGE_ROOT
+XSH_MODULE_PATH=$root/tools/session
+export USAGE_LAUNCHER USAGE_ROOT XSH_MODULE_PATH
 exec sh "$root/bootstrap/xsh-run" "$triple" "$root/bootstrap/xsh-runtime.lock" "$root/tools/usage/src/usage.xsh" "$@"

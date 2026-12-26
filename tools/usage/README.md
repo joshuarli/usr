@@ -1,6 +1,6 @@
 # usage
 
-Read subscription quota usage from Claude Code, Codex, Muse Code, OpenCode Go, and Antigravity, plus the DeepSeek API credit balance, OpenRouter key spend and Vercel AI Gateway credits / Token Pass. These reads do not submit a model prompt. Installed on `PATH` as `usage` through a POSIX sh launcher in `dotfiles/base/.local/bin/usage` that runs `tools/usage/src/usage.xsh` on the pinned XSH runtime. The launcher sets `USAGE_LAUNCHER` and `USAGE_ROOT`; with several providers available the tool re-runs the launcher once per provider and prints each result as it finishes. `USAGE_RPC_TIMEOUT_SECONDS` (default 35) bounds the Codex and Muse JSON-RPC reads.
+Read subscription quota usage from Claude Code, Codex, Muse Code, OpenCode Go, and Antigravity, plus the DeepSeek API credit balance, OpenRouter key spend, Vercel AI Gateway credits / Token Pass and XFX session token usage. These reads do not submit a model prompt. Installed on `PATH` as `usage` through a POSIX sh launcher in `dotfiles/base/.local/bin/usage` that runs `tools/usage/src/usage.xsh` on the pinned XSH runtime. The launcher sets `USAGE_LAUNCHER`, `USAGE_ROOT` and the session reader module path `XSH_MODULE_PATH`; with several providers available the tool re-runs the launcher once per provider and prints each result as it finishes. `USAGE_RPC_TIMEOUT_SECONDS` (default 35) bounds the Codex and Muse JSON-RPC reads.
 
 Plain `usage` prints the current Subagent Bridge tier route order from `tools/policy/policy.generated.json` before querying providers, and `usage routing` prints only that route view. Each line lists the ordered executor, provider/model and effort routes; a tier with no enabled route prints `disabled`. This read is offline and does not probe providers.
 
@@ -9,6 +9,7 @@ usage
 usage codex
 usage openrouter
 usage vercel
+usage xfx
 usage routing
 usage version
 ```
@@ -21,6 +22,6 @@ Gateway providers use the existing HTTPS client (curl), not an inference request
 
 The two gateway reports are intentionally not summed with subscription percentages or with each other. Missing amounts are unknown, not zero.
 
-XFX is not a `usage` provider yet. Under the [XFX + XD adoption campaign](../../docs/roadmap.md#campaign-xfx--xd-adoption-and-harness-retirement), the XFX Sign in with ChatGPT subscription route (X6) will report subscription limits and plan-limit events separately from API billing and quota, read by the trusted launcher side (never from worker scope or credentials), and per-request cache and usage telemetry from `session.observe/v1` is aggregated by [`tools/xfx-telemetry`](../xfx-telemetry/README.md). The usr consumer contract is [XFX X6 subscription](../../docs/verification/xfx-x6-subscription-usr-2026-12-26.md); policy, generated configuration and the `usage` provider read are follow-ups once X6 exposes trusted-side limits and plan-limit reporting.
+- XFX: reads local `session.observe/v1` records through the XFX CLI (`xfx observe`) and the shared [session reader](../session/README.md), aggregating each session with [`tools/xfx-telemetry`](../xfx-telemetry/README.md). Reports session count, request count by purpose and status, and known/unknown token totals. Every recorded request is counted once: `primary`, `auxiliary`, `compaction`, `aborted` and `interrupted` rows are all included, aborted and interrupted turns stay in accounting, and rows without a `request_id` are counted individually. A non-null `request_id` seen again across sessions (for example a resumed or forked view) is collapsed when its reported usage fields match and refused when they conflict. Null token counts stay unknown and are reported as an unknown-row count next to the known sum, or as `unknown (N)` when no row reported the field, never as zero; `-` means no request reported the field. Only counts and token totals are printed: prompts, tool arguments/results and credentials are never printed. This is token accounting from recorded session rows, not subscription quota, API billing or currency cost. The XFX Sign in with ChatGPT subscription route (X6) limits and plan-limit events remain a separate trusted-side read under the [XFX X6 subscription contract](../../docs/verification/xfx-x6-subscription-usr-2026-12-26.md), read never from worker scope or credentials.
 
 Test with `sh dotfiles/xsh-test.sh usage`.
