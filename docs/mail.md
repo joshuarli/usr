@@ -157,7 +157,9 @@ The tracked Claude hooks in `dotfiles/base/.claude/settings.json` and Codex hook
 `usr-hook mail PostToolUse`, `usr-hook mail UserPromptSubmit` and
 `usr-hook mail Stop` when `~/.local/bin/usr-hook` is installed, and otherwise
 `agent-mail hook PostToolUse`, `agent-mail hook UserPromptSubmit` and
-`agent-mail hook Stop`. The native hook answers the same way; it runs the
+`agent-mail hook Stop`. Both harnesses stop a mail hook after 10 seconds, so a
+hub that does not answer cannot hold up a tool call for longer; the message is
+shown at a later hook. The native hook answers the same way; it runs the
 `agent-mail` reference for anything it cannot prove
 ([details](../tools/usr-hook/README.md#mail)). An entry or file sync did not create is never adopted:
 an `agent-mail` entry that is not this server form is refused, and unrelated
