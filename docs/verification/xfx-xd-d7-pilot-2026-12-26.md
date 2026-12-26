@@ -38,10 +38,10 @@ Pins used by this evidence:
 | #403 | `5d99a40f` | Parent-only `worker_rollback` / `rollback CWD SESSION_ID FEEDBACK_FILE` route switch gated on the incumbent FX route, refusals and tests |
 
 Checks on the merged heads: CI green on #400 (13 passed) and #403 (12 passed);
-locally `sh dotfiles/xsh-test.sh xfx-worker` 12 cases, and 13 with
-`XFX_REAL_ARTIFACT=<archive>` (the extra
-`a-real-artifact-runs-and-recovers` ran the pinned `c56bf12` archive on macOS
-arm64); `fx-worker` 14, `bridge-worker` 23, `bridge-cli` 9,
+locally `sh dotfiles/xsh-test.sh xfx-worker` 12 cases, and 14 with
+`XFX_REAL_ARTIFACT=<archive>` (the extra `a-real-artifact-runs-and-recovers`
+and `a-real-xfx-session-rolls-back-to-fx` ran the pinned `c56bf12` archive on
+macOS arm64); `fx-worker` 14, `bridge-worker` 23, `bridge-cli` 9,
 `tools/checks/tests/test.sh` 63, `tools/policy/tests/run.sh generate` 35,
 `make check-generated`, `mdtool links` 0 findings.
 
@@ -113,12 +113,29 @@ the scripted loopback, so token and cache numbers are not part of these runs.
   `c-p` 528 / 102.1; `duplicate_result` 48 / 18.6; `stale_owner` 113 / 25.7;
   `pending_approval` 128 / 26.6; `uncertain_effect` 98 / 30.8; rollback
   `rb-lane` 509 / 104.1 (the incumbent leg never ran).
-- Native `worker_rollback` end to end on the real `xfx-fallback` route is
-  covered by usr's `a-settled-xfx-session-rolls-back-to-fx` and
-  `rollback-is-refused-without-an-incumbent-or-attempt` (pilot `Xfx` target
-  from `worker_start` -> `rollback` -> fresh FX native session in the same
-  record, lease and worktree with `route_switches`); the threadripper lab
-  cannot start an `Xfx` target without usr's trusted-side proxy.
+- **Native `worker_rollback` end to end on the real `xfx-fallback` route
+  (offline, usr bridge fixture, not the threadripper lab)**: usr test
+  `a-real-xfx-session-rolls-back-to-fx` (real `xfx acp` `c56bf12` artifact,
+  scripted loopback SSE upstream behind the trusted-side proxy, fake
+  incumbent FX fixture) starts a worker through `worker_start` (`xfx-fallback`
+  plan, `Xfx` target, tier `worker`, attempts allowed 2), which succeeds with
+  acceptance met after one upstream model request; acknowledged work
+  (`src/acknowledged.txt`, in scope) is written in the lane; native
+  `worker_rollback` then admits the incumbent FX route with a fresh native
+  session (no `resume`) carrying the rollback lead and parent feedback in the
+  same record, lease and worktree. Result: incumbent run succeeded with
+  acceptance met, `attempts` 1 -> 2, `route_switches[0]` from `xfx` to `fx`
+  with `previous_native` equal to the pilot's 32-hex native session id (the
+  incumbent native id differs), still one upstream request (no replay), the
+  acknowledged file intact and the worktree lease released; an uninterrupted
+  FX control session on the same acknowledged work ends with the same state,
+  acceptance claim and changed paths. Refusals covered by
+  `rollback-is-refused-without-an-incumbent-or-attempt`: attempt limit, `fx`
+  off, `opencode-go` off (destination gate), unpinned FX binary, and a session
+  already on the incumbent FX route (the same guard a fallen-back `plan.fx`
+  target hits). The threadripper lab still runs its rollback scenario on the
+  `Fx` wrapper target; XD is asked to add an `Xfx`-target rollback scenario
+  that uses usr's real route (needs the trusted-side proxy in the lab).
 
 Earlier sample at the D6 usr pin `1ec3e4215d4f…` and xfx `c56bf12` (`res-test2`
 evidence on threadripper, admission real): incumbent FX 109 ms CPU / 24.5 MB
@@ -151,7 +168,10 @@ quota.
 ## Reproduction
 
 - usr tests: `TMPDIR="$PWD/.work/tmp" sh dotfiles/xsh-test.sh xfx-worker`
-  (add `XFX_REAL_ARTIFACT=<archive>` for the real-artifact case).
+  (12 cases); with `XFX_REAL_ARTIFACT=<archive>` it runs 14, adding
+  `a-real-artifact-runs-and-recovers` and
+  `a-real-xfx-session-rolls-back-to-fx` (real pinned artifact through the
+  bridge admission and rollback path against scripted loopback upstreams).
 - Live bounded turn (macOS arm64, scratch namespace; the disposable runner
   was not committed):
   1. Create a scratch namespace with HOME, TMPDIR, a copied usr checkout

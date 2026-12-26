@@ -16,6 +16,7 @@ const CASES = [
   "rollback-is-refused-without-an-incumbent-or-attempt",
 ]
 const REAL_CASE = "a-real-artifact-runs-and-recovers"
+const REAL_ROLLBACK_CASE = "a-real-xfx-session-rolls-back-to-fx"
 const TOKEN = "opencode-go-token-canary-7f3a"
 const MODEL = "deepseek-v4.1-flash"
 const PROVIDER = "opencode-go"
@@ -774,6 +775,17 @@ proc rollback_refusals() -> Result[Unit, Error] {
   let ended2 = bridge_lab.ended(limited.lab, second, changes:)?
   bridge_lab.shows("the second pilot", ended2, {state: "succeeded", acceptance_claim: "met", backend: "xfx"})?
   bridge_lab.refuses(limited.lab, "without fx", bridge_lab.about(limited.lab, "rollback", second, text: "go on")?, "incumbent FX route opencode-go/deepseek-v4.1-flash is disabled in harnesses.json", changes:)?
+  bridge_lab.routes(limited.lab, ["xfx", "xfx-worker", "fx", "fx-worker"])?
+  bridge_lab.refuses(limited.lab, "without opencode-go", bridge_lab.about(limited.lab, "rollback", second, text: "go on")?, "incumbent FX route opencode-go/deepseek-v4.1-flash is disabled in harnesses.json", changes:)?
+  bridge_lab.routes(limited.lab, ["xfx", "xfx-worker", "opencode-go", "fx", "fx-worker"])?
+  let policy_path = limited.lab.checkout / "tools/policy/policy_data.xsh"
+  let policy_text = policy_path.read_text()?
+  let pin_re = regex.compile("(binarySha256: \")[0-9a-f]{64}")?
+  let changed_policy = pin_re.replace(policy_text, with: r"""${1}""" + "0".repeat(64)?)?
+  xsh_test.expect(changed_policy != policy_text, "the FX binary pin did not change")?
+  policy_path.write(changed_policy)?
+  bridge_lab.refuses(limited.lab, "unpinned FX binary", bridge_lab.about(limited.lab, "rollback", second, text: "go on")?, "The incumbent FX worker is unavailable or not pinned", changes:)?
+  policy_path.write(policy_text)?
   let incumbent = new_bridge_lab("bridge-rollback-incumbent")?
   defer { stop_upstream(incumbent.upstream) }
   bridge_lab.routes(incumbent.lab, ["fx", "fx-worker", "opencode-go"])?
@@ -937,6 +949,78 @@ proc rollback_continuation() -> Result[Unit, Error] {
   Ok()
 }
 
+proc real_bridge_rollback() -> Result[Unit, Error] {
+  let given = env.get_or("XFX_REAL_ARTIFACT", "") ?? ""
+  xsh_test.expect(given != "", "XFX_REAL_ARTIFACT is not set")?
+  let artifact = fp"{given}".resolve()?
+  let host = system.uname()?
+  let machine = if host.machine in ["arm64", "aarch64"] { "arm64" } else { "x64" }
+  let target = f"{host.sysname.lower()}-{machine}"
+  let lab = bridge_lab.create(source, temp, "real-rollback")?
+  let upstream = start_upstream(lab.root, "sse")?
+  defer { stop_upstream(upstream) }
+  xsh_test.write_exec(lab.root / ".local/bin/opencode", OPENCODE)?
+  let pin = json.read(source / "tools/sync/xfx.pin.json")?
+  let digest = json.get(pin, ["assets", target, "sha256"], null).require(Str)?
+  xsh_test.same("the artifact digest", hash.digest_file(artifact, "sha256")?.hex(), digest)?
+  let payload = lab.root / f".local/share/buildlib/cache/xfx/{digest}"
+  payload.mkdir(parents: true)?
+  let extracted = xsh_test.exec(["tar", "-xJf", artifact.display(), "-C", payload.display()], lab.root, drop: bridge_checkout.MARKERS)?
+  xsh_test.same_int(f"tar -xJf {artifact}: {extracted.err}", extracted.code, 0)?
+  (payload / "xfx").chmod(0o755)?
+  write_launcher(lab.root, payload)?
+  rewrite_base_url(lab.checkout, upstream.port)?
+  install_pin(lab.checkout, digest)?
+  bridge_lab.routes(lab, ["xfx", "xfx-worker", "opencode-go", "fx", "fx-worker"])?
+  bridge_lab.step(lab, "fx", "end-turn")?
+  let changes: Map[Str] = {XDG_DATA_HOME: f"{lab.root}/.local/share"}
+  let id = bridge_lab.start(lab, tier: "worker", scope: {attempt_limit: 2}, changes:)?
+  let ended = bridge_lab.ended(lab, id, changes:)?
+  bridge_lab.shows("the real pilot worker", ended, {state: "succeeded", acceptance_claim: "met", backend: "xfx"})?
+  let pilot = json.read(lab.state / f"{id}.json")?
+  let pilot_output = bridge_lab.at(pilot, ["execution", "run", "output"])
+  let pilot_native = bridge_lab.at(json.read(fp"{pilot_output}.native.json")?, ["session_id"])
+  xsh_test.expect(pilot_native.count_chars() == 32, f"the pilot native session is {pilot_native}")?
+  xsh_test.same_int("the upstream requests before rollback", requests_of(upstream)?.len(), 1)?
+  (lab.work / "src").mkdir(parents: true)?
+  (lab.work / "src/acknowledged.txt").write("acknowledged pilot work\n")?
+  let answer = bridge_lab.ask(lab, bridge_lab.about(lab, "rollback", id, text: "continue on the incumbent route")?, changes:)?
+  bridge_lab.shows("the rollback", answer, {status: "admitted", backend: "fx"})?
+  let rolled = bridge_lab.ended(lab, id, changes:)?
+  bridge_lab.shows("the incumbent worker", rolled, {state: "succeeded", acceptance_claim: "met", backend: "fx"})?
+  let record = json.read(lab.state / f"{id}.json")?
+  xsh_test.same("the attempts", bridge_lab.at(record, ["attempts"]), "2")?
+  xsh_test.same("the route switch from", bridge_lab.at(record, ["route_switches", 0, "from"]), "xfx")?
+  xsh_test.same("the route switch to", bridge_lab.at(record, ["route_switches", 0, "to"]), "fx")?
+  xsh_test.same("the previous native session", bridge_lab.at(record, ["route_switches", 0, "previous_native"]), pilot_native)?
+  let output = bridge_lab.at(record, ["execution", "run", "output"])
+  xsh_test.expect(output.ends_with(".fx.json"), f"the incumbent output is {output}")?
+  let incumbent_native = bridge_lab.at(json.read(fp"{output}.native.json")?, ["session_id"])
+  xsh_test.expect(incumbent_native != "" and incumbent_native != pilot_native, f"the incumbent native session is {incumbent_native}")?
+  let incumbent_job = json.read(fp"{output}.job.json")?
+  xsh_test.same("the incumbent run resume", bridge_lab.at(incumbent_job, ["resume"]), "")?
+  xsh_test.has("the incumbent prompt lead", bridge_lab.at(incumbent_job, ["prompt"]), "ROUTE ROLLBACK CONTINUATION")?
+  xsh_test.has("the incumbent prompt feedback", bridge_lab.at(incumbent_job, ["prompt"]), "continue on the incumbent route")?
+  xsh_test.same_int("the upstream requests after rollback", requests_of(upstream)?.len(), 1)?
+  xsh_test.same("the acknowledged work", (lab.work / "src/acknowledged.txt").read_text() ?? "", "acknowledged pilot work\n")?
+  xsh_test.same("the changed paths", bridge_lab.at(rolled, ["changed_paths"]), "[\"src/acknowledged.txt\"]")?
+  xsh_test.expect(!bridge_lab.leased(lab)?, "the lease was not released after the rollback")?
+  let control_lab = new_bridge_lab("real-rollback-control")?
+  defer { stop_upstream(control_lab.upstream) }
+  bridge_lab.routes(control_lab.lab, ["fx", "fx-worker", "opencode-go"])?
+  bridge_lab.step(control_lab.lab, "fx", "end-turn")?
+  let control_changes: Map[Str] = {XDG_DATA_HOME: f"{control_lab.lab.root}/.local/share"}
+  let control_id = bridge_lab.start(control_lab.lab, tier: "worker", scope: {attempt_limit: 2}, changes: control_changes)?
+  let control_end = bridge_lab.ended(control_lab.lab, control_id, changes: control_changes)?
+  bridge_lab.shows("the uninterrupted control", control_end, {state: "succeeded", acceptance_claim: "met", backend: "fx"})?
+  (control_lab.lab.work / "src").mkdir(parents: true)?
+  (control_lab.lab.work / "src/acknowledged.txt").write("acknowledged pilot work\n")?
+  let control = bridge_lab.status(control_lab.lab, control_id, changes: control_changes)?
+  xsh_test.same("the control changed paths", bridge_lab.at(control, ["changed_paths"]), bridge_lab.at(rolled, ["changed_paths"]))?
+  xsh_test.same("the control acceptance", bridge_lab.at(control, ["acceptance_claim"]), bridge_lab.at(rolled, ["acceptance_claim"]))?
+  Ok()
+}
+
 proc run_case(name: Str) -> Result[Unit, Error] {
   match name {
     "a-writer-runs-pinned-and-resumes" => writer()
@@ -952,13 +1036,14 @@ proc run_case(name: Str) -> Result[Unit, Error] {
     "a-settled-xfx-session-rolls-back-to-fx" => bridge_rollback()
     "rollback-is-refused-without-an-incumbent-or-attempt" => rollback_refusals()
     "a-real-artifact-runs-and-recovers" => real_artifact()
+    "a-real-xfx-session-rolls-back-to-fx" => real_bridge_rollback()
     else => Err(xsh_test.TestError.Failed(f"unknown case: {name}"))
   }
 }
 
 (temp / "probe.xsh").write(PROBE)?
 (temp / "upstream.xsh").write(SERVER)?
-let cases = if args.len() > 0 { args } else { if (env.get_or("XFX_REAL_ARTIFACT", "") ?? "") != "" { CASES + [REAL_CASE] } else { CASES } }
+let cases = if args.len() > 0 { args } else { if (env.get_or("XFX_REAL_ARTIFACT", "") ?? "") != "" { CASES + [REAL_CASE, REAL_ROLLBACK_CASE] } else { CASES } }
 var failures = 0
 for name in cases {
   if !xsh_test.report(name, run_case(name)) { failures += 1 }
