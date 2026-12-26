@@ -2,10 +2,14 @@
 
 use xsh_test
 
-const DIRECTORIES = ["dotfiles/base/.local/bin", "dotfiles/base/.fx", "bootstrap", "tools/policy", "tools/subagent-bridge/src"]
+const DIRECTORIES = ["dotfiles/base/.local/bin", "dotfiles/base/.fx", "dotfiles/base/.fx/profiles/scout", "dotfiles/base/.fx/profiles/mechanic",
+                     "dotfiles/base/.fx/profiles/worker", "dotfiles/base/.fx/profiles/interactive", "dotfiles/base/.agents/instructions",
+                     "bootstrap", "tools/policy", "tools/subagent-bridge/src"]
 const FILES = [
   "dotfiles/base/.local/bin/subagent-bridge", "bootstrap/xsh-run", "bootstrap/xsh-runtime.lock", "tools/policy/policy_data.xsh",
-  "tools/policy/capabilities.xsh", "tools/policy/orchestration.xsh", "tools/policy/policy_json.xsh", "dotfiles/base/.fx/hooks.json", "tools/policy/policy.generated.json", "harnesses.json",
+  "tools/policy/capabilities.xsh", "tools/policy/orchestration.xsh", "tools/policy/policy_json.xsh", "tools/policy/xfx_profiles.xsh",
+  "dotfiles/base/.fx/hooks.json", "dotfiles/base/.fx/profiles/scout/settings.json", "dotfiles/base/.fx/profiles/mechanic/settings.json",
+  "dotfiles/base/.fx/profiles/worker/settings.json", "dotfiles/base/.fx/profiles/interactive/settings.json", "tools/policy/policy.generated.json", "harnesses.json",
 ]
 
 ## Variables that mark a native parent or redirect Git, removed from every fixture command.
@@ -16,6 +20,10 @@ export proc install(source: Path, checkout: Path) -> Result[Unit, Error] {
   for directory in DIRECTORIES { fp"{checkout}/{directory}".mkdir()? }
   let modules = [f"tools/subagent-bridge/src/{entry.name}" for entry in fs.children(fp"{source}/tools/subagent-bridge/src")? if entry.kind == "file"]
   for name in FILES + modules { fp"{source}/{name}".copy(to: fp"{checkout}/{name}")? }
+  let instructions = "dotfiles/base/.agents/instructions"
+  for entry in fs.children(fp"{source}/{instructions}")? {
+    if entry.kind == "file" { entry.path.copy(to: fp"{checkout}/{instructions}/{entry.name}")? }
+  }
   set_bridge(checkout, true)
 }
 

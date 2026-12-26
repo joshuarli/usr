@@ -11,6 +11,7 @@ type Lab = {root: Path, checkout: Path, work: Path, logs: Path, upstream: Upstre
 
 const CASES = [
   "a-writer-runs-pinned-and-resumes", "a-scout-gets-no-shell", "switched-off-starts-nothing", "only-the-pinned-runtime-is-available",
+  "a-scoped-profile-exposes-hooks-mcp-and-instructions",
   "a-changed-continuation-is-refused", "a-cancelled-run-resumes", "hard-kill-resume-contract", "proxy-refuses-non-stream",
   "a-writer-runs-through-the-bridge", "a-scout-completes-through-the-bridge", "a-mechanic-completes-through-the-bridge",
   "provider-session-affinity", "an-effective-identity-mismatch-stops-the-turn", "a-deadline-stops-the-turn",
@@ -395,6 +396,101 @@ proc secrets_in(directory: Path) -> Result[List[Str], Error] {
   Ok(hits)
 }
 
+proc le64(value: Int) -> Result[Bytes, Error] {
+  var rest = value
+  var out: List[Int] = []
+  for _ in range(8) {
+    out = out.push(rest % 256)
+    rest = rest / 256
+  }
+  bytes.from_ints(out)?
+}
+
+proc trust_digest(hooks: Any) -> Result[Str, Error] {
+  var parts: List[Bytes] = []
+  for group in json.get(hooks, ["hooks", "PreToolUse"], []).require(List[Any])? {
+    let matcher = json.get(group, ["matcher"], "").require(Str)?
+    for handler in json.get(group, ["hooks"], []).require(List[Any])? {
+      let command = json.get(handler, ["command"], "").require(Str)?
+      let timeout = json.get(handler, ["timeout"], 60).require(Int)?
+      let payload = f"PreToolUse\u{0}{matcher}\u{0}shell\u{0}{command}\u{0}{timeout * 1000}\u{0}proceed"
+      let digest = bytes.from_text(payload).sha256().hex()
+      let id = digest[0..12]
+      let id_bytes = bytes.from_text(id)
+      parts = parts.push(le64(id_bytes.len())?)
+      parts = parts.push(id_bytes)
+      parts = parts.push(bytes.from_text(digest))
+    }
+  }
+  Ok(bytes.concat(parts).hex())
+}
+
+proc scoped_profile() -> Result[Unit, Error] {
+  let lab = new_lab("scoped-profile", "sse")?
+  defer { stop_upstream(lab.upstream) }
+  let writer_ran = succeeded(lab)?
+  let writer_job = job(writer_ran)?
+  let home = fp"{at(writer_job, ["fxHome"])}"
+  let settings = json.read(home / "settings.json")?
+  let template = json.read(lab.checkout / "dotfiles/base/.fx/profiles/worker/settings.json")?
+  let port = at(json.get(writer_job, ["proxy"], {}).require(Map[Any])?, ["port"])
+  for field in ["schema", "provider", "models", "effort", "tools", "permission", "interactive"] {
+    xsh_test.same(f"worker {field}", json.encode(json.get(settings, [field], null))?, json.encode(json.get(template, [field], null))?)?
+  }
+  xsh_test.same("worker protocol", at(settings, ["providers", PROVIDER, "protocol"]), at(template, ["providers", PROVIDER, "protocol"]))?
+  xsh_test.same("worker auth", at(settings, ["providers", PROVIDER, "auth", "type"]), "none")?
+  xsh_test.same("worker base_url", at(settings, ["providers", PROVIDER, "base_url"]), f"http://127.0.0.1:{port}/v1")?
+  xsh_test.same("worker auto upgrade", at(settings, ["auto_upgrade"]), "false")?
+  xsh_test.same("worker step limit", at(settings, ["max_agent_steps"]), "1000")?
+  xsh_test.same("worker workspaces", json.encode(json.get(settings, ["workspaces"], null))?, json.encode({[at(writer_job, ["cwd"])]: {enableAllProjectMcpServers: false}})?)?
+  xsh_test.same_int("worker settings mode", fs.stat(home / "settings.json", follow_symlinks: false)?.mode.bit_and(0o777), 0o600)?
+  xsh_test.same_int("worker home mode", fs.stat(home, follow_symlinks: false)?.mode.bit_and(0o777), 0o700)?
+  for name in ["hooks.json", "hooks-trust.json", "mcp.json"] {
+    xsh_test.same_int(f"{name} mode", fs.stat(home / name, follow_symlinks: false)?.mode.bit_and(0o777), 0o600)?
+  }
+  let hooks = json.read(home / "hooks.json")?
+  let groups = json.get(hooks, ["hooks", "PreToolUse"], []).require(List[Any])?
+  xsh_test.same_int("hook groups", groups.len(), 4)?
+  var commands: Map[Str] = {}
+  for group in groups {
+    let matcher = json.get(group, ["matcher"], "").require(Str)?
+    let handlers = json.get(group, ["hooks"], []).require(List[Any])?
+    xsh_test.same_int(f"handlers for {matcher}", handlers.len(), 1)?
+    let handler = handlers[0]
+    xsh_test.same("handler type", json.get(handler, ["type"], "").require(Str)?, "command")
+    commands[matcher] = json.get(handler, ["command"], "").require(Str)?
+  }
+  for pair in [["shell", "exec \"$h\" shellrule"], ["shell|edit_file|write_file", "exec \"$h\" disk"], ["edit_file|write_file", "exec \"$h\" standards"], ["", "exec \"$h\" mail UserPromptSubmit"]] {
+    xsh_test.expect(pair[0] in commands and pair[1] in commands[pair[0]] and "h=\"$HOME/.local/bin/usr-hook\"; [ -x \"$h\" ] && exec \"$h\" " in commands[pair[0]], f"missing hook {pair[0]}")?
+  }
+  let trust = json.read(home / "hooks-trust.json")?
+  xsh_test.same("trust version", at(trust, ["version"]), "1")?
+  let approved = json.get(trust, ["approved"], []).require(List[Any])?
+  xsh_test.same_int("approved count", approved.len(), 1)?
+  xsh_test.same("approved path", at(approved[0], ["path"]), f"{home}/hooks.json")?
+  xsh_test.same("approved hash", at(approved[0], ["hooks_sha256"]), trust_digest(hooks)?)?
+  let mcp = json.read(home / "mcp.json")?
+  xsh_test.same("mcp servers", json.encode(mcp)?, json.encode({mcp: {"agent-mail": {command: "agent-mail", args: ["mcp"]}}})?)?
+  let agents = home / ".agents/instructions/AGENTS.md"
+  xsh_test.expect(agents.exists()?, "the scoped instructions are missing")?
+  xsh_test.same("instructions contract", agents.read_text()?, (lab.checkout / "dotfiles/base/.agents/instructions/AGENTS.md").read_text()?)?
+  xsh_test.same_int("instructions mode", fs.stat(agents, follow_symlinks: false)?.mode.bit_and(0o777), 0o600)?
+  xsh_test.same("worker secret files", (secrets_in(lab.logs)? + secrets_in(home)?).join(" "), "")?
+  let scout_ran = succeeded(lab, given: {read_only: true})?
+  let scout_job = job(scout_ran)?
+  let scout_home = fp"{at(scout_job, ["fxHome"])}"
+  let scout_settings = json.read(scout_home / "settings.json")?
+  let scout_template = json.read(lab.checkout / "dotfiles/base/.fx/profiles/scout/settings.json")?
+  for field in ["schema", "provider", "models", "effort", "tools", "permission", "interactive"] {
+    xsh_test.same(f"scout {field}", json.encode(json.get(scout_settings, [field], null))?, json.encode(json.get(scout_template, [field], null))?)?
+  }
+  let scout_port = at(json.get(scout_job, ["proxy"], {}).require(Map[Any])?, ["port"])
+  xsh_test.same("scout base_url", at(scout_settings, ["providers", PROVIDER, "base_url"]), f"http://127.0.0.1:{scout_port}/v1")?
+  xsh_test.expect((scout_home / "hooks.json").exists()? and (scout_home / "hooks-trust.json").exists()? and (scout_home / "mcp.json").exists()?, "the scout has no scoped profile")?
+  xsh_test.same("scout instructions", (scout_home / ".agents/instructions/AGENTS.md").read_text()?, (lab.checkout / "dotfiles/base/.agents/instructions/AGENTS.md").read_text()?)?
+  Ok()
+}
+
 proc writer() -> Result[Unit, Error] {
   let lab = new_lab("writer", "sse")?
   defer { stop_upstream(lab.upstream) }
@@ -413,7 +509,7 @@ proc writer() -> Result[Unit, Error] {
   xsh_test.same("the goal", at(decoded, ["auto_upgrade"]), "false")?
   xsh_test.same_int("the settings mode", fs.stat(fp"{home}/settings.json", follow_symlinks: false)?.mode.bit_and(0o777), 0o600)?
   xsh_test.same_int("the private home", fs.stat(fp"{home}", follow_symlinks: false)?.mode.bit_and(0o777), 0o700)?
-  xsh_test.expect(!(fp"{home}/hooks.json".exists()?) and !(fp"{home}/hooks-trust.json".exists()?), "an FX-only hook trust step ran for XFX")?
+  xsh_test.expect((fp"{home}/hooks.json".exists()?) and (fp"{home}/hooks-trust.json".exists()?), "the scoped XFX hooks are missing")?
   xsh_test.same("the executable", at(first, ["executable"]), f"{lab.root}/.local/bin/xfx")?
   let args = [value.require(Str)? for value in json.get(first, ["args"], []).require(List[Any])?]
   xsh_test.same("the launcher arguments", args.join(" "),
@@ -466,7 +562,7 @@ proc scout() -> Result[Unit, Error] {
   xsh_test.same("the edit permission", at(settings, ["permission", "edit"]), "deny")?
   xsh_test.same("the read permission", at(settings, ["permission", "read"]), "allow")?
   xsh_test.same("the supervisor's shell approval", at(first, ["approve_shell"]), "false")?
-  xsh_test.expect(!(home / "hooks.json").exists()?, "a scout got the shell hook")?
+  xsh_test.expect((home / "hooks.json").exists()? and (home / "mcp.json").exists()? and (home / "hooks-trust.json").exists()?, "the scout has no scoped profile")?
   Ok()
 }
 
@@ -1133,7 +1229,7 @@ proc real_artifact() -> Result[Unit, Error] {
   xsh_test.same("the protocol", at(settings, ["providers", PROVIDER, "protocol"]), "openai-chat-completions")?
   xsh_test.same("the auth", at(settings, ["providers", PROVIDER, "auth", "type"]), "none")?
   xsh_test.same("the tools", [at(settings, ["tools", 0]), at(settings, ["tools", 1]), at(settings, ["tools", 2]), at(settings, ["tools", 3])].join(" "), "read_file write_file edit_file shell")?
-  xsh_test.expect(!(fp"{home}/hooks.json".exists()?) and !(fp"{home}/hooks-trust.json".exists()?), "an FX-only hook trust step ran for XFX")?
+  xsh_test.expect((fp"{home}/hooks.json".exists()?) and (fp"{home}/hooks-trust.json".exists()?), "the scoped XFX hooks are missing")?
   let requests = requests_of(lab.upstream)?
   xsh_test.same_int("the upstream requests", requests.len(), 1)?
   let headers = headers_of(requests[0])
@@ -1289,6 +1385,7 @@ proc run_case(name: Str) -> Result[Unit, Error] {
   match name {
     "a-writer-runs-pinned-and-resumes" => writer()
     "a-scout-gets-no-shell" => scout()
+    "a-scoped-profile-exposes-hooks-mcp-and-instructions" => scoped_profile()
     "switched-off-starts-nothing" => switched_off()
     "only-the-pinned-runtime-is-available" => available()
     "a-changed-continuation-is-refused" => changed()
