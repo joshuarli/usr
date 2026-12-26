@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 291
+Next: 292
 
 ### USR-183 · P2 · XSH sync has no clean live lifecycle on macOS arm64 or Linux arm64
 
@@ -258,3 +258,12 @@ Next: 291
 - **Fix with:** none
 - **Effort:** S
 - **Blocked by:** owner: decide whether a notice may repeat while the disk is full, and approve a usr-hook release
+
+### USR-291 · P3 · A killed sync leaves a copy of the Claude settings in the home
+
+- **Area:** Sync · settings files
+- **Where:** tools/sync/sync_bridges.xsh (`publish`); tools/sync/sync_pi_tasks.xsh (`auth_apply`)
+- **Problem:** Both stage a rewritten `~/.claude.json`, `~/.pi/agent/mcp.json` or `~/.pi/agent/auth.json` in a random `.tmpXXXXXX` directory beside it. A run killed before the rename leaves that directory for good, also after `sync uninstall`, with a full copy of a file that can hold server keys and tokens. Only the owner can read it.
+- **Recommendation:** Stage under a name derived from the file, and let the next write of that file remove it.
+- **Fix with:** none
+- **Effort:** S
