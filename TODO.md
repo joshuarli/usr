@@ -1,5 +1,5 @@
 Prefix: USR
-Next: 272
+Next: 274
 
 ### USR-183 · P2 · XSH sync has no clean live lifecycle on macOS arm64 or Linux arm64
 
@@ -128,6 +128,16 @@ Next: 272
 - **Fix with:** none
 - **Effort:** S
 
+### USR-272 · P3 · setup-kache leaves cargo without its settings while it writes them
+
+- **Area:** Owned-tool CLI · setup-kache
+- **Where:** `refresh_kache_key`, `ensure_toml_key` and `strip_cargo_config` in dotfiles/base/.local/bin/setup-kache
+- **Problem:** Each key is refreshed with `cat "$tmp" > "$file"`, also when nothing changed. The shell empties `~/.cargo/config.toml` before `cat` starts, so a cargo that starts then runs without the user's settings, such as `net.offline` or `build.jobs`. In a loop of 100 refreshes 40% of the reads missed them. A setup that is stopped at that moment leaves the file empty, and the settings are lost.
+- **Recommendation:** Write a file beside it and rename it, only when the content differs. Keep the mode and a symlink.
+- **Acceptance:** A test looks at the file whenever new content is being written; the user's settings are always there, also after `uninstall`.
+- **Fix with:** none
+- **Effort:** S
+
 ### USR-73 · P4 · The refactor-web-ui skill has only been applied to agentctl
 
 - **Area:** Skills
@@ -198,3 +208,13 @@ Next: 272
 - **Fix with:** none
 - **Effort:** S
 - **Blocked by:** external: Google publishes a musl manifest for Antigravity
+### USR-273 · P4 · Two processes can hold a bridge session lock after a crash
+
+- **Area:** subagent-bridge · session lock
+- **Where:** `reclaim` in tools/subagent-bridge/src/session_lock.xsh
+- **Problem:** A process that finds a dead holder moves the lock file away, looks whose it was and puts it back when it was another one's. If a second process has taken the lock meanwhile, its live lock is gone for a moment. A third process can take the lock then, and the second one's cannot be put back. Both then change the same session, or the same record of used-up routes. It needs a crash and three processes at the same moment.
+- **Recommendation:** Let one process at a time judge and remove a dead holder's lock, under an `fs.lock` that ends with its process.
+- **Acceptance:** A test holds a late reclaim at each step while a second process has the lock; a third one is refused.
+- **Fix with:** none
+- **Effort:** S
+
