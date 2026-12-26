@@ -192,17 +192,46 @@ proc fx(home: Path) -> Answer {
   answer(false, "could not check — fx status --json")
 }
 
+proc xfx_subscription(home: Path) -> Answer {
+  let result = if let found = launch(home, fp"{home}/.local/bin/xfx", ["subscription", "status", "--json"], 6s) { found } else {
+    return answer(false, "could not check — xfx subscription status --json")
+  }
+  return answer(false, "could not check — xfx subscription status --json") when result.code != 0
+  let data = if let found = object_of(result.stdout) { found } else {
+    return answer(false, "could not check — xfx subscription status --json")
+  }
+  let configured = if let found = bool_field(data, "configured") { found } else {
+    return answer(false, "could not check — xfx subscription status --json")
+  }
+  return answer(true, "signed in — subscription configured") when configured
+  answer(false, "not signed in — xfx subscription login")
+}
+
 proc xfx(home: Path) -> Answer {
-  let version = match regex.compile("^[0-9]+\\.[0-9]+\\.[0-9]+\n$") {
-    Ok(pattern) => pattern
-    Err(_) => { return answer(false, "could not check — xfx --version") }
+  let result = if let found = launch(home, fp"{home}/.local/bin/xfx", ["status", "--json"], 6s) { found } else {
+    return answer(false, "could not check — xfx status --json")
   }
-  if let result = launch(home, fp"{home}/.local/bin/xfx", ["--version"], 6s) {
-    if result.code == 0 and version.matches(result.stdout) {
-      return answer(false, f"not signed in — xfx {result.stdout.trim()} has no auth command; configure providers in ~/.fx/settings.json")
-    }
+  return answer(false, "could not check — xfx status --json") when result.code != 0
+  let data = if let found = object_of(result.stdout) { found } else {
+    return answer(false, "could not check — xfx status --json")
   }
-  answer(false, "could not check — xfx --version")
+  let valid = if let found = bool_field(data, "valid") { found } else {
+    return answer(false, "could not check — xfx status --json")
+  }
+  let present = if let found = bool_field(data, "present") { found } else {
+    return answer(false, "could not check — xfx status --json")
+  }
+  let connection = if let found = bool_field(data, "connection_ok") { found } else {
+    return answer(false, "could not check — xfx status --json")
+  }
+  let provider = if let found = text_field(data, "provider") { found } else {
+    return answer(false, "could not check — xfx status --json")
+  }
+  return answer(false, "not configured — configure providers in ~/.fx/settings.json") when !present
+  return answer(false, "configuration invalid — xfx status reports connection_ok false; run xfx doctor") when !valid and !connection
+  return answer(false, "configuration invalid — run xfx doctor") when !valid
+  return xfx_subscription(home) when provider == "subscription"
+  answer(true, "configured — valid XFX profile")
 }
 
 type Request = {name: Str, home: Path}

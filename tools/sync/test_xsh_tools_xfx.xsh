@@ -245,7 +245,7 @@ proc install_repeat_plan_doctor_auth_uninstall(c: xp.Case) -> Result[Unit, Error
   let xfx_lines = [line for line in probes if line.name == "auth:xfx"]
   xp.same_int("auth probe count", xfx_lines.len(), 1)?
   xp.same("auth probe state", xfx_lines[0].state, "login")?
-  xp.has("auth probe detail", xfx_lines[0].detail, "not signed in — xfx 0.0.21 has no auth command")?
+  xp.same("auth probe detail", xfx_lines[0].detail, "could not check — xfx status --json")?
   let empty_home = fp"{c.root}/empty-home"
   empty_home.mkdir(parents: true)?
   xp.same_int("absent xfx is skipped", [line for line in sync_auth.login_lines(empty_home, switches)? if line.name == "auth:xfx"].len(), 0)?
@@ -486,29 +486,107 @@ proc quoted_launcher_path(c: xp.Case) -> Result[Unit, Error] {
   Ok()
 }
 
+proc xfx_probe(home: Path, switches: Map[Bool]) -> Result[List[Str], Error] {
+  let lines = sync_auth.login_lines(home, switches)?
+  let found = [line for line in lines if line.name == "auth:xfx"]
+  xp.same_int("xfx probe count", found.len(), 1)?
+  Ok([found[0].state, found[0].detail])
+}
+
+proc write_xfx(binary: Path, log: Path, status: Str, subscription: Str = "") -> Result[Unit, Error] {
+  var cases = "  'status --json') printf '%s\\n' '" + status + "'; exit 0 ;;\n"
+  if subscription != "" {
+    cases = cases + "  'subscription status --json') printf '%s\\n' '" + subscription + "'; exit 0 ;;\n"
+  }
+  let script = "#!/bin/sh\nprintf '%s\\n' \"$*\" >> '" + log.display() + "'\ncase \"$*\" in\n" + cases + "  *) exit 3 ;;\nesac\n"
+  binary.write(script, 0o755)
+}
+
 proc auth_probe(c: xp.Case) -> Result[Unit, Error] {
+  rig.setup(c, true)?
+  rig.clear_urls(c)?
   let home = fp"{c.root}/home"
   fp"{home}/.local/bin".mkdir(parents: true)?
   let binary = fp"{home}/.local/bin/xfx"
-  binary.write("#!/bin/sh\nprintf '0.0.21\\n'\n", 0o755)?
+  let log = fp"{c.root}/xfx-args.log"
   let all = json.read(fp"{xp.repository()?}/harnesses.json")?.require(Map[Any])?
   var switches: Map[Bool] = {}
   for name in all.keys() { switches = switches.set(name, true) }
-  let lines = sync_auth.login_lines(home, switches)?
-  let xfx_lines = [line for line in lines if line.name == "auth:xfx"]
-  xp.same_int("probe count", xfx_lines.len(), 1)?
-  xp.same("probe state", xfx_lines[0].state, "login")?
-  xp.has("probe detail", xfx_lines[0].detail, "not signed in — xfx 0.0.21 has no auth command")?
-  xp.lacks("no credentials", xfx_lines[0].detail, "token")?
+
+  let configured = "{\"version\":\"0.0.21\",\"home\":\"/secret/home/.fx\",\"present\":true,\"valid\":true,\"provider\":\"opencode-go\",\"route\":\"go\",\"auth\":\"none\",\"connection_ok\":true,\"account\":\"secret@example.invalid\",\"token\":\"tok-canary\"}"
+  write_xfx(binary, log, configured)?
+  log.write("")?
+  let ready = xfx_probe(home, switches)?
+  xp.same_json("configured profile", ready, ["current", "configured — valid XFX profile"])?
+  xp.same_json("configured reads status only", rig.lines_of(log.read_text()?), ["status --json"])?
+  for needle in ["secret", "token", "canary", "@"] {
+    xp.lacks(f"configured profile hides {needle}", ready[1], needle)?
+  }
+
+  let missing = "{\"version\":\"0.0.21\",\"present\":false,\"valid\":false,\"provider\":\"\",\"connection_ok\":false}"
+  write_xfx(binary, log, missing)?
+  xp.same_json("missing settings", xfx_probe(home, switches)?, ["login", "not configured — configure providers in ~/.fx/settings.json"])?
+
+  let broken = "{\"version\":\"0.0.21\",\"present\":true,\"valid\":false,\"provider\":\"opencode-go\",\"connection_ok\":false}"
+  write_xfx(binary, log, broken)?
+  xp.same_json("connection failure", xfx_probe(home, switches)?, ["login", "configuration invalid — xfx status reports connection_ok false; run xfx doctor"])?
+
+  let invalid = "{\"version\":\"0.0.21\",\"present\":true,\"valid\":false,\"provider\":\"opencode-go\",\"connection_ok\":true}"
+  write_xfx(binary, log, invalid)?
+  xp.same_json("invalid profile", xfx_probe(home, switches)?, ["login", "configuration invalid — run xfx doctor"])?
+
+  let subscription_profile = "{\"version\":\"0.0.21\",\"present\":true,\"valid\":true,\"provider\":\"subscription\",\"route\":\"responses\",\"auth\":\"broker\",\"connection_ok\":true}"
+  let subscription_ready = "{\"configured\":true,\"host_id\":\"host-canary\",\"account\":{\"subject\":\"sub-canary\",\"email\":\"acct-secret@example.invalid\",\"client_id\":\"cid-canary\",\"issuer\":\"https://auth.openai.com\"},\"scopes\":[\"chatgpt.tokens.use.direct\"],\"plan_usage\":true,\"expires_at\":123,\"expired\":false,\"access_token\":\"token-canary\"}"
+  write_xfx(binary, log, subscription_profile, subscription_ready)?
+  log.write("")?
+  let signed_in = xfx_probe(home, switches)?
+  xp.same_json("subscription configured", signed_in, ["current", "signed in — subscription configured"])?
+  xp.same_json("subscription reads status and subscription status", rig.lines_of(log.read_text()?), ["status --json", "subscription status --json"])?
+  for needle in ["sub-canary", "acct-secret", "token", "plan", "host-canary", "@"] {
+    xp.lacks(f"subscription configured hides {needle}", signed_in[1], needle)?
+  }
+
+  let subscription_absent = "{\"configured\":false,\"host_id\":null,\"account\":null,\"plan_usage\":false}"
+  write_xfx(binary, log, subscription_profile, subscription_absent)?
+  xp.same_json("subscription not configured", xfx_probe(home, switches)?, ["login", "not signed in — xfx subscription login"])?
+
+  let subscription_denied = "#!/bin/sh\ncase \"$*\" in\n  'status --json') printf '%s\\n' '" + subscription_profile + "' ;;\n  *) printf '%s\\n' '{\"configured\":true,\"account\":{\"email\":\"acct-secret@example.invalid\"},\"token\":\"token-canary\"}'; exit 1 ;;\nesac\n"
+  binary.write(subscription_denied, 0o755)?
+  let denied = xfx_probe(home, switches)?
+  xp.same_json("subscription status failure", denied, ["login", "could not check — xfx subscription status --json"])?
+  xp.lacks("subscription failure hides account data", denied[1], "acct-secret")?
+
+  let subscription_unexpected = "#!/bin/sh\ncase \"$*\" in\n  'status --json') printf '%s\\n' '" + subscription_profile + "' ;;\n  *) printf '%s\\n' '{\"account\":{\"email\":\"acct-secret@example.invalid\"},\"plan_usage\":true}' ;;\nesac\n"
+  binary.write(subscription_unexpected, 0o755)?
+  let unexpected = xfx_probe(home, switches)?
+  xp.same_json("subscription unexpected json", unexpected, ["login", "could not check — xfx subscription status --json"])?
+  xp.lacks("subscription unexpected hides account data", unexpected[1], "acct-secret")?
+
   binary.write("#!/bin/sh\nprintf '0.0.21\\naccount=secret@example.invalid\\n'\n", 0o755)?
-  let unreadable = sync_auth.login_lines(home, switches)?
-  let xfx_unreadable = [line for line in unreadable if line.name == "auth:xfx"]
-  xp.same("unexpected output state", xfx_unreadable[0].detail, "could not check — xfx --version")?
-  xp.lacks("no leaked stdout", xfx_unreadable[0].detail, "secret")?
-  binary.write("#!/bin/sh\nprintf '0.0.21\\n'\n", 0o755)?
+  let garbage = xfx_probe(home, switches)?
+  xp.same_json("unexpected status output", garbage, ["login", "could not check — xfx status --json"])?
+  xp.lacks("unexpected status hides stdout", garbage[1], "secret")?
+
+  binary.write("#!/bin/sh\nprintf '%s\\n' '" + configured + "'\nexit 1\n", 0o755)?
+  xp.same_json("failing status exit", xfx_probe(home, switches)?, ["login", "could not check — xfx status --json"])?
+
+  binary.write("#!/bin/sh\nprintf '%s\\n' '{\"provider\":\"opencode-go\"}'\n", 0o755)?
+  xp.same_json("status missing fields", xfx_probe(home, switches)?, ["login", "could not check — xfx status --json"])?
+
+  write_xfx(binary, log, configured)?
   xp.same_int("switch off skips", [line for line in sync_auth.login_lines(home, switches.set("xfx", false))? if line.name == "auth:xfx"].len(), 0)?
   binary.remove()?
   xp.same_int("absent binary skips", [line for line in sync_auth.login_lines(home, switches)? if line.name == "auth:xfx"].len(), 0)?
+
+  let payload = fp"{home}/.local/share/buildlib/cache/xfx/{rig.digest_text("probe")}/xfx"
+  payload.parent().mkdir(parents: true)?
+  payload.write("#!/bin/sh\ncase \"$*\" in\n  --version) printf '0.0.21\\n' ;;\n  *) printf 'not json secret-token\\n'; exit 4 ;;\nesac\n", 0o755)?
+  binary.write(f"#!/bin/sh\nexec '{payload}' \"$@\"\n", 0o755)?
+  let planned = rig.sync(c, ["plan", "--json"], 0)?
+  let auth_task = task_named(planned, "auth:xfx")?
+  xp.same("plan auth state", auth_task.get("state")?.require(Str)?, "login")?
+  xp.same("plan auth detail", auth_task.get("detail")?.require(Str)?, "could not check — xfx status --json")?
+  xp.expect(!("secret-token" in planned.out), "plan output leaked the probe stdout")?
   Ok()
 }
 
