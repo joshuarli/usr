@@ -25,6 +25,8 @@ let scratch = fs.tempdir()?
 defer { scratch.close()? }
 let temp = scratch.host_path()?.resolve()?
 let checkout = fp"{temp}/checkout"
+# Git runs here for the damaged session whose worktree path is empty, and its answer must not depend on TMPDIR.
+let _ = bridge_checkout.git(temp, ["init", "-q"])?
 var serial = 0
 
 proc uuid() -> Str {
